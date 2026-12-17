@@ -303,10 +303,10 @@ export function firstWayOf(input: IdentityInput): Stereoisomer | null {
  * against each place turned alone from it (n + 1 identities: every place of an ordinary molecule settled); then, for the places
  * still without a witness only, the ways one turn away from the first, then the rest in order, each against the same way with that
  * place turned; a place with no witness after every way decides nothing - the longest case, every way written. With `first`, it
- * stops at the first witness. Yields after every `PAUSE_EVERY` identities written, for `decidingWaited` to pause; returns null where
- * `isomersOf` would not count (a cage left open, past `most` ways: every candidate open).
+ * stops at the first witness. Yields how many identities it has written in all, after each it writes, for `decidingWaited` to pause;
+ * returns null where `isomersOf` would not count (a cage left open, past `most` ways: every candidate open).
  */
-function* witnesses(input: IdentityInput, most: number, first: boolean): Generator<void, Deciding | null> {
+function* witnesses(input: IdentityInput, most: number, first: boolean): Generator<number, Deciding | null> {
   const g = hydrogensFolded(input);
   const tied = tiedPlaces(g, openPlaces(g));
   if ("notCounted" in tied) return null;
@@ -328,7 +328,7 @@ function* witnesses(input: IdentityInput, most: number, first: boolean): Generat
     for (const k of [...without]) {
       const before = written;
       if (textOf(way) !== textOf(way ^ (1 << k))) without.delete(k);
-      if (written !== before && written % PAUSE_EVERY < written - before) yield;
+      if (written !== before) yield written;
       if (first && without.size < open.length) return;
     }
   };
@@ -359,12 +359,22 @@ export function decidingOf(input: IdentityInput, most = ASSIGNMENTS_TRIED): Deci
   for (let step = run.next(); ; step = run.next()) if (step.done) return step.value;
 }
 
-/** `decidingOf`, awaiting `pause` after every `PAUSE_EVERY` identities written: the caller's thread is given back meanwhile. */
-export async function decidingWaited(input: IdentityInput, pause: () => Promise<void>, most = ASSIGNMENTS_TRIED): Promise<Deciding | null> {
+/**
+ * `decidingOf`, awaiting `pause` after every `PAUSE_EVERY` identities written - and, with `slice`, after the first identity written
+ * once `slice` ms have gone by since the last pause: the caller's thread is given back meanwhile, a large structure's identities each
+ * long in the writing never holding it for many of them.
+ */
+export async function decidingWaited(input: IdentityInput, pause: () => Promise<void>, most = ASSIGNMENTS_TRIED, slice?: number): Promise<Deciding | null> {
   const run = witnesses(input, most, false);
+  let paused = 0;
+  let since = slice == null ? 0 : performance.now();
   for (let step = run.next(); ; step = run.next()) {
     if (step.done) return step.value;
+    const due = Math.floor(step.value / PAUSE_EVERY) > Math.floor(paused / PAUSE_EVERY) || (slice != null && performance.now() - since >= slice);
+    if (!due) continue;
     await pause();
+    paused = step.value;
+    if (slice != null) since = performance.now();
   }
 }
 

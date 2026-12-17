@@ -960,31 +960,36 @@ they hang from.
   whichever its bonds lie nearer to, for every metal (`LayoutAtom.fourForm`):
   drawn upright, it is held upright; drawn as an X, it is never turned
   upright, held to the X only where it would be anyway and otherwise left
-  as drawn. A drawing nobody made - the plugin's for a typed SMILES or a
-  step's structure, a molecule in 3D drawn as a formula - is laid out as
-  new: its metal by the rule above, not in whichever form its coordinates
-  happen to have, nor with its donors opposite each other as they happen
-  to lie there (`laidOut`'s `asNew`) - but at a metal whose arrangement
-  the SMILES gives, a mark at the metal's own atom (@SP1 to @SP3 on four
-  neighbours, @OH1 to @OH30 on six, a bare @ or @@ on six read as @OH1 or
-  @OH2; any other mark states no pairs, and the metal is not given - a
-  bare @ at four, a tetrahedral mark, among them, the rest of the SMILES
-  read all the same), the
-  pairs across are read from the mark itself by Meno's one SMILES reader
-  (`readSmiles` with its metal marks, `metalPairsIn`: the OpenSMILES shapes
+  as drawn. A drawing nobody made - a step's structure, a molecule in 3D
+  drawn as a formula, a SMILES's - is laid out as new: its metal by the
+  rule above, not in whichever form its coordinates happen to have, nor
+  with its donors opposite each other as they happen to lie there
+  (`laidOut`'s `asNew`) - but at a metal whose arrangement the SMILES
+  gives, a mark at the metal's own atom (@SP1 to @SP3 on four neighbours,
+  @OH1 to @OH30 on six, a bare @ or @@ on six read as @OH1 or @OH2; any
+  other mark states no pairs, and the metal is not given - a bare @ at
+  four, a tetrahedral mark, among them, the rest of the SMILES read all
+  the same), the pairs across are read from the mark itself by Meno's one
+  SMILES reader (`readSmiles`, its `arrangements`: the OpenSMILES shapes
   and table, by the neighbours' written order - ring closures, two-digit
   ones too, as their digits come; an atom class says nothing of where),
-  and the plugin's places and its form are kept: the isomer typed, no
-  mark. A marked metal - chelated or not - is taken as given only where
-  the finished drawing has those pairs; where it has others, it is marked
-  as not given (`marksKept`), never an isomer the input did not write: the
-  plugin's picture was found not always to carry the pairs the mark states
-  (trans-[Co(en)2Cl2]+ drawn cis, mer-Co(gly)3 drawn fac). Where Meno
-  cannot read the SMILES's marks (an H written in the metal's bracket, a
-  mark that would put across two ends of one chelate whose ring, the metal
-  counted, has seven atoms or fewer - `CHELATE_RING` - or any mark of the
-  SMILES the reader refuses), no metal of it is taken as given: each is
-  laid out as new and marked as not given. A SMILES typed in Quick Add and
+  and the metal is drawn with them: before the one layout, its donors
+  are set round it two by two across as the mark pairs them (fromSmiles
+  `marksSet`) - a metal of four on the X, which states it square planar
+  (ST-2.6), whatever its oxidation state, the upright cross stating no
+  geometry at one not surely square planar; a metal of six on six spokes
+  - and the door keeps the pairs and the form so set (`laidOut`'s
+  `arranged`): the isomer typed, no mark. Where the door cannot keep them
+  (a chelate of a metal of four across it, or one whose ring is too wide
+  for the X's corner), the structure is laid out once more with no pairs
+  set, as one nobody gave the arrangement of. A marked metal - chelated or not - is taken as
+  given only where the finished drawing has those pairs; where it has
+  others (fac-Co(gly)3, which the engine cannot yet draw fac), it is
+  marked as not given (`marksKept`), never an isomer the input did not
+  write. A mark Meno cannot read (an H written in the
+  metal's bracket, a mark that would put across two ends of one chelate
+  whose ring, the metal counted, has seven atoms or fewer -
+  `CHELATE_RING`) refuses the SMILES, in words that say where. A SMILES typed in Quick Add and
   one pasted as text are read and put down alike, and a metal's mark goes
   onto the page with it, whatever numbers its atoms take there; a metal
   not given is marked
@@ -1279,6 +1284,7 @@ made after could put an H that was clear into something (`squareUp` in
   the 11-OH): the 17-OH and the side chain beside it are each turned 10
   degrees, and C-17's two bonds out then lie 10 degrees off its bisector,
   where they lay on it before.
+- **A row of fused rings rising to the right, and the principal of two ring systems at the lower left.** A ring system of three rings or more, each of eight atoms or fewer, fused and not bridged, with no metal in it - a phenanthrene's, a terpenoid's, a steroid's - is a row: it lies more or less level, its extra rings toward the right and the top (GR-3.4.2), so the long axis of its ring centres rises to the right or lies level, within 15 degrees of it (half the lattice's turn), and never falls. A system whose centres have no long axis - three rings round one atom, coronene's seven - is no row; one standing within 15 degrees of upright does not fall. Where a piece's only ring systems are two, joined by one bond, the principal one (GR-3.4.1: the one with more rings, then larger rings, then more multiple bonds, then more heteroatoms, asked of the core: `chem/perception/ringPairs.ts`; none where the two are alike in all four, as biphenyl's) lies at the lower left of the other (GR-3.4.3): its middle a quarter of a bond or more to the left of the other's, and not above it - nicotine's pyridine at the lower left of its pyrrolidine. Only where the principal one is a lone ring and neither ring is drawn as a sugar's: a fused system is laid by its own rules first, what hangs from it after (diazepam's phenyl, a flavonoid's B ring), and a sugar's ring by its own. Neither is judged in a piece with a ring of nine or more: such a piece lies as its macrocycle's drawing sets it (actinomycin D's phenoxazinone row is left as that drawing lays it, its two halves each other's mirror image). Of the ways of drawing a piece alike in what the rules above judge - nothing misstated, no more faults - those that breach these least are taken before the score orders the rest, today's choice too (`ringRows.ts` `rowsLaid`); and where only the best few ways from each start go on to be finished, the best of those that breach least goes on with them (`firstAndLaid`). So abietic acid lies with its acid ring at the lower left and its isopropyl ring at the upper right: it was drawn the other way round, its row falling, because the score weighed its acid's place on the right and its long axis level more than the order of its rings. The measure reads both, weighing nothing (`layoutMetrics`: `rowRise`, the rows that fall; `systemsOrder`, the pairs out of order). A row falling by less than 15 degrees is level here: brevetoxin B's and lysergic acid's lie as they did.
 - **A fusion H upright.** A stereocentre where rings of five to eight are
   fused (not bridged, not on a macrocycle) gets its H drawn last (section
   6), but the way the molecule is turned is chosen counting it where it
@@ -2424,6 +2430,13 @@ open the same way for both kinds.
   drawn out in place, their phenyl rings would cross). Where the engine
   cannot lay that out either, the placement leaves the structure as it
   came and says why.
+- **A SMILES comes in with no drawing.** Meno's own reading of it goes
+  to the door as it is read, every atom at one point - its bond orders,
+  its H and every configuration it states given beside it - and is laid
+  out there once, as the key lays out the same structure: no drawing is
+  made before it (`laidOut`'s `unplaced`). A double bond the layout
+  draws in a ring of eight or more that the text neither states nor
+  leaves open - a porphyrin's - is the layout's, as the key's is.
 - **A salt or a mixture** is set out together, as one placement, and then
   each of its pieces laid out where it stands, as the key lays each out.
 - **A trial ahead.** Each trial of the groups to write by name is laid

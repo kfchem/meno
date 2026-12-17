@@ -67,7 +67,7 @@ import ArrowStylePanel from "./ArrowStylePanel";
 import SaveAbbreviationPanel from "./SaveAbbreviationPanel";
 import { abbreviationFromSelection } from "./chem/abbreviationFromSelection";
 import { chainFrom } from "./components/chainFrom";
-import { asCameSaid, openCentresAmong, stereoOpenSaid, structureFromMolblock, structureFromSmiles, withoutStereoOpen, type StereoOpen } from "./chem/fromSmiles";
+import { openCentresAmong, smilesSaid, structureFromMolblock, structureFromSmiles, withoutStereoOpen, type SmilesDrawn, type StereoOpen } from "./chem/fromSmiles";
 import ExportCard from "./ExportCard";
 import { pdbLeavesOut } from "../../../lib/chem/pdb";
 import { xyzLeavesOut } from "../../../lib/chem/xyzWriter";
@@ -167,8 +167,7 @@ import { chemWorker, useChem } from "../../../lib/roles/worker";
 import { useCheckingFiles, useDownloads } from "../../../lib/pyEnv";
 import { chemistryStep } from "./quickAddSmiles";
 import { useAppSettings, WINDOW_3D } from "../../../lib/settings/appSettings";
-import { STEREO_LABELS } from "../../../lib/settings/stereoLabels";
-import { stereoItemFor, type StereoItem } from "./utils/stereoShown";
+import { runStereoItem, stereoItemFor, type StereoItem } from "./utils/stereoShown";
 import { fischerCentres } from "./utils/fischer";
 import { CleanUpRefused, cleanUp, DRAWN_FLAT, failureSaid, fragmentOf, fragmentsHolding, partSelected, type CleanUpAsked } from "./chem/cleanUp";
 import { cleanUpRowsAt } from "./chem/cleanUpRows";
@@ -267,7 +266,9 @@ import { groupTyped, namedDrawn, putDownFound, putDownSmiles } from "./utils/qui
 import { newmanDrawing } from "./projections/newman";
 import { isProjection, onlyStandardSugarChairs } from "./projections/projection";
 import { FUSE_WAYS, fusedOn } from "./projections/fuse";
-import { chairOffered, projectionOffered } from "./projections/ringMenu";
+import { onRingsOffered, projectionOffered } from "./projections/ringMenu";
+import { chairsOn, flatSplit, flipsOn, ringsAmongAtoms } from "./projections/onRings";
+import { drawnFlatOn } from "./projections/flatBeside";
 import { addedName, notDrawnWhy } from "./chem/nameLookup";
 import { addedBox } from "./store/slices/modelSlice";
 import type { SelectableKind } from "./store/slices/selectionSlice";
@@ -563,6 +564,32 @@ function WorkspaceContent({
         });
     },
     [store, sayAbout],
+  );
+  // *Draw flat* on some rings: a structure that keeps no other projection laid out flat whole, as Clean-up's *Draw flat* lays it out;
+  // in one that keeps another, just those rings laid flat beside it, the rest as drawn - one step (projections/flatBeside)
+  const runFlat = useCallback(
+    (rings: readonly (readonly number[])[]) => {
+      const { whole, beside } = flatSplit(store.getState().model, rings);
+      if (!beside.length) {
+        if (whole.length) runCleanUp(whole.map((ids) => [...ids][0]), DRAWN_FLAT);
+        return;
+      }
+      if (cleaningNow.current) return;
+      cleaningNow.current = true;
+      setChemError(null);
+      drawnFlatOn(store, rings)
+        .then((said) => {
+          if (said) setChemError(said);
+        })
+        .catch((e: unknown) => {
+          const said = failureSaid(e);
+          if (said) setChemError(said);
+        })
+        .finally(() => {
+          cleaningNow.current = false;
+        });
+    },
+    [store, runCleanUp],
   );
   // The page in view, in world units: what the camera sees of it
   const viewBox = useCallback((): Box | null => {
@@ -1205,7 +1232,7 @@ function WorkspaceContent({
             menuOpen: !!menu || document.querySelector('[role="menu"]') != null,
             presenting: !!st.presenting,
             pdfUnderPointer: st.hoveredPdf != null,
-            pdfSelected: st.hoveredPdf != null && st.selPdfs.has(st.hoveredPdf),
+            pdfSelected: st.hoveredPdf != null && (st.selPdfs.has(st.hoveredPdf) || st.selPdfPage?.id === st.hoveredPdf),
           })
         : null;
       if (talk && st.slides.length && !busy && !st.presenting) {
@@ -1497,14 +1524,6 @@ function WorkspaceContent({
   };
   // a record of a stack of drawings right-clicked: its stack laid out as a grid, or stacked again
   const menuAtom = structureOfMenu(menu);
-  // (a flat six-ring right-clicked inside: drawn as a chair - or why not - worked out once for the menu opened on this drawing, not
-  //  each time it is drawn; from one of its atoms, which no other six-ring holds where the tool draws it - projections/fromFlat)
-  const chairAtMenu = useMemo(() => {
-    if (menu?.kind !== "ring" || !menu.ring) return null;
-    const ids = ringsOf(model).find((r) => r.key === menu.ring)?.ids;
-    if (!ids || ids.length !== 6) return null;
-    return chairOffered(model, { kind: "atom", id: ids[0], at: ids[0] });
-  }, [menu, model]);
   // (what the menu's Clean-up cleans up, cleaned up once as the chemist sets it - CleanUpWithOptions: offered where an option can change
   //  anything there, worked out as the menu opens and not on each frame it is open)
   const cleanUpWithAtMenu = useMemo(() => {
@@ -1546,6 +1565,32 @@ function WorkspaceContent({
   //  selected, each bond's on the bonds - utils/menuScope `parts`)
   const menuParts =
     !!menu && menu.selection === "here" && (menu.kind === "atom" || menu.kind === "bond") && menu.id != null && menuScope(store.getState(), menu.kind, menu.id).menu === "parts";
+  // (the rings the menu is on - a ring right-clicked inside; the rings atoms and bonds selected together hold whole; the rings of the one
+  //  structure the menu is on, selected: drawn as chairs - or why not - flipped and laid flat, just those, every other ring keeping its form.
+  //  Worked out once for the menu opened on this drawing, not each time it is drawn - projections/onRings)
+  const ringsAtMenu = useMemo(() => {
+    if (!menu) return null;
+    const on = (rings: number[][]) => {
+      const offered = onRingsOffered(model, rings);
+      return offered && { ...offered, rings };
+    };
+    if (menu.kind === "ring") return on(ringsOf(model).filter((r) => r.key === menu.ring).map((r) => r.ids));
+    if (menu.selection !== "here") return null;
+    if (menuParts) {
+      const { sel } = store.getState();
+      const chosen = new Set([...sel.atoms, ...model.bonds.filter((b) => sel.bonds.has(b.id)).flatMap((b) => [b.a, b.b])]);
+      return on(ringsAmongAtoms(model, chosen));
+    }
+    // (the structure the menu is on, as `structureOfMenu` finds it)
+    const st = store.getState();
+    const at =
+      (menu.kind === "atom" || menu.kind === "bond") && menu.id != null
+        ? structureAt(menu.kind, menu.id)
+        : menu.kind == null && structuresSelected(st) === 1
+          ? ([...st.sel.atoms][0] ?? null)
+          : null;
+    return at == null ? null : on(ringsAmongAtoms(model, fragmentOf(model, at)));
+  }, [menu, model, menuParts, store, structureAt]);
   const menuMagnify = magnifyFirst ? { now: magnifyFirst.magnified ?? 1, set: (k: number) => store.getState().setMagnified(magnifyAtoms, magnifyIds, k) } : undefined;
   // (the molecules selected, one compound: *Join as conformers*, on any of them or on the page beside them, as the menu opened - `joinIds`)
   const onJoinConformers = joinIds.length
@@ -1863,8 +1908,9 @@ function WorkspaceContent({
       return;
     }
     const { drawing, any: selected } = selectedOf(store.getState());
-    // inside a ring: the ring's own menu (its colour, drawn as a chair), whatever is selected elsewhere; inside a ring of whole
-    // structures selected, theirs - as on an atom of it; of a selection of several kinds, the selection's beside it, as before
+    // inside a ring: the ring's own menu (its colour, drawn as a chair, flipped, laid flat), whatever is selected elsewhere; inside a
+    // ring of whole structures selected, theirs - and of atoms and bonds selected together, theirs - as on an atom of it; of a selection
+    // of several kinds, the selection's beside it, as before
     const m = store.getState().model;
     const ring = ringAt(m, place.at);
     const ringIds = ring ? (ringsOf(m).find((r) => r.key === ring)?.ids ?? []) : [];
@@ -1872,7 +1918,8 @@ function WorkspaceContent({
       open({ kind: "ring", id: Number(ring.split("-")[0]), ring, selection: selected ? "elsewhere" : "none", ...place });
       return;
     }
-    if (ring && ringIds.length && menuScope(store.getState(), "atom", ringIds[0]).menu === "structure") {
+    const menuIn = ring && ringIds.length ? menuScope(store.getState(), "atom", ringIds[0]).menu : null;
+    if (ring && ringIds.length && (menuIn === "structure" || menuIn === "parts")) {
       open({ kind: "atom", id: ringIds[0], selection: "here", drawing, ...place });
       return;
     }
@@ -1911,16 +1958,9 @@ function WorkspaceContent({
               : null;
     return target ? () => setColourCard({ target, x: m.x, y: m.y, within: m.within }) : undefined;
   };
-  // R and S, E and Z shown on what was asked (utils/stereoShown) - or hidden; shown on the drawing, what labels them set up
-  // now, if it has not been
-  const showStereo = (item: StereoItem) => {
-    store.getState().setStereoShown(item.of, item.show);
-    if (!item.show || (!item.of.atoms.length && !item.of.bonds.length)) return;
-    setChemError(null);
-    chemWorker("checks").catch((e: unknown) => {
-      setChemError(`${STEREO_LABELS.failed}: ${e instanceof Error ? e.message : String(e)}`);
-    });
-  };
+  // R and S, E and Z shown on what was asked (utils/stereoShown) - or hidden: Meno's own, so nothing is set up for them and
+  // nothing said as they come (`runStereoItem`)
+  const showStereo = (item: StereoItem) => runStereoItem(store.getState(), item);
 
   // (each in a line of its own, dismissed by itself: utils/alerts)
   const alerts = canvasAlerts({
@@ -2435,11 +2475,12 @@ function WorkspaceContent({
               shapeFrom(store, press, at, kind, clientToWorld);
             }}
             onSmiles={async (smiles) => {
-              // (the plugin's drawing says what the SMILES does; the engine draws it - there, selected, as a paste is;
-              // nothing, should this Quick Add have gone while it was read: utils/quickAddSmiles)
+              // (read by Meno's own reader and drawn by its engine - there, selected, as a paste is; nothing, should this Quick Add
+              // have gone while it was read: utils/quickAddSmiles)
               const read = await structureFromSmiles(smiles, style);
-              // (and the stereo it leaves open, said as a paste of it says it - about the centres, by the atoms it put down)
-              const said = [stereoOpenSaid(read.stereoOpen), asCameSaid(read)].filter(Boolean).join(" ");
+              // (and the stereo it leaves open, said as a paste of it says it - about the centres, by the atoms it put down - and what
+              //  its marks state that the drawing does not show)
+              const said = smilesSaid(read);
               const had = new Set(store.getState().model.atoms.map((a) => a.id));
               if (putDownSmiles(store, quickAdd, withoutStereoOpen(read)) && said) sayOpen(said, read.stereoOpen, had);
             }}
@@ -2451,10 +2492,10 @@ function WorkspaceContent({
               // (a compound found by its name: its SMILES drawn as a typed one is, or its MOL block as a plugin's drawing is - but only
               //  where Meno reads it as the service's formula and charge, where the service gave those; its stereo left undefined there
               //  drawn open, and said, never given: chem/nameLookup)
-              const read = found.smiles !== undefined ? await structureFromSmiles(found.smiles, style) : await structureFromMolblock(found.molblock ?? "", style);
+              const read: SmilesDrawn = found.smiles !== undefined ? await structureFromSmiles(found.smiles, style, "ignore") : await structureFromMolblock(found.molblock ?? "", style);
               const why = notDrawnWhy(read, found, service);
               if (why) throw new Error(why);
-              const said = [stereoOpenSaid(read.stereoOpen), asCameSaid(read)].filter(Boolean).join(" ");
+              const said = smilesSaid(read);
               // (where Quick Add was opened, though it has closed since by anything but Escape - the view left where it is, a gesture
               //  or an edit under way let end first; nothing, should this workspace's tab have been closed: utils/quickAddSmiles `putDownFound`)
               if (!here.current) return;
@@ -2852,7 +2893,7 @@ function WorkspaceContent({
                 "atom" in of
                   ? drawnStructureBox(now.model, fragmentOf(now.model, of.atom), now.docStyle)
                   : selectedBox(
-                      { ...now, sel: { atoms: none, bonds: none }, sel3d: new Set([of.molecule]), selCaptions: none, selArrows: none, selPluses: none, selPictures: none, selPdfs: none, selTexts: none, selSlides: none, selShapes: none, selInks: none, captions: [], arrows: [], pluses: [] },
+                      { ...now, sel: { atoms: none, bonds: none }, sel3d: new Set([of.molecule]), selCaptions: none, selArrows: none, selPluses: none, selPictures: none, selPdfs: none, selPdfPage: null, selTexts: none, selSlides: none, selShapes: none, selInks: none, captions: [], arrows: [], pluses: [] },
                       style,
                       (cam as { zoom?: number } | null)?.zoom ?? 1,
                       cam ? eyeOf(cam)?.z : undefined,
@@ -3114,17 +3155,39 @@ function WorkspaceContent({
             if (around != null) void make3d(typeof around === "number" ? [around] : around);
           }}
           asChair={(() => {
-            const made = chairAtMenu;
-            if (!made) return undefined;
-            if ("refused" in made) return { why: made.refused };
+            const asked = ringsAtMenu?.asChair;
+            if (!asked) return undefined;
+            if (asked !== true) return { why: asked.refused };
             return {
               run: () => {
-                const said = store.getState().drawAsChair(made);
+                // (each ring drawn now, one after another on the drawing as it is: one step)
+                const made = chairsOn(store.getState().model, ringsAtMenu.rings);
+                if (!made) return;
+                const said = "refused" in made ? made.refused : store.getState().drawAsChair(made);
                 if (said) setChemError(said);
               },
             };
           })()}
           projection={(() => {
+            // (a ring right-clicked inside, or atoms and bonds selected together: their rings with depth laid flat, their chairs flipped -
+            //  just those, every other ring keeping its form)
+            if (menu.kind === "ring" || menuParts) {
+              if (!ringsAtMenu?.deep.length) return undefined;
+              const { deep, flip, rings } = ringsAtMenu;
+              return {
+                flat: () => runFlat(deep),
+                ...(flip
+                  ? {
+                      flip: () => {
+                        const f = flipsOn(store.getState().model, rings);
+                        if (!f) return;
+                        if ("refused" in f) setChemError(f.refused);
+                        else store.getState().placeSolid(f.moves, "flip chair");
+                      },
+                    }
+                  : {}),
+              };
+            }
             // (a chair the Projections tool put down: laid out flat, wedges for its depth - and flipped, where it can be)
             const at = structureOfMenu(menu);
             if (at == null) return undefined;

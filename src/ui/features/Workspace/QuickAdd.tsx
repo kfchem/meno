@@ -10,7 +10,7 @@ import { useMenuAt, type MenuAnchor } from "./useMenuAt";
 import { listWidth } from "./quickAddLabel";
 import QuickAddCalculations from "./QuickAddCalculations";
 import { guideNotice } from "../../../lib/guide/guide";
-import { startAhead, useChem } from "../../../lib/roles/worker";
+import { useChem } from "../../../lib/roles/worker";
 import { useFirstSetUp } from "../../../lib/plugins/firstSetUp";
 import type { StepKind } from "./workflow/kinds";
 import type { QuickGroup } from "./workflow/offered";
@@ -19,7 +19,7 @@ import { togglesOn } from "./utils/press";
 import { quickAddLeaves, typedIntoQuickAdd } from "./quickAddLeave";
 import type { CoordinateStructure } from "../../../lib/io/coordinates";
 import { pastedAs } from "./quickAddPaste";
-import { answersSaid, chemistryLine, offerDone, enterDoes, fieldReadings, fieldRows, notDrawnSaid, quickAddAsk, quickAddClosed, readingParts, readingSaid, readSmiles, sendLookUp, type GroupTyped, type QuickAddAsk, type Refused } from "./quickAddSmiles";
+import { answersSaid, chemistryLine, faultInField, offerDone, enterDoes, fieldReadings, fieldRows, notDrawnSaid, quickAddAsk, quickAddClosed, readingParts, readingSaid, readSmiles, sendLookUp, type GroupTyped, type QuickAddAsk, type Refused } from "./quickAddSmiles";
 import { useDownloads } from "../../../lib/pyEnv";
 import { calcMadeWith, toggledPanel, type QuickPanel } from "./quickAddPanel";
 import type { Reading } from "./chem/resolve";
@@ -332,10 +332,6 @@ export default function QuickAdd({
   }, [leaving, ask]);
   // (opened: a guide's step waiting for it goes on)
   useEffect(() => guideNotice("quick-add"), []);
-  // (and what reads a SMILES started, should it be at hand, so that the first one typed waits for no start - not for a wire's calculations, which have no field)
-  useEffect(() => {
-    if (!wired) void startAhead("smiles");
-  }, [wired]);
   useEffect(() => {
     if (leaving) return;
     // (a press elsewhere only closes it; a turn of the wheel closes it and zooms; Escape closes it, and lets a look-up it waits for
@@ -563,7 +559,7 @@ function SmilesField({
   // (a SMILES no plugin here reads: the plugins online that do, each to add - RoleOffer)
   const [needs, setNeeds] = useState<RoleId | null>(null);
   const [busy, setBusy] = useState(false);
-  // (where chemistry stands while it is got ready or started: one line under the field - a SMILES typed meanwhile waits, and is drawn)
+  // (where chemistry stands while it is got ready or started: one line under the field - a SMILES typed meanwhile is drawn all the same, Meno reading it itself)
   const chem = useChem();
   // (the first start's card, where it sets chemistry up: said here too, as the card says it)
   const card = useFirstSetUp();
@@ -618,7 +614,7 @@ function SmilesField({
     setError(null);
     setNeeds(null);
   }, [seed]);
-  /** The SMILES read and drawn; or why not, and the plugins online that read it (./quickAddSmiles). */
+  /** The SMILES read and drawn; or why not - the characters at fault selected in the field, where Meno's reader says where (./quickAddSmiles). */
   const read = (smiles: string) => {
     foundAgain.current = null;
     reading.current = true;
@@ -630,6 +626,12 @@ function SmilesField({
         if (!r) return;
         setError(r.error);
         setNeeds(r.needs);
+        const field = input.current;
+        const fault = r.place && field ? faultInField(field.value, smiles, r.place) : null;
+        if (field && fault) {
+          field.focus();
+          field.setSelectionRange(fault[0], fault[1]);
+        }
       })
       .finally(() => {
         reading.current = false;
@@ -690,7 +692,7 @@ function SmilesField({
   const said = answers ? answersSaid(answers) : null;
   const nothingFound = said?.none ?? null;
   const lookupErrors = said?.errors ?? [];
-  const standing = !error && !needs ? chemistryLine(chem, share, busy, card) : null;
+  const standing = !error && !needs ? chemistryLine(chem, share, card) : null;
   // (nothing here takes it as a name, and nothing reads it: the plugins online that look names up offered)
   const offerName = !!error && !needs && !!onFound && !fit.length && !readings.length;
   return (

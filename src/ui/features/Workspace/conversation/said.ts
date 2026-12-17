@@ -132,6 +132,11 @@ export const SAID: Readonly<Record<string, (a: Args) => string>> = {
   "change move": (a) => (namesCounted(a.ids ?? a.places) ? `Moved ${namesCounted(a.ids ?? a.places)}` : "Moved things in the frame"),
   "change turn": turnSaid,
   "change rewrite": () => "Rewrote a structure",
+  "change clean_up": (a) => {
+    const names = Array.isArray(a.ids) ? a.ids.filter((n): n is string => typeof n === "string") : [];
+    if (names.length && names.every((n) => n.startsWith("structure:"))) return names.length === 1 ? "Cleaned up a structure" : `Cleaned up ${names.length} structures`;
+    return "Cleaned up part of the drawing";
+  },
   "change number": () => "Numbered the compounds",
   "change grow": growSaid,
 };
@@ -162,9 +167,24 @@ export function refusalSaid(why: string): string {
   return kept || "Refused";
 }
 
-/** How a tool's answer is shown in the exchange: what came of it, in a line - its data folded below. */
+/** What a refused call's line begins with, in the column and on the card: that it was not done - as *Not waiting* says a code refused. */
+export const NOT_DONE = "Not done";
+
+/**
+ * A call's line in the exchange, the card's and the column's alike: what it did, and what came of it - or, refused, that it was not
+ * done and why, never what it would have done, which reads as done (`callSaid` says each in the past: "Gave an atom a charge of +1").
+ */
+export function callLine(c: ToolCall, answer?: Extract<Said, { by: "tool" }>): string {
+  if (!answer) return callSaid(c);
+  return answer.ok ? `${callSaid(c)} · ${answerLine(answer)}` : answerLine(answer);
+}
+
+/** How a tool's answer is shown in the exchange: what came of it, in a line - its data folded below; refused, that it was not done and why. */
 export function answerLine(s: Extract<Said, { by: "tool" }>): string {
-  if (!s.ok) return typeof s.answer === "string" ? refusalSaid(s.answer) : "Refused";
+  if (!s.ok) {
+    const why = typeof s.answer === "string" ? refusalSaid(s.answer) : "";
+    return why && why !== "Refused" ? `${NOT_DONE}: ${why}` : NOT_DONE;
+  }
   const a = s.answer as Record<string, unknown> | null;
   if (s.tool === "ask" && a) return typeof a.atom === "string" ? "You picked an atom" : "You picked none";
   if (s.tool === "list" && a && Array.isArray(a.things)) return `${a.things.length === 1 ? "One thing" : `${a.things.length} things`} in the frame`;

@@ -16,11 +16,11 @@ const clearedSel = () => ({ ...nothingSelected(), sel: none(), selAnchor: null }
 
 /**
  * Whether anything is selected - atoms or bonds, molecules in 3D, a
- * workflow's sets, steps or wires, pictures, texts' sheets, PDFs, slides, shapes,
+ * workflow's sets, steps or wires, pictures, texts' sheets, PDFs - or a page of one spread - slides, shapes,
  * arrows and "+" signs, conversations by their cards, the arrows on the atoms and the marks - and whether any of it is the drawing's: what the
  * keys act on, and whose menu a right-click on empty space opens.
  */
-export function selectedOf(st: Pick<EditorState, "sel" | "sel3d" | "selFlow" | "selPictures" | "selTexts" | "selCaptions" | "selPdfs"> & Partial<Pick<EditorState, "selSlides" | "selShapes" | "selArrows" | "selPluses" | "selInks" | "selCycles" | "selConversations" | "selPushes" | "selMarks">>): { any: boolean; drawing: boolean } {
+export function selectedOf(st: Pick<EditorState, "sel" | "sel3d" | "selFlow" | "selPictures" | "selTexts" | "selCaptions" | "selPdfs"> & Partial<Pick<EditorState, "selSlides" | "selShapes" | "selArrows" | "selPluses" | "selInks" | "selCycles" | "selConversations" | "selPushes" | "selMarks" | "selPdfPage">>): { any: boolean; drawing: boolean } {
   const drawing = st.sel.atoms.size > 0 || st.sel.bonds.size > 0;
   return {
     drawing,
@@ -33,6 +33,7 @@ export function selectedOf(st: Pick<EditorState, "sel" | "sel3d" | "selFlow" | "
       st.selTexts.size > 0 ||
       st.selCaptions.size > 0 ||
       st.selPdfs.size > 0 ||
+      st.selPdfPage != null ||
       (st.selSlides?.size ?? 0) > 0 ||
       (st.selShapes?.size ?? 0) > 0 ||
       (st.selArrows?.size ?? 0) > 0 ||
@@ -232,8 +233,8 @@ export function createSelectionSlice(set: SetState) {
     /** Nothing selected: the atoms and bonds selected in a molecule in 3D let go with the rest. */
     clearSel: () =>
       set((prev: EditorState) =>
-        prev.sel.atoms.size || prev.sel.bonds.size || prev.sel3d.size || prev.chosen3d || prev.selFlow.sets.size || prev.selFlow.steps.size || prev.selFlow.wires?.size || prev.pdfSel || prev.pdfBox || prev.selPictures.size || prev.selTexts.size || prev.selCaptions.size || prev.selPdfs.size || prev.selSlides.size || prev.selShapes.size || prev.selArrows.size || prev.selPluses.size || prev.selInks.size || prev.selCycles.size || prev.selConversations.size || prev.selPushes.size || prev.selMarks.size
-          ? { ...prev, sel: none(), selAnchor: null, sel3d: new Set<number>(), chosen3d: null, selFlow: noFlow(), pdfSel: null, pdfBox: null, selPictures: new Set<number>(), selTexts: new Set<number>(), selCaptions: new Set<number>(), selPdfs: new Set<number>(), selSlides: new Set<number>(), selShapes: new Set<number>(), selArrows: new Set<number>(), selPluses: new Set<number>(), selInks: new Set<number>(), selCycles: new Set<number>(), selConversations: new Set<number>(), selPushes: new Set<number>(), selMarks: new Set<string>() }
+        prev.sel.atoms.size || prev.sel.bonds.size || prev.sel3d.size || prev.chosen3d || prev.selFlow.sets.size || prev.selFlow.steps.size || prev.selFlow.wires?.size || prev.pdfSel || prev.pdfBox || prev.selPictures.size || prev.selTexts.size || prev.selCaptions.size || prev.selPdfs.size || prev.selSlides.size || prev.selShapes.size || prev.selArrows.size || prev.selPluses.size || prev.selInks.size || prev.selCycles.size || prev.selConversations.size || prev.selPushes.size || prev.selMarks.size || prev.selPdfPage
+          ? { ...prev, sel: none(), selAnchor: null, sel3d: new Set<number>(), chosen3d: null, selFlow: noFlow(), pdfSel: null, pdfBox: null, selPictures: new Set<number>(), selTexts: new Set<number>(), selCaptions: new Set<number>(), selPdfs: new Set<number>(), selPdfPage: null, selSlides: new Set<number>(), selShapes: new Set<number>(), selArrows: new Set<number>(), selPluses: new Set<number>(), selInks: new Set<number>(), selCycles: new Set<number>(), selConversations: new Set<number>(), selPushes: new Set<number>(), selMarks: new Set<string>() }
           : prev,
       ),
 

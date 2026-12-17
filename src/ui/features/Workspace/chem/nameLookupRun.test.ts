@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { PythonPlugin } from "../../../../lib/calc/catalog";
 import type { PluginWorker } from "../../../../lib/plugins/process";
-import { lookUpName, lookUpNames, notAddedSaid, offlineSaid, type LookupSteps } from "./nameLookupRun";
+import { lookUpName, lookUpNames, MENO_WORK_OUT, notAddedSaid, offlineSaid, type LookupSteps } from "./nameLookupRun";
 
 // (a hand-written record in the answer's shape: no answer fetched from any service)
 const HOST = "names.example.org";
@@ -125,5 +125,13 @@ describe("a name looked up at several plugins", () => {
     expect(offlineSaid([plugin, other])).toBe("Names Service and Other Names need the network; Meno is offline");
     expect(notAddedSaid([plugin])).toBe("Names Service is not added: add it in Settings, Plugins");
     expect(notAddedSaid([plugin, other])).toBe("Names Service and Other Names are not added: add them in Settings, Plugins");
+  });
+});
+
+describe("a structure a service gave only as a SMILES, worked out as Meno does it", () => {
+  it("is the MOL block of Meno's own drawing of it - a name after it ignored - and none where Meno does not read it", async () => {
+    const block = await MENO_WORK_OUT.molblock("CC(=O)OC1=CC=CC=C1C(=O)O aspirin");
+    expect(block).toContain("M  V30 COUNTS 13 13 ");
+    expect(await MENO_WORK_OUT.molblock("CC(C")).toBeNull();
   });
 });

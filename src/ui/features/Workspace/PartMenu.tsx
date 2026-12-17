@@ -689,9 +689,9 @@ export default function PartMenu({
   records?: { spread: boolean; run: () => void };
   /** R and S, E and Z shown on what was right-clicked - or the selection there - or hidden from it, in the words it says (utils/stereoShown); unset, where it has none. */
   stereo?: { name: string; run: () => void };
-  /** The structure right-clicked is a projection (a chair the Projections tool put down: ../projections): laid out flat on the page, wedges for the depth - and, a chair that can be flipped, flipped; a ring bond of a chair that stands alone, a ring fused on it, the three ways (../projections/fuse); unset where it is none. */
+  /** The structure right-clicked is a projection (a chair the Projections tool put down: ../projections): laid out flat on the page, wedges for the depth - and, its chairs that can be flipped, flipped; a ring bond of a chair that stands alone, a ring fused on it, the three ways (../projections/fuse); unset where it is none. On a ring right-clicked inside, or atoms and bonds selected together, the rings the menu is on alone - its chairs flipped, its rings with depth laid flat - every other ring keeping its form (../projections/onRings). */
   projection?: { flat: () => void; flip?: () => void; fuse?: { name: string; run: () => void }[] };
-  /** A flat six-ring right-clicked inside that *Draw as chair* draws (projections/fromFlat): to do it, or why it is not offered (its configuration not drawn). */
+  /** The flat six-rings the menu is on that *Draw as chair* draws (projections/fromFlat) - a ring right-clicked inside, the rings a selection holds whole, a structure's: to do it, or why it is not offered (its configuration not drawn). */
   asChair?: { run: () => void } | { why: string };
   /** The structure right-clicked drawn as a Fischer projection - crosses of plain bonds on the page's axes, one above another (utils/fischer): read so, on the chemist's word. Unset, where it is not so drawn. */
   fischer?: { run: () => void };
@@ -1008,6 +1008,21 @@ export default function PartMenu({
     // (the three ways, never two: the two cis are different compounds on a ring that carries a group)
     ...(projection?.fuse ?? []).map((f, k) => ({ name: f.name, keys: "", run: f.run, divider: k === 0 })),
   ];
+  // (the rings the menu is on - a ring right-clicked inside, the rings a selection holds whole, a structure's: drawn as chairs, or why not;
+  //  their chairs flipped; laid flat - one group, after the rest)
+  const chairItems: Item[] = asChair
+    ? "run" in asChair
+      ? [{ name: "Draw as chair", keys: "", run: asChair.run }]
+      : [
+          { name: "Draw as chair", keys: "", run: () => {}, disabled: true },
+          { name: asChair.why, keys: "", run: () => {}, disabled: true },
+        ]
+    : [];
+  const ringRows: Item[] = [
+    ...chairItems,
+    ...(projection?.flip ? [{ name: "Flip chair", keys: "", run: projection.flip }] : []),
+    ...(projection ? [{ name: "Draw flat", keys: "", run: projection.flat }] : []),
+  ].map((i, k) => (k === 0 ? { ...i, divider: true } : i));
   // atoms and bonds selected together, less than whole structures: what an atom's rows and a bond's do to every one of them -
   // the atoms' charges and unpaired electrons, the bonds' kind - their part cleaned up, their colour, Delete, how large they are
   // shown; what is about the one atom or bond right-clicked (an arrow from it, its label, the bonds crossing) is not here
@@ -1021,6 +1036,8 @@ export default function PartMenu({
     { name: radical ? "No unpaired electron" : "Unpaired electron", keys: "", run: onRadical },
     ...magnifyItems,
     ...numberItems(false),
+    // (the rings the selection holds whole: drawn as chairs, flipped, laid flat - every other ring keeping its form)
+    ...ringRows,
   ];
   // whole structures' own: cleaned up, made in 3D, coloured, deleted - Paste first on the page beside them - then what is about the
   // structure, and what is about one structure only where the menu is one's
@@ -1036,27 +1053,14 @@ export default function PartMenu({
     ...(stereo ? [{ name: stereo.name, keys: "", run: stereo.run, divider: true }] : []),
     ...(oneStructure && fischer ? [{ name: "Read as Fischer projection", keys: "", run: fischer.run, divider: !stereo }] : []),
     ...numberItems(!!stereo || (oneStructure && !!fischer)),
-    ...(oneStructure && projection
-      ? [
-          ...(projection.flip ? [{ name: "Flip chair", keys: "", run: projection.flip, divider: true }] : []),
-          { name: "Draw flat", keys: "", run: projection.flat, divider: !projection.flip },
-        ]
-      : []),
+    ...(oneStructure ? ringRows : []),
     ...(parts?.onJoin ? [{ name: "Make one structure", keys: "", run: parts.onJoin, divider: true }] : []),
     ...(oneStructure && parts?.onSeparate ? [{ name: "Separate", keys: "", run: parts.onSeparate, divider: !parts.onJoin }] : []),
     ...pageMapItems,
     ...(oneStructure && figure ? [{ name: figure.from, keys: "", run: () => {}, disabled: true, divider: true }, ...(figure.run ? [{ name: "Checked against the figure", keys: "", run: figure.run }] : [])] : []),
     ...(oneStructure ? stackItem : []),
   ];
-  // (a ring's own: its colour, and drawn as a chair - or why not)
-  const chairItems: Item[] = asChair
-    ? "run" in asChair
-      ? [{ name: "Draw as chair", keys: "", run: asChair.run }]
-      : [
-          { name: "Draw as chair", keys: "", run: () => {}, disabled: true },
-          { name: asChair.why, keys: "", run: () => {}, disabled: true },
-        ]
-    : [];
+
   const items: Item[] =
     target.kind === "measure3d"
       ? [del("Delete measurement"), ...(measure3d ? [{ name: SET_NAME[measure3d.atoms], keys: "", run: measure3d.onSet }] : [])]
@@ -1347,7 +1351,7 @@ export default function PartMenu({
             ...(push.onUnbend ? [{ name: "Bend as Meno does", keys: "", run: push.onUnbend }] : []),
           ]
       : target.kind === "ring"
-        ? [...colour, ...chairItems]
+        ? [...colour, ...ringRows]
       : structures
         ? structureOwn
       : pageSelection

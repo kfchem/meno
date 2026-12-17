@@ -38,6 +38,7 @@ import { createConversationsSlice } from "./slices/conversationsSlice";
 import { createInksSlice } from "./slices/inksSlice";
 import { createRecordsSlice } from "./slices/recordsSlice";
 import { shownModel } from "../utils/stacks";
+import { pdfPageHeld } from "../utils/pdfPage";
 import { withGrowth, withLooks, type Look } from "../utils/molecule3d";
 import { turnsAcross } from "./turnJournal";
 import { framesAcross } from "./frameJournal";
@@ -282,6 +283,8 @@ export function connectStoreToDocument(
         quickAdd: prev.quickAdd?.wire && !wireEndThere(prev.quickAdd.wire, mirrored.sets) ? null : prev.quickAdd,
         selPictures: picturesHeld(prev.selPictures, mirrored.pictures),
         selPdfs: picturesHeld(prev.selPdfs, mirrored.pdfs),
+        // (a page selected kept while its PDF lies spread with it - gathered, made an icon or taken away, let go)
+        selPdfPage: pdfPageHeld(prev.selPdfPage, mirrored.pdfs),
         selCaptions: picturesHeld(prev.selCaptions, mirrored.captions ?? []),
         selSlides: picturesHeld(prev.selSlides, mirrored.slides),
         selShapes: picturesHeld(prev.selShapes, mirrored.shapes),
@@ -391,6 +394,7 @@ export function createEditorStore(
     hoveredText: null,
     selTexts: new Set<number>(),
     selPdfs: new Set<number>(),
+    selPdfPage: null,
     textFlight: null,
     textToWrite: null,
     pdfPicture: null,

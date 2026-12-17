@@ -15,7 +15,7 @@ import type { StructureMap } from "../chem/structureMaps";
 import type { Relation } from "../../../../lib/chem/relation";
 import type { Ref } from "../../../../lib/chem/reference";
 import type { LinkPatch, PushPatch } from "../utils/relations";
-import type { CyclePatch, ImportedScheme, MarkOf, MarkPlaces, Relayout, StructureEdit, WorkspaceDocument, WrittenAsLabel } from "../document";
+import type { CyclePatch, ImportedScheme, LabelDrawnOut, MarkOf, MarkPlaces, Relayout, StructureEdit, WorkspaceDocument, WrittenAsLabel } from "../document";
 import type { SetHolds, SetKind, StepKind } from "../workflow/kinds";
 import type { OptionValues } from "../../../../lib/options";
 import type { Bound } from "../../../../lib/boundOptions";
@@ -482,6 +482,9 @@ export type Presenting = { at: number };
 
 /** A box drawn on a PDF's page, to be taken out as a picture: the PDF, the page, and the box, in points from its top left. */
 export type PdfBox = { id: number; page: number; box: [number, number, number, number] };
+
+/** A page of a PDF spread, selected by a click on it (docs/PDF.md, *Pages placed one by one*): the PDF, and the page. */
+export type PdfPageSel = { id: number; page: number };
 
 /**
  * A box carried out of a PDF as a picture (components/PictureFlight): the
@@ -1772,6 +1775,13 @@ export type EditorState = {
   selectPdfs: (ids: Iterable<number>, add?: boolean) => void;
   /** A PDF added to the selection, or taken out of it (Ctrl or ⌘ and a click). */
   togglePdfSel: (id: number) => void;
+  /**
+   * A page of a PDF spread, selected by a click on it - alone, the rest of the selection let go (store/oneSelection): moved by a
+   * drag or the arrow keys, its PDF copied or cut, put back in its row by Delete. None.
+   */
+  selPdfPage: PdfPageSel | null;
+  /** That page of that PDF selected, alone: nothing where the PDF is not spread or has no such page. */
+  selectPdfPage: (id: number, page: number) => void;
   /** A PDF's pages spread out, or gathered again. */
   spreadPdf: (id: number, spread: boolean) => void;
   /** PDFs spread or gathered together, one step (a menu's item reaching the PDFs selected). */
@@ -2390,10 +2400,12 @@ export type EditorState = {
   deleteBond: (id: number) => void;
   /**
    * A new layout for some of the structure - a clean-up - as one undo step:
-   * groups written by their labels first, where it writes them, then atoms
-   * moved, and wedges changed where the layout needs them.
+   * the labels it judged drawn out first, where it draws them out
+   * (`drawnOut`, document `drawnOutAsJudged`), then groups written by their
+   * labels, where it writes them, then atoms moved, and wedges changed
+   * where the layout needs them.
    */
-  relayout: (change: Relayout, labels?: readonly WrittenAsLabel[]) => void;
+  relayout: (change: Relayout, labels?: readonly WrittenAsLabel[], drawnOut?: readonly LabelDrawnOut[]) => void;
   /**
    * The atoms the last edit drew out of an abbreviation - a run of them,
    * where the edits before it did too - which Clean-up leaves drawn out;

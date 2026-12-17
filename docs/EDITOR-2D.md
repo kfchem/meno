@@ -599,12 +599,12 @@ which looks like no other part of Meno and was not shown in every view).
 | An atom | charge one up, one down, clean up the part selected (2 or more atoms of one structure), an electron-pushing arrow from it, a fishhook from it, an arrow between atoms from it, colour; Delete | edit label, label side (one row: automatic, left, right, and above and below where the label has hydrogens; where the label has something to place), chain from here (where it can take a bond), unpaired electron (or none), expand an abbreviation, as typed (where it was read as something else), R/S shown or hidden (a stereocentre) |
 | A bond | its kind - single, double, triple, wedge, hashed wedge - and "more" (a second row, eased in, its icons as large as the first row's: wavy, bold, bold dashed, dashed, dative; shown at once where the bond is one of those), colour; Delete | an electron-pushing arrow from it, a fishhook from it, an arrow between atoms from it, crossing - in front, behind or no gap (one row; two bonds crossing), E/Z shown or hidden, a chair fused on it (a chair's bond) |
 | Whole structures selected, on one of them or the page beside them (*What a right-click gives*, below) | paste (on the page), clean up, 3D, colour, cut, copy; Delete | clean up with options (where an option can change something), add text (one structure), magnification, R/S, read as Fischer projection, flip chair or draw flat, make one structure, separate, atom maps, the figure it was read from, lay out as a grid or stack again (each where it applies; those about one structure only on one); then copy as SMILES, export, render, turn over left to right and top to bottom, slide around this (these), box around this (these), use as input, save as abbreviation |
-| Atoms and bonds selected, part of a structure, and one of them right-clicked | charge one up, one down (its atoms), the bonds' kind and "more", clean up this part, colour; Delete | unpaired electron (or none), magnification (one row) |
+| Atoms and bonds selected, part of a structure, and one of them right-clicked (or inside a ring they hold whole) | charge one up, one down (its atoms), the bonds' kind and "more", clean up this part, colour; Delete | unpaired electron (or none), magnification (one row); draw as chair, flip chair, draw flat - on the rings they hold whole |
 | An electron-pushing arrow | full head, fishhook (the one it has marked), colour; Delete | from: the charge or a lone pair (one row; from an atom with a negative charge and a lone pair), lone pair (where it leaves a lone pair: only an atom that has one, never an ammonium's N, a borohydride's B or a metal), bend as Meno does (where it was bent by hand) |
 | An arrow between atoms | colour; Delete | heads - at both ends, at the first end, at the second end or none; head - open or filled (each one row); dashed; lay as Meno does (where it was bent by hand) |
 | The page beside a selection of one kind (*What a right-click gives*, below) | paste; cut, copy, clean up and 3D (a drawing), colour; Delete selection | clean up with options (a drawing, where an option can change something), make one structure, an atom map, copy as SMILES, export, render, turn over left to right and top to bottom, slide around this (these), box around this (these), combine into one PDF, use as input, save as abbreviation - each where it applies |
 | The selection of several kinds - added to the menu of any thing in it, and of empty space | cut, copy, after the thing's own icons; where the thing's own items do not reach the selection, and on empty space: clean up, 3D, colour; Delete selection | copy as SMILES, export, render, turn over left to right and top to bottom, slide around these, box around these, combine into one PDF, use as input, save as abbreviation - each where it applies |
-| Inside a ring, whatever is selected elsewhere | colour | draw as chair (a flat six-ring; or why not) |
+| Inside a ring, whatever is selected elsewhere | colour | draw as chair (a flat six-ring; or why not), flip chair (a chair), draw flat (a ring with depth) - that ring alone |
 | Empty space, nothing selected | paste, select all | new text (in a tab's own workspace), present (with slides), fit, the texts, find in PDFs, drawing style, run all (with steps), stop all (while one runs) |
 | A molecule in 3D - "This molecule": right-clicked off its atoms and bonds, on its mark, or on it selected whole | the other look, turn once, cut, copy; Delete molecule | in groups, each where it applies: R/S and atom numbers of it, the kind of number (one row), all its conformers (or frames), frames are conformers; reset orientation, turn like its drawing; make it again, draw its formula, bond orders from the CCD (a PDB entry), from SMILES, estimated from distances (where they are unknown), add hydrogens, complete without hydrogens; join as conformers, lay out as a grid or stack again (one of a stack); its lists, its output; add text (where it has none of its own), render, magnification (one row), export, use as input |
 | An atom or a bond of a molecule in 3D - "This atom", "This bond", "3 atoms": the atoms under the pointer are the selection | none | measure what is selected, set its distance, angle or torsion angle; then R/S and atom numbers of what is selected - nothing of the molecule's: its menu is had off its atoms, or with it selected whole (a long press, or a box drawn round it) |
@@ -852,7 +852,8 @@ press of the pointer or leaving the window ends it). What moves is shown at
 once, as under a drag, with no easing (`movedByKeys` beside `buttonHeld`). The
 keys stay with their owners: a text field or an editor, an open list or menu,
 the presenter, a PDF under the pointer and not selected for Left and Right
-(its pages; a PDF selected is moved by them, the pointer over it or not), a
+(its pages; a PDF selected, or a page of it spread, is moved by them, the
+pointer over it or not), a
 conversation card's Alt-arrows and Alt+Left for back, any key with Ctrl, ⌘ or
 Alt, and a key some other part of the page has already taken. With nothing
 selected they do what they did.
@@ -960,7 +961,10 @@ held with Ctrl (⌘) is added to the selection, as a click with it adds it. The 
 arrow are in the selection only by this explicit hold, and then selected
 themselves: the arrow selected alone afterwards - by a click - and
 deleted, cut or dragged, leaves them (*An arrow and the words over it are
-two things*). A conversation's tab and a PDF are not held this way.
+two things*). A conversation's tab is not held this way. A PDF is held
+by its own press, with nothing belonging to it: held still, it is taken
+whole, wherever it is held - or the selection kept, it in it already - and
+a page of its spread is selected alone by a click (docs/PDF.md).
 
 A double-click and a drag that starts on an atom draws one bond out of it.
 
@@ -1135,10 +1139,9 @@ is not ready, in the words the chip at the workspace's corner says it in
 (one phrase for both, `chemistryStep` in Workspace/quickAddSmiles): the
 step its set-up is at - "Setting up chemistry: downloading <plugin> (42%)."
 as its files come, how far where that is reported, rounded, "Setting up
-chemistry: setting up <plugin>'s environment." as that is set up - and,
-where a SMILES typed waits for it, "This is drawn when it is ready."; and
-"Starting <plugin>. The first one takes a moment." as it starts; a SMILES
-no plugin here reads says what does, as before. Each line under the field -
+chemistry: setting up <plugin>'s environment." as that is set up - and
+"Starting <plugin>." as it starts. A SMILES typed meanwhile waits for
+none of it: Meno reads it itself. Each line under the field -
 this one, what the text is drawn as, what went wrong, an offer, the
 compounds found - comes and goes in the rows' short ease, the card growing
 and shrinking down from the field, which stays where it is; where a plugin
@@ -1163,7 +1166,7 @@ opens and closes in a short ease, and nothing of which was open is kept
 for the next time Quick Add opens. A choice puts it down where the
 double-click was; Escape, a press elsewhere or a turn of the wheel closes
 it - but not while a question is asked over the window (a "List the
-plugins online?" or a "Download RDKit?" asked from its SMILES field): the
+plugins online?" or a "Download <plugin>?" asked from its SMILES field): the
 press, the wheel and Escape are the question's, and Quick Add stays open,
 with what was typed in it, for the answer (`quickAddLeave`). Going, it does nothing more as it fades - nor does the right-click
 menu: an icon double-clicked put its choice down once, not a second time
@@ -1176,10 +1179,14 @@ led by a drag from the icon or traced with the button up - the icon
 double-clicked too: the second press, as the trace begins and where it
 began, is not the click that ends it (`traceEndedBy`, utils/press;
 before, it ended the chain at its first bond). *SMILES* opens a
-field below the row: Enter draws what is typed there, laid out by Meno's
-engine, centred where the double-click was and selected, as a paste is -
-the first time, once the plugin that reads SMILES is set up; what went
-wrong is said under the field, in a few words about the SMILES itself - a
+field below the row: Enter draws what is typed there, read by Meno's own
+reader and laid out by its engine, centred where the double-click was and
+selected, as a paste is - no plugin set up, started or asked for it, the
+first time as every time. Text after a space is refused there, naming
+it, as a field a person types in refuses it (FILE-IO.md, item 13 of *What
+is unclear today*). What went wrong is said under the field, in the
+reader's words about the SMILES itself, and the characters at fault are
+selected in the field, to be typed over - a
 formula written for it (each element once, a count after one; a SMILES
 for a halide of one atom then given - "a SMILES for it is
 Cl[Sn](Cl)(Cl)Cl" for SnCl4, a salt of groups 1 and 2 as ions,
@@ -1189,14 +1196,19 @@ closed, a symbol that is no element, an element written without its
 brackets ("Na is written in brackets: [Na]"; Co, Cs, Pb too, read as
 an atom and an aromatic one), an H written as an atom ("H is left out of
 a SMILES"), an atom with more bonds than it can take (which, with its
-charge: "its 2nd atom, O-, has 3 bonds"), an aromatic atom in no ring, an
-aromatic ring that cannot alternate. Where a plugin, or what runs it, fails and
-nothing is known of the SMILES itself, the words say what could not be
-done and what truly can be, by what kind of failure it was (lib/plugins/
-failureSaid `failureKind`): no answer in time, or the plugin stopped -
-"<plugin> did not answer. Try again."; the plugin answered that it could
-not - "This SMILES could not be made into a structure.", nothing asked
-again; its set-up not whole - "<plugin> could not be started: its set-up
+charge: "its 1st atom, O-, has 3 bonds, more than it can take"), an
+aromatic atom in no ring, an aromatic ring that cannot alternate, a mark
+on an atom that keeps no configuration ("an N of three neighbours keeps no
+configuration of its own"). Where Meno's engine cannot lay out a SMILES
+its reader reads, it is drawn as the plugin that reads SMILES draws it,
+said "Drawn as it came", only where that plugin is at hand already; with
+none, "It could not be laid out." is said under the field. Where a plugin,
+or what runs it, fails - one that looks a name up, or one being set up -
+the words say what could not be done and what truly can be, by what kind
+of failure it was (lib/plugins/failureSaid `failureKind`): no answer in
+time, or the plugin stopped - "<plugin> did not answer. Try again."; the
+plugin answered that it could not - "<plugin> could not look this name
+up.", nothing asked again; its set-up not whole - "<plugin> could not be started: its set-up
 is not whole. Remove it and add it again in Settings, Plugins." (removing
 it takes its environment away; adding it makes it anew); the network off
 or not allowed - "<plugin> needs the network; Meno is offline.", as the
@@ -1206,10 +1218,9 @@ words where a plugin is not added, in Settings, Plugins, and on the first
 start's card. Meno's log is told which plugin, where and what kind of
 failure ("Meno: Sketchkit: start failed: outside.") - never the words
 the failure came with, which may name a file. A compound found by its
-name is said so too ("This compound could not be made into a
-structure.", "<plugin> could not look this name up."); where no plugin
-here draws it, the plugins online that do are offered, as for a SMILES
-typed, and the compound is drawn once one is added. A molecule the dictionary has - a
+name whose service gives its SMILES is read by Meno's reader as a SMILES
+typed is, text after a space ignored, and one it refuses is said in the
+reader's words. A molecule the dictionary has - a
 reagent, a formula read by rule, a ligand bound only by pairs it lends:
 DMF, Et3N, PdCl2, THF, typed as written or in small letters (dmf,
 et3n), as a label is given its case on the canvas; a formula in capitals
@@ -1226,8 +1237,7 @@ is refused wherever it is typed, never read by adding an H nobody wrote:
 c1cccc1 (cyclopentadiene's ring written aromatic), c1ccnc1 (pyrrole
 without its [nH]), c1cncn1 - "its aromatic ring of 5 atoms (1, 2, 3, 4
 and 5) cannot have alternating double bonds: is a charge or an H
-missing?" (lib/chem/kekulize `aromaticRefusal`; the same words where the
-plugin that reads SMILES refuses it). A ring carbon written as a cation
+missing?" (lib/chem/kekulize `aromaticRefusal`). A ring carbon written as a cation
 or an anion with its H, [cH+] or [cH-], has its three bonds and takes no
 double bond - never a fourth bond at the C+ - so where the rest of its
 ring cannot alternate, it is refused, saying where to look:
@@ -1445,16 +1455,19 @@ on a page), and the **Newman projection** (`newman`).
   on (`straightenedGroup`, from the document's `updateBond`). A group pointing into a Haworth ring's picture - the inside places - has room
   for one label at the end of its short bond: the carbohydrate convention writes such a group as one label there (a CH2OH on C-5 pointing
   down, McNaught 1996, 2-Carb-5.5, Chart II), nothing else moved; drawn atom by atom, its further atoms are the chemist's to place.
-- **R and S** are shown at once on the ring's atoms (`stereoShown`): none while there is no centre, each as a group makes one.
-- **Right-click** (an atom or a bond of a structure holding a chair): *Flip chair* - every ring atom takes the flipped solid's place and depth and each group
+- **R and S** are shown where the chemist asks, as on any drawing (*R and S*, below: *Show R/S* on the right-click menu), never by the tool:
+  the chair, the Haworth ring, the Newman pair, a chair fused on and a ring drawn as a chair carry `stereoCentre`, not `stereoShown`. What
+  was asked for stays asked for where its atom stays - through *Flip chair*, *Fuse*, *Draw flat*, *Draw as chair* and Clean-up
+  (`rsWhenAsked.test.ts`).
+- **Right-click** (an atom or a bond of a structure holding a chair, the structure selected whole): *Flip chair* - every chair of it flipped (*On some rings*, below), and on each every ring atom takes the flipped solid's place and depth and each group
   goes from axial to equatorial or back **on the same face**, what hangs from it carried with it and turned as its bond to the ring turns (a turn,
   never a mirror: a centre off the ring - the CH of a 1-cyclohexylethanol - reads from its wedges as it did, its configuration kept); the compound is the same, and Meno's own guard
-  (`sameStereo`) is asserted before anything moves - a failure is a fault of Meno's, said, nothing moved. Offered where the structure holds one chair
-  and every group stands at one of its atom's free positions (a group drawn by hand is not guessed at; one whose bond lies within 30 degrees of a
+  (`sameStereo`) is asserted before anything moves - a failure is a fault of Meno's, said, nothing moved. Offered where the structure holds a chair -
+  two or more too, each flipped - and every group stands at one of its atom's free positions (a group drawn by hand is not guessed at; one whose bond lies within 30 degrees of a
   position's direction - short of the next of the page's drawing directions, so that Meno reads back what it draws when the depth is lost - at its length, stands at it - a sugar's group turned clear of a label - and every tool that reads a chair's positions,
   *Fuse ring*, a bond drawn out and a group dragged among them, reads them so: `placeHeld`), and where the chair stands alone (`ringAlone`:
   a ring fused, bridged or spiro on it makes it no one chair of the tool's, and it is not flipped).
-  *Draw flat* lays the structure out flat by Meno's engine, wedges for the depth, the configuration kept - refused in words as any Clean-up is where it
+  *Draw flat* on the structure lays it out flat by Meno's engine, wedges for the depth, the configuration kept - refused in words as any Clean-up is where it
   would not be. It is offered too on a chair or a Haworth ring drawn by hand that Meno reads as drawn in perspective, or takes for one whose near
   and far are not marked (*Drawn in perspective*; `projections/projection` `isProjection`, by the recognition Clean-up keeps it by): what Clean-up
   keeps as drawn, *Draw flat* lays out flat, and 3D made from it says it takes the configuration only, as from the tool's chair. *Flip chair*
@@ -1488,7 +1501,39 @@ on a page), and the **Newman projection** (`newman`).
   as above for every picture of the chair, the places as drawn (1152 drawings), and R and S of two 2-methyl-cis-decalins worked by hand,
   one with its methyl at a shortened place. Groups led out of the new ring before this (by the plain rule) stay where they are and are read
   as they were.
-- **Draw as chair** (a flat six-membered ring right-clicked inside, on its own menu; `projections/fromFlat`): the ring drawn as a chair of the
+- **On some rings** (the maintainer: chair or flat by ring and by selection; `projections/onRings`, `projections/flatBeside`). *Draw as chair*,
+  *Flip chair* and *Draw flat* act on the rings the menu is on, and every other ring keeps its form - a chair stays a chair as it lies, a flat
+  ring stays flat: a ring right-clicked inside, on its own menu, whatever is selected elsewhere; the rings that atoms and bonds selected
+  together - part of a structure - hold whole (each of five or six atoms all selected; `ringsAmongAtoms`), on their menu after its other
+  rows, one group - right-clicked on an atom or a bond of them, or inside a ring they hold whole; and a structure selected whole, every ring of
+  it. *Draw as chair* draws each flat six-ring of them the tool draws, *Flip chair* flips each chair of the tool's, *Draw flat* lays flat each
+  ring with depth (a chair, a Haworth ring); offered where one of them is such a ring. The rings are done one after another, each on the
+  drawing the last left: a sugar's units from its chain's reducing end outward, link by link - the order Clean-up's own chairs are drawn
+  in - and any other ring after them, of two alike the one whose lowest atom ranks lowest in the canonical order. Each is done beside the
+  structure's other projections - its other chairs and Haworth rings, a Newman pair, a ring system drawn in perspective (`heldBeside`) -
+  which are moved along whole, never turned: the side holding the most of them stays where it is (of two alike, the one whose first atom
+  ranks lowest), each other one moved by its bond's end. What they change is one step to undo; the compound is the same after it (each
+  ring's own guard, and for a flip `sameStereo` over all of it, before anything moves); no R or S is shown that was not asked for, and
+  what was asked for stays. The menu reads only whether each row is offered as it opens (`chairsAsked`, `flipsAsked`: what the tools ask
+  before they draw); the chairs and flips are worked out once the row is chosen.
+  A flip beside a held side keeps its link (of the flipped chair's two forms, the one whose link angle holds); a plain chain of the
+  flipped chair (a CH2OH) that comes nearer than a bond to a side is drawn mirrored across its bond to the ring where that leaves it
+  clearer. Two chairs flipped side by side can hang their link O on two axial bonds, which, drawn straight up or down, put the two rings on
+  one point; each such link is opened (`linksOpened`): both its bonds turned off their places by at most 30 degrees - the turn a bond is
+  still read on its place by - the link and the side of it farther from the reducing end moved along, the turn whose link angle comes
+  nearest the range kept, then the one meeting the rest least.
+  *Draw flat* on rings of a structure none of whose other projections stays is Clean-up's *Draw flat* on that structure, whole, as
+  before. Where one stays, the rings are laid flat in place (`flatBeside`): the structure is laid out flat through the one door, every
+  group drawn out (no label written - where one would be, nothing is moved and Meno says so: "These rings could not be laid flat while
+  the rest stays as drawn, so nothing was moved."); each piece of it reached from the rings without passing an atom that keeps its depth
+  is taken from that drawing, scaled to the page's bond length, and set in place, turned about its one bond to the side held most so that
+  side stays where it is, each other side moved along whole by its bond's end. Of the turns tried (the door's own, then 5 degrees at a time
+  either way), the one whose links keep their angle - a sugar's link O in the range Clean-up's chairs keep (`linkAngleHeld`), any other
+  atom bound across 75 degrees or more - then the one with fewest atoms of the piece within half a bond of the rest and fewest bonds
+  crossing, then the one nearest the door's own; read again, the compound the same and every centre outside the piece as it was, or the
+  next; none, nothing is moved, said as above. A piece joined to a side by two bonds or more (a ring fused on a chair) is not laid flat
+  beside it.
+- **Draw as chair** (a flat six-membered ring right-clicked inside, on its own menu, or each of a selection's: *On some rings*, above; `projections/fromFlat`): the ring drawn as a chair of the
   tool's, each group moved onto the free position that states the configuration the flat drawing states (the reader's, asked of the solid's
   own places), what hangs from it carried as drawn, turned as its bond to the ring turns, the ring's wedges gone (its configuration is in the
   depth now), as one step. A wedge narrow at an atom off the ring is that atom's - a centre beside the ring or further out, such as the CH of
@@ -1558,8 +1603,8 @@ on a page), and the **Newman projection** (`newman`).
   1,2-dimethylcyclohexane diequatorial and flipped diaxial are one compound, cis another; at every centre the R or S shown and the one the MOL
   says are the same, and none is left open, before and after two groups are exchanged or one is moved (`chairMiddleAtoms.test.ts`).
 - **What a chair states.** A projection always states a configuration (Brecher 2008, ST-3.2: every centre without a wavy bond): a group led out
-  "wherever it fits" has drawn one, meant or not, and the R and S shown are the check. To leave a centre open, make its bond wavy. An atom dragged by
-  hand keeps its depth: what is read may change, and only the labels say so.
+  "wherever it fits" has drawn one, meant or not, and its R and S, shown where asked for (*Show R/S*), are the check. To leave a centre open, make its bond wavy. An atom dragged by
+  hand keeps its depth: what is read may change, and only its R and S, where asked for, say so.
 - **The Haworth ring** (Quick Add, *Projections*: one icon - a ring of six, a pyranose's; the icon chosen again from Quick Add opened on the ring it put
   down, while that ring is as it was with nothing done since, makes it a ring of five, a furanose's, in its place as one step, and again back
   (opened anywhere else, another ring is put down there) - `putHaworth`, the icon's tip saying
@@ -1833,7 +1878,7 @@ interface does under the press, its wider shadow drawn in to half.
     atom map - and nothing of the selection's - *Export…*, *Copy as
     SMILES*, turning over, *Slide around*, *Box around*, *Use as input*,
     *Save as abbreviation…*. A ring's menu is its own whatever is selected
-    elsewhere, *Draw as chair* on it. An arrow, a "+", words, a shape and
+    elsewhere, *Draw as chair*, *Flip chair* and *Draw flat* on it alone (*Projections*, *On some rings*). An arrow, a "+", words, a shape and
     a cycle, which stand alone on the page, have *Cut* and *Copy*; an atom and a bond,
     parts of a structure, do not, and Ctrl/⌘+X and C still cut and copy
     them.
@@ -2800,10 +2845,23 @@ All hover-based, as above.
     nothing of it is saved in the file or the style, and the next plain
     Clean-up gives the usual drawing. The options:
     - *Labels*: *Auto* (the key's: groups a chemist would write by name
-      written so, where that hides less) or *Drawn out* (no group written:
-      the drawing a structure placed from its SMILES gets - paclitaxel
-      stays 64 atoms, as placed). A label already on the page stays a
-      label in both. Listed for whole structures.
+      written so, where that hides less, and a whole ion alone as its
+      formula; a label already on the page is judged the same, whoever
+      wrote it, so one the rules would not write is drawn out - a Ph typed
+      on a carbon - and one they would is written again as it was, its
+      words and its atom kept - an OTBS typed on an alcohol's O, a PF6-
+      alone), *Written by name* (every group Meno has a name for written
+      so, the largest first, methyl and ethyl too, as long as two atoms
+      stay drawn: paclitaxel's NHBz, OBz, two OAc, the side chain's phenyl
+      and its four methyls; toluene's methyl, its ring drawn), *Drawn out*
+      (no group written and every label Meno can draw out drawn out, each
+      where it stands: the drawing a structure placed from its SMILES gets
+      - paclitaxel stays 64 atoms, as placed) or *Kept as written* (every
+      label already on the page kept, with its words, no other written,
+      the rest laid out round them). A label Meno cannot draw out - R, X,
+      words it has no group for, NH4+ - stays as it is in every choice.
+      Listed for whole structures, and for a label alone on the page that
+      Meno can draw out.
     - *Chairs*: *Auto* (the key's: each sugar a chair where it is known
       which, a chair or Haworth ring of the chemist's kept) or *Flat* (every
       sugar ring flat with wedges, and a chair or Haworth ring of the
@@ -2984,7 +3042,9 @@ All hover-based, as above.
     share beyond its ball.
   - **Meno's own** (docs/CIP.md): each worked out by Meno's reading of the
     CIP rules, off the drawing's thread, only for the atoms and bonds they
-    are asked for on - no plugin needed. One asked for that has none says
+    are asked for on - no plugin needed: *Show R/S* sets none up and says
+    nothing as they come (utils/stereoShown `runStereoItem`,
+    `stereoShownOwn.test.ts`). One asked for that has none says
     why while the pointer is on it - its groups alike, none drawn, a
     structure too large to work it out - and a Z or E that turns in the
     mirror image (seqCis, seqTrans) says so there too. A protonated
@@ -3025,7 +3085,12 @@ All hover-based, as above.
     atom's and bond's own, `stereoShown`, on a drawing; a molecule in 3D's
     `stereo.shown` - as one undo step, in the workspace's file and in a
     copy; a drawing and the molecule in 3D made from it each keep their
-    own. A molecule in 3D made with the other stereoisomers its drawing
+    own. No drawing tool shows them by itself: a chair, a Haworth ring or a
+    Newman pair put down, a chair fused on, a flat ring drawn as a chair
+    show none until asked (*Projections*). A file saved while a tool still
+    set them keeps them as it was saved: such a flag cannot be told from
+    one the chemist asked for, so no converter takes it off. A molecule
+    in 3D made with the other stereoisomers its drawing
     leaves open shows its open centres until it is asked otherwise, to
     tell them apart (docs/WORKSPACE.md, *Told apart*). Settings no longer
     has a switch for them; one in an old settings file is not read.
@@ -4513,7 +4578,7 @@ lipids each have their own way of being drawn, which it should know.
      is drawn open, though the smallest ring a run can be trans in is
      larger than a double bond's: there Meno may leave open what only cis
      can be, never state the other isomer. A structure drawn from a
-     plugin's MOL block - a SMILES's, a step's, the formula of a molecule
+     plugin's MOL block - a SMILES's the plugin drew, a step's, the formula of a molecule
      in 3D - shows no run's cis or trans but one Meno's own reading of its
      text gives (of a molecule in 3D, of its places: each allene's axis and
      odd cumulene's cis or trans as it stands, an H at a run's end standing
@@ -4617,16 +4682,29 @@ lipids each have their own way of being drawn, which it should know.
      and with C4 wedged the two together state one enantiomer. The end of
      a butatriene, or an alkene's carbon, is read as before: its double
      bonds lie in the page.
-   - A SMILES is still read by RDKit, whose drawing says what it means;
-     the engine then draws it (RDKit's drawing stands, should the engine
-     fail).
+   - A SMILES is read by Meno's own reader (`lib/chem/smiles.ts`), whose
+     atoms, bonds, orders, H and marks the engine is given as they are read
+     (`utils/smilesDrawn.ts`), its atom classes as map numbers and an atom
+     written short of its H's a radical; only where the engine cannot lay it
+     out, or the drawing kept would leave out what the text gives, is it
+     drawn as the plugin that reads SMILES draws it, and that only where the
+     plugin is at hand already (FILE-IO.md, item 13 of *What is unclear
+     today*).
    - A bond from a label to a label at a terminal atom - Mg-Br, O-3H - is
      drawn just long enough for the two, in the drawing's style, where at a
      bond's length they would take more of it than their room
      (`labelShareMax`; the maintainer, 2026-10-13). Only Clean-up and a
      SMILES do it: a bond drawn by hand keeps its length.
    - Clean-up writes by name the groups a chemist would write so
-     (`lib/chem/contract.ts`, agreed 2026-10-02). Drawing a label out
+     (`lib/chem/contract.ts`, agreed 2026-10-02), and judges a label
+     already on the drawing the same way, whoever wrote it: the labels
+     are drawn out first, each where it stands, and the rules then write
+     what they write - a label written again as it was keeps its atom and
+     its words, so nothing moves; one they would not write stays drawn out
+     (`chem/cleanUp.ts`, `labelsOut`). Of two groups alike in size, the one
+     already written is written. A label Meno cannot draw out (R, X, words
+     it has no group for) stays a label, and a label alone on the page is
+     judged as a structure is. Drawing a label out
      (*Expand abbreviation*) puts the group in free space: away from all
      the atom's bonds, in the widest opening between them as a drawn
      substituent is (GR-4.1.2; an NMe in a chain, its methyl 120 degrees
@@ -4672,6 +4750,11 @@ lipids each have their own way of being drawn, which it should know.
        decided by Meno's own label reader: the label must split into the
        atom, its H and the groups, and be read back as exactly the atoms
        it stands for, or it is not written;
+     - a whole ion alone - one centre with four atoms or more of one other
+       element on it and nothing else, of charge one - is written as its
+       formula with its charge where Meno reads that formula back as the
+       same ion: PF6-, BF4-, ClO4-, SbF6-, AlCl4-. Acetate, a charge of
+       two, or a centre with anything else on it is drawn;
      - what the last edit drew out of a label stays drawn out for the
        Clean-up straight after it, and for that one only, so that nothing
        is left drawn out for good;
@@ -4681,6 +4764,15 @@ lipids each have their own way of being drawn, which it should know.
        element's own at the atom's charge (VAL=4 on Si, as a typed
        SMILES's structure has on every Si) says nothing more, and leaves
        TMS and OTBS written by name; any other set valence keeps it drawn.
+
+     *Clean up with options* asks the rules otherwise, one run at a
+     time (`labelTrials`): *Written by name* writes every named group and
+     formula, the largest first, wherever it hangs, methyl and ethyl too,
+     as long as two atoms stay drawn - a heteroatom whose groups are all
+     written goes into their label (OTBS), or stays drawn beside them
+     where the label would leave one atom drawn (tert-butyl methyl ether:
+     t-Bu, O and its methyl); *Drawn out* writes nothing; *Kept as
+     written* writes nothing and keeps every label already there.
 
      It is one undo step with the layout. The dictionary's pictures of
      reagents, complexes and counter-anions (BArF's CF3) follow the same

@@ -5,9 +5,9 @@ import { CLEAN_UP_DEFAULTS, CLEAN_UP_ROWS, optionsForm, optionsRead, rowsFor } f
 // is told and the record the door takes, all read from it. Known answers, written out.
 
 describe("the options of one Clean-up", () => {
-  it("are Labels (Auto, Drawn out) and Chairs (Auto, Flat), in that order; the first choice of each is the key's", () => {
+  it("are Labels (Auto, Written by name, Drawn out, Kept as written) and Chairs (Auto, Flat), in that order; the first choice of each is the key's", () => {
     expect(CLEAN_UP_ROWS.map((r) => [r.field, r.name, r.choices.map((c) => `${c.value}=${c.name}`)])).toEqual([
-      ["labels", "Labels", ["auto=Auto", "drawnOut=Drawn out"]],
+      ["labels", "Labels", ["auto=Auto", "byName=Written by name", "drawnOut=Drawn out", "kept=Kept as written"]],
       ["chairs", "Chairs", ["auto=Auto", "flat=Flat"]],
     ]);
     expect(CLEAN_UP_DEFAULTS).toEqual({ labels: "auto", chairs: "auto" });
@@ -40,7 +40,7 @@ describe("the form a conversation is told the options in", () => {
 
   it("says each option's choices as the screen names them, word for word", () => {
     expect(optionsForm().properties.labels.description).toBe(
-      'Labels: groups such as OAc, OBz or PPh3. "auto" (Auto): each group a chemist would write by name written so, where that hides less; "drawnOut" (Drawn out): no group written by name: each drawn out where its label would stand, as a structure placed from a SMILES is.',
+      'Labels: groups such as OAc, OBz or PPh3. "auto" (Auto): each group a chemist would write by name written so, where that hides less, and a lone ion such as PF6- as its formula; a label already there that would not be written so drawn out; "byName" (Written by name): every group that has a name written by it, methyl and ethyl too, the largest first, as long as two atoms stay drawn beside it; "drawnOut" (Drawn out): no group written by name: each drawn out where its label would stand, as a structure placed from a SMILES is, a label already there too; "kept" (Kept as written): every label already there kept with its words, no other written, the rest laid out round them.',
     );
     expect(optionsForm().properties.chairs.description).toBe(
       'Chairs: sugar rings. "auto" (Auto): each sugar ring a chair where it is known which chair, else flat with wedges; a chair or Haworth ring drawn by hand kept; "flat" (Flat): every sugar ring flat with wedges, and a chair or Haworth ring drawn by hand laid flat too.',
@@ -54,6 +54,8 @@ describe("what is asked, read", () => {
     expect(optionsRead({ labels: "drawnOut" })).toEqual({ ok: true, options: { labels: "drawnOut", chairs: "auto" } });
     expect(optionsRead({ chairs: "flat" })).toEqual({ ok: true, options: { labels: "auto", chairs: "flat" } });
     expect(optionsRead({ labels: "drawnOut", chairs: "flat" })).toEqual({ ok: true, options: { labels: "drawnOut", chairs: "flat" } });
+    expect(optionsRead({ labels: "byName" })).toEqual({ ok: true, options: { labels: "byName", chairs: "auto" } });
+    expect(optionsRead({ labels: "kept" })).toEqual({ ok: true, options: { labels: "kept", chairs: "auto" } });
   });
 
   it("gives a new record each time, never the key's own", () => {
@@ -68,10 +70,10 @@ describe("what is asked, read", () => {
   });
 
   it("refuses a value an option has not, naming the option, its values and what was given", () => {
-    expect(optionsRead({ labels: "byName" })).toEqual({ ok: false, why: '"labels" is one of "auto", "drawnOut", not "byName"' });
+    expect(optionsRead({ labels: "Written by name" })).toEqual({ ok: false, why: '"labels" is one of "auto", "byName", "drawnOut", "kept", not "Written by name"' });
     expect(optionsRead({ chairs: "Flat" })).toEqual({ ok: false, why: '"chairs" is one of "auto", "flat", not "Flat"' });
-    expect(optionsRead({ labels: 1 })).toEqual({ ok: false, why: '"labels" is one of "auto", "drawnOut", not 1' });
-    expect(optionsRead({ labels: null })).toEqual({ ok: false, why: '"labels" is one of "auto", "drawnOut", not null' });
+    expect(optionsRead({ labels: 1 })).toEqual({ ok: false, why: '"labels" is one of "auto", "byName", "drawnOut", "kept", not 1' });
+    expect(optionsRead({ labels: null })).toEqual({ ok: false, why: '"labels" is one of "auto", "byName", "drawnOut", "kept", not null' });
   });
 
   it("refuses what is no object", () => {

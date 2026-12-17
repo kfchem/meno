@@ -177,6 +177,37 @@ export function steroid(molecule: string, a: number[], b: number[], c: number[],
   ];
 }
 
+/** The rings of the ring system through `atom`: its rings of the smallest set, and every ring sharing an atom with one of them. */
+export function systemRings(s: Seen, atom: number): number[][] {
+  const own = s.rings.filter((r) => r.includes(atom));
+  for (let grew = true; grew; ) {
+    grew = false;
+    for (const r of s.rings) {
+      if (own.includes(r) || !own.some((q) => q.some((a) => r.includes(a)))) continue;
+      own.push(r);
+      grew = true;
+    }
+  }
+  return own;
+}
+
+/**
+ * A row of fused rings, the ring system through `atom`, rising to the right: its rightmost ring's middle above its leftmost's, by a
+ * quarter of a bond (GR-3.4.2: the extra rings toward the right and the top).
+ */
+export function rowRises(molecule: string, atom: number): Statement {
+  return {
+    molecule,
+    says: "the ring row rises to the right",
+    holds: (s) => {
+      const middles = systemRings(s, atom).map((r) => s.mid(r));
+      const left = middles.reduce((p, q) => (q.x < p.x ? q : p));
+      const right = middles.reduce((p, q) => (q.x > p.x ? q : p));
+      return s.right(right, left) && s.above(right, left);
+    },
+  };
+}
+
 /** The big ring of a drawing: its largest ring of the smallest set (through `through`, where given). */
 export function bigRing(s: Seen, through?: number): number[] {
   return s.rings.filter((r) => through == null || r.includes(through)).reduce((p, q) => (q.length > p.length ? q : p));

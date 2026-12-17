@@ -42,6 +42,7 @@ import {
 import { makeDelete, makeMove, makeTurn, NAMES_MOST, OVER, planDelete, planMove, planTurn, type DeletePlan, type MovePlan, type TurnPlan } from "./deleteMoveTurn";
 import { makeRewrite, planRewriteOffThread, REWRITE_EXAMPLE, type RewritePlan } from "./rewrite";
 import { GROUP_KINDS, GROW_EXAMPLE, makeGrow, planGrow, type GrowPlan } from "./grow";
+import { CLEAN_UP_EXAMPLE, CLEAN_UP_FIELDS, CLEAN_UP_OPTIONS_SAID, makeCleanUp, planCleanUp, type CleanUpPlan } from "./cleanUp";
 import { make3dPut, MADE3D_EXAMPLE, MAKING_3D, ONE_EXAMPLE, plan3d, type Made3DPlan } from "./made3d";
 import { FIGURE_EXAMPLE, figureWorking, makeFigure, planFigure, REGION_EXAMPLE, type FigurePlan } from "./figure";
 import { COMPOUNDS_EXAMPLE, makeCompounds, planCompounds, readAwhile, type CompoundsPlan } from "./compounds";
@@ -116,8 +117,14 @@ const object = (properties: Record<string, Form>, required: readonly string[] = 
 const text = (maxLength?: number, description?: string): Form => ({ type: "string", ...(maxLength ? { maxLength } : {}), ...(description ? { description } : {}) });
 // (its sorts of name after a sentence of its own: the card says the first, never a name - said `refusalSaid`)
 const NAME = text(200, "A name as list and read give it. A kind and a number: structure:12, atom:12, bond:7, step:3");
+// ("from", as each command of put that takes it reads it: the model is given one "from" for them all, so each is said)
+const FROM = text(200, 'A name as list and read give it. For "wire", a set: set:3; for "arrow between atoms", an atom or the H\'s written in its label: atom:3, atom:12/h; for "electron arrow", an atom or a bond: atom:3, bond:7; for "structure from a figure", a picture, picture:2, or a region of a PDF\'s page as read gives a compound\'s figure, pdf:<SHA-256>/<page>/<left>,<top>,<right>,<bottom>');
 // ("of", as each command of put that takes it reads it: the model is given one "of" for them all, so each is said)
 const OF = text(200, 'A name as list and read give it. For "words" and "3D structure", a structure or any of its atoms: structure:12, atom:4; for "compounds as a set", a PDF: pdf:2');
+// ("to", as each command of put that takes it reads it: the model is given one "to" for them all, so each is said)
+const TO = text(200, 'A name as list and read give it. For "wire", a step: step:7; for "arrow between atoms", an atom or the H\'s written in its label: atom:11, atom:12/h; for "electron arrow", an atom, a bond, or the gap between two atoms where a bond forms: atom:7, bond:7, gap:3-9');
+// ("options", as each command of change that takes it reads it: the model is given one "options" for both, so each is said)
+const OPTIONS: Form = { type: "object", description: `Options by name. For "set", a step's, checked as its card checks them; for "clean_up", one Clean-up's, ${CLEAN_UP_FIELDS}, each as clean_up says` };
 const one = (v: string): Form => ({ type: "string", enum: [v] });
 const NAMES: Form = { type: "array", items: text(200), minItems: 1, maxItems: NAMES_MOST, description: "Names as list and read give them. Each a kind and a number: structure:12, atom:12, bond:7, arrow:2, step:3, wire:14" };
 
@@ -301,7 +308,7 @@ export const TABLE: readonly Entry[] = [
     tool: "put",
     command: "wire",
     right: "propose",
-    takes: object({ what: one("wire"), from: NAME, to: NAME, port: text(40) }, ["what", "from", "to"]),
+    takes: object({ what: one("wire"), from: FROM, to: TO, port: text(40) }, ["what", "from", "to"]),
     does: '"wire": a wire from a set to a step, {"what": "wire", "from": "set:3", "to": "step:7"}, and "port" where the step takes more than one.',
     example: '{"what": "wire", "from": "set:3", "to": "step:7"}',
     plan: (c, args) => planWire(c.page(), c.scope(), args),
@@ -327,7 +334,7 @@ export const TABLE: readonly Entry[] = [
     tool: "put",
     command: "arrow between atoms",
     right: "propose",
-    takes: object({ what: one("arrow between atoms"), from: NAME, to: NAME }, ["what", "from", "to"]),
+    takes: object({ what: one("arrow between atoms"), from: FROM, to: TO }, ["what", "from", "to"]),
     does: [
       '"arrow between atoms": an arrow that ties two atoms the person wants related, {"what": "arrow between atoms", "from": "atom:3", "to": "atom:11"} - "from" and',
       '"to" each an atom, or the H\'s written in its label where read gives them (hInLabel, atom:12/h); an H written nowhere is drawn first. It carries no meaning of its own:',
@@ -342,7 +349,7 @@ export const TABLE: readonly Entry[] = [
     tool: "put",
     command: "electron arrow",
     right: "propose",
-    takes: object({ what: one("electron arrow"), from: NAME, to: NAME, head: { type: "string", enum: ["full", "fishhook"] } }, ["what", "from", "to"]),
+    takes: object({ what: one("electron arrow"), from: FROM, to: TO, head: { type: "string", enum: ["full", "fishhook"] } }, ["what", "from", "to"]),
     does: [
       '"electron arrow": electrons moving in a mechanism step, {"what": "electron arrow", "from": "atom:3", "to": "atom:7"} - "from" an atom (its lone pair or',
       'charge) or a bond, "to" an atom, a bond or the gap between two atoms where a bond forms (gap:3-9); "head" "full" for a pair, as one is first drawn, or',
@@ -403,7 +410,7 @@ export const TABLE: readonly Entry[] = [
     takes: object(
       {
         what: one("structure from a figure"),
-        from: text(200, "A picture as list names it (picture:2), or a region of a PDF's page as read gives a compound's figure (pdf:<SHA-256>/<page>/<left>,<top>,<right>,<bottom>)"),
+        from: FROM,
         by: one("plugin"),
       },
       ["what", "from"],
@@ -457,7 +464,7 @@ export const TABLE: readonly Entry[] = [
         label: text(40),
         charge: { type: "integer", minimum: -CHARGE_MOST, maximum: CHARGE_MOST },
         radical: { type: "boolean" },
-        options: { type: "object" },
+        options: OPTIONS,
         colour: text(20, 'A colour as #rrggbb, or "none"'),
         highlight: text(20, 'A colour as #rrggbb, or "none"'),
         kind: { type: "string", enum: Object.keys(ARROW_KINDS) },
@@ -545,7 +552,7 @@ export const TABLE: readonly Entry[] = [
     ),
     does: [
       '"move": structures, atoms or bonds of a drawing, and a workflow\'s steps and sets, moved together "by" how far, as a drag moves them - {"command": "move", "ids": ["structure:12"], "by": {"x": 4, "y": 0}} -',
-      'or atoms each put at its own place, "places" - {"command": "move", "places": {"atom:3": {"x": 12.5, "y": 8}}}. To place things, never to tidy a structure.',
+      'or atoms each put at its own place, "places" - {"command": "move", "places": {"atom:3": {"x": 12.5, "y": 8}}}. To place things, never to tidy a structure: use clean_up.',
       "Never out of the frame, nor under its card - nor anything that goes with it. Arrows between atoms are laid again; a structure's words and number go with it;",
       "a set takes what it holds along, a Repeat the steps it holds; a step's wires follow its card.",
       "Refused, nothing changed, where anything that would go with it lies outside the frame: words tied to it, an arrow to an atom, an arrow or \"+\" beside it.",
@@ -606,6 +613,23 @@ export const TABLE: readonly Entry[] = [
     plan: (c, args) => planRewriteOffThread(c.page(), c.scope(), args),
     make: (c, p) => makeRewrite(c.page, c.calls, c.scope(), p),
     said: SAID["change rewrite"],
+  }),
+  changing<CleanUpPlan>({
+    tool: "change",
+    command: "clean_up",
+    right: "propose",
+    takes: object({ command: one("clean_up"), ids: NAMES, options: OPTIONS }, ["command", "ids"]),
+    does: [
+      `"clean_up": structures drawn anew by Meno's rules, as the person's Clean-up draws them - ${CLEAN_UP_EXAMPLE} -`,
+      '"ids" a structure whole, or atoms and bonds of one: two or more of a structure, less than all of it, clean up that part alone, between the rest of it kept where it is, its ring systems whole, as Clean up this part does; one atom or bond, the structure whole.',
+      `"options" as Clean up with options takes them, for whole structures, each only where it changes anything: ${CLEAN_UP_OPTIONS_SAID}`,
+      "Every name stays, R and S, E and Z, which H a drawn H is; a group written by its name takes the atoms it stands for. A structure Clean-up cannot lay out is left as drawn, and said. To place a structure, use move.",
+      'The answer names the structures cleaned up by their names now ("cleaned"), those cleaned up by a part ("parts"), the atoms "added" and "deleted", what was "left" as drawn, and what reads otherwise.',
+    ].join(" "),
+    example: CLEAN_UP_EXAMPLE,
+    plan: (c, args) => planCleanUp(c.page(), c.scope(), args, () => c.calls.justExpanded()),
+    make: (c, p) => makeCleanUp(c.page, c.calls, c.scope(), p),
+    said: SAID["change clean_up"],
   }),
   changing<NumberPlan>({
     tool: "change",

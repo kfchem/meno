@@ -4,7 +4,7 @@ Put a small chain down from its SMILES, make it in 3D, and go through the confor
 
 1. {#open-quick-add} Double-click an empty spot on the page. A row of icons opens, with a field under it.
 2. {#type-smiles} Type `CCCCC`, the SMILES of pentane. Under the field, *SMILES* shows the formula it reads.
-3. {#put-down} Press Enter. The first time, Meno starts its chemistry plugin, which takes a moment; then the chain is put down where you double-clicked, chosen.
+3. {#put-down} Press Enter. The chain is put down where you double-clicked, chosen.
 4. {#let-go-drawing} Click an empty spot on the page, so that the chain is no longer chosen.
 5. {#right-click} Press and hold the middle atom of the chain: after a moment the whole chain is chosen, shown in blue. Then right-click it.
 6. {#make-3d} Choose *3D structure*, the icon marked *3D*. The molecule in 3D comes to rest beside the drawing, and a chip under it says which conformer is shown: its number of how many, its energy above the lowest, and its share of the set.

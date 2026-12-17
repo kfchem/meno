@@ -32,6 +32,8 @@ import { planWords } from "./marks";
 import { planProcedure } from "./procedure";
 import { useAppSettings } from "../../../../lib/settings/appSettings";
 import { planRewrite } from "./rewrite";
+import { cleanUp } from "../chem/cleanUp";
+import { CLEAN_UP_ROWS } from "../../../../lib/chem/cleanUpOptions";
 import { setConnectionMaker } from "./connections";
 import { setPrograms } from "./programs";
 import { plan3d } from "./made3d";
@@ -45,7 +47,7 @@ import { scriptedModel } from "./scripted";
 import { callTool, NO_SUCH } from "./tools";
 import { inScope } from "./scope";
 import { search } from "./search";
-import { refusalSaid } from "./said";
+import { callLine, callSaid, exchangeRows, refusalSaid } from "./said";
 import { TABLE, entryArguments, entryNameOf, pageMoved, toolsFor, changeTool, type Args } from "./table";
 import { runTurn, scopeOf, TOLD } from "./turn";
 import { lookAt } from "./look";
@@ -469,6 +471,16 @@ const CASES: readonly Case[] = [
     person: (s, p) => void s.rewriteStructure(planned(planRewrite(p.doc.getState(), p.scope(), { command: "rewrite", id: "structure:1", smiles: "[CH3:1][CH2:2][O:3]C(C)=O" })).edit),
   },
   {
+    entry: "change clean_up",
+    // (the ethanol's O put off its place first, so that Clean-up has something to do)
+    setup: (p) => p.doc.edit("move", (d) => ({ ...d, model: { ...d.model, atoms: d.model.atoms.map((a) => (a.id === 3 ? { ...a, x: a.x + 0.6, y: a.y + 0.8 } : a)) } })),
+    args: () => ({ command: "clean_up", ids: ["structure:1"] }),
+    outside: () => ({ command: "clean_up", ids: ["structure:31"] }),
+    // (the Clean-up key, the pointer over the ethanol)
+    person: (_s, p) => cleanUp(p.store, 1),
+    touches: [1, 2, 3],
+  },
+  {
     entry: "change number",
     marked: true,
     args: (p) => ({ command: "number", id: `arrow:${p.marks.arrow}` }),
@@ -552,10 +564,45 @@ describe("the one table of commands, swept", () => {
     const given = toolsFor({ rights: { read: true, propose: true } }, true);
     expect(given.map((t) => t.name)).toEqual(["list", "read", "search", "look", "ask", "put", "change"]);
     expect(given.find((t) => t.name === "put")!.takes).toMatchObject({ required: ["what"], properties: { what: { enum: ["structure", "arrow", "plus", "text", "step", "wire", "procedure", "arrow between atoms", "electron arrow", "words", "3D structure", "structure from a figure", "compounds as a set"] } } });
-    expect(given.find((t) => t.name === "change")!.takes).toMatchObject({ required: ["command"], properties: { command: { enum: ["set", "delete", "move", "turn", "rewrite", "number", "grow"] } } });
+    expect(given.find((t) => t.name === "change")!.takes).toMatchObject({ required: ["command"], properties: { command: { enum: ["set", "delete", "move", "turn", "rewrite", "clean_up", "number", "grow"] } } });
     // (what Meno tells the model each go: still short, and now that its changes wait, names last, and to read first)
     expect(TOLD.split("\n")).toHaveLength(4);
     expect(TOLD).toContain("keep or discard");
+  });
+
+  it("says put's one \"from\" as each command that takes it reads it: a set for a wire, an atom or H for an arrow between atoms, an atom or bond for an electron arrow, a picture or a PDF's region for a figure", () => {
+    const from = toolsFor({ rights: { read: true, propose: true } }, true).find((t) => t.name === "put")!.takes.properties!.from;
+    expect(from.description).toBe(
+      'A name as list and read give it. For "wire", a set: set:3; for "arrow between atoms", an atom or the H\'s written in its label: atom:3, atom:12/h; for "electron arrow", an atom or a bond: atom:3, bond:7; for "structure from a figure", a picture, picture:2, or a region of a PDF\'s page as read gives a compound\'s figure, pdf:<SHA-256>/<page>/<left>,<top>,<right>,<bottom>',
+    );
+    // (every command that takes it named in it, and each taking it as said - the figure's reading no longer lost behind the wire's)
+    const taking = TABLE.filter((e) => e.tool === "put" && e.takes.properties?.from);
+    expect(taking.map((e) => e.command)).toEqual(["wire", "arrow between atoms", "electron arrow", "structure from a figure"]);
+    for (const e of taking) {
+      expect(from.description, e.command).toContain(`"${e.command}"`);
+      expect(e.takes.properties!.from).toEqual(from);
+    }
+    // (a refusal of it: the card says its first sentence, never a name)
+    expect(refusalSaid(`"from" is a string - ${from.description}: {"what": "structure from a figure", "from": "picture:2"}`)).toBe('"from" is a string - A name as list and read give it');
+  });
+
+  it("says put's one \"to\" as each command that takes it reads it: a step for a wire, an atom or H for an arrow between atoms, an atom, a bond or a gap for an electron arrow", () => {
+    const to = toolsFor({ rights: { read: true, propose: true } }, true).find((t) => t.name === "put")!.takes.properties!.to;
+    expect(to.description).toBe(
+      'A name as list and read give it. For "wire", a step: step:7; for "arrow between atoms", an atom or the H\'s written in its label: atom:11, atom:12/h; for "electron arrow", an atom, a bond, or the gap between two atoms where a bond forms: atom:7, bond:7, gap:3-9',
+    );
+    // (every command that takes it named in it, and each taking it as said - the electron arrow's gap no longer lost behind the wire's step)
+    const taking = TABLE.filter((e) => e.tool === "put" && e.takes.properties?.to);
+    expect(taking.map((e) => e.command)).toEqual(["wire", "arrow between atoms", "electron arrow"]);
+    for (const e of taking) {
+      expect(to.description, e.command).toContain(`"${e.command}"`);
+      expect(e.takes.properties!.to).toEqual(to);
+    }
+    // (each reading it names, read by its command: a gap for an electron arrow's end, an H written in a label for an arrow between atoms)
+    expect(to.description).toContain("gap:3-9");
+    expect(to.description).toContain("atom:12/h");
+    // (a refusal of it: the card says its first sentence, never a name)
+    expect(refusalSaid(`"to" is a string - ${to.description}: {"what": "electron arrow", "from": "atom:3", "to": "gap:3-9"}`)).toBe('"to" is a string - A name as list and read give it');
   });
 
   it("says put's one \"of\" as each command that takes it reads it: a structure for words and a 3D structure, a PDF for its compounds - its names past the card's sentence", () => {
@@ -572,6 +619,28 @@ describe("the one table of commands, swept", () => {
     expect(refusalSaid(`"of" is a string - ${of.description}: {"what": "compounds as a set", "of": "pdf:2", "numbers": ["1"]}`)).toBe('"of" is a string - A name as list and read give it');
   });
 
+  it("says change's one \"options\" as each command that takes it reads it: a step's for set, one Clean-up's for clean_up - its names past the card's sentence", () => {
+    const change = toolsFor({ rights: { read: true, propose: true } }, true).find((t) => t.name === "change")!;
+    const options = change.takes.properties!.options;
+    expect(options.description).toBe('Options by name. For "set", a step\'s, checked as its card checks them; for "clean_up", one Clean-up\'s, "labels", "chairs", each as clean_up says');
+    // (every command that takes it named in it, and each taking it as said)
+    const taking = TABLE.filter((e) => e.tool === "change" && e.takes.properties?.options);
+    expect(taking.map((e) => e.command)).toEqual(["set", "clean_up"]);
+    for (const e of taking) {
+      expect(options.description, e.command).toContain(`"${e.command}"`);
+      expect(e.takes.properties!.options).toEqual(options);
+    }
+    // (each option of Clean-up's one table and each of its values told in what clean_up does: one added there is told with no change here)
+    const does = TABLE.find((e) => entryNameOf(e) === "change clean_up")!.does;
+    for (const r of CLEAN_UP_ROWS) {
+      expect(options.description).toContain(`"${r.field}"`);
+      expect(does).toContain(`"${r.field}" - ${r.name}: ${r.says}.`);
+      for (const c of r.choices) expect(does).toContain(`"${c.value}" (${c.name}): ${c.says}`);
+    }
+    // (a refusal of it: the card says its first sentence, never a name)
+    expect(refusalSaid(`"options" is an object - ${options.description}: {"command": "clean_up", "ids": ["structure:12"]}`)).toBe('"options" is an object - Options by name');
+  });
+
   it("offers each command only with its right, and refuses it called without - the page untouched", async () => {
     expect(toolsFor({ rights: { read: false, propose: false } }, true)).toEqual([]);
     expect(toolsFor({ rights: { read: true, propose: false } }, true).map((t) => t.name)).toEqual(["list", "read", "search", "look", "ask"]);
@@ -583,6 +652,11 @@ describe("the one table of commands, swept", () => {
       await readTurn(p, k.entry, k.args(p));
       expect(p.tools().map((t) => [t.ok, t.answer]), k.entry).toEqual([[false, reads ? "This conversation may not read the page" : "This conversation may not propose changes: the person has not let it"]]);
       expect(pageMoved(before, p.doc.getState(), p.id), k.entry).toBe(false);
+      // (its line, the card's and the column's: not done, and why - never what it would have done, which reads as done)
+      const [row] = exchangeRows(p.conversation().said).filter((r) => r.kind === "call");
+      if (row.kind !== "call") throw new Error(k.entry);
+      expect(callLine(row.call, row.answer), k.entry).toBe(`Not done: ${reads ? "This conversation may not read the page" : "This conversation may not propose changes: the person has not let it"}`);
+      expect(callLine(row.call, row.answer), k.entry).not.toContain(callSaid(row.call));
     }
   });
 
@@ -668,7 +742,7 @@ describe("the one table of commands, swept", () => {
       [false, 'Say what to put: "what" is one of "structure", "arrow", "plus", "text", "step", "wire", "procedure", "arrow between atoms", "electron arrow", "words", "3D structure", "structure from a figure", "compounds as a set"'],
       [false, '"what" is one of "structure", "arrow", "plus", "text", "step", "wire", "procedure", "arrow between atoms", "electron arrow", "words", "3D structure", "structure from a figure", "compounds as a set": {"what": "structure", "smiles": "CCO"}'],
       [false, 'It takes no "at": only "what", "smiles", as {"what": "structure", "smiles": "CCO"}'],
-      [false, 'Say what to change: "command" is one of "set", "delete", "move", "turn", "rewrite", "number", "grow"'],
+      [false, 'Say what to change: "command" is one of "set", "delete", "move", "turn", "rewrite", "clean_up", "number", "grow"'],
       [false, '"charge" is a whole number from -15 to 15: {"command": "set", "id": "atom:3", "charge": -1}'],
       [false, '"radical" is true or false: {"command": "set", "id": "atom:3", "radical": true}'],
       [false, 'Give its arguments as an object: {"id": "structure:12"}'],

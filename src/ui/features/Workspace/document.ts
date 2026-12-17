@@ -964,6 +964,29 @@ export function expandAbbreviation(doc: WorkspaceDocument, id: number, group?: G
   return { ...doc, nextId, model: { atoms: nextAtoms, bonds: nextBonds }, expanded: ids };
 }
 
+/** A label drawn out by a Clean-up before it judges it (chem/cleanUp `drawnAfresh`): the label's atom, and the first id its atoms and bonds took. */
+export type LabelDrawnOut = { at: number; from: number };
+
+/**
+ * Labels drawn out as a Clean-up drew them out to judge them (chem/cleanUp `drawnAfresh`): each as *Expand abbreviation* draws it out
+ * (`expandAbbreviation`), its new atoms and bonds taking ids on from `from` - the ids they took there, so that what was laid out is
+ * what is on the page, atom for atom. Where they lie is the layout's to say. No group is marked just drawn out (`expanded`): the
+ * chemist drew none out.
+ */
+export function drawnOutAsJudged(doc: WorkspaceDocument, labels: readonly LabelDrawnOut[]): WorkspaceDocument {
+  let out = doc;
+  for (const l of labels) {
+    const { expanded: _was, ...plain } = out;
+    const from: WorkspaceDocument = { ...plain, nextId: l.from };
+    const next = expandAbbreviation(from, l.at);
+    if (next === from || !next.expanded) continue;
+    const { expanded: _drawnOut, ...rest } = next;
+    out = { ...rest, nextId: Math.max(out.nextId, next.nextId) };
+  }
+  if (out === doc) return doc;
+  return doc.expanded ? { ...out, expanded: doc.expanded } : out;
+}
+
 /** The name of the step to undo a group typed in Quick Add's field makes, joined to an atom (`joinGroup`) or put down on its own. */
 export const GROUP_STEP = "draw group";
 
@@ -994,10 +1017,10 @@ export type WrittenAsLabel = { atoms: readonly number[]; at: number; label: stri
 
 /**
  * Groups written by their labels, as Clean-up writes them: each group's
- * atoms - with one bond to the rest of the drawing, from `at` - shown as
- * the one atom `at`, labelled, standing for the group as the label does
- * (drawn out again as the dictionary draws it). A group that is not so
- * attached is left as it is.
+ * atoms - with one bond to the rest of the drawing, from `at`, or none, a
+ * whole ion written as its formula - shown as the one atom `at`, labelled,
+ * standing for the group as the label does (drawn out again as the
+ * dictionary draws it). A group that is not so attached is left as it is.
  */
 export function writtenAsLabels(doc: WorkspaceDocument, groups: readonly WrittenAsLabel[]): WorkspaceDocument {
   let atoms = doc.model.atoms;
@@ -1005,11 +1028,11 @@ export function writtenAsLabels(doc: WorkspaceDocument, groups: readonly Written
   for (const g of groups) {
     const ids = new Set(g.atoms);
     const crossing = bonds.filter((b) => ids.has(b.a) !== ids.has(b.b) || b.endpoints?.some((e) => ids.has(e) !== ids.has(b.a)));
-    if (crossing.length !== 1 || ![crossing[0].a, crossing[0].b].includes(g.at)) continue;
+    if (crossing.length > 1 || (crossing.length === 1 && ![crossing[0].a, crossing[0].b].includes(g.at)) || !atoms.some((a) => a.id === g.at)) continue;
     // (a group named as an element is - Ts, Ac, Pr - holds the group: not the element)
-    const outside = crossing[0].a === g.at ? crossing[0].b : crossing[0].a;
+    const outside = crossing.length ? (crossing[0].a === g.at ? crossing[0].b : crossing[0].a) : null;
     const here = atoms.find((a) => a.id === g.at);
-    const there = atoms.find((a) => a.id === outside);
+    const there = outside == null ? undefined : atoms.find((a) => a.id === outside);
     const toward = here && there ? { x: there.x - here.x, y: there.y - here.y } : null;
     const held = isElementSymbol(g.label) ? placedAbbreviation(g.label, toward, NOMINAL_BOND_LENGTH) : null;
     atoms = atoms.flatMap((a) =>
@@ -2287,6 +2310,8 @@ export function removePlus(doc: WorkspaceDocument, id: number): WorkspaceDocumen
 export type MarkPlaces = {
   pictures?: { id: number; x: number; y: number; turn?: number }[];
   pdfs?: { id: number; x: number; y: number }[];
+  /** A page of a PDF spread moved alone, selected (docs/PDF.md, *Pages placed one by one*): where its middle now is, in a place of its own. */
+  pdfPages?: { id: number; page: number; x: number; y: number }[];
   texts?: { id: number; x: number; y: number }[];
   /** Arrows moved with the rest: where each one's middle now is - and, carried round or turned over with it, which way it points and its corners. */
   arrows?: { id: number; x: number; y: number; angle?: number; corners?: readonly { along: number; across: number }[] }[];
@@ -2331,6 +2356,10 @@ export function placeMarks(doc: WorkspaceDocument, places?: MarkPlaces): Workspa
     const at = new Map(places.pdfs.map((p) => [p.id, p]));
     const placed = { ...doc, pdfs: (doc.pdfs ?? []).map((p) => (at.has(p.id) ? { ...p, x: at.get(p.id)!.x, y: at.get(p.id)!.y } : p)) };
     return placeMarks(placed, { ...places, pdfs: [] });
+  }
+  if (places?.pdfPages?.length) {
+    const placed = places.pdfPages.reduce((d, q) => placePdfPage(d, q.id, q.page, q.x, q.y), doc);
+    return placeMarks(placed, { ...places, pdfPages: [] });
   }
   if (places?.inks?.length) {
     const at = new Map(places.inks.map((p) => [p.id, p.strokes]));
@@ -2636,6 +2665,21 @@ export function placePdfPage(doc: WorkspaceDocument, id: number, page: number, x
   const last = was[was.length - 1];
   if (last && last.page === page && last.x === at.x && last.y === at.y) return doc;
   const next: PdfItem = { ...pdf, placed: [...was.filter((q) => q.page !== page), at] };
+  return { ...doc, pdfs: doc.pdfs!.map((p) => (p.id === id ? next : p)) };
+}
+
+/**
+ * `doc` with a page of a PDF spread put back in its row, where Meno lays it,
+ * from a place of its own (Delete on it selected - docs/PDF.md, *Pages placed
+ * one by one*; nothing is taken away): unchanged where it lies there already,
+ * or there is no such PDF or page.
+ */
+export function unplacePdfPage(doc: WorkspaceDocument, id: number, page: number): WorkspaceDocument {
+  const pdf = doc.pdfs?.find((p) => p.id === id);
+  if (!pdf?.placed?.some((q) => q.page === page)) return doc;
+  const rest = pdf.placed.filter((q) => q.page !== page);
+  const next: PdfItem = { ...pdf, placed: rest };
+  if (!rest.length) delete next.placed;
   return { ...doc, pdfs: doc.pdfs!.map((p) => (p.id === id ? next : p)) };
 }
 

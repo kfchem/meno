@@ -42,13 +42,13 @@ built* below.
 | **Open** (Cmd/Ctrl+O; `<input type=file>`, `App.tsx`) | `openedAs` (`ui/views/openFile.ts`) tells a kind from text, from the extension, `detectFormat` and `outputKindOf`; the canvas then decides again (`processFileContent`, `Workspace/utils/io.ts`) | see the formats below | added to the workspace in front as a drop adds it (`ui/views/files.ts`, `openFilesAt`), in free space near the middle of the view (`utils/freePlace.ts`: clear of all on the page, a workflow's sets and steps' cards too, and each molecule in 3D's frames chip under it and notes over it, `shownBeside`), one step to undo. A molecule in 3D a file brings is first seen along its principal axes (2026-10-24, `utils/align3d` `principalTurn`, set as it is added: modelSlice `shownTurns`, by the one rule of `utils/firstTurn` that a workflow's results are first seen by too) in the frame it is first shown at (`firstFrame`: a calculation's output at its last geometry, the one on screen as it opens; a file of several geometries that names no such frame at its first) - its longest extent across the screen, its least towards the viewer: HCN side-on, not end-on as one ball, a planar molecule face-on - its coordinates as the file has them, only the view turned; one tied to a drawing as the drawing lies. The same molecule is always seen the same way, whatever noise its coordinates carry: each axis pointing the way the lowest-numbered atom off it lies, and a symmetric top's axes (benzene, methane: their spread alike two or three ways, within 2%) taken through the lowest-numbered atoms off the rest. *Reset turn* goes back to that first view - for an output of several geometries, for now, along its converged geometry where it has a single entry, else along its first, not the frame it opened at (the frame a file opened at is the view's, not kept in the workspace). An undo of a file opened over the canvas puts the molecules it replaced back turned as they were - by hand, or as first seen - and a redo the file's own (the turns go with the step: store/turnJournal) - only a `.meno` opens a tab of its own (the maintainer, 2026-10-13), untouched, beside the workspace in front where other files are opened with it; one that cannot be read says so there, and no tab is made; text, a text in its column (`ui/views/texts.ts`). With no workspace in front (Settings, say), the one last in front is brought forward; with none at all, a canvas is opened for it |
 | **A file dropped** on the canvas (`dropAppend`, `useStructureEvents.ts`) | the extension first (`STRUCTURE_FILE`), to know whether to look at the drag's clipboard flavours; then as Open | as Open; a `.meno` opened as Open opens it, in a tab of its own (the maintainer, 2026-10-12) | added to the page; a `.meno`, a tab; text (`opensAsText`), to the column. Several files dropped or pasted: each read, one beside the other; molecules in 3D of the same atoms in the same order asked about, every time - each on its own, or as one molecule's frames (`utils/framesOfFiles.ts`; the maintainer, 2026-12-02). While it is read, a small mark turns where it was dropped - coming after a moment, so that a quick one shows none - and fades as what it brings is placed, or as the card saying why not takes its place |
 | **An Office picture or object dragged** in | the drag's flavours, in order: Meno record or embedded object, Mac Office object, GVML, PNG, RXN, MOL (`fromClipboard.ts`); read by Rust (`drag_read`; on Windows an overlay window, `drop.rs`) | the record Meno put in it (EMF comment, PNG text chunk, OLE stream) | pasted |
-| **Paste** (`clipboardActions.ts`) | the clipboard's flavours, in the order above, then plain text that looks like a molfile, then SMILES (`fromClipboard.ts`; Rust `clipboard_read`) | the record; CTfiles in TS; SMILES by RDKit (chem worker) | pasted |
+| **Paste** (`clipboardActions.ts`) | the clipboard's flavours, in the order above, then plain text that looks like a molfile, then SMILES (`fromClipboard.ts`; Rust `clipboard_read`) | the record; CTfiles in TS; SMILES by Meno's own reader (`lib/chem/smiles.ts`), text after a space ignored | pasted |
 | **Office re-edit** (Windows OLE: Word or PowerPoint opens Meno) | always a record; named `office.meno` to reach it (`App.tsx`) | `readRecord` | a tab linked to the object |
 | **Calculation output**, through Open or a drop | `outputKindOf` (`lib/calc/catalog.ts`) - by content only, and only once `detectFormat` has found no structure format | every reader added that reads the kind (`readOutput`, `lib/calc/read.ts`) | a molecule in 3D with what the calculation found |
 | **A promise asked for** (a list row chosen) | the result's key | the reader that gave the promise, sent the output again (`askFor`, `lib/calc/asks.ts`) | a grid, drawn as a surface |
 | **`.meno`** (Open, drop) | the extension | `readWorkspace` (every version up to 5, older ones converted as they are read: *Files saved by earlier builds*); its results checked as a reader's answers are | the workspace, in a tab of its own - dropped too. Dropped from the Finder, or pasted from the Finder or Explorer, it is opened by its path, as from the system, and Save writes it back (`open_workspaces_from`, `src-tauri/src/clipboard.rs`); one already open in a tab, by where it is saved - its one true path, however the path it came by was written (*One file, one tab*) - brings that tab forward rather than a second one (`tabHolding`, `lib/doc/savers.ts`); a drop on Windows is read by what it holds, the webview naming no path, and Save asks where |
 | **`.meno` from the system** (double-clicked, dropped on Meno's icon) | the extension (`src-tauri/src/opened.rs`) | as Open (`openPaths`, `App.tsx`) | a tab of its own, as Open opens a `.meno` |
-| **SMILES** typed or pasted | the panel; text that looks like SMILES | RDKit (chem worker), back as a molfile | added to the page - and, where it leaves stereocentres or double bonds without a configuration, said where a paste says what it left out: "1 stereocentre not specified", "2 stereocentres and 1 double bond not specified", "1 axis not specified" - a run of cumulated double bonds one element, an allene's axis or a butatriene's cis or trans (`stereoOpenSaid`, by Meno's candidates read from the molfile itself - chem/openStereo, the one definition a step refusing a structure for open stereo uses; nothing said where it cannot be read or has not answered within 3 s). With the pointer on that notice, the stereocentres it counts are ringed on the canvas, the rings easing in and out. Drawn as it is, nothing chosen for it; a word made into a structure from Meno's own dictionary is not looked at |
+| **SMILES** typed or pasted | the panel; text that looks like SMILES | Meno's own reader (`lib/chem/smiles.ts`), laid out by Meno's engine - on its worker, off the page's thread - through the one door (`chem/fromSmiles.ts` `structureFromSmiles`); no plugin asked; its atom classes kept as map numbers and an atom written short of its H's a radical (item 13 below). Only where the engine cannot lay it out, or the drawing kept would leave out what the text gives, and the plugin that reads SMILES is at hand already is it drawn as that plugin draws it; with none, "It could not be laid out." | added to the page (one Meno's reader refuses is not: its words are said, and in Quick Add's field the characters at fault are selected) - and, where it leaves stereocentres or double bonds without a configuration, said where a paste says what it left out: "1 stereocentre not specified", "2 stereocentres and 1 double bond not specified", "1 axis not specified" - a run of cumulated double bonds one element, an allene's axis or a butatriene's cis or trans (`stereoOpenSaid`, by Meno's candidates read from the molfile itself - chem/openStereo, the one definition a step refusing a structure for open stereo uses; which of its open places decide worked out on a worker of its own, off the page's thread, so that a large structure never holds the page; nothing said where it cannot be read or has not answered within 3 s, its reading then given up). With the pointer on that notice, the stereocentres it counts are ringed on the canvas, the rings easing in and out. Drawn as it is, nothing chosen for it; a word made into a structure from Meno's own dictionary is not looked at |
 
 ### Structure formats
 
@@ -58,7 +58,7 @@ built* below.
 | SDF | the same | Save (drawing as one record, each molecule in 3D as one) each record with no coordinates laid out, the same; of a record in 3D, three data items are read - `Energy (Eh)`, `Charge`, `Multiplicity` (*An SD file*, below) - and its title line, where it is not empty, is its molecule's name, else the file's name |
 | RXN (V2000/V3000) | `readRxnfile` via `buildEditorModelFromRXN` | Save, Copy a molecule with no coordinates laid out, the same, before the scheme is |
 | XYZ, many frames | `xyzFrames` (`utils/structureParsers.ts`) via `readStructures`; bonds from covalent radii (their single-bond radii together and a fifth over - a tenth before 2026-10-22, which left out every peroxide's O-O - or 0.15 Å over where that is more, as for H2; none between atoms within 0.1 Å), the first frame's (frame by frame where drawn) | Export: molecules in 3D only (`writeXyz`, `lib/chem/xyzWriter.ts`; *XYZ written*, below); it holds elements and positions only, so the Export card says, with counts, the charges, radicals, isotopes and bonds not written (`xyzLeavesOut`, 2026-10-22) | each frame's energy from its comment line, where it gives one - Meno's own `E = <n> Eh`, with no plugin, and the patterns of the plugins added (`utils/xyzEnergies.ts`; *XYZ written*, below); each frame's name, its comment line less Meno's own energy (`xyzFrameName`); an element in any case or as its atomic number; a frame cut short or with a place that does not read as a number (not Fortran's D, "nan", "Infinity" or hexadecimal) left out, with its energy, and the molecule says how many (`wholeXyzFrames`); blank lines between frames, and a line that is ">" alone (as in ORCA's .allxyz), passed over; a line after the frames that is no count of atoms (a separator, text at the end) ends the reading, and what follows is said as a frame left out (2026-10-14); a file a plugin knows as an optimisation's steps (`xyzSteps`: by its name - xtb's `xtbopt.log`, ORCA's `*_trj.xyz` - or, renamed, by its frames' comment lines) gives no entry, "No frame is an entry (convergence not stated in this file)" (docs/WORKFLOWS.md); none whole, the file refused, saying why of its first frame ("w.xyz could not be read: its first frame ends before its atoms do (it says 3, and gives 2).", "w.xyz could not be read: line 4 gives C a place that is not a number: …"); atoms in one place said too |
-| SMILES | the plugin that fills the role (RDKit's, `plugin-rdkit`); abbreviations' SMILES by Meno's own `lib/chem/smiles.ts` | Copy as SMILES (Meno's own `lib/chem/smiles.ts`, the text the structures table writes: `chem/drawnSmiles.ts`) | |
+| SMILES | Meno's own `lib/chem/smiles.ts`, every SMILES: typed, pasted, a step's, a name service's, an abbreviation's | Copy as SMILES (Meno's own `lib/chem/smiles.ts`, the text the structures table writes: `chem/drawnSmiles.ts`) | |
 | `.meno` | `readWorkspace` (`workspace.ts`) | Save | version 5: each drawn atom's kind of number shown (`numberShown`: `order`, `map` or `locant`; docs/WORKSPACE.md, *Atom numbers*), the number itself written again as it opens; a map's numbers plain numbers. Version 4 said a conversation's calls and answers by its seven tools (CONVERSATIONS.md, *Saved with the workspace*). Version 3 held electron-pushing arrows as relations (docs/REFERENCES.md) and kept the page's counter of ids (`nextId`). Version 2 added each set's members - a structure by its atoms' ids, a molecule in 3D or a picture by its place in its list - and a result set kept out of the file by its count and collection hash (`notKept`). Version 1, whose sets kept no members, is read once: each set holds what lies inside its frame as it opens. Files of versions 1 to 4 are converted as they open (*Files saved by earlier builds*). A file of a version does not open in a Meno before it |
 | Meno record | `readRecord` (`utils/copyPaste.ts`) | Copy, Office | in the clipboard's own flavour, an EMF comment, a PNG text chunk, OLE streams; version 2, its electron-pushing arrows held as relations - a record of version 1, made by an earlier build, converted as it is read (*Files saved by earlier builds*) |
 | PDB | `readPdb` (`lib/chem/pdb.ts`) via `readStructures`, in Meno's worker: every atom, MODELs as frames, bonds from CONECT and distances | Export: molecules in 3D only (`writePdb`); a mass number but hydrogen's D and T, and a charge past 9 either way, are left out, and the Export card says so before it is written, with how many atoms lose each (`pdbLeavesOut`, 2026-10-22) | wwPDB Format v3.3; see *As step 7 was built* |
@@ -534,16 +534,48 @@ Each point is resolved by the plan below (see *Every point resolved*).
     `ConfirmDiscard` still says that nothing can be saved yet.
 12. **SMILES is copied two ways.** The menu goes through Meno's clipboard
     (Rust); the SMILES panel's button goes through the browser's.
-13. **SMILES is read two ways.**
-    - What the chemist types or pastes into the SMILES field still goes
-      to the plugin that reads SMILES.
-    - Everything else is read by Meno's own reader (`lib/chem/smiles.ts`,
+13. **SMILES is read one way, by Meno.**
+    - Every SMILES is read by Meno's own reader (`lib/chem/smiles.ts`,
       its three passes in `smilesText.ts`, `smilesGraph.ts` and
-      `smilesMeaning.ts`, its stereo tables in `smilesStereo.ts`): the
+      `smilesMeaning.ts`, its stereo tables in `smilesStereo.ts`): what
+      the chemist types or pastes into the SMILES field or onto the page;
+      a compound found by its name whose service gave a SMILES; what a
+      step such as Generate makes; the
       SMILES of abbreviations, ligands, reagents and counter-ions; the
       chemist's own abbreviations, typed in Settings; Quick Add's test of
       whether a text is a SMILES; and a conversation's put-down, search
-      and rewrite. It reads OpenSMILES whole:
+      and rewrite. What it reads goes straight to the one door and is
+      laid out once, as Clean-up lays a structure out
+      (`chem/fromSmiles.ts` `ownSmilesPlaced`, `laidOut`'s `unplaced`):
+      no drawing is made first. The door is given the reader's own
+      bond orders and H (`utils/smilesDrawn.ts` `smilesUnplaced`), each
+      centre's and double bond's configuration, its axes and odd
+      cumulenes, the double bonds it leaves open, and each marked metal's
+      donors set round it as its mark pairs them; a plain H written on
+      a marked centre is that centre's own, folded into it; a `*` is an
+      R; and a configuration that states nothing - at an atom that is no
+      centre (a metal, a CH2), or where two of a centre's groups are
+      alike and the structure is written the same without it (an
+      isopropyl's CH) - is not drawn (OpenSMILES, *Writing SMILES:
+      Normalizations*); a mass number tells two groups apart, so a
+      centre only an isotope makes one (`C[C@H]([2H])CC`) keeps its
+      configuration, and so does each `*`, a group left open, which a
+      template numbers (`F[C@](*)(*)Cl`). Where the door cannot keep a marked metal's pairs
+      it lays the structure out once more with none set, and the metal is
+      marked as not given where its pairs drawn are not the mark's. One typed, pasted or
+      made by a step keeps each atom class as its atom's map number
+      (`[CH3:1]`), and a bracket atom one or two short of the H's the
+      page counts there is a radical - one unpaired electron a doublet
+      (TEMPO's `[O]`, `[CH3]`), two a triplet (`[CH2]`), as a MOL file's
+      RAD gives them; more, none (`[C]`). The plugin that reads SMILES
+      draws one only where Meno's engine cannot lay it out - or where
+      its drawing would leave out what the text gives, as a sulfinate
+      ester's S or a ring sulfoxide's, whose configuration the engine
+      does not yet draw - and that plugin is at hand already,
+      said "Drawn as it came"; nothing is set up or asked for it, and
+      with none "It could not be laid out." stands where the drawing
+      would be: never a drawing short of its text, unsaid. It reads
+      OpenSMILES whole:
       - the organic subset, each atom's H by the specification's rule;
         atoms in brackets with isotope, H, charge (-15 to +15) and class;
         `*`;
@@ -575,13 +607,15 @@ Each point is resolved by the plan below (see *Every point resolved*).
       a code, its place (first character and length), and one sentence,
       as "the = at character 2 joins no atom" - counted in the text as
       it was typed, spaces before it included. A field puts "This SMILES
-      could not be read:" before it; a conversation is told the same
-      sentence and "(character 2)".
+      could not be read:" before it, and Quick Add selects those
+      characters in its field; a conversation is told the same sentence
+      and "(character 2)"; a step names the SMILES and the sentence.
     - What the drawing cannot show yet - a trigonal bipyramid's
       arrangement, which of two mirror images an octahedron is, where its
       mirror image is another arrangement - is read, the structure drawn,
       and said in one sentence (`notShown`), to the conversation and in
-      the row of its put-down that the person reads. A rewrite and a
+      the row of its put-down that the person reads, and on the page
+      where a SMILES typed or pasted is put down. A rewrite and a
       group refuse a metal's arrangement, which they do not keep.
     - Meno also writes SMILES itself, for an abbreviation made from a
       selection - a lent bond inside it in the same form, so an
@@ -1834,7 +1868,7 @@ web worker.
 | 10 | Text only, no path | Open through Tauri's dialog: a path, bytes; Save back to an opened `.meno`; outputs found again by path and SHA-256 | 2, 5 |
 | 11 | No Save when closing | Save offered beside Keep and Discard | 5 |
 | 12 | SMILES copied two ways | one way, through Meno's clipboard | 5 |
-| 13 | SMILES parsed two ways | what the chemist gives is read by the plugin chosen for SMILES (RDKit by default, PLUGINS.md). The dictionary's SMILES are Meno's own data and stay with Meno's own parser, which must answer while drawing. Both are said in the code and the docs | 6 |
+| 13 | SMILES parsed two ways | at first, what the chemist gives was read by the plugin chosen for SMILES (PLUGINS.md) and the dictionary's by Meno's own parser; since Meno's own reader reads OpenSMILES whole, it reads every SMILES, and the plugin that reads SMILES draws one only where Meno's engine cannot lay it out and the plugin is at hand already (item 13 above) | 6 |
 | 14 | Clipboard gaps | pasted text asks the one decision, so XYZ is read. EMF and DIB stay written only, and are said to be: they are for programs that take only a metafile or a bitmap, and Meno reads neither back (`clipboard.rs` reads none on purpose); the record comes back through GVML, PNG or Meno's own flavour | 2 |
 | 15 | RXN not dragged in on Windows | `drop.rs` takes the RXN flavour | 2 |
 | 16 | PDB, KET offered then refused | Open offers only kinds something reads; PDB comes with its reader | 2, 7 |
@@ -1891,9 +1925,10 @@ Each step is a pull request from main.
    - one SMILES copy;
    - the write scope said.
 6. **RDKit as a plugin** (PLUGINS.md; built with this step's pull
-   request), with SMILES read through it: the SMILES the chemist gives are
-   read by the plugin that fills the role; the dictionary's stay with
-   Meno's own parser.
+   request), with SMILES read through it: the SMILES the chemist gave were
+   read by the plugin that fills the role; the dictionary's stayed with
+   Meno's own parser. Since, Meno's own reader reads every SMILES (item 13
+   of *What is unclear today*).
 7. **New kinds:** reading PDB, and a first calculation's input. Which
    program, and whether Meno or a plugin reads PDB, are decided then:
    Meno reads and writes PDB itself (built with this step's first pull
@@ -2156,8 +2191,9 @@ As step 4 was built:
   signs - goes as its coordinates in one buffer and the rest of each as
   it is. Buffers are handed over, not copied. Short lists go as they are.
 - **Everything that read a molfile on the page now asks the worker**: a
-  SMILES made into a drawing (RDKit's molfile), and a molecule in 3D drawn
-  as a formula, as well as Open, a drop and a paste.
+  SMILES the plugin that reads SMILES draws, where Meno's engine cannot
+  lay it out (its molfile), and a molecule in 3D drawn as a formula, as
+  well as Open, a drop and a paste.
 - **The worker knows the label typefaces' ASCII tables only**, not the
   fonts the page reads. An RXN file's reaction laid out round a label of
   other letters is spaced by a capital's box for them. Nothing else it

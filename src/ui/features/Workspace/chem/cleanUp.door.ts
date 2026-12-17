@@ -2,8 +2,8 @@
 // Run by `npm run layout-one-door` (scripts/layout/vitest.door.config.ts), never by the whole test run, whose files end in .test.ts;
 // it fails - the command exits non-zero - where any check fails, one line for each structure that does, with its largest move in bonds.
 //
-// The seed: Meno's own SMILES reader, the plugin stood in for as chem/fromSmiles.stereo.test.ts stands in for it (testdata/flatSeed
-// `flatMolfile`: the engine's flat drawing of the SMILES as a MOL file, and no configuration beside it).
+// The seed: Meno's own SMILES reader, its reading laid out by the door once, as a SMILES typed or pasted is drawn (chem/fromSmiles
+// `structureFromSmiles`), with no plugin at hand. From 3D, the plugin stood in for by testdata/flatSeed (`seedIn3d`: the engine's flat drawing of the SMILES).
 //
 // Two drawings are the same (testdata/oneDrawing `apart`) where, on the atoms both hold by id, one translation - their middles' -
 // brings each to within a millionth of a bond of where the other has it; each wedge and hashes is on the same bond, from the same end;
@@ -20,9 +20,12 @@
 //   G7  P, then Clean up with options, Labels Drawn out: the same as P, every atom of it (lib/chem/cleanUpOptions).
 //   G8  P, then Clean up with options, Chairs Flat: no atom of a sugar unit's ring in depth; a structure with no sugar unit, the same
 //       as the key draws it (a ring system the engine draws in perspective, a cage, stays so: Chairs is about sugars).
-//   For G7 and G8 the record is asked both ways - the screen's picks (cleanUpChoices `askedOf`) and the form a conversation gives, read
+//   G9  P, then Clean up with options, Labels Written by name, and again: nothing moves the second time; two atoms or more stay drawn.
+//   G10 the key's drawing of P, then Labels Kept as written: every label it has stays, by id, in its words, and no other is written.
+//   G11 the key's drawing of P, then Labels Drawn out - its labels on the page drawn out and judged: the same as P, as many atoms.
+//   For G7 to G11 the record is asked both ways - the screen's picks (cleanUpChoices `askedOf`) and the form a conversation gives, read
 //   (`optionsRead` of its JSON) - and the two must be one record, before it is laid out once.
-// The structures: the layout bench (scripts/layout/molecules.json and heldout.json) as their SMILES give them, G1 to G8; and again
+// The structures: the layout bench (scripts/layout/molecules.json and heldout.json) as their SMILES give them, G1 to G11; and again
 // without their @ marks - a structure whose stereocentres its text leaves open, as a chemist often types one - aconitine first: G1, G2,
 // G3, G5 (from 3D every centre is given). Paclitaxel has its own line, both ways. The bench's metals (organometallics.json): each drawn
 // from its label as Quick Add draws one (utils/quickAddSmiles `namedDrawn`, a group drawn out - not through the door), then placed as a
@@ -38,6 +41,7 @@ import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it, vi } from "vitest";
 import { optionsRead, type CleanUpOptions } from "../../../../lib/chem/cleanUpOptions";
+import { elementOf } from "../../../../lib/chem/elements";
 import { styleOf } from "../../../../lib/chem/style";
 import { askedOf } from "../cleanUpChoices";
 import { planStructure } from "../conversation/change";
@@ -53,14 +57,12 @@ import { formulaOf } from "./make3d";
 import { seedIn3d } from "./testdata/flatSeed";
 import { apart, same, type Apart } from "./testdata/oneDrawing";
 
+// (no plugin at hand: a SMILES is Meno's own to read and draw)
 vi.mock("../../../../lib/roles/worker", () => ({
-  chemWorker: async () => ({
-    request: async (op: string, args: { smiles?: string }) => {
-      if (op !== "from_smiles") throw new Error(`not asked here: ${op}`);
-      const { flatMolfile } = await import("./testdata/flatSeed");
-      return { molblock: flatMolfile(args.smiles!) };
-    },
-  }),
+  chemAtHand: async () => false,
+  chemWorker: async () => {
+    throw new Error("no plugin is asked here");
+  },
 }));
 
 const root = fileURLToPath(new URL("../../../../../", import.meta.url));
@@ -118,6 +120,9 @@ const lines: string[] = [];
 const asCame: string[] = [];
 const sugared: string[] = [];
 
+/** The labels of a drawing - groups written by name - by id, each with its words. */
+const labelsOf = (m: Model) => m.atoms.filter((a) => a.el !== "*" && !elementOf(a.el)).map((a) => `${a.id} ${a.el}`).sort();
+
 /** One check of one structure: counted, and, where it fails, its line. */
 function check(g: string, name: string, d: Apart | string) {
   counted[g] = (counted[g] ?? 0) + 1;
@@ -129,12 +134,18 @@ function check(g: string, name: string, d: Apart | string) {
  * `P` after one Clean-up with options asked `json`, as a conversation gives it and as the screen's picks ask it - one record, else
  * said - judged by `judge`.
  */
-async function asked(P: Model, json: string, judge: (X: Model) => Apart | string): Promise<Apart | string> {
+async function asked(P: Model, json: string, judge: (X: Model) => Apart | string | Promise<Apart | string>): Promise<Apart | string> {
+  const X = await askedOnce(P, json);
+  return typeof X === "string" ? X : judge(X);
+}
+
+/** `P` after one Clean-up with options asked `json`, both ways one record (`asked`) - else why not. */
+async function askedOnce(P: Model, json: string): Promise<Model | string> {
   const form = optionsRead(JSON.parse(json));
   if (!form.ok) return `refused: ${form.why}`;
   const screen = askedOf(JSON.parse(json));
   if (JSON.stringify(screen) !== JSON.stringify(form.options)) return `the screen asks ${JSON.stringify(screen)}, the form ${JSON.stringify(form.options)}`;
-  return judge(await keyed(P, form.options));
+  return keyed(P, form.options);
 }
 
 /** The checks of one bench structure, `form` its SMILES as given or without its @ marks. */
@@ -162,6 +173,16 @@ async function structure(name: string, smiles: string, form: "given" | "open") {
       const deep = X.atoms.filter((a) => ring.has(a.id) && a.z != null).length;
       return deep ? `${deep} atoms of its sugar rings in depth` : { shared: X.atoms.length, move: 0, worst: null, marks: [] };
     }));
+    const BY_NAME = '{"labels": "byName"}';
+    check("G9 given", label, await asked(P, BY_NAME, async (X) => {
+      const drawn = X.atoms.filter((a) => elementOf(a.el) && a.el !== "H").length;
+      return drawn < 2 ? `${drawn} atoms left drawn` : asked(X, BY_NAME, (Y) => apart(X, Y));
+    }));
+    check("G10 given", label, await asked(K, '{"labels": "kept"}', (X) => {
+      const [was, now] = [labelsOf(K), labelsOf(X)];
+      return JSON.stringify(was) === JSON.stringify(now) ? apart(X, X) : `labels ${was.join(", ")} became ${now.join(", ")}`;
+    }));
+    check("G11 given", label, await asked(K, '{"labels": "drawnOut"}', (X) => (X.atoms.length === P.atoms.length ? apart(P, X) : `${X.atoms.length} atoms, placed ${P.atoms.length}`)));
   }
   if (name === "Paclitaxel") lines.push(`Paclitaxel (${form}): placed ${P.atoms.length} atoms, after the key ${K.atoms.length}; G1 largest move ${d1.move.toFixed(6)} bonds, ${d1.marks.length} marks`);
 }

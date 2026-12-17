@@ -53,7 +53,7 @@ export function groupKind(part: Model, x: number, ring: number, aromatic: Readon
 }
 
 /** A drawing's structure as the core reads it, by atom index, and each atom id's index: its elements and bonds, the drawing's order kept. */
-function graphOf(part: Model): { graph: ChemGraph; index: Map<number, number> } {
+export function graphOf(part: Model): { graph: ChemGraph; index: Map<number, number> } {
   const index = new Map(part.atoms.map((a, i) => [a.id, i]));
   const bonds = part.bonds.flatMap((b) => (index.has(b.a) && index.has(b.b) ? [{ a: index.get(b.a)!, b: index.get(b.b)!, order: b.order }] : []));
   // (an atom with an unpaired electron given its H as its bonds and that leave: the core counts none for it)
@@ -173,6 +173,23 @@ function centresOf(part: Model, ring: readonly number[]): { given: Map<number, T
 type Way = { d: ChairDrawing; at: Map<number, number>; places: Map<number, { x: number; y: number; z: number }>; wavy: number[]; key: number[] };
 
 /**
+ * Whether *Draw as chair* is offered on the flat six-ring through atom `id` of the structure `part` - what `chairFromFlat` asks before it
+ * draws, and no more: the ring and its centres where it is; why not where the ring has centres and none is given (`NOT_DRAWN`); none where
+ * the tool does not draw this ring. What a menu reads as it opens, the chair drawn only once the row is chosen.
+ */
+export function chairAsked(
+  part: Model,
+  id: number,
+  held: ReadonlySet<number> = new Set(part.atoms.filter((a) => a.z != null).map((a) => a.id)),
+): { ring: number[]; given: Map<number, Tetrahedral>; open: Set<number>; ranks: Map<number, number> } | { refused: string } | null {
+  const ring = flatRingOf(part, id);
+  if (!ring || ring.some((r) => held.has(r))) return null;
+  const { given, open, ranks } = centresOf(part, ring);
+  if (!given.size && open.size) return { refused: NOT_DRAWN };
+  return { ring, given, open, ranks };
+}
+
+/**
  * *Draw as chair* on the flat six-ring through atom `id` of the structure `part`: the atoms and bonds that change, the compound the same; a
  * line saying why where the ring has centres and none is given (`NOT_DRAWN`); none where the tool does not draw this ring (see the module).
  * `held`: the atoms of the structure that hold a projection already - a chair drawn before on another of its rings, by their depth, or a
@@ -180,10 +197,9 @@ type Way = { d: ChairDrawing; at: Map<number, number>; places: Map<number, { x: 
  * along whole, never turned with its bond, so that it stays the projection it is (`heldSides`). Unset: the atoms drawn with depth.
  */
 export function chairFromFlat(part: Model, id: number, held: ReadonlySet<number> = new Set(part.atoms.filter((a) => a.z != null).map((a) => a.id))): FromFlat | { refused: string } | null {
-  const ring = flatRingOf(part, id);
-  if (!ring || ring.some((r) => held.has(r))) return null;
-  const { given, open, ranks } = centresOf(part, ring);
-  if (!given.size && open.size) return { refused: NOT_DRAWN };
+  const asked = chairAsked(part, id, held);
+  if (!asked || "refused" in asked) return asked;
+  const { ring, given, open, ranks } = asked;
   // (what the drawing's wedges say at each ring atom, by atom id, centre or not: at a carbon whose two groups are alike - a gem-dimethyl - or
   //  that the ring makes no centre - an oxane's C-4 - they state no configuration of the compound, but which group is up is drawn, and kept)
   const drawnSays = stereoOf(part);
@@ -302,7 +318,7 @@ export function chairFromFlat(part: Model, id: number, held: ReadonlySet<number>
   for (const r of ring) {
     const p = best.d.atoms[best.at.get(r)!];
     const { stereoCentre: _c, ...was } = at.get(r)!;
-    atoms.set(r, { ...was, x: p.x + shift.x, y: p.y + shift.y, z: p.z, ...(stated.has(r) ? { stereoCentre: true } : {}), stereoShown: true });
+    atoms.set(r, { ...was, x: p.x + shift.x, y: p.y + shift.y, z: p.z, ...(stated.has(r) ? { stereoCentre: true } : {}) });
   }
   const heldFirst = new Map(sides.held.map((g) => [g.first, g]));
   for (const r of ring) {
@@ -418,7 +434,7 @@ function heldSides(
  * `LINK_ANGLE`, as Clean-up holds a sugar's link); of three or more - a ring atom of a chair drawn before - its bond to the ring still where
  * it was drawn, on its own chair's place, within the turn Meno reads a bond on its place by (chairTurns `GROUP_TURN`; chair `placeHeld`).
  */
-function linkHeld(
+export function linkHeld(
   first: number,
   place: { x: number; y: number } | undefined,
   ringAt: { x: number; y: number },

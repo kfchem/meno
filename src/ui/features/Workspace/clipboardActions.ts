@@ -10,7 +10,7 @@ import { labelPtOf } from "./restyle";
 import { reactionForSmiles } from "./chem/reactionFile";
 import { drawnSmiles } from "./chem/drawnSmiles";
 import { structureOnClipboard } from "./chem/fromClipboard";
-import { asCameSaid, openCentresAmong, stereoOpenSaid, withoutStereoOpen, type NotShown, type StereoOpen } from "./chem/fromSmiles";
+import { openCentresAmong, smilesSaid, withoutStereoOpen, type SmilesDrawn, type StereoOpen } from "./chem/fromSmiles";
 import { leftOutSaid } from "./utils/readNotes";
 import { PICTURE_NOT_MADE, pictureItems } from "./picture";
 import { SolidsNotDrawn } from "../../../lib/chem/layout2d";
@@ -211,8 +211,9 @@ export function useClipboardActions(
         const open = "stereoOpen" in found ? (found as { stereoOpen?: StereoOpen }).stereoOpen : undefined;
         const had = new Set(store.getState().model.atoms.map((a) => a.id));
         store.getState().pasteModel(centredAt(withoutStereoOpen(found as Drawn & { stereoOpen?: StereoOpen }), at));
-        // (what the copy held that could not be read, left out: said - and, of a SMILES, the stereo it leaves open)
-        const said = [leftOutSaid(found.leftOut, "copy"), stereoOpenSaid(open), asCameSaid(found as { asCame?: string; notShown?: NotShown })].filter(Boolean).join(" ");
+        // (what the copy held that could not be read, left out: said - and, of a SMILES, the stereo it leaves open and what its marks
+        //  state that the drawing does not show)
+        const said = [leftOutSaid(found.leftOut, "copy"), smilesSaid({ ...(found as Omit<SmilesDrawn, "stereoOpen">), stereoOpen: open })].filter(Boolean).join(" ");
         // (the centres it leaves open, by the atoms that came with the paste: said about them)
         if (said) onError(said, openCentresAmong(open, store.getState().model.atoms.filter((a) => !had.has(a.id))));
       } catch (e) {

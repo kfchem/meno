@@ -904,6 +904,16 @@ describe("a thing's menu holds only its own rows (docs/EDITOR-2D.md, *What a rig
     }
   });
 
+  it("a ring drawn with depth: flipped and laid flat - that ring alone, whatever is selected elsewhere", () => {
+    for (const selected of ["none", "elsewhere"] as const) {
+      const ring = { ...target({ kind: "ring", id: 1, selection: selected }), ring: "1-2-3-4-5-6" };
+      const m = menu(ring, { ...selection, onColour: none, projection: { flat: none, flip: none } });
+      expect([m.icons, m.selIcons, m.listed]).toEqual([["Colour…"], [], ["Flip chair", "Draw flat"]]);
+      // (a Haworth ring, or a chair that cannot be flipped: laid flat only)
+      expect(menu(ring, { ...selection, onColour: none, projection: { flat: none } }).listed).toEqual(["Draw flat"]);
+    }
+  });
+
   it("a reaction arrow: its own rows, cut and copy beside them - no Export, no Slide or Box around", () => {
     const arrow = { kind: null, setKind: none, heads: 1, setHeads: none, full: false, setFull: none, dash: false, setDash: none, weight: "regular", setWeight: none } as never;
     const [at, own] = one("arrow", "This arrow");
@@ -1003,6 +1013,18 @@ describe("a thing's menu holds only its own rows (docs/EDITOR-2D.md, *What a rig
     expect(onAtom.listed).toEqual(["Unpaired electron"]);
     const onBond = menu(target({ kind: "bond", id: 2, selection: "here", drawing: true }), { ...extra, scope: { ...scope, thing: "This bond", ofKind: "1 bond" } });
     expect([onBond.lines, onBond.icons, onBond.listed]).toEqual([onAtom.lines, onAtom.icons, onAtom.listed]);
+  });
+
+  it("atoms and bonds selected together: the rings they hold whole drawn as chairs, flipped and laid flat - after the rest, those rings alone", () => {
+    const scope = { menu: "parts" as const, thing: "This atom", count: "12 atoms, 12 bonds", more: true, ofKind: "12 atoms", whole: false };
+    const extra = { ...selection, scope, onColour: none, onPush: none, onLink: none, onEditLabel: none, onChain: none, onCleanUpPart: none };
+    const at = target({ kind: "atom", id: 1, selection: "here", drawing: true });
+    expect(menu(at, extra).listed).toEqual(["Unpaired electron"]);
+    expect(menu(at, { ...extra, asChair: { run: none }, projection: { flat: none, flip: none } }).listed).toEqual(["Unpaired electron", "Draw as chair", "Flip chair", "Draw flat"]);
+    expect(menu(at, { ...extra, asChair: { why: "A ring of six with a group on it" } }).listed).toEqual(["Unpaired electron", "Draw as chair", "A ring of six with a group on it"]);
+    // (one group, set apart from the rows above it)
+    const html = menu(at, { ...extra, projection: { flat: none, flip: none } }).html;
+    expect(html.indexOf("Flip chair")).toBeGreaterThan(html.lastIndexOf('role="separator"'));
   });
 });
 
