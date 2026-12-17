@@ -18,7 +18,8 @@
 //   G5  the same SMILES put by a conversation (conversation/change `planStructure`, Meno's own reading): the same as P.
 //   G6  a ring by its size (utils/quickAddSmiles `layRing`), three to eight: the same as the ring placed from its SMILES.
 //   G7  P, then Clean up with options, Labels Drawn out: the same as P, every atom of it (lib/chem/cleanUpOptions).
-//   G8  P, then Clean up with options, Chairs Flat: no atom in depth.
+//   G8  P, then Clean up with options, Chairs Flat: no atom of a sugar unit's ring in depth; a structure with no sugar unit, the same
+//       as the key draws it (a ring system the engine draws in perspective, a cage, stays so: Chairs is about sugars).
 //   For G7 and G8 the record is asked both ways - the screen's picks (cleanUpChoices `askedOf`) and the form a conversation gives, read
 //   (`optionsRead` of its JSON) - and the two must be one record, before it is laid out once.
 // The structures: the layout bench (scripts/layout/molecules.json and heldout.json) as their SMILES give them, G1 to G8; and again
@@ -45,6 +46,7 @@ import { connectStoreToDocument, createEditorStore } from "../store";
 import type { Model } from "../store/types";
 import { layRing, namedDrawn } from "../utils/quickAddSmiles";
 import { cleanUp, CleanUpRefused, laidOut } from "./cleanUp";
+import { sugarRingAtoms } from "./cleanUpRows";
 import { nextFree } from "./engineLayout";
 import { structureFromSmiles, withoutStereoOpen } from "./fromSmiles";
 import { formulaOf } from "./make3d";
@@ -114,6 +116,7 @@ const fails: Record<string, string[]> = {};
 const counted: Record<string, number> = {};
 const lines: string[] = [];
 const asCame: string[] = [];
+const sugared: string[] = [];
 
 /** One check of one structure: counted, and, where it fails, its line. */
 function check(g: string, name: string, d: Apart | string) {
@@ -152,7 +155,13 @@ async function structure(name: string, smiles: string, form: "given" | "open") {
   if (form === "given") {
     check("G4 given", label, apart(P, await from3d(smiles)));
     check("G7 given", label, await asked(P, '{"labels": "drawnOut"}', (X) => (X.atoms.length === P.atoms.length ? apart(P, X) : `${X.atoms.length} atoms, placed ${P.atoms.length}`)));
-    check("G8 given", label, await asked(P, '{"chairs": "flat"}', (X) => (X.atoms.some((a) => a.z != null) ? `${X.atoms.filter((a) => a.z != null).length} atoms in depth` : { shared: X.atoms.length, move: 0, worst: null, marks: [] })));
+    check("G8 given", label, await asked(P, '{"chairs": "flat"}', (X) => {
+      const ring = sugarRingAtoms(X);
+      if (!ring.size) return apart(K, X);
+      sugared.push(name);
+      const deep = X.atoms.filter((a) => ring.has(a.id) && a.z != null).length;
+      return deep ? `${deep} atoms of its sugar rings in depth` : { shared: X.atoms.length, move: 0, worst: null, marks: [] };
+    }));
   }
   if (name === "Paclitaxel") lines.push(`Paclitaxel (${form}): placed ${P.atoms.length} atoms, after the key ${K.atoms.length}; G1 largest move ${d1.move.toFixed(6)} bonds, ${d1.marks.length} marks`);
 }
@@ -180,6 +189,7 @@ describe("one door: a structure placed is drawn as the Clean-up key draws it", (
     const said = [
       ...Object.keys(counted).map((g) => `${g}: ${fails[g]?.length ?? 0} of ${counted[g]} differ`),
       ...lines,
+      `G8 given: ${sugared.length} with a sugar unit (${sugared.join(", ")})`,
       ...[...LEFT_OUT].map(([name, why]) => `left out: ${name} - ${why}`),
       ...asCame.map((s) => `metal left as it came, the layout refusing it: ${s}`),
       ...Object.values(fails).flat(),

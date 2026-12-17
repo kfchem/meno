@@ -5,15 +5,18 @@ import type { Model } from "../store/types";
 import { fragmentsHolding, fragmentsOf, partOf } from "./cleanUp";
 import { readAs } from "./drawing";
 
-/** Whether a structure holds a sugar unit (lib/chem/perception/sugars): read from what it is made of, as drawn. */
-function holdsSugar(part: Model): boolean {
+/** The atoms of a structure's sugar units' rings (lib/chem/perception/sugars), by id: read from what it is made of, as drawn. */
+export function sugarRingAtoms(part: Model): Set<number> {
   const index = new Map(part.atoms.map((a, i) => [a.id, i]));
   const graph: ChemGraph = {
     atoms: part.atoms.map((a) => ({ el: readAs(a), ...(a.charge ? { charge: a.charge } : {}) })),
     bonds: part.bonds.flatMap((b) => (index.has(b.a) && index.has(b.b) ? [{ a: index.get(b.a)!, b: index.get(b.b)!, order: b.order }] : [])),
   };
-  return factsOf(graph).sugars.units.length > 0;
+  return new Set(factsOf(graph).sugars.units.flatMap((u) => u.atoms.map((i) => part.atoms[i].id)));
 }
+
+/** Whether a structure holds a sugar unit. */
+const holdsSugar = (part: Model) => sugarRingAtoms(part).size > 0;
 
 /**
  * The options *Clean up with options* lists for the whole structures that hold `around` - every structure, where none is said - as
