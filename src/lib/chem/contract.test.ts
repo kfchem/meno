@@ -5,7 +5,7 @@ import { ELEMENTS } from "./elements";
 import { implicitHydrogens } from "./molecule";
 import { isMetal } from "../layout/perceive";
 import { counterIonStructure, ligandPicture, namedLigand } from "./ligands";
-import { atomWithGroups, contractGraph, contractionTrials, contractions, shapeOf, shapeOfStructure, type ContractGraph } from "./contract";
+import { atomWithGroups, contractGraph, contractionTrials, contractions, labelTrials, namedContractions, shapeOf, shapeOfStructure, wholeIon, type ContractGraph } from "./contract";
 import { kekuleOrders } from "./kekulize";
 import { readSmiles } from "./smiles";
 import { smilesStructure } from "./reagents";
@@ -127,6 +127,72 @@ describe("contractionTrials", () => {
     const trials = contractionTrials(fromSmiles("CCO[Si](C)(C)C(C)(C)C"));
     trials.next();
     expect(trials.next(0).done).toBe(true);
+  });
+});
+
+describe("a whole ion", () => {
+  it("is written as its formula where it is one centre, four or more atoms of one element on it, and a charge of one", () => {
+    const ion = (smiles: string) => wholeIon(fromSmiles(smiles))?.label ?? null;
+    expect(ion("F[P-](F)(F)(F)(F)F")).toBe("PF6-");
+    expect(ion("F[B-](F)(F)F")).toBe("BF4-");
+    expect(ion("[O-]Cl(=O)(=O)=O")).toBe("ClO4-");
+    expect(ion("F[Sb-](F)(F)(F)(F)F")).toBe("SbF6-");
+    expect(ion("Cl[Al-](Cl)(Cl)Cl")).toBe("AlCl4-");
+    // (where the label is at its centre, standing for every atom)
+    const pf6 = wholeIon(fromSmiles("F[P-](F)(F)(F)(F)F"))!;
+    expect([pf6.at, pf6.atoms.length]).toEqual([1, 7]);
+  });
+
+  it("is drawn where it is not one: no charge, a charge of two, something else on it, three atoms round, a formula Meno does not read", () => {
+    // (and one whose formula Meno reads as other bonds: four O double-bonded to a Cl-, not perchlorate)
+    for (const smiles of ["FS(F)(F)(F)(F)F", "F[Si-2](F)(F)(F)(F)F", "CC(=O)[O-]", "F[B-](F)(F)C", "F[C-](F)F", "[NH4+]", "C[N+](C)(C)C", "O=[Cl-](=O)(=O)=O"]) {
+      expect(wholeIon(fromSmiles(smiles)), smiles).toBeNull();
+    }
+  });
+
+  it("is left drawn where it was just drawn out (`keep`)", () => {
+    expect(wholeIon(fromSmiles("F[B-](F)(F)F"), new Set([0]))).toBeNull();
+  });
+});
+
+describe("every group written by its name", () => {
+  const named = (smiles: string) => namedContractions(fromSmiles(smiles)).map((c) => c.label).sort();
+  it("writes paclitaxel's NHBz, OBz, two OAc, the side chain's phenyl and its four methyls: nine labels, counted by hand from the rule", () => {
+    expect(named(TAXOL)).toEqual(["Me", "Me", "Me", "Me", "NHBz", "OAc", "OAc", "OBz", "Ph"]);
+  });
+
+  it("leaves two atoms drawn: toluene's methyl written, its phenyl not; ethane drawn; tert-butyl methyl ether's O drawn beside t-Bu", () => {
+    expect(named("Cc1ccccc1")).toEqual(["Me"]);
+    expect(named("CC")).toEqual([]);
+    expect(named("COC(C)(C)C")).toEqual(["t-Bu"]);
+    expect(named("CCO[Si](C)(C)C(C)(C)C")).toEqual(["OTBS"]);
+    // (a formula too, where it is the largest)
+    expect(named("FC(F)(F)CCCl")).toEqual(["CF3"]);
+  });
+
+  it("of two groups alike in size, writes the one written already", () => {
+    // (phenylcyclohexane: one of the two, the other drawn - two atoms stay drawn)
+    const g = fromSmiles("C1CCCCC1c1ccccc1");
+    expect(namedContractions(g)).toHaveLength(1);
+    expect(namedContractions(g, new Set(), new Set([0, 1, 2, 3, 4, 5])).map((c) => c.label)).toEqual(["Cy"]);
+    expect(namedContractions(g, new Set(), new Set([6, 7, 8, 9, 10, 11])).map((c) => c.label)).toEqual(["Ph"]);
+  });
+});
+
+describe("labelTrials", () => {
+  it("tries as each choice of Labels asks: nothing kept as written, every group by name once, the rules' trials for Auto and Drawn out", () => {
+    const g = fromSmiles(TAXOL);
+    const first = (labels: Parameters<typeof labelTrials>[2]) => (labelTrials(g, new Set(), labels).next().value ?? []).map((c) => c.label).sort();
+    expect(first("kept")).toEqual([]);
+    expect(first("byName")).toHaveLength(9);
+    expect(first("auto")).toEqual(["NHBz", "OAc", "OAc", "OBz"]);
+    expect(first("drawnOut")).toEqual(first("auto"));
+    const byName = labelTrials(g, new Set(), "byName");
+    byName.next();
+    expect(byName.next(5).done).toBe(true);
+    // (a whole ion, under every choice but Kept as written)
+    expect((labelTrials(fromSmiles("F[B-](F)(F)F"), new Set(), "auto").next().value ?? []).map((c) => c.label)).toEqual(["BF4-"]);
+    expect(labelTrials(fromSmiles("F[B-](F)(F)F"), new Set(), "kept").next().value).toEqual([]);
   });
 });
 
