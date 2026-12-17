@@ -13,6 +13,7 @@ import { DEFAULT_STYLE_CHOICE, layoutOptionsFor, styleOf } from "../chem/style";
 import { NOMINAL_BOND_LENGTH } from "../chem/acs";
 import type { Molecule } from "./perceive";
 import type { Point } from "./geometry";
+import * as ownMath from "../ownMath";
 
 /** Hash marks the stretch of a hashed bond next to its label must show, and any other stretch of it. */
 export const MARKS_BY_LABEL = 3;
@@ -52,7 +53,7 @@ export function markFaults(
     const F = pos.get(from);
     const T = pos.get(to);
     if (!F || !T) continue;
-    const len = Math.hypot(T.x - F.x, T.y - F.y);
+    const len = ownMath.hypot(T.x - F.x, T.y - F.y);
     if (len < 1e-9) continue;
     const u = { x: (T.x - F.x) / len, y: (T.y - F.y) / len };
     // (the bonds it crosses, and where along it: those in front of it break it)
@@ -111,7 +112,7 @@ export function markFaults(
     ].map((ts) => ({ t0: Math.min(...ts), t1: Math.max(...ts) }));
     // (a hash mark by its length across the bond: one too short to see is no mark)
     const marksAt = [
-      ...drawn.lines.filter((l) => l.color === TAG && Math.hypot(l.x2 - l.x1, l.y2 - l.y1) / L >= LEAST_MARK).map((l) => along({ x: (l.x1 + l.x2) / 2, y: (l.y1 + l.y2) / 2 })),
+      ...drawn.lines.filter((l) => l.color === TAG && ownMath.hypot(l.x2 - l.x1, l.y2 - l.y1) / L >= LEAST_MARK).map((l) => along({ x: (l.x1 + l.x2) / 2, y: (l.y1 + l.y2) / 2 })),
       ...drawn.polys.filter((p) => p.color === TAG && reach(p.points) / L >= LEAST_MARK).map((p) => p.points.reduce((t, q) => t + along(q), 0) / p.points.length),
     ];
     const breaks = crossing.filter((c) => c.behind).map((c) => c.t).sort((p, q) => p - q);
@@ -140,7 +141,7 @@ export function markFaults(
 /** The greatest distance between two of `points`. */
 function reach(points: readonly { x: number; y: number }[]): number {
   let most = 0;
-  for (const p of points) for (const q of points) most = Math.max(most, Math.hypot(p.x - q.x, p.y - q.y));
+  for (const p of points) for (const q of points) most = Math.max(most, ownMath.hypot(p.x - q.x, p.y - q.y));
   return most;
 }
 

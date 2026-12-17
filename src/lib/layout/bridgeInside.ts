@@ -16,6 +16,7 @@ import { centroid, dist, type Point } from "./geometry";
 import { isMetal, type Molecule, type RingSystem } from "./perceive";
 import { MACROCYCLE } from "./ringSystem";
 import { sharesThreeAtoms } from "../chem/perception/rings";
+import * as ownMath from "../ownMath";
 
 /** How far inside its ring a one-atom bridge sits off the line between its bridgeheads, in bonds. */
 export const BRIDGE_IN = 0.3;
@@ -237,7 +238,7 @@ function crossesBondMiddle(ring: readonly Point[], at: Point, way: Point): boole
     const s = (w.x * way.y - w.y * way.x) / den;
     if (t <= 1e-9 || s < 0 || s > 1 || t >= nearest) return;
     nearest = t;
-    const side = Math.hypot(e.x, e.y);
+    const side = ownMath.hypot(e.x, e.y);
     clear = Math.min(s, 1 - s) * side >= 0.25;
   });
   return clear;

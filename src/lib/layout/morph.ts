@@ -11,6 +11,7 @@
  */
 import { bareGraph, coreMatches, graphText } from "./scaffold";
 import type { LayoutInput } from "./perceive";
+import * as ownMath from "../ownMath";
 
 /** An atom of a drawing as a match reads it: its element and charge, the label it is drawn with where it is one (a group), and where it stands. */
 export type MatchAtom = { el: string; charge?: number; label?: string; x: number; y: number };
@@ -50,13 +51,13 @@ export function fitOnto(p: readonly Point[], q: readonly Point[], mirror = false
       c += u * X + v * Y;
       s += u * Y - v * X;
     }
-    const t = Math.atan2(s, c);
-    const [cos, sin] = [Math.cos(t), Math.sin(t)];
+    const t = ownMath.atan2(s, c);
+    const [cos, sin] = [ownMath.cos(t), ownMath.sin(t)];
     let off = 0;
     for (let i = 0; i < n; i++) {
       const u = m * (p[i].x - from.x);
       const v = p[i].y - from.y;
-      off += (cos * u - sin * v - (q[i].x - to.x)) ** 2 + (sin * u + cos * v - (q[i].y - to.y)) ** 2;
+      off += ownMath.sq(cos * u - sin * v - (q[i].x - to.x)) + ownMath.sq(sin * u + cos * v - (q[i].y - to.y));
     }
     return { mirror: m, cos, sin, from, to, off };
   };
@@ -101,7 +102,7 @@ export function sameAtoms(from: MatchDrawing, to: MatchDrawing): number[] | null
   let least = Infinity;
   for (const w of ways) {
     let off = 0;
-    for (let i = 0; i < n; i++) off += (to.atoms[i].x - p.x - (from.atoms[w[i]].x - q.x)) ** 2 + (to.atoms[i].y - p.y - (from.atoms[w[i]].y - q.y)) ** 2;
+    for (let i = 0; i < n; i++) off += ownMath.sq(to.atoms[i].x - p.x - (from.atoms[w[i]].x - q.x)) + ownMath.sq(to.atoms[i].y - p.y - (from.atoms[w[i]].y - q.y));
     if (off < least - 1e-9) {
       least = off;
       best = w;
@@ -117,8 +118,8 @@ export function sameAtoms(from: MatchDrawing, to: MatchDrawing): number[] | null
  * line. `f` is the fit of `now` onto `was` (`fitOnto`, not mirrored).
  */
 export function morphAt(f: Fit, was: Point, now: Point, t: number): Point {
-  const angle = Math.atan2(f.sin, f.cos) * (1 - t);
-  const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
+  const angle = ownMath.atan2(f.sin, f.cos) * (1 - t);
+  const [cos, sin] = [ownMath.cos(angle), ownMath.sin(angle)];
   const u = now.x - f.from.x;
   const v = now.y - f.from.y;
   const turned = fitted(f, now);
@@ -284,12 +285,12 @@ export function commonAtoms(from: MatchDrawing, to: MatchDrawing, steps = CORE_M
     for (const i of ha) {
       if (w[i] >= 0 || !theirs.length) continue;
       const p = fitted(f, to.atoms[i]);
-      lies += Math.min(...theirs.map((j) => (from.atoms[j].x - p.x) ** 2 + (from.atoms[j].y - p.y) ** 2));
+      lies += Math.min(...theirs.map((j) => ownMath.sq(from.atoms[j].x - p.x) + ownMath.sq(from.atoms[j].y - p.y)));
     }
     const p = { x: pairs.reduce((s, [i]) => s + to.atoms[i].x, 0) / n, y: pairs.reduce((s, [i]) => s + to.atoms[i].y, 0) / n };
     const q = { x: pairs.reduce((s, [, j]) => s + from.atoms[j].x, 0) / n, y: pairs.reduce((s, [, j]) => s + from.atoms[j].y, 0) / n };
     let off = 0;
-    for (const [i, j] of pairs) off += (to.atoms[i].x - p.x - (from.atoms[j].x - q.x)) ** 2 + (to.atoms[i].y - p.y - (from.atoms[j].y - q.y)) ** 2;
+    for (const [i, j] of pairs) off += ownMath.sq(to.atoms[i].x - p.x - (from.atoms[j].x - q.x)) + ownMath.sq(to.atoms[i].y - p.y - (from.atoms[j].y - q.y));
     if (lies < fewest[0] - 1e-6 || (lies < fewest[0] + 1e-6 && off < fewest[1] - 1e-9)) {
       fewest = [Math.min(lies, fewest[0]), off];
       pick = w;

@@ -9,8 +9,7 @@ import { linkOf, signatureOf } from "../utils/drawnLink";
 import { atomNumbersOf } from "../utils/atomNumbers";
 import { readWorkspace, workspaceText } from "../utils/workspace";
 import { readSDfile } from "../../../../lib/chem/ctfile";
-import { atomGlyphsOf, glyphCode, glyphsWidth } from "../utils/atomNumbers";
-import { beforeNumbers, exportRefusal, keptMap, mappedPairSdf, mapMarks, mapShows, mapStanding, numberingSaid, NUMBERING_ATOMS_BUDGET, renumbered, renumbering, renumberedTexts, unpairedSaid } from "./atomMap";
+import { beforeNumbers, exportRefusal, iupacNumbering, keptMap, mappedPairSdf, mapMarks, mapShows, mapStanding, numberingSaid, NUMBERING_ATOMS_BUDGET, renumbered, renumbering, unpairedSaid } from "./atomMap";
 import { cipIn3d } from "../../../../lib/chem/cip/in3d";
 import { conformerPairs, conformersSaid, MOST_PAIRS, numbers3d, pairedCounts, pairedSdf, readStructureMaps, sideMolecules, sideNumbers } from "./structureMaps";
 
@@ -455,20 +454,14 @@ describe("an atom map renumbered", () => {
     expect(beforeNumbers({ ...partial, numbers })).toEqual(beforeNumbers(partial));
   });
 
-  it("shows a renumbered map's texts - a parent's locants where they are not the numbers - on Before's atoms and their partners", () => {
+  it("keeps a renumbered map's numbers plain numbers - a parent's locants (4a) are a kind of their own, never in a number's place", () => {
     const { kept } = page();
+    // (what Renumber atoms keeps: the numbers, and the atoms Meno's own order numbered - nothing else)
+    expect(Object.keys(renumbering(kept, drawnOrder())).sort()).toEqual(["numbers", "own"]);
+    // (on the drawing: numbers and reacting centres only)
     const numbers = renumbered(kept, drawnOrder());
-    // (butadiene and ethylene: every locant is its number, so none shown otherwise)
-    expect(renumberedTexts(kept, drawnOrder()).every((t) => t == null)).toBe(true);
-    // (a text given to C1: shown on it and on the product atom it becomes)
-    const c1 = R_NAMES.indexOf("C1");
-    const texts = kept.reactant.atoms.map((_, i) => (i === c1 ? { base: "4a" } : null));
-    const marks = mapMarks({ ...kept, numbers, texts }, page().doc.model);
-    expect(marks.texts.get(R_ID.C1)).toEqual({ base: "4a" });
-    const mapping = kept.maps[kept.chosen];
-    const j = mapping.indexOf(c1);
-    expect(marks.texts.get(kept.product.drawnFrom[j]!)).toEqual({ base: "4a" });
-    // (two naphthalenes in one reaction: only the first shows its letters - no text repeats)
+    expect(Object.keys(mapMarks({ ...kept, numbers }, page().doc.model)).sort()).toEqual(["centres", "numbers"]);
+    // (two naphthalenes in one reaction: each atom one plain number, 1 to 20, the first molecule's 1 to 10)
     const twoNaphthalenes = {
       ...kept,
       reactant: {
@@ -479,10 +472,10 @@ describe("an atom map renumbered", () => {
         drawnFrom: Array.from({ length: 20 }, (_, i) => i + 100),
       },
     };
-    const shown = renumberedTexts(twoNaphthalenes as never, new Map()).filter((t) => t != null).map((t) => t!.base).sort();
-    expect(shown).toEqual(["4a", "8a"]);
-    // (not renumbered: no texts, whatever the map holds)
-    expect(mapMarks({ ...kept, numbers: undefined, texts }, page().doc.model).texts.size).toBe(0);
+    const got = iupacNumbering(twoNaphthalenes as never, new Map());
+    expect(Object.keys(got).sort()).toEqual(["order", "own"]);
+    expect([...got.order].sort((p, q) => p - q)).toEqual(Array.from({ length: 20 }, (_, i) => i));
+    expect(got.order.slice(0, 10).every((i) => i < 10)).toBe(true);
   });
 
   it("says under Renumber atoms whether a rule of IUPAC's decided every number, or names those Meno's own order decided", () => {
@@ -491,7 +484,6 @@ describe("an atom map renumbered", () => {
     // (butadiene and ethylene: every number by a rule; the one pass gives what the two functions give)
     expect(done.own).toEqual([]);
     expect(done.numbers).toEqual(renumbered(kept, drawnOrder()));
-    expect(done.texts).toEqual(renumberedTexts(kept, drawnOrder()));
     expect(numberingSaid(done)).toBe("IUPAC numbering");
     // (some by Meno's own order: named by the numbers they show, in order; more than six, counted)
     const heavy = kept.reactant.atoms.map((a, i) => (a.el === "H" ? -1 : i)).filter((i) => i >= 0);
@@ -508,50 +500,6 @@ describe("an atom map renumbered", () => {
     expect(numberingSaid(kept)).toBeNull();
     expect(numberingSaid({ ...done, own: undefined })).toBeNull();
     expect(numberingSaid({ ...done, complete: false })).toBeNull();
-  });
-
-  it("shows the same texts on the molecules in 3D, by number, Before's and After's alike - and takes them off with the map", () => {
-    const { doc, kept } = page();
-    const numbers = renumbered(kept, drawnOrder());
-    const c1 = R_NAMES.indexOf("C1");
-    const texts = kept.reactant.atoms.map((_, i) => (i === c1 ? { base: "4a" } : null));
-    const map = { ...kept, numbers, texts };
-    const { doc: shown } = ops.addStructureMaps(doc, [map]);
-    const [before3d, after3d] = shown.molecules3d!;
-    expect(before3d.mapTexts).toEqual([[numbers[c1], { base: "4a" }]]);
-    expect(after3d.mapTexts).toEqual([[numbers[c1], { base: "4a" }]]);
-    // (drawn so on the balls: the atom numbered as C1 shows 4a, the rest their numbers)
-    const glyphs = atomGlyphsOf(before3d, "map");
-    expect(glyphsWidth(glyphs[c1])).toBe(2);
-    expect(glyphs[c1]).toBe(glyphCode(numbers[c1], { base: "4a" }));
-    const other = numbers.findIndex((k, i) => i !== c1 && k >= 10);
-    expect(glyphs[other]).toBe(glyphCode(numbers[other]));
-    // (hidden: no texts left on them)
-    const hidden = ops.setStructureMaps(shown, [{ id: 1, map: { ...map, shown: false } }]);
-    expect(hidden.molecules3d!.every((m) => m.mapTexts == null)).toBe(true);
-  });
-
-  it("keeps each map's texts on its own molecules in 3D: two maps on one page both number from 1", () => {
-    const a = page();
-    const b = page(100);
-    const numbers = renumbered(a.kept, drawnOrder());
-    const c1 = R_NAMES.indexOf("C1");
-    const mapA = { ...a.kept, numbers, texts: a.kept.reactant.atoms.map((_, i) => (i === c1 ? { base: "4a" } : null)) };
-    const doc = {
-      ...a.doc,
-      model: { atoms: [...a.doc.model.atoms, ...b.doc.model.atoms], bonds: [...a.doc.model.bonds, ...b.doc.model.bonds] } as Model,
-      molecules3d: [...a.doc.molecules3d!, ...b.doc.molecules3d!],
-      nextId: 300,
-      nextMolecule3dId: 300,
-    };
-    const { doc: shown } = ops.addStructureMaps(doc, [mapA, b.kept]);
-    const byId = new Map(shown.molecules3d!.map((m) => [m.id, m]));
-    expect(byId.get(1)!.mapTexts).toEqual([[numbers[c1], { base: "4a" }]]);
-    expect(byId.get(2)!.mapTexts).toEqual([[numbers[c1], { base: "4a" }]]);
-    // (the second map's molecules carry the same number, its atoms their own: no 4a on them)
-    expect(byId.get(101)!.atoms.some((x) => x.map === numbers[c1])).toBe(true);
-    expect(byId.get(101)!.mapTexts).toBeUndefined();
-    expect(byId.get(102)!.mapTexts).toBeUndefined();
   });
 
   it("numbers by isotopes - of a hydrogen too - and by configuration where they decide a tie (P-14.4 (i), (j))", () => {
@@ -616,19 +564,15 @@ describe("an atom map renumbered", () => {
     expect(readStructureMaps([{ map: { ...kept, numbers: numbers.slice(1) } }]).maps[0].map.numbers).toBeUndefined();
   });
 
-  it("keeps what its atoms show for their numbers and those Meno's own order numbered, with the numbers only, each read whole or left out", () => {
+  it("keeps those Meno's own order numbered, with the numbers only, read whole or left out", () => {
     const { kept } = page();
-    const c1 = R_NAMES.indexOf("C1");
-    const done = { ...kept, ...renumbering(kept, drawnOrder()), texts: kept.reactant.atoms.map((_, i) => (i === c1 ? { base: "3a", sup: "1" } : null)), own: [2, 0] };
+    const done = { ...kept, ...renumbering(kept, drawnOrder()), own: [2, 0] };
     const back = readStructureMaps(JSON.parse(JSON.stringify([{ map: done }]))).maps[0].map;
-    expect(back.texts).toEqual(done.texts);
     expect(back.own).toEqual([2, 0]);
     expect(numberingSaid(back)).toBe(numberingSaid(done));
-    // (without numbers, neither; a text of another shape, or an atom not there, leaves that one out)
+    // (without numbers, none; an atom not there, or one twice, leaves them out)
     const bare = readStructureMaps([{ map: { ...done, numbers: undefined } }]).maps[0].map;
-    expect([bare.texts, bare.own]).toEqual([undefined, undefined]);
-    expect(readStructureMaps([{ map: { ...done, texts: done.texts!.slice(1) } }]).maps[0].map.texts).toBeUndefined();
-    expect(readStructureMaps([{ map: { ...done, texts: done.texts!.map((t) => (t ? { base: 4 } : t)) } }]).maps[0].map.texts).toBeUndefined();
+    expect(bare.own).toBeUndefined();
     expect(readStructureMaps([{ map: { ...done, own: [kept.reactant.atoms.length] } }]).maps[0].map.own).toBeUndefined();
     expect(readStructureMaps([{ map: { ...done, own: [1, 1] } }]).maps[0].map.own).toBeUndefined();
   });

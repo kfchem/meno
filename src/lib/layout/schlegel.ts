@@ -17,6 +17,7 @@
 import { segmentsCross, type Point } from "./geometry";
 import type { Molecule, RingSystem } from "./perceive";
 import { WHOLE_SOLID_MOST_ATOMS } from "../chem/perception/cages";
+import * as ownMath from "../ownMath";
 
 /** The fewest atoms a system is drawn so with: those of `WHOLE_SOLID_MOST_ATOMS` (twenty) or fewer are drawn as the cage they are (engine `layoutSystem`). */
 export const SCHLEGEL_FEWEST = WHOLE_SOLID_MOST_ATOMS + 1;
@@ -86,7 +87,7 @@ export function schlegel(mol: Molecule, sys: RingSystem, faces: readonly (readon
   const r = 1;
   outer.forEach((a, i) => {
     const t = Math.PI / 2 + (2 * Math.PI * i) / outer.length;
-    pos.set(a, { x: r * Math.cos(t), y: r * Math.sin(t) });
+    pos.set(a, { x: r * ownMath.cos(t), y: r * ownMath.sin(t) });
   });
   const fixed = new Set(outer);
   const free = sys.atoms.filter((a) => !fixed.has(a));
@@ -114,18 +115,18 @@ export function schlegel(mol: Molecule, sys: RingSystem, faces: readonly (readon
   let bestSpread = Infinity;
   for (const p of powers) {
     const at = new Map([...pos].map(([a, q]) => {
-      const d = Math.hypot(q.x, q.y);
-      const k = d > 0 ? Math.pow(d / r, p) / (d / r) : 1;
+      const d = ownMath.hypot(q.x, q.y);
+      const k = d > 0 ? ownMath.pow(d / r, p) / (d / r) : 1;
       return [a, { x: q.x * k, y: q.y * k }];
     }));
-    const lengths = bonds.map(([a, b]) => Math.hypot(at.get(a)!.x - at.get(b)!.x, at.get(a)!.y - at.get(b)!.y));
+    const lengths = bonds.map(([a, b]) => ownMath.hypot(at.get(a)!.x - at.get(b)!.x, at.get(a)!.y - at.get(b)!.y));
     const mean = lengths.reduce((x, y) => x + y, 0) / lengths.length;
     if (p !== 1 && (crosses(bonds, at) || onABond(bonds, at, CLEAR * mean))) continue;
-    const spread = Math.sqrt(lengths.reduce((x, y) => x + (y - mean) ** 2, 0) / lengths.length) / mean;
+    const spread = Math.sqrt(lengths.reduce((x, y) => x + ownMath.sq(y - mean), 0) / lengths.length) / mean;
     if (spread < bestSpread - 1e-9) [best, bestSpread] = [at, spread];
   }
   // (scaled so that its bonds are one long on average)
-  const sum = bonds.reduce((x, [a, b]) => x + Math.hypot(best.get(a)!.x - best.get(b)!.x, best.get(a)!.y - best.get(b)!.y), 0);
+  const sum = bonds.reduce((x, [a, b]) => x + ownMath.hypot(best.get(a)!.x - best.get(b)!.x, best.get(a)!.y - best.get(b)!.y), 0);
   const k = bonds.length ? bonds.length / sum : 1;
   return new Map([...best].map(([a, q]) => [a, { x: q.x * k, y: q.y * k }]));
 }
@@ -149,7 +150,7 @@ function onABond(bonds: readonly [number, number][], pos: Map<number, Point>, ro
       if (c === a || c === b) continue;
       const r = pos.get(c)!;
       const t = Math.max(0, Math.min(1, ((r.x - p.x) * dx + (r.y - p.y) * dy) / len2));
-      if (Math.hypot(p.x + t * dx - r.x, p.y + t * dy - r.y) < room) return true;
+      if (ownMath.hypot(p.x + t * dx - r.x, p.y + t * dy - r.y) < room) return true;
     }
   }
   return false;

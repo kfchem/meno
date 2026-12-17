@@ -9,6 +9,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const invoked = vi.hoisted(() => vi.fn(async () => undefined));
 vi.mock("@tauri-apps/api/core", async (actual) => ({ ...(await actual<object>()), invoke: invoked }));
+// (the faces an SVG carries the letters of: none here - nothing fetched, so that a read is seen to send nothing anywhere)
+vi.mock("../../../fonts/embeddableFaces", async (actual) => ({ ...(await actual<object>()), embeddableFacesReady: async () => {} }));
 
 import { NOMINAL_BOND_LENGTH as L } from "../../../../lib/chem/acs";
 import { addMolecules3d, createWorkspaceDocument, type WorkspaceDocument } from "../document";
@@ -33,7 +35,9 @@ import { search } from "./search";
 import { refusalSaid } from "./said";
 import { TABLE, entryArguments, entryNameOf, pageMoved, toolsFor, changeTool, type Args } from "./table";
 import { runTurn, scopeOf, TOLD } from "./turn";
-import type { Look, Said, ToolCall } from "./types";
+import { lookAt } from "./look";
+import { writtenAs } from "./written";
+import type { Said, ToolCall } from "./types";
 
 const c = L * Math.cos(Math.PI / 6);
 
@@ -179,8 +183,13 @@ const planned = <P,>(r: { ok: true; plan: P } | { ok: false; why: string }): P =
 const CASES: readonly Case[] = [
   { entry: "list", args: () => ({}) },
   { entry: "read", args: () => ({ id: "structure:1" }), outside: () => ({ id: "structure:31" }) },
+  // (in a form: a file's text, as Export writes it)
+  { entry: "read", args: () => ({ id: "structure:12", as: "molfile" }), outside: () => ({ id: "structure:32", as: "molfile" }) },
+  { entry: "read", args: () => ({ id: "structure:1", as: "svg" }), outside: () => ({ id: "structure:31", as: "sdf" }) },
   { entry: "search", args: () => ({ smiles: "CCO", how: "same" }) },
   { entry: "look", args: () => ({ names: true }) },
+  // (one thing alone)
+  { entry: "look", args: () => ({ id: "structure:11", names: true }), outside: () => ({ id: "structure:33" }) },
   { entry: "ask", args: () => ({ id: "structure:1", question: "Which carbon?" }), outside: () => ({ id: "structure:31", question: "Which carbon?" }) },
   { entry: "put structure", args: () => put("structure", { smiles: "CC(=O)O" }), person: async (s, p) => s.pasteModel(planned(await planStructure(p.doc.getState(), p.scope(), "CC(=O)O"))) },
   {
@@ -437,11 +446,25 @@ async function sent(p: Page, entry: string, args: Args) {
   await p.store.getState().sendToConversation(p.id, "Go.");
 }
 
-/** A turn of a reading command: the person's pick answered by atom 2, a look by a picture made of nothing - nothing drawn, nothing sent. */
+/** What the page draws a picture as, here: a PNG's head alone, 1 by 1 pixels - nothing drawn on a page, nothing sent. */
+const PNG_HEAD = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52, 0, 0, 0, 1, 0, 0, 0, 1]);
+
+/**
+ * A turn of a reading command: the person's pick answered by atom 2, a look by Export's own picture drawn as a PNG's head alone, a
+ * read in a form by Export's own writers - nothing drawn on a page, nothing sent.
+ */
 async function readTurn(p: Page, entry: string, args: Args) {
   const model = scriptedModel([{ text: "", calls: [{ tool: toolOf(entry), args }] }, { text: "Done." }], "scripted-test-model", true);
-  const look: Look = async () => ({ ok: true, answer: { picture: "1 by 1 pixels", shows: [] }, things: [], picture: { type: "image/png", data: "", width: 1, height: 1 } });
-  await runTurn({ doc: p.doc, calls: { ...p.store.getState(), askPerson: async () => 2 }, id: p.id, words: "Go.", connection: model, turn: "t", look });
+  await runTurn({
+    doc: p.doc,
+    calls: { ...p.store.getState(), askPerson: async () => 2 },
+    id: p.id,
+    words: "Go.",
+    connection: model,
+    turn: "t",
+    look: (scope, asked) => lookAt(p.store.getState(), scope, asked, async () => ({ png: PNG_HEAD })),
+    write: (scope, id, as) => writtenAs(p.store.getState(), scope, id, as),
+  });
   return model;
 }
 

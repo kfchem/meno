@@ -43,6 +43,7 @@ import { projectionsKept } from "./projectionKept";
 import { BETWEEN_AXIAL_AND_EQUATORIAL, recognisedSaid, withRecognisedDepth } from "../../../../lib/chem/perception/projection/depth";
 import { cageViews } from "../../../../lib/layout/recognised";
 import { READ_AS_HAWORTH, READ_IN_PERSPECTIVE } from "../../../../lib/chem/perception/projection/recognise";
+import * as ownMath from "../../../../lib/ownMath";
 
 export type LayoutJob = {
   input: LayoutInput;
@@ -123,7 +124,7 @@ export function wedgeOctahedron(drawing: ReturnType<typeof drawingOf>, at: numbe
     const b = drawing.bonds[k];
     const d = b.a === at ? b.b : b.a;
     const w = b.wedge;
-    return { d, angle: Math.atan2(drawing.atoms[d].y - c.y, drawing.atoms[d].x - c.x), stereo: w ? (w.narrow === at ? w.stereo : null) : undefined, order: b.order };
+    return { d, angle: ownMath.atan2(drawing.atoms[d].y - c.y, drawing.atoms[d].x - c.x), stereo: w ? (w.narrow === at ? w.stereo : null) : undefined, order: b.order };
   });
   // (a wedge narrow at its donor, or on a bond of more than one order: none of the forms)
   if (spokes.some((s) => s.stereo === null || s.order !== 1) || !spokes.some((s) => s.stereo)) return null;
@@ -223,7 +224,7 @@ export function piSystems(part: Model, drawing: ReturnType<typeof drawingOf>): M
 }
 
 /** What of an atom's chemistry the core's test of a plain hydrogen reads (perception/fold `FoldedAtom`): any more keeps an H an atom. */
-const READ_BY_THE_CORE: ReadonlySet<string> = new Set(["charge", "isotope", "radical", "map", "mapText"]);
+const READ_BY_THE_CORE: ReadonlySet<string> = new Set(["charge", "isotope", "radical", "map"]);
 
 /**
  * Which atoms of `part` are plain hydrogens, by their places, as the core tells one (perception/fold `plainHydrogenAtoms`): an H with no
@@ -281,7 +282,7 @@ export function layoutJob(part: Model, given: ReadonlySet<number> = new Set()): 
       mine.reduce((sum, k) => {
         const b = drawing.bonds[k];
         const o = part.atoms[b.a === i ? b.b : b.a];
-        const t = (Math.atan2(o.y - a.y, o.x - a.x) * 180) / Math.PI - offset;
+        const t = (ownMath.atan2(o.y - a.y, o.x - a.x) * 180) / Math.PI - offset;
         return sum + Math.abs(t - 90 * Math.round(t / 90));
       }, 0);
     fourForm.set(i, off(45) < off(0) ? "x" : "cross");
@@ -462,7 +463,7 @@ export function relayoutFrom(model: Model, part: Model, job: LayoutJob, given: L
     // (a macrocycle's metal is no such case: its donors close round it, and it keeps the square they are drawn in - ringSystem metalHub)
     if (i >= n || !sixWithTridentate(input, i) || donorsCloseRound(input, i)) continue;
     const round = input.bonds.flatMap((b) => (b.a === i ? [b.b] : b.b === i ? [b.a] : []));
-    const ways = round.map((o) => Math.atan2(laid.y[o] - laid.y[i], laid.x[o] - laid.x[i]));
+    const ways = round.map((o) => ownMath.atan2(laid.y[o] - laid.y[i], laid.x[o] - laid.x[i]));
     const onLines = ways.every((t) => {
       const u = (t - ways[0]) / (Math.PI / 3);
       return Math.abs(u - Math.round(u)) * (Math.PI / 3) < (5 * Math.PI) / 180;
@@ -477,7 +478,7 @@ export function relayoutFrom(model: Model, part: Model, job: LayoutJob, given: L
     const round = input.bonds.flatMap((b) => (b.a === i ? [b.b] : b.b === i ? [b.a] : []));
     const off = (turn: number) =>
       round.reduce((sum, o) => {
-        const t = (Math.atan2(laid.y[o] - laid.y[i], laid.x[o] - laid.x[i]) * 180) / Math.PI - turn;
+        const t = (ownMath.atan2(laid.y[o] - laid.y[i], laid.x[o] - laid.x[i]) * 180) / Math.PI - turn;
         return sum + Math.abs(t - 90 * Math.round(t / 90));
       }, 0);
     // (not one bound to a pi system's centre or to another metal: its form is no X or cross)
@@ -757,7 +758,7 @@ export function overlapsMade(part: Model, change: Relayout): string[] {
 /** Atoms on each other, and atoms on bonds, in a drawing (overlapsMade): within ON_EACH_OTHER of its own middle bond. */
 function onEachOther(at: Map<number, { x: number; y: number }>, bonds: readonly (readonly [number, number])[]): string[] {
   const lengths = bonds
-    .map(([a, b]) => (at.has(a) && at.has(b) ? Math.hypot(at.get(a)!.x - at.get(b)!.x, at.get(a)!.y - at.get(b)!.y) : 0))
+    .map(([a, b]) => (at.has(a) && at.has(b) ? ownMath.hypot(at.get(a)!.x - at.get(b)!.x, at.get(a)!.y - at.get(b)!.y) : 0))
     .filter((l) => l > 0)
     .sort((p, q) => p - q);
   const bond = lengths[lengths.length >> 1] || NOMINAL_BOND_LENGTH;
@@ -781,7 +782,7 @@ function onEachOther(at: Map<number, { x: number; y: number }>, bonds: readonly 
     for (const other of within(p.x - near, p.y - near, p.x + near, p.y + near)) {
       if (other <= id) continue;
       const q = at.get(other)!;
-      if (Math.hypot(p.x - q.x, p.y - q.y) < near) out.push(`${id}|${other}`);
+      if (ownMath.hypot(p.x - q.x, p.y - q.y) < near) out.push(`${id}|${other}`);
     }
   for (const [a, b] of bonds) {
     const p = at.get(a);
@@ -789,7 +790,7 @@ function onEachOther(at: Map<number, { x: number; y: number }>, bonds: readonly 
     if (!p || !q) continue;
     const dx = q.x - p.x;
     const dy = q.y - p.y;
-    const len = Math.hypot(dx, dy);
+    const len = ownMath.hypot(dx, dy);
     if (!(len > 0)) continue;
     for (const id of within(Math.min(p.x, q.x) - near, Math.min(p.y, q.y) - near, Math.max(p.x, q.x) + near, Math.max(p.y, q.y) + near)) {
       if (id === a || id === b) continue;
@@ -864,20 +865,20 @@ function poseAllyls(
     const p = (id: number) => atoms[at.get(id)!];
     const [e1, m, e2] = chain.map(p);
     const metal = atoms[mi];
-    const chord = Math.hypot(e2.x - e1.x, e2.y - e1.y);
+    const chord = ownMath.hypot(e2.x - e1.x, e2.y - e1.y);
     if (chord < 1e-9) continue;
     // (its own bond, as laid out)
-    const bond = (Math.hypot(m.x - e1.x, m.y - e1.y) + Math.hypot(m.x - e2.x, m.y - e2.y)) / 2;
+    const bond = (ownMath.hypot(m.x - e1.x, m.y - e1.y) + ownMath.hypot(m.x - e2.x, m.y - e2.y)) / 2;
     const c = { x: (e1.x + e2.x) / 2, y: (e1.y + e2.y) / 2 };
     // (towards the ligand from its metal, and the way its middle carbon points now)
     const cx = (e1.x + m.x + e2.x) / 3 - metal.x;
     const cy = (e1.y + m.y + e2.y) / 3 - metal.y;
-    const d = Math.hypot(cx, cy);
+    const d = ownMath.hypot(cx, cy);
     if (d < 1e-9) continue;
     const u = { x: cx / d, y: cy / d };
-    const theta = Math.atan2(u.y, u.x) - Math.atan2(m.y - c.y, m.x - c.x);
-    const cos = Math.cos(theta);
-    const sin = Math.sin(theta);
+    const theta = ownMath.atan2(u.y, u.x) - ownMath.atan2(m.y - c.y, m.x - c.x);
+    const cos = ownMath.cos(theta);
+    const sin = ownMath.sin(theta);
     // (turned about the end carbons' middle; then moved so that the metal's line is seen LINE_SEEN of a bond long between
     // its label and the curve - a label reaching further one side than the other, Pd's "d", taken as drawn; with no style,
     // the curve's middle a bond and a half from the metal)
@@ -930,10 +931,10 @@ function allylLinesSeen(part: Model, change: Relayout, style: DrawingStyle, pose
     const [e1, m, e2] = chain.map((id) => at.get(id));
     if (!e1 || !m || !e2 || !at.has(metal)) continue;
     const middle = allylCurve(e1, m, e2, opts.doubleOffsetPx).middle;
-    const line = lay.lines.find((l) => Math.abs(Math.hypot(l.x2 - middle.x, l.y2 - middle.y) - margin) < 1e-6);
+    const line = lay.lines.find((l) => Math.abs(ownMath.hypot(l.x2 - middle.x, l.y2 - middle.y) - margin) < 1e-6);
     if (!line) continue;
-    const bond = (Math.hypot(m.x - e1.x, m.y - e1.y) + Math.hypot(m.x - e2.x, m.y - e2.y)) / 2;
-    const by = LINE_SEEN * bond - Math.hypot(line.x2 - line.x1, line.y2 - line.y1);
+    const bond = (ownMath.hypot(m.x - e1.x, m.y - e1.y) + ownMath.hypot(m.x - e2.x, m.y - e2.y)) / 2;
+    const by = LINE_SEEN * bond - ownMath.hypot(line.x2 - line.x1, line.y2 - line.y1);
     const shift = (q: { x: number; y: number }) => ({ x: q.x + u.x * by, y: q.y + u.y * by });
     const own = new Set(ligand);
     for (const id of ligand) {
@@ -972,7 +973,7 @@ function roomForLabels(part: Model, change: Relayout, style: DrawingStyle): void
     if (end == null || k == null) continue;
     const from = at.get(end === q ? p : q)!;
     const to = at.get(end)!;
-    const length = Math.hypot(to.x - from.x, to.y - from.y);
+    const length = ownMath.hypot(to.x - from.x, to.y - from.y);
     if (length < 1e-9 || need <= length) continue;
     // (a hair over, so that the two are seen to fit, not to share what is left)
     const s = (need * (1 + 1e-6)) / length;
@@ -991,6 +992,7 @@ function drawnAs(m: Model, style: DrawingStyle) {
     ...(a.z != null ? { z: a.z } : {}),
     ...(a.chargeAt ? { chargeAt: a.chargeAt } : {}),
     ...(a.labelSide ? { labelSide: a.labelSide } : {}),
+    ...(a.numberText ? { numberText: a.numberText } : {}),
   }));
   const bonds = layoutBonds(m.bonds, new Map(m.atoms.map((a, i) => [a.id, i])));
   // (at the style's own size on the page, as a picture of it is made)
@@ -1069,7 +1071,7 @@ export function sameStereo(was: Model, after: Model): boolean {
  */
 function stereoChange(question: Question, was: Model, after: Model, asked?: { centres: Set<number>; doubles: Set<string>; axes: Set<string> }, given?: { doubles: Set<string>; axes: Set<string> }): "changed" | "gained" | null {
   const place = new Map(was.atoms.map((a) => [a.id, a]));
-  const drawnApart = (...ids: number[]) => ids.some((id) => ids.some((other) => Math.hypot(place.get(id)!.x - place.get(other)!.x, place.get(id)!.y - place.get(other)!.y) > 1e-6));
+  const drawnApart = (...ids: number[]) => ids.some((id) => ids.some((other) => ownMath.hypot(place.get(id)!.x - place.get(other)!.x, place.get(id)!.y - place.get(other)!.y) > 1e-6));
   const now = stereoOf(after);
   const before = stereoOf(was);
   // (as the one comparison is meant: a unit at an atom two of whose groups are alike, either side, is none there)
@@ -1247,7 +1249,7 @@ export function tridentatesDrawn(input: LayoutInput, at: readonly { x: number; y
   return input.atoms.flatMap((_, m) => {
     if (!sixWithTridentate(input, m)) return [];
     const round = input.bonds.flatMap((b) => (b.a === m ? [b.b] : b.b === m ? [b.a] : []));
-    const partner = pairingDrawn(round.map((d) => Math.atan2(at[d].y - at[m].y, at[d].x - at[m].x)));
+    const partner = pairingDrawn(round.map((d) => ownMath.atan2(at[d].y - at[m].y, at[d].x - at[m].x)));
     if (!partner) return [];
     return [{ metal: m, pairs: partner.flatMap((j, i) => (i < j ? [[round[i], round[j]] as const] : [])) }];
   });
@@ -1381,20 +1383,20 @@ export function oppositesKept(
     // (which stands opposite which, by the angles round the metal: lib/chem/arrangement `pairingDrawn`, the one reading
     // identity asks too. A tie - none said - leaves the layout's pairing: an isomer nobody gave)
     const pairing = (px: readonly number[], py: readonly number[]): number[] | null => {
-      if (donors.some((d) => Math.hypot(px[d] - px[m], py[d] - py[m]) < 1e-6)) return null;
-      return pairingDrawn(donors.map((d) => Math.atan2(py[d] - py[m], px[d] - px[m])));
+      if (donors.some((d) => ownMath.hypot(px[d] - px[m], py[d] - py[m]) < 1e-6)) return null;
+      return pairingDrawn(donors.map((d) => ownMath.atan2(py[d] - py[m], px[d] - px[m])));
     };
     const drawn = pairing(
       was.map((a) => a.x),
       was.map((a) => a.y),
     );
     if (!drawn) continue;
-    const angleOf = (i: number) => Math.atan2(y[donors[i]] - y[m], x[donors[i]] - x[m]);
+    const angleOf = (i: number) => ownMath.atan2(y[donors[i]] - y[m], x[donors[i]] - x[m]);
     const refused = () => new Error("the structure could not be laid out keeping its metal's donors opposite each other as drawn, so nothing was moved");
-    const offOf = (p: number, q: number) => Math.abs(Math.PI - Math.abs(Math.atan2(Math.sin(p - q), Math.cos(p - q))));
+    const offOf = (p: number, q: number) => Math.abs(Math.PI - Math.abs(ownMath.atan2(ownMath.sin(p - q), ownMath.cos(p - q))));
     // (what the drawing says: the pairs of its pairing drawn across - more than a right angle apart - and those drawn side by side, which
     // it says are not: a flat cis-[Co(en)2Cl2]+'s two Cl, 30 degrees apart)
-    const drawnAngle = donors.map((d) => Math.atan2(was[d].y - was[m].y, was[d].x - was[m].x));
+    const drawnAngle = donors.map((d) => ownMath.atan2(was[d].y - was[m].y, was[d].x - was[m].x));
     const pairsOf = (partner: readonly number[]) => partner.flatMap((j, i) => (i < j ? [[i, j] as const] : []));
     const across = pairsOf(drawn).filter(([i, j]) => offOf(drawnAngle[i], drawnAngle[j]) < Math.PI / 2);
     // (with four, the two left are across wherever the other two are: only six can be drawn with two beside each other and still say it)
@@ -1504,8 +1506,8 @@ export function oppositesKept(
       // (a chelate of two mirrored across the line between its donors, its wedges turned over: its two donors change places)
       if (mirror) {
         const a1 = angleOf(members[0]);
-        const phi = a1 + Math.atan2(Math.sin(angleOf(members[1]) - a1), Math.cos(angleOf(members[1]) - a1)) / 2;
-        const [c2, s2] = [Math.cos(2 * phi), Math.sin(2 * phi)];
+        const phi = a1 + ownMath.atan2(ownMath.sin(angleOf(members[1]) - a1), ownMath.cos(angleOf(members[1]) - a1)) / 2;
+        const [c2, s2] = [ownMath.cos(2 * phi), ownMath.sin(2 * phi)];
         const mirrored = (px: number, py: number) => {
           const [vx, vy] = [px - x[m], py - y[m]];
           return { x: x[m] + vx * c2 + vy * s2, y: y[m] + vx * s2 - vy * c2 };
@@ -1519,8 +1521,8 @@ export function oppositesKept(
       const target = ((mirror ? slotOf[members[1]] : slotOf[first]) + turn) % n;
       const t = slotAngle[target] - angleOf(first);
       const turned = (px: number, py: number) => ({
-        x: x[m] + (px - x[m]) * Math.cos(t) - (py - y[m]) * Math.sin(t),
-        y: y[m] + (px - x[m]) * Math.sin(t) + (py - y[m]) * Math.cos(t),
+        x: x[m] + (px - x[m]) * ownMath.cos(t) - (py - y[m]) * ownMath.sin(t),
+        y: y[m] + (px - x[m]) * ownMath.sin(t) + (py - y[m]) * ownMath.cos(t),
       });
       for (const a of atoms) ({ x: x[a], y: y[a] } = turned(x[a], y[a]));
       hydrogens = hydrogens.map((h) => (atoms.has(h.on) ? { ...h, at: turned(h.at.x, h.at.y) } : h));
@@ -1541,8 +1543,8 @@ export function oppositesKept(
   for (const { m, donors, units } of moved) {
     const room = (u: number) => {
       let r = Infinity;
-      for (const a of units[u]) for (let v = 0; v < units.length; v++) if (v !== u) for (const b of units[v]) r = Math.min(r, Math.hypot(x[a] - x[b], y[a] - y[b]));
-      for (const a of units[u]) if (a !== donors[u]) r = Math.min(r, Math.hypot(x[a] - x[m], y[a] - y[m]));
+      for (const a of units[u]) for (let v = 0; v < units.length; v++) if (v !== u) for (const b of units[v]) r = Math.min(r, ownMath.hypot(x[a] - x[b], y[a] - y[b]));
+      for (const a of units[u]) if (a !== donors[u]) r = Math.min(r, ownMath.hypot(x[a] - x[m], y[a] - y[m]));
       return r;
     };
     // (the units a turn may clear: a single donor carrying groups, no chelate)
@@ -1571,8 +1573,8 @@ export function oppositesKept(
           const turn = (t: number) =>
             group.forEach((a, k) => {
               const [vx, vy] = [home[k].x - x[d], home[k].y - y[d]];
-              x[a] = x[d] + vx * Math.cos(t) - vy * Math.sin(t);
-              y[a] = y[d] + vx * Math.sin(t) + vy * Math.cos(t);
+              x[a] = x[d] + vx * ownMath.cos(t) - vy * ownMath.sin(t);
+              y[a] = y[d] + vx * ownMath.sin(t) + vy * ownMath.cos(t);
             });
           let best = { t: 0, r: room(u) };
           for (let deg = 10; deg <= 60; deg += 10) {
@@ -1589,7 +1591,7 @@ export function oppositesKept(
             hydrogens = hydrogens.map((h) => {
               if (!inGroup.has(h.on)) return h;
               const [vx, vy] = [h.at.x - x[d], h.at.y - y[d]];
-              return { ...h, at: { x: x[d] + vx * Math.cos(best.t) - vy * Math.sin(best.t), y: y[d] + vx * Math.sin(best.t) + vy * Math.cos(best.t) } };
+              return { ...h, at: { x: x[d] + vx * ownMath.cos(best.t) - vy * ownMath.sin(best.t), y: y[d] + vx * ownMath.sin(best.t) + vy * ownMath.cos(best.t) } };
             });
           }
         }
@@ -1611,8 +1613,8 @@ export function oppositesKept(
       for (const a of units[u]) {
         if (a === donors[u]) continue;
         const [vx, vy] = [home.x[a] - x[donors[u]], home.y[a] - y[donors[u]]];
-        x[a] = x[donors[u]] + vx * Math.cos(t) - vy * Math.sin(t);
-        y[a] = y[donors[u]] + vx * Math.sin(t) + vy * Math.cos(t);
+        x[a] = x[donors[u]] + vx * ownMath.cos(t) - vy * ownMath.sin(t);
+        y[a] = y[donors[u]] + vx * ownMath.sin(t) + vy * ownMath.cos(t);
       }
     };
     const score = () => ({ clear: !movers.some(inked), r: Math.min(...movers.map(room)) });
@@ -1657,7 +1659,7 @@ export function oppositesKept(
       if (k < 0 || !chosen[k]) return h;
       const [d, t] = [donors[movers[k]], chosen[k]];
       const [vx, vy] = [h.at.x - x[d], h.at.y - y[d]];
-      return { ...h, at: { x: x[d] + vx * Math.cos(t) - vy * Math.sin(t), y: y[d] + vx * Math.sin(t) + vy * Math.cos(t) } };
+      return { ...h, at: { x: x[d] + vx * ownMath.cos(t) - vy * ownMath.sin(t), y: y[d] + vx * ownMath.sin(t) + vy * ownMath.cos(t) } };
     });
     if (donors.some((_, u) => turnable(u) && inked(u))) throw new Error(OVERLAPS_REFUSED);
   }
@@ -1696,9 +1698,9 @@ export function octahedraKept(job: Pick<LayoutJob, "input" | "octahedra">, laid:
       if ([...unit].some((v) => v !== d && donors.has(v))) {
         throw new Error("the structure could not be laid out keeping its metal's donors opposite each other as drawn, so nothing was moved");
       }
-      const turn = angle - Math.atan2(y[d] - m.y, x[d] - m.x);
-      const cs = Math.cos(turn);
-      const sn = Math.sin(turn);
+      const turn = angle - ownMath.atan2(y[d] - m.y, x[d] - m.x);
+      const cs = ownMath.cos(turn);
+      const sn = ownMath.sin(turn);
       for (const v of unit) {
         const px = x[v] - m.x;
         const py = y[v] - m.y;

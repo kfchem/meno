@@ -23,6 +23,7 @@
 import { bondFraction, DEFAULT_STYLE_CHOICE, styleOf } from "../chem/style";
 import { hydrogenWritten } from "./metrics";
 import { bondsFromRight, hydrogenSpot, isName, nameBox, segmentMeetsBox, type Box, type LabelSide } from "./names";
+import * as ownMath from "../ownMath";
 
 /**
  * How far, in degrees, one bond of a chair may stand off the exact direction of its place: no bond of a chair is drawn, or read, as far off
@@ -73,10 +74,10 @@ type Pt = { x: number; y: number };
 
 const rad = (deg: number) => (deg * Math.PI) / 180;
 const turned = (v: Pt, deg: number): Pt => {
-  const [c, s] = [Math.cos(rad(deg)), Math.sin(rad(deg))];
+  const [c, s] = [ownMath.cos(rad(deg)), ownMath.sin(rad(deg))];
   return { x: c * v.x - s * v.y, y: s * v.x + c * v.y };
 };
-const angleAt = (u: Pt, v: Pt) => (Math.acos(Math.max(-1, Math.min(1, (u.x * v.x + u.y * v.y) / (Math.hypot(u.x, u.y) * Math.hypot(v.x, v.y))))) * 180) / Math.PI;
+const angleAt = (u: Pt, v: Pt) => (ownMath.acos(Math.max(-1, Math.min(1, (u.x * v.x + u.y * v.y) / (ownMath.hypot(u.x, u.y) * ownMath.hypot(v.x, v.y))))) * 180) / Math.PI;
 /** A tuple compared in order. */
 const before = (p: readonly number[], q: readonly number[]) => {
   for (let i = 0; i < Math.min(p.length, q.length); i++) if (Math.abs(p[i] - q[i]) > 1e-9) return p[i] - q[i];
@@ -125,7 +126,7 @@ export function chairsPlaced(p: ChairPicture): { x: number[]; y: number[]; fault
     }
     // (each of the link's bonds along its place, one bond long)
     const along = (v: Pt) => {
-      const len = Math.hypot(v.x, v.y) || 1;
+      const len = ownMath.hypot(v.x, v.y) || 1;
       return { x: (v.x / len) * p.L, y: (v.y / len) * p.L };
     };
     const un = along({ x: x[l.at] - x[near], y: y[l.at] - y[near] });
@@ -304,7 +305,7 @@ function withKeys(
     const at = k != null ? groups[k].at : p.neighbours[a].find((b) => unitOf.has(b));
     const o = units[0][0];
     if (at == null) return [units.length, 0, 0, Math.round((x[a] - x[o]) * 1e6), Math.round((y[a] - y[o]) * 1e6)];
-    return [unitOf.get(at)!, ringIndex.get(at)!, out.get(a) ?? 1, Math.round(Math.atan2(y[a] - y[at], x[a] - x[at]) * 1e6)];
+    return [unitOf.get(at)!, ringIndex.get(at)!, out.get(a) ?? 1, Math.round(ownMath.atan2(y[a] - y[at], x[a] - x[at]) * 1e6)];
   };
   return { scope, ownerOf, keys: new Map(scope.map((a) => [a, keyOf(a)])) };
 }
@@ -330,7 +331,7 @@ const labelled = (el: string) => el !== "C" && el !== "*";
 /** The boxes an atom's label takes on the page, where it stands at `px`, `py`: its symbol or name, and its H with its count. */
 function labelBoxes(p: ChairPicture, px: readonly number[], py: readonly number[], a: number): Box[] {
   const ways = p.neighbours[a].map((b) => {
-    const d = Math.hypot(px[b] - px[a], py[b] - py[a]) || 1;
+    const d = ownMath.hypot(px[b] - px[a], py[b] - py[a]) || 1;
     return { x: (px[b] - px[a]) / d, y: (py[b] - py[a]) / d };
   });
   const side = p.sides?.[a];
@@ -381,7 +382,7 @@ function labelFaults(
   for (const q of scope) {
     for (const r of p.neighbours[q]) {
       if ((r < q && inScope.has(r)) || (closed && !inScope.has(r))) continue;
-      const len = Math.hypot(px[r] - px[q], py[r] - py[q]) || 1;
+      const len = ownMath.hypot(px[r] - px[q], py[r] - py[q]) || 1;
       const d = { x: (px[r] - px[q]) / len, y: (py[r] - py[q]) / len };
       const s0 = labelled(p.el[q]) ? Math.min(trim, len / 2) : 0;
       const s1 = labelled(p.el[r]) ? Math.min(trim, len / 2) : 0;

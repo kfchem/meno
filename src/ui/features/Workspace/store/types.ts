@@ -9,7 +9,7 @@ import type { Converged } from "../workflow/converged";
 import type { LeftOut } from "../utils/readNotes";
 import type { ShowBox } from "../utils/viewShow";
 import type { ChemMarks } from "../chem/marks";
-import type { AtomNumberKind, AtomNumbersShown, MapText } from "../utils/atomNumbers";
+import type { AtomNumberKind, AtomNumbersShown, NumberText } from "../utils/atomNumbers";
 import type { StructureMap } from "../chem/structureMaps";
 import type { Relation } from "../../../../lib/chem/relation";
 import type { Ref } from "../../../../lib/chem/reference";
@@ -49,6 +49,12 @@ import type { LabelSide } from "../../../../lib/layout/names";
 
 /** An atom as the editor holds it: its chemistry (lib/chem/molecule), where it is, and more. */
 export type Atom = EditorAtom & {
+  /**
+   * The kind of atom number it shows beside it (docs/WORKSPACE.md, *Atom numbers*): its place in its structure (*Atom order*), its map
+   * number (*Atom map*), its locant (*Locants*) - the same kind as the rest of its group, utils/drawnNumbers; unset, none. What it shows
+   * is written from it as `numberText` by the settling after each edit.
+   */
+  numberShown?: AtomNumberKind;
   /** The configuration it states as a centre, kept (configuration/kept): read after every change, said where an edit changed it. */
   config?: KeptCentre;
   /**
@@ -201,8 +207,11 @@ import type { GuideMarks } from "../presenting/guides";
 export type ConfigurationNote = { id: number; text: string; at: { x: number; y: number }; since: number };
 
 export type Sel = { atoms: Set<number>; bonds: Set<number> };
-/** A workflow's parts selected, as the drawing's are (docs/WORKFLOWS.md, *Copying*): sets and steps, by id - the wires among them with them. */
-export type SelFlow = { sets: Set<number>; steps: Set<number> };
+/**
+ * A workflow's parts selected, as the drawing's are (docs/WORKFLOWS.md, *Copying*): sets and steps, by id - the wires among them with them -
+ * and wires selected for themselves (`wires`; none where it is not there), which a Delete takes and nothing moves.
+ */
+export type SelFlow = { sets: Set<number>; steps: Set<number>; wires?: Set<number> };
 
 export type Model = { atoms: Atom[]; bonds: Bond[] };
 /** Rings filled with a colour (#rrggbb), behind the drawing, by each ring's key: its atoms' ids, ascending, joined by "-" (utils/rings). */
@@ -250,11 +259,6 @@ export type ArrowAtomMap = {
    * order, then its hydrogens.
    */
   numbers?: number[];
-  /**
-   * What Before's atoms show for their numbers where that is not the number - a parent's IUPAC locant, 4a, 1', 3a with a superscript 1
-   * (*Renumber atoms*, chem/atomMap `iupacNumbering`) - by its atom; null for one that shows its number. Kept with `numbers`.
-   */
-  texts?: ({ base: string; sup?: string } | null)[];
   /** Before's heavy atoms, by index, whose numbers are Meno's own order where no rule of IUPAC's decided them (`iupacNumbering`'s own). Kept with `numbers`. */
   own?: number[];
   /**
@@ -731,10 +735,12 @@ export type Molecule3D = {
    */
   mapFrames?: (number[] | null)[];
   /**
-   * The atom-map numbers an atom map - an arrow's, or one between structures - shows as IUPAC locants rather than as themselves (4a, 1' - chem/atomMap
-   * `iupacNumbering`), by number: in every frame alike, as the drawing shows them.
+   * Its atoms' locants (4a, 1'), by index: those of its drawing's atoms, while it is its drawing's (utils/drawnNumbers), whatever kind
+   * of number it shows - drawn on its balls where it shows *Locants*, said on the card of an atom pointed at beside its other numbers
+   * (utils/atomNumbers `atomCardHead`) - in every frame alike. Written by the settling after each edit and as the workspace opens;
+   * none for an atom of no parent, nor on a molecule tied to no drawing.
    */
-  mapTexts?: [number, MapText][];
+  locants?: [number, NumberText][];
   /** What the calculation it was read from says of it, besides its geometries and energies (lib/calc). */
   calc?: CalcInfo;
   /**
@@ -1515,8 +1521,10 @@ export type EditorState = {
   sel3d: Set<number>;
   /** The sets and steps selected, with the rest - by a box, a lasso, Ctrl or ⌘ and a click, or Select all. */
   selFlow: SelFlow;
-  /** A set or a step added to the selection, or taken out of it. */
-  toggleFlowSel: (part: { set: number } | { step: number }) => void;
+  /** A set, a step or a wire added to the selection, or taken out of it. */
+  toggleFlowSel: (part: { set: number } | { step: number } | { wire: number }) => void;
+  /** These wires selected: alone, or (`add`) besides those already - only those on the page. */
+  selectWires: (ids: Iterable<number>, add?: boolean) => void;
   /** The sets and steps selected: these, or (`add`) these besides those already. */
   selectFlow: (flow: { sets: Iterable<number>; steps: Iterable<number> }, add?: boolean) => void;
   /**
@@ -1714,6 +1722,15 @@ export type EditorState = {
   updateLink: (id: number, patch: LinkPatch, gesture?: string) => void;
   /** An arrow taken away - an electron-pushing arrow, or an arrow between atoms - as one step. */
   removePush: (id: number) => void;
+  /**
+   * The electron-pushing arrows and arrows between atoms selected for themselves (docs/EDITOR-2D.md, *Selecting*): a Delete takes
+   * them, a copy takes them with the atoms they are drawn on, and nothing moves them - they follow what they join. The view's.
+   */
+  selPushes: Set<number>;
+  /** These arrows selected: alone, or (`add`) besides those already - only those on the page. */
+  selectPushes: (ids: Iterable<number>, add?: boolean) => void;
+  /** An arrow on the atoms added to the selection, or taken out of it (Ctrl or ⌘ and a click). */
+  togglePushSel: (id: number) => void;
   /** The reaction arrow under the pointer: its menu is the one a right-click opens. */
   hoveredArrow: number | null;
   /** The "+" under the pointer, likewise. */
@@ -1921,6 +1938,15 @@ export type EditorState = {
   /** The mark under the pointer: a charge or an R or S of an atom, or an E or Z of a bond. */
   hoveredMark: MarkOf | null;
   setHoveredMark: (mark: MarkOf | null) => void;
+  /**
+   * The marks selected for themselves, each by its key (utils/markPlaces `markKey`): the arrow keys and a drag of the selection move
+   * them, a Delete puts them back where the drawing puts them. The view's.
+   */
+  selMarks: Set<string>;
+  /** These marks selected: alone, or (`add`) besides those already. */
+  selectMarks: (keys: Iterable<string>, add?: boolean) => void;
+  /** A mark added to the selection, or taken out of it (Ctrl or ⌘ and a click). */
+  toggleMarkSel: (key: string) => void;
   /** Words on the page. */
   captions: Caption[];
   nextCaptionId: number;
@@ -2409,10 +2435,13 @@ export type EditorState = {
   toggleBondSel: (id: number) => void;
   selectPathTo: (id: number) => void;
   selectStructure: (id: number) => void;
-  selectAll: () => void;
+  /** Everything on the page selected - and the marks shown (`marks`, by their keys), which the view knows. */
+  selectAll: (marks?: Iterable<string>) => void;
   clearSel: () => void;
   /** The thing right-clicked, selected alone, whatever was selected let go (docs/EDITOR-2D.md, *Selecting*). */
   selectAlone: (kind: import("./slices/selectionSlice").SelectableKind, id: number) => void;
+  /** A mark (by its key) selected alone, whatever was selected let go. */
+  selectMarkAlone: (key: string) => void;
   /** An atom or a bond of a molecule in 3D right-clicked, by index: it selected alone, or the selection kept where it is among it. */
   selectAlone3d: (id: number, part: { atom: number } | { bond: number }) => void;
   setBoxSelect: (box: EditorState["boxSelect"]) => void;
@@ -2521,10 +2550,10 @@ export type EditorState = {
    * given, by id, and the molecules in 3D's, by index (all of a molecule's,
    * given none): one undo step (document `setStereoShown`).
    */
-  /** Atom numbers shown on molecules in 3D, by id - on the atoms given, by index, all of them given none - or hidden: one undo step (document `setAtomNumbers`). */
-  setAtomNumbers: (of: readonly { id: number; atoms?: readonly number[] }[], show: boolean) => void;
-  /** The kind of number the molecules in 3D given, by id, show (document `setAtomNumberKind`): one undo step. */
-  setAtomNumberKind: (molecules: readonly number[], kind: AtomNumberKind) => void;
+  /** Atom numbers shown on molecules in 3D, by id - on the atoms given, by index, all of them given none - and on drawn atoms, by id, or hidden: one undo step (document `setAtomNumbers`). */
+  setAtomNumbers: (of: readonly { id: number; atoms?: readonly number[] }[], show: boolean, drawn?: readonly number[]) => void;
+  /** The kind of number shown by every group holding the molecules in 3D and the drawn atoms given, by id (document `setAtomNumberKind`): one undo step. */
+  setAtomNumberKind: (molecules: readonly number[], kind: AtomNumberKind, drawn?: readonly number[]) => void;
   setStereoShown: (of: { atoms?: readonly number[]; bonds?: readonly number[]; molecules?: readonly { id: number; atoms?: readonly number[]; bonds?: readonly number[] }[] }, show: boolean) => void;
   /**
    * Metal `metal` bound to a ring through all its atoms - one bond to a star

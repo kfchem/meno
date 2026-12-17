@@ -12,6 +12,7 @@ import type { Model } from "../store/types";
 import type { DrawingStyle } from "../../../../lib/chem/style";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { labelBoxes, labelledPart } from "./freePlace";
+import * as ownMath from "../../../../lib/ownMath";
 
 type P = { x: number; y: number };
 
@@ -53,7 +54,7 @@ export function groupTurn(
     let c = 0;
     for (const p of pts) {
       for (const q of others) {
-        const d = Math.hypot(p.x - q.x, p.y - q.y);
+        const d = ownMath.hypot(p.x - q.x, p.y - q.y);
         if (d < 0.5 * L) c += 4;
         else if (d < 0.8 * L) c += 1;
       }
@@ -73,8 +74,8 @@ export function groupTurn(
       x = 2 * along * u.x - x;
       y = 2 * along * u.y - y;
     }
-    const c = Math.cos(t.turn);
-    const s = Math.sin(t.turn);
+    const c = ownMath.cos(t.turn);
+    const s = ownMath.sin(t.turn);
     return { x: at.x + x * c - y * s, y: at.y + x * s + y * c };
   };
   const tryOf = (t: GroupTurn) => cost(group.map((p) => set(p, t)), bonds.map(([p, q]) => [set(p, t), set(q, t)]));
@@ -126,7 +127,7 @@ function ringsThrough(model: Model, id: number): P[][] {
 }
 
 const unit = (v: P): P => {
-  const l = Math.hypot(v.x, v.y) || 1;
+  const l = ownMath.hypot(v.x, v.y) || 1;
   return { x: v.x / l, y: v.y / l };
 };
 
@@ -136,7 +137,7 @@ function toSegment(p: P, a: P, b: P): number {
   const dy = b.y - a.y;
   const l2 = dx * dx + dy * dy || 1;
   const t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / l2));
-  return Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy));
+  return ownMath.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy));
 }
 
 /** Whether a point lies inside a ring drawn through these points (crossings counted). */
