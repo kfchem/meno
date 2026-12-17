@@ -1479,6 +1479,25 @@ on a page), and the **Newman projection** (`newman`).
   asked the same question before it is offered, so it is greyed with that line rather than offered and then refused. Offered on a single
   ring of single bonds at saturated atoms, nothing fused, spiro or bridged on it, not yet drawn with depth: no cyclohexanone or cyclohexene,
   no fused rings yet. Groups that come to lie over each other are left for the chemist.
+  On a structure that holds a projection already - another of its rings drawn as a chair, a chair drawn by hand, a Haworth ring - it is
+  offered on each ring still flat, never on one that holds the projection (`ringMenu` `chairOffered`, `projection` `projectedAtoms`), so
+  every ring of an oligosaccharide can be drawn as a chair, one after another, in any order. What hangs from the ring and holds a
+  projection is never turned with its bond: the side holding the most of it stays where it lies, the new chair set level beside it with the bond to it
+  on the chair's place and one bond long; any other such side is moved along whole, its depth kept (`heldSides`). The new chair lies with
+  C1 at its right-hand end, as any pyranose's; where a link to a chair already drawn would then run straight through its atom or fold
+  back - its angle out of a link's bounds, 75 to 150 degrees (`chairTurns` `LINK_ANGLE`) - it is the same chair seen from its other side,
+  its ring O in front, as Clean-up turns a unit over on its link (`linkHeld`). A ring joined at one of its atoms to a chair drawn before
+  (a bicyclohexyl) has the bond between them still on that chair's place, turned no more than a group is read on its place by (`chairTurns`
+  `GROUP_TURN`), else the second chair would be read as another compound; all that tied, the new chair lies with the fewest of its atoms
+  within half a bond of the other side's (`meetsHeld`). So a chain drawn from its reducing end outward has
+  Clean-up's chairs, up to a shift: every ring atom, its depth and every link's atom (`chainChairsByHand.test.ts`: cellotetraose, its
+  beta(1->4) links at 150 degrees and its units turned over in turn; maltotriose, its alpha(1->4) links at 75 degrees and every unit
+  standard). Drawn from the other end, the faces alternate from the first chair drawn instead. A group of a chair drawn earlier keeps
+  the turn it was given then, so it may stand otherwise than Clean-up, which turns the groups of every chair at once, stands it
+  (lactose drawn from its reducing end: the glucose's C3 OH 21 degrees apart); and a CH2OH's O, which hangs beyond its first atom, is
+  not turned clear (maltotriose: C1 of one unit and O6 of the next 0.45 bond apart), left for the chemist as other groups that come to
+  lie over each other are - as is a ring joined at a ring atom where the first chair's bond leaves the second no clear place
+  (4,4'-dimethylbicyclohexyl: the methyl of one 0.06 bond from a ring atom of the other).
 - **Clean-up keeps a chair as drawn**, its groups laid out onto it, as it keeps any ring in perspective (*Clean-up keeps a projection*,
   below); *Draw flat* is `cleanUp` asked to lay it out flat, ring and all (`relayoutFrom`'s `flat`: no ring kept). **3D** from a chair takes its
   configuration through the wedges a flat reader is given (`forFlatReaders`) - a 2D block with every z zero, the places of the picture a start for
@@ -1584,7 +1603,8 @@ on a page), and the **Newman projection** (`newman`).
   Not yet checked in the sweep of what reads a bond's length or direction: label places for a labelled or charged atom of the pair.
 - **Limits.** No five-ring or bridged ring from the tools beyond the Haworth furanose; a ring is fused only on a chair that stands
   alone (no three-ring system from the tool yet); no boat or twist from a tool (one can be drawn bond by bond); a flat ring is drawn as
-  a chair only where it is a six-ring of single bonds standing alone (*Draw as chair*, above); a fused system is not flipped by the tool;
+  a chair only where it is a six-ring of single bonds standing alone (*Draw as chair*, above); a fused system is not flipped by the tool,
+  nor a structure holding two chairs or more - a sugar chain drawn ring by ring (`flipOf`);
   the icon puts form 0 down only on its second click, not on a chair already edited - *Flip chair* draws the form whose end atoms lie
   nearest where they were (`chair`, `flipChairMoves`), and *Draw as chair* either form, as above.
 
