@@ -6,7 +6,8 @@ import { emptyWorkspaceDocument, expandAbbreviation, GROUP_STEP } from "../docum
 import { drawnFoot, freeRoomFor } from "./freePlace";
 import { gestureUnderWay, wordsUnderWay } from "../store/gesture";
 import { selectedOf } from "../store/slices/selectionSlice";
-import { joinRefused, ringAtPoint, ringOnAtom, ringOnBond, type RingJoined } from "./ringBySize";
+import { ringAtPoint } from "./ringBySize";
+import { grownBy, putGrown, RING_STEP } from "./grow";
 import { drawnAfresh, drawnModel, PLACED } from "../chem/cleanUp";
 import type { GroupTyped } from "../quickAddSmiles";
 import type { Reading } from "../chem/resolve";
@@ -159,33 +160,17 @@ function aimOf(asked: NonNullable<EditorState["quickAdd"]>): FieldAim {
   return asked.aim ?? { at: asked.at };
 }
 
-/** Why a group put on a bond is refused, where it is not a ring. */
-export const ONLY_RINGS_FUSE = "only a ring is fused on a bond";
-
-/**
- * A ring of `n` joined to what Quick Add's field is aimed at (`aim`): fused on the bond, or joined to the atom by a bond of its own
- * (./ringBySize). Null at a point, and where the atom or bond has gone.
- */
-function ringJoined(st: EditorState, aim: FieldAim, n: number): RingJoined | null {
-  if ("at" in aim) return null;
-  return "bond" in aim ? ringOnBond(st.model, aim.bond, n, aim.pointer) : ringOnAtom(st.model, aim.atom, n);
-}
-
 /**
  * Why the group `r` typed in Quick Add's field (`asked`, the Quick Add it is typed in) is not put where the field is aimed (./fieldAim),
- * or null where it is: on a bond, anything but a ring (`ONLY_RINGS_FUSE`); on an atom, or a ring on a bond, an atom drawn already that
- * a new bond of it goes to with no room for it (./ringBySize `joinRefused`). Nothing is refused at a point: it is drawn on its own.
+ * or null where it is, by the one call a conversation's grow makes too (./grow `grownBy`): on a bond, anything but a ring
+ * (`ONLY_RINGS_FUSE`); on an atom, or a ring on a bond, an atom drawn already that a new bond of it goes to with no room for it
+ * (./ringBySize `joinRefused`). Nothing is refused at a point: it is drawn on its own.
  */
 export function groupRefused(st: EditorState, asked: NonNullable<EditorState["quickAdd"]>, r: Reading): string | null {
   const aim = aimOf(asked);
   if ("at" in aim) return null;
-  if (r.as === "ring") {
-    const joined = ringJoined(st, aim, r.size);
-    return joined ? joinRefused(st.model, joined) : null;
-  }
-  if ("bond" in aim) return ONLY_RINGS_FUSE;
-  if (!st.model.atoms.some((a) => a.id === aim.atom)) return null;
-  return joinRefused(st.model, { atoms: [{ x: 0, y: 0 }], bonds: [{ a: { id: aim.atom }, b: { new: 0 } }] });
+  const grown = grownBy(st.model, aim, r);
+  return grown && !grown.ok ? grown.why : null;
 }
 
 /**
@@ -219,16 +204,12 @@ export function putDownGroup(store: { getState(): EditorState }, asked: EditorSt
     }
     return true;
   }
-  if (groupRefused(st, asked, r)) return false;
+  // (the one call the field and a conversation's grow both make: ./grow)
+  const grown = grownBy(st.model, aim, r);
+  if (grown && !grown.ok) return false;
   st.setQuickAdd(null);
-  if (r.as !== "ring") {
-    if (!("atom" in aim) || !st.model.atoms.some((a) => a.id === aim.atom)) return false;
-    st.joinGroup(aim.atom, r.group);
-    return true;
-  }
-  const joined = ringJoined(st, aim, r.size);
-  if (!joined) return false;
-  st.addSolid(joined.atoms.map((p) => ({ x: p.x, y: p.y, r: 0.9, el: "C" })), joined.bonds, RING_STEP);
+  if (!grown) return false;
+  putGrown(st, grown.edit);
   return true;
 }
 
@@ -246,9 +227,6 @@ export function groupTyped(store: { getState(): EditorState }, asked: NonNullabl
     refused: (r) => groupRefused(store.getState(), asked, r),
   };
 }
-
-/** The name of the step to undo a ring typed makes (any other group's: ../document `GROUP_STEP`). */
-export const RING_STEP = "draw ring";
 
 /**
  * A molecule the dictionary draws whole - typed in Quick Add, and read as

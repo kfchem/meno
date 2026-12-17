@@ -1070,7 +1070,12 @@ atom labelled 8 is no ring.
 does, any group does: typed in Quick Add's field, it goes on what is
 selected by the one path a ring's size takes (utils/quickAddSmiles
 `groupTyped`, `putDownGroup`), however Quick Add was opened, named under
-the field before Enter and drawn with it as one undo step. A group is:
+the field before Enter and drawn with it as one undo step. On an atom or a
+bond, that path is one call that touches nothing - the drawing, the atom or
+bond, the text - giving the edit, or why it cannot be made (utils/grow):
+the field reads by it as the text is typed and draws by it on Enter, and a
+conversation's `grow` makes the same call (CONVERSATIONS.md, *To grow a
+group or a ring*), so the two draw the same. A group is:
 
 - a label the dictionary reads as a group, as a label on the drawing is
   read (chem/resolve, `resolve(text, "group")`): Ph, OMe, Boc, CO2Et, NCS,
