@@ -31,9 +31,11 @@ describe("a lent bond read from SMILES (-> and <-)", () => {
   });
 
   it("gives an atom written plainly at a lent bond the hydrogens it has there: the bond takes none of the donor's valence", () => {
-    // (N->[Pt]: the N lends its pair and keeps three H, as ammonia does; a carbonyl's C lends its pair and has none)
+    // (N->[Pt]: the N lends its pair and keeps three H, as ammonia does; a carbonyl's C lends its pair and has none - neutral, the
+    //  page's carbonyl ligand (./smilesMeaning `carbonylLigands`), or written with its charges)
     expect(atomsOf("N->[Pt]")).toEqual([["N", 0, 3], ["Pt", 0, 0]]);
     expect(atomsOf("[Ni]<-C#O")).toEqual([["Ni", 0, 0], ["C", 0, 0], ["O", 0, null]]);
+    expect(atomsOf("[Ni]<-[C-]#[O+]")).toEqual([["Ni", 0, 0], ["C", -1, 0], ["O", 1, 0]]);
   });
 });
 

@@ -6,7 +6,7 @@
  * centre takes the pointer (utils/pushHandle) - and the atom an end is on
  * is the end's only once the arrow is lit.
  */
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import * as THREE from "three";
 import { act } from "react";
 import { _roots, advance, createRoot, events as pointerEvents, extend } from "@react-three/fiber";
@@ -18,8 +18,24 @@ import { DEFAULT_STYLE_CHOICE, styleOf } from "../../../../lib/chem/style";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { ATOM_PICK_RADIUS_RATIO } from "../constants";
 import PushArrows2D from "./PushArrows2D";
+import { rightDragPush } from "../utils/rightDrag";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+// (the system a press is on, set by the test whatever system runs it: off a Mac but where a test says so)
+const platform = vi.hoisted(() => ({ mac: false }));
+vi.mock("../../../../lib/doc/shortcuts", async (actual) => {
+  const real = await actual<typeof import("../../../../lib/doc/shortcuts")>();
+  return {
+    ...real,
+    get IS_MAC() {
+      return platform.mac;
+    },
+    asksForMenu: (e: Parameters<typeof real.asksForMenu>[0], mac = platform.mac) => real.asksForMenu(e, mac),
+    addsToSelection: (e: Parameters<typeof real.addsToSelection>[0], mac = platform.mac) => real.addsToSelection(e, mac),
+    copiesOnDrag: (e: Parameters<typeof real.copiesOnDrag>[0], mac = platform.mac) => real.copiesOnDrag(e, mac),
+  };
+});
 extend(THREE as never);
 
 /** A renderer that draws nothing. */
@@ -40,6 +56,7 @@ function nothingDrawn(): object {
 const mounted: (() => Promise<void>)[] = [];
 afterEach(async () => {
   for (const unmount of mounted.splice(0)) await unmount();
+  platform.mac = false;
 });
 
 // (the window a press's drag is heard on: its listeners kept, to be called as the pointer goes on)
@@ -290,4 +307,60 @@ describe("Escape during a drag on an arrow's handles", () => {
     expect(d.doc.history().undoDepth).toBe(depth);
     expect(d.st().panHold.active).toBe(false);
   });
+});
+
+describe("a right drag from an arrow's tail where it leaves an atom - the lone pair's dots there: from the atom, as from the atom itself", () => {
+  const right = { button: 2, buttons: 2, ctrlKey: false, pointerType: "mouse" };
+  const handleAt = (d: Awaited<ReturnType<typeof drawn>>, key: string) => {
+    const v = (d.state.scene.getObjectByName(`push-${d.id}-${key}`) as THREE.Object3D).getWorldPosition(new THREE.Vector3());
+    return { x: v.x, y: v.y };
+  };
+
+  it("on its tail, lit: from the O it leaves, a full head; on its line, its middle or its head: none - the view's drag", async () => {
+    const d = await drawn();
+    await d.light(true);
+    await d.pointer("onPointerMove", d.from);
+    expect([d.st().hoveredPush, d.st().hoveredPushGrip]).toEqual([d.id, "from"]);
+    expect(rightDragPush(d.st(), right, false)).toEqual({ from: { atom: d.o }, half: false });
+    // (on to its line, off the handles: the arrow's still, no handle's)
+    const middle = handleAt(d, "middle");
+    await d.pointer("onPointerMove", { x: d.from.x + 0.45 * (middle.x - d.from.x), y: d.from.y + 0.45 * (middle.y - d.from.y) });
+    expect([d.st().hoveredPush, d.st().hoveredPushGrip]).toEqual([d.id, null]);
+    expect(rightDragPush(d.st(), right, false)).toBeNull();
+    await d.pointer("onPointerMove", middle);
+    expect(d.st().hoveredPushGrip).toBe("middle");
+    expect(rightDragPush(d.st(), right, false)).toBeNull();
+    await d.pointer("onPointerMove", d.to);
+    expect(d.st().hoveredPushGrip).toBe("to");
+    expect(rightDragPush(d.st(), right, false)).toBeNull();
+    // (back on the tail: the O's again; the arrow let go of: no handle's)
+    await d.pointer("onPointerMove", d.from);
+    expect(rightDragPush(d.st(), right, false)).toEqual({ from: { atom: d.o }, half: false });
+    await act(async () => d.st().setHoveredPush(null));
+    expect(d.st().hoveredPushGrip).toBeNull();
+  });
+
+  it("from a bond: its tail none - the arrow's, not a bond's", async () => {
+    const d = await drawn();
+    const cc = d.st().model.bonds[1].id;
+    await act(async () => d.st().updatePush(d.id, { from: { bond: cc }, to: { atom: d.o } }));
+    await act(async () => d.st().setHoveredPush(d.id, "from"));
+    expect(rightDragPush(d.st(), right, false)).toBeNull();
+  });
+
+  for (const mac of [true, false]) {
+    it(mac ? "on a Mac, a Ctrl-press on its tail takes no end of it: the right press's" : "off a Mac, Ctrl and a press on its tail takes the end, as before", async () => {
+      platform.mac = mac;
+      const d = await drawn();
+      await d.light(true);
+      await d.pointer("onPointerMove", d.from);
+      const p = d.screen(d.from);
+      await act(async () => {
+        d.state.scene.updateMatrixWorld(true);
+        d.state.events.handlers!.onPointerDown({ offsetX: p.clientX, offsetY: p.clientY, ...p, buttons: 1, ctrlKey: true, type: "pointerdown", target: { setPointerCapture: () => undefined } });
+      });
+      expect(d.st().panHold.active).toBe(!mac);
+      await act(async () => onWindow("pointerup", p));
+    });
+  }
 });

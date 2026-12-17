@@ -1190,7 +1190,7 @@ export const createModelSlice = (
     return id;
   },
 
-  setHoveredPush: (id: number | null) => set({ hoveredPush: id }),
+  setHoveredPush: (id: number | null, grip?: "from" | "middle" | "to") => set({ hoveredPush: id, hoveredPushGrip: id == null ? null : (grip ?? null) }),
 
   setPushDraw: (draw: EditorState["pushDraw"]) => set({ pushDraw: draw }),
 
@@ -1221,7 +1221,7 @@ export const createModelSlice = (
   removePush: (id: number) => {
     const link = doc.getState().relations?.find((r) => r.id === id)?.kind === "link";
     if (doc.edit(link ? "delete arrow between atoms" : "delete electron arrow", (d) => ops.removePush(d, id)))
-      set((prev: EditorState) => (prev.hoveredPush === id ? { ...prev, hoveredPush: null } : prev));
+      set((prev: EditorState) => (prev.hoveredPush === id ? { ...prev, hoveredPush: null, hoveredPushGrip: null } : prev));
   },
 
   addArrowBetween: (from: { x: number; y: number }, to: { x: number; y: number }) => {

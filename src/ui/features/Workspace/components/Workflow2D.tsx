@@ -36,6 +36,9 @@ import { useShownFrames } from "./useShownFrames";
 import { useSetSigns } from "./useSetSigns";
 import { hairWritten, PAGE_PX, zoomWritten } from "../utils/pageScale";
 import { usePresence } from "../../../theme/presence";
+import { holdOrMove } from "../utils/holdPress";
+import { holdsWith } from "../longPress";
+import { pressMovedUnder } from "./viewGoal";
 import { NoticeAt } from "./NotesMark3D";
 import { FADE_MS } from "../pageGl/presence";
 import { DURATION, EASE, EASE_LEAVE, eased } from "../../../theme/motion";
@@ -102,6 +105,9 @@ const stepTakes = (s: Pick<WorkflowStep, "x" | "y" | "kind">, port?: string): Pt
 type Ends = { from?: Frame; to?: Frame; lead?: number; around?: readonly Frame[]; aroundKey?: number };
 /** How far a wire's point may move at once, in screen pixels, and be drawn there straight away: further, it is eased there (`useEasedPoints`). */
 const WIRE_JUMP_PX = 4;
+
+/** A press on an unselected set or step dragged before it was held, handed back to its own drag (Workflow2D `asSelected`). */
+let passing = false;
 
 /**
  * A wire's points as drawn: where `target` says - and where its shape
@@ -959,12 +965,16 @@ export default function Workflow2D() {
   };
 
   /**
-   * A press on a selected set or step, or with Ctrl (⌘ on a Mac): as on an
-   * atom - Ctrl or ⌘ and a click takes it into the selection or out of it;
-   * a selected one dragged drags the whole selection. Whether it was the
-   * selection's; `click` - a step opened, a set made the current one - is
-   * told of a press let go where it was on one that was the whole selection
-   * as it was pressed: a click again. On one of more, it is selected alone.
+   * A press on a set or step, as on an atom - Ctrl or ⌘ and a click takes
+   * it into the selection or out of it; a selected one dragged drags the
+   * whole selection; held still, it is taken with what belongs to it - a
+   * set with what it holds, a step with every step wired to it - or the
+   * selection kept, all of that in it (utils/holdPress). Whether it was
+   * dealt with here. Let go where it was, `click` - a step opened, a set
+   * made the current one - is told of a press on one that was the whole
+   * selection as it was pressed: a click again; any other is selected
+   * alone. An unselected one dragged first is its own drag, by the press
+   * again (`passing`), from the move that showed it.
    */
   const asSelected = (e: ReactPointerEvent, part: FlowPart, click: () => void): boolean => {
     const st = store.getState();
@@ -973,15 +983,38 @@ export default function Workflow2D() {
       st.toggleFlowSel(part);
       return true;
     }
+    if (passing) return false;
     const selected = "set" in part ? st.selFlow.sets.has(part.set) : st.selFlow.steps.has(part.step);
-    if (!selected) return false;
+    const holds = holdsWith(e);
+    if (!selected && !holds) return false;
     e.stopPropagation();
+    const from = { x: e.clientX, y: e.clientY };
     const again = flowAlone(st, part);
-    dragSelection(store, worldOf, { x: e.clientX, y: e.clientY }, (_ev, moved) => {
-      if (moved) return;
+    const letGo = () => {
       if (again) click();
       else selectedByClick(part);
-    });
+    };
+    const done = (_ev: PointerEvent, moved: boolean) => {
+      if (!moved) letGo();
+    };
+    if (!holds) {
+      dragSelection(store, worldOf, from, done);
+      return true;
+    }
+    const thing = "set" in part ? ({ kind: "set", id: part.set } as const) : ({ kind: "step", id: part.step } as const);
+    const own = () => {
+      const s = store.getState();
+      const it = "set" in part ? s.sets.find((b) => b.id === part.set) : s.steps.find((x) => x.id === part.step);
+      if (!it) return;
+      passing = true;
+      try {
+        if ("set" in part) dragSet(e, it as WorkflowSet);
+        else dragStep(e, it as WorkflowStep);
+      } finally {
+        passing = false;
+      }
+    };
+    holdOrMove(store, worldOf, e, thing, { moved: (m) => (selected ? dragSelection(store, worldOf, from, done, { first: m }) : own()), click: letGo }, { still: () => !pressMovedUnder(camera) });
     return true;
   };
 
@@ -1760,6 +1793,7 @@ export default function Workflow2D() {
       drag: () => {},
       holdsView: false,
       movesSelected: false,
+      held: { kind: "wire", id },
     });
   };
   const wireParts = [

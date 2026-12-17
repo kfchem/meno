@@ -3,14 +3,15 @@
  * read*), as the person's *3D structure* makes one: the same plugins asked the same way (chem/asked3d), what the drawing leaves open
  * of its stereo asked first - here, of the model, as the person is asked by the card - its conformers as many as Settings has them,
  * within Settings' window, each stereoisomer the molecule it is. Put down in a row beside the drawing, rising out of it, inside the
- * frame and clear of what lies there (chem/make3d `placeRow`), through the page's own call (store `riseMolecules3d`), in the turn's
+ * frame and clear of what lies there (chem/besideDrawings `placeBeside`), through the page's own call (store `riseMolecules3d`), in the turn's
  * change set: drawn faint and lit till kept or discarded. Its search is made whole before it is put down - none goes on after on the
  * page, as the person's may - so that what waits for Keep is what is kept.
  */
 import type { Molecule3D } from "../store/types";
 import { readRef } from "../../../../lib/chem/reference";
 import { WINDOW_3D, useAppSettings } from "../../../../lib/settings/appSettings";
-import { askWords, asksFirst, bareAtomsOf, bareWords, blocksOf, boxOf, conformersOnPage, moleculeOf, openIn, pageRounds, placeRow, takenOnPage, turnedOver, withinWindow, type Box } from "../chem/make3d";
+import { askWords, asksFirst, bareAtomsOf, bareWords, blocksOf, boxOf, conformersOnPage, moleculeOf, openIn, pageRounds, takenOnPage, turnedOver, withinWindow, type Box } from "../chem/make3d";
+import { placeBeside } from "../chem/besideDrawings";
 import { isomersToMake } from "../chem/openStereo";
 import { isProjection, onlyStandardSugarChairs } from "../projections/projection";
 import { style3dOf } from "../style3dOf";
@@ -97,6 +98,11 @@ export async function plan3d(
     const frame = frameOf(page, scope);
     const view: Box = { x0: frame.x0, x1: frame.x1, y0: frame.y0, y1: frame.y1 };
     const solids = solidsOf(page);
+    // (each drawing's molecules, turned to lie over it, and how many notes the most of them says: placed together once all are made)
+    const fromDrawings: { block: (typeof blocks)[number]; turned: ReturnType<typeof turnedOver>[]; notes: number }[] = [];
+    type Rising = Made3DPlan["made"][number];
+    // (each made, where it rises from - put where it comes to rest once all are made)
+    const rising: (Omit<Rising, "m"> & { m: Omit<Rising["m"], "at"> })[] = [];
     for (const block of blocks) {
       // (within the window Settings gives, as many as the molecule needs in rounds where its plugin's search takes draws - as the person's)
       const settings = useAppSettings.getState();
@@ -109,15 +115,27 @@ export async function plan3d(
       // (several stereoisomers: their R and S shown, to tell them apart)
       const ms = isomersMade.map((c) => moleculeOf(c, block, isomersMade.length > 1));
       const turned = ms.map((m) => turnedOver(m, page.model, look3d));
-      // (beside the drawing, clear of what stands on the page - as the page measures it, where it is given that - inside the frame)
-      const drawing = boxOf(block.part);
-      const taken = [...takenOnPage(page, block.atoms, solids), ...(boxes?.() ?? []).filter((b) => !overlaps(b, drawing))];
-      const room = madeRoom(Math.max(0, ...ms.map((m) => notesOf({ ...m, id: 0, at: { x: 0, y: 0 } }, solidOf({ ...m, id: 0, at: { x: 0, y: 0 } }, look3d), lookOf(m)).length)));
-      const row = placeRow(turned, drawing, view, undefined, taken, room);
-      if (!row.inView) return { ok: false, why: NO_ROOM };
-      solids.push(row.box);
-      ms.forEach((m, i) => made.push({ m: { ...m, at: row.at[i] }, turn: turned[i].turn, from: turned[i].start, flat: turned[i].flat }));
+      const said = Math.max(0, ...ms.map((m) => notesOf({ ...m, id: 0, at: { x: 0, y: 0 } }, solidOf({ ...m, id: 0, at: { x: 0, y: 0 } }, look3d), lookOf(m)).length));
+      fromDrawings.push({ block, turned, notes: said });
+      ms.forEach((m, i) => rising.push({ m, turn: turned[i].turn, from: turned[i].start, flat: turned[i].flat }));
     }
+    // (each beside its own drawing, as the person's are, clear of what stands on the page - as the page measures it, where it is
+    //  given that - inside the frame: chem/besideDrawings, the frame a view that does not move)
+    const drawings = fromDrawings.map((d) => boxOf(d.block.part));
+    const taken = [
+      ...takenOnPage(page, blocks.flatMap((b) => b.atoms), solids),
+      ...drawings,
+      ...(boxes?.() ?? []).filter((b) => !drawings.some((d) => overlaps(b, d))),
+    ];
+    const room = madeRoom(Math.max(0, ...fromDrawings.map((d) => d.notes)));
+    const rows = placeBeside(
+      fromDrawings.map((d, i) => ({ drawing: drawings[i], items: d.turned })),
+      view,
+      { taken, room, fixedView: true },
+    );
+    if (!rows.inView) return { ok: false, why: NO_ROOM };
+    const ats = rows.at.flat();
+    rising.forEach((x, i) => made.push({ ...x, m: { ...x.m, at: ats[i] } }));
     return { ok: true, plan: { made, of: seenId("structure", id), notes } };
   } catch (e) {
     if (signal.aborted) return { ok: false, why: STOPPED_MAKING };

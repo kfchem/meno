@@ -288,3 +288,35 @@ describe("a press along a bond takes what the hover lights there", () => {
     expect(lit).toEqual([0, 0.1, 0.2, 0.25, 0.75, 0.8, 0.9, 1]);
   });
 });
+
+describe("a long press on a structure already selected with more (utils/smartSelect)", () => {
+  it("on an atom of it: the selection kept - the structure and the rest - and a drag from there moves all of it, as one undo step", async () => {
+    const w = await page(<Atoms2D />);
+    const plus = w.st().addPlus(10, -10);
+    w.st().selectStructure(w.ring[0]);
+    w.st().selectPluses([plus], true);
+    const depth = w.doc.history().undoDepth;
+    await w.press(3, { x: -1.5, y: 0 });
+    await w.wait(longPressMs() + 10);
+    expect(ids(w.st().sel.atoms)).toEqual(w.structure);
+    expect([...w.st().selPluses]).toEqual([plus]);
+    await w.move(20);
+    await w.move(40);
+    await w.release(3, 40);
+    expect(w.st().pluses[0].x).toBeCloseTo(11, 5);
+    expect(w.st().model.atoms.find((a) => a.id === w.ring[3])!.x).toBeCloseTo(-0.5, 5);
+    expect(w.doc.history().undoDepth).toBe(depth + 1);
+  });
+
+  it("on an atom of it, part of it selected only: the selection becomes the whole structure, the rest let go", async () => {
+    const w = await page(<Atoms2D />);
+    const plus = w.st().addPlus(10, -10);
+    w.st().toggleAtomSel(w.ring[0]);
+    w.st().selectPluses([plus], true);
+    await w.press(3, { x: -1.5, y: 0 });
+    await w.wait(longPressMs() + 10);
+    expect(ids(w.st().sel.atoms)).toEqual(w.structure);
+    expect(w.st().selPluses.size).toBe(0);
+    await w.release(3);
+  });
+});

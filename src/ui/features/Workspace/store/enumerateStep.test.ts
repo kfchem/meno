@@ -71,7 +71,8 @@ describe("Enumerate as a step, its checks at hand", () => {
     await st().runStep(step);
     const ran = st().steps.find((s) => s.id === step)!.ran!;
     expect(ran.ok).toBe(false);
-    expect(ran.said).toContain('R1, option 2 ("*F(C)"): Too many bonds: a valence of 2, where fluorine takes at most 1.');
+    // (refused as it is read, by Meno's SMILES reader: the atom named, and where it is)
+    expect(ran.said).toContain('R1, option 2 ("*F(C)"): The SMILES cannot be read: its 2nd atom, F, has 2 bonds, more than it can take');
   });
 
   it("is stopped while Meno reads its products for configurations left open: nothing put in, and said to have stopped", async () => {

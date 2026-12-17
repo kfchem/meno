@@ -35,11 +35,12 @@ describe("a SMILES's written H's, checked against the page's own count", () => {
   it("still sets one where the written H's are past the page's count, on a metal or not", () => {
     // (a phosphine on a metal stays P(III) by its bonds to non-metals, the bond to the metal counted among its three: on platinum with
     //  two carbons the page counts no H, on nickel with one carbon one - the written H's past it are the file's valence, 5 and 4; a
-    //  thiol S on iron counts one H, a second written is past it; PH2 with four carbons is past P(V), whose count leaves one)
+    //  thiol S on iron counts one H, a second written is past it; PH2 with four carbons is past P(V), the most a P takes, and refused as
+    //  an atom of more bonds than it can take)
     expect(valences("C[PH2](C)[Pt]")).toEqual(["C-", "P5", "C-", "Pt-"]);
     expect(valences("C[PH2][Ni]")).toEqual(["C-", "P4", "Ni-"]);
     expect(valences("[SH2][Fe]")).toEqual(["S3", "Fe-"]);
-    expect(valences("[PH2](C)(C)(C)C")).toEqual(["P6", "C-", "C-", "C-", "C-"]);
+    expect(() => valences("[PH2](C)(C)(C)C")).toThrow("its 1st atom, P, has 6 bonds, more than it can take");
   });
 
   it("sets none where a thiol's or a thiolate's written H's are the page's count on a metal", () => {

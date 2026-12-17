@@ -97,7 +97,7 @@ describe("a flat six-ring drawn as a chair (Draw as chair)", () => {
 
   it("draws 1,3,5-cyclohexanetriol with one centre open as the compound drawn, however it is written: the configurations that set nothing taken out lowest rank first", () => {
     // (an OH centre left open: which of the two given ones then sets nothing depends on the order they are asked in)
-    for (const w of ["C1[C@H](O)C[C@@H](O)C[CH](O)1", "[C@@H]1(O)C[C@@H](O)C[CH](O)C1", "C1[C@@H](O)C[C@H](O)C[CH](O)1"]) drawn(w, 1);
+    for (const w of ["C1[C@H](O)C[C@@H](O)C[CH]1O", "[C@@H]1(O)C[C@@H](O)C[CH](O)C1", "C1[C@@H](O)C[C@H](O)C[CH]1O"]) drawn(w, 1);
   }, measured(2000));
 
   it("draws every writing of 1,2,4,5-tetramethylcyclohexane as the compound drawn", () => {
@@ -791,7 +791,7 @@ describe("Draw as chair as the page draws it: offered only where the page then d
 
   it("draws a 1,3,5-ring with a tert-butyl and two OH, one OH open, as the compound drawn: the given OH on the face its wedge says", async () => {
     // (refused before: the given OH sets nothing without the open one, and was put by its size, not by its wedge)
-    const { chair } = await chairAndBack(drawnFromSmiles("C1[CH](O)C[C@H](C(C)(C)C)C[C@@H](O)1"), 1);
+    const { chair } = await chairAndBack(drawnFromSmiles("C1[CH](O)C[C@H](C(C)(C)C)C[C@H]1O"), 1);
     expect(chair.bonds.filter((b) => b.stereo === "wavy")).toHaveLength(1);
   }, measured(6000));
 });

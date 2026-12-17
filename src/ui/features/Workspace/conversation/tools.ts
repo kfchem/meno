@@ -30,7 +30,9 @@ import { showsLabel } from "../../../../lib/chem/layout2d";
 import { styleOf } from "../../../../lib/chem/style";
 import { isElementSymbol } from "../../../../lib/roles/molblock";
 import type { WorkspaceDocument } from "../document";
-import type { Arrow, Caption, Model } from "../store/types";
+import type { Arrow, Caption, EditorState, Model, Molecule3D, Turn3D } from "../store/types";
+import { placesOf, valueOf } from "../utils/edit3d";
+import { kindOf } from "../utils/measure3d";
 import { stylesOf } from "../../../../lib/chem/captions";
 import { arrowEnds, stepSides } from "../../../../lib/chem/reactionScheme";
 import type { ArrowKind } from "../../../../lib/chem/reactionArrow";
@@ -93,7 +95,7 @@ export function listed(d: WorkspaceDocument, s: InScope): Listed[] {
   for (const id of s.structure) add("structure", id, `a structure drawn: ${drawnSmiles(structureModel(d, s.structureAtoms.get(id)!)) || "no atoms"}`);
   for (const id of s.molecule) {
     const m = d.molecules3d!.find((x) => x.id === id)!;
-    const frames = m.frames?.length ?? 1;
+    const frames = framesIn(m);
     const level = m.calc ? levelOf(m.calc) : "";
     add("molecule", id, [`a molecule in 3D: ${formulaOf(m.atoms)}`, nameOf(m), frames > 1 ? plural(frames, "frame") : "", level].filter(Boolean).join(" · "));
   }
@@ -387,8 +389,28 @@ function arrowRead(d: WorkspaceDocument, s: InScope, id: number) {
   };
 }
 
-/** One thing in full, named as a tool names it (`ref`) - or none, where it is not in scope: words over an arrow seen with it. */
-export function readOne(d: WorkspaceDocument, s: InScope, kind: SeenKind, id: number): unknown {
+/** How the page shows its molecules in 3D now - how each is turned, and the frame each shows: the view's, never the page's (docs/WORKSPACE.md, *What is the view's*). */
+export type View3D = Pick<EditorState, "turns3d" | "frames3d">;
+
+/** How many frames a molecule in 3D has, as its chip counts them: its atoms' own, and one for each of its frames. */
+export const framesIn = (m: Pick<Molecule3D, "frames">) => 1 + (m.frames?.length ?? 0);
+
+/** The frame a molecule in 3D shows, from 0 - its atoms' own - as the view holds it, within the frames it has (utils/edit3d `placesOf`). */
+export const frameShownOf = (m: Pick<Molecule3D, "id" | "frames">, view: View3D | undefined) => Math.min(Math.max(0, Math.round(view?.frames3d[m.id] ?? 0)), framesIn(m) - 1);
+
+/** A turn as `read` gives it: a quaternion [x, y, z, w], to four places - none, [0, 0, 0, 1]. */
+export const turnRead = (t: Turn3D | undefined): number[] => (t ?? [0, 0, 0, 1]).map((v) => Math.round(v * 1e4) / 1e4 + 0);
+
+/** A measurement's value as `read` gives it, under its kind's name: a distance in angstroms to three places, an angle in degrees to one - null, where it has none. */
+export function measureRead(xyz: readonly number[], atoms: readonly number[]): Record<string, number | null> {
+  const kind = kindOf([...atoms]);
+  const v = valueOf(xyz, atoms);
+  const places = kind === "distance" ? 1e3 : 10;
+  return { [kind]: Number.isFinite(v) ? Math.round(v * places) / places + 0 : null };
+}
+
+/** One thing in full, named as a tool names it (`ref`) - or none, where it is not in scope: words over an arrow seen with it. A molecule in 3D as `view` shows it. */
+export function readOne(d: WorkspaceDocument, s: InScope, kind: SeenKind, id: number, view?: View3D): unknown {
   if (kind === "caption" ? !wordsSeen(d, s, id) : !s[kind].includes(id)) return undefined;
   const ref = refText({ thing: kind, id });
   switch (kind) {
@@ -402,7 +424,11 @@ export function readOne(d: WorkspaceDocument, s: InScope, kind: SeenKind, id: nu
         formula: formulaOf(m.atoms),
         ...(nameOf(m) ? { name: nameOf(m) } : {}),
         ...(whole ? { atoms: m.atoms.map((a) => ({ el: a.el, x: a.x, y: a.y, z: a.z })) } : { atoms: `${m.atoms.length} atoms, more than are given (${ATOMS_MOST})` }),
-        frames: m.frames?.length ?? 1,
+        // (as the page shows it: how it is turned, the frame it shows, counted from 1 as its chip counts, and its measurements there)
+        turn: turnRead(view?.turns3d[id]),
+        frame: frameShownOf(m, view) + 1,
+        frames: framesIn(m),
+        ...(m.measures?.length ? { measures: m.measures.map((x) => ({ atoms: x.atoms.map((a) => a + 1), ...measureRead(placesOf(m, frameShownOf(m, view)), x.atoms) })) } : {}),
         ...(m.energies?.length ? { energies: { values: m.energies, unit: "hartree" } } : {}),
         ...(m.calc
           ? {
@@ -504,7 +530,7 @@ function relationRead(d: WorkspaceDocument, s: InScope, id: number): unknown {
 }
 
 /** A tool called, on the page as it is now, within `scope` - `list` given what the person has selected, where it is (`selected`). */
-export function callTool(d: WorkspaceDocument, scope: Scope, call: ToolCall, selected?: Selected): ToolAnswer {
+export function callTool(d: WorkspaceDocument, scope: Scope, call: ToolCall, selected?: Selected, view?: View3D): ToolAnswer {
   const s = inScope(d, scope);
   switch (call.tool) {
     case "list": {
@@ -525,7 +551,7 @@ export function callTool(d: WorkspaceDocument, scope: Scope, call: ToolCall, sel
       if (named && "why" in named) return { ok: false, why: named.why };
       // (a structure by any of its atoms: answered by its own name, its lowest atom's)
       const id = named?.kind === "structure" ? structureHolding(s, named.id) : named?.id;
-      const value = named && id != null ? readOne(d, s, named.kind, id) : undefined;
+      const value = named && id != null ? readOne(d, s, named.kind, id, view) : undefined;
       return value === undefined ? { ok: false, why: NO_SUCH } : { ok: true, value };
     }
     default:

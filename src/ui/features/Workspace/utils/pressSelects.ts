@@ -9,6 +9,7 @@ import { addsToSelection, IS_MAC } from "../../../../lib/doc/shortcuts";
 import { DOUBLE_CLICK_MS, MOV_PX } from "../constants";
 import { longPressMs } from "../longPress";
 import { dragSelection } from "./dragSelection";
+import type { HeldThing } from "./smartSelect";
 
 type Pt = { x: number; y: number };
 
@@ -26,6 +27,11 @@ export type PressedThing = {
   holdsView: boolean;
   /** Whether, selected, a drag of it moves the selection: a mark's does; an arrow on the atoms or a wire has no place of its own. */
   movesSelected: boolean;
+  /**
+   * It, as a long press on any thing of the page reads it (utils/smartSelect): held still, the selection is what that one rule leaves -
+   * the selection kept where it holds it already, else it alone, what belongs to it being itself. A mark, which is no such thing, has none.
+   */
+  held?: HeldThing;
 };
 
 /**
@@ -75,8 +81,9 @@ export function pressSelects(store: EditorStore, toWorld: (cx: number, cy: numbe
     ? setTimeout(() => {
         store.getState().setPressHold(null);
         held = true;
-        // (taken hold of: the selection kept where it holds it already, else it alone)
-        if (!thing.selected()) thing.alone();
+        // (taken hold of: the selection kept where it holds it already, else it alone - by the rule of every long press: utils/smartSelect)
+        if (thing.held) store.getState().holdSelect(thing.held);
+        else if (!thing.selected()) thing.alone();
         if (selectionMoves(store.getState())) {
           stop();
           moveSelection(false);

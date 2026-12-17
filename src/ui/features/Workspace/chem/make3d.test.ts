@@ -242,21 +242,27 @@ describe("placeRow", () => {
     expect(placeRow([item(6, 12)], drawing, view).at[0].x).toBeGreaterThan(4);
   });
 
-  it("keeps clear of what stands on the page, going on out past it, or to another side", () => {
+  it("keeps clear of what stands on the page: to the first side that is free, never past what is in the way while one is", () => {
     const view = { x0: -30, x1: 30, y0: -20, y1: 20 };
-    // (a molecule in 3D just right of the drawing: the row goes on past it)
+    // (a molecule in 3D just right of the drawing: to the left, its right edge a bond and a half from the drawing's left edge)
     const past = placeRow([item(2)], drawing, view, undefined, [{ x0: 5, x1: 12, y0: -1, y1: 3 }]);
     expect(past.inView).toBe(true);
-    // (a gap of a bond and a half beyond it, as beside the drawing)
-    expect(past.box.x0).toBeCloseTo(12 + 1.5 * NOMINAL_BOND_LENGTH);
-    // (two in a row in its way: past both)
-    const both = placeRow([item(2)], drawing, view, undefined, [{ x0: 5, x1: 9, y0: -1, y1: 3 }, { x0: 9.5, x1: 20, y0: 0, y1: 2 }]);
-    expect(both.box.x0).toBeGreaterThanOrEqual(20);
-    // (so far right it would be out of view: to the left instead)
+    expect(past.box.x1).toBeCloseTo(-1.5 * NOMINAL_BOND_LENGTH);
+    expect(past.at[0]).toEqual({ x: expect.closeTo(-1.5 * NOMINAL_BOND_LENGTH - 1), y: 1 });
+    // (a drawing or an arrow to its right, out to the view's edge: to the left as well)
     const left = placeRow([item(2)], drawing, view, undefined, [{ x0: 5, x1: 29, y0: -1, y1: 3 }]);
     expect(left.at[0].x).toBeLessThan(0);
     // (what is not in its way - above the row - changes nothing)
     expect(placeRow([item(2)], drawing, view, undefined, [{ x0: 5, x1: 12, y0: 5, y1: 8 }]).at).toEqual(placeRow([item(2)], drawing, view).at);
+  });
+
+  it("goes on out past what is in its way where no side is free: on the side it goes out least on, a bond and a half beyond it", () => {
+    const view = { x0: -30, x1: 30, y0: -20, y1: 20 };
+    // (the right taken to 12, the left from -3, below from -1 and above from 3, each to the view's edge but the right)
+    const all = [{ x0: 5, x1: 12, y0: -1, y1: 3 }, { x0: -29, x1: -3, y0: -1, y1: 3 }, { x0: -29, x1: 29, y0: -19, y1: -1 }, { x0: -29, x1: 29, y0: 3, y1: 19 }];
+    const row = placeRow([item(2)], drawing, view, undefined, all);
+    expect(row.inView).toBe(true);
+    expect(row.box.x0).toBeCloseTo(12 + 1.5 * NOMINAL_BOND_LENGTH);
   });
 
   it("says so where it is in view nowhere, and goes to the right", () => {
