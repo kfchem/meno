@@ -42,10 +42,11 @@ function ringsJoinedOn(mol: Molecule, ring: readonly number[]): boolean {
 /** The macrolides of a piece laid by their lactone (`LaidLactone`): each ring once, numbered from the ester its name numbers it from, else from its ester first by structure. */
 export function lactonesIn(mol: Molecule, piece: readonly number[]): LaidLactone[] {
   const here = new Set(piece);
-  const order = byStructure(mol);
+  // (the atoms' order by structure asked only where a ring's lactone is not otherwise told: most structures have none to tell apart)
+  let order: ((p: number, q: number) => number) | undefined;
   return mol.macrolactones
     .filter((m) => here.has(m.ring[0]) && ringClass(mol, m.ring) === "macrolide" && !ringsJoinedOn(mol, m.ring))
-    .map((m) => lactoneNamedFrom(mol.input, m) ?? [...m.lactones].sort((p, q) => order(p.carbonyl, q.carbonyl))[0])
+    .map((m) => lactoneNamedFrom(mol.input, m) ?? [...m.lactones].sort((p, q) => (order ??= byStructure(mol))(p.carbonyl, q.carbonyl))[0])
     .map((l) => ({ numbered: l.numbered, carbonyl: l.carbonyl, oxygen: l.oxygen }));
 }
 
