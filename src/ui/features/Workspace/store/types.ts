@@ -483,6 +483,9 @@ export type Presenting = { at: number };
 /** A box drawn on a PDF's page, to be taken out as a picture: the PDF, the page, and the box, in points from its top left. */
 export type PdfBox = { id: number; page: number; box: [number, number, number, number] };
 
+/** A page of a PDF spread, selected by a click on it (docs/PDF.md, *Pages placed one by one*): the PDF, and the page. */
+export type PdfPageSel = { id: number; page: number };
+
 /**
  * A box carried out of a PDF as a picture (components/PictureFlight): the
  * box, on its PDF's page; where it lay at first - its top left, in the
@@ -1250,6 +1253,11 @@ export type Drawn = Model & {
   leftOut?: LeftOut;
   /** Of what is exported, the structures each set selected holds off the page, by the set's id (`WorkflowSet.drawnCollection`): written with it, after those it shows - holding is for the page only. */
   held?: Record<number, DrawnModel[]>;
+  /**
+   * Of what is exported or copied from the page, each arrow's map's Before numbers as a file of its one step writes them, by the arrow's id
+   * (chem/schemeNumbers `file`): its scheme's, worked out on the whole page. Never kept or pasted; where none is given, the map's own alone.
+   */
+  mapNumbers?: Record<number, number[]>;
 };
 
 export type EditorState = {
@@ -1767,6 +1775,13 @@ export type EditorState = {
   selectPdfs: (ids: Iterable<number>, add?: boolean) => void;
   /** A PDF added to the selection, or taken out of it (Ctrl or ⌘ and a click). */
   togglePdfSel: (id: number) => void;
+  /**
+   * A page of a PDF spread, selected by a click on it - alone, the rest of the selection let go (store/oneSelection): moved by a
+   * drag or the arrow keys, its PDF copied or cut, put back in its row by Delete. None.
+   */
+  selPdfPage: PdfPageSel | null;
+  /** That page of that PDF selected, alone: nothing where the PDF is not spread or has no such page. */
+  selectPdfPage: (id: number, page: number) => void;
   /** A PDF's pages spread out, or gathered again. */
   spreadPdf: (id: number, spread: boolean) => void;
   /** PDFs spread or gathered together, one step (a menu's item reaching the PDFs selected). */

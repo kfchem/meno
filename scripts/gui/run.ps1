@@ -418,8 +418,8 @@ function Add-MenoSmiles {
       .SYNOPSIS
       A structure from a SMILES, by Quick Add's SMILES field, centred at a
       point of empty space - the middle of the canvas unless told - and let
-      go of (it comes in selected, as a paste does). The first one waits
-      for the plugin that reads SMILES to start.
+      go of (it comes in selected, as a paste does). Meno reads the SMILES
+      itself, so the wait is for the drawing to settle.
     #>
     param([Parameter(Mandatory)] [string] $Smiles, [int] $X = 0, [int] $Y = 0, [int] $WaitSec = 8)
     if (-not $X -and -not $Y) {

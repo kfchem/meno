@@ -124,6 +124,11 @@ export const SAID: Readonly<Record<string, (a: Args) => string>> = {
   "change move": (a) => (namesCounted(a.ids ?? a.places) ? `Moved ${namesCounted(a.ids ?? a.places)}` : "Moved things in the frame"),
   "change turn": turnSaid,
   "change rewrite": () => "Rewrote a structure",
+  "change clean_up": (a) => {
+    const names = Array.isArray(a.ids) ? a.ids.filter((n): n is string => typeof n === "string") : [];
+    if (names.length && names.every((n) => n.startsWith("structure:"))) return names.length === 1 ? "Cleaned up a structure" : `Cleaned up ${names.length} structures`;
+    return "Cleaned up part of the drawing";
+  },
   "change number": () => "Numbered the compounds",
 };
 

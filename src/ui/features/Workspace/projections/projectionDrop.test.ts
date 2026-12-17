@@ -7,6 +7,9 @@ import { chairDrawing, seenPlaces } from "./chair";
 import { haworthDrawing } from "./haworth";
 import { newmanDrawing } from "./newman";
 
+/** R and S asked for on every atom, as *Show R/S* on the whole structure asks: no tool shows them by itself. */
+const asked = (m: Model): Model => ({ ...m, atoms: m.atoms.map((a) => ({ ...a, stereoShown: true as const })) });
+
 // Angles in degrees, counter-clockwise from the page's right, y up (as the model stores it). A drop is asked of utils/dropOutcome, as the page asks.
 const rad = (deg: number) => (deg * Math.PI) / 180;
 const angle = (from: { x: number; y: number }, to: { x: number; y: number }) => (Math.atan2(to.y - from.y, to.x - from.x) * 180) / Math.PI;
@@ -123,13 +126,13 @@ describe("a projection's group dragged and held still", () => {
     const k1 = seenPlaces(chair, 1).find((p) => p.free.kind === "equatorial")!;
     const c1 = chair.atoms[1];
     const m = withGroups(chair, [{ on: 1, deg: -165 }, { on: c1.id, deg: angle(c1, k1.place), length: Math.hypot(k1.place.x - c1.x, k1.place.y - c1.y) }]);
-    const marks = cipMarksOf(m).centres;
+    const marks = cipMarksOf(asked(m)).centres;
     expect(marks.get(c0.id)).toMatch(/^[RS]$/);
     expect(marks.get(c1.id)).toMatch(/^[RS]$/);
     for (const deg of [-155, -175]) {
       const to = movedTo(drop(m, 50, toward(c0, deg, L), true));
       const moved = { ...m, atoms: m.atoms.map((a) => (a.id === 50 ? { ...a, ...to } : a)) };
-      const now = cipMarksOf(moved).centres;
+      const now = cipMarksOf(asked(moved)).centres;
       expect(now.get(c0.id), `${deg}`).toBe(marks.get(c0.id));
       expect(now.get(c1.id), `${deg}`).toBe(marks.get(c1.id));
     }

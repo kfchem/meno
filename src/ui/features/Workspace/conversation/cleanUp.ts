@@ -1,0 +1,163 @@
+/**
+ * A conversation's `clean_up` (docs/CONVERSATIONS.md, *To clean up*): structures in its frame drawn anew by Meno's rules, as the
+ * person's Clean-up draws them - by the very call the Clean-up key and *Clean up with options* run (chem/cleanUp `cleanUp`, through the
+ * one door, `drawnAfresh`), with the options a run of *Clean up with options* takes, read from the one table
+ * (lib/chem/cleanUpOptions `optionsRead`): so an option added there reaches a conversation as it reaches the screen, nothing here
+ * changed.
+ *
+ * Named whole (`structure:12`), or by atoms and bonds: a structure named by two or more of its atoms or bonds, less than all of it once
+ * its ring systems are taken whole, is cleaned up by that part alone, as the Clean-up key cleans it up with that selection
+ * (`partSelected`); by one atom or bond, whole. The screen offers its options only for whole structures (`rowsFor`, `whole`), and only
+ * those that change anything there (`cleanUpRowsAt`): an option set otherwise than its first choice is refused for a part, and where
+ * it changes nothing - "chairs" where no structure holds a sugar ring - as the screen never offers it.
+ *
+ * First a plan: Clean-up run on the page as it is, its one page call kept and not made - off the drawing's thread, as the person's is.
+ * Then that call (store `relayout`), at once, in the turn's change set.
+ */
+import { readRef, refText } from "../../../../lib/chem/reference";
+import { CLEAN_UP_DEFAULTS, CLEAN_UP_ROWS, optionsForm, optionsRead, type CleanUpOptions } from "../../../../lib/chem/cleanUpOptions";
+import { cleanUp, CleanUpRefused, failureSaid, fragmentsHolding, partSelected, type CleanUpPage } from "../chem/cleanUp";
+import { cleanUpRowsAt } from "../chem/cleanUpRows";
+import type { Relayout, WorkspaceDocument, WrittenAsLabel } from "../document";
+import { readsOtherwise, type Changed, type PageCalls, type Planned } from "./change";
+import { no, notThere, readsOf } from "./deleteMoveTurn";
+import { inScope, structureHolding, type Scope } from "./scope";
+
+/** Calls that work: what a refusal ends with. */
+export const CLEAN_UP_EXAMPLE = '{"command": "clean_up", "ids": ["structure:12"]}';
+const OPTIONS_EXAMPLE = '{"command": "clean_up", "ids": ["structure:12"], "options": {"labels": "drawnOut"}}';
+
+/** The options, as a conversation is told them: each by its name, what it is for and what each of its values draws (`optionsForm`). */
+export const CLEAN_UP_OPTIONS_SAID = (() => {
+  const form = optionsForm();
+  return `${form.description} ${Object.entries(form.properties)
+    .map(([k, f]) => `"${k}" - ${f.description}`)
+    .join(" ")}`;
+})();
+
+/** The options' names, as a list says them: "labels", "chairs". */
+export const CLEAN_UP_FIELDS = CLEAN_UP_ROWS.map((r) => `"${r.field}"`).join(", ");
+
+/**
+ * What `clean_up` will do, planned: the one page call Clean-up ends in, as it would make it; the atoms of every structure it lays
+ * out, and of those it lays out by a part; and what it left as drawn, in its own words.
+ */
+export type CleanUpPlan = { change: Relayout; labels: readonly WrittenAsLabel[]; atoms: number[]; byPart: number[]; left?: { said: string; atoms: readonly number[] } };
+
+/** A Clean-up's words without the full stop that ends them: a refusal's first sentence. */
+const sentence = (said: string) => said.replace(/\.$/, "");
+
+/**
+ * `clean_up` planned: each name in scope - a structure, or atoms and bonds of one - and the options read from the table; then Clean-up
+ * run as the person's own is, on the page as it is (`expanded`: what *Expand abbreviation* has just drawn out, kept drawn out, as the
+ * key keeps it), its page call kept, nothing changed. Refused where a name is not in scope, an option is not one of the table's or
+ * changes nothing for what is cleaned up, or nothing would be laid out.
+ */
+export async function planCleanUp(page: WorkspaceDocument, scope: Scope, args: Record<string, unknown>, expanded: () => ReadonlySet<number>): Promise<Planned<CleanUpPlan>> {
+  const read = optionsRead(args.options);
+  if (!read.ok) return no(read.why, "", OPTIONS_EXAMPLE);
+  const options: CleanUpOptions = read.options;
+  const s = inScope(page, scope);
+  const whole = new Set<number>();
+  const atoms = new Set<number>();
+  const bonds = new Set<number>();
+  for (const name of new Set(args.ids as string[])) {
+    const got = readRef(name);
+    if ("problem" in got) return no("That is not a name Meno gives", `${name}: ${got.problem}`, CLEAN_UP_EXAMPLE);
+    const r = got.ref;
+    if ("structure" in r) {
+      if (!s.structureAtoms.has(r.structure)) return notThere(name, CLEAN_UP_EXAMPLE);
+      for (const a of s.structureAtoms.get(r.structure)!) whole.add(a);
+    } else if ("atom" in r && !r.h) {
+      if (structureHolding(s, r.atom) === undefined) return notThere(name, CLEAN_UP_EXAMPLE);
+      atoms.add(r.atom);
+    } else if ("bond" in r) {
+      const b = page.model.bonds.find((x) => x.id === r.bond);
+      if (!b || structureHolding(s, b.a) === undefined || structureHolding(s, b.b) === undefined) return notThere(name, CLEAN_UP_EXAMPLE);
+      // (a bond selected holds only itself, as the person's does)
+      bonds.add(b.id);
+    } else return no("Only structures, or their atoms and bonds, are cleaned up", `${name} is not one`, CLEAN_UP_EXAMPLE);
+  }
+  // (what the Clean-up key is given with that selection: the atoms named, a structure named whole by all its atoms - so it is cleaned up
+  //  whole - and the bonds named; each structure it holds only some of cleaned up by its part, as the key cleans it up - chem/cleanUp)
+  const part = { atoms: [...whole, ...atoms], bonds: [...bonds] };
+  const ends = page.model.bonds.filter((b) => bonds.has(b.id)).map((b) => b.a);
+  const around = [...whole, ...atoms, ...ends];
+  const structures = fragmentsHolding(page.model, around, false);
+  const byPart = structures.filter((f) => !!partSelected(page.model, f, part.atoms, part.bonds));
+  // (an option set otherwise than its first choice, only where the screen offers it: for whole structures, where it changes anything)
+  const set = CLEAN_UP_ROWS.filter((r) => options[r.field] !== CLEAN_UP_DEFAULTS[r.field]);
+  if (set.length && byPart.length) {
+    return no("Options are for whole structures: a part is cleaned up alone, as Clean up this part does", 'Name the structure to clean it up whole with them, or leave "options" out', OPTIONS_EXAMPLE);
+  }
+  const offered = new Set<string>(cleanUpRowsAt(page.model, around).map((r) => r.field));
+  const idle = set.find((r) => !offered.has(r.field));
+  if (idle) return no(`Clean-up's "${idle.field}" is for ${idle.says}: none of these structures holds any`, `Leave "${idle.field}" out`, CLEAN_UP_EXAMPLE);
+  // (Clean-up itself, as the person's runs: on the page as it is, its one page call kept to be made in the change set)
+  let kept: { change: Relayout; labels: readonly WrittenAsLabel[] } | null = null;
+  const onPage: CleanUpPage = {
+    getState: () => ({
+      model: page.model,
+      nextId: page.nextId,
+      justExpanded: expanded,
+      docStyle: page.style,
+      relayout: (change, labels = []) => {
+        kept = { change, labels };
+      },
+    }),
+  };
+  let left: CleanUpPlan["left"];
+  try {
+    await cleanUp(onPage, around, options, byPart.length ? { part } : {});
+  } catch (e) {
+    if (!(e instanceof CleanUpRefused)) return no(sentence(failureSaid(e) ?? "The structure changed while it was being cleaned up, so nothing was moved"), "", CLEAN_UP_EXAMPLE);
+    left = { said: e.message, atoms: e.atoms };
+  }
+  const made = kept as { change: Relayout; labels: readonly WrittenAsLabel[] } | null;
+  if (!made) {
+    if (left) return no(sentence(left.said), "", CLEAN_UP_EXAMPLE);
+    return structures.some((f) => page.model.bonds.some((b) => f.has(b.a) && f.has(b.b)))
+      ? no("It is drawn so already: nothing was moved", "", CLEAN_UP_EXAMPLE)
+      : no("There is nothing to clean up: an atom alone is drawn as it is", "", CLEAN_UP_EXAMPLE);
+  }
+  const all = structures.flatMap((f) => [...f]);
+  return { ok: true, plan: { change: made.change, labels: made.labels, atoms: all, byPart: byPart.flatMap((f) => [...f]), ...(left ? { left } : {}) } };
+}
+
+/**
+ * `clean_up` made: the one page call Clean-up ends in (store `relayout`), as it was planned - in the change set; every structure it
+ * laid out lit. Its answer: what it cleaned up, by its name now - and of those, what it cleaned up by a part; the atoms it added
+ * (an H drawn to carry a wedge) and took away (a group written by its name, an H no longer drawn); what it left as drawn, in its own
+ * words; and what reads otherwise, which nothing should.
+ */
+export function makeCleanUp(d: () => WorkspaceDocument, calls: PageCalls, scope: Scope, p: CleanUpPlan): Changed {
+  const before = d();
+  const readBefore = readsOf(before, inScope(before, scope), p.atoms);
+  calls.relayout(p.change, p.labels);
+  const after = d();
+  if (after.model === before.model) return { ok: false, why: "It is drawn so already: nothing was moved" };
+  const s = inScope(after, scope);
+  const there = new Set(after.model.atoms.map((a) => a.id));
+  const was = new Set(before.model.atoms.map((a) => a.id));
+  const unlaid = new Set(p.left?.atoms ?? []);
+  const kept = p.atoms.filter((id) => there.has(id));
+  const added = after.model.atoms.filter((a) => !was.has(a.id)).map((a) => a.id);
+  const deleted = p.atoms.filter((id) => !there.has(id));
+  const named = (ids: readonly number[]) => [...new Set(ids.flatMap((id) => (there.has(id) && !unlaid.has(id) ? [structureHolding(s, id)] : [])).filter((x): x is number => x !== undefined))].sort((x, y) => x - y).map((id) => refText({ structure: id }));
+  const gone = new Set(deleted.map((id) => refText({ atom: id })));
+  const reads = readsOtherwise(readBefore, readsOf(after, s, kept), { gone: (ref) => gone.has(ref) });
+  const parts = named(p.byPart);
+  const lit = new Set([...kept, ...added].filter((id) => !unlaid.has(id)));
+  return {
+    ok: true,
+    value: {
+      cleaned: named(p.atoms),
+      ...(parts.length ? { parts } : {}),
+      ...(added.length ? { added: added.map((id) => refText({ atom: id })) } : {}),
+      ...(deleted.length ? { deleted: [...gone] } : {}),
+      ...(p.left ? { left: p.left.said } : {}),
+      ...reads,
+    },
+    lit: { atoms: [...lit], bonds: after.model.bonds.filter((b) => lit.has(b.a) && lit.has(b.b)).map((b) => b.id) },
+  };
+}

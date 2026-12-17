@@ -1,7 +1,7 @@
 # How do I draw a chair and put groups axial or equatorial? A chair from
 # Quick Add's Projections group, two groups added on one of its atoms by
 # double-clicks - the first equatorial, the second axial - and one on the
-# atom beside it, its R shown; the chair flipped, and laid out flat and back. Needs nothing but Meno: recorded in
+# atom beside it; the chair flipped, and laid out flat and back. Needs nothing but Meno: recorded in
 # an empty home, the card Meno shows as it first starts answered "Not now"
 # unrecorded, as the page is not about it.
 

@@ -56,7 +56,7 @@ manifest, the guide and the catalogue were tidied and added on 2026-10-10
 | Group | Role | Filled today by |
 | --- | --- | --- |
 | Files | read a kind; write a kind | Meno (MOL, SDF, RXN, XYZ, cube; MOL, SDF, RXN, SVG); each program's own plugin, for its program's outputs; cclib, as a reading of its own; PySCF - see FILE-IO.md |
-| Chemistry (core) | Structures from SMILES (Meno writes a structure's SMILES itself: *Copy as SMILES*, docs/FILE-IO.md) | RDKit (its worker's `from_smiles`) |
+| Chemistry (core) | Structures from SMILES (Meno writes a structure's SMILES itself: *Copy as SMILES*, docs/FILE-IO.md) | Meno: every SMILES is read by its own reader and laid out by its engine (FILE-IO.md, item 13 of *What is unclear today*). RDKit (its worker's `from_smiles`) draws one only where Meno's engine cannot lay it out and it is at hand already: nothing is set up or asked for it |
 | Chemistry (core) | the checks: what the toolkit makes of a structure, for *Check structures* (one role since 2026-10-10). Too many bonds is Meno's own rule (EDITOR-2D.md, *Too many bonds is one rule*), on the drawing, in *Check structures* and *Enumerate*: the valences the plugin sends are never read; R/S, E/Z and an axis's Ra/Sa are Meno's own too (docs/CIP.md), on the drawing and in 3D | RDKit (`analyse`, which Meno no longer asks; `structure_facts`) |
 | Chemistry (core) | stereoisomers: each of Meno's stereoisomers made in 3D, given whole (and a structure with AND or OR groups, its halves) | RDKit (`stereoisomers`; `stereo_elements`, which Meno no longer asks) |
 | Workflows | new structures from a generative model: the step *Generate* (WORKFLOWS.md) | REINVENT 4 (`run` with no entries; its prior trained on PubChem downloaded besides, `downloads`), sampling on the CPU with the seed set - a whole number from 1 (REINVENT 4 takes 0 as no seed given) - so that the same asking gives the same SMILES; each handed on as sampled, with its NLL and SMILES_state - every one it samples, those it marks a duplicate or could not read among them (its own filter left off, `unique_molecules = false`: which are the same and which are kept are Meno's *Duplicates* and *Filter*), nothing made of it, nothing refused. An option outside what it may be is refused in words, never run as another (2026-11-02) (*Generate*, below) |
@@ -1030,19 +1030,16 @@ of its own (`meno-plugins/plugins/rdkit/`), its manifest saying the roles it
 fills.
 
 - **Setting it up.** Its environment (`plugin-rdkit`, from its lock, made
-  by uv) is set up the first time a role it fills is needed - SMILES, a
-  structure in 3D, R and S - asking first for the network. Once the
+  by uv) is set up the first time a role it fills is needed - a
+  structure in 3D, a step that asks it - asking first for the network. Once the
   chemist takes it away in *Plugins* it is not set up of itself again: a
   role it fills says to add it there (the maintainer, 2026-10-06).
 - **Starting it.** Once set up, the worker starts the first time it is
   asked for, not when Meno starts. In practice that is as soon as a
   structure is drawn in 3D or a step asks for it; the drawing's own checks - too many
-  bonds, R and S - are Meno's and start no plugin. Quick Add, opened, starts
-  what reads a SMILES the same way, so that the first SMILES typed waits
-  for no start (`startAhead`): only a plugin set up and not taken away,
-  never set up or offered from there, and never when a wire's
-  calculations open it. Its first import may take a while; up to 90 s is
-  allowed.
+  bonds, R and S - are Meno's and start no plugin, nor does a SMILES
+  typed, pasted or made by a step, which Meno reads itself. Its first
+  import may take a while; up to 90 s is allowed.
 - **Keeping it.** It is then kept while it is used. If it stops, the next
   request starts it again.
 - **Stopped when unused** (the maintainer, 2026-10-13;
@@ -1076,8 +1073,9 @@ fills.
   requests wait on Meno's side, in the order asked, and each is handed to
   the worker once the one before it is answered (`lib/plugins/queue.ts`);
   a request's time runs from its hand-over, not from when it was asked. A
-  SMILES typed while the worker makes conformers for a large molecule
-  waits its turn and is not given up on, however long the making takes.
+  structure asked for in 3D while the worker makes conformers for a large
+  molecule waits its turn and is not given up on, however long the making
+  takes.
   If the request the worker is on is not answered in its time, that
   request fails and the worker is stopped; what waits is handed to a
   worker started in its place. A picture plugin loading its model for its
@@ -1090,9 +1088,9 @@ fills.
 - **A second worker for what takes long.** A plugin's requests that can
   take long - conformers and stereoisomers searched, a step its worker
   computes itself - are asked of a second worker, the same program, started
-  the first time one is asked; all else is asked of the first. A SMILES put
-  down while conformers are made for a large molecule is answered at once,
-  by the first. Each worker answers its own requests in the order asked,
+  the first time one is asked; all else is asked of the first. A structure
+  made in 3D while conformers are made for a large molecule is answered at
+  once, by the first. Each worker answers its own requests in the order asked,
   but for a search's rounds after its first: those give way to what
   another 3D structure asks before its first picture - its stereoisomers,
   its first look or first round - which goes before them. Where such a
@@ -1257,10 +1255,10 @@ The same for every plugin and for Meno's own parts:
     Meno's own candidates, open only where the choice changes the
     compound - a run of cumulated double bonds once, as InChI counts it:
     an allene's axis with the stereocentres, an odd run's cis or trans
-    with the double bonds. A SMILES given alone is read for that by the plugin that
-    reads SMILES, only where it is at hand: nothing is set up or asked
-    for it, and where it is not, the compound's row says its title and id
-    alone. Some of the five given and not all, and the record is refused.
+    with the double bonds. A SMILES given alone is read for that by
+    Meno's own reader and drawn by its engine, as one pasted is
+    (`nameLookupRun` `MENO_WORK_OUT`): no plugin is asked; where Meno does
+    not read it, the compound's row says its title and id alone. Some of the five given and not all, and the record is refused.
     Read strictly: a field missing or of another kind, a page on another
     host, more than asked for, a name over 300 characters sent, a title
     over 300 or a SMILES over 4000 taken back - refused whole. Its worker
@@ -1291,9 +1289,12 @@ The same for every plugin and for Meno's own parts:
     `smiles_read {smiles}` (what the toolkit makes of a SMILES, as facts:
     whether it reads, whether it parses at all, and the problems its own
     check finds, each with the atoms it names - `{reads, parsed,
-    problems}`) (SMILES). A SMILES that cannot be read is refused in
-    those words alone, "This SMILES could not be read.": why is Meno's to
-    say, from the SMILES itself and those facts (`lib/chem/smilesWhy`).
+    problems}`) (SMILES). Meno asks `from_smiles` only where its own
+    engine cannot lay a SMILES out and the plugin is at hand already, its
+    drawing then said "Drawn as it came"; it asks `smiles_read` nothing,
+    since its own reader says why a SMILES is not read, in its own words
+    and at its place (`lib/chem/smilesWhy`). Both stay in the contract,
+    for a plugin that fills the role.
     **A drawing's configuration beside it:** an answer that carries a
     drawing block - `from_smiles`, `drawing_of`, and each stereoisomer
     drawn by `stereoisomers` - carries `configuration` beside it: each
@@ -1485,7 +1486,8 @@ The same for every plugin and for Meno's own parts:
     alone, and why: WORKFLOWS.md, *C=N double bonds whose E/Z is none of
     their own*) -
     which Meno reads and lays out as it does a
-    SMILES's (`chem/fromSmiles` `drawingOf`), at most 64 of one - one it
+    plugin's drawing of a SMILES (`chem/fromSmiles` `drawingOf`), at most
+    64 of one - one it
     cannot draw sets the structure aside whole, *could not be drawn*; or
     `{"aside": why, "kind": kind}`, set aside, why in a few plain words
     and a short kind to count it by on the step's line (*3 set aside (2:
@@ -1721,9 +1723,11 @@ of odd valence - is for the general steps after it, and for
 - `by`: what made them all: the program and its version, the model, how.
 - `said`: the run in a line.
 
-Meno reads each SMILES itself, as one pasted is (the roles'
-`from_smiles`, laid out by Meno's engine from the configuration the
-answer carries: `chem/fromSmiles` `drawingOf`).
+Meno reads each SMILES itself, as one pasted is: its own reader, its
+engine laying it out (`chem/fromSmiles` `smilesMadeDrawn`), text after a
+space ignored. No plugin reads it. One Meno's reader refuses is not read,
+and the step names it with the reader's sentence; one its engine cannot
+lay out is not read either, "it could not be laid out".
 Each becomes a structure drawn of its own in the step's result set, in the
 order given. Its record (WORKFLOWS.md, *A structure drawn's record*) holds
 the SMILES as given (`smiles`), the model's values, each `computed` by
@@ -1993,16 +1997,16 @@ comes in its own pull request.
   the backend's one rule for where they are); then they are read again,
   and it is gone at once. It can be added again from the list.
 - **Offered where it is needed** (2026-11-05). Where a role is asked of -
-  a SMILES drawn, a structure made in 3D - and no plugin here fills it,
-  the line that says so ("Needs a plugin: Structures from SMILES, and
-  SMILES from structures.") offers the plugins online that fill it, each to
+  a structure made in 3D, a name looked up - and no plugin here fills it,
+  the line that says so ("Needs a plugin: Structures in 3D, and their
+  conformers.") offers the plugins online that fill it, each to
   add: got, then set up as any plugin is, asking first. Where the list is
   not here yet, it offers to list them, asking first too; offline, it says
   the list needs the network. The list is fetched only with the
   chemist's consent - asked first, or already given for the list, when it
   is fetched once a launch as Settings does - and no plugin is added of
-  itself. Added from Quick Add's SMILES field, what was typed there is
-  read again and drawn, not typed again. Each entry says the roles it fills
+  itself. Added from Quick Add's SMILES field, a compound found by its
+  name there is drawn, not looked up again. Each entry says the roles it fills
   (`roles`), which is what it is offered for (`offeredFor`).
 
 ### Plugins used before
@@ -2070,8 +2074,8 @@ page works whether or not it is answered.
   plugin's packages, terms, or another plugin it uses first. Where the list
   offers more than one plugin for the role here, or none, the card shows
   each to add, or why not, as the line under the SMILES field does.
-- **A SMILES typed meanwhile waits** for the set-up, and is drawn when it
-  is ready, while Quick Add stays open.
+- **A SMILES typed meanwhile is drawn at once**: Meno reads it itself, and
+  waits for no set-up.
 - **Not now** is kept: never asked again of itself. Chemistry is then set
   up from the line under the SMILES field, or in Settings, *Plugins*.
 - **A failure** is said on the card, with *Try again* - on the card alone,

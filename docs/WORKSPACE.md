@@ -332,6 +332,9 @@ Taken while stage 1 was built, on 2026-10-03:
     let go of everything else selected - the drawing's atoms and bonds,
     molecules selected whole, and every other kind - and anything else
     selected, by any gesture, lets go of them.
+    A page of a PDF spread, selected by a click on it, is held alone in
+    the same way: it lets go of everything else, and anything else
+    selected lets go of it (docs/PDF.md, *Pages placed one by one*).
   - A long press selects the molecule whole, drawn with a broad pale
     outline. A click with Ctrl (⌘ on a Mac) takes it into the selection or
     out of it.
@@ -2392,7 +2395,8 @@ as R and S are, cannot be told from its neighbours'.
   *Atom order*, the default, numbers the atoms from 1 in the molecule's
   own order - as calculations number them, and as files are written and
   read. *Atom map* shows each atom's atom-map number, a plain number,
-  where a reaction's map gives it one (docs/ATOM-MAPPING.md). *Locants*
+  where a reaction's map gives it one (docs/ATOM-MAPPING.md) - one number
+  along all the maps of a scheme (*Along a scheme* there). *Locants*
   shows each atom's locant in the parent of its molecule's name - 4a, 1',
   3a with a superscript 1 - and none on an atom of no parent
   (docs/ATOM-MAPPING.md, *IUPAC numbering*). The menu offers the kinds a

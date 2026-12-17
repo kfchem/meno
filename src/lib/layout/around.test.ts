@@ -70,7 +70,8 @@ describe("a part drawn afresh between fixed neighbours", () => {
     const fixed = restOf(drawnFrom(drawn, [0, 1, 7, 8].map((a) => [a, a]), g.atoms.length), ring, 2);
     const r = layoutAround(g, ring, fixed);
     if ("refused" in r) throw new Error(r.refused);
-    expect(r.moved).toEqual([
+    // (in whichever order: which comes first hangs on the Kekule form the ring is read in)
+    expect([...r.moved].sort((p, q) => p[0] - q[0])).toEqual([
       [0, 1],
       [7, 8],
     ]);

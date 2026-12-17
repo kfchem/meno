@@ -3,7 +3,7 @@ import { askToConnect, useNetwork, type ConsentRequest } from "../net/network";
 import { DEFAULT_APP_SETTINGS, useAppSettings } from "../settings/appSettings";
 import { firstSetUpWait } from "../roles/worker";
 import { CATALOGUE_PURPOSE, type Catalogue, type CatalogueEntry } from "./catalogue";
-import { beyondCard, firstSetUpSaid, CARD_HOSTS, CARD_SOURCES, filledOtherwise, firstSetUpUnderWay, notNow, offerFirstSetUp, setUpChemistry, stopFirstSetUp, useFirstSetUp, type FirstSetUpDeps, type SetUpPlan } from "./firstSetUp";
+import { beyondCard, firstSetUpSaid, CARD_DETAIL, CARD_HOSTS, CARD_SOURCES, filledOtherwise, firstSetUpUnderWay, notNow, offerFirstSetUp, setUpChemistry, stopFirstSetUp, useFirstSetUp, type FirstSetUpDeps, type SetUpPlan } from "./firstSetUp";
 import { uvSetUp } from "./setUpSources";
 
 const HEX = "a".repeat(64);
@@ -65,6 +65,15 @@ function deps(over: Partial<FirstSetUpDeps> & { planned?: SetUpPlan; offering?: 
 }
 
 const answered = () => useAppSettings.getState().plugins.firstSetUp;
+
+describe("what the card says the plugin is for", () => {
+  it("is what the plugin still does here - 3D, conformers, stereoisomers, a SMILES Meno's own layout cannot draw - never reading or writing SMILES, which Meno does itself", () => {
+    expect(CARD_DETAIL).toBe(
+      "Meno makes structures in 3D, finds their conformers and stereoisomers, and draws a SMILES its own layout cannot, with a plugin it gets from the list of plugins online and sets up once. Nothing else is fetched without asking.",
+    );
+    expect(CARD_DETAIL).not.toMatch(/draws structures from SMILES|writes SMILES|reads SMILES/);
+  });
+});
 
 describe("chemistry set up from one card as Meno first starts", () => {
   beforeEach(() => {

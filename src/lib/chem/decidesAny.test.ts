@@ -107,5 +107,15 @@ describe("whether any open place decides the compound", () => {
     expect(await decidingWaited(input(smiles), async () => void pauses++)).toEqual(whole.deciding);
     expect(written).toBe(32);
     expect(pauses).toBe(1);
+    // (and, given a slice of no time, after every identity it writes past the first - each step a way or two: at least 16 of the 32,
+    //  the same places found)
+    pauses = 0;
+    written = 0;
+    expect(await decidingWaited(input(smiles), async () => void pauses++, undefined, 0)).toEqual(whole.deciding);
+    expect([written, pauses >= 16 && pauses <= 32]).toEqual([32, true]);
+    // (a slice longer than the whole: as without one)
+    pauses = 0;
+    expect(await decidingWaited(input(smiles), async () => void pauses++, undefined, 60_000)).toEqual(whole.deciding);
+    expect(pauses).toBe(1);
   });
 });

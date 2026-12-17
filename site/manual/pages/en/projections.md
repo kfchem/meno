@@ -52,7 +52,7 @@ Right-click a bond of a chair's ring for a second chair fused on it, with three 
 
 ## R and S {#r-and-s}
 
-A chair, a Haworth ring and a Newman projection state the configuration of every centre in them, whether you meant one or not. As each group makes a centre, its R or S is shown on the drawing, so you can check what the drawing says. A lowercase r or s marks a pseudo-asymmetric centre, such as each ring CH of 1,4-dimethylcyclohexane. To leave a centre open, make its bond wavy. *Hide R/S*, on the right-click menu, takes the labels away. More on R and S is on the page [Stereochemistry](stereochemistry).
+A chair, a Haworth ring and a Newman projection state the configuration of every centre in them, whether you meant one or not. To check what the drawing says, right-click a centre, or the drawing chosen whole, and choose *Show R/S*: each R or S is shown on the drawing, and stays through *Flip chair* and *Draw flat*. Until you ask, none is shown. A lowercase r or s marks a pseudo-asymmetric centre, such as each ring CH of 1,4-dimethylcyclohexane. To leave a centre open, make its bond wavy. *Hide R/S*, on the same menu, takes the labels away. More on R and S is on the page [Stereochemistry](stereochemistry).
 
 ## Flat and back {#flat}
 
@@ -60,6 +60,8 @@ A chair, a Haworth ring and a Newman projection state the configuration of every
 - *Draw as chair*, on the menu that a right-click inside a ring opens, for a six-membered ring of single bonds drawn flat with its wedges - a cyclohexane, or a ring holding an oxygen, as a pyranose's - draws it as a chair: each group goes to the place that keeps its configuration, as a rule in the chair with fewer groups axial. *Flip chair* gives the other chair. A centre left open stays open, on a wavy bond. Which chair is drawn is a way of drawing, not a statement of which conformer is favoured.
 - Where the flat ring gives no configuration at all, the menu shows *Draw as chair* greyed with the reason: "Its configuration is not drawn: a chair would state one."
 - *Draw as chair* is offered on a ring of single bonds with nothing fused, spiro or bridged on it.
+- In a sugar chain such as lactose or cellotetraose, *Draw as chair* is offered on each ring still drawn flat, so you can make every ring a chair, one after another and in any order. Each new chair is set level beside the chair it is linked to, with its anomeric carbon at the right and the bond between them one standard length. The chairs already drawn move along as they are and are never turned. Where the link would otherwise run straight or fold back, the new chair is drawn from its other side, its ring oxygen in front, as *Clean up this structure* draws it. A chain drawn from its reducing end outward has its rings where *Clean up this structure* puts them.
+- A structure that holds two chairs or more, such as a sugar chain drawn ring by ring, has no *Flip chair*.
 - *Clean up this structure* keeps a chair or a Haworth ring as it is drawn and tidies what hangs from it. It leaves a Newman projection as it is and says so.
 - A sugar drawn flat comes out of *Clean up this structure* as Meno's chair where it is clear which chair it takes. *Draw flat* lays it out flat for that once, and a chair you flipped with *Flip chair* stays as you flipped it.
 - A 3D structure made from any of them ([3D structures](3d#making)) takes the drawing's configuration, not the conformation it is drawn in, and a note says so.

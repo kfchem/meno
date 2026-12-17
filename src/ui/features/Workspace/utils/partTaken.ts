@@ -35,8 +35,8 @@ export function partTaken(state: EditorState, only?: number): { part: Drawn; ids
   const heldPictures = new Set(held.flatMap((h) => h.pictures));
   const pictures = only != null ? [] : state.pictures.filter((p) => state.selPictures.has(p.id) || heldPictures.has(p.id));
   const words = only != null ? [] : state.captions.filter((c) => state.selCaptions.has(c.id));
-  // (and the PDFs and texts' sheets selected: carried whole, by what they are)
-  const pdfs = only != null ? [] : state.pdfs.filter((p) => state.selPdfs.has(p.id));
+  // (and the PDFs and texts' sheets selected: carried whole, by what they are - a PDF whole, a page of it selected)
+  const pdfs = only != null ? [] : state.pdfs.filter((p) => state.selPdfs.has(p.id) || state.selPdfPage?.id === p.id);
   const sheets = only != null ? [] : state.texts.filter((t) => t.at && state.selTexts.has(t.id));
   // (and the slides selected, in the talk's order; and the shapes selected, from the back)
   const slides = only != null ? [] : state.slides.filter((s) => state.selSlides.has(s.id));

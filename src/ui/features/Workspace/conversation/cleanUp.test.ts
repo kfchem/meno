@@ -1,0 +1,271 @@
+/**
+ * A conversation's `clean_up` (docs/CONVERSATIONS.md, *To clean up*): known answers, each through the page's own path - the scripted
+ * model calling the command as a model's reply would, nothing sent anywhere. With a record of options, the page after is the page the
+ * screen's *Clean up with options* gives with the same picks, atom for atom, for every option of the one table and each of its
+ * choices, none given included; by a part, the page the Clean-up key gives with that selection. Every name stays, and what the
+ * drawing says - its compound, R and S, E and Z. What the screen does not offer is refused in words. The plugin that reads a SMILES is
+ * stood in for as chem/cleanUpWith.test.ts stands in for it (testdata/flatSeed).
+ */
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { NOMINAL_BOND_LENGTH as L } from "../../../../lib/chem/acs";
+import { CLEAN_UP_DEFAULTS, CLEAN_UP_ROWS, type CleanUpField } from "../../../../lib/chem/cleanUpOptions";
+import { styleOf } from "../../../../lib/chem/style";
+import { askedOf, type Picks } from "../cleanUpChoices";
+import { cleanUp } from "../chem/cleanUp";
+import { structureFromSmiles, withoutStereoOpen } from "../chem/fromSmiles";
+import { createWorkspaceDocument, type WorkspaceDocument } from "../document";
+import { connectStoreToDocument, createEditorStore } from "../store";
+import type { Bond, Model } from "../store/types";
+import { setConnectionMaker } from "./connections";
+import { changesCounted } from "./changesSaid";
+import { refusalSaid } from "./said";
+import { scriptedModel } from "./scripted";
+import { callTool } from "./tools";
+import { scopeOf } from "./turn";
+
+vi.mock("../../../../lib/roles/worker", () => ({
+  chemWorker: async () => ({
+    request: async (op: string, args: { smiles?: string }) => {
+      if (op !== "from_smiles") throw new Error(`not asked here: ${op}`);
+      const { flatMolfile } = await import("../chem/testdata/flatSeed");
+      return { molblock: flatMolfile(args.smiles!) };
+    },
+  }),
+}));
+
+const FRAME = { x0: -10, y0: -10, x1: 90, y1: 60 };
+const style = styleOf(createWorkspaceDocument().getState().style);
+const bond = (id: number, a: number, b: number, more: Partial<Bond> = {}): Bond => ({ id, a, b, order: 1, ...more });
+
+/**
+ * `smiles` placed as any structure is (`structureFromSmiles`), moved to about (20, 20) and drawn awry - each atom put off its place by
+ * up to a third of a bond, the same each time - so that a Clean-up has something to do.
+ */
+async function awry(smiles: string): Promise<Model> {
+  const m = withoutStereoOpen(await structureFromSmiles(smiles, style)) as Model;
+  const [cx, cy] = [m.atoms.reduce((s, a) => s + a.x, 0) / m.atoms.length, m.atoms.reduce((s, a) => s + a.y, 0) / m.atoms.length];
+  return { ...m, atoms: m.atoms.map((a) => ({ ...a, x: 20 + a.x - cx + (L / 3) * Math.sin(a.id * 1.7), y: 20 + a.y - cy + (L / 3) * Math.cos(a.id * 2.3) })) };
+}
+
+/** A page holding `model` - its next name past its own - with a conversation over FRAME that may read and propose. */
+function page(model: Model) {
+  const doc = createWorkspaceDocument();
+  doc.reset({ ...doc.getState(), model, nextId: Math.max(...model.atoms.map((a) => a.id), ...model.bonds.map((b) => b.id)) + 10 });
+  const store = createEditorStore(doc);
+  connectStoreToDocument(store, doc);
+  const id = store.getState().addConversation(FRAME)!;
+  store.getState().updateConversation(id, { frame: FRAME, rights: { read: true, propose: true } });
+  const conversation = () => doc.getState().conversations!.find((x) => x.id === id)!;
+  const answers = () => conversation().said.flatMap((s) => (s.by === "tool" ? [{ ok: s.ok, answer: s.answer as never }] : []));
+  const read = (name: string) => (callTool(doc.getState(), scopeOf(conversation()), { tool: "read", args: { id: name } }) as { ok: true; value: Read }).value;
+  /** One turn: one reply calling `clean_up` with `args`, then words. */
+  const cleanUpCalled = async (args: Record<string, unknown>) => {
+    setConnectionMaker(() => scriptedModel([{ text: "", calls: [{ tool: "change", args: { command: "clean_up", ...args } }] }, { text: "Done." }]));
+    await store.getState().sendToConversation(id, "Go.");
+  };
+  return { doc, store, id, answers, read, cleanUpCalled, talking: () => store.getState().talking[id] };
+}
+
+/** The same drawing on a page of its own, cleaned up as the screen does it: `run` given the editor's store. */
+async function screen(model: Model, run: (store: ReturnType<typeof createEditorStore>) => Promise<void>): Promise<Model> {
+  const doc = createWorkspaceDocument();
+  doc.reset({ ...doc.getState(), model, nextId: Math.max(...model.atoms.map((a) => a.id), ...model.bonds.map((b) => b.id)) + 10 });
+  const store = createEditorStore(doc);
+  connectStoreToDocument(store, doc);
+  await run(store);
+  return doc.getState().model;
+}
+
+type Read = { smiles: string; atoms: { ref: string; rs?: string; label?: string; x?: number; y?: number }[]; bonds: { ref: string; ez?: string }[] };
+
+/** The page as the person sees it: all but what was said, and the counters of names. */
+const pageOf = (d: WorkspaceDocument) => Object.fromEntries(Object.entries({ ...d, conversations: undefined }).filter(([k]) => !/^next[A-Z]/.test(k)));
+
+/** A drawing atom for atom: each atom's name, what it is and where; each bond's name, ends, order and marks. */
+const atomForAtom = (m: Model) => ({
+  atoms: m.atoms.map((a) => [a.id, a.el, a.x, a.y, a.z ?? null, a.charge ?? 0, !!a.stereoCentre]),
+  bonds: m.bonds.map((b) => [b.id, b.a, b.b, b.order, b.stereo ?? null, b.narrow ?? null, b.display ?? null]),
+});
+
+/**
+ * For each option of the one table, a structure it changes something for, drawn awry: 4-(tert-butyldimethylsilyloxy)butanol's OTBS
+ * for Labels, a glucopyranose for Chairs. A new option takes a structure here - the sweep below asks for one.
+ */
+const FOR: Readonly<Record<CleanUpField, string>> = {
+  labels: "CC(C)(C)[Si](C)(C)OCCCCO",
+  chairs: "OC[C@H]1O[C@@H](O)[C@H](O)[C@@H](O)[C@@H]1O",
+};
+
+afterEach(() => setConnectionMaker(() => null));
+
+describe("clean_up with options: the screen's run with the same picks, atom for atom", () => {
+  it("has a structure for every option of the one table", () => {
+    expect(Object.keys(FOR).sort()).toEqual(CLEAN_UP_ROWS.map((r) => r.field).sort());
+  });
+
+  for (const row of CLEAN_UP_ROWS) {
+    it(`${row.name}: each choice, and none given, draws what Clean up with options draws with that pick`, async () => {
+      const m = await awry(FOR[row.field]);
+      const first = Math.min(...m.atoms.map((a) => a.id));
+      const drawn: Model[] = [];
+      // (none given, an empty record, then each choice: the screen's run picking it, the menu's structure the one under the pointer)
+      const asks: { options?: Picks; picks: Picks }[] = [{ picks: {} }, { options: {}, picks: {} }, ...row.choices.map((c) => ({ options: { [row.field]: c.value }, picks: { [row.field]: c.value } }))];
+      for (const ask of asks) {
+        const p = page(m);
+        await p.cleanUpCalled({ ids: [`structure:${first}`], ...(ask.options ? { options: ask.options } : {}) });
+        expect(p.answers(), JSON.stringify(ask)).toEqual([{ ok: true, answer: expect.objectContaining({ cleaned: [expect.stringMatching(/^structure:\d+$/)] }) }]);
+        const mine = p.doc.getState().model;
+        const theirs = await screen(m, (store) => cleanUp(store, first, askedOf(ask.picks)));
+        expect(atomForAtom(mine), JSON.stringify(ask)).toEqual(atomForAtom(theirs));
+        expect(mine).toEqual(theirs);
+        drawn.push(mine);
+      }
+      // (none given is the first choice; and the option changes something here: some choice draws otherwise - on this structure Auto and
+      //  Written by name write the one OTBS alike, so not each does)
+      expect(atomForAtom(drawn[0])).toEqual(atomForAtom(drawn[2]));
+      expect(atomForAtom(drawn[1])).toEqual(atomForAtom(drawn[2]));
+      expect(drawn.slice(3).some((d) => JSON.stringify(atomForAtom(d)) !== JSON.stringify(atomForAtom(drawn[2])))).toBe(true);
+    }, 120000);
+  }
+
+  it("Labels: Auto writes the butanol's OTBS as one atom, the 7 it stood for named deleted; Drawn out keeps all 13 atoms by their names, the compound the same", async () => {
+    const m = await awry(FOR.labels);
+    const first = Math.min(...m.atoms.map((a) => a.id));
+    const auto = page(m);
+    const before = auto.read(`structure:${first}`);
+    const autoWas = auto.doc.getState();
+    await auto.cleanUpCalled({ ids: [`structure:${first}`] });
+    const a = auto.answers()[0] as { ok: true; answer: { cleaned: string[]; deleted?: string[]; labels?: Record<string, string> } };
+    expect(a.ok).toBe(true);
+    expect([m.atoms.length, auto.doc.getState().model.atoms.length]).toEqual([13, 6]);
+    expect(auto.doc.getState().model.atoms.map((x) => x.el).filter((el) => el === "OTBS")).toEqual(["OTBS"]);
+    expect(a.answer.deleted).toHaveLength(7);
+    expect(Object.values(a.answer.labels ?? {})).toEqual(["OTBS"]);
+    const out = page(m);
+    const was = out.doc.getState();
+    await out.cleanUpCalled({ ids: [`structure:${first}`], options: { labels: "drawnOut" } });
+    expect(out.answers()[0]).toEqual({ ok: true, answer: { cleaned: [`structure:${first}`] } });
+    // (what the card counts of it, waiting under Keep and Discard)
+    expect(changesCounted(was, out.doc.getState())).toBe("Moved 13 atoms, as one undo step.");
+    expect(changesCounted(autoWas, auto.doc.getState())).toBe("Changed an atom, moved 6 atoms and removed 7 atoms, as one undo step.");
+    expect(out.doc.getState().model.atoms.map((x) => x.id)).toEqual(m.atoms.map((x) => x.id));
+    expect(out.read(`structure:${first}`).smiles).toBe(before.smiles);
+  }, 120000);
+});
+
+/**
+ * (E)-pent-3-en-2-ol, (R) at C2, drawn awry: C2 (atom 1) with its O (3) on a wedge, its methyl (2), C3 (4) - C3=C4 (bond 10) drawn
+ * trans - every atom off its place.
+ */
+const pentenol = (): Model => {
+  const c = L * Math.cos(Math.PI / 6);
+  const at = (x: number, y: number, k: number) => ({ x: 20 + x + 0.35 * Math.sin(k), y: 20 + y + 0.35 * Math.cos(k * 1.3) });
+  return {
+    atoms: [
+      { id: 2, el: "C", ...at(-c, -L / 2, 2), r: 0.3 },
+      { id: 1, el: "C", ...at(0, 0, 1), r: 0.3 },
+      { id: 3, el: "O", ...at(0, L, 3), r: 0.3 },
+      { id: 4, el: "C", ...at(c, -L / 2, 4), r: 0.3 },
+      { id: 5, el: "C", ...at(2 * c, 0, 5), r: 0.3 },
+      { id: 6, el: "C", ...at(3 * c, -L / 2, 6), r: 0.3 },
+    ],
+    bonds: [bond(7, 1, 2), bond(8, 1, 3, { stereo: "up" }), bond(9, 1, 4), bond(10, 4, 5, { order: 2 }), bond(11, 5, 6)],
+  };
+};
+
+/** Hexanol drawn awry, a chain of six C (atoms 1-6, bonds 11-15) and its O (7, bond 16), out at (40, 40). */
+const hexanol = (): Model => {
+  const c = L * Math.cos(Math.PI / 6);
+  const atoms = [1, 2, 3, 4, 5, 6, 7].map((id, k) => ({ id, el: id === 7 ? "O" : "C", x: 40 + k * c + 0.4 * Math.sin(id * 2.1), y: 40 + (k % 2 ? L / 2 : 0) + 0.4 * Math.cos(id * 1.9), r: 0.3 }));
+  return { atoms, bonds: [1, 2, 3, 4, 5, 6].map((k) => bond(10 + k, k, k + 1)) };
+};
+
+describe("clean_up: what it keeps, what it takes by a part, and what it refuses", () => {
+  it("keeps every name, the compound, R and S, E and Z: the pentenol, drawn awry, read the same after - lit, waiting under Keep and Discard", async () => {
+    const p = page(pentenol());
+    const before = p.read("structure:1");
+    expect([before.atoms.find((a) => a.ref === "atom:1")?.rs, before.bonds.find((b) => b.ref === "bond:10")?.ez]).toEqual(["R", "E"]);
+    await p.cleanUpCalled({ ids: ["structure:1"] });
+    expect(p.answers()).toEqual([{ ok: true, answer: { cleaned: ["structure:1"] } }]);
+    const after = p.read("structure:1");
+    expect(after.smiles).toBe(before.smiles);
+    // (each atom by its name, what it is and reads - its place aside)
+    const unplaced = (r: Read) => r.atoms.map(({ x: _x, y: _y, ...rest }) => rest);
+    expect(unplaced(after)).toEqual(unplaced(before));
+    expect(after.bonds.map((b) => [b.ref, b.ez])).toEqual(before.bonds.map((b) => [b.ref, b.ez]));
+    expect(p.doc.getState().model.atoms.map((a) => a.id)).toEqual([2, 1, 3, 4, 5, 6]);
+    // (it moved: drawn anew, every atom of it lit)
+    expect(p.doc.getState().model.atoms.find((a) => a.id === 1)).not.toMatchObject({ x: pentenol().atoms[1].x, y: pentenol().atoms[1].y });
+    expect(p.talking().lit?.atoms.sort()).toEqual([1, 2, 3, 4, 5, 6]);
+    expect(p.talking().changed).toMatch(/^conversation:/);
+    // (Discard: the page as it was)
+    const q = page(pentenol());
+    const was = pageOf(q.doc.getState());
+    await q.cleanUpCalled({ ids: ["structure:1"] });
+    expect(q.store.getState().discardConversationChanges(q.id)).toBe("dropped");
+    expect(pageOf(q.doc.getState())).toEqual(was);
+  });
+
+  it("by a part: two atoms of hexanol's chain clean up that part alone, as the Clean-up key does with them selected; one atom, all of it", async () => {
+    const p = page(hexanol());
+    await p.cleanUpCalled({ ids: ["atom:3", "atom:4"] });
+    expect(p.answers()).toEqual([{ ok: true, answer: { cleaned: ["structure:1"], parts: ["structure:1"] } }]);
+    const theirs = await screen(hexanol(), (store) => cleanUp(store, [3, 4], CLEAN_UP_DEFAULTS, { part: { atoms: [3, 4], bonds: [] } }));
+    expect(atomForAtom(p.doc.getState().model)).toEqual(atomForAtom(theirs));
+    // (the rest where it was: the part laid out between its fixed neighbours)
+    const far = p.doc.getState().model.atoms.find((a) => a.id === 7)!;
+    expect([far.x, far.y]).toEqual([hexanol().atoms[6].x, hexanol().atoms[6].y]);
+    // (one atom: the structure whole, as the key cleans it up with one atom selected)
+    const q = page(hexanol());
+    await q.cleanUpCalled({ ids: ["atom:3"] });
+    expect(q.answers()).toEqual([{ ok: true, answer: { cleaned: ["structure:1"] } }]);
+    const whole = await screen(hexanol(), (store) => cleanUp(store, 3));
+    expect(atomForAtom(q.doc.getState().model)).toEqual(atomForAtom(whole));
+    // (a bond and an atom: two things, a part - as the key with them selected)
+    const r = page(hexanol());
+    await r.cleanUpCalled({ ids: ["bond:13", "atom:5"] });
+    const both = await screen(hexanol(), (store) => cleanUp(store, [3, 4, 5], CLEAN_UP_DEFAULTS, { part: { atoms: [5], bonds: [13] } }));
+    expect(atomForAtom(r.doc.getState().model)).toEqual(atomForAtom(both));
+  });
+
+  it("refuses what the screen does not offer, and what is not of the table, in words - the page as it was", async () => {
+    const refusals: [Record<string, unknown>, string][] = [
+      [{ ids: ["structure:1"], options: { label: "auto" } }, 'Clean-up has no option "label": only "labels", "chairs"'],
+      [{ ids: ["structure:1"], options: { labels: "none" } }, '"labels" is one of "auto", "byName", "drawnOut", "kept", not "none"'],
+      [{ ids: ["structure:1"], options: "drawnOut" }, '"options" is an object - Options by name'],
+      [{ ids: ["structure:1"], options: { chairs: "flat" } }, 'Clean-up\'s "chairs" is for sugar rings: none of these structures holds any'],
+      [{ ids: ["atom:3", "atom:4"], options: { labels: "drawnOut" } }, "Options are for whole structures: a part is cleaned up alone, as Clean up this part does"],
+      [{ ids: ["structure:1", "arrow:1"] }, "Only structures, or their atoms and bonds, are cleaned up"],
+      [{ ids: ["atom:3/h"] }, "Only structures, or their atoms and bonds, are cleaned up"],
+      [{ ids: ["structure:2"] }, "There is no such object"],
+    ];
+    for (const [args, said] of refusals) {
+      const p = page(hexanol());
+      const before = p.doc.getState();
+      await p.cleanUpCalled(args);
+      const a = p.answers()[0] as { ok: boolean; answer: string };
+      expect([a.ok, refusalSaid(a.answer)], JSON.stringify(args)).toEqual([false, said]);
+      expect(p.doc.getState().model, JSON.stringify(args)).toBe(before.model);
+    }
+    // (a record the screen's options take: Labels for a part's structure named whole, at its first choice for a part)
+    const p = page(hexanol());
+    await p.cleanUpCalled({ ids: ["atom:3", "atom:4"], options: { labels: "auto" } });
+    expect(p.answers()[0]).toMatchObject({ ok: true });
+  });
+
+  it("says a structure drawn so already, and an atom alone, as nothing to do - nothing made", async () => {
+    const p = page(hexanol());
+    await p.cleanUpCalled({ ids: ["structure:1"] });
+    expect(p.answers()[0]).toMatchObject({ ok: true });
+    const done = p.doc.getState();
+    p.store.getState().keepConversationChanges(p.id);
+    const steps = p.doc.steps().back.length;
+    await p.cleanUpCalled({ ids: ["structure:1"] });
+    expect(p.answers()[1]).toEqual({ ok: false, answer: expect.stringMatching(/^It is drawn so already: nothing was moved/) });
+    expect(p.doc.getState().model).toBe(done.model);
+    expect(p.doc.steps().back.length).toBe(steps);
+    const lone = page({ atoms: [{ id: 1, el: "N", x: 20, y: 20, r: 0.3 }], bonds: [] });
+    await lone.cleanUpCalled({ ids: ["structure:1"] });
+    expect(refusalSaid((lone.answers()[0] as { answer: string }).answer)).toBe("There is nothing to clean up: an atom alone is drawn as it is");
+  });
+});

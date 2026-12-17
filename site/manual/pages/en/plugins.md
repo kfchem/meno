@@ -1,6 +1,6 @@
 # Plugins
 
-What Meno does beyond itself comes from plugins: reading SMILES and making structures in 3D, reading structures from pictures, rendering pictures and films, reading calculations' outputs and running them. How to add one, choose between them, and take one away.
+What Meno does beyond itself comes from plugins: making structures in 3D, reading structures from pictures, rendering pictures and films, reading calculations' outputs and running them. How to add one, choose between them, and take one away.
 
 ## The list {#list}
 
@@ -12,8 +12,8 @@ Press *Add*. Meno asks before it downloads anything, as it does before anything 
 
 - While it is set up, its card says how far it has got, and a card in the corner of the window says what is being downloaded and from where.
 - Plugins are set up one at a time; one waiting its turn can be left out with *Skip*.
-- As Meno first starts, its card *Set up chemistry?* adds the plugin for SMILES and 3D ([Installing](installing#first-start)).
-- Meno offers a plugin where one is needed, too: where something says *Needs a plugin* - a SMILES typed before chemistry is set up, say - or when a file is dropped that no added plugin reads.
+- As Meno first starts, its card *Set up chemistry?* adds the plugin for 3D ([Installing](installing#first-start)).
+- Meno offers a plugin where one is needed, too: where something says *Needs a plugin* - a structure made in 3D before chemistry is set up, say - or when a file is dropped that no added plugin reads.
 - If setting one up fails, its card says why. Press *Add* again to try again; a download that stopped goes on from where it stopped.
 
 ## Programs you install yourself {#installed}
