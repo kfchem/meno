@@ -307,9 +307,9 @@ nothing, and its card says why in one line.
 - **A program outside Meno**, connecting by the model-tool protocol, reaches
   the same tools through a plugin of its own kind, *outside entrance*.
   Without it added, nothing listens.
-  - Meno's backend listens, and only while a conversation waits with a code or holds a pair. It listens on a local socket only, never on TCP: a Unix socket in a folder of the person's own, theirs alone (mode 0700), the socket readable and writable by them alone (mode 0600); on Windows, a named pipe whose access is the person's alone (not yet built: until it is, nothing listens there, said so). Each call it takes it hands to core's tools, as a model plugin's tool calls are.
+  - Meno's backend listens, and only while a conversation waits with a code or holds a pair. It listens on a local socket only, never on TCP: a Unix socket in a folder of the person's own, theirs alone (mode 0700), the socket readable and writable by them alone (mode 0600); on Windows, a named pipe the person owns, whose access list lets in the person alone, refusing remote clients. Each call it takes it hands to core's tools, as a model plugin's tool calls are.
   - **A code, then a key.** The person asks for a code on one conversation and gives it to the session they choose: 8 signs, living 5 minutes, used once. The session's `join` with it makes a pair, that session with that conversation, and gives it a key; each later call carries the key, and is heard only on the connection that joined, against that connection's own pairs. Neither is ever put in a program's arguments or environment, nor written to disk by Meno (*The outside entrance, as built*).
-  - Most such programs start their tools as a command over standard input and output. The plugin brings a small bridge command: the program starts it, and it connects to Meno's socket.
+  - Most such programs start their tools as a command over standard input and output. The plugin brings a small bridge command: the program starts it, and it connects to Meno's socket (on Windows, its named pipe).
   - A session joined sees that conversation's frame and nothing else (or the whole page, for a conversation over the whole page). Its pair ends when the conversation is closed or deleted, or when the person ends it.
   - The card says so plainly: the session joined can drive that conversation, within its rights.
   - Each call is in the send log.
@@ -1362,7 +1362,8 @@ again".
 ### The outside entrance, as built
 
 **Where it stands.** Meno's backend (`entrance.rs`) itself listens for a
-program outside Meno, on one local socket, and only while a conversation
+program outside Meno, on one local socket (on Windows, one named pipe),
+and only while a conversation
 waits with a code or holds a pair: from the first code made until no
 code lives and no pair is left. A program's connection reaches nothing
 until it gives a live code. Nothing of it is on a screen yet: the
@@ -1378,7 +1379,10 @@ writes the tools the page gives beside it as `tools.json`: each folder
 the person's alone (mode 0700), each file written under another name,
 the person's alone (mode 0600), and renamed into place, so that a
 program started from there never finds half of one. Asked again, both
-are replaced whole. The page may not write in `entrance/`: each file
+are replaced whole. On Windows there are no modes: the folder is in
+Meno's local data folder, in the person's own profile, which the system
+makes theirs; the bridge and each folder are read without following a
+link or any other reparse point. The page may not write in `entrance/`: each file
 permission of the page's that names Meno's local data denies that
 folder, as `plugins/` is denied (`capabilities/main.json`), and the
 backend's `write_app_file` refuses it (ARCHITECTURE.md) - so a page made
@@ -1394,6 +1398,20 @@ link, another user's, open to the group or others, or - on macOS - open
 to others by an access list besides its mode. Asking where it is makes
 nothing.
 
+On Windows, a named pipe,
+`\\.\pipe\meno-entrance-<the user's security identifier>`: pipes are
+named in one space for the whole computer, so the name says whose it is.
+It is made with a security descriptor of Meno's own, never the one
+Windows gives where none is (which lets everyone read a pipe): owned by
+the person, and its access list - kept from inheriting any entry -
+refusing all access to anyone logged on across a network (`NETWORK`,
+`S-1-5-2`) and giving it to the person, to no one else
+(`O:<sid>D:P(D;;FA;;;NU)(A;;FA;;;<sid>)`). The pipe refuses remote
+clients (`PIPE_REJECT_REMOTE_CLIENTS`): that is what refuses an open
+across the network, even through the computer's own share, which the
+access list's network entry does not refuse (measured in CI). It is
+read and written as bytes. Asking where it is makes nothing.
+
 **One Meno at a time.** In the folder, `lock` and `socket`. Before it
 listens, Meno takes the lock on `lock`, without waiting; the system lets
 it go as Meno ends. Where another Meno holds it, nothing is bound, that
@@ -1408,9 +1426,27 @@ lock is still held, then the lock let go; the lock's file is kept. As
 Meno starts, a socket an ended Meno left is taken away, only where the
 folder is the person's alone and no Meno holds the lock.
 
+On Windows, the pipe is its own lock: Meno makes its first instance only
+as the first of that name (`FILE_FLAG_FIRST_PIPE_INSTANCE`). Where a pipe
+of that name is there - another Meno's, or anyone's - nothing is made,
+and the code is refused, saying the same. While Meno holds an instance -
+one waiting, or one a program is connected to - the next is made as
+another instance of its own pipe; as a program connects, the next is
+made before the one it took is handed on, so the pipe is never let go
+of in between. With no code and no pair left, listening stops; the pipe
+is gone as its last instance closes - as Meno ends too - so there is
+nothing to take away as Meno starts. Windows starts no second Meno for
+one person, except one started to show a structure in an Office
+document; the rule holds for that one too.
+
 **Who may connect.** For each connection, the system is asked which user
 runs its other end (`getpeereid` on macOS, `SO_PEERCRED` on Linux);
-another user's is closed before a line of it is read. Each connection
+another user's is closed before a line of it is read. On Windows, the
+system is asked which process is at the other end
+(`GetNamedPipeClientProcessId`), and which user that process runs as
+(its token's); another user's, or one the system does not say, is closed
+before a line of it is read. Meno does not take on the program's
+identity to learn it, which would need a line read first. Each connection
 gets a number of the backend's own, never used twice in one run and
 never read from the program. At most 8 connections joined to nothing
 wait at once, and 64 are open in all; one more is closed at once. A
@@ -1557,8 +1593,14 @@ pair it does not hold live.
 person can go round Meno, as the person can. Within Meno, a session
 reaches only the conversation it joined, within its rights.
 
-**Windows.** No named pipe yet: nothing listens, and every command says
-*A program outside Meno cannot connect on Windows yet*.
+**Windows, what is not known yet.** A program the person runs as
+administrator while Meno runs without (or the other way round) runs as
+the same user, and is taken; whether every such program can open the
+pipe is to be seen on a real machine. A pipe of Meno's name made first
+by another user - who could not then open Meno's - leaves Meno saying
+*another Meno on this computer is taking sessions*: that user can keep
+the person from taking sessions, not reach them, since the bridge checks
+the pipe is the person's before it says anything.
 
 **Tests** (`src-tauri/src/entrance.rs`, over a place in memory and a
 clock given in; on macOS and Linux with real sockets too): a code joins
@@ -1605,8 +1647,22 @@ or the lock) and one an access list opens (macOS) refused; a path too
 long refused; a program the system says is another user's closed before
 a line is read (in CI, a program run as another user indeed, where the
 runner lets it); the bridge copied the person's alone, a link in its
-place refused; and a session end to end. On Windows, that every command
-says nothing listens yet. In CI they run on Windows and on macOS.
+place refused; and a session end to end. On Windows, with real pipes:
+the pipe named with the user's security identifier, its owner and its
+access list read back as a program reads them (the person's, protected,
+`NETWORK` refused all, the person given all, nothing else), and one made
+with Windows' own descriptor read otherwise; the pipe there only while a
+code waits or a pair is; in CI, a user made for the test refused each
+way of opening it and making an instance of it, while it opens a pipe
+made with Windows' own descriptor; in CI, an open across the network
+refused, as it is by refusing remote clients alone, while Meno's access
+list alone and a pipe with neither open; a second Meno finding
+the pipe there making nothing, the first's still joined, and taking it
+once the first ends; listening begun again while a program is connected
+not taken for another Meno; a program the system says is another user's
+closed before a line is read; a session end to end; and the bridge
+copied, a link in its place or the folder's refused (where links may be
+made, as in CI). In CI they run on Windows and on macOS.
 
 ### A session outside Meno, on the page
 
