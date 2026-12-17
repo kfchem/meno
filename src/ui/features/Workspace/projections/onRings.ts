@@ -279,7 +279,7 @@ function linksOpened(was: Model, now: Model, ids: ReadonlySet<number>, flipped: 
   const labels = [...index.keys()].map((id) => {
     const a = atom.get(id)!;
     const el = readAs(a);
-    return { el, hs: isName(el) ? 0 : implicitHydrogens(el, orders.get(id) ?? 0, a.charge ?? 0, a.radical) };
+    return { el, hs: isName(el) ? 0 : implicitHydrogens(readAs(a), orders.get(id) ?? 0, a.charge ?? 0, a.radical) };
   });
   const faults = () =>
     chairFaults({
