@@ -521,6 +521,16 @@ tab's drag (*A thing let go with its middle on the card is eased off it*,
 above). The move and the settle are one step of undo. A thing moved in
 with it, selected, is moved in by the person.
 
+A long press on the card (docs/EDITOR-2D.md, *What a long press takes*;
+`conversation/cardPress`, utils/holdPress) takes the conversation with
+what lies inside its frame - what it sees (`inScope`): its structures,
+molecules in 3D, pictures, texts' sheets, PDFs, arrows with all their
+words, "+" signs, words, sets and steps - or, all of that selected
+already, keeps the selection; a drag from there moves the selection, as
+one step, and so carries what it sees with it. Shapes, ink, catalytic
+cycles and slides inside, which it does not see, are not taken. Its tab
+holds no such press: it drags the frame alone, as above.
+
 Delete takes the conversations selected with the rest, in the same step,
 but not one whose turn is running: it stays, and stays selected, as its
 own Delete is refused then. Cut, copy, a copy dragged and paste never

@@ -307,6 +307,7 @@ export default function PushArrows2D() {
       drag: bend,
       holdsView: true,
       movesSelected: false,
+      held: { kind: "push", id },
     });
   };
   const lastPress = useRef<{ id: number; t: number } | null>(null);

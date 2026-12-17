@@ -243,7 +243,10 @@ Taken on 2026-10-03:
     a rectangle round it.
   - **Held still, a press selects the molecule** (a long press, as in 2D), the
     selection's outline spreading out from the atom pressed on as it is
-    held; a drag from there moves it. A molecule selected moves when
+    held; a drag from there moves it. It alone, what else was selected
+    let go - or, it selected already, the selection kept; none with Shift
+    or Alt (Option) held, and with Ctrl (⌘) it is added (docs/EDITOR-2D.md,
+    *What a long press takes*). A molecule selected moves when
     dragged, with all that is selected; one not selected turns. (Agreed
     on 2026-10-03, in place of a rim outside the outline that moved it:
     the maintainer expected to select and drag by reflex.)
