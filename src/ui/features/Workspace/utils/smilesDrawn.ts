@@ -1,10 +1,11 @@
 import { readSmiles } from "../../../../lib/chem/smiles";
 import { valenceCounts } from "../../../../lib/chem/perception/hydrogens";
-import { layout2D } from "../../../../lib/layout/engine";
+import { layout2D, type Layout2D } from "../../../../lib/layout/engine";
 import { smilesInput } from "../../../../lib/layout/smilesInput";
 import { emptyWorkspaceDocument, relayout } from "../document";
 import type { Model } from "../store/types";
 import { relayoutFrom } from "../chem/engineLayout";
+import { layOut } from "../chem/layOut";
 
 /**
  * A SMILES drawn as Meno's engine draws it, as a drawing on the page: its
@@ -26,6 +27,22 @@ import { relayoutFrom } from "../chem/engineLayout";
  * MOL file's RAD gives them; more, none ([C]).
  */
 export function drawnFromSmiles(smiles: string, sugars: "flat" | "chairs" = "flat", typed = false): Model {
+  const { model, laid, job } = toLay(smiles, sugars, typed);
+  return drawnAs(model, job, layout2D(laid));
+}
+
+/**
+ * `drawnFromSmiles`, laid out off the thread the page runs on (chem/layOut `layOut`, the engine's worker): the same drawing, the page
+ * not held while a large structure is laid out - as a SMILES typed, pasted or made by a step, and a name's found SMILES, are drawn.
+ * Refused as `drawnFromSmiles` throws, where the engine cannot lay it out.
+ */
+export async function drawnFromSmilesOff(smiles: string, sugars: "flat" | "chairs" = "flat", typed = false): Promise<Model> {
+  const { model, laid, job } = toLay(smiles, sugars, typed);
+  return drawnAs(model, job, await layOut(laid));
+}
+
+/** What `drawnFromSmiles` lays out: its model, the engine's input and the job that reads the engine's answer back onto the model. */
+function toLay(smiles: string, sugars: "flat" | "chairs", typed: boolean) {
   const s = readSmiles(smiles);
   const input = smilesInput(smiles);
   // (the H's the page counts on each atom of the drawing, as it counts them on any drawing - the core's one count over its bonds, a P's
@@ -55,6 +72,11 @@ export function drawnFromSmiles(smiles: string, sugars: "flat" | "chairs" = "fla
   // (a metal its mark gives the arrangement of is not marked as one nobody gave: chem/engineLayout `relayoutFrom`)
   const arranged = new Set((s.arrangements ?? []).map((x) => x.metal + 1));
   const job = { input: laid, ids: model.atoms.map((a) => a.id), folded: new Map<number, number[]>(), ...(arranged.size ? { arranged } : {}) };
-  const change = relayoutFrom(model, model, job, layout2D(laid));
+  return { model, laid, job };
+}
+
+/** `model` laid out as the engine laid it out (`laidOut`), read back through `job` (chem/engineLayout `relayoutFrom`). */
+function drawnAs(model: Model, job: ReturnType<typeof toLay>["job"], laidOut: Layout2D): Model {
+  const change = relayoutFrom(model, model, job, laidOut);
   return relayout({ ...emptyWorkspaceDocument(), model, nextId: 2000 }, change).model;
 }

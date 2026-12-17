@@ -21,14 +21,19 @@ const laidOut = vi.fn(async (...a: unknown[]) => {
   return a[0];
 });
 vi.mock("./cleanUp", async (original) => ({ ...((await original()) as object), laidOut: (...a: unknown[]) => laidOut(...a) }));
-const engine = { fails: false };
+const engine = { fails: false, onThread: 0 };
 vi.mock("../utils/smilesDrawn", async (original) => {
   const real = (await original()) as typeof import("../utils/smilesDrawn");
   return {
     ...real,
     drawnFromSmiles: (...a: Parameters<typeof real.drawnFromSmiles>) => {
+      engine.onThread++;
       if (engine.fails) throw new Error("the engine could not lay it out");
       return real.drawnFromSmiles(...a);
+    },
+    drawnFromSmilesOff: async (...a: Parameters<typeof real.drawnFromSmilesOff>) => {
+      if (engine.fails) throw new Error("the engine could not lay it out");
+      return real.drawnFromSmilesOff(...a);
     },
   };
 });
@@ -161,16 +166,24 @@ describe("a SMILES Meno reads but its engine cannot lay out", () => {
     await structureFromSmiles("CCO");
     expect(request).not.toHaveBeenCalled();
   });
+
+  it("is first laid out off the page's thread, as a name's found SMILES is (utils/smilesDrawn `drawnFromSmilesOff`)", async () => {
+    const { structureFromSmiles, smilesBlock } = await import("./fromSmiles");
+    engine.onThread = 0;
+    await structureFromSmiles("CC(=O)Oc1ccccc1C(=O)O");
+    await smilesBlock("CCO");
+    expect(engine.onThread).toBe(0);
+  });
 });
 
 describe("a SMILES given alone, as the MOL block of Meno's drawing of it (smilesBlock)", () => {
   it("is the block of its atoms, text after a space ignored; none where it is not read or not laid out", async () => {
     const { smilesBlock } = await import("./fromSmiles");
-    const block = smilesBlock("CCO ethanol")!;
+    const block = (await smilesBlock("CCO ethanol"))!;
     expect(block).toContain("M  V30 COUNTS 3 2 ");
-    expect(smilesBlock("CC(C")).toBeNull();
+    expect(await smilesBlock("CC(C")).toBeNull();
     engine.fails = true;
-    expect(smilesBlock("CCO")).toBeNull();
+    expect(await smilesBlock("CCO")).toBeNull();
     expect(request).not.toHaveBeenCalled();
   });
 });

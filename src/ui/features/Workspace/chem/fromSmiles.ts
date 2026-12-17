@@ -16,7 +16,7 @@ import { identityInputOf } from "./identityOf";
 import { openStereo } from "./openStereo";
 import type { DrawingStyle } from "../../../../lib/chem/style";
 import { identityText } from "../../../../lib/chem/identity";
-import { drawnFromSmiles } from "../utils/smilesDrawn";
+import { drawnFromSmilesOff } from "../utils/smilesDrawn";
 import { blockOf } from "./make3d";
 
 /** What follows a space in a SMILES's text: refused, as in a field a person types in, or ignored, as a SMILES pasted, listed or sent with a name after it is (SO-Q4). */
@@ -40,7 +40,7 @@ export async function structureFromSmiles(text: string, style?: DrawingStyle, af
   // (what it leaves open - read from the drawing itself, its block's atoms the drawing's own in order: none said where that is not
   //  read in time, the structure coming all the same)
   const block = blockOf(withoutStereoOpen(drawn));
-  const open = await withinTime(openStereo(null, [block.molblock]).then((o) => o.left), STEREO_ASK_MS).catch(() => null);
+  const open = await withinTime(openStereo(null, [block.molblock], undefined, undefined, undefined, STEREO_ASK_MS).then((o) => o.left), STEREO_ASK_MS).catch(() => null);
   const index = new Map(drawn.atoms.map((a, i) => [a.id, i]));
   const stereoOpen = stereoOpenOf(open && { ...open, atoms: open.atoms.flatMap((i) => (index.has(block.atoms[i]) ? [index.get(block.atoms[i])!] : [])) });
   return stereoOpen ? { ...drawn, stereoOpen } : drawn;
@@ -61,7 +61,7 @@ function smilesOf(text: string): string {
 
 /**
  * A SMILES drawn as `structureFromSmiles` draws it, without the stereo it leaves open: read by Meno's reader - refused in its words,
- * with where (`SmilesNotRead`) - and drawn by Meno's engine (utils/smilesDrawn `drawnFromSmiles`), then placed through the one door
+ * with where (`SmilesNotRead`) - and drawn by Meno's engine off the page's thread (utils/smilesDrawn `drawnFromSmilesOff`), then placed through the one door
  * (`ownSmilesPlaced`); what its marks state that the drawing does not show said in a sentence each (`unshown`: a trigonal bipyramid's
  * arrangement, an octahedron's hand). Should Meno's engine not lay it out, the plugin that reads SMILES draws it as it came - only
  * where that plugin is at hand already, nothing set up or asked for it (`asItCame`); with none, it fails, "It could not be laid out."
@@ -78,7 +78,7 @@ export async function smilesDrawing(text: string, style?: DrawingStyle, after: A
   const said = <M extends Model>(m: M): M & { unshown?: string[] } => (unshown.length ? { ...m, unshown } : m);
   let own: Model;
   try {
-    own = drawnFromSmiles(smiles, "flat", true);
+    own = await drawnFromSmilesOff(smiles, "flat", true);
   } catch (e) {
     return said(await asItCame(smiles, style, e));
   }
@@ -91,13 +91,13 @@ export async function smilesDrawing(text: string, style?: DrawingStyle, after: A
 
 /**
  * A SMILES given alone - a compound found by its name whose service gave only that - as the MOL block of Meno's own drawing of it
- * (utils/smilesDrawn `drawnFromSmiles`: read by Meno's reader, text after a space ignored, laid out by its engine), for what is worked
+ * (utils/smilesDrawn `drawnFromSmilesOff`: read by Meno's reader, text after a space ignored, laid out by its engine), for what is worked
  * out of it (chem/foundWorkedOut); none where Meno does not read it or cannot lay it out. No plugin is asked.
  */
-export function smilesBlock(text: string): string | null {
+export async function smilesBlock(text: string): Promise<string | null> {
   try {
     readSmiles(text, { after: "ignore" });
-    return blockOf(drawnFromSmiles(smilesOf(text))).molblock;
+    return blockOf(await drawnFromSmilesOff(smilesOf(text))).molblock;
   } catch {
     return null;
   }
@@ -133,12 +133,12 @@ async function asItCame(smiles: string, style: DrawingStyle | undefined, failed:
  * waited for. Nothing is set up or asked for it.
  */
 export async function structureFromMolblock(molblock: string, style?: DrawingStyle): Promise<Model & { stereoOpen?: StereoOpen; asCame?: string; notShown?: NotShown }> {
-  const [open, drawn] = await Promise.all([withinTime(openStereo(null, [molblock]).then((o) => o.left), STEREO_ASK_MS).catch(() => null), drawingOf(molblock, style)]);
+  const [open, drawn] = await Promise.all([withinTime(openStereo(null, [molblock], undefined, undefined, undefined, STEREO_ASK_MS).then((o) => o.left), STEREO_ASK_MS).catch(() => null), drawingOf(molblock, style)]);
   const stereoOpen = stereoOpenOf(open);
   return stereoOpen ? { ...drawn, stereoOpen } : drawn;
 }
 
-/** How long the stereo a SMILES leaves open is waited for, in ms: no longer than a paste should wait for what it says. */
+/** How long the stereo a SMILES leaves open is waited for, in ms: no longer than a paste should wait for what it says - and worked out no longer either. */
 export const STEREO_ASK_MS = 3000;
 
 /** `p`, or a refusal once `ms` have gone by first. */
