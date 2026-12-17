@@ -23,6 +23,13 @@ import {
   UNDER_MOST,
 } from "../../../../lib/pdf/layout";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
+import { IS_MAC } from "../../../../lib/doc/shortcuts";
+import { styleOf } from "../../../../lib/chem/style";
+import { selectedOf } from "./slices/selectionSlice";
+import { besidesBoxes, selectedBox } from "../utils/extent";
+import { partTaken } from "../utils/partTaken";
+import { selecting } from "../conversation/oneThing";
+import { selectionCount } from "../utils/menuScope";
 
 const SHA = "a".repeat(64);
 const SHA2 = "b".repeat(64);
@@ -352,6 +359,157 @@ describe("PDFs selected with the rest", () => {
     expect(state().texts).toHaveLength(2);
     expect(state().texts[1]).toMatchObject({ name: "notes.md", text: "# Hi", reading: false, icon: true });
     expect([...state().selTexts]).toEqual([state().texts[1].id]);
+  });
+});
+
+describe("a page of a PDF spread, selected alone", () => {
+  /** A PDF of three A4 pages spread, at full size, its first page's top left at the origin's stack place. */
+  function spread() {
+    const e = editor();
+    e.state().addPdfs([{ name: "paper.pdf", sha256: SHA, pages: [A4, A4, A4] }], { x: 0, y: 0 });
+    e.state().spreadPdf(1, true);
+    return e;
+  }
+  /** The selection dragged by the screen's (dx, dy), a pixel a tenth of a unit of the page, with these keys held. */
+  function dragBy(state: ReturnType<typeof editor>["state"], dx: number, dy: number, keys: { metaKey?: boolean; altKey?: boolean } = {}) {
+    const listeners = new Map<string, (e: { clientX: number; clientY: number; pointerId: number; metaKey: boolean; altKey: boolean; ctrlKey: boolean; shiftKey: boolean }) => void>();
+    const win = globalThis as unknown as { window?: unknown };
+    const had = win.window;
+    win.window = {
+      addEventListener: (k: string, f: never) => listeners.set(k, f),
+      removeEventListener: () => {},
+      requestAnimationFrame: () => 1,
+      cancelAnimationFrame: () => {},
+    };
+    const e = { pointerId: 1, metaKey: false, altKey: false, ctrlKey: false, shiftKey: false, ...keys };
+    try {
+      dragSelection({ getState: state } as never, (x, y) => ({ x: x / 10, y: y / 10 }), { x: 0, y: 0 }, () => {});
+      listeners.get("pointermove")!({ ...e, clientX: dx, clientY: dy });
+      listeners.get("pointerup")!({ ...e, clientX: dx, clientY: dy });
+    } finally {
+      win.window = had;
+    }
+  }
+
+  it("is selected by its PDF and number only where the PDF lies spread at full size, and a page it has; selected again, nothing changes", () => {
+    const { state } = editor();
+    state().addPdfs([{ name: "paper.pdf", sha256: SHA, pages: [A4, A4, A4] }], { x: 0, y: 0 });
+    // (an icon, and stacked at full size: no page alone)
+    state().selectPdfPage(1, 1);
+    expect(state().selPdfPage).toBeNull();
+    state().iconPdf(1, false);
+    state().selectPdfPage(1, 1);
+    expect(state().selPdfPage).toBeNull();
+    state().spreadPdf(1, true);
+    // (no page it has, no such PDF)
+    for (const [id, page] of [[1, 3], [1, -1], [1, 0.5], [2, 0]]) state().selectPdfPage(id, page);
+    expect(state().selPdfPage).toBeNull();
+    state().selectPdfPage(1, 1);
+    expect(state().selPdfPage).toEqual({ id: 1, page: 1 });
+    expect(selectedOf(state()).any).toBe(true);
+    // (a click on it again: the same state, nothing done)
+    const was = state();
+    state().selectPdfPage(1, 1);
+    expect(state()).toBe(was);
+    // (another page of it: that one alone)
+    state().selectPdfPage(1, 2);
+    expect(state().selPdfPage).toEqual({ id: 1, page: 2 });
+  });
+
+  it("lets the PDFs and all else selected go, and is let go by them, by Esc's clearing, and as its PDF is gathered or made an icon", () => {
+    const { doc, state } = spread();
+    state().addPdfs([{ name: "si.pdf", sha256: SHA2, pages: [A4] }], { x: 500, y: 0 });
+    state().selectPdfs([1, 2]);
+    state().selectPdfPage(1, 0);
+    expect(state().selPdfs.size).toBe(0);
+    state().selectPdfs([2]);
+    expect(state().selPdfPage).toBeNull();
+    state().selectPdfPage(1, 0);
+    state().setPdfSel({ id: 1, anchor: { page: 0, at: 0 }, focus: { page: 0, at: 3 } });
+    expect(state().selPdfPage).toBeNull();
+    state().selectPdfPage(1, 0);
+    expect(state().pdfSel).toBeNull();
+    state().clearSel();
+    expect(state().selPdfPage).toBeNull();
+    // (gathered: let go - and not taken up again by the undo)
+    state().selectPdfPage(1, 0);
+    state().spreadPdf(1, false);
+    expect(state().selPdfPage).toBeNull();
+    doc.undo();
+    expect(state().selPdfPage).toBeNull();
+    state().selectPdfPage(1, 0);
+    state().iconPdf(1, true);
+    expect(state().selPdfPage).toBeNull();
+  });
+
+  it("dragged, goes alone to a place of its own, lined up with the pages beside it - the PDF and its other pages where they were - as one step", () => {
+    const { doc, state } = spread();
+    const rows = spreadSheets(state().pdfs[0]);
+    state().selectPdfPage(1, 1);
+    const depth = doc.history().undoDepth;
+    // (40 to the right and 0.3 up, measured: lined up, its top with the row's - 0.3 is within the guides' 6 pixels, 0.6)
+    dragBy(state, 400, -3);
+    const [p] = state().pdfs;
+    expect({ x: p.x, y: p.y }).toEqual({ x: 0, y: 0 });
+    expect(spreadSheets(p)[1].x).toBeCloseTo(rows[1].x + 40, 9);
+    expect(spreadSheets(p)[1].y).toBeCloseTo(rows[1].y, 9);
+    expect(spreadSheets(p)[0]).toEqual(rows[0]);
+    expect(spreadSheets(p)[2]).toEqual(rows[2]);
+    expect(p.placed?.map((q) => q.page)).toEqual([1]);
+    expect(doc.history().undoDepth).toBe(depth + 1);
+    // (still selected, alone)
+    expect(state().selPdfPage).toEqual({ id: 1, page: 1 });
+    // (the guides held off - ⌘, Alt elsewhere: as far as the pointer went)
+    dragBy(state, 0, -3, IS_MAC ? { metaKey: true } : { altKey: true });
+    expect(spreadSheets(state().pdfs[0])[1].y).toBeCloseTo(rows[1].y - 0.3, 9);
+    doc.undo();
+    doc.undo();
+    expect(state().pdfs[0].placed).toBeUndefined();
+  });
+
+  it("is measured alone for the guides: its own sheet, lined up with the PDF's other pages each", () => {
+    const { state } = spread();
+    const rows = spreadSheets(state().pdfs[0]);
+    state().selectPdfPage(1, 2);
+    const box = selectedBox(state(), styleOf(state().docStyle));
+    expect(box).toEqual({ x0: rows[2].x - rows[2].w / 2, y0: rows[2].y - rows[2].h / 2, x1: rows[2].x + rows[2].w / 2, y1: rows[2].y + rows[2].h / 2 });
+    const besides = besidesBoxes(state(), styleOf(state().docStyle));
+    const sheet = (s: (typeof rows)[number]) => ({ x0: s.x - s.w / 2, y0: s.y - s.h / 2, x1: s.x + s.w / 2, y1: s.y + s.h / 2 });
+    expect(besides).toEqual([sheet(rows[0]), sheet(rows[1])]);
+  });
+
+  it("deleted, goes back to its row - nothing taken away - as one step; in its row already, nothing is done", () => {
+    const { doc, state } = spread();
+    state().placePdfPage(1, 1, 300, -50);
+    state().placePdfPage(1, 2, 400, -50);
+    state().selectPdfPage(1, 1);
+    const depth = doc.history().undoDepth;
+    state().deleteSelection();
+    expect(state().pdfs).toHaveLength(1);
+    expect(state().pdfs[0].placed).toEqual([{ page: 2, x: 400, y: -50 }]);
+    expect(doc.history().undoDepth).toBe(depth + 1);
+    state().deleteSelection();
+    expect(doc.history().undoDepth).toBe(depth + 1);
+    state().selectPdfPage(1, 2);
+    state().deleteSelection();
+    expect(state().pdfs[0].placed).toBeUndefined();
+    doc.undo();
+    expect(state().pdfs[0].placed).toEqual([{ page: 2, x: 400, y: -50 }]);
+  });
+
+  it("is copied and cut as its PDF, and the menu says one PDF", () => {
+    const { state } = spread();
+    state().selectPdfPage(1, 0);
+    expect(partTaken(state())?.part.pdfs?.map((p) => p.id)).toEqual([1]);
+    expect(selectionCount(state())).toBe("1 PDF");
+  });
+
+  it("is let go where the page's own selection is set aside for what a conversation looks at: its PDF not taken", () => {
+    const { state } = spread();
+    state().selectPdfPage(1, 0);
+    const looked = selecting(state(), {});
+    expect(looked.selPdfPage).toBeNull();
+    expect(partTaken(looked)).toBeNull();
   });
 });
 

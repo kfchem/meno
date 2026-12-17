@@ -7,6 +7,7 @@ How to put a paper on the page, read it beside your work, take its structures ou
 - Drop a PDF on Meno's window: it is put down where you drop it, as an icon with its name under it. Several can be dropped at once.
 - Or press and hold the *Save* button at the top right of the window, or right-click it, and choose *Open…* (⌘O on a Mac, Ctrl+O on Windows).
 - Right-click the PDF and choose *Show full size* to see its pages as a stack on the page; *Minimize to an icon* makes it an icon again.
+- On a PDF shown full size, a drag moves the view, as on empty space. To move the PDF, press and hold anywhere on it until it is taken up - the whole PDF - and drag it. A click selects it.
 - *Delete PDF*, on the same menu, or the Delete key with the pointer over it, takes it off the page.
 
 ## Turning pages {#pages}
@@ -14,6 +15,7 @@ How to put a paper on the page, read it beside your work, take its structures ou
 - With the pointer over a PDF shown full size, ← and → (or Page Up and Page Down) turn its pages. As the pointer rests on the top page its corners fold: click the right one for the next page, the left one for the page before.
 - *Previous page* and *Next page* are on its right-click menu too.
 - *Spread pages* lays its pages out side by side, and *Gather pages* stacks them again. Pages dragged to places of their own go back into rows with *Put pages in rows*.
+- With its pages spread, click a page to select it alone. Drag it, or press the arrow keys, to move it to a place of its own; it lines up with the other pages and with what is near it. Delete puts it back in its row. Click the PDF's name to select the whole PDF.
 
 ## Reading {#reading}
 
@@ -39,6 +41,7 @@ Structures drawn in a PDF with lines and letters, as journals draw them, are rea
 - In the reading column, point at a structure: it lights up. Drag it onto the page, and it is put down there as a structure to edit like any you draw.
 - Or click structures to choose them (⌘ or Shift and a click for more), right-click, and choose *Put structures on the page* to put them beside the PDF, or *Copy structures*.
 - Select words in the column and drag them onto the page: they become text there, and *Show in the PDF*, on the text's right-click menu, goes back to where they came from. To copy them instead, press ⌘C (Ctrl+C on Windows), or right-click and choose *Copy words*.
+- On a PDF shown full size on the page, hold ⌘ (Alt on Windows) before you press, then drag across its words to select them. While the key is held, the pointer is the text cursor over words.
 
 A structure read from a figure says where it came from as the pointer rests on it. While Meno is unsure of some of it, a note stands beside it, "Read from a figure: check it", with how many parts are unsure. Compare it with the figure; when it is right, right-click one of its atoms or bonds, or the note, and choose *Checked against the figure*.
 
@@ -56,7 +59,7 @@ The card comes in the reading column, and on a PDF shown full size on the page o
 
 ## Figures as pictures {#figures}
 
-- In the reading column, drag across a figure, or where there are no words, to draw a box; a click in a figure takes the whole figure. On a PDF shown full size on the page, zoom in, then press and hold and drag.
+- In the reading column, drag across a figure, or where there are no words, to draw a box; a click in a figure takes the whole figure. On a PDF shown full size on the page, hold ⌘ (Alt on Windows) before you press, then drag across a figure or where there are no words; while the key is held, the pointer is a cross there.
 - Drag the box onto the page for a picture of it, or right-click it for *Copy picture*, *Put picture on the page* and *Read as structure*.
 - *Read as structure* puts the structure in the box beside the PDF. Meno reads it itself, whether the figure is drawn with lines or is a picture - a scan, or a figure saved as an image. A picture on the page has *Read as structure* on its right-click menu too.
 - Where Meno reads nothing, it says why. If a plugin that reads structures from pictures has been added ([Plugins](plugins#roles)), *Read with* and the plugin's name is offered then, and the plugin reads the picture only when that is chosen.

@@ -1204,7 +1204,7 @@ function WorkspaceContent({
             menuOpen: !!menu || document.querySelector('[role="menu"]') != null,
             presenting: !!st.presenting,
             pdfUnderPointer: st.hoveredPdf != null,
-            pdfSelected: st.hoveredPdf != null && st.selPdfs.has(st.hoveredPdf),
+            pdfSelected: st.hoveredPdf != null && (st.selPdfs.has(st.hoveredPdf) || st.selPdfPage?.id === st.hoveredPdf),
           })
         : null;
       if (talk && st.slides.length && !busy && !st.presenting) {
@@ -2844,7 +2844,7 @@ function WorkspaceContent({
                 "atom" in of
                   ? drawnStructureBox(now.model, fragmentOf(now.model, of.atom), now.docStyle)
                   : selectedBox(
-                      { ...now, sel: { atoms: none, bonds: none }, sel3d: new Set([of.molecule]), selCaptions: none, selArrows: none, selPluses: none, selPictures: none, selPdfs: none, selTexts: none, selSlides: none, selShapes: none, selInks: none, captions: [], arrows: [], pluses: [] },
+                      { ...now, sel: { atoms: none, bonds: none }, sel3d: new Set([of.molecule]), selCaptions: none, selArrows: none, selPluses: none, selPictures: none, selPdfs: none, selPdfPage: null, selTexts: none, selSlides: none, selShapes: none, selInks: none, captions: [], arrows: [], pluses: [] },
                       style,
                       (cam as { zoom?: number } | null)?.zoom ?? 1,
                       cam ? eyeOf(cam)?.z : undefined,

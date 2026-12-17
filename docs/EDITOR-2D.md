@@ -852,7 +852,8 @@ press of the pointer or leaving the window ends it). What moves is shown at
 once, as under a drag, with no easing (`movedByKeys` beside `buttonHeld`). The
 keys stay with their owners: a text field or an editor, an open list or menu,
 the presenter, a PDF under the pointer and not selected for Left and Right
-(its pages; a PDF selected is moved by them, the pointer over it or not), a
+(its pages; a PDF selected, or a page of it spread, is moved by them, the
+pointer over it or not), a
 conversation card's Alt-arrows and Alt+Left for back, any key with Ctrl, ⌘ or
 Alt, and a key some other part of the page has already taken. With nothing
 selected they do what they did.
@@ -960,7 +961,10 @@ held with Ctrl (⌘) is added to the selection, as a click with it adds it. The 
 arrow are in the selection only by this explicit hold, and then selected
 themselves: the arrow selected alone afterwards - by a click - and
 deleted, cut or dragged, leaves them (*An arrow and the words over it are
-two things*). A conversation's tab and a PDF are not held this way.
+two things*). A conversation's tab is not held this way. A PDF is held
+by its own press, with nothing belonging to it: held still, it is taken
+whole, wherever it is held - or the selection kept, it in it already - and
+a page of its spread is selected alone by a click (docs/PDF.md).
 
 A double-click and a drag that starts on an atom draws one bond out of it.
 

@@ -2287,6 +2287,8 @@ export function removePlus(doc: WorkspaceDocument, id: number): WorkspaceDocumen
 export type MarkPlaces = {
   pictures?: { id: number; x: number; y: number; turn?: number }[];
   pdfs?: { id: number; x: number; y: number }[];
+  /** A page of a PDF spread moved alone, selected (docs/PDF.md, *Pages placed one by one*): where its middle now is, in a place of its own. */
+  pdfPages?: { id: number; page: number; x: number; y: number }[];
   texts?: { id: number; x: number; y: number }[];
   /** Arrows moved with the rest: where each one's middle now is - and, carried round or turned over with it, which way it points and its corners. */
   arrows?: { id: number; x: number; y: number; angle?: number; corners?: readonly { along: number; across: number }[] }[];
@@ -2331,6 +2333,10 @@ export function placeMarks(doc: WorkspaceDocument, places?: MarkPlaces): Workspa
     const at = new Map(places.pdfs.map((p) => [p.id, p]));
     const placed = { ...doc, pdfs: (doc.pdfs ?? []).map((p) => (at.has(p.id) ? { ...p, x: at.get(p.id)!.x, y: at.get(p.id)!.y } : p)) };
     return placeMarks(placed, { ...places, pdfs: [] });
+  }
+  if (places?.pdfPages?.length) {
+    const placed = places.pdfPages.reduce((d, q) => placePdfPage(d, q.id, q.page, q.x, q.y), doc);
+    return placeMarks(placed, { ...places, pdfPages: [] });
   }
   if (places?.inks?.length) {
     const at = new Map(places.inks.map((p) => [p.id, p.strokes]));
@@ -2636,6 +2642,21 @@ export function placePdfPage(doc: WorkspaceDocument, id: number, page: number, x
   const last = was[was.length - 1];
   if (last && last.page === page && last.x === at.x && last.y === at.y) return doc;
   const next: PdfItem = { ...pdf, placed: [...was.filter((q) => q.page !== page), at] };
+  return { ...doc, pdfs: doc.pdfs!.map((p) => (p.id === id ? next : p)) };
+}
+
+/**
+ * `doc` with a page of a PDF spread put back in its row, where Meno lays it,
+ * from a place of its own (Delete on it selected - docs/PDF.md, *Pages placed
+ * one by one*; nothing is taken away): unchanged where it lies there already,
+ * or there is no such PDF or page.
+ */
+export function unplacePdfPage(doc: WorkspaceDocument, id: number, page: number): WorkspaceDocument {
+  const pdf = doc.pdfs?.find((p) => p.id === id);
+  if (!pdf?.placed?.some((q) => q.page === page)) return doc;
+  const rest = pdf.placed.filter((q) => q.page !== page);
+  const next: PdfItem = { ...pdf, placed: rest };
+  if (!rest.length) delete next.placed;
   return { ...doc, pdfs: doc.pdfs!.map((p) => (p.id === id ? next : p)) };
 }
 
