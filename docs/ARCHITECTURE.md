@@ -749,7 +749,11 @@ What is left before the editor counts as finished, and in what order, is in
   out in place; the minute is counted from its last answer, so structures
   asked together wait behind each other. Enumerate and Substituents, for each product
   they make, and the constitution keys a step's grouping uses, still work
-  theirs out on the drawing thread.
+  theirs out on the drawing thread. Which of a pasted structure's open
+  places decide - the stereo a SMILES leaves open, many identities for a
+  large structure - is worked out in a worker of its own
+  (`chem/decidingWorker.ts`, asked through `chem/decidingOff.ts`) within
+  the 3 s a paste waits for it, and given up there past them.
 - **Frame loop**: the canvas runs `frameloop="demand"` at a fixed `CANVAS_DPR`
   (2x). React commits (store changes) request a frame automatically; anything
   that animates or mutates the scene imperatively must call `invalidate()`

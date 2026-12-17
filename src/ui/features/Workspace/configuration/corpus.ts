@@ -105,7 +105,7 @@ export const CORPUS: readonly CorpusEntry[] = [
   { name: "meso-tartaric acid", smiles: "O[C@H]([C@H](O)C(=O)O)C(=O)O", kind: "centre", labels: ["R", "S"] },
   { name: "(2R,3s,4S)-2,3,4-trihydroxypentanedioic acid, a meso form", smiles: "OC(=O)[C@H](O)[C@@H](O)[C@H](O)C(=O)O", kind: "centre", labels: ["R", "S", "s"] },
   { name: "(2R,3r,4S)-2,3,4-trihydroxypentanedioic acid, the other meso form", smiles: "OC(=O)[C@H](O)[C@H](O)[C@H](O)C(=O)O", kind: "centre", labels: ["R", "S", "r"] },
-  { name: "(2R,4R)-2,3,4-trihydroxypentanedioic acid, the chiral form, its C3 drawn (it sets nothing)", smiles: "OC(=O)[C@H](O)[C@H](O)[C@@H](O)C(=O)O", kind: "centre", labels: ["R", "R"] },
+  { name: "(2R,4R)-2,3,4-trihydroxypentanedioic acid, the chiral form, its C3 marked but drawn with no wedge (its two arms alike, it sets nothing)", smiles: "OC(=O)[C@H](O)[C@H](O)[C@@H](O)C(=O)O", kind: "centre", labels: ["R", "R"] },
   // double bonds
   { name: "(E)-but-2-ene", smiles: "C/C=C/C", kind: "double bond", labels: ["E"] },
   { name: "(Z)-but-2-ene", smiles: "C/C=C\\C", kind: "double bond", labels: ["Z"] },

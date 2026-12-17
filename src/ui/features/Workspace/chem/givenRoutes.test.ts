@@ -8,9 +8,10 @@ import { identityOfDrawn } from "./identityOf";
 import { configurationOf, molblockOf, polygon } from "./testdata/givenPictures";
 
 /**
- * Every route that lays out a plugin's drawing passes the configuration the plugin sent beside it (backlog 106 B): a typed SMILES, a
- * formula drawn of a molecule in 3D, a step's stereoisomers and a step's structures made as SMILES. The plugin stood in for: a ring-36
- * lactone's polygon, whose centre its picture cannot state, and the field naming it.
+ * Every route that lays out a plugin's drawing passes the configuration the plugin sent beside it (backlog 106 B): a formula drawn of a
+ * molecule in 3D and a step's stereoisomers. The plugin stood in for: a ring-36 lactone's polygon, whose centre its picture cannot state,
+ * and the field naming it. A typed SMILES and a step's structures made as SMILES are read and drawn by Meno itself: their centres stated
+ * as the SMILES writes them, no plugin asked.
  */
 
 const LACTONE = "C[C@@H]1CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC(=O)O1";
@@ -27,17 +28,14 @@ let smilesPlugin: ChemClient;
 vi.mock("../../../../lib/roles/worker", async (actual) => ({ ...(await actual<typeof import("../../../../lib/roles/worker")>()), chemWorker: async () => smilesPlugin }));
 
 describe("a typed SMILES (structureFromSmiles)", () => {
-  it("is laid out from the field: the ring-36 lactone and its mirror image each its own SMILES - and as it came without the field", async () => {
+  it("is read and drawn by Meno itself, no plugin asked: the ring-36 lactone and its mirror image each its own SMILES", async () => {
     const { structureFromSmiles } = await import("./fromSmiles");
+    smilesPlugin = plugin("none", () => null);
     for (const smiles of [LACTONE, MIRROR]) {
-      smilesPlugin = plugin("from_smiles", () => ({ molblock: BLOCK, configuration: configurationOf(smiles) }));
       const drawn = await structureFromSmiles(smiles, MENO);
       expect(drawn.asCame, smiles).toBeUndefined();
       expect(identityOfDrawn(drawn).text, smiles).toBe(own(smiles));
     }
-    smilesPlugin = plugin("from_smiles", () => ({ molblock: BLOCK }));
-    const without = await structureFromSmiles(LACTONE, MENO);
-    expect(identityOfDrawn(without).text).not.toBe(own(LACTONE));
   }, 60000);
 });
 
@@ -62,10 +60,11 @@ describe("a step's structures", () => {
     expect(drawn.map((d) => identityOfDrawn(d).text)).toEqual([own(LACTONE), own(MIRROR)]);
   }, 60000);
 
-  it("made as SMILES (smilesMadeDrawn): laid out from what the plugin read beside its block", async () => {
+  it("made as SMILES (smilesMadeDrawn): read and drawn by Meno itself, as a SMILES pasted is", async () => {
     const { smilesMadeDrawn } = await import("./fromSmiles");
+    smilesPlugin = plugin("none", () => null);
     for (const smiles of [LACTONE, MIRROR]) {
-      const drawn = await smilesMadeDrawn(smiles, { molblock: BLOCK, configuration: configurationOf(smiles) }, MENO);
+      const drawn = await smilesMadeDrawn(smiles, MENO);
       expect(identityOfDrawn(drawn).text, smiles).toBe(own(smiles));
     }
   }, 60000);

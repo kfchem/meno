@@ -1084,7 +1084,7 @@ function readStereo(given: unknown, atoms: number, bonds: number): Carried3D["st
 
 /**
  * Whether plain text could be a SMILES: one word of the characters one is
- * written in. The plugin that reads SMILES has the last word on it.
+ * written in. Meno's own reader has the last word on it (lib/chem/smiles).
  */
 export function looksLikeSmiles(text: string): boolean {
   const t = text.trim();

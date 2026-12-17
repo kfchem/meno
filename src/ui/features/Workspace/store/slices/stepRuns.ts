@@ -18,18 +18,18 @@ import { jobKey, reusable } from "../../../../../lib/jobKeys";
 import { stopWorker } from "../../../../../lib/plugins/process";
 import { chemAtHand, chemWorker, pluginWorker, rolePlugin } from "../../../../../lib/roles/worker";
 import type { By, Property } from "../../../../../lib/entry";
-import { madeDrawn, molblockOfSmiles, smilesMadeDrawn, withoutStereoOpen, stereoOpenOf, stereoOpenSaid, type StereoOpen } from "../../chem/fromSmiles";
+import { madeDrawn, smilesMadeDrawn, withoutStereoOpen, stereoOpenOf, stereoOpenSaid, type StereoOpen } from "../../chem/fromSmiles";
 import { styleOf } from "../../../../../lib/chem/style";
 import { useAppSettings } from "../../../../../lib/settings/appSettings";
 import * as ops from "../../document";
 import type { WorkspaceDocument } from "../../document";
-import { bareAtomsOf, bareNames, blocksOf, isNotStated, notStatedIn, CONFORMERS_MS, drawnBlocksOf, moleculeOf, stereoRows } from "../../chem/make3d";
+import { bareAtomsOf, bareNames, blocksOf, isNotStated, notStatedIn, blockOf, CONFORMERS_MS, drawnBlocksOf, moleculeOf, stereoRows } from "../../chem/make3d";
 import { sentOf } from "../../../../../lib/chem/perception/stereo/configuration";
 import { anyOpen, isomersToMake, openStereo, withChosen, withOwnCip } from "../../chem/openStereo";
 import { axesSent, blocksRead, leavesOpen } from "../../chem/menoIsomers";
 import { partsOf, partsSideBySide } from "../../chem/partsApart";
 import { stereoisomersAnswer } from "../../workflow/stereoisomers";
-import { EXAMINE_MS, type IsomerConfiguration } from "../../../../../lib/chem/stereoOpen";
+import { EXAMINE_MS } from "../../../../../lib/chem/stereoOpen";
 import { holdsGraphOf3d, keptMade, madeChecks, madeChecksOf, metalHolds, metalHoldsOf } from "../../../../../lib/chem/metalHolds";
 import { COORDINATION_BOND } from "../../../../../lib/chem/molecule";
 import { boundGroups } from "../../../../../lib/boundOptions";
@@ -1363,8 +1363,8 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
 
   /**
    * A step that takes nothing in, a plugin's at once (`run`, with no entries: Generate's - docs/PLUGINS.md,
-   * *Generate*): what the model made, each SMILES read as one pasted is (the roles' `from_smiles`, then Meno's
-   * engine: chem/fromSmiles `drawingOf`) - its stereo as written, what it leaves open counted and kept on its
+   * *Generate*): what the model made, each SMILES read as one pasted is (by Meno's own reader, and laid out by
+   * its engine: chem/fromSmiles `smilesMadeDrawn`) - its stereo as written, what it leaves open counted and kept on its
    * record (`stereo_open`), never chosen - each a structure drawn of its own, its record holding the SMILES as
    * given and the model's own values, named, and what made them. A SMILES that cannot be read is counted as not
    * read, never dropped unsaid.
@@ -1407,12 +1407,12 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
     let open = 0;
     let unexamined = 0;
     try {
-      const smiles = await chemWorker("smiles");
       const stereo = await chemWorker("stereoisomers");
       for (const g of read.made) {
-        let block: { molblock: string; configuration?: IsomerConfiguration };
+        // (read by Meno's own reader and laid out by its engine, as a SMILES pasted is - a name after it, past a space, its own)
+        let drawn: Model;
         try {
-          block = await molblockOfSmiles(smiles, g.smiles);
+          drawn = withoutStereoOpen(await smilesMadeDrawn(g.smiles, style));
         } catch (e) {
           notRead.push({ smiles: g.smiles, why: unreadWhy(message(e)) });
           continue;
@@ -1421,7 +1421,7 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
         //  a structure it cannot be asked of is kept, its stereo said not examined, and the run goes on)
         let unset: number | null = null;
         try {
-          const { left } = await openStereo(stereo, [block.molblock]);
+          const { left } = await openStereo(stereo, [blockOf(drawn).molblock]);
           unset = left.atoms.length + left.bonds.length;
         } catch {
           unexamined++;
@@ -1438,8 +1438,7 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
           ...(seed?.from?.length ? { from: seed.from } : {}),
           properties: { ...properties, ...Object.fromEntries(madeFrom(seed)) },
         };
-        // (laid out from what the plugin read of the SMILES, and the text's own axes, as a SMILES typed is)
-        kept.push({ place: kept.length, drawn: withoutStereoOpen(await smilesMadeDrawn(g.smiles, block, style)), record });
+        kept.push({ place: kept.length, drawn, record });
       }
     } catch (e) {
       return void fail(id, message(e), at, key);

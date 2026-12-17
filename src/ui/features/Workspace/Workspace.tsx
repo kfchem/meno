@@ -67,7 +67,7 @@ import ArrowStylePanel from "./ArrowStylePanel";
 import SaveAbbreviationPanel from "./SaveAbbreviationPanel";
 import { abbreviationFromSelection } from "./chem/abbreviationFromSelection";
 import { chainFrom } from "./components/chainFrom";
-import { asCameSaid, openCentresAmong, stereoOpenSaid, structureFromMolblock, structureFromSmiles, withoutStereoOpen, type StereoOpen } from "./chem/fromSmiles";
+import { openCentresAmong, smilesSaid, structureFromMolblock, structureFromSmiles, withoutStereoOpen, type SmilesDrawn, type StereoOpen } from "./chem/fromSmiles";
 import ExportCard from "./ExportCard";
 import { pdbLeavesOut } from "../../../lib/chem/pdb";
 import { xyzLeavesOut } from "../../../lib/chem/xyzWriter";
@@ -2427,11 +2427,12 @@ function WorkspaceContent({
               shapeFrom(store, press, at, kind, clientToWorld);
             }}
             onSmiles={async (smiles) => {
-              // (the plugin's drawing says what the SMILES does; the engine draws it - there, selected, as a paste is;
-              // nothing, should this Quick Add have gone while it was read: utils/quickAddSmiles)
+              // (read by Meno's own reader and drawn by its engine - there, selected, as a paste is; nothing, should this Quick Add
+              // have gone while it was read: utils/quickAddSmiles)
               const read = await structureFromSmiles(smiles, style);
-              // (and the stereo it leaves open, said as a paste of it says it - about the centres, by the atoms it put down)
-              const said = [stereoOpenSaid(read.stereoOpen), asCameSaid(read)].filter(Boolean).join(" ");
+              // (and the stereo it leaves open, said as a paste of it says it - about the centres, by the atoms it put down - and what
+              //  its marks state that the drawing does not show)
+              const said = smilesSaid(read);
               const had = new Set(store.getState().model.atoms.map((a) => a.id));
               if (putDownSmiles(store, quickAdd, withoutStereoOpen(read)) && said) sayOpen(said, read.stereoOpen, had);
             }}
@@ -2443,10 +2444,10 @@ function WorkspaceContent({
               // (a compound found by its name: its SMILES drawn as a typed one is, or its MOL block as a plugin's drawing is - but only
               //  where Meno reads it as the service's formula and charge, where the service gave those; its stereo left undefined there
               //  drawn open, and said, never given: chem/nameLookup)
-              const read = found.smiles !== undefined ? await structureFromSmiles(found.smiles, style) : await structureFromMolblock(found.molblock ?? "", style);
+              const read: SmilesDrawn = found.smiles !== undefined ? await structureFromSmiles(found.smiles, style, "ignore") : await structureFromMolblock(found.molblock ?? "", style);
               const why = notDrawnWhy(read, found, service);
               if (why) throw new Error(why);
-              const said = [stereoOpenSaid(read.stereoOpen), asCameSaid(read)].filter(Boolean).join(" ");
+              const said = smilesSaid(read);
               // (where Quick Add was opened, though it has closed since by anything but Escape - the view left where it is, a gesture
               //  or an edit under way let end first; nothing, should this workspace's tab have been closed: utils/quickAddSmiles `putDownFound`)
               if (!here.current) return;

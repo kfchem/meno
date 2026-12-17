@@ -20,7 +20,8 @@ import { identityKey, type IdentityInput } from "../../../../lib/chem/identity";
 import { isMetal } from "../../../../lib/layout/perceive";
 import { hydrogenCounts } from "../../../../lib/chem/perception/hydrogens";
 import { halvesOf, onBondSaid, type Half } from "./groupHalves";
-import { axesSent, blocksRead, countOf, decidingAwaited, isomersByMeno, leftByMeno, type BlocksRead } from "./menoIsomers";
+import { axesSent, blocksRead, countOf, decidingAwaited, decidingWithin, isomersByMeno, leftByMeno, type BlocksRead } from "./menoIsomers";
+import { nextFrame } from "./decidingOff";
 import { withConfiguration } from "./pageMirror";
 
 /**
@@ -57,15 +58,21 @@ export class StereoNotRead extends Error {
 /**
  * What a structure - its parts' MOL blocks, read as one - leaves open
  * (`OpenStereo`): read by Meno itself, its candidates (chem/menoIsomers),
- * the plugin asked nothing. One Meno cannot read is refused, saying so.
+ * the plugin asked nothing. One Meno cannot read is refused, saying so;
+ * so is one not read within `within` ms, where that is given: which of
+ * its open places decide is then worked out off the page (./decidingOff),
+ * never holding it, and given up there once that time is past, rather
+ * than worked on for an answer nobody waits for any longer.
  * (`chem`, `program` and `ms` are its callers' still - none where no plugin is at hand: nothing is asked here.)
  */
-export async function openStereo(_chem: ChemClient | null, molblocks: readonly string[], like?: Like, _program = "Meno", _ms?: number): Promise<OpenStereo> {
+export async function openStereo(_chem: ChemClient | null, molblocks: readonly string[], like?: Like, _program = "Meno", _ms?: number, within?: number): Promise<OpenStereo> {
   const graph = stereoGraphOf(molblocks);
   const read = graph ? blocksRead(molblocks) : null;
   if (!graph || !read) throw new StereoNotRead("Meno could not read it");
-  // (which open places decide, the page given back meanwhile: a structure with many open places can write many identities)
-  await decidingAwaited(read, nextFrame);
+  // (which open places decide - a structure with many open places can write many identities: the page given back meanwhile, or,
+  //  within a time, worked out off it)
+  if (within == null) await decidingAwaited(read, nextFrame);
+  else await decidingWithin(read, within).catch(() => Promise.reject(new StereoNotRead("Meno did not read it in time")));
   const byMeno = leftByMeno(molblocks, read);
   const drawn = byMeno.left;
   const groups = drawnGroupsOf(molblocks) ?? NO_GROUPS;
@@ -75,13 +82,6 @@ export async function openStereo(_chem: ChemClient | null, molblocks: readonly s
   const perceived = { centres: byMeno.centres, doubles: byMeno.doubles, handed: byMeno.handed };
   return { drawn, configured, left: like ? leftOver(drawn, configured, graph.bonds) : drawn, groups, perceived, read };
 }
-
-/** A wait for the page's next frame - or a moment, where frames are not drawn (no page, or a hidden one, whose frames wait). */
-const nextFrame = () =>
-  new Promise<void>((go) => {
-    const timer = setTimeout(go, 50);
-    if (typeof requestAnimationFrame === "function") requestAnimationFrame(() => (clearTimeout(timer), go()));
-  });
 
 /** Whether a structure leaves anything open. */
 export function anyOpen(left: Pick<StereoLeft, "atoms" | "bonds">): boolean {

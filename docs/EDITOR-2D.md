@@ -1134,10 +1134,9 @@ is not ready, in the words the chip at the workspace's corner says it in
 (one phrase for both, `chemistryStep` in Workspace/quickAddSmiles): the
 step its set-up is at - "Setting up chemistry: downloading <plugin> (42%)."
 as its files come, how far where that is reported, rounded, "Setting up
-chemistry: setting up <plugin>'s environment." as that is set up - and,
-where a SMILES typed waits for it, "This is drawn when it is ready."; and
-"Starting <plugin>. The first one takes a moment." as it starts; a SMILES
-no plugin here reads says what does, as before. Each line under the field -
+chemistry: setting up <plugin>'s environment." as that is set up - and
+"Starting <plugin>." as it starts. A SMILES typed meanwhile waits for
+none of it: Meno reads it itself. Each line under the field -
 this one, what the text is drawn as, what went wrong, an offer, the
 compounds found - comes and goes in the rows' short ease, the card growing
 and shrinking down from the field, which stays where it is; where a plugin
@@ -1162,7 +1161,7 @@ opens and closes in a short ease, and nothing of which was open is kept
 for the next time Quick Add opens. A choice puts it down where the
 double-click was; Escape, a press elsewhere or a turn of the wheel closes
 it - but not while a question is asked over the window (a "List the
-plugins online?" or a "Download RDKit?" asked from its SMILES field): the
+plugins online?" or a "Download <plugin>?" asked from its SMILES field): the
 press, the wheel and Escape are the question's, and Quick Add stays open,
 with what was typed in it, for the answer (`quickAddLeave`). Going, it does nothing more as it fades - nor does the right-click
 menu: an icon double-clicked put its choice down once, not a second time
@@ -1175,10 +1174,14 @@ led by a drag from the icon or traced with the button up - the icon
 double-clicked too: the second press, as the trace begins and where it
 began, is not the click that ends it (`traceEndedBy`, utils/press;
 before, it ended the chain at its first bond). *SMILES* opens a
-field below the row: Enter draws what is typed there, laid out by Meno's
-engine, centred where the double-click was and selected, as a paste is -
-the first time, once the plugin that reads SMILES is set up; what went
-wrong is said under the field, in a few words about the SMILES itself - a
+field below the row: Enter draws what is typed there, read by Meno's own
+reader and laid out by its engine, centred where the double-click was and
+selected, as a paste is - no plugin set up, started or asked for it, the
+first time as every time. Text after a space is refused there, naming
+it, as a field a person types in refuses it (FILE-IO.md, item 13 of *What
+is unclear today*). What went wrong is said under the field, in the
+reader's words about the SMILES itself, and the characters at fault are
+selected in the field, to be typed over - a
 formula written for it (each element once, a count after one; a SMILES
 for a halide of one atom then given - "a SMILES for it is
 Cl[Sn](Cl)(Cl)Cl" for SnCl4, a salt of groups 1 and 2 as ions,
@@ -1188,14 +1191,19 @@ closed, a symbol that is no element, an element written without its
 brackets ("Na is written in brackets: [Na]"; Co, Cs, Pb too, read as
 an atom and an aromatic one), an H written as an atom ("H is left out of
 a SMILES"), an atom with more bonds than it can take (which, with its
-charge: "its 2nd atom, O-, has 3 bonds"), an aromatic atom in no ring, an
-aromatic ring that cannot alternate. Where a plugin, or what runs it, fails and
-nothing is known of the SMILES itself, the words say what could not be
-done and what truly can be, by what kind of failure it was (lib/plugins/
-failureSaid `failureKind`): no answer in time, or the plugin stopped -
-"<plugin> did not answer. Try again."; the plugin answered that it could
-not - "This SMILES could not be made into a structure.", nothing asked
-again; its set-up not whole - "<plugin> could not be started: its set-up
+charge: "its 1st atom, O-, has 3 bonds, more than it can take"), an
+aromatic atom in no ring, an aromatic ring that cannot alternate, a mark
+on an atom that keeps no configuration ("an N of three neighbours keeps no
+configuration of its own"). Where Meno's engine cannot lay out a SMILES
+its reader reads, it is drawn as the plugin that reads SMILES draws it,
+said "Drawn as it came", only where that plugin is at hand already; with
+none, "It could not be laid out." is said under the field. Where a plugin,
+or what runs it, fails - one that looks a name up, or one being set up -
+the words say what could not be done and what truly can be, by what kind
+of failure it was (lib/plugins/failureSaid `failureKind`): no answer in
+time, or the plugin stopped - "<plugin> did not answer. Try again."; the
+plugin answered that it could not - "<plugin> could not look this name
+up.", nothing asked again; its set-up not whole - "<plugin> could not be started: its set-up
 is not whole. Remove it and add it again in Settings, Plugins." (removing
 it takes its environment away; adding it makes it anew); the network off
 or not allowed - "<plugin> needs the network; Meno is offline.", as the
@@ -1205,10 +1213,9 @@ words where a plugin is not added, in Settings, Plugins, and on the first
 start's card. Meno's log is told which plugin, where and what kind of
 failure ("Meno: Sketchkit: start failed: outside.") - never the words
 the failure came with, which may name a file. A compound found by its
-name is said so too ("This compound could not be made into a
-structure.", "<plugin> could not look this name up."); where no plugin
-here draws it, the plugins online that do are offered, as for a SMILES
-typed, and the compound is drawn once one is added. A molecule the dictionary has - a
+name whose service gives its SMILES is read by Meno's reader as a SMILES
+typed is, text after a space ignored, and one it refuses is said in the
+reader's words. A molecule the dictionary has - a
 reagent, a formula read by rule, a ligand bound only by pairs it lends:
 DMF, Et3N, PdCl2, THF, typed as written or in small letters (dmf,
 et3n), as a label is given its case on the canvas; a formula in capitals
@@ -1225,8 +1232,7 @@ is refused wherever it is typed, never read by adding an H nobody wrote:
 c1cccc1 (cyclopentadiene's ring written aromatic), c1ccnc1 (pyrrole
 without its [nH]), c1cncn1 - "its aromatic ring of 5 atoms (1, 2, 3, 4
 and 5) cannot have alternating double bonds: is a charge or an H
-missing?" (lib/chem/kekulize `aromaticRefusal`; the same words where the
-plugin that reads SMILES refuses it). A ring carbon written as a cation
+missing?" (lib/chem/kekulize `aromaticRefusal`). A ring carbon written as a cation
 or an anion with its H, [cH+] or [cH-], has its three bonds and takes no
 double bond - never a fourth bond at the C+ - so where the rest of its
 ring cannot alternate, it is refused, saying where to look:
@@ -4522,7 +4528,7 @@ lipids each have their own way of being drawn, which it should know.
      is drawn open, though the smallest ring a run can be trans in is
      larger than a double bond's: there Meno may leave open what only cis
      can be, never state the other isomer. A structure drawn from a
-     plugin's MOL block - a SMILES's, a step's, the formula of a molecule
+     plugin's MOL block - a SMILES's the plugin drew, a step's, the formula of a molecule
      in 3D - shows no run's cis or trans but one Meno's own reading of its
      text gives (of a molecule in 3D, of its places: each allene's axis and
      odd cumulene's cis or trans as it stands, an H at a run's end standing
@@ -4626,9 +4632,14 @@ lipids each have their own way of being drawn, which it should know.
      and with C4 wedged the two together state one enantiomer. The end of
      a butatriene, or an alkene's carbon, is read as before: its double
      bonds lie in the page.
-   - A SMILES is still read by RDKit, whose drawing says what it means;
-     the engine then draws it (RDKit's drawing stands, should the engine
-     fail).
+   - A SMILES is read by Meno's own reader (`lib/chem/smiles.ts`), whose
+     atoms, bonds, orders, H and marks the engine is given as they are read
+     (`utils/smilesDrawn.ts`), its atom classes as map numbers and an atom
+     written short of its H's a radical; only where the engine cannot lay it
+     out, or the drawing kept would leave out what the text gives, is it
+     drawn as the plugin that reads SMILES draws it, and that only where the
+     plugin is at hand already (FILE-IO.md, item 13 of *What is unclear
+     today*).
    - A bond from a label to a label at a terminal atom - Mg-Br, O-3H - is
      drawn just long enough for the two, in the drawing's style, where at a
      bond's length they would take more of it than their room

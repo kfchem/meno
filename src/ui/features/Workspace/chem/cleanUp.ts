@@ -351,6 +351,8 @@ export type From = {
   open?: OpenDoubles;
   asNew?: boolean;
   arranged?: ReadonlySet<number>;
+  /** Not drawn yet: Meno's own reading of a SMILES, its atoms where nothing has put them, all it states given (engineLayout `layoutJob`'s `unplaced`). */
+  unplaced?: boolean;
 };
 
 /**
@@ -374,7 +376,7 @@ export class LayoutRefused extends Error {
 type Trial = { labels: WrittenAsLabel[]; part: Model; job: LayoutJob; laid: Layout2D; hidden: number };
 
 /** What a structure's source gives to read beside its drawing (`From`), its open double bonds already marked on it: the ends to keep straight on, by id. */
-type Read = Pick<From, "given" | "asNew" | "arranged"> & { straight: ReadonlySet<number> };
+type Read = Pick<From, "given" | "asNew" | "arranged" | "unplaced"> & { straight: ReadonlySet<number> };
 
 /**
  * The one door every whole structure is laid out through (docs/LAYOUT-2D.md, *One door*): the Clean-up key, *Clean up this structure*,
@@ -406,7 +408,7 @@ export async function drawnAfresh(part: Model, from: From, options: CleanUpOptio
   await breath();
   const flat = options.chairs === "flat";
   const { model: m, straight } = openMarked(part, from);
-  const read: Read = { given: from.given, asNew: from.asNew, arranged: from.arranged, straight };
+  const read: Read = { given: from.given, asNew: from.asNew, arranged: from.arranged, unplaced: from.unplaced, straight };
   const index = new Map(m.atoms.map((a, i) => [a.id, i]));
   const graph = contractGraph(
     m.atoms.map((a) => ({ el: readAs(a), charge: a.charge })),
@@ -555,7 +557,7 @@ function jobOf(written: Model, m: Model, read: Read, flat: boolean): LayoutJob {
   //  for a reason of its own: only the chemist's Draw as chair puts such a chair there)
   const aside = lost.size ? new Set([...lost, ...own]) : lost;
   const given = read.given && givenOnto(read.given, m, written);
-  const job0 = layoutJob(written, givenAtoms(given));
+  const job0 = layoutJob(written, givenAtoms(given), read.unplaced);
   // (a drawing nobody made keeps no metal's form - but one whose arrangement its input gave keeps the form it carries, the X of a square-planar centre so arranged)
   const arranged = read.arranged ?? new Set<number>();
   const plain = read.asNew
@@ -795,7 +797,7 @@ function groupMatched(m: Model, g: WrittenAsLabel, drawn: Model, made: readonly 
  */
 function openMarked(model: Model, from: From): { model: Model; straight: Set<number> } {
   const { given } = from;
-  let open = given?.configuration ? bothOpen(from.open, openOfField(model, given)) : from.open;
+  let open = given?.configuration ? bothOpen(from.open, openOfField(model, given, from.unplaced)) : from.open;
   // (an odd cumulene's cis or trans in a drawing nobody made that Meno's own reading of the text did not give - a MOL block cannot say one,
   //  and a text Meno's reader does not take gives none: open, as one the text leaves open is; its picture shows one only by chance)
   if (from.asNew) open = bothOpen(open, runsOpenOf(model, given));
@@ -1067,9 +1069,9 @@ export function notShownOf(model: Model, given: Given): { centres: [number, numb
  * layout's own test has them (lib/layout/drawn `openDoubleBonds`). Read from what was given and the drawing alone: nothing of Meno's own
  * reading of a SMILES. None where the plugin sent no configuration, or its atoms are not the drawing's.
  */
-export function openOfField(model: Model, given: Given): OpenDoubles | null {
+export function openOfField(model: Model, given: Given, unplaced = false): OpenDoubles | null {
   if (!given.configuration) return null;
-  const read = layoutJob(model, givenAtoms(given));
+  const read = layoutJob(model, givenAtoms(given), unplaced);
   if (!givenFits(read, model)) return null;
   // (what was given held, the drawing's own cis or trans of every other double bond set aside: what is left that could have one is open)
   return openDoubleBonds(withGiven(read, model, given, "dropped").input);
@@ -1102,8 +1104,9 @@ function bothOpen(p: OpenDoubles | null | undefined, q: OpenDoubles | null | und
  * `open`: the double bonds its text leaves open (`OpenDoubles`). `asNew`: a drawing nobody made - a plugin's coordinates - whose forms are
  * not kept as a chemist's are (a four-bond metal's cross or X: docs/LAYOUT-2D.md, *A metal with four bonds*), but laid out as from a
  * SMILES; `arranged`, of such a drawing, the metals (by id) whose arrangement its input gave: their donors kept opposite each other as it
- * has them, and not marked as not given. A structure of several pieces - a salt's ions - is set out together, then each piece with bonds
- * laid out again on its own where it stands, as the key lays each out.
+ * has them, and not marked as not given. `unplaced`: a structure nobody has drawn yet - Meno's own reading of a SMILES, its atoms not laid
+ * out, all it states `given` - laid out from that alone, once (`From.unplaced`). A structure of several pieces - a salt's ions - is set out
+ * together, then each piece with bonds laid out again on its own where it stands, as the key lays each out.
  */
 export async function laidOut(
   model: Model,
@@ -1112,9 +1115,10 @@ export async function laidOut(
   open?: OpenDoubles,
   asNew = false,
   arranged: ReadonlySet<number> = new Set(),
+  unplaced = false,
 ): Promise<Model> {
   if (!model.bonds.length) return model;
-  const whole = drawnModel(await drawnAfresh(model, { kind: "new", given, open, asNew, arranged }, PLACED, style));
+  const whole = drawnModel(await drawnAfresh(model, { kind: "new", given, open, asNew, arranged, ...(unplaced ? { unplaced } : {}) }, PLACED, style));
   if (piecesOf(whole).length < 2) return whole;
   // (each piece read from the drawing just made, as the key reads it - what was given is drawn there)
   const pieces = await Promise.all(fragmentsOf(whole, false).map((ids) => drawnAfresh(partOf(whole, ids), { kind: "drawn" }, PLACED, style)));
