@@ -1112,7 +1112,10 @@ they hang from.
   one 30). The steps were taking it there: a sugar turned round its
   anomeric carbon to face the way a sugar is drawn (doxorubicin's
   daunosamine, its glycosidic O left straight on from a ring bond); a
-  chain turned about its ring atom to clear the rest (okadaic acid's C29).
+  chain turned about its ring atom to clear the rest (okadaic acid's C29);
+  an OH turned to clear a label (ouabain's C10, the steroid's C-1: room
+  is now made for it within 150 degrees by moving the 19-CH2OH beside it,
+  *Room made within* in section 5).
   Rejoining and untangling hold such an atom only where it would end
   opened: they may open one on the way where a later step sets it back
   (kainic acid's C7; a sugar's anomeric carbon, its root then set on its
@@ -1133,15 +1136,16 @@ they hang from.
   its atom's three bonds to one side, only where it has no room within -
   every place within puts its O on another atom (half a bond) or on a bond,
   an atom on its bond, its bond across another, or its label within 0.8 of
-  a bond of another label, as the measure has them - and then clear where
-  it stands, at least 30 degrees from each other bond of its atom, no two
-  of them more than 165 apart the shorter way round (`testdata/roomOut.ts`).
-  Ouabain's C10 (the steroid's C1): every place within runs its OH into the
-  CH2OH on C11 or crowds that O's label, so it stands 40 degrees from
-  C9's bond and 160 from C11's, the three to one side; its C25's OH,
-  beside the same crowd but with room within, stands within, 140. That is
-  the present limit: making room within 150 degrees by moving the
-  neighbour in the way is open work.
+  a bond of another label, as the measure has them - and none is made by
+  moving the group in the way (*Room made within*, section 5); and then
+  clear where it stands, at least 30 degrees from each other bond of its
+  atom, no two of them more than 165 apart the shorter way round
+  (`testdata/roomOut.ts`). Ouabain's C10 (the steroid's C-1) stood so,
+  every place within running its OH into the 19-CH2OH's O or crowding
+  that O's label: room is now made for it. On the benchmark and held-out
+  molecules an OH stands out of room only on an atom drawn in a solid
+  view, whose bonds the solid sets and which no step after moves:
+  tetrodotoxin's C4 and cellobiose's C12, in its chair.
 - **Opened, and listed**: every atom the engine draws with two bonds more
   than 151 degrees apart on the benchmark and held-out molecules (with
   four bonds, only where the other two lie on one side of that pair) is
@@ -1226,6 +1230,55 @@ made after could put an H that was clear into something (`squareUp` in
   right of it. Phenanthrene's third ring goes up and to the right; a
   steroid's A and B rings form the row, with C and D above and to the right
   - the way steroids are always drawn.
+- **A steroid's frame from its skeleton.** Where the core finds a steroid
+  skeleton - seventeen carbons bonded as cyclopenta[a]phenanthrene, each
+  at its locant (`chem/perception/steroids.ts`, read from the table of
+  `locantParents.ts`) - only the ways of drawing the piece that lay it as
+  the steroid rules orient it go on (3S-1.4): ring A to the left of B on
+  a level row, C 60 degrees up from B, D to the right of C, so C-3 is the
+  far lower left and C-17 the upper right (`steroidFrame.ts`). This comes
+  before anything hanging from the skeleton is weighed: a sugar on its O
+  at C-3 takes its place from the steroid, its anomeric carbon toward it,
+  never the steroid from the sugar - ouabain was drawn end for end, its
+  ring D at the lower left, because its rhamnose read better so; a group
+  that crowds another is set right within the frame, never by turning the
+  skeleton round - withaferin A fell to the right for its ring order.
+  Where no way of drawing the piece lays every one of its steroids so,
+  all are weighed as before. A ring fused on (a spiroketal at
+  C-16 and C-17, a 5,6-epoxide), a double bond or an aromatic ring A
+  leaves the skeleton what it is; an N in a ring, a ring made larger or
+  smaller, or a bond across makes it no steroid here.
+- **C-18 and C-19 straight up, the neighbour moved.** The angular carbons
+  stay where the skeleton sets them, straight up from C-13 and C-10:
+  rejoining, untangling and every step after hold them, so none turns a
+  side of the drawing with one in it, nor draws its bond longer to clear
+  something (spironolactone's C-18 was drawn 1.6 bonds long by
+  untangling). Where the drawing as the page will show it still has a
+  fault round one - an atom on an atom or a bond, a crossing, a label's H
+  in the way, the H's on centres counted - room is made by moving the
+  neighbour: the group C-18 or C-19 carries (a 19-CH2OH's O) turned up to
+  75 degrees off straight on and drawn up to 0.4 of a bond longer, the
+  bond to C-18 or C-19 drawn up to 0.3 longer, still upright, and the two
+  groups off the skeleton nearest it (a 1-OH, an 11-OH) each turned whole
+  about its ring atom up to 30 degrees either way, never opening a ring
+  atom past 150 degrees (section 3, *Not opened past 150 degrees*). The
+  ways are measured in order of their faults before the H's on centres
+  are drawn, then their score, and none where even the first has as many
+  faults as the drawing now; the first that leaves no fault and states
+  every centre stated now is kept. Where none does, the way with the
+  fewest faults is kept where it has fewer than the drawing as it stood
+  and states no fewer centres; among as many faults, the one with fewer
+  centres unstated, then fewer labels crowded, then the better score
+  (`roomAtAngular` in `steroidFrame.ts`). Ouabain's 19-CH2OH stands
+  between its 1-OH and 11-OH, and room is then made for its 1-OH within
+  150 degrees by the step that does so for any ring atom (*Room made
+  within*, section 5): its C-19 drawn 0.3 longer, its O turned 50
+  degrees and drawn 0.4 longer, the 11-OH 30 degrees off its bisector,
+  the 1-OH 30 off its own. Cortisol's 17-OH
+  crowds C-18 once C-18 stands straight up (it leaned 14 degrees, beside
+  the 11-OH): the 17-OH and the side chain beside it are each turned 10
+  degrees, and C-17's two bonds out then lie 10 degrees off its bisector,
+  where they lay on it before.
 - **A fusion H upright.** A stereocentre where rings of five to eight are
   fused (not bridged, not on a macrocycle) gets its H drawn last (section
   6), but the way the molecule is turned is chosen counting it where it
@@ -1714,6 +1767,51 @@ The rule holds for any such CH2 between a ring and the rest.
 
 The moves go over the drawing three times at most, as a move taken can
 free another.
+
+**Room made within.** A ring atom with one group out that every step
+has kept within 150 degrees may still be left past it, where a group
+beside it fills every place within and the last step, which takes no
+move that brings something into the way, cannot set it back. Then the
+group in the way is moved instead (`roomWithin.ts`, after the last
+step). The ring atom's group is set at each place within - on its
+bisector, every 10 degrees off it either way, and the last place within
+(24 degrees on a five-membered ring, 30 on a six-membered one) - and the
+groups that come within 1.5 bonds of it there, the two nearest, are each
+moved or left: a group is the smaller side of a single bond on no ring
+that holds the atom so near, the smallest one that may move. Each is
+turned about the atom it hangs from - a ring atom's group to its own
+places within, a chain atom's every 10 degrees round, leaving no angle
+at that atom under 120 (or under what it is now) - and, off a chain
+atom, drawn up to 0.4 of a bond longer; and that chain atom, where it
+hangs by a single bond from a ring system, drawn up to 0.3 of a bond
+longer along it, its direction kept (a steroid's C-19 still upright).
+Nothing is drawn longer that holds a peptide's main chain or an atom
+bonded to it, nor in a piece with a ring drawn with a bridge across it:
+there a group is only turned.
+A way is not measured where a moved atom lands within half a bond of
+another or two labels within 0.8 of a bond, where a label's H - its
+whole letter, 0.35 of a bond either way of where the drawing writes it -
+comes onto a bond it was clear of, where it opens another such
+ring atom, or where the drawing is no less bent for it. The 36 least
+crowded - the moved atoms' nearness to the rest within 1.5 bonds - are
+measured before the H's on centres are drawn; of those no worse, the
+least bent first, the first that is no worse when measured in full than
+the drawing as it stands - faults, labels crowded, reading order,
+centres stated - is kept, and where none is, the drawing is left as it
+was. A piece that rejoining or untangling left opened is drawn again
+with those steps holding its ring atoms (section 3, *Not opened past 150
+degrees*), and room is made in that drawing, not before: okadaic acid's
+C29 is held so, its chain on its bisector, and is not turned to the
+edge of 150 here instead. Ouabain's C10 (the steroid's C-1) had its OH
+40 degrees from C9's bond and 160 from C11's, the three to one side:
+now C-19 is drawn 0.3 longer, still upright, its O turned 50 degrees
+off straight on and drawn 0.4 longer, and the 11-OH (C25's) turned 10
+degrees, so the 1-OH stands 30 degrees off its bisector, 90 degrees from
+C9's bond and 150 from C11's, with no fault. Ginkgolide B's C22, its OH
+leaned out of a narrow gap as placed (166 degrees), is left so: the
+best way for it brings the H of its OH, the whole letter, onto a bond
+of the tert-butyl beside it, and none that does not is less bent and no
+worse.
 
 A name - a label that is not an element's symbol: OTBS, NHBz, PPh3, as
 Clean-up writes groups by name - takes the room its letters take

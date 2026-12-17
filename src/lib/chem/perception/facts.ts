@@ -7,13 +7,14 @@
  * of one ring system (`everyRing`): worked out for that system on its first asking, not with the rest - in a large ring the walk is long. The
  * sugar units and chains (`sugars`): worked out from the rings on their first asking, not with them. The acyl carbons (`acyls`): worked out
  * on their first asking, each one's ring asked only when it is. The residues of a peptide (`residues`): worked out from the acyl carbons on
- * their first asking.
+ * their first asking. The steroid skeletons (`steroids`): worked out from the ring systems on their first asking.
  */
 import type { ChemGraph } from "./graph";
 import { distinctEdges, ringSystemsOf, fusedSetsOf, ringsAlike, SMALL_RING, smallestRings, type Ring } from "./rings";
 import { sugarsOf, type Sugars } from "./sugars";
 import { acylsOf, type Acyls } from "./acyls";
 import { residuesOf, type Residues } from "./residues";
+import { steroidsOf, type Steroid } from "./steroids";
 
 export type Facts = {
   /** Each atom's neighbours, in the order of its bonds - a bond to itself, to an atom the graph does not have, or to an atom already bonded to it, counted once, by its first bond. */
@@ -52,6 +53,8 @@ export type Facts = {
   readonly acyls: Acyls;
   /** The residues of a peptide - each alpha carbon's N, carbonyl carbon and side chain, and the residues joined to it - by the alpha carbon (./residues). */
   readonly residues: Residues;
+  /** The steroid skeletons, each numbered as the steroid rules number it, with its C-18 and C-19 (./steroids). */
+  readonly steroids: readonly Steroid[];
   /**
    * Every ring of a ring system, by its index in `ringSystems`: its rings of the smallest set and every other ring as small that no sum of
    * shorter rings gives (`ringsAlike`) - the same rings whatever the order of the atoms, each from its lowest atom. All four chairs of
@@ -96,6 +99,7 @@ export function factsOf(g: ChemGraph): Facts {
   let sugarsMade: Sugars | undefined;
   let acylsMade: Acyls | undefined;
   let residuesMade: Residues | undefined;
+  let steroidsMade: Steroid[] | undefined;
   const everyMade = new Map<number, Ring[]>();
   const facts: Facts = {
     around,
@@ -136,6 +140,9 @@ export function factsOf(g: ChemGraph): Facts {
     },
     get residues() {
       return (residuesMade ??= residuesOf(g, facts));
+    },
+    get steroids() {
+      return (steroidsMade ??= steroidsOf(g, facts));
     },
     everyRing: (system) => {
       const had = everyMade.get(system);
