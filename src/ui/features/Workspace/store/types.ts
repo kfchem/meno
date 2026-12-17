@@ -1618,6 +1618,14 @@ export type EditorState = {
   /** A molecule in 3D turned back to face as its file has it. */
   resetTurn3d: (id: number) => void;
   setFrame3d: (id: number, frame: number) => void;
+  /**
+   * The frames shown by molecules in 3D, as they now are, kept as a step of
+   * the document's: what is in the page stays as it was, and an undo or a
+   * redo across the step puts the frames back too (frameJournal) - as
+   * `keepTurns3d` keeps turns. A conversation's frame shown, kept with its
+   * change set (conversation/view3d).
+   */
+  keepFrames3d: (framesBefore: Record<number, number | undefined>, framesAfter: Record<number, number>) => void;
   /** Molecules in 3D selected, alone or (`add`) with what is selected already. */
   selectMolecules3d: (ids: Iterable<number>, add?: boolean) => void;
   /** A molecule in 3D taken into the selection, or out of it. */
@@ -1682,6 +1690,13 @@ export type EditorState = {
   switchLook3d: (id: number) => void;
   /** A measurement of the atoms and bonds selected in 3D, which are then let go. */
   measureChosen3d: () => void;
+  /**
+   * A measurement of a molecule in 3D's atoms, by index, in the order given,
+   * as one undo step: a new one - or, `ordered`, one of the same atoms
+   * either way along put in this order (*Set distance…*'s). The
+   * measurement's id; null where there is none, or none new is made.
+   */
+  measure3d: (id: number, atoms: readonly number[], ordered?: boolean) => number | null;
   removeMeasure3d: (id: number, measure: number) => void;
   /** The relations on the page: its electron-pushing arrows and its arrows between atoms (lib/chem/relation). */
   relations: readonly Relation[];
@@ -1689,14 +1704,24 @@ export type EditorState = {
   structureMaps: StructureMap[];
   /** The electron-pushing arrow, or the arrow between atoms, under the pointer: its menu is the one a right-click opens. */
   hoveredPush: number | null;
-  setHoveredPush: (id: number | null) => void;
+  /**
+   * Which of its handles' places has the pointer, where one takes it - its
+   * tail (`from`), its middle or its head (`to`) - or null, on its line: a
+   * right drag from the tail of one that leaves an atom - the lone pair's
+   * dots, the charge or the radical's dot there - draws from the atom
+   * (utils/rightDrag).
+   */
+  hoveredPushGrip: "from" | "middle" | "to" | null;
+  setHoveredPush: (id: number | null, grip?: "from" | "middle" | "to") => void;
   /**
    * An electron-pushing arrow being drawn - or, `link`, an arrow between
    * atoms: from where - none yet, begun from Quick Add, until an atom (or,
    * for an electron-pushing arrow, a bond) is pressed - with a half head or a
-   * full one, to where the pointer is, or the end under it (`to`).
+   * full one, to where the pointer is, or the end under it (`to`). `held`:
+   * drawn by a right drag (utils/rightDrag), the button held - put down as
+   * it comes up, or let go on nothing.
    */
-  pushDraw: { from: Ref | null; half: boolean; pointer: { x: number; y: number } | null; to: Ref | null; link?: true } | null;
+  pushDraw: { from: Ref | null; half: boolean; pointer: { x: number; y: number } | null; to: Ref | null; link?: true; held?: number } | null;
   setPushDraw: (draw: EditorState["pushDraw"]) => void;
   /** An electron-pushing arrow added, as one step; its id. */
   addPush: (from: Ref, to: Ref, half: boolean) => number;
@@ -2435,6 +2460,11 @@ export type EditorState = {
   clearSel: () => void;
   /** The thing right-clicked, selected alone, whatever was selected let go (docs/EDITOR-2D.md, *Selecting*). */
   selectAlone: (kind: import("./slices/selectionSlice").SelectableKind, id: number) => void;
+  /**
+   * A long press on a thing (docs/EDITOR-2D.md, *A long press*): it with what belongs to it selected - or, all of that selected
+   * already, the selection kept (utils/smartSelect). Not a step of the document.
+   */
+  holdSelect: (p: import("../utils/smartSelect").HeldThing) => void;
   /** A mark (by its key) selected alone, whatever was selected let go. */
   selectMarkAlone: (key: string) => void;
   /** An atom or a bond of a molecule in 3D right-clicked, by index: it selected alone, or the selection kept where it is among it. */
@@ -2529,7 +2559,13 @@ export type EditorState = {
    * when it began. Null once it moves, comes up, or has been held long
    * enough.
    */
-  pressHold: { atomId?: number; at?: { x: number; y: number }; start: number } | null;
+  pressHold: {
+    atomId?: number;
+    at?: { x: number; y: number };
+    start: number;
+    /** A long press on any other thing (utils/holdPress): what it would take, lit as it is held from where it was pressed, `from` (HeldGroup2D). */
+    group?: { from: { x: number; y: number }; of: import("../utils/smartSelect").Group };
+  } | null;
   setPressHold: (h: EditorState["pressHold"]) => void;
   /** A press come down on the page, noted: the document and the selection as they were, for `takeBackPress`. */
   notePress: () => void;

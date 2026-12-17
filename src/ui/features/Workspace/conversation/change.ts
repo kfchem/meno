@@ -13,7 +13,7 @@
  */
 import type { Option, OptionValues } from "../../../../lib/options";
 import { emptyWorkspaceDocument, type WorkspaceDocument } from "../document";
-import type { EditorState, Model } from "../store/types";
+import type { EditorState, Model, Turn3D } from "../store/types";
 import { labelBoxes, labelledPart } from "../utils/freePlace";
 import { styleOf, type DrawingStyle } from "../../../../lib/chem/style";
 import { byOf, kindsOf, optionsFor } from "../workflow/doers";
@@ -22,6 +22,7 @@ import { addStep as stepAdded } from "../workflow/model";
 import { partsBounds } from "../workflow/parts";
 import { inScope, nameRead, placingFrameOf, seenId, structureHolding, type Scope } from "./scope";
 import { drawnFromSmiles } from "../utils/smilesDrawn";
+import { readSmiles, SmilesError, smilesErrorSaid } from "../../../../lib/chem/smiles";
 import { ownSmilesPlaced } from "../chem/fromSmiles";
 import { centredAt } from "../utils/copyPaste";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
@@ -45,8 +46,14 @@ import { triedNow } from "../../../tried";
  */
 export type Lit = { atoms: number[]; bonds: number[]; relations?: number[]; captions?: number[]; arrows?: number[]; molecules3d?: number[] };
 
-/** What a command's making answers: done, with what it made - and what of a drawing it changed in place (`lit`) - or why not. */
-export type Changed = { ok: true; value: unknown; lit?: Lit } | { ok: false; why: string };
+/**
+ * What a change showed otherwise, the view's (docs/WORKSPACE.md, *What is the view's*): the molecules in 3D it turned, and those it
+ * showed another frame of, each by id - as each was before it and is after it (none: as first, unturned, its first frame).
+ */
+export type Shown3D = { turns?: Record<number, { was?: Turn3D; now: Turn3D }>; frames?: Record<number, { was?: number; now: number }> };
+
+/** What a command's making answers: done, with what it made - and what of a drawing it changed in place (`lit`), what it showed otherwise (`shown`) - or why not. */
+export type Changed = { ok: true; value: unknown; lit?: Lit; shown?: Shown3D } | { ok: false; why: string };
 
 /** A command's plan: what its making will do, worked out on the page as it is - or why it is refused, in words. It changes nothing. */
 export type Planned<P> = { ok: true; plan: P } | { ok: false; why: string };
@@ -93,6 +100,12 @@ export type PageCalls = Pick<
   | "moveSet"
   | "settleFrames"
   | "placeProcedure"
+  | "setTurn3d"
+  | "keepTurns3d"
+  | "setFrame3d"
+  | "keepFrames3d"
+  | "measure3d"
+  | "setMeasure3d"
 >;
 
 const MARGIN = 1.5;
@@ -253,10 +266,13 @@ const str = (args: Record<string, unknown>, k: string) => (typeof args[k] === "s
  */
 export async function planStructure(page: WorkspaceDocument, scope: Scope, smiles: string): Promise<Planned<Model>> {
   let read;
+  let notShown: string[];
   try {
+    // (a SMILES Meno does not read, said as the person is told, with the place: "... joins no atom. (character 2)")
+    notShown = readSmiles(smiles).notShown.map((n) => n.said);
     read = drawnFromSmiles(smiles);
-  } catch {
-    return { ok: false, why: `Meno does not read ${JSON.stringify(smiles.slice(0, 80))} as a SMILES` };
+  } catch (e) {
+    return { ok: false, why: e instanceof SmilesError ? smilesErrorSaid(e) : `Meno does not read ${JSON.stringify(smiles.slice(0, 80))} as a SMILES` };
   }
   if (!read.atoms.length) return { ok: false, why: "That SMILES holds no atom" };
   const drawn = await ownSmilesPlaced(smiles, read, styleOf(page.style));
@@ -269,10 +285,18 @@ export async function planStructure(page: WorkspaceDocument, scope: Scope, smile
   const off = { x: (Math.min(...xs) + Math.max(...xs)) / 2 - (box.x0 + box.x1) / 2, y: (Math.min(...ys) + Math.max(...ys)) / 2 - (box.y0 + box.y1) / 2 };
   const spot = placeIn(page, frameOf(page, scope), nextInScheme(page, scope, w), w, h);
   if (!spot.clear) return { ok: false, why: NO_ROOM };
-  return { ok: true, plan: centredAt(drawn, { x: spot.at.x + off.x, y: spot.at.y + off.y }) };
+  const plan = centredAt(drawn, { x: spot.at.x + off.x, y: spot.at.y + off.y });
+  if (notShown.length) NOT_SHOWN.set(plan, notShown);
+  return { ok: true, plan };
 }
 
-/** The structure put down as a paste puts one down - not chosen: what the person has selected is theirs. Gives its name and its atoms' names, in the order the SMILES writes them. */
+/** What a structure's SMILES marks that its drawing does not show (lib/chem/smiles `notShown`: a trigonal bipyramid's arrangement, an octahedron's hand), by its plan. */
+const NOT_SHOWN = new WeakMap<Model, string[]>();
+
+/**
+ * The structure put down as a paste puts one down - not chosen: what the person has selected is theirs. Gives its name and its atoms'
+ * names, in the order the SMILES writes them; and, where its SMILES marks an arrangement the drawing does not show, what that is.
+ */
 export function makeStructure(d: () => WorkspaceDocument, calls: PageCalls, placed: Model): Changed {
   const first = d().nextId;
   calls.pasteModel(placed);
@@ -284,7 +308,8 @@ export function makeStructure(d: () => WorkspaceDocument, calls: PageCalls, plac
   // (lit, as what a conversation changed is: what it put, atoms and bonds)
   const put = new Set(ids.values());
   const lit = { atoms: [...put], bonds: d().model.bonds.filter((b) => put.has(b.a) && put.has(b.b)).map((b) => b.id) };
-  return { ok: true, value: { id: seenId("structure", first), atoms }, lit };
+  const notShown = NOT_SHOWN.get(placed);
+  return { ok: true, value: { id: seenId("structure", first), atoms, ...(notShown ? { notShown } : {}) }, lit };
 }
 
 /** A reaction arrow (`put`, "arrow"), as long as an arrow is drawn, lying across: after the last reactant, on its line, the scheme's own spacing. */

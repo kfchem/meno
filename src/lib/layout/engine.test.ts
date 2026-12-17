@@ -1252,8 +1252,10 @@ describe("an atom its bonds run straight through", () => {
     expect(middleAngle("O=[Se]=O", "Se")).toBeCloseTo(120, 6);
     expect(middleAngle("CN=S=NC", "S")).toBeCloseTo(120, 6);
     expect(middleAngle("CC(C)=S=O", "S")).toBeCloseTo(120, 6);
-    // (an azide drawn with its charges left off, -N=N=N: its middle N has an electron over, 5 - 0 - 4 = 1, and is read as no run - bent)
-    expect(middleAngle("CN=N=N", "N")).toBeCloseTo(120, 6);
+    // (an azide drawn with its charges left off, -N=N=N: its middle N has an electron over, 5 - 0 - 4 = 1, and is read as no run - bent;
+    //  a drawing the page holds with its mark, read as the writer reads its own text back, its four bonds kept, not refused)
+    const azide = readSmiles("CN=N=N", { overBonded: "read" });
+    expect(angleAt({ atoms: azide.atoms.map((a, i) => ({ el: a.el, hs: azide.hydrogens[i] })), bonds: azide.bonds.map((b) => ({ a: b.a1, b: b.a2, order: b.order })) }, 2)).toBeCloseTo(120, 6);
   });
 });
 

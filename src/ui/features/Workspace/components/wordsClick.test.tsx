@@ -9,6 +9,7 @@ import { editorLayoutOptions } from "../layoutOptions";
 import { DEFAULT_STYLE_CHOICE, styleOf } from "../../../../lib/chem/style";
 import Captions2D from "./Captions2D";
 import { IS_MAC } from "../../../../lib/doc/shortcuts";
+import { longPressMs } from "../longPress";
 
 // Words on the page pressed through the real component (Captions2D's own press, the pointer's moves on the window), as any thing on the
 // page is: a click selects them, a click on them selected alone - or a double-click - writes them anew, the caret at the click; a drag
@@ -139,7 +140,24 @@ async function page() {
     const c = st().captions.find((x) => x.id === id)!;
     return { x: c.x, y: c.y };
   };
-  return { doc, st, a, b, number, free, other, arrow, over, click, drag, at };
+  /** A press on the middle of the words `id`, `keys` held, held still past a long press and let go - or, `dx` given, dragged from there by it. */
+  const hold = async (id: number, keys: Partial<PointerEvent> = {}, dx = 0) => {
+    const c = st().captions.find((x) => x.id === id)!;
+    const from = screenOf(c.x, c.y);
+    vi.useFakeTimers();
+    try {
+      await press(id, from, keys);
+      await act(async () => void vi.advanceTimersByTime(longPressMs() + 20));
+      if (dx) {
+        await act(async () => fire("pointermove", from.x + dx / 2, from.y));
+        await act(async () => fire("pointermove", from.x + dx, from.y));
+      }
+      await act(async () => fire("pointerup", from.x + dx, from.y));
+    } finally {
+      vi.useRealTimers();
+    }
+  };
+  return { doc, st, a, b, number, free, other, arrow, over, click, drag, hold, at };
 }
 
 describe("a click on words", () => {
@@ -291,5 +309,40 @@ describe("words dragged", () => {
     await drag(over, 0, 190);
     expect(st().captions.find((x) => x.id === over)!.arrow).toBe(arrow);
     expect(st().arrows.find((x) => x.id === arrow)).toMatchObject({ x: 30, y: 30 });
+  });
+});
+
+describe("a long press on words (docs/EDITOR-2D.md, *What a long press takes*)", () => {
+  it("over an arrow: the arrow and all its words, whatever was selected let go; a drag from there moves them all, one undo step", async () => {
+    const { doc, st, free, arrow, over, hold, at } = await page();
+    const under = st().addCaption("rt", 30, 29, arrow);
+    st().selectCaptions([free]);
+    const depth = doc.history().undoDepth;
+    await hold(over);
+    expect([[...st().selArrows], [...st().selCaptions].sort((x, y) => x - y)]).toEqual([[arrow], [over, under].sort((x, y) => x - y)]);
+    // (taking a selection is no step)
+    expect(doc.history().undoDepth).toBe(depth);
+    await hold(over, {}, 80);
+    // (80 px, 2 units, on all three; the free words let go stay)
+    expect([st().arrows.find((x) => x.id === arrow)!.x, at(over).x, at(under).x]).toEqual([32, 32, 32]);
+    expect(at(free).x).toBe(0);
+    expect(doc.history().undoDepth).toBe(depth + 1);
+  });
+
+  it("a structure's number: it and its structure; free words: themselves", async () => {
+    const { st, a, b, number, free, hold } = await page();
+    await hold(number);
+    expect([[...st().sel.atoms].sort((x, y) => x - y), [...st().selCaptions]]).toEqual([[a, b].sort((x, y) => x - y), [number]]);
+    await hold(free);
+    expect([st().sel.atoms.size, [...st().selCaptions]]).toEqual([0, [free]]);
+  });
+
+  it("with Shift, Ctrl or Cmd, or Option or Alt held: no long press - nothing taken with them", async () => {
+    const { st, arrow, over, hold } = await page();
+    for (const keys of [{ shiftKey: true }, { ctrlKey: true }, { metaKey: true }, { altKey: true }]) {
+      st().clearSel();
+      await hold(over, keys);
+      expect(st().selArrows.has(arrow)).toBe(false);
+    }
   });
 });

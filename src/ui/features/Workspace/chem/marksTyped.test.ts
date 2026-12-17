@@ -54,8 +54,8 @@ describe("metalPairsIn reads the pairs only of a block that is the SMILES's own 
 
 describe("the largest chelate ring a mark cannot put across (seven atoms with the metal)", () => {
   it("a ring of seven is refused, of eight read", () => {
-    expect(() => readSmiles("[Co@OH1+]123456.[NH2]1CCCC[NH2]6.Cl2.Cl3.[NH3]4.[NH3]5", { metalMarks: true })).toThrow(/two ends of one chelate across/);
-    expect(readSmiles("[Co@OH1+]123456.[NH2]1CCCCC[NH2]6.Cl2.Cl3.[NH3]4.[NH3]5", { metalMarks: true }).arrangements).toHaveLength(1);
+    expect(() => readSmiles("[Co@OH1+]123456.[NH2]1CCCC[NH2]6.Cl2.Cl3.[NH3]4.[NH3]5")).toThrow(/two ends of one chelate across/);
+    expect(readSmiles("[Co@OH1+]123456.[NH2]1CCCCC[NH2]6.Cl2.Cl3.[NH3]4.[NH3]5").arrangements).toHaveLength(1);
   });
 });
 
@@ -118,7 +118,7 @@ describe("a metal's mark in a typed SMILES is read by Meno's one SMILES reader a
     const smiles = "Cl[Pt@SP1-2](Cl)(Br)Br.Cl[Pd@-2](Cl)(Br)Br";
     const els = ["Cl", "Pt", "Cl", "Br", "Br", "Cl", "Pd", "Cl", "Br", "Br"];
     const bonds: [number, number][] = [[0, 1], [1, 2], [1, 3], [1, 4], [5, 6], [6, 7], [6, 8], [6, 9]];
-    expect(readSmiles(smiles, { metalMarks: true }).arrangements).toEqual([{ metal: 1, pairs: [[0, 3], [2, 4]] }]);
+    expect(readSmiles(smiles).arrangements).toEqual([{ metal: 1, pairs: [[0, 3], [2, 4]] }]);
     const at = (x: number, y: number) => [x, y];
     // (the plugin's picture draws the Pt trans - Cl across Cl - an isomer the text did not write: marked, never drawn as given; the Pd,
     //  given nothing, marked)

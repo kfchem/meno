@@ -4,6 +4,7 @@ import { StoreApi } from "zustand";
 import { fragmentOf } from "../../chem/cleanUp";
 import { atomsTaken, pathBetween } from "../../utils/selection";
 import { selectable } from "../../conversation/selected";
+import { smartSelection, type HeldThing } from "../../utils/smartSelect";
 import { selectionHeld } from "../oneSelection";
 
 type SetState = StoreApi<EditorState>["setState"];
@@ -289,6 +290,12 @@ export function createSelectionSlice(set: SetState) {
         }
       }),
 
+    /** A long press: the thing with what belongs to it, or the selection kept where it holds all of that already (utils/smartSelect). */
+    holdSelect: (p: HeldThing) =>
+      set((prev: EditorState) => {
+        const next = smartSelection(prev, p);
+        return next ? { ...prev, ...next } : prev;
+      }),
     selectMarkAlone: (key: string) => set((prev: EditorState) => ({ ...prev, ...clearedSel(), selMarks: new Set([key]) })),
 
     /**

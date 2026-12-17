@@ -221,7 +221,7 @@ model could ask the person instead.
   - An arrow between atoms or an electron arrow by its own name: as its structure gives it, and where its middle lies - where words beside it go.
   - A reaction arrow: its kind, heads and line as its menu names them, its tail and point, its words by name, and the structures at its tail and past its point.
   - Words: what they say, where they lie, the arrow they go with or the structure they belong to, whether they are its compound's number, and their colour.
-  - A molecule in 3D: its atoms, its charge and multiplicity, its energies with the level they were found at, and its imaginary frequencies.
+  - A molecule in 3D: its atoms, its charge and multiplicity, its energies with the level they were found at, and its imaginary frequencies; how it is turned (`turn`, a quaternion), the frame it shows of how many (`frame`, `frames`), and its measurements with their values in that frame (`measures`).
   - A text: its words. A PDF: the words of the pages asked for, as Meno reads them; its compounds' numbers as Meno holds them.
   - A set: its rows that lie in scope, by name; its frame; its wires to steps in scope.
   - A step: its kind, its doer, its options, and whether its last run was done or failed; where its card lies; each input with the wires into it from sets in scope; the set each of its exits gives.
@@ -249,6 +249,7 @@ model could ask the person instead.
 - Rewrite a structure in place (`change`'s `rewrite`): its mapped SMILES, edited, made the structure in one step - a group swapped, a ring added, a centre inverted - every atom mapped kept by its name and in its place, every configuration the SMILES states drawn as it states it (*To rewrite a structure*, as built).
 - Set one thing of one atom, bond or step where it is (`change`'s `set`), by the name `read` gives it: a single bond drawn anew - a wedge or a hashed wedge narrow at the end named, a wavy, bold, hashed or dashed line, or a plain one - a bond's order (single, double, triple), an atom's label, written as the person types one, its charge, or an unpaired electron on it; a step's options. Nothing else moves, and every name stays. Its answer says what Meno now reads where it differs.
 - Put an arrow between two atoms, an electron arrow, or words (`put`); number a scheme's compounds (`change`'s `number`); colour an atom, a bond, a structure, an arrow or words, highlight an atom, a bond or a structure, set an arrow's kind, heads, line or dashes, and write words anew (`set`) - each as the person's own menu, card or typing does it (*Arrows, words, numbers and colours*, as built). Never the workspace's style.
+- Turn a molecule in 3D, show another of its frames, measure a distance, an angle or a torsion angle of it, and set one to a value (`change`'s `set`) - as the selection's handle, its frames chip, *Measure* and *Set distance…* do it (*A molecule in 3D*, as built).
 - Make a structure in 3D (`put`'s `3D structure`), and read a structure out of a picture or a figure on a PDF's page (`put`'s `structure from a figure`) - as the person's own *3D structure* and *Read as structure* do, through the same plugins asked the same way, on this computer (*3D structures and figures read*, as built).
 - Build a workflow's steps through the page's own calls: add a step (with Settings' defaults for its role), wire, unwire (`delete` of a wire), move, delete, put down a procedure (`put`'s `procedure`, *A procedure put down*, as built), and set a step's options.
   - A step's kind is changed only among those its doer fills.
@@ -411,6 +412,7 @@ going on with it is shown the tools it has (`conversationToolsAsOneTable`).
   - with no model or outside-entrance plugin added, nothing is sent and nothing listens, and the card says why;
   - a reply holding HTML, a picture or a link is shown as text, and nothing is fetched for it;
   - a turn that reaches its limit stops and says so;
+  - a molecule in 3D (`conversation/view3d.test.ts`): four carbons a bond of 1.5 Å apart along x, y and z read a distance of 1.5 Å, an angle of 90° and a torsion angle of 90°, each measured as *Measure* adds it, in one step; set to 1.54 Å, 120° and 180° in place, read back so, and one undo after *Keep* puts the atoms back; set on a conformer set showing its third frame, a copy of that frame is made beside it, read back so, both lit; a turn of 90° about y reads `[0, 0.7071, 0, 0.7071]`, 90° about x then y `[0.5, 0.5, -0.5, 0.5]`, `"first": true` the turn *Reset orientation* gives; the second of three frames shown, its measurements read in it; *Discard*, and *Keep* then undo, turn it back and show the frame it showed; tried in the frame shown, a copy that would lie under the card is refused where the first frame's ring would have let nothing turn; a molecule outside the frame, a frame or an atom it has not, an atom named twice, a measurement there already, a value past its limits, a torsion angle about a ring bond or two atoms not bonded, a value with no measurement and the right to propose withheld are each refused in words, the page as it was;
   - a structure in 3D and a figure read (`conversation/made3d.test.ts`, the plugins stood in for): ethanol in the frame made in 3D waits faint, *Keep* keeps it and one undo then takes it away, *Discard* leaves the page as it was; the card's line says *Making the 3D structure…* while it is made, and *Stop* puts nothing down; butan-2-ol drawn without a wedge is asked about first, then made as both; a structure outside the frame, a picture outside it and a PDF outside it are each refused in words, and no plugin is asked; a picture and a PDF's region in the frame each give a structure waiting as a change set; a conversation cannot reach a step's *Run*.
 
 ## Stage 1, as pull requests
@@ -520,6 +522,16 @@ cover is eased off the card to its left, inside what it sees, as after the
 tab's drag (*A thing let go with its middle on the card is eased off it*,
 above). The move and the settle are one step of undo. A thing moved in
 with it, selected, is moved in by the person.
+
+A long press on the card (docs/EDITOR-2D.md, *What a long press takes*;
+`conversation/cardPress`, utils/holdPress) takes the conversation with
+what lies inside its frame - what it sees (`inScope`): its structures,
+molecules in 3D, pictures, texts' sheets, PDFs, arrows with all their
+words, "+" signs, words, sets and steps - or, all of that selected
+already, keeps the selection; a drag from there moves the selection, as
+one step, and so carries what it sees with it. Shapes, ink, catalytic
+cycles and slides inside, which it does not see, are not taken. Its tab
+holds no such press: it drags the frame alone, as above.
 
 Delete takes the conversations selected with the rest, in the same step,
 but not one whose turn is running: it stays, and stays selected, as its
@@ -1110,7 +1122,9 @@ own is started, and nothing goes out.
   could be, and the call is made again with `"stereoisomers": "one"` or
   `"all"`, each stereoisomer then a molecule of its own. Put down in a row
   beside the drawing, rising out of it, inside the frame and clear of what
-  lies there; where no row fits, nothing is put down and it says so.
+  lies there, by the person's rule (docs/WORKSPACE.md, *Beside its
+  drawing*), the frame a view that does not move; where no row fits,
+  nothing is put down and it says so.
   - While it is made - a large one's minutes - the card's line says what
     the person's says: *Making the 3D structure…*. *Stop* ends the search,
     and nothing is put down.
@@ -1155,6 +1169,63 @@ card saying *Put down 2 3D structures, as one undo step*. *Keep*, and they
 are drawn as any other. Asked for the compound in the figure on a PDF's
 fourth page, it reads the region `read` gave, and the structure is put
 beside the PDF, lit; *Discard* takes it away.
+
+### A molecule in 3D
+
+What the chemist does to a molecule in 3D with the selection's handle, its
+frames chip and *Measure*, a conversation does in its frame through the
+same calls, under *may propose changes* (`conversation/view3d`): one thing
+at a time, by `change`'s `set` on `molecule:3`. Nothing runs a program: a
+value set moves atoms as the person's typed one does.
+
+- **A turn**, `{"turn": {"y": 90}}`: degrees about the page's axes - x to
+  the right, y up, z toward the person - x, then y, then z, each about the
+  page's own axis as a drag across it turns it, from how it is turned now;
+  or `{"first": true}`, as first seen - what *Reset orientation* gives
+  back - and turned from there. As the handle's turn is, it is kept as a
+  step (`keepTurns3d`), so that it waits in the turn's change set. Its
+  answer gives the turn as `read` does: a quaternion `[x, y, z, w]`.
+- **A frame shown**, `{"show": 2}`: counted from 1 as its chip counts them,
+  of the frames `read` gives. Which frame is shown is the view's, as the
+  chip's is; a conversation's is kept as a step besides (`keepFrames3d`),
+  so that *Discard* and undo show again the frame shown before.
+- **A measurement**, `{"measure": [1, 2, 3]}`: two atoms a distance, three
+  an angle, four a torsion angle, numbered from 1 as `read` lists them -
+  Meno's own atom order - and measured in the frame shown, as *Measure*
+  adds one (`measure3d`). With `"value"`, set to it as *Set distance…*,
+  *Set angle…* or *Set torsion angle…* sets a typed one (`setMeasure3d`):
+  the side of the last atom named moves - for a torsion angle, the side of
+  the third. A molecule of its own is edited in place; a result - a
+  conformer set, a calculation's, a path - never is: the edit is a copy
+  of the frame shown, beside it, saying what it is a copy of, and its
+  answer names it (`copyOf`). A distance is set from 0.5 to 20 Å, an
+  angle from 1 to 179°; a torsion angle comes round into (-180, 180], and
+  is set only about a bond between its middle two atoms that is in no
+  ring. Its answer gives the measurement's value as `read` does: a
+  distance in Å to three places, an angle to one.
+- **Waiting**: a molecule measured or edited is drawn faint and outlined,
+  as all a conversation changes is, and its card counts it - *Added a
+  measurement*, *changed a 3D structure's shape*, *put down a 3D
+  structure*. A turn and a frame shown are the view's: they are not drawn
+  faint, and the card says *Turned a 3D structure* and *Showed another
+  frame of a 3D structure*. *Discard*, or *Keep* then one undo, puts all
+  back: the atoms, the measurements, the turn, the frame shown.
+- **Refused in words**: a molecule outside the frame is *There is no such
+  object*; a frame or an atom it has not, an atom named twice, a
+  measurement there already, a value past its limits or one it has, a
+  turn it is turned so already, a frame shown already, a torsion angle
+  about a ring bond or about atoms not bonded, a value with no
+  measurement. A copy that would lie past the frame or under the card is
+  refused as anything put there is, tried in the frame shown.
+
+How it is used: the chemist asks, in a frame round a conformer set of
+butane, for the C-C-C-C torsion angle of the third conformer turned to
+face them. The conversation shows the third frame, measures atoms 1, 2, 3
+and 4, and turns it 90° about y; the frames chip moves to 3, the
+measurement appears, and the molecule turns, the card saying *Added a
+measurement, turned a 3D structure and showed another frame of a 3D
+structure, as one undo step*. *Discard*, and it shows the first frame
+again, turned as it was, without the measurement.
 
 ### Keep and Discard
 

@@ -313,6 +313,12 @@ export function createMolecules3dSlice(doc: DocumentStore<WorkspaceDocument>, se
       const after = doc.getState();
       if (after !== before) noteTurns(doc, `kept-${++kept}`, before, after, turnsBefore, turnsAfter);
     },
+    keepFrames3d: (framesBefore: Record<number, number | undefined>, framesAfter: Record<number, number>) => {
+      const before = doc.getState();
+      // (what is in the page is as it was: a step of the document's all the same, for the frames to go with - as a turn's)
+      doc.edit(Object.keys(framesAfter).length > 1 ? "show frames" : "show frame", (d) => ({ ...d }));
+      noteFrames(doc, before, doc.getState(), framesBefore, framesAfter);
+    },
     moveMolecule3d: (id: number, at: { x: number; y: number }, gesture?: string) => {
       doc.edit("move molecule", (d) => ops.moveMolecule3d(d, id, at), gesture ? { coalesceKey: gesture } : undefined);
     },
@@ -490,9 +496,19 @@ export function createMolecules3dSlice(doc: DocumentStore<WorkspaceDocument>, se
       const m = chosen && molecules3d.find((x) => x.id === chosen.id);
       const atoms = m && chosenPath(m, chosen);
       if (!chosen || !atoms) return;
-      const label = ["", "", "measure distance", "measure angle", "measure torsion angle"][atoms.length];
-      doc.edit(label, (d) => ops.addMeasure3d(d, chosen.id, atoms));
+      get().measure3d(chosen.id, atoms);
       set((prev) => ({ ...prev, chosen3d: null }));
+    },
+    measure3d: (id: number, atoms: readonly number[], ordered = false) => {
+      const m = doc.getState().molecules3d?.find((x) => x.id === id);
+      if (!m || atoms.length < 2 || atoms.length > 4) return null;
+      // (measured already, either way along: that one - put in this order, where asked)
+      const same = (xs: readonly number[]) => xs.join() === atoms.join() || xs.join() === [...atoms].reverse().join();
+      const had = (m.measures ?? []).find((x) => same(x.atoms));
+      if (had && !ordered) return null;
+      const label = ["", "", "measure distance", "measure angle", "measure torsion angle"][atoms.length];
+      doc.edit(label, (d) => (had ? ops.orderMeasure3d(d, id, had.id, [...atoms]) : ops.addMeasure3d(d, id, [...atoms])));
+      return doc.getState().molecules3d?.find((x) => x.id === id)?.measures?.find((x) => same(x.atoms))?.id ?? null;
     },
     editMeasure3d: (x: { id: number; measure: number } | null) =>
       set((prev) => (prev.measureEdit3d?.id === x?.id && prev.measureEdit3d?.measure === x?.measure ? prev : { ...prev, measureEdit3d: x })),
@@ -538,12 +554,8 @@ export function createMolecules3dSlice(doc: DocumentStore<WorkspaceDocument>, se
       const atoms = m && chosenPath(m, chosen);
       if (!chosen || !m || !atoms) return;
       // (measured already, either way along: that one, put in the order chosen - the side moved is the last atom's)
-      const same = (xs: number[]) => xs.join() === atoms.join() || xs.join() === [...atoms].reverse().join();
-      const had = (m.measures ?? []).find((x) => same(x.atoms));
-      const label = ["", "", "measure distance", "measure angle", "measure torsion angle"][atoms.length];
-      doc.edit(label, (d) => (had ? ops.orderMeasure3d(d, m.id, had.id, atoms) : ops.addMeasure3d(d, m.id, atoms)));
-      const x = get().molecules3d.find((k) => k.id === m.id)?.measures?.find((k) => same(k.atoms));
-      set((prev) => ({ ...prev, chosen3d: null, measureEdit3d: x ? { id: m.id, measure: x.id } : null }));
+      const x = get().measure3d(m.id, atoms, true);
+      set((prev) => ({ ...prev, chosen3d: null, measureEdit3d: x != null ? { id: m.id, measure: x } : null }));
     },
     removeMeasure3d: (id: number, measure: number) => {
       doc.edit("delete measurement", (d) => ops.removeMeasure3d(d, id, measure));

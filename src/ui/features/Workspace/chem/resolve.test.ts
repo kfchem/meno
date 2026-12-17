@@ -56,6 +56,8 @@ describe("a typed string read where it is typed", () => {
     expect(resolve("Qqx", "group").problem).toBe('"Qqx" is not a group, an element or a SMILES with "*"');
     expect(resolve("DMF", "group").problem).toBe("DMF is a whole molecule, not a group: it is attached by none of its atoms");
     expect(resolve("*=C", "group").problem).toBe('The "*" is bonded by one single bond to the atom the group is attached by.');
+    // (a place in the SMILES counted in the text as the person typed it, not as it is trimmed)
+    expect(resolve("  *CC=", "group").problem).toBe("The SMILES cannot be read: the = at character 6 joins no atom");
   });
 
   it("a molecule the dictionary has is named; a formula read by rule and a complex's formula only by their label", () => {

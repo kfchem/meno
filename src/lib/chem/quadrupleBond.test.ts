@@ -9,18 +9,18 @@ import { QUADRUPLE_REFUSED, readSmiles } from "./smiles";
 
 describe("a quadruple bond typed in a SMILES", () => {
   it("is refused, saying where it is and why: between two atoms, at a ring's closure, between two metals", () => {
-    expect(() => readSmiles("C$C")).toThrow('Cannot read "$" at 1 in C$C: a quadruple bond, which Meno does not draw');
+    expect(() => readSmiles("C$C")).toThrow("the $ at character 2 is a quadruple bond, which Meno does not draw");
     expect(() => readSmiles("C$1CCC1")).toThrow(QUADRUPLE_REFUSED);
     expect(() => readSmiles("[Mo]$[Mo]")).toThrow(QUADRUPLE_REFUSED);
   });
 
   it("is refused on the drawing's route and as a group's structure, in the same words", () => {
     expect(() => smilesInput("[Re]$[Re]")).toThrow(QUADRUPLE_REFUSED);
-    expect(structureProblem("*C$C")).toBe('The SMILES cannot be read: Cannot read "$" at 2 in *C$C: a quadruple bond, which Meno does not draw');
+    expect(structureProblem("*C$C")).toBe("The SMILES cannot be read: the $ at character 3 is a quadruple bond, which Meno does not draw");
   });
 
   it("leaves the other bond symbols as they were: single, double, triple and aromatic", () => {
-    expect(readSmiles("C-C=C#C").bonds.map((b) => b.order)).toEqual([1, 2, 3]);
+    expect(readSmiles("C-C=C-C#C").bonds.map((b) => b.order)).toEqual([1, 2, 1, 3]);
     expect(readSmiles("c1ccccc1").bonds.every((b) => b.order === 4)).toBe(true);
     expect(readSmiles("c1:c:c:c:c:c1").bonds.every((b) => b.order === 4)).toBe(true);
   });

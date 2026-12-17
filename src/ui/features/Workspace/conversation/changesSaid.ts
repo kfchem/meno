@@ -1,4 +1,5 @@
 import type { WorkspaceDocument } from "../document";
+import type { Shown3D } from "./change";
 import { kindInfo } from "../workflow/kinds";
 
 /** What a turn's changes leave to say besides that it changed the page, as the card and the column say it alike. */
@@ -110,9 +111,9 @@ const RELATION_NOUN: Record<string, readonly [string, string]> = { link: ["arrow
 /**
  * What a turn's changes did to the page, as its card's waiting line counts them - what each thing is, never how it was made, never
  * which by name (docs/CONVERSATIONS.md, *Keep and Discard*): "Removed 3 atoms and an arrow between atoms, as one undo step."
- * `was` is the page before its first change, `now` after its last.
+ * `was` is the page before its first change, `now` after its last; `shown`, the molecules in 3D they turned or showed another frame of.
  */
-export function changesCounted(was: Page, now: Page): string {
+export function changesCounted(was: Page, now: Page, shown?: Shown3D): string {
   const atWas = new Map(was.model.atoms.map((a) => [a.id, a]));
   const atNow = new Map(now.model.atoms.map((a) => [a.id, a]));
   const bondsWas = new Map(was.model.bonds.map((b) => [b.id, b]));
@@ -152,6 +153,11 @@ export function changesCounted(was: Page, now: Page): string {
     ...(cs.filter((c) => !c.number).length ? ["words"] : []),
   ];
   const idsOf = (xs: readonly { id: number }[] | undefined) => new Set((xs ?? []).map((x) => x.id));
+  // (each thing there before and after, as it was and as it is)
+  const kept = <T extends { id: number }>(a: readonly T[] | undefined, b: readonly T[] | undefined) => {
+    const by = new Map((a ?? []).map((x) => [x.id, x]));
+    return (b ?? []).flatMap((x) => (by.has(x.id) ? [[by.get(x.id)!, x] as const] : []));
+  };
   const gone = <T extends { id: number }>(a: readonly T[] | undefined, b: readonly T[] | undefined) => (a ?? []).filter((x) => !idsOf(b).has(x.id));
   const some = (n: number, one: string, many: string) => (n ? [counted(n, one, many)] : []);
   const removed = [
@@ -175,14 +181,20 @@ export function changesCounted(was: Page, now: Page): string {
     ...some(gone(now.texts, was.texts).length, "text", "texts"),
     ...some(gone(now.molecules3d, was.molecules3d).length, "3D structure", "3D structures"),
   ];
-  const added = [...some(newAtoms, "atom", "atoms"), ...some(newBonds, "bond", "bonds"), ...some(gone(now.steps, was.steps).length, "step", "steps"), ...some(gone(now.sets, was.sets).length, "set", "sets")];
+  // (a molecule in 3D's measurements, each new one - and its atoms put elsewhere, a value set in place)
+  const molecules = kept(was.molecules3d, now.molecules3d);
+  const measured = molecules.reduce((n, [p, q]) => n + (q.measures ?? []).filter((x) => !(p.measures ?? []).some((y) => y.id === x.id)).length, 0);
+  const reshaped = molecules.filter(([p, q]) => p.atoms !== q.atoms || p.frames !== q.frames).length;
+  const added = [
+    ...some(newAtoms, "atom", "atoms"),
+    ...some(newBonds, "bond", "bonds"),
+    ...some(gone(now.steps, was.steps).length, "step", "steps"),
+    ...some(gone(now.sets, was.sets).length, "set", "sets"),
+    ...some(measured, "measurement", "measurements"),
+  ];
   const stepsWas = new Map((was.steps ?? []).map((s) => [s.id, s]));
   // (what is drawn in another colour, or highlighted otherwise - an atom, a bond, an arrow of any kind, words: a colour alone, never
   //  counted as changed besides)
-  const kept = <T extends { id: number }>(a: readonly T[] | undefined, b: readonly T[] | undefined) => {
-    const by = new Map((a ?? []).map((x) => [x.id, x]));
-    return (b ?? []).flatMap((x) => (by.has(x.id) ? [[by.get(x.id)!, x] as const] : []));
-  };
   const differs = <T extends { id: number }>(a: readonly T[] | undefined, b: readonly T[] | undefined, of: (x: T) => unknown) => kept(a, b).filter(([p, q]) => JSON.stringify(of(p) ?? null) !== JSON.stringify(of(q) ?? null));
   const inkOf = (c: NonNullable<Page["captions"]>[number]) => (c.marks ?? []).map((m) => [m.from, m.to, m.color ?? null]).filter((m) => m[2] !== null);
   const coloured = [
@@ -209,7 +221,11 @@ export function changesCounted(was: Page, now: Page): string {
       ? ["words"]
       : []),
     ...some((now.steps ?? []).filter((s) => stepsWas.has(s.id) && JSON.stringify(stepsWas.get(s.id)!.options) !== JSON.stringify(s.options)).length, "step's options", "steps' options"),
+    ...some(reshaped, "3D structure's shape", "3D structures' shapes"),
   ];
+  // (what was shown otherwise, the view's: a molecule in 3D turned, or another of its frames shown)
+  const turned3d = Object.keys(shown?.turns ?? {}).length;
+  const framed3d = Object.keys(shown?.frames ?? {}).length;
   const wired = gone(now.wires, was.wires).length;
   // (a wire taken away between a set and a step that both stay: one gone with its step or its set is said with it)
   const stayed = (w: NonNullable<Page["wires"]>[number]) => idsOf(now.sets).has(w.from.set) && idsOf(now.steps).has(w.to.step);
@@ -227,7 +243,8 @@ export function changesCounted(was: Page, now: Page): string {
     ...(unwired ? [`unwired ${unwired === 1 ? "a set from a step" : `${unwired} sets from steps`}`] : []),
     ...(how.moved || movedSteps || movedSets ? [`moved ${listed([...some(how.moved, "structure", "structures"), ...some(movedSteps, "step", "steps"), ...some(movedSets, "set", "sets")])}`] : []),
     ...(how.atoms ? [`moved ${counted(how.atoms, "atom", "atoms")}`] : []),
-    ...(how.turned ? [`turned ${counted(how.turned, "structure", "structures")}`] : []),
+    ...(how.turned || turned3d ? [`turned ${listed([...some(how.turned, "structure", "structures"), ...some(turned3d, "3D structure", "3D structures")])}`] : []),
+    ...(framed3d ? [`showed another frame of ${counted(framed3d, "3D structure", "3D structures")}`] : []),
     ...(how.over ? [`turned ${counted(how.over, "structure", "structures")} over`] : []),
     ...(removed.length ? [`removed ${listed(removed)}`] : []),
   ];
