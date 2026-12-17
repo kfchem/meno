@@ -76,16 +76,18 @@ describe("a peptide's main chain", () => {
     expect(out.y[18]).toBeGreaterThan(out.y[17]);
   });
 
-  it("lays glutathione's level from its glutamate's N through that residue's side chain, its acid hanging below", () => {
+  it("lays glutathione's level from its glutamate's N through that residue's side chain, its acid standing up, its C=O held up", () => {
     // (C(CC(=O)N[C@@H](CS)C(=O)NCC(=O)O)[C@@H](C(=O)O)N: H2N 19-CH 15(COOH 16)-CH2 0-CH2 1-C(=O) 2-NH 4-CH 5(CH2SH 6)-C(=O) 8-NH 10-
     // CH2 11-COOH 12)
     const { out } = laid(smilesOf("Glutathione"));
     const chain = [19, 15, 0, 1, 2, 4, 5, 8, 10, 11, 12];
-    chain.slice(1).forEach((b, i) => expect(direction(out, chain[i], b)).toBeCloseTo(i % 2 ? 30 : -30, 6));
-    expect(direction(out, 15, 16)).toBeCloseTo(-90, 6);
-    expect(direction(out, 5, 6)).toBeCloseTo(90, 6);
-    // (the C end's acid on a peak of the zigzag, its C=O up)
-    expect(direction(out, 12, 13)).toBeCloseTo(90, 6);
+    chain.slice(1).forEach((b, i) => expect(direction(out, chain[i], b)).toBeCloseTo(i % 2 ? -30 : 30, 6));
+    // (the glutamate's acid straight up from its alpha carbon, its C=O 17 above its carbon; the cysteine's CH2SH down)
+    expect(direction(out, 15, 16)).toBeCloseTo(90, 6);
+    expect(out.y[17]).toBeGreaterThan(out.y[16] + 0.25);
+    expect(direction(out, 5, 6)).toBeCloseTo(-90, 6);
+    // (the C end's acid in a trough of the zigzag, its C=O down, as the C end's is laid)
+    expect(direction(out, 12, 13)).toBeCloseTo(-90, 6);
   });
 
   it("lays a chain through proline level on both sides, its N-to-alpha-carbon bond along the line, its ring away from the C=O's", () => {

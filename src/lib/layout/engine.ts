@@ -1330,18 +1330,23 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
     const most = Math.max(0, ...grownAll.map((c) => levelBonds(c.pos)));
     const levelled = most ? grownAll.filter((c) => levelBonds(c.pos) === most) : grownAll;
     // (and of those, the ones that hang the most free amines straight down from their C-alpha off a ring, as a lone amino acid's NH2 -
-    // the N end's of a peptide besides the one laid level, whose own N end is the chain's left end, level; and of those, the ones
-    // that set the chain's first C-alpha off a ring low, the atom after it on the chain above it, the phase a lone amino acid is drawn
-    // in: what leaves that C-alpha off the chain then points down - its side chain, or glutathione's glutamate's acid - and the
-    // C=O after it up)
+    // the N end's of a peptide besides the one laid level, whose own N end is the chain's left end, level)
     const acyl = (v: number) => mol.neighbours[v].some((w) => mol.el[w] === "O" && orderOf(mol, v, w) === 2);
     const amines = level ? [...mol.residues.values()].filter((r) => here.has(r.alpha) && mol.systemOf[r.alpha] < 0 && r.previous < 0 && !mol.neighbours[r.n].some((v) => v !== r.alpha && acyl(v))) : [];
     const hanging = (pos: Grown) => amines.filter((r) => Math.abs(angleOf(sub(pos.get(r.n)!, pos.get(r.alpha)!)) + Math.PI / 2) < Math.PI / 6 + LEVEL_WITHIN).length;
     const mostHanging = Math.max(0, ...levelled.map((c) => hanging(c.pos)));
     const amined = levelled.filter((c) => hanging(c.pos) === mostHanging);
-    const first = level ? level.chain.findIndex((a, k) => mol.systemOf[a] < 0 && mol.residues.has(a) && k + 1 < level.chain.length) : -1;
+    const first = level ? level.chain.findIndex((a, k) => mol.systemOf[a] < 0 && level.chain[k + 1] === mol.residues.get(a)?.carbonyl) : -1;
     const low = (pos: Grown) => first < 0 || pos.get(level!.chain[first + 1])!.y > pos.get(level!.chain[first])!.y;
-    const lowered = amined.some((c) => low(c.pos)) ? amined.filter((c) => low(c.pos)) : amined;
+    // (and of those, the ones that hold up the most acids' C=O that hang off the chain - above its carbon, as an acid's C=O is wherever
+    // it can be: glutathione's glutamate's COOH; the chain's own last C(=O) is laid by its zigzag's phase; and of those, the ones that
+    // set the chain's first C-alpha off a ring low, its C=O carbon above it, the phase a lone amino acid is drawn in: what leaves that
+    // C-alpha off the chain then points down, that C=O up)
+    const acidsOff = level ? piece.filter((v) => mol.acyls.get(v)?.kind === "acid" && !level.chain.includes(v)) : [];
+    const heldUp = (pos: Grown) => acidsOff.filter((c) => pos.get(mol.acyls.get(c)!.double)!.y > pos.get(c)!.y + 0.25).length;
+    const mostUp = Math.max(0, ...amined.map((c) => heldUp(c.pos)));
+    const acidsUp = amined.filter((c) => heldUp(c.pos) === mostUp);
+    const lowered = acidsUp.some((c) => low(c.pos)) ? acidsUp.filter((c) => low(c.pos)) : acidsUp;
     // (a steroid's frame set by its skeleton before anything that hangs from it is weighed: only the frames that lay each steroid of
     // the piece as the steroid rules orient it go on - rings A and B a level row, C and D above and to the right - and of what is set
     // right after, only what still lays it so: `steroidsLaid`)

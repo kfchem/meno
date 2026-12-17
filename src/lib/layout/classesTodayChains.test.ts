@@ -51,6 +51,8 @@ const statements: Statement[] = [
   { molecule: "Aspartame", says: "N end 20 left, C end 2 right", holds: (s) => s.right(2, 20) },
   // (its aspartate's acid, hanging from its side chain, with its C=O 18 up from its carbon 17)
   { molecule: "Aspartame", says: "the acid's C=O 18 up from its carbon 17", holds: (s) => s.above(18, 17) },
+  // (glutathione's glutamate's acid, off its level chain, with its C=O 17 up from its carbon 16)
+  { molecule: "Glutathione", says: "the glutamate's acid's C=O 17 up from its carbon 16", holds: (s) => s.above(17, 16) },
   // (each main chain from its N end's N to its C end's carbonyl carbon through every alpha carbon, each side chain a branch however
   //  long. Glutathione: the glutamate's N 19 and C-alpha 15, its side chain 0-1-2 to the cysteine's N 4, C-alpha 5 and C=O carbon 8,
   //  the glycine's N 10, C-alpha 11 and carboxyl C 12. Aspartame: the aspartate's N 20, C-alpha 15 and C=O carbon 13, the

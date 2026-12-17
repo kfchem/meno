@@ -1405,11 +1405,15 @@ made after could put an H that was clear into something (`squareUp` in
     Of the two ways a zigzag can lie level,
     the one that hangs a free NH2 off the chain straight down from its alpha
     carbon, as a lone amino acid's (one of a second run of the piece); then
-    the one with the chain's first alpha carbon low, the bond to it from the
-    N end's N falling and the next one rising, the phase an amino acid alone
-    is drawn in: what leaves that alpha carbon off the chain points down,
-    and the C=O after it up (glutathione's glutamate's acid hangs down, its
-    N end up to the left). No zigzag with
+    the one that holds up the most acids' C=O hanging off the chain, above
+    their carbon as an acid's C=O is wherever it can be (glutathione's
+    glutamate's COOH stands up from its alpha carbon, the chain's N end
+    below it to the left, and the glycine's acid at the C end lies on the
+    zigzag with its C=O down, as the C end's is laid above); then the one
+    with the chain's first alpha carbon low, the bond to it from the N end's
+    N falling and the next one rising, the phase an amino acid alone is
+    drawn in: what leaves that alpha carbon off the chain points down, and
+    the C=O after it up. No zigzag with
     120 degrees at every atom passes level through a proline: its regular
     pentagon, the chain's bonds on its bisectors, would turn the chain the
     same way at its N and alpha carbon, by 54 degrees each, 108 in all,
