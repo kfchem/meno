@@ -65,5 +65,9 @@ describe("a SMILES before it is laid out", () => {
     expect(smilesUnplaced("[2H][C@](F)(Cl)Br").model.atoms.map((a) => a.el)).toEqual(["H", "C", "F", "Cl", "Br"]);
     expect(smilesUnplaced("[H]C(F)(Cl)Br").model.atoms.map((a) => a.el)).toEqual(["H", "C", "F", "Cl", "Br"]);
     expect(smilesUnplaced("[H]/C(F)=C/F").model.atoms.map((a) => a.el)).toEqual(["H", "C", "F", "C", "F"]);
+    // (a CH2 marked: no centre, its mark left out before any H is folded - both H's stay atoms)
+    const twoH = smilesUnplaced("[H][C@]([H])(F)Cl");
+    expect(twoH.model.atoms.map((a) => a.el)).toEqual(["H", "C", "H", "F", "Cl"]);
+    expect(twoH.input.atoms.some((a) => a.tetra)).toBe(false);
   });
 });
