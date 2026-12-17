@@ -8,6 +8,8 @@ import type { Point } from "./geometry";
 import { perceive } from "./perceive";
 import { notAsGiven } from "./readBack";
 import { groupOf, movesOf, openedAt, placesWithin, roomWithin, WITHIN } from "./roomWithin";
+import { hydrogenWritten } from "./metrics";
+import { hydrogenSpot, segmentMeetsBox } from "./names";
 import { fromSmiles } from "./testdata/fromSmiles";
 import { roomOut, standsAsItMay } from "./testdata/roomOut";
 
@@ -175,6 +177,38 @@ describe("room made within: what is taken, and what never is", () => {
       const within = new Map(start);
       within.set(37, { x: d.x[37], y: d.y[37] });
       expect(roomWithin(mol, piece, within, outs, onlyStart, lessBent, () => true, () => true, () => [])).toBe(within);
+    },
+    measured(1_000),
+  );
+
+  it(
+    "ginkgolide B's C22, its OH leaned out of a narrow gap as placed: a way taken, where every way is said to be better, brings no label's H - its whole letter - onto a bond it was clear of",
+    () => {
+      const gk = fromSmiles(smilesOf("Ginkgolide B"));
+      const m = perceive(gk);
+      const drawn = layout2D(gk);
+      const at = new Map<number, Point>(drawn.x.map((x, k) => [k, { x, y: drawn.y[k] }]));
+      const ring = m.neighbours[22].filter((b) => m.ringBonds.has(b < 22 ? `${b},22` : `22,${b}`));
+      const o = m.neighbours[22].find((b) => !ring.includes(b) && m.el[b] === "O")!;
+      expect([ring.sort((p, q) => p - q), o]).toEqual([[15, 23], 28]);
+      expect(openedAt(at, 22, ring, o)).toBe(true);
+      const better = faults((pos) => (pos === at ? 1 : 0));
+      const out = roomWithin(m, [...m.el.keys()], at, new Map([[22, { ring, o }]]), better, (pos) => (pos === at ? 1 : 0), () => true, () => true, () => []);
+      expect(out).not.toBe(at);
+      // (each label's H where the drawing writes it, its letter 0.35 of a bond either way, and the bonds it meets)
+      const letterOn = (pos: Map<number, Point>) => {
+        const hits = new Set<string>();
+        gk.atoms.forEach((atom, v) => {
+          if (atom.el === "C" || !(m.hs[v] > 0)) return;
+          const p = pos.get(v)!;
+          const h = hydrogenWritten(hydrogenSpot(m.neighbours[v].map((b) => { const q = pos.get(b)!; const d = Math.hypot(q.x - p.x, q.y - p.y); return { x: (q.x - p.x) / d, y: (q.y - p.y) / d }; })), m.hs[v]);
+          const box = { x0: p.x + h.x - 0.35, x1: p.x + h.x + 0.35, y0: p.y + h.y - 0.35, y1: p.y + h.y + 0.35 };
+          for (const { a, b } of gk.bonds) if (a !== v && b !== v && segmentMeetsBox(pos.get(a)!, pos.get(b)!, box)) hits.add(`${v}:${a}-${b}`);
+        });
+        return hits;
+      };
+      const before = letterOn(at);
+      expect([...letterOn(out)].filter((k) => !before.has(k))).toEqual([]);
     },
     measured(1_000),
   );

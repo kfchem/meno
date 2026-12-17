@@ -11,6 +11,8 @@ import { sideAtoms, stretchSide, turnSide, type Grown } from "./assemble";
 import { angleOf, dist, rad, sub, wrap } from "./geometry";
 import * as ownMath from "../ownMath";
 import type { Flaws } from "./engine";
+import { hydrogenWritten } from "./metrics";
+import { hydrogenSpot, segmentMeetsBox } from "./names";
 import type { Molecule } from "./perceive";
 
 /** How far apart two bonds of a ring atom with one group out may stand, in degrees: within that, its group has room. */
@@ -40,6 +42,9 @@ const ROOT_LONGER = [0, 0.3];
 /** How near two atoms may come in a way before it is not measured, in bond lengths: an atom on an atom; two labels crowding. */
 const ON_ATOM = 0.5;
 const LABELS_CROWD = 0.8;
+
+/** Half an H's letter, beside its label's symbol where the drawing writes it, in bond lengths: its whole letter, as the measure reckons it. */
+const H_LETTER = 0.35;
 
 /** How many of the ways, the least crowded first, are measured roughly (`Flaws.rough`); and how many of those, the least bent first, in full. */
 const ROUGH = 36;
@@ -194,9 +199,9 @@ export function movesOf(
  * each place within (`placesWithin`); the groups that come within `IN_THE_WAY` of it there - round each atom so near, the smallest
  * that may move (`groupOf`) - the nearest `MOST_GROUPS` of them, each turned about the atom it hangs from (`turnsOf`), drawn up to
  * 0.4 of a bond longer where that is a chain atom, and that chain atom drawn up to 0.3 longer along its bond in from a ring system,
- * its direction kept - each only where what is drawn longer may be (`stretchable`) - or each left. A way is not measured where a moved atom comes on another or two
- * labels crowd (`ON_ATOM`, `LABELS_CROWD`), nor where it opens another ring atom with one group out (`opens`), nor where it is no less
- * bent (`bend`); the least crowded - its moved atoms' nearness to others within `IN_THE_WAY` - are measured roughly (`Flaws.rough`:
+ * its direction kept - each only where what is drawn longer may be (`stretchable`) - or each left. A way is not measured where a moved
+ * atom comes on another or two labels crowd (`ON_ATOM`, `LABELS_CROWD`), where a label's H, its whole letter (`H_LETTER`), comes onto a
+ * bond it was clear of, nor where it opens another ring atom with one group out (`opens`), nor where it is no less bent (`bend`); the least crowded - its moved atoms' nearness to others within `IN_THE_WAY` - are measured roughly (`Flaws.rough`:
  * no H's on centres), and of those no worse roughly, the least bent first, the first no worse in full than the drawing as it stands
  * in anything `flaws` counts (faults, labels crowded, reading order, centres stated) is taken. Where none is, the drawing is left as
  * it is.
@@ -213,6 +218,8 @@ export function roomWithin(
   opens: (was: Grown, now: Grown) => readonly number[],
 ): Grown {
   let pos = start;
+  const here = new Set(piece);
+  const bonds = [...mol.bondIndex.keys()].map((k) => k.split(",").map(Number) as [number, number]).filter(([b, c]) => here.has(b) && here.has(c));
   const worse = (f: readonly number[], than: readonly number[]) => f.some((v, i) => v > than[i] + 1e-9);
   const labelled = (v: number) => (mol.el[v] !== "C" && mol.el[v] !== "*") || mol.charge[v] !== 0;
   for (const [a, { ring, o }] of [...outs].sort((p, q) => p[0] - q[0])) {
@@ -246,8 +253,35 @@ export function roomWithin(
       groups.push(g);
       if (groups.length === MOST_GROUPS) break;
     }
-    // (the atoms a way moves, and each of them against every other atom of the piece not bonded to it: on it, or two labels crowding)
+    // (the atoms a way moves, and each of them against every other atom of the piece not bonded to it: on it, or two labels crowding;
+    // and no label's H, its whole letter, brought onto a bond it was clear of - an H that a moved bond reaches, or one whose label
+    // or a neighbour of it moved)
     const moved = [...new Set([...own, ...groups.flatMap((g) => [...g.side, ...(g.from == null ? [] : [g.root])])])];
+    const movedSet = new Set(moved);
+    const letters = piece.filter((v) => labelled(v) && mol.hs[v] > 0 && mol.neighbours[v].length);
+    const turned = new Set(letters.filter((v) => movedSet.has(v) || mol.neighbours[v].some((b) => movedSet.has(b))));
+    const met = (trial: Grown) => {
+      const out = new Set<string>();
+      for (const v of letters) {
+        const at = trial.get(v)!;
+        const off = hydrogenSpot(
+          mol.neighbours[v].map((b) => {
+            const u = sub(trial.get(b)!, at);
+            const d = ownMath.hypot(u.x, u.y) || 1;
+            return { x: u.x / d, y: u.y / d };
+          }),
+          mol.input.atoms[v]?.labelSide,
+        );
+        const w = hydrogenWritten(off, mol.hs[v]);
+        const box = { x0: at.x + w.x - H_LETTER, x1: at.x + w.x + H_LETTER, y0: at.y + w.y - H_LETTER, y1: at.y + w.y + H_LETTER };
+        for (const [b, c] of bonds) {
+          if (b === v || c === v || (!turned.has(v) && !movedSet.has(b) && !movedSet.has(c))) continue;
+          if (segmentMeetsBox(trial.get(b)!, trial.get(c)!, box)) out.add(`${v}:${b},${c}`);
+        }
+      }
+      return out;
+    };
+    const metNow = met(pos);
     const clear = (trial: Grown) => {
       for (const u of moved) {
         for (const v of piece) {
@@ -256,6 +290,7 @@ export function roomWithin(
           if (d < ON_ATOM || (d < LABELS_CROWD && labelled(u) && labelled(v))) return false;
         }
       }
+      for (const k of met(trial)) if (!metNow.has(k)) return false;
       return true;
     };
     // (how crowded a way is: each moved atom against every other atom not bonded to it, within IN_THE_WAY, nearer counting more)

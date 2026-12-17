@@ -121,10 +121,10 @@ export const SPLAYED: Readonly<Record<string, Readonly<Record<string, readonly [
   Aconitine: { C15: [165, "perspective"] },
   Picrotoxinin: { C4: [159, "perspective"] },
   Paeoniflorin: { C4: [151, "perspective"] },
-  // known: a group off its ring atom's bisector (bilobalide's C9 opened to clear a crossing; ginkgolide B's C16 leaned out of a
-  // narrow gap as placed - its C22's OH, so too, now set within by the room made within: ../roomWithin)
+  // known: a group off its ring atom's bisector (bilobalide's C9 opened to clear a crossing; ginkgolide B's leaned out of a
+  // narrow gap as placed)
   Bilobalide: { C9: [175, "bisector"] },
-  "Ginkgolide B": { C16: [166, "bisector"] },
+  "Ginkgolide B": { C16: [166, "bisector"], C22: [166, "bisector"] },
   // known: where a large ring or many rings meet
   Ingenol: { C8: [154, "junction"] },
   Strychnine: { N2: [172, "junction"] },

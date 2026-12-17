@@ -1125,8 +1125,7 @@ they hang from.
   way it did (held, okadaic acid's other finalist read best, turned over) -
   and that drawing kept where it reads as given with no more faults. An
   atom already so before a step is left as it is - as placed, a group
-  leaned out of a narrow gap may stand so (ginkgolide B's C16; its C22's
-  OH, so placed too, is set within by *Room made within*, section 5) -
+  leaned out of a narrow gap may stand so (ginkgolide B's C16 and C22) -
   and a move that opens one is still taken where it takes away a crossing
   of bonds, which hides more than a wide angle does (bilobalide's C9, its
   OH turned off the groups of the tert-butyl's carbon across the gap). A
@@ -1790,7 +1789,9 @@ Nothing is drawn longer that holds a peptide's main chain or an atom
 bonded to it, nor in a piece with a ring drawn with a bridge across it:
 there a group is only turned.
 A way is not measured where a moved atom lands within half a bond of
-another or two labels within 0.8 of a bond, where it opens another such
+another or two labels within 0.8 of a bond, where a label's H - its
+whole letter, 0.35 of a bond either way of where the drawing writes it -
+comes onto a bond it was clear of, where it opens another such
 ring atom, or where the drawing is no less bent for it. The 36 least
 crowded - the moved atoms' nearness to the rest within 1.5 bonds - are
 measured before the H's on centres are drawn; of those no worse, the
@@ -1807,9 +1808,10 @@ now C-19 is drawn 0.3 longer, still upright, its O turned 50 degrees
 off straight on and drawn 0.4 longer, and the 11-OH (C25's) turned 10
 degrees, so the 1-OH stands 30 degrees off its bisector, 90 degrees from
 C9's bond and 150 from C11's, with no fault. Ginkgolide B's C22, its OH
-leaned out of a narrow gap as placed (166 degrees), has its OH set
-within with every group beside it left as it was: the step does not ask
-that something be in the way.
+leaned out of a narrow gap as placed (166 degrees), is left so: the
+best way for it brings the H of its OH, the whole letter, onto a bond
+of the tert-butyl beside it, and none that does not is less bent and no
+worse.
 
 A name - a label that is not an element's symbol: OTBS, NHBz, PPh3, as
 Clean-up writes groups by name - takes the room its letters take
