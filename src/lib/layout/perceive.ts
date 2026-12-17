@@ -12,6 +12,7 @@ import { ringsDrawnAsSugars, type RingDrawnAsSugar, type Sugars } from "../chem/
 import type { Acyls } from "../chem/perception/acyls";
 import type { Residues } from "../chem/perception/residues";
 import type { Steroid } from "../chem/perception/steroids";
+import { ringPairsOf, type RingPair } from "../chem/perception/ringPairs";
 import { smallestRings } from "../chem/perception/rings";
 import { linearMiddle } from "../chem/perception/stereo/runs";
 
@@ -141,6 +142,8 @@ export type Molecule = {
   residues: Residues;
   /** The steroid skeletons, each atom at its locant, as the core has them (`Facts.steroids`): asked once, here, and carried. */
   steroids: readonly Steroid[];
+  /** The pairs of ring systems on one bond, each the only two of its piece, the principal one first, as the core has them (`ringPairsOf`). */
+  ringPairs: readonly RingPair[];
 };
 
 /** A ring bound face-on to a metal through all its atoms, as `Molecule.eta` has it. */
@@ -390,6 +393,7 @@ export function perceive(input: LayoutInput): Molecule {
     acyls: facts.acyls,
     residues: facts.residues,
     steroids: facts.steroids,
+    ringPairs: ringPairsOf(graph, facts),
     tetra: new Map(
       input.atoms.flatMap((a, i): [number, Tetrahedral][] => (a.tetra ? [[i, a.tetra]] : [])),
     ),
