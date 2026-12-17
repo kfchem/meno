@@ -8,7 +8,7 @@ import { laidOut } from "./cleanUp";
 import { arrangementsMarked } from "./arrangementsMarked";
 import { layoutJob, relayoutFrom } from "./engineLayout";
 import type { Layout2D } from "../../../../lib/layout/engine";
-import { drawingOf, ownSmilesPlaced } from "./fromSmiles";
+import { drawingOf, marksKept, ownSmilesPlaced } from "./fromSmiles";
 import { readSmiles } from "../../../../lib/chem/smiles";
 import { pairingDrawn } from "../../../../lib/chem/arrangement";
 import { drawnFromSmiles } from "../utils/smilesDrawn";
@@ -20,9 +20,6 @@ import { editorModelOf, processFileContent } from "../utils/io";
 
 /** The pairs across Meno's reader reads at each metal a SMILES marks (lib/chem/smiles `arrangements`). */
 const pairsOf = (smiles: string) => readSmiles(smiles).arrangements ?? [];
-
-/** A MOL block read as a drawing, its atoms in the block's order: a SMILES's own drawing (`ownSmilesPlaced`'s `read`), its places set by the test. */
-const modelOf = async (block: string): Promise<Model> => editorModelOf((await processFileContent("drawing.mol", block)).model);
 
 /** A square-planar centre of charge `charge` and four donors round it at `angles` (degrees), `els` in that order; other lines (MOL V2000) after. */
 function molblock(metal: string, charge: number, els: string[], angles: number[], more: { atoms: string[]; bonds: string[] } = { atoms: [], bonds: [] }): string {
@@ -98,16 +95,6 @@ describe("a square-planar centre nobody gave the arrangement of", () => {
     const [, br, cl] = kept.bonds.filter((b) => b.a === pt.id || b.b === pt.id).map((b) => kept.atoms.find((a) => a.id === (b.a === pt.id ? b.b : b.a))!);
     const swapped: Model = { ...kept, atoms: kept.atoms.map((a) => (a.id === br.id ? { ...a, x: cl.x, y: cl.y } : a.id === cl.id ? { ...a, x: br.x, y: br.y } : a)) };
     expect(readMarks(swapped).atoms.has(pt.id)).toBe(false);
-    // (the same, as the drawing of a SMILES that gives its arrangement - its atoms in the SMILES's order: kept as it was, and not
-    //  marked. The Pt is written first, so its neighbours are Br1, Br2, Cl3, Cl4 as written; @SP1, a U round the square: Br1 across
-    //  Cl3, Br2 across Cl4 - cis, as drawn: an X, Br at 45 degrees across Cl at 225, Br at 135 across Cl at 315)
-    const smiles = "[Pt@SP1-2](Br)(Br)(Cl)Cl.N(C)(C)CC";
-    expect(pairsOf(smiles)).toEqual([{ metal: 0, pairs: [[1, 3], [2, 4]] }]);
-    const keptGiven = await ownSmilesPlaced(smiles, await modelOf(molblock("Pt", -2, ["Br", "Br", "Cl", "Cl"], [45, 135, 225, 315], amine)), MENO);
-    expect(metalMarked(keptGiven, "Pt")).toBeUndefined();
-    // (and the same drawing of a SMILES that gives none: marked, as any drawing kept so is)
-    const keptOpen = await ownSmilesPlaced("[Pt-2](Br)(Br)(Cl)Cl.N(C)(C)CC", await modelOf(molblock("Pt", -2, ["Br", "Br", "Cl", "Cl"], [45, 135, 225, 315], amine)), MENO);
-    expect(metalMarked(keptOpen, "Pt")).toBe(ARRANGEMENT_SAID);
   });
 
   it("is marked only where surely square planar and its donors can lie more ways than one", () => {
@@ -131,15 +118,15 @@ describe("a square-planar centre nobody gave the arrangement of", () => {
     const trans = "Cl[Pt@SP1-2](Br)(Cl)Br";
     expect(pairsOf(trans)).toEqual([{ metal: 1, pairs: [[0, 3], [2, 4]] }]);
     expect(pairsOf("Cl[Pt-2](Br)(Cl)Br")).toEqual([]);
-    const given = await ownSmilesPlaced(trans, drawnFromSmiles(trans), MENO);
+    const given = await ownSmilesPlaced(trans, MENO);
     expect(round(given, "Pt")).toBe("Br,Cl,Br,Cl");
     expect(metalMarked(given, "Pt")).toBeUndefined();
     // (cis, written so: drawn cis, no mark)
     const cis = "Cl[Pt@SP1-2](Cl)(Br)Br";
-    const drawnCis = await ownSmilesPlaced(cis, drawnFromSmiles(cis), MENO);
+    const drawnCis = await ownSmilesPlaced(cis, MENO);
     expect([round(drawnCis, "Pt"), metalMarked(drawnCis, "Pt")]).toEqual(["Br,Br,Cl,Cl", undefined]);
     // (the same with no mark: the engine's own way, marked)
-    const open = await ownSmilesPlaced("Cl[Pt-2](Br)(Cl)Br", drawnFromSmiles("Cl[Pt-2](Br)(Cl)Br"), MENO);
+    const open = await ownSmilesPlaced("Cl[Pt-2](Br)(Cl)Br", MENO);
     expect(metalMarked(open, "Pt")).toBe(ARRANGEMENT_SAID);
   });
 });
@@ -206,7 +193,7 @@ describe("a metal of six donors nobody gave the arrangement of", () => {
     //  across N5, N3 across N6, cis as drawn)
     const given = "[Co@OH6+](Cl)(Cl)([NH3])([NH3])([NH3])[NH3]";
     expect(pairsOf(given)).toEqual([{ metal: 0, pairs: [[1, 4], [2, 5], [3, 6]] }]);
-    expect(metalMarked(await ownSmilesPlaced(given, await modelOf(block), MENO), "Co")).toBeUndefined();
+    expect(metalMarked(await ownSmilesPlaced(given, MENO), "Co")).toBeUndefined();
     const chemist = await laidOut(editorModelOf((await processFileContent("drawn.mol", block)).model), MENO);
     expect(metalMarked(chemist, "Co")).toBeUndefined();
   });
@@ -287,66 +274,59 @@ describe("a metal its SMILES marks, with a chelate", () => {
       expect(() => readSmiles(smiles), smiles).toThrow(/its mark needs|a mark SMILES does not have/);
   });
 
-  it("is laid out and marked as one nobody gave the arrangement of, where the picture has other pairs than its mark's", { timeout: 120000 }, async () => {
+  it("is laid out once with its mark's pairs and not marked - no first picture of other pairs in between", { timeout: 120000 }, async () => {
     forgetLaidOut();
-    // (trans-[Co(en)2Cl2]+ on a picture of its atoms round a circle, the Co among them: no Cl across the other there)
+    // (trans-[Co(en)2Cl2]+: Cl1 across Cl10, each en's two N side by side - laid out from what the reader reads, its donors set round
+    //  the Co as the mark pairs them, kept by the one door)
     const smiles = "[Co@OH1+]123456.Cl1.[NH2]2CC[NH2]3.[NH2]4CC[NH2]5.Cl6";
-    const b = enCl([1, 10], [2, 6]);
     expect(pairsOf(smiles)).toHaveLength(1);
-    expect(metalMarked(await ownSmilesPlaced(smiles, await modelOf(b), MENO), "Co")).toBe(ARRANGEMENT_SAID);
+    const drawn = await ownSmilesPlaced(smiles, MENO);
+    expect([metalMarked(drawn, "Co"), drawnPairs(drawn, "Co")]).toEqual([undefined, "1,10 2,6 5,9"]);
   });
 });
 
 describe("a metal whose SMILES's mark states its pairs", () => {
-  /** A MOL block of `spokes` round a metal at the origin - each an element at an angle, in degrees - in the SMILES's order; the metal at `metal`. */
-  function spokeBlock(spokes: ([string, number] | "metal")[], metal: string, charge = 0): string {
-    const f = (v: number) => v.toFixed(4).padStart(10);
-    const at = spokes.findIndex((s) => s === "metal");
-    const atoms = spokes.map((s) => (s === "metal" ? `${f(0)}${f(0)}${f(0)} ${metal.padEnd(3)} 0  0  0  0  0  0  0  0  0  0  0  0` : `${f(1.5 * Math.cos((s[1] * Math.PI) / 180))}${f(1.5 * Math.sin((s[1] * Math.PI) / 180))}${f(0)} ${s[0].padEnd(3)} 0  0  0  0  0  0  0  0  0  0  0  0`));
-    const bonds = spokes.flatMap((s, k) => (s === "metal" ? [] : [`${String(at + 1).padStart(3)}${String(k + 1).padStart(3)}  1  0`]));
-    return ["", "  test", "", `${String(atoms.length).padStart(3)}${String(bonds.length).padStart(3)}  0  0  0  0  0  0  0  0999 V2000`, ...atoms, ...bonds, ...(charge ? [`M  CHG  1 ${String(at + 1).padStart(3)}${String(charge).padStart(4)}`] : []), "M  END", ""].join("\n");
-  }
-
-  it("is kept unmarked where the drawing has the mark's pairs, and drawn with them where it has others - each donor's branch turned round the metal", { timeout: 120000 }, async () => {
+  it("is given where its drawing has the mark's pairs, whatever laid it out - a layout's mark taken off - and marked where it has others", { timeout: 120000 }, async () => {
     forgetLaidOut();
-    // (trans-[CoCl2(NH3)4]+ drawn trans: the Cl at 0 and 180 degrees)
+    // (laid out as nobody gave the arrangement: marked. Its atoms in the SMILES's order, ids from 1)
+    const open = await ownSmilesPlaced("Cl[Pt-2](Br)(Cl)Br", MENO);
+    expect(metalMarked(open, "Pt")).toBe(ARRANGEMENT_SAID);
+    const pt = open.atoms.find((a) => a.el === "Pt")!.id;
+    const drawn = drawnPairs(open, "Pt")!.split(" ").map((p) => p.split(",").map((i) => open.atoms[+i].id) as [number, number]);
+    expect(metalMarked(marksKept(open, [{ metal: pt, pairs: drawn }]), "Pt")).toBeUndefined();
+    // (the other pairs: the drawing is not the isomer the mark states - marked)
+    const [[a, b], [c, d]] = drawn;
+    expect(metalMarked(marksKept(open, [{ metal: pt, pairs: [[a, c], [b, d]] }]), "Pt")).toBe(ARRANGEMENT_SAID);
+  });
+
+  it("is drawn with the mark's pairs, not marked - each donor where the mark puts it", { timeout: 120000 }, async () => {
+    forgetLaidOut();
+    // (trans-[CoCl2(NH3)4]+: the Cl across each other, no mark)
     const trans = "Cl[Co@OH1+]([NH3])([NH3])([NH3])([NH3])Cl";
-    const transBlock = spokeBlock([["Cl", 180], "metal", ["N", 60], ["N", 120], ["N", 240], ["N", 300], ["Cl", 0]], "Co", 1);
-    const kept = await ownSmilesPlaced(trans, await modelOf(transBlock), MENO);
-    expect(metalMarked(kept, "Co")).toBeUndefined();
-    // (a SMILES marked cis - its first Cl across an N - on a first drawing with the Cl across each other: drawn as the mark states,
-    //  the two Cl side by side, no mark)
+    const kept = await ownSmilesPlaced(trans, MENO);
+    expect([metalMarked(kept, "Co"), drawnPairs(kept, "Co")]).toEqual([undefined, "0,6 2,4 3,5"]);
+    // (a SMILES marked cis - its first Cl across an N: drawn as the mark states, the two Cl side by side, no mark)
     const cis = "Cl[Co@OH1+](Cl)([NH3])([NH3])([NH3])[NH3]";
-    const cisBlock = spokeBlock([["Cl", 180], "metal", ["Cl", 0], ["N", 60], ["N", 120], ["N", 240], ["N", 300]], "Co", 1);
     expect(pairsOf(cis)).toEqual([{ metal: 1, pairs: [[0, 6], [2, 4], [3, 5]] }]);
-    const turned = await ownSmilesPlaced(cis, await modelOf(cisBlock), MENO);
+    const turned = await ownSmilesPlaced(cis, MENO);
     expect(metalMarked(turned, "Co")).toBeUndefined();
     expect(drawnPairs(turned, "Co")).toBe("0,6 2,4 3,5");
-    // (from Meno's engine's own first drawing, a donor with a group of its own among them: a to f Cl0 Cl2 N3 N5 N6 N7 - Cl0 across
-    //  N7, Cl2 across N5, N3 across N6 - drawn so, no mark)
+    // (a donor with a group of its own among them: a to f Cl0 Cl2 N3 N5 N6 N7 - Cl0 across N7, Cl2 across N5, N3 across N6 - drawn
+    //  so, no mark)
     const methyl = "Cl[Co@OH1+](Cl)([NH2]C)([NH3])([NH3])[NH3]";
     expect(pairsOf(methyl)).toEqual([{ metal: 1, pairs: [[0, 7], [2, 5], [3, 6]] }]);
-    const grouped = await ownSmilesPlaced(methyl, drawnFromSmiles(methyl), MENO);
+    const grouped = await ownSmilesPlaced(methyl, MENO);
     expect(metalMarked(grouped, "Co")).toBeUndefined();
     expect(drawnPairs(grouped, "Co")).toBe("0,7 2,5 3,6");
   });
 
-  it("is kept where the drawing is the earlier picture of the isomer the mark states: cis-[Co(en)2Cl2]+, the N an X and the Cl side by side", { timeout: 120000 }, async () => {
+  it("cis-[Co(en)2Cl2]+: drawn as the cis its mark states, the Cl side by side, not marked", { timeout: 120000 }, async () => {
     forgetLaidOut();
-    // (atoms in the SMILES's order - Co, Cl, Cl, N C C N, N C C N - each en on two corners of the X next to each other)
+    // (Co0 Cl1 Cl2 N3 C4 C5 N6 N7 C8 C9 N10; a-f Cl1 Cl2 N3 N6 N7 N10: Cl1 across N10, Cl2 across N6, N3 across N7)
     const cis = "[Co@OH1+]123456.Cl1.Cl2.[NH2]3CC[NH2]4.[NH2]5CC[NH2]6";
-    const f = (v: number) => v.toFixed(4).padStart(10);
-    const at = (deg: number, r = 1.5) => [r * Math.cos((deg * Math.PI) / 180), r * Math.sin((deg * Math.PI) / 180)];
-    const places = [[0, 0], at(75), at(105), at(45), at(25, 2.6), at(335, 2.6), at(315), at(135), at(155, 2.6), at(205, 2.6), at(225)];
-    const els = ["Co", "Cl", "Cl", "N", "C", "C", "N", "N", "C", "C", "N"];
-    const bonds = [[0, 1], [0, 2], [0, 3], [3, 4], [4, 5], [5, 6], [0, 6], [0, 7], [7, 8], [8, 9], [9, 10], [0, 10]];
-    const block = ["", "  test", "", `${String(els.length).padStart(3)}${String(bonds.length).padStart(3)}  0  0  0  0  0  0  0  0999 V2000`,
-      ...els.map((el, k) => `${f(places[k][0])}${f(places[k][1])}${f(0)} ${el.padEnd(3)} 0  0  0  0  0  0  0  0  0  0  0  0`),
-      ...bonds.map(([a, b]) => `${String(a + 1).padStart(3)}${String(b + 1).padStart(3)}  1  0`), "M  CHG  1   1   1", "M  END", ""].join("\n");
-    expect(pairsOf(cis)).toHaveLength(1);
-    // (its form kept - the metal given - and read as the cis the mark states)
-    const kept = await ownSmilesPlaced(cis, await modelOf(block), MENO);
-    expect(metalMarked(kept, "Co")).toBeUndefined();
+    expect(pairsOf(cis)).toEqual([{ metal: 0, pairs: [[1, 10], [2, 6], [3, 7]] }]);
+    const kept = await ownSmilesPlaced(cis, MENO);
+    expect([metalMarked(kept, "Co"), drawnPairs(kept, "Co")]).toEqual([undefined, "1,10 2,6 3,7"]);
   });
 });
 

@@ -6,9 +6,8 @@ import { laidOut, notShownOf, openAsCame, runsAsCame, type OpenDoubles } from ".
 import { givenOf, type Given } from "./givenConfiguration";
 import type { ConfiguredCentre, IsomerConfiguration } from "../../../../lib/chem/stereoOpen";
 import { arrangementsMarked } from "./arrangementsMarked";
-import { pairingDrawn } from "../../../../lib/chem/arrangement";
+import { arrangementSaid } from "../utils/arrangement";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
-import { smilesInput } from "../../../../lib/layout/smilesInput";
 import { openDoubleBonds, readStereo } from "../../../../lib/layout/drawn";
 import { readSmiles, SmilesError, type ReadOptions, type SmilesRead } from "../../../../lib/chem/smiles";
 import { drawingOf as drawingOfModel } from "./drawing";
@@ -16,7 +15,7 @@ import { identityInputOf } from "./identityOf";
 import { openStereo } from "./openStereo";
 import type { DrawingStyle } from "../../../../lib/chem/style";
 import { identityText } from "../../../../lib/chem/identity";
-import { drawnFromSmilesOff } from "../utils/smilesDrawn";
+import { drawnFromSmilesOff, setOutOff, smilesUnplaced } from "../utils/smilesDrawn";
 import { blockOf } from "./make3d";
 
 /** What follows a space in a SMILES's text: refused, as in a field a person types in, or ignored, as a SMILES pasted, listed or sent with a name after it is (SO-Q4). */
@@ -61,10 +60,10 @@ function smilesOf(text: string): string {
 
 /**
  * A SMILES drawn as `structureFromSmiles` draws it, without the stereo it leaves open: read by Meno's reader - refused in its words,
- * with where (`SmilesNotRead`) - and drawn by Meno's engine off the page's thread (utils/smilesDrawn `drawnFromSmilesOff`), then placed through the one door
- * (`ownSmilesPlaced`); what its marks state that the drawing does not show said in a sentence each (`unshown`: a trigonal bipyramid's
- * arrangement, an octahedron's hand). Should Meno's engine not lay it out, the plugin that reads SMILES draws it as it came - only
- * where that plugin is at hand already, nothing set up or asked for it (`asItCame`); with none, it fails, "It could not be laid out."
+ * with where (`SmilesNotRead`) - and laid out once, through the one door, from what the reader reads (`ownLaidOut`); what its marks
+ * state that the drawing does not show said in a sentence each (`unshown`: a trigonal bipyramid's arrangement, an octahedron's hand).
+ * Should Meno's engine not lay it out, the plugin that reads SMILES draws it as it came - only where that plugin is at hand already,
+ * nothing set up or asked for it (`asItCame`); with none, it fails, "It could not be laid out."
  */
 export async function smilesDrawing(text: string, style?: DrawingStyle, after: AfterSpace = "refuse"): Promise<Model & { asCame?: string; notShown?: NotShown; unshown?: string[] }> {
   let read: SmilesRead;
@@ -76,13 +75,12 @@ export async function smilesDrawing(text: string, style?: DrawingStyle, after: A
   const smiles = smilesOf(text);
   const unshown = read.notShown.map((n) => endedOnce(n.said.charAt(0).toUpperCase() + n.said.slice(1)));
   const said = <M extends Model>(m: M): M & { unshown?: string[] } => (unshown.length ? { ...m, unshown } : m);
-  let own: Model;
+  let placed: { model: Model; lost: NotShown | null };
   try {
-    own = await drawnFromSmilesOff(smiles, "flat", true);
+    placed = await ownLaidOut(smiles, style);
   } catch (e) {
     return said(await asItCame(smiles, style, e));
   }
-  const placed = await ownPlaced(smiles, own, style);
   // (a drawing that leaves out what the text gives - a sulfinate's S, a ring sulfoxide's, whose configuration the engine does not yet draw - is not laid
   //  out: drawn as it came where the plugin is at hand, as Meno's engine failing is, else refused - never put down short of it unsaid)
   if (placed.lost) return said(await asItCame(smiles, style, new Error(`the drawing could not be laid out keeping its stereochemistry: ${JSON.stringify(placed.lost)}`)));
@@ -234,187 +232,126 @@ export async function drawingOf(molblock: string, style?: DrawingStyle, given?: 
 }
 
 /**
- * A SMILES read by Meno's own reader (`read`, utils/smilesDrawn `drawnFromSmiles`: its atoms in the SMILES's order, its configuration
- * stated by its drawing's wedges) placed as a SMILES typed is (`drawingOf`): laid out through the one door from what the text gives
- * beside its drawing - its axes and odd cumulenes, its centres with a lone pair, the double bonds it leaves open, its metals' marks -
- * every group drawn out, its sugars as `style` draws them. As it was read, should it not be laid out - a metal whose arrangement it
- * does not give marked so (`arrangementsMarked`). A SMILES typed or pasted (`smilesDrawing`), and a conversation's new structure
- * (conversation/change `planStructure`).
+ * A SMILES placed as one typed is (`smilesDrawing`), its drawing alone: refused where Meno's layout cannot make it, or it would leave out
+ * what the text gives (`ownLaidOut`). A conversation's new structure (conversation/change `planStructure`).
  */
-export async function ownSmilesPlaced(smiles: string, read: Model, style?: DrawingStyle): Promise<Model> {
-  return (await ownPlaced(smiles, read, style)).model;
+export async function ownSmilesPlaced(smiles: string, style?: DrawingStyle): Promise<Model> {
+  const { model, lost } = await ownLaidOut(smiles, style);
+  if (lost) throw new Error(`the drawing could not be laid out keeping its stereochemistry: ${JSON.stringify(lost)}`);
+  return model;
 }
 
 /**
- * `ownSmilesPlaced`'s drawing, with what of the text's given - a centre with a lone pair, an axis, an odd cumulene - the drawing it keeps
- * leaves unshown where the door refuses it (`notShownOf`), and any centre with a lone pair its drawing states no configuration at,
- * laid out or kept (`lonePairsUnshown`): none where it shows all the text gives.
+ * A SMILES as Meno's reader reads it (utils/smilesDrawn `smilesUnplaced`: its atoms in the SMILES's order, no H written on a centre it
+ * marks, its * an R) laid out once - through the one door, as Clean-up lays a structure out (cleanUp `laidOut`, `unplaced`) - from what
+ * the reader reads and nothing else: each centre's configuration, each double bond's, its axes and odd cumulenes, the double bonds it
+ * leaves open, and each metal it marks the arrangement of, its donors set round it as the mark pairs them (`marksSet`); every group drawn
+ * out, its sugars as `style` draws them - where the door cannot keep a marked metal's pairs, laid out once more with none set, as a
+ * structure nobody gave the arrangement of. Each metal so marked is then checked against the drawing (`marksKept`), and any centre with a
+ * lone pair the text gives that the drawing states no configuration at is said (`lost`: `lonePairsUnshown`). A structure with no bond
+ * - a salt's lone ions - is set out by the engine alone, as the door lays out nothing without a bond. Throws where it cannot be laid out.
  */
-async function ownPlaced(smiles: string, read: Model, style?: DrawingStyle): Promise<{ model: Model; lost: NotShown | null }> {
-  const text = readSmiles(smiles);
-  const runs = text.axes?.length || text.cumulated?.length ? { axes: text.axes ?? [], cumulated: text.cumulated ?? [] } : undefined;
-  const open = openDoubleBonds(smilesInput(smiles));
-  const marks = text.arrangements ?? [];
-  const idOf = (i: number) => read.atoms[i]?.id;
-  const arranged = new Set(marks.flatMap((m) => (idOf(m.metal) != null ? [idOf(m.metal)!] : [])));
-  const byIds = marks.flatMap((m) => (idOf(m.metal) != null && m.pairs.every(([p, q]) => idOf(p) != null && idOf(q) != null) ? [{ metal: idOf(m.metal)!, pairs: m.pairs.map(([p, q]) => [idOf(p)!, idOf(q)!] as [number, number]) }] : []));
-  const centres = lonePairCentresOf(text, new Set());
-  const given = givenOf(runs, undefined, centres);
-  // (each marked metal's donors set round it with the pairs its mark states, for the door to keep: the engine lays donors out its own way)
-  const turned = pairsDrawn(read, byIds);
-  let lost: NotShown | null = null;
-  const laid = await laidOut(turned, style, given, open.straight.length || open.either.length ? open : undefined, true, arranged).catch((e: unknown) => {
-    // (kept as Meno's engine first drew it, its marked metals' donors so set where that puts no atom on another - and, as any drawing
-    //  kept so, a metal nobody gave the arrangement of marked so)
-    console.warn("the structure is drawn as Meno's reader laid it out", e);
-    const kept = arrangementsMarked(apart(turned) ? turned : read, arranged);
-    lost = given ? shortOf(notShownOf(kept, given)) : null;
-    return kept;
+async function ownLaidOut(smiles: string, style?: DrawingStyle): Promise<{ model: Model; lost: NotShown | null }> {
+  const { model, input } = smilesUnplaced(smiles);
+  if (!model.bonds.length) return { model: await setOutOff(model, input), lost: null };
+  const ids = model.atoms.map((a) => a.id);
+  const marks = (input.arrangements ?? []).map((x) => ({ metal: ids[x.metal], pairs: x.pairs.map(([p, q]) => [ids[p], ids[q]] as [number, number]) }));
+  const arranged = new Set(marks.map((m) => m.metal));
+  const centres = input.atoms.flatMap((a, atom) =>
+    a.tetra ? [{ atom, neighbours: a.tetra.neighbours.filter((n) => n !== -1), sense: a.tetra.volume } satisfies ConfiguredCentre] : [],
+  );
+  const doubles = input.bonds.flatMap((b, bond) => (b.stereo ? [{ bond, ends: [b.stereo.refs[0], b.stereo.refs[1]] as [number, number], cis: b.stereo.cis }] : []));
+  const given: Given = { axes: input.axes ?? [], cumulated: input.cumulated ?? [], configuration: { centres, doubles } };
+  const open = openDoubleBonds(input);
+  const opened = open.straight.length || open.either.length ? open : undefined;
+  // (a metal whose marked pairs the engine cannot lay out - a chelate of a metal of four across it, or side by side by a ring too wide
+  //  for its corner - is laid out as one nobody gave the arrangement of, as Clean-up lays such a structure out, and then marked so where
+  //  the pairs drawn are not the mark's: never another isomer unsaid, nor no drawing at all where Meno can make one)
+  const laid = await laidOut(marksSet(model, marks), style, given, opened, true, arranged, true).catch((e: unknown) => {
+    if (!marks.length) throw e;
+    console.warn("the SMILES's marked metals are laid out as nobody gave their arrangement", e);
+    return laidOut(model, style, given, opened, true, new Set(), true);
   });
-  const model = marksKept(laid, byIds);
-  // (and, laid out or kept, a centre with a lone pair the text gives that the drawing states no configuration at - the door laying a
-  //  drawing out as it read it where the text's given does not fit the drawing it read: alpha-amanitin's ring sulfoxide)
-  return { model, lost: lost ?? lonePairsUnshown(model, centres) };
+  const kept = marksKept(laid, marks);
+  // (a centre with a lone pair the text gives that the drawing states no configuration at - the door laying a drawing out with what of
+  //  the text's given it can keep: alpha-amanitin's ring sulfoxide)
+  const lonePairs = centres.filter((c) => c.neighbours.length === 3 && !(input.atoms[c.atom].hs ?? 0)).map((c) => ids[c.atom]);
+  return { model: kept, lost: lonePairsUnshown(kept, lonePairs) };
 }
 
 /**
- * Of the centres with a lone pair a SMILES gives (`centres`, by its atoms: `lonePairCentresOf`), how many its drawing `model` - its
- * atoms in the text's order - states no configuration at, as Meno reads a drawing (lib/layout/drawn `readStereo`): none where it
- * states each.
+ * Of the centres with a lone pair a SMILES gives (`centres`, by atom id), how many its drawing `model` states no configuration at, as
+ * Meno reads a drawing (lib/layout/drawn `readStereo`): none where it states each.
  */
-function lonePairsUnshown(model: Model, centres: readonly ConfiguredCentre[]): NotShown | null {
+function lonePairsUnshown(model: Model, centres: readonly number[]): NotShown | null {
   if (!centres.length) return null;
   const drawing = drawingOfModel(model);
   const stated = readStereo(drawing.atoms, drawing.bonds).tetra;
-  const missing = centres.filter((c) => {
-    const at = drawing.index.get(model.atoms[c.atom]?.id);
+  const missing = centres.filter((id) => {
+    const at = drawing.index.get(id);
     return at == null || !stated.has(at);
   }).length;
   return missing ? { centres: [missing, centres.length], doubles: [0, 0], axes: [0, 0] } : null;
-}
-
-/** What a drawing leaves unshown (`notShownOf`), where it leaves anything: none where it shows all. */
-function shortOf(lost: NotShown | null): NotShown | null {
-  return lost && (lost.centres[0] || lost.doubles[0] || lost.axes[0]) ? lost : null;
 }
 
 /** A metal's mark's pairs across, by atom id: which of its donors the mark states are across from each other. */
 type MarkById = { metal: number; pairs: readonly (readonly [number, number])[] };
 
 /**
- * `model` - Meno's engine's first drawing of a SMILES - with the donors of each metal whose mark states its pairs (`marks`, by id) set
- * round it two by two across as the mark pairs them, each donor's own branch turned round the metal with it - a metal of four on the X
- * (`onTheX`), one of six on the spokes they were drawn on (`onSpokes`): the engine lays a metal's donors out its own way, and the door
- * keeps the pairs, and the form, a metal given is drawn with (`laidOut`'s `arranged`). Left as it is: a metal of six whose donors are
- * drawn with the mark's pairs already, or not plainly in pairs (lib/chem/arrangement `pairingDrawn`), or a metal two of whose donors
- * are joined away from it - a chelate, a bridge - which no turn of one alone can set across.
+ * `model` - not drawn yet, its atoms on one point - with each metal whose mark states its pairs (`marks`, by id) and its donors set where
+ * the mark puts them, a bond from it: a metal of four on the X, each pair on a diagonal of the page - the form that states it square
+ * planar, ST-2.6 (the upright cross states no geometry at a metal not surely square planar, and its mark's pairs would go unread); one of
+ * six on six spokes, each pair on one line - for the door to keep, as Clean-up keeps a metal drawn so (engineLayout `layoutJob`'s form
+ * of a metal of four, `tridentatesDrawn`, `oppositesKept`). Each such metal apart from the next. A donor set already, round another
+ * metal - a bridge - leaves the second metal as it is: its arrangement is then the layout's, checked after (`marksKept`).
  */
-function pairsDrawn(model: Model, marks: readonly MarkById[]): Model {
+function marksSet(model: Model, marks: readonly MarkById[]): Model {
   if (!marks.length) return model;
-  const byId = new Map(model.atoms.map((a) => [a.id, a]));
   const around = new Map<number, number[]>();
   for (const b of model.bonds) {
     around.set(b.a, [...(around.get(b.a) ?? []), b.b]);
     around.set(b.b, [...(around.get(b.b) ?? []), b.a]);
   }
-  /** The atoms `from` reaches without passing `metal`: its branch. */
-  const branch = (from: number, metal: number) => {
-    const seen = new Set([from]);
-    for (const at of seen) for (const n of around.get(at) ?? []) if (n !== metal) seen.add(n);
-    return seen;
-  };
-  const key = (pairs: readonly (readonly [number, number])[]) => pairs.map(([p, q]) => (p < q ? `${p},${q}` : `${q},${p}`)).sort().join(" ");
-  const moved = new Map<number, { x: number; y: number }>();
-  for (const mark of marks) {
-    const metal = byId.get(mark.metal);
+  const at = new Map<number, { x: number; y: number }>();
+  marks.forEach((mark, k) => {
     const donors = around.get(mark.metal) ?? [];
-    if (!metal || donors.length !== mark.pairs.length * 2 || donors.some((d) => moved.has(d))) continue;
-    const branches = donors.map((d) => branch(d, mark.metal));
-    if (branches.some((br, i) => branches.some((other, j) => j > i && [...br].some((id) => other.has(id))))) continue;
-    const angle = donors.map((d) => Math.atan2(byId.get(d)!.y - metal.y, byId.get(d)!.x - metal.x));
-    const at = new Map(donors.map((d, i) => [d, i]));
-    // (a metal of four on the X - each bond on a diagonal of the page - the form that states it square planar, ST-2.6: the upright
-    //  cross states no geometry at a metal not surely square planar, and its mark's pairs would go unread)
-    const to = donors.length === 4 ? onTheX(mark.pairs, at, angle) : onSpokes(mark.pairs, at, angle, donors, key);
-    if (!to || to.size !== donors.length || [...to.keys()].some((i) => i == null)) continue;
-    donors.forEach((_, i) => {
-      const turn = to.get(i)! - angle[i];
-      const [c, s] = [Math.cos(turn), Math.sin(turn)];
-      for (const id of branches[i]) {
-        const a = byId.get(id)!;
-        const [dx, dy] = [a.x - metal.x, a.y - metal.y];
-        moved.set(id, { x: metal.x + c * dx - s * dy, y: metal.y + s * dx + c * dy });
-      }
+    if (donors.length !== mark.pairs.length * 2 || (donors.length !== 4 && donors.length !== 6) || donors.some((d) => at.has(d)) || at.has(mark.metal)) return;
+    const o = { x: 4 * NOMINAL_BOND_LENGTH * k, y: 0 };
+    at.set(mark.metal, o);
+    // (a pair on each line: on the X for four, every sixty degrees for six)
+    const step = donors.length === 4 ? Math.PI / 2 : Math.PI / 3;
+    const first = donors.length === 4 ? Math.PI / 4 : 0;
+    mark.pairs.forEach(([p, q], j) => {
+      const t = first + j * step;
+      at.set(p, { x: o.x + NOMINAL_BOND_LENGTH * Math.cos(t), y: o.y + NOMINAL_BOND_LENGTH * Math.sin(t) });
+      at.set(q, { x: o.x - NOMINAL_BOND_LENGTH * Math.cos(t), y: o.y - NOMINAL_BOND_LENGTH * Math.sin(t) });
     });
-  }
-  return moved.size ? { ...model, atoms: model.atoms.map((a) => (moved.has(a.id) ? { ...a, ...moved.get(a.id)! } : a)) } : model;
-}
-
-/**
- * Where a metal of six's donors (at `angle`, by `at`: each donor's place among them) go for its mark's `pairs` to lie across: on the
- * spokes they were drawn on, two by two across as the mark pairs them - none where they are so already, or not plainly in pairs.
- */
-function onSpokes(
-  pairs: MarkById["pairs"],
-  at: ReadonlyMap<number, number>,
-  angle: readonly number[],
-  donors: readonly number[],
-  key: (pairs: readonly (readonly [number, number])[]) => string,
-): Map<number, number> | null {
-  const partner = pairingDrawn(angle);
-  if (!partner) return null;
-  const spokes = partner.flatMap((j, i) => (i < j ? [[i, j] as const] : []));
-  if (key(spokes.map(([i, j]) => [donors[i], donors[j]] as const)) === key(pairs)) return null;
-  const to = new Map<number, number>();
-  pairs.forEach(([p, q], k) => (to.set(at.get(p)!, angle[spokes[k][0]]), to.set(at.get(q)!, angle[spokes[k][1]])));
-  return to;
-}
-
-/**
- * Where a metal of four's donors (at `angle`, by `at`) go on the X for its mark's two `pairs` to lie across: each pair on a diagonal of
- * the page, whichever way turns them least.
- */
-function onTheX(pairs: MarkById["pairs"], at: ReadonlyMap<number, number>, angle: readonly number[]): Map<number, number> | null {
-  if (pairs.length !== 2) return null;
-  const turn = (from: number, to: number) => Math.abs(Math.atan2(Math.sin(to - from), Math.cos(to - from)));
-  let best: { cost: number; to: Map<number, number> } | null = null;
-  for (const first of [0, 1])
-    for (const flip of [0, 1, 2, 3]) {
-      const to = new Map<number, number>();
-      pairs.forEach(([p, q], k) => {
-        const along = (Math.PI / 4) * (2 * ((k + first) % 2) + 1) + ((flip >> k) & 1 ? Math.PI : 0);
-        to.set(at.get(p)!, along);
-        to.set(at.get(q)!, along + Math.PI);
-      });
-      const cost = [...to].reduce((sum, [i, t]) => sum + turn(angle[i], t), 0);
-      if (!best || cost < best.cost - 1e-9) best = { cost, to };
-    }
-  return best?.to ?? null;
-}
-
-/** Whether no two atoms of `model` lie nearer each other than half a bond: none put on another. */
-function apart(model: Model): boolean {
-  const near = (NOMINAL_BOND_LENGTH / 2) ** 2;
-  return model.atoms.every((a, i) => model.atoms.every((b, j) => j <= i || (a.x - b.x) ** 2 + (a.y - b.y) ** 2 >= near));
-}
-
-/** The centres with a lone pair for their fourth place that Meno's reader reads in a SMILES (`text`), but those `had` already: by its atoms, each with its three neighbours as the reader gives them and its sense, the engine's. */
-function lonePairCentresOf(text: ReturnType<typeof readSmiles>, had: ReadonlySet<number>): ConfiguredCentre[] {
-  return text.atoms.flatMap((a, atom) => (a.tetra && a.tetra.neighbours.length === 3 && !had.has(atom) ? [{ atom, neighbours: [...a.tetra.neighbours], sense: a.tetra.volume }] : []));
+  });
+  return at.size ? { ...model, atoms: model.atoms.map((a) => (at.has(a.id) ? { ...a, ...at.get(a.id)! } : a)) } : model;
 }
 
 /**
  * `model` with each metal whose SMILES's mark states its pairs (`marks`, by id) checked against the drawing: where the pairs drawn
  * are not the mark's - a chelate laid out as another isomer, or one the plugin drew so - the metal is marked as one nobody gave the
  * arrangement of, wherever its donors could lie more ways than one (`arrangementsMarked`): never an isomer the input did not write.
+ * Where they are, the metal is given: a mark a layout put on it as on one nobody gave the arrangement of is taken off.
  */
-function marksKept<M extends Model>(model: M, marks: readonly MarkById[]): M {
+export function marksKept<M extends Model>(model: M, marks: readonly MarkById[]): M {
   if (!marks.length) return model;
-  const drawing = drawingOfModel(model);
+  // (each metal its SMILES marks read as its drawing has it, no mark a layout put on it as on one nobody gave the arrangement of - a
+  //  marked metal identity reads as open: `ownLaidOut`'s second layout's. Its mark put back below where the pairs drawn are not the mark's)
+  const metals = new Set(marks.map((m) => m.metal));
+  const mine = (a: M["atoms"][number]) => metals.has(a.id) && !!a.unsure?.said.includes(arrangementSaid(a.el));
+  const unmarked = (a: M["atoms"][number]) => {
+    const said = a.unsure!.said.filter((x) => x !== arrangementSaid(a.el));
+    return said.length ? { ...a, unsure: { ...a.unsure!, said } } : (({ unsure: _u, ...rest }) => rest)(a);
+  };
+  const given: M = model.atoms.some(mine) ? { ...model, atoms: model.atoms.map((a) => (mine(a) ? unmarked(a) : a)) } : model;
+  const drawing = drawingOfModel(given);
   const at = (id: number) => drawing.index.get(id);
   const key = (pairs: readonly (readonly [number, number])[]) => pairs.map(([p, q]) => (p < q ? `${p},${q}` : `${q},${p}`)).sort().join(" ");
   // (the pairs as identity reads them - the earlier picture's too, where it is one structure: chem/identityOf `identityInputOf`)
-  const { input } = identityInputOf(model);
+  const { input } = identityInputOf(given);
   const read = new Map((input.arrangements ?? []).map((x) => [x.metal, x.pairs]));
   // (the mark's pairs, or pairs that make the same structure with them - the earlier picture read by one of its alike readings)
   const same = (i: number, pairs: readonly (readonly [number, number])[]) => {
@@ -431,9 +368,9 @@ function marksKept<M extends Model>(model: M, marks: readonly MarkById[]): M {
       return i == null || pairs.length !== m.pairs.length || !same(i, pairs) ? [m.metal] : [];
     }),
   );
-  if (!wrong.size) return model;
+  if (!wrong.size) return given;
   // (only the metals found wrong asked: every other atom set aside as given)
-  return { ...model, ...arrangementsMarked(model, new Set(model.atoms.map((a) => a.id).filter((id) => !wrong.has(id)))) };
+  return { ...given, ...arrangementsMarked(given, new Set(given.atoms.map((a) => a.id).filter((id) => !wrong.has(id)))) };
 }
 
 /**

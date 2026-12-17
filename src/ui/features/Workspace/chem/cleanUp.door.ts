@@ -2,8 +2,8 @@
 // Run by `npm run layout-one-door` (scripts/layout/vitest.door.config.ts), never by the whole test run, whose files end in .test.ts;
 // it fails - the command exits non-zero - where any check fails, one line for each structure that does, with its largest move in bonds.
 //
-// The seed: Meno's own SMILES reader and engine, as a SMILES typed or pasted is drawn (chem/fromSmiles `structureFromSmiles`), with no
-// plugin at hand. From 3D, the plugin stood in for by testdata/flatSeed (`seedIn3d`: the engine's flat drawing of the SMILES).
+// The seed: Meno's own SMILES reader, its reading laid out by the door once, as a SMILES typed or pasted is drawn (chem/fromSmiles
+// `structureFromSmiles`), with no plugin at hand. From 3D, the plugin stood in for by testdata/flatSeed (`seedIn3d`: the engine's flat drawing of the SMILES).
 //
 // Two drawings are the same (testdata/oneDrawing `apart`) where, on the atoms both hold by id, one translation - their middles' -
 // brings each to within a millionth of a bond of where the other has it; each wedge and hashes is on the same bond, from the same end;

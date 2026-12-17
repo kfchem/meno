@@ -86,6 +86,12 @@ export type LayoutJob = {
    * atoms' ids ("a,b", the smaller first): what a plugin's drawing of them said is not to be kept.
    */
   opened?: readonly string[];
+  /**
+   * The structure is not drawn yet (`layoutJob`'s `unplaced`: a SMILES's): what it states is all `stated`. A double bond it leaves without
+   * one that cannot be drawn so as to state none - not open (layout/drawn `openDoubleBonds`): a Huckel macrocycle's, porphine's meso
+   * C=C - is laid out as the layout lays it, as a drawing of it shows it: no configuration gained (`stereoDiffers`).
+   */
+  unplaced?: true;
 };
 
 /**
@@ -245,17 +251,26 @@ function plainHydrogensOf(part: Model, bonds: readonly { a: number; b: number; o
   return plain.map((p, i) => p && Object.keys(chemistry(part.atoms[i])).every((k) => READ_BY_THE_CORE.has(k)));
 }
 
-export function layoutJob(part: Model, given: ReadonlySet<number> = new Set()): LayoutJob {
+/**
+ * What the engine is given for `part`, read from its drawing (see above); at a centre whose configuration is given beside it (`given`, by
+ * atom) a wedge is no reading of it. `unplaced`: a structure nobody has drawn yet - a SMILES as Meno's reader reads it, its atoms not laid
+ * out (chem/fromSmiles `ownLaidOut`) - whose configuration is all given beside it: nothing is read from where its atoms lie but the form
+ * of a metal its text marks the arrangement of, its donors set round it as the mark pairs them.
+ */
+export function layoutJob(part: Model, given: ReadonlySet<number> = new Set(), unplaced = false): LayoutJob {
   const drawing = drawingOf(part);
-  const stereo = readStereo(drawing.atoms, drawing.bonds);
+  // (a structure not drawn yet - `unplaced`: its atoms where nothing has put them - states nothing by where they lie: what it states is
+  //  given beside it, and it has no ring in perspective, no end drawn straight on, no wedge to read)
+  const stereo: ReturnType<typeof readStereo> = unplaced ? { tetra: new Map(), cisTrans: new Map(), axes: [], cumulated: [] } : readStereo(drawing.atoms, drawing.bonds);
   // (the configuration laid out: what the drawing keeps, where it keeps any - part 15, phase 3: its looks drawn again from it - else what
   //  its marks say: configuration/kept)
-  const { tetra, cisTrans, axes, cumulated } = keepsAny(part)
-    ? keptAsDrawn(part, drawing, keptReading(part, saidOf(drawing.atoms, drawing.bonds, part.atoms.map((a) => a.id), () => false, stereo)).said)
-    : stereo;
+  const { tetra, cisTrans, axes, cumulated } =
+    !unplaced && keepsAny(part)
+      ? keptAsDrawn(part, drawing, keptReading(part, saidOf(drawing.atoms, drawing.bonds, part.atoms.map((a) => a.id), () => false, stereo)).said)
+      : stereo;
   // (a double bond drawn straight at an end, its configuration not given: that end kept straight - IUPAC 2006 ST-4.4 - so that
   //  what is laid out leaves it unsaid too, rather than saying one or the other)
-  const straight = straightEnds(drawing.atoms, drawing.bonds);
+  const straight = unplaced ? new Set<number>() : straightEnds(drawing.atoms, drawing.bonds);
   const bondsOf = bondsAt(drawing.bonds);
   // (a metal with four bonds kept as drawn - an upright cross or an X, whichever its bonds lie nearer to: Clean-up never turns
   //  one into the other, for any metal - docs/LAYOUT-2D.md, *At an atom in no ring*)
@@ -383,10 +398,10 @@ export function layoutJob(part: Model, given: ReadonlySet<number> = new Set()): 
   const input: LayoutInput = across.length ? { ...built, arrangements: across } : built;
   const ids = kept.map((i) => part.atoms[i].id);
   // (a ring in perspective with no depth drawn: the depth the reading worked out, for Clean-up to keep it by)
-  const seen = withRecognisedDepth(drawing.atoms, drawing.bonds, cageViews);
+  const seen = unplaced ? drawing.atoms : withRecognisedDepth(drawing.atoms, drawing.bonds, cageViews);
   // (and one taken for a ring in perspective but not read - its near and far not marked: kept where it is drawn too, since the words ask
   //  the chemist to mark it, by no depth of its own)
-  const said = recognisedSaid(drawing.atoms, drawing.bonds, cageViews);
+  const said = unplaced ? new Map<number, string>() : recognisedSaid(drawing.atoms, drawing.bonds, cageViews);
   const unreadRing = (i: number) => said.has(i) && said.get(i) !== READ_IN_PERSPECTIVE && said.get(i) !== READ_AS_HAWORTH;
   const recognisedAt = new Map(
     kept.flatMap((i, k) => (drawing.atoms[i].z != null ? [] : seen[i].z != null ? [[k, seen[i].z!] as const] : unreadRing(i) ? [[k, 0] as const] : [])),
@@ -401,7 +416,8 @@ export function layoutJob(part: Model, given: ReadonlySet<number> = new Set()): 
   const bound = etaBondedAtomByAtom(input);
   const hBonds = new Set(drawing.bonds.flatMap((b) => (!ofTheStructure(b) && at.has(b.a) && at.has(b.b) ? [pairKey(at.get(b.a)!, at.get(b.b)!)] : [])));
   const hydrogen = hBonds.size ? { hydrogenBonds: hBonds } : {};
-  if (!bound.length) return { input, ids, folded, ...withOcts, ...recognised, ...hydrogen };
+  const placed = unplaced ? { unplaced: true as const } : {};
+  if (!bound.length) return { input, ids, folded, ...withOcts, ...recognised, ...hydrogen, ...placed };
   const dropped = new Set(bound.flatMap((r) => r.bonds));
   const atoms = [...input.atoms];
   const bonds = input.bonds.filter((_, i) => !dropped.has(i));
@@ -410,7 +426,7 @@ export function layoutJob(part: Model, given: ReadonlySet<number> = new Set()): 
     bonds.push({ a: atoms.length - 1, b: r.metal, order: 1 });
   }
   const systems = bound.map((r) => ({ metal: ids[r.metal], atoms: r.ring.map((a) => ids[a]) }));
-  return { input: { ...input, atoms, bonds }, ids, folded, bound: systems, ...withOcts, ...recognised, ...hydrogen };
+  return { input: { ...input, atoms, bonds }, ids, folded, bound: systems, ...withOcts, ...recognised, ...hydrogen, ...placed };
 }
 
 const pairKey = (p: number, q: number) => (p < q ? `${p},${q}` : `${q},${p}`);
@@ -1008,7 +1024,13 @@ function stereoDiffers(part: Model, change: Relayout, job: LayoutJob): "changed"
   // (what was given is what must be shown: each unit as given, and none more - not what the drawing given with it read)
   if (job.stated) {
     const after = relayout(doc, change).model;
-    return stereoAgainst(statedOf(job, part), stereoOf(after), { was: alikeIn(part), now: alikeIn(after) });
+    const now = stereoOf(after);
+    const stated = statedOf(job, part);
+    // (a structure not drawn yet: a double bond it leaves unsaid, and cannot be drawn open, as the layout lays it - each one it opened
+    //  states none, and is not one of these)
+    const unsaid = job.unplaced ? [...now.doubles].filter(([k]) => !stated.doubles.has(k) && !job.opened?.includes(k)) : [];
+    const asLaid = unsaid.length ? { ...stated, doubles: new Map([...stated.doubles, ...unsaid]) } : stated;
+    return stereoAgainst(asLaid, now, { was: alikeIn(part), now: alikeIn(after) });
   }
   const pair = (p: number, q: number) => (p < q ? `${p},${q}` : `${q},${p}`);
   const cumulated = new Set((job.input.cumulated ?? []).map((x) => pair(job.ids[x.atoms[0]], job.ids[x.atoms[1]])));

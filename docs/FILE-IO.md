@@ -544,10 +544,22 @@ Each point is resolved by the plan below (see *Every point resolved*).
       SMILES of abbreviations, ligands, reagents and counter-ions; the
       chemist's own abbreviations, typed in Settings; Quick Add's test of
       whether a text is a SMILES; and a conversation's put-down, search
-      and rewrite. What it reads is drawn by Meno's engine, with the
-      reader's own bond orders and H (`utils/smilesDrawn.ts`
-      `drawnFromSmiles`), and placed through the one door
-      (`chem/fromSmiles.ts` `ownSmilesPlaced`). One typed, pasted or
+      and rewrite. What it reads goes straight to the one door and is
+      laid out once, as Clean-up lays a structure out
+      (`chem/fromSmiles.ts` `ownSmilesPlaced`, `laidOut`'s `unplaced`):
+      no drawing is made first. The door is given the reader's own
+      bond orders and H (`utils/smilesDrawn.ts` `smilesUnplaced`), each
+      centre's and double bond's configuration, its axes and odd
+      cumulenes, the double bonds it leaves open, and each marked metal's
+      donors set round it as its mark pairs them; a plain H written on
+      a marked centre is that centre's own, folded into it; a `*` is an
+      R; and a configuration that states nothing - at an atom that is no
+      centre (a metal, a CH2), or where two of a centre's groups are
+      alike and the structure is written the same without it (an
+      isopropyl's CH) - is not drawn (OpenSMILES, *Writing SMILES:
+      Normalizations*). Where the door cannot keep a marked metal's pairs
+      it lays the structure out once more with none set, and the metal is
+      marked as not given where its pairs drawn are not the mark's. One typed, pasted or
       made by a step keeps each atom class as its atom's map number
       (`[CH3:1]`), and a bracket atom one or two short of the H's the
       page counts there is a radical - one unpaired electron a doublet

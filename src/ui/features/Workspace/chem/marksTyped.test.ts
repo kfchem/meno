@@ -7,7 +7,7 @@ import type { Model } from "../store/types";
 import { readMarks } from "../utils/figures";
 import { ARRANGEMENT_SAID } from "../utils/arrangement";
 
-// A typed SMILES's mark at a metal (lib/chem/smiles, its `arrangements`; chem/fromSmiles `pairsDrawn`, `marksKept`) through the typed
+// A typed SMILES's mark at a metal (lib/chem/smiles, its `arrangements`; chem/fromSmiles `marksSet`, `marksKept`) through the typed
 // route itself: read by Meno's own reader and drawn by its engine, no plugin at hand (found in review).
 
 vi.mock("../../../../lib/roles/worker", () => ({
@@ -101,7 +101,17 @@ describe("a metal's mark in a typed SMILES is read by Meno's one SMILES reader a
     //  spanning the Pt by its ring of eight (Pt, two O, five C), more than the seven a chelate across cannot pass)
     const smiles = "Cl[Pt@SP1-2]1(Cl)OCCCCCO1";
     expect(pairsOf(smiles)).toEqual([{ metal: 1, pairs: [[0, 2], [9, 3]] }]);
-    expect(honest(await structureFromSmiles(smiles, MENO), smiles, "Pt")).toBe(true);
+    // (Meno's engine lays no chelate of a metal of four across it: laid out as nobody gave the arrangement, cis, and marked so)
+    const trans = await structureFromSmiles(smiles, MENO);
+    expect([honest(trans, smiles, "Pt"), metalMarked(trans, "Pt")]).toEqual([true, ARRANGEMENT_SAID]);
+    // (the same chelate side by side, cis: its ring too wide for the X's corner, laid out so too - its donors not plainly across in that
+    //  drawing, so marked; a ring of seven, which spans only cis, laid out so and given)
+    const cis = "Cl[Pt@SP1-2]1(OCCCCCO1)Cl";
+    const side = await structureFromSmiles(cis, MENO);
+    expect([honest(side, cis, "Pt"), metalMarked(side, "Pt")]).toEqual([true, ARRANGEMENT_SAID]);
+    const seven = "Cl[Pt@SP1-2]1(OCCCCO1)Cl";
+    const narrow = await structureFromSmiles(seven, MENO);
+    expect([honest(narrow, seven, "Pt"), metalMarked(narrow, "Pt"), drawnPairs(narrow, "Pt")]).toEqual([true, undefined, said(pairsOf(seven)[0].pairs)]);
   });
 
   it("a tetrahedral mark at one metal gives it no arrangement, and the other's mark is read: the one marked, the other drawn as its mark says", { timeout: 120000 }, async () => {
@@ -111,8 +121,8 @@ describe("a metal's mark in a typed SMILES is read by Meno's one SMILES reader a
     //  Beside it [Pd@-2] on four neighbours, a tetrahedral mark at a square-planar metal: it says nothing of which donors are across)
     const smiles = "Cl[Pt@SP1-2](Cl)(Br)Br.Cl[Pd@-2](Cl)(Br)Br";
     expect(pairsOf(smiles)).toEqual([{ metal: 1, pairs: [[0, 3], [2, 4]] }]);
-    // (a wedge at a metal states nothing the door can keep: the drawing kept as Meno's engine first drew it, the Pt's donors set with
-    //  its mark's pairs - the Pd marked, the Pt given; and so the trans isomer, Cl[Pt@SP1-2](Br)(Cl)Br, Cl0 across Cl3)
+    // (a tetrahedral configuration at a metal states nothing - its groups are not surely tetrahedral - and is not drawn: the Pd marked,
+    //  the Pt given; and so the trans isomer, Cl[Pt@SP1-2](Br)(Cl)Br, Cl0 across Cl3)
     const drawn = await structureFromSmiles(smiles, MENO);
     expect([metalMarked(drawn, "Pt"), metalMarked(drawn, "Pd"), drawnPairs(drawn, "Pt")]).toEqual([undefined, ARRANGEMENT_SAID, "0,3 2,4"]);
     const trans = "Cl[Pt@SP1-2](Br)(Cl)Br.Cl[Pd@-2](Cl)(Br)Br";

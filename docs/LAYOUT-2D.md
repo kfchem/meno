@@ -973,16 +973,16 @@ they hang from.
   SMILES reader (`readSmiles`, its `arrangements`: the OpenSMILES shapes
   and table, by the neighbours' written order - ring closures, two-digit
   ones too, as their digits come; an atom class says nothing of where),
-  and the metal is drawn with them: the engine is given them, and lays a
-  chelated metal of six out so where it can (`LayoutInput.arrangements`);
-  each donor of one whose donors are joined only through it is then set
-  round it two by two across as the mark pairs them, its own groups
-  turned round the metal with it (fromSmiles `pairsDrawn`) - a metal of
-  four on the X, which states it square planar (ST-2.6), whatever its
-  oxidation state, the upright cross stating no geometry at one not
-  surely square planar; a metal of six on the spokes drawn - and the
-  door keeps the pairs and the form so drawn (`laidOut`'s `arranged`):
-  the isomer typed, no mark. A marked metal - chelated or not - is taken as
+  and the metal is drawn with them: before the one layout, its donors
+  are set round it two by two across as the mark pairs them (fromSmiles
+  `marksSet`) - a metal of four on the X, which states it square planar
+  (ST-2.6), whatever its oxidation state, the upright cross stating no
+  geometry at one not surely square planar; a metal of six on six spokes
+  - and the door keeps the pairs and the form so set (`laidOut`'s
+  `arranged`): the isomer typed, no mark. Where the door cannot keep them
+  (a chelate of a metal of four across it, or one whose ring is too wide
+  for the X's corner), the structure is laid out once more with no pairs
+  set, as one nobody gave the arrangement of. A marked metal - chelated or not - is taken as
   given only where the finished drawing has those pairs; where it has
   others (fac-Co(gly)3, which the engine cannot yet draw fac), it is
   marked as not given (`marksKept`), never an isomer the input did not
@@ -2302,6 +2302,13 @@ open the same way for both kinds, its sugars as the style draws them.
   drawn out in place, their phenyl rings would cross). Where the engine
   cannot lay that out either, the placement leaves the structure as it
   came and says why.
+- **A SMILES comes in with no drawing.** Meno's own reading of it goes
+  to the door as it is read, every atom at one point - its bond orders,
+  its H and every configuration it states given beside it - and is laid
+  out there once, as the key lays out the same structure: no drawing is
+  made before it (`laidOut`'s `unplaced`). A double bond the layout
+  draws in a ring of eight or more that the text neither states nor
+  leaves open - a porphyrin's - is the layout's, as the key's is.
 - **A salt or a mixture** is set out together, as one placement, and then
   each of its pieces laid out where it stands, as the key lays each out.
 - **A trial ahead.** Each trial of the groups to write by name is laid

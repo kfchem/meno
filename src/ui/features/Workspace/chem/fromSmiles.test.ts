@@ -2,8 +2,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { WILEY } from "../../../../lib/chem/style";
 import { measured } from "../../../../testing/timeouts";
 
-// (the plugin that reads SMILES stood in for - at hand or not, and its drawing of ethanol - and the one door's layout: what is asked
-//  of each is what is looked at. Meno's own reader is not stood in for; its engine's first drawing is, where a test says it fails)
+// (the plugin that reads SMILES stood in for - at hand or not, and its drawing of ethanol - and the one door's layout watched, made to
+//  refuse a SMILES's own drawing where a test says so: what is asked of each is what is looked at. Meno's own reader is not stood in for;
+//  its engine's drawing of a SMILES alone is, where a test says it fails)
 const ETHANOL = "\n  Meno\n\n  3  2  0  0  0  0  0  0  0  0999 V2000\n    0.0000    0.0000    0.0000 C   0  0\n    1.2990    0.7500    0.0000 C   0  0\n    2.5981    0.0000    0.0000 O   0  0\n  1  2  1  0\n  2  3  1  0\nM  END\n";
 const plugin = { atHand: false, draws: true };
 const request = vi.fn(async (_op: string, _args: { smiles: string }) => {
@@ -15,12 +16,19 @@ vi.mock("../../../../lib/roles/worker", () => ({
   chemAtHand: (role: string) => chemAtHand(role),
   chemWorker: async () => ({ request: (op: string, args: { smiles: string }) => request(op, args) }),
 }));
-const door = { refuses: false };
+// (`refuses`: the door refuses a SMILES's own drawing - not laid out yet, `laidOut`'s `unplaced` - and lays out any other, the plugin's;
+//  `statesNothing`: it lays a SMILES's out stating no configuration, as it came)
+const door: { refuses: boolean; statesNothing: boolean; real?: (...a: unknown[]) => Promise<unknown> } = { refuses: false, statesNothing: false };
 const laidOut = vi.fn(async (...a: unknown[]) => {
-  if (door.refuses) throw new Error("the structure could not be laid out keeping its stereochemistry");
-  return a[0];
+  if (a[6] === true && door.refuses) throw new Error("the structure could not be laid out keeping its stereochemistry");
+  if (a[6] === true && door.statesNothing) return a[0];
+  return door.real!(...a);
 });
-vi.mock("./cleanUp", async (original) => ({ ...((await original()) as object), laidOut: (...a: unknown[]) => laidOut(...a) }));
+vi.mock("./cleanUp", async (original) => {
+  const real = (await original()) as { laidOut: (...a: unknown[]) => Promise<unknown> };
+  door.real = real.laidOut;
+  return { ...real, laidOut: (...a: unknown[]) => laidOut(...a) };
+});
 const engine = { fails: false, onThread: 0 };
 vi.mock("../utils/smilesDrawn", async (original) => {
   const real = (await original()) as typeof import("../utils/smilesDrawn");
@@ -43,6 +51,7 @@ beforeEach(() => {
   plugin.draws = true;
   engine.fails = false;
   door.refuses = false;
+  door.statesNothing = false;
   request.mockClear();
   chemAtHand.mockClear();
   laidOut.mockClear();
@@ -114,7 +123,7 @@ describe("a structure from its SMILES, read by Meno itself", () => {
 describe("a SMILES Meno reads but its engine cannot lay out", () => {
   it("fails, 'It could not be laid out.', where the plugin that reads SMILES is not at hand: nothing set up or asked for it", async () => {
     const { structureFromSmiles, NOT_LAID_OUT } = await import("./fromSmiles");
-    engine.fails = true;
+    door.refuses = true;
     await expect(structureFromSmiles("CCO")).rejects.toThrow(NOT_LAID_OUT);
     expect(chemAtHand.mock.calls).toEqual([["smiles"]]);
     expect(request).not.toHaveBeenCalled();
@@ -122,7 +131,7 @@ describe("a SMILES Meno reads but its engine cannot lay out", () => {
 
   it("is drawn as the plugin draws it where it is at hand already - asked for the SMILES alone - and fails as above where it does not draw it", async () => {
     const { structureFromSmiles, NOT_LAID_OUT } = await import("./fromSmiles");
-    engine.fails = true;
+    door.refuses = true;
     plugin.atHand = true;
     const drawn = await structureFromSmiles("CCO ethanol", WILEY, "ignore");
     expect(drawn.atoms.map((a) => a.el)).toEqual(["C", "C", "O"]);
@@ -132,7 +141,7 @@ describe("a SMILES Meno reads but its engine cannot lay out", () => {
     await expect(structureFromSmiles("CCO")).rejects.toThrow(NOT_LAID_OUT);
   });
 
-  it("is not laid out where the drawing its engine keeps, the door refusing it, leaves out what the text gives: asked of the plugin where it is at hand, else refused", async () => {
+  it("is not laid out where the door refuses it, or lays it out leaving out what the text gives: asked of the plugin where it is at hand, else refused", async () => {
     const { structureFromSmiles, NOT_LAID_OUT } = await import("./fromSmiles");
     door.refuses = true;
     // (a sulfinate's S, its configuration given with its lone pair: the engine does not yet draw it, so its drawing kept would not show it)
@@ -142,17 +151,18 @@ describe("a SMILES Meno reads but its engine cannot lay out", () => {
     plugin.atHand = true;
     await structureFromSmiles(SULFINATE);
     expect(request.mock.calls).toEqual([["from_smiles", { smiles: SULFINATE }]]);
-    // (and so where the door lays out a drawing that states no configuration at it: the door taking the engine's drawing as it is here)
+    // (and so where the door lays out a drawing that states no configuration at it)
     door.refuses = false;
+    door.statesNothing = true;
     request.mockClear();
     await structureFromSmiles(SULFINATE);
     expect(request.mock.calls).toEqual([["from_smiles", { smiles: SULFINATE }]]);
     plugin.atHand = false;
     await expect(structureFromSmiles(SULFINATE)).rejects.toThrow(NOT_LAID_OUT);
     plugin.atHand = true;
-    door.refuses = true;
-    // (a drawing kept that shows all the text gives is put down as Meno's engine drew it: the plugin not asked - a centre with a lone
-    //  pair the engine draws, a sulfoxide's S, and a drawing given nothing beside its wedges)
+    door.statesNothing = false;
+    // (laid out showing all the text gives, it is put down as the door laid it out: the plugin not asked - a centre with a lone pair
+    //  the engine draws, a sulfoxide's S)
     request.mockClear();
     const sulfoxide = await structureFromSmiles("C[S@@](=O)c1ccccc1");
     expect(sulfoxide.bonds.some((b) => b.stereo === "up" || b.stereo === "down")).toBe(true);
@@ -167,10 +177,15 @@ describe("a SMILES Meno reads but its engine cannot lay out", () => {
     expect(request).not.toHaveBeenCalled();
   });
 
-  it("is first laid out off the page's thread, as a name's found SMILES is (utils/smilesDrawn `drawnFromSmilesOff`)", async () => {
+  it("is laid out once, by the door, its drawing never made on the page's thread first (utils/smilesDrawn `drawnFromSmiles`)", async () => {
     const { structureFromSmiles, smilesBlock } = await import("./fromSmiles");
     engine.onThread = 0;
+    laidOut.mockClear();
     await structureFromSmiles("CC(=O)Oc1ccccc1C(=O)O");
+    // (one call of the door, for the SMILES not yet laid out - its atoms on one point)
+    expect(laidOut.mock.calls.length).toBe(1);
+    expect(laidOut.mock.calls[0][6]).toBe(true);
+    expect(new Set((laidOut.mock.calls[0][0] as { atoms: { x: number; y: number }[] }).atoms.map((a) => `${a.x},${a.y}`))).toEqual(new Set(["0,0"]));
     await smilesBlock("CCO");
     expect(engine.onThread).toBe(0);
   });
