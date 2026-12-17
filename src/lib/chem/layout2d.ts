@@ -2564,8 +2564,12 @@ function specialLabel(a: Atom, fromRight: boolean): { runs: TextRun[]; anchor: n
   const turned = fromRight && !ringFirst && !readsAsNothing(a.el);
   // (a label read as an atom with its H and groups is drawn in the units it is read in, the atom on the bond however typed: PtBu3,
   //  the phosphine, tBu3P at a left end; Ph3P as typed there, PPh3 at a right end)
-  const units =
+  const allUnits =
     fromRight && !ringFirst && !turned ? [a.el] : (readUnits(a.el, turned) ?? (turned ? reversedUnits(a.el) : labelUnits(a.el)));
+  // (a sign that ends the label is its charge, set raised after the label as `labelRuns` sets it - PF6-, whichever way the units
+  //  are turned - and no unit of the label: it never takes the atom)
+  const charge = allUnits.length > 1 ? trailingCharge(a.el) : null;
+  const units = charge ? withoutCharge(allUnits, charge) : allUnits;
   if (units.length < 2) {
     const runs = labelRuns(a.el);
     // one unit read outward from a bond coming in from the right - TMS on
@@ -2587,9 +2591,24 @@ function specialLabel(a: Atom, fromRight: boolean): { runs: TextRun[]; anchor: n
   const before = unitRuns(units.slice(0, at), italic.slice(0, at));
   const own = unitRuns([units[at]], [italic[at]]);
   const after = unitRuns(units.slice(at + 1), italic.slice(at + 1));
-  const runs = [...(at > 0 ? before : []), ...own, ...(at < units.length - 1 ? after : [])];
+  const runs = [...(at > 0 ? before : []), ...own, ...(at < units.length - 1 ? after : []), ...(charge ? [chargeRun(charge)] : [])];
   return { runs, anchor: at > 0 ? before.length : 0 };
 }
+
+/** The sign that ends a label, as its charge, else null (asked only of a label of two units or more). */
+function trailingCharge(text: string): string | null {
+  const m = /[+−-]$/.exec(text);
+  return m ? m[0] : null;
+}
+
+/** Units without the one that is the charge sign, wherever turning the label has put it. */
+function withoutCharge(units: readonly string[], sign: string): string[] {
+  const at = units[units.length - 1] === sign ? units.length - 1 : units[0] === sign ? 0 : -1;
+  return at < 0 ? [...units] : units.filter((_, k) => k !== at);
+}
+
+/** A charge as `labelRuns` sets it: the sign raised, a minus as the minus sign. */
+const chargeRun = (sign: string): TextRun => ({ text: sign.replace("-", "−"), sup: true });
 
 /**
  * Whether a label's charge, set after it above the line, would sit on one of

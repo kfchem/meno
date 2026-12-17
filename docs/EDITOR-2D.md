@@ -4836,7 +4836,11 @@ lipids each have their own way of being drawn, which it should know.
        element on it and nothing else, of charge one - is written as its
        formula with its charge where Meno reads that formula back as the
        same ion: PF6-, BF4-, ClO4-, SbF6-, AlCl4-. Acetate, a charge of
-       two, or a centre with anything else on it is drawn;
+       two, or a centre with anything else on it is drawn. Its charge is
+       set as any label's is: the minus sign raised after the formula, its
+       count a subscript (PF with the 6 below the line and the minus above
+       it), on the page and in every export, the charge staying text with
+       a raised baseline;
      - what the last edit drew out of a label stays drawn out for the
        Clean-up straight after it, and for that one only, so that nothing
        is left drawn out for good;
