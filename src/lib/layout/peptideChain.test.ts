@@ -6,9 +6,10 @@ import { bisectorMisses, trigonalBends } from "./metrics";
 import { fromSmiles } from "./testdata/fromSmiles";
 
 // A peptide's main chain laid as a regular zigzag, level, its N end on the left - every bond along it 30 degrees above or below level
-// in turn, 120 degrees at every atom, each C=O and each side chain's first bond straight up or down on its atom's bisector - and its
-// stereocentres marked off it: on the bond that leaves the chain, a side chain's first or a hanging NH2, else on a drawn H. An amino
-// acid alone is drawn as before. Atoms by their index in the SMILES; the page's y runs up.
+// in turn, 120 degrees at every atom, each C=O and each side chain's first bond straight up or down on its atom's bisector, from its N
+// end's N to its C end's carbonyl carbon - and its stereocentres marked off it: on the bond that leaves the chain, a side chain's
+// first, else on a drawn H. An amino acid alone is drawn as ruled: its backbone level, its NH2 down, its C=O up. Atoms by their index
+// in the SMILES; the page's y runs up.
 
 function laid(smiles: string): { input: ReturnType<typeof fromSmiles>; out: Layout2D } {
   forgetLaidOut();
@@ -54,33 +55,45 @@ describe("a peptide's main chain", () => {
   it("lays a tripeptide's as a regular zigzag, level, N end left, each C=O and side chain straight up or down", () => {
     // (Ala-Ala-Ala: C-alphas 1, 6, 11, their methyls 0, 7, 12; C=O carbons 3, 8, 13, their =O 4, 9, 14; amide N's 5, 10; NH2 2)
     const { out } = laid("C[C@H](N)C(=O)N[C@@H](C)C(=O)N[C@@H](C)C(=O)O");
-    const chain = [1, 3, 5, 6, 8, 10, 11, 13];
-    chain.slice(1).forEach((b, i) => expect(direction(out, chain[i], b)).toBeCloseTo(i % 2 ? -30 : 30, 6));
+    const chain = [2, 1, 3, 5, 6, 8, 10, 11, 13];
+    chain.slice(1).forEach((b, i) => expect(direction(out, chain[i], b)).toBeCloseTo(i % 2 ? 30 : -30, 6));
     // (up from a carbon at a peak of the zigzag, down from one in a trough: on its bisector, 120 degrees from both chain bonds)
     expect(direction(out, 3, 4)).toBeCloseTo(90, 6);
     expect(direction(out, 8, 9)).toBeCloseTo(-90, 6);
     expect(direction(out, 6, 7)).toBeCloseTo(90, 6);
     expect(direction(out, 11, 12)).toBeCloseTo(-90, 6);
-    // (the N end's NH2 hangs down from its C-alpha, as a lone amino acid's, its methyl carrying the zigzag on to the left)
-    expect(direction(out, 1, 2)).toBeCloseTo(-90, 6);
-    expect(direction(out, 0, 1)).toBeCloseTo(-30, 6);
+    // (the N end's NH2 is the chain's left end, its C-alpha low, its methyl hanging down from it as each side chain hangs)
+    expect(direction(out, 1, 0)).toBeCloseTo(-90, 6);
   });
 
-  it("lays aspartame's level through its aspartate's side chain, the NH2 hanging below, the acid's C=O up", () => {
-    // (COC(=O)[C@H](CC1=CC=CC=C1)NC(=O)[C@H](CC(=O)O)N: HOOC 17-CH2 16-CH 15(NH2 20)-C(=O) 13-NH 12-CH 4(CH2Ph 5)-C(=O) 2-OMe)
+  it("lays aspartame's level from its NH2, its aspartate's side chain hanging below, the C=O of the acid on it up", () => {
+    // (COC(=O)[C@H](CC1=CC=CC=C1)NC(=O)[C@H](CC(=O)O)N: H2N 20-CH 15(CH2 16-COOH 17)-C(=O) 13-NH 12-CH 4(CH2Ph 5)-C(=O) 2-OMe)
     const { out } = laid(smilesOf("Aspartame"));
-    const chain = [17, 16, 15, 13, 12, 4, 2];
-    chain.slice(1).forEach((b, i) => expect(Math.abs(direction(out, chain[i], b))).toBeCloseTo(30, 6));
-    expect(direction(out, 15, 20)).toBeCloseTo(-90, 6);
+    const chain = [20, 15, 13, 12, 4, 2];
+    chain.slice(1).forEach((b, i) => expect(direction(out, chain[i], b)).toBeCloseTo(i % 2 ? 30 : -30, 6));
+    expect(direction(out, 15, 16)).toBeCloseTo(-90, 6);
+    expect(direction(out, 4, 5)).toBeCloseTo(90, 6);
     expect(out.y[18]).toBeGreaterThan(out.y[17]);
+  });
+
+  it("lays glutathione's level from its glutamate's N through that residue's side chain, its acid hanging below", () => {
+    // (C(CC(=O)N[C@@H](CS)C(=O)NCC(=O)O)[C@@H](C(=O)O)N: H2N 19-CH 15(COOH 16)-CH2 0-CH2 1-C(=O) 2-NH 4-CH 5(CH2SH 6)-C(=O) 8-NH 10-
+    // CH2 11-COOH 12)
+    const { out } = laid(smilesOf("Glutathione"));
+    const chain = [19, 15, 0, 1, 2, 4, 5, 8, 10, 11, 12];
+    chain.slice(1).forEach((b, i) => expect(direction(out, chain[i], b)).toBeCloseTo(i % 2 ? 30 : -30, 6));
+    expect(direction(out, 15, 16)).toBeCloseTo(-90, 6);
+    expect(direction(out, 5, 6)).toBeCloseTo(90, 6);
+    // (the C end's acid on a peak of the zigzag, its C=O up)
+    expect(direction(out, 12, 13)).toBeCloseTo(90, 6);
   });
 
   it("lays a chain through proline level on both sides, its N-to-alpha-carbon bond along the line, its ring away from the C=O's", () => {
     // (Ala-Pro-Gly: the alanine's methyl 0, C-alpha 1, NH2 16, C=O carbon 2 and =O 3; the proline's N 4, ring 5-6-7, C-alpha 8, C=O
     // carbon 9 and =O 10; the glycine's N 11, C-alpha 12, C=O carbon 13)
     const { out } = laid("C[C@@H](C(=O)N1CCC[C@H]1C(=O)NCC(=O)O)N");
-    const path = [0, 1, 2, 4, 8, 9, 11, 12, 13];
-    const sense = Math.sign(-direction(out, 0, 1));
+    const path = [16, 1, 2, 4, 8, 9, 11, 12, 13];
+    const sense = Math.sign(-direction(out, 16, 1));
     const ways = [-30, 30, -30, 0, 30, -30, 30, -30];
     path.slice(1).forEach((b, i) => expect(direction(out, path[i], b)).toBeCloseTo(sense * ways[i], 6));
     // (150 degrees at the proline's N and C-alpha; its pentagon regular)
@@ -96,8 +109,8 @@ describe("a peptide's main chain", () => {
     const ringSide = across(6);
     [5, 7].forEach((v) => expect(across(v)).toBe(ringSide));
     [3, 10].forEach((v) => expect(across(v)).toBe(-ringSide));
-    // (the N end's NH2 hanging down, the proline marked on a drawn H)
-    expect(direction(out, 1, 16)).toBeCloseTo(-90, 6);
+    // (the alanine's methyl hanging down, the proline marked on a drawn H)
+    expect(direction(out, 1, 0)).toBeCloseTo(-90, 6);
     expect(marked(out)).toContainEqual([8, -1]);
   });
 
@@ -164,21 +177,27 @@ describe("a peptide's main chain", () => {
 });
 
 describe("a peptide's stereocentres, marked off its main chain", () => {
-  it("marks aspartame's phenylalanine on its CH2Ph and its aspartate on the hanging NH2", () => {
+  it("marks aspartame's phenylalanine on its CH2Ph and its aspartate on its CH2COOH, not on its NH2 at the chain's end", () => {
     const { out } = laid(smilesOf("Aspartame"));
     expect(marked(out).sort()).toEqual([
-      [15, 20],
+      [15, 16],
       [4, 5],
     ].sort());
   });
 
-  it("marks glutathione's cysteine on its CH2SH and its glutamate on its NH2", () => {
-    // (C(CC(=O)N[C@@H](CS)C(=O)NCC(=O)O)[C@@H](C(=O)O)N: the cysteine's C-alpha 5, its CH2 6; the glutamate's C-alpha 15, its NH2 19)
+  it("marks glutathione's cysteine on its CH2SH and its glutamate on its acid, not on its NH2 nor on its side chain, the chain's", () => {
+    // (C(CC(=O)N[C@@H](CS)C(=O)NCC(=O)O)[C@@H](C(=O)O)N: the cysteine's C-alpha 5, its CH2 6; the glutamate's C-alpha 15, its NH2 19,
+    // its acid's carbon 16)
     const { out } = laid(smilesOf("Glutathione"));
     expect(marked(out).sort()).toEqual([
-      [15, 19],
+      [15, 16],
       [5, 6],
     ].sort());
+  });
+
+  it("marks a cephalosporin's aminoadipyl as before: its main chain runs through its ring, not laid level", () => {
+    // (cephalosporin C: the aminoadipyl's C-alpha 18, bound by its side chain to the N 12 on the beta-lactam; its NH2 22)
+    expect(marked(laid("CC(=O)OCC1=C(N2[C@@H]([C@@H](C2=O)NC(=O)CCC[C@H](C(=O)O)N)SC1)C(=O)O").out)).toContainEqual([18, 22]);
   });
 
   it("marks oxytocin's cysteine 6 on its CH2S and its proline on a drawn H, none on a bond along the chain", { timeout: 60_000 }, () => {
@@ -214,6 +233,47 @@ describe("an amino acid alone", () => {
     // (C1C[C@H](NC1)C(=O)O: C-alpha 2, carboxyl C 5; -1 the H drawn on the alpha carbon - docs/LAYOUT-2D.md, section 6: a ring
     //  atom whose one open bond out of its rings goes to an acyl carbon has its H drawn to carry the mark, the maintainer's ruling)
     expect(marked(laid(smilesOf("L-Proline")).out)).toEqual([[2, -1]]);
+  });
+
+  it("lays tryptophan's backbone level as phenylalanine's, its C=O straight up, its NH2 straight down, the indole turned to fit", () => {
+    // (L-phenylalanine, C1=CC=C(C=C1)C[C@@H](C(=O)O)N: ring atom 3, CH2 6, C-alpha 7, carboxyl C 8 and =O 9, N 11; L-tryptophan,
+    // C1=CC=C2C(=C1)C(=CN2)C[C@@H](C(=O)O)N: ring atom 6, CH2 9, C-alpha 10, carboxyl C 11 and =O 12, N 14)
+    const phe = laid("C1=CC=C(C=C1)C[C@@H](C(=O)O)N").out;
+    const trp = laid(smilesOf("L-Tryptophan")).out;
+    const pheBonds: [number, number][] = [[3, 6], [6, 7], [7, 8], [8, 9], [7, 11]];
+    const trpBonds: [number, number][] = [[6, 9], [9, 10], [10, 11], [11, 12], [10, 14]];
+    pheBonds.forEach(([a, b], i) => expect(direction(trp, ...trpBonds[i])).toBeCloseTo(direction(phe, a, b), 6));
+    expect(direction(trp, 11, 12)).toBeCloseTo(90, 6);
+    expect(direction(trp, 10, 14)).toBeCloseTo(-90, 6);
+    expect(direction(trp, 9, 10)).toBeCloseTo(-30, 6);
+    expect(direction(trp, 10, 11)).toBeCloseTo(30, 6);
+  });
+
+  it("lays proline's carboxyl on the right, 30 degrees up from its C-alpha, its C=O up, its ring on the left with its NH low", () => {
+    // (C1C[C@H](NC1)C(=O)O: C-alpha 2, N 3, carboxyl C 5 and =O 6; the bond out of the C-alpha on its pentagon's bisector)
+    const { input, out } = laid(smilesOf("L-Proline"));
+    expect(direction(out, 2, 5)).toBeCloseTo(30, 6);
+    expect(direction(out, 5, 6)).toBeCloseTo(90, 6);
+    expect(out.y[3]).toBeLessThan(out.y[2]);
+    expect(out.x[3]).toBeLessThan(out.x[5]);
+    expect(misses(input, out).find((t) => t.atom === 2)?.by ?? 0).toBeLessThan(0.5);
+    // (so too a pipecolic acid and a hydroxyproline: OC(=O)[C@@H]1CCCCN1 - C-alpha 3, N 8, carboxyl C 1 and =O 2; O[C@H]1CN[C@@H](C1)
+    // C(=O)O - C-alpha 4, N 3, carboxyl C 6 and =O 7)
+    for (const [smiles, alpha, n, c, o] of [
+      ["OC(=O)[C@@H]1CCCCN1", 3, 8, 1, 2],
+      ["O[C@H]1CN[C@@H](C1)C(=O)O", 4, 3, 6, 7],
+    ] as const) {
+      const ring = laid(smiles).out;
+      expect(direction(ring, alpha, c), smiles).toBeCloseTo(30, 6);
+      expect(direction(ring, c, o), smiles).toBeCloseTo(90, 6);
+      expect(ring.y[n], smiles).toBeLessThan(ring.y[alpha]);
+    }
+  });
+
+  it("leaves an amino acid alone on a ring with side chains on it to the ring's own rule: kainic acid's ring N not set low by this", () => {
+    // (CC(=C)[C@H]1CN[C@@H]([C@H]1CC(=O)O)C(=O)O: the ring N 5, C-alpha 6, carboxyl C 12 - as main draws it, its N to the left)
+    const out = laid("CC(=C)[C@H]1CN[C@@H]([C@H]1CC(=O)O)C(=O)O").out;
+    expect(Math.abs(direction(out, 6, 12) - 30)).toBeGreaterThan(1);
   });
 });
 

@@ -15,6 +15,7 @@ import { isMetal, METAL_BOND, squarePlanarMetal, twoLonePairsOnFour } from "./pe
 import { valencesAt } from "../chem/molecule";
 import { arrangementOpen } from "../chem/identity";
 import type { Tetrahedral } from "./stereo";
+import { levelStretchOf } from "./assemble";
 import { ringsAlike, smallestRings, type Edge } from "./rings";
 import { sharesThreeAtoms } from "../chem/perception/rings";
 import { drawnRegular, type RingDouble } from "./macrocycle";
@@ -57,6 +58,29 @@ function residuesOfGeometry(g: Geometry): Residues {
   const residues = factsOf(graph).residues;
   residuesAsked.set(g.edges, residues);
   return residues;
+}
+
+/** The N ends of a geometry's peptide main chains laid level, kept with its bonds, as its residues are (`levelChainEnds`). */
+const levelChainEndsAsked = new WeakMap<readonly Edge[], ReadonlySet<number>>();
+
+/**
+ * The atoms that begin a peptide's main chain laid level (assemble `levelStretchOf`), of each run of residues on no macrocycle: the N
+ * end's N where the chain runs from it.
+ */
+function levelChainEnds(g: Geometry, residues: Residues, rings: readonly (readonly number[])[]): ReadonlySet<number> {
+  const had = levelChainEndsAsked.get(g.edges);
+  if (had) return had;
+  const ringsOfAtom = new Map<number, (readonly number[])[]>();
+  for (const ring of rings) for (const a of ring) ringsOfAtom.set(a, [...(ringsOfAtom.get(a) ?? []), ring]);
+  const macrocycled = new Set(rings.filter((r) => r.length > 8).flat());
+  const ends = new Set<number>();
+  for (const run of residueRuns(residues)) {
+    if (run.some((alpha) => macrocycled.has(alpha))) continue;
+    const stretch = levelStretchOf(residues, run, (v) => ringsOfAtom.get(v) ?? []);
+    if (stretch) ends.add(stretch[0]);
+  }
+  levelChainEndsAsked.set(g.edges, ends);
+  return ends;
 }
 
 export type Geometry = {
@@ -1982,9 +2006,12 @@ export function layoutMetrics(given: Geometry): LayoutMetrics {
     }
     // and an amino acid's NH2, at the start of its backbone, below the
     // alpha carbon: the backbone comes up from it to the carboxyl, the side
-    // chain branching off to the left
+    // chain branching off to the left - but not a peptide's N end's, where
+    // its main chain is laid level (assemble `levelStretchOf`, on no
+    // macrocycle): its NH2 is the chain's left end, its side chain hanging
+    const chainEnds = residues.size ? levelChainEnds(g, residues, rings) : new Set<number>();
     for (const r of residues.values()) {
-      if (inRing.has(r.n) || inRing.has(r.alpha) || neighbours[r.n].length !== 1) continue;
+      if (inRing.has(r.n) || inRing.has(r.alpha) || neighbours[r.n].length !== 1 || chainEnds.has(r.n)) continue;
       if ((g.hydrogens?.[r.n] ?? 0) === 0) continue;
       if (y[r.n] > y[r.alpha] - 0.25 * L) readingOrder += 0.5;
     }

@@ -1352,22 +1352,41 @@ made after could put an H that was clear into something (`squareUp` in
     the side chains branching off, whichever side the drawing reaches an
     alpha carbon from: its N, its carbonyl carbon or its side chain; an
     amino acid then comes out with its side chain on the left, the COOH on
-    the right (C=O up) and the NH2 below. A peptide of two residues or more
-    whose rings are small ones on its side chains is grown from the middle
-    of its main chain, not from a ring, so that the main chain lies level
-    and the ring hangs from it: aspartame, its NH2 below and its acid's
-    C=O up. A peptide's main chain - the N, alpha carbon and C(=O) of each
-    residue of a run of two or more, the whole molecule or part of a larger
-    one with no macrocycle (`assemble.ts` `levelChainOf`) - is laid
-    as a regular zigzag, level, its N end on the left: every bond along it
+    the right (C=O up) and the NH2 below. An amino acid alone - an NH2 or a
+    ring NH, a free acid, joined to nothing (the core's `alone`) - grown from
+    a ring on its side chain keeps that backbone: its side chain's first
+    bond, the bond on to the carboxyl carbon and the C=O on the same angles
+    as phenylalanine's, the C=O straight up and the NH2 straight down, the
+    ring turned to fit the backbone, not the backbone to the ring's bond out
+    (tryptophan's indole, a little off the lattice so; `assemble.ts`
+    `loneBackboneOf`). One whose N and alpha carbon lie on a ring of its own
+    smaller than a macrocycle, with nothing on it but what hangs from that
+    ring (proline, hydroxyproline, pipecolic acid; not kainic acid, with its
+    second acid) is set by its backbone too: the bond from the alpha carbon
+    to the carboxyl carbon 30 degrees up to the right, the C=O straight up,
+    the ring on the left with its N below the alpha carbon (`ringAminoAcidOf`).
+    A peptide
+    of two residues or more whose rings are small ones on its side chains is
+    grown from the middle of its main chain, not from a ring, so that the
+    main chain lies level and the ring hangs from it: aspartame, its NH2 the
+    main chain's left end and its aspartate's acid's C=O up. A peptide's main
+    chain - the N, alpha carbon and C(=O) of each residue of a run of two or
+    more, from the N end's N to the C end's carbonyl carbon through every
+    alpha carbon, and on through a side chain that binds the next residue's N
+    by its own C(=O) (glutathione's glutamate by its gamma carboxyl: the
+    core's `backbone`), the whole molecule or part of a larger one with no
+    macrocycle (`assemble.ts` `levelChainOf`) - is laid as a regular zigzag,
+    level, its N end on the left; a side chain off it is a branch, however
+    long, and the chain is grown along it from the first: every bond along it
     30 degrees above or below level in turn, 120 degrees at every atom,
     each C=O straight up or down on its carbon's bisector, each side
     chain's first bond on its alpha carbon's, the N-H on the N's. It is
     held so: no later step turns or moves a group that carries one of its
     atoms or an atom bonded to one, and the piece is not squared up after,
-    the chain setting it square. At either end the branch that carries the
-    zigzag on is free: aspartame's runs on through its aspartate's
-    CH2COOH, its NH2 hanging below. At the C end, where the chain runs on
+    the chain setting it square. Its ends are held as the rest: the N end's
+    N is the chain's left end, the first alpha carbon's side chain hanging
+    from it (aspartame's CH2COOH below, Ala-Phe-Gly's methyl, Leu-enkephalin's
+    tyrosine's CH2), and the C end's carbonyl carbon its right. At the C end, where the chain runs on
     into its last C(=O) - not hung off the alpha carbon, the branch beside
     it carrying the zigzag on - what is bonded on to that carbon carries the
     zigzag on to the side, an acid's OH, an ester's OMe (aspartame's), an
@@ -1384,9 +1403,13 @@ made after could put an H that was clear into something (`squareUp` in
     or falling by 0.2 to 0.7 of a bond - laid on the zigzag - a C=O on the
     alpha carbon's side counts as an acid's C=O laid down does elsewhere.
     Of the two ways a zigzag can lie level,
-    the one that hangs a free NH2 straight down from its alpha carbon, as
-    a lone amino acid's (glutathione's on its glutamate); with none, the one
-    with the chain's first alpha carbon low and its C=O up. No zigzag with
+    the one that hangs a free NH2 off the chain straight down from its alpha
+    carbon, as a lone amino acid's (one of a second run of the piece); then
+    the one with the chain's first alpha carbon low, the bond to it from the
+    N end's N falling and the next one rising, the phase an amino acid alone
+    is drawn in: what leaves that alpha carbon off the chain points down,
+    and the C=O after it up (glutathione's glutamate's acid hangs down, its
+    N end up to the left). No zigzag with
     120 degrees at every atom passes level through a proline: its regular
     pentagon, the chain's bonds on its bisectors, would turn the chain the
     same way at its N and alpha carbon, by 54 degrees each, 108 in all,
@@ -1573,8 +1596,7 @@ When parts clash, in this order:
    of a ring atom's two groups goes which way - each is free, and the one
    without the clash is taken (erythromycin's tertiary OH up, out of its
    sugar's way, its methyl across). A branch turned over
-   is tried with what hangs on it turned back as well: tryptophan's side
-   chain turned down, its NH2 below, its carboxyl's C=O still up.
+   is tried with what hangs on it turned back as well.
 2. **Turn** a substituent off its ideal angle, as little as will do.
 3. **Stretch** a bond, only if the clash is still there, and by at most
    0.6 of a bond in all.
@@ -1931,7 +1953,11 @@ quarter of a bond: with less, taxol's AcO sat on its OBz.
   side chain's first bond, or at an end of the chain a hanging NH2 or
   COOH, whichever does not carry the zigzag on - and failing that on a
   drawn H, never on a bond along the chain: glutathione's cysteine on its
-  CH2SH, aspartame's phenylalanine on its CH2Ph, a proline's on its H. So
+  CH2SH, aspartame's phenylalanine on its CH2Ph, a proline's on its H; at
+  the N end, where the N is the chain's end, the side chain's first bond
+  (aspartame's aspartate on its CH2COOH), and a residue whose side chain
+  carries the chain on to the next one's N on its acid instead
+  (glutathione's glutamate on its COOH). So
   too in a cyclic peptide; a side chain's first bond that lies on the
   macrocycle and no smaller ring counts there as a side chain's, not as a
   ring bond (oxytocin's cysteine 6 on its CH2S).

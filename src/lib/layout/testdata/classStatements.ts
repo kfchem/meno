@@ -14,6 +14,14 @@ const MORE: Record<string, string> = {
   Progesterone: "CC(=O)[C@H]1CC[C@@H]2[C@@]1(CC[C@H]3[C@H]2CCC4=CC(=O)CC[C@]34C)C",
   Digitoxigenin: "C[C@]12CC[C@@H](C[C@H]1CC[C@@H]3[C@@H]2CC[C@]4([C@@]3(CC[C@@H]4C5=CC(=O)OC5)O)C)O",
   Diosgenin: "C[C@@H]1CC[C@@]2([C@H]([C@H]3[C@@H](O2)C[C@@H]4[C@@]3(CC[C@H]5[C@H]4CC=C6[C@@]5(CC[C@@H](C6)O)C)C)C)OC1",
+  "L-Phenylalanine": "C1=CC=C(C=C1)C[C@@H](C(=O)O)N",
+  "L-Histidine": "C1=C(NC=N1)C[C@@H](C(=O)O)N",
+  "L-Glutamic acid": "C(CC(=O)O)[C@@H](C(=O)O)N",
+  "L-Lysine": "C(CCN)C[C@@H](C(=O)O)N",
+  "L-Valine": "CC(C)[C@@H](C(=O)O)N",
+  "L-Threonine": "C[C@H]([C@@H](C(=O)O)N)O",
+  "Ala-Phe-Gly": "C[C@H](N)C(=O)N[C@@H](Cc1ccccc1)C(=O)NCC(=O)O",
+  "Leu-enkephalin": "N[C@@H](Cc1ccc(O)cc1)C(=O)NCC(=O)NCC(=O)N[C@@H](Cc1ccccc1)C(=O)N[C@@H](CC(C)C)C(=O)O",
 };
 
 const smilesOf = (name: string) =>
@@ -188,6 +196,26 @@ export function sixRing(s: Seen, o: number): number[] {
 }
 
 /** A fatty acid: C-1 at the right of its chain with its C=O up, and the chain a level zigzag that steps at each cis double bond. */
+/**
+ * A peptide as ruled: its main chain (`chain`, in order from its N end's N to its C end's carbonyl carbon, through every alpha carbon)
+ * a regular zigzag, level - every bond along it rightwards, 30 degrees above or below level in turn, within a degree - so that the N
+ * end's amine is its left end; and the C end on the right.
+ */
+export function peptide(molecule: string, chain: number[]): Statement[] {
+  const [n, c] = [chain[0], chain[chain.length - 1]];
+  return [
+    {
+      molecule,
+      says: `the N end's amine ${n} is the left end of the level chain ${chain.join("-")}`,
+      holds: (s) => {
+        const first = Math.sign(s.direction(chain[0], chain[1])) || 1;
+        return chain.slice(1).every((b, i) => Math.abs(s.direction(chain[i], b) - first * (i % 2 ? -30 : 30)) < 1);
+      },
+    },
+    { molecule, says: `C end ${c} right`, holds: (s) => s.right(c, n) },
+  ];
+}
+
 export function fattyAcid(molecule: string, c1: number, o: number, end: number, doubles: [number, number][]): Statement[] {
   // (the runs between the double bonds: from the end to the first, ..., from the last to C-1)
   const cuts = [end, ...doubles.flat(), c1];
