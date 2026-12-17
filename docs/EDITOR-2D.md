@@ -1513,10 +1513,23 @@ on a page), and the **Newman projection** (`newman`).
   before they draw); the chairs and flips are worked out once the row is chosen.
   A flip beside a held side keeps its link (of the flipped chair's two forms, the one whose link angle holds); a plain chain of the
   flipped chair (a CH2OH) that comes nearer than a bond to a side is drawn mirrored across its bond to the ring where that leaves it
-  clearer. Two chairs flipped side by side can hang their link O on two axial bonds, which, drawn straight up or down, put the two rings on
-  one point; each such link is opened (`linksOpened`): both its bonds turned off their places by at most 30 degrees - the turn a bond is
-  still read on its place by - the link and the side of it farther from the reducing end moved along, the turn whose link angle comes
-  nearest the range kept, then the one meeting the rest least.
+  clearer. A link the flips bend out of its range is set again (`linksOpened`), and an axial bond of a link is never turned: it stays
+  upright, parallel to its chair's other axial bonds, as every axial bond of a chair is drawn. Any other bond of it may turn by at most 30
+  degrees - the turn a bond is still read on its place by - and the side of the link farther from the first chair flipped (from the
+  reducing end outward) moves along; that side may also be turned over, the same chairs seen from their other side (mirrored top to
+  bottom, every depth negated, as Clean-up turns a sugar over on its link). A side is turned over only where every atom of it drawn with
+  depth is of a chair or bound to one, and no bond of it carries a stereo mark (a wedge, hashes, a wavy bond) or is drawn in perspective
+  (bold, hashed, dashed or a wedge), so that it reads the same from its other side; where only the nearer side does (a reducing end whose
+  C1 is open, on its wavy bond), that side moves instead. Of these ways the one whose link angle comes nearest the range is kept, then the
+  one whose moved side comes within half a bond of the rest the fewest times, then the one whose rings come nearer than a bond the fewest
+  times, then the least turned, and last, for a link set straight before, the one turned over, else the one not. So two chairs flipped
+  side by side that hang their link O on two axial bonds pointing the same way - drawn so, the two rings would lie on one point - are set
+  one above the other, both bonds upright and the link straight through its O (180 degrees), the rings two bonds apart; flipped again, the
+  side is turned back over and the chairs stand side by side as before. A link the flips leave within its range is left as they draw it,
+  every group at it too. After a link is set, a group hanging from a ring atom of either unit at it, no ring in it (a CH2OH), is drawn
+  mirrored across its bond to that atom where that leaves fewer labels meeting (lib/layout/chairTurns `chairFaults`) and the compound the
+  same. Where a link cannot be set nearer and its two rings would lie nearer than a bond, nothing is flipped and Meno says so: "Flipped,
+  these chairs would lie on top of each other at their link, so nothing was moved."
   *Draw flat* on rings of a structure none of whose other projections stays is Clean-up's *Draw flat* on that structure, whole, as
   before. Where one stays, the rings are laid flat in place (`flatBeside`): the structure is laid out flat through the one door, every
   group drawn out (no label written - where one would be, nothing is moved and Meno says so: "These rings could not be laid flat while
