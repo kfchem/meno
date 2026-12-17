@@ -58,6 +58,7 @@ import { atomClasses, byStructure, canonicalRanks } from "./ranks";
 import { canonicalRanks as canonicalOrderRanks, reordered, restored, symmetryOrbits, walkOrder } from "./canonical";
 import { greatest, least } from "../chem/lists";
 import { angularCarbons, roomAtAngular, steroidsIn, steroidsLaid } from "./steroidFrame";
+import { openedAt, roomWithin } from "./roomWithin";
 import { canonicalSearched, settingCisTrans } from "../chem/perception/symmetry";
 import * as ownMath from "../ownMath";
 
@@ -1247,6 +1248,9 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
     // crowds it is moved instead)
     const angular = new Set(angularCarbons(steroidsHere));
     const holds = (atoms: readonly number[]) => fixed(atoms) || atoms.some((v) => beside.has(v) || angular.has(v));
+    // (and what may not be drawn longer: a peptide's main chain and what is bonded to it, and nothing with a ring drawn with a bridge
+    // across it - a steroid's C-18 and C-19 may be, upright still)
+    const holdsLength = (atoms: readonly number[]) => lengthsHeld || fixed(atoms) || atoms.some((v) => beside.has(v));
     const turnsOver = (a: number, b: number) => {
       const [from, to] = (sides.get(`${a}>${b}`) ?? 0) <= (sides.get(`${b}>${a}`) ?? 0) ? [a, b] : [b, a];
       return sideAtoms(mol, from, to).some((v) => v !== to && inner.has(v));
@@ -1514,8 +1518,19 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
         return solid[a] || faceOn.has(a) || held.has(a) || depth[a] != null || blades.has(a) || fixed([a]) || (s >= 0 && (formsOf.has(s) || cageViews.has(s)));
       };
       const flaws = drawnFlaws(mol, piece, depth, solid, keepsAnti);
-      const straight = straightened(mol, piece, best.pos, flaws, bendMeter(mol, piece, depth, solid, (a) => !own(a)), (side) => !side.some(own) && !holds(side));
+      const bend = bendMeter(mol, piece, depth, solid, (a) => !own(a));
+      const movable = (side: readonly number[]) => !side.some(own) && !holds(side);
+      const straight = straightened(mol, piece, best.pos, flaws, bend, movable);
       for (const [a, p] of straight) best.pos.set(a, p);
+      // (and a ring atom's one group out still opened past 150 degrees, where a group beside it fills every place within: room made
+      // within for it, the group in the way moved - `roomWithin`; not where one that rejoining or untangling opened is still
+      // opened, the piece then drawn again with them held, and room made in that drawing - `laidOut`)
+      const outs = groupsOut(mol, piece);
+      const redone = [...ringsOpened].some((a) => outs.has(a) && openedAt(best.pos, a, outs.get(a)!.ring, outs.get(a)!.o));
+      if (!redone) {
+        const roomed = roomWithin(mol, piece, best.pos, outs, flaws, bend, movable, (side) => !side.some(own) && !holdsLength(side), ringOpener(mol, piece));
+        if (roomed !== best.pos) for (const [a, p] of roomed) best.pos.set(a, p);
+      }
     }
     // (not a peptide's main chain: laid level, it sets the piece square)
     if (!level) {
@@ -3762,6 +3777,22 @@ function oneGroupOut(mol: Molecule, a: number): boolean {
   if (heavy.length !== 3 || mol.neighbours[a].some((b) => orderOf(mol, a, b) !== 1 || isMetal(mol.el[b]))) return false;
   const inRing = heavy.filter((b) => mol.ringBonds.has(a < b ? `${a},${b}` : `${b},${a}`));
   return inRing.length === 2 && heavy.some((b) => mol.systemOf[b] !== s);
+}
+
+/**
+ * The ring atoms of `piece` with one group out (`oneGroupOut`), each with its two ring bonds' atoms and its bond out's, as `roomWithin`
+ * reads them - not a sugar's ring atom where the piece has a macrolide's ring, which its own steps turn to its face (`ringOpener`).
+ */
+function groupsOut(mol: Molecule, piece: readonly number[]): Map<number, { ring: number[]; o: number }> {
+  const macrolide = piece.some((a) => mol.ringsOf[a].some((r) => mol.rings[r].length >= 12));
+  const out = new Map<number, { ring: number[]; o: number }>();
+  for (const a of piece) {
+    if (!oneGroupOut(mol, a) || (macrolide && inSugarRing(mol, a))) continue;
+    const heavy = mol.neighbours[a].filter((b) => mol.el[b] !== "H");
+    const ring = heavy.filter((b) => mol.ringBonds.has(a < b ? `${a},${b}` : `${b},${a}`));
+    out.set(a, { ring, o: heavy.find((b) => !ring.includes(b))! });
+  }
+  return out;
 }
 
 /**

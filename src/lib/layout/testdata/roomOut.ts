@@ -140,8 +140,8 @@ export function roomOut(
 /**
  * Whether a ring atom's OH stands as it may (`roomOut`): its atom's bonds no more than `WITHIN` apart and not all to one side;
  * or, only where every place within that crowds it, clear where it is drawn, at least `OUT_CLEAR_OF` from each other bond of its
- * atom, no two of them more than `OUT_AT_MOST` apart, all to one side or not. The second is the present limit: making room within
- * `WITHIN` by moving the neighbour in the way is open work.
+ * atom, no two of them more than `OUT_AT_MOST` apart, all to one side or not. The second stays only where no room within `WITHIN`
+ * is made by moving the group in the way either (`roomWithin`), which the drawing alone does not show.
  */
 export function standsAsItMay(c: RoomOut): boolean {
   if (c.widest <= WITHIN && !c.oneSide) return true;

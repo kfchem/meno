@@ -5,7 +5,7 @@ import benchmark from "../../../scripts/layout/molecules.json";
 import heldOut from "../../../scripts/layout/heldout.json";
 import { fromSmiles } from "./testdata/fromSmiles";
 import { measured } from "../../testing/timeouts";
-import { OUT_AT_MOST, OUT_CLEAR_OF, roomOut, standsAsItMay, WITHIN } from "./testdata/roomOut";
+import { roomOut, standsAsItMay, WITHIN } from "./testdata/roomOut";
 
 /**
  * A ring atom with one group out, in a ring system with no ring of nine or more (docs/LAYOUT-2D.md, *Not opened past 150
@@ -61,29 +61,28 @@ describe("a ring atom with one group out, not opened past 150 degrees", () => {
     expect(Math.abs(apart(o, c, ag) - 120)).toBeLessThanOrEqual(5);
   }, measured(7_000)); // (ouabain)
 
-  // An OH stands outside 150 degrees only where every place within crowds it (`roomOut`): then clear where it is drawn, at
-  // least 30 degrees from each other bond of its atom, no two of them more than 165 apart, all to one side or not. That is the
-  // present limit: making room within 150 by moving the neighbour in the way is open work.
-  it("ouabain: C10's OH out of 150 degrees, every place within on the CH2OH's O on C11 or crowding it; clear where drawn, 40 degrees from C9's bond, 160 from C11's", () => {
+  // An OH stands outside 150 degrees only where every place within crowds it (`roomOut`) and no room is made there by moving the
+  // group in the way (`roomWithin`): then clear where it is drawn, at least 30 degrees from each other bond of its atom, no two of
+  // them more than 165 apart, all to one side or not. Ouabain's C10 had none until the 19-CH2OH beside it was moved: now within.
+  it("ouabain: C10's OH within 150 degrees, clear where drawn, 90 degrees from C9's bond and 150 from C11's; turned 40 degrees off its bisector toward C11's bond, onto the CH2OH, it would not stand as it may", () => {
     const { input, out } = laid("Ouabain");
     const c = roomOut(input, out, 10)!;
     expect(c.o).toBe(37);
-    expect(c.places).toBeGreaterThan(0);
-    expect(c.clear).toEqual([]);
+    expect(c.clear.length).toBeGreaterThan(0);
     expect(c.clearAsDrawn).toBe(true);
-    expect(c.nearest).toBeGreaterThanOrEqual(OUT_CLEAR_OF);
-    expect(c.widest).toBeLessThanOrEqual(OUT_AT_MOST);
-    expect(Math.abs(c.nearest - 40)).toBeLessThanOrEqual(1e-9);
-    expect(Math.abs(c.widest - 160)).toBeLessThanOrEqual(1e-9);
+    expect(c.widest).toBeLessThanOrEqual(WITHIN + 1e-9);
+    expect(c.oneSide).toBe(false);
+    expect(Math.abs(c.nearest - 90)).toBeLessThanOrEqual(1e-6);
+    expect(Math.abs(c.widest - 150)).toBeLessThanOrEqual(1e-6);
     expect(standsAsItMay(c)).toBe(true);
-    // (turned instead 40 degrees off the bisector toward C11's bond, two bonds 160 apart there too: onto the CH2OH)
+    // (turned instead 40 degrees off the bisector toward C11's bond, two bonds 160 apart: onto the CH2OH, and with room within)
     const onto = roomOut(input, turned(input, out, 10, 37, 11, 40), 10)!;
-    expect(Math.abs(onto.widest - 160)).toBeLessThanOrEqual(1e-9);
+    expect(Math.abs(onto.widest - 160)).toBeLessThanOrEqual(1e-6);
     expect(onto.clearAsDrawn).toBe(false);
     expect(standsAsItMay(onto)).toBe(false);
   }, measured(7_000));
 
-  it("ouabain: C25's OH, room within 150 degrees beside the same crowd, stands within (140); turned out to 160 it would not stand as it may", () => {
+  it("ouabain: C25's OH, room within 150 degrees beside the same crowd, stands within (150); turned out to 160 it would not stand as it may", () => {
     const { input, out, apart } = laid("Ouabain");
     const c = roomOut(input, out, 25)!;
     expect(c.o).toBe(26);
