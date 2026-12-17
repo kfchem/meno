@@ -194,6 +194,15 @@ describe("As it lies", () => {
     expect(nearestLatticeTurn(before, after, [...after.keys()]) / DEG).toBeCloseTo(0, 9);
   });
 
+  it("through the door: octylbenzene with its ring a quarter turn round from the standard drawing and its chain as there, turned 90", async () => {
+    const S = await cleaned(drawn(fromSmiles("CCCCCCCCc1ccccc1")));
+    const ring = new Set([9, 10, 11, 12, 13, 14]);
+    const c = middle({ ...S, atoms: S.atoms.filter((a) => ring.has(a.id)) });
+    const P: Model = { ...S, atoms: S.atoms.map((a) => (ring.has(a.id) ? { ...a, x: c.x - (a.y - c.y), y: c.y + (a.x - c.x) } : a)) };
+    const K = await cleaned(P);
+    expect(offBy(await cleaned(P, { ...CLEAN_UP_DEFAULTS, wayRound: "asItLies" }), K, 90 * DEG)).toBeCloseTo(0, 6);
+  }, 60000);
+
   it("takes the least sum of squared moves: not the least largest move, not the least sum of moves", () => {
     // (four atoms drawn so that the three measures part: the squares' least at 150, the largest move's at 180, the moves' sum's at 120)
     const pts = (xy: readonly (readonly [number, number])[]) => new Map(xy.map(([x, y], i) => [i + 1, { x, y }]));
@@ -337,6 +346,12 @@ describe("on a part", () => {
             expect(now / k, `${what} ${lies}: ${p}-${q}`).toBeCloseTo(was / k, 9);
           }
         }
+        // (and the part where the rest holds it: every bond of the structure, the two that join the part to the rest among them, drawn
+        //  at the style's length - the part not turned against the rest)
+        for (const b of got.bonds.filter((x) => at(got, x.a).el !== "H" && at(got, x.b).el !== "H")) {
+          const l = Math.hypot(at(got, b.a).x - at(got, b.b).x, at(got, b.a).y - at(got, b.b).y);
+          expect(l / k, `${what} ${lies}: bond ${b.id}`).toBeCloseTo(1, 2);
+        }
         expect(sameStereo(tangledP, got)).toBe(true);
         // (one undo for the run, back to the drawing before it)
         expect(doc.history().undoDepth).toBe(1);
@@ -365,6 +380,26 @@ describe("what is never turned", () => {
     }
     // (and not offered)
     expect(cleanUpRowsAt(C, null, { bond }).find((r) => r.field === "wayRound")).toBeUndefined();
+  });
+
+  it("a part of such a structure, a bond of it named: refused, saying why, nothing moved", async () => {
+    // (the chair's methyl drawn on to a propyl, flat: the chain's two new atoms the part, the bond between them named)
+    const C = chairOnPage();
+    const me = C.atoms.find((a) => a.z == null && C.bonds.filter((b) => b.a === a.id || b.b === a.id).length === 1)!;
+    const P: Model = {
+      atoms: [...C.atoms, atom(8, me.x + k, me.y, "C"), atom(9, me.x + 1.5 * k, me.y + 0.87 * k, "C")],
+      bonds: [...C.bonds, { id: 200, a: me.id, b: 8, order: 1 }, { id: 201, a: 8, b: 9, order: 1 }],
+    };
+    const { doc, store } = canvas(P);
+    const said = await cleanUp(store, [8, 9], { ...CLEAN_UP_DEFAULTS, wayRound: { bond: 201, lies: "level" } }, { part: { atoms: [8, 9], bonds: [] } }).then(
+      () => null,
+      (e: unknown) => e,
+    );
+    expect(said).toBeInstanceOf(CleanUpRefused);
+    expect((said as Error).message).toContain(NOT_TURNED.replace(/^it /, ""));
+    expect(store.getState().model).toEqual(P);
+    expect(doc.history().undoDepth).toBe(0);
+    expect(cleanUpRowsAt(P, 8, { part: true, bond: 201 }).find((r) => r.field === "wayRound")).toBeUndefined();
   });
 
   it("a bond named that is of no structure cleaned up: refused, nothing moved", async () => {
