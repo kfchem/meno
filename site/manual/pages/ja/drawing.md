@@ -102,7 +102,7 @@
 
 - 原子：アイコンは「Charge one up」「Charge one down」「Electron-pushing arrow」「Fishhook arrow」「Arrow between atoms」「Colour…」「Delete atom」です。一覧には「Edit label」「Label side」（ラベルを書く側を選べる場合）「Chain from here」（その原子にまだ結合を追加できる場合）「Unpaired electron」と、立体中心になりうる原子では「Show R/S」があります。
 - 結合：アイコンは、結合の種類を表す「Single bond」「Double bond」「Triple bond」「Wedge」「Hashed wedge」と、それに続く「More kinds of bond」です。結合の現在の種類のアイコンは、結合の向きどおりに描かれています。このアイコンをもう一度選ぶと、くさび形結合の細い端が反対側の原子に移り、二重結合は2本目の線の位置が移ります。複数の結合を選択している場合は、選んだ種類がすべての結合に設定されます。「More kinds of bond」を選ぶと2段目が開き、「Wavy bond」「Bold bond」「Bold dashed bond」「Dashed bond」「Dative bond」が並びます。最後のアイコンは「Colour…」と「Delete bond」です。一覧には「Electron-pushing arrow」「Fishhook arrow」「Arrow between atoms」と、ほかの結合と交差する結合では「Crossing」（「In front」「Behind」「No gap」）があります。
-- 環の内側：「Colour…」と、いす形に描き直せる環では「Draw as chair」があります（[いす形](#projections)）。
+- 環の内側：「Colour…」と、いす形に描き直せる環では「Draw as chair」、いす形では「Flip chair」、奥行きを付けて描いた環では「Draw flat」があります。いずれもその環だけに働き、ほかの環は描き方が変わりません（[いす形](#projections)）。
 - 全体を選択した構造式（長押しするか、四角形の範囲選択で囲みます）：アイコンは「Clean up this structure」「3D structure」「Colour…」「Cut」「Copy」「Delete structure」です。一覧には「Clean up with options」（[構造式を整える](#clean-up)）「Add text」「Magnification」「Copy as SMILES」「Export…」「Turn over left to right」「Turn over top to bottom」「Slide around this」「Box around this」「Save as abbreviation…」と、「Flip chair」など、その構造式に応じた項目があります。構造式の横の空白部分を右クリックしても同じメニューが開き、最初に「Paste」が並びます。
 
 ## 電子の動きを示す矢印 {#electron-arrows}
