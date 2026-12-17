@@ -261,6 +261,8 @@ export async function ownSmilesPlaced(smiles: string, style?: DrawingStyle): Pro
 async function ownLaidOut(smiles: string, style?: DrawingStyle): Promise<{ model: Model; lost: NotShown | null }> {
   const { model, input } = smilesUnplaced(smiles);
   if (!model.bonds.length) return { model: await setOutOff(model, input), lost: null };
+  // (the page given back between reading the text and the door's own work before the engine: never one stretch)
+  await turn();
   const ids = model.atoms.map((a) => a.id);
   const marks = (input.arrangements ?? []).map((x) => ({ metal: ids[x.metal], pairs: x.pairs.map(([p, q]) => [ids[p], ids[q]] as [number, number]) }));
   const arranged = new Set(marks.map((m) => m.metal));
