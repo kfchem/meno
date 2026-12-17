@@ -692,6 +692,41 @@ selection (the maintainer, 2026-12-02): atoms or bonds selected in 3D let
 go of everything else selected, and anything else selected lets go of
 them.
 
+**Electron-pushing arrows, marks and wires are selected** as anything on
+the page is: an electron-pushing arrow or an arrow between atoms (on its
+line, its middle or an end's handle), a charge, an R or S, an E or Z (on
+its own ink), and a workflow's wire (docs/WORKFLOWS.md, *Wires*).
+- A click selects one alone; a click on one of a larger selection selects
+  it alone; Ctrl/⌘ and a click adds it or takes it out. Two clicks keep
+  what they did before: an arrow bent or laid as Meno does again, a mark
+  put back where the drawing puts it (`utils/pressSelects`).
+- A long press selects it - the selection kept where it holds it already
+  - and takes hold of it, a ring opening where it is pressed as it is
+  held; a drag from there moves the selection where it holds anything with
+  a place of its own (`selectionMoves`). Not with Ctrl/⌘, Shift or Alt.
+- Dragged, an arrow still bends and a wire's drag still moves the view,
+  selected or not: neither has a place of its own, each following what it
+  joins - and so the arrow keys move neither, selected alone. A mark
+  selected is moved with the selection, by a drag of it or the arrow keys,
+  and kept where it then stands; one whose atom moves with it goes along
+  as it is.
+- A box or a lasso takes an arrow whose two ends and the top of whose bend
+  it holds (`utils/pushesShown`), a wire both of whose ends it takes - the
+  step it goes into, and the set it comes out of or the step that made
+  that set (workflow/parts `wiresIn`) - and a mark by its middle; Select
+  All takes them all.
+- Delete takes the arrows and the wires selected away and puts each mark
+  selected back where the drawing puts it - nothing of the mark is
+  deleted - as one undo step with the rest. Copy takes an arrow selected
+  with the atoms it is drawn on; Cut takes the arrow alone, its atoms
+  left.
+- Selected, an arrow is shaded as all that is selected is and shows its
+  handles; a mark is shaded behind its ink; a wire is in the colour of
+  what is picked. A right-click selects the arrow or the wire alone, or
+  the mark alone with its atom's menu - its bond's, for an E or Z - unless
+  it is in the selection already.
+- A selection is never an undo step, and is not saved: no file changes.
+
 **Guides** (docs/PRESENTING.md, *Guides*). Whatever is moved whole - the
 selection, a structure, words, an arrow, a "+", a picture, a PDF, a slide, a
 molecule in 3D - lines up as it goes with what is near: its edges and middle with theirs,
@@ -3048,7 +3083,15 @@ All hover-based, as above.
   of on their own ink, and nowhere else (a press beside one is the atom's),
   lit and with Meno's moving pointer as the pointer is on them; dragged,
   each goes where the pointer takes it and stays there, as one undo step.
-  Two clicks on one put it back where the drawing puts it. Where it was
+  As it goes it snaps back onto the place the drawing puts it, put back
+  there, and level or plumb with its atom - its bond's middle - and the
+  marks of its atom and its neighbours, within 6 pixels, a guide showing
+  each as the selection's guides are shown (*Guides*); Alt (Windows) or ⌘
+  (macOS) held, it goes where the pointer takes it (`utils/markPlaces`
+  `markSnapped`). A click selects it, and selected, a drag of it moves the
+  selection (*Electron-pushing arrows, marks and wires are selected*).
+  Two clicks on one put it back where the drawing puts it, and so does
+  Delete with it selected. Where it was
   put is kept from its atom - an E or Z from its bond's middle - in ems of
   the labels, so it goes with the atom as the atom moves, is turned and
   turned over with the selection, is saved and copied with the drawing,
@@ -3155,6 +3198,11 @@ All hover-based, as above.
     does, as anywhere (within a handle, the handle is taken over a bond).
     Beside the atom it is on, an end shares the place so only once the
     arrow is lit: unlit, the atom is taken wherever it is pressed.
+  - A click on its line, its middle or an end's handle selects it, and a
+    long press takes hold of it (*Electron-pushing arrows, marks and wires
+    are selected*); selected, it is shaded as the selection is and shows
+    its handles, and a drag of it still bends it. An arrow between atoms
+    is selected the same way.
   - Saved with the workspace, carried by a copy that holds both its ends
     (on their new ids where it is pasted), and drawn in an exported SVG and
     in a copy's pictures, as on the canvas - its line there as the curve it
