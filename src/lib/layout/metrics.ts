@@ -22,6 +22,9 @@ import { factsOf } from "../chem/perception/facts";
 import { linearMiddle } from "../chem/perception/stereo/runs";
 import { ringsDrawnAsSugars, type RingDrawnAsSugar } from "../chem/perception/sugars";
 import { residueRuns, type Residues } from "../chem/perception/residues";
+import { ringPairsOf } from "../chem/perception/ringPairs";
+import { pairsOutOfOrder, ringRowsOf, rowsFalling, type RingRows } from "./ringRows";
+import { MACROCYCLE } from "./ringSystem";
 import * as ownMath from "../ownMath";
 
 /** The rings drawn as a sugar's ring of a geometry measured with none given, by its bonds - kept with them, as the bonds of one structure are measured many times. */
@@ -57,6 +60,35 @@ function residuesOfGeometry(g: Geometry): Residues {
   const residues = factsOf(graph).residues;
   residuesAsked.set(g.edges, residues);
   return residues;
+}
+
+/** The rows and pairs of a geometry measured (`ringRowsOf`), by its bonds - kept with them, as its residues are. */
+const rowsAsked = new WeakMap<readonly Edge[], RingRows>();
+
+/**
+ * A geometry's rows of fused rings and its pairs of ring systems on one bond (./ringRows), its rings and pairs as the core reads them
+ * of its elements and bonds: no pair without its elements.
+ */
+function ringRowsOfGeometry(g: Geometry): RingRows {
+  const had = rowsAsked.get(g.edges);
+  if (had) return had;
+  const graph = {
+    atoms: g.x.map((_, i) => ({ el: g.elements?.[i] ?? "C", ...(g.hydrogens ? { hs: g.hydrogens[i] } : {}) })),
+    bonds: g.edges.map(([a, b], i) => ({ a, b, order: g.orders?.[i] ?? 1 })),
+  };
+  const facts = factsOf(graph);
+  const sugars = sugarRingsOf(g);
+  // (the atoms of a piece with a macrocycle: it lies as the macrocycle's drawing sets it)
+  const onLarge = new Set(facts.pieces.filter((piece) => piece.some((a) => facts.ringsAt[a].some((r) => facts.rings[r].length >= MACROCYCLE))).flat());
+  const rows = ringRowsOf(
+    facts.ringSystems.map((s) => s.rings.map((r) => facts.rings[r])),
+    g.elements ? ringPairsOf(graph, facts) : [],
+    (ring) => sugars.some((s) => s.atoms.length === ring.length && s.atoms.every((a) => ring.includes(a))),
+    (a) => isMetal(g.elements?.[a] ?? ""),
+    (a) => onLarge.has(a),
+  );
+  rowsAsked.set(g.edges, rows);
+  return rows;
 }
 
 export type Geometry = {
@@ -281,6 +313,16 @@ export type LayoutMetrics = {
    * read (`Geometry.bends`).
    */
   hydrogensInTheWay: number;
+  /**
+   * How many rows of fused rings - three or more, of up to eight atoms, not bridged - fall to the right: the long axis of their ring
+   * centres more than 15 degrees below level (./ringRows `rowFalls`). Read, not scored: 0 where not read (`Geometry.bends`).
+   */
+  rowRise: number;
+  /**
+   * How many pairs of ring systems on one bond, the only two of their piece, a lone ring the principal one, have it anywhere but at the
+   * lower left of the other: to its left and not above it (./ringRows `lowerLeft`). Read, not scored: 0 where not read (`Geometry.bends`).
+   */
+  systemsOrder: number;
   /** All of it in one number, lower better, for putting layouts in order. */
   score: number;
 };
@@ -318,6 +360,8 @@ export const SCORE_WEIGHTS = {
   trigonalBend: 0,
   bisectorMiss: 0,
   hydrogensInTheWay: 0,
+  rowRise: 0,
+  systemsOrder: 0,
 } as const;
 
 /**
@@ -2499,6 +2543,8 @@ export function layoutMetrics(given: Geometry): LayoutMetrics {
     trigonalBend: g.bends === false ? 0 : trigonalBends(g).largest,
     bisectorMiss: g.bends === false ? 0 : bisectorMisses(g).largest,
     hydrogensInTheWay: g.bends === false ? 0 : hydrogensInTheWay,
+    rowRise: g.bends === false ? 0 : rowsFalling(ringRowsOfGeometry(g).rows, (a) => ({ x: x[a], y: y[a] })),
+    systemsOrder: g.bends === false ? 0 : pairsOutOfOrder(ringRowsOfGeometry(g).pairs, (a) => ({ x: x[a], y: y[a] }), L),
   };
   const score = Object.values(scoreParts(measures)).reduce((sum, v) => sum + v, 0);
   return { ...measures, score };

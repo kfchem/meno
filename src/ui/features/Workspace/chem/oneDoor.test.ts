@@ -174,6 +174,17 @@ describe("a structure placed is drawn as the Clean-up key draws it", () => {
     }
   }, 600000);
 
+  it("rows of fused rings and two ring systems on one bond: placed, the key gives the drawing placed; turned end for end, the key gives it back", async () => {
+    const row = ["Abietic acid", "Forskolin", "Phorbol", "Nicotine", "Testosterone", "Aflatoxin B1", "Colchicine", "Camptothecin", "Mycophenolic acid", "Berberine", "Kainic acid"];
+    for (const name of row) {
+      const P = await placed(smilesOf(name));
+      const after = apart(P, await keyed(P));
+      expect(same(after), `${name}: ${JSON.stringify(after)}`).toBe(true);
+      const back = apart(P, await keyed(turned(P, Math.PI)));
+      expect(same(back), `${name} turned: ${JSON.stringify(back)}`).toBe(true);
+    }
+  }, 600000);
+
   it("a ring by its size is the ring placed from its SMILES, three to eight", async () => {
     for (let n = 3; n <= 8; n++) {
       const ring = await layRing(n, createWorkspaceDocument().getState().style);

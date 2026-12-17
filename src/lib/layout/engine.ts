@@ -58,6 +58,7 @@ import { atomClasses, byStructure, canonicalRanks } from "./ranks";
 import { canonicalRanks as canonicalOrderRanks, reordered, restored, symmetryOrbits, walkOrder } from "./canonical";
 import { greatest, least } from "../chem/lists";
 import { angularCarbons, roomAtAngular, steroidsIn, steroidsLaid } from "./steroidFrame";
+import { firstAndLaid, ringRowsIn, rowsLaid } from "./ringRows";
 import { openedAt, roomWithin } from "./roomWithin";
 import { canonicalSearched, settingCisTrans } from "../chem/perception/symmetry";
 import * as ownMath from "../ownMath";
@@ -1232,6 +1233,8 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
     const chainHere = levelChainOf(mol, piece);
     // (its steroids, by the core's numbering: their frame and their C-18 and C-19 - ./steroidFrame)
     const steroidsHere = steroidsIn(mol, piece);
+    // (its rows of fused rings and its pair of ring systems on one bond, by the core's pairs: which way round they lie - ./ringRows)
+    const rowsHere = ringRowsIn(mol, piece);
     const onMacrocycle = piece.some((v) => mol.ringsOf[v].some((r) => mol.rings[r].length >= MACROCYCLE));
     const level = onMacrocycle ? null : chainHere;
     // (a cyclic peptide's piece is squared by its tail's bonds, where it has one and its ring is drawn by its class: such a ring, odd,
@@ -1342,7 +1345,10 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
     // below on its own, its best few at each: a start that grows a little
     // worse can be set right to a better drawing)
     const starts = [...new Set(tried.map((c) => c.start))];
-    const ofEach = <T extends { start: number }>(list: T[], n: number) => starts.flatMap((start) => list.filter((c) => c.start === start).slice(0, n));
+    // (and of each, the first of the rest that lies the right way round where none of its best few does, carried on with them: so that
+    // a drawing that lies so is still there to be chosen among those alike in the higher rules, at the end - `firstAndLaid`)
+    const ofEach = <T extends { start: number; pos: Grown }>(list: T[], n: number) =>
+      starts.flatMap((start) => firstAndLaid(rowsHere, list.filter((c) => c.start === start), n));
     // every frame tried the other way where it helps, for a small piece;
     // the most promising few for a large one - shared among the starts
     // (as many in all as there are frames, the best few of each)
@@ -1376,7 +1382,7 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
       const grown = tried.find((c) => c.start === start)!;
       const own = steroidsLaid(steroidsHere, deeper.filter((c) => c.start === start));
       const pool = own.some((d) => d.score <= grown.score + 1e-9) ? own : [grown, ...own];
-      return steroidsLaid(steroidsHere, pool.sort(bestFirst(mol, piece))).slice(0, piece.length <= 80 ? Math.max(1, Math.floor(FINALISTS / starts.length)) : 1);
+      return firstAndLaid(rowsHere, steroidsLaid(steroidsHere, pool.sort(bestFirst(mol, piece))), piece.length <= 80 ? Math.max(1, Math.floor(FINALISTS / starts.length)) : 1);
     });
     const opening = pickedBefore ? undefined : ringsOpened;
     const set = steroidsLaid(
@@ -1460,6 +1466,9 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
       const least = Math.min(...flaws);
       pool = set.filter((_, i) => flaws[i] === least);
     }
+    // (and of those, the ones that lie the right way round - a row of fused rings rising to the right or level, the principal of two
+    // ring systems on one bond at the lower left of the other - before the score orders the rest: `rowsLaid`; so too today's choice)
+    if (!again) pool = rowsLaid(rowsHere, pool);
     const finished = (c: (typeof set)[number]) => done.get(c) ?? finish(c);
     // Drawings that read as well as each other here - phorbol's skeleton
     // turned end for end - can still read otherwise once their wedges are
@@ -1469,7 +1478,8 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
     // will be; still alike, the first.
     const tied = pool.filter((c) => c.score <= pool[0].score + 1e-9);
     // (where the rules leave other drawings to choose among than today's choice does, they took part)
-    const todayTied = set.filter((c) => c.score <= set[0].score + 1e-9);
+    const today = rowsLaid(rowsHere, set);
+    const todayTied = today.filter((c) => c.score <= today[0].score + 1e-9);
     if (!again && (tied.length !== todayTied.length || tied.some((c, k) => c !== todayTied[k]))) rules.engaged = true;
     const centres = piece.filter((a) => mol.tetra.has(a) && !solid[a]);
     if (tied.length > 1 && centres.length) {
