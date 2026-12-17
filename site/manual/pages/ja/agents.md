@@ -79,9 +79,10 @@ Works inside the conversation this chat is joined to. What lies in the conversat
 
 ### `read` {#tool-read}
 
-Works inside the conversation this chat is joined to. One thing in full, by its name as list gives it (`{"id": "molecule:3"}`); a structure by any of its atoms. Kinds: structure, molecule, picture, text, pdf, arrow, plus, caption, set, step. Use it before changing a thing. A structure gives each atom and bond by its lasting name (atom:12, bond:7; the H's in an atom's label atom:12/h), what is drawn (each label, each wedge and its narrow end), Meno's R or S and E or Z, its SMILES with its atoms in the order written (smilesOrder), and what the SMILES does not write (notInSmiles); and its mapped SMILES (mappedSmiles), each atom mapped by its name - `[CH3:12]` is atom:12, a drawn H `[H:15]`, a label standing for a group `[*:9]` - ready to edit for rewrite. A set gives its rows by name; a PDF its compounds' numbers with regions of its pages (`pdf:<SHA-256>/<page>/<left>,<top>,<right>,<bottom>`). An arrow between atoms or an electron arrow (relation:5) gives its ends and where its middle lies; a reaction arrow its form, its words, and the structures at its tail and past its point; words what they say, where they lie, and the arrow or structure they go with. Colours as #rrggbb. An electron arrow shows electrons moving; an arrow between atoms holds no meaning of its own: what it says is in the chemist's words, if anywhere.
+Works inside the conversation this chat is joined to. One thing in full, by its name as list gives it (`{"id": "molecule:3"}`); a structure by any of its atoms. Kinds: structure, molecule, picture, text, pdf, arrow, plus, caption, set, step. Use it before changing a thing. A structure gives each atom and bond by its lasting name (atom:12, bond:7; the H's in an atom's label atom:12/h), what is drawn (each label, each wedge and its narrow end), Meno's R or S and E or Z, its SMILES with its atoms in the order written (smilesOrder), and what the SMILES does not write (notInSmiles); and its mapped SMILES (mappedSmiles), each atom mapped by its name - `[CH3:12]` is atom:12, a drawn H `[H:15]`, a label standing for a group `[*:9]` - ready to edit for rewrite. A set gives its rows by name; a PDF its compounds' numbers with regions of its pages (`pdf:<SHA-256>/<page>/<left>,<top>,<right>,<bottom>`). An arrow between atoms or an electron arrow (relation:5) gives its ends and where its middle lies; a reaction arrow its form, its words, and the structures at its tail and past its point; words what they say, where they lie, and the arrow or structure they go with. Colours as #rrggbb. An electron arrow shows electrons moving; an arrow between atoms holds no meaning of its own: what it says is in the chemist's words, if anywhere. With "as", a structure or a molecule in 3D as a file's text, as Meno's Export writes that file: "molfile", "sdf", "xyz" or "svg", `{"id": "structure:12", "as": "molfile"}` - a drawing as a molfile, an SD file or an SVG picture; a molecule in 3D as an SD file, in 3D, an XYZ file or an SVG picture. Use it to hand a structure to another program.
 
 - `"id": {"type": "string", "maxLength": 200}` - A name as list and read give it. A kind and a number: structure:12, atom:12, bond:7, step:3
+- `"as": {"type": "string", "enum": ["molfile", "sdf", "xyz", "svg"]}`
 - `"key": {"type": "string"}` - The key join gave this chat.
 - `"required": ["id", "key"], "additionalProperties": false`
 
@@ -96,9 +97,10 @@ Works inside the conversation this chat is joined to. The structures in scope th
 
 ### `look` {#tool-look}
 
-Works inside the conversation this chat is joined to. A picture of what lies in the frame, as Export draws it: `{"names": true}` draws each atom's name beside it, as its number (12 for atom:12). Use it to see what the person sees - crowding, where things lie; not for chemistry: read gives that exactly.
+Works inside the conversation this chat is joined to. A picture of what lies in the frame, as Export draws it: `{"names": true}` draws each atom's name beside it, as its number (12 for atom:12); "id" draws one thing in the frame alone - a structure, a molecule in 3D, an arrow with its words, a set's rows - with what of its own lies in the frame, `{"id": "structure:12", "names": true}`: where the frame is crowded. Use it to see what the person sees - crowding, where things lie; not for chemistry: read gives that exactly.
 
 - `"names": {"type": "boolean"}`
+- `"id": {"type": "string", "maxLength": 200}` - A name as list and read give it. A kind and a number: structure:12, atom:12, bond:7, step:3
 - `"key": {"type": "string"}` - The key join gave this chat.
 - `"required": ["key"], "additionalProperties": false`
 

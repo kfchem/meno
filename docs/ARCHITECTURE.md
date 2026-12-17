@@ -58,6 +58,12 @@ src/
   lib/jobs.ts             jobs: programs run for a workflow's steps, apart from Meno (src-tauri/src/jobs.rs)
   lib/log.ts              the page's errors and warnings into Meno's log (see *Meno's log*)
   lib/chem/elements.ts    the one element table: symbol, number, name, colour, van der Waals and covalent radii, each column's source cited
+  lib/ownMath.ts          Meno's own sin, cos, tan, atan, atan2, asin, acos, hypot, cbrt and pow, built only from + - * /, Math.sqrt and
+                          BigInt, so that they give the same bits in every JavaScript engine: the engines round their own Math.sin and
+                          the rest differently in the last bit, and the 2D layout, which weighs near-ties, drew differently on the Mac
+                          and on Windows by it. Everything the layout runs takes these, and no ** (ownMath.sq, ownMath.powInt); eslint
+                          (sameEverywhere) and src/lib/layout/sameEverywhere.test.ts hold it, `npm run layout-engines` measures it on a
+                          Mac (docs/LAYOUT-2D.md, *The same drawing in every engine*)
   lib/chem/reactionMap.ts a reaction's full atom map in 3D, hydrogens included (accelMapper.ts: ACCeL's mapper, ported; docs/ATOM-MAPPING.md)
   lib/chem/reference.ts   a reference: the one way to name a thing on a page - an atom, its written H's, a bond, a gap, a ring and
                           its faces, a group, a structure, any other thing, a region of a PDF's page - its text, and how it is kept
@@ -72,7 +78,7 @@ src/
                           tetrahedron's free corners; the layout imports them back), symmetry.ts (a structure's symmetry classes,
                           its orbits under the automorphisms found, and its canonical ranks and text: the one refinement and search,
                           which identity and the layout's own orders (lib/layout/canonical) take). Two rules, each kept by a test: it imports nothing of the layout's,
-                          the UI's or any other lib/chem file but the element table (boundary.test.ts), and a concept it is to define
+                          the UI's or any other lib/chem file but the element table, and of the rest of lib nothing but lib/ownMath, arithmetic as pure as it is (boundary.test.ts), and a concept it is to define
                           has no new copy outside it (oneDefinition.test.ts: the copies still standing are listed, each with the part
                           that moves it, and the list only shrinks). The layout and the rest of lib/chem import from it, never the reverse.
   lib/scene/              gltf.ts: a scene written as glTF 2.0, for a renderer; shapes.ts: the ball and stick it is made of (docs/RENDER.md)
@@ -340,6 +346,12 @@ Nothing a part shows lives in the part, so a part made again shows the same:
   with no button down and on a release heard anywhere on the window, and
   does not glide on after a release Meno sent. Meno's own moves - the view moved under a
   still pointer - are marked (`madeByMeno`) and never taken for a sign.
+  The Escape Meno sends to let a gesture go is sent to the window, which
+  is no element: a listener of keys that asks whether a key went into a
+  field - one of the page's own (`data-text-field`) among them - asks it
+  by `typedIntoField` (components/pageField), which takes the window, or
+  anything with no tag and no dataset, for no field, so that none fails on
+  it and the undo that sent it is not lost.
 
 A part that fails again as it is made shows its card again. The column's
 Hide is the way on when the column itself is what fails. For the canvas
@@ -1675,7 +1687,7 @@ closing quits Meno once they have been asked to stop.
 | `ext_kill` | `lib/plugins/process.ts` | Kill a sidecar and emit `ext:exit`. |
 | `ext_converse` | `lib/plugins/process.ts` | A converse request to a model plugin's worker, the person's key added from the keychain; the one way such a request reaches it (`model.rs`). |
 | `model_key_set`, `model_key_forget`, `model_key_held` | `lib/roles/modelKey.ts` | A model plugin's key kept in the system's keychain, forgotten, or whether one is kept - never read back (`model.rs`). |
-| `entrance_command` | `conversation/outside.ts` | The bridge of a plugin that fills the outside entrance, copied the person's alone to `<local data>/entrance/<plugin>/bridge.py`, the tools given written beside it as `tools.json`; and the folder Meno listens in, given, nothing made there (`entrance.rs`; CONVERSATIONS.md, *The outside entrance, as built*). |
+| `entrance_command` | `conversation/outside.ts` | The bridge of a plugin that fills the outside entrance, copied the person's alone to `<local data>/entrance/<plugin>/bridge.py`, the tools given written beside it as `tools.json`; and where Meno listens - the folder, or on Windows the pipe's name - given, nothing made there (`entrance.rs`; CONVERSATIONS.md, *The outside entrance, as built*). |
 | `entrance_code` | `conversation/outside.ts` | A code for one conversation of the asking window's, its scope `frame` or `page`: its signs, shown as `K7Q2-M9XD`, and its end (ms); refused, said why, where no plugin in place fills the role, where the conversation holds a pair, or where another Meno is taking sessions. |
 | `entrance_cancel`, `entrance_end` | `conversation/outside.ts` | A conversation's live code taken away; its pair ended by the person. |
 | `entrance_scope` | `conversation/outside.ts` | What a conversation reaches, `frame` or `page`, changed by the person while its code waits or its pair holds: the code and the pair go on, saying it from then on; nothing is told. |

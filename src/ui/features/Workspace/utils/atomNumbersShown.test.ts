@@ -7,6 +7,8 @@ import { readWorkspace, workspaceText } from "./workspace";
 import { numbersItemsFor } from "./atomNumbersShown";
 import { numbersShownOn } from "./atomNumbers";
 import { menuOn3d } from "./menuOn3d";
+import { menuScope } from "./menuScope";
+import { drawnFromSmiles } from "./smilesDrawn";
 
 // (a molecule in 3D of three atoms, the first mapped)
 function editor() {
@@ -67,7 +69,7 @@ describe("atom numbers on a molecule in 3D", () => {
     for (const atom of [0, 1, 2]) st().chooseAtom3d(id, atom);
     const three = rightClick(1)!;
     expect(st().chosen3d).toEqual({ id, atoms: [0, 1, 2], bonds: [] });
-    expect(three.items).toEqual([{ name: "Show these atoms' numbers", show: true, of: [{ id, atoms: [0, 1, 2] }] }]);
+    expect(three.items).toEqual([{ name: "Show these atoms' numbers", show: true, of: [{ id, atoms: [0, 1, 2] }], drawn: [] }]);
     st().setAtomNumbers(three.items[0].of, true);
     expect(st().molecules3d[0].atomNumbers).toEqual({ kind: "order" });
     // (some shown, one not: hidden as each is set)
@@ -105,5 +107,62 @@ describe("atom numbers on a molecule in 3D", () => {
     expect(readRecord(recordText({ atoms: [], bonds: [], molecules3d: ms } as never))!.molecules3d?.[0].atomNumbers).toEqual({ kind: "order", atoms: [0, 2] });
     const odd = ms.map((m) => ({ ...m, atomNumbers: { kind: "roman" } }));
     expect(readRecord(recordText({ atoms: [], bonds: [], molecules3d: odd } as never))!.molecules3d?.[0].atomNumbers).toBeUndefined();
+  });
+});
+
+describe("atom numbers on a drawing (docs/WORKSPACE.md, *Atom numbers*)", () => {
+  // (ethanol drawn and pasted: selected whole, as pasted)
+  function drawn() {
+    const doc = createWorkspaceDocument();
+    const store = createEditorStore(doc);
+    connectStoreToDocument(store, doc);
+    const st = () => store.getState();
+    st().pasteModel(drawnFromSmiles("CCO"));
+    return { doc, st, ids: st().model.atoms.map((a) => a.id) };
+  }
+  const menuAt = (st: ReturnType<typeof drawn>["st"], id: number, selection: "none" | "here") => {
+    const reach = selection === "here" ? menuScope(st(), "atom", id).menu : undefined;
+    return numbersItemsFor(st(), { kind: "atom", id, selection, ...(reach ? { reach } : {}) });
+  };
+
+  it("are shown on a structure from its menu - all its atoms, its own order, the same numbers as 3D - in one undo step", () => {
+    const { doc, st, ids } = drawn();
+    expect(menuScope(st(), "atom", ids[0]).menu).toBe("structure");
+    const got = menuAt(st, ids[0], "here")!;
+    expect(got.items.map((i) => [i.name, i.drawn])).toEqual([["Show atom numbers", ids]]);
+    expect(got.kinds).toEqual([]);
+    st().setAtomNumbers(got.items[0].of, true, got.items[0].drawn);
+    expect(st().model.atoms.map((a) => [a.numberShown, a.numberText?.base])).toEqual([["order", "1"], ["order", "2"], ["order", "3"]]);
+    expect(doc.history().undoLabel).toBe("show atom numbers");
+    // (and then offered hidden; the kinds it has - its own order, the locants of its name - in the row, the one shown checked)
+    const now = menuAt(st, ids[0], "here")!;
+    expect(now.items.map((i) => i.name)).toEqual(["Hide atom numbers"]);
+    expect(now.kinds.map((k) => [k.name, k.checked])).toEqual([["Atom order", true], ["Locants", false]]);
+    st().setAtomNumberKind(now.kinds[1].molecules, now.kinds[1].kind, now.kinds[1].drawn);
+    expect(st().model.atoms.map((a) => a.numberText?.base ?? "")).toEqual(["2", "1", ""]);
+    doc.undo();
+    expect(st().model.atoms.map((a) => a.numberText?.base)).toEqual(["1", "2", "3"]);
+  });
+
+  it("right-clicked on one atom: on it alone, in its own words - and no row of kinds", () => {
+    const { st, ids } = drawn();
+    st().clearSel();
+    const one = menuAt(st, ids[2], "none")!;
+    expect(one.items.map((i) => [i.name, i.drawn])).toEqual([["Show this atom's number", [ids[2]]]]);
+    st().setAtomNumbers(one.items[0].of, true, one.items[0].drawn);
+    expect(st().model.atoms.map((a) => a.numberText?.base ?? "")).toEqual(["", "", "3"]);
+    expect(menuAt(st, ids[2], "none")!.items.map((i) => i.name)).toEqual(["Hide this atom's number"]);
+    expect(menuAt(st, ids[2], "none")!.kinds).toEqual([]);
+  });
+
+  it("are kept by the workspace's file as the kind each atom shows, written again as it opens; a kind not known is not read", () => {
+    const { st, ids } = drawn();
+    st().setAtomNumbers([], true, ids);
+    const text = workspaceText(st());
+    expect(JSON.parse(text).atoms.map((a: { numberShown?: string; numberText?: unknown }) => [a.numberShown, a.numberText ?? null])).toEqual([["order", null], ["order", null], ["order", null]]);
+    const ws = readWorkspace(text)!;
+    expect(ws.drawn.atoms.map((a) => a.numberShown)).toEqual(["order", "order", "order"]);
+    const odd = readRecord(recordText({ atoms: st().model.atoms.map((a) => ({ ...a, numberShown: "roman" })), bonds: st().model.bonds } as never))!;
+    expect(odd.atoms.map((a) => a.numberShown ?? null)).toEqual([null, null, null]);
   });
 });

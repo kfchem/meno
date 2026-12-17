@@ -15,6 +15,7 @@
  * still fine to 135) - or at five, every angle within, where four close it only pressed to the narrowest they may.
  */
 import { cross, sub, type Point } from "./geometry";
+import * as ownMath from "../ownMath";
 
 /** What a walk costs: each atom's turn (`convex`: a corner pointing out), and each two neighbours' turns together (atom `i` and `i + 1`). */
 export type OutlineCosts = {
@@ -86,8 +87,8 @@ export function crowding(pts: readonly Point[], groups: readonly number[], least
   for (let s = 0; s < tips.length; s++)
     for (let t = s + 1; t < tips.length; t++) {
       if (tips[s].i === tips[t].i || Math.max(tips[s].g, tips[t].g) < least) continue;
-      const d = Math.hypot(tips[s].p.x - tips[t].p.x, tips[s].p.y - tips[t].p.y);
-      if (d < 1.9) cost += tips[s].w * tips[t].w * (1.9 - d) ** 2;
+      const d = ownMath.hypot(tips[s].p.x - tips[t].p.x, tips[s].p.y - tips[t].p.y);
+      if (d < 1.9) cost += tips[s].w * tips[t].w * ownMath.sq(1.9 - d);
     }
   return cost;
 }
@@ -98,11 +99,11 @@ function outward(pts: readonly Point[], i: number): Point | null {
   const b = pts[i];
   const u = sub(pts[(i - 1 + n) % n], b);
   const v = sub(pts[(i + 1) % n], b);
-  const lu = Math.hypot(u.x, u.y);
-  const lv = Math.hypot(v.x, v.y);
+  const lu = ownMath.hypot(u.x, u.y);
+  const lv = ownMath.hypot(v.x, v.y);
   const dx = -(u.x / lu + v.x / lv);
   const dy = -(u.y / lu + v.y / lv);
-  const l = Math.hypot(dx, dy);
+  const l = ownMath.hypot(dx, dy);
   return l < 1e-9 ? null : { x: dx / l, y: dy / l };
 }
 
@@ -390,8 +391,8 @@ export function evenedOutline(n: number, k: number, unit: readonly boolean[]): P
   let [x, y, t] = [0, 0, 30];
   for (let i = 0; i < n; i++) {
     pts.push({ x, y });
-    x += Math.cos((t * Math.PI) / 180);
-    y += Math.sin((t * Math.PI) / 180);
+    x += ownMath.cos((t * Math.PI) / 180);
+    y += ownMath.sin((t * Math.PI) / 180);
     t += (unit[(i + 1) % m] ? -60 : 60) + ease;
   }
   return centred(pts);
@@ -419,7 +420,7 @@ export function pocketed(pts: readonly Point[], at: readonly boolean[]): number 
     const out = outward(pts, i);
     if (!out) continue;
     const tip = { x: pts[i].x + out.x, y: pts[i].y + out.y };
-    if (pts.some((p, j) => j !== i && Math.hypot(p.x - tip.x, p.y - tip.y) < 1.2)) hits++;
+    if (pts.some((p, j) => j !== i && ownMath.hypot(p.x - tip.x, p.y - tip.y) < 1.2)) hits++;
   }
   return hits;
 }
@@ -433,7 +434,7 @@ function scored(outlines: readonly Outline[], terms: OutlineTerms): { o: Outline
       const kept = ops.filter((op) => o.convex.every((c, i) => c === o.convex[op(i)])).length;
       const sym = ops.length ? (terms.symmetry * kept) / ops.length : 0;
       const crowd = terms.groups && terms.crowd ? terms.crowd * crowding(o.pts, terms.groups, terms.crowdLeast) : 0;
-      return { o, score: o.cost + terms.aspect * (hw - terms.target) ** 2 - sym + crowd };
+      return { o, score: o.cost + terms.aspect * ownMath.sq(hw - terms.target) - sym + crowd };
     })
     .sort((p, q) => p.score - q.score);
 }
@@ -513,8 +514,8 @@ export function heightForWidth(ps: readonly Point[]): number {
   let best = Infinity;
   for (const turn of [0, 60, 120]) {
     const t = (turn * Math.PI) / 180;
-    const xs = ps.map((p) => p.x * Math.cos(t) - p.y * Math.sin(t));
-    const ys = ps.map((p) => p.x * Math.sin(t) + p.y * Math.cos(t));
+    const xs = ps.map((p) => p.x * ownMath.cos(t) - p.y * ownMath.sin(t));
+    const ys = ps.map((p) => p.x * ownMath.sin(t) + p.y * ownMath.cos(t));
     best = Math.min(best, (Math.max(...ys) - Math.min(...ys)) / Math.max(1e-9, Math.max(...xs) - Math.min(...xs)));
   }
   return best;
@@ -525,7 +526,7 @@ function centredWidest(ps: readonly Point[]): Point[] {
   let bestRatio = Infinity;
   for (const turn of [0, 60, 120]) {
     const t = (turn * Math.PI) / 180;
-    const q = ps.map((p) => ({ x: p.x * Math.cos(t) - p.y * Math.sin(t), y: p.x * Math.sin(t) + p.y * Math.cos(t) }));
+    const q = ps.map((p) => ({ x: p.x * ownMath.cos(t) - p.y * ownMath.sin(t), y: p.x * ownMath.sin(t) + p.y * ownMath.cos(t) }));
     const xs = q.map((p) => p.x);
     const ys = q.map((p) => p.y);
     const ratio = (Math.max(...ys) - Math.min(...ys)) / Math.max(1e-9, Math.max(...xs) - Math.min(...xs));
@@ -547,7 +548,7 @@ export function bondAngles(ps: readonly Point[]): number[] {
   return ps.map((p, i) => {
     const u = sub(ps[(i - 1 + n) % n], p);
     const v = sub(ps[(i + 1) % n], p);
-    return (Math.abs(Math.atan2(cross(u, v), u.x * v.x + u.y * v.y)) * 180) / Math.PI;
+    return (Math.abs(ownMath.atan2(cross(u, v), u.x * v.x + u.y * v.y)) * 180) / Math.PI;
   });
 }
 
@@ -578,25 +579,25 @@ export function closeAtFour(pts: readonly Point[], a: number, b: number, h3: num
   };
   const A = pts[a];
   const H4 = pts[h4];
-  const L1 = Math.hypot(pts[h3].x - pts[b].x, pts[h3].y - pts[b].y);
-  const L2 = Math.hypot(pts[h4].x - pts[h3].x, pts[h4].y - pts[h3].y);
+  const L1 = ownMath.hypot(pts[h3].x - pts[b].x, pts[h3].y - pts[b].y);
+  const L2 = ownMath.hypot(pts[h4].x - pts[h3].x, pts[h4].y - pts[h3].y);
   const side0 = Math.sign(cross(sub(H4, pts[b]), sub(pts[h3], pts[b])));
   const turn0 = (i: number) => Math.sign(cross(sub(pts[i], pts[(i - 1 + n) % n]), sub(pts[(i + 1) % n], pts[i])));
   // (the way h3 and h4 turned in the lattice ring; a's and b's are new, the bond a-b new)
   const want = new Map([h3, h4].map((h) => [h, turn0(h)]));
   const mover = (from0: Point, to0: Point, from: Point, to: Point) => {
-    const t = Math.atan2(to.y - from.y, to.x - from.x) - Math.atan2(to0.y - from0.y, to0.x - from0.x);
-    const [c, s] = [Math.cos(t), Math.sin(t)];
+    const t = ownMath.atan2(to.y - from.y, to.x - from.x) - ownMath.atan2(to0.y - from0.y, to0.x - from0.x);
+    const [c, s] = [ownMath.cos(t), ownMath.sin(t)];
     return (p: Point): Point => ({ x: from.x + c * (p.x - from0.x) - s * (p.y - from0.y), y: from.y + s * (p.x - from0.x) + c * (p.y - from0.y) });
   };
   const angleAt = (prev: Point, at: Point, next: Point) => {
     const u = sub(prev, at);
     const v = sub(next, at);
-    return { angle: (Math.abs(Math.atan2(cross(u, v), u.x * v.x + u.y * v.y)) * 180) / Math.PI, turn: Math.sign(cross(sub(at, prev), sub(next, at))) };
+    return { angle: (Math.abs(ownMath.atan2(cross(u, v), u.x * v.x + u.y * v.y)) * 180) / Math.PI, turn: Math.sign(cross(sub(at, prev), sub(next, at))) };
   };
   const place = (phi: number) => {
-    const B = { x: A.x + Math.cos(phi), y: A.y + Math.sin(phi) };
-    const d = Math.hypot(H4.x - B.x, H4.y - B.y);
+    const B = { x: A.x + ownMath.cos(phi), y: A.y + ownMath.sin(phi) };
+    const d = ownMath.hypot(H4.x - B.x, H4.y - B.y);
     if (d > L1 + L2 - 1e-9 || d < Math.abs(L1 - L2) + 1e-9) return null;
     const along = (L1 * L1 - L2 * L2 + d * d) / (2 * d);
     const off = Math.sqrt(Math.max(0, L1 * L1 - along * along));
@@ -619,7 +620,7 @@ export function closeAtFour(pts: readonly Point[], a: number, b: number, h3: num
     ];
     let c = 0;
     at.forEach(({ angle }) => {
-      c += ((angle - 120) / 10) ** 2;
+      c += ownMath.sq((angle - 120) / 10);
       if (angle < HINGE_LEAST) c += 10 * (HINGE_LEAST - angle);
       if (angle > HINGE_MOST) c += 10 * (angle - HINGE_MOST);
     });
@@ -650,7 +651,7 @@ export function closeAtFour(pts: readonly Point[], a: number, b: number, h3: num
   for (let i = 0; i < n; i++) {
     for (let j = i + 2; j < n; j++) {
       if (i === 0 && j === n - 1) continue;
-      if (Math.hypot(out[i].x - out[j].x, out[i].y - out[j].y) < 0.75) return null;
+      if (ownMath.hypot(out[i].x - out[j].x, out[i].y - out[j].y) < 0.75) return null;
     }
   }
   return out;
@@ -675,26 +676,26 @@ export function closeAtFive(pts: readonly Point[], a: number, b: number, h3: num
   };
   const A = pts[a];
   const H5 = pts[h5];
-  const L1 = Math.hypot(pts[h3].x - pts[b].x, pts[h3].y - pts[b].y);
-  const L2 = Math.hypot(pts[h4].x - pts[h3].x, pts[h4].y - pts[h3].y);
-  const L3 = Math.hypot(pts[h5].x - pts[h4].x, pts[h5].y - pts[h4].y);
+  const L1 = ownMath.hypot(pts[h3].x - pts[b].x, pts[h3].y - pts[b].y);
+  const L2 = ownMath.hypot(pts[h4].x - pts[h3].x, pts[h4].y - pts[h3].y);
+  const L3 = ownMath.hypot(pts[h5].x - pts[h4].x, pts[h5].y - pts[h4].y);
   const side0 = Math.sign(cross(sub(H5, pts[h3]), sub(pts[h4], pts[h3])));
   const turn0 = (i: number) => Math.sign(cross(sub(pts[i], pts[(i - 1 + n) % n]), sub(pts[(i + 1) % n], pts[i])));
   const want = [h3, h4, h5].map(turn0);
   const mover = (from0: Point, to0: Point, from: Point, to: Point) => {
-    const t = Math.atan2(to.y - from.y, to.x - from.x) - Math.atan2(to0.y - from0.y, to0.x - from0.x);
-    const [c, s] = [Math.cos(t), Math.sin(t)];
+    const t = ownMath.atan2(to.y - from.y, to.x - from.x) - ownMath.atan2(to0.y - from0.y, to0.x - from0.x);
+    const [c, s] = [ownMath.cos(t), ownMath.sin(t)];
     return (p: Point): Point => ({ x: from.x + c * (p.x - from0.x) - s * (p.y - from0.y), y: from.y + s * (p.x - from0.x) + c * (p.y - from0.y) });
   };
   const angleAt = (prev: Point, at: Point, next: Point) => {
     const u = sub(prev, at);
     const v = sub(next, at);
-    return { angle: (Math.abs(Math.atan2(cross(u, v), u.x * v.x + u.y * v.y)) * 180) / Math.PI, turn: Math.sign(cross(sub(at, prev), sub(next, at))) };
+    return { angle: (Math.abs(ownMath.atan2(cross(u, v), u.x * v.x + u.y * v.y)) * 180) / Math.PI, turn: Math.sign(cross(sub(at, prev), sub(next, at))) };
   };
   const place = (phi: number, psi: number) => {
-    const B = { x: A.x + Math.cos(phi), y: A.y + Math.sin(phi) };
-    const H3 = { x: B.x + L1 * Math.cos(psi), y: B.y + L1 * Math.sin(psi) };
-    const d = Math.hypot(H5.x - H3.x, H5.y - H3.y);
+    const B = { x: A.x + ownMath.cos(phi), y: A.y + ownMath.sin(phi) };
+    const H3 = { x: B.x + L1 * ownMath.cos(psi), y: B.y + L1 * ownMath.sin(psi) };
+    const d = ownMath.hypot(H5.x - H3.x, H5.y - H3.y);
     if (d > L2 + L3 - 1e-9 || d < Math.abs(L2 - L3) + 1e-9) return null;
     const along = (L2 * L2 - L3 * L3 + d * d) / (2 * d);
     const off = Math.sqrt(Math.max(0, L2 * L2 - along * along));
@@ -716,7 +717,7 @@ export function closeAtFive(pts: readonly Point[], a: number, b: number, h3: num
     ];
     let c = 0;
     at.forEach(({ angle }) => {
-      c += ((angle - 120) / 10) ** 2;
+      c += ownMath.sq((angle - 120) / 10);
       if (angle < HINGE_LEAST) c += 100 * (HINGE_LEAST - angle);
       if (angle > HINGE_MOST) c += 100 * (angle - HINGE_MOST);
     });
@@ -726,7 +727,7 @@ export function closeAtFive(pts: readonly Point[], a: number, b: number, h3: num
   // (every 10 degrees up to 50 either way of where b and the run b..h3 point now; then from the best, a step at a time any way that
   // costs less, the step halved from 5 degrees to a third of one)
   const rad = Math.PI / 180;
-  const [phi0, psi0] = [Math.atan2(pts[b].y - A.y, pts[b].x - A.x), Math.atan2(pts[h3].y - pts[b].y, pts[h3].x - pts[b].x)];
+  const [phi0, psi0] = [ownMath.atan2(pts[b].y - A.y, pts[b].x - A.x), ownMath.atan2(pts[h3].y - pts[b].y, pts[h3].x - pts[b].x)];
   let best = [phi0, psi0];
   let bestCost = Infinity;
   for (let i = -5; i <= 5; i++) {
@@ -767,7 +768,7 @@ export function closeAtFive(pts: readonly Point[], a: number, b: number, h3: num
   for (let i = 0; i < n; i++) {
     for (let j = i + 2; j < n; j++) {
       if (i === 0 && j === n - 1) continue;
-      if (Math.hypot(out[i].x - out[j].x, out[i].y - out[j].y) < 0.75) return null;
+      if (ownMath.hypot(out[i].x - out[j].x, out[i].y - out[j].y) < 0.75) return null;
     }
   }
   return out;
@@ -823,7 +824,7 @@ function squaredToGrid(ps: readonly Point[], level: readonly number[]): { pts: P
   const n = ps.length;
   // (how far each bond is turned from the lattice's directions, 30 + 60k: -30 to 30)
   const off = ps.map((p, i) => {
-    const d = (Math.atan2(ps[(i + 1) % n].y - p.y, ps[(i + 1) % n].x - p.x) * 180) / Math.PI;
+    const d = (ownMath.atan2(ps[(i + 1) % n].y - p.y, ps[(i + 1) % n].x - p.x) * 180) / Math.PI;
     return ((((d - 30) % 60) + 90) % 60) - 30;
   });
   const alike = (u: number, v: number, step: number) => Math.abs(((((u - v) % step) + step + step / 2) % step) - step / 2) < ON_GRID;
@@ -842,7 +843,7 @@ function squaredToGrid(ps: readonly Point[], level: readonly number[]): { pts: P
     const k = pool.filter((m) => alike(off[m], off[j], 60)).length;
     if (k > mostAlike) [mostAlike, turnBy] = [k, off[j]];
   }
-  const [c, s] = [Math.cos((-turnBy * Math.PI) / 180), Math.sin((-turnBy * Math.PI) / 180)];
+  const [c, s] = [ownMath.cos((-turnBy * Math.PI) / 180), ownMath.sin((-turnBy * Math.PI) / 180)];
   return {
     pts: ps.map((p) => ({ x: c * p.x - s * p.y, y: s * p.x + c * p.y })),
     onGrid: off.map((v) => alike(v, turnBy, 30)),
@@ -919,7 +920,7 @@ export function oddOutlines(n: number, costs: OutlineCosts, hingeCost: (i: numbe
     let bent = 0;
     let outside = 0;
     for (const i of hinges) {
-      bent += ((angles[i] - 120) / 10) ** 2;
+      bent += ownMath.sq((angles[i] - 120) / 10);
       outside += Math.max(0, HINGE_LEAST - angles[i], angles[i] - HINGE_MOST);
     }
     const { pts: squared, onGrid, onLattice } = squaredToGrid(closed, terms.level ?? []);
@@ -995,7 +996,7 @@ export function oddOutlines(n: number, costs: OutlineCosts, hingeCost: (i: numbe
       (terms.level ?? []).every((i) => {
         const [p, q, r] = [o.pts[(i - 1 + n) % n], o.pts[i], o.pts[(i + 1) % n]];
         const away = { x: 2 * q.x - p.x - r.x, y: 2 * q.y - p.y - r.y };
-        return Math.abs(away.y) <= Math.hypot(away.x, away.y) * Math.sin(Math.PI / 6) + 1e-6;
+        return Math.abs(away.y) <= ownMath.hypot(away.x, away.y) * ownMath.sin(Math.PI / 6) + 1e-6;
       });
     return [...ranked.filter(sideways), ...ranked.filter((o) => !sideways(o))].slice(0, count);
   };

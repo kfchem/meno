@@ -98,7 +98,7 @@ export function ResultGroups({ groups, most }: { groups: CardGroups; most: strin
  * What a calculation found of an atom, or of a bond, said while it is
  * pointed at (lib/calc/results): its title, the element alone - "C", a
  * bond's "C–O"; under it the atom's numbers, each under its kind's name
- * (*Atom order* 2, *Atom map* 9: utils/atomNumbers `atomCardHead`), in the
+ * (*Atom order* 2, *Atom map* 9, *Locant* 4a: utils/atomNumbers `atomCardHead`), in the
  * rows its results are written in; then its results, group by group. Placed
  * beside it by its molecule (Molecule3DView), which fades it in and out;
  * the pointer goes through it.

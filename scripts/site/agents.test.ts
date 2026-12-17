@@ -40,9 +40,9 @@ describe("the page for agents", () => {
       { name: "joined", properties: ["key"], required: ["key"] },
       { name: "leave", properties: ["key"], required: ["key"] },
       { name: "list", properties: ["key"], required: ["key"] },
-      { name: "read", properties: ["id", "key"], required: ["id", "key"] },
+      { name: "read", properties: ["id", "as", "key"], required: ["id", "key"] },
       { name: "search", properties: ["smiles", "how", "key"], required: ["smiles", "how", "key"] },
-      { name: "look", properties: ["names", "key"], required: ["key"] },
+      { name: "look", properties: ["names", "id", "key"], required: ["key"] },
       { name: "ask", properties: ["id", "question", "key"], required: ["id", "question", "key"] },
       { name: "put", properties: ["what", "smiles", "name", "text", "kind", "by", "from", "to", "port", "head", "at", "over", "under", "of", "stereoisomers", "numbers", "key"], required: ["what", "key"] },
       {
@@ -80,7 +80,7 @@ describe("the page for agents", () => {
     const key = lines.findIndex((l, i) => i > at && l.startsWith('- `"key": '));
     const dropped = [...lines.slice(0, key), ...lines.slice(key + 1)].join("\n");
     expect(toolsRead(dropped)).not.toEqual(given());
-    expect(toolsRead(dropped).find((t) => t.name === "look")!.properties).toEqual(["names"]);
+    expect(toolsRead(dropped).find((t) => t.name === "look")!.properties).toEqual(["names", "id"]);
   });
 });
 

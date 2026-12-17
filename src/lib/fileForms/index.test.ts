@@ -9,6 +9,7 @@ vi.mock("../calc/workers", () => ({ readerClient: () => Promise.reject(new Error
 import { currentForm, inCurrentForm, RECORD, WORKSPACE, type SavedData } from "./index";
 import { electronsAsRelations } from "./electronsAsRelations";
 import { conversationToolsAsOneTable } from "./conversationToolsAsOneTable";
+import { numbersAsKinds } from "./numbersAsKinds";
 import { callSaid } from "../../ui/features/Workspace/conversation/said";
 import { connectStoreToDocument, createEditorStore } from "../../ui/features/Workspace/store";
 import { createWorkspaceDocument } from "../../ui/features/Workspace/document";
@@ -191,6 +192,72 @@ describe("a workspace of the third form, its conversations' tools those of befor
     const before = structuredClone(saved);
     converted(saved, WORKSPACE);
     expect(saved).toEqual(before);
+  });
+});
+
+/** HO- and bromomethane as a file of the fourth form keeps them where an atom map numbers them: each map number shown, the C's as a locant would have it. */
+const SN2_MAPPED_4 = {
+  format: WORKSPACE,
+  version: 4,
+  atoms: [
+    { id: 1, x: -3, y: 0, el: "O", charge: -1, map: 1 },
+    { id: 2, x: 0, y: 0, el: "C", map: 2, mapText: { base: "4a" } },
+    { id: 3, x: 1.5, y: 0, el: "Br" },
+  ],
+  bonds: SN2.bonds,
+};
+
+describe("a workspace of the fourth form, its map numbers shown wherever an atom had one", () => {
+  it("opens with each map number shown as a plain number, on the atoms that had one - the kind kept, as saved again", () => {
+    const data = converted(SN2_MAPPED_4, WORKSPACE);
+    expect(data.version).toBe(currentForm(WORKSPACE));
+    expect(data.atoms).toEqual([
+      { id: 1, x: -3, y: 0, el: "O", charge: -1, map: 1, numberShown: "map" },
+      { id: 2, x: 0, y: 0, el: "C", map: 2, numberShown: "map" },
+      { id: 3, x: 1.5, y: 0, el: "Br" },
+    ]);
+    const page = opened(JSON.stringify(SN2_MAPPED_4));
+    expect(page.model.atoms.map((a) => [a.numberShown ?? null, a.numberText?.base ?? null])).toEqual([["map", "1"], ["map", "2"], [null, null]]);
+    // (saved again: the form written now, the kind kept, the number as written not - and opened again the same)
+    const again = JSON.parse(workspaceText(page));
+    expect(again.version).toBe(currentForm(WORKSPACE));
+    expect(converted(again, WORKSPACE)).toBe(again);
+    expect(again.atoms.map((a: { numberShown?: string; numberText?: unknown; mapText?: unknown }) => [a.numberShown ?? null, a.numberText ?? null, a.mapText ?? null])).toEqual([["map", null, null], ["map", null, null], [null, null, null]]);
+    expect(workspaceText(opened(JSON.stringify(again)))).toBe(workspaceText(page));
+  });
+
+  it("is converted on a copy: the data given is left as it was", () => {
+    const before = structuredClone(SN2_MAPPED_4);
+    converted(SN2_MAPPED_4, WORKSPACE);
+    expect(SN2_MAPPED_4).toEqual(before);
+  });
+});
+
+describe("the converter of atom numbers to kinds", () => {
+  it("shows each drawn atom's map number, and takes what stood in a number's place off atoms, molecules in 3D and maps - reading nothing else", () => {
+    const data = numbersAsKinds({
+      format: WORKSPACE,
+      atoms: [{ id: 1, map: 3, mapText: { base: "4a" } }, { id: 2, map: 0 }, { id: 3, mapText: { base: "1'" } }, null, 7],
+      molecules3d: [{ id: 1, atoms: [], mapTexts: [[3, { base: "4a" }]] }, { id: 2 }, null],
+      arrows: [{ id: 1, atomMap: { maps: [], texts: [null, { base: "4a" }], own: [0] } }, { id: 2 }, "x"],
+      structureMaps: [{ map: { maps: [], texts: [] } }, { map: 5 }, null],
+    });
+    expect(data).toEqual({
+      format: WORKSPACE,
+      atoms: [{ id: 1, map: 3, numberShown: "map" }, { id: 2, map: 0 }, { id: 3 }, null, 7],
+      molecules3d: [{ id: 1, atoms: [] }, { id: 2 }, null],
+      arrows: [{ id: 1, atomMap: { maps: [], own: [0] } }, { id: 2 }, "x"],
+      structureMaps: [{ map: { maps: [] } }, { map: 5 }, null],
+    });
+    expect(numbersAsKinds({ format: RECORD })).toEqual({ format: RECORD });
+  });
+});
+
+describe("a copy of the second form, its map numbers shown", () => {
+  it("reads with each map number shown as a plain number", () => {
+    const saved = { ...SN2_MAPPED_4, format: RECORD, version: 2 };
+    expect(converted(saved, RECORD).version).toBe(currentForm(RECORD));
+    expect(readRecord(JSON.stringify(saved))?.atoms.map((a) => a.numberShown ?? null)).toEqual(["map", "map", null]);
   });
 });
 
