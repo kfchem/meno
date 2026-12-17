@@ -3,7 +3,7 @@ import { createWorkspaceDocument } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import type { Model } from "../store/types";
 import { cipMarksOf } from "../chem/cipMarks";
-import { cleanUp } from "../chem/cleanUp";
+import { cleanUp, DRAWN_FLAT } from "../chem/cleanUp";
 import { identityOfDrawn } from "../chem/identityOf";
 import { centredAt } from "../utils/copyPaste";
 import { drawnFromSmiles } from "../utils/smilesDrawn";
@@ -173,13 +173,13 @@ describe("R and S the chemist asked for on a chair stay asked for", () => {
 
   it("through Draw flat, and through Clean-up of the chair", async () => {
     const { p, centres } = asked();
-    await cleanUp(p.store, null, true);
+    await cleanUp(p.store, null, DRAWN_FLAT);
     expect(p.model().atoms.every((a) => a.z == null)).toBe(true);
     expect(shown(p.model())).toEqual(centres);
     expect(letters(p.model(), centres)).toEqual(["R", "R"]);
     p.doc.undo();
     expect(p.model().atoms.filter((a) => a.z != null)).toHaveLength(6);
-    await cleanUp(p.store, null, false);
+    await cleanUp(p.store, null);
     expect(p.model().atoms.filter((a) => a.z != null)).toHaveLength(6);
     expect(shown(p.model())).toEqual(centres);
     expect(letters(p.model(), centres)).toEqual(["R", "R"]);
