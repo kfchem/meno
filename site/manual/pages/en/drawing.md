@@ -155,6 +155,10 @@ A single group on an atom of a ring drawn flat stands out from the ring, within 
 
 To tidy only part of a structure - a chain or a ring that has come out of shape - choose its atoms and press ⇧⌘K (Ctrl+Shift+K on Windows), or right-click and choose *Clean up this part*. That part is drawn again and the rest of the structure stays exactly where it is. Where the part cannot be tidied on its own, for example when it is joined to the rest by a double bond, nothing moves and Meno says why.
 
+Where a centre's wedges say no configuration - a wedge and hashes drawn crossed, two of its bonds in a line, a wedge at an amine's N or at a metal - the structure is tidied all the same, and that centre is left without a wedge, ringed, dashed, with a small mark at the structure's top right. Point at the ring, or at the mark, to read why. One ⌘Z (Ctrl+Z on Windows) brings the drawing back as it was, wedges and all; wedge the centre again and its ring goes.
+
+Now and then a structure put down from a SMILES or a name cannot be laid out without an atom lying on another atom or on a bond. It is put down all the same, each such atom ringed, dashed, with a small mark at the structure's top right saying how many. Move a ringed atom clear and its ring goes. A structure put down as it came, because it could not be laid out, is tidied from what was read with it, until you change it.
+
 ## Undo {#undo}
 
 ⌘Z (Ctrl+Z on Windows) takes back the last thing done. In the middle of a stroke - a chain, an arrow, a box being drawn - it lets that stroke go and nothing more.
