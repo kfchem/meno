@@ -283,7 +283,7 @@ export function chairFromFlat(part: Model, id: number): FromFlat | { refused: st
   for (const r of ring) {
     const p = best.d.atoms[best.at.get(r)!];
     const { stereoCentre: _c, ...was } = at.get(r)!;
-    atoms.set(r, { ...was, x: p.x, y: p.y, z: p.z, ...(stated.has(r) ? { stereoCentre: true } : {}), stereoShown: true });
+    atoms.set(r, { ...was, x: p.x, y: p.y, z: p.z, ...(stated.has(r) ? { stereoCentre: true } : {}) });
   }
   for (const r of ring) {
     for (const g of groups.get(r)!) {
