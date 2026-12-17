@@ -29,10 +29,10 @@ describe("a chair put down from Quick Add", () => {
   const at = { x: 40, y: -25 };
   const model = putDown(at);
 
-  it("is six carbons and six plain single bonds, their depth and the drawing's own configuration kept", () => {
+  it("is six carbons and six plain single bonds, their depth and the drawing's own configuration kept, no R or S shown until asked", () => {
     expect(model.atoms).toHaveLength(6);
     expect(model.bonds).toHaveLength(6);
-    expect(model.atoms.every((a) => a.el === "C" && typeof a.z === "number" && a.stereoCentre === true && a.stereoShown === true)).toBe(true);
+    expect(model.atoms.every((a) => a.el === "C" && typeof a.z === "number" && a.stereoCentre === true && a.stereoShown === undefined)).toBe(true);
     expect(model.bonds.every((b) => b.order === 1)).toBe(true);
     expect(model.bonds.every((b) => b.display == null)).toBe(true);
   });

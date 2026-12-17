@@ -9,11 +9,13 @@
  * view is zoomed, the tiles there are scaled; once it settles, sharper ones
  * are asked for. PDFium draws them, in a process of its own (lib/pdf).
  *
- * Full size, a drag on it moves the view, as on empty space; held still a
- * moment on its rim - or anywhere on it, where its words are too small to
- * read - it is taken hold of, lit from the pointer out as a structure is,
- * selected, and then moved by the drag. Its pages spread, a page held so is
- * moved alone, to a place of its own, and its name moves them all. As an
+ * Full size, a drag on it moves the view, as on empty space; with the select
+ * key held as it is pressed (⌘, Alt elsewhere: ./pdfPress) a drag selects its
+ * words, or draws a box; held still a moment anywhere on it, it is taken
+ * hold of whole, lit from the pointer out as a structure is, selected, and
+ * then moved by the drag. Its pages spread, a click on a page selects that
+ * page alone - dragged, or moved by the arrow keys, it goes to a place of its
+ * own, lined up with what is near - and a click on its name, the PDF. As an
  * icon, a drag moves it at once; held still, it is lit and selected so too.
  * A click selects it, Ctrl/Cmd and a click adds it to the selection or
  * takes it out; selected, a drag moves the whole selection.
@@ -74,6 +76,7 @@ import { IS_MAC } from "../../../../lib/doc/shortcuts";
 import { pressWithKeys } from "../utils/dragCopy";
 import { waitsToSee } from "../utils/pressKeys";
 import { dragSelection, selectionMoving } from "../utils/dragSelection";
+import { movedByKeys } from "./buttonHeld";
 import { guideMove, type Held } from "../utils/guiding";
 import { heldShows } from "./held";
 import { pdfHold } from "./pdfHold";
@@ -87,6 +90,7 @@ import { useNotHad } from "../../../../lib/doc/notHad";
 import { NOT_HAD_SAID } from "./notHadCross";
 import { NoticeAt } from "./NotesMark3D";
 import { greatest } from "../../../../lib/chem/lists";
+import { keyedClick, selectsOnPdf } from "./pdfPress";
 
 /** Eased in and out, cubic: what is lifted rises and settles. */
 export const ease = (u: number) => {
@@ -119,12 +123,10 @@ const LIT = 0.16;
 const LIT_PAD_PX = 5;
 /** How far a press may move and still be a click, in pixels. */
 const CLICK_PX = 4;
-/** How large a page's words must be on the screen to be selected by a long press on them - pixels a point. */
+/** How large a page's words must be on the screen to be selected by a drag with the select key - pixels a point; smaller, it draws a box. */
 const READABLE_PX_PER_PT = 0.6;
 /** How small a box drawn may be, either way, in points: less, it is let go. */
 const MIN_BOX_PT = 6;
-/** How far in from a page's edge its rim reaches, on the screen, in pixels: held there, the PDF is taken hold of. */
-const RIM_PX = 16;
 /** How far a press moves before it moves the view (PanZoom2D's), in pixels: a hold begun is let go. */
 const PAN_PX = 3;
 /** What a PDF's mark says: that it could not be had - or nothing; and how far over its pages the mark stands. */
@@ -151,6 +153,8 @@ export default function Pdfs2D() {
   const pdfFlash = useEditor((s) => s.pdfFlash);
   const pdfBox = useEditor((s) => s.pdfBox);
   const selPdfs = useEditor((s) => s.selPdfs);
+  // (a page of one spread, selected alone: the selection's frame round it only)
+  const selPdfPage = useEditor((s) => s.selPdfPage);
   const store = useEditorStore();
   const { camera, gl, invalidate, size } = useThree();
   const [, setTick] = useState(0);
@@ -195,7 +199,8 @@ export default function Pdfs2D() {
       const was = spreadSheets(before);
       const to = spreadSheets(p);
       const d = dragged.current;
-      const followed = (i: number) => selectionMoving.active || (d?.id === p.id && (d.page == null || d.page === i));
+      // (a page selected moved by the arrow keys too: shown at once, as under a drag)
+      const followed = (i: number) => selectionMoving.active || movedByKeys() || (d?.id === p.id && (d.page == null || d.page === i));
       if (to.some((s, i) => !followed(i) && (s.x !== was[i]?.x || s.y !== was[i]?.y))) {
         const m2 = motion.current.get(p.id);
         const now = performance.now();
@@ -479,6 +484,61 @@ export default function Pdfs2D() {
     }
   };
 
+  /**
+   * A drag with the select key under way on a PDF (./pdfPress): its words
+   * being selected, or a box drawn - the compound's card let go meanwhile,
+   * easing out, and shown again as the button comes up; and the pointer it
+   * began with, kept until then.
+   */
+  const choosing = useRef<{ cursor: string } | null>(null);
+  /** Whether the select key is held; and whether the pointer over the canvas is one this sets. */
+  const selectHeld = useRef(false);
+  const cursorMine = useRef(false);
+  /**
+   * The pointer over a PDF at full size with the select key held: the text
+   * cursor over its words, where they can be read, a cross over a figure or
+   * where there are none - what a drag there begins. Nothing is drawn on the
+   * PDF. Without the key, or off its pages, the pointer is let go to what it
+   * was, where this set it.
+   */
+  const cursorAt = (p: PdfItem | null, q?: { x: number; y: number }) => {
+    const dom = gl.domElement as HTMLCanvasElement;
+    const k = p && q && !p.icon && selectHeld.current ? keyedAt(p, q) : null;
+    const want = choosing.current?.cursor ?? (k ? (k.words ? "text" : "crosshair") : null);
+    if (want) {
+      if (dom.style.cursor !== want) dom.style.cursor = want;
+      cursorMine.current = true;
+    } else if (cursorMine.current) {
+      cursorMine.current = false;
+      if (dom.style.cursor === "text" || dom.style.cursor === "crosshair") dom.style.cursor = "";
+    }
+  };
+  const cursorNow = useRef(cursorAt);
+  cursorNow.current = cursorAt;
+  useEffect(() => {
+    // (again as the key is pressed or let go, the pointer still or not; let go of, the window left)
+    const note = (e: KeyboardEvent | PointerEvent) => {
+      const held = selectsOnPdf(e);
+      if (held === selectHeld.current) return;
+      selectHeld.current = held;
+      cursorNow.current(hovering.current.p, hovering.current.q);
+    };
+    const left = () => {
+      selectHeld.current = false;
+      cursorNow.current(hovering.current.p, hovering.current.q);
+    };
+    window.addEventListener("keydown", note, true);
+    window.addEventListener("keyup", note, true);
+    window.addEventListener("pointermove", note, true);
+    window.addEventListener("blur", left);
+    return () => {
+      window.removeEventListener("keydown", note, true);
+      window.removeEventListener("keyup", note, true);
+      window.removeEventListener("pointermove", note, true);
+      window.removeEventListener("blur", left);
+    };
+  }, []);
+
   /** A point of the page on the screen, in the window's pixels. */
   const toScreen = (x: number, y: number) => {
     const rect = (gl.domElement as HTMLCanvasElement).getBoundingClientRect();
@@ -491,6 +551,8 @@ export default function Pdfs2D() {
    * through in idle time from the first time its words are under the pointer.
    */
   const lensOn = (p: PdfItem, q: { x: number; y: number }): PdfLens | null => {
+    // (none while a drag with the select key selects words or draws a box)
+    if (choosing.current) return null;
     const w = wordsOn(p, q);
     if (!w) return null;
     indexOnce(p.sha256, p.pages.length, p.name);
@@ -506,26 +568,46 @@ export default function Pdfs2D() {
     return { id: p.id, sha256: p.sha256, label: m.label, word: { left: a.x, top: a.y, right: b.x, bottom: b.y }, since: performance.now() };
   };
 
-  /** Whether a point of a PDF is on its rim: not well inside a page of it - by its edges, on the pages under it, or its name. */
-  const onRim = (p: PdfItem, q: { x: number; y: number }) => {
-    const inset = RIM_PX / Math.max((camera as THREE.OrthographicCamera).zoom, 1e-6);
-    const hit = sheetUnder(p, q);
-    return !hit || !(Math.abs(q.x - hit.s.x) <= hit.s.w / 2 - inset && Math.abs(q.y - hit.s.y) <= hit.s.h / 2 - inset);
-  };
   /** A PDF taken hold of by a press held on it, lit from where it is held out: or its light let go. */
   const holdPdf = (id: number, held: Motion["held"]) => {
     motion.current.set(id, { ...motion.current.get(id), held });
     redraw();
   };
 
+  /** The page, and the point of it in points from its top left, under a point of the page on a PDF at full size - however small its words are. */
+  const spotAt = (p: PdfItem, q: { x: number; y: number }): { page: number; x: number; y: number; sheet: Sheet } | null => {
+    const hit = sheetUnder(p, q);
+    if (!hit) return null;
+    return { page: hit.page, x: (q.x - (hit.s.x - hit.s.w / 2)) / pointOf(p), y: (hit.s.y + hit.s.h / 2 - q.y) / pointOf(p), sheet: hit.s };
+  };
+  /**
+   * What a drag with the select key begins at a point of a PDF at full size,
+   * on one of its pages: its words selected - on a letter, or beside one,
+   * where they can be read, and not in a figure - from the word there, and
+   * on by letters; or a box drawn from there, in a figure, its labels too,
+   * where there are no words, or where they are too small to read. None,
+   * off its pages.
+   */
+  const keyedAt = (p: PdfItem, q: { x: number; y: number }) => {
+    const spot = spotAt(p, q);
+    if (!spot) return null;
+    const w = wordsOn(p, q);
+    const figures = w ? figuresHad(p.sha256, w.page, invalidate) : null;
+    const fig = figures && w ? figureAt(figures, w.x, w.y) : null;
+    const letter = w && !fig ? letterNear(w.t, w.x, w.y) : null;
+    return { spot, words: w && letter != null ? { ...w, letter } : null };
+  };
+
   /**
    * A press on a PDF. Full size: a drag moves the view, as on empty space;
-   * held still a moment, on its words - where they can be read - a selection
-   * begins there, the word under the press, drawn on as the pointer goes; in
-   * a figure, or where there are no words, a box - the figure's at once -
-   * drawn on likewise; words selected, or a box, pressed are carried out; on
-   * its rim, or anywhere on it where its words are too small to read, it is
-   * taken hold of - lit from the pointer out, as a structure is - selected,
+   * with the select key held as it is pressed (./pdfPress), a drag on its
+   * words - where they can be read - selects them, from the word under the
+   * press, drawn on as the pointer goes, and in a figure, where there are no
+   * words, or where they are too small to read, draws a box; words selected,
+   * or a box, pressed are carried out; its pages spread, a click on a page
+   * selects it alone, and a drag on that page selected moves it; held still a
+   * moment anywhere on it, it is taken hold of whole - lit from the pointer
+   * out, as a structure is - selected,
    * and the drag then moves it, as one step. An icon follows a drag at once,
    * and held still is lit and selected likewise. Let go where it was
    * pressed, it is selected - on a link too, which only its right-click
@@ -539,9 +621,12 @@ export default function Pdfs2D() {
     if (st.hovered.atomId != null || st.hovered.bondId != null || st.hovered3d || st.hoveredArrow != null || st.hoveredPlus != null || st.hoveredCaption != null) return;
     e.stopPropagation();
     keeper.keep(p.id);
+    const q = toWorld(ev.clientX, ev.clientY);
+    // (the select key held as it is pressed on a page of it at full size - selected or not: a drag selects, its words or a box)
+    const keyed = !p.icon && selectsOnPdf(ev) ? keyedAt(p, q) : null;
     // (Ctrl/Cmd and a click: into the selection, or out of it, as a picture is - as the button comes up; with the copy key, a click
     //  selects it. Moved first: a move, or of a copy with the copy key - utils/pressKeys, utils/dragCopy)
-    if (waitsToSee(ev, IS_MAC, false)) {
+    if (!keyed && waitsToSee(ev, IS_MAC, false)) {
       pressWithKeys(store, toWorld, ev, { kind: "pdf", id: p.id }, {
         click: (kind) => {
           const sk = store.getState();
@@ -555,38 +640,30 @@ export default function Pdfs2D() {
       });
       return;
     }
-    const q = toWorld(ev.clientX, ev.clientY);
     // (on its words selected, at a size they can be read: the words carried out - or on a box drawn there, the box)
     const w = wordsOn(p, q);
     const spot = spotOn(p, q);
     const sel = st.pdfSel;
-    if (w && selects(sel) && sel.id === p.id && onSelected(w.t, sel, w.page, w.x, w.y)) {
+    if (!keyed && w && selects(sel) && sel.id === p.id && onSelected(w.t, sel, w.page, w.x, w.y)) {
       lift(p, ev, (screen) => void dragWords(store, p, sel, { x: ev.clientX, y: ev.clientY }, screen), () => store.getState().setPdfSel(null));
       return;
     }
     const box = st.pdfBox;
-    if (spot && box?.id === p.id && inBox(box, spot.page, spot.x, spot.y)) {
+    if (!keyed && spot && box?.id === p.id && inBox(box, spot.page, spot.x, spot.y)) {
       // (carried out by a drag; a click lets it go, as one on words selected does - it held the page else, every click on it in it)
       lift(p, ev, (screen) => void dragBox(store, p, box, { x: ev.clientX, y: ev.clientY }, screen), () => store.getState().setPdfBox(null));
       return;
     }
     const off = { x: p.x - q.x, y: p.y - q.y };
     const gesture = `move-${performance.now()}`;
-    // (its pages spread: a page held is moved alone, to a place of its own; its name, all of them)
+    // (its pages spread, the page pressed: a click selects it alone - its name, or between them, the whole PDF)
     const page = p.spread && !p.icon ? spreadPageAt(p, q) : null;
-    const pageSheet = page != null ? spreadSheets(p)[page] : null;
-    const pageOff = pageSheet ? { x: pageSheet.x - q.x, y: pageSheet.y - q.y } : null;
-    const readable = (camera as THREE.OrthographicCamera).zoom * pointOf(p) >= READABLE_PX_PER_PT;
-    // (selected: a drag moves the whole selection, not the view - a press held still does what it does on any PDF)
-    const selected = st.selPdfs.has(p.id);
-    // what a hold there does: take hold of it, or begin a selection; an icon is moved at once, and taken hold of held still
-    const takes = pdfHold(p, { rim: !p.icon && onRim(p, q), readable, selected }) === "take";
-    // (in a figure, its labels too, or where there are no words: a hold draws a box - in a figure, the figure's)
-    const figures = !p.icon && !takes && spot ? figuresHad(p.sha256, spot.page, invalidate) : null;
-    const fig = figures && spot ? figureAt(figures, spot.x, spot.y) : null;
-    const letter = !p.icon && !takes && !fig && w ? letterNear(w.t, w.x, w.y) : null;
-    const boxes = !p.icon && !takes && !!spot && (!!fig || letter == null);
-    let mode: "pressed" | "moving" | "selecting" | "boxing" | "panned" = p.icon ? "moving" : "pressed";
+    // (selected - it, or the page pressed alone: a drag moves the selection, not the view - a press held still takes it whole all the same)
+    const whole = st.selPdfs.has(p.id);
+    const selected = whole || (page != null && st.selPdfPage?.id === p.id && st.selPdfPage.page === page);
+    // what a hold there does: take hold of it, whole - not with the select key; an icon is moved at once, and taken hold of held still
+    const takes = !keyed && pdfHold(p, { selected: whole }) === "take";
+    let mode: "pressed" | "keyed" | "moving" | "selecting" | "boxing" | "panned" = p.icon ? "moving" : keyed ? "keyed" : "pressed";
     let boxDrawn = false;
     let selecting: { first: [WordPlace, WordPlace] } | null = null;
     let hold: number | null = null;
@@ -596,12 +673,13 @@ export default function Pdfs2D() {
       panHeld = true;
       store.getState().beginPanHold(ev.pointerId ?? null);
     };
-    if (p.icon || selected) holdPan();
-    // (held long enough: it alone selected, as any other thing on the page is - one selected already stays with the rest)
+    if (p.icon || selected || keyed) holdPan();
+    // (held long enough: it alone selected, as any other thing on the page is - one selected already stays with the rest; a page of
+    //  it selected, the whole PDF in its place)
     let heldDone = false;
     const selectAlone = () => {
       heldDone = true;
-      if (selected) return;
+      if (whole) return;
       const s = store.getState();
       s.clearSel();
       s.selectPdfs([p.id]);
@@ -612,68 +690,67 @@ export default function Pdfs2D() {
       if (store.getState().pressHold) store.getState().setPressHold(null);
     };
     if (takes) {
-      // (lit from where it is held, as it is held - the page alone, held so; taken hold of, it moves)
-      holdPdf(p.id, { x: q.x - p.x, y: q.y - p.y, start: performance.now(), ...(page != null ? { page } : {}) });
+      // (lit from where it is held, all of it, as it is held; taken hold of, it moves)
+      holdPdf(p.id, { x: q.x - p.x, y: q.y - p.y, start: performance.now() });
       hold = window.setTimeout(() => {
         hold = null;
         mode = "moving";
-        dragged.current = { id: p.id, page };
+        dragged.current = { id: p.id, page: null };
         holdPan();
         selectAlone();
         const m = motion.current.get(p.id);
         if (m?.held) holdPdf(p.id, { ...m.held, done: true });
       }, longPressMs());
-    } else if (boxes && spot) {
-      st.setPressHold({ at: q, start: performance.now() });
-      hold = window.setTimeout(() => {
-        hold = null;
-        store.getState().setPressHold(null);
-        mode = "boxing";
-        holdPan();
-        // (the page's figures, if they have come since the press)
-        const f = fig ?? figureAt(figuresHad(p.sha256, spot.page) ?? [], spot.x, spot.y);
-        if (f) store.getState().setPdfBox({ id: p.id, page: spot.page, box: f });
-      }, longPressMs());
-    } else if (w && letter != null) {
-      st.setPressHold({ at: q, start: performance.now() });
-      hold = window.setTimeout(() => {
-        hold = null;
-        store.getState().setPressHold(null);
-        mode = "selecting";
-        holdPan();
-        const [a, b] = wordAt(w.t, letter, w.x);
-        selecting = { first: [{ page: w.page, at: a }, { page: w.page, at: b }] };
-        store.getState().setPdfSel({ id: p.id, anchor: selecting.first[0], focus: selecting.first[1] });
-      }, longPressMs());
+    }
+    if (keyed) {
+      // (the compound's card let go, easing out, until the button comes up; the pointer as the drag begins kept until then)
+      choosing.current = { cursor: keyed.words ? "text" : "crosshair" };
+      hoverAt(p, q);
+      cursorAt(p, q);
     }
     const letLightGo = () => {
       const m = motion.current.get(p.id);
       if (m?.held && m.held.let == null) holdPdf(p.id, { ...m.held, let: performance.now() });
     };
     const onMove = (m: PointerEvent) => {
-      if (mode === "boxing" && spot) {
+      if (mode === "keyed" && keyed) {
+        // (moved past a click's wobble: on words, the word there selected, drawn on by letters; else a box, from there)
+        if (Math.hypot(m.clientX - ev.clientX, m.clientY - ev.clientY) < CLICK_PX) return;
+        const on = keyed.words;
+        if (on) {
+          mode = "selecting";
+          const [a, b] = wordAt(on.t, on.letter, on.x);
+          selecting = { first: [{ page: on.page, at: a }, { page: on.page, at: b }] };
+          store.getState().setPdfSel({ id: p.id, anchor: selecting.first[0], focus: selecting.first[1] });
+        } else mode = "boxing";
+      }
+      if (mode === "boxing" && keyed) {
         // (from where it was pressed to the pointer, on that page)
+        const at = keyed.spot;
         const r = toWorld(m.clientX, m.clientY);
-        const [pw, ph] = p.pages[spot.page] ?? [0, 0];
-        const x = Math.min(Math.max((r.x - (spot.sheet.x - spot.sheet.w / 2)) / pointOf(p), 0), pw);
-        const y = Math.min(Math.max((spot.sheet.y + spot.sheet.h / 2 - r.y) / pointOf(p), 0), ph);
+        const [pw, ph] = p.pages[at.page] ?? [0, 0];
+        const x = Math.min(Math.max((r.x - (at.sheet.x - at.sheet.w / 2)) / pointOf(p), 0), pw);
+        const y = Math.min(Math.max((at.sheet.y + at.sheet.h / 2 - r.y) / pointOf(p), 0), ph);
         if (!boxDrawn && Math.hypot(m.clientX - ev.clientX, m.clientY - ev.clientY) < CLICK_PX) return;
         boxDrawn = true;
-        store.getState().setPdfBox({ id: p.id, page: spot.page, box: [Math.min(spot.x, x), Math.min(spot.y, y), Math.max(spot.x, x), Math.max(spot.y, y)] });
+        store.getState().setPdfBox({ id: p.id, page: at.page, box: [Math.min(at.x, x), Math.min(at.y, y), Math.max(at.x, x), Math.max(at.y, y)] });
         return;
       }
-      if (mode === "selecting" && selecting && w) {
+      const k = keyed?.words;
+      if (mode === "selecting" && selecting && k) {
         // (by letters, beyond the word first selected)
         const r = toWorld(m.clientX, m.clientY);
-        const x = (r.x - (w.sheet.x - w.sheet.w / 2)) / pointOf(p);
-        const y = (w.sheet.y + w.sheet.h / 2 - r.y) / pointOf(p);
-        const place: WordPlace = { page: w.page, at: placeAt(w.t, x, y) };
+        const x = (r.x - (k.sheet.x - k.sheet.w / 2)) / pointOf(p);
+        const y = (k.sheet.y + k.sheet.h / 2 - r.y) / pointOf(p);
+        const place: WordPlace = { page: k.page, at: placeAt(k.t, x, y) };
         const [a, b] = selecting.first;
         const within = !placeBefore(place, a) && placeBefore(place, b);
         store.getState().setPdfSel(within ? { id: p.id, anchor: a, focus: b } : { id: p.id, anchor: placeBefore(place, a) ? b : a, focus: place });
         return;
       }
+      if (mode === "keyed") return;
       const away = Math.hypot(m.clientX - ev.clientX, m.clientY - ev.clientY);
+      // (selected - an icon past a click's wobble: the selection dragged; a page selected, it alone)
       if (selected && (mode === "pressed" || (mode === "moving" && p.icon && away >= MOV_PX)) && away >= PAN_PX) {
         // (the selection dragged from here on: its own gesture)
         window.removeEventListener("pointermove", onMove);
@@ -702,13 +779,9 @@ export default function Pdfs2D() {
         letHoldGo();
         letLightGo();
       }
-      const r = toWorld(m.clientX, m.clientY);
-      if (page != null && pageOff) store.getState().placePdfPage(p.id, page, r.x + pageOff.x, r.y + pageOff.y, gesture);
-      else {
-        dragged.current = { id: p.id, page: null };
-        last = m;
-        put(m, m);
-      }
+      dragged.current = { id: p.id, page: null };
+      last = m;
+      put(m, m);
     };
     // (moved alone: lined up with what is near as it goes, as the selection is with it alone selected - docs/PRESENTING.md, *Guides*)
     let guide: ReturnType<typeof guideMove> | null = null;
@@ -733,9 +806,26 @@ export default function Pdfs2D() {
       letHoldGo();
       letLightGo();
       if (panHeld) store.getState().endPanHold(u.pointerId);
+      if (keyed) {
+        // (the compound's card again where the pointer is, easing in; and the pointer as the key held there says)
+        choosing.current = null;
+        hoverAt(hovering.current.p, hovering.current.q);
+        cursorAt(hovering.current.p, hovering.current.q);
+      }
       // (a press held - a box drawn, words selected, the PDF taken hold of - ends in a click that lets nothing go)
       if (mode === "boxing" || mode === "selecting" || (mode === "moving" && !p.icon) || heldDone) store.getState().suppressDoubleClick(DOUBLE_CLICK_MS);
       const away = Math.hypot(u.clientX - ev.clientX, u.clientY - ev.clientY);
+      // (with the select key, let go where it was pressed: ⌘ and a click puts it in the selection or takes it out, on a Mac)
+      if (mode === "keyed" && keyedClick() === "toggle") {
+        store.getState().togglePdfSel(p.id);
+        store.getState().suppressDoubleClick(DOUBLE_CLICK_MS);
+        return;
+      }
+      // (its pages spread, a click on one: that page selected alone - on it selected, nothing; its name, or between them, the PDF)
+      if (page != null && (mode === "pressed" || mode === "keyed") && away < CLICK_PX && !heldDone) {
+        store.getState().selectPdfPage(p.id, page);
+        return;
+      }
       if (mode === "boxing") {
         // (a box drawn next to nothing: let go)
         const b = store.getState().pdfBox;
@@ -770,6 +860,7 @@ export default function Pdfs2D() {
           px={px}
           hovered={hoveredPdf === p.id}
           selected={selPdfs.has(p.id)}
+          selectedPage={selPdfPage?.id === p.id ? selPdfPage.page : null}
           notHad={notHad.has(p.sha256)}
           locked={locked.has(p.sha256)}
           motion={motion.current.get(p.id)}
@@ -782,9 +873,13 @@ export default function Pdfs2D() {
           }}
           onOut={() => {
             hoverAt(null);
+            cursorAt(null);
             if (store.getState().hoveredPdf === p.id) store.getState().setHoveredPdf(null);
           }}
-          onHover={(q) => hoverAt(p, q)}
+          onHover={(q) => {
+            hoverAt(p, q);
+            cursorAt(p, q);
+          }}
           onDown={(e) => startMove(p, e)}
           onTurn={(page) => store.getState().turnPdf(p.id, page)}
           size={size}
@@ -801,6 +896,8 @@ function PdfStack(props: {
   px: number;
   hovered: boolean;
   selected: boolean;
+  /** Its pages spread, the page selected alone: the selection's frame round it only. */
+  selectedPage: number | null;
   /** It could not be had (lib/doc/notHad): its pages crossed. */
   notHad: boolean;
   /** It is locked with a password it was not opened with (lib/doc/locked): a padlock on each page. */
@@ -903,7 +1000,6 @@ function PdfStack(props: {
       const to = drawn[i];
       return { k, s: { x: from.x + (to.x - from.x) * k, y: from.y + (to.y - from.y) * k, w: from.w + (to.w - from.w) * k, h: from.h + (to.h - from.h) * k } as Sheet };
     });
-    const heldPage = motion?.held?.page;
     // (gliding: in the order they lay in before, their numbers coming or going)
     const g = motion?.glide && now - motion.glide.start < GLIDE_MS ? motion.glide : null;
     const gt = g ? ease((now - g.start) / GLIDE_MS) : 1;
@@ -912,12 +1008,12 @@ function PdfStack(props: {
       const was = g ? g.placed.includes(i) : is;
       return is && was ? 1 : is ? gt : was ? 1 - gt : 0;
     };
-    const heldBox = heldPage != null && sheets[heldPage] ? sheets[heldPage].s : null;
     return (
       <group position={[shift.dx, shift.dy, 0]} onPointerOver={props.onOver} onPointerOut={props.onOut} onPointerDown={props.onDown} onPointerMove={(e) => props.onHover(e.point)}>
-        {/* (selected: the selection's frame round each page) */}
-        {props.selected &&
-          sheets.map(({ s }, i) => <SelectedFrame key={`f${i}`} b={{ x0: s.x - s.w / 2 - pad, x1: s.x + s.w / 2 + pad, y0: s.y - s.h / 2 - pad, y1: s.y + s.h / 2 + pad }} w={2 * pg} z={0.02 * p.pages.length + 0.22} />)}
+        {/* (selected: the selection's frame round each page - a page selected alone, round it only) */}
+        {sheets.map(({ s }, i) =>
+          props.selected || props.selectedPage === i ? <SelectedFrame key={`f${i}`} b={{ x0: s.x - s.w / 2 - pad, x1: s.x + s.w / 2 + pad, y0: s.y - s.h / 2 - pad, y1: s.y + s.h / 2 + pad }} w={2 * pg} z={0.02 * p.pages.length + 0.22} /> : null,
+        )}
         {/* (those in their rows lowest, then those put in places of their own, the last put there on top) */}
         {(g ? g.order : spreadOrder(p)).map((i, n) => {
           const { k, s } = sheets[i];
@@ -932,14 +1028,7 @@ function PdfStack(props: {
               <meshBasicMaterial color={COLORS.highlight} transparent opacity={lit} depthWrite={false} toneMapped={false} />
             </mesh>
           ))}
-        {motion?.held && (
-          <HeldLight
-            b={heldBox ? { x0: heldBox.x - heldBox.w / 2 - pad, x1: heldBox.x + heldBox.w / 2 + pad, y0: heldBox.y - heldBox.h / 2 - pad, y1: heldBox.y + heldBox.h / 2 + pad } : { x0: b.x0 - pad, x1: b.x1 + pad, y0: b.y0 - pad, y1: b.y1 + pad }}
-            at={{ x: p.x + motion.held.x, y: p.y + motion.held.y }}
-            held={motion.held}
-            now={now}
-          />
-        )}
+        {held}
         {name}
         {/* (what is wrong with it - it could not be had - said in the mark beside its pages' top right corner, its words in its tip) */}
         <NoticeAt at={[greatest(sheets.map(({ s }) => s.x + s.w / 2)), greatest(sheets.map(({ s }) => s.y + s.h / 2)), NOTICE_Z]} notes={props.notHad ? NOT_HAD_WORDS : NO_WORDS} />
@@ -1011,16 +1100,15 @@ function PdfStack(props: {
 /**
  * What moves of a PDF: a page turned (the one that went), its pages spread
  * or gathered, it made an icon or full size, its light coming or going; and
- * it taken hold of by a press held on it - where, from its middle, since
- * when, whether it has been, and when it was let go.
+ * it taken hold of by a press held on it, all of it - where, from its
+ * middle, since when, whether it has been, and when it was let go.
  */
 type Motion = {
   turned?: { page: number; start: number };
   spread?: { to: boolean; start: number };
   icon?: { to: boolean; start: number };
   lit?: { on: boolean; start: number; from: number };
-  /** Held by a page spread (`page`), that page alone. */
-  held?: { x: number; y: number; start: number; done?: boolean; let?: number; page?: number };
+  held?: { x: number; y: number; start: number; done?: boolean; let?: number };
   /** Its pages spread gliding to where they lie now, from where they were drawn: in the order they lay in, and which were in places of their own, before. */
   glide?: { from: Sheet[]; start: number; order: number[]; placed: number[] };
   /** It all gliding to where it lies now, moved by an undo or a redo: how far from there it was drawn as it began. */

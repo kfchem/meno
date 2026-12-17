@@ -67,7 +67,7 @@ import ArrowStylePanel from "./ArrowStylePanel";
 import SaveAbbreviationPanel from "./SaveAbbreviationPanel";
 import { abbreviationFromSelection } from "./chem/abbreviationFromSelection";
 import { chainFrom } from "./components/chainFrom";
-import { asCameSaid, openCentresAmong, stereoOpenSaid, structureFromMolblock, structureFromSmiles, withoutStereoOpen, type StereoOpen } from "./chem/fromSmiles";
+import { openCentresAmong, smilesSaid, structureFromMolblock, structureFromSmiles, withoutStereoOpen, type SmilesDrawn, type StereoOpen } from "./chem/fromSmiles";
 import ExportCard from "./ExportCard";
 import { pdbLeavesOut } from "../../../lib/chem/pdb";
 import { xyzLeavesOut } from "../../../lib/chem/xyzWriter";
@@ -167,8 +167,7 @@ import { chemWorker, useChem } from "../../../lib/roles/worker";
 import { useCheckingFiles, useDownloads } from "../../../lib/pyEnv";
 import { chemistryStep } from "./quickAddSmiles";
 import { useAppSettings, WINDOW_3D } from "../../../lib/settings/appSettings";
-import { STEREO_LABELS } from "../../../lib/settings/stereoLabels";
-import { stereoItemFor, type StereoItem } from "./utils/stereoShown";
+import { runStereoItem, stereoItemFor, type StereoItem } from "./utils/stereoShown";
 import { fischerCentres } from "./utils/fischer";
 import { CleanUpRefused, cleanUp, DRAWN_FLAT, failureSaid, fragmentOf, fragmentsHolding, partSelected, type CleanUpAsked } from "./chem/cleanUp";
 import { cleanUpRowsAt } from "./chem/cleanUpRows";
@@ -1205,7 +1204,7 @@ function WorkspaceContent({
             menuOpen: !!menu || document.querySelector('[role="menu"]') != null,
             presenting: !!st.presenting,
             pdfUnderPointer: st.hoveredPdf != null,
-            pdfSelected: st.hoveredPdf != null && st.selPdfs.has(st.hoveredPdf),
+            pdfSelected: st.hoveredPdf != null && (st.selPdfs.has(st.hoveredPdf) || st.selPdfPage?.id === st.hoveredPdf),
           })
         : null;
       if (talk && st.slides.length && !busy && !st.presenting) {
@@ -1911,16 +1910,9 @@ function WorkspaceContent({
               : null;
     return target ? () => setColourCard({ target, x: m.x, y: m.y, within: m.within }) : undefined;
   };
-  // R and S, E and Z shown on what was asked (utils/stereoShown) - or hidden; shown on the drawing, what labels them set up
-  // now, if it has not been
-  const showStereo = (item: StereoItem) => {
-    store.getState().setStereoShown(item.of, item.show);
-    if (!item.show || (!item.of.atoms.length && !item.of.bonds.length)) return;
-    setChemError(null);
-    chemWorker("checks").catch((e: unknown) => {
-      setChemError(`${STEREO_LABELS.failed}: ${e instanceof Error ? e.message : String(e)}`);
-    });
-  };
+  // R and S, E and Z shown on what was asked (utils/stereoShown) - or hidden: Meno's own, so nothing is set up for them and
+  // nothing said as they come (`runStereoItem`)
+  const showStereo = (item: StereoItem) => runStereoItem(store.getState(), item);
 
   // (each in a line of its own, dismissed by itself: utils/alerts)
   const alerts = canvasAlerts({
@@ -2435,11 +2427,12 @@ function WorkspaceContent({
               shapeFrom(store, press, at, kind, clientToWorld);
             }}
             onSmiles={async (smiles) => {
-              // (the plugin's drawing says what the SMILES does; the engine draws it - there, selected, as a paste is;
-              // nothing, should this Quick Add have gone while it was read: utils/quickAddSmiles)
+              // (read by Meno's own reader and drawn by its engine - there, selected, as a paste is; nothing, should this Quick Add
+              // have gone while it was read: utils/quickAddSmiles)
               const read = await structureFromSmiles(smiles, style);
-              // (and the stereo it leaves open, said as a paste of it says it - about the centres, by the atoms it put down)
-              const said = [stereoOpenSaid(read.stereoOpen), asCameSaid(read)].filter(Boolean).join(" ");
+              // (and the stereo it leaves open, said as a paste of it says it - about the centres, by the atoms it put down - and what
+              //  its marks state that the drawing does not show)
+              const said = smilesSaid(read);
               const had = new Set(store.getState().model.atoms.map((a) => a.id));
               if (putDownSmiles(store, quickAdd, withoutStereoOpen(read)) && said) sayOpen(said, read.stereoOpen, had);
             }}
@@ -2451,10 +2444,10 @@ function WorkspaceContent({
               // (a compound found by its name: its SMILES drawn as a typed one is, or its MOL block as a plugin's drawing is - but only
               //  where Meno reads it as the service's formula and charge, where the service gave those; its stereo left undefined there
               //  drawn open, and said, never given: chem/nameLookup)
-              const read = found.smiles !== undefined ? await structureFromSmiles(found.smiles, style) : await structureFromMolblock(found.molblock ?? "", style);
+              const read: SmilesDrawn = found.smiles !== undefined ? await structureFromSmiles(found.smiles, style, "ignore") : await structureFromMolblock(found.molblock ?? "", style);
               const why = notDrawnWhy(read, found, service);
               if (why) throw new Error(why);
-              const said = [stereoOpenSaid(read.stereoOpen), asCameSaid(read)].filter(Boolean).join(" ");
+              const said = smilesSaid(read);
               // (where Quick Add was opened, though it has closed since by anything but Escape - the view left where it is, a gesture
               //  or an edit under way let end first; nothing, should this workspace's tab have been closed: utils/quickAddSmiles `putDownFound`)
               if (!here.current) return;
@@ -2852,7 +2845,7 @@ function WorkspaceContent({
                 "atom" in of
                   ? drawnStructureBox(now.model, fragmentOf(now.model, of.atom), now.docStyle)
                   : selectedBox(
-                      { ...now, sel: { atoms: none, bonds: none }, sel3d: new Set([of.molecule]), selCaptions: none, selArrows: none, selPluses: none, selPictures: none, selPdfs: none, selTexts: none, selSlides: none, selShapes: none, selInks: none, captions: [], arrows: [], pluses: [] },
+                      { ...now, sel: { atoms: none, bonds: none }, sel3d: new Set([of.molecule]), selCaptions: none, selArrows: none, selPluses: none, selPictures: none, selPdfs: none, selPdfPage: null, selTexts: none, selSlides: none, selShapes: none, selInks: none, captions: [], arrows: [], pluses: [] },
                       style,
                       (cam as { zoom?: number } | null)?.zoom ?? 1,
                       cam ? eyeOf(cam)?.z : undefined,

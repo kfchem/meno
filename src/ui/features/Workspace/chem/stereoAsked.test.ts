@@ -16,7 +16,7 @@ const chem = {
   request: async (_op: string, args: { configured: unknown }) => ({ isomers: [{ configured: args.configured, smiles: "x" }], free: false }),
 } as unknown as ChemClient;
 
-type Row = [name: string, smiles: string, isomers: number, atoms: number[], bonds?: number[]];
+type Row = [name: string, smiles: string, isomers: number, atoms: number[], bonds?: number[], off?: number[]];
 
 const rows: Row[] = [
   // (one stereoisomer: the substituted carbon's two paths round the ring, or its two ethyls, are alike - no choice there)
@@ -49,7 +49,10 @@ const rows: Row[] = [
   // (a centre drawn with its configuration is kept; only the open one counts)
   ["butane-2,3-diol, C2 drawn S", "C[C@H](O)C(O)C", 2, [3]],
   ["butan-2-ol, drawn with its wedge", "C[C@H](O)CC", 1, []],
-  ["1,4-dimethylcyclohexane, one ring atom drawn", "C[C@H]1CCC(C)CC1", 2, [4]],
+  // (one ring atom drawn with its wedge, the other plain: C4's wedge taken off the drawing of a SMILES that gives both - a SMILES that
+  //  marks the first alone states nothing by it, and draws no wedge there)
+  ["1,4-dimethylcyclohexane, one ring atom drawn", "C[C@H]1CC[C@H](C)CC1", 2, [4], [], [4]],
+  ["1,4-dimethylcyclohexane, one ring atom marked", "C[C@H]1CCC(C)CC1", 2, [1, 4]],
   // (one real centre beside a carbon whose two groups are alike - the ring CH, the isopropyl CH: only the real one circled)
   ["1-cyclohexylethanol", "CC(O)C1CCCCC1", 2, [1]],
   ["2-methylpentan-3-ol", "CC(C)C(O)CC", 2, [3]],
@@ -84,8 +87,11 @@ const rows: Row[] = [
 ];
 
 describe("what is circled and counted before a structure is made in 3D", () => {
-  it.each(rows)("%s, %s: %i stereoisomers, the choice only where it changes the compound", async (_name, smiles, isomers, atoms, bonds = []) => {
-    const block = blockOf(drawnFromSmiles(smiles) as never);
+  it.each(rows)("%s, %s: %i stereoisomers, the choice only where it changes the compound", async (_name, smiles, isomers, atoms, bonds = [], off = []) => {
+    // (`off`: the atoms, by place, whose wedges are taken off the drawing, as a chemist would leave them plain)
+    const drawn = drawnFromSmiles(smiles);
+    const ids = new Set(off.map((k) => drawn.atoms[k].id));
+    const block = blockOf({ ...drawn, bonds: drawn.bonds.map((b) => (ids.has(b.a) && (b.stereo === "up" || b.stereo === "down") ? (({ stereo: _s, ...rest }) => rest)(b) : b)) } as never);
     const made = await isomersToMake(chem, block.molblock, undefined, "all");
     expect(made.count).toBe(isomers);
     expect(made.open.left.atoms).toEqual(atoms);

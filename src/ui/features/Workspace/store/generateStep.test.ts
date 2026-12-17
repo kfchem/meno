@@ -29,9 +29,8 @@ vi.mock("../../../../lib/calc/workers", async (actual) => ({
 }));
 
 /**
- * The roles' worker: a SMILES read as its own block - a carbon, the SMILES its title (one it cannot read - "X" in it -
- * refused, saying why, as Sketchkit's is); and the elements a block leaves open - a centre for each "?" in the SMILES,
- * here - only those, never its stereoisomers tried ("stereoisomers" is not asked); one with "!" in it cannot be asked.
+ * The roles' worker: the elements a block leaves open - a centre for each "?" in it - only those, never its stereoisomers tried
+ * ("stereoisomers" is not asked); one with "!" in it cannot be asked. No SMILES is asked of it: Meno reads those itself.
  */
 const asked: { op: string; args: { smiles?: string; molblock?: string } }[] = [];
 vi.mock("../../../../lib/roles/worker", async (actual) => ({
@@ -40,10 +39,6 @@ vi.mock("../../../../lib/roles/worker", async (actual) => ({
   chemWorker: async () => ({
     request: async (op: string, args: { smiles?: string; molblock?: string }) => {
       asked.push({ op, args });
-      if (op === "from_smiles") {
-        if (args.smiles!.includes("X")) throw new Error("This SMILES could not be read: X is no element.");
-        return { molblock: `block:${args.smiles}\n  Meno\n\n  1  0  0  0  0  0  0  0  0  0999 V2000\n    0.0000    0.0000    0.0000 C   0  0\nM  END\n` };
-      }
       if (op === "stereo_elements") {
         const block = (args as { molblocks: string[] }).molblocks[0];
         if (block.includes("!")) throw new Error("it could not be asked");
@@ -55,7 +50,11 @@ vi.mock("../../../../lib/roles/worker", async (actual) => ({
   }),
 }));
 
-/** A drawing of a block, as Meno's engine lays one out: here a carbon labelled with the block, and an oxygen. */
+/**
+ * A SMILES the step made, read and drawn as Meno draws one (chem/fromSmiles `smilesMadeDrawn`): here a carbon labelled with the SMILES,
+ * and an oxygen; one Meno's reader refuses - "X" in it - refused, saying why. Each SMILES so read, in turn.
+ */
+const read: string[] = [];
 vi.mock("../chem/fromSmiles", async (actual) => {
   const drawingOf = async (block: string): Promise<Model> => ({
     atoms: [{ id: 1, el: "C", x: 0, y: 0, label: block.split("\n")[0] } as never, { id: 2, el: "O", x: 1.5, y: 0 } as never],
@@ -66,7 +65,22 @@ vi.mock("../chem/fromSmiles", async (actual) => {
     ...(await actual<typeof import("../chem/fromSmiles")>()),
     drawingOf,
     madeDrawn: (a: { made: readonly string[] }) => Promise.all(a.made.map((block) => drawingOf(block))),
-    smilesMadeDrawn: (_smiles: string, read: { molblock: string }) => drawingOf(read.molblock),
+    smilesMadeDrawn: async (smiles: string) => {
+      read.push(smiles);
+      if (smiles.includes("X")) throw new Error("This SMILES could not be read: X is no element.");
+      return drawingOf(`block:${smiles}`);
+    },
+  };
+});
+// (such a drawing's block carries its label, the SMILES: what is read of it to leave open, above, looks there)
+vi.mock("../chem/make3d", async (actual) => {
+  const real = await actual<typeof import("../chem/make3d")>();
+  return {
+    ...real,
+    blockOf: (part: Model) => {
+      const label = (part.atoms[0] as { label?: string } | undefined)?.label;
+      return label?.startsWith("block:") ? { molblock: `${label}\n  Meno\n\n  1  0  0  0  0  0  0  0  0  0999 V2000\n    0.0000    0.0000    0.0000 C   0  0\nM  END\n`, atoms: part.atoms.map((a) => a.id), bonds: part.bonds.map((b) => b.id), part } : real.blockOf(part);
+    },
   };
 });
 
@@ -78,7 +92,7 @@ import { inputKey, resultOf, stateOf } from "../workflow/flow";
 import { NAMED_KEPT, NOT_READ_NAMED, notReadNamed, notReadSaid, readGenerated, seedsSaid, unreadWhy } from "../workflow/programs";
 import { pluginById } from "../../../../lib/calc/catalog";
 
-/** What Molgen's plugin gives: three SMILES as sampled - one leaving a centre open ("?" here), one Sketchkit cannot read - each with its NLL and SMILES_state; and what made them. */
+/** What Molgen's plugin gives: three SMILES as sampled - one leaving a centre open ("?" here), one Meno cannot read - each with its NLL and SMILES_state; and what made them. */
 const generated = {
   outputs: [
     { smiles: "CCO", properties: { nll: { value: 21.5, unit: "none" }, smiles_state: { value: 1, unit: "none" } } },
@@ -111,6 +125,7 @@ describe("Generate: a step that takes nothing in", () => {
   beforeEach(() => {
     run.mockReset();
     asked.length = 0;
+    read.length = 0;
     useReaders.setState({ state: { molgen: "added", sketchkit: "added" }, problem: {} });
   });
 
@@ -124,7 +139,8 @@ describe("Generate: a step that takes nothing in", () => {
     // (with ten minutes to take, not a request's two: a busy computer fails no sound run)
     expect(run).toHaveBeenCalledWith("generate", [], { count: 3, seed: 7 }, "structures", 600_000);
     // (each SMILES read exactly as the model gave it)
-    expect(asked.filter((a) => a.op === "from_smiles").map((a) => a.args.smiles)).toEqual(["CCO", "CC(O)CC?", "o1cXc"]);
+    expect(read).toEqual(["CCO", "CC(O)CC?", "o1cXc"]);
+    expect(asked.some((a) => a.op === "from_smiles")).toBe(false);
     const ran = st().steps.find((s) => s.id === step)!.ran!;
     expect(ran).toMatchObject({ ok: true, said: "3 sampled from molgen.prior, seed 7, CPU · 2 made · 1 with stereo left open · 1 not read", named: "o1cXc: X is no element" });
     // (only where stereo is left open was asked, never each stereoisomer tried in 3D)
@@ -302,6 +318,7 @@ describe("Generate: a step that takes nothing in", () => {
 describe("what a Generate could not read, and its stereo not examined", () => {
   it("counts those not read on its line, and names each - as given, with why - where the line is pointed at, the rest past the most counted; keeps one whose stereo could not be asked, saying so", async () => {
     expect(unreadWhy("This SMILES could not be read: a ring left open.")).toBe("a ring left open");
+    expect(unreadWhy("It could not be laid out.")).toBe("it could not be laid out");
     expect(unreadWhy("something else")).toBe("not read");
     const seven = Array.from({ length: 7 }, (_, i) => ({ smiles: `X${i}`, why: "X is no element" }));
     expect(notReadSaid(seven)).toBe("7 not read");

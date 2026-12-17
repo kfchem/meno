@@ -9,11 +9,27 @@
  * worker runs (a sidecar, here; anything that carries lines, in tests).
  */
 import type { OptionValues } from "../options";
-import type { SmilesRead } from "../chem/smilesWhy";
 import type { IsomerConfiguration, IsomersMade, StereoElement } from "../chem/stereoOpen";
 import type { ConfiguredAxis } from "../chem/perception/stereo/configuration";
 import type { MetalHolds } from "../chem/metalHolds";
 import { counter, isQueue, type Queue, type Watch } from "../calc/client";
+
+/** One problem the toolkit's own check finds in a SMILES it parses but cannot make sense of, as it names it (`smiles_read`). */
+export type SmilesProblem = {
+  /** As the toolkit names it: "AtomValenceException", "AtomKekulizeException", "KekulizeException" (others are passed by). */
+  kind: string;
+  /** The atom it names, by its place among the SMILES' atoms (0 the first). */
+  atom?: number;
+  /** That atom's element symbol, its charge, and its bonds - their orders and its explicit hydrogens summed, as written. */
+  symbol?: string;
+  charge?: number;
+  bonds?: number;
+  /** A ring's atoms it names, by place. */
+  atoms?: number[];
+};
+
+/** What the toolkit makes of a SMILES (`smiles_read`): whether it reads; whether it parses at all, unchecked; the problems its check finds. */
+export type SmilesFacts = { reads: boolean; parsed: boolean; problems: SmilesProblem[] };
 
 /** The requests the worker answers, and what each answers with. */
 export type ChemRequests = {
@@ -37,8 +53,8 @@ export type ChemRequests = {
   rxn_to_smiles: { args: { rxnblock: string }; result: { smiles: string } };
   /** A SMILES read: its drawing, and - from a plugin that sends it - the configuration it read, by the block's own atom and bond numbers (Meno lays its drawing out from that, not from the block's wedges). */
   from_smiles: { args: { smiles: string }; result: { molblock: string; configuration?: IsomerConfiguration } };
-  /** What the toolkit makes of a SMILES, as facts - whether it reads, whether it parses at all, the problems its own check finds (lib/chem/smilesWhy): Meno says why in words. */
-  smiles_read: { args: { smiles: string }; result: SmilesRead };
+  /** What the toolkit makes of a SMILES, as facts - whether it reads, whether it parses at all, the problems its own check finds. Kept in the contract; Meno asks it nothing now, its own reader saying why a SMILES is not read (lib/chem/smilesWhy). */
+  smiles_read: { args: { smiles: string }; result: SmilesFacts };
   /** Hydrogens, valence, aromaticity and stereo labels, per atom and bond. */
   analyse: { args: { molblock: string }; result: Analysis };
   /** What the toolkit makes of each structure drawn, its parts as MOL blocks, as facts (`StructureFacts`) for Meno's *Check structures* to decide on. */

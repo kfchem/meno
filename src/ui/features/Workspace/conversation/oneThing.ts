@@ -29,6 +29,7 @@ export function selecting(state: EditorState, chosen: Chosen, pointed: number | 
     selCaptions: chosen.selCaptions ?? none,
     selPictures: none,
     selPdfs: none,
+    selPdfPage: null,
     selTexts: none,
     selSlides: none,
     selShapes: none,

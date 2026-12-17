@@ -17,6 +17,8 @@ import { projectionsIn } from "./rings";
 // as the page reads the drawing for R and S (chem/identityOf, chem/cipMarks) and as the step to 3D reads it (chem/make3d `blockOf`, the
 // molblock read back by chem/menoIsomers `blocksRead`).
 
+/** R and S asked for on every atom, as *Show R/S* on the whole structure asks: no tool shows them by itself. */
+const asked = (m: Model): Model => ({ ...m, atoms: m.atoms.map((a) => ({ ...a, stereoShown: true as const })) });
 const PICTURES: { form: 0 | 1; flip: boolean }[] = [
   { form: FIRST_FORM, flip: false },
   { form: FIRST_FORM, flip: true },
@@ -122,10 +124,10 @@ describe("a chair's two groups exchanged: the exchanged centre reads the other c
       const oh = withGroup(m, d.ring[0], eq, "O");
       m = withGroup(oh.m, d.ring[0], ax, "C").m;
       m = withGroup(m, d.ring[1], placesOf(m, d.ring[1]).find((q) => q.kind === "equatorial")!.at, "C").m;
-      const marks = cipMarksOf(m).centres;
+      const marks = cipMarksOf(asked(m)).centres;
       const after = dropped(m, oh.id, ax);
       expect(after.exchanged).toBe(true);
-      const now = cipMarksOf(after.m).centres;
+      const now = cipMarksOf(asked(after.m)).centres;
       const other = (x: string | undefined) => (x === "R" ? "S" : x === "S" ? "R" : x);
       expect(marks.get(d.ring[0]), `form ${p.form}`).toMatch(/^[RS]$/);
       expect(now.get(d.ring[0]), `form ${p.form}`).toBe(other(marks.get(d.ring[0])));

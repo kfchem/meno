@@ -16,7 +16,7 @@ Where a wedge states its configuration only by how its bonds happen to fall - tw
 
 ## R and S, E and Z {#labels}
 
-Meno works out R and S, E and Z itself, from the drawing, with no plugin. They are hidden until you ask for them, except on a chair, a Haworth ring or a Newman projection, which shows them as each group makes a centre ([Chairs, Haworth rings and Newman projections](projections)).
+Meno works out R and S, E and Z itself, from the drawing, with no plugin. They are hidden until you ask for them, on every drawing: a chair, a Haworth ring and a Newman projection too ([Chairs, Haworth rings and Newman projections](projections)).
 
 - Right-click an atom that can be a stereocentre and choose *Show R/S*; a double bond that can be cis or trans, *Show E/Z*. Right-click a selection, or a molecule in 3D, for *Show R/S and E/Z*. The same item says *Hide* where all of it is shown. Only atoms and bonds where a configuration can be are offered it.
 - The letters are in italics. R or S stands by its atom, opposite its wedge or in the widest gap between its bonds; E or Z beside the middle of its bond. A pseudo-asymmetric centre is r or s; a chiral axis, as of an allene or a biaryl, Ra or Sa.

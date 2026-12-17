@@ -145,29 +145,26 @@ describe("where chemistry stands, one phrase for the workspace's chip and the li
 });
 
 describe("the line under the SMILES field", () => {
-  it("says where chemistry stands while it is set up - the step, how far where reported, and that a SMILES waiting is drawn when it is ready - or started", () => {
+  it("says where chemistry stands while it is set up - the step, how far where reported - or started; never that a SMILES waits for it", () => {
     const setting = { state: "setting-up" as const, plugin: "P", id: "p" };
     // (the plugin's files coming, their share reported; its environment, which reports none)
-    expect(chemistryLine(setting, 0.424, false)).toBe("Setting up chemistry: downloading P (42%).");
-    expect(chemistryLine(setting, 0.426, false)).toBe("Setting up chemistry: downloading P (43%).");
-    expect(chemistryLine(setting, 1.2, false)).toBe("Setting up chemistry: downloading P (100%).");
-    expect(chemistryLine(setting, 0.424, true)).toBe("Setting up chemistry: downloading P (42%). This is drawn when it is ready.");
-    expect(chemistryLine(setting, undefined, false)).toBe("Setting up chemistry: setting up P's environment.");
-    expect(chemistryLine(setting, undefined, true)).toBe("Setting up chemistry: setting up P's environment. This is drawn when it is ready.");
-    expect(chemistryLine({ state: "starting", plugin: "P" }, undefined, true)).toBe("Starting P. The first one takes a moment.");
-    expect(chemistryLine({ state: "starting", plugin: "P" }, undefined, false)).toBe("Starting P. The first one takes a moment.");
+    expect(chemistryLine(setting, 0.424)).toBe("Setting up chemistry: downloading P (42%).");
+    expect(chemistryLine(setting, 0.426)).toBe("Setting up chemistry: downloading P (43%).");
+    expect(chemistryLine(setting, 1.2)).toBe("Setting up chemistry: downloading P (100%).");
+    expect(chemistryLine(setting, undefined)).toBe("Setting up chemistry: setting up P's environment.");
+    expect(chemistryLine({ state: "starting", plugin: "P" }, undefined)).toBe("Starting P.");
   });
   it("says the first start's card's step while the card sets chemistry up, as the card says it: no worker started yet", () => {
     const plugin = { id: "p", name: "P", licence: "MIT", size: "1 MB" };
-    expect(chemistryLine({ state: "idle" }, undefined, true, { phase: "going", step: "list" })).toBe("Setting up chemistry: listing the plugins online. This is drawn when it is ready.");
-    expect(chemistryLine({ state: "idle" }, 0.5, false, { phase: "going", step: "files", plugin })).toBe("Setting up chemistry: downloading P (50%).");
-    expect(chemistryLine({ state: "idle" }, undefined, true, { phase: "going", step: "environment", plugin })).toBe(`${firstSetUpSaid("environment", "P")} This is drawn when it is ready.`);
-    expect(chemistryLine({ state: "idle" }, undefined, false, { phase: "failed", why: "x" })).toBeNull();
+    expect(chemistryLine({ state: "idle" }, undefined, { phase: "going", step: "list" })).toBe("Setting up chemistry: listing the plugins online.");
+    expect(chemistryLine({ state: "idle" }, 0.5, { phase: "going", step: "files", plugin })).toBe("Setting up chemistry: downloading P (50%).");
+    expect(chemistryLine({ state: "idle" }, undefined, { phase: "going", step: "environment", plugin })).toBe(`${firstSetUpSaid("environment", "P")}`);
+    expect(chemistryLine({ state: "idle" }, undefined, { phase: "failed", why: "x" })).toBeNull();
   });
   it("says nothing where chemistry is ready, not yet asked for, or failed (said as before)", () => {
-    expect(chemistryLine({ state: "ready", plugin: "P", version: "1" }, undefined, true)).toBeNull();
-    expect(chemistryLine({ state: "idle" }, undefined, false)).toBeNull();
-    expect(chemistryLine({ state: "failed", message: "x" }, undefined, true)).toBeNull();
+    expect(chemistryLine({ state: "ready", plugin: "P", version: "1" }, undefined)).toBeNull();
+    expect(chemistryLine({ state: "idle" }, undefined)).toBeNull();
+    expect(chemistryLine({ state: "failed", message: "x" }, undefined)).toBeNull();
   });
 });
 

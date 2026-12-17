@@ -19,7 +19,7 @@ Double-click empty space. A row of icons opens there, one for each thing that ca
 - *Conversation* puts down a conversation with an assistant.
 - *Calculations*, after a thin line, opens the steps of a [workflow](workflows#steps).
 
-Or just type a SMILES: the first key opens the SMILES field with it, the rest goes in after it, and Enter draws it. The first SMILES takes a moment. A label Meno's dictionary knows - DMF, THF, Et3N - is drawn from the dictionary, its name and formula shown under the field as you type. Where the text could be read two ways, each is offered there - *SMILES* and a formula for the letters read as a SMILES, or the dictionary's name and its formula: click one, or choose it with the up and down arrows, then press Enter.
+Or just type a SMILES: the first key opens the SMILES field with it, the rest goes in after it, and Enter draws it. Meno reads the SMILES itself, at once; one it cannot read is not drawn, and Meno says why under the field and selects the characters at fault, ready to be typed over. A label Meno's dictionary knows - DMF, THF, Et3N - is drawn from the dictionary, its name and formula shown under the field as you type. Where the text could be read two ways, each is offered there - *SMILES* and a formula for the letters read as a SMILES, or the dictionary's name and its formula: click one, or choose it with the up and down arrows, then press Enter.
 
 The same field opens by itself in the middle of the view when you press Space twice, quickly, while nothing else has the keys - no field with the caret, no menu open. Type a SMILES or a name there, as in the row's field, and press Enter: the structure is put in the middle of the view. Escape closes the field, and nothing is put down.
 
@@ -73,7 +73,7 @@ Double-click empty space and open *Projections*, then choose *Chair*: a cyclohex
 
 - For the view from the other side, double-click on the chair you just put down, before doing anything else, and choose *Chair* again; again, and it comes back. Each is one step to undo. Opened anywhere else, *Chair* puts down another chair there.
 
-- Double-click an atom of the chair and drag out a bond: it goes to one of the atom's two places, axial or equatorial, whichever is nearer the pointer, and says which. It cannot be left between the two. Where a group makes a stereocentre, its R or S is shown.
+- Double-click an atom of the chair and drag out a bond: it goes to one of the atom's two places, axial or equatorial, whichever is nearer the pointer, and says which. It cannot be left between the two. Where a group makes a stereocentre, right-click it and choose *Show R/S* to see its R or S.
 - Press and hold the chair to choose it whole, and right-click it for *Flip chair* - the ring flips, each group stays on its own face, and the compound is the same - and *Draw flat*, which lays the structure out flat with wedges. *Clean up this structure* keeps the chair as it is drawn and tidies the groups on it.
 - Right-click a bond of the chair's ring for a second chair fused on it: *Fuse a chair, trans*, *Fuse a chair, cis on the upper face* or *Fuse a chair, cis on the lower face*. Once the ring carries a group the two cis fusions are different compounds, so both are offered. Undo takes the new ring away.
 - A chair states the configuration of every centre in it. To leave one open, make its bond wavy.

@@ -5,23 +5,39 @@ import { firstSetUpStep, type FirstSetUpCard } from "../../../lib/plugins/firstS
 import { groupFormula, resolve, ringReading, sameFormula, type Reading } from "./chem/resolve";
 import { structureFormula, type GroupStructure } from "../../../lib/chem/ligands";
 import { failureSaid } from "../../../lib/plugins/failureSaid";
+import { SmilesNotRead } from "../../../lib/chem/smilesWhy";
 import { foundIn, listSaid, type Answer, type FoundBy } from "./chem/nameLookup";
 
-/** What came of it: drawn (null), or why not - and, where no plugin here reads it, the role the plugins online are offered for (./RoleOffer). */
-export type SmilesRead = null | { error: string; needs: RoleId | null };
+/**
+ * What came of it: drawn (null), or why not - and, where no plugin here reads it, the role the plugins online are offered for
+ * (./RoleOffer); and, where Meno's reader refused it, the characters at fault (`place`: from `at`, `length` of them, in the SMILES read).
+ */
+export type SmilesRead = null | { error: string; needs: RoleId | null; place?: { at: number; length: number } };
 
 /**
- * A SMILES read and drawn (`onSmiles`), or why not. Read again once the
- * plugin offered for it is added (./RoleOffer `done`): what was typed is
- * drawn then, not typed again.
+ * A SMILES read and drawn (`onSmiles`), or why not - where Meno's own reader refused it, its words and where (lib/chem/smilesWhy
+ * `SmilesNotRead`). Read again once the plugin offered for it is added (./RoleOffer `done`): what was typed is drawn then, not typed
+ * again.
  */
 export async function readSmiles(smiles: string, onSmiles: (smiles: string) => Promise<void>, plugin: string): Promise<SmilesRead> {
   try {
     await onSmiles(smiles);
     return null;
   } catch (err) {
-    return notDrawnSaid(err, "SMILES", plugin);
+    const said = notDrawnSaid(err, "SMILES", plugin);
+    return err instanceof SmilesNotRead ? { ...said, place: { at: err.at, length: err.length } } : said;
   }
+}
+
+/**
+ * Where in the field (`value`, as it stands now) the characters at fault in a SMILES refused lie (`place`, in `smiles`, the field's
+ * text trimmed as it was read): the field's own start and end, to be selected - none where the field holds other text by now.
+ */
+export function faultInField(value: string, smiles: string, place: { at: number; length: number }): [number, number] | null {
+  if (value.trim() !== smiles) return null;
+  const lead = value.length - value.trimStart().length;
+  const start = Math.min(lead + place.at, lead + smiles.length);
+  return [start, Math.min(start + place.length, lead + smiles.length)];
 }
 
 /**
@@ -165,14 +181,12 @@ export function chemistryStep(chem: ChemState, share: number | undefined, card?:
 }
 
 /**
- * The one line under the SMILES field: `chemistryStep` as a sentence - and, where a SMILES typed waits for it (`waiting`), that
- * it is drawn when ready; as it starts, that the first one takes a moment.
+ * The one line under the SMILES field: `chemistryStep` as a sentence. A SMILES typed meanwhile waits for none of it: Meno reads and
+ * draws it itself (chem/fromSmiles `structureFromSmiles`).
  */
-export function chemistryLine(chem: ChemState, share: number | undefined, waiting: boolean, card?: FirstSetUpCard): string | null {
+export function chemistryLine(chem: ChemState, share: number | undefined, card?: FirstSetUpCard): string | null {
   const step = chemistryStep(chem, share, card);
-  if (!step) return null;
-  if (chem.state === "starting") return `${step}. The first one takes a moment.`;
-  return `${step}.${waiting ? " This is drawn when it is ready." : ""}`;
+  return step ? `${step}.` : null;
 }
 
 /** What a reading under the SMILES field shows: its name (or "SMILES", or its label, or its formula) and its formula after it - none where the head is that formula already. A ring's size, as a molecule the dictionary has: its name - cyclooctane - and formula. */
