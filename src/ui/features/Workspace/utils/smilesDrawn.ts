@@ -22,8 +22,8 @@ import { layOut } from "../chem/layOut";
  * path Clean-up takes (`relayoutFrom`), given the SMILES's configurations
  * in place of a drawing's. Read by Meno's own reader (lib/chem/smiles): it
  * throws where the SMILES is not one it reads. Its sugars flat with wedges, as
- * the style's *Flat* draws them - the drawing a chemist starts a sugar from -
- * unless `sugars` asks for them as the workspace's first setting has them.
+ * Clean-up's *Chairs* *Flat* draws them - the drawing a chemist starts a sugar
+ * from - unless `sugars` asks for them as chairs, as Clean-up's first choice has them.
  * `typed`: as a SMILES typed, pasted or made by a step goes onto the page
  * (chem/fromSmiles `smilesDrawing`) - each atom class its atom's map number
  * ([CH3:1]: *Atom Class* numbers its atom), and a bracket atom left one or

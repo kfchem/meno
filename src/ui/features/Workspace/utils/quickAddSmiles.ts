@@ -7,7 +7,7 @@ import { drawnFoot, freeRoomFor } from "./freePlace";
 import { gestureUnderWay, wordsUnderWay } from "../store/gesture";
 import { selectedOf } from "../store/slices/selectionSlice";
 import { joinRefused, ringAtPoint, ringOnAtom, ringOnBond, type RingJoined } from "./ringBySize";
-import { drawnAfresh, drawnModel } from "../chem/cleanUp";
+import { drawnAfresh, drawnModel, PLACED } from "../chem/cleanUp";
 import type { GroupTyped } from "../quickAddSmiles";
 import type { Reading } from "../chem/resolve";
 import type { GroupStructure } from "../../../../lib/chem/ligands";
@@ -142,7 +142,7 @@ export function layRing(n: number, docStyle: EditorState["docStyle"]): Promise<M
     atoms: corners.map((p, i) => ({ id: i + 1, x: p.x, y: p.y, r: 0.9, el: "C" })),
     bonds: corners.map((_, i) => ({ id: n + i + 1, a: i + 1, b: ((i + 1) % n) + 1, order: 1, stereo: "none" })),
   };
-  const laying = drawnAfresh(plain, { kind: "new" }, { labels: "drawnOut", perspective: "kept" }, styleOf(docStyle))
+  const laying = drawnAfresh(plain, { kind: "new" }, PLACED, styleOf(docStyle))
     .then((laid) => {
       const model = drawnModel(laid);
       laidRings.set(key, model);

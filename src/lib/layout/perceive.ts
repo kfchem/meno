@@ -11,6 +11,7 @@ import { factsOf } from "../chem/perception/facts";
 import { ringsDrawnAsSugars, type RingDrawnAsSugar, type Sugars } from "../chem/perception/sugars";
 import type { Acyls } from "../chem/perception/acyls";
 import type { Residues } from "../chem/perception/residues";
+import type { Steroid } from "../chem/perception/steroids";
 import { smallestRings } from "../chem/perception/rings";
 import { linearMiddle } from "../chem/perception/stereo/runs";
 
@@ -138,6 +139,8 @@ export type Molecule = {
   acyls: Acyls;
   /** The residues of a peptide, as the core has them (`Facts.residues`): asked once, here, and carried. */
   residues: Residues;
+  /** The steroid skeletons, each atom at its locant, as the core has them (`Facts.steroids`): asked once, here, and carried. */
+  steroids: readonly Steroid[];
 };
 
 /** A ring bound face-on to a metal through all its atoms, as `Molecule.eta` has it. */
@@ -386,6 +389,7 @@ export function perceive(input: LayoutInput): Molecule {
     sugarRings: ringsDrawnAsSugars(graph, facts),
     acyls: facts.acyls,
     residues: facts.residues,
+    steroids: facts.steroids,
     tetra: new Map(
       input.atoms.flatMap((a, i): [number, Tetrahedral][] => (a.tetra ? [[i, a.tetra]] : [])),
     ),

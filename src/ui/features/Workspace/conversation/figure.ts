@@ -69,7 +69,7 @@ function sourceOf(page: WorkspaceDocument, scope: Scope, from: string): Source |
 }
 
 /** The boxes of what lies on the page where the page does not give its own (Context `boxes`): drawings, arrows and "+" signs, PDFs and pictures, words and the rest by their points. */
-function boxesIn(page: WorkspaceDocument): Box[] {
+export function boxesIn(page: WorkspaceDocument): Box[] {
   const pad = 0.5 * NOMINAL_BOND_LENGTH;
   const points = [...(page.captions ?? []), ...(page.molecules3d ?? []).map((m) => m.at), ...(page.steps ?? []), ...(page.texts ?? []).flatMap((t) => (t.at ? [t.at] : []))];
   return [
@@ -81,7 +81,7 @@ function boxesIn(page: WorkspaceDocument): Box[] {
 }
 
 const overlaps = (a: Box, b: Box) => a.x0 < b.x1 && a.x1 > b.x0 && a.y0 < b.y1 && a.y1 > b.y0;
-const within = (a: Box, b: Box) => a.x0 >= b.x0 && a.x1 <= b.x1 && a.y0 >= b.y0 && a.y1 <= b.y1;
+export const within = (a: Box, b: Box) => a.x0 >= b.x0 && a.x1 <= b.x1 && a.y0 >= b.y0 && a.y1 <= b.y1;
 
 /** A figure read moved by `dx`, `dy`: its structure and its scheme together. */
 function movedBy(read: FigureResult, dx: number, dy: number): FigureResult {
@@ -103,11 +103,17 @@ function placedIn(read: FigureResult, region: Box, frame: Box, taken: readonly B
   const there = regionOf(beside, style);
   if (!there) return null;
   if (within(there, frame)) return beside;
-  const w = there.x1 - there.x0;
-  const h = there.y1 - there.y0;
+  const best = roomIn(there.x1 - there.x0, there.y1 - there.y0, { x: (region.x0 + region.x1) / 2, y: (region.y0 + region.y1) / 2 }, frame, taken);
+  return best && movedBy(beside, best.x0 - there.x0, best.y0 - there.y0);
+}
+
+/**
+ * The clear room in `frame` for a box `w` by `h` nearest `mid`, a bond in from the frame's edge and from what lies there (`taken`) -
+ * never across the frame's edge: its bottom left; none where there is none.
+ */
+export function roomIn(w: number, h: number, mid: { x: number; y: number }, frame: Box, taken: readonly Box[]): { x0: number; y0: number } | null {
   const m = ROOM_MARGIN;
   const step = 0.5 * NOMINAL_BOND_LENGTH;
-  const mid = { x: (region.x0 + region.x1) / 2, y: (region.y0 + region.y1) / 2 };
   let best: { x0: number; y0: number; d: number } | null = null;
   for (let y0 = frame.y0 + m; y0 + h <= frame.y1 - m; y0 += step) {
     for (let x0 = frame.x0 + m; x0 + w <= frame.x1 - m; x0 += step) {
@@ -117,7 +123,7 @@ function placedIn(read: FigureResult, region: Box, frame: Box, taken: readonly B
       if (!best || d < best.d) best = { x0, y0, d };
     }
   }
-  return best && movedBy(beside, best.x0 - there.x0, best.y0 - there.y0);
+  return best && { x0: best.x0, y0: best.y0 };
 }
 
 export type FigurePlan = { model: Model; scheme?: ImportedScheme; left?: string };

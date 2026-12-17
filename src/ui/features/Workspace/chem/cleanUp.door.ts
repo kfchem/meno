@@ -17,9 +17,14 @@
 //   G4  the same structure drawn from 3D (make3d `formulaOf`, the plugin's flat drawing as its drawing): the same as P.
 //   G5  the same SMILES put by a conversation (conversation/change `planStructure`, Meno's own reading): the same as P.
 //   G6  a ring by its size (utils/quickAddSmiles `layRing`), three to eight: the same as the ring placed from its SMILES.
-// The structures: the layout bench (scripts/layout/molecules.json and heldout.json) as their SMILES give them; and again without
-// their @ marks - a structure whose stereocentres its text leaves open, as a chemist often types one - aconitine first: G1, G2, G3,
-// G5 (from 3D every centre is given). Paclitaxel has its own line, both ways. The bench's metals (organometallics.json): each drawn
+//   G7  P, then Clean up with options, Labels Drawn out: the same as P, every atom of it (lib/chem/cleanUpOptions).
+//   G8  P, then Clean up with options, Chairs Flat: no atom of a sugar unit's ring in depth; a structure with no sugar unit, the same
+//       as the key draws it (a ring system the engine draws in perspective, a cage, stays so: Chairs is about sugars).
+//   For G7 and G8 the record is asked both ways - the screen's picks (cleanUpChoices `askedOf`) and the form a conversation gives, read
+//   (`optionsRead` of its JSON) - and the two must be one record, before it is laid out once.
+// The structures: the layout bench (scripts/layout/molecules.json and heldout.json) as their SMILES give them, G1 to G8; and again
+// without their @ marks - a structure whose stereocentres its text leaves open, as a chemist often types one - aconitine first: G1, G2,
+// G3, G5 (from 3D every centre is given). Paclitaxel has its own line, both ways. The bench's metals (organometallics.json): each drawn
 // from its label as Quick Add draws one (utils/quickAddSmiles `namedDrawn`, a group drawn out - not through the door), then placed as a
 // structure through the door: G2 and G3; one the layout refuses is left as it came, as placement leaves it, and named.
 // Left out: halichondrin B - the seed's flat drawing puts two of its atoms 0.03 of a bond apart, which no placement is asked to mend.
@@ -32,13 +37,16 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it, vi } from "vitest";
+import { optionsRead, type CleanUpOptions } from "../../../../lib/chem/cleanUpOptions";
 import { styleOf } from "../../../../lib/chem/style";
+import { askedOf } from "../cleanUpChoices";
 import { planStructure } from "../conversation/change";
 import { createWorkspaceDocument, emptyWorkspaceDocument } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import type { Model } from "../store/types";
 import { layRing, namedDrawn } from "../utils/quickAddSmiles";
 import { cleanUp, CleanUpRefused, laidOut } from "./cleanUp";
+import { sugarRingAtoms } from "./cleanUpRows";
 import { nextFree } from "./engineLayout";
 import { structureFromSmiles, withoutStereoOpen } from "./fromSmiles";
 import { formulaOf } from "./make3d";
@@ -74,11 +82,11 @@ function canvas(m: Model) {
   return store;
 }
 
-/** `m` after the Clean-up key, every structure on its canvas: as it is left where the key refuses some. */
-async function keyed(m: Model): Promise<Model> {
+/** `m` after the Clean-up key - or one Clean-up asked `options` - every structure on its canvas: as it is left where it refuses some. */
+async function keyed(m: Model, options?: CleanUpOptions): Promise<Model> {
   const store = canvas(m);
   try {
-    await cleanUp(store, null, false);
+    await cleanUp(store, null, options);
   } catch (e) {
     if (!(e instanceof CleanUpRefused)) throw e;
   }
@@ -106,12 +114,25 @@ const fails: Record<string, string[]> = {};
 const counted: Record<string, number> = {};
 const lines: string[] = [];
 const asCame: string[] = [];
+const sugared: string[] = [];
 
 /** One check of one structure: counted, and, where it fails, its line. */
 function check(g: string, name: string, d: Apart | string) {
   counted[g] = (counted[g] ?? 0) + 1;
   if (typeof d === "string") (fails[g] ??= []).push(`${g} ${name}: ${d}`);
   else if (!same(d)) (fails[g] ??= []).push(`${g} ${name}: largest move ${d.move.toFixed(3)} bonds (atom ${d.worst})${d.marks.length ? `; ${d.marks.slice(0, 4).join(", ")}` : ""}`);
+}
+
+/**
+ * `P` after one Clean-up with options asked `json`, as a conversation gives it and as the screen's picks ask it - one record, else
+ * said - judged by `judge`.
+ */
+async function asked(P: Model, json: string, judge: (X: Model) => Apart | string): Promise<Apart | string> {
+  const form = optionsRead(JSON.parse(json));
+  if (!form.ok) return `refused: ${form.why}`;
+  const screen = askedOf(JSON.parse(json));
+  if (JSON.stringify(screen) !== JSON.stringify(form.options)) return `the screen asks ${JSON.stringify(screen)}, the form ${JSON.stringify(form.options)}`;
+  return judge(await keyed(P, form.options));
 }
 
 /** The checks of one bench structure, `form` its SMILES as given or without its @ marks. */
@@ -129,7 +150,17 @@ async function structure(name: string, smiles: string, form: "given" | "open") {
   check(`G3 ${form}`, label, apart(P, await laidOut(P, style)));
   const c = await conversed(smiles);
   check(`G5 ${form}`, label, typeof c === "string" ? `refused: ${c}` : apart(P, c));
-  if (form === "given") check("G4 given", label, apart(P, await from3d(smiles)));
+  if (form === "given") {
+    check("G4 given", label, apart(P, await from3d(smiles)));
+    check("G7 given", label, await asked(P, '{"labels": "drawnOut"}', (X) => (X.atoms.length === P.atoms.length ? apart(P, X) : `${X.atoms.length} atoms, placed ${P.atoms.length}`)));
+    check("G8 given", label, await asked(P, '{"chairs": "flat"}', (X) => {
+      const ring = sugarRingAtoms(X);
+      if (!ring.size) return apart(K, X);
+      sugared.push(name);
+      const deep = X.atoms.filter((a) => ring.has(a.id) && a.z != null).length;
+      return deep ? `${deep} atoms of its sugar rings in depth` : { shared: X.atoms.length, move: 0, worst: null, marks: [] };
+    }));
+  }
   if (name === "Paclitaxel") lines.push(`Paclitaxel (${form}): placed ${P.atoms.length} atoms, after the key ${K.atoms.length}; G1 largest move ${d1.move.toFixed(6)} bonds, ${d1.marks.length} marks`);
 }
 
@@ -156,6 +187,7 @@ describe("one door: a structure placed is drawn as the Clean-up key draws it", (
     const said = [
       ...Object.keys(counted).map((g) => `${g}: ${fails[g]?.length ?? 0} of ${counted[g]} differ`),
       ...lines,
+      `G8 given: ${sugared.length} with a sugar unit (${sugared.join(", ")})`,
       ...[...LEFT_OUT].map(([name, why]) => `left out: ${name} - ${why}`),
       ...asCame.map((s) => `metal left as it came, the layout refusing it: ${s}`),
       ...Object.values(fails).flat(),

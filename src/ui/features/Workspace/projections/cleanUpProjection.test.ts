@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cleanUp, CleanUpRefused } from "../chem/cleanUp";
+import { cleanUp, CleanUpRefused, DRAWN_FLAT } from "../chem/cleanUp";
 import { identityOfDrawn } from "../chem/identityOf";
 import { createWorkspaceDocument } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";
@@ -72,7 +72,7 @@ describe("Clean-up and a projection", () => {
     await cleanUp(store, null);
     expect(unsureOf(doc.getState().model).said.get(4)).toBe(`No R or S: ${BETWEEN_AXIAL_AND_EQUATORIAL}.`);
     // (laid flat: the others wedged, it left open and marked why, the compound the same)
-    await cleanUp(store, null, true);
+    await cleanUp(store, null, DRAWN_FLAT);
     const now = doc.getState().model;
     const wedgedAt = (ring: number) => now.bonds.some((x) => x.stereo && (x.a === ring + 1 || x.b === ring + 1));
     expect([0, 1, 3].map(wedgedAt)).toEqual([true, true, false]);
@@ -84,7 +84,7 @@ describe("Clean-up and a projection", () => {
   it("is laid out flat by Draw flat: no depth left, the compound the same", async () => {
     const { doc, store } = page();
     const was = identityOfDrawn(doc.getState().model).text;
-    await cleanUp(store, null, true);
+    await cleanUp(store, null, DRAWN_FLAT);
     const now = doc.getState().model;
     expect(now.atoms.every((a) => a.z == null)).toBe(true);
     expect(identityOfDrawn(now).text).toBe(was);
