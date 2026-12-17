@@ -140,8 +140,11 @@ specification writes it, except at these places, each by one rule:
     `c1cc[c]cc1`, `c1cc[n]c1`, `c1cc[o+]c1` - is refused, saying which
     atom: a radical is written with the ring's single and double bonds,
     which say where it is, and an H meant is written in the brackets. A
-    bond to a metal counts as any other, and an atom with an atom class,
-    which marks a ligand's atom that binds a metal, is not refused so. The
+    bond to a metal counts as any other; an atom class only numbers its
+    atom, so `c1ccc[c:1]c1` is refused as `c1ccc[c]c1` is. Only Meno's
+    ligand dictionary reads its own text with a class marking the atom
+    that binds a metal; it drops the class when it places the ligand, so
+    Meno never writes such an atom for a person to read back. The
     specification reads the radical as written.
 
 Everything else follows the specification.

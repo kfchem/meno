@@ -469,7 +469,12 @@ describe("a ring of lowercase atoms with bonds written in it, a boron anion, an 
     for (const [smiles, at, withH] of [["c1cc[n]c1", 4, "[nH]"], ["c1cc[c]cc1", 4, "[cH]"], ["c1cc[o+]c1", 4, "[oH+]"], ["c1c[c-]cc1", 3, "[cH-]"]] as const)
       expect(refused(smiles), smiles).toMatchObject({ at, message: expect.stringMatching(new RegExp(`a radical as written: .* write it, ${withH.replace(/[[\]+-]/g, "\\$&")}$`)) });
     // (with the H: read; an atom bound to a metal, or a ligand's binding atom marked by its class, is a bond short for the metal)
-    for (const smiles of ["c1cc[nH+]cc1", "c1cc[cH]cc1", "c1cc[nH]c1", "[K][n]1cccc1", "[c:1]1ccccc1-c1cccc[n:2]1"]) expect(refused(smiles), smiles).toBeNull();
+    for (const smiles of ["c1cc[nH+]cc1", "c1cc[cH]cc1", "c1cc[nH]c1", "[K][n]1cccc1"]) expect(refused(smiles), smiles).toBeNull();
+    // (an atom class only numbers its atom: a person's [c:1] a bond short is refused as [c] is; the ligand dictionary's own text, read with
+    //  attachmentClasses, marks by it the atom that binds a metal later, and reads)
+    expect(refused("c1ccc[c:1]c1")?.message).toBe(refused("c1ccc[c]c1")?.message?.replace("[c]", "[c:1]").replace("[cH]", "[cH:1]"));
+    expect(refused("[c:1]1ccccc1-c1cccc[n:2]1")?.code).toBe("ring-cannot-alternate");
+    expect(readSmiles("[c:1]1ccccc1-c1cccc[n:2]1", { attachmentClasses: true }).atoms[0].cls).toBe(1);
     // (nor are a ring CH anion's four neighbours with the metal it binds counted against it)
     expect(refused("[Fe][cH-]1cccc1")).toBeNull();
     // (a pyridine's [n] on a metal, its double bond in the ring and its bond to the metal lent: not a bond short, nor one over)

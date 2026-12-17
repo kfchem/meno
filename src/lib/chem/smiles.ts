@@ -82,17 +82,22 @@ export type SmilesRead = Smiles & {
  * own text read back (`overBonded`); and whether aromatic bonds with no single and double bonds as written are refused, or given them
  * as a file's are (`aromatic`: "lenient" only for a test of that step).
  */
-export type ReadOptions = { after?: AfterSpace; overBonded?: OverBondedRead; aromatic?: AromaticRead };
+/**
+ * How a SMILES is read. `attachmentClasses`: an atom class marks a ligand's atom that binds a metal later, so that atom a bond short is
+ * not a radical - for Meno's ligand dictionary's own text alone (./ligands); a person's atom class only numbers its atom, and a person's
+ * [c:1] a bond short is refused as [c] is.
+ */
+export type ReadOptions = { after?: AfterSpace; overBonded?: OverBondedRead; aromatic?: AromaticRead; attachmentClasses?: boolean };
 
 /**
  * A SMILES's atoms and bonds, read whole (OpenSMILES); throws a `SmilesError` - the first fault in the text, its code, place and why -
  * where it is not one. A text that reads like a formula, SnCl4, is told so, with a SMILES for it where one is known.
  */
-export function readSmiles(text: string, { after = "refuse", overBonded = "refuse", aromatic = "refuse" }: ReadOptions = {}): SmilesRead {
+export function readSmiles(text: string, { after = "refuse", overBonded = "refuse", aromatic = "refuse", attachmentClasses = false }: ReadOptions = {}): SmilesRead {
   try {
     const { marks, fault } = smilesText(text, after);
     const g = smilesGraph(text, marks, fault);
-    const m = smilesMeaning(text, g, overBonded, aromatic);
+    const m = smilesMeaning(text, g, overBonded, aromatic, attachmentClasses);
     return {
       atoms: m.atoms,
       bonds: m.bonds,

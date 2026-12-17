@@ -72,7 +72,7 @@ export function plainHydrogens(el: string, sum: number): number | null {
  * What `g`'s atoms and bonds mean, read from `text`; throws the first fault in the text. `overBondedRead` "read" keeps an atom with more
  * bonds than it takes as written; `aromaticRead` "lenient" gives aromatic bonds single and double bonds as a file's are given them.
  */
-export function smilesMeaning(text: string, g: Graph, overBondedRead: OverBondedRead = "refuse", aromaticRead: AromaticRead = "refuse"): Meaning {
+export function smilesMeaning(text: string, g: Graph, overBondedRead: OverBondedRead = "refuse", aromaticRead: AromaticRead = "refuse", attachmentClasses = false): Meaning {
   const { atoms, bonds } = g;
   const faults: SmilesError[] = [];
   // An unwritten bond between two aromatic atoms is aromatic only where it is in a ring of them (OpenSMILES, *Aromaticity*): one that
@@ -101,7 +101,7 @@ export function smilesMeaning(text: string, g: Graph, overBondedRead: OverBonded
     //  bonds, and asks only whether they can be given single and double bonds as written, and each atom's H)
     const k = aromaticRead === "refuse" ? kekulizedBySystem(atoms, bonds, inRing) : kekulized(atoms, bonds);
     const ring = aromaticRead === "refuse" ? systemLeft(bonds, k.left, (b) => ringBond[b]) : null;
-    const radical = aromaticRead === "refuse" ? radicalAsWritten(atoms, bonds, k.orders, ring, inRing) : null;
+    const radical = aromaticRead === "refuse" ? radicalAsWritten(atoms, bonds, k.orders, ring, inRing, attachmentClasses) : null;
     if (radical != null) faults.push(new SmilesError("ring-cannot-alternate", radicalSaid(radical, g.written[radical]), g.atomPlaces[radical], radical));
     else if (ring) faults.push(new SmilesError("ring-cannot-alternate", typedRingRefused(ring, chargedWithH(atoms, bonds)), place(ring), ring[0]));
     const outside = aromaticRead === "refuse" && "outside" in k && k.outside ? outsideRingRefused(atoms, bonds) : null;
@@ -178,11 +178,11 @@ function fourAtAromatic(atoms: readonly SmilesAtom[], bonds: readonly SmilesBond
  * The first atom in brackets of a ring of lowercase atoms that is left a bond short as written - a radical: c1cc[n+]cc1's N+ of three
  * bonds, c1cc[c]cc1's C; or, where the ring cannot alternate (`ring`), one that alternates it once it carries the H its brackets leave out
  * (c1cc[n]c1, c1cc[o+]c1). Its bond to a metal is counted as any other ([K][n]1cccc1, [Pt][n]1ccccc1 are not a bond short). Never a
- * `*`, nor an atom with an atom class, which marks a ligand's atom that binds
+ * `*`, nor, where the text is the ligand dictionary's (`attachmentClasses`), an atom with an atom class, which marks a ligand's atom that binds
  * a metal (./ligands: [c:1], a cyclometalating C, is a bond short for the metal it binds). (A question for the maintainer, built as
  * recommended and kept here alone: read each as the radical written, or refuse them alike; refused.)
  */
-function radicalAsWritten(atoms: readonly SmilesAtom[], bonds: readonly SmilesBond[], orders: readonly number[], ring: readonly number[] | null, inRing: ReadonlySet<number>): number | null {
+function radicalAsWritten(atoms: readonly SmilesAtom[], bonds: readonly SmilesBond[], orders: readonly number[], ring: readonly number[] | null, inRing: ReadonlySet<number>, attachmentClasses: boolean): number | null {
   const sum = atoms.map(() => 0);
   const neighbours = atoms.map(() => 0);
   bonds.forEach((b, k) => {
@@ -191,7 +191,7 @@ function radicalAsWritten(atoms: readonly SmilesAtom[], bonds: readonly SmilesBo
       neighbours[p]++;
     }
   });
-  const bracketed = (i: number) => inRing.has(i) && !!atoms[i].aromatic && atoms[i].hs != null && atoms[i].el !== "*" && atoms[i].cls == null;
+  const bracketed = (i: number) => inRing.has(i) && !!atoms[i].aromatic && atoms[i].hs != null && atoms[i].el !== "*" && !(attachmentClasses && atoms[i].cls != null);
   if (!ring) {
     for (const i of inRing) if (bracketed(i) && implicitHydrogens(atoms[i].el, sum[i] + atoms[i].hs!, atoms[i].charge ?? 0) > 0) return i;
     return null;

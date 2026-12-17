@@ -513,7 +513,7 @@ describe("a group's double bond, cis or trans", () => {
   });
 
   it("is kept by every group, reagent and ligand Meno has: each structure says what its SMILES says", () => {
-    const said = (smiles: string) => readSmiles(smiles).bonds.filter((b) => b.cisTrans).length;
+    const said = (smiles: string, options: { attachmentClasses?: boolean } = {}) => readSmiles(smiles, options).bonds.filter((b) => b.cisTrans).length;
     for (const a of ABBREVIATIONS) {
       const s = abbreviationStructure(a.label);
       if (s) expect(s.bonds.filter((b) => b.cisTrans).length, a.label).toBe(said(a.smiles));
@@ -521,8 +521,8 @@ describe("a group's double bond, cis or trans", () => {
     for (const r of [...REAGENTS, ...LIGANDS]) {
       if (!r.smiles) continue;
       const s = abbreviationStructure(r.label);
-      // (read with its atom classes, which mark the atoms that bind a metal: a cyclometalating [c:1] is a bond short for its metal)
-      if (s) expect(s.bonds.filter((b) => b.cisTrans).length, r.label).toBe(said(r.smiles));
+      // (read as the dictionary reads it, its atom classes marking the atoms that bind a metal: a cyclometalating [c:1] is a bond short for it)
+      if (s) expect(s.bonds.filter((b) => b.cisTrans).length, r.label).toBe(said(r.smiles, { attachmentClasses: true }));
     }
   });
 });

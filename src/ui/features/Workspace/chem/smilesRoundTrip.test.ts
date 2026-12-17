@@ -9,6 +9,7 @@ import { describe, expect, it } from "vitest";
 import { ABBREVIATIONS } from "../../../../lib/chem/abbreviations";
 import { COUNTER_IONS, LIGANDS } from "../../../../lib/chem/ligands";
 import { REAGENTS } from "../../../../lib/chem/reagents";
+import { readSmiles } from "../../../../lib/chem/smiles";
 import { measured } from "../../../../testing/timeouts";
 import { CORPUS } from "../configuration/corpus";
 import { ENUMERATION_CASES, SUBSTITUENT_CASES, SUBSTITUENT_DIFFERENTIAL } from "../workflow/testdata/enumerationCases";
@@ -18,12 +19,15 @@ import { drawnWithArrows, notReadBack, roundTrip } from "./testdata/roundTrip";
 import { drawnWritten } from "./drawnSmiles";
 
 /** The structures, by where they come from, each with the time its test was measured to take: each a SMILES the page draws. */
+// (the dictionary's ligands whose text marks a cyclometalating C by its atom class, a bond short for the metal it binds: read only as the
+//  dictionary reads its own text, with attachmentClasses; a person's [c:1] a bond short is refused, so they are no text a person draws)
+const BINDS_BY_CLASS = ["[c:1]1ccccc1-c1cccc[n:2]1", "FC(F)(F)c1ccc([n:2]c1)-c1c(F)cc(F)c[c:1]1"];
 const SETS: [string, readonly string[], number][] = [
   // (all but the two whose SMILES is left empty, drawn from a file: an axis)
   ["configuration corpus", CORPUS.flatMap((c) => (c.smiles ? [c.smiles] : [])), 700],
   ["identity cases", IDENTITY_CASES.map((c) => c.smiles), 50],
   ["enumeration cases", [...[...ENUMERATION_CASES, ...SUBSTITUENT_CASES].flatMap((c) => [c.template, ...c.products]), ...SUBSTITUENT_DIFFERENTIAL.templates, ...SUBSTITUENT_DIFFERENTIAL.groups.map((g) => g.smiles)], 150],
-  ["dictionary", [...ABBREVIATIONS.map((a) => a.smiles), ...LIGANDS.map((l) => l.smiles), ...REAGENTS.flatMap((r) => (r.smiles ? [r.smiles] : [])), ...Object.values(COUNTER_IONS).map((c) => c.smiles)], 12_000],
+  ["dictionary", [...ABBREVIATIONS.map((a) => a.smiles), ...LIGANDS.flatMap((l) => (BINDS_BY_CLASS.includes(l.smiles) ? [] : [l.smiles])), ...REAGENTS.flatMap((r) => (r.smiles ? [r.smiles] : [])), ...Object.values(COUNTER_IONS).map((c) => c.smiles)], 12_000],
 ];
 
 /**
@@ -47,6 +51,18 @@ const COMPLEXES: readonly string[] = [
 ];
 
 describe("Meno's own SMILES read back by its own reader", () => {
+  it("leaves out of the dictionary only its ligands that bind by an atom class, which read as the dictionary reads them", () => {
+    const refused = LIGANDS.filter((l) => {
+      try {
+        readSmiles(l.smiles);
+        return false;
+      } catch {
+        return true;
+      }
+    }).map((l) => l.smiles);
+    expect(refused).toEqual(BINDS_BY_CLASS);
+    for (const smiles of BINDS_BY_CLASS) expect(readSmiles(smiles, { attachmentClasses: true }).atoms.some((a) => a.cls === 1), smiles).toBe(true);
+  });
   for (const [set, list, ms] of SETS)
     it(`reads back every structure of the ${set} as drawn`, { timeout: measured(ms) }, () => {
       expect(notReadBack(list)).toEqual({ differ: [], unplaced: 0 });
