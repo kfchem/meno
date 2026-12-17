@@ -3177,11 +3177,18 @@ function WorkspaceContent({
           })()}
           numbers={(() => {
             const st = store.getState();
-            const got = numbersItemsFor(st, menu);
+            // (what the menu's own rows reach: the structures selected, the atoms selected, or the thing - utils/menuScope)
+            const reach =
+              menu.selection !== "here" || menu.parts3d
+                ? undefined
+                : menu.kind != null && menu.id != null && isScopedKind(menu.kind)
+                  ? menuScope(st, menu.kind, menu.id).menu
+                  : (pageScope(st)?.menu ?? undefined);
+            const got = numbersItemsFor({ ...st, molecules3d: st.molecules3d, model: st.fullModel }, { ...menu, ...(reach ? { reach } : {}) });
             if (!got) return undefined;
             return {
-              items: got.items.map((it) => ({ name: it.name, run: () => st.setAtomNumbers(it.of, it.show) })),
-              kinds: got.kinds.map((k) => ({ name: k.name, checked: k.checked, run: () => st.setAtomNumberKind(k.molecules, k.kind) })),
+              items: got.items.map((it) => ({ name: it.name, run: () => st.setAtomNumbers(it.of, it.show, it.drawn) })),
+              kinds: got.kinds.map((k) => ({ name: k.name, checked: k.checked, run: () => st.setAtomNumberKind(k.molecules, k.kind, k.drawn) })),
             };
           })()}
           onTurnOver={(axis) => store.getState().turnSelectionOver(axis)}

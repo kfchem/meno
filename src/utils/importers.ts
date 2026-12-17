@@ -365,6 +365,7 @@ function layoutOf(model: EditorModel) {
     y: a.y,
     el: a.el,
     ...chemistry(a),
+    ...(a.numberText ? { numberText: a.numberText } : {}),
   }));
   const bonds: LayoutBond[] = [];
   for (const b of model.bonds) {

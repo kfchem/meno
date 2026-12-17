@@ -137,15 +137,16 @@ describe("segmentMeetsBox", () => {
 });
 
 describe("what is said beside an atom, among labels and other notes", () => {
+  // (a mapped atom here shows its map number: `numberText`, as the page writes it where its structure shows *Atom map* - utils/drawnNumbers)
   const zigzag = (n: number, map = true): { atoms: Atom[]; bonds: Bond[] } => ({
-    atoms: Array.from({ length: n }, (_, i) => ({ id: i + 1, x: i * L * 0.866, y: i % 2 ? L / 2 : 0, el: i === 3 ? "O" : "C", ...(map ? { map: i + 1 } : {}) })),
+    atoms: Array.from({ length: n }, (_, i) => ({ id: i + 1, x: i * L * 0.866, y: i % 2 ? L / 2 : 0, el: i === 3 ? "O" : "C", ...(map ? { map: i + 1, numberText: { base: String(i + 1) } } : {}) })),
     bonds: Array.from({ length: n - 1 }, (_, i) => ({ a1: i, a2: i + 1, order: 1 as const })),
   });
 
   it("keeps a mapping number off a label beside it and off its neighbours' notes, long ones too", () => {
     // (each note long - a map number, inv, exact - so that two neighbours set the same way would meet)
     const { atoms: plainAtoms, bonds } = zigzag(8);
-    const atoms = plainAtoms.map((a, i) => ({ ...a, map: 10 + i, invRet: "invert" as const, exactChange: true }));
+    const atoms = plainAtoms.map((a, i) => ({ ...a, map: 10 + i, numberText: { base: String(10 + i) }, invRet: "invert" as const, exactChange: true }));
     const o = opts();
     const texts = layoutMolecule(atoms, bonds, o, 40).texts;
     const notes = texts.filter((t) => t.beside && t.atom == null);
@@ -173,7 +174,7 @@ describe("placing every note of a large mapped drawing", () => {
   //  each try a distance; tried against every one of the drawing's, the tries grow as their pairs do)
   it("takes work as its notes do: a chain nine times as long takes well under twenty-seven times as much", () => {
     const chain = (n: number) => ({
-      atoms: Array.from({ length: n }, (_, i) => ({ id: i + 1, x: i * L * 0.866, y: i % 2 ? L / 2 : 0, el: "C", map: i + 1 })) as Atom[],
+      atoms: Array.from({ length: n }, (_, i) => ({ id: i + 1, x: i * L * 0.866, y: i % 2 ? L / 2 : 0, el: "C", map: i + 1, numberText: { base: String(i + 1) } })) as Atom[],
       bonds: Array.from({ length: n - 1 }, (_, i) => ({ a1: i, a2: i + 1, order: 1 as const })) as Bond[],
     });
     const o = opts();
@@ -198,7 +199,7 @@ describe("the notes of a crowded drawing, as every bond and label looked at once
           x: x * L * 0.9 + (y % 2) * L * 0.45,
           y: y * L * 0.8,
           el: r < 0.2 ? "O" : r < 0.3 ? "N" : "C",
-          ...(r < 0.7 ? { map: i + 1 } : {}),
+          ...(r < 0.7 ? { map: i + 1, numberText: { base: String(i + 1) } } : {}),
           ...(r > 0.9 ? { charge: 1 } : {}),
           ...(r > 0.45 && r < 0.55 ? { stereoGroup: { kind: "and" as const, n: 1 } } : {}),
         });
@@ -264,7 +265,7 @@ describe("what is said beside an atom, off every line drawn", () => {
       [h, L], [2 * h, L / 2], [2 * h, -L / 2], [h, -L],
       [-h, L], [-2 * h, L / 2], [-2 * h, -L / 2], [-h, -L],
     ];
-    const atoms: Atom[] = p.map(([x, y], i) => ({ id: i + 1, x, y, el: "C", map: i + 1 }));
+    const atoms: Atom[] = p.map(([x, y], i) => ({ id: i + 1, x, y, el: "C", map: i + 1, numberText: { base: String(i + 1) } }));
     const bond = (a1: number, a2: number, order: 1 | 2): Bond => ({ a1, a2, order });
     const bonds: Bond[] = [
       bond(0, 1, 2),
