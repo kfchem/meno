@@ -28,6 +28,7 @@ import { styleOf } from "../../../../lib/chem/style";
 import { selectedOf } from "./slices/selectionSlice";
 import { besidesBoxes, selectedBox } from "../utils/extent";
 import { partTaken } from "../utils/partTaken";
+import { selecting } from "../conversation/oneThing";
 import { selectionCount } from "../utils/menuScope";
 
 const SHA = "a".repeat(64);
@@ -501,6 +502,14 @@ describe("a page of a PDF spread, selected alone", () => {
     state().selectPdfPage(1, 0);
     expect(partTaken(state())?.part.pdfs?.map((p) => p.id)).toEqual([1]);
     expect(selectionCount(state())).toBe("1 PDF");
+  });
+
+  it("is let go where the page's own selection is set aside for what a conversation looks at: its PDF not taken", () => {
+    const { state } = spread();
+    state().selectPdfPage(1, 0);
+    const looked = selecting(state(), {});
+    expect(looked.selPdfPage).toBeNull();
+    expect(partTaken(looked)).toBeNull();
   });
 });
 
