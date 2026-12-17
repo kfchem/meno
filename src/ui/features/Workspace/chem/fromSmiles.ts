@@ -78,11 +78,15 @@ export async function smilesDrawing(text: string, style?: DrawingStyle, after: A
   const said = <M extends Model>(m: M): M & { unshown?: string[] } => (unshown.length ? { ...m, unshown } : m);
   let own: Model;
   try {
-    own = drawnFromSmiles(smiles);
+    own = drawnFromSmiles(smiles, "flat", true);
   } catch (e) {
     return said(await asItCame(smiles, style, e));
   }
-  return said(await ownSmilesPlaced(smiles, own, style));
+  const placed = await ownPlaced(smiles, own, style);
+  // (a drawing that leaves out what the text gives - a sulfinate's S, whose configuration the engine does not yet draw - is not laid
+  //  out: drawn as it came where the plugin is at hand, as Meno's engine failing is, else refused - never put down short of it unsaid)
+  if (placed.lost) return said(await asItCame(smiles, style, new Error(`the drawing could not be laid out keeping its stereochemistry: ${JSON.stringify(placed.lost)}`)));
+  return said(placed.model);
 }
 
 /**
@@ -238,6 +242,14 @@ export async function drawingOf(molblock: string, style?: DrawingStyle, given?: 
  * (conversation/change `planStructure`).
  */
 export async function ownSmilesPlaced(smiles: string, read: Model, style?: DrawingStyle): Promise<Model> {
+  return (await ownPlaced(smiles, read, style)).model;
+}
+
+/**
+ * `ownSmilesPlaced`'s drawing, with what of the text's given - a centre with a lone pair, an axis, an odd cumulene - the drawing it keeps
+ * leaves unshown where the door refuses it (`notShownOf`): none where it was laid out, or where the drawing kept shows all the text gives.
+ */
+async function ownPlaced(smiles: string, read: Model, style?: DrawingStyle): Promise<{ model: Model; lost: NotShown | null }> {
   const text = readSmiles(smiles);
   const runs = text.axes?.length || text.cumulated?.length ? { axes: text.axes ?? [], cumulated: text.cumulated ?? [] } : undefined;
   const open = openDoubleBonds(smilesInput(smiles));
@@ -248,13 +260,21 @@ export async function ownSmilesPlaced(smiles: string, read: Model, style?: Drawi
   const given = givenOf(runs, undefined, lonePairCentresOf(text, new Set()));
   // (each marked metal's donors set round it with the pairs its mark states, for the door to keep: the engine lays donors out its own way)
   const turned = pairsDrawn(read, byIds);
+  let lost: NotShown | null = null;
   const laid = await laidOut(turned, style, given, open.straight.length || open.either.length ? open : undefined, true, arranged).catch((e: unknown) => {
     // (kept as Meno's engine first drew it, its marked metals' donors so set where that puts no atom on another - and, as any drawing
     //  kept so, a metal nobody gave the arrangement of marked so)
     console.warn("the structure is drawn as Meno's reader laid it out", e);
-    return arrangementsMarked(apart(turned) ? turned : read, arranged);
+    const kept = arrangementsMarked(apart(turned) ? turned : read, arranged);
+    lost = given ? shortOf(notShownOf(kept, given)) : null;
+    return kept;
   });
-  return marksKept(laid, byIds);
+  return { model: marksKept(laid, byIds), lost };
+}
+
+/** What a drawing leaves unshown (`notShownOf`), where it leaves anything: none where it shows all. */
+function shortOf(lost: NotShown | null): NotShown | null {
+  return lost && (lost.centres[0] || lost.doubles[0] || lost.axes[0]) ? lost : null;
 }
 
 /** A metal's mark's pairs across, by atom id: which of its donors the mark states are across from each other. */

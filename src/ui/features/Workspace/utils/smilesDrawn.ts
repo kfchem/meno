@@ -18,8 +18,14 @@ import { relayoutFrom } from "../chem/engineLayout";
  * throws where the SMILES is not one it reads. Its sugars flat with wedges, as
  * the style's *Flat* draws them - the drawing a chemist starts a sugar from -
  * unless `sugars` asks for them as the workspace's first setting has them.
+ * `typed`: as a SMILES typed, pasted or made by a step goes onto the page
+ * (chem/fromSmiles `smilesDrawing`) - each atom class its atom's map number
+ * ([CH3:1]: *Atom Class* numbers its atom), and a bracket atom left one or
+ * two short of the H's the page counts there a radical, one unpaired
+ * electron a doublet ([O] of TEMPO, [CH3]), two a triplet ([CH2]), as a
+ * MOL file's RAD gives them; more, none ([C]).
  */
-export function drawnFromSmiles(smiles: string, sugars: "flat" | "chairs" = "flat"): Model {
+export function drawnFromSmiles(smiles: string, sugars: "flat" | "chairs" = "flat", typed = false): Model {
   const s = readSmiles(smiles);
   const input = smilesInput(smiles);
   // (the H's the page counts on each atom of the drawing, as it counts them on any drawing - the core's one count over its bonds, a P's
@@ -33,8 +39,14 @@ export function drawnFromSmiles(smiles: string, sugars: "flat" | "chairs" = "fla
     const { hs } = s.atoms[i];
     return hs == null || hs === counts.hs[i] ? {} : { valence: Math.round(counts.sum[i]) + hs };
   };
+  const asTyped = (i: number) => {
+    if (!typed) return {};
+    const { hs, cls } = s.atoms[i];
+    const short = hs == null ? 0 : counts.hs[i] - hs;
+    return { ...(cls ? { map: cls } : {}), ...(short === 1 ? { radical: "doublet" as const } : short === 2 ? { radical: "triplet" as const } : {}) };
+  };
   const model: Model = {
-    atoms: s.atoms.map((a, i) => ({ id: i + 1, el: a.el, x: 0, y: 0, r: 0.9, ...(a.charge ? { charge: a.charge } : {}), ...(a.isotope ? { isotope: a.isotope } : {}), ...written(i) })) as Model["atoms"],
+    atoms: s.atoms.map((a, i) => ({ id: i + 1, el: a.el, x: 0, y: 0, r: 0.9, ...(a.charge ? { charge: a.charge } : {}), ...(a.isotope ? { isotope: a.isotope } : {}), ...written(i), ...asTyped(i) })) as Model["atoms"],
     bonds: input.bonds.map((b, k) => ({ id: 1000 + k, a: b.a + 1, b: b.b + 1, order: b.order as 1 | 2 | 3 })),
   };
   // (and which donors of a metal its mark puts across - for the engine to lay a chelated metal out so, where it can: lib/layout/ringSystem)

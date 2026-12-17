@@ -48,7 +48,7 @@ built* below.
 | **A promise asked for** (a list row chosen) | the result's key | the reader that gave the promise, sent the output again (`askFor`, `lib/calc/asks.ts`) | a grid, drawn as a surface |
 | **`.meno`** (Open, drop) | the extension | `readWorkspace` (every version up to 4, older ones converted as they are read: *Files saved by earlier builds*); its results checked as a reader's answers are | the workspace, in a tab of its own - dropped too. Dropped from the Finder, or pasted from the Finder or Explorer, it is opened by its path, as from the system, and Save writes it back (`open_workspaces_from`, `src-tauri/src/clipboard.rs`); one already open in a tab, by where it is saved - its one true path, however the path it came by was written (*One file, one tab*) - brings that tab forward rather than a second one (`tabHolding`, `lib/doc/savers.ts`); a drop on Windows is read by what it holds, the webview naming no path, and Save asks where |
 | **`.meno` from the system** (double-clicked, dropped on Meno's icon) | the extension (`src-tauri/src/opened.rs`) | as Open (`openPaths`, `App.tsx`) | a tab of its own, as Open opens a `.meno` |
-| **SMILES** typed or pasted | the panel; text that looks like SMILES | Meno's own reader (`lib/chem/smiles.ts`), laid out by Meno's engine through the one door (`chem/fromSmiles.ts` `structureFromSmiles`); no plugin asked. Only where the engine cannot lay it out and the plugin that reads SMILES is at hand already is it drawn as that plugin draws it; with none, "It could not be laid out." | added to the page (one Meno's reader refuses is not: its words are said, and in Quick Add's field the characters at fault are selected) - and, where it leaves stereocentres or double bonds without a configuration, said where a paste says what it left out: "1 stereocentre not specified", "2 stereocentres and 1 double bond not specified", "1 axis not specified" - a run of cumulated double bonds one element, an allene's axis or a butatriene's cis or trans (`stereoOpenSaid`, by Meno's candidates read from the molfile itself - chem/openStereo, the one definition a step refusing a structure for open stereo uses; nothing said where it cannot be read or has not answered within 3 s). With the pointer on that notice, the stereocentres it counts are ringed on the canvas, the rings easing in and out. Drawn as it is, nothing chosen for it; a word made into a structure from Meno's own dictionary is not looked at |
+| **SMILES** typed or pasted | the panel; text that looks like SMILES | Meno's own reader (`lib/chem/smiles.ts`), laid out by Meno's engine through the one door (`chem/fromSmiles.ts` `structureFromSmiles`); no plugin asked; its atom classes kept as map numbers and an atom written short of its H's a radical (item 13 below). Only where the engine cannot lay it out, or the drawing kept would leave out what the text gives, and the plugin that reads SMILES is at hand already is it drawn as that plugin draws it; with none, "It could not be laid out." | added to the page (one Meno's reader refuses is not: its words are said, and in Quick Add's field the characters at fault are selected) - and, where it leaves stereocentres or double bonds without a configuration, said where a paste says what it left out: "1 stereocentre not specified", "2 stereocentres and 1 double bond not specified", "1 axis not specified" - a run of cumulated double bonds one element, an allene's axis or a butatriene's cis or trans (`stereoOpenSaid`, by Meno's candidates read from the molfile itself - chem/openStereo, the one definition a step refusing a structure for open stereo uses; nothing said where it cannot be read or has not answered within 3 s). With the pointer on that notice, the stereocentres it counts are ringed on the canvas, the rings easing in and out. Drawn as it is, nothing chosen for it; a word made into a structure from Meno's own dictionary is not looked at |
 
 ### Structure formats
 
@@ -547,12 +547,20 @@ Each point is resolved by the plan below (see *Every point resolved*).
       and rewrite. What it reads is drawn by Meno's engine, with the
       reader's own bond orders and H (`utils/smilesDrawn.ts`
       `drawnFromSmiles`), and placed through the one door
-      (`chem/fromSmiles.ts` `ownSmilesPlaced`). The plugin that reads
-      SMILES draws one only where Meno's engine cannot lay it out and
-      that plugin is at hand already, said "Drawn as it came"; nothing
-      is set up or asked for it, and with none "It could not be laid
-      out." stands where the drawing would be. It reads OpenSMILES
-      whole:
+      (`chem/fromSmiles.ts` `ownSmilesPlaced`). One typed, pasted or
+      made by a step keeps each atom class as its atom's map number
+      (`[CH3:1]`), and a bracket atom one or two short of the H's the
+      page counts there is a radical - one unpaired electron a doublet
+      (TEMPO's `[O]`, `[CH3]`), two a triplet (`[CH2]`), as a MOL file's
+      RAD gives them; more, none (`[C]`). The plugin that reads SMILES
+      draws one only where Meno's engine cannot lay it out - or where
+      the drawing it would keep, the door refusing it, leaves out what
+      the text gives, as a sulfinate ester's S, whose configuration the
+      engine does not yet draw - and that plugin is at hand already,
+      said "Drawn as it came"; nothing is set up or asked for it, and
+      with none "It could not be laid out." stands where the drawing
+      would be: never a drawing short of its text, unsaid. It reads
+      OpenSMILES whole:
       - the organic subset, each atom's H by the specification's rule;
         atoms in brackets with isotope, H, charge (-15 to +15) and class;
         `*`;

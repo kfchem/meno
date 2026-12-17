@@ -15,16 +15,20 @@ vi.mock("../../../../lib/roles/worker", () => ({
   chemAtHand: (role: string) => chemAtHand(role),
   chemWorker: async () => ({ request: (op: string, args: { smiles: string }) => request(op, args) }),
 }));
-const laidOut = vi.fn(async (...a: unknown[]) => a[0]);
-vi.mock("./cleanUp", () => ({ laidOut: (...a: unknown[]) => laidOut(...a) }));
+const door = { refuses: false };
+const laidOut = vi.fn(async (...a: unknown[]) => {
+  if (door.refuses) throw new Error("the structure could not be laid out keeping its stereochemistry");
+  return a[0];
+});
+vi.mock("./cleanUp", async (original) => ({ ...((await original()) as object), laidOut: (...a: unknown[]) => laidOut(...a) }));
 const engine = { fails: false };
 vi.mock("../utils/smilesDrawn", async (original) => {
   const real = (await original()) as typeof import("../utils/smilesDrawn");
   return {
     ...real,
-    drawnFromSmiles: (smiles: string) => {
+    drawnFromSmiles: (...a: Parameters<typeof real.drawnFromSmiles>) => {
       if (engine.fails) throw new Error("the engine could not lay it out");
-      return real.drawnFromSmiles(smiles);
+      return real.drawnFromSmiles(...a);
     },
   };
 });
@@ -33,6 +37,7 @@ beforeEach(() => {
   plugin.atHand = false;
   plugin.draws = true;
   engine.fails = false;
+  door.refuses = false;
   request.mockClear();
   chemAtHand.mockClear();
   laidOut.mockClear();
@@ -79,6 +84,21 @@ describe("a structure from its SMILES, read by Meno itself", () => {
     expect(drawn.atoms.map((a) => a.el)).toEqual(["C", "C", "O"]);
   });
 
+  it("numbers each atom with its atom class, and marks an atom left short of its H's a radical: one unpaired electron a doublet, two a triplet", async () => {
+    const { structureFromSmiles } = await import("./fromSmiles");
+    expect((await structureFromSmiles("[CH3:1][CH2:2][OH:3]")).atoms.map((a) => a.map)).toEqual([1, 2, 3]);
+    const tempo = await structureFromSmiles("CC1(C)CCCC(C)(C)N1[O]");
+    expect(tempo.atoms.flatMap((a) => (a.radical ? [[a.el, a.radical]] : []))).toEqual([["O", "doublet"]]);
+    expect((await structureFromSmiles("[CH2]")).atoms[0].radical).toBe("triplet");
+    // (more than two short, none: a MOL file's RAD says no more; and an atom whose H's are all written, or a cation's, is none)
+    expect((await structureFromSmiles("[C]")).atoms[0].radical).toBeUndefined();
+    expect((await structureFromSmiles("[CH4:0]")).atoms[0]).not.toHaveProperty("map");
+    expect((await structureFromSmiles("C[CH2+]")).atoms.some((a) => a.radical)).toBe(false);
+    // (nor one written with more H's than the page counts: SH4's S, its valence kept)
+    expect((await structureFromSmiles("[SH4]")).atoms[0]).toMatchObject({ el: "S", valence: 4 });
+    expect((await structureFromSmiles("[SH4]")).atoms[0].radical).toBeUndefined();
+  });
+
   it("says in a sentence each what its marks state that the drawing does not show", async () => {
     const { structureFromSmiles } = await import("./fromSmiles");
     expect((await structureFromSmiles("S[As@TB1](F)(Cl)(Br)N")).unshown).toEqual(["Its 2nd atom, [As@TB1], is marked with the arrangement of a trigonal bipyramid, which the drawing does not show."]);
@@ -105,6 +125,25 @@ describe("a SMILES Meno reads but its engine cannot lay out", () => {
     expect(laidOut.mock.lastCall?.[1]).toBe(WILEY);
     plugin.draws = false;
     await expect(structureFromSmiles("CCO")).rejects.toThrow(NOT_LAID_OUT);
+  });
+
+  it("is not laid out where the drawing its engine keeps, the door refusing it, leaves out what the text gives: asked of the plugin where it is at hand, else refused", async () => {
+    const { structureFromSmiles, NOT_LAID_OUT } = await import("./fromSmiles");
+    door.refuses = true;
+    // (a sulfinate's S, its configuration given with its lone pair: the engine does not yet draw it, so its drawing kept would not show it)
+    const SULFINATE = "CO[S@](=O)c1ccc(C)cc1";
+    await expect(structureFromSmiles(SULFINATE)).rejects.toThrow(NOT_LAID_OUT);
+    expect(chemAtHand.mock.calls).toEqual([["smiles"]]);
+    plugin.atHand = true;
+    await structureFromSmiles(SULFINATE);
+    expect(request.mock.calls).toEqual([["from_smiles", { smiles: SULFINATE }]]);
+    // (a drawing kept that shows all the text gives is put down as Meno's engine drew it: the plugin not asked - a centre with a lone
+    //  pair the engine draws, a sulfoxide's S, and a drawing given nothing beside its wedges)
+    request.mockClear();
+    const sulfoxide = await structureFromSmiles("C[S@@](=O)c1ccccc1");
+    expect(sulfoxide.bonds.some((b) => b.stereo === "up" || b.stereo === "down")).toBe(true);
+    expect((await structureFromSmiles("C[C@H](N)O")).atoms.map((a) => a.el)).toEqual(["C", "C", "N", "O"]);
+    expect(request).not.toHaveBeenCalled();
   });
 
   it("is never asked of the plugin where Meno's engine lays it out", async () => {

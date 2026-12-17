@@ -4439,7 +4439,9 @@ lipids each have their own way of being drawn, which it should know.
      bonds lie in the page.
    - A SMILES is read by Meno's own reader (`lib/chem/smiles.ts`), whose
      atoms, bonds, orders, H and marks the engine is given as they are read
-     (`utils/smilesDrawn.ts`); only where the engine cannot lay it out is it
+     (`utils/smilesDrawn.ts`), its atom classes as map numbers and an atom
+     written short of its H's a radical; only where the engine cannot lay it
+     out, or the drawing kept would leave out what the text gives, is it
      drawn as the plugin that reads SMILES draws it, and that only where the
      plugin is at hand already (FILE-IO.md, item 13 of *What is unclear
      today*).

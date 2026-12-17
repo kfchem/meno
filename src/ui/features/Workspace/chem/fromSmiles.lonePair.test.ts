@@ -5,7 +5,8 @@ import { readStereo } from "../../../../lib/layout/drawn";
 import { drawnFromSmiles } from "../utils/smilesDrawn";
 import { drawingOf } from "./drawing";
 import { identity } from "../../../../lib/chem/identity";
-import { identityInputOf } from "./identityOf";
+import { identityInputOf, identityOfDrawn, labelsDrawnOut } from "./identityOf";
+import { smilesInput } from "../../../../lib/layout/smilesInput";
 
 /**
  * An N-aryl oxaziridine's N, pasted as a SMILES, through `structureFromSmiles` itself - what a paste and Quick Add call - read by Meno's
@@ -149,5 +150,20 @@ describe("an N-aryl oxaziridine's N, pasted as a SMILES", () => {
         ids.push(id);
       }
       expect(new Set(ids).size).toBe(4);
+    });
+});
+
+describe("a sulfinate ester's S, pasted as a SMILES, no plugin at hand", () => {
+  /**
+   * Methyl p-toluenesulfinate, each hand: its S's configuration is given with its lone pair. Meno's engine does not yet draw that S's
+   * configuration (configuration/corpus: "known"), and the door then refuses the drawing; the drawing it would keep is never put down
+   * short of what the text gives - it is drawn with its S's configuration, read back as the text, or refused, "It could not be laid
+   * out.", the plugin not being at hand.
+   */
+  for (const s of ["CO[S@](=O)c1ccc(C)cc1", "CO[S@@](=O)c1ccc(C)cc1"])
+    it(`${s} is drawn with its S's configuration, or not at all`, async () => {
+      const { NOT_LAID_OUT } = await import("./fromSmiles");
+      const drawn = await paste(s).catch((e: unknown) => (e instanceof Error && e.message === NOT_LAID_OUT ? null : Promise.reject(e)));
+      if (drawn) expect(identityOfDrawn(labelsDrawnOut(drawn)).text).toBe(identity(smilesInput(s)).text);
     });
 });
