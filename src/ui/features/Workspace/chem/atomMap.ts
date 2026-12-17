@@ -449,14 +449,17 @@ export function numberingWords(own: readonly number[] | null): string | null {
 const listed = (ns: readonly number[]) => (ns.length === 1 ? `${ns[0]}` : `${ns.slice(0, -1).join(", ")} and ${ns[ns.length - 1]}`);
 
 /**
- * What a map that brings a scheme back to a structure numbered already says, where its pairs set atoms of it against other numbers
- * (chem/schemeNumbers `closing`): "Back at the start: 4 and 6 have changed places", or past six atoms "Back at the start: 14 atoms under
- * other numbers". None where every atom comes back under its own number. Nothing is drawn for it.
+ * What a map that brings a scheme back to a structure numbered already says, where its pairs set heavy atoms of it against other numbers
+ * (chem/schemeNumbers `closing`). Where it closes a ring (`ring`), on the ring's start: "Back at the start: 4 and 6 have changed places",
+ * or past six atoms "Back at the start: 14 atoms under other numbers". Where it reaches a structure another route numbered: "Reached by
+ * another route: 4 and 6 have changed places", past six alike. None where every heavy atom comes back under its own number - a change
+ * among hydrogens alone is not said. Nothing is drawn for it.
  */
-export function closingSaid(closing: readonly number[]): string | null {
+export function closingSaid(closing: readonly number[], ring: boolean): string | null {
   if (!closing.length) return null;
-  if (closing.length > 6) return `Back at the start: ${closing.length} atoms under other numbers`;
-  return `Back at the start: ${listed(closing)} ${closing.length === 1 ? "has" : "have"} changed places`;
+  const at = ring ? "Back at the start" : "Reached by another route";
+  if (closing.length > 6) return `${at}: ${closing.length} atoms under other numbers`;
+  return `${at}: ${listed(closing)} ${closing.length === 1 ? "has" : "have"} changed places`;
 }
 
 /**

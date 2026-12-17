@@ -3333,7 +3333,7 @@ function WorkspaceContent({
                     ...(numbering ? { numbering } : {}),
                     onExport: () => void files.exportReaction3d({ arrow: a.id }),
                     ...(a.atomMap ? { unpaired: unpairedSaid(a.atomMap, sideWords) ?? undefined } : {}),
-                    ...(scheme && closingSaid(scheme.closing) ? { closing: closingSaid(scheme.closing)! } : {}),
+                    ...(scheme && closingSaid(scheme.closing, scheme.ring) ? { closing: closingSaid(scheme.closing, scheme.ring)! } : {}),
                     ...(scheme && notNumberedSaid(scheme.notNumbered, sideWords) ? { notNumbered: notNumberedSaid(scheme.notNumbered, sideWords)! } : {}),
                   },
                 };
@@ -3382,7 +3382,7 @@ function WorkspaceContent({
             //  it: the step that closes a ring is seldom the first map of the structure right-clicked)
             const said = (words: (n: NonNullable<typeof scheme>) => string | null) =>
               maps.map((m) => schemeOfMap(schemes, { structureMap: m.id })).map((n) => (n ? words(n) : null)).find((w) => w != null) ?? null;
-            const closing = said((n) => closingSaid(n.closing));
+            const closing = said((n) => closingSaid(n.closing, n.ring));
             const notNumbered = said((n) => notNumberedSaid(n.notNumbered, sideWords));
             // (a drawn reaction selected whole, the structure right-clicked one of it: mapped as its arrow maps it, the reactants
             //  together onto the products together - chem/atomMap `reactionSelected`)

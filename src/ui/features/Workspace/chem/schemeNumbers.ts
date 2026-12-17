@@ -25,9 +25,13 @@
  * - **A partial map** numbers the atoms it pairs; its Before's other atoms
  *   are counted, as they stand, so that a number is the same in every map of
  *   one Before.
- * - **A ring closing**: a map both of whose sides are numbered already keeps
- *   them; the numbers on its After that its pairs set against others are
- *   said (`closing`), nothing else.
+ * - **Back at a structure numbered already**: a map both of whose sides are
+ *   numbered already keeps them; the numbers of the heavy atoms on its After
+ *   that its pairs set against others are said (`closing`), nothing else -
+ *   a change among hydrogens alone is not said. Whether the map closes a
+ *   ring - maps lead from its After round to its Before (`ring`) - or reaches
+ *   a structure another route numbered decides the words (chem/atomMap
+ *   `closingSaid`).
  */
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import type { Molecule } from "../../../../lib/chem/molecule";
@@ -49,8 +53,13 @@ export type MapNumbers = {
    * but where a ring closes, there each atom given the number of the atom it is made from.
    */
   file: { before: number[]; after: number[] };
-  /** The numbers on After that the map's pairs set against another number - where the scheme comes back to a structure numbered already: ascending. */
+  /**
+   * The numbers of After's heavy atoms that the map's pairs set against another number - where the scheme comes back to a structure
+   * numbered already: ascending. Hydrogens are not among them: a change among them alone is not said.
+   */
   closing: number[];
+  /** Whether the map closes a ring: maps lead from its After round to its Before. Where it comes back to a structure numbered already, that is the ring's start; else another route reached it. */
+  ring: boolean;
   /** The elements of each side's atoms that the map pairs but that have no number: hydrogens not tied to another map's copy of their structure. */
   notNumbered: { before: string[]; after: string[] };
   /** Its scheme, by its place in `schemes`. */
@@ -223,18 +232,48 @@ function schemesOf(given: readonly SchemeMap[]): number[][] {
   return [...out.values()].sort((p, q) => p[0] - q[0]);
 }
 
-/**
- * A scheme's maps in the order they are numbered: each next a map whose reactants no map left to walk makes - of several, the first in
- * the page's reading order; where none is (a ring), the first in that order whose reactants were met already, else one that shares a
- * structure with those walked, else the first.
- */
-function walked(given: readonly SchemeMap[], scheme: readonly number[]): number[] {
+/** A scheme's maps as steps: each map's drawn atoms on either side, and the maps that make its reactants - those it comes after. */
+function stepsOf(given: readonly SchemeMap[], scheme: readonly number[]) {
   const ids = (side: Side) => new Set(side.drawnFrom.filter((id): id is number => id != null));
   const reactants = new Map(scheme.map((k) => [k, ids(given[k].map.reactant)]));
   const products = new Map(scheme.map((k) => [k, ids(given[k].map.product)]));
   const makers = new Map<number, number[]>();
   for (const k of scheme) for (const id of products.get(k)!) makers.set(id, [...(makers.get(id) ?? []), k]);
   const after = new Map(scheme.map((k) => [k, new Set([...reactants.get(k)!].flatMap((id) => makers.get(id) ?? []).filter((l) => l !== k))]));
+  return { reactants, products, after };
+}
+
+/**
+ * A scheme's maps that close a ring: those from whose After maps lead round to their own Before - each found again going back from it
+ * through the maps that make its reactants. A map that reaches a structure by another route (A -> B -> D beside A -> D) is in none.
+ */
+function ringsOf(given: readonly SchemeMap[], scheme: readonly number[]): Set<number> {
+  const { after } = stepsOf(given, scheme);
+  const out = new Set<number>();
+  for (const k of scheme) {
+    const seen = new Set<number>();
+    const left = [...after.get(k)!];
+    while (left.length) {
+      const l = left.pop()!;
+      if (l === k) {
+        out.add(k);
+        break;
+      }
+      if (seen.has(l)) continue;
+      seen.add(l);
+      left.push(...after.get(l)!);
+    }
+  }
+  return out;
+}
+
+/**
+ * A scheme's maps in the order they are numbered: each next a map whose reactants no map left to walk makes - of several, the first in
+ * the page's reading order; where none is (a ring), the first in that order whose reactants were met already, else one that shares a
+ * structure with those walked, else the first.
+ */
+function walked(given: readonly SchemeMap[], scheme: readonly number[]): number[] {
+  const { reactants, products, after } = stepsOf(given, scheme);
   const rank = new Map(inReadingOrder(scheme, (k) => given[k].at, ROW).map((k, i) => [k, i]));
   const first = (ks: number[]) => (ks.length ? ks.reduce((p, q) => (rank.get(q)! < rank.get(p)! ? q : p)) : null);
   const taken = new Set<number>();
@@ -260,13 +299,17 @@ function walked(given: readonly SchemeMap[], scheme: readonly number[]): number[
  * it is, their arrows meaning a reaction (chem/atomMap `mapShows`) - shown or hidden, each with where it stands on the page.
  */
 export function schemeNumbers(given: readonly SchemeMap[]): Schemes {
-  const maps: MapNumbers[] = given.map(() => ({ before: [], after: [], file: { before: [], after: [] }, closing: [], notNumbered: { before: [], after: [] }, scheme: 0 }));
+  const maps: MapNumbers[] = given.map(() => ({ before: [], after: [], file: { before: [], after: [] }, closing: [], ring: false, notNumbered: { before: [], after: [] }, scheme: 0 }));
   const schemes: Schemes["schemes"] = [];
   for (const scheme of schemesOf(given)) {
     const at = schemes.length;
     const walk = walked(given, scheme);
     const { own } = numbered(given, walk, maps);
-    for (const k of scheme) maps[k].scheme = at;
+    const rings = ringsOf(given, scheme);
+    for (const k of scheme) {
+      maps[k].scheme = at;
+      maps[k].ring = rings.has(k);
+    }
     schemes.push({ maps: walk, own });
   }
   return { maps, schemes };
@@ -385,7 +428,8 @@ function numbered(given: readonly SchemeMap[], walk: readonly number[], out: Map
     o.file.after = p.map((_, j) => (pairs(map, mapping[j] ?? -1, j) ? o.file.before[mapping[j]] : 0));
     const closing = new Set<number>();
     mapping.forEach((i, j) => {
-      if (pairs(map, i, j) && of(p[j]) && of(r[i]) && of(p[j]) !== of(r[i])) closing.add(of(p[j]));
+      // (a heavy atom only: hydrogens are not drawn, and a change among them alone is not said)
+      if (pairs(map, i, j) && map.product.atoms[j].el !== "H" && of(p[j]) && of(r[i]) && of(p[j]) !== of(r[i])) closing.add(of(p[j]));
     });
     o.closing = [...closing].sort((x, y) => x - y);
     o.notNumbered = {

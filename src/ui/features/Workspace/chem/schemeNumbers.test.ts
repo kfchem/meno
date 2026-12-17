@@ -128,6 +128,8 @@ describe("one numbering along a scheme", () => {
     // (the ether and HI: the O-methyl iodomethane's C, HI's I its I and its H the enol's O-H - acetone's Hm0)
     expect(byName(s.products, second.after)).toEqual({ ...byName(s.acetone, first.before), Ci: 5, I: 6, Hm0: 7, Hi0: 13, Hi1: 14, Hi2: 15 });
     expect(second.closing).toEqual([]);
+    // (a chain: no map closes a ring)
+    expect(out.maps.map((m) => m.ring)).toEqual([false, false]);
     expect(second.notNumbered).toEqual({ before: [], after: [] });
     eachOnce(out);
     // (the second step alone numbers itself: the enol's hydrogens as its copy holds them, the O-H 10 - not acetone's 7)
@@ -209,7 +211,9 @@ describe("one numbering along a scheme", () => {
       expect(n(back).after).toEqual([1, 2, 3]);
       expect(n(there).closing).toEqual([]);
       expect(n(back).closing).toEqual([2, 3]);
-      expect(closingSaid(n(back).closing)).toBe("Back at the start: 2 and 3 have changed places");
+      // (X -> Y -> X: both maps on the ring)
+      expect([n(there).ring, n(back).ring]).toEqual([true, true]);
+      expect(closingSaid(n(back).closing, n(back).ring)).toBe("Back at the start: 2 and 3 have changed places");
       expect(n(back).file).toEqual({ before: [1, 2, 3], after: [1, 3, 2] });
     }
     // (the ring started where the page is read first: the closing step there)
@@ -219,12 +223,63 @@ describe("one numbering along a scheme", () => {
     expect(lower.maps[1].closing).toEqual([]);
   });
 
-  it("says a closing past six atoms by how many, one or a few by their numbers", () => {
-    expect(closingSaid([])).toBeNull();
-    expect(closingSaid([4])).toBe("Back at the start: 4 has changed places");
-    expect(closingSaid([4, 6])).toBe("Back at the start: 4 and 6 have changed places");
-    expect(closingSaid([1, 2, 3, 4, 5, 6])).toBe("Back at the start: 1, 2, 3, 4, 5 and 6 have changed places");
-    expect(closingSaid(Array.from({ length: 14 }, (_, i) => i + 1))).toBe("Back at the start: 14 atoms under other numbers");
+  it("says a closing past six atoms by how many, one or a few by their numbers - on a ring's start, or on a structure reached by another route", () => {
+    expect(closingSaid([], true)).toBeNull();
+    expect(closingSaid([], false)).toBeNull();
+    expect(closingSaid([4], true)).toBe("Back at the start: 4 has changed places");
+    expect(closingSaid([4, 6], true)).toBe("Back at the start: 4 and 6 have changed places");
+    expect(closingSaid([1, 2, 3, 4, 5, 6], true)).toBe("Back at the start: 1, 2, 3, 4, 5 and 6 have changed places");
+    expect(closingSaid(Array.from({ length: 14 }, (_, i) => i + 1), true)).toBe("Back at the start: 14 atoms under other numbers");
+    expect(closingSaid([4], false)).toBe("Reached by another route: 4 has changed places");
+    expect(closingSaid([4, 6], false)).toBe("Reached by another route: 4 and 6 have changed places");
+    expect(closingSaid(Array.from({ length: 14 }, (_, i) => i + 1), false)).toBe("Reached by another route: 14 atoms under other numbers");
+  });
+
+  it("a structure reached by another route - two routes joined, no ring - keeps both sides' numbers, and its step says so in its own words", () => {
+    const X = drawn({ C1: 1, C2: 2, C3: 3 });
+    const Y = drawn({ C1: 11, C2: 12, C3: 13 });
+    const Z = drawn({ C1: 21, C2: 22, C3: 23 });
+    // (X -> Y -> Z, and X -> Z straight: its Z's C2 made from X's C3, its C3 from X's C2)
+    const xy = mapOf(X, Y);
+    const yz = mapOf(Y, Z);
+    const xz = mapOf(X, Z, { C2: "C3", C3: "C2" });
+    // (X -> Z read last, a row below: it reaches Z, numbered already by way of Y; read first, a row above: Y -> Z reaches the Z it numbered)
+    for (const [y, last] of [[-4, xz], [4, yz]] as const) {
+      const given = [at(xy, 0), at(yz, 10), at(xz, 5, y)];
+      const out = schemeNumbers(given);
+      const n = (m: ArrowAtomMap) => out.maps[given.findIndex((g) => g.map === m)];
+      expect(out.schemes).toHaveLength(1);
+      expect(n(xy).before).toEqual([1, 2, 3]);
+      expect(n(last).closing).toEqual([2, 3]);
+      for (const m of [xy, yz, xz]) {
+        expect(n(m).ring).toBe(false);
+        if (m !== last) expect(n(m).closing).toEqual([]);
+      }
+      expect(closingSaid(n(last).closing, n(last).ring)).toBe("Reached by another route: 2 and 3 have changed places");
+      eachOnce(out);
+    }
+  });
+
+  it("a change among hydrogens alone is not said: back at acetone with two of a methyl's hydrogens swapped says nothing; with two carbons swapped as well, only the carbons", () => {
+    const s = methylEther();
+    // (the enol back to acetone - the same two drawings, the same molecules in 3D: a ring of two steps)
+    const back = (from: Record<string, string>) => {
+      const map = mapOf(s.enol, s.acetone, from);
+      const out = schemeNumbers([at(s.first, 0), at(map, 0, -4)]);
+      expect(out.schemes[0].maps).toEqual([0, 1]);
+      // (no iodomethane here: the hydrogens 5 on)
+      expect(byName(s.acetone, out.maps[0].before)).toEqual({ C1: 1, C2: 2, C3: 3, O: 4, Hm0: 5, Hm1: 6, Hm2: 7, Hn0: 8, Hn1: 9, Hn2: 10 });
+      expect(out.maps[1].ring).toBe(true);
+      return out.maps[1];
+    };
+    // (C3's hydrogens 8 and 9 made each from the other: a change among hydrogens alone)
+    const hydrogens = back({ Hn0: "Hn1", Hn1: "Hn0" });
+    expect(hydrogens.closing).toEqual([]);
+    expect(closingSaid(hydrogens.closing, hydrogens.ring)).toBeNull();
+    // (C1 and C3 too: 1 and 3 said, never 8 and 9)
+    const carbons = back({ Hn0: "Hn1", Hn1: "Hn0", C1: "C3", C3: "C1" });
+    expect(carbons.closing).toEqual([1, 3]);
+    expect(closingSaid(carbons.closing, carbons.ring)).toBe("Back at the start: 1 and 3 have changed places");
   });
 
   it("two drawings of one compound: two schemes, each from 1, until a map made between them joins them", () => {
@@ -260,6 +315,7 @@ describe("one numbering along a scheme", () => {
       expect(m.before).toEqual([1, 2, 3]);
       expect(m.after).toEqual([1, 2, 3]);
       expect(m.closing).toEqual([]);
+      expect(m.ring).toBe(true);
     }
   });
 
