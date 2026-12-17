@@ -185,6 +185,22 @@ describe("a structure placed is drawn as the Clean-up key draws it", () => {
     }
   }, 600000);
 
+  it("nucleosides, a nucleotide and a dinucleotide among them: placed, the key gives the drawing placed; turned end for end, the key gives it back", async () => {
+    const more: Record<string, string> = {
+      Guanosine: "C1=NC2=C(N1[C@H]3[C@@H]([C@@H]([C@H](O3)CO)O)O)N=C(NC2=O)N",
+      Uridine: "C1=CN(C(=O)NC1=O)[C@H]2[C@@H]([C@@H]([C@H](O2)CO)O)O",
+      Thymidine: "CC1=CN(C(=O)NC1=O)[C@H]2C[C@@H]([C@H](O2)CO)O",
+      "Cyclic AMP": "C1[C@@H]2[C@H]([C@H]([C@@H](O2)N3C=NC4=C(N=CN=C43)N)O)OP(=O)(O1)O",
+    };
+    for (const name of ["Adenosine", "Adenosine triphosphate", "Deoxycytidine", "NAD+", "D-Ribose", ...Object.keys(more)]) {
+      const P = await placed(more[name] ?? smilesOf(name));
+      const after = apart(P, await keyed(P));
+      expect(same(after), `${name}: ${JSON.stringify(after)}`).toBe(true);
+      const back = apart(P, await keyed(turned(P, Math.PI)));
+      expect(same(back), `${name} turned: ${JSON.stringify(back)}`).toBe(true);
+    }
+  }, 600000);
+
   it("a ring by its size is the ring placed from its SMILES, three to eight", async () => {
     for (let n = 3; n <= 8; n++) {
       const ring = await layRing(n, createWorkspaceDocument().getState().style);

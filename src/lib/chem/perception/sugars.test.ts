@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { fromSmiles } from "../../layout/testdata/fromSmiles";
 import { shuffled } from "../../layout/testdata/shuffled";
 import { factsOf } from "./facts";
-import { ringsDrawnAsSugars } from "./sugars";
+import { dinucleotidesOf, nucleosidesOf, ringsDrawnAsSugars } from "./sugars";
 import type { ChemGraph } from "./graph";
 
 // The sugar unit, the chain, its reducing end and C1 (`Facts.sugars`): known answers worked out by hand from the definition (./sugars),
@@ -195,5 +195,103 @@ describe("the rings drawn as a sugar's ring", () => {
 
   it("a lactone's ring is not: a double bond at one of its atoms", () => {
     expect(drawn(SMILES.gluconolactone)).toEqual([]);
+  });
+});
+
+describe("the nucleosides and the dinucleotides", () => {
+  // `nucleosidesOf`, `dinucleotidesOf`: a ring drawn as a sugar's of five atoms whose acetal carbon carries an N in a ring that shares no
+  // atom with it, and two of them whose phosphates share one atom between their P. Known answers worked out by hand, the atoms by their
+  // place in the SMILES.
+  const read = (smiles: string) => {
+    const g = fromSmiles(smiles);
+    const f = factsOf(g);
+    const nucleosides = nucleosidesOf(g, f);
+    return { nucleosides, dinucleotides: dinucleotidesOf(f, nucleosides) };
+  };
+  const NUCLEOSIDES = {
+    adenosine: SMILES.adenosine,
+    deoxycytidine: "C1[C@@H]([C@H](O[C@H]1N2C=CC(=NC2=O)N)CO)O",
+    atp: "C1=NC(=C2C(=N1)N(C=N2)[C@H]3[C@@H]([C@@H]([C@H](O3)COP(=O)(O)OP(=O)(O)OP(=O)(O)O)O)O)N",
+    cyclicAmp: "C1[C@@H]2[C@H]([C@H]([C@@H](O2)N3C=NC4=C(N=CN=C43)N)O)OP(=O)(O1)O",
+    nad: "C1=CC(=C[N+](=C1)[C@H]2[C@@H]([C@@H]([C@H](O2)COP(=O)([O-])OP(=O)(O)OC[C@@H]3[C@H]([C@H]([C@@H](O3)N4C=NC5=C(N=CN=C54)N)O)O)O)O)C(=O)N",
+    diadenosineMonophosphate: "Nc1ncnc2c1ncn2[C@@H]1O[C@H](COP(=O)(O)OC[C@H]2O[C@@H](n3cnc4c(N)ncnc43)[C@H](O)[C@@H]2O)[C@@H](O)[C@H]1O",
+    methylAdenosine: "C[C@]1(CO)O[C@@H](n2cnc3c(N)ncnc32)[C@H](O)[C@@H]1O",
+    anhydrouridine: "O=c1ccn2c(n1)O[C@@H]1[C@H](O)[C@@H](CO)O[C@H]12",
+  } as const;
+
+  it("adenosine: C1' its N9's carbon, the ring from C1' away from the ring O, C5' an OH's carbon with no phosphate", () => {
+    // (atoms: 0-8 the purine, 6 N9; 9 C1', 10 C2', 11 C3', 12 C4', 13 O4', 14 C5', 15 O5', 16 O3', 17 O2', 18 N6)
+    expect(read(NUCLEOSIDES.adenosine)).toEqual({ nucleosides: [{ atoms: [9, 10, 11, 12, 13], o: 13, c1: 9, c4: 12, c5: 14, base: 6, o5: -1, p: -1 }], dinucleotides: [] });
+  });
+
+  it("deoxycytidine, written from C2': the same ring order, C1' its N1's carbon", () => {
+    // (atoms: 0 C2', 1 C3', 2 C4', 3 O4', 4 C1', 5 N1, 6-12 the rest of the base, 13 C5', 14 O5', 15 O3')
+    expect(read(NUCLEOSIDES.deoxycytidine).nucleosides).toEqual([{ atoms: [4, 0, 1, 2, 3], o: 3, c1: 4, c4: 2, c5: 13, base: 5, o5: -1, p: -1 }]);
+  });
+
+  it("ATP: O5' and the first P of its triphosphate", () => {
+    // (atoms as adenosine's to 14 C5'; 15 O5', 16 P alpha, 17-27 the rest of the triphosphate)
+    expect(read(NUCLEOSIDES.atp)).toEqual({ nucleosides: [{ atoms: [9, 10, 11, 12, 13], o: 13, c1: 9, c4: 12, c5: 14, base: 6, o5: 15, p: 16 }], dinucleotides: [] });
+  });
+
+  it("cyclic AMP: a nucleoside whose O5' is on the ring of its cyclic phosphate - no phosphate taken as a nucleotide's", () => {
+    // (atoms: 0 C5', 1 C4', 2 C3', 3 C2', 4 C1', 5 O4', 6 N9, ..., 18 P, 20 O5')
+    expect(read(NUCLEOSIDES.cyclicAmp).nucleosides).toEqual([{ atoms: [4, 3, 2, 1, 5], o: 5, c1: 4, c4: 1, c5: 0, base: 6, o5: -1, p: -1 }]);
+  });
+
+  it("NAD+: two nucleosides, a dinucleotide by the O between their P", () => {
+    // (atoms: 4 N1 of the nicotinamide, 6 C1', 9 C4', 10 O4', 11 C5', 12 O5', 13 P, 16 the O between, 17 P, 20 O5'', 21 C5'', 22 C4'',
+    // 25 C1'', 26 O4'', 27 N9 of the adenine)
+    expect(read(NUCLEOSIDES.nad)).toEqual({
+      nucleosides: [
+        { atoms: [6, 7, 8, 9, 10], o: 10, c1: 6, c4: 9, c5: 11, base: 4, o5: 12, p: 13 },
+        { atoms: [25, 24, 23, 22, 26], o: 26, c1: 25, c4: 22, c5: 21, base: 27, o5: 20, p: 17 },
+      ],
+      dinucleotides: [{ one: 0, other: 1, bridge: 16 }],
+    });
+  });
+
+  it("two nucleosides on one P are two nucleotides and no dinucleotide", () => {
+    const { nucleosides, dinucleotides } = read(NUCLEOSIDES.diadenosineMonophosphate);
+    expect(nucleosides.map((s) => s.p)).toEqual([15, 15]);
+    expect(dinucleotides).toEqual([]);
+  });
+
+  it("a C4' with two carbons on it has no C5'", () => {
+    // (atoms: 0 the methyl, 1 C4', 2 its CH2OH carbon, 4 O4', 5 C1', 6 N9)
+    expect(read(NUCLEOSIDES.methylAdenosine).nucleosides).toEqual([{ atoms: [5, 16, 18, 1, 4], o: 4, c1: 5, c4: 1, c5: -1, base: 6, o5: -1, p: -1 }]);
+  });
+
+  it("an anhydronucleoside: its base's N in the base's ring as well as in a ring fused to the furanose", () => {
+    // 2,2'-anhydrouridine (atoms: 4 N1, 8 C2', 9 C3', 11 C4', 12 C5', 14 O4', 15 C1')
+    expect(read(NUCLEOSIDES.anhydrouridine).nucleosides).toEqual([{ atoms: [15, 8, 9, 11, 14], o: 14, c1: 15, c4: 11, c5: 12, base: 4, o5: -1, p: -1 }]);
+  });
+
+  it.each([
+    ["D-ribose, a free sugar", "C([C@@H]1[C@H]([C@H]([C@@H](O1)O)O)O)O"],
+    ["a methyl riboside, an O-glycoside", "CO[C@@H]1O[C@H](CO)[C@@H](O)[C@H]1O"],
+    ["a ribosylamine, its N on no ring", "N[C@@H]1O[C@H](CO)[C@@H](O)[C@H]1O"],
+    ["pseudouridine, a C-glycoside", "OC[C@H]1O[C@@H](C2=CNC(=O)NC2=O)[C@H](O)[C@@H]1O"],
+    ["a glucopyranosyl adenine, a ring of six", "OC[C@H]1O[C@@H](n2cnc3c(N)ncnc32)[C@H](O)[C@@H](O)[C@@H]1O"],
+    ["a furanose's carbamate, its N only on the ring fused to it", "OC[C@H]1O[C@@H]2N(C)C(=O)O[C@@H]2[C@@H]1O"],
+    ["sucrose", SMILES.sucrose],
+  ])("%s is none", (_, smiles) => {
+    expect(read(smiles).nucleosides).toEqual([]);
+  });
+
+  it.each(Object.keys(NUCLEOSIDES) as (keyof typeof NUCLEOSIDES)[])("%s gives the same answers in thirty orders", (name) => {
+    const described = (seed: number) => {
+      const g0 = fromSmiles(NUCLEOSIDES[name]);
+      const marked = { ...g0, atoms: g0.atoms.map((a, i) => ({ ...a, place: i })) };
+      const g = seed ? shuffled(marked, seed) : marked;
+      const place = (i: number) => (i < 0 ? -1 : (g.atoms[i] as unknown as { place: number }).place);
+      const f = factsOf(g);
+      const nucleosides = nucleosidesOf(g, f);
+      const own = nucleosides.map((s) => [...s.atoms, s.c1, s.c4, s.c5, s.base, s.o5, s.p].map(place).join(","));
+      const pairs = dinucleotidesOf(f, nucleosides).map((d) => [own[d.one], own[d.other]].sort().concat(String(place(d.bridge))).join(" "));
+      return { nucleosides: own.sort(), pairs: pairs.sort() };
+    };
+    const own = described(0);
+    for (let k = 1; k <= 30; k++) expect(described(k * 7919)).toEqual(own);
   });
 });

@@ -43,6 +43,8 @@ export type Frame = {
   root?: number;
   /** For a root system that lies on the lattice no way round: its atom set straight up before the turn (`framesFor`). */
   ref?: number;
+  /** The ring whose middle that atom is set straight up from - a nucleoside's furanose, its ring O at the apex (`apexFrames`) - where not the system's. */
+  about?: readonly number[];
 };
 
 export const FRAMES: Frame[] = [false, true].flatMap((mirrored) =>
@@ -175,7 +177,8 @@ export function grow(
     // the atom the frame names points straight up, not wherever its ring's
     // first atom was put: the frames are turned from there)
     const ref = frame.ref ?? -1;
-    const base = ref >= 0 ? Math.PI / 2 - angleOf(sub(L.get(ref)!, c)) : 0;
+    const from = frame.about ? centroid(frame.about.map((a) => L.get(a)!)) : c;
+    const base = ref >= 0 ? Math.PI / 2 - angleOf(sub(L.get(ref)!, from)) : 0;
     // a cage drawn in perspective stays upright, as it was drawn
     const set = upright.has(root) ? (p: Point) => p : (p: Point) => setFrame(rotate(p, base));
     transforms.set(root, (p) => set(sub(p, c)));
