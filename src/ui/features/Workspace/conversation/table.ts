@@ -41,6 +41,7 @@ import {
 } from "./marks";
 import { makeDelete, makeMove, makeTurn, NAMES_MOST, OVER, planDelete, planMove, planTurn, type DeletePlan, type MovePlan, type TurnPlan } from "./deleteMoveTurn";
 import { makeRewrite, planRewriteOffThread, REWRITE_EXAMPLE, type RewritePlan } from "./rewrite";
+import { GROUP_KINDS, GROW_EXAMPLE, makeGrow, planGrow, type GrowPlan } from "./grow";
 import { CLEAN_UP_EXAMPLE, CLEAN_UP_FIELDS, CLEAN_UP_OPTIONS_SAID, makeCleanUp, planCleanUp, type CleanUpPlan } from "./cleanUp";
 import { make3dPut, MADE3D_EXAMPLE, MAKING_3D, ONE_EXAMPLE, plan3d, type Made3DPlan } from "./made3d";
 import { FIGURE_EXAMPLE, figureWorking, makeFigure, planFigure, REGION_EXAMPLE, type FigurePlan } from "./figure";
@@ -643,6 +644,22 @@ export const TABLE: readonly Entry[] = [
     plan: (c, args) => planNumber(c.page(), c.scope(), args),
     make: (c, p) => makeNumber(c.page, c.calls, c.scope(), p),
     said: SAID["change number"],
+  }),
+  changing<GrowPlan>({
+    tool: "change",
+    command: "grow",
+    right: "propose",
+    takes: object({ command: one("grow"), id: NAME, group: text(200, `What grows, as the person types it in the Space-twice field: ${GROUP_KINDS}`) }, ["command", "id", "group"]),
+    does: [
+      '"grow": a group or a ring added at one place, as the person\'s Space-twice field adds what is typed in it there, {"command": "grow", "id": "atom:12", "group": "Ph"} -',
+      'on an atom, joined to it by a new single bond where there is room, drawn out as its atoms and bonds, a ring\'s size a cycloalkyl;',
+      'on a bond, only a ring, fused on it - the bond one of its sides - on the side the bonds at its ends crowd less. Benzene on an atom is "Ph".',
+      "Gives the structure as it is now, its mapped SMILES, and the new atoms' names.",
+    ].join(" "),
+    example: GROW_EXAMPLE,
+    plan: (c, args) => planGrow(c.page(), c.scope(), args),
+    make: (c, p) => makeGrow(c.page, c.calls, c.scope(), p),
+    said: SAID["change grow"],
   }),
 ];
 

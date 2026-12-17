@@ -403,6 +403,31 @@ describe("how a drawing sits", () => {
     expect(layoutMetrics({ x, y, edges }).chainTilt).toBeCloseTo(0, 6);
   });
 
+  it("reads a peptide's N end on its level main chain as its left end, not as an NH2 to hang; an amino acid's alone still hangs", () => {
+    // Ala-Ala laid as a level zigzag from its N end, its first alpha carbon low: N0 Ca1(C2) C3(=O4) N5 Ca6(C7) C8(=O9) O10, each bond
+    // 30 degrees above or below level in turn, the methyls and the C=O's on their atoms' bisectors
+    const [h, d] = [Math.sqrt(3) / 2, 0.5];
+    const alaAla = {
+      x: [0, h, h, 2 * h, 2 * h, 3 * h, 4 * h, 4 * h, 5 * h, 5 * h, 6 * h],
+      y: [d, 0, -1, d, d + 1, 0, d, d + 1, 0, -1, d],
+      edges: [[0, 1], [1, 2], [1, 3], [3, 4], [3, 5], [5, 6], [6, 7], [6, 8], [8, 9], [8, 10]] as [number, number][],
+      orders: [1, 1, 1, 2, 1, 1, 1, 1, 2, 1],
+      elements: ["N", "C", "C", "C", "O", "N", "C", "C", "C", "O", "O"],
+      hydrogens: [2, 1, 3, 0, 0, 1, 1, 3, 0, 0, 1],
+    };
+    expect(layoutMetrics(alaAla).readingOrder).toBe(0);
+    // (alanine alone, its NH2 laid so, level to the left of its alpha carbon: half a fault, as ever - it hangs below)
+    const alanine = {
+      x: [0, h, h, 2 * h, 2 * h, 3 * h],
+      y: [d, 0, -1, d, d + 1, 0],
+      edges: [[0, 1], [1, 2], [1, 3], [3, 4], [3, 5]] as [number, number][],
+      orders: [1, 1, 1, 2, 1],
+      elements: ["N", "C", "C", "C", "O", "O"],
+      hydrogens: [2, 1, 3, 0, 0, 1],
+    };
+    expect(layoutMetrics(alanine).readingOrder).toBe(0.5);
+  });
+
   it("reads an acid at the end of a chain on the right, and leaves one on a ring alone", () => {
     // a zigzag with a carboxylic acid on its left end, its C=O up
     const z = zigzag(6);
