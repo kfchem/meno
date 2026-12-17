@@ -223,6 +223,14 @@ export function changesCounted(was: Page, now: Page, shown?: Shown3D): string {
     ...some((now.steps ?? []).filter((s) => stepsWas.has(s.id) && JSON.stringify(stepsWas.get(s.id)!.options) !== JSON.stringify(s.options)).length, "step's options", "steps' options"),
     ...some(reshaped, "3D structure's shape", "3D structures' shapes"),
   ];
+  // (rows a set there was gained - a structure, a molecule or a picture it did not hold; a structure it held, though its atoms changed,
+  //  is none - said with the set, as a set added is said)
+  const grown = kept(was.sets, now.sets).map(([p, q]) => {
+    const held = new Set((p.members ?? []).flatMap((m) => ("structure" in m ? m.structure.map((id) => `s${id}`) : ["molecule" in m ? `m${m.molecule}` : `p${m.picture}`])));
+    return (q.members ?? []).filter((m) => ("structure" in m ? !m.structure.some((id) => held.has(`s${id}`)) : !held.has("molecule" in m ? `m${m.molecule}` : `p${m.picture}`))).length;
+  });
+  const rowsAdded = grown.reduce((n, k) => n + k, 0);
+  const setsGrown = grown.filter((k) => k > 0).length;
   // (what was shown otherwise, the view's: a molecule in 3D turned, or another of its frames shown)
   const turned3d = Object.keys(shown?.turns ?? {}).length;
   const framed3d = Object.keys(shown?.frames ?? {}).length;
@@ -239,6 +247,7 @@ export function changesCounted(was: Page, now: Page, shown?: Shown3D): string {
     ...(highlighted.length ? [`highlighted ${listed(highlighted)}`] : []),
     ...(put.length ? [`put down ${listed(put)}`] : []),
     ...(added.length ? [`added ${listed(added)}`] : []),
+    ...(rowsAdded ? [`added ${counted(rowsAdded, "row", "rows")} to ${counted(setsGrown, "set", "sets")}`] : []),
     ...(wired ? [`wired ${wired === 1 ? "a set to a step" : `${wired} sets to steps`}`] : []),
     ...(unwired ? [`unwired ${unwired === 1 ? "a set from a step" : `${unwired} sets from steps`}`] : []),
     ...(how.moved || movedSteps || movedSets ? [`moved ${listed([...some(how.moved, "structure", "structures"), ...some(movedSteps, "step", "steps"), ...some(movedSets, "set", "sets")])}`] : []),

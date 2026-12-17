@@ -4,6 +4,7 @@ import { DEFAULT_STYLE_CHOICE, styleOf } from "../../../../lib/chem/style";
 import { createWorkspaceDocument } from "../document";
 import { connectStoreToDocument, createEditorStore, type EditorStore } from "./index";
 import type { Bond, Model } from "./types";
+import { CLEAN_UP_DEFAULTS } from "../../../../lib/chem/cleanUpOptions";
 import { cleanUp } from "../chem/cleanUp";
 import { selectedParts } from "../components/selectionParts";
 import { selectionExtent } from "../components/selectionExtent";
@@ -239,7 +240,7 @@ describe("what is done to a bond selected alone in space takes its two atoms", (
       const { st, store } = page(bent);
       st().setSel(sel);
       // (the key's: the atoms the selection takes, its part asked by the selection - Workspace `runCleanUp`)
-      await cleanUp(store, atomsTaken(st().model, st().sel), false, { part: st().sel });
+      await cleanUp(store, atomsTaken(st().model, st().sel), CLEAN_UP_DEFAULTS, { part: st().sel });
       done.push(st().model);
     }
     expect(done[0]).toEqual(done[1]);

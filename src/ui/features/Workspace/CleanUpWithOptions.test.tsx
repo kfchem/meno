@@ -1,0 +1,193 @@
+/**
+ * *Clean up with options* as the chemist works it (./CleanUpWithOptions): mounted into a stand-in document (src/test/fakeDom), its rows
+ * pressed as a press reaches them - React's own handler on the element - and what one run asks read off. Drawn on its own and in a
+ * structure's menu (./PartMenu) by the server's renderer.
+ */
+import { container, type FakeNode } from "../../../test/fakeDom";
+import { afterEach, describe, expect, it } from "vitest";
+import { act, useState } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { MotionGlobalConfig } from "motion/react";
+import { renderToString } from "react-dom/server";
+import { CLEAN_UP_ROWS, optionsForm, optionsRead, rowsFor, type CleanUpOptions } from "../../../lib/chem/cleanUpOptions";
+import CleanUpWithOptions, { CLEAN_UP_WITH_OPTIONS } from "./CleanUpWithOptions";
+import { askedOf, rowSet } from "./cleanUpChoices";
+import { ChoicesOpen } from "./MenuChoice";
+import PartMenu, { type MenuTarget } from "./PartMenu";
+
+// (rows eased in and out at once: what is shown is read when the press is done)
+MotionGlobalConfig.skipAnimations = true;
+const roots: Root[] = [];
+afterEach(async () => {
+  for (const r of roots.splice(0)) await act(async () => r.unmount());
+});
+
+/** What React gave an element to do on a press. */
+function press(el: FakeNode) {
+  const props = Object.entries(el).find(([k]) => k.startsWith("__reactProps$"))?.[1] as { onClick?: (e: unknown) => void } | undefined;
+  if (!props?.onClick) throw new Error(`nothing to press on ${el.textContent}`);
+  props.onClick({ detail: 1, button: 0, preventDefault() {}, stopPropagation() {} });
+}
+
+/** The screen in a menu of its own - one row open at a time among it and `beside`, another row of the menu - its runs kept. */
+async function mounted(sugar = true) {
+  const runs: CleanUpOptions[] = [];
+  const at = container();
+  const root = createRoot(at as unknown as Element);
+  roots.push(root);
+  function Menu() {
+    const [open, setOpen] = useState<string | null>(null);
+    return (
+      <ChoicesOpen value={{ open, setOpen }}>
+        <button role="menuitem" onClick={() => setOpen(open === "Beside" ? null : "Beside")}>
+          <span>Beside</span>
+        </button>
+        <CleanUpWithOptions rows={rowsFor({ whole: true, sugar })} run={(o) => runs.push(o)} />
+      </ChoicesOpen>
+    );
+  }
+  await act(async () => root.render(<Menu />));
+  const buttons = () => at.all("button");
+  const named = (text: string) => {
+    const b = buttons().find((x) => x.childNodes[0]?.textContent === text);
+    if (!b) throw new Error(`no row ${text}: ${buttons().map((x) => x.textContent).join(" | ")}`);
+    return b;
+  };
+  const tap = async (text: string) => act(async () => press(named(text)));
+  // (each option's row: its name and the choice it stands at, as it says them)
+  const rows = () => buttons().flatMap((b) => (b.getAttribute("data-choice") ? [b.getAttribute("aria-label")] : []));
+  const shown = () => buttons().map((b) => b.childNodes[0]?.textContent);
+  return { runs, tap, rows, shown, named };
+}
+
+describe("Clean up with options", () => {
+  it("opens in place to its options, each at its first choice, and a last row Clean up; shut, it shows none", async () => {
+    const s = await mounted();
+    expect(s.shown()).toEqual(["Beside", CLEAN_UP_WITH_OPTIONS]);
+    expect(s.named(CLEAN_UP_WITH_OPTIONS).getAttribute("aria-expanded")).toBe("false");
+    await s.tap(CLEAN_UP_WITH_OPTIONS);
+    expect(s.named(CLEAN_UP_WITH_OPTIONS).getAttribute("aria-expanded")).toBe("true");
+    expect(s.rows()).toEqual(["Labels: Auto", "Chairs: Auto"]);
+    expect(s.shown()).toEqual(["Beside", CLEAN_UP_WITH_OPTIONS, "Labels", "Chairs", "Clean up"]);
+  });
+
+  it("lists Chairs only where the structures hold a sugar unit", async () => {
+    const s = await mounted(false);
+    await s.tap(CLEAN_UP_WITH_OPTIONS);
+    expect(s.rows()).toEqual(["Labels: Auto"]);
+  });
+
+  it("opens a row to its choices, one row at a time; a choice picked shuts it, the row saying it, and runs nothing", async () => {
+    const s = await mounted();
+    await s.tap(CLEAN_UP_WITH_OPTIONS);
+    await s.tap("Labels");
+    expect(s.shown()).toEqual(["Beside", CLEAN_UP_WITH_OPTIONS, "Labels", "Auto", "Drawn out", "Chairs", "Clean up"]);
+    // (another row opened: the first shuts)
+    await s.tap("Chairs");
+    expect(s.shown()).toEqual(["Beside", CLEAN_UP_WITH_OPTIONS, "Labels", "Chairs", "Auto", "Flat", "Clean up"]);
+    await s.tap("Flat");
+    expect(s.rows()).toEqual(["Labels: Auto", "Chairs: Flat"]);
+    expect(s.shown()).toEqual(["Beside", CLEAN_UP_WITH_OPTIONS, "Labels", "Chairs", "Clean up"]);
+    expect(s.runs).toEqual([]);
+  });
+
+  it("runs one Clean-up with what was picked, every option not picked at its first choice", async () => {
+    const s = await mounted();
+    await s.tap(CLEAN_UP_WITH_OPTIONS);
+    await s.tap("Clean up");
+    await s.tap("Labels");
+    await s.tap("Drawn out");
+    await s.tap("Clean up");
+    await s.tap("Chairs");
+    await s.tap("Flat");
+    await s.tap("Clean up");
+    expect(s.runs).toEqual([
+      { labels: "auto", chairs: "auto" },
+      { labels: "drawnOut", chairs: "auto" },
+      { labels: "drawnOut", chairs: "flat" },
+    ]);
+  });
+
+  it("keeps nothing once shut - pressed again, or another row of the menu opened: opened again, every option at its first choice", async () => {
+    const s = await mounted();
+    await s.tap(CLEAN_UP_WITH_OPTIONS);
+    await s.tap("Labels");
+    await s.tap("Drawn out");
+    await s.tap(CLEAN_UP_WITH_OPTIONS);
+    expect(s.shown()).toEqual(["Beside", CLEAN_UP_WITH_OPTIONS]);
+    await s.tap(CLEAN_UP_WITH_OPTIONS);
+    expect(s.rows()).toEqual(["Labels: Auto", "Chairs: Auto"]);
+    await s.tap("Chairs");
+    await s.tap("Flat");
+    await s.tap("Beside");
+    expect(s.shown()).toEqual(["Beside", CLEAN_UP_WITH_OPTIONS]);
+    await s.tap(CLEAN_UP_WITH_OPTIONS);
+    expect(s.rows()).toEqual(["Labels: Auto", "Chairs: Auto"]);
+    expect(s.runs).toEqual([]);
+  });
+});
+
+describe("the screen and the form a conversation is told", () => {
+  it("are one table: each row's choices, in order, are the form's values, and each pick asks what the form's value asks", () => {
+    const form = optionsForm();
+    for (const row of CLEAN_UP_ROWS) {
+      const set = rowSet(row, {}, () => {});
+      expect(set.options.map((o) => o.name)).toEqual(row.choices.map((c) => c.name));
+      expect(form.properties[row.field].enum).toEqual(row.choices.map((c) => c.value));
+      for (const c of row.choices) {
+        const read = optionsRead(JSON.parse(`{"${row.field}": "${c.value}"}`));
+        expect(read.ok && read.options).toEqual(askedOf({ [row.field]: c.value }));
+      }
+    }
+  });
+});
+
+// (a structure's menu, drawn: the names listed under its icons)
+const none = () => {};
+const target = (t: Partial<MenuTarget>): MenuTarget => ({ kind: null, id: null, selection: "none", at: { x: 0, y: 0 }, x: 10, y: 10, within: { width: 800, height: 600 }, ...t });
+function listed(t: MenuTarget, extra: Partial<Parameters<typeof PartMenu>[0]>) {
+  const html = renderToString(
+    <PartMenu
+      target={t}
+      onDelete={none}
+      onCleanUp={none}
+      onMake3d={none}
+      onTurnOver={none}
+      onCharge={none}
+      onRadical={none}
+      radical={false}
+      onArrowStyle={none}
+      onEditText={none}
+      onRunStep={none}
+      onStepOptions={none}
+      onSaveAbbreviation={none}
+      clipboard={{ onCut: none, onCopy: none, onCopySmiles: none, onPaste: none, onSelectAll: none }}
+      onClose={none}
+      {...extra}
+    />,
+  );
+  const block = html.match(/<div role="group" aria-label="Frequent"[^>]*>((?:<div[^>]*>.*?<\/div>)*)<\/div>/);
+  const rest = block ? html.replace(block[0], "") : html;
+  return { names: [...rest.matchAll(/<button[^>]*>(?:<span>)?([^<]+)<\/span>/g)].map((m) => m[1]), html };
+}
+const cleanUpWith = { rows: rowsFor({ whole: true, sugar: false }), run: none };
+const scope = (menu: "structure" | "mixed" | "selection", count: string) => ({ menu, thing: "This structure", count, more: true, ofKind: "6 atoms", whole: menu === "structure" });
+
+describe("a structure's menu", () => {
+  it("lists Clean up with options first under its icons, no key beside it, shut - and not at all where no option can change anything", () => {
+    const at = target({ kind: "atom", id: 1, selection: "here", drawing: true });
+    const m = listed(at, { scope: scope("structure", "This structure"), cleanUpWith });
+    expect(m.names[0]).toBe(CLEAN_UP_WITH_OPTIONS);
+    // (shut, its chevron where a key would stand: no key)
+    expect(m.html).toMatch(/aria-expanded="false"[^>]*><span>Clean up with options<\/span><svg/);
+    expect(m.html).not.toContain(">Clean up<");
+    expect(listed(at, { scope: scope("structure", "This structure") }).names).not.toContain(CLEAN_UP_WITH_OPTIONS);
+  });
+
+  it("lists it in a selection of several kinds' menu and in the selection's on empty space, as their Clean-up of the structures", () => {
+    const mixed = listed(target({ kind: "atom", id: 1, selection: "here", drawing: true }), { scope: scope("mixed", "3 atoms, 1 arrow"), cleanUpWith });
+    expect(mixed.names).toContain(CLEAN_UP_WITH_OPTIONS);
+    const page = listed(target({ kind: null, selection: "here", drawing: true }), { scope: scope("selection", "2 structures"), cleanUpWith });
+    expect(page.names[0]).toBe(CLEAN_UP_WITH_OPTIONS);
+  });
+});

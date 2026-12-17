@@ -13,7 +13,7 @@ import { emptyWorkspaceDocument, endpointsHeld, expandAbbreviation, relayout, wr
 import type { EditorStore } from "../store";
 import type { Model } from "../store/types";
 import { drawingOf, readAs, undrawnHydrogens } from "./drawing";
-import { layoutJob, nextFree, overlapsMade, relayoutFrom, segmentsCross, statedOf, stereoOf, withSugarsAsStyled, type LayoutJob } from "./engineLayout";
+import { layoutJob, nextFree, overlapsMade, relayoutFrom, segmentsCross, statedOf, stereoOf, withSugarsAsAsked, type LayoutJob } from "./engineLayout";
 import { openDoubleBonds, openRuns, readStereo } from "../../../../lib/layout/drawn";
 import { compared } from "../../../../lib/chem/perception/stereo/compare";
 import { aheadPossible, layOut, layOutAhead, layOutAround } from "./layOut";
@@ -34,6 +34,7 @@ import { sugarDepthLost } from "../projections/projection";
 import { factsOf } from "../../../../lib/chem/perception/facts";
 import { alikeIn } from "./alikeGroups";
 import * as ownMath from "../../../../lib/ownMath";
+import { CLEAN_UP_DEFAULTS, type CleanUpOptions } from "../../../../lib/chem/cleanUpOptions";
 
 /**
  * An atom and every atom bonded to it, however far along - a haptic bond
@@ -353,15 +354,6 @@ export type From = {
 };
 
 /**
- * How a structure is laid out afresh: one value each, given by the entrance that asks - nothing on screen sets them, and nothing is
- * read from the workspace's style beyond what was read before. `labels`: the groups a chemist would write by name written so, where
- * that hides less ("auto", the Clean-up key's), or every group drawn out ("drawnOut", every placement's - a structure placed is never
- * written in labels): laid onto its bond on the drawing the key makes, so that the key, pressed on it, writes them and moves nothing
- * else. `perspective`: a ring in perspective kept as it lies ("kept"), or laid out flat as any structure ("flat", *Draw flat*).
- */
-export type CleanUpOptions = { labels: "auto" | "drawnOut"; perspective: "kept" | "flat" };
-
-/**
  * A structure laid out afresh: the groups written by name (`labels`; none where they are drawn out), the structure as it was laid out
  * (`part`, those labels written), and the edits that lay it out (`change`, of `part`).
  */
@@ -385,16 +377,23 @@ type Trial = { labels: WrittenAsLabel[]; part: Model; job: LayoutJob; laid: Layo
 type Read = Pick<From, "given" | "asNew" | "arranged"> & { straight: ReadonlySet<number> };
 
 /**
- * The one door every whole structure is laid out through (docs/LAYOUT-2D.md, *One door*): the Clean-up key, *Clean up this structure*
- * and *Draw flat* (`cleanUp`), and every placement - a SMILES typed, looked up or pasted, a molecule from 3D, a step's structure
+ * The one door every whole structure is laid out through (docs/LAYOUT-2D.md, *One door*): the Clean-up key, *Clean up this structure*,
+ * *Clean up with options* and *Draw flat* (`cleanUp`), and every placement - a SMILES typed, looked up or pasted, a molecule from 3D, a step's structure
  * (`laidOut`), a conversation's new structure (conversation/change `planStructure`), a ring by its size (utils/quickAddSmiles `layRing`).
  * In this order, once: the groups a chemist would write by name tried (lib/chem/contract `contractionTrials`), and for each trial the
  * sugars' own chairs laid aside as the key lays them aside, the drawing read (`layoutJob`), given what its source gives (`withGiven`),
- * its open double bonds' ends kept straight on, its sugars as the style draws them, and laid out by the engine off the drawing's thread
+ * its open double bonds' ends kept straight on, its sugars as `options.chairs` asks, and laid out by the engine off the drawing's thread
  * (`layOut`); the trial that hides least put on the drawing (`relayoutFrom`). Placed (`labels` "drawnOut"), each of its groups is then
  * drawn out where its label stands, as *Expand abbreviation* lays one onto its bond, no other atom moved - or, where a group so drawn
  * out would lie on an atom or a bond or across a bond, the structure is laid out with every group drawn out. Throws where it cannot be
  * laid out - a `LayoutRefused` where the layout was made and could not be taken.
+ *
+ * How, `options` says: one record (lib/chem/cleanUpOptions), given by the entrance that asks - the key its first choices, every
+ * placement `labels` "drawnOut", *Draw flat* `chairs` "flat", *Clean up with options* the chemist's picks - and kept nowhere. Nothing
+ * here asks who called. `labels`: the groups a chemist would write by name written so, where that hides less ("auto"), or every group
+ * drawn out ("drawnOut" - a structure placed is never written in labels): laid onto its bond on the drawing the key makes, so that the
+ * key, pressed on it, writes them and moves nothing else. `chairs`: each sugar a chair where it is known which, and a ring drawn in
+ * perspective kept as it lies ("auto"), or every sugar flat and every ring laid out flat as any structure's ("flat").
  *
  * Laid out elsewhere, each for its reason: a part between fixed neighbours (`partCleaned`) moves only that part; a conversation's
  * rewrite of some atoms (conversation/rewriteDraft) is ruled to move no atom it keeps; a record read from a file without coordinates
@@ -405,7 +404,7 @@ export async function drawnAfresh(part: Model, from: From, options: CleanUpOptio
   // (a breath for the page between each step of its own - what asked, the reading, each trial, the layout taken, each group drawn out -
   //  so that its frames go on between them, none of them longer than a layout's own on its way to the engine)
   await breath();
-  const flat = options.perspective === "flat";
+  const flat = options.chairs === "flat";
   const { model: m, straight } = openMarked(part, from);
   const read: Read = { given: from.given, asNew: from.asNew, arranged: from.arranged, straight };
   const index = new Map(m.atoms.map((a, i) => [a.id, i]));
@@ -431,10 +430,10 @@ export async function drawnAfresh(part: Model, from: From, options: CleanUpOptio
   const hidden: number[] = [];
   let next: { trial: readonly Contraction[]; laying: () => Promise<Trial> } | null = null;
   for (let trial = trials.next(); !trial.done; ) {
-    const laying = next && sameTrial(next.trial, trial.value) ? next.laying : trialLaying(m, labelsOf(trial.value), read, style, flat, layingNow);
+    const laying = next && sameTrial(next.trial, trial.value) ? next.laying : trialLaying(m, labelsOf(trial.value), read, flat, layingNow);
     await breath();
     const after = trialAfter(graph, keep, hidden);
-    next = after ? { trial: after, laying: aheadLaying(() => trialLaying(m, labelsOf(after), read, style, flat, layOutAhead)) } : null;
+    next = after ? { trial: after, laying: aheadLaying(() => trialLaying(m, labelsOf(after), read, flat, layOutAhead)) } : null;
     const t = await laying();
     hidden.push(t.hidden);
     if (t.part === m) bare = t;
@@ -449,7 +448,7 @@ export async function drawnAfresh(part: Model, from: From, options: CleanUpOptio
   // (never a group drawn out onto another atom or a bond, as no layout is taken that puts one there - engineLayout `relayoutFrom` - nor
   //  across a bond)
   if (out && !overlapsMade(m, out).length && !drawnAcross(m, out, best!.labels)) return { labels: [], part: m, change: out };
-  const whole = bare ?? (await trialLaid(m, [], read, style, flat));
+  const whole = bare ?? (await trialLaid(m, [], read, flat));
   await breath();
   return { labels: [], part: m, change: takenOn(whole, style, flat) };
 }
@@ -471,8 +470,8 @@ function allOf(changes: readonly Relayout[]): Relayout {
 }
 
 /** `m` with the groups `labels` written by name, read, and laid out by the engine; how much it hides. */
-function trialLaid(m: Model, labels: WrittenAsLabel[], read: Read, style: DrawingStyle | undefined, flat: boolean): Promise<Trial> {
-  return trialLaying(m, labels, read, style, flat, layingNow)();
+function trialLaid(m: Model, labels: WrittenAsLabel[], read: Read, flat: boolean): Promise<Trial> {
+  return trialLaying(m, labels, read, flat, layingNow)();
 }
 
 /** A layout begun now (`layOut`) and given when asked for: where it fails, that is seen there, not before. */
@@ -502,12 +501,11 @@ function trialLaying(
   m: Model,
   labels: WrittenAsLabel[],
   read: Read,
-  style: DrawingStyle | undefined,
   flat: boolean,
   lay: (input: LayoutJob["input"]) => () => Promise<Layout2D>,
 ): () => Promise<Trial> {
   const written = labels.length ? writtenAsLabels({ ...emptyWorkspaceDocument(), model: m }, labels).model : m;
-  const job = jobOf(written, m, read, style, flat);
+  const job = jobOf(written, m, read, flat);
   const laying = lay(job.input);
   let trial: Promise<Trial> | null = null;
   return () => (trial ??= laying().then((laid) => ({ labels, part: written, job, laid, hidden: hiddenIn(job.input, laid) })));
@@ -548,14 +546,14 @@ function takenOn(t: Trial, style: DrawingStyle | undefined, flat: boolean): Rela
  * What the engine is given for `written` - `m` with some of its groups written by name - from its drawing and what its source gives
  * (`read`, by `m`'s atoms).
  */
-function jobOf(written: Model, m: Model, read: Read, style: DrawingStyle | undefined, flat: boolean): LayoutJob {
+function jobOf(written: Model, m: Model, read: Read, flat: boolean): LayoutJob {
   const all = new Set(written.atoms.map((a) => a.id));
   // (a sugar's ring in depth that holds no projection the chemist chose - off its places, or Meno's own chair of every unit: drawn as the
   //  layout draws the compound - projections/projection `sugarDepthLost`)
   const { lost, own } = flat ? { lost: new Set<number>(), own: new Set<number>() } : sugarDepthLost(written, all);
-  // (Meno's own chairs laid aside where the style draws sugars flat or a unit is drawn afresh - one kind of drawing; else kept where the
-  //  layout draws the structure flat for a reason of its own: only the chemist's Draw as chair puts such a chair there)
-  const aside = style?.sugars === "flat" || lost.size ? new Set([...lost, ...own]) : lost;
+  // (Meno's own chairs laid aside where a unit is drawn afresh - one kind of drawing; else kept where the layout draws the structure flat
+  //  for a reason of its own: only the chemist's Draw as chair puts such a chair there)
+  const aside = lost.size ? new Set([...lost, ...own]) : lost;
   const given = read.given && givenOnto(read.given, m, written);
   const job0 = layoutJob(written, givenAtoms(given));
   // (a drawing nobody made keeps no metal's form - but one whose arrangement its input gave keeps the form it carries, the X of a square-planar centre so arranged)
@@ -599,7 +597,7 @@ function jobOf(written: Model, m: Model, read: Read, style: DrawingStyle | undef
       },
     };
   }
-  return withSugarsAsStyled(job, written, style, flat);
+  return withSugarsAsAsked(job, written, flat);
 }
 
 /**
@@ -825,6 +823,12 @@ function openMarked(model: Model, from: From): { model: Model; straight: Set<num
   };
 }
 
+/** What *Draw flat* asks of Clean-up: *Chairs* *Flat*, the rest as the key draws. */
+export const DRAWN_FLAT: CleanUpOptions = Object.freeze({ ...CLEAN_UP_DEFAULTS, chairs: "flat" });
+
+/** What every placement asks of the one door (`laidOut`, a ring by its size): *Labels* *Drawn out*, the rest as the key draws. */
+export const PLACED: CleanUpOptions = Object.freeze({ ...CLEAN_UP_DEFAULTS, labels: "drawnOut" });
+
 /**
  * Cleans up the fragment an atom is in - or the fragments a selection's
  * atoms are in, or every structure on the canvas -
@@ -837,15 +841,18 @@ function openMarked(model: Model, from: From): { model: Model; straight: Set<num
  * selected (`asked.part`), only that part is drawn afresh, between the
  * rest's atoms, and nothing else of it (`partCleaned`). A projection - a ring drawn in
  * perspective, a chair the Projections tool put down - is kept where it is
- * and what is flat on it laid out onto it (`relayoutFrom`); `flat` lays it
- * out flat as any structure (a chair's right-click *Draw flat*).
+ * and what is flat on it laid out onto it (`relayoutFrom`). `options`, what
+ * this one Clean-up is asked (lib/chem/cleanUpOptions): the key's, the first
+ * choices; *Clean up with options*, the chemist's picks; *Draw flat* on a
+ * chair, `DRAWN_FLAT` - every ring laid out flat as any structure.
  */
 export async function cleanUp(
   store: EditorStore,
   around: number | Iterable<number> | null = null,
-  flat = false,
+  options: CleanUpOptions = CLEAN_UP_DEFAULTS,
   asked: CleanUpAsked = {},
 ): Promise<void> {
+  const flat = options.chairs === "flat";
   // (each structure shown magnified laid out at its true size, and shown as large again: store relayout, utils/trueSize)
   const held = store.getState().model;
   const model = atTrueSize(held);
@@ -865,7 +872,7 @@ export async function cleanUp(
   const parts = all.filter((part) => !isKept(part));
   const pairs = all.filter(isKept).map((part) => ({ part, formula: partFormula(part), why: "it is a Newman projection, drawn as it is - Draw flat, in its right-click menu, lays it out flat" }));
   if (!parts.length) throw new CleanUpRefused(pairs, all.length);
-  // (in the style it is drawn in: its sugars as chairs or flat, and a bond to a terminal label drawn long enough for its labels)
+  // (in the style it is drawn in: a bond to a terminal label drawn long enough for its labels)
   const style = styleOf(store.getState().docStyle);
   // (a structure only partly selected, by its part; one wholly selected, or by one atom or bond of it, whole)
   const chosen = new Map<Model, number[]>();
@@ -881,7 +888,7 @@ export async function cleanUp(
   // (each on its own: one whose wedges cannot be kept, refused before it is laid out, named with the rest below)
   const [settled, partSettled] = await Promise.all([
     // (through the one door, the groups a chemist would write by name written so: `drawnAfresh`)
-    Promise.allSettled(wholes.map((part) => drawnAfresh(part, { kind: "drawn", expanded }, { labels: "auto", perspective: flat ? "flat" : "kept" }, style))),
+    Promise.allSettled(wholes.map((part) => drawnAfresh(part, { kind: "drawn", expanded }, options, style))),
     Promise.allSettled(partly.map(([part, ids]) => partCleaned(model, part, ids, style))),
   ]);
   const cleaned = settled.flatMap((r) => (r.status === "fulfilled" ? [r.value] : []));
@@ -1107,11 +1114,10 @@ export async function laidOut(
   arranged: ReadonlySet<number> = new Set(),
 ): Promise<Model> {
   if (!model.bonds.length) return model;
-  const placing: CleanUpOptions = { labels: "drawnOut", perspective: "kept" };
-  const whole = drawnModel(await drawnAfresh(model, { kind: "new", given, open, asNew, arranged }, placing, style));
+  const whole = drawnModel(await drawnAfresh(model, { kind: "new", given, open, asNew, arranged }, PLACED, style));
   if (piecesOf(whole).length < 2) return whole;
   // (each piece read from the drawing just made, as the key reads it - what was given is drawn there)
-  const pieces = await Promise.all(fragmentsOf(whole, false).map((ids) => drawnAfresh(partOf(whole, ids), { kind: "drawn" }, placing, style)));
+  const pieces = await Promise.all(fragmentsOf(whole, false).map((ids) => drawnAfresh(partOf(whole, ids), { kind: "drawn" }, PLACED, style)));
   return relayout({ ...emptyWorkspaceDocument(), model: whole, nextId: nextFree(whole) }, allOf(pieces.map((p) => p.change))).model;
 }
 

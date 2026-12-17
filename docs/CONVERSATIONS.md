@@ -185,7 +185,12 @@ Each command is one entry of one table (`conversation/table`):
 
 The tools a model is given are written from these entries, with what each
 takes (`converse`'s `takes`, docs/PLUGINS.md), so that what a model is told
-and what Meno checks cannot drift apart. Meno checks every argument against
+and what Meno checks cannot drift apart. `put` and `change` are each given
+as one form, every argument their commands take in it once, as the first
+command to take it describes it: an argument several commands read apart is
+described for each in the one description they share - `put`'s `"of"` a
+structure or any of its atoms for `words` and `3D structure`, a PDF for
+`compounds as a set`. Meno checks every argument against
 its form itself, whatever a plugin sent: an argument it does not take, one
 missing, or one of another kind is refused in one sentence, then the form
 that works (*"charge" is a whole number from -15 to 15: ...*). The exchange
@@ -203,7 +208,7 @@ or drawing rule of its own.
 | `search` | read | - |
 | `look` | read | - (where its model is given pictures) |
 | `ask` | read | - |
-| `put` | propose | `structure`, `arrow`, `plus`, `text`, `step`, `wire`, `procedure`, `arrow between atoms`, `electron arrow`, `words`, `3D structure`, `structure from a figure` |
+| `put` | propose | `structure`, `arrow`, `plus`, `text`, `step`, `wire`, `procedure`, `arrow between atoms`, `electron arrow`, `words`, `3D structure`, `structure from a figure`, `compounds as a set` |
 | `change` | propose | `set`, `delete`, `move`, `turn`, `rewrite`, `number` |
 
 A thing only the person does is refused as that - *Running is the person's
@@ -222,7 +227,7 @@ model could ask the person instead.
   - A reaction arrow: its kind, heads and line as its menu names them, its tail and point, its words by name, and the structures at its tail and past its point.
   - Words: what they say, where they lie, the arrow they go with or the structure they belong to, whether they are its compound's number, and their colour.
   - A molecule in 3D: its atoms, its charge and multiplicity, its energies with the level they were found at, and its imaginary frequencies; how it is turned (`turn`, a quaternion), the frame it shows of how many (`frame`, `frames`), and its measurements with their values in that frame (`measures`).
-  - A text: its words. A PDF: the words of the pages asked for, as Meno reads them; its compounds' numbers as Meno holds them.
+  - A text: its words. A PDF: the words of the pages asked for, as Meno reads them; its compounds' numbers as Meno holds them, its pages read for them first as the person's *Compounds as a set* reads them.
   - A set: its rows that lie in scope, by name; its frame; its wires to steps in scope.
   - A step: its kind, its doer, its options, and whether its last run was done or failed; where its card lies; each input with the wires into it from sets in scope; the set each of its exits gives.
   - A structure or a molecule in 3D as a file's text, asked with `"as"` (`{"id": "structure:12", "as": "molfile"}`): the text Meno's Export writes of it - a structure drawn as a molfile, an SD file or an SVG picture; a molecule in 3D as an SD file, in 3D, an XYZ file or an SVG picture. So an agent hands a structure on to another program as a chemist would export it.
@@ -251,6 +256,7 @@ model could ask the person instead.
 - Put an arrow between two atoms, an electron arrow, or words (`put`); number a scheme's compounds (`change`'s `number`); colour an atom, a bond, a structure, an arrow or words, highlight an atom, a bond or a structure, set an arrow's kind, heads, line or dashes, and write words anew (`set`) - each as the person's own menu, card or typing does it (*Arrows, words, numbers and colours*, as built). Never the workspace's style.
 - Turn a molecule in 3D, show another of its frames, measure a distance, an angle or a torsion angle of it, and set one to a value (`change`'s `set`) - as the selection's handle, its frames chip, *Measure* and *Set distance…* do it (*A molecule in 3D*, as built).
 - Make a structure in 3D (`put`'s `3D structure`), and read a structure out of a picture or a figure on a PDF's page (`put`'s `structure from a figure`) - as the person's own *3D structure* and *Read as structure* do, through the same plugins asked the same way, on this computer (*3D structures and figures read*, as built).
+- Put a PDF's compounds in a set by their numbers as `read` gives them (`put`'s `compounds as a set`), as the person's *Compounds as a set* puts them, its pages read for their numbers first as that menu reads them (*A PDF's compounds as a set*, as built).
 - Build a workflow's steps through the page's own calls: add a step (with Settings' defaults for its role), wire, unwire (`delete` of a wire), move, delete, put down a procedure (`put`'s `procedure`, *A procedure put down*, as built), and set a step's options.
   - A step's kind is changed only among those its doer fills.
   - Options are checked as the step's card checks them, and what its manifest refuses is refused in words: choices, least and most, types.
@@ -415,6 +421,7 @@ going on with it is shown the tools it has (`conversationToolsAsOneTable`).
   - a molecule in 3D (`conversation/view3d.test.ts`): four carbons a bond of 1.5 Å apart along x, y and z read a distance of 1.5 Å, an angle of 90° and a torsion angle of 90°, each measured as *Measure* adds it, in one step; set to 1.54 Å, 120° and 180° in place, read back so, and one undo after *Keep* puts the atoms back; set on a conformer set showing its third frame, a copy of that frame is made beside it, read back so, both lit; a turn of 90° about y reads `[0, 0.7071, 0, 0.7071]`, 90° about x then y `[0.5, 0.5, -0.5, 0.5]`, `"first": true` the turn *Reset orientation* gives; the second of three frames shown, its measurements read in it; *Discard*, and *Keep* then undo, turn it back and show the frame it showed; tried in the frame shown, a copy that would lie under the card is refused where the first frame's ring would have let nothing turn; a molecule outside the frame, a frame or an atom it has not, an atom named twice, a measurement there already, a value past its limits, a torsion angle about a ring bond or two atoms not bonded, a value with no measurement and the right to propose withheld are each refused in words, the page as it was;
   - a structure in 3D and a figure read (`conversation/made3d.test.ts`, the plugins stood in for): ethanol in the frame made in 3D waits lit, *Keep* keeps it and one undo then takes it away, *Discard* leaves the page as it was; the card's line says *Making the 3D structure…* while it is made, and *Stop* puts nothing down; butan-2-ol drawn without a wedge is asked about first, then made as both; a structure outside the frame, a picture outside it and a PDF outside it are each refused in words, and no plugin is asked; a picture and a PDF's region in the frame each give a structure waiting as a change set; a conversation cannot reach a step's *Run*.
   - a molecule in 3D a change waits on, as it is drawn (`components/waiting3d.test.tsx`, chloroethanol drawn into a scene without WebGL, a frame a sixtieth of a second): its balls and sticks at full strength in each of 60 frames waiting and 60 once kept; lit under it as wide as a selected one and of its colour, `#dee8ff` (measured); the light eased in, 0.2119 of its width after the first frame and wider each frame, and out once kept, 0.7881 left after the first and not shown at the end (measured; a time constant of 0.07 s). Each rule broken alone - drawn half faint, not lit, lit or let go at a jump, lit narrower than the selection - fails it.
+  - a PDF's compounds put as a set (`conversation/compounds.test.ts`, the figures' reading stood in for): of a made-up PDF's five numbers, 2 and 4 are put as two rows, butane and hexane, each with its source, in a set named "Compounds of made-up.pdf" - one step, its ten atoms lit, the card saying *Put down 2 structures and added a set, as one undo step.*; every number put gives the set, its place and its structures the person's *Compounds as a set* gives, the one whose structure was not read said (`unread`); *Discard*, and *Keep* then undo, leave the page as it was; a second call puts 3 below 1 in the same set - the card saying *Put down a structure and added a row to a set, as one undo step.* - and a third is refused as held already; with none of its numbers found before, `read` and `put` read the PDF's pages first and answer from them, the corner saying *Finished reading made-up.pdf*, hurried while the hands are busy; its second page held back, `read` answers after 30 seconds with the first page's 1, 2 and 3, saying the rest is still being read, 2 is put, and 4 is refused as not found yet while the PDF is still read (1 of 2 pages); a PDF outside the frame is never read; a frame whose room ends short of the person's place puts the set below the PDF, inside the frame; a PDF outside the frame, a name not a PDF's, a number named twice, numbers not held (the first held named in `read`'s order), a PDF read whole with no number found, none read, no room, the set of its compounds outside the frame and a conversation that may only read are each refused in words, the page as it was.
 
 ## Stage 1, as pull requests
 
@@ -574,7 +581,7 @@ read with its structure.
     - *Its SMILES*, as Meno writes it from the drawing, with its atoms in the order it writes them (`smilesOrder`), by name: an atom a label stands for (OMe's methyl, Ph's six carbons) is named by the label's atom, once for each atom written. And what the drawing states that the SMILES does not write (`notInSmiles`), by name: a centre in an AND or OR group, a wedge that states nothing, an axis, a metal's arrangement.
   - A molecule in 3D: its formula and atoms (up to 2000; past that, its counts alone), how many frames, its energies in hartrees, and its calculation (program, level, charge and multiplicity). Where it has imaginary frequencies, how many each frame has.
   - A text: its name and words, cut after 100,000 characters, saying so.
-  - A PDF: its name and how many pages, and its compounds as Meno holds them now: each number a structure in its figures is set by, with the region of that figure and of the caption that gave the number, up to 200, saying how many more. It says whether they are from the whole PDF or the figures read so far. Nothing is read of the PDF to answer.
+  - A PDF: its name and how many pages, and its compounds as Meno holds them now: each number a structure in its figures is set by, with the region of that figure and of the caption that gave the number, up to 200, saying how many more. It says whether they are from the whole PDF or the figures read so far, and where the rest of it is still being read. Its pages are read for their numbers first, as the person's *Compounds as a set* reads them, for up to 30 seconds (*A PDF's compounds as a set*).
   - A reaction arrow: its kind (*reaction arrow*, *equilibrium*, *retrosynthetic*, *no reaction*), its heads and line as its menu names them, whether it is dashed, its colour, its tail and its point, the words that go with it by name, and the structures at its tail and past its point, as *Number compounds* reads them.
   - Words on the page: their text, where their middle lies, the arrow they go with or the structure they belong to - in scope - whether they are its compound's number, and their colour where all of them are one.
   - An arrow between atoms or an electron arrow (`relation:5`): as the structure its ends lie in gives it, and where its middle is laid.
@@ -682,8 +689,8 @@ Given only where the person has let the conversation propose changes
 
 - `put` a structure, `{"what": "structure", "smiles": "CCO"}`, reads a SMILES by Meno's own reader and lays it
   out as any structure placed is laid out - as Clean-up lays one out, every
-  group drawn out, its sugars as the page's style draws them (chairs, by
-  default): [`LAYOUT-2D.md`](LAYOUT-2D.md), *One door* - made off the
+  group drawn out, its sugars as chairs where it is known which:
+  [`LAYOUT-2D.md`](LAYOUT-2D.md), *One door* - made off the
   drawing's thread, the turn waiting for it as for any plan, and refused
   where the page changed meanwhile;
   and puts it down after the scheme's last piece, on its line, where that
@@ -1171,6 +1178,63 @@ light goes. Asked for the compound in the figure on a PDF's
 fourth page, it reads the region `read` gave, and the structure is put
 beside the PDF, lit; *Discard* takes it away.
 
+### A PDF's compounds as a set
+
+What a chemist makes of a PDF's compounds by its menu's *Compounds as a
+set* (PDF.md, *A PDF's compounds as a set*), a conversation makes of the
+compounds it names, under *may propose changes* (`conversation/compounds`).
+
+- `{"what": "compounds as a set", "of": "pdf:2", "numbers": ["1", "4a"]}`:
+  a PDF in scope, and the numbers of its compounds as `read` gives them.
+  Each row is worked out as the person's set works it out
+  (`utils/compoundRowsNow`): one row for one structure by Meno's identity,
+  drawn as its figure was read, its numbers and every place the PDF draws
+  it as its sources; a family's number whose members the text names gives
+  those members. Every row a number named stands on is put, with all its
+  numbers.
+- Its pages read for their numbers first, as the menu reads them
+  (`utils/compoundRowsNow` `readCompounds`, the menu's own): Meno's own
+  reading of the PDF's pages and figures - no plugin, nothing sent - the
+  pages left gone through at once, never waiting for the hands to rest,
+  said in the window's corner as the menu's reading is (PDF.md, *A PDF
+  being read*). The call waits till every page has been gone through, or
+  for 30 seconds - a wait chosen, not measured - then answers from what
+  Meno holds; the reading goes on after, as the menu's does. `read` of a
+  PDF in scope reads it so too, saying where the rest is still being read.
+  Nothing of a PDF outside the frame is read. A number Meno does not hold
+  is refused, naming it: while the PDF is still being read, saying so and
+  how many pages are read, to read it again shortly; once it has been,
+  with the first it holds in the order `read` gives them, or that it found
+  none. A number held whose structure was not read is said in the answer
+  (`unread`) and the rest are put; none read, nothing is put.
+- Put in the set of that PDF's compounds where there is one, below what it
+  holds, as its filling puts rows - a row it holds already is not put
+  again, and where it holds them all the call is refused as that; else in
+  a set made as the menu makes one, named "Compounds of" the PDF's name,
+  to the PDF's right and level with its top, where that lies in the frame
+  as filled; else in the clear room in the frame nearest the PDF, a bond in
+  from the frame's edge and from what lies there; else nothing is put and
+  it says so. The set of its compounds outside the frame is not reached:
+  the call is refused, asking the person to bring it in.
+- One step (store `putCompounds`): the set made and its rows put together,
+  lit till kept or discarded. *Keep* keeps them, *Discard* takes them away,
+  and one undo after *Keep* does the same. The card says *Put down 2
+  structures and added a set, as one undo step.* - put in a set there was,
+  *Put down a structure and added a row to a set, as one undo step.* - the
+  exchange *Put compounds of a PDF in a set*. Its answer names the set, the PDF and each
+  structure put with its numbers.
+- Unlike the menu's, the set is not opened in the column - the column is
+  the person's - and it is not filled on as the PDF is read: chosen from
+  the menu, the same set is opened and filled on. A row the person took out
+  of the set is put again where a conversation names its number.
+
+How it is used: a chemist frames a PDF and asks for compounds 3 and 7 as a
+set. The conversation reads the PDF - its pages read for their numbers, the
+corner saying so - finds both numbers, and puts their two
+structures in a set beside it, lit; the card says *Put down 2 structures
+and added a set, as one undo step.* *Keep*, and the set is the PDF's set of
+compounds: *Compounds as a set* on its menu opens it and fills it on.
+
 ### A molecule in 3D
 
 What the chemist does to a molecule in 3D with the selection's handle, its
@@ -1249,8 +1313,9 @@ on its card:
 - **Counted in words.** The card's waiting line counts what the turn did by
   what each thing is, never by name, never by how it was made: *Removed 3
   atoms and an arrow between atoms*, *Moved a structure*, *Turned a
-  structure over*, *Changed an atom and a bond*, *Coloured an atom* - then
-  *as one undo step*
+  structure over*, *Changed an atom and a bond*, *Coloured an atom*, *Added
+  2 rows to a set* - a row a set there was gained, as a set added is
+  counted - then *as one undo step*
   (`changesSaid.ts` `changesCounted`, from the page before the turn's first
   change and after its last).
 - *Keep* lets the light and the faint drawing go, eased out; *Discard*
