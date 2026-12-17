@@ -247,7 +247,7 @@ function stepsOf(given: readonly SchemeMap[], scheme: readonly number[]) {
  * A scheme's maps that close a ring: those from whose After maps lead round to their own Before - each found again going back from it
  * through the maps that make its reactants. A map that reaches a structure by another route (A -> B -> D beside A -> D) is in none.
  */
-function ringsOf(given: readonly SchemeMap[], scheme: readonly number[]): Set<number> {
+function mapsComingRound(given: readonly SchemeMap[], scheme: readonly number[]): Set<number> {
   const { after } = stepsOf(given, scheme);
   const out = new Set<number>();
   for (const k of scheme) {
@@ -305,7 +305,7 @@ export function schemeNumbers(given: readonly SchemeMap[]): Schemes {
     const at = schemes.length;
     const walk = walked(given, scheme);
     const { own } = numbered(given, walk, maps);
-    const rings = ringsOf(given, scheme);
+    const rings = mapsComingRound(given, scheme);
     for (const k of scheme) {
       maps[k].scheme = at;
       maps[k].ring = rings.has(k);
