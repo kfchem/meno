@@ -2302,8 +2302,9 @@ open the same way for both kinds.
   each is the key's. *Labels*: *Auto*, the groups written by name where
   that hides less, or *Drawn out*, every placement's. *Chairs*: *Auto*,
   each sugar a chair where it is known which and a ring in perspective
-  kept, or *Flat*, every sugar flat and every ring in perspective laid out
-  flat - *Draw flat*'s. *Clean up with options* asks the chemist's picks;
+  kept, or *Flat*, every sugar flat and a chair or Haworth ring the
+  chemist drew laid out flat - *Draw flat*'s; a cage the engine draws in
+  perspective stays so in both. *Clean up with options* asks the chemist's picks;
   the same table gives the form a conversation is told (a JSON Schema,
   `optionsForm`) and reads what it gives (`optionsRead`: an option left
   out is its first choice; an unknown option or value is refused, named),

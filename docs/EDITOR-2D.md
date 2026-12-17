@@ -2737,8 +2737,9 @@ All hover-based, as above.
       label in both. Listed for whole structures.
     - *Chairs*: *Auto* (the key's: each sugar a chair where it is known
       which, a chair or Haworth ring of the chemist's kept) or *Flat* (every
-      sugar ring flat with wedges, and every ring drawn in perspective laid
-      flat, as *Draw flat* lays one). Listed only where the structures hold
+      sugar ring flat with wedges, and a chair or Haworth ring of the
+      chemist's laid flat, as *Draw flat* lays one; a cage drawn in
+      perspective stays so in both). Listed only where the structures hold
       a sugar unit.
     The options are one table (lib/chem/cleanUpOptions): its rows on this
     screen, the form a conversation is told them in, and the record the
