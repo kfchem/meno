@@ -40,8 +40,8 @@ function heavyGraph(part: Model) {
 }
 
 /**
- * The atoms of a structure's principal part, by id (GR-3.4.1): its largest ring system - the first of the largest - else its longest
- * chain, H's left out. What *As it lies* keeps nearest where it lay.
+ * The atoms of a structure's principal part, by id (Brecher 2008, GR-3.4.1): its largest ring system - the first of the largest -
+ * else its longest chain, H's left out. What *As it lies* keeps nearest where it lay.
  */
 export function principalPart(part: Model): number[] {
   const { ids, facts } = heavyGraph(part);
