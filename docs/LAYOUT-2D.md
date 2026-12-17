@@ -2390,7 +2390,10 @@ own besides, its groups out (*Macrocycles*, above).
 
 The drawing laid out is read back by the one reader, and must state every
 centre, double bond, axis and odd cumulene given, each as given, and none
-more; else it is refused, and the drawing is kept as it came. Where a
+more; else it is refused, and the drawing is kept as it came, what it
+was given kept with it (*When the layout cannot draw it right*, below);
+but where only atoms come to lie on each other, the layout is put down,
+marked. Where a
 drawing kept as it came states less than was given, what it leaves out is
 said with the count: "Drawn as it came: it could not be laid out. 4 of its
 12 stereocentres are not shown by this drawing." A centre whose fourth
@@ -2459,7 +2462,9 @@ open the same way for both kinds.
   move for that structure (a palladium with two PPh3 kept side by side:
   drawn out in place, their phenyl rings would cross). Where the engine
   cannot lay that out either, the placement leaves the structure as it
-  came and says why.
+  came and says why - but where its layout only lays an atom on another,
+  every configuration kept, it is put down so, marked (*When the layout
+  cannot draw it right*, below).
 - **A SMILES comes in with no drawing.** Meno's own reading of it goes
   to the door as it is read, every atom at one point - its bond orders,
   its H and every configuration it states given beside it - and is laid
@@ -2493,6 +2498,61 @@ a placement and then the key, the key a second time, a placement of a
 placement, the same structure from 3D and from a conversation, and a ring
 by its size. It says the ways agree, not that the drawing is right; that
 stays with the benchmark.
+
+## When the layout cannot draw it right
+
+Three things the layout can meet that it cannot draw right, and what
+Meno does with each (the maintainer, A5-Q1 and A5-Q2: the best drawing
+there is, marked, rather than none). What is marked is each atom it is
+about: ringed, as an atom whose drawing is in doubt is (dashed), its
+words on the ring when the pointer is over it; and the structure's one
+small mark at its top right - the warning sign, the notice of a structure
+read from a figure - its words in the tip, one line for each kind, the
+atoms counted (`utils/layoutNotes.ts`). The marks are kept with the
+drawing and saved with it, as any atom's mark is; each goes by itself,
+with nothing said, once its atom is no longer so, and comes back with an
+undo that brings it back. No mark is put for anything the chemist did.
+
+- **An atom on another, in a structure placed.** A structure placed - a
+  SMILES, a name, a paste, a molecule from 3D drawn as a formula, a
+  plugin's drawing, a conversation's new structure - has no drawing of
+  its own to fall back to. Where the engine's layout of it keeps every
+  configuration it was given but lays two atoms on each other, or an atom
+  on a bond (closer than a tenth of a bond, `utils/onEachOther.ts`), that
+  layout is put down, and each atom lying on another atom or on a bond is
+  ringed: "This atom lies on another atom or on a bond: the layout could
+  not keep them apart. Move it clear, or draw it another way." The tip
+  says "5 atoms lie on another atom or a bond: ringed". An atom moved
+  clear by hand loses its ring, and only it. Clean-up of the structure is
+  never refused for those atoms - they lay so before it - and, where the
+  engine lays it out the same, changes nothing; a layout that brings them
+  apart takes the rings with it. Halichondrin B from its SMILES was refused
+  before, as the catalogue's card showed, and is now put down so, five
+  atoms ringed. Where the layout would also lose a configuration it was
+  given, the placement is refused, as before; and a drawing on the page
+  that Clean-up would lay an atom on another is left as drawn, as before
+  (`chem/engineLayout.ts` `OverlapsRefused`, taken only for a structure
+  placed).
+- **Wedges that say no configuration, in a drawing the chemist made.**
+  Clean-up of a drawing whose wedges at a centre say no configuration -
+  drawn crossed, two of its bonds in line, at a metal of four, at an N+
+  with an H, at an amine's N, at an atom with five groups (`drawn.ts`
+  `unreadWhy`) - lays the structure out with the rest, every centre it
+  can read kept, and that centre with no wedge, ringed: "Its wedges were
+  taken off: they did not say its configuration (" and why ")." The tip
+  says "1 atom's wedges taken off: they said no configuration (ringed)".
+  One undo brings the drawing back, wedges and all. A wedge put back at
+  the centre, or anything else changed at it, takes the ring away. A
+  structure placed is still refused so: what nobody drew is not stripped
+  of its wedges.
+- **A drawing kept as it came.** A plugin's drawing refused at placement
+  is kept as it came; the configuration the plugin gave beside it is kept
+  with it for as long as Meno is open (`chem/givenKept.ts`), not saved
+  with the file. Clean-up of that drawing, unchanged - or of a copy of it
+  put down, at any place or bond length - lays it out from what it was
+  given, as the placement did, not from its wedges, which were just found
+  not to state it. Once the chemist changes it - an atom moved, a bond
+  added or wedged - it is the chemist's drawing, read from itself alone.
 
 ## The same drawing in every engine
 

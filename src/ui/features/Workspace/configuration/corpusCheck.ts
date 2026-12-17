@@ -99,7 +99,6 @@ export const keptAgrees = (m: Model) => {
 /** The benchmark's molecules whose check fails today, each with why (a test that fails as named here, and passes when the cause is gone, says so). */
 const BENCHMARK_NOT_YET: Record<string, string> = {
   "alpha-Amanitin": "the drawing is read as another configuration than the SMILES states",
-  "Halichondrin B": "the structure cannot be laid out without putting one atom on another or on a bond",
 };
 
 /** The layout benchmark's molecules whose SMILES state a configuration (scripts/layout: drugs and natural products, PubChem's SMILES). */

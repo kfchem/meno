@@ -8,6 +8,7 @@ import { useEditor, useEditorStore } from "../store";
 import type { Model } from "../store/types";
 import { magnifiedMarkShift } from "../utils/cornerMarks";
 import { figureNotesKey, figureNotesOf } from "../utils/figureNotes";
+import { layoutNotesKey, layoutNotesOf } from "../utils/layoutNotes";
 import MagnifiedMark from "./MagnifiedMark";
 import PageHtml from "./PageHtml";
 
@@ -30,10 +31,10 @@ export default function MagnifiedMarks2D() {
       }),
     [model],
   );
-  // (the atoms of the structures with a notice's mark - read from a figure: worked out again only as those change)
-  const notesKey = useMemo(() => figureNotesKey(model), [model]);
+  // (the atoms of the structures with a notice's mark - read from a figure, or left marked by the layout: worked out again only as those change)
+  const notesKey = useMemo(() => `${figureNotesKey(model)}#${layoutNotesKey(model)}`, [model]);
   const held = useRef<{ key: string; atoms: ReadonlySet<number> } | null>(null);
-  if (held.current?.key !== notesKey) held.current = { key: notesKey, atoms: new Set(figureNotesOf(model).flatMap((n) => [...n.atoms])) };
+  if (held.current?.key !== notesKey) held.current = { key: notesKey, atoms: new Set([...figureNotesOf(model), ...layoutNotesOf(model)].flatMap((n) => [...n.atoms])) };
   const signed = held.current.atoms;
   return (
     <>
