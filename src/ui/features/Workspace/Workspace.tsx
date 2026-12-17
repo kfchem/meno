@@ -3391,6 +3391,12 @@ function WorkspaceContent({
             if (!makes && (!first || standing === "none") && !scheme) return undefined;
             const ids = maps.map((m) => m.id);
             const sideWords = ["Before", "After"] as const;
+            // (what its maps say of their scheme's numbers - a step back at the start, atoms not numbered - from whichever of them says
+            //  it: the step that closes a ring is seldom the first map of the structure right-clicked)
+            const said = (words: (n: NonNullable<typeof scheme>) => string | null) =>
+              maps.map((m) => schemeOfMap(schemes, { structureMap: m.id })).map((n) => (n ? words(n) : null)).find((w) => w != null) ?? null;
+            const closing = said((n) => closingSaid(n.closing));
+            const notNumbered = said((n) => notNumberedSaid(n.notNumbered, sideWords));
             // (a drawn reaction selected whole, the structure right-clicked one of it: mapped as its arrow maps it, the reactants
             //  together onto the products together - chem/atomMap `reactionSelected`)
             const reaction = makes ? reactionSelected(st.model, st.arrows, st.pluses, before, picked) : null;
@@ -3430,8 +3436,8 @@ function WorkspaceContent({
                       ...(scheme && numberingWords(scheme.own) ? { numbering: numberingWords(scheme.own)! } : {}),
                       onExport: () => void files.exportReaction3d({ structureMap: first.id }),
                       unpaired: unpairedSaid(first.map, sideWords) ?? undefined,
-                      ...(scheme && closingSaid(scheme.closing) ? { closing: closingSaid(scheme.closing)! } : {}),
-                      ...(scheme && notNumberedSaid(scheme.notNumbered, sideWords) ? { notNumbered: notNumberedSaid(scheme.notNumbered, sideWords)! } : {}),
+                      ...(closing ? { closing } : {}),
+                      ...(notNumbered ? { notNumbered } : {}),
                       conformers: conformersSaid(first.map, st.molecules3d, st.model),
                       ...(first.map.pairs ? { paired: first.map.pairs.before.length * first.map.pairs.after.length } : {}),
                       pair: (() => {
