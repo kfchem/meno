@@ -960,31 +960,33 @@ they hang from.
   whichever its bonds lie nearer to, for every metal (`LayoutAtom.fourForm`):
   drawn upright, it is held upright; drawn as an X, it is never turned
   upright, held to the X only where it would be anyway and otherwise left
-  as drawn. A drawing nobody made - the plugin's for a typed SMILES or a
-  step's structure, a molecule in 3D drawn as a formula - is laid out as
-  new: its metal by the rule above, not in whichever form its coordinates
-  happen to have, nor with its donors opposite each other as they happen
-  to lie there (`laidOut`'s `asNew`) - but at a metal whose arrangement
-  the SMILES gives, a mark at the metal's own atom (@SP1 to @SP3 on four
-  neighbours, @OH1 to @OH30 on six, a bare @ or @@ on six read as @OH1 or
-  @OH2; any other mark states no pairs, and the metal is not given - a
-  bare @ at four, a tetrahedral mark, among them, the rest of the SMILES
-  read all the same), the
-  pairs across are read from the mark itself by Meno's one SMILES reader
-  (`readSmiles` with its metal marks, `metalPairsIn`: the OpenSMILES shapes
+  as drawn. A drawing nobody made - a step's structure, a molecule in 3D
+  drawn as a formula, a SMILES's - is laid out as new: its metal by the
+  rule above, not in whichever form its coordinates happen to have, nor
+  with its donors opposite each other as they happen to lie there
+  (`laidOut`'s `asNew`) - but at a metal whose arrangement the SMILES
+  gives, a mark at the metal's own atom (@SP1 to @SP3 on four neighbours,
+  @OH1 to @OH30 on six, a bare @ or @@ on six read as @OH1 or @OH2; any
+  other mark states no pairs, and the metal is not given - a bare @ at
+  four, a tetrahedral mark, among them, the rest of the SMILES read all
+  the same), the pairs across are read from the mark itself by Meno's one
+  SMILES reader (`readSmiles`, its `arrangements`: the OpenSMILES shapes
   and table, by the neighbours' written order - ring closures, two-digit
   ones too, as their digits come; an atom class says nothing of where),
-  and the plugin's places and its form are kept: the isomer typed, no
-  mark. A marked metal - chelated or not - is taken as given only where
-  the finished drawing has those pairs; where it has others, it is marked
-  as not given (`marksKept`), never an isomer the input did not write: the
-  plugin's picture was found not always to carry the pairs the mark states
-  (trans-[Co(en)2Cl2]+ drawn cis, mer-Co(gly)3 drawn fac). Where Meno
-  cannot read the SMILES's marks (an H written in the metal's bracket, a
-  mark that would put across two ends of one chelate whose ring, the metal
-  counted, has seven atoms or fewer - `CHELATE_RING` - or any mark of the
-  SMILES the reader refuses), no metal of it is taken as given: each is
-  laid out as new and marked as not given. A SMILES typed in Quick Add and
+  and the metal is drawn with them: the engine is given them, and lays a
+  chelated metal of six out so where it can (`LayoutInput.arrangements`);
+  each donor of one whose donors are joined only through it is then set
+  round it on the spokes drawn, two by two across as the mark pairs them,
+  its own groups turned round the metal with it (fromSmiles `pairsDrawn`);
+  and the door keeps the pairs so drawn (`laidOut`'s `arranged`): the
+  isomer typed, no mark. A marked metal - chelated or not - is taken as
+  given only where the finished drawing has those pairs; where it has
+  others (fac-Co(gly)3, which the engine cannot yet draw fac), it is
+  marked as not given (`marksKept`), never an isomer the input did not
+  write. A mark Meno cannot read (an H written in the
+  metal's bracket, a mark that would put across two ends of one chelate
+  whose ring, the metal counted, has seven atoms or fewer -
+  `CHELATE_RING`) refuses the SMILES, in words that say where. A SMILES typed in Quick Add and
   one pasted as text are read and put down alike, and a metal's mark goes
   onto the page with it, whatever numbers its atoms take there; a metal
   not given is marked

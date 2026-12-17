@@ -37,8 +37,12 @@ export function drawnFromSmiles(smiles: string, sugars: "flat" | "chairs" = "fla
     atoms: s.atoms.map((a, i) => ({ id: i + 1, el: a.el, x: 0, y: 0, r: 0.9, ...(a.charge ? { charge: a.charge } : {}), ...(a.isotope ? { isotope: a.isotope } : {}), ...written(i) })) as Model["atoms"],
     bonds: input.bonds.map((b, k) => ({ id: 1000 + k, a: b.a + 1, b: b.b + 1, order: b.order as 1 | 2 | 3 })),
   };
-  const laid = sugars === "flat" ? { ...input, sugarsFlat: true as const } : input;
-  const job = { input: laid, ids: model.atoms.map((a) => a.id), folded: new Map<number, number[]>() };
+  // (and which donors of a metal its mark puts across - for the engine to lay a chelated metal out so, where it can: lib/layout/ringSystem)
+  const marked = s.arrangements ? { ...input, arrangements: s.arrangements } : input;
+  const laid = sugars === "flat" ? { ...marked, sugarsFlat: true as const } : marked;
+  // (a metal its mark gives the arrangement of is not marked as one nobody gave: chem/engineLayout `relayoutFrom`)
+  const arranged = new Set((s.arrangements ?? []).map((x) => x.metal + 1));
+  const job = { input: laid, ids: model.atoms.map((a) => a.id), folded: new Map<number, number[]>(), ...(arranged.size ? { arranged } : {}) };
   const change = relayoutFrom(model, model, job, layout2D(laid));
   return relayout({ ...emptyWorkspaceDocument(), model, nextId: 2000 }, change).model;
 }

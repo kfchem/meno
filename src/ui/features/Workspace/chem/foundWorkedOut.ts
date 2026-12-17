@@ -6,8 +6,8 @@
  * found structure's formula is checked on (`formulaOfDrawn`); its
  * covalently bound parts; and its stereocentres and stereo double bonds,
  * defined and not, by Meno's own candidates, as a drawing's open stereo is
- * read (./menoIsomers). What cannot be worked out - a SMILES with no
- * plugin at hand to read it, stereo that takes too long - is left out,
+ * read (./menoIsomers). What cannot be worked out - a SMILES Meno does
+ * not read or cannot lay out, stereo that takes too long - is left out,
  * never guessed: its row then says less.
  */
 import { candidates } from "../../../../lib/chem/perception/stereo/candidates";
@@ -17,7 +17,7 @@ import { editorModelOf } from "../utils/io";
 import { blocksRead, decidingAwaited, leftByMeno } from "./menoIsomers";
 import { formulaOfDrawn, formulaWritten, type NamedStructure } from "./nameLookup";
 
-/** How a structure given alone is worked out: its SMILES made a MOL block - null where nothing at hand reads it - the page given back while stereo is decided (`pause`), and how long that may take (`ms`). */
+/** How a structure given alone is worked out: its SMILES made a MOL block - null where it is not read or laid out - the page given back while stereo is decided (`pause`), and how long that may take (`ms`). */
 export type WorkOutSteps = {
   molblock: (smiles: string) => Promise<string | null>;
   pause: () => Promise<void>;

@@ -10,11 +10,13 @@ import { writeClipboard } from "../../../../lib/clipboard";
 import type { Model } from "../store/types";
 import { SEVERAL_SMILES, structureOnClipboard } from "./fromClipboard";
 
-/** What a SMILES read is asked for, and what it gives: one atom per letter, in a row - the SMILES's own reading is the plugin's. */
+/** What a SMILES read is asked for - and with text after a space ignored or refused - and what it gives: one atom per letter, in a row - the SMILES's own reading is Meno's reader's. */
 const asked: string[] = [];
+const after: (string | undefined)[] = [];
 vi.mock("./fromSmiles", () => ({
-  structureFromSmiles: async (smiles: string): Promise<Model> => {
+  structureFromSmiles: async (smiles: string, _style?: unknown, space?: string): Promise<Model> => {
     asked.push(smiles);
+    after.push(space);
     return { atoms: [...smiles].map((c, i) => ({ id: i + 1, x: i, y: 0, r: 0.9, el: c })), bonds: [] };
   },
 }));
@@ -37,10 +39,22 @@ const MOL = [
 describe("a structure pasted as a MOL file or a SMILES", () => {
   it("reads a SMILES given as one, as a SMILES typed in is", async () => {
     asked.length = 0;
+    after.length = 0;
     await writeClipboard([{ flavor: "smiles", text: "CCO\n" }]);
     const got = (await structureOnClipboard())!;
     expect(asked).toEqual(["CCO"]);
     expect(got.atoms.map((a) => a.el)).toEqual(["C", "C", "O"]);
+    // (a name after it, past a space, its own: ignored, as a SMILES pasted is - never refused as one typed is)
+    expect(after).toContain("ignore");
+    expect(after).not.toContain("refuse");
+    expect(after).not.toContain(undefined);
+  });
+
+  it("reads plain text that looks like a SMILES as one pasted, text after a space ignored", async () => {
+    after.length = 0;
+    await writeClipboard([{ flavor: "text", text: "CCO" }]);
+    expect((await structureOnClipboard())!.atoms).toHaveLength(3);
+    expect(after).toEqual(["ignore"]);
   });
 
   it("reads a MOL file, its atoms where the file has them", async () => {

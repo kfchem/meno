@@ -1065,10 +1065,13 @@ export const NOT_READ_NAMED = 30;
 /** The most characters of what a step names where its line is pointed at (`StepRan.named`) a saved page keeps (workflow/saved). */
 export const NAMED_KEPT = 4000;
 
-/** Why a SMILES could not be read, from what the roles' `from_smiles` said: its words after "could not be read", else none known. */
+/**
+ * Why a SMILES a step made was not drawn, from what reading it said (chem/fromSmiles `smilesMadeDrawn`): Meno's reader's words after
+ * "could not be read"; that it could not be laid out, where it read; else none known.
+ */
 export function unreadWhy(said: string): string {
   const m = /could not be read: (.+?)\.?$/.exec(said.trim());
-  return m ? m[1] : "not read";
+  return m ? m[1] : /^It could not be laid out\.?$/.test(said.trim()) ? "it could not be laid out" : "not read";
 }
 
 /**

@@ -10,9 +10,9 @@ import type { Axial, CisTrans, Cumulated, Tetrahedral } from "../../../../lib/ch
 
 /**
  * What a structure's source gives of its configuration: the plugin's centres and double bonds, where it sent them, and the text's axes and odd
- * cumulenes - and `own`, the centres with a lone pair that Meno's own reading of the text gives and the plugin's reading leaves out (an N-aryl
- * oxaziridine's N: fromSmiles `lonePairsGivenOf`). Those are laid over whatever else stands: the plugin's reading where it sent one, else the
- * drawing's own reading of its marks, every other centre of which is kept - they never take the place of the whole.
+ * cumulenes - and `own`, the centres with a lone pair that Meno's own reading of the text gives (an N-aryl oxaziridine's N: fromSmiles
+ * `ownSmilesPlaced`). Those are laid over whatever else stands: the plugin's reading where it sent one, else the drawing's own reading of its
+ * marks, every other centre of which is kept - they never take the place of the whole.
  */
 export type Given = { axes: readonly Axial[]; cumulated: readonly Cumulated[]; configuration?: IsomerConfiguration; own?: readonly ConfiguredCentre[] };
 

@@ -12,10 +12,9 @@ import { askToConnect, useNetwork, type ConsentRequest } from "../../../../lib/n
 import { stopWorker, workerOf, workerRunning, type PluginWorker } from "../../../../lib/plugins/process";
 import { pyEnvReady } from "../../../../lib/pyEnv";
 import { failureSaid, offlineWords, startFailure } from "../../../../lib/plugins/failureSaid";
-import { chemAtHand, chemWorker } from "../../../../lib/roles/worker";
 import { foundOf, listSaid, lookupConsentOf, lookupHosts, lookupPurpose, MOST_NAMED, NAME_MOST, type Answer, type NameFound, type NamedStructure } from "./nameLookup";
 import { workedOut, type WorkOutSteps } from "./foundWorkedOut";
-import { molblockOfSmiles, STEREO_ASK_MS } from "./fromSmiles";
+import { smilesBlock, STEREO_ASK_MS } from "./fromSmiles";
 
 /**
  * How long a lookup may take, whole: two requests to the service, each
@@ -99,9 +98,9 @@ const nextFrame = () =>
     if (typeof requestAnimationFrame === "function") requestAnimationFrame(() => (clearTimeout(timer), go()));
   });
 
-/** Meno's way of working out a structure given alone: its SMILES read by the plugin that reads SMILES, only where that is at hand - nothing set up or asked for it. */
+/** Meno's way of working out a structure given alone: its SMILES read by Meno's own reader and drawn by its engine - no plugin asked. */
 const MENO_WORK_OUT: WorkOutSteps = {
-  molblock: async (smiles) => ((await chemAtHand("smiles").catch(() => false)) ? (await molblockOfSmiles(await chemWorker("smiles"), smiles)).molblock : null),
+  molblock: async (smiles) => smilesBlock(smiles),
   pause: nextFrame,
   ms: STEREO_ASK_MS,
 };
