@@ -11,6 +11,7 @@
  */
 import { atTrueSize } from "../../../../lib/chem/magnified2d";
 import { styleOf } from "../../../../lib/chem/style";
+import { parity } from "../../../../lib/chem/perception/stereo/geometry";
 import { linkAngleHeld, LINK_ANGLE } from "../../../../lib/layout/chairTurns";
 import type { Relayout, WrittenAsLabel } from "../document";
 import { CleanUpSuperseded, drawnAfresh, DRAWN_FLAT, partOf, type CleanUpPage } from "../chem/cleanUp";
@@ -222,28 +223,11 @@ function stereoKept(m: Model, after: Model, piece: ReadonlySet<number>): boolean
     const now = q.centres.get(id);
     if (!now) return false;
     // (the same centre: its neighbours in the same order, its sense the same - or one swap and the other sense)
-    const swaps = parity(c.neighbours, now.neighbours);
-    if (swaps == null || (swaps ? -now.volume : now.volume) !== c.volume) return false;
+    if (c.neighbours.length !== now.neighbours.length || c.neighbours.some((x) => !now.neighbours.includes(x))) return false;
+    const odd = parity(c.neighbours.map((x) => now.neighbours.indexOf(x))) < 0;
+    if ((odd ? -now.volume : now.volume) !== c.volume) return false;
   }
   return true;
-}
-
-/** The parity of the permutation taking `a` to `b` (0 even, 1 odd), none where they hold different atoms. */
-function parity(a: readonly number[], b: readonly number[]): 0 | 1 | null {
-  if (a.length !== b.length || a.some((x) => !b.includes(x))) return null;
-  const at = a.map((x) => b.indexOf(x));
-  let odd = 0;
-  const seen = new Array(at.length).fill(false);
-  for (let i = 0; i < at.length; i++) {
-    if (seen[i]) continue;
-    let len = 0;
-    for (let j = i; !seen[j]; j = at[j]) {
-      seen[j] = true;
-      len++;
-    }
-    odd ^= (len + 1) % 2;
-  }
-  return odd as 0 | 1;
 }
 
 /** The edits that lay `piece` where `to` puts it - its depth gone, the door's wedges on it - and move every other side along. */
