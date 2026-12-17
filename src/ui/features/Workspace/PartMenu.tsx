@@ -367,7 +367,7 @@ export default function PartMenu({
    * What `onCleanUp` cleans up, cleaned up once as the chemist sets it (CleanUpWithOptions): the options that can change anything for
    * those structures (lib/chem/cleanUpOptions `rowsFor`), and that one Clean-up run. Unset where none can.
    */
-  cleanUpWith?: { rows: readonly CleanUpRow[]; run: (options: CleanUpOptions) => void };
+  cleanUpWith?: { rows: readonly CleanUpRow[]; bond?: number; run: (options: CleanUpOptions) => void };
   /**
    * The selected part of the structure under the pointer cleaned up alone, the rest of it as it is: where two or more of its atoms or
    * bonds are selected and the part they make is less than the whole (chem/cleanUp `partSelected`). An icon next to the
@@ -792,6 +792,7 @@ export default function PartMenu({
           own: (
             <CleanUpWithOptions
               rows={cleanUpWith.rows}
+              bond={cleanUpWith.bond}
               run={(options) => {
                 onClose();
                 cleanUpWith.run(options);
@@ -1015,7 +1016,8 @@ export default function PartMenu({
     { name: "Charge one up", keys: "+", run: () => onCharge(1), icon: MENU_ICONS.chargeUp },
     { name: "Charge one down", keys: "\u2212", run: () => onCharge(-1), icon: MENU_ICONS.chargeDown },
     ...bondKinds,
-    ...(onCleanUpPart ? [{ name: "Clean up this part", keys: keys ? cleanUpKey : "", run: onCleanUpPart, icon: MENU_ICONS.cleanUp }] : []),
+    // (and cleaned up once as the chemist sets it, under it: CleanUpWithOptions, where the part has anything to set)
+    ...(onCleanUpPart ? [{ name: "Clean up this part", keys: keys ? cleanUpKey : "", run: onCleanUpPart, icon: MENU_ICONS.cleanUp }, ...withOptions] : []),
     ...colour,
     del("Delete", keys),
     { name: radical ? "No unpaired electron" : "Unpaired electron", keys: "", run: onRadical },
