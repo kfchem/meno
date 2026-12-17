@@ -30,7 +30,7 @@ import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { aromaticIn } from "../../../../lib/chem/aromaticity";
 import { implicitHydrogens } from "../../../../lib/chem/molecule";
 import { smallestRings } from "../../../../lib/layout/rings";
-import { chairsPlaced } from "../../../../lib/layout/chairTurns";
+import { chairsPlaced, GROUP_TURN, linkAngleHeld } from "../../../../lib/layout/chairTurns";
 import { isName } from "../../../../lib/layout/names";
 import { readAs } from "../chem/drawing";
 import { identityText } from "../../../../lib/chem/identity";
@@ -175,10 +175,13 @@ type Way = { d: ChairDrawing; at: Map<number, number>; places: Map<number, { x: 
 /**
  * *Draw as chair* on the flat six-ring through atom `id` of the structure `part`: the atoms and bonds that change, the compound the same; a
  * line saying why where the ring has centres and none is given (`NOT_DRAWN`); none where the tool does not draw this ring (see the module).
+ * `held`: the atoms of the structure that hold a projection already - a chair drawn before on another of its rings, by their depth, or a
+ * ring drawn by hand in perspective - none of them the ring's own; what hangs from a group of the ring and holds one of them is moved
+ * along whole, never turned with its bond, so that it stays the projection it is (`heldSides`). Unset: the atoms drawn with depth.
  */
-export function chairFromFlat(part: Model, id: number): FromFlat | { refused: string } | null {
+export function chairFromFlat(part: Model, id: number, held: ReadonlySet<number> = new Set(part.atoms.filter((a) => a.z != null).map((a) => a.id))): FromFlat | { refused: string } | null {
   const ring = flatRingOf(part, id);
-  if (!ring) return null;
+  if (!ring || ring.some((r) => held.has(r))) return null;
   const { given, open, ranks } = centresOf(part, ring);
   if (!given.size && open.size) return { refused: NOT_DRAWN };
   // (what the drawing's wedges say at each ring atom, by atom id, centre or not: at a carbon whose two groups are alike - a gem-dimethyl - or
@@ -205,6 +208,9 @@ export function chairFromFlat(part: Model, id: number): FromFlat | { refused: st
     }
     return out;
   };
+  // (the groups whose side holds a projection already - another ring drawn as a chair before, a sugar's next unit - each moved along whole,
+  //  never turned: the one holding the most of it stays where it is, the new chair set beside it, its bond to it on the chair's place)
+  const sides = heldSides(ring, groups, hanging, held, ranks);
   // (a group typed as a label - tBu, iPr, Ph, OMe - read as the atoms it holds: its size and kind are its structure's, its first atom keeping
   //  its id; what moves is the drawing's)
   const read = labelsDrawnOut(part);
@@ -258,16 +264,24 @@ export function chairFromFlat(part: Model, id: number): FromFlat | { refused: st
           }
           // (lying as near the flat drawing as it can: how far the ring atoms move)
           const moved = ring.reduce((s, r) => s + Math.hypot(d.atoms[k.get(r)!].x - at.get(r)!.x, d.atoms[k.get(r)!].y - at.get(r)!.y) ** 2, 0);
-          // (a pyranose's: C-1 at the right-hand end and its ring O behind it, the far one of C-1's two ring neighbours)
-          let pyranose = 0;
+          // (a pyranose's: C-1 at the right-hand end and its ring O behind it, the far one of C-1's two ring neighbours - and, where a side
+          //  of it is held, C-1 still at the right-hand end, its ring O behind where each held side's link keeps its angle so, else in front:
+          //  the same chair seen from its other side, as Clean-up turns a sugar over on its link)
+          let right = 0;
+          let behind = 0;
           if (c1 != null) {
             const p1 = d.atoms[k.get(c1)!];
-            const right = ring.every((r) => d.atoms[k.get(r)!].x <= p1.x + 1e-9);
+            right = ring.every((r) => d.atoms[k.get(r)!].x <= p1.x + 1e-9) ? 0 : 1;
             const other = near(c1).find((n) => inRing.has(n) && n !== ringO[0])!;
-            const behind = d.atoms[k.get(ringO[0])!].z! < d.atoms[k.get(other)!].z!;
-            pyranose = right && behind ? 0 : 1;
+            behind = d.atoms[k.get(ringO[0])!].z! < d.atoms[k.get(other)!].z! ? 0 : 1;
           }
-          ways.push({ d, at: k, places, wavy: way.wavy.map(idOf), key: [...way.key, way.tie, pyranose, Math.round(moved * 1e6) / 1e6, form === FIRST_FORM ? 0 : 1] });
+          // (each held side's link: a glycosidic O's angle between its bond to the new chair, on the chair's place, and its own bond, which
+          //  it keeps - within a link's bounds, as Clean-up holds a sugar's link; a ring atom's bond to the new chair still on its own place)
+          const links = sides.held.filter((g) => !linkHeld(g.first, places.get(g.first), d.atoms[k.get(g.at)!], near, at, g.at)).length;
+          // (and, all that tied, the new chair - its ring atoms and its other groups' first atoms - clear of every held side as it will lie:
+          //  the fewest of them within half a bond of an atom of one)
+          const meets = sides.held.length ? meetsHeld(sides, ring.map((r) => d.atoms[k.get(r)!]), groups, places, at, length) : 0;
+          ways.push({ d, at: k, places, wavy: way.wavy.map(idOf), key: [...way.key, way.tie, right, links, behind, meets, Math.round(moved * 1e6) / 1e6, form === FIRST_FORM ? 0 : 1] });
         }
       }
     }
@@ -278,18 +292,34 @@ export function chairFromFlat(part: Model, id: number): FromFlat | { refused: st
     return 0;
   });
   const best = ways[0];
-  // (the ring atoms on the chair's places with its depth; each group's first atom on its place, what hangs from it carried as drawn)
+  // (where a side is held, the chair moved whole so that the side holding the most stays where it is: its first atom on the chair's place)
+  const kept = sides.kept;
+  const keptAt = kept ? best.places.get(kept.first) : undefined;
+  const shift = kept && keptAt ? { x: at.get(kept.first)!.x - keptAt.x, y: at.get(kept.first)!.y - keptAt.y } : { x: 0, y: 0 };
+  // (the ring atoms on the chair's places with its depth; each group's first atom on its place, what hangs from it carried as drawn - turned
+  //  as its bond to the ring turns, or, a held side, moved along whole)
   const atoms = new Map<number, Atom>();
   for (const r of ring) {
     const p = best.d.atoms[best.at.get(r)!];
     const { stereoCentre: _c, ...was } = at.get(r)!;
-    atoms.set(r, { ...was, x: p.x, y: p.y, z: p.z, ...(stated.has(r) ? { stereoCentre: true } : {}), stereoShown: true });
+    atoms.set(r, { ...was, x: p.x + shift.x, y: p.y + shift.y, z: p.z, ...(stated.has(r) ? { stereoCentre: true } : {}), stereoShown: true });
   }
+  const heldFirst = new Map(sides.held.map((g) => [g.first, g]));
   for (const r of ring) {
     for (const g of groups.get(r)!) {
-      const p = best.places.get(g);
-      if (!p) continue;
+      const placed = best.places.get(g);
+      if (!placed) continue;
+      const p = { x: placed.x + shift.x, y: placed.y + shift.y };
       const a = at.get(g)!;
+      const side = heldFirst.get(g);
+      if (side) {
+        if (side === kept) continue;
+        for (const h of side.atoms) {
+          const b = at.get(h)!;
+          atoms.set(h, { ...b, x: b.x + p.x - a.x, y: b.y + p.y - a.y });
+        }
+        continue;
+      }
       const q = atoms.get(r)!;
       const turned = turnedWith(at.get(r)!, a, q, p);
       for (const h of hanging(r, g)) {
@@ -327,6 +357,7 @@ export function chairFromFlat(part: Model, id: number): FromFlat | { refused: st
       L: length,
       units: [ordered.map((id) => at2.get(id)!)],
     });
+    // (the turns move only the new chair's free groups, which reach no ring: never a side holding another ring's projection)
     now.atoms.forEach((a, i) => {
       if (Math.hypot(placed.x[i] - a.x, placed.y[i] - a.y) > 1e-12) atoms.set(a.id, { ...(atoms.get(a.id) ?? a), x: placed.x[i], y: placed.y[i] });
     });
@@ -352,4 +383,89 @@ export function chairFromFlat(part: Model, id: number): FromFlat | { refused: st
   const chair = withChair(part, made);
   if (identityOfDrawn(chair).text !== identityOfDrawn(part).text || !sameStereo(part, chair)) return { refused: CHAIR_CHANGED };
   return made;
+}
+
+/** A group of the ring held whole: its ring atom, its first atom, every atom hanging from it, and how many of them hold a projection. */
+type HeldSide = { at: number; first: number; atoms: number[]; holds: number };
+
+/**
+ * The groups of `ring` whose side holds an atom of `held` (a projection drawn already), and the one of them that stays where it is: the one
+ * holding the most such atoms, of two alike the one whose first atom ranks lowest in the canonical order (`ranks`) - by the structure, never
+ * the atoms' ids. None kept where none is held.
+ */
+function heldSides(
+  ring: readonly number[],
+  groups: ReadonlyMap<number, number[]>,
+  hanging: (from: number, first: number) => number[],
+  held: ReadonlySet<number>,
+  ranks: ReadonlyMap<number, number>,
+): { held: HeldSide[]; kept: HeldSide | null } {
+  const sides: HeldSide[] = [];
+  for (const r of ring) {
+    for (const g of groups.get(r) ?? []) {
+      const atoms = hanging(r, g);
+      const holds = atoms.filter((h) => held.has(h)).length;
+      if (holds) sides.push({ at: r, first: g, atoms, holds });
+    }
+  }
+  const kept = sides.reduce<HeldSide | null>((m, s) => (!m || s.holds > m.holds || (s.holds === m.holds && (ranks.get(s.first) ?? 0) < (ranks.get(m.first) ?? 0)) ? s : m), null);
+  return { held: sides, kept };
+}
+
+/**
+ * Whether a held side's link keeps its angles with the new chair, its first atom `first` put on the chair's place `place` for it off its ring
+ * atom (at `ringAt` in the chair): of two bonds - a glycosidic O - the angle there within a link's bounds (lib/layout/chairTurns
+ * `LINK_ANGLE`, as Clean-up holds a sugar's link); of three or more - a ring atom of a chair drawn before - its bond to the ring still where
+ * it was drawn, on its own chair's place, within the turn Meno reads a bond on its place by (chairTurns `GROUP_TURN`; chair `placeHeld`).
+ */
+function linkHeld(
+  first: number,
+  place: { x: number; y: number } | undefined,
+  ringAt: { x: number; y: number },
+  near: (x: number) => number[],
+  at: ReadonlyMap<number, Atom>,
+  ringAtom: number,
+): boolean {
+  if (!place) return false;
+  const back = { x: ringAt.x - place.x, y: ringAt.y - place.y };
+  const a = at.get(first)!;
+  const degrees = (v: { x: number; y: number }) => (Math.abs(Math.atan2(back.x * v.y - back.y * v.x, back.x * v.x + back.y * v.y)) * 180) / Math.PI;
+  const own = near(first).filter((n) => n !== ringAtom);
+  if (own.length !== 1) {
+    const r = at.get(ringAtom)!;
+    return degrees({ x: r.x - a.x, y: r.y - a.y }) <= GROUP_TURN + 1e-6;
+  }
+  const b = at.get(own[0])!;
+  return linkAngleHeld(degrees({ x: b.x - a.x, y: b.y - a.y }));
+}
+
+/**
+ * How many atoms of a new chair - its ring atoms at `ringAt` and each of its groups' first atoms on its place, held sides' aside - would lie
+ * within half a bond of an atom of a held side, every held side where it will lie: the one kept where it is, any other moved along to its
+ * place. The chair's places are its own; the kept side's place sets where it all goes.
+ */
+function meetsHeld(
+  sides: { held: HeldSide[]; kept: HeldSide | null },
+  ringAt: readonly { x: number; y: number }[],
+  groups: ReadonlyMap<number, number[]>,
+  places: ReadonlyMap<number, { x: number; y: number }>,
+  at: ReadonlyMap<number, Atom>,
+  length: number,
+): number {
+  const kept = sides.kept!;
+  const keptAt = places.get(kept.first);
+  if (!keptAt) return 0;
+  const shift = { x: at.get(kept.first)!.x - keptAt.x, y: at.get(kept.first)!.y - keptAt.y };
+  const firsts = new Set(sides.held.map((g) => g.first));
+  const mine = [
+    ...ringAt,
+    ...[...groups.values()].flat().flatMap((g) => (firsts.has(g) || !places.has(g) ? [] : [places.get(g)!])),
+  ].map((p) => ({ x: p.x + shift.x, y: p.y + shift.y }));
+  const theirs = sides.held.flatMap((g) => {
+    const p = places.get(g.first);
+    const a = at.get(g.first)!;
+    const move = g === kept || !p ? { x: 0, y: 0 } : { x: p.x + shift.x - a.x, y: p.y + shift.y - a.y };
+    return g.atoms.map((h) => ({ x: at.get(h)!.x + move.x, y: at.get(h)!.y + move.y }));
+  });
+  return mine.filter((p) => theirs.some((q) => Math.hypot(p.x - q.x, p.y - q.y) < length / 2)).length;
 }
