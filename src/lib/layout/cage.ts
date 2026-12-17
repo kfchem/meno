@@ -40,6 +40,7 @@ import { SHARED_WITH_A_DOUBLE_BOND } from "../chem/perception/stereo/lonePairs";
 import { CAGE_MOST_RING, smallestSets, WHOLE_SOLID_MOST_ATOMS } from "../chem/perception/cages";
 import { parity, volumeSign } from "../chem/perception/stereo/geometry";
 import type { FormsInfo } from "./cageForms";
+import * as ownMath from "../ownMath";
 
 export type Vec3 = [number, number, number];
 
@@ -80,7 +81,7 @@ function classical(D: number[][]): Vec3[] {
   const found: number[][] = [];
   for (let k = 0; k < 3; k++) {
     // the next eigenvector by power iteration, the earlier ones taken out
-    let v = Array.from({ length: n }, (_, i) => Math.sin(1 + i * (k + 1.7)));
+    let v = Array.from({ length: n }, (_, i) => ownMath.sin(1 + i * (k + 1.7)));
     let value = 0;
     for (let it = 0; it < 200; it++) {
       let w = B.map((row) => row.reduce((s, b, j) => s + b * v[j], 0));
@@ -88,7 +89,7 @@ function classical(D: number[][]): Vec3[] {
         const d = w.reduce((s, x, i) => s + x * f[i], 0);
         w = w.map((x, i) => x - d * f[i]);
       }
-      const norm = Math.hypot(...w) || 1;
+      const norm = ownMath.hypotOf(w) || 1;
       value = norm;
       v = w.map((x) => x / norm);
     }
@@ -114,7 +115,7 @@ function majorise(X: Vec3[], D: number[][]): Vec3[] {
         const dx = P[i][0] - P[j][0];
         const dy = P[i][1] - P[j][1];
         const dz = P[i][2] - P[j][2];
-        const d = Math.hypot(dx, dy, dz) || 1e-9;
+        const d = ownMath.hypot(dx, dy, dz) || 1e-9;
         const f = D[i][j] / d;
         acc[0] += w * (P[j][0] + f * dx);
         acc[1] += w * (P[j][1] + f * dy);
@@ -152,7 +153,7 @@ function settle(X: Vec3[], T: Targets, hold: readonly Held[] = []): Vec3[] {
   const P = X.map((p) => [...p] as Vec3);
   const pull = (i: number, j: number, target: number, k: number, onlyApart: boolean) => {
     const d: Vec3 = [P[j][0] - P[i][0], P[j][1] - P[i][1], P[j][2] - P[i][2]];
-    const l = Math.hypot(...d) || 1e-9;
+    const l = ownMath.hypotOf(d) || 1e-9;
     if (onlyApart && l >= target) return;
     const f = ((l - target) / l) * 0.5 * k;
     for (let c = 0; c < 3; c++) {
@@ -240,9 +241,9 @@ function viewCost(
   /** Only its faults: atoms on atoms or on bonds, a bond far too short, bonds crossing with neither behind - not its bonds uneven, nor one passing behind another. */
   faultsOnly = false,
 ): number {
-  const lens = bonds.map(([a, b]) => Math.hypot(pts[a].x - pts[b].x, pts[a].y - pts[b].y));
+  const lens = bonds.map(([a, b]) => ownMath.hypot(pts[a].x - pts[b].x, pts[a].y - pts[b].y));
   const mean = lens.reduce((s, v) => s + v, 0) / lens.length;
-  const spread = Math.sqrt(lens.reduce((s, v) => s + (v - mean) ** 2, 0) / lens.length) / mean;
+  const spread = Math.sqrt(lens.reduce((s, v) => s + ownMath.sq(v - mean), 0) / lens.length) / mean;
   let cost = faultsOnly ? 0 : 20 * spread;
   for (const l of lens) if (l / mean < 0.55) cost += 5;
   const bonded = new Set(bonds.map(([a, b]) => `${Math.min(a, b)},${Math.max(a, b)}`));
@@ -251,7 +252,7 @@ function viewCost(
       if (bonded.has(`${i},${j}`)) continue;
       // (one in front of the other may come a little nearer)
       const apart = depth && Math.abs(depth[i] - depth[j]) > 0.25;
-      if (Math.hypot(pts[i].x - pts[j].x, pts[i].y - pts[j].y) / mean < (apart ? Math.min(near, 0.45) : near)) cost += 10;
+      if (ownMath.hypot(pts[i].x - pts[j].x, pts[i].y - pts[j].y) / mean < (apart ? Math.min(near, 0.45) : near)) cost += 10;
     }
     for (const [a, b] of bonds) {
       if (a === i || b === i) continue;
@@ -259,7 +260,7 @@ function viewCost(
       const vy = pts[b].y - pts[a].y;
       const l2 = vx * vx + vy * vy;
       const t = l2 ? Math.max(0, Math.min(1, ((pts[i].x - pts[a].x) * vx + (pts[i].y - pts[a].y) * vy) / l2)) : 0;
-      const d = Math.hypot(pts[i].x - (pts[a].x + t * vx), pts[i].y - (pts[a].y + t * vy));
+      const d = ownMath.hypot(pts[i].x - (pts[a].x + t * vx), pts[i].y - (pts[a].y + t * vy));
       if (d / mean < onBond) cost += 5;
     }
   }
@@ -368,7 +369,7 @@ export function bondAngle(mol: Molecule, a: number): number {
   if (orders.includes(2)) return (2 * Math.PI) / 3;
   const lonePair = SHARED_WITH_A_DOUBLE_BOND.has(mol.el[a]) && mol.neighbours[a].length <= 3;
   if (lonePair && mol.neighbours[a].some((b) => mol.neighbours[b].some((c) => orderOf(mol, b, c) === 2))) return (2 * Math.PI) / 3;
-  return Math.acos(-1 / 3);
+  return ownMath.acos(-1 / 3);
 }
 
 /**
@@ -424,13 +425,13 @@ function targetsOf(mol: Molecule, atoms: readonly number[], index: Map<number, n
       for (let q = p + 1; q < near.length; q++) {
         const [j, k] = [index.get(near[p])!, index.get(near[q])!];
         if (hop[j][k] !== 2) continue;
-        set(j, k, 2 * Math.sin(angleAt(mol, a, near[p], near[q], inside) / 2), 0.6);
+        set(j, k, 2 * ownMath.sin(angleAt(mol, a, near[p], near[q], inside) / 2), 0.6);
       }
   });
   // across a bond between two tetrahedral atoms, the atoms either side
   // staggered, not eclipsed - a ring a chair rather than a boat where it
   // can be: at least as far apart as 50 degrees round puts them
-  const tetrahedral = (v: number) => Math.abs(bondAngle(mol, v) - Math.acos(-1 / 3)) < 1e-6;
+  const tetrahedral = (v: number) => Math.abs(bondAngle(mol, v) - ownMath.acos(-1 / 3)) < 1e-6;
   for (const bond of mol.bonds) {
     const [a, b] = [bond.a, bond.b];
     if (bond.order !== 1 || !inside(a) || !inside(b) || !tetrahedral(a) || !tetrahedral(b)) continue;
@@ -466,10 +467,10 @@ function targetsOf(mol: Molecule, atoms: readonly number[], index: Map<number, n
         });
         const ta = angleAt(mol, a, x, b, inside);
         const tb = angleAt(mol, b, y, a, inside);
-        const px = { x: Math.cos(ta), y: Math.sin(ta) };
-        const py = { x: 1 - Math.cos(tb), y: (cis ? 1 : -1) * Math.sin(tb) };
+        const px = { x: ownMath.cos(ta), y: ownMath.sin(ta) };
+        const py = { x: 1 - ownMath.cos(tb), y: (cis ? 1 : -1) * ownMath.sin(tb) };
         const [i, j] = [index.get(x)!, index.get(y)!];
-        if (hop[i][j] === 3) set(i, j, Math.hypot(px.x - py.x, px.y - py.y), 0.4);
+        if (hop[i][j] === 3) set(i, j, ownMath.hypot(px.x - py.x, px.y - py.y), 0.4);
       }
     }
   }
@@ -569,9 +570,9 @@ function embedAnew(mol: Molecule, atoms: number[], index: Map<number, number>, s
   // its distances best taken)
   let best: Vec3[] = rough;
   let bestMiss = Infinity;
-  const size = Math.cbrt(atoms.length);
+  const size = ownMath.cbrt(atoms.length);
   for (let k = 0; k < starts; k++) {
-    const scatter = (i: number, c: number) => size * Math.sin(12.9898 * (i + 1) + 78.233 * (c + 1) + 37.719 * k) * Math.cos(4.1414 * (i + 1) * (k + 1) + c);
+    const scatter = (i: number, c: number) => size * ownMath.sin(12.9898 * (i + 1) + 78.233 * (c + 1) + 37.719 * k) * ownMath.cos(4.1414 * (i + 1) * (k + 1) + c);
     let X = k ? rough.map((_, i) => [0, 1, 2].map((c) => scatter(i, c)) as Vec3) : rough;
     // the solid is found from distances, which cannot tell a shape from
     // its mirror image: the one whose stereocentres are as given is taken
@@ -601,9 +602,9 @@ function miss(X: Vec3[], T: Targets): number {
   let sum = 0;
   for (let i = 0; i < X.length; i++)
     for (let j = i + 1; j < X.length; j++) {
-      const l = Math.hypot(X[i][0] - X[j][0], X[i][1] - X[j][1], X[i][2] - X[j][2]);
+      const l = ownMath.hypot(X[i][0] - X[j][0], X[i][1] - X[j][1], X[i][2] - X[j][2]);
       const d = T.d[i][j];
-      sum += d != null ? T.w[i][j] * (l - d) ** 2 : 0.3 * Math.max(0, T.least[i][j] - l) ** 2;
+      sum += d != null ? T.w[i][j] * ownMath.sq(l - d) : 0.3 * ownMath.sq(Math.max(0, T.least[i][j] - l));
     }
   return sum;
 }
@@ -761,7 +762,7 @@ function idealAnew(mol: Molecule, given: RingSystem): IdealSolid | null {
     for (let p = 0; p < k; p++)
       for (let q = p + 1; q < k; q++) {
         const s = Math.min(q - p, k - q + p);
-        const t = Math.sin((Math.PI * s) / k) / Math.sin(Math.PI / k);
+        const t = ownMath.sin((Math.PI * s) / k) / ownMath.sin(Math.PI / k);
         const at = Math.min(f[p], f[q]) * n + Math.max(f[p], f[q]);
         // (two faces asking one pair for two distances: no such solid)
         if (Math.abs((target.get(at) ?? t) - t) > 1e-9) return null;
@@ -775,7 +776,7 @@ function idealAnew(mol: Molecule, given: RingSystem): IdealSolid | null {
     let worst = 0;
     for (const [i, j, t] of pairs) {
       const d = subV(X[j], X[i]);
-      const l = Math.hypot(d[0], d[1], d[2]) || 1e-9;
+      const l = ownMath.hypot(d[0], d[1], d[2]) || 1e-9;
       worst = Math.max(worst, Math.abs(l - t));
       const f = ((l - t) / l) * 0.5;
       for (let c = 0; c < 3; c++) {
@@ -785,7 +786,7 @@ function idealAnew(mol: Molecule, given: RingSystem): IdealSolid | null {
     }
     if (worst < 1e-12) break;
   }
-  if (pairs.some(([i, j, t]) => Math.abs(Math.hypot(...subV(X[j], X[i])) - t) > 1e-6)) return null;
+  if (pairs.some(([i, j, t]) => Math.abs(ownMath.hypotOf(subV(X[j], X[i])) - t) > 1e-6)) return null;
   // its middle at the origin; a convex solid, each face flat and every other atom inside it
   const mid: Vec3 = [0, 1, 2].map((c) => X.reduce((s, p) => s + p[c], 0) / n) as Vec3;
   const Y = X.map((p) => subV(p, mid));
@@ -856,12 +857,12 @@ function clearance(pts: readonly Point[], bonds: readonly [number, number][], de
   const bonded = new Uint8Array(n * n);
   for (const [a, b] of bonds) bonded[a * n + b] = bonded[b * n + a] = 1;
   let least = Infinity;
-  for (const [a, b] of bonds) least = Math.min(least, Math.hypot(pts[a].x - pts[b].x, pts[a].y - pts[b].y) / 0.55);
+  for (const [a, b] of bonds) least = Math.min(least, ownMath.hypot(pts[a].x - pts[b].x, pts[a].y - pts[b].y) / 0.55);
   for (let i = 0; i < n; i++) {
     for (let j = i + 1; j < n; j++) {
       if (bonded[i * n + j]) continue;
       const room = Math.abs(depth[i] - depth[j]) > 0.25 ? 0.45 : 0.6;
-      least = Math.min(least, Math.hypot(pts[i].x - pts[j].x, pts[i].y - pts[j].y) / room);
+      least = Math.min(least, ownMath.hypot(pts[i].x - pts[j].x, pts[i].y - pts[j].y) / room);
     }
     for (const [a, b] of bonds) {
       if (a === i || b === i) continue;
@@ -869,7 +870,7 @@ function clearance(pts: readonly Point[], bonds: readonly [number, number][], de
       const vy = pts[b].y - pts[a].y;
       const l2 = vx * vx + vy * vy || 1;
       const t = Math.max(0, Math.min(1, ((pts[i].x - pts[a].x) * vx + (pts[i].y - pts[a].y) * vy) / l2));
-      least = Math.min(least, Math.hypot(pts[i].x - pts[a].x - t * vx, pts[i].y - pts[a].y - t * vy) / 0.3);
+      least = Math.min(least, ownMath.hypot(pts[i].x - pts[a].x - t * vx, pts[i].y - pts[a].y - t * vy) / 0.3);
     }
   }
   for (let i = 0; i < bonds.length; i++)
@@ -918,9 +919,9 @@ function clearWays(X: Vec3[], faces: readonly (readonly number[])[], bonds: [num
   const seen = (k: number, across: number, up: number): FaceSeen => {
     const { n, e1, e2 } = frames[k];
     const [turn, rise] = [(across * Math.PI) / 180, (up * Math.PI) / 180];
-    const toViewer = normalise([0, 1, 2].map((c) => Math.cos(rise) * (Math.cos(turn) * n[c] + Math.sin(turn) * e1[c]) + Math.sin(rise) * e2[c]) as Vec3);
+    const toViewer = normalise([0, 1, 2].map((c) => ownMath.cos(rise) * (ownMath.cos(turn) * n[c] + ownMath.sin(turn) * e1[c]) + ownMath.sin(rise) * e2[c]) as Vec3);
     const v = look(X, toViewer, e2);
-    const mean = bonds.reduce((s, [a, b]) => s + Math.hypot(v.pts[a].x - v.pts[b].x, v.pts[a].y - v.pts[b].y), 0) / bonds.length;
+    const mean = bonds.reduce((s, [a, b]) => s + ownMath.hypot(v.pts[a].x - v.pts[b].x, v.pts[a].y - v.pts[b].y), 0) / bonds.length;
     const pts = v.pts.map((p) => ({ x: p.x / mean, y: p.y / mean }));
     const depth = v.depth.map((z) => z / mean);
     const key = pts.map((p, i) => `${Math.round(p.x * 1e6)},${Math.round(p.y * 1e6)},${Math.round(depth[i] * 1e6)}`).sort().join(";");
@@ -975,8 +976,8 @@ function faceViews(mol: Molecule, sys: RingSystem, ideal: IdealSolid, index: Map
       out.forEach((b, j) => {
         let flat = { x: dotV(dirs[j], s.sx), y: dotV(dirs[j], s.sy) };
         // (one pointing straight at the viewer: away from the middle)
-        if (Math.hypot(flat.x, flat.y) < 1e-6) flat = { x: s.pts[i].x - middle.x, y: s.pts[i].y - middle.y };
-        const l = Math.hypot(flat.x, flat.y) || 1;
+        if (ownMath.hypot(flat.x, flat.y) < 1e-6) flat = { x: s.pts[i].x - middle.x, y: s.pts[i].y - middle.y };
+        const l = ownMath.hypot(flat.x, flat.y) || 1;
         m.set(b, { x: s.pts[i].x + flat.x / l, y: s.pts[i].y + flat.y / l });
       });
       hints.set(a, m);
@@ -1056,8 +1057,8 @@ function searchedView(mol: Molecule, sys: RingSystem, X: Vec3[], index: Map<numb
       for (const up of [1, -1]) {
         for (const front of [1, -1]) {
           for (const elev of [15, 20, 25]) {
-            const ce = Math.cos((elev * Math.PI) / 180);
-            const se = Math.sin((elev * Math.PI) / 180);
+            const ce = ownMath.cos((elev * Math.PI) / 180);
+            const se = ownMath.sin((elev * Math.PI) / 180);
             const n2: Vec3 = [nrm[0] * up, nrm[1] * up, nrm[2] * up];
             const toViewer = normalise([0, 1, 2].map((j) => ce * front * e2[j] + se * n2[j]) as Vec3);
             consider(look(X, toViewer, n2), 0.02 * Math.abs(elev - 20));
@@ -1080,8 +1081,8 @@ function searchedView(mol: Molecule, sys: RingSystem, X: Vec3[], index: Map<numb
         for (let k = 0; k < 6; k++) {
           const t = (tilt * Math.PI) / 180;
           const phi = (k * Math.PI) / 3;
-          const side: Vec3 = [0, 1, 2].map((j) => Math.cos(phi) * p1[j] + Math.sin(phi) * p2[j]) as Vec3;
-          const toViewer = normalise([0, 1, 2].map((j) => Math.cos(t) * axis[j] + Math.sin(t) * side[j]) as Vec3);
+          const side: Vec3 = [0, 1, 2].map((j) => ownMath.cos(phi) * p1[j] + ownMath.sin(phi) * p2[j]) as Vec3;
+          const toViewer = normalise([0, 1, 2].map((j) => ownMath.cos(t) * axis[j] + ownMath.sin(t) * side[j]) as Vec3);
           consider(look(X, toViewer, side), 0.02 * Math.abs(tilt - 12));
         }
       }
@@ -1100,10 +1101,10 @@ function searchedView(mol: Molecule, sys: RingSystem, X: Vec3[], index: Map<numb
     for (const front of [1, -1]) {
       for (const elev of [15, 20, 25, 30, 40]) {
         for (const az of [0, 10, -10, 20, -20, 30, -30]) {
-          const ce = Math.cos((elev * Math.PI) / 180);
-          const se = Math.sin((elev * Math.PI) / 180);
-          const ca = Math.cos((az * Math.PI) / 180);
-          const sa = Math.sin((az * Math.PI) / 180);
+          const ce = ownMath.cos((elev * Math.PI) / 180);
+          const se = ownMath.sin((elev * Math.PI) / 180);
+          const ca = ownMath.cos((az * Math.PI) / 180);
+          const sa = ownMath.sin((az * Math.PI) / 180);
           const toViewer = normalise([0, 1, 2].map((i) => ce * (ca * front * e2[i] + sa * e1[i]) + se * e3[i]) as Vec3);
           // a little above and to the side reads best; straight on hides the back
           consider(look(X, toViewer, e3), 0.02 * Math.abs(elev - 25) + 0.01 * Math.abs(Math.abs(az) - 15));
@@ -1117,12 +1118,12 @@ function searchedView(mol: Molecule, sys: RingSystem, X: Vec3[], index: Map<numb
       const z = 1 - (2 * (k + 0.5)) / views;
       const r = Math.sqrt(1 - z * z);
       const t = k * Math.PI * (3 - Math.sqrt(5));
-      const v: Vec3 = [r * Math.cos(t), r * Math.sin(t), z];
+      const v: Vec3 = [r * ownMath.cos(t), r * ownMath.sin(t), z];
       const helper: Vec3 = Math.abs(v[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0];
       consider(look(X, v, helper));
     }
   }
-  const lens = bonds.map(([a, b]) => Math.hypot(best[a].x - best[b].x, best[a].y - best[b].y));
+  const lens = bonds.map(([a, b]) => ownMath.hypot(best[a].x - best[b].x, best[a].y - best[b].y));
   const mean = lens.reduce((s, v) => s + v, 0) / lens.length;
   const pos = new Map<number, Point>();
   const depth = new Map<number, number>();
@@ -1143,7 +1144,7 @@ function searchedView(mol: Molecule, sys: RingSystem, X: Vec3[], index: Map<numb
     out.forEach((b, k) => {
       const d = dirs[k];
       const flat = { x: dotV(d, sx), y: dotV(d, sy) };
-      const l = Math.hypot(flat.x, flat.y) || 1;
+      const l = ownMath.hypot(flat.x, flat.y) || 1;
       // seen end on, a bond still shows at half its length
       const shown = Math.max(0.5, l);
       m.set(b, {
@@ -1175,9 +1176,9 @@ const STEEP = (60 * Math.PI) / 180;
  * peak), `hand` which way the front zigzag is set off from the back one.
  */
 export function ringTemplate(top: number, bottom: number, hand: number): Point[] {
-  const c = Math.cos(LEVEL);
-  const s = Math.sin(LEVEL);
-  const o = { x: -hand * Math.cos(STEEP), y: -Math.sin(STEEP) };
+  const c = ownMath.cos(LEVEL);
+  const s = ownMath.sin(LEVEL);
+  const o = { x: -hand * ownMath.cos(STEEP), y: -ownMath.sin(STEEP) };
   return [
     { x: 0, y: 0 },
     { x: c, y: top * s },
@@ -1198,7 +1199,7 @@ export function ringTemplate(top: number, bottom: number, hand: number): Point[]
  */
 export function drawnAsChairOrBoat(pts: readonly Point[]): boolean {
   if (pts.length !== 6) return false;
-  const lens = pts.map((p, k) => Math.hypot(pts[(k + 1) % 6].x - p.x, pts[(k + 1) % 6].y - p.y));
+  const lens = pts.map((p, k) => ownMath.hypot(pts[(k + 1) % 6].x - p.x, pts[(k + 1) % 6].y - p.y));
   const bond = lens.reduce((sum, v) => sum + v, 0) / 6;
   const mid = (ps: readonly Point[]) => ({ x: ps.reduce((sum, p) => sum + p.x, 0) / 6, y: ps.reduce((sum, p) => sum + p.y, 0) / 6 });
   const m = mid(pts);
@@ -1226,7 +1227,7 @@ export function drawnAsChairOrBoat(pts: readonly Point[]): boolean {
               });
               const a = re / tt;
               const b = im / tt;
-              const off = t.reduce((sum, p, k) => sum + (at(k).x - (a * p.x - b * p.y)) ** 2 + (at(k).y - (b * p.x + a * p.y)) ** 2, 0);
+              const off = t.reduce((sum, p, k) => sum + ownMath.sq(at(k).x - (a * p.x - b * p.y)) + ownMath.sq(at(k).y - (b * p.x + a * p.y)), 0);
               if (Math.sqrt(off / 6) < 0.05 * bond) return true;
             }
           }
@@ -1281,7 +1282,7 @@ export function affineFit(from: Vec3[], to: Point[]): { x: number[]; y: number[]
   rows.forEach((r, k) => {
     const px = r.reduce((s, v, i) => s + v * x[i], 0);
     const py = r.reduce((s, v, i) => s + v * y[i], 0);
-    err += (px - to[k].x) ** 2 + (py - to[k].y) ** 2;
+    err += ownMath.sq(px - to[k].x) + ownMath.sq(py - to[k].y);
   });
   return { x, y, residual: Math.sqrt(err / rows.length) };
 }
@@ -1600,7 +1601,7 @@ function twinChairs(
         out.forEach((b, k) => {
           let d = { x: dotV(dirs[k], sx), y: dotV(dirs[k], sy) };
           if (a === top) d = out.length === 1 ? { x: 0, y: 1 } : { x: k ? 0.5 : -0.5, y: 0.87 };
-          const l = Math.hypot(d.x, d.y) || 1;
+          const l = ownMath.hypot(d.x, d.y) || 1;
           m.set(b, { x: pos.get(a)!.x + d.x / l, y: pos.get(a)!.y + d.y / l });
         });
         hints.set(a, m);
@@ -1645,11 +1646,11 @@ export function templateOnBond(
             const zi = (v.y * u.x - v.x * u.y) / uu;
             const map = (w: Point) => ({ x: P.x + zr * (w.x - a0.x) - zi * (w.y - a0.y), y: P.y + zi * (w.x - a0.x) + zr * (w.y - a0.y) });
             const at = [2, 3, 4, 5].map((k) => map(t(k)));
-            let miss = at.reduce((sum, p, j) => sum + (p.x - targets[j].x) ** 2 + (p.y - targets[j].y) ** 2, 0);
+            let miss = at.reduce((sum, p, j) => sum + ownMath.sq(p.x - targets[j].x) + ownMath.sq(p.y - targets[j].y), 0);
             // (never onto what is drawn already)
-            for (const p of at) for (const f of avoid) if (Math.hypot(p.x - f.x, p.y - f.y) < 0.5) miss += 10;
+            for (const p of at) for (const f of avoid) if (ownMath.hypot(p.x - f.x, p.y - f.y) < 0.5) miss += 10;
             // (the template's upright, its axial bonds' way, as laid)
-            const l = Math.hypot(zr, zi) || 1;
+            const l = ownMath.hypot(zr, zi) || 1;
             const up = { x: (-zi * flip) / l, y: (zr * flip) / l };
             if (!best || miss < best.miss) best = { at, up, miss };
           }
@@ -1694,25 +1695,25 @@ function exits(
     for (const j of inCage) {
       const dx = pts[j].x - pts[i].x;
       const dy = pts[j].y - pts[i].y;
-      const l = Math.hypot(dx, dy) || 1;
+      const l = ownMath.hypot(dx, dy) || 1;
       sx -= dx / l;
       sy -= dy / l;
     }
-    const away = Math.atan2(sy, sx);
-    const open = Math.hypot(sx, sy) > 0.3;
+    const away = ownMath.atan2(sy, sx);
+    const open = ownMath.hypot(sx, sy) > 0.3;
     const m = new Map<number, Point>();
     const free: number[] = [];
     out.forEach((b, k) => {
       const d = dirs[k];
       const bi = mol.bondIndex.get(a < b ? `${a},${b}` : `${b},${a}`);
       let flat: Point | null = null;
-      if (bi != null && mol.bonds[bi].order === 2 && open) flat = { x: Math.cos(away), y: Math.sin(away) };
+      if (bi != null && mol.bonds[bi].order === 2 && open) flat = { x: ownMath.cos(away), y: ownMath.sin(away) };
       // (axial to a ring drawn by the template on a bond: along its upright)
       if (!flat && uprights.has(`${a}>${b}`)) flat = uprights.get(`${a}>${b}`)!;
       // (the chair's or boat's own rules, for its own atoms)
       const own = ring.includes(a);
       if (!flat && own) {
-        let most = Math.cos((20 * Math.PI) / 180);
+        let most = ownMath.cos((20 * Math.PI) / 180);
         for (const [p, q] of bonds) {
           const cos = dotV(normalise(subV(X[q], X[p])), d);
           if (Math.abs(cos) > most) {
@@ -1725,14 +1726,14 @@ function exits(
       // (and an axial bond upright from any chair or boat of the solid:
       // drawn by the template or not, a group axial on a chair stands
       // straight up or down)
-      if (!flat && (own || axialRings.has(a)) && Math.abs(dotV(d, pageUp)) > Math.cos((35 * Math.PI) / 180)) {
+      if (!flat && (own || axialRings.has(a)) && Math.abs(dotV(d, pageUp)) > ownMath.cos((35 * Math.PI) / 180)) {
         flat = { x: 0, y: Math.sign(dotV(d, pageUp)) };
       }
       if (!flat) {
         free.push(k);
         return;
       }
-      const l = Math.hypot(flat.x, flat.y) || 1;
+      const l = ownMath.hypot(flat.x, flat.y) || 1;
       m.set(b, { x: pts[i].x + flat.x / l, y: pts[i].y + flat.y / l });
     });
     // the rest straight out, two of them either side, as the solid has them
@@ -1743,14 +1744,14 @@ function exits(
     const spread = free.length > 1 ? (37.5 * Math.PI) / 180 : 0;
     const sides = [...free].sort((p, q) => across(dirs[q]) - across(dirs[p]));
     sides.forEach((k, j) => {
-      const t = open ? away + (free.length > 1 ? (j === 0 ? -spread : spread) : 0) : Math.atan2(0, 1);
+      const t = open ? away + (free.length > 1 ? (j === 0 ? -spread : spread) : 0) : ownMath.atan2(0, 1);
       const d = dirs[k];
       const flatDir = shown
         ? { x: across(d), y: fit.y[0] * d[0] + fit.y[1] * d[1] + fit.y[2] * d[2] }
         : open
-          ? { x: Math.cos(t), y: Math.sin(t) }
+          ? { x: ownMath.cos(t), y: ownMath.sin(t) }
           : { x: across(d), y: 0 };
-      const l = Math.hypot(flatDir.x, flatDir.y) || 1;
+      const l = ownMath.hypot(flatDir.x, flatDir.y) || 1;
       m.set(out[k], { x: pts[i].x + flatDir.x / l, y: pts[i].y + flatDir.y / l });
     });
     hints.set(a, m);
@@ -1770,15 +1771,15 @@ function axisTiltOf(pts: readonly Point[]): number {
   let syy = 0;
   let sxy = 0;
   for (const p of pts) {
-    sxx += (p.x - cx) ** 2;
-    syy += (p.y - cy) ** 2;
+    sxx += ownMath.sq(p.x - cx);
+    syy += ownMath.sq(p.y - cy);
     sxy += (p.x - cx) * (p.y - cy);
   }
   const half = (sxx + syy) / 2;
   const spread = Math.sqrt(Math.max(0, half * half - (sxx * syy - sxy * sxy)));
   const long = half + spread;
   const broad = Math.max(0, half - spread);
-  return long > 0 ? Math.abs((0.5 * Math.atan2(2 * sxy, sxx - syy) * 180) / Math.PI) * (1 - Math.sqrt(broad / long)) : 0;
+  return long > 0 ? Math.abs((0.5 * ownMath.atan2(2 * sxy, sxx - syy) * 180) / Math.PI) * (1 - Math.sqrt(broad / long)) : 0;
 }
 
 /** How much a cage's bonds out run into it: an end on an atom or a bond, or crossing one. */
@@ -1797,7 +1798,7 @@ function exitCost(
       for (let j = 0; j < pts.length; j++) {
         // (two labels - an OH ending by a cage's O - a label's breadth apart)
         const room = labelled(t) && labelled(atoms[j]) ? 0.85 : 0.5;
-        if (j !== i && Math.hypot(pts[j].x - h.x, pts[j].y - h.y) < room) cost += 3;
+        if (j !== i && ownMath.hypot(pts[j].x - h.x, pts[j].y - h.y) < room) cost += 3;
       }
       for (const [p, q] of bonds) {
         if (p === i || q === i) continue;
@@ -1805,7 +1806,7 @@ function exitCost(
       }
       for (const [b, n] of hints) {
         if (b === a) continue;
-        for (const [, g] of n) if (Math.hypot(g.x - h.x, g.y - h.y) < 0.8) cost += 1.5;
+        for (const [, g] of n) if (ownMath.hypot(g.x - h.x, g.y - h.y) < 0.8) cost += 1.5;
       }
     }
   }
@@ -1908,7 +1909,7 @@ function drawOn(
       }
     } else if (onRing.length === 1) {
       const d = normalise(subV(X[i], X[onRing[0]]));
-      if (Math.abs(dotV(d, pageUp)) > Math.cos((35 * Math.PI) / 180)) {
+      if (Math.abs(dotV(d, pageUp)) > ownMath.cos((35 * Math.PI) / 180)) {
         pts[i] = { x: pts[onRing[0]].x, y: pts[onRing[0]].y + up };
         hold.set(i, 0.15);
       }
@@ -1942,7 +1943,7 @@ function drawOn(
         if (fa && fb) continue;
         const dx = q[b].x - q[a].x;
         const dy = q[b].y - q[a].y;
-        const l = Math.hypot(dx, dy) || 1e-9;
+        const l = ownMath.hypot(dx, dy) || 1e-9;
         const f = (l - 1) / l;
         const share = fa || fb ? 0.5 : 0.25;
         if (!fa) pull(a, dx * f * share, dy * f * share);
@@ -1951,7 +1952,7 @@ function drawOn(
       for (const [i, j] of apart) {
         const dx = q[j].x - q[i].x;
         const dy = q[j].y - q[i].y;
-        const l = Math.hypot(dx, dy) || 1e-9;
+        const l = ownMath.hypot(dx, dy) || 1e-9;
         if (l >= APART) continue;
         const f = ((APART - l) / l) * 0.5;
         const [si, sj] = fixed.has(i) ? [0, 1] : fixed.has(j) ? [1, 0] : [0.5, 0.5];
@@ -1990,7 +1991,7 @@ function drawOn(
   for (let i = 0; i < plain.length; i++)
     for (let j = i + 1; j < plain.length; j++) {
       if ((fixed.has(i) && fixed.has(j)) || bonded.has(`${i},${j}`)) continue;
-      if (Math.hypot(plain[j].x - plain[i].x, plain[j].y - plain[i].y) < 1.2) pairs.push([i, j]);
+      if (ownMath.hypot(plain[j].x - plain[i].x, plain[j].y - plain[i].y) < 1.2) pairs.push([i, j]);
     }
   const apart = crowded ? ease(pairs) : plain;
   // (taken only where fewer atoms are left too near another, and the whole
@@ -2056,12 +2057,12 @@ export function putBackTurned(
  * mean bond - those `viewCost` counts, at its own `near` and with no depth.
  */
 function nearPairs(pts: Point[], bonds: [number, number][], near = 0.6): number {
-  const mean = bonds.map(([a, b]) => Math.hypot(pts[a].x - pts[b].x, pts[a].y - pts[b].y)).reduce((s, v) => s + v, 0) / bonds.length;
+  const mean = bonds.map(([a, b]) => ownMath.hypot(pts[a].x - pts[b].x, pts[a].y - pts[b].y)).reduce((s, v) => s + v, 0) / bonds.length;
   const bonded = new Set(bonds.map(([a, b]) => `${Math.min(a, b)},${Math.max(a, b)}`));
   let n = 0;
   for (let i = 0; i < pts.length; i++)
     for (let j = i + 1; j < pts.length; j++)
-      if (!bonded.has(`${i},${j}`) && Math.hypot(pts[i].x - pts[j].x, pts[i].y - pts[j].y) / mean < near) n++;
+      if (!bonded.has(`${i},${j}`) && ownMath.hypot(pts[i].x - pts[j].x, pts[i].y - pts[j].y) / mean < near) n++;
   return n;
 }
 
@@ -2179,7 +2180,7 @@ export function axialOut(mol: Molecule, sys: RingSystem, ring: readonly number[]
     if (!out.length) continue;
     const dirs = outward(mol, a, index.get(a)!, X, index, out);
     out.forEach((b, k) => {
-      if (Math.abs(dotV(dirs[k], nrm)) > Math.cos((35 * Math.PI) / 180)) found.push({ from: a, to: b, dir: dirs[k] });
+      if (Math.abs(dotV(dirs[k], nrm)) > ownMath.cos((35 * Math.PI) / 180)) found.push({ from: a, to: b, dir: dirs[k] });
     });
   }
   return found;
@@ -2208,7 +2209,7 @@ export function outward(
   const corners = freeCorners(us);
   const away = awayFrom(us);
   if (corners.length < 2) return out.map(() => away);
-  const k = Math.cos((54.75 * Math.PI) / 180);
+  const k = ownMath.cos((54.75 * Math.PI) / 180);
   const double = out.some((b) => {
     const bi = mol.bondIndex.get(a < b ? `${a},${b}` : `${b},${a}`);
     return bi != null && mol.bonds[bi].order === 2;
@@ -2259,7 +2260,7 @@ export const crossV = (a: Vec3, b: Vec3): Vec3 => [
 ];
 export const subV = (a: Vec3, b: Vec3): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 export const normalise = (a: Vec3): Vec3 => {
-  const l = Math.hypot(...a) || 1;
+  const l = ownMath.hypotOf(a) || 1;
   return [a[0] / l, a[1] / l, a[2] / l];
 };
 
@@ -2333,7 +2334,7 @@ export function flatCost(
  */
 function roomFault(mol: Molecule, sys: RingSystem, pos: Map<number, Point>, pts: readonly Point[], bonds: readonly [number, number][]): number {
   const inSys = new Set(sys.atoms);
-  const lens = bonds.map(([a, b]) => Math.hypot(pts[a].x - pts[b].x, pts[a].y - pts[b].y));
+  const lens = bonds.map(([a, b]) => ownMath.hypot(pts[a].x - pts[b].x, pts[a].y - pts[b].y));
   const mean = lens.reduce((s, v) => s + v, 0) / Math.max(lens.length, 1);
   // (read against every ring of every smallest set the system has, where
   // it has more than one: the same drawing reads the same whichever set
@@ -2345,15 +2346,15 @@ function roomFault(mol: Molecule, sys: RingSystem, pos: Map<number, Point>, pts:
     const out = mol.neighbours[a].filter((b) => !inSys.has(b));
     if (!out.length) return;
     const at = pts[i];
-    const own = mol.neighbours[a].filter((b) => inSys.has(b)).map((b) => Math.atan2(pos.get(b)!.y - at.y, pos.get(b)!.x - at.x));
+    const own = mol.neighbours[a].filter((b) => inSys.has(b)).map((b) => ownMath.atan2(pos.get(b)!.y - at.y, pos.get(b)!.x - at.x));
     const centres = (every ? every.filter((r) => r.includes(a)) : mol.ringsOf[a].filter((r) => sys.rings.includes(r)).map((r) => mol.rings[r])).map((r) => {
       const c = centroid(r.map((v) => pos.get(v)!));
-      return Math.atan2(c.y - at.y, c.x - at.x);
+      return ownMath.atan2(c.y - at.y, c.x - at.x);
     });
     const [t] = splitOutside(own, centres, 1);
     if (t == null) return;
-    const p = { x: at.x + mean * Math.cos(t), y: at.y + mean * Math.sin(t) };
-    if (pts.some((q, j) => j !== i && Math.hypot(q.x - p.x, q.y - p.y) < 0.5 * mean)) fault += 5;
+    const p = { x: at.x + mean * ownMath.cos(t), y: at.y + mean * ownMath.sin(t) };
+    if (pts.some((q, j) => j !== i && ownMath.hypot(q.x - p.x, q.y - p.y) < 0.5 * mean)) fault += 5;
     else if (
       bonds.some(([u, v]) => {
         if (u === i || v === i) return false;
@@ -2361,7 +2362,7 @@ function roomFault(mol: Molecule, sys: RingSystem, pos: Map<number, Point>, pts:
         const vy = pts[v].y - pts[u].y;
         const l2 = vx * vx + vy * vy;
         const k = l2 ? Math.max(0, Math.min(1, ((p.x - pts[u].x) * vx + (p.y - pts[u].y) * vy) / l2)) : 0;
-        return Math.hypot(p.x - (pts[u].x + k * vx), p.y - (pts[u].y + k * vy)) < 0.25 * mean;
+        return ownMath.hypot(p.x - (pts[u].x + k * vx), p.y - (pts[u].y + k * vy)) < 0.25 * mean;
       })
     )
       fault += 3;

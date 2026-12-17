@@ -44,6 +44,7 @@ import { newBondFrom } from "../utils/geometry";
 import type { Atom, Bond, Model } from "../store/types";
 import type { Lit } from "./change";
 import { asElements, elementsOf } from "./mapped";
+import * as ownMath from "../../../../lib/ownMath";
 
 type Pt = { x: number; y: number };
 type Box = { x0: number; y0: number; x1: number; y1: number };
@@ -92,7 +93,7 @@ function without<T extends object>(o: T, keys: readonly string[]): T {
 /** `p` turned by `t` (and mirrored first across the x-axis, where `mirror`), about the origin. */
 const turned = (p: Pt, t: number, mirror: boolean): Pt => {
   const y = mirror ? -p.y : p.y;
-  return { x: p.x * Math.cos(t) - y * Math.sin(t), y: p.x * Math.sin(t) + y * Math.cos(t) };
+  return { x: p.x * ownMath.cos(t) - y * ownMath.sin(t), y: p.x * ownMath.sin(t) + y * ownMath.cos(t) };
 };
 
 /** `p` mirrored across the line through `u` and `v`. */
@@ -312,7 +313,7 @@ export function rewritten(model: Model, nextId: number, ids: readonly number[], 
 
   // the new atoms placed, each part of them beside the atoms it is bonded to, clear of what is drawn round it
   const at = new Map<number, Pt>(part.atoms.filter((a) => nowAtom.has(a.id)).map((a) => [a.id, { x: a.x, y: a.y }]));
-  const length = median(part.bonds.map((b) => Math.hypot(pageAtom.get(b.a)!.x - pageAtom.get(b.b)!.x, pageAtom.get(b.a)!.y - pageAtom.get(b.b)!.y))) || NOMINAL_BOND_LENGTH;
+  const length = median(part.bonds.map((b) => ownMath.hypot(pageAtom.get(b.a)!.x - pageAtom.get(b.b)!.x, pageAtom.get(b.a)!.y - pageAtom.get(b.b)!.y))) || NOMINAL_BOND_LENGTH;
   const xs = part.atoms.map((a) => a.x);
   const ys = part.atoms.map((a) => a.y);
   const near = { x0: Math.min(...xs) - 6 * length, x1: Math.max(...xs) + 6 * length, y0: Math.min(...ys) - 6 * length, y1: Math.max(...ys) + 6 * length };
@@ -450,7 +451,7 @@ export function rewritten(model: Model, nextId: number, ids: readonly number[], 
       const { drawing, idAt } = read(drawn);
       const index = drawing.index;
       const mol = perceive({ atoms: drawing.atoms.map((a) => ({ el: a.el ?? "C", hs: a.hs })), bonds: drawing.bonds.map(({ a, b, order }) => ({ a, b, order })) });
-      const k = median(drawing.bonds.map(({ a, b }) => Math.hypot(drawing.atoms[a].x - drawing.atoms[b].x, drawing.atoms[a].y - drawing.atoms[b].y))) || 1;
+      const k = median(drawing.bonds.map(({ a, b }) => ownMath.hypot(drawing.atoms[a].x - drawing.atoms[b].x, drawing.atoms[a].y - drawing.atoms[b].y))) || 1;
       const pos = new Map(drawing.atoms.map((a, i) => [i, { x: a.x / k, y: a.y / k }]));
       const idx = (id: number) => (id < 0 ? -1 : index.get(id)!);
       const given = new Map(
@@ -631,17 +632,17 @@ function placePiece(
     return null;
   }
   const f = ids.map((_, i) => ({ x: laid.x[i], y: laid.y[i] }));
-  const scale = length / (median(fragBonds.map((b) => Math.hypot(f[b.a].x - f[b.b].x, f[b.a].y - f[b.b].y))) || 1);
+  const scale = length / (median(fragBonds.map((b) => ownMath.hypot(f[b.a].x - f[b.b].x, f[b.a].y - f[b.b].y))) || 1);
   const placedAtoms = [...at].map(([id, p]) => ({ id, ...p }));
   const placedBonds = bonds.filter((b) => at.has(b.a) && at.has(b.b));
   const bonded = (p: number, q: number) => bonds.some((b) => (b.a === p && b.b === q) || (b.b === p && b.a === q));
   const clearance = (out: Map<number, Pt>) => {
     let least = Infinity;
     for (const p of out.values()) {
-      for (const q of placedAtoms) if (!anchors.includes(q.id)) least = Math.min(least, Math.hypot(p.x - q.x, p.y - q.y));
-      for (const q of others) least = Math.min(least, Math.hypot(p.x - q.x, p.y - q.y));
+      for (const q of placedAtoms) if (!anchors.includes(q.id)) least = Math.min(least, ownMath.hypot(p.x - q.x, p.y - q.y));
+      for (const q of others) least = Math.min(least, ownMath.hypot(p.x - q.x, p.y - q.y));
     }
-    for (const [id, p] of out) for (const a of anchors) if (!bonded(id, a)) least = Math.min(least, Math.hypot(p.x - at.get(a)!.x, p.y - at.get(a)!.y));
+    for (const [id, p] of out) for (const a of anchors) if (!bonded(id, a)) least = Math.min(least, ownMath.hypot(p.x - at.get(a)!.x, p.y - at.get(a)!.y));
     return least;
   };
   const set = (t: number, mirror: boolean, from: Pt, to: Pt) => {
@@ -661,14 +662,14 @@ function placePiece(
     const mean = out.reduce((m, id) => ({ x: m.x + f[index.get(id)!].x - kf.x, y: m.y + f[index.get(id)!].y - kf.y }), { x: 0, y: 0 });
     // (away from the middle of what is drawn: where a double-click's new bond is drawn, round the atom's own room)
     const mid = placedAtoms.reduce((m, p) => ({ x: m.x + p.x / placedAtoms.length, y: m.y + p.y / placedAtoms.length }), { x: 0, y: 0 });
-    const away = Math.hypot(kp.x - mid.x, kp.y - mid.y) > 1e-6 ? { x: kp.x + (kp.x - mid.x), y: kp.y + (kp.y - mid.y) } : { x: kp.x + 1, y: kp.y };
+    const away = ownMath.hypot(kp.x - mid.x, kp.y - mid.y) > 1e-6 ? { x: kp.x + (kp.x - mid.x), y: kp.y + (kp.y - mid.y) } : { x: kp.x + 1, y: kp.y };
     const end = newBondFrom(placedAtoms, placedBonds, k, away, length);
     if (!end) return null;
-    const want = Math.atan2(end.y - kp.y, end.x - kp.x);
+    const want = ownMath.atan2(end.y - kp.y, end.x - kp.x);
     let best: { out: Map<number, Pt>; clear: number } | null = null;
     for (const turn of [0, Math.PI / 6, -Math.PI / 6, Math.PI / 3, -Math.PI / 3]) {
       for (const mirror of [false, true]) {
-        const has = Math.atan2(mirror ? -mean.y : mean.y, mean.x);
+        const has = ownMath.atan2(mirror ? -mean.y : mean.y, mean.x);
         const placed = set(want + turn - has, mirror, kf, kp);
         const clear = clearance(placed);
         if (!best || clear > best.clear + 1e-9) best = { out: placed, clear };
@@ -696,7 +697,7 @@ function placePiece(
       sxx += a.x * b.x + a.y * b.y;
       sxy += a.x * b.y - a.y * b.x;
     });
-    const t = Math.atan2(sxy, sxx);
+    const t = ownMath.atan2(sxy, sxx);
     const move = (p: Pt) => {
       const r = turned({ x: p.x - pc.x, y: p.y - pc.y }, t, false);
       return { x: qc.x + r.x, y: qc.y + r.y };
@@ -704,7 +705,7 @@ function placePiece(
     const misfit = Math.sqrt(
       P.reduce((m, p, i) => {
         const q = move(p);
-        return m + (q.x - Q[i].x) ** 2 + (q.y - Q[i].y) ** 2;
+        return m + ownMath.sq(q.x - Q[i].x) + ownMath.sq(q.y - Q[i].y);
       }, 0) / P.length,
     );
     const out = new Map(
@@ -720,7 +721,7 @@ function placePiece(
   for (const [id, p] of best.out)
     for (const a of anchors)
       if (bonded(id, a)) {
-        const d = Math.hypot(p.x - at.get(a)!.x, p.y - at.get(a)!.y);
+        const d = ownMath.hypot(p.x - at.get(a)!.x, p.y - at.get(a)!.y);
         if (d < 0.6 * length || d > 1.5 * length) return null;
       }
   return clearance(best.out) >= 0.3 * length ? best.out : null;

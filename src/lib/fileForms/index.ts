@@ -10,6 +10,7 @@
  */
 import { conversationToolsAsOneTable } from "./conversationToolsAsOneTable";
 import { electronsAsRelations } from "./electronsAsRelations";
+import { numbersAsKinds } from "./numbersAsKinds";
 import { setsFoundFromFrames } from "./setsFoundFromFrames";
 
 /** Saved data as JSON reads it: an object. */
@@ -32,11 +33,12 @@ const FORMS: Record<SavedKind, { first: number; converters: readonly Converter[]
   [WORKSPACE]: {
     first: 1,
     // 1 to 2: a set's members kept by the file; 2 to 3: electron-pushing arrows as relations, and the page's counter of ids kept;
-    // 3 to 4: a conversation's tools as one table of seven
-    converters: [setsFoundFromFrames, electronsAsRelations, conversationToolsAsOneTable],
+    // 3 to 4: a conversation's tools as one table of seven; 4 to 5: atom numbers as kinds - a drawn atom's map number shown, a map
+    // number a plain number
+    converters: [setsFoundFromFrames, electronsAsRelations, conversationToolsAsOneTable, numbersAsKinds],
   },
-  // 1 to 2: electron-pushing arrows as relations
-  [RECORD]: { first: 1, converters: [electronsAsRelations] },
+  // 1 to 2: electron-pushing arrows as relations; 2 to 3: atom numbers as kinds
+  [RECORD]: { first: 1, converters: [electronsAsRelations, numbersAsKinds] },
 };
 
 /** The form a kind is written in by this Meno. */

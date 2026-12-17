@@ -162,7 +162,8 @@ export default function ChemMarks2D({
     for (const b of model.bonds) if (b.stereoAt && marks.doubleBonds.has(b.id)) put(`bond-${b.id}`, b.stereoAt);
     return out;
   }, [marks, stereoWanted, model, from, labelFont]);
-  const stereo = useMemo(() => {
+  // (placed with those put by hand where they were put: `fixed` - or, for where the drawing itself puts one, with it not among them)
+  const placeWith = (put: ReadonlyMap<string, { x: number; y: number }>) => {
     // (none to place: nothing to keep them off)
     if (!marks || (!marks.centres.size && !marks.doubleBonds.size)) return [];
     return stereoPlaces({
@@ -179,11 +180,22 @@ export default function ChemMarks2D({
       apart: (MARKS_APART * fontPx) / z,
       off: gap * labelFont,
       bond: NOMINAL_BOND_LENGTH,
-      fixed,
+      fixed: put,
       notes,
     });
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- fontPx, z: as far as they make markSize
-  }, [marks, drawn, boxes, notes, markSize, parentheses, labelFont, gap, fixed]);
+  };
+  const placing = useRef(placeWith);
+  placing.current = placeWith;
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- fontPx, z: as far as they make markSize
+  const stereo = useMemo(() => placeWith(fixed), [marks, drawn, boxes, notes, markSize, parentheses, labelFont, gap, fixed]);
+  // (where the drawing itself puts one, its middle: where it stands, none put by hand there - else placed again without it; worked out
+  //  only as a drag of it begins)
+  const ownOf = (key: string) => () => {
+    const without = new Map(fixed);
+    const put = without.delete(key);
+    const p = (put ? placing.current(without) : stereo).find((x) => x.key === key);
+    return p ? { x: p.x, y: p.y } : null;
+  };
 
   // Each mark where it goes, in the page's units: a valence problem's box
   // round its atom's label (or a ring round its atom), and the
@@ -328,6 +340,7 @@ export default function ChemMarks2D({
             halfH={(fontPx * MARK_HALF_HEIGHT) / z}
             from={base}
             em={labelFont}
+            own={ownOf(key)}
           />
         );
       })}

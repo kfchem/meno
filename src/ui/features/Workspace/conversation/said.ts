@@ -96,9 +96,9 @@ function turnSaid(a: Args): string {
  */
 export const SAID: Readonly<Record<string, (a: Args) => string>> = {
   list: () => "Listed what lies in the frame",
-  read: (a) => `Read ${READ_KIND[textOf(a, "id").split(":")[0]] ?? "a thing"} in the frame`,
+  read: (a) => `Read ${READ_KIND[textOf(a, "id").split(":")[0]] ?? "a thing"} in the frame${Object.prototype.hasOwnProperty.call(FORM_SAID, textOf(a, "as")) ? ` as ${FORM_SAID[textOf(a, "as")]}` : ""}`,
   search: (a) => (a.how === "holds" ? `Looked for structures holding ${textOf(a, "smiles")}` : `Looked for ${textOf(a, "smiles")}`),
-  look: (a) => (a.names === true ? "Looked at the frame, each atom named" : "Looked at the frame"),
+  look: (a) => `Looked at ${a.id === undefined ? "the frame" : `${READ_KIND[textOf(a, "id").split(":")[0]] ?? "a thing"} in the frame`}${a.names === true ? ", each atom named" : ""}`,
   ask: (a) => `Asked you to pick an atom: ${textOf(a, "question")}`,
   "put structure": (a) => `Put down ${textOf(a, "smiles")}`,
   "put arrow": () => "Put down an arrow",
@@ -126,6 +126,9 @@ export function callSaid(c: ToolCall): string {
   return name && Object.prototype.hasOwnProperty.call(SAID, name) ? SAID[name](c.args ?? {}) : "Asked for something Meno does not do";
 }
 
+/** A file's form, as the exchange says what a thing was read as (`read` in a form, conversation/written). */
+const FORM_SAID: Record<string, string> = { molfile: "a molfile", sdf: "an SD file", xyz: "an XYZ file", svg: "an SVG picture" };
+
 export const READ_KIND: Record<string, string> = { structure: "a structure", molecule: "a molecule", picture: "a picture", text: "a text", pdf: "a PDF", arrow: "an arrow", relation: "an arrow", plus: 'a "+"', caption: "words", set: "a set", step: "a step" };
 
 
@@ -152,6 +155,9 @@ export function answerLine(s: Extract<Said, { by: "tool" }>): string {
   if (s.tool === "search" && a && Array.isArray(a.found)) return a.found.length === 1 ? "One found" : `${a.found.length} found`;
   // (a look: its picture, by its size)
   if (s.tool === "look" && s.picture) return `A picture, ${s.picture.width} by ${s.picture.height} pixels`;
+  // (a thing read in a form: the file it is, by its length - its text the model's, copied as JSON on asking)
+  const form = written(s);
+  if (form) return `${form.said[0].toUpperCase()}${form.said.slice(1)}, ${form.chars.toLocaleString("en-US")} characters`;
   return "Done";
 }
 
@@ -160,6 +166,12 @@ export function answerLine(s: Extract<Said, { by: "tool" }>): string {
 export function pictureSentLine(p: SentPicture): string {
   const size = p.bytes < 1024 ? `${p.bytes} bytes` : `${Math.round(p.bytes / 1024)} KB`;
   return `and a picture, ${p.width} by ${p.height} pixels (${size})${p.of.length ? ` · ${p.of.join(", ")}` : ""}`;
+}
+
+/** A thing read in a form, as its answer gives it (conversation/written): the form, in words, and how long its text is - none where the answer is no such. */
+function written(s: Extract<Said, { by: "tool" }>): { said: string; chars: number } | null {
+  const a = s.answer as { as?: unknown; text?: unknown } | null;
+  return s.tool === "read" && s.ok && a && typeof a.text === "string" && typeof a.as === "string" && Object.prototype.hasOwnProperty.call(FORM_SAID, a.as) ? { said: FORM_SAID[a.as], chars: a.text.length } : null;
 }
 
 /** A thing on the page by its id ("structure:3"), as the exchange says it: "a structure". */
@@ -178,7 +190,8 @@ const kindsCounted = (names: readonly unknown[]) => {
     const noun = thingSaid(n).replace(/^an? /, "");
     byKind.set(noun, (byKind.get(noun) ?? 0) + 1);
   }
-  return [...byKind].map(([noun, n]) => counted(n, noun)).join(", ");
+  // (words counted as sets of words: "one set of words", never "one words")
+  return [...byKind].map(([noun, n]) => (noun === "words" ? counted(n, "set of words", "sets of words") : counted(n, noun))).join(", ");
 };
 
 /** What went with a deletion, counted in words: "an arrow between atoms, 2 compound numbers". */
@@ -287,6 +300,8 @@ export function foundRows(s: Extract<Said, { by: "tool" }> | undefined): string[
   const a = s.answer;
   if (typeof a === "string") return a ? [a] : [];
   if (!a || typeof a !== "object" || Array.isArray(a)) return [];
+  // (a file's text: said on its line, by its length - never shown as rows, which would be its first lines cut)
+  if (written(s)) return [];
   const o = a as Record<string, unknown>;
   if (Array.isArray(o.things)) {
     const rows = o.things.map((t) => (t && typeof (t as { line?: unknown }).line === "string" ? (t as { line: string }).line : thingSaid((t as { id?: unknown } | null)?.id)));

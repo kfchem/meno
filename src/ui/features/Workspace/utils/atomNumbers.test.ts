@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import * as THREE from "three";
-import { atomCardHead, atomGlyphsOf, atomNumberSaid, atomNumbersOf, glyphCode, glyphsWidth, PRIME_WIDTH, SUP_SIZE, numberHeight, numberPlaces, numbersLeftOut, NUMBER_HEIGHT, NUMBER_LEAST_PX, ballNumberUniforms, placesViewKey } from "./atomNumbers";
+import { atomCardHead, atomGlyphsOf, atomNumberSaid, atomNumbersOf, glyphCode, glyphsWidth, textCode, PRIME_WIDTH, SUP_SIZE, numberHeight, numberPlaces, numbersLeftOut, NUMBER_HEIGHT, NUMBER_LEAST_PX, ballNumberUniforms, placesViewKey } from "./atomNumbers";
 
 describe("atom numbers", () => {
   it("are each atom's place, counted from 1, or its atom-map number where it has one", () => {
@@ -92,11 +92,14 @@ describe("a number on a ball as its glyphs: digits, a locant's letters, primes a
     expect(Math.fround(code)).toBe(code);
   });
 
-  it("gives a molecule's atom-map numbers its texts in every frame, by number; the order's numbers none", () => {
-    const m = { atoms: [{ el: "C", x: 0, y: 0, z: 0, map: 9 }, { el: "C", x: 1, y: 0, z: 0, map: 1 }], mapFrames: [[1, 9]], mapTexts: [[9, { base: "4a" }]] as [number, { base: string }][] };
-    expect([...atomGlyphsOf(m, "map")]).toEqual([glyphCode(9, { base: "4a" }), glyphCode(1)]);
-    expect([...atomGlyphsOf(m, "map", 1)]).toEqual([glyphCode(1), glyphCode(9, { base: "4a" })]);
-    expect([...atomGlyphsOf(m, "order")]).toEqual([glyphCode(1), glyphCode(2)]);
+  it("gives a molecule's map numbers as plain numbers in every frame, its locants as written, and each kind only its own", () => {
+    const m = { atoms: [{ el: "C", x: 0, y: 0, z: 0, map: 9 }, { el: "C", x: 1, y: 0, z: 0, map: 1 }, { el: "O", x: 2, y: 0, z: 0 }], mapFrames: [[1, 9, 0]], locants: [[0, { base: "4a" }], [1, { base: "1" }]] as [number, { base: string }][] };
+    expect([...atomGlyphsOf(m, "map")]).toEqual([glyphCode(9), glyphCode(1), 0]);
+    expect([...atomGlyphsOf(m, "map", 1)]).toEqual([glyphCode(1), glyphCode(9), 0]);
+    expect([...atomGlyphsOf(m, "order")]).toEqual([glyphCode(1), glyphCode(2), glyphCode(3)]);
+    // (locants: 4a as two cells; the O, of no parent, none - never its map number or its place)
+    expect([...atomGlyphsOf(m, "locant")]).toEqual([glyphCode(9, { base: "4a" }), glyphCode(1, { base: "1" }), 0]);
+    expect(glyphsWidth(atomGlyphsOf(m, "locant")[0])).toBe(2);
   });
 });
 
@@ -195,10 +198,16 @@ describe("the numbers on the card of an atom pointed at in 3D", () => {
     expect(said(atomCardHead(methyl, [1], 2))).toBe("H | Atom order 2");
   });
 
-  it("says an atom-map number as the number itself - a locant the ball may show for it is not an atom-map number", () => {
-    const renumbered = { atoms: [atom("C", 1), atom("C", 12)], mapTexts: [[12, { base: "4a" }]] as [number, { base: string }][] };
-    expect(said(atomCardHead(renumbered, [1]))).toBe("C | Atom order 2 | Atom map 12");
-    expect(atomGlyphsOf(renumbered, "map")[1]).toBe(glyphCode(12, { base: "4a" }));
+  it("says an atom-map number as the number itself, and its locant under Locant - each kind its own number, as its ball shows them", () => {
+    // (a fusion atom after Renumber atoms: map number 12, locant 4a - the ball on Atom map shows 12, on Locants 4a)
+    const renumbered = { atoms: [atom("C", 1), atom("C", 12)], locants: [[1, { base: "4a" }]] as [number, { base: string }][] };
+    expect(said(atomCardHead(renumbered, [1]))).toBe("C | Atom order 2 | Atom map 12 | Locant 4a");
+    expect(said(atomCardHead(renumbered, [0]))).toBe("C | Atom order 1 | Atom map 1");
+    expect(said(atomCardHead(renumbered, [0, 1]))).toBe("C\u2013C | Atom order 1\u20132 | Atom map 1\u201312");
+    expect(atomGlyphsOf(renumbered, "map")[1]).toBe(glyphCode(12));
+    expect(atomGlyphsOf(renumbered, "locant")[1]).toBe(textCode({ base: "4a" }));
+    // (a locant with a superscript, written with superscript digits)
+    expect(atomNumberSaid({ atoms: [atom("C")], locants: [[0, { base: "3a", sup: "1" }]] }, 0, "locant")).toBe("3a\u00b9");
   });
 
   it("never joins an element to a number: the title is the element, every number stands under its kind's name", () => {
@@ -208,7 +217,7 @@ describe("the numbers on the card of an atom pointed at in 3D", () => {
         for (const atoms of [[i], [i, (i + 1) % m.atoms.length]]) {
           const h = atomCardHead(m, atoms);
           expect(h.title, said(h)).toMatch(/^[A-Z][a-z]?(\u2013[A-Z][a-z]?)?$/);
-          expect(h.numbers.map((r) => r.label).every((l) => l === "Atom order" || l === "Atom map"), said(h)).toBe(true);
+          expect(h.numbers.map((r) => r.label).every((l) => l === "Atom order" || l === "Atom map" || l === "Locant"), said(h)).toBe(true);
           expect(h.numbers[0], said(h)).toEqual({ label: "Atom order", text: atoms.map((k) => k + 1).join("\u2013") });
         }
       }

@@ -76,8 +76,24 @@ export type LookAnswer = { picture: string; shows: string[]; notShown?: { ids: s
 /** A picture of a scope made for a conversation, and what is said with it - the things it shows, by their ids; or why there is none. */
 export type Looked = { ok: true; answer: LookAnswer; picture: Picture; things: string[] } | { ok: false; why: string };
 
-/** A picture of a scope, for a conversation: what a turn calls `look` with (conversation/look `lookAt`). */
-export type Look = (scope: Scope, names: boolean) => Promise<Looked>;
+/** What a look is asked for: each atom's name drawn beside it, or not; and one thing in the scope alone, by its name (`id`) - none, all of it. */
+export type LookAsked = { names: boolean; id?: string };
+
+/** A picture of a scope, or of one thing in it, for a conversation: what a turn calls `look` with (conversation/look `lookAt`). */
+export type Look = (scope: Scope, asked: LookAsked) => Promise<Looked>;
+
+/** The forms `read` gives a structure or a molecule in 3D in, by name: each a file's text, as Export writes that file (conversation/written). */
+export const FORMS = ["molfile", "sdf", "xyz", "svg"] as const;
+export type FileForm = (typeof FORMS)[number];
+
+/** What `read` in a form answers: the thing, by its own name; the form; and the file's text, as Export writes it. */
+export type WrittenAnswer = { ref: string; as: FileForm; text: string };
+
+/** One thing written in a form for a conversation, and the things of the page the text holds, by their ids; or why there is none. */
+export type Written = { ok: true; answer: WrittenAnswer; things: string[] } | { ok: false; why: string };
+
+/** One thing in a scope written in a form, for a conversation: what a turn calls `read` in a form with (conversation/written `writtenAs`). */
+export type Write = (scope: Scope, id: string, as: FileForm) => Promise<Written>;
 
 /** How many bytes a picture is, from its base64. */
 export const pictureBytes = (p: Pick<Picture, "data">) => Math.floor((p.data.length * 3) / 4) - (p.data.endsWith("==") ? 2 : p.data.endsWith("=") ? 1 : 0);

@@ -83,6 +83,7 @@ import { ofTheStructure } from "../graph";
 import { candidates, notCandidate } from "./candidates";
 import { openIn, type Places } from "./open";
 import { metal } from "../elements";
+import * as ownMath from "../../../ownMath";
 
 /**
  * The drawing as the core's candidates read a structure (./candidates): each H drawn as an atom of one bond, plain - no charge,
@@ -217,13 +218,13 @@ const cross3 = (p: V3, q: V3): V3 => [
   p[0] * q[1] - p[1] * q[0],
 ];
 const unit3 = (p: V3): V3 => {
-  const l = Math.hypot(p[0], p[1], p[2]) || 1;
+  const l = ownMath.hypot(p[0], p[1], p[2]) || 1;
   return [p[0] / l, p[1] / l, p[2] / l];
 };
 const det3 = (p: V3, q: V3, r: V3) => dot3(p, cross3(q, r));
 
 /** Half the tetrahedral angle, and how far a free bond leans off the bisector. */
-const HALF_TETRAHEDRAL = Math.acos(-1 / 3) / 2;
+const HALF_TETRAHEDRAL = ownMath.acos(-1 / 3) / 2;
 /** How far out of the page a wedge is taken to stand, as a share of its length. */
 const WEDGE_LIFT = 0.8;
 /**
@@ -254,7 +255,7 @@ const END_ON = 0.1;
 export const IN_LINE = (10 * Math.PI) / 180;
 
 /** How far apart two directions are, 0 to pi. */
-const apart = (t: number, u: number) => Math.abs(Math.atan2(Math.sin(t - u), Math.cos(t - u)));
+const apart = (t: number, u: number) => Math.abs(ownMath.atan2(ownMath.sin(t - u), ownMath.cos(t - u)));
 
 /** Two bonds in line, or on top of each other: which of them is which cannot be told, or the drawing is a T. */
 const IN_LINE_WHY = "two of its bonds in line or on top of each other";
@@ -278,7 +279,7 @@ const IN_LINE_WHY = "two of its bonds in line or on top of each other";
  * turn or more apart, the wedge in that space) and the upright cross with two like wedges across from each other among them.
  */
 export function fourBondsSayNothing(at: { x: number; y: number }, around: readonly { x: number; y: number }[], lifts: readonly number[]): string | null {
-  const t = around.map((p) => Math.atan2(p.y - at.y, p.x - at.x));
+  const t = around.map((p) => ownMath.atan2(p.y - at.y, p.x - at.x));
   const turn = (a: number) => ((a % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
   const order = [0, 1, 2, 3].sort((a, b) => turn(t[a]) - turn(t[b]));
   // (each gap from a bond to the next round the centre)
@@ -334,7 +335,7 @@ export function fourBondsSayNothing(at: { x: number; y: number }, around: readon
  * A deciding gap within `IN_LINE` of half a turn says nothing: which side of the rule it is on cannot be told from the figures.
  */
 function threeBondsSayNothing(at: { x: number; y: number }, around: readonly { x: number; y: number }[], lifts: readonly number[]): string | null {
-  const t = around.map((p) => Math.atan2(p.y - at.y, p.x - at.x));
+  const t = around.map((p) => ownMath.atan2(p.y - at.y, p.x - at.x));
   for (let i = 0; i < 3; i++) for (let j = i + 1; j < 3; j++) if (apart(t[i], t[j]) < IN_LINE) return IN_LINE_WHY;
   const wedged = [0, 1, 2].filter((k) => lifts[k] !== 0);
   const turn = (a: number) => ((a % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
@@ -396,7 +397,7 @@ function straightEndsOf(atoms: readonly DrawnAtom[], bonds: readonly DrawnBond[]
   const runs = runsOf({ atoms, bonds });
   const out = new Set<number>();
   const straightOn = (end: number, other: number, n: number) =>
-    apart(Math.atan2(atoms[n].y - atoms[end].y, atoms[n].x - atoms[end].x), Math.atan2(atoms[end].y - atoms[other].y, atoms[end].x - atoms[other].x)) < IN_LINE;
+    apart(ownMath.atan2(atoms[n].y - atoms[end].y, atoms[n].x - atoms[end].x), ownMath.atan2(atoms[end].y - atoms[other].y, atoms[end].x - atoms[other].x)) < IN_LINE;
   for (const bond of bonds) {
     if (bond.order !== 2 || bondOf.get(key(bond.a, bond.b)) !== bond) continue;
     const { a, b } = bond;
@@ -541,7 +542,7 @@ function readStereoOf(atoms: readonly DrawnAtom[], bonds: readonly DrawnBond[], 
     const { a, b } = bond;
     // (each end's group read off the bond's line: one straight on from it, within IN_LINE, states neither cis nor trans)
     const straightOn = (end: number, other: number, n: number) =>
-      apart(Math.atan2(atoms[n].y - atoms[end].y, atoms[n].x - atoms[end].x), Math.atan2(atoms[end].y - atoms[other].y, atoms[end].x - atoms[other].x)) < IN_LINE;
+      apart(ownMath.atan2(atoms[n].y - atoms[end].y, atoms[n].x - atoms[end].x), ownMath.atan2(atoms[end].y - atoms[other].y, atoms[end].x - atoms[other].x)) < IN_LINE;
     const ra = neighbours[a].find((n) => n !== b && !straightOn(a, b, n));
     const rb = neighbours[b].find((n) => n !== a && !straightOn(b, a, n));
     if (ra == null || rb == null || inRingUnder(a, b, OPEN_RING)) return;
@@ -555,7 +556,7 @@ function readStereoOf(atoms: readonly DrawnAtom[], bonds: readonly DrawnBond[], 
     const side = (r: number, from: number) => {
       const v = { x: atoms[r].x - atoms[from].x, y: atoms[r].y - atoms[from].y };
       const s = along.x * v.y - along.y * v.x;
-      return Math.abs(s) < 1e-6 * (Math.hypot(along.x, along.y) * Math.hypot(v.x, v.y) || 1) ? 0 : Math.sign(s);
+      return Math.abs(s) < 1e-6 * (ownMath.hypot(along.x, along.y) * ownMath.hypot(v.x, v.y) || 1) ? 0 : Math.sign(s);
     };
     const sa = side(ra, a);
     const sb = side(rb, b);
@@ -686,10 +687,10 @@ function readStereoOf(atoms: readonly DrawnAtom[], bonds: readonly DrawnBond[], 
       const side = (r: number, from: number) => {
         const v = { x: atoms[r].x - atoms[from].x, y: atoms[r].y - atoms[from].y };
         const t = along.x * v.y - along.y * v.x;
-        return Math.abs(t) < 1e-6 * (Math.hypot(along.x, along.y) * Math.hypot(v.x, v.y) || 1) ? 0 : Math.sign(t);
+        return Math.abs(t) < 1e-6 * (ownMath.hypot(along.x, along.y) * ownMath.hypot(v.x, v.y) || 1) ? 0 : Math.sign(t);
       };
       const straightOn = (end: number, other: number, n: number) =>
-        apart(Math.atan2(atoms[n].y - atoms[end].y, atoms[n].x - atoms[end].x), Math.atan2(atoms[end].y - atoms[other].y, atoms[end].x - atoms[other].x)) < IN_LINE;
+        apart(ownMath.atan2(atoms[n].y - atoms[end].y, atoms[n].x - atoms[end].x), ownMath.atan2(atoms[end].y - atoms[other].y, atoms[end].x - atoms[other].x)) < IN_LINE;
       const ri = near.find((n) => !straightOn(i, ti, n));
       const rj = far.find((n) => !straightOn(j, tj, n));
       if (ri == null || rj == null) continue;
@@ -769,8 +770,8 @@ export function drawnGraph(
 const UNSURE_TURN = (12 * Math.PI) / 180;
 
 const turned = (p: { x: number; y: number }, c: { x: number; y: number }, t: number) => ({
-  x: c.x + (p.x - c.x) * Math.cos(t) - (p.y - c.y) * Math.sin(t),
-  y: c.y + (p.x - c.x) * Math.sin(t) + (p.y - c.y) * Math.cos(t),
+  x: c.x + (p.x - c.x) * ownMath.cos(t) - (p.y - c.y) * ownMath.sin(t),
+  y: c.y + (p.x - c.x) * ownMath.sin(t) + (p.y - c.y) * ownMath.cos(t),
 });
 
 /**
@@ -907,7 +908,7 @@ function unsureStereoOf(atoms: readonly DrawnAtom[], bonds: readonly DrawnBond[]
     const pts = order.map(at);
     const v = read(pts);
     const steady = pts.every((p, i) => !p || lifts[i] !== 0 || [-UNSURE_TURN, UNSURE_TURN].every((t) => read(pts.map((q, j) => (j === i && q ? turned(q, atom, t) : q))) === v));
-    const angles = around.map((n) => Math.atan2(atoms[n].y - atom.y, atoms[n].x - atom.x)).sort((p, q) => p - q);
+    const angles = around.map((n) => ownMath.atan2(atoms[n].y - atom.y, atoms[n].x - atom.x)).sort((p, q) => p - q);
     const widest = Math.max(...angles.map((t, k) => (k + 1 < angles.length ? angles[k + 1] : angles[0] + 2 * Math.PI) - t));
     const spread = around.length < 4 || widest < Math.PI - UNSURE_TURN;
     if (!v || !steady || !spread) centres.push(c);
@@ -925,9 +926,9 @@ function unsureStereoOf(atoms: readonly DrawnAtom[], bonds: readonly DrawnBond[]
       neighbours[end]
         .filter((n) => n !== other && bondOf.get(key(end, n))!.order === 1)
         .some((n) => {
-          const u = Math.atan2(atoms[n].y - atoms[end].y, atoms[n].x - atoms[end].x);
-          const w = Math.atan2(atoms[end].y - atoms[other].y, atoms[end].x - atoms[other].x);
-          const off = Math.abs(Math.atan2(Math.sin(u - w), Math.cos(u - w)));
+          const u = ownMath.atan2(atoms[n].y - atoms[end].y, atoms[n].x - atoms[end].x);
+          const w = ownMath.atan2(atoms[end].y - atoms[other].y, atoms[end].x - atoms[other].x);
+          const off = Math.abs(ownMath.atan2(ownMath.sin(u - w), ownMath.cos(u - w)));
           return off > 1e-3 && off < UNSURE_TURN;
         });
     const groups = neighbours[a].some((n) => n !== b) && neighbours[b].some((n) => n !== a);
@@ -1026,7 +1027,7 @@ function volumeInSpace(
     const l = lift(c, n);
     const inCage = fit ? fit.solid.has(n) : p.z != null;
     if (inCage && !l) dirs.set(n, sub3([p.x, p.y, p.z!], at));
-    else if (l) dirs.set(n, [flat[0], flat[1], l * WEDGE_LIFT * Math.hypot(flat[0], flat[1])]);
+    else if (l) dirs.set(n, [flat[0], flat[1], l * WEDGE_LIFT * ownMath.hypot(flat[0], flat[1])]);
     else unknown.push(n);
   }
   const caged = around.filter((n) => (fit ? fit.solid.has(n) : atoms[n].z != null) && !lift(c, n));
@@ -1057,13 +1058,13 @@ function volumeInSpace(
   // a Newman projection's atom (docs/EDITOR-2D.md, *Drawn in perspective*): its one known bond end-on - the atom behind it, or before it, in the same place on the page - and its groups drawn about it at angles of their own: each leaves it away from that atom, at the angle it is drawn at, as a staggered or an eclipsed projection says
   if (dirs.size === 1 && unknown.length >= 2) {
     const d0 = [...dirs.values()][0];
-    if (Math.hypot(d0[0], d0[1]) >= END_ON * Math.abs(d0[2])) return 0;
+    if (ownMath.hypot(d0[0], d0[1]) >= END_ON * Math.abs(d0[2])) return 0;
     const away = d0[2] > 0 ? -1 : 1;
-    const t = Math.acos(-1 / 3);
-    const angles = unknown.map((n) => Math.atan2(atoms[n].y - at[1], atoms[n].x - at[0]));
+    const t = ownMath.acos(-1 / 3);
+    const angles = unknown.map((n) => ownMath.atan2(atoms[n].y - at[1], atoms[n].x - at[0]));
     // (two groups drawn on one line, or all but, say nothing of which is which)
     for (let i = 0; i < angles.length; i++) for (let j = i + 1; j < angles.length; j++) if (apart(angles[i], angles[j]) < 2 * BETWEEN) return 0;
-    unknown.forEach((n, i) => dirs.set(n, [Math.sin(t) * Math.cos(angles[i]), Math.sin(t) * Math.sin(angles[i]), away * -Math.cos(t)]));
+    unknown.forEach((n, i) => dirs.set(n, [ownMath.sin(t) * ownMath.cos(angles[i]), ownMath.sin(t) * ownMath.sin(angles[i]), away * -ownMath.cos(t)]));
     unknown.length = 0;
   }
   if (dirs.size < 2) return 0;
@@ -1081,8 +1082,8 @@ function volumeInSpace(
       const [u1, u2] = [...dirs.values()].map(unit3);
       const mid = unit3([-(u1[0] + u2[0]), -(u1[1] + u2[1]), -(u1[2] + u2[2])]);
       const across = unit3(cross3(u1, u2));
-      const c0 = Math.cos(HALF_TETRAHEDRAL);
-      const s0 = Math.sin(HALF_TETRAHEDRAL);
+      const c0 = ownMath.cos(HALF_TETRAHEDRAL);
+      const s0 = ownMath.sin(HALF_TETRAHEDRAL);
       free = [1, -1].map((s): V3 => [
         mid[0] * c0 + s * across[0] * s0,
         mid[1] * c0 + s * across[1] * s0,
@@ -1094,19 +1095,19 @@ function volumeInSpace(
       const p = atoms[n];
       const vx = p.x - at[0];
       const vy = p.y - at[1];
-      const lv = Math.hypot(vx, vy) || 1;
-      const ld = Math.hypot(d[0], d[1]);
+      const lv = ownMath.hypot(vx, vy) || 1;
+      const ld = ownMath.hypot(d[0], d[1]);
       return ld < 1e-9 ? 0 : (vx * d[0] + vy * d[1]) / (lv * ld);
     };
     if (unknown.length === 1) {
       const [n] = unknown;
       // (drawn half way between its two nearest free ways, as seen, or between two seen close together: neither is said)
       if (free.length >= 2 && !fit) {
-        const seen = free.filter((d) => Math.hypot(d[0], d[1]) > 1e-9).map((d) => Math.atan2(d[1], d[0]));
-        const group = Math.atan2(atoms[n].y - at[1], atoms[n].x - at[0]);
+        const seen = free.filter((d) => ownMath.hypot(d[0], d[1]) > 1e-9).map((d) => ownMath.atan2(d[1], d[0]));
+        const group = ownMath.atan2(atoms[n].y - at[1], atoms[n].x - at[0]);
         const near = [...seen].sort((p, q) => apart(group, p) - apart(group, q)).slice(0, 2);
         if (near.length === 2) {
-          const mid = Math.atan2(Math.sin(near[0]) + Math.sin(near[1]), Math.cos(near[0]) + Math.cos(near[1]));
+          const mid = ownMath.atan2(ownMath.sin(near[0]) + ownMath.sin(near[1]), ownMath.cos(near[0]) + ownMath.cos(near[1]));
           const between = apart(near[0], near[1]) < Math.PI && apart(group, near[0]) + apart(group, near[1]) <= apart(near[0], near[1]) + 1e-9;
           if (apart(near[0], near[1]) < 2 * BETWEEN && between) return 0;
           if (apart(group, mid) < BETWEEN && apart(near[0], near[1]) > 1e-9) return 0;
@@ -1154,7 +1155,7 @@ function groupDepthsOf(drawnAtoms: readonly DrawnAtom[], bonds: readonly DrawnBo
     near[b.a].push(b.b);
     near[b.b].push(b.a);
   }
-  const endOn = (c: number, n: number) => Math.hypot(drawnAtoms[n].x - drawnAtoms[c].x, drawnAtoms[n].y - drawnAtoms[c].y) < END_ON * Math.abs(drawnAtoms[n].z! - drawnAtoms[c].z!);
+  const endOn = (c: number, n: number) => ownMath.hypot(drawnAtoms[n].x - drawnAtoms[c].x, drawnAtoms[n].y - drawnAtoms[c].y) < END_ON * Math.abs(drawnAtoms[n].z! - drawnAtoms[c].z!);
   const anchors = (c: number) => deep(c) && near[c].some((n) => !deep(n)) && (near[c].filter(deep).length >= 2 || near[c].some((n) => deep(n) && endOn(c, n)));
   if (!drawnAtoms.some((_, c) => anchors(c))) return out;
   const atoms = drawnAtoms;
@@ -1173,7 +1174,7 @@ function groupDepthsOf(drawnAtoms: readonly DrawnAtom[], bonds: readonly DrawnBo
       const way = chosen.get(n);
       if (!way) continue;
       if (first.has(n)) twice.add(n);
-      first.set(n, atoms[c].z! + way[2] * Math.hypot(atoms[n].x - atom.x, atoms[n].y - atom.y));
+      first.set(n, atoms[c].z! + way[2] * ownMath.hypot(atoms[n].x - atom.x, atoms[n].y - atom.y));
     }
   });
   // (an atom bonded to two atoms with depth is between them, not out of either)

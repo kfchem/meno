@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { FRAMES, grow, sidesOf } from "./assemble";
 import { bendMeter, drawnFlaws, layout2D, measureLaidOut, roomForHydrogens, scorer, straightened } from "./engine";
 import { misreadCentres, turnedDoubleBonds } from "./readBack";
-import { macrocycleShape } from "./macrocycle";
+import { macrocycleKeeping, macrocycleShape, macrocycleShapes } from "./macrocycle";
 import { hydrogenSpot, LABEL_VERTEX, labelsCrowding, layoutMetrics } from "./metrics";
 import { segmentMeetsBox } from "./names";
 import { dist, insidePolygon } from "./geometry";
@@ -402,6 +402,18 @@ describe("layout2D", () => {
     expect(m.macroAngleError).toBeCloseTo(0, 6);
     // lying wide
     expect(m.macroAspect).toBeLessThan(1);
+  });
+
+  it("draws an odd macrocycle together at the first of the places that ease alike, not at one a last bit easier", () => {
+    // (a ring one larger drawn together at any of a few places of a run along it eases to the same ring, turned: the first place is
+    // taken, as in exact arithmetic - measured, the ring of 9's first bond at 137.24 degrees and the ring of 11's at 23.56, where the
+    // place one eased a last bit less would turn them to 141.43 and 30.33; the same where the shapes are looked through for a ring's
+    // double bonds, `macrocycleKeeping`)
+    for (const [n, at] of [[9, 137.2416], [11, 23.558]] as const) {
+      for (const [p, q] of [macrocycleShapes(n)[0], macrocycleKeeping(n, [], 1)[0]]) {
+        expect((Math.atan2(q.y - p.y, q.x - p.x) * 180) / Math.PI, `ring of ${n}`).toBeCloseTo(at, 3);
+      }
+    }
   });
 
   it("sets a macrocycle that runs through rings round a circle, the rings regular", () => {

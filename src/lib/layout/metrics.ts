@@ -22,6 +22,7 @@ import { factsOf } from "../chem/perception/facts";
 import { linearMiddle } from "../chem/perception/stereo/runs";
 import { ringsDrawnAsSugars, type RingDrawnAsSugar } from "../chem/perception/sugars";
 import { residueRuns, type Residues } from "../chem/perception/residues";
+import * as ownMath from "../ownMath";
 
 /** The rings drawn as a sugar's ring of a geometry measured with none given, by its bonds - kept with them, as the bonds of one structure are measured many times. */
 const sugarRingsAsked = new WeakMap<readonly Edge[], readonly RingDrawnAsSugar[]>();
@@ -370,7 +371,7 @@ export function labelsOnVertices(
       const dx = x[a] - x[b];
       const dy = y[a] - y[b];
       if (Math.abs(dx) >= room || Math.abs(dy) >= room) continue;
-      const d = Math.hypot(dx, dy);
+      const d = ownMath.hypot(dx, dy);
       if (d >= room || apart(a, b)) continue;
       if (neighbours?.[b].some((c) => c !== a && pointToSegment(x[a], y[a], x[b], y[b], x[c], y[c]) < LABEL_ON_BOND * L)) continue;
       const by = Math.min(1, (room - d) / into);
@@ -437,23 +438,23 @@ export function ringIrregularity(
   const k = ring.length;
   const cx = ring.reduce((s, i) => s + xs[i], 0) / k;
   const cy = ring.reduce((s, i) => s + ys[i], 0) / k;
-  const ideal = bond / (2 * Math.sin(Math.PI / k)); // circumradius
+  const ideal = bond / (2 * ownMath.sin(Math.PI / k)); // circumradius
   let best = Infinity;
   for (const dir of [1, -1]) {
     // the regular polygon's turn that best fits these vertices
     let sx = 0;
     let sy = 0;
     ring.forEach((a, i) => {
-      const t = Math.atan2(ys[a] - cy, xs[a] - cx) - (dir * i * TAU) / k;
-      sx += Math.cos(t);
-      sy += Math.sin(t);
+      const t = ownMath.atan2(ys[a] - cy, xs[a] - cx) - (dir * i * TAU) / k;
+      sx += ownMath.cos(t);
+      sy += ownMath.sin(t);
     });
-    const t0 = Math.atan2(sy, sx);
+    const t0 = ownMath.atan2(sy, sx);
     let sum = 0;
     ring.forEach((a, i) => {
       const t = t0 + (dir * i * TAU) / k;
-      const dx = xs[a] - (cx + ideal * Math.cos(t));
-      const dy = ys[a] - (cy + ideal * Math.sin(t));
+      const dx = xs[a] - (cx + ideal * ownMath.cos(t));
+      const dy = ys[a] - (cy + ideal * ownMath.sin(t));
       sum += dx * dx + dy * dy;
     });
     best = Math.min(best, Math.sqrt(sum / k) / bond);
@@ -517,7 +518,7 @@ export function labelsCrowding(
   const inks: ({ x0: number; x1: number; y0: number; y1: number }[] | null)[] = x.map((_, a) => {
     if (!labelled[a] || isName(elements[a])) return null;
     const ways = neighbours[a].map((b) => {
-      const d = Math.hypot(x[b] - x[a], y[b] - y[a]) || 1;
+      const d = ownMath.hypot(x[b] - x[a], y[b] - y[a]) || 1;
       return { x: (x[b] - x[a]) / d, y: (y[b] - y[a]) / d };
     });
     const boxes = inkBoxes(elements[a], hydrogens[a] ?? 0, ways, sides?.[a]);
@@ -598,7 +599,7 @@ export function hydrogenWritten(h: { x: number; y: number }, hs: number): { x: n
 export const HYDROGEN_COUNT = 0.3;
 
 /** How far from upright a label's one bond may lean and the label still read either way (lib/chem/layout2d, names `UPRIGHT`). */
-const UPRIGHT_SIN = Math.sin((10 * Math.PI) / 180);
+const UPRIGHT_SIN = ownMath.sin((10 * Math.PI) / 180);
 
 /**
  * The atoms whose label could read either way: an element's label with H (OH, NH2, SH), its one bond upright, no side set by
@@ -612,7 +613,7 @@ function readsEitherWay(g: Geometry, a: number, neighbours: readonly (readonly n
   if (g.depth?.[a] != null || g.depth?.[b] != null || g.perspective?.[a] || g.perspective?.[b]) return false;
   const dx = g.x[b] - g.x[a];
   const dy = g.y[b] - g.y[a];
-  return Math.abs(dx) <= Math.hypot(dx, dy) * UPRIGHT_SIN;
+  return Math.abs(dx) <= ownMath.hypot(dx, dy) * UPRIGHT_SIN;
 }
 
 /** Each atom's neighbours by the drawing's bonds. */
@@ -645,7 +646,7 @@ export function readingsChosen(g: Geometry): ("left" | "right" | undefined)[] {
   const out: ("left" | "right" | undefined)[] = g.x.map((_, a) => g.reads?.[a]);
   if (!either.some(Boolean)) return out;
   const way = (a: number, b: number) => {
-    const d = Math.hypot(g.x[b] - g.x[a], g.y[b] - g.y[a]) || 1;
+    const d = ownMath.hypot(g.x[b] - g.x[a], g.y[b] - g.y[a]) || 1;
     return { x: (g.x[b] - g.x[a]) / d, y: (g.y[b] - g.y[a]) / d };
   };
   // (the other labels' H where they stand, and the names' letters)
@@ -703,12 +704,19 @@ export function hydrogensMeet(h: { x: number; y: number; count: boolean }, o: { 
   return hydrogenRunsInto({ x: o.x - h.x, y: o.y - h.y }, true, h.count) || hydrogenRunsInto({ x: h.x - o.x, y: h.y - o.y }, true, o.count);
 }
 
+/** How near, at most, an atom lies to a bond's line to count as on it: far above a last bit, far below anything seen (geometry `TIE`). */
+const TOUCH = 1e-9;
+
 function segmentsCross(
   ax: number, ay: number, bx: number, by: number,
   cx: number, cy: number, dx: number, dy: number,
 ): boolean {
-  const o = (px: number, py: number, qx: number, qy: number, rx: number, ry: number) =>
-    Math.sign((qx - px) * (ry - py) - (qy - py) * (rx - px));
+  // (a point within TOUCH of the other's line, for the lengths, is on it, and does not cross it: a pi system's star laid on its own
+  // C=C, by design, whichever side the last bits put it)
+  const o = (px: number, py: number, qx: number, qy: number, rx: number, ry: number) => {
+    const v = (qx - px) * (ry - py) - (qy - py) * (rx - px);
+    return Math.abs(v) <= TOUCH * (Math.abs(qx - px) + Math.abs(qy - py)) * (Math.abs(rx - px) + Math.abs(ry - py)) ? 0 : Math.sign(v);
+  };
   return (
     o(ax, ay, bx, by, cx, cy) * o(ax, ay, bx, by, dx, dy) < 0 &&
     o(cx, cy, dx, dy, ax, ay) * o(cx, cy, dx, dy, bx, by) < 0
@@ -722,7 +730,7 @@ function pointToSegment(
   const vy = by - ay;
   const len2 = vx * vx + vy * vy;
   const t = len2 ? Math.max(0, Math.min(1, ((px - ax) * vx + (py - ay) * vy) / len2)) : 0;
-  return Math.hypot(px - (ax + t * vx), py - (ay + t * vy));
+  return ownMath.hypot(px - (ax + t * vx), py - (ay + t * vy));
 }
 
 /**
@@ -1247,11 +1255,11 @@ export function layoutMetrics(given: Geometry): LayoutMetrics {
     ownOf,
     sorted,
   } = structureOf(g);
-  const lengths = measured.map(([a, b, per]) => Math.hypot(x[a] - x[b], y[a] - y[b]) / per);
+  const lengths = measured.map(([a, b, per]) => ownMath.hypot(x[a] - x[b], y[a] - y[b]) / per);
   const L = median(lengths);
   const mean = lengths.reduce((s, v) => s + v, 0) / Math.max(lengths.length, 1);
   const bondSpread = lengths.length
-    ? Math.sqrt(lengths.reduce((s, v) => s + (v - mean) ** 2, 0) / lengths.length) / mean
+    ? Math.sqrt(lengths.reduce((s, v) => s + ownMath.sq(v - mean), 0) / lengths.length) / mean
     : 0;
 
 
@@ -1291,7 +1299,7 @@ export function layoutMetrics(given: Geometry): LayoutMetrics {
     const nb = neighbours[a];
     if (nb.length < 2 || inRing.has(a)) continue;
     const dirs = nb
-      .map((b) => Math.atan2(y[b] - y[a], x[b] - x[a]))
+      .map((b) => ownMath.atan2(y[b] - y[a], x[b] - x[a]))
       .sort((p, q) => p - q);
     const gaps = dirs.map((d, i) =>
       i + 1 < dirs.length ? dirs[i + 1] - d : dirs[0] + TAU - d,
@@ -1307,7 +1315,7 @@ export function layoutMetrics(given: Geometry): LayoutMetrics {
     } else if (tridentEnds(a)) {
       const ends = tridentEnds(a)!;
       const end = nb.find((b) => !ends.includes(b))!;
-      const e = dirs.indexOf(Math.atan2(y[end] - y[a], x[end] - x[a]));
+      const e = dirs.indexOf(ownMath.atan2(y[end] - y[a], x[end] - x[a]));
       gaps.forEach((gap, i) => {
         const beside = i === e || (i + 1) % gaps.length === e;
         angleSum += Math.abs(deg(gap - (beside ? (2 * Math.PI) / 3 : Math.PI / 3))) / gaps.length;
@@ -1356,8 +1364,8 @@ export function layoutMetrics(given: Geometry): LayoutMetrics {
       const p = r[(i + r.length - 1) % r.length];
       const q = r[(i + 1) % r.length];
       const t =
-        Math.atan2(y[p] - y[a], x[p] - x[a]) - Math.atan2(y[q] - y[a], x[q] - x[a]);
-      const inner = deg(Math.abs(Math.atan2(Math.sin(t), Math.cos(t)))); // 0..180
+        ownMath.atan2(y[p] - y[a], x[p] - x[a]) - ownMath.atan2(y[q] - y[a], x[q] - x[a]);
+      const inner = deg(Math.abs(ownMath.atan2(ownMath.sin(t), ownMath.cos(t)))); // 0..180
       macroSum += Math.abs(inner - 120);
       macroCount++;
     });
@@ -1378,7 +1386,7 @@ export function layoutMetrics(given: Geometry): LayoutMetrics {
       if (!g.labelled[a]) continue;
       for (let b = a + 1; b < n; b++) {
         if (!g.labelled[b] || bonded.has(pair(a, b))) continue;
-        if (Math.hypot(x[a] - x[b], y[a] - y[b]) < 0.8 * L) crowdedLabels++;
+        if (ownMath.hypot(x[a] - x[b], y[a] - y[b]) < 0.8 * L) crowdedLabels++;
       }
     }
   }
@@ -1394,7 +1402,7 @@ export function layoutMetrics(given: Geometry): LayoutMetrics {
   const inkRoom = g.inkRoom ?? LABEL_ROOM;
   if (inkRoom > 0 && g.labelled && g.elements) {
     const near = labelsCrowding(x, y, L, g.elements, g.hydrogens ?? [], g.labelled, neighbours, (a, b) =>
-      bonded.has(pair(a, b)) || solid(a, b) || Math.hypot(x[a] - x[b], y[a] - y[b]) < 0.8 * L,
+      bonded.has(pair(a, b)) || solid(a, b) || ownMath.hypot(x[a] - x[b], y[a] - y[b]) < 0.8 * L,
       g.sides,
     );
     for (const { by } of near) crowdedLabels += inkRoom * by;
@@ -1413,7 +1421,7 @@ export function layoutMetrics(given: Geometry): LayoutMetrics {
       if (!g.labelled[a] || !(g.hydrogens[a] > 0) || g.elements?.[a] === "C" || !neighbours[a].length) continue;
       const h = hydrogenSpot(
         neighbours[a].map((b) => {
-          const d = Math.hypot(x[b] - x[a], y[b] - y[a]) || 1;
+          const d = ownMath.hypot(x[b] - x[a], y[b] - y[a]) || 1;
           return { x: (x[b] - x[a]) / d, y: (y[b] - y[a]) / d };
         }),
         g.sides?.[a],
@@ -1451,12 +1459,12 @@ export function layoutMetrics(given: Geometry): LayoutMetrics {
   if (g.labelled && g.elements) {
     const ways = (a: number) =>
       neighbours[a].map((b) => {
-        const d = Math.hypot(x[b] - x[a], y[b] - y[a]) || 1;
+        const d = ownMath.hypot(x[b] - x[a], y[b] - y[a]) || 1;
         return { x: (x[b] - x[a]) / d, y: (y[b] - y[a]) / d };
       });
     for (const [p, q] of edges) {
       if (!g.labelled[p] || !g.labelled[q]) continue;
-      const len = Math.hypot(x[q] - x[p], y[q] - y[p]);
+      const len = ownMath.hypot(x[q] - x[p], y[q] - y[p]);
       if (len < 1e-9) continue;
       const d = { x: (x[q] - x[p]) / len, y: (y[q] - y[p]) / len };
       const covered =
@@ -1479,7 +1487,7 @@ export function layoutMetrics(given: Geometry): LayoutMetrics {
       if (!g.labelled[a] || g.elements[a] === "C" || isName(g.elements[a]) || !((g.hydrogens?.[a] ?? 0) > 0) || !neighbours[a].length) continue;
       const h = hydrogenSpot(
         neighbours[a].map((b) => {
-          const d = Math.hypot(x[b] - x[a], y[b] - y[a]) || 1;
+          const d = ownMath.hypot(x[b] - x[a], y[b] - y[a]) || 1;
           return { x: (x[b] - x[a]) / d, y: (y[b] - y[a]) / d };
         }),
         g.sides?.[a],
@@ -1514,7 +1522,7 @@ export function layoutMetrics(given: Geometry): LayoutMetrics {
   // it), which is drawn in perspective. The turn that brings those bonds
   // nearest to it is how far the drawing is tilted, and what is left after
   // that turn how far its parts are askew.
-  const latticeDirs = latticeBonds.map(({ a, b, frame, step, offset }) => ({ t: deg(Math.atan2(y[b] - y[a], x[b] - x[a])) - (offset ?? 0), frame, step }));
+  const latticeDirs = latticeBonds.map(({ a, b, frame, step, offset }) => ({ t: deg(ownMath.atan2(y[b] - y[a], x[b] - x[a])) - (offset ?? 0), frame, step }));
   // (the frame's own bonds picked out once: the tilt is sought among 300 turns)
   const frameDirs = latticeDirs.filter((d) => d.frame);
   const offBy = (turn: number, frameOnly: boolean) => {
@@ -1552,11 +1560,11 @@ export function layoutMetrics(given: Geometry): LayoutMetrics {
     let fyy = 0;
     let fxy = 0;
     for (const a of inFrame) {
-      fxx += (x[a] - fx) ** 2;
-      fyy += (y[a] - fy) ** 2;
+      fxx += ownMath.sq(x[a] - fx);
+      fyy += ownMath.sq(y[a] - fy);
       fxy += (x[a] - fx) * (y[a] - fy);
     }
-    const along = Math.abs(deg(0.5 * Math.atan2(2 * fxy, fxx - fyy))); // 0..90
+    const along = Math.abs(deg(0.5 * ownMath.atan2(2 * fxy, fxx - fyy))); // 0..90
     tilt = Math.min(tilt, along, 90 - along);
   }
   const gridError = offBy(turn, false);
@@ -1569,14 +1577,14 @@ export function layoutMetrics(given: Geometry): LayoutMetrics {
     const atRings = ringsAt[a];
     const hidden = hiddenAt[a];
     if (inside.length < 2 || (outside.length === 0 && !hidden)) continue;
-    const dir = (b: number) => Math.atan2(y[b] - y[a], x[b] - x[a]);
+    const dir = (b: number) => ownMath.atan2(y[b] - y[a], x[b] - x[a]);
     const ringDirs = inside.map(dir).sort((p, q) => p - q);
     // the widest gap no ring lies in: at a fusion of three rings every gap
     // is 120 degrees, and only one is outside
     const centres = centresAt[a].map((r) => {
       const rx = r.reduce((sum, v) => sum + x[v], 0) / r.length;
       const ry = r.reduce((sum, v) => sum + y[v], 0) / r.length;
-      return Math.atan2(ry - y[a], rx - x[a]);
+      return ownMath.atan2(ry - y[a], rx - x[a]);
     });
     let start = 0;
     let gap = -1;
@@ -1629,18 +1637,18 @@ export function layoutMetrics(given: Geometry): LayoutMetrics {
         }
         let best = -Infinity;
         for (const t of ways) {
-          const p = { x: x[a] + L * Math.cos(t), y: y[a] + L * Math.sin(t) };
+          const p = { x: x[a] + L * ownMath.cos(t), y: y[a] + L * ownMath.sin(t) };
           let r = Infinity;
-          for (const b of atoms) r = Math.min(r, (Math.hypot(x[b] - p.x, y[b] - p.y) - (g.labelled?.[b] ? 0.2 * L : 0)) / L);
+          for (const b of atoms) r = Math.min(r, (ownMath.hypot(x[b] - p.x, y[b] - p.y) - (g.labelled?.[b] ? 0.2 * L : 0)) / L);
           for (const [u, v] of bonds) {
             r = Math.min(r, pointToSegment(p.x, p.y, x[u], y[u], x[v], y[v]) / L + 0.15);
             if (segmentsCross(x[a], y[a], p.x, p.y, x[u], y[u], x[v], y[v])) r = Math.min(r, 0);
           }
           for (const b of neighbours[a]) {
-            const d = Math.abs(Math.atan2(Math.sin(dir(b) - t), Math.cos(dir(b) - t)));
+            const d = Math.abs(ownMath.atan2(ownMath.sin(dir(b) - t), ownMath.cos(dir(b) - t)));
             if (d < (35 * Math.PI) / 180) r = Math.min(r, d);
           }
-          const upright = Math.abs(Math.sin(t)) > 0.97;
+          const upright = Math.abs(ownMath.sin(t)) > 0.97;
           const into = own.length <= 2 && own.some((q) => (q.unsaturated || !upright) && insidePolygon(p, q.polygon));
           const lean = Math.min(Math.abs(t - Math.PI / 2), Math.abs(t - (3 * Math.PI) / 2));
           const score = Math.min(r, 0.85) - (into ? 0.3 : 0) - 0.02 * lean;
@@ -1650,7 +1658,7 @@ export function layoutMetrics(given: Geometry): LayoutMetrics {
           }
         }
       }
-      const t = deg(Math.atan2(Math.sin(along), Math.cos(along)));
+      const t = deg(ownMath.atan2(ownMath.sin(along), ownMath.cos(along)));
       subSum += Math.min(Math.abs(t - 90), Math.abs(t + 90));
       subCount++;
       continue;
@@ -1710,7 +1718,7 @@ export function layoutMetrics(given: Geometry): LayoutMetrics {
     }
     if (run.length >= 5) runs.push(run);
   }
-  const zig = Math.cos(Math.PI / 6);
+  const zig = ownMath.cos(Math.PI / 6);
   // folding, over stretches of single bonds (a cis double bond bends a
   // chain rightly)
   let foldSum = 0;
@@ -1724,7 +1732,7 @@ export function layoutMetrics(given: Geometry): LayoutMetrics {
       if (bonds >= 5) {
         const p = run[from];
         const q = run[i - 1];
-        const reach = Math.hypot(x[q] - x[p], y[q] - y[p]) / (bonds * L * zig);
+        const reach = ownMath.hypot(x[q] - x[p], y[q] - y[p]) / (bonds * L * zig);
         foldSum += Math.max(0, 1 - reach);
         foldCount++;
       }
@@ -1740,15 +1748,15 @@ export function layoutMetrics(given: Geometry): LayoutMetrics {
     .map((r) => {
       const p = r[0];
       const q = r[r.length - 1];
-      const flip = Math.hypot(x[p] - cx, y[p] - cy) > Math.hypot(x[q] - cx, y[q] - cy);
-      return flip ? Math.atan2(y[p] - y[q], x[p] - x[q]) : Math.atan2(y[q] - y[p], x[q] - x[p]);
+      const flip = ownMath.hypot(x[p] - cx, y[p] - cy) > ownMath.hypot(x[q] - cx, y[q] - cy);
+      return flip ? ownMath.atan2(y[p] - y[q], x[p] - x[q]) : ownMath.atan2(y[q] - y[p], x[q] - x[p]);
     });
   let splaySum = 0;
   let splayCount = 0;
   for (let i = 0; i < axes.length; i++) {
     for (let j = i + 1; j < axes.length; j++) {
       const t = axes[i] - axes[j];
-      splaySum += deg(Math.abs(Math.atan2(Math.sin(t), Math.cos(t))));
+      splaySum += deg(Math.abs(ownMath.atan2(ownMath.sin(t), ownMath.cos(t))));
       splayCount++;
     }
   }
@@ -1761,8 +1769,8 @@ export function layoutMetrics(given: Geometry): LayoutMetrics {
   const spineDegree = (a: number) => neighbours[a].filter((b) => !leaf(b)).length;
   const through = (a: number) => !inRing.has(a) && !leaf(a) && spineDegree(a) === 2;
   const bendAt = (p: number, t: number, c: number) => {
-    const u = Math.atan2(y[p] - y[t], x[p] - x[t]) - Math.atan2(y[c] - y[t], x[c] - x[t]);
-    return Math.abs(deg(Math.abs(Math.atan2(Math.sin(u), Math.cos(u)))) - 120);
+    const u = ownMath.atan2(y[p] - y[t], x[p] - x[t]) - ownMath.atan2(y[c] - y[t], x[c] - x[t]);
+    return Math.abs(deg(Math.abs(ownMath.atan2(ownMath.sin(u), ownMath.cos(u)))) - 120);
   };
   const carryOn = (t: number, p: number): number | null => {
     if (inRing.has(t) || spineDegree(t) > 1) return null;
@@ -1832,7 +1840,7 @@ export function layoutMetrics(given: Geometry): LayoutMetrics {
     if (!ring) return null;
     const rx = ring.reduce((sum, a) => sum + x[a], 0) / ring.length;
     const ry = ring.reduce((sum, a) => sum + y[a], 0) / ring.length;
-    return Math.atan2(y[r] - ry, x[r] - rx);
+    return ownMath.atan2(y[r] - ry, x[r] - rx);
   };
   let tiltSum = 0;
   let tiltBonds = 0;
@@ -1841,15 +1849,15 @@ export function layoutMetrics(given: Geometry): LayoutMetrics {
     if (k < 3) continue;
     const dx = (x[s[k - 1]] + x[s[k]] - x[s[0]] - x[s[1]]) / 2;
     const dy = (y[s[k - 1]] + y[s[k]] - y[s[0]] - y[s[1]]) / 2;
-    const t = Math.abs(deg(Math.atan2(dy, dx)));
+    const t = Math.abs(deg(ownMath.atan2(dy, dx)));
     let off = t > 90 ? 180 - t : t;
     const [head, tail] = [s[0], s[k]];
     const hungFrom = inRing.has(head) && leaf(tail) ? head : inRing.has(tail) && leaf(head) ? tail : null;
     const out = k <= 4 && hungFrom != null ? outward(hungFrom) : null;
     if (out != null) {
-      const along = hungFrom === head ? Math.atan2(dy, dx) : Math.atan2(-dy, -dx);
+      const along = hungFrom === head ? ownMath.atan2(dy, dx) : ownMath.atan2(-dy, -dx);
       const u = along - out;
-      off = Math.min(off, Math.max(0, deg(Math.abs(Math.atan2(Math.sin(u), Math.cos(u)))) - 30));
+      off = Math.min(off, Math.max(0, deg(Math.abs(ownMath.atan2(ownMath.sin(u), ownMath.cos(u)))) - 30));
     }
     tiltSum += k * off;
     tiltBonds += k;
@@ -1865,8 +1873,8 @@ export function layoutMetrics(given: Geometry): LayoutMetrics {
   let syy = 0;
   let sxy = 0;
   for (let a = 0; a < n; a++) {
-    sxx += (x[a] - cx) ** 2;
-    syy += (y[a] - cy) ** 2;
+    sxx += ownMath.sq(x[a] - cx);
+    syy += ownMath.sq(y[a] - cy);
     sxy += (x[a] - cx) * (y[a] - cy);
   }
   const half = (sxx + syy) / 2;
@@ -1874,7 +1882,7 @@ export function layoutMetrics(given: Geometry): LayoutMetrics {
   const long = half + spread;
   const broad = Math.max(0, half - spread);
   const axisTilt =
-    long > 0 ? Math.abs(deg(0.5 * Math.atan2(2 * sxy, sxx - syy))) * (1 - Math.sqrt(broad / long)) : 0;
+    long > 0 ? Math.abs(deg(0.5 * ownMath.atan2(2 * sxy, sxx - syy))) * (1 - Math.sqrt(broad / long)) : 0;
   // (a ring of up to fifteen, seven bonds a side at most, is as tall as it
   // is wide whatever its shape, and lies as its conventions put it: a
   // macrolide's lactone at its lower left)
@@ -2206,8 +2214,8 @@ export function layoutMetrics(given: Geometry): LayoutMetrics {
       }));
       // rows of ring centres level with each other, turned `t`: the longest
       const rowsIn = (t: number) => {
-        const c = Math.cos(t);
-        const sn = Math.sin(t);
+        const c = ownMath.cos(t);
+        const sn = ownMath.sin(t);
         const ys = centres.map((p) => p.x * sn + p.y * c);
         const rows: number[][] = [];
         ys.forEach((y0) => {
@@ -2416,16 +2424,22 @@ export function layoutMetrics(given: Geometry): LayoutMetrics {
   const bondsByX = (sorted.bonds = sortedBy(sorted.bonds, E, lox));
   let widest = 0;
   for (let e = 0; e < E; e++) widest = Math.max(widest, hix[e] - lox[e]);
+  // (a crossing too: an atom laid on a bond of the atom it is bonded to, the two bonds along one line - a ligand's bond drawn on
+  // through its neighbour's donor - whichever side of that line the last bits of its place put it, so the count and every choice
+  // made by it come out as exact arithmetic has them; not a pi system's star, drawn on the middle of its own bond by design)
+  const onBond = (p: number, u: number, v: number) =>
+    g.elements?.[p] !== "*" && (neighbours[p].includes(u) || neighbours[p].includes(v)) && pointToSegment(x[p], y[p], x[u], y[u], x[v], y[v]) <= TOUCH;
   let crossings = 0;
   for (let s = 0; s < E; s++) {
-    for (let t = s + 1; t < E && !(sweep && lox[bondsByX[t]] > hix[bondsByX[s]]); t++) {
+    // (each box taken TOUCH wider: an atom on a level or upright bond, a last bit outside that bond's box, is on it all the same)
+    for (let t = s + 1; t < E && !(sweep && lox[bondsByX[t]] > hix[bondsByX[s]] + TOUCH); t++) {
       const i = Math.min(bondsByX[s], bondsByX[t]);
       const j = Math.max(bondsByX[s], bondsByX[t]);
       const [a, b] = edges[i];
-      if (lox[j] > hix[i] || hix[j] < lox[i] || loy[j] > hiy[i] || hiy[j] < loy[i]) continue;
+      if (lox[j] > hix[i] + TOUCH || hix[j] < lox[i] - TOUCH || loy[j] > hiy[i] + TOUCH || hiy[j] < loy[i] - TOUCH) continue;
       const [c, d] = edges[j];
       if (a === c || a === d || b === c || b === d) continue;
-      if (!segmentsCross(x[a], y[a], x[b], y[b], x[c], y[c], x[d], y[d])) continue;
+      if (!segmentsCross(x[a], y[a], x[b], y[b], x[c], y[c], x[d], y[d]) && !onBond(c, a, b) && !onBond(d, a, b) && !onBond(a, c, d) && !onBond(b, c, d)) continue;
       if (oneSolid(a, b, c, d) || passes(a, b, c, d)) continue;
       crossings++;
     }
@@ -2520,7 +2534,7 @@ export function trigonalBends(g: Geometry): AnglesOff {
     const nb = neighbours[a];
     if (nb.length !== 3 || inSmall.has(a) || !nb.some((b) => orderOf.get(pair(a, b)) === 2)) continue;
     if (ringsAt[a].some((r) => seenInDepth(g, r))) continue;
-    const dirs = nb.map((b) => Math.atan2(y[b] - y[a], x[b] - x[a])).sort((p, q) => p - q);
+    const dirs = nb.map((b) => ownMath.atan2(y[b] - y[a], x[b] - x[a])).sort((p, q) => p - q);
     const gaps = [dirs[1] - dirs[0], dirs[2] - dirs[1], dirs[0] + TAU - dirs[2]];
     atoms.push({ atom: a, by: Math.max(...gaps.map((t) => Math.abs(deg(t) - 120))) });
   }
@@ -2564,7 +2578,7 @@ export function bisectorMisses(g: Geometry): AnglesOff {
     if (inside.length !== 2 || outside.length < 1 || outside.length > 2 || alongChain.has(a)) continue;
     if (ringsAt[a].some((r) => seenInDepth(g, r))) continue;
     const unit = (b: number) => {
-      const d = Math.hypot(x[b] - x[a], y[b] - y[a]) || 1;
+      const d = ownMath.hypot(x[b] - x[a], y[b] - y[a]) || 1;
       return { x: (x[b] - x[a]) / d, y: (y[b] - y[a]) / d };
     };
     const [p, q] = inside.map(unit);
@@ -2572,14 +2586,14 @@ export function bisectorMisses(g: Geometry): AnglesOff {
     const mx = out.reduce((s, u) => s + u.x, 0);
     const my = out.reduce((s, u) => s + u.y, 0);
     // (two bonds out straight across from each other have no mean direction: not read)
-    if (Math.hypot(mx, my) < 1e-6) continue;
+    if (ownMath.hypot(mx, my) < 1e-6) continue;
     // the bisector of the larger angle points away from both ring bonds; where they lie in one line, either side is as large,
     // and the bisector on the side of the bonds out is read
     let bx = -(p.x + q.x);
     let by = -(p.y + q.y);
-    if (Math.hypot(bx, by) < 1e-6) [bx, by] = mx * -p.y + my * p.x >= 0 ? [-p.y, p.x] : [p.y, -p.x];
-    const t = Math.atan2(my, mx) - Math.atan2(by, bx);
-    atoms.push({ atom: a, by: Math.abs(deg(Math.atan2(Math.sin(t), Math.cos(t)))) });
+    if (ownMath.hypot(bx, by) < 1e-6) [bx, by] = mx * -p.y + my * p.x >= 0 ? [-p.y, p.x] : [p.y, -p.x];
+    const t = ownMath.atan2(my, mx) - ownMath.atan2(by, bx);
+    atoms.push({ atom: a, by: Math.abs(deg(ownMath.atan2(ownMath.sin(t), ownMath.cos(t)))) });
   }
   return { largest: largestOf(atoms), atoms };
 }

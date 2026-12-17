@@ -10,6 +10,7 @@ import { drawn } from "../../../../lib/chem/perception/projection/views";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import type { Atom, Bond } from "../store/types";
 import { depthRings, type ChairDrawing } from "./chair";
+import * as ownMath from "../../../../lib/ownMath";
 
 /**
  * How much longer than the style's bond a Haworth ring's level bond is drawn, so that two labels inside the ring on one vertical - a front
@@ -69,12 +70,12 @@ export function haworthOf(model: { atoms: Atom[] }, ring: readonly number[]): Fo
   const places = atoms as Atom[];
   const middle = { x: places.reduce((s, a) => s + a.x, 0) / size, y: places.reduce((s, a) => s + a.y, 0) / size };
   // (at the page's own scale: its level bond, the longest of the ring's as drawn)
-  const scale = Math.max(...places.map((a, i) => Math.hypot(a.x - places[(i + 1) % size].x, a.y - places[(i + 1) % size].y)));
+  const scale = Math.max(...places.map((a, i) => ownMath.hypot(a.x - places[(i + 1) % size].x, a.y - places[(i + 1) % size].y)));
   const d = haworthDrawing({ at: middle, size, firstId: 1, firstBondId: 1, length: scale });
   for (let turn = 0; turn < size; turn++) {
     for (const way of [1, -1]) {
       const mine = places.map((_, i) => d.atoms[(turn + way * i + size) % size]);
-      if (places.every((a, i) => Math.hypot(a.x - mine[i].x, a.y - mine[i].y, (a.z ?? 0) - (mine[i].z ?? 0)) < 1e-6 * NOMINAL_BOND_LENGTH * 100)) {
+      if (places.every((a, i) => ownMath.hypot(a.x - mine[i].x, a.y - mine[i].y, (a.z ?? 0) - (mine[i].z ?? 0)) < 1e-6 * NOMINAL_BOND_LENGTH * 100)) {
         return { size, scale, at: middle, index: new Map(ring.map((id, i) => [id, (turn + way * i + size) % size])) };
       }
     }

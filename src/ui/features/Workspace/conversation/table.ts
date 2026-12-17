@@ -49,7 +49,7 @@ import { inScope, SEEN_KINDS, seenId, type Scope, type Selected } from "./scope"
 import { search, searchAsked } from "./search";
 import { argumentsOf, formRefusal, type Form } from "./takes";
 import { callTool, listed } from "./tools";
-import type { Conversation, Look, Picture, ToolCall } from "./types";
+import { FORMS, type Conversation, type FileForm, type Look, type Picture, type ToolCall, type Write } from "./types";
 
 /** The seven tools, in the order a model is given them. */
 export const TOOL_NAMES = ["list", "read", "search", "look", "ask", "put", "change"] as const;
@@ -67,8 +67,10 @@ export type Context = {
   scope: () => Scope;
   conversation: number;
   calls: PageCalls & Partial<AskCalls>;
-  /** A picture of the scope, as Export draws it: given where the conversation's model is given pictures. */
+  /** A picture of the scope, or of one thing in it, as Export draws it: given where the conversation's model is given pictures. */
   look?: Look;
+  /** One thing in the scope as a file's text, as Export writes it: what `read` in a form calls. */
+  write?: Write;
   /** What the person has selected now, as the page holds it: what `list` gives of it inside the frame - never outside. */
   selected?: () => Selected;
   /** The turn's end - the person's Stop: what a command that waits on a program lets it go by, as the person's Stop lets theirs go. */
@@ -118,6 +120,13 @@ const changing = <P>(e: ChangeEntry<P>): ChangeEntry<never> => e as unknown as C
 
 const offeredNow = (e: Entry, looks: boolean) => e.right !== "read" || !e.offered || e.offered({ looks });
 
+/** `read` in a form: the thing's text, as Export writes its file, and that thing given - by its own name, and what the text holds. */
+async function writtenRead(c: Context, id: string, as: FileForm): Promise<Answered> {
+  if (!c.write) return { ok: false, why: "Nothing is written as a file here: read it as it is" };
+  const w = await c.write(c.scope(), id, as);
+  return w.ok ? { ok: true, answer: w.answer, gave: [{ id: w.answer.ref, chars: JSON.stringify(w.answer).length }], things: w.things } : { ok: false, why: w.why };
+}
+
 /** The rows of the table, in the order a model is told them. */
 export const TABLE: readonly Entry[] = [
   {
@@ -136,7 +145,7 @@ export const TABLE: readonly Entry[] = [
   {
     tool: "read",
     right: "read",
-    takes: object({ id: NAME }, ["id"]),
+    takes: object({ id: NAME, as: { type: "string", enum: [...FORMS] } }, ["id"]),
     does: [
       `One thing in full, by its name as list gives it ({"id": "molecule:3"}); a structure by any of its atoms. Kinds: ${SEEN_KINDS.join(", ")}. Use it before changing a thing.`,
       "A structure gives each atom and bond by its lasting name (atom:12, bond:7; the H's in an atom's label atom:12/h),",
@@ -147,9 +156,13 @@ export const TABLE: readonly Entry[] = [
       "An arrow between atoms or an electron arrow (relation:5) gives its ends and where its middle lies; a reaction arrow its form, its words, and the structures at its tail and past its point;",
       "words what they say, where they lie, and the arrow or structure they go with. Colours as #rrggbb. An electron arrow shows electrons moving; an arrow between atoms holds no meaning",
       "of its own: what it says is in the chemist's words, if anywhere.",
+      'With "as", a structure or a molecule in 3D as a file\'s text, as Meno\'s Export writes that file: "molfile", "sdf", "xyz" or "svg", {"id": "structure:12", "as": "molfile"} -',
+      "a drawing as a molfile, an SD file or an SVG picture; a molecule in 3D as an SD file, in 3D, an XYZ file or an SVG picture. Use it to hand a structure to another program.",
     ].join(" "),
     example: '{"id": "structure:12"}',
+    examples: { as: '{"id": "structure:12", "as": "molfile"}' },
     plan: (c, args) => {
+      if (args.as !== undefined) return writtenRead(c, args.id as string, args.as as FileForm);
       const a = callTool(c.page(), c.scope(), { tool: "read", args });
       if (!a.ok) return { ok: false, why: a.why };
       // (a thing read by its own name, as its answer gives it: a structure named by any of its atoms is its lowest atom's)
@@ -178,12 +191,17 @@ export const TABLE: readonly Entry[] = [
     tool: "look",
     right: "read",
     offered: ({ looks }) => looks,
-    takes: object({ names: { type: "boolean" } }),
-    does: 'A picture of what lies in the frame, as Export draws it: {"names": true} draws each atom\'s name beside it, as its number (12 for atom:12). Use it to see what the person sees - crowding, where things lie; not for chemistry: read gives that exactly.',
+    takes: object({ names: { type: "boolean" }, id: NAME }),
+    does: [
+      'A picture of what lies in the frame, as Export draws it: {"names": true} draws each atom\'s name beside it, as its number (12 for atom:12);',
+      '"id" draws one thing in the frame alone - a structure, a molecule in 3D, an arrow with its words, a set\'s rows - with what of its own lies in the frame, {"id": "structure:12", "names": true}: where the frame is crowded.',
+      "Use it to see what the person sees - crowding, where things lie; not for chemistry: read gives that exactly.",
+    ].join(" "),
     example: '{"names": true}',
+    examples: { id: '{"id": "structure:12", "names": true}' },
     plan: async (c, args) => {
       if (!c.look) return { ok: false, why: 'There is no tool called "look"' };
-      const seen = await c.look(c.scope(), args.names === true);
+      const seen = await c.look(c.scope(), { names: args.names === true, ...(typeof args.id === "string" ? { id: args.id } : {}) });
       return seen.ok ? { ok: true, answer: seen.answer, things: seen.things, picture: seen.picture } : { ok: false, why: seen.why };
     },
     said: SAID.look,

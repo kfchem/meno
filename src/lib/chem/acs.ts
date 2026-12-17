@@ -1,5 +1,6 @@
 import type { Atom as LAtom, Bond as LBond, LayoutOptions } from "./layout2d";
 import { ACS_1996, layoutOptionsFor } from "./style";
+import * as ownMath from "../ownMath";
 
 // Fixed nominal bond length in world units used by Workspace
 // This replaces on-the-fly averaging for interactive operations.
@@ -17,7 +18,7 @@ export function averageBondLengthWorld(atoms: LAtom[], bonds: LBond[]): number {
     if (!p1 || !p2) continue;
     const dx = p2.x - p1.x,
       dy = p2.y - p1.y;
-    const d = Math.hypot(dx, dy);
+    const d = ownMath.hypot(dx, dy);
     if (d > 1e-6) {
       sum += d;
       cnt++;

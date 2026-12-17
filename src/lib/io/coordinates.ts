@@ -28,6 +28,7 @@ import { ELEMENTS } from "../chem/elements";
 import type { QuotedColumn, QuotedTableDecl } from "../plugins/manifest";
 import { bondsByDistance } from "../../utils/structureParsers";
 import { BOHR_ANGSTROM } from "../units";
+import * as ownMath from "../ownMath";
 
 /** One bohr, in ångströms (Meno's units table, CODATA 2018). */
 export const BOHR = BOHR_ANGSTROM;
@@ -406,7 +407,7 @@ const atomsOfRecs = (recs: readonly Rec[], scale: number): CoordinateAtom[] => r
 
 /** Whether an atom of `a` stands where one of `b` does: closer than any bond. */
 function crowds(a: readonly CoordinateAtom[], b: readonly CoordinateAtom[]): boolean {
-  return a.some((p) => b.some((q) => Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z) < TOO_NEAR));
+  return a.some((p) => b.some((q) => ownMath.hypot(p.x - q.x, p.y - q.y, p.z - q.z) < TOO_NEAR));
 }
 
 /** The structure, or structures, a run of atoms is - two read across two columns, told apart where they can be - with what was said before it. */
@@ -485,7 +486,7 @@ function likely(atoms: readonly CoordinateAtom[]): boolean {
     n[b.a1]++;
     n[b.a2]++;
   }
-  return !atoms.some((a, i) => a.el === "H" && n[i] > 1) && !atoms.some((a, i) => atoms.some((b, j) => j > i && Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) < TOO_NEAR));
+  return !atoms.some((a, i) => a.el === "H" && n[i] > 1) && !atoms.some((a, i) => atoms.some((b, j) => j > i && ownMath.hypot(a.x - b.x, a.y - b.y, a.z - b.z) < TOO_NEAR));
 }
 
 /** How many pieces atoms make, bonded by distance. */
@@ -520,7 +521,7 @@ function checked(s: CoordinateStructure): CoordinateStructure {
   if (s.mixed) warnings.push("Two columns came mixed together here: copy or select one column at a time.");
   for (const l of s.broken ?? []) warnings.push(`"${l}" does not read as an atom, or as a charge and multiplicity, so this structure is not placed: nothing is guessed.`);
   if (s.stated != null && s.stated !== s.atoms.length) warnings.push(`The text gives ${s.stated} atoms; ${s.atoms.length} are here.`);
-  const d = (a: CoordinateAtom, b: CoordinateAtom) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+  const d = (a: CoordinateAtom, b: CoordinateAtom) => ownMath.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
   let near = false;
   let apart = false;
   if (s.atoms.length <= 3000) {

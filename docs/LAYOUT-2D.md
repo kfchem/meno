@@ -1117,25 +1117,36 @@ they hang from.
   one 30). The steps were taking it there: a sugar turned round its
   anomeric carbon to face the way a sugar is drawn (doxorubicin's
   daunosamine, its glycosidic O left straight on from a ring bond); a
-  chain turned about its ring atom to clear the rest (okadaic acid's C29);
-  an OH turned to clear a label (ouabain's C10, now left at 150 degrees,
-  the CH2OH beside it drawn longer instead). Rejoining and untangling
-  hold such an atom only where it would end opened: they may open one on
-  the way where a later step sets it back (kainic acid's C7; a sugar's
-  anomeric carbon, its root then set on its bisector), so the drawing is
-  made without the hold there, and made again with it where an atom they
-  opened is still opened at the end - each piece from the same finalist
-  as before, so that the drawing faces the way it did (held, okadaic
-  acid's other finalist read best, turned over) - and that drawing kept
-  where it reads as given with no more faults. An atom already so before
-  a step is left as it is - as placed, a group leaned out of a narrow gap
-  may stand so (ginkgolide B's C16 and C22) - and a move that opens one is
-  still taken where it takes away a crossing of bonds, which hides more
-  than a wide angle does (bilobalide's C9, its OH turned off the groups of
-  the tert-butyl's carbon across the gap). A sugar hung on a macrolide is
-  not held: its own steps turn it to its face and set its roots
-  (*Sugars and nucleosides*). A chain's branch points are held the same
-  way by untangling in a cyclic peptide (`openedFlat`).
+  chain turned about its ring atom to clear the rest (okadaic acid's C29).
+  Rejoining and untangling hold such an atom only where it would end
+  opened: they may open one on the way where a later step sets it back
+  (kainic acid's C7; a sugar's anomeric carbon, its root then set on its
+  bisector), so the drawing is made without the hold there, and made again
+  with it where an atom they opened is still opened at the end - each
+  piece from the same finalist as before, so that the drawing faces the
+  way it did (held, okadaic acid's other finalist read best, turned over) -
+  and that drawing kept where it reads as given with no more faults. An
+  atom already so before a step is left as it is - as placed, a group
+  leaned out of a narrow gap may stand so (ginkgolide B's C16 and C22) -
+  and a move that opens one is still taken where it takes away a crossing
+  of bonds, which hides more than a wide angle does (bilobalide's C9, its
+  OH turned off the groups of the tert-butyl's carbon across the gap). A
+  sugar hung on a macrolide is not held: its own steps turn it to its face
+  and set its roots (*Sugars and nucleosides*). A chain's branch points
+  are held the same way by untangling in a cyclic peptide (`openedFlat`).
+- **An OH out of room**: a ring atom's OH stands past 150 degrees, or with
+  its atom's three bonds to one side, only where it has no room within -
+  every place within puts its O on another atom (half a bond) or on a bond,
+  an atom on its bond, its bond across another, or its label within 0.8 of
+  a bond of another label, as the measure has them - and then clear where
+  it stands, at least 30 degrees from each other bond of its atom, no two
+  of them more than 165 apart the shorter way round (`testdata/roomOut.ts`).
+  Ouabain's C10 (the steroid's C1): every place within runs its OH into the
+  CH2OH on C11 or crowds that O's label, so it stands 40 degrees from
+  C9's bond and 160 from C11's, the three to one side; its C25's OH,
+  beside the same crowd but with room within, stands within, 140. That is
+  the present limit: making room within 150 degrees by moving the
+  neighbour in the way is open work.
 - **Opened, and listed**: every atom the engine draws with two bonds more
   than 151 degrees apart on the benchmark and held-out molecules (with
   four bonds, only where the other two lie on one side of that pair) is
@@ -1145,16 +1156,17 @@ they hang from.
   The rest are known faults - a group off its ring atom's bisector;
   junctions where a large ring or many rings meet; atoms of rings of nine
   or more - and leave the list as they are put right. A drawing that opens
-  an atom not listed, or one wider than listed, fails. Not counted at all,
-  by the drawing and its rings alone (`countedApart`): a pair of ring
-  bonds whose angle is the sum of two rings' angles at the atom, within 3
-  degrees, the rings abutting on its bond to a third ring neighbour - two
-  regular rings of eight or fewer sharing that one bond (a three-membered
-  ring fused on another, above; a beta-lactam's four-membered ring on its
-  five-membered one, 90 + 108, 162 the shorter way round), or two
-  six-membered rings sharing two bonds drawn flat, the bridge between them
-  at the middle of one, 120 + 60 (sparteine; GR-3.3.4). No drawing of those
-  rings as they must be opens the pair less.
+  an atom not listed, or one wider than listed, fails. Nor listed, an OH
+  out of room (above). Not counted at all, by the drawing and its rings
+  alone (`countedApart`): a pair of ring bonds whose angle is the sum of
+  two rings' angles at the atom, within 3 degrees, the rings abutting on
+  its bond to a third ring neighbour - two regular rings of eight or fewer
+  sharing that one bond (a three-membered ring fused on another, above; a
+  beta-lactam's four-membered ring on its five-membered one, 90 + 108, 162
+  the shorter way round), or two six-membered rings sharing two bonds
+  drawn flat, the bridge between them at the middle of one, 120 + 60
+  (sparteine; GR-3.3.4). No drawing of those rings as they must be opens
+  the pair less.
 - **Parts joined**: where two parts each with rings of their own meet at a
   single bond - a sugar on its glycosidic oxygen, taxol's side chain on
   its ester - each is drawn well on its own and then joined, the angle at
@@ -2335,6 +2347,74 @@ a placement and then the key, the key a second time, a placement of a
 placement, the same structure from 3D and from a conversation, and a ring
 by its size. It says the ways agree, not that the drawing is right; that
 stays with the benchmark.
+
+## The same drawing in every engine
+
+The Mac app's web view runs one JavaScript engine; the Windows app's web
+view, the tests and CI run another. The language leaves each engine to
+round `Math.sin`, `Math.cos`, `Math.atan2`, `Math.hypot`, `x ** 3` and the
+rest of its elementary functions as it will, and the two round them
+differently in the last bit. The layout weighs near-ties everywhere - an
+angle against another, a score against the best so far - so a last bit can
+turn a choice, and the drawing with it: before, 42 of the benchmark's 183
+drawings came out differently in the two engines (by more than a millionth
+of a bond; 169 in the last bit), by up to 23 bond lengths (actinomycin D),
+caffeine by 4.
+
+So everything the layout runs takes Meno's own elementary functions
+(`src/lib/ownMath.ts`): sin, cos, tan, atan, atan2, asin, acos, hypot, cbrt
+and pow, built only from what every engine does exactly alike - `+ - * /`
+and `Math.sqrt`, each rounded to nearest, comparisons, and BigInt - so each
+gives the same bits in any engine. Each is the true value rounded to
+nearest but in the rarest near-ties: at most 0.5000 of an ulp off over
+thousands of samples a function, where the tests' engine's own atan2 is up
+to 1.2 ulps off and its hypot up to 1.8 (measured). `x ** 2` is written `ownMath.sq(x)`, a whole power
+`ownMath.powInt(x, n)`, each a plain product in a fixed order.
+
+- **How.** An angle is reduced by pi/2 in four pieces whose products are
+  exact, or, past a million, exactly in BigInt; then taken to the nearest
+  point of a small table (sin and cos at j/32, atan at j/16), and the rest
+  summed by a short series, all carried in two doubles - a value and what
+  it leaves out - and rounded once at the end. hypot squares exactly in two
+  doubles and corrects the square root by one Newton step; pow is worked
+  out in BigInt.
+- **What it costs.** Each takes about twice as long as the engine's own (sin
+  25 ns against 14, atan2 26 against 15; hypot, 8 against 10, less),
+  measured: the median molecule lays out 7% slower, on the worker, never on
+  the page's thread; the whole benchmark, each molecule's median summed,
+  67.8 s against 66.5 s (three rounds turn about with main, on a loaded
+  machine). A molecule whose near-ties now fall another way can search more
+  or less than before: Krische's catalyst about twice as long (2.2 s against
+  1.0), daptomycin and ouabain less (4.3 s against 5.5, 0.5 against 1.1).
+- **Ties broken by rule.** The same bits everywhere are not yet the right
+  drawing: where exact arithmetic puts a choice at a tie, which way it goes
+  still rides on a last bit, only the same one everywhere. So each such tie
+  the benchmark and the tests met is broken by a stated rule, with a
+  tolerance far above a last bit and far below anything a reader sees (`TIE`
+  in `geometry.ts`, `TOUCH` in `metrics.ts`, 1e-9 of a bond or a degree): an
+  atom laid on a bond of an atom it is bonded to, along one line - a ligand
+  laid on the ray of a donor of a macrocycle round a six-bond metal -
+  touches that bond, and counts as crossing it, whichever side the last bits
+  put it, while a pi system's star, drawn on its own C=C by design, touches
+  nothing; a sugar ring laid 30 degrees off the lattice reads 30 degrees
+  off, each bond at 30 counted +30 as in exact arithmetic, never some +30
+  and some -30, cancelling; of the places a macrocycle can be drawn together
+  at, eased alike (mirror images on the ring), the first is kept, one eased
+  a last bit less not winning; and a boat's bowsprit, level with the plane
+  of the other four, faces by rule the side its axis does.
+- **How it is held.** eslint refuses `Math.sin` and the rest, and `**`, in
+  the files the layout runs (`eslint.config.js`, *sameEverywhere*);
+  `src/lib/layout/sameEverywhere.test.ts` follows every import from the
+  layout's doors and fails on one in any file they reach, so that a file
+  newly reached is held too; `src/lib/ownMath.test.ts` holds known answers
+  bit for bit, every answer against the true value worked out in BigInt,
+  and the tables worked out again. On a Mac, `npm run layout-engines`
+  draws the whole benchmark in both engines and compares every number bit
+  for bit: 183 of 183 the same.
+- **What it leaves.** The rest of the app - the 3D, how a bond's lines and a
+  label's letters are drawn round the places the layout gives - still takes
+  the engine's own functions: what differs there is in the last bit of a
+  line's end, below anything seen, and is never weighed against anything.
 
 ## How the engine goes about it
 

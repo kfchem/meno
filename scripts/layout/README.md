@@ -15,6 +15,7 @@ npm run layout-order                                   # each molecule in four o
 npm run layout-drawings                                # every drawing to 1e-6 of a bond -> .layout/drawings.json; --against=<file>: which moved
 npm run layout-timing                                  # the engine timed on every molecule -> .layout/timing.json; --rounds=5 --against=<checkout>
 npm run layout-timing-command                          # Clean-up itself timed on a canvas -> .layout/cleanup-timing.json
+npm run layout-engines                                 # every drawing in both JavaScript engines, bit for bit (a Mac) -> .layout/engines.json
 
 npm run layout-fetch -- --list=heldout                 # the held-out natural products (heldout.json), likewise
 <chem python> scripts/layout/baselines.py --list=heldout
@@ -97,6 +98,17 @@ canvas, the median of 5 after one untimed; all of them on one canvas in one
 call; and a polyalanine of sixty residues. Cold, as above. Its JSON goes to
 `.layout/cleanup-timing.json`, or where `LAYOUT_TIMING_OUT` says;
 `LAYOUT_TIMING_ONLY=Name,Name` times just those molecules.
+
+`layout-engines` draws every molecule in the JavaScript engine the tests
+and the Windows app run in, and in the one the Mac app's web view runs in
+(its shell, a part of macOS), and compares every number - each atom's place
+and depth, each H, each wedge - bit for bit: the drawing must be the same
+in both (`docs/LAYOUT-2D.md`, *The same drawing in every engine*). Where one
+differs it says how far its atoms moved, in bond lengths, and it exits 1.
+It runs on a Mac only (exit 2 elsewhere, CI included, where
+`src/lib/ownMath.test.ts` holds the same instead); `--root=` is not taken,
+but the script and `enginesEntry.ts` copied into another checkout measure
+that one.
 
 Nothing measured is ever committed: the results stay under `.layout/`
 (ignored by git) or go where `--out=` says.
