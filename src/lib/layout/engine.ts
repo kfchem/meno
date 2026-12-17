@@ -16,6 +16,8 @@ import {
   grow,
   isFourCentre,
   levelChainOf,
+  loneBackboneOf,
+  ringAminoAcidOf,
   tridentEnds,
   sideAtoms,
   sidesOf,
@@ -1227,8 +1229,8 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
     // A peptide's main chain (`levelChainOf`) laid as a regular zigzag, level, its N end on the left, and kept so: grown so, in the
     // frames that lay it level (below); no side turned over that carries one of its atoms off it, nor any group turned or stretched
     // that carries one of its atoms or an atom bonded to one - each C=O stays on its carbon's bisector, each side chain's first bond on
-    // its alpha carbon's; nor the piece squared up after - the chain is what sets it square. A side turned over about the chain's first
-    // or last bond, which only changes which branch carries the zigzag on, is tried as ever. Not on a piece with a macrocycle (a
+    // its alpha carbon's; nor the piece squared up after - the chain is what sets it square. Its ends are held as the rest: the N end's
+    // N is the chain's left end and the C end's carbonyl carbon its right, each side chain a branch. Not on a piece with a macrocycle (a
     // cyclic peptide's): that is laid as ever, its ring where its own drawing sets it, and only a tail leaving the ring laid as a
     // zigzag after, on from the bond it leaves by (`tailLaid`, below).
     const chainHere = levelChainOf(mol, piece);
@@ -1239,7 +1241,12 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
     // (its nucleosides, by the core's: their furanoses' frame - ./nucleosideFrame)
     const nucleosidesHere = nucleosidesIn(mol, piece);
     const onMacrocycle = piece.some((v) => mol.ringsOf[v].some((r) => mol.rings[r].length >= MACROCYCLE));
-    const level = onMacrocycle ? null : chainHere;
+    // So too an amino acid alone grown from a ring on its side chain, its backbone - the side chain's first atom, the alpha carbon, the
+    // carboxyl carbon - laid level as that chain is, the ring turned to fit (`loneBackboneOf`: tryptophan's indole); and one on a ring
+    // of its own (`ringAminoAcidOf`: proline) set in the frames that lay its carboxyl 30 degrees up to the right, its ring N low.
+    const lone = chainHere ? null : loneBackboneOf(mol, piece);
+    const ringAcid = chainHere || lone ? null : ringAminoAcidOf(mol, piece);
+    const level = onMacrocycle ? null : (chainHere ?? (lone && { chain: lone }));
     // (a cyclic peptide's piece is squared by its tail's bonds, where it has one and its ring is drawn by its class: such a ring, odd,
     // is closed off the lattice along two of its runs, and the tail leaves it from the one on - `squareUp`)
     const squareBy = chainHere && onMacrocycle && peptideRingOf(mol, piece) ? tailBonds(mol, chainHere.chain) : !!chainHere;
@@ -1248,7 +1255,7 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
     const lengthsHeld = mol.systems.some((s) => here.has(s.atoms[0]) && drawnAcross(mol, s));
     // (on a cyclic peptide, or with such a ring, no branch point opened flat or folded where it was not: `untangle`)
     const branchesHeld = peptideRings(mol, piece).length > 0 || lengthsHeld;
-    const inner = new Set(level ? level.chain.filter((a) => !level.free.includes(a)) : []);
+    const inner = new Set(level ? level.chain : []);
     const beside = new Set(level ? level.chain.flatMap((a) => [a, ...mol.neighbours[a]]) : []);
     // (and a steroid's C-18 and C-19 stand straight up where the skeleton sets them: nothing that moves one of them is tried - what
     // crowds it is moved instead)
@@ -1332,8 +1339,7 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
     const most = Math.max(0, ...grownAll.map((c) => levelBonds(c.pos)));
     const levelled = most ? grownAll.filter((c) => levelBonds(c.pos) === most) : grownAll;
     // (and of those, the ones that hang the most free amines straight down from their C-alpha off a ring, as a lone amino acid's NH2 -
-    // aspartame's, glutathione's on its glutamate; and of those, the ones that set the chain's first C-alpha off a ring low, its C=O
-    // carbon above it, the phase a lone amino acid is drawn in: what leaves that C-alpha off the chain then points down, that C=O up)
+    // the N end's of a peptide besides the one laid level, whose own N end is the chain's left end, level)
     const acyl = (v: number) => mol.neighbours[v].some((w) => mol.el[w] === "O" && orderOf(mol, v, w) === 2);
     const amines = level ? [...mol.residues.values()].filter((r) => here.has(r.alpha) && mol.systemOf[r.alpha] < 0 && r.previous < 0 && !mol.neighbours[r.n].some((v) => v !== r.alpha && acyl(v))) : [];
     const hanging = (pos: Grown) => amines.filter((r) => Math.abs(angleOf(sub(pos.get(r.n)!, pos.get(r.alpha)!)) + Math.PI / 2) < Math.PI / 6 + LEVEL_WITHIN).length;
@@ -1341,12 +1347,28 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
     const amined = levelled.filter((c) => hanging(c.pos) === mostHanging);
     const first = level ? level.chain.findIndex((a, k) => mol.systemOf[a] < 0 && level.chain[k + 1] === mol.residues.get(a)?.carbonyl) : -1;
     const low = (pos: Grown) => first < 0 || pos.get(level!.chain[first + 1])!.y > pos.get(level!.chain[first])!.y;
-    const lowered = amined.some((c) => low(c.pos)) ? amined.filter((c) => low(c.pos)) : amined;
+    // (and of those, the ones that hold up the most acids' C=O that hang off the chain - above its carbon, as an acid's C=O is wherever
+    // it can be: glutathione's glutamate's COOH; the chain's own last C(=O) is laid by its zigzag's phase; and of those, the ones that
+    // set the chain's first C-alpha off a ring low, its C=O carbon above it, the phase a lone amino acid is drawn in: what leaves that
+    // C-alpha off the chain then points down, that C=O up)
+    const acidsOff = level ? piece.filter((v) => mol.acyls.get(v)?.kind === "acid" && !level.chain.includes(v)) : [];
+    const heldUp = (pos: Grown) => acidsOff.filter((c) => pos.get(mol.acyls.get(c)!.double)!.y > pos.get(c)!.y + 0.25).length;
+    const mostUp = Math.max(0, ...amined.map((c) => heldUp(c.pos)));
+    const acidsUp = amined.filter((c) => heldUp(c.pos) === mostUp);
+    const lowered = acidsUp.some((c) => low(c.pos)) ? acidsUp.filter((c) => low(c.pos)) : acidsUp;
     // (a steroid's frame set by its skeleton before anything that hangs from it is weighed: only the frames that lay each steroid of
     // the piece as the steroid rules orient it go on - rings A and B a level row, C and D above and to the right - and of what is set
     // right after, only what still lays it so: `steroidsLaid`)
+    // (an amino acid alone on a ring of its own: the frames that lay its carboxyl carbon 30 degrees up to the right of its alpha carbon,
+    // its ring N below that carbon)
+    const rising = (pos: Grown) => {
+      if (!ringAcid) return true;
+      const [n, alpha, c] = [pos.get(ringAcid.n)!, pos.get(ringAcid.alpha)!, pos.get(ringAcid.carbonyl)!];
+      return Math.abs(angleOf(sub(c, alpha)) - Math.PI / 6) < LEVEL_WITHIN && n.y < alpha.y;
+    };
+    const laid = lowered.some((c) => rising(c.pos)) ? lowered.filter((c) => rising(c.pos)) : lowered;
     // (so too a nucleoside's furanose: its ring O at the apex, C-1' and its base to the right, C-5' up and left - `nucleosidesLaid`)
-    const tried = nucleosidesLaid(mol, nucleosidesHere, steroidsLaid(steroidsHere, lowered));
+    const tried = nucleosidesLaid(mol, nucleosidesHere, steroidsLaid(steroidsHere, laid));
     let best: { pos: Grown; score: number; m: Measures; mirrored: boolean; drafted?: Grown; k?: number };
     // (each start - flat, turned at each angle - carried through the steps
     // below on its own, its best few at each: a start that grows a little
@@ -1548,7 +1570,7 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
         if (roomed !== best.pos) for (const [a, p] of roomed) best.pos.set(a, p);
       }
     }
-    // (not a peptide's main chain: laid level, it sets the piece square)
+    // (not a peptide's main chain, nor an amino acid's backbone: laid level, it sets the piece square)
     if (!level) {
       if (!fixed(piece) && !turned.some((side) => side.some((v) => here.has(v)))) squareUp(mol, piece, best.pos, drafted, squareBy);
       else standUp(mol, piece, best.pos);
@@ -2725,22 +2747,15 @@ function prolineLaid(mol: Molecule, chain: readonly number[], pos: Grown, held: 
   const way = (a: number, b: number) => angleOf(sub(at(b), at(a)));
   // (the rings two atoms next to each other along a part of the chain share: a proline's pentagon)
   const shared = (part: readonly number[]) => part.slice(1).flatMap((v, i) => mol.ringsOf[part[i]].filter((q) => mol.ringsOf[v].includes(q)));
-  // (the atom before one along the zigzag: the chain's, but where that is the N end's free NH2, hung off the zigzag, the side chain
-  // carrying it on in its place)
-  const zigzagBefore = (k: number, back: number) => {
-    const v = chain[k - back];
-    if (k - back !== 0 || mol.el[v] !== "N" || mol.linked[v].some((u) => u !== chain[1] && mol.el[u] !== "H")) return v;
-    const side = mol.linked[chain[1]].filter((u) => u !== v && u !== chain[2] && mol.el[u] !== "H");
-    return side.length === 1 ? side[0] : v;
-  };
   const sides: [number, number[], number][] = [
-    [chain[to - 1], chain.slice(to), zigzagBefore(to - 1, 1)],
+    [chain[to - 1], chain.slice(to), chain[to - 2]],
     [chain[from + 1], chain.slice(0, from + 1).reverse(), chain[from + 2]],
   ];
   for (const [r, tail, before] of sides) {
     const rings = shared(tail);
     if (tail.length < 2 || !rings.length || rings.some((q) => mol.rings[q].length !== 5) || held(sideAtoms(mol, r, tail[0]))) continue;
-    const on = zigzagOn(mol, r, tail, pos);
+    // (the N end's N laid on the zigzag as the rest: the chain's left end)
+    const on = zigzagOn(mol, r, tail, pos, false);
     if (!on) continue;
     // (the first atom turning the other way from the stretch's last, as a zigzag runs on)
     const turned = Math.sign(wrap(way(r, tail[0]) - way(before, r))) || 1;
@@ -2851,12 +2866,19 @@ function tailLaid(mol: Molecule, chain: readonly number[], pos: Grown, flaws: Fl
  * angle there instead, the chain's bonds on the ring's bisectors. What hangs from each atom of the chain is carried with it, rigidly, as it hung off the chain before
  * (mirrored where the chain now turns the other way there): a lone group's first bond on its atom's bisector; at the chain's far end,
  * its groups at 120 degrees, carrying the zigzag on - but a free NH2 there, the N end's, hangs on its alpha carbon's bisector, its side
- * chain carrying the zigzag on, as grown; proline's ring with its N-to-alpha-carbon bond, on the side away from the chain's turns
- * there. `lay` lays it with the first atom turning anticlockwise (1) or clockwise (-1); `turnedBefore`, the way each atom turned as
- * drawn. Null where what hangs off the tail reaches back to `r`, or hangs from more than two atoms along it, or from two not next to
+ * chain carrying the zigzag on, as grown, where `hangsFreeEnd` (a cyclic peptide's tail, `tailLaid`; a peptide's main chain laid
+ * level runs on to its N end's N, `prolineLaid`); proline's ring with its N-to-alpha-carbon bond, on the side away from the chain's
+ * turns there. `lay` lays it with the first atom turning anticlockwise (1) or clockwise (-1); `turnedBefore`, the way each atom turned
+ * as drawn. Null where what hangs off the tail reaches back to `r`, or hangs from more than two atoms along it, or from two not next to
  * each other.
  */
-function zigzagOn(mol: Molecule, r: number, tail: readonly number[], pos: Grown): { lay: (first: number) => Grown; turnedBefore: readonly number[] } | null {
+function zigzagOn(
+  mol: Molecule,
+  r: number,
+  tail: readonly number[],
+  pos: Grown,
+  hangsFreeEnd = true,
+): { lay: (first: number) => Grown; turnedBefore: readonly number[] } | null {
   // what hangs off the chain, each by the chain atoms it is bonded to: one, or proline's N and alpha carbon
   const groups: { at: number[]; atoms: number[] }[] = [];
   const taken = new Set<number>([...tail, r]);
@@ -2905,6 +2927,7 @@ function zigzagOn(mol: Molecule, r: number, tail: readonly number[], pos: Grown)
   const bond = tail.slice(1).reduce((sum, c, i) => sum + dist(at(tail[i]), at(c)), 0) / (tail.length - 1);
   const end = tail[tail.length - 1];
   const freeEnd =
+    hangsFreeEnd &&
     tail.length > 1 &&
     mol.el[end] === "N" &&
     !groups.some((g) => g.at.includes(end)) &&

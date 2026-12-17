@@ -208,6 +208,27 @@ describe("a structure placed is drawn as the Clean-up key draws it", () => {
       expect(same(d), `${n}: ${JSON.stringify(d)}`).toBe(true);
     }
   }, 120000);
+
+  it("amino acids and peptides, their backbones level: placed, the key gives the drawing placed; pressed again, nothing moves", async () => {
+    const more: Record<string, string> = {
+      "L-Phenylalanine": "C1=CC=C(C=C1)C[C@@H](C(=O)O)N",
+      "L-Histidine": "C1=C(NC=N1)C[C@@H](C(=O)O)N",
+      "L-Glutamic acid": "C(CC(=O)O)[C@@H](C(=O)O)N",
+      "L-Lysine": "C(CCN)C[C@@H](C(=O)O)N",
+      "L-Valine": "CC(C)[C@@H](C(=O)O)N",
+      "L-Threonine": "C[C@H]([C@@H](C(=O)O)N)O",
+      "Ala-Phe-Gly": "C[C@H](N)C(=O)N[C@@H](Cc1ccccc1)C(=O)NCC(=O)O",
+      "Leu-enkephalin": "N[C@@H](Cc1ccc(O)cc1)C(=O)NCC(=O)NCC(=O)N[C@@H](Cc1ccccc1)C(=O)N[C@@H](CC(C)C)C(=O)O",
+    };
+    for (const name of ["L-Alanine", "L-Cysteine", "L-Tryptophan", "L-Proline", "Aspartame", "Glutathione", ...Object.keys(more)]) {
+      const P = await placed(more[name] ?? smilesOf(name));
+      const K = await keyed(P);
+      const after = apart(P, K);
+      expect(same(after), `${name}: ${JSON.stringify(after)}`).toBe(true);
+      const again = apart(K, await keyed(K));
+      expect(same(again), `${name} again: ${JSON.stringify(again)}`).toBe(true);
+    }
+  }, 300000);
 });
 
 describe("what the key keeps of a chemist's own drawing", () => {
