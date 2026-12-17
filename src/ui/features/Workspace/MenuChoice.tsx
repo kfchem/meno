@@ -1,6 +1,7 @@
-import { createContext, useContext, useRef, useState, type ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { ChevronDownIcon } from "@heroicons/react/24/outline";
+import { ChoicesOpen, useRowOpen } from "./choicesOpen";
 
 /** One choice of a set: its name, whether it is the one the thing has now, and choosing it - a typeface's name shown in itself (`face`). */
 export type ChoiceOption = { name: string; on: boolean; pick: () => void; face?: string };
@@ -70,13 +71,7 @@ export function ChoiceOptions({ options, shut, inset = true }: { options: readon
   );
 }
 
-/**
- * Which of a menu's sets of choices is open, by its name: one at a time, so that opening one shuts the one open. A set outside
- * a menu keeps its own.
- */
-const Opened = createContext<{ open: string | null; setOpen: (name: string | null) => void } | null>(null);
-
-export const ChoicesOpen = Opened.Provider;
+export { ChoicesOpen };
 
 /**
  * One set of choices as one row (the maintainer's ruling: a choice of one of several is never a row of buttons or a ticked
@@ -86,10 +81,7 @@ export const ChoicesOpen = Opened.Provider;
  * open row holds after its choices - a size typed, a list to find a typeface in - given the means to shut it.
  */
 export default function MenuChoice({ set, more, note }: { set: ChoiceSet; more?: (shut: () => void) => ReactNode; note?: ReactNode }) {
-  const shared = useContext(Opened);
-  const [own, setOwn] = useState(false);
-  const open = shared ? shared.open === set.name : own;
-  const setOpen = (on: boolean) => (shared ? shared.setOpen(on ? set.name : null) : setOwn(on));
+  const [open, setOpen] = useRowOpen(set.name);
   const shut = () => setOpen(false);
   return (
     <>

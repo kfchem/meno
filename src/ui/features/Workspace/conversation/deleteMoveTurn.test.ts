@@ -337,4 +337,17 @@ describe("the card's words for a turn's changes", () => {
     expect(changesCounted(was, movedLess)).toBe("Moved a structure and removed an atom, as one undo step.");
     expect(changesCounted(was, was)).toBe("Changed the page, as one undo step.");
   });
+
+  it("counts the rows a set there was gained - never one it held whose atoms changed - as it counts a set added", () => {
+    const frame = { x0: 0, x1: 10, y0: 0, y1: 10 };
+    const was = { ...createWorkspaceDocument().getState(), model: ethanol(), sets: [{ id: 1, ...frame, members: [{ structure: [1, 2, 3] }, { molecule: 7 }] }, { id: 2, ...frame, members: [] }] };
+    // (set 1: ethanol, its atoms renamed in part, held still - and a picture; set 2: a molecule)
+    const grown = { ...was, sets: [{ ...was.sets[0], members: [{ structure: [1, 2, 9] }, { molecule: 7 }, { picture: 4 }] }, { ...was.sets[1], members: [{ molecule: 8 }] }] };
+    expect(changesCounted(was, grown)).toBe("Added 2 rows to 2 sets, as one undo step.");
+    const one = { ...was, sets: [{ ...was.sets[0], members: [...was.sets[0].members, { picture: 4 }] }, was.sets[1]] };
+    expect(changesCounted(was, one)).toBe("Added a row to a set, as one undo step.");
+    // (a set made with its rows: the set alone)
+    const made = { ...was, sets: [...was.sets, { id: 3, ...frame, members: [{ picture: 4 }] }] };
+    expect(changesCounted(was, made)).toBe("Added a set, as one undo step.");
+  });
 });

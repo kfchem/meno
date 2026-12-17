@@ -27,6 +27,8 @@ import { holdsOwn, type Frame } from "../../workflow/entries";
 import type { EditorState, Molecule3D, WireEnd, WorkflowView } from "../types";
 import { createStepRuns } from "./stepRuns";
 import { positionIds } from "../../workflow/substituents";
+import type { CompoundRow } from "../../utils/compoundSet";
+import { compoundsFilled, compoundSetAdded, compoundSetOf, compoundsName } from "../../utils/compoundSetPage";
 
 type SetState = StoreApi<EditorState>["setState"];
 type GetState = StoreApi<EditorState>["getState"];
@@ -126,6 +128,16 @@ export function createWorkflowSlice(doc: DocumentStore<WorkspaceDocument>, set: 
         const nothing = next == null && prev.pdfShown == null && !prev.texts.some((t) => t.id === prev.textShown && t.reading !== false) && !prev.textsLost.some((t) => t.id === prev.textShown);
         return { ...prev, setsRead, setTableShown: next, ...(nothing ? { textsOpen: false } : {}) };
       }),
+    // (a PDF's compounds put in its set as one step - the one there is, or one made at `at` - each row as compoundsFilled puts it:
+    //  utils/compoundSetPage; a conversation's *Compounds as a set*, by the numbers it names)
+    putCompounds: (pdf: number, rows: readonly CompoundRow[], at: { x: number; y: number }) => {
+      const p = get().pdfs.find((x) => x.id === pdf);
+      if (!p || !rows.length) return null;
+      const had = compoundSetOf(doc.getState(), p.sha256);
+      const id = had ?? doc.getState().nextWorkflowId ?? 1;
+      const made = doc.edit("compounds as a set", (d) => compoundsFilled(had != null ? d : compoundSetAdded(d, at, compoundsName(p.name)), id, rows, new Set()));
+      return made ? id : null;
+    },
     removeSet: (id: number | readonly number[], asked = false) => {
       const ids = typeof id === "number" ? [id] : [...id];
       // (one that holds its molecules itself, on no page, is asked about first: they go with it)

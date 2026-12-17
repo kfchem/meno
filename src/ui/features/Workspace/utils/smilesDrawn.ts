@@ -16,8 +16,8 @@ import { relayoutFrom } from "../chem/engineLayout";
  * path Clean-up takes (`relayoutFrom`), given the SMILES's configurations
  * in place of a drawing's. Read by Meno's own reader (lib/chem/smiles): it
  * throws where the SMILES is not one it reads. Its sugars flat with wedges, as
- * the style's *Flat* draws them - the drawing a chemist starts a sugar from -
- * unless `sugars` asks for them as the workspace's first setting has them.
+ * Clean-up's *Chairs* *Flat* draws them - the drawing a chemist starts a sugar
+ * from - unless `sugars` asks for them as chairs, as Clean-up's first choice has them.
  */
 export function drawnFromSmiles(smiles: string, sugars: "flat" | "chairs" = "flat"): Model {
   const s = readSmiles(smiles);

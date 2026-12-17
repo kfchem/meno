@@ -95,6 +95,7 @@ export type PageCalls = Pick<
   | "placeRead"
   | "removeStep"
   | "removeSet"
+  | "putCompounds"
   | "removeWire"
   | "moveStep"
   | "moveSet"

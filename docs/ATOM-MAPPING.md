@@ -443,7 +443,9 @@ A reaction drawn on the page is mapped from its arrow's right-click menu,
   - each heavy atom's map number, the reactants' numbered one after
     another, a product atom given its reactant atom's - shown at once
     beside each drawn atom of the map's structures, as their *Atom map*
-    numbers (docs/WORKSPACE.md, *Atom numbers*: one kind to a group);
+    numbers (docs/WORKSPACE.md, *Atom numbers*: one kind to a group). An
+    arrow whose structures another map holds too is numbered with it, as
+    one scheme (*Along a scheme*, below);
   - each bond the map makes or breaks marked as a reacting centre (CTfile
     code 4), and each whose order it changes (8);
   - on each structure's molecule in 3D still its drawing's, **every atom's
@@ -466,7 +468,8 @@ A reaction drawn on the page is mapped from its arrow's right-click menu,
   again - or reshaped is numbered in the step that makes it.
 - **Show / Hide atom map** puts the numbers and centres on the drawing and
   the numbers on its molecules in 3D, or takes them off both; the map is
-  kept either way.
+  kept either way. In a scheme it acts on every map of the scheme, in one
+  step (*Along a scheme*).
 - **Other map** takes the next of the maps kept, round again after the
   last; the best stays first. The menu stays open on it and says which of
   how many is in use ("2 of 4"). Each pairs the heavy atoms its own way,
@@ -487,14 +490,17 @@ A reaction drawn on the page is mapped from its arrow's right-click menu,
   map renumbered before this version says nothing. (`renumbering` in
   chem/atomMap is the one place the order is chosen; the maintainer,
   2026-11-06: IUPAC's numbering instead of the drawing's order. Undo gives
-  the old numbers back.)
+  the old numbers back.) In a scheme, *Renumber atoms* on any of its maps
+  renumbers the whole scheme (*Along a scheme*).
 - **Export reaction in 3D...** writes an SD file of two records: the
   reactants in 3D, and the products with every atom - hydrogens too - in the
-  reactants' numbering, each atom written at its number's place, as a
-  nudged elastic band, QST2 or an IRC's ends need. (Two XYZ files may
-  follow, written by a plugin, as Meno writes no XYZ of its own.)
+  reactants' numbering, the atoms in the order of their numbers, lowest
+  first, as a nudged elastic band, QST2 or an IRC's ends need. (Two XYZ
+  files may follow, written by a plugin, as Meno writes no XYZ of its own.)
+  A step of a scheme has gaps in its numbers; the file still has one atom
+  to a line.
 - **An RXN file** (Export, copy) carries the map's numbers and centres
-  whether or not they are shown.
+  whether or not they are shown - in a scheme, the scheme's numbers.
 - **Partial** (the maintainer, 2026-10-30). Where not every atom finds its
   counterpart, the arrow keeps the partial maps, best first: the atoms they
   pair are numbered, the rest left without a number and named in the menu
@@ -516,14 +522,15 @@ A reaction drawn on the page is mapped from its arrow's right-click menu,
   offers *Atom map* again. So does an arrow that comes to mean no reaction
   (above): its map shows nothing on either until it means one again.
 - **A structure in two maps** (the middle of A -> B -> C, each arrow
-  mapped) shows the numbers of the map written last - on the drawing and in
-  3D alike, never one map's on one and the other's on the other. Where that
-  map is hidden or no longer fits, it shows none until a map that numbers
-  it is shown again.
+  mapped) keeps the numbers the scheme first gives it, on the drawing and
+  in 3D alike, whichever map was made or shown last (*Along a scheme*).
 - **A workspace saved before** an arrow's map numbered its molecules in 3D
   opens with them numbered: what each map shows is written again as the
   workspace is opened, as it is after every edit, from the map the arrow
-  keeps. No field of the file is new, and none means anything new.
+  keeps. No field of the file is new, and none means anything new. A
+  workspace saved before schemes were numbered along their maps opens with
+  one numbering along each: the structures after the first step may show
+  other numbers than they did.
 
 ## Between structures on the page
 
@@ -596,10 +603,12 @@ offers *Atom map*.
     is gone since says so on export, and is paired again. (The maintainer's
     number is still to come; `MOST_PAIRS` and `pairedCounts` in
     chem/structureMaps are the one place it is set.)
-- **From a structure's menu** in a map: *Show / Hide atom map* (of all the
-  maps it is in), *Other map* ("2 of 4", stepping each of them), *Renumber
-  atoms* (Before's atoms in IUPAC's numbering, as above), and *Export
-  reaction in 3D...* (Before and the first After, as above).
+- **From a structure's menu** in a map: *Show / Hide atom map* (of every
+  map of its scheme), *Other map* ("2 of 4", stepping each of the maps it
+  is in), *Renumber atoms* (the scheme renumbered, as above), and *Export
+  reaction in 3D...* (Before and the first After, as above). A structure
+  of a scheme that no map between structures holds - one an arrow's map
+  holds - has *Show / Hide atom map* of its scheme in its menu as well.
 - **Partial** is as an arrow's: a map whose atoms do not all pair numbers
   those that do - on the drawing and on the molecules in 3D - and names the
   rest in the menu ("Not mapped: C of Before; C of After"); its export says
@@ -610,6 +619,98 @@ offers *Atom map*.
   back. The structure's menu says *Atom map of the structure before its
   edit* and offers *Map again*: made again between the structures as they
   are now, in the old map's place.
+
+## Along a scheme
+
+The maps on a page that hold the same drawn atoms - a side of one and a
+side of another, the same atom ids - are one scheme, and its atoms are
+numbered once along it (`ui/features/Workspace/chem/schemeNumbers.ts`;
+the maintainer, 2026-12-17). A -> B -> C with both arrows mapped is one
+scheme; so is a map between two structures on the page joined to an
+arrow's, and a cycle whose neighbours are mapped as structures. Two
+schemes on one page each start at 1.
+
+- **One function.** Every number shown on a drawing or on a molecule in
+  3D, and every number written in a file of one step, is read from the
+  maps by one function, each time they change. Nothing else is kept: the
+  numbers are never read back from where they were written.
+- **The same atom, the same number.** Two atoms a map pairs have one
+  number, and a drawn atom has one number in every map that holds it. B
+  in A -> B -> C keeps the numbers the first step gives it when it becomes
+  the second step's reactant. A branch (A -> B and A -> C) shares A's
+  numbers: the same atom on two roads.
+- **Different atoms, different numbers.** No number is on two atoms of one
+  side of a step, and no number is given again: an iodine that leaves in
+  HI keeps iodomethane's number, and no atom met later takes it.
+- **Heavy atoms first.** The heavy atoms of the whole scheme are numbered
+  first, in the order they join; all the hydrogens after them. The
+  drawings count on without gaps: acetone 1 to 4, iodomethane joining at
+  the second step 5 and 6. A step added later moves the hydrogens'
+  numbers on.
+- **The order.** The maps are walked from a map whose reactants no other
+  map makes. Where several could be next - two starting materials, a
+  branch, a ring with no start - the first in the page's reading order is
+  taken: rows from the top, each from the left, as *Number compounds*
+  reads a scheme, each map where its arrow's middle is (a map between
+  structures, where its Before is). A chain has one order whatever is
+  moved; moving an arrow above another where the order is open numbers
+  the scheme again, in the move's own undo step.
+- **A step that no longer stands** - its structures edited, its arrow
+  deleted or come to mean no reaction - parts the scheme: what comes after
+  it is a scheme of its own, numbered from its own first reactants, in the
+  same step. Mapped again, the whole is one scheme again. Undo gives every
+  number back as it was.
+- **Two drawings of one compound** (the end of one row, the start of the
+  next) are two structures: only a map the chemist makes between them -
+  both selected, *Atom map* - joins them into one scheme.
+- **Back at the start, or reached by another route.** A step both of
+  whose sides are numbered already keeps both sides' numbers. Where its
+  pairs set heavy atoms against other numbers, its menu says so, under
+  *Atom map*, and so does the menu of each structure in it. A step that
+  closes a ring - maps lead from its After round to its Before, as the
+  last arrow of a ring points back at the first structure - says "Back
+  at the start: 4 and 6 have changed places", or past six atoms "Back at
+  the start: 14 atoms under other numbers". A step that reaches a
+  structure another route numbered already - two routes joined, A -> B
+  -> D beside A -> D, with no ring - says "Reached by another route: 4
+  and 6 have changed places", or past six atoms "Reached by another
+  route: 14 atoms under other numbers" (the maintainer, 2026-12-17). A
+  change among hydrogens alone is not said: where heavy atoms and
+  hydrogens both changed places, only the heavy atoms are named, and
+  where only hydrogens did, there is no line. Nothing is drawn for it.
+  A file of that one step (RXN, reaction SMILES, *Export
+  reaction in 3D*) gives each product atom its reactant atom's number,
+  which there is not the number the drawing shows. To see where each atom
+  ends, draw the first structure again at the end: that is another
+  structure, and nothing closes.
+- **Hydrogens.** Hydrogens are not drawn, so a structure in two maps has
+  its hydrogens twice, once in each map's geometry. The second copy's are
+  tied to the first's by where they stand (`lib/chem/referenceNumbering`
+  `numberedLike`, as a conformer's are). Where that is not resolved, the
+  second copy's hydrogens, and the atoms its map pairs with them, show no
+  number in 3D, and the map's menu says how many ("Not numbered: 3 H of
+  the products").
+- **Partial maps** number what they pair; Before's other atoms are
+  counted as they stand, so a number is the same in every map of one
+  Before.
+- **Show / Hide atom map** on any arrow or structure of a scheme shows or
+  hides the whole scheme's numbers and reacting centres, in one step. A
+  map made shown on a scheme that is hidden shows the scheme with it.
+- **Renumber atoms** on any map of a scheme renumbers the whole scheme:
+  each map's Before put in IUPAC's order (*IUPAC numbering*), so that each
+  starting material and each reagent that joins is numbered in that
+  order where it is first met. The line under it says how, for the whole
+  scheme (*IUPAC numbering, except ...*).
+- **Other map** steps one step's map; every structure after it follows,
+  in the same step.
+- **The mapper is asked the same.** Each arrow is mapped for its own step,
+  as before: its reactants and products in 3D, nothing of its neighbours -
+  no atoms pinned, no numbers, none of the numbers its molecules in 3D
+  show. The scheme is only read off the maps afterwards. Meno never steps
+  *Other map* itself, nor chooses among a step's maps the one that agrees
+  with its neighbour.
+- **Not yet:** *Atom map* on a catalytic cycle's own arrows. A cycle's
+  structures are numbered through maps between neighbours on its circle.
 
 ## IUPAC numbering
 

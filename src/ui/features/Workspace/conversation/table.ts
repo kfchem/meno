@@ -43,12 +43,13 @@ import { makeDelete, makeMove, makeTurn, NAMES_MOST, OVER, planDelete, planMove,
 import { makeRewrite, planRewriteOffThread, REWRITE_EXAMPLE, type RewritePlan } from "./rewrite";
 import { make3dPut, MADE3D_EXAMPLE, MAKING_3D, ONE_EXAMPLE, plan3d, type Made3DPlan } from "./made3d";
 import { FIGURE_EXAMPLE, figureWorking, makeFigure, planFigure, REGION_EXAMPLE, type FigurePlan } from "./figure";
+import { COMPOUNDS_EXAMPLE, makeCompounds, planCompounds, readAwhile, type CompoundsPlan } from "./compounds";
 import { makeProcedure, planProcedure, PROCEDURE_EXAMPLE, type ProcedurePlan } from "./procedure";
 import { SAID, SELECTOR } from "./said";
 import { inScope, SEEN_KINDS, seenId, type Scope, type Selected } from "./scope";
 import { search, searchAsked } from "./search";
 import { argumentsOf, formRefusal, type Form } from "./takes";
-import { callTool, listed, type View3D } from "./tools";
+import { callTool, COMPOUNDS_MOST, listed, type View3D } from "./tools";
 import { FORMS, type Conversation, type FileForm, type Look, type Picture, type ToolCall, type Write } from "./types";
 
 /** The seven tools, in the order a model is given them. */
@@ -114,6 +115,8 @@ const object = (properties: Record<string, Form>, required: readonly string[] = 
 const text = (maxLength?: number, description?: string): Form => ({ type: "string", ...(maxLength ? { maxLength } : {}), ...(description ? { description } : {}) });
 // (its sorts of name after a sentence of its own: the card says the first, never a name - said `refusalSaid`)
 const NAME = text(200, "A name as list and read give it. A kind and a number: structure:12, atom:12, bond:7, step:3");
+// ("of", as each command of put that takes it reads it: the model is given one "of" for them all, so each is said)
+const OF = text(200, 'A name as list and read give it. For "words" and "3D structure", a structure or any of its atoms: structure:12, atom:4; for "compounds as a set", a PDF: pdf:2');
 const one = (v: string): Form => ({ type: "string", enum: [v] });
 const NAMES: Form = { type: "array", items: text(200), minItems: 1, maxItems: NAMES_MOST, description: "Names as list and read give them. Each a kind and a number: structure:12, atom:12, bond:7, arrow:2, step:3, wire:14" };
 
@@ -164,10 +167,19 @@ export const TABLE: readonly Entry[] = [
     ].join(" "),
     example: '{"id": "structure:12"}',
     examples: { as: '{"id": "structure:12", "as": "molfile"}' },
-    plan: (c, args) => {
+    plan: async (c, args) => {
       if (args.as !== undefined) return writtenRead(c, args.id as string, args.as as FileForm);
-      const a = callTool(c.page(), c.scope(), { tool: "read", args }, undefined, c.view?.());
+      let a = callTool(c.page(), c.scope(), { tool: "read", args }, undefined, c.view?.());
       if (!a.ok) return { ok: false, why: a.why };
+      // (a PDF in scope: its pages read for their numbers first, as the person's Compounds as a set reads them - for a while - and
+      //  read again)
+      const ref = (a.value as { ref?: unknown }).ref;
+      const pdf = typeof ref === "string" ? c.page().pdfs?.find((p) => seenId("pdf", p.id) === ref) : undefined;
+      if (pdf) {
+        await readAwhile(pdf);
+        a = callTool(c.page(), c.scope(), { tool: "read", args }, undefined, c.view?.());
+        if (!a.ok) return { ok: false, why: a.why };
+      }
       // (a thing read by its own name, as its answer gives it: a structure named by any of its atoms is its lowest atom's)
       return { ok: true, answer: a.value, gave: [{ id: String((a.value as { ref?: unknown }).ref ?? args.id), chars: JSON.stringify(a.value ?? null).length }] };
     },
@@ -351,7 +363,7 @@ export const TABLE: readonly Entry[] = [
         at: { type: "object", description: 'A place on the page, as read gives places: {"x": 12.5, "y": 8}' },
         over: NAME,
         under: NAME,
-        of: NAME,
+        of: OF,
       },
       ["what", "text"],
     ),
@@ -370,7 +382,7 @@ export const TABLE: readonly Entry[] = [
     tool: "put",
     command: "3D structure",
     right: "propose",
-    takes: object({ what: one("3D structure"), of: NAME, stereoisomers: { type: "string", enum: ["one", "all"] } }, ["what", "of"]),
+    takes: object({ what: one("3D structure"), of: OF, stereoisomers: { type: "string", enum: ["one", "all"] } }, ["what", "of"]),
     does: [
       '"3D structure": a structure in scope made in 3D, as the person\'s 3D structure makes one, {"what": "3D structure", "of": "structure:12"} - its conformers as Settings has them,',
       'put down beside it. It takes a while: a large one minutes. Where the drawing leaves its stereo open, say which to make: "stereoisomers" "one", or "all", each its own molecule.',
@@ -406,6 +418,29 @@ export const TABLE: readonly Entry[] = [
     plan: (c, args) => planFigure(c.page(), c.scope(), args, c.boxes),
     make: (c, p) => makeFigure(c.page, c.calls, p),
     said: SAID["put structure from a figure"],
+  }),
+  changing<CompoundsPlan>({
+    tool: "put",
+    command: "compounds as a set",
+    right: "propose",
+    takes: object(
+      {
+        what: one("compounds as a set"),
+        of: OF,
+        numbers: { type: "array", items: text(40), minItems: 1, maxItems: COMPOUNDS_MOST, description: "Compound numbers as read gives a PDF's compounds: 1, 4a, 12b" },
+      },
+      ["what", "of", "numbers"],
+    ),
+    does: [
+      '"compounds as a set": a PDF\'s compounds put in a set, as the person\'s Compounds as a set puts them, {"what": "compounds as a set", "of": "pdf:2", "numbers": ["1", "4a"]} -',
+      'the PDF in scope "of", and the "numbers" of its compounds as read gives them: each structure drawn as its figure was read, with where it was read. Put in the set of that PDF\'s compounds where there is one, else in one made beside the PDF.',
+      "Gives the set's name and the structures put, with their numbers.",
+    ].join(" "),
+    example: COMPOUNDS_EXAMPLE,
+    examples: { numbers: COMPOUNDS_EXAMPLE },
+    plan: (c, args) => planCompounds(c.page(), c.scope(), args, c.boxes),
+    make: (c, p) => makeCompounds(c.page, c.calls, p),
+    said: SAID["put compounds as a set"],
   }),
   changing<AnySetPlan>({
     tool: "change",

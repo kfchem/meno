@@ -15,7 +15,7 @@ import { isProjection } from "./projection";
 import { identityOfDrawn } from "../chem/identityOf";
 import { identityText } from "../../../../lib/chem/identity";
 import { fromSmiles } from "../../../../lib/layout/testdata/fromSmiles";
-import { cleanUp } from "../chem/cleanUp";
+import { cleanUp, DRAWN_FLAT } from "../chem/cleanUp";
 import { blocksOf } from "../chem/make3d";
 import { createWorkspaceDocument } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";
@@ -145,7 +145,7 @@ describe("what the Haworth tool draws, read as Meno reads a drawing (known answe
     connectStoreToDocument(store, doc);
     store.getState().pasteModel(drawn);
     const was = identityOfDrawn(doc.getState().model).text;
-    await cleanUp(store, null, true);
+    await cleanUp(store, null, DRAWN_FLAT);
     const flat = doc.getState().model;
     expect(flat.atoms.every((a) => a.z == null)).toBe(true);
     // (the near edge's look - its bold bond and the two wedge-shaped bonds beside it - goes with the depth it drew: laid flat, a ring bond
@@ -193,7 +193,7 @@ describe("what the Haworth tool draws, read as Meno reads a drawing (known answe
       bonds: [...sugar.bonds, { id: 950, a: 900, b: 901, order: 1, display: "bold" }],
     };
     const flat = page(flatPart);
-    await cleanUp(flat.store, null, true);
+    await cleanUp(flat.store, null, DRAWN_FLAT);
     const laid = flat.doc.getState().model;
     expect(looks(laid)).toBe(1);
     // (and it is the lone bond's, the two atoms bonded to nothing else - pasted on new ids)

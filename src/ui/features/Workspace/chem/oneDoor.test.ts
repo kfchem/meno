@@ -54,7 +54,7 @@ function canvas(m: Model) {
 /** `m` after the Clean-up key. */
 async function keyed(m: Model): Promise<Model> {
   const store = canvas(m);
-  await cleanUp(store, null, false);
+  await cleanUp(store, null);
   return store.getState().model;
 }
 
@@ -158,6 +158,22 @@ describe("a structure placed is drawn as the Clean-up key draws it", () => {
     }
   }, 120000);
 
+  // (measured: 25 s on a busy Mac, ouabain's and digoxin's most of it)
+  it("steroids, a glycoside's among them: placed, the key gives the drawing placed; turned end for end, the key gives it back", async () => {
+    const more: Record<string, string> = {
+      Progesterone: "CC(=O)[C@H]1CC[C@@H]2[C@@]1(CC[C@H]3[C@H]2CCC4=CC(=O)CC[C@]34C)C",
+      Digitoxigenin: "C[C@]12CC[C@@H](C[C@H]1CC[C@@H]3[C@@H]2CC[C@]4([C@@]3(CC[C@@H]4C5=CC(=O)OC5)O)C)O",
+      Diosgenin: "C[C@@H]1CC[C@@]2([C@H]([C@H]3[C@@H](O2)C[C@@H]4[C@@]3(CC[C@H]5[C@H]4CC=C6[C@@]5(CC[C@@H](C6)O)C)C)C)OC1",
+    };
+    for (const name of ["Ouabain", "Withaferin A", "Cortisol", "Cholic acid", "Ecdysterone", "Digoxin", "Spironolactone", ...Object.keys(more)]) {
+      const P = await placed(more[name] ?? smilesOf(name));
+      const after = apart(P, await keyed(P));
+      expect(same(after), `${name}: ${JSON.stringify(after)}`).toBe(true);
+      const back = apart(P, await keyed(turned(P, Math.PI)));
+      expect(same(back), `${name} turned: ${JSON.stringify(back)}`).toBe(true);
+    }
+  }, 600000);
+
   it("a ring by its size is the ring placed from its SMILES, three to eight", async () => {
     for (let n = 3; n <= 8; n++) {
       const ring = await layRing(n, createWorkspaceDocument().getState().style);
@@ -189,7 +205,7 @@ describe("what the key keeps of a chemist's own drawing", () => {
   it("a Newman pair: left as it is drawn, every atom where it was, and said so", async () => {
     const drawn = newmanDrawing({ at: { x: 0, y: 0 }, firstId: 1, firstBondId: 1 });
     const store = canvas(drawn);
-    await expect(cleanUp(store, null, false)).rejects.toThrow(/Newman projection/);
+    await expect(cleanUp(store, null)).rejects.toThrow(/Newman projection/);
     expect(store.getState().model.atoms.map((a) => [a.id, a.x, a.y, a.z])).toEqual(drawn.atoms.map((a) => [a.id, a.x, a.y, a.z]));
   }, 120000);
 
