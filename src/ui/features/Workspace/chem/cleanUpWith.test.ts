@@ -120,7 +120,7 @@ describe("what one Clean-up is asked", () => {
     const P = await placed(smilesOf("Paclitaxel"));
     const { doc, store } = canvas(P);
     const before = JSON.parse(workspaceText(store.getState()));
-    await cleanUp(store, null, { labels: "drawnOut", chairs: "flat" });
+    await cleanUp(store, null, { labels: "drawnOut", wayRound: "standard", chairs: "flat" });
     const after = store.getState().model;
     const saved = JSON.parse(workspaceText(store.getState()));
     // (the file differs by the drawing alone: no option, no style item, nothing else written)

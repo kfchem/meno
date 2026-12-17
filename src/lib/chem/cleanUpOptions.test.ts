@@ -1,25 +1,40 @@
 import { describe, expect, it } from "vitest";
-import { CLEAN_UP_DEFAULTS, CLEAN_UP_ROWS, optionsForm, optionsRead, rowsFor } from "./cleanUpOptions";
+import { bondGiven, CLEAN_UP_DEFAULTS, CLEAN_UP_ROWS, optionsForm, optionsRead, rowsFor, type CleanUpFacts } from "./cleanUpOptions";
 
 // What one Clean-up is asked, from one table (docs/EDITOR-2D.md, *Clean up with options*): the screen's rows, the form a conversation
 // is told and the record the door takes, all read from it. Known answers, written out.
 
 describe("the options of one Clean-up", () => {
-  it("are Labels (Auto, Drawn out) and Chairs (Auto, Flat), in that order; the first choice of each is the key's", () => {
+  it("are Labels (Auto, Drawn out), Way round (Standard, As it lies, This bond level, This bond upright) and Chairs (Auto, Flat), in that order; the first choice of each is the key's", () => {
     expect(CLEAN_UP_ROWS.map((r) => [r.field, r.name, r.choices.map((c) => `${c.value}=${c.name}`)])).toEqual([
       ["labels", "Labels", ["auto=Auto", "drawnOut=Drawn out"]],
+      ["wayRound", "Way round", ["standard=Standard", "asItLies=As it lies", "level=This bond level", "upright=This bond upright"]],
       ["chairs", "Chairs", ["auto=Auto", "flat=Flat"]],
     ]);
-    expect(CLEAN_UP_DEFAULTS).toEqual({ labels: "auto", chairs: "auto" });
+    expect(CLEAN_UP_DEFAULTS).toEqual({ labels: "auto", wayRound: "standard", chairs: "auto" });
     expect(Object.isFrozen(CLEAN_UP_DEFAULTS)).toBe(true);
   });
 
   it("are listed only where they can change something: Chairs only where a structure holds a sugar unit, none for a part", () => {
-    const names = (facts: Parameters<typeof rowsFor>[0]) => rowsFor(facts).map((r) => r.name);
+    const names = (facts: Omit<CleanUpFacts, "turnable" | "bond">) => rowsFor({ ...facts, turnable: false, bond: false }).map((r) => r.name);
     expect(names({ whole: true, sugar: false })).toEqual(["Labels"]);
     expect(names({ whole: true, sugar: true })).toEqual(["Labels", "Chairs"]);
     expect(names({ whole: false, sugar: true })).toEqual([]);
     expect(names({ whole: false, sugar: false })).toEqual([]);
+  });
+
+  it("list Way round with the choices that can turn: As it lies for a whole structure, the bond's two where a bond is named, none in perspective", () => {
+    const way = (facts: Omit<CleanUpFacts, "sugar">) => rowsFor({ ...facts, sugar: false }).find((r) => r.field === "wayRound")?.choices.map((c) => c.name);
+    expect(way({ whole: true, turnable: true, bond: false })).toEqual(["Standard", "As it lies"]);
+    expect(way({ whole: true, turnable: true, bond: true })).toEqual(["Standard", "As it lies", "This bond level", "This bond upright"]);
+    // (a part: no As it lies; its bond's two only where a bond is named)
+    expect(way({ whole: false, turnable: true, bond: true })).toEqual(["Standard", "This bond level", "This bond upright"]);
+    expect(way({ whole: false, turnable: true, bond: false })).toBeUndefined();
+    // (a ring system in perspective is never turned: the row not listed at all - Standard alone changes nothing)
+    expect(way({ whole: true, turnable: false, bond: true })).toBeUndefined();
+    expect(way({ whole: false, turnable: false, bond: true })).toBeUndefined();
+    // (a row listed keeps its first choice first)
+    expect(rowsFor({ whole: false, sugar: false, turnable: true, bond: true }).map((r) => r.name)).toEqual(["Way round"]);
   });
 });
 
@@ -30,10 +45,20 @@ describe("the form a conversation is told the options in", () => {
     expect(form.additionalProperties).toBe(false);
     expect(Object.keys(form.properties)).toEqual(CLEAN_UP_ROWS.map((r) => r.field));
     for (const r of CLEAN_UP_ROWS) {
-      expect(form.properties[r.field].type).toBe("string");
-      expect(form.properties[r.field].enum).toEqual(r.choices.map((c) => c.value));
+      const p = form.properties[r.field];
+      const ofBond = r.choices.filter((c) => "bond" in c).map((c) => c.value);
+      const plain = r.choices.filter((c) => !("bond" in c)).map((c) => c.value);
+      if (!ofBond.length) expect(p).toMatchObject({ type: "string", enum: plain });
+      // (a choice said of a bond: an object naming the bond and how it lies, beside the plain values)
+      else
+        expect(p).toMatchObject({
+          anyOf: [
+            { type: "string", enum: plain },
+            { type: "object", properties: { bond: { type: "string" }, lies: { type: "string", enum: ofBond } }, required: ["bond", "lies"], additionalProperties: false },
+          ],
+        });
       // (each value said with the name the screen gives it)
-      for (const c of r.choices) expect(form.properties[r.field].description).toContain(`"${c.value}" (${c.name})`);
+      for (const c of r.choices) expect(p.description).toContain("bond" in c ? `{"bond": "bond:7", "lies": "${c.value}"} (${c.name})` : `"${c.value}" (${c.name})`);
     }
     expect(form.description).toContain("first value");
   });
@@ -41,6 +66,9 @@ describe("the form a conversation is told the options in", () => {
   it("says each option's choices as the screen names them, word for word", () => {
     expect(optionsForm().properties.labels.description).toBe(
       'Labels: groups such as OAc, OBz or PPh3. "auto" (Auto): each group a chemist would write by name written so, where that hides less; "drawnOut" (Drawn out): no group written by name: each drawn out where its label would stand, as a structure placed from a SMILES is.',
+    );
+    expect(optionsForm().properties.wayRound.description).toBe(
+      'Way round: which way round the drawing lies, turned as a whole and never mirrored. "standard" (Standard): the way round Meno\'s rules draw it, however it lay; "asItLies" (As it lies): the standard drawing turned by steps of 30 degrees to lie nearest to how it lay - its largest ring system, else its longest chain, moved least; for a whole structure; {"bond": "bond:7", "lies": "level"} (This bond level): the standard drawing turned until the bond named lies level, by the smaller of the two turns that do it; with a part named, its structure turned as one and then the part cleaned up; {"bond": "bond:7", "lies": "upright"} (This bond upright): the same, the bond named upright.',
     );
     expect(optionsForm().properties.chairs.description).toBe(
       'Chairs: sugar rings. "auto" (Auto): each sugar ring a chair where it is known which chair, else flat with wedges; a chair or Haworth ring drawn by hand kept; "flat" (Flat): every sugar ring flat with wedges, and a chair or Haworth ring drawn by hand laid flat too.',
@@ -50,10 +78,32 @@ describe("the form a conversation is told the options in", () => {
 
 describe("what is asked, read", () => {
   it("takes every option left out at its first choice: none given at all is the key's record", () => {
-    for (const given of [undefined, null, {}]) expect(optionsRead(given)).toEqual({ ok: true, options: { labels: "auto", chairs: "auto" } });
-    expect(optionsRead({ labels: "drawnOut" })).toEqual({ ok: true, options: { labels: "drawnOut", chairs: "auto" } });
-    expect(optionsRead({ chairs: "flat" })).toEqual({ ok: true, options: { labels: "auto", chairs: "flat" } });
-    expect(optionsRead({ labels: "drawnOut", chairs: "flat" })).toEqual({ ok: true, options: { labels: "drawnOut", chairs: "flat" } });
+    for (const given of [undefined, null, {}]) expect(optionsRead(given)).toEqual({ ok: true, options: { labels: "auto", wayRound: "standard", chairs: "auto" } });
+    expect(optionsRead({ labels: "drawnOut" })).toEqual({ ok: true, options: { labels: "drawnOut", wayRound: "standard", chairs: "auto" } });
+    expect(optionsRead({ chairs: "flat" })).toEqual({ ok: true, options: { labels: "auto", wayRound: "standard", chairs: "flat" } });
+    expect(optionsRead({ labels: "drawnOut", chairs: "flat" })).toEqual({ ok: true, options: { labels: "drawnOut", wayRound: "standard", chairs: "flat" } });
+    expect(optionsRead({ wayRound: "asItLies" })).toEqual({ ok: true, options: { labels: "auto", wayRound: "asItLies", chairs: "auto" } });
+  });
+
+  it("reads a bond named to lie level or upright to the bond's id, as the screen picks it and a conversation gives it", () => {
+    expect(optionsRead({ wayRound: { bond: "bond:12", lies: "level" } })).toEqual({ ok: true, options: { labels: "auto", wayRound: { bond: 12, lies: "level" }, chairs: "auto" } });
+    expect(optionsRead({ wayRound: { lies: "upright", bond: "bond:3" } })).toEqual({ ok: true, options: { labels: "auto", wayRound: { bond: 3, lies: "upright" }, chairs: "auto" } });
+    // (the screen's pick is the conversation's form, word for word)
+    expect(bondGiven(12, "level")).toEqual({ bond: "bond:12", lies: "level" });
+    expect(optionsRead({ wayRound: bondGiven(12, "level") })).toEqual(optionsRead({ wayRound: { bond: "bond:12", lies: "level" } }));
+  });
+
+  it("refuses a bond named otherwise, saying how it is named", () => {
+    const head = '"wayRound" is one of "standard", "asItLies", or {"bond": "bond:7", "lies": "level"} or {"bond": "bond:7", "lies": "upright"}';
+    expect(optionsRead({ wayRound: "level" })).toEqual({ ok: false, why: `${head}, not "level"` });
+    expect(optionsRead({ wayRound: 12 })).toEqual({ ok: false, why: `${head}, not 12` });
+    expect(optionsRead({ wayRound: { bond: "bond:12", lies: "flat" } })).toEqual({ ok: false, why: `${head}: "lies" is "level" or "upright", not "flat"` });
+    expect(optionsRead({ wayRound: { bond: 12, lies: "level" } })).toEqual({ ok: false, why: `${head}: "bond" is a bond's name, as bond:7, not 12` });
+    expect(optionsRead({ wayRound: { bond: "atom:12", lies: "level" } })).toEqual({ ok: false, why: `${head}: "atom:12" names no bond: a bond is named as bond:7` });
+    expect(optionsRead({ wayRound: { bond: "bond:12", lies: "level", by: 30 } })).toEqual({ ok: false, why: `${head}: it takes "bond" and "lies" only, not "by"` });
+    const bad = optionsRead({ wayRound: { bond: "bond:x", lies: "level" } });
+    expect(bad.ok).toBe(false);
+    expect(!bad.ok && bad.why.startsWith(`${head}: `)).toBe(true);
   });
 
   it("gives a new record each time, never the key's own", () => {
@@ -62,9 +112,9 @@ describe("what is asked, read", () => {
   });
 
   it("refuses an option the table has not, naming it and the options there are", () => {
-    expect(optionsRead({ shape: "square" })).toEqual({ ok: false, why: 'Clean-up has no option "shape": only "labels", "chairs"' });
+    expect(optionsRead({ shape: "square" })).toEqual({ ok: false, why: 'Clean-up has no option "shape": only "labels", "wayRound", "chairs"' });
     // (one known beside it: still refused, nothing taken)
-    expect(optionsRead({ labels: "drawnOut", hydrogens: "none" })).toEqual({ ok: false, why: 'Clean-up has no option "hydrogens": only "labels", "chairs"' });
+    expect(optionsRead({ labels: "drawnOut", hydrogens: "none" })).toEqual({ ok: false, why: 'Clean-up has no option "hydrogens": only "labels", "wayRound", "chairs"' });
   });
 
   it("refuses a value an option has not, naming the option, its values and what was given", () => {
