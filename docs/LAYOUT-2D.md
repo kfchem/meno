@@ -976,10 +976,13 @@ they hang from.
   and the metal is drawn with them: the engine is given them, and lays a
   chelated metal of six out so where it can (`LayoutInput.arrangements`);
   each donor of one whose donors are joined only through it is then set
-  round it on the spokes drawn, two by two across as the mark pairs them,
-  its own groups turned round the metal with it (fromSmiles `pairsDrawn`);
-  and the door keeps the pairs so drawn (`laidOut`'s `arranged`): the
-  isomer typed, no mark. A marked metal - chelated or not - is taken as
+  round it two by two across as the mark pairs them, its own groups
+  turned round the metal with it (fromSmiles `pairsDrawn`) - a metal of
+  four on the X, which states it square planar (ST-2.6), whatever its
+  oxidation state, the upright cross stating no geometry at one not
+  surely square planar; a metal of six on the spokes drawn - and the
+  door keeps the pairs and the form so drawn (`laidOut`'s `arranged`):
+  the isomer typed, no mark. A marked metal - chelated or not - is taken as
   given only where the finished drawing has those pairs; where it has
   others (fac-Co(gly)3, which the engine cannot yet draw fac), it is
   marked as not given (`marksKept`), never an isomer the input did not

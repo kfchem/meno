@@ -303,10 +303,11 @@ type MarkById = { metal: number; pairs: readonly (readonly [number, number])[] }
 
 /**
  * `model` - Meno's engine's first drawing of a SMILES - with the donors of each metal whose mark states its pairs (`marks`, by id) set
- * round it on the spokes they were drawn on, two by two across as the mark pairs them, each donor's own branch turned round the metal
- * with it: the engine lays a metal's donors out its own way, and the door keeps the pairs a metal given is drawn with (`laidOut`'s
- * `arranged`). Left as it is: a metal whose donors are drawn with the mark's pairs already, or not plainly in pairs (lib/chem/arrangement
- * `pairingDrawn`), or two of whose donors are joined away from it - a chelate, a bridge - which no turn of one alone can set across.
+ * round it two by two across as the mark pairs them, each donor's own branch turned round the metal with it - a metal of four on the X
+ * (`onTheX`), one of six on the spokes they were drawn on (`onSpokes`): the engine lays a metal's donors out its own way, and the door
+ * keeps the pairs, and the form, a metal given is drawn with (`laidOut`'s `arranged`). Left as it is: a metal of six whose donors are
+ * drawn with the mark's pairs already, or not plainly in pairs (lib/chem/arrangement `pairingDrawn`), or a metal two of whose donors
+ * are joined away from it - a chelate, a bridge - which no turn of one alone can set across.
  */
 function pairsDrawn(model: Model, marks: readonly MarkById[]): Model {
   if (!marks.length) return model;
@@ -331,14 +332,11 @@ function pairsDrawn(model: Model, marks: readonly MarkById[]): Model {
     const branches = donors.map((d) => branch(d, mark.metal));
     if (branches.some((br, i) => branches.some((other, j) => j > i && [...br].some((id) => other.has(id))))) continue;
     const angle = donors.map((d) => Math.atan2(byId.get(d)!.y - metal.y, byId.get(d)!.x - metal.x));
-    const partner = pairingDrawn(angle);
-    if (!partner) continue;
-    const spokes = partner.flatMap((j, i) => (i < j ? [[i, j] as const] : []));
-    if (key(spokes.map(([i, j]) => [donors[i], donors[j]] as const)) === key(mark.pairs)) continue;
     const at = new Map(donors.map((d, i) => [d, i]));
-    const to = new Map<number, number>();
-    mark.pairs.forEach(([p, q], k) => (to.set(at.get(p)!, angle[spokes[k][0]]), to.set(at.get(q)!, angle[spokes[k][1]])));
-    if (to.size !== donors.length || [...to.keys()].some((i) => i == null)) continue;
+    // (a metal of four on the X - each bond on a diagonal of the page - the form that states it square planar, ST-2.6: the upright
+    //  cross states no geometry at a metal not surely square planar, and its mark's pairs would go unread)
+    const to = donors.length === 4 ? onTheX(mark.pairs, at, angle) : onSpokes(mark.pairs, at, angle, donors, key);
+    if (!to || to.size !== donors.length || [...to.keys()].some((i) => i == null)) continue;
     donors.forEach((_, i) => {
       const turn = to.get(i)! - angle[i];
       const [c, s] = [Math.cos(turn), Math.sin(turn)];
@@ -350,6 +348,48 @@ function pairsDrawn(model: Model, marks: readonly MarkById[]): Model {
     });
   }
   return moved.size ? { ...model, atoms: model.atoms.map((a) => (moved.has(a.id) ? { ...a, ...moved.get(a.id)! } : a)) } : model;
+}
+
+/**
+ * Where a metal of six's donors (at `angle`, by `at`: each donor's place among them) go for its mark's `pairs` to lie across: on the
+ * spokes they were drawn on, two by two across as the mark pairs them - none where they are so already, or not plainly in pairs.
+ */
+function onSpokes(
+  pairs: MarkById["pairs"],
+  at: ReadonlyMap<number, number>,
+  angle: readonly number[],
+  donors: readonly number[],
+  key: (pairs: readonly (readonly [number, number])[]) => string,
+): Map<number, number> | null {
+  const partner = pairingDrawn(angle);
+  if (!partner) return null;
+  const spokes = partner.flatMap((j, i) => (i < j ? [[i, j] as const] : []));
+  if (key(spokes.map(([i, j]) => [donors[i], donors[j]] as const)) === key(pairs)) return null;
+  const to = new Map<number, number>();
+  pairs.forEach(([p, q], k) => (to.set(at.get(p)!, angle[spokes[k][0]]), to.set(at.get(q)!, angle[spokes[k][1]])));
+  return to;
+}
+
+/**
+ * Where a metal of four's donors (at `angle`, by `at`) go on the X for its mark's two `pairs` to lie across: each pair on a diagonal of
+ * the page, whichever way turns them least.
+ */
+function onTheX(pairs: MarkById["pairs"], at: ReadonlyMap<number, number>, angle: readonly number[]): Map<number, number> | null {
+  if (pairs.length !== 2) return null;
+  const turn = (from: number, to: number) => Math.abs(Math.atan2(Math.sin(to - from), Math.cos(to - from)));
+  let best: { cost: number; to: Map<number, number> } | null = null;
+  for (const first of [0, 1])
+    for (const flip of [0, 1, 2, 3]) {
+      const to = new Map<number, number>();
+      pairs.forEach(([p, q], k) => {
+        const along = (Math.PI / 4) * (2 * ((k + first) % 2) + 1) + ((flip >> k) & 1 ? Math.PI : 0);
+        to.set(at.get(p)!, along);
+        to.set(at.get(q)!, along + Math.PI);
+      });
+      const cost = [...to].reduce((sum, [i, t]) => sum + turn(angle[i], t), 0);
+      if (!best || cost < best.cost - 1e-9) best = { cost, to };
+    }
+  return best?.to ?? null;
 }
 
 /** Whether no two atoms of `model` lie nearer each other than half a bond: none put on another. */

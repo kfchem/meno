@@ -40,6 +40,23 @@ function honest(m: Model, smiles: string, metal: string): boolean {
 }
 
 describe("a typed SMILES's mark at a metal, through structureFromSmiles itself", () => {
+  it("a metal of four given by its square-planar mark is drawn as the X, which states it, with the mark's pairs across - a metal not surely square planar too", { timeout: 120000 }, async () => {
+    forgetLaidOut();
+    const { structureFromSmiles } = await import("./fromSmiles");
+    const { identityOfDrawn, labelsDrawnOut } = await import("./identityOf");
+    // (F[Pt@SP1](Cl)(Br)I: a U, F0 across Br3 and Cl2 across I4 - four halides, the Pt not counted surely square planar, so an upright
+    //  cross would state no geometry; and trans-[PtCl2(NH3)2], Cl0 across Cl3, whose cross would)
+    for (const smiles of ["F[Pt@SP1](Cl)(Br)I", "Cl[Pt@SP1](<-[NH3])(Cl)<-[NH3]"]) {
+      const drawn = await structureFromSmiles(smiles, MENO);
+      const pt = drawn.atoms.find((a) => a.el === "Pt")!;
+      const angles = drawn.bonds.filter((b) => b.a === pt.id || b.b === pt.id).map((b) => drawn.atoms.find((a) => a.id === (b.a === pt.id ? b.b : b.a))!).map((d) => (Math.atan2(d.y - pt.y, d.x - pt.x) * 180) / Math.PI);
+      const offDiagonal = angles.map((t) => Math.abs(((((t - 45) % 90) + 135) % 90) - 45));
+      expect([smiles, metalMarked(drawn, "Pt"), drawnPairs(drawn, "Pt"), Math.max(...offDiagonal) < 1]).toEqual([smiles, undefined, said(pairsOf(smiles)[0].pairs), true]);
+      // (and read back with the arrangement it was given)
+      expect(identityOfDrawn(labelsDrawnOut(drawn)).text).toContain("|m");
+    }
+  });
+
   it("trans- and cis-[CoCl2(NH3)4]+ are each drawn with the pairs their mark states, given (no mark)", { timeout: 120000 }, async () => {
     forgetLaidOut();
     const { structureFromSmiles } = await import("./fromSmiles");
