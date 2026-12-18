@@ -43,14 +43,11 @@ const lengthsOf = (smiles: string) => {
 };
 
 describe("a solid seen from a side, its bonds on the chair's lines", () => {
-  it("counts a crossing, and one with neither bond behind or a bond not single as unclear", () => {
+  it("counts a crossing by its two bonds, and none between bonds that share an atom", () => {
     const pts = [{ x: 0, y: 0 }, { x: 1, y: 1 }, { x: 0, y: 1 }, { x: 1, y: 0 }];
-    const bonds: [number, number][] = [[0, 1], [2, 3]];
-    expect(crossingsSeen(pts, bonds)).toEqual({ crossings: 1, unclear: 0 });
-    expect(crossingsSeen(pts, bonds, [0, 0, 1, 1], [true, true])).toEqual({ crossings: 1, unclear: 0 });
-    expect(crossingsSeen(pts, bonds, [0, 0, 0.1, 0.1], [true, true])).toEqual({ crossings: 1, unclear: 1 });
-    expect(crossingsSeen(pts, bonds, [0, 0, 1, 1], [true, false])).toEqual({ crossings: 1, unclear: 1 });
-    expect(crossingsSeen([pts[0], pts[1], pts[1], pts[3]], [[0, 1], [1, 3]])).toEqual({ crossings: 0, unclear: 0 });
+    expect(crossingsSeen(pts, [[0, 1], [2, 3]])).toEqual([[0, 1]]);
+    expect(crossingsSeen(pts, [[0, 2], [1, 3]])).toEqual([]);
+    expect(crossingsSeen([pts[0], pts[1], pts[1], pts[3]], [[0, 1], [1, 3]])).toEqual([]);
   });
 
   it("puts every bond on one of the lines given, each ring closed, every length within the band", () => {
@@ -88,8 +85,10 @@ describe("a solid seen from a side, its bonds on the chair's lines", () => {
     for (const d of found) {
       const scale = Math.hypot(...d.sx);
       const depth = X.map((p) => (p[0] * d.toViewer[0] + p[1] * d.toViewer[1] + p[2] * d.toViewer[2]) * scale);
-      // (every crossing between single bonds, one clearly behind the other; as many as every other drawing offered)
-      expect(crossingsSeen(d.pts, bonds, depth, single)).toEqual({ crossings: found[0].crossings, unclear: 0 });
+      // (every crossing between single bonds; as many as every other drawing offered)
+      const crossing = crossingsSeen(d.pts, bonds);
+      expect(crossing.every(([i, j]) => single[i] && single[j])).toBe(true);
+      expect(crossing.length).toBe(found[0].crossings);
       expect(d.crossings).toBe(found[0].crossings);
       // (no atom on an atom, none on a bond, no two bonds of an atom one way)
       d.pts.forEach((p, i) => {
@@ -109,6 +108,15 @@ describe("a solid seen from a side, its bonds on the chair's lines", () => {
       expect(keepsConfigurations(mol, sys.atoms, new Map(sys.atoms.map((a, i) => [a, d.pts[i]])), new Map(sys.atoms.map((a, i) => [a, depth[i]])))).toBe(true);
     }
   }, measured(1500));
+
+  it("keeps each drawing from the side that turns its bonds least", () => {
+    // (the four offered of the cage of small rings, by what each costs: measured)
+    const { mol, sys } = systemOf(KETAL_CAGE);
+    const solid = solidOf(mol, sys);
+    const found = seenDrawings(mol, sys, sys.atoms, sys.atoms.map((a) => solid.get(a)!), LINES, 4);
+    expect(found.length).toBe(4);
+    [0.375119, 0.431507, 0.844036, 1.104523].forEach((cost, k) => expect(found[k].cost).toBeCloseTo(cost, 3));
+  });
 
   it("draws the three benzene rings round their cage with one crossing where there were three, every bond one length", () => {
     expect(drawnCrossings(PADDLE, layout2DWithoutForms).crossings).toBe(3);

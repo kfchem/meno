@@ -10,9 +10,9 @@
  * each as the solid has it from that side, none by a rule of its own.
  *
  * The side is searched: every side from which no atom lies on another or on
- * a bond, no two bonds of an atom lie on one line, every bond crossing has
- * one bond clearly behind the other (drawn with a break), and every
- * stereocentre reads as given from where its atoms are and how near each is.
+ * a bond (so no two bonds of an atom on one line), every bond crossing is of
+ * two single bonds (drawn with a break), and every stereocentre reads as
+ * given from where its atoms are and how near each is.
  * Of those, the ones with the fewest crossings - fewer than the drawing to be
  * replaced has, or none - then those that turn their bonds least from where
  * they are seen and ease their lengths least. What a choice of lines gives,
@@ -38,8 +38,6 @@ export const SEEN_LONGEST = 1.25;
 /** How near an atom may come to another it is not bonded to, and to a bond, in bonds: the forms' own. */
 const NEAR = 0.45;
 const ON_BOND = 0.2;
-/** How far apart in depth two crossing bonds are, in bonds, for one to read as behind the other. */
-export const SEEN_BEHIND = 0.25;
 /** What easing the lengths counts for beside turning the bonds, in choosing among sides with as few crossings. */
 const UNEVEN = 3;
 
@@ -74,32 +72,23 @@ function solve(A: number[][], b: number[]): number[] | null {
   return x;
 }
 
-/** How many pairs of the bonds cross, and how many of those with neither bond clearly behind the other. */
-export function crossingsSeen(
-  pts: readonly Point[],
-  bonds: readonly (readonly [number, number])[],
-  depth?: readonly number[],
-  /** Which bonds are single: a break shows only in a single bond crossed by a single bond. */
-  single?: readonly boolean[],
-): { crossings: number; unclear: number } {
-  let crossings = 0;
-  let unclear = 0;
+/** The pairs of the bonds that cross, each by its two bonds' places in `bonds`. */
+export function crossingsSeen(pts: readonly Point[], bonds: readonly (readonly [number, number])[]): [number, number][] {
+  const pairs: [number, number][] = [];
   for (let i = 0; i < bonds.length; i++)
     for (let j = i + 1; j < bonds.length; j++) {
       const [a, b] = bonds[i];
       const [c, d] = bonds[j];
       if (a === c || a === d || b === c || b === d) continue;
-      if (!segmentsCross(pts[a], pts[b], pts[c], pts[d])) continue;
-      crossings++;
-      if ((single && !(single[i] && single[j])) || (depth && Math.abs((depth[a] + depth[b]) / 2 - (depth[c] + depth[d]) / 2) < SEEN_BEHIND)) unclear++;
+      if (segmentsCross(pts[a], pts[b], pts[c], pts[d])) pairs.push([i, j]);
     }
-  return { crossings, unclear };
+  return pairs;
 }
 
 /** How many pairs of a system's bonds cross in a drawing of it. */
 export function systemCrossings(mol: Molecule, sys: RingSystem, pos: Map<number, Point>): number {
   const index = new Map(sys.atoms.map((a, i) => [a, i]));
-  return crossingsSeen(sys.atoms.map((a) => pos.get(a)!), bondsWithin(mol, index)).crossings;
+  return crossingsSeen(sys.atoms.map((a) => pos.get(a)!), bondsWithin(mol, index)).length;
 }
 
 /** The solid drawn so from one side: where each atom is, the side, and the page's axes in the solid. */
@@ -181,18 +170,13 @@ export function seenDrawings(mol: Molecule, sys: RingSystem, atoms: readonly num
   }
   const single = bonds.map(([a, b]) => orderOf(mol, own[a], own[b]) === 1);
   const bonded = new Set(bonds.map(([a, b]) => `${Math.min(a, b)},${Math.max(a, b)}`));
-  const ends = order0.map((_, i) => bonds.slice(0, E).flatMap(([a, b], e): [number, number][] => (a === i ? [[e, 0]] : b === i ? [[e, 180]] : [])));
 
-  /** The atoms set on the lines, by a choice of lines: the bonds' lengths eased least from 1 with every ring closed; null where one leaves the band or two bonds of an atom lie on one line. */
+  /** The atoms set on the lines, by a choice of lines: the bonds' lengths eased least from 1 with every ring closed; null where one leaves the band. */
   const onLines = new Map<string, Point[] | null>();
   const onLinesOf = (key: string, dir: readonly Dir[]): Point[] | null => {
     const known = onLines.get(key);
     if (known !== undefined) return known;
     const made = (() => {
-      for (const es of ends) {
-        const ways = es.map(([e, turn]) => (dir[e].key + turn) % 360);
-        if (new Set(ways).size < ways.length) return null;
-      }
       const C: number[][] = [];
       for (const cy of cycles) {
         const rx = new Array<number>(E).fill(0);
@@ -220,7 +204,7 @@ export function seenDrawings(mol: Molecule, sys: RingSystem, atoms: readonly num
     onLines.set(key, made);
     return made;
   };
-  /** The whole drawing, the atoms set last on their sides: its crossings, each pair of bonds; null where it has a fault whatever the depth. */
+  /** The whole drawing, the atoms set last on their sides: its crossings, each pair of bonds; null where it has a fault. */
   const wholes = new Map<string, { pts: Point[]; pairs: [number, number][]; uneven: number } | null>();
   const wholeOf = (key: string, base: Point[], sides: readonly number[]) => {
     const known = wholes.get(key);
@@ -241,16 +225,9 @@ export function seenDrawings(mol: Molecule, sys: RingSystem, atoms: readonly num
           const t = Math.max(0, Math.min(1, ((pts[i].x - pts[a].x) * v.x + (pts[i].y - pts[a].y) * v.y) / (v.x * v.x + v.y * v.y)));
           if (ownMath.sq(pts[i].x - pts[a].x - t * v.x) + ownMath.sq(pts[i].y - pts[a].y - t * v.y) < ON_BOND * ON_BOND) return null;
         }
-      const pairs: [number, number][] = [];
-      for (let i = 0; i < bonds.length; i++)
-        for (let j = i + 1; j < bonds.length; j++) {
-          const [a, b] = bonds[i];
-          const [c, d] = bonds[j];
-          if (a === c || a === d || b === c || b === d || !segmentsCross(pts[a], pts[b], pts[c], pts[d])) continue;
-          // (a crossing with a bond not single: no break shows which is behind)
-          if (!(single[i] && single[j])) return null;
-          pairs.push([i, j]);
-        }
+      // (a crossing with a bond not single: no break shows which is behind)
+      const pairs = crossingsSeen(pts, bonds);
+      if (pairs.some(([i, j]) => !(single[i] && single[j]))) return null;
       const uneven = bonds.reduce((sum, [a, b]) => sum + ownMath.sq(Math.sqrt(ownMath.sq(pts[a].x - pts[b].x) + ownMath.sq(pts[a].y - pts[b].y)) - 1), 0);
       return { pts, pairs, uneven };
     })();
@@ -304,7 +281,6 @@ export function seenDrawings(mol: Molecule, sys: RingSystem, atoms: readonly num
       const wholeKey = key + sides.join("");
       const whole = wholeOf(wholeKey, base, sides);
       if (!whole || whole.pairs.length > fewest) continue;
-      if (whole.pairs.some(([i, j]) => Math.abs((depth[bonds[i][0]] + depth[bonds[i][1]]) / 2 - (depth[bonds[j][0]] + depth[bonds[j][1]]) / 2) < SEEN_BEHIND)) continue;
       const crossings = whole.pairs.length;
       const cost = turned + UNEVEN * whole.uneven;
       const had = found.get(wholeKey);

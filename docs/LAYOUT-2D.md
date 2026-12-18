@@ -877,24 +877,24 @@ they hang from.
   searched (200 sides of half the solid, the page turned by 15 degrees up
   to half round about each: the other half gives the same drawings
   mirrored or turned over): a side is out where an atom lies within 0.45
-  of an atom it is not bonded to or within 0.2 of a bond, two bonds of an
-  atom lie on one line, a crossing has a bond that is not single or its
-  bonds less than a quarter of a bond apart in depth (no break would show
-  which is behind), or a centre with three bonds in the system reads
-  otherwise. Only drawings
+  of an atom it is not bonded to or within 0.2 of a bond, a crossing has
+  a bond that is not single (no break would show which is behind), or a
+  centre with three bonds in the system reads otherwise. Only drawings
   with fewer crossings than the drawing to be replaced are looked for, and
   of those the ones with the fewest. The best twelve at most, those that
   turn their bonds least and ease their lengths least, are set with their
   groups' first bonds and marks as the forms' are and judged bare
   (`bareFaults`), before anything is laid out from them: one is out where
-  a centre reads otherwise, a group's first bond crosses a bond with no
-  break to be seen or another group's, or a group's first atom lies on an
-  atom, on a bond or inside a ring of the system as drawn. The first four
+  a group's first bond crosses a bond with no break to be seen or another
+  group's, or a group's first atom lies on an atom, on a bond or inside a
+  ring of the system as drawn. The first four
   left are chosen among by what hangs from them; a centre with three bonds
   or more in the system and no group to mark is shown by where its atoms
   are and which is behind. As every drawing by forms, it is taken only
   where the finished drawing has no fault and reads back as given both
-  ways; otherwise the system is drawn exactly as before. Drawn so:
+  ways; otherwise the system is drawn exactly as before. Not a system
+  drawn as a cage (a lone cage, a closed surface), nor one of more than
+  20 atoms. Drawn so:
   triptycene (one crossing for three), tricyclene (none for one),
   paeoniflorin's cage (one for two). Where a flat drawing is kept nothing
   is looked for, and the drawing costs what it did: morphine, ibogaine,
