@@ -250,6 +250,25 @@ describe("an outline that touches itself at one place", () => {
     expect(bent).toHaveLength(4);
     expect(bent.some((i) => held.has(i))).toBe(false);
     expect(turned(opened)).toEqual(convex);
+    // (the held atoms' bonds keep their directions: the rings they run through stay as they lay, on the lattice)
+    const direction = (o: readonly { x: number; y: number }[], i: number, j: number) => Math.atan2(o[j].y - o[i].y, o[j].x - o[i].x);
+    for (const i of held)
+      for (const j of [(i + 1) % n, (i + n - 1) % n]) expect(direction(opened, i, j), `${i} ${j}`).toBeCloseTo(direction(pts, i, j), 9);
+  });
+
+  it("never turns a run that holds an atom it is asked to keep", () => {
+    // (opened with nothing kept, then with an atom of a run that turned kept: that atom's bonds keep their directions)
+    const pts = walk();
+    const n = pts.length;
+    const direction = (o: readonly { x: number; y: number }[], i: number, j: number) => Math.atan2(o[j].y - o[i].y, o[j].x - o[i].x);
+    const turnedAt = (o: readonly { x: number; y: number }[], i: number) => [(i + 1) % n, (i + n - 1) % n].some((j) => Math.abs(direction(o, i, j) - direction(pts, i, j)) > 1e-6);
+    const free = openedAtFour(pts, (i) => !held.has(i), () => false, 1.5)!;
+    const bent = bondAngles(pts).flatMap((a, i) => (Math.abs(a - bondAngles(free)[i]) > 1e-6 ? [i] : []));
+    const kept = [...Array(n).keys()].find((i) => turnedAt(free, i) && !bent.includes(i))!;
+    expect(kept).toBeDefined();
+    const opened = openedAtFour(pts, (i) => !held.has(i), (i) => i === kept, 1.5);
+    expect(opened).not.toBeNull();
+    expect(turnedAt(opened!, kept)).toBe(false);
   });
 
   it("is not opened where it does not touch itself", () => {
