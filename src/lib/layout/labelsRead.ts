@@ -27,10 +27,18 @@ export type ReadAtom = { x: number; y: number; el: string; hs: number; charge?: 
 export type ReadBond = { a: number; b: number; order: number; stereo?: "up" | "down"; narrow?: number };
 
 /**
- * Each place where a label lands, by atom (`id`, each atom's name; unset, its place): `a/b-c`, a glyph of atom a's label on the
- * bond b-c; `a~b`, a glyph of atom a's label on one of atom b's.
+ * How near another bond may come to a label's glyph, past the line's own half width, before it runs through the label
+ * (`labelsCrossed`), in bond lengths: the clearance the style keeps a label's own bonds off it (lib/chem/layout2d, about a
+ * sixth of the font). Nearer, the bond reads as joined to the label or drawn through it - an OH's H against a wedge beside it.
  */
-export function labelsLanding(atoms: readonly ReadAtom[], bonds: readonly ReadBond[], id: (i: number) => string = String): Set<string> {
+export const LABEL_CLEARANCE = (OPTIONS.labelMarginPx ?? OPTIONS.fontPx * 0.16) / NOMINAL_BOND_LENGTH;
+
+/**
+ * Each place where a label lands, by atom (`id`, each atom's name; unset, its place): `a/b-c`, a glyph of atom a's label on the
+ * bond b-c; `a~b`, a glyph of atom a's label on one of atom b's. A glyph lands on a bond within `within` of its line (past its
+ * half width) or wedge: `LANDS_WITHIN`, touching; `LABEL_CLEARANCE`, through the room the page keeps round a label.
+ */
+export function labelsLanding(atoms: readonly ReadAtom[], bonds: readonly ReadBond[], id: (i: number) => string = String, within = LANDS_WITHIN): Set<string> {
   const out = new Set<string>();
   const L = NOMINAL_BOND_LENGTH;
   const sums = atoms.map(() => 0);
@@ -99,7 +107,7 @@ export function labelsLanding(atoms: readonly ReadAtom[], bonds: readonly ReadBo
       const key = `${id(a)}/${[id(p), id(q)].sort().join("-")}`;
       if (out.has(key)) continue;
       const sb = boxOf(s.points);
-      const by = s.reach + LANDS_WITHIN;
+      const by = s.reach + within;
       if (hulls.some((h, i) => !apart(own[i], sb, by) && shapesApart(h, s.points) < by)) out.add(key);
     }
     for (const [b, others] of glyphs) {
@@ -122,6 +130,7 @@ export function landingOf(
   at: (a: number) => Point,
   stereo: { wedges: readonly { from: number; to: number; stereo: "up" | "down" }[]; hydrogens: readonly { on: number; at: Point }[] },
   reads?: readonly ("left" | "right" | undefined)[],
+  within = LANDS_WITHIN,
 ): Set<string> {
   const n = atoms.length;
   const read: ReadAtom[] = atoms.map((a, i) => ({
@@ -145,7 +154,22 @@ export function landingOf(
     const k = drawnBonds.findIndex((b) => (b.a === w.from && b.b === to) || (b.b === w.from && b.a === to));
     if (k >= 0) drawnBonds[k] = { ...drawnBonds[k], stereo: w.stereo, narrow: w.from };
   }
-  return labelsLanding(read, drawnBonds, (i) => (i < n ? String(i) : `H${stereo.hydrogens[i - n].on}`));
+  return labelsLanding(read, drawnBonds, (i) => (i < n ? String(i) : `H${stereo.hydrogens[i - n].on}`), within);
+}
+
+/**
+ * Each place where a bond runs through a label in a drawing laid out (`landingOf`, the same atoms, bonds, places, stereo and
+ * readings): `a/b-c`, a bond b-c not of atom a's own coming within the page's clearance round a label (`LABEL_CLEARANCE`) of one
+ * of a's glyphs - its symbol, its H, the H's count.
+ */
+export function labelsCrossed(
+  atoms: Parameters<typeof landingOf>[0],
+  bonds: Parameters<typeof landingOf>[1],
+  at: Parameters<typeof landingOf>[2],
+  stereo: Parameters<typeof landingOf>[3],
+  reads?: Parameters<typeof landingOf>[4],
+): string[] {
+  return [...landingOf(atoms, bonds, at, stereo, reads, LABEL_CLEARANCE)].filter((k) => k.includes("/")).sort();
 }
 
 /** How far apart two shapes are - a point, a line, a convex outline - or 0 where they meet or one holds the other. */

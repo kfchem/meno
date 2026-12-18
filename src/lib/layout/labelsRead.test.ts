@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { labelsLanding, type ReadAtom, type ReadBond } from "./labelsRead";
+import { LABEL_CLEARANCE, LANDS_WITHIN, labelsCrossed, labelsLanding, type ReadAtom, type ReadBond } from "./labelsRead";
 
 // Where labels land, read from the drawing as the page draws it: each glyph of a label - its symbol, its H, the H's count - on a
 // bond or on another label's glyph. Bond length 1; the page's y runs up.
@@ -40,6 +40,19 @@ describe("where a drawing's labels land", () => {
     ];
     expect([...labelsLanding(facing(1.2), bonds)]).toEqual(["0~2"]);
     expect([...labelsLanding(facing(2.5), bonds)]).toEqual([]);
+  });
+
+  it("finds a bond run through a label's room - nearer than the page keeps its own bonds - where it does not yet touch a glyph", () => {
+    expect(LABEL_CLEARANCE).toBeGreaterThan(LANDS_WITHIN);
+    // (the same NH2, laid out: its atoms and bonds as the engine gives them, each atom's place apart)
+    const crossed = (at: number) => {
+      const { atoms, bonds } = amine(at);
+      return labelsCrossed(atoms.map((a) => ({ el: a.el, hs: a.hs })), bonds, (i) => atoms[i], { wedges: [], hydrogens: [] });
+    };
+    expect([...labelsLanding(amine(1.1).atoms, amine(1.1).bonds)]).toEqual([]);
+    expect(crossed(1.1)).toEqual(["0/2-3"]);
+    expect(crossed(0.9)).toEqual(["0/2-3"]);
+    expect(crossed(1.3)).toEqual([]);
   });
 
   it("takes no bond of a label's own atom for one it lands on: the drawing trims it to the label", () => {
