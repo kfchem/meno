@@ -169,7 +169,7 @@ import { chemistryStep } from "./quickAddSmiles";
 import { useAppSettings, WINDOW_3D } from "../../../lib/settings/appSettings";
 import { runStereoItem, stereoItemFor, type StereoItem } from "./utils/stereoShown";
 import { fischerCentres } from "./utils/fischer";
-import { CleanUpRefused, cleanUp, DRAWN_FLAT, failureSaid, fragmentOf, fragmentsHolding, partSelected, type CleanUpAsked } from "./chem/cleanUp";
+import { CleanUpRefused, cleanUp, DRAWN_FLAT, failureSaid, fragmentOf, fragmentsHolding, NotDrawnAlike, partSelected, type CleanUpAsked } from "./chem/cleanUp";
 import { cleanUpRowsAt } from "./chem/cleanUpRows";
 import { CLEAN_UP_DEFAULTS, type CleanUpOptions } from "../../../lib/chem/cleanUpOptions";
 import { useChemMarks } from "./chem/useChemMarks";
@@ -556,7 +556,7 @@ function WorkspaceContent({
         .catch((e: unknown) => {
           // (what it left as drawn, named - the rest laid out: its own words, about those structures; a structure changed under it
           //  by the chemist, nothing said; anything else, a failure)
-          if (e instanceof CleanUpRefused) return sayAbout(e.message, e.atoms);
+          if (e instanceof CleanUpRefused || e instanceof NotDrawnAlike) return sayAbout(e.message, e.atoms);
           const said = failureSaid(e);
           if (said) setChemError(said);
         })
@@ -1543,13 +1543,14 @@ function WorkspaceContent({
     const lone = sel.bonds.size === 1 ? model.bonds.find((b) => sel.bonds.has(b.id)) : undefined;
     const bond = menu.kind === "bond" && menu.id != null ? menu.id : menu.selection === "here" && lone && [...sel.atoms].every((a) => a === lone.a || a === lone.b) ? lone.id : undefined;
     const named = bond != null ? { bond } : {};
+    const { arrows, pluses } = store.getState();
     if (partAtMenu != null) {
-      const rows = cleanUpRowsAt(model, partAtMenu, { part: true, ...named });
+      const rows = cleanUpRowsAt(model, partAtMenu, { part: true, ...named }, { arrows, pluses });
       return rows.length ? { rows, ...named, run: (options: CleanUpOptions) => runCleanUp(partAtMenu, options, { part: store.getState().sel }) } : undefined;
     }
     const around = menu.selection === "here" ? atomsTaken(model, sel) : structureAt(menu.kind, menu.id);
     if (around == null) return undefined;
-    const rows = cleanUpRowsAt(model, around, named);
+    const rows = cleanUpRowsAt(model, around, named, { arrows, pluses });
     return rows.length ? { rows, ...named, run: (options: CleanUpOptions) => runCleanUp(around, options) } : undefined;
   }, [menu, model, store, structureAt, runCleanUp, partAtMenu]);
   const menuStack = menuAtom != null ? model.atoms.find((a) => a.id === menuAtom)?.stack : undefined;

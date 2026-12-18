@@ -38,6 +38,7 @@ import { alikeIn } from "./alikeGroups";
 import * as ownMath from "../../../../lib/ownMath";
 import { CLEAN_UP_DEFAULTS, type BondLies, type CleanUpOptions } from "../../../../lib/chem/cleanUpOptions";
 import { bondTurn, heldInDepth, inPerspective, NOT_TURNED, placesAfter, relayoutTurned, turnAsked } from "./wayRound";
+import { drawnAlike, mappedSteps, stepsHolding } from "./alikeAcross";
 
 /**
  * An atom and every atom bonded to it, however far along - a haptic bond
@@ -1019,7 +1020,11 @@ function keptAsGiven(part: Model): Pick<From, "given" | "asNew"> {
  * and what is flat on it laid out onto it (`relayoutFrom`). `options`, what
  * this one Clean-up is asked (lib/chem/cleanUpOptions): the key's, the first
  * choices; *Clean up with options*, the chemist's picks; *Draw flat* on a
- * chair, `DRAWN_FLAT` - every ring laid out flat as any structure.
+ * chair, `DRAWN_FLAT` - every ring laid out flat as any structure. *Reaction*
+ * *Alike across the arrow*: every structure of each mapped reaction step it
+ * asks about cleaned up, and each after an arrow then set the way round of
+ * the one before it (chem/alikeAcross) - in the same one step; what could
+ * not be set so, said (`NotDrawnAlike`).
  */
 export async function cleanUp(
   store: CleanUpPage,
@@ -1032,9 +1037,17 @@ export async function cleanUp(
   const held = store.getState().model;
   const model = atTrueSize(held);
   const expanded = store.getState().justExpanded();
+  const aroundIds = around == null ? null : typeof around === "number" ? [around] : [...around];
+  // (*Reaction*, *Alike across the arrow*: every structure of each step the structures asked about lie in, and of each step joined to
+  //  one of those, cleaned up - chem/alikeAcross; the steps read off the page as it is shown, where its arrows are)
+  const steps =
+    options.reaction === "alike" && !asked.part
+      ? stepsHolding(mappedSteps(held, store.getState().arrows, store.getState().pluses), aroundIds && piecesAsked(held, aroundIds, true).flatMap((p) => p.atoms.map((a) => a.id)))
+      : [];
+  const asking = aroundIds && steps.length ? [...aroundIds, ...steps.flatMap((s) => [...s.before, ...s.after].flat())] : aroundIds;
   // (each piece as it is: a structure of several parts is laid out piece by piece, its parts keeping where they stand; a label alone
   //  judged as any label is - but where every label is kept as written)
-  const all = piecesAsked(model, around, options.labels !== "kept");
+  const all = piecesAsked(model, asking, options.labels !== "kept");
   if (!all.length) return; // nothing to lay out
   // (a Newman pair is drawn as it is: two atoms at one place, which no flat layout keeps - Draw flat lays it out. A ring in perspective is
   //  kept by the layout itself, `relayoutFrom`)
@@ -1070,7 +1083,10 @@ export async function cleanUp(
     // (a part, with a bond of its structure named to lie level or upright: the structure turned so as one, and the part cleaned - `partTurned`)
     Promise.allSettled(partly.map(([part, atoms]) => (ofBond(part) ? partTurned(model, part, atoms, ofBond(part)!, style) : partCleaned(model, part, atoms, style)))),
   ]);
-  const cleaned = settled.flatMap((r) => (r.status === "fulfilled" ? [r.value] : []));
+  const laid = settled.map((r) => (r.status === "fulfilled" ? r.value : null));
+  // (the structures after each arrow then set the way round of the structure before it, as one with the rest: chem/alikeAcross)
+  const alike = steps.length ? drawnAlike(steps, wholes.map((part, i) => ({ part, done: laid[i] })), model) : null;
+  const cleaned = laid.flatMap((c, i) => (c ? [alike?.changes[i] ? { ...c, change: alike.changes[i]! } : c] : []));
   const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
   // each structure laid out on its own: one that cannot be - its stereochemistry not kept, an atom put on
   // another - left as it is drawn, named, and the rest laid out all the same, as one step
@@ -1094,14 +1110,29 @@ export async function cleanUp(
   // (`from`, the part as it is on the page - what is named by its atoms; `part`, as it was laid out - what its formula is read from)
   const left: { part: Model; from: Model; why: string; said?: true }[] = [...unlaid.map((u) => ({ ...u, from: u.part })), ...refused];
   const named = [...left.map((l) => ({ part: l.from, formula: partFormula(l.part), why: l.why, ...(l.said ? { said: l.said } : {}) })), ...pairs];
-  if (named.length) throw new CleanUpRefused(named, all.length);
+  if (named.length) throw new CleanUpRefused(named, all.length, alike?.notAlike?.said);
+  if (alike?.notAlike) throw new NotDrawnAlike(alike.notAlike.said, alike.notAlike.atoms);
 }
 
 /**
  * What Clean-up reads of the page, and the one call it ends in: the editor's store - or the page a conversation plans on
  * (conversation/cleanUp), the call kept to be made in its change set.
  */
-export type CleanUpPage = { getState(): Pick<EditorState, "model" | "nextId" | "justExpanded" | "docStyle" | "relayout"> };
+export type CleanUpPage = { getState(): Pick<EditorState, "model" | "nextId" | "justExpanded" | "docStyle" | "relayout" | "arrows" | "pluses"> };
+
+/**
+ * What *Alike across the arrow* could not draw alike, laid out all the same (chem/alikeAcross `drawnAlike`): in its own words, about
+ * those structures (`atoms`, as they are on the page now).
+ */
+export class NotDrawnAlike extends Error {
+  constructor(
+    said: string,
+    readonly atoms: readonly number[],
+  ) {
+    super(said);
+    this.name = "NotDrawnAlike";
+  }
+}
 
 /**
  * What Clean-up left as drawn, each structure by its formula and why: the
@@ -1133,10 +1164,13 @@ export class CleanUpRefused extends Error {
   constructor(
     refused: readonly { formula: string; why: string; part?: Model; said?: true }[],
     readonly of: number,
+    also?: string,
   ) {
-    // (of one among others laid out, not "nothing was moved": that one was left as it is; a part's words, said as they are)
+    // (of one among others laid out, not "nothing was moved": that one was left as it is; a part's words, said as they are; and what
+    //  else there is to say of the rest - what was not drawn alike - after it)
     const each = refused.map((r) => `${r.formula}: ${r.said ? r.why : r.why.replace(/, so nothing was moved\.?$/, ", so it was left as it is")}`).join("; ");
-    super(of === 1 ? (refused[0].said ? `${refused[0].why}.` : `Clean-up left ${refused[0].formula} as drawn: ${refused[0].why}.`) : `Clean-up left ${refused.length} of ${of} structures as drawn - ${each}.`);
+    const own = of === 1 ? (refused[0].said ? `${refused[0].why}.` : `Clean-up left ${refused[0].formula} as drawn: ${refused[0].why}.`) : `Clean-up left ${refused.length} of ${of} structures as drawn - ${each}.`;
+    super(also ? `${own} ${also}` : own);
     this.name = "CleanUpRefused";
     this.atoms = refused.flatMap((r) => r.part?.atoms.map((a) => a.id) ?? []);
     this.refused = refused.map(({ formula, why }) => ({ formula, why }));

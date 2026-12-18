@@ -16,7 +16,8 @@
  */
 import { readRef, refText } from "../../../../lib/chem/reference";
 import { CLEAN_UP_DEFAULTS, CLEAN_UP_ROWS, optionsForm, optionsRead, type CleanUpOptions } from "../../../../lib/chem/cleanUpOptions";
-import { cleanUp, CleanUpRefused, failureSaid, fragmentsHolding, partSelected, type CleanUpPage } from "../chem/cleanUp";
+import { mappedSteps, stepsHolding } from "../chem/alikeAcross";
+import { cleanUp, CleanUpRefused, failureSaid, fragmentsHolding, NotDrawnAlike, partSelected, type CleanUpPage } from "../chem/cleanUp";
 import { cleanUpRowsAt } from "../chem/cleanUpRows";
 import type { Relayout, WorkspaceDocument, WrittenAsLabel } from "../document";
 import { readsOtherwise, type Changed, type PageCalls, type Planned } from "./change";
@@ -90,9 +91,12 @@ export async function planCleanUp(page: WorkspaceDocument, scope: Scope, args: R
   if (set.length && byPart.length) {
     return no("Options are for whole structures: a part is cleaned up alone, as Clean up this part does", 'Name the structure to clean it up whole with them, or leave "options" out', OPTIONS_EXAMPLE);
   }
-  const offered = new Set<string>(cleanUpRowsAt(page.model, around).map((r) => r.field));
+  const offered = new Set<string>(cleanUpRowsAt(page.model, around, {}, page).map((r) => r.field));
   const idle = set.find((r) => !offered.has(r.field));
   if (idle) return no(`Clean-up's "${idle.field}" is for ${idle.says}: none of these structures holds any`, `Leave "${idle.field}" out`, CLEAN_UP_EXAMPLE);
+  // (drawn alike across the arrow, every structure of the reaction is cleaned up with them - one outside the frame refused as any change
+  //  reaching past it is: conversation/reach)
+  const reaction = options.reaction === "alike" ? stepsHolding(mappedSteps(page.model, page.arrows, page.pluses), structures.flatMap((f) => [...f])).flatMap((st) => [...st.before, ...st.after].flat()) : [];
   // (Clean-up itself, as the person's runs: on the page as it is, its one page call kept to be made in the change set)
   let kept: { change: Relayout; labels: readonly WrittenAsLabel[] } | null = null;
   const onPage: CleanUpPage = {
@@ -101,6 +105,8 @@ export async function planCleanUp(page: WorkspaceDocument, scope: Scope, args: R
       nextId: page.nextId,
       justExpanded: expanded,
       docStyle: page.style,
+      arrows: page.arrows,
+      pluses: page.pluses,
       relayout: (change, labels = []) => {
         kept = { change, labels };
       },
@@ -110,8 +116,10 @@ export async function planCleanUp(page: WorkspaceDocument, scope: Scope, args: R
   try {
     await cleanUp(onPage, around, options, byPart.length ? { part } : {});
   } catch (e) {
-    if (!(e instanceof CleanUpRefused)) return no(sentence(failureSaid(e) ?? "The structure changed while it was being cleaned up, so nothing was moved"), "", CLEAN_UP_EXAMPLE);
-    left = { said: e.message, atoms: e.atoms };
+    // (what could not be drawn alike was cleaned up all the same: said, its structures named as cleaned)
+    if (e instanceof NotDrawnAlike) left = { said: e.message, atoms: [] };
+    else if (!(e instanceof CleanUpRefused)) return no(sentence(failureSaid(e) ?? "The structure changed while it was being cleaned up, so nothing was moved"), "", CLEAN_UP_EXAMPLE);
+    else left = { said: e.message, atoms: e.atoms };
   }
   const made = kept as { change: Relayout; labels: readonly WrittenAsLabel[] } | null;
   if (!made) {
@@ -120,7 +128,8 @@ export async function planCleanUp(page: WorkspaceDocument, scope: Scope, args: R
       ? no("It is drawn so already: nothing was moved", "", CLEAN_UP_EXAMPLE)
       : no("There is nothing to clean up: an atom alone is drawn as it is", "", CLEAN_UP_EXAMPLE);
   }
-  const all = structures.flatMap((f) => [...f]);
+  // (and, drawn alike across the arrow, every structure of the reaction, cleaned up with them)
+  const all = [...new Set([...structures.flatMap((f) => [...f]), ...(reaction.length ? fragmentsHolding(page.model, reaction, false).flatMap((f) => [...f]) : [])])];
   return { ok: true, plan: { change: made.change, labels: made.labels, atoms: all, byPart: byPart.flatMap((f) => [...f]), ...(left ? { left } : {}) } };
 }
 
