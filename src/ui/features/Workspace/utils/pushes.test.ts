@@ -196,6 +196,41 @@ describe("where an arrow being drawn goes", () => {
     expect(shape(true).dots).toHaveLength(2);
   });
 
+  it("brings a nucleophile onto a carbonyl's carbon from its own side, crossing no bond: the C=O gives up a pair and stays, no bond lost", () => {
+    // acetone, its O up, and a cyanide up and to the left: the cyanide's C onto the carbonyl C, the C=O's pair onto the O
+    const style = styleOf(DEFAULT_STYLE_CHOICE);
+    const B = NOMINAL_BOND_LENGTH;
+    const atoms = [
+      { id: 1, el: "C", x: 0, y: 0 },
+      { id: 2, el: "O", x: 0, y: B },
+      { id: 3, el: "C", x: -0.866 * B, y: -0.5 * B },
+      { id: 4, el: "C", x: 0.866 * B, y: -0.5 * B },
+      { id: 5, el: "C", x: -1.8 * B, y: 1.1 * B, charge: -1 },
+      { id: 6, el: "N", x: -2.8 * B, y: 1.1 * B },
+    ];
+    const bonds: Model["bonds"] = [
+      { id: 10, a: 1, b: 2, order: 2 },
+      { id: 11, a: 1, b: 3, order: 1 },
+      { id: 12, a: 1, b: 4, order: 1 },
+      { id: 13, a: 5, b: 6, order: 3 },
+    ];
+    const index = new Map(atoms.map((a, i) => [a.id, i]));
+    const opts = editorLayoutOptions(style, { minLinePx: 0, paddingPx: 4 });
+    const layout = layoutMolecule(atoms, layoutBonds(bonds, index), opts, (style.bondLengthPt * 96) / 72 / B);
+    const m = pushMeasures(style, B);
+    const [attack] = pushShapes([arrow(1, { atom: 5 }, { atom: 1 }), arrow(2, { bond: 10 }, { atom: 2 })], atoms, bonds, layout, opts, opts.fontPx, m);
+    type P = { x: number; y: number };
+    const crosses = (a: P, b: P, c: P, d: P) => {
+      const o = (p: P, q: P, r: P) => Math.sign((q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x));
+      return o(a, b, c) * o(a, b, d) < 0 && o(c, d, a) * o(c, d, b) < 0;
+    };
+    const at = (id: number) => atoms.find((a) => a.id === id)!;
+    const q = Array.from({ length: 201 }, (_, i) => pointAt(attack.shape, i / 200));
+    expect(bonds.filter((b) => q.slice(1).some((p, i) => crosses(q[i], p, at(b.a), at(b.b)))).map((b) => b.id)).toEqual([]);
+    // (onto the carbon from above it, the side the cyanide stands - not round under it between its methyls, from behind the C=O)
+    expect(attack.shape.end.y).toBeGreaterThan(0);
+  });
+
   it("draws a C=O's arrow onto its O running into its head: no gap, no corner, bent the one way the curve is, where it was laid", () => {
     // acetone: the C=O's two electrons onto the O, as the canvas lays them
     const style = styleOf(DEFAULT_STYLE_CHOICE);

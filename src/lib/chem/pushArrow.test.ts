@@ -111,6 +111,60 @@ describe("an electron-pushing arrow Meno lays", () => {
     expect(q.slice(1).some((p, i) => cross(q[i], p, wall[0], wall[1]))).toBe(false);
   });
 
+  it("where it must cross a bond, crosses a plain one rather than a wedge or a hash", () => {
+    // (a wall across its way, too long to go round: a bond up from the line between its ends and one down, one of them a wedge - each way round)
+    const top: [P, P] = [{ x: 1.3, y: 0 }, { x: 1.3, y: 2.6 }];
+    const bottom: [P, P] = [{ x: 1.3, y: 0 }, { x: 1.3, y: -2.6 }];
+    for (const [wedge, plain] of [
+      [top, bottom],
+      [bottom, top],
+    ]) {
+      const scene: PushScene = { segments: [top, bottom], wedges: [wedge], boxes: [], atoms: [top[0], top[1], bottom[1]] };
+      const q = pts(pushShape(bare(0, 0, true), bare(2.5, 0), undefined, scene, m)!);
+      const crosses = ([u, v]: [P, P]) => q.slice(1).some((p, i) => cross(q[i], p, u, v));
+      expect([crosses(wedge), crosses(plain)]).toEqual([false, true]);
+    }
+  });
+
+  it("a long one takes the short arc that reaches round, never a wide loop: an E2's base to the H it takes, round a ring's wedged methyl", () => {
+    // (as Clean-up draws the E2 scene of a bromocyclohexane: C1 at the origin, its Br wedged up and to the right, C2 below with its
+    //  methyl wedged down and to the right and its H straight down - lost, so the arrow comes onto it from below; the hydroxide up
+    //  and to the right, leaving from its charge's mark)
+    const p = (x: number, y: number): P => ({ x, y });
+    const [c1, c2, c3, c4, c5, c6, me, br, h, o] = [p(0, 0), p(0, -1), p(-0.866, -1.5), p(-1.732, -1), p(-1.732, 0), p(-0.866, 0.5), p(0.866, -1.5), p(0.866, 0.5), p(0, -2), p(1.9, 1.74)];
+    const box = (c: P, l: number, r: number, h: number) => ({ min: p(c.x - l, c.y - h), max: p(c.x + r, c.y + h), at: c });
+    const segments: [P, P][] = [[c1, c2], [c2, c3], [c3, c4], [c4, c5], [c5, c6], [c6, c1], [c2, me], [c1, br], [c2, h]];
+    const scene: PushScene = { segments, wedges: [[c2, me], [c1, br]], boxes: [box(br, 0.16, 0.47, 0.24), box(h, 0.18, 0.18, 0.24), box(o, 0.67, 0.64, 0.33)], atoms: [c1, c2, c3, c4, c5, c6, me, br, h, o] };
+    const from: PushEndAt = { atom: o, clear: () => 0.35, mark: { c: p(2.36, 1.95), r: 0.177 }, bonds: [] };
+    const to: PushEndAt = { atom: h, clear: () => 0.3, bonds: [p(0, 1)], losing: [p(0, 1)] };
+    const s = pushShape(from, to, undefined, scene, m)!;
+    const q = pts(s, 160);
+    expect(segments.filter(([u, v]) => q.slice(1).some((p, i) => cross(q[i], p, u, v)))).toEqual([]);
+    // (measured: it stands 0.81 of a bond off the line between its ends - 1.21 as a wide loop round the methyl)
+    expect(rise(s)).toBeLessThan(0.9);
+  });
+
+  it("from a bond to its own atom, curls on the side of the bond it leaves from - never back across the bond onto its head's label - however the structure is turned", () => {
+    // (a ring carbon at the origin, its plain bond to a Br up and to the right, its ring bonds down and up to the left; the Br's label,
+    //  written on from the Br, and how far it keeps clear of it each way: to its box's edge and a little more)
+    for (const k of [0, 1, 2, 3]) {
+      const t = (k * Math.PI) / 2;
+      const T = (x: number, y: number): P => ({ x: x * Math.cos(t) - y * Math.sin(t), y: x * Math.sin(t) + y * Math.cos(t) });
+      const [c, br, c2, c6] = [T(0, 0), T(0.866, 0.5), T(0, -1), T(-0.866, 0.5)];
+      // (the label's box, written left to right however the structure is turned)
+      const [lo, hi] = [{ x: -0.16, y: -0.24 }, { x: 0.47, y: 0.24 }];
+      const label = { min: add(br, lo), max: add(br, hi), at: br };
+      const clear = (u: P) => Math.min(u.x > 0 ? hi.x / u.x : u.x < 0 ? lo.x / u.x : Infinity, u.y > 0 ? hi.y / u.y : u.y < 0 ? lo.y / u.y : Infinity) + 0.05;
+      const scene: PushScene = { segments: [[c, br], [c, c2], [c, c6]], boxes: [label], atoms: [c, br, c2, c6] };
+      const bond: PushEndAt = { bond: [c, br], reach: { left: 0.02, right: 0.02 } };
+      const toBr: PushEndAt = { atom: br, clear, bonds: [unitOf(sub(c, br))] };
+      const s = pushShape(bond, toBr, undefined, scene, m)!;
+      const side = (p: P) => Math.sign(crossOf(sub(br, c), sub(p, c)));
+      expect(pts(s).every((p) => side(p) === side(s.start)), `turned ${k}`).toBe(true);
+      expect(pts(s).filter((p) => p.x > label.min.x && p.x < label.max.x && p.y > label.min.y && p.y < label.max.y), `turned ${k}`).toEqual([]);
+    }
+  });
+
   it("from a bond to its own atom, is a round curl from beside the middle of the bond as drawn, clear of its lines", () => {
     // a C=O, O on the right, its line drawn short of the O's label; the lines reach 0.11 either side
     const bond: PushEndAt = { bond: [{ x: 0, y: 0 }, { x: 1, y: 0 }], middle: { x: 0.4, y: 0 }, reach: { left: 0.11, right: 0.11 } };

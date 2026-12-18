@@ -23,7 +23,10 @@ const unit = (a: P): P => {
 /** An atom as an arrow is laid at it: where it is drawn, and what its lone pairs are counted from (`lonePairsOn`). */
 type AtomAt = { id: number; x: number; y: number } & Pick<AtomChem, "el" | "charge" | "radical" | "valence" | "abbrev">;
 /** A bond as the arrows are laid by it: its atoms, and what its atoms' lone pairs are counted from. */
-type BondAt = Pick<Bond, "id" | "a" | "b" | "order" | "dative" | "coordination" | "hydrogen" | "endpoints">;
+type BondAt = Pick<Bond, "id" | "a" | "b" | "order" | "dative" | "coordination" | "hydrogen" | "endpoints" | "stereo">;
+
+/** Whether a bond is drawn as a wedge or a hash: wide ink, which an arrow crosses only where it must (lib/chem/pushArrow `PushScene`). */
+const wedged = (b: Pick<Bond, "stereo">): boolean => b.stereo === "up" || b.stereo === "down";
 
 /** Whether two atoms are the same to the count of lone pairs (`bondedOf`): the same atom, element, charge, unpaired electrons, valence a file sets and label. */
 const countedAlike = (p: AtomAt, q: AtomAt): boolean =>
@@ -161,6 +164,11 @@ export function pushShapes(
       const q = atomAt(b.b);
       return p && q ? [[p, q] as const] : [];
     }),
+    wedges: bonds.flatMap((b) => {
+      const p = atomAt(b.a);
+      const q = atomAt(b.b);
+      return p && q && wedged(b) ? [[p, q] as const] : [];
+    }),
     boxes: labels.map((t) => {
       const box = labelBox(t, fontSize, set);
       const on = t.atom != null ? atoms[t.atom] : t.markOf != null ? atoms[t.markOf] : undefined;
@@ -168,10 +176,11 @@ export function pushShapes(
     }),
     atoms,
   };
-  // (the bonds the arrows take electrons from, and so break)
+  // (the bonds the arrows take electrons from, and so break: a single bond - a double or triple one gives up a pair and stays, as a carbonyl's C=O does as a nucleophile adds)
   const broken = pushes.flatMap((q) => {
     const from = q.ends[0];
-    return "bond" in from && bondOf.get(from.bond) ? [bondOf.get(from.bond)!] : [];
+    const b = "bond" in from ? bondOf.get(from.bond) : undefined;
+    return b && b.order === 1 ? [b] : [];
   });
   // an atom's marks as the drawing has them: its negative charge's and its radical's, each a middle and how far it reaches
   const marksOf = (i: number) => {
