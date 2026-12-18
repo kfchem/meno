@@ -61,6 +61,7 @@ import { canonicalRanks as canonicalOrderRanks, reordered, restored, symmetryOrb
 import { greatest, least } from "../chem/lists";
 import { angularCarbons, roomAtAngular, steroidsIn, steroidsLaid } from "./steroidFrame";
 import { firstAndLaid, ringRowsIn, rowsLaid } from "./ringRows";
+import { apexFrames, nucleosidesIn, nucleosidesLaid, stackedDinucleotides } from "./nucleosideFrame";
 import { openedAt, roomWithin } from "./roomWithin";
 import { canonicalSearched, settingCisTrans } from "../chem/perception/symmetry";
 import * as ownMath from "../ownMath";
@@ -1237,6 +1238,8 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
     const steroidsHere = steroidsIn(mol, piece);
     // (its rows of fused rings and its pair of ring systems on one bond, by the core's pairs: which way round they lie - ./ringRows)
     const rowsHere = ringRowsIn(mol, piece);
+    // (its nucleosides, by the core's: their furanoses' frame - ./nucleosideFrame)
+    const nucleosidesHere = nucleosidesIn(mol, piece);
     const onMacrocycle = piece.some((v) => mol.ringsOf[v].some((r) => mol.rings[r].length >= MACROCYCLE));
     // So too an amino acid alone grown from a ring on its side chain, its backbone - the side chain's first atom, the alpha carbon, the
     // carboxyl carbon - laid level as that chain is, the ring turned to fit (`loneBackboneOf`: tryptophan's indole); and one on a ring
@@ -1294,7 +1297,8 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
     // well as flat: grown flat, four PPh3 round a metal lie phenyl on
     // phenyl, and what sets them right then goes by hairs)
     const hubs = bladeHubs(mol, piece);
-    const grownAll = framesFor(mol, piece)
+    // (and from each nucleoside's furanose, its ring O at the apex - ./nucleosideFrame)
+    const grownAll = [...framesFor(mol, piece), ...apexFrames(mol, piece)]
       .flatMap((frame) => {
         const { L, H } = setUp(frame);
         const pos = grow(mol, piece, L, frame, sides, H, upright, onChair);
@@ -1316,6 +1320,8 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
         }
         return out;
       })
+      // (a dinucleotide's two nucleosides stacked, its diphosphate upright on the left - ./nucleosideFrame)
+      .concat(stackedDinucleotides(mol, piece, (frame) => grow(mol, piece, setUp(frame).L, frame, sides, setUp(frame).H, upright, onChair)).map((pos) => ({ pos, m: flat, start: 0, mirrored: false })))
       .map((c) => ({ ...c, score: c.m.score(c.pos) }))
       .sort(bestFirst(mol, piece));
     // (a peptide's main chain grown level, its N end left: each of its bonds off a ring at 30 degrees above or below level, rightwards;
@@ -1361,7 +1367,8 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
       return Math.abs(angleOf(sub(c, alpha)) - Math.PI / 6) < LEVEL_WITHIN && n.y < alpha.y;
     };
     const laid = lowered.some((c) => rising(c.pos)) ? lowered.filter((c) => rising(c.pos)) : lowered;
-    const tried = steroidsLaid(steroidsHere, laid);
+    // (so too a nucleoside's furanose: its ring O at the apex, C-1' and its base to the right, C-5' up and left - `nucleosidesLaid`)
+    const tried = nucleosidesLaid(mol, nucleosidesHere, steroidsLaid(steroidsHere, laid));
     let best: { pos: Grown; score: number; m: Measures; mirrored: boolean; drafted?: Grown; k?: number };
     // (each start - flat, turned at each angle - carried through the steps
     // below on its own, its best few at each: a start that grows a little
