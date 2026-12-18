@@ -19,7 +19,7 @@
  */
 import { type Point } from "./geometry";
 import type { RingDouble } from "./macrocycle";
-import { evenedOutline, latticeOutlines, oddOutlines, rerank, rotationOrder, symmetricOutlines, turnsOutline, type Outline, type OutlineCosts, type OutlineTerms } from "./outline";
+import { evenedOutline, latticeOutlines, oddOutlines, outlinesOpenedTwice, rerank, rotationOrder, symmetricOutlines, turnsOutline, type Outline, type OutlineCosts, type OutlineTerms } from "./outline";
 import { isMetal, type Molecule } from "./perceive";
 import { sharesThreeAtoms } from "../chem/perception/rings";
 import { atomClasses, ringKey, ringRank } from "./ranks";
@@ -304,6 +304,114 @@ export function oddMacrolideOutlines(mol: Molecule, ring: readonly number[], rin
     const outlines = oddOutlines(n, costs, hingeCostFor(mol, ring, rings), terms, OFFERED).filter((o) => !held(o.pts));
     found = outlines.length ? outlines.map((o) => o.pts) : null;
   }
+  known.set(key, found);
+  return found;
+}
+
+/**
+ * The size from which a macrocycle holds the smaller rings it runs through to their shape (`cornersHeld`): twelve, where a ring is a
+ * chain closed on itself. One of nine to eleven sharing three atoms with a smaller ring is a bridged pair of rings, drawn as one.
+ */
+export const HOLDS_RINGS = 12;
+
+/**
+ * The corners a macrocycle of twelve or more turns at the atoms it shares with a ring of up to eight, for that ring to keep its
+ * own shape - regular, convex - by place round the macrocycle: true a corner pointing out, false one pointing in, undefined free.
+ * - A ring it runs through by three atoms, across a corner of the ring: the middle one pointing in - the ring stands outside the
+ *   macrocycle, in the room that corner leaves - and the two either side pointing out, the ring's next bonds there clear of the
+ *   macrocycle's own. At the middle pointing out, the ring would be bent in there, or squeezed inside.
+ * - A ring of five or more fused on a side: both atoms of the side pointing out. At one pointing in, the ring's next side would run
+ *   along the macrocycle's bond, or all but (a pentagon's 108 degrees in the 120 the corner leaves). A ring of three or four fits
+ *   there, and holds none (an epoxide on a polyene macrolide's side).
+ * Null for a smaller macrocycle, for one with no such ring, and where two rings want one atom turned both ways.
+ */
+export function cornersHeld(ring: readonly number[], rings: readonly (readonly number[])[]): (boolean | undefined)[] | null {
+  const n = ring.length;
+  if (n < HOLDS_RINGS) return null;
+  const inRing = new Set(ring);
+  const held: (boolean | undefined)[] = new Array(n).fill(undefined);
+  let clash = false;
+  let any = false;
+  const want = (i: number, out: boolean) => {
+    if (held[i] !== undefined && held[i] !== out) clash = true;
+    held[i] = out;
+    any = true;
+  };
+  for (const r of rings) {
+    if (r.length > 8) continue;
+    const shared = ring.map((a, i) => (r.includes(a) ? i : -1)).filter((i) => i >= 0);
+    if (shared.length === 2) {
+      const [p, q] = shared;
+      if (r.length >= 5 && ((p + 1) % n === q || (q + 1) % n === p)) [p, q].forEach((i) => want(i, true));
+      continue;
+    }
+    if (shared.length !== 3) continue;
+    const middle = shared.find((i) => r.includes(ring[(i - 1 + n) % n]) && r.includes(ring[(i + 1) % n]));
+    if (middle == null || !r.every((a) => !inRing.has(a) || shared.includes(ring.indexOf(a)))) continue;
+    want(middle, false);
+    want((middle - 1 + n) % n, true);
+    want((middle + 1) % n, true);
+  }
+  return any && !clash ? held : null;
+}
+
+/** Whether a macrocycle's corners, each pointing out or not (`convex`), turn its lactone's C=O into it: its C a corner pointing in. */
+export function lactoneTurnedIn(mol: Molecule, ring: readonly number[], convex: readonly boolean[]): boolean {
+  const n = ring.length;
+  return ring.some((c, i) => !convex[i] && carbonyl(mol, ring, c) && (mol.el[ring[(i + 1) % n]] === "O" || mol.el[ring[(i - 1 + n) % n]] === "O"));
+}
+
+const heldCache = new WeakMap<Molecule, Map<string, Point[][] | null>>();
+
+/**
+ * The outlines a macrocycle is offered in beside its shapes where they turn the rings it runs through in (ringSystem
+ * `macrocycleVariants`): found for its own atoms with the corners those rings want held (`cornersHeld`), a double bond's cis or trans
+ * kept and a lactone's C=O never pointing in, and its groups pointing out where they can, a group pointing in costing its heavy atoms.
+ * On the lattice where it has a ring of the size that holds them all; an odd one closed off it bending at four atoms or five
+ * (`oddOutlines`), an even one the lattice cannot hold so at two gaps (`outlinesOpenedTwice`) - never bending at an atom whose corner
+ * is held, so each ring it runs through keeps its polygon and the macrocycle takes the difference at its bare atoms, a ring's shape
+ * before its bonds. Lying wide, as an odd macrolide's do. The best three, each its atoms in ring order, centred; null where none
+ * holds them all. Kept for the molecule and ring.
+ */
+export function heldOutlines(mol: Molecule, ring: readonly number[], rings: readonly (readonly number[])[], fixed: readonly RingDouble[], held: readonly (boolean | undefined)[]): Point[][] | null {
+  let known = heldCache.get(mol);
+  if (!known) heldCache.set(mol, (known = new Map()));
+  const key = ring.join(",");
+  if (known.has(key)) return known.get(key)!;
+  const n = ring.length;
+  const base = oddMacrolideCosts(mol, ring, fixed);
+  const costs: OutlineCosts = {
+    atom: (i, convex) => (held[i] !== undefined && held[i] !== convex ? HELD : 0) + base.atom(i, convex),
+    pair: base.pair,
+  };
+  const classesAll = atomClasses(mol);
+  const terms: OutlineTerms = {
+    area: 1,
+    aspect: 4,
+    target: 0.55,
+    symmetry: 0.1,
+    classes: ring.map((a) => classesAll[a]),
+    groups: groupsOf(mol, ring, rings),
+    crowd: CROWD,
+    crowdLeast: CROWD_LEAST,
+  };
+  // (an atom whose turn is held never bends off the lattice: its ring keeps its angle there)
+  const hinge = hingeCostFor(mol, ring, rings);
+  const hingeCost = (i: number) => (held[i] !== undefined ? Infinity : hinge(i));
+  // (each read again by its turns as closed: an odd ring's hinges may bend either way)
+  const breaks = (pts: readonly Point[]) => {
+    const convex = turnsOf(pts);
+    return convex.some((c, i) => costs.atom(i, c) + costs.pair(i, c, convex[(i + 1) % n]) >= HELD);
+  };
+  const holding = (outlines: Outline[]) => outlines.filter((o) => !breaks(o.pts));
+  let kept: Outline[];
+  if (n % 2) kept = holding(oddOutlines(n, costs, hingeCost, terms, OFFERED));
+  else {
+    // (on the lattice where it has a ring of the size that holds them; else opened at two gaps and closed off it at bare atoms)
+    kept = holding(rerank(latticeOutlines(n, costs, terms.area, 40), terms, OFFERED));
+    if (!kept.length) kept = holding(outlinesOpenedTwice(n, costs, hingeCost, terms, OFFERED));
+  }
+  const found = kept.length ? kept.map((o) => o.pts) : null;
   known.set(key, found);
   return found;
 }

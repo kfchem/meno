@@ -216,8 +216,8 @@ they hang from.
   its shapes leave thirteen angles off 120. An even macrolide keeps the
   shapes alone (erythromycin's form: *A structure from a plugin*), and so
   does one with a ring fused or bridged on it (brefeldin A's cyclopentane,
-  tacrolimus's and sirolimus's pyrans), the shapes there already turning
-  as that ring wants. A ring of up to fifteen, seven bonds a
+  tacrolimus's pyran), where the shapes turn as that ring wants (*A small
+  ring on a macrocycle's path*, below). A ring of up to fifteen, seven bonds a
   side at most, is as tall as it is wide whatever its shape, and lies as
   that puts it. One that runs through a block of rings fused to each
   other - rifampicin's ansa chain through its naphthofuranone - starts
@@ -227,6 +227,45 @@ they hang from.
   so when the chain is eased to close - and round the side that shuts in
   the smaller of the groups on the block (its OHs, not its hydrazone and
   piperazine).
+- **A small ring on a macrocycle's path**: a macrocycle of twelve or more
+  that runs through a ring of eight or fewer - a tetrahydropyran across
+  three of its atoms, C-O-C - or has one fused on a side keeps that ring
+  regular and convex by the corners it turns there (`ringClasses.ts`
+  `cornersHeld`). The middle atom of the three points into the
+  macrocycle, so that the ring stands outside it in the room that corner
+  leaves, and the two either side point out, the ring's next bonds clear
+  of the macrocycle's; both atoms of a side a ring of five or more is
+  fused on point out (a ring of three or four fits in the room a corner
+  pointing in leaves, and holds none: natamycin's epoxide).
+  Turned the other way at the middle atom, the ring is bent in there - its
+  O drawn inside its own ring, an angle of 240 degrees - or squeezed
+  inside the macrocycle. Where a way of fitting the macrocycle's shapes
+  turns such a corner the other way, only the ways that turn them all as
+  held are kept (`ringSystem.ts` `macrocycleVariants`); and where each of
+  those turns its lactone's C=O into the ring, or none is left, outlines
+  found for its own atoms with those corners held join them
+  (`heldOutlines`), its groups pointing out where they can as an odd
+  macrolide's do: on the lattice where a ring of its size holds them all,
+  an odd one closed off it as an odd macrolide's is, and an even one the
+  lattice cannot hold so found two atoms longer on it and closed at both
+  gaps by bending four of its atoms (`outline.ts` `outlinesOpenedTwice`).
+  An atom whose corner is held never bends, so the small ring keeps its
+  polygon and the macrocycle takes the difference at its bare atoms, as
+  angles off the lattice there: a ring's shape comes before the
+  macrocycle's lattice and its bond lengths. A macrocycle drawn as a chain from a block of
+  rings it shares three atoms with holds the same corners as the chain
+  is searched, a way that turns one the other way costing as much as a
+  double bond's cis or trans broken (`placeChainRun`); a way that leaves
+  a stereocentre of four bonds at either end of the run with them all on one side
+  of a line through it - a long bond across a cage among them - where no
+  wedge on it would read, costs the same. Sirolimus's pyran,
+  bryostatin 1's and halichondrin B's tetrahydrofuran were drawn bent in
+  so, and the pyran fused on halichondrin B's side crushed; tacrolimus's
+  ways already turn its pyran's corners so and are kept as they were. A
+  ring of nine to eleven sharing three atoms with a smaller ring is a
+  bridged pair of rings, drawn as one (below), and holds none. A ring of
+  five or six left out of shape all the same is counted as a fault
+  (*LAYOUT-2D-TUNING.md*, *The measure*).
 - **A macrocycle by its class**: a macrocycle is read as a cyclic peptide
   or depsipeptide (three residues or more with their alpha and carbonyl
   carbons on it: gramicidin S, valinomycin, enniatin B), a crown, a
@@ -862,12 +901,59 @@ they hang from.
   or a label or group that would lie on something, or a mark that would
   not read (tetrodotoxin). Aconitine with an acetate for its benzoate is
   drawn by its forms, as aconitine is.
+  **As its solid is seen** (`cageSeen.ts`). A bridged system whose first
+  drawing is from its solid - its whole solid, or its cage in perspective
+  with the rest flat onto it: no flat drawing was kept - and has bonds of
+  the system crossing is also drawn in the forms' directions with no chair
+  to start from: its solid seen from a side, every bond of the system set
+  on the chair's direction nearest to where that bond is seen (a
+  three-ring's bonds also on a regular triangle's: level, 30 or 150
+  degrees), and the bonds' lengths eased as little as closes every ring
+  exactly, each kept between 0.7 and 1.25 of a bond. A three-ring with
+  an atom of its own is set last, a
+  regular triangle on its bond, on the side the solid has it. The side is
+  searched (200 sides of half the solid, the page turned by 15 degrees up
+  to half round about each: the other half gives the same drawings
+  mirrored or turned over): a side is out where an atom lies within 0.45
+  of an atom it is not bonded to or within 0.2 of a bond, a crossing has
+  a bond that is not single (no break would show which is behind), or a
+  centre with three bonds in the system reads otherwise. Only drawings
+  with fewer crossings than the drawing to be replaced are looked for, and
+  of those the ones with the fewest. The best twelve at most, those that
+  turn their bonds least and ease their lengths least, are set with their
+  groups' first bonds and marks as the forms' are and judged bare
+  (`bareFaults`), before anything is laid out from them: one is out where
+  a group's first bond crosses a bond with no break to be seen or another
+  group's, or a group's first atom lies on an atom, on a bond or inside a
+  ring of the system as drawn. The first four
+  left are chosen among by what hangs from them; a centre with three bonds
+  or more in the system and no group to mark is shown by where its atoms
+  are and which is behind. As every drawing by forms, it is taken only
+  where the finished drawing has no fault and reads back as given both
+  ways; otherwise the system is drawn exactly as before. Not a system
+  drawn as a cage (a lone cage, a closed surface), nor one of more than
+  20 atoms, nor one with a ring fused onto its cage (`ringsFusedOn`: a
+  ring that shares one bond and no other atom with the rest, a benzene
+  ring on a bicyclo[2.2.2]octane; such a ring keeps its regular polygon
+  and is never drawn as seen from a side, so triptycene stays as it
+  was). Drawn so: tricyclene (no crossing for one), paeoniflorin's cage
+  (one for two). Where a flat drawing is kept nothing is looked for, and
+  the drawing costs what it did: morphine, ibogaine, gibberellic acid,
+  huperzine A and picrotoxinin stay as they were (see
+  the limits).
   Its limits:
   - a system whose drawing by forms has a fault keeps its old drawing
     (tetrodotoxin: a label falls on a bond);
-  - a cage with no ring that can be a chair is not drawn by forms, nor a
-    lone cage (a tropane, camphor), nor a system with a ring that must lie
-    flat - an aromatic ring or a double bond in it (gelsemine's oxindole);
+  - a cage with no ring that can be a chair, or with a ring that must lie
+    flat - an aromatic ring or a double bond in it - is drawn only as its
+    solid is seen, and only in place of a drawing from its solid, with
+    fewer crossings and no fault (gelsemine keeps its cage in
+    perspective); a lone cage (a tropane, camphor) is not drawn by forms;
+  - a flat drawing with a bridge across it is never redrawn as its solid
+    is seen. Huperzine A keeps its flat drawing with one crossing, drawn
+    with a break, as morphine and ibogaine keep theirs; picrotoxinin
+    keeps its flat drawing with one crossing too - of its solid's seen
+    drawings none is left when judged bare;
   - a centre's three bonds may all lie on one side of a line through it,
     its H unshown, where its rings leave no room on the other side:
     aconitine's C6, its two ring bonds and its plain OMe within half a
@@ -1602,12 +1688,24 @@ units alternates; an alpha(1->4) link is 75 degrees with both alike. A link thro
 link. Where a label on a chair meets another label, or a bond not its own, the free groups concerned turn about their ring atoms,
 apart, by the least angle that clears them by the style's label clearance: a free group is turned only where its label could not
 stand otherwise, by the least angle, and never to bend or open a link. Two free groups open the angle between their bonds by at most
-40 degrees, half each; a free group whose partner is a link's bond, which never moves, takes the whole opening alone, at most 30
+40 degrees, half each; a free group whose partner is a link's bond, or another bond that leads on from the chair to a ring not drawn
+as a chair (an aglycone's, a unit still flat beside a chair drawn by hand), which never moves, takes the whole opening alone, at most 30
 degrees - no bond of a chair is drawn as far off its place as the next of the page's drawing directions, 30 degrees on. Ring atoms
 never move and no bond changes its length (Rule 1 above: nothing hidden). So D-glucose's C3 and C4 hydroxyls stand a little apart, an
 alpha anomer's axial group on C1 and the OH on C2 turn away from each other, and in lactose and cellobiose the reducing unit's C3
-hydroxyl turns alone from the link's O. A group so turned still stands on its place for every tool that reads a chair. The turns are chosen by what stands on the
+hydroxyl turns alone from the link's O. A group so turned still stands on its place for every tool that reads a chair. The turns are chosen first by what stands on the
 chairs - the ring, each group's first atom, the links - so that a chair is turned alike however what hangs further out is drawn.
+Then every label of the chairs is looked at whole, as the page draws it - a hydroxyl's H beside its O, a CH2OH's O one bond further
+out, the labels of the units beside - and where two still meet, the first of these that clears them by the label clearance, makes
+no meeting that was not there and brings no two labels that still meet closer, is taken: a CH2 group with one atom on it and no other bond (a CH2OH) drawn the other way
+round, its O on the other side of its first bond, nothing turned; else the least turn of the free groups concerned, either way, each
+within its limit (how far its bond already stands off its place counted in); else the two together; else a hydroxyl's label read
+the other way round, HO, its H on the side away from the other label, with the least turn that then clears it. So a galactose's O4
+and its O6 stand apart, as do a link's O and the next unit's C3 hydroxyl however the chairs were made (measured before: their labels
+0.22 and 0.61 of a bond apart between centres, the boxes into each other), and the C2 hydroxyl beside an alpha link's O, upright at
+C1, reads HO and turns from it, 24 degrees: maltose, maltotriose and maltotetraose are drawn as chairs. A label read so is kept by
+the next Clean-up and by *Draw as chair*, and is read again by both. The least gap between two labels on these chairs is the label
+clearance itself, 0.111 of a bond (measured: lactose, cellobiose, cellotetraose, maltose to maltotetraose).
 A chain on an aglycone - a glycoside: phenyl beta-D-glucopyranoside, a steroid's 3-O-glucoside, digitoxin - is drawn as chairs on it
 too. The aglycone is drawn as it is with its sugars flat, by its own rules; the chain is laid out as it would be free, the aglycone's
 atom and the atoms bound to it standing for the aglycone, and set onto that drawing held level, its reducing end's C1 at the
@@ -1624,9 +1722,7 @@ carbons three of which carry an O or an N, as in kanamycin - stays flat: chairs 
 one thing.
 One kind per structure: the flat drawing above stays the drawing of a furanose, a nucleoside, a mixed chain, a sugar on a cyclitol
 and every unit whose chair is not known, and where one unit of a structure is drawn flat, all are; so too where a label
-on the chairs still meets a label or a bond (a link or a glycoside whose O stands upright at C1 beside an equatorial C2 hydroxyl -
-alpha-gluco, alpha-galacto, as in maltose: the two labels would meet, and neither bond may leave its place that far), where a link's
-angle is out of those bounds either way round, where the chairs would have a fault
+on the chairs still meets a label or a bond, where a link's angle is out of those bounds either way round, where the chairs would have a fault
 the flat drawing has not, or where they do not read back as the compound. A ring the chemist has drawn in perspective is kept as it is drawn
 - a chair flipped, a Haworth ring - while it still reads as that projection (`projections/rings` `projectionsIn`). A sugar unit's ring
 in depth that reads as no projection any more, an atom of it moved off its place by a tenth of a bond or by half a bond, states no

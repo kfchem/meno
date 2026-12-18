@@ -120,7 +120,7 @@ export const SPLAYED: Readonly<Record<string, Readonly<Record<string, readonly [
   Ibogaine: { N8: [174, "perspective"] },
   Aconitine: { C15: [165, "perspective"] },
   Picrotoxinin: { C4: [159, "perspective"] },
-  Paeoniflorin: { C4: [151, "perspective"] },
+  Paeoniflorin: { C4: [180, "perspective"] },
   // known: a group off its ring atom's bisector (bilobalide's C9 opened to clear a crossing; ginkgolide B's leaned out of a
   // narrow gap as placed)
   Bilobalide: { C9: [175, "bisector"] },
@@ -131,18 +131,9 @@ export const SPLAYED: Readonly<Record<string, Readonly<Record<string, readonly [
   Vinblastine: { C4: [178, "junction"], N11: [180, "junction"] },
   "Cytochalasin D": { C27: [162, "junction"] },
   // known: an atom of a ring of nine or more
-  Sirolimus: { C4: [179, "large ring"] },
   "Epothilone B": { C6: [180, "large ring"] },
   Natamycin: { C23: [180, "large ring"] },
-  "Bryostatin 1": { C27: [180, "large ring"] },
-  "Halichondrin B": {
-    C14: [160, "large ring"],
-    C22: [160, "large ring"],
-    C29: [180, "large ring"],
-    C36: [168, "junction"],
-    C37: [168, "junction"],
-    C38: [168, "junction"],
-  },
+  "Halichondrin B": { C14: [166, "large ring"], C22: [160, "large ring"] },
 };
 
 /**

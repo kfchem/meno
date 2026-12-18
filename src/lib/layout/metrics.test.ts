@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bisectorMisses, HYDROGEN_COUNT, hydrogensMeet, hydrogenSpot, hydrogenWritten, labelsCrowding, labelsOnVertices, layoutMetrics, readingsChosen, readingsOpen, ringIrregularity, scoreParts, trigonalBends } from "./metrics";
+import { bisectorMisses, HYDROGEN_COUNT, hydrogensMeet, hydrogenSpot, hydrogenWritten, labelsCrowding, labelsOnVertices, layoutMetrics, readingsChosen, readingsOpen, ringIrregularity, ringMisshapen, scoreParts, trigonalBends } from "./metrics";
 
 /** A regular polygon's atoms and bonds, bond length 1. */
 function polygon(k: number, cx = 0, cy = 0, turn = 0) {
@@ -285,6 +285,31 @@ describe("layoutMetrics", () => {
     const each = [measure([cycles[0], cycles[1]]), measure([cycles[0], cycles[2]]), measure([cycles[1], cycles[2]])];
     expect(each[1]).toBeCloseTo(each[0], 6);
     expect(each[2]).toBeCloseTo(each[0], 6);
+  });
+
+  it("counts a ring bent in at an atom, opened more than 30 degrees, or with a bond squeezed short, as out of shape; a regular one, an eased one, a pentagon set on a lattice corner or a chelate, not", () => {
+    const h = polygon(6);
+    expect(layoutMetrics(h).misshapenRings).toBe(0);
+    // (atom 0 pushed through the ring's middle: the ring bent in there, its angle inside 240 - 120 off)
+    const dent = { ...h, x: h.x.map((v, i) => (i === 0 ? 0 : v)) };
+    expect(ringMisshapen(dent.x, dent.y, [0, 1, 2, 3, 4, 5], 1)).toBe(true);
+    expect(layoutMetrics(dent).misshapenRings).toBe(1);
+    // (nor a chelate's, its angle at the metal the metal's own)
+    expect(layoutMetrics({ ...dent, elements: ["Pd", "C", "C", "C", "C", "C"] }).misshapenRings).toBe(0);
+    // (atom 0 moved in a little: angles off by under 30, bonds within a quarter - eased, not lost)
+    const eased = { ...h, x: h.x.map((v, i) => (i === 0 ? 0.85 * v : v)) };
+    expect(ringMisshapen(eased.x, eased.y, [0, 1, 2, 3, 4, 5], 1)).toBe(false);
+    // (atoms 1 and 2 drawn a third of a bond apart)
+    const short = { ...h, x: h.x.map((v, i) => (i === 1 ? h.x[2] + (v - h.x[2]) / 3 : v)), y: h.y.map((v, i) => (i === 1 ? h.y[2] + (v - h.y[2]) / 3 : v)) };
+    expect(ringMisshapen(short.x, short.y, [0, 1, 2, 3, 4, 5], 1)).toBe(true);
+    // (a pentagon with atom 0 moved in so that its angle is a lattice corner's, about 120: 12 off the pentagon's 108)
+    const p = polygon(5);
+    const corner = { ...p, x: p.x.map((v, i) => (i === 0 ? 0.85 * v : v)) };
+    expect(ringMisshapen(corner.x, corner.y, [0, 1, 2, 3, 4], 1)).toBe(false);
+    expect(layoutMetrics(corner).misshapenRings).toBe(0);
+    // (and moved further, past 138: lost)
+    const far = { ...p, x: p.x.map((v, i) => (i === 0 ? 0.65 * v : v)) };
+    expect(ringMisshapen(far.x, far.y, [0, 1, 2, 3, 4], 1)).toBe(true);
   });
 
   it("sees a ring's shape whatever it is turned to", () => {

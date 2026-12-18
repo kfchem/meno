@@ -10,8 +10,9 @@
  * atom, the largest miss of a ring's bisector (metrics.ts): a molecule on
  * which either is larger after than before, by more than half a degree, is
  * listed, and the run exits 1. So is one with more faults after than before:
- * atoms on atoms, crossings, atoms on bonds, and a label's H in the way
- * (`hydrogensInTheWay`), each one.
+ * atoms on atoms, crossings, atoms on bonds, a label's H in the way
+ * (`hydrogensInTheWay`) and a ring of five or six out of shape
+ * (`misshapenRings`), each one.
  */
 
 import { readFileSync } from "node:fs";
@@ -83,8 +84,8 @@ console.log(
     angles.map(([k, said]) => `${said} over ${BENT_BY}° on ${bent(before, k)} -> ${bent(after, k)} molecules`).join(", "),
 );
 
-// The faults, a label's H in the way among them: never more than before (a sheet written before that was counted, without it)
-const faultsOf = (m: LayoutMetrics, h: boolean) => m.overlaps + m.crossings + m.clashes + (h ? m.hydrogensInTheWay : 0);
+// The faults, a label's H in the way and a ring out of shape among them: never more than before (a sheet written before those were counted, without them)
+const faultsOf = (m: LayoutMetrics, h: boolean) => m.overlaps + m.crossings + m.clashes + (m.misshapenRings ?? 0) + (h ? m.hydrogensInTheWay : 0);
 let more = 0;
 let uncounted = 0;
 for (const [name, engines] of Object.entries(after)) {
