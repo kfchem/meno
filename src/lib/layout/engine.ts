@@ -2151,22 +2151,21 @@ function drawnAsCage(mol: Molecule, sys: RingSystem): boolean {
 }
 
 /**
- * A ring system laid out (`usualSystem`) - and, where the first drawing of a bridged system is from its solid and has bonds of the
- * system crossing, the system as its solid is seen, in the forms' directions (cageForms `seenFormsView`), where that has fewer
- * crossings: kept, as every drawing by forms is, only where the finished drawing has no fault (`layout2D`). Not a system drawn as a
- * cage, a lone cage with three-rings on it, one a structure leaves open, or one too large for a solid.
+ * A ring system laid out (`usualSystem`) - and, where the first drawing of a system is from its solid and has bonds of the system
+ * crossing, the system as its solid is seen, in the forms' directions (cageForms `seenFormsView`), where that has fewer crossings:
+ * kept, as every drawing by forms is, only where the finished drawing has no fault (`layout2D`). Not a system drawn as a cage (a
+ * lone cage, a closed surface: each has its own drawing), nor one too large for a solid. A structure that leaves its centres open
+ * never comes here with a solid (`usualSystem` draws it flat first).
  */
 function layoutSystem(mol: Molecule, i: number, asSolid = false, asWhole = false): SystemLayout {
   const usual = usualSystem(mol, i, asSolid, asWhole);
   const sys = mol.systems[i];
   // (only where the system's first drawing is from its solid, no flat drawing kept: a flat drawing stays, and so does what is tried
-  // in its place - nothing is looked for there. What costs least to ask is asked first: most drawings leave at their crossings)
+  // in its place - nothing is looked for there. What costs least to ask is asked first)
   if (!byForms.on || asSolid || asWhole || usual.rule || !(usual.solid || usual.solidAtoms)) return usual;
-  const rings = sys.rings.map((r) => mol.rings[r]);
-  if (!bridgedRings(rings)) return usual;
   const now = systemCrossings(mol, sys, usual.pos);
   if (now === 0) return usual;
-  if (drawnAsCage(mol, sys) || loneCageWithThrees(mol, sys) || !solidSized(mol.el, sys.atoms, rings, WHOLE_SOLID_MOST_ATOMS) || solidStatesOpen(mol, sys)) return usual;
+  if (drawnAsCage(mol, sys) || !solidSized(mol.el, sys.atoms, sys.rings.map((r) => mol.rings[r]), WHOLE_SOLID_MOST_ATOMS)) return usual;
   const seen = seenFormsView(mol, sys, now);
   return seen ? { ...seen, solid: true } : usual;
 }

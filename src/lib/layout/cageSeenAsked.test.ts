@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { layout2D } from "./engine";
+import { layout2D, layout2DWithoutForms } from "./engine";
 import { fromSmiles } from "./testdata/fromSmiles";
 import { measured } from "../../testing/timeouts";
 import { seenDrawings } from "./cageSeen";
@@ -34,6 +34,15 @@ describe("when a drawing as the solid is seen is looked for", () => {
     vi.mocked(seenDrawings).mockClear();
     layout2D(fromSmiles(smiles));
     expect(seenDrawings).not.toHaveBeenCalled();
+  }, measured(1500));
+
+  it("not for a system too large to be seen as one solid, drawn as it was", () => {
+    // (the same cage, one of its rings a naphthalene's: 24 atoms)
+    const g = fromSmiles("c1ccc2c(c1)C1c3ccccc3C2c2cc3ccccc3cc12");
+    vi.mocked(seenDrawings).mockClear();
+    const out = layout2D(g);
+    expect(seenDrawings).not.toHaveBeenCalled();
+    expect(out).toEqual(layout2DWithoutForms(g));
   }, measured(1500));
 
   it("where the first drawing is from the solid with bonds crossing, once, and only for fewer crossings than it has", () => {

@@ -300,13 +300,11 @@ const BARE_KINDS: ReadonlySet<string> = new Set(["group's bond across a ring bon
 
 /**
  * Whether a drawing of a system as its solid is seen, bare - the system and each group's first atom where the drawing set it - could
- * not be taken whatever is laid out from it: a stereocentre of the system read the other way from where its atoms are and which is
- * behind; or a
- * group's first bond across a bond of the system where no break can be seen, or across another group's; or a group's first atom on an
- * atom or on a bond, or inside a ring of the system as drawn.
+ * not be taken whatever is laid out from it: a group's first bond across a bond of the system where no break can be seen, or across
+ * another group's; or a group's first atom on an atom or on a bond, or inside a ring of the system as drawn. (The system's own faults
+ * - atoms on atoms or bonds, a crossing unclear, a centre read the other way - the search has left out already.)
  */
 export function bareFaults(mol: Molecule, atoms: readonly number[], view: CageView): boolean {
-  if (turnedConfigurations(mol, atoms, view.pos, view.depth) > 0) return true;
   const pos = new Map(view.pos);
   const depth: (number | undefined)[] = [];
   view.depth.forEach((z, a) => (depth[a] = z));

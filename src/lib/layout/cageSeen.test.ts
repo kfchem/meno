@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { layout2D, layout2DWithoutForms } from "./engine";
-import { perceive } from "./perceive";
+import { orderOf, perceive } from "./perceive";
 import { fromSmiles } from "./testdata/fromSmiles";
 import { measured } from "../../testing/timeouts";
 import { misreadCentres } from "./readBack";
 import { crossingsSeen, SEEN_LONGEST, SEEN_SHORTEST, seenDrawings, systemCrossings } from "./cageSeen";
-import { bondsWithin, solidOf } from "./cage";
-import { bareFaults } from "./cageForms";
+import { bondsWithin, keepsConfigurations, solidOf } from "./cage";
+import { bareFaults, seenFormsView } from "./cageForms";
 
 const LINES = [15, 60, 90, 120, 165];
 // (three benzene rings on a bicyclo[2.2.2]octane; a three-ring across a norbornane; a cage of four-, five- and six-rings with its groups)
@@ -76,6 +76,40 @@ describe("a solid seen from a side, its bonds on the chair's lines", () => {
     }
   }, measured(1500));
 
+  it.each([PADDLE, THREE_ON_CAGE, KETAL_CAGE, ...KEPT])("offers no drawing with a fault, every one with the fewest crossings: %s", (smiles) => {
+    const { mol, sys } = systemOf(smiles);
+    const solid = solidOf(mol, sys);
+    const X = sys.atoms.map((a) => solid.get(a)!);
+    const found = seenDrawings(mol, sys, sys.atoms, X, LINES, 1000);
+    expect(found.length).toBeGreaterThan(0);
+    const bonds = bondsWithin(mol, new Map(sys.atoms.map((a, i) => [a, i])));
+    const bonded = new Set(bonds.flatMap(([a, b]) => [`${a},${b}`, `${b},${a}`]));
+    const single = bonds.map(([a, b]) => orderOf(mol, sys.atoms[a], sys.atoms[b]) === 1);
+    for (const d of found) {
+      const scale = Math.hypot(...d.sx);
+      const depth = X.map((p) => (p[0] * d.toViewer[0] + p[1] * d.toViewer[1] + p[2] * d.toViewer[2]) * scale);
+      // (every crossing between single bonds, one clearly behind the other; as many as every other drawing offered)
+      expect(crossingsSeen(d.pts, bonds, depth, single)).toEqual({ crossings: found[0].crossings, unclear: 0 });
+      expect(d.crossings).toBe(found[0].crossings);
+      // (no atom on an atom, none on a bond, no two bonds of an atom one way)
+      d.pts.forEach((p, i) => {
+        d.pts.forEach((q, j) => {
+          if (i < j && !bonded.has(`${i},${j}`)) expect(Math.hypot(p.x - q.x, p.y - q.y)).toBeGreaterThan(0.45 - 1e-6);
+        });
+        for (const [a, b] of bonds) {
+          if (a === i || b === i) continue;
+          const v = { x: d.pts[b].x - d.pts[a].x, y: d.pts[b].y - d.pts[a].y };
+          const t = Math.max(0, Math.min(1, ((p.x - d.pts[a].x) * v.x + (p.y - d.pts[a].y) * v.y) / (v.x * v.x + v.y * v.y)));
+          expect(Math.hypot(p.x - d.pts[a].x - t * v.x, p.y - d.pts[a].y - t * v.y)).toBeGreaterThan(0.2 - 1e-6);
+        }
+        const ways = bonds.flatMap(([a, b]) => (a === i ? [b] : b === i ? [a] : [])).map((j) => Math.atan2(d.pts[j].y - p.y, d.pts[j].x - p.x));
+        ways.forEach((w, k) => ways.slice(k + 1).forEach((u) => expect(Math.abs(Math.atan2(Math.sin(w - u), Math.cos(w - u)))).toBeGreaterThan(1e-6)));
+      });
+      // (every centre read as typed from where its atoms are and which is behind)
+      expect(keepsConfigurations(mol, sys.atoms, new Map(sys.atoms.map((a, i) => [a, d.pts[i]])), new Map(sys.atoms.map((a, i) => [a, depth[i]])))).toBe(true);
+    }
+  }, measured(1500));
+
   it("draws the three benzene rings round their cage with one crossing where there were three, every bond one length", () => {
     expect(drawnCrossings(PADDLE, layout2DWithoutForms).crossings).toBe(3);
     expect(drawnCrossings(PADDLE).crossings).toBe(1);
@@ -108,6 +142,13 @@ describe("a solid seen from a side, its bonds on the chair's lines", () => {
     expect(seenDrawings(mol, sys, sys.atoms, X, LINES, 4, 1)).toEqual([]);
     expect(seenDrawings(mol, sys, sys.atoms, X, LINES, 4, 2).every((d) => d.crossings === 1)).toBe(true);
   });
+
+  it.each([KEPT[1], KEPT[3], KEPT[4]])("offers nothing where every drawing found begins a group inside a ring, on a bond or across one: %s", (smiles) => {
+    const { mol, sys } = systemOf(smiles);
+    const solid = solidOf(mol, sys);
+    expect(seenDrawings(mol, sys, sys.atoms, sys.atoms.map((a) => solid.get(a)!), LINES, 4, 1).length).toBeGreaterThan(0);
+    expect(seenFormsView(mol, sys, 1)).toBeNull();
+  }, measured(1500));
 
   it("refuses, bare, a drawing with a group begun inside a ring or across a bond", () => {
     // (a six-ring as drawn, a group's first atom outside it; then inside it; then outside, its bond across the ring)
