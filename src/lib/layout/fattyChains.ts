@@ -37,7 +37,7 @@ export function fattyLinksIn(mol: Molecule, piece: readonly number[], flips: rea
  * tried together - each set of them flipped at once - and the one `measure` reads best kept, the chains taken in turn; the drawing
  * as it was (`score`, as `measure` reads it) where none is better. The search's first pass sets a drawing right one flip at a time,
  * keeping a flip only where it helps on its own: a chain laid toward the rest can need two or three of its links turned together
- * before it reads better (bryostatin 1's octadienoyl on its ring).
+ * before it reads better (the chain on a macrolide's ring O, docs/LAYOUT-2D.md).
  */
 export function fattyChainsTurned(mol: Molecule, pos: Grown, score: number, links: readonly FattyLink[], sides: Map<string, number>, measure: (pos: Grown) => number): { pos: Grown; score: number } {
   let best = { pos, score };
