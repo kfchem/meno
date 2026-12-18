@@ -36,9 +36,16 @@ export const LABEL_CLEARANCE = (OPTIONS.labelMarginPx ?? OPTIONS.fontPx * 0.16) 
 /**
  * Each place where a label lands, by atom (`id`, each atom's name; unset, its place): `a/b-c`, a glyph of atom a's label on the
  * bond b-c; `a~b`, a glyph of atom a's label on one of atom b's. A glyph lands on a bond within `within` of its line (past its
- * half width) or wedge: `LANDS_WITHIN`, touching; `LABEL_CLEARANCE`, through the room the page keeps round a label.
+ * half width) or wedge: `LANDS_WITHIN`, touching; `LABEL_CLEARANCE`, through the room the page keeps round a label. Of the labels
+ * of the atoms `of` only, where given - every atom still drawn as it is - and only where they land on a bond.
  */
-export function labelsLanding(atoms: readonly ReadAtom[], bonds: readonly ReadBond[], id: (i: number) => string = String, within = LANDS_WITHIN): Set<string> {
+export function labelsLanding(
+  atoms: readonly ReadAtom[],
+  bonds: readonly ReadBond[],
+  id: (i: number) => string = String,
+  within = LANDS_WITHIN,
+  of?: ReadonlySet<number>,
+): Set<string> {
   const out = new Set<string>();
   const L = NOMINAL_BOND_LENGTH;
   const sums = atoms.map(() => 0);
@@ -100,6 +107,7 @@ export function labelsLanding(atoms: readonly ReadAtom[], bonds: readonly ReadBo
   const apart = (p: ReturnType<typeof boxOf>, q: ReturnType<typeof boxOf>, by: number) => p.x0 - q.x1 > by || q.x0 - p.x1 > by || p.y0 - q.y1 > by || q.y0 - p.y1 > by;
   const boxes = new Map([...glyphs].map(([a, hs]) => [a, hs.map(boxOf)]));
   for (const [a, hulls] of glyphs) {
+    if (of && !of.has(a)) continue;
     const own = boxes.get(a)!;
     for (const s of shapes) {
       const { a: p, b: q } = bonds[s.bond];
@@ -111,6 +119,7 @@ export function labelsLanding(atoms: readonly ReadAtom[], bonds: readonly ReadBo
       if (hulls.some((h, i) => !apart(own[i], sb, by) && shapesApart(h, s.points) < by)) out.add(key);
     }
     for (const [b, others] of glyphs) {
+      if (of) break;
       if (b <= a) continue;
       const theirs = boxes.get(b)!;
       if (hulls.some((h, i) => others.some((o, j) => !apart(own[i], theirs[j], LANDS_WITHIN) && shapesApart(h, o) < LANDS_WITHIN))) out.add([id(a), id(b)].sort().join("~"));
@@ -122,7 +131,7 @@ export function labelsLanding(atoms: readonly ReadAtom[], bonds: readonly ReadBo
 /**
  * The same (`labelsLanding`) of a drawing laid out: `atoms` and `bonds` as given, each atom at `at`, each H drawn on a centre
  * (`stereo.hydrogens`) an atom of its own, named `H` and its centre's name, each wedge on its bond (`to` -1: its centre's drawn H),
- * and each label on an upright bond read as `reads` puts it.
+ * and each label on an upright bond read as `reads` puts it; of the labels of the atoms `of` only, on bonds, where given.
  */
 export function landingOf(
   atoms: readonly { el: string; hs?: number; charge?: number; labelSide?: LabelSide }[],
@@ -131,6 +140,7 @@ export function landingOf(
   stereo: { wedges: readonly { from: number; to: number; stereo: "up" | "down" }[]; hydrogens: readonly { on: number; at: Point }[] },
   reads?: readonly ("left" | "right" | undefined)[],
   within = LANDS_WITHIN,
+  of?: ReadonlySet<number>,
 ): Set<string> {
   const n = atoms.length;
   const read: ReadAtom[] = atoms.map((a, i) => ({
@@ -154,7 +164,7 @@ export function landingOf(
     const k = drawnBonds.findIndex((b) => (b.a === w.from && b.b === to) || (b.b === w.from && b.a === to));
     if (k >= 0) drawnBonds[k] = { ...drawnBonds[k], stereo: w.stereo, narrow: w.from };
   }
-  return labelsLanding(read, drawnBonds, (i) => (i < n ? String(i) : `H${stereo.hydrogens[i - n].on}`), within);
+  return labelsLanding(read, drawnBonds, (i) => (i < n ? String(i) : `H${stereo.hydrogens[i - n].on}`), within, of);
 }
 
 /**

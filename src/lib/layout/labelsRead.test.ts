@@ -55,6 +55,25 @@ describe("where a drawing's labels land", () => {
     expect(crossed(1.3)).toEqual([]);
   });
 
+  it("reads only the labels of the atoms asked for, and only on bonds, every atom still drawn as it is", () => {
+    const { atoms, bonds } = amine(0.9);
+    expect([...labelsLanding(atoms, bonds, String, LANDS_WITHIN, new Set([0]))]).toEqual(["0/2-3"]);
+    expect([...labelsLanding(atoms, bonds, String, LANDS_WITHIN, new Set([2, 3]))]).toEqual([]);
+    // (two labels written into each other: not read where only some labels are asked for)
+    const facing: ReadAtom[] = [
+      { x: 0, y: 0, el: "O", hs: 1 },
+      { x: -1, y: 0, el: "C", hs: 3 },
+      { x: 1.2, y: 0, el: "O", hs: 1 },
+      { x: 2.2, y: 0, el: "C", hs: 3 },
+    ];
+    const apart: ReadBond[] = [
+      { a: 0, b: 1, order: 1 },
+      { a: 2, b: 3, order: 1 },
+    ];
+    expect([...labelsLanding(facing, apart)]).toEqual(["0~2"]);
+    expect([...labelsLanding(facing, apart, String, LANDS_WITHIN, new Set([0, 2]))]).toEqual([]);
+  });
+
   it("takes no bond of a label's own atom for one it lands on: the drawing trims it to the label", () => {
     expect([...labelsLanding([{ x: 0, y: 0, el: "O", hs: 1 }, { x: 1, y: 0, el: "C", hs: 3 }], [{ a: 0, b: 1, order: 1 }])]).toEqual([]);
   });

@@ -1816,9 +1816,10 @@ otherwise, and vinblastine ended with a 10-degree trigonal bend it never
 had. The H is never moved under the symbol to make room, and no move that
 crosses bonds is taken, nor one that runs a bond through a label it
 moves, with the room the page keeps round a label (`labelsCrossed`),
-where none ran through that label before - read without the wedges and
-the H's drawn on centres, whose placing would cost every move tried
-more than the reading (`engine.ts` `carriedThrough`): bryostatin
+where none ran through that label before - every atom drawn as it is,
+only the labels the move carries read, and without the wedges and the
+H's drawn on centres, whose placing would cost every move tried more
+than the reading (`engine.ts` `carriedThrough`): bryostatin
 1's hemiketal OH, in the pocket its macrocycle leaves between the two
 pyrans joined by their CH2, was shortened and turned into that CH2's
 bond.

@@ -5524,9 +5524,9 @@ function landingIn(mol: Molecule, piece: readonly number[], solid: readonly bool
 
 /**
  * Where a bond runs through an atom's label in a piece at `pos`, with the room the page keeps round a label (`LABEL_CLEARANCE`, as
- * `labelsCrossed`): `a/b-c`, by the atoms' places in the piece; of the atoms `carried` only, where given, every other atom's label
- * left out. Read as `readings` puts each label, and without the wedges and H's drawn on centres, which placing would cost a move
- * tried far more than the reading: what it guards is a move's own label (`roomForHydrogens`).
+ * `labelsCrossed`): `a/b-c`, by the atoms' places in the piece; of the labels of the atoms `carried` only, where given, every atom
+ * still drawn as it is. Read as `readings` puts each label, and without the wedges and H's drawn on centres, which placing would cost
+ * a move tried far more than the reading: what it guards is a move's own label (`roomForHydrogens`).
  */
 function carriedThrough(mol: Molecule, piece: readonly number[], readings: (pos: Grown) => readonly ("left" | "right" | undefined)[]): (pos: Grown, carried?: ReadonlySet<number>) => ReadonlySet<string> {
   const index = new Map(piece.map((a, i) => [a, i]));
@@ -5535,11 +5535,8 @@ function carriedThrough(mol: Molecule, piece: readonly number[], readings: (pos:
     return index.has(a) && index.has(b) ? [{ a: index.get(a)!, b: index.get(b)!, order: mol.bonds[i].order }] : [];
   });
   const atoms = piece.map((a) => ({ el: mol.el[a], hs: mol.hs[a], charge: mol.charge[a], labelSide: mol.input.atoms[a]?.labelSide }));
-  // (an atom left out drawn as a bare carbon, which has no label)
-  const bare = { el: "C", hs: 0 };
   return (pos, carried) => {
-    const these = carried ? atoms.map((a, i) => (carried.has(i) ? a : bare)) : atoms;
-    const landed = landingOf(these, bonds, (i) => pos.get(piece[i])!, { wedges: [], hydrogens: [] }, readings(pos), LABEL_CLEARANCE);
+    const landed = landingOf(atoms, bonds, (i) => pos.get(piece[i])!, { wedges: [], hydrogens: [] }, readings(pos), LABEL_CLEARANCE, carried);
     return new Set([...landed].filter((k) => k.includes("/")));
   };
 }
