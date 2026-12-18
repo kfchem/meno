@@ -244,6 +244,18 @@ describe("a structure placed is drawn as the Clean-up key draws it", () => {
       expect(same(again), `${name} again: ${JSON.stringify(again)}`).toBe(true);
     }
   }, 300000);
+
+  // (measured: 2 s on a quiet Mac)
+  it("fatty acids and lipids, their chains level or folded as ruled: placed, the key gives the drawing placed; turned end for end, the key gives it back", async () => {
+    const more: Record<string, string> = { "Stearic acid": "CCCCCCCCCCCCCCCCCC(=O)O" };
+    for (const name of ["Oleic acid", "Arachidonic acid", "Leukotriene B4", "Prostaglandin E2", "Triolein", "POPC", ...Object.keys(more)]) {
+      const P = await placed(more[name] ?? smilesOf(name));
+      const after = apart(P, await keyed(P));
+      expect(same(after), `${name}: ${JSON.stringify(after)}`).toBe(true);
+      const back = apart(P, await keyed(turned(P, Math.PI)));
+      expect(same(back), `${name} turned: ${JSON.stringify(back)}`).toBe(true);
+    }
+  }, 240000);
 });
 
 describe("what the key keeps of a chemist's own drawing", () => {
