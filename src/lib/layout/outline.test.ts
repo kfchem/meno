@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bondAngles, closeAtFive, closeAtFour, latticeOutlines, oddOutlines, rotationOrder, symmetricOutlines, type Outline, type OutlineCosts, type OutlineTerms } from "./outline";
+import { bondAngles, closeAtFive, closeAtFour, latticeOutlines, oddOutlines, openedAtFour, rotationOrder, symmetricOutlines, type Outline, type OutlineCosts, type OutlineTerms } from "./outline";
 import { dist } from "./geometry";
 import { measured } from "../../testing/timeouts";
 import { evenedOutline, turnsOutline } from "./outline";
@@ -193,5 +193,86 @@ describe("a ring evened round its units", () => {
     expect(closedApart({ pts: trefoil } as Outline)).toBe(true);
     bondAngles(trefoil).forEach((a) => expect(a).toBeCloseTo(120, 6));
     expect(turnsOutline(Array.from({ length: 12 }, () => true))).toBeNull();
+  });
+});
+
+describe("an outline that touches itself at one place", () => {
+  // twenty atoms on the lattice, thirteen corners pointing out and seven in (3, 6, 9, 11, 16, 17, 19): atoms 11 and 16 a bond apart.
+  // Held, as a macrocycle holds the rings it runs through by three atoms: 18-19-0, 2-3-4 and 8-9-10
+  const convex = [...Array(20).keys()].map((i) => ![3, 6, 9, 11, 16, 17, 19].includes(i));
+  const held = new Set([18, 19, 0, 2, 3, 4, 8, 9, 10]);
+  // (walked on the lattice: one bond on, then a turn at the next atom, to the right where it points out - `turnsOutline` keeps no walk
+  // that touches itself)
+  const walk = () => {
+    const pts: { x: number; y: number }[] = [];
+    let [x, y, t] = [0, 0, 0];
+    for (let i = 0; i < convex.length; i++) {
+      pts.push({ x, y });
+      [x, y] = [x + Math.cos(t), y + Math.sin(t)];
+      t += ((convex[(i + 1) % convex.length] ? -1 : 1) * Math.PI) / 3;
+    }
+    return pts;
+  };
+  const turned = (pts: readonly { x: number; y: number }[]) => {
+    const n = pts.length;
+    let area = 0;
+    for (let i = 0; i < n; i++) area += pts[i].x * pts[(i + 1) % n].y - pts[(i + 1) % n].x * pts[i].y;
+    return pts.map((q, i) => {
+      const [p, r] = [pts[(i + n - 1) % n], pts[(i + 1) % n]];
+      return Math.sign((q.x - p.x) * (r.y - q.y) - (q.y - p.y) * (r.x - q.x)) === Math.sign(area);
+    });
+  };
+
+  it("is found on the lattice only where asked for", () => {
+    const pts = walk();
+    expect(dist(pts[11], pts[16])).toBeCloseTo(1, 9);
+    expect(turned(pts)).toEqual(convex);
+    expect(turnsOutline(convex)).toBeNull();
+    const costs: OutlineCosts = { atom: (i, out) => (out === convex[i] ? 0 : 50), pair: () => 0 };
+    const own = (o: Outline) => turned(o.pts).every((c, i) => c === convex[i]);
+    expect(latticeOutlines(20, costs, 1, 40).some(own)).toBe(false);
+    expect(latticeOutlines(20, costs, 1, 40, 1).some(own)).toBe(true);
+  });
+
+  it("is opened there to the gap asked, bending four atoms alone, every other angle, bond and corner as it was", () => {
+    const pts = walk();
+    const opened = openedAtFour(pts, (i) => !held.has(i), (i) => held.has(i), 1.5)!;
+    expect(opened).not.toBeNull();
+    expect(dist(opened[11], opened[16])).toBeGreaterThanOrEqual(1.5 - 1e-9);
+    const n = pts.length;
+    for (let i = 0; i < n; i++) {
+      expect(dist(opened[i], opened[(i + 1) % n])).toBeCloseTo(1, 9);
+      // (no two atoms three bonds or more apart round the ring nearer than the gap)
+      for (let j = i + 3; j < n; j++) if (n - (j - i) >= 3) expect(dist(opened[i], opened[j]), `${i} ${j}`).toBeGreaterThanOrEqual(1.5 - 1e-9);
+    }
+    const [before, after] = [bondAngles(pts), bondAngles(opened)];
+    const bent = before.flatMap((a, i) => (Math.abs(a - after[i]) > 1e-6 ? [i] : []));
+    expect(bent).toHaveLength(4);
+    expect(bent.some((i) => held.has(i))).toBe(false);
+    expect(turned(opened)).toEqual(convex);
+    // (the held atoms' bonds keep their directions: the rings they run through stay as they lay, on the lattice)
+    const direction = (o: readonly { x: number; y: number }[], i: number, j: number) => Math.atan2(o[j].y - o[i].y, o[j].x - o[i].x);
+    for (const i of held)
+      for (const j of [(i + 1) % n, (i + n - 1) % n]) expect(direction(opened, i, j), `${i} ${j}`).toBeCloseTo(direction(pts, i, j), 9);
+  });
+
+  it("never turns a run that holds an atom it is asked to keep", () => {
+    // (opened with nothing kept, then with an atom of a run that turned kept: that atom's bonds keep their directions)
+    const pts = walk();
+    const n = pts.length;
+    const direction = (o: readonly { x: number; y: number }[], i: number, j: number) => Math.atan2(o[j].y - o[i].y, o[j].x - o[i].x);
+    const turnedAt = (o: readonly { x: number; y: number }[], i: number) => [(i + 1) % n, (i + n - 1) % n].some((j) => Math.abs(direction(o, i, j) - direction(pts, i, j)) > 1e-6);
+    const free = openedAtFour(pts, (i) => !held.has(i), () => false, 1.5)!;
+    const bent = bondAngles(pts).flatMap((a, i) => (Math.abs(a - bondAngles(free)[i]) > 1e-6 ? [i] : []));
+    const kept = [...Array(n).keys()].find((i) => turnedAt(free, i) && !bent.includes(i))!;
+    expect(kept).toBeDefined();
+    const opened = openedAtFour(pts, (i) => !held.has(i), (i) => i === kept, 1.5);
+    expect(opened).not.toBeNull();
+    expect(turnedAt(opened!, kept)).toBe(false);
+  });
+
+  it("is not opened where it does not touch itself", () => {
+    const clear = latticeOutlines(20, free, 1, 1)[0];
+    expect(openedAtFour(clear.pts, () => true, () => false, 1.5)).toBeNull();
   });
 });

@@ -88,9 +88,15 @@ const statements: Statement[] = [
   ...lipid("Triolein", [[17, 18, 0, [[8, 9]]], [23, 24, 41, [[32, 33]]]], [[44, 45, 62, [[53, 54]]]]),
   ...lipid("POPC", [[15, 16, 0], [33, 34, 51, [[42, 43]]]]),
   chainsOnTheirLines("POPC", [[15, 16, 0], [33, 34, 51, [[42, 43]]]]),
-  // A fatty acyl on a ring's ester, laid so too. Bryostatin 1, CCC/C=C/C=C/C(=O)O[C@H]1...: its octadienoyl from 7 (=O 8) to 0, its
-  // C=C's 3=4 and 5=6 trans - no step - on the ring's carbon 10 through its O 9
-  { molecule: "Bryostatin 1", says: "its octadienoyl from 7 to 0 level, within 15 degrees, its C=O up", holds: (s) => offLevel(s.direction(7, 0)) < 15 && s.above(8, 7) },
+  // A fatty acyl on a ring's ester, laid level too. Bryostatin 1, CCC/C=C/C=C/C(=O)O[C@H]1...: its octadienoyl from 7 (=O 8) to 0, its
+  // C=C's 3=4 and 5=6 trans - no step - on the ring's carbon 10 through its O 9; it hangs below its pyran, the ring along the bottom of
+  // the big ring, as bryostatin 1 is usually drawn, so its C=O is down: with its ester O above the carbonyl carbon, a level chain
+  // leaves no room for it up
+  {
+    molecule: "Bryostatin 1",
+    says: "its octadienoyl from 7 to 0 level, within 15 degrees, its C=O down, below its ester O",
+    holds: (s) => offLevel(s.direction(7, 0)) < 15 && s.above(7, 8) && s.above(9, 7),
+  },
   chainsOnTheirLines("Bryostatin 1", [[7, 8, 0]]),
 ];
 

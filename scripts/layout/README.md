@@ -62,6 +62,11 @@ npm run layout-drawings -- --root=<the other checkout> --out=/tmp/before.json
 npm run layout-drawings -- --against=/tmp/before.json
 ```
 
+With `--check-near` each label the engine reads near the atoms a move
+carries (lib/layout/labelsRead `labelsLandingNear`) is read from the whole
+drawing as well; it prints how many were read and how many differ, and
+exits 1 if any do.
+
 `layout-timing` times the engine on each molecule: one call first, not
 timed, then five timed, and the **median of 5** kept; for each list, the
 median over its molecules, the 90th percentile and the sum, in
