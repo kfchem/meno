@@ -27,6 +27,7 @@ import type { Acyls } from "../chem/perception/acyls";
 import { ringPairsOf } from "../chem/perception/ringPairs";
 import { pairsOutOfOrder, ringRowsOf, rowsFalling, type RingRows } from "./ringRows";
 import { MACROCYCLE } from "./ringSystem";
+import { HOLDS_RINGS } from "./ringClasses";
 import * as ownMath from "../ownMath";
 
 /** The rings drawn as a sugar's ring of a geometry measured with none given, by its bonds - kept with them, as the bonds of one structure are measured many times. */
@@ -233,6 +234,13 @@ export type LayoutMetrics = {
   /** Atoms lying on a bond they are not part of (within 0.3 of a bond). */
   clashes: number;
   /**
+   * Rings of five or six drawn flat that have lost their shape (`ringMisshapen`): bent in at an atom, an angle inside more than
+   * `RING_ANGLE_LOST` degrees from the regular polygon's, or a bond shorter than `RING_BOND_LOST` of the drawing's or as much longer.
+   * Not a ring drawn in depth (a chair), nor one of a bridged system of rings under twelve, which arcs round its bridge, nor a
+   * chelate's, its angle at the metal the metal's own.
+   */
+  misshapenRings: number;
+  /**
    * How far, on average, the angles round a large ring (nine or more) are
    * from a zigzag's 120 degrees, either way - a macrocycle drawn as a round
    * polygon is far off - in degrees. Not a ring that runs mostly through
@@ -357,6 +365,7 @@ export const SCORE_WEIGHTS = {
   crossings: 5,
   wrongDoubles: 50,
   clashes: 3,
+  misshapenRings: 10,
   crowdedLabels: 5,
   ringWedges: 2,
   bondSpread: 50,
@@ -490,6 +499,36 @@ function bestFitting(t: { own: readonly number[][]; alike: readonly number[][] }
 
 /** How near a bond, in bond lengths, a label may lie before it is on it (a clash): a bare vertex, 0.3. */
 export const LABEL_ON_BOND = 0.4;
+
+/**
+ * How far, in degrees, an angle inside a ring of five or six may lie from its regular polygon's (108, 120) before the ring has lost
+ * its shape: half the lattice's step of 60. A pentagon set on a lattice corner is 12 off, rings eased among rings fused round them
+ * about 20; a ring bent in at an atom, 60 or more.
+ */
+export const RING_ANGLE_LOST = 30;
+/** How short a ring bond may be against the drawing's bond, or as much longer (its inverse), before its ring has lost its shape. */
+export const RING_BOND_LOST = 0.75;
+
+/** Whether a ring of five or six as drawn has lost its shape: an angle inside it `RING_ANGLE_LOST` off, or a bond `RING_BOND_LOST` off. */
+export function ringMisshapen(xs: readonly number[], ys: readonly number[], ring: readonly number[], bond: number): boolean {
+  const k = ring.length;
+  const ideal = 180 - 360 / k;
+  let area = 0;
+  for (let i = 0; i < k; i++) area += xs[ring[i]] * ys[ring[(i + 1) % k]] - xs[ring[(i + 1) % k]] * ys[ring[i]];
+  for (let i = 0; i < k; i++) {
+    const [p, a, q] = [ring[(i - 1 + k) % k], ring[i], ring[(i + 1) % k]];
+    const [ux, uy, vx, vy] = [xs[p] - xs[a], ys[p] - ys[a], xs[q] - xs[a], ys[q] - ys[a]];
+    const angle = (Math.abs(ownMath.atan2(ux * vy - uy * vx, ux * vx + uy * vy)) * 180) / Math.PI;
+    // (the angle inside the ring: past 180 where the ring turns the other way at this atom)
+    const turn = (xs[a] - xs[p]) * (ys[q] - ys[a]) - (ys[a] - ys[p]) * (xs[q] - xs[a]);
+    const inside = Math.sign(turn) === Math.sign(area) ? angle : 360 - angle;
+    // (more than that by a little: an angle just 30 off, half a lattice step, read alike whatever its last bit)
+    if (Math.abs(inside - ideal) > RING_ANGLE_LOST + 1e-6) return true;
+    const length = ownMath.hypot(xs[q] - xs[a], ys[q] - ys[a]) / bond;
+    if (length < RING_BOND_LOST || length > 1 / RING_BOND_LOST) return true;
+  }
+  return false;
+}
 
 /** How far a ring is from a regular polygon of its size, in bond lengths. */
 export function ringIrregularity(
@@ -864,6 +903,12 @@ type Structure = {
   /** The rings of eight or fewer drawn flat. */
   small: number[][];
   /**
+   * Those of five and six whose shape is read (`misshapenRings`): not one of a bridged system of rings under twelve - two of them
+   * sharing three atoms or more, among rings fused to each other - which arcs round its bridge by what it is, nor a chelate's, its
+   * angle at the metal the metal's own.
+   */
+  shapedRings: number[][];
+  /**
    * Each bridged system drawn flat with more than one smallest set of
    * rings: its rings among `small`, and every cycle as small as one of
    * them (`ringsAlike`) - its shapes read from the set that fits best.
@@ -1073,6 +1118,22 @@ function readStructure(g: Geometry): Structure {
   const polygon = (r: number[]) => r.length <= 8 || regular.has(r);
   const small = rings.filter((r) => polygon(r) && !inDepth(r));
   const inSmall = new Set(rings.filter(polygon).flat());
+  // (a ring of five or six whose shape is read: not one of a bridged system of rings under twelve - a macrocycle of twelve or more
+  // holds the rings it runs through to their shape, ringClasses `cornersHeld` - nor a chelate's, whose angle at the metal is the
+  // metal's own, section 7)
+  const under = rings.filter((r) => r.length < HOLDS_RINGS);
+  const joined = under.map((_, i) => i);
+  const joinedTo = (i: number): number => (joined[i] === i ? i : (joined[i] = joinedTo(joined[i])));
+  const bridging: number[] = [];
+  under.forEach((r, i) =>
+    under.forEach((q, j) => {
+      if (j <= i || q.filter((v) => r.includes(v)).length < 2) return;
+      joined[joinedTo(j)] = joinedTo(i);
+      if (sharesThreeAtoms(q, r)) bridging.push(i);
+    }),
+  );
+  const arcs = new Set(bridging.map(joinedTo));
+  const shapedRings = small.filter((r) => (r.length === 5 || r.length === 6) && !arcs.has(joinedTo(under.indexOf(r))) && !r.some((a) => isMetal(g.elements?.[a] ?? "")));
   // (not one that runs through other rings - a porphyrin's, a
   // cyclodextrin's: that is a ring of rings, set round a circle)
   const threaded = (r: number[]) =>
@@ -1261,6 +1322,7 @@ function readStructure(g: Geometry): Structure {
     neighbours,
     orderOf,
     small,
+    shapedRings,
     tiedSets,
     inSmall,
     macrocycles,
@@ -1367,6 +1429,7 @@ export function layoutMetrics(given: Geometry): LayoutMetrics {
     neighbours,
     orderOf,
     small,
+    shapedRings,
     tiedSets,
     inSmall,
     macrocycles,
@@ -1484,6 +1547,7 @@ export function layoutMetrics(given: Geometry): LayoutMetrics {
   const ringError = shaped.length
     ? shaped.reduce((s, r) => s + ringIrregularity(x, y, r, L), 0) / shaped.length
     : 0;
+  const misshapenRings = shapedRings.filter((r) => ringMisshapen(x, y, r, L)).length;
 
   // round a macrocycle: each atom that is in no smaller ring, its angle
   // inside the ring against 120° or 240°, whichever is nearer
@@ -2665,6 +2729,7 @@ export function layoutMetrics(given: Geometry): LayoutMetrics {
     crossings,
     wrongDoubles,
     clashes,
+    misshapenRings,
     macroAngleError,
     ringWedges,
     crowdedLabels,

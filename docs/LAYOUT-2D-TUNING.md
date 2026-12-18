@@ -81,8 +81,8 @@ engine to reach it (a frame, a flip, a fit, a nudge).
 `layoutMetrics` returns each measure; `SCORE_WEIGHTS` turns them into one
 score, lower better. In order of weight:
 
-- **faults**: wrong cis/trans (50), overlaps (10), crossings and crowded
-  labels (5), atoms on bonds (3);
+- **faults**: wrong cis/trans (50), overlaps and rings of five or six out
+  of shape (10), crossings and crowded labels (5), atoms on bonds (3);
 - **reading**: reading order (3 per breach), which face is shown (3),
   ring order (2);
 - **shape and lattice**: bond lengths, rings, angles, tilt, askew, chains
@@ -106,8 +106,26 @@ where that adds no fault, so a change to it never trades a fault for an
 angle. A label's H in the way (`hydrogensInTheWay`) is counted as a
 fault of the finished drawing too: `layout-compare` also fails a change
 that leaves any molecule with more faults than before - atoms on atoms,
-crossings, atoms on bonds and labels' H's in the way, all counted
-together.
+crossings, atoms on bonds, labels' H's in the way and rings out of shape,
+all counted together.
+
+A ring of five or six drawn flat is out of shape (`misshapenRings`,
+`ringMisshapen`) where an angle inside it lies more than 30 degrees from
+its regular polygon's (108, 120) or a bond of it is under 0.75 of the
+drawing's bond or over 4/3 of it. Thirty is half the lattice's step of
+60: a pentagon set on a lattice corner is 12 off and a ring eased among
+the rings fused round it about 20, while a ring bent in at an atom - an
+O drawn inside its own ring, its angle inside 240 - is 120 off, and one
+squeezed between other bonds 60 or more. A quarter of a bond either way
+leaves room for a bond stretched to close a ring and catches one crushed
+to a fifth. Rings drawn in another form by what they are in the
+structure are not read: one drawn in depth (a chair), and one of a
+bridged system of rings under twelve - two of them sharing three atoms
+or more among rings fused to each other - which arcs round its bridge;
+and a chelate's, whose angle at the metal is the metal's own (90
+degrees at a square-planar one).
+It is weighed at 10, as an overlap is: a ring out of shape hides how
+the atoms are joined as surely.
 
 Four options set a draft apart from the final score:
 

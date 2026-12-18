@@ -128,6 +128,7 @@ const partNames: Record<keyof ReturnType<typeof scoreParts>, string> = {
   crossings: "crossings",
   wrongDoubles: "wrong cis/trans",
   clashes: "clashes",
+  misshapenRings: "rings out of shape",
   crowdedLabels: "crowded labels",
   ringWedges: "wedges on rings",
   bondSpread: "bond lengths",
@@ -161,7 +162,7 @@ const fmt = (m: LayoutMetrics) => {
     .map(([k, v]) => `${partNames[k as keyof typeof partNames]} ${v.toFixed(1)}`);
   return [
     `<b>score ${m.score.toFixed(1)}</b>${parts.length ? ` = ${parts.join(" + ")}` : ""}`,
-    `overlaps ${m.overlaps} · crossings ${m.crossings} · clashes ${m.clashes} · crowded labels ${m.crowdedLabels} · wrong cis/trans ${m.wrongDoubles}`,
+    `overlaps ${m.overlaps} · crossings ${m.crossings} · clashes ${m.clashes} · rings out of shape ${m.misshapenRings} · crowded labels ${m.crowdedLabels} · wrong cis/trans ${m.wrongDoubles}`,
     `bonds ±${(m.bondSpread * 100).toFixed(1)}% · angles ${m.angleError.toFixed(1)}° · rings ${m.ringError.toFixed(3)} · macrocycle ${m.macroAngleError.toFixed(1)}°`,
     `tilt ${m.tilt.toFixed(1)}° · askew ${m.gridError.toFixed(1)}° · substituents ${m.substituentError.toFixed(1)}° · wedges on rings ${m.ringWedges}`,
     `chains folded ${m.chainFold.toFixed(2)}, splayed ${m.chainSplay.toFixed(0)}°, off level ${m.chainTilt.toFixed(0)}° · long axis ${m.axisTilt.toFixed(0)}°`,

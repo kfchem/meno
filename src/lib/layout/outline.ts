@@ -774,6 +774,91 @@ export function closeAtFive(pts: readonly Point[], a: number, b: number, h3: num
   return out;
 }
 
+/** How many pairs of gaps an even ring is opened at (`outlinesOpenedTwice`), the cheapest first. */
+const PAIRS_TRIED = 6;
+
+/**
+ * Outlines of an even ring whose held turns no lattice ring of its size keeps (a macrocycle holding the rings it runs through to their
+ * shape: ringClasses `heldOutlines`): a lattice ring of n + 2 with a free atom put in at each of two gaps apart, those two taken out,
+ * and each gap closed as an odd ring's one gap is (`closeAtFour`) - bending at its two atoms and at two more anywhere round, the runs
+ * between those bends kept as they lay. An atom `hingeCost` gives Infinity never bends: an atom whose turn is held
+ * keeps its angle. The cheapest few pairs of gaps, each on the few cheapest lattice rings; each gap closed at the bends that keep
+ * their angles nearest 120 degrees, within 108 to 135 where they can; the rings reread as `rerank` does.
+ */
+export function outlinesOpenedTwice(n: number, costs: OutlineCosts, hingeCost: (i: number) => number, terms: OutlineTerms, count: number): Outline[] {
+  const m = n + 2;
+  const gapCost = (i: number) => hingeCost(i) + hingeCost((i + 1) % n);
+  // (a gap across a bond whose two turns are free)
+  const free = (i: number) => [false, true].every((h) => [false, true].every((x) => costs.pair(i, h, x) < 1000));
+  const gaps = Array.from({ length: n }, (_, i) => i)
+    .filter((i) => gapCost(i) < Infinity && free(i))
+    .sort((p, q) => gapCost(p) - gapCost(q) || p - q);
+  const apart = (p: number, q: number) => Math.min((p - q + n) % n, (q - p + n) % n);
+  const pairs: [number, number][] = [];
+  for (let i = 0; i < gaps.length; i++) for (let j = i + 1; j < gaps.length; j++) if (apart(gaps[i], gaps[j]) >= 4) pairs.push([Math.min(gaps[i], gaps[j]), Math.max(gaps[i], gaps[j])]);
+  pairs.sort((p, q) => gapCost(p[0]) + gapCost(p[1]) - gapCost(q[0]) - gapCost(q[1]) || p[0] - q[0] || p[1] - q[1]);
+  // (a gap closed at the two further bends, anywhere round, that keep the angles best: what each bend costs as a hinge, how far it
+  // bends from 120 degrees and how far outside 108 to 135)
+  const bendCost = (pts: readonly Point[], bent: Iterable<number>) => {
+    const angles = bondAngles(pts);
+    let c = 0;
+    for (const h of bent) c += hingeCost(h) + 0.3 * ownMath.sq((angles[h] - 120) / 10) + OUTSIDE * Math.max(0, HINGE_LEAST - angles[h], angles[h] - HINGE_MOST);
+    return c;
+  };
+  const closeGap = (pts: Point[], a: number, before: ReadonlySet<number>): { pts: Point[]; bent: Set<number>; cost: number } | null => {
+    const b = (a + 1) % n;
+    const may: number[] = [];
+    for (let j = (b + 1) % n; j !== a; j = (j + 1) % n) if (hingeCost(j) < Infinity) may.push(j);
+    let best: { pts: Point[]; bent: Set<number>; cost: number } | null = null;
+    for (let i = 0; i < may.length; i++) {
+      for (let j = i + 1; j < may.length; j++) {
+        const closed = closeAtFour(pts, a, b, may[i], may[j]);
+        if (!closed) continue;
+        const bent = new Set([...before, a, b, may[i], may[j]]);
+        const cost = bendCost(closed, bent);
+        if (!best || cost < best.cost - 1e-9) best = { pts: closed, bent, cost };
+      }
+    }
+    return best;
+  };
+  const closures: Outline[] = [];
+  for (const [g1, g2] of pairs.slice(0, PAIRS_TRIED)) {
+    // the ring two larger: atoms 0..g1, a free one, g1+1..g2, a free one, g2+1..n-1
+    const orig = (j: number) => (j <= g1 ? j : j === g1 + 1 ? -1 : j <= g2 + 1 ? j - 1 : j === g2 + 2 ? -1 : j - 2);
+    const big: OutlineCosts = {
+      atom: (j, c) => (orig(j) < 0 ? 0 : costs.atom(orig(j), c)),
+      pair: (j, p, q) => {
+        const x = orig(j);
+        const y = orig((j + 1) % m);
+        return x < 0 || y < 0 ? 0 : costs.pair(x, p, q);
+      },
+    };
+    const classes = [...terms.classes.slice(0, g1 + 1), -1, ...terms.classes.slice(g1 + 1, g2 + 1), -1, ...terms.classes.slice(g2 + 1)];
+    const lattice = scored(latticeOutlines(m, big, terms.area, 12), { ...terms, classes })
+      .slice(0, 4)
+      .map(({ o }) => o);
+    for (const o of lattice) {
+      const pts = o.pts.filter((_, j) => orig(j) >= 0);
+      const first = closeGap(pts, g1, new Set());
+      const second = first && closeGap(first.pts, g2, first.bent);
+      if (!first || !second) continue;
+      const { pts: squared, onGrid } = squaredToGrid(second.pts, terms.level ?? []);
+      const turned = cornersPointingOut(squared);
+      const pointed = turned.reduce((c, x, i) => c + costs.atom(i, x) + costs.pair(i, x, turned[(i + 1) % n]), 0);
+      closures.push({ pts: squared, convex: turned, cost: pointed + second.cost + OFF_GRID * onGrid.filter((x) => !x).length });
+    }
+  }
+  return rerank(closures, terms, count);
+}
+
+/** Each atom of a closed ring's outline, whether it is a corner pointing out of the ring. */
+function cornersPointingOut(pts: readonly Point[]): boolean[] {
+  const n = pts.length;
+  let area = 0;
+  for (let i = 0; i < n; i++) area += cross(pts[i], pts[(i + 1) % n]);
+  return pts.map((q, i) => Math.sign(cross(sub(q, pts[(i - 1 + n) % n]), sub(pts[(i + 1) % n], q))) === Math.sign(area));
+}
+
 /** What a closure costs for each ring bond it leaves off the lattice, and for each degree a bend lies outside 108 to 135. */
 const OFF_GRID = 1.5;
 const OUTSIDE = 1;

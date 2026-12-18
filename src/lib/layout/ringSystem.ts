@@ -36,7 +36,7 @@ import { flatCost } from "./cage";
 import { acrossOf, acrossOutlines } from "./ringClasses";
 import { acrossStretched } from "./ringAcross";
 import { tetrapyrroleLaid } from "./tetrapyrrole";
-import { oddMacrolideOutlines, outlinesByClass } from "./ringClasses";
+import { cornersHeld, heldOutlines, lactoneTurnedIn, oddMacrolideOutlines, outlinesByClass } from "./ringClasses";
 import { insideRings } from "./bridgeInside";
 import * as ownMath from "../ownMath";
 
@@ -209,6 +209,12 @@ function shapesFor(mol: Molecule, ring: number[]): Point[][] {
  * (`outlinesByClass`); an odd macrolide in its own outlines too, after the
  * shapes, each turned to fit its lactone as the shapes are fitted
  * (`oddMacrolideOutlines`).
+ * One of twelve or more that runs through a smaller ring, or has one fused
+ * on a side, holds that ring to its shape (`cornersHeld`): where a way it
+ * is tried turns a corner of that ring the other way - bending the ring in
+ * there - only the ways that turn them all as the rings want are kept; and
+ * outlines found for it with those corners held (`heldOutlines`) join them
+ * where each of those turns its lactone's C=O into it, or none is left.
  */
 export function macrocycleVariants(mol: Molecule, ring: number[], rings: number[][]): { shape: Point[]; at: (i: number) => number }[] {
   const fixed = fixedDoubles(mol, ring);
@@ -222,8 +228,40 @@ export function macrocycleVariants(mol: Molecule, ring: number[], rings: number[
     return fits.map(({ shift, way }) => ({ shape, at: (i: number) => (((shift + way * i) % n) + n) % n }));
   });
   const lactone = macrolactone(mol, ring, rings);
-  const beside = (oddMacrolideOutlines(mol, ring, rings, fixed) ?? []).map((shape) => ({ shape: lactone ? fittedToLactone(shape, lactone) : shape, at: (i: number) => i }));
-  return [...shapes, ...beside];
+  const lying = (shape: Point[]) => ({ shape: lactone ? fittedToLactone(shape, lactone) : shape, at: (i: number) => i });
+  const beside = (oddMacrolideOutlines(mol, ring, rings, fixed) ?? []).map(lying);
+  const tried = [...shapes, ...beside];
+  // (the rings it runs through held to their shape; where no way holds them and none can be found, the ways as they are)
+  const held = cornersHeld(ring, rings);
+  const holds = ({ shape, at }: { shape: Point[]; at: (i: number) => number }) => !held || heldMisses(shape, at, held) === 0;
+  if (held && !tried.every(holds)) {
+    // (outlines found for it join where each way that holds them turns its lactone's C=O into it, its groups mostly in with it)
+    const holding = tried.filter(holds);
+    const fair = holding.some(({ shape, at }) => {
+      const out = cornersOut(shape);
+      return !lactoneTurnedIn(mol, ring, ring.map((_, i) => out[at(i)]));
+    });
+    const found = fair ? [] : (heldOutlines(mol, ring, rings, fixed, held) ?? []).map(lying);
+    if (holding.length || found.length) return [...holding, ...found];
+  }
+  return tried;
+}
+
+/**
+ * How many of the corners a macrocycle's shape must turn for the rings it runs through (`cornersHeld`) it turns the other way, its
+ * atom `i` at the shape's `at(i)`.
+ */
+function heldMisses(shape: readonly Point[], at: (i: number) => number, held: readonly (boolean | undefined)[]): number {
+  const out = cornersOut(shape);
+  return held.reduce((k: number, c, i) => k + (c !== undefined && c !== out[at(i)] ? 1 : 0), 0);
+}
+
+/** Each corner of a closed shape, whether it points out: turns the way the whole shape turns round. */
+function cornersOut(shape: readonly Point[]): boolean[] {
+  const n = shape.length;
+  let area = 0;
+  for (let i = 0; i < n; i++) area += cross(shape[i], shape[(i + 1) % n]);
+  return shape.map((p, i) => Math.sign(cross(sub(p, shape[(i - 1 + n) % n]), sub(shape[(i + 1) % n], p))) * Math.sign(area) > 0);
 }
 
 /**
@@ -1056,6 +1094,8 @@ type ChainRules = {
   before: (p: number, q: number) => number;
   /** Whether a ring is drawn as a macrocycle (`isMacrocycle`), its runs chains, or regular, as a ring of up to eight is. */
   macrocycle: (ring: readonly number[]) => boolean;
+  /** Whether an atom is a stereocentre as given: its configuration to be read from the drawing. */
+  centre: (v: number) => boolean;
 };
 
 function chainRules(mol: Molecule, sys: RingSystem): ChainRules {
@@ -1081,7 +1121,7 @@ function chainRules(mol: Molecule, sys: RingSystem): ChainRules {
       }
       return weight ? [{ at: pos.get(a)!, weight }] : [];
     });
-  return { cis: chainCis(mol), neighbours: mol.neighbours, loads, before: byStructure(mol), macrocycle: (ring) => isMacrocycle(mol, ring) };
+  return { cis: chainCis(mol), neighbours: mol.neighbours, loads, before: byStructure(mol), macrocycle: (ring) => isMacrocycle(mol, ring), centre: (v) => mol.tetra.has(v) };
 }
 
 function chainCis(mol: Molecule): ChainCis {
@@ -1121,9 +1161,16 @@ function placeRing(ring: number[], pos: Map<number, Point>, rings: number[][] = 
       j = (j + 1) % n;
     }
     // a macrocycle's run is a chain, drawn as one: a zigzag, never an arc
-    if (macro && run.length >= 3) placeChainFrom(ring[i], ring[j], run, pos, rings, rules);
+    if (macro && run.length >= 3) placeChainFrom(ring[i], ring[j], run, pos, rings, rules, heldAt(ring, rings));
     else placeRun(ring[i], ring[j], run, n, pos);
   }
+}
+
+/** The corners a macrocycle holds for the smaller rings it runs through or has fused on a side (`cornersHeld`), by atom: true out. */
+function heldAt(ring: readonly number[], rings: readonly (readonly number[])[]): Map<number, boolean> | undefined {
+  const held = cornersHeld(ring, rings);
+  if (!held) return undefined;
+  return new Map(ring.flatMap((a, i) => (held[i] === undefined ? [] : [[a, held[i]!] as const])));
 }
 
 /**
@@ -1138,20 +1185,20 @@ function placeRing(ring: number[], pos: Map<number, Point>, rings: number[][] = 
  * searched from and the better kept; searches as good go by the ends'
  * structure. The order of the ring's atoms never decides.
  */
-function placeChainFrom(p: number, q: number, run: number[], pos: Map<number, Point>, rings: number[][], rules?: ChainRules): void {
+function placeChainFrom(p: number, q: number, run: number[], pos: Map<number, Point>, rings: number[][], rules?: ChainRules, held?: ReadonlyMap<number, boolean>): void {
   const back = [...run].reverse();
   const own = (end: number, first: number) => (rules ? rules.neighbours[end].filter((v) => v !== first && !pos.has(v)).length : 0);
   const fromP = own(p, run[0]);
   const fromQ = own(q, back[0]);
   if (fromP !== fromQ) {
-    if (fromP > fromQ) placeChainRun(p, q, run, pos, rings, rules);
-    else placeChainRun(q, p, back, pos, rings, rules);
+    if (fromP > fromQ) placeChainRun(p, q, run, pos, rings, rules, held);
+    else placeChainRun(q, p, back, pos, rings, rules, held);
     return;
   }
   const there = new Map(pos);
   const other = new Map(pos);
-  const thereCost = placeChainRun(p, q, run, there, rings, rules);
-  const otherCost = placeChainRun(q, p, back, other, rings, rules);
+  const thereCost = placeChainRun(p, q, run, there, rings, rules, held);
+  const otherCost = placeChainRun(q, p, back, other, rings, rules, held);
   const first = Math.abs(thereCost - otherCost) > 1e-9 ? thereCost < otherCost : !rules || rules.before(p, q) <= 0;
   const kept = first ? there : other;
   for (const v of run) pos.set(v, kept.get(v)!);
@@ -1412,6 +1459,7 @@ function placeChainRun(
   pos: Map<number, Point>,
   rings: number[][] = [],
   rules?: ChainRules,
+  held?: ReadonlyMap<number, boolean>,
 ): number {
   const cis = rules?.cis;
   const loads = rules ? rules.loads(pos) : [];
@@ -1540,6 +1588,26 @@ function placeChainRun(
     }
     return wrong;
   };
+  // (the corners held for the smaller rings the macrocycle runs through, or has fused on a side, yet to be drawn (`cornersHeld`):
+  // each atom of the run held turns into the loop the run closes or out of it as held - a middle one in, so its ring lies outside
+  // the loop, its corner there as its polygon has it; one at an end out, so the ring has room)
+  const holdAt = ids.map((v, i) => (i > 0 && i < ids.length - 1 ? held?.get(v) : undefined));
+  const misses = (loop: Point[]) => {
+    if (holdAt.every((h) => h === undefined)) return 0;
+    let area = 0;
+    for (let i = 0; i < loop.length; i++) area += cross(loop[i], loop[(i + 1) % loop.length]);
+    return holdAt.filter((h, i) => h !== undefined && (Math.sign(cross(sub(loop[i], loop[i - 1]), sub(loop[i + 1], loop[i]))) === Math.sign(area)) !== h).length;
+  };
+  // (a stereocentre with four bonds at an end, those bonds, the run's first among them, all on one side of a line through it: no
+  // wedge on it reads, its configuration lost to the page - its bonds by structure, a long one across a cage among them; with three,
+  // its H stands in the room they leave and reads)
+  const oneSided = (end: number, at: Point, first: Point) => {
+    if (!rules?.centre(end)) return false;
+    const ways = [...rules.neighbours[end].flatMap((v) => (pos.has(v) ? [angleOf(sub(pos.get(v)!, at))] : [])), angleOf(sub(first, at))].sort((p, q) => p - q);
+    if (ways.length < 4) return false;
+    const gaps = ways.map((t, i) => (i + 1 < ways.length ? ways[i + 1] - t : ways[0] + 2 * Math.PI - t));
+    return Math.max(...gaps) > Math.PI + 1e-9;
+  };
   let best: Point[] | null = null;
   let bestCost = Infinity;
   const angle = (u: Point, v: Point, w: Point) => {
@@ -1584,6 +1652,8 @@ function placeChainRun(
       // two ends - read with the neighbours placed there - and the last
       // two, whose far neighbours are only now set
       cost += 1000 * wrongAlong([a, ...at, b]);
+      cost += 1000 * misses(loop);
+      cost += 1000 * ((oneSided(from, a, at[0]) ? 1 : 0) + (oneSided(to, b, p) ? 1 : 0));
       if (cost < bestCost) {
         bestCost = cost;
         best = at;
