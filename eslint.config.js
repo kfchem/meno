@@ -131,6 +131,7 @@ function sameEverywhere() {
       "src/ui/features/Workspace/chem/drawing.ts",
       "src/ui/features/Workspace/chem/engineLayout.ts",
       "src/ui/features/Workspace/chem/identityOf.ts",
+      "src/ui/features/Workspace/chem/wayRound.ts",
       "src/ui/features/Workspace/conversation/rewriteDraft.ts",
       "src/ui/features/Workspace/document.ts",
       "src/ui/features/Workspace/projections/haworth.ts",

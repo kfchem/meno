@@ -13,14 +13,15 @@ export const CLEAN_UP_WITH_OPTIONS = "Clean up with options";
  * itself, to the options that can change anything for what was right-clicked (`rows`, lib/chem/cleanUpOptions `rowsFor`) - each one row
  * of choices, one open at a time - and a last row, *Clean up*, that runs one Clean-up so (`run`). Opened, every option stands at its
  * first choice, the key's: nothing picked is kept once it shuts - pressed again, another row of the menu opened, or the menu closed
- * (Escape, a press elsewhere) - and picking moves nothing on the page.
+ * (Escape, a press elsewhere) - and picking moves nothing on the page. A choice said of a bond (*Way round*'s *This bond level*) is of
+ * `bond`, the bond the screen was opened on.
  */
-export default function CleanUpWithOptions({ rows, run }: { rows: readonly CleanUpRow[]; run: (options: CleanUpOptions) => void }) {
+export default function CleanUpWithOptions({ rows, bond, run }: { rows: readonly CleanUpRow[]; bond?: number; run: (options: CleanUpOptions) => void }) {
   const [open, setOpen] = useRowOpen(CLEAN_UP_WITH_OPTIONS);
   const [picks, setPicks] = useState<Picks>({});
   // (which of its options is open, by name: one at a time)
   const [row, setRow] = useState<string | null>(null);
-  const pick = (field: CleanUpField, value: string) => setPicks((p) => ({ ...p, [field]: value }));
+  const pick = (field: CleanUpField, value: unknown) => setPicks((p) => ({ ...p, [field]: value }));
   return (
     <>
       <button
@@ -44,7 +45,7 @@ export default function CleanUpWithOptions({ rows, run }: { rows: readonly Clean
       <ChoicesEasing open={open} name={CLEAN_UP_WITH_OPTIONS} intoView className="w-0 min-w-full pl-3">
         <ChoicesOpen value={{ open: row, setOpen: setRow }}>
           {rows.map((r) => (
-            <MenuChoice key={r.field} set={rowSet(r, picks, pick)} />
+            <MenuChoice key={r.field} set={rowSet(r, picks, pick, bond)} />
           ))}
         </ChoicesOpen>
         <button

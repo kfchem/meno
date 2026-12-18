@@ -1525,15 +1525,33 @@ function WorkspaceContent({
   };
   // a record of a stack of drawings right-clicked: its stack laid out as a grid, or stacked again
   const menuAtom = structureOfMenu(menu);
-  // (what the menu's Clean-up cleans up, cleaned up once as the chemist sets it - CleanUpWithOptions: offered where an option can change
-  //  anything there, worked out as the menu opens and not on each frame it is open)
+  // (the structure of the atom or bond right-clicked, where two or more atoms or bonds of it are selected and the part they make is less
+  //  than all of it: that part what *Clean up this part* cleans up - docs/EDITOR-2D.md, *A part selected is cleaned alone*)
+  const partAtMenu = useMemo(() => {
+    const at = menu && (menu.kind === "atom" || menu.kind === "bond") ? structureAt(menu.kind, menu.id) : null;
+    if (at == null) return null;
+    const { sel } = store.getState();
+    const [structure] = fragmentsHolding(model, [at], false);
+    return structure && partSelected(model, structure, sel.atoms, sel.bonds) ? at : null;
+  }, [menu, model, store, structureAt]);
+  // (what the menu's Clean-up cleans up - a part selected, by its part - cleaned up once as the chemist sets it - CleanUpWithOptions:
+  //  offered where an option can change anything there, worked out as the menu opens and not on each frame it is open; with the bond
+  //  it was opened on, or the one bond selected, what *Way round* says of a bond)
   const cleanUpWithAtMenu = useMemo(() => {
     if (!menu) return undefined;
-    const around = menu.selection === "here" ? atomsTaken(model, store.getState().sel) : structureAt(menu.kind, menu.id);
+    const { sel } = store.getState();
+    const lone = sel.bonds.size === 1 ? model.bonds.find((b) => sel.bonds.has(b.id)) : undefined;
+    const bond = menu.kind === "bond" && menu.id != null ? menu.id : menu.selection === "here" && lone && [...sel.atoms].every((a) => a === lone.a || a === lone.b) ? lone.id : undefined;
+    const named = bond != null ? { bond } : {};
+    if (partAtMenu != null) {
+      const rows = cleanUpRowsAt(model, partAtMenu, { part: true, ...named });
+      return rows.length ? { rows, ...named, run: (options: CleanUpOptions) => runCleanUp(partAtMenu, options, { part: store.getState().sel }) } : undefined;
+    }
+    const around = menu.selection === "here" ? atomsTaken(model, sel) : structureAt(menu.kind, menu.id);
     if (around == null) return undefined;
-    const rows = cleanUpRowsAt(model, around);
-    return rows.length ? { rows, run: (options: CleanUpOptions) => runCleanUp(around, options) } : undefined;
-  }, [menu, model, store, structureAt, runCleanUp]);
+    const rows = cleanUpRowsAt(model, around, named);
+    return rows.length ? { rows, ...named, run: (options: CleanUpOptions) => runCleanUp(around, options) } : undefined;
+  }, [menu, model, store, structureAt, runCleanUp, partAtMenu]);
   const menuStack = menuAtom != null ? model.atoms.find((a) => a.id === menuAtom)?.stack : undefined;
   const menuRecords =
     menuStack && recordsOf(store.getState().fullModel, menuStack.id).length > 1
@@ -3143,15 +3161,10 @@ function WorkspaceContent({
             if (!sel.atoms.size && !sel.bonds.size) return false;
             return fragmentsHolding(model, [...sel.atoms, ...model.bonds.filter((b) => sel.bonds.has(b.id)).map((b) => b.a)], false).some((f) => !!partSelected(model, f, sel.atoms, sel.bonds));
           })()}
-          onCleanUpPart={(() => {
+          onCleanUpPart={
             // (two or more atoms or bonds of the structure under the pointer selected, and the part they make less than all of it)
-            const at = menu.kind === "atom" || menu.kind === "bond" ? structureAt(menu.kind, menu.id) : null;
-            if (at == null) return undefined;
-            const { model, sel } = store.getState();
-            const [structure] = fragmentsHolding(model, [at], false);
-            if (!structure || !partSelected(model, structure, sel.atoms, sel.bonds)) return undefined;
-            return () => runCleanUp(at, CLEAN_UP_DEFAULTS, { part: store.getState().sel });
-          })()}
+            partAtMenu != null ? () => runCleanUp(partAtMenu, CLEAN_UP_DEFAULTS, { part: store.getState().sel }) : undefined
+          }
           onMake3d={() => {
             const around = menu.selection === "here" ? atomsTaken(store.getState().model, store.getState().sel) : structureAt(menu.kind, menu.id);
             if (around != null) void make3d(typeof around === "number" ? [around] : around);
