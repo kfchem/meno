@@ -60,6 +60,7 @@ import { atomClasses, byStructure, canonicalRanks } from "./ranks";
 import { canonicalRanks as canonicalOrderRanks, reordered, restored, symmetryOrbits, walkOrder } from "./canonical";
 import { greatest, least } from "../chem/lists";
 import { angularCarbons, roomAtAngular, steroidsIn, steroidsLaid } from "./steroidFrame";
+import { skeletonsIn, skeletonsLaid } from "./skeletonFrame";
 import { firstAndLaid, ringRowsIn, rowsLaid } from "./ringRows";
 import { apexFrames, nucleosidesIn, nucleosidesLaid, stackedDinucleotides } from "./nucleosideFrame";
 import { openedAt, roomWithin } from "./roomWithin";
@@ -1367,8 +1368,9 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
       return Math.abs(angleOf(sub(c, alpha)) - Math.PI / 6) < LEVEL_WITHIN && n.y < alpha.y;
     };
     const laid = lowered.some((c) => rising(c.pos)) ? lowered.filter((c) => rising(c.pos)) : lowered;
-    // (so too a nucleoside's furanose: its ring O at the apex, C-1' and its base to the right, C-5' up and left - `nucleosidesLaid`)
-    const tried = nucleosidesLaid(mol, nucleosidesHere, steroidsLaid(steroidsHere, laid));
+    // (so too a nucleoside's furanose: its ring O at the apex, C-1' and its base to the right, C-5' up and left - `nucleosidesLaid`; and a
+    // bridged or compact polycycle as its parent skeleton lies, by the core's table - `skeletonsLaid`)
+    const tried = nucleosidesLaid(mol, nucleosidesHere, steroidsLaid(steroidsHere, skeletonsLaid(skeletonsIn(mol, piece), laid)));
     let best: { pos: Grown; score: number; m: Measures; mirrored: boolean; drafted?: Grown; k?: number };
     // (each start - flat, turned at each angle - carried through the steps
     // below on its own, its best few at each: a start that grows a little

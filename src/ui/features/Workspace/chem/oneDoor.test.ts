@@ -201,6 +201,19 @@ describe("a structure placed is drawn as the Clean-up key draws it", () => {
     }
   }, 600000);
 
+  it("bridged and compact polycycles lying as their parent skeletons, a derivative of each among them: placed, the key gives the drawing placed; turned end for end, the key gives it back", async () => {
+    const more: Record<string, string> = {
+      "Ingenol 3-angelate": "C[C@@H]1C[C@@H]2[C@@H](C2(C)C)[C@@H]3C=C([C@H]([C@]4([C@@]1(C3=O)C=C([C@@H]4OC(=O)/C(C)=C\\C)C)O)O)CO",
+    };
+    for (const name of ["Ingenol", ...Object.keys(more)]) {
+      const P = await placed(more[name] ?? smilesOf(name));
+      const after = apart(P, await keyed(P));
+      expect(same(after), `${name}: ${JSON.stringify(after)}`).toBe(true);
+      const back = apart(P, await keyed(turned(P, Math.PI)));
+      expect(same(back), `${name} turned: ${JSON.stringify(back)}`).toBe(true);
+    }
+  }, 300000);
+
   it("a ring by its size is the ring placed from its SMILES, three to eight", async () => {
     for (let n = 3; n <= 8; n++) {
       const ring = await layRing(n, createWorkspaceDocument().getState().style);
