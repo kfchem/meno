@@ -668,7 +668,7 @@ const UPRIGHT_SIN = ownMath.sin((10 * Math.PI) / 180);
  * The atoms whose label could read either way: an element's label with H (OH, NH2, SH), its one bond upright, no side set by
  * the chemist, it not drawn in depth and neither it nor its neighbour in perspective (a cage drawn as a solid: its own rule). A label
  * on a ring atom of a bridge drawn across flat rings - in depth, not in perspective - reads either way, as on a flat ring:
- * gibberellic acid's 3-OH, on its ring A drawn across, written HO clear of the 6-carboxyl's O.
+ * an OH on a ring drawn across another, written HO where OH would run into a carboxyl's O beside it (docs/LAYOUT-2D.md).
  */
 function readsEitherWay(g: Geometry, a: number, neighbours: readonly (readonly number[])[]): boolean {
   if (!g.labelled?.[a] || !((g.hydrogens?.[a] ?? 0) > 0) || g.sides?.[a]) return false;
