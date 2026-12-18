@@ -3,22 +3,26 @@
  * each atom put down lying on another atom or on a bond, and each centre whose wedges Clean-up took off as saying no configuration -
  * ringed as a part read from a figure is (utils/readMarks), its words on the ring, and said by the structure's one mark at its top right
  * (components/FigureNotes2D). A mark stays while its atom is as it was left: an atom on another while it still lies on one, a centre
- * while its bonds are as they were. Pure.
+ * while its bonds are as they were. And each H drawn though *Hydrogens* *None* asked for none (utils/layoutMarks `H_KEPT`), said by the
+ * structure's mark alone - no ring on it - while it is as it was left. Pure.
  */
 import { structuresOf } from "../../../../lib/chem/magnified2d";
 import type { Model } from "../store/types";
 import { figureNoteSays, figureNotesOf, type FigureNote } from "./figureNotes";
-import { ON_ANOTHER, UNWEDGED } from "./layoutMarks";
+import { H_KEPT, hKeptStands, ON_ANOTHER, UNWEDGED } from "./layoutMarks";
 import { readMarks } from "./readMarks";
 
 export { ON_ANOTHER, UNWEDGED } from "./layoutMarks";
 
-/** A structure with a layout's marks still standing: its atoms, and how many of them lie on another or lost their wedges. */
-export type LayoutNote = { atoms: ReadonlySet<number>; onAnother: number; unwedged: number };
+/**
+ * A structure with a layout's marks still standing: its atoms, and how many of them lie on another or lost their wedges, and how many
+ * H's are drawn though none was asked (`hKept`).
+ */
+export type LayoutNote = { atoms: ReadonlySet<number>; onAnother: number; unwedged: number; hKept: number };
 
 /** Whether `model` has any atom a layout marked, standing or not: none, and there are no notes, whatever else is drawn. */
 function anyMarked(model: Pick<Model, "atoms">): boolean {
-  return model.atoms.some((a) => a.unsure && (a.unsure.as.startsWith(ON_ANOTHER) || a.unsure.as.startsWith(UNWEDGED)));
+  return model.atoms.some((a) => a.unsure && (a.unsure.as.startsWith(ON_ANOTHER) || a.unsure.as.startsWith(UNWEDGED) || a.unsure.as.startsWith(H_KEPT)));
 }
 
 /** Each structure of `model` with a layout's mark still standing on an atom of it (`readMarks`), and how many of each. */
@@ -29,7 +33,8 @@ export function layoutNotesOf(model: Pick<Model, "atoms" | "bonds">, marks: Retu
     const standing = atoms.filter((a) => a.unsure && marks.atoms.has(a.id));
     const onAnother = standing.filter((a) => a.unsure!.as.startsWith(ON_ANOTHER)).length;
     const unwedged = standing.filter((a) => a.unsure!.as.startsWith(UNWEDGED)).length;
-    return onAnother || unwedged ? [{ atoms: new Set(atoms.map((a) => a.id)), onAnother, unwedged }] : [];
+    const hKept = atoms.filter((a) => hKeptStands(a, model.bonds)).length;
+    return onAnother || unwedged || hKept ? [{ atoms: new Set(atoms.map((a) => a.id)), onAnother, unwedged, hKept }] : [];
   });
 }
 
@@ -40,7 +45,7 @@ export function layoutNotesOf(model: Pick<Model, "atoms" | "bonds">, marks: Retu
 export function layoutNotesKey(model: Pick<Model, "atoms" | "bonds">): string {
   if (!anyMarked(model)) return "";
   const marks = readMarks(model);
-  const standing = model.atoms.filter((a) => a.unsure && marks.atoms.has(a.id) && (a.unsure.as.startsWith(ON_ANOTHER) || a.unsure.as.startsWith(UNWEDGED)));
+  const standing = model.atoms.filter((a) => (a.unsure && marks.atoms.has(a.id) && (a.unsure.as.startsWith(ON_ANOTHER) || a.unsure.as.startsWith(UNWEDGED))) || hKeptStands(a, model.bonds));
   return `${standing.map((a) => a.id).join(",")};${model.bonds.map((b) => `${b.a}:${b.b}`).join(",")}`;
 }
 
@@ -49,6 +54,7 @@ export function layoutNoteLines(note: LayoutNote): string[] {
   return [
     ...(note.onAnother ? [`${note.onAnother} ${note.onAnother === 1 ? "atom lies" : "atoms lie"} on another atom or a bond: ringed`] : []),
     ...(note.unwedged ? [`${note.unwedged} ${note.unwedged === 1 ? "atom's" : "atoms'"} wedges taken off: they said no configuration (ringed)`] : []),
+    ...(note.hKept ? [`${note.hKept} ${note.hKept === 1 ? "H" : "H's"} drawn though none was asked: nothing else states ${note.hKept === 1 ? "its centre" : "their centres"}`] : []),
   ];
 }
 

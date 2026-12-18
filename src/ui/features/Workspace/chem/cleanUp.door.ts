@@ -36,11 +36,17 @@
 //   For W1 and W2 the screen's record is its row picked as the chemist picks it (cleanUpChoices `rowSet`, of the rows the screen lists
 //   for that structure and bond - chem/cleanUpRows `cleanUpRowsAt`), and the form's the JSON a conversation gives naming the bond
 //   (`{"wayRound": {"bond": "bond:12", "lies": "level"}}`), read; one record, laid out once.
+//   H1  P, then Clean up with options, Hydrogens Fewer - asked both ways, each laid out: the screen's row picked as the chemist picks
+//       it (`rowSet`, of the rows `cleanUpRowsAt` lists for P) and the JSON a conversation gives (`{"hydrogens": "fewer"}`), read
+//       (`optionsRead`) - the two drawings the same, every atom, and every configuration of P read from it as P states it, nothing
+//       lost (engineLayout `stereoOf`), where the screen offers the row - not for a structure with no stereocentre carrying an H, which is counted.
+//   H2  the same with Hydrogens None: and each H still drawn at a centre marked as drawn though none was asked (utils/layoutMarks
+//       `hKeptStands`) - how many, and on which structures, said.
 //   R1  P turned a quarter turn by hand before an arrow, and P as placed after it - its ids moved on - the step's atom map pairing each
 //       atom after the arrow with its own before it (testdata/reactionStep), then Clean up with options, Way round As it lies and
 //       Reaction Alike across the arrow: what is after the arrow, piece by piece, the same as what is before it (chem/alikeAcross), where
 //       the screen offers both - not for a structure in perspective, which is counted. Asked both ways, as W1.
-// The structures: the layout bench (scripts/layout/molecules.json and heldout.json) as their SMILES give them, G1 to G12, W1, W2, R1; and again
+// The structures: the layout bench (scripts/layout/molecules.json and heldout.json) as their SMILES give them, G1 to G12, W1, W2, H1, H2, R1; and again
 // without their @ marks - a structure whose stereocentres its text leaves open, as a chemist often types one - aconitine first: G1, G2,
 // G3, G5 (from 3D every centre is given). Paclitaxel has its own line, both ways. The bench's metals (organometallics.json): each drawn
 // from its label as Quick Add draws one (utils/quickAddSmiles `namedDrawn`, a group drawn out - not through the door), then placed as a
@@ -68,7 +74,9 @@ import type { Arrow, Model } from "../store/types";
 import { layRing, namedDrawn } from "../utils/quickAddSmiles";
 import { cleanUp, CleanUpRefused, fragmentsOf, laidOut } from "./cleanUp";
 import { cleanUpRowsAt, sugarRingAtoms } from "./cleanUpRows";
-import { nextFree } from "./engineLayout";
+import { nextFree, stereoOf } from "./engineLayout";
+import { compared } from "../../../../lib/chem/perception/stereo/compare";
+import { hKeptStands } from "../utils/layoutMarks";
 import { structureFromSmiles, withoutStereoOpen } from "./fromSmiles";
 import { formulaOf } from "./make3d";
 import { seedIn3d } from "./testdata/flatSeed";
@@ -139,6 +147,7 @@ const lines: string[] = [];
 const asCame: string[] = [];
 const sugared: string[] = [];
 const unturned: Record<string, string[]> = {};
+const hKept: string[] = [];
 
 /** The labels of a drawing - groups written by name - by id, each with its words. */
 const labelsOf = (m: Model) => m.atoms.filter((a) => a.el !== "*" && !elementOf(a.el)).map((a) => `${a.id} ${a.el}`).sort();
@@ -285,6 +294,39 @@ async function reaction(label: string, P: Model) {
   check("R1 given", label, apartByPiece(before, after));
 }
 
+/** H1 and H2 of one bench structure, placed (`P`). */
+async function hydrogens(label: string, P: Model) {
+  const row = cleanUpRowsAt(P, null).find((r) => r.field === "hydrogens");
+  if (!row) return void (unturned.H1 ??= []).push(label);
+  for (const [g, choice, value] of [["H1", "Fewer", "fewer"], ["H2", "None", "none"]] as const) {
+    let picks: Picks = {};
+    const option = rowSet(row, picks, (field, v) => (picks = { ...picks, [field]: v })).options.find((o) => o.name === choice);
+    if (!option) {
+      check(`${g} given`, label, `the row offers no ${choice}`);
+      continue;
+    }
+    option.pick();
+    const form = optionsRead({ hydrogens: value });
+    if (!form.ok) {
+      check(`${g} given`, label, `refused: ${form.why}`);
+      continue;
+    }
+    const [byScreen, byForm] = [await keyed(P, askedOf(picks)), await keyed(P, form.options)];
+    const lost = compared(stereoOf(P), stereoOf(byForm));
+    const d = apart(byScreen, byForm);
+    if (lost.length || !same(d)) {
+      check(`${g} given`, label, lost.length ? `configuration ${lost.map((x) => `${x.kind} ${x.at} ${x.how}`).slice(0, 4).join(", ")}` : d);
+      continue;
+    }
+    // (with none asked: every H still drawn at a centre is one drawn though none was asked, and marked so)
+    const centres = new Set(stereoOf(byForm).centres.keys());
+    const hs = byForm.atoms.filter((a) => a.el === "H" && byForm.bonds.some((b) => (b.a === a.id && centres.has(b.b)) || (b.b === a.id && centres.has(b.a))));
+    const unmarked = hs.filter((a) => !hKeptStands(a, byForm.bonds));
+    if (value === "none" && hs.length) hKept.push(`${label} ${hs.length}`);
+    check(`${g} given`, label, value === "none" && unmarked.length ? `${unmarked.length} H's drawn at a centre unmarked: ${unmarked.map((a) => a.id).join(", ")}` : d);
+  }
+}
+
 /** W1 and W2 of one bench structure, placed (`P`) and as the key draws it (`K`). */
 async function wayRound(label: string, P: Model, K: Model) {
   const T = turnedBy(P, Math.PI / 2);
@@ -338,6 +380,7 @@ async function structure(name: string, smiles: string, form: "given" | "open") {
       return deep ? `${deep} atoms of its sugar rings in depth` : { shared: X.atoms.length, move: 0, worst: null, marks: [] };
     }));
     await wayRound(label, P, K);
+    await hydrogens(label, P);
     await reaction(label, P);
     const BY_NAME = '{"labels": "byName"}';
     check("G9 given", label, await asked(P, BY_NAME, async (X) => {
@@ -382,7 +425,8 @@ describe("one door: a structure placed is drawn as the Clean-up key draws it", (
       ...Object.keys(counted).map((g) => `${g}: ${fails[g]?.length ?? 0} of ${counted[g]} differ`),
       ...lines,
       `G8 given: ${sugared.length} with a sugar unit (${sugared.join(", ")})`,
-      ...Object.entries(unturned).map(([w, names]) => `${w} given: not offered for ${names.length}, a ring system in perspective (${names.join(", ")})`),
+      ...Object.entries(unturned).map(([w, names]) => `${w} given: not offered for ${names.length}, ${w === "H1" ? "no stereocentre carrying an H" : "a ring system in perspective"} (${names.join(", ")})`),
+      `H2 given: ${hKept.length} drawn with an H kept, none asked (${hKept.join(", ")})`,
       ...[...LEFT_OUT].map(([name, why]) => `left out: ${name} - ${why}`),
       ...asCame.map((s) => `metal left as it came, the layout refusing it: ${s}`),
       ...Object.values(fails).flat(),

@@ -5,6 +5,7 @@ import type { Arrow, Model, Plus } from "../store/types";
 import { mappedSteps } from "./alikeAcross";
 import { piecesAsked } from "./cleanUp";
 import { readAs } from "./drawing";
+import { stereoOf } from "./engineLayout";
 import { inPerspective } from "./wayRound";
 
 /** The atoms of a structure's sugar units' rings (lib/chem/perception/sugars), by id: read from what it is made of, as drawn. */
@@ -20,10 +21,17 @@ export function sugarRingAtoms(part: Model): Set<number> {
 /** Whether a structure holds a sugar unit. */
 const holdsSugar = (part: Model) => sugarRingAtoms(part).size > 0;
 
+/** Whether a structure holds a stereocentre its drawing states that carries an H of its own, drawn or not (*Hydrogens*). */
+function holdsStereoH(part: Model): boolean {
+  const said = stereoOf(part);
+  return [...said.centres.keys()].some((id) => (said.hydrogens.get(id) ?? 0) > 0);
+}
+
 /**
  * The options *Clean up with options* lists for the structures that hold `around` - every structure, where none is said - as Clean-up
  * takes them (chem/cleanUp `piecesAsked`, a label alone among them): those that can change anything there (lib/chem/cleanUpOptions
- * `rowsFor`) - whole, or by a part selected (`asked.part`); and, where the screen was opened on a bond of one of them or one bond is
+ * `rowsFor`) - whole, or by a part selected (`asked.part`); whether one of them holds a stereocentre carrying an H (`holdsStereoH`);
+ * and, where the screen was opened on a bond of one of them or one bond is
  * selected (`asked.bond`), what is said of that bond; and, where one of them lies in a step of a reaction drawn with the page's arrows
  * and "+" signs (`scheme`) whose atom map stands (chem/alikeAcross `mappedSteps`), what is said of the step. None, where there is no
  * structure.
@@ -40,5 +48,5 @@ export function cleanUpRowsAt(
   const atoms = new Set(parts.flatMap((p) => p.atoms.map((a) => a.id)));
   // (the maps first: a page whose arrows keep none is read no further)
   const mapped = scheme.arrows.some((a) => a.atomMap) && mappedSteps(model, scheme.arrows, scheme.pluses).some((s) => [...s.before, ...s.after].some((ids) => ids.some((id) => atoms.has(id))));
-  return rowsFor({ whole: !asked.part, sugar: parts.some(holdsSugar), turnable: parts.some((p) => p.bonds.length > 0) && !parts.some(inPerspective), bond, reaction: mapped });
+  return rowsFor({ whole: !asked.part, sugar: parts.some(holdsSugar), turnable: parts.some((p) => p.bonds.length > 0) && !parts.some(inPerspective), bond, reaction: mapped, stereoH: parts.some(holdsStereoH) });
 }

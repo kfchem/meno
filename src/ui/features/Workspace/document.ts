@@ -21,7 +21,7 @@ import { groupTurn } from "./utils/expandPlace";
 import { bondOutOf } from "./utils/ringBySize";
 import { arrangementAs, arrangementRenumbered, arrangementSaid } from "./utils/arrangement";
 import { atomAs } from "./utils/atomAs";
-import { onAnotherMark, unwedgedMark } from "./utils/layoutMarks";
+import { H_KEPT, hKeptMark, onAnotherMark, unwedgedMark } from "./utils/layoutMarks";
 import { mayBecome } from "./utils/dropMerge";
 import { magnificationWithin } from "./utils/magnified";
 import { magnifiedTo, oneMagnificationEach } from "../../../lib/chem/magnified2d";
@@ -709,7 +709,8 @@ export type Relayout = {
    * of a projection laid flat whose group its reading could not place (lib/chem/perception/projection/depth), why its configuration is
    * not given; and, its label on an upright bond, which way it reads (Atom `reads`; none: as its bonds decide); and, where the layout
    * could not draw it right (docs/LAYOUT-2D.md, *When the layout cannot draw it right*), that it lies on another atom or on a bond
-   * (`onAnother`), or that its wedges said no configuration and were taken off, why (`unwedged`) - each marked so (utils/layoutMarks).
+   * (`onAnother`), or that its wedges said no configuration and were taken off, why (`unwedged`) - each marked so (utils/layoutMarks);
+   * and, an H drawn though *Hydrogens* *None* asked for none, nothing else stating its centre (`hydrogenKept`), marked so too.
    */
   atoms: {
     id: number;
@@ -722,6 +723,7 @@ export type Relayout = {
     reads?: "left" | "right";
     onAnother?: true;
     unwedged?: string;
+    hydrogenKept?: true;
   }[];
   bonds: (Pick<Bond, "id" | "stereo" | "narrow"> & { display?: Bond["display"] })[];
   /** H atoms to add, each bonded to `on`, the bond wedged as given. */
@@ -734,6 +736,8 @@ export type Relayout = {
     narrow?: number;
     /** It lies on another atom or on a bond: marked so (utils/layoutMarks). */
     onAnother?: true;
+    /** It is drawn though *Hydrogens* *None* asked for none: marked so (utils/layoutMarks `hKeptMark`). */
+    hydrogenKept?: true;
   }[];
   /** Atoms to take away, with their bonds. */
   removed?: number[];
@@ -856,11 +860,13 @@ export function relayout(doc: WorkspaceDocument, change: Relayout): WorkspaceDoc
   }
   let nextId = doc.nextId;
   const addedOnAnother = new Set<number>();
+  const addedKept = new Set<number>();
   for (const h of change.added ?? []) {
     const id = nextId++;
     atoms.push({ id, x: h.x, y: h.y, r: 0.9, el: "H" });
     bonds.push({ id: nextId++, a: h.on, b: id, order: 1, stereo: h.stereo, ...(h.narrow != null ? { narrow: h.narrow } : {}) });
     if (h.onAnother) addedOnAnother.add(id);
+    if (h.hydrogenKept) addedKept.add(id);
   }
   // (where the layout could not draw it right - an atom laid on another or on a bond, a centre whose wedges said nothing taken off them -
   //  each so marked until it is changed, as a part read from a figure is: utils/layoutMarks)
@@ -868,6 +874,12 @@ export function relayout(doc: WorkspaceDocument, change: Relayout): WorkspaceDoc
     const p = to.get(a.id);
     if (p?.unwedged) atoms[i] = { ...a, unsure: unwedgedMark(a, bonds, p.unwedged) };
     else if (p?.onAnother || addedOnAnother.has(a.id)) atoms[i] = { ...a, unsure: onAnotherMark(a, bonds) };
+    // (an H drawn though none was asked, so marked; one laid out again and drawn now as the rules draw it, its mark let go)
+    else if (p?.hydrogenKept || addedKept.has(a.id)) atoms[i] = { ...a, unsure: hKeptMark(a, bonds) };
+    else if (p && a.unsure?.as.startsWith(H_KEPT)) {
+      const { unsure: _kept, ...rest } = a;
+      atoms[i] = rest;
+    }
   }
   for (const e of change.eta ?? []) {
     const star = nextId++;

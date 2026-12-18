@@ -289,7 +289,7 @@ describe("what one Clean-up is asked", () => {
     const P = await placed(smilesOf("Paclitaxel"));
     const { doc, store } = canvas(P);
     const before = JSON.parse(workspaceText(store.getState()));
-    await cleanUp(store, null, { labels: "drawnOut", wayRound: "standard", chairs: "flat", reaction: "own" });
+    await cleanUp(store, null, { labels: "drawnOut", wayRound: "standard", hydrogens: "auto", chairs: "flat", reaction: "own" });
     const after = store.getState().model;
     const saved = JSON.parse(workspaceText(store.getState()));
     // (the file differs by the drawing alone: no option, no style item, nothing else written)
@@ -311,10 +311,12 @@ describe("what one Clean-up is asked", () => {
 });
 
 describe("the options listed for what was right-clicked", () => {
-  it("are Labels alone for a structure with no sugar unit, Labels and Chairs where one holds one, none on an empty page", async () => {
+  it("are Labels, Hydrogens where a stereocentre carries an H, Chairs where a sugar unit is held - none on an empty page", async () => {
     const names = (m: Model) => cleanUpRowsAt(m, null).map((r) => r.name);
-    expect(names(await placed(smilesOf("Paclitaxel")))).toEqual(["Labels"]);
-    expect(names(await placed(smilesOf("Lactose")))).toEqual(["Labels", "Chairs"]);
+    expect(names(await placed(smilesOf("Paclitaxel")))).toEqual(["Labels", "Hydrogens"]);
+    expect(names(await placed(smilesOf("Lactose")))).toEqual(["Labels", "Hydrogens", "Chairs"]);
+    // (no configuration given: no Hydrogens)
+    expect(names(await placed("CC(C)Cc1ccc(cc1)C(C)C(=O)O"))).not.toContain("Hydrogens");
     expect(names({ atoms: [], bonds: [] })).toEqual([]);
     // (a label alone that Clean-up judges: Labels; one it cannot draw out, nothing)
     expect(names(alone("PF6-"))).toEqual(["Labels"]);
