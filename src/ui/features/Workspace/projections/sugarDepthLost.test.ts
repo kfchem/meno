@@ -5,6 +5,7 @@ import { drawnFromSmiles } from "../utils/smilesDrawn";
 import { createWorkspaceDocument } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import type { Model } from "../store/types";
+import { chairsIn } from "./chair";
 import { flipOf } from "./flip";
 import { haworthDrawing } from "./haworth";
 import { chairFromFlat, withChair } from "./fromFlat";
@@ -221,9 +222,10 @@ describe("Clean-up of lactose with a ring atom of one unit off its place", () =>
 describe("a pull that changes the configuration the drawing states", () => {
   // (pulled across its neighbours, a ring atom makes the drawing state another compound; Clean-up draws the compound now stated as the
   // layout draws it - every unit alike, nothing of the old chairs kept - the same picture as that compound's SMILES laid out afresh)
-  it("lactose, the galactose unit's C1 pulled across: the compound now stated, as the layout draws it, both units flat and nothing on anything", async () => {
-    // (C1 of the galactose unit turned over: the alpha-galactoside, whose chairs the layout draws flat, so both units are flat - before
-    // this, the glucose unit's chair stayed in depth and the other unit was laid flat on top of it)
+  it("lactose, the galactose unit's C1 pulled across: the compound now stated, as the layout draws it, both units chairs and nothing on anything", async () => {
+    // (C1 of the galactose unit turned over: the alpha-galactoside, whose two units the layout draws as chairs, the alpha link's O clear
+    // of the C2 hydroxyl - neither of the old chairs kept: before this, the glucose unit's chair stayed in depth and the other unit was
+    // laid flat on top of it)
     const p = await laidOut(LACTOSE);
     pulledAcross(p, 6);
     const stated = drawnWritten(p.doc.getState().model).smiles;
@@ -231,8 +233,8 @@ describe("a pull that changes the configuration the drawing states", () => {
     await cleanUp(p.store);
     const now = p.doc.getState().model;
     const fresh = (await laidOut(stated)).doc.getState().model;
-    expect(inDepth(now)).toBe(0);
-    expect(inDepth(fresh)).toBe(0);
+    expect(chairsIn(now, new Set(now.atoms.map((a) => a.id)))).toHaveLength(2);
+    expect(inDepth(now)).toBe(inDepth(fresh));
     expect(wedged(now)).toBe(wedged(fresh));
     expect(shape(now)).toEqual(shape(fresh));
   });

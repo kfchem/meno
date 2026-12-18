@@ -1599,11 +1599,24 @@ on a page), and the **Newman projection** (`newman`).
   within half a bond of the other side's (`meetsHeld`). So a chain drawn from its reducing end outward has
   Clean-up's chairs, up to a shift: every ring atom, its depth and every link's atom (`chainChairsByHand.test.ts`: cellotetraose, its
   beta(1->4) links at 150 degrees and its units turned over in turn; maltotriose, its alpha(1->4) links at 75 degrees and every unit
-  standard). Drawn from the other end, the faces alternate from the first chair drawn instead. A group of a chair drawn earlier keeps
-  the turn it was given then, so it may stand otherwise than Clean-up, which turns the groups of every chair at once, stands it
-  (lactose drawn from its reducing end: the glucose's C3 OH 21 degrees apart); and a CH2OH's O, which hangs beyond its first atom, is
-  not turned clear (maltotriose: C1 of one unit and O6 of the next 0.45 bond apart), left for the chemist as other groups that come to
-  lie over each other are - as is a ring joined at a ring atom where the first chair's bond leaves the second no clear place
+  standard). Drawn from the other end, the faces alternate from the first chair drawn instead. The labels of the new chair and of
+  every sugar's chair drawn before are cleared together, as Clean-up clears its chairs (docs/LAYOUT-2D.md, *Sugars and nucleosides*):
+  the chairs and their links stand as drawn, and their free groups are turned apart, a CH2OH drawn the other way round and a hydroxyl
+  read HO where only that clears it, each group counting how far it stands off its place already, so that none is turned further off
+  it in all than Clean-up turns one - nor turned so as to put a label onto anything else drawn within four bonds of the new chair's
+  middle, which stays where it is. A label the drawing already reads the other way keeps that reading. So a chain drawn as chairs ring
+  by ring, from either end, has no two labels meeting, and drawn from its reducing end it has Clean-up's groups too, up to a shift,
+  but where a label read so already lets its group turn less (`chairLabelsClear.test.ts`: lactose, cellobiose, cellotetraose, maltose
+  to maltotetraose; maltotriose's far unit's C2 hydroxyl, HO in its flat drawing, 9 degrees off its place by hand and 24 by Clean-up;
+  measured before: the link's O on the next unit's C3 hydroxyl, 0.61 of a bond between their centres, and a galactose's O4 on its O6,
+  0.22). A chair drawn beside a unit still flat clears its labels too, the bond to the flat unit never turned, as a link's: lactose,
+  cellobiose and maltose, their reducing end drawn first, have no two labels meeting at once (measured before: the link's O and the
+  C3 hydroxyl 0.25 of a bond into each other). Where the flat unit itself lies over the chair's labels, a label may still meet it or
+  the link's bond to it, or a galactose's O6 its O4, where clearing it would put a label onto the flat unit (cellotetraose, its
+  reducing end or a middle unit drawn first: its C3 hydroxyl on the link's O and the flat unit's bonds beyond, 0.25 of a bond into
+  it, measured, as before; lactose, its galactose drawn first: O4 and O6 0.32 of a bond into each other, measured, as before, and
+  never brought closer by what clears another label); once that unit is drawn as a chair too, they are clear. Groups whose atoms come to lie over each
+  other are left for the chemist - as is a ring joined at a ring atom where the first chair's bond leaves the second no clear place
   (4,4'-dimethylbicyclohexyl: the methyl of one 0.06 bond from a ring atom of the other).
 - **Clean-up keeps a chair as drawn**, its groups laid out onto it, as it keeps any ring in perspective (*Clean-up keeps a projection*,
   below); *Draw flat* is `cleanUp` asked to lay it out flat, ring and all (`relayoutFrom`'s `flat`: no ring kept). **3D** from a chair takes its

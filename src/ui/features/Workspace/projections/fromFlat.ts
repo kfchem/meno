@@ -44,7 +44,7 @@ import { candidates } from "../../../../lib/chem/perception/stereo/candidates";
 import { hydrogensFolded, plainHydrogenAtoms } from "../../../../lib/chem/perception/fold";
 import { chairWays, groupKind as coreGroupKind } from "../../../../lib/chem/perception/chairChoice";
 import type { ChemGraph } from "../../../../lib/chem/perception/graph";
-import { chairDrawing, chairSide, FIRST_FORM, ringAlone, seenPlaces, turnedWith, type ChairDrawing } from "./chair";
+import { chairDrawing, chairOf, chairsIn, chairSide, FIRST_FORM, placeHeld, ringAlone, seenPlaces, turnedWith, type ChairDrawing } from "./chair";
 
 /** A group's kind on a ring (the core's `groupKind`), asked of a drawing by atom id: `aromatic` the aromatic atoms' ids. */
 export function groupKind(part: Model, x: number, ring: number, aromatic: ReadonlySet<number>): number {
@@ -71,6 +71,48 @@ function sugarUnitOf(part: Model, ring: readonly number[]): { o: number; c1: num
   const unit = sugars.units[k];
   if (!ring.every((id) => unit.atoms.includes(index.get(id)!))) return null;
   return { o: part.atoms[unit.o].id, c1: part.atoms[unit.c1].id };
+}
+
+/**
+ * The sugars' chairs of a drawing other than at `ring` - each a sugar unit (`read`: the drawing with its labels drawn out) drawn as a chair,
+ * its atom ids from C-1 round to its ring O, last - as Clean-up's chairs are given (lib/layout/chairTurns).
+ */
+function chairsBefore(now: Model, read: Model, ring: readonly number[]): number[][] {
+  return chairsIn(now, new Set(now.atoms.map((a) => a.id))).flatMap((r) => {
+    if (r.some((id) => ring.includes(id))) return [];
+    const unit = sugarUnitOf(read, r);
+    if (!unit) return [];
+    const from = r.indexOf(unit.c1);
+    const way = r[(from + 1) % 6] === unit.o ? -1 : 1;
+    return [r.map((_, i) => r[(from + way * i + 6) % 6])];
+  });
+}
+
+/**
+ * How far, in degrees, the bond to each group of the chairs `rings` stands off its place (chair `placeHeld`), by the atom's index in
+ * `now` (`at2`), the way chairTurns counts a turn: none drawn off it by more than Meno reads a bond on its place by - such a group is never
+ * turned (an infinite turn).
+ */
+function offPlacesOf(now: Model, rings: readonly (readonly number[])[], at2: ReadonlyMap<number, number>): (number | undefined)[] {
+  const out = new Array<number | undefined>(now.atoms.length).fill(undefined);
+  const pos = new Map(now.atoms.map((a) => [a.id, a]));
+  const near = (x: number) => now.bonds.flatMap((b) => (b.a === x ? [b.b] : b.b === x ? [b.a] : []));
+  for (const ring of rings) {
+    const found = chairOf(now, ring);
+    if (!found) continue;
+    const drawn = chairDrawing({ at: found.at, form: found.form, flip: found.flip, firstId: 1, firstBondId: 1, length: found.scale });
+    for (const r of ring) {
+      for (const g of near(r)) {
+        if (ring.includes(g)) continue;
+        const [p, q] = [pos.get(r)!, pos.get(g)!];
+        const seen = placeHeld(drawn, found.index.get(r)!, p, q);
+        const v = { x: q.x - p.x, y: q.y - p.y };
+        const w = seen?.direction;
+        out[at2.get(g)!] = w ? (Math.atan2(w.x * v.y - w.y * v.x, w.x * v.x + w.y * v.y) * 180) / Math.PI : Infinity;
+      }
+    }
+  }
+  return out;
 }
 
 /** What *Draw as chair* changes: the atoms moved (with their depth and flags) and the bonds whose look changes, whole. */
@@ -363,6 +405,15 @@ export function chairFromFlat(part: Model, id: number, held: ReadonlySet<number>
     const from = ring.indexOf(unit.c1);
     const way = ring[(from + 1) % 6] === unit.o ? -1 : 1;
     const ordered = ring.map((_, i) => ring[(from + way * i + 6) % 6]);
+    // (with every other sugar's chair drawn before, as it stands - its links as drawn, each of its groups turned no further off its place
+    //  in all than Clean-up turns one - so that a label of the new chair and one of a chair beside it are kept apart as on Clean-up's
+    //  chairs; and clear of what else is drawn round it - a ring drawn flat, a link's O to it - which stays where it is: every atom within
+    //  four bonds of the new chair's middle)
+    const before = chairsBefore(now, read, ring);
+    const units = [ordered, ...before].map((r) => r.map((id) => at2.get(id)!));
+    const offPlace = offPlacesOf(now, before, at2);
+    const middle = { x: ordered.reduce((t, id) => t + atoms.get(id)!.x, 0) / 6, y: ordered.reduce((t, id) => t + atoms.get(id)!.y, 0) / 6 };
+    const around = now.atoms.flatMap((a, i) => (Math.hypot(a.x - middle.x, a.y - middle.y) <= 4 * length ? [i] : []));
     const placed = chairsPlaced({
       x: now.atoms.map((a) => a.x),
       y: now.atoms.map((a) => a.y),
@@ -370,12 +421,20 @@ export function chairFromFlat(part: Model, id: number, held: ReadonlySet<number>
       hs,
       neighbours,
       sides: now.atoms.map((a) => a.labelSide),
+      reads: now.atoms.map((a) => a.reads),
       L: length,
-      units: [ordered.map((id) => at2.get(id)!)],
+      units,
+      around,
+      offPlace,
+      asDrawn: true,
     });
-    // (the turns move only the new chair's free groups, which reach no ring: never a side holding another ring's projection)
+    // (the turns move only free groups of the chairs, which reach no ring: never a side holding another ring's projection; and a label of
+    //  one read the other way where only that clears it, HO for OH)
     now.atoms.forEach((a, i) => {
-      if (Math.hypot(placed.x[i] - a.x, placed.y[i] - a.y) > 1e-12) atoms.set(a.id, { ...(atoms.get(a.id) ?? a), x: placed.x[i], y: placed.y[i] });
+      const moved = Math.hypot(placed.x[i] - a.x, placed.y[i] - a.y) > 1e-12;
+      if (!moved && placed.reads[i] === a.reads) return;
+      const { reads: _r, ...was } = atoms.get(a.id) ?? a;
+      atoms.set(a.id, { ...was, x: placed.x[i], y: placed.y[i], ...(placed.reads[i] ? { reads: placed.reads[i] } : {}) });
     });
   }
   // (the ring's wedges gone - the configuration is in the depth now - and an open centre's group on a wavy bond; a wedge narrow at an
