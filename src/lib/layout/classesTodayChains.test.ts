@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { measured } from "../../testing/timeouts";
-import { chainsOnTheirLines, fattyAcid, lipid, peptide, seen, type Statement } from "./testdata/classStatements";
+import { chainsOnTheirLines, fattyAcid, lipid, offLevel, peptide, seen, type Statement } from "./testdata/classStatements";
 
 // The classes as ruled today, the chains: amino acids, peptides, fatty acids and lipids (see ./classesToday.test.ts for the rulings and
 // the rules they rest on), each statement asserted on main's drawing of the benchmark's molecule, one that does not hold recorded as it
@@ -88,6 +88,10 @@ const statements: Statement[] = [
   ...lipid("Triolein", [[17, 18, 0, [[8, 9]]], [23, 24, 41, [[32, 33]]]], [[44, 45, 62, [[53, 54]]]]),
   ...lipid("POPC", [[15, 16, 0], [33, 34, 51, [[42, 43]]]]),
   chainsOnTheirLines("POPC", [[15, 16, 0], [33, 34, 51, [[42, 43]]]]),
+  // A fatty acyl on a ring's ester, laid so too. Bryostatin 1, CCC/C=C/C=C/C(=O)O[C@H]1...: its octadienoyl from 7 (=O 8) to 0, its
+  // C=C's 3=4 and 5=6 trans - no step - on the ring's carbon 10 through its O 9
+  { molecule: "Bryostatin 1", says: "its octadienoyl from 7 to 0 level, within 15 degrees, its C=O up", holds: (s) => offLevel(s.direction(7, 0)) < 15 && s.above(8, 7) },
+  chainsOnTheirLines("Bryostatin 1", [[7, 8, 0]]),
 ];
 
 describe("amino acids, peptides, fatty acids and lipids as ruled today, on main's drawing", () => {

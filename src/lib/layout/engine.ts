@@ -60,6 +60,7 @@ import { atomClasses, byStructure, canonicalRanks } from "./ranks";
 import { canonicalRanks as canonicalOrderRanks, reordered, restored, symmetryOrbits, walkOrder } from "./canonical";
 import { greatest, least } from "../chem/lists";
 import { angularCarbons, roomAtAngular, steroidsIn, steroidsLaid } from "./steroidFrame";
+import { lactonesCounterclockwise, lactonesIn, lactonesLaid, type LaidLactone } from "./lactoneFrame";
 import { firstAndLaid, ringRowsIn, rowsLaid } from "./ringRows";
 import { apexFrames, nucleosidesIn, nucleosidesLaid, stackedDinucleotides } from "./nucleosideFrame";
 import { openedAt, roomWithin } from "./roomWithin";
@@ -436,18 +437,30 @@ export function forgetLaidOut(): void {
 
 /**
  * Drawings of a piece best first by `score` - and of two that score the
- * same, the one that reads left to right as a formula is written: what is
+ * same, the one with more of its macrolides' rings running counterclockwise
+ * from their ester (`lactones`: ./lactoneFrame `lactonesCounterclockwise`),
+ * then the one that reads left to right as a formula is written: what is
  * not carbon (a label, an acid's O, a metal's halide) further right. Frames
  * the measure cannot part, a chain drawn one way round or the other, went by
  * the order the atoms came in.
  */
-function bestFirst(mol: Molecule, piece: readonly number[]): (p: { pos: Grown; score: number }, q: { pos: Grown; score: number }) => number {
+function bestFirst(
+  mol: Molecule,
+  piece: readonly number[],
+  lactones: readonly LaidLactone[] = lactonesIn(mol, piece),
+): (p: { pos: Grown; score: number }, q: { pos: Grown; score: number }) => number {
   const labels = piece.filter((a) => mol.el[a] !== "C" && mol.el[a] !== "H");
   const rightward = (pos: Grown) => {
     const mean = piece.reduce((s, a) => s + pos.get(a)!.x, 0) / piece.length;
     return labels.reduce((s, a) => s + pos.get(a)!.x - mean, 0);
   };
-  return (p, q) => (Math.abs(p.score - q.score) > 1e-9 ? p.score - q.score : rightward(q.pos) - rightward(p.pos));
+  // (a drawing and the same turned over top to bottom score alike: of the two, a macrolide's ring running counterclockwise from its
+  // ester first - never weighed against the score)
+  const counterclockwise = (pos: Grown) => lactonesCounterclockwise(lactones, pos);
+  return (p, q) =>
+    Math.abs(p.score - q.score) > 1e-9
+      ? p.score - q.score
+      : (lactones.length ? counterclockwise(q.pos) - counterclockwise(p.pos) : 0) || rightward(q.pos) - rightward(p.pos);
 }
 
 /**
@@ -1236,6 +1249,8 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
     const chainHere = levelChainOf(mol, piece);
     // (its steroids, by the core's numbering: their frame and their C-18 and C-19 - ./steroidFrame)
     const steroidsHere = steroidsIn(mol, piece);
+    // (its macrolides, by the core's ring esters and their numbering: which way round each ring lies - ./lactoneFrame)
+    const lactonesHere = lactonesIn(mol, piece);
     // (its rows of fused rings and its pair of ring systems on one bond, by the core's pairs: which way round they lie - ./ringRows)
     const rowsHere = ringRowsIn(mol, piece);
     // (its nucleosides, by the core's: their furanoses' frame - ./nucleosideFrame)
@@ -1323,7 +1338,7 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
       // (a dinucleotide's two nucleosides stacked, its diphosphate upright on the left - ./nucleosideFrame)
       .concat(stackedDinucleotides(mol, piece, (frame) => grow(mol, piece, setUp(frame).L, frame, sides, setUp(frame).H, upright, onChair)).map((pos) => ({ pos, m: flat, start: 0, mirrored: false })))
       .map((c) => ({ ...c, score: c.m.score(c.pos) }))
-      .sort(bestFirst(mol, piece));
+      .sort(bestFirst(mol, piece, lactonesHere));
     // (a peptide's main chain grown level, its N end left: each of its bonds off a ring at 30 degrees above or below level, rightwards;
     // only those frames go on - or, where none lays every such bond so, those that lay the most so)
     const levelBonds = (pos: Grown) => {
@@ -1367,8 +1382,11 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
       return Math.abs(angleOf(sub(c, alpha)) - Math.PI / 6) < LEVEL_WITHIN && n.y < alpha.y;
     };
     const laid = lowered.some((c) => rising(c.pos)) ? lowered.filter((c) => rising(c.pos)) : lowered;
+    // (and a macrolide's frame set by its ester, as a steroid's by its skeleton: only the frames that lay each such ring's ester on its
+    // left go on - or those that breach that least - the measure then choosing which way up, and where it leaves a drawing and the same
+    // turned over alike, the ring running counterclockwise from its ester: `lactonesLaid`, `bestFirst`)
     // (so too a nucleoside's furanose: its ring O at the apex, C-1' and its base to the right, C-5' up and left - `nucleosidesLaid`)
-    const tried = nucleosidesLaid(mol, nucleosidesHere, steroidsLaid(steroidsHere, laid));
+    const tried = nucleosidesLaid(mol, nucleosidesHere, steroidsLaid(steroidsHere, lactonesLaid(lactonesHere, laid)));
     let best: { pos: Grown; score: number; m: Measures; mirrored: boolean; drafted?: Grown; k?: number };
     // (each start - flat, turned at each angle - carried through the steps
     // below on its own, its best few at each: a start that grows a little
@@ -1386,7 +1404,7 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
         start: cand.start,
         mirrored: cand.mirrored,
       }))
-      .sort(bestFirst(mol, piece));
+      .sort(bestFirst(mol, piece, lactonesHere));
     // and the best few set right within their small sides - every one, for
     // a small piece
     const deeper = ofEach(improved, piece.length <= 40 ? improved.length : 3).map((cand) => ({
@@ -1410,7 +1428,7 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
       const pool = own.some((d) => d.score <= grown.score + 1e-9) ? own : [grown, ...own];
       // (and the first of the rest that lies the right way round where none of the best few does: so that a drawing that lies so is
       // still there to be chosen among those alike in the higher rules, below - `firstAndLaid`)
-      return firstAndLaid(rowsHere, steroidsLaid(steroidsHere, pool.sort(bestFirst(mol, piece))), piece.length <= 80 ? Math.max(1, Math.floor(FINALISTS / starts.length)) : 1);
+      return firstAndLaid(rowsHere, steroidsLaid(steroidsHere, pool.sort(bestFirst(mol, piece, lactonesHere))), piece.length <= 80 ? Math.max(1, Math.floor(FINALISTS / starts.length)) : 1);
     });
     const opening = pickedBefore ? undefined : ringsOpened;
     const set = steroidsLaid(
@@ -1421,7 +1439,7 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
           const done = untangle(mol, piece, joined.pos, joined.score, cand.m.score, holds, heldHere, branchesHeld, opening, lengthsHeld);
           return { ...done, flaws: cand.m.flaws(done.pos), m: cand.m, start: cand.start, mirrored: cand.mirrored, k };
         })
-        .sort(bestFirst(mol, piece)),
+        .sort(bestFirst(mol, piece, lactonesHere)),
     );
     // (each set right to the end - its sugars faced, room made for its
     // H's and names, its fans settled)

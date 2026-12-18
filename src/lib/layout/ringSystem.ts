@@ -207,7 +207,8 @@ function shapesFor(mol: Molecule, ring: number[]): Point[][] {
  * reads best kept. A cyclic peptide is tried in its class's outlines
  * instead, found for its own atoms, which stand round each in ring order
  * (`outlinesByClass`); an odd macrolide in its own outlines too, after the
- * shapes, each with its lactone at the lower left (`oddMacrolideOutlines`).
+ * shapes, each turned to fit its lactone as the shapes are fitted
+ * (`oddMacrolideOutlines`).
  * One of twelve or more that runs through a smaller ring, or has one fused
  * on a side, holds that ring to its shape (`cornersHeld`): where a way it
  * is tried turns a corner of that ring the other way - bending the ring in
@@ -227,7 +228,7 @@ export function macrocycleVariants(mol: Molecule, ring: number[], rings: number[
     return fits.map(({ shift, way }) => ({ shape, at: (i: number) => (((shift + way * i) % n) + n) % n }));
   });
   const lactone = macrolactone(mol, ring, rings);
-  const lying = (shape: Point[]) => ({ shape: lactone ? lactoneLowerLeft(shape, lactone) : shape, at: (i: number) => i });
+  const lying = (shape: Point[]) => ({ shape: lactone ? fittedToLactone(shape, lactone) : shape, at: (i: number) => i });
   const beside = (oddMacrolideOutlines(mol, ring, rings, fixed) ?? []).map(lying);
   const tried = [...shapes, ...beside];
   // (the rings it runs through held to their shape; where no way holds them and none can be found, the ways as they are)
@@ -981,9 +982,11 @@ function macrocycleFit(
   }
   // a double bond in the ring keeps its cis or trans
   const fixed = fixedDoubles(mol, ring);
-  // A macrolide's lactone at the lower left, the ring numbered from its
-  // carbonyl carbon counterclockwise (docs/LAYOUT-2D.md, section 4): among
-  // fits that put the heavy groups outside as well, the one that does
+  // A macrolide's lactone fitted at the shape's lower left as the shape is
+  // given, the ring running counterclockwise from its carbonyl carbon: among
+  // fits that put the heavy groups outside as well, the one that does. A
+  // fit only - the frames turn and mirror the whole drawing after, and
+  // where the lactone lies on the page is set there (./lactoneFrame)
   const lactone = macrolactone(mol, ring, rings);
   const at = (shift: number, way: number, k: number) => shape[(((shift + way * k) % n) + n) % n];
   let best = { shift: 0, way: 1 };
@@ -1011,11 +1014,11 @@ function macrocycleFit(
 }
 
 /**
- * How far a macrolide's lactone lies from the lower left of its ring, the
- * ring centred: its carbonyl carbon `c1` right of or above the ring's middle
- * (by half a bond) 2 each, and the ring running from it to C2, `c2`,
- * clockwise 4 - numbered counterclockwise, C2 lies to its right along the
- * bottom.
+ * How far a macrolide's lactone lies from the lower left of its shape as the
+ * shape is given, the shape centred: its carbonyl carbon `c1` right of or
+ * above the middle (by half a bond) 2 each, and the ring running from it to
+ * C2, `c2`, clockwise 4. Where the lactone lies on the page is not this:
+ * the frames turn and mirror the drawing after (./lactoneFrame).
  */
 function lactoneAway(c1: Point, c2: Point): number {
   return (c1.x > -0.5 ? 2 : 0) + (c1.y > -0.5 ? 2 : 0) + (cross(c1, c2) < 0 ? 4 : 0);
@@ -1024,10 +1027,10 @@ function lactoneAway(c1: Point, c2: Point): number {
 /**
  * A macrolide's outline (`oddMacrolideOutlines`), centred: as it lies,
  * turned half round, or mirrored across either axis - each as wide as it
- * was - whichever first sets its lactone at the lower left best
+ * was - whichever first fits its lactone as the shapes are fitted
  * (`lactoneAway`).
  */
-function lactoneLowerLeft(shape: Point[], lactone: { c1: number; c2: number }): Point[] {
+function fittedToLactone(shape: Point[], lactone: { c1: number; c2: number }): Point[] {
   let best = shape;
   let bestCost = Infinity;
   for (const [sx, sy] of [

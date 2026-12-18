@@ -13,6 +13,7 @@ import type { Acyls } from "../chem/perception/acyls";
 import type { Residues } from "../chem/perception/residues";
 import type { Steroid } from "../chem/perception/steroids";
 import { ringPairsOf, type RingPair } from "../chem/perception/ringPairs";
+import { macrolactonesOf, type Macrolactone } from "../chem/perception/macrolactones";
 import { smallestRings } from "../chem/perception/rings";
 import { linearMiddle } from "../chem/perception/stereo/runs";
 import { ringAxesOf, type RingAxis } from "../chem/perception/ringAxis";
@@ -151,6 +152,8 @@ export type Molecule = {
   steroids: readonly Steroid[];
   /** The pairs of ring systems on one bond, each the only two of its piece, the principal one first, as the core has them (`ringPairsOf`). */
   ringPairs: readonly RingPair[];
+  /** The rings of twelve or more with an ester in them, each numbered from its ester's carbonyl carbon, as the core has them (`macrolactonesOf`). */
+  macrolactones: readonly Macrolactone[];
 };
 
 /** A ring bound face-on to a metal through all its atoms, as `Molecule.eta` has it. */
@@ -406,6 +409,7 @@ export function perceive(input: LayoutInput): Molecule {
     ringAxes: ringAxesOf(graph, facts),
     steroids: facts.steroids,
     ringPairs: ringPairsOf(graph, facts),
+    macrolactones: macrolactonesOf(graph, facts),
     tetra: new Map(
       input.atoms.flatMap((a, i): [number, Tetrahedral][] => (a.tetra ? [[i, a.tetra]] : [])),
     ),
