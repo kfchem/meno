@@ -21,6 +21,11 @@ export type CleanUpFacts = {
   turnable: boolean;
   /** A bond of one of them is named: the bond the screen was opened on, or the one bond selected. */
   bond: boolean;
+  /**
+   * One of them lies in a step of a reaction drawn with an arrow whose atom map stands for the drawing as it is (the map *Atom map*
+   * makes and keeps on the arrow): its structures before the arrow and after it, and which atoms of the one are which of the other.
+   */
+  reaction: boolean;
 };
 
 /**
@@ -86,6 +91,20 @@ export const CLEAN_UP_ROWS = [
       { value: "flat", name: "Flat", says: "every sugar ring flat with wedges, and a chair or Haworth ring drawn by hand laid flat too" },
     ],
     needs: ["whole", "sugar"],
+  },
+  {
+    field: "reaction",
+    name: "Reaction",
+    says: "the structures of a reaction drawn with an arrow whose atom map is made (Atom map)",
+    choices: [
+      { value: "own", name: "Each on its own", says: "each structure drawn on its own, as the other options draw it" },
+      {
+        value: "alike",
+        name: "Alike across the arrow",
+        says: "every structure of the step cleaned up, then each after the arrow turned by steps of 30 degrees - or turned over, its wedges and hashes exchanged so that the compound is the same - to lie as the structure before the arrow it shares most mapped atoms with lies, each where it stands; in a scheme of several steps each step follows the structure before its arrow, so the whole scheme follows its first starting material; for a whole structure",
+      },
+    ],
+    needs: ["whole", "reaction"],
   },
 ] as const satisfies readonly Row[];
 

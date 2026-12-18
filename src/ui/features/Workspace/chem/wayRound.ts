@@ -101,7 +101,7 @@ export function placesAfter(part: Model, change: Relayout): Map<number, Pt> {
 }
 
 /** The middle of some places: their mean. */
-function middleOf(ps: Iterable<Pt>): Pt {
+export function middleOf(ps: Iterable<Pt>): Pt {
   let [x, y, n] = [0, 0, 0];
   for (const p of ps) {
     x += p.x;
@@ -130,23 +130,39 @@ const smallerFirst = (p: number, q: number) => Math.abs(p) - Math.abs(q);
  * (0) where fewer than two of them are in both.
  */
 export function nearestLatticeTurn(before: ReadonlyMap<number, Pt>, after: ReadonlyMap<number, Pt>, ids: readonly number[]): number {
-  const both = ids.filter((id) => before.has(id) && after.has(id));
-  if (both.length < 2) return 0;
-  const [mb, ma] = [middleOf(both.map((id) => before.get(id)!)), middleOf(both.map((id) => after.get(id)!))];
+  return nearestWay(before, after, ids.map((id) => [id, id] as const)).angle;
+}
+
+/**
+ * The way round by a step of the lattice (`angle`, radians, anticlockwise, from -150 to 180 degrees) - and, where `over` may, turned
+ * over first, left for right (`over`) - that leaves each atom of `after` nearest its partner in `before` (`pairs`: an atom of `after`
+ * and its partner, by id), each set about its own middle: the least sum of their squared moves - on a tie, not turned over before
+ * turned over, then the smaller turn. None (0, not over) where fewer than two pairs are in both.
+ */
+export function nearestWay(
+  before: ReadonlyMap<number, Pt>,
+  after: ReadonlyMap<number, Pt>,
+  pairs: readonly (readonly [number, number])[],
+  over = false,
+): { angle: number; over: boolean } {
+  const both = pairs.filter(([a, b]) => before.has(b) && after.has(a));
+  if (both.length < 2) return { angle: 0, over: false };
+  const [mb, ma] = [middleOf(both.map(([, b]) => before.get(b)!)), middleOf(both.map(([a]) => after.get(a)!))];
   const origin = { x: 0, y: 0 };
-  const moved = (angle: number) =>
-    both.reduce((sum, id) => {
-      const a = after.get(id)!;
-      const b = before.get(id)!;
-      const t = turnedPoint({ x: a.x - ma.x, y: a.y - ma.y }, origin, angle);
+  const moved = (angle: number, flipped: boolean) =>
+    both.reduce((sum, [ai, bi]) => {
+      const a = after.get(ai)!;
+      const b = before.get(bi)!;
+      const t = turnedPoint({ x: flipped ? ma.x - a.x : a.x - ma.x, y: a.y - ma.y }, origin, angle);
       return sum + ownMath.sq(t.x - (b.x - mb.x)) + ownMath.sq(t.y - (b.y - mb.y));
     }, 0);
   const turns = Array.from({ length: 12 }, (_, k) => (k - 5) * LATTICE_STEP).sort(smallerFirst);
-  let best = turns[0];
-  let least = moved(best);
-  for (const t of turns.slice(1)) {
-    const m = moved(t);
-    if (m < least - TIE * Math.max(m, least)) [best, least] = [t, m];
+  const ways = [...turns.map((angle) => ({ angle, over: false })), ...(over ? turns.map((angle) => ({ angle, over: true })) : [])];
+  let best = ways[0];
+  let least = moved(best.angle, best.over);
+  for (const w of ways.slice(1)) {
+    const m = moved(w.angle, w.over);
+    if (m < least - TIE * Math.max(m, least)) [best, least] = [w, m];
   }
   return best;
 }

@@ -15,9 +15,11 @@ import { cleanUp } from "../chem/cleanUp";
 import { structureFromSmiles, withoutStereoOpen } from "../chem/fromSmiles";
 import { createWorkspaceDocument, type WorkspaceDocument } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";
-import type { Bond, Model } from "../store/types";
+import type { Arrow, Bond, Model } from "../store/types";
+import { schemeOf } from "../chem/testdata/reactionStep";
 import { setConnectionMaker } from "./connections";
 import { changesCounted } from "./changesSaid";
+import { OUTSIDE_TOO } from "./reach";
 import { callLine, refusalSaid } from "./said";
 import { scriptedModel } from "./scripted";
 import { callTool } from "./tools";
@@ -53,10 +55,10 @@ function quarterTurned(m: Model): Model {
   return { ...m, atoms: m.atoms.map((a) => ({ ...a, x: cx - (a.y - cy), y: cy + (a.x - cx) })) };
 }
 
-/** A page holding `model` - its next name past its own - with a conversation over FRAME that may read and propose. */
-function page(model: Model) {
+/** A page holding `model` and `arrows` - its next name past its own - with a conversation over FRAME that may read and propose. */
+function page(model: Model, arrows: Arrow[] = []) {
   const doc = createWorkspaceDocument();
-  doc.reset({ ...doc.getState(), model, nextId: Math.max(...model.atoms.map((a) => a.id), ...model.bonds.map((b) => b.id)) + 10 });
+  doc.reset({ ...doc.getState(), model, arrows, nextId: Math.max(...model.atoms.map((a) => a.id), ...model.bonds.map((b) => b.id), ...arrows.map((a) => a.id)) + 10 });
   const store = createEditorStore(doc);
   connectStoreToDocument(store, doc);
   const id = store.getState().addConversation(FRAME)!;
@@ -73,9 +75,9 @@ function page(model: Model) {
 }
 
 /** The same drawing on a page of its own, cleaned up as the screen does it: `run` given the editor's store. */
-async function screen(model: Model, run: (store: ReturnType<typeof createEditorStore>) => Promise<void>): Promise<Model> {
+async function screen(model: Model, run: (store: ReturnType<typeof createEditorStore>) => Promise<void>, arrows: Arrow[] = []): Promise<Model> {
   const doc = createWorkspaceDocument();
-  doc.reset({ ...doc.getState(), model, nextId: Math.max(...model.atoms.map((a) => a.id), ...model.bonds.map((b) => b.id)) + 10 });
+  doc.reset({ ...doc.getState(), model, arrows, nextId: Math.max(...model.atoms.map((a) => a.id), ...model.bonds.map((b) => b.id), ...arrows.map((a) => a.id)) + 10 });
   const store = createEditorStore(doc);
   connectStoreToDocument(store, doc);
   await run(store);
@@ -95,13 +97,22 @@ const atomForAtom = (m: Model) => ({
 
 /**
  * For each option of the one table, a structure it changes something for, drawn awry: 4-(tert-butyldimethylsilyloxy)butanol's OTBS
- * for Labels, ibuprofen for Way round, a glucopyranose for Chairs. A new option takes a structure here - the sweep below asks for one.
+ * for Labels, ibuprofen for Way round, a glucopyranose for Chairs; for Reaction, a step - anisole brominated at its 4-position, the
+ * product written with the anisole's atoms first, in its order - drawn as the engine draws each, its atom map made (`stepFor`). A new
+ * option takes a structure here - the sweep below asks for one.
  */
 const FOR: Readonly<Record<CleanUpField, string>> = {
   labels: "CC(C)(C)[Si](C)(C)OCCCCO",
   wayRound: "CC(C)Cc1ccc(cc1)C(C)C(=O)O",
   chairs: "OC[C@H]1O[C@@H](O)[C@H](O)[C@@H](O)[C@@H]1O",
+  reaction: "COc1ccccc1>>COc1ccc(cc1)Br",
 };
+
+/** A step written `before>>after`, drawn as the engine draws each, the first eight atoms of each paired by its map, in the frame (testdata/reactionStep). */
+function stepFor(text: string, dx = 0): { model: Model; arrows: Arrow[] } {
+  const { model, arrows } = schemeOf(text.split(">>"), [8]);
+  return { model: { ...model, atoms: model.atoms.map((a) => ({ ...a, x: a.x + dx, y: a.y + 20 })) }, arrows: arrows.map((a) => ({ ...a, x: a.x + dx, y: a.y + 20 })) };
+}
 
 afterEach(() => setConnectionMaker(() => null));
 
@@ -112,18 +123,20 @@ describe("clean_up with options: the screen's run with the same picks, atom for 
 
   for (const row of CLEAN_UP_ROWS) {
     it(`${row.name}: each choice, and none given, draws what Clean up with options draws with that pick`, async () => {
-      // (Way round on a drawing turned a quarter turn: As it lies keeps it so, Standard turns it back)
-      const m = row.field === "wayRound" ? quarterTurned(await awry(FOR[row.field])) : await awry(FOR[row.field]);
+      // (Way round on a drawing turned a quarter turn: As it lies keeps it so, Standard turns it back; Reaction on a step, its map made)
+      const { model: m, arrows } = row.field === "reaction" ? stepFor(FOR.reaction) : { model: row.field === "wayRound" ? quarterTurned(await awry(FOR[row.field])) : await awry(FOR[row.field]), arrows: [] };
       const first = Math.min(...m.atoms.map((a) => a.id));
       const drawn: Model[] = [];
       // (none given, an empty record, then each choice - but a bond's: those are named by a bond, asked in cleanUpWith.test.ts: the screen's run picking it, the menu's structure the one under the pointer)
       const asks: { options?: Picks; picks: Picks }[] = [{ picks: {} }, { options: {}, picks: {} }, ...row.choices.filter((c) => c.value !== "level" && c.value !== "upright").map((c) => ({ options: { [row.field]: c.value }, picks: { [row.field]: c.value } }))];
       for (const ask of asks) {
-        const p = page(m);
+        const p = page(m, arrows);
         await p.cleanUpCalled({ ids: [`structure:${first}`], ...(ask.options ? { options: ask.options } : {}) });
-        expect(p.answers(), JSON.stringify(ask)).toEqual([{ ok: true, answer: expect.objectContaining({ cleaned: [expect.stringMatching(/^structure:\d+$/)] }) }]);
+        // (one structure cleaned up - both of the step, drawn alike across its arrow)
+        const many = ask.picks.reaction === "alike" ? 2 : 1;
+        expect(p.answers(), JSON.stringify(ask)).toEqual([{ ok: true, answer: expect.objectContaining({ cleaned: Array.from({ length: many }, () => expect.stringMatching(/^structure:\d+$/)) }) }]);
         const mine = p.doc.getState().model;
-        const theirs = await screen(m, (store) => cleanUp(store, first, askedOf(ask.picks)));
+        const theirs = await screen(m, (store) => cleanUp(store, first, askedOf(ask.picks)), arrows);
         expect(atomForAtom(mine), JSON.stringify(ask)).toEqual(atomForAtom(theirs));
         expect(mine).toEqual(theirs);
         drawn.push(mine);
@@ -272,10 +285,11 @@ describe("clean_up: what it keeps, what it takes by a part, and what it refuses"
 
   it("refuses what the screen does not offer, and what is not of the table, in words - the page as it was", async () => {
     const refusals: [Record<string, unknown>, string][] = [
-      [{ ids: ["structure:1"], options: { label: "auto" } }, 'Clean-up has no option "label": only "labels", "wayRound", "chairs"'],
+      [{ ids: ["structure:1"], options: { label: "auto" } }, 'Clean-up has no option "label": only "labels", "wayRound", "chairs", "reaction"'],
       [{ ids: ["structure:1"], options: { labels: "none" } }, '"labels" is one of "auto", "byName", "byNameAlkylsDrawn", "drawnOut", "kept", not "none"'],
       [{ ids: ["structure:1"], options: "drawnOut" }, '"options" is an object - Options by name'],
       [{ ids: ["structure:1"], options: { chairs: "flat" } }, 'Clean-up\'s "chairs" is for sugar rings: none of these structures holds any'],
+      [{ ids: ["structure:1"], options: { reaction: "alike" } }, `Clean-up's "reaction" is for ${CLEAN_UP_ROWS.find((r) => r.field === "reaction")!.says}: none of these structures holds any`],
       [{ ids: ["atom:3", "atom:4"], options: { labels: "drawnOut" } }, "Options are for whole structures: a part is cleaned up alone, as Clean up this part does"],
       [{ ids: ["structure:1", "arrow:1"] }, "Only structures, or their atoms and bonds, are cleaned up"],
       [{ ids: ["atom:3/h"] }, "Only structures, or their atoms and bonds, are cleaned up"],
@@ -295,6 +309,24 @@ describe("clean_up: what it keeps, what it takes by a part, and what it refuses"
     const p = page(hexanol());
     await p.cleanUpCalled({ ids: ["atom:3", "atom:4"], options: { labels: "auto" } });
     expect(p.answers()[0]).toMatchObject({ ok: true });
+  });
+
+  it("Reaction, Alike across the arrow, asked of a product whose starting material stands past the frame: refused as any change reaching past it is, the page as it was", async () => {
+    // (the step drawn across the frame's left edge: its starting material outside, its product inside)
+    const base = stepFor(FOR.reaction);
+    const { model, arrows } = stepFor(FOR.reaction, FRAME.x0 - 2 - Math.max(...base.model.atoms.filter((a) => a.id < 100).map((a) => a.x)));
+    expect(Math.max(...model.atoms.filter((a) => a.id < 100).map((a) => a.x))).toBeLessThan(FRAME.x0);
+    expect(Math.min(...model.atoms.filter((a) => a.id > 100).map((a) => a.x))).toBeGreaterThan(FRAME.x0);
+    const p = page(model, arrows);
+    const before = p.doc.getState();
+    await p.cleanUpCalled({ ids: ["structure:101"], options: { reaction: "alike" } });
+    const a = p.answers()[0] as { ok: boolean; answer: string };
+    expect([a.ok, refusalSaid(a.answer)]).toEqual([false, OUTSIDE_TOO]);
+    expect(p.doc.getState().model).toBe(before.model);
+    // (each on its own: the product, in the frame, cleaned up)
+    const q = page(model, arrows);
+    await q.cleanUpCalled({ ids: ["structure:101"], options: { reaction: "own" } });
+    expect(q.answers()).toEqual([{ ok: true, answer: expect.objectContaining({ cleaned: ["structure:101"] }) }]);
   });
 
   it("says a structure drawn so already, and an atom alone, as nothing to do - nothing made", async () => {
