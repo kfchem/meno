@@ -425,10 +425,21 @@ export function placeStereo(
     // chain kept plain): a bond to an end atom that is not a centre - a methyl, an OH, an NH2; a chain's first bond; a bond to an acyl
     // carbon, a C=O's carbon, only after those - and at a ring atom with an H, after the drawn H too: the H carries the mark and that
     // bond stays plain (the maintainer's ruling: yohimbine's C16, proline's alpha carbon); a drawn H; a bond to another centre; a
-    // bond along a peptide's main chain; and last a ring bond - to a saturated atom before one with a double bond, and to another
-    // centre last of all. What is a centre, and whether the centre's H must be drawn, are the core's (perception/
-    // stereo/open `marks`); the rest is the drawing's.
+    // bond along a peptide's main chain; and last a ring bond - at a centre whose bonds all lie in rings, a bond of one ring before
+    // a bond two rings share; then to a saturated atom before one with a double bond, and to another centre last of all. What is a
+    // centre, and whether the centre's H must be drawn, are the core's (perception/stereo/open `marks`); the rest is the drawing's.
     const marks = places.marks(c);
+    // (at a centre whose bonds all lie in rings - a quaternary carbon where rings are fused - a bond of one ring only before a bond two
+    //  rings share, wherever there is one: a wedge on a bond two rings share stands for both rings at once and reads as the fusion's
+    //  own, where one on a bond of one ring says which face that ring's bond leaves by. Not a bond into a bridge drawn across or
+    //  inside the rings: there the bridge's bond is marked, as above)
+    const ringsOn = (n: number) =>
+      mol.ringsOf[c].filter((i) => {
+        const r = mol.rings[i];
+        const k = r.indexOf(c);
+        return r[(k + 1) % r.length] === n || r[(k + r.length - 1) % r.length] === n;
+      }).length;
+    const oneRingBond = !outs.length && mol.neighbours[c].some((n) => ringsOn(n) === 1);
     // (a ring atom's two groups out of its rings, both marked only where both are simple (`commit`): a group that is a ring's atom
     //  taken as late as one that is a centre, so that the small group carries the one mark - vinblastine's C16' on its ester, the bond
     //  to the other half plain)
@@ -448,6 +459,7 @@ export function placeStereo(
       //  in front or behind shows the centre, as a bridged bicycle's bridge does - the maintainer's ruling)
       const rank = side && insideHeads.has(c) ? INTO_INSIDE_BRIDGE :
         (ringed ? (ringFirst ? 1 : 100) + (side ? -0.5 - (0.5 * room(n)) / Math.PI : !centre && unsaturated(n) ? 1 : 0) : 0) +
+        (ringed && oneRingBond && !side && ringsOn(n) > 1 ? RING_BOND_SHARED : 0) +
         (end ? 0 : 2) +
         (centre || (besideComplex && !inRing && mol.systemOf[n] >= 0) ? 4 : 0) +
         (acyl ? (afterTheH.has(n) ? ACYL_AFTER_AN_H : ACYL_AFTER_A_CHAIN) : 0) +
@@ -831,6 +843,13 @@ const ZIGZAG_ON = (20 * Math.PI) / 180;
 
 /** What a bond along a peptide's main chain adds to its rank as a place for a mark: more than a drawn H's, so it is taken last. */
 const MAIN_CHAIN_LAST = 50;
+
+/**
+ * What a bond two rings share adds to its rank as a place for the mark of a centre whose bonds all lie in rings, where one of them
+ * lies in one ring only: more than a bond of one ring can have added - to a centre (4), to a chain's middle (2), to a double bond (1),
+ * a run of wedges (20) - so that every bond of one ring comes first.
+ */
+const RING_BOND_SHARED = 30;
 
 /** The rank of a bridgehead's bond into a one-atom bridge drawn inside its ring as a place for its mark: first, before an H that must be drawn (-10). */
 const INTO_INSIDE_BRIDGE = -20;

@@ -2013,7 +2013,12 @@ quarter of a bond: with less, taxol's AcO sat on its OBz.
   that a centre beside an ester or an amide carbonyl is marked on its other
   chain (aspartame's, salinomycin's), and at a ring atom with an H after the
   H too (below); a drawn H; a bond to another centre;
-  a bond along a peptide's main chain (below); and last a ring bond - to a
+  a bond along a peptide's main chain (below); and last a ring bond - at a
+  centre whose bonds all lie in rings, a bond of one ring before a bond two
+  rings share (a wedge on a bond two rings share reads as the fusion's own,
+  not as the way one ring's bond leaves the atom; only where every bond is
+  shared does one carry it, and a bond into a bridge drawn across or inside
+  the rings keeps its mark, below), then to a
   saturated atom before one with a double bond or in an aromatic ring, and
   to another centre last of all: galantamine's quaternary carbon, all four
   of its bonds in rings, is marked on its bond to its CH2, not to its aryl
