@@ -234,8 +234,7 @@ export function macrocycleVariants(mol: Molecule, ring: number[], rings: number[
   const held = cornersHeld(ring, rings);
   const holds = ({ shape, at }: { shape: Point[]; at: (i: number) => number }) => !held || heldMisses(shape, at, held) === 0;
   if (held && !tried.every(holds)) {
-    // (outlines found for it join where each way that holds them turns its lactone's C=O into it, its groups mostly in with it:
-    // sirolimus's one such shape, its cyclohexyl crowded inside)
+    // (outlines found for it join where each way that holds them turns its lactone's C=O into it, its groups mostly in with it)
     const holding = tried.filter(holds);
     const fair = holding.some(({ shape, at }) => {
       const out = cornersOut(shape);
