@@ -2314,7 +2314,7 @@ cleaned up between fixed neighbours is drawn as *Auto*.
   testosterone's C8, C9 and C14 on C7, C11 and C15, a decalin's two
   fusion carbons each on a bond of one ring. A centre that cannot be said
   without its H - sparteine's two bridgeheads, phorbol's C14 (the CH of
-  its three-membered ring), in the bench 13 H's in 11 structures - keeps
+  its three-membered ring), in the bench 10 H's in 8 structures - keeps
   that H alone, and Meno says so once for the structure, by its one mark
   at its top right (*When the layout cannot draw it right*): "1 H drawn
   though none was asked: nothing else states its centre". No ring is
