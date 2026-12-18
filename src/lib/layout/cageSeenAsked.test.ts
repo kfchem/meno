@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { layout2D } from "./engine";
 import { fromSmiles } from "./testdata/fromSmiles";
+import { measured } from "../../testing/timeouts";
 import { seenDrawings } from "./cageSeen";
 
 // (the search for a seen drawing, counted: what a drawing that stays as it was must not pay for)
@@ -27,18 +28,18 @@ describe("when a drawing as the solid is seen is looked for", () => {
     vi.mocked(seenDrawings).mockClear();
     layout2D(fromSmiles(smiles));
     expect(seenDrawings).not.toHaveBeenCalled();
-  }, 30_000);
+  }, measured(1500));
 
   it.each(NEVER)("not for a lone cage: %s", (smiles) => {
     vi.mocked(seenDrawings).mockClear();
     layout2D(fromSmiles(smiles));
     expect(seenDrawings).not.toHaveBeenCalled();
-  });
+  }, measured(1500));
 
   it("where the first drawing is from the solid with bonds crossing, once, and only for fewer crossings than it has", () => {
     vi.mocked(seenDrawings).mockClear();
     layout2D(fromSmiles(PADDLE));
     expect(seenDrawings).toHaveBeenCalledTimes(1);
     expect(vi.mocked(seenDrawings).mock.calls[0][6]).toBe(3);
-  }, 30_000);
+  }, measured(1500));
 });

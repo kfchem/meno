@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { layout2D, layout2DWithoutForms } from "./engine";
 import { perceive } from "./perceive";
 import { fromSmiles } from "./testdata/fromSmiles";
+import { measured } from "../../testing/timeouts";
 import { misreadCentres } from "./readBack";
 import { crossingsSeen, SEEN_LONGEST, SEEN_SHORTEST, seenDrawings, systemCrossings } from "./cageSeen";
 import { bondsWithin, solidOf } from "./cage";
@@ -73,32 +74,32 @@ describe("a solid seen from a side, its bonds on the chair's lines", () => {
       }
       expect(found.map((d) => d.cost)).toEqual([...found.map((d) => d.cost)].sort((p, q) => p - q));
     }
-  });
+  }, measured(1500));
 
   it("draws the three benzene rings round their cage with one crossing where there were three, every bond one length", () => {
     expect(drawnCrossings(PADDLE, layout2DWithoutForms).crossings).toBe(3);
     expect(drawnCrossings(PADDLE).crossings).toBe(1);
     for (const l of lengthsOf(PADDLE)) expect(l).toBeCloseTo(lengthsOf(PADDLE)[0], 6);
-  });
+  }, measured(1500));
 
   it("draws a three-ring across a cage with no crossing where there was one", () => {
     expect(drawnCrossings(THREE_ON_CAGE, layout2DWithoutForms).crossings).toBe(1);
     expect(drawnCrossings(THREE_ON_CAGE).crossings).toBe(0);
-  });
+  }, measured(1500));
 
   it("draws a cage of small rings with fewer crossings, its centres read back as typed", () => {
     const before = drawnCrossings(KETAL_CAGE, layout2DWithoutForms);
     const after = drawnCrossings(KETAL_CAGE);
     expect(after.crossings).toBeLessThan(before.crossings);
     expect(misreadCentres(after.g, after.out)).toEqual([]);
-  });
+  }, measured(1500));
 
   it.each(KEPT)("keeps a flat drawing with a bridge across it as it was: %s", (smiles) => {
     const g = fromSmiles(smiles);
     const out = layout2D(g);
     expect(out).toEqual(layout2DWithoutForms(g));
     expect(misreadCentres(g, out)).toEqual([]);
-  }, 30_000);
+  }, measured(1500));
 
   it("offers no drawing with as many crossings as the one it would replace", () => {
     const { mol, sys } = systemOf(PADDLE);
