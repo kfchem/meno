@@ -2876,11 +2876,50 @@ All hover-based, as above.
       chemist's laid flat, as *Draw flat* lays one; a cage drawn in
       perspective stays so in both). Listed only where the structures hold
       a sugar unit.
+    - *Way round* (between *Labels* and *Chairs*): *Standard* (the key's:
+      the way round Meno's rules lay the structure, however it lay), *As
+      it lies* (that drawing turned as a whole, by a step of the lattice -
+      30 degrees - to lie nearest to how the structure lay: the turn that
+      leaves the least sum of squared moves of its principal part's atoms -
+      its largest ring system, else its longest chain (Brecher 2008,
+      GR-3.4.1) - about the common middle; on a tie the smaller turn.
+      Cholesterol turned a quarter turn by hand comes back turned exactly a
+      quarter turn; turned 100 degrees, a quarter turn too; unturned, as
+      *Standard*), and, where the menu was opened on a bond of the
+      structure or on the page beside one bond selected alone, *This bond
+      level* and *This bond upright* (that drawing turned until the bond
+      lies level, or upright, exactly: of the two turns that do it, the
+      smaller, the one nearer the standard way round - 4-phenyltoluene's
+      methyl stays on the side the standard drawing has it; the bond wins
+      over the lattice. The bond's two atoms stay drawn, no label written
+      over them). A turn is of the whole structure about its middle, which
+      stays where *Standard* puts it: never a mirror, never larger or
+      smaller, every bond, wedge and label as after a turn by hand, no R or
+      S shown; the structure eases into place as for any Clean-up. Listed
+      only where a turn can change something: never for a structure that
+      holds a ring system in perspective - a chair, a cage, a ring the
+      chemist drew so - which is never turned. Where the drawing Clean-up
+      makes holds one all the same (a sugar laid out as a chair, *Chairs*
+      *Auto*), nothing of that structure moves and Meno says why; a bond
+      named that is of no structure cleaned up moves nothing either, said.
+      *Standard* and *As it lies* are listed for whole structures; with a
+      part selected (*A part selected is cleaned alone*) and the menu
+      opened on one of its bonds, the screen is the first item under the
+      icons, *Clean up this part* among them, and lists *Way round*
+      without *As it lies*: the structure - the part and the rest, as one
+      rigid thing - turned until the bond lies level or upright, then the
+      part drawn afresh between the rest's atoms, and the whole turned
+      again where the part moved the bond, so that it lies so exactly;
+      every atom outside the part keeps its distance to every other.
     The options are one table (lib/chem/cleanUpOptions): its rows on this
     screen, the form a conversation is told them in, and the record the
     one door takes (docs/LAYOUT-2D.md, *One door*) all come from it, so a
-    choice is drawn by one path whoever asks. A part selected is not
-    offered it: no option yet changes how a part is drawn.
+    choice is drawn by one path whoever asks. A bond is named on the
+    screen by the bond the menu was opened on, and by a conversation as
+    the record's own form says it, `{"bond": "bond:12", "lies":
+    "level"}`; both are read to the one record. A part selected is offered
+    the screen only where it can change the part's drawing: with a bond
+    named, *Way round*'s two choices of a bond.
   - **A four- or six-bond metal keeps its donors opposite each other as
     drawn** (`oppositesKept`), and so does a main-group atom of six bonds
     (S, Se, Te, P, As, Sb, Si, Ge, a halogen or Xe: lib/chem/arrangement

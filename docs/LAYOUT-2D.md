@@ -2441,7 +2441,18 @@ open the same way for both kinds.
   each sugar a chair where it is known which and a ring in perspective
   kept, or *Flat*, every sugar flat and a chair or Haworth ring the
   chemist drew laid out flat - *Draw flat*'s; a cage the engine draws in
-  perspective stays so in both. *Clean up with options* asks the chemist's picks;
+  perspective stays so in both. *Way round*: *Standard*, the layout's own
+  way round, or the drawing so made turned as a whole about its middle,
+  never mirrored (`src/ui/features/Workspace/chem/wayRound.ts`) - *As it
+  lies*, by the step of the lattice (30 degrees) that leaves its
+  principal part (the largest ring system, else the longest chain) moved
+  least, as a sum of squares, from how it lay; or a bond named,
+  `{bond, lies}`, by the smaller of the two turns that lay it level or
+  upright, its two atoms kept drawn. A structure that holds a ring system
+  in perspective is never turned: asked to be, it is refused, said. The
+  turn comes after the layout, so the layout's rows never see it, and its
+  tests state each turn against the standard drawing as it is made now.
+  *Clean up with options* asks the chemist's picks;
   the same table gives the form a conversation is told (a JSON Schema,
   `optionsForm`) and reads what it gives (`optionsRead`: an option left
   out is its first choice; an unknown option or value is refused, named),
@@ -2496,7 +2507,13 @@ That every way agrees is checked over the benchmark by its own command,
 `npm run layout-one-door` (`src/ui/features/Workspace/chem/cleanUp.door.ts`):
 a placement and then the key, the key a second time, a placement of a
 placement, the same structure from 3D and from a conversation, and a ring
-by its size. It says the ways agree, not that the drawing is right; that
+by its size; *Clean up with options*' choices asked by the screen and by
+a conversation's JSON, one record - *Way round* among them: a structure
+turned a quarter turn by hand, then *As it lies*, is the key's drawing
+turned a quarter turn, each piece Clean-up lays out about its own middle
+(W1), and a bond named lies level or upright within a millionth of a
+radian, its piece the key's drawing turned by the smaller turn and every
+other piece as the key draws it (W2). It says the ways agree, not that the drawing is right; that
 stays with the benchmark.
 
 ## When the layout cannot draw it right

@@ -27,7 +27,16 @@
 //       two atoms or more stay drawn; no alkyl written on a carbon.
 //   For G7 to G11 the record is asked both ways - the screen's picks (cleanUpChoices `askedOf`) and the form a conversation gives, read
 //   (`optionsRead` of its JSON) - and the two must be one record, before it is laid out once.
-// The structures: the layout bench (scripts/layout/molecules.json and heldout.json) as their SMILES give them, G1 to G11; and again
+//   W1  P turned a quarter turn by hand, then Clean up with options, Way round As it lies: each piece Clean-up lays out (a lone ion is
+//       not one) the same as the key's drawing of it turned a quarter turn (chem/wayRound), where the screen offers As it lies - not for
+//       a structure in perspective, which is counted.
+//   W2  P, then Way round This bond level, and This bond upright, of its first bond between two atoms the key's drawing shows by
+//       their element (not a label): that bond level (upright) within a millionth of a radian, its piece the same as the key's drawing
+//       of it turned by the smaller turn that lays it so, and every other piece as the key draws it, where the screen offers it.
+//   For W1 and W2 the screen's record is its row picked as the chemist picks it (cleanUpChoices `rowSet`, of the rows the screen lists
+//   for that structure and bond - chem/cleanUpRows `cleanUpRowsAt`), and the form's the JSON a conversation gives naming the bond
+//   (`{"wayRound": {"bond": "bond:12", "lies": "level"}}`), read; one record, laid out once.
+// The structures: the layout bench (scripts/layout/molecules.json and heldout.json) as their SMILES give them, G1 to G11, W1, W2; and again
 // without their @ marks - a structure whose stereocentres its text leaves open, as a chemist often types one - aconitine first: G1, G2,
 // G3, G5 (from 3D every centre is given). Paclitaxel has its own line, both ways. The bench's metals (organometallics.json): each drawn
 // from its label as Quick Add draws one (utils/quickAddSmiles `namedDrawn`, a group drawn out - not through the door), then placed as a
@@ -46,19 +55,20 @@ import { abbreviationStructure } from "../../../../lib/chem/abbreviations";
 import { optionsRead, type CleanUpOptions } from "../../../../lib/chem/cleanUpOptions";
 import { elementOf } from "../../../../lib/chem/elements";
 import { styleOf } from "../../../../lib/chem/style";
-import { askedOf } from "../cleanUpChoices";
+import { askedOf, rowSet, type Picks } from "../cleanUpChoices";
 import { planStructure } from "../conversation/change";
 import { createWorkspaceDocument, emptyWorkspaceDocument } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import type { Model } from "../store/types";
 import { layRing, namedDrawn } from "../utils/quickAddSmiles";
-import { cleanUp, CleanUpRefused, laidOut } from "./cleanUp";
-import { sugarRingAtoms } from "./cleanUpRows";
+import { cleanUp, CleanUpRefused, fragmentsOf, laidOut } from "./cleanUp";
+import { cleanUpRowsAt, sugarRingAtoms } from "./cleanUpRows";
 import { nextFree } from "./engineLayout";
 import { structureFromSmiles, withoutStereoOpen } from "./fromSmiles";
 import { formulaOf } from "./make3d";
 import { seedIn3d } from "./testdata/flatSeed";
 import { apart, same, type Apart } from "./testdata/oneDrawing";
+import { bondTurn } from "./wayRound";
 
 // (no plugin at hand: a SMILES is Meno's own to read and draw)
 vi.mock("../../../../lib/roles/worker", () => ({
@@ -122,6 +132,7 @@ const counted: Record<string, number> = {};
 const lines: string[] = [];
 const asCame: string[] = [];
 const sugared: string[] = [];
+const unturned: Record<string, string[]> = {};
 
 /** The labels of a drawing - groups written by name - by id, each with its words. */
 const labelsOf = (m: Model) => m.atoms.filter((a) => a.el !== "*" && !elementOf(a.el)).map((a) => `${a.id} ${a.el}`).sort();
@@ -164,6 +175,91 @@ async function askedOnce(P: Model, json: string): Promise<Model | string> {
   return keyed(P, form.options);
 }
 
+/** `m` turned about its middle by `rad` (anticlockwise), every atom, nothing else: as by hand. A quarter turn exactly, where asked. */
+function turnedBy(m: Model, rad: number): Model {
+  const [cx, cy] = [m.atoms.reduce((s, a) => s + a.x, 0) / m.atoms.length, m.atoms.reduce((s, a) => s + a.y, 0) / m.atoms.length];
+  const [cos, sin] = rad === Math.PI / 2 ? [0, 1] : [Math.cos(rad), Math.sin(rad)];
+  return { ...m, atoms: m.atoms.map((a) => ({ ...a, x: cx + (a.x - cx) * cos - (a.y - cy) * sin, y: cy + (a.x - cx) * sin + (a.y - cy) * cos })) };
+}
+
+/** Each piece Clean-up lays out of `m` (`fragmentsOf`, a lone atom not one) turned about its own middle by `turn` of it. */
+function piecesTurned(m: Model, turn: (piece: Set<number>) => number): Model {
+  const at = new Map(m.atoms.map((a) => [a.id, a]));
+  for (const piece of fragmentsOf(m, false)) {
+    const t = turn(piece);
+    if (t === 0) continue;
+    const turned = turnedBy({ atoms: m.atoms.filter((a) => piece.has(a.id)), bonds: [] }, t);
+    for (const a of turned.atoms) at.set(a.id, a);
+  }
+  return { ...m, atoms: m.atoms.map((a) => at.get(a.id)!) };
+}
+
+/** `apart` piece by piece (the pieces of `a` Clean-up lays out), each brought together by its own translation: a piece is laid out alone. */
+function apartByPiece(a: Model, b: Model): Apart {
+  const of = (m: Model, piece: Set<number>): Model => ({ ...m, atoms: m.atoms.filter((x) => piece.has(x.id)), bonds: m.bonds.filter((o) => piece.has(o.a) && piece.has(o.b)) });
+  const out: Apart = { shared: 0, move: 0, worst: null, marks: [] };
+  for (const piece of fragmentsOf(a, false)) {
+    const d = apart(of(a, piece), of(b, piece));
+    out.shared += d.shared;
+    out.marks.push(...d.marks);
+    if (d.move > out.move) [out.move, out.worst] = [d.move, d.worst];
+  }
+  return out;
+}
+
+/**
+ * The record one Clean-up with options asks with *Way round* at `choice`, of `P` - opened on the bond `bond`, where one is named - as the
+ * screen's row picked asks it and as the JSON `json` a conversation gives does: one record, else said; null where the screen does not
+ * offer that choice there.
+ */
+function wayAsked(P: Model, choice: string, json: string, bond?: number): CleanUpOptions | string | null {
+  const row = cleanUpRowsAt(P, null, bond != null ? { bond } : {}).find((r) => r.field === "wayRound");
+  let picks: Picks = {};
+  const option = row && rowSet(row, picks, (field, value) => (picks = { ...picks, [field]: value }), bond).options.find((o) => o.name === choice);
+  if (!option) return null;
+  option.pick();
+  const form = optionsRead(JSON.parse(json));
+  if (!form.ok) return `refused: ${form.why}`;
+  const screen = askedOf(picks);
+  return JSON.stringify(screen) === JSON.stringify(form.options) ? form.options : `the screen asks ${JSON.stringify(screen)}, the form ${JSON.stringify(form.options)}`;
+}
+
+/** How far the bond `id` of `m` lies from level (upright), in radians, either way along it. */
+function offLying(m: Model, id: number, lies: "level" | "upright"): number {
+  const b = m.bonds.find((x) => x.id === id);
+  const [p, q] = [m.atoms.find((a) => a.id === b?.a), m.atoms.find((a) => a.id === b?.b)];
+  if (!p || !q) return Infinity;
+  const t = Math.atan2(q.y - p.y, q.x - p.x) - (lies === "level" ? 0 : Math.PI / 2);
+  return Math.abs(t - Math.PI * Math.round(t / Math.PI));
+}
+
+/** W1 and W2 of one bench structure, placed (`P`) and as the key draws it (`K`). */
+async function wayRound(label: string, P: Model, K: Model) {
+  const T = turnedBy(P, Math.PI / 2);
+  const w1 = wayAsked(T, "As it lies", '{"wayRound": "asItLies"}');
+  if (w1 === null) (unturned.W1 ??= []).push(label);
+  else check("W1 given", label, typeof w1 === "string" ? w1 : apartByPiece(piecesTurned(K, () => Math.PI / 2), await keyed(T, w1)));
+  // (the first bond, by id, between two atoms the key's drawing shows by their element - not an H, not a label)
+  const shown = new Map(K.atoms.filter((a) => a.el !== "H" && elementOf(a.el)).map((a) => [a.id, a]));
+  const bond = K.bonds.find((b) => shown.has(b.a) && shown.has(b.b));
+  if (!bond) return void (unturned.W2 ??= []).push(`${label}: no bond`);
+  for (const lies of ["level", "upright"] as const) {
+    const w2 = wayAsked(P, lies === "level" ? "This bond level" : "This bond upright", JSON.stringify({ wayRound: { bond: `bond:${bond.id}`, lies } }), bond.id);
+    if (w2 === null) {
+      if (lies === "level") (unturned.W2 ??= []).push(label);
+      continue;
+    }
+    if (typeof w2 === "string") {
+      check("W2 given", `${label} ${lies}`, w2);
+      continue;
+    }
+    const X = await keyed(P, w2);
+    const off = offLying(X, bond.id, lies);
+    const t = bondTurn(shown.get(bond.a)!, shown.get(bond.b)!, lies);
+    check("W2 given", `${label} ${lies}`, off > 1e-6 ? `bond ${bond.id} lies ${off} radians off ${lies}` : apartByPiece(piecesTurned(K, (piece) => (piece.has(bond.a) ? t : 0)), X));
+  }
+}
+
 /** The checks of one bench structure, `form` its SMILES as given or without its @ marks. */
 async function structure(name: string, smiles: string, form: "given" | "open") {
   const label = `${name} (${form})`;
@@ -189,6 +285,7 @@ async function structure(name: string, smiles: string, form: "given" | "open") {
       const deep = X.atoms.filter((a) => ring.has(a.id) && a.z != null).length;
       return deep ? `${deep} atoms of its sugar rings in depth` : { shared: X.atoms.length, move: 0, worst: null, marks: [] };
     }));
+    await wayRound(label, P, K);
     const BY_NAME = '{"labels": "byName"}';
     check("G9 given", label, await asked(P, BY_NAME, async (X) => {
       const drawn = X.atoms.filter((a) => elementOf(a.el) && a.el !== "H").length;
@@ -232,6 +329,7 @@ describe("one door: a structure placed is drawn as the Clean-up key draws it", (
       ...Object.keys(counted).map((g) => `${g}: ${fails[g]?.length ?? 0} of ${counted[g]} differ`),
       ...lines,
       `G8 given: ${sugared.length} with a sugar unit (${sugared.join(", ")})`,
+      ...Object.entries(unturned).map(([w, names]) => `${w} given: not offered for ${names.length}, a ring system in perspective (${names.join(", ")})`),
       ...[...LEFT_OUT].map(([name, why]) => `left out: ${name} - ${why}`),
       ...asCame.map((s) => `metal left as it came, the layout refusing it: ${s}`),
       ...Object.values(fails).flat(),
