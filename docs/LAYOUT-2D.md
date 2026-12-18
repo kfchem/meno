@@ -1819,7 +1819,14 @@ moves, with the room the page keeps round a label (`labelsCrossed`),
 where none ran through that label before - every atom drawn as it is,
 only the labels the move carries read, and without the wedges and the
 H's drawn on centres, whose placing would cost every move tried more
-than the reading (`engine.ts` `carriedThrough`): bryostatin
+than the reading (`engine.ts` `carriedThrough`). Those labels are read
+from the part of the drawing round them: the labels and the sides of
+the double bonds are worked out from the whole drawing, as the page
+does, and only the bonds within a bond length of a label's farthest
+glyph are read, drawn with every bond three bond lengths further out
+(`labelsRead.ts` `labelsLandingNear`); a check run reads the whole
+drawing as well on every call and counts where the two differ
+(`npm run layout-drawings -- --check-near`): bryostatin
 1's hemiketal OH, in the pocket its macrocycle leaves between the two
 pyrans joined by their CH2, was shortened and turned into that CH2's
 bond.

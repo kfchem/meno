@@ -5,7 +5,8 @@
  * atom apart, which is trimmed to it - and on another label where it comes as near to one of that label's glyphs. Everything at
  * bond length 1.
  */
-import { buildAllPrimitives, buildTextLabels, implicitHydrogens, labelHulls, labelSetOf, type Atom, type Bond } from "../chem/layout2d";
+import { buildAllPrimitives, buildTextLabels, implicitHydrogens, labelHulls, labelSetOf, type Atom, type Bond, type TextItem } from "../chem/layout2d";
+import { doubleBondSides } from "../chem/doubleSides";
 import { DEFAULT_STYLE_CHOICE, layoutOptionsFor, styleOf } from "../chem/style";
 import { NOMINAL_BOND_LENGTH } from "../chem/acs";
 import type { LabelSide } from "./names";
@@ -46,7 +47,102 @@ export function labelsLanding(
   within = LANDS_WITHIN,
   of?: ReadonlySet<number>,
 ): Set<string> {
-  const out = new Set<string>();
+  const { drawnAtoms, drawnBonds } = drawnOf(atoms, bonds);
+  const labels = buildTextLabels(drawnAtoms, OPTIONS, drawnBonds);
+  const drawn = buildAllPrimitives(drawnAtoms, drawnBonds, OPTIONS, ZOOM, labels);
+  return landed(labels, drawn, new Map(bonds.map((b, k) => [tag(k), [b.a, b.b] as const])), id, within, of);
+}
+
+/**
+ * How much nearer than a label's farthest glyph a bond must come to its atom, in bond lengths, to be read for landing on it
+ * (`labelsLandingNear`): past any line's offset and half width, any wedge's width and the clearance, with room to spare.
+ */
+const NEAR_LABEL = 1;
+
+/**
+ * How much further out the bonds round those read are drawn, in bond lengths (`labelsLandingNear`): every bond at their atoms
+ * and at their neighbours, every bond across them and every small ring they lie in, so that each is drawn as in the whole.
+ */
+const DRAWN_AROUND = 3;
+
+/**
+ * Whether `labelsLandingNear` reads the whole drawing as well on every call and counts where the two differ: for a check run
+ * only (scripts/layout/drawings `--check-near`), off in use.
+ */
+export const nearChecked = { on: false, calls: 0, differ: 0, first: [] as string[] };
+
+/**
+ * The same (`labelsLanding`) for the labels of the atoms `of` only, on bonds, read from the part of the drawing round them: the
+ * labels, each atom's bonds and the sides of the double bonds worked out from the whole drawing, as the page does, and only the
+ * bonds near those labels (`NEAR_LABEL`) drawn - with the bonds round them (`DRAWN_AROUND`) - and read. The same as the whole
+ * drawing read (`nearChecked`); far quicker on a large drawing.
+ */
+export function labelsLandingNear(atoms: readonly ReadAtom[], bonds: readonly ReadBond[], of: ReadonlySet<number>, id: (i: number) => string = String, within = LANDS_WITHIN): Set<string> {
+  const out = nearOf(atoms, bonds, of, id, within);
+  if (nearChecked.on) {
+    nearChecked.calls++;
+    const whole = [...labelsLanding(atoms, bonds, id, within, of)].sort();
+    const near = [...out].sort();
+    if (whole.join(" ") !== near.join(" ")) {
+      nearChecked.differ++;
+      if (nearChecked.first.length < 20) nearChecked.first.push(`whole ${whole.join(" ")} | near ${near.join(" ")}`);
+    }
+  }
+  return out;
+}
+
+function nearOf(atoms: readonly ReadAtom[], bonds: readonly ReadBond[], of: ReadonlySet<number>, id: (i: number) => string, within: number): Set<string> {
+  const { drawnAtoms, drawnBonds } = drawnOf(atoms, bonds);
+  const labels = buildTextLabels(drawnAtoms, OPTIONS, drawnBonds);
+  const set = labelSetOf(OPTIONS);
+  const L = NOMINAL_BOND_LENGTH;
+  // (each label read: its atom, and how far its farthest glyph lies from it)
+  const read = labels.flatMap((t) => {
+    if (t.atom == null || !of.has(t.atom)) return [];
+    const at = atoms[t.atom];
+    let far = 0;
+    for (const h of labelHulls(t, OPTIONS.fontPx, set)) for (const p of h) far = Math.max(far, ownMath.hypot((t.x + p.x) / L - at.x, (t.y + p.y) / L - at.y));
+    return [{ at, far }];
+  });
+  if (!read.length) return new Set();
+  const nearest = (k: number) => Math.min(...read.map((r) => toSegment(r.at, atoms[bonds[k].a], atoms[bonds[k].b]) - r.far));
+  const by = bonds.map((_, k) => nearest(k));
+  const readBonds = bonds.flatMap((_, k) => (by[k] <= NEAR_LABEL ? [k] : []));
+  if (!readBonds.length) return new Set();
+  const drawnHere = bonds.flatMap((_, k) => (by[k] <= NEAR_LABEL + DRAWN_AROUND ? [k] : []));
+  // (the atoms drawn, each in its place among them; and the side of each double bond as the whole drawing puts it)
+  const kept = [...new Set([...of, ...drawnHere.flatMap((k) => [bonds[k].a, bonds[k].b])])].sort((p, q) => p - q);
+  const place = new Map(kept.map((a, i) => [a, i]));
+  const sides = doubleBondSides(drawnAtoms, drawnBonds, OPTIONS);
+  const partAtoms = kept.map((a) => drawnAtoms[a]);
+  const partBonds: Bond[] = drawnHere.map((k) => {
+    const b = drawnBonds[k];
+    const side = sides.get(k);
+    return {
+      ...b,
+      a1: place.get(b.a1)!,
+      a2: place.get(b.a2)!,
+      ...(b.narrow != null ? { narrow: place.get(b.narrow)! } : {}),
+      ...(b.order === 2 ? { doubleMode: side === 1 ? "left" : side === -1 ? "right" : "center" } : {}),
+    } as Bond;
+  });
+  const partLabels = labels.flatMap((t) => (t.atom != null && place.has(t.atom) ? [{ ...t, atom: place.get(t.atom)! }] : []));
+  const drawn = buildAllPrimitives(partAtoms, partBonds, OPTIONS, ZOOM, partLabels);
+  return landed(
+    partLabels,
+    drawn,
+    new Map(readBonds.map((k) => [tag(k), [place.get(bonds[k].a)!, place.get(bonds[k].b)!] as const])),
+    (i) => id(kept[i]),
+    within,
+    new Set([...of].flatMap((a) => (place.has(a) ? [place.get(a)!] : []))),
+  );
+}
+
+/** Each bond's tag as drawn: its colour, by which its lines and wedges are told apart. */
+const tag = (k: number) => `#bond-${k}`;
+
+/** A drawing's atoms and bonds as the page code takes them (`labelsLanding`): at its scale, each bond tagged by its place. */
+function drawnOf(atoms: readonly ReadAtom[], bonds: readonly ReadBond[]): { drawnAtoms: Atom[]; drawnBonds: Bond[] } {
   const L = NOMINAL_BOND_LENGTH;
   const sums = atoms.map(() => 0);
   for (const b of bonds) {
@@ -67,7 +163,6 @@ export function labelsLanding(
       ...(a.reads ? { reads: a.reads } : {}),
     } as Atom;
   });
-  const tag = (k: number) => `#bond-${k}`;
   const drawnBonds: Bond[] = bonds.map((b, k) => ({
     a1: b.a,
     a2: b.b,
@@ -75,8 +170,23 @@ export function labelsLanding(
     color: tag(k),
     ...(b.stereo ? { stereo: b.stereo, narrow: b.narrow ?? b.a } : {}),
   }));
-  const labels = buildTextLabels(drawnAtoms, OPTIONS, drawnBonds);
-  const drawn = buildAllPrimitives(drawnAtoms, drawnBonds, OPTIONS, ZOOM, labels);
+  return { drawnAtoms, drawnBonds };
+}
+
+/**
+ * Where the labels drawn land (`labelsLanding`): on the bonds `ends` gives, by their tags (each its two atoms), and on each other
+ * - of the labels of the atoms `of` only, on bonds only, where given.
+ */
+function landed(
+  labels: readonly TextItem[],
+  drawn: ReturnType<typeof buildAllPrimitives>,
+  ends: ReadonlyMap<string, readonly [number, number]>,
+  id: (i: number) => string,
+  within: number,
+  of?: ReadonlySet<number>,
+): Set<string> {
+  const out = new Set<string>();
+  const L = NOMINAL_BOND_LENGTH;
   const set = labelSetOf(OPTIONS);
   // (each label's glyphs where they lie, by its atom)
   const glyphs = new Map<number, Point[][]>();
@@ -87,15 +197,14 @@ export function labelsLanding(
   }
   if (!glyphs.size) return out;
   // (each bond's shapes as drawn: its lines with their half width - set in pixels at `ZOOM` - and its wedge's shapes)
-  const byTag = new Map(drawnBonds.map((_, k) => [tag(k), k]));
-  const shapes: { bond: number; points: Point[]; reach: number }[] = [
+  const shapes: { ends: readonly [number, number]; points: Point[]; reach: number }[] = [
     ...drawn.lines.flatMap((l) => {
-      const k = byTag.get(l.color ?? "");
-      return k == null ? [] : [{ bond: k, points: [{ x: l.x1 / L, y: l.y1 / L }, { x: l.x2 / L, y: l.y2 / L }], reach: l.widthPx / ZOOM / 2 / L }];
+      const e = ends.get(l.color ?? "");
+      return e == null ? [] : [{ ends: e, points: [{ x: l.x1 / L, y: l.y1 / L }, { x: l.x2 / L, y: l.y2 / L }], reach: l.widthPx / ZOOM / 2 / L }];
     }),
     ...drawn.polys.flatMap((p) => {
-      const k = byTag.get(p.color ?? "");
-      return k == null ? [] : [{ bond: k, points: p.points.map((q) => ({ x: q.x / L, y: q.y / L })), reach: 0 }];
+      const e = ends.get(p.color ?? "");
+      return e == null ? [] : [{ ends: e, points: p.points.map((q) => ({ x: q.x / L, y: q.y / L })), reach: 0 }];
     }),
   ];
   const boxOf = (ps: readonly Point[]) => ({
@@ -110,7 +219,7 @@ export function labelsLanding(
     if (of && !of.has(a)) continue;
     const own = boxes.get(a)!;
     for (const s of shapes) {
-      const { a: p, b: q } = bonds[s.bond];
+      const [p, q] = s.ends;
       if (p === a || q === a) continue;
       const key = `${id(a)}/${[id(p), id(q)].sort().join("-")}`;
       if (out.has(key)) continue;
@@ -131,7 +240,8 @@ export function labelsLanding(
 /**
  * The same (`labelsLanding`) of a drawing laid out: `atoms` and `bonds` as given, each atom at `at`, each H drawn on a centre
  * (`stereo.hydrogens`) an atom of its own, named `H` and its centre's name, each wedge on its bond (`to` -1: its centre's drawn H),
- * and each label on an upright bond read as `reads` puts it; of the labels of the atoms `of` only, on bonds, where given.
+ * and each label on an upright bond read as `reads` puts it; of the labels of the atoms `of` only, on bonds, where given, read from
+ * the part of the drawing round them (`labelsLandingNear`).
  */
 export function landingOf(
   atoms: readonly { el: string; hs?: number; charge?: number; labelSide?: LabelSide }[],
@@ -164,7 +274,8 @@ export function landingOf(
     const k = drawnBonds.findIndex((b) => (b.a === w.from && b.b === to) || (b.b === w.from && b.a === to));
     if (k >= 0) drawnBonds[k] = { ...drawnBonds[k], stereo: w.stereo, narrow: w.from };
   }
-  return labelsLanding(read, drawnBonds, (i) => (i < n ? String(i) : `H${stereo.hydrogens[i - n].on}`), within, of);
+  const name = (i: number) => (i < n ? String(i) : `H${stereo.hydrogens[i - n].on}`);
+  return of ? labelsLandingNear(read, drawnBonds, of, name, within) : labelsLanding(read, drawnBonds, name, within);
 }
 
 /**
