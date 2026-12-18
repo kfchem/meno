@@ -2159,12 +2159,14 @@ function drawnAsCage(mol: Molecule, sys: RingSystem): boolean {
 function layoutSystem(mol: Molecule, i: number, asSolid = false, asWhole = false): SystemLayout {
   const usual = usualSystem(mol, i, asSolid, asWhole);
   const sys = mol.systems[i];
-  if (!byForms.on || usual.rule || solidStatesOpen(mol, sys)) return usual;
+  // (only where the system's first drawing is from its solid, no flat drawing kept: a flat drawing stays, and so does what is tried
+  // in its place - nothing is looked for there)
+  if (!byForms.on || asSolid || asWhole || usual.rule || !(usual.solid || usual.solidAtoms) || solidStatesOpen(mol, sys)) return usual;
   const rings = sys.rings.map((r) => mol.rings[r]);
   if (!bridgedRings(rings) || drawnAsCage(mol, sys) || loneCageWithThrees(mol, sys) || !solidSized(mol.el, sys.atoms, rings, WHOLE_SOLID_MOST_ATOMS)) return usual;
   const now = systemCrossings(mol, sys, usual.pos);
   if (now === 0) return usual;
-  const seen = seenFormsView(mol, sys);
+  const seen = seenFormsView(mol, sys, now);
   if (!seen || systemCrossings(mol, sys, seen.pos) >= now) return usual;
   return { ...seen, solid: true };
 }

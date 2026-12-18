@@ -5,14 +5,21 @@ import { fromSmiles } from "./testdata/fromSmiles";
 import { misreadCentres } from "./readBack";
 import { crossingsSeen, SEEN_LONGEST, SEEN_SHORTEST, seenDrawings, systemCrossings } from "./cageSeen";
 import { bondsWithin, solidOf } from "./cage";
+import { bareFaults } from "./cageForms";
 
 const LINES = [15, 60, 90, 120, 165];
 // (three benzene rings on a bicyclo[2.2.2]octane; a three-ring across a norbornane; a cage of four-, five- and six-rings with its groups)
 const PADDLE = "c1ccc2c(c1)C1c3ccccc3C2c2ccccc12";
 const THREE_ON_CAGE = "CC1(C)C2CC3C1(C)C3C2";
 const KETAL_CAGE = "C[C@]12C[C@@]3([C@@H]4C[C@]1([C@@]4([C@H](O2)O3)COC(=O)C5=CC=CC=C5)O[C@H]6[C@@H]([C@H]([C@@H]([C@H](O6)CO)O)O)O)O";
-// (kept as they were: a bridge across a flat drawing whose seen drawings have as many crossings, or a fault)
-const KEPT = ["CN1CC[C@]23c4c5ccc(O)c4O[C@H]2[C@@H](O)C=C[C@H]3[C@H]1C5", "CC[C@H]1C[C@@H]2C[C@@H]3[C@H]1N(C2)CCC4=C3NC5=C4C=C(C=C5)OC"];
+// (kept as they were, each drawn flat with a bridge across: where a flat drawing is kept no seen drawing is looked for)
+const KEPT = [
+  "CN1CC[C@]23c4c5ccc(O)c4O[C@H]2[C@@H](O)C=C[C@H]3[C@H]1C5",
+  "CC[C@H]1C[C@@H]2C[C@@H]3[C@H]1N(C2)CCC4=C3NC5=C4C=C(C=C5)OC",
+  "C[C@@]12[C@H](C=C[C@@]3([C@@H]1[C@@H]([C@]45[C@H]3CC[C@](C4)(C(=C)C5)O)C(=O)O)OC2=O)O",
+  "C/C=C/1\\[C@@H]2CC3=C([C@]1(CC(=C2)C)N)C=CC(=O)N3",
+  "CC(=C)[C@@H]1[C@@H]2[C@@H]3[C@@]4([C@]([C@H]1C(=O)O2)(C[C@@H]5[C@]4(O5)C(=O)O3)O)C",
+];
 
 const systemOf = (smiles: string) => {
   const g = fromSmiles(smiles);
@@ -86,10 +93,29 @@ describe("a solid seen from a side, its bonds on the chair's lines", () => {
     expect(misreadCentres(after.g, after.out)).toEqual([]);
   });
 
-  it("keeps a drawing whose seen drawings have no fewer crossings, or a fault", () => {
-    for (const smiles of KEPT) {
-      const g = fromSmiles(smiles);
-      expect(layout2D(g)).toEqual(layout2DWithoutForms(g));
-    }
+  it.each(KEPT)("keeps a flat drawing with a bridge across it as it was: %s", (smiles) => {
+    const g = fromSmiles(smiles);
+    const out = layout2D(g);
+    expect(out).toEqual(layout2DWithoutForms(g));
+    expect(misreadCentres(g, out)).toEqual([]);
+  }, 30_000);
+
+  it("offers no drawing with as many crossings as the one it would replace", () => {
+    const { mol, sys } = systemOf(PADDLE);
+    const solid = solidOf(mol, sys);
+    const X = sys.atoms.map((a) => solid.get(a)!);
+    expect(seenDrawings(mol, sys, sys.atoms, X, LINES, 4, 1)).toEqual([]);
+    expect(seenDrawings(mol, sys, sys.atoms, X, LINES, 4, 2).every((d) => d.crossings === 1)).toBe(true);
+  });
+
+  it("refuses, bare, a drawing with a group begun inside a ring or across a bond", () => {
+    // (a six-ring as drawn, a group's first atom outside it; then inside it; then outside, its bond across the ring)
+    const { mol, sys } = systemOf("CC1CCCCC1");
+    const ring = [1, 2, 3, 4, 5, 6];
+    const pos = new Map(ring.map((a, k) => [a, { x: Math.cos((k * Math.PI) / 3), y: Math.sin((k * Math.PI) / 3) }]));
+    const view = (at: { x: number; y: number }) => ({ pos, depth: new Map(ring.map((a) => [a, 0])), hints: new Map([[1, new Map([[0, at]])]]), wedges: [] }) as unknown as Parameters<typeof bareFaults>[2];
+    expect(bareFaults(mol, sys.atoms, view({ x: 2, y: 0 }))).toBe(false);
+    expect(bareFaults(mol, sys.atoms, view({ x: 0.2, y: 0.1 }))).toBe(true);
+    expect(bareFaults(mol, sys.atoms, view({ x: -2, y: 0.1 }))).toBe(true);
   });
 });

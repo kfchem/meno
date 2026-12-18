@@ -18,7 +18,7 @@
  * is. The layout (engine `layoutSystem`) chooses among the drawings offered by what hangs from them, and takes the result only where it
  * has no fault (engine `ruleFaults`); anything else is drawn as before.
  */
-import { segmentsCross, type Point } from "./geometry";
+import { insidePolygon, segmentsCross, type Point } from "./geometry";
 import { markFaults } from "./marksRead";
 import { ringShape } from "./conformation";
 import type { Molecule, RingSystem } from "./perceive";
@@ -42,7 +42,7 @@ import {
   type CageView,
   type Vec3,
 } from "./cage";
-import { SEEN_OFFERED, seenDrawings } from "./cageSeen";
+import { SEEN_OFFERED, SEEN_TRIED, seenDrawings } from "./cageSeen";
 import * as ownMath from "../ownMath";
 
 /** How a stereocentre of a system drawn by forms is read (the module's comment): A, B, C, D, or none. */
@@ -295,23 +295,52 @@ function hopeful(found: CageView | null): CageView | null {
   return { ...first, views: left } as CageView;
 }
 
+/** The faults of a drawing that no setting of the rest of its groups takes away: a group's first bond across another bond, its first atom on an atom or on a bond. */
+const BARE_KINDS: ReadonlySet<string> = new Set(["group's bond across a ring bond, no break seen", "group's bond across another group's", "atom on a bond", "atom on an atom"]);
+
+/**
+ * Whether a drawing of a system as its solid is seen, bare - the system and each group's first atom where the drawing set it - could
+ * not be taken whatever is laid out from it: a stereocentre of the system that where its atoms are and which is behind turn; or a
+ * group's first bond across a bond of the system where no break can be seen, or across another group's; or a group's first atom on an
+ * atom or on a bond, or inside a ring of the system as drawn.
+ */
+export function bareFaults(mol: Molecule, atoms: readonly number[], view: CageView): boolean {
+  if (turnedConfigurations(mol, atoms, view.pos, view.depth) > 0) return true;
+  const pos = new Map(view.pos);
+  const depth: (number | undefined)[] = [];
+  view.depth.forEach((z, a) => (depth[a] = z));
+  view.hints.forEach((m, a) =>
+    m.forEach((p, b) => {
+      pos.set(b, p);
+      depth[b] = view.depth.get(a);
+    }),
+  );
+  if (formFaults(mol, [...pos.keys()], pos, atoms, { wedges: view.rule?.wedges ?? [], depth }).faults.some((f) => BARE_KINDS.has(f.kind))) return true;
+  // (a group begun inside a ring of the drawing: it leaves across a bond, or stays where the ring's own bonds are read)
+  const inSys = new Set(atoms);
+  const rings = mol.rings.filter((r) => r.every((a) => inSys.has(a))).map((r) => r.map((a) => view.pos.get(a)!));
+  for (const m of view.hints.values()) for (const p of m.values()) if (rings.some((r) => insidePolygon(p, r))) return true;
+  return false;
+}
+
 /** How near the ring's axis the solid must have a bond for the bond to be drawn axial off a chair form, in degrees. */
 const AXIAL_WITHIN_DEG = 25;
 
 /**
  * The same of a bridged ring system as its solid is seen (cageSeen.ts): where no chair grows into a drawing, or the system holds a planar
- * ring - drawn in the plane the solid has it, its opposite sides parallel. Its groups set and its centres marked as the forms' are.
+ * ring - drawn in the plane the solid has it, its opposite sides parallel. Its groups set and its centres marked as the forms' are. Only
+ * with fewer crossings than `fewerThan`, those of the drawing it would replace.
  */
-export function seenFormsView(mol: Molecule, given: RingSystem): CageView | null {
-  const key = `seen#${contentOf(mol)}#${[...given.atoms].sort((p, q) => p - q).join(",")}`;
+export function seenFormsView(mol: Molecule, given: RingSystem, fewerThan: number): CageView | null {
+  const key = `seen<${fewerThan}#${contentOf(mol)}#${[...given.atoms].sort((p, q) => p - q).join(",")}`;
   if (viewsFound.has(key)) return viewsFound.get(key)!;
-  const view = hopeful(findFormsView(mol, given, true));
+  const view = hopeful(findFormsView(mol, given, true, fewerThan));
   viewsFound.set(key, view);
   if (viewsFound.size > KEPT_SOLIDS) viewsFound.delete(viewsFound.keys().next().value!);
   return view;
 }
 
-function findFormsView(mol: Molecule, given: RingSystem, asSeen = false): CageView | null {
+function findFormsView(mol: Molecule, given: RingSystem, asSeen = false, fewerThan = Infinity): CageView | null {
   // (the system in the order its own structure gives, as its solid is found: what hangs from it changes neither)
   const sys = { ...given, atoms: [...given.atoms].sort(bySystem(mol, given.atoms)) };
   const atoms = sys.atoms;
@@ -850,11 +879,18 @@ function findFormsView(mol: Molecule, given: RingSystem, asSeen = false): CageVi
   }
   if (asSeen) {
     const lines = [...new Set(D.map((d) => d.deg % 180))].sort((p, q) => p - q);
-    const views = seenDrawings(mol, sys, atoms, X, lines, SEEN_OFFERED).map((d, rank) => {
+    // (each drawing with its groups' first bonds set, judged bare before it is offered: one that could not be taken - a centre the
+    // drawing turns, a three-ring's atom set last among them; a group's first bond across a bond with no break to be seen - is not
+    // laid out at all)
+    const views: CageView[] = [];
+    for (const d of seenDrawings(mol, sys, atoms, X, lines, SEEN_TRIED, fewerThan)) {
       const fit = { x: [...d.sx, 0], y: [...d.sy, 0] };
       const st: Placement = { pos: d.pts, chairs: [], done: new Set(rings.map((_, r) => r)), cost: d.cost, forms: new Map(rings.map((_, r) => [r, "as seen"])) };
-      return withGroups({ ring: [], ok: true, cost: d.cost, state: st, view: d.toViewer, fit }, st, rank);
-    });
+      const view = withGroups({ ring: [], ok: true, cost: d.cost, state: st, view: d.toViewer, fit }, st, views.length);
+      if (bareFaults(mol, atoms, view)) continue;
+      views.push(view);
+      if (views.length === SEEN_OFFERED) break;
+    }
     if (!views.length) return null;
     const first = views[0] as CageView & { views?: CageView[] };
     first.views = views;
