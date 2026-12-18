@@ -755,6 +755,7 @@ they hang from.
   wedges right for a reader that reads them flat, the perspective showing
   the epoxide on the other face. The cage seen from its other side, for a
   mirrored frame, is kept only so too.
+- **A structure typed with no configuration** (`openSolid.ts`): a system with a stereocentre in it, of a structure that gives no configuration anywhere - no centre marked, no axis - is drawn flat, its centres plain: never projected whole, never a cage in perspective with rings fused onto it, never chairs or its forms. Each of those shows every centre in it by depth, so the centres the text leaves open would read as one stereoisomer (aconitine, gelsemine, tetrodotoxin, paeoniflorin typed without their centres; before, each was drawn as the solid of one of its isomers). It is the same on every path into the page: placed from a SMILES, the Clean-up key, a conversation. A lone cage keeps its solid whatever is given (camphor, a tropane, adamantane): its shape is what the drawing is for. A structure with any configuration given keeps its solid as before, a centre it leaves unmarked read from the solid as the rest are; another piece typed beside it, a salt's ion or a second molecule, is a structure of its own. Its flat drawing is chosen with what hangs from it: where the system is bridged, each flat drawing the flat layout weighs - eased, laid from each of its rings in turn, its bridge across the face of a ring - is offered (each once: one turned or mirrored is the same), and the whole drawing with each is judged by the faults the drawings by forms are judged by (`formFaults`): first the fewest faults - a label on a bond, an atom on a bond, labels on each other - then the fewest bonds crossing. A crossing is no fault here but is counted, and stays plain: a flat drawing carries no depth, so no bond is broken behind another, and the bridge across a ring's face is drawn flat too. Aconitine typed without its centres has no label on a bond and no atom on a bond, three bonds crossing; gelsemine two, paeoniflorin three, huperzine A and picrotoxinin one each. Tetrodotoxin's system has no flat drawing among these without an atom on a bond: it keeps the first, with four bonds crossing.
 - **What a solid shows by its shape.** A stereocentre of a solid drawn in
   perspective shows its configuration by the drawing, and carries no
   wedge, wherever the drawing read with its depth, as Meno reads one
@@ -854,7 +855,7 @@ they hang from.
   aconitine, mesaconitine, hypaconitine and jesaconitine are drawn so, the
   same whatever the order of their atoms. A smaller bridged system with a
   chair in it is drawn so too where its drawing has no fault (a
-  cyclohexane fused to adamantane); a molecule the rule does not take is
+  cyclohexane fused to adamantane, its centre given); a molecule the rule does not take is
   drawn exactly as before. What keeps other cages out, in a chemist's words: no
   view of the system lets every ring take one of the forms (ginkgolide B,
   picrotoxinin); a five-membered ring drawn in no envelope (paeoniflorin);

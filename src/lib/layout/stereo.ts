@@ -142,7 +142,7 @@ function apart(input: LayoutInput, pieces: readonly (readonly number[])[]): Apar
 const placesFound = new WeakMap<LayoutInput, Places>();
 
 /** Which atoms of `mol` are centres - open or stated - and what each centre's bonds are, as the core has them. */
-function placesOf(mol: Molecule): Places {
+export function placesOf(mol: Molecule): Places {
   let found = placesFound.get(mol.input);
   if (!found) placesFound.set(mol.input, (found = placesByPiece(mol.input, mol.pieces)));
   return found;

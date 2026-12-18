@@ -176,14 +176,15 @@ describe("a six-membered ring fused on a bond to a cage", () => {
     const sum = s.atoms.map(() => 0);
     s.bonds.forEach((b, i) => ([sum[b.a1], sum[b.a2]] = [sum[b.a1] + orders[i], sum[b.a2] + orders[i]]));
     return {
-      atoms: s.atoms.map((a, i) => ({ el: a.el, hs: a.hs ?? implicitHydrogens(a.el, sum[i]) })),
+      atoms: s.atoms.map((a, i) => ({ el: a.el, hs: a.hs ?? implicitHydrogens(a.el, sum[i]), ...(a.tetra ? { tetra: a.tetra } : {}) })),
       bonds: s.bonds.map((b, i) => ({ a: b.a1, b: b.a2, order: orders[i] })),
     };
   };
 
   it("is drawn as the chair the solid has it as, beside the cage, not flat", () => {
-    // a cyclohexane fused to adamantane: its atoms 0-3 and the two it shares
-    const g = input("C1CCC2C3CC4CC(C3)CC2(C4)C1");
+    // a cyclohexane fused to adamantane: its atoms 0-3 and the two it shares (its configuration given: typed without, it is drawn flat -
+    // openSolid.ts)
+    const g = input("C1CC[C@@H]2C3CC4CC(C3)CC2(C4)C1");
     const { x, y, depth } = layout2D(g);
     const mol = perceive(g);
     const ring = mol.rings.find((r) => r.length === 6 && r.includes(0))!;
@@ -198,7 +199,7 @@ describe("a six-membered ring fused on a bond to a cage", () => {
     // template has it - its upright 75 or 105 degrees from each level
     // bond, 30 or 150 from each steep one - the ring turned as its bond to
     // the cage lies)
-    const g = input("CC1(C)CCC2C3CC4CC(C3)CC2(C4)C1");
+    const g = input("CC1(C)CC[C@H]2C3CC4CC(C3)CC2(C4)C1");
     const { x, y } = layout2D(g);
     const mol = perceive(g);
     const sys = mol.systems[0];
