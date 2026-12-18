@@ -247,8 +247,15 @@ they hang from.
   (`heldOutlines`), its groups pointing out where they can as an odd
   macrolide's do: on the lattice where a ring of its size holds them all,
   an odd one closed off it as an odd macrolide's is, and an even one the
-  lattice cannot hold so found two atoms longer on it and closed at both
-  gaps by bending four of its atoms (`outline.ts` `outlinesOpenedTwice`).
+  lattice holds so only where its outline touches itself at one place -
+  two of its atoms a bond apart, not bonded - opened there by bending it
+  at four atoms it does not hold: the sides either side of that place
+  turned about their far ends, the run between them carried along
+  unturned, so that a ring on that run keeps its place on the lattice,
+  until the two atoms are a bond and a half apart, read as a gap and not
+  as a bond left out (`outline.ts` `openedAtFour`); one the lattice
+  cannot hold at all is found two atoms longer on it and closed at both
+  gaps by bending four of its atoms (`outlinesOpenedTwice`).
   An atom whose corner is held never bends, so the small ring keeps its
   polygon and the macrocycle takes the difference at its bare atoms, as
   angles off the lattice there: a ring's shape comes before the
@@ -261,7 +268,17 @@ they hang from.
   wedge on it would read, costs the same. Sirolimus's pyran,
   bryostatin 1's and halichondrin B's tetrahydrofuran were drawn bent in
   so, and the pyran fused on halichondrin B's side crushed; tacrolimus's
-  ways already turn its pyran's corners so and are kept as they were. A
+  ways already turn its pyran's corners so and are kept as they were.
+  Bryostatin 1's three pyrans are held only by an outline that touches
+  itself, its C-3 a bond from C-24, and opened there it is drawn as it is
+  usually drawn, turned over left to right to keep its ester on the
+  left: about as wide as it is tall, the two pyrans joined by their CH2
+  side by side along the top, the third along the bottom, the E-alkene
+  and the gem-dimethyl carbon down the right, four atoms bent off 120
+  degrees where seven were. A pyran held so is part of the macrocycle's
+  outline, its O facing into it whichever side the pyran stands on: it is
+  not read as a sugar's ring seen from above, which would want its O at
+  the top (`layoutMetrics`: `readingOrder`). A
   ring of nine to eleven sharing three atoms with a smaller ring is a
   bridged pair of rings, drawn as one (below), and holds none. A ring of
   five or six left out of shape all the same is counted as a fault
@@ -1797,7 +1814,12 @@ clears no label and only eases the crowding round them is taken by its
 score alone, as before: ordered by kind as well, the moves after it went
 otherwise, and vinblastine ended with a 10-degree trigonal bend it never
 had. The H is never moved under the symbol to make room, and no move that
-crosses bonds is taken.
+crosses bonds is taken, nor one that runs a bond through a label it
+moves, as the page draws it with the room it keeps round a label
+(`labelsCrossed`), where none ran through that label before: bryostatin
+1's hemiketal OH, in the pocket its macrocycle leaves between the two
+pyrans joined by their CH2, was shortened and turned into that CH2's
+bond.
 Nothing else is moved for it: the drawing is set first, its H's last.
 A label lying on a bare vertex it is not bonded to - nearer than 0.6 of a
 bond, its letter running into the bonds that meet there - is given room
