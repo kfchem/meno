@@ -221,11 +221,12 @@ describe("a bridged ring system the forms do not draw, or draw with a fault", ()
 
 describe("the three layouts layout2D may take, made apart", () => {
   // (as the app's workers make them at once (chem/layOut.ts): with the forms; and without them, by the rules and by today's choices - each
-  //  with nothing kept from the others - put together, the drawing layout2D makes alone. Tetrodotoxin and aconitine with nothing given
-  //  of its configuration have a fault by their forms; aconitine as given none; camphor is a lone cage, which the forms never draw)
+  //  with nothing kept from the others - put together, the drawing layout2D makes alone. Tetrodotoxin has a fault by its forms;
+  //  aconitine as given none; aconitine with nothing given of its configuration is drawn flat, never by its forms (openSolid.ts);
+  //  camphor is a lone cage, which the forms never draw)
   const cases = [
     ["Tetrodotoxin", named("Tetrodotoxin"), true],
-    ["Aconitine, nothing given", ACONITINE.replace(/@+/g, ""), true],
+    ["Aconitine, nothing given", ACONITINE.replace(/@+/g, ""), false],
     ["Aconitine", ACONITINE, false],
     ["Camphor", named("Camphor"), false],
   ] as const;
