@@ -48,7 +48,7 @@ import { chairFaults, chairsPlaced } from "./chairTurns";
 import { affineFit, axialOut, flatCost, idealPolyhedron, keepsConfigurations, projectCage, solidOf, templateOnBond, tiedViews, type CageView } from "./cage";
 import { bridgedRings, cageCore, isCage, solidSized, WHOLE_SOLID_MOST_ATOMS } from "../chem/perception/cages";
 import { sharesThreeAtoms } from "../chem/perception/rings";
-import { formFaults, formsView, planarRingIn, type FormFault, type FormsInfo } from "./cageForms";
+import { formFaults, formsView, planarRingIn, seenFormsView, type FormFault, type FormsInfo } from "./cageForms";
 import { distinctFlats, openFlatFaults, solidStatesOpen } from "./openSolid";
 import { turnedApart, type JoinedSide, type Seen } from "./joinedCages";
 import { ringShape } from "./conformation";
@@ -67,6 +67,7 @@ import { firstAndLaid, ringRowsIn, rowsLaid } from "./ringRows";
 import { apexFrames, nucleosidesIn, nucleosidesLaid, stackedDinucleotides } from "./nucleosideFrame";
 import { openedAt, roomWithin } from "./roomWithin";
 import { canonicalSearched, settingCisTrans } from "../chem/perception/symmetry";
+import { ringsFusedOn, systemCrossings } from "./cageSeen";
 import * as ownMath from "../ownMath";
 
 export type { LayoutInput } from "./perceive";
@@ -717,11 +718,14 @@ function measureDrawing(input: LayoutInput, mol: Molecule, out: Layout2D): Layou
 
 /**
  * Which way each label on an upright bond reads best in a whole drawing (`readingsChosen`): leftward, HO or H2N, where that
- * runs into less, by the input's atoms - none where every label reads as the page draws it unset.
+ * runs into less, by the input's atoms - none where every label reads as the page draws it unset. A label on a sugar's chair put to
+ * read one way where only that clears it of another (chairTurns, the drawing's `reads` as laid out) reads so still.
  */
 function readingsOf(input: LayoutInput, mol: Molecule, out: Layout2D): ("left" | "right" | undefined)[] | undefined {
-  const { reads: _, ...unread } = out;
-  const reads = readingsChosen(drawingGeometry(input, mol, unread)).slice(0, input.atoms.length);
+  const { reads: onChairs, ...unread } = out;
+  const reads = readingsChosen(drawingGeometry(input, mol, unread))
+    .slice(0, input.atoms.length)
+    .map((r, i) => onChairs?.[i] ?? r);
   return reads.some((r) => r) ? reads : undefined;
 }
 
@@ -1287,8 +1291,10 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
   const y = new Array<number>(mol.n).fill(0);
   // where the ink of the pieces set down so far ends, on the right
   let right: number | null = null;
-  // (the faults left on the sugars' chairs, if any: such a drawing is never the one taken)
+  // (the faults left on the sugars' chairs, if any: such a drawing is never the one taken; and the way each label on them was put to
+  // read where only that clears it - HO for OH - chairTurns)
   let chairFaults = 0;
+  const chairReads = new Array<"left" | "right" | undefined>(mol.n).fill(undefined);
   // the largest piece first, the rest after it to the right
   const pieces = [...mol.pieces].sort((p, q) => q.length - p.length);
   for (const piece of pieces) {
@@ -1677,6 +1683,7 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
       for (const a of piece) [px[a], py[a]] = [best.pos.get(a)!.x, best.pos.get(a)!.y];
       const placed = chairsPlaced({ x: px, y: py, el: mol.el, hs: mol.hs, neighbours: mol.neighbours, L: 1, units: onPiece });
       for (const a of piece) best.pos.set(a, { x: placed.x[a], y: placed.y[a] });
+      for (const a of piece) chairReads[a] = placed.reads[a];
       chairFaults += placed.faults.length;
     }
     // a tetrapyrrole stood upright, its N on the square's diagonals (`tetrapyrroleUpright`), and each long chain off its rings laid
@@ -1919,6 +1926,10 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
     stereo.hydrogens = stereo.hydrogens.filter((h) => !inForms.has(h.on));
     for (const rule of formsOf.values()) for (const w of rule.wedges) stereo.wedges.push({ from: w.from, to: w.to, stereo: w.stereo });
   }
+  // (an H the page refers to, at a centre shown by its solid or its forms, which draw none: drawn all the same, plain, where an H drawn
+  //  there goes - placeStereo's place for it, clear of what is drawn already - perceive `LayoutAtom.hydrogenDrawn`)
+  const unkept = input.atoms.flatMap((a, i) => (a.hydrogenDrawn && a.tetra?.neighbours.includes(-1) && !stereo.hydrogens.some((h) => h.on === i) ? [[i, a.tetra] as const] : []));
+  if (unkept.length) stereo.hydrogens.push(...placeStereo(mol, final, new Map(unkept), undefined, { stereo }).hydrogens);
   // a cluster's metals in contact, dashed
   const dashed: [number, number][] = [];
   for (const u of mol.units) {
@@ -1927,7 +1938,8 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
     for (const a of ms) for (const b of mol.neighbours[a]) if (a < b && ms.includes(b)) dashed.push([a, b]);
   }
   const wavy = chairs ? [...chairs.values()].flatMap((c) => c.wavy) : [];
-  const out: Layout2D = { x, y, depth, solid, bold, toward, dashed, ...stereo, ...(wavy.length ? { wavy } : {}) };
+  const reads = chairReads.slice(0, input.atoms.length);
+  const out: Layout2D = { x, y, depth, solid, bold, toward, dashed, ...stereo, ...(wavy.length ? { wavy } : {}), ...(reads.some((r) => r) ? { reads } : {}) };
   if (formsOf.size) drawnByForms.set(out, [...formsOf].map(([si, rule]) => ({ atoms: mol.systems[si].atoms, rule })));
   return { out, mol, solidToo, wholeToo, chairs: chairs ? [...chairs.keys()] : [], chairFaults, ruled, ringsOpened: [...ringsOpened], picked };
 }
@@ -2177,6 +2189,8 @@ type SystemLayout = {
   other?: Omit<CageView, "other">;
   /** A cage's views to choose among by what hangs from it, the best first. */
   views?: CageView[];
+  /** The system is drawn as a cage (`drawnAsCage`): its own drawing, with nothing else looked for. */
+  asCage?: true;
   /** Drawn flat with a fault, where a solid would do as well: to be tried as that. */
   solidToo?: boolean;
   /** A cage with rings fused to it, not drawn as one whole solid where it could be: to be tried as that. */
@@ -2192,7 +2206,30 @@ function drawnAsCage(mol: Molecule, sys: RingSystem): boolean {
   return isCage(mol, sys) || idealPolyhedron(mol, sys) != null;
 }
 
+/**
+ * A ring system laid out (`usualSystem`) - and, where the first drawing of a system is from its solid and has bonds of the system
+ * crossing, the system as its solid is seen, in the forms' directions (cageForms `seenFormsView`), where that has fewer crossings:
+ * kept, as every drawing by forms is, only where the finished drawing has no fault (`layout2D`). Not a system drawn as a cage (a
+ * lone cage, a closed surface: each has its own drawing), nor one too large for a solid, nor one with a ring fused onto its cage
+ * (cageSeen `ringsFusedOn`: such a ring keeps its regular polygon, never drawn as seen from a side). A structure that leaves its centres open
+ * never comes here with a solid (`usualSystem` draws it flat first).
+ */
 function layoutSystem(mol: Molecule, i: number, asSolid = false, asWhole = false): SystemLayout {
+  const usual = usualSystem(mol, i, asSolid, asWhole);
+  const sys = mol.systems[i];
+  // (only where the system's first drawing is from its solid, no flat drawing kept: a flat drawing stays, and so does what is tried
+  // in its place - nothing is looked for there. What costs least to ask is asked first)
+  if (!byForms.on || asSolid || asWhole || usual.rule || usual.asCage || !(usual.solid || usual.solidAtoms)) return usual;
+  const now = systemCrossings(mol, sys, usual.pos);
+  if (now === 0) return usual;
+  const rings = sys.rings.map((r) => mol.rings[r]);
+  if (!solidSized(mol.el, sys.atoms, rings, WHOLE_SOLID_MOST_ATOMS) || ringsFusedOn(rings).some((r) => r.length > 3)) return usual;
+  const seen = seenFormsView(mol, sys, now);
+  return seen ? { ...seen, solid: true } : usual;
+}
+
+/** A ring system laid out flat, as a cage, by its forms, as its whole solid or as its cage in perspective with the rest flat onto it. */
+function usualSystem(mol: Molecule, i: number, asSolid = false, asWhole = false): SystemLayout {
   const sys = mol.systems[i];
   // a cage - norbornane, tropane, quinuclidine, adamantane, cubane - is drawn in
   // perspective, the way it always is; anything else flat
@@ -2200,7 +2237,7 @@ function layoutSystem(mol: Molecule, i: number, asSolid = false, asWhole = false
     const cage = projectCage(mol, sys);
     // (and the next best of its textbook views, to try with what hangs from it)
     const views = [cage, ...[1, 2].flatMap((rank) => projectCage(mol, sys, rank) ?? [])];
-    return { ...cage, solid: true, views };
+    return { ...cage, solid: true, views, asCage: true };
   }
   // a closed surface too large for a cage - C60 - seen through one face (schlegel.ts)
   const faces = schlegelFaces(mol, sys);

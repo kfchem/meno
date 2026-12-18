@@ -264,9 +264,10 @@ function plainHydrogensOf(part: Model, bonds: readonly { a: number; b: number; o
  * out (chem/fromSmiles `ownLaidOut`) - whose configuration is all given beside it: nothing is read from where its atoms lie but the form
  * of a metal its text marks the arrangement of, its donors set round it as the mark pairs them. A centre whose wedges say no
  * configuration refuses the layout - but `unwedged` (Clean-up of a drawing the chemist made, docs/LAYOUT-2D.md, *When the layout cannot
- * draw it right*): it is laid out with no wedge, as any atom that states nothing, and said so (`LayoutJob.unwedged`).
+ * draw it right*): it is laid out with no wedge, as any atom that states nothing, and said so (`LayoutJob.unwedged`). `referred`: the
+ * H's, by id, that something on the page refers to (chem/cleanUp `hydrogensReferredTo`) - each a centre's own is drawn there again.
  */
-export function layoutJob(part: Model, given: ReadonlySet<number> = new Set(), unplaced = false, unwedged = false): LayoutJob {
+export function layoutJob(part: Model, given: ReadonlySet<number> = new Set(), unplaced = false, unwedged = false, referred: ReadonlySet<number> = new Set()): LayoutJob {
   const drawing = drawingOf(part);
   // (a structure not drawn yet - `unplaced`: its atoms where nothing has put them - states nothing by where they lie: what it states is
   //  given beside it, and it has no ring in perspective, no end drawn straight on, no wedge to read)
@@ -346,6 +347,9 @@ export function layoutJob(part: Model, given: ReadonlySet<number> = new Set(), u
   const withOcts = octs.length ? { octahedra: octs } : {};
   const folded = new Map<number, number[]>();
   for (const [h, c] of foldedInto) folded.set(at.get(c)!, [...(folded.get(at.get(c)!) ?? []), part.atoms[h].id]);
+  // (a centre whose H the page refers to - an arrow to it: that H drawn whatever shows the centre, so that it is still there, the same
+  //  atom, for what refers to it - lib/layout/perceive `LayoutAtom.hydrogenDrawn`)
+  const keptH = new Set([...foldedInto].flatMap(([h, c]) => (referred.has(part.atoms[h].id) ? [c] : [])));
 
   const configuration = (c: number): Tetrahedral | undefined => {
     const t = tetra.get(c);
@@ -374,6 +378,7 @@ export function layoutJob(part: Model, given: ReadonlySet<number> = new Set(), u
         ...(fourForm.has(i) ? { fourForm: fourForm.get(i)! } : {}),
         // (the side its label runs to, where the chemist set it: room left for it there)
         ...(part.atoms[i].labelSide ? { labelSide: part.atoms[i].labelSide } : {}),
+        ...(keptH.has(i) ? { hydrogenDrawn: true as const } : {}),
       };
     }),
     bonds: drawing.bonds.flatMap((b, k) => {
@@ -607,12 +612,22 @@ export function relayoutFrom(model: Model, part: Model, job: LayoutJob, given: L
   // `readingsChosen`); one a bond ran through, on its row on a free side, NH or HN (lib/layout engine `readClear`) - as it was
   // measured: never one whose side the chemist set (that is the engine's input too), nor one on a ring kept in
   // perspective, whose labels keep their own rule (projections/haworthLabels), nor one on a cage drawn as a solid - one on a bridge
-  // drawn across flat rings, in depth, reads as on a flat ring. Every other reading Clean-up lets go (`relayout`)
+  // drawn across flat rings, in depth, reads as on a flat ring. And each label on a group of a sugar's chair the layout draws, read as
+  // the chairs put it to where only that clears it of another, HO for OH (lib/layout/chairTurns). Every other reading Clean-up lets
+  // go (`relayout`)
   if (laid.reads) {
+    const chairs = new Set(
+      laid.solid.some((s) => s)
+        ? factsOf(input)
+            .sugars.units.filter((u) => u.atoms.every((a) => laid.solid[a] && !kept.places.has(a)))
+            .flatMap((u) => u.atoms)
+        : [],
+    );
     for (let i = 0; i < n; i++) {
       const read = laid.reads[i];
-      if (!read || kept.places.has(i) || byId.get(ids[i])?.labelSide || laid.depth[i] != null) continue;
-      if (nbOf[i].some((j) => kept.places.has(j) || laid.solid[j])) continue;
+      if (!read || kept.places.has(i) || byId.get(ids[i])?.labelSide) continue;
+      const onChair = !chairs.has(i) && nbOf[i].some((j) => chairs.has(j));
+      if (!onChair && (laid.depth[i] != null || nbOf[i].some((j) => kept.places.has(j) || laid.solid[j]))) continue;
       atoms[i] = { ...atoms[i], reads: read };
     }
   }

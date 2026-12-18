@@ -740,12 +740,17 @@ function waysAt(g: Geometry, a: number, neighbours: readonly (readonly number[])
   });
 }
 
-/** The way an atom's label is drawn to read (`Geometry.reads`): on its upright bond either way, else on a row side its bonds leave free. */
+/**
+ * The way an atom's label is drawn to read (`Geometry.reads`): on its upright bond either way, else on a row side its bonds leave free -
+ * and so one on a group of a sugar's chair, beside a ring drawn in perspective, that the chairs put to read so (chairTurns), as the page
+ * draws it.
+ */
 function readDrawn(g: Geometry, a: number, neighbours: readonly (readonly number[])[]): "left" | "right" | undefined {
   const r = g.reads?.[a];
   if (!r) return undefined;
   if (readsEitherWay(g, a, neighbours)) return r;
-  return readsAside(g, a, neighbours) && rowSideFree(waysAt(g, a, neighbours), r) ? r : undefined;
+  const onChair = (g.hydrogens?.[a] ?? 0) > 0 && !g.perspective?.[a] && !g.sides?.[a] && neighbours[a].some((b) => g.perspective?.[b]);
+  return (readsAside(g, a, neighbours) || onChair) && rowSideFree(waysAt(g, a, neighbours), r) ? r : undefined;
 }
 
 /**

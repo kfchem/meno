@@ -397,6 +397,9 @@ export function placeStereo(
     const t = tetra.get(c)!;
     const at = pos.get(c)!;
     const hasH = t.neighbours.includes(-1);
+    // (its H drawn whatever carries its mark - one the page refers to: perceive `LayoutAtom.hydrogenDrawn` - and so read with it
+    //  drawn for every choice: a wedge elsewhere is taken only where it says the centre with the H there)
+    const keptH = hasH && !!mol.input.atoms[c]?.hydrogenDrawn;
     type Choice = { to: number; rank: number; side?: number };
     const choices: Choice[] = [];
     // a wedge starting where another ends, or ending where another starts,
@@ -425,10 +428,21 @@ export function placeStereo(
     // chain kept plain): a bond to an end atom that is not a centre - a methyl, an OH, an NH2; a chain's first bond; a bond to an acyl
     // carbon, a C=O's carbon, only after those - and at a ring atom with an H, after the drawn H too: the H carries the mark and that
     // bond stays plain (the maintainer's ruling: yohimbine's C16, proline's alpha carbon); a drawn H; a bond to another centre; a
-    // bond along a peptide's main chain; and last a ring bond - to a saturated atom before one with a double bond, and to another
-    // centre last of all. What is a centre, and whether the centre's H must be drawn, are the core's (perception/
-    // stereo/open `marks`); the rest is the drawing's.
+    // bond along a peptide's main chain; and last a ring bond - at a centre whose bonds all lie in rings, a bond of one ring before
+    // a bond two rings share; then to a saturated atom before one with a double bond, and to another centre last of all. What is a
+    // centre, and whether the centre's H must be drawn, are the core's (perception/stereo/open `marks`); the rest is the drawing's.
     const marks = places.marks(c);
+    // (at a centre whose bonds all lie in rings - a quaternary carbon where rings are fused - a bond of one ring only before a bond two
+    //  rings share, wherever there is one: a wedge on a bond two rings share stands for both rings at once and reads as the fusion's
+    //  own, where one on a bond of one ring says which face that ring's bond leaves by. Not a bond into a bridge drawn across or
+    //  inside the rings: there the bridge's bond is marked, as above)
+    const ringsOn = (n: number) =>
+      mol.ringsOf[c].filter((i) => {
+        const r = mol.rings[i];
+        const k = r.indexOf(c);
+        return r[(k + 1) % r.length] === n || r[(k + r.length - 1) % r.length] === n;
+      }).length;
+    const oneRingBond = !outs.length && mol.neighbours[c].some((n) => ringsOn(n) === 1);
     // (a ring atom's two groups out of its rings, both marked only where both are simple (`commit`): a group that is a ring's atom
     //  taken as late as one that is a centre, so that the small group carries the one mark - vinblastine's C16' on its ester, the bond
     //  to the other half plain)
@@ -448,6 +462,7 @@ export function placeStereo(
       //  in front or behind shows the centre, as a bridged bicycle's bridge does - the maintainer's ruling)
       const rank = side && insideHeads.has(c) ? INTO_INSIDE_BRIDGE :
         (ringed ? (ringFirst ? 1 : 100) + (side ? -0.5 - (0.5 * room(n)) / Math.PI : !centre && unsaturated(n) ? 1 : 0) : 0) +
+        (ringed && oneRingBond && !side && ringsOn(n) > 1 ? RING_BOND_SHARED : 0) +
         (end ? 0 : 2) +
         (centre || (besideComplex && !inRing && mol.systemOf[n] >= 0) ? 4 : 0) +
         (acyl ? (afterTheH.has(n) ? ACYL_AFTER_AN_H : ACYL_AFTER_A_CHAIN) : 0) +
@@ -497,6 +512,8 @@ export function placeStereo(
     let hPos: Point | null = null;
     let hRoom = 0;
     let hLean = 0;
+    // (each spot round it the sweep below weighed for the H, roomiest first: an H kept drawn goes to the roomiest where the centre reads)
+    const spots: { at: Point; room: number }[] = [];
     if (hasH) {
       // (a labelled atom - an O, an N, an H already drawn - wants more room;
       // only what lies within three bonds can come nearer an H a bond out
@@ -584,6 +601,7 @@ export function placeStereo(
         // (upright, or straight out of the rings, first among equals)
         const lean = Math.abs(ownMath.atan2(ownMath.sin(angle - preferred), ownMath.cos(angle - preferred)));
         const r = room(angle) - 0.02 * lean;
+        spots.push({ at: { x: at.x + ownMath.cos(angle), y: at.y + ownMath.sin(angle) }, room: r });
         if (r > bestRoom + 1e-9) {
           bestRoom = r;
           bestT = angle;
@@ -644,14 +662,27 @@ export function placeStereo(
       }
       if (pick) break;
     }
+    // (a choice read with its centre's bonds drawn - its H too where it is drawn whatever is wedged - surely, or failing that as it reads)
+    const sure = (choice: Choice, stereo: "up" | "down", strict: boolean) => {
+      const place = (n: number) => (n === -1 ? hPos : pos.get(n) ?? null);
+      const lift = t.neighbours.map((n) => (n === choice.to ? (stereo === "up" ? 1 : -1) : 0));
+      const drawn = t.neighbours.map((n) => (n === -1 && choice.to !== -1 && !keptH ? null : place(n)));
+      return strict ? surely(drawn, lift) : reads(drawn, lift);
+    };
+    // (an H kept drawn - drawn whatever is wedged, and so read with every choice: where its roomiest spot leaves the centre read surely
+    //  by none - all four bonds on one side of it, two in a line - at the roomiest spot clear of its bonds where one does)
+    const surelyBySome = () => choices.some((choice) => (choice.side ? [choice.side > 0 ? "up" : "down"] as const : (["up", "down"] as const)).some((st) => sure(choice, st, true)));
+    if (keptH && !pick && !surelyBySome()) {
+      const best = hPos;
+      const found = [...spots].sort((p, q) => q.room - p.room).find((spot) => spot.room > 0 && ((hPos = spot.at), surelyBySome()));
+      if (found) hRoom = found.room;
+      else hPos = best;
+    }
     for (const strict of pick ? [] : [true, false]) {
       for (const choice of choices) {
-        const place = (n: number) => (n === -1 ? hPos : pos.get(n) ?? null);
         // (on a bond into a bridge, only the mark that says the side it is drawn on)
         for (const stereo of choice.side ? ([choice.side > 0 ? "up" : "down"] as const) : (["up", "down"] as const)) {
-          const lift = t.neighbours.map((n) => (n === choice.to ? (stereo === "up" ? 1 : -1) : 0));
-          const drawn = t.neighbours.map((n) => (n === -1 && choice.to !== -1 ? null : place(n)));
-          if (strict ? surely(drawn, lift) : reads(drawn, lift)) {
+          if (sure(choice, stereo, strict)) {
             pick = { choice, stereo, strict };
             break;
           }
@@ -660,10 +691,12 @@ export function placeStereo(
       }
       if (pick) break;
     }
-    return { c, hasH, hPos, hRoom, hLean, pick };
+    return { c, hasH, keptH, hPos, hRoom, hLean, pick };
   };
   type Plan = ReturnType<typeof plan>;
-  const commit = ({ c, hasH, hPos, pick }: Plan) => {
+  const commit = ({ c, hasH, keptH, hPos, pick }: Plan) => {
+    // (an H kept drawn: there, plain where its mark is on another bond - or none could be put)
+    if (keptH && pick?.choice.to !== -1) hydrogens.push({ on: c, at: hPos! });
     for (const choice of pick ? [pick.choice] : []) {
       let done = false;
       for (const stereo of [pick!.stereo]) {
@@ -831,6 +864,13 @@ const ZIGZAG_ON = (20 * Math.PI) / 180;
 
 /** What a bond along a peptide's main chain adds to its rank as a place for a mark: more than a drawn H's, so it is taken last. */
 const MAIN_CHAIN_LAST = 50;
+
+/**
+ * What a bond two rings share adds to its rank as a place for the mark of a centre whose bonds all lie in rings, where one of them
+ * lies in one ring only: more than a bond of one ring can have added - to a centre (4), to a chain's middle (2), to a double bond (1),
+ * a run of wedges (20) - so that every bond of one ring comes first.
+ */
+const RING_BOND_SHARED = 30;
 
 /** The rank of a bridgehead's bond into a one-atom bridge drawn inside its ring as a place for its mark: first, before an H that must be drawn (-10). */
 const INTO_INSIDE_BRIDGE = -20;

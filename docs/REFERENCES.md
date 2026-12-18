@@ -158,7 +158,7 @@ carries references onto a copy.
 
 | Edit | What happens |
 |---|---|
-| Move, turn, Clean-up | The same ids: every reference the same. |
+| Move, turn, Clean-up | The same ids: every reference the same. An H drawn as an atom on a stereocentre, which Clean-up draws again only where it carries the centre's mark, is drawn again all the same where a relation has an end on it, its bond or a gap at it: the same atom, the relation kept (docs/LAYOUT-2D.md, *An H the page refers to*). |
 | Turn over | The same data. A face that was toward the viewer is now away. A relation whose every atom was turned over is set on its other side: an electron-pushing arrow's bend, an arrow between atoms' side. |
 | An atom or bond deleted | A reference to it goes; a gap goes with either of its atoms. A relation with an end gone goes. A group loses the atom, and goes when it has none left. A ring or face goes when its atoms are no longer a ring. |
 | A structure's naming atom deleted | The name moves to the lowest id of its atoms left. Where the delete cut it in pieces, to the piece with the most atoms other than H; between pieces as heavy, the one with the lowest id. Every atom of it deleted: it goes. |
