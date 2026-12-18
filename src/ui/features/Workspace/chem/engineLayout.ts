@@ -607,12 +607,22 @@ export function relayoutFrom(model: Model, part: Model, job: LayoutJob, given: L
   // `readingsChosen`); one a bond ran through, on its row on a free side, NH or HN (lib/layout engine `readClear`) - as it was
   // measured: never one whose side the chemist set (that is the engine's input too), nor one on a ring kept in
   // perspective, whose labels keep their own rule (projections/haworthLabels), nor one on a cage drawn as a solid - one on a bridge
-  // drawn across flat rings, in depth, reads as on a flat ring. Every other reading Clean-up lets go (`relayout`)
+  // drawn across flat rings, in depth, reads as on a flat ring. And each label on a group of a sugar's chair the layout draws, read as
+  // the chairs put it to where only that clears it of another, HO for OH (lib/layout/chairTurns). Every other reading Clean-up lets
+  // go (`relayout`)
   if (laid.reads) {
+    const chairs = new Set(
+      laid.solid.some((s) => s)
+        ? factsOf(input)
+            .sugars.units.filter((u) => u.atoms.every((a) => laid.solid[a] && !kept.places.has(a)))
+            .flatMap((u) => u.atoms)
+        : [],
+    );
     for (let i = 0; i < n; i++) {
       const read = laid.reads[i];
-      if (!read || kept.places.has(i) || byId.get(ids[i])?.labelSide || laid.depth[i] != null) continue;
-      if (nbOf[i].some((j) => kept.places.has(j) || laid.solid[j])) continue;
+      if (!read || kept.places.has(i) || byId.get(ids[i])?.labelSide) continue;
+      const onChair = !chairs.has(i) && nbOf[i].some((j) => chairs.has(j));
+      if (!onChair && (laid.depth[i] != null || nbOf[i].some((j) => kept.places.has(j) || laid.solid[j]))) continue;
       atoms[i] = { ...atoms[i], reads: read };
     }
   }

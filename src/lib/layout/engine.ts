@@ -717,11 +717,14 @@ function measureDrawing(input: LayoutInput, mol: Molecule, out: Layout2D): Layou
 
 /**
  * Which way each label on an upright bond reads best in a whole drawing (`readingsChosen`): leftward, HO or H2N, where that
- * runs into less, by the input's atoms - none where every label reads as the page draws it unset.
+ * runs into less, by the input's atoms - none where every label reads as the page draws it unset. A label on a sugar's chair put to
+ * read one way where only that clears it of another (chairTurns, the drawing's `reads` as laid out) reads so still.
  */
 function readingsOf(input: LayoutInput, mol: Molecule, out: Layout2D): ("left" | "right" | undefined)[] | undefined {
-  const { reads: _, ...unread } = out;
-  const reads = readingsChosen(drawingGeometry(input, mol, unread)).slice(0, input.atoms.length);
+  const { reads: onChairs, ...unread } = out;
+  const reads = readingsChosen(drawingGeometry(input, mol, unread))
+    .slice(0, input.atoms.length)
+    .map((r, i) => onChairs?.[i] ?? r);
   return reads.some((r) => r) ? reads : undefined;
 }
 
@@ -1287,8 +1290,10 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
   const y = new Array<number>(mol.n).fill(0);
   // where the ink of the pieces set down so far ends, on the right
   let right: number | null = null;
-  // (the faults left on the sugars' chairs, if any: such a drawing is never the one taken)
+  // (the faults left on the sugars' chairs, if any: such a drawing is never the one taken; and the way each label on them was put to
+  // read where only that clears it - HO for OH - chairTurns)
   let chairFaults = 0;
+  const chairReads = new Array<"left" | "right" | undefined>(mol.n).fill(undefined);
   // the largest piece first, the rest after it to the right
   const pieces = [...mol.pieces].sort((p, q) => q.length - p.length);
   for (const piece of pieces) {
@@ -1676,6 +1681,7 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
       for (const a of piece) [px[a], py[a]] = [best.pos.get(a)!.x, best.pos.get(a)!.y];
       const placed = chairsPlaced({ x: px, y: py, el: mol.el, hs: mol.hs, neighbours: mol.neighbours, L: 1, units: onPiece });
       for (const a of piece) best.pos.set(a, { x: placed.x[a], y: placed.y[a] });
+      for (const a of piece) chairReads[a] = placed.reads[a];
       chairFaults += placed.faults.length;
     }
     // a tetrapyrrole stood upright, its N on the square's diagonals (`tetrapyrroleUpright`), and each long chain off its rings laid
@@ -1926,7 +1932,8 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
     for (const a of ms) for (const b of mol.neighbours[a]) if (a < b && ms.includes(b)) dashed.push([a, b]);
   }
   const wavy = chairs ? [...chairs.values()].flatMap((c) => c.wavy) : [];
-  const out: Layout2D = { x, y, depth, solid, bold, toward, dashed, ...stereo, ...(wavy.length ? { wavy } : {}) };
+  const reads = chairReads.slice(0, input.atoms.length);
+  const out: Layout2D = { x, y, depth, solid, bold, toward, dashed, ...stereo, ...(wavy.length ? { wavy } : {}), ...(reads.some((r) => r) ? { reads } : {}) };
   if (formsOf.size) drawnByForms.set(out, [...formsOf].map(([si, rule]) => ({ atoms: mol.systems[si].atoms, rule })));
   return { out, mol, solidToo, wholeToo, chairs: chairs ? [...chairs.keys()] : [], chairFaults, ruled, ringsOpened: [...ringsOpened], picked };
 }
