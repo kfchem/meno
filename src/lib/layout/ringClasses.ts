@@ -234,7 +234,7 @@ function oddMacrolideCosts(mol: Molecule, ring: readonly number[], fixed: readon
       .filter((b) => !inRing.has(b) && mol.el[b] !== "H" && !isMetal(mol.el[b]))
       .reduce((s, b) => s + (bondOrder(mol, a, b) === 2 && mol.neighbours[b].length === 1 && (mol.el[b] === "O" || mol.el[b] === "S") ? 1 : sideSize(mol, inRing, a, b, GROUP_MOST)), 0),
   );
-  // (its lactone's C=O never in: the lactone stands at the ring's lower left, its C=O pointing out of it)
+  // (its lactone's C=O never in: the lactone stands on the ring's left, its C=O pointing out of it)
   const n = ring.length;
   ring.forEach((c, i) => {
     if (carbonyl(mol, ring, c) && (mol.el[ring[(i + 1) % n]] === "O" || mol.el[ring[(i - 1 + n) % n]] === "O")) out[i] += HELD;
