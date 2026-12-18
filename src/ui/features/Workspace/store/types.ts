@@ -61,6 +61,8 @@ export type Atom = EditorAtom & {
   /**
    * Which way its label reads where its one bond is upright and either way reads - leftward (HO, HOH2C) or rightward (OH, CH2OH): put so
    * by a Haworth ring's labels where the other way would run into the drawing (projections/haworthLabels; lib/chem/layout2d `Atom.reads`).
+   * And an element's label a bond would run through, its H set as its bonds give it: its H put on the row on that side, where no bond of
+   * it leaves that way - NH for an NH stacked on a bond, HO for an OH whose H was on another's wedge - put so by Clean-up's layout.
    * Clean-up takes it away. Meno's own: the side the chemist sets is `labelSide`, over it.
    */
   reads?: "left" | "right";

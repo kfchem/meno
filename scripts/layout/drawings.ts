@@ -9,6 +9,11 @@
  *   npm run layout-drawings -- --out=<file>                   # written there
  *   npm run layout-drawings -- --against=<a drawings.json>    # and compared with it: exits 1 where any differ
  *
+ * Each drawing is written with its labels' readings and with every bond
+ * that runs through a label as the page draws it (lib/layout/labelsRead
+ * `labelsCrossed`), measured by this checkout's page code; every drawing
+ * with one is listed, and a change in them is a difference.
+ *
  * A molecule is entered as `layout-order` enters it (its SMILES read by
  * fromSmiles, laid out by layout2D); a complex as the bench draws it, its
  * label placed by placedAbbreviation at a bond length of 1. Each drawing
@@ -17,7 +22,7 @@
 
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
-import { drawingDifferences, drawingRecord, placedRecord, saidDifference, type DrawingRecord, type Drawings } from "../../src/lib/layout/testdata/measure";
+import { drawingDifferences, drawingRecord, drawingsCrossed, placedRecord, saidDifference, type DrawingRecord, type Drawings } from "../../src/lib/layout/testdata/measure";
 import { arg, commitOf, listsAsked, measuredIn, measuredRoot, ownRoot } from "./checkout";
 
 const root = measuredRoot();
@@ -48,6 +53,9 @@ mkdirSync(dirname(out), { recursive: true });
 writeFileSync(out, JSON.stringify({ commit: commitOf(root), root, drawings }, null, 1));
 const count = Object.values(drawings).reduce((n, d) => n + Object.keys(d).length, 0);
 console.log(`${count} drawings of ${root} -> ${out}`);
+const crossed = drawingsCrossed(drawings);
+for (const c of crossed) console.log(`bond through a label: ${c.name} (${c.list}) ${c.crossed.join(" ")}`);
+console.log(`${crossed.length} of ${count} drawings with a bond through a label`);
 
 const against = arg("against");
 if (against) {

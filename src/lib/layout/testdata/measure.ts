@@ -1,4 +1,5 @@
 import type { Layout2D } from "../engine";
+import { labelsCrossed } from "../labelsRead";
 import type { LayoutInput } from "../perceive";
 
 /**
@@ -29,6 +30,10 @@ export type DrawingRecord =
       hydrogens: { on: number; x: number; y: number }[];
       /** Each wedge, from its narrow end (`to` -1: the H drawn on `from`). */
       wedges: { from: number; to: number; stereo: string }[];
+      /** Each label put to read a way of the layout's (`Layout2D.reads`), `a:left` - HO for OH, NH or HN: the page draws it so. */
+      reads?: string[];
+      /** Each bond run through a label as the page draws it (lib/layout/labelsRead `labelsCrossed`): `a/b-c`, b-c through a's label. */
+      crossed?: string[];
     }
   | { error: string };
 
@@ -44,6 +49,14 @@ export function drawingRecord(input: LayoutInput, out: Layout2D): DrawingRecord 
     })),
     hydrogens: out.hydrogens.map((h) => ({ on: h.on, x: kept(h.at.x), y: kept(h.at.y) })),
     wedges: out.wedges.map((w) => ({ from: w.from, to: w.to, stereo: w.stereo })),
+    reads: (out.reads ?? []).flatMap((r, a) => (r ? [`${a}:${r}`] : [])),
+    crossed: labelsCrossed(
+      input.atoms.map((a) => ({ el: a.el, hs: a.hs, charge: a.charge, labelSide: a.labelSide })),
+      input.bonds.map((b) => ({ a: b.a, b: b.b, order: b.order })),
+      (i) => ({ x: out.x[i], y: out.y[i] }),
+      { wedges: out.wedges, hydrogens: out.hydrogens },
+      out.reads,
+    ),
   };
 }
 
@@ -74,7 +87,9 @@ export type DrawingDifference = {
   onlyIn?: "this" | "other";
   /** The largest move of an atom, in bond lengths (none where the atoms are not the same in number). */
   move?: number;
-  changed: ("atoms" | "elements" | "depth" | "solid" | "wedge" | "H" | "error")[];
+  changed: ("atoms" | "elements" | "depth" | "solid" | "wedge" | "H" | "reads" | "crossed" | "error")[];
+  /** Where the bonds run through a label differ: here, and in the other file. */
+  crossed?: { here: string[]; there: string[] };
 };
 
 /** Drawings by list, then by molecule. */
@@ -107,10 +122,21 @@ export function drawingDifference(a: DrawingRecord, b: DrawingRecord): Omit<Draw
   }
   if (!sameText(a.wedges, b.wedges, (w) => `${w.from}>${w.to}:${w.stereo}`)) changed.push("wedge");
   if (!sameText(a.hydrogens, b.hydrogens, (h) => `${h.on}@${h.x},${h.y}`)) changed.push("H");
+  // (the readings and the bonds through a label, where both files have them: a file written before they were kept has none)
+  if (a.reads && b.reads && !sameText(a.reads, b.reads, String)) changed.push("reads");
+  const crossed = a.crossed && b.crossed && !sameText(a.crossed, b.crossed, String) ? { here: a.crossed, there: b.crossed } : undefined;
+  if (crossed) changed.push("crossed");
   // (a move below what is kept is no move: the numbers are each a multiple of it)
   const moved = move != null && move > DRAWN_TO / 2;
   if (!moved && !changed.length) return null;
-  return { ...(move != null ? { move: kept(move) } : {}), changed };
+  return { ...(move != null ? { move: kept(move) } : {}), changed, ...(crossed ? { crossed } : {}) };
+}
+
+/** Every drawing with a bond run through a label (`DrawingRecord.crossed`), list by list: where, by atom. */
+export function drawingsCrossed(drawings: Drawings): { list: string; name: string; crossed: string[] }[] {
+  return Object.entries(drawings).flatMap(([list, drawn]) =>
+    Object.entries(drawn).flatMap(([name, r]) => ("error" in r || !r.crossed?.length ? [] : [{ list, name, crossed: r.crossed }])),
+  );
 }
 
 /** Every molecule drawn differently in `other` than in `own`, list by list, and every one drawn in one of them only. */
@@ -137,6 +163,8 @@ export function saidDifference(d: DrawingDifference): string {
   const who = `${d.name} (${d.list})`;
   if (d.onlyIn) return `${who}: drawn in ${d.onlyIn === "this" ? "this file" : "the other file"} only`;
   const parts = [...(d.move ? [`largest move ${d.move.toFixed(6)}`] : []), ...(d.changed.length ? [`${d.changed.join(", ")} changed`] : [])];
+  const said = (keys: string[]) => (keys.length ? keys.join(" ") : "none");
+  if (d.crossed) parts.push(`bonds through a label ${said(d.crossed.here)} here, ${said(d.crossed.there)} there`);
   return `${who}: ${parts.join("; ")}`;
 }
 

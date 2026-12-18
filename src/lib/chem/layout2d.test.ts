@@ -307,7 +307,7 @@ describe("buildTextLabels", () => {
     }
   });
 
-  it("reads a label the way it is put to where its one bond is upright - HO or OH, HOH2C or CH2OH - and as its bond decides elsewhere", () => {
+  it("reads a label the way it is put to where its one bond is upright - HO or OH, HOH2C or CH2OH - and off the upright where that side is free, as its bond decides elsewhere", () => {
     const at = (deg: number, el: string, reads?: "left" | "right"): Atom[] => {
       const t = (deg * Math.PI) / 180;
       return [
@@ -321,9 +321,13 @@ describe("buildTextLabels", () => {
     expect(text(at(9.9, "O", "left"))).toBe("HO");
     expect(text(at(0, "CH2OH", "left"))).toBe("HOH2C");
     expect(text(at(0, "CH2OH", "right"))).toBe("CH2OH");
-    // (its bond off the upright: as its bond decides, whatever it was put to)
-    expect(text(at(30, "O", "right"))).toBe("HO");
-    expect(text(at(-30, "O", "left"))).toBe("OH");
+    // (its bond 30 degrees off the upright: the side put to is 60 degrees from it, free, as a side set by hand would be - so the
+    // layout puts it only where the other way a bond runs through it)
+    expect(text(at(30, "O", "right"))).toBe("OH");
+    expect(text(at(-30, "O", "left"))).toBe("HO");
+    // (60 degrees off: the side put to is within 45 degrees of its bond, not free - as its bond decides, whatever it was put to)
+    expect(text(at(60, "O", "right"))).toBe("HO");
+    expect(text(at(-60, "O", "left"))).toBe("OH");
     expect(text(at(-60, "CH2OH", "left"))).toBe("CH2OH");
   });
 
