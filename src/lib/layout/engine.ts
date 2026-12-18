@@ -61,6 +61,7 @@ import { canonicalRanks as canonicalOrderRanks, reordered, restored, symmetryOrb
 import { greatest, least } from "../chem/lists";
 import { angularCarbons, roomAtAngular, steroidsIn, steroidsLaid } from "./steroidFrame";
 import { lactonesIn, lactonesLaid } from "./lactoneFrame";
+import { fattyChainsTurned, fattyLinksIn } from "./fattyChains";
 import { firstAndLaid, ringRowsIn, rowsLaid } from "./ringRows";
 import { apexFrames, nucleosidesIn, nucleosidesLaid, stackedDinucleotides } from "./nucleosideFrame";
 import { openedAt, roomWithin } from "./roomWithin";
@@ -1393,13 +1394,13 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
       }))
       .sort(bestFirst(mol, piece));
     // and the best few set right within their small sides - every one, for
-    // a small piece
-    const deeper = ofEach(improved, piece.length <= 40 ? improved.length : 3).map((cand) => ({
-      ...improve(mol, cand.pos, cand.score, flipsHere, sides, cand.m.score, true, swapsHere),
-      m: cand.m,
-      start: cand.start,
-      mirrored: cand.mirrored,
-    }));
+    // a small piece - each fatty acyl's chain among them first turned as a whole where it joins the rest, its links tried together:
+    // a flip of one alone, all the pass above tries, can read worse where they read better together (`fattyChainsTurned`)
+    const fattyHere = fattyLinksIn(mol, piece, flipsHere);
+    const deeper = ofEach(improved, piece.length <= 40 ? improved.length : 3).map((cand) => {
+      const turned = fattyHere.length ? fattyChainsTurned(mol, cand.pos, cand.score, fattyHere, sides, cand.m.score) : cand;
+      return { ...improve(mol, turned.pos, turned.score, flipsHere, sides, cand.m.score, true, swapsHere), m: cand.m, start: cand.start, mirrored: cand.mirrored };
+    });
     // and the best few of those - with the best drawing grown - each
     // rejoined and untangled, and the one that reads best then kept: a
     // drawing a little worse before its parts are set can read better

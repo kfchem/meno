@@ -902,7 +902,15 @@ they hang from.
   and beside another chain it is read by the pieces either side of each
   step, their axes summed, not from end to end, so that a chain beside a
   stepped one lies straight to its end: POPC's palmitoyl, whose last bonds
-  hooked down to lie as the oleoyl's ends do. A triple bond runs straight, and so
+  hooked down to lie as the oleoyl's ends do. Where such a chain hangs from
+  the rest, the bonds that join it - to the O or N it hangs from, that
+  atom's to the carbonyl carbon, the carbonyl carbon's to the chain - are
+  tried in every way round together before the best few drawings are set
+  right within their small sides, the best kept (`fattyChainsTurned`,
+  `fattyChains.ts`): the pass before flips one bond at a time and keeps a
+  flip only where it helps on its own, and a chain laid toward the rest
+  can need two or three turned at once - bryostatin 1's octadienoyl on its
+  ring, level only so. A triple bond runs straight, and so
   do two double bonds on an atom bonded to nothing else that they leave with
   no lone pair - its valence electrons, less its charge, less the four the
   two double bonds take, none: two places about it and no lone pair, linear
@@ -1642,7 +1650,8 @@ When parts clash, in this order:
    of a ring atom's two groups goes which way - each is free, and the one
    without the clash is taken (erythromycin's tertiary OH up, out of its
    sugar's way, its methyl across). A branch turned over
-   is tried with what hangs on it turned back as well.
+   is tried with what hangs on it turned back as well, and a fatty acyl's
+   chain turned at every bond that joins it at once (*Chains*, above).
 2. **Turn** a substituent off its ideal angle, as little as will do.
 3. **Stretch** a bond, only if the clash is still there, and by at most
    0.6 of a bond in all.

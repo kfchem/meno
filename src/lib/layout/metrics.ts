@@ -406,6 +406,9 @@ export const LABEL_VERTEX = 0.6;
 /** What a label on a bare vertex, or two labels' ink near each other, counts for on the measure, in crowdings, unless given. */
 export const LABEL_ROOM = 0.5;
 
+/** How many carbons, the acyl carbon one of them, an acyl's straight chain (`Acyl` `chain`) has at least to be read as a fatty acyl's: a butanoyl's, not a propanoyl's. */
+export const FATTY_CHAIN = 4;
+
 /**
  * Each label lying on a bare vertex: nearer than `LABEL_VERTEX`, its letter
  * running into the bonds that meet there - vancomycin's acid C=O with its
@@ -1835,7 +1838,7 @@ export function layoutMetrics(given: Geometry): LayoutMetrics {
   const acyls = acylsOfGeometry(g);
   const fattyAcylAt = (a: number) => {
     const acyl = acyls.get(a);
-    return acyl && (acyl.chain?.length ?? 0) >= 4 ? acyl.chain! : null;
+    return acyl && (acyl.chain?.length ?? 0) >= FATTY_CHAIN ? acyl.chain! : null;
   };
   const stepsIn = (r: readonly number[]) => {
     const [head, tail] = [fattyAcylAt(r[0]), fattyAcylAt(r[r.length - 1])];
