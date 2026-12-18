@@ -17,6 +17,8 @@ const SMILES = {
   decarbamoylsaxitoxin: "C1CN2C(=N[C@H]([C@H]3[C@]2(C1(O)O)NC(=N3)N)CO)N",
   artemisinin: "C[C@@H]1CC[C@H]2[C@H](C(=O)O[C@H]3[C@@]24[C@H]1CC[C@](O3)(OO4)C)C",
   dihydroartemisinin: "C[C@@H]1CC[C@H]2[C@H](C(O)O[C@H]3[C@@]24[C@H]1CC[C@](O3)(OO4)C)C",
+  gibberellicAcid: "C[C@@]12[C@H](C=C[C@@]3([C@@H]1[C@@H]([C@]45[C@H]3CC[C@](C4)(C(=C)C5)O)C(=O)O)OC2=O)O",
+  gibberellinA1: "C[C@@]12[C@H](CC[C@@]3([C@@H]1[C@@H]([C@]45[C@H]3CC[C@](C4)(C(=C)C5)O)C(=O)O)OC2=O)O",
 } as const;
 
 /** A drawing's positions, turned by `degrees` about the origin and, where `mirrored`, left for right. */

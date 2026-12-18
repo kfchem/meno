@@ -60,6 +60,18 @@ const KNOWN: Known[] = [
     lies: { left: [17, 16, 14, 15], right: [11, 1, 2, 3, 4, 10], rise: 0, below: [5, 6, 8] },
     across: [13, 1],
   },
+  // gibberellic acid: C0 C-18, C1 C-4, C2 C-3 (O24), C3 C-2, C4 C-1, C5 C-10 (O21), C6 C-5, C7 C-6 (C18 C-7, the carboxyl), C8 C-8,
+  // C9 C-9, C10 C-11, C11 C-12, C12 C-13 (O17), C13 C-14, C14 C-16 (C15 C-17), C16 C-15, C22 C-19; gibberellin A1 the same, C-1 and C-2
+  // saturated. Across: C-1 to C-11.
+  {
+    parent: "gibberellane",
+    smiles: "C[C@@]12[C@H](C=C[C@@]3([C@@H]1[C@@H]([C@]45[C@H]3CC[C@](C4)(C(=C)C5)O)C(=O)O)OC2=O)O",
+    derivative: "C[C@@]12[C@H](CC[C@@]3([C@@H]1[C@@H]([C@]45[C@H]3CC[C@](C4)(C(=C)C5)O)C(=O)O)OC2=O)O",
+    change: "its C-1 to C-2 double bond saturated",
+    at: { 1: 4, 2: 3, 3: 2, 4: 1, 5: 6, 6: 7, 8: 8, 9: 9, 10: 5, 11: 10, 12: 11, 13: 12, 14: 13, 15: 16, 16: 14 },
+    lies: { left: [6, 5], right: [8, 9, 10, 11, 12, 13], rise: 25, below: [7] },
+    across: [4, 10],
+  },
 ];
 
 describe("the parent skeletons of a structure", () => {

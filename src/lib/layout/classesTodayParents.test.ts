@@ -47,6 +47,19 @@ const artemisinin = (molecule: string): Statement => ({
   },
 });
 
+/**
+ * Gibberellic acid, C[C@@]12[C@H](C=C[C@@]3(...: 4 3 2 1 6 5 its ring A, 6 7 8 9 5 its ring B, 8 9 10 11 12 13 its ring C, 18 the
+ * carboxyl's carbon C-7 on C-6. Gibberellin A1 the same atoms.
+ */
+const gibberellane = (molecule: string): Statement => ({
+  molecule,
+  says: "ring A at the left, ring C up and to the right of it, the carboxyl on C-6 below ring B",
+  holds: (s) => {
+    const [a, c] = [s.mid([4, 3, 2, 1, 6, 5]), s.mid([8, 9, 10, 11, 12, 13])];
+    return s.right(c, a) && s.above(c, a) && s.above(s.mid([6, 7, 8, 9, 5]), 18);
+  },
+});
+
 const statements: Statement[] = [
   ingenane("Ingenol"),
   ingenane("Ingenol 3-angelate"),
@@ -54,6 +67,8 @@ const statements: Statement[] = [
   saxitoxin("Decarbamoylsaxitoxin"),
   artemisinin("Artemisinin"),
   artemisinin("Dihydroartemisinin"),
+  gibberellane("Gibberellic acid"),
+  gibberellane("Gibberellin A1"),
 ];
 
 describe("bridged and compact polycycles as their parent skeletons lie, on main's drawing", () => {

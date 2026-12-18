@@ -206,8 +206,9 @@ describe("a structure placed is drawn as the Clean-up key draws it", () => {
       "Ingenol 3-angelate": "C[C@@H]1C[C@@H]2[C@@H](C2(C)C)[C@@H]3C=C([C@H]([C@]4([C@@]1(C3=O)C=C([C@@H]4OC(=O)/C(C)=C\\C)C)O)O)CO",
       Decarbamoylsaxitoxin: "C1CN2C(=N[C@H]([C@H]3[C@]2(C1(O)O)NC(=N3)N)CO)N",
       Dihydroartemisinin: "C[C@@H]1CC[C@H]2[C@H](C(O)O[C@H]3[C@@]24[C@H]1CC[C@](O3)(OO4)C)C",
+      "Gibberellin A1": "C[C@@]12[C@H](CC[C@@]3([C@@H]1[C@@H]([C@]45[C@H]3CC[C@](C4)(C(=C)C5)O)C(=O)O)OC2=O)O",
     };
-    for (const name of ["Ingenol", "Saxitoxin", "Artemisinin", ...Object.keys(more)]) {
+    for (const name of ["Ingenol", "Saxitoxin", "Artemisinin", "Gibberellic acid", ...Object.keys(more)]) {
       const P = await placed(more[name] ?? smilesOf(name));
       const after = apart(P, await keyed(P));
       expect(same(after), `${name}: ${JSON.stringify(after)}`).toBe(true);
