@@ -3443,8 +3443,11 @@ All hover-based, as above.
   - Anchored: it is kept by the atoms and bonds it leaves and reaches, not
     by where it was drawn, so it goes with them as they are moved, turned,
     turned over (bent to its other side, as a mirror shows it) and cleaned
-    up (bent as Meno bends it again, as marks put by hand are put back), and
-    goes when they go.
+    up - laid again for the new drawing where Clean-up, Draw flat or Draw as
+    chair moved an atom or a bond it is on, its bend let go and Meno's rule
+    laying it, as marks put by hand are put back; its ends, head, lone pair
+    and colour kept, and one with no end moved kept as it was - and goes
+    when they go.
   - Laid as a chemist draws one by hand (the maintainer, 2026-10-11, from
     their own handwritten mechanism; "an SN2 should look much more like an
     SN2"):
@@ -3475,14 +3478,20 @@ All hover-based, as above.
     - it comes onto an atom from the side its new bond forms, short of its
       label - and straight from behind a bond the atom loses as it gains
       one, another arrow taking that bond's electrons: an SN2's attack
-      comes in from the back of the carbon;
+      comes in from the back of the carbon. A bond is lost only where it is
+      single: a double or triple bond another arrow takes a pair from stays,
+      so a nucleophile comes onto a carbonyl's carbon from its own side;
     - a long one rises off its tail and comes down onto its head, an arc
       and never a line or an S, round the structure rather than across its
-      bonds and labels, and clear of the arrows laid before it (a leaving
-      group's curl on the far side from the attack);
+      bonds and labels - where it must cross a bond, a plain one rather
+      than a wedge or a hash - standing off the line between its ends no
+      more than a bond's length or so where a short arc reaches, never a
+      wide loop round the structure, and clear of the arrows laid before
+      it (a leaving group's curl on the far side from the attack);
     - a short one - from a bond to its own atom, a lone pair to the bond
       beside it - is a round curl beside the bond, about as big as a label,
-      with no corner in it;
+      with no corner in it, standing on the side of the bond it leaves from
+      (never back across the bond onto its head's label);
     - its line is a bond's; its head small and barbed, the drawing style's
       (*Electron-pushing arrows*: head length, width and notch), sitting
       on the curve's last stretch: its point at the curve's end, the middle
@@ -3568,11 +3577,12 @@ All hover-based, as above.
     anticlockwise from its first end.
   - Its middle dragged across the line between its ends sets it on that
     side, one step, where an arc can stand there (not below two H's drawn
-    up, each reached only from above); Meno keeps the side through moves,
-    turns and Clean-up - where the drawing changes so that no arc can
-    stand on it, it is laid where one can - and a turn over of both its
-    ends sets it on the other side, as a
-    mirror shows it. Two clicks on it, or *Lay as Meno does* in its menu,
+    up, each reached only from above); Meno keeps the side through moves
+    and turns - where the drawing changes so that no arc can stand on it,
+    it is laid where one can - and a turn over of both its ends sets it on
+    the other side, as a mirror shows it. A Clean-up, Draw flat or Draw as
+    chair that moves either end lets the side go, the arrow laid by rule
+    for the new drawing, its heads, dashes and colour kept. Two clicks on it, or *Lay as Meno does* in its menu,
     let the side go. As it is laid again otherwise than it was - its ends
     moved past where the other way round is better, its side changed - it
     eases there from where it was; a zoom only scales it.
