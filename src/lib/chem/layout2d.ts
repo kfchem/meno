@@ -24,7 +24,7 @@ import { runsOf } from "./perception/stereo/runs";
 import { groupsAlike, identity, type IdentityInput } from "./identity";
 import { greatest, least, pushAll } from "./lists";
 import { groupDepths, readStereo, type DrawnAtom, type DrawnBond } from "../layout/drawn";
-import { clearRowSide, namesLaid, rowClearer, type LabelSide } from "../layout/names";
+import { clearRowSide, LABEL_SIDE_CLEAR_DEG, namesLaid, rowClearer, type LabelSide } from "../layout/names";
 import { embeddedFonts, noteText, type TextUse } from "./svgFonts";
 import * as ownMath from "../ownMath";
 
@@ -56,7 +56,9 @@ export type Atom = AtomChem & {
   /**
    * Which way its label reads from it where its one bond is upright, so that it could be read either way: leftward (HO, HOH2C) or
    * rightward (OH, CH2OH) - put so where the other way would run into the drawing (a Haworth ring's labels: the editor's
-   * projections/haworthLabels). Unset, or its bond not upright, its bonds decide.
+   * projections/haworthLabels). An element's label with H, put so by the layout where a bond would run through it as its bonds
+   * set its H (lib/layout/engine `readClear`): its H on the row on that side - NH, or HN; OH, or HO. Drawn where that side is free
+   * (`labelSidesFree`), as a side set by hand is, under it; unset, or not free, its bonds decide.
    */
   reads?: "left" | "right";
   /**
@@ -2478,8 +2480,7 @@ export function labelHydrogens(
     : implicitHydrogens(a.el, sums.orderSum.get(i) ?? 0, a.charge ?? 0, a.radical, sums.toMetals.get(i) ?? 0);
 }
 
-/** How near a bond may come to the way a label's side runs, in degrees, and leave it free: nearer, the label would sit on it. */
-export const LABEL_SIDE_CLEAR_DEG = 45;
+export { LABEL_SIDE_CLEAR_DEG };
 const SIDE_WAYS: Record<LabelSide, Vec2> = { left: { x: -1, y: 0 }, right: { x: 1, y: 0 }, above: { x: 0, y: 1 }, below: { x: 0, y: -1 } };
 
 /**
@@ -2834,9 +2835,11 @@ export function buildTextLabels(
   // (each atom's H as its label writes it: `labelHydrogens`)
   const hydrogensAt = (a: Atom, i: number) => labelHydrogens(a, i, sums, opts);
   // (the side each label set to one runs to, where it is free: `labelSidesFree` - else as its bonds give it)
-  const setSides = atoms.flatMap((a, i) => (a.labelSide ? [i] : []));
+  const setSides = atoms.flatMap((a, i) => (a.labelSide || a.reads ? [i] : []));
   const free = setSides.length ? labelSidesFree(atoms, bonds, opts, setSides) : null;
   const sideOf = (a: Atom, i: number): LabelSide | undefined => (a.labelSide && free?.get(i)?.includes(a.labelSide) ? a.labelSide : undefined);
+  // (and, no side set by hand drawn, the way the layout put it to read - HO or OH, NH or HN - where that side is free: `Atom.reads`)
+  const readOf = (a: Atom, i: number): LabelSide | undefined => (!sideOf(a, i) && a.reads && free?.get(i)?.includes(a.reads) ? a.reads : undefined);
   const names = namesLaid(
     {
       x: atoms.map((a) => a.x),
@@ -2974,8 +2977,9 @@ export function buildTextLabels(
     // (lib/layout/names `rowClearer`, as the engine reckons where the H goes)
     const dirs = (ways.get(i) ?? []).map((w) => w.dir);
     const onRow = leftward.has(i) && rightward.has(i) && rowClearer(dirs);
-    // (the side the chemist set: above or below on a line of their own, whatever the bonds; left or right on the row)
-    const side = sideOf(a, i);
+    // (the side the chemist set: above or below on a line of their own, whatever the bonds; left or right on the row - else the
+    // way the layout put it to read, on the row)
+    const side = sideOf(a, i) ?? readOf(a, i);
     const setStack = side === "above" || side === "below" ? side : undefined;
     const setRow = side === "left" || side === "right";
     if (setStack || (leftward.has(i) && rightward.has(i) && !onRow && !setRow)) {
@@ -3006,9 +3010,7 @@ export function buildTextLabels(
     // (on the row because it is clearer than the line above or below: on its
     // clearer side - NH, or HN - and, the two alike, after the symbol)
     if (onRow) neighboursRight = clearRowSide(dirs) === "before";
-    // (its one bond upright, where either way reads: the way it is put to read - HO, or OH)
-    if (a.reads && dirs.length === 1 && !leftward.has(i) && !rightward.has(i)) neighboursRight = a.reads === "left";
-    // (the side the chemist set: HO to the left, OH to the right, whatever the bonds and over the way it is put to read)
+    // (the side the chemist set, or the way it is put to read: HO to the left, OH to the right)
     if (setRow) neighboursRight = side === "left";
     // (the charge after all of it where the H follow the symbol: NH3+; after
     // the symbol where they come first: H3N+)

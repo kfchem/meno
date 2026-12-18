@@ -7,7 +7,7 @@
  * so the scale it was drawn at does not matter.
  */
 import { drawnVolume, insidePolygon } from "./geometry";
-import { atomDepth, boxesDepth, hydrogenSpot, isName, namesLaid, segmentMeetsBox, type LabelSide } from "./names";
+import { atomDepth, boxesDepth, hydrogenSpot, isName, namesLaid, rowSideFree, segmentMeetsBox, type LabelSide } from "./names";
 
 // (where a label's H goes is the names' business too: there for all that ask here)
 export { hydrogenSpot } from "./names";
@@ -681,6 +681,49 @@ function readsEitherWay(g: Geometry, a: number, neighbours: readonly (readonly n
   return Math.abs(dx) <= ownMath.hypot(dx, dy) * UPRIGHT_SIN;
 }
 
+/**
+ * Whether an atom's label may be put to read on its row (`Geometry.reads`) though its bond is not upright: an element's label with
+ * H (OH, NH, NH2), no side set by the chemist, it not drawn in depth and neither it nor any neighbour in perspective (a cage drawn
+ * as a solid: its own rule) - its H then on a side of its row its bonds leave free (`rowSideFree`), as one set by hand is.
+ */
+function readsAside(g: Geometry, a: number, neighbours: readonly (readonly number[])[]): boolean {
+  if (!g.labelled?.[a] || !((g.hydrogens?.[a] ?? 0) > 0) || g.sides?.[a] || !neighbours[a].length) return false;
+  const el = g.elements?.[a];
+  if (!el || el === "C" || isName(el) || g.depth?.[a] != null || g.perspective?.[a]) return false;
+  return !neighbours[a].some((b) => g.perspective?.[b]);
+}
+
+/** The ways an atom's bonds leave it, as unit vectors. */
+function waysAt(g: Geometry, a: number, neighbours: readonly (readonly number[])[]): { x: number; y: number }[] {
+  return neighbours[a].map((b) => {
+    const d = ownMath.hypot(g.x[b] - g.x[a], g.y[b] - g.y[a]) || 1;
+    return { x: (g.x[b] - g.x[a]) / d, y: (g.y[b] - g.y[a]) / d };
+  });
+}
+
+/** The way an atom's label is drawn to read (`Geometry.reads`): on its upright bond either way, else on a row side its bonds leave free. */
+function readDrawn(g: Geometry, a: number, neighbours: readonly (readonly number[])[]): "left" | "right" | undefined {
+  const r = g.reads?.[a];
+  if (!r) return undefined;
+  if (readsEitherWay(g, a, neighbours)) return r;
+  return readsAside(g, a, neighbours) && rowSideFree(waysAt(g, a, neighbours), r) ? r : undefined;
+}
+
+/**
+ * The ways each label may be put to read as the page draws it (`Geometry.reads`): either way on an upright bond
+ * (`readsEitherWay`); otherwise, for an element's label with H whose side nobody set (`readsAside`), on its row on each side its
+ * bonds leave free. None for any other label.
+ */
+export function readingsOpen(g: Geometry): ("left" | "right")[][] {
+  const neighbours = neighboursOf(g);
+  return g.x.map((_, a) => {
+    if (readsEitherWay(g, a, neighbours)) return ["left", "right"];
+    if (!readsAside(g, a, neighbours)) return [];
+    const ways = waysAt(g, a, neighbours);
+    return (["right", "left"] as const).filter((side) => rowSideFree(ways, side));
+  });
+}
+
 /** Each atom's neighbours by the drawing's bonds. */
 function neighboursOf(g: Geometry): number[][] {
   const out = g.x.map(() => [] as number[]);
@@ -691,10 +734,10 @@ function neighboursOf(g: Geometry): number[][] {
   return out;
 }
 
-/** The sides the labels are measured with: the chemist's, and where none, the way a label on an upright bond is put to read. */
+/** The sides the labels are measured with: the chemist's, and where none, the way a label is put to read and drawn so (`readDrawn`). */
 function sidesRead(g: Geometry): (LabelSide | undefined)[] {
   const neighbours = neighboursOf(g);
-  return g.x.map((_, a) => g.sides?.[a] ?? (g.reads?.[a] && readsEitherWay(g, a, neighbours) ? g.reads[a] : undefined));
+  return g.x.map((_, a) => g.sides?.[a] ?? readDrawn(g, a, neighbours));
 }
 
 /**
@@ -717,7 +760,7 @@ export function readingsChosen(g: Geometry): ("left" | "right" | undefined)[] {
   // (the other labels' H where they stand, and the names' letters)
   const spots = g.x.flatMap((_, a) => {
     if (either[a] || !g.labelled?.[a] || !((g.hydrogens?.[a] ?? 0) > 0) || g.elements?.[a] === "C" || !neighbours[a].length) return [];
-    const side = g.sides?.[a] ?? (g.reads?.[a] && readsEitherWay(g, a, neighbours) ? g.reads[a] : undefined);
+    const side = g.sides?.[a] ?? readDrawn(g, a, neighbours);
     const w = hydrogenWritten(hydrogenSpot(neighbours[a].map((b) => way(a, b)), side), g.hydrogens![a]);
     return [{ x: g.x[a] + w.x * L, y: g.y[a] + w.y * L, count: w.count }];
   });

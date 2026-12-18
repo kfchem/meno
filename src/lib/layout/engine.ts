@@ -30,9 +30,9 @@ import {
   squareXAt,
 } from "./assemble";
 import { add, angleOf, dist, mirror, mirrorLines, MIRROR_TOL, rad, rotate, segmentsCross, sub, TIE, wrap } from "./geometry";
-import { bisectorMisses, hydrogenRunsInto, hydrogensMeet, hydrogenSpot, hydrogenWritten, LABEL_ROOM, labelsCrowding, labelsOnVertices, layoutMetrics, readingsChosen, trigonalBends, type Geometry, type LayoutMetrics } from "./metrics";
+import { bisectorMisses, hydrogenRunsInto, hydrogensMeet, hydrogenSpot, hydrogenWritten, LABEL_ROOM, labelsCrowding, labelsOnVertices, layoutMetrics, readingsChosen, readingsOpen, trigonalBends, type Geometry, type LayoutMetrics } from "./metrics";
 import { atomDepth, boxesDepth, isName, namesLaid, segmentMeetsBox } from "./names";
-import { landingOf } from "./labelsRead";
+import { LABEL_CLEARANCE, landingOf } from "./labelsRead";
 import { isMetal, key, METAL_BOND, orderOf, perceive, threeRingTip, type LayoutInput, type Molecule, type RingSystem } from "./perceive";
 import { drawnAcross, extendRingSystem, isMacrocycle, MACROCYCLE, metalHub, misshapen, narrowGap, placeRingSystem, regularize, ringSystemVariants } from "./ringSystem";
 import { bridgeAcross } from "./bridge";
@@ -99,7 +99,9 @@ export type Layout2D = {
   wavy?: [number, number][];
   /**
    * Which way each label on an upright bond reads best (`readingsChosen`): "left" where its H written leftward, HO or H2N, runs
-   * into fewer atoms, bonds and names than rightward - the page to draw it so (`Atom.reads`). Absent where none does.
+   * into fewer atoms, bonds and names than rightward; and each label a bond runs through as the page draws it read the way that
+   * leaves fewer (`readClear`), on its row on a side its bonds leave free, "left" or "right" - the page to draw it so
+   * (`Atom.reads`). Absent where none does.
    */
   reads?: ("left" | "right" | undefined)[];
 } & Stereo;
@@ -202,9 +204,11 @@ function kept(key: string, laid: Layout2D): void {
 /** A molecule's drawing in its own order handed back in the order `input` gives, as it finally stands, and kept for later. */
 function finished(input: LayoutInput, given: string, laid: Layout2D, to: number[]): Layout2D {
   const placed = chelatesOpened(input, onSpokes(input, restored(structuredClone(laid), to)));
-  // (each label on an upright bond read the way it runs into less, as the drawing finally stands)
-  const reads = readingsOf(input, perceive(input), placed);
-  const out = reads ? { ...placed, reads } : placed;
+  // (each label on an upright bond read the way it runs into less, as the drawing finally stands; and then each label a bond
+  // still runs through read the way it runs through fewer)
+  const mol = perceive(input);
+  const reads = readingsOf(input, mol, placed);
+  const out = readClear(input, mol, reads ? { ...placed, reads } : placed);
   laidOutAsGiven.set(given, structuredClone(out));
   if (laidOutAsGiven.size > LAID_OUT_KEPT) laidOutAsGiven.delete(laidOutAsGiven.keys().next().value!);
   return out;
@@ -705,6 +709,42 @@ function readingsOf(input: LayoutInput, mol: Molecule, out: Layout2D): ("left" |
   const { reads: _, ...unread } = out;
   const reads = readingsChosen(drawingGeometry(input, mol, unread)).slice(0, input.atoms.length);
   return reads.some((r) => r) ? reads : undefined;
+}
+
+/**
+ * A drawing whose labels no bond runs through, as far as reading them can make it (`readingsOpen`): each label a bond runs
+ * through as the page draws it - nearer a glyph than the room the page keeps round a label (`LABEL_CLEARANCE`) - read the way
+ * that leaves fewer bonds through labels and labels on labels in the whole drawing, if one does: an OH on an upright bond the
+ * other way, HO; any other element's label with H on its row on a side its bonds leave free, its H stacked onto a bond put
+ * beside it, NH. Moves no atom: the last step, for what no move cleared - a group on a stereocentre, which no move may turn
+ * (`roomForHydrogens`), or an H that no turn of its group takes off the bond.
+ */
+function readClear(input: LayoutInput, mol: Molecule, out: Layout2D): Layout2D {
+  const n = input.atoms.length;
+  const atoms = input.atoms.map((a, i) => ({ el: a.el, hs: mol.hs[i], charge: mol.charge[i], labelSide: a.labelSide }));
+  const bonds = input.bonds.map(({ a, b, order }) => ({ a, b, order }));
+  const landing = (reads: readonly ("left" | "right" | undefined)[]) =>
+    landingOf(atoms, bonds, (i) => ({ x: out.x[i], y: out.y[i] }), { wedges: out.wedges, hydrogens: out.hydrogens }, reads, LABEL_CLEARANCE);
+  const reads: ("left" | "right" | undefined)[] = out.reads ? [...out.reads] : input.atoms.map(() => undefined);
+  let now = landing(reads);
+  // (the labels a bond runs through: `a/b-c`, a an atom's own number)
+  const through = [...new Set([...now].flatMap((k) => (/^\d+\//.test(k) ? [Number(k.slice(0, k.indexOf("/")))] : [])))].filter((a) => a < n);
+  if (!through.length) return out;
+  const open = readingsOpen(drawingGeometry(input, mol, out));
+  let changed = false;
+  for (const a of through.sort((p, q) => p - q)) {
+    for (const r of open[a] ?? []) {
+      if (r === reads[a]) continue;
+      const tried = [...reads];
+      tried[a] = r;
+      const then = landing(tried);
+      if (then.size >= now.size) continue;
+      reads[a] = r;
+      now = then;
+      changed = true;
+    }
+  }
+  return changed ? { ...out, reads } : out;
 }
 
 /** How a whole drawing measures, as it will be drawn (`measureDrawing`): for a drawing made by other means than `layout2D` (around.ts). */

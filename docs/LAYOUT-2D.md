@@ -1792,6 +1792,25 @@ perspective, is read as on a flat ring: gibberellic acid's 3-OH, on
 ring A drawn across, is written HO, its H clear of the 6-carboxyl's O,
 where written OH it took a round of moves to make room for.
 
+No bond may run through a label: through its symbol, its H or the H's
+count, nearer a glyph than the room the page keeps round a label for its
+own bonds (`labelsRead.ts` `labelsCrossed`, measured on the glyphs as the
+page draws them). The moves above clear most; what no move clears - a
+group on a stereocentre, which no move may turn, or an H that no turn of
+its group takes off the bond - is cleared, as the last step, by reading
+the label another way where that leaves fewer bonds through labels and
+labels on labels in the whole drawing (`engine.ts` `readClear`). A label
+on an upright bond may read either way, as above; any other element's
+label with H whose side nobody set may have its H on the row beside its
+symbol, on a side its bonds leave free - more than 45 degrees from each,
+as a side set by hand (`names.ts` `rowSideFree`). Saxitoxin's ring NH,
+its H stacked under the N on the bond from the hydrated ketone's carbon
+to its upper OH, is written NH on the row; ingenol's 4-OH, its H on
+5-OH's wedge, is written HO. The page draws such a reading only on a
+free side, and every measure reads it so. `layout-drawings` writes each
+drawing's readings and its bonds through labels, lists every drawing
+with one, and counts a change in them as a difference.
+
 ### The angles, last
 
 The steps above turn a group about an atom where that clears a crowding,

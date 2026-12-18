@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bisectorMisses, HYDROGEN_COUNT, hydrogensMeet, hydrogenSpot, hydrogenWritten, labelsCrowding, labelsOnVertices, layoutMetrics, readingsChosen, ringIrregularity, scoreParts, trigonalBends } from "./metrics";
+import { bisectorMisses, HYDROGEN_COUNT, hydrogensMeet, hydrogenSpot, hydrogenWritten, labelsCrowding, labelsOnVertices, layoutMetrics, readingsChosen, readingsOpen, ringIrregularity, scoreParts, trigonalBends } from "./metrics";
 
 /** A regular polygon's atoms and bonds, bond length 1. */
 function polygon(k: number, cx = 0, cy = 0, turn = 0) {
@@ -1044,5 +1044,38 @@ describe("a label on an upright bond, read the way its H runs into less", () => 
   it("reads one on a ring atom of a bridge drawn across flat rings as on a flat ring: in depth, not in perspective", () => {
     expect(readingsChosen({ ...onRight, depth: [null, 0.5, null, null] })[2]).toBe("left");
     expect(readingsChosen({ ...onRight, depth: [null, 0.5, null, null], perspective: [false, false, false, false] })[2]).toBe("left");
+  });
+});
+
+describe("a label put to read on a free side of its row, as the page draws it", () => {
+  // a ring NH, its bonds at 80 and 200 degrees: its H stacked under it as they give it - or, on the row, to the right, which
+  // its bonds leave free (the left is within 45 degrees of the bond at 200); a bond of two more carbons passing just under it
+  const at = (d: number) => ({ x: Math.cos((d * Math.PI) / 180), y: Math.sin((d * Math.PI) / 180) });
+  const stacked = hydrogenWritten(hydrogenSpot([at(80), at(200)]), 1);
+  const ringNH = {
+    x: [0, at(80).x, at(200).x, stacked.x - 0.6, stacked.x + 0.4],
+    y: [0, at(80).y, at(200).y, stacked.y - 0.05, stacked.y - 0.05],
+    edges: [[0, 1], [0, 2], [3, 4]] as [number, number][],
+    orders: [1, 1, 1],
+    elements: ["N", "C", "C", "C", "C"],
+    hydrogens: [1, 2, 2, 3, 3],
+    labelled: [true, false, false, false, false],
+  };
+  const reading = (r: "left" | "right") => [r, undefined, undefined, undefined, undefined];
+
+  it("may put an NH's H on its row only on a side its bonds leave free; an OH on an upright bond either way", () => {
+    expect(stacked.y).toBeLessThan(0);
+    expect(readingsOpen(ringNH)[0]).toEqual(["right"]);
+    expect(readingsOpen({ ...ringNH, sides: ["below", undefined, undefined, undefined, undefined] })[0]).toEqual([]);
+    expect(readingsOpen({ ...ringNH, depth: [0.5, null, null, null, null] })[0]).toEqual([]);
+    expect(readingsOpen({ ...ringNH, perspective: [false, true, false, false, false] })[0]).toEqual([]);
+    const upright = { x: [0, 0], y: [0, -1], edges: [[0, 1]] as [number, number][], orders: [1], elements: ["O", "C"], hydrogens: [1, 3], labelled: [true, false] };
+    expect(readingsOpen(upright)[0]).toEqual(["left", "right"]);
+  });
+
+  it("is measured as it reads: the H stacked onto the bond is in the way, put on the row to the right it is not; to the left, not free, as its bonds give it", () => {
+    expect(layoutMetrics(ringNH).hydrogensInTheWay).toBeGreaterThan(0);
+    expect(layoutMetrics({ ...ringNH, reads: reading("right") }).hydrogensInTheWay).toBe(0);
+    expect(layoutMetrics({ ...ringNH, reads: reading("left") }).hydrogensInTheWay).toBe(layoutMetrics(ringNH).hydrogensInTheWay);
   });
 });

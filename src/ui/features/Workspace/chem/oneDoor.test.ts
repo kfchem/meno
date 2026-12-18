@@ -11,6 +11,9 @@ import { describe, expect, it, vi } from "vitest";
 import { elementOf } from "../../../../lib/chem/elements";
 import { styleOf } from "../../../../lib/chem/style";
 import { chair } from "../../../../lib/layout/testdata/projections";
+import { layout2D } from "../../../../lib/layout/engine";
+import { fromSmiles } from "../../../../lib/layout/testdata/fromSmiles";
+import { drawingRecord } from "../../../../lib/layout/testdata/measure";
 import { newmanDrawing } from "../projections/newman";
 import { planStructure } from "../conversation/change";
 import { createWorkspaceDocument, emptyWorkspaceDocument, expandAbbreviation } from "../document";
@@ -230,6 +233,14 @@ describe("a structure placed is drawn as the Clean-up key draws it", () => {
       const back = editorModelOf((await processFileContent("drawing.mol", writeMolfile(forFlatReaders(P)))).model);
       expect(identityOfDrawn(back).unread, name).toEqual([]);
       expect(identity(back), name).toBe(identity(drawnFromSmiles(smiles)));
+    }
+  }, 300000);
+
+  it("bridged and compact polycycles lying as their parent skeletons, a derivative of each among them: no bond runs through a label as the page draws them", () => {
+    for (const name of ROW) {
+      const g = fromSmiles(rowMore[name] ?? smilesOf(name));
+      const drawn = drawingRecord(g, layout2D(g));
+      expect("error" in drawn ? drawn.error : drawn.crossed, name).toEqual([]);
     }
   }, 300000);
 

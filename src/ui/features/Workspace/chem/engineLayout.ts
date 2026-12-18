@@ -603,15 +603,17 @@ export function relayoutFrom(model: Model, part: Model, job: LayoutJob, given: L
     const stored = !recognised.has(i);
     atoms[i] = { id: ids[i], x: spot.x, y: spot.y, ...(stored && spot.z != null ? { z: spot.z } : {}), ...(stored && spot.stereoCentre ? { stereoCentre: true } : {}) };
   }
-  // each label on an upright bond read the way the layout found runs into less - HO for OH, H2N for NH2 - as it was measured (lib/layout
-  // metrics `readingsChosen`): never one whose side the chemist set (that is the engine's input too), nor one on a ring kept in
+  // each label read the way the layout found runs into less - on an upright bond HO for OH, H2N for NH2 (lib/layout metrics
+  // `readingsChosen`); one a bond ran through, on its row on a free side, NH or HN (lib/layout engine `readClear`) - as it was
+  // measured: never one whose side the chemist set (that is the engine's input too), nor one on a ring kept in
   // perspective, whose labels keep their own rule (projections/haworthLabels), nor one on a cage drawn as a solid - one on a bridge
   // drawn across flat rings, in depth, reads as on a flat ring. Every other reading Clean-up lets go (`relayout`)
   if (laid.reads) {
     for (let i = 0; i < n; i++) {
-      if (laid.reads[i] !== "left" || kept.places.has(i) || byId.get(ids[i])?.labelSide || laid.depth[i] != null) continue;
+      const read = laid.reads[i];
+      if (!read || kept.places.has(i) || byId.get(ids[i])?.labelSide || laid.depth[i] != null) continue;
       if (nbOf[i].some((j) => kept.places.has(j) || laid.solid[j])) continue;
-      atoms[i] = { ...atoms[i], reads: "left" };
+      atoms[i] = { ...atoms[i], reads: read };
     }
   }
   // each star at its pi system's centre, as a written-out label's: cod's
