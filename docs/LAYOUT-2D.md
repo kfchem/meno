@@ -1338,9 +1338,14 @@ made after could put an H that was clear into something (`squareUp` in
   shows the face its own drawing gives it, section 2; a macrocycle lies as
   its own conventions have it; a polycycle whose parent skeleton has a
   line in the core shows the face that line gives it, *A bridged or
-  compact polycycle lies as its parent skeleton* above - artemisinin's
-  C-3 methyl is then on a hashed wedge, the fusion H's and the other
-  methyls as its class draws them.)
+  compact polycycle lies as its parent skeleton* above. Artemisinin's
+  peroxide is then behind the page and its C-3 methyl on a hashed wedge:
+  read flat, as a wedge is read, the peroxide's O lies between C-3's two
+  other ring bonds, and only a hash on the methyl reads 3R, as it is; a
+  solid wedge alone would say 3S, which the cage cannot have. Drawn with
+  a solid methyl, the peroxide's bond must be hashed too, and Meno's
+  reader, rounding the four bonds to the quarter angles, takes that pair
+  as saying nothing.)
 - **A ring system to the left of the chains that leave it.** The ring
   system is what the molecule is; its chains are read after it.
 - **The first carbon of a chain on the right.** The carbon a chain is
@@ -1780,8 +1785,12 @@ measure of a drawing reads each such label so, and the finished drawing
 carries the reading out (`Layout2D.reads`) for the page to draw it so.
 Clean-up writes it on the atom (`Atom.reads`), and lets go of a reading
 of its own where a new drawing no longer needs it. A side the chemist
-set is never overridden, and a label on a ring drawn in perspective or
-in depth - a Haworth ring's, a chair's - keeps its own rule.
+set is never overridden, and a label on a ring drawn in perspective - a
+Haworth ring's, a chair's, a cage's - keeps its own rule. A label on a
+ring atom of a bridge drawn across flat rings, in depth but not in
+perspective, is read as on a flat ring: gibberellic acid's 3-OH, on
+ring A drawn across, is written HO, its H clear of the 6-carboxyl's O,
+where written OH it took a round of moves to make room for.
 
 ### The angles, last
 
