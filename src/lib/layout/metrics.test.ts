@@ -1032,11 +1032,17 @@ describe("a label on an upright bond, read the way its H runs into less", () => 
     expect(layoutMetrics({ ...onRight, reads: readingsChosen(onRight) }).hydrogensInTheWay).toBe(0);
   });
 
-  it("never reads one whose side the chemist set, nor one whose bond is not upright or whose neighbour is drawn in depth", () => {
+  it("never reads one whose side the chemist set, nor one whose bond is not upright, drawn in depth itself, or on a cage drawn as a solid", () => {
     const set = { ...onRight, sides: [undefined, undefined, "right" as const, undefined] };
     expect(readingsChosen(set)[2]).toBeUndefined();
     expect(layoutMetrics({ ...set, reads: [undefined, undefined, "left", undefined] }).hydrogensInTheWay).toBe(1);
     expect(readingsChosen(ethanol({ x: right.x, y: -1 + right.y }, 0.5))[2]).toBeUndefined();
-    expect(readingsChosen({ ...onRight, depth: [null, 0.5, null, null] })[2]).toBeUndefined();
+    expect(readingsChosen({ ...onRight, depth: [null, 0.5, 0.5, null] })[2]).toBeUndefined();
+    expect(readingsChosen({ ...onRight, depth: [null, 0.5, null, null], perspective: [false, true, false, false] })[2]).toBeUndefined();
+  });
+
+  it("reads one on a ring atom of a bridge drawn across flat rings as on a flat ring: in depth, not in perspective", () => {
+    expect(readingsChosen({ ...onRight, depth: [null, 0.5, null, null] })[2]).toBe("left");
+    expect(readingsChosen({ ...onRight, depth: [null, 0.5, null, null], perspective: [false, false, false, false] })[2]).toBe("left");
   });
 });

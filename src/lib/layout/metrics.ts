@@ -666,14 +666,16 @@ const UPRIGHT_SIN = ownMath.sin((10 * Math.PI) / 180);
 
 /**
  * The atoms whose label could read either way: an element's label with H (OH, NH2, SH), its one bond upright, no side set by
- * the chemist, neither it nor its neighbour drawn in depth or in perspective (a Haworth ring's, a chair's: their own rule).
+ * the chemist, it not drawn in depth and neither it nor its neighbour in perspective (a cage drawn as a solid: its own rule). A label
+ * on a ring atom of a bridge drawn across flat rings - in depth, not in perspective - reads either way, as on a flat ring:
+ * gibberellic acid's 3-OH, on its ring A drawn across, written HO clear of the 6-carboxyl's O.
  */
 function readsEitherWay(g: Geometry, a: number, neighbours: readonly (readonly number[])[]): boolean {
   if (!g.labelled?.[a] || !((g.hydrogens?.[a] ?? 0) > 0) || g.sides?.[a]) return false;
   const el = g.elements?.[a];
   if (!el || el === "C" || isName(el) || neighbours[a].length !== 1) return false;
   const b = neighbours[a][0];
-  if (g.depth?.[a] != null || g.depth?.[b] != null || g.perspective?.[a] || g.perspective?.[b]) return false;
+  if (g.depth?.[a] != null || g.perspective?.[a] || g.perspective?.[b]) return false;
   const dx = g.x[b] - g.x[a];
   const dy = g.y[b] - g.y[a];
   return Math.abs(dx) <= ownMath.hypot(dx, dy) * UPRIGHT_SIN;
