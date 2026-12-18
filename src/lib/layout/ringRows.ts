@@ -11,8 +11,14 @@
  * pyrrolidine. Only where the principal one is a lone ring, and neither ring is drawn as a sugar's: a system of fused rings is laid by
  * its own rules first, what hangs from it after, and a sugar's ring by its own.
  *
- * Read on the drawing by the measure, weighing nothing (`LayoutMetrics.rowRise`, `systemsOrder`), and asked by the layout of each way
- * of drawing a piece: of ways alike in what the higher rules judge, the one that breaches these least is taken (`rowsLaid`).
+ * A lone six-ring that is its piece's parent, with groups on two of its atoms opposite each other (the core's `ringAxesOf`): it stands on
+ * that axis, upright, the end the core puts on top above the other, and the ring atom whose group is the principal one to the right of
+ * the axis - menthol with its methyl on top, its isopropyl below and its OH to the right; shikimic acid with its carboxyl on top. Not a
+ * ring drawn as a sugar's: that lies by its own rules.
+ *
+ * Rows and pairs are read on the drawing by the measure, weighing nothing (`LayoutMetrics.rowRise`, `systemsOrder`); all three are asked
+ * by the layout of each way of drawing a piece: of ways alike in what the higher rules judge, the one that breaches these least is taken
+ * (`rowsLaid`).
  */
 import type { Grown } from "./assemble";
 import type { Point } from "./geometry";
@@ -20,6 +26,7 @@ import { isMetal, type Molecule } from "./perceive";
 import { MACROCYCLE } from "./ringSystem";
 import { sharesThreeAtoms } from "../chem/perception/rings";
 import type { RingPair } from "../chem/perception/ringPairs";
+import type { RingAxis } from "../chem/perception/ringAxis";
 import * as ownMath from "../ownMath";
 
 /** How far a row's axis may fall off level, in degrees, and the row still lie level: half the lattice's turn of 30. */
@@ -101,17 +108,18 @@ export function rowsAmong(systems: readonly (readonly (readonly number[])[])[], 
 /** A ring system's pair (`RingRows.pairs`): the principal ring and the other, by their atoms. */
 export type JudgedPair = { readonly principal: readonly number[]; readonly other: readonly number[] };
 
-/** A drawing's rows, and its pairs of ring systems on one bond that are judged, by their rings' atoms: what the way round reads. */
+/** A drawing's rows, its pairs of ring systems on one bond that are judged, by their rings' atoms, and its lone rings' axes: what the way round reads. */
 export type RingRows = {
   readonly rows: readonly (readonly (readonly number[])[])[];
   readonly pairs: readonly JudgedPair[];
+  readonly axes: readonly RingAxis[];
 };
 
 /**
  * The rows and the judged pairs (`RingRows`) of ring systems, each given as its rings, from the core's pairs on one bond (`ringPairsOf`,
  * by the systems' indices here): a pair only where its principal one is a lone ring and neither ring is drawn as a sugar's, nor has a
  * metal in it. Neither in a piece with a macrocycle (`onMacrocycle`, by an atom of it): such a piece lies as the macrocycle's own
- * drawing sets it.
+ * drawing sets it. And the core's lone rings' axes (`ringAxesOf`), but for a ring drawn as a sugar's.
  */
 export function ringRowsOf(
   systems: readonly (readonly (readonly number[])[])[],
@@ -119,6 +127,7 @@ export function ringRowsOf(
   sugar: (ring: readonly number[]) => boolean,
   metal: (a: number) => boolean,
   onMacrocycle: (a: number) => boolean,
+  axes: readonly RingAxis[] = [],
 ): RingRows {
   const judged = pairs.filter(
     (p) =>
@@ -129,6 +138,7 @@ export function ringRowsOf(
   return {
     rows: rowsAmong(systems, metal).filter((rings) => !onMacrocycle(rings[0][0])),
     pairs: judged.map((p) => ({ principal: systems[p.principal][0], other: systems[p.other][0] })),
+    axes: axes.filter((x) => !sugar(x.ring)),
   };
 }
 
@@ -142,8 +152,13 @@ export function ringRowsIn(mol: Molecule, piece: readonly number[]): RingRows {
     (ring) => mol.sugarRings.some((s) => s.atoms.length === ring.length && s.atoms.every((a) => ring.includes(a))),
     (a) => isMetal(mol.el[a]),
     (a) => large && here.has(a),
+    mol.ringAxes,
   );
-  return { rows: all.rows.filter((rings) => here.has(rings[0][0])), pairs: all.pairs.filter((p) => here.has(p.principal[0])) };
+  return {
+    rows: all.rows.filter((rings) => here.has(rings[0][0])),
+    pairs: all.pairs.filter((p) => here.has(p.principal[0])),
+    axes: all.axes.filter((x) => here.has(x.ring[0])),
+  };
 }
 
 /** How many of a piece's rows fall to the right (`rowFalls`), its atoms where `at` puts them. */
@@ -156,15 +171,38 @@ export function pairsOutOfOrder(pairs: RingRows["pairs"], at: (a: number) => Poi
   return pairs.filter((p) => !lowerLeft(middleOf(p.principal, at), middleOf(p.other, at), L)).length;
 }
 
-/** How many breaches of the way round a drawing of a piece has: its rows falling, and its pair out of order. */
+/** Whether a lone ring's axis stands upright: within `ROW_LEVEL` of it, half the lattice's turn - its ends where `at` puts them. */
+export function standsUpright(axis: RingAxis, at: (a: number) => Point): boolean {
+  const [p, q] = axis.ends.map(at);
+  const t = Math.abs((ownMath.atan2(q.y - p.y, q.x - p.x) * 180) / Math.PI);
+  return Math.abs(t - 90) <= ROW_LEVEL;
+}
+
+/**
+ * How far a lone ring stands from as it is ruled, its atoms where `at` puts them and `L` the drawing's bond length: 4 where its axis does
+ * not stand upright (`standsUpright`); 2 where the end on top is not above the other by a quarter of a bond, where one is to be; 1 where
+ * the ring atom whose group is the principal one is not to the right of the axis's middle by a quarter of a bond, where there is one -
+ * each outweighing all after it.
+ */
+export function axisBreaches(axis: RingAxis, at: (a: number) => Point, L = 1): number {
+  const [p, q] = axis.ends.map(at);
+  const top = axis.top == null || p.y > q.y + ABOVE_BY * L ? 0 : 2;
+  const right = axis.right == null || at(axis.right).x > (p.x + q.x) / 2 + LEFT_BY * L ? 0 : 1;
+  return (standsUpright(axis, at) ? 0 : 4) + top + right;
+}
+
+/** How many breaches of the way round a drawing of a piece has: its rows falling, its pair out of order, and how far its lone ring stands from as ruled. */
 export function wayRoundBreaches(rows: RingRows, pos: Grown): number {
   const at = (a: number) => pos.get(a)!;
-  return rowsFalling(rows.rows, at) + pairsOutOfOrder(rows.pairs, at);
+  return rowsFalling(rows.rows, at) + pairsOutOfOrder(rows.pairs, at) + rows.axes.reduce((s, x) => s + axisBreaches(x, at), 0);
 }
+
+/** Whether a piece has anything the way round judges: a row, a pair, a lone ring's axis. */
+const judged = (rows: RingRows) => rows.rows.length > 0 || rows.pairs.length > 0 || rows.axes.length > 0;
 
 /** Of drawings of a piece, those with the fewest breaches of the way round, in the order given: all of them, where they are alike. */
 export function rowsLaid<T extends { pos: Grown }>(rows: RingRows, drawings: T[]): T[] {
-  if (!rows.rows.length && !rows.pairs.length) return drawings;
+  if (!judged(rows)) return drawings;
   const breaches = drawings.map((c) => wayRoundBreaches(rows, c.pos));
   const least = Math.min(...breaches);
   return breaches.every((b) => b === least) ? drawings : drawings.filter((_, i) => breaches[i] === least);
@@ -176,7 +214,7 @@ export function rowsLaid<T extends { pos: Grown }>(rows: RingRows, drawings: T[]
  */
 export function firstAndLaid<T extends { pos: Grown }>(rows: RingRows, drawings: T[], n: number): T[] {
   const first = drawings.slice(0, n);
-  if ((!rows.rows.length && !rows.pairs.length) || first.length === drawings.length) return first;
+  if (!judged(rows) || first.length === drawings.length) return first;
   const breaches = drawings.map((c) => wayRoundBreaches(rows, c.pos));
   const least = Math.min(...breaches);
   if (breaches.slice(0, n).some((b) => b === least)) return first;

@@ -37,25 +37,25 @@
   },
   {
    "name": "para R1 and R2 #1",
-   "molfile": "c9bf87df6f3e3119ba6fc0fbe203b08297f10578edb820157a94b311faa6b065",
+   "molfile": "fffe2a645868231a3c9b66f7f9c7edddf980fb745fc7229901610c396f22d9bf",
    "smiles": "Cc1ccc(C)cc1",
    "expected": "Cc1ccc(C)cc1"
   },
   {
    "name": "para R1 and R2 #2",
-   "molfile": "64861d894244bf3b03339b5481492da3d34ec7a062d3d8aaebf6bdf494af07fc",
+   "molfile": "a090dc18eb982c3cc1ece61f77d87820821c6cba06c20bc4fb13881ad640e68f",
    "smiles": "Cc1ccc(Cl)cc1",
    "expected": "Cc1ccc(Cl)cc1"
   },
   {
    "name": "para R1 and R2 #3",
-   "molfile": "a2d3b4ae24d08aaeba263ea57f51d488df83f74539fd4aed9116b53adae40855",
+   "molfile": "052a1021a93e9124dbf8191a1d146483192422fec494eb80bc02fc7926a3f1ee",
    "smiles": "Cc1ccc(Cl)cc1",
    "expected": "Cc1ccc(Cl)cc1"
   },
   {
    "name": "para R1 and R2 #4",
-   "molfile": "765244df2b2a806b0c9bbafd809bd6e4457427c9160dbc12277c8b3501c1dce1",
+   "molfile": "596c1f5738c209390b92064048f977428aa4bccf52880d631ec34424f3b4e370",
    "smiles": "Clc1ccc(Cl)cc1",
    "expected": "Clc1ccc(Cl)cc1"
   },
@@ -193,49 +193,49 @@
   },
   {
    "name": "substituents: two alike, one at a time #1",
-   "molfile": "1e14d1793bf30d9f78aed77c8f399a653ac2b172a1e0c95cb61c4d8ebbcd30dd",
+   "molfile": "7ab269fecdbbf89bbb3b26acee92a94cceec27bf495a28a350542fc44e16ff3a",
    "smiles": "Cc1ccc(C)c(Cl)c1",
    "expected": "Cc1ccc(C)c(Cl)c1"
   },
   {
    "name": "substituents: two alike, one at a time #2",
-   "molfile": "4f11ff09a09fcc5957f7eedf4580ccc32a2d5fcbb83f3359e0aae8af100afe68",
+   "molfile": "e15ae291116b6411fd2352a99cc4ea0f42ad1bb1a6f7ade2e9a3c537ad82eab7",
    "smiles": "Cc1ccc(C)c(F)c1",
    "expected": "Cc1ccc(C)c(F)c1"
   },
   {
    "name": "substituents: two alike, one at a time #3",
-   "molfile": "11fdf3f07aa1fa6e55cf2d590f547013ec5cb34272d74b4a5609044d1d7204ef",
+   "molfile": "0c27f7a41d7e22b7ed5608fad2fe4a6f4fd7d6c322d18eb71ce976b4b5667eb7",
    "smiles": "Cc1ccc(C)c(Cl)c1",
    "expected": "Cc1ccc(C)c(Cl)c1"
   },
   {
    "name": "substituents: two alike, one at a time #4",
-   "molfile": "bbba3efd5afaed0adf7d010b9b9de1f46bd690d4af822705325c0372e65253b6",
+   "molfile": "20f51bf0132bb4b7beec58e99f66af795be229c734adc91bdeef2a63eea084d3",
    "smiles": "Cc1ccc(C)c(F)c1",
    "expected": "Cc1ccc(C)c(F)c1"
   },
   {
    "name": "substituents: two alike, together #1",
-   "molfile": "f79f0b78f49e10595774c601e87effe92c29466f2a90ebfdde05e591d5a0b1f6",
+   "molfile": "fa2ae7c73c01f1c359ba87c3ca830a231be9b7de7e77bf432f6a4f1067621314",
    "smiles": "Cc1ccc(C)cc1",
    "expected": "Cc1ccc(C)cc1"
   },
   {
    "name": "substituents: two alike, together #2",
-   "molfile": "6f4cae8ee16d9c4bfc18497036a1c6dc218e60819bf7aac17756ea1028d7688a",
+   "molfile": "ba4a484733282951f9211380250b8b0373f7a5dc589345103f52f01b84fdcba1",
    "smiles": "Cc1ccc(C)c(C)c1",
    "expected": "Cc1ccc(C)c(C)c1"
   },
   {
    "name": "substituents: two alike, together #3",
-   "molfile": "3129366e8b414907e68a927f8df32de10cfb50161a80a4e5794ada7efae6178c",
+   "molfile": "4d6f022fb4eec07e3f7690a1d527d0881e3e5fd08c4a96ce14852b3826bc4fba",
    "smiles": "Cc1ccc(C)c(C)c1",
    "expected": "Cc1ccc(C)c(C)c1"
   },
   {
    "name": "substituents: two alike, together #4",
-   "molfile": "6472717a0069ac36c3b426fde169e4a288633e4b3ee22d58802ee83fa9a2ddf3",
+   "molfile": "528511541b263aa5c5c04aaaea81d760b63c693b63afd634a8a4cdb6b45f354c",
    "smiles": "Cc1cc(C)c(C)c(C)c1",
    "expected": "Cc1cc(C)c(C)c(C)c1"
   },
@@ -613,145 +613,145 @@
   },
   {
    "name": "differential: C[C@H]1CC[C@@H](C)CC1 #1",
-   "molfile": "c985364018cb207ba931f5f179696c68ecd64b8ab0fb563e64d785a9ff3694fe",
+   "molfile": "37bf87d0c69428191b5b2fcd32068ce413fb136e1f00ade37b5fd754459b3f68",
    "smiles": "CC[C@H]1CC[C@@H](C)CC1",
    "expected": "CC[C@H]1CC[C@@H](C)CC1"
   },
   {
    "name": "differential: C[C@H]1CC[C@@H](C)CC1 #2",
-   "molfile": "a43c95d79bd05acaf23b999c11fbccce276f61a977a8678c302364a20724a5f7",
+   "molfile": "9444c36b85b18a2767a256057503a67f770cf385e67694bd27abe3638c4d2243",
    "smiles": "COC[C@H]1CC[C@@H](C)CC1",
    "expected": "COC[C@H]1CC[C@@H](C)CC1"
   },
   {
    "name": "differential: C[C@H]1CC[C@@H](C)CC1 #3",
-   "molfile": "14f259fe840a83a4c0b17de387020174ad10db4cfc19a4cbc4297f89dcd76576",
+   "molfile": "1e78a818c024537a461edfbf5b0ff2870b0f0733b823f03328cc7d92c0457e5f",
    "smiles": "C[C@H]1CC[C@@H](CCl)CC1",
    "expected": "C[C@H]1CC[C@@H](CCl)CC1"
   },
   {
    "name": "differential: C[C@H]1CC[C@@H](C)CC1 #4",
-   "molfile": "27b6dd0bab4dac5520ccab3a7836ee7793cea5a90bb887b3f8ded6215fd8e98e",
+   "molfile": "0f702c9b844d3091ddd43fa6057515f19fa9df6ee700afbe739c3893be85b1a5",
    "smiles": "CC1CCC(C)(C)CC1",
    "expected": "CC1CCC(C)(C)CC1"
   },
   {
    "name": "differential: C[C@H]1CC[C@@H](C)CC1 #5",
-   "molfile": "fb9ffd2d509fb45dd0a1c41991dbfd903c472bd874e6d40473f94394bd61ab1e",
+   "molfile": "134ab0de16f596ef7e6b88dae7363cf0b8d76a84c87e93c623c9ef3632bbf90a",
    "smiles": "CO[C@]1(C)CC[C@@H](C)CC1",
    "expected": "CO[C@]1(C)CC[C@@H](C)CC1"
   },
   {
    "name": "differential: C[C@H]1CC[C@@H](C)CC1 #6",
-   "molfile": "8ec92cc68d9c9199be440abc72d3b2d3f00bed305dd0deb56105792ec2ea0001",
+   "molfile": "0d0428f8862429852c9b379ed99e5c7270d0597a4651bcbae6599862af1935d8",
    "smiles": "C[C@H]1CC[C@](C)(Cl)CC1",
    "expected": "C[C@H]1CC[C@](C)(Cl)CC1"
   },
   {
    "name": "differential: C[C@H]1CC[C@@H](C)CC1 #7",
-   "molfile": "df804a1d77fbbac01094333b70f6545a5f70873cc6b24b1dd47213dc5165acca",
+   "molfile": "c2695cc93293472e2822e59231b2d02878f923e832adc2047f6362796073d787",
    "smiles": "CC1C[C@@H](C)CC[C@H]1C",
    "expected": "CC1C[C@@H](C)CC[C@H]1C"
   },
   {
    "name": "differential: C[C@H]1CC[C@@H](C)CC1 #8",
-   "molfile": "40e386e6d7c49bcc64999d27df699dfa75e8007c8be3321351ed31686874dcdd",
+   "molfile": "bf4d461af834e34f0efbcc44883a4a611736651ac8e2b1863527917642184a48",
    "smiles": "COC1C[C@@H](C)CC[C@H]1C",
    "expected": "COC1C[C@@H](C)CC[C@H]1C"
   },
   {
    "name": "differential: C[C@H]1CC[C@@H](C)CC1 #9",
-   "molfile": "8624d761fdbba8e4171b9ffb1485e2fd6216eaf053f41ff9f5f19e23ff2fab42",
+   "molfile": "17675c4625242b02b18396f83e55ba33babfb677362b6e201d8e36716cf0f8c4",
    "smiles": "C[C@H]1CC[C@@H](C)C(Cl)C1",
    "expected": "C[C@H]1CC[C@@H](C)C(Cl)C1"
   },
   {
    "name": "differential: C[C@H]1CC[C@@H](C)CC1 #10",
-   "molfile": "826d163170b6f9a675383fab5b11a0af299be475902819bdace25e432f66a713",
+   "molfile": "4b2fb427c7dfe2cd19404f442c51be55aff6c209df790c938ffe1ca26c15320b",
    "smiles": "CC1C[C@H](C)CC[C@@H]1C",
    "expected": "CC1C[C@H](C)CC[C@@H]1C"
   },
   {
    "name": "differential: C[C@H]1CC[C@@H](C)CC1 #11",
-   "molfile": "daf6727881d229b1ada414dc070a787012bd519899595906c088cc01f703615e",
+   "molfile": "4136c2b9ac9cb332a982846ac3f9a0acd4941bf0263bf94fefd1932f37e750be",
    "smiles": "COC1C[C@H](C)CC[C@@H]1C",
    "expected": "COC1C[C@H](C)CC[C@@H]1C"
   },
   {
    "name": "differential: C[C@H]1CC[C@@H](C)CC1 #12",
-   "molfile": "01c2029bd5caa91af5e6f4a2642895016c5cf4415a076bd18db3fb87e72b849d",
+   "molfile": "00a6dd2aa3600651a5dcc56ea5efbbdd2f450f0b5a2826914a914669e716016f",
    "smiles": "C[C@@H]1CC[C@H](C)C(Cl)C1",
    "expected": "C[C@@H]1CC[C@H](C)C(Cl)C1"
   },
   {
    "name": "differential: C[C@H]1CC[C@@H](C)CC1 #13",
-   "molfile": "7ae08879fdd4e41a3a4912d1da29ceca59cac9996e3abd6f19e7dceeb85d1c7d",
+   "molfile": "6c7971803db73f8f2fe4ef3f8782d03602c078cb9ce58adf248b008fdc3ae0b1",
    "smiles": "CC1CCC(C)(C)CC1",
    "expected": "CC1CCC(C)(C)CC1"
   },
   {
    "name": "differential: C[C@H]1CC[C@@H](C)CC1 #14",
-   "molfile": "4142f472991c536128965e8381e15d14b18b46cf87bb807a8e51f3e0c448ec49",
+   "molfile": "561b3443d01c4f7a15dac451b187f20a1c435bb628d822a7bb74ea1d2335c573",
    "smiles": "CO[C@]1(C)CC[C@@H](C)CC1",
    "expected": "CO[C@]1(C)CC[C@@H](C)CC1"
   },
   {
    "name": "differential: C[C@H]1CC[C@@H](C)CC1 #15",
-   "molfile": "063ac193490619579334d89cfcb2be23461ecf7541e5a578be349eb837ee361a",
+   "molfile": "edc8bfa12a2c90aad0d72fbbee3e22db277d5ecd6ddc5bf84947eabc751d0866",
    "smiles": "C[C@H]1CC[C@](C)(Cl)CC1",
    "expected": "C[C@H]1CC[C@](C)(Cl)CC1"
   },
   {
    "name": "differential: C[C@H]1CC[C@@H](C)CC1 #16",
-   "molfile": "16edb0760eaeb70c7606cf65783451596e4d5c2da553917d5ff5812cbed645c6",
+   "molfile": "5e95136a005dd9a679d719f797ba7cff8673c2a53bb93afe72a7923fd37c5c2d",
    "smiles": "CC[C@H]1CC[C@@H](C)CC1",
    "expected": "CC[C@H]1CC[C@@H](C)CC1"
   },
   {
    "name": "differential: C[C@H]1CC[C@@H](C)CC1 #17",
-   "molfile": "b7c357bb07b2339398c6d0865ea82aba4449952146440ed4847f739035e4432c",
+   "molfile": "eceef3fc4b142cab3bcdad49c8f94de3c5017c8bf8b6e8acd1bfd44437ca2f06",
    "smiles": "COC[C@H]1CC[C@@H](C)CC1",
    "expected": "COC[C@H]1CC[C@@H](C)CC1"
   },
   {
    "name": "differential: C[C@H]1CC[C@@H](C)CC1 #18",
-   "molfile": "c9caf25dc4236a81d409cbf620c5e9d46db34fdbca19bac99ee7c9fc0dcf8d09",
+   "molfile": "3566341ffab81e04fbf40c3cb462913ef6a335cb5e55521be74dc7372536e20f",
    "smiles": "C[C@H]1CC[C@@H](CCl)CC1",
    "expected": "C[C@H]1CC[C@@H](CCl)CC1"
   },
   {
    "name": "differential: C[C@H]1CC[C@@H](C)CC1 #19",
-   "molfile": "89ceca767e8a5fe3a797082c500c93f8c1b88289b8f2586e4eb7029b8df19611",
+   "molfile": "35640426afa51f6848a320806ff0a352dfeeb8369ae9d5af59b51f0f32d85013",
    "smiles": "CC1C[C@@H](C)CC[C@H]1C",
    "expected": "CC1C[C@@H](C)CC[C@H]1C"
   },
   {
    "name": "differential: C[C@H]1CC[C@@H](C)CC1 #20",
-   "molfile": "7c374accc216353bd4eb0c7383a683cbc73242c0a0336444afcd2c6bb0e0f80e",
+   "molfile": "b0926a9238e101016e24a3c6fea53ca85d16df08fcf9dc8281a4ecdb318ef318",
    "smiles": "COC1C[C@@H](C)CC[C@H]1C",
    "expected": "COC1C[C@@H](C)CC[C@H]1C"
   },
   {
    "name": "differential: C[C@H]1CC[C@@H](C)CC1 #21",
-   "molfile": "021ec48f3ec16523e7b71906f5810940c39e15b2b6b07bc48c4b17071bb83d5e",
+   "molfile": "82a7ad18eb2465dfdc37e6f5bfaff3460ed367418666cee335510009856c4720",
    "smiles": "C[C@H]1CC[C@@H](C)C(Cl)C1",
    "expected": "C[C@H]1CC[C@@H](C)C(Cl)C1"
   },
   {
    "name": "differential: C[C@H]1CC[C@@H](C)CC1 #22",
-   "molfile": "9eac9af460b78968127c5d35ba4addf3b24d3a7546e0d8e7e401c036cd54ab97",
+   "molfile": "ff7dfbb29affe8b658a2466039f3de58397876d007ebd6057451518ffc58451a",
    "smiles": "CC1C[C@H](C)CC[C@@H]1C",
    "expected": "CC1C[C@H](C)CC[C@@H]1C"
   },
   {
    "name": "differential: C[C@H]1CC[C@@H](C)CC1 #23",
-   "molfile": "503e8a37026e7446c615326cb9fb3c475813f1e195f1cbaa5247185d0316709e",
+   "molfile": "8f596a67786df83183b86f7d39bd9904e4c1aa1b1f239d38e8ae59668dc47211",
    "smiles": "COC1C[C@H](C)CC[C@@H]1C",
    "expected": "COC1C[C@H](C)CC[C@@H]1C"
   },
   {
    "name": "differential: C[C@H]1CC[C@@H](C)CC1 #24",
-   "molfile": "cd293bc7838830001424f7ddbf1611502c2e10c9ae5d1715687129d59eeb6ee3",
+   "molfile": "c768eba738730ae680fc3fdd83ede06423ced294a6a8e4bd191aac4efec60c20",
    "smiles": "C[C@@H]1CC[C@H](C)C(Cl)C1",
    "expected": "C[C@@H]1CC[C@H](C)C(Cl)C1"
   },
