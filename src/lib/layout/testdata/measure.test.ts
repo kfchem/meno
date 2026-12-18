@@ -5,6 +5,7 @@ import { fromSmiles } from "./fromSmiles";
 import {
   drawingDifferences,
   drawingRecord,
+  drawingsCrossed,
   listTimes,
   median,
   medianAbsoluteDeviation,
@@ -67,6 +68,22 @@ describe("two checkouts' drawings, compared", () => {
     expect(changed((d) => (d.wedges[0].stereo = "down"))).toEqual({ list: "molecules", name: "Made", move: 0, changed: ["wedge"] });
     expect(changed((d) => (d.depth[1] = null))).toEqual({ list: "molecules", name: "Made", move: 0, changed: ["depth"] });
     expect(changed((d) => d.hydrogens.push({ on: 2, at: { x: -1, y: 1 } }))).toEqual({ list: "molecules", name: "Made", move: 0, changed: ["H"] });
+  });
+
+  it("writes each label's reading and each bond run through a label, and names a change in either, with where", () => {
+    const own = drawing();
+    expect(own).toMatchObject({ reads: [], crossed: [] });
+    const read = drawing((d) => (d.reads = [undefined, "left", undefined]));
+    expect(read).toMatchObject({ reads: ["1:left"] });
+    expect(drawingDifferences(one(own), one(read))[0]).toEqual({ list: "molecules", name: "Made", move: 0, changed: ["reads"] });
+    const through = { ...(own as Extract<DrawingRecord, { atoms: unknown }>), crossed: ["2/0-1"] };
+    const [d] = drawingDifferences(one(through), one(own));
+    expect(d).toEqual({ list: "molecules", name: "Made", move: 0, changed: ["crossed"], crossed: { here: ["2/0-1"], there: [] } });
+    expect(saidDifference(d)).toBe("Made (molecules): crossed changed; bonds through a label 2/0-1 here, none there");
+    expect(drawingsCrossed({ molecules: { Made: through, Other: own } })).toEqual([{ list: "molecules", name: "Made", crossed: ["2/0-1"] }]);
+    // (a file written before they were kept has neither: nothing is said of them)
+    const { reads: _r, crossed: _c, ...older } = through;
+    expect(drawingDifferences(one(older), one(read))).toEqual([]);
   });
 
   it("says which molecule is drawn on one side only", () => {

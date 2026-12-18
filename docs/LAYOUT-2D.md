@@ -1337,6 +1337,7 @@ made after could put an H that was clear into something (`squareUp` in
   the 11-OH): the 17-OH and the side chain beside it are each turned 10
   degrees, and C-17's two bonds out then lie 10 degrees off its bisector,
   where they lay on it before.
+- **A bridged or compact polycycle lies as its parent skeleton.** No general rule gives the way round of a bridged or compact polycycle; the way its class is drawn is a fact of its parent skeleton, held in the core one line per skeleton as the steroid's is (`chem/perception/skeletonParents.ts`): ingenane, saxitoxin, artemisinin and gibberellane. A structure has one where a set of its atoms is bonded as the parent's skeleton, each of the element its locant has, with no bond between two of them that the skeleton has not - found by the graph alone, never by a name, so a derivative (ingenol 3-angelate, decarbamoylsaxitoxin, dihydroartemisinin, gibberellin A1) has its parent's line; a set of atoms that has the skeleton in more than one way is not given. Each line says how the skeleton lies: one part of it at the left, another to its right, the line between their middles rising by so many degrees, and a third part below that line - which says which face is toward the viewer. Of the ways a piece is grown, only those that lay each of its skeletons so - the rise within 30 degrees, half the lattice's turn, and the third part below - go on to be set right, before anything that hangs from it is weighed, as a steroid's frame is (`skeletonFrame.ts` `skeletonsLaid`); where none does, all are weighed as before. A way of growing a piece is a turn and a mirror of one drawing, so the fact chooses only which way round the skeleton lies and which face is shown: never the shape of a ring, nor a cage's perspective. So ingenol lies with its five-ring at the left and its cyclopropane at the upper right, where it lay end for end; saxitoxin with the carbamate arm on C-6 up, the five-ring's guanidine at the right and the pyrrolidine below, where it was seen from its other face; artemisinin with its peroxide at the left, its cyclohexane to the right and its lactone below; gibberellic acid with ring B's C-5 and C-10 at the left, ring A beyond them, rings C and D at the upper right and the 6-carboxyl down - read from ring B, since ring A is drawn in perspective.
 - **A row of fused rings rising to the right, and the principal of two ring systems at the lower left.** A ring system of three rings or more, each of eight atoms or fewer, fused and not bridged, with no metal in it - a phenanthrene's, a terpenoid's, a steroid's - is a row: it lies more or less level, its extra rings toward the right and the top (GR-3.4.2), so the long axis of its ring centres rises to the right or lies level, within 15 degrees of it (half the lattice's turn), and never falls. A system whose centres have no long axis - three rings round one atom, coronene's seven - is no row; one standing within 15 degrees of upright does not fall. Where a piece's only ring systems are two, joined by one bond, the principal one (GR-3.4.1: the one with more rings, then larger rings, then more multiple bonds, then more heteroatoms, asked of the core: `chem/perception/ringPairs.ts`; none where the two are alike in all four, as biphenyl's) lies at the lower left of the other (GR-3.4.3): its middle a quarter of a bond or more to the left of the other's, and not above it - nicotine's pyridine at the lower left of its pyrrolidine. Only where the principal one is a lone ring and neither ring is drawn as a sugar's: a fused system is laid by its own rules first, what hangs from it after (diazepam's phenyl, a flavonoid's B ring), and a sugar's ring by its own. Neither is judged in a piece with a ring of nine or more: such a piece lies as its macrocycle's drawing sets it (actinomycin D's phenoxazinone row is left as that drawing lays it, its two halves each other's mirror image). Of the ways of drawing a piece alike in what the rules above judge - nothing misstated, no more faults - those that breach these least are taken before the score orders the rest, today's choice too (`ringRows.ts` `rowsLaid`); and where only the best few ways from each start go on to be finished, the best of those that breach least goes on with them (`firstAndLaid`). So abietic acid lies with its acid ring at the lower left and its isopropyl ring at the upper right: it was drawn the other way round, its row falling, because the score weighed its acid's place on the right and its long axis level more than the order of its rings. The measure reads both, weighing nothing (`layoutMetrics`: `rowRise`, the rows that fall; `systemsOrder`, the pairs out of order). A row falling by less than 15 degrees is level here: brevetoxin B's and lysergic acid's lie as they did.
 - **A macrolide's frame from its ester.** Where a ring of twelve or more holds an ester - its carbonyl carbon and the O bonded to it both ring atoms (`chem/perception/macrolactones.ts`) - and is read as a macrolide (*A macrocycle by its class*, above), only the ways of drawing the piece that lay that ester on the left go on, the frame chosen before the score orders the rest (`lactoneFrame.ts`): the carbonyl carbon C-1 and the ring O each a quarter of a bond or more to the left of the ring's middle. Which way up, the ester at the upper left or the lower left, is the score's: a glycoside's aglycone at the upper left and its sugars at the lower right (*Rings hung on a macrocycle*, below), so amphotericin B and nystatin lie with their polyol along the top and their ester at the upper left, erythromycin with its sugars at the right and its ester at the lower left. Where the score leaves a drawing and the same turned over top to bottom alike - one the other's mirror image - the one whose ring, numbered from C-1 away from the ring O and round to it last, runs counterclockwise is taken first: that is all the way the ring runs decides, never weighed against the score (`lactonesCounterclockwise`; `bestFirst` in `engine.ts`). It decides sirolimus, its ester and its pipecolate at the upper left and its pyran at the lower left; zearalenone, its ester at the upper left above its benzene; and brefeldin A, its ester at the lower left. Tacrolimus is not yet drawn as it is usually drawn, its ester and its pipecolate at the upper left: the score prefers the drawing with its ester at the lower left, the pipecolate beside the pyran along the bottom, and that waits on how the ring's shape is chosen. Where a ring holds several esters, the ester is the one the core's locants number the ring from (its ring O 1, its carbonyl carbon 2: `lactoneNamedFrom`); where they number none so, the first of them by the canonical ranks - so a macrodiolide is laid from the same ester whatever order its atoms come in. A ring whose atoms are a cyclic peptide's or depsipeptide's (valinomycin, actinomycin D) is laid by its residues, not by an ester in it. A ring that carries rings joined to one another, fused or spiro - ivermectin's and avermectin B1a's spiroketal and hexahydrobenzofuran - lies as those rings set it: ivermectin with its spiroketal at the upper right and its ester at the lower right. Where no way of drawing the piece sets the ester so, those that breach it least go on, and the score chooses among them. The measure reads the side the ester is on as well, a carbonyl carbon not left of the ring's middle by half a bond weighing a little (`layoutMetrics`: `readingOrder`); of a cyclic peptide's ring with an ester in it, a depsipeptide's, laid by its residues and not as a macrolide, it reads more: the ester at the lower left, the ring running counterclockwise from its carbonyl carbon, each weighing a little (daptomycin, teixobactin) - no frame sets those.
 - **A lone six-ring standing on its axis.** Where a piece is one ring of six atoms with what hangs from it, and that ring is the piece's parent - it carries the principal characteristic group (the senior class of the piece's groups, P-41), at least as many of them as hang elsewhere, or the piece has none - and of its three pairs of opposite atoms exactly one has a group on both atoms (an atom out of the ring, H not counted; a ring C=O's O is one), the ring stands on that axis: upright, within 15 degrees (half the lattice's turn). The end on top is the one that is or carries an acyl carbon, where only one does, so that its C=O stands up; else the end with fewer heavy atoms hanging from it, the larger group hanging below; else either. The ring atom off the axis that carries the principal group, where one alone does, is to the right of the axis by a quarter of a bond (GR-3.1.2). All of this is asked of the core (`chem/perception/ringAxis.ts` `ringAxesOf`): menthol stands with its methyl on top, its isopropyl below and its OH to the right; shikimic acid with its carboxyl on top and its three OH below; limonene and carvone with their methyl on top, carvone's ring C=O to the right. Where the chain is the parent (ibuprofen, paracetamol, capsaicin), where no pair or more than one pair carries groups (salicylic acid, cyclohexanecarboxylic acid, durene), or where the ring is drawn as a sugar's, the ring lies as any ring does. The choice is the way round's (`ringRows.ts`): of the ways alike in what the rules above judge, those that stand least far from this are taken - off upright outweighing the top end below, which outweighs the principal group on the left (`axisBreaches`, 4, 2 and 1) - today's choice too. The score's axisTilt and aspect rise by it, as an upright ring is taller than wide; the ruling outweighs them.
@@ -1375,12 +1376,21 @@ made after could put an H that was clear into something (`squareUp` in
   faces, and a drawing from one is the mirror image of a drawing from the
   other, every wedge a hash. It is drawn from the face its angular groups
   are on - the one bond out of the rings at an atom with three ring bonds:
-  a steroid's methyls, a terpenoid's, taxol's, artemisinin's - so that
+  a steroid's methyls, a terpenoid's, taxol's - so that
   they stand in front of the page on wedges, as a steroid's do: the way
   IUPAC orients a steroid makes its beta face the one in front, and
   natural steroids and terpenoids have their angular methyls beta. (A cage
   shows the face its own drawing gives it, section 2; a macrocycle lies as
-  its own conventions have it.)
+  its own conventions have it; a polycycle whose parent skeleton has a
+  line in the core shows the face that line gives it, *A bridged or
+  compact polycycle lies as its parent skeleton* above. Artemisinin's
+  peroxide is then behind the page and its C-3 methyl on a hashed wedge:
+  read flat, as a wedge is read, the peroxide's O lies between C-3's two
+  other ring bonds, and only a hash on the methyl reads 3R, as it is; a
+  solid wedge alone would say 3S, which the cage cannot have. Drawn with
+  a solid methyl, the peroxide's bond must be hashed too, and Meno's
+  reader, rounding the four bonds to the quarter angles, takes that pair
+  as saying nothing.)
 - **A ring system to the left of the chains that leave it.** The ring
   system is what the molecule is; its chains are read after it.
 - **The first carbon of a chain on the right.** The carbon a chain is
@@ -1820,8 +1830,34 @@ measure of a drawing reads each such label so, and the finished drawing
 carries the reading out (`Layout2D.reads`) for the page to draw it so.
 Clean-up writes it on the atom (`Atom.reads`), and lets go of a reading
 of its own where a new drawing no longer needs it. A side the chemist
-set is never overridden, and a label on a ring drawn in perspective or
-in depth - a Haworth ring's, a chair's - keeps its own rule.
+set is never overridden, and a label on a ring drawn in perspective - a
+Haworth ring's, a chair's, a cage's - keeps its own rule. A label on a
+ring atom of a bridge drawn across flat rings, in depth but not in
+perspective, is read as on a flat ring: gibberellic acid's 3-OH, on
+ring A drawn across, is written HO, its H clear of the 6-carboxyl's O,
+where written OH it took a round of moves to make room for.
+
+No bond may run through a label: through its symbol, its H or the H's
+count, nearer a glyph than the room the page keeps round a label for its
+own bonds (`labelsRead.ts` `labelsCrossed`, measured on the glyphs as
+the page draws them). The moves above clear most; what no move clears -
+a group on a stereocentre, which no move may turn, or an H that no turn
+of its group takes off the bond - is cleared, as the last step, by
+reading the label another way where that leaves fewer bonds through
+labels and labels on labels in the whole drawing (`engine.ts`
+`readClear`). A label on an upright bond may read either way, as above;
+any other element's label with H whose side nobody set may have its H on
+the row beside its symbol, on a side its bonds leave free - more than 45
+degrees from each, as a side set by hand (`names.ts` `rowSideFree`); so
+a label on one bond off the upright may read toward the side its bond
+leans to, where that side is free. Saxitoxin's ring NH, its H stacked
+under the N on the bond from the hydrated ketone's carbon to its upper
+OH, is written NH on the row; ingenol's 4-OH, its bond 20 degrees off
+the upright and its H on 5-OH's wedge, is written HO. The page draws
+such a reading only on a free side, and every measure reads it so.
+`layout-drawings` writes each drawing's readings and its bonds through
+labels, lists every drawing with one, and counts a change in them as a
+difference.
 
 ### The angles, last
 

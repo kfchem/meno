@@ -109,6 +109,24 @@ describe("an element's label set to a side", () => {
     expect(upright("right").text).toBe("OH");
   });
 
+  it("a ring NH put to read on a side its bonds leave free: on the row there, NH or HN; on a side a bond takes, as its bonds give it", () => {
+    // (an N on two bonds, at `d1` and `d2` degrees, y up)
+    const ringNH = (d1: number, d2: number, reads?: Atom["reads"]) => {
+      const to = (d: number) => ({ x: L * Math.cos((d * Math.PI) / 180), y: L * Math.sin((d * Math.PI) / 180) });
+      return label(
+        [{ id: 1, x: 0, y: 0, el: "N", ...(reads ? { reads } : {}) }, { id: 2, ...to(d1), el: "C" }, { id: 3, ...to(d2), el: "C" }],
+        [
+          { a1: 0, a2: 1, order: 1 },
+          { a1: 0, a2: 2, order: 1 },
+        ],
+      );
+    };
+    expect(ringNH(80, 200)).toMatchObject({ text: "NH", stack: "below" });
+    expect(ringNH(80, 200, "right")).toEqual({ text: "NH", atom: "N", stack: undefined });
+    expect(ringNH(80, 200, "left")).toEqual(ringNH(80, 200));
+    expect(ringNH(100, 250, "left")).toMatchObject({ text: "HN", atom: "N" });
+  });
+
   it("a label with nothing to place - Cl - is drawn as it is whatever the side", () => {
     const cl = label(
       [
