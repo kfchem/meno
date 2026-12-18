@@ -2161,6 +2161,35 @@ quarter of a bond: with less, taxol's AcO sat on its OBz.
   H, is drawn the way the solid has it - never straight out from the
   cage's bonds, which is where neither of its corners is and says nothing.
 
+### An H the page refers to
+
+An H drawn as an atom on a stereocentre is, to the layout, one of the
+centre's own: Clean-up folds it into its centre and draws it again only
+where the centre's mark goes on it. Where something on the page refers to
+that H - an arrow between atoms, or an electron-pushing arrow with an end
+on it, on its bond, or on a gap at it - it is drawn again all the same,
+the same atom, so that what refers to it still does
+(`LayoutAtom.hydrogenDrawn`, set by the door from the page's arrows:
+chem/cleanUp `hydrogensReferredTo`).
+
+- It stands where the layout draws an H at that centre: a bond long,
+  where there is most room round it, away from the atoms and bonds there
+  and crossing none - upright out of a ring system where that is clear.
+  Drawn whatever is wedged, it is read with every choice of where the
+  mark goes; where that spot leaves the centre read surely by none - all
+  four bonds on one side of it, or two of them in a line - it goes to the
+  roomiest spot where one does.
+- It carries the centre's mark only where the layout would put the mark on
+  it anyway. Where the mark goes on another bond, it is drawn plain, and
+  that mark is taken only where it says the centre with the H drawn there
+  too. A centre shown by a cage's solid or by a ring system's forms, which
+  draws no H, has it drawn plain all the same.
+- Every option of Clean-up leaves it, and so do a part cleaned up between
+  fixed neighbours (where its centre is with the rest, it stays where it
+  is) and *Draw flat*. A structure with no H referred to is laid out
+  exactly as before. A caption names a structure, not an atom of it, and
+  does not keep an H drawn.
+
 ## 7. Metals
 
 A metal's complex is drawn as chemists draw one: the metal in the middle,

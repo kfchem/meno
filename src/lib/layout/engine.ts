@@ -1918,6 +1918,10 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
     stereo.hydrogens = stereo.hydrogens.filter((h) => !inForms.has(h.on));
     for (const rule of formsOf.values()) for (const w of rule.wedges) stereo.wedges.push({ from: w.from, to: w.to, stereo: w.stereo });
   }
+  // (an H the page refers to, at a centre shown by its solid or its forms, which draw none: drawn all the same, plain, where an H drawn
+  //  there goes - placeStereo's place for it, clear of what is drawn already - perceive `LayoutAtom.hydrogenDrawn`)
+  const unkept = input.atoms.flatMap((a, i) => (a.hydrogenDrawn && a.tetra?.neighbours.includes(-1) && !stereo.hydrogens.some((h) => h.on === i) ? [[i, a.tetra] as const] : []));
+  if (unkept.length) stereo.hydrogens.push(...placeStereo(mol, final, new Map(unkept), undefined, { stereo }).hydrogens);
   // a cluster's metals in contact, dashed
   const dashed: [number, number][] = [];
   for (const u of mol.units) {
