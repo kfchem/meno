@@ -2209,10 +2209,10 @@ cleaned up between fixed neighbours is drawn as *Auto*.
 - *Fewer*: an H only at a ring atom whose every bond is in a ring - a
   steroid's or a decalin's fusion H's. Every other centre is marked on a
   bond out of its rings or on its chain, ranked as above, before its H:
-  proline's alpha carbon on its acid, kainic acid's C4 on its
-  isopropenyl. Its H is drawn only where no such wedge reads surely as
-  given, and where two of its bonds are left in one line (above:
-  bilobalide's C10 keeps its H).
+  proline's alpha carbon on its acid, and kainic acid's C2 on its acid
+  beside C3 and C4 on their chains. Its H is drawn only where no such
+  wedge reads surely as given, and where two of its bonds are left in
+  one line (above: bilobalide's C10 keeps its H).
 - *None*: no H. A centre whose every bond is in a ring is marked on a
   ring bond, a bond of one ring before a bond two rings share (above):
   testosterone's C8, C9 and C14 on C7, C11 and C15, a decalin's two
