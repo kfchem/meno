@@ -179,6 +179,33 @@ const statements: Statement[] = [
     },
     { molecule, says: "round the ring from C-1 34 to C-2 28 clockwise", holds: (s) => !counterclockwise(s, 34, 28) },
   ]),
+  // Bryostatin 1, ...C[C@@H](OC(=O)C[C@@H](...: its big ring runs through three pyrans by their C-O-C (ringClasses `cornersHeld`) and is
+  // drawn as it is usually drawn, turned over left to right to keep its ester - C-1 22, ring O 21 - on the left: the big ring about as
+  // wide as it is tall, the pyrans through O 32 and O 44, joined by the CH2 33, side by side along its top, the pyran through O 49 along
+  // its bottom, and its E-alkene C 45=C 46 and gem-dimethyl carbon C 47 down the side away from the ester
+  {
+    molecule: "Bryostatin 1",
+    says: "the big ring no taller than it is wide",
+    holds: (s) => {
+      const ring = bigRing(s, 22);
+      const [xs, ys] = [ring.map((a) => s.d.x[a]), ring.map((a) => s.d.y[a])];
+      return Math.max(...ys) - Math.min(...ys) <= Math.max(...xs) - Math.min(...xs);
+    },
+  },
+  {
+    molecule: "Bryostatin 1",
+    says: "the pyrans through O 32 and O 44 above the big ring's middle, side by side, level within a bond",
+    holds: (s) => {
+      const [a, b, mid] = [s.mid(ringOf(s, 32, 6)), s.mid(ringOf(s, 44, 6)), s.mid(bigRing(s, 22))];
+      return s.above(a, mid) && s.above(b, mid) && s.right(b, a) && Math.abs(a.y - b.y) <= s.L;
+    },
+  },
+  { molecule: "Bryostatin 1", says: "the pyran through O 49 below the big ring's middle", holds: (s) => s.above(s.mid(bigRing(s, 22)), s.mid(ringOf(s, 49, 6))) },
+  {
+    molecule: "Bryostatin 1",
+    says: "the alkene C 45=C 46 and the gem-dimethyl carbon C 47 right of the big ring's middle",
+    holds: (s) => [45, 46, 47].every((a) => s.right(a, s.mid(bigRing(s, 22)))),
+  },
 ];
 
 describe("macrocyclic lactones as ruled today, on main's drawing", () => {

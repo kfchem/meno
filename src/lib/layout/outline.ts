@@ -140,6 +140,8 @@ type Node = {
   g: number;
   f: number;
   up: Node | null;
+  /** How many times the walk so far touches itself: two atoms not bonded a bond apart. */
+  k: number;
 };
 
 /** A binary heap of partial walks by f, least first. */
@@ -186,9 +188,10 @@ class Heap {
  * The `count` cheapest closed walks of `n` atoms on the lattice that keep apart, cheapest first: each atom's and pair's cost, less
  * `area` for each unit of open area (shoelace, so it is summed bond by bond). The cost to close from any point is found first by
  * dynamic programming with atoms allowed to meet (exact otherwise); the walks are then grown cheapest first with that as the cost
- * still to come, so the first that close are the cheapest that keep apart. No two atoms not bonded stand a bond apart.
+ * still to come, so the first that close are the cheapest that keep apart. No two atoms not bonded stand a bond apart - but at
+ * `touches` places at most, where given (`openedAtFour` opens such a place).
  */
-export function latticeOutlines(n: number, costs: OutlineCosts, area: number, count: number): Outline[] {
+export function latticeOutlines(n: number, costs: OutlineCosts, area: number, count: number, touches = 0): Outline[] {
   const areaW = area / ((n * n) / (4 * Math.PI));
   const bondCost = (p1: number, q1: number, p2: number, q2: number) => (areaW * (p1 * q2 - q1 * p2) * H) / 2;
   // (an atom's place, where it costs: the last bond closes onto atom 0, which stands where it starts)
@@ -218,11 +221,11 @@ export function latticeOutlines(n: number, costs: OutlineCosts, area: number, co
     return best;
   };
   const heap = new Heap();
-  const root: Node = { i: 0, p: 0, q: 0, D: 0, t: 0, t0: 0, g: 0, f: 0, up: null };
+  const root: Node = { i: 0, p: 0, q: 0, D: 0, t: 0, t0: 0, g: 0, f: 0, up: null, k: 0 };
   for (const t0 of [-1, 1]) {
     const h = go(t0, 1, 1, 0, 0, t0);
     const g = placeCost(1, 1, 0);
-    if (h < Infinity) heap.push({ i: 1, p: 1, q: 0, D: 0, t: t0, t0, g, f: g + h, up: root });
+    if (h < Infinity) heap.push({ i: 1, p: 1, q: 0, D: 0, t: t0, t0, g, f: g + h, up: root, k: 0 });
   }
   const out: Outline[] = [];
   let pops = 0;
@@ -241,15 +244,16 @@ export function latticeOutlines(n: number, costs: OutlineCosts, area: number, co
       if (u.i === n - 1) {
         if (p2 !== 0 || q2 !== 0 || D2 !== -6 - u.t0) continue;
         const g = u.g + c + costs.atom(0, u.t0 < 0) + costs.pair(n - 1, t < 0, u.t0 < 0);
-        heap.push({ i: n, p: 0, q: 0, D: D2, t, t0: u.t0, g, f: g, up: u });
+        heap.push({ i: n, p: 0, q: 0, D: D2, t, t0: u.t0, g, f: g, up: u, k: u.k });
         continue;
       }
       if (!reachable(n, u.i, p2, q2, D2, u.t0)) continue;
-      if (!clear(u, p2, q2, u.i + 1 === n - 1)) continue;
+      const k = touching(u, p2, q2, u.i + 1 === n - 1);
+      if (k < 0 || u.k + k > touches) continue;
       const h = go(u.t0, u.i + 1, p2, q2, D2, t);
       if (h === Infinity) continue;
       const g = u.g + c;
-      heap.push({ i: u.i + 1, p: p2, q: q2, D: D2, t, t0: u.t0, g, f: g + h, up: u });
+      heap.push({ i: u.i + 1, p: p2, q: q2, D: D2, t, t0: u.t0, g, f: g + h, up: u, k: u.k + k });
     }
   }
   return out;
@@ -264,16 +268,20 @@ function reachable(n: number, i: number, p: number, q: number, D: number, t0: nu
   return Math.abs(need) <= left && ((need - left) & 1) === 0;
 }
 
-/** Whether a new atom at (p, q), bonded to `u`'s atom, meets no atom placed and stands a bond from none but its own (and atom 0, where it is the last). */
-function clear(u: Node, p: number, q: number, last: boolean): boolean {
+/**
+ * How many atoms placed a new atom at (p, q), bonded to `u`'s atom, stands a bond from but its own (and atom 0, where it is the
+ * last): -1 where it meets one.
+ */
+function touching(u: Node, p: number, q: number, last: boolean): number {
+  let k = 0;
   for (let v: Node | null = u; v; v = v.up) {
     const dp = v.p - p;
     const dq = v.q - q;
-    if (!dp && !dq) return false;
+    if (!dp && !dq) return -1;
     if (v === u || (last && v.i === 0)) continue;
-    if (Math.abs(dp) <= 1 && Math.abs(dq) <= 1 && dp !== -dq) return false;
+    if (Math.abs(dp) <= 1 && Math.abs(dq) <= 1 && dp !== -dq) k++;
   }
-  return true;
+  return k;
 }
 
 function outlineOf(done: Node, n: number): Outline {
@@ -773,6 +781,81 @@ export function closeAtFive(pts: readonly Point[], a: number, b: number, h3: num
   }
   return out;
 }
+
+/**
+ * A closed outline that touches itself at one place - two atoms not bonded a bond apart - opened there to `least` apart: two
+ * opposite runs of the ring turned alike about their ends on a third run, which stays, the fourth carried along without turning (a
+ * parallelogram's four joints, the only atoms whose angles change). Each joint is an atom `hinge` allows; the runs turned hold no
+ * atom `keep` names, so what the other two hold - the rings they run through - stays as it lay. The turn is the least that opens the
+ * place to `least`, to `OPEN_TURN_MOST` at most, with no other two atoms not bonded left nearer; of the fours that do it, the one
+ * whose angles bend least from 120 degrees. Null where the outline does not touch itself just once, or nothing opens it.
+ */
+export function openedAtFour(pts: readonly Point[], hinge: (i: number) => boolean, keep: (i: number) => boolean, least: number): Point[] | null {
+  const n = pts.length;
+  const apart = (i: number, j: number) => Math.min((j - i + n) % n, (i - j + n) % n);
+  const touch: [number, number][] = [];
+  for (let i = 0; i < n; i++) for (let j = i + 3; j < n; j++) if (apart(i, j) >= 3 && ownMath.hypot(pts[i].x - pts[j].x, pts[i].y - pts[j].y) < 1 + 1e-6) touch.push([i, j]);
+  if (touch.length !== 1) return null;
+  const [ti, tj] = touch[0];
+  const joints = Array.from({ length: n }, (_, i) => i).filter(hinge);
+  // (the atoms strictly between a and b, going round)
+  const between = (a: number, b: number) => {
+    const out: number[] = [];
+    for (let k = (a + 1) % n; k !== b; k = (k + 1) % n) out.push(k);
+    return out;
+  };
+  const turned = (p: Point, about: Point, by: number): Point => {
+    const [c, s] = [ownMath.cos(by), ownMath.sin(by)];
+    return { x: about.x + (p.x - about.x) * c - (p.y - about.y) * s, y: about.y + (p.x - about.x) * s + (p.y - about.y) * c };
+  };
+  const nearest = (o: readonly Point[]) => {
+    let m = Infinity;
+    for (let i = 0; i < n; i++) for (let j = i + 3; j < n; j++) if (apart(i, j) >= 3) m = Math.min(m, ownMath.hypot(o[i].x - o[j].x, o[i].y - o[j].y));
+    return m;
+  };
+  let best: { pts: Point[]; cost: number } | null = null;
+  for (let a = 0; a < joints.length; a++)
+    for (let b = a + 1; b < joints.length; b++)
+      for (let c = b + 1; c < joints.length; c++)
+        for (let e = c + 1; e < joints.length; e++) {
+          const four = [joints[a], joints[b], joints[c], joints[e]];
+          for (let r = 0; r < 4; r++) {
+            // (h4 to h1 stays; h1 to h2 and h3 to h4 turn alike, about h1 and h4; h2 to h3 is carried along - only where h1 to h2 and
+            // h4 to h3 are the same as drawn, a parallelogram)
+            const [h1, h2, h3, h4] = [four[r], four[(r + 1) % 4], four[(r + 2) % 4], four[(r + 3) % 4]];
+            if (ownMath.hypot(pts[h2].x - pts[h1].x - (pts[h3].x - pts[h4].x), pts[h2].y - pts[h1].y - (pts[h3].y - pts[h4].y)) > 1e-6) continue;
+            const side1 = between(h1, h2);
+            const side2 = between(h3, h4);
+            if ([...side1, ...side2].some(keep)) continue;
+            const carried = [h2, ...between(h2, h3), h3];
+            for (const sign of [-1, 1]) {
+              let found: Point[] | null = null;
+              for (let step = 1; step * OPEN_TURN_STEP <= OPEN_TURN_MOST + 1e-9; step++) {
+                const by = (sign * step * OPEN_TURN_STEP * Math.PI) / 180;
+                const to = turned(pts[h2], pts[h1], by);
+                const o = pts.map((p) => ({ ...p }));
+                for (const k of carried) o[k] = { x: pts[k].x + to.x - pts[h2].x, y: pts[k].y + to.y - pts[h2].y };
+                for (const k of side1) o[k] = turned(pts[k], pts[h1], by);
+                for (const k of side2) o[k] = turned(pts[k], pts[h4], by);
+                if (ownMath.hypot(o[ti].x - o[tj].x, o[ti].y - o[tj].y) >= least - 1e-9) {
+                  found = o;
+                  break;
+                }
+              }
+              if (!found || nearest(found) < least - 1e-6) continue;
+              const angles = bondAngles(found);
+              let cost = 0;
+              for (const k of four) cost += 0.3 * ownMath.sq((angles[k] - 120) / 10) + OUTSIDE * Math.max(0, HINGE_LEAST - angles[k], angles[k] - HINGE_MOST);
+              if (!best || cost < best.cost - 1e-9) best = { pts: found, cost };
+            }
+          }
+        }
+  return best?.pts ?? null;
+}
+
+/** The most an outline that touches itself is turned at its four joints to open it (`openedAtFour`), and the step it is tried in, in degrees. */
+const OPEN_TURN_MOST = 30;
+const OPEN_TURN_STEP = 0.25;
 
 /** How many pairs of gaps an even ring is opened at (`outlinesOpenedTwice`), the cheapest first. */
 const PAIRS_TRIED = 6;

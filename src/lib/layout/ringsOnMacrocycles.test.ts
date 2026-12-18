@@ -3,6 +3,8 @@ import benchmark from "../../../scripts/layout/molecules.json";
 import heldout from "../../../scripts/layout/heldout.json";
 import { measured } from "../../testing/timeouts";
 import { layout2D } from "./engine";
+import { labelsCrossed } from "./labelsRead";
+import { layoutMetrics, ringMisshapen } from "./metrics";
 import { perceive } from "./perceive";
 import { misreadCentres } from "./readBack";
 import { cornersHeld } from "./ringClasses";
@@ -59,6 +61,16 @@ describe("the corners a macrocycle holds for the rings it runs through", () => {
     const mol = perceive(fromSmiles("C1CCCCC2OC2CCCCCC1"));
     const ring = mol.rings.find((r) => r.length === 13)!;
     expect(cornersHeld(ring, mol.rings)).toBeNull();
+  });
+
+  it("reads a pyran it runs through by its C-O-C as part of its outline, not as a sugar seen from above: its O at the top or the bottom alike", () => {
+    // (a 16-membered ring through a tetrahydropyran with two OHs on its carbons - a sugar's ring, by its oxygens - the ring O 13; the
+    // same drawing turned over top to bottom puts that O at the other end of the pyran)
+    const g = fromSmiles("C1CCCCCCC2C(O)C(O)CC(O2)CCCCC1");
+    const d = layout2D(g);
+    const drawn = { x: [...d.x], y: [...d.y], edges: g.bonds.map((b) => [b.a, b.b] as [number, number]), orders: g.bonds.map((b) => b.order), elements: g.atoms.map((a) => a.el), hydrogens: g.atoms.map((a) => a.hs ?? 0) };
+    const over = { ...drawn, y: drawn.y.map((v) => -v) };
+    expect(layoutMetrics(over).readingOrder).toBe(layoutMetrics(drawn).readingOrder);
   });
 
   it.each(["Sirolimus", "Bryostatin 1", "Halichondrin B", "Tacrolimus"])("offers %s's macrocycle only in ways that turn every held corner as held", (name) => {
@@ -122,5 +134,41 @@ describe("the rings a macrocycle runs through, drawn", () => {
   // across the cage lies beside another - never leaves that centre's bonds all on one side of a line through it, where no wedge reads)
   it.each(["Sirolimus", "Bryostatin 1", "Halichondrin B"])("draws %s with every stereocentre read back as given", (name) => {
     expect(misreadCentres(fromSmiles(smilesOf(name)), drawingOf(name))).toEqual([]);
+  }, measured(4500));
+  // (bryostatin 1's macrocycle holds its three pyrans only on a lattice outline that touches itself, C 25 a bond from C 19: opened
+  // there by bending it at four atoms it does not hold, to a gap of half a bond more than a bond, read as open - ringClasses
+  // `heldOutlines`, outline `openedAtFour`)
+  it("draws bryostatin 1's macrocycle open where its outline touches itself: no two of its atoms three bonds or more apart round it nearer than 1.5 bonds", () => {
+    const input = fromSmiles(smilesOf("Bryostatin 1"));
+    const mol = perceive(input);
+    const ring = mol.rings.reduce((p, q) => (q.length > p.length ? q : p));
+    const out = drawingOf("Bryostatin 1");
+    const lengths = input.bonds.map((b) => Math.hypot(out.x[b.a] - out.x[b.b], out.y[b.a] - out.y[b.b])).sort((p, q) => p - q);
+    const L = lengths[lengths.length >> 1];
+    const n = ring.length;
+    const near: string[] = [];
+    for (let i = 0; i < n; i++)
+      for (let j = i + 3; j < n; j++) {
+        const d = Math.hypot(out.x[ring[i]] - out.x[ring[j]], out.y[ring[i]] - out.y[ring[j]]) / L;
+        if (n - (j - i) >= 3 && d < 1.5 - 1e-3) near.push(`${ring[i]}-${ring[j]} ${d.toFixed(3)}`);
+      }
+    expect(near).toEqual([]);
+  }, measured(4500));
+
+  it("draws bryostatin 1 with every ring of five or six in shape and no bond through a label", () => {
+    const input = fromSmiles(smilesOf("Bryostatin 1"));
+    const mol = perceive(input);
+    const out = drawingOf("Bryostatin 1");
+    const lengths = input.bonds.map((b) => Math.hypot(out.x[b.a] - out.x[b.b], out.y[b.a] - out.y[b.b])).sort((p, q) => p - q);
+    const L = lengths[lengths.length >> 1];
+    expect(mol.rings.filter((r) => r.length <= 6 && ringMisshapen(out.x, out.y, r, L))).toEqual([]);
+    const crossed = labelsCrossed(
+      input.atoms.map((a) => ({ el: a.el, hs: a.hs, charge: a.charge, labelSide: a.labelSide })),
+      input.bonds.map((b) => ({ a: b.a, b: b.b, order: b.order })),
+      (i) => ({ x: out.x[i], y: out.y[i] }),
+      { wedges: out.wedges, hydrogens: out.hydrogens },
+      out.reads,
+    );
+    expect(crossed).toEqual([]);
   }, measured(4500));
 });

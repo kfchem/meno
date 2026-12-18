@@ -19,7 +19,7 @@
  */
 import { type Point } from "./geometry";
 import type { RingDouble } from "./macrocycle";
-import { evenedOutline, latticeOutlines, oddOutlines, outlinesOpenedTwice, rerank, rotationOrder, symmetricOutlines, turnsOutline, type Outline, type OutlineCosts, type OutlineTerms } from "./outline";
+import { evenedOutline, latticeOutlines, oddOutlines, openedAtFour, outlinesOpenedTwice, rerank, rotationOrder, symmetricOutlines, turnsOutline, type Outline, type OutlineCosts, type OutlineTerms } from "./outline";
 import { isMetal, type Molecule } from "./perceive";
 import { sharesThreeAtoms } from "../chem/perception/rings";
 import { atomClasses, ringKey, ringRank } from "./ranks";
@@ -364,6 +364,12 @@ export function lactoneTurnedIn(mol: Molecule, ring: readonly number[], convex: 
 const heldCache = new WeakMap<Molecule, Map<string, Point[][] | null>>();
 
 /**
+ * How far apart, in bonds, the two atoms of a macrocycle's outline that touches itself are opened (`heldOutlines`): half a bond more
+ * than a bond, the gap read as open, not as a bond left out.
+ */
+const TOUCH_OPENED_TO = 1.5;
+
+/**
  * The outlines a macrocycle is offered in beside its shapes where they turn the rings it runs through in (ringSystem
  * `macrocycleVariants`): found for its own atoms with the corners those rings want held (`cornersHeld`), a double bond's cis or trans
  * kept and a lactone's C=O never pointing in, and its groups pointing out where they can, a group pointing in costing its heavy atoms.
@@ -407,9 +413,20 @@ export function heldOutlines(mol: Molecule, ring: readonly number[], rings: read
   let kept: Outline[];
   if (n % 2) kept = holding(oddOutlines(n, costs, hingeCost, terms, OFFERED));
   else {
-    // (on the lattice where it has a ring of the size that holds them; else opened at two gaps and closed off it at bare atoms)
+    // (on the lattice where it has a ring of the size that holds them; else opened at two gaps and closed off it at bare atoms - and,
+    // first among those, the cheapest on the lattice that holds them but touches itself at one place, opened there by bending it at
+    // four atoms not held (`openedAtFour`): the rings it runs through left on the lattice, only those four angles bent)
     kept = holding(rerank(latticeOutlines(n, costs, terms.area, 40), terms, OFFERED));
-    if (!kept.length) kept = holding(outlinesOpenedTwice(n, costs, hingeCost, terms, OFFERED));
+    if (!kept.length) {
+      let opened: Outline | undefined;
+      for (const o of holding(rerank(latticeOutlines(n, costs, terms.area, 40, 1), terms, OFFERED))) {
+        const pts = openedAtFour(o.pts, (i) => hingeCost(i) < Infinity, (i) => held[i] !== undefined, TOUCH_OPENED_TO);
+        if (!pts) continue;
+        opened = { ...o, pts };
+        break;
+      }
+      kept = [...(opened ? holding([opened]) : []), ...holding(outlinesOpenedTwice(n, costs, hingeCost, terms, OFFERED))];
+    }
   }
   const found = kept.length ? kept.map((o) => o.pts) : null;
   known.set(key, found);

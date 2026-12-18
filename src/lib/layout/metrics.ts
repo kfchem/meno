@@ -2268,6 +2268,10 @@ export function layoutMetrics(given: Geometry): LayoutMetrics {
           ),
       );
       if (hung && g.sugarFaces === false) continue;
+      // (nor one a macrocycle runs through by its O - the O and the atoms either side on its path, the ring standing out of it: its O
+      // faces into the macrocycle, which holds it so (ringClasses `cornersHeld`), whichever side the ring stands on - part of the
+      // macrocycle's outline, not a sugar seen from above)
+      if (rings.some((q) => q.length >= 12 && q.includes(ringO) && r.filter((a) => q.includes(a)).length === 3)) continue;
       // (a unit drawn as a chair is a solid seen in perspective, measured as one: not as a ring seen from above)
       if (ring.unit && persp && r.every((a) => persp[a])) continue;
       const ry = r.reduce((sum, a) => sum + y[a], 0) / r.length;
