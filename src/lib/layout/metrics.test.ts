@@ -392,6 +392,44 @@ describe("how a drawing sits", () => {
     expect(layoutMetrics(up).chainTilt).toBeCloseTo(60, 1);
   });
 
+  it("reads a lipid's acyl chains from their carbonyl carbons, each stepped chain as the straight chain it would be without its step", () => {
+    // ethylene glycol's diester of a nonanoyl, level to the left on top, and a non-4-enoyl (cis) below it, level, stepping down at its
+    // C=C as the engine draws a step - the C=C on the zigzag, the bond after it straight down - and level again; the glycol between them
+    // at the right, upright. CA 0, its chain 1..8, its =O 9, O 10, the glycol's carbons 11 and 12, O 13, CB 14, its =O 15, its chain
+    // 16..23, the C=C 18=19
+    const h = Math.sqrt(3) / 2;
+    const at: [number, number][] = [
+      [0, 2], ...Array.from({ length: 8 }, (_, i) => [-(i + 1) * h, i % 2 ? 2 : 2.5] as [number, number]),
+      [0, 3], [h, 1.5], [h, 0.5], [h, -0.5], [h, -1.5], [0, -2], [0, -3],
+      [-h, -1.5], [-2 * h, -2], [-3 * h, -1.5], [-4 * h, -2], [-4 * h, -3], [-5 * h, -3.5], [-6 * h, -3], [-7 * h, -3.5],
+    ];
+    const edges: [number, number][] = [
+      [0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [6, 7], [7, 8], [0, 9], [0, 10], [10, 11], [11, 12],
+      [12, 13], [13, 14], [14, 15], [14, 16], [16, 17], [17, 18], [18, 19], [19, 20], [20, 21], [21, 22], [22, 23],
+    ];
+    const doubles = ["0,9", "14,15", "18,19"];
+    const g = {
+      x: at.map((p) => p[0]),
+      y: at.map((p) => p[1]),
+      edges,
+      orders: edges.map(([a, b]) => (doubles.includes(`${a},${b}`) ? 2 : 1)),
+      elements: at.map((_, i) => ([9, 10, 13, 15].includes(i) ? "O" : "C")),
+      hydrogens: at.map((_, i) => ([0, 9, 10, 13, 14, 15].includes(i) ? 0 : [8, 23].includes(i) ? 3 : [18, 19].includes(i) ? 1 : 2)),
+    };
+    const deg = (r: number) => (r * 180) / Math.PI;
+    const m = layoutMetrics(g);
+    // tilt: each chain from its carbonyl carbon on its own, the glycol left out - the nonanoyl and the enoyl's first piece level, its
+    // piece past the step (4 bonds, its middles 2.5h across and 0.75 down) 19.1 degrees off, by bonds over the 15 bonds measured
+    expect(m.chainTilt).toBeCloseTo((4 * deg(Math.atan2(0.75, 2.5 * h))) / 15, 6);
+    // splay: the nonanoyl level; the enoyl read by its two pieces' axes summed (2h and 2.5h across, 0.75 down), 10.9 degrees off it
+    expect(m.chainSplay).toBeCloseTo(deg(Math.atan2(0.75, 4.5 * h)), 6);
+    // (read with no elements, no acyl known: one strand through the glycol, 38.0 degrees; the enoyl by its ends, 7h across and 1.5
+    //  down, 13.9 degrees off)
+    const bare = layoutMetrics({ x: g.x, y: g.y, edges: g.edges, orders: g.orders });
+    expect(bare.chainTilt).toBeCloseTo((16 * deg(Math.atan2(4, 5 * h)) + 4 * deg(Math.atan2(0.75, 2.5 * h))) / 20, 6);
+    expect(bare.chainSplay).toBeCloseTo(deg(Math.atan2(1.5, 7 * h)), 6);
+  });
+
   it("lets a short chain hung on a ring run straight out from it", () => {
     // a propyl group on the top of an upright hexagon, running up
     const h = polygon(6, 0, 0, Math.PI / 2);

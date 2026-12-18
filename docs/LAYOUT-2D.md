@@ -888,8 +888,17 @@ they hang from.
 - **Chains**: zigzag, each turn the other way from the last. A trans double
   bond carries the zigzag on; a cis one is a step in it - the chain read as
   the straight chain it would be without it, taking up again, two bonds
-  past it, the line it ran along before (a fatty acid, a lipid's acyl
-  chains, lying level and side by side). A triple bond runs straight, and so
+  past it, the line it ran along before (a fatty acid with one or two,
+  oleic acid; a lipid's acyl chains, lying level and side by side; one
+  with three or more in a row stays folded, below, *A chain folded back on
+  itself*). A lipid's acyl chain - the core's straight chain of four
+  carbons or more on an ester's or an amide's carbonyl carbon (`Acyl`
+  `chain`, `perception/acyls.ts`) - is measured from that carbon on its
+  own, the O it hangs from and the glycerol beyond it no part of its line;
+  and beside another chain it is read by the pieces either side of each
+  step, their axes summed, not from end to end, so that a chain beside a
+  stepped one lies straight to its end: POPC's palmitoyl, whose last bonds
+  hooked down to lie as the oleoyl's ends do. A triple bond runs straight, and so
   do two double bonds on an atom bonded to nothing else that they leave with
   no lone pair - its valence electrons, less its charge, less the four the
   two double bonds take, none: two places about it and no lone pair, linear
@@ -1333,7 +1342,10 @@ made after could put an H that was clear into something (`squareUp` in
   numbered from - the carboxyl of an acid or an ester, a sugar's anomeric
   carbon - is at the right-hand end. Most conventions follow from this one:
   - acids, and fatty acids, with the COOH on the right, and an acyl chain in
-    a lipid with its carbonyl on the right and its tail to the left; an
+    a lipid with its carbonyl on the right and its tail to the left - a
+    phospholipid's two side by side, and a triglyceride's first two; its
+    third leaves the glycerol to the right, its carbonyl at its left, as
+    triolein is drawn - each chain's C=O up; an
     acid's C=O points up - at the end of a chain or on an aromatic ring,
     in its plane; one on a saturated ring goes where the ring's stereo
     puts it (penicillin's points down); and so does a chain's own C=O -
@@ -1477,7 +1489,9 @@ made after could put an H that was clear into something (`squareUp` in
   - has its carboxyl end above its tail: read from the carboxyl first, as
   arachidonic acid is drawn and as IUPAC sets prostane, the ring on the
   left, the chain with the acid above the other; an ester's so too, as
-  its acid is (methyl arachidonate).
+  its acid is (methyl arachidonate). A fatty acid with three or more cis
+  double bonds in a row keeps that folded form (arachidonic acid's four);
+  one with one or two lies level, stepping at each.
 
 ### Sugars and nucleosides
 

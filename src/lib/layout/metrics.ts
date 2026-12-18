@@ -23,6 +23,7 @@ import { factsOf } from "../chem/perception/facts";
 import { linearMiddle } from "../chem/perception/stereo/runs";
 import { ringsDrawnAsSugars, type RingDrawnAsSugar } from "../chem/perception/sugars";
 import { residueRuns, type Residues } from "../chem/perception/residues";
+import type { Acyls } from "../chem/perception/acyls";
 import { ringPairsOf } from "../chem/perception/ringPairs";
 import { pairsOutOfOrder, ringRowsOf, rowsFalling, type RingRows } from "./ringRows";
 import { MACROCYCLE } from "./ringSystem";
@@ -61,6 +62,23 @@ function residuesOfGeometry(g: Geometry): Residues {
   const residues = factsOf(graph).residues;
   residuesAsked.set(g.edges, residues);
   return residues;
+}
+
+/** The acyl carbons of a geometry measured, by its bonds - kept with them, as its residues are. */
+const acylsAsked = new WeakMap<readonly Edge[], Acyls>();
+
+/** A geometry's acyl carbons, as the core reads them (`Facts.acyls`) of its elements and bonds: none without its elements. */
+function acylsOfGeometry(g: Geometry): Acyls {
+  if (!g.elements) return new Map();
+  const had = acylsAsked.get(g.edges);
+  if (had) return had;
+  const graph = {
+    atoms: g.elements.map((el, i) => ({ el, ...(g.hydrogens ? { hs: g.hydrogens[i] } : {}) })),
+    bonds: g.edges.map(([a, b], i) => ({ a, b, order: g.orders?.[i] ?? 1 })),
+  };
+  const acyls = factsOf(graph).acyls;
+  acylsAsked.set(g.edges, acyls);
+  return acyls;
 }
 
 /** The rows and pairs of a geometry measured (`ringRowsOf`), by its bonds - kept with them, as its residues are. */
@@ -1810,14 +1828,47 @@ export function layoutMetrics(given: Geometry): LayoutMetrics {
   let chainFold = foldCount ? foldSum / foldCount : 0;
   const cx = x.reduce((sum, v) => sum + v, 0) / Math.max(n, 1);
   const cy = y.reduce((sum, v) => sum + v, 0) / Math.max(n, 1);
-  // long chains, pointed away from the middle, against running parallel
+  // long chains, pointed away from the middle, against running parallel - a fatty acyl's chain (a lipid's, a fatty acid's: the core's
+  // straight chain of four carbons or more on an acyl carbon) read as the straight chain it would be without its cis double bonds, as
+  // a strand is below: where one steps it (the bond drawn with its neighbours on one side), its axis the sum of its pieces' axes, each
+  // from the middle of its first bond to the middle of its last, a piece of under three bonds left out
+  const acyls = acylsOfGeometry(g);
+  const fattyAcylAt = (a: number) => {
+    const acyl = acyls.get(a);
+    return acyl && (acyl.chain?.length ?? 0) >= 4 ? acyl.chain! : null;
+  };
+  const stepsIn = (r: readonly number[]) => {
+    const [head, tail] = [fattyAcylAt(r[0]), fattyAcylAt(r[r.length - 1])];
+    if (!(head && r[1] === head[1]) && !(tail && r[r.length - 2] === tail[1])) return [];
+    return r.flatMap((a, i) => {
+      if (i < 1 || i + 2 >= r.length || orderAt(a, r[i + 1]) !== 2) return [];
+      const [p, b, q] = [r[i - 1], r[i + 1], r[i + 2]];
+      const side = (v: number) => Math.sign((x[b] - x[a]) * (y[v] - y[a]) - (y[b] - y[a]) * (x[v] - x[a]));
+      return side(p) * side(q) > 0 ? [i] : [];
+    });
+  };
   const axes = runs
     .filter((r) => r.length >= 7)
     .map((r) => {
       const p = r[0];
       const q = r[r.length - 1];
       const flip = ownMath.hypot(x[p] - cx, y[p] - cy) > ownMath.hypot(x[q] - cx, y[q] - cy);
-      return flip ? ownMath.atan2(y[p] - y[q], x[p] - x[q]) : ownMath.atan2(y[q] - y[p], x[q] - x[p]);
+      const steps = stepsIn(r);
+      let [vx, vy] = [x[q] - x[p], y[q] - y[p]];
+      if (steps.length) {
+        [vx, vy] = [0, 0];
+        let from = 0;
+        for (const i of [...steps, r.length - 1]) {
+          const piece = r.slice(from, i + 1);
+          from = i + 1;
+          const k = piece.length - 1;
+          if (k < 3) continue;
+          vx += (x[piece[k - 1]] + x[piece[k]] - x[piece[0]] - x[piece[1]]) / 2;
+          vy += (y[piece[k - 1]] + y[piece[k]] - y[piece[0]] - y[piece[1]]) / 2;
+        }
+        if (!vx && !vy) [vx, vy] = [x[q] - x[p], y[q] - y[p]];
+      }
+      return flip ? ownMath.atan2(-vy, -vx) : ownMath.atan2(vy, vx);
     });
   let splaySum = 0;
   let splayCount = 0;
@@ -1912,7 +1963,20 @@ export function layoutMetrics(given: Geometry): LayoutMetrics {
   };
   let tiltSum = 0;
   let tiltBonds = 0;
-  for (const s of strands) {
+  // (a fatty acyl's chain on an ester's or an amide's carbonyl carbon - a lipid's on its glycerol - measured from that carbon on its
+  // own: the O or N it hangs from and what lies beyond are not of its line, and a strand through them is left out for it)
+  const ownChains = strands.flatMap((s) => {
+    const parts: number[][] = [];
+    for (let i = 1; i + 1 < s.length; i++) {
+      const kind = acyls.get(s[i])?.kind;
+      const chain = fattyAcylAt(s[i]);
+      if (!chain || (kind !== "ester" && kind !== "amide")) continue;
+      if (s[i + 1] === chain[1]) parts.push(s.slice(i));
+      else if (s[i - 1] === chain[1]) parts.push(s.slice(0, i + 1));
+    }
+    return parts.length ? parts : [s];
+  });
+  for (const s of ownChains) {
     const k = s.length - 1;
     if (k < 3) continue;
     const dx = (x[s[k - 1]] + x[s[k]] - x[s[0]] - x[s[1]]) / 2;

@@ -350,7 +350,11 @@ now kept by a rule in `LAYOUT-2D.md`:
   side (the maintainer, 2026-10-12).
 - **Chains**: gem-dimethyls drawn close together; symmetry kept. Lipids
   are straight, a cis double bond a step; prostaglandins drawn as their
-  fatty acid folded, the acid's chain on top.
+  fatty acid folded, the acid's chain on top. A fatty acid with three or
+  more cis double bonds in a row keeps its folded form (arachidonic acid);
+  one with one or two lies level, stepping at each. A triglyceride's
+  chains as triolein is drawn: two side by side to the left, the third to
+  the right, its carbonyl at its left.
 - **Cages and bridged systems**:
   - cages built from the chair and boat, always seen from above (the
     back edge at the top), axial bonds exactly upright;
