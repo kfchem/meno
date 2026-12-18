@@ -51,7 +51,7 @@ import { sharesThreeAtoms } from "../chem/perception/rings";
 import { formFaults, formsView, planarRingIn, seenFormsView, type FormFault, type FormsInfo } from "./cageForms";
 import { distinctFlats, openFlatFaults, solidStatesOpen } from "./openSolid";
 import { turnedApart, type JoinedSide, type Seen } from "./joinedCages";
-import { ringShape } from "./conformation";
+import { ringShape } from "../chem/perception/projection/ringShape";
 import { hydrogensWhereUnread, readStereo, sameConfiguration, wedgesForFlat, type DrawnAtom, type DrawnBond } from "./drawn";
 import { axisWedge, placeStereo, type Stereo, type Tetrahedral } from "./stereo";
 import { etaSpins, PAIR_DEPTH, placeEta, placeUnit, unitVariants } from "./hapto";

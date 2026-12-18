@@ -1,11 +1,11 @@
 /**
- * The conformation of a solid (cage.ts `solidOf`), read from where its atoms
- * are: which shape each ring takes. The drawing follows it - a chair drawn
- * as a chair, a boat as a boat, a ring with a double bond flat - rather
- * than rules for one molecule or another.
+ * The conformation of a solid (./embed), read from where its atoms are: which shape each ring takes. A chair is a ring whose atoms stand
+ * alternately above and below a plane; which ring is a chair and which a boat is what the structure is, so the core's. The drawing
+ * (lib/layout) follows it - a chair drawn as a chair, a boat as a boat, a ring with a double bond flat - rather than rules for one
+ * molecule or another.
  */
-import { orderOf, type Molecule } from "./perceive";
-import * as ownMath from "../ownMath";
+import { orderBetween, type SolidMolecule } from "./embed";
+import * as ownMath from "../../../ownMath";
 
 type Vec3 = [number, number, number];
 
@@ -18,9 +18,9 @@ type Vec3 = [number, number, number];
  */
 export type RingShape = { kind: "flat" | "chair" | "puckered" } | { kind: "boat"; bow: number };
 
-export function ringShape(mol: Molecule, ring: readonly number[], at: (a: number) => Vec3): RingShape {
+export function ringShape(mol: Pick<SolidMolecule, "bondIndex" | "bonds">, ring: readonly number[], at: (a: number) => Vec3): RingShape {
   const n = ring.length;
-  if (ring.some((a, i) => orderOf(mol, a, ring[(i + 1) % n]) === 2)) return { kind: "flat" };
+  if (ring.some((a, i) => orderBetween(mol, a, ring[(i + 1) % n]) === 2)) return { kind: "flat" };
   const h = heights(ring.map(at));
   if (h.every((v) => Math.abs(v) < 0.1)) return { kind: "flat" };
   if (n !== 6) return { kind: "puckered" };
