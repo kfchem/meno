@@ -30,7 +30,7 @@ function holdsStereoH(part: Model): boolean {
 /**
  * The options *Clean up with options* lists for the structures that hold `around` - every structure, where none is said - as Clean-up
  * takes them (chem/cleanUp `piecesAsked`, a label alone among them): those that can change anything there (lib/chem/cleanUpOptions
- * `rowsFor`) - whole, or by a part selected (`asked.part`); whether one of them holds a stereocentre carrying an H (`holdsStereoH`);
+ * `rowsFor`) - whole, or by a part selected (`asked.part`); whether one of them holds a stereocentre carrying an H (`holdsStereoH`, asked of a whole structure only);
  * and, where the screen was opened on a bond of one of them or one bond is
  * selected (`asked.bond`), what is said of that bond; and, where one of them lies in a step of a reaction drawn with the page's arrows
  * and "+" signs (`scheme`) whose atom map stands (chem/alikeAcross `mappedSteps`), what is said of the step. None, where there is no
@@ -48,5 +48,5 @@ export function cleanUpRowsAt(
   const atoms = new Set(parts.flatMap((p) => p.atoms.map((a) => a.id)));
   // (the maps first: a page whose arrows keep none is read no further)
   const mapped = scheme.arrows.some((a) => a.atomMap) && mappedSteps(model, scheme.arrows, scheme.pluses).some((s) => [...s.before, ...s.after].some((ids) => ids.some((id) => atoms.has(id))));
-  return rowsFor({ whole: !asked.part, sugar: parts.some(holdsSugar), turnable: parts.some((p) => p.bonds.length > 0) && !parts.some(inPerspective), bond, reaction: mapped, stereoH: parts.some(holdsStereoH) });
+  return rowsFor({ whole: !asked.part, sugar: parts.some(holdsSugar), turnable: parts.some((p) => p.bonds.length > 0) && !parts.some(inPerspective), bond, reaction: mapped, stereoH: !asked.part && parts.some(holdsStereoH) });
 }
