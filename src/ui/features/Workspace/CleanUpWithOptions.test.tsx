@@ -9,7 +9,7 @@ import { act, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { MotionGlobalConfig } from "motion/react";
 import { renderToString } from "react-dom/server";
-import { CLEAN_UP_ROWS, optionsForm, optionsRead, rowsFor, type CleanUpOptions } from "../../../lib/chem/cleanUpOptions";
+import { bondGiven, CLEAN_UP_ROWS, optionsForm, optionsRead, rowsFor, type CleanUpFacts, type CleanUpOptions } from "../../../lib/chem/cleanUpOptions";
 import CleanUpWithOptions, { CLEAN_UP_WITH_OPTIONS } from "./CleanUpWithOptions";
 import { askedOf, rowSet } from "./cleanUpChoices";
 import { ChoicesOpen } from "./MenuChoice";
@@ -29,8 +29,11 @@ function press(el: FakeNode) {
   props.onClick({ detail: 1, button: 0, preventDefault() {}, stopPropagation() {} });
 }
 
-/** The screen in a menu of its own - one row open at a time among it and `beside`, another row of the menu - its runs kept. */
-async function mounted(sugar = true) {
+/**
+ * The screen in a menu of its own - one row open at a time among it and `beside`, another row of the menu - its runs kept: for
+ * structures that hold `facts` (none turnable, by default: no *Way round*), opened on the bond `bond`.
+ */
+async function mounted(sugar = true, facts: Partial<CleanUpFacts> = {}, bond?: number) {
   const runs: CleanUpOptions[] = [];
   const at = container();
   const root = createRoot(at as unknown as Element);
@@ -42,7 +45,7 @@ async function mounted(sugar = true) {
         <button role="menuitem" onClick={() => setOpen(open === "Beside" ? null : "Beside")}>
           <span>Beside</span>
         </button>
-        <CleanUpWithOptions rows={rowsFor({ whole: true, sugar })} run={(o) => runs.push(o)} />
+        <CleanUpWithOptions rows={rowsFor({ whole: true, sugar, turnable: false, bond: false, ...facts })} bond={bond} run={(o) => runs.push(o)} />
       </ChoicesOpen>
     );
   }
@@ -99,7 +102,7 @@ describe("Clean up with options", () => {
     expect(s.rows()).toEqual(["Labels: Written by name, alkyls drawn"]);
     expect(s.runs).toEqual([]);
     await s.tap("Clean up");
-    expect(s.runs).toEqual([{ labels: "byNameAlkylsDrawn", chairs: "auto" }]);
+    expect(s.runs).toEqual([{ labels: "byNameAlkylsDrawn", wayRound: "standard", chairs: "auto" }]);
   });
 
   it("runs one Clean-up with what was picked, every option not picked at its first choice", async () => {
@@ -119,12 +122,44 @@ describe("Clean up with options", () => {
     await s.tap("Kept as written");
     await s.tap("Clean up");
     expect(s.runs).toEqual([
-      { labels: "auto", chairs: "auto" },
-      { labels: "drawnOut", chairs: "auto" },
-      { labels: "drawnOut", chairs: "flat" },
-      { labels: "byName", chairs: "flat" },
-      { labels: "kept", chairs: "flat" },
+      { labels: "auto", wayRound: "standard", chairs: "auto" },
+      { labels: "drawnOut", wayRound: "standard", chairs: "auto" },
+      { labels: "drawnOut", wayRound: "standard", chairs: "flat" },
+      { labels: "byName", wayRound: "standard", chairs: "flat" },
+      { labels: "kept", wayRound: "standard", chairs: "flat" },
     ]);
+  });
+
+  it("lists Way round where the structure can be turned: Standard and As it lies; opened on a bond, This bond level and This bond upright too", async () => {
+    const s = await mounted(false, { turnable: true });
+    await s.tap(CLEAN_UP_WITH_OPTIONS);
+    expect(s.rows()).toEqual(["Labels: Auto", "Way round: Standard"]);
+    await s.tap("Way round");
+    expect(s.shown()).toEqual(["Beside", CLEAN_UP_WITH_OPTIONS, "Labels", "Way round", "Standard", "As it lies", "Clean up"]);
+    await s.tap("As it lies");
+    expect(s.rows()).toEqual(["Labels: Auto", "Way round: As it lies"]);
+    await s.tap("Clean up");
+    expect(s.runs).toEqual([{ labels: "auto", wayRound: "asItLies", chairs: "auto" }]);
+    const b = await mounted(false, { turnable: true, bond: true }, 1017);
+    await b.tap(CLEAN_UP_WITH_OPTIONS);
+    await b.tap("Way round");
+    expect(b.shown()).toEqual(["Beside", CLEAN_UP_WITH_OPTIONS, "Labels", "Way round", "Standard", "As it lies", "This bond level", "This bond upright", "Clean up"]);
+    await b.tap("This bond upright");
+    expect(b.rows()).toEqual(["Labels: Auto", "Way round: This bond upright"]);
+    // (picked, nothing run; run, the bond by its id)
+    expect(b.runs).toEqual([]);
+    await b.tap("Clean up");
+    expect(b.runs).toEqual([{ labels: "auto", wayRound: { bond: 1017, lies: "upright" }, chairs: "auto" }]);
+  });
+
+  it("lists no Way round for a structure that holds a ring system in perspective, nor the bond's two with no bond", async () => {
+    const s = await mounted(false, { turnable: false, bond: true }, 3);
+    await s.tap(CLEAN_UP_WITH_OPTIONS);
+    expect(s.rows()).toEqual(["Labels: Auto"]);
+    const n = await mounted(false, { turnable: true, bond: true });
+    await n.tap(CLEAN_UP_WITH_OPTIONS);
+    await n.tap("Way round");
+    expect(n.shown().slice(-4)).toEqual(["Way round", "Standard", "As it lies", "Clean up"]);
   });
 
   it("keeps nothing once shut - pressed again, or another row of the menu opened: opened again, every option at its first choice", async () => {
@@ -149,13 +184,20 @@ describe("Clean up with options", () => {
 describe("the screen and the form a conversation is told", () => {
   it("are one table: each row's choices, in order, are the form's values, and each pick asks what the form's value asks", () => {
     const form = optionsForm();
+    const bond = 12;
     for (const row of CLEAN_UP_ROWS) {
-      const set = rowSet(row, {}, () => {});
+      let picks = {};
+      const set = rowSet(row, {}, (field, value) => (picks = { [field]: value }), bond);
       expect(set.options.map((o) => o.name)).toEqual(row.choices.map((c) => c.name));
-      expect(form.properties[row.field].enum).toEqual(row.choices.map((c) => c.value));
-      for (const c of row.choices) {
-        const read = optionsRead(JSON.parse(`{"${row.field}": "${c.value}"}`));
-        expect(read.ok && read.options).toEqual(askedOf({ [row.field]: c.value }));
+      const p = form.properties[row.field];
+      const values = "enum" in p ? p.enum : [...p.anyOf[0].enum, ...p.anyOf[1].properties.lies.enum];
+      expect(values).toEqual(row.choices.map((c) => c.value));
+      for (const [i, c] of row.choices.entries()) {
+        // (a bond's choice given as the form gives one: the bond by its name)
+        const given = "bond" in c ? JSON.stringify(bondGiven(bond, c.value)) : `"${c.value}"`;
+        const read = optionsRead(JSON.parse(`{"${row.field}": ${given}}`));
+        set.options[i].pick();
+        expect(read.ok && read.options).toEqual(askedOf(picks));
       }
     }
   });
@@ -189,8 +231,8 @@ function listed(t: MenuTarget, extra: Partial<Parameters<typeof PartMenu>[0]>) {
   const rest = block ? html.replace(block[0], "") : html;
   return { names: [...rest.matchAll(/<button[^>]*>(?:<span>)?([^<]+)<\/span>/g)].map((m) => m[1]), html };
 }
-const cleanUpWith = { rows: rowsFor({ whole: true, sugar: false }), run: none };
-const scope = (menu: "structure" | "mixed" | "selection", count: string) => ({ menu, thing: "This structure", count, more: true, ofKind: "6 atoms", whole: menu === "structure" });
+const cleanUpWith = { rows: rowsFor({ whole: true, sugar: false, turnable: false, bond: false }), run: none };
+const scope = (menu: "structure" | "mixed" | "selection" | "parts", count: string) => ({ menu, thing: "This structure", count, more: true, ofKind: "6 atoms", whole: menu === "structure" });
 
 describe("a structure's menu", () => {
   it("lists Clean up with options first under its icons, no key beside it, shut - and not at all where no option can change anything", () => {
@@ -208,5 +250,17 @@ describe("a structure's menu", () => {
     expect(mixed.names).toContain(CLEAN_UP_WITH_OPTIONS);
     const page = listed(target({ kind: null, selection: "here", drawing: true }), { scope: scope("selection", "2 structures"), cleanUpWith });
     expect(page.names[0]).toBe(CLEAN_UP_WITH_OPTIONS);
+  });
+
+  it("lists it under Clean up this part, for a part selected, where the part has anything to set - and not where it has none", () => {
+    const part = { rows: rowsFor({ whole: false, sugar: false, turnable: true, bond: true }), bond: 1004, run: none };
+    const at = target({ kind: "bond", id: 1004, selection: "here", drawing: true });
+    const m = listed(at, { scope: scope("parts", "3 atoms, 2 bonds"), onCleanUpPart: none, cleanUpWith: part });
+    // (first under the icons, Clean up this part among them)
+    expect(m.html).toContain('aria-label="Clean up this part"');
+    expect(m.names[0]).toBe(CLEAN_UP_WITH_OPTIONS);
+    expect(listed(at, { scope: scope("parts", "3 atoms, 2 bonds"), onCleanUpPart: none }).names).not.toContain(CLEAN_UP_WITH_OPTIONS);
+    // (no part to clean up alone: none)
+    expect(listed(at, { scope: scope("parts", "3 atoms, 2 bonds"), cleanUpWith: part }).names).not.toContain(CLEAN_UP_WITH_OPTIONS);
   });
 });

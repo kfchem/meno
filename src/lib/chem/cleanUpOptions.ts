@@ -9,6 +9,7 @@
  *
  * Pure: no page, no layout.
  */
+import { readRef, refText } from "./reference";
 
 /** What the structures asked about hold, as far as an option needs to know to change anything there. */
 export type CleanUpFacts = {
@@ -16,13 +17,21 @@ export type CleanUpFacts = {
   whole: boolean;
   /** One of them holds a sugar unit (lib/chem/perception/sugars). */
   sugar: boolean;
+  /** None of them holds a ring system drawn in perspective - a chair, a cage, a solid - which is never turned: each can be turned whole. */
+  turnable: boolean;
+  /** A bond of one of them is named: the bond the screen was opened on, or the one bond selected. */
+  bond: boolean;
 };
 
-/** One choice of an option: its value in the record, its name on screen, and what it draws, said to a conversation. */
-type Choice = { readonly value: string; readonly name: string; readonly says: string };
+/**
+ * One choice of an option: its value in the record, its name on screen, and what it draws, said to a conversation; what it needs of the
+ * structures beside what its option needs (`needs`); and whether it is said of a bond (`bond`: its value in the record the bond and
+ * how it lies, `{bond, lies}`).
+ */
+export type CleanUpChoice = { readonly value: string; readonly name: string; readonly says: string; readonly needs?: readonly (keyof CleanUpFacts)[]; readonly bond?: true };
 
 /** One option: its field in the record, its name on screen, what it is, its choices (the first the key's), and what it needs. */
-type Row = { readonly field: string; readonly name: string; readonly says: string; readonly choices: readonly Choice[]; readonly needs: readonly (keyof CleanUpFacts)[] };
+type Row = { readonly field: string; readonly name: string; readonly says: string; readonly choices: readonly CleanUpChoice[]; readonly needs: readonly (keyof CleanUpFacts)[] };
 
 /** The options, in the order the screen lists them. */
 export const CLEAN_UP_ROWS = [
@@ -40,6 +49,35 @@ export const CLEAN_UP_ROWS = [
     needs: ["whole"],
   },
   {
+    field: "wayRound",
+    name: "Way round",
+    says: "which way round the drawing lies, turned as a whole and never mirrored",
+    choices: [
+      { value: "standard", name: "Standard", says: "the way round Meno's rules draw it, however it lay" },
+      {
+        value: "asItLies",
+        name: "As it lies",
+        says: "the standard drawing turned by steps of 30 degrees to lie nearest to how it lay - its largest ring system, else its longest chain, moved least; for a whole structure",
+        needs: ["whole", "turnable"],
+      },
+      {
+        value: "level",
+        name: "This bond level",
+        says: "the standard drawing turned until the bond named lies level, by the smaller of the two turns that do it; with a part named, its structure turned as one and then the part cleaned up",
+        needs: ["bond", "turnable"],
+        bond: true,
+      },
+      {
+        value: "upright",
+        name: "This bond upright",
+        says: "the same, the bond named upright",
+        needs: ["bond", "turnable"],
+        bond: true,
+      },
+    ],
+    needs: [],
+  },
+  {
     field: "chairs",
     name: "Chairs",
     says: "sugar rings",
@@ -53,28 +91,63 @@ export const CLEAN_UP_ROWS = [
 
 type Rows = (typeof CLEAN_UP_ROWS)[number];
 
-/** One option of the table, as the screen lists it. */
-export type CleanUpRow = Rows;
-
 /** An option's field in the record. */
 export type CleanUpField = Rows["field"];
 
+/** One option of the table, as the screen lists it: its choices those that can change anything there. */
+export type CleanUpRow = Omit<Row, "field"> & { readonly field: CleanUpField };
+
+/** A choice's value in the record: a bond's, that bond (by id) and how it is to lie. */
+type ValueOf<C> = C extends { readonly bond: true; readonly value: infer V } ? { readonly bond: number; readonly lies: V } : C extends { readonly value: infer V } ? V : never;
+
 /** What one Clean-up is asked: one choice of each option. */
-export type CleanUpOptions = { [R in Rows as R["field"]]: R["choices"][number]["value"] };
+export type CleanUpOptions = { [R in Rows as R["field"]]: ValueOf<R["choices"][number]> };
+
+/** How a bond named is to lie, by *Way round*: its record's value. */
+export type BondLies = Extract<CleanUpOptions["wayRound"], object>;
 
 /** The record the Clean-up key takes: the first choice of every option. */
 export const CLEAN_UP_DEFAULTS: CleanUpOptions = Object.freeze(Object.fromEntries(CLEAN_UP_ROWS.map((r) => [r.field, r.choices[0].value]))) as CleanUpOptions;
 
-/** The options that can change anything for structures that hold `facts`, in the table's order: the rows the screen lists. */
+/**
+ * The options that can change anything for structures that hold `facts`, in the table's order: the rows the screen lists, each with
+ * the choices that can - its first, the key's, always - and listed only where one besides its first can.
+ */
 export function rowsFor(facts: CleanUpFacts): CleanUpRow[] {
-  return CLEAN_UP_ROWS.filter((r) => r.needs.every((n) => facts[n]));
+  return (CLEAN_UP_ROWS as readonly CleanUpRow[]).flatMap((r) => {
+    if (!r.needs.every((n) => facts[n])) return [];
+    const choices = r.choices.filter((c, i) => i === 0 || (c.needs ?? []).every((n) => facts[n]));
+    return choices.length > 1 ? [{ ...r, choices }] : [];
+  });
 }
+
+/** How a bond is written in what a conversation gives: as list and read name it. */
+const BOND_SAID = "bond:7";
+
+/** A choice as a conversation gives it, written out: its value - a bond's, an object naming the bond. */
+const givenAs = (c: CleanUpChoice) => (c.bond ? `{"bond": "${BOND_SAID}", "lies": "${c.value}"}` : JSON.stringify(c.value));
+
+/** One option's argument in the form: one of its values; with choices said of a bond, an object naming it besides. */
+type OptionForm =
+  | { type: "string"; enum: readonly string[]; description: string }
+  | {
+      description: string;
+      anyOf: readonly [
+        { type: "string"; enum: readonly string[] },
+        {
+          type: "object";
+          properties: { bond: { type: "string"; description: string }; lies: { type: "string"; enum: readonly string[] } };
+          required: readonly ["bond", "lies"];
+          additionalProperties: false;
+        },
+      ];
+    };
 
 /** The form a conversation is told the options in: a JSON Schema of an object, one argument for each option, each one of its values. */
 export type OptionsForm = {
   type: "object";
   description: string;
-  properties: Record<string, { type: "string"; enum: readonly string[]; description: string }>;
+  properties: Record<string, OptionForm>;
   additionalProperties: false;
 };
 
@@ -87,14 +160,23 @@ export function optionsForm(): OptionsForm {
     type: "object",
     description: FORM_SAID,
     properties: Object.fromEntries(
-      CLEAN_UP_ROWS.map((r) => [
-        r.field,
-        {
-          type: "string" as const,
-          enum: r.choices.map((c) => c.value),
-          description: `${r.name}: ${r.says}. ${r.choices.map((c) => `"${c.value}" (${c.name}): ${c.says}`).join("; ")}.`,
-        },
-      ]),
+      (CLEAN_UP_ROWS as readonly Row[]).map((r): [string, OptionForm] => {
+        const description = `${r.name}: ${r.says}. ${r.choices.map((c) => `${givenAs(c)} (${c.name}): ${c.says}`).join("; ")}.`;
+        const plain = r.choices.filter((c) => !c.bond).map((c) => c.value);
+        const ofBond = r.choices.filter((c) => c.bond).map((c) => c.value);
+        if (!ofBond.length) return [r.field, { type: "string", enum: plain, description }];
+        const bond = { type: "string" as const, description: `The bond, as list and read name it: ${BOND_SAID}` };
+        return [
+          r.field,
+          {
+            description,
+            anyOf: [
+              { type: "string", enum: plain },
+              { type: "object", properties: { bond, lies: { type: "string", enum: ofBond } }, required: ["bond", "lies"], additionalProperties: false },
+            ],
+          },
+        ];
+      }),
     ),
     additionalProperties: false,
   };
@@ -105,8 +187,9 @@ const quoted = (vs: readonly string[]) => vs.map((v) => JSON.stringify(v)).join(
 
 /**
  * The record `given` asks for - the screen's picks, or the options a conversation gives - or why it is not one: an option left out
- * takes its first choice; none given at all, every option its first. An option the table has not, or a value an option has not, is
- * refused naming it, in the same words whoever gave it.
+ * takes its first choice; none given at all, every option its first. A choice said of a bond is given as an object, the bond by its
+ * name and how it is to lie (`{"bond": "bond:7", "lies": "level"}`), and read to the bond's id. An option the table has not, or a value
+ * an option has not, is refused naming it, in the same words whoever gave it.
  */
 export function optionsRead(given: unknown): { ok: true; options: CleanUpOptions } | { ok: false; why: string } {
   if (given == null) return { ok: true, options: { ...CLEAN_UP_DEFAULTS } };
@@ -116,13 +199,39 @@ export function optionsRead(given: unknown): { ok: true; options: CleanUpOptions
   for (const k of Object.keys(g)) {
     if (!fields.includes(k)) return { ok: false, why: `Clean-up has no option ${JSON.stringify(k.slice(0, 40))}: only ${quoted(fields)}` };
   }
-  const out: Record<string, string> = {};
-  for (const r of CLEAN_UP_ROWS) {
+  const out: Record<string, unknown> = {};
+  for (const r of CLEAN_UP_ROWS as readonly Row[]) {
     const v = g[r.field];
-    const values = r.choices.map((c) => c.value as string);
-    if (v === undefined) out[r.field] = values[0];
-    else if (typeof v === "string" && values.includes(v)) out[r.field] = v;
-    else return { ok: false, why: `${JSON.stringify(r.field)} is one of ${quoted(values)}, not ${JSON.stringify(v)?.slice(0, 40) ?? String(v)}` };
+    const plain = r.choices.filter((c) => !c.bond).map((c) => c.value);
+    const ofBond = r.choices.filter((c) => c.bond);
+    const not = `not ${JSON.stringify(v)?.slice(0, 40) ?? String(v)}`;
+    if (v === undefined) out[r.field] = r.choices[0].value;
+    else if (typeof v === "string" && plain.includes(v)) out[r.field] = v;
+    else if (!ofBond.length) return { ok: false, why: `${JSON.stringify(r.field)} is one of ${quoted(plain)}, ${not}` };
+    else {
+      const read = bondRead(v, ofBond.map((c) => c.value));
+      if ("why" in read) return { ok: false, why: `${JSON.stringify(r.field)} is one of ${quoted(plain)}, or ${ofBond.map(givenAs).join(" or ")}${read.why ? `: ${read.why}` : `, ${not}`}` };
+      out[r.field] = read;
+    }
   }
   return { ok: true, options: out as CleanUpOptions };
+}
+
+/** A bond named and how it is to lie, as given (`{"bond": "bond:7", "lies": "level"}`), read - or what is wrong with it: nothing said where it is no such object at all. */
+function bondRead(v: unknown, lies: readonly string[]): { bond: number; lies: string } | { why: string } {
+  if (typeof v !== "object" || v === null || Array.isArray(v)) return { why: "" };
+  const o = v as Record<string, unknown>;
+  const extra = Object.keys(o).find((k) => k !== "bond" && k !== "lies");
+  if (extra !== undefined) return { why: `it takes "bond" and "lies" only, not ${JSON.stringify(extra.slice(0, 40))}` };
+  if (typeof o.lies !== "string" || !lies.includes(o.lies)) return { why: `"lies" is ${quoted(lies).replace(/, (?=[^,]*$)/, " or ")}, not ${JSON.stringify(o.lies)?.slice(0, 40) ?? String(o.lies)}` };
+  if (typeof o.bond !== "string") return { why: `"bond" is a bond's name, as ${BOND_SAID}, not ${JSON.stringify(o.bond)?.slice(0, 40) ?? String(o.bond)}` };
+  const ref = readRef(o.bond);
+  if ("problem" in ref) return { why: ref.problem };
+  if (!("bond" in ref.ref)) return { why: `${JSON.stringify(o.bond.slice(0, 40))} names no bond: a bond is named as ${BOND_SAID}` };
+  return { bond: ref.ref.bond, lies: o.lies };
+}
+
+/** A bond named, as a conversation gives it and the screen picks it: `{"bond": "bond:7", "lies": "level"}` (`optionsRead`). */
+export function bondGiven(bond: number, lies: string): { bond: string; lies: string } {
+  return { bond: refText({ bond }), lies };
 }

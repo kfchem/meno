@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { measured } from "../../testing/timeouts";
-import { chair, chairTurnedOver, faces, hydrogenFaces, nucleoside, ROW, seen, type Statement, steroid, sugarOnSteroid } from "./testdata/classStatements";
+import { chair, chairTurnedOver, faces, hydrogenFaces, nucleoside, seen, type Statement, steroid, sugarOnSteroid } from "./testdata/classStatements";
 
 // The classes as ruled today, each statement asserted on main's drawing of the molecule - of the benchmark, of the held-out list, or
 // one written in testdata/classStatements.ts (docs/LAYOUT-2D.md: "Sugars and
@@ -27,9 +27,9 @@ const statements: Statement[] = [
 
   // Furanoses and nucleosides. Adenosine, C1=NC(=C2C(=N1)N(C=N2)[C@H]3[C@@H]([C@@H]([C@H](O3)CO)O)O)N: 6 N-9, 9 C-1', 10 C-2', 11 C-3',
   // 12 C-4', 13 the ring O, 14 C-5'
-  ...nucleoside("Adenosine", [9, 10, 11, 12, 13], 13, 9, 6, 12, 14).map((x, k) => (k === 0 ? { ...x, notYet: ROW } : x)),
+  ...nucleoside("Adenosine", [9, 10, 11, 12, 13], 13, 9, 6, 12, 14),
   // Adenosine triphosphate: as adenosine to 14, then 16, 20 and 24 its three P
-  ...nucleoside("Adenosine triphosphate", [9, 10, 11, 12, 13], 13, 9, 6, 12, 14).map((x, k) => (k !== 1 ? { ...x, notYet: ROW } : x)),
+  ...nucleoside("Adenosine triphosphate", [9, 10, 11, 12, 13], 13, 9, 6, 12, 14),
   {
     molecule: "Adenosine triphosphate",
     says: "its three P 16, 20 and 24 on one level line to the left",
@@ -37,10 +37,30 @@ const statements: Statement[] = [
   },
   // Deoxycytidine, C1[C@@H]([C@H](O[C@H]1N2C=CC(=NC2=O)N)CO)O: 0 C-2', 1 C-3', 2 C-4', 3 the ring O, 4 C-1', 5 N-1, 13 C-5'
   ...nucleoside("Deoxycytidine", [0, 1, 2, 3, 4], 3, 4, 5, 2, 13),
+  // Guanosine, C1=NC2=C(N1[C@H]3[C@@H]([C@@H]([C@H](O3)CO)O)O)N=C(NC2=O)N: 4 N-9, 5 C-1', 6 C-2', 7 C-3', 8 C-4', 9 the ring O, 10 C-5'
+  ...nucleoside("Guanosine", [5, 6, 7, 8, 9], 9, 5, 4, 8, 10),
+  // Uridine, C1=CN(C(=O)NC1=O)[C@H]2[C@@H]([C@@H]([C@H](O2)CO)O)O: 2 N-1, 8 C-1', 9 C-2', 10 C-3', 11 C-4', 12 the ring O, 13 C-5'
+  ...nucleoside("Uridine", [8, 9, 10, 11, 12], 12, 8, 2, 11, 13),
+  // Thymidine, CC1=CN(C(=O)NC1=O)[C@H]2C[C@@H]([C@H](O2)CO)O: 3 N-1, 9 C-1', 10 C-2', 11 C-3', 12 C-4', 13 the ring O, 14 C-5'
+  ...nucleoside("Thymidine", [9, 10, 11, 12, 13], 13, 9, 3, 12, 14),
+  // Cyclic AMP, C1[C@@H]2[C@H]([C@H]([C@@H](O2)N3C=NC4=C(N=CN=C43)N)O)OP(=O)(O1)O: 0 C-5', 1 C-4', 2 C-3', 3 C-2', 4 C-1', 5 the ring O,
+  // 6 N-9 - its furanose fused to the ring of its phosphate, a nucleoside's still
+  ...nucleoside("Cyclic AMP", [1, 2, 3, 4, 5], 5, 4, 6, 1, 0),
   // NAD+: the nicotinamide riboside - 4 its N+, 6 C-1', 7 C-2', 8 C-3', 9 C-4', 10 the ring O, 11 C-5'; the adenosine - 21 C-5'',
   // 22 C-4'', 23 C-3'', 24 C-2'', 25 C-1'', 26 the ring O, 27 N-9
-  ...nucleoside("NAD+", [6, 7, 8, 9, 10], 10, 6, 4, 9, 11, "its nicotinamide riboside").map((x, k) => (k === 0 ? { ...x, notYet: ROW } : x)),
-  ...nucleoside("NAD+", [22, 23, 24, 25, 26], 26, 25, 27, 22, 21, "its adenosine").map((x, k) => (k !== 1 ? { ...x, notYet: ROW } : x)),
+  // 13 and 17 its two P, 16 the O between them
+  ...nucleoside("NAD+", [6, 7, 8, 9, 10], 10, 6, 4, 9, 11, "its nicotinamide riboside"),
+  ...nucleoside("NAD+", [22, 23, 24, 25, 26], 26, 25, 27, 22, 21, "its adenosine"),
+  {
+    molecule: "NAD+",
+    says: "its two nucleosides stacked, one furanose straight above the other",
+    holds: (s) => Math.abs(s.mid([6, 7, 8, 9, 10]).x - s.mid([22, 23, 24, 25, 26]).x) < 0.5 * s.L && Math.abs(s.mid([6, 7, 8, 9, 10]).y - s.mid([22, 23, 24, 25, 26]).y) > 2 * s.L,
+  },
+  {
+    molecule: "NAD+",
+    says: "its diphosphate upright on the left: P 13, the O 16 and P 17 on one vertical line, left of both C-4' 9 and 22",
+    holds: (s) => Math.abs(s.d.x[13] - s.d.x[17]) < 0.1 * s.L && Math.abs(s.d.x[16] - s.d.x[13]) < 0.1 * s.L && [13, 17].every((p) => s.right(9, p) && s.right(22, p)),
+  },
 
   // Steroids. Cholesterol, C[C@H](CCCC(C)C)[C@H]1CC[C@@H]2[C@@]1(CC[C@H]3[C@H]2CC=C4[C@@]3(CC[C@@H](C4)O)C)C: 8 C-17, 9 C-16, 10 C-15,
   // 11 C-14, 12 C-13, 13 C-12, 14 C-11, 15 C-9, 16 C-8, 17 C-7, 18 C-6, 19 C-5, 20 C-10, 21 C-1, 22 C-2, 23 C-3, 24 C-4, 26 C-19, 27 C-18

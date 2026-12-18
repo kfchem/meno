@@ -6,14 +6,20 @@ import { cipMarksOf } from "../chem/cipMarks";
 import { drawnWritten } from "../chem/drawnSmiles";
 import { sameStereo } from "../chem/engineLayout";
 import { identityOfDrawn } from "../chem/identityOf";
+import { partOf } from "../chem/cleanUp";
 import { createWorkspaceDocument } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import type { Model } from "../store/types";
 import { ringsOf } from "../utils/rings";
 import { drawnFromSmiles } from "../utils/smilesDrawn";
-import { chairOf, chairsIn } from "./chair";
+import { implicitHydrogens } from "../../../../lib/chem/molecule";
+import { chairFaults } from "../../../../lib/layout/chairTurns";
+import { isName } from "../../../../lib/layout/names";
+import { readAs } from "../chem/drawing";
+import { chairDrawing, chairOf, chairsIn, placeHeld } from "./chair";
 import { drawnFlatOn } from "./flatBeside";
-import { chairsOn, flatSplit, flipsOn, ringsAmongAtoms } from "./onRings";
+import { flipBeside } from "./flip";
+import { chairsOn, flatSplit, flipsOn, heldBeside, LINK_FOLDED, ranksOf, ringsAmongAtoms } from "./onRings";
 import { onRingsOffered, projectionOffered } from "./ringMenu";
 
 // *Draw as chair*, *Flip chair* and *Draw flat* on the rings a menu is on (docs/EDITOR-2D.md, *Projections*): a ring right-clicked inside,
@@ -24,6 +30,8 @@ import { onRingsOffered, projectionOffered } from "./ringMenu";
 const MALTOSE = "C([C@@H]1[C@H]([C@@H]([C@H]([C@H](O1)O[C@@H]2[C@H](OC([C@@H]([C@H]2O)O)O)CO)O)O)O)O";
 /** beta(1->4), two units: Gal-beta(1->4)-Glc - drawn as chairs by Clean-up. */
 const LACTOSE = "C([C@@H]1[C@@H]([C@@H]([C@H]([C@@H](O1)O[C@@H]2[C@H](O[C@H]([C@@H]([C@H]2O)O)O)CO)O)O)O)O";
+/** beta(1->4), two units: Glc-beta(1->4)-Glc - drawn as chairs by Clean-up. */
+const CELLOBIOSE = "C([C@@H]1[C@H]([C@@H]([C@H]([C@@H](O1)O[C@@H]2[C@H](O[C@H]([C@@H]([C@H]2O)O)O)CO)O)O)O)O";
 /** alpha(1->4), three units: Glc-alpha(1->4)-Glc-alpha(1->4)-Glc, the reducing end's C1 open. */
 const MALTOTRIOSE = "OC[C@H]1O[C@H](O8)[C@H](O)[C@@H](O)[C@@H]1O.OC[C@H]1O[C@H](O7)[C@H](O)[C@@H](O)[C@@H]18.OC[C@H]1OC(O)[C@H](O)[C@@H](O)[C@@H]17";
 /** beta(1->4), four units: Glc-beta(1->4)-Glc-beta(1->4)-Glc-beta(1->4)-Glc, the reducing end's C1 open. */
@@ -116,6 +124,62 @@ function ringsApart(m: Model, rings: readonly (readonly number[])[]): number {
   const at = atOf(m);
   const gaps = rings.flatMap((r, i) => rings.slice(i + 1).flatMap((t) => r.flatMap((a) => t.map((b) => Math.hypot(at.get(a)!.x - at.get(b)!.x, at.get(a)!.y - at.get(b)!.y)))));
   return Math.min(...gaps) / bondLength(m);
+}
+
+/**
+ * Each link between two of `rings`, its two bonds as Meno reads them on their chairs (./chair `placeHeld`): the place each is on, axial or
+ * equatorial, and its angle, in degrees, to that place - an axial place parallel to every other axial place of its chair.
+ */
+function linkBonds(m: Model, rings: readonly (readonly number[])[]): { kind: string; off: number }[][] {
+  const at = atOf(m);
+  const near = (id: number) => m.bonds.flatMap((b) => (b.a === id ? [b.b] : b.b === id ? [b.a] : []));
+  const ringOf = (id: number) => rings.findIndex((r) => r.includes(id));
+  return m.atoms
+    .filter((o) => ringOf(o.id) < 0 && near(o.id).length === 2 && near(o.id).every((n) => ringOf(n) >= 0) && ringOf(near(o.id)[0]) !== ringOf(near(o.id)[1]))
+    .map((o) =>
+      near(o.id).map((n) => {
+        const found = chairOf(m, rings[ringOf(n)]);
+        if (!found) return { kind: "no chair", off: NaN };
+        const d = chairDrawing({ at: found.at, form: found.form, flip: found.flip, firstId: 1, firstBondId: 1, length: found.scale });
+        const k = found.index.get(n)!;
+        const held = placeHeld(d, k, at.get(n)!, o);
+        if (!held) return { kind: "off its places", off: NaN };
+        const [u, v] = [{ x: o.x - at.get(n)!.x, y: o.y - at.get(n)!.y }, { x: held.place.x - d.atoms[k].x, y: held.place.y - d.atoms[k].y }];
+        return { kind: held.free.kind, off: (Math.abs(Math.atan2(u.x * v.y - u.y * v.x, u.x * v.x + u.y * v.y)) * 180) / Math.PI };
+      }),
+    );
+}
+
+/** Every axial bond at a link: its angle, in degrees, to its chair's axial bonds - none where no link bond is axial. */
+const axialOff = (m: Model, rings: readonly (readonly number[])[]) =>
+  linkBonds(m, rings)
+    .flat()
+    .filter((b) => b.kind === "axial")
+    .map((b) => b.off);
+
+/** The labels meeting a label, or a bond not their own, on the chairs among `rings`: Clean-up's own check (lib/layout/chairTurns). */
+function labelFaults(m: Model, rings: readonly (readonly number[])[]): number {
+  const index = new Map(m.atoms.map((a, i) => [a.id, i]));
+  const neighbours = m.atoms.map((): number[] => []);
+  const orders = m.atoms.map(() => 0);
+  for (const b of m.bonds) {
+    const [i, j] = [index.get(b.a)!, index.get(b.b)!];
+    neighbours[i].push(j);
+    neighbours[j].push(i);
+    orders[i] += b.order;
+    orders[j] += b.order;
+  }
+  const el = m.atoms.map((a) => readAs(a));
+  return chairFaults({
+    x: m.atoms.map((a) => a.x),
+    y: m.atoms.map((a) => a.y),
+    el,
+    hs: m.atoms.map((a, i) => (isName(el[i]) ? 0 : implicitHydrogens(el[i], orders[i], a.charge ?? 0, a.radical))),
+    neighbours,
+    sides: m.atoms.map((a) => a.labelSide),
+    L: bondLength(m),
+    units: rings.filter((r) => chairOf(m, r)).map((r) => r.map((id) => index.get(id)!)),
+  }).length;
 }
 
 describe("Draw as chair on some rings: those alone drawn as chairs, every other ring keeping its form", () => {
@@ -233,15 +297,16 @@ describe("Flip chair on some rings: those alone flipped, every other chair as it
     flip(p, chairsIn(was, all(was)));
     expect(moved(was, p.model(), p.rings[0])).toBeGreaterThan(0.5);
     expect(compound(p.model())).toEqual(compound(was));
-    // (both link bonds axial: drawn straight, they would put the two rings on one point - each turned by 30 degrees, the turn a bond is
-    //  still read on its place by; measured: the link at 60 degrees, the rings 1.00 bond apart, where unturned they met at 0)
-    expect(linkAngles(p.model(), p.rings)[0]).toBeCloseTo(60, 6);
-    expect(ringsApart(p.model(), p.rings)).toBeGreaterThan(0.99);
+    // (both link bonds axial: the galactose turned over, the two chairs one above the other - measured: the link straight at 180 degrees,
+    //  each bond upright on its axial place, the rings 2.00 bonds apart, where left beside each other they met at 0)
+    expect(linkAngles(p.model(), p.rings)[0]).toBeCloseTo(180, 6);
+    expect(Math.max(...axialOff(p.model(), p.rings))).toBeLessThan(1e-6);
+    expect(ringsApart(p.model(), p.rings)).toBeGreaterThan(1.99);
     p.doc.undo();
     expect(places(p.model())).toEqual(places(was));
   }, measured(8000));
 
-  it("cellotetraose, every chair flipped at once: each link opened, no two rings near, the compound the same", () => {
+  it("cellotetraose, every chair flipped at once: each link set straight, no two rings near, the compound the same", () => {
     const p = page(CELLOTETRAOSE, "chairs");
     const was = p.model();
     const offered = projectionOffered(was, { kind: "atom", id: p.rings[0][0], at: p.rings[0][0] });
@@ -250,9 +315,11 @@ describe("Flip chair on some rings: those alone flipped, every other chair as it
     expect(forms(p.model(), p.rings)).toEqual(["chair", "chair", "chair", "chair"]);
     for (const ring of p.rings) expect(moved(was, p.model(), ring)).toBeGreaterThan(0.5);
     expect(compound(p.model())).toEqual(compound(was));
-    // (measured: three links, each at 60 degrees; the rings at least 1.00 bond apart)
-    expect(linkAngles(p.model(), p.rings).map((a) => Math.round(a))).toEqual([60, 60, 60]);
-    expect(ringsApart(p.model(), p.rings)).toBeGreaterThan(0.99);
+    // (measured: three links, each straight at 180 degrees, its two bonds upright; the rings at least 2.00 bonds apart, a staircase)
+    expect(linkAngles(p.model(), p.rings).map((a) => Math.round(a))).toEqual([180, 180, 180]);
+    expect(axialOff(p.model(), p.rings)).toHaveLength(6);
+    expect(Math.max(...axialOff(p.model(), p.rings))).toBeLessThan(1e-6);
+    expect(ringsApart(p.model(), p.rings)).toBeGreaterThan(1.99);
     p.doc.undo();
     expect(places(p.model())).toEqual(places(was));
   }, measured(8000));
@@ -267,6 +334,382 @@ describe("Flip chair on some rings: those alone flipped, every other chair as it
       expect(compound(p.model())).toEqual(compound(was));
     }
   }, measured(8000));
+});
+
+describe("Flip chair at a link: an axial bond of it upright, parallel to its chair's other axial bonds", () => {
+  /** Flip the rings `which` of `p`, one change; what Meno reads of the links then, and the compound and chairs checked unchanged. */
+  function flipped(p: Page, which: readonly (readonly number[])[]) {
+    const was = p.model();
+    flip(p, which);
+    const now = p.model();
+    expect(forms(now, p.rings)).toEqual(p.rings.map(() => "chair"));
+    expect(sameStereo(was, now)).toBe(true);
+    expect(compound(now)).toEqual(compound(was));
+    expect(shown(now)).toEqual([]);
+    return {
+      angles: linkAngles(now, p.rings).map((a) => Math.round(a * 10) / 10),
+      kinds: linkBonds(now, p.rings).map((l) => l.map((b) => b.kind)),
+      axialOff: Math.max(0, ...axialOff(now, p.rings)),
+      apart: Math.round(ringsApart(now, p.rings) * 100) / 100,
+      faults: labelFaults(now, p.rings),
+    };
+  }
+  /** `m` with `moves` applied, as a flip's answer gives them. */
+  const applied = (m: Model, moves: readonly { id: number; x: number; y: number; z?: number }[]): Model => {
+    const mv = new Map(moves.map((q) => [q.id, q]));
+    return { ...m, atoms: m.atoms.map((a) => (mv.has(a.id) ? { ...a, ...mv.get(a.id)! } : a)) };
+  };
+  /** The depths of the atoms of `ring` in `m`. */
+  const depths = (m: Model, ring: readonly number[]) => ring.map((id) => atOf(m).get(id)!.z);
+
+  it("lactose, both chairs flipped: the galactose turned over and set above, the link straight through its O; flipped back, side by side", () => {
+    const p = page(LACTOSE, "chairs");
+    const was = p.model();
+    const f = flipped(p, p.rings);
+    // (measured: both bonds axial, each 0 degrees off its chair's axial bonds - before, each was turned 30 degrees off them, the link at
+    //  60 and the rings 1.00 bond apart; now the link at 180, the rings 2.00 apart, 4 labels meeting where 5 met)
+    expect(f.kinds).toEqual([["axial", "axial"]]);
+    expect(f.axialOff).toBeLessThan(1e-6);
+    expect(f.angles).toEqual([180]);
+    expect(f.apart).toBe(2);
+    expect(f.faults).toBeLessThanOrEqual(4);
+    // (one step back, the drawing it was; flipped again, the chairs side by side again: the link at 150, both bonds equatorial)
+    p.doc.undo();
+    expect(places(p.model())).toEqual(places(was));
+    flip(p, p.rings);
+    const back = flipped(p, p.rings);
+    expect(back.kinds).toEqual([["equatorial", "equatorial"]]);
+    expect(back.angles).toEqual([150]);
+    expect(back.apart).toBe(1.93);
+    expect(compound(p.model())).toEqual(compound(was));
+  }, measured(15000));
+
+  it("cellobiose, both chairs flipped: the same - each CH2OH at the link drawn on its other side where a label met another there", () => {
+    const p = page(CELLOBIOSE, "chairs");
+    const f = flipped(p, p.rings);
+    // (measured: the link at 180, both bonds upright, the rings 2.00 apart; 4 labels meeting where 5 met before - left on the side it
+    //  hung, the lower unit's CH2OH met the link's O)
+    expect(f.kinds).toEqual([["axial", "axial"]]);
+    expect(f.axialOff).toBeLessThan(1e-6);
+    expect(f.angles).toEqual([180]);
+    expect(f.apart).toBe(2);
+    expect(f.faults).toBeLessThanOrEqual(4);
+  }, measured(15000));
+
+  it("cellobiose with a centre drawn on a wedge in a group at the link: that group left as it hangs, the compound the same", () => {
+    // (the reducing unit's CH2OH made a CH(CH3)OH, its centre drawn by a wedge: mirrored across its bond, it would read the other way)
+    const p = page("C([C@@H]1[C@H]([C@@H]([C@H]([C@@H](O1)O[C@@H]2[C@H](O[C@H]([C@@H]([C@H]2O)O)O)[C@@H](C)O)O)O)O)O", "chairs");
+    expect(p.model().bonds.some((b) => b.stereo === "up" || b.stereo === "down")).toBe(true);
+    const f = flipped(p, p.rings);
+    expect(f.angles).toEqual([180]);
+    expect(f.axialOff).toBeLessThan(1e-6);
+  }, measured(15000));
+
+  it("lactose and cellobiose, one chair flipped: one bond axial and upright, the other equatorial turned on its place - as before", () => {
+    for (const smiles of [LACTOSE, CELLOBIOSE]) {
+      for (const k of [0, 1]) {
+        const p = page(smiles, "chairs");
+        const f = flipped(p, [p.rings[k]]);
+        // (measured: the link at 75 degrees, the axial bond 0 off its place, the rings 1.22 bonds apart: nothing turned over)
+        expect(f.kinds[0].filter((x) => x === "axial")).toHaveLength(1);
+        expect(f.kinds[0].filter((x) => x === "equatorial")).toHaveLength(1);
+        expect(f.axialOff).toBeLessThan(1e-6);
+        expect(f.angles).toEqual([75]);
+        expect(f.apart).toBe(1.22);
+      }
+    }
+  }, measured(30000));
+
+  it("maltose, its chairs drawn by hand (an alpha link: axial in the usual chair): each way of flipping, every axial link bond upright", () => {
+    // (measured: both flipped, the link at 75; the non-reducing unit alone, both bonds equatorial at 150; the reducing unit alone, both
+    //  axial - set straight at 180, the rings 2.00 apart - and flipped back, the chairs side by side as they were, at 75)
+    const cases = [
+      { which: [0, 1], angle: 75, axial: 1 },
+      { which: [0], angle: 150, axial: 0 },
+      { which: [1], angle: 180, axial: 2 },
+    ];
+    for (const c of cases) {
+      const p = page(MALTOSE, "flat");
+      asChairs(p, p.rings);
+      const was = p.model();
+      const f = flipped(
+        p,
+        c.which.map((k) => p.rings[k]),
+      );
+      expect(f.angles).toEqual([c.angle]);
+      expect(f.kinds[0].filter((x) => x === "axial")).toHaveLength(c.axial);
+      expect(f.axialOff).toBeLessThan(1e-6);
+      expect(f.apart).toBeGreaterThan(1.2);
+      if (c.angle !== 180) continue;
+      expect(f.apart).toBe(2);
+      const back = flipped(
+        p,
+        c.which.map((k) => p.rings[k]),
+      );
+      expect(back.angles).toEqual([75]);
+      // (both rings where they were: measured 0 - only the reducing unit's CH2OH stays drawn on the side it was moved to)
+      for (const ring of p.rings) expect(moved(was, p.model(), ring)).toBeLessThan(1e-9);
+    }
+  }, measured(30000));
+
+  it("maltotriose, every chair flipped: no link both axial, each as before; its middle chair alone: that link set straight", () => {
+    const p = page(MALTOTRIOSE, "flat");
+    asChairs(p, p.rings);
+    const f = flipped(p, p.rings);
+    // (measured: the links at 75 and 75, each one bond axial and upright, the rings 1.22 apart)
+    expect(f.angles).toEqual([75, 75]);
+    expect(f.axialOff).toBeLessThan(1e-6);
+    expect(f.apart).toBe(1.22);
+    const q = page(MALTOTRIOSE, "flat");
+    asChairs(q, q.rings);
+    const g = flipped(q, [q.rings[1]]);
+    // (measured: one link straight at 180, its bonds upright; the other at 150, both bonds equatorial; the rings 1.93 apart)
+    expect([...g.angles].sort((x, y) => x - y)).toEqual([150, 180]);
+    expect(g.axialOff).toBeLessThan(1e-6);
+    expect(g.apart).toBe(1.93);
+  }, measured(30000));
+
+  it("cellotetraose, every chair flipped, Clean-up's chairs and chairs drawn by hand: each link straight, every axial link bond upright", () => {
+    for (const how of ["chairs", "flat"] as const) {
+      const p = page(CELLOTETRAOSE, how);
+      if (how === "flat") asChairs(p, p.rings);
+      const f = flipped(p, p.rings);
+      // (measured: three links at 180, six bonds upright, the rings 2.00 apart; 8 labels meeting, where turned 30 degrees off their
+      //  places 9 met on Clean-up's chairs and 10 on those drawn by hand)
+      expect(f.angles).toEqual([180, 180, 180]);
+      expect(f.kinds.flat().every((x) => x === "axial")).toBe(true);
+      expect(f.axialOff).toBeLessThan(1e-6);
+      expect(f.apart).toBe(2);
+      expect(f.faults).toBeLessThanOrEqual(8);
+    }
+  }, measured(30000));
+
+  it("two axial link bonds, one side marked so that it would not read the same turned over - a wedge, a bold bond or depth not a chair's: the other side turned over; both marked: nothing flipped, and why", () => {
+    const p = page(LACTOSE, "chairs");
+    const was = p.model();
+    const near = (id: number) => was.bonds.flatMap((b) => (b.a === id ? [b.b] : b.b === id ? [b.a] : []));
+    // (each unit's CH2OH: its C off the ring bound to a ring C, its O beyond)
+    const [c6, o6] = [0, 1].map((k) => {
+      const c = p.rings[k].flatMap(near).find((id) => !p.rings[k].includes(id) && atOf(was).get(id)!.el === "C")!;
+      return [c, near(c).find((id) => !p.rings[k].includes(id))!];
+    }).reduce<[number[], number[]]>(([cs, os], [c, o]) => [[...cs, c], [...os, o]], [[], []]);
+    const on = (k: number, b: Model["bonds"][number]) => (b.a === c6[k] && b.b === o6[k]) || (b.a === o6[k] && b.b === c6[k]);
+    const wedged = (ks: number[]): Model => ({ ...was, bonds: was.bonds.map((b) => (ks.some((k) => on(k, b)) ? { ...b, stereo: "up", narrow: c6[ks.find((k) => on(k, b))!] } : b)) });
+    const bold = (ks: number[]): Model => ({ ...was, bonds: was.bonds.map((b) => (ks.some((k) => on(k, b)) ? { ...b, display: "bold" } : b)) });
+    const deep = (ks: number[]): Model => ({ ...was, atoms: was.atoms.map((a) => (ks.some((k) => o6[k] === a.id) ? { ...a, z: 0.3 } : a)) });
+    for (const marked of [wedged, bold, deep]) {
+      for (const k of [0, 1]) {
+        // (one unit marked: the link set straight all the same, the other unit turned over - the marked one as its own flip draws it)
+        const m = marked([k]);
+        const both = flipsOn(m, p.rings);
+        if (!both || "refused" in both) throw new Error("refused");
+        const now = applied(m, both.moves);
+        expect(linkAngles(now, p.rings).map((a) => Math.round(a * 10) / 10)).toEqual([180]);
+        expect(Math.max(...axialOff(now, p.rings))).toBeLessThan(1e-6);
+        expect(compound(now)).toEqual(compound(m));
+        // (each ring's depths: the marked one's as its flip alone gives them, the other's those of its flip alone negated - turned over)
+        const alone = (j: number) => {
+          const f = flipsOn(m, [p.rings[j]]);
+          if (!f || "refused" in f) throw new Error("refused");
+          return depths(applied(m, f.moves), p.rings[j]);
+        };
+        expect(depths(now, p.rings[k])).toEqual(alone(k));
+        expect(depths(now, p.rings[1 - k])).toEqual(alone(1 - k).map((z) => -z!));
+      }
+      // (both marked: neither side reads the same turned over - nothing flipped, and Meno says why; each chair alone still flips)
+      expect(flipsOn(marked([0, 1]), p.rings)).toEqual({ refused: LINK_FOLDED });
+      for (const ring of p.rings) expect(flipsOn(marked([0, 1]), [ring])).toHaveProperty("moves");
+    }
+  }, measured(20000));
+
+  it("one chair flipped, its link left within its bounds: the link and every group at it as the flip beside the rest draws them", () => {
+    for (const smiles of [LACTOSE, CELLOBIOSE]) {
+      const p = page(smiles, "chairs");
+      const m = p.model();
+      const part = partOf(m, new Set(m.atoms.map((a) => a.id)));
+      for (const ring of p.rings) {
+        const own = flipBeside(m, ring, heldBeside(part, [ring]), ranksOf(part));
+        const f = flipsOn(m, [ring]);
+        if (!own || !f || "refused" in f) throw new Error("not flipped");
+        // (measured: the link at 75, within its bounds - nothing set again, no CH2OH at it mirrored)
+        expect(linkAngles(applied(m, f.moves), p.rings).map((a) => Math.round(a * 10) / 10)).toEqual([75]);
+        expect(f.moves.map((q) => q.id).sort((x, y) => x - y)).toEqual([...own.keys()].sort((x, y) => x - y));
+        for (const q of f.moves) expect(Math.hypot(q.x - own.get(q.id)!.x, q.y - own.get(q.id)!.y)).toBeLessThan(1e-9);
+      }
+    }
+  }, measured(20000));
+
+  it("a group mirrored at a link holds no ring: two chairs each holding two CH2OH, both flipped twice, each ring still a chair", () => {
+    const p = page("OCC1(CO)CCC(CC1)OC1CCC(CO)(CO)CC1", "flat");
+    const rings = ringsOf(p.model()).map((r) => r.ids);
+    asChairs(p, rings);
+    expect(forms(p.model(), rings)).toEqual(["chair", "chair"]);
+    const was = p.model();
+    flip(p, rings);
+    flip(p, rings);
+    // (measured: the link at 105, the rings 1.00 bond apart, both chairs - a ring mirrored across a bond as a group would be read as none)
+    expect(forms(p.model(), rings)).toEqual(["chair", "chair"]);
+    expect(linkAngles(p.model(), rings).map((a) => Math.round(a))).toEqual([105]);
+    expect(compound(p.model())).toEqual(compound(was));
+  }, measured(15000));
+
+  it("two chairs flipped together, their link set straight: the reducing end drawn as its own flip draws it, the unit beyond it turned over", () => {
+    for (const smiles of [LACTOSE, CELLOBIOSE]) {
+      const p = page(smiles, "chairs");
+      const drawn = p.model();
+      const at = atOf(drawn);
+      const near = (id: number) => drawn.bonds.flatMap((b) => (b.a === id ? [b.b] : b.b === id ? [b.a] : []));
+      // (the reducing unit: the one whose ring C beside the ring O holds an OH - an O bound to nothing else)
+      const r = p.rings.findIndex((ring) =>
+        ring.some(
+          (id) =>
+            at.get(id)!.el === "C" &&
+            near(id).some((n) => ring.includes(n) && at.get(n)!.el === "O") &&
+            near(id).some((n) => !ring.includes(n) && at.get(n)!.el === "O" && near(n).length === 1),
+        ),
+      );
+      expect(r).toBeGreaterThanOrEqual(0);
+      // (the same drawing with its bonds listed the other way round, so that which end of the link is read first does not decide)
+      for (const m of [drawn, { ...drawn, bonds: [...drawn.bonds].reverse() }]) {
+        const both = flipsOn(m, p.rings);
+        if (!both || "refused" in both) throw new Error("refused");
+        const now = applied(m, both.moves);
+        expect(linkAngles(now, p.rings).map((a) => Math.round(a * 10) / 10)).toEqual([180]);
+        const alone = (j: number) => {
+          const f = flipsOn(m, [p.rings[j]]);
+          if (!f || "refused" in f) throw new Error("refused");
+          return depths(applied(m, f.moves), p.rings[j]);
+        };
+        expect(depths(now, p.rings[r])).toEqual(alone(r));
+        expect(depths(now, p.rings[1 - r])).toEqual(alone(1 - r).map((z) => -z!));
+      }
+    }
+  }, measured(20000));
+
+  it("a chair linked to a ring drawn flat, the chair flipped: its bond upright, the flat ring's bond turned at most 30 degrees into the bounds", () => {
+    // (1,4-bis(cyclohexyloxy)cyclohexane: its two end rings drawn as chairs, the middle one flat)
+    const p = page("C1CCC(CC1)OC1CCC(CC1)OC1CCCCC1", "flat");
+    const rings = ringsOf(p.model()).map((r) => r.ids);
+    asChairs(p, rings);
+    const ends = rings.filter((r) => chairOf(p.model(), r));
+    expect(ends).toHaveLength(2);
+    for (const [k, end] of ends.entries()) {
+      const was = p.model();
+      flip(p, [end]);
+      const now = p.model();
+      expect(compound(now)).toEqual(compound(was));
+      // (measured: the flipped chair's link bond axial, upright; the link at 135 degrees, its flat ring's bond turned 30 degrees, where left
+      //  on its place the link would stand at 165, out of its bounds; the other link as it was, at 90 or 120)
+      const angles = linkAngles(now, rings).map((a) => Math.round(a));
+      expect(angles).toEqual(k === 0 ? [135, 90] : [120, 135]);
+      expect(axialOff(now, rings)).toHaveLength(1);
+      expect(axialOff(now, rings)[0]).toBeLessThan(1e-6);
+      p.doc.undo();
+    }
+    // (both end chairs flipped at once: the flat ring's bond at the second link turned too, the link's O moved with it - measured: both
+    //  links at 135, where left on its place the second would stand at 165)
+    flip(p, ends);
+    expect(linkAngles(p.model(), rings).map((a) => Math.round(a))).toEqual([135, 135]);
+    expect(axialOff(p.model(), rings)).toHaveLength(2);
+    expect(Math.max(...axialOff(p.model(), rings))).toBeLessThan(1e-6);
+  }, measured(15000));
+
+  it("maltose, its chairs drawn by hand, one chair flipped after the other: as both flipped at once; both, then one: the link straight, its reducing end's open C1 never turned over", () => {
+    // (measured: the reducing unit, then the other - the link at 75, as both flipped at once; both, then the non-reducing unit - both bonds
+    //  axial, the link straight, the rings 2.00 apart: the reducing unit's C1, its configuration open and drawn on a wavy bond, does not read
+    //  the same turned over, so the other unit is turned over in its stead)
+    const atOnce = page(MALTOSE, "flat");
+    asChairs(atOnce, atOnce.rings);
+    const both = flipped(atOnce, atOnce.rings);
+    const p = page(MALTOSE, "flat");
+    asChairs(p, p.rings);
+    flipped(p, [p.rings[1]]);
+    const then = flipped(p, [p.rings[0]]);
+    expect(then.angles).toEqual(both.angles);
+    expect(then.angles).toEqual([75]);
+    expect(then.kinds).toEqual(both.kinds);
+    expect(then.axialOff).toBeLessThan(1e-6);
+    expect(then.apart).toBe(1.22);
+    const q = page(MALTOSE, "flat");
+    asChairs(q, q.rings);
+    flipped(q, q.rings);
+    const back = flipped(q, [q.rings[0]]);
+    expect(back.angles).toEqual([180]);
+    expect(back.kinds[0]).toEqual(["axial", "axial"]);
+    expect(back.axialOff).toBeLessThan(1e-6);
+    expect(back.apart).toBe(2);
+  }, measured(20000));
+
+  it("two chairs flipped twice - an ether, and a link between two carbons each holding a CH2OH: no atom on another, the rings a bond apart at least", () => {
+    for (const smiles of ["C1CCC(CC1)OC1CCCCC1", "C1CCC(CC1)(CO)OC1(CO)CCCCC1"]) {
+      const p = page(smiles, "flat");
+      const rings = ringsOf(p.model()).map((r) => r.ids);
+      asChairs(p, rings);
+      expect(forms(p.model(), rings)).toEqual(["chair", "chair"]);
+      const was = p.model();
+      const nearest = (m: Model) => {
+        const at = m.atoms.map((a) => [a.x, a.y]);
+        return Math.min(...at.flatMap(([x, y], i) => at.slice(i + 1).map(([u, v]) => Math.hypot(x - u, y - v)))) / bondLength(m);
+      };
+      // (measured: both flipped - the link straight, the rings 2.00 apart)
+      flip(p, rings);
+      expect(linkAngles(p.model(), rings).map((a) => Math.round(a))).toEqual([180]);
+      expect(ringsApart(p.model(), rings)).toBeCloseTo(2, 9);
+      // (both again: the link at 135 as drawn, the rings 1.00 apart - set otherwise, the far chair turned over, they would stand 0.61 apart)
+      const twice = p.model();
+      flip(p, rings);
+      expect(linkAngles(p.model(), rings).map((a) => Math.round(a))).toEqual([135]);
+      expect(ringsApart(p.model(), rings)).toBeGreaterThan(1 - 1e-9);
+      expect(compound(p.model())).toEqual(compound(was));
+      p.doc.undo();
+      expect(places(p.model())).toEqual(places(twice));
+      // (then one of them: as the other flipped alone from the drawing - measured: the ether at 150, the rings 1.67 apart; the CH2OH pair at
+      //  105, 1.52 apart, no two atoms within half a bond, where turned over instead its two CH2OH carbons would lie on one point)
+      flip(p, [rings[1]]);
+      const one = page(smiles, "flat");
+      asChairs(one, rings);
+      flip(one, [rings[0]]);
+      const angle = linkAngles(p.model(), rings).map((a) => Math.round(a));
+      expect(angle).toEqual(linkAngles(one.model(), rings).map((a) => Math.round(a)));
+      expect(angle).toEqual([smiles.includes("CO") ? 105 : 150]);
+      expect(Math.round(ringsApart(p.model(), rings) * 100) / 100).toBe(Math.round(ringsApart(one.model(), rings) * 100) / 100);
+      expect(nearest(p.model())).toBeGreaterThan(0.5);
+      expect(compound(p.model())).toEqual(compound(was));
+    }
+  }, measured(20000));
+
+  it("an atom drawn straight between two rings that are no chairs (an aryl-Hg-aryl, linear): left straight when a chair of its structure flips", () => {
+    const p = page("C1CCC(CC1)c1ccc(cc1)[Hg]c1ccccc1", "flat");
+    const rings = ringsOf(p.model()).map((r) => r.ids);
+    const chair = rings.find((r) => {
+      const made = chairsOn(p.model(), [r]);
+      return made && !("refused" in made);
+    })!;
+    asChairs(p, [chair]);
+    const m0 = p.model();
+    expect(chairOf(m0, chair)).not.toBeNull();
+    const hg = m0.atoms.find((a) => a.el === "Hg")!;
+    const [r, f] = m0.bonds.filter((b) => b.a === hg.id || b.b === hg.id).map((b) => (b.a === hg.id ? b.b : b.a));
+    const at = atOf(m0);
+    // (the far phenyl turned about the Hg until its C-Hg-C stands at 180 degrees, as a linear Hg is drawn)
+    const [ring] = rings.filter((x) => x.includes(f));
+    const turn = Math.atan2(hg.y - at.get(r)!.y, hg.x - at.get(r)!.x) - Math.atan2(at.get(f)!.y - hg.y, at.get(f)!.x - hg.x);
+    const [c, sn] = [Math.cos(turn), Math.sin(turn)];
+    p.st().placeSolid(
+      ring.map((id) => {
+        const a = at.get(id)!;
+        return { id, x: hg.x + (a.x - hg.x) * c - (a.y - hg.y) * sn, y: hg.y + (a.x - hg.x) * sn + (a.y - hg.y) * c };
+      }),
+      "turn",
+    );
+    const straight = p.model();
+    expect(linkAngles(straight, rings).map((a) => Math.round(a * 1e6) / 1e6)).toEqual([180]);
+    flip(p, [chair]);
+    // (the aryl-Hg-aryl moved along as one with the chair's bond, its Hg straight as drawn)
+    expect(linkAngles(p.model(), rings).map((a) => Math.round(a * 1e6) / 1e6)).toEqual([180]);
+    expect(offRigid(straight, p.model(), [hg.id, ...rings.filter((x) => x !== chair).flat()])).toBeLessThan(1e-9);
+    expect(compound(p.model())).toEqual(compound(straight));
+  }, measured(15000));
 });
 
 describe("Draw flat on some rings: those alone laid flat, every other ring keeping its form", () => {

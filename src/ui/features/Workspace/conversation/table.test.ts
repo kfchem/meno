@@ -622,7 +622,7 @@ describe("the one table of commands, swept", () => {
   it("says change's one \"options\" as each command that takes it reads it: a step's for set, one Clean-up's for clean_up - its names past the card's sentence", () => {
     const change = toolsFor({ rights: { read: true, propose: true } }, true).find((t) => t.name === "change")!;
     const options = change.takes.properties!.options;
-    expect(options.description).toBe('Options by name. For "set", a step\'s, checked as its card checks them; for "clean_up", one Clean-up\'s, "labels", "chairs", each as clean_up says');
+    expect(options.description).toBe('Options by name. For "set", a step\'s, checked as its card checks them; for "clean_up", one Clean-up\'s, "labels", "wayRound", "chairs", each as clean_up says');
     // (every command that takes it named in it, and each taking it as said)
     const taking = TABLE.filter((e) => e.tool === "change" && e.takes.properties?.options);
     expect(taking.map((e) => e.command)).toEqual(["set", "clean_up"]);
@@ -635,7 +635,7 @@ describe("the one table of commands, swept", () => {
     for (const r of CLEAN_UP_ROWS) {
       expect(options.description).toContain(`"${r.field}"`);
       expect(does).toContain(`"${r.field}" - ${r.name}: ${r.says}.`);
-      for (const c of r.choices) expect(does).toContain(`"${c.value}" (${c.name}): ${c.says}`);
+      for (const c of r.choices) expect(does).toContain(`${"bond" in c ? `{"bond": "bond:7", "lies": "${c.value}"}` : `"${c.value}"`} (${c.name}): ${c.says}`);
     }
     // (a refusal of it: the card says its first sentence, never a name)
     expect(refusalSaid(`"options" is an object - ${options.description}: {"command": "clean_up", "ids": ["structure:12"]}`)).toBe('"options" is an object - Options by name');

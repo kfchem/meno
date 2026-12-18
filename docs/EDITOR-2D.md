@@ -1518,10 +1518,23 @@ on a page), and the **Newman projection** (`newman`).
   before they draw); the chairs and flips are worked out once the row is chosen.
   A flip beside a held side keeps its link (of the flipped chair's two forms, the one whose link angle holds); a plain chain of the
   flipped chair (a CH2OH) that comes nearer than a bond to a side is drawn mirrored across its bond to the ring where that leaves it
-  clearer. Two chairs flipped side by side can hang their link O on two axial bonds, which, drawn straight up or down, put the two rings on
-  one point; each such link is opened (`linksOpened`): both its bonds turned off their places by at most 30 degrees - the turn a bond is
-  still read on its place by - the link and the side of it farther from the reducing end moved along, the turn whose link angle comes
-  nearest the range kept, then the one meeting the rest least.
+  clearer. A link the flips bend out of its range is set again (`linksOpened`), and an axial bond of a link is never turned: it stays
+  upright, parallel to its chair's other axial bonds, as every axial bond of a chair is drawn. Any other bond of it may turn by at most 30
+  degrees - the turn a bond is still read on its place by - and the side of the link farther from the first chair flipped (from the
+  reducing end outward) moves along; that side may also be turned over, the same chairs seen from their other side (mirrored top to
+  bottom, every depth negated, as Clean-up turns a sugar over on its link). A side is turned over only where every atom of it drawn with
+  depth is of a chair or bound to one, and no bond of it carries a stereo mark (a wedge, hashes, a wavy bond) or is drawn in perspective
+  (bold, hashed, dashed or a wedge), so that it reads the same from its other side; where only the nearer side does (a reducing end whose
+  C1 is open, on its wavy bond), that side moves instead. Of these ways the one whose link angle comes nearest the range is kept, then the
+  one whose moved side comes within half a bond of the rest the fewest times, then the one whose rings come nearer than a bond the fewest
+  times, then the least turned, and last, for a link set straight before, the one turned over, else the one not. So two chairs flipped
+  side by side that hang their link O on two axial bonds pointing the same way - drawn so, the two rings would lie on one point - are set
+  one above the other, both bonds upright and the link straight through its O (180 degrees), the rings two bonds apart; flipped again, the
+  side is turned back over and the chairs stand side by side as before. A link the flips leave within its range is left as they draw it,
+  every group at it too. After a link is set, a group hanging from a ring atom of either unit at it, no ring in it (a CH2OH), is drawn
+  mirrored across its bond to that atom where that leaves fewer labels meeting (lib/layout/chairTurns `chairFaults`) and the compound the
+  same. Where a link cannot be set nearer and its two rings would lie nearer than a bond, nothing is flipped and Meno says so: "Flipped,
+  these chairs would lie on top of each other at their link, so nothing was moved."
   *Draw flat* on rings of a structure none of whose other projections stays is Clean-up's *Draw flat* on that structure, whole, as
   before. Where one stays, the rings are laid flat in place (`flatBeside`): the structure is laid out flat through the one door, every
   group drawn out (no label written - where one would be, nothing is moved and Meno says so: "These rings could not be laid flat while
@@ -2876,11 +2889,50 @@ All hover-based, as above.
       chemist's laid flat, as *Draw flat* lays one; a cage drawn in
       perspective stays so in both). Listed only where the structures hold
       a sugar unit.
+    - *Way round* (between *Labels* and *Chairs*): *Standard* (the key's:
+      the way round Meno's rules lay the structure, however it lay), *As
+      it lies* (that drawing turned as a whole, by a step of the lattice -
+      30 degrees - to lie nearest to how the structure lay: the turn that
+      leaves the least sum of squared moves of its principal part's atoms -
+      its largest ring system, else its longest chain (Brecher 2008,
+      GR-3.4.1) - about the common middle; on a tie the smaller turn.
+      Cholesterol turned a quarter turn by hand comes back turned exactly a
+      quarter turn; turned 100 degrees, a quarter turn too; unturned, as
+      *Standard*), and, where the menu was opened on a bond of the
+      structure or on the page beside one bond selected alone, *This bond
+      level* and *This bond upright* (that drawing turned until the bond
+      lies level, or upright, exactly: of the two turns that do it, the
+      smaller, the one nearer the standard way round - 4-phenyltoluene's
+      methyl stays on the side the standard drawing has it; the bond wins
+      over the lattice. The bond's two atoms stay drawn, no label written
+      over them). A turn is of the whole structure about its middle, which
+      stays where *Standard* puts it: never a mirror, never larger or
+      smaller, every bond, wedge and label as after a turn by hand, no R or
+      S shown; the structure eases into place as for any Clean-up. Listed
+      only where a turn can change something: never for a structure that
+      holds a ring system in perspective - a chair, a cage, a ring the
+      chemist drew so - which is never turned. Where the drawing Clean-up
+      makes holds one all the same (a sugar laid out as a chair, *Chairs*
+      *Auto*), nothing of that structure moves and Meno says why; a bond
+      named that is of no structure cleaned up moves nothing either, said.
+      *Standard* and *As it lies* are listed for whole structures; with a
+      part selected (*A part selected is cleaned alone*) and the menu
+      opened on one of its bonds, the screen is the first item under the
+      icons, *Clean up this part* among them, and lists *Way round*
+      without *As it lies*: the structure - the part and the rest, as one
+      rigid thing - turned until the bond lies level or upright, then the
+      part drawn afresh between the rest's atoms, and the whole turned
+      again where the part moved the bond, so that it lies so exactly;
+      every atom outside the part keeps its distance to every other.
     The options are one table (lib/chem/cleanUpOptions): its rows on this
     screen, the form a conversation is told them in, and the record the
     one door takes (docs/LAYOUT-2D.md, *One door*) all come from it, so a
-    choice is drawn by one path whoever asks. A part selected is not
-    offered it: no option yet changes how a part is drawn.
+    choice is drawn by one path whoever asks. A bond is named on the
+    screen by the bond the menu was opened on, and by a conversation as
+    the record's own form says it, `{"bond": "bond:12", "lies":
+    "level"}`; both are read to the one record. A part selected is offered
+    the screen only where it can change the part's drawing: with a bond
+    named, *Way round*'s two choices of a bond.
   - **A four- or six-bond metal keeps its donors opposite each other as
     drawn** (`oppositesKept`), and so does a main-group atom of six bonds
     (S, Se, Te, P, As, Sb, Si, Ge, a halogen or Xe: lib/chem/arrangement
@@ -4819,17 +4871,19 @@ lipids each have their own way of being drawn, which it should know.
      written goes into their label (OTBS), or stays drawn beside them
      where the label would leave one atom drawn (tert-butyl methyl ether:
      t-Bu, O and its methyl); *Written by name, alkyls drawn* writes the
-     same, but draws an alkyl on a carbon - carbons alone, by single
-     bonds, in no ring: methyl, ethyl, isopropyl, tert-butyl, a butyl -
-     as a terminal bond is read as a methyl (IUPAC, Brecher 2008,
-     GR-1.4), and writes one on another atom with it (OMe, NMe2, OEt);
-     and it draws the ring a structure is built on: a group holding a
-     ring is written only where the structure has another ring -
-     anisole's phenyl drawn, its OMe written - but for a protecting group
-     doing its work, written whatever it holds (OTs on ethanol, NHCbz on
-     glycine). A vinyl, an allyl or a cyclohexyl on a carbon is no alkyl,
-     and is written; *Drawn out* writes nothing; *Kept as written* writes
-     nothing and keeps every label already there.
+     same, but draws a chain of carbons alone, in no ring, on a carbon:
+     methyl, ethyl, isopropyl, tert-butyl, a butyl, and a vinyl and an
+     allyl too - as a terminal bond is read as a methyl (IUPAC, Brecher
+     2008, GR-1.4) - and writes one on another atom with it (OMe, NMe2,
+     OEt); and it draws the ring a structure is built on: a group holding
+     a ring - a phenyl, a cyclohexyl alike - is written only where the
+     structure is built on another ring, one in no group that has a name
+     - anisole's phenyl drawn, its OMe written; cyclohexylbenzene drawn
+     whole, each ring a group of the other's; 4-cyclohexylpiperidine's
+     cyclohexyl written - but for a protecting group doing its work,
+     written whatever it holds (OTs on ethanol, NHCbz on glycine);
+     *Drawn out* writes nothing; *Kept as written* writes nothing and
+     keeps every label already there.
 
      It is one undo step with the layout. The dictionary's pictures of
      reagents, complexes and counter-anions (BArF's CF3) follow the same

@@ -223,6 +223,29 @@ describe("Labels: Written by name, alkyls drawn", () => {
       }
     }
   }, 240000);
+
+  it("a vinyl and an allyl on a carbon drawn; a cyclohexyl written as a phenyl is, only where the structure is built on a ring besides", async () => {
+    // (name, SMILES, Written by name's labels and atoms, the alkyls-drawn choice's)
+    const known: [string, string, string[], number, string[], number][] = [
+      ["vinylcyclohexane", "C=CC1CCCCC1", ["Cy"], 3, [], 8],
+      ["allylbenzene", "C=CCc1ccccc1", ["Bn"], 3, [], 9],
+      // (each ring a group of the other's: neither is the ring the structure is built on)
+      ["cyclohexylbenzene", "C1CCC(CC1)c1ccccc1", ["Ph"], 7, [], 12],
+      // (built on its piperidine: the cyclohexyl on a carbon of it written)
+      ["4-cyclohexylpiperidine", "C1CC(CCN1)C1CCCCC1", ["Cy"], 7, ["Cy"], 7],
+    ];
+    for (const [name, smiles, byName, byNameAtoms, alkylsDrawn, alkylsDrawnAtoms] of known) {
+      const P = await placed(smiles);
+      for (const [l, want, atoms] of [
+        ["byName", byName, byNameAtoms],
+        ["byNameAlkylsDrawn", alkylsDrawn, alkylsDrawnAtoms],
+      ] as const) {
+        const r = await run(P, asked(l));
+        expect([labels(r.after), r.after.atoms.length, r.steps, r.again], `${name} ${l}`).toEqual([want, atoms, 1, true]);
+        expect(identity(r.after), `${name} ${l}`).toBe(identity(P));
+      }
+    }
+  }, 240000);
 });
 
 describe("Chairs", () => {
@@ -266,7 +289,7 @@ describe("what one Clean-up is asked", () => {
     const P = await placed(smilesOf("Paclitaxel"));
     const { doc, store } = canvas(P);
     const before = JSON.parse(workspaceText(store.getState()));
-    await cleanUp(store, null, { labels: "drawnOut", chairs: "flat" });
+    await cleanUp(store, null, { labels: "drawnOut", wayRound: "standard", chairs: "flat" });
     const after = store.getState().model;
     const saved = JSON.parse(workspaceText(store.getState()));
     // (the file differs by the drawing alone: no option, no style item, nothing else written)

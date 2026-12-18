@@ -50,7 +50,8 @@ another order. Where the rules below leave a tie, it is settled so:
   frame of each tried; a frame that lies on the lattice no way round
   (fives and sevens) is set with each of its atoms that has bonds out in
   turn straight up, since the bonds out of one atom alone can lie on the
-  lattice; a macrocycle's chain run with ends alike in that is looked
+  lattice, and a nucleoside's furanose with its ring O straight up
+  (*Sugars and nucleosides*); a macrocycle's chain run with ends alike in that is looked
   for from both; each round of the steps that set a drawing right -
   turning bonds the other way round (`improve`), turning a part about
   its join (`rejoin`), turning or stretching a branch out of the way
@@ -1520,6 +1521,27 @@ and a wedge on the C-O bond says its configuration with no H drawn
 the aldose keeps its C1 on the right and the ketose gives way. In a nucleoside the base, on C1', is on the right, and the chain from
 C5' - the phosphates of ATP - runs off to the left.
 
+A nucleoside is laid from its furanose. Which rings are a nucleoside's is the foundation's (`nucleosidesOf` in
+`src/lib/chem/perception/sugars.ts`): a ring drawn as a sugar's, of five, whose acetal carbon C1' carries an N in a ring that shares no
+atom with it - the base's; a C-glycoside (pseudouridine) and a pyranose are not. Each piece with one is grown as well from the
+furanose's ring system with its ring O straight up from the system's middle, both ways round, and turned 18 degrees clockwise, the O
+toward C1', so that a pyrimidine's bond from C1' lies level with its ring square on it (`apexFrames` in
+`src/lib/layout/nucleosideFrame.ts`). Of the ways a piece is grown, only those that lay the most of its nucleosides as the convention
+draws them go on to be set right (`nucleosidesLaid`): the ring O above every other ring atom, C1' right of the ring's
+middle and the base's N right of C1', C5' above and left of C4', each by a quarter of a bond. So adenosine, guanosine, uridine,
+thymidine, deoxycytidine, cyclic AMP and ATP are drawn with the ring O at the apex and the base on the right - a purine's furanose
+with its O straight up, a pyrimidine's turned so that its bond from C1' is level - and a nucleoside within a larger molecule as on its
+own. A piece with a ring of nine or more lies as its macrocycle's drawing sets it (cyanocobalamin's nucleotide, bound back to its Co).
+A strand's 3' to 5' link (a dinucleotide such as CpG) lays one of its two nucleosides so, not both.
+
+Two nucleosides whose phosphates on C5' share one atom between their two P - a dinucleotide, NAD+ - are drawn with both nucleosides
+as each is drawn alone, one straight above the other, and the diphosphate upright on the left (`stackedDinucleotides`): from each
+C5' its O down to the left and its P level to the left of that, each P a cross with its =O to the left and its other O away from the
+other P, the atom between the two P straight between them. The two halves are set as near as they may be with no atom of one within a
+bond and a half of an atom of the other - the two bonds to the atom between the P are drawn longer to span that - and a half and a
+whole bond further apart, each way up; the score chooses among them, and a drawing that lays the dinucleotide so counts for one more
+than one that lays only its two nucleosides.
+
 The convention is how chemists draw a saturated oxygen ring oxygenated on its carbons, a sugar's or not, and the layout keeps it for
 each such ring: every sugar unit (below), its C1 the carbon on the right, and every other ring of five or six with one O and the rest
 carbons, every bond at its atoms single, two or more of its carbons carrying an O outside it - a spiroketal's ring, a polyether's -
@@ -2442,7 +2464,18 @@ open the same way for both kinds.
   each sugar a chair where it is known which and a ring in perspective
   kept, or *Flat*, every sugar flat and a chair or Haworth ring the
   chemist drew laid out flat - *Draw flat*'s; a cage the engine draws in
-  perspective stays so in both. *Clean up with options* asks the chemist's picks;
+  perspective stays so in both. *Way round*: *Standard*, the layout's own
+  way round, or the drawing so made turned as a whole about its middle,
+  never mirrored (`src/ui/features/Workspace/chem/wayRound.ts`) - *As it
+  lies*, by the step of the lattice (30 degrees) that leaves its
+  principal part (the largest ring system, else the longest chain) moved
+  least, as a sum of squares, from how it lay; or a bond named,
+  `{bond, lies}`, by the smaller of the two turns that lay it level or
+  upright, its two atoms kept drawn. A structure that holds a ring system
+  in perspective is never turned: asked to be, it is refused, said. The
+  turn comes after the layout, so the layout's rows never see it, and its
+  tests state each turn against the standard drawing as it is made now.
+  *Clean up with options* asks the chemist's picks;
   the same table gives the form a conversation is told (a JSON Schema,
   `optionsForm`) and reads what it gives (`optionsRead`: an option left
   out is its first choice; an unknown option or value is refused, named),
@@ -2497,7 +2530,13 @@ That every way agrees is checked over the benchmark by its own command,
 `npm run layout-one-door` (`src/ui/features/Workspace/chem/cleanUp.door.ts`):
 a placement and then the key, the key a second time, a placement of a
 placement, the same structure from 3D and from a conversation, and a ring
-by its size. It says the ways agree, not that the drawing is right; that
+by its size; *Clean up with options*' choices asked by the screen and by
+a conversation's JSON, one record - *Way round* among them: a structure
+turned a quarter turn by hand, then *As it lies*, is the key's drawing
+turned a quarter turn, each piece Clean-up lays out about its own middle
+(W1), and a bond named lies level or upright within a millionth of a
+radian, its piece the key's drawing turned by the smaller turn and every
+other piece as the key draws it (W2). It says the ways agree, not that the drawing is right; that
 stays with the benchmark.
 
 ## When the layout cannot draw it right

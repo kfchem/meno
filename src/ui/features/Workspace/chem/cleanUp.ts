@@ -36,7 +36,8 @@ import { sugarDepthLost } from "../projections/projection";
 import { factsOf } from "../../../../lib/chem/perception/facts";
 import { alikeIn } from "./alikeGroups";
 import * as ownMath from "../../../../lib/ownMath";
-import { CLEAN_UP_DEFAULTS, type CleanUpOptions } from "../../../../lib/chem/cleanUpOptions";
+import { CLEAN_UP_DEFAULTS, type BondLies, type CleanUpOptions } from "../../../../lib/chem/cleanUpOptions";
+import { bondTurn, heldInDepth, inPerspective, NOT_TURNED, placesAfter, relayoutTurned, turnAsked } from "./wayRound";
 
 /**
  * An atom and every atom bonded to it, however far along - a haptic bond
@@ -232,10 +233,12 @@ function saysMore(a: Model["atoms"][number], key: string): boolean {
 
 /**
  * What a Clean-up is asked, beside which structures: of a selection, each structure only partly selected is cleaned by that part
- * (`part`: the selection's atoms and bonds, a bond counting by its two ends). A way round and a shape to fold toward are to come
- * beside it.
+ * (`part`: the selection's atoms and bonds, a bond counting by its two ends). A shape to fold toward is to come beside it.
  */
 export type CleanUpAsked = { part?: { atoms: Iterable<number>; bonds: Iterable<number> } };
+
+/** Said where the bond named to lie level or upright is of no structure cleaned up. */
+export const BOND_NOT_CLEANED = "The bond named to lie level or upright is not in what was cleaned up, so nothing was moved.";
 
 /** The words before why a part could not be cleaned up alone. */
 export const PART_NOT_ALONE = "This part cannot be cleaned up alone: ";
@@ -347,6 +350,30 @@ async function partCleaned(model: Model, piece: Model, chosen: readonly number[]
   };
 }
 
+/**
+ * `piece` with the part `chosen` cleaned up as *Way round* asks of a part (docs/EDITOR-2D.md, *Clean up with options*): the whole of
+ * `piece` - the rest and the part together, as one rigid thing - turned about its middle until the bond named lies level or upright,
+ * then the part drawn afresh between the rest's atoms (`partCleaned`), and the whole turned again, where the part moved the bond, to lay
+ * it so exactly. Every atom of `piece` moves; the rest's keep their distances to each other. Throws, moving nothing, where `piece`
+ * holds a ring system in perspective, which is never turned, or where the part cannot be cleaned up alone.
+ */
+async function partTurned(model: Model, piece: Model, chosen: readonly number[], wayRound: BondLies, style: DrawingStyle): Promise<Relayout> {
+  if (inPerspective(piece)) throw new PartRefused(`This structure ${NOT_TURNED.replace(/^it /, "")}`);
+  const bond = piece.bonds.find((b) => b.id === wayRound.bond)!;
+  const none: Relayout = { atoms: [], bonds: [] };
+  const was = placesAfter(piece, none);
+  // (turned first, as one: the rest and the part together)
+  const first = relayoutTurned(piece, none, bondTurn(was.get(bond.a)!, was.get(bond.b)!, wayRound.lies));
+  const to = new Map(first.atoms.map((a) => [a.id, a]));
+  const turnedOf = (a: Model["atoms"][number]) => (to.has(a.id) ? { ...a, x: to.get(a.id)!.x, y: to.get(a.id)!.y } : a);
+  const turnedPiece: Model = { ...piece, atoms: piece.atoms.map(turnedOf) };
+  const turnedModel: Model = { ...model, atoms: model.atoms.map(turnedOf) };
+  // (then the part cleaned between the rest's atoms where they now lie; and the bond, should the part have moved it, laid so exactly)
+  const cleaned = (await partCleaned(turnedModel, turnedPiece, chosen, style)) ?? none;
+  const now = placesAfter(turnedPiece, cleaned);
+  return relayoutTurned(turnedPiece, cleaned, bondTurn(now.get(bond.a)!, now.get(bond.b)!, wayRound.lies));
+}
+
 /** A part that could not be cleaned up alone, and why: said as it is, a sentence of its own. */
 class PartRefused extends Error {}
 
@@ -443,7 +470,11 @@ type Read = Pick<From, "given" | "asNew" | "arranged" | "unplaced" | "unwedged">
  * here asks who called. `labels`: the groups a chemist would write by name written so, where that hides less ("auto"), or every group
  * drawn out ("drawnOut" - a structure placed is never written in labels): laid onto its bond on the drawing the key makes, so that the
  * key, pressed on it, writes them and moves nothing else. `chairs`: each sugar a chair where it is known which, and a ring drawn in
- * perspective kept as it lies ("auto"), or every sugar flat and every ring laid out flat as any structure's ("flat").
+ * perspective kept as it lies ("auto"), or every sugar flat and every ring laid out flat as any structure's ("flat"). `wayRound`: the
+ * drawing so made the way round Meno's rules lay it ("standard"), or turned as a whole about its middle (chem/wayRound) - by the step
+ * of the lattice that leaves it nearest how it lay ("asItLies"), or until the bond named lies level or upright (`{bond, lies}`, the
+ * bond's two atoms kept drawn, no label hiding them; a structure that does not hold the bond, the standard way round); a structure
+ * that holds a ring system in perspective, which is never turned, refused, saying why.
  *
  * Laid out elsewhere, each for its reason: a part between fixed neighbours (`partCleaned`) moves only that part; a conversation's
  * rewrite of some atoms (conversation/rewriteDraft) is ruled to move no atom it keeps; a record read from a file without coordinates
@@ -479,6 +510,10 @@ export async function drawnAfresh(part: Model, from: From, options: CleanUpOptio
   //  the drawing placed, finds it wedged there)
   const keep = new Set([...keptDrawn(m, from.expanded ?? new Set())].map((id) => index.get(id)!));
   for (const i of givenAtoms(from.given)) keep.add(i);
+  // (and the bond named to lie level or upright, drawn: no label hides its two atoms)
+  const named = typeof options.wayRound === "object" ? m.bonds.find((b) => b.id === (options.wayRound as BondLies).bond) : undefined;
+  if (named) for (const id of [named.a, named.b]) keep.add(index.get(id)!);
+  const turned = (done: Cleaned): Cleaned => wayRoundOf(m, done, options.wayRound === "asItLies" || named ? options.wayRound : "standard");
   // (the atoms of the labels on the drawing, drawn out: of two groups alike, the one written already written again)
   const written = new Set(page.out.flatMap((l) => [...l.ids].map((id) => index.get(id)!)));
   const trials = labelTrials(graph, keep, options.labels, written);
@@ -506,21 +541,21 @@ export async function drawnAfresh(part: Model, from: From, options: CleanUpOptio
   const taken = (out: readonly LabelOut[]): LabelDrawnOut[] => out.map((l) => ({ at: l.atom.id, from: l.from }));
   if (options.labels !== "drawnOut" || best!.part === m) {
     const same = writtenBack(best!.labels, asWas);
-    return {
+    return turned({
       labels: best!.labels.filter((l) => !same.has(l.at)),
       drawnOut: taken(page.out.filter((l) => !same.has(l.atom.id))),
       part: best!.part,
       change,
-    };
+    });
   }
   // (placed: each group drawn out where its label stands - or, where one cannot be, the structure laid out with every group drawn out)
   const out = await drawnOut(m, best!, change, style);
   // (never a group drawn out onto another atom or a bond, as no layout is taken that puts one there - engineLayout `relayoutFrom` - nor
   //  across a bond)
-  if (out && !overlapsMade(m, out).length && !drawnAcross(m, out, best!.labels)) return { labels: [], drawnOut: taken(page.out), part: m, change: out };
+  if (out && !overlapsMade(m, out).length && !drawnAcross(m, out, best!.labels)) return turned({ labels: [], drawnOut: taken(page.out), part: m, change: out });
   const whole = bare ?? (await trialLaid(m, [], read, flat));
   await breath();
-  return { labels: [], drawnOut: taken(page.out), part: m, change: takenOn(whole, style, flat, placed) };
+  return turned({ labels: [], drawnOut: taken(page.out), part: m, change: takenOn(whole, style, flat, placed) });
 }
 
 /**
@@ -555,6 +590,18 @@ function writtenBack(labels: readonly WrittenAsLabel[], out: readonly LabelOut[]
     if (w && w.label === l.atom.el && w.atoms.length === l.ids.size && w.atoms.every((id) => l.ids.has(id))) same.add(l.atom.id);
   }
   return same;
+}
+
+/**
+ * `done`, a structure laid out afresh from `m` the standard way round, the way round `wayRound` asks (chem/wayRound): turned as a whole
+ * about its middle, nothing else of it changed - each label reading as after a turn by hand; as it is, where no turn is asked or none
+ * is needed. Throws, saying why, where it holds a ring system in perspective, which is never turned.
+ */
+function wayRoundOf(m: Model, done: Cleaned, wayRound: CleanUpOptions["wayRound"]): Cleaned {
+  if (wayRound === "standard") return done;
+  if (heldInDepth(done.part, done.change)) throw new Error(NOT_TURNED);
+  const angle = turnAsked(m, done.part, done.change, wayRound);
+  return angle === 0 ? done : { ...done, change: relayoutTurned(done.part, done.change, angle) };
 }
 
 /** The structure a door's call lays out (`drawnAfresh`), as it is then: its labels written. */
@@ -1008,6 +1055,10 @@ export async function cleanUp(
   }
   const wholes = parts.filter((part) => !chosen.has(part));
   const partly = [...chosen];
+  // (the bond named to lie level or upright, where one is: of a structure cleaned up, or nothing is moved)
+  const bondNamed = typeof options.wayRound === "object" ? options.wayRound : null;
+  const ofBond = (part: Model) => (bondNamed && part.bonds.some((b) => b.id === bondNamed.bond) ? bondNamed : null);
+  if (bondNamed && !parts.some(ofBond)) throw new Error(BOND_NOT_CLEANED);
   // (the ids of what is drawn out of labels, from the page's first free one: each structure's its own)
   const ids = { next: store.getState().nextId };
   // (each on its own: one that cannot be laid out, refused, named with the rest below)
@@ -1016,7 +1067,8 @@ export async function cleanUp(
     //  (a centre whose wedges say nothing laid out with none, marked; a drawing kept as it came laid out from what it was given, as it was
     //  placed: chem/givenKept)
     Promise.allSettled(wholes.map((part) => drawnAfresh(part, { kind: "drawn", expanded, ids, unwedged: true, ...keptAsGiven(part) }, options, style))),
-    Promise.allSettled(partly.map(([part, ids]) => partCleaned(model, part, ids, style))),
+    // (a part, with a bond of its structure named to lie level or upright: the structure turned so as one, and the part cleaned - `partTurned`)
+    Promise.allSettled(partly.map(([part, atoms]) => (ofBond(part) ? partTurned(model, part, atoms, ofBond(part)!, style) : partCleaned(model, part, atoms, style)))),
   ]);
   const cleaned = settled.flatMap((r) => (r.status === "fulfilled" ? [r.value] : []));
   const why = (e: unknown) => (e instanceof Error ? e.message : String(e));

@@ -187,20 +187,21 @@ describe("every group written by its name, alkyls drawn", () => {
     expect(named(TAXOL, true)).toEqual(["NHBz", "OAc", "OAc", "OBz", "Ph"]);
   });
 
-  it("draws an alkyl on a carbon - toluene's methyl, tert-butylbenzene's tert-butyl, butylbenzene's butyl - and writes one on another atom: OMe, NMe2, OEt", () => {
+  it("draws an alkyl, a vinyl or an allyl on a carbon - toluene's methyl, tert-butylbenzene's tert-butyl, butylbenzene's butyl, vinylcyclohexane's vinyl - and writes one on another atom: OMe, NMe2, OEt", () => {
     // (Written by name first, then the alkyls drawn)
     expect(both("Cc1ccccc1")).toEqual([["Me"], []]);
     expect(both("CC(C)(C)c1ccccc1")).toEqual([["Me", "Me", "Ph"], []]);
     expect(both("CCCCc1ccccc1")).toEqual([["Bn", "Me"], []]);
     expect(both("CN(C)c1ccccc1")).toEqual([["Me", "Ph"], ["NMe2"]]);
     expect(both("CCOC(=O)c1ccccc1")).toEqual([["OBz"], ["OEt"]]);
-    // (an alkyl is carbons alone, by single bonds, in no ring: a methoxymethyl, a vinyl and a cyclohexyl on a carbon are written)
+    // (a chain of carbons alone, in no ring, by single bonds or not: a vinyl and an allyl drawn too; a methoxymethyl written)
+    expect(both("C=CC1CCCCC1")).toEqual([["Cy"], []]);
+    expect(both("C=CCc1ccccc1")).toEqual([["Bn"], []]);
+    expect(named("C=Cc1ccccc1", true)).toEqual([]);
     expect(named("COCC1CCC(CC1)c1ccccc1", true)).toEqual(["MOM", "Ph"]);
-    expect(named("C=CC1CCCCC1", true)).toEqual(["Vin"]);
-    expect(named("OC(C1CCCCC1)c1ccccc1", true)).toEqual(["Cy", "Ph"]);
   });
 
-  it("draws the ring a structure is built on: anisole's OMe, trifluorotoluene's CF3 and methyl benzoate's OMe written, the phenyl drawn", () => {
+  it("draws the ring a structure is built on - one in no group that has a name: anisole's OMe, trifluorotoluene's CF3 and methyl benzoate's OMe written, the phenyl drawn", () => {
     expect(both("COc1ccccc1")).toEqual([["Ph"], ["OMe"]]);
     expect(both("FC(F)(F)c1ccccc1")).toEqual([["Ph"], ["CF3"]]);
     expect(both("COC(=O)c1ccccc1")).toEqual([["Bz"], ["OMe"]]);
@@ -208,6 +209,17 @@ describe("every group written by its name, alkyls drawn", () => {
     expect(named("CCOS(=O)(=O)c1ccc(C)cc1", true)).toEqual(["OTs"]);
     expect(named("OC(=O)CNC(=O)OCc1ccccc1", true)).toEqual(["NHCbz"]);
     expect(named("CCO[Si](C)(C)C(C)(C)C", true)).toEqual(["OTBS"]);
+  });
+
+  it("writes a cyclohexyl as a phenyl: only where the structure is built on a ring besides - 4-cyclohexylpiperidine's and 4-cyclohexylphenol's Cy; cyclohexylbenzene drawn", () => {
+    // (each ring a group of the other's: the structure built on neither, both drawn - as with two phenyls, or a cyclohexyl and a phenyl on one carbon)
+    expect(both("C1CCC(CC1)c1ccccc1")).toEqual([["Ph"], []]);
+    expect(both("c1ccccc1-c1ccccc1")).toEqual([["Ph"], []]);
+    expect(named("OC(C1CCCCC1)c1ccccc1", true)).toEqual([]);
+    expect(both("COc1ccc(cc1)-c1ccccc1")).toEqual([["PMP"], ["OMe"]]);
+    // (built on a piperidine, a phenol: the cyclohexyl on a carbon of it written)
+    expect(both("C1CC(CCN1)C1CCCCC1")).toEqual([["Cy"], ["Cy"]]);
+    expect(named("Oc1ccc(cc1)C1CCCCC1", true)).toEqual(["Cy"]);
   });
 });
 
