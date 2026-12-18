@@ -34,11 +34,26 @@ const saxitoxin = (molecule: string): Statement => ({
   },
 });
 
+/**
+ * Artemisinin, C[C@@H]1CC[C@H]2[C@H](C(=O)O[C@H]3[C@@]24...: 17 16 its peroxide's O-1 and O-2, 1 2 3 4 10 11 its cyclohexane, 6 the
+ * lactone's carbonyl carbon C-10. Dihydroartemisinin the same atoms, 6 its lactol carbon.
+ */
+const artemisinin = (molecule: string): Statement => ({
+  molecule,
+  says: "the peroxide at the left, the cyclohexane to its right, C-10 of the lactone below both",
+  holds: (s) => {
+    const [peroxide, six] = [s.mid([17, 16]), s.mid([1, 2, 3, 4, 10, 11])];
+    return s.right(six, peroxide) && s.above(peroxide, 6) && s.above(six, 6);
+  },
+});
+
 const statements: Statement[] = [
   ingenane("Ingenol"),
   ingenane("Ingenol 3-angelate"),
   saxitoxin("Saxitoxin"),
   saxitoxin("Decarbamoylsaxitoxin"),
+  artemisinin("Artemisinin"),
+  artemisinin("Dihydroartemisinin"),
 ];
 
 describe("bridged and compact polycycles as their parent skeletons lie, on main's drawing", () => {

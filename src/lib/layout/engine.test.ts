@@ -711,9 +711,11 @@ describe("layout2D", () => {
   }, 30_000);
 
   it("draws a ring system from the face its angular groups are on, whichever hand it is", () => {
-    // artemisinin: its angular methyl (18) on the ketal carbon (14) in
-    // front of the page, on a wedge, as a steroid's are
-    const els = "CCCCCCCOOCCCCCCOOOCC";
+    // artemisinin with a C for its O-1 (17): its angular methyl (18) on the
+    // ketal carbon (14) in front of the page, on a wedge, as a steroid's
+    // are (artemisinin itself lies as its parent skeleton's line has it,
+    // face and all: chem/perception/skeletonParents)
+    const els = "CCCCCCCOOCCCCCCOOCCC";
     const bonds: [number, number, number?][] = [
       [0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [6, 7, 2], [6, 8], [8, 9], [9, 10], [10, 11], [11, 12],
       [12, 13], [13, 14], [14, 15], [14, 16], [16, 17], [14, 18], [5, 19], [11, 1], [10, 4], [15, 9], [17, 10],

@@ -69,10 +69,13 @@ const entry = (name: string, atoms: string, bonds: string, left: string, right: 
  *   side, C-5 to C-7, below the line between them.
  * - saxitoxin: the six-ring at the left, the five-ring with the guanidine C-8 level to its right, the pyrrolidine's C-10 to C-12 below:
  *   C-6, and the carbamate arm on it, at the top.
+ * - artemisinin (and dihydroartemisinin, its ethers and esters): the peroxide with C-3 and O-13 at the left, the cyclohexane level to
+ *   its right, the lactone's C-9 to O-11 below.
  */
 export const SKELETON_PARENTS: readonly SkeletonParent[] = [
   entry("ingenane", "1 2 3 4 5 6 7 8 9 10 11 12 13 14 15", "1-2 2-3 3-4 4-10 10-1 4-5 5-6 6-7 7-8 8-9 9-10 10-11 11-12 12-13 13-14 14-8 13-15 14-15", "1 2 3 4 10", "13 14 15", 35, "5 6 7"),
   entry("saxitoxin", "N1 2 N3 4 5 6 N7 8 N9 10 11 12", "1-2 2-3 3-4 4-5 5-6 6-1 5-7 7-8 8-9 9-4 3-10 10-11 11-12 12-4", "1 2 3 4 5 6", "4 5 7 8 9", 0, "10 11 12"),
+  entry("artemisinin", "O1 O2 3 4 5 5a 6 7 8 8a 9 10 O11 12 12a O13", "1-2 2-3 3-4 4-5 5-5a 5a-6 6-7 7-8 8-8a 8a-9 9-10 10-11 11-12 12-12a 12a-1 5a-12a 8a-12a 3-13 13-12", "1 2 3 13", "5a 6 7 8 8a 12a", 0, "9 10 11"),
 ];
 
 /** An entry's bonds as lists by index into its atoms, and the order the search places its atoms in: each after one it is bonded to. */

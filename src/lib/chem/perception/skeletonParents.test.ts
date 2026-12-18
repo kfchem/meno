@@ -49,6 +49,17 @@ const KNOWN: Known[] = [
     lies: { left: [4, 3, 2, 7, 6, 5], right: [7, 6, 13, 12, 11], rise: 0, below: [1, 0, 8] },
     across: [3, 8],
   },
+  // artemisinin: C0 on C-6, C1 C-6, C2 C-7, C3 C-8, C4 C-8a, C5 C-9 (C19), C6 C-10 (O7), O8 O-11, C9 C-12, C10 C-12a, C11 C-5a, C12 C-5,
+  // C13 C-4, C14 C-3 (C18), O15 O-13, O16 O-2, O17 O-1; dihydroartemisinin the same, C6 a lactol's carbon. Across: C-4 to C-6.
+  {
+    parent: "artemisinin",
+    smiles: "C[C@@H]1CC[C@H]2[C@H](C(=O)O[C@H]3[C@@]24[C@H]1CC[C@](O3)(OO4)C)C",
+    derivative: "C[C@@H]1CC[C@H]2[C@H](C(O)O[C@H]3[C@@]24[C@H]1CC[C@](O3)(OO4)C)C",
+    change: "its lactone a lactol",
+    at: { 1: 17, 2: 16, 3: 14, 4: 13, 5: 12, "5a": 11, 6: 1, 7: 2, 8: 3, "8a": 4, 9: 5, 10: 6, 11: 8, 12: 9, "12a": 10, 13: 15 },
+    lies: { left: [17, 16, 14, 15], right: [11, 1, 2, 3, 4, 10], rise: 0, below: [5, 6, 8] },
+    across: [13, 1],
+  },
 ];
 
 describe("the parent skeletons of a structure", () => {
