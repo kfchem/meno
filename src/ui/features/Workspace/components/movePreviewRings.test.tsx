@@ -114,7 +114,7 @@ async function page() {
     const lineMat = lines!.material as THREE.MeshBasicMaterial;
     return { shown: !!m?.visible, at, opacity: mat.opacity, colour: mat.color.getHex(), line: lineMat.opacity, lineColour: lineMat.color.getHex() };
   };
-  return { st, a, b, c, frames, rings };
+  return { st, a, b, c, frames, rings, three };
 }
 
 describe("the rings of a drag", () => {
@@ -183,6 +183,29 @@ describe("the rings of a drag", () => {
       [Number(L.toFixed(4)), 0.5],
       [Number((2 * L).toFixed(4)), 0],
     ]);
+  });
+
+  it("blend with their lines once: every shape of the preview writes and tests one stencil, so an overlap is no darker", async () => {
+    const w = await page();
+    await act(async () => {
+      w.st().beginMoveDrag(w.b, { x: L, y: 0 });
+      w.st().updateMovePointer(L, 0.5);
+    });
+    await w.frames(10);
+    const mats: THREE.MeshBasicMaterial[] = [];
+    w.three.scene.traverse((o) => {
+      const m = (o as THREE.Mesh).material as THREE.MeshBasicMaterial | undefined;
+      if (m?.isMeshBasicMaterial) mats.push(m);
+    });
+    // the lines, the dots at their ends, and the dot at the pointer and its outline
+    expect(mats).toHaveLength(4);
+    for (const m of mats) {
+      expect(m.stencilWrite).toBe(true);
+      expect(m.stencilFunc).toBe(THREE.NotEqualStencilFunc);
+      expect(m.stencilZPass).toBe(THREE.ReplaceStencilOp);
+      expect(m.stencilRef).toBe(mats[0].stencilRef);
+      expect(m.transparent).toBe(true);
+    }
   });
 
   it("go out from where they were once the drag ends, and are then gone", async () => {

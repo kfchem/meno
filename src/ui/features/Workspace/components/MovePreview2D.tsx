@@ -13,6 +13,7 @@ import { bondLengthFrom } from "../utils/magnified";
 import { FREE_BLEND_S, MOVE_SPRING, SNAP_SPRING, easeOutCubic, springAngle, springPoint } from "../utils/angleSpring";
 import { TAU, follow } from "../../../theme/motion";
 import { DRAG_DOT_RADIUS_RATIO, dragDotPoints, type DotPoint } from "../utils/dragDots";
+import { BLEND_ONCE } from "./blendOnce";
 import { easeOutBack, easeOutCubic as ringOpacity, ringStep } from "./ringTiming";
 
 // Preview for moving an atom without mutating coordinates during drag.
@@ -24,7 +25,9 @@ import { easeOutBack, easeOutCubic as ringOpacity, ringStep } from "./ringTiming
 //   neighbours to the pointer, a dot at the pointer, and a small dot at each
 //   end of those lines (`dragDotPoints`) in the lines' own colour and
 //   strength, coming in as the drag begins and going out as it ends, as the
-//   ring behind an atom does (components/ringTiming).
+//   ring behind an atom does (components/ringTiming). The lines and dots
+//   blend into each pixel once (components/blendOnce), so the whole preview
+//   is one even blue where its shapes overlap.
 // - A bond dragged by itself (`moveDrag.bond`): the shift its two atoms go
 //   by springs to where it snaps (utils/moveSnap `bondMoveSnap`) and eases
 //   onto the pointer's way where it goes freely; published as where its first
@@ -453,6 +456,7 @@ export default function MovePreview2D() {
           depthWrite={false}
           depthTest={true}
           toneMapped={false}
+          {...BLEND_ONCE}
         />
       </instancedMesh>
       <instancedMesh
@@ -464,7 +468,7 @@ export default function MovePreview2D() {
         visible={false}
       >
         <circleGeometry args={[1, 64]} />
-        <meshBasicMaterial color={COLORS.highlight} transparent opacity={0} depthWrite={false} depthTest={true} toneMapped={false} />
+        <meshBasicMaterial color={COLORS.highlight} transparent opacity={0} depthWrite={false} depthTest={true} toneMapped={false} {...BLEND_ONCE} />
       </instancedMesh>
       <mesh ref={cursorDot} frustumCulled={false} visible={false}>
         <circleGeometry args={[1, 32]} />
@@ -475,6 +479,7 @@ export default function MovePreview2D() {
           depthWrite={false}
           depthTest={true}
           toneMapped={false}
+          {...BLEND_ONCE}
         />
       </mesh>
       {/* outline disabled: we match highlight color/opacity and draw behind bonds */}
@@ -487,6 +492,7 @@ export default function MovePreview2D() {
           depthWrite={false}
           depthTest={true}
           toneMapped={false}
+          {...BLEND_ONCE}
         />
       </mesh>
     </group>
