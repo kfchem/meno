@@ -4,6 +4,7 @@ import { orderOf, perceive } from "./perceive";
 import { fromSmiles } from "./testdata/fromSmiles";
 import { measured } from "../../testing/timeouts";
 import { misreadCentres } from "./readBack";
+import { drawsAlikeInAnyOrder } from "./testdata/inAnyOrder";
 import { crossingsSeen, SEEN_LONGEST, SEEN_SHORTEST, seenDrawings, systemCrossings } from "./cageSeen";
 import { bondsWithin, keepsConfigurations, solidOf } from "./cage";
 import { bareFaults, seenFormsView } from "./cageForms";
@@ -169,3 +170,12 @@ describe("a solid seen from a side, its bonds on the chair's lines", () => {
     expect(bareFaults(mol, sys.atoms, view({ x: -2, y: 0.1 }))).toBe(true);
   });
 });
+
+drawsAlikeInAnyOrder(
+  "systems drawn as their solid is seen",
+  [
+    { name: "three benzene rings round a cage", smiles: PADDLE },
+    { name: "a three-ring across a cage", smiles: THREE_ON_CAGE },
+  ],
+  1000,
+);
