@@ -2,6 +2,7 @@
  * Clean up with options, *Hydrogens* (docs/LAYOUT-2D.md, *Fewer H's, or none*): under None an H is drawn only where nothing else states
  * its centre, and each such H is marked so - said once by the structure's one mark at its top right, no ring on the H - while it and its
  * bond are as they were left; a later Clean-up that draws it as its own rules ask takes the mark off. Under Fewer nothing is marked.
+ * An H an arrow points to stays drawn under both, the same atom, and is never marked.
  * One Undo. Known answers, measured.
  */
 import { readFileSync } from "node:fs";
@@ -10,6 +11,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it, vi } from "vitest";
 import { CLEAN_UP_DEFAULTS } from "../../../../lib/chem/cleanUpOptions";
 import { compared } from "../../../../lib/chem/perception/stereo/compare";
+import type { Relation } from "../../../../lib/chem/relation";
 import { styleOf } from "../../../../lib/chem/style";
 import { createWorkspaceDocument } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";
@@ -35,10 +37,10 @@ const smilesOf = (name: string) => bench.find((m) => m.name === name)!.smiles!;
 const style = styleOf(createWorkspaceDocument().getState().style);
 const placed = async (smiles: string) => withoutStereoOpen(await structureFromSmiles(smiles, style)) as Model;
 
-/** A canvas holding `m`, as a workspace tab is put together. */
-function canvas(m: Model) {
+/** A canvas holding `m` and the relations `relations`, as a workspace tab is put together. */
+function canvas(m: Model, relations: Relation[] = []) {
   const doc = createWorkspaceDocument();
-  doc.reset({ ...doc.getState(), model: m, nextId: nextFree(m) + 10 });
+  doc.reset({ ...doc.getState(), model: m, nextId: nextFree(m) + 10, relations, nextRelationId: relations.length + 1 });
   const store = createEditorStore(doc);
   connectStoreToDocument(store, doc);
   return { doc, store };
@@ -101,6 +103,26 @@ describe("Hydrogens None: an H kept where nothing else states its centre, said b
     expect(centreHs(after)).toHaveLength(4);
     expect(kept(after)).toEqual([]);
     expect(layoutNotesOf(after)).toEqual([]);
+  });
+
+  it("an H an arrow points to stays under Fewer and None, the same atom, and is not marked: testosterone's ring-fusion H's", async () => {
+    const before = await placed(smilesOf("Testosterone"));
+    const o = before.atoms.find((a) => a.el === "O")!.id;
+    // (measured: as placed, its three ring-fusion H's drawn - an arrow between atoms from the first of them to an O)
+    const hs = centreHs(before);
+    expect(hs).toHaveLength(3);
+    const arrow: Relation = { id: 1, kind: "link", ends: [{ atom: hs[0] }, { atom: o }] };
+    for (const hydrogens of ["fewer", "none"] as const) {
+      const { doc, store } = canvas(before, [arrow]);
+      await cleanUp(store, null, { ...CLEAN_UP_DEFAULTS, hydrogens });
+      const after = doc.getState().model;
+      // (Fewer: all three, as each is at a ring atom whose every bond is in a ring; None: only the one the arrow points to)
+      expect(centreHs(after), hydrogens).toEqual(hydrogens === "fewer" ? hs : [hs[0]]);
+      expect(kept(after), hydrogens).toEqual([]);
+      expect(layoutNotesOf(after), hydrogens).toEqual([]);
+      expect(doc.getState().relations, hydrogens).toEqual([arrow]);
+      expect(compared(stereoOf(before), stereoOf(after)), hydrogens).toEqual([]);
+    }
   });
 
   it("testosterone under None: no H kept, so no mark", async () => {
