@@ -2135,6 +2135,8 @@ type SystemLayout = {
   other?: Omit<CageView, "other">;
   /** A cage's views to choose among by what hangs from it, the best first. */
   views?: CageView[];
+  /** The system is drawn as a cage (`drawnAsCage`): its own drawing, with nothing else looked for. */
+  asCage?: true;
   /** Drawn flat with a fault, where a solid would do as well: to be tried as that. */
   solidToo?: boolean;
   /** A cage with rings fused to it, not drawn as one whole solid where it could be: to be tried as that. */
@@ -2162,10 +2164,10 @@ function layoutSystem(mol: Molecule, i: number, asSolid = false, asWhole = false
   const sys = mol.systems[i];
   // (only where the system's first drawing is from its solid, no flat drawing kept: a flat drawing stays, and so does what is tried
   // in its place - nothing is looked for there. What costs least to ask is asked first)
-  if (!byForms.on || asSolid || asWhole || usual.rule || !(usual.solid || usual.solidAtoms)) return usual;
+  if (!byForms.on || asSolid || asWhole || usual.rule || usual.asCage || !(usual.solid || usual.solidAtoms)) return usual;
   const now = systemCrossings(mol, sys, usual.pos);
   if (now === 0) return usual;
-  if (drawnAsCage(mol, sys) || !solidSized(mol.el, sys.atoms, sys.rings.map((r) => mol.rings[r]), WHOLE_SOLID_MOST_ATOMS)) return usual;
+  if (!solidSized(mol.el, sys.atoms, sys.rings.map((r) => mol.rings[r]), WHOLE_SOLID_MOST_ATOMS)) return usual;
   const seen = seenFormsView(mol, sys, now);
   return seen ? { ...seen, solid: true } : usual;
 }
@@ -2179,7 +2181,7 @@ function usualSystem(mol: Molecule, i: number, asSolid = false, asWhole = false)
     const cage = projectCage(mol, sys);
     // (and the next best of its textbook views, to try with what hangs from it)
     const views = [cage, ...[1, 2].flatMap((rank) => projectCage(mol, sys, rank) ?? [])];
-    return { ...cage, solid: true, views };
+    return { ...cage, solid: true, views, asCage: true };
   }
   // a closed surface too large for a cage - C60 - seen through one face (schlegel.ts)
   const faces = schlegelFaces(mol, sys);
