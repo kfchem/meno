@@ -24,7 +24,10 @@ import { middleOf, nearestWay } from "./wayRound";
 const OWN: CleanUpOptions = { ...CLEAN_UP_DEFAULTS, reaction: "own" };
 const ALIKE: CleanUpOptions = { ...CLEAN_UP_DEFAULTS, reaction: "alike" };
 
-// anisole brominated at its 4-position: the product comes out turned a half turn against it
+// 1-methylnaphthalene brominated at its 4-position: the product comes out turned a half turn against it
+const HALF_TURN = ["Cc1cccc2ccccc12", "Cc1ccc(c2ccccc12)Br"];
+// anisole brominated at its 4-position: the product, a lone ring with groups on two opposite atoms, stands upright on that line on its
+// own (docs/LAYOUT-2D.md), so it comes out turned over and turned 60 degrees against the starting material, which lies as any ring does
 const BROMINATION = ["COc1ccccc1", "COc1ccc(cc1)Br"];
 // a 2-methylcyclohexanol with two wedged centres, acetylated: the product comes out turned over and turned 120 degrees against it
 const ACETYLATION = ["C[C@H]1CCCC[C@@H]1O", "C[C@H]1CCCC[C@@H]1OC(C)=O"];
@@ -83,19 +86,31 @@ const r3 = (x: number) => Math.round(x * 1000) / 1000;
 
 describe("Alike across the arrow: the product set the way round of the starting material", () => {
   it("a product that comes out turned a half turn is turned back to lie as the starting material lies, where it stands, the same compound", async () => {
-    const { model, arrows, ids } = schemeOf(BROMINATION, [8]);
+    const { model, arrows, ids } = schemeOf(HALF_TURN, [11]);
     const own = await cleaned(model, arrows, OWN);
     const alike = await cleaned(model, arrows, ALIKE);
     expect([own.said, alike.said]).toEqual([null, null]);
-    expect(wayOf(own.model, ids[1], ids[0], 8)).toBe("180");
-    expect(r3(offAlike(own.model, ids[1], ids[0], 8))).toBe(4.161);
-    expect(wayOf(alike.model, ids[1], ids[0], 8)).toBe("0");
-    expect(r3(offAlike(alike.model, ids[1], ids[0], 8))).toBe(0);
+    expect(wayOf(own.model, ids[1], ids[0], 11)).toBe("180");
+    expect(r3(offAlike(own.model, ids[1], ids[0], 11))).toBe(3.963);
+    expect(wayOf(alike.model, ids[1], ids[0], 11)).toBe("0");
+    expect(r3(offAlike(alike.model, ids[1], ids[0], 11))).toBe(0);
     // (the starting material as on its own; the product where it stood, about its middle; the arrow where it was; the compound the same)
     expect(pieceOf(alike.model, 1)).toEqual(pieceOf(own.model, 1));
     const [m0, m1] = [middleOfPiece(own.model, 101), middleOfPiece(alike.model, 101)];
     expect(Math.hypot(m1.x - m0.x, m1.y - m0.y)).toBeLessThan(1e-9);
     expect(alike.arrows).toEqual(arrows);
+    expect(identityOf(alike.model, 101)).toBe(identityOf(own.model, 101));
+  });
+
+  it("a product that stands upright on its own, a lone ring on its two opposite groups, is laid as the starting material lies all the same, the same compound", async () => {
+    const { model, arrows, ids } = schemeOf(BROMINATION, [8]);
+    const own = await cleaned(model, arrows, OWN);
+    const alike = await cleaned(model, arrows, ALIKE);
+    expect([own.said, alike.said]).toEqual([null, null]);
+    expect(wayOf(own.model, ids[1], ids[0], 8)).toBe("60 over");
+    expect(r3(offAlike(own.model, ids[1], ids[0], 8))).toBe(3.25);
+    expect(wayOf(alike.model, ids[1], ids[0], 8)).toBe("0");
+    expect(r3(offAlike(alike.model, ids[1], ids[0], 8))).toBe(0);
     expect(identityOf(alike.model, 101)).toBe(identityOf(own.model, 101));
   });
 
