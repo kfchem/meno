@@ -213,8 +213,8 @@ they hang from.
   its shapes leave thirteen angles off 120. An even macrolide keeps the
   shapes alone (erythromycin's form: *A structure from a plugin*), and so
   does one with a ring fused or bridged on it (brefeldin A's cyclopentane,
-  tacrolimus's and sirolimus's pyrans), the shapes there already turning
-  as that ring wants. A ring of up to fifteen, seven bonds a
+  tacrolimus's pyran), where the shapes turn as that ring wants (*A small
+  ring on a macrocycle's path*, below). A ring of up to fifteen, seven bonds a
   side at most, is as tall as it is wide whatever its shape, and lies as
   that puts it. One that runs through a block of rings fused to each
   other - rifampicin's ansa chain through its naphthofuranone - starts
@@ -224,6 +224,42 @@ they hang from.
   so when the chain is eased to close - and round the side that shuts in
   the smaller of the groups on the block (its OHs, not its hydrazone and
   piperazine).
+- **A small ring on a macrocycle's path**: a macrocycle of twelve or more
+  that runs through a ring of eight or fewer - a tetrahydropyran across
+  three of its atoms, C-O-C - or has one fused on a side keeps that ring
+  regular and convex by the corners it turns there (`ringClasses.ts`
+  `cornersHeld`). The middle atom of the three points into the
+  macrocycle, so that the ring stands outside it in the room that corner
+  leaves, and the two either side point out, the ring's next bonds clear
+  of the macrocycle's; both atoms of a side a ring of five or more is
+  fused on point out (a ring of three or four fits in the room a corner
+  pointing in leaves, and holds none: natamycin's epoxide).
+  Turned the other way at the middle atom, the ring is bent in there - its
+  O drawn inside its own ring, an angle of 240 degrees - or squeezed
+  inside the macrocycle. Where a way of fitting the macrocycle's shapes
+  turns such a corner the other way, only the ways that turn them all as
+  held are kept (`ringSystem.ts` `macrocycleVariants`); and where each of
+  those turns its lactone's C=O into the ring, or none is left, outlines
+  found for its own atoms with those corners held join them
+  (`heldOutlines`), its groups pointing out where they can as an odd
+  macrolide's do: on the lattice where a ring of its size holds them all,
+  an odd one closed off it as an odd macrolide's is, and an even one the
+  lattice cannot hold so found two atoms longer on it and closed at both
+  gaps by bending four of its atoms (`outline.ts` `outlinesOpenedTwice`).
+  An atom whose corner is held never bends, so the small ring keeps its
+  polygon and the macrocycle takes the difference at its bare atoms, as
+  angles off the lattice there: a ring's shape comes before the
+  macrocycle's lattice and its bond lengths. A macrocycle drawn as a chain from a block of
+  rings it shares three atoms with holds the same corners as the chain
+  is searched, a way that turns one the other way costing as much as a
+  double bond's cis or trans broken (`placeChainRun`). Sirolimus's pyran,
+  bryostatin 1's and halichondrin B's tetrahydrofuran were drawn bent in
+  so, and the pyran fused on halichondrin B's side crushed; tacrolimus's
+  ways already turn its pyran's corners so and are kept as they were. A
+  ring of nine to eleven sharing three atoms with a smaller ring is a
+  bridged pair of rings, drawn as one (below), and holds none. A ring of
+  five or six left out of shape all the same is counted as a fault
+  (*LAYOUT-2D-TUNING.md*, *The measure*).
 - **A macrocycle by its class**: a macrocycle is read as a cyclic peptide
   or depsipeptide (three residues or more with their alpha and carbonyl
   carbons on it: gramicidin S, valinomycin, enniatin B), a crown, a
