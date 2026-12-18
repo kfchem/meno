@@ -110,6 +110,17 @@ describe("an H kept drawn at a centre", () => {
     expect(standing(input, out, 6).length).toBeCloseTo(1, 6);
   });
 
+  it("a ring's centre whose mark goes on its chain: the wedge chosen as it reads with the H drawn beside it", () => {
+    // (atom 4 the centre, 8 its chain's first atom: the mark goes there, the H drawn plain - measured: a mark chosen as though the
+    //  H were not drawn reads, with it drawn, as the other configuration)
+    const input = smilesInput("C[C@@H]1CC[C@H]([C@@H](C1)O)C(C)C");
+    const out = layout2D(flagged(input, 4));
+    expect(out.hydrogens.map((h) => h.on)).toContain(4);
+    expect(standing(input, out, 4).wedged).toBe(false);
+    expect(out.wedges.filter((w) => w.from === 4).map((w) => w.to)).toEqual([8]);
+    expect(misreadCentres(flagged(input, 4), out)).toEqual([]);
+  });
+
   it("an atom that is no centre, or a centre with no H: the flag draws nothing", () => {
     const input = smilesInput("CC[C@](C)(O)CC");
     const before = layout2D(input);
