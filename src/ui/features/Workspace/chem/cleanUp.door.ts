@@ -137,14 +137,14 @@ const unturned: Record<string, string[]> = {};
 /** The labels of a drawing - groups written by name - by id, each with its words. */
 const labelsOf = (m: Model) => m.atoms.filter((a) => a.el !== "*" && !elementOf(a.el)).map((a) => `${a.id} ${a.el}`).sort();
 
-/** The labels of a drawing that stand for an alkyl - carbons alone, by single bonds, in no ring - written on a carbon, by id. */
+/** The labels of a drawing that stand for a chain of carbons alone, in no ring - an alkyl, a vinyl, an allyl - written on a carbon, by id. */
 function alkylsOnCarbon(m: Model): string[] {
   const el = new Map(m.atoms.map((a) => [a.id, a.el]));
   const alkyl = (label: string) => {
     const s = abbreviationStructure(label);
     const heavy = new Set(s?.atoms.flatMap((a, i) => (a.el === "H" || a.el === "*" ? [] : [i])) ?? []);
     const bonds = s?.bonds.filter((b) => heavy.has(b.a1) && heavy.has(b.a2)) ?? [];
-    return heavy.size > 0 && [...heavy].every((i) => s!.atoms[i].el === "C") && bonds.every((b) => (b.order ?? 1) === 1) && bonds.length === heavy.size - 1;
+    return heavy.size > 0 && [...heavy].every((i) => s!.atoms[i].el === "C") && bonds.length === heavy.size - 1;
   };
   const onCarbon = (id: number) => m.bonds.some((b) => (b.a === id && el.get(b.b) === "C") || (b.b === id && el.get(b.a) === "C"));
   return m.atoms.filter((a) => !elementOf(a.el) && a.el !== "*" && alkyl(a.el) && onCarbon(a.id)).map((a) => `${a.id} ${a.el}`);
