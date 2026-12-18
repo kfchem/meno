@@ -473,10 +473,13 @@ export function placeStereo(
     }
     // An implicit H drawn and wedged: where the core says it must be - at a ring atom with nothing out of the rings to carry the
     // wedge - first of all; elsewhere before a bond between two centres - the main chain kept plain, the H showing the stereo - or
-    // one that would make a run of wedges.
-    const hFirst = hasH && marks.hydrogen === "must" && marks.bonds.length > 0 && marks.bonds.every((b) => b.ring);
+    // one that would make a run of wedges. Fewer H's asked (`LayoutInput.stereoHydrogens`): where it must be, as ever; elsewhere only
+    // after every bond out of the rings or on the chain, before a ring bond. None asked: after every bond, a ring bond too - drawn
+    // only where nothing else states the centre (docs/LAYOUT-2D.md, *Fewer H's, or none*).
+    const level = mol.input.stereoHydrogens;
+    const hFirst = level !== "none" && hasH && marks.hydrogen === "must" && marks.bonds.length > 0 && marks.bonds.every((b) => b.ring);
     if (hFirst) choices.push({ to: -1, rank: -10 });
-    else if (hasH) choices.push({ to: -1, rank: 5 + (wideEnds.has(c) ? 10 : 0) });
+    else if (hasH) choices.push({ to: -1, rank: (level === "none" ? H_WHERE_NOTHING_ELSE : level === "fewer" ? H_AFTER_THE_CHAIN : 5) + (wideEnds.has(c) ? 10 : 0) });
     // (of bonds as wanted, the one the drawing puts nearest the bisector of the others - the wedge then between its plain
     //  neighbours, ST-1.2.1 - and of those alike there, the structure's own order: never the order the atoms came in)
     const offBisector = (n: number) => {
@@ -871,6 +874,16 @@ const MAIN_CHAIN_LAST = 50;
  * a run of wedges (20) - so that every bond of one ring comes first.
  */
 const RING_BOND_SHARED = 30;
+
+/**
+ * The rank of a centre's H as a place for its mark where fewer H's are asked and it need not be drawn: after every bond out of the
+ * rings or on the chain - an end (0), a chain (2), to an acyl carbon (+3.5), to a centre (+4), along a peptide's main chain (+50), a
+ * run of wedges (+20) - and before every ring bond (100 and more).
+ */
+const H_AFTER_THE_CHAIN = 90;
+
+/** The rank of a centre's H where no H is asked: after every bond, every ring bond too (some 200 at most). */
+const H_WHERE_NOTHING_ELSE = 1000;
 
 /** The rank of a bridgehead's bond into a one-atom bridge drawn inside its ring as a place for its mark: first, before an H that must be drawn (-10). */
 const INTO_INSIDE_BRIDGE = -20;

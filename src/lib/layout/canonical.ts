@@ -103,7 +103,7 @@ export function reordered(input: LayoutInput, to: readonly number[]): LayoutInpu
   const axes = input.axes?.map((x) => ({ ...x, atoms: [to[x.atoms[0]], to[x.atoms[1]]] as const, refs: [to[x.refs[0]], to[x.refs[1]]] as const }));
   const cumulated = input.cumulated?.map((x) => ({ ...x, atoms: [to[x.atoms[0]], to[x.atoms[1]]] as const, refs: [to[x.refs[0]], to[x.refs[1]]] as const }));
   const arrangements = input.arrangements?.map((x) => ({ metal: to[x.metal], pairs: x.pairs.map(([p, q]) => [to[p], to[q]] as const) }));
-  return { atoms, bonds, ...(axes ? { axes } : {}), ...(cumulated ? { cumulated } : {}), ...(arrangements ? { arrangements } : {}), ...(input.sugarsFlat ? { sugarsFlat: true as const } : {}) };
+  return { atoms, bonds, ...(axes ? { axes } : {}), ...(cumulated ? { cumulated } : {}), ...(arrangements ? { arrangements } : {}), ...(input.sugarsFlat ? { sugarsFlat: true as const } : {}), ...(input.stereoHydrogens ? { stereoHydrogens: input.stereoHydrogens } : {}) };
 }
 
 /** A drawing of the reordered input handed back in the order of the input itself (`to`: old index to new). */
