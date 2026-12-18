@@ -12,8 +12,7 @@ import { mergeTarget } from "../utils/dropMerge";
 import { bondLengthFrom } from "../utils/magnified";
 import { FREE_BLEND_S, MOVE_SPRING, SNAP_SPRING, easeOutCubic, springAngle, springPoint } from "../utils/angleSpring";
 import { TAU, follow } from "../../../theme/motion";
-import { ATOM_HOVER_RING_RADIUS_RATIO } from "../constants";
-import { dragDotPoints, type DotPoint } from "../utils/dragDots";
+import { DRAG_DOT_RADIUS_RATIO, dragDotPoints, type DotPoint } from "../utils/dragDots";
 import { easeOutBack, easeOutCubic as ringOpacity, ringStep } from "./ringTiming";
 
 // Preview for moving an atom without mutating coordinates during drag.
@@ -22,10 +21,10 @@ import { easeOutBack, easeOutCubic as ringOpacity, ringStep } from "./ringTiming
 //   atom out there, bonds, wedges, joins and label alike, so a drag is drawn
 //   exactly as the drop will be.
 // - Draws only what is not the drawing: thin highlight lines from the
-//   neighbours to the pointer, a dot at the pointer, and the highlight's
-//   own ring at each end of those lines (`dragDotPoints`), coming in as the
-//   drag begins and going out as it ends, as the ring behind an atom does
-//   (components/ringTiming).
+//   neighbours to the pointer, a dot at the pointer, and a small dot at each
+//   end of those lines (`dragDotPoints`) in the lines' own colour and
+//   strength, coming in as the drag begins and going out as it ends, as the
+//   ring behind an atom does (components/ringTiming).
 // - A bond dragged by itself (`moveDrag.bond`): the shift its two atoms go
 //   by springs to where it snaps (utils/moveSnap `bondMoveSnap`) and eases
 //   onto the pointer's way where it goes freely; published as where its first
@@ -101,7 +100,7 @@ export default function MovePreview2D() {
     ringsIn.current = u;
     if (u === 0 && !inward) ringsAt.current = [];
     const pts = ringsAt.current;
-    const size = ATOM_HOVER_RING_RADIUS_RATIO * NOMINAL_BOND_LENGTH * Math.max(0, easeOutBack(u));
+    const size = DRAG_DOT_RADIUS_RATIO * NOMINAL_BOND_LENGTH * Math.max(0, easeOutBack(u));
     let n = 0;
     if (size > 1e-5) {
       for (const p of pts) {
@@ -114,7 +113,7 @@ export default function MovePreview2D() {
     m.count = n;
     m.visible = n > 0;
     m.instanceMatrix.needsUpdate = true;
-    (m.material as THREE.MeshBasicMaterial).opacity = Math.min(1, ALPHA.highlight * ringOpacity(u));
+    (m.material as THREE.MeshBasicMaterial).opacity = thinOpacityRef.current * ringOpacity(u);
     // (in motion: drawn again; at rest in, as the drag moves it)
     if (inward ? u < 1 : u > 0) invalidate();
   }
@@ -440,6 +439,7 @@ export default function MovePreview2D() {
     <group>
       <instancedMesh
         ref={thinInst}
+        name="drag lines"
         key={"mv-lines-" + countCap}
         args={[undefined as any, undefined as any, countCap]}
         frustumCulled={false}

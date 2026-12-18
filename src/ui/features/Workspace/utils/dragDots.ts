@@ -1,3 +1,6 @@
+/** A drag's dot's radius, as a share of a bond's length: small beside the line it ends. */
+export const DRAG_DOT_RADIUS_RATIO = 0.09;
+
 export type DotPoint = { x: number; y: number };
 
 /**

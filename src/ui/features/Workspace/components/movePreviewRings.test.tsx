@@ -8,10 +8,10 @@ import { DrawnLayoutContext, DrawnZoomContext, drawnZoomOf, type DrawnLayout } f
 import { editorLayoutOptions } from "../layoutOptions";
 import { DEFAULT_STYLE_CHOICE, styleOf } from "../../../../lib/chem/style";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
-import { ATOM_HOVER_RING_RADIUS_RATIO } from "../constants";
-import { ALPHA } from "../../../theme/colors";
+import { DRAG_DOT_RADIUS_RATIO } from "../utils/dragDots";
+import { COLORS } from "../../../theme/colors";
 import MovePreview2D from "./MovePreview2D";
-import { RING_IN, RING_OUT, easeOutBack } from "./ringTiming";
+import { RING_IN, RING_OUT, easeOutBack, easeOutCubic } from "./ringTiming";
 
 // The rings a drag shows (components/MovePreview2D): at each end of the thin lines it draws - the atoms they run from, and the pointer's -
 // coming in as the drag begins, as the ring behind an atom under the pointer does (components/ringTiming), and going out from where they
@@ -47,7 +47,7 @@ afterEach(async () => {
 });
 
 const L = NOMINAL_BOND_LENGTH;
-const R = ATOM_HOVER_RING_RADIUS_RATIO * L;
+const R = DRAG_DOT_RADIUS_RATIO * L;
 const FRAME = 1000 / 60;
 
 /** A page with a chain of three atoms (a - b - c, b in the middle) and the drag's layer; frames run by hand. */
@@ -106,7 +106,13 @@ async function page() {
       const e = mat.elements;
       at.push({ x: e[12], y: e[13], size: e[0] });
     }
-    return { shown: !!m?.visible, at, opacity: (m!.material as THREE.MeshBasicMaterial).opacity };
+    let lines: THREE.InstancedMesh | undefined;
+    three.scene.traverse((o) => {
+      if (o.name === "drag lines") lines = o as THREE.InstancedMesh;
+    });
+    const mat = (m!.material as THREE.MeshBasicMaterial);
+    const lineMat = lines!.material as THREE.MeshBasicMaterial;
+    return { shown: !!m?.visible, at, opacity: mat.opacity, colour: mat.color.getHex(), line: lineMat.opacity, lineColour: lineMat.color.getHex() };
   };
   return { st, a, b, c, frames, rings };
 }
@@ -128,15 +134,26 @@ describe("the rings of a drag", () => {
       [L, 0],
       [-0.3, 0.4],
     ]);
-    // (the ring's own size and strength, one place along its way in: the hover ring's curves)
-    const u = 1 - Math.cbrt(1 - first.opacity / ALPHA.highlight);
+    // (the dot's own size, one place along its way in: the hover ring's curve; found by bisection)
+    let [lo, hi] = [0, 0.5];
+    for (let i = 0; i < 50; i++) {
+      const mid = (lo + hi) / 2;
+      if (R * easeOutBack(mid) < first.at[0].size) lo = mid;
+      else hi = mid;
+    }
+    const u = (lo + hi) / 2;
     expect(u).toBeGreaterThan(0);
-    expect(u).toBeLessThan(0.5);
-    expect(first.at[0].size).toBeCloseTo(R * easeOutBack(u), 6);
+    expect(u).toBeLessThan(0.45);
     await w.frames(Math.ceil(RING_IN * 60) + 2);
     const rest = w.rings();
     expect(rest.at[0].size).toBeCloseTo(R, 6);
-    expect(rest.opacity).toBeCloseTo(ALPHA.highlight, 6);
+    // (the line's own blue, at the line's own strength: where a dot meets its line they read as one)
+    expect(rest.colour).toBe(rest.lineColour);
+    expect(rest.colour).toBe(new THREE.Color(COLORS.highlight).getHex());
+    expect(rest.opacity).toBeCloseTo(rest.line, 6);
+    // (and on its way in, that strength as the hover ring's strength comes in)
+    expect(first.opacity).toBeCloseTo(rest.line * easeOutCubic(u), 6);
+    expect(rest.line).toBeGreaterThan(0);
   });
 
   it("follow the pointer at every frame, and a ring at each of the middle atom's two neighbours", async () => {
@@ -176,12 +193,13 @@ describe("the rings of a drag", () => {
     });
     await w.frames(20);
     expect(w.rings().at).toHaveLength(2);
+    const strength = w.rings().line;
     await act(async () => w.st().endMoveDrag());
     await w.frames(2);
     const going = w.rings();
     expect(going.shown).toBe(true);
     expect(going.at.map((p) => p.x)).toEqual([expect.closeTo(L, 5), expect.closeTo(-0.3, 5)]);
-    expect(going.opacity).toBeLessThan(ALPHA.highlight);
+    expect(going.opacity).toBeLessThan(strength);
     expect(going.opacity).toBeGreaterThan(0);
     await w.frames(Math.ceil(RING_OUT * 60) + 2);
     const gone = w.rings();
