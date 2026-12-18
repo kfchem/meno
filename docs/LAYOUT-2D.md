@@ -2201,8 +2201,9 @@ chem/cleanUp `hydrogensReferredTo`).
 own H's a drawing draws (`LayoutInput.stereoHydrogens`, set by the door:
 chem/hydrogensAsked). Each choice changes only which of a centre's bonds
 its mark goes on; under each, every configuration reads back as given,
-and none is given up for fewer H's. The row is offered where a structure
-holds a stereocentre carrying an H of its own.
+and none is given up for fewer H's. The row is offered for a whole
+structure holding a stereocentre that carries an H of its own; a part
+cleaned up between fixed neighbours is drawn as *Auto*.
 
 - *Auto*: the rules above, the drawing exactly as without the option.
 - *Fewer*: an H only at a ring atom whose every bond is in a ring - a
@@ -2222,9 +2223,8 @@ holds a stereocentre carrying an H of its own.
   right (*When the layout cannot draw it right*): "1 H drawn though none
   was asked: nothing else states its centre". No ring is drawn on the H.
   The mark stands while the H and its bond are as Clean-up left them.
-- Under every choice an H the page refers to stays drawn (above). A part
-  cleaned up between fixed neighbours takes the same choice, and marks
-  only the H's at its own centres. *Draw flat* is drawn as *Auto*.
+- Under every choice an H the page refers to stays drawn (above). *Draw
+  flat* is drawn as *Auto*.
 - The conversation's `clean_up` takes the same choice by name
   (`"hydrogens": "auto" | "fewer" | "none"`); the same pick on the screen
   and by name gives the same drawing, atom for atom.
