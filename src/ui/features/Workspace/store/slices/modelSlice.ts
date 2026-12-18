@@ -970,7 +970,12 @@ export const createModelSlice = (
     // (the guard: the chair read as the compound the flat drawing was, or nothing done - Meno's fault, said)
     const was = get().model;
     if (!sameStereo(was, withChair(was, made))) return CHAIR_CHANGED;
-    doc.edit("draw as chair", (d) => ({ ...d, model: withChair(d.model, made) }));
+    // (an arrow with an end on the ring or what moved with it laid again for the chair, as a Clean-up lays it: utils/relations)
+    doc.edit("draw as chair", (d) => {
+      const model = withChair(d.model, made);
+      const relations = ops.laidAgainWhereMoved(d.relations, d.model, model);
+      return { ...d, model, ...(relations ? { relations } : {}) };
+    });
     return null;
   },
 

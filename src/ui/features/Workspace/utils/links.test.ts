@@ -69,12 +69,17 @@ describe("arrows between atoms in the document", () => {
     expect(deleteParts(d, [], [10]).relations).toHaveLength(2);
   });
 
-  it("keep the side they were set on through a Clean-up, and are set on the other by a turn over of both ends", () => {
-    const d = updateLink(addLink(start(), { atom: 5 }, { atom: 3 }), 1, { side: 1 });
+  it("are set on the other side by a turn over of both ends, and laid on Meno's side by a Clean-up that moves an end, the rest kept", () => {
+    const d = updateLink(addLink(start(), { atom: 5 }, { atom: 3 }), 1, { side: 1, dash: true });
     expect(turnPushesOver(d, new Set([1, 2, 3, 5])).relations![0].shape?.side).toBe(-1);
     expect(turnPushesOver(d, new Set([5])).relations![0].shape?.side).toBe(1);
+    // (an end moved: the side let go, its dashes kept - docs/REFERENCES.md, *Through an edit*)
     const cleaned = relayout(d, { atoms: [{ id: 5, x: -1, y: 1 }, { id: 3, x: 2, y: 0 }], bonds: [] });
-    expect(cleaned.relations![0].shape?.side).toBe(1);
+    expect(cleaned.relations![0].shape).toEqual({ dash: true });
+    // (neither end moved: the same arrow)
+    const at = (id: number) => d.model.atoms.find((a) => a.id === id)!;
+    const still = relayout(d, { atoms: [{ id: 5, x: at(5).x, y: at(5).y }, { id: 3, x: at(3).x, y: at(3).y }], bonds: [] });
+    expect(still.relations![0]).toBe(d.relations![0]);
   });
 
   it("are pasted with their atoms, on their new ids, and copied only with both ends", () => {

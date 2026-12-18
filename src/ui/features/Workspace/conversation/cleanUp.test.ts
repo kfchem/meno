@@ -375,4 +375,42 @@ describe("clean_up: what it keeps, what it takes by a part, and what it refuses"
     await cleanUp(store, 1);
     expect(atomForAtom(mine)).toEqual(atomForAtom(doc.getState().model));
   });
+
+  it("lays an arrow with an end on what it moved again, as the screen does: its bend and side let go, what it means kept (docs/REFERENCES.md, *Move, turn, Clean-up*)", async () => {
+    // (butan-2-ol drawn awry in the frame and an alkoxide's O, 6, beside it: an arrow from the O's lone pair onto C2 bent by hand, and one between C1 and C3 set on a side by hand, dashed, coloured)
+    const at = (k: number, up: number) => ({ x: 40 + k * L * Math.cos(Math.PI / 6), y: 30 + up * L });
+    const m: Model = {
+      atoms: [
+        { id: 1, el: "C", ...at(0, 0.5), r: 0.3 },
+        { id: 2, el: "C", ...at(1, 0), r: 0.3 },
+        { id: 3, el: "C", ...at(2, 0.6), r: 0.3 },
+        { id: 4, el: "C", ...at(3, 0), r: 0.3 },
+        { id: 5, el: "O", ...at(1, -1), r: 0.3 },
+        { id: 6, el: "O", ...at(-1.5, 1.5), r: 0.3, charge: -1 },
+      ],
+      bonds: [bond(11, 1, 2), bond(12, 2, 3), bond(13, 3, 4), bond(14, 2, 5)],
+    };
+    const relations = [
+      { id: 1, kind: "electrons" as const, ends: [{ atom: 6 }, { atom: 2 }], shape: { fromPair: true as const, bend: { along: 0.4, out: 1.1 } } },
+      { id: 2, kind: "link" as const, ends: [{ atom: 1 }, { atom: 3 }], shape: { side: -1 as const, dash: true as const }, color: "#d62728" },
+    ];
+    const p = page(m);
+    p.doc.reset({ ...p.doc.getState(), relations, nextRelationId: 3 });
+    await p.cleanUpCalled({ ids: ["structure:1"] });
+    expect(p.answers()).toEqual([{ ok: true, answer: { cleaned: ["structure:1"] } }]);
+    const mine = p.doc.getState().relations;
+    expect(mine).toEqual([
+      { id: 1, kind: "electrons", ends: [{ atom: 6 }, { atom: 2 }], shape: { fromPair: true } },
+      { id: 2, kind: "link", ends: [{ atom: 1 }, { atom: 3 }], shape: { dash: true }, color: "#d62728" },
+    ]);
+    const doc = createWorkspaceDocument();
+    doc.reset({ ...doc.getState(), model: m, relations, nextRelationId: 3, nextId: 20 });
+    const store = createEditorStore(doc);
+    connectStoreToDocument(store, doc);
+    await cleanUp(store, 1);
+    expect(doc.getState().relations).toEqual(mine);
+    // (Discard: the arrows as they were)
+    expect(p.store.getState().discardConversationChanges(p.id)).toBe("dropped");
+    expect(p.doc.getState().relations).toEqual(relations);
+  });
 });

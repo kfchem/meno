@@ -62,7 +62,7 @@ import type { RunWith } from "./workflow/run";
 import type { Conversation } from "./conversation/types";
 import { updateConversation } from "./conversation/ops";
 import { straightenedGroup } from "./projections/extend";
-import { bendsLetGo, linksRead, relationsAdded, relationsOn, relationsOpened } from "./utils/relations";
+import { laidAgainWhereMoved, linksRead, relationsAdded, relationsOn, relationsOpened } from "./utils/relations";
 import * as ownMath from "../../../lib/ownMath";
 
 export type WorkspaceDocument = {
@@ -874,8 +874,8 @@ export function relayout(doc: WorkspaceDocument, change: Relayout): WorkspaceDoc
     atoms.push({ id: star, x: e.x, y: e.y, r: 0.9, el: "*" });
     bonds.push({ id: nextId++, a: e.metal, b: star, order: 1, coordination: true, endpoints: [...e.atoms], attach: "all", stereo: "none" });
   }
-  // (electron-pushing arrows on what was laid out bent as Meno bends them again, as marks are put back)
-  const relations = bendsLetGo(doc.relations, doc.model, to);
+  // (an arrow with an end on what moved laid again for the new drawing: its bend and side let go, as marks are put back)
+  const relations = laidAgainWhereMoved(doc.relations, doc.model, { atoms });
   return relationsOn({ ...doc, nextId, model: { atoms, bonds }, ...(relations ? { relations } : {}) }, doc);
 }
 
@@ -2309,7 +2309,7 @@ export function removeArrow(
 
 // --- electron-pushing arrows: utils/relations -----------------------------
 
-export { addLink, addPush, removePush, turnPushesOver, updateLink, updatePush } from "./utils/relations";
+export { addLink, addPush, laidAgainWhereMoved, removePush, turnPushesOver, updateLink, updatePush } from "./utils/relations";
 
 export function addPlus(doc: WorkspaceDocument, x: number, y: number): WorkspaceDocument {
   const pluses = doc.pluses ?? [];
