@@ -12,7 +12,7 @@ import { createWorkspaceDocument } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import type { Arrow, Model } from "../store/types";
 import { chair } from "../../../../lib/layout/testdata/projections";
-import { ALIKE_NOT_TURNED, mappedSteps, SHARE_TOO_LITTLE, stepsHolding } from "./alikeAcross";
+import { ALIKE_NOT_TURNED, mappedSteps, saysWayRound, SHARE_TOO_LITTLE, stepsHolding } from "./alikeAcross";
 import { reactionOf } from "./atomMap";
 import { cleanUp, CleanUpRefused, NotDrawnAlike } from "./cleanUp";
 import { cleanUpRowsAt } from "./cleanUpRows";
@@ -26,7 +26,7 @@ const ALIKE: CleanUpOptions = { ...CLEAN_UP_DEFAULTS, reaction: "alike" };
 
 // anisole brominated at its 4-position: the product comes out turned a half turn against it
 const BROMINATION = ["COc1ccccc1", "COc1ccc(cc1)Br"];
-// (1R,2R)-2-methylcyclohexanol acetylated: the product comes out turned over and turned 120 degrees against it
+// a 2-methylcyclohexanol with two wedged centres, acetylated: the product comes out turned over and turned 120 degrees against it
 const ACETYLATION = ["C[C@H]1CCCC[C@@H]1O", "C[C@H]1CCCC[C@@H]1OC(C)=O"];
 // methyl benzoate to benzoic acid to benzoyl chloride (its first eight atoms the acid's): the acid comes out turned over and a half turn
 // against the ester, the chloride as the acid
@@ -190,6 +190,15 @@ describe("Alike across the arrow: what is not drawn alike", () => {
       expect([...(alike.said as NotDrawnAlike).atoms].sort((a, b) => a - b), what).toEqual(alike.model.atoms.map((a) => a.id).sort((a, b) => a - b));
       expect(alike.model, what).toEqual(own.model);
     }
+  });
+
+  it("mapped atoms say a way round only off one line: two never; a chain's three; four a hair off a line, no more than drawing's noise, not", () => {
+    const at = (pts: readonly (readonly [number, number])[]) => pts.map(([x, y]) => ({ x: x * k, y: y * k }));
+    expect(saysWayRound(at([[0, 0], [1, 0.5]]))).toBe(false);
+    expect(saysWayRound(at([[0, 0], [0.866, 0.5], [1.732, 0]]))).toBe(true);
+    // (the most such four lie off their line, in bonds: 0.01 - within the 0.05 that counts as one line)
+    expect(saysWayRound(at([[0, 0], [1, 0.01], [2, -0.01], [3, 0]]))).toBe(false);
+    expect(saysWayRound(at([[0, 0], [1, 0.2], [2, -0.2], [3, 0]]))).toBe(true);
   });
 
   it("a product holding a ring system drawn in perspective is never turned: said, cleaned up on its own", async () => {

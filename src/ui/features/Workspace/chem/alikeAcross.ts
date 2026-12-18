@@ -112,8 +112,8 @@ function offLine(ps: readonly Pt[]): number {
   return Math.sqrt(Math.max(0, least) / ps.length);
 }
 
-/** Whether some points say a way round: three or more, not in one line. */
-const sayWayRound = (ps: readonly Pt[]) => ps.length >= 3 && offLine(ps) > IN_LINE * NOMINAL_BOND_LENGTH;
+/** Whether some points say a way round: not in one line (`IN_LINE`) - so three or more, as one or two always lie in one. */
+export const saysWayRound = (ps: readonly Pt[]) => offLine(ps) > IN_LINE * NOMINAL_BOND_LENGTH;
 
 /**
  * `change`, made to `part`, with the whole of `part` turned over, left for right, about the upright line through the middle of its atoms
@@ -203,14 +203,14 @@ export function drawnAlike(steps: readonly MappedStep[], laid: readonly Laid[], 
       const done = laid[i].done;
       if (!done) continue;
       const heavy = done.part.atoms.filter((a) => readAs(a) !== "H" && at.has(a.id)).map((a) => at.get(a.id)!);
-      if (!sayWayRound(heavy)) continue;
+      if (!saysWayRound(heavy)) continue;
       // (the structure before the arrow it shares most mapped atoms with - on a tie, the first along the arrow - as it lies now)
       const shared = step.before.map((ids) => new Set(ids)).map((ids) => ({ ids, n: mine.filter(([, r]) => ids.has(r)).length }));
       const ref = shared.reduce((best, s) => (s.n > best.n ? s : best));
       const there = new Map([...new Set([...ref.ids].flatMap((id) => (pieceOf.has(id) ? [pieceOf.get(id)!] : [])))].flatMap((k) => [...placesOf(k)]));
       for (const a of page.atoms) if (ref.ids.has(a.id) && !pieceOf.has(a.id)) there.set(a.id, { x: a.x, y: a.y });
       const pairs = mine.filter(([, r]) => ref.ids.has(r) && there.has(r));
-      if (!sayWayRound(pairs.map(([p]) => at.get(p)!)) || !sayWayRound(pairs.map(([, r]) => there.get(r)!))) {
+      if (!saysWayRound(pairs.map(([p]) => at.get(p)!)) || !saysWayRound(pairs.map(([, r]) => there.get(r)!))) {
         said.add(SHARE_TOO_LITTLE);
         for (const id of [...at.keys(), ...there.keys()]) about.add(id);
         continue;
