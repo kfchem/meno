@@ -2217,11 +2217,12 @@ cleaned up between fixed neighbours is drawn as *Auto*.
   ring bond, a bond of one ring before a bond two rings share (above):
   testosterone's C8, C9 and C14 on C7, C11 and C15, a decalin's two
   fusion carbons each on a bond of one ring. A centre that cannot be said
-  without its H - sparteine's two bridgeheads, phorbol's C4 among its
-  three rings, in the bench 13 H's in 11 structures - keeps that H alone,
-  and Meno says so once for the structure, by its one mark at its top
-  right (*When the layout cannot draw it right*): "1 H drawn though none
-  was asked: nothing else states its centre". No ring is drawn on the H.
+  without its H - sparteine's two bridgeheads, phorbol's C14 (the CH of
+  its three-membered ring), in the bench 13 H's in 11 structures - keeps
+  that H alone, and Meno says so once for the structure, by its one mark
+  at its top right (*When the layout cannot draw it right*): "1 H drawn
+  though none was asked: nothing else states its centre". No ring is
+  drawn on the H.
   The mark stands while the H and its bond are as Clean-up left them.
 - Under every choice an H the page refers to stays drawn (above). *Draw
   flat* is drawn as *Auto*.
