@@ -137,6 +137,12 @@ describe("a solid seen from a side, its bonds on the chair's lines", () => {
     expect(fusedOn("C1CC2CCC1CC2")).toEqual([]);
     expect(fusedOn("C1CCC2(CC1)CC1CCC2C1")).toEqual([]);
     expect(fusedOn("C1CCCCC1")).toEqual([]);
+    // (whatever order the rings come in: a ring fused onto the cage listed before the ring fused onto it)
+    const cage = [[0, 1, 2, 3, 5, 4], [0, 1, 2, 3, 7, 6]];
+    const onCage = [4, 5, 8, 9, 10, 11];
+    const onThat = [9, 10, 12, 13, 14, 15];
+    expect(ringsFusedOn([onCage, onThat, ...cage])).toEqual([onThat, onCage]);
+    expect(ringsFusedOn(cage)).toEqual([]);
   });
 
   it.each([PADDLE, TWO_ON_CAGE])("keeps a ring fused onto a cage a regular polygon, the system as it was drawn: %s", (smiles) => {
