@@ -16,6 +16,7 @@ import { ringPairsOf, type RingPair } from "../chem/perception/ringPairs";
 import { macrolactonesOf, type Macrolactone } from "../chem/perception/macrolactones";
 import { smallestRings } from "../chem/perception/rings";
 import { linearMiddle } from "../chem/perception/stereo/runs";
+import { ringAxesOf, type RingAxis } from "../chem/perception/ringAxis";
 
 export type { CisTrans } from "../chem/perception/stereo/types";
 
@@ -145,6 +146,8 @@ export type Molecule = {
   acyls: Acyls;
   /** The residues of a peptide, as the core has them (`Facts.residues`): asked once, here, and carried. */
   residues: Residues;
+  /** The lone six-rings standing on an axis - its ends, the one on top, the ring atom whose group is to its right - as the core has them (`ringAxesOf`). */
+  ringAxes: readonly RingAxis[];
   /** The steroid skeletons, each atom at its locant, as the core has them (`Facts.steroids`): asked once, here, and carried. */
   steroids: readonly Steroid[];
   /** The pairs of ring systems on one bond, each the only two of its piece, the principal one first, as the core has them (`ringPairsOf`). */
@@ -403,6 +406,7 @@ export function perceive(input: LayoutInput): Molecule {
     dinucleotides: dinucleotidesOf(facts, nucleosides),
     acyls: facts.acyls,
     residues: facts.residues,
+    ringAxes: ringAxesOf(graph, facts),
     steroids: facts.steroids,
     ringPairs: ringPairsOf(graph, facts),
     macrolactones: macrolactonesOf(graph, facts),
