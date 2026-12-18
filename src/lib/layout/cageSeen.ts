@@ -182,8 +182,6 @@ export function seenDrawings(mol: Molecule, sys: RingSystem, atoms: readonly num
   const single = bonds.map(([a, b]) => orderOf(mol, own[a], own[b]) === 1);
   const bonded = new Set(bonds.map(([a, b]) => `${Math.min(a, b)},${Math.max(a, b)}`));
   const ends = order0.map((_, i) => bonds.slice(0, E).flatMap(([a, b], e): [number, number][] => (a === i ? [[e, 0]] : b === i ? [[e, 180]] : [])));
-  // (the atoms with a bond out of the system that is not single: it goes straight away from the atom's bonds, and no break shows in it)
-  const stiff = own.flatMap((a, i) => (mol.neighbours[a].some((b) => !index.has(b) && orderOf(mol, a, b) !== 1) ? [i] : []));
 
   /** The atoms set on the lines, by a choice of lines: the bonds' lengths eased least from 1 with every ring closed; null where one leaves the band or two bonds of an atom lie on one line. */
   const onLines = new Map<string, Point[] | null>();
@@ -243,33 +241,6 @@ export function seenDrawings(mol: Molecule, sys: RingSystem, atoms: readonly num
           const t = Math.max(0, Math.min(1, ((pts[i].x - pts[a].x) * v.x + (pts[i].y - pts[a].y) * v.y) / (v.x * v.x + v.y * v.y)));
           if (ownMath.sq(pts[i].x - pts[a].x - t * v.x) + ownMath.sq(pts[i].y - pts[a].y - t * v.y) < ON_BOND * ON_BOND) return null;
         }
-      // (a bond out that is not single, a bond's length straight away from its atom's bonds: across a bond of the system or another
-      // such bond, or its end on an atom or on a bond - no break shows in it, and it is set no other way)
-      const outs: { i: number; end: Point }[] = [];
-      for (const i of stiff) {
-        let away = { x: 0, y: 0 };
-        for (const [a, b] of bonds) {
-          const j = a === i ? b : b === i ? a : -1;
-          if (j < 0) continue;
-          const l = Math.sqrt(ownMath.sq(pts[j].x - pts[i].x) + ownMath.sq(pts[j].y - pts[i].y));
-          away = { x: away.x - (pts[j].x - pts[i].x) / l, y: away.y - (pts[j].y - pts[i].y) / l };
-        }
-        const l = Math.sqrt(away.x * away.x + away.y * away.y);
-        if (l > 1e-6) outs.push({ i, end: { x: pts[i].x + away.x / l, y: pts[i].y + away.y / l } });
-      }
-      const offLine = (p: Point, a: Point, b: Point) => {
-        const v = { x: b.x - a.x, y: b.y - a.y };
-        const t = Math.max(0, Math.min(1, ((p.x - a.x) * v.x + (p.y - a.y) * v.y) / (v.x * v.x + v.y * v.y)));
-        return Math.sqrt(ownMath.sq(p.x - a.x - t * v.x) + ownMath.sq(p.y - a.y - t * v.y));
-      };
-      for (const { i, end } of outs) {
-        if (pts.some((p, j) => j !== i && ownMath.sq(p.x - end.x) + ownMath.sq(p.y - end.y) < NEAR * NEAR)) return null;
-        if (bonds.some(([a, b]) => a !== i && b !== i && (segmentsCross(pts[i], end, pts[a], pts[b]) || offLine(end, pts[a], pts[b]) < ON_BOND))) return null;
-        for (const o of outs) {
-          if (o.i === i) continue;
-          if (segmentsCross(pts[i], end, pts[o.i], o.end) || offLine(end, pts[o.i], o.end) < ON_BOND) return null;
-        }
-      }
       const pairs: [number, number][] = [];
       for (let i = 0; i < bonds.length; i++)
         for (let j = i + 1; j < bonds.length; j++) {

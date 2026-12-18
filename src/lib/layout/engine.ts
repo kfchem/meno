@@ -2151,10 +2151,10 @@ function drawnAsCage(mol: Molecule, sys: RingSystem): boolean {
 }
 
 /**
- * A ring system laid out (`usualSystem`) - and, where that drawing of a bridged system has bonds of the system crossing, the system as
- * its solid is seen, in the forms' directions (cageForms `seenFormsView`), where that has fewer crossings: kept, as every drawing by
- * forms is, only where the finished drawing has no fault (`layout2D`). Not a system drawn as a cage, a lone cage with three-rings on it,
- * one a structure leaves open, or one too large for a solid.
+ * A ring system laid out (`usualSystem`) - and, where the first drawing of a bridged system is from its solid and has bonds of the
+ * system crossing, the system as its solid is seen, in the forms' directions (cageForms `seenFormsView`), where that has fewer
+ * crossings: kept, as every drawing by forms is, only where the finished drawing has no fault (`layout2D`). Not a system drawn as a
+ * cage, a lone cage with three-rings on it, one a structure leaves open, or one too large for a solid.
  */
 function layoutSystem(mol: Molecule, i: number, asSolid = false, asWhole = false): SystemLayout {
   const usual = usualSystem(mol, i, asSolid, asWhole);
@@ -2167,8 +2167,7 @@ function layoutSystem(mol: Molecule, i: number, asSolid = false, asWhole = false
   const now = systemCrossings(mol, sys, usual.pos);
   if (now === 0) return usual;
   const seen = seenFormsView(mol, sys, now);
-  if (!seen || systemCrossings(mol, sys, seen.pos) >= now) return usual;
-  return { ...seen, solid: true };
+  return seen ? { ...seen, solid: true } : usual;
 }
 
 /** A ring system laid out flat, as a cage, by its forms, as its whole solid or as its cage in perspective with the rest flat onto it. */

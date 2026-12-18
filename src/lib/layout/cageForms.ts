@@ -300,7 +300,8 @@ const BARE_KINDS: ReadonlySet<string> = new Set(["group's bond across a ring bon
 
 /**
  * Whether a drawing of a system as its solid is seen, bare - the system and each group's first atom where the drawing set it - could
- * not be taken whatever is laid out from it: a stereocentre of the system that where its atoms are and which is behind turn; or a
+ * not be taken whatever is laid out from it: a stereocentre of the system read the other way from where its atoms are and which is
+ * behind; or a
  * group's first bond across a bond of the system where no break can be seen, or across another group's; or a group's first atom on an
  * atom or on a bond, or inside a ring of the system as drawn.
  */
@@ -879,9 +880,8 @@ function findFormsView(mol: Molecule, given: RingSystem, asSeen = false, fewerTh
   }
   if (asSeen) {
     const lines = [...new Set(D.map((d) => d.deg % 180))].sort((p, q) => p - q);
-    // (each drawing with its groups' first bonds set, judged bare before it is offered: one that could not be taken - a centre the
-    // drawing turns, a three-ring's atom set last among them; a group's first bond across a bond with no break to be seen - is not
-    // laid out at all)
+    // (each drawing with its groups' first bonds set, judged bare before it is offered: one that could not be taken (`bareFaults`)
+    // is not laid out at all)
     const views: CageView[] = [];
     for (const d of seenDrawings(mol, sys, atoms, X, lines, SEEN_TRIED, fewerThan)) {
       const fit = { x: [...d.sx, 0], y: [...d.sy, 0] };

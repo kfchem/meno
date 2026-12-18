@@ -880,9 +880,8 @@ they hang from.
   of an atom it is not bonded to or within 0.2 of a bond, two bonds of an
   atom lie on one line, a crossing has a bond that is not single or its
   bonds less than a quarter of a bond apart in depth (no break would show
-  which is behind), a double bond out of the system - it leaves straight
-  away from its atom's bonds - would cross a bond or end on one, or a
-  centre with three bonds in the system reads otherwise. Only drawings
+  which is behind), or a centre with three bonds in the system reads
+  otherwise. Only drawings
   with fewer crossings than the drawing to be replaced are looked for, and
   of those the ones with the fewest. The best twelve at most, those that
   turn their bonds least and ease their lengths least, are set with their
