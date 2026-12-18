@@ -49,6 +49,7 @@ import { affineFit, axialOut, flatCost, idealPolyhedron, keepsConfigurations, pr
 import { bridgedRings, cageCore, isCage, solidSized, WHOLE_SOLID_MOST_ATOMS } from "../chem/perception/cages";
 import { sharesThreeAtoms } from "../chem/perception/rings";
 import { formFaults, formsView, planarRingIn, type FormFault, type FormsInfo } from "./cageForms";
+import { solidStatesOpen } from "./openSolid";
 import { turnedApart, type JoinedSide, type Seen } from "./joinedCages";
 import { ringShape } from "./conformation";
 import { hydrogensWhereUnread, readStereo, sameConfiguration, wedgesForFlat, type DrawnAtom, type DrawnBond } from "./drawn";
@@ -2125,6 +2126,10 @@ function layoutSystem(mol: Molecule, i: number, asSolid = false, asWhole = false
   // a closed surface too large for a cage - C60 - seen through one face (schlegel.ts)
   const faces = schlegelFaces(mol, sys);
   if (faces) return { pos: schlegel(mol, sys, faces) };
+  // A system of a structure typed with no configuration at all that a solid would state one of - aconitine typed without its centres -
+  // is drawn flat, with or without a fault: the whole projected, its cage in perspective, chairs or forms would each show every centre
+  // in it by depth (openSolid.ts).
+  if (solidStatesOpen(mol, sys)) return layoutFlat(mol, sys);
   const flat = layoutFlat(mol, sys);
   // (the room the system's bonds out of it have counted: a flat drawing that leaves a substituent none is not one without a fault)
   const flatFaults = flatCost(mol, sys, flat.pos, flat.depth, true);
