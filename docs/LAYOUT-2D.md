@@ -252,7 +252,10 @@ they hang from.
   macrocycle's lattice and its bond lengths. A macrocycle drawn as a chain from a block of
   rings it shares three atoms with holds the same corners as the chain
   is searched, a way that turns one the other way costing as much as a
-  double bond's cis or trans broken (`placeChainRun`). Sirolimus's pyran,
+  double bond's cis or trans broken (`placeChainRun`); a way that leaves
+  a stereocentre of four bonds at either end of the run with them all on one side
+  of a line through it - a long bond across a cage among them - where no
+  wedge on it would read, costs the same. Sirolimus's pyran,
   bryostatin 1's and halichondrin B's tetrahydrofuran were drawn bent in
   so, and the pyran fused on halichondrin B's side crushed; tacrolimus's
   ways already turn its pyran's corners so and are kept as they were. A

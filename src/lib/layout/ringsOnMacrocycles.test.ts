@@ -4,6 +4,7 @@ import heldout from "../../../scripts/layout/heldout.json";
 import { measured } from "../../testing/timeouts";
 import { layout2D } from "./engine";
 import { perceive } from "./perceive";
+import { misreadCentres } from "./readBack";
 import { cornersHeld } from "./ringClasses";
 import { macrocycleVariants } from "./ringSystem";
 import { fromSmiles } from "./testdata/fromSmiles";
@@ -115,5 +116,11 @@ describe("the rings a macrocycle runs through, drawn", () => {
     expect(Math.max(...angles.map((a) => Math.abs(a - ideal))), angles.map((a) => a.toFixed(1)).join(" ")).toBeLessThanOrEqual(15);
     expect(Math.min(...bonds)).toBeGreaterThanOrEqual(0.9);
     expect(Math.max(...bonds)).toBeLessThanOrEqual(1.1);
+  }, measured(4500));
+
+  // (a macrocycle's run drawn as a chain from a stereocentre already placed - halichondrin B's from C 14 of its cage, whose long bond
+  // across the cage lies beside another - never leaves that centre's bonds all on one side of a line through it, where no wedge reads)
+  it.each(["Sirolimus", "Bryostatin 1", "Halichondrin B"])("draws %s with every stereocentre read back as given", (name) => {
+    expect(misreadCentres(fromSmiles(smilesOf(name)), drawingOf(name))).toEqual([]);
   }, measured(4500));
 });

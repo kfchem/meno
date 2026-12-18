@@ -1091,6 +1091,8 @@ type ChainRules = {
   before: (p: number, q: number) => number;
   /** Whether a ring is drawn as a macrocycle (`isMacrocycle`), its runs chains, or regular, as a ring of up to eight is. */
   macrocycle: (ring: readonly number[]) => boolean;
+  /** Whether an atom is a stereocentre as given: its configuration to be read from the drawing. */
+  centre: (v: number) => boolean;
 };
 
 function chainRules(mol: Molecule, sys: RingSystem): ChainRules {
@@ -1116,7 +1118,7 @@ function chainRules(mol: Molecule, sys: RingSystem): ChainRules {
       }
       return weight ? [{ at: pos.get(a)!, weight }] : [];
     });
-  return { cis: chainCis(mol), neighbours: mol.neighbours, loads, before: byStructure(mol), macrocycle: (ring) => isMacrocycle(mol, ring) };
+  return { cis: chainCis(mol), neighbours: mol.neighbours, loads, before: byStructure(mol), macrocycle: (ring) => isMacrocycle(mol, ring), centre: (v) => mol.tetra.has(v) };
 }
 
 function chainCis(mol: Molecule): ChainCis {
@@ -1593,6 +1595,16 @@ function placeChainRun(
     for (let i = 0; i < loop.length; i++) area += cross(loop[i], loop[(i + 1) % loop.length]);
     return holdAt.filter((h, i) => h !== undefined && (Math.sign(cross(sub(loop[i], loop[i - 1]), sub(loop[i + 1], loop[i]))) === Math.sign(area)) !== h).length;
   };
+  // (a stereocentre with four bonds at an end, those bonds, the run's first among them, all on one side of a line through it: no
+  // wedge on it reads, its configuration lost to the page - its bonds by structure, a long one across a cage among them; with three,
+  // its H stands in the room they leave and reads)
+  const oneSided = (end: number, at: Point, first: Point) => {
+    if (!rules?.centre(end)) return false;
+    const ways = [...rules.neighbours[end].flatMap((v) => (pos.has(v) ? [angleOf(sub(pos.get(v)!, at))] : [])), angleOf(sub(first, at))].sort((p, q) => p - q);
+    if (ways.length < 4) return false;
+    const gaps = ways.map((t, i) => (i + 1 < ways.length ? ways[i + 1] - t : ways[0] + 2 * Math.PI - t));
+    return Math.max(...gaps) > Math.PI + 1e-9;
+  };
   let best: Point[] | null = null;
   let bestCost = Infinity;
   const angle = (u: Point, v: Point, w: Point) => {
@@ -1638,6 +1650,7 @@ function placeChainRun(
       // two, whose far neighbours are only now set
       cost += 1000 * wrongAlong([a, ...at, b]);
       cost += 1000 * misses(loop);
+      cost += 1000 * ((oneSided(from, a, at[0]) ? 1 : 0) + (oneSided(to, b, p) ? 1 : 0));
       if (cost < bestCost) {
         bestCost = cost;
         best = at;
