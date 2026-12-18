@@ -2160,12 +2160,13 @@ function layoutSystem(mol: Molecule, i: number, asSolid = false, asWhole = false
   const usual = usualSystem(mol, i, asSolid, asWhole);
   const sys = mol.systems[i];
   // (only where the system's first drawing is from its solid, no flat drawing kept: a flat drawing stays, and so does what is tried
-  // in its place - nothing is looked for there)
-  if (!byForms.on || asSolid || asWhole || usual.rule || !(usual.solid || usual.solidAtoms) || solidStatesOpen(mol, sys)) return usual;
+  // in its place - nothing is looked for there. What costs least to ask is asked first: most drawings leave at their crossings)
+  if (!byForms.on || asSolid || asWhole || usual.rule || !(usual.solid || usual.solidAtoms)) return usual;
   const rings = sys.rings.map((r) => mol.rings[r]);
-  if (!bridgedRings(rings) || drawnAsCage(mol, sys) || loneCageWithThrees(mol, sys) || !solidSized(mol.el, sys.atoms, rings, WHOLE_SOLID_MOST_ATOMS)) return usual;
+  if (!bridgedRings(rings)) return usual;
   const now = systemCrossings(mol, sys, usual.pos);
   if (now === 0) return usual;
+  if (drawnAsCage(mol, sys) || loneCageWithThrees(mol, sys) || !solidSized(mol.el, sys.atoms, rings, WHOLE_SOLID_MOST_ATOMS) || solidStatesOpen(mol, sys)) return usual;
   const seen = seenFormsView(mol, sys, now);
   return seen ? { ...seen, solid: true } : usual;
 }
