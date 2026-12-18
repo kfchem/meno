@@ -12,6 +12,9 @@ import { mergeTarget } from "../utils/dropMerge";
 import { bondLengthFrom } from "../utils/magnified";
 import { FREE_BLEND_S, MOVE_SPRING, SNAP_SPRING, easeOutCubic, springAngle, springPoint } from "../utils/angleSpring";
 import { TAU, follow } from "../../../theme/motion";
+import { ATOM_HOVER_RING_RADIUS_RATIO } from "../constants";
+import { dragDotPoints, type DotPoint } from "../utils/dragDots";
+import { easeOutBack, easeOutCubic as ringOpacity, ringStep } from "./ringTiming";
 
 // Preview for moving an atom without mutating coordinates during drag.
 // - Works out where the atom snaps to, springing towards it, and publishes
@@ -19,7 +22,10 @@ import { TAU, follow } from "../../../theme/motion";
 //   atom out there, bonds, wedges, joins and label alike, so a drag is drawn
 //   exactly as the drop will be.
 // - Draws only what is not the drawing: thin highlight lines from the
-//   neighbours to the pointer, and a dot at the pointer.
+//   neighbours to the pointer, a dot at the pointer, and the highlight's
+//   own ring at each end of those lines (`dragDotPoints`), coming in as the
+//   drag begins and going out as it ends, as the ring behind an atom does
+//   (components/ringTiming).
 // - A bond dragged by itself (`moveDrag.bond`): the shift its two atoms go
 //   by springs to where it snaps (utils/moveSnap `bondMoveSnap`) and eases
 //   onto the pointer's way where it goes freely; published as where its first
@@ -34,8 +40,16 @@ export default function MovePreview2D() {
   const thinInst = useRef<THREE.InstancedMesh>(null!);
   const cursorDot = useRef<THREE.Mesh>(null!);
   const cursorDotOutline = useRef<THREE.Mesh>(null!);
+  // the rings at the ends of the thin lines: where they are now (null when
+  // the frame has no drag), where they last were, and how far in they are
+  const ringInst = useRef<THREE.InstancedMesh>(null!);
+  const ringsNow = useRef<DotPoint[] | null>(null);
+  const ringsAt = useRef<DotPoint[]>([]);
+  const ringsIn = useRef(0);
   // one thin line per neighbour of the dragged atom
   const countCap = Math.max(model.bonds.length, 1);
+  // (a ring at each end of the lines: the atoms, and the pointer's)
+  const ringCap = model.atoms.length + 2;
   // temp transforms
   const tmpM = useRef(new THREE.Matrix4());
   const tmpQ = useRef(new THREE.Quaternion());
@@ -72,6 +86,40 @@ export default function MovePreview2D() {
   const bondFollow = useRef<{ from: { x: number; y: number }; t0: number } | null>(null);
 
   useFrame((_, dtRaw) => {
+    ringsNow.current = null;
+    frame(dtRaw);
+    ringsFrame(dtRaw);
+  });
+
+  /** The rings' frame: in while a drag shows lines, out from where they last were once it does not. */
+  function ringsFrame(dtRaw: number) {
+    const m = ringInst.current;
+    if (!m) return;
+    const inward = ringsNow.current != null;
+    if (ringsNow.current) ringsAt.current = ringsNow.current;
+    const u = ringStep(ringsIn.current, inward, Math.min(Math.max(dtRaw || 0.016, 0.001), 0.05));
+    ringsIn.current = u;
+    if (u === 0 && !inward) ringsAt.current = [];
+    const pts = ringsAt.current;
+    const size = ATOM_HOVER_RING_RADIUS_RATIO * NOMINAL_BOND_LENGTH * Math.max(0, easeOutBack(u));
+    let n = 0;
+    if (size > 1e-5) {
+      for (const p of pts) {
+        if (n >= ringCap) break;
+        tmpQ.current.identity();
+        tmpM.current.compose(new THREE.Vector3(p.x, p.y, -0.02), tmpQ.current, new THREE.Vector3(size, size, 1));
+        m.setMatrixAt(n++, tmpM.current);
+      }
+    }
+    m.count = n;
+    m.visible = n > 0;
+    m.instanceMatrix.needsUpdate = true;
+    (m.material as THREE.MeshBasicMaterial).opacity = Math.min(1, ALPHA.highlight * ringOpacity(u));
+    // (in motion: drawn again; at rest in, as the drag moves it)
+    if (inward ? u < 1 : u > 0) invalidate();
+  }
+
+  function frame(dtRaw: number) {
     // Preview follows the pointer while dragging (on-demand rendering).
     if (moveDrag.active) invalidate();
     const mThin = thinInst.current;
@@ -313,9 +361,10 @@ export default function MovePreview2D() {
       if (cursorDotOutline.current) cursorDotOutline.current.visible = false;
     }
 
+    if (deg > 0) ringsNow.current = dragDotPoints([...nbrIds.map((id) => model.atoms.find((a) => a.id === id)), ptr].filter((p): p is DotPoint => !!p));
     lastActiveRef.current = true;
     lastAtomIdRef.current = moving.id;
-  });
+  }
 
   /** A frame of a bond dragged by itself (`moveDrag.bond`): its shift sprung or eased toward where it goes, published, and its thin lines. */
   function drawBond(
@@ -384,6 +433,7 @@ export default function MovePreview2D() {
     mThin.count = count;
     mThin.visible = count > 0;
     mThin.instanceMatrix.needsUpdate = true;
+    ringsNow.current = dragDotPoints(lines.flat());
   }
 
   return (
@@ -404,6 +454,17 @@ export default function MovePreview2D() {
           depthTest={true}
           toneMapped={false}
         />
+      </instancedMesh>
+      <instancedMesh
+        ref={ringInst}
+        name="drag rings"
+        key={"mv-rings-" + ringCap}
+        args={[undefined as any, undefined as any, ringCap]}
+        frustumCulled={false}
+        visible={false}
+      >
+        <circleGeometry args={[1, 64]} />
+        <meshBasicMaterial color={COLORS.highlight} transparent opacity={0} depthWrite={false} depthTest={true} toneMapped={false} />
       </instancedMesh>
       <mesh ref={cursorDot} frustumCulled={false} visible={false}>
         <circleGeometry args={[1, 32]} />

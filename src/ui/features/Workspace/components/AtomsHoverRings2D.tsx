@@ -6,20 +6,12 @@ import { COLORS, ALPHA } from "../../../theme/colors";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { ATOM_HOVER_RING_RADIUS_RATIO } from "../constants";
 import { useDrawnLayout } from "./drawnLayoutContext";
+import { RING_IN, RING_OUT, easeOutBack, easeOutCubic } from "./ringTiming";
 
-/** How long a ring takes to come in, and to go, in seconds. */
-const DUR_IN = 0.12;
-const DUR_OUT = 0.12;
 /** How long a pulse runs, in seconds: as a bond's band's (HoverOverlay2D). */
 const PULSE = 0.16;
-/** How far the ring overshoots as it comes in, bouncing to its size. */
-const BACK = 1.25;
-const easeOutBack = (u: number) => {
-  const c3 = BACK + 1;
-  const x = u - 1;
-  return 1 + c3 * x * x * x + BACK * x * x;
-};
-const easeOutCubic = (u: number) => 1 - Math.pow(1 - u, 3);
+const DUR_IN = RING_IN;
+const DUR_OUT = RING_OUT;
 
 /**
  * The ring behind the atom under the pointer. Each ring has its own way in:
