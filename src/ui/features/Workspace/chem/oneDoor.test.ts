@@ -11,6 +11,9 @@ import { describe, expect, it, vi } from "vitest";
 import { elementOf } from "../../../../lib/chem/elements";
 import { styleOf } from "../../../../lib/chem/style";
 import { chair } from "../../../../lib/layout/testdata/projections";
+import { layout2D } from "../../../../lib/layout/engine";
+import { fromSmiles } from "../../../../lib/layout/testdata/fromSmiles";
+import { drawingRecord } from "../../../../lib/layout/testdata/measure";
 import { newmanDrawing } from "../projections/newman";
 import { planStructure } from "../conversation/change";
 import { createWorkspaceDocument, emptyWorkspaceDocument, expandAbbreviation } from "../document";
@@ -21,7 +24,11 @@ import { drawnFromSmiles } from "../utils/smilesDrawn";
 import { cleanUp, laidOut } from "./cleanUp";
 import { nextFree } from "./engineLayout";
 import { structureFromSmiles, withoutStereoOpen } from "./fromSmiles";
-import { identityOfDrawn } from "./identityOf";
+import { identityInputOf, identityOfDrawn } from "./identityOf";
+import { forFlatReaders } from "./drawing";
+import { writeMolfile } from "../../../../lib/chem/molWriter";
+import { cipLabels } from "../../../../lib/chem/cip";
+import { editorModelOf, processFileContent } from "../utils/io";
 import { formulaOf } from "./make3d";
 import { seedIn3d } from "./testdata/flatSeed";
 import { apart, same } from "./testdata/oneDrawing";
@@ -39,6 +46,14 @@ vi.mock("../../../../lib/roles/worker", () => ({
 const root = fileURLToPath(new URL("../../../../../", import.meta.url));
 const bench = ["molecules.json", "heldout.json"].flatMap((f) => JSON.parse(readFileSync(resolve(root, "scripts/layout", f), "utf8")).molecules as { name: string; smiles?: string }[]);
 const smilesOf = (name: string) => bench.find((m) => m.name === name)!.smiles!;
+// (the bridged and compact polycycles that lie as their parent skeletons - chem/perception/skeletonParents - and a derivative of each)
+const rowMore: Record<string, string> = {
+  "Ingenol 3-angelate": "C[C@@H]1C[C@@H]2[C@@H](C2(C)C)[C@@H]3C=C([C@H]([C@]4([C@@]1(C3=O)C=C([C@@H]4OC(=O)/C(C)=C\\C)C)O)O)CO",
+  Decarbamoylsaxitoxin: "C1CN2C(=N[C@H]([C@H]3[C@]2(C1(O)O)NC(=N3)N)CO)N",
+  Dihydroartemisinin: "C[C@@H]1CC[C@H]2[C@H](C(O)O[C@H]3[C@@]24[C@H]1CC[C@](O3)(OO4)C)C",
+  "Gibberellin A1": "C[C@@]12[C@H](CC[C@@]3([C@@H]1[C@@H]([C@]45[C@H]3CC[C@](C4)(C(=C)C5)O)C(=O)O)OC2=O)O",
+};
+const ROW = ["Ingenol", "Saxitoxin", "Artemisinin", "Gibberellic acid", ...Object.keys(rowMore)];
 const style = styleOf(createWorkspaceDocument().getState().style);
 // (a conversation's frame with room for any structure of the bench: what is looked at is its drawing, not where it finds room)
 const ROOMY = { frame: { x0: -500, y0: -500, x1: 500, y1: 500 } } as Parameters<typeof planStructure>[1];
@@ -212,6 +227,45 @@ describe("a structure placed is drawn as the Clean-up key draws it", () => {
       expect(same(back), `${name} turned: ${JSON.stringify(back)}`).toBe(true);
     }
   }, 600000);
+
+  it("bridged and compact polycycles lying as their parent skeletons, a derivative of each among them: placed, the key gives the drawing placed; turned end for end, the key gives it back", async () => {
+    for (const name of ROW) {
+      const P = await placed(rowMore[name] ?? smilesOf(name));
+      const after = apart(P, await keyed(P));
+      expect(same(after), `${name}: ${JSON.stringify(after)}`).toBe(true);
+      const back = apart(P, await keyed(turned(P, Math.PI)));
+      expect(same(back), `${name} turned: ${JSON.stringify(back)}`).toBe(true);
+    }
+  }, 300000);
+
+  it("bridged and compact polycycles lying as their parent skeletons, a derivative of each among them: cleaned up, written as a MOL file and read back, the structure typed, every centre as it was", async () => {
+    for (const name of ROW) {
+      const smiles = rowMore[name] ?? smilesOf(name);
+      const P = await keyed(await placed(smiles));
+      const back = editorModelOf((await processFileContent("drawing.mol", writeMolfile(forFlatReaders(P)))).model);
+      expect(identityOfDrawn(back).unread, name).toEqual([]);
+      expect(identity(back), name).toBe(identity(drawnFromSmiles(smiles)));
+    }
+  }, 300000);
+
+  it("bridged and compact polycycles lying as their parent skeletons, a derivative of each among them: no bond runs through a label as the page draws them", () => {
+    for (const name of ROW) {
+      const g = fromSmiles(rowMore[name] ?? smilesOf(name));
+      const drawn = drawingRecord(g, layout2D(g));
+      expect("error" in drawn ? drawn.error : drawn.crossed, name).toEqual([]);
+    }
+  }, 300000);
+
+  it("artemisinin's C-3, its methyl on hashes and its peroxide drawn behind, reads 3R: the configuration typed", async () => {
+    const P = await keyed(await placed(smilesOf("Artemisinin")));
+    const { input } = identityInputOf(P);
+    // (C-3: the carbon bonded to two ring O's - the peroxide's and the ring's - and to a methyl)
+    const nb = (i: number) => input.bonds.flatMap((b) => (b.a === i ? [b.b] : b.b === i ? [b.a] : []));
+    const ringO = (j: number) => input.atoms[j].el === "O" && nb(j).length === 2;
+    const methyl = (j: number) => input.atoms[j].el === "C" && nb(j).length === 1;
+    const c3 = input.atoms.findIndex((a, i) => a.el === "C" && nb(i).filter(ringO).length === 2 && nb(i).some(methyl));
+    expect(cipLabels(input, { centres: [c3] }).centres.get(c3)).toEqual({ label: "R" });
+  }, 300000);
 
   it("a ring by its size is the ring placed from its SMILES, three to eight", async () => {
     for (let n = 3; n <= 8; n++) {
