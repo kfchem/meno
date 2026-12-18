@@ -12,6 +12,7 @@ import { elementOf } from "../../../../lib/chem/elements";
 import { styleOf } from "../../../../lib/chem/style";
 import { chair } from "../../../../lib/layout/testdata/projections";
 import { layout2D } from "../../../../lib/layout/engine";
+import { perceive } from "../../../../lib/layout/perceive";
 import { fromSmiles } from "../../../../lib/layout/testdata/fromSmiles";
 import { drawingRecord } from "../../../../lib/layout/testdata/measure";
 import { newmanDrawing } from "../projections/newman";
@@ -253,6 +254,16 @@ describe("a structure placed is drawn as the Clean-up key draws it", () => {
       const g = fromSmiles(rowMore[name] ?? smilesOf(name));
       const drawn = drawingRecord(g, layout2D(g));
       expect("error" in drawn ? drawn.error : drawn.crossed, name).toEqual([]);
+    }
+  }, 300000);
+
+  it("a centre whose bonds all lie in rings - where the rings meet in each of the row and in ginkgolide B - is marked on a bond of one ring, never on a bond two rings share", () => {
+    for (const name of [...ROW, "Ginkgolide B"]) {
+      const g = fromSmiles(rowMore[name] ?? smilesOf(name));
+      const { rings, neighbours } = perceive(g);
+      const ringsOn = (p: number, q: number) => rings.filter((r) => r.some((v, k) => [v, r[(k + 1) % r.length]].sort().join() === [p, q].sort().join())).length;
+      const shared = layout2D(g).wedges.filter((w) => w.to >= 0 && ringsOn(w.from, w.to) > 1 && neighbours[w.from].every((n) => ringsOn(w.from, n) > 0) && neighbours[w.from].some((n) => ringsOn(w.from, n) === 1));
+      expect(shared, name).toEqual([]);
     }
   }, 300000);
 
