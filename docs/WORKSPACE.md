@@ -3062,6 +3062,26 @@ to, and whether the view moves, all count them. Opened onto an empty page,
 it is fitted, as a canvas opens. Quick Add and a paste put what they make
 where the pointer is, in view already (the maintainer, 2026-10-18).
 
+A structure in 2D put down comes into view: it grows from its middle to its
+size over 220 ms, eased out - the time and curve the drawing goes to a new
+shape with - as a molecule in 3D put down has always grown from its centre
+(`utils/appear`). Every way of putting one down marks the atoms it brought,
+by the store's one call each (`pasteModel`, `appendModel`, `placeRead`, in
+the store's `appeared`): a file dropped or opened, several files, a record, a
+SMILES or a name or a group typed in Quick Add or the Space-twice field (a
+name from the Japanese names plugin too), a paste, a structure read from a
+figure or carried out of a PDF, a conversation's drawing. The drawing
+(`components/DrawnLayout`) draws each structure all of whose atoms are so
+marked at its share of its size, about the middle of its atoms, its letters
+and lines as small (`magnified`, as a structure shown smaller is), at each
+frame until the time is up. Hit areas follow the document's atoms, not the
+drawn ones, so that a structure can be pressed and dragged at once, and one
+the pointer has hold of is drawn whole. A put-down of more than 400 atoms
+comes in at once: it would be laid out afresh at each frame. Not a put-down,
+so not marked: a copy dragged (in hand), an atom or bond drawn, a structure
+grown on one there, Clean-up, and Undo and Redo, which keep their own
+motion.
+
 Fit takes in what is drawn round a selection as well as the structures - its turn handle, its port and its 3D button, each as large on the page at any zoom - so that they lie inside the view with a margin (components/selectionHandles).
 
 ## First steps
