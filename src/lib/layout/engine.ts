@@ -49,6 +49,7 @@ import { affineFit, axialOut, flatCost, idealPolyhedron, keepsConfigurations, pr
 import { bridgedRings, cageCore, isCage, solidSized, WHOLE_SOLID_MOST_ATOMS } from "../chem/perception/cages";
 import { sharesThreeAtoms } from "../chem/perception/rings";
 import { formFaults, formsView, planarRingIn, type FormFault, type FormsInfo } from "./cageForms";
+import { distinctFlats, openFlatFaults, solidStatesOpen } from "./openSolid";
 import { turnedApart, type JoinedSide, type Seen } from "./joinedCages";
 import { ringShape } from "./conformation";
 import { hydrogensWhereUnread, readStereo, sameConfiguration, wedgesForFlat, type DrawnAtom, type DrawnBond } from "./drawn";
@@ -854,6 +855,8 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
   // a cage seen from each of its best few sides, chosen among as a
   // macrocycle's shapes are, by what hangs from it (quinine's quinuclidine)
   const cageViews = new Map<number, CageView[]>();
+  // (a system of a structure typed with no configuration: its flat drawings, chosen among by the whole drawing - openSolid.ts)
+  const openFlats = new Map<number, Map<number, Point>[]>();
   // (each system drawn in perspective, as it was laid out: its views, for two joined by a bond to be turned apart)
   const inPerspective = new Map<number, SystemLayout>();
   // (the systems drawn flat that a solid would do for too, and those that
@@ -890,7 +893,8 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
     const e = etaOf.get(i);
     const u = unitOf.get(i);
     const views = cageViews.get(i);
-    return views ? views.length : e ? etaSpins(mol, e) : u ? unitVariants(mol, u) : ringSystemVariants(mol, mol.systems[i]);
+    const flats = openFlats.get(i);
+    return views ? views.length : flats ? flats.length : e ? etaSpins(mol, e) : u ? unitVariants(mol, u) : ringSystemVariants(mol, mol.systems[i]);
   };
   const variantsOf = (i: number) => shapesOf(i) + (alsoFromSmallRings(i) ? 1 : 0);
   const setVariant = (i: number, v: number) => {
@@ -907,6 +911,8 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
       } else others.delete(i);
       return;
     }
+    const flats = openFlats.get(i);
+    if (flats) return void local.set(i, flats[v]);
     const e = etaOf.get(i);
     const u = unitOf.get(i);
     // (a metal's chelates set round it one way or another: eased as laid flat)
@@ -943,6 +949,7 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
       holdExits(i, laid.rule);
     }
     local.set(i, laid.pos);
+    if (laid.flats) openFlats.set(i, laid.flats);
     laid.depth?.forEach((d, a) => (depth[a] = d));
     laid.hints?.forEach((m, a) => hints.set(a, m));
     for (const x of laid.exits ?? []) {
@@ -1224,6 +1231,16 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
           const keyOf = (r: typeof entry) => r.misread * 1e6 + r.faults * 1000 + r.crossings;
           if (!was) ranked.push(entry);
           else if (keyOf(entry) < keyOf(was)) Object.assign(was, entry);
+          continue;
+        }
+        // (a flat drawing of a structure typed with no configuration: the fewest faults, then the fewest crossings, then the first
+        //  offered - openSolid.ts)
+        if (openFlats.has(i)) {
+          const k = openFlatFaults(mol, piece, done.pos, mol.systems[i].atoms);
+          const entry = { v, misread: 0, faults: k.faults, crossings: k.crossings, cost: v, restUp: false };
+          const was = ranked.find((r) => r.v === v);
+          if (!was) ranked.push(entry);
+          else if (entry.faults * 1000 + entry.crossings < was.faults * 1000 + was.crossings) Object.assign(was, entry);
           continue;
         }
         const s = done.score + (views && v && !views[v].tied ? CAGE_VIEW_MARGIN : 0);
@@ -2148,6 +2165,8 @@ function standUp(mol: Molecule, piece: number[], pos: Grown): void {
  * cubane - as the cage it is, in perspective: whichever reads better.
  */
 type SystemLayout = {
+  /** A system of a structure typed with no configuration (openSolid.ts): its flat drawings, each to be tried with what hangs from it. */
+  flats?: Map<number, Point>[];
   pos: Map<number, Point>;
   depth?: Map<number, number>;
   hints?: Map<number, Map<number, Point>>;
@@ -2185,6 +2204,10 @@ function layoutSystem(mol: Molecule, i: number, asSolid = false, asWhole = false
   // a closed surface too large for a cage - C60 - seen through one face (schlegel.ts)
   const faces = schlegelFaces(mol, sys);
   if (faces) return { pos: schlegel(mol, sys, faces) };
+  // A system of a structure typed with no configuration at all that a solid would state one of - aconitine typed without its centres -
+  // is drawn flat, with or without a fault: the whole projected, its cage in perspective, chairs or forms would each show every centre
+  // in it by depth (openSolid.ts).
+  if (solidStatesOpen(mol, sys)) return openFlat(mol, sys);
   const flat = layoutFlat(mol, sys);
   // (the room the system's bonds out of it have counted: a flat drawing that leaves a substituent none is not one without a fault)
   const flatFaults = flatCost(mol, sys, flat.pos, flat.depth, true);
@@ -2436,7 +2459,19 @@ function keepsDoubleBonds(mol: Molecule, pos: ReadonlyMap<number, Point>): boole
   });
 }
 
-export function layoutFlat(given: Molecule, sys: RingSystem, variant?: number): SystemLayout {
+/**
+ * A system of a structure typed with no configuration drawn flat (openSolid.ts): with no depth - a bridge laid across a ring crosses it
+ * plain - and, where it is bridged, each flat drawing `layoutFlat` weighs offered, to be chosen among with what hangs from it.
+ */
+function openFlat(mol: Molecule, sys: RingSystem): SystemLayout {
+  const tried: Map<number, Point>[] = [];
+  const laid = layoutFlat(mol, sys, undefined, tried);
+  if (laid.hints || laid.exits) return laid;
+  const flats = distinctFlats([laid.pos, ...tried], sys.atoms);
+  return flats.length > 1 ? { pos: flats[0], flats } : { pos: laid.pos };
+}
+
+export function layoutFlat(given: Molecule, sys: RingSystem, variant?: number, tried?: Map<number, Point>[]): SystemLayout {
   // (as laid out already in choosing its rings)
   const kept = variant == null ? keptFlat(given, sys) : null;
   if (kept) return kept;
@@ -2474,11 +2509,13 @@ export function layoutFlat(given: Molecule, sys: RingSystem, variant?: number): 
   // stays regular and which arcs round it decides whether it reads
   if (bridged && !large) {
     flat = eased(flat);
+    tried?.push(flat);
     // (which ring stays regular counting the room its bonds out of it leave, as well)
     const roomed = (pos: Map<number, Point>) => cost(pos) + flatCost(mol, sys, pos, undefined, true) - flatCost(mol, sys, pos);
     let least = roomed(flat);
     for (const r of sys.rings) {
       const trial = eased(placeRingSystem(mol, sys, variant ?? 0, r));
+      tried?.push(trial);
       const c = roomed(trial);
       if (c < least - 1e-9) {
         least = c;
@@ -2489,6 +2526,7 @@ export function layoutFlat(given: Molecule, sys: RingSystem, variant?: number): 
     // rings flat and regular, the bridge across the face of one
     if (least >= 1) {
       const across = bridgeAcross(mol, sys);
+      if (across) tried?.push(across.pos);
       if (across && flatCost(mol, sys, across.pos, across.depth) < least) return across;
     }
   }
