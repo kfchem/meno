@@ -42,8 +42,8 @@ describe("a fatty acyl's links", () => {
     ]);
   });
 
-  it("none for an acyl that is no fatty acyl's: a propanoyl, an acetyl, a branched chain, a ketone, a ring's", () => {
-    for (const smiles of ["CCC(=O)OC1CCCCC1", "CC(=O)OC1CCCCC1", "CC(C)CCCC(=O)OC1CCCCC1", "CCCCCCCC(=O)C1CCCCC1", "C1CCCCCCC(=O)OCCCC1"]) {
+  it("none for an acyl that is no fatty acyl's - a propanoyl, an acetyl, a branched chain, a ketone, a ring's - nor for one on no ester or amide: an acid, a thioester", () => {
+    for (const smiles of ["CCC(=O)OC1CCCCC1", "CC(=O)OC1CCCCC1", "CC(C)CCCC(=O)OC1CCCCC1", "CCCCCCCC(=O)C1CCCCC1", "C1CCCCCCC(=O)OCCCC1", "CCCCCCCC(=O)O", "CCCCCCCC(=O)SC1CCCCC1"]) {
       expect(linksOf(smiles), smiles).toEqual([]);
     }
   });
