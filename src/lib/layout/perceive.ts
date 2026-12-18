@@ -8,7 +8,7 @@ import type { LabelSide } from "./names";
 import { bridgesToMetal, drawnRoundMetal } from "../chem/perception/elements";
 import type { ChemAtom, ChemBond, ChemGraph } from "../chem/perception/graph";
 import { factsOf } from "../chem/perception/facts";
-import { ringsDrawnAsSugars, type RingDrawnAsSugar, type Sugars } from "../chem/perception/sugars";
+import { dinucleotidesOf, nucleosidesOf, ringsDrawnAsSugars, type Dinucleotide, type Nucleoside, type RingDrawnAsSugar, type Sugars } from "../chem/perception/sugars";
 import type { Acyls } from "../chem/perception/acyls";
 import type { Residues } from "../chem/perception/residues";
 import type { Steroid } from "../chem/perception/steroids";
@@ -137,6 +137,10 @@ export type Molecule = {
   sugars: Sugars;
   /** The rings drawn as a sugar's ring, as the core has them (`ringsDrawnAsSugars`): asked once, here, and carried. */
   sugarRings: readonly RingDrawnAsSugar[];
+  /** The nucleosides' furanoses, each with C1', C4', C5' and its base's N, as the core has them (`nucleosidesOf`): asked once, here, and carried. */
+  nucleosides: readonly Nucleoside[];
+  /** The pairs of those joined 5' to 5' through a diphosphate, as the core has them (`dinucleotidesOf`). */
+  dinucleotides: readonly Dinucleotide[];
   /** The acyl carbons and their kinds, as the core has them (`Facts.acyls`): asked once, here, and carried. */
   acyls: Acyls;
   /** The residues of a peptide, as the core has them (`Facts.residues`): asked once, here, and carried. */
@@ -376,6 +380,8 @@ export function perceive(input: LayoutInput): Molecule {
     pieces.push(piece);
   }
 
+  const sugarRings = ringsDrawnAsSugars(graph, facts);
+  const nucleosides = nucleosidesOf(graph, facts, sugarRings);
   return {
     input,
     n,
@@ -392,7 +398,9 @@ export function perceive(input: LayoutInput): Molecule {
     ringBonds,
     pieces,
     sugars: facts.sugars,
-    sugarRings: ringsDrawnAsSugars(graph, facts),
+    sugarRings,
+    nucleosides,
+    dinucleotides: dinucleotidesOf(facts, nucleosides),
     acyls: facts.acyls,
     residues: facts.residues,
     steroids: facts.steroids,

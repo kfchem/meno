@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { measured } from "../../testing/timeouts";
-import { fattyAcid, lipid, peptide, ROW, seen, type Statement } from "./testdata/classStatements";
+import { chainsOnTheirLines, fattyAcid, lipid, peptide, seen, type Statement } from "./testdata/classStatements";
 
 // The classes as ruled today, the chains: amino acids, peptides, fatty acids and lipids (see ./classesToday.test.ts for the rulings and
 // the rules they rest on), each statement asserted on main's drawing of the benchmark's molecule, one that does not hold recorded as it
@@ -71,26 +71,23 @@ const statements: Statement[] = [
     says: "its backbone 6-9-10-11, C=O 11-12 and NH2 10-14 on L-phenylalanine's angles, within a degree",
     holds: (s) => pairs.every(([i, j]) => Math.abs(s.direction(TRP[i], TRP[j]) - seen("L-Phenylalanine").direction(PHE[i], PHE[j])) < 1),
   },
-  // Fatty acids. Oleic acid, CCCCCCCC/C=C\CCCCCCCC(=O)O: 17 C-1, 18 its =O, 0 C-18, the C=C 8=9. Arachidonic acid,
-  // CCCCC/C=C\C/C=C\C/C=C\C/C=C\CCCC(=O)O: 19 C-1, 20 its =O, 0 C-20, the C=C's 5=6, 8=9, 11=12, 14=15.
+  // Fatty acids. Stearic acid, CCCCCCCCCCCCCCCCCC(=O)O: 17 C-1, 18 its =O, 0 C-18. Oleic acid, CCCCCCCC/C=C\CCCCCCCC(=O)O: 17 C-1,
+  // 18 its =O, 0 C-18, the C=C 8=9. Arachidonic acid, CCCCC/C=C\C/C=C\C/C=C\C/C=C\CCCC(=O)O: 19 C-1, 20 its =O, 0 C-20, the C=C's
+  // 5=6, 8=9, 11=12, 14=15 - four in a row, so folded.
+  ...fattyAcid("Stearic acid", 17, 18, 0, []),
   ...fattyAcid("Oleic acid", 17, 18, 0, [[8, 9]]),
   ...fattyAcid("Arachidonic acid", 19, 20, 0, [
     [5, 6],
     [8, 9],
     [11, 12],
     [14, 15],
-  ]).map((x, k) => (k === 1 ? { ...x, notYet: ROW } : x)),
-  // Lipids. Triolein: its oleoyls from 17 (=O 18) to 0, from 23 (=O 24) to 41, from 44 (=O 45) to 62. POPC: its palmitoyl from 15
-  // (=O 16) to 0, its oleoyl from 33 (=O 34) to 51.
-  ...lipid("Triolein", [
-    [17, 18, 0],
-    [23, 24, 41],
-    [44, 45, 62],
-  ]).map((x) => ({ ...x, notYet: ROW })),
-  ...lipid("POPC", [
-    [15, 16, 0],
-    [33, 34, 51],
   ]),
+  // Lipids. Triolein: its oleoyls from 17 (=O 18) to 0, the C=C 8=9; from 23 (=O 24) to 41, 32=33; from 44 (=O 45) to 62, 53=54 -
+  // the first two to the left, the third to the right. POPC: its palmitoyl from 15 (=O 16) to 0, its oleoyl from 33 (=O 34) to 51,
+  // the C=C 42=43.
+  ...lipid("Triolein", [[17, 18, 0, [[8, 9]]], [23, 24, 41, [[32, 33]]]], [[44, 45, 62, [[53, 54]]]]),
+  ...lipid("POPC", [[15, 16, 0], [33, 34, 51, [[42, 43]]]]),
+  chainsOnTheirLines("POPC", [[15, 16, 0], [33, 34, 51, [[42, 43]]]]),
 ];
 
 describe("amino acids, peptides, fatty acids and lipids as ruled today, on main's drawing", () => {

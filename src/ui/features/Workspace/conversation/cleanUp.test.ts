@@ -47,6 +47,12 @@ async function awry(smiles: string): Promise<Model> {
   return { ...m, atoms: m.atoms.map((a) => ({ ...a, x: 20 + a.x - cx + (L / 3) * Math.sin(a.id * 1.7), y: 20 + a.y - cy + (L / 3) * Math.cos(a.id * 2.3) })) };
 }
 
+/** `m` turned a quarter turn about the middle of its atoms, as by hand. */
+function quarterTurned(m: Model): Model {
+  const [cx, cy] = [m.atoms.reduce((s, a) => s + a.x, 0) / m.atoms.length, m.atoms.reduce((s, a) => s + a.y, 0) / m.atoms.length];
+  return { ...m, atoms: m.atoms.map((a) => ({ ...a, x: cx - (a.y - cy), y: cy + (a.x - cx) })) };
+}
+
 /** A page holding `model` - its next name past its own - with a conversation over FRAME that may read and propose. */
 function page(model: Model) {
   const doc = createWorkspaceDocument();
@@ -89,10 +95,11 @@ const atomForAtom = (m: Model) => ({
 
 /**
  * For each option of the one table, a structure it changes something for, drawn awry: 4-(tert-butyldimethylsilyloxy)butanol's OTBS
- * for Labels, a glucopyranose for Chairs. A new option takes a structure here - the sweep below asks for one.
+ * for Labels, ibuprofen for Way round, a glucopyranose for Chairs. A new option takes a structure here - the sweep below asks for one.
  */
 const FOR: Readonly<Record<CleanUpField, string>> = {
   labels: "CC(C)(C)[Si](C)(C)OCCCCO",
+  wayRound: "CC(C)Cc1ccc(cc1)C(C)C(=O)O",
   chairs: "OC[C@H]1O[C@@H](O)[C@H](O)[C@@H](O)[C@@H]1O",
 };
 
@@ -105,11 +112,12 @@ describe("clean_up with options: the screen's run with the same picks, atom for 
 
   for (const row of CLEAN_UP_ROWS) {
     it(`${row.name}: each choice, and none given, draws what Clean up with options draws with that pick`, async () => {
-      const m = await awry(FOR[row.field]);
+      // (Way round on a drawing turned a quarter turn: As it lies keeps it so, Standard turns it back)
+      const m = row.field === "wayRound" ? quarterTurned(await awry(FOR[row.field])) : await awry(FOR[row.field]);
       const first = Math.min(...m.atoms.map((a) => a.id));
       const drawn: Model[] = [];
-      // (none given, an empty record, then each choice: the screen's run picking it, the menu's structure the one under the pointer)
-      const asks: { options?: Picks; picks: Picks }[] = [{ picks: {} }, { options: {}, picks: {} }, ...row.choices.map((c) => ({ options: { [row.field]: c.value }, picks: { [row.field]: c.value } }))];
+      // (none given, an empty record, then each choice - but a bond's: those are named by a bond, asked in cleanUpWith.test.ts: the screen's run picking it, the menu's structure the one under the pointer)
+      const asks: { options?: Picks; picks: Picks }[] = [{ picks: {} }, { options: {}, picks: {} }, ...row.choices.filter((c) => c.value !== "level" && c.value !== "upright").map((c) => ({ options: { [row.field]: c.value }, picks: { [row.field]: c.value } }))];
       for (const ask of asks) {
         const p = page(m);
         await p.cleanUpCalled({ ids: [`structure:${first}`], ...(ask.options ? { options: ask.options } : {}) });
@@ -165,6 +173,24 @@ describe("clean_up with options: the screen's run with the same picks, atom for 
       expect([a.ok, Object.values(a.answer.labels ?? {})], labels).toEqual([true, want]);
       const theirs = await screen(m, (store) => cleanUp(store, first, askedOf({ labels })));
       expect(atomForAtom(p.doc.getState().model), labels).toEqual(atomForAtom(theirs));
+    }
+  }, 120000);
+
+  it("Labels: Written by name, alkyls drawn draws vinylcyclohexane, allylbenzene and cyclohexylbenzene whole and writes 4-cyclohexylpiperidine's Cy - each the screen's drawing with the same pick", async () => {
+    for (const [smiles, want] of [
+      ["C=CC1CCCCC1", []],
+      ["C=CCc1ccccc1", []],
+      ["C1CCC(CC1)c1ccccc1", []],
+      ["C1CC(CCN1)C1CCCCC1", ["Cy"]],
+    ] as const) {
+      const m = await awry(smiles);
+      const first = Math.min(...m.atoms.map((a) => a.id));
+      const p = page(m);
+      await p.cleanUpCalled({ ids: [`structure:${first}`], options: { labels: "byNameAlkylsDrawn" } });
+      const a = p.answers()[0] as { ok: true; answer: { labels?: Record<string, string> } };
+      expect([a.ok, Object.values(a.answer.labels ?? {})], smiles).toEqual([true, want]);
+      const theirs = await screen(m, (store) => cleanUp(store, first, askedOf({ labels: "byNameAlkylsDrawn" })));
+      expect(atomForAtom(p.doc.getState().model), smiles).toEqual(atomForAtom(theirs));
     }
   }, 120000);
 });
@@ -246,7 +272,7 @@ describe("clean_up: what it keeps, what it takes by a part, and what it refuses"
 
   it("refuses what the screen does not offer, and what is not of the table, in words - the page as it was", async () => {
     const refusals: [Record<string, unknown>, string][] = [
-      [{ ids: ["structure:1"], options: { label: "auto" } }, 'Clean-up has no option "label": only "labels", "chairs"'],
+      [{ ids: ["structure:1"], options: { label: "auto" } }, 'Clean-up has no option "label": only "labels", "wayRound", "chairs"'],
       [{ ids: ["structure:1"], options: { labels: "none" } }, '"labels" is one of "auto", "byName", "byNameAlkylsDrawn", "drawnOut", "kept", not "none"'],
       [{ ids: ["structure:1"], options: "drawnOut" }, '"options" is an object - Options by name'],
       [{ ids: ["structure:1"], options: { chairs: "flat" } }, 'Clean-up\'s "chairs" is for sugar rings: none of these structures holds any'],

@@ -14,6 +14,10 @@ const MORE: Record<string, string> = {
   Progesterone: "CC(=O)[C@H]1CC[C@@H]2[C@@]1(CC[C@H]3[C@H]2CCC4=CC(=O)CC[C@]34C)C",
   Digitoxigenin: "C[C@]12CC[C@@H](C[C@H]1CC[C@@H]3[C@@H]2CC[C@]4([C@@]3(CC[C@@H]4C5=CC(=O)OC5)O)C)O",
   Diosgenin: "C[C@@H]1CC[C@@]2([C@H]([C@H]3[C@@H](O2)C[C@@H]4[C@@]3(CC[C@H]5[C@H]4CC=C6[C@@]5(CC[C@@H](C6)O)C)C)C)OC1",
+  Guanosine: "C1=NC2=C(N1[C@H]3[C@@H]([C@@H]([C@H](O3)CO)O)O)N=C(NC2=O)N",
+  Uridine: "C1=CN(C(=O)NC1=O)[C@H]2[C@@H]([C@@H]([C@H](O2)CO)O)O",
+  Thymidine: "CC1=CN(C(=O)NC1=O)[C@H]2C[C@@H]([C@H](O2)CO)O",
+  "Cyclic AMP": "C1[C@@H]2[C@H]([C@H]([C@@H](O2)N3C=NC4=C(N=CN=C43)N)O)OP(=O)(O1)O",
   "L-Phenylalanine": "C1=CC=C(C=C1)C[C@@H](C(=O)O)N",
   "L-Histidine": "C1=C(NC=N1)C[C@@H](C(=O)O)N",
   "L-Glutamic acid": "C(CC(=O)O)[C@@H](C(=O)O)N",
@@ -22,6 +26,7 @@ const MORE: Record<string, string> = {
   "L-Threonine": "C[C@H]([C@@H](C(=O)O)N)O",
   "Ala-Phe-Gly": "C[C@H](N)C(=O)N[C@@H](Cc1ccccc1)C(=O)NCC(=O)O",
   "Leu-enkephalin": "N[C@@H](Cc1ccc(O)cc1)C(=O)NCC(=O)NCC(=O)N[C@@H](Cc1ccccc1)C(=O)N[C@@H](CC(C)C)C(=O)O",
+  "Stearic acid": "CCCCCCCCCCCCCCCCCC(=O)O",
 };
 
 const smilesOf = (name: string) =>
@@ -247,13 +252,31 @@ export function peptide(molecule: string, chain: number[]): Statement[] {
   ];
 }
 
+/**
+ * A fatty acid - C-1 `c1`, its =O `o`, its last carbon `end`, its cis double bonds `doubles` in order from the end: C-1 at the right
+ * with its C=O up; and with one or two cis double bonds, or none, its chain a level zigzag, stepping at each; with three or more in a
+ * row, folded back on itself, C-1 above its last carbon, both at the right, the fold at the left.
+ */
 export function fattyAcid(molecule: string, c1: number, o: number, end: number, doubles: [number, number][]): Statement[] {
   // (the runs between the double bonds: from the end to the first, ..., from the last to C-1)
   const cuts = [end, ...doubles.flat(), c1];
   const runs = Array.from({ length: doubles.length + 1 }, (_, k) => [cuts[2 * k], cuts[2 * k + 1]] as const);
   const chain = Array.from({ length: Math.abs(c1 - end) + 1 }, (_, k) => Math.min(c1, end) + k);
+  const right = { molecule, says: `C-1 ${c1} at the right with its C=O up`, holds: (s: Seen) => chain.every((x) => !s.right(x, c1)) && s.right(c1, end) && s.above(o, c1) };
+  if (doubles.length >= 3)
+    return [
+      right,
+      {
+        molecule,
+        says: `the chain folded back on itself: C-1 ${c1} above its last carbon ${end}, both three bonds or more right of the fold's leftmost atom`,
+        holds: (s) => {
+          const left = Math.min(...chain.map((x) => s.d.x[x]));
+          return s.above(c1, end) && [c1, end].every((x) => s.d.x[x] - left >= 3 * s.L);
+        },
+      },
+    ];
   return [
-    { molecule, says: `C-1 ${c1} at the right with its C=O up`, holds: (s) => chain.every((x) => !s.right(x, c1)) && s.right(c1, end) && s.above(o, c1) },
+    right,
     {
       molecule,
       says: "the chain a level zigzag, stepping at each cis double bond",
@@ -263,17 +286,53 @@ export function fattyAcid(molecule: string, c1: number, o: number, end: number, 
   ];
 }
 
-/** A lipid: each acyl chain - [its carbonyl carbon, its =O, its last carbon] - with its carbonyl at the right and its C=O up, the chains parallel. */
-export function lipid(molecule: string, chains: [number, number, number][]): Statement[] {
+/** An acyl chain of a lipid: its carbonyl carbon, its =O, its last carbon, and its cis double bonds, each by its two carbons. */
+export type Acyl = [c1: number, o: number, end: number, doubles?: [number, number][]];
+
+/**
+ * A lipid: its acyl chains, each with its C=O up; those that leave its glycerol to the left - a phospholipid's two, a triglyceride's
+ * first two - side by side, parallel and level, each carbonyl at its chain's right; a chain that leaves to the right, a triglyceride's
+ * third, with its carbonyl at its left.
+ */
+export function lipid(molecule: string, left: Acyl[], right: Acyl[] = []): Statement[] {
+  const all = [...left, ...right];
+  const list = (chains: Acyl[]) => chains.map(([c1]) => c1).join(" and ");
   return [
-    { molecule, says: "each chain's carbonyl at its right, its tail to the left, its C=O up", holds: (s) => chains.every(([c1, o, end]) => s.right(c1, end) && s.above(o, c1)) },
+    { molecule, says: "each chain's C=O up", holds: (s) => all.every(([c1, o]) => s.above(o, c1)) },
     {
       molecule,
-      says: "the chains parallel",
+      says: `the chains from ${list(left)} to the left, their carbonyls at their right, parallel and level`,
       holds: (s) => {
-        const ways = chains.map(([c1, , end]) => s.direction(c1, end));
-        return ways.every((w) => Math.abs(((w - ways[0] + 540) % 360) - 180) < 15);
+        const ways = left.map(([c1, , end]) => s.direction(c1, end));
+        return left.every(([c1, , end]) => s.right(c1, end)) && ways.every((w) => offLevel(w) < 15 && Math.abs(((w - ways[0] + 540) % 360) - 180) < 15);
       },
     },
+    ...(right.length ? [{ molecule, says: `the chain from ${list(right)} to the right, its carbonyl at its left`, holds: (s: Seen) => right.every(([c1, , end]) => s.right(end, c1)) }] : []),
   ];
+}
+
+/**
+ * A lipid's acyl chains each straight: every carbon of a chain within one bond length of its run's line - the runs the chain's
+ * stretches between its steps, a step a cis double bond with the bond on either side of it, each run's line through its first and
+ * last carbons - so that no end hooks off its line.
+ */
+export function chainsOnTheirLines(molecule: string, chains: Acyl[]): Statement {
+  return {
+    molecule,
+    says: `every carbon of the chains from ${chains.map(([c1]) => c1).join(" and ")} within one bond length of its run's line, the runs between its steps`,
+    holds: (s) =>
+      chains.every(([c1, o, end, doubles = []]) => {
+        // (the chain's carbons numbered on from C-1 to its end, its =O passed over; the runs cut at each step, nearest C-1 first: from C-1
+        // to the carbon before the double bond's near carbon, and so on from the carbon after its far carbon)
+        const step = Math.sign(end - c1);
+        const ends = doubles.map(([p, q]) => (step * (q - p) > 0 ? [p - step, q + step] : [q - step, p + step])).sort((u, v) => step * (u[0] - v[0]));
+        const cuts = [c1, ...ends.flat(), end];
+        return Array.from({ length: doubles.length + 1 }, (_, k) => [cuts[2 * k], cuts[2 * k + 1]]).every(([p, q]) => {
+          const [dx, dy] = [s.d.x[q] - s.d.x[p], s.d.y[q] - s.d.y[p]];
+          const len = Math.hypot(dx, dy);
+          const atoms = Array.from({ length: Math.abs(q - p) + 1 }, (_, k) => p + step * k).filter((a) => a !== o);
+          return atoms.every((a) => Math.abs((s.d.x[a] - s.d.x[p]) * dy - (s.d.y[a] - s.d.y[p]) * dx) / len <= s.L + 1e-9);
+        });
+      }),
+  };
 }

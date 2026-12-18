@@ -32,8 +32,9 @@
  * ./cleanUpOptions), every group Meno has a name for - methyl and ethyl
  * too - and every formula is written, the largest first, as long as two
  * atoms of the structure stay drawn (`namedContractions`); asked so with
- * alkyls drawn (*Written by name, alkyls drawn*), the same but an alkyl
- * on a carbon, drawn, and the ring a structure is built on, drawn.
+ * alkyls drawn (*Written by name, alkyls drawn*), the same but an alkyl,
+ * vinyl or allyl on a carbon, drawn, and the ring a structure is built
+ * on, drawn.
  *
  * A heteroatom that hangs by one bond, all else on it now named, is written
  * with them in one label, as chemists write it: OTBS, NHBoc, PPh3, PPh2 -
@@ -491,11 +492,13 @@ export function wholeIon(g: ContractGraph, keep: ReadonlySet<number> = new Set()
  * groups alike in size, the one whose atoms are all `written` - a label already on the drawing - first: phenylcyclohexane with its
  * phenyl written keeps it so, and draws the cyclohexyl.
  *
- * `alkylsDrawn` (*Written by name, alkyls drawn*): an alkyl on a carbon - carbons alone, joined by single bonds, in no ring: methyl,
- * ethyl, isopropyl, tert-butyl - is drawn, a terminal bond read as a methyl (IUPAC, Brecher 2008, GR-1.4): toluene is drawn, and
- * anisole's methyl is written, OMe. And a group holding a ring is written only where the structure has a ring besides - the ring it
- * is built on stays drawn: anisole's and trifluorotoluene's phenyl are drawn, their OMe and CF3 written - but for a protecting group
- * doing its work, written whatever it holds (OTs on ethanol).
+ * `alkylsDrawn` (*Written by name, alkyls drawn*): a chain of carbons alone, in no ring, on a carbon - methyl, ethyl, isopropyl,
+ * tert-butyl, and vinyl and allyl too - is drawn, a terminal bond read as a methyl (IUPAC, Brecher 2008, GR-1.4): toluene, styrene and
+ * allylbenzene are drawn, and anisole's methyl is written, OMe. And a group holding a ring - Ph, Cy, Bz - is written only where the
+ * structure is built on a ring besides, one in no group that has a name: the ring it is built on stays drawn - anisole's and
+ * trifluorotoluene's phenyl are drawn, their OMe and CF3 written; cyclohexylbenzene is drawn, each ring a group of the other's;
+ * 4-cyclohexylpiperidine is built on its piperidine, and its Cy written - but for a protecting group doing its work, written whatever
+ * it holds (OTs on ethanol).
  */
 export function namedContractions(
   g: ContractGraph,
@@ -505,12 +508,14 @@ export function namedContractions(
 ): Contraction[] {
   const P = prepared(g);
   const was = (f: Found) => (f.atoms.every((a) => P.isH(a) || written.has(a)) ? 1 : 0);
+  const named = found(g, P);
   const rings = alkylsDrawn ? ringAtoms(g, P) : new Set<number>();
   const holdsRing = (f: Found) => f.atoms.some((a) => rings.has(a));
-  const alkyl = (f: Found) => f.atoms.every((a) => P.isH(a) || (g.atoms[a].el === "C" && !rings.has(a) && P.heavy(a).every((v) => P.order.get(key(a, v)) === 1)));
-  const writes = (f: Found) =>
-    !alkylsDrawn || (!(g.atoms[f.p].el === "C" && alkyl(f)) && (!holdsRing(f) || doingItsWork(g, f) || [...rings].some((r) => !f.atoms.includes(r))));
-  const all = [...found(g, P), ...formulas(g, P)].filter(writes).sort((x, y) => y.heavy - x.heavy || was(y) - was(x));
+  const chain = (f: Found) => f.atoms.every((a) => P.isH(a) || (g.atoms[a].el === "C" && !rings.has(a)));
+  // (built on a ring: one with an atom in no group that has a name)
+  const builtOnRing = [...rings].some((r) => !named.some((f) => f.atoms.includes(r)));
+  const writes = (f: Found) => !alkylsDrawn || (!(g.atoms[f.p].el === "C" && chain(f)) && (!holdsRing(f) || doingItsWork(g, f) || builtOnRing));
+  const all = [...named, ...formulas(g, P)].filter(writes).sort((x, y) => y.heavy - x.heavy || was(y) - was(x));
   const heavy = g.atoms.flatMap((_, i) => (P.isH(i) ? [] : [i]));
   // (the atoms left drawn, not in any label: two or more)
   const left = (cs: readonly Contraction[]) => {
