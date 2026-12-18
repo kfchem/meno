@@ -1,7 +1,8 @@
 import { rowsFor, type CleanUpRow } from "../../../../lib/chem/cleanUpOptions";
 import { factsOf } from "../../../../lib/chem/perception/facts";
 import type { ChemGraph } from "../../../../lib/chem/perception/graph";
-import type { Model } from "../store/types";
+import type { Arrow, Model, Plus } from "../store/types";
+import { mappedSteps } from "./alikeAcross";
 import { piecesAsked } from "./cleanUp";
 import { readAs } from "./drawing";
 import { inPerspective } from "./wayRound";
@@ -23,11 +24,21 @@ const holdsSugar = (part: Model) => sugarRingAtoms(part).size > 0;
  * The options *Clean up with options* lists for the structures that hold `around` - every structure, where none is said - as Clean-up
  * takes them (chem/cleanUp `piecesAsked`, a label alone among them): those that can change anything there (lib/chem/cleanUpOptions
  * `rowsFor`) - whole, or by a part selected (`asked.part`); and, where the screen was opened on a bond of one of them or one bond is
- * selected (`asked.bond`), what is said of that bond. None, where there is no structure.
+ * selected (`asked.bond`), what is said of that bond; and, where one of them lies in a step of a reaction drawn with the page's arrows
+ * and "+" signs (`scheme`) whose atom map stands (chem/alikeAcross `mappedSteps`), what is said of the step. None, where there is no
+ * structure.
  */
-export function cleanUpRowsAt(model: Model, around: number | Iterable<number> | null, asked: { part?: boolean; bond?: number } = {}): CleanUpRow[] {
+export function cleanUpRowsAt(
+  model: Model,
+  around: number | Iterable<number> | null,
+  asked: { part?: boolean; bond?: number } = {},
+  scheme: { arrows: readonly Arrow[]; pluses: readonly Plus[] } = { arrows: [], pluses: [] },
+): CleanUpRow[] {
   const parts = piecesAsked(model, around, true);
   if (!parts.length) return [];
   const bond = asked.bond != null && parts.some((p) => p.bonds.some((b) => b.id === asked.bond));
-  return rowsFor({ whole: !asked.part, sugar: parts.some(holdsSugar), turnable: parts.some((p) => p.bonds.length > 0) && !parts.some(inPerspective), bond });
+  const atoms = new Set(parts.flatMap((p) => p.atoms.map((a) => a.id)));
+  // (the maps first: a page whose arrows keep none is read no further)
+  const mapped = scheme.arrows.some((a) => a.atomMap) && mappedSteps(model, scheme.arrows, scheme.pluses).some((s) => [...s.before, ...s.after].some((ids) => ids.some((id) => atoms.has(id))));
+  return rowsFor({ whole: !asked.part, sugar: parts.some(holdsSugar), turnable: parts.some((p) => p.bonds.length > 0) && !parts.some(inPerspective), bond, reaction: mapped });
 }

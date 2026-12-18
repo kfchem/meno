@@ -2488,6 +2488,12 @@ open the same way for both kinds.
   in perspective is never turned: asked to be, it is refused, said. The
   turn comes after the layout, so the layout's rows never see it, and its
   tests state each turn against the standard drawing as it is made now.
+  *Reaction*: *Each on its own*, or *Alike across the arrow* - each
+  structure of a mapped reaction step laid out by the door as asked, then
+  each after its arrow set the way round, by the lattice and turned over
+  where that lies nearer, that puts its mapped atoms nearest the
+  structure's before the arrow (`src/ui/features/Workspace/chem/alikeAcross.ts`);
+  this too comes after the layout.
   *Clean up with options* asks the chemist's picks;
   the same table gives the form a conversation is told (a JSON Schema,
   `optionsForm`) and reads what it gives (`optionsRead`: an option left
@@ -2549,7 +2555,10 @@ turned a quarter turn by hand, then *As it lies*, is the key's drawing
 turned a quarter turn, each piece Clean-up lays out about its own middle
 (W1), and a bond named lies level or upright within a millionth of a
 radian, its piece the key's drawing turned by the smaller turn and every
-other piece as the key draws it (W2). It says the ways agree, not that the drawing is right; that
+other piece as the key draws it (W2); and the structure turned a quarter
+turn before an arrow and as placed after it, mapped atom to atom, then
+*As it lies* and *Alike across the arrow*: what is after the arrow is
+what is before it (R1). It says the ways agree, not that the drawing is right; that
 stays with the benchmark.
 
 ## When the layout cannot draw it right

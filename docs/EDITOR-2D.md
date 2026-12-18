@@ -2924,6 +2924,40 @@ All hover-based, as above.
       part drawn afresh between the rest's atoms, and the whole turned
       again where the part moved the bond, so that it lies so exactly;
       every atom outside the part keeps its distance to every other.
+    - *Reaction* (last): *Each on its own* (the key's: each structure
+      drawn as the other options draw it, whatever stands across an
+      arrow from it) or *Alike across the arrow* (every structure of the
+      reaction step cleaned up as the other options ask, then each
+      structure after the arrow set the way round - a step of the
+      lattice, 30 degrees, turned over too where that lies nearer - that
+      puts its mapped atoms nearest where their partners lie in the
+      structure before the arrow it shares most mapped atoms with: the
+      least sum of squared moves about the common middle, on a tie not
+      turned over, then the smaller turn. Turned over, every wedge and
+      hash on it is exchanged, as *Turn over* exchanges them, so the
+      compound is the same, seen from its other side; it is never made
+      larger or smaller, and no R or S is shown. Each structure stays
+      where it stands, about its own middle, so arrows, "+" signs and
+      captions stay with it; all of them ease into place together, one
+      undo step. The structure before the arrow is always the one
+      followed, whichever was right-clicked: in a scheme of several
+      steps each step follows the structure before its own arrow, set
+      first, so the whole scheme follows its first starting material -
+      methyl benzoate to benzoic acid to benzoyl chloride, the acid
+      comes out turned over and a half turn against the ester, and the
+      chloride, which lies as the acid, is turned over with it; anisole
+      to 4-bromoanisole, the product comes out a half turn round and is
+      turned back. Which atoms are which is the atom map *Atom map*
+      made for the step and kept on its arrow (docs/ATOM-MAPPING.md),
+      where it still stands for the drawing - a partial map by the atoms
+      it pairs - so the row is listed only where a structure right-
+      clicked lies in a step whose map is made; a step joined to it
+      through a structure of both is cleaned up with it. Where a
+      structure after the arrow shares fewer than three mapped atoms not
+      in one line with the one before it, it is cleaned up on its own and
+      Meno says "These structures share too little to be drawn alike.";
+      one that holds a ring system in perspective is never turned, and
+      that is said too. Listed for whole structures.)
     The options are one table (lib/chem/cleanUpOptions): its rows on this
     screen, the form a conversation is told them in, and the record the
     one door takes (docs/LAYOUT-2D.md, *One door*) all come from it, so a

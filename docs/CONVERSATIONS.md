@@ -1075,7 +1075,11 @@ person's draws, atom for atom.
   reading uses. An option set otherwise than its first value is taken only
   where the screen offers it (`cleanUpRowsAt`): for whole structures, and
   where it changes anything - *Chairs* where a structure holds a sugar
-  ring; elsewhere it is refused, saying so.
+  ring, *Reaction* where one lies in a reaction step whose atom map is
+  made; elsewhere it is refused, saying so. `{"reaction": "alike"}` cleans
+  up every structure of the step, as the screen does, and names each as
+  cleaned; where one of them lies outside the frame, nothing is changed,
+  as for any change that would reach past it.
 - **A part.** Named by its atoms and bonds, a structure is cleaned up as the
   Clean-up key cleans it up with them selected: two or more of one
   structure, less than all of it once its ring systems are taken whole,

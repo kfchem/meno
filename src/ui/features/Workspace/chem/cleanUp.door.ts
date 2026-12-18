@@ -36,7 +36,11 @@
 //   For W1 and W2 the screen's record is its row picked as the chemist picks it (cleanUpChoices `rowSet`, of the rows the screen lists
 //   for that structure and bond - chem/cleanUpRows `cleanUpRowsAt`), and the form's the JSON a conversation gives naming the bond
 //   (`{"wayRound": {"bond": "bond:12", "lies": "level"}}`), read; one record, laid out once.
-// The structures: the layout bench (scripts/layout/molecules.json and heldout.json) as their SMILES give them, G1 to G11, W1, W2; and again
+//   R1  P turned a quarter turn by hand before an arrow, and P as placed after it - its ids moved on - the step's atom map pairing each
+//       atom after the arrow with its own before it (testdata/reactionStep), then Clean up with options, Way round As it lies and
+//       Reaction Alike across the arrow: what is after the arrow, piece by piece, the same as what is before it (chem/alikeAcross), where
+//       the screen offers both - not for a structure in perspective, which is counted. Asked both ways, as W1.
+// The structures: the layout bench (scripts/layout/molecules.json and heldout.json) as their SMILES give them, G1 to G12, W1, W2, R1; and again
 // without their @ marks - a structure whose stereocentres its text leaves open, as a chemist often types one - aconitine first: G1, G2,
 // G3, G5 (from 3D every centre is given). Paclitaxel has its own line, both ways. The bench's metals (organometallics.json): each drawn
 // from its label as Quick Add draws one (utils/quickAddSmiles `namedDrawn`, a group drawn out - not through the door), then placed as a
@@ -52,6 +56,7 @@ import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it, vi } from "vitest";
 import { abbreviationStructure } from "../../../../lib/chem/abbreviations";
+import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { optionsRead, type CleanUpOptions } from "../../../../lib/chem/cleanUpOptions";
 import { elementOf } from "../../../../lib/chem/elements";
 import { styleOf } from "../../../../lib/chem/style";
@@ -59,7 +64,7 @@ import { askedOf, rowSet, type Picks } from "../cleanUpChoices";
 import { planStructure } from "../conversation/change";
 import { createWorkspaceDocument, emptyWorkspaceDocument } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";
-import type { Model } from "../store/types";
+import type { Arrow, Model } from "../store/types";
 import { layRing, namedDrawn } from "../utils/quickAddSmiles";
 import { cleanUp, CleanUpRefused, fragmentsOf, laidOut } from "./cleanUp";
 import { cleanUpRowsAt, sugarRingAtoms } from "./cleanUpRows";
@@ -68,6 +73,7 @@ import { structureFromSmiles, withoutStereoOpen } from "./fromSmiles";
 import { formulaOf } from "./make3d";
 import { seedIn3d } from "./testdata/flatSeed";
 import { apart, same, type Apart } from "./testdata/oneDrawing";
+import { heldMap, levelArrow } from "./testdata/reactionStep";
 import { bondTurn } from "./wayRound";
 
 // (no plugin at hand: a SMILES is Meno's own to read and draw)
@@ -90,18 +96,18 @@ const style = styleOf(createWorkspaceDocument().getState().style);
 // (a conversation's frame with room for any structure of the bench: what is looked at is its drawing, not where it finds room)
 const ROOMY = { frame: { x0: -500, y0: -500, x1: 500, y1: 500 } } as Parameters<typeof planStructure>[1];
 
-/** A canvas holding `m`, as a workspace tab is put together. */
-function canvas(m: Model) {
+/** A canvas holding `m` - and `arrows`, where some are given - as a workspace tab is put together. */
+function canvas(m: Model, arrows: Arrow[] = []) {
   const doc = createWorkspaceDocument();
-  doc.reset({ ...doc.getState(), model: m, nextId: nextFree(m) + 10 });
+  doc.reset({ ...doc.getState(), model: m, arrows, nextId: Math.max(nextFree(m), ...arrows.map((a) => a.id + 1)) + 10 });
   const store = createEditorStore(doc);
   connectStoreToDocument(store, doc);
   return store;
 }
 
-/** `m` after the Clean-up key - or one Clean-up asked `options` - every structure on its canvas: as it is left where it refuses some. */
-async function keyed(m: Model, options?: CleanUpOptions): Promise<Model> {
-  const store = canvas(m);
+/** `m` after the Clean-up key - or one Clean-up asked `options` - every structure on its canvas (with `arrows`): as it is left where it refuses some. */
+async function keyed(m: Model, options?: CleanUpOptions, arrows: Arrow[] = []): Promise<Model> {
+  const store = canvas(m, arrows);
   try {
     await cleanUp(store, null, options);
   } catch (e) {
@@ -233,6 +239,52 @@ function offLying(m: Model, id: number, lies: "level" | "upright"): number {
   return Math.abs(t - Math.PI * Math.round(t / Math.PI));
 }
 
+/** `m` with every id moved on by `by`: its atoms', its bonds', and each atom a bond names. */
+function idsMoved(m: Model, by: number): Model {
+  return {
+    atoms: m.atoms.map((a) => ({ ...a, id: a.id + by })),
+    bonds: m.bonds.map((b) => ({ ...b, id: b.id + by, a: b.a + by, b: b.b + by, ...(b.narrow != null ? { narrow: b.narrow + by } : {}), ...(b.endpoints ? { endpoints: b.endpoints.map((e) => e + by) } : {}) })),
+  };
+}
+
+/** R1 of one bench structure, placed (`P`). */
+async function reaction(label: string, P: Model) {
+  const k = NOMINAL_BOND_LENGTH;
+  const T = turnedBy(P, Math.PI / 2);
+  const by = nextFree(P) + 1000;
+  const xs = (m: Model) => m.atoms.map((a) => a.x);
+  const ys = (m: Model) => m.atoms.map((a) => a.y);
+  const mid = (v: number[]) => (Math.min(...v) + Math.max(...v)) / 2;
+  const [dx, dy] = [Math.max(...xs(T)) - Math.min(...xs(P)) + 6 * k, mid(ys(T)) - mid(ys(P))];
+  const R = idsMoved({ ...P, atoms: P.atoms.map((a) => ({ ...a, x: a.x + dx, y: a.y + dy })) }, by);
+  const model: Model = { atoms: [...T.atoms, ...R.atoms], bonds: [...T.bonds, ...R.bonds] };
+  const heavy = T.atoms.filter((a) => a.el !== "H").map((a) => a.id);
+  const map = heldMap(model, heavy, heavy.map((id) => id + by), new Map(heavy.map((id) => [id + by, id])));
+  const arrows = [{ ...levelArrow(9_000_000, Math.max(...xs(T)) + k, Math.min(...xs(R)) - k, mid(ys(T))), atomMap: map }];
+  // (both rows as the screen lists them for the step, picked as the chemist picks them; the form a conversation gives, read)
+  const rows = cleanUpRowsAt(model, null, {}, { arrows, pluses: [] });
+  let picks: Picks = {};
+  const set = (field: string, value: unknown) => (picks = { ...picks, [field]: value });
+  const pick = (field: string, choice: string) => {
+    const row = rows.find((r) => r.field === field);
+    const option = row && rowSet(row, picks, set).options.find((o) => o.name === choice);
+    option?.pick();
+    return !!option;
+  };
+  if (!pick("wayRound", "As it lies") || !pick("reaction", "Alike across the arrow")) return void (unturned.R1 ??= []).push(label);
+  const json = '{"wayRound": "asItLies", "reaction": "alike"}';
+  const form = optionsRead(JSON.parse(json));
+  if (!form.ok) return check("R1 given", label, `refused: ${form.why}`);
+  const screen = askedOf(picks);
+  if (JSON.stringify(screen) !== JSON.stringify(form.options)) return check("R1 given", label, `the screen asks ${JSON.stringify(screen)}, the form ${JSON.stringify(form.options)}`);
+  const X = await keyed(model, form.options, arrows);
+  // (what is after the arrow, its ids moved back, against what is before it)
+  const left = new Set(T.atoms.map((a) => a.id));
+  const before: Model = { atoms: X.atoms.filter((a) => left.has(a.id)), bonds: X.bonds.filter((b) => left.has(b.a) && left.has(b.b)) };
+  const after = idsMoved({ atoms: X.atoms.filter((a) => left.has(a.id - by)), bonds: X.bonds.filter((b) => left.has(b.a - by) && left.has(b.b - by)) }, -by);
+  check("R1 given", label, apartByPiece(before, after));
+}
+
 /** W1 and W2 of one bench structure, placed (`P`) and as the key draws it (`K`). */
 async function wayRound(label: string, P: Model, K: Model) {
   const T = turnedBy(P, Math.PI / 2);
@@ -286,6 +338,7 @@ async function structure(name: string, smiles: string, form: "given" | "open") {
       return deep ? `${deep} atoms of its sugar rings in depth` : { shared: X.atoms.length, move: 0, worst: null, marks: [] };
     }));
     await wayRound(label, P, K);
+    await reaction(label, P);
     const BY_NAME = '{"labels": "byName"}';
     check("G9 given", label, await asked(P, BY_NAME, async (X) => {
       const drawn = X.atoms.filter((a) => elementOf(a.el) && a.el !== "H").length;
