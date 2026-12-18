@@ -1543,7 +1543,7 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
       // (a piece with a sugar drawn as a chair: a label left in the way on it draws the sugar flat)
       const chaired = !!chairs && mol.sugars.units.some((u) => chairs.has(mol.systemOf[u.c1]) && here.has(u.c1));
       const landing = landingIn(mol, piece, solid, cand.m.readings);
-      const through = landingIn(mol, piece, solid, cand.m.readings, LABEL_CLEARANCE);
+      const through = carriedThrough(mol, piece, cand.m.readings);
       // (and a label on a bare vertex given room with the H's - an acid's O
       // on the corner of a ring - but not counted in turning a sugar to its face)
       const roomy = roomForHydrogens(mol, piece, drafted, scoreRoom(drafted), scoreRoom, holds, (c) => solid[c] && mol.tetra.has(c), shows, cand.m.readings, cand.m.flaws, finished, landing, true, chaired, lengthsHeld, through).pos;
@@ -4057,9 +4057,9 @@ export function roomForHydrogens(
   chaired = false,
   /** Whether every bond keeps its length, moves only turning: the piece holds a ring drawn with a bridge across it (`drawnAcross`). */
   lengthsHeld = false,
-  /** Where the labels land as the page will draw them, with the room it keeps round a label (`labelsCrossed`): no move runs a bond
-   * through a label it carries where none ran before it. */
-  through?: (pos: Grown) => ReadonlySet<string>,
+  /** Where the labels of the atoms `carried` land, with the room the page keeps round a label (`carriedThrough`): no move runs a
+   * bond through a label it carries where none ran before it. */
+  through?: (pos: Grown, carried?: ReadonlySet<number>) => ReadonlySet<string>,
 ): { pos: Grown; score: number } {
   const here = new Set(piece);
   const bonds = [...mol.bondIndex.keys()]
@@ -4264,17 +4264,17 @@ export function roomForHydrogens(
     // (and none that runs a bond through a label it carries, as the page draws it with the room it keeps round a label, where none
     // ran through that label before it: `through` - a hemiketal's OH in the pocket a macrocycle leaves between two rings it runs through,
     // joined by one CH2, else shortened and turned into that CH2's bond)
-    let throughNow: Set<string> | undefined;
+    let throughNow: ReadonlySet<string> | undefined;
     const runsThrough = (trial: Grown) => {
       if (!through) return false;
-      throughNow ??= new Set([...through(pos)].filter((k) => k.includes("/")));
+      throughNow ??= through(pos);
       const carried = new Set(
         piece.flatMap((v, i) => {
           const [p, q] = [pos.get(v)!, trial.get(v)!];
-          return p.x !== q.x || p.y !== q.y ? [String(i)] : [];
+          return p.x !== q.x || p.y !== q.y ? [i] : [];
         }),
       );
-      for (const k of through(trial)) if (k.includes("/") && !throughNow.has(k) && carried.has(k.slice(0, k.indexOf("/")))) return true;
+      for (const k of through(trial, carried)) if (!throughNow.has(k)) return true;
       return false;
     };
     const take = (trial: Grown, s: number, key: MoveKey, turned: boolean, from: number, to: number, meet: boolean, ok: () => boolean) => {
@@ -5497,16 +5497,9 @@ export function drawnFlaws(mol: Molecule, piece: readonly number[], depth: reado
 
 /**
  * Where a piece's labels land (`labelsLanding`) as the page will draw it at `pos`: each flat stereocentre's wedge and drawn H
- * placed as they will be (`placeStereo`), each label on an upright bond read as `readings` puts it; a bond counted as landing on a
- * label within `within` of its glyphs, where given (`labelsLanding`).
+ * placed as they will be (`placeStereo`), each label on an upright bond read as `readings` puts it.
  */
-function landingIn(
-  mol: Molecule,
-  piece: readonly number[],
-  solid: readonly boolean[],
-  readings: (pos: Grown) => readonly ("left" | "right" | undefined)[],
-  within?: number,
-): (pos: Grown) => ReadonlySet<string> {
+function landingIn(mol: Molecule, piece: readonly number[], solid: readonly boolean[], readings: (pos: Grown) => readonly ("left" | "right" | undefined)[]): (pos: Grown) => ReadonlySet<string> {
   const index = new Map(piece.map((a, i) => [a, i]));
   const tetra = new Map([...mol.tetra].filter(([a]) => index.has(a) && !solid[a]));
   const bonds = [...mol.bondIndex].flatMap(([k, i]) => {
@@ -5525,8 +5518,29 @@ function landingIn(
         hydrogens: stereo.hydrogens.flatMap((h) => (index.has(h.on) ? [{ on: index.get(h.on)!, at: h.at }] : [])),
       },
       readings(pos),
-      within,
     );
+  };
+}
+
+/**
+ * Where a bond runs through an atom's label in a piece at `pos`, with the room the page keeps round a label (`LABEL_CLEARANCE`, as
+ * `labelsCrossed`): `a/b-c`, by the atoms' places in the piece; of the atoms `carried` only, where given, every other atom's label
+ * left out. Read as `readings` puts each label, and without the wedges and H's drawn on centres, which placing would cost a move
+ * tried far more than the reading: what it guards is a move's own label (`roomForHydrogens`).
+ */
+function carriedThrough(mol: Molecule, piece: readonly number[], readings: (pos: Grown) => readonly ("left" | "right" | undefined)[]): (pos: Grown, carried?: ReadonlySet<number>) => ReadonlySet<string> {
+  const index = new Map(piece.map((a, i) => [a, i]));
+  const bonds = [...mol.bondIndex].flatMap(([k, i]) => {
+    const [a, b] = k.split(",").map(Number);
+    return index.has(a) && index.has(b) ? [{ a: index.get(a)!, b: index.get(b)!, order: mol.bonds[i].order }] : [];
+  });
+  const atoms = piece.map((a) => ({ el: mol.el[a], hs: mol.hs[a], charge: mol.charge[a], labelSide: mol.input.atoms[a]?.labelSide }));
+  // (an atom left out drawn as a bare carbon, which has no label)
+  const bare = { el: "C", hs: 0 };
+  return (pos, carried) => {
+    const these = carried ? atoms.map((a, i) => (carried.has(i) ? a : bare)) : atoms;
+    const landed = landingOf(these, bonds, (i) => pos.get(piece[i])!, { wedges: [], hydrogens: [] }, readings(pos), LABEL_CLEARANCE);
+    return new Set([...landed].filter((k) => k.includes("/")));
   };
 }
 
