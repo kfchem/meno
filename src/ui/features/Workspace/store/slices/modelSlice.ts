@@ -21,6 +21,7 @@ import { gestureStep } from "../../../../../lib/doc/document";
 import { NOMINAL_BOND_LENGTH } from "../../../../../lib/chem/acs";
 import { newBondFrom } from "../../utils/geometry";
 import { bondLengthFrom } from "../../utils/magnified";
+import { appearedNow } from "../../utils/appear";
 import type { DocumentStore } from "../../../../../lib/doc";
 import * as ops from "../../document";
 import { removeConversations } from "../../conversation/ops";
@@ -1076,6 +1077,8 @@ export const createModelSlice = (
       ...prev,
       recordsShown,
       model,
+      // (come into view, as one dropped from a file does - not a copy in hand, which is drawn where the pointer has it)
+      ...(gesture == null ? { appeared: appearedNow(prev.appeared, start, next.atoms.length, performance.now()) } : {}),
       sel: added(start, model),
       sel3d: new Set(ids),
       selPictures: new Set(pictures.map((_, i) => startPicture + i)),
@@ -1101,7 +1104,13 @@ export const createModelSlice = (
     }));
   },
 
-  placeRead: (next: Model, scheme?: ImportedScheme) => !!doc.edit("read structure", (d) => ops.withImportedScheme(ops.appendModel(d, next), scheme)),
+  placeRead: (next: Model, scheme?: ImportedScheme) => {
+    const start = doc.getState().nextId;
+    const placed = !!doc.edit("read structure", (d) => ops.withImportedScheme(ops.appendModel(d, next), scheme));
+    // (come into view, as every structure put down does: utils/appear)
+    if (placed) set((prev: EditorState) => ({ ...prev, appeared: appearedNow(prev.appeared, start, next.atoms.length, performance.now()) }));
+    return placed;
+  },
 
   putRead: (next: Model, scheme?: ImportedScheme) => {
     const start = doc.getState().nextId;
@@ -1150,7 +1159,7 @@ export const createModelSlice = (
       ...(edited ? { turns3d: shownTurns(scheme, start3d, prev.turns3d), frames3d: shownFrames(scheme, start3d, prev.frames3d), lists3d: shownLists(scheme, start3d, prev.lists3d) } : {}),
       // (selected, as a paste is)
       // (as it is shown: of a stack of drawings it brings, the record shown - utils/stacks)
-      ...(edited && next.atoms.length ? { sel: added(start, model), selAnchor: null } : {}),
+      ...(edited && next.atoms.length ? { sel: added(start, model), selAnchor: null, appeared: appearedNow(prev.appeared, start, next.atoms.length, performance.now()) } : {}),
       hovered: { atomId: null, bondId: null },
       ...(() => {
         const box = edited ? withWordsAdded(addedBox(start, model), get(), startCaption) : null;

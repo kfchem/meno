@@ -488,6 +488,7 @@ export function createEditorStore(
     atomPulse: { id: null, nonce: 0 },
     pressHold: null,
     fitNonce: 0,
+    appeared: {},
     showRequest: null,
     panRequest: null,
     autoFitSuspended: false,
