@@ -75,7 +75,7 @@ export const nearChecked = { on: false, calls: 0, differ: 0, first: [] as string
  * The same (`labelsLanding`) for the labels of the atoms `of` only, on bonds, read from the part of the drawing round them: the
  * labels, each atom's bonds and the sides of the double bonds worked out from the whole drawing, as the page does, and only the
  * bonds near those labels (`NEAR_LABEL`) drawn - with the bonds round them (`DRAWN_AROUND`) - and read. The same as the whole
- * drawing read (`nearChecked`); far quicker on a large drawing.
+ * drawing read (`nearChecked`); quicker on a large drawing.
  */
 export function labelsLandingNear(atoms: readonly ReadAtom[], bonds: readonly ReadBond[], of: ReadonlySet<number>, id: (i: number) => string = String, within = LANDS_WITHIN): Set<string> {
   const out = nearOf(atoms, bonds, of, id, within);
