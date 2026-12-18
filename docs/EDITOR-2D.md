@@ -2924,6 +2924,24 @@ All hover-based, as above.
       part drawn afresh between the rest's atoms, and the whole turned
       again where the part moved the bond, so that it lies so exactly;
       every atom outside the part keeps its distance to every other.
+    - *Hydrogens* (between *Way round* and *Chairs*): how many of their
+      stereocentres' own H's are drawn. *Auto* (the key's: an H at a ring
+      atom whose every bond is in a ring, as a steroid's fusion H's, and
+      wherever else it states a centre more surely than a wedge), *Fewer*
+      (an H only at a ring atom whose every bond is in a ring; every other
+      centre on a wedge out of its rings or on its chain - a proline's on
+      its acid - its H drawn only where no such wedge reads surely) or
+      *None* (no H: a fusion centre on a wedge on a bond of one ring -
+      testosterone's C8, C9 and C14 each on a ring bond, C17 on its OH as
+      in every choice). A centre that cannot be stated without its H keeps
+      that H alone - sparteine's two bridgeheads - and the structure's one
+      mark at its top right says so, "2 H's drawn though none was asked:
+      nothing else states their centres", no ring on the H's. Under every
+      choice each configuration reads back as given, no R or S is shown,
+      and an H an arrow on the page points at stays drawn
+      (docs/LAYOUT-2D.md, *Fewer H's, or none*). Listed only where a
+      structure holds a stereocentre carrying an H of its own, for whole
+      structures.
     - *Reaction* (last): *Each on its own* (the key's: each structure
       drawn as the other options draw it, whatever stands across an
       arrow from it) or *Alike across the arrow* (every structure of the

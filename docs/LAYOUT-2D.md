@@ -2195,6 +2195,40 @@ chem/cleanUp `hydrogensReferredTo`).
   exactly as before. A caption names a structure, not an atom of it, and
   does not keep an H drawn.
 
+### Fewer H's, or none
+
+*Clean up with options*, *Hydrogens*, says how many of its stereocentres'
+own H's a drawing draws (`LayoutInput.stereoHydrogens`, set by the door:
+chem/hydrogensAsked). Each choice changes only which of a centre's bonds
+its mark goes on; under each, every configuration reads back as given,
+and none is given up for fewer H's. The row is offered where a structure
+holds a stereocentre carrying an H of its own.
+
+- *Auto*: the rules above, the drawing exactly as without the option.
+- *Fewer*: an H only at a ring atom whose every bond is in a ring - a
+  steroid's or a decalin's fusion H's. Every other centre is marked on a
+  bond out of its rings or on its chain, ranked as above, before its H:
+  proline's alpha carbon on its acid, kainic acid's C4 on its
+  isopropenyl. Its H is drawn only where no such wedge reads surely as
+  given, and where two of its bonds are left in one line (above:
+  bilobalide's C10 keeps its H).
+- *None*: no H. A centre whose every bond is in a ring is marked on a
+  ring bond, a bond of one ring before a bond two rings share (above):
+  testosterone's C8, C9 and C14 on C7, C11 and C15, a decalin's two
+  fusion carbons each on a bond of one ring. A centre that cannot be said
+  without its H - sparteine's two bridgeheads, phorbol's C4 among its
+  three rings, in the bench 13 H's in 11 structures - keeps that H alone,
+  and Meno says so once for the structure, by its one mark at its top
+  right (*When the layout cannot draw it right*): "1 H drawn though none
+  was asked: nothing else states its centre". No ring is drawn on the H.
+  The mark stands while the H and its bond are as Clean-up left them.
+- Under every choice an H the page refers to stays drawn (above). A part
+  cleaned up between fixed neighbours takes the same choice, and marks
+  only the H's at its own centres. *Draw flat* is drawn as *Auto*.
+- The conversation's `clean_up` takes the same choice by name
+  (`"hydrogens": "auto" | "fewer" | "none"`); the same pick on the screen
+  and by name gives the same drawing, atom for atom.
+
 ## 7. Metals
 
 A metal's complex is drawn as chemists draw one: the metal in the middle,
@@ -2634,13 +2668,16 @@ radian, its piece the key's drawing turned by the smaller turn and every
 other piece as the key draws it (W2); and the structure turned a quarter
 turn before an arrow and as placed after it, mapped atom to atom, then
 *As it lies* and *Alike across the arrow*: what is after the arrow is
-what is before it (R1). It says the ways agree, not that the drawing is right; that
+what is before it (R1); and *Hydrogens* *Fewer* and *None*, picked on the
+screen and given by name, one drawing, every configuration read from it
+as given, and under *None* each H still drawn marked (H1, H2). It says the ways agree, not that the drawing is right; that
 stays with the benchmark.
 
 ## When the layout cannot draw it right
 
 Three things the layout can meet that it cannot draw right, and what
-Meno does with each (the maintainer, A5-Q1 and A5-Q2: the best drawing
+Meno does with each - and a fourth that is what was asked, *Hydrogens*
+*None* (the maintainer, A5-Q1 and A5-Q2: the best drawing
 there is, marked, rather than none). What is marked is each atom it is
 about: ringed, as an atom whose drawing is in doubt is (dashed), its
 words on the ring when the pointer is over it; and the structure's one
@@ -2691,6 +2728,11 @@ undo that brings it back. No mark is put for anything the chemist did.
   given, as the placement did, not from its wedges, which were just found
   not to state it. Once the chemist changes it - an atom moved, a bond
   added or wedged - it is the chemist's drawing, read from itself alone.
+- **An H where none was asked.** Under *Hydrogens* *None* (*Fewer H's,
+  or none*), an H drawn because nothing else states its centre is said by
+  the structure's mark alone - no ring on the H: "1 H drawn though none
+  was asked: nothing else states its centre". The mark goes once the H or
+  its bond is changed, or Clean-up draws the structure again otherwise.
 
 ## The same drawing in every engine
 
