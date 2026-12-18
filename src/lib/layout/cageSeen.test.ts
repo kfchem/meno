@@ -1,0 +1,95 @@
+import { describe, expect, it } from "vitest";
+import { layout2D, layout2DWithoutForms } from "./engine";
+import { perceive } from "./perceive";
+import { fromSmiles } from "./testdata/fromSmiles";
+import { misreadCentres } from "./readBack";
+import { crossingsSeen, SEEN_LONGEST, SEEN_SHORTEST, seenDrawings, systemCrossings } from "./cageSeen";
+import { bondsWithin, solidOf } from "./cage";
+
+const LINES = [15, 60, 90, 120, 165];
+// (three benzene rings on a bicyclo[2.2.2]octane; a three-ring across a norbornane; a cage of four-, five- and six-rings with its groups)
+const PADDLE = "c1ccc2c(c1)C1c3ccccc3C2c2ccccc12";
+const THREE_ON_CAGE = "CC1(C)C2CC3C1(C)C3C2";
+const KETAL_CAGE = "C[C@]12C[C@@]3([C@@H]4C[C@]1([C@@]4([C@H](O2)O3)COC(=O)C5=CC=CC=C5)O[C@H]6[C@@H]([C@H]([C@@H]([C@H](O6)CO)O)O)O)O";
+// (kept as they were: a bridge across a flat drawing whose seen drawings have as many crossings, or a fault)
+const KEPT = ["CN1CC[C@]23c4c5ccc(O)c4O[C@H]2[C@@H](O)C=C[C@H]3[C@H]1C5", "CC[C@H]1C[C@@H]2C[C@@H]3[C@H]1N(C2)CCC4=C3NC5=C4C=C(C=C5)OC"];
+
+const systemOf = (smiles: string) => {
+  const g = fromSmiles(smiles);
+  const mol = perceive(g);
+  const sys = mol.systems.reduce((p, q) => (q.rings.length > p.rings.length ? q : p));
+  return { g, mol, sys };
+};
+const drawnCrossings = (smiles: string, lay = layout2D) => {
+  const { g, mol, sys } = systemOf(smiles);
+  const out = lay(g);
+  return { out, g, crossings: systemCrossings(mol, sys, new Map(sys.atoms.map((a) => [a, { x: out.x[a], y: out.y[a] }]))) };
+};
+const lengthsOf = (smiles: string) => {
+  const { g } = systemOf(smiles);
+  const out = layout2D(g);
+  const { mol, sys } = systemOf(smiles);
+  const inside = new Set(sys.atoms);
+  void mol;
+  return g.bonds.filter((b) => inside.has(b.a) && inside.has(b.b)).map((b) => Math.hypot(out.x[b.a] - out.x[b.b], out.y[b.a] - out.y[b.b]));
+};
+
+describe("a solid seen from a side, its bonds on the chair's lines", () => {
+  it("counts a crossing, and one with neither bond behind or a bond not single as unclear", () => {
+    const pts = [{ x: 0, y: 0 }, { x: 1, y: 1 }, { x: 0, y: 1 }, { x: 1, y: 0 }];
+    const bonds: [number, number][] = [[0, 1], [2, 3]];
+    expect(crossingsSeen(pts, bonds)).toEqual({ crossings: 1, unclear: 0 });
+    expect(crossingsSeen(pts, bonds, [0, 0, 1, 1], [true, true])).toEqual({ crossings: 1, unclear: 0 });
+    expect(crossingsSeen(pts, bonds, [0, 0, 0.1, 0.1], [true, true])).toEqual({ crossings: 1, unclear: 1 });
+    expect(crossingsSeen(pts, bonds, [0, 0, 1, 1], [true, false])).toEqual({ crossings: 1, unclear: 1 });
+    expect(crossingsSeen([pts[0], pts[1], pts[1], pts[3]], [[0, 1], [1, 3]])).toEqual({ crossings: 0, unclear: 0 });
+  });
+
+  it("puts every bond on one of the lines given, each ring closed, every length within the band", () => {
+    for (const smiles of [PADDLE, THREE_ON_CAGE]) {
+      const { mol, sys } = systemOf(smiles);
+      const solid = solidOf(mol, sys);
+      const found = seenDrawings(mol, sys, sys.atoms, sys.atoms.map((a) => solid.get(a)!), LINES, 4);
+      expect(found.length).toBeGreaterThan(0);
+      const bonds = bondsWithin(mol, new Map(sys.atoms.map((a, i) => [a, i])));
+      for (const d of found) {
+        expect(d.crossings).toBe(found[0].crossings);
+        for (const [a, b] of bonds) {
+          const v = { x: d.pts[b]!.x - d.pts[a]!.x, y: d.pts[b]!.y - d.pts[a]!.y };
+          const l = Math.hypot(v.x, v.y);
+          expect(l).toBeGreaterThan(SEEN_SHORTEST - 1e-6);
+          expect(l).toBeLessThan(SEEN_LONGEST + 1e-6);
+          const deg = (((Math.atan2(v.y, v.x) * 180) / Math.PI) % 180 + 180) % 180;
+          const lines = smiles === THREE_ON_CAGE ? [...LINES, 0, 30, 150] : LINES;
+          expect(Math.min(...lines.map((t) => Math.min(Math.abs(deg - t), 180 - Math.abs(deg - t))))).toBeLessThan(1e-6);
+        }
+      }
+      expect(found.map((d) => d.cost)).toEqual([...found.map((d) => d.cost)].sort((p, q) => p - q));
+    }
+  });
+
+  it("draws the three benzene rings round their cage with one crossing where there were three, every bond one length", () => {
+    expect(drawnCrossings(PADDLE, layout2DWithoutForms).crossings).toBe(3);
+    expect(drawnCrossings(PADDLE).crossings).toBe(1);
+    for (const l of lengthsOf(PADDLE)) expect(l).toBeCloseTo(lengthsOf(PADDLE)[0], 6);
+  });
+
+  it("draws a three-ring across a cage with no crossing where there was one", () => {
+    expect(drawnCrossings(THREE_ON_CAGE, layout2DWithoutForms).crossings).toBe(1);
+    expect(drawnCrossings(THREE_ON_CAGE).crossings).toBe(0);
+  });
+
+  it("draws a cage of small rings with fewer crossings, its centres read back as typed", () => {
+    const before = drawnCrossings(KETAL_CAGE, layout2DWithoutForms);
+    const after = drawnCrossings(KETAL_CAGE);
+    expect(after.crossings).toBeLessThan(before.crossings);
+    expect(misreadCentres(after.g, after.out)).toEqual([]);
+  });
+
+  it("keeps a drawing whose seen drawings have no fewer crossings, or a fault", () => {
+    for (const smiles of KEPT) {
+      const g = fromSmiles(smiles);
+      expect(layout2D(g)).toEqual(layout2DWithoutForms(g));
+    }
+  });
+});

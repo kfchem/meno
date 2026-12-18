@@ -48,7 +48,7 @@ import { chairFaults, chairsPlaced } from "./chairTurns";
 import { affineFit, axialOut, flatCost, idealPolyhedron, keepsConfigurations, projectCage, solidOf, templateOnBond, tiedViews, type CageView } from "./cage";
 import { bridgedRings, cageCore, isCage, solidSized, WHOLE_SOLID_MOST_ATOMS } from "../chem/perception/cages";
 import { sharesThreeAtoms } from "../chem/perception/rings";
-import { formFaults, formsView, planarRingIn, type FormFault, type FormsInfo } from "./cageForms";
+import { formFaults, formsView, planarRingIn, seenFormsView, type FormFault, type FormsInfo } from "./cageForms";
 import { distinctFlats, openFlatFaults, solidStatesOpen } from "./openSolid";
 import { turnedApart, type JoinedSide, type Seen } from "./joinedCages";
 import { ringShape } from "./conformation";
@@ -66,6 +66,7 @@ import { firstAndLaid, ringRowsIn, rowsLaid } from "./ringRows";
 import { apexFrames, nucleosidesIn, nucleosidesLaid, stackedDinucleotides } from "./nucleosideFrame";
 import { openedAt, roomWithin } from "./roomWithin";
 import { canonicalSearched, settingCisTrans } from "../chem/perception/symmetry";
+import { systemCrossings } from "./cageSeen";
 import * as ownMath from "../ownMath";
 
 export type { LayoutInput } from "./perceive";
@@ -2149,7 +2150,27 @@ function drawnAsCage(mol: Molecule, sys: RingSystem): boolean {
   return isCage(mol, sys) || idealPolyhedron(mol, sys) != null;
 }
 
+/**
+ * A ring system laid out (`usualSystem`) - and, where that drawing of a bridged system has bonds of the system crossing, the system as
+ * its solid is seen, in the forms' directions (cageForms `seenFormsView`), where that has fewer crossings: kept, as every drawing by
+ * forms is, only where the finished drawing has no fault (`layout2D`). Not a system drawn as a cage, a lone cage with three-rings on it,
+ * one a structure leaves open, or one too large for a solid.
+ */
 function layoutSystem(mol: Molecule, i: number, asSolid = false, asWhole = false): SystemLayout {
+  const usual = usualSystem(mol, i, asSolid, asWhole);
+  const sys = mol.systems[i];
+  if (!byForms.on || usual.rule || solidStatesOpen(mol, sys)) return usual;
+  const rings = sys.rings.map((r) => mol.rings[r]);
+  if (!bridgedRings(rings) || drawnAsCage(mol, sys) || loneCageWithThrees(mol, sys) || !solidSized(mol.el, sys.atoms, rings, WHOLE_SOLID_MOST_ATOMS)) return usual;
+  const now = systemCrossings(mol, sys, usual.pos);
+  if (now === 0) return usual;
+  const seen = seenFormsView(mol, sys);
+  if (!seen || systemCrossings(mol, sys, seen.pos) >= now) return usual;
+  return { ...seen, solid: true };
+}
+
+/** A ring system laid out flat, as a cage, by its forms, as its whole solid or as its cage in perspective with the rest flat onto it. */
+function usualSystem(mol: Molecule, i: number, asSolid = false, asWhole = false): SystemLayout {
   const sys = mol.systems[i];
   // a cage - norbornane, tropane, quinuclidine, adamantane, cubane - is drawn in
   // perspective, the way it always is; anything else flat

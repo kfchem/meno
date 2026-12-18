@@ -1,0 +1,270 @@
+/**
+ * A bridged ring system with no chair to start from, drawn in the forms'
+ * directions all the same: its solid (cage `embed`) seen from a side, every
+ * bond of it set on the chair's direction nearest to where that bond is seen
+ * (cageForms `chairDirections`; a three-ring's bonds also on those of a
+ * regular triangle), and the bonds' lengths eased, as little as closes every
+ * ring exactly, within the forms' own band. So a flat six-ring comes out with
+ * its opposite sides parallel, a five-ring as an envelope or a half-chair on
+ * the chair's lines, a three-ring a triangle on the side the solid has it -
+ * each as the solid has it from that side, none by a rule of its own.
+ *
+ * The side is searched: every side from which no atom lies on another or on
+ * a bond, no two bonds of an atom lie on one line, every bond crossing has
+ * one bond clearly behind the other (drawn with a break), and every
+ * stereocentre reads as given from where its atoms are and how near each is.
+ * Of those, the one with the fewest crossings, then the one that turns its
+ * bonds least from where they are seen and eases their lengths least.
+ */
+import { segmentsCross, type Point } from "./geometry";
+import { orderOf, type Molecule, type RingSystem } from "./perceive";
+import { bondsWithin, crossV, dotV, normalise, subV, turnedConfigurations, type Vec3 } from "./cage";
+import * as ownMath from "../ownMath";
+
+/** How many drawings are offered, to be chosen among by what hangs from each. */
+export const SEEN_OFFERED = 4;
+/** How many sides of the solid are looked from, spread evenly round it. */
+export const SEEN_SIDES = 200;
+/** The step, in degrees, by which the page is turned about each of them. */
+export const SEEN_TURN = 15;
+/** The band a bond's length is kept in, in bonds: the forms' own. */
+export const SEEN_SHORTEST = 0.7;
+export const SEEN_LONGEST = 1.25;
+/** How near an atom may come to another it is not bonded to, and to a bond, in bonds: the forms' own. */
+const NEAR = 0.45;
+const ON_BOND = 0.2;
+/** How far apart in depth two crossing bonds are, in bonds, for one to read as behind the other. */
+export const SEEN_BEHIND = 0.25;
+/** What easing the lengths counts for beside turning the bonds, in choosing among sides with as few crossings. */
+const UNEVEN = 3;
+
+type Dir = { x: number; y: number; key: number };
+
+const rad = (deg: number) => (deg * Math.PI) / 180;
+
+/** The lines a regular triangle's sides lie on, with a side level or upright. */
+const TRIANGLE_LINES = [0, 30, 150];
+
+/** Solves a small symmetric system by elimination; null where it has no one answer. */
+function solve(A: number[][], b: number[]): number[] | null {
+  const n = b.length;
+  const M = A.map((r, i) => [...r, b[i]]);
+  for (let i = 0; i < n; i++) {
+    let p = i;
+    for (let j = i + 1; j < n; j++) if (Math.abs(M[j][i]) > Math.abs(M[p][i])) p = j;
+    if (Math.abs(M[p][i]) < 1e-9) return null;
+    [M[i], M[p]] = [M[p], M[i]];
+    for (let j = i + 1; j < n; j++) {
+      const f = M[j][i] / M[i][i];
+      if (f === 0) continue;
+      for (let k = i; k <= n; k++) M[j][k] -= f * M[i][k];
+    }
+  }
+  const x = new Array<number>(n).fill(0);
+  for (let i = n - 1; i >= 0; i--) {
+    let t = M[i][n];
+    for (let k = i + 1; k < n; k++) t -= M[i][k] * x[k];
+    x[i] = t / M[i][i];
+  }
+  return x;
+}
+
+/** How many pairs of the bonds cross, and how many of those with neither bond clearly behind the other. */
+export function crossingsSeen(
+  pts: readonly Point[],
+  bonds: readonly (readonly [number, number])[],
+  depth?: readonly number[],
+  /** Which bonds are single: a break shows only in a single bond crossed by a single bond. */
+  single?: readonly boolean[],
+): { crossings: number; unclear: number } {
+  let crossings = 0;
+  let unclear = 0;
+  for (let i = 0; i < bonds.length; i++)
+    for (let j = i + 1; j < bonds.length; j++) {
+      const [a, b] = bonds[i];
+      const [c, d] = bonds[j];
+      if (a === c || a === d || b === c || b === d) continue;
+      if (!segmentsCross(pts[a], pts[b], pts[c], pts[d])) continue;
+      crossings++;
+      if ((single && !(single[i] && single[j])) || (depth && Math.abs((depth[a] + depth[b]) / 2 - (depth[c] + depth[d]) / 2) < SEEN_BEHIND)) unclear++;
+    }
+  return { crossings, unclear };
+}
+
+/** How many pairs of a system's bonds cross in a drawing of it. */
+export function systemCrossings(mol: Molecule, sys: RingSystem, pos: Map<number, Point>): number {
+  const index = new Map(sys.atoms.map((a, i) => [a, i]));
+  return crossingsSeen(sys.atoms.map((a) => pos.get(a)!), bondsWithin(mol, index)).crossings;
+}
+
+/** The solid drawn so from one side: where each atom is (an atom left to be set last: null), the side, and the page's axes in the solid. */
+export type SeenDrawing = { pts: (Point | null)[]; toViewer: Vec3; sx: Vec3; sy: Vec3; crossings: number; cost: number };
+
+/**
+ * The drawings of a solid seen so (the file's comment), those with the fewest crossings, the best first, at most `most`. `atoms` are the
+ * system's, `X` their places in the solid, `lines` the chair's lines in degrees. An atom of a three-ring with no other bond in the
+ * system is left out (null): set last, a regular triangle on its bond (cageForms).
+ */
+export function seenDrawings(mol: Molecule, sys: RingSystem, atoms: readonly number[], X: readonly Vec3[], lines: readonly number[], most: number): SeenDrawing[] {
+  const all = new Map(atoms.map((a, i) => [a, i]));
+  const threes = sys.rings.map((r) => mol.rings[r]).filter((r) => r.length === 3);
+  const last = new Set(threes.flatMap((r) => r.filter((a) => mol.neighbours[a].filter((b) => all.has(b)).length === 2)).map((a) => all.get(a)!));
+  // (the atoms drawn here, in their order; `back` to their places among all)
+  const back = atoms.flatMap((_, i) => (last.has(i) ? [] : [i]));
+  const n = back.length;
+  const index = new Map(back.map((i, k) => [atoms[i], k]));
+  const own = back.map((i) => atoms[i]);
+  const P = back.map((i) => X[i]);
+  const bonds = bondsWithin(mol, index);
+  const E = bonds.length;
+  if (!E) return [];
+  const mean = bonds.reduce((s, [a, b]) => s + ownMath.hypotOf(subV(P[a], P[b])), 0) / E;
+  // (the lines each bond may lie on: the chair's, and for a three-ring's bonds a regular triangle's too)
+  const dirsOf = (ls: readonly number[]): Dir[] => ls.flatMap((deg) => [deg, deg + 180].map((d) => ({ x: ownMath.cos(rad(d)), y: ownMath.sin(rad(d)), key: d })));
+  const D = dirsOf(lines);
+  const D3 = dirsOf([...lines, ...TRIANGLE_LINES.filter((t) => !lines.includes(t))]);
+  const inThree = new Set(threes.filter((r) => r.every((a) => index.has(a))).flatMap((r) => r.map((a, k) => [index.get(a)!, index.get(r[(k + 1) % 3])!].sort((p, q) => p - q).join(","))));
+  const choices = bonds.map(([a, b]) => (inThree.has([a, b].sort((p, q) => p - q).join(",")) ? D3 : D));
+  // (a tree through the atoms, and the rings its other bonds close)
+  const parent = new Array<number>(n).fill(-1);
+  const by = new Array<number>(n).fill(-1);
+  const order: number[] = [0];
+  const reached = new Set([0]);
+  for (let k = 0; k < order.length; k++) {
+    const u = order[k];
+    bonds.forEach(([a, b], e) => {
+      const v = a === u ? b : b === u ? a : -1;
+      if (v < 0 || reached.has(v)) return;
+      reached.add(v);
+      parent[v] = u;
+      by[v] = e;
+      order.push(v);
+    });
+  }
+  if (order.length < n) return [];
+  const signOn = (v: number) => (bonds[by[v]][1] === v ? 1 : -1);
+  const pathTo = (v: number) => {
+    const m = new Map<number, number>();
+    for (; parent[v] >= 0; v = parent[v]) m.set(by[v], signOn(v));
+    return m;
+  };
+  const inTree = new Set(by.filter((e) => e >= 0));
+  const cycles: [number, number][][] = [];
+  bonds.forEach(([a, b], e) => {
+    if (inTree.has(e)) return;
+    const m = pathTo(a);
+    m.set(e, 1);
+    for (const [f, s] of pathTo(b)) {
+      const t = (m.get(f) ?? 0) - s;
+      if (t) m.set(f, t);
+      else m.delete(f);
+    }
+    cycles.push([...m]);
+  });
+  const single = bonds.map(([a, b]) => orderOf(mol, own[a], own[b]) === 1);
+  const bonded = new Set(bonds.map(([a, b]) => `${Math.min(a, b)},${Math.max(a, b)}`));
+  const ends = own.map((_, i) => bonds.flatMap(([a, b], e): [number, number][] => (a === i ? [[e, 0]] : b === i ? [[e, 180]] : [])));
+
+  /** The drawing a choice of lines gives: its bonds' lengths eased least from 1 with every ring closed; null where one leaves the band or the drawing has a fault. */
+  const drawn = new Map<string, Point[] | null>();
+  const drawingOf = (key: string, dir: readonly Dir[]): Point[] | null => {
+    const known = drawn.get(key);
+    if (known !== undefined) return known;
+    const made = (() => {
+      // (no two bonds of an atom on one line the same way)
+      for (const es of ends) {
+        const ways = es.map(([e, turn]) => (dir[e].key + turn) % 360);
+        if (new Set(ways).size < ways.length) return null;
+      }
+      const C: number[][] = [];
+      for (const cy of cycles) {
+        const rx = new Array<number>(E).fill(0);
+        const ry = new Array<number>(E).fill(0);
+        for (const [e, s] of cy) {
+          rx[e] = s * dir[e].x;
+          ry[e] = s * dir[e].y;
+        }
+        C.push(rx, ry);
+      }
+      const G = C.map((p) => C.map((q) => p.reduce((s, v, e) => s + v * q[e], 0)));
+      const mu = solve(G, C.map((p) => p.reduce((s, v) => s + v, 0)));
+      if (!mu) return null;
+      const len = bonds.map((_, e) => 1 - C.reduce((s, p, i) => s + p[e] * mu[i], 0));
+      if (len.some((l) => l < SEEN_SHORTEST - 1e-9 || l > SEEN_LONGEST + 1e-9)) return null;
+      const pts = new Array<Point>(n);
+      pts[0] = { x: 0, y: 0 };
+      for (const u of order.slice(1)) {
+        const e = by[u];
+        const s = signOn(u);
+        pts[u] = { x: pts[parent[u]].x + s * len[e] * dir[e].x, y: pts[parent[u]].y + s * len[e] * dir[e].y };
+      }
+      for (let i = 0; i < n; i++)
+        for (let j = i + 1; j < n; j++) if (!bonded.has(`${i},${j}`) && ownMath.sq(pts[i].x - pts[j].x) + ownMath.sq(pts[i].y - pts[j].y) < NEAR * NEAR) return null;
+      for (let i = 0; i < n; i++)
+        for (const [a, b] of bonds) {
+          if (a === i || b === i) continue;
+          const v = { x: pts[b].x - pts[a].x, y: pts[b].y - pts[a].y };
+          const t = Math.max(0, Math.min(1, ((pts[i].x - pts[a].x) * v.x + (pts[i].y - pts[a].y) * v.y) / (v.x * v.x + v.y * v.y)));
+          if (ownMath.sq(pts[i].x - pts[a].x - t * v.x) + ownMath.sq(pts[i].y - pts[a].y - t * v.y) < ON_BOND * ON_BOND) return null;
+        }
+      return pts;
+    })();
+    drawn.set(key, made);
+    return made;
+  };
+
+  // (each drawing once, from the side that turns its bonds least; one that does not read as given from a side may from another)
+  const found = new Map<string, { pts: Point[]; crossings: number; cost: number; toViewer: Vec3; sx: Vec3; sy: Vec3 }>();
+  let fewest = Infinity;
+  for (let k = 0; k < SEEN_SIDES; k++) {
+    const z = 1 - (2 * (k + 0.5)) / SEEN_SIDES;
+    const r = Math.sqrt(1 - z * z);
+    const t = k * Math.PI * (3 - Math.sqrt(5));
+    const toViewer: Vec3 = [r * ownMath.cos(t), r * ownMath.sin(t), z];
+    const helper: Vec3 = Math.abs(toViewer[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0];
+    const y0 = normalise(crossV(toViewer, helper));
+    const x0 = crossV(y0, toViewer);
+    const depth = P.map((p) => dotV(p, toViewer) / mean);
+    const depthOf = new Map(own.map((a, i) => [a, depth[i]]));
+    for (let turn = 0; turn < 360; turn += SEEN_TURN) {
+      const c = ownMath.cos(rad(turn));
+      const s = ownMath.sin(rad(turn));
+      const sy: Vec3 = [c * y0[0] + s * x0[0], c * y0[1] + s * x0[1], c * y0[2] + s * x0[2]];
+      const sx = crossV(sy, toViewer);
+      let turned = 0;
+      const dir = bonds.map(([a, b], e) => {
+        const d = subV(P[b], P[a]);
+        const w = { x: dotV(d, sx) / mean, y: dotV(d, sy) / mean };
+        let pick = choices[e][0];
+        let along = -Infinity;
+        for (const u of choices[e]) {
+          const here = u.x * w.x + u.y * w.y;
+          if (here > along + 1e-12) [pick, along] = [u, here];
+        }
+        turned += Math.sqrt(w.x * w.x + w.y * w.y) - along;
+        return pick;
+      });
+      const key = dir.map((d) => d.key).join(",");
+      const pts = drawingOf(key, dir);
+      if (!pts) continue;
+      const { crossings, unclear } = crossingsSeen(pts, bonds, depth, single);
+      if (unclear || crossings > fewest) continue;
+      const uneven = bonds.reduce((sum, [a, b]) => sum + ownMath.sq(Math.sqrt(ownMath.sq(pts[a].x - pts[b].x) + ownMath.sq(pts[a].y - pts[b].y)) - 1), 0);
+      const cost = turned + UNEVEN * uneven;
+      const had = found.get(key);
+      if (had && had.crossings <= crossings && had.cost <= cost + 1e-9) continue;
+      if (turnedConfigurations(mol, own, new Map(own.map((a, i) => [a, pts[i]])), depthOf) > 0) continue;
+      fewest = crossings;
+      found.set(key, { pts, crossings, cost, toViewer, sx: [sx[0] / mean, sx[1] / mean, sx[2] / mean], sy: [sy[0] / mean, sy[1] / mean, sy[2] / mean] });
+    }
+  }
+  return [...found.values()]
+    .filter((f) => f.crossings === fewest)
+    .sort((p, q) => p.cost - q.cost)
+    .slice(0, most)
+    .map((f) => {
+      const pts = new Array<Point | null>(atoms.length).fill(null);
+      back.forEach((i, k) => (pts[i] = f.pts[k]));
+      return { ...f, pts };
+    });
+}
