@@ -2017,7 +2017,7 @@ export function layoutMetrics(given: Geometry): LayoutMetrics {
     long > 0 ? Math.abs(deg(0.5 * ownMath.atan2(2 * sxy, sxx - syy))) * (1 - Math.sqrt(broad / long)) : 0;
   // (a ring of up to fifteen, seven bonds a side at most, is as tall as it
   // is wide whatever its shape, and lies as its conventions put it: a
-  // macrolide's lactone at its lower left)
+  // macrolide's lactone on its left)
   let macroAspect = 0;
   for (const r of rings) {
     if (r.length < 16) continue;
@@ -2271,10 +2271,12 @@ export function layoutMetrics(given: Geometry): LayoutMetrics {
       if (run < 4) continue;
       if (x[a] > cx + 0.5 * L && x[tail] > cx + 0.5 * L && y[a] < y[tail] + 0.5 * L) readingOrder++;
     }
-    // A macrolide's lactone at the lower left of its ring, the ring
-    // numbered from the carbonyl carbon counterclockwise - C2 to its right
-    // along the bottom, the ring O last, above it - as erythromycin and
-    // epothilone are drawn.
+    // A macrolide's lactone on the left of its ring - at its upper or its
+    // lower left, as the rest of the drawing has it (./lactoneFrame). A
+    // cyclic peptide's ring with an ester in it - a depsipeptide's, laid by
+    // its residues and not as a macrolide - is read as it was before: its
+    // ester at the lower left as well, the ring running counterclockwise
+    // from its carbonyl carbon.
     for (const r of rings) {
       if (r.length < 12) continue;
       const lactones = r.filter(
@@ -2288,11 +2290,14 @@ export function layoutMetrics(given: Geometry): LayoutMetrics {
       const i = r.indexOf(c1);
       const [before, after] = [r[(i + r.length - 1) % r.length], r[(i + 1) % r.length]];
       const c2 = el[after] === "O" ? before : after;
-      // (a plain lactone: not one on a ring's carbon, as sirolimus's is)
+      // (a plain lactone: not one whose carbonyl carbon or C2 is on another ring)
       if (rings.some((q) => q !== r && (q.includes(c1) || q.includes(c2)))) continue;
       const rx = r.reduce((sum, v) => sum + x[v], 0) / r.length;
-      const ry = r.reduce((sum, v) => sum + y[v], 0) / r.length;
       if (x[c1] > rx - 0.5 * L) readingOrder += 0.5;
+      // (a cyclic peptide's: three residues or more on it, as `ringClass` reads one)
+      const own = new Set(r);
+      if ([...residues.values()].filter((q) => own.has(q.alpha) && own.has(q.carbonyl)).length < 3) continue;
+      const ry = r.reduce((sum, v) => sum + y[v], 0) / r.length;
       if (y[c1] > ry - 0.5 * L) readingOrder += 0.5;
       if ((x[c1] - rx) * (y[c2] - ry) - (y[c1] - ry) * (x[c2] - rx) < 0) readingOrder++;
     }
