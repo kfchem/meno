@@ -16,8 +16,9 @@
  * the axis - menthol with its methyl on top, its isopropyl below and its OH to the right; shikimic acid with its carboxyl on top. Not a
  * ring drawn as a sugar's: that lies by its own rules.
  *
- * Read on the drawing by the measure, weighing nothing (`LayoutMetrics.rowRise`, `systemsOrder`), and asked by the layout of each way
- * of drawing a piece: of ways alike in what the higher rules judge, the one that breaches these least is taken (`rowsLaid`).
+ * Rows and pairs are read on the drawing by the measure, weighing nothing (`LayoutMetrics.rowRise`, `systemsOrder`); all three are asked
+ * by the layout of each way of drawing a piece: of ways alike in what the higher rules judge, the one that breaches these least is taken
+ * (`rowsLaid`).
  */
 import type { Grown } from "./assemble";
 import type { Point } from "./geometry";
