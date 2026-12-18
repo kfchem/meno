@@ -13,6 +13,7 @@ import { useAppSettings } from "../../../../lib/settings/appSettings";
 import type { Layout2D } from "../../../../lib/layout/engine";
 import { emptyWorkspaceDocument, endpointsHeld, expandAbbreviation, relayout, writtenAsLabels, type LabelDrawnOut, type WorkspaceDocument, type WrittenAsLabel } from "../document";
 import type { EditorState, Model } from "../store/types";
+import type { Relation } from "../../../../lib/chem/relation";
 import { drawingOf, readAs, undrawnHydrogens } from "./drawing";
 import { layoutJob, nextFree, overlapsMade, OverlapsRefused, relayoutFrom, segmentsCross, statedOf, stereoOf, withSugarsAsAsked, type LayoutJob } from "./engineLayout";
 import { givenKept } from "./givenKept";
@@ -286,8 +287,8 @@ export function partSelected(model: Model, structure: ReadonlySet<number>, atoms
  * atom of the part comes back to its place (`AT_STANDARD_LENGTH`): the part is left exactly as drawn. Throws, moving nothing, where
  * the part cannot be cleaned up alone, saying why.
  */
-async function partCleaned(model: Model, piece: Model, chosen: readonly number[], style: DrawingStyle): Promise<Relayout | null> {
-  const job = layoutJob(piece);
+async function partCleaned(model: Model, piece: Model, chosen: readonly number[], style: DrawingStyle, referred: ReadonlySet<number>): Promise<Relayout | null> {
+  const job = layoutJob(piece, undefined, false, false, referred);
   const { input, ids } = job;
   const n = ids.length;
   const index = new Map(ids.map((id, i) => [id, i]));
@@ -321,6 +322,11 @@ async function partCleaned(model: Model, piece: Model, chosen: readonly number[]
       wedges.push({ from, to: -1, stereo: b.stereo });
       hydrogens.push({ on: from, at: { x: h.x / k, y: h.y / k } });
     } else if (index.has(other)) wedges.push({ from, to: index.get(other)!, stereo: b.stereo });
+  }
+  // (and an H the page refers to, plain, as it is drawn: with the rest, where its centre is, it stays there - with the part, drawn again)
+  for (const [c, hs] of job.folded) {
+    const h = hs.find((id) => referred.has(id));
+    if (h != null && !hydrogens.some((x) => x.on === c)) hydrogens.push({ on: c, at: { x: byId.get(h)!.x / k, y: byId.get(h)!.y / k } });
   }
   const fixed: FixedDrawing = { at, stereo: { wedges, hydrogens }, unit: 1, held: true };
   const r = await layOutAround(input, part, fixed);
@@ -358,7 +364,7 @@ async function partCleaned(model: Model, piece: Model, chosen: readonly number[]
  * it so exactly. Every atom of `piece` moves; the rest's keep their distances to each other. Throws, moving nothing, where `piece`
  * holds a ring system in perspective, which is never turned, or where the part cannot be cleaned up alone.
  */
-async function partTurned(model: Model, piece: Model, chosen: readonly number[], wayRound: BondLies, style: DrawingStyle): Promise<Relayout> {
+async function partTurned(model: Model, piece: Model, chosen: readonly number[], wayRound: BondLies, style: DrawingStyle, referred: ReadonlySet<number>): Promise<Relayout> {
   if (inPerspective(piece)) throw new PartRefused(`This structure ${NOT_TURNED.replace(/^it /, "")}`);
   const bond = piece.bonds.find((b) => b.id === wayRound.bond)!;
   const none: Relayout = { atoms: [], bonds: [] };
@@ -370,7 +376,7 @@ async function partTurned(model: Model, piece: Model, chosen: readonly number[],
   const turnedPiece: Model = { ...piece, atoms: piece.atoms.map(turnedOf) };
   const turnedModel: Model = { ...model, atoms: model.atoms.map(turnedOf) };
   // (then the part cleaned between the rest's atoms where they now lie; and the bond, should the part have moved it, laid so exactly)
-  const cleaned = (await partCleaned(turnedModel, turnedPiece, chosen, style)) ?? none;
+  const cleaned = (await partCleaned(turnedModel, turnedPiece, chosen, style, referred)) ?? none;
   const now = placesAfter(turnedPiece, cleaned);
   return relayoutTurned(turnedPiece, cleaned, bondTurn(now.get(bond.a)!, now.get(bond.b)!, wayRound.lies));
 }
@@ -403,6 +409,11 @@ export type From = {
    * (engineLayout `layoutJob`'s `unwedged`), rather than the whole left as drawn.
    */
   unwedged?: boolean;
+  /**
+   * The H's, by id, that something on the page refers to (`hydrogensReferredTo`): each a centre's own drawn again, the same atom, so
+   * that what refers to it still does (engineLayout `layoutJob`'s `referred`; docs/LAYOUT-2D.md, *An H the page refers to*).
+   */
+  referred?: ReadonlySet<number>;
 };
 
 /**
@@ -452,7 +463,7 @@ export class LayoutRefused extends Error {
 type Trial = { labels: WrittenAsLabel[]; part: Model; job: LayoutJob; laid: Layout2D; hidden: number };
 
 /** What a structure's source gives to read beside its drawing (`From`), its open double bonds already marked on it: the ends to keep straight on, by id. */
-type Read = Pick<From, "given" | "asNew" | "arranged" | "unplaced" | "unwedged"> & { straight: ReadonlySet<number> };
+type Read = Pick<From, "given" | "asNew" | "arranged" | "unplaced" | "unwedged" | "referred"> & { straight: ReadonlySet<number> };
 
 /**
  * The one door every whole structure is laid out through (docs/LAYOUT-2D.md, *One door*): the Clean-up key, *Clean up this structure*,
@@ -496,7 +507,7 @@ export async function drawnAfresh(part: Model, from: From, options: CleanUpOptio
   // (a label written again as it was - its group, in its words, where it stood - is that label as it was, nothing of it changed; but
   //  where every group is to be drawn out)
   const asWas = options.labels === "drawnOut" ? [] : page.out;
-  const read: Read = { given: from.given, asNew: from.asNew, arranged: from.arranged, unplaced: from.unplaced, unwedged: from.unwedged, straight };
+  const read: Read = { given: from.given, asNew: from.asNew, arranged: from.arranged, unplaced: from.unplaced, unwedged: from.unwedged, referred: from.referred, straight };
   const index = new Map(m.atoms.map((a, i) => [a.id, i]));
   const graph = contractGraph(
     m.atoms.map((a) => ({ el: readAs(a), charge: a.charge })),
@@ -723,7 +734,7 @@ function jobOf(written: Model, m: Model, read: Read, flat: boolean): LayoutJob {
   //  for a reason of its own: only the chemist's Draw as chair puts such a chair there)
   const aside = lost.size ? new Set([...lost, ...own]) : lost;
   const given = read.given && givenOnto(read.given, m, written);
-  const job0 = layoutJob(written, givenAtoms(given), read.unplaced, read.unwedged);
+  const job0 = layoutJob(written, givenAtoms(given), read.unplaced, read.unwedged, read.referred);
   // (a drawing nobody made keeps no metal's form - but one whose arrangement its input gave keeps the form it carries, the X of a square-planar centre so arranged)
   const arranged = read.arranged ?? new Set<number>();
   const plain = read.asNew
@@ -1074,14 +1085,16 @@ export async function cleanUp(
   if (bondNamed && !parts.some(ofBond)) throw new Error(BOND_NOT_CLEANED);
   // (the ids of what is drawn out of labels, from the page's first free one: each structure's its own)
   const ids = { next: store.getState().nextId };
+  // (and each H something on the page refers to drawn again, the same atom: what refers to it still does)
+  const referred = hydrogensReferredTo(store.getState().relations, model);
   // (each on its own: one that cannot be laid out, refused, named with the rest below)
   const [settled, partSettled] = await Promise.all([
     // (through the one door, the groups a chemist would write by name written so: `drawnAfresh`)
     //  (a centre whose wedges say nothing laid out with none, marked; a drawing kept as it came laid out from what it was given, as it was
     //  placed: chem/givenKept)
-    Promise.allSettled(wholes.map((part) => drawnAfresh(part, { kind: "drawn", expanded, ids, unwedged: true, ...keptAsGiven(part) }, options, style))),
+    Promise.allSettled(wholes.map((part) => drawnAfresh(part, { kind: "drawn", expanded, ids, unwedged: true, referred, ...keptAsGiven(part) }, options, style))),
     // (a part, with a bond of its structure named to lie level or upright: the structure turned so as one, and the part cleaned - `partTurned`)
-    Promise.allSettled(partly.map(([part, atoms]) => (ofBond(part) ? partTurned(model, part, atoms, ofBond(part)!, style) : partCleaned(model, part, atoms, style)))),
+    Promise.allSettled(partly.map(([part, atoms]) => (ofBond(part) ? partTurned(model, part, atoms, ofBond(part)!, style, referred) : partCleaned(model, part, atoms, style, referred)))),
   ]);
   const laid = settled.map((r) => (r.status === "fulfilled" ? r.value : null));
   // (the structures after each arrow then set the way round of the structure before it, as one with the rest: chem/alikeAcross)
@@ -1118,7 +1131,24 @@ export async function cleanUp(
  * What Clean-up reads of the page, and the one call it ends in: the editor's store - or the page a conversation plans on
  * (conversation/cleanUp), the call kept to be made in its change set.
  */
-export type CleanUpPage = { getState(): Pick<EditorState, "model" | "nextId" | "justExpanded" | "docStyle" | "relayout" | "arrows" | "pluses"> };
+export type CleanUpPage = { getState(): Pick<EditorState, "model" | "nextId" | "justExpanded" | "docStyle" | "relayout" | "arrows" | "pluses" | "relations"> };
+
+/**
+ * The H's drawn as atoms that something on the page refers to (docs/LAYOUT-2D.md, *An H the page refers to*): each end of an arrow
+ * between atoms and of an electron-pushing arrow that is the H, its bond, or a gap at it. By id. A caption names a structure, by any
+ * of its atoms - not the H - and stays with it whichever atom that is (utils/tiedCaptions).
+ */
+export function hydrogensReferredTo(relations: readonly Relation[], model: Model): Set<number> {
+  const hydrogen = new Set(model.atoms.flatMap((a) => (a.el === "H" ? [a.id] : [])));
+  const bondEnds = new Map(model.bonds.map((b) => [b.id, [b.a, b.b]]));
+  const out = new Set<number>();
+  for (const r of relations)
+    for (const e of r.ends) {
+      const on = "atom" in e && !e.h ? [e.atom] : "bond" in e ? (bondEnds.get(e.bond) ?? []) : "gap" in e ? e.gap : [];
+      for (const id of on) if (hydrogen.has(id)) out.add(id);
+    }
+  return out;
+}
 
 /**
  * What *Alike across the arrow* could not draw alike, laid out all the same (chem/alikeAcross `drawnAlike`): in its own words, about

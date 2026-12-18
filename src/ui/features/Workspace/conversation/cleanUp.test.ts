@@ -344,4 +344,35 @@ describe("clean_up: what it keeps, what it takes by a part, and what it refuses"
     await lone.cleanUpCalled({ ids: ["structure:1"] });
     expect(refusalSaid((lone.answers()[0] as { answer: string }).answer)).toBe("There is nothing to clean up: an atom alone is drawn as it is");
   });
+
+  it("keeps an H an arrow points to drawn, the same atom, the arrow on it - the screen's drawing atom for atom (docs/LAYOUT-2D.md, *An H the page refers to*)", async () => {
+    // (butan-2-ol in the frame, its centre C2's H drawn as atom 6 and its OH wedged; an electron-pushing arrow from an alkoxide's O, 7, to that H)
+    const at = (k: number, up: number) => ({ x: 40 + k * L * Math.cos(Math.PI / 6), y: 30 + up * L });
+    const m: Model = {
+      atoms: [
+        { id: 1, el: "C", ...at(0, 0.5), r: 0.3 },
+        { id: 2, el: "C", ...at(1, 0), r: 0.3 },
+        { id: 3, el: "C", ...at(2, 0.6), r: 0.3 },
+        { id: 4, el: "C", ...at(3, 0), r: 0.3 },
+        { id: 5, el: "O", ...at(1, -1), r: 0.3 },
+        { id: 6, el: "H", ...at(1, 1.1), r: 0.3 },
+        { id: 7, el: "O", ...at(-1.5, 1.5), r: 0.3, charge: -1 },
+      ],
+      bonds: [bond(11, 1, 2), bond(12, 2, 3), bond(13, 3, 4), bond(14, 2, 5, { stereo: "up", narrow: 2 }), bond(15, 2, 6)],
+    };
+    const relations = [{ id: 1, kind: "electrons" as const, ends: [{ atom: 7 }, { atom: 6 }] }];
+    const p = page(m);
+    p.doc.reset({ ...p.doc.getState(), relations, nextRelationId: 2 });
+    await p.cleanUpCalled({ ids: ["structure:1"] });
+    expect(p.answers()).toEqual([{ ok: true, answer: { cleaned: ["structure:1"] } }]);
+    const mine = p.doc.getState().model;
+    expect(mine.bonds.find((b) => b.id === 15)).toMatchObject({ a: 2, b: 6 });
+    expect(p.doc.getState().relations).toEqual(relations);
+    const doc = createWorkspaceDocument();
+    doc.reset({ ...doc.getState(), model: m, relations, nextRelationId: 2, nextId: 20 });
+    const store = createEditorStore(doc);
+    connectStoreToDocument(store, doc);
+    await cleanUp(store, 1);
+    expect(atomForAtom(mine)).toEqual(atomForAtom(doc.getState().model));
+  });
 });
