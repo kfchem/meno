@@ -45,6 +45,12 @@ export type LayoutAtom = ChemAtom & {
    * left for them there.
    */
   labelSide?: LabelSide;
+  /**
+   * A stereocentre whose own H - one of its `hs` - is drawn as an atom whatever shows its configuration: an H something on the page
+   * refers to, which the drawing keeps (docs/LAYOUT-2D.md, *An H the page refers to*). Drawn where an H drawn there goes, wedged only
+   * where its wedge is the one that shows the centre.
+   */
+  hydrogenDrawn?: true;
 };
 export type LayoutBond = ChemBond;
 export type LayoutInput = Omit<ChemGraph, "atoms"> & {

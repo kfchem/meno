@@ -264,9 +264,10 @@ function plainHydrogensOf(part: Model, bonds: readonly { a: number; b: number; o
  * out (chem/fromSmiles `ownLaidOut`) - whose configuration is all given beside it: nothing is read from where its atoms lie but the form
  * of a metal its text marks the arrangement of, its donors set round it as the mark pairs them. A centre whose wedges say no
  * configuration refuses the layout - but `unwedged` (Clean-up of a drawing the chemist made, docs/LAYOUT-2D.md, *When the layout cannot
- * draw it right*): it is laid out with no wedge, as any atom that states nothing, and said so (`LayoutJob.unwedged`).
+ * draw it right*): it is laid out with no wedge, as any atom that states nothing, and said so (`LayoutJob.unwedged`). `referred`: the
+ * H's, by id, that something on the page refers to (chem/cleanUp `hydrogensReferredTo`) - each a centre's own is drawn there again.
  */
-export function layoutJob(part: Model, given: ReadonlySet<number> = new Set(), unplaced = false, unwedged = false): LayoutJob {
+export function layoutJob(part: Model, given: ReadonlySet<number> = new Set(), unplaced = false, unwedged = false, referred: ReadonlySet<number> = new Set()): LayoutJob {
   const drawing = drawingOf(part);
   // (a structure not drawn yet - `unplaced`: its atoms where nothing has put them - states nothing by where they lie: what it states is
   //  given beside it, and it has no ring in perspective, no end drawn straight on, no wedge to read)
@@ -346,6 +347,9 @@ export function layoutJob(part: Model, given: ReadonlySet<number> = new Set(), u
   const withOcts = octs.length ? { octahedra: octs } : {};
   const folded = new Map<number, number[]>();
   for (const [h, c] of foldedInto) folded.set(at.get(c)!, [...(folded.get(at.get(c)!) ?? []), part.atoms[h].id]);
+  // (a centre whose H the page refers to - an arrow to it: that H drawn whatever shows the centre, so that it is still there, the same
+  //  atom, for what refers to it - lib/layout/perceive `LayoutAtom.hydrogenDrawn`)
+  const keptH = new Set([...foldedInto].flatMap(([h, c]) => (referred.has(part.atoms[h].id) ? [c] : [])));
 
   const configuration = (c: number): Tetrahedral | undefined => {
     const t = tetra.get(c);
@@ -374,6 +378,7 @@ export function layoutJob(part: Model, given: ReadonlySet<number> = new Set(), u
         ...(fourForm.has(i) ? { fourForm: fourForm.get(i)! } : {}),
         // (the side its label runs to, where the chemist set it: room left for it there)
         ...(part.atoms[i].labelSide ? { labelSide: part.atoms[i].labelSide } : {}),
+        ...(keptH.has(i) ? { hydrogenDrawn: true as const } : {}),
       };
     }),
     bonds: drawing.bonds.flatMap((b, k) => {
