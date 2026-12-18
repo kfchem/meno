@@ -9,6 +9,9 @@
  * its solid: the text has stated its stereo, and a centre it leaves unmarked - one of several, as sources often leave one - is read from
  * the solid as the rest are. Another piece typed beside it - a salt's ion, a second molecule - is a structure of its own.
  */
+import * as ownMath from "../ownMath";
+import { formFaults } from "./cageForms";
+import type { Point } from "./geometry";
 import type { Molecule, RingSystem } from "./perceive";
 import { placesOf } from "./stereo";
 
@@ -21,3 +24,27 @@ export function solidStatesOpen(mol: Molecule, sys: RingSystem): boolean {
   for (const a of piece) if (places.centre(a) === "stated") return false;
   return true;
 }
+
+/** The kinds of fault formFaults finds that are, in a flat drawing, only a crossing: a flat drawing carries no depth, so no bond is broken. */
+const CROSSING_KINDS: ReadonlySet<string> = new Set(["group's bond across a ring bond, no break seen", "group's bond across another group's"]);
+
+/**
+ * How a flat drawing of such a system reads, with what hangs from it (bond length 1): its faults - a label on a bond or on a label, two
+ * labels too near to read apart, an atom on an atom or on a bond (cageForms `formFaults`) - and how many bonds cross, each crossing
+ * plain. Of the flat drawings the system has, the one with the fewest faults is drawn, and of those the one with the fewest crossings.
+ */
+export function openFlatFaults(mol: Molecule, piece: readonly number[], pos: ReadonlyMap<number, Point>, sysAtoms: readonly number[]): { faults: number; crossings: number } {
+  const k = formFaults(mol, piece, pos, sysAtoms);
+  return { faults: k.faults.filter((f) => !CROSSING_KINDS.has(f.kind)).length, crossings: k.crossings };
+}
+
+/** The flat drawings of a system, each once: two alike in every distance between their atoms - one turned or mirrored - kept as the first. */
+export function distinctFlats(flats: readonly Map<number, Point>[], atoms: readonly number[]): Map<number, Point>[] {
+  const out: Map<number, Point>[] = [];
+  const apart = (pos: ReadonlyMap<number, Point>, a: number, b: number) => ownMath.hypot(pos.get(a)!.x - pos.get(b)!.x, pos.get(a)!.y - pos.get(b)!.y);
+  const alike = (p: ReadonlyMap<number, Point>, q: ReadonlyMap<number, Point>) =>
+    atoms.every((a, i) => atoms.slice(i + 1).every((b) => Math.abs(apart(p, a, b) - apart(q, a, b)) < 1e-6));
+  for (const f of flats) if (!out.some((o) => alike(o, f))) out.push(f);
+  return out;
+}
+

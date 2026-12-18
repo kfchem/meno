@@ -5,7 +5,8 @@
  */
 import { describe, expect, it } from "vitest";
 import { forgetLaidOut, layout2D } from "./engine";
-import { solidStatesOpen } from "./openSolid";
+import { formFaults } from "./cageForms";
+import { distinctFlats, openFlatFaults, solidStatesOpen } from "./openSolid";
 import { perceive } from "./perceive";
 import { fromSmiles } from "./testdata/fromSmiles";
 
@@ -16,6 +17,9 @@ const CAMPHOR = "CC1(C2CCC1(C(=O)C2)C)C";
 const NORBORNANE = "C1CC2CCC1C2";
 const COCAINE = "CN1[C@H]2CC[C@@H]1[C@H]([C@H](C2)OC(=O)C3=CC=CC=C3)C(=O)OC";
 const GLUCOSE = "OCC1OC(O)C(O)C(O)C1O";
+const PAEONIFLORIN = "C[C@]12C[C@@]3([C@@H]4C[C@]1([C@@]4([C@H](O2)O3)COC(=O)C5=CC=CC=C5)O[C@H]6[C@@H]([C@H]([C@@H]([C@H](O6)CO)O)O)O)O";
+const HUPERZINE_A = "C/C=C/1\\[C@@H]2CC3=C([C@]1(CC(=C2)C)N)C=CC(=O)N3";
+const PICROTOXININ = "CC(=C)[C@@H]1[C@@H]2[C@@H]3[C@@]4([C@]([C@H]1C(=O)O2)(C[C@@H]5[C@]4(O5)C(=O)O3)O)C";
 /** `smiles` with every centre's configuration taken out. */
 const open = (smiles: string) => smiles.replace(/@+/g, "");
 
@@ -65,5 +69,90 @@ describe("a structure typed with no configuration: its systems drawn flat", () =
       const mol = perceive(fromSmiles(smiles));
       expect(solidStatesOpen(mol, mol.systems[0]), smiles).toBe(false);
     }
+  });
+});
+
+/**
+ * How a drawing reads, bond length 1: each label - a heteroatom's, a box 0.5 across and 0.56 high round it - met by a bond not its own;
+ * an atom within a tenth of a bond of a bond not its own; and how many bonds cross.
+ */
+function readsOf(smiles: string): { labelOnBond: string[]; atomOnBond: string[]; crossings: number; depth: number } {
+  forgetLaidOut();
+  const input = fromSmiles(smiles);
+  const out = layout2D(input);
+  const P = (i: number) => ({ x: out.x[i], y: out.y[i] });
+  const bonds = input.bonds.map(({ a, b }) => [a, b] as const);
+  const meetsBox = (p: number, q: number, c: number) => {
+    for (let k = 0; k <= 200; k++) {
+      const t = k / 200;
+      const x = P(p).x + (P(q).x - P(p).x) * t;
+      const y = P(p).y + (P(q).y - P(p).y) * t;
+      if (Math.abs(x - P(c).x) < 0.25 && Math.abs(y - P(c).y) < 0.28) return true;
+    }
+    return false;
+  };
+  const toBond = (c: number, p: number, q: number) => {
+    const vx = P(q).x - P(p).x;
+    const vy = P(q).y - P(p).y;
+    const t = Math.max(0, Math.min(1, ((P(c).x - P(p).x) * vx + (P(c).y - P(p).y) * vy) / (vx * vx + vy * vy)));
+    return Math.hypot(P(c).x - P(p).x - t * vx, P(c).y - P(p).y - t * vy);
+  };
+  const crosses = (a: readonly [number, number], b: readonly [number, number]) => {
+    const side = (p: number, q: number, r: number) => (P(q).x - P(p).x) * (P(r).y - P(p).y) - (P(q).y - P(p).y) * (P(r).x - P(p).x);
+    return side(a[0], a[1], b[0]) * side(a[0], a[1], b[1]) < -1e-9 && side(b[0], b[1], a[0]) * side(b[0], b[1], a[1]) < -1e-9;
+  };
+  const labelOnBond: string[] = [];
+  const atomOnBond: string[] = [];
+  input.atoms.forEach((atom, c) => {
+    for (const [p, q] of bonds) {
+      if (p === c || q === c) continue;
+      if (atom.el !== "C" && meetsBox(p, q, c)) labelOnBond.push(`${atom.el}${c} on ${p}-${q}`);
+      if (toBond(c, p, q) < 0.1) atomOnBond.push(`${c} on ${p}-${q}`);
+    }
+  });
+  let crossings = 0;
+  bonds.forEach((a, i) => bonds.slice(i + 1).forEach((b) => (crossings += a.some((v) => b.includes(v)) ? 0 : Number(crosses(a, b)))));
+  return { labelOnBond, atomOnBond, crossings, depth: out.depth.filter((d) => d != null).length };
+}
+
+describe("its flat drawing: of those it has, one with no label on a bond and no atom on a bond, and of those the fewest crossings", () => {
+  it.each([
+    ["aconitine", 3, ACONITINE],
+    ["gelsemine", 2, GELSEMINE],
+    ["paeoniflorin", 3, PAEONIFLORIN],
+    ["huperzine A", 1, HUPERZINE_A],
+    ["picrotoxinin", 1, PICROTOXININ],
+  ])("%s typed without its centres: every label clear, no atom on a bond, %i bonds crossing, plain", (_, crossings, smiles) => {
+    expect(readsOf(open(smiles))).toEqual({ labelOnBond: [], atomOnBond: [], crossings, depth: 0 });
+  }, 60000);
+
+  // (tetrodotoxin's ring system has no flat drawing among those the layout makes without an atom on a bond or a label on one)
+  it.fails("tetrodotoxin typed without its centres: no atom on a bond", () => {
+    expect(readsOf(open(TETRODOTOXIN)).atomOnBond).toEqual([]);
+  }, 60000);
+});
+
+describe("a system's flat drawings, each once", () => {
+  it("one turned a quarter and one mirrored kept as the first; one with an atom moved kept apart", () => {
+    const first = new Map([[0, { x: 0, y: 0 }], [1, { x: 1, y: 0 }], [2, { x: 0.5, y: 0.8 }]]);
+    const turned = new Map([[0, { x: 2, y: 2 }], [1, { x: 2, y: 3 }], [2, { x: 1.2, y: 2.5 }]]);
+    const mirrored = new Map([[0, { x: 0, y: 0 }], [1, { x: 1, y: 0 }], [2, { x: 0.5, y: -0.8 }]]);
+    const moved = new Map([[0, { x: 0, y: 0 }], [1, { x: 1, y: 0 }], [2, { x: 0.5, y: 0.9 }]]);
+    const out = distinctFlats([first, turned, mirrored, moved], [0, 1, 2]);
+    expect(out).toEqual([first, moved]);
+  });
+});
+
+describe("a flat drawing's faults: a crossing counted, never a fault", () => {
+  it("1,2-dimethylcyclohexane, its two methyls' bonds laid across each other: no fault, one bond crossing", () => {
+    const mol = perceive(fromSmiles("CC1CCCCC1C"));
+    const ring = [1, 2, 3, 4, 5, 6];
+    const pos = new Map(ring.map((a, k) => [a, { x: Math.cos(Math.PI - (k * Math.PI) / 3), y: Math.sin(Math.PI - (k * Math.PI) / 3) }]));
+    pos.set(0, { x: -1.3, y: -1.6 });
+    pos.set(7, { x: -1.9, y: -0.5 });
+    const all = [0, ...ring, 7];
+    // (by the forms' own measure the crossing is a fault - two groups' bonds across each other - and counted)
+    expect(formFaults(mol, all, pos, ring).faults.map((f) => f.kind)).toEqual(["group's bond across another group's"]);
+    expect(openFlatFaults(mol, all, pos, ring)).toEqual({ faults: 0, crossings: 1 });
   });
 });
