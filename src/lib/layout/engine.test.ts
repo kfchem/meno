@@ -809,7 +809,7 @@ describe("layout2D", () => {
     for (const [p, o] of [[2, 3], [6, 7], [10, 11]]) expect(y[o]).toBeGreaterThan(y[p] + 0.9);
   });
 
-  it("sets a macrolide's lactone at its lower left, numbered counterclockwise from it", () => {
+  it("sets a macrolide's lactone on its left; of its drawing and the same turned over top to bottom, alike to the score, the one numbered counterclockwise from it", () => {
     // a fourteen-membered lactone: its ring O (0), C1 (1) with its C=O
     // (14), and methyls on C2, C4, C6, C8 and C10
     const bonds: [number, number, number?][] = [...ring(0, 14), [1, 14, 2]];
@@ -820,11 +820,23 @@ describe("layout2D", () => {
       atoms: skeleton.atoms.map((a, i) => (i === 0 || i === 14 ? { el: "O" } : a)),
     };
     const { x, y } = layout2D(input);
+    const L = dist({ x: x[0], y: y[0] }, { x: x[1], y: y[1] });
     const cx = [...Array(14).keys()].reduce((sum, a) => sum + x[a], 0) / 14;
     const cy = [...Array(14).keys()].reduce((sum, a) => sum + y[a], 0) / 14;
-    expect(x[1]).toBeLessThan(cx - 0.5);
-    expect(y[1]).toBeLessThan(cy - 0.5);
-    expect((x[1] - cx) * (y[2] - cy) - (y[1] - cy) * (x[2] - cx)).toBeGreaterThan(0);
+    // (C1 and the ring O left of the ring's middle)
+    for (const a of [0, 1]) expect(x[a]).toBeLessThan(cx - 0.25 * L);
+    // (the drawing turned over top to bottom scores as it does: what sets it this way up is the ring running counterclockwise from C1
+    // to C2 and on round to the ring O)
+    const mol = perceive(input);
+    const score = scorer(mol, [...Array(20).keys()], [], [], 1);
+    const at = (flip: number) => new Map(x.map((v, i) => [i, { x: v / L, y: (flip * y[i]) / L }]));
+    expect(Math.abs(score(at(-1)) - score(at(1)))).toBeLessThan(1e-9);
+    let twice = 0;
+    for (let i = 0; i < 14; i++) {
+      const [p, q] = [(i + 1) % 14, (i + 2) % 14];
+      twice += (x[p] - cx) * (y[q] - cy) - (x[q] - cx) * (y[p] - cy);
+    }
+    expect(twice).toBeGreaterThan(0);
   });
 
   it("makes room for an OH's H by moving a bond, never setting the H under it", () => {

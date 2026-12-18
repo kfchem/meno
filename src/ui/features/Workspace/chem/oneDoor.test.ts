@@ -200,6 +200,18 @@ describe("a structure placed is drawn as the Clean-up key draws it", () => {
     }
   }, 600000);
 
+  // (measured: 4 s on a quiet Mac)
+  it("macrocyclic lactones, laid by their lactone or as their rings set them: placed, the key gives the drawing placed; turned end for end, the key gives it back", async () => {
+    const macrolides = ["Erythromycin", "Epothilone B", "Sirolimus", "Tacrolimus", "Ivermectin", "Amphotericin B", "Nystatin", "Brefeldin A", "Bryostatin 1", "Zearalenone"];
+    for (const name of macrolides) {
+      const P = await placed(smilesOf(name));
+      const after = apart(P, await keyed(P));
+      expect(same(after), `${name}: ${JSON.stringify(after)}`).toBe(true);
+      const back = apart(P, await keyed(turned(P, Math.PI)));
+      expect(same(back), `${name} turned: ${JSON.stringify(back)}`).toBe(true);
+    }
+  }, 240000);
+
   it("nucleosides, a nucleotide and a dinucleotide among them: placed, the key gives the drawing placed; turned end for end, the key gives it back", async () => {
     const more: Record<string, string> = {
       Guanosine: "C1=NC2=C(N1[C@H]3[C@@H]([C@@H]([C@H](O3)CO)O)O)N=C(NC2=O)N",
@@ -262,6 +274,21 @@ describe("a structure placed is drawn as the Clean-up key draws it", () => {
       expect(same(d), `${n}: ${JSON.stringify(d)}`).toBe(true);
     }
   }, 120000);
+
+  it("lone six-rings standing on their axis: placed, the key gives the drawing placed; turned end for end, the key gives it back", async () => {
+    const more: Record<string, string> = {
+      "(R)-Limonene": "CC1=CC[C@@H](CC1)C(C)=C",
+      "(R)-Carvone": "CC1=CC[C@H](CC1=O)C(C)=C",
+      "p-Toluic acid": "Cc1ccc(cc1)C(=O)O",
+    };
+    for (const name of ["Menthol", "Shikimic acid", ...Object.keys(more)]) {
+      const P = await placed(more[name] ?? smilesOf(name));
+      const after = apart(P, await keyed(P));
+      expect(same(after), `${name}: ${JSON.stringify(after)}`).toBe(true);
+      const back = apart(P, await keyed(turned(P, Math.PI)));
+      expect(same(back), `${name} turned: ${JSON.stringify(back)}`).toBe(true);
+    }
+  }, 240000);
 
   it("amino acids and peptides, their backbones level: placed, the key gives the drawing placed; pressed again, nothing moves", async () => {
     const more: Record<string, string> = {

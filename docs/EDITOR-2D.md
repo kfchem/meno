@@ -2945,14 +2945,18 @@ All hover-based, as above.
       first, so the whole scheme follows its first starting material -
       methyl benzoate to benzoic acid to benzoyl chloride, the acid
       comes out turned over and a half turn against the ester, and the
-      chloride, which lies as the acid, is turned over with it; anisole
-      to 4-bromoanisole, the product comes out a half turn round and is
-      turned back. Which atoms are which is the atom map *Atom map*
-      made for the step and kept on its arrow (docs/ATOM-MAPPING.md),
-      where it still stands for the drawing - a partial map by the atoms
-      it pairs - so the row is listed only where a structure right-
-      clicked lies in a step whose map is made; a step joined to it
-      through a structure of both is cleaned up with it. Where a
+      chloride, which lies as the acid, is turned over with it;
+      1-methylnaphthalene to its 4-bromo compound, the product comes out
+      a half turn round and is turned back; anisole to 4-bromoanisole,
+      the product, a lone ring standing upright on its two opposite
+      groups on its own, comes out turned over and 60 degrees round, and
+      is laid as the anisole lies all the same. Which atoms are which is
+      the atom map *Atom map* made for the step and kept on its arrow
+      (docs/ATOM-MAPPING.md), where it still stands for the drawing - a
+      partial map by the atoms it pairs - so the row is listed only
+      where a structure right-clicked lies in a step whose map is made;
+      a step joined to it through a structure of both is cleaned up
+      with it. Where a
       structure after the arrow shares fewer than three mapped atoms not
       in one line with the one before it, it is cleaned up on its own and
       Meno says "These structures share too little to be drawn alike.";
