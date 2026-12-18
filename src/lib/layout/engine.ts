@@ -67,7 +67,7 @@ import { firstAndLaid, ringRowsIn, rowsLaid } from "./ringRows";
 import { apexFrames, nucleosidesIn, nucleosidesLaid, stackedDinucleotides } from "./nucleosideFrame";
 import { openedAt, roomWithin } from "./roomWithin";
 import { canonicalSearched, settingCisTrans } from "../chem/perception/symmetry";
-import { systemCrossings } from "./cageSeen";
+import { ringsFusedOn, systemCrossings } from "./cageSeen";
 import * as ownMath from "../ownMath";
 
 export type { LayoutInput } from "./perceive";
@@ -2198,7 +2198,8 @@ function drawnAsCage(mol: Molecule, sys: RingSystem): boolean {
  * A ring system laid out (`usualSystem`) - and, where the first drawing of a system is from its solid and has bonds of the system
  * crossing, the system as its solid is seen, in the forms' directions (cageForms `seenFormsView`), where that has fewer crossings:
  * kept, as every drawing by forms is, only where the finished drawing has no fault (`layout2D`). Not a system drawn as a cage (a
- * lone cage, a closed surface: each has its own drawing), nor one too large for a solid. A structure that leaves its centres open
+ * lone cage, a closed surface: each has its own drawing), nor one too large for a solid, nor one with a ring fused onto its cage
+ * (cageSeen `ringsFusedOn`: such a ring keeps its regular polygon, never drawn as seen from a side). A structure that leaves its centres open
  * never comes here with a solid (`usualSystem` draws it flat first).
  */
 function layoutSystem(mol: Molecule, i: number, asSolid = false, asWhole = false): SystemLayout {
@@ -2209,7 +2210,8 @@ function layoutSystem(mol: Molecule, i: number, asSolid = false, asWhole = false
   if (!byForms.on || asSolid || asWhole || usual.rule || usual.asCage || !(usual.solid || usual.solidAtoms)) return usual;
   const now = systemCrossings(mol, sys, usual.pos);
   if (now === 0) return usual;
-  if (!solidSized(mol.el, sys.atoms, sys.rings.map((r) => mol.rings[r]), WHOLE_SOLID_MOST_ATOMS)) return usual;
+  const rings = sys.rings.map((r) => mol.rings[r]);
+  if (!solidSized(mol.el, sys.atoms, rings, WHOLE_SOLID_MOST_ATOMS) || ringsFusedOn(rings).some((r) => r.length > 3)) return usual;
   const seen = seenFormsView(mol, sys, now);
   return seen ? { ...seen, solid: true } : usual;
 }

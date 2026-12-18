@@ -5,7 +5,7 @@ import { fromSmiles } from "./testdata/fromSmiles";
 import { measured } from "../../testing/timeouts";
 import { misreadCentres } from "./readBack";
 import { drawsAlikeInAnyOrder } from "./testdata/inAnyOrder";
-import { crossingsSeen, SEEN_LONGEST, SEEN_SHORTEST, seenDrawings, systemCrossings } from "./cageSeen";
+import { crossingsSeen, ringsFusedOn, SEEN_LONGEST, SEEN_SHORTEST, seenDrawings, systemCrossings } from "./cageSeen";
 import { bondsWithin, keepsConfigurations, solidOf } from "./cage";
 import { bareFaults, seenFormsView } from "./cageForms";
 
@@ -13,6 +13,8 @@ const LINES = [15, 60, 90, 120, 165];
 // (three benzene rings on a bicyclo[2.2.2]octane; a three-ring across a norbornane; a cage of four-, five- and six-rings with its groups)
 const PADDLE = "c1ccc2c(c1)C1c3ccccc3C2c2ccccc12";
 const THREE_ON_CAGE = "CC1(C)C2CC3C1(C)C3C2";
+// (two benzene rings on a bicyclo[2.2.2]octadiene)
+const TWO_ON_CAGE = "C1=CC2c3ccccc3C1c1ccccc12";
 const KETAL_CAGE = "C[C@]12C[C@@]3([C@@H]4C[C@]1([C@@]4([C@H](O2)O3)COC(=O)C5=CC=CC=C5)O[C@H]6[C@@H]([C@H]([C@@H]([C@H](O6)CO)O)O)O)O";
 // (kept as they were, each drawn flat with a bridge across: where a flat drawing is kept no seen drawing is looked for)
 const KEPT = [
@@ -119,10 +121,29 @@ describe("a solid seen from a side, its bonds on the chair's lines", () => {
     [0.375119, 0.431507, 0.844036, 1.104523].forEach((cost, k) => expect(found[k].cost).toBeCloseTo(cost, 3));
   });
 
-  it("draws the three benzene rings round their cage with one crossing where there were three, every bond one length", () => {
-    expect(drawnCrossings(PADDLE, layout2DWithoutForms).crossings).toBe(3);
-    expect(drawnCrossings(PADDLE).crossings).toBe(1);
-    for (const l of lengthsOf(PADDLE)) expect(l).toBeCloseTo(lengthsOf(PADDLE)[0], 6);
+  it("tells the rings fused onto a cage from the cage's own", () => {
+    const fusedOn = (smiles: string) => {
+      const { mol, sys } = systemOf(smiles);
+      return ringsFusedOn(sys.rings.map((r) => mol.rings[r])).map((r) => r.length).sort();
+    };
+    // (three benzene rings on a cage, two and an alkene, one; a pyridine on a benzene on a cage: both)
+    expect(fusedOn(PADDLE)).toEqual([6, 6, 6]);
+    expect(fusedOn(TWO_ON_CAGE)).toEqual([6, 6]);
+    expect(fusedOn("c1ccc2c(c1)C1CCC2CC1")).toEqual([6]);
+    expect(fusedOn("c1cnc2cc3c(cc2c1)C1CCC3CC1")).toEqual([6, 6]);
+    // (a cage's own rings, a three-ring across it among them; a spiro ring; a ring alone)
+    expect(fusedOn(THREE_ON_CAGE)).toEqual([]);
+    expect(fusedOn(KETAL_CAGE)).toEqual([]);
+    expect(fusedOn("C1CC2CCC1CC2")).toEqual([]);
+    expect(fusedOn("C1CCC2(CC1)CC1CCC2C1")).toEqual([]);
+    expect(fusedOn("C1CCCCC1")).toEqual([]);
+  });
+
+  it.each([PADDLE, TWO_ON_CAGE])("keeps a ring fused onto a cage a regular polygon, the system as it was drawn: %s", (smiles) => {
+    const g = fromSmiles(smiles);
+    const out = layout2D(g);
+    expect(out).toEqual(layout2DWithoutForms(g));
+    for (const l of lengthsOf(smiles)) expect(l).toBeCloseTo(1, 6);
   }, measured(1500));
 
   it("draws a three-ring across a cage with no crossing where there was one", () => {
@@ -174,7 +195,7 @@ describe("a solid seen from a side, its bonds on the chair's lines", () => {
 drawsAlikeInAnyOrder(
   "systems drawn as their solid is seen",
   [
-    { name: "three benzene rings round a cage", smiles: PADDLE },
+    { name: "a cage of small rings with its groups", smiles: KETAL_CAGE },
     { name: "a three-ring across a cage", smiles: THREE_ON_CAGE },
   ],
   1000,

@@ -870,9 +870,8 @@ they hang from.
   on the chair's direction nearest to where that bond is seen (a
   three-ring's bonds also on a regular triangle's: level, 30 or 150
   degrees), and the bonds' lengths eased as little as closes every ring
-  exactly, each kept between 0.7 and 1.25 of a bond. A planar ring fused
-  to the cage so comes out in the plane the solid has it, its opposite
-  sides parallel; a three-ring with an atom of its own is set last, a
+  exactly, each kept between 0.7 and 1.25 of a bond. A three-ring with
+  an atom of its own is set last, a
   regular triangle on its bond, on the side the solid has it. The side is
   searched (200 sides of half the solid, the page turned by 15 degrees up
   to half round about each: the other half gives the same drawings
@@ -894,11 +893,14 @@ they hang from.
   where the finished drawing has no fault and reads back as given both
   ways; otherwise the system is drawn exactly as before. Not a system
   drawn as a cage (a lone cage, a closed surface), nor one of more than
-  20 atoms. Drawn so:
-  triptycene (one crossing for three), tricyclene (none for one),
-  paeoniflorin's cage (one for two). Where a flat drawing is kept nothing
-  is looked for, and the drawing costs what it did: morphine, ibogaine,
-  gibberellic acid, huperzine A and picrotoxinin stay as they were (see
+  20 atoms, nor one with a ring fused onto its cage (`ringsFusedOn`: a
+  ring that shares one bond and no other atom with the rest, a benzene
+  ring on a bicyclo[2.2.2]octane; such a ring keeps its regular polygon
+  and is never drawn as seen from a side, so triptycene stays as it
+  was). Drawn so: tricyclene (no crossing for one), paeoniflorin's cage
+  (one for two). Where a flat drawing is kept nothing is looked for, and
+  the drawing costs what it did: morphine, ibogaine, gibberellic acid,
+  huperzine A and picrotoxinin stay as they were (see
   the limits).
   Its limits:
   - a system whose drawing by forms has a fault keeps its old drawing

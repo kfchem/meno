@@ -18,7 +18,9 @@ const FLAT_KEPT = [
   "C/C=C/1\\[C@@H]2CC3=C([C@]1(CC(=C2)C)N)C=CC(=O)N3",
   "CC(=C)[C@@H]1[C@@H]2[C@@H]3[C@@]4([C@]([C@H]1C(=O)O2)(C[C@@H]5[C@]4(O5)C(=O)O3)O)C",
 ];
-// (three benzene rings on a bicyclo[2.2.2]octane: its first drawing is from its solid, bonds crossing)
+// (a three-ring across a norbornane: its first drawing is from its solid, one pair of bonds crossing)
+const THREE_ON_CAGE = "CC1(C)C2CC3C1(C)C3C2";
+// (three benzene rings on a bicyclo[2.2.2]octane: its first drawing is from its solid, bonds crossing, rings fused onto its cage)
 const PADDLE = "c1ccc2c(c1)C1c3ccccc3C2c2ccccc12";
 // (a lone cage, and a cage drawn by its chairs)
 const NEVER = ["CC1(C)C2CCC1(C)C(=O)C2", "C1C2CC3CC1CC(C2)C3"];
@@ -45,10 +47,16 @@ describe("when a drawing as the solid is seen is looked for", () => {
     expect(out).toEqual(layout2DWithoutForms(g));
   }, measured(1500));
 
-  it("where the first drawing is from the solid with bonds crossing, once, and only for fewer crossings than it has", () => {
+  it("not where a ring is fused onto the cage: it keeps its regular polygon", () => {
     vi.mocked(seenDrawings).mockClear();
     layout2D(fromSmiles(PADDLE));
+    expect(seenDrawings).not.toHaveBeenCalled();
+  }, measured(1500));
+
+  it("where the first drawing is from the solid with bonds crossing, once, and only for fewer crossings than it has", () => {
+    vi.mocked(seenDrawings).mockClear();
+    layout2D(fromSmiles(THREE_ON_CAGE));
     expect(seenDrawings).toHaveBeenCalledTimes(1);
-    expect(vi.mocked(seenDrawings).mock.calls[0][6]).toBe(3);
+    expect(vi.mocked(seenDrawings).mock.calls[0][6]).toBe(1);
   }, measured(1500));
 });

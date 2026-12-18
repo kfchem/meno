@@ -91,6 +91,31 @@ export function systemCrossings(mol: Molecule, sys: RingSystem, pos: Map<number,
   return crossingsSeen(sys.atoms.map((a) => pos.get(a)!), bondsWithin(mol, index)).length;
 }
 
+/**
+ * The rings fused onto the rest of a system and not of its cage: a ring that shares one bond, and no other atom, with the rings
+ * left - taken off one at a time till none is left to take, so a ring fused onto such a ring is one too. Such a ring keeps its
+ * regular polygon in every drawing, and the chair's directions hold none: a system with one is not drawn as seen (engine
+ * `layoutSystem`). A three-ring so fused is no bar: it is set last, a regular triangle.
+ */
+export function ringsFusedOn(rings: readonly (readonly number[])[]): number[][] {
+  const left = rings.map((r) => [...r]);
+  const off: number[][] = [];
+  for (let again = true; again; ) {
+    again = false;
+    for (let k = 0; k < left.length && left.length > 1; k++) {
+      const ring = left[k];
+      const others = new Set(left.flatMap((r, j) => (j === k ? [] : r)));
+      const shared = ring.flatMap((a, i) => (others.has(a) ? [i] : []));
+      if (shared.length !== 2 || !(shared[1] - shared[0] === 1 || shared[1] - shared[0] === ring.length - 1)) continue;
+      off.push(ring);
+      left.splice(k, 1);
+      again = true;
+      k--;
+    }
+  }
+  return off;
+}
+
 /** The solid drawn so from one side: where each atom is, the side, and the page's axes in the solid. */
 export type SeenDrawing = { pts: Point[]; toViewer: Vec3; sx: Vec3; sy: Vec3; crossings: number; cost: number };
 
