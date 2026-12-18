@@ -48,7 +48,7 @@ import { chairFaults, chairsPlaced } from "./chairTurns";
 import { affineFit, axialOut, flatCost, idealPolyhedron, keepsConfigurations, projectCage, solidOf, templateOnBond, tiedViews, type CageView } from "./cage";
 import { bridgedRings, cageCore, isCage, solidSized, WHOLE_SOLID_MOST_ATOMS } from "../chem/perception/cages";
 import { sharesThreeAtoms } from "../chem/perception/rings";
-import { formFaults, formsView, planarRingIn, type FormFault, type FormsInfo } from "./cageForms";
+import { formFaults, formsView, planarRingIn, seenFormsView, type FormFault, type FormsInfo } from "./cageForms";
 import { distinctFlats, openFlatFaults, solidStatesOpen } from "./openSolid";
 import { turnedApart, type JoinedSide, type Seen } from "./joinedCages";
 import { ringShape } from "./conformation";
@@ -67,6 +67,7 @@ import { firstAndLaid, ringRowsIn, rowsLaid } from "./ringRows";
 import { apexFrames, nucleosidesIn, nucleosidesLaid, stackedDinucleotides } from "./nucleosideFrame";
 import { openedAt, roomWithin } from "./roomWithin";
 import { canonicalSearched, settingCisTrans } from "../chem/perception/symmetry";
+import { ringsFusedOn, systemCrossings } from "./cageSeen";
 import * as ownMath from "../ownMath";
 
 export type { LayoutInput } from "./perceive";
@@ -2187,6 +2188,8 @@ type SystemLayout = {
   other?: Omit<CageView, "other">;
   /** A cage's views to choose among by what hangs from it, the best first. */
   views?: CageView[];
+  /** The system is drawn as a cage (`drawnAsCage`): its own drawing, with nothing else looked for. */
+  asCage?: true;
   /** Drawn flat with a fault, where a solid would do as well: to be tried as that. */
   solidToo?: boolean;
   /** A cage with rings fused to it, not drawn as one whole solid where it could be: to be tried as that. */
@@ -2202,7 +2205,30 @@ function drawnAsCage(mol: Molecule, sys: RingSystem): boolean {
   return isCage(mol, sys) || idealPolyhedron(mol, sys) != null;
 }
 
+/**
+ * A ring system laid out (`usualSystem`) - and, where the first drawing of a system is from its solid and has bonds of the system
+ * crossing, the system as its solid is seen, in the forms' directions (cageForms `seenFormsView`), where that has fewer crossings:
+ * kept, as every drawing by forms is, only where the finished drawing has no fault (`layout2D`). Not a system drawn as a cage (a
+ * lone cage, a closed surface: each has its own drawing), nor one too large for a solid, nor one with a ring fused onto its cage
+ * (cageSeen `ringsFusedOn`: such a ring keeps its regular polygon, never drawn as seen from a side). A structure that leaves its centres open
+ * never comes here with a solid (`usualSystem` draws it flat first).
+ */
 function layoutSystem(mol: Molecule, i: number, asSolid = false, asWhole = false): SystemLayout {
+  const usual = usualSystem(mol, i, asSolid, asWhole);
+  const sys = mol.systems[i];
+  // (only where the system's first drawing is from its solid, no flat drawing kept: a flat drawing stays, and so does what is tried
+  // in its place - nothing is looked for there. What costs least to ask is asked first)
+  if (!byForms.on || asSolid || asWhole || usual.rule || usual.asCage || !(usual.solid || usual.solidAtoms)) return usual;
+  const now = systemCrossings(mol, sys, usual.pos);
+  if (now === 0) return usual;
+  const rings = sys.rings.map((r) => mol.rings[r]);
+  if (!solidSized(mol.el, sys.atoms, rings, WHOLE_SOLID_MOST_ATOMS) || ringsFusedOn(rings).some((r) => r.length > 3)) return usual;
+  const seen = seenFormsView(mol, sys, now);
+  return seen ? { ...seen, solid: true } : usual;
+}
+
+/** A ring system laid out flat, as a cage, by its forms, as its whole solid or as its cage in perspective with the rest flat onto it. */
+function usualSystem(mol: Molecule, i: number, asSolid = false, asWhole = false): SystemLayout {
   const sys = mol.systems[i];
   // a cage - norbornane, tropane, quinuclidine, adamantane, cubane - is drawn in
   // perspective, the way it always is; anything else flat
@@ -2210,7 +2236,7 @@ function layoutSystem(mol: Molecule, i: number, asSolid = false, asWhole = false
     const cage = projectCage(mol, sys);
     // (and the next best of its textbook views, to try with what hangs from it)
     const views = [cage, ...[1, 2].flatMap((rank) => projectCage(mol, sys, rank) ?? [])];
-    return { ...cage, solid: true, views };
+    return { ...cage, solid: true, views, asCage: true };
   }
   // a closed surface too large for a cage - C60 - seen through one face (schlegel.ts)
   const faces = schlegelFaces(mol, sys);

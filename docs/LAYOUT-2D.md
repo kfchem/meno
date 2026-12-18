@@ -901,12 +901,59 @@ they hang from.
   or a label or group that would lie on something, or a mark that would
   not read (tetrodotoxin). Aconitine with an acetate for its benzoate is
   drawn by its forms, as aconitine is.
+  **As its solid is seen** (`cageSeen.ts`). A bridged system whose first
+  drawing is from its solid - its whole solid, or its cage in perspective
+  with the rest flat onto it: no flat drawing was kept - and has bonds of
+  the system crossing is also drawn in the forms' directions with no chair
+  to start from: its solid seen from a side, every bond of the system set
+  on the chair's direction nearest to where that bond is seen (a
+  three-ring's bonds also on a regular triangle's: level, 30 or 150
+  degrees), and the bonds' lengths eased as little as closes every ring
+  exactly, each kept between 0.7 and 1.25 of a bond. A three-ring with
+  an atom of its own is set last, a
+  regular triangle on its bond, on the side the solid has it. The side is
+  searched (200 sides of half the solid, the page turned by 15 degrees up
+  to half round about each: the other half gives the same drawings
+  mirrored or turned over): a side is out where an atom lies within 0.45
+  of an atom it is not bonded to or within 0.2 of a bond, a crossing has
+  a bond that is not single (no break would show which is behind), or a
+  centre with three bonds in the system reads otherwise. Only drawings
+  with fewer crossings than the drawing to be replaced are looked for, and
+  of those the ones with the fewest. The best twelve at most, those that
+  turn their bonds least and ease their lengths least, are set with their
+  groups' first bonds and marks as the forms' are and judged bare
+  (`bareFaults`), before anything is laid out from them: one is out where
+  a group's first bond crosses a bond with no break to be seen or another
+  group's, or a group's first atom lies on an atom, on a bond or inside a
+  ring of the system as drawn. The first four
+  left are chosen among by what hangs from them; a centre with three bonds
+  or more in the system and no group to mark is shown by where its atoms
+  are and which is behind. As every drawing by forms, it is taken only
+  where the finished drawing has no fault and reads back as given both
+  ways; otherwise the system is drawn exactly as before. Not a system
+  drawn as a cage (a lone cage, a closed surface), nor one of more than
+  20 atoms, nor one with a ring fused onto its cage (`ringsFusedOn`: a
+  ring that shares one bond and no other atom with the rest, a benzene
+  ring on a bicyclo[2.2.2]octane; such a ring keeps its regular polygon
+  and is never drawn as seen from a side, so triptycene stays as it
+  was). Drawn so: tricyclene (no crossing for one), paeoniflorin's cage
+  (one for two). Where a flat drawing is kept nothing is looked for, and
+  the drawing costs what it did: morphine, ibogaine, gibberellic acid,
+  huperzine A and picrotoxinin stay as they were (see
+  the limits).
   Its limits:
   - a system whose drawing by forms has a fault keeps its old drawing
     (tetrodotoxin: a label falls on a bond);
-  - a cage with no ring that can be a chair is not drawn by forms, nor a
-    lone cage (a tropane, camphor), nor a system with a ring that must lie
-    flat - an aromatic ring or a double bond in it (gelsemine's oxindole);
+  - a cage with no ring that can be a chair, or with a ring that must lie
+    flat - an aromatic ring or a double bond in it - is drawn only as its
+    solid is seen, and only in place of a drawing from its solid, with
+    fewer crossings and no fault (gelsemine keeps its cage in
+    perspective); a lone cage (a tropane, camphor) is not drawn by forms;
+  - a flat drawing with a bridge across it is never redrawn as its solid
+    is seen. Huperzine A keeps its flat drawing with one crossing, drawn
+    with a break, as morphine and ibogaine keep theirs; picrotoxinin
+    keeps its flat drawing with one crossing too - of its solid's seen
+    drawings none is left when judged bare;
   - a centre's three bonds may all lie on one side of a line through it,
     its H unshown, where its rings leave no room on the other side:
     aconitine's C6, its two ring bonds and its plain OMe within half a
