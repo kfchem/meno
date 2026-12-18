@@ -276,6 +276,22 @@ describe("Draw as chair, ring by ring", () => {
     statesAsGiven(m, smiles);
   }, measured(1500));
 
+  it("maltotriose, a link between two chairs drawn by hand left longer than a bond: the next chair drawn leaves it so, the chairs as they stand", () => {
+    // (ids: the link's O between the middle unit and the reducing end, 18; the middle unit's C1, 17; the reducing end's C1, 28)
+    const { rings } = unitsOf(MALTOTRIOSE);
+    let m = byHand(MALTOTRIOSE, [2, 1]);
+    m = pulledFrom(m, 18, 17, 0.15);
+    const made = chairOffered(m, { kind: "atom", id: rings[0][1], at: rings[0][1] });
+    if (!made || "refused" in made) throw new Error("not offered");
+    const after = withChair(m, made);
+    const at = (d: Model, id: number) => d.atoms.find((a) => a.id === id)!;
+    for (const id of [...rings[1], 18]) {
+      expect(at(after, id).x - at(after, 28).x).toBeCloseTo(at(m, id).x - at(m, 28).x, 6);
+      expect(at(after, id).y - at(after, 28).y).toBeCloseTo(at(m, id).y - at(m, 28).y, 6);
+    }
+    expect(chairsIn(after, all(after))).toHaveLength(3);
+  }, measured(1500));
+
   it("lactose, its galactose alone drawn as a chair beside the flat glucose: O4 and O6, which meet there, come no closer than before", () => {
     // (a chair beside a flat unit: the turns that clear its labels against the flat unit's leave its O4 and O6 meeting, as before - 0.322
     //  of a bond into each other, measured - and nothing that clears another fault may bring them closer: 0.315 now, measured)
@@ -314,11 +330,11 @@ describe("Draw as chair, ring by ring", () => {
     // (the rest of the chain turned about the first chair's link, before the next is drawn: so that its groups stand otherwise than
     //  Clean-up stands them, and are turned again)
     //  (atom ids: C4 of the reducing unit and the link's O to it; C1 of the unit at the other end and its link's O)
-    ["cellotetraose", CELLOTETRAOSE, "its reducing end", [3, 2, 1, 0], 45, 29, 20],
-    ["maltotriose", MALTOTRIOSE, "its other end", [0, 1, 2], 5, 6, -28],
+    ["cellotetraose", "its reducing end", CELLOTETRAOSE, [3, 2, 1, 0], 45, 29, 20],
+    ["maltotriose", "its other end", MALTOTRIOSE, [0, 1, 2], 5, 6, -28],
   ])(
     "%s drawn from %s, the rest of the chain turned about the first chair's link first: every group of every chair still on its place, the compound as given",
-    (_, smiles, __, order, r, x, deg) => {
+    (_, __, smiles, order, r, x, deg) => {
       const { rings } = unitsOf(smiles);
       let m = byHand(smiles, order.slice(0, 1));
       m = turnedAbout(m, r, x, deg);
@@ -334,6 +350,24 @@ describe("Draw as chair, ring by ring", () => {
     measured(3000),
   );
 });
+
+/** `m` with what lies beyond atom `x` from atom `r` - `x` and all bound on past it - moved by `by` bond lengths along the bond from `r` to `x`. */
+function pulledFrom(m: Model, r: number, x: number, by: number): Model {
+  const near = (v: number) => m.bonds.flatMap((b) => (b.a === v ? [b.b] : b.b === v ? [b.a] : []));
+  const side = new Set([x]);
+  const todo = [x];
+  while (todo.length) {
+    for (const n of near(todo.pop()!)) {
+      if (n === r || side.has(n)) continue;
+      side.add(n);
+      todo.push(n);
+    }
+  }
+  const [p, q] = [m.atoms.find((a) => a.id === r)!, m.atoms.find((a) => a.id === x)!];
+  const d = Math.hypot(q.x - p.x, q.y - p.y);
+  const [dx, dy] = [((q.x - p.x) / d) * by * L, ((q.y - p.y) / d) * by * L];
+  return { ...m, atoms: m.atoms.map((a) => (side.has(a.id) ? { ...a, x: a.x + dx, y: a.y + dy } : a)) };
+}
 
 /** `m` with what lies beyond atom `x` from atom `r` - `x` and all bound on past it - turned about `r` by `deg` degrees. */
 function turnedAbout(m: Model, r: number, x: number, deg: number): Model {
