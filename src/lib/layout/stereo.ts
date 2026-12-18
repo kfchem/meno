@@ -397,6 +397,9 @@ export function placeStereo(
     const t = tetra.get(c)!;
     const at = pos.get(c)!;
     const hasH = t.neighbours.includes(-1);
+    // (its H drawn whatever carries its mark - one the page refers to: perceive `LayoutAtom.hydrogenDrawn` - and so read with it
+    //  drawn for every choice: a wedge elsewhere is taken only where it says the centre with the H there)
+    const keptH = hasH && !!mol.input.atoms[c]?.hydrogenDrawn;
     type Choice = { to: number; rank: number; side?: number };
     const choices: Choice[] = [];
     // a wedge starting where another ends, or ending where another starts,
@@ -509,6 +512,8 @@ export function placeStereo(
     let hPos: Point | null = null;
     let hRoom = 0;
     let hLean = 0;
+    // (each spot round it the sweep below weighed for the H, roomiest first: an H kept drawn goes to the roomiest where the centre reads)
+    const spots: { at: Point; room: number }[] = [];
     if (hasH) {
       // (a labelled atom - an O, an N, an H already drawn - wants more room;
       // only what lies within three bonds can come nearer an H a bond out
@@ -596,6 +601,7 @@ export function placeStereo(
         // (upright, or straight out of the rings, first among equals)
         const lean = Math.abs(ownMath.atan2(ownMath.sin(angle - preferred), ownMath.cos(angle - preferred)));
         const r = room(angle) - 0.02 * lean;
+        spots.push({ at: { x: at.x + ownMath.cos(angle), y: at.y + ownMath.sin(angle) }, room: r });
         if (r > bestRoom + 1e-9) {
           bestRoom = r;
           bestT = angle;
@@ -656,14 +662,27 @@ export function placeStereo(
       }
       if (pick) break;
     }
+    // (a choice read with its centre's bonds drawn - its H too where it is drawn whatever is wedged - surely, or failing that as it reads)
+    const sure = (choice: Choice, stereo: "up" | "down", strict: boolean) => {
+      const place = (n: number) => (n === -1 ? hPos : pos.get(n) ?? null);
+      const lift = t.neighbours.map((n) => (n === choice.to ? (stereo === "up" ? 1 : -1) : 0));
+      const drawn = t.neighbours.map((n) => (n === -1 && choice.to !== -1 && !keptH ? null : place(n)));
+      return strict ? surely(drawn, lift) : reads(drawn, lift);
+    };
+    // (an H kept drawn - drawn whatever is wedged, and so read with every choice: where its roomiest spot leaves the centre read surely
+    //  by none - all four bonds on one side of it, two in a line - at the roomiest spot clear of its bonds where one does)
+    const surelyBySome = () => choices.some((choice) => (choice.side ? [choice.side > 0 ? "up" : "down"] as const : (["up", "down"] as const)).some((st) => sure(choice, st, true)));
+    if (keptH && !pick && !surelyBySome()) {
+      const best = hPos;
+      const found = [...spots].sort((p, q) => q.room - p.room).find((spot) => spot.room > 0 && ((hPos = spot.at), surelyBySome()));
+      if (found) hRoom = found.room;
+      else hPos = best;
+    }
     for (const strict of pick ? [] : [true, false]) {
       for (const choice of choices) {
-        const place = (n: number) => (n === -1 ? hPos : pos.get(n) ?? null);
         // (on a bond into a bridge, only the mark that says the side it is drawn on)
         for (const stereo of choice.side ? ([choice.side > 0 ? "up" : "down"] as const) : (["up", "down"] as const)) {
-          const lift = t.neighbours.map((n) => (n === choice.to ? (stereo === "up" ? 1 : -1) : 0));
-          const drawn = t.neighbours.map((n) => (n === -1 && choice.to !== -1 ? null : place(n)));
-          if (strict ? surely(drawn, lift) : reads(drawn, lift)) {
+          if (sure(choice, stereo, strict)) {
             pick = { choice, stereo, strict };
             break;
           }
@@ -672,10 +691,12 @@ export function placeStereo(
       }
       if (pick) break;
     }
-    return { c, hasH, hPos, hRoom, hLean, pick };
+    return { c, hasH, keptH, hPos, hRoom, hLean, pick };
   };
   type Plan = ReturnType<typeof plan>;
-  const commit = ({ c, hasH, hPos, pick }: Plan) => {
+  const commit = ({ c, hasH, keptH, hPos, pick }: Plan) => {
+    // (an H kept drawn: there, plain where its mark is on another bond - or none could be put)
+    if (keptH && pick?.choice.to !== -1) hydrogens.push({ on: c, at: hPos! });
     for (const choice of pick ? [pick.choice] : []) {
       let done = false;
       for (const stereo of [pick!.stereo]) {
