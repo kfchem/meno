@@ -86,6 +86,13 @@ describe("every path that puts a structure on the page marks it as coming into v
     expect(allMarked()).toBe(true);
   });
 
+  it("a molecule in 3D drawn as a formula beside it", () => {
+    const { st, allMarked } = editor();
+    st().drawFormula3d(1, { atoms: [{ id: 7, x: -5, y: 0, r: 0.9, el: "O" }], bonds: [] }, [7, null, null, null, null]);
+    expect(st().model.atoms).toHaveLength(1);
+    expect(allMarked()).toBe(true);
+  });
+
   it("a structure read from a figure (placeRead, putRead)", () => {
     const a = editor();
     expect(a.st().placeRead(drawn())).toBe(true);

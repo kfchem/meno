@@ -3070,7 +3070,8 @@ by the store's one call each (`pasteModel`, `appendModel`, `placeRead`, in
 the store's `appeared`): a file dropped or opened, several files, a record, a
 SMILES or a name or a group typed in Quick Add or the Space-twice field (a
 name from the Japanese names plugin too), a paste, a structure read from a
-figure or carried out of a PDF, a conversation's drawing. The drawing
+figure or carried out of a PDF, a molecule in 3D drawn as a formula
+(`drawFormula3d`), a conversation's drawing. The drawing
 (`components/DrawnLayout`) draws each structure all of whose atoms are so
 marked at its share of its size, about the middle of its atoms, its letters
 and lines as small (`magnified`, as a structure shown smaller is), at each

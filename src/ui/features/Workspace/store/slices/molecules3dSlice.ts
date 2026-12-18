@@ -1,3 +1,4 @@
+import { appearedNow } from "../../utils/appear";
 import type { StoreApi } from "zustand";
 import { setsOnPage } from "../../workflow/onPage";
 import type { DocumentStore } from "../../../../../lib/doc";
@@ -163,10 +164,12 @@ export function createMolecules3dSlice(doc: DocumentStore<WorkspaceDocument>, se
       const start = doc.getState().nextId;
       const newId = new Map(model.atoms.map((a, k) => [a.id, start + k]));
       const drawnFrom = link.map((a) => (a == null ? null : (newId.get(a) ?? null)));
-      doc.edit("draw as formula", (d) => {
+      const drawnOut = doc.edit("draw as formula", (d) => {
         const drawn = ops.appendModel(d, model);
         return ops.linkMolecule3d(drawn, id, drawnFrom, signatureOf(drawn.model, drawnFrom.filter((a): a is number => a != null)));
       });
+      // (come into view, as every structure put down does: utils/appear)
+      if (drawnOut) set((prev) => ({ ...prev, appeared: appearedNow(prev.appeared, start, model.atoms.length, performance.now()) }));
     },
     risen3d: (id: number) =>
       set((prev) => {
