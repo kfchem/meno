@@ -20,9 +20,25 @@ const ingenane = (molecule: string): Statement => ({
   },
 });
 
+/**
+ * Saxitoxin, C1CN2C(=N[C@H]([C@H]3[C@]2(C1(O)O)NC(=N3)N)COC(=O)N)N: 4 3 2 7 6 5 its six-ring (N-1 to C-6), 12 the five-ring's guanidine
+ * carbon C-8, 1 and 0 the pyrrolidine's C-10 and C-11, 15 the CH2 of the carbamate arm on C-6. Decarbamoylsaxitoxin the same atoms, 15
+ * its CH2OH.
+ */
+const saxitoxin = (molecule: string): Statement => ({
+  molecule,
+  says: "the arm on C-6 up, above every ring atom; the guanidine carbon C-8 right of the six-ring; the pyrrolidine below it",
+  holds: (s) => {
+    const six = s.mid([4, 3, 2, 7, 6, 5]);
+    return [0, 1, 2, 3, 4, 5, 6, 7, 8, 11, 12, 13].every((a) => s.above(15, a)) && s.right(12, six) && s.above(six, s.mid([0, 1]));
+  },
+});
+
 const statements: Statement[] = [
   ingenane("Ingenol"),
   ingenane("Ingenol 3-angelate"),
+  saxitoxin("Saxitoxin"),
+  saxitoxin("Decarbamoylsaxitoxin"),
 ];
 
 describe("bridged and compact polycycles as their parent skeletons lie, on main's drawing", () => {

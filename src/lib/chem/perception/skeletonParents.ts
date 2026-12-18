@@ -67,9 +67,12 @@ const entry = (name: string, atoms: string, bonds: string, left: string, right: 
  * The parents, each as its class is drawn:
  * - ingenane (ingenol and its esters): ring A, the five-ring, at the left; ring D, the cyclopropane, at the upper right; ring B's far
  *   side, C-5 to C-7, below the line between them.
+ * - saxitoxin: the six-ring at the left, the five-ring with the guanidine C-8 level to its right, the pyrrolidine's C-10 to C-12 below:
+ *   C-6, and the carbamate arm on it, at the top.
  */
 export const SKELETON_PARENTS: readonly SkeletonParent[] = [
   entry("ingenane", "1 2 3 4 5 6 7 8 9 10 11 12 13 14 15", "1-2 2-3 3-4 4-10 10-1 4-5 5-6 6-7 7-8 8-9 9-10 10-11 11-12 12-13 13-14 14-8 13-15 14-15", "1 2 3 4 10", "13 14 15", 35, "5 6 7"),
+  entry("saxitoxin", "N1 2 N3 4 5 6 N7 8 N9 10 11 12", "1-2 2-3 3-4 4-5 5-6 6-1 5-7 7-8 8-9 9-4 3-10 10-11 11-12 12-4", "1 2 3 4 5 6", "4 5 7 8 9", 0, "10 11 12"),
 ];
 
 /** An entry's bonds as lists by index into its atoms, and the order the search places its atoms in: each after one it is bonded to. */

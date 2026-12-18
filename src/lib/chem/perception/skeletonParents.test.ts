@@ -38,6 +38,17 @@ const KNOWN: Known[] = [
     lies: { left: [16, 17, 18, 12, 13], right: [3, 4, 5], rise: 35, below: [11, 10, 9] },
     across: [17, 1],
   },
+  // saxitoxin: C0 C-11, C1 C-10, N2 N-3, C3 C-2 (N20), N4 N-1, C5 C-6 (C15 C-13, the carbamate on it), C6 C-5, C7 C-4, C8 C-12 (O9,
+  // O10), N11 N-9, C12 C-8 (N14), N13 N-7; decarbamoylsaxitoxin the same, an OH on C15. Across: C-2 to C-12.
+  {
+    parent: "saxitoxin",
+    smiles: "C1CN2C(=N[C@H]([C@H]3[C@]2(C1(O)O)NC(=N3)N)COC(=O)N)N",
+    derivative: "C1CN2C(=N[C@H]([C@H]3[C@]2(C1(O)O)NC(=N3)N)CO)N",
+    change: "its carbamate taken off",
+    at: { 1: 4, 2: 3, 3: 2, 4: 7, 5: 6, 6: 5, 7: 13, 8: 12, 9: 11, 10: 1, 11: 0, 12: 8 },
+    lies: { left: [4, 3, 2, 7, 6, 5], right: [7, 6, 13, 12, 11], rise: 0, below: [1, 0, 8] },
+    across: [3, 8],
+  },
 ];
 
 describe("the parent skeletons of a structure", () => {
@@ -74,7 +85,7 @@ describe("the parent skeletons of a structure", () => {
     expect(skeletonsOf(across)).toEqual([]);
   });
 
-  it("none in a structure that only looks alike: phorbol, cholesterol, tetrodotoxin, morphine, paclitaxel, adamantane, camphor", () => {
+  it("none in a structure that only looks alike: phorbol, cholesterol, tetrodotoxin, morphine, paclitaxel, adamantane, camphor; saxitoxin with a C for its N-9", () => {
     for (const smiles of [
       "C[C@@H]1[C@H]([C@@]2([C@@H](C2(C)C)[C@H]3[C@]1([C@@H]4C=C(C(=O)[C@]4(CC(=C3)CO)O)C)O)O)O",
       "C[C@H](CCCC(C)C)[C@H]1CC[C@@H]2[C@@]1(CC[C@H]3[C@H]2CC=C4[C@@]3(CC[C@@H](C4)O)C)C",
@@ -83,6 +94,7 @@ describe("the parent skeletons of a structure", () => {
       "CC1=C2[C@H](C(=O)[C@@]3([C@H](C[C@@H]4[C@]([C@H]3[C@@H]([C@@](C2(C)C)(C[C@@H]1OC(=O)C)O)OC(=O)C)(CO4)OC(=O)C)O)C)OC(=O)C",
       "C1C2CC3CC1CC(C2)C3",
       "CC1(C2CCC1(C(=O)C2)C)C",
+      "C1CN2C(=N[C@H]([C@H]3[C@]2(C1(O)O)CC(=N3)N)COC(=O)N)N",
     ]) {
       expect(skeletonsIn(smiles), smiles).toEqual([]);
     }
