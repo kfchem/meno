@@ -1,7 +1,7 @@
 // What is put on the page comes into view, grown from its middle (utils/appear): known answers for the size at each time, which structures
 // grow and which stay, and what a put-down marks.
 import { describe, expect, it } from "vitest";
-import { APPEAR_FROM, APPEAR_MOST, APPEAR_MS, appearLevel, appearedNow, grownIn, stillAppearing } from "./appear";
+import { APPEAR_FROM, APPEAR_MOST, APPEAR_MS, appearLevel, appearedNow, grownIn, levelsOf, lettersAt, stillAppearing } from "./appear";
 
 const atom = (id: number, x: number, y: number, magnified?: number) => ({ id, x, y, ...(magnified != null ? { magnified } : {}) });
 const bond = (a: number, b: number) => ({ a, b });
@@ -91,5 +91,22 @@ describe("grownIn: each structure wholly new, about its middle", () => {
     const mid = grownIn(two, [bond(1, 2)], born, APPEAR_MS / 2)!;
     expect(mid[0].x).toBeCloseTo(1 - 0.88125, 10);
     expect(grownIn(two, [bond(1, 2)], born, APPEAR_MS)).toBeNull();
+  });
+});
+
+describe("the letters of a structure coming into view", () => {
+  it("show nothing while it is under half its size, half strength at three quarters, all of it once it is whole", () => {
+    expect(lettersAt(0.05)).toBe(0);
+    expect(lettersAt(0.5)).toBe(0);
+    expect(lettersAt(0.75)).toBeCloseTo(0.5, 10);
+    expect(lettersAt(1)).toBe(1);
+  });
+  it("are given the size of the structure each atom is in, by id, for those that are not at their size", () => {
+    const atoms = [atom(1, 0, 0), atom(2, 2, 0), atom(3, 10, 0, 2)];
+    const grown = grownIn(atoms, [bond(1, 2)], { 1: 0, 2: 0 }, 0)!;
+    const levels = levelsOf(atoms, grown);
+    expect([...levels.keys()]).toEqual([1, 2]);
+    expect(levels.get(1)).toBeCloseTo(0.05, 10);
+    expect(levelsOf(atoms, null).size).toBe(0);
   });
 });

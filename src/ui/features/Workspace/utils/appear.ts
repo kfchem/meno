@@ -113,3 +113,23 @@ export function grownIn<A extends Placed>(atoms: readonly A[], bonds: readonly {
   }
   return out;
 }
+
+/** How far into its size a structure must have grown before its letters show at all, and the share beyond it they fade in over. */
+export const LETTERS_FROM = 0.5;
+
+/**
+ * How strong the letters of an atom of a structure at `k` of its size are, 0 to 1: none while the structure is small - its letters
+ * are set off the page's thread, a frame or more behind the drawing, and one set at a size it has already grown past shows as a
+ * stray mark away from it - then up as it comes to its size, whole with it.
+ */
+export function lettersAt(k: number): number {
+  return Math.min(1, Math.max(0, (k - LETTERS_FROM) / (1 - LETTERS_FROM)));
+}
+
+/** The size, of each atom of a structure on its way in (`grownIn`), as a share of its own: by atom id. Nothing of one at its size. */
+export function levelsOf<A extends Placed>(was: readonly A[], grown: readonly A[] | null): Map<number, number> {
+  const out = new Map<number, number>();
+  if (!grown) return out;
+  for (let i = 0; i < was.length; i++) if (grown[i] !== was[i]) out.set(was[i].id, (grown[i].magnified ?? 1) / (was[i].magnified ?? 1));
+  return out;
+}

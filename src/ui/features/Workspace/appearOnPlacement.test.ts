@@ -103,6 +103,25 @@ describe("every path that puts a structure on the page marks it as coming into v
   });
 });
 
+describe("a structure is marked before it is on the page", () => {
+  const check = (name: string, put: (e: ReturnType<typeof editor>) => void | Promise<void>) =>
+    it(name, async () => {
+      const e = editor();
+      const unmarked: number[] = [];
+      e.store.subscribe((st) => {
+        for (const a of st.model.atoms) if (st.appeared[a.id] == null) unmarked.push(a.id);
+      });
+      await put(e);
+      expect(e.st().model.atoms.length).toBeGreaterThan(0);
+      expect(unmarked).toEqual([]);
+    });
+  check("pasted", (e) => e.st().pasteModel({ ...drawn(), arrows: [], pluses: [] } as Drawn));
+  check("opened from a file", async (e) => putStructure(e.st(), await processFileContent("a.mol", flat), { x: 0, y: 0 }, false));
+  check("read from a figure", (e) => void e.st().placeRead(drawn()));
+  check("drawn as a formula", (e) => e.st().drawFormula3d(1, { atoms: [{ id: 7, x: -5, y: 0, r: 0.9, el: "O" }], bonds: [] }, [7, null, null, null, null]));
+  check("typed in Quick Add", (e) => void putDownSmiles(e.store, e.open(), drawn()));
+});
+
 describe("what is not a put-down is not marked", () => {
   it("a copy dragged, which is in hand where the pointer has it", () => {
     const { st } = editor();

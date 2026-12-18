@@ -26,7 +26,7 @@ import { pressHeld } from "./pressHeld";
 import { selectionMoving } from "../utils/dragSelection";
 import { nearZoom, SETTLE_MS, zoomedLarge } from "../utils/largeZoom";
 import { starsAtTheirAtoms } from "../chem/eta";
-import { grownIn } from "../utils/appear";
+import { grownIn, levelsOf } from "../utils/appear";
 import { nextWriteStep, writeMoving, writingAt, writtenLetters, type WriteStep } from "../utils/writtenLetters";
 
 /**
@@ -224,6 +224,7 @@ export function DrawnLayoutProvider({ children }: { children: ReactNode }) {
   // (what was put down lately comes into view: grown from its middle, drawn again every frame till it is - utils/appear)
   const appeared = useEditor((s) => s.appeared);
   const appearing = useRef(false);
+  const levels = useRef<ReadonlyMap<number, number>>(new Map());
   const drawnAtoms: LAtom[] = useMemo(() => {
     if (planned.current !== atoms) {
       // what changed: drawn there at once, or on its way
@@ -304,6 +305,7 @@ export function DrawnLayoutProvider({ children }: { children: ReactNode }) {
     // (each structure just put down grown from its middle to its size: drawn so, never kept as where it was - utils/appear)
     const grown = grownIn(out, model.bonds, appeared, performance.now(), new Set([draggedId, withId].filter((x): x is number => x != null)));
     appearing.current = grown != null;
+    levels.current = levelsOf(out, grown);
     // (a haptic bond's star at its ring's centre as the ring is drawn - dragged, on its way - chem/eta)
     return starsAtTheirAtoms(grown ?? out, model);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- step: a frame of the way there; model: its structures, and fullModel, where what comes into sight stood, read as the way is planned
@@ -540,7 +542,8 @@ export function DrawnLayoutProvider({ children }: { children: ReactNode }) {
   );
   lastLaid.current = { atoms: written, layout };
   const value = useMemo(
-    () => ({ atoms: written, bonds: shownBonds, opts, layout, laidAt: layoutZoom }),
+    () => ({ atoms: written, bonds: shownBonds, opts, layout, laidAt: layoutZoom, growing: levels.current }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- levels: worked out with the atoms, which it changes with
     [written, shownBonds, opts, layout, layoutZoom],
   );
   return (
