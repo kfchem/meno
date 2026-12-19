@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { NOMINAL_BOND_LENGTH as L } from "../../../../lib/chem/acs";
-import { roomFor, selectedParts, type ShadedPart } from "./selectionParts";
+import { roomFor, selectedParts, selectionShadeOf, type ShadedPart } from "./selectionParts";
 import { BAND_OF_DISC, DISC_OF_BOND, END_OF_DISC } from "./selectionShade";
 
 const propane = {
@@ -117,5 +117,46 @@ describe("the shading of a structure on its way out of the page", () => {
     const whole = selectedParts(propane, new Set([1, 2]), new Set([4]), new Map([[1, 1]]));
     expect(whole.get("a1")).toEqual({ atom: { x: -1.3, y: -0.4 } });
     expect(selectedParts(propane, new Set([1]), new Set())).toEqual(selectedParts(propane, new Set([1]), new Set(), new Map()));
+  });
+});
+
+describe("the shading of a structure on its way into view", () => {
+  it("is each part as small as its atom is drawn, from the first frame: none of it at its whole size around a small structure", () => {
+    const parts = selectedParts(propane, new Set([1, 2, 3]), new Set([4, 5]), new Map([[1, 0.05], [2, 0.05], [3, 0.05]]));
+    for (const key of ["a1", "a2", "a3", "b4", "b5"]) expect(parts.get(key)).toMatchObject({ k: 0.05 });
+    // (and not one that has left the page: it fades when let go, as any part does)
+    for (const p of parts.values()) expect(p.left).toBeUndefined();
+  });
+  it("marks the parts of a structure that has left the page, and only those: gone with it when it is", () => {
+    const parts = selectedParts(propane, new Set([1, 2, 3]), new Set([4]), new Map([[1, 0.4], [2, 0.4], [3, 0.6]]), new Set([1, 2]));
+    expect(parts.get("a1")).toMatchObject({ k: 0.4, left: true });
+    expect(parts.get("b4")).toMatchObject({ k: 0.4, left: true });
+    expect(parts.get("a3")).toEqual({ atom: { x: 1.3, y: -0.4 }, k: 0.6 });
+  });
+});
+
+describe("what the selection's shading is drawn of, while a structure comes into view or leaves", () => {
+  const sel = { atoms: new Set([1, 2, 3]), bonds: new Set([4, 5]) };
+  const drawnAt = propane.atoms.map((a) => ({ id: a.id, x: a.x * 0.05, y: a.y * 0.05 }));
+  it("gives the shading the size each atom of a structure coming into view is drawn at, from its first frame", () => {
+    const growing = new Map([[1, 0.05], [2, 0.05], [3, 0.05]]);
+    const out = selectionShadeOf(propane, sel, { atoms: drawnAt, growing, leaving: new Set() }, []);
+    expect(out.sizes).toBe(growing);
+    expect(out.gone).toBeUndefined();
+    expect(selectedParts(out.shown, out.atoms, out.bonds, out.sizes, out.gone).get("a1")).toMatchObject({ k: 0.05 });
+  });
+  it("gives none where nothing is on its way: the shading as it always was", () => {
+    const out = selectionShadeOf(propane, sel, { atoms: drawnAt, growing: new Map(), leaving: new Set() }, []);
+    expect(out).toEqual({ shown: propane, atoms: sel.atoms, bonds: sel.bonds, sizes: undefined, gone: undefined });
+  });
+  it("takes in what was selected of a structure that left, where it is drawn, its parts marked as gone with it", () => {
+    const left = { atoms: [{ id: 8, x: 5, y: 0 }, { id: 9, x: 6.3, y: 0.75 }], bonds: [{ id: 7, a: 8, b: 9, order: 1 }], at: 0, from: 1, selected: { atoms: [8, 9], bonds: [7] } } as never;
+    const drawn = { atoms: [...drawnAt, { id: 8, x: 5.5, y: 0.3 }, { id: 9, x: 5.8, y: 0.45 }], growing: new Map([[8, 0.4], [9, 0.4]]), leaving: new Set([8, 9]) };
+    const out = selectionShadeOf({ atoms: [], bonds: [] } as never, { atoms: new Set(), bonds: new Set() }, drawn, [left]);
+    expect([...out.atoms]).toEqual([8, 9]);
+    expect(out.shown.atoms.map((a) => [a.id, a.x])).toEqual([[8, 5.5], [9, 5.8]]);
+    const parts = selectedParts(out.shown, out.atoms, out.bonds, out.sizes, out.gone);
+    expect(parts.get("a8")).toMatchObject({ k: 0.4, left: true });
+    expect(parts.get("b7")).toMatchObject({ k: 0.4, left: true });
   });
 });

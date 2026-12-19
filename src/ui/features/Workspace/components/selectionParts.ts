@@ -1,5 +1,6 @@
 import { allylCurveOf, hapticStars } from "../chem/eta";
-import type { Model } from "../store/types";
+import type { Atom, Bond, Model } from "../store/types";
+import type { Left } from "../utils/appear";
 
 type Point = { x: number; y: number };
 
@@ -7,7 +8,15 @@ type Point = { x: number; y: number };
  * A part of the drawing shaded as selected: an atom where it stands, a bond
  * between its atoms, or a bond's round end at an atom not selected.
  */
-export type ShadedPart = { atom?: Point; bond?: { p: Point; q: Point }; end?: Point; /** How large it is shaded, as a share of its size: less than 1 for a structure on its way out (utils/appear). */ k?: number };
+export type ShadedPart = {
+  atom?: Point;
+  bond?: { p: Point; q: Point };
+  end?: Point;
+  /** How large it is shaded, as a share of its size: less than 1 for a structure on its way into view, or out of it (utils/appear). */
+  k?: number;
+  /** Of a structure that has left the page, on its way out of view. */
+  left?: boolean;
+};
 
 /** How many instances a mesh is made with: room for `n`, doubling, so that it is made again seldom. */
 export function roomFor(n: number): number {
@@ -24,13 +33,13 @@ export function roomFor(n: number): number {
  * A bond with both its atoms selected is shaded as it always was, its ends
  * under their discs.
  */
-export function selectedParts(shown: Model, atoms: ReadonlySet<number>, bonds: ReadonlySet<number>, sizes?: ReadonlyMap<number, number>): Map<string, ShadedPart> {
+export function selectedParts(shown: Model, atoms: ReadonlySet<number>, bonds: ReadonlySet<number>, sizes?: ReadonlyMap<number, number>, gone?: ReadonlySet<number>): Map<string, ShadedPart> {
   const at = new Map(shown.atoms.map((a) => [a.id, a]));
   const parts = new Map<string, ShadedPart>();
-  // (a structure leaving the page shaded as small as it is drawn: each part the size of its atom)
-  const sized = (id: number): { k?: number } => {
+  // (a structure coming into view, or leaving the page - one of `gone` - shaded as small as it is drawn: each part the size of its atom)
+  const sized = (id: number): { k?: number; left?: boolean } => {
     const k = sizes?.get(id);
-    return k != null && k < 1 ? { k } : {};
+    return k != null && k < 1 ? (gone?.has(id) ? { k, left: true } : { k }) : {};
   };
   // (a haptic bond's star no disc of its own: its bond is shaded to it - chem/eta)
   const stars = hapticStars(shown);
@@ -51,4 +60,42 @@ export function selectedParts(shown: Model, atoms: ReadonlySet<number>, bonds: R
     for (let k = 1; arc && k <= 4; k++) parts.set(`b${b.id}~${k}`, { bond: { p: arc[(k - 1) * step], q: arc[k * step] }, ...sized(b.a) });
   }
   return parts;
+}
+
+/**
+ * What the selection's shading is drawn of (components/Selection2D, SelectionShade2D): what is selected of `shown` - the model, its
+ * atoms where they are drawn - and what was selected of each structure that has left the page and is still drawn going (`leaving`,
+ * the store's; `drawn.leaving`, the drawing's: its atoms where it draws them), each part as small as its atom is drawn (`drawn.growing`:
+ * a structure on its way into view from its first frame, or out of it - utils/appear), those that left marked as gone with it.
+ */
+export function selectionShadeOf(
+  shown: Model,
+  sel: { atoms: ReadonlySet<number>; bonds: ReadonlySet<number> },
+  drawn: { atoms: readonly { id: number; x: number; y: number }[]; growing?: ReadonlyMap<number, number>; leaving?: ReadonlySet<number> },
+  leaving: readonly Left<Atom, Bond>[],
+): { shown: Model; atoms: ReadonlySet<number>; bonds: ReadonlySet<number>; sizes?: ReadonlyMap<number, number>; gone?: ReadonlySet<number> } {
+  const going = drawn.leaving;
+  const sizes = drawn.growing?.size ? drawn.growing : undefined;
+  if (!going?.size) return { shown, atoms: sel.atoms, bonds: sel.bonds, sizes, gone: undefined };
+  const at = new Map(drawn.atoms.filter((a) => going.has(a.id)).map((a) => [a.id, a]));
+  const atoms = [...shown.atoms];
+  const bonds = [...shown.bonds];
+  const ids = new Set(sel.atoms);
+  const joined = new Set(sel.bonds);
+  for (const l of leaving) {
+    if (!l.selected || !l.atoms.some((a) => at.has(a.id))) continue;
+    const picked = new Set(l.selected.atoms);
+    for (const b of l.bonds) {
+      if (!l.selected.bonds.includes(b.id)) continue;
+      bonds.push(b);
+      joined.add(b.id);
+      picked.add(b.a).add(b.b);
+    }
+    for (const a of l.atoms) {
+      const d = at.get(a.id);
+      if (d && picked.has(a.id)) atoms.push({ ...a, x: d.x, y: d.y });
+    }
+    for (const id of l.selected.atoms) ids.add(id);
+  }
+  return { shown: { atoms, bonds }, atoms: ids, bonds: joined, sizes, gone: going };
 }

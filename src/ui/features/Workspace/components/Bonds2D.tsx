@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { useDrawnLayout } from "./drawnLayoutContext";
@@ -38,7 +38,9 @@ export function Bonds2D() {
   );
   const white = useMemo(() => whiteInstances(countCap), [countCap]);
 
-  useEffect(() => {
+  // (placed in the same commit as the layout they come from, as the joins and the wedges are: placed after it, a frame drawn
+  // between would show this layout's joins on the last one's lines - stray dots, where a structure grows or goes)
+  useLayoutEffect(() => {
     const m = inst.current;
     if (!m) return;
     const segs = layout.lines;
