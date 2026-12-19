@@ -1,7 +1,7 @@
 // What is put on the page comes into view, grown from its middle (utils/appear): known answers for the size at each time, which structures
 // grow and which stay, and what a put-down marks.
 import { describe, expect, it } from "vitest";
-import { APPEAR_FROM, APPEAR_MOST, APPEAR_MS, LEAVE_MOST, LEAVE_MS, LEAVE_TO, LETTERS_TO, type Left, appearLevel, appearedNow, grownIn, leaveLevel, leftNow, lettersAt, lettersLeaving, levelsOf, returnedNow, shrunkOut, stillAppearing, stillLeaving } from "./appear";
+import { APPEAR_FROM, APPEAR_MOST, APPEAR_MS, LEAVE_MOST, LEAVE_MS, LEAVE_TO, LETTERS_TO, type Left, appearLevel, appearedNow, appearedOnClock, grownIn, leaveLevel, leftNow, leftOnClock, lettersAt, lettersLeaving, levelsOf, returnedNow, shrunkOut, stillAppearing, stillLeaving } from "./appear";
 
 const atom = (id: number, x: number, y: number, magnified?: number) => ({ id, x, y, ...(magnified != null ? { magnified } : {}) });
 const bond = (a: number, b: number) => ({ a, b });
@@ -268,5 +268,62 @@ describe("returnedNow: the structures an undo or a redo brought back", () => {
     const was = {};
     expect(returnedNow(was, g([]), g(many), 0)).toBe(was);
     expect(Object.keys(returnedNow(was, g([]), g(many.slice(0, APPEAR_MOST)), 0))).toHaveLength(APPEAR_MOST);
+  });
+});
+
+describe("appearedOnClock: a put-down's time counted from the frame that first draws it", () => {
+  it("starts each put-down at the clock's time the drawing first sees it, however long after it was marked - its first size then", () => {
+    const seen = new Map<number, number>();
+    // (marked at 128 ms; first seen at 151 ms, the clock at 500: measured, a pasted structure's first frame came 23 ms after its mark)
+    const first = appearedOnClock({ 1: 128, 2: 128 }, seen, 500, 151);
+    expect(first).toEqual({ appeared: { 1: 500, 2: 500 }, fresh: true });
+    expect(appearLevel(first.appeared[1], 500)).toBe(APPEAR_FROM);
+    // (seen again: the same time, nothing fresh - the clock goes on, the wall's time counts for nothing)
+    const again = appearedOnClock({ 1: 128, 2: 128 }, seen, 500 + 1000 / 60, 9999);
+    expect(again).toEqual({ appeared: { 1: 500, 2: 500 }, fresh: false });
+  });
+  it("keeps each put-down's own: a second one from where the clock is when it is first seen", () => {
+    const seen = new Map<number, number>();
+    appearedOnClock({ 1: 0 }, seen, 10, 5);
+    const out = appearedOnClock({ 1: 0, 7: 90 }, seen, 60, 95);
+    expect(out).toEqual({ appeared: { 1: 10, 7: 60 }, fresh: true });
+  });
+  it("takes one whose time was up before the drawing first saw it as come already: never grown again", () => {
+    const seen = new Map<number, number>();
+    const out = appearedOnClock({ 1: 0, 2: 0 }, seen, 40, APPEAR_MS);
+    expect(out.fresh).toBe(false);
+    expect(appearLevel(out.appeared[1], 40)).toBe(1);
+    expect(grownIn([atom(1, 0, 0), atom(2, 2, 0)], [bond(1, 2)], out.appeared, 40)).toBeNull();
+  });
+  it("lets go of what it kept for put-downs no longer marked", () => {
+    const seen = new Map<number, number>();
+    appearedOnClock({ 1: 0, 2: 50 }, seen, 0, 60);
+    appearedOnClock({ 2: 50 }, seen, 0, 60);
+    expect([...seen.keys()]).toEqual([50]);
+  });
+});
+
+describe("leftOnClock: a structure's way out counted from the frame that first draws it going", () => {
+  const gone = (at: number, from = 1): Left<{ id: number }, unknown> => ({ atoms: [{ id: 4 }, { id: 5 }], bonds: [], at, from });
+  it("starts from the clock's time it is first seen at, from the size it was last drawn at - not the size the store's time gives", () => {
+    const seen = new WeakMap();
+    const l = gone(100, 0.85);
+    const out = leftOnClock([l], seen, 300, 110, (id) => (id === 4 ? 0.73 : undefined));
+    expect(out.fresh).toBe(true);
+    expect(out.left[0]).toMatchObject({ at: 300, from: 0.73 });
+    expect(leaveLevel(out.left[0].at, 300, out.left[0].from)).toBeCloseTo(0.73, 10);
+    // (seen again: as it was first seen, the size it was then kept)
+    const again = leftOnClock([l], seen, 316, 9999, () => 0.2);
+    expect(again.fresh).toBe(false);
+    expect(again.left[0]).toMatchObject({ at: 300, from: 0.73 });
+  });
+  it("takes the store's size where the drawing did not draw it smaller", () => {
+    const out = leftOnClock([gone(100, 1)], new WeakMap(), 0, 100, () => undefined);
+    expect(out.left[0]).toMatchObject({ at: 0, from: 1 });
+  });
+  it("takes one whose time was up before the drawing first saw it as gone already", () => {
+    const out = leftOnClock([gone(0)], new WeakMap(), 50, LEAVE_MS, () => undefined);
+    expect(out.fresh).toBe(false);
+    expect(stillLeaving(out.left, 50)).toBe(false);
   });
 });

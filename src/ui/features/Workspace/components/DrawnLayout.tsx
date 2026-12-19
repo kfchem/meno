@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { useFrame, useThree } from "@react-three/fiber";
+import { flushSync, useFrame, useThree } from "@react-three/fiber";
 import { useEditor } from "../store";
 import {
   labelSetOf,
@@ -26,7 +26,7 @@ import { pressHeld } from "./pressHeld";
 import { selectionMoving } from "../utils/dragSelection";
 import { nearZoom, SETTLE_MS, zoomedLarge } from "../utils/largeZoom";
 import { starsAtTheirAtoms } from "../chem/eta";
-import { grownIn, levelsOf, shrunkOut, stillLeaving } from "../utils/appear";
+import { appearedOnClock, grownIn, leftOnClock, levelsOf, shrunkOut, stillLeaving, type Left } from "../utils/appear";
 import { nextWriteStep, writeMoving, writingAt, writtenLetters, type WriteStep } from "../utils/writtenLetters";
 
 /**
@@ -232,6 +232,12 @@ export function DrawnLayoutProvider({ children }: { children: ReactNode }) {
   const leavingNow = useRef(false);
   const leavers = useRef<ReadonlySet<number>>(new Set());
   const leaverBonds = useRef<readonly Bond[]>([]);
+  // (both counted by the frames that draw them, from the first: a frame of the way each frame drawn - utils/appear `appearedOnClock`)
+  const [appearClock] = useState(() => frameClock());
+  const appearSeen = useRef(new Map<number, number>());
+  const leftSeen = useRef(new WeakMap<Left<Atom, Bond>, { at: number; from: number }>());
+  // (one first seen, its first frame not yet drawn: that frame shows it at its first size, the clock where it was)
+  const firstUndrawn = useRef(false);
   const drawnAtoms: LAtom[] = useMemo(() => {
     if (planned.current !== atoms) {
       // what changed: drawn there at once, or on its way
@@ -310,12 +316,17 @@ export function DrawnLayoutProvider({ children }: { children: ReactNode }) {
       : atoms;
     shown.current = out;
     // (each structure just put down grown from its middle to its size: drawn so, never kept as where it was - utils/appear)
-    const grown = grownIn(out, model.bonds, appeared, performance.now(), new Set([draggedId, withId].filter((x): x is number => x != null)));
+    const clock = appearClock.now();
+    const wall = performance.now();
+    const born = appearedOnClock(appeared, appearSeen.current, clock, wall);
+    const grown = grownIn(out, model.bonds, born.appeared, clock, new Set([draggedId, withId].filter((x): x is number => x != null)));
+    const shownAt = levels.current;
     appearing.current = grown != null;
     levels.current = levelsOf(out, grown);
     // (and each structure just taken off it, as it was, at its share of its size - after the rest: nothing of it is in the model)
-    const now = performance.now();
-    const gone = stillLeaving(leaving, now) ? shrunkOut(leaving, now, (a: Atom) => layoutAtomOf(a)) : null;
+    const going = leaving.length ? leftOnClock(leaving, leftSeen.current, clock, wall, (id) => shownAt.get(id)) : { left: leaving, fresh: false };
+    const gone = stillLeaving(going.left, clock) ? shrunkOut(going.left, clock, (a: Atom) => layoutAtomOf(a)) : null;
+    if ((born.fresh && grown) || (going.fresh && gone)) firstUndrawn.current = true;
     leavingNow.current = gone != null;
     leaverBonds.current = gone ? gone.bonds : NO_BONDS;
     leavers.current = gone ? new Set(gone.levels.keys()) : NO_IDS;
@@ -339,11 +350,19 @@ export function DrawnLayoutProvider({ children }: { children: ReactNode }) {
     setStep((n) => n + 1);
     invalidate();
   });
-  // Coming into view: drawn again every frame until it has.
-  useFrame(() => {
+  // Coming into view, or going: drawn again every frame until it has - each frame the next step of it, worked out before the
+  // frame is drawn (React's own time for it may come after that frame, which would then show the last step again), and the
+  // clock a frame on, but for the frame that first draws one: it shows it where it starts.
+  useFrame((_, dt) => {
     if (!appearing.current && !leavingNow.current) return;
-    setStep((n) => n + 1);
     invalidate();
+    if (firstUndrawn.current) {
+      firstUndrawn.current = false;
+      return;
+    }
+    appearClock.tick(dt);
+    flushSync(() => setStep((n) => n + 1));
+    firstUndrawn.current = false;
   });
   useEffect(() => {
     if (glide.current || appearing.current || leavingNow.current) invalidate();
