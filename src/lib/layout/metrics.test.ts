@@ -245,7 +245,7 @@ describe("layoutMetrics", () => {
     expect(layoutMetrics(cf3([-90, 0, 90])).angleError).toBeCloseTo(15, 6);
   });
 
-  it("takes a molecule of four ends as an upright cross, not a trident - tert-butanol - and a group on a stub that goes on as a trident - a CF3 laid out alone", () => {
+  it("takes a molecule of four ends as an upright cross, not a trident - tert-butanol - and a group on a stub that goes on as a trident - a CF3, a tert-butyl laid out alone", () => {
     const at = (deg: number) => ({ x: Math.cos((deg * Math.PI) / 180), y: Math.sin((deg * Math.PI) / 180) });
     const g = (degs: number[], elements: string[], onward?: boolean[]) => {
       const ps = [{ x: 0, y: 0 }, ...degs.map(at)];
@@ -258,6 +258,11 @@ describe("layoutMetrics", () => {
     const cf3 = g([180, -60, 0, 60], ["C", "C", "F", "F", "F"], [false, true, false, false, false]);
     expect(layoutMetrics(cf3).gridError).toBeCloseTo(0, 6);
     expect(layoutMetrics(cf3).angleError).toBeCloseTo(0, 6);
+    // (a tert-butyl likewise, its ends carbons as the carbon for its bond out is: that carbon no fourth end - read as one, an upright
+    // cross's right angles, its fan would be 30 degrees off at each of two bonds)
+    const tBu = g([180, -60, 0, 60], ["C", "C", "C", "C", "C"], [false, true, false, false, false]);
+    expect(layoutMetrics(tBu).gridError).toBeCloseTo(0, 6);
+    expect(layoutMetrics(tBu).angleError).toBeCloseTo(0, 6);
   });
 
   it("reads a cage's substituents the same whichever of its alike rings its smallest set holds", () => {

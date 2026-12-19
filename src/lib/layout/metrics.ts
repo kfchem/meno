@@ -1474,7 +1474,7 @@ export function layoutMetrics(given: Geometry): LayoutMetrics {
   // line of the fourth - the bond into it 120° from the outer two
   const endKind = (b: number) => {
     const el = g.elements?.[b];
-    return el != null && neighbours[b].length === 1 && ["C", "F", "Cl", "Br", "I"].includes(el) ? el : null;
+    return el != null && neighbours[b].length === 1 && !g.onward?.[b] && ["C", "F", "Cl", "Br", "I"].includes(el) ? el : null;
   };
   const tridentEnds = (a: number): number[] | null => {
     const el = g.elements?.[a];

@@ -1037,7 +1037,14 @@ they hang from.
   tert-butylamine, trimethylamine oxide: GR-4.1.3's first case, none of
   the four bonded to anything else) - and four groups that go on alike
   through rings (tetraphenylborate, tetraphenylmethane). A trident keeps
-  its fan where its fourth bond goes on, as the maintainer has it.
+  its fan where its fourth bond goes on, as the maintainer has it. A group
+  drawn out from its label (*Expand abbreviation*, a group typed in the
+  Space-twice field, an R group Enumerate joins) is laid out alone with a
+  carbon for its bond out (`LayoutAtom.onward`): one that goes on, never
+  counted among the group's ends - the trident here - or, where the atom
+  it is on is bonded to nothing else, an end - the cross of four ends; a
+  label bonded to nothing has none. Each is the shape this section gives
+  the whole molecule.
 - **A metal with four bonds** (in no chelate's ring, bound to no pi
   system's centre and to no other metal) is the X only where it is surely
   square planar: Pt(II), Pd(II), Au(III), Rh(I) or Ir(I), its oxidation

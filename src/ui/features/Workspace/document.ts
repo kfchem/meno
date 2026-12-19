@@ -12,6 +12,7 @@ import { groupsHolding, kindToShow, numbersSettled, type NumberGroup } from "./u
 import { createDocument, type DocumentStore } from "../../../lib/doc";
 import { bondChem, chemistry, type AtomChem } from "../../../lib/chem/molecule";
 import { placedAbbreviation, placedStructure } from "../../../lib/chem/abbreviationPlace";
+import { abbreviationStructure } from "../../../lib/chem/abbreviations";
 import type { GroupStructure } from "../../../lib/chem/ligands";
 import { isElementSymbol } from "../../../lib/roles/molblock";
 import { takesLabelPair } from "../../../lib/chem/molWriter";
@@ -891,6 +892,11 @@ export function relayout(doc: WorkspaceDocument, change: Relayout): WorkspaceDoc
   return relationsOn({ ...doc, nextId, model: { atoms, bonds }, ...(relations ? { relations } : {}) }, doc);
 }
 
+/** An atom that stands for itself alone: an element's (its H with it), or a label for a group of one atom (Me). */
+function oneAtom(a: Atom): boolean {
+  return isElementSymbol(a.el) || (a.abbrev ?? abbreviationStructure(a.el))?.atoms.length === 1;
+}
+
 /**
  * An abbreviation drawn out as the atoms it stands for - as the file gave
  * them, turned to where its bond goes now, or the dictionary's, laid out
@@ -910,13 +916,16 @@ export function expandAbbreviation(doc: WorkspaceDocument, id: number, group?: G
   const out = touching[0] ? atoms.find((x) => x.id === (touching[0].a === id ? touching[0].b : touching[0].a)) : undefined;
   const now = out ? { x: out.x - a.x, y: out.y - a.y } : null;
   // (laid out away from all the atom's bonds together - out of a ring, from a ring's atom, in the widest opening between its bonds - not on
-  // along the first alone)
+  // along the first alone; bonded to nothing, as the molecule it makes alone: lib/chem/abbreviationPlace `placedStructure`)
   const all = touching.flatMap((b) => {
     const o = atoms.find((x) => x.id === (b.a === id ? b.b : b.a));
     return o ? [{ x: o.x - a.x, y: o.y - a.y }] : [];
   });
-  const inward = all.length > 1 ? all : now;
-  const s = group ? placedStructure(group, inward, NOMINAL_BOND_LENGTH) : (a.abbrev ?? placedAbbreviation(a.el, inward, NOMINAL_BOND_LENGTH));
+  const inward = all.length === 1 ? now : all;
+  // (bonded to one atom that is bonded to nothing else - one atom itself, not a label for more - laid out as the molecule's end: a
+  // tert-butyl on tert-butanol's O, four ends, the upright cross Clean-up draws, not a group's trident)
+  const end = all.length === 1 && out && !doc.model.bonds.some((b) => b !== touching[0] && (b.a === out.id || b.b === out.id)) && oneAtom(out);
+  const s = group ? placedStructure(group, inward, NOMINAL_BOND_LENGTH, !end) : (a.abbrev ?? placedAbbreviation(a.el, inward, NOMINAL_BOND_LENGTH, !end));
   if (!s || !s.atoms.length) return doc;
   // a file's: turned by as much as its bond out has turned since
   const turn = a.abbrev && s.toward && now ? ownMath.atan2(now.y, now.x) - ownMath.atan2(s.toward.y, s.toward.x) : 0;

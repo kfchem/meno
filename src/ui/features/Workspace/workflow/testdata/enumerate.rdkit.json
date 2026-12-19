@@ -85,7 +85,7 @@
   },
   {
    "name": "a stereocentre's R1, bulky groups #1",
-   "molfile": "d0af15b559ac3831239757d73a81052654ad428d8c153375eca37b9f5760496e",
+   "molfile": "67ff96b5a7bdac513b60b3abd568c3bc3231c62598df288d521c3c11fa8e7abe",
    "smiles": "CC(C)(C)[C@@H](F)Cl",
    "expected": "CC(C)(C)[C@@H](F)Cl"
   },
@@ -133,7 +133,7 @@
   },
   {
    "name": "a methyl's R1 #3",
-   "molfile": "09199dabde4df85be94ec0a9052742cf705d6ad633a4bc9f2bdadfba2d7b475a",
+   "molfile": "76183dc5d4ec052c5982a89fc4c35c235120ae16782b3098a749276308162b09",
    "smiles": "C[N+](C)(C)C",
    "expected": "C[N+](C)(C)C"
   },
