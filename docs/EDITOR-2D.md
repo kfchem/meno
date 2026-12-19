@@ -2321,9 +2321,9 @@ Both go together, because both touch every layer.
   2. else at the end that can be one, where the other cannot - on
      tert-butyl-, isopropyl- and phenylcyclohexane's bond to the ring, at
      C1, never at the tert-butyl's C, the isopropyl's CH or the phenyl's
-     carbon. An atom cannot be one where two of the groups that hang from
-     it alone are alike, as a tert-butyl's three methyls are, whatever
-     the rest of the structure holds; cyclohexyl C1 can, its two ring
+     carbon. An atom that is not one cannot be one where two of the groups
+     that hang from it alone are alike, as a tert-butyl's three methyls are,
+     whatever the rest of the structure holds; cyclohexyl C1 can, its two ring
      branches being alike only while the ring is (lib/chem/perception/stereo
      `structureCentre`);
   3. else - both ends, or neither - at the end on the structure's side,
@@ -2336,7 +2336,7 @@ Both go together, because both touch every layer.
      C3, where both ends are stereocentres);
   4. else as a wedge read with no narrow end is (above).
   A bond drawn out from an atom to a new one is narrow at the atom it was
-  drawn from, by step 3. Where the key 1's round left a plain bond narrow
+  drawn from: the new atom is no stereocentre and has nothing behind it. Where the key 1's round left a plain bond narrow
   at its other end, the next wedge is narrow there: the person's choice
   holds. Nothing already drawn turns about: a wedge drawn, read from a file
   or laid out keeps its narrow end. Before, a fresh wedge was narrow at the
