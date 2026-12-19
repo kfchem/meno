@@ -3129,8 +3129,12 @@ is half its size (`lettersAt`), and on its way out are gone by three quarters
 of it (`lettersLeaving`). The marks of a label - a charge's sign and circle,
 a radical's dots - belong to their atom's letters, a carbon drawn without a
 letter as well, and are as strong as they are at every frame (`lettersOf`;
-each mark says its atom, lib/chem/layout2d `labelMarks`), so that no frame
-shows a + or a - with no letters beside it; the marks over it - a valence problem's box or
+each mark says its atom, lib/chem/layout2d `labelMarks`). The letters are
+set off the page's thread and drawn a frame or more after they are asked
+for, so the marks of a structure coming in wait for them too: the labels say
+which atoms' letters are asked for and not drawn yet (`LettersWaiting`), and
+the marks are set again the moment they are, so that no frame shows a + or
+a - with no letters beside it; the marks over it - a valence problem's box or
 ring, what it shows only by luck, R and S, E and Z - are set at the page's
 size, not its own, so they are held back while it grows and fade in once it
 is at its size (`components/marksHeld`). A structure

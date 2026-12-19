@@ -15,7 +15,7 @@ import type { Atom, Bond } from "../store/types";
 import { useDrawingStyle } from "../useDrawingStyle";
 import { needsFallback, useTypefaces } from "../../../fonts/typefaces";
 import { useAppSettings } from "../../../../lib/settings/appSettings";
-import { DrawnLayoutContext, DrawnZoomContext, drawnZoomOf } from "./drawnLayoutContext";
+import { DrawnLayoutContext, DrawnZoomContext, LettersWaiting, drawnZoomOf } from "./drawnLayoutContext";
 import { NEW_ATOM, startAlone, type StrokeNode } from "../utils/stroke";
 import { ChainGrow } from "../utils/chainGrow";
 import { CHAIN_EASE } from "../constants";
@@ -231,6 +231,8 @@ export function DrawnLayoutProvider({ children }: { children: ReactNode }) {
   const leaving = useEditor((s) => s.leaving);
   const leavingNow = useRef(false);
   const leavers = useRef<ReadonlySet<number>>(new Set());
+  // (the atoms whose letters are asked for and not drawn yet: the marks of their labels wait for them)
+  const [letters] = useState(() => new LettersWaiting());
   const leaverBonds = useRef<readonly Bond[]>([]);
   // (both counted by the frames that draw them, from the first: a frame of the way each frame drawn - utils/appear `appearedOnClock`)
   const [appearClock] = useState(() => frameClock());
@@ -578,7 +580,7 @@ export function DrawnLayoutProvider({ children }: { children: ReactNode }) {
   );
   lastLaid.current = { atoms: written, layout };
   const value = useMemo(
-    () => ({ atoms: written, bonds: shownBonds, opts, layout, laidAt: layoutZoom, growing: levels.current, leaving: leavers.current }),
+    () => ({ atoms: written, bonds: shownBonds, opts, layout, laidAt: layoutZoom, growing: levels.current, leaving: leavers.current, letters }),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- levels: worked out with the atoms, which it changes with
     [written, shownBonds, opts, layout, layoutZoom],
   );

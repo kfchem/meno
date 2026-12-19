@@ -155,4 +155,47 @@ describe("texts drawn as a batch", () => {
     expect(b.setting()).toBe(false);
     b.dispose();
   });
+
+  it("says a label is drawn once its chunk is packed with its letters set, and keeps it drawn as it is set again in place", async () => {
+    const pending: (() => void)[] = [];
+    sync.mockImplementation(function (this: Text) {
+      const t = this as Text & { _needsSync: boolean; _isSyncing: boolean };
+      if (!t._needsSync) return t;
+      t._needsSync = false;
+      t._isSyncing = true;
+      pending.push(() => {
+        t._isSyncing = false;
+        t.dispatchEvent({ type: "synccomplete" } as never);
+      });
+      return t;
+    });
+    const settle = () => new Promise((r) => setTimeout(r, 0));
+    const b = new TextBatch("font.ttf", 30);
+    b.root.visible = false;
+    b.set("n", {}, [run("H"), run("3", { y: 1.8, size: 0.35 }), run("N")], 1);
+    // (a charge beside a carbon drawn without a letter: no letters to wait for)
+    b.set("c", {}, [], 1);
+    expect([b.shown("n"), b.shown("c"), b.shown("none")]).toEqual([false, true, false]);
+    // (two of its three runs set: not packed, not drawn)
+    pending.shift()!();
+    pending.shift()!();
+    await settle();
+    expect(b.shown("n")).toBe(false);
+    pending.shift()!();
+    await settle();
+    expect(b.shown("n")).toBe(true);
+    // (one made as a pack begun before it ends: not drawn by that pack, its letters still being set)
+    b.set("o", {}, [run("O")], 1);
+    (b.root.children[0] as THREE.Object3D).dispatchEvent({ type: "synccomplete" } as never);
+    expect(b.shown("o")).toBe(false);
+    pending.shift()!();
+    await settle();
+    expect(b.shown("o")).toBe(true);
+    // (a structure growing: set again at every frame, what it showed kept till then)
+    b.set("n", {}, [run("H", { size: 0.6 }), run("3", { y: 1.8, size: 0.4 }), run("N", { size: 0.6 })], 1);
+    expect(b.shown("n")).toBe(true);
+    b.keepOnly(new Set(["c"]));
+    expect(b.shown("n")).toBe(false);
+    b.dispose();
+  });
 });

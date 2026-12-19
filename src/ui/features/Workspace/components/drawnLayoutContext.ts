@@ -22,7 +22,40 @@ export type DrawnLayout = {
   growing?: ReadonlyMap<number, number>;
   /** The atoms of the structures leaving the page (utils/appear `shrunkOut`), whose sizes `growing` gives: their letters go out ahead, not in. */
   leaving?: ReadonlySet<number>;
+  /** The atoms whose letters are asked for and not drawn yet (`LettersWaiting`): the marks of their labels wait for them. */
+  letters?: LettersWaiting;
 };
+
+/**
+ * The atoms whose letters are asked for and not drawn yet: a label's letters
+ * are set off the page's thread, and drawn a frame or more after they are
+ * asked for (Labels2D tells, as it sets them and as they are drawn). The
+ * marks of a label - a charge's sign and circle, a radical's dots - are
+ * drawn with the rest of the drawing, at once: those of a structure coming
+ * into view wait for its letters (utils/appear `markStrength`), so that no
+ * frame shows a + or a - with no letters beside it. Those told hear of each
+ * change at once, in the same commit or as the letters are drawn, so that
+ * the frame after shows both or neither.
+ */
+export class LettersWaiting {
+  private ids: ReadonlySet<number> = new Set();
+  private readonly heard = new Set<() => void>();
+  /** The atoms waiting now. */
+  get(): ReadonlySet<number> {
+    return this.ids;
+  }
+  /** The atoms waiting now `ids`: those told where that changed. */
+  set(ids: ReadonlySet<number>): void {
+    if (ids.size === this.ids.size && [...ids].every((id) => this.ids.has(id))) return;
+    this.ids = ids;
+    for (const f of [...this.heard]) f();
+  }
+  /** `f` told of each change; what stops it. */
+  hear(f: () => void): () => void {
+    this.heard.add(f);
+    return () => void this.heard.delete(f);
+  }
+}
 
 export const DrawnLayoutContext = createContext<DrawnLayout | null>(null);
 

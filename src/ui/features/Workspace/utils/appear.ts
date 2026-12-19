@@ -198,6 +198,16 @@ export function lettersOf(id: number, growing?: ReadonlyMap<number, number>, lea
   return k == null ? 1 : (leaving?.has(id) ? lettersLeaving : lettersAt)(k);
 }
 
+/**
+ * How strong a mark of the atom `id`'s label is - a charge's sign and circle, a radical's dots: as its letters are (`lettersOf`),
+ * and naught while it is coming into view and its letters, asked for, are not drawn yet (`waiting`, components/drawnLayoutContext
+ * `LettersWaiting`): they are set off the page's thread, a frame or more behind.
+ */
+export function markStrength(id: number, growing?: ReadonlyMap<number, number>, leaving?: ReadonlySet<number>, waiting?: ReadonlySet<number>): number {
+  if (waiting?.has(id) && growing?.has(id) && !leaving?.has(id)) return 0;
+  return lettersOf(id, growing, leaving);
+}
+
 /** The structures (the atoms its bonds join) of a drawing, as lists of atom ids. */
 function structuresOf(atoms: readonly { id: number }[], bonds: readonly { a: number; b: number }[]): number[][] {
   const next = new Map<number, number[]>();

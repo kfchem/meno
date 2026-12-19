@@ -2,8 +2,8 @@ import * as THREE from "three";
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { useDrawnLayout } from "./drawnLayoutContext";
-import { colorInstances, strengthInstances, wholeInstances, whiteInstances, widenedMaterial } from "./instances";
-import { lettersOf } from "../utils/appear";
+import { colorInstances, wholeInstances, whiteInstances, widenedMaterial } from "./instances";
+import { useMarksStrength } from "./marksStrength";
 import { lineWidening } from "../utils/largeZoom";
 import { drawnInk, inkOnce } from "./drawnInk";
 
@@ -18,8 +18,10 @@ import { drawnInk, inkOnce } from "./drawnInk";
  * every frame of it slow to draw.
  */
 export default function JoinCaps2D() {
-  const { layout, opts, atoms, growing, leaving } = useDrawnLayout();
+  const { layout, opts } = useDrawnLayout();
   const inst = useRef<THREE.InstancedMesh>(null!);
+  // (a mark of a label's - a charge's radical dot - as strong as its atom's letters, and not before they are drawn: held back as its structure comes in, gone ahead as it goes)
+  const strengthOf = useMarksStrength<{ label?: number }>(inst);
   // (as wide as the lines they cap: utils/largeZoom)
   const drawn = useMemo(
     () => widenedMaterial("xy", { color: "#ffffff", toneMapped: false, transparent: true, opacity: 1, depthTest: false, depthWrite: false }),
@@ -44,8 +46,6 @@ export default function JoinCaps2D() {
   const countCap = room.current;
   const white = useMemo(() => whiteInstances(countCap), [countCap]);
   const whole = useMemo(() => wholeInstances(countCap), [countCap]);
-  // (whether any is weaker than whole: a radical's dot of a structure on its way in or out)
-  const weak = useRef(false);
   const placed = useRef<{ mesh: THREE.InstancedMesh | null; caps: unknown[] }>({ mesh: null, caps: [] });
 
   useLayoutEffect(() => {
@@ -67,8 +67,8 @@ export default function JoinCaps2D() {
     // (each in its own colour, where it has one)
     colorInstances(m, fills.map((c) => c.color), opts.bondColor ?? "black");
     // (a radical's dot as strong as its atom's letters - held back as its structure comes in, gone ahead as it goes: utils/appear)
-    if (growing?.size || weak.current) weak.current = strengthInstances(m, fills, (c) => (c.label == null ? 1 : lettersOf(atoms[c.label]?.id ?? NaN, growing, leaving)));
-  }, [layout, countCap, tmpM, opts.bondColor, atoms, growing, leaving]);
+    strengthOf(fills);
+  }, [layout, countCap, tmpM, opts.bondColor, strengthOf]);
 
   return (
     <instancedMesh

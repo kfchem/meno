@@ -1,7 +1,7 @@
 // What is put on the page comes into view, grown from its middle (utils/appear): known answers for the size at each time, which structures
 // grow and which stay, and what a put-down marks.
 import { describe, expect, it } from "vitest";
-import { APPEAR_FROM, APPEAR_MOST, APPEAR_MS, LEAVE_MOST, LEAVE_MS, LEAVE_TO, LETTERS_TO, type Left, appearLevel, appearedNow, appearedOnClock, grownIn, leaveLevel, leftNow, leftOnClock, lettersAt, lettersLeaving, levelsOf, returnedNow, shrunkOut, stillAppearing, stillLeaving } from "./appear";
+import { APPEAR_FROM, APPEAR_MOST, APPEAR_MS, LEAVE_MOST, LEAVE_MS, LEAVE_TO, LETTERS_TO, type Left, appearLevel, appearedNow, appearedOnClock, grownIn, leaveLevel, leftNow, leftOnClock, lettersAt, lettersLeaving, lettersOf, levelsOf, markStrength, returnedNow, shrunkOut, stillAppearing, stillLeaving } from "./appear";
 
 const atom = (id: number, x: number, y: number, magnified?: number) => ({ id, x, y, ...(magnified != null ? { magnified } : {}) });
 const bond = (a: number, b: number) => ({ a, b });
@@ -108,6 +108,22 @@ describe("the letters of a structure coming into view", () => {
     expect([...levels.keys()]).toEqual([1, 2]);
     expect(levels.get(1)).toBeCloseTo(0.05, 10);
     expect(levelsOf(atoms, null).size).toBe(0);
+  });
+});
+
+describe("the marks of a label - a charge's sign and circle, a radical's dots", () => {
+  const growing = new Map([[7, 0.75], [8, 0.875]]);
+  it("are as strong as its letters: whole at its size, as the letters coming in and going", () => {
+    expect(lettersOf(9, growing)).toBe(1);
+    expect(markStrength(9, growing)).toBe(1);
+    expect(markStrength(7, growing)).toBeCloseTo(0.5, 10);
+    expect(markStrength(8, growing, new Set([8]))).toBeCloseTo(0.5, 10);
+  });
+  it("wait while its structure comes in and its letters are not drawn yet, not while it goes or is at its size", () => {
+    const waiting = new Set([7, 8, 9]);
+    expect(markStrength(7, growing, undefined, waiting)).toBe(0);
+    expect(markStrength(8, growing, new Set([8]), waiting)).toBeCloseTo(0.5, 10);
+    expect(markStrength(9, growing, undefined, waiting)).toBe(1);
   });
 });
 

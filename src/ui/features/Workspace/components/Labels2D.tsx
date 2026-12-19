@@ -32,7 +32,7 @@ function slanted(x: number, y: number): THREE.Matrix4 {
  * drawn (LabelTyping2D), drawn over until then by what was written.
  */
 export default function Labels2D() {
-  const { layout, atoms, opts, growing, leaving: going } = useDrawnLayout();
+  const { layout, atoms, opts, growing, leaving: going, letters } = useDrawnLayout();
   // (as faint as the bonds far out, read at each frame: components/drawnInk)
   const get = useThree((st) => st.get);
   const ink = useMemo(
@@ -135,7 +135,22 @@ export default function Labels2D() {
           return id != null ? lettersOf(id, growing, going) : 1;
         }
       : undefined;
-  return <Texts2D texts={texts} keyOf={(_, i) => keys[i]} leaving={leaving} arriving={arriving} opacity={ink} strength={strength} onDrawn={waited ? () => store.getState().labelShown() : undefined} />;
+  // (the atoms whose letters are asked for and not drawn yet: the marks of their labels wait for them - components/drawnLayoutContext `LettersWaiting`)
+  const waiting = letters
+    ? (items: readonly TextItem[]) => letters.set(new Set(items.map((t) => atoms[(t.beside ? t.markOf : t.atom) ?? -1]?.id).filter((id): id is number => id != null)))
+    : undefined;
+  return (
+    <Texts2D
+      texts={texts}
+      keyOf={(_, i) => keys[i]}
+      leaving={leaving}
+      arriving={arriving}
+      opacity={ink}
+      strength={strength}
+      waiting={waiting}
+      onDrawn={waited ? () => store.getState().labelShown() : undefined}
+    />
+  );
 }
 
 /** troika's text, as far as Meno looks into it: whether its letters are still to be set, or being set. */
@@ -168,6 +183,12 @@ type TextsProps = {
   arriving?: ReadonlySet<string>;
   /** How strong an item's letters are, 0 to 1, on top of the rest: those of a structure coming into view are not shown till it is large (utils/appear `lettersAt`). */
   strength?: (t: TextItem, key: string) => number;
+  /**
+   * Told the texts asked for - at some `strength` - whose letters are not drawn yet, while any is given a strength, as that changes:
+   * in the commit that asks for them, and as they are drawn (Labels2D: the marks of a label wait for its letters). Where they are
+   * not drawn as a batch, never told.
+   */
+  waiting?: (texts: readonly TextItem[]) => void;
   /** How opaque all of them are, read at each frame: a label being written as it comes and goes (LabelTyping2D). */
   opacity?: { readonly current: number };
   /** The typeface they are set in, where it is not the labels': words on the page given one of their own (Captions2D). */
@@ -351,7 +372,7 @@ function EachText2D({
  * while it is the same item, faded in as the font comes, told when drawn -
  * as `EachText2D` draws them one by one.
  */
-function BatchedTexts2D({ texts: items, renderOrder = 30, fade = true, onDrawn, keyOf, leaving, arriving, opacity, strength, family: own }: TextsProps) {
+function BatchedTexts2D({ texts: items, renderOrder = 30, fade = true, onDrawn, keyOf, leaving, arriving, opacity, strength, waiting, family: own }: TextsProps) {
   const { opts } = useDrawnLayout();
   const family = own ?? opts.fontFamily ?? "Arial";
   const fallback = useMemo(() => needsFallback(items.map((t) => t.text)), [items]);
@@ -414,6 +435,20 @@ function BatchedTexts2D({ texts: items, renderOrder = 30, fade = true, onDrawn, 
     invalidate();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- keyOf: what each is drawn by, as the texts are
   }, [items, opts, own, labelZoom, labelColor, batch, runFonts, invalidate]);
+  // (those asked for and not drawn yet, told in the commit that asks for them and as the batch draws them: the marks of a label wait for its letters)
+  const tellWaiting = useRef(() => {});
+  tellWaiting.current = () => {
+    if (!waiting) return;
+    const out: TextItem[] = [];
+    if (strength)
+      items.forEach((t, i) => {
+        const key = keyOf ? keyOf(t, i) : `txt-${i}`;
+        if (strength(t, key) > 0 && !batch?.shown(key)) out.push(t);
+      });
+    waiting(out);
+  };
+  useLayoutEffect(() => tellWaiting.current());
+  useLayoutEffect(() => batch?.onSynced(() => tellWaiting.current()), [batch]);
   // (told once every letter is set - after the batch has set them)
   useLayoutEffect(() => {
     const b = batch;

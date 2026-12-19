@@ -79,6 +79,12 @@ export class TextBatch {
   private readonly waiting = new Map<BatchedText, number>();
   private readonly counted = new WeakSet<Text>();
   private readonly toPack = new Set<BatchedText>();
+  /**
+   * Labels made and not drawn yet, by the chunk they are in: drawn once it is
+   * packed with their letters set (`shown`) - a frame or more after they are
+   * asked for. One changed in place keeps what it showed until then.
+   */
+  private readonly fresh = new Map<string, BatchedText>();
   /** Packs under way, by chunk: a member set again while one is packs it once more. */
   private readonly packing = new Map<BatchedText, number>();
   private packAsked = false;
@@ -113,6 +119,8 @@ export class TextBatch {
   /** A chunk's members packed into it. */
   private readonly packed = (e: { target: unknown }) => {
     const c = e.target as BatchedText;
+    // (its labels made with their letters set now drawn)
+    for (const [key, of] of [...this.fresh]) if (of === c && !this.held.get(key)?.members.some((t) => t._needsSync || t._isSyncing)) this.fresh.delete(key);
     const n = (this.packing.get(c) ?? 1) - 1;
     if (n > 0) this.packing.set(c, n);
     else this.packing.delete(c);
@@ -153,6 +161,11 @@ export class TextBatch {
     return this.held.has(key);
   }
 
+  /** Whether the letters of `key` are drawn: it is held, and packed with its letters set since it was made (one with none, at once). */
+  shown(key: string): boolean {
+    return this.held.has(key) && !this.fresh.has(key);
+  }
+
   /** Whether `key` is drawn from `item` already. */
   has(key: string, item: object): boolean {
     return this.held.get(key)?.item === item;
@@ -187,6 +200,7 @@ export class TextBatch {
     });
     this.count.set(chunk, (this.count.get(chunk) ?? 0) + members.length);
     this.held.set(key, { item, members, chunk });
+    if (members.length) this.fresh.set(key, chunk);
     this.packWhenSet(chunk);
   }
 
@@ -207,6 +221,7 @@ export class TextBatch {
     const left = (this.count.get(h.chunk) ?? 0) - h.members.length;
     this.count.set(h.chunk, left);
     this.held.delete(key);
+    this.fresh.delete(key);
     // (a chunk left empty goes: a page set again whole would otherwise leave one more behind each time - else packed again without it)
     if (left <= 0) this.dropChunk(h.chunk);
     else this.packWhenSet(h.chunk);
