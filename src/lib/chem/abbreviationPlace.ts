@@ -30,17 +30,26 @@ export function placedAbbreviation(
   label: string,
   neighbour: P | readonly P[] | null,
   bondLength: number,
+  goesOn = true,
 ): AbbreviationStructure | null {
   // (bonded, a label that reads otherwise alone - NCS, an isothiocyanate bonded, N-chlorosuccinimide alone)
   const bonded = neighbour != null && (!Array.isArray(neighbour) || neighbour.length > 0);
   const s = (bonded ? bondedAbbreviationStructure(label) : null) ?? abbreviationStructure(label);
-  return s ? placedStructure(s, neighbour, bondLength) : null;
+  return s ? placedStructure(s, neighbour, bondLength, goesOn) : null;
 }
 
-/** A structure laid out as `placedAbbreviation` lays out an abbreviation's. */
-export function placedStructure(given: GroupStructure, neighbour: P | readonly P[] | null, bondLength: number): AbbreviationStructure {
+/**
+ * A structure laid out as `placedAbbreviation` lays out an abbreviation's: as the molecule it is part of, Clean-up's drawing of
+ * that molecule. Its bond out goes on into more of it (`goesOn`, a group on a skeleton: a tert-butyl's methyls fanned away from
+ * the skeleton as a trident), or to an atom bonded to nothing else (a tert-butyl on the O of tert-butanol: four ends, the
+ * molecule's upright cross). Given no neighbour at all - an empty list: a label bonded to nothing, drawn out as the molecule it
+ * makes with an H where it would be attached - no room is kept for a bond out that is not there (a tert-butyl alone is
+ * isobutane, three methyls 120 degrees apart). Given none said (`null`: a group pictured by itself), its bond out goes on.
+ */
+export function placedStructure(given: GroupStructure, neighbour: P | readonly P[] | null, bondLength: number, goesOn = true): AbbreviationStructure {
   const s = drawnAsSaid(given);
-  return placedFrom(given, s, layout2D(inputFor(s)), neighbour, bondLength);
+  const out = Array.isArray(neighbour) && neighbour.length === 0 ? "none" : goesOn ? "on" : "end";
+  return placedFrom(given, s, layout2D(inputFor(s, out)), neighbour, bondLength);
 }
 
 /**
@@ -66,7 +75,7 @@ export function picturedStructure(given: GroupStructure, bondLength: number): Ab
   for (let trial = trials.next(); !trial.done; ) {
     const written = writtenShort(given, trial.value);
     const s = drawnAsSaid(written);
-    const input = inputFor(s);
+    const input = inputFor(s, "on");
     const laid = layout2D(input);
     const hidden = hiddenIn(input, laid);
     if (!best || hidden < best.hidden) best = { given: written, s, laid, hidden };
@@ -111,9 +120,12 @@ function writtenShort(given: GroupStructure, cs: readonly Contraction[]): GroupS
 /**
  * What the engine is given for a structure as a drawing shows it: its
  * atoms, their H and bonds, a carbon after them for its bond out where it
- * is attached, and its axes.
+ * is attached - one the structure goes on through (`onward`), or an end
+ * bonded to nothing else, as `out` says; none for a structure bonded to
+ * nothing - and its axes.
  */
-function inputFor(s: ReturnType<typeof drawnAsSaid>): LayoutInput {
+function inputFor(s: ReturnType<typeof drawnAsSaid>, out: "on" | "end" | "none"): LayoutInput {
+  const bondOut = s.attach.length > 0 && out !== "none";
   const stars = new Map((s.haptic ?? []).map((h) => [h.star, h.atoms]));
   const head = s.attach[0] ?? 0;
   const from = s.atoms.length;
@@ -128,17 +140,17 @@ function inputFor(s: ReturnType<typeof drawnAsSaid>): LayoutInput {
         ...(a.tetra ? { tetra: a.tetra } : {}),
         ...(stars.has(i) ? { pi: stars.get(i)! } : {}),
       })),
-      // (the carbon for its bond out: the structure it goes on into, no end of it)
-      { el: "C", onward: true as const },
+      // (the carbon for its bond out: the structure it goes on into, no end of it - or the end it is on)
+      ...(out === "none" ? [] : [{ el: "C", ...(out === "on" ? { onward: true as const } : {}) }]),
     ],
     bonds: [
       // (a double bond's cis or trans, as the engine places a drawing's: a ref to the atom outside, the carbon for its bond out)
       ...s.bonds.map((b) => {
-        const refs = b.cisTrans?.refs.map((r) => (r === -1 ? (s.attach.length ? from : null) : r));
+        const refs = b.cisTrans?.refs.map((r) => (r === -1 ? (bondOut ? from : null) : r));
         const stereo = b.cisTrans && refs && refs[0] != null && refs[1] != null ? { refs: [refs[0], refs[1]] as [number, number], cis: b.cisTrans.cis } : null;
         return { a: b.a1, b: b.a2, order: b.coordination ? 1 : b.order, ...(stereo ? { stereo } : {}) };
       }),
-      ...(s.attach.length ? [{ a: from, b: head, order: 1 }] : []),
+      ...(bondOut ? [{ a: from, b: head, order: 1 }] : []),
     ],
     ...(s.axes?.length ? { axes: s.axes } : {}),
   };
@@ -215,7 +227,8 @@ function placedFrom(
     b.narrow = far;
   }
 
-  const into = { x: laid.x[head] - laid.x[from], y: laid.y[head] - laid.y[from] };
+  // (laid out with no carbon for a bond out - bonded to nothing - not turned: any way at all)
+  const into = from < laid.x.length ? { x: laid.x[head] - laid.x[from], y: laid.y[head] - laid.y[from] } : { x: 1, y: 0 };
   // attached through a pi system: its centre as far again from the bond's
   // other end as the system is wide, so that its atoms keep clear of it
   const pi = stars.get(head);

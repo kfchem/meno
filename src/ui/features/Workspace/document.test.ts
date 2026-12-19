@@ -471,6 +471,75 @@ describe("an abbreviation", () => {
     expect(methyl.y).toBeCloseTo(-L, 6);
   });
 
+  describe("whose middle atom has three like ends - tBu, TMS, SiMe3, CF3, CCl3 - drawn out as Clean-up draws the molecule it makes", () => {
+    const B = NOMINAL_BOND_LENGTH;
+    // (the label on a cyclohexane's atom, out of the ring; on the end of a zigzag chain of four carbons; on one atom of `el` bonded to
+    // nothing else; on nothing)
+    const on = (where: "ring" | "chain" | "lone" | string, label: string) => {
+      let d = emptyWorkspaceDocument();
+      const at = (x: number, y: number, el?: string) => {
+        d = ops.addAtom(d, x, y, el);
+        return d.model.atoms[d.model.atoms.length - 1].id;
+      };
+      if (where === "lone") {
+        const id = at(0, 0, label);
+        return { d, id };
+      }
+      let last: number;
+      if (where === "ring") {
+        const ring = [0, 1, 2, 3, 4, 5].map((k) => at(B * Math.cos((k * Math.PI) / 3 + Math.PI / 6), B * Math.sin((k * Math.PI) / 3 + Math.PI / 6)));
+        ring.forEach((a, k) => (d = ops.addBond(d, a, ring[(k + 1) % 6], 1)));
+        last = ring[0];
+      } else if (where === "chain") {
+        const chain = [0, 1, 2, 3].map((k) => at((k * B * Math.sqrt(3)) / 2, k % 2 ? B / 2 : 0));
+        chain.slice(1).forEach((a, k) => (d = ops.addBond(d, chain[k], a, 1)));
+        last = chain[3];
+      } else last = at(-B, 0, where);
+      const p = d.model.atoms.find((a) => a.id === last)!;
+      // (on from the last atom: out of the ring along its own radius, on along the zigzag, to the right of the one atom)
+      const r = Math.hypot(p.x, p.y);
+      const id = where === "ring" ? at(p.x + (B * p.x) / r, p.y + (B * p.y) / r, label) : where === "chain" ? at(p.x + (B * Math.sqrt(3)) / 2, p.y - B / 2, label) : at(p.x + B, p.y, label);
+      d = ops.addBond(d, last, id, 1);
+      return { d, id };
+    };
+    // (the gaps between the bonds at the atom the label was on, once drawn out: in degrees, rounded, smallest first)
+    const gapsAt = (m: Model, id: number) => {
+      const a = m.atoms.find((x) => x.id === id)!;
+      const t = m.bonds
+        .filter((b) => b.a === id || b.b === id)
+        .map((b) => m.atoms.find((x) => x.id === (b.a === id ? b.b : b.a))!)
+        .map((p) => Math.atan2(p.y - a.y, p.x - a.x))
+        .sort((p, q) => p - q);
+      return t.map((v, k) => Math.round(((k + 1 < t.length ? t[k + 1] : t[0] + 2 * Math.PI) - v) * (180 / Math.PI))).sort((p, q) => p - q);
+    };
+    const labels = ["tBu", "TMS", "SiMe3", "CF3", "CCl3"];
+
+    it("on a skeleton - a ring's atom, a chain's end - as a trident: its three ends fanned 60 degrees apart, away from the skeleton, nothing else moved", () => {
+      for (const label of labels)
+        for (const where of ["ring", "chain"]) {
+          const { d, id } = on(where, label);
+          const out = ops.expandAbbreviation(d, id);
+          expect([label, where, gapsAt(out.model, id)]).toEqual([label, where, [60, 60, 120, 120]]);
+          for (const b of d.model.atoms) if (b.id !== id) expect(out.model.atoms.find((a) => a.id === b.id)).toMatchObject({ x: b.x, y: b.y });
+        }
+    });
+
+    it("on one atom bonded to nothing else - tert-butanol's O, tert-butyl chloride's Cl, CFCl3's F, neopentane's C - as the upright cross of a molecule with four ends", () => {
+      for (const label of labels)
+        for (const el of ["O", "Cl", "F", "C"]) {
+          const { d, id } = on(el, label);
+          expect([label, el, gapsAt(ops.expandAbbreviation(d, id).model, id)]).toEqual([label, el, [90, 90, 90, 90]]);
+        }
+    });
+
+    it("bonded to nothing, as the molecule it makes with an H where it would be bonded - isobutane, trimethylsilane, CHF3, CHCl3 - its three ends 120 degrees apart", () => {
+      for (const label of labels) {
+        const { d, id } = on("lone", label);
+        expect([label, gapsAt(ops.expandAbbreviation(d, id).model, id)]).toEqual([label, [120, 120, 120]]);
+      }
+    });
+  });
+
   it("is gone with what it stood for once relabelled", () => {
     const { d, o } = withOMe({ atoms: [{ el: "O", x: 0, y: 0 }], bonds: [], attach: [0] });
     const out = ops.setAtomChemistry(d, o, { el: "N" });
