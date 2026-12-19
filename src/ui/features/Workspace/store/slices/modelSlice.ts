@@ -21,6 +21,7 @@ import { gestureStep } from "../../../../../lib/doc/document";
 import { NOMINAL_BOND_LENGTH } from "../../../../../lib/chem/acs";
 import { newBondFrom } from "../../utils/geometry";
 import { bondLengthFrom } from "../../utils/magnified";
+import { appearedNow } from "../../utils/appear";
 import type { DocumentStore } from "../../../../../lib/doc";
 import * as ops from "../../document";
 import { removeConversations } from "../../conversation/ops";
@@ -1050,6 +1051,9 @@ export const createModelSlice = (
       ...(words.some((w) => w.of) ? { captions: words.map((w) => tieRenumbered(w, (id) => idOf.get(id), (k) => (k < carried.length ? k : undefined))) } : {}),
     };
     let pastedFlow: { sets: number[]; steps: number[] } = { sets: [], steps: [] };
+    // (marked as coming into view before the drawing is put down, in the same render as it: one drawn whole first has its letters set at that size, a frame or
+    //  more behind - and not a copy in hand, which is drawn where the pointer has it)
+    if (gesture == null) set((prev: EditorState) => ({ ...prev, appeared: appearedNow(prev.appeared, start, next.atoms.length, performance.now()) }));
     // (put down as a drag begins - a copy dragged: the drag's own step, one undo for both, and Escape takes both back - dropMoveAtoms)
     const pasted = doc.edit(step ?? "paste", (d) => {
       const model = next.atoms.length || carried.length ? ops.withImportedScheme(ops.appendModel(d, next), ops.schemeOf(tied)) : words.length || shapes.length || arrows.length || pluses.length || cycles.length ? ops.withImportedScheme(d, ops.schemeOf(tied)) : d;
@@ -1106,7 +1110,12 @@ export const createModelSlice = (
     }));
   },
 
-  placeRead: (next: Model, scheme?: ImportedScheme) => !!doc.edit("read structure", (d) => ops.withImportedScheme(ops.appendModel(d, next), scheme)),
+  placeRead: (next: Model, scheme?: ImportedScheme) => {
+    const start = doc.getState().nextId;
+    // (come into view, as every structure put down does - marked first: utils/appear)
+    set((prev: EditorState) => ({ ...prev, appeared: appearedNow(prev.appeared, start, next.atoms.length, performance.now()) }));
+    return !!doc.edit("read structure", (d) => ops.withImportedScheme(ops.appendModel(d, next), scheme));
+  },
 
   putRead: (next: Model, scheme?: ImportedScheme) => {
     const start = doc.getState().nextId;
@@ -1138,6 +1147,8 @@ export const createModelSlice = (
     const empty = !before.model.atoms.length && !before.pdfs.length && !before.pictures.length && !before.captions.length && !before.molecules3d.length && !before.texts.some((t) => t.at);
     const start3d = doc.getState().nextMolecule3dId ?? 1;
     const before3d = doc.getState();
+    // (marked as coming into view first, in the same render as the structure: utils/appear)
+    if (next.atoms.length) set((prev: EditorState) => ({ ...prev, appeared: appearedNow(prev.appeared, start, next.atoms.length, performance.now()) }));
     const edited = doc.edit("add structure", (d) =>
       ops.withImportedScheme(ops.appendModel(d, next), scheme),
     );

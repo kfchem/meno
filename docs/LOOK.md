@@ -171,6 +171,11 @@ From `src/ui/theme/motion.ts` (`--ease-meno`, `--ease-meno-leave` in CSS):
 - **Times**: `DURATION.quick` 120 ms (a colour, a highlight, a hover),
   `base` 160 ms (something coming into view or going: a menu, a card, a
   mark), `move` 220 ms (the drawing or the view going somewhere).
+- **What is put on the page comes into view**: a structure in 2D put down
+  grows from its middle over `move` on an eased-out curve
+  (`utils/appear`), as a molecule in 3D grows from its centre; every way
+  of putting one down does the same (docs/WORKSPACE.md, *Putting things
+  down*).
 - **Springs**: `SPRING_POP` for a button on the page coming into view: it
   swells a little past its size once and settles (the selection's 3D
   button); going, it shrinks eased, with no swell.

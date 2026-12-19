@@ -18,6 +18,8 @@ export type DrawnLayout = {
   opts: LayoutOptions;
   layout: Layout;
   laidAt: number;
+  /** The size, as a share of its own, of each atom of a structure still coming into view (utils/appear): none where none is. */
+  growing?: ReadonlyMap<number, number>;
 };
 
 export const DrawnLayoutContext = createContext<DrawnLayout | null>(null);

@@ -1,3 +1,4 @@
+import type { Appeared } from "../utils/appear";
 import type { Conversation } from "../conversation/types";
 import type { SelectionHeld } from "./oneSelection";
 import type { Asked, Picked } from "../conversation/ask";
@@ -2235,6 +2236,8 @@ export type EditorState = {
   arrows: Arrow[];
   pluses: Plus[];
   fitNonce: number;
+  /** The atoms a put-down brought into view lately, each by when (utils/appear): the drawing grows each structure of them from its middle, till its time is up. Not the document's. */
+  appeared: Appeared;
   /**
    * What was just put down on the page, to be shown (utils/viewShow): the
    * view moved along to take it in, or out as little as needed - each

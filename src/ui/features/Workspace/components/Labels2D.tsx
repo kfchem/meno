@@ -1,3 +1,4 @@
+import { lettersAt } from "../utils/appear";
 import { Text } from "@react-three/drei";
 import * as THREE from "three";
 import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement } from "react";
@@ -31,7 +32,7 @@ function slanted(x: number, y: number): THREE.Matrix4 {
  * drawn (LabelTyping2D), drawn over until then by what was written.
  */
 export default function Labels2D() {
-  const { layout, atoms, opts } = useDrawnLayout();
+  const { layout, atoms, opts, growing } = useDrawnLayout();
   // (as faint as the bonds far out, read at each frame: components/drawnInk)
   const get = useThree((st) => st.get);
   const ink = useMemo(
@@ -119,7 +120,9 @@ export default function Labels2D() {
   const keys = useMemo(() => shown.map((e) => e.key), [layout.texts, signature]);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- the same
   const leaving = useMemo(() => new Set(leavingKeys), [signature]);
-  return <Texts2D texts={texts} keyOf={(_, i) => keys[i]} leaving={leaving} arriving={arriving} opacity={ink} onDrawn={waited ? () => store.getState().labelShown() : undefined} />;
+  // (the letters of a structure coming into view held back till it is large: its letters are set a frame behind the drawing)
+  const strength = growing && growing.size ? (t: TextItem) => lettersAt(growing.get(atoms[(t.beside ? t.markOf : t.atom) ?? -1]?.id) ?? 1) : undefined;
+  return <Texts2D texts={texts} keyOf={(_, i) => keys[i]} leaving={leaving} arriving={arriving} opacity={ink} strength={strength} onDrawn={waited ? () => store.getState().labelShown() : undefined} />;
 }
 
 /** troika's text, as far as Meno looks into it: whether its letters are still to be set, or being set. */
@@ -150,6 +153,8 @@ type TextsProps = {
   leaving?: ReadonlySet<string>;
   /** The texts, by `keyOf`, faded in as they are drawn rather than seen at once: a label back as what was written over it goes (Labels2D). */
   arriving?: ReadonlySet<string>;
+  /** How strong an item's letters are, 0 to 1, on top of the rest: those of a structure coming into view are not shown till it is large (utils/appear `lettersAt`). */
+  strength?: (t: TextItem) => number;
   /** How opaque all of them are, read at each frame: a label being written as it comes and goes (LabelTyping2D). */
   opacity?: { readonly current: number };
   /** The typeface they are set in, where it is not the labels': words on the page given one of their own (Captions2D). */
@@ -333,7 +338,7 @@ function EachText2D({
  * while it is the same item, faded in as the font comes, told when drawn -
  * as `EachText2D` draws them one by one.
  */
-function BatchedTexts2D({ texts: items, renderOrder = 30, fade = true, onDrawn, keyOf, leaving, arriving, opacity, family: own }: TextsProps) {
+function BatchedTexts2D({ texts: items, renderOrder = 30, fade = true, onDrawn, keyOf, leaving, arriving, opacity, strength, family: own }: TextsProps) {
   const { opts } = useDrawnLayout();
   const family = own ?? opts.fontFamily ?? "Arial";
   const fallback = useMemo(() => needsFallback(items.map((t) => t.text)), [items]);
@@ -366,6 +371,9 @@ function BatchedTexts2D({ texts: items, renderOrder = 30, fade = true, onDrawn, 
     const keep = new Set<string>();
     items.forEach((t, i) => {
       const key = keyOf ? keyOf(t, i) : `txt-${i}`;
+      // (none yet of a structure still small: not made at all, since a glyph set off the page's thread at that size shows as a dot)
+      const held = strength ? strength(t) : 1;
+      if (held <= 0) return;
       keep.add(key);
       if (b.has(key, t)) return;
       // (letters in a typeface of their own not yet read: what was drawn there kept until it is, not drawn first in another)
@@ -386,7 +394,7 @@ function BatchedTexts2D({ texts: items, renderOrder = 30, fade = true, onDrawn, 
           bold: !!run.bold,
           ...(run.family ? { font: runFonts[run.family] } : {}),
         }));
-      const level = Math.min(seen.current.level, opacity?.current ?? 1);
+      const level = Math.min(seen.current.level, opacity?.current ?? 1) * held;
       b.set(key, t, runs, fading != null ? Math.min(level, fadedOpacity(fading)) : level);
     });
     b.keepOnly(keep);

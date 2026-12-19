@@ -26,6 +26,7 @@ import { pressHeld } from "./pressHeld";
 import { selectionMoving } from "../utils/dragSelection";
 import { nearZoom, SETTLE_MS, zoomedLarge } from "../utils/largeZoom";
 import { starsAtTheirAtoms } from "../chem/eta";
+import { grownIn, levelsOf } from "../utils/appear";
 import { nextWriteStep, writeMoving, writingAt, writtenLetters, type WriteStep } from "../utils/writtenLetters";
 
 /**
@@ -220,6 +221,10 @@ export function DrawnLayoutProvider({ children }: { children: ReactNode }) {
   // where it stood in the stack, out of sight: utils/stacks)
   const fullBefore = useRef(fullModel);
   const [step, setStep] = useState(0);
+  // (what was put down lately comes into view: grown from its middle, drawn again every frame till it is - utils/appear)
+  const appeared = useEditor((s) => s.appeared);
+  const appearing = useRef(false);
+  const levels = useRef<ReadonlyMap<number, number>>(new Map());
   const drawnAtoms: LAtom[] = useMemo(() => {
     if (planned.current !== atoms) {
       // what changed: drawn there at once, or on its way
@@ -297,10 +302,14 @@ export function DrawnLayoutProvider({ children }: { children: ReactNode }) {
         })
       : atoms;
     shown.current = out;
+    // (each structure just put down grown from its middle to its size: drawn so, never kept as where it was - utils/appear)
+    const grown = grownIn(out, model.bonds, appeared, performance.now(), new Set([draggedId, withId].filter((x): x is number => x != null)));
+    appearing.current = grown != null;
+    levels.current = levelsOf(out, grown);
     // (a haptic bond's star at its ring's centre as the ring is drawn - dragged, on its way - chem/eta)
-    return starsAtTheirAtoms(out, model);
+    return starsAtTheirAtoms(grown ?? out, model);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- step: a frame of the way there; model: its structures, and fullModel, where what comes into sight stood, read as the way is planned
-  }, [atoms, draggedId, withId, step]);
+  }, [atoms, draggedId, withId, step, appeared]);
   // A chain's bonds on their way out (or back): drawn again every frame until they are.
   useFrame(() => {
     if (!growing.current) return;
@@ -315,8 +324,14 @@ export function DrawnLayoutProvider({ children }: { children: ReactNode }) {
     setStep((n) => n + 1);
     invalidate();
   });
+  // Coming into view: drawn again every frame until it has.
+  useFrame(() => {
+    if (!appearing.current) return;
+    setStep((n) => n + 1);
+    invalidate();
+  });
   useEffect(() => {
-    if (glide.current) invalidate();
+    if (glide.current || appearing.current) invalidate();
   });
   // (the model's bonds as the layout takes them, the same list while the
   // bonds and the atoms' places are: a drag moves atoms and keeps both)
@@ -527,7 +542,8 @@ export function DrawnLayoutProvider({ children }: { children: ReactNode }) {
   );
   lastLaid.current = { atoms: written, layout };
   const value = useMemo(
-    () => ({ atoms: written, bonds: shownBonds, opts, layout, laidAt: layoutZoom }),
+    () => ({ atoms: written, bonds: shownBonds, opts, layout, laidAt: layoutZoom, growing: levels.current }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- levels: worked out with the atoms, which it changes with
     [written, shownBonds, opts, layout, layoutZoom],
   );
   return (
