@@ -1,4 +1,4 @@
-import { lettersAt } from "../utils/appear";
+import { lettersAt, lettersLeaving } from "../utils/appear";
 import { Text } from "@react-three/drei";
 import * as THREE from "three";
 import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement } from "react";
@@ -32,7 +32,7 @@ function slanted(x: number, y: number): THREE.Matrix4 {
  * drawn (LabelTyping2D), drawn over until then by what was written.
  */
 export default function Labels2D() {
-  const { layout, atoms, opts, growing } = useDrawnLayout();
+  const { layout, atoms, opts, growing, leaving: going } = useDrawnLayout();
   // (as faint as the bonds far out, read at each frame: components/drawnInk)
   const get = useThree((st) => st.get);
   const ink = useMemo(
@@ -121,7 +121,20 @@ export default function Labels2D() {
   // eslint-disable-next-line react-hooks/exhaustive-deps -- the same
   const leaving = useMemo(() => new Set(leavingKeys), [signature]);
   // (the letters of a structure coming into view held back till it is large: its letters are set a frame behind the drawing)
-  const strength = growing && growing.size ? (t: TextItem) => lettersAt(growing.get(atoms[(t.beside ? t.markOf : t.atom) ?? -1]?.id) ?? 1) : undefined;
+  // (the atoms that were leaving the page, while any is: a label of theirs let go once they are gone is gone with them, not shown again as it fades)
+  const lost = useRef(new Set<number>());
+  if (going?.size) for (const id of going) lost.current.add(id);
+  else if (!leavingKeys.length && lost.current.size) lost.current.clear();
+  const strength =
+    (growing && growing.size) || lost.current.size
+      ? (t: TextItem, key?: string) => {
+          // (a label let go - its atom gone from the drawing - of a structure that left: shown at no strength)
+          if (key != null && leaving.has(key) && lost.current.has(Number(key.split("-")[1]?.split("~")[0]))) return 0;
+          const id = atoms[(t.beside ? t.markOf : t.atom) ?? -1]?.id;
+          // (the letters of one on its way out go ahead of its bonds; those of one on its way in come behind them)
+          return (id != null && going?.has(id) ? lettersLeaving : lettersAt)(growing?.get(id!) ?? 1);
+        }
+      : undefined;
   return <Texts2D texts={texts} keyOf={(_, i) => keys[i]} leaving={leaving} arriving={arriving} opacity={ink} strength={strength} onDrawn={waited ? () => store.getState().labelShown() : undefined} />;
 }
 
@@ -154,7 +167,7 @@ type TextsProps = {
   /** The texts, by `keyOf`, faded in as they are drawn rather than seen at once: a label back as what was written over it goes (Labels2D). */
   arriving?: ReadonlySet<string>;
   /** How strong an item's letters are, 0 to 1, on top of the rest: those of a structure coming into view are not shown till it is large (utils/appear `lettersAt`). */
-  strength?: (t: TextItem) => number;
+  strength?: (t: TextItem, key: string) => number;
   /** How opaque all of them are, read at each frame: a label being written as it comes and goes (LabelTyping2D). */
   opacity?: { readonly current: number };
   /** The typeface they are set in, where it is not the labels': words on the page given one of their own (Captions2D). */
@@ -372,7 +385,7 @@ function BatchedTexts2D({ texts: items, renderOrder = 30, fade = true, onDrawn, 
     items.forEach((t, i) => {
       const key = keyOf ? keyOf(t, i) : `txt-${i}`;
       // (none yet of a structure still small: not made at all, since a glyph set off the page's thread at that size shows as a dot)
-      const held = strength ? strength(t) : 1;
+      const held = strength ? strength(t, key) : 1;
       if (held <= 0) return;
       keep.add(key);
       if (b.has(key, t)) return;

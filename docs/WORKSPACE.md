@@ -3083,6 +3083,27 @@ so not marked: a copy dragged (in hand), an atom or bond drawn, a structure
 grown on one there, Clean-up, and Undo and Redo, which keep their own
 motion.
 
+A whole structure in 2D taken off the page leaves the same way in reverse: it
+shrinks to its own middle over the same 220 ms, eased in (the time-reverse of
+the curve it grows by, `leaveLevel`), its bonds, letters, marks, wedges and
+the shade of its selection together. The document is changed at once - the
+structure is not in the model, not under the pointer, not selected, not in
+the saved file - and only a copy of it, kept in the store's `leaving`, is
+drawn on. The store keeps it where the document is mirrored into it
+(`connectStoreToDocument`, `leftNow`), so every way of taking one off does it
+with no call of its own: Delete and Backspace, the menu's Delete, a cut, a
+conversation's delete, an Undo of a put-down and a Redo of a delete. Each
+structure none of whose atoms is left is kept when the step put nothing on
+the page; a part of a structure taken (an atom, a bond), a structure made
+over, a file opened and a deletion of more than 400 atoms are not, and go at
+once. A structure still coming in leaves from how far it had come, and one
+put down in the same place meanwhile is not held up (the copy shares no id
+with it). The letters go out ahead of the bonds - none once the structure
+is under three quarters of its size, as the letters of one coming in show at
+half (`lettersLeaving`) - since a letter is set a frame behind the drawing
+and would stand out, large, beside what is left of it. Undo of a delete and
+Redo of a put-down, which bring a structure back, still do so at once.
+
 Fit takes in what is drawn round a selection as well as the structures - its turn handle, its port and its 3D button, each as large on the page at any zoom - so that they lie inside the view with a margin (components/selectionHandles).
 
 ## First steps

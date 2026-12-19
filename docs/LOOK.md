@@ -177,7 +177,10 @@ From `src/ui/theme/motion.ts` (`--ease-meno`, `--ease-meno-leave` in CSS):
   grows from its middle over `move` on an eased-out curve
   (`utils/appear`), as a molecule in 3D grows from its centre; every way
   of putting one down does the same (docs/WORKSPACE.md, *Putting things
-  down*).
+  down*). A whole structure taken off the page leaves the same way in
+  reverse: it shrinks to its own middle over `move`, eased in, bonds,
+  letters and the selection's shade together, the letters gone first
+  (`utils/appear` `leaveLevel`, `lettersLeaving`).
 - **Springs**: `SPRING_POP` for a button on the page coming into view: it
   swells a little past its size once and settles (the selection's 3D
   button); going, it shrinks eased, with no swell.

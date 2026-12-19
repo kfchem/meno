@@ -20,6 +20,8 @@ export type DrawnLayout = {
   laidAt: number;
   /** The size, as a share of its own, of each atom of a structure still coming into view (utils/appear): none where none is. */
   growing?: ReadonlyMap<number, number>;
+  /** The atoms of the structures leaving the page (utils/appear `shrunkOut`), whose sizes `growing` gives: their letters go out ahead, not in. */
+  leaving?: ReadonlySet<number>;
 };
 
 export const DrawnLayoutContext = createContext<DrawnLayout | null>(null);
