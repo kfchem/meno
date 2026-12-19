@@ -20,12 +20,85 @@ import { READ_AS_HAWORTH, READ_IN_PERSPECTIVE } from "../../../../lib/chem/perce
 import type { Bond, Model } from "../store/types";
 import { byStructure, type StructureValues } from "../utils/byStructure";
 import { greatest } from "../../../../lib/chem/lists";
-import { degrees, drawingOf, narrowEnd } from "../../../../lib/layout/drawingOf";
+import { degrees, drawingOf, narrowEnd, type DrawingAtom, type DrawingBond } from "../../../../lib/layout/drawingOf";
+import { structureCentre } from "../../../../lib/chem/perception/stereo/from2d";
 import * as ownMath from "../../../../lib/ownMath";
 
 // (the structure as a drawing, and what an atom is to a reader of elements: one way from a structure to the reader, the page's and a
 //  figure's - lib/layout/drawingOf)
 export { degrees, drawingOf, narrowEnd, readAs, undrawnHydrogens } from "../../../../lib/layout/drawingOf";
+
+/**
+ * Where a wedge or hashed wedge freshly given to bond `b` of `model` is narrow, by atom id (docs/EDITOR-2D.md, *Where a fresh wedge is
+ * narrow*; IUPAC 2006 ST-1: a wedge is narrow at its stereocentre), its ends asked of in turn (lib/chem/perception/stereo/from2d
+ * `structureCentre`):
+ * - at the end that is a stereocentre, where the other is not: a 4-tert-butylcyclohexanol's C4, never the tert-butyl's C;
+ * - else at the end that can be one, where the other cannot: tert-butyl-, isopropyl- and phenylcyclohexane's C1, never the tert-butyl's
+ *   C, the isopropyl's CH or the phenyl's carbon;
+ * - else - both ends or neither - at the end on the structure's side, never at a group's own centre: an atom of a ring, where the other
+ *   end is in none (tert-butylbenzene's ring carbon); else, the bond in no ring, the end with more atoms other than H on its side once
+ *   the bond is cut (a neopentyl's CH2, not its tert-butyl's C);
+ * - else, as a wedge given no narrow end is read, the end with more bonds, its first atom on a tie (`narrowEnd`).
+ * Asked of the structure `b` is in alone.
+ */
+export function freshNarrowEnd(
+  b: { a: number; b: number },
+  model: { atoms: readonly (Omit<DrawingAtom, "el"> & { el?: string })[]; bonds: readonly (Omit<DrawingBond, "order"> & { order?: number })[] },
+): number {
+  const byDegree = () => narrowEnd({ a: b.a, b: b.b }, degrees(model.bonds));
+  // (the structure `b` is in: its atoms reached over bonds of the structure - a hydrogen bond drawn joins none)
+  const near = new Map<number, number[]>();
+  for (const x of model.bonds) {
+    if (x.hydrogen || x.a === x.b) continue;
+    near.set(x.a, [...(near.get(x.a) ?? []), x.b]);
+    near.set(x.b, [...(near.get(x.b) ?? []), x.a]);
+  }
+  const piece = new Set([b.a]);
+  for (const todo = [b.a]; todo.length; )
+    for (const m of near.get(todo.pop()!) ?? []) {
+      if (piece.has(m)) continue;
+      piece.add(m);
+      todo.push(m);
+    }
+  if (b.a === b.b || !piece.has(b.b) || !model.atoms.some((a) => a.id === b.a)) return byDegree();
+  const d = drawingOf({
+    atoms: model.atoms.filter((a) => piece.has(a.id)).map((a) => ({ ...a, el: a.el ?? "C" })),
+    bonds: model.bonds.filter((x) => piece.has(x.a) && piece.has(x.b)).map((x) => ({ ...x, order: x.order ?? 1 })),
+  });
+  const [p, q] = [d.index.get(b.a)!, d.index.get(b.b)!];
+  const [atP, atQ] = [structureCentre(d.atoms, d.bonds, p), structureCentre(d.atoms, d.bonds, q)];
+  for (const k of ["is", "can"] as const) if (atP[k] !== atQ[k]) return atP[k] ? b.a : b.b;
+  // (the atoms reached from `from` but by its bond to `cut`)
+  const around: number[][] = d.atoms.map(() => []);
+  for (const x of d.bonds) {
+    if (x.hydrogen || x.a === x.b) continue;
+    around[x.a].push(x.b);
+    around[x.b].push(x.a);
+  }
+  const reached = (from: number, cut: number) => {
+    const seen = new Set([from]);
+    for (const todo = [from]; todo.length; ) {
+      const n = todo.pop()!;
+      for (const m of around[n]) {
+        if ((n === from && m === cut) || seen.has(m)) continue;
+        seen.add(m);
+        todo.push(m);
+      }
+    }
+    return seen;
+  };
+  const sideP = reached(p, q);
+  // (a ring's own bond: both its ends on the structure alike)
+  if (sideP.has(q)) return byDegree();
+  const sideQ = reached(q, p);
+  const inRing = (i: number) => around[i].some((n) => reached(n, i).has(i));
+  const [ringP, ringQ] = [inRing(p), inRing(q)];
+  if (ringP !== ringQ) return ringP ? b.a : b.b;
+  const heavy = (side: Set<number>) => [...side].filter((i) => d.atoms[i].el !== "H").length;
+  const [sizeP, sizeQ] = [heavy(sideP), heavy(sideQ)];
+  if (sizeP !== sizeQ) return sizeP > sizeQ ? b.a : b.b;
+  return byDegree();
+}
 
 /** Whether a bond is drawn narrow at one end: a wedge or hashed wedge, or a ring's bond in perspective toward the viewer. */
 export function isWedge(b: Pick<Bond, "stereo" | "display">): boolean {
