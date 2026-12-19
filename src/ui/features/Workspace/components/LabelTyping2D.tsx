@@ -223,7 +223,7 @@ function Typing({ session }: { session: Session }) {
   // what is drawn: the caret and what is selected as the letters drawn have them - those last given, until they are drawn
   const latest = useRef<WritingDrawn | null>(null);
   const drawnNow = useRef<WritingDrawn | null>(null);
-  const nowDrawn: WritingDrawn = { items: laid.items, places, shown, sel: ed.sel, c, halfW: laid.halfW, halfH: laid.halfH };
+  const nowDrawn: WritingDrawn = { items: laid.items, places, shown, sel: ed.sel, c, halfW: laid.halfW, halfH: laid.halfH, mid };
   latest.current = nowDrawn;
   if (drawnNow.current && sameTexts(drawnNow.current.items, nowDrawn.items)) drawnNow.current = nowDrawn;
   // (whether its letters have been drawn: what grows out of the atom grows from then, not while they are being set)
@@ -371,7 +371,8 @@ function Typing({ session }: { session: Session }) {
       <group ref={group} position={[at.x, at.y, 0]}>
         <group ref={scaled}>
           <group position={[-at.x, -at.y, 0]}>
-            <group position={[mid.x, mid.y, 0.07]}>
+            {/* (where the letters drawn lie, not where the ones being set will: the first letter on the atom moves with what is typed, and the letters a frame behind must not move with it) */}
+            <group position={[(d?.mid ?? mid).x, (d?.mid ?? mid).y, 0.07]}>
               <WholeTexts2D texts={laid.items} onDrawn={onDrawn} renderOrder={TEXT_ORDER} opacity={opacity} />
             </group>
             {marks}

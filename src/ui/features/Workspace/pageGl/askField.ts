@@ -8,7 +8,7 @@
  * set's name is (pageGl/PageField, pageGl/field): this is how it is laid
  * out - each line with the places of the words it holds - and how it looks.
  */
-import { COLORS } from "../../../theme/colors";
+import { CARET, COLORS } from "../../../theme/colors";
 import { CARD } from "./conversationCard";
 import type { Region } from "./hits";
 import type { Shape } from "./shapes";
@@ -283,7 +283,7 @@ export function askParts(f: AskOf): AskDrawn {
       const c = caretOf(f.value, lines, f.end);
       if (c.line >= first && c.line < first + ASK.most) {
         const p = textAt(c.line, c.x);
-        shapes.push({ kind: "box", key: `${f.key}:ask:caret`, x0: p.x - P(0.5), x1: p.x + P(0.5), y1: p.y - P(2), y0: p.y - P(ASK.line - 2), radiusPx: 0, fill: COLORS.ink, opacity: o * f.caret, z: z + 3 });
+        shapes.push({ kind: "box", key: `${f.key}:ask:caret`, x0: p.x - P(CARET.widthPx / 2), x1: p.x + P(CARET.widthPx / 2), y1: p.y - P(2), y0: p.y - P(ASK.line - 2), radiusPx: 0, fill: CARET.color, opacity: o * f.caret, z: z + 3 });
       }
     }
   }

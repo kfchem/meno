@@ -12,7 +12,7 @@ import { flushSync, useFrame, useThree } from "@react-three/fiber";
 import type { CaptionPlaces } from "../../../../lib/chem/captions";
 import type { TextItem } from "../../../../lib/chem/layout2d";
 import { selFrom, selTo, type Sel } from "../../../../lib/text/editing";
-import { COLORS } from "../../../theme/colors";
+import { CARET, COLORS } from "../../../theme/colors";
 import type { Composing } from "../../TextEditor/editor";
 import type { TypingField } from "../../TextEditor/typingField";
 import { fieldTarget, useTextMenu, wordsTarget, type TextTypeface } from "../../TextEditor/textMenu";
@@ -24,15 +24,14 @@ type Pt = { x: number; y: number };
 
 /** What is selected, lit as in the column. */
 const SELECTED = 0.3;
-/** The caret: how wide on the page, in page pixels, and how long it shows and hides - steadily, a moment after a key. */
-const CARET_PX = 1.5;
+/** How long the caret shows and hides - steadily, a moment after a key. */
 export const BLINK_MS = 530;
 /** Two presses this near in time and place are two clicks: in ms, and in pixels. */
 const CLICKS_MS = 500;
 const CLICKS_PX = 4;
 
 /** What is drawn of words being written: their letters - about their middle - where each place lies, what is selected and composed, and how far they reach. */
-export type WritingDrawn = { items: readonly TextItem[]; places: CaptionPlaces; shown: CaptionPlaces; sel: Sel; c: Composing | null; halfW: number; halfH: number };
+export type WritingDrawn = { items: readonly TextItem[]; places: CaptionPlaces; shown: CaptionPlaces; sel: Sel; c: Composing | null; halfW: number; halfH: number; mid?: Pt };
 
 let measurer: CanvasRenderingContext2D | null = null;
 /** How wide a text is set in a CSS font, in the screen's pixels. */
@@ -93,7 +92,7 @@ export function writingMarks(d: WritingDrawn, o: { fs: number; lineH: number; in
   if (!dc || dc.sel[0] === dc.sel[1]) {
     const p = dc ? d.shown.at[dc.from + dc.sel[1]] : d.places.at[d.sel.head];
     const l = (dc ? d.shown : d.places).lines[p.line];
-    box("caret", p.x - (CARET_PX * px) / 2, p.x + (CARET_PX * px) / 2, l.y - fs * 0.05, fs * 1.15, ink, 1, text + 2, caretRef);
+    box("caret", p.x - (CARET.widthPx * px) / 2, p.x + (CARET.widthPx * px) / 2, l.y - fs * 0.05, fs * 1.15, CARET.color, 1, text + 2, caretRef);
   }
   return out;
 }

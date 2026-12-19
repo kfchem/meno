@@ -12,7 +12,7 @@
 import * as THREE from "three";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { flushSync, useFrame, useThree } from "@react-three/fiber";
-import { COLORS } from "../../../theme/colors";
+import { CARET, COLORS } from "../../../theme/colors";
 import { TAU, follow } from "../../../theme/motion";
 import { selFrom, selTo } from "../../../../lib/text/editing";
 import { lineComposing } from "../../../../lib/text/field";
@@ -34,8 +34,7 @@ const SELECTED = 0.3;
 const SELECTED_AWAY = 0.15;
 /** How wide what is missing is marked, in px: a letter's width, about. */
 const WRONG_LEAST_PX = 8;
-/** The caret: how wide, and how long it shows and hides - steadily, a moment after a key. */
-const CARET_PX = 2;
+/** How long the caret shows and hides - steadily, a moment after a key. */
 const BLINK_MS = 530;
 
 /** `hidden`, its sheet only: its lines are on their way into the column, or back to the page (TextFlight). */
@@ -173,8 +172,8 @@ export default function ColumnText({ text, hidden = false }: { text: WorkspaceTe
     const start = ed.lines.start(caretLine);
     const x = comp ? left + xAt(ed.lines.line(caretLine).slice(0, comp.from - start) + comp.text, comp.from - start + comp.sel[0]) : ed.xOf(ed.sel.head);
     out.push(
-      <mesh key="caret" ref={caretRef} geometry={plane} position={at(x - CARET_PX / 2, ed.topOf(caretLine) + 1, CARET_PX, LINE_PX - 2)} scale={[CARET_PX, LINE_PX - 2, 1]} renderOrder={3}>
-        <meshBasicMaterial color={INK} depthTest={false} depthWrite={false} toneMapped={false} />
+      <mesh key="caret" ref={caretRef} geometry={plane} position={at(x - CARET.widthPx / 2, ed.topOf(caretLine) + 1, CARET.widthPx, LINE_PX - 2)} scale={[CARET.widthPx, LINE_PX - 2, 1]} renderOrder={3}>
+        <meshBasicMaterial color={CARET.color} depthTest={false} depthWrite={false} toneMapped={false} />
       </mesh>,
     );
   }
