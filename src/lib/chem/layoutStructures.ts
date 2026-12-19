@@ -71,7 +71,7 @@ export function layoutByStructure(
       const base = it.base ?? { atoms: it.atoms, layout: it.layout };
       const now = part.atoms.map((i) => atoms[i]);
       const layout = carriedLayout(base.layout, base.atoms, now, motion);
-      it = { atoms: now, bonds: it.bonds, at: part.atoms, layout, texts: placed(layout.texts, part.atoms), base };
+      it = { atoms: now, bonds: it.bonds, at: part.atoms, layout, texts: placed(layout.texts, part.atoms), marks: placedMarks(layout, part.atoms), base };
     } else if (!it || !sameAs(it, part, atoms, bonds)) {
       part.atoms.forEach((i, k) => (local[i] = k));
       const layout = layoutMolecule(
@@ -81,18 +81,18 @@ export function layoutByStructure(
         zoom,
         moving,
       );
-      it = { atoms: part.atoms.map((i) => atoms[i]), bonds: part.bonds.map((k) => bonds[k]), at: part.atoms, layout, texts: placed(layout.texts, part.atoms), ...(moving ? { held: true as const } : {}) };
+      it = { atoms: part.atoms.map((i) => atoms[i]), bonds: part.bonds.map((k) => bonds[k]), at: part.atoms, layout, texts: placed(layout.texts, part.atoms), marks: placedMarks(layout, part.atoms), ...(moving ? { held: true as const } : {}) };
     } else if (!sameNumbers(it.at, part.atoms)) {
       // (the same structure, its atoms at other places in the drawing: its labels say which by place)
-      it = { ...it, at: part.atoms, texts: placed(it.layout.texts, part.atoms) };
+      it = { ...it, at: part.atoms, texts: placed(it.layout.texts, part.atoms), marks: placedMarks(it.layout, part.atoms) };
     }
     laid.set(key, it);
     const l = it.layout;
-    for (const x of l.lines) lines.push(x);
-    for (const x of l.polys) polys.push(x);
+    for (const x of it.marks.lines) lines.push(x);
+    for (const x of it.marks.polys) polys.push(x);
     for (const x of it.texts) texts.push(x);
     for (const x of l.circles) circles.push(x);
-    for (const x of l.fills) fills.push(x);
+    for (const x of it.marks.fills) fills.push(x);
     for (const x of l.under ?? []) under.push(x);
     for (const x of l.crowded ?? []) crowded.push(x);
     part.bonds.forEach((k, j) => (reach[k] = l.reach[j]));
@@ -169,6 +169,8 @@ type Laid = {
   at: number[];
   layout: Layout;
   texts: TextItem[];
+  /** Its layout's lines, shapes and filled circles with the atoms their labels' marks are of by their places in the drawing (`placedMarks`). */
+  marks: Pick<Layout, "lines" | "polys" | "fills">;
   /** Carried while a gesture lasts: the structure as it was last laid out, and that layout (`carriedLayout`). */
   base?: { atoms: Atom[]; layout: Layout };
   /** Laid out while a gesture lasted, what it reads of configuration held as last read (layout2d `layoutMolecule`'s `held`): laid out again once it ends. */
@@ -286,6 +288,15 @@ function sameNumbers(a: readonly number[], b: readonly number[]): boolean {
   if (a.length !== b.length) return false;
   for (let k = 0; k < a.length; k++) if (a[k] !== b[k]) return false;
   return true;
+}
+
+/**
+ * A structure's lines, shapes and filled circles with the atoms its labels' marks are of (layout2d `labelMarks`, `label`) by their
+ * places in the drawing: each list as it is where it has none, so that what is kept stays the same object.
+ */
+function placedMarks(layout: Layout, at: readonly number[]): Pick<Layout, "lines" | "polys" | "fills"> {
+  const on = <T extends { label?: number }>(items: T[]): T[] => (items.some((x) => x.label != null) ? items.map((x) => (x.label == null ? x : { ...x, label: at[x.label] })) : items);
+  return { lines: on(layout.lines), polys: on(layout.polys), fills: on(layout.fills) };
 }
 
 /** A structure's texts with the atoms they belong to by their places in the drawing. */

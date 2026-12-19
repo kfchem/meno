@@ -5,6 +5,7 @@ import type { Poly } from "../../../../lib/chem/layout2d";
 import { polyTriangles } from "./polyTriangles";
 import { useDrawnLayout } from "./drawnLayoutContext";
 import { drawnInk, inkOnce } from "./drawnInk";
+import { lettersOf } from "../utils/appear";
 
 /**
  * The drawing's filled shapes, from the shared layout: wedges, bold bonds,
@@ -19,7 +20,7 @@ import { drawnInk, inkOnce } from "./drawnInk";
  * layers, before every see-through one, it would have them on top.
  */
 export default function Wedges2D() {
-  const { layout, opts } = useDrawnLayout();
+  const { layout, opts, atoms, growing, leaving } = useDrawnLayout();
   // (each shape's triangles, kept while the layout keeps the shape: a
   // structure not laid out again - lib/chem/layoutStructures - is not cut
   // into triangles again either)
@@ -44,8 +45,9 @@ export default function Wedges2D() {
       n += t.length;
     }
     const positions = new Float32Array(n);
-    // (each shape in its own colour, where it has one)
-    const colors = new Float32Array(n);
+    // (each shape in its own colour, where it has one - and as strong as its atom's letters, a charge's circle: held back as its
+    //  structure comes in, gone ahead as it goes, utils/appear)
+    const colors = new Float32Array((n / 3) * 4);
     const base = new THREE.Color(opts.bondColor ?? "black");
     const c = new THREE.Color();
     let k = 0;
@@ -54,19 +56,21 @@ export default function Wedges2D() {
       if (p.points.length < 3) continue;
       const t = shapes[s++];
       const col = p.color ? c.set(p.color) : base;
+      const strength = p.label == null ? 1 : lettersOf(atoms[p.label]?.id ?? NaN, growing, leaving);
       positions.set(t, k);
-      for (let j = k; j < k + t.length; j += 3) {
+      for (let j = (k / 3) * 4; j < ((k + t.length) / 3) * 4; j += 4) {
         colors[j] = col.r;
         colors[j + 1] = col.g;
         colors[j + 2] = col.b;
+        colors[j + 3] = strength;
       }
       k += t.length;
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.BufferAttribute(positions, 3));
-    g.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+    g.setAttribute("color", new THREE.BufferAttribute(colors, 4));
     return g;
-  }, [layout, opts.bondColor]);
+  }, [layout, opts.bondColor, atoms, growing, leaving]);
   useEffect(() => () => geometry.dispose(), [geometry]);
 
   // (as faint as the bonds, and painted once with them: components/drawnInk)

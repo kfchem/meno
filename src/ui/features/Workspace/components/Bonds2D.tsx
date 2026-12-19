@@ -3,13 +3,14 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { useDrawnLayout } from "./drawnLayoutContext";
-import { colorInstances, whiteInstances, widenedMaterial } from "./instances";
+import { colorInstances, strengthInstances, wholeInstances, whiteInstances, widenedMaterial } from "./instances";
+import { lettersOf } from "../utils/appear";
 import { lineWidening } from "../utils/largeZoom";
 import { drawnInk, inkOnce } from "./drawnInk";
 
 /** The drawing's lines, from the shared layout: bonds, hashes, waves. */
 export function Bonds2D() {
-  const { layout, opts } = useDrawnLayout();
+  const { layout, opts, atoms, growing, leaving } = useDrawnLayout();
   const invalidate = useThree((s) => s.invalidate);
   // (as wide as a layout at the view's zoom would have them, laid out at another: utils/largeZoom;
   // none thinner than a device pixel, and the drawing's ink as much fainter, painted once: components/drawnInk)
@@ -37,6 +38,9 @@ export function Bonds2D() {
     Math.max(layout.lines.length * 2, 64),
   );
   const white = useMemo(() => whiteInstances(countCap), [countCap]);
+  const whole = useMemo(() => wholeInstances(countCap), [countCap]);
+  // (whether any line is weaker than whole: a charge's sign of a structure on its way in or out)
+  const weak = useRef(false);
 
   // (placed in the same commit as the layout they come from, as the joins and the wedges are: placed after it, a frame drawn
   // between would show this layout's joins on the last one's lines - stray dots, where a structure grows or goes)
@@ -75,11 +79,13 @@ export function Bonds2D() {
     m.instanceMatrix.needsUpdate = true;
     // (each in its own colour, where it has one)
     colorInstances(m, segs.map((s) => s.color), opts.bondColor ?? "black");
+    // (a charge's sign as strong as its atom's letters - held back as its structure comes in, gone ahead as it goes: utils/appear)
+    if (growing?.size || weak.current) weak.current = strengthInstances(m, segs, (s) => (s.label == null ? 1 : lettersOf(atoms[s.label]?.id ?? NaN, growing, leaving)));
     // (drawn again with them: a large drawing's frame may have been drawn
     // before this ran - a stack of a thousand records laid out as a grid -
     // and nothing else would draw it again until the view moved)
     invalidate();
-  }, [layout, countCap, tmpM, tmpQ, opts.bondColor, invalidate]);
+  }, [layout, countCap, tmpM, tmpQ, opts.bondColor, invalidate, atoms, growing, leaving]);
 
   return (
     <instancedMesh
@@ -88,7 +94,10 @@ export function Bonds2D() {
       args={[undefined as any, undefined as any, countCap]}
       frustumCulled={false}
     >
-      <planeGeometry args={[1, 1]} />
+      <planeGeometry args={[1, 1]}>
+        {/* (each whole until its strength is set: utils `wholeInstances`) */}
+        <instancedBufferAttribute attach="attributes-instanceStrength" args={[whole, 1]} />
+      </planeGeometry>
       <primitive object={drawn.material} attach="material" dispose={null} />
       {/* (its colours there from the start: utils `whiteInstances`) */}
       <instancedBufferAttribute attach="instanceColor" args={[white, 3]} />

@@ -53,6 +53,34 @@ export function colorInstances(mesh: InstancedMesh, colors: readonly (string | u
 export const whiteInstances = (n: number): Float32Array => new Float32Array(3 * n).fill(1);
 
 /**
+ * Whole, each of `n` instances: an instanced mesh's own strengths from the start (`instanceStrength`, read by `widenedMaterial`,
+ * `<instancedBufferAttribute attach="attributes-instanceStrength" …/>` on its geometry) - each as strong as its material makes it.
+ */
+export const wholeInstances = (n: number): Float32Array => new Float32Array(n).fill(1);
+
+/**
+ * Each of `items`' instances as strong as `of` gives it, 0 to 1 - a mark of a label's as strong as its letters (utils/appear
+ * `lettersOf`) - written where it changed. Whether any is left weaker than whole.
+ */
+export function strengthInstances<T>(mesh: InstancedMesh, items: readonly T[], of: (item: T) => number): boolean {
+  const strength = mesh.geometry.getAttribute("instanceStrength") as THREE.BufferAttribute | undefined;
+  if (!strength) return false;
+  const a = strength.array as Float32Array;
+  let changed = false;
+  let weak = false;
+  for (let i = 0; i < items.length && i < a.length; i++) {
+    const v = of(items[i]);
+    if (v < 1) weak = true;
+    if (a[i] !== v) {
+      a[i] = v;
+      changed = true;
+    }
+  }
+  if (changed) strength.needsUpdate = true;
+  return weak;
+}
+
+/**
  * A plain material for instances drawn across a line - a bond's plane, `y`
  * - or round, a cap's disc, `xy`, whose width is made wider or narrower
  * than laid out on the graphics card: `width.value` times, for nothing on
@@ -61,7 +89,8 @@ export const whiteInstances = (n: number): Float32Array => new Float32Array(3 * 
  * layout at the view's would have them so (utils/largeZoom `lineWidening`).
  * And none drawn thinner than `device.value` world units, a device pixel
  * (0: no least): a thinner line is drawn that wide, made fainter by its
- * material (components/drawnInk).
+ * material (components/drawnInk). Each instance as strong as its own
+ * `instanceStrength`, which its mesh's geometry must have (`wholeInstances`).
  */
 export function widenedMaterial(
   across: "y" | "xy",
@@ -76,17 +105,26 @@ export function widenedMaterial(
     shader.uniforms.uWidth = width;
     shader.uniforms.uDevice = device;
     shader.vertexShader = shader.vertexShader
-      .replace("#include <common>", "#include <common>\nuniform float uWidth;\nuniform float uDevice;")
+      .replace(
+        "#include <common>",
+        "#include <common>\nuniform float uWidth;\nuniform float uDevice;\n#ifdef USE_INSTANCING\n  attribute float instanceStrength;\n#endif\nvarying float vStrength;",
+      )
       .replace(
         "#include <begin_vertex>",
         `#include <begin_vertex>
   float widen = uWidth;
+  vStrength = 1.0;
   #ifdef USE_INSTANCING
     float own = ${across1} * length(instanceMatrix[1].xyz);
     if (own > 0.0) widen = max(widen, uDevice / own);
+    vStrength = instanceStrength;
   #endif
   transformed.${across} *= widen;`,
       );
+    // (each instance as strong as its own strength: `strengthInstances`)
+    shader.fragmentShader = shader.fragmentShader
+      .replace("#include <common>", "#include <common>\nvarying float vStrength;")
+      .replace("#include <color_fragment>", "#include <color_fragment>\n  diffuseColor.a *= vStrength;");
   });
   return { material, width, device };
 }

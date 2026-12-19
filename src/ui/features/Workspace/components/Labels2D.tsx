@@ -1,4 +1,4 @@
-import { lettersAt, lettersLeaving } from "../utils/appear";
+import { lettersOf } from "../utils/appear";
 import { Text } from "@react-three/drei";
 import * as THREE from "three";
 import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement } from "react";
@@ -132,7 +132,7 @@ export default function Labels2D() {
           if (key != null && leaving.has(key) && lost.current.has(Number(key.split("-")[1]?.split("~")[0]))) return 0;
           const id = atoms[(t.beside ? t.markOf : t.atom) ?? -1]?.id;
           // (the letters of one on its way out go ahead of its bonds; those of one on its way in come behind them)
-          return (id != null && going?.has(id) ? lettersLeaving : lettersAt)(growing?.get(id!) ?? 1);
+          return id != null ? lettersOf(id, growing, going) : 1;
         }
       : undefined;
   return <Texts2D texts={texts} keyOf={(_, i) => keys[i]} leaving={leaving} arriving={arriving} opacity={ink} strength={strength} onDrawn={waited ? () => store.getState().labelShown() : undefined} />;

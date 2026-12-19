@@ -150,4 +150,18 @@ describe("the drawing's lines widened on the graphics card", () => {
       expect(shader.vertexShader).toContain(`transformed.${across} *= widen;`);
     }
   });
+
+  it("draws each instance as strong as its own strength (`instanceStrength`): a label's mark as strong as its letters", () => {
+    for (const across of ["y", "xy"] as const) {
+      const { material } = widenedMaterial(across, {});
+      const shader = { vertexShader: THREE.ShaderLib.basic.vertexShader, fragmentShader: THREE.ShaderLib.basic.fragmentShader, uniforms: {} } as unknown as THREE.WebGLProgramParametersWithUniforms;
+      material.onBeforeCompile(shader, undefined as unknown as THREE.WebGLRenderer);
+      expect(shader.vertexShader).toContain("attribute float instanceStrength;");
+      expect(shader.vertexShader).toContain("vStrength = instanceStrength;");
+      // (on top of the colour it has, after it is read)
+      const f = shader.fragmentShader;
+      expect(f).toContain("varying float vStrength;");
+      expect(f.indexOf("diffuseColor.a *= vStrength;")).toBeGreaterThan(f.indexOf("#include <color_fragment>"));
+    }
+  });
 });

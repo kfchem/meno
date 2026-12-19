@@ -187,6 +187,17 @@ export function lettersLeaving(k: number): number {
   return Math.min(1, Math.max(0, (k - LETTERS_TO) / (1 - LETTERS_TO)));
 }
 
+/**
+ * How strong the letters of the atom `id` are, 0 to 1 - and with them every mark of its label, a charge in its circle, a radical's
+ * dots (lib/chem/layout2d `labelMarks`): held back while its structure comes into view (`lettersAt`), gone ahead of its bonds as
+ * it leaves (`lettersLeaving`, `leaving` the atoms of the structures leaving), whole where it is at its size. `growing`: the size of
+ * each atom of a structure on its way in or out, as DrawnLayout gives it.
+ */
+export function lettersOf(id: number, growing?: ReadonlyMap<number, number>, leaving?: ReadonlySet<number>): number {
+  const k = growing?.get(id);
+  return k == null ? 1 : (leaving?.has(id) ? lettersLeaving : lettersAt)(k);
+}
+
 /** The structures (the atoms its bonds join) of a drawing, as lists of atom ids. */
 function structuresOf(atoms: readonly { id: number }[], bonds: readonly { a: number; b: number }[]): number[][] {
   const next = new Map<number, number[]>();

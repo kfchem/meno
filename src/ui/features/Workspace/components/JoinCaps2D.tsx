@@ -2,7 +2,8 @@ import * as THREE from "three";
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { useDrawnLayout } from "./drawnLayoutContext";
-import { colorInstances, whiteInstances, widenedMaterial } from "./instances";
+import { colorInstances, strengthInstances, wholeInstances, whiteInstances, widenedMaterial } from "./instances";
+import { lettersOf } from "../utils/appear";
 import { lineWidening } from "../utils/largeZoom";
 import { drawnInk, inkOnce } from "./drawnInk";
 
@@ -17,7 +18,7 @@ import { drawnInk, inkOnce } from "./drawnInk";
  * every frame of it slow to draw.
  */
 export default function JoinCaps2D() {
-  const { layout, opts } = useDrawnLayout();
+  const { layout, opts, atoms, growing, leaving } = useDrawnLayout();
   const inst = useRef<THREE.InstancedMesh>(null!);
   // (as wide as the lines they cap: utils/largeZoom)
   const drawn = useMemo(
@@ -42,6 +43,9 @@ export default function JoinCaps2D() {
   while (room.current < layout.fills.length) room.current *= 2;
   const countCap = room.current;
   const white = useMemo(() => whiteInstances(countCap), [countCap]);
+  const whole = useMemo(() => wholeInstances(countCap), [countCap]);
+  // (whether any is weaker than whole: a radical's dot of a structure on its way in or out)
+  const weak = useRef(false);
   const placed = useRef<{ mesh: THREE.InstancedMesh | null; caps: unknown[] }>({ mesh: null, caps: [] });
 
   useLayoutEffect(() => {
@@ -62,7 +66,9 @@ export default function JoinCaps2D() {
     m.instanceMatrix.needsUpdate = true;
     // (each in its own colour, where it has one)
     colorInstances(m, fills.map((c) => c.color), opts.bondColor ?? "black");
-  }, [layout, countCap, tmpM, opts.bondColor]);
+    // (a radical's dot as strong as its atom's letters - held back as its structure comes in, gone ahead as it goes: utils/appear)
+    if (growing?.size || weak.current) weak.current = strengthInstances(m, fills, (c) => (c.label == null ? 1 : lettersOf(atoms[c.label]?.id ?? NaN, growing, leaving)));
+  }, [layout, countCap, tmpM, opts.bondColor, atoms, growing, leaving]);
 
   return (
     <instancedMesh
@@ -73,7 +79,10 @@ export default function JoinCaps2D() {
       frustumCulled={false}
       renderOrder={9}
     >
-      <circleGeometry args={[1, 24]} />
+      <circleGeometry args={[1, 24]}>
+        {/* (each whole until its strength is set: utils `wholeInstances`) */}
+        <instancedBufferAttribute attach="attributes-instanceStrength" args={[whole, 1]} />
+      </circleGeometry>
       <primitive object={drawn.material} attach="material" dispose={null} />
       {/* (its colours there from the start: utils `whiteInstances`) */}
       <instancedBufferAttribute attach="instanceColor" args={[white, 3]} />

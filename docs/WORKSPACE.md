@@ -3125,8 +3125,12 @@ growing structure showed as stray dots round the lines of the step before,
 and its shade at its whole size round a structure a twentieth of it. The
 shade of one that has left goes in the commit that takes its last step off
 the drawing, not a frame after its lines. Its letters are held back until it
-is half its size (`lettersAt`). Its charges and radical dots are part of its
-drawing and grow with it; the marks over it - a valence problem's box or
+is half its size (`lettersAt`), and on its way out are gone by three quarters
+of it (`lettersLeaving`). The marks of a label - a charge's sign and circle,
+a radical's dots - belong to their atom's letters, a carbon drawn without a
+letter as well, and are as strong as they are at every frame (`lettersOf`;
+each mark says its atom, lib/chem/layout2d `labelMarks`), so that no frame
+shows a + or a - with no letters beside it; the marks over it - a valence problem's box or
 ring, what it shows only by luck, R and S, E and Z - are set at the page's
 size, not its own, so they are held back while it grows and fade in once it
 is at its size (`components/marksHeld`). A structure
