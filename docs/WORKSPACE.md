@@ -2178,10 +2178,16 @@ space-filling side by side is better science than either alone.
   gives them its own (components/instances `whiteInstances`) - a shader is
   made for whether an instanced mesh has colours of its own, and they came
   only with the first drawing - and what comes only with a drawing, a
-  label and a plain disc, is made unseen and far off the page once the page
-  is idle: the label set as the page's labels are, in its typeface, and
-  compiled once its letters are set, again as the typeface changes. Its
-  typeface is read then too, before any label asks for it.
+  label and a plain disc, is made unseen and far off the page. The label
+  is set as soon as the page has drawn its first frame, in the page's
+  typeface and as its labels are, with every letter a label is written in -
+  each letter of the element symbols, the digits, the charges' signs and a
+  group's brackets (`WARM_LETTERS`): the text library reads the typeface
+  and makes each letter's shape once, off the page's thread, and draws it
+  at every size from that one shape, so the first structure put down after
+  a start finds its letters made and is drawn with them from its first
+  frame, as every later one is. The label and the disc are compiled once
+  the page is idle and the letters are set, again as the typeface changes.
 - **Pictures as the canvas.** A copied or exported picture of a molecule
   in 3D draws its style's colours, lines and depth fade as the canvas
   does - its lines in proportion to the molecule at any size, being in
@@ -3149,8 +3155,14 @@ whole structure is held for them: the labels say which atoms' letters are
 asked for and not drawn yet (`LettersWaiting`), and a structure put down
 with any of them is drawn at no strength, its clock not started, until the
 first frame that draws them - that frame shows it at its first size
-(`appearedOnClock`'s `held`); one whose letters have not come in 400 ms
-(`HELD_MOST_MS`, a typeface not read) comes in without them. The marks over it - a valence problem's box or
+(`appearedOnClock`'s `held`). It is never shown without them: they
+always come - in its typeface, or in the default one where that cannot be
+read - and it waits for them however long the first are in coming at a
+start. Only a text library that has stopped answering leaves one waiting
+three seconds (`HELD_MOST_MS`, a last resort), and then it comes in without
+them rather than not at all. One whose way in is done is not held again:
+its letters set anew - the view zoomed, the typeface changed - are drawn as
+they come, the structure kept in view. The marks over it - a valence problem's box or
 ring, what it shows only by luck, R and S, E and Z - are set at the page's
 size, not its own, so they are held back while it grows and fade in once it
 is at its size (`components/marksHeld`). A structure
