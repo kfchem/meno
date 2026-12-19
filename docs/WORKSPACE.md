@@ -3125,7 +3125,11 @@ growing structure showed as stray dots round the lines of the step before,
 and its shade at its whole size round a structure a twentieth of it. The
 shade of one that has left goes in the commit that takes its last step off
 the drawing, not a frame after its lines. Its letters are held back until it
-is half its size (`lettersAt`). A structure
+is half its size (`lettersAt`). Its charges and radical dots are part of its
+drawing and grow with it; the marks over it - a valence problem's box or
+ring, what it shows only by luck, R and S, E and Z - are set at the page's
+size, not its own, so they are held back while it grows and fade in once it
+is at its size (`components/marksHeld`). A structure
 marked more than 220 ms before the drawing first sees it - the canvas made
 again - is in view already.
 

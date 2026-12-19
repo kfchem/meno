@@ -27,6 +27,7 @@ import { useDrawnLayout, useDrawnZoom } from "./drawnLayoutContext";
 import { usePresence } from "../../../theme/presence";
 import { MarkHold } from "./MarkHold2D";
 import MarkBoxes2D from "./MarkBoxes2D";
+import { marksDrawn } from "./marksHeld";
 import { Texts2D } from "./Labels2D";
 import PageTip from "./PageTip";
 
@@ -68,7 +69,7 @@ export default function ChemMarks2D({
   /** What Meno was unsure of as it read parts from a figure, still as read: each with what it says (utils/figures `readMarks`). */
   read?: { atoms: Map<number, string>; bonds: Map<number, string> };
 }) {
-  const { atoms, layout, opts } = useDrawnLayout();
+  const { atoms, layout, opts, growing } = useDrawnLayout();
   const model = useEditor((s) => s.model);
   const hoveredAtom = useEditor((s) => s.hovered.atomId);
   const hoveredBond = useEditor((s) => s.hovered.bondId);
@@ -271,7 +272,13 @@ export default function ChemMarks2D({
   }
   // (each comes into view and goes out of it, rather than appearing and
   // vanishing as the marks are worked out again after an edit)
-  const valenceShown = usePresence(boxesOf, (m) => m.key);
+  // (none of a structure on its way into view, while it grows: they are set at the page's size, not its own - they come in once
+  //  it is at its size: components/marksHeld)
+  const ends = (bond: number) => {
+    const b = model.bonds.find((x) => x.id === bond);
+    return b && [b.a, b.b];
+  };
+  const valenceShown = usePresence(marksDrawn(boxesOf, growing, ends), (m) => m.key);
   // (each glides to a new place rather than jump - one dragged by hand excepted, which follows the pointer - and a change of letters
   //  is one fading out as the other fades in, keyed by its letters too: utils/markGlide, the maintainer's report of 0.1.27)
   const held = useEditor((s) => s.panHold.active);
@@ -287,7 +294,7 @@ export default function ChemMarks2D({
   useEffect(() => {
     if (glided.moving) invalidate();
   }, [glided, invalidate]);
-  const stereoShown = usePresence(marks ? glided.marks : [], (m) => `${m.key}:${m.text}`);
+  const stereoShown = usePresence(marks ? marksDrawn(glided.marks, growing, ends) : [], (m) => `${m.key}:${m.text}`);
 
   // R, S, E and Z as texts on the page, each its middle where it is placed,
   // as large as the drawing's labels times MARK_SCALE: set as a label is, in
