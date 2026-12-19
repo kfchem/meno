@@ -180,8 +180,9 @@ From `src/ui/theme/motion.ts` (`--ease-meno`, `--ease-meno-leave` in CSS):
   of putting one down does the same (docs/WORKSPACE.md, *Putting things
   down*). A whole structure taken off the page leaves the same way in
   reverse: it shrinks to its own middle over `move`, eased in, bonds,
-  letters and the selection's shade together, the letters gone first
-  (`utils/appear` `leaveLevel`, `lettersLeaving`). Both are counted by the
+  letters and the selection's shade together, at one size and one strength
+  (`utils/appear` `leaveLevel`, `strengthAt`: the square root of its size,
+  coming in and going out alike). Both are counted by the
   frames drawn of them, from the first: that frame shows it where it
   starts, each frame after a step on, and every layer of it at one size.
 - **Springs**: `SPRING_POP` for a button on the page coming into view: it

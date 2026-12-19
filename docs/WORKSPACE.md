@@ -3098,10 +3098,7 @@ the page; a part of a structure taken (an atom, a bond), a structure made
 over, a file opened and a deletion of more than 400 atoms are not, and go at
 once. A structure still coming in leaves from how far it had come, and one
 put down in the same place meanwhile is not held up (the copy shares no id
-with it). The letters go out ahead of the bonds - none once the structure
-is under three quarters of its size, as the letters of one coming in show at
-half (`lettersLeaving`) - since a letter is set a frame behind the drawing
-and would stand out, large, beside what is left of it. Undo of a delete and
+with it). Undo of a delete and
 Redo of a put-down, which bring a structure back, grow it in as a put-down
 does: the store marks each wholly new structure of a step that took nothing
 off the page, for an undo or a redo only (`returnedNow`, in the same place as
@@ -3124,17 +3121,36 @@ layer at one size and another at the last: written after it, the joins of a
 growing structure showed as stray dots round the lines of the step before,
 and its shade at its whole size round a structure a twentieth of it. The
 shade of one that has left goes in the commit that takes its last step off
-the drawing, not a frame after its lines. Its letters are held back until it
-is half its size (`lettersAt`), and on its way out are gone by three quarters
-of it (`lettersLeaving`). The marks of a label - a charge's sign and circle,
-a radical's dots - belong to their atom's letters, a carbon drawn without a
-letter as well, and are as strong as they are at every frame (`lettersOf`;
-each mark says its atom, lib/chem/layout2d `labelMarks`). The letters are
-set off the page's thread and drawn a frame or more after they are asked
-for, so the marks of a structure coming in wait for them too: the labels say
-which atoms' letters are asked for and not drawn yet (`LettersWaiting`), and
-the marks are set again the moment they are, so that no frame shows a + or
-a - with no letters beside it; the marks over it - a valence problem's box or
+the drawing, not a frame after its lines.
+
+In every frame of the way in and out, everything of a structure has one size
+and one strength: its bonds, wedges, hashes and the caps where they meet, its
+letters and the marks of its labels (a charge's sign and circle, a radical's
+dots), and the shade of its selection. Its strength is the square root of its
+size (`strengthAt`, given each part by `strengthOf`, the one rule): about a
+fifth at the first frame, so the grow is seen from it, a half at a quarter of
+its size, whole at its size; going out by the mirror of it, as it is told the
+size and nothing else. Nothing of it has a schedule of its own. The layout
+tells which structure each line, shape and filled circle is of (`parts`,
+lib/chem/layoutStructures; a drawing with an abbreviation's group laid out
+whole tells none, and is drawn whole). While any of the drawing is fainter
+than whole, its ink is painted once: the first of it to reach a pixel writes
+the stencil there and the rest is turned away (components/structureStrength,
+by a stencil value of its own, as the move preview blends once), so its bonds
+are no darker where they meet and under the caps than along a bond; a part
+at no strength takes no pixel. Its letters are set at the structure's whole
+size and drawn as small as it is by their own transform, where the layout
+puts them (components/textBatch, `scale`): troika sets a text's letters off
+the page's thread, a frame or more after it is given a new size, so letters
+set again at every size were drawn a frame behind the rest, the runs of H3N
+apart, and a letter newly set showed as a dot. Set once, they keep pace. The
+letters of a structure newly on the page are set once all the same, so the
+whole structure is held for them: the labels say which atoms' letters are
+asked for and not drawn yet (`LettersWaiting`), and a structure put down
+with any of them is drawn at no strength, its clock not started, until the
+first frame that draws them - that frame shows it at its first size
+(`appearedOnClock`'s `held`); one whose letters have not come in 400 ms
+(`HELD_MOST_MS`, a typeface not read) comes in without them. The marks over it - a valence problem's box or
 ring, what it shows only by luck, R and S, E and Z - are set at the page's
 size, not its own, so they are held back while it grows and fade in once it
 is at its size (`components/marksHeld`). A structure
