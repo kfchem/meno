@@ -20,7 +20,7 @@
  */
 import { insidePolygon, segmentsCross, type Point } from "./geometry";
 import { markFaults } from "./marksRead";
-import { ringShape } from "./conformation";
+import { ringShape } from "../chem/perception/projection/ringShape";
 import type { Molecule, RingSystem } from "./perceive";
 import type { Configuration } from "../chem/smiles";
 import { readStereo as readDrawn, sameConfiguration, type DrawnAtom, type DrawnBond } from "./drawn";

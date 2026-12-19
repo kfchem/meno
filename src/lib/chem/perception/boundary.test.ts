@@ -117,3 +117,20 @@ describe("the boundary's own reading, so that it bites", () => {
     expect(REACHES.some((r) => r.test(codeOnly("const w = fetch(url);")))).toBe(true);
   });
 });
+
+describe("the solid and the ring's form, which the core holds", () => {
+  const solid = ["projection/embed.ts", "projection/ringShape.ts"].map((f) => join(CORE, f));
+
+  it("are files of the core, importing only a file of the core, the element table or Meno's own arithmetic - nothing of the layout", () => {
+    for (const f of solid) {
+      const specs = importsOf(readFileSync(f, "utf8"));
+      expect(specs.length).toBeGreaterThan(0);
+      expect(specs.flatMap((s) => refusedImport(f, s) ?? [])).toEqual([]);
+      expect(specs.filter((s) => /layout|ui\/|\/plugins|tauri/i.test(s))).toEqual([]);
+    }
+  });
+
+  it("reach for no window, document, Tauri or network", () => {
+    for (const f of solid) expect(REACHES.filter((r) => r.test(codeOnly(readFileSync(f, "utf8"))))).toEqual([]);
+  });
+});

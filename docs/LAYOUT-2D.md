@@ -522,14 +522,14 @@ they hang from.
   seen from its other side, never turned over or mirrored (only two cages
   joined by one bond that would lie over each other are turned, about that
   bond: below). The solid is
-  found from the bonds (`cage.ts`): each atom's bonds at the angle its
+  found from the bonds (the core's `projection/embed.ts`): each atom's bonds at the angle its
   bonding gives - tetrahedral, 120 degrees with a double bond or beside
   one with a lone pair to share, straight through a triple bond, a small
   ring's own - a double bond's atoms and those bonded to them in one
   plane, the atoms either side of a bond between tetrahedral atoms
   staggered, every stereocentre held the way round it is given, eased
   from several placements and the one that keeps its distances best
-  taken. Its conformation is read from it (`conformation.ts`): each ring
+  taken. Its conformation is read from it (the core's `projection/ringShape.ts`): each ring
   flat (a double bond in it), a chair, a boat or puckered. It is built on
   one of its six-membered rings the solid has as a chair or a boat - never
   one with a double bond in it -
