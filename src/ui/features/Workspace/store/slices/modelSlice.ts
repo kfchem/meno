@@ -694,7 +694,7 @@ export const createModelSlice = (
     const patches = ids.flatMap((id) => {
       const bond = model.bonds.find((b) => b.id === id);
       if (!bond) return [];
-      const patch = stepOn ? bondKindStepPatch(kind, bond, model.atoms, model.bonds) : bondKindPatchOn(kind, bond, model.bonds);
+      const patch = stepOn ? bondKindStepPatch(kind, bond, model.atoms, model.bonds) : bondKindPatchOn(kind, bond, model.atoms, model.bonds);
       return patchChangesNothing(bond, patch) ? [] : [[id, patch] as const];
     });
     if (!patches.length) return false;

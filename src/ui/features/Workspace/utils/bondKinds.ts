@@ -7,7 +7,7 @@
  * narrow at the end a fresh one is, `bondKindPatchOn`).
  */
 import type { Bond } from "../store/types";
-import { degrees, narrowEnd } from "../chem/drawing";
+import { degrees, freshNarrowEnd, narrowEnd } from "../chem/drawing";
 import { doubleBondSides } from "../../../../lib/chem/doubleSides";
 
 export type BondKindName = "single" | "double" | "triple" | "wedge" | "hashed-wedge" | "wavy" | "bold" | "hashed" | "dashed" | "dative";
@@ -84,7 +84,8 @@ export function bondKindOf(b: Pick<Bond, "order" | "stereo" | "display" | "dativ
  * bond that is another kind - wavy, or bold, hashed, dashed or dative, as
  * its menu or a file made it - is taken out of it into the round's plain,
  * not left as it was. `narrowNow` is the end a wedge is narrow at as drawn
- * (chem/drawing `narrowEnd`).
+ * (chem/drawing `narrowEnd`), and on a plain bond the end its wedge will be
+ * narrow at (`roundNarrow`).
  */
 export function singleRoundPatch(b: Pick<Bond, "a" | "b" | "stereo" | "display" | "dative">, narrowNow: number): Partial<Bond> {
   const stereo = b.stereo ?? "none";
@@ -98,6 +99,24 @@ export function singleRoundPatch(b: Pick<Bond, "a" | "b" | "stereo" | "display" 
 
 type At = { id: number; x: number; y: number; el?: string; charge?: number; hs?: number };
 type Link = { id: number; a: number; b: number };
+
+/**
+ * The end a wedge or hashed wedge freshly given to `b` is narrow at (chem/drawing `freshNarrowEnd`): its stereocentre where only one end is
+ * one, else the end on the structure's side - never at a group's own centre, a tert-butyl's C.
+ */
+function freshNarrow(b: Pick<Bond, "a" | "b">, atoms: readonly At[], bonds: readonly Link[]): number {
+  return freshNarrowEnd(b, { atoms, bonds });
+}
+
+/**
+ * The end the key 1's round has a single bond narrow at (`singleRoundPatch`'s `narrowNow`): a wedge's or a hashed wedge's, where it is
+ * narrow as drawn; the end a plain bond holds, the other end the round left it narrow at - or the one a wedge it was had - where it holds
+ * one; else where a fresh wedge is narrow (`freshNarrow`).
+ */
+function roundNarrow(b: Link & Pick<Bond, "stereo" | "narrow">, atoms: readonly At[], bonds: readonly Link[]): number {
+  const wedged = b.stereo === "up" || b.stereo === "down";
+  return wedged || b.narrow === b.a || b.narrow === b.b ? narrowEnd(b, degrees(bonds)) : freshNarrow(b, atoms, bonds);
+}
 type Side = NonNullable<Bond["doubleMode"]>;
 type Look = "left" | "center" | "right";
 
@@ -149,22 +168,22 @@ export function bondKeyPatch(key: BondKey, b: Link & Pick<Bond, "order" | "doubl
   const plain = { stereo: "none" as const, display: undefined, dative: undefined };
   if (key === 3) return { order: 3, ...plain };
   if (key === 2) return b.order === 2 ? { order: 2, ...plain, ...doubleClickPatch(b, atoms, bonds) } : doubleClickPatch(b, atoms, bonds);
-  return b.order === 1 ? { order: 1, display: undefined, dative: undefined, ...singleRoundPatch(b, narrowEnd(b, degrees(bonds))) } : { order: 1, ...plain };
+  return b.order === 1 ? { order: 1, display: undefined, dative: undefined, ...singleRoundPatch(b, roundNarrow(b, atoms, bonds)) } : { order: 1, ...plain };
 }
 
 /**
  * What a kind chosen from a bond's menu makes of a bond that is not that kind already (`bondKindPatch`): a wedge or a hashed wedge
- * narrow at the end a wedge freshly given to that bond is narrow at - the end with more bonds, its first atom on a tie (chem/drawing
- * `narrowEnd`, lib/chem/layout2d `wedgeNarrowAtom`) - whatever end the bond was narrow at before (a plain bond the click's round left
- * narrow at its other end, a wedge turned about from its menu). Only the click's round, and the wedge's own icon pressed again
- * (`bondKindStepPatch`), turn a wedge's narrow end.
+ * narrow at the end a wedge freshly given to that bond is narrow at - its stereocentre, else the end on the structure's side
+ * (`freshNarrow`) - whatever end the bond was narrow at before (a plain bond the click's round left narrow at its other end, a wedge
+ * turned about from its menu). Only the click's round, and the wedge's own icon pressed again (`bondKindStepPatch`), turn a wedge's
+ * narrow end.
  */
-export function bondKindPatchOn(kind: BondKindName, b: Pick<Bond, "a" | "b"> & { order?: Bond["order"] }, bonds: readonly Link[]): Partial<Bond> {
+export function bondKindPatchOn(kind: BondKindName, b: Pick<Bond, "a" | "b"> & { order?: Bond["order"] }, atoms: readonly At[], bonds: readonly Link[]): Partial<Bond> {
   const patch = bondKindPatch(kind);
   // (a bond made double: drawn on the side Meno chooses, whatever side it had when it was double before)
   if (kind === "double") return b.order === 2 ? patch : { ...patch, doubleMode: "auto" };
   if (kind !== "wedge" && kind !== "hashed-wedge") return patch;
-  return { ...patch, narrow: narrowEnd({ a: b.a, b: b.b }, degrees(bonds)) };
+  return { ...patch, narrow: freshNarrow(b, atoms, bonds) };
 }
 
 /**
@@ -173,7 +192,7 @@ export function bondKindPatchOn(kind: BondKindName, b: Pick<Bond, "a" | "b"> & {
  * bond's second line on its next side, as a double-click puts it; a single, a triple or any other kind as it is (nothing).
  */
 export function bondKindStepPatch(kind: BondKindName, b: Link & Pick<Bond, "order" | "doubleMode" | "stereo" | "narrow" | "display" | "dative">, atoms: readonly At[], bonds: readonly Link[]): Partial<Bond> {
-  if (bondKindOf(b) !== kind) return bondKindPatchOn(kind, b, bonds);
+  if (bondKindOf(b) !== kind) return bondKindPatchOn(kind, b, atoms, bonds);
   if (kind === "wedge" || kind === "hashed-wedge") {
     const now = narrowEnd(b, degrees(bonds));
     return { narrow: now === b.a ? b.b : b.a };

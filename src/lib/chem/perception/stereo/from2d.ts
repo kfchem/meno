@@ -82,6 +82,7 @@ import { settingCisTrans, type SymmetryInput } from "../symmetry";
 import { ofTheStructure } from "../graph";
 import { candidates, notCandidate } from "./candidates";
 import { openIn, type Places } from "./open";
+import { alikeIn } from "./alike";
 import { metal } from "../elements";
 import * as ownMath from "../../../ownMath";
 
@@ -141,6 +142,45 @@ function lineCentres(atoms: readonly DrawnAtom[], bonds: readonly DrawnBond[]): 
     const { places, at } = piece(k);
     return places.centre(at.get(i)!) !== null;
   };
+}
+
+/**
+ * Atom `at` of a drawing, by the structure's own bonds (a hydrogen bond drawn is none of them), whatever the drawing states:
+ * - `is`: whether it is a stereocentre - the one answer a line's ends are read against (`lineCentres`). An isopropyl's CH, a
+ *   tert-butyl's C and a cyclohexyl's C1 are none; a 4-tert-butylcyclohexanol's C1 and C4 are, cis or trans to each other.
+ * - `can`: whether it can be one, the rest of the structure as it may be: a stereocentre, or one of the core's candidates (four groups,
+ *   ./candidates) no two of whose groups that hang from it alone - cut from it, no way back but through it - are alike (./alike), as a
+ *   tert-butyl's three methyls are, an isopropyl's two and a benzhydryl's two phenyls, whatever else the structure holds. A cyclohexyl's
+ *   C1 can: its two ring branches are alike only while the ring is. An aryl ring's carbon and a methyl cannot, as no candidates.
+ * Where a wedge freshly given to a bond is narrow asks it of the bond's two ends (the editor's chem/drawing `freshNarrowEnd`).
+ */
+export function structureCentre(atoms: readonly DrawnAtom[], bonds: readonly DrawnBond[], at: number): { is: boolean; can: boolean } {
+  const own = structureOf(bonds).bonds;
+  const g = candidateGraph(atoms, own);
+  if (!candidates(g).some((c) => c.kind === "centre" && c.at === at)) return { is: false, can: false };
+  if (lineCentres(atoms, own)(at)) return { is: true, can: true };
+  const around: number[][] = g.atoms.map(() => []);
+  for (const b of g.bonds) {
+    if (b.a === b.b) continue;
+    around[b.a].push(b.b);
+    around[b.b].push(b.a);
+  }
+  // (whether the group `root` begins hangs from `at` alone: no other of `at`'s groups reached from it but through `at` - an H not drawn, -1, always)
+  const hangs = (root: number) => {
+    if (root < 0) return true;
+    const seen = new Set([root]);
+    for (const todo = [root]; todo.length; )
+      for (const m of around[todo.pop()!]) {
+        if (m === at || seen.has(m)) continue;
+        if (around[at].includes(m)) return false;
+        seen.add(m);
+        todo.push(m);
+      }
+    return true;
+  };
+  // (groups asked alike with each atom as identity writes it, as `lineCentres` asks them: a CD3 is no CH3)
+  const alike = alikeIn({ ...g, atoms: g.atoms.map((a, i) => ({ ...a, el: writtenEl(atoms[i]) })) });
+  return { is: false, can: !alike.pairs(at).some(([x, y]) => hangs(x) && hangs(y)) };
 }
 
 /** An atom's element as identity writes it: its mass number and unpaired electrons with it, where it has them. */

@@ -476,7 +476,7 @@ function planDrawn(page: WorkspaceDocument, bond: Bond, args: Record<string, unk
   if (bond.order !== 1) return { ok: false, why: `${name} is a ${ORDER_NAMES[bond.order]} bond: only a single bond is drawn ${drawn === "plain" ? "as a plain line" : drawn} - make it single first, {"command": "set", "id": "${name}", "order": "single"}` };
   const kind = DRAWN_KINDS[drawn];
   const wedge = kind === "wedge" || kind === "hashed-wedge";
-  let patch = bondKindPatchOn(kind, bond, page.model.bonds);
+  let patch = bondKindPatchOn(kind, bond, page.model.atoms, page.model.bonds);
   if (args.narrow !== undefined) {
     if (!wedge) return { ok: false, why: 'Only a wedge or a hashed wedge has a narrow end: leave "narrow" out' };
     const end = typeof args.narrow === "string" ? readRef(args.narrow) : null;
@@ -507,7 +507,7 @@ function planOrder(page: WorkspaceDocument, bond: Bond, asked: string): Planned<
     const a = byId.get(end);
     if (a && isGroup(a)) return { ok: false, why: `${a.el} is a group: its H's are written in its label, so a bond to it keeps its order. Write the label anew first: {"command": "set", "id": "${refText({ atom: end })}", "label": "..."}` };
   }
-  const patch = bondKindPatchOn(word, bond, page.model.bonds);
+  const patch = bondKindPatchOn(word, bond, page.model.atoms, page.model.bonds);
   const next = bondUpdated(page, bond.id, patch);
   // (the page's edit draws a projection's group straight on, made linear: its atoms would move - not in place)
   if (next.model.atoms !== page.model.atoms) {
