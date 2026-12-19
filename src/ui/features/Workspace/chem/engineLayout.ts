@@ -41,6 +41,7 @@ import { factsOf } from "../../../../lib/chem/perception/facts";
 import { editorLayoutOptions, layoutBonds } from "../layoutOptions";
 import { greatest } from "../../../../lib/chem/lists";
 import { projectionsKept } from "./projectionKept";
+import { hydrogensKept } from "./hydrogensAsked";
 import { BETWEEN_AXIAL_AND_EQUATORIAL, recognisedSaid, withRecognisedDepth } from "../../../../lib/chem/perception/projection/depth";
 import { cageViews } from "../../../../lib/layout/recognised";
 import { READ_AS_HAWORTH, READ_IN_PERSPECTIVE } from "../../../../lib/chem/perception/projection/recognise";
@@ -636,21 +637,23 @@ export function relayoutFrom(model: Model, part: Model, job: LayoutJob, given: L
   input.atoms.forEach((a, i) => {
     if (i < n && a.pi?.length) atoms[i] = { ...atoms[i], x: mid(a.pi.map((j) => atoms[j].x)), y: mid(a.pi.map((j) => atoms[j].y)) };
   });
-  // the H the engine draws: a centre's own where it had one
+  // the H the engine draws: a centre's own where it had one - and, drawn though *Hydrogens* *None* asked for none, marked so (chem/hydrogensAsked)
   const spare = new Map([...job.folded].map(([c, hs]) => [c, [...hs]]));
   const hydrogenOf = new Map<number, number | { added: number }>();
   const added: NonNullable<Relayout["added"]> = [];
+  const unasked = hydrogensKept(job, laid);
   for (const h of laid.hydrogens) {
     // (a centre of a projection says its configuration by the drawing: no H drawn to carry a wedge, and those it has stay as they are)
     if (kept.projected.has(h.on)) continue;
     const own = spare.get(h.on)?.shift();
     const p = place(h.at.x, h.at.y);
+    const marked = unasked.has(h.on) ? { hydrogenKept: true as const } : {};
     if (own != null) {
-      atoms.push({ id: own, ...p });
+      atoms.push({ id: own, ...p, ...marked });
       hydrogenOf.set(h.on, own);
     } else {
       hydrogenOf.set(h.on, { added: added.length });
-      added.push({ ...p, on: ids[h.on], stereo: "none" });
+      added.push({ ...p, on: ids[h.on], stereo: "none", ...marked });
     }
   }
   const removed = [...spare].filter(([c]) => !kept.projected.has(c)).flatMap(([, hs]) => hs);

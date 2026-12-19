@@ -61,6 +61,13 @@ export type LayoutInput = Omit<ChemGraph, "atoms"> & {
   arrangements?: readonly Arranged[];
   /** Its sugars drawn flat, never as chairs (the workspace's style says so, or *Draw flat* asks it): an instruction to the layout. */
   sugarsFlat?: true;
+  /**
+   * How few of its stereocentres' own H's are drawn as atoms (*Clean up with options*, *Hydrogens*; docs/LAYOUT-2D.md, *Fewer H's, or
+   * none*): "fewer", an H only at a ring atom whose every bond is in a ring, every other centre stated by a wedge on a bond out of its
+   * rings or on its chain where one reads; "none", no H, a centre whose every bond is in a ring stated by a wedge on a ring bond - an
+   * H drawn only where nothing else states its centre. Absent, the H's the layout draws by its own rules. An instruction to the layout.
+   */
+  stereoHydrogens?: "fewer" | "none";
 };
 
 /**

@@ -622,7 +622,7 @@ describe("the one table of commands, swept", () => {
   it("says change's one \"options\" as each command that takes it reads it: a step's for set, one Clean-up's for clean_up - its names past the card's sentence", () => {
     const change = toolsFor({ rights: { read: true, propose: true } }, true).find((t) => t.name === "change")!;
     const options = change.takes.properties!.options;
-    expect(options.description).toBe('Options by name. For "set", a step\'s, checked as its card checks them; for "clean_up", one Clean-up\'s, "labels", "wayRound", "chairs", "reaction", each as clean_up says');
+    expect(options.description).toBe('Options by name. For "set", a step\'s, checked as its card checks them; for "clean_up", one Clean-up\'s, "labels", "wayRound", "hydrogens", "chairs", "reaction", each as clean_up says');
     // (every command that takes it named in it, and each taking it as said)
     const taking = TABLE.filter((e) => e.tool === "change" && e.takes.properties?.options);
     expect(taking.map((e) => e.command)).toEqual(["set", "clean_up"]);

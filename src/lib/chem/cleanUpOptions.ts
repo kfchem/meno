@@ -26,6 +26,8 @@ export type CleanUpFacts = {
    * makes and keeps on the arrow): its structures before the arrow and after it, and which atoms of the one are which of the other.
    */
   reaction: boolean;
+  /** One of them holds a stereocentre its drawing states that carries an H of its own, drawn or not. */
+  stereoH: boolean;
 };
 
 /**
@@ -81,6 +83,17 @@ export const CLEAN_UP_ROWS = [
       },
     ],
     needs: [],
+  },
+  {
+    field: "hydrogens",
+    name: "Hydrogens",
+    says: "stereocentres that carry an H of their own",
+    choices: [
+      { value: "auto", name: "Auto", says: "an H drawn, to carry the wedge, at a ring atom whose every bond is in a ring, and at any other centre where it states the configuration more surely than a wedge on one of its bonds" },
+      { value: "fewer", name: "Fewer", says: "an H drawn only at a ring atom whose every bond is in a ring; every other centre stated by a wedge on a bond out of its rings or on its chain, an H drawn there only where no such wedge reads surely; an H an arrow on the page points at stays drawn" },
+      { value: "none", name: "None", says: "no H drawn at a stereocentre: a centre whose every bond is in a ring stated by a wedge on a ring bond; an H drawn only where no wedge can state its centre, which the structure's mark then says; an H an arrow on the page points at stays drawn" },
+    ],
+    needs: ["whole", "stereoH"],
   },
   {
     field: "chairs",

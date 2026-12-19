@@ -17,6 +17,7 @@ import type { Relation } from "../../../../lib/chem/relation";
 import { drawingOf, readAs, undrawnHydrogens } from "./drawing";
 import { layoutJob, nextFree, overlapsMade, OverlapsRefused, relayoutFrom, segmentsCross, statedOf, stereoOf, withSugarsAsAsked, type LayoutJob } from "./engineLayout";
 import { givenKept } from "./givenKept";
+import { withHydrogensAsAsked } from "./hydrogensAsked";
 import { openDoubleBonds, openRuns, readStereo } from "../../../../lib/layout/drawn";
 import { compared } from "../../../../lib/chem/perception/stereo/compare";
 import { aheadPossible, layOut, layOutAhead, layOutAround } from "./layOut";
@@ -463,7 +464,7 @@ export class LayoutRefused extends Error {
 type Trial = { labels: WrittenAsLabel[]; part: Model; job: LayoutJob; laid: Layout2D; hidden: number };
 
 /** What a structure's source gives to read beside its drawing (`From`), its open double bonds already marked on it: the ends to keep straight on, by id. */
-type Read = Pick<From, "given" | "asNew" | "arranged" | "unplaced" | "unwedged" | "referred"> & { straight: ReadonlySet<number> };
+type Read = Pick<From, "given" | "asNew" | "arranged" | "unplaced" | "unwedged" | "referred"> & { straight: ReadonlySet<number>; hydrogens: CleanUpOptions["hydrogens"] };
 
 /**
  * The one door every whole structure is laid out through (docs/LAYOUT-2D.md, *One door*): the Clean-up key, *Clean up this structure*,
@@ -507,7 +508,7 @@ export async function drawnAfresh(part: Model, from: From, options: CleanUpOptio
   // (a label written again as it was - its group, in its words, where it stood - is that label as it was, nothing of it changed; but
   //  where every group is to be drawn out)
   const asWas = options.labels === "drawnOut" ? [] : page.out;
-  const read: Read = { given: from.given, asNew: from.asNew, arranged: from.arranged, unplaced: from.unplaced, unwedged: from.unwedged, referred: from.referred, straight };
+  const read: Read = { given: from.given, asNew: from.asNew, arranged: from.arranged, unplaced: from.unplaced, unwedged: from.unwedged, referred: from.referred, straight, hydrogens: options.hydrogens };
   const index = new Map(m.atoms.map((a, i) => [a.id, i]));
   const graph = contractGraph(
     m.atoms.map((a) => ({ el: readAs(a), charge: a.charge })),
@@ -776,7 +777,7 @@ function jobOf(written: Model, m: Model, read: Read, flat: boolean): LayoutJob {
       },
     };
   }
-  return withSugarsAsAsked(job, written, flat);
+  return withHydrogensAsAsked(withSugarsAsAsked(job, written, flat), read.hydrogens);
 }
 
 /**
