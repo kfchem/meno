@@ -324,7 +324,7 @@ export function DrawnLayoutProvider({ children }: { children: ReactNode }) {
     // (each structure just put down grown from its middle to its size: drawn so, never kept as where it was - utils/appear)
     const clock = appearClock.now();
     const wall = performance.now();
-    // (each put-down with letters asked for and not drawn yet: held, unless it has waited its longest)
+    // (each put-down with letters asked for and not drawn yet: held till they are - only a text library not answering lets one go)
     const waiting = letters.get();
     const heldAt = new Set<number>();
     for (const id of waiting) {
@@ -333,7 +333,7 @@ export function DrawnLayoutProvider({ children }: { children: ReactNode }) {
     }
     const born = appearedOnClock(appeared, appearSeen.current, clock, wall, heldAt, holding.current);
     const heldNow = new Set<number>();
-    if (heldAt.size) for (const id in appeared) if (heldAt.has(appeared[id])) heldNow.add(Number(id));
+    if (born.held.size) for (const id in appeared) if (born.held.has(appeared[id])) heldNow.add(Number(id));
     heldAtoms.current = heldNow.size ? heldNow : NO_IDS;
     const grown = grownIn(out, model.bonds, born.appeared, clock, new Set([draggedId, withId].filter((x): x is number => x != null)));
     const shownAt = levels.current;

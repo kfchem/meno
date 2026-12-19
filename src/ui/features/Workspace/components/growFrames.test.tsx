@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import * as THREE from "three";
 import { act, useLayoutEffect } from "react";
 import { _roots, advance, createRoot, extend } from "@react-three/fiber";
@@ -6,7 +6,7 @@ import { EditorProvider, storeOf } from "../store";
 import { createWorkspaceDocument } from "../document";
 import { DrawnLayoutProvider } from "./DrawnLayout";
 import { useDrawnLayout, type LettersWaiting } from "./drawnLayoutContext";
-import { APPEAR_FROM, HELD_MOST_MS, appearLevel, leaveLevel } from "../utils/appear";
+import { APPEAR_FROM, APPEAR_MS, HELD_MOST_MS, appearLevel, leaveLevel } from "../utils/appear";
 import type { Drawn, Model } from "../store/types";
 
 // A structure put down grows in over the frames the canvas draws of it, from the first one that draws it (utils/appear
@@ -54,13 +54,24 @@ const row: Model = {
 const mounted: (() => Promise<void>)[] = [];
 afterEach(async () => {
   for (const unmount of mounted.splice(0)) await unmount();
+  vi.restoreAllMocks();
 });
 
+/** The page's wall clock (`performance.now()`) put on by `by` ms from now on: time gone by with no frame drawn. */
+function later() {
+  const real = performance.now.bind(performance);
+  let skew = 0;
+  vi.spyOn(performance, "now").mockImplementation(() => real() + skew);
+  return (by: number) => void (skew += by);
+}
+
 /** A page drawn by the real provider; what each frame drawn showed: how large the structure was, as a share of its size. */
-async function page() {
+async function page(before?: (st: () => ReturnType<ReturnType<typeof storeOf>["getState"]>) => void) {
   const doc = createWorkspaceDocument();
   const store = storeOf(doc);
   const st = () => store.getState();
+  // (what was done before the drawing was made)
+  if (before) await act(async () => before(st));
   const latest: { growing?: ReadonlyMap<number, number>; held?: ReadonlySet<number>; letters?: LettersWaiting; atoms: readonly { id: number }[] } = { atoms: [] };
   function Seen() {
     const drawn = useDrawnLayout();
@@ -143,20 +154,63 @@ describe("a structure put down grows in over the frames that draw it, from the f
     expect(held.slice(3, 6)).toEqual([false, false, false]);
   });
 
-  it("is held no longer than its longest: one whose letters never come comes in without them", async () => {
+  it("is held as long as its letters are on their way - the first at a start, well past a frame or two: never shown without them", async () => {
+    const by = later();
     const { st, frames, held, frame, latest } = await page();
     await act(async () => void st().pasteModel({ ...row, arrows: [], pluses: [] } as Drawn));
     await act(async () => void latest.letters!.set(new Set([latest.atoms[0].id])));
-    const start = performance.now();
     await frame();
-    while (performance.now() - start < HELD_MOST_MS + 20) {
-      /* its letters not coming */
-    }
+    // (a second, then two and a half, gone by and its letters not set yet: still held, nothing of it drawn - the bonds no more than the letters)
+    by(1000);
+    await frame();
+    by(1500);
+    await frame();
+    expect(held.slice(0, 3)).toEqual([true, true, true]);
+    expect(frames.slice(0, 3)).toEqual([APPEAR_FROM, APPEAR_FROM, APPEAR_FROM]);
+    // (its letters drawn: the next frame shows it at its first size with them, a step a frame from there)
+    await act(async () => void latest.letters!.set(new Set()));
+    for (let i = 0; i < 3; i++) await frame();
+    expect(held.slice(3)).toEqual([false, false, false]);
+    expect(frames.slice(3)).toEqual([APPEAR_FROM, expect.closeTo(appearLevel(0, step), 10), expect.closeTo(appearLevel(0, 2 * step), 10)]);
+  });
+
+  it("comes in without its letters only past its longest - a text library that has stopped answering - rather than not at all", async () => {
+    const by = later();
+    const { st, frames, held, frame, latest } = await page();
+    await act(async () => void st().pasteModel({ ...row, arrows: [], pluses: [] } as Drawn));
+    await act(async () => void latest.letters!.set(new Set([latest.atoms[0].id])));
+    await frame();
+    by(HELD_MOST_MS + 20);
     for (let i = 0; i < 3; i++) await frame();
     expect(held[0]).toBe(true);
     expect(held.slice(1)).toEqual([false, false, false]);
     expect(frames[1]).toBe(APPEAR_FROM);
     expect(frames[2]).toBeCloseTo(appearLevel(0, step), 10);
+  });
+
+  it("is not held where it was put down before the drawing was made and is seen past its way in: in view already", async () => {
+    const by = later();
+    const { frames, held, frame, latest } = await page((st) => {
+      st().pasteModel({ ...row, arrows: [], pluses: [] } as Drawn);
+      by(APPEAR_MS + 50);
+    });
+    // (the drawing made again: its letters all set anew)
+    await act(async () => void latest.letters!.set(new Set([latest.atoms[0].id])));
+    for (let i = 0; i < 2; i++) await frame();
+    expect(held).toEqual([false, false]);
+    expect(frames).toEqual([1, 1]);
+  });
+
+  it("is not held again once its way in is done: its letters set anew are drawn as they come, the structure kept in view", async () => {
+    const { st, frames, held, frame, latest } = await page();
+    await act(async () => void st().pasteModel({ ...row, arrows: [], pluses: [] } as Drawn));
+    for (let i = 0; i < 16; i++) await frame();
+    expect(frames[15]).toBe(1);
+    // (its letters set anew - the view zoomed, the typeface changed - its put-down still the last)
+    await act(async () => void latest.letters!.set(new Set([latest.atoms[0].id])));
+    for (let i = 0; i < 3; i++) await frame();
+    expect(held.slice(16)).toEqual([false, false, false]);
+    expect(frames.slice(16)).toEqual([1, 1, 1]);
   });
 
   it("takes none of its time in the frames before the first that draws it - a long paste, a slow first frame", async () => {

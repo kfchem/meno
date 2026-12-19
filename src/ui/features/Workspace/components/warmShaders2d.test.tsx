@@ -1,8 +1,10 @@
 /**
- * The shaders a drawing is drawn with, made ready as the page starts: a
- * drawing's bonds and caps coloured from the start (`whiteInstances`), and
- * what comes only with a drawing - a label, a plain disc - compiled unseen
- * once the page is idle (WarmShaders2D). Drawn into a scene without WebGL.
+ * What a drawing is drawn with, made ready as the page starts: a drawing's
+ * bonds and caps coloured from the start (`whiteInstances`); the letters
+ * labels are written in, set as soon as the page has drawn its first frame;
+ * and what comes only with a drawing - a label, a plain disc - compiled
+ * unseen once the page is idle (WarmShaders2D). Drawn into a scene without
+ * WebGL.
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import * as THREE from "three";
@@ -15,7 +17,9 @@ import { editorLayoutOptions } from "../layoutOptions";
 import { DEFAULT_STYLE_CHOICE, styleOf } from "../../../../lib/chem/style";
 import { Bonds2D } from "./Bonds2D";
 import JoinCaps2D from "./JoinCaps2D";
-import WarmShaders2D from "./WarmShaders2D";
+import WarmShaders2D, { WARM_LETTERS } from "./WarmShaders2D";
+import { ELEMENTS } from "../../../../lib/chem/elements";
+import { chargeText } from "../../../../lib/chem/molecule";
 import { whiteInstances } from "./instances";
 
 // (the label's typeface, as the page has it once read; and a batch of labels that sets its letters when told)
@@ -157,17 +161,43 @@ describe("a drawing's bonds and caps", () => {
   });
 });
 
-describe("the shaders of a drawing, made ready as the page starts", () => {
-  it("are made once the page is idle, its label's letter set, after a frame of the page's - and again with another typeface", async () => {
+/** The text the warm batch `b` was set with: its one run's letters. */
+const setText = (b: (typeof batches.made)[number]) => ((b.set[0] as unknown[])[2] as { text: string }[]).map((r) => r.text).join("");
+
+describe("the letters labels are written in, made ready as the page starts", () => {
+  it("are set as soon as the page has drawn its first frame - not waiting for it to be idle - in the page's typeface", async () => {
     const p = await drawn(<WarmShaders2D />);
+    // (nothing before the page's first frame: never in the way of it)
     expect(batches.made).toHaveLength(0);
-    // (the page's idle time waited for two seconds at most: not at once)
-    expect(p.idle.options).toEqual([{ timeout: 2000 }]);
-    await p.idle.run();
-    // (the batch Labels2D draws by, in the page's typeface, one letter set)
+    await p.frame.run();
     expect(batches.made.map((b) => b.font)).toEqual(["typeface-a.woff"]);
     expect(batches.made[0].set).toHaveLength(1);
-    // (not before its letter is set)
+    expect(setText(batches.made[0])).toBe(WARM_LETTERS);
+    // (the page not idle yet: the letters set all the same)
+    expect(p.idle.options).toEqual([{ timeout: 2000 }]);
+  });
+
+  it("are every letter of every element's symbol, the digits, and the charges' signs as a label writes them", () => {
+    for (const e of ELEMENTS) for (const ch of e.symbol) expect(WARM_LETTERS).toContain(ch);
+    for (const d of "0123456789") expect(WARM_LETTERS).toContain(d);
+    for (const q of [1, -1, 2, -3]) for (const ch of chargeText(q)) expect(WARM_LETTERS).toContain(ch);
+    expect(WARM_LETTERS).toContain("\u2212");
+    expect(WARM_LETTERS).toContain("+");
+    // (each once)
+    expect(new Set(WARM_LETTERS).size).toBe(WARM_LETTERS.length);
+  });
+});
+
+describe("the shaders of a drawing, made ready as the page starts", () => {
+  it("are made once the page is idle, its label's letters set, after a frame of the page's - and again with another typeface", async () => {
+    const p = await drawn(<WarmShaders2D />);
+    await p.frame.run();
+    // (the page's idle time waited for two seconds at most: not at once)
+    expect(p.idle.options).toEqual([{ timeout: 2000 }]);
+    // (the batch Labels2D draws by, in the page's typeface, its letters set)
+    expect(batches.made.map((b) => b.font)).toEqual(["typeface-a.woff"]);
+    await p.idle.run();
+    // (not before its letters are set)
     await p.tick();
     await p.frame.run();
     expect(p.compileAsync).not.toHaveBeenCalled();
@@ -183,7 +213,7 @@ describe("the shaders of a drawing, made ready as the page starts", () => {
     expect(group.visible).toBe(false);
     // (far off the page, never where a drawing is)
     expect(Math.min(group.position.x, group.position.y)).toBeGreaterThan(1e5);
-    // (its letter, an O, needs no fallback face: the typeface asked for without waiting for Plex Sans JP's letters - read at start for nothing otherwise)
+    // (its letters need no fallback face: the typeface asked for without waiting for Plex Sans JP's letters - read at start for nothing otherwise)
     expect(fonts.asked.length).toBeGreaterThan(0);
     expect(fonts.asked.every((a) => a[1] === false)).toBe(true);
     expect(group.children.some((c) => c === (batches.made[0] as unknown as { root?: THREE.Group }).root || c.type === "Group")).toBe(true);
@@ -191,12 +221,13 @@ describe("the shaders of a drawing, made ready as the page starts", () => {
     expect(disc.geometry).toBeInstanceOf(THREE.CircleGeometry);
     expect((disc.material as THREE.MeshBasicMaterial).transparent).toBe(true);
     expect((disc.material as THREE.MeshBasicMaterial).toneMapped).toBe(true);
-    // (another typeface: a batch of its own, the first let go, compiled again once set)
+    // (another typeface: a batch of its own, its letters set, the first let go, compiled again once set)
     await act(async () => typeface("typeface-b.woff"));
     expect(batches.made.map((b) => [b.font, b.disposed])).toEqual([
       ["typeface-a.woff", true],
       ["typeface-b.woff", false],
     ]);
+    expect(setText(batches.made[1])).toBe(WARM_LETTERS);
     batches.made[1].setting = false;
     await act(async () => batches.made[1].synced.forEach((f) => f()));
     await p.tick();
@@ -204,18 +235,41 @@ describe("the shaders of a drawing, made ready as the page starts", () => {
     expect(p.compileAsync).toHaveBeenCalledTimes(2);
   });
 
-  it("wait a moment where the browser tells no idle time: nothing before it, the batch after", async () => {
+  it("are made only once the page is idle, its letters set before it", async () => {
+    const p = await drawn(<WarmShaders2D />);
+    await p.frame.run();
+    batches.made[0].setting = false;
+    await act(async () => batches.made[0].synced.forEach((f) => f()));
+    await p.tick();
+    await p.frame.run();
+    expect(p.compileAsync).not.toHaveBeenCalled();
+    await p.idle.run();
+    await p.tick();
+    await p.frame.run();
+    expect(p.compileAsync).toHaveBeenCalledTimes(1);
+  });
+
+  it("wait a moment where the browser tells no idle time: the letters set at the first frame, compiled only after it", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-    await drawn(<WarmShaders2D />, false);
-    await act(async () => void vi.advanceTimersByTime(499));
-    expect(batches.made).toHaveLength(0);
-    await act(async () => void vi.advanceTimersByTime(1));
+    const p = await drawn(<WarmShaders2D />, false);
+    await p.frame.run();
     expect(batches.made.map((b) => b.font)).toEqual(["typeface-a.woff"]);
+    batches.made[0].setting = false;
+    await act(async () => batches.made[0].synced.forEach((f) => f()));
+    await act(async () => void vi.advanceTimersByTime(499));
+    await p.tick();
+    await p.frame.run();
+    expect(p.compileAsync).not.toHaveBeenCalled();
+    await act(async () => void vi.advanceTimersByTime(1));
+    await p.tick();
+    await p.frame.run();
+    expect(p.compileAsync).toHaveBeenCalledTimes(1);
   });
 
   it("wait for the typeface: none read yet, no batch, nothing compiled", async () => {
     fonts.url = null;
     const p = await drawn(<WarmShaders2D />);
+    await p.frame.run();
     await p.idle.run();
     await p.tick();
     await p.frame.run();

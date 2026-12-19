@@ -141,10 +141,13 @@ export function strengthOf(id: number, growing?: ReadonlyMap<number, number>, he
 }
 
 /**
- * The longest a structure put down is held for its letters (`appearedOnClock`'s `held`), in ms from when it was put down: they are
- * set off the page's thread, a frame or two behind; one whose letters never come - a typeface not read - comes in without them.
+ * The longest a structure put down is held for its letters (`appearedOnClock`'s `held`), in ms from when it was put down: a last
+ * resort, not a wait. Its letters are set off the page's thread, a frame or two behind, and they always come - in its typeface,
+ * or in the default one where that cannot be read - however long the first are in coming at a start; it is held, the whole of
+ * it, till they are, never shown without them. Only a text library that has stopped answering leaves a structure waiting this
+ * long, and then it comes in without them rather than not at all.
  */
-export const HELD_MOST_MS = 400;
+export const HELD_MOST_MS = 3000;
 
 /** The size, of each atom of a structure on its way in (`grownIn`), as a share of its own: by atom id. Nothing of one at its size. */
 export function levelsOf<A extends Placed>(was: readonly A[], grown: readonly A[] | null): Map<number, number> {
@@ -323,7 +326,8 @@ export function returnedNow(was: Appeared, before: { atoms: readonly { id: numbe
  * One `held` - by its put-down time: its letters asked for and not drawn yet (components/drawnLayoutContext `LettersWaiting`) - has
  * not started: its clock is where the clock is now, as long as it is held, and once more as it is let go (`holding`, those held when
  * last asked, kept by the caller), which counts as first seen (`fresh`): the first frame that draws its letters draws it at its
- * first size, the whole structure from there on its one clock.
+ * first size, the whole structure from there on its one clock. One whose way in is done is not held again - its letters set anew
+ * as the view zooms or the typeface changes are drawn as they come, the structure kept in view. Those held now are told by `held`.
  */
 export function appearedOnClock(
   appeared: Appeared,
@@ -332,20 +336,24 @@ export function appearedOnClock(
   wall: number,
   held?: ReadonlySet<number>,
   holding?: Set<number>,
-): { appeared: Appeared; fresh: boolean } {
+): { appeared: Appeared; fresh: boolean; held: ReadonlySet<number> } {
   const out: Record<number, number> = {};
   const live = new Set<number>();
+  const heldNow = new Set<number>();
   let fresh = false;
   for (const id in appeared) {
     const t = appeared[id];
     live.add(t);
     let c = seen.get(t);
-    if (held?.has(t) || holding?.has(t)) {
+    const done = c != null && !holding?.has(t) && clock - c >= APPEAR_MS;
+    if (!done && (held?.has(t) || holding?.has(t))) {
       // (not started while held; started now as it is let go)
       c = clock;
       seen.set(t, c);
-      if (held?.has(t)) holding?.add(t);
-      else {
+      if (held?.has(t)) {
+        holding?.add(t);
+        heldNow.add(t);
+      } else {
         holding?.delete(t);
         fresh = true;
       }
@@ -359,7 +367,7 @@ export function appearedOnClock(
   }
   for (const t of [...seen.keys()]) if (!live.has(t)) seen.delete(t);
   if (holding) for (const t of [...holding]) if (!live.has(t)) holding.delete(t);
-  return { appeared: out, fresh };
+  return { appeared: out, fresh, held: heldNow };
 }
 
 /**

@@ -159,9 +159,29 @@ describe("a structure put down held till its letters are drawn (appearedOnClock)
     expect(on.appeared[1]).toBe(1050);
     expect(on.fresh).toBe(false);
   });
-  it("is held no longer than its longest, a little under twice its time to come in", () => {
-    expect(HELD_MOST_MS).toBeGreaterThan(APPEAR_MS);
-    expect(HELD_MOST_MS).toBeLessThan(2 * APPEAR_MS);
+  it("tells those it holds, and holds none whose way in is done - asked again as its letters are set anew, it stays in view", () => {
+    const seen = new Map<number, number>();
+    const holding = new Set<number>();
+    const appeared = { 1: 500, 2: 500 };
+    let on = appearedOnClock(appeared, seen, 1000, 500, new Set([500]), holding);
+    expect([...on.held]).toEqual([500]);
+    on = appearedOnClock(appeared, seen, 1050, 550, new Set(), holding);
+    expect(on.held.size).toBe(0);
+    // (on its way still, a frame short of its time: held again, started again)
+    on = appearedOnClock(appeared, seen, 1050 + APPEAR_MS - 1, 550 + APPEAR_MS - 1, new Set([500]), holding);
+    expect([...on.held]).toEqual([500]);
+    on = appearedOnClock(appeared, seen, 1050 + APPEAR_MS, 550 + APPEAR_MS, new Set(), holding);
+    // (its way in done: asked to hold it, it does not - its clock where it was, nothing new)
+    on = appearedOnClock(appeared, seen, 2000 + APPEAR_MS, 1500 + APPEAR_MS, new Set([500]), holding);
+    expect(on.held.size).toBe(0);
+    expect(on.appeared[1]).toBe(1050 + APPEAR_MS);
+    expect(on.fresh).toBe(false);
+    expect(holding.size).toBe(0);
+  });
+  it("is held no longer than its longest - a last resort, many times the way in: the letters at a start are not waited out", () => {
+    // (a structure's first letters at a fresh start were drawn 39 to 70 ms after it was put down, measured in the built app; the
+    //  hold is a last resort for a text library that has stopped answering, never a time a working one runs into)
+    expect(HELD_MOST_MS).toBeGreaterThanOrEqual(10 * APPEAR_MS);
   });
 });
 
@@ -302,17 +322,17 @@ describe("appearedOnClock: a put-down's time counted from the frame that first d
     const seen = new Map<number, number>();
     // (marked at 128 ms; first seen at 151 ms, the clock at 500: measured, a pasted structure's first frame came 23 ms after its mark)
     const first = appearedOnClock({ 1: 128, 2: 128 }, seen, 500, 151);
-    expect(first).toEqual({ appeared: { 1: 500, 2: 500 }, fresh: true });
+    expect(first).toEqual({ appeared: { 1: 500, 2: 500 }, fresh: true, held: new Set() });
     expect(appearLevel(first.appeared[1], 500)).toBe(APPEAR_FROM);
     // (seen again: the same time, nothing fresh - the clock goes on, the wall's time counts for nothing)
     const again = appearedOnClock({ 1: 128, 2: 128 }, seen, 500 + 1000 / 60, 9999);
-    expect(again).toEqual({ appeared: { 1: 500, 2: 500 }, fresh: false });
+    expect(again).toEqual({ appeared: { 1: 500, 2: 500 }, fresh: false, held: new Set() });
   });
   it("keeps each put-down's own: a second one from where the clock is when it is first seen", () => {
     const seen = new Map<number, number>();
     appearedOnClock({ 1: 0 }, seen, 10, 5);
     const out = appearedOnClock({ 1: 0, 7: 90 }, seen, 60, 95);
-    expect(out).toEqual({ appeared: { 1: 10, 7: 60 }, fresh: true });
+    expect(out).toEqual({ appeared: { 1: 10, 7: 60 }, fresh: true, held: new Set() });
   });
   it("takes one whose time was up before the drawing first saw it as come already: never grown again", () => {
     const seen = new Map<number, number>();
