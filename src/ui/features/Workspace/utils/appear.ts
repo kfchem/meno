@@ -95,23 +95,28 @@ export function grownIn<A extends Placed>(atoms: readonly A[], bonds: readonly {
     const born = Math.max(...part.map((id) => appeared[id]));
     const k = appearLevel(born, now);
     if (k >= 1) continue;
-    let mx = 0;
-    let my = 0;
-    for (const id of part) {
-      const a = atoms[at.get(id)!];
-      mx += a.x;
-      my += a.y;
-    }
-    mx /= part.length;
-    my /= part.length;
     out ??= atoms.slice();
-    for (const id of part) {
-      const i = at.get(id)!;
-      const a = atoms[i];
-      out[i] = { ...a, x: mx + (a.x - mx) * k, y: my + (a.y - my) * k, magnified: (a.magnified ?? 1) * k };
-    }
+    const scaled = scaledAbout(part.map((id) => atoms[at.get(id)!]), k);
+    part.forEach((id, j) => (out![at.get(id)!] = scaled[j]));
   }
   return out;
+}
+
+/**
+ * `part` - the atoms of one structure - at `k` of its size, about the middle of its atoms: each atom that share of the way from
+ * there, and as small to the letter and the line (`magnified`, as a structure shown smaller is: docs/WORKSPACE.md, *Magnified
+ * display*). One way of showing a structure part-size, for one coming into view (`grownIn`) and one leaving (`shrunkOut`).
+ */
+export function scaledAbout<A extends Placed>(part: readonly A[], k: number): A[] {
+  let mx = 0;
+  let my = 0;
+  for (const a of part) {
+    mx += a.x;
+    my += a.y;
+  }
+  mx /= part.length;
+  my /= part.length;
+  return part.map((a) => ({ ...a, x: mx + (a.x - mx) * k, y: my + (a.y - my) * k, magnified: (a.magnified ?? 1) * k }));
 }
 
 /** How far into its size a structure must have grown before its letters show at all, and the share beyond it they fade in over. */
@@ -131,5 +136,168 @@ export function levelsOf<A extends Placed>(was: readonly A[], grown: readonly A[
   const out = new Map<number, number>();
   if (!grown) return out;
   for (let i = 0; i < was.length; i++) if (grown[i] !== was[i]) out.set(was[i].id, (grown[i].magnified ?? 1) / (was[i].magnified ?? 1));
+  return out;
+}
+
+// --- going: a structure taken off the page leaves as it came, in reverse --------------------------------------------------------
+
+/**
+ * A structure taken off the page - deleted, cut, taken back by an undo, removed by a conversation - leaves eased, as one put
+ * down comes: the document is changed at once (the structure is not in the model, not under the pointer, not in the file), and
+ * only a copy of it, kept here, is drawn on, shrinking to its own middle over the same time (`LEAVE_MS`) by the mirror of the
+ * curve it grew by (`leaveLevel`: eased in, as a thing going speeds away). Its bonds, letters, marks, wedges and the shade of its
+ * selection shrink together, the letters faded out ahead (`lettersLeaving`) so that none is left after the bonds. The store
+ * keeps what has left (`leftNow`, from the one place the document is mirrored into the store); the drawing
+ * (components/DrawnLayout) draws each at the size `shrunkOut` gives it, till its time is up.
+ */
+
+/** How long a structure takes to leave, in ms: as long as it takes to come. */
+export const LEAVE_MS = APPEAR_MS;
+
+/** How large a structure is as it last shows, a share of its size: as small as it first shows coming in. */
+export const LEAVE_TO = APPEAR_FROM;
+
+/** The most atoms that leave this way at one step: a larger deletion goes at once, as a larger put-down comes. */
+export const LEAVE_MOST = APPEAR_MOST;
+
+/** A structure that has left the page: its atoms and bonds as they were, when it went (`performance.now()`), and how large it showed then (below 1 where it was still coming into view), what of it was selected. */
+export type Left<A extends { id: number }, B> = { atoms: readonly A[]; bonds: readonly B[]; at: number; from: number; selected?: { atoms: readonly number[]; bonds: readonly number[] } };
+
+/** How large a structure that left at `left` is, `from` to `LEAVE_TO` of its size, at `now`: the time-reverse of `appearLevel`, so eased in; 0 once its time is up. */
+export function leaveLevel(left: number, now: number, from = 1): number {
+  const u = (now - left) / LEAVE_MS;
+  if (u >= 1) return 0;
+  return from * (LEAVE_TO + (1 - LEAVE_TO) * easeOut(1 - Math.max(0, u)));
+}
+
+/** Whether any structure of `left` is still leaving at `now`. */
+export function stillLeaving(left: readonly Left<{ id: number }, unknown>[], now: number): boolean {
+  return left.some((l) => now - l.at < LEAVE_MS);
+}
+
+/** The share of its letters shown at `k` of a structure's size on its way out, 0 to 1: whole at its size, gone by this much. */
+export const LETTERS_TO = 0.75;
+
+/**
+ * How strong the letters of an atom of a structure leaving, at `k` of its size, are, 0 to 1. They go out ahead of the bonds: a
+ * letter is set a frame or more behind the drawing, so one still on show as the structure goes small stands out, large, beside
+ * the little that is left of it - none once it is under `LETTERS_TO` of its size, a good way before half.
+ */
+export function lettersLeaving(k: number): number {
+  return Math.min(1, Math.max(0, (k - LETTERS_TO) / (1 - LETTERS_TO)));
+}
+
+/** The structures (the atoms its bonds join) of a drawing, as lists of atom ids. */
+function structuresOf(atoms: readonly { id: number }[], bonds: readonly { a: number; b: number }[]): number[][] {
+  const next = new Map<number, number[]>();
+  for (const b of bonds) {
+    (next.get(b.a) ?? next.set(b.a, []).get(b.a)!).push(b.b);
+    (next.get(b.b) ?? next.set(b.b, []).get(b.b)!).push(b.a);
+  }
+  const done = new Set<number>();
+  const out: number[][] = [];
+  for (const a of atoms) {
+    if (done.has(a.id)) continue;
+    const part: number[] = [];
+    const stack = [a.id];
+    done.add(a.id);
+    while (stack.length) {
+      const id = stack.pop()!;
+      part.push(id);
+      for (const n of next.get(id) ?? []) {
+        if (done.has(n)) continue;
+        done.add(n);
+        stack.push(n);
+      }
+    }
+    out.push(part);
+  }
+  return out;
+}
+
+type Graph<A extends { id: number }, B> = { atoms: readonly A[]; bonds: readonly (B & { id: number; a: number; b: number })[] };
+
+/**
+ * What has left the page, once the drawing went from `before` to `after` at `now`: `was`, less those whose time is up or whose atoms
+ * are back (an undo of what took them, then a redo), and every structure of `before` none of whose atoms is in `after`. Only
+ * where the step put nothing on the page (every atom of `after` was in `before`): a structure given another shape or made over
+ * is not one that left. Never more than `LEAVE_MOST` atoms; a larger deletion goes at once. `was` itself where nothing changes.
+ * `appeared` - what was put down lately (`appearedNow`) - tells how far a structure still coming in had come. `selected` is what
+ * was selected of it.
+ */
+export function leftNow<A extends { id: number }, B>(
+  was: readonly Left<A, B>[],
+  before: Graph<A, B>,
+  after: Graph<A, B>,
+  now: number,
+  appeared: Appeared = {},
+  selected?: { atoms: ReadonlySet<number>; bonds: ReadonlySet<number> },
+): readonly Left<A, B>[] {
+  const back = new Set(after.atoms.map((a) => a.id));
+  const kept = was.filter((l) => now - l.at < LEAVE_MS && !l.atoms.some((a) => back.has(a.id)));
+  const out = kept.length === was.length ? was : kept;
+  // (cheap, and by far the most steps - a drag, a label: nothing is fewer)
+  if (after.atoms.length >= before.atoms.length) return out;
+  const there = new Set(before.atoms.map((a) => a.id));
+  if (after.atoms.some((a) => !there.has(a.id))) return out;
+  const gone = before.atoms.filter((a) => !back.has(a.id));
+  if (!gone.length || gone.length > LEAVE_MOST) return out;
+  const at = new Map(before.atoms.map((a) => [a.id, a]));
+  const added: Left<A, B>[] = [];
+  for (const part of structuresOf(before.atoms, before.bonds)) {
+    if (part.some((id) => back.has(id))) continue;
+    const ids = new Set(part);
+    const born = part.every((id) => appeared[id] != null) ? Math.max(...part.map((id) => appeared[id])) : null;
+    const from = born != null ? appearLevel(born, now) : 1;
+    added.push({
+      atoms: part.map((id) => at.get(id)!),
+      bonds: before.bonds.filter((b) => ids.has(b.a) && ids.has(b.b)),
+      at: now,
+      from,
+      ...(selected ? { selected: { atoms: part.filter((id) => selected.atoms.has(id)), bonds: before.bonds.filter((b) => ids.has(b.a) && selected.bonds.has(b.id)).map((b) => b.id) } } : {}),
+    });
+  }
+  return added.length ? [...out, ...added] : out;
+}
+
+/**
+ * Each structure of `left` still leaving at `now`, at its size then (`leaveLevel`), about the middle of its atoms: the atoms `place`
+ * gives (as the drawing takes them), each that share of the way from there, and as small to the letter and the line; the same
+ * list of them - null - where none is. `levels`: the size, as a share of its own, of each atom, by id.
+ */
+export function shrunkOut<A extends { id: number }, B, P extends Placed>(left: readonly Left<A, B>[], now: number, place: (a: A) => P): { atoms: P[]; bonds: B[]; levels: Map<number, number> } | null {
+  const atoms: P[] = [];
+  const bonds: B[] = [];
+  const levels = new Map<number, number>();
+  for (const l of left) {
+    const k = leaveLevel(l.at, now, l.from);
+    if (k <= 0) continue;
+    const scaled = scaledAbout(l.atoms.map(place), k);
+    for (const a of scaled) levels.set(a.id, k);
+    atoms.push(...scaled);
+    bonds.push(...l.bonds);
+  }
+  return atoms.length ? { atoms, bonds, levels } : null;
+}
+
+/**
+ * `was` with each structure an Undo or a Redo brought back marked as coming into view at `now`, as a put-down marks its own
+ * (`appearedNow`): every structure of `after` none of whose atoms was in `before`, where the step took nothing off the page (every
+ * atom of `before` is in `after`) and brought no more than `APPEAR_MOST` atoms. `was` itself where none comes. Partly new
+ * structures - a bond or an atom drawn on one - are not marked.
+ */
+export function returnedNow(was: Appeared, before: { atoms: readonly { id: number }[] }, after: { atoms: readonly { id: number }[]; bonds: readonly { a: number; b: number }[] }, now: number): Appeared {
+  if (after.atoms.length <= before.atoms.length) return was;
+  const had = new Set(before.atoms.map((a) => a.id));
+  const there = new Set(after.atoms.map((a) => a.id));
+  if (before.atoms.some((a) => !there.has(a.id))) return was;
+  const fresh = after.atoms.filter((a) => !had.has(a.id));
+  if (fresh.length > APPEAR_MOST) return was;
+  const ids: number[] = [];
+  for (const part of structuresOf(after.atoms, after.bonds)) if (part.every((id) => !had.has(id))) ids.push(...part);
+  if (!ids.length) return was;
+  const out: Record<number, number> = {};
+  for (const id in was) if (now - was[id] < APPEAR_MS) out[id] = was[id];
+  for (const id of ids) out[id] = now;
   return out;
 }

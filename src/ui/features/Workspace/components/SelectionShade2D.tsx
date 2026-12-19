@@ -49,6 +49,7 @@ export default function SelectionShade2D({
   bonds,
   click,
   depth = SELECTION_DEPTH,
+  sizes,
 }: {
   shown: Model;
   atoms: ReadonlySet<number>;
@@ -59,6 +60,8 @@ export default function SelectionShade2D({
   click?: { atomId: number; at: number; fresh: boolean; back: boolean } | null;
   /** Where its discs and bands lie, where it is another's: under the selection's (`SELECTION_DEPTH`), over a ring's fill (-0.05). */
   depth?: { disc: number; band: number };
+  /** The size, as a share of its own, of each atom of a structure on its way out of view, by id (`DrawnLayout`'s `growing`): its shade as small. */
+  sizes?: ReadonlyMap<number, number>;
 }) {
   const clicked = useRef(click);
   clicked.current = click;
@@ -81,9 +84,9 @@ export default function SelectionShade2D({
   const group = useRef<THREE.Group>(null!);
 
   // each part as it is now, and where it stands; those let go kept till they are out of view
-  const now = useMemo(() => selectedParts(shown, atoms, bonds), [shown, atoms, bonds]);
+  const now = useMemo(() => selectedParts(shown, atoms, bonds, sizes), [shown, atoms, bonds, sizes]);
   useEffect(() => {
-    for (const [k, p] of now) parts.current.set(k, { ...parts.current.get(k), level: parts.current.get(k)?.level ?? 0, ...p });
+    for (const [k, p] of now) parts.current.set(k, { ...parts.current.get(k), level: parts.current.get(k)?.level ?? 0, k: undefined, ...p });
     chosen.current = new Set(now.keys());
     paint();
     invalidate();
@@ -112,19 +115,20 @@ export default function SelectionShade2D({
     for (const [k, e] of parts.current) {
       // (a clicked atom's: whole in colour, spreading from it, or drawing back into it)
       const f = s && s.key === k ? s.f : null;
+      const z = e.k ?? 1;
       tint.copy(white).lerp(own, f != null ? 1 : e.level);
       if (e.atom) {
-        m.discs.setMatrixAt(i, f != null ? place.makeScale(f, f, 1).setPosition(e.atom.x, e.atom.y, depth.disc) : place.makeTranslation(e.atom.x, e.atom.y, depth.disc));
+        m.discs.setMatrixAt(i, f != null ? place.makeScale(f, f, 1).setPosition(e.atom.x, e.atom.y, depth.disc) : place.makeScale(z, z, 1).setPosition(e.atom.x, e.atom.y, depth.disc));
         m.discs.setColorAt(i++, tint);
       } else if (e.end) {
         // (a bond's round end: as wide as its band, and as deep)
-        m.discs.setMatrixAt(i, place.makeScale(END_OF_DISC, END_OF_DISC, 1).setPosition(e.end.x, e.end.y, depth.band));
+        m.discs.setMatrixAt(i, place.makeScale(END_OF_DISC * z, END_OF_DISC * z, 1).setPosition(e.end.x, e.end.y, depth.band));
         m.discs.setColorAt(i++, tint);
       } else if (e.bond) {
         const { p, q } = e.bond;
         turn.setFromAxisAngle(upright, Math.atan2(q.y - p.y, q.x - p.x));
         spot.set((p.x + q.x) / 2, (p.y + q.y) / 2, depth.band);
-        size.set(Math.hypot(q.x - p.x, q.y - p.y), r * BAND_OF_DISC, 1);
+        size.set(Math.hypot(q.x - p.x, q.y - p.y), r * BAND_OF_DISC * z, 1);
         m.bands.setMatrixAt(j, place.compose(spot, turn, size));
         m.bands.setColorAt(j++, tint);
       }
@@ -164,6 +168,12 @@ export default function SelectionShade2D({
         continue;
       }
       const to = chosen.current.has(k) ? 1 : 0;
+      // (a part of a structure that has left the page is gone with it, at its last size: not shown again as it fades)
+      if (to === 0 && e.k != null) {
+        parts.current.delete(k);
+        moving = true;
+        continue;
+      }
       if (e.level !== to) {
         const n = follow(e.level, to, d, TAU.quick);
         e.level = Math.abs(n - to) < 0.01 ? to : n;

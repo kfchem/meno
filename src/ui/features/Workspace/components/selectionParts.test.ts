@@ -106,3 +106,16 @@ describe("a bond selected without its atoms", () => {
     expect(selectedParts(wedged, new Set([1, 2]), new Set([4]))).toEqual(selectedParts(propane, new Set([1, 2]), new Set([4])));
   });
 });
+
+describe("the shading of a structure on its way out of the page", () => {
+  it("is each part as small as its atom is drawn (a share of its size), and whole where the atom is at its size", () => {
+    const parts = selectedParts(propane, new Set([1, 2]), new Set([4, 5]), new Map([[1, 0.5], [2, 0.5], [3, 0.5]]));
+    expect(parts.get("a1")).toMatchObject({ k: 0.5 });
+    expect(parts.get("b4")).toMatchObject({ k: 0.5 });
+    // (the round end of a bond at an atom not selected is as small as its atom)
+    expect(parts.get("e3")).toMatchObject({ end: { x: 1.3, y: -0.4 }, k: 0.5 });
+    const whole = selectedParts(propane, new Set([1, 2]), new Set([4]), new Map([[1, 1]]));
+    expect(whole.get("a1")).toEqual({ atom: { x: -1.3, y: -0.4 } });
+    expect(selectedParts(propane, new Set([1]), new Set())).toEqual(selectedParts(propane, new Set([1]), new Set(), new Map()));
+  });
+});

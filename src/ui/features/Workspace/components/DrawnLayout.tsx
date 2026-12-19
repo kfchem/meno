@@ -26,7 +26,7 @@ import { pressHeld } from "./pressHeld";
 import { selectionMoving } from "../utils/dragSelection";
 import { nearZoom, SETTLE_MS, zoomedLarge } from "../utils/largeZoom";
 import { starsAtTheirAtoms } from "../chem/eta";
-import { grownIn, levelsOf } from "../utils/appear";
+import { grownIn, levelsOf, shrunkOut, stillLeaving } from "../utils/appear";
 import { nextWriteStep, writeMoving, writingAt, writtenLetters, type WriteStep } from "../utils/writtenLetters";
 
 /**
@@ -63,6 +63,8 @@ function sameList<T>(a: readonly T[], b: readonly T[]): boolean {
 export const EXTENDING_ATOM_ID = -1;
 /** The new atom a stroke on empty space starts at, while it is drawn. */
 const STROKE_START_ID = -100000;
+const NO_BONDS: readonly Bond[] = [];
+const NO_IDS: ReadonlySet<number> = new Set();
 
 /**
  * The drawing as it stands this frame - the model, with an atom that is being
@@ -225,6 +227,11 @@ export function DrawnLayoutProvider({ children }: { children: ReactNode }) {
   const appeared = useEditor((s) => s.appeared);
   const appearing = useRef(false);
   const levels = useRef<ReadonlyMap<number, number>>(new Map());
+  // (what was taken off the page lately goes out of view the same way: its copy shrunk to its middle, drawn again every frame till it is gone)
+  const leaving = useEditor((s) => s.leaving);
+  const leavingNow = useRef(false);
+  const leavers = useRef<ReadonlySet<number>>(new Set());
+  const leaverBonds = useRef<readonly Bond[]>([]);
   const drawnAtoms: LAtom[] = useMemo(() => {
     if (planned.current !== atoms) {
       // what changed: drawn there at once, or on its way
@@ -306,10 +313,18 @@ export function DrawnLayoutProvider({ children }: { children: ReactNode }) {
     const grown = grownIn(out, model.bonds, appeared, performance.now(), new Set([draggedId, withId].filter((x): x is number => x != null)));
     appearing.current = grown != null;
     levels.current = levelsOf(out, grown);
+    // (and each structure just taken off it, as it was, at its share of its size - after the rest: nothing of it is in the model)
+    const now = performance.now();
+    const gone = stillLeaving(leaving, now) ? shrunkOut(leaving, now, (a: Atom) => layoutAtomOf(a)) : null;
+    leavingNow.current = gone != null;
+    leaverBonds.current = gone ? gone.bonds : NO_BONDS;
+    leavers.current = gone ? new Set(gone.levels.keys()) : NO_IDS;
+    if (gone) levels.current = new Map([...levels.current, ...gone.levels]);
     // (a haptic bond's star at its ring's centre as the ring is drawn - dragged, on its way - chem/eta)
-    return starsAtTheirAtoms(grown ?? out, model);
+    const shown2 = starsAtTheirAtoms(grown ?? out, model);
+    return gone ? [...shown2, ...gone.atoms] : shown2;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- step: a frame of the way there; model: its structures, and fullModel, where what comes into sight stood, read as the way is planned
-  }, [atoms, draggedId, withId, step, appeared]);
+  }, [atoms, draggedId, withId, step, appeared, leaving]);
   // A chain's bonds on their way out (or back): drawn again every frame until they are.
   useFrame(() => {
     if (!growing.current) return;
@@ -326,24 +341,26 @@ export function DrawnLayoutProvider({ children }: { children: ReactNode }) {
   });
   // Coming into view: drawn again every frame until it has.
   useFrame(() => {
-    if (!appearing.current) return;
+    if (!appearing.current && !leavingNow.current) return;
     setStep((n) => n + 1);
     invalidate();
   });
   useEffect(() => {
-    if (glide.current || appearing.current) invalidate();
+    if (glide.current || appearing.current || leavingNow.current) invalidate();
   });
   // (the model's bonds as the layout takes them, the same list while the
   // bonds and the atoms' places are: a drag moves atoms and keeps both)
   const modelBonds = useRef<{ ids: number[]; from: readonly Bond[]; out: LBond[]; index: Map<number, number> } | null>(null);
   const bonds: LBond[] = useMemo(() => {
     let laid = modelBonds.current;
-    if (!laid || !sameIds(laid.ids, drawnAtoms) || !sameList(laid.from, model.bonds)) {
+    // (the bonds of what is leaving after the model's own)
+    const listed = leaverBonds.current.length ? [...model.bonds, ...leaverBonds.current] : model.bonds;
+    if (!laid || !sameIds(laid.ids, drawnAtoms) || !sameList(laid.from, listed)) {
       const index = new Map<number, number>();
       drawnAtoms.forEach((a, i) => index.set(a.id, i));
       const kept = takenBonds.current;
       const out: LBond[] = [];
-      for (const b of model.bonds) {
+      for (const b of listed) {
         const a1 = index.get(b.a);
         const a2 = index.get(b.b);
         if (a1 == null || a2 == null) continue;
@@ -351,7 +368,7 @@ export function DrawnLayoutProvider({ children }: { children: ReactNode }) {
         if (!l || l.a1 !== a1 || l.a2 !== a2) kept.set(b, (l = layoutBond(b, a1, a2)));
         out.push(l);
       }
-      modelBonds.current = laid = { ids: drawnAtoms.map((a) => a.id), from: model.bonds, out, index };
+      modelBonds.current = laid = { ids: drawnAtoms.map((a) => a.id), from: listed, out, index };
     }
     if (!stroke) return laid.out;
     const index = laid.index;
@@ -542,7 +559,7 @@ export function DrawnLayoutProvider({ children }: { children: ReactNode }) {
   );
   lastLaid.current = { atoms: written, layout };
   const value = useMemo(
-    () => ({ atoms: written, bonds: shownBonds, opts, layout, laidAt: layoutZoom, growing: levels.current }),
+    () => ({ atoms: written, bonds: shownBonds, opts, layout, laidAt: layoutZoom, growing: levels.current, leaving: leavers.current }),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- levels: worked out with the atoms, which it changes with
     [written, shownBonds, opts, layout, layoutZoom],
   );

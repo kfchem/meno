@@ -332,6 +332,33 @@ export default function Selection2D({ make3d, asking = false }: { make3d: (atoms
     const atoms = model.atoms.filter((a) => wanted.has(a.id)).map((a) => ({ ...a, x: at.get(a.id)?.x ?? a.x, y: at.get(a.id)?.y ?? a.y }));
     return { atoms, bonds };
   }, [model, drawn.atoms, sel.atoms, sel.bonds]);
+  // (and what was selected of a structure on its way out of the page: its shade shrinks with it, till it is gone - utils/appear)
+  const leaving = useEditor((s) => s.leaving);
+  const shade = useMemo(() => {
+    const going = drawn.leaving;
+    if (!going?.size) return { shown: shownModel, atoms: sel.atoms, bonds: sel.bonds, sizes: undefined };
+    const at = new Map(drawn.atoms.filter((a) => going.has(a.id)).map((a) => [a.id, a]));
+    const atoms = [...shownModel.atoms];
+    const bonds = [...shownModel.bonds];
+    const ids = new Set(sel.atoms);
+    const joined = new Set(sel.bonds);
+    for (const l of leaving) {
+      if (!l.selected || !l.atoms.some((a) => at.has(a.id))) continue;
+      const picked = new Set(l.selected.atoms);
+      for (const b of l.bonds) {
+        if (!l.selected.bonds.includes(b.id)) continue;
+        bonds.push(b);
+        joined.add(b.id);
+        picked.add(b.a).add(b.b);
+      }
+      for (const a of l.atoms) {
+        const d = at.get(a.id);
+        if (d && picked.has(a.id)) atoms.push({ ...a, x: d.x, y: d.y });
+      }
+      for (const id of l.selected.atoms) ids.add(id);
+    }
+    return { shown: { atoms, bonds }, atoms: ids, bonds: joined, sizes: new Map([...(drawn.growing ?? [])].filter(([id]) => going.has(id))) };
+  }, [shownModel, drawn.atoms, drawn.leaving, drawn.growing, leaving, sel.atoms, sel.bonds]);
   // (the atoms a turn takes: those selected, and the two ends of each bond selected - utils/selection `atomsTaken`)
   const taken = useMemo(() => atomsTaken(shownModel, sel), [shownModel, sel]);
   const extent = useMemo(
@@ -715,7 +742,7 @@ export default function Selection2D({ make3d, asking = false }: { make3d: (atoms
   const handlePlace = handleSeen.current.at && handleKept(handleSeen.current.at);
   return (
     <group>
-      <SelectionShade2D shown={shownModel} atoms={sel.atoms} bonds={sel.bonds} click={click} />
+      <SelectionShade2D shown={shade.shown} atoms={shade.atoms} bonds={shade.bonds} sizes={shade.sizes} click={click} />
       <Make3dButton2D make3d={make3d} labels={labels} asking={asking} />
       {lastBox && <primitive object={lastBox.fill} />}
       {lastBox && <primitive object={lastBox.line} />}

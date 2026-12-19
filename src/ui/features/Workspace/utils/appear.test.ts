@@ -1,7 +1,7 @@
 // What is put on the page comes into view, grown from its middle (utils/appear): known answers for the size at each time, which structures
 // grow and which stay, and what a put-down marks.
 import { describe, expect, it } from "vitest";
-import { APPEAR_FROM, APPEAR_MOST, APPEAR_MS, appearLevel, appearedNow, grownIn, levelsOf, lettersAt, stillAppearing } from "./appear";
+import { APPEAR_FROM, APPEAR_MOST, APPEAR_MS, LEAVE_MOST, LEAVE_MS, LEAVE_TO, LETTERS_TO, type Left, appearLevel, appearedNow, grownIn, leaveLevel, leftNow, lettersAt, lettersLeaving, levelsOf, returnedNow, shrunkOut, stillAppearing, stillLeaving } from "./appear";
 
 const atom = (id: number, x: number, y: number, magnified?: number) => ({ id, x, y, ...(magnified != null ? { magnified } : {}) });
 const bond = (a: number, b: number) => ({ a, b });
@@ -108,5 +108,165 @@ describe("the letters of a structure coming into view", () => {
     expect([...levels.keys()]).toEqual([1, 2]);
     expect(levels.get(1)).toBeCloseTo(0.05, 10);
     expect(levelsOf(atoms, null).size).toBe(0);
+  });
+});
+
+describe("how large a structure is as it leaves the page: the mirror of coming in", () => {
+  it("takes as long as coming in, and ends where coming in starts", () => {
+    expect(LEAVE_MS).toBe(APPEAR_MS);
+    expect(LEAVE_TO).toBe(APPEAR_FROM);
+  });
+  it("is whole at the start, 0.88125 at the half (eased in: 1 - 0.95 * 0.5^3), 0.5136 at four fifths, and gone once the time is up", () => {
+    expect(leaveLevel(1000, 1000)).toBeCloseTo(1, 10);
+    expect(leaveLevel(1000, 1000 + LEAVE_MS / 2)).toBeCloseTo(1 - 0.95 * 0.125, 10);
+    expect(leaveLevel(1000, 1000 + LEAVE_MS * 0.8)).toBeCloseTo(1 - 0.95 * 0.512, 10);
+    expect(leaveLevel(1000, 1000 + LEAVE_MS - 0.001)).toBeCloseTo(0.05, 3);
+    expect(leaveLevel(1000, 1000 + LEAVE_MS)).toBe(0);
+  });
+  it("is, at each time, the size coming in has at the time that remains", () => {
+    for (let t = 0; t < LEAVE_MS; t += 11) expect(leaveLevel(0, t)).toBeCloseTo(appearLevel(0, LEAVE_MS - t), 10);
+  });
+  it("never goes up as time goes on, and starts from how far a structure still coming in had come", () => {
+    let last = 2;
+    for (let t = 0; t <= LEAVE_MS; t += 5) {
+      const k = leaveLevel(0, t);
+      expect(k).toBeLessThanOrEqual(last);
+      last = k;
+    }
+    expect(leaveLevel(0, 0, 0.4)).toBeCloseTo(0.4, 10);
+    expect(leaveLevel(0, LEAVE_MS / 2, 0.4)).toBeCloseTo(0.4 * 0.88125, 10);
+  });
+});
+
+describe("the letters of a structure leaving go before its bonds", () => {
+  it("are whole at its size and gone at three quarters of it - a good way before half", () => {
+    expect(lettersLeaving(1)).toBe(1);
+    expect(lettersLeaving(0.875)).toBeCloseTo(0.5, 10);
+    expect(lettersLeaving(LETTERS_TO)).toBe(0);
+    expect(lettersLeaving(0.3)).toBe(0);
+    expect(LETTERS_TO).toBeGreaterThan(0.5);
+  });
+  it("are gone, by the clock, before the structure is half its size, and none comes back", () => {
+    let half = -1;
+    let gone = -1;
+    for (let t = 0; t <= LEAVE_MS; t += 1) {
+      const k = leaveLevel(0, t);
+      if (gone < 0 && lettersLeaving(k) === 0) gone = t;
+      if (half < 0 && k <= 0.5) half = t;
+      if (gone >= 0) expect(lettersLeaving(k)).toBe(0);
+    }
+    // (measured: letters gone at 141 ms, half size at 178 ms, of 220)
+    expect(gone).toBeGreaterThan(0);
+    expect(gone).toBeLessThan(half);
+    expect(half).toBeLessThan(LEAVE_MS);
+  });
+  it("go out where the ones coming in come in later (0.5 against 0.75)", () => {
+    expect(lettersAt(0.75)).toBeCloseTo(0.5, 10);
+    expect(lettersLeaving(0.75)).toBe(0);
+  });
+});
+
+describe("leftNow: the structures a step took off the page", () => {
+  type TA = { id: number; x: number; y: number };
+  type TB = { id: number; a: number; b: number };
+  const A = (id: number): TA => ({ id, x: id, y: 0 });
+  const B = (id: number, a: number, b: number): TB => ({ id, a, b });
+  const two: { atoms: TA[]; bonds: TB[] } = { atoms: [A(1), A(2), A(3), A(4), A(5)], bonds: [B(1, 1, 2), B(2, 2, 3), B(3, 4, 5)] };
+  const without = (ids: number[]) => ({ atoms: two.atoms.filter((a) => !ids.includes(a.id)), bonds: two.bonds.filter((b) => !ids.includes(b.a) && !ids.includes(b.b)) });
+  it("is what it was where nothing is gone: the same list", () => {
+    const was: readonly Left<TA, TB>[] = [];
+    expect(leftNow(was, two, two, 0)).toBe(was);
+  });
+  it("takes each structure none of whose atoms is left, as it was, with when and how large it showed", () => {
+    const out = leftNow<TA, TB>([], two, without([4, 5]), 100);
+    expect(out).toHaveLength(1);
+    expect(out[0].atoms.map((a) => a.id)).toEqual([4, 5]);
+    expect(out[0].bonds.map((b) => b.id)).toEqual([3]);
+    expect(out[0]).toMatchObject({ at: 100, from: 1 });
+    expect(leftNow<TA, TB>([], two, { atoms: [], bonds: [] }, 0).map((l) => l.atoms.length).sort()).toEqual([2, 3]);
+  });
+  it("takes none of a structure only partly taken: an atom or a bond of it is a change to it, not its going", () => {
+    expect(leftNow<TA, TB>([], two, without([1]), 0).map((l) => l.atoms.map((a) => a.id))).toEqual([]);
+    expect(leftNow<TA, TB>([], two, { atoms: two.atoms, bonds: two.bonds.slice(1) }, 0)).toEqual([]);
+  });
+  it("takes none where the step put something on the page: a structure made over is not one that left", () => {
+    const over = { atoms: [A(1), A(2), A(3), A(9)], bonds: [B(1, 1, 2), B(2, 2, 3)] };
+    expect(leftNow<TA, TB>([], two, over, 0)).toEqual([]);
+  });
+  it("lets go of those whose time is up, and of those whose atoms are back (an undo, then a redo)", () => {
+    const first = leftNow<TA, TB>([], two, without([4, 5]), 100);
+    const rest = without([4, 5]);
+    expect(leftNow(first, rest, rest, 100 + LEAVE_MS - 1)).toHaveLength(1);
+    expect(leftNow(first, rest, rest, 100 + LEAVE_MS)).toEqual([]);
+    expect(leftNow(first, without([4, 5]), two, 150)).toEqual([]);
+  });
+  it("starts a structure still coming in from how far it had come", () => {
+    const out = leftNow<TA, TB>([], two, without([4, 5]), 100, { 4: 0, 5: 0 });
+    expect(out[0].from).toBeCloseTo(appearLevel(0, 100), 10);
+    expect(out[0].from).toBeLessThan(1);
+    // (one only partly marked, or whose time is up, shows whole)
+    expect(leftNow<TA, TB>([], two, without([4, 5]), 100, { 4: 0 })[0].from).toBe(1);
+    expect(leftNow<TA, TB>([], two, without([4, 5]), 1000, { 4: 0, 5: 0 })[0].from).toBe(1);
+  });
+  it("keeps what was selected of each", () => {
+    const out = leftNow<TA, TB>([], two, without([4, 5]), 0, {}, { atoms: new Set([4, 1]), bonds: new Set([3, 1]) });
+    expect(out[0].selected).toEqual({ atoms: [4], bonds: [3] });
+  });
+  it("lets a deletion of more atoms than are laid out afresh at each frame go at once", () => {
+    const many: { atoms: TA[]; bonds: TB[] } = { atoms: Array.from({ length: LEAVE_MOST + 1 }, (_, i) => A(i + 1)), bonds: [] };
+    expect(leftNow<TA, TB>([], many, { atoms: [], bonds: [] }, 0)).toEqual([]);
+    expect(leftNow<TA, TB>([], { atoms: many.atoms.slice(0, LEAVE_MOST), bonds: [] }, { atoms: [], bonds: [] }, 0)).toHaveLength(LEAVE_MOST);
+  });
+});
+
+describe("shrunkOut: each structure leaving, about its middle", () => {
+  const place = (a: ReturnType<typeof atom>) => ({ ...a });
+  const left = (at: number, from = 1) => ({ atoms: [atom(1, 0, 0), atom(2, 2, 0)], bonds: [bond(1, 2)], at, from });
+  it("is nothing where none is leaving", () => {
+    expect(shrunkOut([], 0, place)).toBeNull();
+    expect(stillLeaving([], 0)).toBe(false);
+    expect(shrunkOut([left(0)], LEAVE_MS, place)).toBeNull();
+    expect(stillLeaving([left(0)], LEAVE_MS)).toBe(false);
+    expect(stillLeaving([left(0)], LEAVE_MS - 1)).toBe(true);
+  });
+  it("draws a structure whole at the start, and at the half 0.88125 of its size about its middle, its letters and lines as small (magnified)", () => {
+    const first = shrunkOut([left(0)], 0, place)!;
+    expect(first.atoms[0]).toMatchObject({ id: 1, x: 0, y: 0, magnified: 1 });
+    const half = shrunkOut([left(0)], LEAVE_MS / 2, place)!;
+    expect(half.atoms[0].x).toBeCloseTo(1 - 0.88125, 10);
+    expect(half.atoms[1].x).toBeCloseTo(1 + 0.88125, 10);
+    expect(half.atoms[0].magnified).toBeCloseTo(0.88125, 10);
+    expect(half.levels.get(2)).toBeCloseTo(0.88125, 10);
+    expect(half.bonds).toEqual([bond(1, 2)]);
+  });
+  it("draws what is already as small as it is shown smaller still (magnified times its share)", () => {
+    const out = shrunkOut([{ ...left(0), atoms: [atom(1, 0, 0, 0.5), atom(2, 2, 0, 0.5)] }], LEAVE_MS / 2, place)!;
+    expect(out.atoms[0].magnified).toBeCloseTo(0.5 * 0.88125, 10);
+  });
+  it("draws each of several by its own time", () => {
+    const out = shrunkOut([left(0), { ...left(LEAVE_MS / 2), atoms: [atom(5, 0, 0), atom(6, 2, 0)] }], LEAVE_MS / 2, place)!;
+    expect(out.levels.get(1)).toBeCloseTo(0.88125, 10);
+    expect(out.levels.get(5)).toBeCloseTo(1, 10);
+  });
+});
+
+describe("returnedNow: the structures an undo or a redo brought back", () => {
+  const A = (id: number) => ({ id, x: id, y: 0 });
+  const g = (ids: number[], bonds: { a: number; b: number }[] = []) => ({ atoms: ids.map(A), bonds });
+  it("marks each wholly new structure at the time, and keeps those still coming", () => {
+    const out = returnedNow({ 9: 500 }, g([9]), g([9, 1, 2, 3, 4], [{ a: 1, b: 2 }, { a: 3, b: 4 }]), 600);
+    expect(out).toEqual({ 9: 500, 1: 600, 2: 600, 3: 600, 4: 600 });
+  });
+  it("is what it was where nothing came, something was taken, or a structure is only partly new", () => {
+    const was = {};
+    expect(returnedNow(was, g([1, 2]), g([1, 2]), 0)).toBe(was);
+    expect(returnedNow(was, g([1, 2]), g([1, 3, 4]), 0)).toBe(was);
+    expect(returnedNow(was, g([1]), g([1, 2], [{ a: 1, b: 2 }]), 0)).toBe(was);
+  });
+  it("marks none of more atoms than are laid out afresh at each frame", () => {
+    const many = Array.from({ length: APPEAR_MOST + 1 }, (_, i) => i + 1);
+    const was = {};
+    expect(returnedNow(was, g([]), g(many), 0)).toBe(was);
+    expect(Object.keys(returnedNow(was, g([]), g(many.slice(0, APPEAR_MOST)), 0))).toHaveLength(APPEAR_MOST);
   });
 });
