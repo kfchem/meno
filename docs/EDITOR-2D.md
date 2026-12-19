@@ -799,7 +799,9 @@ bond with no other bond at either end - a structure of two atoms - goes as
 the pointer goes, up against an atom in its way. Nothing is moved until it
 is let go: the preview springs the bond to its place as the pointer goes
 (`MovePreview2D`, `springPoint`; `MOVE_SPRING`, as an atom's), thin lines
-going from its atoms' other neighbours to where the pointer holds them, and
+going from its atoms' other neighbours to where the pointer holds them - the
+highlight's ring at each end of those lines, coming in and going out as the
+ring behind an atom under the pointer does (`components/ringTiming`) - and
 the drawing lays its two atoms out there (`moveDrag.bond`, DrawnLayout). Let
 go, the two are put there as one undo step, with what the move leaves apart
 settled in it (`settleMove`), and the frames are settled as after any drag.

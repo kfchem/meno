@@ -138,6 +138,8 @@ source of its measures):
 - **Pointed at, an atom**: a filled disc of `highlight` at `ALPHA.highlight`
   (0.6), radius 0.26 of a bond, swelling in (`AtomsHoverRings2D`); **a
   bond**: a band 0.16 of a bond wide (`HoverOverlay2D`).
+- **Dragged, an atom or a bond**: the thin lines of the drag, and the same disc at each end of them, in and out as the pointed-at atom's
+  (`MovePreview2D`, `components/ringTiming`).
 - **Selected**: a disc under each atom (radius 0.26 of a bond) and a band
   along each bond (1.1 times the disc's radius), in `SELECTION_SHADE`
   (the highlight at 0.45 of its strength, opaque, so that where discs

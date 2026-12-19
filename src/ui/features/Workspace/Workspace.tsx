@@ -3604,7 +3604,8 @@ function WorkspaceContent({
           antialias: true,
           alpha: false,
           depth: true,
-          stencil: false,
+          // (a stencil, for what blends once where its shapes overlap: components/blendOnce)
+          stencil: true,
           powerPreference: "high-performance",
         }}
         onCreated={onCreated}
