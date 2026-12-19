@@ -10,7 +10,8 @@ import { fadeLetters } from "./labelFade";
  * a typeface of their own. One batch draws them all: troika keeps every
  * typeface's letters in one atlas.
  */
-export type BatchRun = { text: string; x: number; y: number; size: number; color: string; italic: boolean; bold: boolean; font?: string };
+/** A run of a label as the batch draws it; `scale`, drawn that much smaller than set, by its own transform (a structure coming into view or leaving). */
+export type BatchRun = { text: string; x: number; y: number; size: number; color: string; italic: boolean; bold: boolean; font?: string; scale?: number };
 
 /** How far an italic run leans, and how much a bold one's letters are thickened: as Labels2D draws them one by one. */
 export const ITALIC_SLANT = Math.tan((12 * Math.PI) / 180);
@@ -306,6 +307,14 @@ export class TextBatch {
   }
 }
 
+/**
+ * The size a run laid out `size` large at `k` of its structure's size is set at: its size whole, kept to nine figures, so that it is
+ * the same number at every `k` and its letters are not set again (components/textBatch: only the transform changes).
+ */
+export function atSize(size: number, k: number): number {
+  return Number((size / k).toPrecision(9));
+}
+
 /** A member of the batch set as a run of a label has it: its letters, font, size, colour, place - leaning, or bold; `font`, the batch's. */
 function dress(t: Text, run: BatchRun, opacity: number, font: string): void {
   t.font = run.font ?? font;
@@ -320,13 +329,16 @@ function dress(t: Text, run: BatchRun, opacity: number, font: string): void {
     t.outlineColor = run.color;
     t.outlineOpacity = opacity;
   }
+  // (drawn smaller than set by its transform alone: troika sets its letters again, off the page's thread, only as its size changes)
+  const k = run.scale ?? 1;
   if (run.italic) {
     // (leaning about its baseline: a matrix of its own, as the batch draws each member by its matrix)
     t.matrixAutoUpdate = false;
-    t.matrix.set(1, ITALIC_SLANT, 0, run.x, 0, 1, 0, run.y, 0, 0, 1, 0, 0, 0, 0, 1);
+    t.matrix.set(k, ITALIC_SLANT * k, 0, run.x, 0, k, 0, run.y, 0, 0, k, 0, 0, 0, 0, 1);
   } else {
     t.matrixAutoUpdate = true;
     t.position.set(run.x, run.y, 0);
+    t.scale.setScalar(k);
     t.updateMatrix();
   }
 }

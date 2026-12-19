@@ -271,11 +271,8 @@ export type LineSeg = {
   widthPx: number;
   /** Its colour, where it is not the bonds' (as CSS). */
   color?: string;
-  /** A mark of a label's - a charge's sign (`labelMarks`) - the atom it is of, by index: drawn as strong as that atom's letters. */
-  label?: number;
 };
-/** A shape filled; `label`, a mark of a label's - a charge's circle - the atom it is of, by index (`labelMarks`): drawn as strong as that atom's letters. */
-export type Poly = { points: Vec2[]; color?: string; label?: number };
+export type Poly = { points: Vec2[]; color?: string };
 /**
  * A stroked curve: cubic Bezier segments end to end, its points the start
  * then three for each segment (two controls and an end) - as EMF's
@@ -508,8 +505,7 @@ export type PlacedRun = {
  * `r` its long half-axis along `angle` and `squash` its short one's share
  * of that.
  */
-/** A filled circle; `label`, a mark of a label's - a radical's dot - the atom it is of, by index (`labelMarks`): drawn as strong as that atom's letters. */
-export type Circle = { c: Vec2; r: number; key?: string; squash?: number; angle?: number; color?: string; label?: number };
+export type Circle = { c: Vec2; r: number; key?: string; squash?: number; angle?: number; color?: string };
 
 /** The points round a circle or an ellipse, `n` of them, closed. */
 export function circlePoints(c: Circle, n = 64): Vec2[] {
@@ -1024,10 +1020,7 @@ export function unpairedDots(t: TextItem, fontSize: number, set: LabelSet, lineW
  * The marks of the labels, drawn: a charge of one as its sign in a circle,
  * a radical as a dot, or two for a carbene's pair - in lines, shapes and
  * filled circles, as the rest of the drawing is, a little lighter than a
- * bond's line. Each says the atom it is of (`label`): it belongs with its
- * letters, and is drawn as strong as they are - where a drawing holds its
- * letters back, as a structure comes into view or leaves it, its marks with
- * them.
+ * bond's line.
  */
 function labelMarks(
   texts: readonly TextItem[],
@@ -1041,16 +1034,13 @@ function labelMarks(
   const fills: Circle[] = [];
   const w = lineWorld * 0.8;
   for (const t of texts) {
-    // (the atom it is of: a label's, or the one a charge set beside is of)
-    const of = t.beside ? t.markOf : t.atom;
-    const label = of != null ? { label: of } : {};
     // (two electrons of the atom's own: a triplet's apart, a singlet's pair together)
-    for (const dot of unpairedDots(t, fontSize, set, lineWorld)) fills.push({ ...dot, ...(t.color ? { color: t.color } : {}), ...label });
+    for (const dot of unpairedDots(t, fontSize, set, lineWorld)) fills.push({ ...dot, ...(t.color ? { color: t.color } : {}) });
     for (const run of placeLabel(t, fontSize, set)) {
       if (!run.mark) continue;
       const { c, r } = markCircle(run);
       // (in its label's colour, where it has one)
-      const color = t.color ? { color: t.color, ...label } : label;
+      const color = t.color ? { color: t.color } : {};
       if (run.mark === "radical") {
         const dot = Math.max(lineWorld * 1.25, run.size * 0.075);
         const two = [...run.text].length > 1;

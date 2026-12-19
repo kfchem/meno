@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } fr
 import { Text } from "troika-three-text";
 import * as THREE from "three";
 import { readFileSync } from "node:fs";
-import { BATCH_MOST, PACKED_COLOUR, TextBatch, type BatchRun } from "./textBatch";
+import { BATCH_MOST, ITALIC_SLANT, PACKED_COLOUR, TextBatch, atSize, type BatchRun } from "./textBatch";
 import { measured } from "../../../../testing/timeouts";
 
 const run = (text: string, more: Partial<BatchRun> = {}): BatchRun => ({ text, x: 1, y: 2, size: 0.5, color: "#141414", italic: false, bold: false, ...more });
@@ -66,6 +66,34 @@ describe("texts drawn as a batch", () => {
     expect(new THREE.Vector3(0, 1, 0).applyMatrix4(t.matrix).x).toBeGreaterThan(3);
     expect(bu.position.toArray()).toEqual([3.3, 4, 0]);
     expect([t.anchorX, t.anchorY]).toEqual(["left", "top-baseline"]);
+  });
+
+  it("draws a run smaller than it is set by its transform alone: its size the same, its letters not set again as it grows", () => {
+    const b = new TextBatch("font.ttf", 30);
+    b.set("a", {}, [run("H", { x: 1, y: 2, size: atSize(0.05 * 0.5, 0.05), scale: 0.05 }), run("2", { x: 1.1, y: 2, size: 0.4, scale: 0.05, italic: true })], 1);
+    const [h, two] = [...b.members()];
+    expect(h.fontSize).toBe(0.5);
+    expect(h.scale.toArray()).toEqual([0.05, 0.05, 0.05]);
+    expect(new THREE.Vector3(1, 0, 0).applyMatrix4(h.matrix).toArray()).toEqual([1.05, 2, 0]);
+    // (a leaning one: leaning and as small)
+    const tip = new THREE.Vector3(0, 1, 0).applyMatrix4(two.matrix);
+    expect(tip.x).toBeCloseTo(1.1 + ITALIC_SLANT * 0.05, 10);
+    expect(tip.y).toBeCloseTo(2.05, 10);
+    // (its letters set, as troika does once it has set them)
+    for (const t of [h, two]) (t as unknown as { _needsSync: boolean })._needsSync = false;
+    // (the next frames: laid out larger, set at the same size - nothing to set again, only the transform)
+    for (const k of [0.2499654, 0.4197, 0.77226]) {
+      b.set("a", {}, [run("H", { x: 1, y: 2, size: atSize(k * 0.5, k), scale: k }), run("2", { x: 1.1, y: 2, size: atSize(k * 0.4, k), scale: k, italic: true })], 1);
+      expect(h.fontSize).toBe(0.5);
+      expect(two.fontSize).toBe(0.4);
+      expect(h.scale.x).toBe(k);
+      for (const t of [h, two]) expect((t as unknown as { _needsSync: boolean })._needsSync).toBe(false);
+    }
+    // (at its size: as it always was)
+    b.set("a", {}, [run("H", { x: 1, y: 2, size: 0.5 }), run("2", { x: 1.1, y: 2, size: 0.4, italic: true })], 1);
+    expect(h.scale.toArray()).toEqual([1, 1, 1]);
+    expect(new THREE.Vector3(0, 1, 0).applyMatrix4(two.matrix).y).toBeCloseTo(3, 10);
+    b.dispose();
   });
 
   it("thickens a bold run with an outline of its own colour, faded with it", () => {
