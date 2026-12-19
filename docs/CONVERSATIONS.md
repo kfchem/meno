@@ -763,7 +763,8 @@ words, numbers and colours*, below).
   or a wavy line say something of a single bond's end alone. A wedge is
   narrow at the end named, which must be one of the bond's two atoms; not
   named, where a wedge of that kind is already narrow, else where a wedge
-  freshly drawn there is (the end with more bonds). Its answer gives the
+  freshly drawn there is (its stereocentre, else the structure's side:
+  docs/EDITOR-2D.md, *Where a fresh wedge is narrow*). Its answer gives the
   bond, how it is drawn and the wedge's narrow end, and each centre that
   reads otherwise now (`centres`: C2 now R).
 - **A bond's order**, `{"command": "set", "id": "bond:7", "order": "double"}` - `single`,

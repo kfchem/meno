@@ -2299,16 +2299,49 @@ Both go together, because both touch every layer.
   with more bonds unless the bond said otherwise, counted again after
   every edit: two bonds drawn out of a wedge's wide end could move it to
   the other atom, turning one configuration into another with nothing
-  said. A wedge given no narrow end is narrow at the end with more bonds
-  as the edit leaves it (its first atom on a tie), and from then on keeps
-  it. A wedge or hashed wedge chosen from a bond's menu is narrow there
-  too, whatever end the bond was narrow at before - a plain bond the
-  click's round left narrow at its other end, a wedge turned about (until
-  then it kept that end, so a wedge chosen after the round came out the
-  other way round). The key 1 on a single bond, and a click, run plain,
-  wedge, hashes, and plain again with the other end narrow next time
-  round; the wedge's icon in its menu, pressed again, turns its narrow end
-  to the other atom. Only these two turn a wedge about.
+  said. A wedge read with no narrow end - from a file that holds none -
+  is narrow at the end with more bonds as the edit leaves it (its first
+  atom on a tie), and from then on keeps it. A wedge or hashed wedge freshly
+  given to a bond is narrow where the next paragraph says; one chosen from
+  a bond's menu is narrow there too, whatever end the bond was narrow at
+  before - a plain bond the click's round left narrow at its other end, a
+  wedge turned about (until then it kept that end, so a wedge chosen after
+  the round came out the other way round). The key 1 on a single bond, and
+  a click, run plain, wedge, hashes, and plain again with the other end
+  narrow next time round; the wedge's icon in its menu, pressed again,
+  turns its narrow end to the other atom. Only these two turn a wedge
+  about.
+- **Where a fresh wedge is narrow** (`chem/drawing.ts` `freshNarrowEnd`).
+  A wedge says something of the atom at its narrow end only (IUPAC 2006,
+  ST-1), so a wedge or hashed wedge given to a plain single bond - by the
+  key 1, a click, its menu, or a conversation that names no end - is
+  narrow, by the structure the bond is in, whatever the drawing states:
+  1. at the end that is a stereocentre, where the other is not - on
+     4-tert-butylcyclohexan-1-ol's bond to its tert-butyl, at C4;
+  2. else at the end that can be one, where the other cannot - on
+     tert-butyl-, isopropyl- and phenylcyclohexane's bond to the ring, at
+     C1, never at the tert-butyl's C, the isopropyl's CH or the phenyl's
+     carbon. An atom cannot be one where two of the groups that hang from
+     it alone are alike, as a tert-butyl's three methyls are, whatever
+     the rest of the structure holds; cyclohexyl C1 can, its two ring
+     branches being alike only while the ring is (lib/chem/perception/stereo
+     `structureCentre`);
+  3. else - both ends, or neither - at the end on the structure's side,
+     never at a group's own centre: at a ring's atom, where the other end is
+     in none (tert-butyl- and isopropylbenzene's ring carbon, octylbenzene's
+     though the chain is longer; (4-methylcyclohexyl)ethanol's ring C1, where
+     both ends are stereocentres); else, the bond in no ring, at the end with
+     more atoms other than H on its side once the bond is cut
+     (2,2-dimethylheptane's C3, not its tert-butyl's C; pentane-2,3-diol's
+     C3, where both ends are stereocentres);
+  4. else as a wedge read with no narrow end is (above).
+  A bond drawn out from an atom to a new one is narrow at the atom it was
+  drawn from, by step 3. Where the key 1's round left a plain bond narrow
+  at its other end, the next wedge is narrow there: the person's choice
+  holds. Nothing already drawn turns about: a wedge drawn, read from a file
+  or laid out keeps its narrow end. Before, a fresh wedge was narrow at the
+  end with more bonds (its first atom on a tie), and so at a tert-butyl's C
+  on its bond to a ring.
 - **A Fischer projection** (2026-11-18). A structure drawn as one - each
   stereocentre a cross of four plain bonds on the page's axes, the chain
   upright, its centres one above another - states no configuration of

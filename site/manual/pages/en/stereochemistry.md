@@ -8,6 +8,7 @@ A wedge says that the bond comes towards you from the atom at its narrow end; a 
 
 - Point at a single bond and press 1 again and again: wedge, hashed wedge, plain, and the next wedge narrow at the other atom. Clicks on the bond go round the same way: the first chooses it, and each click after that turns it ([Drawing](drawing#bonds)).
 - A bond's right-click menu - unless whole structures are selected, when the menu is theirs - has, among the icons at its top, a wedge and a hashed wedge (their tips: *Wedge*, *Hashed wedge*); pressed again, the icon turns the narrow end to the other atom ([Drawing](drawing#menus)).
+- A wedge you give a bond is narrow at its stereocentre. Where neither end is one, it is narrow at the ring's or the chain's atom, never at the centre of a group such as a tert-butyl's carbon: on tert-butylcyclohexane, at the ring's carbon.
 - A wedge keeps its narrow end at its atom while you draw on: bonds added at either end do not move it.
 - *Wavy bond*, under *More kinds of bond*, says the configuration at that atom is not known.
 - A structure drawn as a Fischer projection - each stereocentre a cross of plain bonds, one above another - states nothing as drawn. Chosen whole - press and hold it - its right-click menu offers *Read as Fischer projection*: the level bonds at each cross become wedges, and the configuration is then the drawing's. One undo takes it back.
