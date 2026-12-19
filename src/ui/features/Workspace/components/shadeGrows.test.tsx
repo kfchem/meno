@@ -128,4 +128,12 @@ describe("the shade of a structure coming into view", () => {
     await leaving.frame();
     expect(leaving.discs()).toHaveLength(0);
   });
+  it("of a structure that has left the page goes in the commit that takes its last step off the drawing: not a frame on its own after its lines", async () => {
+    const leaving = await shade({ shown: two(0.13), atoms: new Set([1, 2]), bonds: new Set([3]), sizes: new Map([[1, 0.13], [2, 0.13]]), gone: new Set([1, 2]) });
+    await leaving.frame();
+    expect(leaving.committed.discs).toHaveLength(2);
+    // (its way out over: nothing of it in the model, nor in the drawing)
+    await leaving.again({ shown: { atoms: [], bonds: [] } as unknown as Model, atoms: new Set(), bonds: new Set() });
+    expect(leaving.committed.discs).toHaveLength(0);
+  });
 });

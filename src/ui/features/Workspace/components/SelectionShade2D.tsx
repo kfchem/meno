@@ -91,6 +91,9 @@ export default function SelectionShade2D({
   // (written in the same commit as the layout they stand by, as the drawing's lines are: a frame drawn between would show the
   // shade where the structure was, and as large as it was)
   useLayoutEffect(() => {
+    // (a part of a structure that has left the page is gone with it, at its last size, in the frame its lines go: not shown
+    // again as it fades, nor a frame on its own)
+    for (const [k, e] of parts.current) if (e.left && !now.has(k)) parts.current.delete(k);
     for (const [k, p] of now) parts.current.set(k, { ...parts.current.get(k), level: parts.current.get(k)?.level ?? 0, k: undefined, left: undefined, ...p });
     chosen.current = new Set(now.keys());
     paint();
@@ -173,12 +176,6 @@ export default function SelectionShade2D({
         continue;
       }
       const to = chosen.current.has(k) ? 1 : 0;
-      // (a part of a structure that has left the page is gone with it, at its last size: not shown again as it fades)
-      if (to === 0 && e.left) {
-        parts.current.delete(k);
-        moving = true;
-        continue;
-      }
       if (e.level !== to) {
         const n = follow(e.level, to, d, TAU.quick);
         e.level = Math.abs(n - to) < 0.01 ? to : n;

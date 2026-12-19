@@ -3122,8 +3122,10 @@ wedges and the shade of its selection, sized as its atoms are drawn - is
 written in the commit that brings its layout, so that no frame shows one
 layer at one size and another at the last: written after it, the joins of a
 growing structure showed as stray dots round the lines of the step before,
-and its shade at its whole size round a structure a twentieth of it. Its
-letters are held back until it is half its size (`lettersAt`). A structure
+and its shade at its whole size round a structure a twentieth of it. The
+shade of one that has left goes in the commit that takes its last step off
+the drawing, not a frame after its lines. Its letters are held back until it
+is half its size (`lettersAt`). A structure
 marked more than 220 ms before the drawing first sees it - the canvas made
 again - is in view already.
 
