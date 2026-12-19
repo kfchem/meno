@@ -3080,8 +3080,8 @@ drawn ones, so that a structure can be pressed and dragged at once, and one
 the pointer has hold of is drawn whole. A put-down of more than 400 atoms
 comes in at once: it would be laid out afresh at each frame. Not a put-down,
 so not marked: a copy dragged (in hand), an atom or bond drawn, a structure
-grown on one there, Clean-up, and Undo and Redo, which keep their own
-motion.
+grown on one there and Clean-up. An Undo or Redo that brings a whole
+structure back marks it too (below).
 
 A whole structure in 2D taken off the page leaves the same way in reverse: it
 shrinks to its own middle over the same 220 ms, eased in (the time-reverse of
@@ -3102,7 +3102,10 @@ with it). The letters go out ahead of the bonds - none once the structure
 is under three quarters of its size, as the letters of one coming in show at
 half (`lettersLeaving`) - since a letter is set a frame behind the drawing
 and would stand out, large, beside what is left of it. Undo of a delete and
-Redo of a put-down, which bring a structure back, still do so at once.
+Redo of a put-down, which bring a structure back, grow it in as a put-down
+does: the store marks each wholly new structure of a step that took nothing
+off the page, for an undo or a redo only (`returnedNow`, in the same place as
+`leftNow`; at most 400 atoms, a file opened is not one).
 
 Fit takes in what is drawn round a selection as well as the structures - its turn handle, its port and its 3D button, each as large on the page at any zoom - so that they lie inside the view with a margin (components/selectionHandles).
 

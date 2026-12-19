@@ -130,13 +130,38 @@ describe("what is not a put-down is not marked", () => {
     expect(st().appeared).toEqual({});
   });
 
-  it("an undo and a redo of a put-down, which keep what they did before", () => {
+  it("an undo and a redo of a put-down: the redo brings it back growing in, as a put-down does (utils/appear `returnedNow`)", () => {
+    const { doc, st, allMarked } = editor();
+    st().pasteModel({ ...drawn(), arrows: [], pluses: [] } as Drawn);
+    doc.undo();
+    expect(st().model.atoms).toHaveLength(0);
+    const marked = st().appeared;
+    doc.redo();
+    expect(st().model.atoms).toHaveLength(3);
+    expect(allMarked()).toBe(true);
+    expect(st().appeared).not.toBe(marked);
+  });
+
+  it("an undo of a delete brings the structure back growing in", () => {
+    const { doc, st, allMarked } = editor();
+    st().pasteModel({ ...drawn(), arrows: [], pluses: [] } as Drawn);
+    st().deleteSelection();
+    expect(st().model.atoms).toHaveLength(0);
+    doc.undo();
+    expect(st().model.atoms).toHaveLength(3);
+    expect(allMarked()).toBe(true);
+    expect(stillAppearing(st().appeared, performance.now())).toBe(true);
+  });
+
+  it("an undo of a bond or an atom, which brings back part of a structure, and a file opened, mark nothing", () => {
     const { doc, st } = editor();
     st().pasteModel({ ...drawn(), arrows: [], pluses: [] } as Drawn);
     const marked = st().appeared;
+    st().deleteAtom(3);
     doc.undo();
-    doc.redo();
     expect(st().model.atoms).toHaveLength(3);
+    expect(st().appeared).toBe(marked);
+    doc.reset(createWorkspaceDocument().getState());
     expect(st().appeared).toBe(marked);
   });
 });

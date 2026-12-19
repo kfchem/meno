@@ -38,7 +38,7 @@ import { createConversationsSlice } from "./slices/conversationsSlice";
 import { createInksSlice } from "./slices/inksSlice";
 import { createRecordsSlice } from "./slices/recordsSlice";
 import { shownModel } from "../utils/stacks";
-import { leftNow } from "../utils/appear";
+import { leftNow, returnedNow } from "../utils/appear";
 import { pdfPageHeld } from "../utils/pdfPage";
 import { withGrowth, withLooks, type Look } from "../utils/molecule3d";
 import { turnsAcross } from "./turnJournal";
@@ -261,8 +261,11 @@ export function connectStoreToDocument(
       // (a structure taken off the page - by a deletion, a cut, an undo, a conversation - leaves eased: kept, as it was, for the drawing to shrink; not where a file is opened)
       const change = doc.lastChange();
       const leaving = change === "edit" || change === "travel" ? leftNow(prev.leaving, prev.model, mirrored.model, performance.now(), prev.appeared, prev.sel) : prev.leaving;
+      // (and one an undo or a redo brought back comes into view, as a put-down does)
+      const appeared = change === "travel" ? returnedNow(prev.appeared, prev.model, mirrored.model, performance.now()) : prev.appeared;
       const held = {
         leaving,
+        ...(appeared !== prev.appeared ? { appeared } : {}),
         ...heldOf(prev, mirrored.molecules3d),
         sel: drawingHeld(prev.sel, mirrored.model),
         selAnchor: prev.selAnchor != null && !mirrored.model.atoms.some((a) => a.id === prev.selAnchor) ? null : prev.selAnchor,

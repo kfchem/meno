@@ -1,7 +1,7 @@
 // What is put on the page comes into view, grown from its middle (utils/appear): known answers for the size at each time, which structures
 // grow and which stay, and what a put-down marks.
 import { describe, expect, it } from "vitest";
-import { APPEAR_FROM, APPEAR_MOST, APPEAR_MS, LEAVE_MOST, LEAVE_MS, LEAVE_TO, LETTERS_TO, type Left, appearLevel, appearedNow, grownIn, leaveLevel, leftNow, lettersAt, lettersLeaving, levelsOf, shrunkOut, stillAppearing, stillLeaving } from "./appear";
+import { APPEAR_FROM, APPEAR_MOST, APPEAR_MS, LEAVE_MOST, LEAVE_MS, LEAVE_TO, LETTERS_TO, type Left, appearLevel, appearedNow, grownIn, leaveLevel, leftNow, lettersAt, lettersLeaving, levelsOf, returnedNow, shrunkOut, stillAppearing, stillLeaving } from "./appear";
 
 const atom = (id: number, x: number, y: number, magnified?: number) => ({ id, x, y, ...(magnified != null ? { magnified } : {}) });
 const bond = (a: number, b: number) => ({ a, b });
@@ -247,5 +247,26 @@ describe("shrunkOut: each structure leaving, about its middle", () => {
     const out = shrunkOut([left(0), { ...left(LEAVE_MS / 2), atoms: [atom(5, 0, 0), atom(6, 2, 0)] }], LEAVE_MS / 2, place)!;
     expect(out.levels.get(1)).toBeCloseTo(0.88125, 10);
     expect(out.levels.get(5)).toBeCloseTo(1, 10);
+  });
+});
+
+describe("returnedNow: the structures an undo or a redo brought back", () => {
+  const A = (id: number) => ({ id, x: id, y: 0 });
+  const g = (ids: number[], bonds: { a: number; b: number }[] = []) => ({ atoms: ids.map(A), bonds });
+  it("marks each wholly new structure at the time, and keeps those still coming", () => {
+    const out = returnedNow({ 9: 500 }, g([9]), g([9, 1, 2, 3, 4], [{ a: 1, b: 2 }, { a: 3, b: 4 }]), 600);
+    expect(out).toEqual({ 9: 500, 1: 600, 2: 600, 3: 600, 4: 600 });
+  });
+  it("is what it was where nothing came, something was taken, or a structure is only partly new", () => {
+    const was = {};
+    expect(returnedNow(was, g([1, 2]), g([1, 2]), 0)).toBe(was);
+    expect(returnedNow(was, g([1, 2]), g([1, 3, 4]), 0)).toBe(was);
+    expect(returnedNow(was, g([1]), g([1, 2], [{ a: 1, b: 2 }]), 0)).toBe(was);
+  });
+  it("marks none of more atoms than are laid out afresh at each frame", () => {
+    const many = Array.from({ length: APPEAR_MOST + 1 }, (_, i) => i + 1);
+    const was = {};
+    expect(returnedNow(was, g([]), g(many), 0)).toBe(was);
+    expect(Object.keys(returnedNow(was, g([]), g(many.slice(0, APPEAR_MOST)), 0))).toHaveLength(APPEAR_MOST);
   });
 });

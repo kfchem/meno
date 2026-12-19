@@ -279,3 +279,25 @@ export function shrunkOut<A extends { id: number }, B, P extends Placed>(left: r
   }
   return atoms.length ? { atoms, bonds, levels } : null;
 }
+
+/**
+ * `was` with each structure an Undo or a Redo brought back marked as coming into view at `now`, as a put-down marks its own
+ * (`appearedNow`): every structure of `after` none of whose atoms was in `before`, where the step took nothing off the page (every
+ * atom of `before` is in `after`) and brought no more than `APPEAR_MOST` atoms. `was` itself where none comes. Partly new
+ * structures - a bond or an atom drawn on one - are not marked.
+ */
+export function returnedNow(was: Appeared, before: { atoms: readonly { id: number }[] }, after: { atoms: readonly { id: number }[]; bonds: readonly { a: number; b: number }[] }, now: number): Appeared {
+  if (after.atoms.length <= before.atoms.length) return was;
+  const had = new Set(before.atoms.map((a) => a.id));
+  const there = new Set(after.atoms.map((a) => a.id));
+  if (before.atoms.some((a) => !there.has(a.id))) return was;
+  const fresh = after.atoms.filter((a) => !had.has(a.id));
+  if (fresh.length > APPEAR_MOST) return was;
+  const ids: number[] = [];
+  for (const part of structuresOf(after.atoms, after.bonds)) if (part.every((id) => !had.has(id))) ids.push(...part);
+  if (!ids.length) return was;
+  const out: Record<number, number> = {};
+  for (const id in was) if (now - was[id] < APPEAR_MS) out[id] = was[id];
+  for (const id of ids) out[id] = now;
+  return out;
+}
