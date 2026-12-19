@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { act, useLayoutEffect } from "react";
 import { _roots, advance, createRoot, extend } from "@react-three/fiber";
 import SelectionShade2D from "./SelectionShade2D";
+import { SELECTION_SHADE } from "./selectionShade";
 import type { Model } from "../store/types";
 
 // The shade under what is selected of a structure coming into view, or leaving, through the real SelectionShade2D: each disc as small
@@ -90,16 +91,40 @@ async function shade(props: Props) {
     }
     return out;
   }
+  /** Each disc's colour, as red, green and blue. */
+  function tints() {
+    const meshes: THREE.InstancedMesh[] = [];
+    scene?.traverse((o) => void ((o as THREE.InstancedMesh).isInstancedMesh && meshes.push(o as THREE.InstancedMesh)));
+    const mesh = meshes.find((m) => m.geometry.type === "CircleGeometry");
+    const out: [number, number, number][] = [];
+    const c = new THREE.Color();
+    for (let i = 0; mesh && i < mesh.count; i++) {
+      mesh.getColorAt(i, c);
+      out.push([c.r, c.g, c.b]);
+    }
+    return out;
+  }
   let t = 0;
   const frame = async (dt = 1 / 60) => {
     t += dt;
     await act(async () => void advance(t, true, state as never));
   };
   const again = async (next: Props) => act(async () => void root.render(drawn(next)));
-  return { discs, committed, frame, again };
+  return { discs, tints, committed, frame, again };
 }
 
 describe("the shade of a structure coming into view", () => {
+  it("is as strong as the structure is drawn: at a quarter of its size, half way from the page's white to its shade", async () => {
+    const { tints, frame } = await shade({ shown: two(0.25), atoms: new Set([1, 2]), bonds: new Set([3]), sizes: new Map([[1, 0.25], [2, 0.25]]) });
+    for (let i = 0; i < 90; i++) await frame();
+    const full = new THREE.Color(SELECTION_SHADE);
+    expect(tints()).toHaveLength(2);
+    for (const c of tints()) [full.r, full.g, full.b].forEach((f, j) => (f < 1 ? expect((1 - c[j]) / (1 - f)).toBeCloseTo(0.5, 4) : expect(c[j]).toBe(1)));
+    // (held for its letters: none of it)
+    const held = await shade({ shown: two(0.05), atoms: new Set([1, 2]), bonds: new Set([3]), sizes: new Map([[1, 0.05], [2, 0.05]]), held: new Set([1, 2]) });
+    for (let i = 0; i < 90; i++) await held.frame();
+    for (const c of held.tints()) expect(c).toEqual([1, 1, 1]);
+  });
   it("is as small as its atoms are drawn, at once: no disc at its whole size around a structure a twentieth of it", async () => {
     const { committed } = await shade({ shown: two(0.05), atoms: new Set([1, 2]), bonds: new Set([3]), sizes: new Map([[1, 0.05], [2, 0.05]]) });
     // (in the commit that brings it, before any frame of the canvas: written as the drawing it stands by is)

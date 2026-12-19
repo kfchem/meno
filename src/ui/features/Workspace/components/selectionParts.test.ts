@@ -131,7 +131,15 @@ describe("the shading of a structure on its way into view", () => {
     const parts = selectedParts(propane, new Set([1, 2, 3]), new Set([4]), new Map([[1, 0.4], [2, 0.4], [3, 0.6]]), new Set([1, 2]));
     expect(parts.get("a1")).toMatchObject({ k: 0.4, left: true });
     expect(parts.get("b4")).toMatchObject({ k: 0.4, left: true });
-    expect(parts.get("a3")).toEqual({ atom: { x: 1.3, y: -0.4 }, k: 0.6 });
+    expect(parts.get("a3")).toEqual({ atom: { x: 1.3, y: -0.4 }, k: 0.6, strength: Math.sqrt(0.6) });
+  });
+  it("is each part as strong as its structure is drawn: by its size, the one rule for all of it - none while it is held for its letters", () => {
+    const parts = selectedParts(propane, new Set([1, 2, 3]), new Set([4, 5]), new Map([[1, 0.25], [2, 0.25], [3, 0.25]]));
+    for (const key of ["a1", "a2", "a3", "b4", "b5"]) expect(parts.get(key)).toMatchObject({ k: 0.25, strength: 0.5 });
+    const held = selectedParts(propane, new Set([1, 2, 3]), new Set([4, 5]), new Map([[1, 0.05], [2, 0.05], [3, 0.05]]), undefined, new Set([1, 2, 3]));
+    for (const key of ["a1", "a2", "a3", "b4", "b5"]) expect(held.get(key)).toMatchObject({ k: 0.05, strength: 0 });
+    // (at its size: as it always was)
+    for (const p of selectedParts(propane, new Set([1, 2, 3]), new Set([4, 5])).values()) expect(p.strength).toBeUndefined();
   });
 });
 

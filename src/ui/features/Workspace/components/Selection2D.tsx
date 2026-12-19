@@ -337,8 +337,8 @@ export default function Selection2D({ make3d, asking = false }: { make3d: (atoms
   // way into view, grows with it from the first frame - utils/appear)
   const leaving = useEditor((s) => s.leaving);
   const shade = useMemo(
-    () => selectionShadeOf(shownModel, { atoms: sel.atoms, bonds: sel.bonds }, { atoms: drawn.atoms, growing: drawn.growing, leaving: drawn.leaving }, leaving),
-    [shownModel, sel.atoms, sel.bonds, drawn.atoms, drawn.growing, drawn.leaving, leaving],
+    () => selectionShadeOf(shownModel, { atoms: sel.atoms, bonds: sel.bonds }, { atoms: drawn.atoms, growing: drawn.growing, leaving: drawn.leaving, held: drawn.held }, leaving),
+    [shownModel, sel.atoms, sel.bonds, drawn.atoms, drawn.growing, drawn.leaving, drawn.held, leaving],
   );
   // (the atoms a turn takes: those selected, and the two ends of each bond selected - utils/selection `atomsTaken`)
   const taken = useMemo(() => atomsTaken(shownModel, sel), [shownModel, sel]);
@@ -723,7 +723,7 @@ export default function Selection2D({ make3d, asking = false }: { make3d: (atoms
   const handlePlace = handleSeen.current.at && handleKept(handleSeen.current.at);
   return (
     <group>
-      <SelectionShade2D shown={shade.shown} atoms={shade.atoms} bonds={shade.bonds} sizes={shade.sizes} gone={shade.gone} click={click} />
+      <SelectionShade2D shown={shade.shown} atoms={shade.atoms} bonds={shade.bonds} sizes={shade.sizes} gone={shade.gone} held={shade.held} click={click} />
       <Make3dButton2D make3d={make3d} labels={labels} asking={asking} />
       {lastBox && <primitive object={lastBox.fill} />}
       {lastBox && <primitive object={lastBox.line} />}

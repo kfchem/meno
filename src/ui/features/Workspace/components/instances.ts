@@ -59,28 +59,6 @@ export const whiteInstances = (n: number): Float32Array => new Float32Array(3 * 
 export const wholeInstances = (n: number): Float32Array => new Float32Array(n).fill(1);
 
 /**
- * Each of `items`' instances as strong as `of` gives it, 0 to 1 - a mark of a label's as strong as its letters (utils/appear
- * `lettersOf`) - written where it changed. Whether any is left weaker than whole.
- */
-export function strengthInstances<T>(mesh: InstancedMesh, items: readonly T[], of: (item: T) => number): boolean {
-  const strength = mesh.geometry.getAttribute("instanceStrength") as THREE.BufferAttribute | undefined;
-  if (!strength) return false;
-  const a = strength.array as Float32Array;
-  let changed = false;
-  let weak = false;
-  for (let i = 0; i < items.length && i < a.length; i++) {
-    const v = of(items[i]);
-    if (v < 1) weak = true;
-    if (a[i] !== v) {
-      a[i] = v;
-      changed = true;
-    }
-  }
-  if (changed) strength.needsUpdate = true;
-  return weak;
-}
-
-/**
  * A plain material for instances drawn across a line - a bond's plane, `y`
  * - or round, a cap's disc, `xy`, whose width is made wider or narrower
  * than laid out on the graphics card: `width.value` times, for nothing on
@@ -121,10 +99,11 @@ export function widenedMaterial(
   #endif
   transformed.${across} *= widen;`,
       );
-    // (each instance as strong as its own strength: `strengthInstances`)
+    // (each instance as strong as its own strength - components/structureStrength - and one at none not drawn at all: it takes no
+    //  pixel from the ink painted once while the drawing is fainter)
     shader.fragmentShader = shader.fragmentShader
       .replace("#include <common>", "#include <common>\nvarying float vStrength;")
-      .replace("#include <color_fragment>", "#include <color_fragment>\n  diffuseColor.a *= vStrength;");
+      .replace("#include <color_fragment>", "#include <color_fragment>\n  if (vStrength <= 0.0) discard;\n  diffuseColor.a *= vStrength;");
   });
   return { material, width, device };
 }

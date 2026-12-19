@@ -26,7 +26,7 @@ import { pressHeld } from "./pressHeld";
 import { selectionMoving } from "../utils/dragSelection";
 import { nearZoom, SETTLE_MS, zoomedLarge } from "../utils/largeZoom";
 import { starsAtTheirAtoms } from "../chem/eta";
-import { appearedOnClock, grownIn, leftOnClock, levelsOf, shrunkOut, stillLeaving, type Left } from "../utils/appear";
+import { HELD_MOST_MS, appearedOnClock, grownIn, leftOnClock, levelsOf, shrunkOut, stillLeaving, type Left } from "../utils/appear";
 import { nextWriteStep, writeMoving, writingAt, writtenLetters, type WriteStep } from "../utils/writtenLetters";
 
 /**
@@ -231,8 +231,12 @@ export function DrawnLayoutProvider({ children }: { children: ReactNode }) {
   const leaving = useEditor((s) => s.leaving);
   const leavingNow = useRef(false);
   const leavers = useRef<ReadonlySet<number>>(new Set());
-  // (the atoms whose letters are asked for and not drawn yet: the marks of their labels wait for them)
+  // (the atoms whose letters are asked for and not drawn yet: a structure put down is held, the whole of it, till they are - its
+  //  clock started at the first frame that draws them; drawn again as that changes)
   const [letters] = useState(() => new LettersWaiting());
+  const holding = useRef(new Set<number>());
+  const heldAtoms = useRef<ReadonlySet<number>>(new Set());
+  useLayoutEffect(() => letters.hear(() => setStep((n) => n + 1)), [letters]);
   const leaverBonds = useRef<readonly Bond[]>([]);
   // (both counted by the frames that draw them, from the first: a frame of the way each frame drawn - utils/appear `appearedOnClock`)
   const [appearClock] = useState(() => frameClock());
@@ -320,7 +324,17 @@ export function DrawnLayoutProvider({ children }: { children: ReactNode }) {
     // (each structure just put down grown from its middle to its size: drawn so, never kept as where it was - utils/appear)
     const clock = appearClock.now();
     const wall = performance.now();
-    const born = appearedOnClock(appeared, appearSeen.current, clock, wall);
+    // (each put-down with letters asked for and not drawn yet: held, unless it has waited its longest)
+    const waiting = letters.get();
+    const heldAt = new Set<number>();
+    for (const id of waiting) {
+      const t = appeared[id];
+      if (t != null && wall - t < HELD_MOST_MS) heldAt.add(t);
+    }
+    const born = appearedOnClock(appeared, appearSeen.current, clock, wall, heldAt, holding.current);
+    const heldNow = new Set<number>();
+    if (heldAt.size) for (const id in appeared) if (heldAt.has(appeared[id])) heldNow.add(Number(id));
+    heldAtoms.current = heldNow.size ? heldNow : NO_IDS;
     const grown = grownIn(out, model.bonds, born.appeared, clock, new Set([draggedId, withId].filter((x): x is number => x != null)));
     const shownAt = levels.current;
     appearing.current = grown != null;
@@ -580,9 +594,9 @@ export function DrawnLayoutProvider({ children }: { children: ReactNode }) {
   );
   lastLaid.current = { atoms: written, layout };
   const value = useMemo(
-    () => ({ atoms: written, bonds: shownBonds, opts, layout, laidAt: layoutZoom, growing: levels.current, leaving: leavers.current, letters }),
+    () => ({ atoms: written, bonds: shownBonds, opts, layout, laidAt: layoutZoom, growing: levels.current, leaving: leavers.current, held: heldAtoms.current, letters }),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- levels: worked out with the atoms, which it changes with
-    [written, shownBonds, opts, layout, layoutZoom],
+    [written, shownBonds, opts, layout, layoutZoom, heldAtoms.current],
   );
   return (
     <DrawnZoomContext.Provider value={drawnZoom}>

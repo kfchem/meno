@@ -707,7 +707,17 @@ export type Layout = {
    * (Workspace/chem/engineLayout).
    */
   crowded?: Crowded[];
+  /**
+   * Where each structure's part of the lists ends, in the order they were laid out (lib/chem/layoutStructures `layoutByStructure`):
+   * the first atom of it, by its place in the drawing, and the length of `lines`, `polys`, `fills` and `texts` once its own are in -
+   * so that what draws the drawing can tell which structure each line, shape and filled circle is of. None where the drawing was
+   * laid out whole.
+   */
+  parts?: LayoutPart[];
 };
+
+/** A structure's part of a layout: its first atom, by its place in the drawing, and where its lines, shapes, filled circles and texts end. */
+export type LayoutPart = { atom: number; lines: number; polys: number; fills: number; texts: number };
 
 /** A bond between two labels too short for them: its atoms' ids, and the length they fit in. */
 export type Crowded = { atoms: [number, number]; need: number };

@@ -119,17 +119,32 @@ export function scaledAbout<A extends Placed>(part: readonly A[], k: number): A[
   return part.map((a) => ({ ...a, x: mx + (a.x - mx) * k, y: my + (a.y - my) * k, magnified: (a.magnified ?? 1) * k }));
 }
 
-/** How far into its size a structure must have grown before its letters show at all, and the share beyond it they fade in over. */
-export const LETTERS_FROM = 0.5;
+/**
+ * How strong a structure at `k` of its size is drawn, 0 to 1: the square root of its size - every part of it alike, its bonds,
+ * wedges, hashes and the caps where they meet, its letters and the marks of its labels, the shade of its selection (`strengthOf`).
+ * It comes in from faint to whole as it grows (about a fifth at the first frame, `APPEAR_FROM`: seen from it), and goes out by the
+ * mirror of that as it shrinks, since it is told the size and nothing else.
+ */
+export function strengthAt(k: number): number {
+  return Math.sqrt(Math.min(1, Math.max(0, k)));
+}
 
 /**
- * How strong the letters of an atom of a structure at `k` of its size are, 0 to 1: none while the structure is small - its letters
- * are set off the page's thread, a frame or more behind the drawing, and one set at a size it has already grown past shows as a
- * stray mark away from it - then up as it comes to its size, whole with it.
+ * How strong the atom `id`'s structure is drawn, and everything of it: whole at its size; at `growing`'s size for it - as
+ * DrawnLayout gives it, for one coming into view or leaving - `strengthAt` that; naught while it is `held`, its clock not started
+ * till its letters are drawn (`appearedOnClock`). The one rule every part of a structure is drawn by.
  */
-export function lettersAt(k: number): number {
-  return Math.min(1, Math.max(0, (k - LETTERS_FROM) / (1 - LETTERS_FROM)));
+export function strengthOf(id: number, growing?: ReadonlyMap<number, number>, held?: ReadonlySet<number>): number {
+  if (held?.has(id)) return 0;
+  const k = growing?.get(id);
+  return k == null ? 1 : strengthAt(k);
 }
+
+/**
+ * The longest a structure put down is held for its letters (`appearedOnClock`'s `held`), in ms from when it was put down: they are
+ * set off the page's thread, a frame or two behind; one whose letters never come - a typeface not read - comes in without them.
+ */
+export const HELD_MOST_MS = 400;
 
 /** The size, of each atom of a structure on its way in (`grownIn`), as a share of its own: by atom id. Nothing of one at its size. */
 export function levelsOf<A extends Placed>(was: readonly A[], grown: readonly A[] | null): Map<number, number> {
@@ -146,7 +161,7 @@ export function levelsOf<A extends Placed>(was: readonly A[], grown: readonly A[
  * down comes: the document is changed at once (the structure is not in the model, not under the pointer, not in the file), and
  * only a copy of it, kept here, is drawn on, shrinking to its own middle over the same time (`LEAVE_MS`) by the mirror of the
  * curve it grew by (`leaveLevel`: eased in, as a thing going speeds away). Its bonds, letters, marks, wedges and the shade of its
- * selection shrink together, the letters faded out ahead (`lettersLeaving`) so that none is left after the bonds. The store
+ * selection shrink together, and fade together (`strengthOf`). The store
  * keeps what has left (`leftNow`, from the one place the document is mirrored into the store); the drawing
  * (components/DrawnLayout) draws each at the size `shrunkOut` gives it, till its time is up.
  */
@@ -173,39 +188,6 @@ export function leaveLevel(left: number, now: number, from = 1): number {
 /** Whether any structure of `left` is still leaving at `now`. */
 export function stillLeaving(left: readonly Left<{ id: number }, unknown>[], now: number): boolean {
   return left.some((l) => now - l.at < LEAVE_MS);
-}
-
-/** The share of its letters shown at `k` of a structure's size on its way out, 0 to 1: whole at its size, gone by this much. */
-export const LETTERS_TO = 0.75;
-
-/**
- * How strong the letters of an atom of a structure leaving, at `k` of its size, are, 0 to 1. They go out ahead of the bonds: a
- * letter is set a frame or more behind the drawing, so one still on show as the structure goes small stands out, large, beside
- * the little that is left of it - none once it is under `LETTERS_TO` of its size, a good way before half.
- */
-export function lettersLeaving(k: number): number {
-  return Math.min(1, Math.max(0, (k - LETTERS_TO) / (1 - LETTERS_TO)));
-}
-
-/**
- * How strong the letters of the atom `id` are, 0 to 1 - and with them every mark of its label, a charge in its circle, a radical's
- * dots (lib/chem/layout2d `labelMarks`): held back while its structure comes into view (`lettersAt`), gone ahead of its bonds as
- * it leaves (`lettersLeaving`, `leaving` the atoms of the structures leaving), whole where it is at its size. `growing`: the size of
- * each atom of a structure on its way in or out, as DrawnLayout gives it.
- */
-export function lettersOf(id: number, growing?: ReadonlyMap<number, number>, leaving?: ReadonlySet<number>): number {
-  const k = growing?.get(id);
-  return k == null ? 1 : (leaving?.has(id) ? lettersLeaving : lettersAt)(k);
-}
-
-/**
- * How strong a mark of the atom `id`'s label is - a charge's sign and circle, a radical's dots: as its letters are (`lettersOf`),
- * and naught while it is coming into view and its letters, asked for, are not drawn yet (`waiting`, components/drawnLayoutContext
- * `LettersWaiting`): they are set off the page's thread, a frame or more behind.
- */
-export function markStrength(id: number, growing?: ReadonlyMap<number, number>, leaving?: ReadonlySet<number>, waiting?: ReadonlySet<number>): number {
-  if (waiting?.has(id) && growing?.has(id) && !leaving?.has(id)) return 0;
-  return lettersOf(id, growing, leaving);
 }
 
 /** The structures (the atoms its bonds join) of a drawing, as lists of atom ids. */
@@ -337,8 +319,20 @@ export function returnedNow(was: Appeared, before: { atoms: readonly { id: numbe
  * `appeared` as the drawing's clock has it: each put-down (the time its atoms were marked at) from the clock's time `clock` the
  * drawing first saw it at, kept in `seen` (put-down time to clock time) - one whose time was up by `wall` (`performance.now()`)
  * before the drawing saw it, the drawing made again long after, as come already. Whether any is first seen now is told by `fresh`.
+ *
+ * One `held` - by its put-down time: its letters asked for and not drawn yet (components/drawnLayoutContext `LettersWaiting`) - has
+ * not started: its clock is where the clock is now, as long as it is held, and once more as it is let go (`holding`, those held when
+ * last asked, kept by the caller), which counts as first seen (`fresh`): the first frame that draws its letters draws it at its
+ * first size, the whole structure from there on its one clock.
  */
-export function appearedOnClock(appeared: Appeared, seen: Map<number, number>, clock: number, wall: number): { appeared: Appeared; fresh: boolean } {
+export function appearedOnClock(
+  appeared: Appeared,
+  seen: Map<number, number>,
+  clock: number,
+  wall: number,
+  held?: ReadonlySet<number>,
+  holding?: Set<number>,
+): { appeared: Appeared; fresh: boolean } {
   const out: Record<number, number> = {};
   const live = new Set<number>();
   let fresh = false;
@@ -346,7 +340,16 @@ export function appearedOnClock(appeared: Appeared, seen: Map<number, number>, c
     const t = appeared[id];
     live.add(t);
     let c = seen.get(t);
-    if (c == null) {
+    if (held?.has(t) || holding?.has(t)) {
+      // (not started while held; started now as it is let go)
+      c = clock;
+      seen.set(t, c);
+      if (held?.has(t)) holding?.add(t);
+      else {
+        holding?.delete(t);
+        fresh = true;
+      }
+    } else if (c == null) {
       const late = wall - t >= APPEAR_MS;
       c = late ? clock - APPEAR_MS : clock;
       fresh ||= !late;
@@ -355,6 +358,7 @@ export function appearedOnClock(appeared: Appeared, seen: Map<number, number>, c
     out[id] = c;
   }
   for (const t of [...seen.keys()]) if (!live.has(t)) seen.delete(t);
+  if (holding) for (const t of [...holding]) if (!live.has(t)) holding.delete(t);
   return { appeared: out, fresh };
 }
 

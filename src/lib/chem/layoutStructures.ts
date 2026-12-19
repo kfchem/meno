@@ -55,6 +55,7 @@ export function layoutByStructure(
   const fills: Layout["fills"] = [];
   const under: NonNullable<Layout["under"]> = [];
   const crowded: NonNullable<Layout["crowded"]> = [];
+  const parts: NonNullable<Layout["parts"]> = [];
   const reach: Layout["reach"] = new Array(bonds.length);
   const bounds = { min: { x: Infinity, y: Infinity }, max: { x: -Infinity, y: -Infinity } };
   // (each atom's place in the structure being laid out)
@@ -95,6 +96,8 @@ export function layoutByStructure(
     for (const x of l.fills) fills.push(x);
     for (const x of l.under ?? []) under.push(x);
     for (const x of l.crowded ?? []) crowded.push(x);
+    // (where its own end: what draws the drawing tells by them which structure each line, shape and filled circle is of)
+    parts.push({ atom: part.atoms[0], lines: lines.length, polys: polys.length, fills: fills.length, texts: texts.length });
     part.bonds.forEach((k, j) => (reach[k] = l.reach[j]));
     bounds.min.x = Math.min(bounds.min.x, l.bounds.min.x);
     bounds.min.y = Math.min(bounds.min.y, l.bounds.min.y);
@@ -104,7 +107,7 @@ export function layoutByStructure(
   kept.laid = laid;
   // (nothing drawn: the bounds of nothing, as layoutMolecule gives them)
   if (!atoms.length) return layoutMolecule(atoms, bonds, opts, zoom);
-  return { ...(under.length ? { under } : {}), lines, polys, texts, circles, fills, bounds, zoom, reach, ...(crowded.length ? { crowded } : {}) };
+  return { ...(under.length ? { under } : {}), lines, polys, texts, circles, fills, bounds, zoom, reach, ...(crowded.length ? { crowded } : {}), parts };
 }
 
 /** The layout options kept for each magnification, so that each is the same object each time. */
