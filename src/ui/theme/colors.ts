@@ -30,6 +30,9 @@ export const COLORS = {
   background: "#ffffff",
 } as const;
 
+/** The text caret, wherever Meno draws one (the page's words and fields, the column, the ask field): the highlight's blue, 2 page px wide. */
+export const CARET = { color: COLORS.highlight, widthPx: 2 } as const;
+
 export type ColorKey = keyof typeof COLORS;
 
 // Opacity tokens for UI elements

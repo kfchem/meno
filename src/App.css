@@ -284,5 +284,9 @@ input[type="range"]::-moz-range-thumb {
   [contenteditable="true"] {
     -webkit-user-select: text;
     user-select: text;
+    /* The text caret is the highlight's blue wherever the system draws it
+       (CARET, src/ui/theme/colors.ts, is the one drawn in code); a system
+       caret's width is the system's. */
+    caret-color: var(--color-highlight);
   }
 }
