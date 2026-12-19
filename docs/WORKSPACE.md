@@ -3107,6 +3107,26 @@ does: the store marks each wholly new structure of a step that took nothing
 off the page, for an undo or a redo only (`returnedNow`, in the same place as
 `leftNow`; at most 400 atoms, a file opened is not one).
 
+Both ways are counted by the frames the canvas draws of them, from the first
+frame that draws the structure - not from when the store marked it
+(`appearedOnClock`, `leftOnClock`, a `frameClock`). The work before that
+frame - the paste read, the new drawing laid out, its first frame made -
+takes none of the 220 ms, so the first frame shows a structure coming in at
+a twentieth of its size and one going at the size it was last drawn at; each
+frame after is a step on, a sixtieth of a second at most, so a frame slow to
+come takes it no further than one on time would and none is skipped. Each
+step is worked out before its frame is drawn (`flushSync` in the canvas's
+frame): left to React's own time, it may come after that frame, which then
+shows the step before again. Every layer of the structure - its lines, joins,
+wedges and the shade of its selection, sized as its atoms are drawn - is
+written in the commit that brings its layout, so that no frame shows one
+layer at one size and another at the last: written after it, the joins of a
+growing structure showed as stray dots round the lines of the step before,
+and its shade at its whole size round a structure a twentieth of it. Its
+letters are held back until it is half its size (`lettersAt`). A structure
+marked more than 220 ms before the drawing first sees it - the canvas made
+again - is in view already.
+
 Fit takes in what is drawn round a selection as well as the structures - its turn handle, its port and its 3D button, each as large on the page at any zoom - so that they lie inside the view with a margin (components/selectionHandles).
 
 ## First steps

@@ -181,7 +181,9 @@ From `src/ui/theme/motion.ts` (`--ease-meno`, `--ease-meno-leave` in CSS):
   down*). A whole structure taken off the page leaves the same way in
   reverse: it shrinks to its own middle over `move`, eased in, bonds,
   letters and the selection's shade together, the letters gone first
-  (`utils/appear` `leaveLevel`, `lettersLeaving`).
+  (`utils/appear` `leaveLevel`, `lettersLeaving`). Both are counted by the
+  frames drawn of them, from the first: that frame shows it where it
+  starts, each frame after a step on, and every layer of it at one size.
 - **Springs**: `SPRING_POP` for a button on the page coming into view: it
   swells a little past its size once and settles (the selection's 3D
   button); going, it shrinks eased, with no swell.
