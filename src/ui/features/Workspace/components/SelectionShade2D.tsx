@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { TAU, follow } from "../../../theme/motion";
@@ -50,6 +50,8 @@ export default function SelectionShade2D({
   click,
   depth = SELECTION_DEPTH,
   sizes,
+  gone,
+  held,
 }: {
   shown: Model;
   atoms: ReadonlySet<number>;
@@ -60,8 +62,12 @@ export default function SelectionShade2D({
   click?: { atomId: number; at: number; fresh: boolean; back: boolean } | null;
   /** Where its discs and bands lie, where it is another's: under the selection's (`SELECTION_DEPTH`), over a ring's fill (-0.05). */
   depth?: { disc: number; band: number };
-  /** The size, as a share of its own, of each atom of a structure on its way out of view, by id (`DrawnLayout`'s `growing`): its shade as small. */
+  /** The size, as a share of its own, of each atom of a structure on its way into view or out of it, by id (`DrawnLayout`'s `growing`): its shade as small. */
   sizes?: ReadonlyMap<number, number>;
+  /** The atoms of those on their way out (`DrawnLayout`'s `leaving`): their shade goes with them, not after. */
+  gone?: ReadonlySet<number>;
+  /** The atoms of those put down and held till their letters are drawn (`DrawnLayout`'s `held`): no shade yet. */
+  held?: ReadonlySet<number>;
 }) {
   const clicked = useRef(click);
   clicked.current = click;
@@ -84,9 +90,14 @@ export default function SelectionShade2D({
   const group = useRef<THREE.Group>(null!);
 
   // each part as it is now, and where it stands; those let go kept till they are out of view
-  const now = useMemo(() => selectedParts(shown, atoms, bonds, sizes), [shown, atoms, bonds, sizes]);
-  useEffect(() => {
-    for (const [k, p] of now) parts.current.set(k, { ...parts.current.get(k), level: parts.current.get(k)?.level ?? 0, k: undefined, ...p });
+  const now = useMemo(() => selectedParts(shown, atoms, bonds, sizes, gone, held), [shown, atoms, bonds, sizes, gone, held]);
+  // (written in the same commit as the layout they stand by, as the drawing's lines are: a frame drawn between would show the
+  // shade where the structure was, and as large as it was)
+  useLayoutEffect(() => {
+    // (a part of a structure that has left the page is gone with it, at its last size, in the frame its lines go: not shown
+    // again as it fades, nor a frame on its own)
+    for (const [k, e] of parts.current) if (e.left && !now.has(k)) parts.current.delete(k);
+    for (const [k, p] of now) parts.current.set(k, { ...parts.current.get(k), level: parts.current.get(k)?.level ?? 0, k: undefined, left: undefined, ...p });
     chosen.current = new Set(now.keys());
     paint();
     invalidate();
@@ -116,7 +127,8 @@ export default function SelectionShade2D({
       // (a clicked atom's: whole in colour, spreading from it, or drawing back into it)
       const f = s && s.key === k ? s.f : null;
       const z = e.k ?? 1;
-      tint.copy(white).lerp(own, f != null ? 1 : e.level);
+      // (as strong as its structure is drawn, coming into view or leaving: the page's white over it as much - utils/appear `strengthOf`)
+      tint.copy(white).lerp(own, (f != null ? 1 : e.level) * (e.strength ?? 1));
       if (e.atom) {
         m.discs.setMatrixAt(i, f != null ? place.makeScale(f, f, 1).setPosition(e.atom.x, e.atom.y, depth.disc) : place.makeScale(z, z, 1).setPosition(e.atom.x, e.atom.y, depth.disc));
         m.discs.setColorAt(i++, tint);
@@ -168,12 +180,6 @@ export default function SelectionShade2D({
         continue;
       }
       const to = chosen.current.has(k) ? 1 : 0;
-      // (a part of a structure that has left the page is gone with it, at its last size: not shown again as it fades)
-      if (to === 0 && e.k != null) {
-        parts.current.delete(k);
-        moving = true;
-        continue;
-      }
       if (e.level !== to) {
         const n = follow(e.level, to, d, TAU.quick);
         e.level = Math.abs(n - to) < 0.01 ? to : n;

@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { useFrame, useThree } from "@react-three/fiber";
+import { flushSync, useFrame, useThree } from "@react-three/fiber";
 import { useEditor } from "../store";
 import {
   labelSetOf,
@@ -15,7 +15,7 @@ import type { Atom, Bond } from "../store/types";
 import { useDrawingStyle } from "../useDrawingStyle";
 import { needsFallback, useTypefaces } from "../../../fonts/typefaces";
 import { useAppSettings } from "../../../../lib/settings/appSettings";
-import { DrawnLayoutContext, DrawnZoomContext, drawnZoomOf } from "./drawnLayoutContext";
+import { DrawnLayoutContext, DrawnZoomContext, LettersWaiting, drawnZoomOf } from "./drawnLayoutContext";
 import { NEW_ATOM, startAlone, type StrokeNode } from "../utils/stroke";
 import { ChainGrow } from "../utils/chainGrow";
 import { CHAIN_EASE } from "../constants";
@@ -26,7 +26,7 @@ import { pressHeld } from "./pressHeld";
 import { selectionMoving } from "../utils/dragSelection";
 import { nearZoom, SETTLE_MS, zoomedLarge } from "../utils/largeZoom";
 import { starsAtTheirAtoms } from "../chem/eta";
-import { grownIn, levelsOf, shrunkOut, stillLeaving } from "../utils/appear";
+import { HELD_MOST_MS, appearedOnClock, grownIn, leftOnClock, levelsOf, shrunkOut, stillLeaving, type Left } from "../utils/appear";
 import { nextWriteStep, writeMoving, writingAt, writtenLetters, type WriteStep } from "../utils/writtenLetters";
 
 /**
@@ -231,7 +231,19 @@ export function DrawnLayoutProvider({ children }: { children: ReactNode }) {
   const leaving = useEditor((s) => s.leaving);
   const leavingNow = useRef(false);
   const leavers = useRef<ReadonlySet<number>>(new Set());
+  // (the atoms whose letters are asked for and not drawn yet: a structure put down is held, the whole of it, till they are - its
+  //  clock started at the first frame that draws them; drawn again as that changes)
+  const [letters] = useState(() => new LettersWaiting());
+  const holding = useRef(new Set<number>());
+  const heldAtoms = useRef<ReadonlySet<number>>(new Set());
+  useLayoutEffect(() => letters.hear(() => setStep((n) => n + 1)), [letters]);
   const leaverBonds = useRef<readonly Bond[]>([]);
+  // (both counted by the frames that draw them, from the first: a frame of the way each frame drawn - utils/appear `appearedOnClock`)
+  const [appearClock] = useState(() => frameClock());
+  const appearSeen = useRef(new Map<number, number>());
+  const leftSeen = useRef(new WeakMap<Left<Atom, Bond>, { at: number; from: number }>());
+  // (one first seen, its first frame not yet drawn: that frame shows it at its first size, the clock where it was)
+  const firstUndrawn = useRef(false);
   const drawnAtoms: LAtom[] = useMemo(() => {
     if (planned.current !== atoms) {
       // what changed: drawn there at once, or on its way
@@ -310,12 +322,27 @@ export function DrawnLayoutProvider({ children }: { children: ReactNode }) {
       : atoms;
     shown.current = out;
     // (each structure just put down grown from its middle to its size: drawn so, never kept as where it was - utils/appear)
-    const grown = grownIn(out, model.bonds, appeared, performance.now(), new Set([draggedId, withId].filter((x): x is number => x != null)));
+    const clock = appearClock.now();
+    const wall = performance.now();
+    // (each put-down with letters asked for and not drawn yet: held till they are - only a text library not answering lets one go)
+    const waiting = letters.get();
+    const heldAt = new Set<number>();
+    for (const id of waiting) {
+      const t = appeared[id];
+      if (t != null && wall - t < HELD_MOST_MS) heldAt.add(t);
+    }
+    const born = appearedOnClock(appeared, appearSeen.current, clock, wall, heldAt, holding.current);
+    const heldNow = new Set<number>();
+    if (born.held.size) for (const id in appeared) if (born.held.has(appeared[id])) heldNow.add(Number(id));
+    heldAtoms.current = heldNow.size ? heldNow : NO_IDS;
+    const grown = grownIn(out, model.bonds, born.appeared, clock, new Set([draggedId, withId].filter((x): x is number => x != null)));
+    const shownAt = levels.current;
     appearing.current = grown != null;
     levels.current = levelsOf(out, grown);
     // (and each structure just taken off it, as it was, at its share of its size - after the rest: nothing of it is in the model)
-    const now = performance.now();
-    const gone = stillLeaving(leaving, now) ? shrunkOut(leaving, now, (a: Atom) => layoutAtomOf(a)) : null;
+    const going = leaving.length ? leftOnClock(leaving, leftSeen.current, clock, wall, (id) => shownAt.get(id)) : { left: leaving, fresh: false };
+    const gone = stillLeaving(going.left, clock) ? shrunkOut(going.left, clock, (a: Atom) => layoutAtomOf(a)) : null;
+    if ((born.fresh && grown) || (going.fresh && gone)) firstUndrawn.current = true;
     leavingNow.current = gone != null;
     leaverBonds.current = gone ? gone.bonds : NO_BONDS;
     leavers.current = gone ? new Set(gone.levels.keys()) : NO_IDS;
@@ -339,11 +366,19 @@ export function DrawnLayoutProvider({ children }: { children: ReactNode }) {
     setStep((n) => n + 1);
     invalidate();
   });
-  // Coming into view: drawn again every frame until it has.
-  useFrame(() => {
+  // Coming into view, or going: drawn again every frame until it has - each frame the next step of it, worked out before the
+  // frame is drawn (React's own time for it may come after that frame, which would then show the last step again), and the
+  // clock a frame on, but for the frame that first draws one: it shows it where it starts.
+  useFrame((_, dt) => {
     if (!appearing.current && !leavingNow.current) return;
-    setStep((n) => n + 1);
     invalidate();
+    if (firstUndrawn.current) {
+      firstUndrawn.current = false;
+      return;
+    }
+    appearClock.tick(dt);
+    flushSync(() => setStep((n) => n + 1));
+    firstUndrawn.current = false;
   });
   useEffect(() => {
     if (glide.current || appearing.current || leavingNow.current) invalidate();
@@ -559,9 +594,9 @@ export function DrawnLayoutProvider({ children }: { children: ReactNode }) {
   );
   lastLaid.current = { atoms: written, layout };
   const value = useMemo(
-    () => ({ atoms: written, bonds: shownBonds, opts, layout, laidAt: layoutZoom, growing: levels.current, leaving: leavers.current }),
+    () => ({ atoms: written, bonds: shownBonds, opts, layout, laidAt: layoutZoom, growing: levels.current, leaving: leavers.current, held: heldAtoms.current, letters }),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- levels: worked out with the atoms, which it changes with
-    [written, shownBonds, opts, layout, layoutZoom],
+    [written, shownBonds, opts, layout, layoutZoom, heldAtoms.current],
   );
   return (
     <DrawnZoomContext.Provider value={drawnZoom}>

@@ -2178,10 +2178,16 @@ space-filling side by side is better science than either alone.
   gives them its own (components/instances `whiteInstances`) - a shader is
   made for whether an instanced mesh has colours of its own, and they came
   only with the first drawing - and what comes only with a drawing, a
-  label and a plain disc, is made unseen and far off the page once the page
-  is idle: the label set as the page's labels are, in its typeface, and
-  compiled once its letters are set, again as the typeface changes. Its
-  typeface is read then too, before any label asks for it.
+  label and a plain disc, is made unseen and far off the page. The label
+  is set as soon as the page has drawn its first frame, in the page's
+  typeface and as its labels are, with every letter a label is written in -
+  each letter of the element symbols, the digits, the charges' signs and a
+  group's brackets (`WARM_LETTERS`): the text library reads the typeface
+  and makes each letter's shape once, off the page's thread, and draws it
+  at every size from that one shape, so the first structure put down after
+  a start finds its letters made and is drawn with them from its first
+  frame, as every later one is. The label and the disc are compiled once
+  the page is idle and the letters are set, again as the typeface changes.
 - **Pictures as the canvas.** A copied or exported picture of a molecule
   in 3D draws its style's colours, lines and depth fade as the canvas
   does - its lines in proportion to the molecule at any size, being in
@@ -3098,14 +3104,70 @@ the page; a part of a structure taken (an atom, a bond), a structure made
 over, a file opened and a deletion of more than 400 atoms are not, and go at
 once. A structure still coming in leaves from how far it had come, and one
 put down in the same place meanwhile is not held up (the copy shares no id
-with it). The letters go out ahead of the bonds - none once the structure
-is under three quarters of its size, as the letters of one coming in show at
-half (`lettersLeaving`) - since a letter is set a frame behind the drawing
-and would stand out, large, beside what is left of it. Undo of a delete and
+with it). Undo of a delete and
 Redo of a put-down, which bring a structure back, grow it in as a put-down
 does: the store marks each wholly new structure of a step that took nothing
 off the page, for an undo or a redo only (`returnedNow`, in the same place as
 `leftNow`; at most 400 atoms, a file opened is not one).
+
+Both ways are counted by the frames the canvas draws of them, from the first
+frame that draws the structure - not from when the store marked it
+(`appearedOnClock`, `leftOnClock`, a `frameClock`). The work before that
+frame - the paste read, the new drawing laid out, its first frame made -
+takes none of the 220 ms, so the first frame shows a structure coming in at
+a twentieth of its size and one going at the size it was last drawn at; each
+frame after is a step on, a sixtieth of a second at most, so a frame slow to
+come takes it no further than one on time would and none is skipped. Each
+step is worked out before its frame is drawn (`flushSync` in the canvas's
+frame): left to React's own time, it may come after that frame, which then
+shows the step before again. Every layer of the structure - its lines, joins,
+wedges and the shade of its selection, sized as its atoms are drawn - is
+written in the commit that brings its layout, so that no frame shows one
+layer at one size and another at the last: written after it, the joins of a
+growing structure showed as stray dots round the lines of the step before,
+and its shade at its whole size round a structure a twentieth of it. The
+shade of one that has left goes in the commit that takes its last step off
+the drawing, not a frame after its lines.
+
+In every frame of the way in and out, everything of a structure has one size
+and one strength: its bonds, wedges, hashes and the caps where they meet, its
+letters and the marks of its labels (a charge's sign and circle, a radical's
+dots), and the shade of its selection. Its strength is the square root of its
+size (`strengthAt`, given each part by `strengthOf`, the one rule): about a
+fifth at the first frame, so the grow is seen from it, a half at a quarter of
+its size, whole at its size; going out by the mirror of it, as it is told the
+size and nothing else. Nothing of it has a schedule of its own. The layout
+tells which structure each line, shape and filled circle is of (`parts`,
+lib/chem/layoutStructures; a drawing with an abbreviation's group laid out
+whole tells none, and is drawn whole). While any of the drawing is fainter
+than whole, its ink is painted once: the first of it to reach a pixel writes
+the stencil there and the rest is turned away (components/structureStrength,
+by a stencil value of its own, as the move preview blends once), so its bonds
+are no darker where they meet and under the caps than along a bond; a part
+at no strength takes no pixel. Its letters are set at the structure's whole
+size and drawn as small as it is by their own transform, where the layout
+puts them (components/textBatch, `scale`): troika sets a text's letters off
+the page's thread, a frame or more after it is given a new size, so letters
+set again at every size were drawn a frame behind the rest, the runs of H3N
+apart, and a letter newly set showed as a dot. Set once, they keep pace. The
+letters of a structure newly on the page are set once all the same, so the
+whole structure is held for them: the labels say which atoms' letters are
+asked for and not drawn yet (`LettersWaiting`), and a structure put down
+with any of them is drawn at no strength, its clock not started, until the
+first frame that draws them - that frame shows it at its first size
+(`appearedOnClock`'s `held`). It is never shown without them: they
+always come - in its typeface, or in the default one where that cannot be
+read - and it waits for them however long the first are in coming at a
+start. Only a text library that has stopped answering leaves one waiting
+three seconds (`HELD_MOST_MS`, a last resort), and then it comes in without
+them rather than not at all. One whose way in is done is not held again:
+its letters set anew - the view zoomed, the typeface changed - are drawn as
+they come, the structure kept in view. The marks over it - a valence problem's box or
+ring, what it shows only by luck, R and S, E and Z - are set at the page's
+size, not its own, so they are held back while it grows and fade in once it
+is at its size (`components/marksHeld`). A structure
+marked more than 220 ms before the drawing first sees it - the canvas made
+again - is in view already.
 
 Fit takes in what is drawn round a selection as well as the structures - its turn handle, its port and its 3D button, each as large on the page at any zoom - so that they lie inside the view with a margin (components/selectionHandles).
 

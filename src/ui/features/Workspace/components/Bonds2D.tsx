@@ -1,15 +1,19 @@
 import * as THREE from "three";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { useDrawnLayout } from "./drawnLayoutContext";
-import { colorInstances, whiteInstances, widenedMaterial } from "./instances";
+import { colorInstances, wholeInstances, whiteInstances, widenedMaterial } from "./instances";
+import { inkOnceWhileFaint, partStrengths, strengthInstances } from "./structureStrength";
 import { lineWidening } from "../utils/largeZoom";
 import { drawnInk, inkOnce } from "./drawnInk";
 
 /** The drawing's lines, from the shared layout: bonds, hashes, waves. */
 export function Bonds2D() {
-  const { layout, opts } = useDrawnLayout();
+  const { layout, opts, atoms, growing, held } = useDrawnLayout();
+  // (any of the drawing fainter than whole: a structure coming into view or leaving - its ink painted once, components/structureStrength)
+  const faint = useRef(false);
+  faint.current = !!(growing?.size || held?.size);
   const invalidate = useThree((s) => s.invalidate);
   // (as wide as a layout at the view's zoom would have them, laid out at another: utils/largeZoom;
   // none thinner than a device pixel, and the drawing's ink as much fainter, painted once: components/drawnInk)
@@ -21,6 +25,7 @@ export function Bonds2D() {
     const { device, ink } = drawnInk(opts, zoom, viewport.dpr);
     drawn.device.value = device;
     inkOnce(drawn.material, ink);
+    inkOnceWhileFaint(drawn.material, faint.current);
   });
   const inst = useRef<THREE.InstancedMesh>(null!);
   const tmpM = useMemo(() => new THREE.Matrix4(), []);
@@ -37,8 +42,11 @@ export function Bonds2D() {
     Math.max(layout.lines.length * 2, 64),
   );
   const white = useMemo(() => whiteInstances(countCap), [countCap]);
+  const whole = useMemo(() => wholeInstances(countCap), [countCap]);
 
-  useEffect(() => {
+  // (placed in the same commit as the layout they come from, as the joins and the wedges are: placed after it, a frame drawn
+  // between would show this layout's joins on the last one's lines - stray dots, where a structure grows or goes)
+  useLayoutEffect(() => {
     const m = inst.current;
     if (!m) return;
     const segs = layout.lines;
@@ -73,11 +81,13 @@ export function Bonds2D() {
     m.instanceMatrix.needsUpdate = true;
     // (each in its own colour, where it has one)
     colorInstances(m, segs.map((s) => s.color), opts.bondColor ?? "black");
+    // (each as strong as its structure - coming into view or leaving, the whole of it alike: utils/appear `strengthOf`)
+    strengthInstances(m, partStrengths(layout, "lines", segs.length, atoms, growing, held));
     // (drawn again with them: a large drawing's frame may have been drawn
     // before this ran - a stack of a thousand records laid out as a grid -
     // and nothing else would draw it again until the view moved)
     invalidate();
-  }, [layout, countCap, tmpM, tmpQ, opts.bondColor, invalidate]);
+  }, [layout, countCap, tmpM, tmpQ, opts.bondColor, invalidate, atoms, growing, held]);
 
   return (
     <instancedMesh
@@ -86,7 +96,10 @@ export function Bonds2D() {
       args={[undefined as any, undefined as any, countCap]}
       frustumCulled={false}
     >
-      <planeGeometry args={[1, 1]} />
+      <planeGeometry args={[1, 1]}>
+        {/* (each whole until its strength is set: utils `wholeInstances`) */}
+        <instancedBufferAttribute attach="attributes-instanceStrength" args={[whole, 1]} />
+      </planeGeometry>
       <primitive object={drawn.material} attach="material" dispose={null} />
       {/* (its colours there from the start: utils `whiteInstances`) */}
       <instancedBufferAttribute attach="instanceColor" args={[white, 3]} />

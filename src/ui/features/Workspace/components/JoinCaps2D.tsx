@@ -2,7 +2,8 @@ import * as THREE from "three";
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { useDrawnLayout } from "./drawnLayoutContext";
-import { colorInstances, whiteInstances, widenedMaterial } from "./instances";
+import { colorInstances, wholeInstances, whiteInstances, widenedMaterial } from "./instances";
+import { inkOnceWhileFaint, partStrengths, strengthInstances } from "./structureStrength";
 import { lineWidening } from "../utils/largeZoom";
 import { drawnInk, inkOnce } from "./drawnInk";
 
@@ -17,8 +18,11 @@ import { drawnInk, inkOnce } from "./drawnInk";
  * every frame of it slow to draw.
  */
 export default function JoinCaps2D() {
-  const { layout, opts } = useDrawnLayout();
+  const { layout, opts, atoms, growing, held } = useDrawnLayout();
   const inst = useRef<THREE.InstancedMesh>(null!);
+  // (any of the drawing fainter than whole: painted once with the bonds - components/structureStrength)
+  const faint = useRef(false);
+  faint.current = !!(growing?.size || held?.size);
   // (as wide as the lines they cap: utils/largeZoom)
   const drawn = useMemo(
     () => widenedMaterial("xy", { color: "#ffffff", toneMapped: false, transparent: true, opacity: 1, depthTest: false, depthWrite: false }),
@@ -32,6 +36,7 @@ export default function JoinCaps2D() {
     const { device, ink } = drawnInk(opts, zoom, viewport.dpr);
     drawn.device.value = device;
     inkOnce(drawn.material, ink);
+    inkOnceWhileFaint(drawn.material, faint.current);
   });
   const tmpM = useMemo(() => new THREE.Matrix4(), []);
   // Room for as many caps as the drawing has, grown as it does - never
@@ -42,6 +47,7 @@ export default function JoinCaps2D() {
   while (room.current < layout.fills.length) room.current *= 2;
   const countCap = room.current;
   const white = useMemo(() => whiteInstances(countCap), [countCap]);
+  const whole = useMemo(() => wholeInstances(countCap), [countCap]);
   const placed = useRef<{ mesh: THREE.InstancedMesh | null; caps: unknown[] }>({ mesh: null, caps: [] });
 
   useLayoutEffect(() => {
@@ -62,7 +68,9 @@ export default function JoinCaps2D() {
     m.instanceMatrix.needsUpdate = true;
     // (each in its own colour, where it has one)
     colorInstances(m, fills.map((c) => c.color), opts.bondColor ?? "black");
-  }, [layout, countCap, tmpM, opts.bondColor]);
+    // (each as strong as its structure - coming into view or leaving, the whole of it alike: utils/appear `strengthOf`)
+    strengthInstances(m, partStrengths(layout, "fills", fills.length, atoms, growing, held));
+  }, [layout, countCap, tmpM, opts.bondColor, atoms, growing, held]);
 
   return (
     <instancedMesh
@@ -73,7 +81,10 @@ export default function JoinCaps2D() {
       frustumCulled={false}
       renderOrder={9}
     >
-      <circleGeometry args={[1, 24]} />
+      <circleGeometry args={[1, 24]}>
+        {/* (each whole until its strength is set: utils `wholeInstances`) */}
+        <instancedBufferAttribute attach="attributes-instanceStrength" args={[whole, 1]} />
+      </circleGeometry>
       <primitive object={drawn.material} attach="material" dispose={null} />
       {/* (its colours there from the start: utils `whiteInstances`) */}
       <instancedBufferAttribute attach="instanceColor" args={[white, 3]} />

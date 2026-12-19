@@ -1,4 +1,4 @@
-import { lettersAt, lettersLeaving } from "../utils/appear";
+import { strengthOf } from "../utils/appear";
 import { Text } from "@react-three/drei";
 import * as THREE from "three";
 import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement } from "react";
@@ -12,7 +12,7 @@ import { useDrawnLayout, useDrawnZoom } from "./drawnLayoutContext";
 import { drawnInk } from "./drawnInk";
 import { useEditor, useEditorStore } from "../store";
 import { fadeLetters, fadedOpacity, fadingOut } from "./labelFade";
-import { BOLD, ITALIC_SLANT, TextBatch, type BatchRun } from "./textBatch";
+import { BOLD, ITALIC_SLANT, TextBatch, atSize, type BatchRun } from "./textBatch";
 import { noTextSets, setDrawn, textsGiven } from "./textSets";
 
 // (how far an italic run leans - about a sans-serif italic's slant: the canvas leans the label's own
@@ -32,7 +32,7 @@ function slanted(x: number, y: number): THREE.Matrix4 {
  * drawn (LabelTyping2D), drawn over until then by what was written.
  */
 export default function Labels2D() {
-  const { layout, atoms, opts, growing, leaving: going } = useDrawnLayout();
+  const { layout, atoms, opts, growing, leaving: going, held: holding, letters } = useDrawnLayout();
   // (as faint as the bonds far out, read at each frame: components/drawnInk)
   const get = useThree((st) => st.get);
   const ink = useMemo(
@@ -120,22 +120,45 @@ export default function Labels2D() {
   const keys = useMemo(() => shown.map((e) => e.key), [layout.texts, signature]);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- the same
   const leaving = useMemo(() => new Set(leavingKeys), [signature]);
-  // (the letters of a structure coming into view held back till it is large: its letters are set a frame behind the drawing)
   // (the atoms that were leaving the page, while any is: a label of theirs let go once they are gone is gone with them, not shown again as it fades)
   const lost = useRef(new Set<number>());
   if (going?.size) for (const id of going) lost.current.add(id);
   else if (!leavingKeys.length && lost.current.size) lost.current.clear();
+  const idOf = (t: TextItem) => atoms[(t.beside ? t.markOf : t.atom) ?? -1]?.id;
   const strength =
-    (growing && growing.size) || lost.current.size
+    growing?.size || holding?.size || lost.current.size
       ? (t: TextItem, key?: string) => {
           // (a label let go - its atom gone from the drawing - of a structure that left: shown at no strength)
           if (key != null && leaving.has(key) && lost.current.has(Number(key.split("-")[1]?.split("~")[0]))) return 0;
-          const id = atoms[(t.beside ? t.markOf : t.atom) ?? -1]?.id;
-          // (the letters of one on its way out go ahead of its bonds; those of one on its way in come behind them)
-          return (id != null && going?.has(id) ? lettersLeaving : lettersAt)(growing?.get(id!) ?? 1);
+          const id = idOf(t);
+          // (as strong as the rest of its structure, coming into view or leaving: the one rule, utils/appear)
+          return id != null ? strengthOf(id, growing, holding) : 1;
         }
       : undefined;
-  return <Texts2D texts={texts} keyOf={(_, i) => keys[i]} leaving={leaving} arriving={arriving} opacity={ink} strength={strength} onDrawn={waited ? () => store.getState().labelShown() : undefined} />;
+  // (as large as the rest of it - by its letters' own transform, so that they are not set again at every size, a frame behind)
+  const scale = growing?.size
+    ? (t: TextItem) => {
+        const id = idOf(t);
+        return (id != null ? growing.get(id) : undefined) ?? 1;
+      }
+    : undefined;
+  // (the atoms whose letters are asked for and not drawn yet: a structure put down is held for them - components/drawnLayoutContext `LettersWaiting`)
+  const waiting = letters
+    ? (items: readonly TextItem[]) => letters.set(new Set(items.map((t) => atoms[(t.beside ? t.markOf : t.atom) ?? -1]?.id).filter((id): id is number => id != null)))
+    : undefined;
+  return (
+    <Texts2D
+      texts={texts}
+      keyOf={(_, i) => keys[i]}
+      leaving={leaving}
+      arriving={arriving}
+      opacity={ink}
+      strength={strength}
+      scale={scale}
+      waiting={waiting}
+      onDrawn={waited ? () => store.getState().labelShown() : undefined}
+    />
+  );
 }
 
 /** troika's text, as far as Meno looks into it: whether its letters are still to be set, or being set. */
@@ -166,8 +189,20 @@ type TextsProps = {
   leaving?: ReadonlySet<string>;
   /** The texts, by `keyOf`, faded in as they are drawn rather than seen at once: a label back as what was written over it goes (Labels2D). */
   arriving?: ReadonlySet<string>;
-  /** How strong an item's letters are, 0 to 1, on top of the rest: those of a structure coming into view are not shown till it is large (utils/appear `lettersAt`). */
+  /** How strong an item's letters are, 0 to 1, on top of the rest: as the rest of a structure coming into view or leaving (utils/appear `strengthOf`). */
   strength?: (t: TextItem, key: string) => number;
+  /**
+   * How large an item is drawn, as a share of how it is laid out at its size: a structure coming into view or leaving (utils/appear).
+   * Its letters are set at its size and drawn that much smaller by their own transform, where they are laid out - so that they are
+   * not set again at every size, a frame or more behind the rest of it. Where they are drawn as a batch.
+   */
+  scale?: (t: TextItem) => number;
+  /**
+   * Told the texts asked for whose letters are not drawn yet - none of those going - while any is given a strength, as that changes:
+   * in the commit that asks for them, and as they are drawn (Labels2D: a structure put down is held for its letters). Where they
+   * are not drawn as a batch, never told.
+   */
+  waiting?: (texts: readonly TextItem[]) => void;
   /** How opaque all of them are, read at each frame: a label being written as it comes and goes (LabelTyping2D). */
   opacity?: { readonly current: number };
   /** The typeface they are set in, where it is not the labels': words on the page given one of their own (Captions2D). */
@@ -351,8 +386,8 @@ function EachText2D({
  * while it is the same item, faded in as the font comes, told when drawn -
  * as `EachText2D` draws them one by one.
  */
-function BatchedTexts2D({ texts: items, renderOrder = 30, fade = true, onDrawn, keyOf, leaving, arriving, opacity, strength, family: own }: TextsProps) {
-  const { opts } = useDrawnLayout();
+function BatchedTexts2D({ texts: items, renderOrder = 30, fade = true, onDrawn, keyOf, leaving, arriving, opacity, strength, scale, waiting, family: own }: TextsProps) {
+  const { opts, growing, held: holding } = useDrawnLayout();
   const family = own ?? opts.fontFamily ?? "Arial";
   const fallback = useMemo(() => needsFallback(items.map((t) => t.text)), [items]);
   const font = useLabelFontUrl(family, fallback);
@@ -384,16 +419,25 @@ function BatchedTexts2D({ texts: items, renderOrder = 30, fade = true, onDrawn, 
     const keep = new Set<string>();
     items.forEach((t, i) => {
       const key = keyOf ? keyOf(t, i) : `txt-${i}`;
-      // (none yet of a structure still small: not made at all, since a glyph set off the page's thread at that size shows as a dot)
-      const held = strength ? strength(t, key) : 1;
-      if (held <= 0) return;
+      // (as strong as its structure - at none, made still, so that its letters are set: a structure is held till they are drawn)
+      const strong = strength ? strength(t, key) : 1;
+      // (one let go with a structure that left: gone with it, not shown again as it fades)
+      if (strong <= 0 && leaving?.has(key)) return;
       keep.add(key);
-      if (b.has(key, t)) return;
+      const fading = out.current.get(key);
+      const level = Math.min(seen.current.level, opacity?.current ?? 1) * strong;
+      if (b.has(key, t)) {
+        // (the same item, its structure's strength changed: let go of its hold, or a frame of it the same size)
+        if (strength) b.fadeKey(key, fading != null ? Math.min(level, fadedOpacity(fading)) : level);
+        return;
+      }
       // (letters in a typeface of their own not yet read: what was drawn there kept until it is, not drawn first in another)
       if (!runsKnown(t, runFonts)) return;
       // (one coming back: from naught, or from as far as it had faded)
       if (arriving?.has(key) && !b.holds(key) && !out.current.has(key)) out.current.set(key, 0);
-      const fading = out.current.get(key);
+      const back = out.current.get(key);
+      // (set at its size, drawn as large as its structure is by its own transform: the same letters at every size, set once)
+      const k = scale ? scale(t) : 1;
       const fontWorld = labelZoom != null ? t.fontPx / Math.max(labelZoom, 1e-6) : t.fontPx;
       const runs: BatchRun[] = placeLabel(t, fontWorld, set)
         .filter((run) => !run.mark)
@@ -401,19 +445,33 @@ function BatchedTexts2D({ texts: items, renderOrder = 30, fade = true, onDrawn, 
           text: (run.family ? labelFont(run.family) : glyphs).shown(run.text),
           x: run.x,
           y: run.y,
-          size: run.size,
+          size: k === 1 ? run.size : atSize(run.size, k),
+          ...(k === 1 ? {} : { scale: k }),
           color: run.color ?? t.color ?? labelColor,
           italic: !!run.italic,
           bold: !!run.bold,
           ...(run.family ? { font: runFonts[run.family] } : {}),
         }));
-      const level = Math.min(seen.current.level, opacity?.current ?? 1) * held;
-      b.set(key, t, runs, fading != null ? Math.min(level, fadedOpacity(fading)) : level);
+      b.set(key, t, runs, back != null ? Math.min(level, fadedOpacity(back)) : level);
     });
     b.keepOnly(keep);
     invalidate();
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- keyOf: what each is drawn by, as the texts are
-  }, [items, opts, own, labelZoom, labelColor, batch, runFonts, invalidate]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- keyOf, strength, scale: what each is drawn by, as the texts are and as the structures come and go
+  }, [items, opts, own, labelZoom, labelColor, batch, runFonts, invalidate, growing, holding]);
+  // (those asked for and not drawn yet, told in the commit that asks for them and as the batch draws them: the marks of a label wait for its letters)
+  const tellWaiting = useRef(() => {});
+  tellWaiting.current = () => {
+    if (!waiting) return;
+    const out: TextItem[] = [];
+    if (strength)
+      items.forEach((t, i) => {
+        const key = keyOf ? keyOf(t, i) : `txt-${i}`;
+        if (!leaving?.has(key) && !batch?.shown(key)) out.push(t);
+      });
+    waiting(out);
+  };
+  useLayoutEffect(() => tellWaiting.current());
+  useLayoutEffect(() => batch?.onSynced(() => tellWaiting.current()), [batch]);
   // (told once every letter is set - after the batch has set them)
   useLayoutEffect(() => {
     const b = batch;

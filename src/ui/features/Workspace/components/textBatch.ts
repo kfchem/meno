@@ -10,7 +10,8 @@ import { fadeLetters } from "./labelFade";
  * a typeface of their own. One batch draws them all: troika keeps every
  * typeface's letters in one atlas.
  */
-export type BatchRun = { text: string; x: number; y: number; size: number; color: string; italic: boolean; bold: boolean; font?: string };
+/** A run of a label as the batch draws it; `scale`, drawn that much smaller than set, by its own transform (a structure coming into view or leaving). */
+export type BatchRun = { text: string; x: number; y: number; size: number; color: string; italic: boolean; bold: boolean; font?: string; scale?: number };
 
 /** How far an italic run leans, and how much a bold one's letters are thickened: as Labels2D draws them one by one. */
 export const ITALIC_SLANT = Math.tan((12 * Math.PI) / 180);
@@ -79,6 +80,12 @@ export class TextBatch {
   private readonly waiting = new Map<BatchedText, number>();
   private readonly counted = new WeakSet<Text>();
   private readonly toPack = new Set<BatchedText>();
+  /**
+   * Labels made and not drawn yet, by the chunk they are in: drawn once it is
+   * packed with their letters set (`shown`) - a frame or more after they are
+   * asked for. One changed in place keeps what it showed until then.
+   */
+  private readonly fresh = new Map<string, BatchedText>();
   /** Packs under way, by chunk: a member set again while one is packs it once more. */
   private readonly packing = new Map<BatchedText, number>();
   private packAsked = false;
@@ -113,6 +120,8 @@ export class TextBatch {
   /** A chunk's members packed into it. */
   private readonly packed = (e: { target: unknown }) => {
     const c = e.target as BatchedText;
+    // (its labels made with their letters set now drawn)
+    for (const [key, of] of [...this.fresh]) if (of === c && !this.held.get(key)?.members.some((t) => t._needsSync || t._isSyncing)) this.fresh.delete(key);
     const n = (this.packing.get(c) ?? 1) - 1;
     if (n > 0) this.packing.set(c, n);
     else this.packing.delete(c);
@@ -153,6 +162,11 @@ export class TextBatch {
     return this.held.has(key);
   }
 
+  /** Whether the letters of `key` are drawn: it is held, and packed with its letters set since it was made (one with none, at once). */
+  shown(key: string): boolean {
+    return this.held.has(key) && !this.fresh.has(key);
+  }
+
   /** Whether `key` is drawn from `item` already. */
   has(key: string, item: object): boolean {
     return this.held.get(key)?.item === item;
@@ -187,6 +201,7 @@ export class TextBatch {
     });
     this.count.set(chunk, (this.count.get(chunk) ?? 0) + members.length);
     this.held.set(key, { item, members, chunk });
+    if (members.length) this.fresh.set(key, chunk);
     this.packWhenSet(chunk);
   }
 
@@ -207,6 +222,7 @@ export class TextBatch {
     const left = (this.count.get(h.chunk) ?? 0) - h.members.length;
     this.count.set(h.chunk, left);
     this.held.delete(key);
+    this.fresh.delete(key);
     // (a chunk left empty goes: a page set again whole would otherwise leave one more behind each time - else packed again without it)
     if (left <= 0) this.dropChunk(h.chunk);
     else this.packWhenSet(h.chunk);
@@ -291,6 +307,14 @@ export class TextBatch {
   }
 }
 
+/**
+ * The size a run laid out `size` large at `k` of its structure's size is set at: its size whole, kept to nine figures, so that it is
+ * the same number at every `k` and its letters are not set again (components/textBatch: only the transform changes).
+ */
+export function atSize(size: number, k: number): number {
+  return Number((size / k).toPrecision(9));
+}
+
 /** A member of the batch set as a run of a label has it: its letters, font, size, colour, place - leaning, or bold; `font`, the batch's. */
 function dress(t: Text, run: BatchRun, opacity: number, font: string): void {
   t.font = run.font ?? font;
@@ -305,13 +329,16 @@ function dress(t: Text, run: BatchRun, opacity: number, font: string): void {
     t.outlineColor = run.color;
     t.outlineOpacity = opacity;
   }
+  // (drawn smaller than set by its transform alone: troika sets its letters again, off the page's thread, only as its size changes)
+  const k = run.scale ?? 1;
   if (run.italic) {
     // (leaning about its baseline: a matrix of its own, as the batch draws each member by its matrix)
     t.matrixAutoUpdate = false;
-    t.matrix.set(1, ITALIC_SLANT, 0, run.x, 0, 1, 0, run.y, 0, 0, 1, 0, 0, 0, 0, 1);
+    t.matrix.set(k, ITALIC_SLANT * k, 0, run.x, 0, k, 0, run.y, 0, 0, k, 0, 0, 0, 0, 1);
   } else {
     t.matrixAutoUpdate = true;
     t.position.set(run.x, run.y, 0);
+    t.scale.setScalar(k);
     t.updateMatrix();
   }
 }

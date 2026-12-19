@@ -1,0 +1,164 @@
+import { afterEach, describe, expect, it } from "vitest";
+import * as THREE from "three";
+import { act, useLayoutEffect } from "react";
+import { _roots, advance, createRoot, extend } from "@react-three/fiber";
+import SelectionShade2D from "./SelectionShade2D";
+import { SELECTION_SHADE } from "./selectionShade";
+import type { Model } from "../store/types";
+
+// The shade under what is selected of a structure coming into view, or leaving, through the real SelectionShade2D: each disc as small
+// as its atom is drawn, written in the commit that brings the drawing - so that the first frame drawn after it shows no shade at the
+// structure's whole size around it, nor where it last was - and a part let go fading as any does, but for one of a structure that
+// has left the page, gone with it.
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+extend(THREE as never);
+
+/** A renderer that draws nothing: every call answered, nothing done. */
+function nothingDrawn(): object {
+  const none = () => undefined;
+  const handler: ProxyHandler<object> = {
+    get(target, key) {
+      if (key === "then" || typeof key === "symbol") return undefined;
+      if (key in target) return (target as Record<string, unknown>)[key];
+      return new Proxy(none, handler);
+    },
+    apply: () => undefined,
+  };
+  const own = {
+    render: none,
+    getPixelRatio: () => 1,
+    domElement: { style: {}, dataset: {}, addEventListener: none, removeEventListener: none, getBoundingClientRect: () => ({ left: 0, top: 0, width: 800, height: 600 }) },
+    xr: { enabled: false, isPresenting: false, addEventListener: none, removeEventListener: none, setAnimationLoop: none },
+  };
+  return new Proxy(own, handler);
+}
+
+const two = (k: number): Model =>
+  ({
+    atoms: [
+      { id: 1, x: 0, y: 0, el: "C" },
+      { id: 2, x: 1.3 * k, y: 0.75 * k, el: "C" },
+    ],
+    bonds: [{ id: 3, a: 1, b: 2, order: 1 }],
+  }) as unknown as Model;
+
+const mounted: (() => Promise<void>)[] = [];
+afterEach(async () => {
+  for (const unmount of mounted.splice(0)) await unmount();
+});
+
+type Props = Parameters<typeof SelectionShade2D>[0];
+
+/** The shade drawn of `props`; the discs' sizes, as a share of their whole one, by where they stand; a frame of the canvas. */
+async function shade(props: Props) {
+  const canvas = { style: {}, width: 800, height: 600, addEventListener: () => undefined, removeEventListener: () => undefined } as unknown as HTMLCanvasElement;
+  const root = createRoot(canvas);
+  // (the discs as the commit that brought `props` left them - before any effect run after it: what a frame drawn then would show)
+  const committed: { discs: { x: number; k: number }[] } = { discs: [] };
+  function Committed() {
+    useLayoutEffect(() => void (committed.discs = discs()));
+    return null;
+  }
+  const drawn = (p: Props) => (
+    <>
+      <SelectionShade2D {...p} />
+      <Committed />
+    </>
+  );
+  let scene: THREE.Scene | null = null;
+  await act(async () => {
+    await root.configure({ gl: nothingDrawn() as never, size: { width: 800, height: 600, top: 0, left: 0 }, frameloop: "never", orthographic: true });
+    scene = (_roots as unknown as Map<HTMLCanvasElement, { store: { getState(): { scene: THREE.Scene } } }>).get(canvas)!.store.getState().scene;
+    root.render(drawn(props));
+  });
+  mounted.push(() => act(async () => void root.unmount()));
+  const state = (_roots as unknown as Map<HTMLCanvasElement, { store: { getState(): { scene: THREE.Scene } } }>).get(canvas)!.store.getState();
+  function discs() {
+    const meshes: THREE.InstancedMesh[] = [];
+    scene?.traverse((o) => void ((o as THREE.InstancedMesh).isInstancedMesh && meshes.push(o as THREE.InstancedMesh)));
+    // (the discs' mesh: made of a circle)
+    const mesh = meshes.find((m) => m.geometry.type === "CircleGeometry");
+    const out: { x: number; k: number }[] = [];
+    if (!mesh) return out;
+    const m = new THREE.Matrix4();
+    const at = new THREE.Vector3();
+    const size = new THREE.Vector3();
+    for (let i = 0; i < mesh.count; i++) {
+      mesh.getMatrixAt(i, m);
+      m.decompose(at, new THREE.Quaternion(), size);
+      out.push({ x: Math.round(at.x * 1000) / 1000, k: Math.round(size.x * 1000) / 1000 });
+    }
+    return out;
+  }
+  /** Each disc's colour, as red, green and blue. */
+  function tints() {
+    const meshes: THREE.InstancedMesh[] = [];
+    scene?.traverse((o) => void ((o as THREE.InstancedMesh).isInstancedMesh && meshes.push(o as THREE.InstancedMesh)));
+    const mesh = meshes.find((m) => m.geometry.type === "CircleGeometry");
+    const out: [number, number, number][] = [];
+    const c = new THREE.Color();
+    for (let i = 0; mesh && i < mesh.count; i++) {
+      mesh.getColorAt(i, c);
+      out.push([c.r, c.g, c.b]);
+    }
+    return out;
+  }
+  let t = 0;
+  const frame = async (dt = 1 / 60) => {
+    t += dt;
+    await act(async () => void advance(t, true, state as never));
+  };
+  const again = async (next: Props) => act(async () => void root.render(drawn(next)));
+  return { discs, tints, committed, frame, again };
+}
+
+describe("the shade of a structure coming into view", () => {
+  it("is as strong as the structure is drawn: at a quarter of its size, half way from the page's white to its shade", async () => {
+    const { tints, frame } = await shade({ shown: two(0.25), atoms: new Set([1, 2]), bonds: new Set([3]), sizes: new Map([[1, 0.25], [2, 0.25]]) });
+    for (let i = 0; i < 90; i++) await frame();
+    const full = new THREE.Color(SELECTION_SHADE);
+    expect(tints()).toHaveLength(2);
+    for (const c of tints()) [full.r, full.g, full.b].forEach((f, j) => (f < 1 ? expect((1 - c[j]) / (1 - f)).toBeCloseTo(0.5, 4) : expect(c[j]).toBe(1)));
+    // (held for its letters: none of it)
+    const held = await shade({ shown: two(0.05), atoms: new Set([1, 2]), bonds: new Set([3]), sizes: new Map([[1, 0.05], [2, 0.05]]), held: new Set([1, 2]) });
+    for (let i = 0; i < 90; i++) await held.frame();
+    for (const c of held.tints()) expect(c).toEqual([1, 1, 1]);
+  });
+  it("is as small as its atoms are drawn, at once: no disc at its whole size around a structure a twentieth of it", async () => {
+    const { committed } = await shade({ shown: two(0.05), atoms: new Set([1, 2]), bonds: new Set([3]), sizes: new Map([[1, 0.05], [2, 0.05]]) });
+    // (in the commit that brings it, before any frame of the canvas: written as the drawing it stands by is)
+    expect(committed.discs).toEqual([
+      { x: 0, k: 0.05 },
+      { x: 0.065, k: 0.05 },
+    ]);
+  });
+  it("comes to its whole size with the structure", async () => {
+    const { committed, again } = await shade({ shown: two(0.05), atoms: new Set([1, 2]), bonds: new Set([3]), sizes: new Map([[1, 0.05], [2, 0.05]]) });
+    await again({ shown: two(1), atoms: new Set([1, 2]), bonds: new Set([3]) });
+    expect(committed.discs).toEqual([
+      { x: 0, k: 1 },
+      { x: 1.3, k: 1 },
+    ]);
+  });
+  it("fades when let go on the way, as any part does - only a part of a structure that has left the page goes at once", async () => {
+    const growing = await shade({ shown: two(0.5), atoms: new Set([1, 2]), bonds: new Set([3]), sizes: new Map([[1, 0.5], [2, 0.5]]) });
+    await growing.frame();
+    await growing.again({ shown: two(0.5), atoms: new Set(), bonds: new Set(), sizes: new Map([[1, 0.5], [2, 0.5]]) });
+    await growing.frame();
+    expect(growing.discs()).toHaveLength(2);
+    const leaving = await shade({ shown: two(0.5), atoms: new Set([1, 2]), bonds: new Set([3]), sizes: new Map([[1, 0.5], [2, 0.5]]), gone: new Set([1, 2]) });
+    await leaving.frame();
+    await leaving.again({ shown: two(0.5), atoms: new Set(), bonds: new Set(), sizes: new Map([[1, 0.5], [2, 0.5]]), gone: new Set([1, 2]) });
+    await leaving.frame();
+    expect(leaving.discs()).toHaveLength(0);
+  });
+  it("of a structure that has left the page goes in the commit that takes its last step off the drawing: not a frame on its own after its lines", async () => {
+    const leaving = await shade({ shown: two(0.13), atoms: new Set([1, 2]), bonds: new Set([3]), sizes: new Map([[1, 0.13], [2, 0.13]]), gone: new Set([1, 2]) });
+    await leaving.frame();
+    expect(leaving.committed.discs).toHaveLength(2);
+    // (its way out over: nothing of it in the model, nor in the drawing)
+    await leaving.again({ shown: { atoms: [], bonds: [] } as unknown as Model, atoms: new Set(), bonds: new Set() });
+    expect(leaving.committed.discs).toHaveLength(0);
+  });
+});

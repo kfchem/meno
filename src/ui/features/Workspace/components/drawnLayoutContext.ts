@@ -20,9 +20,43 @@ export type DrawnLayout = {
   laidAt: number;
   /** The size, as a share of its own, of each atom of a structure still coming into view (utils/appear): none where none is. */
   growing?: ReadonlyMap<number, number>;
-  /** The atoms of the structures leaving the page (utils/appear `shrunkOut`), whose sizes `growing` gives: their letters go out ahead, not in. */
+  /** The atoms of the structures leaving the page (utils/appear `shrunkOut`), whose sizes `growing` gives. */
   leaving?: ReadonlySet<number>;
+  /** The atoms of the structures put down and held till their letters are drawn (utils/appear `appearedOnClock`): drawn at no strength, not started. */
+  held?: ReadonlySet<number>;
+  /** The atoms whose letters are asked for and not drawn yet (`LettersWaiting`): a structure coming into view is held for them. */
+  letters?: LettersWaiting;
 };
+
+/**
+ * The atoms whose letters are asked for and not drawn yet: a label's letters
+ * are set off the page's thread, and drawn a frame or more after they are
+ * asked for (Labels2D tells, as it sets them and as they are drawn). The
+ * rest of a structure - its bonds, the marks of its labels - is drawn at
+ * once: one coming into view is held, the whole of it, till its letters are
+ * drawn (components/DrawnLayout, utils/appear `appearedOnClock`), so that no
+ * frame shows its bonds or a + with no letters beside them. Those told hear
+ * of each change at once, in the same commit or as the letters are drawn.
+ */
+export class LettersWaiting {
+  private ids: ReadonlySet<number> = new Set();
+  private readonly heard = new Set<() => void>();
+  /** The atoms waiting now. */
+  get(): ReadonlySet<number> {
+    return this.ids;
+  }
+  /** The atoms waiting now `ids`: those told where that changed. */
+  set(ids: ReadonlySet<number>): void {
+    if (ids.size === this.ids.size && [...ids].every((id) => this.ids.has(id))) return;
+    this.ids = ids;
+    for (const f of [...this.heard]) f();
+  }
+  /** `f` told of each change; what stops it. */
+  hear(f: () => void): () => void {
+    this.heard.add(f);
+    return () => void this.heard.delete(f);
+  }
+}
 
 export const DrawnLayoutContext = createContext<DrawnLayout | null>(null);
 

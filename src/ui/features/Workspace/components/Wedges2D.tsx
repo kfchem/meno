@@ -5,6 +5,7 @@ import type { Poly } from "../../../../lib/chem/layout2d";
 import { polyTriangles } from "./polyTriangles";
 import { useDrawnLayout } from "./drawnLayoutContext";
 import { drawnInk, inkOnce } from "./drawnInk";
+import { inkOnceWhileFaint, partStrengths } from "./structureStrength";
 
 /**
  * The drawing's filled shapes, from the shared layout: wedges, bold bonds,
@@ -19,7 +20,10 @@ import { drawnInk, inkOnce } from "./drawnInk";
  * layers, before every see-through one, it would have them on top.
  */
 export default function Wedges2D() {
-  const { layout, opts } = useDrawnLayout();
+  const { layout, opts, atoms, growing, held } = useDrawnLayout();
+  // (any of the drawing fainter than whole: painted once with the bonds - components/structureStrength)
+  const faint = useRef(false);
+  faint.current = !!(growing?.size || held?.size);
   // (each shape's triangles, kept while the layout keeps the shape: a
   // structure not laid out again - lib/chem/layoutStructures - is not cut
   // into triangles again either)
@@ -44,35 +48,42 @@ export default function Wedges2D() {
       n += t.length;
     }
     const positions = new Float32Array(n);
-    // (each shape in its own colour, where it has one)
-    const colors = new Float32Array(n);
+    // (each shape in its own colour, where it has one - and as strong as its structure, coming into view or leaving: utils/appear
+    //  `strengthOf`)
+    const colors = new Float32Array((n / 3) * 4);
+    const strengths = partStrengths(layout, "polys", layout.polys.length, atoms, growing, held);
     const base = new THREE.Color(opts.bondColor ?? "black");
     const c = new THREE.Color();
     let k = 0;
     let s = 0;
-    for (const p of layout.polys) {
+    for (let i = 0; i < layout.polys.length; i++) {
+      const p = layout.polys[i];
       if (p.points.length < 3) continue;
       const t = shapes[s++];
+      const strength = strengths ? strengths[i] : 1;
       const col = p.color ? c.set(p.color) : base;
       positions.set(t, k);
-      for (let j = k; j < k + t.length; j += 3) {
+      for (let j = (k / 3) * 4; j < ((k + t.length) / 3) * 4; j += 4) {
         colors[j] = col.r;
         colors[j + 1] = col.g;
         colors[j + 2] = col.b;
+        colors[j + 3] = strength;
       }
       k += t.length;
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.BufferAttribute(positions, 3));
-    g.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+    g.setAttribute("color", new THREE.BufferAttribute(colors, 4));
     return g;
-  }, [layout, opts.bondColor]);
+  }, [layout, opts.bondColor, atoms, growing, held]);
   useEffect(() => () => geometry.dispose(), [geometry]);
 
   // (as faint as the bonds, and painted once with them: components/drawnInk)
   const material = useRef<THREE.MeshBasicMaterial>(null);
   useFrame(({ camera, viewport }) => {
-    if (material.current) inkOnce(material.current, drawnInk(opts, (camera as THREE.OrthographicCamera).zoom || 1, viewport.dpr).ink);
+    if (!material.current) return;
+    inkOnce(material.current, drawnInk(opts, (camera as THREE.OrthographicCamera).zoom || 1, viewport.dpr).ink);
+    inkOnceWhileFaint(material.current, faint.current);
   });
 
   return (
@@ -91,6 +102,8 @@ export default function Wedges2D() {
         depthTest={false}
         depthWrite={false}
         transparent
+        // (one at no strength not drawn at all: it takes no pixel from the ink painted once - components/structureStrength)
+        alphaTest={0.001}
         side={THREE.DoubleSide}
       />
     </mesh>

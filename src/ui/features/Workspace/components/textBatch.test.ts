@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } fr
 import { Text } from "troika-three-text";
 import * as THREE from "three";
 import { readFileSync } from "node:fs";
-import { BATCH_MOST, PACKED_COLOUR, TextBatch, type BatchRun } from "./textBatch";
+import { BATCH_MOST, ITALIC_SLANT, PACKED_COLOUR, TextBatch, atSize, type BatchRun } from "./textBatch";
 import { measured } from "../../../../testing/timeouts";
 
 const run = (text: string, more: Partial<BatchRun> = {}): BatchRun => ({ text, x: 1, y: 2, size: 0.5, color: "#141414", italic: false, bold: false, ...more });
@@ -66,6 +66,34 @@ describe("texts drawn as a batch", () => {
     expect(new THREE.Vector3(0, 1, 0).applyMatrix4(t.matrix).x).toBeGreaterThan(3);
     expect(bu.position.toArray()).toEqual([3.3, 4, 0]);
     expect([t.anchorX, t.anchorY]).toEqual(["left", "top-baseline"]);
+  });
+
+  it("draws a run smaller than it is set by its transform alone: its size the same, its letters not set again as it grows", () => {
+    const b = new TextBatch("font.ttf", 30);
+    b.set("a", {}, [run("H", { x: 1, y: 2, size: atSize(0.05 * 0.5, 0.05), scale: 0.05 }), run("2", { x: 1.1, y: 2, size: 0.4, scale: 0.05, italic: true })], 1);
+    const [h, two] = [...b.members()];
+    expect(h.fontSize).toBe(0.5);
+    expect(h.scale.toArray()).toEqual([0.05, 0.05, 0.05]);
+    expect(new THREE.Vector3(1, 0, 0).applyMatrix4(h.matrix).toArray()).toEqual([1.05, 2, 0]);
+    // (a leaning one: leaning and as small)
+    const tip = new THREE.Vector3(0, 1, 0).applyMatrix4(two.matrix);
+    expect(tip.x).toBeCloseTo(1.1 + ITALIC_SLANT * 0.05, 10);
+    expect(tip.y).toBeCloseTo(2.05, 10);
+    // (its letters set, as troika does once it has set them)
+    for (const t of [h, two]) (t as unknown as { _needsSync: boolean })._needsSync = false;
+    // (the next frames: laid out larger, set at the same size - nothing to set again, only the transform)
+    for (const k of [0.2499654, 0.4197, 0.77226]) {
+      b.set("a", {}, [run("H", { x: 1, y: 2, size: atSize(k * 0.5, k), scale: k }), run("2", { x: 1.1, y: 2, size: atSize(k * 0.4, k), scale: k, italic: true })], 1);
+      expect(h.fontSize).toBe(0.5);
+      expect(two.fontSize).toBe(0.4);
+      expect(h.scale.x).toBe(k);
+      for (const t of [h, two]) expect((t as unknown as { _needsSync: boolean })._needsSync).toBe(false);
+    }
+    // (at its size: as it always was)
+    b.set("a", {}, [run("H", { x: 1, y: 2, size: 0.5 }), run("2", { x: 1.1, y: 2, size: 0.4, italic: true })], 1);
+    expect(h.scale.toArray()).toEqual([1, 1, 1]);
+    expect(new THREE.Vector3(0, 1, 0).applyMatrix4(two.matrix).y).toBeCloseTo(3, 10);
+    b.dispose();
   });
 
   it("thickens a bold run with an outline of its own colour, faded with it", () => {
@@ -153,6 +181,49 @@ describe("texts drawn as a batch", () => {
     await settle();
     expect(packs).toHaveBeenCalledTimes(2);
     expect(b.setting()).toBe(false);
+    b.dispose();
+  });
+
+  it("says a label is drawn once its chunk is packed with its letters set, and keeps it drawn as it is set again in place", async () => {
+    const pending: (() => void)[] = [];
+    sync.mockImplementation(function (this: Text) {
+      const t = this as Text & { _needsSync: boolean; _isSyncing: boolean };
+      if (!t._needsSync) return t;
+      t._needsSync = false;
+      t._isSyncing = true;
+      pending.push(() => {
+        t._isSyncing = false;
+        t.dispatchEvent({ type: "synccomplete" } as never);
+      });
+      return t;
+    });
+    const settle = () => new Promise((r) => setTimeout(r, 0));
+    const b = new TextBatch("font.ttf", 30);
+    b.root.visible = false;
+    b.set("n", {}, [run("H"), run("3", { y: 1.8, size: 0.35 }), run("N")], 1);
+    // (a charge beside a carbon drawn without a letter: no letters to wait for)
+    b.set("c", {}, [], 1);
+    expect([b.shown("n"), b.shown("c"), b.shown("none")]).toEqual([false, true, false]);
+    // (two of its three runs set: not packed, not drawn)
+    pending.shift()!();
+    pending.shift()!();
+    await settle();
+    expect(b.shown("n")).toBe(false);
+    pending.shift()!();
+    await settle();
+    expect(b.shown("n")).toBe(true);
+    // (one made as a pack begun before it ends: not drawn by that pack, its letters still being set)
+    b.set("o", {}, [run("O")], 1);
+    (b.root.children[0] as THREE.Object3D).dispatchEvent({ type: "synccomplete" } as never);
+    expect(b.shown("o")).toBe(false);
+    pending.shift()!();
+    await settle();
+    expect(b.shown("o")).toBe(true);
+    // (a structure growing: set again at every frame, what it showed kept till then)
+    b.set("n", {}, [run("H", { size: 0.6 }), run("3", { y: 1.8, size: 0.4 }), run("N", { size: 0.6 })], 1);
+    expect(b.shown("n")).toBe(true);
+    b.keepOnly(new Set(["c"]));
+    expect(b.shown("n")).toBe(false);
     b.dispose();
   });
 });

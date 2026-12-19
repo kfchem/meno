@@ -1,7 +1,7 @@
 // What is put on the page comes into view, grown from its middle (utils/appear): known answers for the size at each time, which structures
 // grow and which stay, and what a put-down marks.
 import { describe, expect, it } from "vitest";
-import { APPEAR_FROM, APPEAR_MOST, APPEAR_MS, LEAVE_MOST, LEAVE_MS, LEAVE_TO, LETTERS_TO, type Left, appearLevel, appearedNow, grownIn, leaveLevel, leftNow, lettersAt, lettersLeaving, levelsOf, returnedNow, shrunkOut, stillAppearing, stillLeaving } from "./appear";
+import { APPEAR_FROM, APPEAR_MOST, APPEAR_MS, LEAVE_MOST, LEAVE_MS, LEAVE_TO, HELD_MOST_MS, type Left, appearLevel, appearedNow, appearedOnClock, grownIn, leaveLevel, leftNow, leftOnClock, levelsOf, returnedNow, strengthAt, strengthOf, shrunkOut, stillAppearing, stillLeaving } from "./appear";
 
 const atom = (id: number, x: number, y: number, magnified?: number) => ({ id, x, y, ...(magnified != null ? { magnified } : {}) });
 const bond = (a: number, b: number) => ({ a, b });
@@ -94,20 +94,94 @@ describe("grownIn: each structure wholly new, about its middle", () => {
   });
 });
 
-describe("the letters of a structure coming into view", () => {
-  it("show nothing while it is under half its size, half strength at three quarters, all of it once it is whole", () => {
-    expect(lettersAt(0.05)).toBe(0);
-    expect(lettersAt(0.5)).toBe(0);
-    expect(lettersAt(0.75)).toBeCloseTo(0.5, 10);
-    expect(lettersAt(1)).toBe(1);
+describe("how strong a structure is drawn as it comes into view and leaves: one curve for all of it", () => {
+  it("is the square root of its size: 0.2236 at its first size, a half at a quarter, whole at its size", () => {
+    expect(strengthAt(APPEAR_FROM)).toBeCloseTo(0.2236068, 6);
+    expect(strengthAt(0.25)).toBeCloseTo(0.5, 10);
+    expect(strengthAt(0.81)).toBeCloseTo(0.9, 10);
+    expect(strengthAt(1)).toBe(1);
+    expect(strengthAt(0)).toBe(0);
   });
-  it("are given the size of the structure each atom is in, by id, for those that are not at their size", () => {
+  it("is seen from the first frame coming in, frame by frame at 60 a second 0.2236, 0.5000, 0.6478, 0.7494, 0.8236 ... 1, never going down", () => {
+    const want = [0.2236068, 0.4999654, 0.6478392, 0.7494457, 0.8236283];
+    want.forEach((w, f) => expect(strengthAt(appearLevel(0, (f * 1000) / 60))).toBeCloseTo(w, 6));
+    let last = 0;
+    for (let t = 0; t <= APPEAR_MS; t += 1000 / 60) {
+      const s = strengthAt(appearLevel(0, t));
+      expect(s).toBeGreaterThanOrEqual(last);
+      last = s;
+    }
+    expect(strengthAt(appearLevel(0, APPEAR_MS))).toBe(1);
+  });
+  it("goes out by the mirror: at each time leaving, as strong as coming in at the time that remains", () => {
+    for (let t = 0; t < LEAVE_MS; t += 11) expect(strengthAt(leaveLevel(0, t))).toBeCloseTo(strengthAt(appearLevel(0, LEAVE_MS - t)), 10);
+  });
+  it("is given each atom by its structure's size: its letters, its marks and its bonds alike - whole at its size, naught while held", () => {
+    const growing = new Map([[7, 0.25], [8, 0.81]]);
+    expect(strengthOf(9, growing)).toBe(1);
+    expect(strengthOf(7, growing)).toBeCloseTo(0.5, 10);
+    expect(strengthOf(8, growing)).toBeCloseTo(0.9, 10);
+    expect(strengthOf(7, growing, new Set([7]))).toBe(0);
+    expect(strengthOf(9)).toBe(1);
+  });
+  it("is told the size of the structure each atom is in, by id, for those that are not at their size", () => {
     const atoms = [atom(1, 0, 0), atom(2, 2, 0), atom(3, 10, 0, 2)];
     const grown = grownIn(atoms, [bond(1, 2)], { 1: 0, 2: 0 }, 0)!;
     const levels = levelsOf(atoms, grown);
     expect([...levels.keys()]).toEqual([1, 2]);
     expect(levels.get(1)).toBeCloseTo(0.05, 10);
     expect(levelsOf(atoms, null).size).toBe(0);
+  });
+});
+
+describe("a structure put down held till its letters are drawn (appearedOnClock)", () => {
+  it("has its clock where the clock is while held, starts it as it is let go - first seen then - and runs on from there", () => {
+    const seen = new Map<number, number>();
+    const holding = new Set<number>();
+    const appeared = { 1: 500, 2: 500 };
+    // (seen first held: not started)
+    let on = appearedOnClock(appeared, seen, 1000, 500, new Set([500]), holding);
+    expect(on.appeared[1]).toBe(1000);
+    expect(holding.has(500)).toBe(true);
+    // (still held two frames on: still where the clock is)
+    on = appearedOnClock(appeared, seen, 1033, 533, new Set([500]), holding);
+    expect(on.appeared[2]).toBe(1033);
+    expect(on.fresh).toBe(false);
+    // (let go: started now, and told as first seen, so that the frame shows it at its first size)
+    on = appearedOnClock(appeared, seen, 1050, 550, new Set(), holding);
+    expect(on.appeared[1]).toBe(1050);
+    expect(on.appeared[2]).toBe(1050);
+    expect(on.fresh).toBe(true);
+    expect(holding.size).toBe(0);
+    expect(grownIn([atom(1, 0, 0), atom(2, 2, 0)], [bond(1, 2)], on.appeared, 1050)![0].magnified).toBeCloseTo(APPEAR_FROM, 10);
+    // (and on by its clock from there, not held again)
+    on = appearedOnClock(appeared, seen, 1066, 566, new Set(), holding);
+    expect(on.appeared[1]).toBe(1050);
+    expect(on.fresh).toBe(false);
+  });
+  it("tells those it holds, and holds none whose way in is done - asked again as its letters are set anew, it stays in view", () => {
+    const seen = new Map<number, number>();
+    const holding = new Set<number>();
+    const appeared = { 1: 500, 2: 500 };
+    let on = appearedOnClock(appeared, seen, 1000, 500, new Set([500]), holding);
+    expect([...on.held]).toEqual([500]);
+    on = appearedOnClock(appeared, seen, 1050, 550, new Set(), holding);
+    expect(on.held.size).toBe(0);
+    // (on its way still, a frame short of its time: held again, started again)
+    on = appearedOnClock(appeared, seen, 1050 + APPEAR_MS - 1, 550 + APPEAR_MS - 1, new Set([500]), holding);
+    expect([...on.held]).toEqual([500]);
+    on = appearedOnClock(appeared, seen, 1050 + APPEAR_MS, 550 + APPEAR_MS, new Set(), holding);
+    // (its way in done: asked to hold it, it does not - its clock where it was, nothing new)
+    on = appearedOnClock(appeared, seen, 2000 + APPEAR_MS, 1500 + APPEAR_MS, new Set([500]), holding);
+    expect(on.held.size).toBe(0);
+    expect(on.appeared[1]).toBe(1050 + APPEAR_MS);
+    expect(on.fresh).toBe(false);
+    expect(holding.size).toBe(0);
+  });
+  it("is held no longer than its longest - a last resort, many times the way in: the letters at a start are not waited out", () => {
+    // (a structure's first letters at a fresh start were drawn 39 to 70 ms after it was put down, measured in the built app; the
+    //  hold is a last resort for a text library that has stopped answering, never a time a working one runs into)
+    expect(HELD_MOST_MS).toBeGreaterThanOrEqual(10 * APPEAR_MS);
   });
 });
 
@@ -135,34 +209,6 @@ describe("how large a structure is as it leaves the page: the mirror of coming i
     }
     expect(leaveLevel(0, 0, 0.4)).toBeCloseTo(0.4, 10);
     expect(leaveLevel(0, LEAVE_MS / 2, 0.4)).toBeCloseTo(0.4 * 0.88125, 10);
-  });
-});
-
-describe("the letters of a structure leaving go before its bonds", () => {
-  it("are whole at its size and gone at three quarters of it - a good way before half", () => {
-    expect(lettersLeaving(1)).toBe(1);
-    expect(lettersLeaving(0.875)).toBeCloseTo(0.5, 10);
-    expect(lettersLeaving(LETTERS_TO)).toBe(0);
-    expect(lettersLeaving(0.3)).toBe(0);
-    expect(LETTERS_TO).toBeGreaterThan(0.5);
-  });
-  it("are gone, by the clock, before the structure is half its size, and none comes back", () => {
-    let half = -1;
-    let gone = -1;
-    for (let t = 0; t <= LEAVE_MS; t += 1) {
-      const k = leaveLevel(0, t);
-      if (gone < 0 && lettersLeaving(k) === 0) gone = t;
-      if (half < 0 && k <= 0.5) half = t;
-      if (gone >= 0) expect(lettersLeaving(k)).toBe(0);
-    }
-    // (measured: letters gone at 141 ms, half size at 178 ms, of 220)
-    expect(gone).toBeGreaterThan(0);
-    expect(gone).toBeLessThan(half);
-    expect(half).toBeLessThan(LEAVE_MS);
-  });
-  it("go out where the ones coming in come in later (0.5 against 0.75)", () => {
-    expect(lettersAt(0.75)).toBeCloseTo(0.5, 10);
-    expect(lettersLeaving(0.75)).toBe(0);
   });
 });
 
@@ -268,5 +314,62 @@ describe("returnedNow: the structures an undo or a redo brought back", () => {
     const was = {};
     expect(returnedNow(was, g([]), g(many), 0)).toBe(was);
     expect(Object.keys(returnedNow(was, g([]), g(many.slice(0, APPEAR_MOST)), 0))).toHaveLength(APPEAR_MOST);
+  });
+});
+
+describe("appearedOnClock: a put-down's time counted from the frame that first draws it", () => {
+  it("starts each put-down at the clock's time the drawing first sees it, however long after it was marked - its first size then", () => {
+    const seen = new Map<number, number>();
+    // (marked at 128 ms; first seen at 151 ms, the clock at 500: measured, a pasted structure's first frame came 23 ms after its mark)
+    const first = appearedOnClock({ 1: 128, 2: 128 }, seen, 500, 151);
+    expect(first).toEqual({ appeared: { 1: 500, 2: 500 }, fresh: true, held: new Set() });
+    expect(appearLevel(first.appeared[1], 500)).toBe(APPEAR_FROM);
+    // (seen again: the same time, nothing fresh - the clock goes on, the wall's time counts for nothing)
+    const again = appearedOnClock({ 1: 128, 2: 128 }, seen, 500 + 1000 / 60, 9999);
+    expect(again).toEqual({ appeared: { 1: 500, 2: 500 }, fresh: false, held: new Set() });
+  });
+  it("keeps each put-down's own: a second one from where the clock is when it is first seen", () => {
+    const seen = new Map<number, number>();
+    appearedOnClock({ 1: 0 }, seen, 10, 5);
+    const out = appearedOnClock({ 1: 0, 7: 90 }, seen, 60, 95);
+    expect(out).toEqual({ appeared: { 1: 10, 7: 60 }, fresh: true, held: new Set() });
+  });
+  it("takes one whose time was up before the drawing first saw it as come already: never grown again", () => {
+    const seen = new Map<number, number>();
+    const out = appearedOnClock({ 1: 0, 2: 0 }, seen, 40, APPEAR_MS);
+    expect(out.fresh).toBe(false);
+    expect(appearLevel(out.appeared[1], 40)).toBe(1);
+    expect(grownIn([atom(1, 0, 0), atom(2, 2, 0)], [bond(1, 2)], out.appeared, 40)).toBeNull();
+  });
+  it("lets go of what it kept for put-downs no longer marked", () => {
+    const seen = new Map<number, number>();
+    appearedOnClock({ 1: 0, 2: 50 }, seen, 0, 60);
+    appearedOnClock({ 2: 50 }, seen, 0, 60);
+    expect([...seen.keys()]).toEqual([50]);
+  });
+});
+
+describe("leftOnClock: a structure's way out counted from the frame that first draws it going", () => {
+  const gone = (at: number, from = 1): Left<{ id: number }, unknown> => ({ atoms: [{ id: 4 }, { id: 5 }], bonds: [], at, from });
+  it("starts from the clock's time it is first seen at, from the size it was last drawn at - not the size the store's time gives", () => {
+    const seen = new WeakMap();
+    const l = gone(100, 0.85);
+    const out = leftOnClock([l], seen, 300, 110, (id) => (id === 4 ? 0.73 : undefined));
+    expect(out.fresh).toBe(true);
+    expect(out.left[0]).toMatchObject({ at: 300, from: 0.73 });
+    expect(leaveLevel(out.left[0].at, 300, out.left[0].from)).toBeCloseTo(0.73, 10);
+    // (seen again: as it was first seen, the size it was then kept)
+    const again = leftOnClock([l], seen, 316, 9999, () => 0.2);
+    expect(again.fresh).toBe(false);
+    expect(again.left[0]).toMatchObject({ at: 300, from: 0.73 });
+  });
+  it("takes the store's size where the drawing did not draw it smaller", () => {
+    const out = leftOnClock([gone(100, 1)], new WeakMap(), 0, 100, () => undefined);
+    expect(out.left[0]).toMatchObject({ at: 0, from: 1 });
+  });
+  it("takes one whose time was up before the drawing first saw it as gone already", () => {
+    const out = leftOnClock([gone(0)], new WeakMap(), 50, LEAVE_MS, () => undefined);
+    expect(out.fresh).toBe(false);
+    expect(stillLeaving(out.left, 50)).toBe(false);
   });
 });

@@ -214,6 +214,36 @@ describe("a drawing laid out a structure at a time", () => {
     expect(marks(again)).toEqual(marks(layoutMolecule(rest, restBonds, opts, ZOOM)));
   });
 
+  it("tells, for each structure, where its lines, shapes and filled circles end in the drawing's lists, and an atom of it", () => {
+    const ethyl = "\n  radical\n\n  2  1  0  0  0  0  0  0  0  0999 V2000\n    0.0000    0.0000    0.0000 C   0  0  0  0  0  0  0  0  0  0  0  0\n    1.2990    0.7500    0.0000 C   0  0  0  0  0  0  0  0  0  0  0  0\n  1  2  1  0\nM  RAD  1   1   2\nM  END\n";
+    const radical = moleculesToEditorModel(readMoleculesFromText(ethyl, "mol")).model;
+    const parts = [cholesterol, radical, taxol, cholesterol];
+    const m = row(parts, 6);
+    const { atoms, bonds } = laidOut(m);
+    const l = layoutByStructure(atoms, bonds, opts, ZOOM, structureLayouts());
+    expect(l.parts?.length).toBe(4);
+    const starts = parts.map((_, i) => parts.slice(0, i).reduce((n, p) => n + p.atoms.length, 0));
+    const ofAtom = (i: number) => starts.filter((s) => s <= i).length - 1;
+    let from = { lines: 0, polys: 0, fills: 0 };
+    l.parts!.forEach((part, j) => {
+      const of = ofAtom(part.atom);
+      const xs = atoms.slice(starts[of], starts[of] + parts[of].atoms.length).map((a) => a.x);
+      const lo = Math.min(...xs) - 1.5;
+      const hi = Math.max(...xs) + 1.5;
+      const inside = (x: number) => x >= lo && x <= hi;
+      for (const x of l.lines.slice(from.lines, part.lines)) expect(inside(x.x1) && inside(x.x2), `line of part ${j}`).toBe(true);
+      for (const x of l.polys.slice(from.polys, part.polys)) expect(x.points.every((q) => inside(q.x)), `shape of part ${j}`).toBe(true);
+      for (const x of (l.fills ?? []).slice(from.fills, part.fills)) expect(inside(x.c.x), `filled circle of part ${j}`).toBe(true);
+      expect(part.lines - from.lines).toBeGreaterThan(0);
+      from = { lines: part.lines, polys: part.polys, fills: part.fills };
+    });
+    expect(new Set(l.parts!.map((p) => ofAtom(p.atom)))).toEqual(new Set([0, 1, 2, 3]));
+    // (the shapes and filled circles of one structure told apart from another's: taxol's wedges, the radical's dot)
+    expect(from).toEqual({ lines: l.lines.length, polys: l.polys.length, fills: (l.fills ?? []).length });
+    expect(l.polys.length).toBeGreaterThan(0);
+    expect((l.fills ?? []).length).toBeGreaterThan(0);
+  });
+
   it("lays out whole a drawing with a bracket, which may take in several structures", () => {
     const m = row([cholesterol, cholesterol], 3);
     const { atoms, bonds } = laidOut(m);
