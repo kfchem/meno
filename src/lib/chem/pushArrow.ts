@@ -41,6 +41,8 @@ export type PushEndAt =
 /** What an arrow keeps clear of where it can: the lines of the bonds, the boxes of the labels, the atoms - and other arrows, by points along them. */
 export type PushScene = {
   segments: readonly (readonly [P, P])[];
+  /** Of `segments`, the bonds drawn as wedges and hashes: wide ink, crossed only where crossing a plain bond would not do. */
+  wedges?: readonly (readonly [P, P])[];
   /** Each label's box, and the atom it is on. */
   boxes: readonly { min: P; max: P; at?: P }[];
   atoms: readonly P[];
@@ -204,7 +206,7 @@ function freeWays(bonds: readonly P[], clearance: number): P[] {
 }
 
 /** One way an arrow could start or end: where, which way it heads there, and how much less it suits than the best. */
-type Way = { at: P; heading: P; cost: number; dots?: { c: P; r: number }[] };
+type Way = { at: P; heading: P; cost: number; dots?: { c: P; r: number }[]; side?: P };
 
 /**
  * The ways an arrow could leave its tail toward `target`: from a lone pair
@@ -248,6 +250,7 @@ function startWays(from: PushEndAt, target: P, L: number): Way[] {
       return {
         at: "bond" in from ? besideBond(from, side, L) : base,
         heading,
+        side,
         cost: (outside && dot(side, outside) < 0 ? 0.8 : 0) + 0.3 * Math.max(0, apart(heading, toward) - 60 * DEG) + 2 * Math.max(0, 35 * DEG - apart(heading, toward)),
       };
     }),
@@ -318,8 +321,11 @@ function segmentsCross(a: P, b: P, c: P, d: P): boolean {
  */
 function fault(pts: readonly P[], scene: PushScene, ends: readonly P[], L: number, limit = Infinity): number {
   let f = 0;
-  for (let i = 1; i < pts.length; i++)
+  for (let i = 1; i < pts.length; i++) {
     for (const [u, v] of scene.segments) if (segmentsCross(pts[i - 1], pts[i], u, v)) f += 6;
+    // (a wedge or a hash more: where it must cross a bond, a plain one)
+    for (const [u, v] of scene.wedges ?? []) if (segmentsCross(pts[i - 1], pts[i], u, v)) f += 3;
+  }
   if (f > limit) return f;
   // (a label's ink and a little room round it)
   const pad = 0.12 * L;
@@ -362,7 +368,11 @@ function fault(pts: readonly P[], scene: PushScene, ends: readonly P[], L: numbe
     else rightward += t;
   }
   const chord = Math.max(len(sub(pts[pts.length - 1], pts[0])), 1e-9);
-  return f + 0.6 * Math.max(0, length / chord - 1.25) + 0.25 * Math.max(0, turning - 100 * DEG) + 1.5 * Math.max(0, Math.min(leftward, rightward) - 8 * DEG) + 6 * Math.max(0, 1 - tightest / (0.2 * L));
+  // (and stands off the line between its ends no farther than a bond's length or so: a long one takes the short arc that reaches, not a wide loop round the structure)
+  const way = unit(sub(pts[pts.length - 1], pts[0]));
+  let rise = 0;
+  for (const p of pts) rise = Math.max(rise, Math.abs(cross(sub(p, pts[0]), way)));
+  return f + 0.6 * Math.max(0, length / chord - 1.25) + 1.5 * Math.max(0, rise / L - 0.8) + 0.25 * Math.max(0, turning - 100 * DEG) + 1.5 * Math.max(0, Math.min(leftward, rightward) - 8 * DEG) + 6 * Math.max(0, 1 - tightest / (0.2 * L));
 }
 
 /**
@@ -412,7 +422,9 @@ function laidCurve(from: PushEndAt, to: PushEndAt, scene: PushScene, L: number):
       // a short one: a round curl, standing out on the side it leaves toward
       if (d < 1.2 * L) {
         const chord = sub(e.at, s.at);
-        const across = sub(s.heading, mul(unit(chord), dot(s.heading, unit(chord))));
+        // (on the side its tail stands: off a bond, the side of it it leaves from, however it leans)
+        const lean = s.side ?? s.heading;
+        const across = sub(lean, mul(unit(chord), dot(lean, unit(chord))));
         if (len(across) < 1e-6) continue;
         for (const [k, extra] of [
           [0.5, 0],
@@ -484,10 +496,12 @@ function near(scene: PushScene, box: { min: P; max: P }, L: number): PushScene {
   const x1 = box.max.x + r;
   const y1 = box.max.y + r;
   const inside = (p: P) => p.x >= x0 && p.x <= x1 && p.y >= y0 && p.y <= y1;
+  const within = ([u, v]: readonly [P, P]) => Math.max(u.x, v.x) >= x0 && Math.min(u.x, v.x) <= x1 && Math.max(u.y, v.y) >= y0 && Math.min(u.y, v.y) <= y1;
   return {
-    segments: scene.segments.filter(([u, v]) => Math.max(u.x, v.x) >= x0 && Math.min(u.x, v.x) <= x1 && Math.max(u.y, v.y) >= y0 && Math.min(u.y, v.y) <= y1),
+    segments: scene.segments.filter(within),
     boxes: scene.boxes.filter((b) => b.max.x >= x0 && b.min.x <= x1 && b.max.y >= y0 && b.min.y <= y1),
     atoms: scene.atoms.filter(inside),
+    ...(scene.wedges ? { wedges: scene.wedges.filter(within) } : {}),
     ...(scene.arrows ? { arrows: scene.arrows.filter(inside) } : {}),
   };
 }

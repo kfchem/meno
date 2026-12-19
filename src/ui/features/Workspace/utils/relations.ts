@@ -77,20 +77,37 @@ export function relationsAdded(
   return added.length ? { relations: [...(doc.relations ?? []), ...added], nextRelationId: first + added.length } : {};
 }
 
+/** How far an atom goes before a Clean-up is said to have moved it, in the drawing's units: anything past rounding. */
+const MOVED = 1e-6;
+
 /**
- * Relations whose every atom was laid out again (`laid`), their bends let go - bent as Meno bends them again, as marks are put back
- * after a layout. The same list where none is let go.
+ * Relations as they stand after a Clean-up has laid out `before` again as `after` (docs/REFERENCES.md, *Through an edit*): each with an end
+ * on an atom or a bond the Clean-up moved laid again for the new drawing - its bend and the side its arc was set on let go, Meno's rule
+ * laying it - and what it means kept: its ends, its head or heads, its lone pair, its dashes and its colour. One with no end moved is
+ * the same object, as it was. The same list where none is let go.
  */
-export function bendsLetGo(relations: readonly Relation[] | undefined, model: Pick<Model, "atoms" | "bonds">, laid: { has(id: number): boolean }): readonly Relation[] | undefined {
-  if (!relations?.some((r) => r.shape?.bend)) return relations;
-  const page = refPageOf(model);
-  return relations.map((r) => {
-    const on = r.shape?.bend && relationAtoms(r, page);
-    if (!on || !on.every((id) => laid.has(id))) return r;
-    const { bend: _bend, ...shape } = r.shape!;
+export function laidAgainWhereMoved(relations: readonly Relation[] | undefined, before: Pick<Model, "atoms" | "bonds">, after: Pick<Model, "atoms">): readonly Relation[] | undefined {
+  if (!relations?.some((r) => r.shape?.bend || r.shape?.side)) return relations;
+  const page = refPageOf(before);
+  const was = new Map(before.atoms.map((a) => [a.id, a]));
+  const now = new Map(after.atoms.map((a) => [a.id, a]));
+  // (an atom gone counts as moved: where its relation goes, relationsOn says)
+  const moved = (id: number) => {
+    const a = was.get(id);
+    const b = now.get(id);
+    return !a || !b || Math.hypot(b.x - a.x, b.y - a.y) > MOVED;
+  };
+  let changed = false;
+  const out = relations.map((r) => {
+    if (!r.shape?.bend && !r.shape?.side) return r;
+    const on = relationAtoms(r, page);
+    if (!on?.some(moved)) return r;
+    changed = true;
+    const { bend: _bend, side: _side, ...shape } = r.shape;
     const { shape: _shape, ...rest } = r;
     return Object.keys(shape).length ? { ...rest, shape } : rest;
   });
+  return changed ? out : relations;
 }
 
 /**
