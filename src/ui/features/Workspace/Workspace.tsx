@@ -288,7 +288,7 @@ import { conformerPairs, conformersSaid, pageSchemes, schemeOfMap } from "./chem
 import { partsOffered } from "./utils/joinedParts";
 import { useAtomMaps } from "./chem/useAtomMaps";
 import { turnOnto } from "./utils/align3d";
-import type { ArrowFormPatch, Caption, Drawn, EditorState, Grown3D, Molecule3D, PictureFrom, WordsFrom } from "./store/types";
+import type { ArrowFormPatch, Caption, Drawn, EditorState, Grown3D, Molecule3D, Paper, PictureFrom, WordsFrom } from "./store/types";
 import { resultKey, resultsOn } from "../../../lib/calc/results";
 import { titled } from "../../../lib/calc/sources";
 import { byOf, MENO, missingFor } from "./workflow/doers";
@@ -325,6 +325,8 @@ import { emptyPageLineShown, pageHoldsNothing, thingInHand } from "./utils/empty
 import { useWaitedFor, whileOnItsWay } from "../../views/onItsWay";
 import PresentLayer from "./presenting/PresentLayer";
 import { isStandard, reshaped, slideAround, slideInView, slideOfView, STANDARD, WIDE } from "./presenting/slides";
+import { FIRST_PAPER, frameOfPaper, printFrameAround, talkOf, withPaper } from "./presenting/printFrames";
+import { usePrintFrame } from "./presenting/usePrintFrame";
 import { selectedBox } from "./utils/extent";
 import { drawnStructureBox, framesChipRoom, tiedCaptionOf } from "./utils/tiedCaptions";
 import { numberedFrom, schemeArrows } from "./utils/compoundNumbers";
@@ -512,6 +514,8 @@ function WorkspaceContent({
   // (a plugin's kept files read through for their fingerprints, where that takes more than a moment: a model's weights - said, as setting up is)
   const checkingFiles = useCheckingFiles((s) => Object.values(s)[0]);
   const [chemError, setChemError] = useState<string | null>(null);
+  // (*Print…* on a print frame's menu: what was left out of the print, or why it failed, said as a PDF's print says it)
+  const printFrame = usePrintFrame(store, setChemError);
   // (a warning about a structure, tied to it: out of sight while an undo has it gone, back with a redo - utils/tiedSaying)
   const { shown: chemShown, sayAbout, about: chemAbout } = useTiedSaying(documentOf(store), chemError, setChemError);
   // (what a structure read from text leaves open, said about the centres it counts - lit while the pointer rests on the words, or said plainly
@@ -639,7 +643,7 @@ function WorkspaceContent({
   const presentHere = useCallback(() => {
     const st = store.getState();
     const seen = viewBox();
-    st.present(seen ? Math.max(0, slideInView(st.slides, seen)) : 0);
+    st.present(seen ? Math.max(0, slideInView(talkOf(st.slides), seen)) : 0);
   }, [store, viewBox]);
   // Structures read from coordinates - pasted, or selected in a PDF or a text (lib/io/coordinates) - shown before they are
   // placed in 3D, where they were asked for, as a set named for where they came from (`named`: the PDF's name and pages, the
@@ -1247,7 +1251,7 @@ function WorkspaceContent({
             pdfSelected: st.hoveredPdf != null && (st.selPdfs.has(st.hoveredPdf) || st.selPdfPage?.id === st.hoveredPdf),
           })
         : null;
-      if (talk && st.slides.length && !busy && !st.presenting) {
+      if (talk && talkOf(st.slides).length && !busy && !st.presenting) {
         // a talk given from the slides: from the first, or from the one in view
         e.preventDefault();
         if (talk === "first") st.present(0);
@@ -2104,7 +2108,8 @@ function WorkspaceContent({
   const textsOpen = useEditor((s) => s.textsOpen);
   const reading = useEditor((s) => s.pdfs.some((p) => p.reading));
   const pdfsHeld = useEditor((s) => s.pdfs.length > 0);
-  const slideCount = useEditor((s) => s.slides.length);
+  // (the talk's slides: print frames are in none)
+  const slideCount = useEditor((s) => talkOf(s.slides).length);
   // (`at`: where on the page the menu was opened - where a new text's sheet goes)
   const canvasCommands = (at: { x: number; y: number }): CanvasCommand[] => [
     // (a tab's own workspace: not one in a document's object, which keeps its own)
@@ -2576,6 +2581,8 @@ function WorkspaceContent({
                 const seen = viewBox();
                 if (seen) st.addSlide(slideOfView(seen, WIDE));
               }
+              // (a print frame, A4 standing, its middle where Quick Add was opened: presenting/printFrames)
+              else if (what === "print") st.addSlide(frameOfPaper({ size: FIRST_PAPER }, at, pointOfStyle(st.docStyle)));
               // (a conversation's frame, empty, in free room nearest where Quick Add was opened: what lies inside it is what it sees, and
               //  the chemist puts things in - store/slices/conversationsSlice `freeFrame`. Not read in the column: a conversation is read
               //  there only when it is opened there, as a PDF is - a double-click on its tab or card, or *Read* on its menu)
@@ -2953,13 +2960,15 @@ function WorkspaceContent({
           })()}
           slide={(() => {
             const st = store.getState();
-            const i = menu.kind === "slide" ? st.slides.findIndex((x) => x.id === menu.id) : -1;
+            // (by its place in the talk: print frames are in none)
+            const talk = talkOf(st.slides);
+            const i = menu.kind === "slide" ? talk.findIndex((x) => x.id === menu.id) : -1;
             if (i < 0) return undefined;
-            const s = st.slides[i];
+            const s = talk[i];
             return {
               onPresent: () => st.present(i),
               ...(i > 0 ? { onEarlier: () => st.orderSlide(s.id, i - 1) } : {}),
-              ...(i < st.slides.length - 1 ? { onLater: () => st.orderSlide(s.id, i + 1) } : {}),
+              ...(i < talk.length - 1 ? { onLater: () => st.orderSlide(s.id, i + 1) } : {}),
               around: !!s.around,
               onAround: () => st.updateSlide(s.id, { around: !s.around }),
               standard: isStandard(s),
@@ -2968,6 +2977,21 @@ function WorkspaceContent({
                 st.updateSlide(s.id, { w: r.w, h: r.h });
               },
               onSelectOn: () => st.selectOnSlide(s.id),
+            };
+          })()}
+          printFrame={(() => {
+            const st = store.getState();
+            const f = menu.kind === "slide" ? st.slides.find((x) => x.id === menu.id) : undefined;
+            if (!f?.paper) return undefined;
+            return {
+              paper: f.paper,
+              onPaper: (paper: Paper) => {
+                // (the frame made that paper about its middle: its size the paper's at the page's scale)
+                const g = withPaper(f, paper, pointOfStyle(st.docStyle));
+                st.updateSlide(f.id, { w: g.w, h: g.h, paper: g.paper });
+              },
+              onPrint: () => void printFrame(f.id),
+              onSelectOn: () => st.selectOnSlide(f.id),
             };
           })()}
           cycle={(() => {
@@ -3052,6 +3076,17 @@ function WorkspaceContent({
                   const cam = camRef.current;
                   const b = selectedBox(st, style, (cam as { zoom?: number } | null)?.zoom ?? 1, cam ? eyeOf(cam)?.z : undefined);
                   if (b) st.addSlide(slideAround(b));
+                }
+              : undefined
+          }
+          onPrintFrameAround={
+            menu.selection === "here"
+              ? () => {
+                  const st = store.getState();
+                  const cam = camRef.current;
+                  const b = selectedBox(st, style, (cam as { zoom?: number } | null)?.zoom ?? 1, cam ? eyeOf(cam)?.z : undefined);
+                  // (centred on it, standing or on its side as it is taller or wider: never larger than its paper, nor anything made smaller)
+                  if (b) st.addSlide(printFrameAround(b, pointOfStyle(st.docStyle)));
                 }
               : undefined
           }

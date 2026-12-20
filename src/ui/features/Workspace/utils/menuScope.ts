@@ -44,6 +44,7 @@ const NAMES = {
   picture: ["picture", "pictures"],
   pdf: ["PDF", "PDFs"],
   slide: ["slide", "slides"],
+  printFrame: ["print frame", "print frames"],
   set: ["set", "sets"],
   step: ["step", "steps"],
   conversation: ["conversation", "conversations"],
@@ -51,7 +52,10 @@ const NAMES = {
 export type ScopedKind = keyof typeof NAMES;
 
 type Held = Pick<EditorState, "sel" | "sel3d" | "selArrows" | "selPluses" | "selCaptions" | "selTexts" | "selInks" | "selCycles" | "selShapes" | "selPictures" | "selPdfs" | "selSlides" | "selFlow" | "model"> &
-  Partial<Pick<EditorState, "captions" | "selConversations" | "selPdfPage">>;
+  Partial<Pick<EditorState, "captions" | "selConversations" | "selPdfPage" | "slides">>;
+
+/** How many of the slides selected are print frames (slides with a paper: presenting/printFrames), where the slides are known. */
+const framesSelected = (st: Held): number => (st.slides ? st.slides.filter((s) => s.paper && st.selSlides.has(s.id)).length : 0);
 
 /** How many of each kind are selected, in the order a first line says them. */
 function counts(st: Held): [ScopedKind, number][] {
@@ -69,7 +73,9 @@ function counts(st: Held): [ScopedKind, number][] {
     ["picture", st.selPictures.size],
     // (a page of one spread, selected: its PDF, as Copy and Cut take it)
     ["pdf", st.selPdfs.size + (st.selPdfPage ? 1 : 0)],
-    ["slide", st.selSlides.size],
+    // (print frames named as what they are: slides with a paper)
+    ["slide", st.selSlides.size - framesSelected(st)],
+    ["printFrame", framesSelected(st)],
     ["set", st.selFlow.sets.size],
     ["step", st.selFlow.steps.size],
     ["conversation", st.selConversations?.size ?? 0],
@@ -166,7 +172,9 @@ const OWN_FOR_SEVERAL: readonly ScopedKind[] = ["atom", "bond", "arrow", "plus",
 const atomsAndBonds = (held: [ScopedKind, number][]) => held.length === 2 && held.some(([k]) => k === "atom") && held.some(([k]) => k === "bond");
 
 /** The menu's scope, right-clicked on `kind` `id` with the selection `st` holds. */
-export function menuScope(st: Held, kind: ScopedKind, id: number): MenuScope {
+export function menuScope(st: Held, given: ScopedKind, id: number): MenuScope {
+  // (a slide with a paper is a print frame, and named so)
+  const kind: ScopedKind = given === "slide" && st.slides?.some((s) => s.id === id && s.paper) ? "printFrame" : given;
   // (words that are a compound's number - Number compounds writes them - said to be one: "This number", "2 numbers")
   const words = kind === "caption" && st.captions ? new Map(st.captions.map((c) => [c.id, c])) : null;
   const numbers = !!words?.get(id)?.number && [...st.selCaptions].every((c) => words!.get(c)?.number);

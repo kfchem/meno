@@ -46,6 +46,7 @@ import { framesAcross } from "./frameJournal";
 import { COLUMN_WIDTH, columnOf, shownPdf, shownText } from "../utils/texts";
 import { readAsTable } from "../workflow/entries";
 import { isFilling } from "../utils/compoundFills";
+import { talkOf } from "../presenting/printFrames";
 
 // Re-export types for backward compatibility
 export * from "./types";
@@ -263,6 +264,8 @@ export function connectStoreToDocument(
       const leaving = change === "edit" || change === "travel" ? leftNow(prev.leaving, prev.model, mirrored.model, performance.now(), prev.appeared, prev.sel) : prev.leaving;
       // (and one an undo or a redo brought back comes into view, as a put-down does)
       const appeared = change === "travel" ? returnedNow(prev.appeared, prev.model, mirrored.model, performance.now()) : prev.appeared;
+      // (the slides a talk is given from, by their place in it: print frames not among them)
+      const talkSlides = talkOf(mirrored.slides).length;
       const held = {
         leaving,
         ...(appeared !== prev.appeared ? { appeared } : {}),
@@ -310,7 +313,7 @@ export function connectStoreToDocument(
         hoveredShape: prev.hoveredShape != null && !mirrored.shapes.some((s) => s.id === prev.hoveredShape) ? null : prev.hoveredShape,
         hoveredSlide: prev.hoveredSlide != null && !mirrored.slides.some((s) => s.id === prev.hoveredSlide) ? null : prev.hoveredSlide,
         // (a talk given from slides an undo took away: ended; from fewer, at the last there is)
-        presenting: !prev.presenting || !mirrored.slides.length ? null : prev.presenting.at < mirrored.slides.length ? prev.presenting : { at: mirrored.slides.length - 1 },
+        presenting: !prev.presenting || !talkSlides ? null : prev.presenting.at < talkSlides ? prev.presenting : { at: talkSlides - 1 },
         // (sheets selected kept to those still on the page - and the one under the pointer, if it still is)
         selTexts: picturesHeld(prev.selTexts, (mirrored.texts ?? []).filter((t) => t.at)),
         hoveredText: prev.hoveredText != null && !(mirrored.texts ?? []).some((t) => t.id === prev.hoveredText && t.at) ? null : prev.hoveredText,

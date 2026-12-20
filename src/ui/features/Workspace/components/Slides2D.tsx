@@ -19,6 +19,11 @@
  * - Selected, a handle at each corner makes it larger or smaller, its
  *   proportions kept and the opposite corner where it was.
  * - Lit while the pointer is on its edge or its number.
+ *
+ * A print frame (presenting/printFrames) is drawn as a slide is, but out of
+ * the talk: its paper's name over its upper left corner in place of a
+ * number - a press on it is as on its edge - no line to or from it, and no
+ * handles: it is always as large as its paper.
  */
 import { longPressMs } from "../longPress";
 import * as THREE from "three";
@@ -41,6 +46,7 @@ import { heldShows, type Held } from "./held";
 import { useStyleOptions } from "../useDrawingStyle";
 import { useLabelFontUrl } from "../../../fonts/typefaces";
 import { boxOf, joinOf, markScale } from "../presenting/slides";
+import { PAPERS, talkOf } from "../presenting/printFrames";
 import { pageLength, reachAt } from "../utils/pageScale";
 import { devicePx, thinLine } from "../pageGl/units";
 
@@ -50,6 +56,8 @@ const Z = 0.6;
 const LINE_PX = 1.5;
 const EDGE_PX = 6;
 const NUMBER_PX = 11;
+/** How far over a print frame's top its name stands, in page pixels. */
+const NAME_GAP_PX = 4;
 const FIGURES_PX = 12;
 const JOIN_PX = 1.5;
 const DASH_PX = 7;
@@ -107,10 +115,10 @@ export default function Slides2D() {
     const p = pageAt(((cx - rect.left) / rect.width) * 2 - 1, -(((cy - rect.top) / rect.height) * 2 - 1), camera);
     return { x: p.x, y: p.y };
   };
-  // the slide a point lies in, other than `not`: the smallest that holds it
+  // the slide of the talk a point lies in, other than `not`: the smallest that holds it (a print frame is in no talk)
   const slideAt = (p: Pt, not: number): number | null => {
     let best: Slide | null = null;
-    for (const s of store.getState().slides) {
+    for (const s of talkOf(store.getState().slides)) {
       if (s.id === not) continue;
       const b = boxOf(s);
       if (p.x >= b.x0 && p.x <= b.x1 && p.y >= b.y0 && p.y <= b.y1 && (!best || s.w * s.h < best.w * best.h)) best = s;
@@ -141,26 +149,29 @@ export default function Slides2D() {
         return;
       }
       const over = slideAt(toWorld(u.clientX, u.clientY), id);
-      const to = over == null ? -1 : s.slides.findIndex((x) => x.id === over);
+      const to = over == null ? -1 : talkOf(s.slides).findIndex((x) => x.id === over);
       if (to >= 0) s.orderSlide(id, to);
     };
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp, true);
   };
 
-  const joins = useMemo(() => slides.slice(1).map((s, i) => joinOf(slides[i], s)), [slides]);
+  // (the talk's slides - numbered, and joined each to the next - without the print frames)
+  const talk = useMemo(() => talkOf(slides), [slides]);
+  const joins = useMemo(() => talk.slice(1).map((s, i) => joinOf(talk[i], s)), [talk]);
+  const numbers = useMemo(() => new Map(talk.map((s, i) => [s.id, i + 1])), [talk]);
   const joinSeen = useCallback(() => JOIN * seen.current, []);
   const carriedSeen = useCallback(() => 0.85, []);
   if (!slides.length || (gone && presenting)) return null;
   return (
     <PartFrames.Provider value={parts}>
       <group position={[0, 0, Z]}>
-        {joins.map((j, i) => (j ? <Join key={`${slides[i].id}-${slides[i + 1].id}`} from={j.from} to={j.to} h={Math.min(slides[i].h, slides[i + 1].h)} opacity={joinSeen} /> : null))}
-        {slides.map((s, i) => (
+        {joins.map((j, i) => (j ? <Join key={`${talk[i].id}-${talk[i + 1].id}`} from={j.from} to={j.to} h={Math.min(talk[i].h, talk[i + 1].h)} opacity={joinSeen} /> : null))}
+        {slides.map((s) => (
           <SlideFrame
             key={s.id}
             s={s}
-            n={i + 1}
+            n={numbers.get(s.id) ?? null}
             seen={seen}
             font={font}
             selected={selSlides.has(s.id)}
@@ -171,7 +182,7 @@ export default function Slides2D() {
         ))}
         {carried && (
           <group position={[carried.at.x, carried.at.y, 0.01]}>
-            <SlideNumber n={slides.findIndex((x) => x.id === carried.id) + 1} font={font} opacity={carriedSeen} />
+            <SlideNumber n={talk.findIndex((x) => x.id === carried.id) + 1} font={font} opacity={carriedSeen} />
           </group>
         )}
       </group>
@@ -241,6 +252,26 @@ function SlideNumber({ n, font, opacity, h }: { n: number; font: string | null; 
   );
 }
 
+/**
+ * A print frame's name - its paper's, "A4" or "Letter" - over its upper left
+ * corner, in Meno's colour as its edge is, as large on the page at every
+ * zoom; as seen as `opacity` says, frame by frame. Never printed.
+ */
+function FrameName({ name, font, opacity }: { name: string; font: string | null; opacity: () => number }) {
+  const words = useRef<THREE.Mesh & { fillOpacity: number }>(null);
+  usePartFrame(() => {
+    if (words.current) words.current.fillOpacity = opacity();
+  });
+  const k = pageLength(1);
+  return (
+    <group scale={[k, k, 1]}>
+      <Text ref={words} font={font ?? undefined} fontSize={FIGURES_PX} anchorX="left" anchorY="bottom" position={[0, NAME_GAP_PX, 0]} color={COLORS.base} fillOpacity={opacity()} renderOrder={45}>
+        {name}
+      </Text>
+    </group>
+  );
+}
+
 /** A slide's four sides, `line` wide: each a rectangle's middle and its width and height, from the slide's middle - the top, the bottom, the right, the left. */
 function sidesOf(s: Pick<Slide, "w" | "h">, line: number): [number, number, number, number][] {
   return [
@@ -262,7 +293,8 @@ function SlideFrame({
   onCarry,
 }: {
   s: Slide;
-  n: number;
+  /** Its place in the talk, from 1; none for a print frame, which is in no talk. */
+  n: number | null;
   seen: { readonly current: number };
   font: string | null;
   selected: boolean;
@@ -428,12 +460,14 @@ function SlideFrame({
           out();
           setCursor(gl.domElement, null);
         }}
-        onPointerDown={(e) => onDown(e, true)}
+        // (a print frame's name is as its edge: never carried into a talk)
+        onPointerDown={(e) => onDown(e, n != null)}
       >
-        <SlideNumber n={n} font={font} opacity={opacity} h={s.h} />
+        {n != null ? <SlideNumber n={n} font={font} opacity={opacity} h={s.h} /> : <FrameName name={s.paper ? PAPERS[s.paper.size].name : ""} font={font} opacity={opacity} />}
       </group>
       {held && <HeldLight b={{ x0: -s.w / 2, x1: s.w / 2, y0: -s.h / 2, y1: s.h / 2 }} at={held} held={held} now={now} z={-0.001} />}
-      {selected && <Handles s={s} toWorld={toWorld} />}
+      {/* (a print frame is as large as its paper: no handles) */}
+      {selected && !s.paper && <Handles s={s} toWorld={toWorld} />}
     </group>
   );
 }

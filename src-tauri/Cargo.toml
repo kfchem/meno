@@ -52,11 +52,12 @@ minisign-verify = "=0.2.5"
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
 
-# The system clipboard (src/clipboard.rs), by each platform's own API; and the
-# window's keys given back to the page after a talk covers the screen (src/present.rs)
+# The system clipboard (src/clipboard.rs), by each platform's own API; the
+# window's keys given back to the page after a talk covers the screen (src/present.rs);
+# and a print frame's paper given to the print panel (src/pdf.rs `pdf_print_window`)
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.6"
-objc2-app-kit = { version = "0.3.1", default-features = false, features = ["std", "NSApplication", "NSColor", "NSGraphics", "NSPasteboard", "NSPasteboardItem", "NSResponder", "NSRunningApplication", "NSScreen", "NSView", "NSWindow"] }
+objc2-app-kit = { version = "0.3.1", default-features = false, features = ["std", "objc2-core-foundation", "NSApplication", "NSColor", "NSGraphics", "NSPasteboard", "NSPasteboardItem", "NSPrintInfo", "NSPrintOperation", "NSResponder", "NSRunningApplication", "NSScreen", "NSView", "NSWindow"] }
 objc2-foundation = { version = "0.3.1", default-features = false, features = ["std", "NSArray", "NSData", "NSGeometry", "NSString", "NSURL"] }
 # (and src/defaults.rs: the block the system answers a change of default app with)
 block2 = "0.6"

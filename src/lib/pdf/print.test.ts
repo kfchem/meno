@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { LOW_DPI, MOST_WAIT_MS, NOT_ALLOWED, PRINT_CSS, PRINT_DPI, askWindowToPrint, holdPicture, learnPrinting, printDpi, printPdf, pageSizeCss, printTip, printed, printingKnown, releasePicture, showToPrinter, watchPrinting, type PrintDeps, type Printing } from "./print";
+import { LOW_DPI, MOST_WAIT_MS, NOT_ALLOWED, PAGE_CSS, PRINT_CSS, PRINT_DPI, askWindowToPrint, holdPicture, learnPrinting, paperCss, printDpi, printPdf, pageSizeCss, printTip, printed, printingKnown, releasePicture, showPageToPrinter, showToPrinter, watchPrinting, type PrintDeps, type Printing } from "./print";
 
 const invoked = vi.hoisted(() => ({ calls: [] as [string, unknown][], answers: {} as Record<string, unknown> }));
 vi.mock("@tauri-apps/api/core", () => ({
@@ -400,5 +400,91 @@ describe("The Print button's tip", () => {
     expect(printTip("low", "Cmd+P")).toBe("Print… (Cmd+P)");
     expect(printTip(undefined, "Cmd+P")).toBe("Print… (Cmd+P)");
     expect(printTip("no", "Cmd+P")).toBe("Its author does not allow printing.");
+  });
+});
+
+describe("A print frame's page as the window has it", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+
+  /** A window whose elements hold what is put in them as markup, and an image for each `<image>` in it, loaded when `load` is called. */
+  function markupWindow() {
+    type Img = { listeners: Map<string, () => void>; addEventListener: (name: string, f: () => void) => void };
+    type El = { tag: string; id: string; className: string; textContent: string; innerHTML: string; children: El[]; removed: boolean; images: Img[]; append: (...e: El[]) => void; remove: () => void; querySelectorAll: (q: string) => Img[] };
+    const make = (tag: string): El => {
+      const el: El = {
+        tag,
+        id: "",
+        className: "",
+        textContent: "",
+        innerHTML: "",
+        children: [],
+        removed: false,
+        images: [],
+        append: (...e) => el.children.push(...e),
+        remove: () => void (el.removed = true),
+        querySelectorAll: () => {
+          if (!el.images.length)
+            el.images = [...el.innerHTML.matchAll(/<image /g)].map(() => {
+              const listeners = new Map<string, () => void>();
+              return { listeners, addEventListener: (name: string, f: () => void) => void listeners.set(name, f) };
+            });
+          return el.images;
+        },
+      };
+      return el;
+    };
+    const body = make("body");
+    vi.stubGlobal("document", { createElement: make, body });
+    vi.stubGlobal("window", {
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      setTimeout: (f: () => void, ms: number) => globalThis.setTimeout(f, ms),
+      clearTimeout: (t: number) => globalThis.clearTimeout(t),
+    });
+    vi.stubGlobal("URL", { revokeObjectURL: () => {} });
+    const sheet = () => body.children.find((c) => c.id === "meno-print" && !c.removed);
+    return { sheet };
+  }
+
+  const A4_PT: [number, number] = [595.2756, 841.8898];
+
+  it("is its SVG alone, on a paper of the frame's size to the hundredth of a point with no margins, and the dialog asked to open on that paper", async () => {
+    vi.useFakeTimers();
+    const w = markupWindow();
+    const asked: (readonly [number, number])[] = [];
+    await showPageToPrinter(`<svg class="meno-paper"></svg>`, A4_PT, async (paper) => void asked.push(paper));
+    expect(asked).toEqual([A4_PT]);
+    const sheet = w.sheet()!;
+    expect(sheet.children[0].textContent).toBe(PAGE_CSS + paperCss(A4_PT));
+    expect(paperCss(A4_PT)).toContain("@page { size: 595.28pt 841.89pt; margin: 0; }");
+    expect(sheet.children[1].className).toBe("meno-page");
+    expect(sheet.children[1].innerHTML).toBe(`<svg class="meno-paper"></svg>`);
+    // (as wide as the paper, as high as its width makes it, never past one page)
+    expect(PAGE_CSS).toMatch(/\.meno-page svg \{[^}]*width: 100%;[^}]*height: auto;[^}]*max-height: 100vh;/);
+  });
+
+  it("is asked of the window only once each image on it has loaded - or failed", async () => {
+    vi.useFakeTimers();
+    const w = markupWindow();
+    const order: string[] = [];
+    const pending = showPageToPrinter(`<svg><image href="blob:a"/><image href="blob:b"/></svg>`, A4_PT, async () => void order.push("asked"));
+    await Promise.resolve();
+    const images = w.sheet()!.children[1].images;
+    expect(images).toHaveLength(2);
+    images[0].listeners.get("load")!();
+    await Promise.resolve();
+    expect(order).toEqual([]);
+    images[1].listeners.get("error")!();
+    await pending;
+    expect(order).toEqual(["asked"]);
+  });
+
+  it("asks the window for its dialog on the frame's paper, in points", async () => {
+    invoked.calls.length = 0;
+    await askWindowToPrint([612, 792]);
+    expect(invoked.calls).toEqual([["pdf_print_window", { paper: [612, 792] }]]);
   });
 });

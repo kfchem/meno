@@ -6,6 +6,10 @@
  * PDF whose author does not allow printing is refused, in words; one that
  * allows it only in a quality that cannot give a faithful copy is drawn at
  * `LOW_DPI`. Never worked around.
+ *
+ * And a print frame's page (docs/PRESENTING.md, *Print frames*): one page,
+ * an SVG the paper's size (`showPageToPrinter`), printed the same way, the
+ * dialog opening on that paper.
  */
 import { invoke } from "@tauri-apps/api/core";
 import { boxPicture } from "./reader";
@@ -170,8 +174,11 @@ export async function printed(sha256: string, pages: readonly (readonly [number,
   }
 }
 
-/** The window asked to print what it shows: its own print dialog, as WebKit's `window.print()` shows none in the app (src-tauri/src/pdf.rs `pdf_print_window`). */
-export const askWindowToPrint = () => invoke<void>("pdf_print_window");
+/**
+ * The window asked to print what it shows: its own print dialog, as WebKit's `window.print()` shows none in the app
+ * (src-tauri/src/pdf.rs `pdf_print_window`) - with a `paper`, its width and height in points, opening on that paper.
+ */
+export const askWindowToPrint = (paper?: PageSize) => (paper ? invoke<void>("pdf_print_window", { paper: [paper[0], paper[1]] }) : invoke<void>("pdf_print_window"));
 
 /** Takes the print document away, and lets go of its pictures: the one on the window, if there is one. */
 let retire: (() => void) | null = null;
@@ -187,20 +194,94 @@ const kept = new Set<string>();
  * them away, or a long wait is over.
  */
 export async function showToPrinter(urls: string[], sizes: readonly PageSize[], ask: () => Promise<void> = askWindowToPrint): Promise<void> {
+  return toPrinter(PRINT_CSS + pageSizeCss(sizes), (sheet) => {
+    const images = urls.map((url, i) => {
+      const img = document.createElement("img");
+      img.src = url;
+      img.className = sizeName(sizes[i]);
+      img.alt = "";
+      sheet.append(img);
+      return img;
+    });
+    // (decoded before the dialog asks for them, or a page may print blank)
+    return () => images.map((img) => img.decode().catch(() => {}));
+  }, ask);
+}
+
+/**
+ * The document the printer sees of a print frame: its one page, the SVG of
+ * what lies in it (ui/features/Workspace/presenting/printPage), filling a
+ * paper `paper` points wide and high with no margins - the paper the dialog
+ * is asked to open on - so that it prints at its true size. The pictures it
+ * holds are waited for, and the letters of the typefaces it carries made
+ * ready, before the dialog is asked for: the page is never seen in the
+ * window, so nothing else would make them ready.
+ */
+export async function showPageToPrinter(svg: string, paper: PageSize, ask: (paper: PageSize) => Promise<void> = askWindowToPrint): Promise<void> {
+  return toPrinter(PAGE_CSS + paperCss(paper), (sheet) => {
+    const page = document.createElement("div");
+    page.className = "meno-page";
+    page.innerHTML = svg;
+    sheet.append(page);
+    const images = [...page.querySelectorAll("image")].map((img) => loaded(img));
+    return () => [...images, ...facesOf(svg).map((f) => f.load().then(() => undefined, () => undefined))];
+  }, () => ask(paper));
+}
+
+/** The one page of a print frame, as large as its paper, in the place of the PDF's pictures. */
+export const PAGE_CSS = PRINT_CSS + `
+@media print {
+  #meno-print .meno-page { display: block; break-after: auto; page-break-after: auto; }
+  #meno-print .meno-page svg { display: block; width: 100%; height: auto; max-height: 100vh; }
+}
+`;
+
+/** The print document's one paper, as CSS names it: `paper` points wide and high, to the hundredth, with no margins. */
+export function paperCss(paper: PageSize): string {
+  const pt = (v: number) => `${Math.round(v * 100) / 100}pt`;
+  return `@media print {\n  @page { size: ${pt(paper[0])} ${pt(paper[1])}; margin: 0; }\n}\n`;
+}
+
+/** How long an image of a print frame's page is waited for before the dialog is asked for all the same. */
+const IMAGE_WAIT_MS = 10_000;
+
+/** An image of the page loaded - or failed, or waited for as long as it may be. */
+function loaded(img: Element): Promise<void> {
+  return new Promise((done) => {
+    const end = () => {
+      window.clearTimeout(limit);
+      done();
+    };
+    const limit = window.setTimeout(end, IMAGE_WAIT_MS);
+    img.addEventListener("load", end, { once: true });
+    img.addEventListener("error", end, { once: true });
+  });
+}
+
+/** The faces of the document named in the SVG's own `@font-face` rules and not yet loaded: what its words are set in. */
+function facesOf(svg: string): FontFace[] {
+  const named = new Set([...svg.matchAll(/@font-face\{font-family:'([^']+)'/g)].map((m) => m[1]));
+  const out: FontFace[] = [];
+  if (!named.size || typeof document === "undefined" || !document.fonts) return out;
+  document.fonts.forEach((f) => {
+    if (f.status === "unloaded" && named.has(f.family.replace(/^["']|["']$/g, ""))) out.push(f);
+  });
+  return out;
+}
+
+/**
+ * A print document put on the window - `fill` putting its pages in it, and
+ * saying, once it is on the window, what to wait for before the dialog - and
+ * the window's print dialog asked for; taken away as `showToPrinter` says.
+ */
+async function toPrinter(css: string, fill: (sheet: HTMLDivElement) => () => Promise<unknown>[], ask: () => Promise<void>): Promise<void> {
   retire?.();
   const sheet = document.createElement("div");
   sheet.id = "meno-print";
   const style = document.createElement("style");
-  style.textContent = PRINT_CSS + pageSizeCss(sizes);
+  style.textContent = css;
   sheet.append(style);
-  const images = urls.map((url, i) => {
-    const img = document.createElement("img");
-    img.src = url;
-    img.className = sizeName(sizes[i]);
-    img.alt = "";
-    sheet.append(img);
-    return img;
-  });
+  const waits = fill(sheet);
   document.body.append(sheet);
   const finished = () => {
     window.removeEventListener("afterprint", finished);
@@ -214,8 +295,7 @@ export async function showToPrinter(urls: string[], sizes: readonly PageSize[], 
   window.addEventListener("afterprint", finished);
   retire = finished;
   try {
-    // (decoded before the dialog asks for them, or a page may print blank)
-    await Promise.all(images.map((img) => img.decode().catch(() => {})));
+    await Promise.all(waits());
     await ask();
   } catch (e) {
     finished();

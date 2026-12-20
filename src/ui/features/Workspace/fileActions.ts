@@ -965,14 +965,15 @@ function seenLayout(model: Drawn, aromatic: PictureState, style: DrawingStyle) {
 /**
  * `drawingSvg`, its molecules in 3D an image drawn as the canvas draws them
  * - their measurements' values among them (./render3d) - at the resolution
- * copied pictures are made at, a step at a time, the page drawn between
- * steps. Where they cannot be drawn, refused (`SolidsNotDrawn`).
+ * copied pictures are made at (or `dpi`: a print frame's, the printer's), a
+ * step at a time, the page drawn between steps. Where they cannot be drawn,
+ * refused (`SolidsNotDrawn`).
  */
-export async function seenDrawingSvg(model: Drawn, aromatic: PictureState, style: DrawingStyle, embedFonts = false): Promise<string> {
+export async function seenDrawingSvg(model: Drawn, aromatic: PictureState, style: DrawingStyle, embedFonts = false, dpi: number = useAppSettings.getState().pictures.dpi): Promise<string> {
   // (a value's chip is as wide as its words in the app's typeface: ready to measure them)
   await plexReady();
   const { layout, opts, reach } = seenLayout(model, aromatic, style);
-  const drawn = await solidsDrawnInSteps(seenOnly(model.molecules3d ?? []), layout, style3dOf(aromatic), useAppSettings.getState().pictures.dpi, reach).catch(() => null);
+  const drawn = await solidsDrawnInSteps(seenOnly(model.molecules3d ?? []), layout, style3dOf(aromatic), dpi, reach).catch(() => null);
   if (drawn) solidsImageOn(drawn, layout);
   return createSVG(layout, opts, embedFonts);
 }
