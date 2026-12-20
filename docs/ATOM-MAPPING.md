@@ -59,7 +59,7 @@ bonds with their CTfile types) and gives:
   its bonds alternate around it, so a bond-shift isomerisation -
   cyclooctatetraene's ring bonds shifting, cyclobutadiene's automerisation
   - reads as no bond change, as bond-shift isomers are one structure to
-  identity (docs/WORKFLOWS-FOUNDATION.md, *Duplicates, and what judges
+  identity (docs/WORKFLOWS-FOUNDATION.md, *Remove duplicates, and what judges
   them*).
 
 `withMapNumbers` gives the structures as they came in, each atom's

@@ -9,7 +9,7 @@ describe("what a turn's changes leave to say", () => {
 
   it("names the steps its changes made run again, by what each does, in the order given - none where none, and none it cannot find", () => {
     expect(runsAgainSaid(["4"], steps)).toBe("This makes Filter run again, when you next run it.");
-    expect(runsAgainSaid(["7", "4"], steps)).toBe("This makes Duplicates, Filter run again, when you next run it.");
+    expect(runsAgainSaid(["7", "4"], steps)).toBe("This makes Remove duplicates, Filter run again, when you next run it.");
     expect(runsAgainSaid(["9", "4"], steps)).toBe("This makes Filter run again, when you next run it.");
     expect(runsAgainSaid(["9"], steps)).toBeNull();
     expect(runsAgainSaid([], steps)).toBeNull();

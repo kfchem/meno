@@ -2280,7 +2280,7 @@ describe("a plugin's conformer search, and its duplicates", () => {
     st().connect({ set }, step);
     worker.run.mockClear();
     await st().runStep(step);
-    expect(st().steps.find((s) => s.id === step)!.ran).toMatchObject({ ok: false, said: "Duplicates is Meno's own step: add it again" });
+    expect(st().steps.find((s) => s.id === step)!.ran).toMatchObject({ ok: false, said: "Remove duplicates is Meno's own step: add it again" });
     expect(worker.run).not.toHaveBeenCalled();
   });
 

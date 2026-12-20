@@ -1,5 +1,5 @@
 # How do I run a conformer search on several molecules at once? Two structures put down by SMILES - butane and pentane - chosen
-# together and made a set (Use as input); a conformer search wired from the set, Duplicates from the search, an energy window from what Duplicates kept;
+# together and made a set (Use as input); a conformer search wired from the set, Remove duplicates from the search, an energy window from what Remove duplicates kept;
 # each card's window typed in its options; Run all; the results in their frames. Recorded in a copy of the prepared home, with
 # the plugins' environments set up again (New-TutorialHome -Ready -PluginEnvironments; scripts/gui/README.md, The prepared home).
 
@@ -120,12 +120,12 @@ $ex = 1380; $ey = 417
 Move-MenoPointer -X $ex -Y $ey; Start-Sleep -Milliseconds 300
 Step wire-duplicates Drag -At (Point $ex $ey) -Path @(@(1500, 650), @(1500, 800))
 Start-Sleep -Seconds 1
-Open-Meno-Step "Duplicates"
-Step duplicates Click -At (Part Button "Duplicates · Meno")
+Open-Meno-Step "Remove duplicates"
+Step duplicates Click -At (Part Button "Remove duplicates · Meno")
 Start-Sleep -Seconds 2
 Rest-Pointer
-# Duplicates is to ask for nothing: a card that asks for a value is the reader's to read, not made up here
-if ((Get-MenoPartsLike -Role TextField -Like "*").Count) { throw "the Duplicates card asks for a value: stopped" }
+# Remove duplicates is to ask for nothing: a card that asks for a value is the reader's to read, not made up here
+if ((Get-MenoPartsLike -Role TextField -Like "*").Count) { throw "the Remove duplicates card asks for a value: stopped" }
 # the card asks for nothing and has no options to close; its first exit, what it kept (read off a shot of this layout)
 $kx = 1760; $ky = 232
 Move-MenoPointer -X $kx -Y $ky; Start-Sleep -Milliseconds 300

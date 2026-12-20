@@ -441,7 +441,7 @@ new kind comes with Meno, as a new role does (PLUGINS.md, *Roles*).
 | Follow the reaction path | from the top of a barrier, down both ways (drawn) | molecules in 3D: each a point to start from - a saddle point, as the chemist's *Filter* on its frequencies chose | **molecules in 3D**: one for each, its frames the path its program followed down both ways, one end to the other, its entry the point it started from (*Follow the reaction path*, below) - one whose side stopped before its end kept as far as it came, its ends where it stopped, said on the step's line; one whose job failed out of its second exit, *Failed*, saying why |
 | Render | a picture | molecules in 3D | a set of pictures: each entry a picture of its own (RENDER.md, *Render as a step*); no step takes pictures |
 | Energy window | levels, the lowest few within a bracket (drawn) | a conformer set, with energies; or molecules, in each value of a property | those within the window of their compound's lowest, or of the lowest with their value of a property; the rest out of its second exit, *Outside it*, each saying why |
-| Duplicates | two squares, one over the other | molecules in 3D, or structures drawn (*Duplicates on structures drawn*, below) | on molecules in 3D: each unlike the others of its compound - or of its value of a property, across compounds - kept - alike, all atoms within 0.01 Å over its symmetries; a mirror image apart, or counted as one; the rest out of its second exit, *Alike* - the same kind of set. Entries of different charge or spin are never alike. On structures drawn: the first of each structure by Meno's identity kept, the rest out of *Alike*, each saying "Same as n" |
+| Remove duplicates | two squares side by side, a minus on one | molecules in 3D, or structures drawn (*Remove duplicates on structures drawn*, below) | on molecules in 3D: each unlike the others of its compound - or of its value of a property, across compounds - kept - alike, all atoms within 0.01 Å over its symmetries; a mirror image apart, or counted as one; the rest out of its second exit, *Alike* - the same kind of set. Entries of different charge or spin are never alike. On structures drawn: the first of each structure by Meno's identity kept, the rest out of *Alike*, each saying "Same as n" |
 | Populations | a pie, one slice drawn out (drawn) | a conformer set, with energies | each with its Boltzmann population within its compound - each conformer counted as many times as its search found it alike, where it said (CREST's degeneracy) |
 | Filter | a funnel | molecules in 3D, or a conformer set | those whose properties meet its conditions - each a property, a comparison and a value with its unit, or another of its properties ("its product"); all of them, or any; the rest out of its second exit, *The rest*, each saying why - one with no value for a property named, that it has none (*Filter*, below) |
 | Rank | a numbered list | molecules in 3D, or a conformer set | the first N by a value they carry - lowest or highest first - in each group, in each value of a property (*path*, *species*), or of all together; the rest out of its second exit, *The rest*, each saying its place, or why it was not ranked (*Rank*, below) |
@@ -577,7 +577,7 @@ are a *Frequencies* step's, wired after it.
   is the point refined.
 - **One frame of it.** The point refined, taken alone, carries the run's
   calculation, and of what the frames say, its own word alone ("highest
-  point refined"). So a molecule made of it after - by *Duplicates* onwards,
+  point refined"). So a molecule made of it after - by *Remove duplicates* onwards,
   or a set's table row put on the page - is one of one frame, its
   calculation that frame's: a step after that one still has it, and it is
   saved and opened again with nothing left out. Another frame of the path
@@ -768,7 +768,7 @@ A step is the step of what does it - a plugin added, or Meno - and of
 one of the kinds of calculation it does (decided: 16):
 
 - **Meno does the simple steps itself** - *Energy window*,
-  *Populations*, *As conformers*, *Choose one*, and *Duplicates* (by
+  *Populations*, *As conformers*, *Choose one*, and *Remove duplicates* (by
   the one definition, over the ways the molecule maps onto itself: *The
   same conformer*). Meno's part is there from the start, with nothing to
   add.
@@ -872,7 +872,7 @@ one of the kinds of calculation it does (decided: 16):
 ### Several wires into one input
 
 - **What comes in** is every set wired in, one after another. Nothing is
-  taken out twice; *Duplicates* does that.
+  taken out twice; *Remove duplicates* does that.
 - **The order** is where the sets lie on the page: top to bottom, then
   left to right, by each frame's top left corner, as a set's members are
   ordered. A step's exit counts by the set it made. The order the wires
@@ -1385,7 +1385,7 @@ beside its edge - being drawn over all of it.
   entries (*Compound sets and conformer sets*);
 - **Energy**, **Frequencies**: the entries, each with its energy, or its
   vibrations and thermal corrections;
-- **Energy window**, **Duplicates**: the entries kept out of the first
+- **Energy window**, **Remove duplicates**: the entries kept out of the first
   exit, the rest out of the second;
 - **Populations**: the same entries, with their populations;
 - where compounds have one conformer each, so that a window or shares
@@ -1504,7 +1504,7 @@ set shows*): up to 50 molecules in 3D are laid out on the page, as above -
 counted as the page would draw them, one for each molecule or conformer
 set, never by their frames: 3 compounds of 200 conformers each are 3
 molecules on the page, each with its frames chip. An exit that gives more
-- a search's 118 compounds, or what Duplicates set aside - puts none of
+- a search's 118 compounds, or what Remove duplicates set aside - puts none of
 them on the page: its set holds them itself, in the step's order, and its
 frame shows them one at a time (below). The steps after it
 take them from there, a run kept keeps them, and the workspace's file
@@ -1592,7 +1592,7 @@ so (`partOf`), and its chip shows no shares:
 - what an *Energy window* splits from a compound, in either exit (a
   compound all within it is whole);
 - what *Choose one* chooses from several conformers, and the rest;
-- the copies *Duplicates* takes out of a conformer set (*Alike*). What it
+- the copies *Remove duplicates* takes out of a conformer set (*Alike*). What it
   keeps is the compound as it came, its copies merged into those kept -
   whole, unless what came in was a part. Out of a compound set, the
   copies are of a structure there twice, of no search, and not marked;
@@ -1615,7 +1615,7 @@ above). (Until
 kept.)
 
 Meno's own steps take no time to speak of and are done at once, all but
-Duplicates (2026-10-14). Thousands of conformers alike take it seconds,
+Remove duplicates (2026-10-14). Thousands of conformers alike take it seconds,
 so it works in turns that let the page go on. Its card says it is
 running, and how many of its entries it has been through, and its results
 go in at the end as one edit. Stop, from its menu, gives it up at its
@@ -1742,7 +1742,7 @@ taller than the rest, its inputs a plain list down its left edge, each named
   so, as ever: it may have stopped short of a value it was making for.
 - **No stationary point**: an entry optimised with atoms held, or with a
   distance or torsion held exactly, is refused by what takes one -
-  Frequencies, Populations, Energy window, Choose one, Duplicates'
+  Frequencies, Populations, Energy window, Choose one, Remove duplicates'
   ranking, Barrier - saying what it held, until it is optimised free of
   them. It is stationary only on the surface those constraints leave,
   even where a row happens to sit where the molecule would rest: Meno
@@ -1856,7 +1856,7 @@ is not held to one.
 - **A step ends on what came in when it started** (2026-10-16): an undo, a
   molecule moved out of its set, its input set deleted - its results are
   of what it started on, put in all the same, and its card then says
-  *Changed · run again*. Meno's own *Duplicates*, worked in turns, does the
+  *Changed · run again*. Meno's own *Remove duplicates*, worked in turns, does the
   same. A workspace closed while a step's jobs run, and opened again, has
   no record of what they started on: the step ends on what comes in then
   where that is still the same, and its entries fail, saying so, where it
@@ -2015,7 +2015,7 @@ is not held to one.
 1. **Sets, steps and wires on the page**, none run: the document's new
    items, their drawing, inputs made from the selection, wires, Quick Add's
    *Calculations*, menus, undo, saving; Meno's own *As conformers*,
-   *Energy window*, *Duplicates* and *Populations* - the first steps that
+   *Energy window*, *Remove duplicates* and *Populations* - the first steps that
    do something, on entries read from files - and Settings,
    *Calculations*, choosing who does each. The Workflow Builder tab and
    ReactFlow removed.
@@ -2046,7 +2046,7 @@ deleted (Delete or Backspace on one, its menu, or picked up and let go
 on nothing); a set dragged by its tab with what it holds, its frame never
 smaller than its members' room, chosen by a click on its tab; steps dragged, opened in
 place to their options by a click; Quick Add's one button; Meno's *As
-conformers*, *Energy window*, *Duplicates* and *Populations*, run from a
+conformers*, *Energy window*, *Remove duplicates* and *Populations*, run from a
 step's menu - the steps before it first, where they have not run or have
 changed - their results in a set to the right; Settings, *Calculations*.
 
@@ -2064,12 +2064,12 @@ Decided while building it, for the maintainer to confirm:
   7* stays *a · 7* (a molecule's `numbers`, shown in its frames chip as
   *#7*). A *Populations* step's shares are the molecule's own and are
   what its chip shows, in place of room temperature's.
-- **Duplicates in a compound set** compares entries of the same atoms,
+- **Remove duplicates in a compound set** compares entries of the same atoms,
   bonded alike, in the same order: a structure there twice is the same
   structure. In a conformer set, within each compound, lowest energy
   first. Alike is the one definition of the same conformer (*The same
   conformer*, below).
-- **Duplicates within each value of a property** (2026-10-31, the same
+- **Remove duplicates within each value of a property** (2026-10-31, the same
   transition state found by two paths): *Compared within: Each value of
   a property*, and *The property* named - "product", "path". Entries of
   one value, of the same atoms and the same charge and spin, are compared
@@ -2900,7 +2900,7 @@ Foundation PR 5 (WORKFLOWS-FOUNDATION.md, *Steps, ports and exits*):
   `inputsOf`, `exitsOf`). A kind that takes one set has the one input
   `in`; a kind's first exit is the set its kind names (`made`), and a
   kind that sets entries aside declares a second: *Energy window*,
-  *Outside it*; *Duplicates*, *Alike*; *Choose one*, *The rest* - a
+  *Outside it*; *Remove duplicates*, *Alike*; *Choose one*, *The rest* - a
   conformer set, as the conformers not chosen are.
 - **A wire ends at a step's input** (`{ step, port }`) **and starts at a
   set**; a step's card has no port that gives. A wire drawn into a step
@@ -3053,7 +3053,7 @@ wired on, not one frame for every result.
 ### Exits that set aside (2026-11-05)
 
 An exit for what its step sets aside - the rest of a Filter, the
-alike of Duplicates, those that failed (kinds `StepExit.of`) - wired on
+alike of Remove duplicates, those that failed (kinds `StepExit.of`) - wired on
 to none and holding nothing, not run yet or given nothing, is drawn as
 its port alone: its set's frame is drawn nowhere (workflow/onPage
 `unseenSets`). On a page of many steps, most exits that set aside are
@@ -3182,7 +3182,7 @@ The maintainer's rulings of 2026-10-21 and 2026-10-22:
   least over the ways the molecule maps onto itself, laid over by turning
   and moving, never by reflecting (`workflow/sameConformer`; Meno's own
   page keeps each conformer once by it - WORKSPACE.md, *The page's
-  conformers* - and Meno's *Duplicates* applies it, while a plugin's
+  conformers* - and Meno's *Remove duplicates* applies it, while a plugin's
   *Conformers* step gives every one its program made: PLUGINS.md). The
   ways are those of its atoms but the hydrogens hanging on one atom, at
   most 1,000 - searched for atom by atom, each taken only to one of its
@@ -3196,16 +3196,16 @@ The maintainer's rulings of 2026-10-21 and 2026-10-22:
   are matched to the nearest of their kind once the rest are laid over.
   Past 1,000 ways - a centre with seven alike arms has 5,040 - its atoms
   are taken against their own alone: a duplicate can then be missed,
-  never two different conformers made one, and *Duplicates* says so on
+  never two different conformers made one, and *Remove duplicates* says so on
   its line: *1 compound has more than 1,000 symmetric ways: duplicates of
   it could be missed* (the page, on its *The same within* row). (The
   search for the ways is quick: Pd(PPh3)4's, millions, pass 1,000 in some
   40,000 steps a search, 12 ms in all - Apple M4, 2026-11-01.)
-  Meno's *Duplicates* has no threshold of its own any more (it was 0.125
+  Meno's *Remove duplicates* has no threshold of its own any more (it was 0.125
   Å, its atoms in their own order).
 - **A conformer's mirror image**, in an achiral molecule, is kept apart by
   default: an average by atom over both needs both - enantiotopic atoms
-  (methoxycyclohexane's C2 and C6) swap values between them. *Duplicates*
+  (methoxycyclohexane's C2 and C6) swap values between them. *Remove duplicates*
   can count it in instead (*Mirror images: Counted in*): the one kept
   stands for both, its degeneracy 2, and keeps the atoms the mirror image
   swaps (`mirror`: its atom i is atom `mirror[i]` of the mirror image) -
@@ -3412,7 +3412,7 @@ them again*; the maintainer's rulings of 2026-10-22):
   energies as on free ones (2026-10-27; free energies alone from
   2026-10-24). Kept in a window or set aside from it, a transition state
   would stand as a conformer it is not. *Choose one*,
-  choosing the lowest, and *Duplicates*, ranking by energy which copy it
+  choosing the lowest, and *Remove duplicates*, ranking by energy which copy it
   keeps, refuse as Populations does; *Choose one* by number chooses any.
 - **A conformer set's chip shows no shares** where a frame is no minimum,
   the same two marks, rather than Boltzmann shares of an energy that is
@@ -3447,7 +3447,7 @@ them again*; the maintainer's rulings of 2026-10-22):
   window* below 0 kcal/mol, or no number, as *Populations* refuses a
   temperature of 0 K or below; and an energy that is no number (NaN,
   infinite) is taken as none - by *Energy window*, *Populations*,
-  *Choose one* and *Duplicates*' order alike.
+  *Choose one* and *Remove duplicates*' order alike.
 
 A workspace saved before this opens as it was: a calculation in it has
 no *Failed* set until it next runs, when it is given one.
@@ -3862,7 +3862,7 @@ those left open, *Generate*'s, and a SMILES pasted.
   configuration and no group left on it, the half as drawn first, and
   says on each which they are, in order; *Set aside* is for stereo left
   open, not for a group. The page and a *Conformers* step: below and
-  WORKSPACE.md, *Stage 2, as built*. How identity, and so *Duplicates*,
+  WORKSPACE.md, *Stage 2, as built*. How identity, and so *Remove duplicates*,
   takes a structure drawn with a group against the same drawn absolute is
   not changed here (foundation part 13).
 - **Words**: one the toolkit could not read, or make sense of, is set
@@ -3991,7 +3991,7 @@ its `id` alone.
   A structure saved before 2026-11-05 has none until its set's members
   settle again, as the page is next edited.
 - **It is of the structure it was given for.** The record keeps which
-  (`of`: the structure's identity, as Duplicates and identity read one -
+  (`of`: the structure's identity, as Remove duplicates and identity read one -
   chem/identity - hashed). Each label that stands for atoms is read as
   those atoms (`labelsDrawnOut`): those it holds, as Clean-up writes a
   group by its label, else the dictionary's; a label of one element and
@@ -4189,7 +4189,7 @@ the build settled:
   made on hover. Its result sets carry the series' core
   (`WorkflowSet.core`). More than 50 are held in the set itself, off the
   page (*A large set of structures drawn*).
-- **Duplicates** are judged by `identity()` (lib/chem/identity), which
+- **Remove duplicates** are judged by `identity()` (lib/chem/identity), which
   also says when the canonical search ran out of steps. The set then says
   how many products a duplicate may have been missed among.
 - **Known answers against RDKit.** The fixture
@@ -4323,9 +4323,9 @@ columns or more, every row - offers *Put on the page as a table* on its
 menu: a set holding it, named for the text, beside it. Prose is not
 offered.
 
-### Duplicates on structures drawn
+### Remove duplicates on structures drawn
 
-*Duplicates* takes a set of structures drawn as it takes molecules in 3D:
+*Remove duplicates* takes a set of structures drawn as it takes molecules in 3D:
 one step, its card, its two exits and its words the same. A generative
 model hands on every SMILES it samples, the same one among them more than
 once, for Meno's own steps to keep or set aside (PLUGINS.md, *Generate*);
@@ -4381,7 +4381,7 @@ in.
 - **A set of structures drawn and molecules in 3D together** is refused, in
   words ("compare them in separate steps"): one comparison is not the
   other's, and the set is never split unsaid.
-- **Its line** is Duplicates' own: "45 of 52 entries kept · rest 7", with
+- **Its line** is Remove duplicates' own: "45 of 52 entries kept · rest 7", with
   those not compared and those without the property after it. Where the
   whole line does not fit its card, the card shows its counts without the
   whys in parentheses, as every step's line does ("45 of 52 entries kept ·
@@ -4390,7 +4390,7 @@ in.
   card says how far it is, and it is stopped as any step is.
 
 How it is used: from a set of structures drawn - a frame round them, or a
-step's exit that gives them - the step list offers *Duplicates*; once run,
+step's exit that gives them - the step list offers *Remove duplicates*; once run,
 its card says how many were kept and how many set aside. The kept ones are
 its first exit, *Unlike*; the repeats its second, *Alike*, each with "Same
 as n" on its record. Undo takes the run back as any step's.

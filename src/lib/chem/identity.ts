@@ -11,7 +11,7 @@
  * from it, once per structure.
  *
  * What identity compares (docs/WORKFLOWS-FOUNDATION.md, *Enumerate*,
- * *Duplicates, and what judges them*): the constitution, with each atom's
+ * *Remove duplicates, and what judges them*): the constitution, with each atom's
  * element, charge, mass number and unpaired electrons, and each
  * configuration as drawn; aromatic rings as one form (`aromaticForm`); a
  * plain hydrogen atom as one of its neighbour's hydrogens
