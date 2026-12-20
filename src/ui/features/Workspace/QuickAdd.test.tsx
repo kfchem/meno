@@ -29,8 +29,8 @@ describe("Quick Add", () => {
   it("has in its first row what makes a structure and a scheme's words and arrow, then two groups - each opening a row of its own (layout A, 2026-10-29)", () => {
     const { first, scheme, marks, projections } = rows();
     expect(first).toEqual(["Bond", "Chain", "SMILES", "Text", "Arrow", "Scheme", "Marks on the page", "Projections", "Conversation"]);
-    // (Scheme: the "+", the electron-pushing arrow, the catalytic cycle and the slide; one arrow on the page, the Arrow, in the first row)
-    expect(scheme).toEqual(["Plus", "Electron-pushing arrow", "Arrow between atoms", "Catalytic cycle", "Slide"]);
+    // (Scheme: the "+", the electron-pushing arrow, the catalytic cycle, the slide and the print frame beside it; one arrow on the page, the Arrow, in the first row)
+    expect(scheme).toEqual(["Plus", "Electron-pushing arrow", "Arrow between atoms", "Catalytic cycle", "Slide", "Print frame"]);
     // (Marks on the page: the shapes - a rectangle, its corners rounded from its menu, an ellipse and a line - and the pen)
     expect(marks).toEqual(["Rectangle", "Ellipse", "Line", "Pen"]);
     // (Projections: the solids put down as a drawing is made of them - the chair first)
