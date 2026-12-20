@@ -2712,7 +2712,7 @@ Built in `utils/pdfReadingNotice`, told by `utils/compoundIndex`
 
 Every structure a PDF draws, numbered or not, in one set beside it: a row
 for each structure, with all its numbers and every place the PDF draws it -
-to check, to copy out, or to wire into a step (*Conformers*, *Duplicates*):
+to check, to copy out, or to wire into a step (*Conformers*, *Remove duplicates*):
 the rows read with certainty from the set's own port, those to check
 from its *To check*.
 
@@ -2785,7 +2785,7 @@ from its *To check*.
 
 **What makes a row.**
 
-- **One structure, one row**, by Meno's identity - the rule *Duplicates*
+- **One structure, one row**, by Meno's identity - the rule *Remove duplicates*
   goes by. A compound drawn on two pages is one row with two sources, its
   numbers all on it. A drawing whose identity is not worked out in full
   (a wedge that does not read, a label that names no group) is a row of

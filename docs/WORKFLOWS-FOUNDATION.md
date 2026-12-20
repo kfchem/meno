@@ -288,7 +288,7 @@ method, basis and treatment.
 
 **A method and a basis, whatever their case** (2026-11-01; lib/nodes
 `alikeIn`). Wherever values are compared for how they were worked out -
-*Rank*, *Relative*, *Ensemble energy*, *Populations*, *Duplicates*,
+*Rank*, *Relative*, *Ensemble energy*, *Populations*, *Remove duplicates*,
 *Barrier*, and sums made by *Add* - a method or a basis named in another
 case is the same one: inputs name them either way ("B3LYP", "b3lyp"), and
 a program prints each as its input named it. Each is shown as read. Case
@@ -390,7 +390,7 @@ The texts are compared, not their keys. `identity` also says whether the
 canonical search was complete: where it ran out of steps (`settleBudget`),
 one structure may be written two ways, so a duplicate can be missed, but two
 different structures are never written the same - save the few that identity
-does not yet tell apart, listed under *Duplicates, and what judges them*
+does not yet tell apart, listed under *Remove duplicates, and what judges them*
 (*what identity joins*). A drawing's structures are
 read for it by `chem/identityOf.ts`, which also names any atom whose wedges
 it could not read. The rule is checked against RDKit's canonical isomeric
@@ -502,7 +502,7 @@ the card, its set's, 2026-11-05: WORKFLOWS.md, *Exit ports*.)
 **Second exits.** A node that can fail entries, or set entries aside, has a
 second exit for them (revisiting question 19, question B below):
 - a calculation gives *done* and *failed*;
-- *Filter*, *Rank* and *Duplicates* give *kept* and *rest*;
+- *Filter*, *Rank* and *Remove duplicates* give *kept* and *rest*;
 - *Compare bonding* gives *same* and *different*.
 
 A second exit shows as a small frame under the first, with its count
@@ -679,7 +679,7 @@ on question 16. Each has one role, and they are meant to be combined.
 | **Merge** | molecules, two or more | one set, in the inputs' order; or one entry for each value of a property (an ID from *Tag*), the others to *rest* naming the one kept |
 | **Tag** | molecules | the same, with a new property: an ID for each entry, under the name given |
 | **Join** | molecules, and molecules or a table | the first, with the second's properties put on by a property both carry (an ID from *Tag*), by identity, or by drawn atom; what did not match is said |
-| **Duplicates** | molecules | *kept* and *rest*: one of each identity, or by RMSD in each group, as Meno does today; with the molecule's symmetry where chosen (equivalent groups turned, equivalent atoms swapped) |
+| **Remove duplicates** | molecules | *kept* and *rest*: one of each identity, or by RMSD in each group, as Meno does today; with the molecule's symmetry where chosen (equivalent groups turned, equivalent atoms swapped) |
 
 **Numbers**
 
@@ -732,14 +732,14 @@ like* was to), and *Enumerate* (below) makes 31.
   *Filter* (at most *x* kcal/mol).
 - ***Choose one*** becomes *Rank* by energy, the first 1 in each group.
 - ***As conformers*** becomes *Group* by compound.
-- ***Duplicates*** and ***Populations*** stay, under those names, as above.
+- ***Remove duplicates*** and ***Populations*** stay, under those names, as above.
 
 **In saved workspaces**, steps of a kind Meno no longer knows are left out
 when a workspace is read. The reader does this already
 (`workflow/saved.ts`, `readStep`), so nothing special is written:
 - the wires into and out of them go with them;
 - the sets they made stay, as plain sets;
-- *Duplicates* and *Populations* open as themselves, their options read
+- *Remove duplicates* and *Populations* open as themselves, their options read
   where the names still mean the same.
 
 The PR says so (decision: no shims before 1.0).
@@ -762,7 +762,7 @@ structures:
 | What decides the structures | the drawing and the chemist's lists, by the rule below | a program or a model |
 | The same input again | the same structures, in the same order, numbered the same, on any computer | what the plugin says of itself: a seed recorded where it takes one |
 | How many | known before it runs: the product of the lists' lengths | the program's |
-| What is left out | every combination is numbered; any not made goes to *aside*, with its reason | what the plugin reports; core judges only what it can (identity, through *Duplicates*) |
+| What is left out | every combination is numbered; any not made goes to *aside*, with its reason | what the plugin reports; core judges only what it can (identity, through *Remove duplicates*) |
 | Coordinates | 2D, drawn from the drawing | structure only, or with coordinates, as the plugin gives them |
 
 **What it takes and gives.**
@@ -892,7 +892,7 @@ frame, can line the products up exactly:
 bonds are the template's without its R atoms, in the template's numbering,
 which is the same in every product.
 
-#### Duplicates, and what judges them
+#### Remove duplicates, and what judges them
 
 **Which atoms and bonds can carry a configuration are Meno's own**
 (`src/lib/chem/perception/stereo/candidates.ts`), by their shape alone -
@@ -992,7 +992,7 @@ step takes it yet: *Stereoisomers* will, in its own change.
   across from each other (`src/lib/chem/arrangement.ts`).
 
 The texts are compared, not their hashed keys. The set states the method:
-*Duplicates judged by Meno's identity: constitution and configurations as
+*Remove duplicates judged by Meno's identity: constitution and configurations as
 drawn, aromatic rings as one form.* What that means, plainly:
 - **a chiral product and its mirror image are two structures.** So are two
   diastereomers, and E and Z;
@@ -1158,7 +1158,7 @@ drawn, aromatic rings as one form.* What that means, plainly:
   - a metal's hydride counted in its label or bracket, not drawn as an
     atom (above): its cis and trans forms are one structure.
 
-  For a step that judges structures drawn by identity - *Duplicates* on
+  For a step that judges structures drawn by identity - *Remove duplicates* on
   structures drawn, *Same as* - two such compounds are counted as one:
   the second is set aside as a copy of the first;
 - **a limit, on the safe side:** some writings that leave the same thing
@@ -1518,7 +1518,7 @@ read for it.
 | **Atom map**: a reaction | Mapping is part of drawing reactions, so it belongs in core. A Diels-Alder already defeats the fewest bond changes, so the port of a working mapper is the starting point |
 | **Atom map**: the bond changes | Once the products are in the reactants' numbering, the bond changes are the bonds whose order differs between the two: a comparison under one numbering |
 | **Compare bonding** | Meno already reads bonds and their orders from distances (#230, from Pyykkö's covalent radii) and perceives R or S and E or Z. With the numbering fixed, comparing with a reference is comparing two lists of bonds, and of stereo labels, atom by atom |
-| **Duplicates** with symmetry | Meno's canonical numbering (#319, #350) gives each atom's symmetry class. The RMSD with symmetry is the lowest RMSD over the graph's automorphisms, each laid over by the quaternion fit Meno's *Duplicates* uses today (Horn 1987; Coutsias, Seok and Dill 2004), as described by Meli and Biggin (J. Cheminform. 12, 49 (2020)). A cap on the automorphisms tried (tert-butyl groups multiply them) is said when it is met |
+| **Remove duplicates** with symmetry | Meno's canonical numbering (#319, #350) gives each atom's symmetry class. The RMSD with symmetry is the lowest RMSD over the graph's automorphisms, each laid over by the quaternion fit Meno's *Remove duplicates* uses today (Horn 1987; Coutsias, Seok and Dill 2004), as described by Meli and Biggin (J. Cheminform. 12, 49 (2020)). A cap on the automorphisms tried (tert-butyl groups multiply them) is said when it is met |
 | **Atom map**: conformers onto their species | The same full map, its bonds to stay the same: ACCeL pairs like atoms as it extends a map - a methylene's hydrogens by their handedness, an =CH2's by E or Z, a methyl's by the torsion - so only equivalent atoms take each other's numbers |
 | **Mode on atoms** | A vibration is a displacement per atom, which the program plugins already read. Whether the listed atoms move most is their share of the displacement against the rest: arithmetic on Meno's own data |
 
@@ -1544,7 +1544,7 @@ abstract*:
 | *Barriers* (lowest or ensemble, differences, ratio, diagram) | **Changed**: *Rank* or *Ensemble energy*, *Relative*, *Energy diagram*; the ratio between competing paths is a step of its own that Meno does not have yet (not *Populations*, which takes minima) | four roles were bundled |
 | *Free energy* | **Changed**: *Add*, with a *Number* for the standard-state term | a sum is a sum |
 | *Check bonding*, *Match end points*, *Check the vibration* | **Changed**: *Compare bonding* and *Mode on atoms* (Meno), with *Take frames*, *Join* and *Filter* | the match was four roles in one |
-| An ACCeL plugin | **Changed**: none in this plan; *Atom map*, *Compare bonding*, *Duplicates* with symmetry and *Mode on atoms* are Meno's | the maintainer: mapping is basic to Meno, and the rest is easy in-house |
+| An ACCeL plugin | **Changed**: none in this plan; *Atom map*, *Compare bonding*, *Remove duplicates* with symmetry and *Mode on atoms* are Meno's | the maintainer: mapping is basic to Meno, and the rest is easy in-house |
 | *Boltzmann average*, *Scale*, *Spectrum*, *Compare* | **Changed**: *Average*, *Linear*, *Broaden*, *Errors*, *Curve similarity* | general names for single roles; *Linear* with *a* = −1 mirrors a curve |
 | Filter's "relative to its group" | **Changed**: *Relative* before *Filter* | one role a node |
 | Energy window, Choose one, As conformers | **Changed**: cases of *Relative* + *Filter*, *Rank*, *Group*; dropped from saved workspaces | the maintainer asked for a clean set (question 16) |
@@ -1644,7 +1644,7 @@ side together, on the *Atom map* card); set **P** holds the products drawn.
 5. **Relative** then **Filter** (Meno): within 10 kcal/mol of the lowest in
    each group [`energy_limit_to_empopt`].
 6. **Optimise** (xTB, GFN2), *done* [110].
-7. **Duplicates** (Meno): RMSD 0.1 Å, with symmetry [`rmsd_limit`].
+7. **Remove duplicates** (Meno): RMSD 0.1 Å, with symmetry [`rmsd_limit`].
 8. **Compare bonding** (Meno), each against its species in S, matched on
    *species*, coordination bonds passed over: *same* [the bonds check].
 9. **Relative**, **Filter** and **Rank** (Meno): within 5 kcal/mol, the first
@@ -1694,7 +1694,7 @@ side together, on the *Atom map* card); set **P** holds the products drawn.
     (Meno) writes *path* on each.
 19. **Take frames** (Meno): the highest energy, giving the guesses G [124].
 20. **Measure** (Meno): the forming bonds, atoms from BC [`calc_length`].
-21. **Duplicates** (Meno), with symmetry [`rmsd_limit`].
+21. **Remove duplicates** (Meno), with symmetry [`rmsd_limit`].
 22. **Frequencies** (xTB) [125].
 23. **Filter** (Meno): exactly one imaginary vibration [`check_freq`].
 24. **Follow the reaction path** (ORCA plugin, IRC with xTB) [125_F, 125_B].
@@ -1746,7 +1746,7 @@ side together, on the *Atom map* card); set **P** holds the products drawn.
     1 mol/L at 298.15 K. Then **Add** (Meno): 41's energy, plus 37's thermal
     correction to G, plus 42. Each part is worked out at the same geometry,
     so *Add* takes them; the result is G at the DFT level.
-43. **Duplicates** (Meno, with symmetry), then **Populations** (Meno) in each group
+43. **Remove duplicates** (Meno, with symmetry), then **Populations** (Meno) in each group
     of minima [`calc_distribution`]. For the saddle points of a path, ConfoTS's
     `distribution` is the share within the path: the step of 46, which Meno does not have yet.
 44. **Rank** (Meno), the lowest in each group, or **Ensemble energy** (Meno)
@@ -1771,7 +1771,7 @@ side together, on the *Atom map* card); set **P** holds the products drawn.
 **The nodes F uses:**
 - **Meno's** (21): Atom map, Merge, Tag, Restraints, Torsion restraints, Relative, Filter, Rank,
   Re-bond, Take frames, Measure, Join, Displace, Number, Add, Populations,
-  Ensemble energy, Energy diagram, Duplicates, Compare bonding, Mode on atoms.
+  Ensemble energy, Energy diagram, Remove duplicates, Compare bonding, Mode on atoms.
 - **Program plugins'** (8): Conformers, Optimise, Minimise with restraints,
   Path search, Frequencies, Follow the reaction path, Optimise to a saddle
   point, Energy.
@@ -1829,7 +1829,7 @@ diastereomers, drawn into one set. Which relative configuration do its ¹H
 and ¹³C shifts support, and which absolute configuration does its ECD?
 
 1. **Conformers** (CREST): each conformer's group is its candidate.
-2. **Relative**, **Filter** (Meno), within 6 kcal/mol, then **Duplicates**
+2. **Relative**, **Filter** (Meno), within 6 kcal/mol, then **Remove duplicates**
    (Meno), with symmetry.
 3. **Optimise** (ORCA or Gaussian, B3LYP-D3(BJ)/def2-SVP, on the cluster).
    Its *failed* exit is run again as in F, if wanted.
@@ -1863,7 +1863,7 @@ and ¹³C shifts support, and which absolute configuration does its ECD?
     matches.
 
 **The nodes G uses:**
-- **Meno's** (15): Relative, Filter, Duplicates, Displace, Merge, Add,
+- **Meno's** (15): Relative, Filter, Remove duplicates, Displace, Merge, Add,
   Populations, Equivalent atoms, Linear, Average, Join, Errors, Chart,
   Broaden, Curve similarity.
 - **Program plugins'** (6): Conformers, Optimise, Frequencies, Energy, NMR
@@ -1976,7 +1976,7 @@ open, one plugin to a PR.
    - PLUGINS.md documents the plugin entry, with a version number.
 2. **Identity and symmetry classes**, from the canonical numbering of #319
    and #350 once they are merged; the graph's automorphisms within those
-   classes, capped. Until then *Duplicates* compares atoms in their own
+   classes, capped. Until then *Remove duplicates* compares atoms in their own
    order, as today (question P).
 3. **Collections, members and keeping.**
    - Collections in the file; members explicit and in order; the frame's
@@ -1995,7 +1995,7 @@ open, one plugin to a PR.
 6. **Large sets**: the summary frame, the table in the column, putting
    entries on the page; layout worked out where shown.
 7. **Meno's nodes for sets and numbers**: *Filter*, *Rank*, *Group*,
-   *Merge*, *Join*, *Duplicates* (with symmetry, from 2), *Number*, *Add*,
+   *Merge*, *Join*, *Remove duplicates* (with symmetry, from 2), *Number*, *Add*,
    *Relative*, *Linear*, *Populations*, *Ensemble energy*, *Average*.
    Today's *Energy window*, *Choose one* and *As conformers* go.
 8. **The plugin contract.**
@@ -2158,7 +2158,7 @@ None open. Every question raised in the five rounds is answered below.
   is not the job's, outputs of a run Meno did not start) stop the step;
   *Adopt* is per job, recorded with when, and the adopted result is marked
   wherever it is shown.
-- **P:** until #319 and #350 are merged, *Duplicates* compares atoms in
+- **P:** until #319 and #350 are merged, *Remove duplicates* compares atoms in
   their own order; symmetry and the automorphisms come with
   PR 2.
 - **Q:** a save past 500 MB says the workspace is large; the threshold is a

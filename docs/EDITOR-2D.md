@@ -4010,7 +4010,7 @@ All hover-based, as above.
     line between their middles, within two bonds of each); a salt drawn
     as its ions is one. Reagents over or under the arrow are not
     numbered, nor is a structure with only space between it and a side.
-    A compound drawn twice - the same structure, as *Duplicates* finds
+    A compound drawn twice - the same structure, as *Remove duplicates* finds
     one - has one number under both, where it is first met; a drawing not
     read in full is a compound of its own. A two-headed arrow joining
     resonance forms, and a line with no head, number nothing. Each number

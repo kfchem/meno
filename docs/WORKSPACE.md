@@ -665,7 +665,7 @@ Taken on 2026-10-13:
     whole equivalent branch, and no whole-molecule symmetry is searched.
 
   A workflow's entries are never so moved: its *Conformers* step gives
-  every one, as made, and its *Duplicates* and *Rank* steps keep each once
+  every one, as made, and its *Remove duplicates* and *Rank* steps keep each once
   and order them, where asked.
 - **Conformers tried.** As many as the molecule needs - by the bonds in
   it that turn, more where a ring of it can flip, ten where nothing turns
@@ -3012,7 +3012,7 @@ formula). Pure logic in `utils/completeness.ts`, the requests in
   methylamine's 13 electrons made it a neutral doublet, and ethane's
   heavy atoms were C2); a step whose plugin needs the whole molecule -
   *Conformers*, *Optimise*, *Energy*, *Frequencies*, *NCI*, a plugin's
-  *Duplicates* (`whole` in `workflow/kinds.ts`) - refuses it before
+  *Remove duplicates* (`whole` in `workflow/kinds.ts`) - refuses it before
   anything is sent, saying what to do: a program's jobs each skeleton
   apart, out of the step's *Failed* exit (kind *refused*), the rest run
   (`skeletonEntries`, 2026-10-23); a step a plugin does at once, the step
