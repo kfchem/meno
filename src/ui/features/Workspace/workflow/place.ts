@@ -4,8 +4,8 @@
  * structures, its molecules in 3D and its wires - never over one. One
  * place for the rule, for a step's result sets as it runs (run), its
  * exits' frames as it is added (model `withExits`), and a card put down
- * (`placeCard`) - close by the card it is wired from, where a wire from an
- * exit's port brought it (`placeNext`).
+ * (`placeCard`) - where a wire was let go, kept clear (`placeNearest`), for a
+ * card a wire from an exit or a set brought.
  */
 import type { WorkspaceDocument } from "../document";
 import type { WireEnd, WorkflowSet, WorkflowStep } from "../store/types";
@@ -14,7 +14,7 @@ import { boxOf } from "../chem/make3d";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { cardHighOf, exitPlace, exitsOf, inputsOf, ONE_EXIT, type StepKind } from "./kinds";
 import { isHeld, unseenSets } from "./onPage";
-import { BETWEEN, CARD_H, CARD_TALL, CARD_W, GAP, givesAt, inputLead, nearWire, portDown, setGives, setTakes, stepGives, stepTakes, wirePath } from "./look";
+import { BETWEEN, CARD_H, CARD_TALL, CARD_W, GAP, givesAt, inputLead, nearWire, setGives, setTakes, stepGives, stepTakes, wirePath } from "./look";
 
 /** A frame `w` by `h`, its top left at (x, y). */
 export const frameAt = (x: number, y: number, w: number, h: number): Frame => ({ x0: x, x1: x + w, y0: y - h, y1: y });
@@ -286,30 +286,53 @@ export function placeCard(doc: WorkspaceDocument, x: number, y: number): { x: nu
 }
 
 /**
- * Where the card goes of a step of `kind` added from an exit's port - a
- * wire drawn out of it let go on empty space, the step chosen there
- * (docs/WORKFLOWS.md, *A step added from an exit*): close by, `GAP` right
- * of the card the wire leaves, its input `port` level with that exit's
- * port, so that the wire runs straight; where something is there, plainly
- * beneath that card - `BETWEEN` under it, as tall as its words can draw it -
- * and lower from there, half a card at a time (`placeBelow`): a step down,
- * not a row out of line - never over one, its wire crossing none where it
- * can. The exit's set is no hindrance, wired on - held off
- * the page (workflow/held) - but where the chemist opened it. Its top
- * left; none where the wire comes from no step's exit - a set the chemist
- * made - which puts the card where it was let go (`placeCard`).
+ * Where the card goes of a step added from an exit's port or a set, a wire
+ * let go on empty space, the step chosen there (docs/WORKFLOWS.md, *A step
+ * added from an exit*): where it was let go - the card's top left at (x, y),
+ * so that the wire ends at its input - or, where the card would come within
+ * `BETWEEN` of a set, a card, a structure, a molecule or a wire (counted as
+ * tall as its words can draw it, `CARD_TALL`), at the nearest place that is
+ * clear of all of them: searched outward from there in steps of `BETWEEN`,
+ * ring by ring, in each ring straight down first, then right, then the rest
+ * nearest first. The set the wire comes from is no hindrance where it is held
+ * off the page (workflow/held), or the exit's - but where the chemist opened
+ * it. `self`: what goes with the wire. Its top left; where no place within
+ * the search is clear, lower (`placeBelow`), where there always is one.
  */
-export function placeNext(doc: WorkspaceDocument, from: { set: number }, kind: StepKind, port: string): { x: number; y: number } | undefined {
+export function placeNearest(doc: WorkspaceDocument, x: number, y: number, self?: Self): { x: number; y: number } {
+  const taken = takenOn(doc, self, { x0: x - NEAREST_RINGS * BETWEEN, x1: x + CARD_W + NEAREST_RINGS * BETWEEN });
+  const at = (i: number, j: number) => frameAt(x + i * BETWEEN, y - j * BETWEEN, CARD_W, CARD_TALL);
+  const free = (i: number, j: number) => clearIn(taken, at(i, j), false);
+  for (let r = 0; r <= NEAREST_RINGS; r++) {
+    const ring: [number, number][] = [];
+    for (let i = -r; i <= r; i++) for (let j = -r; j <= r; j++) if (Math.max(Math.abs(i), Math.abs(j)) === r) ring.push([i, j]);
+    // (straight down, then right, then the rest nearest first)
+    const rank = ([i, j]: [number, number]) => (i === 0 && j > 0 ? 0 : j === 0 && i > 0 ? 1 : 2);
+    ring.sort((p, q) => rank(p) - rank(q) || Math.hypot(...p) - Math.hypot(...q) || q[1] - p[1] || p[0] - q[0]);
+    const hit = ring.find(([i, j]) => free(i, j));
+    if (hit) {
+      const f = at(hit[0], hit[1]);
+      return { x: f.x0, y: f.y1 };
+    }
+  }
+  const f = placeBelow(doc, x, y, CARD_W, CARD_TALL, self);
+  return { x: f.x0, y: f.y1 };
+}
+
+/** How many steps of `BETWEEN` out from where a wire was let go a card is looked for (`placeNearest`): about 7 cards' widths each way. */
+const NEAREST_RINGS = 60;
+
+/**
+ * What goes with a wire out of set `from` as a card is put down for it
+ * (`placeNearest`): a step's exit's set held off the page is no hindrance,
+ * nor the molecules it holds; where the chemist opened it, its frame stays and
+ * is kept clear of; a set the chemist made is kept clear of too.
+ */
+export function selfOfWire(doc: WorkspaceDocument, from: { set: number }): Self | undefined {
   const set = doc.sets?.find((b) => b.id === from.set);
   const step = set?.made ? doc.steps?.find((s) => s.id === set.made!.step) : undefined;
   if (!set?.made || !step) return undefined;
-  const top = exitStart(step, set.made.exit).y + portDown(Math.max(0, inputsOf(kind).findIndex((p) => p.id === port)));
-  const self: Self = set.opened ? { step: step.id, exit: set.made.exit } : { set: set.id, molecules: new Set(setMembers(doc, set).molecules), step: step.id };
-  const x = step.x + CARD_W + GAP;
-  const level = placeBelow(doc, x, top, CARD_W, CARD_TALL, self);
-  if (level.y1 === top) return { x: level.x0, y: level.y1 };
-  const f = placeBelow(doc, x, Math.min(top, step.y - CARD_TALL - BETWEEN), CARD_W, CARD_TALL, self);
-  return { x: f.x0, y: f.y1 };
+  return set.opened ? { step: step.id, exit: set.made.exit } : { set: set.id, molecules: new Set(setMembers(doc, set).molecules), step: step.id };
 }
 
 /**

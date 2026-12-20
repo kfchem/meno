@@ -3081,19 +3081,28 @@ of the direct wiring the maintainer asked for (2026-10-31).
   change, the same answer kept the same while only cards move, so that
   the page does not work out its frames again for a card dragged.
 
-### A step added from an exit (2026-11-05)
+### A step added from an exit (2026-11-05; where it goes: the maintainer, 2026-12-20)
 
-A wire drawn out of a step's exit's port and let go on empty space opens
-Quick Add there, as before. The step chosen is now put close by the card
-it comes from, not where the wire was let go (model `addStepFrom`, place
-`placeNext`): `GAP` right of that card, the input the wire goes into level
-with the exit's port, so that the wire runs straight. Where something is
-there, it goes plainly beneath that card - `BETWEEN` under it, counted as
-tall as its words can draw it - and lower from there, half a card at a
-time: a step down, not a row out of line. Never over a set, a card or a
-wire. Steps on a page stay where they were put: only a step added so is
-placed (the maintainer, 2026-10-31).
+A wire drawn out of a step's exit's port - or out of a set the chemist
+made - and let go on empty space opens Quick Add there, as before. The
+step chosen is put **where the wire was let go** (model `addStepFrom`,
+place `placeNearest`): the input the wire goes into lies at that point, so
+that the wire ends where the chemist let go - at a slant, where that is
+where it was let go. It was put close by the card it came from before
+(2026-11-05); the chemist found a step added one after another did not go
+where he put it.
 
+- **Where it would lie over something**: within `BETWEEN` of a set, a
+  card, a structure, a molecule in 3D or a wire, counted as tall as its
+  words can draw it closed (look `CARD_TALL`), it goes to the nearest
+  clear place, looked for outward from the let-go point in steps of
+  `BETWEEN`, ring by ring: in each ring straight down first, then to the
+  right, then the rest nearest first. Never over one.
+- **One rule for both**: a step added from an exit and one added from a
+  set the chemist made are placed alike; a kind none of whose inputs takes
+  what the wire gives is put where it was let go too, unwired (`placeCard`).
+- **Nothing else moves**: steps on a page stay where they were put; only
+  the step added is placed (the maintainer, 2026-10-31).
 - **The exit's set is no hindrance**: wired on, it is held off the page,
   and the card may stand where its frame was. Where the chemist opened
   it, its frame stays, and the card keeps clear of it.
@@ -3104,9 +3113,9 @@ placed (the maintainer, 2026-10-31).
 - **One edit**: the step and its wire are one step of the history,
   undone together; the step is brought into view with the sets it will
   give, as before.
-- **From a set the chemist made**, the step is put where the wire was let
-  go, as before. A kind none of whose inputs takes what the wire gives is
-  put there too, unwired.
+- **Every path has a let-go point**: Quick Add from a wire is the only way
+  a step is added from an exit or set (the conversation's `addStep` adds
+  none wired), so there is one rule.
 
 ### Exit names (2026-11-07)
 
@@ -3647,8 +3656,8 @@ page could not be read after one run.
     goes where it was put, or lower where that is over a set, a card, a
     structure or a wire, as far as it must (place `placeCard`): it is made
     there, so nothing on the page moves. One a wire from a step's exit
-    brought goes close by that step's card instead (place `placeNext`,
-    *A step added from an exit*). A card is kept clear of, and put down,
+    or a set brought goes where the wire was let go, or at the nearest clear
+    place (place `placeNearest`, *A step added from an exit*). A card is kept clear of, and put down,
     as tall as its words can draw it closed (look `CARD_TALL`, 167 px:
     what it does on four lines and its state on two, what its program said,
     its bar) - not as tall as its ports reach (`CARD_H`), which its words

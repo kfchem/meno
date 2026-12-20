@@ -40,7 +40,7 @@ A step takes on its card's left edge and gives on its right: a port for each inp
 
 ## A step added from a port {#adding}
 
-Drag a wire out of a step's exit and let go on empty space: the steps that take what that exit gives are offered there, and only those. The step you choose is put close by, just to the right of the card it comes from, its input level with the port so that the wire runs straight - or below that card, where something is there already. It comes wired, and one undo takes both away.
+Drag a wire out of a step's exit and let go on empty space: the steps that take what that exit gives are offered there, and only those. The step you choose is put where you let go: its input lies at that point, so the wire ends there, at a slant if need be. Where it would lie over a card, a set or a wire, it goes to the nearest clear place instead - straight below first, then to the right. Nothing else moves. It comes wired, and one undo takes both away.
 
 ## Where results go {#results}
 
