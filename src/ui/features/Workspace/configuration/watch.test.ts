@@ -6,6 +6,8 @@ import type { Model } from "../store/types";
 import { configurationChanges } from "./changes";
 import { MENO_MOVES, watchConfiguration } from "./watch";
 import { cleanUp } from "../chem/cleanUp";
+import { smilesDrawing } from "../chem/fromSmiles";
+import { identityOfDrawn } from "../chem/identityOf";
 import { cipMarksAsked } from "../chem/cipRun";
 import { cipMarksOf } from "../chem/cipMarks";
 import { newmanDrawing, spokeAngles } from "../projections/newman";
@@ -276,6 +278,61 @@ describe("a change of configuration said where an edit made it (part 15, phase 2
     await new Promise((r) => setTimeout(r, 20));
     expect(notes()).toEqual([]);
     stop();
+  });
+
+  it("says nothing after Clean-up draws the H a wedge on a heavy bond stated: estradiol's three ring-fusion centres, then a turned one is inverted", async () => {
+    // (estradiol drawn with its three ring-fusion H's; each H taken out and its centre stated by a wedge on a ring bond instead, the way
+    //  the drawing's identity is unchanged: the H carried, Clean-up draws it and moves the wedge onto it)
+    vi.useRealTimers();
+    const drawn = await smilesDrawing("C[C@]12CC[C@H]3[C@@H](CCc4cc(O)ccc34)[C@@H]1CC[C@@H]2O");
+    const want = identityOfDrawn(drawn).text;
+    const hs = drawn.atoms.filter((a) => a.el === "H").map((a) => a.id);
+    expect(hs).toHaveLength(3);
+    let carried: Model = drawn;
+    for (const h of hs) {
+      const own = carried.bonds.find((b) => b.a === h || b.b === h)!;
+      const centre = own.a === h ? own.b : own.a;
+      const without: Model = { atoms: carried.atoms.filter((a) => a.id !== h), bonds: carried.bonds.filter((b) => b !== own) };
+      const options = without.bonds
+        .filter((b) => (b.a === centre || b.b === centre) && !b.stereo && b.order === 1 && !without.atoms.some((a) => a.el === "H" && (a.id === b.a || a.id === b.b)))
+        .flatMap((b) => (["up", "down"] as const).map((stereo) => ({ ...(b.a === centre ? b : { ...b, a: b.b, b: b.a }), stereo, narrow: centre })));
+      const next = options
+        .map((w) => ({ ...without, bonds: without.bonds.map((b) => (b.id === w.id ? (w as typeof b) : b)) }))
+        .find((m) => identityOfDrawn(m).text === want);
+      expect(next, `a wedge stating the centre ${centre}`).toBeDefined();
+      carried = next!;
+    }
+    expect(carried.atoms.some((a) => a.el === "H")).toBe(false);
+    expect(identityOfDrawn(carried).text).toBe(want);
+    const { store, notes, stop } = page(carried);
+    await cleanUp(store);
+    await new Promise((r) => setTimeout(r, 50));
+    const after = store.getState().model;
+    expect(after.atoms.filter((a) => a.el === "H")).toHaveLength(3);
+    expect(identityOfDrawn(after).text).toBe(want);
+    expect(notes()).toEqual([]);
+    stop();
+    // (one drawn H's wedge turned the other way: that centre, and only it, is inverted)
+    const turned: Model = {
+      ...after,
+      bonds: after.bonds.map((b) => (b.id === after.bonds.find((x) => x.stereo && after.atoms.some((a) => a.el === "H" && (a.id === x.a || a.id === x.b)))!.id ? { ...b, stereo: b.stereo === "up" ? ("down" as const) : ("up" as const) } : b)),
+    };
+    const changes = configurationChanges(carried, turned);
+    expect(changes.map((c) => c.how)).toEqual(["inverted"]);
+  });
+
+  it("says nothing when Clean-up draws a carried H hashed and the wedge on F is gone: a CHFClBr stated by its F", () => {
+    const p = (deg: number) => ({ x: L * Math.cos((deg * Math.PI) / 180), y: L * Math.sin((deg * Math.PI) / 180) });
+    const at = (id: number, q: { x: number; y: number }, el: string) => ({ id, ...q, r: 0.9, el });
+    const atoms = [at(1, { x: 0, y: 0 }, "C"), at(2, p(90), "F"), at(3, p(210), "Cl"), at(4, p(330), "Br")];
+    const was: Model = { atoms, bonds: [{ id: 10, a: 1, b: 2, order: 1, stereo: "up", narrow: 1 }, { id: 11, a: 1, b: 3, order: 1 }, { id: 12, a: 1, b: 4, order: 1 }] };
+    // (F toward the viewer and the H carried, so away: the same as F in the plane and the H drawn on a hash)
+    const now: Model = {
+      atoms: [...atoms, at(5, p(90), "H")].map((a) => (a.id === 5 ? { ...a, x: 0.4 * L, y: 0.2 * L } : a)),
+      bonds: [{ id: 10, a: 1, b: 2, order: 1 }, { id: 11, a: 1, b: 3, order: 1 }, { id: 12, a: 1, b: 4, order: 1 }, { id: 13, a: 1, b: 5, order: 1, stereo: "down", narrow: 1 }],
+    };
+    expect(identityOfDrawn(now).text).toBe(identityOfDrawn(was).text);
+    expect(configurationChanges(was, now)).toEqual([]);
   });
 
   it("says nothing after Turn over, which exchanges solid and hashed wedges as it turns a drawing (Brecher 2008, GR-3)", async () => {
