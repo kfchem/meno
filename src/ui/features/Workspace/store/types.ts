@@ -119,7 +119,33 @@ export type Atom = EditorAtom & {
    * true size by whatever is chemistry (lib/chem/magnified2d). Unset, 1.
    */
   magnified?: number;
+  /**
+   * What it holds of a flat drawing that *Draw as chair* turned a ring of its structure into a chair, kept so that *Draw flat* on that
+   * ring gives the drawing back while the structure is the same (projections/flatAgain): one for each drawing remembered.
+   */
+  flatKept?: FlatKept[];
 };
+/**
+ * Of a flat drawing remembered as *Draw as chair* turned a ring of it into a chair (projections/flatAgain), what one atom holds. Every
+ * place is on the page as it was then; where the chair lies now says where they go, should it have been moved or turned whole since.
+ */
+export type FlatKept = {
+  /** Which drawing it is of: one number for each drawing remembered, none other in its structure the same. */
+  of: number;
+  /** Where it was in the flat drawing - with its depth, whether it was a centre in space, and which way its label read there - given back. None: only looked at. */
+  was?: { x: number; y: number; z?: number; stereoCentre?: true; reads?: "left" | "right" };
+  /** Where it lay as the chair was drawn: where it must lie still, as the chair lies, for the drawing to be given back - it is not the chair's to move. */
+  still?: { x: number; y: number };
+  /** One of the ring's atoms: its place round the ring, 0 to 5. */
+  ring?: number;
+  /**
+   * On the ring's atom at place 0: the structure as it was - its identity and its labels, as one key - how many atoms and bonds hold the
+   * drawing, and where the chair lay: its middle, its bond length and how far it was turned.
+   */
+  chair?: { structure: string; atoms: number; bonds: number; x: number; y: number; scale: number; turn: number };
+};
+/** Of a flat drawing remembered (`FlatKept`), what one bond holds: its wedge, hash or wave there, and the end it was narrow at (`a` or `b`). */
+export type FlatKeptBond = { of: number; stereo?: Bond["stereo"]; narrow?: "a" | "b" };
 /**
  * Of a stack of drawings - a file's records drawn flat, standing in one
  * place, one shown at a time (utils/stacks) - which stack an atom is in, by
@@ -202,6 +228,8 @@ export type Bond = BondChem & {
   highlight?: string;
   /** What was unsure of it as it was read from a figure: marked until it is changed. */
   unsure?: Unsure;
+  /** What it holds of a flat drawing remembered as *Draw as chair* turned a ring of its structure into a chair (`Atom.flatKept`). */
+  flatKept?: FlatKeptBond[];
 };
 
 import type { FlowParts } from "../workflow/parts";
@@ -2548,6 +2576,8 @@ export type EditorState = {
    * reads as the same compound after it; else nothing changed and the words that say so returned (Meno's fault).
    */
   drawAsChair: (made: { atoms: Atom[]; bonds: Bond[] }) => string | null;
+  /** The flat drawings a chair was drawn from given back (projections/flatAgain `flatsGivenBack`'s atoms and bonds) as one step - "draw flat". */
+  giveFlatBack: (made: { atoms: Atom[]; bonds: Bond[] }) => void;
   /**
    * A Haworth ring of six (a pyranose's) put down from Quick Add, its middle at `at`; or, where the ring this put down is still as it was,
    * nothing done since, that ring made a ring of five (a furanose's) in its place as one step - and back (docs/EDITOR-2D.md, *Projections*).

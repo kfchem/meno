@@ -269,6 +269,7 @@ import { FUSE_WAYS, fusedOn } from "./projections/fuse";
 import { onRingsOffered, projectionOffered } from "./projections/ringMenu";
 import { chairsOn, flatSplit, flipsOn, ringsAmongAtoms } from "./projections/onRings";
 import { drawnFlatOn } from "./projections/flatBeside";
+import { flatsGivenBack } from "./projections/flatAgain";
 import { addedName, notDrawnWhy } from "./chem/nameLookup";
 import { addedBox } from "./store/slices/modelSlice";
 import type { SelectableKind } from "./store/slices/selectionSlice";
@@ -566,10 +567,20 @@ function WorkspaceContent({
     },
     [store, sayAbout],
   );
-  // *Draw flat* on some rings: a structure that keeps no other projection laid out flat whole, as Clean-up's *Draw flat* lays it out;
-  // in one that keeps another, just those rings laid flat beside it, the rest as drawn - one step (projections/flatBeside)
+  // *Draw flat* on some rings: a structure each of whose rings asked keeps the flat drawing it was drawn as a chair from, the structure
+  // the same since, given that drawing back - one step (projections/flatAgain); of the rest, a structure that keeps no other projection
+  // laid out flat whole, as Clean-up's *Draw flat* lays it out; in one that keeps another, just those rings laid flat beside it, the rest
+  // as drawn - one step (projections/flatBeside)
   const runFlat = useCallback(
-    (rings: readonly (readonly number[])[]) => {
+    (asked: readonly (readonly number[])[]) => {
+      const back = flatsGivenBack(store.getState().model, asked);
+      if (back.made) {
+        if (cleaningNow.current) return;
+        setChemError(null);
+        store.getState().giveFlatBack(back.made);
+      }
+      const rings = back.rest;
+      if (!rings.length) return;
       const { whole, beside } = flatSplit(store.getState().model, rings);
       if (!beside.length) {
         if (whole.length) runCleanUp(whole.map((ids) => [...ids][0]), DRAWN_FLAT);
