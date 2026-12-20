@@ -15,11 +15,11 @@ import { guideNotice } from "../../../lib/guide/guide";
 import MenuChoice, { ChoicesOpen, type ChoiceSet } from "./MenuChoice";
 import CleanUpWithOptions, { CLEAN_UP_WITH_OPTIONS } from "./CleanUpWithOptions";
 import type { CleanUpOptions, CleanUpRow } from "../../../lib/chem/cleanUpOptions";
-import { alignChoice, arrowChoices, crossingChoice, cycleGapChoice, labelSideChoice, linkChoices, magnifyChoice, numberKindChoice, pushSourceChoice, shapeLineChoice, slideShapeChoice } from "./menuChoices";
+import { alignChoice, arrowChoices, crossingChoice, cycleGapChoice, labelSideChoice, linkChoices, magnifyChoice, numberKindChoice, paperChoice, pushSourceChoice, shapeLineChoice, slideShapeChoice } from "./menuChoices";
 import type { LabelSide } from "../../../lib/layout/names";
 import { arrowMovesMenu, enterGives, wheelClosesMenu } from "./utils/menuKeys";
 import { copying, writeClipboard } from "../../../lib/clipboard";
-import type { ChipCopy, CopyLine } from "./store/types";
+import type { ChipCopy, CopyLine, Paper } from "./store/types";
 import type { PdfLink } from "../../../lib/pdf/reader";
 import { MENU_MARGIN, MENU_OFF } from "./menuAt";
 import { useMenuAt, type MenuAnchor } from "./useMenuAt";
@@ -338,6 +338,8 @@ export default function PartMenu({
   words,
   slide,
   onSlideAround,
+  printFrame,
+  onPrintFrameAround,
   shape,
   cycle,
   onBoxAround,
@@ -663,6 +665,15 @@ export default function PartMenu({
   slide?: { onPresent: () => void; onEarlier?: () => void; onLater?: () => void; around: boolean; onAround: () => void; standard: boolean; onShape: () => void; onSelectOn: () => void };
   /** A slide made round what is selected, last in the talk. */
   onSlideAround?: () => void;
+  /**
+   * What the print frame right-clicked can do (docs/PRESENTING.md, *Print
+   * frames*) - a slide with a paper, in its place: what lies in it printed,
+   * at its true size, through the system's print dialog; its paper, one row
+   * easing open to the four; and what is on it selected.
+   */
+  printFrame?: { paper: Paper; onPaper: (paper: Paper) => void; onPrint: () => void; onSelectOn: () => void };
+  /** A print frame made round what is selected, centred on it, standing or on its side as it is taller or wider. */
+  onPrintFrameAround?: () => void;
   /**
    * What the shape right-clicked can do (docs/PRESENTING.md, *Shapes*): a
    * rectangle's corners rounded (`onCorners`, the card of them); its line as
@@ -1255,6 +1266,14 @@ export default function PartMenu({
           ...(onShowSource ? [{ name: "Show in the PDF", keys: "", run: onShowSource }] : []),
           ...(picture?.film && picture.playing != null ? [{ name: picture.playing ? "Pause" : "Play", keys: "", run: () => picture.onPlay(!picture.playing) }] : []),
         ]
+      : target.kind === "slide" && printFrame
+      ? [
+          // (what lies in it printed; its paper - one row, the four easing open under it; what lies on it selected)
+          { name: "Print…", keys: "", run: printFrame.onPrint },
+          del("Delete print frame"),
+          choiceItem(paperChoice(printFrame)),
+          { name: "Select what is on it", keys: "", run: printFrame.onSelectOn },
+        ]
       : target.kind === "slide" && slide
       ? [
           { name: "Present from here", keys: "", run: slide.onPresent, icon: MENU_ICONS.present },
@@ -1487,7 +1506,8 @@ export default function PartMenu({
             ]
           : []),
         ...(onSlideAround ? [{ name: `Slide around ${these}`, keys: "", run: onSlideAround, divider: true }] : []),
-        ...(onBoxAround ? [{ name: `Box around ${these}`, keys: "", run: onBoxAround, divider: !onSlideAround }] : []),
+        ...(onPrintFrameAround ? [{ name: `Print frame around ${these}`, keys: "", run: onPrintFrameAround, divider: !onSlideAround }] : []),
+        ...(onBoxAround ? [{ name: `Box around ${these}`, keys: "", run: onBoxAround, divider: !onSlideAround && !onPrintFrameAround }] : []),
         ...(onCombinePdfs ? [{ name: "Combine into one PDF", keys: "", run: onCombinePdfs, divider: true }] : []),
         ...(onJoinConformers && target.kind == null ? [{ ...joinItem(onJoinConformers), divider: true }] : []),
         ...(onUseAsInput ? [{ name: "Use as input", keys: "", run: onUseAsInput, divider: true }] : []),
@@ -1567,7 +1587,9 @@ export default function PartMenu({
                     : target.kind === "ring"
                       ? "Ring"
                     : target.kind === "slide"
-                      ? "Slide"
+                      ? printFrame
+                        ? "Print frame"
+                        : "Slide"
                     : target.kind === "shape"
                       ? "Shape"
                     : target.kind === "ink"

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { renderToString } from "react-dom/server";
 import MenuChoice, { ChoicesOpen, type ChoiceSet } from "./MenuChoice";
-import { alignChoice, arrowChoices, crossingChoice, cycleGapChoice, labelSideChoice, linkChoices, magnifyChoice, numberKindChoice, pushSourceChoice, shapeLineChoice, slideShapeChoice, wordsFontChoices } from "./menuChoices";
+import { alignChoice, arrowChoices, crossingChoice, cycleGapChoice, labelSideChoice, linkChoices, magnifyChoice, numberKindChoice, paperChoice, pushSourceChoice, shapeLineChoice, slideShapeChoice, wordsFontChoices } from "./menuChoices";
 import { MagnificationChoices } from "./components/MagnifiedMark";
 import { SystemTypefaces, TypefaceRow } from "../TextEditor/TextMenuHost";
 import { typefaceChoice } from "../TextEditor/textMenu";
@@ -153,6 +153,17 @@ describe("a slide's shape", () => {
     expect(read(standard)).toEqual({ now: "4:3", on: ["4:3"], names: ["16:9", "4:3"] });
     pick(standard, "16:9");
     expect(onShape.mock.calls).toEqual([[]]);
+  });
+});
+
+describe("a print frame's paper", () => {
+  it("is one row saying the paper it has and the way it lies, the four easing open under it; one picked gives that paper alone", () => {
+    const onPaper = vi.fn();
+    const set = paperChoice({ paper: { size: "letter", landscape: true }, onPaper });
+    expect(read(set)).toEqual({ now: "Letter landscape", on: ["Letter landscape"], names: ["A4 portrait", "A4 landscape", "Letter portrait", "Letter landscape"] });
+    expect(set.name).toBe("Paper");
+    pick(set, "A4 portrait");
+    expect(onPaper.mock.calls).toEqual([[{ size: "a4" }]]);
   });
 });
 

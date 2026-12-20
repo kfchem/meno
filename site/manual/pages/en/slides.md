@@ -1,6 +1,6 @@
 # Slides and pages
 
-How to make a talk of what is on the page - slides, and presenting them - and how to put words, arrows, shapes and writing on the page.
+How to make a talk of what is on the page - slides, and presenting them - how to print a sheet of the page, and how to put words, arrows, shapes and writing on the page.
 
 ## Slides {#slides}
 
@@ -27,6 +27,19 @@ To give a slide to Word or PowerPoint, choose *Select what is on it* and copy (�
 
 A film rendered with its *Background* set to *Transparent* lies on the slide with what is under it showing through. *Save film…*, on its right-click menu, saves it with that transparency, but not every program reads such a film: where it must lie on another program's slide, render it on that slide's colour.
 
+## Print frames {#print-frames}
+
+A print frame is a sheet of paper on the page - A4 or Letter, portrait or landscape - at its true size: 1 pt on the page is 1 pt on paper. What lies in it prints as it lies, or saves as a PDF from the print dialog.
+
+- Choose what it should hold, right-click, and choose *Print frame around these* (*Print frame around this*, for one thing): the frame is centred on it, landscape where what is chosen is wider than tall. Or double-click empty space and choose *Scheme*, then *Print frame*. A new frame is A4.
+- Its paper's name stands at its upper left. Neither it nor the frame's edge is ever printed. A print frame is no slide: it has no number and a talk never shows it.
+- It is never made larger or smaller, and nothing in it is shrunk to fit: what is larger than the paper reaches past its edge, and is cut there in the print.
+- Press and hold its edge, then drag, to move it; copy, paste, delete and undo it as anything else on the page.
+- Its right-click menu, on its edge or its paper's name, has *Print…*, *Paper*, which says the paper it has - such as *A4 portrait* - and opens to A4 and Letter, portrait and landscape, *Select what is on it* and *Delete print frame*.
+- *Print…* opens the print dialog on the frame's paper. On a Mac, *PDF* in the dialog saves the page as a PDF; on Windows, choose a PDF printer.
+- Drawings and words print as lines and text, molecules in 3D as a picture at 300 dots an inch, and pictures and PDFs as they show. A PDF whose author does not allow printing is left out, and Meno says so. Slides, text files placed on the page, workflows and conversations are not printed.
+- One frame prints at a time.
+
 ## Words {#words}
 
 *Text*, from what a double-click on empty space offers, puts words there. Type them: Enter keeps them, Shift+Enter starts a new line, and Escape lets them go.
@@ -45,7 +58,7 @@ A structure's name or number goes under it with *Add text*, on the right-click m
 
 *Arrow* puts one down with a click, or draws it with a drag. Right-click an arrow for *Kind* - *Reaction arrow*, *Equilibrium*, *Retrosynthetic* or *No reaction* - *Heads*, *Line* - *Thin*, *Regular* or *Thick* - *Dashed line*, and *Arrow style…* for every arrow's look. *Kind*, *Heads* and *Line* each say what the arrow has now; click one and its choices open under it.
 
-*Scheme*, in what a double-click on empty space offers, opens *Plus*, *Electron-pushing arrow*, *Catalytic cycle* and *Slide*. *Plus* puts a "+" where you double-clicked. For an *Electron-pushing arrow*, click the atom or bond it leaves; the arrow then follows the pointer with the button up. Click the atom or bond it goes to, or the gap between two atoms where a bond forms, to put it down. A click on nothing, or Escape, lets it go.
+*Scheme*, in what a double-click on empty space offers, opens *Plus*, *Electron-pushing arrow*, *Catalytic cycle*, *Slide* and *Print frame*. *Plus* puts a "+" where you double-clicked. For an *Electron-pushing arrow*, click the atom or bond it leaves; the arrow then follows the pointer with the button up. Click the atom or bond it goes to, or the gap between two atoms where a bond forms, to put it down. A click on nothing, or Escape, lets it go.
 
 A catalytic cycle, *Catalytic cycle* under *Scheme*, is a ring of arrows with words on it. Right-click its line for *Arrow coming in* and *Arrow going out* - type their words at once - *Turn clockwise* or *Turn anticlockwise*, and *Arrows*, how far its arrows stop short of the words on it, from *Close* to *Well apart*.
 

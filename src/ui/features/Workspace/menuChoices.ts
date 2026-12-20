@@ -7,6 +7,8 @@ import type { ChoiceOption, ChoiceSet } from "./MenuChoice";
 import { LABEL_SIDE_NAMES } from "./utils/labelSide";
 import { MAGNIFICATIONS, magnificationText } from "./utils/magnified";
 import { faceFor, spacingFor } from "./utils/wordsFont";
+import type { Paper } from "./store/types";
+import { PAPER_CHOICES, paperName, samePaper } from "./presenting/printFrames";
 
 // Each set of choices of which one is on, in a right-click menu, as one row (MenuChoice): what the thing has now, and each
 // choice setting that and nothing else (docs/EDITOR-2D.md, *What a right-click gives*).
@@ -217,4 +219,13 @@ export function slideShapeChoice(slide: { standard: boolean; onShape: () => void
     { name: "4:3", on: slide.standard, pick: slide.onShape },
   ];
   return { name: "Shape", now: slide.standard ? "4:3" : "16:9", options };
+}
+
+/**
+ * A print frame's paper (docs/PRESENTING.md, *Print frames*): A4 or Letter, standing or on its side - one row, the four easing
+ * open under it, the paper it has now said in it.
+ */
+export function paperChoice(frame: { paper: Paper; onPaper: (paper: Paper) => void }): ChoiceSet {
+  const options = PAPER_CHOICES.map((p) => ({ name: paperName(p), on: samePaper(p, frame.paper), pick: () => frame.onPaper(p) }));
+  return { name: "Paper", now: paperName(frame.paper), options };
 }

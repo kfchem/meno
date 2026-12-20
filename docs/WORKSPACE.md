@@ -1562,7 +1562,7 @@ what it converts, the style's place and its card, and the molecules in
   | Ink | its strokes' points | x and y times k (not the pressure); its width in pt is kept |
   | A workflow step | x, y | times k |
   | A workflow set | its frame | fitted round what it holds once that has moved (`framesFitted`) |
-  | A print frame (later) | its frame | times k |
+  | A print frame | x, y, w, h; its paper | its place times k; its paper never changes - as many points as before, its w and h its paper's at the new point (which is times k) |
 
   What is given in points - words' sizes, shapes' weights, ink widths, a
   PDF's page sizes - is kept as it is: drawn at the new point, it prints

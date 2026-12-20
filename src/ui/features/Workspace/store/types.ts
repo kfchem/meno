@@ -466,8 +466,18 @@ export type PictureFrom = { sha256: string; page: number; box: [number, number, 
  * the page's units. What lies in it is the page's own; the slide says only
  * what is shown. The slides' order is the talk's. `around`: while it is
  * shown, the page about it is seen too, not veiled.
+ *
+ * With a `paper`, it is a print frame (docs/PRESENTING.md, *Print frames*):
+ * a frame as large as that paper at its true size - 1 pt on the page is 1 pt
+ * on paper - its width and height always the paper's in the page's units;
+ * never in the talk, numbered or shown in it.
  */
-export type Slide = { id: number; x: number; y: number; w: number; h: number; around?: true };
+export type Slide = { id: number; x: number; y: number; w: number; h: number; around?: true; paper?: Paper };
+
+/** The papers a print frame can be: ISO A4, or US Letter. */
+export type PaperSize = "a4" | "letter";
+/** A print frame's paper: its size, and whether it lies on its side (landscape) or stands (portrait). */
+export type Paper = { size: PaperSize; landscape?: true };
 
 /**
  * A shape on the page (docs/PRESENTING.md, *Shapes*): a rectangle - its
@@ -508,7 +518,7 @@ export type InkLook = Pick<Ink, "pen" | "width" | "color">;
 /** Writing with a mouse or a trackpad, its card open: what writes - a pen, a marker or the eraser - in what colour and width. */
 export type InkMode = { tool: InkPen | "eraser"; color: string | null; width: 0 | 1 | 2 };
 
-/** A talk being given from the slides: the slide shown, by its place in their order. */
+/** A talk being given from the slides: the slide shown, by its place in the talk's order (presenting/printFrames `talkOf`: print frames not among them). */
 export type Presenting = { at: number };
 
 /** A box drawn on a PDF's page, to be taken out as a picture: the PDF, the page, and the box, in points from its top left. */
@@ -1850,7 +1860,7 @@ export type EditorState = {
   /** A drag of a picture's (`gesture`, as updatePicture took it) let go of by Escape: taken back, nothing left to redo. */
   dropPictureChange: (id: number, gesture: string) => void;
   removePicture: (id: number) => void;
-  /** The slides on the page, in the talk's order (docs/PRESENTING.md); which are selected, and which is under the pointer - the view's. */
+  /** The slides on the page, in the talk's order (docs/PRESENTING.md) - and the print frames, slides with a paper, which are not in it; which are selected, and which is under the pointer - the view's. */
   slides: Slide[];
   selSlides: Set<number>;
   hoveredSlide: number | null;
@@ -1859,9 +1869,9 @@ export type EditorState = {
   toggleSlideSel: (id: number) => void;
   /** A slide put on the page, last in the talk's order; its id. */
   addSlide: (slide: Omit<Slide, "id">) => number | null;
-  /** A slide moved, made larger or smaller, given other proportions, or shown with the page about it. */
-  updateSlide: (id: number, patch: Partial<Pick<Slide, "x" | "y" | "w" | "h">> & { around?: boolean }, gesture?: string) => void;
-  /** A slide put at `to` in the talk's order (from 0), the others moving up or down one. */
+  /** A slide moved, made larger or smaller, given other proportions, or shown with the page about it; a print frame moved, or given another paper. */
+  updateSlide: (id: number, patch: Partial<Pick<Slide, "x" | "y" | "w" | "h" | "paper">> & { around?: boolean }, gesture?: string) => void;
+  /** A slide put at `to` in the talk's order (from 0, among the slides in it), the others moving up or down one. */
   orderSlide: (id: number, to: number) => void;
   removeSlide: (id: number) => void;
   /** What is on a slide selected, the slide with it: all of it whose middle lies in it, as a box selects. */

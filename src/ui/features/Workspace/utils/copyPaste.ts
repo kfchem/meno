@@ -30,7 +30,8 @@ import { marksOf, stylesOf, WORDS_SIZE_RANGE, WORDS_SPACING_RANGE, type WordsMar
 import { isBox, moved as shapeMoved, roundedBeforePt, SHAPE_KINDS, type ShapeKind } from "../../../../lib/chem/shapes";
 import { strokeMoved, strokesBounds } from "../../../../lib/chem/ink";
 import { readInkPiece } from "./inkRecord";
-import type { Arrow, Atom, AtomStack, Bond, Caption, CaptionBranch, CaptionOf, Carried3D, CarriedList, Drawn, FigureSpot, Measure3D, Molecule3D, PictureItem, Plus, Sel, Shape, Ink, Slide, Turn3D, Unsure, WordsFrom } from "../store/types";
+import type { Arrow, Atom, AtomStack, Bond, Caption, CaptionBranch, CaptionOf, Carried3D, CarriedList, Drawn, FigureSpot, Measure3D, Molecule3D, PictureItem, Plus, Sel, Shape, Ink, Slide, Turn3D, Unsure, WordsFrom, Paper, PaperSize } from "../store/types";
+import { PAPERS } from "../presenting/printFrames";
 import { sameBranch, type Cycle, type CycleBranch } from "../../../../lib/chem/cycle";
 import { restyled } from "../restyle";
 import { asSeen, bondsAt } from "./molecule3d";
@@ -295,6 +296,14 @@ function withArrowForm(a: Arrow): Arrow {
   };
 }
 
+/** A print frame's paper as it was written - one of the papers Meno has (presenting/printFrames `PAPERS`), standing or on its side - or none. */
+export function readPaper(v: unknown): Paper | null {
+  const p = v as { size?: unknown; landscape?: unknown } | null | undefined;
+  if (!p || typeof p !== "object" || !(typeof p.size === "string" && Object.keys(PAPERS).includes(p.size))) return null;
+  const size = p.size as PaperSize;
+  return p.landscape === true ? { size, landscape: true } : { size };
+}
+
 /** The structure in Meno's own record, or null if `text` is not one this version reads. */
 export function readRecord(text: string): Drawn | null {
   const { value, left } = noting(() => readRecordNoting(text));
@@ -439,12 +448,13 @@ export function readDrawn(data: unknown, pointPx = POINT): Drawn | null {
   const read = r.flow ? readWorkflow(r.flow) : undefined;
   const flow = read ? { ...read, steps: read.steps.map(({ ran: _r, runs: _k, running: _g, ...s }) => s) } : undefined;
   const pictures = readEach(r.pictures, readPicture, "picture");
-  // (slides where their place and size read, in their order)
+  // (slides where their place and size read, in their order; a print frame with its paper, where that reads as one - its size
+  //  the paper's, as it was written)
   const slides = readEach(r.slides, (v): Slide | null => {
     const s = v as Partial<Slide> | null;
-    return isNum(s?.id) && isNum(s.x) && isNum(s.y) && isNum(s.w) && isNum(s.h) && s.w > 0 && s.h > 0
-      ? { id: s.id, x: s.x, y: s.y, w: s.w, h: s.h, ...(s.around === true ? { around: true as const } : {}) }
-      : null;
+    if (!(isNum(s?.id) && isNum(s.x) && isNum(s.y) && isNum(s.w) && isNum(s.h) && s.w > 0 && s.h > 0)) return null;
+    const paper = readPaper(s.paper);
+    return { id: s.id, x: s.x, y: s.y, w: s.w, h: s.h, ...(paper ? { paper } : s.around === true ? { around: true as const } : {}) };
   }, "slide");
   // (a mark put by hand where it reads as a place, else where the drawing puts it)
   const markAt = (p: unknown) => {

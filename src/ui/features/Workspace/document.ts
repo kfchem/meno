@@ -39,6 +39,7 @@ import { behindRemapped, crossingsHeld, movingNow, orderedCrossing } from "./che
 import { labelSidesKept } from "./utils/labelSide";
 import { flatKeptLetGo } from "./utils/flatMemory";
 import { editorLayoutOptions } from "./layoutOptions";
+import { talkOf } from "./presenting/printFrames";
 import type { Arrow, ArrowAtomMap, ArrowFormPatch, Atom, Bond, Caption, CaptionBranch, CarriedList, Drawn, Look3D, MarkAt, Model, Molecule3D, PdfItem, PictureItem, PictureToAdd, Plus, Relation, RingFills, CaptionPatch, Ink, InkLook, Shape, ShapePatch, Slide, TextOf, Wire, WorkflowSet, WorkflowStep, WorkspaceText, LostText } from "./store/types";
 import { sha256Hex } from "../../../lib/binary/sha256";
 import { ringKeyOf, ringThere } from "./utils/rings";
@@ -2851,25 +2852,38 @@ export function addSlide(doc: WorkspaceDocument, slide: Omit<Slide, "id">): Work
   return { ...doc, slides: [...(doc.slides ?? []), { ...slide, id }], nextSlideId: id + 1 };
 }
 
-/** `doc` with the slide `id` moved, made larger or smaller - never to nothing - or shown with the page about it, or not. */
-export function updateSlide(doc: WorkspaceDocument, id: number, patch: Partial<Pick<Slide, "x" | "y" | "w" | "h">> & { around?: boolean }): WorkspaceDocument {
+/**
+ * `doc` with the slide `id` moved, made larger or smaller - never to nothing - or shown with the page about it, or not; a print
+ * frame moved, or given another paper with the size that paper is (presenting/printFrames `withPaper`). A slide is never given a
+ * paper here, nor a print frame shown with the page about it: what each is stays.
+ */
+export function updateSlide(doc: WorkspaceDocument, id: number, patch: Partial<Pick<Slide, "x" | "y" | "w" | "h" | "paper">> & { around?: boolean }): WorkspaceDocument {
   const was = doc.slides?.find((s) => s.id === id);
   if (!was) return doc;
-  const { around, ...place } = patch;
-  const { around: _, ...kept } = was;
-  const next: Slide = { ...kept, ...place, ...((around ?? was.around) ? { around: true as const } : {}) };
+  const { around, paper, ...place } = patch;
+  const { around: _, paper: had, ...kept } = was;
+  // (a print frame's size is its paper's: changed only with it)
+  const next: Slide = had
+    ? { ...kept, x: place.x ?? kept.x, y: place.y ?? kept.y, ...(paper ? { w: place.w ?? kept.w, h: place.h ?? kept.h } : {}), paper: paper ?? had }
+    : { ...kept, ...place, ...((around ?? was.around) ? { around: true as const } : {}) };
   if (!(next.w > 0) || !(next.h > 0) || ![next.x, next.y, next.w, next.h].every(Number.isFinite)) return doc;
   return { ...doc, slides: doc.slides!.map((s) => (s.id === id ? next : s)) };
 }
 
-/** `doc` with the slide `id` at `to` in the talk's order, from 0 - the others moving up or down one. */
+/**
+ * `doc` with the slide `id` at `to` in the talk's order, from 0 - the others moving up or down one. The print frames are not in
+ * the talk: each keeps its place among the slides, and one is never put in the talk's order.
+ */
 export function orderSlide(doc: WorkspaceDocument, id: number, to: number): WorkspaceDocument {
   const slides = doc.slides ?? [];
-  const from = slides.findIndex((s) => s.id === id);
-  const at = Math.max(0, Math.min(slides.length - 1, Math.round(to)));
+  const talk = talkOf(slides);
+  const from = talk.findIndex((s) => s.id === id);
+  const at = Math.max(0, Math.min(talk.length - 1, Math.round(to)));
   if (from < 0 || at === from) return doc;
-  const rest = slides.filter((s) => s.id !== id);
-  return { ...doc, slides: [...rest.slice(0, at), slides[from], ...rest.slice(at)] };
+  const rest = talk.filter((s) => s.id !== id);
+  const order = [...rest.slice(0, at), talk[from], ...rest.slice(at)];
+  let k = 0;
+  return { ...doc, slides: slides.map((s) => (s.paper ? s : order[k++])) };
 }
 
 /** `doc` without the slides `ids`. */

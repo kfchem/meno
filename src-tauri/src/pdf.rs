@@ -951,9 +951,59 @@ pub async fn pdf_printing(app: tauri::AppHandle, sha: String) -> Result<String, 
 /// The system's own print dialog for the window that asked, over what the window shows. WebKit's `window.print()` shows
 /// nothing in the app, so the pages the reader laid out for the printer (src/lib/pdf/print.ts) are printed by the window's
 /// own print operation: macOS's print panel, the GTK print dialog, WebView2's print dialog.
+///
+/// With a `paper` - a print frame's, its width and height in points (docs/PRESENTING.md, *Print frames*) - the dialog opens
+/// on that paper, standing or on its side as it is, with no margins: on macOS, where the print panel takes its paper from
+/// the print operation and not from the page, the window's print operation is given a print info of its own, a copy of the
+/// app's with that paper (the app's own, which a PDF's next print starts from, left as it was); elsewhere the paper is the
+/// one the print document names (the page's CSS `@page` size), which WebView2's and GTK's dialogs take.
 #[tauri::command]
-pub async fn pdf_print_window(window: tauri::WebviewWindow) -> Result<(), String> {
+pub async fn pdf_print_window(window: tauri::WebviewWindow, paper: Option<[f64; 2]>) -> Result<(), String> {
+    #[cfg(target_os = "macos")]
+    if let Some([w, h]) = paper.filter(|[w, h]| w.is_finite() && h.is_finite() && *w > 0.0 && *h > 0.0) {
+        // (with_webview runs it at once here, on the main thread, where a command is run)
+        return window.with_webview(move |v| paper_print::on_paper(&v, w, h)).map_err(|e| e.to_string());
+    }
+    #[cfg(not(target_os = "macos"))]
+    let _ = paper;
     window.print().map_err(|e| e.to_string())
+}
+
+/// A print frame's paper given to the macOS print panel (`pdf_print_window`).
+#[cfg(target_os = "macos")]
+mod paper_print {
+    use objc2::rc::Retained;
+    use objc2::runtime::AnyObject;
+    use objc2::{msg_send, sel};
+    use objc2_app_kit::{NSPaperOrientation, NSPrintInfo, NSPrintOperation, NSWindow};
+    use objc2_foundation::{NSCopying, NSSize};
+
+    /// The window's print operation, over what it shows, on a paper `w` by `h` points - on its side where it is wider than
+    /// high - with no margins, in the system's print panel; nothing where the webview cannot print (before macOS 11).
+    pub fn on_paper(v: &tauri::webview::PlatformWebview, w: f64, h: f64) {
+        // SAFETY: on the main thread, where with_webview calls this; the WKWebView and its window are the webview's,
+        // alive while it is.
+        let (page, window) = unsafe { (&*(v.inner() as *const AnyObject), (v.ns_window() as *const NSWindow).as_ref()) };
+        let Some(window) = window else { return };
+        // SAFETY: respondsToSelector: is NSObject's, taking a selector and giving a BOOL.
+        let can: bool = unsafe { msg_send![page, respondsToSelector: sel!(printOperationWithPrintInfo:)] };
+        if !can {
+            return;
+        }
+        let info: Retained<NSPrintInfo> = NSPrintInfo::sharedPrintInfo().copy();
+        info.setOrientation(if w > h { NSPaperOrientation::Landscape } else { NSPaperOrientation::Portrait });
+        info.setPaperSize(NSSize::new(w, h));
+        info.setTopMargin(0.0);
+        info.setRightMargin(0.0);
+        info.setBottomMargin(0.0);
+        info.setLeftMargin(0.0);
+        // SAFETY: WKWebView's printOperationWithPrintInfo: (macOS 11, asked above) takes a print info and gives a print
+        // operation, retained.
+        let op: Retained<NSPrintOperation> = unsafe { msg_send![page, printOperationWithPrintInfo: &*info] };
+        op.setCanSpawnSeparateThread(true);
+        // SAFETY: the window is alive; no delegate, selector or context, as wry's own print gives none.
+        unsafe { op.runOperationModalForWindow_delegate_didRunSelector_contextInfo(window, None, None, std::ptr::null_mut()) };
+    }
 }
 
 /// The links on a page: where each lies, in points from the page's top

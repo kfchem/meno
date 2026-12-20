@@ -1,0 +1,141 @@
+import { describe, expect, it } from "vitest";
+import { connectStoreToDocument, createEditorStore } from "../store";
+import { createWorkspaceDocument } from "../document";
+import { drawingSvg } from "../fileActions";
+import { pointOfStyle } from "../restyle";
+import { styleOf } from "../../../../lib/chem/style";
+import type { EditorState, PdfItem, PictureItem } from "../store/types";
+import { frameOfPaper } from "./printFrames";
+import { frameContents, inPlace, pagesShown, paperSvg, printPage, PAPER_DPI, type PageDeps } from "./printPage";
+
+function editor() {
+  const doc = createWorkspaceDocument();
+  const store = createEditorStore(doc);
+  connectStoreToDocument(store, doc);
+  return { doc, store, state: () => store.getState() };
+}
+
+/** The print document's root: its size in points and its view, in the page's units, y down. */
+function rootOf(svg: string) {
+  const head = /<svg\b[^>]*>/.exec(svg)![0];
+  const num = (name: string) => Number(new RegExp(` ${name}="([-\\d.e]+)(pt)?"`).exec(head)![1]);
+  const view = / viewBox="([^"]+)"/.exec(head)![1].split(" ").map(Number);
+  return { width: num("width"), height: num("height"), view };
+}
+
+/** Each path's x coordinates in an SVG: the figures after M and L. */
+const pathXs = (svg: string) => [...svg.matchAll(/[ML]\s*(-?[\d.e-]+)\s/g)].map((m) => Number(m[1]));
+
+const picture = (id: number, x: number, y: number, w: number, h: number): PictureItem => ({ id, name: `p${id}`, sha256: `${id}`.padStart(64, "0"), media: "image/png", px: [10, 10], x, y, w, h });
+
+describe("what a print frame prints", () => {
+  it("is everything any part of which lies in it - a structure across its edge whole - and nothing that lies outside it, nor any frame", () => {
+    const { state } = editor();
+    const style = styleOf(state().docStyle);
+    const point = pointOfStyle(state().docStyle);
+    const f = frameOfPaper({ size: "a4" }, { x: 0, y: 0 }, point);
+    // (a bond whose one end lies outside the frame, one far off, a shape in it and one far off)
+    state().addBondedPair({ x: f.w / 2 - 0.5, y: 0 }, { x: f.w / 2 + 1, y: 0 });
+    state().addBondedPair({ x: 10 * f.w, y: 0 }, { x: 10 * f.w + 1.8, y: 0 });
+    const inside = state().addShape({ kind: "rect", x0: -2, y0: -2, x1: 2, y1: 2 })!;
+    state().addShape({ kind: "rect", x0: 10 * f.w, y0: -2, x1: 10 * f.w + 4, y1: 2 });
+    state().addSlide({ x: 0, y: 0, w: 8, h: 4.5 });
+    const st: EditorState = { ...state(), pictures: [picture(1, -f.w / 2, 0, 4, 4), picture(2, 10 * f.w, 0, 4, 4)] };
+    const got = frameContents(st, f, style);
+    expect(got.part!.atoms).toHaveLength(2);
+    expect(got.part!.bonds).toHaveLength(1);
+    expect(got.part!.shapes!.map((s) => s.id)).toEqual([inside]);
+    expect(got.part!.slides).toBeUndefined();
+    // (a picture half in it is printed, cut at the edge; one far off is not)
+    expect(got.pictures.map((p) => p.id)).toEqual([1]);
+    expect(got.pdfs).toEqual([]);
+  });
+
+  it("of an empty frame is nothing at all", () => {
+    const { state } = editor();
+    const f = frameOfPaper({ size: "a4" }, { x: 0, y: 0 }, pointOfStyle(state().docStyle));
+    state().addBondedPair({ x: 10 * f.w, y: 0 }, { x: 10 * f.w + 1.8, y: 0 });
+    expect(frameContents(state(), f, styleOf(state().docStyle))).toEqual({ part: null, pictures: [], pdfs: [] });
+  });
+});
+
+describe("a print frame's print document", () => {
+  it("is one page the paper's size in points, its view the frame's", () => {
+    const point = pointOfStyle(undefined);
+    const f = frameOfPaper({ size: "a4" }, { x: 10, y: 20 }, point);
+    const root = rootOf(paperSvg(f, [], null));
+    expect(root.width).toBeCloseTo(595.28, 2);
+    expect(root.height).toBeCloseTo(841.89, 2);
+    expect(root.view[0]).toBeCloseTo(10 - f.w / 2, 6);
+    expect(root.view[1]).toBeCloseTo(-(20 + f.h / 2), 6);
+    expect(root.view[2]).toBeCloseTo(f.w, 6);
+    expect(root.view[3]).toBeCloseTo(f.h, 6);
+    const turned = rootOf(paperSvg(frameOfPaper({ size: "letter", landscape: true }, { x: 0, y: 0 }, point), [], null));
+    expect([turned.width, turned.height]).toEqual([792, 612]);
+  });
+
+  it("never holds the frame's edge or its name: an empty frame is an empty page", () => {
+    const f = frameOfPaper({ size: "a4" }, { x: 0, y: 0 }, pointOfStyle(undefined));
+    const svg = paperSvg(f, [], null);
+    expect(svg.replace(/<svg\b[^>]*>/, "")).toBe("</svg>");
+    expect(svg).not.toMatch(/A4|rect|path|line|text/);
+  });
+
+  it("holds what is 100 pt wide on the page 100 pt wide on paper: a picture, and a line of the drawing", () => {
+    const { state } = editor();
+    const style = styleOf(state().docStyle);
+    const point = pointOfStyle(state().docStyle);
+    const f = frameOfPaper({ size: "a4" }, { x: 0, y: 0 }, point);
+    const ptPerUnit = (svg: string) => {
+      const r = rootOf(svg);
+      return r.width / r.view[2];
+    };
+    // (a picture 100 pt wide where it lies)
+    const withPicture = paperSvg(f, [{ href: "blob:p", x: 0, y: 0, w: 100 * point, h: 50 * point }], null);
+    const width = Number(/<image [^>]*width="([\d.]+)"/.exec(withPicture)![1]);
+    expect(width * ptPerUnit(withPicture)).toBeCloseTo(100, 6);
+    // (a line drawn 100 pt long, across)
+    state().addShape({ kind: "line", x0: -50 * point, y0: 0, x1: 50 * point, y1: 0 });
+    const got = frameContents(state(), f, style);
+    const svg = paperSvg(f, [], drawingSvg(got.part!, state(), style));
+    const xs = pathXs(inPlace(drawingSvg(got.part!, state(), style)).replace(/<svg\b[^>]*>/, ""));
+    expect((Math.max(...xs) - Math.min(...xs)) * ptPerUnit(svg)).toBeCloseTo(100, 6);
+  });
+
+  it("puts the drawing where it lies, a unit of the page a unit in it", () => {
+    const placed = inPlace(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="-3 -4 10 5" width="200" height="100" fill="none"><path d="M0 0"/></svg>`);
+    expect(placed).toBe(`<svg x="-3" y="-4" width="10" height="5" overflow="visible" xmlns="http://www.w3.org/2000/svg" viewBox="-3 -4 10 5" fill="none"><path d="M0 0"/></svg>`);
+    expect(inPlace("<svg>no view</svg>")).toBe("");
+  });
+
+  it("shows of a PDF the pages that meet the frame: its top page stacked, or of its pages spread those in it", () => {
+    const point = pointOfStyle(undefined);
+    const f = frameOfPaper({ size: "a4" }, { x: 0, y: 0 }, point);
+    const pdf: PdfItem = { id: 1, name: "a.pdf", sha256: "a".repeat(64), pages: [[595, 842], [595, 842], [595, 842]], x: 0, y: 0, page: 1, point };
+    expect(pagesShown(pdf, f).map((p) => p.page)).toEqual([1]);
+    // (spread from where the top page lay: the first in the frame, the next to its right reaching into it, the third past it)
+    const spread = { ...pdf, page: 0, spread: true, x: 0, y: 0 };
+    expect(pagesShown(spread, { ...f, w: f.w * 1.2 }).map((p) => p.page)).toEqual([0, 1]);
+  });
+
+  it("is made from what lies in the frame: PDFs' pages as their authors allow - one that may not be printed left out and said - pictures, then the drawing at 300 dpi", async () => {
+    const point = pointOfStyle(undefined);
+    const f = frameOfPaper({ size: "a4" }, { x: 0, y: 0 }, point);
+    const asked: string[] = [];
+    const deps: PageDeps = {
+      drawing: async (_part, dpi) => (asked.push(`drawing ${dpi}`), `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1" width="1" height="1"><path d="M0 0"/></svg>`),
+      allowed: async (sha) => (sha.startsWith("n") ? "no" : sha.startsWith("l") ? "low" : "full"),
+      pdfPage: async (sha, page, _size, printing) => (asked.push(`${sha[0]} ${page} ${printing}`), new Uint8Array([1])),
+      picture: async (p) => (asked.push(`picture ${p.id}`), { bytes: new Uint8Array([2]), media: p.media }),
+      hold: (_b, media) => `blob:${media}`,
+    };
+    const pdf = (name: string, sha: string): PdfItem => ({ id: 1, name, sha256: sha.repeat(64), pages: [[595, 842]], x: 0, y: 0, page: 0, point });
+    const page = await printPage({ part: { atoms: [], bonds: [] }, pictures: [picture(3, 0, 0, 4, 4)], pdfs: [pdf("Not this.pdf", "n"), pdf("Low.pdf", "l")] }, f, deps);
+    expect(page.refused).toEqual(["Not this.pdf"]);
+    expect(asked).toEqual(["l 0 low", "picture 3", `drawing ${PAPER_DPI}`]);
+    expect(PAPER_DPI).toBe(300);
+    // (under the drawing, from the back: the PDF's page, then the picture)
+    expect([...page.svg.matchAll(/<image href="([^"]+)"/g)].map((m) => m[1])).toEqual(["blob:image/png", "blob:image/png"]);
+    expect(page.svg.indexOf("<image")).toBeLessThan(page.svg.indexOf("<path"));
+  });
+});

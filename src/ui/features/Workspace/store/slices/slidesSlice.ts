@@ -9,6 +9,7 @@ import { sheetMiddle } from "../../utils/textSheets";
 import { pdfBounds, pointOf } from "../../../../../lib/pdf/layout";
 import { flowIn } from "../../workflow/parts";
 import { boxOf } from "../../presenting/slides";
+import { talkOf } from "../../presenting/printFrames";
 import { strokesBounds } from "../../../../../lib/chem/ink";
 import { hiddenInStacks } from "../../utils/stacks";
 import { middleOf } from "../../../../../lib/chem/shapes";
@@ -35,11 +36,11 @@ export function createSlidesSlice(doc: DocumentStore<WorkspaceDocument>, set: Se
       }),
     addSlide: (slide: Omit<Slide, "id">) => {
       const id = doc.getState().nextSlideId ?? 1;
-      return doc.edit("add slide", (d) => ops.addSlide(d, slide)) ? id : null;
+      return doc.edit(slide.paper ? "add print frame" : "add slide", (d) => ops.addSlide(d, slide)) ? id : null;
     },
-    updateSlide: (id: number, patch: Partial<Pick<Slide, "x" | "y" | "w" | "h">> & { around?: boolean }, gesture?: string) =>
+    updateSlide: (id: number, patch: Partial<Pick<Slide, "x" | "y" | "w" | "h" | "paper">> & { around?: boolean }, gesture?: string) =>
       doc.edit(
-        patch.around !== undefined ? "show the page about a slide" : patch.w !== undefined || patch.h !== undefined ? "resize slide" : "move slide",
+        patch.paper !== undefined ? "paper of print frame" : patch.around !== undefined ? "show the page about a slide" : patch.w !== undefined || patch.h !== undefined ? "resize slide" : "move slide",
         (d) => ops.updateSlide(d, id, patch),
         gesture ? gestureStep(`slide:${id}:${gesture}`) : {},
       ),
@@ -88,13 +89,14 @@ export function createSlidesSlice(doc: DocumentStore<WorkspaceDocument>, set: Se
     },
     orderSlide: (id: number, to: number) => doc.edit("reorder slides", (d) => ops.orderSlide(d, id, to)),
     removeSlide: (id: number) => {
-      if (doc.edit("delete slide", (d) => ops.removeSlides(d, [id])))
+      if (doc.edit(get().slides.find((x) => x.id === id)?.paper ? "delete print frame" : "delete slide", (d) => ops.removeSlides(d, [id])))
         set((prev: EditorState) => ({ ...prev, hoveredSlide: prev.hoveredSlide === id ? null : prev.hoveredSlide }));
     },
     // (a talk: begun at a slide, gone on to another, ended - the view's, never a step to undo)
     present: (from: number) => {
       const st = get();
-      const n = st.slides.length;
+      // (the talk's slides: print frames are not in it)
+      const n = talkOf(st.slides).length;
       if (!n || st.presenting) return;
       // (nothing under way or selected on the page as it begins: what the talk shows is the page alone)
       st.letGo();
@@ -105,7 +107,7 @@ export function createSlidesSlice(doc: DocumentStore<WorkspaceDocument>, set: Se
     },
     presentAt: (at: number) =>
       set((prev: EditorState) => {
-        if (!prev.presenting || at < 0 || at >= prev.slides.length || at === prev.presenting.at) return prev;
+        if (!prev.presenting || at < 0 || at >= talkOf(prev.slides).length || at === prev.presenting.at) return prev;
         // (a pen's writing over the slide goes as the slide does)
         return { ...prev, presenting: { at }, talkInk: [] };
       }),

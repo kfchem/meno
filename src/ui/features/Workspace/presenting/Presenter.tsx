@@ -29,6 +29,7 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { useEditorStore } from "../store";
 import type { EditorState, Turn3D } from "../store/types";
 import { boxOf, presentAct, slideFit, talkEnd, viewOf, zoomOf } from "./slides";
+import { talkOf } from "./printFrames";
 import { columnAgain, openColumnAgain, type ColumnWas } from "./columnAgain";
 import { easeInOut, flightMs, zoomPath, type ZoomPath } from "./zoomPath";
 import { bandsAbout, frameOnScreen, rectBetween, stageOf } from "./stage";
@@ -108,7 +109,7 @@ export default function Presenter() {
     const showCount = (r: Run) => {
       const s = st();
       if (!stage.count || !s.presenting) return;
-      stage.count.textContent = `${s.presenting.at + 1} / ${s.slides.length}`;
+      stage.count.textContent = `${s.presenting.at + 1} / ${talkOf(s.slides).length}`;
       stage.count.style.opacity = "1";
       if (r.countTimer != null) window.clearTimeout(r.countTimer);
       r.countTimer = window.setTimeout(() => {
@@ -126,7 +127,7 @@ export default function Presenter() {
 
     // the view sent to a slide, from wherever it is, along the easy way; and its films played from their start
     const goTo = (r: Run, at: number, from: number | null = null) => {
-      const s = st().slides[at];
+      const s = talkOf(st().slides)[at];
       if (!s) return;
       const w = sizeNow.current.width;
       const h = sizeNow.current.height;
@@ -284,7 +285,7 @@ export default function Presenter() {
         }
         const s = st();
         if (r.screen) return;
-        if (s.presenting && s.presenting.at < s.slides.length - 1) s.presentAt(s.presenting.at + 1);
+        if (s.presenting && s.presenting.at < talkOf(s.slides).length - 1) s.presentAt(s.presenting.at + 1);
       };
       const onDouble = (e: MouseEvent) => {
         const on = moleculeAt(e);
@@ -360,7 +361,7 @@ export default function Presenter() {
           if (stage.screen) stage.screen.style.opacity = "0";
           if (!("enter" in act) || !typed) return;
         }
-        const n = s.slides.length;
+        const n = talkOf(s.slides).length;
         const at = s.presenting.at;
         const to =
           "enter" in act
@@ -439,7 +440,7 @@ export default function Presenter() {
         r.top = top;
         // (the slide on its way there laid below the notch from where the view now is; at rest, it eases there)
         if (r.flight) {
-          const s = st().slides[st().presenting?.at ?? -1];
+          const s = talkOf(st().slides)[st().presenting?.at ?? -1];
           const w = sizeNow.current.width;
           const h = sizeNow.current.height;
           if (s) r.flight = { ...r.flight, path: zoomPath(viewOf(viewNow(), w), viewOf(slideFit(s, w, h, top), w)), start: performance.now() };
@@ -483,7 +484,7 @@ export default function Presenter() {
       const s = st();
       const again = columnAgain(s, r.texts);
       const cover = again ? r.texts.cover : 0;
-      const slide = last != null ? s.slides[last] : undefined;
+      const slide = last != null ? talkOf(s.slides)[last] : undefined;
       setViewGoal(cam, slide ? talkEnd(slide, r.canvas.w, r.canvas.h, cover) : { ...r.before, x: r.before.x - cover / 2 / r.before.zoom });
       const from = new Map<number, THREE.Quaternion>();
       for (const m of s.molecules3d) {
@@ -535,7 +536,7 @@ export default function Presenter() {
     const r = run.current;
     if (!r) return;
     const st = store.getState();
-    const s = st.presenting ? st.slides[st.presenting.at] : undefined;
+    const s = st.presenting ? talkOf(st.slides)[st.presenting.at] : undefined;
     const w = size.width;
     const h = size.height;
     let moving = false;
@@ -572,7 +573,7 @@ export default function Presenter() {
     // way from one to the next, the frame black about all along (the maintainer, 2026-10-19: it went white as the view
     // went, and black again as it came), unless both show the page about them; gone while the view is moved freely
     const stage = stageOf(store);
-    const left = flightFrom != null ? st.slides[flightFrom] : undefined;
+    const left = flightFrom != null ? talkOf(st.slides)[flightFrom] : undefined;
     const veilTo = s && !r.free && (flightT != null ? !(s.around && (left?.around ?? true)) : !s.around) ? 1 : 0;
     r.veil = Math.abs(r.veil - veilTo) < 0.002 ? veilTo : follow(r.veil, veilTo, Math.min(dt, 1 / 20), VEIL_TAU);
     if (r.veil !== veilTo) moving = true;

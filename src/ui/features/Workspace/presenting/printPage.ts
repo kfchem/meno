@@ -1,0 +1,203 @@
+/**
+ * What a print frame prints (docs/PRESENTING.md, *Print frames*): one page,
+ * the paper's size, holding what lies in the frame at its true size - 1 pt on
+ * the page 1 pt on paper - and nothing of the frame itself, its edge or its
+ * name. The drawing and its words are drawn as an Export to SVG draws them,
+ * lines as lines and words as words; molecules in 3D as the canvas draws
+ * them, in pixels at the printer's resolution; pictures and the pages of
+ * PDFs as they lie, under the drawing - a PDF only as its author allows
+ * printing it (lib/pdf/print). Whatever lies partly in the frame is printed
+ * whole, the paper's edge cutting it where the frame's does.
+ */
+import type { DrawingStyle } from "../../../../lib/chem/style";
+import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
+import { shownSheet, spreadOrder, type Sheet } from "../../../../lib/pdf/layout";
+import type { Printing } from "../../../../lib/pdf/print";
+import type { Drawn, EditorState, PdfItem, PictureItem, Slide } from "../store/types";
+import { partTaken } from "../utils/partTaken";
+import { selectedBox, type Box } from "../utils/extent";
+import { bondsAmong } from "../utils/selection";
+import { hiddenInStacks } from "../utils/stacks";
+import { paperPt } from "./printFrames";
+
+/** How far past a print frame's edge an atom may lie and still be printed - its bonds, its label reaching in - in the page's units: two bonds. */
+const REACH = 2 * NOMINAL_BOND_LENGTH;
+
+/** A frame's box on the page. */
+const boxOfFrame = (f: Pick<Slide, "x" | "y" | "w" | "h">): Box => ({ x0: f.x - f.w / 2, x1: f.x + f.w / 2, y0: f.y - f.h / 2, y1: f.y + f.h / 2 });
+
+/** Whether two boxes share more than an edge. */
+const meet = (a: Box, b: Box) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
+
+/** What lies in a print frame: the drawing's part - copied as a copy takes it, its molecules in 3D as they are shown - and the pictures and PDFs, from the back. */
+export type FrameContents = { part: Drawn | null; pictures: PictureItem[]; pdfs: PdfItem[] };
+
+/**
+ * Everything on the page any part of which lies in the frame `f`: the atoms
+ * within reach of it with the bonds among them; the arrows, "+" signs,
+ * words, shapes, writing by hand and catalytic cycles whose boxes meet it;
+ * the molecules in 3D, as each is shown now - of a stack, the one it shows -
+ * whose boxes meet it; and the pictures and PDFs that do. Taken as a copy
+ * would take them were they selected (utils/partTaken), and nothing else:
+ * no slide, print frame, text, workflow or conversation.
+ */
+export function frameContents(st: EditorState, f: Pick<Slide, "x" | "y" | "w" | "h">, style: DrawingStyle): FrameContents {
+  const box = boxOfFrame(f);
+  const none = new Set<number>();
+  // (the page with nothing selected, under nothing: what each box is measured from)
+  const bare: EditorState = {
+    ...st,
+    sel: { atoms: none, bonds: none },
+    sel3d: none,
+    selCaptions: none,
+    selArrows: none,
+    selPluses: none,
+    selPictures: none,
+    selPdfs: none,
+    selPdfPage: null,
+    selTexts: none,
+    selSlides: none,
+    selShapes: none,
+    selInks: none,
+    selCycles: none,
+    selPushes: none,
+    selFlow: { sets: none, steps: none, wires: none },
+    hovered: { atomId: null, bondId: null },
+    hovered3d: null,
+  };
+  const meets = (one: Partial<EditorState>) => {
+    const b = selectedBox({ ...bare, ...one }, style);
+    return !!b && meet(b, box);
+  };
+  const near = (p: { x: number; y: number }) => p.x > box.x0 - REACH && p.x < box.x1 + REACH && p.y > box.y0 - REACH && p.y < box.y1 + REACH;
+  const atoms = new Set(st.model.atoms.filter(near).map((a) => a.id));
+  const ids = <T extends { id: number }>(xs: readonly T[], key: keyof EditorState) => new Set(xs.filter((x) => meets({ [key]: new Set([x.id]) })).map((x) => x.id));
+  const hidden = hiddenInStacks(st.molecules3d, st.stacksShown);
+  const picked: EditorState = {
+    ...bare,
+    sel: { atoms, bonds: bondsAmong(st.model, atoms) },
+    sel3d: ids(st.molecules3d.filter((m) => !hidden.has(m.id)), "sel3d"),
+    selCaptions: ids(st.captions, "selCaptions"),
+    selArrows: ids(st.arrows, "selArrows"),
+    selPluses: ids(st.pluses, "selPluses"),
+    selShapes: ids(st.shapes, "selShapes"),
+    selInks: ids(st.inks, "selInks"),
+    selCycles: ids(st.cycles ?? [], "selCycles"),
+  };
+  const taken = partTaken(picked)?.part ?? null;
+  // (the pictures and PDFs drawn apart from the drawing, under it: not in its part)
+  const part = taken ? { ...taken, pictures: undefined, pdfs: undefined } : null;
+  return {
+    part: part && (part.atoms.length || part.arrows?.length || part.pluses?.length || part.captions?.length || part.molecules3d?.length || part.shapes?.length || part.inks?.length || part.cycles?.length) ? part : null,
+    pictures: st.pictures.filter((p) => meets({ selPictures: new Set([p.id]) })),
+    pdfs: st.pdfs.filter((p) => meets({ selPdfs: new Set([p.id]) })),
+  };
+}
+
+/** An image laid on the page: what it is drawn from, its middle, width and height in the page's units, and its turn, anticlockwise, in radians. */
+export type Laid = { href: string; x: number; y: number; w: number; h: number; turn?: number };
+
+/** A number as the page's SVG writes it. */
+const num = (v: number) => String(Math.round(v * 1e6) / 1e6);
+
+/** Text made safe in an attribute. */
+const attr = (s: string) => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+
+/** An image laid on the page as SVG: y down, as the drawing's SVG has it (lib/chem/layout2d `createSVG`), turned about its middle. */
+function laidSvg(l: Laid): string {
+  const turn = l.turn ? ` transform="rotate(${num((-l.turn * 180) / Math.PI)} ${num(l.x)} ${num(-l.y)})"` : "";
+  return `<image href="${attr(l.href)}" x="${num(l.x - l.w / 2)}" y="${num(-l.y - l.h / 2)}" width="${num(l.w)}" height="${num(l.h)}" preserveAspectRatio="none"${turn}/>`;
+}
+
+/**
+ * The drawing's SVG put where it lies on the page: its root's size made its
+ * own view, so that a unit of the page is a unit in it - as large as it lies,
+ * not as large as a file of it would be.
+ */
+export function inPlace(svg: string): string {
+  const head = /<svg\b[^>]*>/.exec(svg)?.[0];
+  const view = head && / viewBox="([^"]+)"/.exec(head)?.[1].trim().split(/\s+/).map(Number);
+  if (!head || !view || view.length !== 4 || !view.every(Number.isFinite)) return "";
+  const [x, y, w, h] = view;
+  const placed = head
+    .replace(/ width="[^"]*"/, "")
+    .replace(/ height="[^"]*"/, "")
+    .replace(/^<svg\b/, `<svg x="${num(x)}" y="${num(y)}" width="${num(w)}" height="${num(h)}" overflow="visible"`);
+  return svg.slice(svg.indexOf(head)).replace(head, placed);
+}
+
+/**
+ * The print document's one page: an SVG the paper's size, in points, its view
+ * the frame's - so that what is `point` units of the page is 1 pt on it -
+ * holding the images laid under the drawing (`under`, from the back) and the
+ * drawing over them (`drawing`, its SVG as `inPlace` puts it). The frame's
+ * edge and name are no part of it: an empty frame is an empty page.
+ */
+export function paperSvg(f: Pick<Slide, "x" | "y" | "w" | "h" | "paper">, under: readonly Laid[], drawing: string | null): string {
+  const [w, h] = f.paper ? paperPt(f.paper) : [f.w, f.h];
+  const b = boxOfFrame(f);
+  return (
+    `<svg xmlns="http://www.w3.org/2000/svg" class="meno-paper" width="${num(w)}pt" height="${num(h)}pt" viewBox="${num(b.x0)} ${num(-b.y1)} ${num(f.w)} ${num(f.h)}" preserveAspectRatio="xMidYMid meet" overflow="hidden">` +
+    under.map(laidSvg).join("") +
+    (drawing ? inPlace(drawing) : "") +
+    `</svg>`
+  );
+}
+
+/** A PDF's pages that show where a print frame lies, from the back: the top page of a stack, an icon's page, or the pages spread that meet it. */
+export function pagesShown(p: PdfItem, f: Pick<Slide, "x" | "y" | "w" | "h">): { page: number; sheet: Sheet }[] {
+  const box = boxOfFrame(f);
+  const order = p.spread && !p.icon ? spreadOrder(p) : [p.page];
+  return order.flatMap((page) => {
+    const sheet = shownSheet(p, page);
+    return sheet && meet({ x0: sheet.x - sheet.w / 2, x1: sheet.x + sheet.w / 2, y0: sheet.y - sheet.h / 2, y1: sheet.y + sheet.h / 2 }, box) ? [{ page, sheet }] : [];
+  });
+}
+
+/** What making the print document needs of the window - each a part that a test can put in its place. */
+export type PageDeps = {
+  /** The drawing's SVG, its molecules in 3D drawn at `dpi`, its words carrying the letters of their typefaces. */
+  drawing: (part: Drawn, dpi: number) => Promise<string>;
+  /** What a PDF's author allows of printing it. */
+  allowed: (sha256: string) => Promise<Printing>;
+  /** A page of a PDF drawn at `dpi`: its PNG. */
+  pdfPage: (sha256: string, page: number, size: readonly [number, number], printing: "full" | "low") => Promise<Uint8Array>;
+  /** A picture as it shows now - an image's bytes, a film's frame on the page - or none, where it cannot be had. */
+  picture: (p: PictureItem) => Promise<{ bytes: Uint8Array; media: string } | null>;
+  /** Bytes held by an address for the print document, let go of once it is printed. */
+  hold: (bytes: Uint8Array, media: string) => string;
+};
+
+/** The print document of a frame, and what was left out of it: the PDFs whose authors do not allow printing, by name. */
+export type PrintPage = { svg: string; refused: string[] };
+
+/** The resolution molecules in 3D are drawn at for the printer, in dots an inch (lib/pdf/print `PRINT_DPI`). */
+export const PAPER_DPI = 300;
+
+/**
+ * The print document of the frame `f` (`paperSvg`) from what lies in it
+ * (`frameContents`): the pages of PDFs drawn as their authors allow - one
+ * that may not be printed left out, and said - the pictures as they show,
+ * and the drawing over them.
+ */
+export async function printPage(contents: FrameContents, f: Pick<Slide, "x" | "y" | "w" | "h" | "paper">, deps: PageDeps): Promise<PrintPage> {
+  const under: Laid[] = [];
+  const refused: string[] = [];
+  for (const p of contents.pdfs) {
+    const allowed = await deps.allowed(p.sha256);
+    if (allowed === "no") {
+      refused.push(p.name);
+      continue;
+    }
+    for (const { page, sheet } of pagesShown(p, f)) {
+      const png = await deps.pdfPage(p.sha256, page, p.pages[page], allowed);
+      under.push({ href: deps.hold(png, "image/png"), x: sheet.x, y: sheet.y, w: sheet.w, h: sheet.h });
+    }
+  }
+  for (const p of contents.pictures) {
+    const had = await deps.picture(p);
+    if (had) under.push({ href: deps.hold(had.bytes, had.media), x: p.x, y: p.y, w: p.w, h: p.h, turn: p.turn });
+  }
+  const drawing = contents.part ? await deps.drawing(contents.part, PAPER_DPI) : null;
+  return { svg: paperSvg(f, under, drawing), refused };
+}

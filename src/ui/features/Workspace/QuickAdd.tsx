@@ -32,7 +32,7 @@ import { useReaders } from "../../../lib/calc/workers";
 import { pluginsFilling } from "../../../lib/calc/catalog";
 
 /** What Quick Add puts down where it was opened. */
-export type QuickAddChoice = "bond" | "text" | "arrow" | "plus" | "push" | "link" | "cycle" | "slide" | "pen" | "conversation" | "chair" | "haworth" | "newman";
+export type QuickAddChoice = "bond" | "text" | "arrow" | "plus" | "push" | "link" | "cycle" | "slide" | "print" | "pen" | "conversation" | "chair" | "haworth" | "newman";
 
 /** Each icon's size, in px; and the gap between two in a row (gap-0.5). */
 const SIZE = 36;
@@ -181,6 +181,17 @@ const SCHEME: typeof ROW = [
       <>
         <rect x="3.5" y="5.5" width="14" height="10" rx="1" />
         <circle cx="3.5" cy="5.5" r="2.4" fill="currentColor" />
+      </>
+    ),
+  },
+  {
+    id: "print",
+    name: "Print frame",
+    // (a sheet of paper standing, its corner turned, as a print frame is first put down: docs/PRESENTING.md, *Print frames*)
+    icon: (
+      <>
+        <path d="M5.5 2.5 H12 L15.5 6 V17.5 H5.5 Z" />
+        <path d="M12 2.5 V6 H15.5" />
       </>
     ),
   },
