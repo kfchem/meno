@@ -18,7 +18,8 @@ import type { Atom, Bond, Model } from "../store/types";
 import { ringsOf } from "../utils/rings";
 import { chairDrawing, chairOf, depthRings, placeHeld, ringAlone, type Moves } from "./chair";
 import { flipBeside, FLIP_CHANGED, type Flip } from "./flip";
-import { chairAsked, chairFromFlat, graphOf, withChair, type FromFlat } from "./fromFlat";
+import { chairAsked, chairFromFlat, flatRingOf, graphOf, withChair, type FromFlat } from "./fromFlat";
+import { withFlatKept } from "./flatAgain";
 import { newmansIn } from "./newman";
 import { isProjection, projectedAtoms } from "./projection";
 
@@ -122,12 +123,16 @@ export function chairsOn(model: Model, rings: readonly (readonly number[])[]): F
     for (const ring of inOrder(partOf(model, s.ids), s.rings)) {
       const ids = fragmentOf(m, ring[0]);
       const part = partOf(m, ids);
-      const made = isProjection(m, ids) ? chairFromFlat(part, ring[0], projectedAtoms(part)) : chairFromFlat(part, ring[0]);
-      if (!made) continue;
-      if ("refused" in made) {
-        why ??= made.refused;
+      const held = isProjection(m, ids) ? projectedAtoms(part) : new Set(part.atoms.filter((a) => a.z != null).map((a) => a.id));
+      const drawn = chairFromFlat(part, ring[0], held);
+      if (!drawn) continue;
+      if ("refused" in drawn) {
+        why ??= drawn.refused;
         continue;
       }
+      // (the flat drawing it replaces kept on what it changes, for *Draw flat* to give back: ./flatAgain)
+      const round = flatRingOf(part, ring[0]);
+      const made = round ? withFlatKept(part, round, drawn, held) : drawn;
       m = withChair(m, made);
       for (const a of made.atoms) atoms.set(a.id, a);
       for (const b of made.bonds) bonds.set(b.id, b);

@@ -980,6 +980,15 @@ export const createModelSlice = (
     return null;
   },
 
+  giveFlatBack: (made: { atoms: Atom[]; bonds: Bond[] }) => {
+    // (as a chair is drawn: an arrow with an end on what moved laid again for the drawing given back, one step)
+    doc.edit("draw flat", (d) => {
+      const model = withChair(d.model, made);
+      const relations = ops.laidAgainWhereMoved(d.relations, d.model, model);
+      return { ...d, model, ...(relations ? { relations } : {}) };
+    });
+  },
+
   putHaworth: (at: { x: number; y: number }) => {
     // (the ring just put down, unchanged, and Quick Add opened on it - as the chair's, within two of its bonds of its middle: the other size in
     //  its place - a ring of five for one of six, and back - as one step. Opened anywhere else, another ring is put down there)

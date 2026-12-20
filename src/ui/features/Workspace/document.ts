@@ -37,6 +37,7 @@ import { etaHeld } from "./chem/eta";
 import { wedgesHeld } from "./chem/drawing";
 import { behindRemapped, crossingsHeld, movingNow, orderedCrossing } from "./chem/crossings";
 import { labelSidesKept } from "./utils/labelSide";
+import { flatKeptLetGo } from "./utils/flatMemory";
 import { editorLayoutOptions } from "./layoutOptions";
 import type { Arrow, ArrowAtomMap, ArrowFormPatch, Atom, Bond, Caption, CaptionBranch, CarriedList, Drawn, Look3D, MarkAt, Model, Molecule3D, PdfItem, PictureItem, PictureToAdd, Plus, Relation, RingFills, CaptionPatch, Ink, InkLook, Shape, ShapePatch, Slide, TextOf, Wire, WorkflowSet, WorkflowStep, WorkspaceText, LostText } from "./store/types";
 import { sha256Hex } from "../../../lib/binary/sha256";
@@ -845,6 +846,12 @@ export function relayout(doc: WorkspaceDocument, change: Relayout): WorkspaceDoc
     bonds.forEach((b, i) => {
       if (turned.has(b.id)) bonds[i] = { ...b, doubleMode: b.doubleMode === "left" ? "right" : "left" };
     });
+  }
+  // (a flat drawing kept for *Draw flat* to give back let go where this lays its chair flat: the drawing now is this one - utils/flatMemory)
+  const flatLetGo = flatKeptLetGo(doc.model.atoms, atoms, bonds);
+  if (flatLetGo) {
+    atoms.splice(0, atoms.length, ...flatLetGo.atoms);
+    bonds.splice(0, bonds.length, ...flatLetGo.bonds);
   }
   if (!changed) return doc;
   // (a square-planar centre laid out with no arrangement given: marked "which donors are next to each other is not given", while

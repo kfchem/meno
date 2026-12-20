@@ -50,6 +50,7 @@ import { anyLeftOut, leftOut, noting, readEach } from "./readNotes";
 import { tiedAmong } from "./tiedCaptions";
 import { mapNumbersWritten } from "./mapNumbersWritten";
 import { LABEL_SIDES, type LabelSide } from "../../../../lib/layout/names";
+import { flatKeptRead } from "./flatMemory";
 
 type Pt = { x: number; y: number };
 
@@ -548,8 +549,9 @@ export function readDrawn(data: unknown, pointPx = POINT): Drawn | null {
     ),
   ) as Record<string, string>;
   return {
-    atoms: atoms.map((a) => withNumber(withSide(withCentreKept(withMagnified(withStack(withRead(withColours(withMarks({ r: 0.9, ...a }, ["chargeAt", "stereoAt"])))))))) as Atom),
-    bonds: crossingsHeld({ atoms: [], bonds: bonds.map((b) => withBondKept(withBehindRead(withRead(withColours(withMarks(b, ["stereoAt"])))))) as Bond[] }).bonds,
+    // (a flat drawing kept for *Draw flat* to give back, where each part of it is whole: utils/flatMemory)
+    atoms: atoms.map((a) => flatKeptRead(withNumber(withSide(withCentreKept(withMagnified(withStack(withRead(withColours(withMarks({ r: 0.9, ...a }, ["chargeAt", "stereoAt"])))))))), "atom") as Atom),
+    bonds: crossingsHeld({ atoms: [], bonds: bonds.map((b) => flatKeptRead(withBondKept(withBehindRead(withRead(withColours(withMarks(b, ["stereoAt"]))))), "bond")) as Bond[] }).bonds,
     ...(relations.length ? { relations } : {}),
     ...(Object.keys(ringFills).length ? { ringFills } : {}),
     ...(arrows.length ? { arrows } : {}),
