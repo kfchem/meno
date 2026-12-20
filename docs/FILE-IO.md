@@ -1260,7 +1260,12 @@ work.meno (zip)
   (`pictures[].from`: the PDF's SHA-256, its page and the box on it;
   step 4b). Slides are listed in `slides`, in the order a talk shows
   them, each by its middle and its size, `around: true` where the page
-  about it is shown while it is (docs/PRESENTING.md). Shapes are listed in
+  about it is shown while it is (docs/PRESENTING.md). A print frame is
+  listed among them with its `paper` - its `size`, `a4` or `letter`, and
+  `landscape: true` where it lies on its side - its width and height its
+  paper's at the workspace's point (docs/PRESENTING.md, *Print frames*);
+  a paper that does not read leaves a slide, and a file from before print
+  frames has none. Shapes are listed in
   `shapes`, from the back, each with its kind (a rectangle, an ellipse or a
   line - an arrow is in `arrows`), its corners or ends and what of its
   look is not as a shape is made: a rectangle's corners' `radius` and its

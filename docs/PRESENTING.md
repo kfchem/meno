@@ -277,12 +277,71 @@ words, a width they break into lines at, and how their lines lie.
   goes as the slide does.
 - **Saved and undone, a stroke at a time; in pictures as vectors.**
 
+## Print frames
+
+A frame on the page the size of a sheet of paper, so that what lies in it
+can be printed - or saved as a PDF from the print dialog - at its true
+size: a figure for a paper, a page of a handout, a poster's panel.
+
+- **A print frame is a paper on the page**: A4 or Letter, standing
+  (portrait) or on its side (landscape). Its size is its paper's at its
+  true size - the page's units are points at the workspace's style, so
+  1 pt on the page is 1 pt on paper - and never anything else: it has no
+  handles, and nothing in it is made larger or smaller to fit.
+- **Made** like a slide: round what is selected (the selection's menu,
+  *Print frame around these*, beside *Slide around these*), centred on it,
+  on its side where what is selected is wider than tall and standing
+  where it is taller; or from Quick Add (*Scheme*, *Print frame*, beside
+  *Slide*), A4 standing, its middle where Quick Add was opened. A4 when
+  made. What is larger than the paper reaches past its edge: the frame
+  does not grow, and what is in it is not made smaller.
+- **Its paper's name** stands over its upper left corner in place of a
+  slide's number - *A4* or *Letter* - and its edge is a slide's. Both are
+  only the page's: neither is ever printed.
+- **It is in no talk.** It has no number, no line runs to or from it, a
+  talk never comes to it, and a slide's number is never dropped on it.
+- **It behaves as a slide does** on the page: selected, moved, copied,
+  cut, pasted, deleted and undone with the rest of a selection; moved by
+  the arrow keys; snapped as it is dragged; taken hold of by a long press;
+  taken by a box or a lasso by its middle; grown and shrunk with the page
+  as the view zooms. Its edge over a PDF is drawn as a slide's is.
+- **Its menu**: *Print…*, *Cut*, *Copy*, Delete; *Paper*, one row saying
+  the paper it has - *A4 portrait* - that eases open to the four (A4 and
+  Letter, portrait and landscape); *Select what is on it*. Another paper
+  keeps its middle.
+- **Print…** opens the system's print dialog over a document of one page,
+  the frame's paper, with no margins, the dialog opening on that paper; on
+  a Mac the dialog's *PDF* button saves it as a PDF, and on Windows a
+  PDF printer offered in the dialog does. What lies in the frame is printed as it
+  lies, the paper's edge cutting what reaches past the frame's:
+  - the drawing - structures, arrows, "+" signs, words, shapes, writing by
+    hand, catalytic cycles - as Export to SVG draws it: lines as lines and
+    words as text, carrying the letters of the typefaces Meno ships;
+  - molecules in 3D as the canvas draws them, in pixels, at 300 dots an
+    inch - never as vectors;
+  - pictures as they show (a film as the frame it shows); the pages of
+    PDFs as they lie, as their authors allow printing them - one that may
+    not be printed is left out of the print, and that is said.
+  Under the drawing: the PDFs' pages, then the pictures. Nothing else of
+  the page is printed: no slide or other print frame, text's sheet,
+  workflow or conversation.
+- **One frame is printed at a time.** Several print frames printed as one
+  document, a page each, come later.
+- **Saved** in the workspace's file among the slides, with its paper
+  (`slides[].paper` in `workspace.json`; docs/FILE-IO.md), and carried by
+  Meno's own record on the clipboard. A file from before print frames has
+  none, and opens as it did. As the drawing's style changes, its place
+  moves with the page and its paper stays: it is as many points as before
+  (docs/WORKSPACE.md, *Drawing style*).
+
 ## Later
 
 - **A presenter's view on a second screen**: the slide shown, the next one,
   the slide's notes and the time, the talk itself on the other screen.
 - **Slides written as a PDF**, a page each, to send round or hand in.
 - **Things in a slide shown one after another.**
+- **Several print frames printed together**, a page each; more papers
+  than A4 and Letter.
 
 ## As built
 
@@ -548,3 +607,32 @@ Shift+Enter, since Enter keeps the words, as it did before.
 
 Not yet, and where it comes: writing in the column itself (what is written
 on the page shows there); a slide's notes, with the presenter's view.
+
+### Print frames
+
+- `store/types.ts` `Slide.paper` (`Paper`: `size`, `a4` or `letter`, and
+  `landscape`): a print frame is a slide with a paper, so it is selected,
+  moved, copied, pasted, saved and undone by the slides' own paths.
+  `presenting/printFrames.ts`: the papers in points (A4 210 by 297 mm,
+  595.28 by 841.89 pt; Letter 612 by 792 pt), a frame of a paper at the
+  page's point, one round a box, and `talkOf` - the slides without the
+  print frames - which the talk, its numbers and lines, its order
+  (`document.ts` `orderSlide`, among the slides alone) and *Present* use.
+  `document.ts` `updateSlide` keeps a print frame's size its paper's: it
+  changes only with the paper.
+- `components/Slides2D.tsx`: a print frame's paper name in place of a
+  number, no handles, no line. `PartMenu.tsx` and `menuChoices.ts`
+  `paperChoice`: its menu, and *Print frame around these*; `QuickAdd.tsx`:
+  *Print frame* in *Scheme*.
+- `presenting/printPage.ts`: what lies in a frame (`frameContents`, taken
+  as a copy takes a selection: utils/partTaken) and the page made of it
+  (`paperSvg`: an SVG the paper's size in points, its view the frame's, the
+  drawing's SVG - fileActions `seenDrawingSvg`, molecules in 3D at 300 dpi
+  - put where it lies, the PDFs' pages and pictures under it).
+  `presenting/usePrintFrame.ts`: *Print…*. `lib/pdf/print.ts`
+  `showPageToPrinter`: the page put in the window's print document, its
+  images and typefaces made ready, the dialog asked for on the paper -
+  `src-tauri/src/pdf.rs` `pdf_print_window` with a `paper`, which on macOS
+  gives the window's print operation a copy of the app's print info on
+  that paper with no margins (the app's own left as it was); elsewhere the
+  page's CSS `@page` size names it.
