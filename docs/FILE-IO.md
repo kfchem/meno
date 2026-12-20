@@ -1502,6 +1502,17 @@ opens: it is converted to the form this build saves as it is read, once.
   an earlier form, which kept none, needs no converter for it: its page
   goes on from its largest id and one.
 
+  An atom and a bond also keep, where *Draw as chair* turned a flat ring
+  of their structure into a chair, what they were in the flat drawing
+  (`flatKept`, docs/EDITOR-2D.md, *Draw flat gives back the flat
+  drawing*), in a workspace and in a record alike; each part of it that
+  is not whole is let go as it is read (`utils/flatMemory`
+  `flatKeptRead`). It is a field a file may hold or not, and nothing else
+  changes, so the form stays and there is no converter: a file saved
+  before it holds none, and is read as it is - its chairs keep nothing,
+  as a chair put down by the tool keeps nothing, and *Draw flat* lays
+  them out as it lays out any such chair.
+
 ### A step's jobs
 
 Decided by the maintainer (docs/WORKFLOWS-FOUNDATION.md, *Keeping*): the

@@ -1555,7 +1555,8 @@ on a page), and the **Newman projection** (`newman`).
   1-cyclohexylethanol, its wedge on the bond to the ring or on one of its own - and stays as drawn, narrow at that centre, which reads as it did
   in the chair, after *Flip chair* and after *Draw flat*. A wavy bond between a ring atom and a centre off the ring is taken off with the
   ring's wedges, and that centre stays open, as it was drawn; *Flip chair*
-  gives the other chair, *Draw flat* or Undo the flat drawing again. Which of the two chairs is drawn is this tool's convention, not a rule of
+  gives the other chair, *Draw flat* or Undo the flat drawing again - the chemist's own, as drawn (*Draw flat gives back the flat drawing*,
+  below). Which of the two chairs is drawn is this tool's convention, not a rule of
   any text and no statement of the favoured conformer (1-methyl-1-phenylcyclohexane comes out phenyl equatorial; 5 of the 16
   D-aldohexopyranoses, alpha-D-ido and alpha-D-altro among them, come out 1C4, a CH2OH counting as one group like an OH): each group given a kind by the atom bound to the ring, ordered after published conformational energies (A-values) -
   no value of them is in Meno, only their order: 5, a carbon of four single bonds and no H (tert-butyl, CF3); 4, one with one H, an
@@ -1620,8 +1621,45 @@ on a page), and the **Newman projection** (`newman`).
   never brought closer by what clears another label); once that unit is drawn as a chair too, they are clear. Groups whose atoms come to lie over each
   other are left for the chemist - as is a ring joined at a ring atom where the first chair's bond leaves the second no clear place
   (4,4'-dimethylbicyclohexyl: the methyl of one 0.06 bond from a ring atom of the other).
+- **Draw flat gives back the flat drawing** a ring was drawn as a chair from (`projections/flatAgain`, `utils/flatMemory`). As *Draw as
+  chair* turns a flat ring into a chair, each atom it moves keeps where it was in the flat drawing - with its depth, whether it was a centre
+  in space and which way its label read there - each bond it changes its wedge, hash or wave and the end it was narrow at, and each atom
+  next to them that it does not move where it lies (`Atom.flatKept`, `Bond.flatKept`: one number for each drawing kept, none other in its
+  structure the same). *Draw flat* on that ring - right-clicked inside it, or among the rings atoms and bonds chosen hold (*On some rings*,
+  above) - gives the drawing back as one step, where the structure is the one the chair was drawn from. That is asked in one place
+  (`givenBack`): its identity - atoms, bonds, orders, charges, configuration (lib/chem/identity `identityKey`) - with its labels as written;
+  every atom and bond that kept the drawing still there; the ring still a chair, one of the chair's pictures, flipped or not, moved, scaled
+  evenly and turned in the plane (`chairFrame`); each atom next to it that must lie still lying as the chair lies, or all of them one shift
+  from there (a chair flipped beside a part held where it is) - among them each atom of another chair the step moved along whole, so that a
+  chair flipped since is never put back unflipped; and, read again, the drawing given back the compound the chair is, every configuration as
+  the chair shows it (`sameStereo`: a ring hanging from it drawn as a chair since would come back flat with no wedge). The chair moved or
+  turned whole since, the drawing comes back moved and turned the same way; through *Flip chair*, as often as it was flipped, it comes back
+  where it was. What is no part of the structure - a colour, a highlight - stays as it is now. In a structure of several rings each ring's
+  drawing is its own: rings asked together are given back the latest drawn as a chair first, each on the drawing the last left, as Undo
+  would, and a structure only where every ring of it asked is - one step; else its rings are laid out as before (*On some rings*). A ring
+  never drawn flat in Meno - put down by the tool, read from a file - keeps nothing and is laid out as before. Nothing is said: it is the
+  chemist's own action. The drawing kept rides on the atoms and bonds themselves, so a copy, a file (docs/FILE-IO.md, *Files saved by
+  earlier builds*) and Undo carry it as they carry the drawing: Undo of *Draw flat* gives back the chair with its drawing kept.
+  Clean-up gives its own best flat drawing, a drawing kept or not (the maintainer: "If Clean-up is applied, it should give the best flat
+  drawing, not the original one"): *Draw flat* on a structure chosen whole - Clean-up's - *Clean up with options* with *Chairs* *Flat*, and
+  *Draw flat* on rings where nothing is given back lay it out as before and never ask what is kept. Where such a layout lays a chair flat -
+  a ring atom of a drawing kept drawn with depth before it and with none after (document `relayout`) - that drawing is let go on every atom
+  and bond of its structure; Clean-up that keeps the chair as drawn keeps its drawing too. Known answers (`flatAgain.test.ts`):
+  trans-4-tert-butylcyclohexanol drawn by hand, turned 23 degrees, its OH on a wedge - all 11 atoms and both wedges kept - back exactly,
+  every place and wedge, after *Draw as chair*, after one and two *Flip chair*, after a save and an open, after Clean-up keeping the chair,
+  on a copy pasted elsewhere (shifted as the copy), through Undo and Redo; moved 4.5 and -3.25 and turned 37 degrees whole in between, back
+  moved and turned so (to 1e-9); a methyl taken off in between, laid out as Clean-up lays it and nothing kept after; a charge put on, or a
+  methyl taken off and drawn again, laid out as before; Clean-up's *Draw flat* on the chair the same as with nothing kept;
+  alpha-D-glucopyranose through chair, flip and flat; cellobiose drawn as two chairs in either order, the second flipped, both back as
+  drawn; a 4,4'-bicyclohexanol, either ring alone and both, and the earlier ring alone beside the later chair, laid out as before; three
+  cyclohexane rings in a row, the middle drawn as a chair last moving the first along, back with it after all of it is made half as large
+  again and turned 20 degrees, and laid out as before once that first chair is flipped, its flip kept. Known limits: a chair flipped where
+  it was drawn before another chair of its structure gives the whole drawing back as it was but moved as far as that flip moved the chair
+  (cellobiose: 3.4 of the page's units, measured); and *Draw flat* asked of rings of several structures at once, some given back and some
+  laid out, is two steps to undo.
 - **Clean-up keeps a chair as drawn**, its groups laid out onto it, as it keeps any ring in perspective (*Clean-up keeps a projection*,
-  below); *Draw flat* is `cleanUp` asked to lay it out flat, ring and all (`relayoutFrom`'s `flat`: no ring kept). **3D** from a chair takes its
+  below); *Draw flat* on the structure chosen whole is `cleanUp` asked to lay it out flat, ring and all (`relayoutFrom`'s `flat`: no ring
+  kept), a drawing kept or not (*Draw flat gives back the flat drawing*, above). **3D** from a chair takes its
   configuration through the wedges a flat reader is given (`forFlatReaders`) - a 2D block with every z zero, the places of the picture a start for
   nothing - and the drawn conformation is neither a start nor a limit of the conformer search; a notice says so when it is made. A ring atom's
   two groups are given a wedge and hashes only where the two read so (lib/layout/stereo `placeStereo`, by the reader's own rule): the chair's
