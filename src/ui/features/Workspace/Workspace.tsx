@@ -16,7 +16,7 @@ import type { MenuAnchor } from "./useMenuAt";
 import { menuHolds } from "./menuRoom";
 import { holdingCardOpen } from "./menuCards";
 import { documentOf, useEditor, useEditorStore, EditorProvider } from "./store";
-import { letDropSaidGo, useDropSaid } from "./utils/dropSaid";
+import { DROP_SAID_STAYS_MS, letDropSaidGo, useDropSaid } from "./utils/dropSaid";
 import { selectedOf } from "./store/slices/selectionSlice";
 import { useStructureEvents } from "./hooks/useStructureEvents";
 import { useCanvasSetup } from "./hooks/useCanvasSetup";
@@ -302,7 +302,6 @@ import Guides2D from "./components/Guides2D";
 import MagnifiedMarks2D from "./components/MagnifiedMarks2D";
 import FigureNotes2D from "./components/FigureNotes2D";
 import { watchConfiguration } from "./configuration/watch";
-import ConfigurationNotes2D, { NOTE_STAYS_MS } from "./components/ConfigurationNotes2D";
 import { figureNoteSource, figureNotesOf, readMarksShown } from "./utils/figureNotes";
 import StackChips2D from "./components/StackChips2D";
 import StackSwap2D from "./components/StackSwap2D";
@@ -492,8 +491,8 @@ function WorkspaceContent({
     store.getState().joinReadings();
     return useReadings.subscribe(() => store.getState().joinReadings());
   }, [store, sources]);
-  // (each change's effect on the configurations the drawing states, said where it turned one: configuration/watch - started here, by
-  //  the canvas, never by the store, whose code the workers take in: the watcher asks the CIP's own worker)
+  // (each change's effect on the configurations the drawing states, said by the mark of the structure it turned one in: configuration/watch -
+  //  started here, by the canvas, never by the store, whose code the workers take in: the watcher asks the CIP's own worker)
   useEffect(() => {
     const doc = documentOf(store);
     return doc ? watchConfiguration(store, doc) : undefined;
@@ -544,7 +543,7 @@ function WorkspaceContent({
     const said = dropSaid.said;
     setChemError(said);
     // (gone in a moment, or at the next gesture - unless another line has taken its place by then)
-    return letDropSaidGo(store, () => setChemError((now) => (now === said ? null : now)), NOTE_STAYS_MS);
+    return letDropSaidGo(store, () => setChemError((now) => (now === said ? null : now)), DROP_SAID_STAYS_MS);
   }, [dropSaid, store]);
   // (what the chemistry's line offers to do, where it offers something: a plugin chosen to read pictures, by name, where Meno read none -
   //  with the words it was offered beside, shown only while the line says them: another error put there lets it go)
@@ -3762,7 +3761,6 @@ function WorkspaceContent({
           <StackChips2D />
           <MagnifiedMarks2D />
           <FigureNotes2D />
-          <ConfigurationNotes2D />
         </DrawnLayoutProvider>
         {/* the page's scale, for chips drawn on it in HTML */}
         <PageScale />

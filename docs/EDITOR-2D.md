@@ -3330,11 +3330,12 @@ All hover-based, as above.
   the structures it touched are read again with the one reader (with depth
   and the cage fit) and compared with what they stated before, unit by
   unit (part 14 C's one comparison). Where the edit inverted a stated
-  configuration, or lost it, a short note by that atom or bond - in the
-  widest gap between the bonds there, a bond out, clear of every label of
-  an atom bound to it (`placeOf`) - eases in, stays a moment and eases out
-  (the words plain to a chemist, after the maintainer's report on
-  0.1.27; for a double bond E and Z in the same patterns):
+  configuration, or lost it, the structure's one mark beside its top
+  right corner says so - the warning sign of a thing's notice
+  (WORKSPACE.md, *A thing's notice*), eased in - its words in the page's
+  tip while the pointer rests on it, one line to each change (the words
+  plain to a chemist, after the maintainer's report on 0.1.27; for a
+  double bond E and Z in the same patterns):
   - "C2: S, now R" where it inverted (an atom dragged across its centre's
     other bond), its descriptors before and after
     (Meno's own CIP, worked out off the drawing's thread); "C2: inverted"
@@ -3396,7 +3397,24 @@ All hover-based, as above.
   changing (its groups' ranks moved): its mark changes, and no note calls
   it changed. The note asks nothing and stops nothing: the drawing wins,
   and undo gives back what the edit changed. A note that would come after
-  the drawing has changed again is dropped. Meno's own moves - Clean-up,
+  the drawing has changed again is dropped.
+  **How long it is said** (the maintainer, 2026-12-20: never a pill over
+  the drawing; until then each note was a pill by its atom or bond that
+  eased out after some 2.6 s). The note is tied to its whole structure as
+  the edit left it - its atoms and every bond at them (utils/tiedSaying,
+  as a warning about a structure in the line over the canvas is): its
+  mark says it while the structure is just so, and eases out once an undo
+  takes the edit back or the structure is edited again - an atom of it
+  moved, changed, given a bond, the structure moved whole. An undo or a
+  redo that brings that very drawing back brings the mark back; an edit
+  of another structure, and its undo, leave it be. A structure that has a
+  mark already - read from a figure, or left marked by the layout - keeps
+  one mark: the changes are said first, then what the layout left marked,
+  then what the figure says, and the grey ring of a structure read from a
+  figure becomes the warning sign while a change is said. A drawing put
+  in anew (a file opened) lets every note go; the latest 100 are kept for
+  an undo or a redo to bring back. The notes are not saved with the
+  workspace. Meno's own moves - Clean-up,
   Turn over (which exchanges solid and hashed wedges as it turns a drawing,
   Brecher 2008, GR-3, each narrow at the centre it states, and keeps each
   centre it turns in part), Rotate, Expand, Contract, a stack gathered again - keep
@@ -3413,7 +3431,7 @@ All hover-based, as above.
   their descriptors asked of the CIP off the drawing's thread, each step
   said as its own
   (`Workspace/configuration`: `configurationChanges`, `watchConfiguration`;
-  `components/ConfigurationNotes2D`).
+  `utils/configurationNotes`, `components/FigureNotes2D`).
   **The configuration kept.** What a structure states is kept on its own
   atoms and bonds, by id (`Atom.config`, `Bond.config`;
   configuration/kept): each centre's neighbours and sense, each double
