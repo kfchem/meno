@@ -228,18 +228,28 @@ export async function showPageToPrinter(svg: string, paper: PageSize, ask: (pape
   }, () => ask(paper));
 }
 
-/** The one page of a print frame, as large as its paper, in the place of the PDF's pictures. */
+/**
+ * The one page of a print frame, in the place of the PDF's pictures: its SVG as wide as the paper - so that, the paper being the
+ * frame's, a point of the page is a point of paper - and as high as that width makes it. It lies in a box a pixel less high than
+ * the paper (`paperCss`): the print engine counts its pages from the document's height rounded up, and a page the paper's height
+ * to the fraction of a pixel would be followed by an empty one. The SVG is never made smaller for it; its last pixel's strip at
+ * the foot of the paper, where no printer prints, is cut.
+ */
 export const PAGE_CSS = PRINT_CSS + `
 @media print {
-  #meno-print .meno-page { display: block; break-after: auto; page-break-after: auto; }
-  #meno-print .meno-page svg { display: block; width: 100%; height: auto; max-height: 100vh; }
+  #meno-print .meno-page { display: block; position: relative; overflow: hidden; height: 0; break-after: auto; page-break-after: auto; }
+  #meno-print .meno-page svg { display: block; position: absolute; left: 0; top: 0; width: 100%; height: auto; }
 }
 `;
 
-/** The print document's one paper, as CSS names it: `paper` points wide and high, to the hundredth, with no margins. */
+/**
+ * The print document's one paper, as CSS names it: `paper` points wide and high, to the hundredth, with no margins; and the
+ * page's box as high as the paper's width makes it, less a pixel (`PAGE_CSS`).
+ */
 export function paperCss(paper: PageSize): string {
   const pt = (v: number) => `${Math.round(v * 100) / 100}pt`;
-  return `@media print {\n  @page { size: ${pt(paper[0])} ${pt(paper[1])}; margin: 0; }\n}\n`;
+  const high = Math.round((paper[1] / paper[0]) * 1e6) / 1e4;
+  return `@media print {\n  @page { size: ${pt(paper[0])} ${pt(paper[1])}; margin: 0; }\n  #meno-print .meno-page { padding-bottom: calc(${high}% - 1px); }\n}\n`;
 }
 
 /** How long an image of a print frame's page is waited for before the dialog is asked for all the same. */

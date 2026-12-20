@@ -460,10 +460,14 @@ describe("A print frame's page as the window has it", () => {
     const sheet = w.sheet()!;
     expect(sheet.children[0].textContent).toBe(PAGE_CSS + paperCss(A4_PT));
     expect(paperCss(A4_PT)).toContain("@page { size: 595.28pt 841.89pt; margin: 0; }");
+    // (the page's box as high as the paper is for its width, less a pixel: no empty page after it)
+    expect(paperCss(A4_PT)).toContain("#meno-print .meno-page { padding-bottom: calc(141.4286% - 1px); }");
+    expect(paperCss([841.8898, 595.2756])).toContain("padding-bottom: calc(70.7071% - 1px)");
     expect(sheet.children[1].className).toBe("meno-page");
     expect(sheet.children[1].innerHTML).toBe(`<svg class="meno-paper"></svg>`);
-    // (as wide as the paper, as high as its width makes it, never past one page)
-    expect(PAGE_CSS).toMatch(/\.meno-page svg \{[^}]*width: 100%;[^}]*height: auto;[^}]*max-height: 100vh;/);
+    // (as wide as the paper, as high as its width makes it - never made smaller - in a box that cuts what is past it)
+    expect(PAGE_CSS).toMatch(/\.meno-page \{[^}]*overflow: hidden;[^}]*height: 0;/);
+    expect(PAGE_CSS).toMatch(/\.meno-page svg \{[^}]*position: absolute;[^}]*width: 100%; height: auto; \}/);
   });
 
   it("is asked of the window only once each image on it has loaded - or failed", async () => {
