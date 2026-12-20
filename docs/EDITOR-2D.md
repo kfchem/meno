@@ -466,8 +466,8 @@ are both selected only where both were chosen - by the box, the lasso,
 Shift and a click, select all, or Cmd or Ctrl and a click on each. What is
 done to a bond in space is done to its two atoms: dragged, turned, turned
 over, copied, dragged as a copy or cleaned up, a bond selected takes them
-with it, a drag from one of them moves the selection, and a letter typed
-goes to them (*Labels typed in place*); a bond not selected, dragged, moves
+with it and a drag from one of them moves the selection; a letter typed
+does not go to them (*Labels typed in place*); a bond not selected, dragged, moves
 by itself, its two atoms with it (*A bond dragged*). Delete, the menu's Delete and Cut
 take the bond alone - a carbon end left with no bond goes with it, as a
 carbon on its own is nothing drawn (`deleteParts`) - Cut copying the bond
@@ -2632,8 +2632,13 @@ All hover-based, as above.
     it - bonds, words or a picture selected with them have none - and the
     keys that already mean something - Delete, + and -, the bond keys - mean
     it still. A bond selected alone is not its atoms selected (*Selecting*),
-    but a letter typed with bonds selected goes to their two atoms
-    (utils/selection `atomsTaken`).
+    and a letter typed never goes to a bond's two atoms (the maintainer,
+    2026-12-20; until then it did, with `atomsTaken`, utils/selection, which
+    moves, copies and turns still use): with atoms selected too, the atoms
+    selected take it as for an atom selection; with bonds alone selected
+    (words or a picture with them too), the atom under the pointer takes it
+    as with nothing selected, and with the pointer on no atom nothing happens -
+    no label begins, nothing changes, no undo step.
   - A space typed is seen (2026-10-19: spaces typed were not, and piled
     up unseen): one between letters is set as typed, a run of them as
     wide as it is - a label may be a reagent's name, Grubbs II - and

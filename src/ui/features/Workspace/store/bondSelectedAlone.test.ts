@@ -227,10 +227,15 @@ describe("what is done to a bond selected alone in space takes its two atoms", (
     expect(beside.length).toBe(3);
   });
 
-  it("gives its two atoms a letter typed, the caret at the one nearer the pointer", () => {
+  it("gives its two atoms no letter typed: the atom under the pointer takes it, and with none under it nobody", () => {
     const { st } = page(BUTANE);
     st().toggleBondSel(12);
-    expect(labelBegunOnSelection(st(), null, { x: 2.5, y: 0 })).toEqual({ id: 3, atoms: [2, 3] });
+    expect(labelBegunOnSelection(st(), null, { x: 2.5, y: 0 })).toBeNull();
+    expect(labelBegunOnSelection(st(), 3, { x: 2.5, y: 0 })).toEqual({ id: 3 });
+    expect(labelBegunOnSelection(st(), 4, { x: 2.5, y: 0 })).toEqual({ id: 4 });
+    // (atoms selected with it: those alone, not its ends)
+    st().setSel({ atoms: new Set([1, 4]), bonds: new Set([12]) });
+    expect(labelBegunOnSelection(st(), null, { x: 0, y: 0 })).toEqual({ id: 1, atoms: [1, 4] });
   });
 
   it("is cleaned up as its whole structure, as with its atoms: a bent C4 put back, the rest as Clean-up draws it", async () => {
