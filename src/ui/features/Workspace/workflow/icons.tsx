@@ -76,13 +76,12 @@ const ICONS: Record<StepIcon, Icon | ReactNode> = {
   ),
   // (one and its copy: what Workflow2D shows where a frame has no maker)
   copies: Square2StackIcon,
-  // (two alike side by side, a minus on one: one of two alike taken out)
+  // (two alike squares side by side, the second struck through: one of two alike taken out)
   alikeOut: (
     <>
-      <rect x="2.5" y="6.5" width="6.5" height="9" rx="1.4" />
-      <rect x="10.5" y="9" width="6.5" height="9" rx="1.4" />
-      <circle cx="14.5" cy="4.6" r="3" />
-      <path d="M13.2 4.6 H15.8" />
+      <rect x="2.5" y="5.5" width="6.5" height="9" rx="1.4" />
+      <rect x="11" y="5.5" width="6.5" height="9" rx="1.4" />
+      <path d="M10 16.5 L18 3.5" strokeWidth={2} />
     </>
   ),
   // (a pie, one slice drawn out: shares)

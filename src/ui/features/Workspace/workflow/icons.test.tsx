@@ -30,6 +30,10 @@ describe("icons read without their names (docs/LOOK.md, Icons)", () => {
     expect(k.name).toBe("Remove duplicates");
     expect(KINDS.filter((x) => x.name === "Duplicates")).toEqual([]);
     expect(k.icon).not.toBe("copies");
-    expect(renderToStaticMarkup(<StepGlyph icon={k.icon} />)).not.toBe(renderToStaticMarkup(<StepGlyph icon="copies" />));
+    const drawn = renderToStaticMarkup(<StepGlyph icon={k.icon} />);
+    expect(drawn).not.toBe(renderToStaticMarkup(<StepGlyph icon="copies" />));
+    // (two equal squares side by side, the second struck through)
+    expect(drawn.match(/<rect /g)).toHaveLength(2);
+    expect(drawn).toContain('d="M10 16.5 L18 3.5"');
   });
 });
