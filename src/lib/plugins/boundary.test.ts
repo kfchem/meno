@@ -47,6 +47,7 @@ const ALLOWED: { word: string; why: string; files?: string[]; meno?: true }[] = 
   { word: "silver", why: "an element's name, as chemistry knows it", files: ["src/lib/chem/elements.ts"] },
   { word: "neon", why: "an element's name, as chemistry knows it", files: ["src/lib/chem/elements.ts"] },
   { word: "title", why: "a molfile's title line, an option of Meno's own writer", files: ["src/lib/chem/molWriter.ts"] },
+  { word: "paper", why: "a print frame's sheet of paper: Meno's own, in the saved file's slides (the frame's `paper` field); a studio of a preset plugin shares the word by chance", files: ["src/ui/features/Workspace/document.ts", "src/ui/features/Workspace/presenting/printFrames.ts", "src/ui/features/Workspace/presenting/printPage.ts", "src/ui/features/Workspace/store/slices/slidesSlice.ts", "src/ui/features/Workspace/store/types.ts"], meno: true },
   { word: "vibrations", why: "the list of vibrations a calculation's results hold, Meno's general form (docs/PLUGINS.md)", files: ["src/ui/features/Workspace/workflow/entries.ts"] },
 ];
 const allowed = (word: string, file: string) => ALLOWED.some((a) => a.word === word && (!a.files || a.files.includes(file)));
