@@ -214,7 +214,8 @@ function changesBetween(was: Reading, now: Reading, parts: { was: Model; now: Mo
     const u = now.said.centres.get(c);
     if (!u || !t.neighbours.includes(-1) || u.neighbours.includes(-1)) continue;
     const added = u.neighbours.filter((n) => !t.neighbours.includes(n));
-    if (added.length === 1 && t.neighbours.every((n) => n === -1 || u.neighbours.includes(n))) took.set(c, added[0]);
+    // (a plain H drawn where the carried one was is the H itself, not a group that took it: `compared` reads it as "H" on both sides)
+    if (added.length === 1 && !now.said.plain.has(added[0]) && t.neighbours.every((n) => n === -1 || u.neighbours.includes(n))) took.set(c, added[0]);
   }
   const out: ConfigurationChange[] = [];
   // (the chemical question: was a configuration changed. A unit at an atom two of whose groups are alike, either side, is left out
