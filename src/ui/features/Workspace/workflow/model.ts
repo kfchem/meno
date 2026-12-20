@@ -13,10 +13,10 @@ import type { Bound } from "../../../../lib/boundOptions";
 import { inside, lyingIn, membersOf, placesOf, readingOrder, setMembers, memberRecord, recordOn, structureMember, type Frame } from "./entries";
 import { CHART_PX, NAME_DOWN, PX, SET_PAD, SET_TOP, TABLE_PX, tableBodyPx } from "./look";
 import { canWire, resultOf, sameEnd, wireRefusal, wiresInto } from "./flow";
-import { cardHighOf, exitsOf, ONE_INPUT, type StepKind } from "./kinds";
+import { cardHighOf, exitsOf, inputsOf, ONE_INPUT, type StepKind } from "./kinds";
 import { byOf, inputsFor } from "./doers";
-import { CARD_H, CARD_W, GAP, BETWEEN } from "./look";
-import { frameAt, placeBelow, placeCard, placeNext } from "./place";
+import { CARD_H, CARD_W, GAP, BETWEEN, PORT_DOWN, portDown } from "./look";
+import { frameAt, placeBelow, placeCard, placeNearest, selfOfWire } from "./place";
 import { unseenSets } from "./onPage";
 
 const idOf = (doc: WorkspaceDocument) => doc.nextWorkflowId ?? 1;
@@ -215,17 +215,20 @@ export function addStep(doc: WorkspaceDocument, kind: StepKind, x: number, y: nu
  * `doc` with a step of `kind` added from a set - a wire drawn out of it,
  * `from`, let go on empty space at (x, y), the step chosen there - and
  * wired from it into the first of its inputs that takes what it gives
- * (`connect`), in one edit: its card close by the card it is wired from,
- * where `from` is a step's exit (place `placeNext`); else where it was let
- * go (place `placeCard`). Where none of its inputs takes it, unwired, where
- * it was let go.
+ * (`connect`), in one edit: its card where the wire was let go - the input
+ * it is wired into at that point, (x, y) being where the first input would
+ * lie - or at the nearest place clear of what is there (place `placeNearest`),
+ * from a step's exit or a set the chemist made alike. Where none of its
+ * inputs takes it, unwired, where it was let go (place `placeCard`).
  */
 export function addStepFrom(doc: WorkspaceDocument, kind: StepKind, from: WireEnd, x: number, y: number, options?: OptionValues, by?: string): WorkspaceDocument {
   const id = idOf(doc);
   // (the input it would be wired into, by the step alone - its exits are placed by where it goes)
   const bare: WorkspaceDocument = { ...doc, nextWorkflowId: id + 1, steps: [...(doc.steps ?? []), { id, kind, x, y, ...(by ? { by } : {}) }] };
   const port = connect(bare, from, id).wires?.find((w) => w.to.step === id)?.to.port;
-  const at = (port && placeNext(doc, from, kind, port)) || placeCard(doc, x, y);
+  // (the wire ends where it was let go: the card as far down as its input is below the first)
+  const down = port ? portDown(Math.max(0, inputsOf(kind).findIndex((p) => p.id === port))) - PORT_DOWN : 0;
+  const at = port ? placeNearest(doc, x, y + down, selfOfWire(doc, from)) : placeCard(doc, x, y);
   const added = addStep(doc, kind, at.x, at.y, options, by);
   return port ? connect(added, from, id, port) : added;
 }
