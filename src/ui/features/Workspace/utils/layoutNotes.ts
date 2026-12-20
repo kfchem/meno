@@ -4,10 +4,12 @@
  * ringed as a part read from a figure is (utils/readMarks), its words on the ring, and said by the structure's one mark at its top right
  * (components/FigureNotes2D). A mark stays while its atom is as it was left: an atom on another while it still lies on one, a centre
  * while its bonds are as they were. And each H drawn though *Hydrogens* *None* asked for none (utils/layoutMarks `H_KEPT`), said by the
- * structure's mark alone - no ring on it - while it is as it was left. Pure.
+ * structure's mark alone - no ring on it - while it is as it was left. Pure. The same mark says the changes of configuration an edit
+ * made in the structure (utils/configurationNotes), while it is as the edit left it.
  */
 import { structuresOf } from "../../../../lib/chem/magnified2d";
 import type { Model } from "../store/types";
+import type { StructureChanges } from "./configurationNotes";
 import { figureNoteSays, figureNotesOf, type FigureNote } from "./figureNotes";
 import { H_KEPT, hKeptStands, ON_ANOTHER, UNWEDGED } from "./layoutMarks";
 import { readMarks } from "./readMarks";
@@ -59,25 +61,40 @@ export function layoutNoteLines(note: LayoutNote): string[] {
 }
 
 /**
- * A structure's note, as its one mark at its top right says it (components/FigureNotes2D): its atoms, and what it says - that it was
- * read from a figure (`figure`, utils/figureNotes), that the layout could not draw it right (`layout`), or both.
+ * A structure's note, as its one mark at its top right says it (components/FigureNotes2D): its atoms, and what it says - that an edit
+ * changed a configuration it states (`changes`, each change's words: utils/configurationNotes), that it was read from a figure (`figure`,
+ * utils/figureNotes), that the layout could not draw it right (`layout`) - any of them together.
  */
-export type StructureNote = { atoms: ReadonlySet<number>; figure: FigureNote | null; layout: LayoutNote | null };
+export type StructureNote = { atoms: ReadonlySet<number>; figure: FigureNote | null; layout: LayoutNote | null; changes: readonly string[] };
 
-/** Each structure of `model` with a note, the figure's and the layout's of one structure as one note. */
-export function structureNotesOf(model: Model): StructureNote[] {
+/** No changes of configuration said. */
+const NO_CHANGES: readonly string[] = [];
+
+/**
+ * Each structure of `model` with a note, the figure's, the layout's and the changes of configuration said of one structure (`changes`:
+ * utils/configurationNotes `changesByStructure`) as one note.
+ */
+export function structureNotesOf(model: Model, changes: readonly StructureChanges[] = []): StructureNote[] {
   const out = new Map<number, StructureNote>();
-  for (const figure of figureNotesOf(model)) out.set(Math.min(...figure.atoms), { atoms: figure.atoms, figure, layout: null });
+  for (const figure of figureNotesOf(model)) out.set(Math.min(...figure.atoms), { atoms: figure.atoms, figure, layout: null, changes: NO_CHANGES });
   for (const layout of layoutNotesOf(model)) {
     const k = Math.min(...layout.atoms);
     const had = out.get(k);
-    out.set(k, had ? { ...had, layout } : { atoms: layout.atoms, figure: null, layout });
+    out.set(k, had ? { ...had, layout } : { atoms: layout.atoms, figure: null, layout, changes: NO_CHANGES });
+  }
+  for (const c of changes) {
+    const k = Math.min(...c.atoms);
+    const had = out.get(k);
+    out.set(k, had ? { ...had, changes: c.lines } : { atoms: c.atoms, figure: null, layout: null, changes: c.lines });
   }
   return [...out.values()];
 }
 
-/** What a structure's note says in its mark's tip: what the layout left marked first, then what its figure says (`from`: the figure's file). */
+/**
+ * What a structure's note says in its mark's tip: the changes of configuration an edit made first, then what the layout left marked, then
+ * what its figure says (`from`: the figure's file).
+ */
 export function structureNoteSays(note: StructureNote, from: string): { warnings: string[]; info: string[] } {
   const figure = note.figure ? figureNoteSays(note.figure, from) : { warnings: [], info: [] };
-  return { warnings: [...(note.layout ? layoutNoteLines(note.layout) : []), ...figure.warnings], info: figure.info };
+  return { warnings: [...note.changes, ...(note.layout ? layoutNoteLines(note.layout) : []), ...figure.warnings], info: figure.info };
 }

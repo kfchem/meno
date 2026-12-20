@@ -4,6 +4,7 @@ import type * as THREE from "three";
 import { magnifiedOfAtom } from "../../../../lib/chem/magnified2d";
 import { DURATION, follow } from "../../../theme/motion";
 import { useEditor, useEditorStore } from "../store";
+import { changesByStructure, configurationNotesShown, type NotesSeen } from "../utils/configurationNotes";
 import { figureNotePlaces, figureNotesKey, type NotePlace, type NotePlaces } from "../utils/figureNotes";
 import { layoutNotesKey, structureNoteSays, structureNotesOf, type StructureNote } from "../utils/layoutNotes";
 import { MARK_TAU } from "./MagnifiedMarks2D";
@@ -16,14 +17,17 @@ type Shown = { key: number; note: StructureNote; at: NotePlace; leaving: number 
  * The notes of the structures in 2D read from a figure (docs/PDF.md, *Read
  * from a figure*), or that the layout could not draw right (docs/LAYOUT-2D.md,
  * *When the layout cannot draw it right*: atoms lying on each other, wedges
- * taken off), as the 3D molecules' notes are: one small mark beside the
+ * taken off), or in which an edit changed a configuration (docs/EDITOR-2D.md,
+ * *When an edit changes a configuration*: utils/configurationNotes, while the
+ * structure is as the edit left it), as the 3D molecules' notes are: one small mark beside the
  * structure's top right corner, its labels and all (NotesMark3D), its words
  * in the page's tip while the pointer rests on it. With parts still unsure,
  * the warning sign: "Read from a figure: check it", how many parts are
  * unsure, and where it came from; said to be checked, or put right, the
  * grey ring, saying only where it came from - the one eased into the
- * other. What the layout left marked is said first, with the warning sign,
- * while any of its rings stands. Right-clicked, it gives the structure's
+ * other. The changes of configuration are said first, then what the layout
+ * left marked, with the warning sign, while any of its rings stands.
+ * Right-clicked, it gives the structure's
  * menu, *Checked against the figure* among it. One comes in once the structure has landed, not while
  * it is carried out of a PDF. Marks of Meno's, never in a picture of the
  * drawing.
@@ -31,10 +35,16 @@ type Shown = { key: number; note: StructureNote; at: NotePlace; leaving: number 
 export default function FigureNotes2D() {
   const model = useEditor((s) => s.model);
   const flying = useEditor((s) => s.pdfStructureFlight != null);
+  // (the changes of configuration said of structures as the drawing has them now: each while its structure is as the edit left it -
+  //  looked at again as the drawing changes, only what changed of it - utils/configurationNotes)
+  const configurationNotes = useEditor((s) => s.configurationNotes);
+  const seen = useRef<NotesSeen>(new Map());
+  const changesShown = useMemo(() => configurationNotesShown(configurationNotes, model, seen.current), [configurationNotes, model]);
   // (worked out again only where what they depend on has changed: not at each frame of a drag - figureNotesKey)
-  const key = useMemo(() => `${figureNotesKey(model)}#${layoutNotesKey(model)}`, [model]);
+  const figureKey = useMemo(() => `${figureNotesKey(model)}#${layoutNotesKey(model)}`, [model]);
+  const key = `${figureKey}#${changesShown.map((n) => n.id).join(",")}`;
   const held = useRef<{ key: string; notes: StructureNote[] } | null>(null);
-  if (held.current?.key !== key) held.current = { key, notes: structureNotesOf(model) };
+  if (held.current?.key !== key) held.current = { key, notes: structureNotesOf(model, changesByStructure(changesShown)) };
   const all = held.current.notes;
   const notes = all;
   // (and where they stand, again only for a structure moved: the one dragged - figureNotePlaces)

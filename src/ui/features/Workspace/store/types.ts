@@ -28,6 +28,7 @@ export type { Cycle } from "../../../../lib/chem/cycle";
 import type { InkPen, InkStroke } from "../../../../lib/chem/ink";
 import type { EditorAtom } from "../../../../utils/importers";
 import type { FieldAim } from "../utils/fieldAim";
+import type { Tied } from "../utils/tiedSaying";
 import type { GroupStructure } from "../../../../lib/chem/ligands";
 import type { Stroke, StrokeNode } from "../utils/stroke";
 import type { StyleChoice } from "../../../../lib/chem/style";
@@ -235,8 +236,11 @@ export type Bond = BondChem & {
 import type { FlowParts } from "../workflow/parts";
 import type { GuideMarks } from "../presenting/guides";
 
-/** A note of a change of configuration on the page (configuration/watch): its words, the place it stands by, when it came. */
-export type ConfigurationNote = { id: number; text: string; at: { x: number; y: number }; since: number };
+/**
+ * A change of configuration an edit made (configuration/watch): its words, and the structure it was said of, tied to it as it was right
+ * after the edit (utils/tiedSaying) - said by that structure's mark at its top right while it is just so (utils/configurationNotes).
+ */
+export type ConfigurationNote = { id: number; text: string; tie: Tied };
 
 export type Sel = { atoms: Set<number>; bonds: Set<number> };
 /**
@@ -1413,8 +1417,8 @@ export type EditorState = {
   pdfStructures: { id: number; picks: PdfStructurePick[] } | null;
   setPdfStructures: (picked: { id: number; picks: PdfStructurePick[] } | null) => void;
   /**
-   * What edits did to the configurations the drawing states, said at their units as they come (configuration/watch): each note's words,
-   * where it stands on the page, and when it came.
+   * What edits did to the configurations the drawing states (configuration/watch), each note's words tied to its structure as the edit
+   * left it: said by the structure's mark while it is so (utils/configurationNotes), the latest last.
    */
   configurationNotes: ConfigurationNote[];
   /** A structure being carried out of a PDF as Meno's own drawing of it. */

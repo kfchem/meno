@@ -8,6 +8,9 @@ import type { EditorState } from "../store/types";
  */
 export const useDropSaid = create<{ said: string; asked: number; on: unknown }>(() => ({ said: "", asked: 0, on: null }));
 
+/** How long a drop's refusal stays in the line, at most, in milliseconds. */
+export const DROP_SAID_STAYS_MS = 2600;
+
 /** Says a drop's refusal on the page of store `on`. */
 export function sayDropRefused(on: unknown, said: string): void {
   useDropSaid.setState((s) => ({ said, asked: s.asked + 1, on }));
