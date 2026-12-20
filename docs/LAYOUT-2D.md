@@ -2823,6 +2823,9 @@ atoms counted (`utils/layoutNotes.ts`). The marks are kept with the
 drawing and saved with it, as any atom's mark is; each goes by itself,
 with nothing said, once its atom is no longer so, and comes back with an
 undo that brings it back. No mark is put for anything the chemist did.
+The same mark says a change of configuration an edit made in the
+structure, before these lines (EDITOR-2D.md, *When an edit changes a
+configuration*).
 
 - **An atom on another, in a structure placed.** A structure placed - a
   SMILES, a name, a paste, a molecule from 3D drawn as a formula, a

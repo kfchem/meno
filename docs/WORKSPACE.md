@@ -2710,6 +2710,11 @@ in a band, a pill or a line of words under or over it (the maintainer,
   - A structure in 2D read from a figure: its parts still unsure; in grey,
     where it came from, *From <file>, p. <page>* (PDF.md, *Read from a
     figure*).
+  - A structure in 2D an edit changed a configuration of: each change, as
+    *C2: R, now S* or *changed by Clean-up: C8: R, now unspecified*, first,
+    while the structure is as the edit left it (EDITOR-2D.md, *When an
+    edit changes a configuration*); and what the layout left marked
+    (LAYOUT-2D.md, *When the layout cannot draw it right*).
   - A picture or a PDF that could not be had: *Could not be read from the
     workspace*, its cross kept (FILE-IO.md); a picture had whose image or
     film could not be opened: *Its image could not be opened*.

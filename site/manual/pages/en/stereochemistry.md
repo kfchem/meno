@@ -44,7 +44,7 @@ Where an E or Z turns into the other in the mirror image, resting the pointer on
 
 ## When an edit changes a configuration {#changes}
 
-After each edit, Meno reads the structures it touched again. Where the edit turned a configuration the drawing stated, or lost it, a short note comes by that atom or bond, stays a moment and goes. It names the atom by its element and number, as *Renumber atoms* numbers the molecule:
+After each edit, Meno reads the structures it touched again. Where the edit turned a configuration the drawing stated, or lost it, a small mark comes at the structure's top right. Rest the pointer on it to read what changed, a line for each change. A line names the atom by its element and number, as *Renumber atoms* numbers the molecule:
 
 - "C2: S, now R" - an atom dragged across to the other side of its centre;
 - "C2: S, now unspecified" - its wedges now state nothing;
@@ -53,9 +53,9 @@ After each edit, Meno reads the structures it touched again. Where the edit turn
 - "C2: now R" - stated again;
 - "Every stereocentre inverted: the mirror image" - every one of a structure at once.
 
-A double bond is named by its two atoms, as "C4=C5", with E and Z in the same words. There is no note for what you changed by hand on the bond itself - a wedge made hashed, made plain, turned about: its letter changes, and that is all. The note asks nothing: the drawing stays as you made it, and ⌘Z (Ctrl+Z on Windows) gives back the configuration with it.
+A double bond is named by its two atoms, as "C4=C5", with E and Z in the same words. There is no mark for what you changed by hand on the bond itself - a wedge made hashed, made plain, turned about: its letter changes, and that is all. The mark asks nothing: the drawing stays as you made it. The mark stays until you edit that structure again; ⌘Z (Ctrl+Z on Windows) gives back the configuration, and the mark goes with the change. A structure that has a mark already keeps one, which lists the changes first.
 
-Meno's own moves - *Clean up this structure*, turning over - keep every configuration. If one ever did not, the note says which move: "changed by Clean-up: C3: R, now S".
+Meno's own moves - *Clean up this structure*, turning over - keep every configuration. If one ever did not, the mark says which move: "changed by Clean-up: C3: R, now S".
 
 ## Turning a drawing over {#turn-over}
 
