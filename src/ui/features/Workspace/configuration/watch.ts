@@ -27,7 +27,7 @@ import { atomNamesAsked, cipMarksAsked } from "../chem/cipRun";
 import type { CipMarks } from "../chem/cipMarks";
 import { changeWords, changesAgainstKept, partsTouched, readingOf, unitAtoms, type ConfigurationChange } from "./changes";
 import { keptFrom, marksOnly, withKept } from "./kept";
-import { tiedToStructures } from "../utils/configurationNotes";
+import { notesAfter, tiedToStructures, type NotesSeen } from "../utils/configurationNotes";
 
 /**
  * Meno's own moves, by the name of the step each makes (docs/EDITOR-2D.md): each keeps every configuration as it was, and says so where it
@@ -122,6 +122,14 @@ export function watchConfiguration(store: EditorStore, doc: DocumentStore<Worksp
   // (what is kept being written: no change of the chemist's to look at)
   let keeping = false;
   let timer: (() => void) | null = null;
+  // (each note as last looked at: utils/configurationNotes `notesAfter`)
+  const seen: NotesSeen = new Map();
+  /** The notes brought up to the drawing as it now is (`travelled`: gone back or forward to): each said while its structure is as it was said of. */
+  const notesNow = (travelled: boolean) => {
+    const notes = store.getState().configurationNotes;
+    const next = notesAfter(notes, doc.getState().model, seen, travelled);
+    if (next !== notes) store.setState({ configurationNotes: next });
+  };
   /**
    * What the structures a step touched state now, kept on their atoms and bonds - at once, in the step itself (`joinTop`), so that undo
    * takes it back with the drawing and no reader of what is kept takes it from before the change; not where there is no step - a file just
@@ -191,7 +199,9 @@ export function watchConfiguration(store: EditorStore, doc: DocumentStore<Worksp
           // (each tied to its structure as its step left it: said by that structure's mark while it is so - not where a later step of
           //  the same look edited it again, until an undo of that one gives it back)
           const tied = tiedToStructures(notes, step.after).map((n) => ({ ...n, id: nextNote++ }));
-          if (tied.length) store.setState((st) => ({ configurationNotes: [...st.configurationNotes, ...tied].slice(-NOTES_KEPT) }));
+          if (!tied.length) return;
+          store.setState((st) => ({ configurationNotes: [...st.configurationNotes, ...tied].slice(-NOTES_KEPT) }));
+          notesNow(false);
         },
         () => {},
       );
@@ -222,10 +232,13 @@ export function watchConfiguration(store: EditorStore, doc: DocumentStore<Worksp
     // (undone or redone, a file opened, the history rewritten: the drawing as it now is, with nothing to say - only an edit is said; the
     //  notes said stay, each shown while its structure is as it was said of - but none of a drawing put in anew)
     const change = doc.lastChange();
+    if (change === "reset") {
+      seen.clear();
+      if (store.getState().configurationNotes.length) store.setState({ configurationNotes: [] });
+    } else notesNow(change === "travel");
     if (change !== "edit") {
       stable = state.model;
       steps = [];
-      if (change === "reset" && store.getState().configurationNotes.length) store.setState({ configurationNotes: [] });
       return;
     }
     const top = steps[steps.length - 1];

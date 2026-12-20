@@ -28,30 +28,38 @@ export function tiedToStructures(notes: readonly { text: string; atoms: readonly
 export type NotesSeen = Map<number, Tied>;
 
 /**
- * The notes of `notes` whose structure is in `model` as the edit left it, in their order: those its mark says. `seen` holds each note's
- * tie as this last looked at it, and is brought up to `model`.
+ * `notes` brought up to `model`, the drawing as it now is: each said, or out of sight, as its structure is or is not as the edit left it
+ * (its tie's `hidden`). One out of sight is looked at again only where the document went back or forward (`travelled`: an undo, a redo),
+ * as only that brings a drawing back as it was - an edit makes anew what it changes - so that each change costs only what is said. `seen`
+ * holds each note's tie as this last looked at it, and is brought up to `model`. The very list given, where none comes or goes.
  */
-export function configurationNotesShown(notes: readonly ConfigurationNote[], model: Pick<Model, "atoms" | "bonds">, seen: NotesSeen): ConfigurationNote[] {
-  if (!notes.length) {
-    seen.clear();
-    return [];
-  }
-  const ids = new Set<number>();
-  const shown = notes.filter((n) => {
-    ids.add(n.id);
-    const t = tiedAfter(seen.get(n.id) ?? n.tie, model);
+export function notesAfter(notes: ConfigurationNote[], model: Pick<Model, "atoms" | "bonds">, seen: NotesSeen, travelled: boolean): ConfigurationNote[] {
+  let out: ConfigurationNote[] | null = null;
+  notes.forEach((n, i) => {
+    const was = seen.get(n.id) ?? n.tie;
+    if (was.hidden && !travelled) return;
+    const t = tiedAfter(was, model);
     seen.set(n.id, t);
-    return !t.hidden;
+    if (t.hidden !== n.tie.hidden) (out ??= [...notes])[i] = { ...n, tie: t };
   });
-  for (const id of seen.keys()) if (!ids.has(id)) seen.delete(id);
-  return shown;
+  // (what is seen of notes no longer kept let go)
+  if (seen.size > notes.length) {
+    const ids = new Set(notes.map((n) => n.id));
+    for (const id of seen.keys()) if (!ids.has(id)) seen.delete(id);
+  }
+  return out ?? notes;
+}
+
+/** The notes said now: those whose structure is as the edit left it (`notesAfter`), in their order. */
+export function notesShown(notes: readonly ConfigurationNote[]): ConfigurationNote[] {
+  return notes.filter((n) => !n.tie.hidden);
 }
 
 /** A structure's changes of configuration as its mark says them: its atoms (the least of them its key), and each change's words. */
 export type StructureChanges = { atoms: ReadonlySet<number>; lines: string[] };
 
 /**
- * The notes shown (`configurationNotesShown`) by structure, in the order they came: every change one edit made in a structure, said by
+ * The notes said (`notesShown`) by structure, in the order they came: every change one edit made in a structure, said by
  * its one mark. A note shown is about a structure just as the edit left it, so its tie's atoms are that structure's still.
  */
 export function changesByStructure(shown: readonly ConfigurationNote[]): StructureChanges[] {

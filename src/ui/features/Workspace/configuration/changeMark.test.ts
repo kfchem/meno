@@ -3,7 +3,7 @@ import { NOMINAL_BOND_LENGTH as L } from "../../../../lib/chem/acs";
 import { createWorkspaceDocument } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import type { Model } from "../store/types";
-import { changesByStructure, configurationNotesShown, type NotesSeen } from "../utils/configurationNotes";
+import { changesByStructure, notesShown } from "../utils/configurationNotes";
 import { unwedgedMark } from "../utils/layoutMarks";
 import { structureNoteSays, structureNotesOf } from "../utils/layoutNotes";
 import { noticeOf } from "../utils/molecule3d";
@@ -38,12 +38,10 @@ function page(model: Model) {
   const store = createEditorStore(doc);
   connectStoreToDocument(store, doc);
   const stop = watchConfiguration(store, doc);
-  const seen: NotesSeen = new Map();
   /** Each structure's mark as the page draws it now (components/FigureNotes2D): its sign and the words of its tip; none where it says nothing. */
   const marks = () => {
     const m = store.getState().model;
-    const shown = configurationNotesShown(store.getState().configurationNotes, m, seen);
-    return structureNotesOf(m, changesByStructure(shown)).map((n) => {
+    return structureNotesOf(m, changesByStructure(notesShown(store.getState().configurationNotes))).map((n) => {
       const says = structureNoteSays(n, "scheme.pdf");
       return { atoms: [...n.atoms].sort((p, q) => p - q), ...noticeOf(says.warnings, says.info)! };
     });
@@ -101,6 +99,23 @@ describe("a change of configuration, said by its structure's mark", () => {
     stop();
   });
 
+  it("is tied to the structure as its own step left it: a later step of the same look that edits the structure again lets it go", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const { store, doc, marks, stop } = page(butanol());
+    // (two steps before the page is idle: Meno's move turns the wedge to a hash, then the ethyl's end is moved)
+    doc.edit("clean up", (d) => ({ ...d, model: { ...d.model, bonds: d.model.bonds.map((b) => (b.id === 12 ? { ...b, stereo: "down" as const } : b)) } }));
+    store.getState().moveAtoms([{ id: 5, x: 2 * L, y: -L }], "drag-2");
+    await vi.runAllTimersAsync();
+    expect(store.getState().configurationNotes.map((n) => n.text)).toEqual(["changed by Clean-up: C2: R, now S"]);
+    expect(marks()).toEqual([]);
+    // (the move undone: the structure as the move of Meno's left it, and its mark)
+    doc.undo();
+    await vi.runAllTimersAsync();
+    expect(marks().map((m) => m.words)).toEqual(["changed by Clean-up: C2: R, now S"]);
+    warn.mockRestore();
+    stop();
+  });
+
   it("is one mark with what the layout left marked: the change first, then the layout's line", async () => {
     const m = butanol();
     // (the ethyl's CH2 left with its wedges taken off by a layout: its mark, standing while the atom is as it was left)
@@ -140,6 +155,26 @@ describe("a change of configuration, said by its structure's mark", () => {
       { atoms: [21, 22, 23, 24, 25], sign: "warning", words: "changed by Clean-up: C2: R, now unspecified" },
     ]);
     expect(warn).toHaveBeenCalledWith("Meno: Clean-up changed a configuration");
+    warn.mockRestore();
+    stop();
+  });
+
+  it("says every change one edit made in a structure by its one mark, a line to each", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    // (two butanols joined by their ethyls' ends: one structure, its centres 1 and 21)
+    const two = { atoms: [...butanol().atoms, ...butanol(6 * L, 20).atoms], bonds: [...butanol().bonds, ...butanol(6 * L, 20).bonds, { id: 40, a: 5, b: 25, order: 1 as const }] };
+    const { doc, marks, stop } = page(two);
+    const to = { 12: "down", 32: "none" } as Record<number, "down" | "none">;
+    doc.edit("clean up", (d) => ({ ...d, model: { ...d.model, bonds: d.model.bonds.map((b) => (to[b.id] ? { ...b, stereo: to[b.id] } : b)) } }));
+    await vi.runAllTimersAsync();
+    const said = marks();
+    expect(said).toHaveLength(1);
+    expect(said[0].atoms).toEqual([1, 2, 3, 4, 5, 21, 22, 23, 24, 25]);
+    expect(said[0].sign).toBe("warning");
+    expect(said[0].words.split("\n")).toHaveLength(2);
+    expect(said[0].words.split("\n").every((w) => w.startsWith("changed by Clean-up: C"))).toBe(true);
+    expect(said[0].words).toMatch(/R, now S/);
+    expect(said[0].words).toMatch(/R, now unspecified/);
     warn.mockRestore();
     stop();
   });

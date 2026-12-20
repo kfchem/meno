@@ -4,7 +4,7 @@ import type * as THREE from "three";
 import { magnifiedOfAtom } from "../../../../lib/chem/magnified2d";
 import { DURATION, follow } from "../../../theme/motion";
 import { useEditor, useEditorStore } from "../store";
-import { changesByStructure, configurationNotesShown, type NotesSeen } from "../utils/configurationNotes";
+import { changesByStructure, notesShown } from "../utils/configurationNotes";
 import { figureNotePlaces, figureNotesKey, type NotePlace, type NotePlaces } from "../utils/figureNotes";
 import { layoutNotesKey, structureNoteSays, structureNotesOf, type StructureNote } from "../utils/layoutNotes";
 import { MARK_TAU } from "./MagnifiedMarks2D";
@@ -35,11 +35,9 @@ type Shown = { key: number; note: StructureNote; at: NotePlace; leaving: number 
 export default function FigureNotes2D() {
   const model = useEditor((s) => s.model);
   const flying = useEditor((s) => s.pdfStructureFlight != null);
-  // (the changes of configuration said of structures as the drawing has them now: each while its structure is as the edit left it -
-  //  looked at again as the drawing changes, only what changed of it - utils/configurationNotes)
+  // (the changes of configuration said now: each while its structure is as the edit left it - configuration/watch, utils/configurationNotes)
   const configurationNotes = useEditor((s) => s.configurationNotes);
-  const seen = useRef<NotesSeen>(new Map());
-  const changesShown = useMemo(() => configurationNotesShown(configurationNotes, model, seen.current), [configurationNotes, model]);
+  const changesShown = useMemo(() => notesShown(configurationNotes), [configurationNotes]);
   // (worked out again only where what they depend on has changed: not at each frame of a drag - figureNotesKey)
   const figureKey = useMemo(() => `${figureNotesKey(model)}#${layoutNotesKey(model)}`, [model]);
   const key = `${figureKey}#${changesShown.map((n) => n.id).join(",")}`;

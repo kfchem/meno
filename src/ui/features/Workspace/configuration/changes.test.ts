@@ -42,6 +42,9 @@ describe("what an edit did to a drawing's configurations (part 15, phase 2)", ()
     expect(notes.map((n) => n.text)).toEqual(["C2=C3: E, now Z"]);
     // (with the unit's two atoms: what ties the note to its structure, whose mark says it)
     expect(notes[0].atoms).toEqual([2, 3]);
+    // (and nothing of a unit not all of whose atoms are in the drawing after: no structure to say it by)
+    const gone: Model = { atoms: butene(true).atoms.filter((a) => a.id !== 3), bonds: butene(true).bonds.filter((b) => b.a !== 3 && b.b !== 3) };
+    expect(await notesOf(butene(), gone, changes, undefined)).toEqual([]);
   });
 
   it("says a double bond drawn 'either' is now marked unknown, and says nothing of one whose group was deleted", () => {
