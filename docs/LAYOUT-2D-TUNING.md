@@ -527,7 +527,9 @@ and the held-out list takes new ones. What it showed, by kind:
   flat drawing can lay out without a crossing. The whole is drawn as a
   solid seen down an axis, and loses to the flat drawing (61 against 32):
   its four O's, tert-butyl, methyl and seven centre H's crowd any view of
-  so compact a solid. Lean-away does not apply: it opens narrow gaps
+  so compact a solid. The two bonds its lactone crosses are drawn broken
+  behind it, as the configuration has them (docs/LAYOUT-2D.md, *Two bonds
+  that cross outside a cage*). Lean-away does not apply: it opens narrow gaps
   between groups, and here the rings themselves cannot lie flat. The
   usual drawing lays its lactone and first cyclopentane flat, draws the
   ether O27 as a one-atom bridge from C7 to C26, and the rest in

@@ -87,7 +87,7 @@ src/
   lib/chem/perception/projection/  the solids the projection tools draw and read (pure geometry, bond length 1): solids.ts - the ideal chair and its flip, boat,
                           half-chair, envelope, Haworth ring, Newman pair, rings fused on a chair - and views.ts - the standard views, the textbook's
                           chair and Haworth ring as drawn (`drawn`) and their depth - and embed.ts, the solid of a structure's rings found from its bonds alone (`embed`, `solidOf`: the order of
-                          atoms the structure leaves alike is handed in), and ringShape.ts, which ring of it is a chair, a boat or flat. The layout draws these solids and asks them of the core. It imports nothing outside its folder.
+                          atoms the structure leaves alike is handed in), ringShape.ts, which ring of it is a chair, a boat or flat, and crossed.ts, which of two bonds that cross in a flat drawing is behind. The layout draws these solids and asks them of the core. It imports nothing outside its folder.
   samples/                textbook structures and reactions for the tests and the workflow's 3D node
                           (see samples/README.md)
   ui/layouts/TopBar       custom title bar: tabs, "+" (a new workspace), online/offline, Save (the workspace in front), Settings,
