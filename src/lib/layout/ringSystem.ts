@@ -362,6 +362,19 @@ function runsOf(mol: Molecule): Runs {
  * where each of those turns its lactone's C=O into it, or none is left.
  */
 export function macrocycleVariants(mol: Molecule, ring: number[], rings: number[][]): Way[] {
+  let kept = waysKept.get(mol);
+  if (!kept) waysKept.set(mol, (kept = new Map()));
+  const asked = [ring, ...rings].map((r) => r.join()).join(";");
+  const ways = kept.get(asked) ?? macrocycleWays(mol, ring, rings);
+  kept.set(asked, ways);
+  return ways;
+}
+
+/** The ways each macrocycle of a molecule is tried (`macrocycleVariants`), by the ring and the rings about it as they are asked for: worked out once, though every way placed asks again. */
+const waysKept = new WeakMap<Molecule, Map<string, Way[]>>();
+
+/** The ways `macrocycleVariants` tries, worked out. */
+function macrocycleWays(mol: Molecule, ring: number[], rings: number[][]): Way[] {
   const fixed = fixedDoubles(mol, ring);
   const byClass = outlinesByClass(mol, ring, rings, fixed);
   if (byClass) return byClass.map((shape) => ({ shape, at: (i: number) => i }));
