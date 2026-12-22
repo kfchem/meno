@@ -39,11 +39,13 @@ const RESIDUES: Record<string, string> = {
   o: "N[C@@H](COC(=O)CCCCCCC)C(=O)",
   // (a phenyl hung half way along)
   p: lys("C(=O)CCCC(c1ccccc1)CCCCCCCCC"),
-  // not long, or not a line: an acetyl; a Z double bond in the middle; a ring along the way, its seventh atom on
+  // not long, or not a line: an acetyl; a Z double bond in the middle; a ring along the way, its seventh atom on; a chain in two from its
+  // eighth atom on, each of them ten atoms or more
   c: lys("C(=O)C"),
   z: lys("C(=O)CCCCCCC/C=C\\CCCCCCCC"),
   e: lys("C(=O)CCCCCCC/C=C/CCCCCCCC"),
   y: lys("C(=O)c1ccc(cc1)CCCCCCCCCCCC"),
+  w: lys("C(=O)C(CCCCCCCCCCCC)CCCCCCCCCCCCCC"),
 };
 
 const heavy = (smiles: string) => (smiles.match(/\[[^\]]*\]|[BCNOSPFI]|[cnos]/g) ?? []).length;
@@ -263,8 +265,8 @@ describe("which side chains are long", () => {
     expect(found("AApAA")).toHaveLength(1);
   });
 
-  it("takes no amino acid's own side chain, no short acyl, none a Z double bond turns off its line, none through a ring", () => {
-    for (const r of ["R", "E", "Q", "c", "z", "y"]) expect(found(`AA${r}AA`)).toEqual([]);
+  it("takes no amino acid's own side chain, no short acyl, none a Z double bond turns off its line, none through a ring, none in two", () => {
+    for (const r of ["R", "E", "Q", "c", "z", "y", "w"]) expect(found(`AA${r}AA`)).toEqual([]);
   });
 
   it("takes none on a main chain with a ring on it other than a proline's, and none that may not be moved", () => {
