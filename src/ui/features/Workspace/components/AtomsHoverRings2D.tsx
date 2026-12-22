@@ -2,11 +2,11 @@ import { useRef, useState } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { bandStep, type BandClock } from "./hoverBand";
 import { useEditor } from "../store";
-import { COLORS, ALPHA } from "../../../theme/colors";
+import { BLUE_MARK, markDepth, markStrength } from "./blueMark";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { ATOM_HOVER_RING_RADIUS_RATIO } from "../constants";
 import { useDrawnLayout } from "./drawnLayoutContext";
-import { RING_IN, RING_OUT, easeOutBack, easeOutCubic } from "./ringTiming";
+import { RING_IN, RING_OUT, easeOutBack } from "./ringTiming";
 
 /** How long a pulse runs, in seconds: as a bond's band's (HoverOverlay2D). */
 const PULSE = 0.16;
@@ -89,17 +89,11 @@ export default function AtomsHoverRings2D() {
         const swing = Math.sin(Math.PI * r.pulse);
         const s = radius * Math.max(0, easeOutBack(r.u)) * (1 - 0.25 * swing);
         if (s <= 1e-5) return null;
+        const strength = Math.min(1, markStrength(r.u) * (1 + 0.35 * swing));
         return (
-          <mesh key={k} position={[r.x, r.y, -0.02]} scale={[s, s, 1]}>
+          <mesh key={k} position={[r.x, r.y, markDepth(strength)]} scale={[s, s, 1]}>
             <circleGeometry args={[1, 64]} />
-            <meshBasicMaterial
-              color={COLORS.highlight}
-              transparent
-              opacity={Math.min(1, ALPHA.highlight * easeOutCubic(r.u) * (1 + 0.35 * swing))}
-              depthTest={true}
-              depthWrite={false}
-              toneMapped={false}
-            />
+            <meshBasicMaterial {...BLUE_MARK} opacity={strength} />
           </mesh>
         );
       })}

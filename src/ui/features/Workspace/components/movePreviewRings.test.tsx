@@ -9,13 +9,24 @@ import { editorLayoutOptions } from "../layoutOptions";
 import { DEFAULT_STYLE_CHOICE, styleOf } from "../../../../lib/chem/style";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { DRAG_DOT_RADIUS_RATIO } from "../utils/dragDots";
-import { COLORS } from "../../../theme/colors";
+import { ALPHA, COLORS } from "../../../theme/colors";
 import MovePreview2D from "./MovePreview2D";
+import ExtendPreview2D from "./ExtendPreview2D";
+import ClickBondPreview2D from "./ClickBondPreview2D";
+import AtomsHoverRings2D from "./AtomsHoverRings2D";
+import HoverOverlay2D from "./HoverOverlay2D";
+import StrokeStart2D from "./StrokeStart2D";
+import SnapArc2D from "./SnapArc2D";
+import ChainGuide2D from "./ChainGuide2D";
+import PushDraw2D from "./PushDraw2D";
+import { BLUE_MARK, markDepth, markStrength } from "./blueMark";
+import { SELECTION_DEPTH } from "./selectionShade";
 import { RING_IN, RING_OUT, easeOutBack, easeOutCubic } from "./ringTiming";
 
-// The rings a drag shows (components/MovePreview2D): at each end of the thin lines it draws - the atoms they run from, and the pointer's -
-// coming in as the drag begins, as the ring behind an atom under the pointer does (components/ringTiming), and going out from where they
-// were once it ends. Drawn by the page's own frames, which are run here by hand.
+// What a drag draws besides the drawing (components/dragLines): its thin lines and a dot at each of their ends - the atoms they run from,
+// and the pointer's - coming in as the drag begins, as the ring behind an atom under the pointer does (components/ringTiming), and going
+// out from where they were once it ends; the one blue of them all, whatever is moved or drawn out (components/blueMark). Drawn by the
+// page's own frames, which are run here by hand.
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 extend(THREE as never);
@@ -33,7 +44,7 @@ function nothingDrawn(): object {
   const own = {
     render: none,
     getPixelRatio: () => 1,
-    domElement: { style: {}, dataset: {}, addEventListener: none, removeEventListener: none },
+    domElement: { style: {}, dataset: {}, getBoundingClientRect: () => ({ left: 0, top: 0, width: 800, height: 600 }), addEventListener: none, removeEventListener: none },
     xr: { enabled: false, isPresenting: false, addEventListener: none, removeEventListener: none, setAnimationLoop: none },
   };
   return new Proxy(own, handler);
@@ -50,9 +61,17 @@ const L = NOMINAL_BOND_LENGTH;
 const R = DRAG_DOT_RADIUS_RATIO * L;
 const FRAME = 1000 / 60;
 
-/** A page with a chain of three atoms (a - b - c, b in the middle) and the drag's layer; frames run by hand. */
+/** A page with a chain of three atoms (a - b - c, b in the middle) and the layers of what is moved, drawn out and pointed at; frames run by hand. */
 async function page() {
-  vi.stubGlobal("window", { addEventListener: () => undefined, removeEventListener: () => undefined, setTimeout, clearTimeout, devicePixelRatio: 1 });
+  const listening = new Map<string, Set<(e: unknown) => void>>();
+  vi.stubGlobal("window", {
+    addEventListener: (type: string, f: (e: unknown) => void) => void (listening.get(type) ?? listening.set(type, new Set()).get(type)!).add(f),
+    removeEventListener: (type: string, f: (e: unknown) => void) => void listening.get(type)?.delete(f),
+    setTimeout,
+    clearTimeout,
+    devicePixelRatio: 1,
+  });
+  const fire = (type: string, e: object) => [...(listening.get(type) ?? [])].forEach((f) => f(e));
   vi.stubGlobal("requestAnimationFrame", () => 0);
   vi.stubGlobal("cancelAnimationFrame", () => undefined);
   const doc = createWorkspaceDocument();
@@ -64,7 +83,16 @@ async function page() {
   st().addBond(a, b, 1);
   st().addBond(b, c, 1);
   const opts = editorLayoutOptions(styleOf(DEFAULT_STYLE_CHOICE));
-  const layout = { atoms: [], bonds: [], opts, layout: { texts: [], lines: [] }, laidAt: 1 } as unknown as DrawnLayout;
+  const layout = {
+    // (read as it is drawn: the store has its atoms once the page is up)
+    get atoms() {
+      return st().model.atoms;
+    },
+    bonds: [],
+    opts,
+    layout: { texts: [], lines: [] },
+    laidAt: 1,
+  } as unknown as DrawnLayout;
   const canvas = { style: {}, width: 800, height: 600, addEventListener: () => undefined, removeEventListener: () => undefined } as unknown as HTMLCanvasElement;
   const root = createRoot(canvas);
   await act(async () => {
@@ -73,7 +101,29 @@ async function page() {
       <EditorProvider tabId="t" document={doc}>
         <DrawnLayoutContext.Provider value={layout}>
           <DrawnZoomContext.Provider value={drawnZoomOf(1)}>
-            <MovePreview2D />
+            <group name="move">
+              <MovePreview2D />
+            </group>
+            <group name="extend">
+              <ExtendPreview2D />
+            </group>
+            <group name="click">
+              <ClickBondPreview2D />
+            </group>
+            <group name="chain">
+              <ChainGuide2D />
+            </group>
+            <group name="hover">
+              <AtomsHoverRings2D />
+              <HoverOverlay2D />
+              <StrokeStart2D />
+            </group>
+            <group name="arc">
+              <SnapArc2D />
+            </group>
+            <group name="push">
+              <PushDraw2D />
+            </group>
           </DrawnZoomContext.Provider>
         </DrawnLayoutContext.Provider>
       </EditorProvider>,
@@ -90,31 +140,34 @@ async function page() {
   const frames = async (n: number) => {
     for (let i = 0; i < n; i++) {
       clock += FRAME;
-      three.advance(clock);
-      await act(async () => undefined);
+      await act(async () => three.advance(clock / 1000));
     }
   };
-  const rings = () => {
-    let m: THREE.InstancedMesh | undefined;
-    three.scene.traverse((o) => {
-      if (o.name === "drag rings") m = o as THREE.InstancedMesh;
+  /** The meshes of a layer that are drawn: visible, and all they hang from. */
+  const drawnIn = (layer: string) => {
+    const out: THREE.Mesh[] = [];
+    three.scene.getObjectByName(layer)!.traverseVisible((o) => {
+      if ((o as THREE.Mesh).isMesh) out.push(o as THREE.Mesh);
     });
-    const at: { x: number; y: number; size: number }[] = [];
-    for (let i = 0; i < (m?.count ?? 0); i++) {
+    return out;
+  };
+  const named = (layer: string, name: string) => drawnIn(layer).find((o) => o.name === name) as THREE.InstancedMesh | undefined;
+  const places = (m: THREE.InstancedMesh | undefined) =>
+    Array.from({ length: m?.count ?? 0 }, (_, i) => {
       const mat = new THREE.Matrix4();
       m!.getMatrixAt(i, mat);
       const e = mat.elements;
-      at.push({ x: e[12], y: e[13], size: e[0] });
-    }
-    let lines: THREE.InstancedMesh | undefined;
-    three.scene.traverse((o) => {
-      if (o.name === "drag lines") lines = o as THREE.InstancedMesh;
+      return { x: e[12], y: e[13], size: Math.hypot(e[0], e[1]), wide: Math.hypot(e[4], e[5]) };
     });
-    const mat = (m!.material as THREE.MeshBasicMaterial);
-    const lineMat = lines!.material as THREE.MeshBasicMaterial;
-    return { shown: !!m?.visible, at, opacity: mat.opacity, colour: mat.color.getHex(), line: lineMat.opacity, lineColour: lineMat.color.getHex() };
+  /** What a layer's drag draws now: its dots, and its lines. */
+  const rings = (layer = "move") => {
+    const [dots, lines] = [named(layer, "drag dots"), named(layer, "drag lines")];
+    const [mat, lineMat] = [dots?.material, lines?.material] as (THREE.MeshBasicMaterial | undefined)[];
+    return { shown: !!dots && !!lines, at: places(dots), lines: places(lines), opacity: mat?.opacity ?? 0, colour: mat?.color.getHex(), line: lineMat?.opacity ?? 0, lineColour: lineMat?.color.getHex() };
   };
-  return { st, a, b, c, frames, rings, three };
+  // (a first frame starts the clock)
+  await frames(1);
+  return { st, a, b, c, frames, rings, drawnIn, fire, three };
 }
 
 describe("the rings of a drag", () => {
@@ -153,7 +206,7 @@ describe("the rings of a drag", () => {
     expect(rest.opacity).toBeCloseTo(rest.line, 6);
     // (and on its way in, that strength as the hover ring's strength comes in)
     expect(first.opacity).toBeCloseTo(rest.line * easeOutCubic(u), 6);
-    expect(rest.line).toBeGreaterThan(0);
+    expect(rest.line).toBeCloseTo(ALPHA.highlight, 6);
   });
 
   it("follow the pointer at every frame, and a ring at each of the middle atom's two neighbours", async () => {
@@ -164,10 +217,10 @@ describe("the rings of a drag", () => {
     });
     await w.frames(10);
     const one = w.rings().at.map((p) => p.x.toFixed(4) + "," + p.y.toFixed(4));
-    expect(one).toEqual(["0.0000,0.0000", (2 * L).toFixed(4) + ",0.0000", L.toFixed(4) + ",0.5000"]);
+    expect(one).toEqual(["0.0000,0.0000", L.toFixed(4) + ",0.5000", (2 * L).toFixed(4) + ",0.0000"]);
     await act(async () => w.st().updateMovePointer(L + 0.2, 0.7));
     await w.frames(1);
-    expect(w.rings().at[2]).toMatchObject({ x: expect.closeTo(L + 0.2, 5), y: expect.closeTo(0.7, 5) });
+    expect(w.rings().at[1]).toMatchObject({ x: expect.closeTo(L + 0.2, 5), y: expect.closeTo(0.7, 5) });
   });
 
   it("come at a bond dragged: at where the pointer holds its two atoms, and at the neighbour it keeps", async () => {
@@ -192,13 +245,9 @@ describe("the rings of a drag", () => {
       w.st().updateMovePointer(L, 0.5);
     });
     await w.frames(10);
-    const mats: THREE.MeshBasicMaterial[] = [];
-    w.three.scene.traverse((o) => {
-      const m = (o as THREE.Mesh).material as THREE.MeshBasicMaterial | undefined;
-      if (m?.isMeshBasicMaterial) mats.push(m);
-    });
-    // the lines, the dots at their ends, and the dot at the pointer and its outline
-    expect(mats).toHaveLength(4);
+    const mats = w.drawnIn("move").map((o) => o.material as THREE.MeshBasicMaterial);
+    // the lines, and the dots at their ends
+    expect(mats).toHaveLength(2);
     for (const m of mats) {
       expect(m.stencilWrite).toBe(true);
       expect(m.stencilFunc).toBe(THREE.NotEqualStencilFunc);
@@ -228,5 +277,140 @@ describe("the rings of a drag", () => {
     const gone = w.rings();
     expect(gone.shown).toBe(false);
     expect(gone.at).toHaveLength(0);
+  });
+});
+
+/** Each thing moved or drawn out: how it is begun, how it is let go, its layer, and how many lines and dots it has. */
+type Page = Awaited<ReturnType<typeof page>>;
+const drags: [string, { layer: string; lines: number; dots: number; begin: (w: Page) => void; end: (w: Page) => void }][] = [
+  ["an atom with one bond", { layer: "move", lines: 1, dots: 2, begin: (w) => (w.st().beginMoveDrag(w.a, { x: 0, y: 0 }), w.st().updateMovePointer(-0.3, 0.4)), end: (w) => w.st().endMoveDrag() }],
+  ["an atom with two bonds", { layer: "move", lines: 2, dots: 3, begin: (w) => (w.st().beginMoveDrag(w.b, { x: L, y: 0 }), w.st().updateMovePointer(L, 0.5)), end: (w) => w.st().endMoveDrag() }],
+  ["a bond", { layer: "move", lines: 2, dots: 3, begin: (w) => (w.st().beginBondDrag(w.st().model.bonds[0].id, { x: L / 2, y: 0 }), w.st().updateMovePointer(L / 2, 0.5)), end: (w) => w.st().endMoveDrag() }],
+  ["a bond drawn out of an atom", { layer: "extend", lines: 1, dots: 2, begin: (w) => (w.st().startExtend(w.c, "bond"), w.st().updateExtend(3 * L, 0.6)), end: (w) => w.st().cancelExtend() }],
+  [
+    "a bond a click would draw",
+    {
+      layer: "click",
+      lines: 1,
+      dots: 2,
+      begin: (w) => (w.st().setHoveredFromId(w.c), w.fire("pointermove", { altKey: true, buttons: 0, clientX: 700, clientY: 200 })),
+      end: (w) => w.fire("keyup", { altKey: false }),
+    },
+  ],
+];
+
+describe("the one look of whatever is moved or drawn out", () => {
+  it.each(drags)("%s: one blue, one strength, lines as wide as the drawing's, a dot at each end", async (_, d) => {
+    const w = await page();
+    await act(async () => void d.begin(w));
+    const width: number[] = [];
+    for (let i = 0; i < 12; i++) {
+      await w.frames(1);
+      const now = w.rings(d.layer);
+      expect(now.shown).toBe(true);
+      // (lines and dots one shade at every frame on their way in)
+      expect(now.line).toBe(now.opacity);
+      width.push(...now.lines.map((l) => l.wide));
+    }
+    const held = w.rings(d.layer);
+    expect(held.lines).toHaveLength(d.lines);
+    expect(held.at).toHaveLength(d.dots);
+    expect(held.line).toBeCloseTo(ALPHA.highlight, 6);
+    expect(held.lineColour).toBe(new THREE.Color(COLORS.highlight).getHex());
+    expect(held.at[0].size).toBeCloseTo(R, 6);
+    // (one width from the first frame to the last: the drawing's own line's)
+    const own = editorLayoutOptions(styleOf(DEFAULT_STYLE_CHOICE)).lineWidthPx;
+    for (const x of width) expect(x).toBeCloseTo(own, 6);
+  });
+
+  it.each(drags)("%s: let go, its lines and dots go out together where they were, within the ring's time", async (_, d) => {
+    const w = await page();
+    await act(async () => void d.begin(w));
+    await w.frames(20);
+    const held = w.rings(d.layer);
+    await act(async () => void d.end(w));
+    let before = held.line;
+    const out = Math.round(RING_OUT * 60);
+    for (let i = 1; i < out; i++) {
+      await w.frames(1);
+      const now = w.rings(d.layer);
+      expect(now.shown).toBe(true);
+      expect(now.line).toBe(now.opacity);
+      expect(now.line).toBeLessThan(before);
+      expect(now.line).toBeCloseTo(markStrength(1 - i / (RING_OUT * 60)), 3);
+      expect(now.lines.map((l) => l.x)).toEqual(held.lines.map((l) => l.x));
+      expect(now.lines[0].wide).toBeCloseTo(held.lines[0].wide, 6);
+      before = now.line;
+    }
+    await w.frames(2);
+    expect(w.rings(d.layer).shown).toBe(false);
+  });
+
+  it("the trail of a chain: that blue, a dot where it begins and at the pointer, and eased out as the chain ends", async () => {
+    const w = await page();
+    await act(async () => {
+      w.st().startExtend(w.c, "chain", true);
+      for (let i = 1; i <= 12; i++) w.st().updateExtend(2 * L + (i * L) / 4, 0.1 * (i % 2));
+    });
+    await w.frames(20);
+    const held = w.rings("chain");
+    expect(held.lines.length).toBeGreaterThan(3);
+    expect(held.at).toHaveLength(2);
+    expect(held.at[1]).toMatchObject({ x: expect.closeTo(5 * L, 5), y: expect.closeTo(0, 5) });
+    expect(held.line).toBeCloseTo(ALPHA.highlight, 6);
+    await act(async () => w.st().cancelExtend());
+    await w.frames(2);
+    const going = w.rings("chain");
+    expect(going.shown).toBe(true);
+    expect(going.line).toBeLessThan(held.line);
+    await w.frames(Math.ceil(RING_OUT * 60));
+    expect(w.rings("chain").shown).toBe(false);
+  });
+
+  it("an electron-pushing arrow: that blue while it follows the pointer, eased in, and out where it was let go", async () => {
+    const w = await page();
+    const mat = () => w.drawnIn("push").map((o) => o.material as THREE.MeshBasicMaterial)[0];
+    await act(async () => w.st().setPushDraw({ from: { atom: w.a }, half: false, pointer: { x: 0, y: 3 * L }, to: null } as never));
+    await w.frames(1);
+    expect(mat().opacity).toBeGreaterThan(0);
+    expect(mat().opacity).toBeLessThan(ALPHA.highlight);
+    await w.frames(20);
+    expect(mat().opacity).toBeCloseTo(ALPHA.highlight, 6);
+    expect(mat().color.getHex()).toBe(new THREE.Color(COLORS.highlight).getHex());
+    await act(async () => w.st().setPushDraw(null));
+    await w.frames(2);
+    expect(mat().opacity).toBeGreaterThan(0);
+    expect(mat().opacity).toBeLessThan(ALPHA.highlight);
+    await w.frames(Math.ceil(RING_OUT * 60));
+    expect(mat()).toBeUndefined();
+  });
+
+  it("where a mark the pointer is on meets a drag's line, each pixel is the one blue: one stencil for all, the stronger drawn first", async () => {
+    const w = await page();
+    await act(async () => {
+      w.st().startExtend(w.c, "bond");
+      // (at 120 degrees from the bond it has: its arc shown)
+      w.st().updateExtend(2 * L + L * Math.cos(Math.PI / 3), L * Math.sin(Math.PI / 3));
+      w.st().setHoveredFromId(w.c);
+    });
+    await w.frames(3);
+    const arc = w.drawnIn("arc");
+    expect(arc).toHaveLength(1);
+    const marks = [...w.drawnIn("hover"), ...w.drawnIn("extend"), ...arc];
+    expect(marks).toHaveLength(4);
+    const z = (o: THREE.Object3D) => o.getWorldPosition(new THREE.Vector3()).z;
+    for (const m of marks) {
+      const mat = m.material as THREE.MeshBasicMaterial;
+      for (const k of ["stencilWrite", "stencilRef", "stencilFunc", "stencilZPass", "depthWrite"] as const) expect(mat[k]).toBe(BLUE_MARK[k]);
+      expect(mat.color.getHex()).toBe(new THREE.Color(COLORS.highlight).getHex());
+      // (the arc is drawn after them all, over the drawing)
+      if (m !== arc[0]) expect(z(m)).toBeCloseTo(markDepth(mat.opacity), 9);
+    }
+  });
+
+  it("the depths: the stronger the deeper, all behind the drawing and over the selection's shade", () => {
+    expect(markDepth(0.6)).toBeLessThan(markDepth(0.2));
+    expect(markDepth(0)).toBeLessThan(0);
+    expect(markDepth(1)).toBeGreaterThan(Math.max(SELECTION_DEPTH.disc, SELECTION_DEPTH.band));
   });
 });
