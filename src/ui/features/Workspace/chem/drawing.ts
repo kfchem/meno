@@ -335,11 +335,14 @@ export function forFlatReaders(drawnGiven: Model, recognised = true): WriterMode
  * The stereocentres and double bonds the drawing shows only by luck, by id
  * (lib/layout/drawn `unsureStereo`): marked on the canvas, as a valence
  * problem is, so that none is shown as if it were certain (the maintainer,
- * 2026-10-11).
+ * 2026-10-11). While a gesture is under way (`moving`), a structure it only
+ * carries keeps what was found: a turn keeps every angle, and what of the
+ * reading goes by the way a drawing lies on the page - a Haworth ring's, a
+ * Fischer projection's - is read again, once, when the gesture ends.
  */
-export function unsureOf(model: Model, kept?: StructureValues<Unsure>): { atoms: Set<number>; bonds: Set<number>; said: Map<number, string> } {
+export function unsureOf(model: Model, kept?: StructureValues<Unsure>, moving = false): { atoms: Set<number>; bonds: Set<number>; said: Map<number, string> } {
   // (a structure at a time, what was found in each kept while it is the same - see byStructure)
-  const found = kept ? byStructure(model, kept, unsureIn) : [unsureIn(model)];
+  const found = kept ? byStructure(model, kept, unsureIn, moving) : [unsureIn(model)];
   return { atoms: new Set(found.flatMap((f) => f.atoms)), bonds: new Set(found.flatMap((f) => f.bonds)), said: new Map(found.flatMap((f) => f.said ?? [])) };
 }
 

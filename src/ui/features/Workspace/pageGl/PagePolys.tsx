@@ -1,5 +1,5 @@
 import { useThree } from "@react-three/fiber";
-import { useEffect, useMemo, useState } from "react";
+import { memo, useEffect, useMemo, useState } from "react";
 import * as THREE from "three";
 import { polyTriangles } from "../components/polyTriangles";
 import { PAGE_GL_ORDER } from "./PageShapes";
@@ -14,7 +14,7 @@ const colour = new THREE.Color();
  * as they are, they are triangulated again whenever they change - under the
  * page's words, over its boxes drawn before them.
  */
-export default function PagePolys({ items, order = PAGE_GL_ORDER }: { items: readonly PagePoly[]; order?: number }) {
+export default memo(function PagePolys({ items, order = PAGE_GL_ORDER }: { items: readonly PagePoly[]; order?: number }) {
   const invalidate = useThree((s) => s.invalidate);
   const material = useMemo(() => new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthTest: false, depthWrite: false }), []);
   // (a geometry of its own each time they change, the last let go - as PageIcons, for the app's WebKit)
@@ -48,4 +48,4 @@ export default function PagePolys({ items, order = PAGE_GL_ORDER }: { items: rea
     return () => g.dispose();
   }, [items, invalidate]);
   return geometry ? <mesh geometry={geometry} material={material} renderOrder={order} frustumCulled={false} /> : null;
-}
+});
