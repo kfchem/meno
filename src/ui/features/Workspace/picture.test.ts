@@ -6,7 +6,8 @@ import { withText } from "../../../lib/binary/png";
 import { NOMINAL_BOND_LENGTH } from "../../../lib/chem/acs";
 import { ACS_1996, inPoints } from "../../../lib/chem/style";
 import { structureInDrop, structureOnClipboard } from "./chem/fromClipboard";
-import { onlySolids, pictureDpiFor, pictureItems, rasterFrame, structureInPicture, structurePicture } from "./picture";
+import { laidOut, onlySolids, pictureDpiFor, pictureItems, rasterFrame, structureInPicture, structurePicture } from "./picture";
+import { useCopiedPicture } from "../../../lib/settings/copiedPicture";
 import { SolidsNotDrawn, type Layout } from "../../../lib/chem/layout2d";
 import { emfRecords } from "../../../lib/chem/emf";
 import { ballSegmentsFor, PICTURE_CONTEXT, tilesOf } from "./render3d";
@@ -25,10 +26,11 @@ vi.mock("./render3d", async (real) => {
   return {
     ...own,
     solidsDrawnInSteps: async (ms: unknown, layout: { solids?: Parameters<typeof solidsBounds>[0] }) => drawn(ms, layout),
-    solidsImageOn: (d: { bounds: { min: { x: number; y: number }; max: { x: number; y: number } } }, layout: { solidsImage?: unknown }) => {
+    solidsImageOn: async (d: { bounds: { min: { x: number; y: number }; max: { x: number; y: number } } }, layout: { solidsImage?: unknown }) => {
       layout.solidsImage = { href: "data:image/png;base64,AAAA", bounds: d.bounds };
-      return { png: new Uint8Array([137, 80, 78, 71]), rgba: new Uint8Array(4), width: 1, height: 1, bounds: d.bounds };
+      return new Uint8Array([137, 80, 78, 71]);
     },
+    solidsPicture: (d: { bounds: unknown }, png: Uint8Array) => ({ png, rgba: new Uint8Array(4), width: 1, height: 1, bounds: d.bounds }),
   };
 });
 afterEach(() => {
@@ -164,6 +166,23 @@ describe("a drop", () => {
 });
 
 describe("the resolution a copied picture is made at", () => {
+  it("is noted for Settings where the molecules in 3D were too large for the one asked for, and not where they were not", async () => {
+    const solid = { atoms: [{ el: "O", x: 0, y: 0, z: 0 }], bonds: [], at: { x: 6, y: 0 } };
+    const part = { ...model, molecules3d: [solid] };
+    const { layout } = laidOut(part, aromatic, ACS_1996);
+    // (the stand-in canvas has one pixel to the page's unit: this many to the inch)
+    const at = Math.floor(96 / layout.zoom + 1e-6);
+    // (Settings offers three; any may be asked for)
+    const asked = (dpi: number) => dpi as 300;
+    await pictureItems(part, aromatic, ACS_1996, undefined, asked(at));
+    expect(useCopiedPicture.getState().lowered).toBeNull();
+    await pictureItems(part, aromatic, ACS_1996, undefined, asked(at + 200));
+    expect(useCopiedPicture.getState().lowered).toEqual({ asked: at + 200, made: at });
+    // (a drawing alone, made as asked: the last copy's no longer said)
+    await pictureItems(model, aromatic, ACS_1996, undefined, asked(at + 200));
+    expect(useCopiedPicture.getState().lowered).toBeNull();
+  });
+
   it("is the one asked for, or lower for a picture so large it would come to more than 48 million pixels", () => {
     // (a structure two by one and a half inches: 600 dpi is 1200 by 900 pixels)
     expect(pictureDpiFor(192, 144, 600)).toBe(600);
