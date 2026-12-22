@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { addMolecule3d, createWorkspaceDocument } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import { chosenPath } from "./molecule3d";
-import { menuOn3d } from "./menuOn3d";
+import { completedFrom, menuOn3d, wholeOn3d } from "./menuOn3d";
 import { menuScope, partsScope } from "./menuScope";
 
 // A right-click on a molecule in 3D, as the page makes it: in 3D the thing under the pointer is the atom or the bond
@@ -120,5 +120,89 @@ describe("a right-click on a molecule in 3D", () => {
     expect(st().chosen3d).toBeNull();
     st().selectAlone3d(id, { atom: 0 });
     expect(st().chosen3d).toBeNull();
+  });
+});
+
+// A PDB entry of a chain of two residues, two ligands of two atoms each, bonds by index, and a calcium ion; written by hand.
+const twoLigands = {
+  atoms: [
+    { el: "C", x: 0, y: 0, z: 0 },
+    { el: "C", x: 3.8, y: 0, z: 0 },
+    { el: "C", x: 0, y: 9, z: 0 },
+    { el: "O", x: 1.2, y: 9, z: 0 },
+    { el: "C", x: 0, y: 18, z: 0 },
+    { el: "O", x: 1.2, y: 18, z: 0 },
+    { el: "Ca", x: 9, y: 9, z: 0 },
+  ],
+  bonds: [
+    { a1: 2, a2: 3, order: 1 },
+    { a1: 4, a2: 5, order: 1 },
+  ],
+  bondOrders: "unknown" as const,
+  biopolymer: {
+    names: ["CA", "CA", "C1", "O1", "C1", "O1", "CA"],
+    residueOf: [0, 1, 2, 2, 3, 3, 4],
+    residues: [
+      { name: "ALA", chain: "A", seq: 1, iCode: "", standard: true },
+      { name: "ALA", chain: "A", seq: 2, iCode: "", standard: true },
+      { name: "LIG", chain: "A", seq: 101, iCode: "", standard: false },
+      { name: "LIG", chain: "A", seq: 102, iCode: "", standard: false },
+      { name: "CA", chain: "A", seq: 103, iCode: "", standard: false },
+    ],
+    structure: [null, null, null, null, null],
+  },
+};
+
+describe("what a molecule's menu completes: its bond orders, its hydrogens", () => {
+  function entry(m: Parameters<typeof addMolecule3d>[1]) {
+    const doc = createWorkspaceDocument();
+    doc.edit("add", (d) => addMolecule3d(d, m));
+    const store = createEditorStore(doc);
+    connectStoreToDocument(store, doc);
+    const st = () => store.getState();
+    const id = st().molecules3d[0].id;
+    /** The menu a right press on an atom, on a bond or off them opens, and what it completes. */
+    const completes = (part: { atom: number } | { bond: number } | null) => {
+      st().setPressed3d({ id, atom: part && "atom" in part ? part.atom : null, bond: part && "bond" in part ? part.bond : null });
+      return completedFrom(st().molecules3d[0], menuOn3d(store, id), st().chosen3d);
+    };
+    return { store, st, id, completes };
+  }
+
+  it("on an atom or a bond of a ligand: that ligand, of the several there are", () => {
+    const { completes } = entry({ ...twoLigands, at: { x: 0, y: 0 } });
+    expect(completes({ atom: 5 })).toEqual({ atom: 5, part: [4, 5] });
+    expect(completes({ atom: 2 })).toEqual({ atom: 2, part: [2, 3] });
+    expect(completes({ bond: 1 })).toEqual({ atom: 4, part: [4, 5] });
+  });
+
+  it("on a chain's atom, or a lone ion: nothing", () => {
+    const { completes } = entry({ ...twoLigands, at: { x: 0, y: 0 } });
+    expect(completes({ atom: 1 }).part).toBeNull();
+    expect(completes({ atom: 6 }).part).toBeNull();
+  });
+
+  it("with several atoms selected: the ligand that holds them all, and nothing where they are not of one", () => {
+    const { st, id, completes } = entry({ ...twoLigands, at: { x: 0, y: 0 } });
+    for (const atom of [2, 3]) st().chooseAtom3d(id, atom);
+    expect(completes({ atom: 3 }).part).toEqual([2, 3]);
+    st().chooseAtom3d(id, 5);
+    expect(st().chosen3d?.atoms).toEqual([2, 3, 5]);
+    expect(completes({ atom: 3 }).part).toBeNull();
+  });
+
+  it("on the entry's own menu: the ligand under the pointer, it selected whole; else its only one, and of several, none", () => {
+    const { store, st, id, completes } = entry({ ...twoLigands, at: { x: 0, y: 0 } });
+    expect(completes(null)).toEqual({ atom: null, part: null });
+    expect(completedFrom(st().molecules3d[0], wholeOn3d(store, id), st().chosen3d).part).toBeNull();
+    expect(completes({ atom: 5 })).toEqual({ atom: 5, part: [4, 5] });
+    const one = { ...twoLigands, atoms: twoLigands.atoms.slice(0, 4), bonds: twoLigands.bonds.slice(0, 1), biopolymer: { ...twoLigands.biopolymer, names: twoLigands.biopolymer.names.slice(0, 4), residueOf: [0, 1, 2, 2], residues: twoLigands.biopolymer.residues.slice(0, 3), structure: [null, null, null] } };
+    expect(entry({ ...one, at: { x: 0, y: 0 } }).completes(null).part).toEqual([2, 3]);
+  });
+
+  it("of a molecule that is no PDB entry: all of it on its own menu, and nothing on its atoms'", () => {
+    const { completes } = entry({ ...butane, at: { x: 0, y: 0 } });
+    expect(completes({ atom: 1 })).toEqual({ atom: 1, part: null });
+    expect(completes(null).part).toEqual([0, 1, 2, 3]);
   });
 });

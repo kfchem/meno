@@ -116,6 +116,12 @@ export function partOf(m: Pick<Molecule3D, "atoms" | "bonds" | "biopolymer">, at
   return groups.length === 1 ? groups[0] : null;
 }
 
+/** The ligand of a PDB entry that holds every one of `atoms`; null where one of them is in a chain, water or another ligand, or there is none - and for a molecule that is no PDB entry. */
+export function ligandOf(m: Pick<Molecule3D, "atoms" | "bonds" | "biopolymer">, atoms: readonly number[]): number[] | null {
+  if (!atoms.length) return null;
+  return ligandGroups(m).find((g) => atoms.every((i) => g.includes(i))) ?? null;
+}
+
 type Known = Pick<Molecule3D, "atoms" | "bonds" | "biopolymer" | "bondOrders" | "unknownOrders" | "chainOrders">;
 
 /** The atoms whose bond orders are unknown: a PDB entry's ligands' that are - all its ligands', before any were sought - or else, unknown, all of it. */

@@ -3,7 +3,7 @@ import { writeMolfile3d } from "../../../../lib/chem/molWriter";
 import type { Molecule3D } from "../store/types";
 import type { Component } from "../../../../lib/chem/ccd";
 import { bondsByDistance } from "../../../../utils/structureParsers";
-import { blockOf, ligandGroups, noHydrogensInFile, ordersUnknown, partOf, withComponents, withHydrogens, withOrders } from "./completeness";
+import { blockOf, ligandGroups, ligandOf, noHydrogensInFile, ordersUnknown, partOf, withComponents, withHydrogens, withOrders } from "./completeness";
 
 /** Acetic acid's heavy atoms, all bonds single, as a file of coordinates gives them. */
 const acetic = (extra: Partial<Molecule3D> = {}): Molecule3D => ({
@@ -60,6 +60,18 @@ describe("what a molecule's file leaves out", () => {
     expect(partOf(m, null)).toEqual([3, 4]);
     // (no biopolymer: all of it)
     expect(partOf(acetic(), null)).toEqual([0, 1, 2, 3]);
+  });
+
+  it("finds the ligand that holds all of some atoms, and none where one of them is elsewhere", () => {
+    const m = withLigand();
+    expect(ligandOf(m, [4])).toEqual([3, 4]);
+    expect(ligandOf(m, [4, 3])).toEqual([3, 4]);
+    // (one in the chain, one of the water, no atom at all: no ligand - though the entry has one only)
+    expect(ligandOf(m, [3, 1])).toBeNull();
+    expect(ligandOf(m, [3, 5])).toBeNull();
+    expect(ligandOf(m, [])).toBeNull();
+    // (no PDB entry: none, never the whole molecule)
+    expect(ligandOf(acetic(), [0])).toBeNull();
   });
 
   it("says its bond orders are unknown until found or given, and a biopolymer's where its chains are drawn as atoms", () => {
