@@ -30,6 +30,10 @@ const MORE: Record<string, string> = {
   "L-Threonine": "C[C@H]([C@@H](C(=O)O)N)O",
   "Ala-Phe-Gly": "C[C@H](N)C(=O)N[C@@H](Cc1ccccc1)C(=O)NCC(=O)O",
   "Leu-enkephalin": "N[C@@H](Cc1ccc(O)cc1)C(=O)NCC(=O)NCC(=O)N[C@@H](Cc1ccccc1)C(=O)N[C@@H](CC(C)C)C(=O)O",
+  "Angiotensin II":
+    "N[C@@H](CC(=O)O)C(=O)N[C@@H](CCCNC(=N)N)C(=O)N[C@@H](C(C)C)C(=O)N[C@@H](Cc1ccc(O)cc1)C(=O)N[C@@H]([C@@H](C)CC)C(=O)N[C@@H](Cc1c[nH]cn1)C(=O)N1CCC[C@H]1C(=O)N[C@@H](Cc1ccccc1)C(=O)O",
+  Bradykinin:
+    "N[C@@H](CCCNC(=N)N)C(=O)N1CCC[C@H]1C(=O)N1CCC[C@H]1C(=O)NCC(=O)N[C@@H](Cc1ccccc1)C(=O)N[C@@H](CO)C(=O)N1CCC[C@H]1C(=O)N[C@@H](Cc1ccccc1)C(=O)N[C@@H](CCCNC(=N)N)C(=O)O",
   "Stearic acid": "CCCCCCCCCCCCCCCCCC(=O)O",
   "Ingenol 3-angelate": "C[C@@H]1C[C@@H]2[C@@H](C2(C)C)[C@@H]3C=C([C@H]([C@]4([C@@]1(C3=O)C=C([C@@H]4OC(=O)/C(C)=C\\C)C)O)O)CO",
   Decarbamoylsaxitoxin: "C1CN2C(=N[C@H]([C@H]3[C@]2(C1(O)O)NC(=N3)N)CO)N",
@@ -257,21 +261,69 @@ export function sixRing(s: Seen, o: number): number[] {
   return s.rings.find((r) => r.length === 6 && r.includes(o))!;
 }
 
+/**
+ * A large ring that meets two small ones at an atom (ringSystem `roundFromSmall`): the two small rings - `hub` and `beside`, each in
+ * order round - regular and on opposite sides of the side they share, as they are drawn without the large ring; the large ring closed
+ * round outside them; and nothing inside it, the groups on it (`groups`, each a first atom) pointing out.
+ */
+export function smallRingsWhole(molecule: string, through: number, hub: number[], beside: number[], groups: number[]): Statement[] {
+  const regular = (s: Seen, ring: number[]) => {
+    const c = s.mid(ring);
+    const r = 0.5 / Math.sin(Math.PI / ring.length);
+    return ring.every((a, i) => {
+      const b = ring[(i + 1) % ring.length];
+      return Math.abs(Math.hypot(s.d.x[a] - c.x, s.d.y[a] - c.y) / s.L - r) < 0.02 && Math.abs(Math.hypot(s.d.x[a] - s.d.x[b], s.d.y[a] - s.d.y[b]) / s.L - 1) < 0.02;
+    });
+  };
+  const within = (s: Seen, ring: number[], a: number) => {
+    let inside = false;
+    for (let i = 0; i < ring.length; i++) {
+      const [p, q] = [ring[i], ring[(i + 1) % ring.length]];
+      if (s.d.y[p] > s.d.y[a] !== s.d.y[q] > s.d.y[a] && s.d.x[a] < s.d.x[p] + ((s.d.y[a] - s.d.y[p]) / (s.d.y[q] - s.d.y[p])) * (s.d.x[q] - s.d.x[p])) inside = !inside;
+    }
+    return inside;
+  };
+  const shared = hub.filter((a) => beside.includes(a));
+  return [
+    { molecule, says: `the rings of ${hub.length} and ${beside.length} atoms that meet the big ring at one atom each regular`, holds: (s) => regular(s, hub) && regular(s, beside) },
+    {
+      molecule,
+      says: `the two on opposite sides of the bond they share, ${shared.join("-")}`,
+      holds: (s) => {
+        const [p, q] = shared;
+        const side = (m: { x: number; y: number }) => Math.sign((s.d.x[q] - s.d.x[p]) * (m.y - s.d.y[p]) - (s.d.y[q] - s.d.y[p]) * (m.x - s.d.x[p]));
+        return side(s.mid(hub)) === -side(s.mid(beside));
+      },
+    },
+    {
+      molecule,
+      says: `nothing inside the big ring: the two small rings outside it, and the groups at ${groups.join(", ")} pointing out`,
+      holds: (s) => {
+        const ring = bigRing(s, through);
+        return [...hub, ...beside, ...groups].every((a) => ring.includes(a) || !within(s, ring, a));
+      },
+    },
+  ];
+}
+
 /** A fatty acid: C-1 at the right of its chain with its C=O up, and the chain a level zigzag that steps at each cis double bond. */
 /**
  * A peptide as ruled: its main chain (`chain`, in order from its N end's N to its C end's carbonyl carbon, through every alpha carbon)
  * a regular zigzag, level - every bond along it rightwards, 30 degrees above or below level in turn, within a degree - so that the N
- * end's amine is its left end; and the C end on the right.
+ * end's amine is its left end; and the C end on the right. The bond on from the N of a proline (`prolines`), to its alpha carbon, is
+ * level itself, the zigzag going on after it in the same phase.
  */
-export function peptide(molecule: string, chain: number[]): Statement[] {
+export function peptide(molecule: string, chain: number[], prolines: number[] = []): Statement[] {
   const [n, c] = [chain[0], chain[chain.length - 1]];
   return [
     {
       molecule,
       says: `the N end's amine ${n} is the left end of the level chain ${chain.join("-")}`,
       holds: (s) => {
-        const first = Math.sign(s.direction(chain[0], chain[1])) || 1;
-        return chain.slice(1).every((b, i) => Math.abs(s.direction(chain[i], b) - first * (i % 2 ? -30 : 30)) < 1);
+        const ways = chain.slice(1).map((b, i) => s.direction(chain[i], b));
+        const level = (i: number) => prolines.includes(chain[i]);
+        const first = Math.sign(ways[0]) || 1;
+        return ways.every((way, i) => Math.abs(way) < 90 && (!level(i) || Math.abs(way) < 1)) && ways.filter((_, i) => !level(i)).every((way, k) => Math.abs(way - first * (k % 2 ? -30 : 30)) < 1);
       },
     },
     { molecule, says: `C end ${c} right`, holds: (s) => s.right(c, n) },

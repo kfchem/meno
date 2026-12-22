@@ -156,6 +156,13 @@ export default function AromaticCircles2D() {
       return hs != null && performance.now() - hs >= 500;
     };
     const rested = (clientX: number, clientY: number) => {
+      // (what is dragged or turned goes with the pointer: no ring is pointed at, and none is looked for, till it is let go -
+      //  worked out at each move, every ring of the drawing was found again for each)
+      if (store.getState().panHold.active) {
+        setHoverCenter(null);
+        setHoverStart(null);
+        return;
+      }
       const rect = el.getBoundingClientRect();
       const cw = el.clientWidth || 1;
       const ch = el.clientHeight || 1;

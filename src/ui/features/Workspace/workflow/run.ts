@@ -5,7 +5,7 @@
  * the one it made before, in place of what that held. One edit: an undo
  * takes the run's results away.
  */
-import { behindRemapped } from "../chem/crossings";
+import { crossingsRemapped } from "../chem/crossings";
 import { addMolecules3d, appendModel, moveMolecules3d, removeMolecules3d, removePictures, withoutAtoms, type WorkspaceDocument } from "../document";
 import type { DrawnModel, DrawnRecord, Member, Model, Molecule3D, SeriesCore, StepRunKept, Turn3D, WorkflowSet, WorkflowStep } from "../store/types";
 import { boxOf } from "../chem/make3d";
@@ -1197,8 +1197,7 @@ export function numberedApart(models: readonly Model[]): Model {
     const bondIds = new Map(m.bonds.map((b, k) => [b.id, next + k]));
     next += m.bonds.length;
     for (const b of m.bonds) {
-      const { behind, ...rest } = b;
-      out.bonds.push({ ...rest, id: bondIds.get(b.id)!, a: ids.get(b.a)!, b: ids.get(b.b)!, ...(b.narrow != null ? { narrow: ids.get(b.narrow)! } : {}), ...(b.endpoints ? { endpoints: b.endpoints.map((e) => ids.get(e)!) } : {}), ...behindRemapped(behind, (id) => bondIds.get(id)) });
+      out.bonds.push(crossingsRemapped({ ...b, id: bondIds.get(b.id)!, a: ids.get(b.a)!, b: ids.get(b.b)!, ...(b.narrow != null ? { narrow: ids.get(b.narrow)! } : {}), ...(b.endpoints ? { endpoints: b.endpoints.map((e) => ids.get(e)!) } : {}) }, (id) => bondIds.get(id)));
     }
   }
   return out;

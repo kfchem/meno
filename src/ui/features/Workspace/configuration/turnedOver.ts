@@ -8,11 +8,12 @@ import { sameConfiguration } from "../../../../lib/layout/drawn";
 import type { Tetrahedral } from "../../../../lib/chem/perception/stereo/types";
 import { fragmentsHolding } from "../chem/cleanUp";
 import { wedgesStating, wedgesTurned, withWedgeChange, type WedgeChange } from "../chem/drawing";
+import type { TurnedMarks } from "../chem/crossings";
 import { stereoOf } from "../chem/engineLayout";
 import type { Bond, Model } from "../store/types";
 import { keepsAny } from "./kept";
 
-type Over = { atoms: readonly { id: number; x: number; y: number; z?: number }[]; bonds: readonly (WedgeChange & Partial<Pick<Bond, "behind">>)[] };
+type Over = { atoms: readonly { id: number; x: number; y: number; z?: number }[]; bonds: readonly (WedgeChange & Partial<TurnedMarks>)[] };
 
 /** `over` - a turn over of the atoms `turned` of `model` (utils/selection `turnedOver`) - with the wedges of each centre it touches but does not turn whole set so that the centre keeps its configuration. */
 export function keepingCentres(model: Model, turned: ReadonlySet<number>, over: Over): Over {
@@ -70,7 +71,8 @@ export function keepingCentres(model: Model, turned: ReadonlySet<number>, over: 
     if (!right) continue;
     for (const b of bonds) {
       const x = right.changes.get(b.id);
-      if (x) out.set(b.id, { ...x, ...(plain.get(b.id)?.behind ? { behind: plain.get(b.id)!.behind } : {}) });
+      const { behind, behindLaid } = plain.get(b.id) ?? {};
+      if (x) out.set(b.id, { ...x, ...(behind ? { behind, behindLaid } : {}) });
       else out.delete(b.id);
     }
   }

@@ -1895,14 +1895,25 @@ interface does under the press, its wider shadow drawn in to half.
   an angle it is passing through. Molecules in 3D it turns by
   themselves, one or several, or each with Shift, turn freely, never in
   steps (the maintainer, 2026-11-11: a molecule in 3D has no grid to keep
-  to); with a drawing selected they turn in its steps. While it turns, or
-  a selection is dragged, each frame only draws: a structure only carried keeps its
-  layout, turned and moved with it, its labels upright beside their atoms,
-  and electron-pushing arrows on it are carried likewise; each is laid out
-  again once, as it is let go (found on a Surface, 2026-10-24: a turn was
-  choppy). Let go, nothing jumps: a label set otherwise now - OH become HO
-  - goes over as the one carried fades out by its atom and the one set now
-  fades in, together (`DURATION.quick`); an arrow eases from the curve
+  to); with a drawing selected they turn in its steps.
+- **While a selection turns, or is dragged, it follows the pointer in every
+  frame**, however long the structure: each of its atoms is drawn where the
+  pointer has it, never on its way there (the ends of a long peptide go many
+  bonds' lengths in one frame of a quick turn, and an eased glide would leave
+  them behind the whole way). Each frame works out only what the gesture can
+  change. Dragged, a structure keeps its layout, moved with it. Turned, it is
+  laid out where it is then - its labels upright, the H of each on the side
+  it goes there, the bonds ending at them - and the rest of it, which a turn
+  leaves as it is, is turned with it as it was drawn: a bond with no label at
+  an end, the count of each atom's H, the notes on its configuration
+  (docs/ARCHITECTURE.md, *Rendering*). A label set otherwise from one frame to
+  the next - NH become HN - goes over as the one it was fades out by its atom
+  and the one it is fades in, together (`DURATION.quick`). Electron-pushing
+  arrows on it are carried round. What is read from the drawing - a
+  stereocentre drawn by luck, too many bonds - stays as it was read, and all
+  of it is laid out and read again once, as it is let go (found on a Surface,
+  2026-10-24: a turn was choppy). Let go, nothing jumps: a label set otherwise
+  now goes over in the same way; an arrow eases from the curve
   carried to the one laid now (`DURATION.move`), or, not drawn with as
   many dots, the one fades out as the other comes in. A frame that would put the selection where it already is - a
   step of 15 degrees held, a drag held on a guide - puts nothing.
@@ -2441,8 +2452,10 @@ Both go together, because both touch every layer.
     - "Drawn as a cross of plain bonds: no configuration is read. Read as
     Fischer projection, if it is one." - and nothing is read until the
     chemist asks (`lib/figure/structure.ts`).
-- **A bond in front of another.** Where two bonds of one structure drawn
-  by hand cross, the chemist says which is in front: a right-click on
+- **A bond in front of another.** Where two bonds of one structure cross
+  and no depth says which is in front, Clean-up says it where the
+  configuration does (docs/LAYOUT-2D.md, *Two bonds that cross outside a
+  cage*), and the chemist says it anywhere: a right-click on
   either bond, near the crossing, offers one row, *Crossing*, which eases
   open to *In front*, *Behind* and *No gap*, said of the bond clicked. The bond behind is drawn with a gap where it passes
   the other (IUPAC 2006 ST-3.1: the front-to-back order of crossing bonds
@@ -2452,6 +2465,13 @@ Both go together, because both touch every layer.
   one in front, *In front*; with no mark, *No gap* (`chem/crossings.ts` `crossingMenu`). *No gap*
   takes the mark away, and the other of the two turns it round. Each is one step, undone and done again ("Bond in front",
   "Bond behind").
+  - What the chemist chose wins over Clean-up, whichever of the three it is, and stays after the next one. `Bond.behind` is the one list the
+    drawing reads; `Bond.behindLaid` names those of it that Clean-up laid, which the next Clean-up lays anew, and `Bond.noGap` the crossings
+    the chemist chose *No gap* for, where Clean-up lays none (`chem/crossings.ts` `gapsLaid`).
+  - A gap Clean-up laid goes with the configuration it came from: a step that turns or opens a centre at the crossing, beside it, or where the
+    small rings beside it meet takes the gap away in the same step (`gapsLetGo`, from `configuration/watch.ts`); the next Clean-up lays it as
+    the configuration then has it. The chemist's own stays. Only a gap that was there before the step goes so: a structure put down with its gaps
+    (typed, pasted, placed by a conversation, a copy) keeps them.
   - It is kept on the bond behind, by the other bond's id
     (`Bond.behind`), never both ways round, and nothing silent ever says
     it again where nobody said it. While a move goes on it is kept: the
@@ -3235,8 +3255,10 @@ All hover-based, as above.
     too, in that line's words. Worked out by Meno
     itself, with or without the plugin, whatever made the drawing - a
     Clean-up, a SMILES, a hand - and never in an exported picture
-    (`unsureStereo`, `unsureOf`). The engine draws none so where it can
-    help it (docs/LAYOUT-2D-TUNING.md, *A wedge that reads by luck*).
+    (`unsureStereo`, `unsureOf`). A structure turned or moved whole keeps
+    its marks as they were read, and is read again once it is let go. The
+    engine draws none so where it can help it (docs/LAYOUT-2D-TUNING.md, *A
+    wedge that reads by luck*).
   - How R, S, E and Z are written (2026-10-05, the maintainer: the
     parentheses looked clumsy, and a drawing's needs no colour; Meno's own
     style without parentheses, the journals' after IUPAC or their own

@@ -325,9 +325,9 @@ export const HOLDS_RINGS = 12;
  *   there, and holds none (an epoxide on a polyene macrolide's side).
  * Null for a smaller macrocycle, for one with no such ring, and where two rings want one atom turned both ways.
  */
-export function cornersHeld(ring: readonly number[], rings: readonly (readonly number[])[]): (boolean | undefined)[] | null {
+export function cornersHeld(ring: readonly number[], rings: readonly (readonly number[])[], from = HOLDS_RINGS): (boolean | undefined)[] | null {
   const n = ring.length;
-  if (n < HOLDS_RINGS) return null;
+  if (n < from) return null;
   const inRing = new Set(ring);
   const held: (boolean | undefined)[] = new Array(n).fill(undefined);
   let clash = false;
@@ -431,6 +431,28 @@ export function heldOutlines(mol: Molecule, ring: readonly number[], rings: read
   const found = kept.length ? kept.map((o) => o.pts) : null;
   known.set(key, found);
   return found;
+}
+
+/**
+ * How a large ring closed round from two small rings it meets at an atom is judged (closedRound.ts), as an outline held for the rings
+ * it runs through is (`heldOutlines`): what each atom's turn costs, the corners at any other ring on it held whatever its size; which
+ * of its atoms are trigonal, a double bond and two more bonds at them; and, of an outline, how many heavy atoms its groups pointing
+ * in have.
+ */
+export function roundCosts(
+  mol: Molecule,
+  ring: readonly number[],
+  rings: readonly (readonly number[])[],
+  fixed: readonly RingDouble[],
+): { costs: OutlineCosts; never: number; trigonal: boolean[]; inside: (pts: readonly Point[]) => number } {
+  const base = oddMacrolideCosts(mol, ring, fixed);
+  const held = cornersHeld(ring, rings, 0);
+  return {
+    costs: { atom: (i, convex) => (held && held[i] !== undefined && held[i] !== convex ? HELD : 0) + base.atom(i, convex), pair: base.pair },
+    never: HELD / 2,
+    trigonal: ring.map((a) => mol.neighbours[a].length === 3 && mol.neighbours[a].some((b) => bondOrder(mol, a, b) === 2)),
+    inside: (pts) => turnsOf(pts).reduce((sum, convex, i) => sum + base.atom(i, convex), 0),
+  };
 }
 
 const cache = new WeakMap<Molecule, Map<string, Point[][] | null>>();

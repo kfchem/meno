@@ -1,5 +1,5 @@
 import { useThree } from "@react-three/fiber";
-import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
 import { DURATION, TIP_WAIT_MS } from "../../../theme/motion";
 import { TipWait } from "../pageGl/tipWait";
 import { useEditor } from "../store";
@@ -27,7 +27,7 @@ const BACK = `opacity ${LEAVE_MS}ms var(--ease-meno)`;
  * `key`) comes in afresh, in place of the one before. Kept by its owner:
  * where its owner goes, it goes with it. It never takes the pointer.
  */
-export default function PageTip({ at: pointed, zoom, zIndexRange = [20, 10], aboveFirst = false }: { at: TipAt | null; zoom: number; zIndexRange?: [number, number]; aboveFirst?: boolean }) {
+export default memo(function PageTip({ at: pointed, zoom, zIndexRange = [20, 10], aboveFirst = false }: { at: TipAt | null; zoom: number; zIndexRange?: [number, number]; aboveFirst?: boolean }) {
   // (what can be seen of the canvas, the column over its right side left out: where it is kept)
   const gl = useThree((s) => s.gl);
   const layer = usePageHtmlLayer();
@@ -60,7 +60,7 @@ export default function PageTip({ at: pointed, zoom, zIndexRange = [20, 10], abo
       </div>
     </PageHtml>
   );
-}
+});
 
 /** What it says, under what it is about - moved along, or put over it, to lie where it can be seen (markTip). */
 function Words({ text, room, aboveFirst }: { text: string; room: () => ScreenBox; aboveFirst: boolean }) {

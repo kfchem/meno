@@ -13,7 +13,8 @@ export const NO_MOVE = 1e-6;
  * on the atoms both hold by id - but a label (a group written by name) and the atoms it hides, which are not compared - after the one
  * translation that brings their middles together, the largest move, in bonds; and, marked, what else differs: an atom's depth (a chair
  * is its ring's atoms with depth, so a sugar drawn as a chair in one and flat in the other differs here), a wedge or hashes on a bond
- * or the end it starts from, a wavy or either bond, and the H drawn as an atom at each centre. Bonds by their ends, not their ids.
+ * or the end it starts from, a wavy or either bond, which of two crossing bonds is said behind, and the H drawn as an atom at each centre.
+ * Bonds by their ends, not their ids.
  */
 export function apart(a: Model, b: Model): Apart {
   const plain = (m: Model) => new Map(m.atoms.filter((x) => x.el === "H" || x.el === "*" || elementOf(x.el)).map((x) => [x.id, x]));
@@ -40,6 +41,14 @@ export function apart(a: Model, b: Model): Apart {
     if (!p) marks.push(`bond ${k} gone`);
     else if (drawnAs(o) !== drawnAs(p)) marks.push(`bond ${k}: ${drawnAs(o) || "plain"} -> ${drawnAs(p) || "plain"}`);
   }
+  // (which bond passes behind which where two cross, by their ends)
+  const behindIn = (bonds: Map<string, Bond>) => {
+    const named = new Map([...bonds].map(([k, o]) => [o.id, k]));
+    return new Set([...bonds].flatMap(([k, o]) => (o.behind ?? []).flatMap((id) => (named.has(id) ? [`${k} behind ${named.get(id)}`] : []))));
+  };
+  const [gapsA, gapsB] = [behindIn(bondsA), behindIn(bondsB)];
+  for (const g of gapsA) if (!gapsB.has(g)) marks.push(`${g}: gone`);
+  for (const g of gapsB) if (!gapsA.has(g)) marks.push(`${g}: new`);
   // (an H drawn as an atom, by the centre it is on)
   const hsAt = (m: Model, at: Map<number, Model["atoms"][number]>) => {
     const n = new Map<number, number>();

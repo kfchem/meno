@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type CSSProperties, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from "react";
+import { Fragment, memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type CSSProperties, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import PageHtml from "./PageHtml";
 import { useEditor, useEditorStore } from "../store";
@@ -555,7 +555,9 @@ function runRows(s: WorkflowStep): RunRow[] {
 
 /** The exits' names (workflow/exitNames), placed on the page as its other words by WebGL are (pageGl `usePlaced`), each where it is given. */
 function ExitNames({ items, chip }: { items: readonly PageText[]; chip: Drawn | null }) {
-  const [anchor, setAnchor] = useState<THREE.Group | null>(null);
+  const [group, setGroup] = useState<THREE.Group | null>(null);
+  // (none said, nothing placed: what is placed is drawn anew each time it is given)
+  const anchor = items.length || chip ? group : null;
   const moved = <T extends { x: number; y: number }>(t: T, at: { x: number; y: number }): T => ({ ...t, x: t.x + at.x, y: t.y + at.y });
   usePlaced(
     anchor
@@ -571,8 +573,22 @@ function ExitNames({ items, chip }: { items: readonly PageText[]; chip: Drawn | 
         }
       : null,
   );
-  return <group ref={setAnchor} />;
+  return <group ref={setGroup} />;
 }
+
+/**
+ * The layer of the page the sets and steps drawn in HTML lie on, at the page's scale. It is a React root of its own: with nothing on it,
+ * as while a structure is dragged on a page of none, it is not rendered again.
+ */
+const CardsLayer = memo(function CardsLayer({ layer, children }: { layer: RefObject<HTMLDivElement | null>; children: ReactNode }) {
+  return (
+    <PageHtml transform distanceFactor={HTML_DISTANCE} position={[0, 0, 0]} zIndexRange={[18, 18]} pointerEvents="none">
+      <div ref={layer} style={{ position: "relative", width: 0, height: 0 }}>
+        {children}
+      </div>
+    </PageHtml>
+  );
+});
 
 /** Where the steps' shut cards are drawn among the page's WebGL: over the sets' frames (FrameTabs `FRAMES_ORDER`), under the molecules' chips (PAGE_GL_ORDER) - as their HTML lay. */
 const CARDS_ORDER = PAGE_GL_ORDER - 6;
@@ -1862,24 +1878,24 @@ export default function Workflow2D() {
           scale: one, so that what is under the pointer is found among them
           in the order they are drawn - sets, then steps, then the
           selection's port - and not behind a layer of another's. */}
-      <PageHtml transform distanceFactor={HTML_DISTANCE} position={[0, 0, 0]} zIndexRange={[18, 18]} pointerEvents="none">
-        <div ref={layer} style={{ position: "relative", width: 0, height: 0 }}>
-          {shownParts.map(({ key, item, leaving }) => {
-            // (a step's result set drawn nowhere now - held off the page, or an exit's for what its step sets aside, given nothing:
-            //  folding into its exit's port, as it last was)
-            const set = leaving && key.startsWith("b") ? sets.find((x) => x.id === Number(key.slice(1))) : undefined;
-            const fold = set?.made && unseen.has(set.id) ? foldAbout(set) : undefined;
-            return leaving ? (
-              // (gone: as it last was, fading, and no longer taking the pointer)
-              <div key={key} inert className={fold ? "meno-fold-out" : "meno-fade-out"} style={fold}>
-                {item}
-              </div>
-            ) : (
-              <Fragment key={key}>{item}</Fragment>
-            );
-          })}
-        </div>
-      </PageHtml>
+      <CardsLayer layer={layer}>
+        {shownParts.length === 0
+          ? null
+          : shownParts.map(({ key, item, leaving }) => {
+              // (a step's result set drawn nowhere now - held off the page, or an exit's for what its step sets aside, given nothing:
+              //  folding into its exit's port, as it last was)
+              const set = leaving && key.startsWith("b") ? sets.find((x) => x.id === Number(key.slice(1))) : undefined;
+              const fold = set?.made && unseen.has(set.id) ? foldAbout(set) : undefined;
+              return leaving ? (
+                // (gone: as it last was, fading, and no longer taking the pointer)
+                <div key={key} inert className={fold ? "meno-fold-out" : "meno-fade-out"} style={fold}>
+                  {item}
+                </div>
+              ) : (
+                <Fragment key={key}>{item}</Fragment>
+              );
+            })}
+      </CardsLayer>
       {/* a chemist's set's name written anew, where its tab says it: drawn by WebGL, typed into a field unseen (pageGl/PageField) */}
       {renamed && (
         <PageField
