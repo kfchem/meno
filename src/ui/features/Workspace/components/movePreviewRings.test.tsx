@@ -408,6 +408,22 @@ describe("the one look of whatever is moved or drawn out", () => {
     }
   });
 
+  it.each<[string, (w: Page) => void]>([
+    ["the band behind a bond", (w) => w.st().setHoveredFromId(w.st().model.bonds[0].id)],
+    ["the mark where a stroke on empty space begins", (w) => w.st().startChainAt(9 * L, 9 * L, true)],
+  ])("%s is of that blue too, blended with the rest once", async (_, begin) => {
+    const w = await page();
+    await act(async () => begin(w));
+    await w.frames(20);
+    const marks = w.drawnIn("hover");
+    expect(marks).toHaveLength(1);
+    const mat = marks[0].material as THREE.MeshBasicMaterial;
+    for (const k of ["stencilWrite", "stencilRef", "stencilFunc", "stencilZPass", "depthWrite"] as const) expect(mat[k]).toBe(BLUE_MARK[k]);
+    expect(mat.color.getHex()).toBe(new THREE.Color(COLORS.highlight).getHex());
+    expect(mat.opacity).toBeCloseTo(ALPHA.highlight, 6);
+    expect(marks[0].getWorldPosition(new THREE.Vector3()).z).toBeCloseTo(markDepth(ALPHA.highlight), 9);
+  });
+
   it("the depths: the stronger the deeper, all behind the drawing and over the selection's shade", () => {
     expect(markDepth(0.6)).toBeLessThan(markDepth(0.2));
     expect(markDepth(0)).toBeLessThan(0);
