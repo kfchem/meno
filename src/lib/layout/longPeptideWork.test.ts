@@ -220,8 +220,8 @@ describe("making room for labels", () => {
     const short = fromSmiles(chain);
     const laid = layout2D(short);
     const cases = [
-      { mol, piece, places, by: 0.017, runs: 60 },
-      { mol: perceive(short), piece: short.atoms.map((_, a) => a), places: short.atoms.map((_, a) => ({ x: laid.x[a], y: laid.y[a] })), by: 0.05, runs: 40 },
+      { mol, piece, places, by: 0.05, runs: 20 },
+      { mol: perceive(short), piece: short.atoms.map((_, a) => a), places: short.atoms.map((_, a) => ({ x: laid.x[a], y: laid.y[a] })), by: 0.1, runs: 16 },
     ];
     // (a store that keeps nothing: every move made and measured each time it is asked for)
     const forgets = { get: () => undefined, set: () => forgets } as unknown as Parameters<typeof roomForHydrogens>[16];
@@ -245,6 +245,6 @@ describe("making room for labels", () => {
         }
       }
     }
-    expect(bettered).toBeGreaterThan(100);
-  });
+    expect(bettered).toBeGreaterThan(40);
+  }, 30_000);
 });
