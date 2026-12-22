@@ -28,7 +28,6 @@ export const RIBBON_REACH = 1.3;
 /** World units to the ångström: a bond of 1.5 Å as long as a drawn bond. */
 export const WORLD_PER_ANGSTROM = NOMINAL_BOND_LENGTH / 1.5;
 
-
 /**
  * The widest way out from a point between the ways to its neighbours, given
  * as angles: halfway across the widest gap between them, as a unit vector.
