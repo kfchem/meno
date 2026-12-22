@@ -12,7 +12,7 @@ import type { SavedData } from "./index";
  * converted the same way, as it lay.
  *
  * Left as it is, and read as before: an atom that keeps no configuration; one whose bonds are in line, so that a mark would say nothing;
- * and one whose mark would point against the side its group is drawn on. No atom is moved and none is added.
+ * and one whose mark would point against the side its group is drawn on, or whose group is on no side for sure. No atom is moved and none is added.
  *
  * The rule is written out here for this form alone, on the saved numbers: what the drawing's own rule comes to say later is no matter of
  * a file of this form (this folder imports nothing).
@@ -214,7 +214,7 @@ function drawnAs(ring: readonly Place[]): Drawn {
 
 // ---- the mark, by the configuration kept ----
 
-/** Bonds nearer than this to one line, or to each other, say no configuration (10 degrees). */
+/** Bonds nearer than this to one line, or to each other, say no configuration, and one nearer to the page no side of it (10 degrees). */
 const IN_LINE = Math.PI / 18;
 
 /**
@@ -306,7 +306,10 @@ function readFlat(angles: readonly number[], lifts: readonly number[]): number {
   return Math.sign(Math.round(1e6 * (v[0].z * cross(v[1], v[2]) - v[1].z * cross(v[0], v[2]) + v[2].z * cross(v[0], v[1]))));
 }
 
-/** Whether each group marked lies, in the drawing's depth, on the side its mark says: the two ring bonds and the sense leave each group one way. */
+/**
+ * Whether each group marked lies, in the drawing's depth, on the side its mark says: the two ring bonds and the sense leave each group one way.
+ * One nearer the page than 10 degrees is on neither side for sure: these two bonds are not the whole cage, which may lean it the other way.
+ */
 function groupsLieSo(at: Place, places: readonly Place[], sense: number, lifts: readonly number[]): boolean {
   const arm = (p: Place) => {
     const v = [p.x - at.x, p.y - at.y, p.z! - at.z!];
@@ -320,7 +323,7 @@ function groupsLieSo(at: Place, places: readonly Place[], sense: number, lifts: 
   // (a tetrahedral centre's other two: half the angle between them, 54.7 degrees, to either side of the way straight out)
   const out = -(u[2] + v[2]) / away / Math.sqrt(3);
   const side = ((u[0] * v[1] - u[1] * v[0]) / normal) * Math.sqrt(2 / 3) * sense;
-  return lifts.slice(2).every((l, k) => !l || l * (out + (k ? -side : side)) > 0);
+  return lifts.slice(2).every((l, k) => !l || l * (out + (k ? -side : side)) > Math.sin(IN_LINE));
 }
 
 // ---- a flat drawing remembered under a chair ----

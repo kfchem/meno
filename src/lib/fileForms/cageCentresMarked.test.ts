@@ -8,6 +8,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("../calc/workers", () => ({ readerClient: () => Promise.reject(new Error("no workers in tests")) }));
 import { cageCentresMarked } from "./cageCentresMarked";
 import { inCurrentForm, RECORD, WORKSPACE, type SavedData } from "./index";
+import { groupDepths } from "../layout/drawn";
 import { sixRingDrawn } from "../chem/perception/projection/recognise";
 import { identityOfDrawn } from "../../ui/features/Workspace/chem/identityOf";
 import { readingOf } from "../../ui/features/Workspace/configuration/changes";
@@ -238,6 +239,44 @@ describe("a centre left as it was, read as before", () => {
     const now = converted(AGAINST);
     expect(marksOf(now)).toEqual(["2>1 down", "2>21 up"]);
     expect(shownOf(now)).toEqual([3, 4, 5, 9, 10, 11, 13]);
+  });
+
+  it("one whose group leaves the page by less than 10 degrees by its own two ring bonds: its cage may lean it the other way, and does here", () => {
+    // (another stereoisomer of tetrodotoxin, its OH at atom 5: hashes there would say what is kept, and the whole cage puts the OH in front)
+    const s = saved(
+      [
+        ["C", -5.0, -1.135, 0.125],
+        ["C", -3.27, -1.633, 0.125, [1, 3, 11, 21], 1],
+        ["C", -1.531, -1.167, 1.332, [2, 4, 16, -1], -1],
+        ["C", 0.207, -1.633, 0.594, [3, 5, 9, -1], 1],
+        ["C", 1.936, -1.133, 1.862, [4, 6, 20, -1], -1],
+        ["N", 3.291, -2.318, 1.175],
+        ["C", 4.545, -1.026, -0.596],
+        ["N", 2.892, -0.314, -1.626],
+        ["C", 1.107, -0.074, -0.824, [8, 4, 10, 14], 1],
+        ["C", -0.631, -0.54, -2.038, [9, 11, 18, -1], -1],
+        ["C", -2.37, -0.074, -1.298, [10, 2, 12, -1], -1],
+        ["O", -2.37, 1.727, -0.77],
+        ["C", -0.63, 2.227, 0.437, [12, 14, 16, 17], 1],
+        ["C", 1.107, 1.727, -0.308, [13, 9, 15, -1], 1],
+        ["O", 2.84, 2.214, -0.308],
+        ["O", -1.531, 0.676, 1.861],
+        ["O", -0.63, 4.027, 0.437],
+        ["O", 0.273, 1.017, -2.038],
+        ["N", 6.311, -0.675, -0.596],
+        ["O", 2.155, 0.925, 1.862],
+        ["O", -3.27, -3.433, 0.125],
+        ["O", -5.433, 0.612, null],
+      ],
+      "1-2 2-3 3-4 4-5 5-6 6=7 7-8 8-9 4-9 9-10 10-11 2-11 11-12 12-13 13-14 9-14 14-15 13-16 3-16 13-17 10-18 7-19 5-20 2-21 1-22",
+    );
+    const inCage = s.atoms.map(({ id: _id, z, stereoCentre, ...a }) => ({ ...a, hs: 1, ...(a.x !== s.atoms[19].x ? { z, centre: stereoCentre } : {}) }));
+    const oh = groupDepths(inCage, s.bonds.map((b) => ({ a: b.a - 1, b: b.b - 1, order: b.order }))).get(19)!;
+    expect(oh).toBeGreaterThan(s.atoms[4].z!);
+    const now = converted(s);
+    expect(marksOf(now)).toEqual(["14>15 up"]);
+    expect(shownOf(now)).toContain(5);
+    expect(stated(now)).toBe(kept(s));
   });
 
   it("one whose group is drawn along one of its ring bonds, where a mark says nothing", () => {

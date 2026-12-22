@@ -1528,7 +1528,8 @@ opens: it is converted to the form this build saves as it is read, once.
   next Clean-up, where the file keeps no configuration of it, where a mark
   would say nothing (two of its bonds nearly in line), where its bond out is
   wavy, bold or a double bond, where a mark drawn there says otherwise, or
-  where the mark would point against the side the depth has the group on:
+  where the mark would point against the side the depth has the group on, or
+  the group leaves the page by less than 10 degrees and its side is not sure:
   Clean-up draws and marks the H there.
 
 ### A step's jobs
