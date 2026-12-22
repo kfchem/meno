@@ -126,7 +126,7 @@ function walks({ from, ahead, first, count, round, size, costs, never, at, ends,
   // (atom `first` a bond on from the start)
   let row: Walk[] = [{ a: 0, b: 0, way: 0, out: true, cost: 0, before: null }];
   for (let i = 0; i < count; i++) {
-    const next = new Map<string, Walk[]>();
+    const next = new Map<number, Walk[]>();
     const toGo = count - 1 - i;
     for (const w of row) {
       const here = standsAt(w.a, w.b);
@@ -145,7 +145,8 @@ function walks({ from, ahead, first, count, round, size, costs, never, at, ends,
         const pairs = (i || ends ? costs.pair(k - 1, w.out, out) : 0) + (!toGo && ends ? costs.pair(k, out, true) : 0);
         const cost = w.cost + costs.atom(k, out) + pairs + (toGo && at ? at(p) : 0) - (areaW * (here.x * p.y - here.y * p.x)) / 2;
         if (cost >= never) continue;
-        const key = `${a},${b},${way},${out}`;
+        // (its place, its way and its last corner as one number: no walk goes 512 bonds from where it set off, nor turns 128 times)
+        const key = (((a + 512) * 1024 + b + 512) * 256 + way + 128) * 2 + (out ? 1 : 0);
         const same = next.get(key);
         const walk = { a, b, way, out, cost, before: w };
         if (!same) next.set(key, [walk]);
@@ -202,28 +203,43 @@ function solved(m: number[][], right: number[]): number[] | null {
   return rows.map((r, i) => r[n] / r[i]);
 }
 
+/** How far an atom's turn may still go in the last step of a closing, in degrees: of the ring as it is kept, and of one only tried. The ring closes by the square of that step, so one tried is closed too, its turns not yet the best. */
+const SETTLED = 1e-7;
+const TRIED = 1e-3;
+/** How many steps a ring kept is given to settle in, and one only tried. */
+const STEPS = 60;
+const STEPS_TRIED = 30;
+
 /** A bond of a ring to lie along the lattice, from its atom `i` (1 or on) to the next: its way from the side's, in degrees, `by` or some sixties more. */
 type Level = { i: number; by: number };
 
 /**
  * Turns bent the least they can be for the ring to close exactly - every bond 1, the turns one whole turn - and to stand clear of
  * itself and of the small rings as well as it can, each atom giving by `gives` (0: never): the least squares step to what must hold,
- * taken till it does. Null where it does not close, or not with the bond asked for along the lattice (`level`).
+ * taken from the turns `from` till none goes further than `to`. Null where it does not close, or not with the bond asked for along the
+ * lattice (`level`).
  */
-function closed(wanted: readonly number[], gives: readonly number[], side: number, near: (pts: readonly Point[]) => Near[], level?: Level): number[] | null {
+function closed(wanted: readonly number[], gives: readonly number[], side: number, near: (pts: readonly Point[]) => Near[], level: Level | undefined, from: readonly number[], to: number): number[] | null {
   const n = wanted.length;
-  const t = [...wanted];
+  const t = [...from];
   /** How far the level bond's way is short of the lattice's nearest. */
   const askew = () => {
     if (!level) return 0;
     const way = t.reduce((s, v, i) => (i && i <= level.i ? s + v : s), 0) - level.by;
     return 60 * Math.round(way / 60) - way;
   };
-  for (let it = 0; it < 60; it++) {
+  // (in plain loops: most of the time a ring takes to close is spent here)
+  const giving = gives.flatMap((g, i) => (g ? [i] : []));
+  for (let it = 0; it < (to === TRIED ? STEPS_TRIED : STEPS); it++) {
     const pts = walked(t, side);
     const end = pts[n];
     // (what must hold, each its slope by every turn and by how much it is missed; `soft`: how readily it is let go)
-    const rows = [t.map(() => 1), t.map((_, i) => (i ? -(end.y - pts[i].y) * DEG : 0)), t.map((_, i) => (i ? (end.x - pts[i].x) * DEG : 0))];
+    const [whole, across, along] = [new Array<number>(n).fill(1), new Array<number>(n).fill(0), new Array<number>(n).fill(0)];
+    for (let i = 1; i < n; i++) {
+      across[i] = -(end.y - pts[i].y) * DEG;
+      along[i] = (end.x - pts[i].x) * DEG;
+    }
+    const rows = [whole, across, along];
     const miss = [360 - t.reduce((s, v) => s + v, 0), -end.x, -end.y];
     const soft = [0, 0, 0];
     if (level) {
@@ -231,23 +247,45 @@ function closed(wanted: readonly number[], gives: readonly number[], side: numbe
       miss.push(askew());
       soft.push(0);
     }
-    for (const { i, to, j } of near(pts)) {
-      const d = dist(pts[i], to) || 1;
-      const u = scale(sub(pts[i], to), 1 / d);
+    for (const { i, to: other, j } of near(pts)) {
+      const d = dist(pts[i], other) || 1;
+      const u = scale(sub(pts[i], other), 1 / d);
       // (a turn at an atom before both moves the two alike)
-      rows.push(t.map((_, k) => (!k || k >= i || (j != null && k < j) ? 0 : (u.y * (pts[i].x - pts[k].x) - u.x * (pts[i].y - pts[k].y)) * DEG)));
+      const row = new Array<number>(n).fill(0);
+      for (let k = Math.max(1, j ?? 1); k < i; k++) row[k] = (u.y * (pts[i].x - pts[k].x) - u.x * (pts[i].y - pts[k].y)) * DEG;
+      rows.push(row);
       miss.push(APART - d);
       soft.push(SOFT);
     }
     const off = t.map((v, i) => wanted[i] - v);
-    const short = miss.map((m, r) => m - rows[r].reduce((s, c, i) => s + c * off[i], 0));
-    const by = solved(rows.map((p, r) => rows.map((q, c) => p.reduce((s, v, i) => s + v * gives[i] * q[i], 0) + (r === c ? soft[r] : 0))), short);
+    const short: number[] = [];
+    const slopes: number[][] = [];
+    for (let r = 0; r < rows.length; r++) {
+      const row = rows[r];
+      let held = 0;
+      for (let i = 0; i < n; i++) held += row[i] * off[i];
+      short.push(miss[r] - held);
+      const slope: number[] = [];
+      for (let c = 0; c < rows.length; c++) {
+        let sum = 0;
+        for (const i of giving) sum += row[i] * gives[i] * rows[c][i];
+        slope.push(sum + (r === c ? soft[r] : 0));
+      }
+      slopes.push(slope);
+    }
+    const by = solved(slopes, short);
     if (!by) return null;
-    const step = t.map((_, i) => off[i] + gives[i] * by.reduce((s, l, r) => s + l * rows[r][i], 0));
-    const most = Math.max(...step.map(Math.abs));
+    let most = 0;
+    const step = [...off];
+    for (let i = 0; i < n; i++) {
+      let sum = 0;
+      for (let r = 0; r < rows.length; r++) sum += by[r] * rows[r][i];
+      step[i] += gives[i] * sum;
+      most = Math.max(most, Math.abs(step[i]));
+    }
     const part = most > 20 ? 20 / most : 1;
     for (let i = 0; i < n; i++) t[i] += part * step[i];
-    if (most < 1e-7) break;
+    if (most < to) break;
   }
   // (two atoms on the edge of standing clear may leave it going to and fro: closed is what counts)
   const end = walked(t, side)[n];
@@ -289,34 +327,39 @@ function bentClosed(out: readonly boolean[], { bends, side, meets, straight, nea
   };
   const wanted = out.map((o, i) => (o ? 180 - bends[i].best : bends[i].best - 180));
   const gives = bends.map((b) => b.gives);
-  let best: { pts: Point[]; cost: number } | null = null;
-  const take = (turns: readonly number[]) => {
+  const laid = (turns: readonly number[]) => {
     const pts = walked(turns, side).slice(0, size);
-    const cost = costOf(turns, pts);
-    if (cost < Infinity && (!best || cost < best.cost - 1e-9)) best = { pts, cost };
+    return { pts, cost: costOf(turns, pts) };
   };
-  let turns = closed(wanted, gives, side, near, level);
+  let best: { turns: number[]; gives: number[]; cost: number } | null = null;
+  const take = (turns: number[]) => {
+    const { cost } = laid(turns);
+    if (cost < Infinity && (!best || cost < best.cost - 1e-9)) best = { turns, gives: [...gives], cost };
+  };
+  // (each tried from the one before it, and only the best settled)
+  let turns = closed(wanted, gives, side, near, level, wanted, TRIED);
   // (every atom giving a little, those bent too far then less)
   for (let k = 0; turns && k < 4; k++) {
     const a = anglesOf(turns, out);
     const beyond = a.map((x, i) => x < bends[i].least || x > bends[i].most);
     if (!beyond.some((b) => b)) break;
     beyond.forEach((b, i) => b && (gives[i] /= 2));
-    turns = closed(wanted, gives, side, near, level) ?? turns;
+    turns = closed(wanted, gives, side, near, level, turns, TRIED) ?? turns;
   }
   if (!turns) return null;
   take(turns);
-  if (under < Infinity && costOf(turns, walked(turns, side).slice(0, size)) - BENT * size >= under) return null;
+  if (under < Infinity && laid(turns).cost - BENT * size >= under) return null;
   // (then at fewer and fewer of them, the one bent the least set straight each time, for as long as it closes)
   for (let k = size - 1; k > 2; k--) {
     const by = turns.map((t, i) => (gives[i] && !(meets && !i) ? Math.abs(t - wanted[i]) : Infinity));
     gives[by.indexOf(Math.min(...by))] = 0;
-    const fewer = closed(wanted, gives, side, near, level);
+    const fewer = closed(wanted, gives, side, near, level, turns, TRIED);
     if (!fewer) break;
     turns = fewer;
     take(turns);
   }
-  return best;
+  const kept = best as { turns: number[]; gives: number[] } | null;
+  return kept && laid(closed(wanted, kept.gives, side, near, level, kept.turns, SETTLED) ?? kept.turns);
 }
 
 /**
@@ -337,8 +380,8 @@ export function closedRound(round: Round, count: number): Point[][] {
   const nearIn = (pts: readonly Point[]): Near[] => {
     const all: Near[] = [];
     for (let i = 2; i < size; i++) {
-      for (let j = 0; j <= i - 3; j++) if (i - j <= size - 3 && dist(pts[i], pts[j]) < APART) all.push({ i, to: pts[j], j });
-      for (const p of others) if (!(i === 2 && atNext.includes(p)) && !(i === size - 1 && atMeet.includes(p)) && dist(pts[i], p) < APART) all.push({ i, to: p, j: null });
+      for (let j = 0; j <= i - 3; j++) if (i - j <= size - 3 && tooNear(pts[i], pts[j])) all.push({ i, to: pts[j], j });
+      for (const p of others) if (tooNear(pts[i], p) && !(i === 2 && atNext.includes(p)) && !(i === size - 1 && atMeet.includes(p))) all.push({ i, to: p, j: null });
     }
     return all;
   };
@@ -377,10 +420,13 @@ export function closedWhole(bends: readonly Bend[], costs: OutlineCosts, never: 
     .map(({ pts }) => pts);
 }
 
+/** Whether two places are nearer than `APART`: told by the square first, most being far apart. */
+const tooNear = (p: Point, q: Point) => (p.x - q.x) * (p.x - q.x) + (p.y - q.y) * (p.y - q.y) < APART * APART + 0.01 && dist(p, q) < APART;
+
 /** The pairs of a ring's own atoms from the `from`th on, three bonds apart or more, that stand too near each other. */
 function nearItself(pts: readonly Point[], from = 0): Near[] {
   const all: Near[] = [];
-  for (let i = from + 3; i < pts.length; i++) for (let j = from; j <= i - 3; j++) if (i - j <= pts.length - 3 && dist(pts[i], pts[j]) < APART) all.push({ i, to: pts[j], j });
+  for (let i = from + 3; i < pts.length; i++) for (let j = from; j <= i - 3; j++) if (i - j <= pts.length - 3 && tooNear(pts[i], pts[j])) all.push({ i, to: pts[j], j });
   return all;
 }
 
@@ -445,9 +491,9 @@ export function closedBetween({ from, to, leaves, arrives, side, size, costs, ne
   const near = (pts: readonly Point[]): Near[] => {
     const all = nearItself(pts, 2);
     for (let i = 2; i < n; i++) {
-      if (i > 3 && dist(pts[i], start) < APART) all.push({ i, to: pts[1], j: 1 });
-      if (i < n - 2 && dist(pts[i], end) < APART) all.push({ i, to: pts[0], j: null });
-      for (const p of placed) if (!(i === 2 && atStart.includes(p)) && !(i === n - 1 && atEnd.includes(p)) && dist(pts[i], p) < APART) all.push({ i, to: p, j: null });
+      if (i > 3 && tooNear(pts[i], start)) all.push({ i, to: pts[1], j: 1 });
+      if (i < n - 2 && tooNear(pts[i], end)) all.push({ i, to: pts[0], j: null });
+      for (const p of placed) if (tooNear(pts[i], p) && !(i === 2 && atStart.includes(p)) && !(i === n - 1 && atEnd.includes(p))) all.push({ i, to: p, j: null });
     }
     return all;
   };

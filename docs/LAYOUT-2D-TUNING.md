@@ -347,6 +347,14 @@ measured against the checkout it started from as "Measuring a change" in
   - `CHAINS_KEPT`, `CHAINS_IN_ALL`, `CHAINS_CLOSED` (`closedRound.ts`),
     `WHOLE_TRIED` (`ringSystem.ts`): how wide the search is. Time goes
     with them.
+  - `TRIED`, `STEPS_TRIED`, `SETTLED` (`closedRound.ts`): a ring being tried
+    with an atom fewer bent starts from the one before it and stops at a
+    thousandth of a degree, as it is closed by then; only the best is
+    taken on to `SETTLED`. Taking each all the way cost halichondrin B a
+    quarter more time, for the same drawing. Look at cytochalasin D after
+    changing `SETTLED`: on which side its phenyl lies hangs on the last
+    digits (as drawn at 1e-7 and 1e-10 of a degree, the other side at
+    1e-8, 1e-9 and 1e-11), in every atom order alike.
 - **An outline must be judged whole.** Closed for its own angles alone,
   halichondrin B's run went round its cage and shut it in, every angle
   good. The atoms gone round are weighed with it. And what the run carries

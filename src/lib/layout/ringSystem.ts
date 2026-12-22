@@ -333,6 +333,15 @@ function shapesFor(mol: Molecule, ring: number[]): Point[][] {
 /** A way a macrocycle is tried: a shape, and which of its places the ring's atom `i` takes. */
 type Way = { shape: Point[]; at: (i: number) => number };
 
+/** What is found once for a molecule: each macrocycle's ways, by the ring and the rings on it; and each run closed from a block of rings, by where that stands (`placeHeldRun`), null where none closes. */
+type Kept = { ways: Map<string, Way[]>; runs: Map<string, Point[] | null> };
+const keptFor = new WeakMap<Molecule, Kept>();
+function keptOf(mol: Molecule): Kept {
+  let kept = keptFor.get(mol);
+  if (!kept) keptFor.set(mol, (kept = { ways: new Map(), runs: new Map() }));
+  return kept;
+}
+
 /**
  * The ways a macrocycle is tried: each of its shapes, its atoms set round
  * it as the groups on them want (`macrocycleFit`) - weighed by the group,
@@ -353,6 +362,14 @@ type Way = { shape: Point[]; at: (i: number) => number };
  * where each of those turns its lactone's C=O into it, or none is left.
  */
 export function macrocycleVariants(mol: Molecule, ring: number[], rings: number[][]): Way[] {
+  const { ways } = keptOf(mol);
+  const key = [ring, ...rings].map((r) => r.join(",")).join(";");
+  let found = ways.get(key);
+  if (!found) ways.set(key, (found = waysOf(mol, ring, rings)));
+  return found;
+}
+
+function waysOf(mol: Molecule, ring: number[], rings: number[][]): Way[] {
   const fixed = fixedDoubles(mol, ring);
   const byClass = outlinesByClass(mol, ring, rings, fixed);
   if (byClass) return byClass.map((shape) => ({ shape, at: (i: number) => i }));
@@ -386,9 +403,8 @@ export function macrocycleVariants(mol: Molecule, ring: number[], rings: number[
   return regularOr(smallRegular(mol, ring, rings, tried));
 }
 
-/** How many outlines a macrocycle closed whole is tried in (`closedHolding`); and those found, kept for the molecule, the ring and the rings on it. */
+/** How many outlines a macrocycle closed whole is tried in (`closedHolding`). */
 const WHOLE_TRIED = 4;
-const wholeKept = new WeakMap<Molecule, Map<string, Point[][]>>();
 
 /**
  * The outlines of a macrocycle none of whose ways holds the smaller rings on it to their shape with every double bond as given - a
@@ -396,10 +412,6 @@ const wholeKept = new WeakMap<Molecule, Map<string, Point[][]>>();
  * a corner a ring is held outside at, the first by structure. Each its atoms in ring order.
  */
 function closedHolding(mol: Molecule, ring: number[], rings: number[][]): Point[][] {
-  let known = wholeKept.get(mol);
-  if (!known) wholeKept.set(mol, (known = new Map()));
-  const key = [ring, ...rings].map((r) => r.join(",")).join(";");
-  if (known.has(key)) return known.get(key)!;
   const held = heldAt(ring, rings)!;
   const n = ring.length;
   const by = byStructure(mol);
@@ -412,9 +424,7 @@ function closedHolding(mol: Molecule, ring: number[], rings: number[][]): Point[
   const bends = bendsFor(first, held, (v) => isTrigonal(mol, v), (v) => mol.neighbours[v].length > 2);
   const at = new Map(first.map((v, i) => [v, i]));
   // (its bonds up and at 30 degrees, as every outline's)
-  const found = closedWhole(bends, costs, never, WHOLE_TRIED).map((pts) => ring.map((v) => rotateBy(pts[at.get(v)!], Math.PI / 6)));
-  known.set(key, found);
-  return found;
+  return closedWhole(bends, costs, never, WHOLE_TRIED).map((pts) => ring.map((v) => rotateBy(pts[at.get(v)!], Math.PI / 6)));
 }
 
 /** How far a macrocycle's angle may be from the one a smaller ring on it wants before that ring is out of shape to the eye, in degrees. */
@@ -1357,6 +1367,8 @@ type ChainRules = {
   trigonal: (v: number) => boolean;
   /** What each turn of a macrocycle's outline costs, its corners held and its double bonds as given (`roundCosts`). */
   costs: (ring: readonly number[]) => { costs: OutlineCosts; never: number };
+  /** The runs of a macrocycle closed so far (`placeHeldRun`). */
+  runs: Kept["runs"];
 };
 
 function chainRules(mol: Molecule, sys: RingSystem): ChainRules {
@@ -1382,7 +1394,7 @@ function chainRules(mol: Molecule, sys: RingSystem): ChainRules {
       }
       return weight ? [{ at: pos.get(a)!, weight }] : [];
     });
-  return { cis: chainCis(mol), neighbours: mol.neighbours, loads, before: byStructure(mol), macrocycle: (ring) => isMacrocycle(mol, ring), centre: (v) => mol.tetra.has(v), trigonal: (v) => isTrigonal(mol, v), costs: (ring) => roundCosts(mol, ring, sys.rings.map((i) => mol.rings[i]), fixedDoubles(mol, ring)) };
+  return { cis: chainCis(mol), neighbours: mol.neighbours, loads, before: byStructure(mol), macrocycle: (ring) => isMacrocycle(mol, ring), centre: (v) => mol.tetra.has(v), trigonal: (v) => isTrigonal(mol, v), costs: (ring) => roundCosts(mol, ring, sys.rings.map((i) => mol.rings[i]), fixedDoubles(mol, ring)), runs: keptOf(mol).runs };
 }
 
 function chainCis(mol: Molecule): ChainCis {
@@ -1980,6 +1992,19 @@ const ASKEW = 10;
  * unread (`oneSided`). False, and nothing placed, where none closes with every double bond as given.
  */
 function placeHeldRun(from: number, to: number, run: number[], pos: Map<number, Point>, rings: number[][], rules: ChainRules, held: Held): boolean {
+  // (a block drawn the same in two ways of drawing the rest has the same run, wherever it stands)
+  const o = pos.get(from)!;
+  const stands = [...pos].sort(([v], [w]) => v - w).map(([v, p]) => `${v}:${(p.x - o.x).toFixed(9)},${(p.y - o.y).toFixed(9)}`);
+  const key = [[from, ...run, to], ...rings].map((r) => r.join(",")).concat(stands).join(";");
+  let pts = rules.runs.get(key);
+  if (pts === undefined) rules.runs.set(key, (pts = heldRun(from, to, run, pos, rings, rules, held)?.map((p) => sub(p, o)) ?? null));
+  if (!pts) return false;
+  run.forEach((v, i) => pos.set(v, add(pts[i], o)));
+  return true;
+}
+
+/** Where that run's atoms stand, in order; null where none closes. */
+function heldRun(from: number, to: number, run: number[], pos: ReadonlyMap<number, Point>, rings: number[][], rules: ChainRules, held: Held): Point[] | null {
   const n = held.ring.length;
   const [a, b] = [pos.get(from)!, pos.get(to)!];
   // (the ring from `from` along the run and on)
@@ -2025,9 +2050,7 @@ function placeHeldRun(from: number, to: number, run: number[], pos: Map<number, 
   for (const side of [1, -1] as const) closing(side);
   least += ASKEW;
   if (level) for (const side of [1, -1] as const) closing(side, level);
-  if (!best) return false;
-  run.forEach((v, i) => pos.set(v, best![i]));
-  return true;
+  return best;
 }
 
 /** Whether a point lies inside a polygon, its corners in order. */

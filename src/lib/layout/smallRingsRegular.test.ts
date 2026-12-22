@@ -203,6 +203,16 @@ describe("a large ring's outline closed again", () => {
     expect(angles.filter((a) => Math.abs(a - 120) > 0.1).length).toBeLessThanOrEqual(5);
   });
 
+  // (the last digits count: a tie elsewhere in a drawing can hang on them)
+  it("has the same angles whichever atom it is closed from, to a ten millionth of a degree", () => {
+    const outline = turned("++-++-+-++-++-++-+-++-");
+    const [n, exactly] = [outline.length, new Map([[4, 108], [9, 108], [12, 130]])];
+    const bends = outline.map((_, i): Bend => (exactly.has(i) ? { best: exactly.get(i)!, least: exactly.get(i)!, most: exactly.get(i)!, gives: 0 } : FREE));
+    const from = <T,>(all: readonly T[], k: number) => all.map((_, i) => all[(i + k + n) % n]);
+    const one = anglesOf(closedAgain(outline, bends)!.pts);
+    for (const k of [1, 4, 9]) from(anglesOf(closedAgain(from(outline, k), from(bends, k))!.pts), -k).forEach((a, i) => expect(a).toBeCloseTo(one[i], 7));
+  });
+
   it("closes whole with its corners held, bent within 108 to 135 degrees where the ring is odd", () => {
     const HELD = 1000;
     const out = new Map([[0, true], [1, false], [2, true]]);
