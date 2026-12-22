@@ -178,6 +178,66 @@ describe("a peptide's main chain", () => {
   });
 });
 
+/** The bonds of a chain from its N end to its C end, in degrees above level, the first bond's way counted as down. */
+function along(out: Layout2D, chain: readonly number[]): number[] {
+  const ways = chain.slice(1).map((b, i) => direction(out, chain[i], b));
+  const sense = -Math.sign(ways[0]) || 1;
+  return ways.map((w) => sense * w);
+}
+
+/** The zigzag a chain of `n` atoms is laid as: 30 degrees below and above level in turn, a proline's bond from its N (`prolines`, by place along the chain) level. */
+function zigzag(n: number, prolines: readonly number[]): number[] {
+  let way = 30;
+  return Array.from({ length: n - 1 }, (_, i) => (prolines.includes(i) ? 0 : (way = -way)));
+}
+
+/** How far `p` lies from the bond between `a` and `b`, in the drawing's units. */
+function toBond(out: Layout2D, p: number, a: number, b: number): number {
+  const [dx, dy] = [out.x[b] - out.x[a], out.y[b] - out.y[a]];
+  const t = Math.min(1, Math.max(0, ((out.x[p] - out.x[a]) * dx + (out.y[p] - out.y[a]) * dy) / (dx * dx + dy * dy)));
+  return Math.hypot(out.x[p] - out.x[a] - t * dx, out.y[p] - out.y[a] - t * dy);
+}
+
+describe("a linear peptide with prolines", () => {
+  // (each as [name, SMILES, its main chain, the places along it of its prolines' N's])
+  const ANGIOTENSIN_II =
+    "N[C@@H](CC(=O)O)C(=O)N[C@@H](CCCNC(=N)N)C(=O)N[C@@H](C(C)C)C(=O)N[C@@H](Cc1ccc(O)cc1)C(=O)N[C@@H]([C@@H](C)CC)C(=O)N[C@@H](Cc1c[nH]cn1)C(=O)N1CCC[C@H]1C(=O)N[C@@H](Cc1ccccc1)C(=O)O";
+  const BRADYKININ =
+    "N[C@@H](CCCNC(=N)N)C(=O)N1CCC[C@H]1C(=O)N1CCC[C@H]1C(=O)NCC(=O)N[C@@H](Cc1ccccc1)C(=O)N[C@@H](CO)C(=O)N1CCC[C@H]1C(=O)N[C@@H](Cc1ccccc1)C(=O)N[C@@H](CCCNC(=N)N)C(=O)O";
+  const LINEAR: [string, string, number[], number[]][] = [
+    ["angiotensin II", ANGIOTENSIN_II, [0, 1, 6, 8, 9, 17, 19, 20, 24, 26, 27, 36, 38, 39, 44, 46, 47, 54, 56, 60, 61, 63, 64, 72], [18]],
+    ["bradykinin", BRADYKININ, [0, 1, 9, 11, 15, 16, 18, 22, 23, 25, 26, 27, 29, 30, 38, 40, 41, 44, 46, 50, 51, 53, 54, 62, 64, 65, 73], [3, 6, 18]],
+    // (Ala-His-Pro-Phe; and Ala-Hyp-Gly, a hydroxyproline's ring a proline's)
+    ["Ala-His-Pro-Phe", "N[C@@H](C)C(=O)N[C@@H](Cc1c[nH]cn1)C(=O)N1CCC[C@H]1C(=O)N[C@@H](Cc1ccccc1)C(=O)O", [0, 1, 3, 5, 6, 13, 15, 19, 20, 22, 23, 31], [6]],
+    ["Ala-Hyp-Gly", "N[C@@H](C)C(=O)N1C[C@H](O)C[C@H]1C(=O)NCC(=O)O", [0, 1, 3, 5, 10, 11, 13, 14, 15], [3]],
+  ];
+
+  it.each(LINEAR)("lays %s along one level zigzag from its N end to its C end, no atom on another and no bond across one", { timeout: 60_000 }, (_, smiles, chain, prolines) => {
+    const { input, out } = laid(smiles);
+    const wanted = zigzag(chain.length, prolines);
+    along(out, chain).forEach((way, i) => expect(way, `bond ${chain[i]}-${chain[i + 1]}`).toBeCloseTo(wanted[i], 6));
+    const m = measureLaidOut(input, out);
+    expect([m.overlaps, m.crossings, m.clashes]).toEqual([0, 0, 0]);
+  });
+
+  it.each([
+    ["angiotensin II's histidine", ANGIOTENSIN_II, [[56, 57, 58, 59, 60]], [48, 49, 50, 51, 52, 53]],
+    ["bradykinin's serine", BRADYKININ, [[46, 47, 48, 49, 50]], [43]],
+  ] as [string, string, number[][], number[]][])("turns %s, the residue before a proline, clear of the proline's ring by 0.8 of a bond or more", { timeout: 60_000 }, (_, smiles, rings, ends) => {
+    // (the side chain's ring atoms, or its OH, from every bond of the proline's ring; drawn on toward it they lay about half a bond off)
+    const { out } = laid(smiles);
+    const L = Math.hypot(out.x[1] - out.x[0], out.y[1] - out.y[0]);
+    for (const ring of rings) for (const p of ends) ring.forEach((a, i) => expect(toBond(out, p, a, ring[(i + 1) % ring.length]) / L, `atom ${p}`).toBeGreaterThan(0.8));
+  });
+
+  it("leaves a peptide through a ring of another size to be grown from a ring: azetidine-2-carboxylic acid's four-ring turns the chain", () => {
+    // (Ala-Ala-Aze-Ala-Ala: grown from its main chain, the chain ran back over itself, four atoms on others and five bonds crossed)
+    const { input, out } = laid("N[C@@H](C)C(=O)N[C@@H](C)C(=O)N1CC[C@H]1C(=O)N[C@@H](C)C(=O)N[C@@H](C)C(=O)O");
+    const m = measureLaidOut(input, out);
+    expect([m.overlaps, m.crossings, m.clashes]).toEqual([0, 0, 0]);
+  });
+});
+
 describe("a peptide's stereocentres, marked off its main chain", () => {
   it("marks aspartame's phenylalanine on its CH2Ph and its aspartate on its CH2COOH, not on its NH2 at the chain's end", () => {
     const { out } = laid(smilesOf("Aspartame"));

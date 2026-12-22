@@ -30,7 +30,7 @@ import {
   squareXAt,
 } from "./assemble";
 import { add, angleOf, dist, mirror, mirrorLines, MIRROR_TOL, rad, rotate, segmentsCross, sub, TIE, wrap } from "./geometry";
-import { bisectorMisses, hydrogenRunsInto, hydrogensMeet, hydrogenSpot, hydrogenWritten, LABEL_ROOM, labelsCrowding, labelsOnVertices, layoutMetrics, readingsChosen, readingsOpen, trigonalBends, type Geometry, type LayoutMetrics } from "./metrics";
+import { bisectorMisses, hydrogenRunsInto, hydrogensMeet, hydrogenSpot, hydrogenWritten, LABEL_ROOM, labelsCrowding, labelsOnVertices, layoutMetrics, readingsChosen, readingsOpen, SCORE_WEIGHTS, trigonalBends, type Geometry, type LayoutMetrics } from "./metrics";
 import { atomDepth, boxesDepth, isName, namesLaid, segmentMeetsBox } from "./names";
 import { LABEL_CLEARANCE, landingOf } from "./labelsRead";
 import { isMetal, key, METAL_BOND, orderOf, perceive, threeRingTip, type LayoutInput, type Molecule, type RingSystem } from "./perceive";
@@ -63,6 +63,7 @@ import { greatest, least } from "../chem/lists";
 import { angularCarbons, roomAtAngular, steroidsIn, steroidsLaid } from "./steroidFrame";
 import { skeletonsIn, skeletonsLaid } from "./skeletonFrame";
 import { lactonesCounterclockwise, lactonesIn, lactonesLaid, type LaidLactone } from "./lactoneFrame";
+import { crowdingProlines } from "./prolineRoom";
 import { firstAndLaid, ringRowsIn, rowsLaid } from "./ringRows";
 import { apexFrames, nucleosidesIn, nucleosidesLaid, stackedDinucleotides } from "./nucleosideFrame";
 import { openedAt, roomWithin } from "./roomWithin";
@@ -1350,6 +1351,10 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
     const flipsHere = flips.filter(([a, b]) => here.has(a) && !turnsOver(a, b));
     const swapsHere = swaps.filter(([a, b, c]) => here.has(a) && !holds([...sideAtoms(mol, a, b), ...sideAtoms(mol, a, c)]));
     const heldHere = beside.size || angular.size ? new Set([...onChair, ...beside, ...angular]) : onChair;
+    // (on a peptide's main chain laid level, a ring or a label of a side chain crowding a proline's ring is weighed as an atom on a bond
+    // is, in every measure: `crowdingProlines`)
+    const crowding = level && crowdingProlines(mol, piece, level.chain);
+    const weighed = (score: (pos: Grown) => number) => kept(crowding ? (pos) => score(pos) + SCORE_WEIGHTS.clashes * crowding(pos) : score);
     // the measures, as the drawing has its depth - with blades turned as
     // a propeller's (below), as it has them too
     const measuresFor = (lift: Map<number, number> | null): Measures => {
@@ -1361,11 +1366,11 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
       }
       const draft = scorer(mol, piece, d, q, 0, false);
       return {
-        score: kept(draft),
+        score: weighed(draft),
         flaws: (pos: Grown) => flawsIn(draft.metrics(pos)),
-        scoreH: kept(scorer(mol, piece, d, q, 1)),
-        scoreFan: kept(scorer(mol, piece, d, q, 1, undefined, true)),
-        scoreRoom: kept(scorer(mol, piece, d, q, 1, undefined, undefined, 1, LABEL_ROOM)),
+        scoreH: weighed(scorer(mol, piece, d, q, 1)),
+        scoreFan: weighed(scorer(mol, piece, d, q, 1, undefined, true)),
+        scoreRoom: weighed(scorer(mol, piece, d, q, 1, undefined, undefined, 1, LABEL_ROOM)),
         readings: draft.readings,
         lift,
       };

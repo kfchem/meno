@@ -63,6 +63,10 @@ const statements: Statement[] = [
   ...peptide("Aspartame", [20, 15, 13, 12, 4, 2]),
   ...peptide("Ala-Phe-Gly", [2, 1, 3, 5, 6, 14, 16, 17, 18]),
   ...peptide("Leu-enkephalin", [0, 1, 10, 12, 13, 14, 16, 17, 18, 20, 21, 29, 31, 32, 37]),
+  // (and one through its prolines: angiotensin II, Asp-Arg-Val-Tyr-Ile-His-Pro-Phe, its proline's N 56; bradykinin,
+  //  Arg-Pro-Pro-Gly-Phe-Ser-Pro-Phe-Arg, its prolines' N's 11, 18 and 46)
+  ...peptide("Angiotensin II", [0, 1, 6, 8, 9, 17, 19, 20, 24, 26, 27, 36, 38, 39, 44, 46, 47, 54, 56, 60, 61, 63, 64, 72], [56]),
+  ...peptide("Bradykinin", [0, 1, 9, 11, 15, 16, 18, 22, 23, 25, 26, 27, 29, 30, 38, 40, 41, 44, 46, 50, 51, 53, 54, 62, 64, 65, 73], [11, 18, 46]),
   // (tryptophan drawn as phenylalanine is, its indole turned to fit: its C=O straight up, and its backbone, its NH2 and the bond into
   //  its CH2 on phenylalanine's angles, each within a degree)
   { molecule: "L-Tryptophan", says: "its C=O 11-12 straight up, within a degree", holds: (s) => Math.abs(s.direction(11, 12) - 90) < 1 },
