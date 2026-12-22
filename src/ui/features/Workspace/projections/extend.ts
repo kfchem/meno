@@ -8,6 +8,7 @@ import { placeHeld, seenPlaces, snapTo, type SeenPlace } from "./chair";
 import { apart, newmanExtension, newmansIn, nextSpoke, setOf, spokeAngles, type FoundNewman } from "./newman";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { projectionsIn, sixRingsAt, type FoundProjection } from "./rings";
+import { cageWord } from "./cageTip";
 
 /** Where a bond out of `tip` ends, and what the place is called ("axial", "equatorial", "up", "down"): "" where its rings do not agree. */
 export type ChairExtension = { end: { x: number; y: number }; name: string };
@@ -28,7 +29,8 @@ export function chairExtension(model: { atoms: readonly Atom[]; bonds: readonly 
   if (cage) {
     const here = atoms.find((a) => a.id === tip)!;
     const best = nearestTo(cage, here, pointer);
-    return best ? { end: best.end, name: best.name ?? "" } : null;
+    // (named by the solid the cage is, where the whole of it is drawn in perspective; a bridge drawn by hand across a chair of the tool's has none)
+    return best ? { end: best.end, name: cageWord(model, tip, best.end) ?? best.name ?? "" } : null;
   }
   for (const found of projectionsIn({ atoms, bonds })) {
     if (!found.ring.includes(tip)) continue;
