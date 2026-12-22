@@ -6,6 +6,8 @@ import { fileURLToPath } from "node:url";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { relayoutTurnedOver } from "./chem/alikeAcross";
 import { cleanUp, drawnAfresh, DRAWN_FLAT } from "./chem/cleanUp";
+import { structureFromSmiles, withoutStereoOpen } from "./chem/fromSmiles";
+import { structureOnClipboard } from "./chem/fromClipboard";
 import { crossingMenu, orderBetween } from "./chem/crossings";
 import { identityOfDrawn } from "./chem/identityOf";
 import { watchConfiguration } from "./configuration/watch";
@@ -18,10 +20,15 @@ import { drawnFlatOn, flatBeside } from "./projections/flatBeside";
 import { readRecord, recordText } from "./utils/copyPaste";
 import { ringsOf } from "./utils/rings";
 import { drawnFromSmiles } from "./utils/smilesDrawn";
+import { laidOut as pictureLaid } from "./picture";
+import { putDownSmiles } from "./utils/quickAddSmiles";
+import { makeStructure, planStructure } from "./conversation/change";
 import { readWorkspace, workspaceText } from "./utils/workspace";
 import { acsWorldOptions } from "../../../lib/chem/acs";
 import { emfRecords, layoutEmf } from "../../../lib/chem/emf";
 import { createSVG, layoutMolecule } from "../../../lib/chem/layout2d";
+import { ACS_1996 } from "../../../lib/chem/style";
+import { writeClipboard } from "../../../lib/clipboard";
 
 const root = fileURLToPath(new URL("../../../../", import.meta.url));
 const smilesOf = (name: string) => bench.find((m) => m.name === name)!.smiles;
@@ -33,13 +40,19 @@ let placed: Model;
 beforeAll(() => {
   placed = drawnFromSmiles(smilesOf("Ginkgolide B"));
 }, 60000);
-afterEach(() => vi.useRealTimers());
+/** What watches each page made for an edit that changes a configuration, as the page's own does (Workspace.tsx): a gap goes, or not, by it. */
+const watched: (() => void)[] = [];
+afterEach(() => {
+  watched.splice(0).forEach((stop) => stop());
+  vi.useRealTimers();
+});
 
 function page(model: Model) {
   const doc = createWorkspaceDocument();
   doc.reset({ ...doc.getState(), model, nextId: 5000 });
   const store = createEditorStore(doc);
   connectStoreToDocument(store, doc);
+  watched.push(watchConfiguration(store, doc));
   return { doc, store, model: () => store.getState().model };
 }
 /** The bond between the atoms at places `a` and `b` of the SMILES. */
@@ -48,6 +61,57 @@ const gaps = (m: Model) => m.bonds.flatMap((b) => (b.behind ?? []).map((id) => [
 const TWO = ["12-15 behind 8-10", "15-26 behind 8-9"];
 
 describe("the gaps Clean-up lays in ginkgolide B", () => {
+  it("are there as soon as it is typed into Quick Add, pasted as a SMILES or placed by a conversation, the page watched; a copy of it keeps them", async () => {
+    vi.useFakeTimers({ toFake: ["requestAnimationFrame", "requestIdleCallback"] });
+    const smiles = smilesOf("Ginkgolide B");
+    // (the atoms of a structure put down numbered on from the page's next, in the SMILES's order)
+    const newGaps = (m: Model, had: Model) => {
+      const before = new Set(had.atoms.map((a) => a.id));
+      const added = m.atoms.filter((a) => !before.has(a.id));
+      const from = Math.min(...added.map((a) => a.id)) - 1;
+      const bonds = m.bonds.filter((b) => !before.has(b.a)).map((b) => ({ ...b, a: b.a - from, b: b.b - from }));
+      return gaps({ atoms: added, bonds });
+    };
+    const empty: Model = { atoms: [], bonds: [] };
+    // Quick Add's SMILES field, and the field Space twice opens (the same): Workspace.tsx `onSmiles`
+    const typed = page(empty);
+    typed.store.getState().setQuickAdd({ at: { x: 0, y: 0 } } as never);
+    const asked = typed.store.getState().quickAdd;
+    const read = withoutStereoOpen(await structureFromSmiles(smiles));
+    expect(putDownSmiles(typed.store, asked, read)).toBe(true);
+    expect(newGaps(typed.model(), empty)).toEqual(TWO);
+    // (and it is one step: undone and redone, as it was)
+    typed.doc.undo();
+    typed.doc.redo();
+    expect(newGaps(typed.model(), empty)).toEqual(TWO);
+    // pasted: clipboardActions `paste`
+    const pasted = page(empty);
+    await writeClipboard([{ flavor: "smiles", text: smiles }]);
+    pasted.store.getState().pasteModel((await structureOnClipboard())!);
+    expect(newGaps(pasted.model(), empty)).toEqual(TWO);
+    // the conversation's placing: conversation/table `make`
+    const talked = page(empty);
+    const plan = await planStructure(talked.doc.getState(), { page: true }, smiles);
+    if (!plan.ok) throw new Error(plan.why);
+    expect(makeStructure(() => talked.doc.getState(), talked.store.getState(), plan.plan).ok).toBe(true);
+    expect(newGaps(talked.model(), empty)).toEqual(TWO);
+    // a copy of a drawing with gaps, put down beside it (a paste, a duplicate, a drag's copy, a library item: all `pasteModel`)
+    const had = typed.model();
+    typed.store.getState().pasteModel({ atoms: had.atoms.map((a) => ({ ...a, x: a.x + 30 })), bonds: had.bonds });
+    expect(newGaps(typed.model(), had)).toEqual(TWO);
+    expect(typed.model().bonds.slice(0, had.bonds.length).map((b) => b.behind)).toEqual(had.bonds.map((b) => b.behind));
+  }, 60000);
+
+  it("are in the picture and the drawing a copy of it puts on the clipboard for Office", async () => {
+    const { store, model } = page({ atoms: [], bonds: [] });
+    store.getState().pasteModel(withoutStereoOpen(await structureFromSmiles(smilesOf("Ginkgolide B"))));
+    // (what `structurePicture` and `pictureItems` draw the EMF, the Office clip and the PNG from)
+    const drawn = (m: Model) => pictureLaid({ atoms: m.atoms, bonds: m.bonds }, store.getState(), ACS_1996).layout;
+    const none: Model = { ...model(), bonds: model().bonds.map(({ behind: _b, behindLaid: _l, ...b }) => b) };
+    expect(drawn(model()).polys.length).toBe(drawn(none).polys.length + 4);
+    expect(drawn(model()).lines.length).toBe(drawn(none).lines.length - 2);
+  }, 60000);
+
   it("placed from its SMILES and after Clean-up: the ring's two bonds behind the lactone's, Clean-up's own; cleaned up again, nothing changes", async () => {
     expect(gaps(placed)).toEqual(TWO);
     const { store, model } = page(placed);
@@ -81,7 +145,6 @@ describe("the gaps Clean-up lays in ginkgolide B", () => {
   it("goes, with the step, where a centre at the crossing is turned by hand - and not where one far from it is - and comes back with its undo", async () => {
     vi.useFakeTimers();
     const { doc, store, model } = page(placed);
-    const stop = watchConfiguration(store, doc);
     const was = identityOfDrawn(model()).text;
     // (the hash on 12-13, exchanged for a wedge: atom 12 the other way round)
     const wedge = bondAt(placed, 12, 13);
@@ -107,7 +170,6 @@ describe("the gaps Clean-up lays in ginkgolide B", () => {
     await vi.runAllTimersAsync();
     expect(identityOfDrawn(model()).text).not.toBe(was);
     expect(gaps(model())).toEqual(TWO);
-    stop();
   }, 60000);
 
   it("where a part alone is cleaned up, away from a crossing of the rest: left as it is drawn, with its gap or without", async () => {

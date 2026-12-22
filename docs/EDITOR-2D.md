@@ -2436,7 +2436,8 @@ Both go together, because both touch every layer.
     the chemist chose *No gap* for, where Clean-up lays none (`chem/crossings.ts` `gapsLaid`).
   - A gap Clean-up laid goes with the configuration it came from: a step that turns or opens a centre at the crossing, beside it, or where the
     small rings beside it meet takes the gap away in the same step (`gapsLetGo`, from `configuration/watch.ts`); the next Clean-up lays it as
-    the configuration then has it. The chemist's own stays.
+    the configuration then has it. The chemist's own stays. Only a gap that was there before the step goes so: a structure put down with its gaps
+    (typed, pasted, placed by a conversation, a copy) keeps them.
   - It is kept on the bond behind, by the other bond's id
     (`Bond.behind`), never both ways round, and nothing silent ever says
     it again where nobody said it. While a move goes on it is kept: the

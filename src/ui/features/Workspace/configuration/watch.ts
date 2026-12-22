@@ -9,7 +9,8 @@
  * - What the structures the change touched state is kept at once, in the change's own step - a gesture's once it ends - so that no
  *   reader of what is kept takes it from before the change; the notes are said in a moment the page is idle after the change has been
  *   drawn, their descriptors asked of the CIP off the drawing's thread.
- * - The gap Clean-up laid at a crossing goes in the same step where the change turned or opened a centre there (chem/crossings `gapsLetGo`).
+ * - The gap Clean-up laid at a crossing goes in the same step where the change turned or opened a centre there - a gap that was there before the
+ *   step, never one the step brought with a structure put down (chem/crossings `gapsLetGo`).
  * - Dropped where the drawing has changed again by the time the descriptors come.
  * - Each note tied to its whole structure as the change left it (utils/tiedSaying): out of sight once an undo takes the change back or
  *   the structure is edited again, back as an undo or a redo brings that drawing back; all let go for a drawing put in anew.
@@ -147,7 +148,7 @@ export function watchConfiguration(store: EditorStore, doc: DocumentStore<Worksp
     const kept = keptFrom(parts.now, readingOf(parts.now));
     // (and where the step changed the configuration at a crossing, the gap Clean-up laid there from it goes with it: chem/crossings `gapsLetGo`)
     const changed = parts.now.bonds.some((b) => b.behindLaid) ? changedCentres(step.before, step.after) : new Set<number>();
-    const now = (m: Model) => gapsLetGo(withKept(m, ids, kept), changed);
+    const now = (m: Model) => gapsLetGo(withKept(m, ids, kept), changed, step.before);
     if (now(model) === model) return;
     keeping = true;
     try {

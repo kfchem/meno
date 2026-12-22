@@ -168,10 +168,13 @@ function depthFrom(four: readonly number[], rings: readonly (readonly number[])[
 
 /**
  * The model without the gaps Clean-up laid from a configuration that is no longer there: those that go by one of `centres` (`depthFrom`), the
- * atoms whose configuration an edit changed. The chemist's own marks stay. The same model where none goes.
+ * atoms whose configuration an edit changed. Where `before` is given - the drawing as that edit found it - only a gap that was there then: one
+ * the edit itself brought (a structure put down, its configuration new to the page) was laid from the configuration it has. The chemist's own
+ * marks stay. The same model where none goes.
  */
-export function gapsLetGo(model: Model, centres: ReadonlySet<number>): Model {
+export function gapsLetGo(model: Model, centres: ReadonlySet<number>, before?: Model): Model {
   if (!centres.size || !model.bonds.some((b) => b.behindLaid?.length)) return model;
+  const had = before && new Map(before.bonds.map((b) => [b.id, b.behindLaid]));
   const index = new Map(model.atoms.map((a, i) => [a.id, i]));
   const around = new Map<number, number[]>(model.atoms.map((a) => [a.id, []]));
   for (const b of model.bonds) {
@@ -183,7 +186,9 @@ export function gapsLetGo(model: Model, centres: ReadonlySet<number>): Model {
   const ends = new Map(model.bonds.map((b) => [b.id, [b.a, b.b]]));
   let changed = false;
   const bonds = model.bonds.map((b) => {
-    const goes = new Set((b.behindLaid ?? []).filter((id) => [...depthFrom([b.a, b.b, ...(ends.get(id) ?? [])], rings, around)].some((a) => centres.has(a))));
+    const goes = new Set(
+      (b.behindLaid ?? []).filter((id) => (!had || had.get(b.id)?.includes(id)) && [...depthFrom([b.a, b.b, ...(ends.get(id) ?? [])], rings, around)].some((a) => centres.has(a))),
+    );
     if (!goes.size) return b;
     changed = true;
     return withMarks(b, { behind: b.behind!.filter((id) => !goes.has(id)), behindLaid: b.behindLaid!.filter((id) => !goes.has(id)) });
