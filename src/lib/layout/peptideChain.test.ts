@@ -159,6 +159,28 @@ describe("a peptide's main chain", () => {
     }
   });
 
+  it("ends a last proline so too, the chain running through its ring", () => {
+    // (each as [SMILES, its last alpha carbon, the C(=O) carbon, its =O, what is bonded on, the C=O up]: Ala-Ala-Pro's and its
+    // amide's and the Pro hexamer's C=O down, Ala-Pro-Pro's, Pro-Pro's and enalaprilat's up)
+    const ends: [string, number, number, number, number, boolean][] = [
+      ["N[C@@H](C)C(=O)N[C@@H](C)C(=O)N1CCC[C@H]1C(=O)O", 14, 15, 16, 17, false],
+      ["N[C@@H](C)C(=O)N[C@@H](C)C(=O)N1CCC[C@H]1C(=O)N", 14, 15, 16, 17, false],
+      ["N1CCC[C@H]1C(=O)".repeat(6) + "O", 39, 40, 41, 42, false],
+      ["N[C@@H](C)C(=O)N1CCC[C@H]1C(=O)N1CCC[C@H]1C(=O)O", 16, 17, 18, 19, true],
+      ["N1CCC[C@H]1C(=O)N1CCC[C@H]1C(=O)O", 11, 12, 13, 14, true],
+      ["OC(=O)[C@H](CCc1ccccc1)N[C@@H](C)C(=O)N1CCC[C@H]1C(=O)O", 21, 22, 23, 24, true],
+    ];
+    for (const [smiles, alpha, c, o, on, up] of ends) {
+      const { input, out } = laid(smiles);
+      expect([input.atoms[c].el, input.atoms[o].el, input.atoms[on].el === "C"], smiles).toEqual(["C", "O", false]);
+      const way = direction(out, alpha, c);
+      expect(Math.abs(Math.abs(way) - 30), smiles).toBeLessThan(1e-6);
+      expect(direction(out, c, on), smiles).toBeCloseTo(-way, 6);
+      expect(direction(out, c, o), smiles).toBeCloseTo(up ? 90 : -90, 6);
+      expect(measureLaidOut(input, out), smiles).toMatchObject({ overlaps: 0, crossings: 0, clashes: 0 });
+    }
+  });
+
   it("leaves a lone amino acid's C=O and any other acid's up", () => {
     // (L-alanine's carboxyl C 2 and =O 3; acetic acid's C 1 and =O 2)
     const alanine = laid(smilesOf("L-Alanine")).out;

@@ -1537,7 +1537,8 @@ made after could put an H that was clear into something (`squareUp` in
     from it (aspartame's CH2COOH below, Ala-Phe-Gly's methyl, Leu-enkephalin's
     tyrosine's CH2), and the C end's carbonyl carbon its right. At the C end, where the chain runs on
     into its last C(=O) - not hung off the alpha carbon, the branch beside
-    it carrying the zigzag on - what is bonded on to that carbon carries the
+    it carrying the zigzag on (a last proline's too, the chain running
+    through its ring: Ala-Ala-Pro's) - what is bonded on to that carbon carries the
     zigzag on to the side, an acid's OH, an ester's OMe (aspartame's), an
     amide's NH2, and the C=O stands on the carbon's bisector, up or down as
     the zigzag's phase puts it: down where the carbon is a trough of the
