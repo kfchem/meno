@@ -2896,8 +2896,9 @@ function crossedAfter(bonds: readonly [number, number][], at: Float64Array, i: n
 }
 
 /**
- * A move tried from a drawing (`roomForHydrogens`): its score, the drawing it leaves where that is no more than `under` (none else:
- * it is not taken), and, once asked, how many bonds cross in it and whether a bond runs through a label it carries.
+ * A move tried from a drawing (`roomForHydrogens`): its score, measured no further than shows it to lie above `under`; the drawing
+ * it leaves, where that scores lower than the one moved from (none else: it is not taken); and, once asked, how many bonds cross in
+ * it and whether a bond runs through a label it carries.
  */
 type Tried = { trial: Grown | null; s: number; under: number; crossings?: number; through?: boolean };
 
@@ -4214,12 +4215,12 @@ export function roomForHydrogens(
     let moves = tried.get(from);
     if (!moves) tried.set(from, (moves = new Map()));
     let was = moves.get(move);
-    // (one passed over under a lower limit than now asked is measured again)
-    if (!was || (!was.trial && was.under < under)) {
+    // (one that scored past a lower limit than is now asked, and so was not measured whole, is measured again)
+    if (!was || (was.s > was.under && was.under < under)) {
       const trial = new Map(from);
       make(trial);
       const s = score(trial, under);
-      moves.set(move, (was = { trial: s <= under ? trial : null, s, under }));
+      moves.set(move, (was = { trial: s < current - 1e-6 ? trial : null, s, under }));
     }
     return was;
   };

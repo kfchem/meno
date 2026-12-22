@@ -1981,6 +1981,26 @@ wedged). And the turn that sets a piece square (`squareUp`) is read from
 the drawing before these moves: a label's bond turned to clear another
 does not turn the whole.
 
+Semaglutide, 291 atoms, has some 1600 such moves tried, each scored as a
+whole drawing. Four things keep that work small; none of them changes a
+drawing, to its last digit. What lies near a label is found by the square cells of the page the
+atoms and bonds lie in (`cells.ts` `cellsOf`), in the order of the atoms,
+and the reader's own test is then made of it as of any pair: the work for
+each residue is the same however long the peptide. What is worked out of a
+few atoms' places alone - an angle, a bond's length and direction, where a
+label's H goes - is kept while those atoms lie just where they did
+(`metrics.ts` `keptWhere`, `keptAlong`). A move is measured only as far as
+shows it to be no better than the best so far (`scoreUnder`): every
+measure adds to the score and none takes from it, so the quick ones are
+read first, then the labels, and what is drawn over what last, each only
+where the score may still come out under. And a drawing the step comes
+back to - it is made a second time without the moves for two H's that
+meet, to judge them by, and goes the same way until the first of those is
+taken - has its moves, its wedges and its faults kept from the first time
+(`engine.ts` `readOnce`, `roomForHydrogens`'s `tried`).
+`longPeptideWork.test.ts` counts the places read and the lengths and
+directions worked out, and fails where they grow with the peptide again.
+
 A label whose one bond is upright may be written either way, as the
 maintainer ruled: OH or HO, NH2 or H2N. Where its H written after the
 symbol would run into more - atoms, bonds, names, other labels' H's -
