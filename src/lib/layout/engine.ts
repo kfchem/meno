@@ -29,7 +29,7 @@ import {
   type Grown,
   squareXAt,
 } from "./assemble";
-import { cellsOf } from "./cells";
+import { cellsOf, type Cells } from "./cells";
 import { add, angleOf, dist, mirror, mirrorLines, MIRROR_TOL, rad, rotate, segmentsCross, sub, TIE, wrap } from "./geometry";
 import { bisectorMisses, hydrogenRunsInto, hydrogensMeet, hydrogenSpot, hydrogenWritten, INTO_ACROSS, INTO_UP, LABEL_ROOM, labelsCrowding, labelsOnVertices, layoutMetrics, readingsChosen, readingsOpen, SCORE_WEIGHTS, scoreUnder, trigonalBends, type Geometry, type LayoutMetrics } from "./metrics";
 import { atomDepth, boxesDepth, isName, namesLaid, segmentMeetsBox } from "./names";
@@ -2865,30 +2865,41 @@ function crossingsOf(bonds: readonly [number, number][], p: Grown): number {
     at[4 * i + 3] = v.y;
   });
   let count = 0;
-  for (let i = 0; i < bonds.length; i++) {
-    const [a, b] = bonds[i];
-    const [ax, ay, bx, by] = [at[4 * i], at[4 * i + 1], at[4 * i + 2], at[4 * i + 3]];
-    for (let j = i + 1; j < bonds.length; j++) {
-      const [cx, cy, dx, dy] = [at[4 * j], at[4 * j + 1], at[4 * j + 2], at[4 * j + 3]];
-      // (its two ends on the two sides of this one's line, as few bonds' are; then this one's on the two sides of its)
-      const c = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
-      const d = (bx - ax) * (dy - ay) - (by - ay) * (dx - ax);
-      if (!((c > 0 && d < 0) || (c < 0 && d > 0))) continue;
-      const u = (dx - cx) * (ay - cy) - (dy - cy) * (ax - cx);
-      const v = (dx - cx) * (by - cy) - (dy - cy) * (bx - cx);
-      if (!((u > 0 && v < 0) || (u < 0 && v > 0))) continue;
-      const [e, f] = bonds[j];
-      if (a !== e && a !== f && b !== e && b !== f) count++;
-    }
+  for (let i = 0; i < bonds.length; i++) count += crossedAfter(bonds, at, i);
+  return count;
+}
+
+/** How many of the bonds after the `i`th cross it, each bond's ends at `at` (`crossingsOf`). */
+function crossedAfter(bonds: readonly [number, number][], at: Float64Array, i: number): number {
+  const [a, b] = bonds[i];
+  const ax = at[4 * i];
+  const ay = at[4 * i + 1];
+  const bx = at[4 * i + 2];
+  const by = at[4 * i + 3];
+  let count = 0;
+  for (let j = i + 1; j < bonds.length; j++) {
+    const cx = at[4 * j];
+    const cy = at[4 * j + 1];
+    const dx = at[4 * j + 2];
+    const dy = at[4 * j + 3];
+    // (its two ends on the two sides of this one's line, as few bonds' are; then this one's on the two sides of its)
+    const c = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
+    const d = (bx - ax) * (dy - ay) - (by - ay) * (dx - ax);
+    if (!((c > 0 && d < 0) || (c < 0 && d > 0))) continue;
+    const u = (dx - cx) * (ay - cy) - (dy - cy) * (ax - cx);
+    const v = (dx - cx) * (by - cy) - (dy - cy) * (bx - cx);
+    if (!((u > 0 && v < 0) || (u < 0 && v > 0))) continue;
+    const [e, f] = bonds[j];
+    if (a !== e && a !== f && b !== e && b !== f) count++;
   }
   return count;
 }
 
 /**
- * A move tried from a drawing (`roomForHydrogens`): its score, the drawing it leaves where that is better (none else: it is not
- * taken), and, once asked, how many bonds cross in it and whether a bond runs through a label it carries.
+ * A move tried from a drawing (`roomForHydrogens`): its score, the drawing it leaves where that is no more than `under` (none else:
+ * it is not taken), and, once asked, how many bonds cross in it and whether a bond runs through a label it carries.
  */
-type Tried = { trial: Grown | null; s: number; crossings?: number; through?: boolean };
+type Tried = { trial: Grown | null; s: number; under: number; crossings?: number; through?: boolean };
 
 /** What `of` reads of a drawing, read once of each: a step that sets a drawing right comes back to the same ones. */
 function readOnce<T>(of: (pos: Grown) => T): (pos: Grown) => T {
@@ -4203,11 +4214,12 @@ export function roomForHydrogens(
     let moves = tried.get(from);
     if (!moves) tried.set(from, (moves = new Map()));
     let was = moves.get(move);
-    if (!was) {
+    // (one passed over under a lower limit than now asked is measured again)
+    if (!was || (!was.trial && was.under < under)) {
       const trial = new Map(from);
       make(trial);
       const s = score(trial, under);
-      moves.set(move, (was = { trial: s < under ? trial : null, s }));
+      moves.set(move, (was = { trial: s <= under ? trial : null, s, under }));
     }
     return was;
   };
@@ -4422,6 +4434,8 @@ export function roomForHydrogens(
       for (const k of through(trial, carried)) if (!(throughNow ??= through(pos)).has(k)) return true;
       return false;
     };
+    // (what a move's score must not lie above to be taken over any of them, however little it bends)
+    const worthwhile = () => Math.min(current - 1e-6, Math.max(...best.map((m) => m.under())));
     const take = (move: Tried, key: MoveKey, turned: boolean, from: number, to: number, meet: boolean, whole: boolean) => {
       const { trial, s } = move;
       if (!trial || s >= current - 1e-6 || opens(pos, trial).length) return;
@@ -4453,7 +4467,7 @@ export function roomForHydrogens(
       // goes (a CH2OH's HO turned off the HO a bond under it)
       const before = mol.neighbours[from].length === 2 ? mol.neighbours[from].find((v) => v !== to)! : -1;
       if (before >= 0 && here.has(before) && !mol.ringBonds.has(from < before ? `${from},${before}` : `${before},${from}`)) {
-        const move = attempt(pos, `${from}>${to} over`, current - 1e-6, (trial) => {
+        const move = attempt(pos, `${from}>${to} over`, worthwhile(), (trial) => {
           const pa = trial.get(before)!;
           const pb = trial.get(from)!;
           for (const v of side) trial.set(v, mirror(trial.get(v)!, pa, pb));
@@ -4465,7 +4479,7 @@ export function roomForHydrogens(
       // a ring or group turned over about the bond it hangs from: the same, its atoms the other way round it (a histidine's NH
       // across the ring from where it was, an acid's OH where its C=O was) - and turned a little as well, as any branch is
       for (const t of whole ? turns(false) : []) {
-        const move = attempt(pos, `${from}>${to} whole ${t}`, current - 1e-6, (trial) => {
+        const move = attempt(pos, `${from}>${to} whole ${t}`, worthwhile(), (trial) => {
           const pa = trial.get(from)!;
           const pb = trial.get(to)!;
           for (const v of side) if (v !== to) trial.set(v, mirror(trial.get(v)!, pa, pb));
@@ -4478,7 +4492,7 @@ export function roomForHydrogens(
         for (const [i, by] of stretches.entries()) {
           // (a ring or group moved whole keeps the bond it hangs from as it is)
           if ((!t && !by) || (!plain && by) || (by && lengthHeld(mol, from, to))) continue;
-          const move = attempt(pos, `${from}>${to} ${t} ${by}`, current - 1e-6, (trial) => {
+          const move = attempt(pos, `${from}>${to} ${t} ${by}`, worthwhile(), (trial) => {
             if (t) turnSide(trial, side, trial.get(from)!, (t * Math.PI) / 180);
             if (by) stretchSide(trial, side, trial.get(from)!, trial.get(to)!, by);
           });
@@ -6001,47 +6015,38 @@ export function scorer(
     return { x: at.map((p) => p.x), y: at.map((p) => p.y) };
   };
   // (each label on an upright bond read the way it runs into less - HO, or OH - as the drawing will be: `readingsChosen`)
-  const readings = (pos: Grown, at = placed(pos)) =>
-    readingsChosen({
-      ...at,
-      edges,
-      elements,
-      hydrogens,
-      sides,
-      labelled,
-      perspective,
-      depth: depths,
-    });
+  const readings = (pos: Grown, at = placed(pos), cells?: Cells) =>
+    readingsChosen({ ...at, edges, elements, hydrogens, sides, labelled, perspective, depth: depths }, cells);
   const geometry = (at: ReturnType<typeof placed>) => ({
-      ...at,
-      edges,
-      orders,
-      straight,
-      elements,
-      hydrogens,
-      charges,
-      fourForm,
-      onward,
-      sides,
-      labelled,
-      rings,
-      cisTrans,
-      perspective,
-      depth: depths,
-      tetra,
-      hydrogenRoom,
-      hydrogenInk,
-      // (names' letters counted lightly while the parts are set - the way
-      // a molecule is turned comes first - and made room for last, with
-      // the H's)
-      ...(hydrogenRoom === 0 ? { nameRoom: NAME_ROOM_FIRST } : {}),
-      // (and labels near a vertex or each other, only where asked: made room for last)
-      labelRoom: labelRoom ?? 0,
-      inkRoom: inkRoom ?? 0,
-      sugarFaces,
-      sugars,
-      // (the angle instruments weigh nothing: not read among the search's candidates)
-      bends: false,
+    ...at,
+    edges,
+    orders,
+    straight,
+    elements,
+    hydrogens,
+    charges,
+    fourForm,
+    onward,
+    sides,
+    labelled,
+    rings,
+    cisTrans,
+    perspective,
+    depth: depths,
+    tetra,
+    hydrogenRoom,
+    hydrogenInk,
+    // (names' letters counted lightly while the parts are set - the way
+    // a molecule is turned comes first - and made room for last, with
+    // the H's)
+    ...(hydrogenRoom === 0 ? { nameRoom: NAME_ROOM_FIRST } : {}),
+    // (and labels near a vertex or each other, only where asked: made room for last)
+    labelRoom: labelRoom ?? 0,
+    inkRoom: inkRoom ?? 0,
+    sugarFaces,
+    sugars,
+    // (the angle instruments weigh nothing: not read among the search's candidates)
+    bends: false,
   });
   const metrics = (pos: Grown) => {
     const at = placed(pos);
@@ -6049,7 +6054,7 @@ export function scorer(
   };
   const score = (pos: Grown, under = Infinity) => {
     const at = placed(pos);
-    return scoreUnder(geometry(at), under, () => readings(pos, at));
+    return scoreUnder(geometry(at), under, (cells) => readings(pos, at, cells));
   };
   return Object.assign(score, { metrics, readings: (pos: Grown) => readings(pos) });
 }

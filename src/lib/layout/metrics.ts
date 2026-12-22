@@ -24,7 +24,7 @@ import { factsOf } from "../chem/perception/facts";
 import { linearMiddle } from "../chem/perception/stereo/runs";
 import { ringsDrawnAsSugars, type RingDrawnAsSugar } from "../chem/perception/sugars";
 import { residueRuns, type Residues } from "../chem/perception/residues";
-import type { Acyls } from "../chem/perception/acyls";
+import type { Acyl, Acyls } from "../chem/perception/acyls";
 import { ringPairsOf } from "../chem/perception/ringPairs";
 import { pairsOutOfOrder, ringRowsOf, rowsFalling, type RingRows } from "./ringRows";
 import { MACROCYCLE } from "./ringSystem";
@@ -81,6 +81,23 @@ function acylsOfGeometry(g: Geometry): Acyls {
   const acyls = factsOf(graph).acyls;
   acylsAsked.set(g.edges, acyls);
   return acyls;
+}
+
+/** The fatty acyls among a geometry's acyl carbons - a straight chain of four carbons or more on one, a lipid's or a fatty acid's -
+ * each with its kind and its chain, kept with the acyls. */
+const fattyAsked = new WeakMap<Acyls, Map<number, { kind: Acyl["kind"]; chain: readonly number[] }>>();
+
+function fattyAcylsOf(g: Geometry): ReadonlyMap<number, { kind: Acyl["kind"]; chain: readonly number[] }> {
+  const acyls = acylsOfGeometry(g);
+  const had = fattyAsked.get(acyls);
+  if (had) return had;
+  const fatty = new Map<number, { kind: Acyl["kind"]; chain: readonly number[] }>();
+  for (const [a, acyl] of acyls) {
+    const chain = acyl.chain;
+    if (chain && chain.length >= 4) fatty.set(a, { kind: acyl.kind, chain });
+  }
+  fattyAsked.set(acyls, fatty);
+  return fatty;
 }
 
 /** The rows and pairs of a geometry measured (`ringRowsOf`), by its bonds - kept with them, as its residues are. */
@@ -628,21 +645,28 @@ export function labelsCrowding(
   spotAt: (a: number, side: LabelSide | undefined) => { x: number; y: number } = (a, side) => hydrogenSpot(waysFrom(x, y, a, neighbours[a]), side),
 ): { a: number; b: number; by: number }[] {
   const reach = (1 + INK_GAP) * L;
-  const inks: ({ x0: number; x1: number; y0: number; y1: number }[] | null)[] = x.map((_, a) => {
-    if (!labelled[a] || isName(elements[a])) return null;
+  // (each label's boxes, drawn up when another label is first found near it)
+  const inks = new Map<number, { x0: number; x1: number; y0: number; y1: number }[]>();
+  const drawnUp = (a: number) => {
     const side = sides?.[a];
     const boxes = inkBoxesWith(elements[a], hydrogens[a] ?? 0, () => (neighbours[a].length || side ? spotAt(a, side) : { x: 0.5, y: 0 }));
-    return boxes.length ? boxes.map((b) => ({ x0: x[a] + b.x0 * L, x1: x[a] + b.x1 * L, y0: y[a] + b.y0 * L, y1: y[a] + b.y1 * L })) : null;
-  });
+    return boxes.map((b) => ({ x0: x[a] + b.x0 * L, x1: x[a] + b.x1 * L, y0: y[a] + b.y0 * L, y1: y[a] + b.y1 * L }));
+  };
+  const inkOf = (a: number) => {
+    let ink = inks.get(a);
+    if (!ink) inks.set(a, (ink = drawnUp(a)));
+    return ink;
+  };
+  const inked = (a: number) => labelled[a] && !isName(elements[a]);
   const out: { a: number; b: number; by: number }[] = [];
   for (let a = 0; a < x.length; a++) {
-    const ia = inks[a];
-    if (!ia) continue;
+    if (!inked(a)) continue;
     for (let k = 0, count = cells.atomsNear(x[a], y[a], reach + L, reach); k < count; k++) {
       const b = cells.found[k];
       if (b <= a) continue;
-      const ib = inks[b];
-      if (!ib || Math.abs(x[a] - x[b]) > reach + L || Math.abs(y[a] - y[b]) > reach || apart(a, b)) continue;
+      if (!inked(b) || Math.abs(x[a] - x[b]) > reach + L || Math.abs(y[a] - y[b]) > reach || apart(a, b)) continue;
+      const [ia, ib] = [inkOf(a), inkOf(b)];
+      if (!ia.length || !ib.length) continue;
       // (symbol on symbol, H on H: an H on another's symbol is the H's own
       // rule's, which leaves a sliver of paper enough one over the other)
       let gap = Infinity;
@@ -780,6 +804,30 @@ function keptWhere<T>(atoms: readonly (readonly number[])[]): (k: number, x: rea
   };
 }
 
+/**
+ * A number worked out of the way from one atom to another, for each of `pairs`, kept while that way is the same (as `keptWhere`): the
+ * bonds of the atoms a move leaves alone, and of those it carries along without a turn.
+ */
+function keptAlong(pairs: readonly (readonly [number, number])[], of: (dx: number, dy: number, k: number) => number): (x: readonly number[], y: readonly number[]) => number[] {
+  const way = new Float64Array(2 * pairs.length).fill(NaN);
+  const value = new Float64Array(pairs.length);
+  return (x, y) => {
+    const out = new Array<number>(pairs.length);
+    for (let k = 0; k < pairs.length; k++) {
+      const [a, b] = pairs[k];
+      const dx = x[b] - x[a];
+      const dy = y[b] - y[a];
+      if (way[2 * k] !== dx || way[2 * k + 1] !== dy) {
+        way[2 * k] = dx;
+        way[2 * k + 1] = dy;
+        value[k] = of(dx, dy, k);
+      }
+      out[k] = value[k];
+    }
+    return out;
+  };
+}
+
 /** A drawing's atoms by their bonds: each atom's neighbours, and where its label's H goes (`hydrogenSpot`, by its side) as it is placed. */
 type AtBonds = { neighbours: number[][]; spotAt: (x: readonly number[], y: readonly number[], a: number, side: LabelSide | undefined) => { x: number; y: number } };
 
@@ -848,7 +896,7 @@ function sidesRead(g: Geometry): (LabelSide | undefined)[] {
  * crowding cleared so moves no atom: the layout's scorer reads every drawing so, and its last step reads the finished one so
  * before it straightens a bent angle (engine `straightened`).
  */
-export function readingsChosen(g: Geometry): ("left" | "right" | undefined)[] {
+export function readingsChosen(g: Geometry, given?: Cells): ("left" | "right" | undefined)[] {
   const L = 1;
   const { neighbours, spotAt } = atBondsOf(g.edges, g.x.length);
   const either = g.x.map((_, a) => !g.reads?.[a] && readsEitherWay(g, a, neighbours));
@@ -866,7 +914,7 @@ export function readingsChosen(g: Geometry): ("left" | "right" | undefined)[] {
     return [{ x: g.x[a] + w.x * L, y: g.y[a] + w.y * L, count: w.count }];
   });
   const names = g.elements?.some((e) => isName(e)) ? [...namesLaid({ x: g.x, y: g.y, edges: g.edges, elements: g.elements, hydrogens: g.hydrogens, ...(g.sides ? { sides: g.sides } : {}), ...(g.reads ? { reads: g.reads } : {}) }, L).values()].map((v) => v.box) : [];
-  const cells = cellsOf(g.x, g.y, g.edges, L);
+  const cells = given ?? cellsOf(g.x, g.y, g.edges, L);
   const runsInto = (a: number, side: "left" | "right") => {
     const w = hydrogenWritten(hydrogenSpot([way(a, neighbours[a][0])], side), g.hydrogens![a]);
     const h = { x: g.x[a] + w.x * L, y: g.y[a] + w.y * L };
@@ -962,6 +1010,9 @@ type Structure = {
   rings: number[][];
   /** The bonds whose lengths are measured: their ends, and what the length is taken over (a metal's bond is drawn long). */
   measured: [number, number, number][];
+  /** Each one's length over that, and which way each of `latticeBonds` runs, in degrees, as they are placed (`keptAlong`). */
+  lengthsAt: (x: readonly number[], y: readonly number[]) => number[];
+  latticeWays: (x: readonly number[], y: readonly number[]) => number[];
   inRing: Set<number>;
   /** Each ring atom's ring system, by its place in `systems` as they were merged. */
   systemOf: Map<number, number>;
@@ -1435,6 +1486,8 @@ function readStructure(g: Geometry): Structure {
     ringLost: keptWhere<boolean>(shapedRings),
     rings,
     measured,
+    lengthsAt: keptAlong(measured.map(([a, b]) => [b, a] as const), (dx, dy, k) => ownMath.hypot(dx, dy) / measured[k][2]),
+    latticeWays: keptAlong(latticeBonds.map(({ a, b }) => [a, b] as const), (dx, dy, k) => deg(ownMath.atan2(dy, dx)) - (latticeBonds[k].offset ?? 0)),
     inRing,
     systemOf,
     live,
@@ -1734,7 +1787,7 @@ export function layoutMetrics(g: Geometry): LayoutMetrics {
  * first, and the rest only where the score may still come out under - each measure adds to the score, none takes from it. Most of the
  * moves a layout tries better nothing, and are passed over so. Which way its labels read (`Geometry.reads`) is asked for last.
  */
-export function scoreUnder(g: Omit<Geometry, "reads">, under: number, reads: () => Geometry["reads"]): number {
+export function scoreUnder(g: Omit<Geometry, "reads">, under: number, reads: (cells: Cells) => Geometry["reads"]): number {
   return measured(g, under, reads).score;
 }
 
@@ -1742,7 +1795,7 @@ export function scoreUnder(g: Omit<Geometry, "reads">, under: number, reads: () 
 const SURELY = 1e-9;
 
 /** What `layoutMetrics` reads, or as much of it as shows the score to be `under` or more: the rest left at nothing. */
-function measured(g: Geometry, under: number, reads: () => Geometry["reads"]): LayoutMetrics {
+function measured(g: Geometry, under: number, reads: (cells: Cells) => Geometry["reads"]): LayoutMetrics {
   const { x, y, edges } = g;
   const n = x.length;
   // (a bond, or any pair of atoms, by a number: a string would be built
@@ -1753,8 +1806,8 @@ function measured(g: Geometry, under: number, reads: () => Geometry["reads"]): L
   // chelate's ring, which is drawn regular; not in a ring through two
   // metals, their bridges', drawn with a metal's bonds - section 7)
   const s = structureOf(g);
-  const { measured: bondsMeasured, inRing, neighbours, orderOf, small, shapedRings, tiedSets, inSmall, macrocycles, ringBonds, isCross, ends, angleAt, ringOff, ringLost } = s;
-  const lengths = bondsMeasured.map(([a, b, per]) => ownMath.hypot(x[a] - x[b], y[a] - y[b]) / per);
+  const { inRing, neighbours, orderOf, small, shapedRings, tiedSets, inSmall, macrocycles, ringBonds, isCross, ends, angleAt, ringOff, ringLost } = s;
+  const lengths = s.lengthsAt(x, y);
   const L = median(lengths);
   const mean = lengths.reduce((s, v) => s + v, 0) / Math.max(lengths.length, 1);
   const bondSpread = lengths.length
@@ -1907,12 +1960,14 @@ function measured(g: Geometry, under: number, reads: () => Geometry["reads"]): L
     rowRise: g.bends === false ? 0 : rowsFalling(ringRowsOfGeometry(g).rows, (a) => ({ x: x[a], y: y[a] })),
     systemsOrder: g.bends === false ? 0 : pairsOutOfOrder(ringRowsOfGeometry(g).pairs, (a) => ({ x: x[a], y: y[a] }), L),
   };
-  const scored = () => ({ ...measures, score: Object.values(scoreParts(measures)).reduce((sum, v) => sum + v, 0) });
-  const enough = () => under < Infinity && scored().score >= under + SURELY;
+  const score = () => Object.values(scoreParts(measures)).reduce((sum, v) => sum + v, 0);
+  const scored = () => ({ ...measures, score: score() });
+  const enough = () => under < Infinity && score() >= under + SURELY;
   if (enough()) return scored();
   // (a label put to read one way on its upright bond is measured as the page draws it: as if its side were set so)
-  const read = reads();
-  const { crowdedLabels, hydrogensInTheWay } = labelsInTheWay(read ? { ...at, g: { ...g, sides: sidesRead({ ...g, reads: read }) } } : at);
+  const cells = cellsOf(x, y, edges, L);
+  const read = reads(cells);
+  const { crowdedLabels, hydrogensInTheWay } = labelsInTheWay(read ? { ...at, g: { ...g, sides: sidesRead({ ...g, reads: read }) } } : at, cells);
   Object.assign(measures, { crowdedLabels, hydrogensInTheWay: g.bends === false ? 0 : hydrogensInTheWay });
   if (enough()) return scored();
   Object.assign(measures, drawnOver(at));
@@ -1929,7 +1984,7 @@ type Placed = { g: Geometry; s: Structure; L: number; cx: number; cy: number };
 const inPerspective = (g: Geometry, ...atoms: number[]) => !!g.perspective && atoms.every((a) => g.perspective![a]);
 
 /** A drawing's labels too near each other, a vertex, a bond or a name (`crowdedLabels`), and how many H's of theirs are in the way. */
-function labelsInTheWay({ g, s, L }: Placed): { crowdedLabels: number; hydrogensInTheWay: number } {
+function labelsInTheWay({ g, s, L }: Placed, cells: Cells): { crowdedLabels: number; hydrogensInTheWay: number } {
   const { x, y, edges } = g;
   const n = x.length;
   const pair = (p: number, q: number) => (p < q ? p * n + q : q * n + p);
@@ -1937,7 +1992,6 @@ function labelsInTheWay({ g, s, L }: Placed): { crowdedLabels: number; hydrogens
   const solid = (a: number, b: number) => inPerspective(g, a, b);
   const z = g.depth;
   // (what is near a place, found by the cells of the page it lies in: `cellsOf`)
-  const cells = cellsOf(x, y, edges, L);
   const { found } = cells;
   // (where each label's H goes, worked out again only where one of its atom's bonds has moved)
   const { spotAt } = atBondsOf(edges, n);
@@ -2085,7 +2139,8 @@ function latticeMissed({ g, s }: Placed): { tilt: number; gridError: number } {
   // it), which is drawn in perspective. The turn that brings those bonds
   // nearest to it is how far the drawing is tilted, and what is left after
   // that turn how far its parts are askew.
-  const latticeDirs = latticeBonds.map(({ a, b, frame, step, offset }) => ({ t: deg(ownMath.atan2(y[b] - y[a], x[b] - x[a])) - (offset ?? 0), frame, step }));
+  const ways = s.latticeWays(x, y);
+  const latticeDirs = latticeBonds.map(({ frame, step }, k) => ({ t: ways[k], frame, step }));
   // (the frame's own bonds picked out once: the tilt is sought among 300 turns)
   const frameDirs = latticeDirs.filter((d) => d.frame);
   const offBy = (turn: number, frameOnly: boolean) => {
@@ -2285,11 +2340,8 @@ function chainsLaid({ g, s, L, cx, cy }: Placed): { chainFold: number; chainSpla
   // straight chain of four carbons or more on an acyl carbon) read as the straight chain it would be without its cis double bonds, as
   // a strand is below: where one steps it (the bond drawn with its neighbours on one side), its axis the sum of its pieces' axes, each
   // from the middle of its first bond to the middle of its last, a piece of under three bonds left out
-  const acyls = acylsOfGeometry(g);
-  const fattyAcylAt = (a: number) => {
-    const acyl = acyls.get(a);
-    return acyl && (acyl.chain?.length ?? 0) >= 4 ? acyl.chain! : null;
-  };
+  const fatty = fattyAcylsOf(g);
+  const fattyAcylAt = (a: number) => fatty.get(a)?.chain ?? null;
   const stepsIn = (r: readonly number[]) => {
     const [head, tail] = [fattyAcylAt(r[0]), fattyAcylAt(r[r.length - 1])];
     if (!(head && r[1] === head[1]) && !(tail && r[r.length - 2] === tail[1])) return [];
@@ -2394,8 +2446,7 @@ function chainsLaid({ g, s, L, cx, cy }: Placed): { chainFold: number; chainSpla
   const ownChains = strands.flatMap((s) => {
     const parts: number[][] = [];
     for (let i = 1; i + 1 < s.length; i++) {
-      const kind = acyls.get(s[i])?.kind;
-      const chain = fattyAcylAt(s[i]);
+      const { kind, chain } = fatty.get(s[i]) ?? {};
       if (!chain || (kind !== "ester" && kind !== "amide")) continue;
       if (s[i + 1] === chain[1]) parts.push(s.slice(i));
       else if (s[i - 1] === chain[1]) parts.push(s.slice(0, i + 1));
