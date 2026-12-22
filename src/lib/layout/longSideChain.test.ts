@@ -31,9 +31,10 @@ const RESIDUES: Record<string, string> = {
   N: "N[C@@H](CN)C(=O)",
   // (a six-membered ring on the main chain)
   Z: "N1CCCC[C@H]1C(=O)",
-  // the long ones: a lysine's palmitoyl; the same through a gamma-glutamyl; an octadecanedioyl; a serine's octanoyl
+  // the long ones: a lysine's palmitoyl; the same through a gamma-glutamyl; and with a spacer before that; an octadecanedioyl; a serine's octanoyl
   k: lys(ACYL16),
   g: lys(`C(=O)CC[C@H](N${ACYL16})C(=O)O`),
+  i: lys(`C(=O)CCOCCNC(=O)CC[C@H](N${ACYL16})C(=O)O`),
   d: lys("C(=O)CCCCCCCCCCCCCCCCC(=O)O"),
   o: "N[C@@H](COC(=O)CCCCCCC)C(=O)",
   // (a phenyl hung half way along)
@@ -147,17 +148,26 @@ describe("a peptide's long side chain", () => {
     expectClean(input, out);
   });
 
-  it("keeps the branch of a gamma-glutamyl, its acid on a corner of the zigzag, pointing away from it", () => {
+  it("carries a gamma-glutamyl's acid on a corner of the zigzag, drawn as an acid is, clear of the C=O before it", () => {
+    // (the lysine's 2 to 7 with the glutamyl's C(=O) 7, CH2's 9 and 10, alpha carbon 11, N 12, acyl 13 and 15 to 29, acid 30, its O's 31
+    // and 32; a bond sooner to level and the acid would reach for the place of the glutamyl's own O, 8)
     const p = peptide("AAAAgAAAA");
-    const { input, out } = laid(p.smiles);
-    // (the lysine's 2 to 7 with the glutamyl's C(=O) 7, CH2's 9 and 10, alpha carbon 11, N 12, acyl 13 and 15 to 29, acid 30)
+    const near = laid(p.smiles);
     const chain = along(p, 4, [...upTo(2, 7), 9, 10, 11, 12, 13, ...upTo(15, 29)]);
-    const got = ways(out, chain);
-    const level = got.slice(-16);
-    expect(level).toEqual(level.map((_, i) => (i % 2 ? -level[0] : level[0])));
-    expect(Math.abs(level[0])).toBe(30);
-    expect(Math.abs(ways(out, [p.at[4] + 11, p.at[4] + 30])[0])).toBe(90);
-    expectClean(input, out);
+    expect(ways(near.out, chain)).toEqual(expectedWays(chain.length - 1, -1, 5, 1));
+    // (and further along, past a spacer: on the level part, the glutamyl's C(=O) 15, alpha carbon 19, acid 38)
+    const q = peptide("AAiAAAAAAFAA");
+    const far = laid(q.smiles);
+    const on = along(q, 2, [...upTo(2, 7), ...upTo(9, 15), ...upTo(17, 21), ...upTo(23, 37)]);
+    expect(ways(far.out, on)).toEqual(expectedWays(on.length - 1, 1, 4, 1));
+    expect(ways(far.out, [q.at[2] + 19, q.at[2] + 38])).toEqual([90]);
+    for (const [{ input, out }, alpha, acid] of [[near, p.at[4] + 11, p.at[4] + 30], [far, q.at[2] + 19, q.at[2] + 38]] as const) {
+      expect([1, 2].map((k) => input.atoms[acid + k].el)).toEqual(["O", "O"]);
+      for (const v of [alpha, acid + 1, acid + 2]) expect(Math.hypot(out.x[v] - out.x[acid], out.y[v] - out.y[acid])).toBeCloseTo(1, 6);
+      expectClean(input, out);
+    }
+    const [r, o, h] = [11, 31, 32].map((v) => ways(near.out, [p.at[4] + 30, p.at[4] + v])[0]);
+    expect([o, h].map((w) => (w - r + 720) % 360).sort((m, n) => m - n)).toEqual([120, 240]);
   });
 
   it("ends in an acid with its C=O up, on either side of the main chain", () => {

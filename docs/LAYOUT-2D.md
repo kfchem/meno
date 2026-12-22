@@ -1600,38 +1600,42 @@ made after could put an H that was clear into something (`squareUp` in
     A long side chain of a peptide - a lipidated lysine's, a farnesylated
     cysteine's - is laid level beside its main chain (`longSideChain.ts`).
     Long is ten atoms or more in a line on no ring from its first atom: an
-    arginine's has six, an acetylated lysine's seven, a biotinylated one's
-    eleven before its rings. It leaves
-    its alpha carbon straight up or down as any side chain does and goes on
-    as a slanted zigzag, a bond straight away from the main chain and one 60
-    degrees off that in turn, by as few bonds straight away as leave it
-    clear; from there it runs 30 degrees above and below level in turn to
-    its last atom, what hangs from it (a C=O, a gamma-glutamyl's acid) on the
-    zigzag's own corners, pointing away from it, an acid at its end with its
-    C=O up. Clear is no bond of it across another, no atom of it within 1.25
-    bonds of another, and no letters within 0.5 of a bond of other letters or
-    of a bond, a label's H and its charge with it: the letters set how far
-    off it runs, two bonds straight away beside alanines, four past a
-    phenylalanine or an arginine. The turn from the slant to level is not put
-    on a double bond, or on an amide's or an ester's C-N or C-O, which are
-    trans as drawn. A side chain beside it that was drawn on into its way is
-    turned over on its first bond where the long one is clear only so. It
-    runs toward the C end, as the sequence reads; toward the N end where it
-    is clear only so, or where it would pass the C end by ten bond lengths
-    more than it would pass the N end (semaglutide's passes the C end by
-    five and runs toward it). Several on one side of the main chain all run
-    the same way, the one nearest the end they run toward nearest the main
-    chain, so that none lies across another's way out. Of the frames a
-    peptide is grown in with its main chain level, the ones that lay the most
-    of its long side chains are kept, and from there a laid one is held as
-    the main chain is. It is left as grown where fewer than four of its bonds
-    would run level, where a double bond given cis along it turns it off its
-    line (an oleoyl's), where the line meets a ring before its tenth atom (a
-    dye's), where a branch of ten atoms or more hangs from it, where an atom
-    of it is held, and where the main chain does not lie level: a cyclic
-    peptide's, one with a ring other than a proline's on it, or a peptide
-    with no ring at all whose longest line runs out through the side chain
-    and which is grown along that. A cyclic
+    arginine's has six, an acetylated lysine's seven, an octanoylated
+    serine's ten. It leaves its alpha carbon straight up or down as any
+    side chain does and goes on as a slanted zigzag, a bond straight away
+    from the main chain and one 60 degrees off that in turn, by as few
+    bonds straight away as leave it clear; from there it runs 30 degrees
+    above and below level in turn to its last atom, what hangs from it (a
+    C=O, a gamma-glutamyl's acid) on the zigzag's own corners, pointing
+    away from it, an acid at its end with its C=O up. Clear is no bond of
+    it across another, no atom of it within 1.25 bonds of another, and no
+    letters within 0.5 of a bond of other letters or of a bond, a label's
+    H and its charge with it: the letters set how far off it runs, two
+    bonds straight away beside alanines, four past a phenylalanine or an
+    arginine. And it goes on further where its own atoms would else lie on
+    each other: turned level a bond sooner, a gamma-glutamyl's acid would
+    reach for the place of the C=O before it, still on the slant
+    (liraglutide's, five bonds straight away). The turn from the slant to
+    level is not put on a double bond, or on an amide's or an ester's C-N
+    or C-O, which are trans as drawn. A side chain beside it that was
+    drawn on into its way is turned over on its first bond where the long
+    one is clear only so. It runs toward the C end, as the sequence reads;
+    toward the N end where it is clear only so, or where it would pass the
+    C end by ten bond lengths more than it would pass the N end
+    (semaglutide's passes the C end by five and runs toward it). Several
+    on one side of the main chain all run the same way, the one nearest
+    the end they run toward nearest the main chain, so that none lies
+    across another's way out. Of the frames a peptide is grown in with its
+    main chain level, the ones that lay the most of its long side chains
+    are kept, and from there a laid one is held as the main chain is. It
+    is left as grown where fewer than four of its bonds would run level,
+    where a double bond given cis along it turns it off its line (an
+    oleoyl's), where the line meets a ring before its tenth atom (a
+    dye's), where a branch of ten atoms or more hangs from it, where an
+    atom of it is held, and where the main chain does not lie level: a
+    cyclic peptide's, one with a ring other than a proline's on it, or a
+    peptide with no ring at all whose longest line runs out through the
+    side chain and which is grown along that. A cyclic
     peptide, a peptide on a macrocycle, is drawn as any macrocycle, its
     ring where its own drawing sets it, its main chain not laid level; a
     tail that leaves the ring by a bond on no ring (oxytocin's

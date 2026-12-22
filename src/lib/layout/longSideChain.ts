@@ -22,6 +22,9 @@ const APART = 1.25;
 /** How many bond lengths further past the C end than past the N end the chain must run for it to run toward the N end instead: about four residues' width. */
 const PAST_END = 10;
 
+/** How near two of the chain's own atoms not bonded may come, in bond lengths: an acid's O and the O of a C=O two atoms along stand one apart. */
+const ON_ITSELF = 0.9;
+
 type Box = { x0: number; x1: number; y0: number; y1: number };
 
 /** A long side chain: the alpha carbon it is on, its longest open path from its first atom on, and every atom of it. */
@@ -30,8 +33,8 @@ export type LongSideChain = { readonly alpha: number; readonly path: readonly nu
 /**
  * The long side chains of a peptide's main chain (`chain`, assemble `levelChainOf`): each on an alpha carbon of the chain, `LONG` atoms
  * or more along no ring from its first - what is on a ring only hung from it or at its far end (biotin's) - with nothing of `LONG` atoms
- * or more hanging from it on the way and no double bond given cis along it, which would turn it off its line. None on a main chain with a ring other than a proline's, which is
- * not laid level; none with an atom that may not be moved (`still`).
+ * or more hanging from it on the way and no double bond given cis along it, which would turn it off its line. None on a main chain with a
+ * ring other than a proline's, which is not laid level; none with an atom that may not be moved (`still`).
  */
 export function longSideChains(mol: Molecule, chain: readonly number[], still: (atoms: readonly number[]) => boolean): LongSideChain[] {
   const on = new Set(chain);
@@ -218,6 +221,11 @@ function inTheWay(mol: Molecule, c: LongSideChain, laid: Grown, around: Around):
   return met;
 }
 
+/** How many pairs of a side chain's own atoms not bonded lie on each other as it is laid: a C=O before its turn to level and an acid after it, both reaching for one place. */
+function onItself(mol: Molecule, c: LongSideChain, laid: Grown): number {
+  return c.side.reduce((n, v, i) => n + c.side.slice(0, i).filter((u) => !mol.neighbours[v].includes(u) && dist(laid.get(v)!, laid.get(u)!) < ON_ITSELF).length, 0);
+}
+
 /** Whether a peptide's main chain lies level: each bond of it on no ring 30 degrees above or below level. */
 function liesLevel(mol: Molecule, chain: readonly number[], pos: Grown): boolean {
   return chain.slice(1).every((v, i) => {
@@ -228,12 +236,12 @@ function liesLevel(mol: Molecule, chain: readonly number[], pos: Grown): boolean
 
 /**
  * Lays the long side chains `long` of a main chain drawn level beside it (`laidBeside`), each with the fewest bonds away from it that
- * leave it clear (`inTheWay`), and returns those laid; the rest stay as they are, and so do all where the main chain is not level. On
- * each side of the main chain they all run the same way, so that none crosses another's way out, the ones nearest the end they run
- * toward laid first: toward the C end, as the sequence reads - or toward the N end where one of them is clear only so, or where they
- * run past the C end by `PAST_END` bond lengths more than they would past the N end. `still`: the atoms that may not be moved. A side
- * chain beside one, drawn on into its way, is turned over on its first bond where the long one is clear only so - but with `again`,
- * where each is laid once more the way it runs already and nothing else moves.
+ * leave it clear of the rest (`inTheWay`) and of itself (`onItself`), and returns those laid; the rest stay as they are, and so do all
+ * where the main chain is not level. On each side of the main chain they all run the same way, so that none crosses another's way out, the
+ * ones nearest the end they run toward laid first: toward the C end, as the sequence reads - or toward the N end where one of them is
+ * clear only so, or where they run past the C end by `PAST_END` bond lengths more than they would past the N end. `still`: the atoms that
+ * may not be moved. A side chain beside one, drawn on into its way, is turned over on its first bond where the long one is clear only so -
+ * but with `again`, where each is laid once more the way it runs already and nothing else moves.
  */
 export function longSideChainsLaid(mol: Molecule, chain: readonly number[], long: readonly LongSideChain[], pos: Grown, still: (atoms: readonly number[]) => boolean, again = false): LongSideChain[] {
   if (!liesLevel(mol, chain, pos)) return [];
@@ -269,6 +277,9 @@ export function longSideChainsLaid(mol: Molecule, chain: readonly number[], long
             const trial = laidBeside(mol, c, at, up, toward, drops);
             if (trial) trials.push(trial);
           }
+          // (the fewest of its own atoms on each other first, and of those as few the fewest bonds away)
+          const own = new Map(trials.map((trial) => [trial, onItself(mol, c, trial)]));
+          trials.sort((p, q) => own.get(p)! - own.get(q)!);
           const met = trials.map(() => new Set<number>());
           let next = trials.find((trial, k) => !(met[k] = inTheWay(mol, c, trial, around)).size);
           for (let k = 0; k < trials.length && !next && beside.length; k++) {
