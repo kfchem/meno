@@ -439,23 +439,22 @@ describe("cleanUp", () => {
     // the layout tests all as much slower)
   }, measured(2_200));
 
-  it("writes tetrodotoxin's C4, shown by the drawing with no wedge, to a MOL or SD file with a wedge that says it", async () => {
-    // (C4, in the ring with the C=N, is the drawing's nearest atom, its OH
-    // and its H both toward the viewer: a wedge on the OH, read flat, says
-    // the H goes back. The drawing shows it by its depth alone; a file,
-    // which holds no depth, is given a wedge for it)
+  it("writes a centre of tetrodotoxin shown by the drawing with no wedge, atom 9, to a MOL or SD file with a wedge that says it", async () => {
+    // (atom 9, on a ring of the cage drawn as a lying chair: the drawing
+    // shows it by its depth alone; a file, which holds no depth, is given a
+    // wedge for it)
     const given = fromSmiles("C([C@@]1([C@H]2[C@@H]3[C@H](N=C(N[C@@]34[C@@H]([C@@H]1O[C@]([C@H]4O)(O2)O)O)N)O)O)O");
-    const c4 = 4;
-    expect(given.atoms[c4].tetra).toBeDefined();
+    const plain = 9;
+    expect(given.atoms[plain].tetra).toBeDefined();
     const { store } = canvas(flatDrawing(given));
     await cleanUp(store);
     const s = store.getState();
     const id = (i: number) => i + 1;
-    const drawnC4 = s.model.atoms.find((a) => a.id === id(c4))!;
-    expect(drawnC4.stereoCentre).toBe(true);
-    expect(s.model.bonds.some((b) => (b.a === id(c4) || b.b === id(c4)) && (b.stereo === "up" || b.stereo === "down"))).toBe(false);
-    // (one centre is drawn with a wedge: C13, on a ring that looks flat)
-    expect(s.model.bonds.filter((b) => b.stereo === "up" || b.stereo === "down").map((b) => b.narrow)).toEqual([id(13)]);
+    const atPlain = s.model.atoms.find((a) => a.id === id(plain))!;
+    expect(atPlain.stereoCentre).toBe(true);
+    expect(s.model.bonds.some((b) => (b.a === id(plain) || b.b === id(plain)) && (b.stereo === "up" || b.stereo === "down"))).toBe(false);
+    // (two centres are drawn with a wedge: C4, on the ring fused on the cage, and atom 13, on a ring that looks flat)
+    expect(s.model.bonds.filter((b) => b.stereo === "up" || b.stereo === "down").map((b) => b.narrow).sort((p, q) => p! - q!)).toEqual([id(4), id(13)]);
     for (const path of ["tetrodotoxin.mol", "tetrodotoxin.sdf"]) {
       const text = structureFileText(drawnOf(s), path);
       const read = moleculesToEditorModel(readMoleculesFromText(text, path.endsWith(".sdf") ? "sdf" : "mol")).model;
@@ -463,8 +462,8 @@ describe("cleanUp", () => {
       // (the file's atoms in the drawing's order, any H it adds after them)
       expect(back.atoms.slice(0, given.atoms.length).map((a) => a.el)).toEqual(given.atoms.map((a) => a.el));
       const ids = back.atoms.map((a) => a.id);
-      const atC4 = back.bonds.filter((b) => (b.a === ids[c4] || b.b === ids[c4]) && (b.stereo === "up" || b.stereo === "down"));
-      expect(atC4.length, `${path}: a wedge at C4`).toBeGreaterThan(0);
+      const marked = back.bonds.filter((b) => (b.a === ids[plain] || b.b === ids[plain]) && (b.stereo === "up" || b.stereo === "down"));
+      expect(marked.length, `${path}: a wedge at atom 9`).toBeGreaterThan(0);
       expect(back.atoms.some((a) => a.z != null || a.stereoCentre), path).toBe(false);
       // read back by its wedges alone, every centre as given
       const seen = stereo(back);
@@ -479,12 +478,12 @@ describe("cleanUp", () => {
     }
   }, measured(3_100));
 
-  it("tells the plugin that makes it in 3D every centre of tetrodotoxin, drawn in perspective with one wedge", async () => {
+  it("tells the plugin that makes it in 3D every centre of tetrodotoxin, drawn in perspective with two wedges", async () => {
     const given = fromSmiles("C([C@@]1([C@H]2[C@@H]3[C@H](N=C(N[C@@]34[C@@H]([C@@H]1O[C@]([C@H]4O)(O2)O)O)N)O)O)O");
     const { store } = canvas(flatDrawing(given));
     await cleanUp(store);
     const drawn = store.getState().model;
-    expect(drawn.bonds.filter((b) => b.stereo === "up" || b.stereo === "down")).toHaveLength(1);
+    expect(drawn.bonds.filter((b) => b.stereo === "up" || b.stereo === "down")).toHaveLength(2);
     const shown = stereo(drawn);
     expect(shown.size).toBe(given.atoms.filter((a) => a.tetra).length);
     // (each centre the drawing shows by its depth alone, told the plugin by a wedge in the block)
