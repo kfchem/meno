@@ -31,7 +31,7 @@ import {
 } from "./assemble";
 import { cellsOf } from "./cells";
 import { add, angleOf, dist, mirror, mirrorLines, MIRROR_TOL, rad, rotate, segmentsCross, sub, TIE, wrap } from "./geometry";
-import { bisectorMisses, hydrogenRunsInto, hydrogensMeet, hydrogenSpot, hydrogenWritten, INTO_ACROSS, INTO_UP, LABEL_ROOM, labelsCrowding, labelsOnVertices, layoutMetrics, readingsChosen, readingsOpen, SCORE_WEIGHTS, trigonalBends, type Geometry, type LayoutMetrics } from "./metrics";
+import { bisectorMisses, hydrogenRunsInto, hydrogensMeet, hydrogenSpot, hydrogenWritten, INTO_ACROSS, INTO_UP, LABEL_ROOM, labelsCrowding, labelsOnVertices, layoutMetrics, readingsChosen, readingsOpen, SCORE_WEIGHTS, scoreUnder, trigonalBends, type Geometry, type LayoutMetrics } from "./metrics";
 import { atomDepth, boxesDepth, isName, namesLaid, segmentMeetsBox } from "./names";
 import { LABEL_CLEARANCE, landingOf } from "./labelsRead";
 import { isMetal, key, METAL_BOND, orderOf, perceive, threeRingTip, type LayoutInput, type Molecule, type RingSystem } from "./perceive";
@@ -1054,7 +1054,7 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
   // (a biaryl's groups beside its bond kept anti, as they were grown: no
   // drawing that turns them syn is taken on the way)
   const keepsAnti = antiKept(mol, sides);
-  const kept = (score: (pos: Grown) => number) => (pos: Grown) => (keepsAnti(pos) ? score(pos) : Infinity);
+  const kept = (score: Score): Score => (pos, under) => (keepsAnti(pos) ? score(pos, under) : Infinity);
   // (a flip mirrors a side across a bond's line, which would tip a cage over)
   const flips = flippable(mol, sides).filter(([a, b]) => {
     const beyondB = sides.get(`${a}>${b}`) ?? 0;
@@ -1356,7 +1356,7 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
     // (on a peptide's main chain laid level, a ring or a label of a side chain crowding a proline's ring is weighed as an atom on a bond
     // is, in every measure: `crowdingProlines`)
     const crowding = level && crowdingProlines(mol, piece, level.chain);
-    const weighed = (score: (pos: Grown) => number) => kept(crowding ? (pos) => score(pos) + SCORE_WEIGHTS.clashes * crowding(pos) : score);
+    const weighed = (score: Score) => kept(crowding ? (pos, under) => score(pos, under) + SCORE_WEIGHTS.clashes * crowding(pos) : score);
     // the measures, as the drawing has its depth - with blades turned as
     // a propeller's (below), as it has them too
     const measuresFor = (lift: Map<number, number> | null): Measures => {
@@ -2717,7 +2717,7 @@ export function improve(
   startScore: number,
   flips: [number, number][],
   sides: Map<string, number>,
-  score: (pos: Grown) => number,
+  score: Score,
   deep = false,
   swaps: [number, number, number][] = [],
 ): { pos: Grown; score: number } {
@@ -2733,7 +2733,7 @@ export function improve(
       flips.forEach(([a, b], k) => {
         const trial = new Map(pos);
         flip(mol, trial, a, b, sides);
-        const s = score(trial);
+        const s = score(trial, Math.min(current - 1e-6, best.under()));
         if (s < current - 1e-6) best.offer(trial, s, flipKeys[k]);
       });
       swaps.forEach(([a, b, c], k) => {
@@ -2745,7 +2745,7 @@ export function improve(
         const sc = sideAtoms(mol, a, c);
         turnSide(trial, sb, at, tc - tb);
         turnSide(trial, sc, at, tb - tc);
-        const s = score(trial);
+        const s = score(trial, Math.min(current - 1e-6, best.under()));
         if (s < current - 1e-6) best.offer(trial, s, swapKeys[k]);
       });
       const found = best.found();
@@ -2769,7 +2769,7 @@ export function improve(
         if ((c === a && d === b) || !moved.has(c) || !moved.has(d)) return;
         const again = new Map(trial);
         flip(mol, again, c, d, sides);
-        const s = score(again);
+        const s = score(again, Math.min(current - 1e-6, best.under()));
         if (s < current - 1e-6) best.offer(again, s, { kind: 2, atoms: [...flipKeys[k].atoms, ...flipKeys[j].atoms], step: 0 });
       });
     });
@@ -2843,6 +2843,8 @@ function bestMove(order: (p: MoveKey, q: MoveKey) => number) {
      * passes it is the same, whatever order the moves are tried in.
      */
     wouldTake: beats,
+    /** What a move's score must not lie above to be taken over the best so far (`Score`'s `under`). */
+    under: () => (found ? found.score + AS_GOOD : Infinity),
     found: () => found,
   };
 }
@@ -2881,6 +2883,12 @@ function crossingsOf(bonds: readonly [number, number][], p: Grown): number {
   }
   return count;
 }
+
+/**
+ * A move tried from a drawing (`roomForHydrogens`): its score, the drawing it leaves where that is better (none else: it is not
+ * taken), and, once asked, how many bonds cross in it and whether a bond runs through a label it carries.
+ */
+type Tried = { trial: Grown | null; s: number; crossings?: number; through?: boolean };
 
 /** What `of` reads of a drawing, read once of each: a step that sets a drawing right comes back to the same ones. */
 function readOnce<T>(of: (pos: Grown) => T): (pos: Grown) => T {
@@ -3506,7 +3514,7 @@ function rejoin(
   piece: number[],
   start: Grown,
   startScore: number,
-  score: (pos: Grown) => number,
+  score: Score,
   fixed: (atoms: readonly number[]) => boolean = () => false,
   /** Where given, a ring atom with one group out is not held (`ringOpener`): each one a move taken opens is noted here instead. */
   opened?: Set<number>,
@@ -3568,7 +3576,7 @@ function rejoin(
             }
             turnSide(trial, group, trial.get(pivot)!, (t * Math.PI) / 180);
             if (!opened && opens(pos, trial).length) continue;
-            const s = score(trial);
+            const s = score(trial, Math.min(current - 1e-6, best.under()));
             if (s < current - 1e-6) best.offer(trial, s, { kind: (mirrored ? 2 : 0) + (pivot === from ? 0 : 1), atoms: [from, to], step: turnStep(t) });
           }
         }
@@ -3834,15 +3842,18 @@ function stereoScore(
   return layoutMetrics({ x, y, edges, orders, straight, wedged, elements, hydrogens, charges, fourForm, onward, sides, reads, labelled, perspective, depth: depths, tetra, hydrogenRoom: 1, sugars: sugarsIn(mol, index), bends: false }).score;
 }
 
+/** A drawing's score; where only one under `under` is of use, one that is not may come out as any other number that is not (`scoreUnder`). */
+type Score = (pos: Grown, under?: number) => number;
+
 /** The measures a piece is drawn by, as it has its depth: blades turned as a propeller's (`lift`) or none. */
 type Measures = {
-  score: (pos: Grown) => number;
+  score: Score;
   /** What it misstates, then its faults (`flawsIn`), as the drawing has its depth. */
   flaws: (pos: Grown) => number;
-  scoreH: (pos: Grown) => number;
-  scoreFan: (pos: Grown) => number;
+  scoreH: Score;
+  scoreFan: Score;
   /** As scoreH, with a label on a bare vertex counted too (`roomForHydrogens`). */
-  scoreRoom: (pos: Grown) => number;
+  scoreRoom: Score;
   /** Which way each label on an upright bond reads best, by the piece's order (`readingsChosen`). */
   readings: (pos: Grown) => ("left" | "right" | undefined)[];
   lift: Map<number, number> | null;
@@ -4154,7 +4165,7 @@ export function roomForHydrogens(
   piece: number[],
   start: Grown,
   startScore: number,
-  score: (pos: Grown) => number,
+  score: Score,
   fixed: (atoms: readonly number[]) => boolean = () => false,
   centre: (a: number) => boolean = () => false,
   shows: (pos: Grown, centre: number) => boolean = () => true,
@@ -4178,10 +4189,9 @@ export function roomForHydrogens(
   /** Where the labels of the atoms `carried` land, with the room the page keeps round a label (`carriedThrough`): no move runs a
    * bond through a label it carries where none ran before it. */
   through?: (pos: Grown, carried?: ReadonlySet<number>) => ReadonlySet<string>,
-  /** The moves tried from each drawing, by the bond and the move, each with its score: the drawing made without the moves for two
-   * labels' H's that meet goes the same way as the one made with them until the first of those is taken, and tries most of the same
-   * moves after it. */
-  tried = new WeakMap<Grown, Map<string, { trial: Grown; s: number }>>(),
+  /** The moves tried from each drawing, by the bond and the move: the drawing made without the moves for two labels' H's that meet
+   * goes the same way as the one made with them until the first of those is taken, and tries most of the same moves after it. */
+  tried = new WeakMap<Grown, Map<string, Tried>>(),
 ): { pos: Grown; score: number } {
   if (landing) landing = readOnce(landing);
   if (finished) finished = Object.assign(readOnce(finished), { rough: finished.rough });
@@ -4189,14 +4199,15 @@ export function roomForHydrogens(
     const [some, all] = [through, readOnce(through)];
     through = (p, carried) => (carried ? some(p, carried) : all(p));
   }
-  const attempt = (from: Grown, move: string, make: (trial: Grown) => void): { trial: Grown; s: number } => {
+  const attempt = (from: Grown, move: string, under: number, make: (trial: Grown) => void): Tried => {
     let moves = tried.get(from);
     if (!moves) tried.set(from, (moves = new Map()));
     let was = moves.get(move);
     if (!was) {
       const trial = new Map(from);
       make(trial);
-      moves.set(move, (was = { trial, s: score(trial) }));
+      const s = score(trial, under);
+      moves.set(move, (was = { trial: s < under ? trial : null, s }));
     }
     return was;
   };
@@ -4402,22 +4413,25 @@ export function roomForHydrogens(
     let throughNow: ReadonlySet<string> | undefined;
     const runsThrough = (trial: Grown) => {
       if (!through) return false;
-      throughNow ??= through(pos);
       const carried = new Set(
         piece.flatMap((v, i) => {
           const [p, q] = [pos.get(v)!, trial.get(v)!];
           return p.x !== q.x || p.y !== q.y ? [i] : [];
         }),
       );
-      for (const k of through(trial, carried)) if (!throughNow.has(k)) return true;
+      for (const k of through(trial, carried)) if (!(throughNow ??= through(pos)).has(k)) return true;
       return false;
     };
-    const take = (trial: Grown, s: number, key: MoveKey, turned: boolean, from: number, to: number, meet: boolean, ok: () => boolean) => {
-      if (s >= current - 1e-6 || opens(pos, trial).length) return;
+    const take = (move: Tried, key: MoveKey, turned: boolean, from: number, to: number, meet: boolean, whole: boolean) => {
+      const { trial, s } = move;
+      if (!trial || s >= current - 1e-6 || opens(pos, trial).length) return;
       let tier = turned ? bends(trial, from, to) : 0;
       if (tier === 2 && offRule(trial, from) > Math.max(offRule(pos, from), rad(30)) + 1e-6) tier = 3;
       const into = best.slice(tier);
-      if (!into.some((m) => m.wouldTake(s, key)) || !ok() || runsThrough(trial)) return;
+      if (!into.some((m) => m.wouldTake(s, key))) return;
+      // (no move that crosses more bonds)
+      if ((move.crossings ??= crossingsOf(bonds, trial)) > crossings || !keeps(trial, from) || !clean(trial, whole)) return;
+      if ((move.through ??= runsThrough(trial))) return;
       if (meet) meetMoves.add(trial);
       for (const m of into) if (m.wouldTake(s, key)) m.offer(trial, s, key);
     };
@@ -4439,38 +4453,37 @@ export function roomForHydrogens(
       // goes (a CH2OH's HO turned off the HO a bond under it)
       const before = mol.neighbours[from].length === 2 ? mol.neighbours[from].find((v) => v !== to)! : -1;
       if (before >= 0 && here.has(before) && !mol.ringBonds.has(from < before ? `${from},${before}` : `${before},${from}`)) {
-        const { trial, s } = attempt(pos, `${from}>${to} over`, (trial) => {
+        const move = attempt(pos, `${from}>${to} over`, current - 1e-6, (trial) => {
           const pa = trial.get(before)!;
           const pb = trial.get(from)!;
           for (const v of side) trial.set(v, mirror(trial.get(v)!, pa, pb));
         });
         // (offered after every turn: a turn past 60 degrees is none of them)
         const key = { kind: own ? 0 : 1, atoms: [from, to], step: (2 * 61 + 1) * stretches.length };
-        take(trial, s, key, false, from, to, meet, () => crossingsOf(bonds, trial) <= crossings && keeps(trial, from) && clean(trial, !plain));
+        take(move, key, false, from, to, meet, !plain);
       }
       // a ring or group turned over about the bond it hangs from: the same, its atoms the other way round it (a histidine's NH
       // across the ring from where it was, an acid's OH where its C=O was) - and turned a little as well, as any branch is
       for (const t of whole ? turns(false) : []) {
-        const { trial, s } = attempt(pos, `${from}>${to} whole ${t}`, (trial) => {
+        const move = attempt(pos, `${from}>${to} whole ${t}`, current - 1e-6, (trial) => {
           const pa = trial.get(from)!;
           const pb = trial.get(to)!;
           for (const v of side) if (v !== to) trial.set(v, mirror(trial.get(v)!, pa, pb));
           if (t) turnSide(trial, side, pa, (t * Math.PI) / 180);
         });
         const key = { kind: 1, atoms: [from, to], step: ((2 * 61 + 2) * 61 + turnStep(t)) * stretches.length };
-        take(trial, s, key, t !== 0, from, to, meet, () => crossingsOf(bonds, trial) <= crossings && keeps(trial, from) && clean(trial, whole));
+        take(move, key, t !== 0, from, to, meet, whole);
       }
       for (const t of turns(wide)) {
         for (const [i, by] of stretches.entries()) {
           // (a ring or group moved whole keeps the bond it hangs from as it is)
           if ((!t && !by) || (!plain && by) || (by && lengthHeld(mol, from, to))) continue;
-          const { trial, s } = attempt(pos, `${from}>${to} ${t} ${by}`, (trial) => {
+          const move = attempt(pos, `${from}>${to} ${t} ${by}`, current - 1e-6, (trial) => {
             if (t) turnSide(trial, side, trial.get(from)!, (t * Math.PI) / 180);
             if (by) stretchSide(trial, side, trial.get(from)!, trial.get(to)!, by);
           });
           const key = { kind: own ? 0 : 1, atoms: [from, to], step: turnStep(t) * stretches.length + i };
-          // (no move that crosses more bonds)
-          take(trial, s, key, t !== 0, from, to, meet, () => crossingsOf(bonds, trial) <= crossings && keeps(trial, from) && clean(trial, !plain));
+          take(move, key, t !== 0, from, to, meet, !plain);
         }
       }
     }
@@ -4542,7 +4555,7 @@ function settleFans(
   piece: number[],
   start: Grown,
   startScore: number,
-  score: (pos: Grown) => number,
+  score: Score,
   fixed: (atoms: readonly number[]) => boolean,
 ): { pos: Grown; score: number } {
   let pos = start;
@@ -4570,7 +4583,7 @@ function settleFans(
         const trial = new Map(pos);
         turnSide(trial, side, trial.get(end)!, (t * Math.PI) / 180);
         if (opens(pos, trial).length) continue;
-        const s = score(trial);
+        const s = score(trial, Math.min(current - 1e-6, best.under()));
         const key = { kind: 0, atoms: [end, a], step: turnStep(t) };
         if (s < current - 1e-6 && best.wouldTake(s, key) && crossingsOf(bonds, trial) <= crossings) best.offer(trial, s, key);
       }
@@ -5999,11 +6012,8 @@ export function scorer(
       perspective,
       depth: depths,
     });
-  const metrics = (pos: Grown) => {
-    const at = placed(pos);
-    return layoutMetrics({
+  const geometry = (at: ReturnType<typeof placed>) => ({
       ...at,
-      reads: readings(pos, at),
       edges,
       orders,
       straight,
@@ -6032,13 +6042,20 @@ export function scorer(
       sugars,
       // (the angle instruments weigh nothing: not read among the search's candidates)
       bends: false,
-    });
+  });
+  const metrics = (pos: Grown) => {
+    const at = placed(pos);
+    return layoutMetrics({ ...geometry(at), reads: readings(pos, at) });
   };
-  return Object.assign((pos: Grown) => metrics(pos).score, { metrics, readings: (pos: Grown) => readings(pos) });
+  const score = (pos: Grown, under = Infinity) => {
+    const at = placed(pos);
+    return scoreUnder(geometry(at), under, () => readings(pos, at));
+  };
+  return Object.assign(score, { metrics, readings: (pos: Grown) => readings(pos) });
 }
 
 /** A piece's measure, as one number, and as each of its measures; and which way its labels read (`readingsChosen`, by the piece's order). */
-type Scorer = ((pos: Grown) => number) & { metrics: (pos: Grown) => LayoutMetrics; readings: (pos: Grown) => ("left" | "right" | undefined)[] };
+type Scorer = Score & { metrics: (pos: Grown) => LayoutMetrics; readings: (pos: Grown) => ("left" | "right" | undefined)[] };
 
 /**
  * A drawing's faults: atoms on each other, bonds crossing, an atom on a

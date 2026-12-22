@@ -1725,9 +1725,24 @@ function sortedBy(from: Int32Array | null, count: number, key: ArrayLike<number>
   return out;
 }
 
-export function layoutMetrics(given: Geometry): LayoutMetrics {
-  // (a label put to read one way on its upright bond is measured as the page draws it: as if its side were set so)
-  const g = given.reads ? { ...given, sides: sidesRead(given) } : given;
+export function layoutMetrics(g: Geometry): LayoutMetrics {
+  return measured(g, Infinity, () => g.reads);
+}
+
+/**
+ * A drawing's score (`layoutMetrics`), or, where it is `under` or more, a number that is too: what is quick to measure is measured
+ * first, and the rest only where the score may still come out under - each measure adds to the score, none takes from it. Most of the
+ * moves a layout tries better nothing, and are passed over so. Which way its labels read (`Geometry.reads`) is asked for last.
+ */
+export function scoreUnder(g: Omit<Geometry, "reads">, under: number, reads: () => Geometry["reads"]): number {
+  return measured(g, under, reads).score;
+}
+
+/** How far past `under` the measures so far must come before the rest is left (`scoreUnder`): above what the order of a sum can make. */
+const SURELY = 1e-9;
+
+/** What `layoutMetrics` reads, or as much of it as shows the score to be `under` or more: the rest left at nothing. */
+function measured(g: Geometry, under: number, reads: () => Geometry["reads"]): LayoutMetrics {
   const { x, y, edges } = g;
   const n = x.length;
   // (a bond, or any pair of atoms, by a number: a string would be built
@@ -1738,8 +1753,8 @@ export function layoutMetrics(given: Geometry): LayoutMetrics {
   // chelate's ring, which is drawn regular; not in a ring through two
   // metals, their bridges', drawn with a metal's bonds - section 7)
   const s = structureOf(g);
-  const { measured, inRing, neighbours, orderOf, small, shapedRings, tiedSets, inSmall, macrocycles, ringBonds, isCross, ends, angleAt, ringOff, ringLost } = s;
-  const lengths = measured.map(([a, b, per]) => ownMath.hypot(x[a] - x[b], y[a] - y[b]) / per);
+  const { measured: bondsMeasured, inRing, neighbours, orderOf, small, shapedRings, tiedSets, inSmall, macrocycles, ringBonds, isCross, ends, angleAt, ringOff, ringLost } = s;
+  const lengths = bondsMeasured.map(([a, b, per]) => ownMath.hypot(x[a] - x[b], y[a] - y[b]) / per);
   const L = median(lengths);
   const mean = lengths.reduce((s, v) => s + v, 0) / Math.max(lengths.length, 1);
   const bondSpread = lengths.length
@@ -1853,7 +1868,6 @@ export function layoutMetrics(given: Geometry): LayoutMetrics {
     cx: x.reduce((sum, v) => sum + v, 0) / Math.max(n, 1),
     cy: y.reduce((sum, v) => sum + v, 0) / Math.max(n, 1),
   };
-  const { crowdedLabels, hydrogensInTheWay } = labelsInTheWay(at);
   const { tilt, gridError } = latticeMissed(at);
   const substituentError = substituentsOff(at);
   const { chainFold, chainSplay, chainTilt, strands } = chainsLaid(at);
@@ -1861,20 +1875,19 @@ export function layoutMetrics(given: Geometry): LayoutMetrics {
   const readingOrder = readAgainst(at, strands);
   const ringOrder = ringsOutOfOrder(at);
   const { face, wrongDoubles } = facesMissed(at);
-  const { overlaps, crossings, clashes } = drawnOver(at);
 
   const measures = {
     bondSpread,
     angleError,
     ringError,
-    overlaps,
-    crossings,
+    overlaps: 0,
+    crossings: 0,
     wrongDoubles,
-    clashes,
+    clashes: 0,
     misshapenRings,
     macroAngleError,
     ringWedges,
-    crowdedLabels,
+    crowdedLabels: 0,
     tilt,
     gridError,
     substituentError,
@@ -1890,12 +1903,20 @@ export function layoutMetrics(given: Geometry): LayoutMetrics {
     // (read once of a whole drawing, not among a search's candidates: they weigh nothing)
     trigonalBend: g.bends === false ? 0 : trigonalBends(g).largest,
     bisectorMiss: g.bends === false ? 0 : bisectorMisses(g).largest,
-    hydrogensInTheWay: g.bends === false ? 0 : hydrogensInTheWay,
+    hydrogensInTheWay: 0,
     rowRise: g.bends === false ? 0 : rowsFalling(ringRowsOfGeometry(g).rows, (a) => ({ x: x[a], y: y[a] })),
     systemsOrder: g.bends === false ? 0 : pairsOutOfOrder(ringRowsOfGeometry(g).pairs, (a) => ({ x: x[a], y: y[a] }), L),
   };
-  const score = Object.values(scoreParts(measures)).reduce((sum, v) => sum + v, 0);
-  return { ...measures, score };
+  const scored = () => ({ ...measures, score: Object.values(scoreParts(measures)).reduce((sum, v) => sum + v, 0) });
+  const enough = () => under < Infinity && scored().score >= under + SURELY;
+  if (enough()) return scored();
+  // (a label put to read one way on its upright bond is measured as the page draws it: as if its side were set so)
+  const read = reads();
+  const { crowdedLabels, hydrogensInTheWay } = labelsInTheWay(read ? { ...at, g: { ...g, sides: sidesRead({ ...g, reads: read }) } } : at);
+  Object.assign(measures, { crowdedLabels, hydrogensInTheWay: g.bends === false ? 0 : hydrogensInTheWay });
+  if (enough()) return scored();
+  Object.assign(measures, drawnOver(at));
+  return scored();
 }
 
 /**
