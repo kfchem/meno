@@ -88,6 +88,8 @@ export const STILL_APART: Copy[] = [
   { concept: "rings", file: "lib/layout/bridge.ts", name: "withSmallRings", part: 2, why: "the layout's own choice of ring set for a bridged system" },
   { concept: "rings", file: "lib/layout/cage.ts", name: "sixCycles", part: 2, why: "the six-cycles of a cage, the layout's own search" },
   { concept: "rings", file: "lib/layout/ringSets.ts", name: "ringSetsToTry", part: 2, why: "the layout's own choice of ring sets to try" },
+  { concept: "rings", file: "lib/fileForms/cageCentresMarked.ts", name: "ringBonds", part: "by design", why: "a converter of saved files, which uses nothing of the rest of Meno (docs/FILE-IO.md, *Files saved by earlier builds*): the rule as it was for the form it converts, on the JSON alone, whatever the core comes to say later" },
+  { concept: "rings", file: "lib/fileForms/cageCentresMarked.ts", name: "smallRings", part: "by design", why: "a converter of saved files, which uses nothing of the rest of Meno (docs/FILE-IO.md, *Files saved by earlier builds*): the rule as it was for the form it converts, on the JSON alone, whatever the core comes to say later" },
   // metals: every list in one file under its name (perception/elements.ts); what stands apart is a name for a set of it, or a test of its own
   { concept: "metals", file: "lib/layout/perceive.ts", name: "isMetal", part: 3, why: "the core's drawnRoundMetal under the name its importers use: a re-export, going as they move" },
   // valence tables: one count, one table (hydrogens and valence)

@@ -11,7 +11,7 @@ import { connectStoreToDocument, createEditorStore } from "../store";
 import type { Arrow, ArrowAtomMap, Atom, Bond, Model, Molecule3D } from "../store/types";
 import { atomCardHead, atomNumbersOf } from "../utils/atomNumbers";
 import { linkOf, signatureOf } from "../utils/drawnLink";
-import { readWorkspace, workspaceText } from "../utils/workspace";
+import { readWorkspace, WORKSPACE_VERSION, workspaceText } from "../utils/workspace";
 import { beforeNumbers, keptMap, mapMarks, reactionOf, reactionSelected, renumbering, unpairedSaid, type Side3D } from "./atomMap";
 
 /**
@@ -820,7 +820,7 @@ describe("atom numbers on a reaction's drawing and its molecules in 3D, one kind
     // (saved again: the form written now - the kind kept, no number as written - and opened again unchanged)
     const once = save(opened);
     const back = JSON.parse(once);
-    expect(back.version).toBe(5);
+    expect(back.version).toBe(WORKSPACE_VERSION);
     expect(back.atoms.every((a: OldAtom & { numberText?: unknown }) => a.numberShown === "map" && a.numberText === undefined && a.mapText === undefined)).toBe(true);
     expect(back.molecules3d.some((m: { mapTexts?: unknown }) => m.mapTexts)).toBe(false);
     expect(save(open(once))).toBe(once);
