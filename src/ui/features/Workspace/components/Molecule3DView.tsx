@@ -14,7 +14,7 @@ import type { Look3D, Measure3D, Molecule3D, Rising3D, Turn3D } from "../store/t
 import { menoShader } from "../utils/menoShader";
 import { pagePx, pageScale, pageSized } from "../utils/pageScale";
 import { bentStickGeometry, stickBends, withStickBend } from "../utils/stickBend";
-import { FRAMES_CHIP_GAP, imaginaryShown, withCentres, fadeStep, bentLinesOf, bondLines, bondReach, frameBondsOf, linesBetween, moleculeSays, frameOf, framesChipAt, linesOf, magnifiedOf, seenShare, sharesOf, sharesWithheld, solidOf, spotFollowed, stereoMarks3d, stereoSpotsShown, valueSpots, WORLD_PER_ANGSTROM, type BondLine, type DrawnBond, type LabelBox, type LabelFade, type SpotAbout, type StereoMark3D, type Stick } from "../utils/molecule3d";
+import { FRAMES_CHIP_GAP, imaginaryShown, withCentres, fadeStep, bentLinesOf, bondLines, bondReach, frameBondsOf, linesBetween, moleculeSays, frameOf, framesChipAt, linesOf, magnifiedOf, seenShare, sharesOf, sharesWithheld, solidOf, spotFollowed, stereoMarks3d, stereoSpotsShown, valueSpots, WORLD_PER_ANGSTROM, type BondLine, type LabelBox, type LabelFade, type SpotAbout, type StereoMark3D, type Stick } from "../utils/molecule3d";
 import { LONG_PRESS_SHOW_MS } from "../constants";
 import { kindOf, MEASURE_FAN_OPACITY, MEASURE_RADIUS, measureMarks, measureText, measureValue, piecesOf } from "../utils/measure3d";
 import { eyeOf, FRAME_ORDER, seenAt } from "../utils/page";
@@ -40,11 +40,12 @@ import type { Grid } from "../../../../lib/calc/results";
 import { ISO_ORBITAL, isoOf } from "../../../../lib/calc/grids";
 import { dollyAt, dollyMatrix, RISE_ACROSS_FROM, RISE_END, RISE_GROW, RISE_UP } from "../utils/rise";
 import { chainRuns } from "../../../../lib/chem/biopolymer";
-import { residueOnRay, ribbonMesh, ribbonSpheres, type RibbonSpheres } from "../utils/ribbon";
+import { ribbonMesh } from "../utils/ribbon";
 import { sameMoleculeProps } from "../utils/moleculeHandlers";
 import { BALLS_NEAR, ballSegmentsFor, ballSegmentsNext, carriedInstanced, carriedSphere, outlineSegments, pxPerWorld, stickSegmentsFor } from "../utils/largeDrawing";
 import { typedValue } from "../utils/typedValue";
-import { raycastCylinders, raycastSpheres } from "./raycast3d";
+import { frontPart, type FrontPart } from "./frontPart";
+import { placeAtoms, placeBonds, placePiece } from "./placed3d";
 import { commitInstanceMatrices } from "./instances";
 import { named3d } from "../workflow/selectionSet";
 import { usePlaced } from "../pageGl/PagePlaced";
@@ -162,6 +163,8 @@ const SPRING = { stiffness: 150, damping: 15 };
 const SWAP_NEAR = 0.35;
 const SWAP_FAR = 0.3;
 const SWAP_DEPTH = 1.5;
+/** How far behind all that is drawn a ribbon only near the pointer is taken to be, in the page's units. */
+const NEAR_BEHIND = 1e6;
 /** The most dashes and arc steps one molecule's measurements are drawn with. */
 const MEASURE_PIECES = 2048;
 
@@ -409,8 +412,6 @@ function Molecule3DView(props: Molecule3DViewProps) {
   useEffect(() => () => ribbonGeo.dispose(), [ribbonGeo]);
   const hullMat = useMemo(() => grownMaterial(), []);
   useEffect(() => () => hullMat.dispose(), [hullMat]);
-  // (its residues as spheres, which the pointer is found over: utils/ribbon)
-  const ribbonHits = useRef<RibbonSpheres>({ residues: new Int32Array(0), centres: new Float32Array(0), radii: new Float32Array(0) });
   // (going over to a look without ribbons, the residue pointed at is let go)
   const ribbonsNow = solid.ribbons[look];
   useEffect(() => {
@@ -418,6 +419,9 @@ function Molecule3DView(props: Molecule3DViewProps) {
   }, [ribbonsNow]);
   const ribbonMade = useRef(-1);
   const { invalidate, camera, size, gl } = useThree();
+  const pointed = useRef<THREE.Group>(null!);
+  // (as it is turned now: a drag of its own card's, or the page's as it is drawn)
+  const turnNow = () => (props.turning ? (props.turning.current.toArray() as Turn3D) : props.turnOf ? props.turnOf(m.id) : turn);
   const quaternion = useMemo(() => (turn ? new THREE.Quaternion(...turn) : new THREE.Quaternion()), [turn]);
   // (the turn read as the frame is drawn, `turnOf`'s: made again only when it has changed)
   const turnRead = useRef<{ of: Turn3D | undefined; q: THREE.Quaternion } | null>(null);
@@ -1237,7 +1241,6 @@ function Molecule3DView(props: Molecule3DViewProps) {
     if (runs.length && m.biopolymer && (reshaped || dirty.current || ribbonMade.current !== ribbonScale)) {
       const made = ribbonMesh(p, runs, m.biopolymer, style.ribbonColours, ribbonScale, WORLD_PER_ANGSTROM);
       fillGeometry(ribbonGeo, made);
-      ribbonHits.current = ribbonSpheres(made);
       ribbonMade.current = ribbonScale;
     }
     const ribbonsShown = runs.length > 0 && ribbonScale > 1e-3;
@@ -1823,6 +1826,32 @@ function Molecule3DView(props: Molecule3DViewProps) {
 
   return (
     <group ref={dolly} matrixAutoUpdate={false}>
+    {/* what of it is under the pointer - its atom, its bond, its ribbon's residue, whichever is in front: the same as a press
+        takes (./frontPart), found from where it stands, not from its meshes, which take no pointer themselves */}
+    <group
+      raycast={(rc, hits) => {
+        if (leaving || props.swap?.dir === "out") return;
+        const part = frontPart(m, style, { turn: turnNow(), frame }, rc);
+        if (!part) return;
+        // (only near its ribbon: whatever is drawn there comes first)
+        const distance = part.near ? NEAR_BEHIND + part.distance : part.distance;
+        hits.push({ distance, point: rc.ray.at(part.distance, new THREE.Vector3()), object: pointed.current, part } as THREE.Intersection & { part: FrontPart });
+      }}
+      ref={pointed}
+      onPointerMove={(e) => {
+        e.stopPropagation();
+        const { atom, bond, residue } = (e as unknown as { part: FrontPart }).part;
+        // (a residue says its own name; a bond, what a calculation found of it - where one did)
+        setHoverAtom(residue == null ? atom : null);
+        setHoverBond(pairResults.length ? bond : null);
+        setHoverResidue(residue);
+      }}
+      onPointerOut={() => {
+        setHoverAtom(null);
+        setHoverBond(null);
+        setHoverResidue(null);
+      }}
+    />
     <group ref={placed}>
       <group ref={turned}>
         <instancedMesh
@@ -1831,15 +1860,7 @@ function Molecule3DView(props: Molecule3DViewProps) {
           renderOrder={OVER_PAGE}
           frustumCulled={false}
           receiveShadow
-          // (each atom met where its sphere is, worked out exactly, not by its triangles: components/raycast3d)
-          raycast={function (this: THREE.InstancedMesh, rc, hits) {
-            raycastSpheres(this, rc, hits);
-          }}
-          onPointerMove={(e) => {
-            e.stopPropagation();
-            if (e.instanceId != null && e.instanceId !== hoverAtom) setHoverAtom(e.instanceId);
-          }}
-          onPointerOut={() => setHoverAtom(null)}
+          raycast={() => {}}
         >
           <primitive object={ballGeometry} attach="geometry" dispose={null} />
           <meshStandardMaterial ref={atomsMat} transparent opacity={1} />
@@ -1857,21 +1878,7 @@ function Molecule3DView(props: Molecule3DViewProps) {
             renderOrder={OVER_PAGE}
             frustumCulled={false}
             receiveShadow
-            // (each bond met where its cylinder is, worked out exactly: components/raycast3d)
-            raycast={function (this: THREE.InstancedMesh, rc, hits) {
-              raycastCylinders(this, rc, hits);
-            }}
-            // (pointed at, a bond says what a calculation found of it - where one did)
-            onPointerMove={
-              pairResults.length
-                ? (e) => {
-                    const b = e.instanceId != null ? lineBond[e.instanceId] : undefined;
-                    // (a stick to a centre is no bond of two atoms a calculation says anything of)
-                    if (b != null && b !== hoverBond && !(drawn.bonds[b] as DrawnBond | undefined)?.endpoints) setHoverBond(b);
-                  }
-                : undefined
-            }
-            onPointerOut={pairResults.length ? () => setHoverBond(null) : undefined}
+            raycast={() => {}}
           >
             <cylinderGeometry args={[1, 1, 1, stickSegments]} />
             <meshStandardMaterial ref={bondsMat} transparent opacity={1} />
@@ -1896,15 +1903,7 @@ function Molecule3DView(props: Molecule3DViewProps) {
               renderOrder={OVER_PAGE}
               frustumCulled={false}
               receiveShadow
-              onPointerMove={
-                pairResults.length
-                  ? (e) => {
-                      const b = e.instanceId != null ? lineBond[bent[e.instanceId]] : undefined;
-                      if (b != null && b !== hoverBond && !(drawn.bonds[b] as DrawnBond | undefined)?.endpoints) setHoverBond(b);
-                    }
-                  : undefined
-              }
-              onPointerOut={pairResults.length ? () => setHoverBond(null) : undefined}
+              raycast={() => {}}
             />
             <instancedMesh
               key={`l${bent.length}`}
@@ -1925,25 +1924,7 @@ function Molecule3DView(props: Molecule3DViewProps) {
               geometry={ribbonGeo}
               renderOrder={OVER_PAGE}
               frustumCulled={false}
-              // (found under the pointer only while it is there to be seen - a
-              // residue at a time, by the spheres round them, not by every
-              // one of its triangles: utils/ribbon `residueOnRay`)
-              raycast={function (this: THREE.Mesh, rc, hits) {
-                if (!this.visible) return;
-                const local = rc.ray.clone().applyMatrix4(toLocal.copy(this.matrixWorld).invert());
-                const hit = residueOnRay(ribbonHits.current, local);
-                if (!hit) return;
-                const point = hit.point.applyMatrix4(this.matrixWorld);
-                const distance = rc.ray.origin.distanceTo(point);
-                if (distance < rc.near || distance > rc.far) return;
-                hits.push({ distance, point, object: this, residue: hit.residue } as THREE.Intersection & { residue: number });
-              }}
-              onPointerMove={(e) => {
-                e.stopPropagation();
-                const r = (e as unknown as { residue?: number }).residue;
-                if (r != null && r !== hoverResidue) setHoverResidue(r);
-              }}
-              onPointerOut={() => setHoverResidue(null)}
+              raycast={() => {}}
             >
               <meshStandardMaterial ref={ribbonMat} vertexColors transparent opacity={1} />
             </mesh>
@@ -2240,42 +2221,8 @@ function fillGeometry(g: THREE.BufferGeometry, m: { positions: Float32Array; nor
 }
 
 const mtx = new THREE.Matrix4();
-const toLocal = new THREE.Matrix4();
 const colour = new THREE.Color();
 const fadeCentre = new THREE.Vector3();
-const UP = new THREE.Vector3(0, 1, 0);
-const q = new THREE.Quaternion();
-const scale = new THREE.Vector3();
-const mid = new THREE.Vector3();
-const dir = new THREE.Vector3();
-
-/** Each atom's ball where it is, as large as `radius` says, and `extra` larger all round - none for an atom its look leaves out. */
-function placeAtoms(mesh: THREE.InstancedMesh, places: Float32Array, radius: (i: number) => number, extra: number | ((i: number) => number)) {
-  const n = places.length / 3;
-  for (let i = 0; i < n; i++) {
-    const own = radius(i);
-    const r = own > 0 ? own + (typeof extra === "number" ? extra : extra(i)) : 0;
-    mtx.makeScale(r, r, r).setPosition(places[3 * i], places[3 * i + 1], places[3 * i + 2]);
-    mesh.setMatrixAt(i, mtx);
-  }
-  // (its sphere read off the matrices, not each ball's taken into it: a protein's tens of thousands at every frame it moves)
-  commitInstanceMatrices(mesh);
-}
-
-/** Each bond's lines, cylinders from end to end, `extra` thicker all round (by line, if it is a function). */
-function placeBonds(mesh: THREE.InstancedMesh, lines: BondLine[], extra: number | ((k: number) => number)) {
-  lines.forEach((line, k) => placePiece(mesh, k, line.a, line.b, line.r + (line.r > 0 ? (typeof extra === "number" ? extra : extra(k)) : 0)));
-  commitInstanceMatrices(mesh);
-}
-
-/** A cylinder of radius `r` from `a` to `b`, as instance `k`. */
-function placePiece(mesh: THREE.InstancedMesh, k: number, a: THREE.Vector3, b: THREE.Vector3, r: number) {
-  dir.subVectors(b, a);
-  const length = dir.length();
-  q.setFromUnitVectors(UP, length > 1e-9 ? dir.divideScalar(length) : UP);
-  mtx.compose(mid.addVectors(a, b).multiplyScalar(0.5), q, scale.set(r, length, r));
-  mesh.setMatrixAt(k, mtx);
-}
 
 /**
  * A measurement's value being typed, in its chip: the number as it is now,

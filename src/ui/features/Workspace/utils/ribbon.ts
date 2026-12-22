@@ -143,6 +143,16 @@ export function ribbonPoints(
 /** A ribbon as triangles: where each corner is, which way it faces, its colour, and the residue each is of. */
 export type RibbonMesh = { positions: Float32Array; normals: Float32Array; colours: Float32Array; indices: Uint32Array; residues: Int32Array };
 
+/** Corner `s` of the `SIDES` round a ribbon's point: about its middle by `c` across it and `sn` up from it, half as wide as `hw` and as thick as `hh`. */
+function cornerOf(pt: RibbonPoint, up: THREE.Vector3, s: number): { at: THREE.Vector3; c: number; sn: number; hw: number; hh: number } {
+  const hw = Math.max(pt.w / 2, 1e-6);
+  const hh = Math.max(pt.h / 2, 1e-6);
+  const th = (2 * Math.PI * s) / SIDES;
+  const c = Math.cos(th);
+  const sn = Math.sin(th);
+  return { at: pt.at.clone().addScaledVector(pt.across, c * hw).addScaledVector(up, sn * hh), c, sn, hw, hh };
+}
+
 /** The ribbons of a molecule's runs, drawn round their points (`ribbonPoints`): a band of `SIDES` sides, each end closed. */
 export function ribbonMesh(places: ArrayLike<number>, runs: readonly ChainRun[], bp: Biopolymer, by: RibbonColours, scale: number, k: number): RibbonMesh {
   const chainIndex = chainsOf(bp);
@@ -175,13 +185,8 @@ export function ribbonMesh(places: ArrayLike<number>, runs: readonly ChainRun[],
     const first = v;
     for (const pt of line) {
       const up = pt.along.clone().cross(pt.across);
-      const hw = Math.max(pt.w / 2, 1e-6);
-      const hh = Math.max(pt.h / 2, 1e-6);
       for (let s = 0; s < SIDES; s++) {
-        const th = (2 * Math.PI * s) / SIDES;
-        const c = Math.cos(th);
-        const sn = Math.sin(th);
-        const pos = pt.at.clone().addScaledVector(pt.across, c * hw).addScaledVector(up, sn * hh);
+        const { at: pos, c, sn, hw, hh } = cornerOf(pt, up, s);
         // (square to an ellipse's edge)
         const nor = pt.across.clone().multiplyScalar(c / hw).addScaledVector(up, sn / hh).normalize();
         put(pos, nor, pt.colour, pt.residue);
@@ -216,51 +221,67 @@ export function ribbonMesh(places: ArrayLike<number>, runs: readonly ChainRun[],
 }
 
 /**
- * A ribbon's residues as spheres, each round its own corners: what the
- * pointer is found over, a residue at a time - a protein's ribbons are
- * hundreds of thousands of triangles, too many to try one by one as the
- * pointer moves, or as the view moves under it.
+ * A molecule's ribbons as the pointer is found on them: their lines, and
+ * round each stretch of one, from a point to the next, a sphere - so that of
+ * a protein's hundred thousand triangles only those of the few stretches a
+ * ray passes are made, and met.
  */
-export type RibbonSpheres = { residues: Int32Array; centres: Float32Array; radii: Float32Array };
+export type RibbonBand = { lines: RibbonPoint[][]; stretches: { line: number; from: number }[]; centres: Float32Array; radii: Float32Array };
 
-export function ribbonSpheres(m: Pick<RibbonMesh, "positions" | "residues">): RibbonSpheres {
-  const slot = new Map<number, number>();
-  for (const r of m.residues) if (!slot.has(r)) slot.set(r, slot.size);
-  const n = slot.size;
-  const centres = new Float64Array(3 * n);
-  const counts = new Uint32Array(n);
-  m.residues.forEach((r, v) => {
-    const k = slot.get(r)!;
-    for (let a = 0; a < 3; a++) centres[3 * k + a] += m.positions[3 * v + a];
-    counts[k]++;
+/** The ribbons of a molecule's runs for the pointer: the same as `ribbonMesh` draws, at their full size. */
+export function ribbonBand(places: ArrayLike<number>, runs: readonly ChainRun[], bp: Biopolymer, k: number): RibbonBand {
+  const chainIndex = chainsOf(bp);
+  const lines = runs.map((run) => ribbonPoints(places, run, bp, "structure", 1, k, STEPS, chainIndex)).filter((l) => l.length >= 2);
+  const stretches = lines.flatMap((l, line) => Array.from({ length: l.length - 1 }, (_, from) => ({ line, from })));
+  const centres = new Float32Array(3 * stretches.length);
+  const radii = new Float32Array(stretches.length);
+  stretches.forEach(({ line, from }, i) => {
+    const [p, q] = [lines[line][from], lines[line][from + 1]];
+    for (const [a, v] of [(p.at.x + q.at.x) / 2, (p.at.y + q.at.y) / 2, (p.at.z + q.at.z) / 2].entries()) centres[3 * i + a] = v;
+    // (a little over, for what a place kept in single precision loses)
+    radii[i] = (p.at.distanceTo(q.at) / 2 + Math.max(p.w, p.h, q.w, q.h) / 2) * (1 + 1e-5);
   });
-  for (let k = 0; k < n; k++) for (let a = 0; a < 3; a++) centres[3 * k + a] /= counts[k];
-  const radii = new Float32Array(n);
-  m.residues.forEach((r, v) => {
-    const k = slot.get(r)!;
-    const d = Math.hypot(m.positions[3 * v] - centres[3 * k], m.positions[3 * v + 1] - centres[3 * k + 1], m.positions[3 * v + 2] - centres[3 * k + 2]);
-    if (d > radii[k]) radii[k] = d;
-  });
-  return { residues: Int32Array.from(slot.keys()), centres: Float32Array.from(centres), radii };
+  return { lines, stretches, centres, radii };
 }
 
-const near = new THREE.Vector3();
-const centre = new THREE.Vector3();
+const middle = new THREE.Vector3();
+const met = new THREE.Vector3();
 
-/** The residue a ray meets first among a ribbon's spheres, in the ribbon's own frame, where along the ray, and the point; none, where it meets none. */
-export function residueOnRay(s: RibbonSpheres, ray: THREE.Ray): { residue: number; distance: number; point: THREE.Vector3 } | null {
-  let best: { residue: number; distance: number } | null = null;
-  for (let k = 0; k < s.residues.length; k++) {
-    centre.fromArray(s.centres, 3 * k);
-    const along = centre.clone().sub(ray.origin).dot(ray.direction);
-    ray.at(along, near);
-    const off = near.distanceToSquared(centre);
-    const r2 = s.radii[k] * s.radii[k];
-    if (off > r2) continue;
-    // (where the ray enters the sphere)
-    const t = along - Math.sqrt(r2 - off);
-    if (t < 0 && along < 0) continue;
-    if (!best || t < best.distance) best = { residue: s.residues[k], distance: t };
+/** The residue whose ribbon a ray meets first - the band's own triangles, as drawn - in the ribbon's own frame, and how far along the ray; none, where it meets none. */
+export function residueOnRay(band: RibbonBand, ray: THREE.Ray): { residue: number; distance: number } | null {
+  let distance = Infinity;
+  let residue = -1;
+  const { x: ox, y: oy, z: oz } = ray.origin;
+  const { x: dx, y: dy, z: dz } = ray.direction;
+  for (let i = 0; i < band.stretches.length; i++) {
+    const cx = band.centres[3 * i] - ox;
+    const cy = band.centres[3 * i + 1] - oy;
+    const cz = band.centres[3 * i + 2] - oz;
+    const t = cx * dx + cy * dy + cz * dz;
+    const r = band.radii[i];
+    if (cx * cx + cy * cy + cz * cz - t * t > r * r) continue;
+    // (all of it farther than what is met already)
+    if (t - r > distance) continue;
+    const { line, from } = band.stretches[i];
+    const points = band.lines[line];
+    const [p, q] = [points[from], points[from + 1]];
+    const round = (pt: RibbonPoint) => {
+      const up = pt.along.clone().cross(pt.across);
+      return Array.from({ length: SIDES }, (_, s) => cornerOf(pt, up, s).at);
+    };
+    const [a, b] = [round(p), round(q)];
+    const meet = (u: THREE.Vector3, v: THREE.Vector3, w: THREE.Vector3, of: number) => {
+      const d = ray.intersectTriangle(u, v, w, false, met) ? met.distanceTo(ray.origin) : Infinity;
+      if (d < distance) [distance, residue] = [d, of];
+    };
+    for (let s = 0; s < SIDES; s++) {
+      const n = (s + 1) % SIDES;
+      meet(a[s], a[n], b[s], p.residue);
+      meet(a[n], b[n], b[s], p.residue);
+      // (each end closed)
+      if (from === 0) meet(middle.copy(p.at), a[n], a[s], p.residue);
+      if (from === points.length - 2) meet(middle.copy(q.at), b[s], b[n], q.residue);
+    }
   }
-  return best ? { ...best, point: ray.at(best.distance, new THREE.Vector3()) } : null;
+  return residue < 0 ? null : { residue, distance };
 }

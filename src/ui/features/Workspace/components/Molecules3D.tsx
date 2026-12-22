@@ -13,9 +13,11 @@ import { MOV_PX } from "../constants";
 import { useEditor, useEditorStore } from "../store";
 import type { Molecule3D, Turn3D } from "../store/types";
 import { selectionHeld, type SelectionHeld } from "../store/oneSelection";
-import { atomAt, bondAt, frameOf, lookOf, nearestAtom, onMolecule, poseOf, seenBounds, solidOf } from "../utils/molecule3d";
+import { frameOf, lookOf, nearestAtom, onMolecule, poseOf, seenBounds, solidOf } from "../utils/molecule3d";
 import { movingFor, placesOf, valueOf } from "../utils/edit3d";
 import { kindOf, type MeasureKind } from "../utils/measure3d";
+import { frontOf } from "./frontPart";
+import { pointerOver } from "../utils/pageEvents";
 import { movedUnderPointer, pressMovedUnder, setViewGoal } from "./viewGoal";
 import { hiddenInStacks, placeInStack, STACK_SWAP_MS } from "../utils/stacks";
 import { stepTurnsOnce, stopTurnsOnce, turningOnce } from "../utils/turnOnce";
@@ -351,27 +353,33 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
       const st = store.getState();
       return poseOf(m, solidOf(m, style), lookOf(m), st.turns3d[m.id], st.frames3d[m.id]);
     };
-    // the atom of a molecule under the pointer, or else the bond - none of its bonds in a space-filling look
-    const partAt = (m: Molecule3D, e: PointerEvent): { atom: number | null; bond: number | null } => {
-      const p = pageOf(e);
-      const pose = poseNow(m);
-      const atom = atomAt(pose, eyeOf(camera), p.x, p.y);
-      const look = lookOf(m);
-      const bond = atom == null && style[look].atoms !== "space" ? bondAt(m, pose, eyeOf(camera), p.x, p.y, style[look].bondRadius) : null;
-      return { atom, bond };
-    };
-    // the molecule the pointer is on: the last placed, on top
-    const hit = (e: PointerEvent): { id: number } | null => {
-      const p = pageOf(e);
+    // the molecule the pointer is on, and the atom or bond of it: whichever is drawn in front there, as the light under the
+    // pointer finds it (./frontPart) - else, just outside an outline or within a ring, the last placed, on top, and no part of it
+    const ray = new THREE.Raycaster();
+    const at = new THREE.Vector2();
+    const hit = (e: PointerEvent): { id: number; atom: number | null; bond: number | null } | null => {
       const st = store.getState();
       // (of a stack, only the one it shows: utils/stacks)
       const hidden = hiddenInStacks(st.molecules3d, st.stacksShown);
-      for (let i = st.molecules3d.length - 1; i >= 0; i--) {
-        const m = st.molecules3d[i];
-        if (hidden.has(m.id)) continue;
-        if (onMolecule(m, poseNow(m), eyeOf(camera), p.x, p.y, camera.zoom, bondRadiusOf(style[lookOf(m)]))) return { id: m.id };
+      const shown = st.molecules3d.filter((m) => !hidden.has(m.id));
+      ray.setFromCamera(at.set(...pointerOver(e.clientX, e.clientY, dom.getBoundingClientRect())), camera);
+      const front = frontOf(shown, style, (m) => ({ turn: st.turns3d[m.id], frame: st.frames3d[m.id] }), ray);
+      if (front) return { id: front.molecule.id, atom: front.part.atom, bond: front.part.bond };
+      const p = pageOf(e);
+      for (let i = shown.length - 1; i >= 0; i--) {
+        const m = shown[i];
+        if (onMolecule(m, poseNow(m), eyeOf(camera), p.x, p.y, camera.zoom, bondRadiusOf(style[lookOf(m)]))) return { id: m.id, atom: null, bond: null };
       }
       return null;
+    };
+    const hoverAt = (e: PointerEvent) => {
+      const on = hit(e);
+      store.getState().setHovered3d(on && { id: on.id });
+      return on;
+    };
+    const nearestTo = (m: Molecule3D, e: PointerEvent): number => {
+      const p = pageOf(e);
+      return nearestAtom(poseNow(m), eyeOf(camera), p.x, p.y);
     };
     const turnBy = (id: number, axis: THREE.Vector3, angle: number) => {
       const was = store.getState().turns3d[id];
@@ -425,7 +433,7 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
       if (!g) {
         // (nothing new is hovered while a button is held for something else)
         if (e.buttons === 0) {
-          store.getState().setHovered3d(hit(e));
+          hoverAt(e);
           store.getState().setHoveredMeasure3d(labelAt(e));
         }
         return;
@@ -555,13 +563,11 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
       // what the press is on, as it is now: a molecule can have come to stand
       // under a pointer that has not moved since - opened, say - and the menu
       // a right press asks for is that molecule's
-      store.getState().setHovered3d(hit(e));
+      const on = hoverAt(e);
       const label = labelAt(e);
       store.getState().setHoveredMeasure3d(label);
       // (and the atom or the bond it is on: what a right press's menu is about)
-      const on = store.getState().hovered3d;
-      const onMolecule3d = on && store.getState().molecules3d.find((x) => x.id === on.id);
-      store.getState().setPressed3d(onMolecule3d ? { id: onMolecule3d.id, ...partAt(onMolecule3d, e) } : null);
+      store.getState().setPressed3d(on);
       // (a press that asks for the menu - a Ctrl-click on a Mac too - leaves the selection to the menu, and turns nothing)
       if (e.button !== 0 || asksForMenu(e, IS_MAC)) return;
       // on a measurement's value that can be set: a drag across it sets it
@@ -584,11 +590,10 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
           return;
         }
       }
-      const h = store.getState().hovered3d;
-      if (!h) return;
+      if (!on) return;
       const st = store.getState();
       selectedBefore.current = [selectedBefore.current[1], selectionHeld(st)];
-      const m = st.molecules3d.find((x) => x.id === h.id);
+      const m = st.molecules3d.find((x) => x.id === on.id);
       if (!m) return;
       e.stopPropagation();
       // (turning on after it was let go, it is caught: what the press is on stays under the pointer)
@@ -596,9 +601,7 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
       try {
         dom.setPointerCapture(e.pointerId);
       } catch {}
-      const p = pageOf(e);
-      const pose = poseNow(m);
-      const { atom, bond } = partAt(m, e);
+      const { atom, bond } = on;
       const press: Press = { id: m.id, group: [m.id], pointerId: e.pointerId, sx: e.clientX, sy: e.clientY, atom, bond, add: addsToSelection(e, IS_MAC), copy: copiesOnDrag(e, IS_MAC), moved: false };
       // held still, it selects the molecule - spreading out from the atom pressed on; with Shift or Alt (Option) held, never
       // (longPress `holdsWith`) - with Ctrl or ⌘, as a click with it does: added
@@ -617,7 +620,7 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
             else store.getState().holdSelect({ kind: "molecule3d", id: g.id });
           }, longPressMs());
       if (timer != null) {
-        const from = atom ?? (bond != null ? m.bonds[bond].a1 : nearestAtom(pose, eyeOf(camera), p.x, p.y));
+        const from = atom ?? (bond != null ? m.bonds[bond].a1 : nearestTo(m, e));
         setHold({ id: m.id, from, start: performance.now() });
       }
       gesture.current = { ...press, kind: "press", held: false, timer };
@@ -674,7 +677,7 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
         if (coast) for (const id of g.group) spins.current.set(id, { ...coast });
       }
       swallowClick();
-      st.setHovered3d(hit(e));
+      hoverAt(e);
       // (the moves went to the gesture: which atom is under the pointer is found once it is let go)
       movedUnderPointer(camera);
       invalidate();
