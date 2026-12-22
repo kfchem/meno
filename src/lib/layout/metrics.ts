@@ -571,7 +571,7 @@ export function ringIrregularity(
  * rest after it, and its H where the drawing puts it (hydrogenSpot), with
  * its count. A charged carbon, a bare vertex, has none here.
  */
-function inkBoxes(el: string, hs: number, ways: readonly { x: number; y: number }[], side?: LabelSide): { x0: number; x1: number; y0: number; y1: number }[] {
+export function inkBoxes(el: string, hs: number, ways: readonly { x: number; y: number }[], side?: LabelSide): { x0: number; x1: number; y0: number; y1: number }[] {
   const symbol = el === "C" ? 0 : el.length;
   if (!symbol) return [];
   const boxes = [{ x0: -0.25, x1: 0.25 + 0.4 * (symbol - 1), y0: -0.25, y1: 0.25 }];

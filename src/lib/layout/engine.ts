@@ -38,6 +38,7 @@ import { drawnAcross, extendRingSystem, isMacrocycle, MACROCYCLE, metalHub, miss
 import { bridgeAcross } from "./bridge";
 import { bridgesInside, insideBridges, insideDepth, insideExits, insideUnits, mainRingIndex, onMainRings, setInside, type BridgeInside, type HeldExit } from "./bridgeInside";
 import { drawnByClass, ringStood } from "./ringClasses";
+import { longSideChains, longSideChainsLaid } from "./longSideChain";
 import { nsMiddle, tetrapyrroleIn, tetrapyrroleMirrored, tetrapyrroleUpright } from "./tetrapyrrole";
 import { metal as metalElement } from "../chem/perception/elements";
 import { drawnRingSets, keptFlat, keptFlatsFor } from "./ringSets";
@@ -1335,6 +1336,9 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
     const lengthsHeld = mol.systems.some((s) => here.has(s.atoms[0]) && drawnAcross(mol, s));
     // (on a cyclic peptide, or with such a ring, no branch point opened flat or folded where it was not: `untangle`)
     const branchesHeld = peptideRings(mol, piece).length > 0 || lengthsHeld;
+    // (its long side chains, a lipidated lysine's, laid level beside it: ./longSideChain)
+    const still = (atoms: readonly number[]) => fixed(atoms) || atoms.some((a) => solid[a] || depth[a] != null);
+    const long = chainHere && level ? longSideChains(mol, level.chain, still) : [];
     const inner = new Set(level ? level.chain : []);
     const beside = new Set(level ? level.chain.flatMap((a) => [a, ...mol.neighbours[a]]) : []);
     // (and a steroid's C-18 and C-19 stand straight up where the skeleton sets them: nothing that moves one of them is tried - what
@@ -1348,9 +1352,6 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
       const [from, to] = (sides.get(`${a}>${b}`) ?? 0) <= (sides.get(`${b}>${a}`) ?? 0) ? [a, b] : [b, a];
       return sideAtoms(mol, from, to).some((v) => v !== to && inner.has(v));
     };
-    const flipsHere = flips.filter(([a, b]) => here.has(a) && !turnsOver(a, b));
-    const swapsHere = swaps.filter(([a, b, c]) => here.has(a) && !holds([...sideAtoms(mol, a, b), ...sideAtoms(mol, a, c)]));
-    const heldHere = beside.size || angular.size ? new Set([...onChair, ...beside, ...angular]) : onChair;
     // (on a peptide's main chain laid level, a ring or a label of a side chain crowding a proline's ring is weighed as an atom on a bond
     // is, in every measure: `crowdingProlines`)
     const crowding = level && crowdingProlines(mol, piece, level.chain);
@@ -1390,7 +1391,8 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
           prolineLaid(mol, level.chain, pos, fixed);
           setLevel(mol, level.chain, pos);
         }
-        const out = [{ pos, m: flat, start: 0, mirrored: frame.mirrored }];
+        const beyond = long.length ? longSideChainsLaid(mol, level!.chain, long, pos, still) : long;
+        const out = [{ pos, m: flat, start: 0, mirrored: frame.mirrored, long: beyond }];
         // (where the blades grown flat are crowded: on a bond, crossing
         // one, on an atom - as at the end, below)
         const crowded = hubs.length ? clashing(mol, piece, pos) : new Set<number>();
@@ -1399,13 +1401,13 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
             const trial = new Map(pos);
             const lift = new Map<number, number>();
             for (const hub of hubs) turnBlades(mol, hub, phi, trial, lift);
-            out.push({ pos: trial, m: measuresFor(lift), start: k + 1, mirrored: frame.mirrored });
+            out.push({ pos: trial, m: measuresFor(lift), start: k + 1, mirrored: frame.mirrored, long: beyond });
           });
         }
         return out;
       })
       // (a dinucleotide's two nucleosides stacked, its diphosphate upright on the left - ./nucleosideFrame)
-      .concat(stackedDinucleotides(mol, piece, (frame) => grow(mol, piece, setUp(frame).L, frame, sides, setUp(frame).H, upright, onChair)).map((pos) => ({ pos, m: flat, start: 0, mirrored: false })))
+      .concat(stackedDinucleotides(mol, piece, (frame) => grow(mol, piece, setUp(frame).L, frame, sides, setUp(frame).H, upright, onChair)).map((pos) => ({ pos, m: flat, start: 0, mirrored: false, long: [] })))
       .map((c) => ({ ...c, score: c.m.score(c.pos) }))
       .sort(bestFirst(mol, piece, lactonesHere));
     // (a peptide's main chain grown level, its N end left: each of its bonds off a ring at 30 degrees above or below level, rightwards;
@@ -1421,7 +1423,10 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
       return k;
     };
     const most = Math.max(0, ...grownAll.map((c) => levelBonds(c.pos)));
-    const levelled = most ? grownAll.filter((c) => levelBonds(c.pos) === most) : grownAll;
+    const mainLevel = most ? grownAll.filter((c) => levelBonds(c.pos) === most) : grownAll;
+    // (and of those, the ones that lay the most of its long side chains level beside it)
+    const mostLong = Math.max(0, ...mainLevel.map((c) => c.long.length));
+    const levelled = mostLong ? mainLevel.filter((c) => c.long.length === mostLong) : mainLevel;
     // (and of those, the ones that hang the most free amines straight down from their C-alpha off a ring, as a lone amino acid's NH2 -
     // the N end's of a peptide besides the one laid level, whose own N end is the chain's left end, level)
     const acyl = (v: number) => mol.neighbours[v].some((w) => mol.el[w] === "O" && orderOf(mol, v, w) === 2);
@@ -1457,6 +1462,16 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
     // (so too a nucleoside's furanose: its ring O at the apex, C-1' and its base to the right, C-5' up and left - `nucleosidesLaid`; and a
     // bridged or compact polycycle as its parent skeleton lies, by the core's table - `skeletonsLaid`)
     const tried = nucleosidesLaid(mol, nucleosidesHere, steroidsLaid(steroidsHere, lactonesLaid(lactonesHere, skeletonsLaid(skeletonsIn(mol, piece), laid))));
+    // (and each long side chain laid level beside it in every frame that goes on is held as the main chain is: nothing after turns or
+    // moves a group that carries an atom along it or one bonded to one)
+    for (const c of long) {
+      if (!tried.every((t) => t.long.includes(c))) continue;
+      for (const a of c.path) for (const v of [a, ...mol.neighbours[a]]) beside.add(v);
+      for (const a of c.path) inner.add(a);
+    }
+    const flipsHere = flips.filter(([a, b]) => here.has(a) && !turnsOver(a, b));
+    const swapsHere = swaps.filter(([a, b, c]) => here.has(a) && !holds([...sideAtoms(mol, a, b), ...sideAtoms(mol, a, c)]));
+    const heldHere = beside.size || angular.size ? new Set([...onChair, ...beside, ...angular]) : onChair;
     let best: { pos: Grown; score: number; m: Measures; mirrored: boolean; drafted?: Grown; k?: number };
     // (each start - flat, turned at each angle - carried through the steps
     // below on its own, its best few at each: a start that grows a little
@@ -1669,6 +1684,17 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
     if (chainHere && onMacrocycle && !lift) {
       const held = (atoms: readonly number[]) => fixed(atoms) || atoms.some((a) => solid[a] || depth[a] != null || turned.some((side) => side.includes(a)));
       tailLaid(mol, chainHere.chain, best.pos, drawnFlaws(mol, piece, depth, solid, keepsAnti), bendMeter(mol, piece, depth, solid, () => true), held);
+    }
+    // (a peptide's long side chains laid level beside its main chain again, clear of all as it now stands: no further off than that
+    // needs - where that adds no fault)
+    if (long.some((c) => inner.has(c.path[0])) && !lift) {
+      const again = new Map(best.pos);
+      longSideChainsLaid(mol, level!.chain, long.filter((c) => inner.has(c.path[0])), again, still, true);
+      if ([...again].some(([a, p]) => dist(p, best.pos.get(a)!) > 1e-6)) {
+        const flaws = drawnFlaws(mol, piece, depth, solid, keepsAnti);
+        const [now, was] = [flaws(again), flaws(best.pos)];
+        if (now.every((f, i) => f <= was[i] + 1e-9)) for (const [a, p] of again) best.pos.set(a, p);
+      }
     }
     // (a molecule's symmetry made plain: two parts alike - actinomycin D's two lactones - drawn as each other's mirror image, the line
     // between them upright, `symmetryShown`; a large ring the same all round with its parts drawn alike, `symmetryCopied`)
@@ -2840,14 +2866,27 @@ function crossingsOf(bonds: readonly [number, number][], p: Grown): number {
 /** The most atoms a side turned over may have and still be set right within. */
 const SMALL_SIDE = 10;
 
+/** How little a main chain turns at an atom, to run straight on through it. */
+const STRAIGHT_ON = rad(1);
+
 /**
  * A piece turned so that its peptide main chain (`levelChainOf`, in order from its N end) runs level, left to right: the longest stretch
  * of its bonds that touch no ring - the zigzag grown, proline's ring left out - by the line through its first bond's middle and its
- * last's, a zigzag's axis. Not a cyclic peptide's: its ring is never turned for its tail (`tailLaid`).
+ * last's, a zigzag's axis - of the longest part of it that is one zigzag, where the chain runs straight on through an atom of four
+ * bonds (semaglutide's second residue's alpha carbon) and its line steps up or down there. Not a cyclic peptide's: its ring is never
+ * turned for its tail (`tailLaid`).
  */
 function setLevel(mol: Molecule, chain: readonly number[], pos: Grown): void {
-  const best = levelStretch(mol, chain);
-  if (!best) return;
+  const stretch = levelStretch(mol, chain);
+  if (!stretch) return;
+  const way = (k: number) => angleOf(sub(pos.get(chain[k + 1])!, pos.get(chain[k])!));
+  let best = stretch;
+  let parts = 0;
+  for (let k = stretch[0] + 1, from = stretch[0]; k <= stretch[1]; k++) {
+    if (k < stretch[1] && Math.abs(wrap(way(k) - way(k - 1))) > STRAIGHT_ON) continue;
+    if (k - from >= 2 && k - from > parts) [best, parts] = [[from, k], k - from];
+    from = k;
+  }
   const mid = (k: number) => {
     const p = pos.get(chain[k])!;
     const q = pos.get(chain[k + 1])!;
