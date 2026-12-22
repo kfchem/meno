@@ -325,6 +325,8 @@ import { isStandard, reshaped, slideAround, slideInView, slideOfView, STANDARD, 
 import { FIRST_PAPER, frameOfPaper, printFrameAround, talkOf, withPaper } from "./presenting/printFrames";
 import { usePrintFrame } from "./presenting/usePrintFrame";
 import { selectedBox } from "./utils/extent";
+import { LINED_UP_BY, lineUpOf, type LineUpWay } from "./utils/lineUp";
+import { lineUp, liningUp } from "./utils/lineUpMove";
 import { drawnStructureBox, framesChipRoom, tiedCaptionOf } from "./utils/tiedCaptions";
 import { numberedFrom, schemeArrows } from "./utils/compoundNumbers";
 import type { CaptionOf } from "./store/types";
@@ -1620,6 +1622,20 @@ function WorkspaceContent({
           : null;
     return at == null ? null : on(ringsAmongAtoms(model, fragmentOf(model, at)));
   }, [menu, model, menuParts, store, structureAt]);
+  // (what is selected lined up with each other, on the selection's menu: which way it is already said again as the page changes - an undo - with the menu open)
+  const [linedUp, setLinedUp] = useState(0);
+  const menuLines = menu?.selection === "here";
+  const menuLineUp = useMemo(() => {
+    const can = menuLines ? lineUpOf(store.getState(), styleOf(store.getState().docStyle)) : null;
+    return can ? { ways: can.ways, set: (way: LineUpWay) => lineUp(store, way, () => setLinedUp((n) => n + 1)) } : undefined;
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `linedUp`: said again
+  }, [menuLines, menu, store, linedUp]);
+  useEffect(() => {
+    if (!menuLines) return;
+    return store.subscribe((s, was) => {
+      if (!liningUp() && LINED_UP_BY.some((k) => s[k] !== was[k])) setLinedUp((n) => n + 1);
+    });
+  }, [menuLines, store]);
   const menuMagnify = magnifyFirst ? { now: magnifyFirst.magnified ?? 1, set: (k: number) => store.getState().setMagnified(magnifyAtoms, magnifyIds, k) } : undefined;
   // (the molecules selected, one compound: *Join as conformers*, on any of them or on the page beside them, as the menu opened - `joinIds`)
   const onJoinConformers = joinIds.length
@@ -2724,6 +2740,7 @@ function WorkspaceContent({
           records={menuRecords}
           measure3d={measure3dMenu}
           magnify={menuMagnify}
+          lineUp={menuLineUp}
           onArrowStyle={() => {
             if (menu.kind === "arrow" && menu.id != null) openArrowStyle(menu.id);
           }}
