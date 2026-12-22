@@ -30,7 +30,7 @@ import {
   squareXAt,
 } from "./assemble";
 import { add, angleOf, dist, mirror, mirrorLines, MIRROR_TOL, rad, rotate, segmentsCross, sub, TIE, wrap } from "./geometry";
-import { bisectorMisses, hydrogenRunsInto, hydrogensMeet, hydrogenSpot, hydrogenWritten, LABEL_ROOM, labelsCrowding, labelsOnVertices, layoutMetrics, readingsChosen, readingsOpen, trigonalBends, type Geometry, type LayoutMetrics } from "./metrics";
+import { bisectorMisses, hydrogenRunsInto, hydrogensMeet, hydrogenSpot, hydrogenWritten, LABEL_ROOM, labelsCrowding, labelsOnVertices, layoutMetrics, readingsChosen, readingsOpen, SCORE_WEIGHTS, trigonalBends, type Geometry, type LayoutMetrics } from "./metrics";
 import { atomDepth, boxesDepth, isName, namesLaid, segmentMeetsBox } from "./names";
 import { LABEL_CLEARANCE, landingOf } from "./labelsRead";
 import { isMetal, key, METAL_BOND, orderOf, perceive, threeRingTip, type LayoutInput, type Molecule, type RingSystem } from "./perceive";
@@ -63,6 +63,7 @@ import { greatest, least } from "../chem/lists";
 import { angularCarbons, roomAtAngular, steroidsIn, steroidsLaid } from "./steroidFrame";
 import { skeletonsIn, skeletonsLaid } from "./skeletonFrame";
 import { lactonesCounterclockwise, lactonesIn, lactonesLaid, type LaidLactone } from "./lactoneFrame";
+import { crowdingProlines } from "./prolineRoom";
 import { firstAndLaid, ringRowsIn, rowsLaid } from "./ringRows";
 import { apexFrames, nucleosidesIn, nucleosidesLaid, stackedDinucleotides } from "./nucleosideFrame";
 import { openedAt, roomWithin } from "./roomWithin";
@@ -1356,6 +1357,10 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
     const flipsHere = flips.filter(([a, b]) => here.has(a) && !turnsOver(a, b));
     const swapsHere = swaps.filter(([a, b, c]) => here.has(a) && !holds([...sideAtoms(mol, a, b), ...sideAtoms(mol, a, c)]));
     const heldHere = beside.size || angular.size ? new Set([...onChair, ...beside, ...angular]) : onChair;
+    // (on a peptide's main chain laid level, a ring or a label of a side chain crowding a proline's ring is weighed as an atom on a bond
+    // is, in every measure: `crowdingProlines`)
+    const crowding = level && crowdingProlines(mol, piece, level.chain);
+    const weighed = (score: (pos: Grown) => number) => kept(crowding ? (pos) => score(pos) + SCORE_WEIGHTS.clashes * crowding(pos) : score);
     // the measures, as the drawing has its depth - with blades turned as
     // a propeller's (below), as it has them too
     const measuresFor = (lift: Map<number, number> | null): Measures => {
@@ -1367,11 +1372,11 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
       }
       const draft = scorer(mol, piece, d, q, 0, false);
       return {
-        score: kept(draft),
+        score: weighed(draft),
         flaws: (pos: Grown) => flawsIn(draft.metrics(pos)),
-        scoreH: kept(scorer(mol, piece, d, q, 1)),
-        scoreFan: kept(scorer(mol, piece, d, q, 1, undefined, true)),
-        scoreRoom: kept(scorer(mol, piece, d, q, 1, undefined, undefined, 1, LABEL_ROOM)),
+        scoreH: weighed(scorer(mol, piece, d, q, 1)),
+        scoreFan: weighed(scorer(mol, piece, d, q, 1, undefined, true)),
+        scoreRoom: weighed(scorer(mol, piece, d, q, 1, undefined, undefined, 1, LABEL_ROOM)),
         readings: draft.readings,
         lift,
       };
@@ -1430,7 +1435,7 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
     const hanging = (pos: Grown) => amines.filter((r) => Math.abs(angleOf(sub(pos.get(r.n)!, pos.get(r.alpha)!)) + Math.PI / 2) < Math.PI / 6 + LEVEL_WITHIN).length;
     const mostHanging = Math.max(0, ...levelled.map((c) => hanging(c.pos)));
     const amined = levelled.filter((c) => hanging(c.pos) === mostHanging);
-    const first = level ? level.chain.findIndex((a, k) => mol.systemOf[a] < 0 && level.chain[k + 1] === mol.residues.get(a)?.carbonyl) : -1;
+    const first = level ? level.chain.findIndex((a, k) => mol.systemOf[a] < 0 && mol.residues.has(a) && level.chain[k + 1] === mol.residues.get(a)!.carbonyl) : -1;
     const low = (pos: Grown) => first < 0 || pos.get(level!.chain[first + 1])!.y > pos.get(level!.chain[first])!.y;
     // (and of those, the ones that hold up the most acids' C=O that hang off the chain - above its carbon, as an acid's C=O is wherever
     // it can be: glutathione's glutamate's COOH; the chain's own last C(=O) is laid by its zigzag's phase; and of those, the ones that
@@ -2863,7 +2868,11 @@ function setLevel(mol: Molecule, chain: readonly number[], pos: Grown): void {
   for (const [a, p] of pos) pos.set(a, { x: p.x * c - p.y * sn, y: p.x * sn + p.y * c });
 }
 
-/** The longest stretch of a peptide's main chain on no ring, two bonds long or more, by the places along the chain of its first and last atoms. */
+/**
+ * The longest stretch of a peptide's main chain on no ring, two bonds long or more, by the places along the chain of its first and last
+ * atoms; where there is none - every residue a proline - the two bonds of the carbonyl carbon nearest the chain's middle, from one
+ * proline's ring to the next's.
+ */
 function levelStretch(mol: Molecule, chain: readonly number[]): [number, number] | null {
   let best: [number, number] | null = null;
   for (let i = 0, from = 0; i <= chain.length - 1; i++) {
@@ -2872,7 +2881,11 @@ function levelStretch(mol: Molecule, chain: readonly number[]): [number, number]
     if (i - from >= 2 && (!best || i - from > best[1] - best[0])) best = [from, i];
     from = i + 1;
   }
-  return best;
+  if (best) return best;
+  const off = (k: number) => Math.abs(k - (chain.length - 1) / 2);
+  const between = [...chain.keys()].slice(1, -1).filter((k) => mol.systemOf[chain[k]] < 0);
+  const middle = between.sort((p, q) => off(p) - off(q) || p - q)[0];
+  return middle == null ? null : [middle - 1, middle + 1];
 }
 
 /**

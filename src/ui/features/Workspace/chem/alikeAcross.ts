@@ -119,7 +119,8 @@ export const saysWayRound = (ps: readonly Pt[]) => offLine(ps) > IN_LINE * NOMIN
  * `change`, made to `part`, with the whole of `part` turned over, left for right, about the upright line through the middle of its atoms
  * as the change leaves them - as *Turn over* turns a structure over (utils/selection `turnedOver`): every atom, each H it adds and each
  * star it puts, mirrored; each wedge and hash on it - an H's added for it too - exchanged so that it states the same centre the other way
- * (chem/drawing `wedgesExchanged`); a label reading left reading right. The same compound, seen from its other side.
+ * (chem/drawing `wedgesExchanged`); of two bonds that cross, the one behind in front; a label reading left reading right. The same compound,
+ * seen from its other side.
  */
 export function relayoutTurnedOver(part: Model, change: Relayout): Relayout {
   const after = placesAfter(part, change);
@@ -166,6 +167,8 @@ export function relayoutTurnedOver(part: Model, change: Relayout): Relayout {
         }
       : {}),
     ...(change.eta ? { eta: change.eta.map(flipped) } : {}),
+    // (and what passed behind passes in front, as in *Turn over*: chem/crossings)
+    ...(change.gaps ? { gaps: { ...change.gaps, behind: change.gaps.behind.map(({ back, front }) => ({ back: front, front: back })) } } : {}),
   };
 }
 

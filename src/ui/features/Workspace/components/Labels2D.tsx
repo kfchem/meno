@@ -7,10 +7,12 @@ import { DURATION, EASE, TAU, eased, follow } from "../../../theme/motion";
 import { usePresence } from "../../../theme/presence";
 import { labelSetOf, placeLabel, sameTexts, type TextItem } from "../../../../lib/chem/layout2d";
 import { needsFallback, useLabelFontUrl, useRunFontUrls } from "../../../fonts/typefaces";
+import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { labelFont } from "../../../../lib/chem/labelFonts";
 import { useDrawnLayout, useDrawnZoom } from "./drawnLayoutContext";
 import { drawnInk } from "./drawnInk";
 import { useEditor, useEditorStore } from "../store";
+import { selectionMoving } from "../utils/dragSelection";
 import { fadeLetters, fadedOpacity, fadingOut } from "./labelFade";
 import { BOLD, ITALIC_SLANT, TextBatch, atSize, type BatchRun } from "./textBatch";
 import { noTextSets, setDrawn, textsGiven } from "./textSets";
@@ -23,6 +25,21 @@ import { noTextSets, setDrawn, textsGiven } from "./textSets";
 function slanted(x: number, y: number): THREE.Matrix4 {
   return new THREE.Matrix4().set(1, ITALIC_SLANT, 0, x, 0, 1, 0, y, 0, 0, 1, 0, 0, 0, 0, 1);
 }
+
+/** The atom a label, or a charge set beside one, belongs to. */
+const atomOf = <A,>(t: TextItem, atoms: readonly A[]): A | undefined => atoms[(t.beside ? t.markOf : t.atom) ?? -1];
+
+/** Whether a label's symbol stands on its atom by its middle rather than by its first letter, where the two differ: a symbol of two letters, or of more. */
+const byItsMiddle = (t: TextItem) => !!t.centreSymbol && (t.runs?.[t.anchorRun ?? 0]?.text ?? t.text).length > 1;
+
+/** Whether one atom's label is set the same as it was: its letters in the same order, on the same side of it, in as many lines, what stands round its symbol where it stood. */
+const setAlike = (a: TextItem, b: TextItem) =>
+  a.text === b.text && a.anchorRun === b.anchorRun && a.stack === b.stack && byItsMiddle(a) === byItsMiddle(b) && a.twoElectrons?.sides.join() === b.twoElectrons?.sides.join();
+
+/** Whether what is set beside an atom - a charge - has gone over to another side of it from one frame to the next, rather than round it with the turn. */
+const leapt = (then: TextItem, a: { x: number; y: number } | undefined, now: TextItem, b: { x: number; y: number } | undefined) =>
+  !!a && !!b && Math.hypot(now.x - b.x - (then.x - a.x), now.y - b.y - (then.y - a.y)) > LEAP;
+const LEAP = 0.25 * NOMINAL_BOND_LENGTH;
 
 /**
  * The drawing's atom labels, from the shared layout - which puts an atom
@@ -48,8 +65,9 @@ export default function Labels2D() {
   const waited = useEditor((s) => s.labelLeft != null);
   // (a label written over and let go - or kept as it was - comes back as the writing goes: faded in, not there at once)
   const ended = useEditor((s) => s.labelEnd);
-  // (a selection let go after a turn or a drag: each label carried with it is set again, and one set otherwise - OH
-  // become HO - goes over as one fading out and the other in together, by a key of its own for the one set now)
+  // (a selection being turned, its labels set at each frame where they are then; or let go after a turn or a drag, each label
+  // carried with it set again: one set otherwise - OH become HO - goes over as one fading out and the other in together, by a
+  // key of its own for the one set now)
   const held = useEditor((s) => s.panHold.active);
   const generation = useRef(new Map<string, number>());
   const ghosts = useRef(new Map<string, { item: TextItem; atom: number; dx: number; dy: number }>());
@@ -62,10 +80,27 @@ export default function Labels2D() {
   const resetNow = useMemo(() => {
     const was = settled.current;
     settled.current = { held, texts: layout.texts, atoms };
-    if (!was.held || held) return [];
+    if (!was.held || (held && !selectionMoving.active)) return [];
+    const goesOver = (key: string, t: TextItem, a: { id: number; x: number; y: number } | undefined) => {
+      const n = generation.current.get(key) ?? 0;
+      if (a) ghosts.current.set(n ? `${key}~${n}` : key, { item: t, atom: a.id, dx: t.x - a.x, dy: t.y - a.y });
+      generation.current.set(key, n + 1);
+    };
+    if (held) {
+      // (the same labels in the same order, but for how each is set; one not laid out again the same object)
+      if (was.texts.length !== layout.texts.length) return [];
+      return layout.texts.flatMap((t, i) => {
+        const then = was.texts[i];
+        if (then === t || (setAlike(then, t) && !leapt(then, atomOf(then, was.atoms), t, atomOf(t, atoms)))) return [];
+        const key = baseOf(t, i, atoms);
+        if (key !== baseOf(then, i, was.atoms)) return [];
+        goesOver(key, then, atomOf(then, was.atoms));
+        return [key];
+      });
+    }
     // (each label's letters and where they stand from its atom, then and now)
     const placed = (t: TextItem, on: readonly { x: number; y: number }[]) => {
-      const a = on[(t.beside ? t.markOf : t.atom) ?? -1];
+      const a = atomOf(t, on);
       const { x, y, ...rest } = t;
       return a ? JSON.stringify(rest) + `@${Math.round((x - a.x) * 1e4)},${Math.round((y - a.y) * 1e4)}` : null;
     };
@@ -77,11 +112,8 @@ export default function Labels2D() {
     // (the one going stays by its atom as it fades, wherever its atom is drawn - still gliding to where the turn left it)
     const thenAt = new Map(was.texts.map((t, i) => [baseOf(t, i, was.atoms), t]));
     for (const key of changed) {
-      const n = generation.current.get(key) ?? 0;
       const t = thenAt.get(key)!;
-      const a = was.atoms[(t.beside ? t.markOf : t.atom) ?? -1];
-      if (a) ghosts.current.set(n ? `${key}~${n}` : key, { item: t, atom: a.id, dx: t.x - a.x, dy: t.y - a.y });
-      generation.current.set(key, n + 1);
+      goesOver(key, t, atomOf(t, was.atoms));
     }
     return changed;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- as the texts are, and the press

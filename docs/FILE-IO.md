@@ -343,8 +343,9 @@ writer, whole or not at all (*Save and Export*, *A document is written
 whole or not at all*). Meno's own files, kept in its folders - its
 settings, its environments' notes - are not.
 
-Which bond is in front where two drawn by hand cross (`Bond.behind`,
-docs/EDITOR-2D.md) is kept in the .meno and carried by the Meno record -
+Which bond is in front where two cross (`Bond.behind`, with `behindLaid`
+for those Clean-up laid and `noGap` for a crossing the chemist wants
+whole; docs/EDITOR-2D.md) is kept in the .meno and carried by the Meno record -
 on the clipboard and in an Office picture or object. A MOL, SD or RXN
 file has no place for it: nothing of it is written there.
 

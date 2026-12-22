@@ -48,7 +48,7 @@ import {
   Labels2D,
   LabelTyping2D,
   HoverOverlay2D,
-  ChemMarks2D,
+  DrawingMarks2D,
   PositionTip,
   SnapArc2D,
   Selection2D,
@@ -113,8 +113,7 @@ import PartMenu, { type CanvasCommand, type MenuMolecule3D, type MenuTarget } fr
 import { deleteFromMenu } from "./menuDelete";
 import { aboutDrawing, linkFromMenu, menuTargetGone, pushFromMenu } from "./utils/menuTarget";
 import { lonePairsOn, tailOf } from "./utils/pushes";
-import { readAs, unsureOf, type Unsure } from "./chem/drawing";
-import { structureValues } from "./utils/byStructure";
+import { readAs } from "./chem/drawing";
 import ColourCard, { type ColourTarget } from "./ColourCard";
 import CornersCard from "./CornersCard";
 import SettingsStyleAsk from "./SettingsStyleAsk";
@@ -172,7 +171,6 @@ import { fischerCentres } from "./utils/fischer";
 import { CleanUpRefused, cleanUp, DRAWN_FLAT, failureSaid, fragmentOf, fragmentsHolding, NotDrawnAlike, partSelected, type CleanUpAsked } from "./chem/cleanUp";
 import { cleanUpRowsAt } from "./chem/cleanUpRows";
 import { CLEAN_UP_DEFAULTS, type CleanUpOptions } from "../../../lib/chem/cleanUpOptions";
-import { useChemMarks } from "./chem/useChemMarks";
 import { exportKindOf, exportKinds, holdsOfDrawn, useFileActions, type FileActions, type Holds } from "./fileActions";
 import { setSavedPathOf, setSaver, setSaverAs } from "../../../lib/doc/savers";
 import { registerOutside } from "./conversation/outside";
@@ -251,7 +249,7 @@ import { useTextMenu } from "../TextEditor/textMenu";
 import { coordinateMolecules } from "./utils/coordinates";
 import { pictureRegion, readStructure } from "./components/readStructure";
 import { isFilm } from "../../../lib/picture/image";
-import { placedBeside, readMarks } from "./utils/figures";
+import { placedBeside } from "./utils/figures";
 import { useNotices } from "../../notices";
 import { asksFirst, bareAtomsOf, bareWords, blocksOf, blocksStill, boxOf, conformersGrowing, conformersOnPage, formulaOf, growOn, type Growth, formulaPlace, likeOf, linkOf, moleculeOf, openIn, pageRounds, rowFrom, turnedOver, withinWindow, type Block, type Box, type Open, type Turned } from "./chem/make3d";
 import { placeBeside } from "./chem/besideDrawings";
@@ -288,7 +286,7 @@ import { conformerPairs, conformersSaid, pageSchemes, schemeOfMap } from "./chem
 import { partsOffered } from "./utils/joinedParts";
 import { useAtomMaps } from "./chem/useAtomMaps";
 import { turnOnto } from "./utils/align3d";
-import type { ArrowFormPatch, Caption, Drawn, EditorState, Grown3D, Molecule3D, Paper, PictureFrom, WordsFrom } from "./store/types";
+import type { ArrowFormPatch, Caption, Drawn, EditorState, Grown3D, Model, Molecule3D, Paper, PictureFrom, WordsFrom } from "./store/types";
 import { resultKey, resultsOn } from "../../../lib/calc/results";
 import { titled } from "../../../lib/calc/sources";
 import { byOf, MENO, missingFor } from "./workflow/doers";
@@ -302,7 +300,7 @@ import Guides2D from "./components/Guides2D";
 import MagnifiedMarks2D from "./components/MagnifiedMarks2D";
 import FigureNotes2D from "./components/FigureNotes2D";
 import { watchConfiguration } from "./configuration/watch";
-import { figureNoteSource, figureNotesOf, readMarksShown } from "./utils/figureNotes";
+import { figureNoteSource, figureNotesOf } from "./utils/figureNotes";
 import StackChips2D from "./components/StackChips2D";
 import StackSwap2D from "./components/StackSwap2D";
 import Shapes2D from "./components/Shapes2D";
@@ -497,15 +495,6 @@ function WorkspaceContent({
     const doc = documentOf(store);
     return doc ? watchConfiguration(store, doc) : undefined;
   }, [store]);
-  const model = useEditor((s) => s.model);
-  const marks = useChemMarks(model, active);
-  // (for pictures made of the drawing: R, S, E and Z as the canvas shows them)
-  useEffect(() => store.getState().setShownMarks(marks), [marks, store]);
-  // (what the drawing says of its stereochemistry only by luck, marked - worked out here, by Meno itself)
-  const unsureKept = useRef(structureValues<Unsure>());
-  const unsure = useMemo(() => unsureOf(model, unsureKept.current), [model]);
-  // (drawn only on what is not said to be checked: utils/figureNotes)
-  const readUnsure = useMemo(() => readMarksShown(model, readMarks(model)), [model]);
   const procedures = useAppSettings((s) => s.procedures);
   const chem = useChem();
   // (a plugin's files besides its packages, as they come while it is set up)
@@ -651,11 +640,6 @@ function WorkspaceContent({
   // Structures made in 3D (chem/make3d): asked first about what their
   // drawing leaves open, then their conformers made and risen out of them
   const [ask3d, setAsk3d] = useState<{ blocks: Block[]; open: Open[]; replacing?: Molecule3D } | null>(null);
-  // (the question goes with its structure: an undo taking it away shuts it,
-  // as a colour card or a panel goes with what it is for)
-  useEffect(() => {
-    if (ask3d && !blocksStill(ask3d.blocks, model)) setAsk3d(null);
-  }, [ask3d, model]);
   // (what the plugin is doing for it, said meanwhile)
   const [working3d, setWorking3d] = useState<string | null>(null);
   // (a large copy being made: said, as the other work in hand is)
@@ -1020,6 +1004,17 @@ function WorkspaceContent({
     [store],
   );
   const [menu, setMenu] = useState<MenuTarget | null>(null);
+  // (the drawing, for what is said of it round the canvas - a menu's rows, a question's structure. The frames of a gesture are the canvas's
+  //  own, each of its layers following the drawing itself: the page round them waits for the gesture to end, unless a menu or a question
+  //  open over it goes by the drawing - rendered at each frame, it rendered every layer again with it)
+  const drawing = useRef<Model | null>(null);
+  const model = useEditor((s) => (drawing.current && !menu && !ask3d && (s.panHold.active || s.moveDrag.active) ? drawing.current : s.model));
+  drawing.current = model;
+  // (the question goes with its structure: an undo taking it away shuts it,
+  // as a colour card or a panel goes with what it is for)
+  useEffect(() => {
+    if (ask3d && !blocksStill(ask3d.blocks, model)) setAsk3d(null);
+  }, [ask3d, model]);
   // (while a menu is open, what its rows say of the thing follows the thing: a choice made in it - the menu kept open - said at once;
   //  the drawing and the molecules in 3D are followed already)
   useEditor((s) => (menu ? s.arrows : null));
@@ -3714,8 +3709,8 @@ function WorkspaceContent({
           </Suspense>
           {/* the shaders a drawing is drawn with, made ready as the page starts: the first one drawn never waits a frame on them */}
           <WarmShaders2D />
-          {/* the plugin's marks: valence problems, R/S and E/Z */}
-          <ChemMarks2D marks={marks} unsure={unsure} read={readUnsure} />
+          {/* the marks on it: valence problems, R/S and E/Z, what is drawn only by luck */}
+          <DrawingMarks2D active={active} />
           {/* charges, each taken hold of on its own ink and moved by hand */}
           <ChargeHolds2D />
           {/* a question a conversation has put to the person: its card by the structure, lit, till they pick an atom of it */}

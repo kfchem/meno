@@ -74,6 +74,7 @@ import type { Arrow, Model } from "../store/types";
 import { layRing, namedDrawn } from "../utils/quickAddSmiles";
 import { cleanUp, CleanUpRefused, fragmentsOf, laidOut } from "./cleanUp";
 import { cleanUpRowsAt, sugarRingAtoms } from "./cleanUpRows";
+import { crossingsRemapped } from "./crossings";
 import { nextFree, stereoOf } from "./engineLayout";
 import { compared } from "../../../../lib/chem/perception/stereo/compare";
 import { hKeptStands } from "../utils/layoutMarks";
@@ -248,11 +249,13 @@ function offLying(m: Model, id: number, lies: "level" | "upright"): number {
   return Math.abs(t - Math.PI * Math.round(t / Math.PI));
 }
 
-/** `m` with every id moved on by `by`: its atoms', its bonds', and each atom a bond names. */
+/** `m` with every id moved on by `by`: its atoms', its bonds', and each atom and bond a bond names. */
 function idsMoved(m: Model, by: number): Model {
   return {
     atoms: m.atoms.map((a) => ({ ...a, id: a.id + by })),
-    bonds: m.bonds.map((b) => ({ ...b, id: b.id + by, a: b.a + by, b: b.b + by, ...(b.narrow != null ? { narrow: b.narrow + by } : {}), ...(b.endpoints ? { endpoints: b.endpoints.map((e) => e + by) } : {}) })),
+    bonds: m.bonds.map((b) =>
+      crossingsRemapped({ ...b, id: b.id + by, a: b.a + by, b: b.b + by, ...(b.narrow != null ? { narrow: b.narrow + by } : {}), ...(b.endpoints ? { endpoints: b.endpoints.map((e) => e + by) } : {}) }, (id) => id + by),
+    ),
   };
 }
 

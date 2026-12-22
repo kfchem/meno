@@ -2205,15 +2205,17 @@ export function layoutMetrics(given: Geometry): LayoutMetrics {
     }
     readingOrder += Math.max(0, backward - forward);
     // and at a peptide's C end, where its main chain runs on into the last C(=O) as a zigzag - level, not hung off its alpha carbon
-    // (`levelChainOf`'s, on no ring) - what is bonded on to that carbon (an acid's OH, an ester's OMe, an amide's NH2) carries the
+    // (`levelChainOf`'s, on no ring but a proline's, `alongChainAtoms`) - what is bonded on to that carbon (an acid's OH, an ester's OMe, an amide's NH2) carries the
     // zigzag on, and its C=O stands on the carbon's bisector: up where the carbon is a peak of the zigzag, down where it is a trough.
     // Not held up as an acid's or a chain's C=O is (below); a lone amino acid's and any other acid's are, as ever
     const cEnds = new Map<number, number>();
+    // (a last proline is one too, the chain running through its ring)
+    const alongChain = alongChainAtoms(g, residues);
     for (const run of residueRuns(residues)) {
       const [first, last] = [residues.get(run[0])!, residues.get(run[run.length - 1])!];
       if (run.length < 2 || last.next === first.alpha || run.some((alpha) => macrocycled.has(alpha))) continue;
       const [c, alpha] = [last.carbonyl, last.alpha];
-      if (inRing.has(c) || inRing.has(alpha) || neighbours[c].length !== 3) continue;
+      if (inRing.has(c) || (inRing.has(alpha) && !alongChain.has(alpha)) || neighbours[c].length !== 3) continue;
       const rise = Math.abs(y[c] - y[alpha]);
       if (rise < 0.2 * L || rise > 0.7 * L) continue;
       cEnds.set(c, alpha);
@@ -2803,6 +2805,26 @@ export function trigonalBends(g: Geometry): AnglesOff {
 }
 
 /**
+ * A proline's N and alpha carbon with the main chain running through them - a residue's whose N and alpha carbon share a pentagon
+ * and no other ring, its N bonded by a peptide bond to the residue before - where the chain's bonds are the only ones out.
+ */
+function alongChainAtoms(g: Geometry, residues: Residues): Set<number> {
+  const { outsideOf, ringsAt } = structureOf(g);
+  const alongChain = new Set<number>();
+  for (const res of residues.values()) {
+    const before = residues.get(res.previous);
+    if (!before) continue;
+    if (ringsAt[res.n].length !== 1 || ringsAt[res.alpha].length !== 1 || ringsAt[res.n][0] !== ringsAt[res.alpha][0]) continue;
+    if (ringsAt[res.n][0].length !== 5) continue;
+    const out = (v: number) => outsideOf[v].filter((b) => g.elements?.[b] !== "H");
+    const [fromN, fromAlpha] = [out(res.n), out(res.alpha)];
+    if (fromN.length !== 1 || fromN[0] !== before.carbonyl || fromAlpha.length !== 1 || fromAlpha[0] !== res.carbonyl) continue;
+    alongChain.add(res.n).add(res.alpha);
+  }
+  return alongChain;
+}
+
+/**
  * How far a drawing turns a ring atom's bonds out off their line (Brecher 2008, GR-4.2.1; Brecher 2006, ST-1.3.1): at each atom
  * with exactly two ring bonds and one or two drawn bonds out of its rings - a ring C=O's double bond, a bond to another ring among
  * them - the angle between that bond (of two, their mean direction) and the bisector of the larger angle between its two ring
@@ -2816,22 +2838,7 @@ export function bisectorMisses(g: Geometry): AnglesOff {
   const { x, y } = g;
   const n = x.length;
   const { ringNeighbours, outsideOf, ringsAt } = structureOf(g);
-  // (a proline's N and alpha carbon with the main chain running through them - a residue's whose N and alpha carbon share a pentagon
-  // and no other ring, its N bonded by a peptide bond to the residue before - where the chain's bonds are the only ones out: the chain
-  // runs through them along their ring bond, those two bonds 24 degrees off by rule (LAYOUT-2D.md), and the two are not read; nothing
-  // else is left out so)
-  const alongChain = new Set<number>();
-  const residues = residuesOfGeometry(g);
-  for (const res of residues.values()) {
-    const before = residues.get(res.previous);
-    if (!before) continue;
-    if (ringsAt[res.n].length !== 1 || ringsAt[res.alpha].length !== 1 || ringsAt[res.n][0] !== ringsAt[res.alpha][0]) continue;
-    if (ringsAt[res.n][0].length !== 5) continue;
-    const out = (v: number) => outsideOf[v].filter((b) => g.elements?.[b] !== "H");
-    const [fromN, fromAlpha] = [out(res.n), out(res.alpha)];
-    if (fromN.length !== 1 || fromN[0] !== before.carbonyl || fromAlpha.length !== 1 || fromAlpha[0] !== res.carbonyl) continue;
-    alongChain.add(res.n).add(res.alpha);
-  }
+  const alongChain = alongChainAtoms(g, residuesOfGeometry(g));
   const atoms: AngleOff[] = [];
   for (let a = 0; a < n; a++) {
     const inside = ringNeighbours[a];

@@ -1579,10 +1579,19 @@ made after could put an H that was clear into something (`squareUp` in
     to the carboxyl carbon 30 degrees up to the right, the C=O straight up,
     the ring on the left with its N below the alpha carbon (`ringAminoAcidOf`).
     A peptide
-    of two residues or more whose rings are small ones on its side chains is
+    of two residues or more whose rings are small ones on its side chains,
+    and its prolines' own, is
     grown from the middle of its main chain, not from a ring, so that the
     main chain lies level and the ring hangs from it: aspartame, its NH2 the
-    main chain's left end and its aspartate's acid's C=O up. A peptide's main
+    main chain's left end and its aspartate's acid's C=O up; angiotensin II
+    and bradykinin, one straight line through their prolines. A proline's
+    ring is a pentagon that holds a residue's N and alpha carbon side by
+    side, the only ring of each - proline's, hydroxyproline's (`assemble.ts`
+    `onProlineRing`) - and a chain whose middle atom is on one is grown from
+    the nearest atom to it on no ring. A peptide with a ring of another
+    size on its main chain (pipecolic acid's, azetidine-2-carboxylic acid's)
+    is grown from a ring, as any compound with rings is: such a ring turns
+    the chain off its line. A peptide's main
     chain - the N, alpha carbon and C(=O) of each residue of a run of two or
     more, from the N end's N to the C end's carbonyl carbon through every
     alpha carbon, and on through a side chain that binds the next residue's N
@@ -1601,7 +1610,8 @@ made after could put an H that was clear into something (`squareUp` in
     from it (aspartame's CH2COOH below, Ala-Phe-Gly's methyl, Leu-enkephalin's
     tyrosine's CH2), and the C end's carbonyl carbon its right. At the C end, where the chain runs on
     into its last C(=O) - not hung off the alpha carbon, the branch beside
-    it carrying the zigzag on - what is bonded on to that carbon carries the
+    it carrying the zigzag on (a last proline's too, the chain running
+    through its ring: Ala-Ala-Pro's) - what is bonded on to that carbon carries the
     zigzag on to the side, an acid's OH, an ester's OMe (aspartame's), an
     amide's NH2, and the C=O stands on the carbon's bisector, up or down as
     the zigzag's phase puts it: down where the carbon is a trough of the
@@ -1637,7 +1647,17 @@ made after could put an H that was clear into something (`squareUp` in
     chain turns by 30 degrees at each, the same way, and runs on level on
     both sides in the same phase, the pentagon on the side away from the
     two C=O's beside it (`engine.ts` `prolineLaid`, from the longest
-    stretch of the chain on no ring, as grown). The two bonds the chain
+    stretch of the chain on no ring, as grown; from the two bonds of the
+    carbonyl carbon nearest the chain's middle where every residue is a
+    proline). The residue before a proline hangs its side chain on the
+    ring's side, and what stands at the end of it - a histidine's ring, a
+    serine's OH - drawn on toward the proline comes about half a bond from
+    the proline's ring, which no fault counts (a label is on a bond within
+    0.4 of a bond of it). So on a chain laid level each atom of another ring
+    and each label, its H where one is written, nearer than 0.8 of a bond to
+    a bond of a proline's ring - as near as two labels crowd - weighs what
+    an atom on a bond does, and the side chain is turned the other way or
+    away (`prolineRoom.ts` `crowdingProlines`). The two bonds the chain
     leaves the pentagon by lie 24 degrees off its bisectors so, by rule,
     and the bisector instrument does not read a proline's N and alpha
     carbon where the main chain runs through them, the chain's bond the
@@ -2438,6 +2458,19 @@ cleaned up between fixed neighbours is drawn as *Auto*.
   (`"hydrogens": "auto" | "fewer" | "none"`); the same pick on the screen
   and by name gives the same drawing, atom for atom.
 
+### Two bonds that cross outside a cage
+
+A cage is drawn with depth, and its crossings are broken by it (*Bridged systems*, above). A ring system that is no cage and still cannot lie flat without a crossing is drawn flat, no atom with a depth: ginkgolide B, three of whose rings share one bond, has its central lactone across two bonds of a ring. Which of the two bonds is in front is no choice of the drawing's: the configuration fixes it. So Clean-up breaks the one behind, with the band a cage's crossing has (above) - and moves nothing for it.
+
+- **Which is behind** (`lib/chem/perception/projection/crossed.ts` `crossedBehind`), of each crossing whose four atoms do not all carry a depth:
+  - *By the solid.* The rings of eight atoms or fewer that hold an atom of either bond and are one body, then the rings that share an atom with these, a round at a time, up to twenty atoms (the most a ring system seen as one solid has), are found as a solid from their bonds and their configuration (the core's `embed.ts`). It is seen the way it is drawn: the straight map from space to the page that brings the atoms of the rings beside the crossing nearest to where they lie (least squares), looked along. Where the bond nearer the viewer passes the other by half a bond or more (`LEAST_APART`), the other is behind.
+  - *By the wedges*, where no solid says: the broad end of a wedge at one of the four atoms is in front of the page, of a hashed wedge behind it, every other atom in it.
+- **Where neither says, no gap**: a front is never guessed. The solid says nothing where a junction of the rings beside the crossing has no configuration given, where a centre of it came out the other way round, where the two bonds belong to two ring systems a plain bond joins (which turn about it), where a group's first atom stands on a ring's own tetrahedral atom with two ring bonds (up or along as the ring puckers), or where a metal is in it. Where the solid and the wedges say different things, neither is taken.
+- **One answer on every path**: it is worked out where a layout becomes a drawing (`chem/engineLayout.ts` `relayoutFrom`, `Relayout.gaps`), so a structure typed as a name or a SMILES, Clean-up, Clean-up of a part, a conversation and a drawing made from 3D have the same gaps. A part cleaned up leaves the crossings of the rest as they were; a structure turned over to lie as another does has front and back exchanged.
+- **The chemist's own word wins** (docs/EDITOR-2D.md, *A bond in front of another*).
+
+Of the 183 structures of the layout's corpus, three have a crossing that no depth says: ginkgolide B (two, both broken now), halichondrin B (one, broken now) and an organometallic whose crossings run by its metal (four, whole as before).
+
 ## 7. Metals
 
 A metal's complex is drawn as chemists draw one: the metal in the middle,
@@ -3027,7 +3060,8 @@ to 1.2 ulps off and its hypot up to 1.8 (measured). `x ** 2` is written `ownMath
    in perspective (section 7).
 3. Grow the structure out from the frame (section 3), or, with no ring,
    from the middle of its longest chain - a peptide whose rings are small
-   ones on its side chains from the middle of its main chain - placing
+   ones on its side chains, and its prolines', from the middle of its main
+   chain - placing
    each bond by the rules of section 2 and choosing among free placements
    by section 5.
 4. Try the frame's orientations and keep the one that reads best by
