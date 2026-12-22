@@ -8,6 +8,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("../calc/workers", () => ({ readerClient: () => Promise.reject(new Error("no workers in tests")) }));
 import { cageCentresMarked } from "./cageCentresMarked";
 import { inCurrentForm, RECORD, WORKSPACE, type SavedData } from "./index";
+import { sixRingDrawn } from "../chem/perception/projection/recognise";
 import { identityOfDrawn } from "../../ui/features/Workspace/chem/identityOf";
 import { readingOf } from "../../ui/features/Workspace/configuration/changes";
 import { keptFrom, withKept } from "../../ui/features/Workspace/configuration/kept";
@@ -258,6 +259,26 @@ describe("a centre left as it was, read as before", () => {
 });
 
 describe("a ring system with depth that is no cage", () => {
+  it("one on boats of the cage itself seen from the side, neither flat nor chairs: 2,5-dimethylquinuclidine", () => {
+    const s = saved(
+      [
+        ["C", 2.416, 0.737, 1.732],
+        ["C", 0.618, 0.659, 1.732, [1, 3, 7, -1], -1],
+        ["C", -0.282, 2.218, 0.553],
+        ["N", -0.282, 0.418, -1.088],
+        ["C", 1.457, -0.048, -1.627],
+        ["C", 2.357, -1.607, -0.37],
+        ["C", 0.618, -1.141, 0.907, [6, 2, 8, -1], -1],
+        ["C", -1.121, -1.607, 0.02],
+        ["C", -2.021, -0.048, -0.97, [8, 4, 10, -1], 1],
+        ["C", -3.759, 0.418, -0.97],
+      ],
+      "1-2 2-3 3-4 4-5 5-6 6-7 2-7 7-8 8-9 4-9 9-10",
+    );
+    expect([[2, 3, 4, 5, 6, 7], [2, 3, 4, 9, 8, 7]].map((r) => sixRingDrawn(r.map((id) => s.atoms[id - 1])))).toEqual(["other", "other"]);
+    expect(converted(s)).toBe(s);
+  });
+
   it("two rings that share one bond, both drawn flat: left as it was, whichever way its group lies", () => {
     const [w, h] = [0.866 * 1.8, 0.9];
     const rows = (sense: 1 | -1): Row[] => [
@@ -299,6 +320,23 @@ describe("a cage drawn by hand with its near edge bold", () => {
     expect(marksOf(now)).toEqual(["8>9 up"]);
     expect(stated(now)).toBe(kept(BY_HAND));
   });
+  it("gets one on a ring of six fused on its side where that ring is drawn neither flat nor as a chair; none where it is a chair stood on its end", () => {
+    // (fused on the bond 1-2: 1, 2, 14, 15, 16, 17, an OH on 15; the corner 17 as given, turned in as 14 is, or turned out)
+    const fused = (corner: Row): Saved => {
+      const more: Row[] = [["C", 1.85, 3.08, null], ["C", 3.66, 4.92, null, [14, 16, 18, -1], 1], ["C", 3.19, 6.66, null], corner, ["O", 5.4, 4.6, null]];
+      const rows = BY_HAND.atoms.map((a): Row => [a.el, a.x, a.y, null, a.config?.set.neighbours, a.config?.set.sense as 1 | -1 | undefined]);
+      const s = saved([...rows, ...more], `${BY_HAND.bonds.map((b) => `${b.a}-${b.b}`).join(" ")} 2-14 14-15 15-16 16-17 1-17 15-18`);
+      return { ...s, bonds: s.bonds.map((b) => (b.a === 5 && b.b === 6 ? { ...b, display: "bold" } : b)) };
+    };
+    const form = (s: Saved) => sixRingDrawn([1, 2, 14, 15, 16, 17].map((id) => s.atoms[id - 1]));
+    const upright = fused(["C", 3.04, 5.04, null]);
+    expect(form(upright)).toBe("upright chair");
+    expect(marksOf(converted(upright))).toEqual(["8>9 up"]);
+    const aslant = fused(["C", 1.6, 5, null]);
+    expect(form(aslant)).toBe("other");
+    expect(marksOf(converted(aslant))).toEqual(["8>9 up", "15>18 down"]);
+  });
+
   it("with no bold edge, nothing was read from its depth: left as it was", () => {
     const s = { ...BY_HAND, bonds: BY_HAND.bonds.map(({ display: _d, ...b }) => b) };
     expect(converted(s)).toBe(s);
