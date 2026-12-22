@@ -1540,16 +1540,20 @@ made after could put an H that was clear into something (`squareUp` in
     to the carboxyl carbon 30 degrees up to the right, the C=O straight up,
     the ring on the left with its N below the alpha carbon (`ringAminoAcidOf`).
     A peptide
-    of two residues or more whose rings are small ones on its side chains,
-    and its prolines' own, is
-    grown from the middle of its main chain, not from a ring, so that the
-    main chain lies level and the ring hangs from it: aspartame, its NH2 the
+    of two residues or more with no ring, or whose rings are small ones on
+    its side chains and its prolines' own, is
+    grown from the middle of its main chain, not from a ring and not from
+    the middle of its longest line, so that the
+    main chain lies level and the rest hangs from it: aspartame, its NH2 the
     main chain's left end and its aspartate's acid's C=O up; angiotensin II
-    and bradykinin, one straight line through their prolines. A proline's
+    and bradykinin, one straight line through their prolines; six arginines
+    with a palmitoyl on a lysine among them, whose longest line runs out
+    through the palmitoyl and leaves half the main chain a branch of it. A proline's
     ring is a pentagon that holds a residue's N and alpha carbon side by
     side, the only ring of each - proline's, hydroxyproline's (`assemble.ts`
-    `onProlineRing`) - and a chain whose middle atom is on one is grown from
-    the nearest atom to it on no ring. A peptide with a ring of another
+    `onProlineRing`) - and a chain whose middle atom is on one, or is an
+    alpha carbon with four bonds to heavy atoms (alpha-aminoisobutyric
+    acid's), is grown from the nearest atom to it that is neither. A peptide with a ring of another
     size on its main chain (pipecolic acid's, azetidine-2-carboxylic acid's)
     is grown from a ring, as any compound with rings is: such a ring turns
     the chain off its line. A peptide's main
@@ -1667,9 +1671,7 @@ made after could put an H that was clear into something (`squareUp` in
     oleoyl's), where the line meets a ring before its tenth atom (a
     dye's), where a branch of ten atoms or more hangs from it, where an
     atom of it is held, and where the main chain does not lie level: a
-    cyclic peptide's, one with a ring other than a proline's on it, or a
-    peptide with no ring at all whose longest line runs out through the
-    side chain and which is grown along that. A cyclic
+    cyclic peptide's, or one with a ring other than a proline's on it. A cyclic
     peptide, a peptide on a macrocycle, is drawn as any macrocycle, its
     ring where its own drawing sets it, its main chain not laid level; a
     tail that leaves the ring by a bond on no ring (oxytocin's
@@ -3084,9 +3086,10 @@ to 1.2 ulps off and its hypot up to 1.8 (measured). `x ** 2` is written `ownMath
    as its chair, level; a ring bound face-on to a metal, with the metal,
    in perspective (section 7).
 3. Grow the structure out from the frame (section 3), or, with no ring,
-   from the middle of its longest chain - a peptide whose rings are small
-   ones on its side chains, and its prolines', from the middle of its main
-   chain, its long side chains then laid level beside it - placing
+   from the middle of its longest chain - a peptide with no ring, or whose
+   rings are small ones on its side chains and its prolines', from the
+   middle of its main chain, its long side chains then laid level beside
+   it - placing
    each bond by the rules of section 2 and choosing among free placements
    by section 5.
 4. Try the frame's orientations and keep the one that reads best by

@@ -185,6 +185,23 @@ describe("a peptide's long side chain", () => {
     }
   });
 
+  it("lays a peptide with no ring by its main chain, though its longest line runs out through the side chain", () => {
+    // (between arginines, a gamma-glutamyl palmitoyl lysine: 42 atoms from the last arginine's side chain's end to the acyl's, only 10 of
+    // the 18 of the main chain on that line; and a short one, a palmitoyl lysine between two alanines)
+    for (const [residues, k, line, drops] of [
+      ["RRgRRR", 2, [...upTo(2, 7), 9, 10, 11, 12, 13, ...upTo(15, 29)], 5],
+      ["AkA", 1, PALM, 2],
+    ] as const) {
+      const p = peptide(residues);
+      const { input, out } = laid(p.smiles);
+      expectLevel(out, p.main);
+      const chain = along(p, k, line);
+      const up = Math.sign(out.y[chain[1]] - out.y[chain[0]]) as 1 | -1;
+      expect(ways(out, chain)).toEqual(expectedWays(chain.length - 1, up, drops, 1));
+      expectClean(input, out);
+    }
+  });
+
   it("lays two on one side both level, the one nearer the C end nearer the main chain", () => {
     const p = peptide("AAkAAAkAA");
     const { input, out } = laid(p.smiles);

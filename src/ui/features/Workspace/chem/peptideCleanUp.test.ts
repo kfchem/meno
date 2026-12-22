@@ -28,6 +28,11 @@ const PEPTIDES: [string, string, number][] = [
     "N[C@@H](C)C(=O)N[C@@H](C)C(=O)N[C@@H](CCCCNC(=O)CCCCCCCCCCCCCCC)C(=O)N[C@@H](C)C(=O)N[C@@H](Cc1ccccc1)C(=O)N[C@@H](C)C(=O)O",
     0.2,
   ],
+  [
+    "a gamma-glutamyl palmitoyl lysine between arginines, no ring in it",
+    "N[C@@H](CCCNC(=N)N)C(=O)N[C@@H](CCCNC(=N)N)C(=O)N[C@@H](CCCCNC(=O)CC[C@H](NC(=O)CCCCCCCCCCCCCCC)C(=O)O)C(=O)N[C@@H](CCCNC(=N)N)C(=O)N[C@@H](CCCNC(=N)N)C(=O)N[C@@H](CCCNC(=N)N)C(=O)O",
+    0.2,
+  ],
 ];
 
 /** Each atom's place from the first atom's, by id. */
