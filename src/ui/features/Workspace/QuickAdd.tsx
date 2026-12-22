@@ -940,7 +940,7 @@ export function FoundRows({ answers, chosen, onChoose, onAgain }: { answers: rea
               {unasked.length > 0 && (
                 <div role="status" className="flex items-baseline gap-2 px-0.5 pt-1 text-[11px] text-gh-gray">
                   <span title={unasked.map((u) => `${u.title} \u00b7 ${u.id}`).join("\n")}>{unaskedSaid(unasked.length)}</span>
-                  <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={onAgain} className="hover:text-gh-black transition-colors duration-150 ease-meno">
+                  <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={onAgain} className="shrink-0 rounded-full px-2 text-gh-black transition-colors duration-150 ease-meno hover:bg-gh-base">
                     Look up again
                   </button>
                 </div>
