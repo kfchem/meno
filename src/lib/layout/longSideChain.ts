@@ -163,6 +163,12 @@ function laidBeside(mol: Molecule, c: LongSideChain, pos: Grown, up: number, tow
 /** The turn from one way to another, -180 to 180 degrees. */
 const turnTo = (from: number, to: number) => angleOf(dir(to - from));
 
+/** Whether two boxes lie `by` apart or more along either side: then nothing in one is nearer than that to anything in the other. */
+const clearBy = (a: Box, b: Box, by: number) => a.x0 - b.x1 >= by || b.x0 - a.x1 >= by || a.y0 - b.y1 >= by || b.y0 - a.y1 >= by;
+
+/** Whether two points lie nearer than `by`. */
+const within = (p: Point, q: Point, by: number) => Math.abs(p.x - q.x) < by && Math.abs(p.y - q.y) < by && dist(p, q) < by;
+
 /** How far a point lies from a box: 0 within it. */
 const toBox = (p: Point, b: Box) => dist(p, { x: Math.min(b.x1, Math.max(b.x0, p.x)), y: Math.min(b.y1, Math.max(b.y0, p.y)) });
 
@@ -191,39 +197,45 @@ function lettersAt(mol: Molecule, a: number, pos: Grown): Box[] {
   return boxes.map((b) => ({ x0: at.x + b.x0, x1: at.x + b.x1, y0: at.y + b.y0, y1: at.y + b.y1 }));
 }
 
-/** What a chain is laid clear of: atoms with their letters, and the bonds between them. */
-type Around = { atoms: number[]; letters: Map<number, Box[]>; bonds: [number, number][] };
+/** What a chain is laid clear of, and the chain: atoms with their letters, and the bonds between them, each with the box it lies in. */
+type Around = { atoms: number[]; letters: Map<number, Box[]>; bonds: { a: number; b: number; box: Box }[] };
+
+/** A bond as `Around` holds it. */
+function bondDrawn(a: number, b: number, pos: Grown): Around["bonds"][number] {
+  const [p, q] = [pos.get(a)!, pos.get(b)!];
+  return { a, b, box: { x0: Math.min(p.x, q.x), x1: Math.max(p.x, q.x), y0: Math.min(p.y, q.y), y1: Math.max(p.y, q.y) } };
+}
 
 /** The atoms of `atoms` with their letters and the bonds between them, as drawn. */
 function drawnAround(mol: Molecule, atoms: readonly number[], pos: Grown): Around {
   const here = new Set(atoms);
   const letters = new Map(atoms.flatMap((v) => ((b) => (b.length ? [[v, b] as const] : []))(lettersAt(mol, v, pos))));
-  return { atoms: [...atoms], letters, bonds: atoms.flatMap((v) => mol.neighbours[v].flatMap((w) => (v < w && here.has(w) ? [[v, w] as [number, number]] : []))) };
+  return { atoms: [...atoms], letters, bonds: atoms.flatMap((v) => mol.neighbours[v].flatMap((w) => (v < w && here.has(w) ? [bondDrawn(v, w, pos)] : []))) };
 }
 
 /**
- * What a side chain as laid is in the way of, by the atoms around it: a bond of it across another, an atom within `APART` of another,
- * letters within `INK_GAP` of another's or of a bond - from its third atom on: the two before stand where any side chain's do.
+ * What a side chain as laid is in the way of, by the atoms around it: an atom within `APART` of another (as two ends of bonds that
+ * cross always are), letters within `INK_GAP` of another's or of a bond - from its third atom on: the two before stand where any side
+ * chain's do.
  */
 function inTheWay(mol: Molecule, c: LongSideChain, laid: Grown, around: Around): Set<number> {
   const own = drawnAround(mol, c.side.filter((v) => v !== c.path[0] && v !== c.path[1]), laid);
-  own.bonds.push([c.path[1], c.path[2]]);
+  own.bonds.push(bondDrawn(c.path[1], c.path[2], laid));
   const at = (v: number) => laid.get(v)!;
-  const met = new Set(around.atoms.filter((u) => own.atoms.some((v) => dist(at(v), at(u)) < APART)));
+  const met = new Set(around.atoms.filter((u) => own.atoms.some((v) => within(at(v), at(u), APART))));
   const ownLetters = [...own.letters.values()].flat();
   const gap = (a: Box, b: Box) => len({ x: Math.max(0, a.x0 - b.x1, b.x0 - a.x1), y: Math.max(0, a.y0 - b.y1, b.y0 - a.y1) });
-  for (const [p, q] of around.bonds) {
-    if (own.bonds.some(([a, b]) => segmentsCross(at(a), at(b), at(p), at(q))) || ownLetters.some((b) => bondToBox(at(p), at(q), b) < INK_GAP)) met.add(p).add(q);
-  }
+  const nearLetters = (p: Around["bonds"][number], b: Box) => !clearBy(p.box, b, INK_GAP) && bondToBox(at(p.a), at(p.b), b) < INK_GAP;
+  for (const p of around.bonds) if (ownLetters.some((b) => nearLetters(p, b))) met.add(p.a).add(p.b);
   for (const [u, boxes] of around.letters) {
-    if (boxes.some((b) => own.bonds.some(([p, q]) => bondToBox(at(p), at(q), b) < INK_GAP) || ownLetters.some((a) => gap(a, b) < INK_GAP))) met.add(u);
+    if (boxes.some((b) => own.bonds.some((p) => nearLetters(p, b)) || ownLetters.some((a) => !clearBy(a, b, INK_GAP) && gap(a, b) < INK_GAP))) met.add(u);
   }
   return met;
 }
 
 /** How many pairs of a side chain's own atoms not bonded lie on each other as it is laid: a C=O before its turn to level and an acid after it, both reaching for one place. */
 function onItself(mol: Molecule, c: LongSideChain, laid: Grown): number {
-  return c.side.reduce((n, v, i) => n + c.side.slice(0, i).filter((u) => !mol.neighbours[v].includes(u) && dist(laid.get(v)!, laid.get(u)!) < ON_ITSELF).length, 0);
+  return c.side.reduce((n, v, i) => n + c.side.slice(0, i).filter((u) => !mol.neighbours[v].includes(u) && within(laid.get(v)!, laid.get(u)!, ON_ITSELF)).length, 0);
 }
 
 /** Whether a peptide's main chain lies level: each bond of it on no ring 30 degrees above or below level. */
