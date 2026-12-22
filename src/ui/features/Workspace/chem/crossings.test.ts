@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Atom, Bond, Model } from "../store/types";
-import { behindRemapped, crossingsApart, crossingsHeld, crossingsOf, orderBetween, orderedCrossing, turnedOverCrossings } from "./crossings";
+import { crossingsApart, crossingsHeld, crossingsOf, crossingsRemapped, gapsLaid, gapsLetGo, gapsOfAll, gapsWhereMoved, gapsWithin, orderBetween, orderedCrossing, turnedOverCrossings, type LaidGaps } from "./crossings";
 
 // Two bonds drawn across each other by hand: 10 from (0, 0) to (2, 2) and 11 from (0, 2) to (2, 0), crossing at (1, 1); a third, 12, from
 // atom 4 at (2, 1) to atom 1, that crosses neither; and a bond 13 of another structure (atoms 5 and 6) lying over the crossing.
@@ -23,10 +23,12 @@ describe("which bond is in front where two cross, said by the chemist", () => {
     expect(of(front, 11).behind).toEqual([10]);
     // (never both ways)
     expect(front.bonds.filter((b) => b.behind?.length)).toHaveLength(1);
-    // (the chosen one again: nothing said, no field left)
+    // (the chosen one again: no gap, and that said - then an order said again, and no more of it)
     const off = orderedCrossing(front, 10, 11, "front");
     expect(off.bonds.every((b) => b.behind === undefined)).toBe(true);
     expect(orderBetween(off, 10, 11)).toBeNull();
+    expect(off.bonds.filter((b) => b.noGap).map((b) => [b.id, b.noGap])).toEqual([[11, [10]]]);
+    expect(orderedCrossing(off, 10, 11, "behind").bonds.some((b) => b.noGap)).toBe(false);
   });
 
   it("refuses a bond with itself or one that is not there", () => {
@@ -62,17 +64,83 @@ describe("which bond is in front where two cross, said by the chemist", () => {
   });
 
   it("puts a bond's marks on new ids, dropping one whose bond did not come with it", () => {
-    expect(behindRemapped([11, 12], (id) => (id === 11 ? 111 : undefined))).toEqual({ behind: [111] });
-    expect(behindRemapped([12], () => undefined)).toEqual({});
-    expect(behindRemapped(undefined, () => 1)).toEqual({});
+    const to = (id: number) => (id === 11 ? 111 : undefined);
+    expect(crossingsRemapped({ behind: [11, 12], behindLaid: [11], noGap: [12] }, to)).toEqual({ behind: [111], behindLaid: [111] });
+    expect(crossingsRemapped({ behind: [12] }, () => undefined)).toEqual({});
+    expect(crossingsRemapped({}, () => 1)).toEqual({});
   });
 
   it("exchanges front and behind for bonds turned over together, as a depth turns; one turned alone keeps what it says", () => {
     const said = orderedCrossing(base, 10, 11, "behind");
     const turned = turnedOverCrossings(said, new Set([0, 1, 2, 3, 4]));
-    expect(turned).toEqual(expect.arrayContaining([{ id: 10, behind: [] }, { id: 11, behind: [10] }]));
+    expect(turned).toEqual(expect.arrayContaining([{ id: 10, behind: [], behindLaid: [] }, { id: 11, behind: [10], behindLaid: [] }]));
     // (bond 11's atoms not turned: nothing exchanged)
     expect(turnedOverCrossings(said, new Set([0, 1]))).toEqual([]);
+  });
+
+  describe("the gaps Clean-up lays", () => {
+    const gaps = (back: number, front: number): LaidGaps => ({ among: [10, 11, 12, 14], behind: [{ back, front }] });
+    const none: LaidGaps = { among: [10, 11, 12, 14], behind: [] };
+    const laid = (m: Model, g: LaidGaps): Model => ({ ...m, bonds: [...gapsLaid(m.bonds, g)] });
+
+    it("are laid as Clean-up's own, and each new layout's take the place of the last's", () => {
+      const once = laid(base, gaps(10, 11));
+      expect(of(once, 10)).toMatchObject({ behind: [11], behindLaid: [11] });
+      expect(gapsLaid(once.bonds, gaps(10, 11))).toBe(once.bonds);
+      const other = laid(once, gaps(11, 10));
+      expect([of(other, 10).behind, of(other, 10).behindLaid, of(other, 11).behind]).toEqual([undefined, undefined, [10]]);
+      expect(laid(other, none).bonds.some((b) => b.behind || b.behindLaid)).toBe(false);
+      // (a layout of another structure leaves these)
+      expect(gapsLaid(once.bonds, { among: [13], behind: [] })).toBe(once.bonds);
+    });
+
+    it("give way to the chemist's own word, either order or no gap, and it stays after every new layout", () => {
+      const front = orderedCrossing(laid(base, gaps(10, 11)), 10, 11, "front");
+      expect([of(front, 11).behind, front.bonds.some((b) => b.behindLaid)]).toEqual([[10], false]);
+      expect(gapsLaid(front.bonds, gaps(10, 11))).toBe(front.bonds);
+      expect(gapsLaid(front.bonds, none)).toBe(front.bonds);
+      // (the order Clean-up gave, chosen again: no gap)
+      const off = orderedCrossing(laid(base, gaps(10, 11)), 10, 11, "behind");
+      expect(orderBetween(off, 10, 11)).toBeNull();
+      expect(gapsLaid(off.bonds, gaps(10, 11))).toBe(off.bonds);
+      expect(gapsLaid(off.bonds, gaps(11, 10))).toBe(off.bonds);
+    });
+
+    it("go with the configuration they came from: a centre at the crossing or next to it turned; the chemist's own stays, and a centre far off leaves them", () => {
+      const m = laid(base, gaps(10, 11));
+      expect(gapsLetGo(m, new Set([1])).bonds.some((b) => b.behind || b.behindLaid)).toBe(false);
+      // (atom 4, bonded to atom 1 of bond 10)
+      expect(gapsLetGo(m, new Set([4])).bonds.some((b) => b.behind)).toBe(false);
+      expect(gapsLetGo(m, new Set([5]))).toBe(m);
+      // (bond 11, 2-3, in two rings of six that meet at 3 and at 22, five bonds round: 22 turned lets the gap go; 21, a group's centre on one ring, does not)
+      const ring = [20, 21, 22, 23, 24, 25].map((id, i) => atom(id, 5 + i, -4));
+      const pairs: [number, number][] = [[3, 20], [20, 21], [21, 22], [22, 23], [23, 24], [24, 3], [22, 25], [25, 2]];
+      const ringed: Model = { atoms: [...m.atoms, ...ring], bonds: [...m.bonds, ...pairs.map(([a, b], i) => bond(30 + i, a, b))] };
+      expect(gapsLetGo(ringed, new Set([22])).bonds.some((b) => b.behind || b.behindLaid)).toBe(false);
+      expect(gapsLetGo(ringed, new Set([21, 5]))).toBe(ringed);
+      expect(gapsLetGo(m, new Set())).toBe(m);
+      const own = orderedCrossing(base, 10, 11, "behind");
+      expect(gapsLetGo(own, new Set([1]))).toBe(own);
+    });
+
+    it("where only some atoms are drawn again, a crossing of two bonds that both stay keeps what it has", () => {
+      const m = laid(base, gaps(11, 10));
+      expect(gapsWhereMoved(m, gaps(10, 11), () => false).behind).toEqual([{ back: 11, front: 10 }]);
+      expect(gapsWhereMoved(base, gaps(10, 11), () => false).behind).toEqual([]);
+      expect(gapsWhereMoved(m, gaps(10, 11), (id) => id === 0).behind).toEqual([{ back: 10, front: 11 }]);
+    });
+
+    it("of several layouts are one, and of a layout put down in pieces those within a piece", () => {
+      expect(gapsOfAll([{}, {}])).toEqual({});
+      expect(gapsOfAll([{ gaps: gaps(10, 11) }, {}, { gaps: { among: [13], behind: [] } }])).toEqual({ gaps: { among: [10, 11, 12, 14, 13], behind: [{ back: 10, front: 11 }] } });
+      expect(gapsWithin(base, gaps(10, 11), [new Set([0, 1, 2, 3])])).toEqual({ among: [10, 11, 14], behind: [{ back: 10, front: 11 }] });
+      expect(gapsWithin(base, gaps(10, 11), [new Set([0, 1]), new Set([2, 3])])).toEqual({ among: [10, 11], behind: [] });
+    });
+
+    it("are taken along where the structure is turned over, still Clean-up's", () => {
+      const turned = turnedOverCrossings(laid(base, gaps(10, 11)), new Set([0, 1, 2, 3, 4]));
+      expect(turned).toEqual(expect.arrayContaining([{ id: 10, behind: [], behindLaid: [] }, { id: 11, behind: [10], behindLaid: [10] }]));
+    });
   });
 
   describe("the crossings a bond's menu offers", () => {

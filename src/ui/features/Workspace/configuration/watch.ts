@@ -9,6 +9,7 @@
  * - What the structures the change touched state is kept at once, in the change's own step - a gesture's once it ends - so that no
  *   reader of what is kept takes it from before the change; the notes are said in a moment the page is idle after the change has been
  *   drawn, their descriptors asked of the CIP off the drawing's thread.
+ * - The gap Clean-up laid at a crossing goes in the same step where the change turned or opened a centre there (chem/crossings `gapsLetGo`).
  * - Dropped where the drawing has changed again by the time the descriptors come.
  * - Each note tied to its whole structure as the change left it (utils/tiedSaying): out of sight once an undo takes the change back or
  *   the structure is edited again, back as an undo or a redo brings that drawing back; all let go for a drawing put in anew.
@@ -25,7 +26,8 @@ import { gestureUnderWay } from "../store/gesture";
 import type { Model } from "../store/types";
 import { atomNamesAsked, cipMarksAsked } from "../chem/cipRun";
 import type { CipMarks } from "../chem/cipMarks";
-import { changeWords, changesAgainstKept, partsTouched, readingOf, unitAtoms, type ConfigurationChange } from "./changes";
+import { gapsLetGo } from "../chem/crossings";
+import { changedCentres, changeWords, changesAgainstKept, partsTouched, readingOf, unitAtoms, type ConfigurationChange } from "./changes";
 import { keptFrom, marksOnly, withKept } from "./kept";
 import { notesAfter, tiedToStructures, type NotesSeen } from "../utils/configurationNotes";
 
@@ -143,11 +145,14 @@ export function watchConfiguration(store: EditorStore, doc: DocumentStore<Worksp
     const ids = new Set(parts.now.atoms.map((a) => a.id));
     const model = doc.getState().model;
     const kept = keptFrom(parts.now, readingOf(parts.now));
-    if (withKept(model, ids, kept) === model) return;
+    // (and where the step changed the configuration at a crossing, the gap Clean-up laid there from it goes with it: chem/crossings `gapsLetGo`)
+    const changed = parts.now.bonds.some((b) => b.behindLaid) ? changedCentres(step.before, step.after) : new Set<number>();
+    const now = (m: Model) => gapsLetGo(withKept(m, ids, kept), changed);
+    if (now(model) === model) return;
     keeping = true;
     try {
       // (joined to the step that made the change, a click's as much as a drag's: one undo takes back the change and what it keeps)
-      doc.edit(step.label ?? "keep configuration", (d) => ({ ...d, model: withKept(d.model, ids, kept) }), { joinTop: true, onto: step.state });
+      doc.edit(step.label ?? "keep configuration", (d) => ({ ...d, model: now(d.model) }), { joinTop: true, onto: step.state });
     } finally {
       keeping = false;
     }

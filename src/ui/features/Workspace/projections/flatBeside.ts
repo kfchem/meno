@@ -15,6 +15,7 @@ import { parity } from "../../../../lib/chem/perception/stereo/geometry";
 import { linkAngleHeld, LINK_ANGLE } from "../../../../lib/layout/chairTurns";
 import type { Relayout, WrittenAsLabel } from "../document";
 import { CleanUpSuperseded, drawnAfresh, DRAWN_FLAT, hydrogensReferredTo, partOf, type CleanUpPage } from "../chem/cleanUp";
+import { gapsOfAll, gapsWithin } from "../chem/crossings";
 import { identityOfDrawn } from "../chem/identityOf";
 import { stereoOf } from "../chem/engineLayout";
 import type { Atom, Bond, Model } from "../store/types";
@@ -100,6 +101,8 @@ export function flatBeside(part: Model, rings: readonly (readonly number[])[], l
     bonds: [...bonds.values()],
     added: added.map(({ h, on }) => ({ ...h, x: h.x + ends.get(h.on)!.x - on.x, y: h.y + ends.get(h.on)!.y - on.y })),
     removed,
+    // (never mirrored, so what passes behind in the door's drawing of a piece passes behind here: chem/crossings)
+    ...(laid.gaps ? { gaps: gapsWithin(part, laid.gaps, pieces) } : {}),
   };
 }
 
@@ -357,6 +360,7 @@ export async function drawnFlatOn(store: CleanUpPage, rings: readonly (readonly 
       added: changes.flatMap((c) => c.added ?? []),
       removed: changes.flatMap((c) => c.removed ?? []),
       eta: changes.flatMap((c) => c.eta ?? []),
+      ...gapsOfAll(changes),
     },
     labels,
   );

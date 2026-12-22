@@ -106,6 +106,21 @@ export function configurationChanges(before: Model, after: Model, { byHand = fal
   return changesBetween(readingOf(parts.was), readingOf(parts.now), parts, byHand ? (unit) => turnedByHand(before, after, unit) : undefined);
 }
 
+/**
+ * The atoms whose configuration the edit from `before` to `after` changed, whoever changed it and whether or not the atom sets anything by
+ * itself: each centre, each end of a double bond or an axis; every atom of the structures touched where all of them are turned.
+ */
+export function changedCentres(before: Model, after: Model): Set<number> {
+  const parts = partsTouched(before, after);
+  if (!parts) return new Set();
+  const was = readingOf(parts.was);
+  const changed = compared(was.said, readingOf(parts.now).said, undefined, undefined, "configuration changed");
+  const units = was.said.centres.size + was.said.doubles.size + was.said.axes.size;
+  const turned = changed.filter((d) => d.how === "inverted").length;
+  if (turned >= 2 && turned === units) return new Set(parts.now.atoms.map((a) => a.id));
+  return new Set(changed.flatMap(({ how: _how, ...unit }) => unitAtoms(unit)));
+}
+
 /** What an atom or a bond carries that says how it is shown or what is kept of it, not what it is or where: set aside by `turnedByHand`. */
 const SHOWN_OR_KEPT = ["config", "stereoAt", "stereoShown", "color", "highlight"] as const;
 

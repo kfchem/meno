@@ -14,6 +14,7 @@ import type { Layout2D } from "../../../../lib/layout/engine";
 import { emptyWorkspaceDocument, endpointsHeld, expandAbbreviation, relayout, writtenAsLabels, type LabelDrawnOut, type WorkspaceDocument, type WrittenAsLabel } from "../document";
 import type { EditorState, Model } from "../store/types";
 import type { Relation } from "../../../../lib/chem/relation";
+import { gapsOfAll, gapsWhereMoved } from "./crossings";
 import { drawingOf, readAs, undrawnHydrogens } from "./drawing";
 import { layoutJob, nextFree, overlapsMade, OverlapsRefused, relayoutFrom, segmentsCross, statedOf, stereoOf, withSugarsAsAsked, type LayoutJob } from "./engineLayout";
 import { givenKept } from "./givenKept";
@@ -355,6 +356,8 @@ async function partCleaned(model: Model, piece: Model, chosen: readonly number[]
       // (a bond outside the part keeps its look exactly)
       return !bond || !(stays(bond.a) && stays(bond.b));
     }),
+    // (and two bonds of the rest that cross are drawn as they were)
+    ...(change.gaps ? { gaps: gapsWhereMoved(piece, change.gaps, (id) => !stays(id)) } : {}),
   };
 }
 
@@ -630,6 +633,7 @@ function allOf(changes: readonly Relayout[]): Relayout {
     added: changes.flatMap((c) => c.added ?? []),
     removed: changes.flatMap((c) => c.removed ?? []),
     eta: changes.flatMap((c) => c.eta ?? []),
+    ...gapsOfAll(changes),
   };
 }
 
