@@ -179,6 +179,24 @@ describe("a name looked up from Quick Add", () => {
     expect(said).toEqual([]);
   });
 
+  it("taken back on the page while what was found is still being drawn: the drawing is dropped too", async () => {
+    const ask = quickAddAsk();
+    let drawnNow!: () => void;
+    const goingOn: LookUpUnderWay[] = [];
+    const sent = sendLookUp("aspirin", [SERVICE], async () => [{ by: { id: "names", name: SERVICE }, found: { found: [aspirin], more: 0 } }], ask, () => true, {
+      inField: () => {},
+      draw: () => new Promise<void>((r) => (drawnNow = r)),
+      say: () => {},
+    });
+    quickAddClosed(ask, "elsewhere", (under) => goingOn.push(under));
+    await vi.waitFor(() => expect(drawnNow).toBeTypeOf("function"));
+    expect(ask.cancelled).toBe(false);
+    goingOn[0].stop();
+    expect(ask.cancelled).toBe(true);
+    drawnNow();
+    await sent;
+  });
+
   it("taken back in the field, Quick Add open: nothing comes of it, and the next name sent from the same field does", async () => {
     const { field, goingOn, lookUp } = editor();
     const q = lookUp({ x: 0, y: 0 });

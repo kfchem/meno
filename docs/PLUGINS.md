@@ -1036,7 +1036,9 @@ fills.
   role it fills says to add it there (the maintainer, 2026-10-06).
 - **Starting it.** Once set up, the worker starts the first time it is
   asked for, not when Meno starts. In practice that is as soon as a
-  structure is drawn in 3D or a step asks for it; the drawing's own checks - too many
+  structure is drawn in 3D or a step asks for it, and for a plugin that
+  looks names up as a name is typed, before it is sent, where the person
+  has allowed it before (EDITOR-2D.md, *A name looked up*); the drawing's own checks - too many
   bonds, R and S - are Meno's and start no plugin, nor does a SMILES
   typed, pasted or made by a step, which Meno reads itself. Its first
   import may take a while; up to 90 s is allowed.

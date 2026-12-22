@@ -34,7 +34,7 @@ A name is looked up in online databases, through plugins that do it: add them in
 1. Double-click empty space and type the name - aspirin, say.
 2. Under the field, the last row reads *Look up “aspirin” at*, then the names of the plugins that take it. Nothing leaves the computer while you type: the name goes out only when you choose that row, with a click or with Enter.
 3. The first time, Meno asks whether names may go there, for each plugin in turn: the question names the place and the plugin, and says that each name you choose to look up goes there and nothing else does. *Allow* lets it; *Not now* sends nothing there, and says so. Settings, *Network*, lists what you allowed under *Allowed*; *Withdraw* takes it back.
-4. While the name is looked up, the row says *Looking up…*. Meno waits for every plugin asked.
+4. While the name is looked up, the row says *Looking up…*. Meno waits for every plugin asked. *Stop* beside it, or another text typed, takes the name back. You can also go on working: click elsewhere, and the field closes while the look-up goes on. The bottom right of the page then says which name is looked up, with a *Stop* of its own, and the compound found is put down where you opened the field.
 
 One compound found among all the answers is drawn at once, as a typed SMILES is, and one undo takes it away. Several are listed, none chosen for you: under each database's name where more than one found any, each in that database's own order, by its name, formula and number in the database, with what is not plain about it, such as *1 of 3 stereocentres not defined*. Click one, or choose it with the arrows and press Enter. The databases where nothing has that name are said under the field.
 
@@ -43,7 +43,7 @@ Before anything is drawn, Meno checks the structure it reads against the formula
 - Offline, the row is dimmed and says the plugins need the network.
 - Settings, *Chemistry*, lists the plugins that look names up and which names each takes.
 - With no plugin added that takes the text, text that reads as no structure is answered under the field by what went wrong, and *Look it up as a name…*. Choose it for the plugins online that look names up, each offered as *Add* and its name (*List the plugins online* first, where they are not listed yet). Once one is added, press Enter to look the name up.
-- Nothing is kept: the same name looked up twice goes out twice.
+- What was found is kept until you quit Meno: the same name again is there at once, and is not sent again. Nothing is kept on disk.
 
 ## Bonds and atoms {#bonds}
 

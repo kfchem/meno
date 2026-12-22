@@ -1327,16 +1327,27 @@ and the requests come at a person's pace. The first time, the person is
 asked whether names may go to the service's hosts ("Each name you choose to
 look up goes there. Nothing else does."), for each service in turn,
 remembered as any purpose and withdrawn in Settings, *Network*; a no sends
-nothing there, and says so. While it
-is looked up the row says *Looking up…*; Escape, Quick Add still open,
-lets it go, and an answer that comes after is dropped. Anything else that
+nothing there, and says so. What looks it up is started as the name is
+typed, where only a look-up reads the text and the person has allowed it
+before (`readyToLookUp`): nothing is sent by that, and sending the name
+then waits for the service alone. While it is looked up the row says
+*Looking up…* beside a small turning mark, from two seconds on for how
+long, and *Stop* comes beside it after a moment. *Stop*, or another text
+typed, lets it go with the field as it is; Escape, Quick Add still open,
+lets it go and closes the field. Let go of, it is let go of at its plugin
+too - its worker stopped, and started again for the next name - so that a
+service that does not answer never holds up the name after; an answer that
+comes after is dropped. Anything else that
 closes Quick Add meanwhile - a press elsewhere, a turn of the wheel, a
 choice, another opened - only closes it: the name sent is still looked up,
 and one compound found is put down where Quick Add was opened, at that
 place on the page wherever the view has gone since, the view not moved to
 it, one step to undo, in the workspace it was asked in (its tab closed
 since, it is dropped, nothing said); two sent one after another each come
-to their own place. Arriving after Quick Add has closed, it is selected
+to their own place. While it goes on, the page says so at its bottom right
+from a quarter of a second after - "Looking up “aspirin” at PubChem…", how
+long, and *Stop*, which takes it back: nothing comes of it, nothing is said
+(`LookUpsGoingOn`, `LookUpUnderWay`). Arriving after Quick Add has closed, it is selected
 only where nothing is selected as it comes - what the chemist has chosen
 since stays chosen, and it comes unselected. It never comes inside a
 gesture or an edit under way - atoms dragged, a bond drawn, a box pulled, a
@@ -1360,7 +1371,8 @@ this name"), and each error in its plugin's words, after its name where
 several were asked. A service that gives a compound's structure alone, its
 SMILES or MOL block, gives nothing else of it: its formula, charge, parts
 and stereo are Meno's own reading of the structure (PLUGINS.md, *The
-contract*), and where Meno cannot read it, its row says its title and id
+contract*), worked out where several are offered and their rows say it -
+one alone is drawn at once - and where Meno cannot read it, its row says its title and id
 alone. Before anything is drawn the structure Meno reads from the SMILES -
 or MOL block - given must have the formula and charge given, where the
 service gave them, compared as element counts: unlike, it is
@@ -1376,8 +1388,11 @@ that take the text are all taken away, it is dimmed and says to add them.
 Where no plugin here takes the text as a name and nothing reads it, a
 quiet *Look it up as a name…* under what went wrong offers the plugins
 online that look names up; once one is added, what was typed is looked up
-only on the chemist's Enter. Nothing is kept on
-disk: the same name looked up twice goes out twice. Text is
+only on the chemist's Enter. What was found by a name, or that there is
+none, is kept while Meno runs - by plugin, its version and the name, the
+last 500 (`KeptAnswers`) - so the same name again is there at once, offline
+too, and goes out once; an error is not kept, and is asked again. Nothing
+is kept on disk. Text is
 read as a structure by one reader wherever it is typed (`chem/resolve`):
 here as a whole molecule, in Enumerate's lists and Substituents' groups
 as a group (docs/WORKFLOWS-FOUNDATION.md, *Enumerate*); a label typed on
