@@ -1573,7 +1573,9 @@ made after could put an H that was clear into something (`squareUp` in
     chain turns by 30 degrees at each, the same way, and runs on level on
     both sides in the same phase, the pentagon on the side away from the
     two C=O's beside it (`engine.ts` `prolineLaid`, from the longest
-    stretch of the chain on no ring, as grown). The residue before a proline hangs its side chain on the
+    stretch of the chain on no ring, as grown; from the two bonds of the
+    carbonyl carbon nearest the chain's middle where every residue is a
+    proline). The residue before a proline hangs its side chain on the
     ring's side, and what stands at the end of it - a histidine's ring, a
     serine's OH - drawn on toward the proline comes about half a bond from
     the proline's ring, which no fault counts (a label is on a bond within

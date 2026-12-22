@@ -1429,7 +1429,7 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
     const hanging = (pos: Grown) => amines.filter((r) => Math.abs(angleOf(sub(pos.get(r.n)!, pos.get(r.alpha)!)) + Math.PI / 2) < Math.PI / 6 + LEVEL_WITHIN).length;
     const mostHanging = Math.max(0, ...levelled.map((c) => hanging(c.pos)));
     const amined = levelled.filter((c) => hanging(c.pos) === mostHanging);
-    const first = level ? level.chain.findIndex((a, k) => mol.systemOf[a] < 0 && level.chain[k + 1] === mol.residues.get(a)?.carbonyl) : -1;
+    const first = level ? level.chain.findIndex((a, k) => mol.systemOf[a] < 0 && mol.residues.has(a) && level.chain[k + 1] === mol.residues.get(a)!.carbonyl) : -1;
     const low = (pos: Grown) => first < 0 || pos.get(level!.chain[first + 1])!.y > pos.get(level!.chain[first])!.y;
     // (and of those, the ones that hold up the most acids' C=O that hang off the chain - above its carbon, as an acid's C=O is wherever
     // it can be: glutathione's glutamate's COOH; the chain's own last C(=O) is laid by its zigzag's phase; and of those, the ones that
@@ -2860,7 +2860,11 @@ function setLevel(mol: Molecule, chain: readonly number[], pos: Grown): void {
   for (const [a, p] of pos) pos.set(a, { x: p.x * c - p.y * sn, y: p.x * sn + p.y * c });
 }
 
-/** The longest stretch of a peptide's main chain on no ring, two bonds long or more, by the places along the chain of its first and last atoms. */
+/**
+ * The longest stretch of a peptide's main chain on no ring, two bonds long or more, by the places along the chain of its first and last
+ * atoms; where there is none - every residue a proline - the two bonds of the carbonyl carbon nearest the chain's middle, from one
+ * proline's ring to the next's.
+ */
 function levelStretch(mol: Molecule, chain: readonly number[]): [number, number] | null {
   let best: [number, number] | null = null;
   for (let i = 0, from = 0; i <= chain.length - 1; i++) {
@@ -2869,7 +2873,11 @@ function levelStretch(mol: Molecule, chain: readonly number[]): [number, number]
     if (i - from >= 2 && (!best || i - from > best[1] - best[0])) best = [from, i];
     from = i + 1;
   }
-  return best;
+  if (best) return best;
+  const off = (k: number) => Math.abs(k - (chain.length - 1) / 2);
+  const between = [...chain.keys()].slice(1, -1).filter((k) => mol.systemOf[chain[k]] < 0);
+  const middle = between.sort((p, q) => off(p) - off(q) || p - q)[0];
+  return middle == null ? null : [middle - 1, middle + 1];
 }
 
 /**

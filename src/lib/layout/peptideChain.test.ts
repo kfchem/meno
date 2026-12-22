@@ -230,6 +230,21 @@ describe("a linear peptide with prolines", () => {
     for (const ring of rings) for (const p of ends) ring.forEach((a, i) => expect(toBond(out, p, a, ring[(i + 1) % ring.length]) / L, `atom ${p}`).toBeGreaterThan(0.8));
   });
 
+  it("lays prolines alone, Pro-Pro and a hexamer, along one level line, every ring a regular pentagon", () => {
+    // (each proline's N, its ring's three CH2's, its C-alpha, its C(=O) and =O: seven atoms a residue)
+    for (const n of [2, 6]) {
+      const { input, out } = laid(`${"N1CCC[C@H]1C(=O)".repeat(n)}O`);
+      // (the chain leaves the first ring on its pentagon's bisector: level from its C-alpha on)
+      const chain = Array.from({ length: n }, (_, k) => [7 * k, 7 * k + 4, 7 * k + 5]).flat().slice(1);
+      const wanted = zigzag(chain.length, Array.from({ length: n - 1 }, (_, k) => 3 * k + 2));
+      along(out, chain).forEach((way, i) => expect(way, `Pro${n} bond ${chain[i]}-${chain[i + 1]}`).toBeCloseTo(wanted[i], 6));
+      for (let k = 0; k < n; k++)
+        for (let i = 0; i < 5; i++) expect(angleAt(out, 7 * k + i, 7 * k + ((i + 1) % 5), 7 * k + ((i + 4) % 5)), `Pro${n} ring ${k + 1}`).toBeCloseTo(108, 6);
+      const m = measureLaidOut(input, out);
+      expect([m.overlaps, m.crossings, m.clashes]).toEqual([0, 0, 0]);
+    }
+  });
+
   it("leaves a peptide through a ring of another size to be grown from a ring: azetidine-2-carboxylic acid's four-ring turns the chain", () => {
     // (Ala-Ala-Aze-Ala-Ala: grown from its main chain, the chain ran back over itself, four atoms on others and five bonds crossed)
     const { input, out } = laid("N[C@@H](C)C(=O)N[C@@H](C)C(=O)N1CC[C@H]1C(=O)N[C@@H](C)C(=O)N[C@@H](C)C(=O)O");
