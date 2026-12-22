@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useAppSettings } from "../../../../lib/settings/appSettings";
 import type { Model } from "../store/types";
+import { onlyMoved } from "../utils/byStructure";
 import { marksOf, NO_MARKS, shownMarks, stereoAskedOf, type ChemMarks, type StereoAsked } from "./marks";
 import { cipMarksAsked } from "./cipRun";
 import type { CipMarks } from "./cipMarks";
@@ -31,8 +32,11 @@ export function useChemMarks(model: Model, active: boolean): ChemMarks | null {
   const some = active && model.atoms.length > 0;
   const wanted = some && valenceWarnings;
   const cipWanted = some && stereoAsked;
-  // (too many bonds: one pass over the drawing, on its own thread)
-  const valence = useMemo(() => (wanted ? marksOf(model).valence : NO_MARKS.valence), [model, wanted]);
+  // (too many bonds: one pass over the drawing, on its own thread - not one for each frame of a drag, which changes no bond)
+  const counted = useRef(model);
+  if (!onlyMoved(counted.current, model)) counted.current = model;
+  const bonded = counted.current;
+  const valence = useMemo(() => (wanted ? marksOf(bonded).valence : NO_MARKS.valence), [bonded, wanted]);
 
   useEffect(() => {
     if (!cipWanted) return;
@@ -54,17 +58,30 @@ export function useChemMarks(model: Model, active: boolean): ChemMarks | null {
     };
   }, [model, cipWanted]);
 
+  // (R and S, E and Z as shown: the same object while they are the same, so that what keeps them is told only of a change)
+  const shown = useRef<Pick<ChemMarks, "centres" | "doubleBonds">>(NO_MARKS);
+  const own = cipWanted && cip ? cip : null;
+  const ours = useMemo(() => {
+    const now = own ? shownMarks({ ...NO_MARKS, ...own.marks }, model, own.asked, () => own.model === model) : NO_MARKS;
+    if (!sameEntries(now.centres, shown.current.centres) || !sameEntries(now.doubleBonds, shown.current.doubleBonds)) shown.current = now;
+    return shown.current;
+  }, [own, model]);
+
   return useMemo(() => {
-    const own = cipWanted && cip ? cip : null;
     if (!wanted && !own) return null;
-    const none = { centres: NO_MARKS.centres, doubleBonds: NO_MARKS.doubleBonds };
-    // (each as asked for now, and fresh where asked for since: shownMarks)
-    const ours = own ? shownMarks({ ...NO_MARKS, ...own.marks }, model, own.asked, () => own.model === model) : none;
     return {
       valence,
       centres: ours.centres,
       doubleBonds: ours.doubleBonds,
       ...(own ? { said: own.marks.said } : {}),
     };
-  }, [wanted, valence, cipWanted, cip, model]);
+  }, [wanted, valence, own, ours]);
+}
+
+/** Whether two maps hold the same under the same keys. */
+function sameEntries<K, V>(a: ReadonlyMap<K, V>, b: ReadonlyMap<K, V>): boolean {
+  if (a === b) return true;
+  if (a.size !== b.size) return false;
+  for (const [k, v] of a) if (b.get(k) !== v || !b.has(k)) return false;
+  return true;
 }

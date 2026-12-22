@@ -1,4 +1,10 @@
+import { rigidMotion } from "../../../../lib/chem/layoutStructures";
 import type { Atom, Bond, Model } from "../store/types";
+
+/** What of an atom and of a bond says where a mark put by hand on it stands: a turn takes it round with its structure (utils/selection `marksAtOf`). */
+const MARKS_OF_ATOM: ReadonlySet<string> = new Set(["chargeAt", "stereoAt", "labelSide"]);
+const MARKS_OF_BOND: ReadonlySet<string> = new Set(["stereoAt"]);
+const PLACED_ATOM: ReadonlySet<string> = new Set([...MARKS_OF_ATOM, "x", "y"]);
 
 /**
  * What was made of each structure (by its first atom's id, with the atoms
@@ -23,8 +29,14 @@ export function structureValues<T>(): StructureValues<T> {
  * object it was: a drag over a drawing of a thousand structures works out
  * the one it moves. `kept` holds what was made, and is brought up to date.
  * For what `of` finds in a structure without looking past it.
+ *
+ * `moving`, while a gesture is under way: a structure it only carries -
+ * turned, or shifted, whole, with the marks put by hand on it - keeps what
+ * was made of it before the gesture, and is worked out again, once, when
+ * the gesture ends. For what a structure keeps as it is carried, or keeps
+ * but for the way it lies on the page.
  */
-export function byStructure<T>(model: Model, kept: StructureValues<T>, of: (part: Model) => T): T[] {
+export function byStructure<T>(model: Model, kept: StructureValues<T>, of: (part: Model) => T, moving = false): T[] {
   // (split again only where the bonds or the atoms there are changed: a
   // drag moves atoms, and keeps both - the bonds the same objects, in a
   // list made anew at each change)
@@ -42,6 +54,12 @@ export function byStructure<T>(model: Model, kept: StructureValues<T>, of: (part
     }
     const atoms = part.atoms.map((i) => model.atoms[i]);
     const bonds = part.bonds.map((k) => model.bonds[k]);
+    // (kept with the atoms it was made from: what it is carried from, and - the gesture over - not the atoms there are)
+    if (it && moving && carried(it, atoms, bonds)) {
+      made.set(key, it);
+      out.push(it.value);
+      continue;
+    }
     const value = of({ atoms, bonds });
     made.set(key, { atoms, bonds, value });
     out.push(value);
@@ -102,6 +120,33 @@ function sameBonds(a: readonly Bond[], b: readonly Bond[]): boolean {
 function sameIds(ids: readonly number[], atoms: readonly Atom[]): boolean {
   if (ids.length !== atoms.length) return false;
   for (let i = 0; i < ids.length; i++) if (ids[i] !== atoms[i].id) return false;
+  return true;
+}
+
+/** Whether a structure is the one it was, only carried: its bonds the same, and its atoms where one turn and one shift take them. */
+function carried(was: { atoms: Atom[]; bonds: Bond[] }, atoms: readonly Atom[], bonds: readonly Bond[]): boolean {
+  if (was.bonds.length !== bonds.length) return false;
+  for (let k = 0; k < bonds.length; k++) if (!sameBut(was.bonds[k], bonds[k], MARKS_OF_BOND)) return false;
+  return rigidMotion(was.atoms, atoms, MARKS_OF_ATOM) != null;
+}
+
+/**
+ * Whether one drawing is another with only its atoms' places changed, and
+ * those of the marks put by hand on them: what goes by neither - which
+ * atoms have too many bonds - is the same of both.
+ */
+export function onlyMoved(was: Model, now: Model): boolean {
+  if (was === now) return true;
+  if (was.atoms.length !== now.atoms.length || was.bonds.length !== now.bonds.length) return false;
+  return now.atoms.every((a, i) => sameBut(was.atoms[i], a, PLACED_ATOM)) && (was.bonds === now.bonds || now.bonds.every((b, k) => sameBut(was.bonds[k], b, MARKS_OF_BOND)));
+}
+
+/** Whether two atoms or two bonds say the same, whatever `aside` holds. */
+function sameBut(a: Atom | Bond, b: Atom | Bond, aside: ReadonlySet<string>): boolean {
+  if (a === b) return true;
+  const [p, q] = [a, b] as unknown as Record<string, unknown>[];
+  for (const key in p) if (!aside.has(key) && p[key] !== q[key]) return false;
+  for (const key in q) if (!aside.has(key) && !(key in p)) return false;
   return true;
 }
 
