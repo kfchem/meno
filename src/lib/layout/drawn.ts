@@ -164,7 +164,9 @@ const apart = (t: number, u: number) => Math.abs(ownMath.atan2(ownMath.sin(t - u
  * has no H of its own, as placed. Read as a reader of wedges alone reads
  * them: the drawing's depth, where it has one, is not read - it says no
  * centre without the wedges' own drawing in space, which the page's atoms
- * carry and these do not.
+ * carry and these do not. `onH`: centres that take their mark on the H
+ * however their wedge reads, each with the group its wedge was put on - the
+ * H drawn beside that group, out of the ring, and the group's bond plain.
  */
 export function hydrogensWhereUnread(
   atoms: readonly DrawnAtom[],
@@ -172,6 +174,7 @@ export function hydrogensWhereUnread(
   shown: ReadonlyMap<number, Tetrahedral>,
   placed: Stereo,
   k: number,
+  onH: ReadonlyMap<number, number> = new Map(),
 ): Stereo {
   const wedges = [...placed.wedges];
   const hydrogens = [...placed.hydrogens];
@@ -231,18 +234,8 @@ export function hydrogensWhereUnread(
     const way = (n: number) => ownMath.atan2(atoms[n].y - atoms[c].y, atoms[n].x - atoms[c].x);
     return wedges.some((w) => w.from === c && w.to >= 0 && near.some((n) => n !== w.to && apart(way(n), way(w.to)) > Math.PI - IN_LINE));
   };
-  for (const [c, t] of shown) {
-    // (a centre with no H of its own gets none: drawn, it would have five bonds, which reads as no centre)
-    if (hydrogens.some((q) => q.on === c) || (says(c, t) && !byLuck.has(c) && !inLine(c)) || atoms[c].hs < 1) continue;
-    const at = atoms[c];
-    const dirs = bonds.flatMap(({ a, b }) => (a === c ? [b] : b === c ? [a] : [])).map((n) => ownMath.atan2(atoms[n].y - at.y, atoms[n].x - at.x)).sort((p, q) => p - q);
-    let gap = -1;
-    let mid = 0;
-    dirs.forEach((d, i) => {
-      const next = i + 1 < dirs.length ? dirs[i + 1] : dirs[0] + 2 * Math.PI;
-      if (next - d > gap) [gap, mid] = [next - d, (d + next) / 2];
-    });
-    const h = { on: c, at: clearestIn(c, mid, gap) };
+  /** Whether the centre `c` reads as given, and surely, by a wedge or hashes on its H `h`: then so marked, its other wedges off. */
+  const markedOnH = (c: number, t: Tetrahedral, h: { on: number; at: Point }): boolean => {
     const others = wedges.filter((w) => w.from !== c);
     for (const stereo of ["up", "down"] as const) {
       const ws = [...others, { from: c, to: -1, stereo }];
@@ -251,11 +244,25 @@ export function hydrogensWhereUnread(
       const read = readStereo(f.atoms, f.bonds).tetra.get(c);
       const hIndex = atoms.length + hs.length - 1;
       if (!read || !sameConfiguration(read, t, (n) => (n === hIndex ? -1 : n))) continue;
-      if (new Set(unsureStereo(f.atoms, f.bonds).atoms).has(c)) break;
+      if (new Set(unsureStereo(f.atoms, f.bonds).atoms).has(c)) return false;
       wedges.splice(0, wedges.length, ...ws);
       hydrogens.push(h);
-      break;
+      return true;
     }
+    return false;
+  };
+  for (const [c, t] of shown) {
+    // (a centre with no H of its own gets none: drawn, it would have five bonds, which reads as no centre)
+    const group = onH.get(c);
+    if (hydrogens.some((q) => q.on === c) || (group == null && says(c, t) && !byLuck.has(c) && !inLine(c)) || atoms[c].hs < 1) continue;
+    const at = atoms[c];
+    const way = (n: number) => ownMath.atan2(atoms[n].y - at.y, atoms[n].x - at.x);
+    const dirs = bonds.flatMap(({ a, b }) => (a === c ? [b] : b === c ? [a] : [])).map(way).sort((p, q) => p - q);
+    const gaps = dirs.map((d, i) => ({ from: d, to: i + 1 < dirs.length ? dirs[i + 1] : dirs[0] + 2 * Math.PI }));
+    // (the widest; beside a group left plain, the two gaps at its bond, the wider first)
+    const beside = group == null ? gaps : gaps.filter((g) => [g.from, g.to].some((d) => apart(d, way(group)) < 1e-9));
+    const widest = beside.sort((p, q) => q.to - q.from - (p.to - p.from)).slice(0, group == null ? 1 : 2);
+    for (const { from, to } of widest) if (markedOnH(c, t, { on: c, at: clearestIn(c, (from + to) / 2, to - from) })) break;
   }
   return { wedges, hydrogens };
 }

@@ -126,7 +126,8 @@ for (const [name, smiles, a, g] of [
       expect(out.wedges.filter((w) => inSys.has(w.to))).toEqual([]);
       expect(out.bold).toEqual([]);
       expect(out.toward).toEqual([]);
-      expect(systemAtoms(a).every((i) => out.solid[i])).toBe(true);
+      // (each atom in depth a centre the drawing itself shows, but those that take a mark)
+      expect(systemAtoms(a).filter((i) => !out.solid[i]).sort()).toEqual([...new Set(out.wedges.flatMap((w) => (inSys.has(w.from) ? [w.from] : [])))].sort());
       // (C1's OMe and C3's OH on the chair's own directions: vertical, or parallel to a ring bond of the chair)
       const chair = RINGS(a)["ring A"];
       const ringLines = chair.map((p, k) => Math.round(deg(out, p, chair[(k + 1) % 6]) % 180));
