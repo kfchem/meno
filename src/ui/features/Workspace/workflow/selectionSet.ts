@@ -6,7 +6,7 @@
  * included, with room for its name above it.
  */
 import type { Style3D } from "../../../../lib/chem/style3d";
-import { labelBox, labelSetOf, pxToWorld, type Layout, type LayoutOptions, type TextItem } from "../../../../lib/chem/layout2d";
+import { labelBox, labelSetOf, labelWritten, pxToWorld, type LabelBox, type LabelSet, type Layout, type LayoutOptions, type TextItem } from "../../../../lib/chem/layout2d";
 import type { Model, Molecule3D, Turn3D } from "../store/types";
 import { chipMarks, lookOf, poseOf, seenBounds, sharesOf, solidOf } from "../utils/molecule3d";
 import { framesOf, inside, placesOf, refinedFrame, structuresOf, type Frame, type Page } from "./entries";
@@ -72,7 +72,7 @@ export function labelReach(layout: Pick<Layout, "texts" | "zoom">, atoms: readon
       out.set(id, was.frame);
       continue;
     }
-    const b = labelBox(t, size, set);
+    const b = boxOf(t, size, set, opts);
     const frame = { x0: t.x - b.left, x1: t.x + b.right, y0: t.y - b.bottom, y1: t.y + b.top };
     reached.set(t, { opts, size, frame });
     out.set(id, frame);
@@ -82,6 +82,22 @@ export function labelReach(layout: Pick<Layout, "texts" | "zoom">, atoms: readon
 
 /** How far each label reached, as last worked out, and under what. */
 const reached = new WeakMap<TextItem, { opts: LayoutOptions; size: number; frame: Frame }>();
+
+/**
+ * How far a label reaches from its atom (layout2d `labelBox`), by what it writes: a drawing has few labels unlike one another, and one turned
+ * or dragged has them made anew at every frame, the same but for where they stand.
+ */
+function boxOf(t: TextItem, size: number, set: LabelSet, opts: LayoutOptions): LabelBox {
+  let kept = boxes.get(opts);
+  // (at one size: another zoom begins them again)
+  if (!kept || kept.size !== size) boxes.set(opts, (kept = { size, by: new Map() }));
+  const key = labelWritten(t);
+  let box = kept.by.get(key);
+  if (!box) kept.by.set(key, (box = labelBox(t, size, set)));
+  return box;
+}
+
+const boxes = new WeakMap<LayoutOptions, { size: number; by: Map<string, LabelBox> }>();
 
 export function selectionFrame(
   model: Model,

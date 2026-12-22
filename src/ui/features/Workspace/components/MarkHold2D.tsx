@@ -211,6 +211,8 @@ export function ChargeHolds2D() {
 function chargeExtent(t: TextItem, size: number, set: LabelSet): { x: number; y: number; halfW: number; halfH: number } | null {
   const runs = t.runs ?? [{ text: t.text }];
   const anchor = t.anchorRun ?? 0;
+  // (most labels set none: nothing is placed for them)
+  if (!t.beside && !runs.some((_, k) => isTail(runs, k, anchor))) return null;
   const placed = placeLabel(t, size, set);
   const tail = placed.filter((_, k) => (t.beside ? true : isTail(runs, k, anchor)));
   return tail.length ? markExtent(tail, set) : null;

@@ -35,7 +35,7 @@ import { numbers3d, pageMaps, pageSchemes, sameMap, schemeOfMap, sideMolecules, 
 import { joinedAdded, joinedStructures, joinsSettled, separatedStructures } from "./utils/joinedParts";
 import { etaHeld } from "./chem/eta";
 import { wedgesHeld } from "./chem/drawing";
-import { behindRemapped, crossingsHeld, movingNow, orderedCrossing } from "./chem/crossings";
+import { crossingsHeld, crossingsRemapped, gapsLaid, movingNow, orderedCrossing, withMarks, type LaidGaps } from "./chem/crossings";
 import { labelSidesKept } from "./utils/labelSide";
 import { flatKeptLetGo } from "./utils/flatMemory";
 import { editorLayoutOptions } from "./layoutOptions";
@@ -346,7 +346,7 @@ export function withRecordsSettled(doc: WorkspaceDocument, before?: WorkspaceDoc
   if (before && doc.model === before.model) return doc;
   // (a haptic bond held to its ring, its star at the ring's centre: chem/eta;
   // and each wedge held narrow at the atom it was: chem/drawing)
-  // (and which bond is in front where two cross, said by the chemist, kept whole: chem/crossings)
+  // (and which bond is in front where two cross kept whole: chem/crossings)
   const model = crossingsHeld(wedgesHeld(etaHeld(settledRecords(doc.model, before?.model), before?.model), before?.model), before?.model);
   return model === doc.model ? doc : { ...doc, model };
 }
@@ -528,7 +528,7 @@ export function moveAtom(
 export function placeAtoms(
   doc: WorkspaceDocument,
   moves: readonly { id: number; x: number; y: number; z?: number; reads?: "left" | "right" | null }[],
-  stereo: readonly (Pick<Bond, "id"> & Partial<Pick<Bond, "stereo" | "narrow" | "display" | "behind">> & { close?: boolean })[] = [],
+  stereo: readonly (Pick<Bond, "id"> & Partial<Pick<Bond, "stereo" | "narrow" | "display" | "behind" | "behindLaid">> & { close?: boolean })[] = [],
 ): WorkspaceDocument {
   const to = new Map(moves.map((m) => [m.id, m]));
   let changed = false;
@@ -563,10 +563,7 @@ export function placeAtoms(
       out = p.close ? { ...rest, close: true } : rest;
     }
     // (which bonds it passes behind, where a turn over exchanged them: chem/crossings)
-    if (p.behind !== undefined) {
-      const { behind: _was, ...rest } = out;
-      out = p.behind.length ? { ...rest, behind: [...p.behind] } : rest;
-    }
+    out = withMarks(out, { behind: p.behind, behindLaid: p.behindLaid });
     if (out !== b) changed = true;
     return out;
   });
@@ -750,6 +747,8 @@ export type Relayout = {
    * bonds `bonds` (chem/eta).
    */
   eta?: { metal: number; atoms: number[]; bonds: number[]; x: number; y: number }[];
+  /** Which bond passes behind where two of the bonds laid out cross, from the configuration (chem/crossings `gapsLaid`); none given, those there stay. */
+  gaps?: LaidGaps;
 };
 
 /**
@@ -853,6 +852,14 @@ export function relayout(doc: WorkspaceDocument, change: Relayout): WorkspaceDoc
   if (flatLetGo) {
     atoms.splice(0, atoms.length, ...flatLetGo.atoms);
     bonds.splice(0, bonds.length, ...flatLetGo.bonds);
+  }
+  // (a gap in the bond behind where two of them cross in the new layout, as the configuration has it - but where the chemist has said: chem/crossings)
+  if (change.gaps) {
+    const laid = gapsLaid(bonds, change.gaps);
+    if (laid !== bonds) {
+      changed = true;
+      bonds.splice(0, bonds.length, ...laid);
+    }
   }
   if (!changed) return doc;
   // (a square-planar centre laid out with no arrangement given: marked "which donors are next to each other is not given", while
@@ -1208,8 +1215,8 @@ export function setAtomChemistry(
 }
 
 /**
- * `doc` with bond `bondId` said to be in front of bond `otherId`, or behind it, where the two cross - said again where it holds, taken away
- * (chem/crossings `orderedCrossing`): a look, the bond behind drawn with a gap there.
+ * `doc` with bond `bondId` said to be in front of bond `otherId`, or behind it, where the two cross - said again where it holds, no gap there
+ * (chem/crossings `orderedCrossing`): a look, the bond behind drawn with a gap.
  */
 export function orderCrossing(doc: WorkspaceDocument, bondId: number, otherId: number, how: "front" | "behind"): WorkspaceDocument {
   const model = orderedCrossing(doc.model, bondId, otherId, how);
@@ -1415,9 +1422,7 @@ export function appendModel(
     ];
   }).map((b) => {
     // (the bonds each is said to pass behind, on their new ids: one whose bond did not come with it dropped - chem/crossings)
-    if (!b.behind) return b;
-    const { behind, ...rest } = b;
-    return { ...rest, ...behindRemapped(behind, (id) => bondMap.get(id)) };
+    return crossingsRemapped(b, (id) => bondMap.get(id));
   });
   // (its rings' fills with it, by its atoms' new ids)
   const fills = Object.entries(next.ringFills ?? {}).flatMap(([key, color]) => {

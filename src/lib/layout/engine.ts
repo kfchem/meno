@@ -35,7 +35,7 @@ import { bisectorMisses, hydrogenRunsInto, hydrogensMeet, hydrogenSpot, hydrogen
 import { atomDepth, boxesDepth, isName, namesLaid, segmentMeetsBox } from "./names";
 import { LABEL_CLEARANCE, landingOf } from "./labelsRead";
 import { isMetal, key, METAL_BOND, orderOf, perceive, threeRingTip, type LayoutInput, type Molecule, type RingSystem } from "./perceive";
-import { drawnAcross, extendRingSystem, isMacrocycle, MACROCYCLE, metalHub, misshapen, narrowGap, placeRingSystem, regularize, ringSystemVariants } from "./ringSystem";
+import { drawnAcross, extendRingSystem, isMacrocycle, MACROCYCLE, metalHub, misshapen, narrowGap, placeRingSystem, regularize, ringSystemVariants, roundFromSmall } from "./ringSystem";
 import { bridgeAcross } from "./bridge";
 import { bridgesInside, insideBridges, insideDepth, insideExits, insideUnits, mainRingIndex, onMainRings, setInside, type BridgeInside, type HeldExit } from "./bridgeInside";
 import { drawnByClass, ringStood } from "./ringClasses";
@@ -787,6 +787,9 @@ function drawingFaults(input: LayoutInput, mol: Molecule, out: Layout2D): number
 /** How much better another view of a cage must read than its best textbook view to be taken instead. */
 const CAGE_VIEW_MARGIN = 3;
 
+/** What each heavy atom pointing into a large ring closed round from two small ones adds to its drawing's score where its ways round are chosen between: more than any two of them differ by otherwise. */
+const INSIDE_MARGIN = 20;
+
 /**
  * The ring systems drawn again: without their view from the other side,
  * flat, as a solid where they would be flat, or as one whole solid where
@@ -930,6 +933,7 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
       // from them - placed as its shapes are, a 2,5-bridged
       // tetrahydropyran's chain lay on its ring O)
       if (v === shapesOf(i)) return void local.set(i, alsoFromSmallRings(i)!);
+      roundFromSmall(mol, sys)?.[v].ways.forEach((m, a) => (hints.set(a, m), hintsM.set(a, m)));
       return void local.set(i, hub ? layoutFlat(mol, sys, v).pos : placeRingSystem(mol, sys, v));
     }
     const laid = u ? placeUnit(mol, u, v, u.chelate && layoutFlat(mol, u.chelate).pos) : placeEta(mol, e!, v);
@@ -1173,6 +1177,7 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
     let today = 0;
     let todayScore = Infinity;
     const shapes = shapesOf(i);
+    const rounds = roundFromSmall(mol, sys);
     // (a system of one shape, offered drawn from its small rings as well,
     // keeps the drawing it was laid out as where that is not taken: today
     // it is not chosen among at all)
@@ -1250,7 +1255,8 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
           else if (entry.faults * 1000 + entry.crossings < was.faults * 1000 + was.crossings) Object.assign(was, entry);
           continue;
         }
-        const s = done.score + (views && v && !views[v].tied ? CAGE_VIEW_MARGIN : 0);
+        // (a large ring closed round from two small ones - `roundFromSmall` - with a group pointing in only where every other way has a fault)
+        const s = done.score + (views && v && !views[v].tied ? CAGE_VIEW_MARGIN : 0) + INSIDE_MARGIN * (rounds?.[v].inside ?? 0);
         // (what it misstates first - a double bond turned, never chosen for
         // fewer faults - then the fewest faults, whatever else they cost: a
         // macrocycle's shape that lays an atom on a bond loses to any that
@@ -2602,7 +2608,9 @@ export function layoutFlat(given: Molecule, sys: RingSystem, variant?: number, t
       if (across && flatCost(mol, sys, across.pos, across.depth) < least) return across;
     }
   }
-  return { pos: flat };
+  // (a large ring closed round from two small ones: the two groups that would meet there turned apart)
+  const ways = roundFromSmall(mol, sys)?.[variant ?? 0].ways;
+  return ways?.size ? { pos: flat, hints: ways } : { pos: flat };
 }
 
 /**

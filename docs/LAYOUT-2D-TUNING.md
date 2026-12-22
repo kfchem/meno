@@ -15,6 +15,7 @@ decided. Read both before changing anything.
 | `perceive.ts` | the graph: rings (smallest set of smallest rings), ring systems, pieces, stereo as given |
 | `ringSystem.ts` | each ring system laid out on its own: fused and spiro rings, a ring's shape before its bond lengths, macrocycles fitted to a shape (`macrocycleFit`: heavy groups outside, a macrolide's lactone at the lower left), rings of rings, chains through a hub ring |
 | `macrocycle.ts` | the shapes a macrocycle can take on the lattice |
+| `closedRound.ts` | a macrocycle closed round from a side of it already drawn, where it meets two small rings at an atom |
 | `cage.ts`, `bridge.ts` | a cage drawn as the solid it is (a chair or boat seen from above; the solid itself is the core's, lib/chem/perception/projection/embed.ts); a bridge drawn across a flat ring |
 | `hapto.ts` | a ring bound face-on to a metal (η⁵-Cp, η⁶-arene), in perspective; a metal with its rings as one system; a metal's slots (section 7) |
 | `assemble.ts` | the structure grown out from its root system in one frame: each bond's direction, zigzags, a cis double bond as a step, a phosphate as a cross, an amino acid's backbone |
@@ -527,7 +528,9 @@ and the held-out list takes new ones. What it showed, by kind:
   flat drawing can lay out without a crossing. The whole is drawn as a
   solid seen down an axis, and loses to the flat drawing (61 against 32):
   its four O's, tert-butyl, methyl and seven centre H's crowd any view of
-  so compact a solid. Lean-away does not apply: it opens narrow gaps
+  so compact a solid. The two bonds its lactone crosses are drawn broken
+  behind it, as the configuration has them (docs/LAYOUT-2D.md, *Two bonds
+  that cross outside a cage*). Lean-away does not apply: it opens narrow gaps
   between groups, and here the rings themselves cannot lie flat. The
   usual drawing lays its lactone and first cyclopentane flat, draws the
   ether O27 as a one-atom bridge from C7 to C26, and the rest in

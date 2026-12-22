@@ -1,5 +1,5 @@
 import { useFrame, useThree } from "@react-three/fiber";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { useRunningMotion } from "./useRunningMotion";
 import * as THREE from "three";
 import { colourHex } from "../../../theme/colors";
@@ -104,7 +104,7 @@ const colour = new THREE.Color();
  * instanced mesh, tinted each its own colour, over the page's shapes - none
  * until the atlas is drawn, a frame or two after the first is asked for.
  */
-export default function PageIcons({ items, order = PAGE_GL_ORDER + 1 }: { items: readonly PageIcon[]; order?: number }) {
+export default memo(function PageIcons({ items, order = PAGE_GL_ORDER + 1 }: { items: readonly PageIcon[]; order?: number }) {
   const invalidate = useThree((s) => s.invalidate);
   const [ready, setReady] = useState<Atlas | null>(null);
   useEffect(() => {
@@ -200,4 +200,4 @@ export default function PageIcons({ items, order = PAGE_GL_ORDER + 1 }: { items:
     tick.ask(again);
   });
   return ready ? <mesh ref={mesh} material={material} renderOrder={order} frustumCulled={false} visible={false} /> : null;
-}
+});
