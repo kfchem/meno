@@ -2419,6 +2419,19 @@ cleaned up between fixed neighbours is drawn as *Auto*.
   (`"hydrogens": "auto" | "fewer" | "none"`); the same pick on the screen
   and by name gives the same drawing, atom for atom.
 
+### Two bonds that cross outside a cage
+
+A cage is drawn with depth, and its crossings are broken by it (*Bridged systems*, above). A ring system that is no cage and still cannot lie flat without a crossing is drawn flat, no atom with a depth: ginkgolide B, three of whose rings share one bond, has its central lactone across two bonds of a ring. Which of the two bonds is in front is no choice of the drawing's: the configuration fixes it. So Clean-up breaks the one behind, with the band a cage's crossing has (above) - and moves nothing for it.
+
+- **Which is behind** (`lib/chem/perception/projection/crossed.ts` `crossedBehind`), of each crossing whose four atoms do not all carry a depth:
+  - *By the solid.* The rings of eight atoms or fewer that hold an atom of either bond and are one body, then the rings that share an atom with these, a round at a time, up to twenty atoms (the most a ring system seen as one solid has), are found as a solid from their bonds and their configuration (the core's `embed.ts`). It is seen the way it is drawn: the straight map from space to the page that brings the atoms of the rings beside the crossing nearest to where they lie (least squares), looked along. Where the bond nearer the viewer passes the other by half a bond or more (`LEAST_APART`), the other is behind.
+  - *By the wedges*, where no solid says: the broad end of a wedge at one of the four atoms is in front of the page, of a hashed wedge behind it, every other atom in it.
+- **Where neither says, no gap**: a front is never guessed. The solid says nothing where a junction of the rings beside the crossing has no configuration given, where a centre of it came out the other way round, where the two bonds belong to two ring systems a plain bond joins (which turn about it), where a group's first atom stands on a ring's own tetrahedral atom with two ring bonds (up or along as the ring puckers), or where a metal is in it. Where the solid and the wedges say different things, neither is taken.
+- **One answer on every path**: it is worked out where a layout becomes a drawing (`chem/engineLayout.ts` `relayoutFrom`, `Relayout.gaps`), so a structure typed as a name or a SMILES, Clean-up, Clean-up of a part, a conversation and a drawing made from 3D have the same gaps. A part cleaned up leaves the crossings of the rest as they were; a structure turned over to lie as another does has front and back exchanged.
+- **The chemist's own word wins** (docs/EDITOR-2D.md, *A bond in front of another*).
+
+Of the 183 structures of the layout's corpus, three have a crossing that no depth says: ginkgolide B (two, both broken now), halichondrin B (one, broken now) and an organometallic whose crossings run by its metal (four, whole as before).
+
 ## 7. Metals
 
 A metal's complex is drawn as chemists draw one: the metal in the middle,

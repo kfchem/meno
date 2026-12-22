@@ -116,8 +116,8 @@ export type Bond = BondChem & {
   /** Its id in the drawing, where the drawing gives one: what another bond's `behind` names it by. */
   id?: number;
   /**
-   * The bonds (by `id`) it passes behind where they cross, said by the chemist: it is drawn broken there where the four atoms of the two do not
-   * all carry a depth (`brokenBehind`). A look.
+   * The bonds (by `id`) it passes behind where they cross, said by the chemist or laid by Clean-up: it is drawn broken there where the four
+   * atoms of the two do not all carry a depth (`brokenBehind`). A look.
    */
   behind?: number[];
   /**
@@ -4655,8 +4655,8 @@ function inkHolds(ink: { lines: readonly LineSeg[]; polys: readonly Poly[] }, at
 /**
  * Whether `bond` passes behind `o` where they cross, at `t` along the one and `u` along the other - in one place, three sources in turn:
  * where all four atoms have a depth (`depths`: `bond`'s two ends, then `o`'s - each atom's own `z`, or a group's out of a ring in
- * perspective, `depthsOf`), the depth says it (a ring drawn in perspective, a cage as Clean-up draws it); else the chemist's mark,
- * where `bond` names `o` among those it is behind (`Bond.behind`); else neither is behind - a crossing drawn by hand is drawn whole until
+ * perspective, `depthsOf`), the depth says it (a ring drawn in perspective, a cage as Clean-up draws it); else the mark, the chemist's or
+ * Clean-up's, where `bond` names `o` among those it is behind (`Bond.behind`); else neither is behind - a crossing drawn by hand is drawn whole until
  * it is said.
  */
 export function passesBehind(bond: Bond, o: Bond, depths: readonly (number | undefined)[], t: number, u: number): boolean {
@@ -4740,7 +4740,7 @@ function brokenBehind(
     // (the angle between the two bonds: all but along each other, nothing is cut)
     if (Math.abs(vcross(fd, dir)) < sinLeast) continue;
     const span = acrossSpan(drawn.get(o)!, q, fd, u * frontLength, halfWidthOf) ?? { lo: -halfWidth, hi: halfWidth };
-    // (a gap said by the chemist on its way open or closed: as wide as it has come, about its middle)
+    // (a gap said, not a depth's, on its way open or closed: as wide as it has come, about its middle)
     const deep = a.z != null && c.z != null && e.z != null && f.z != null;
     const share = deep || o.id == null ? 1 : Math.min(1, Math.max(0, bond.behindShare?.[o.id] ?? 1));
     if (share <= 0) continue;

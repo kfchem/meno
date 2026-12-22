@@ -57,7 +57,7 @@ Point at an atom, and it lights up: what comes next is done to it.
 - Point at a bond and press 1, 2 or 3 to make it single, double or triple. Press 1 again on a single bond for a wedge, again for a hashed wedge, and again for a plain bond; the next wedge then has its narrow end at the other atom. Press 2 again on a double bond to move its second line. A key changes only the bond under the pointer.
 - Double-click a bond to make it double; triple-click it to make it triple. Double-click a double bond to move its second line.
 - Click a bond to choose it, and click it again to turn it: a double or triple bond becomes single; a single bond goes round wedge, hashed wedge, and plain with its other end narrow. Each click after that turns it again.
-- Where two bonds of a structure cross, right-click one of them near the crossing, click *Crossing* and choose *In front* or *Behind*. The bond behind is drawn with a gap where it passes the other. *No gap* takes the gap away.
+- Where two bonds of a structure cross, right-click one of them near the crossing, click *Crossing* and choose *In front* or *Behind*. The bond behind is drawn with a gap where it passes the other. *No gap* takes the gap away. *Clean up this structure*, and a structure typed as a name or a SMILES, has the gap by itself where the configuration says which bond is behind, as in ginkgolide B; where it does not, both bonds are drawn whole. What you choose here stays when you clean the structure up again.
 
 ## Chains and rings {#chains}
 

@@ -2418,8 +2418,10 @@ Both go together, because both touch every layer.
     - "Drawn as a cross of plain bonds: no configuration is read. Read as
     Fischer projection, if it is one." - and nothing is read until the
     chemist asks (`lib/figure/structure.ts`).
-- **A bond in front of another.** Where two bonds of one structure drawn
-  by hand cross, the chemist says which is in front: a right-click on
+- **A bond in front of another.** Where two bonds of one structure cross
+  and no depth says which is in front, Clean-up says it where the
+  configuration does (docs/LAYOUT-2D.md, *Two bonds that cross outside a
+  cage*), and the chemist says it anywhere: a right-click on
   either bond, near the crossing, offers one row, *Crossing*, which eases
   open to *In front*, *Behind* and *No gap*, said of the bond clicked. The bond behind is drawn with a gap where it passes
   the other (IUPAC 2006 ST-3.1: the front-to-back order of crossing bonds
@@ -2429,6 +2431,13 @@ Both go together, because both touch every layer.
   one in front, *In front*; with no mark, *No gap* (`chem/crossings.ts` `crossingMenu`). *No gap*
   takes the mark away, and the other of the two turns it round. Each is one step, undone and done again ("Bond in front",
   "Bond behind").
+  - What the chemist chose wins over Clean-up, whichever of the three it is, and stays after the next one. `Bond.behind` is the one list the
+    drawing reads; `Bond.behindLaid` names those of it that Clean-up laid, which the next Clean-up lays anew, and `Bond.noGap` the crossings
+    the chemist chose *No gap* for, where Clean-up lays none (`chem/crossings.ts` `gapsLaid`).
+  - A gap Clean-up laid goes with the configuration it came from: a step that turns or opens a centre at the crossing, beside it, or where the
+    small rings beside it meet takes the gap away in the same step (`gapsLetGo`, from `configuration/watch.ts`); the next Clean-up lays it as
+    the configuration then has it. The chemist's own stays. Only a gap that was there before the step goes so: a structure put down with its gaps
+    (typed, pasted, placed by a conversation, a copy) keeps them.
   - It is kept on the bond behind, by the other bond's id
     (`Bond.behind`), never both ways round, and nothing silent ever says
     it again where nobody said it. While a move goes on it is kept: the

@@ -533,12 +533,16 @@ export function readDrawn(data: unknown, pointPx = POINT): Drawn | null {
     else out.magnified = magnificationWithin(x.magnified);
     return out;
   };
-  // (the bonds each is said to pass behind where they cross: ids of the record's own bonds only, each once - chem/crossings, which then keeps it one way)
-  const withBehindRead = <T extends { id?: unknown; behind?: unknown }>(x: T): T => {
+  // (the bonds each passes behind where they cross, those of them Clean-up laid, and those it crosses with no gap: ids of the record's own bonds
+  //  only, each once - chem/crossings, which then keeps it one way)
+  const withCrossingsRead = <T extends { id?: unknown; behind?: unknown; behindLaid?: unknown; noGap?: unknown }>(x: T): T => {
     const out = { ...x };
-    const said = Array.isArray(x.behind) ? [...new Set(x.behind.filter((id): id is number => Number.isInteger(id) && bondIds.has(id as number) && id !== x.id))] : [];
-    if (said.length) out.behind = said;
-    else delete out.behind;
+    for (const key of ["behind", "behindLaid", "noGap"] as const) {
+      const list = x[key];
+      const said = Array.isArray(list) ? [...new Set(list.filter((id): id is number => Number.isInteger(id) && bondIds.has(id as number) && id !== x.id))] : [];
+      if (said.length) out[key] = said;
+      else delete out[key];
+    }
     return out;
   };
   // (the configuration each kept, read where it is whole and of atoms here - configuration/kept; else none, read again on the next change)
@@ -561,7 +565,7 @@ export function readDrawn(data: unknown, pointPx = POINT): Drawn | null {
   return {
     // (a flat drawing kept for *Draw flat* to give back, where each part of it is whole: utils/flatMemory)
     atoms: atoms.map((a) => flatKeptRead(withNumber(withSide(withCentreKept(withMagnified(withStack(withRead(withColours(withMarks({ r: 0.9, ...a }, ["chargeAt", "stereoAt"])))))))), "atom") as Atom),
-    bonds: crossingsHeld({ atoms: [], bonds: bonds.map((b) => flatKeptRead(withBondKept(withBehindRead(withRead(withColours(withMarks(b, ["stereoAt"]))))), "bond")) as Bond[] }).bonds,
+    bonds: crossingsHeld({ atoms: [], bonds: bonds.map((b) => flatKeptRead(withBondKept(withCrossingsRead(withRead(withColours(withMarks(b, ["stereoAt"]))))), "bond")) as Bond[] }).bonds,
     ...(relations.length ? { relations } : {}),
     ...(Object.keys(ringFills).length ? { ringFills } : {}),
     ...(arrows.length ? { arrows } : {}),
