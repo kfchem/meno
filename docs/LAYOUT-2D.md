@@ -1633,7 +1633,9 @@ made after could put an H that was clear into something (`squareUp` in
     than a pentagon on two atoms of the chain is left as grown. Through an
     alpha carbon of four bonds to heavy atoms (alpha-aminoisobutyric acid's)
     the chain runs straight on and its line steps up or down by a bond's
-    rise; the chain is level by the longest part of it that is one zigzag
+    rise, on to the N end's NH2 too where that residue is the first, though
+    the NH2 is as light a branch as a methyl; the chain is level by the
+    longest part of it that is one zigzag
     (`engine.ts` `setLevel`).
     A long side chain of a peptide - a lipidated lysine's, a farnesylated
     cysteine's - is laid level beside its main chain (`longSideChain.ts`).

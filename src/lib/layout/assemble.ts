@@ -825,7 +825,10 @@ function assign(
         [m2, p - Math.PI / 3],
       ];
     }
-    return byWeight.map((c, i) => [c, slots[i]]);
+    // (a peptide's main chain straight on through its alpha carbon, however light it is that way: on to the N end's NH2)
+    const next = onward(a, parent);
+    const inTurn = next != null && children.includes(next) ? [next, ...byWeight.filter((c) => c !== next)] : byWeight;
+    return inTurn.map((c, i) => [c, slots[i]]);
   }
   if (deg > 4) {
     const slots = splitWidestGap(taken, k);
