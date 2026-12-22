@@ -233,9 +233,11 @@ describe("what a press in 3D is on", () => {
     },
   };
   const pair: Omit<Molecule3D, "id"> = { atoms: [{ el: "C", x: -0.75, y: 0, z: 0 }, { el: "C", x: 0.75, y: 0, z: 0 }], bonds: [{ a1: 0, a2: 1, order: 1 }], at: { x: 2.6, y: 0.4, z: 12 } };
+  // (and a sodium ion far behind, beside the band where the band's easy reach is)
+  const beside: Omit<Molecule3D, "id"> = { atoms: [{ el: "Na", x: 0, y: 0, z: 0 }], bonds: [], at: { x: -2.28, y: -2.35, z: -12 } };
 
-  it.each([0, 2])("is what the light under the pointer is on, at every place of a grid over two molecules, one before the other (button %i)", async (button) => {
-    const { st, press, lit } = await chainChosen([], [entry, pair]);
+  it.each([0, 2])("is what the light under the pointer is on, at every place of a grid over three molecules, one before the other (button %i)", async (button) => {
+    const { st, press, lit } = await chainChosen([], [entry, pair, beside]);
     const taken = new Set<string>();
     let other = 0;
     for (let x = -180; x <= 180; x += 8)
@@ -247,8 +249,8 @@ describe("what a press in 3D is on", () => {
         if (on) taken.add(on.atom != null ? `${on.id} atom ${on.atom}` : on.bond != null ? `${on.id} bond ${on.bond}` : `${on.id}`);
       }
     expect(other).toBe(0);
-    const [e, p] = st().molecules3d.map((m) => m.id);
-    // (the residues of the band, the ion beside it - not the one behind it -, and the pair before them, atoms and bond)
-    expect([...taken].filter((t) => t.includes(" ")).sort()).toEqual([`${e} atom 0`, `${e} atom 1`, `${e} atom 2`, `${e} atom 3`, `${e} atom 9`, `${p} atom 0`, `${p} atom 1`, `${p} bond 0`].sort());
+    const [e, p, q] = st().molecules3d.map((m) => m.id);
+    // (the residues of the band, the ion beside it - not the one behind it -, the pair before them, atoms and bond, and the ion where only the band's easy reach is)
+    expect([...taken].filter((t) => t.includes(" ")).sort()).toEqual([`${e} atom 0`, `${e} atom 1`, `${e} atom 2`, `${e} atom 3`, `${e} atom 9`, `${p} atom 0`, `${p} atom 1`, `${p} bond 0`, `${q} atom 0`].sort());
   });
 });

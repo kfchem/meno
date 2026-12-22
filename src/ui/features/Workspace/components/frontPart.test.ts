@@ -192,6 +192,9 @@ describe("what is in front under the pointer, in any molecule", () => {
     expect(pressed({ ...m, look: "secondary" }, p)?.atom).toBe(at.ca(1));
     expect(pressed({ ...m, look: "secondary" }, p)?.residue).toBeNull();
     expect(pressed({ ...m, at: { x: 500, y: 0 } }, p)).toBeNull();
+    // (moved up the page by 2 Å: its band is off the place, farther than its easy reach)
+    expect(pressed(m, p)?.residue).toBe(1);
+    expect(pressed({ ...m, at: { x: 0, y: 2 * A } }, p)).toBeNull();
     expect(pressed(m, p)).toEqual({ atom: at.ca(1), bond: null, residue: 1 });
   });
 });
