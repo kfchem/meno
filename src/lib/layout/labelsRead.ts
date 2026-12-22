@@ -207,29 +207,37 @@ function landed(
       return e == null ? [] : [{ ends: e, points: p.points.map((q) => ({ x: q.x / L, y: q.y / L })), reach: 0 }];
     }),
   ];
-  const boxOf = (ps: readonly Point[]) => ({
-    x0: Math.min(...ps.map((p) => p.x)),
-    x1: Math.max(...ps.map((p) => p.x)),
-    y0: Math.min(...ps.map((p) => p.y)),
-    y1: Math.max(...ps.map((p) => p.y)),
-  });
+  const boxOf = (ps: readonly Point[]) => {
+    const box = { x0: Infinity, x1: -Infinity, y0: Infinity, y1: -Infinity };
+    for (const { x, y } of ps) {
+      box.x0 = Math.min(box.x0, x);
+      box.x1 = Math.max(box.x1, x);
+      box.y0 = Math.min(box.y0, y);
+      box.y1 = Math.max(box.y1, y);
+    }
+    return box;
+  };
   const apart = (p: ReturnType<typeof boxOf>, q: ReturnType<typeof boxOf>, by: number) => p.x0 - q.x1 > by || q.x0 - p.x1 > by || p.y0 - q.y1 > by || q.y0 - p.y1 > by;
   const boxes = new Map([...glyphs].map(([a, hs]) => [a, hs.map(boxOf)]));
+  // (each shape's box and each whole label's, worked out once: most lie far apart, and are passed over by them)
+  const shapeBoxes = shapes.map((s) => boxOf(s.points));
+  const whole = new Map([...glyphs].map(([a, hs]) => [a, boxOf(hs.flat())]));
   for (const [a, hulls] of glyphs) {
     if (of && !of.has(a)) continue;
     const own = boxes.get(a)!;
-    for (const s of shapes) {
+    const all = whole.get(a)!;
+    for (let k = 0; k < shapes.length; k++) {
+      const [s, sb] = [shapes[k], shapeBoxes[k]];
       const [p, q] = s.ends;
-      if (p === a || q === a) continue;
+      const by = s.reach + within;
+      if (p === a || q === a || apart(all, sb, by)) continue;
       const key = `${id(a)}/${[id(p), id(q)].sort().join("-")}`;
       if (out.has(key)) continue;
-      const sb = boxOf(s.points);
-      const by = s.reach + within;
       if (hulls.some((h, i) => !apart(own[i], sb, by) && shapesApart(h, s.points) < by)) out.add(key);
     }
     for (const [b, others] of glyphs) {
       if (of) break;
-      if (b <= a) continue;
+      if (b <= a || apart(all, whole.get(b)!, LANDS_WITHIN)) continue;
       const theirs = boxes.get(b)!;
       if (hulls.some((h, i) => others.some((o, j) => !apart(own[i], theirs[j], LANDS_WITHIN) && shapesApart(h, o) < LANDS_WITHIN))) out.add([id(a), id(b)].sort().join("~"));
     }
