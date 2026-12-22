@@ -15,7 +15,7 @@ decided. Read both before changing anything.
 | `perceive.ts` | the graph: rings (smallest set of smallest rings), ring systems, pieces, stereo as given |
 | `ringSystem.ts` | each ring system laid out on its own: fused and spiro rings, a ring's shape before its bond lengths, macrocycles fitted to a shape (`macrocycleFit`: heavy groups outside, a macrolide's lactone at the lower left), rings of rings, chains through a hub ring |
 | `macrocycle.ts` | the shapes a macrocycle can take on the lattice |
-| `closedRound.ts` | a macrocycle's outline closed exactly, bent at as few atoms as will do it: round from a side of it already drawn, where it meets two small rings at an atom (`closedRound`); again from an outline whose small rings came out bent (`closedAgain`); whole, from its corners held alone (`closedWhole`); as a chain between two atoms of a block of rings (`closedBetween`) |
+| `closedRound.ts` | a macrocycle's outline closed exactly, bent at as few atoms as will do it: round from a side of it already drawn, where it meets two small rings at an atom (`closedRound`); and where it gives to the small rings on it, again from an outline (`closedAgain`), whole, from its corners held alone (`closedWhole`), or as a chain between two atoms of a block of rings (`closedBetween`) |
 | `cage.ts`, `bridge.ts` | a cage drawn as the solid it is (a chair or boat seen from above; the solid itself is the core's, lib/chem/perception/projection/embed.ts); a bridge drawn across a flat ring |
 | `hapto.ts` | a ring bound face-on to a metal (η⁵-Cp, η⁶-arene), in perspective; a metal with its rings as one system; a metal's slots (section 7) |
 | `assemble.ts` | the structure grown out from its root system in one frame: each bond's direction, zigzags, a cis double bond as a step, a phosphate as a cross, an amino acid's backbone |
@@ -327,15 +327,21 @@ measured against the checkout it started from as "Measuring a change" in
   to eight*), and the molecule stands with C4 above C9, its tert-butyl up.
   For a centre with no such answer, the canvas marks it (EDITOR-2D.md, *Stereochemistry drawn by luck*);
   checking every centre of the bench's 700 takes about 5 ms.
-- **A small ring is regular only where the macrocycle has its angle.** The
-  way a corner turns, held, still left a tetrahydrofuran 12 degrees out:
-  the lattice has 120 degrees there and the ring wants 108. The angle is
-  given now, and the macrocycle closed again round it. What decides how:
+- **A macrocycle bends for a small ring only where the drawing has a
+  fault.** The way a corner turns, held, still leaves a tetrahydrofuran 12
+  degrees out: the lattice has 120 degrees there and the ring wants 108.
+  Given its angle wherever it was more than five out, halichondrin B's was
+  regular, with fourteen angles of its macrocycle off the lattice where
+  six were and a pyran askew; judged by eye, the drawing on the lattice is
+  the better one. So the limit is the one a ring is counted out of shape
+  at, `RING_ANGLE_LOST` (`metrics.ts`), 30 degrees. Nothing measured lies
+  near it: over the benchmark, 166 made-up macrocycles of 12 to 26 atoms
+  with one to three small rings and 44 relatives of halichondrin B, a five
+  or six on a macrocycle is 21 degrees out at the most (chlorophyll a's
+  fifth ring; 19 where a macrocycle could give), or 58 and more.
+  Within a drawing that gives:
   - `RING_BENT` (`ringSystem.ts`), 5 degrees: how far out a small ring's
-    angle may be for a way to be kept as it is. At 1, tacrolimus, whose
-    pyran is 3 degrees out and which has no fault, is redrawn and reads
-    worse (12.8 on the measure, from 10.2); higher than 12, and no
-    tetrahydrofuran is made regular.
+    angle may be for a way to be kept as it is.
   - `ON_LATTICE` (`closedRound.ts`), 0.1 degree: how near 120 an atom
     counts as not bent. At the 1.5 a ring closed round is given, the
     closure is spread as a degree or two over the whole ring.
@@ -350,22 +356,17 @@ measured against the checkout it started from as "Measuring a change" in
   - `TRIED`, `STEPS_TRIED`, `SETTLED` (`closedRound.ts`): a ring being tried
     with an atom fewer bent starts from the one before it and stops at a
     thousandth of a degree, as it is closed by then; only the best is
-    taken on to `SETTLED`. Taking each all the way cost halichondrin B a
-    quarter more time, for the same drawing. Look at cytochalasin D after
-    changing `SETTLED`: on which side its phenyl lies hangs on the last
-    digits (as drawn at 1e-7 and 1e-10 of a degree, the other side at
-    1e-8, 1e-9 and 1e-11), in every atom order alike.
-- **An outline must be judged whole.** Closed for its own angles alone,
-  halichondrin B's run went round its cage and shut it in, every angle
-  good. The atoms gone round are weighed with it. And what the run carries
-  turns with it: closed for the fewest bent atoms (eleven), its tail of
-  seven rings stood 9 degrees askew; held level it takes fourteen, and the
-  drawing reads better by five on the measure. Held level at any price is
-  as wrong: in relatives of halichondrin B with an atom fewer in the run,
-  or one or two more, the drawing taken for it had two atoms of the cage
-  on each other. So a level row is worth so much and no more: `ASKEW`
-  (`ringSystem.ts`), 10, between the 6 it costs halichondrin B and the 15
-  and up it cost those.
+    taken on to `SETTLED`. Look at cytochalasin D after changing `SETTLED`,
+    its macrocycle closed round by the same steps: on which side its phenyl
+    lies hangs on the last digits (as drawn at 1e-7 and 1e-10 of a degree,
+    the other side at 1e-8, 1e-9 and 1e-11), in every atom order alike.
+- **A run must be judged whole.** Closed for its own angles alone, the run
+  of halichondrin B's kind went round its cage and shut it in, every angle
+  good: the atoms gone round are weighed with it. And what the run carries
+  turns with it, so the row of rings on it is held level - worth so much
+  and no more (`ASKEW`, `ringSystem.ts`, 10): held level at any price, in
+  relatives with an atom fewer in the run, or one or two more, the drawing
+  taken for it had two atoms of the cage on each other.
 - **Speed.** One measure takes 0.1 to 0.3 ms; the calls multiply by frames,
   shapes and passes. The sheet takes about 8 s; ciclosporin, at about 1 s,
   is the slowest.
