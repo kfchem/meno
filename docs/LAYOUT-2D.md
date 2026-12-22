@@ -305,10 +305,17 @@ they hang from.
     angle a small ring sets (`ringClasses.ts` `anglesOwn`) - at the middle
     atom of three it runs through, the ring's own, 108 degrees in a
     tetrahydrofuran; at an atom between two small rings fused on
-    neighbouring sides, what the two leave, 132 outside a five and a six.
+    neighbouring sides, what the two leave, 132 outside a five and a six;
+    at an atom that two small rings share and nothing else - a
+    spiroketal's, the macrocycle running through both - half of what the
+    two leave, 60 degrees beside two pyrans, the gap between the two on
+    the far side as wide. On the lattice the macrocycle has 120 there, and
+    one of the two pyrans is bent in: aplysiatoxin's, goniodomin A's, both
+    pairs of spongistatin 1's.
     A way that has each within five degrees is kept; any other is closed
     again with every corner turned as it was and those angles given
-    (`closedRound.ts` `closedAgain`): every bond of one length, and as few
+    (`closedRound.ts` `closedAgain`), or left out where it does not close
+    so: every bond of one length, and as few
     of the other atoms as close it bent off 120 degrees, each within 108
     to 135 where it can be. An atom between a corner held pointing out and
     an atom that bears a ring or a group keeps at least 120 degrees, and

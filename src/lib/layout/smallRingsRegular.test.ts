@@ -127,6 +127,68 @@ describe("small rings on a large one that gives to them, each regular and outsid
   }, measured(6000));
 });
 
+describe("a large ring through two small ones that share one atom", () => {
+  // (geometry: the two take 180 - 360 / k degrees each of the 360 round the atom, both outside the large ring; what is left is shared
+  //  between the large ring's own angle there and the gap between the two on its far side - 60 degrees each beside two sixes)
+  const pairs: [string, On[], number][] = [
+    ["two sixes run through", [{ at: 1, kind: "through", k: 6 }, { at: 3, kind: "through", k: 6 }], 60],
+    ["a five and a six run through", [{ at: 1, kind: "through", k: 5 }, { at: 3, kind: "through", k: 6 }], 66],
+    ["two fives run through", [{ at: 1, kind: "through", k: 5 }, { at: 3, kind: "through", k: 5 }], 72],
+    ["a six fused on a side and a six run through", [{ at: 1, kind: "fused", k: 6 }, { at: 2, kind: "through", k: 6 }], 60],
+  ];
+  it.each(pairs)("%s: the angle the two leave the large ring", (_name, on, angle) => {
+    const { rings } = perceive(fromSmiles(ringWith(16, on)));
+    const big = rings.reduce((p, q) => (q.length > p.length ? q : p));
+    const shared = big.filter((a) => rings.filter((r) => r.includes(a)).length === 3);
+    expect(shared.length).toBe(1);
+    expect(anglesOwn(big, rings)![big.indexOf(shared[0])]).toBeCloseTo(angle, 9);
+  });
+
+  const sizes = [12, 13, 14, 15, 16, 18, 22, 30];
+  const onEach = pairs.flatMap(([name, on, angle]) => sizes.map((n): [string, number, On[], number] => [name, n, on, angle]));
+  it.each(onEach)("%s on %i, giving: both regular and outside it, the room left at the atom shared alike", (_name, n, on, angle) => {
+    const it = drawn(giving(ringWith(n, on)));
+    expect(it.faults).toEqual(NONE);
+    regularOutside(it, 2);
+    const { atoms, pts } = it.big;
+    const i = atoms.findIndex((a) => it.small.every((r) => r.atoms.includes(a)));
+    expect(Math.abs(anglesOf(pts)[i] - angle)).toBeLessThan(1);
+  }, measured(3000));
+
+  // (on the lattice one of two sixes is bent in at the atom beside the one they share; a five there is 12 to 20 degrees out, and stays)
+  it.each(sizes)("two sixes on %i are drawn so with nothing asked", (n) => {
+    const it = drawn(fromSmiles(ringWith(n, pairs[0][1])));
+    expect(it.faults).toEqual(NONE);
+    regularOutside(it, 2);
+  }, measured(3000));
+  it("a five and a six on eighteen stay as the lattice has them", () => {
+    const it = drawn(fromSmiles(ringWith(18, pairs[1][1])));
+    expect(it.faults).toEqual(NONE);
+    expect(mostOff(it)).toBeCloseTo(18, 0);
+  }, measured(3000));
+
+  // (natural products: PubChem's structures)
+  it.each([
+    ["aplysiatoxin", "C[C@@H]1CC([C@@]23C[C@@H]([C@@H]([C@H](O2)[C@@H](C)CC[C@@H](C4=C(C=CC(=C4)O)Br)OC)C)OC(=O)C[C@@H](OC(=O)C[C@@]1(O3)O)[C@@H](C)O)(C)C"],
+    ["goniodomin A", "CC1CCOC(C1C)(C2/C=C\\CC(C(C(=C)C3CCC(O3)C4C=CCC(O4)C5CCC(=C)C6(O5)CC(C(=C)C(O6)C7C(CC(=C)C(O7)C(=O)O2)O)C)O)O)O"],
+    ["spongistatin 1, two such atoms in its ring of thirty-two", "C[C@H]1[C@H]2CCC/C=C\\[C@H]3C[C@@H](C[C@]4(O3)C[C@H](C[C@H](O4)CC(=O)[C@H]([C@H]([C@@H](C(=C)C[C@H]5C[C@](C[C@]6(O5)C[C@H](C[C@@H](O6)CC(=O)O[C@@H]7[C@H]([C@H]([C@@H]([C@](O2)(C[C@@H]1O)O)O)O[C@@H]([C@H]7O)CC(=C)C[C@@H](/C=C/C(=C)Cl)O)C)OC(=O)C)(C)O)C)OC(=O)C)C)OC)O"],
+  ])("%s: no ring bent in, every centre and double bond as given", (_name, smiles) => {
+    const input = fromSmiles(smiles);
+    const it = drawn(input);
+    expect(it.faults).toEqual(NONE);
+    expect(notAsGiven(input, it.d)).toEqual([]);
+  }, measured(20000));
+
+  it("the same drawing in other orders of the atoms", () => {
+    const g = fromSmiles(ringWith(18, pairs[0][1]));
+    const seen = asSeen(g, layout2D(g));
+    for (const seed of SHUFFLE_SEEDS.slice(0, 4)) {
+      const other = shuffled(g, seed);
+      expect(asSeen(other, layout2D(other))).toBe(seen);
+    }
+  }, measured(6000));
+});
+
 describe("when a large ring gives", () => {
   // The rings the lattice draws with a fault, each closed whole from its corners held: odd ones, and one of twenty-two whose double
   // bonds leave its corners no other way

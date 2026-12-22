@@ -10,7 +10,8 @@
  * and closes round on the far side of the side it has.
  *
  * No ring closes on the 60-degree lattice with one angle of 60 to 90 degrees. So the ring is a walk on the lattice whose end comes
- * near its start, each atom's turn as its groups and double bonds want it (`OutlineCosts`, as any outline's), and the walk is then
+ * near its start, each atom's turn as its groups and double bonds want it (`OutlineCosts`, as any outline's) - two of the lattice's
+ * sixties at a corner two small rings share, whose angle is 60 to 72 degrees (`sixties`) - and the walk is then
  * closed exactly by bending it - at as few of its atoms as will do it with every angle within 108 to 135 degrees where it can be.
  */
 import { HINGE_LEAST, HINGE_MOST, type OutlineCosts } from "./outline";
@@ -90,6 +91,9 @@ type Walk = { a: number; b: number; way: number; out: boolean; cost: number; bef
 /** Costs as good apart from rounding: the same however the small rings stand. */
 const asCost = (c: number) => Math.round(c * 1e6);
 
+/** How many of the lattice's sixties an atom turns at a corner that points out. */
+const sixties = ({ best }: Bend) => (best < 90 ? 2 : 1);
+
 /** A walk to be made round to the origin: from where, over how many atoms, and what each turn costs. */
 type Setting = {
   /** The atom it sets off from, by its place in the ring; where it stands, and the way of the bond it is come to by, in degrees; and how many atoms turn, that one the first. */
@@ -101,6 +105,8 @@ type Setting = {
   round: readonly [number, number];
   /** How many atoms the whole ring has. */
   size: number;
+  /** How each atom bends, by its place in the ring: a corner whose best angle is nearer 60 degrees than 120 turns two of the lattice's sixties. */
+  bends: readonly Bend[];
   costs: OutlineCosts;
   never: number;
   /** What an atom costs at a place. */
@@ -116,13 +122,16 @@ type Setting = {
  * The walks on the lattice from a place round to near the origin, a turn at each atom: each its atoms' turns (true a corner pointing
  * out), the cheapest first.
  */
-function walks({ from, ahead, first, count, round, size, costs, never, at, ends, kept, keptInAll }: Setting): { out: boolean[]; cost: number }[] {
+function walks({ from, ahead, first, count, round, size, bends, costs, never, at, ends, kept, keptInAll }: Setting): { out: boolean[]; cost: number }[] {
   const areaW = AREA / ((size * size) / (4 * Math.PI));
   const [cos, sin] = [ownMath.cos(ahead * DEG), ownMath.sin(ahead * DEG)];
   const standsAt = (a: number, b: number): Point => {
     const p = placeOf(a, b);
     return { x: from.x + p.x * cos - p.y * sin, y: from.y + p.x * sin + p.y * cos };
   };
+  // (how many sixties the atoms still to come can turn at most)
+  const left = new Array<number>(count + 1).fill(0);
+  for (let i = count - 1; i >= 0; i--) left[i] = left[i + 1] + sixties(bends[first + i]);
   // (atom `first` a bond on from the start)
   let row: Walk[] = [{ a: 0, b: 0, way: 0, out: true, cost: 0, before: null }];
   for (let i = 0; i < count; i++) {
@@ -131,14 +140,14 @@ function walks({ from, ahead, first, count, round, size, costs, never, at, ends,
     for (const w of row) {
       const here = standsAt(w.a, w.b);
       for (const out of [true, false]) {
-        const way = w.way + (out ? 1 : -1);
-        if (way + toGo < round[0] || way - toGo > round[1]) continue;
+        const way = w.way + (out ? sixties(bends[first + i]) : -1);
+        if (way + left[i + 1] < round[0] || way - toGo > round[1]) continue;
         const [da, db] = WAYS[mod6(way)];
         const [a, b] = [w.a + da, w.b + db];
         const p = standsAt(a, b);
-        const left = ownMath.hypot(p.x, p.y);
-        if (left > toGo + GAP) continue;
-        let onto = toGo > 0 && left < 1e-6;
+        const gap = ownMath.hypot(p.x, p.y);
+        if (gap > toGo + GAP) continue;
+        let onto = toGo > 0 && gap < 1e-6;
         for (let v: Walk | null = w; v && !onto; v = v.before) onto = v.a === a && v.b === b;
         if (onto) continue;
         const k = first + i;
@@ -391,7 +400,7 @@ export function closedRound(round: Round, count: number): Point[][] {
   const along = (pts: readonly Point[]) => [...atMeet, { x: 1, y: 0 }].some((p) => dist(pts[size - 1], p) < BESIDE) || atNext.some((p) => dist(pts[2], p) < BESIDE);
 
   const found: { pts: Point[]; cost: number }[] = [];
-  for (const { out, cost: turning } of roundFrom(size, costs, never)) {
+  for (const { out, cost: turning } of roundFrom(bends.map((b, i) => (i ? b : FREE)), costs, never)) {
     const bent = bentClosed(out, { bends, side: 1, meets: true, straight: STRAIGHT, near: nearIn, barred: along });
     if (bent) found.push({ pts: bent.pts, cost: turning + bent.cost });
   }
@@ -399,9 +408,11 @@ export function closedRound(round: Round, count: number): Point[][] {
   return found.slice(0, count).map(({ pts }) => placed(pts));
 }
 
-/** The walks of a whole ring from its first side round, atom 0 a corner pointing out: its other turns come to 240 degrees, 300 or 360, and the rest is bent. */
-function roundFrom(size: number, costs: OutlineCosts, never: number): { out: boolean[]; cost: number }[] {
-  return walks({ first: 1, from: { x: 1, y: 0 }, ahead: 0, count: size - 1, round: [4, 6], size, costs, never, ends: true, kept: KEPT, keptInAll: KEPT_IN_ALL })
+/** The walks of a whole ring from its first side round, atom 0 a corner pointing out: its turns come to 300 degrees, 360 or 420, and the rest is bent. */
+function roundFrom(bends: readonly Bend[], costs: OutlineCosts, never: number): { out: boolean[]; cost: number }[] {
+  const size = bends.length;
+  const others = 6 - sixties(bends[0]);
+  return walks({ first: 1, from: { x: 1, y: 0 }, ahead: 0, count: size - 1, round: [others - 1, others + 1], size, bends, costs, never, ends: true, kept: KEPT, keptInAll: KEPT_IN_ALL })
     .slice(0, CLOSED)
     .map(({ out, cost }) => ({ out: [true, ...out], cost }));
 }
@@ -412,7 +423,7 @@ function roundFrom(size: number, costs: OutlineCosts, never: number): { out: boo
  * the origin and atom 1 along x; empty where no walk closes.
  */
 export function closedWhole(bends: readonly Bend[], costs: OutlineCosts, never: number, count: number): Point[][] {
-  const found = roundFrom(bends.length, costs, never).flatMap(({ out, cost }) => {
+  const found = roundFrom(bends, costs, never).flatMap(({ out, cost }) => {
     const bent = closedAgain(out, bends);
     return bent ? [{ pts: bent.pts, cost: cost + bent.cost }] : [];
   });
@@ -521,6 +532,7 @@ export function closedBetween({ from, to, leaves, arrives, side, size, costs, ne
           count,
           round: [whole - 1.5, whole + 1.5],
           size,
+          bends: [FREE, ...bends],
           costs,
           never,
           at: crowd,
