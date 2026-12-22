@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { addMolecule3d, createWorkspaceDocument } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";
+import { partOf } from "./completeness";
 import { chosenPath } from "./molecule3d";
 import { completedFrom, menuOn3d, wholeOn3d } from "./menuOn3d";
 import { menuScope, partsScope } from "./menuScope";
@@ -180,6 +181,19 @@ describe("what a molecule's menu completes: its bond orders, its hydrogens", () 
     const { completes } = entry({ ...twoLigands, at: { x: 0, y: 0 } });
     expect(completes({ atom: 1 }).part).toBeNull();
     expect(completes({ atom: 6 }).part).toBeNull();
+  });
+
+  it("on a metal of a ligand's residue that no bond joins to it: that ligand, said by an atom of it - on the entry's own menu too", () => {
+    const ion = twoLigands.biopolymer;
+    const { st, id, completes } = entry({ ...twoLigands, biopolymer: { ...ion, residueOf: [0, 1, 2, 2, 3, 3, 3] }, at: { x: 0, y: 0 } });
+    expect(completes({ atom: 6 })).toEqual({ atom: 4, part: [4, 5] });
+    expect(partOf(st().molecules3d[0], 4)).toEqual([4, 5]);
+    st().selectAlone("molecule3d", id);
+    expect(completes({ atom: 6 })).toEqual({ atom: 4, part: [4, 5] });
+    // (a lone ion's, the entry selected whole: nothing, as before)
+    const lone = entry({ ...twoLigands, at: { x: 0, y: 0 } });
+    lone.st().selectAlone("molecule3d", lone.id);
+    expect(lone.completes({ atom: 6 }).part).toBeNull();
   });
 
   it("with several atoms selected: the ligand that holds them all, and nothing where they are not of one", () => {

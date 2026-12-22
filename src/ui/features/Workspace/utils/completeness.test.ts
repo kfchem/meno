@@ -74,6 +74,70 @@ describe("what a molecule's file leaves out", () => {
     expect(ligandOf(acetic(), [0])).toBeNull();
   });
 
+  describe("a metal's ligand", () => {
+    // Two residues' alpha carbons (0, 1); a ligand of N and C with an iron in its residue (2, 3; 4); another of N and C (5, 6); a zinc
+    // of a residue of its own (7). Each case says which bonds the metals have.
+    const entry = (metals: [number, number][], residueOf = [0, 1, 2, 2, 2, 3, 3, 4]) => ({
+      atoms: ["C", "C", "N", "C", "Fe", "N", "C", "Zn"].map((el, i) => ({ el, x: 3.8 * i, y: 0, z: 0 })),
+      bonds: ([[2, 3], [5, 6], ...metals] as [number, number][]).map(([a1, a2]) => ({ a1, a2, order: 1 })),
+      biopolymer: {
+        names: ["CA", "CA", "N1", "C1", "FE", "N1", "C1", "ZN"],
+        residueOf,
+        residues: [
+          { name: "ALA", chain: "A", seq: 1, iCode: "", standard: true },
+          { name: "ALA", chain: "A", seq: 2, iCode: "", standard: true },
+          { name: "HEM", chain: "A", seq: 101, iCode: "", standard: false },
+          { name: "LIG", chain: "A", seq: 102, iCode: "", standard: false },
+          { name: "ZN", chain: "A", seq: 103, iCode: "", standard: false },
+        ],
+        structure: [null, null, null, null, null],
+      },
+    });
+
+    it("is its residue's, as the ligand's other atoms give it - bonded to it, to a chain and to another ligand too, or to nothing", () => {
+      const bonded = entry([[2, 4], [1, 4]]);
+      expect(ligandOf(bonded, [4])).toEqual([2, 3, 4]);
+      expect(ligandOf(bonded, [2])).toEqual([2, 3, 4]);
+      // (no bond to it in the entry: the ligand is without it, from either)
+      const apart = entry([]);
+      expect(ligandOf(apart, [4])).toEqual([2, 3]);
+      expect(ligandOf(apart, [2])).toEqual([2, 3]);
+      // (a heme's iron with another small ligand on it: one group, as before)
+      const carries = entry([[2, 4], [4, 5]]);
+      expect(ligandOf(carries, [4])).toEqual([2, 3, 4, 5, 6]);
+      expect(ligandOf(carries, [2])).toEqual([2, 3, 4, 5, 6]);
+    });
+
+    it("is the one it is bonded to, where its residue has none", () => {
+      const held = entry([[5, 7], [1, 7]]);
+      expect(ligandOf(held, [7])).toEqual([5, 6, 7]);
+      expect(ligandOf(held, [5])).toEqual([5, 6, 7]);
+      // (by two of its atoms: one ligand still)
+      expect(ligandOf(entry([[5, 7], [6, 7]]), [7])).toEqual([5, 6, 7]);
+    });
+
+    it("is none for a free ion, one a chain alone holds, and one between two ligands", () => {
+      expect(ligandOf(entry([]), [7])).toBeNull();
+      expect(ligandOf(entry([[1, 7]]), [7])).toBeNull();
+      const between = entry([[2, 7], [5, 7]]);
+      expect(ligandOf(between, [7])).toBeNull();
+      // (what the ligand's own atom gives is as before)
+      expect(ligandOf(between, [2])).toEqual([2, 3, 5, 6, 7]);
+      // (its residue in two pieces, neither bonded to it: it cannot say which)
+      expect(ligandOf(entry([], [0, 1, 2, 2, 2, 2, 2, 4]), [4])).toBeNull();
+    });
+
+    it("among several atoms: their ligand where it is the metal's too, else none", () => {
+      const m = entry([[5, 7]]);
+      expect(ligandOf(m, [4, 2, 3])).toEqual([2, 3]);
+      expect(ligandOf(m, [6, 7])).toEqual([5, 6, 7]);
+      expect(ligandOf(m, [4, 5])).toBeNull();
+      expect(ligandOf(m, [2, 7])).toBeNull();
+      expect(ligandOf(m, [4, 1])).toBeNull();
+      expect(ligandOf(entry([]), [2, 7])).toBeNull();
+    });
+  });
+
   it("says its bond orders are unknown until found or given, and a biopolymer's where its chains are drawn as atoms", () => {
     expect(ordersUnknown(acetic(), false)).toBe(true);
     expect(ordersUnknown(acetic({ bondOrders: "perceived" }), false)).toBe(false);

@@ -46,8 +46,9 @@ export function completedFrom(
 ): { atom: number | null; part: number[] | null } {
   // (a bond's first atom, on a bond)
   const atom = menu.atom ?? (menu.bond != null ? (m.bonds[menu.bond]?.a1 ?? null) : null);
-  if (!menu.parts3d) return { atom, part: partOf(m, atom) };
   const of = chosen?.id === m.id ? chosen : null;
-  const atoms = of ? [...of.atoms, ...of.bonds.flatMap((b) => (m.bonds[b] ? [m.bonds[b].a1, m.bonds[b].a2] : []))] : [];
-  return { atom, part: ligandOf(m, atoms) };
+  const selected = of ? [...of.atoms, ...of.bonds.flatMap((b) => (m.bonds[b] ? [m.bonds[b].a1, m.bonds[b].a2] : []))] : [];
+  const part = menu.parts3d ? ligandOf(m, selected) : m.biopolymer && atom != null ? ligandOf(m, [atom]) : partOf(m, atom);
+  // (a metal of the ligand's residue that no bond joins to it: an atom of the ligand says which it is, for what is done to it - `partOf`)
+  return { atom: part && atom != null && !part.includes(atom) ? part[0] : atom, part };
 }

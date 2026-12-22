@@ -2839,7 +2839,10 @@ formula). Pure logic in `utils/completeness.ts`, the requests in
   *Ligand's bond orders from SMILES…*, *Estimate ligand's bond orders
   from distances* and *Add hydrogens to ligand…*, each where it applies.
   With several atoms selected they are there where one ligand holds them
-  all. The entry's own menu has the same rows where it can say which
+  all. A metal is its residue's ligand's - a heme's iron, bonded to it in
+  the entry or not - or else the one ligand's it is bonded to; a free
+  ion, and one that a chain alone or several ligands hold, has none of
+  these rows (`utils/completeness.ts`, `ligandOf`). The entry's own menu has the same rows where it can say which
   ligand: the only one the entry has, or, with the entry selected whole,
   the one under the pointer. Each row names the ligand, as an entry's
   chains are not completed (below); a molecule that is no PDB entry has
