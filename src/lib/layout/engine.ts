@@ -147,10 +147,35 @@ export function layout2DFirst(input: LayoutInput): Layout2D | null {
     return finished(input, given, laid, to);
   }
   laid = laidOutKeepingToday(own);
-  const ruled = drawnByForms.get(laid);
-  if (ruled && ruleFaults(own, laid, ruled).length) return null;
+  if (formsFault(own, laid)) return null;
+  laid = givenWay(own, laid, laidOutKeepingToday);
   kept(key, laid);
   return finished(input, given, laid, to);
+}
+
+/** Whether a drawing with ring systems drawn by their forms has a fault for it (`ruleFaults`). */
+function formsFault(own: LayoutInput, laid: Layout2D): boolean {
+  const ruled = drawnByForms.get(laid);
+  return !!ruled && ruleFaults(own, laid, ruled).length > 0;
+}
+
+/**
+ * A molecule's finished drawing - and where it has a fault a macrocycle may have made round its small rings (`ringFaults`), the molecule
+ * laid out again (`again`) with the macrocycle giving to them (`LayoutInput.largeRingGives`): that kept only where it takes such a
+ * fault away and is no worse on anything a reader cannot miss, each count apart. A drawing with no such fault is kept as it is, its
+ * macrocycle on the lattice and the small rings fitted to it - a tetrahydrofuran run through at a corner of it 12 degrees out of shape.
+ */
+function givenWay(own: LayoutInput, drawn: Layout2D, again: (input: LayoutInput) => Layout2D): Layout2D {
+  const mol = perceive(own);
+  if (own.largeRingGives || !largeRingHolds(mol)) return drawn;
+  const faults = ringFaults(own, mol, drawn);
+  if (!faults.some((c) => c > 0)) return drawn;
+  const giving = again({ ...own, largeRingGives: true });
+  const then = ringFaults(own, mol, giving);
+  const taken = then.every((c, k) => c <= faults[k]) && then.some((c, k) => c < faults[k]);
+  if (!taken || formsFault(own, giving)) return drawn;
+  const [g, d] = [readerCounts(own, giving), readerCounts(own, drawn)];
+  return g.every((c, k) => c <= d[k]) ? giving : drawn;
 }
 
 /** A molecule laid out with no ring system drawn by its forms (`laidOutWithoutForms`), in its own order: whether the rules took part. */
@@ -187,7 +212,8 @@ function withoutForms(own: LayoutInput, rulesOn: boolean): WithoutForms {
  */
 export function layout2DAfterForms(input: LayoutInput, fresh: WithoutForms, today: Layout2D | null): Layout2D {
   const { to, own, key } = ownOrder(input);
-  const laid = fresh.engaged ? keptOrToday(own, fresh.laid, today ?? withoutForms(own, false).laid) : fresh.laid;
+  const chosen = (of: LayoutInput, { laid, engaged }: WithoutForms, before: Layout2D | null) => (engaged ? keptOrToday(of, laid, before ?? withoutForms(of, false).laid) : laid);
+  const laid = givenWay(own, chosen(own, fresh, today), (giving) => chosen(giving, withoutForms(giving, true), null));
   kept(key, laid);
   return finished(input, JSON.stringify(input), laid, to);
 }
@@ -226,7 +252,7 @@ const turningApart = { on: true };
 
 /**
  * Whether a one-atom bridge across a ring of five or six, in a system drawn flat with a ring more, is drawn inside the ring it spans
- * (bridgeInside.ts) - off while a molecule is laid out again without, to compare (`bridgesInsideOrNot`) - and whether one was.
+ * (bridgeInside.ts) - off while a molecule is laid out again without, to compare (`layoutInOrder`) - and whether one was.
  */
 const inside = { on: true, engaged: false };
 
@@ -523,26 +549,6 @@ function readerCounts(input: LayoutInput, out: Layout2D): number[] {
 }
 
 /**
- * `input` laid out (`bridgesInsideOrNot`), and where that drawing has a fault a macrocycle's small rings may have made (`ringFaults`) laid
- * out again with the macrocycle giving to them (`LayoutInput.largeRingGives`): that kept only where it takes such a fault away and is no
- * worse on anything a reader cannot miss, each count apart. A drawing with no such fault is kept as it is, its macrocycle on the
- * lattice and the small rings fitted to it - a tetrahydrofuran run through at a corner of the lattice 12 degrees off its own angle.
- */
-function layoutInOrder(input: LayoutInput): Layout2D {
-  const drawn = bridgesInsideOrNot(input);
-  const mol = perceive(input);
-  if (input.largeRingGives || !largeRingHolds(mol)) return drawn;
-  const faults = ringFaults(input, mol, drawn);
-  if (!faults.some((c) => c > 0)) return drawn;
-  const again = bridgesInsideOrNot({ ...input, largeRingGives: true });
-  const then = ringFaults(input, mol, again);
-  const taken = then.every((c, k) => c <= faults[k]) && then.some((c, k) => c < faults[k]);
-  if (!taken) return drawn;
-  const [a, d] = [readerCounts(input, again), readerCounts(input, drawn)];
-  return a.every((c, k) => c <= d[k]) ? again : drawn;
-}
-
-/**
  * The faults of a drawing that a macrocycle fitted to the lattice can make round the small rings on it, each counted apart: a centre not
  * shown as given, a double bond turned, atoms on each other, a ring of five or six that has lost its shape (metrics `RING_ANGLE_LOST`),
  * and bonds crossing - not two that are both of small rings: a cage's own bonds cross each other whatever the macrocycle does.
@@ -568,7 +574,7 @@ function ringFaults(input: LayoutInput, mol: Molecule, out: Layout2D): number[] 
  * such bridge where it was before: the drawing with the bridges inside kept only where it is no worse on anything a reader cannot
  * miss (`readerCounts`), each count apart - never a drawing that gains a fault for the bridge's sake.
  */
-function bridgesInsideOrNot(input: LayoutInput): Layout2D {
+function layoutInOrder(input: LayoutInput): Layout2D {
   if (!inside.on) return laidInOrder(input);
   const was = { ...inside };
   inside.engaged = false;
@@ -585,7 +591,7 @@ function bridgesInsideOrNot(input: LayoutInput): Layout2D {
   }
 }
 
-/** `input` laid out in its own order, each kind of drawing tried (`bridgesInsideOrNot`). */
+/** `input` laid out in its own order, each kind of drawing tried (`layoutInOrder`). */
 function laidInOrder(input: LayoutInput): Layout2D {
   // The sugars as chairs where they are drawn so (sugarChairs), and else, or where a chair keeps a label on a label or on a bond
   // (chairTurns), or that drawing has a fault the flat drawing of the same structure has not, or does not read back as the compound:
@@ -625,7 +631,7 @@ function glycosideOnChairs(input: LayoutInput, flat: { out: Layout2D; mol: Molec
   );
 }
 
-/** `bridgesInsideOrNot`'s drawing with the sugars as chairs where they are drawn so, or flat (`sugarsFlat`): whether any unit is a chair. */
+/** `layoutInOrder`'s drawing with the sugars as chairs where they are drawn so, or flat (`sugarsFlat`): whether any unit is a chair. */
 function layoutKinds(input: LayoutInput, sugarsFlat: boolean): { out: Layout2D; mol: Molecule; chairs: boolean } {
   // Drawn, then read back as Meno reads a drawing (drawn.ts): a ring system
   // drawn as a solid whose stereocentres do not read as given - a bond out

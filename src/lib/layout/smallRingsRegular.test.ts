@@ -14,7 +14,7 @@ import { asSeen, shuffled, SHUFFLE_SEEDS } from "./testdata/shuffled";
 
 // A large ring lies on the lattice, and a small one on it is fitted to that, up to 19 degrees out of shape in the rings here: a drawing
 // with no fault stays so. One that has a fault - a small ring that has lost its shape, an atom on another, a centre or a double bond
-// not as given - is drawn again with the large ring giving to the small ones (`LayoutInput.largeRingGives`, engine.ts `layoutInOrder`):
+// not as given - is drawn again with the large ring giving to the small ones (`LayoutInput.largeRingGives`, engine.ts `givenWay`):
 // it takes the small ring's own angle where the two share an atom with nothing else to say it, and closes exactly, every bond 1, bent
 // at as few of its other atoms as will do it (ringClasses.ts `anglesOwn`; ringSystem.ts `smallRegular`, `placeHeldRun`, `closedHolding`;
 // closedRound.ts; docs/LAYOUT-2D.md, *Macrocycles*). The known answers are geometry's: a regular ring of k atoms has 180 - 360 / k
@@ -155,6 +155,25 @@ describe("when a large ring gives", () => {
     expect(mostOff(it)).toBeCloseTo(off, 0);
     expect(mostOff(drawn(giving(smiles)))).toBeLessThan(1);
   }, measured(3000));
+
+  // (natural products: PubChem's structures)
+  it.each([
+    ["cepharanthine, an atom on another", "CN1CCC2=CC3=C(C4=C2[C@@H]1CC5=CC=C(C=C5)OC6=C(C=CC(=C6)C[C@@H]7C8=CC(=C(C=C8CCN7C)OC)O4)OC)OCO3"],
+    ["chivosazol A, two double bonds turned", "C[C@H]1/C=C\\C=C\\C=C\\[C@@H](C[C@H]([C@H](C2=NC(=CO2)/C=C/C=C\\[C@@H]([C@@H](/C=C(/C=C\\C=C\\C=C/C(=O)O[C@@H]1[C@@H](C)[C@H](C[C@@H](C)O)O)\\C)C)O[C@@H]3[C@@H]([C@H]([C@@H]([C@H](O3)C)O)OC)OC)C)OC)O"],
+  ])("where the drawing has a fault without: %s", (_name, smiles) => {
+    const input = fromSmiles(smiles);
+    const it = drawn(input);
+    expect(it.faults).toEqual(NONE);
+    expect(notAsGiven(input, it.d)).toEqual([]);
+  }, measured(9000));
+
+  // (one kind of drawing tried on the way to it has a centre misread and an atom on another, and put right it was taken for the finished
+  // one, its five regular and its groups worse set)
+  it("not where the finished drawing has none, whatever was tried on the way: eprinomectin's five 12 degrees out", () => {
+    const it = drawn(fromSmiles("C[C@H]1/C=C\\C=C/2\\CO[C@H]3[C@@]2([C@@H](C=C([C@H]3O)C)C(=O)O[C@H]4C[C@@H](C/C=C(\\[C@H]1O[C@H]5C[C@@H]([C@@H]([C@@H](O5)C)O[C@H]6C[C@H]([C@@H]([C@@H](O6)C)NC(=O)C)OC)OC)/C)O[C@]7(C4)C=C[C@@H]([C@H](O7)C(C)C)C)O"));
+    expect(it.faults).toEqual(NONE);
+    expect(mostOff(it)).toBeCloseTo(12, 1);
+  }, measured(9000));
 
   // (relatives of halichondrin B, its run longer or shorter between the tetrahydrofuran it goes through, its cage and its ester)
   const smilesOf = (name: string) => [...benchmark.molecules, ...heldout.molecules].find((m) => m.name === name)!.smiles!;

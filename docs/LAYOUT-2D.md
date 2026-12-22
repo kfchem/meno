@@ -296,7 +296,7 @@ they hang from.
   ring's (a cage's own bonds cross whatever the macrocycle does) - it is
   laid out once more with the macrocycle giving to its small rings
   (`LayoutInput.largeRingGives`), and that drawing is kept only where it
-  takes such a fault away and is no worse on any other (`layoutInOrder`).
+  takes such a fault away and is no worse on any other (`givenWay`).
   Two pyrans two atoms apart on a ring of fifteen are one of them bent in
   by 58 degrees on the lattice, and both regular so; a relative of
   halichondrin B whose run is two atoms longer has an atom of its cage on

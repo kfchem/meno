@@ -335,10 +335,14 @@ measured against the checkout it started from as "Measuring a change" in
   six were and a pyran askew; judged by eye, the drawing on the lattice is
   the better one. So the limit is the one a ring is counted out of shape
   at, `RING_ANGLE_LOST` (`metrics.ts`), 30 degrees. Nothing measured lies
-  near it: over the benchmark, 166 made-up macrocycles of 12 to 26 atoms
-  with one to three small rings and 44 relatives of halichondrin B, a five
-  or six on a macrocycle is 21 degrees out at the most (chlorophyll a's
-  fifth ring; 19 where a macrocycle could give), or 58 and more.
+  near it: over the benchmark, 124 more natural products with a small ring
+  on a macrocycle, 166 made-up macrocycles of 12 to 26 atoms with one to
+  three small rings and 44 relatives of halichondrin B, a five or six on a
+  macrocycle is 24 degrees out at the most (senecionine's), or 58 and
+  more. And it is the finished drawing that is judged (`engine.ts`
+  `givenWay`), not each kind of drawing tried on the way to it: put right
+  among those, eprinomectin's and cytochalasin B's, which had no fault,
+  changed.
   Within a drawing that gives:
   - `RING_BENT` (`ringSystem.ts`), 5 degrees: how far out a small ring's
     angle may be for a way to be kept as it is.
@@ -356,10 +360,10 @@ measured against the checkout it started from as "Measuring a change" in
   - `TRIED`, `STEPS_TRIED`, `SETTLED` (`closedRound.ts`): a ring being tried
     with an atom fewer bent starts from the one before it and stops at a
     thousandth of a degree, as it is closed by then; only the best is
-    taken on to `SETTLED`. Look at cytochalasin D after changing `SETTLED`,
-    its macrocycle closed round by the same steps: on which side its phenyl
-    lies hangs on the last digits (as drawn at 1e-7 and 1e-10 of a degree,
-    the other side at 1e-8, 1e-9 and 1e-11), in every atom order alike.
+    taken on to `SETTLED`. A ring closed round from where small rings meet
+    (`closedRound`) is settled at every try, from its best angles: on which
+    side a cytochalasin's phenyl lies hangs on the last digits, and closed
+    the quicker way cytochalasin B's went to the worse one.
 - **A run must be judged whole.** Closed for its own angles alone, the run
   of halichondrin B's kind went round its cage and shut it in, every angle
   good: the atoms gone round are weighed with it. And what the run carries

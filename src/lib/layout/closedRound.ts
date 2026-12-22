@@ -294,7 +294,7 @@ function closed(wanted: readonly number[], gives: readonly number[], side: numbe
 
 /**
  * A ring to be bent closed: how each atom's angle bends, the length of the side from atom 0 to atom 1 (every other bond is 1), whether
- * atom 0 is where small rings meet and so bends whatever the others do, how near its best an angle is not bent, which of its atoms
+ * atom 0 is where small rings meet - it bends whatever the others do, and every try is settled -, how near its best an angle is not bent, which of its atoms
  * stand too near which places, a bond of it that is to lie along the lattice, and whether it lies as it never may.
  */
 type Loop = { bends: readonly Bend[]; side: number; meets: boolean; straight: number; near: (pts: readonly Point[]) => Near[]; level?: Level; barred?: (pts: readonly Point[]) => boolean };
@@ -336,15 +336,17 @@ function bentClosed(out: readonly boolean[], { bends, side, meets, straight, nea
     const { cost } = laid(turns);
     if (cost < Infinity && (!best || cost < best.cost - 1e-9)) best = { turns, gives: [...gives], cost };
   };
-  // (each tried from the one before it, and only the best settled)
-  let turns = closed(wanted, gives, side, near, level, wanted, TRIED);
+  // (each tried from the one before it, and only the best settled; a ring closed round from where small rings meet settled at every
+  // try, from its best angles)
+  const closing = (before: readonly number[]) => closed(wanted, gives, side, near, level, meets ? wanted : before, meets ? SETTLED : TRIED);
+  let turns = closing(wanted);
   // (every atom giving a little, those bent too far then less)
   for (let k = 0; turns && k < 4; k++) {
     const a = anglesOf(turns, out);
     const beyond = a.map((x, i) => x < bends[i].least || x > bends[i].most);
     if (!beyond.some((b) => b)) break;
     beyond.forEach((b, i) => b && (gives[i] /= 2));
-    turns = closed(wanted, gives, side, near, level, turns, TRIED) ?? turns;
+    turns = closing(turns) ?? turns;
   }
   if (!turns) return null;
   take(turns);
@@ -353,13 +355,13 @@ function bentClosed(out: readonly boolean[], { bends, side, meets, straight, nea
   for (let k = size - 1; k > 2; k--) {
     const by = turns.map((t, i) => (gives[i] && !(meets && !i) ? Math.abs(t - wanted[i]) : Infinity));
     gives[by.indexOf(Math.min(...by))] = 0;
-    const fewer = closed(wanted, gives, side, near, level, turns, TRIED);
+    const fewer = closing(turns);
     if (!fewer) break;
     turns = fewer;
     take(turns);
   }
   const kept = best as { turns: number[]; gives: number[] } | null;
-  return kept && laid(closed(wanted, kept.gives, side, near, level, kept.turns, SETTLED) ?? kept.turns);
+  return kept && laid(meets ? kept.turns : (closed(wanted, kept.gives, side, near, level, kept.turns, SETTLED) ?? kept.turns));
 }
 
 /**
