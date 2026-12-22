@@ -22,6 +22,7 @@ import {
   len,
   mirror,
   norm,
+  rad,
   scale,
   segmentsCross,
   splitWidestGap,
@@ -33,7 +34,8 @@ import { sharesThreeAtoms } from "../chem/perception/rings";
 import { isMetal, type Molecule, type RingSystem } from "./perceive";
 import { byStructure, ringKey, ringRank } from "./ranks";
 import { flatCost } from "./cage";
-import { acrossOf, acrossOutlines } from "./ringClasses";
+import { closedRound, FREE, type Bend } from "./closedRound";
+import { acrossOf, acrossOutlines, roundCosts } from "./ringClasses";
 import { acrossStretched } from "./ringAcross";
 import { tetrapyrroleLaid } from "./tetrapyrrole";
 import { cornersHeld, heldOutlines, lactoneTurnedIn, oddMacrolideOutlines, outlinesByClass } from "./ringClasses";
@@ -121,6 +123,134 @@ function blockHub(mol: Molecule, rings: number[][], macro: number[]): number[] |
   return hubs.sort((p, q) => shared(q) - shared(p) || fused(q) - fused(p) || byRing(mol)(p, q))[0] ?? null;
 }
 
+/** Where a large ring and two small ones meet at an atom: the small ring fused on a side of the large one, the small ring beside it, which meets the large one there alone, and the large ring from that atom along that side. */
+type Meeting = { hub: number[]; beside: number[]; round: number[] };
+
+/**
+ * An atom in a large ring and in two small ones - where a cytochalasan's eleven-membered ring, its six and its lactam meet - the two
+ * small rings sharing a side, one end of it that atom. Of several, the one whose fused ring has six atoms, then by the rings' atoms.
+ * Null where there is none, or the system has more than one large ring. Two small rings each with a side on the large ring
+ * (an avermectin's) are not such a pair: the corner they share is the large ring's own.
+ */
+function meetingIn(mol: Molecule, rings: number[][]): Meeting | null {
+  const large = rings.filter((r) => isMacrocycle(mol, r));
+  if (large.length !== 1) return null;
+  const macro = large[0];
+  const n = macro.length;
+  const small = rings.filter((r) => r.length < MACROCYCLE);
+  const found: Meeting[] = [];
+  for (const beside of small) {
+    const on = macro.filter((a) => beside.includes(a));
+    if (on.length !== 1) continue;
+    for (const hub of small) {
+      const side = macro.filter((a) => hub.includes(a));
+      if (hub === beside || side.length !== 2 || !side.includes(on[0]) || hub.filter((a) => beside.includes(a)).length !== 2) continue;
+      const at = macro.indexOf(on[0]);
+      const step = side.includes(macro[(at + 1) % n]) ? 1 : -1;
+      if (!side.includes(macro[(at + step + n) % n])) continue;
+      found.push({ hub, beside, round: macro.map((_, k) => macro[(((at + step * k) % n) + n) % n]) });
+    }
+  }
+  const by = byRing(mol);
+  return found.sort((p, q) => Number(q.hub.length === 6) - Number(p.hub.length === 6) || by(p.hub, q.hub) || by(p.beside, q.beside))[0] ?? null;
+}
+
+/** A system drawn with its large ring closed round from two small ones (`roundFromSmall`). */
+export type Rounded = {
+  pos: Map<number, Point>;
+  /** Which way the two groups go that would lie on each other where the rings meet (`groupsMeeting`): by ring atom, then by the group's first atom, a point out along its bond. */
+  ways: Map<number, Map<number, Point>>;
+  /** How many heavy atoms the groups pointing into the large ring have. */
+  inside: number;
+};
+
+/**
+ * A system whose large ring and two small ones meet at an atom (`meetingIn`), laid from the small rings: the two regular, fused on
+ * the side they share; the large ring then closed round from the side it has, taking the angle they leave at that atom
+ * (closedRound.ts); any other ring after them, as on any system. The best few ways of closing it (`ROUNDS_TRIED`), the
+ * drawing with what hangs from it choosing among them; null where there is no such atom, or no way closes. Kept for the system.
+ */
+export function roundFromSmall(mol: Molecule, sys: RingSystem): Rounded[] | null {
+  const known = roundsKept.get(sys);
+  if (known !== undefined) return known;
+  const rings = sys.rings.map((i) => mol.rings[i]);
+  const meeting = hubOf(mol, rings) ? null : meetingIn(mol, rings);
+  const found = meeting && roundsOf(mol, rings, meeting);
+  roundsKept.set(sys, found?.length ? found : null);
+  return roundsKept.get(sys)!;
+}
+
+function roundsOf(mol: Molecule, rings: number[][], { hub, beside, round }: Meeting): Rounded[] {
+  const pos = new Map<number, Point>();
+  hub.forEach((a, i) => pos.set(a, scale(dir(squareStart(hub.length) - (i * 2 * Math.PI) / hub.length), radius(hub.length))));
+  placeRing(beside, pos, rings);
+  const [meet, next] = [pos.get(round[0])!, pos.get(round[1])!];
+  const { costs, never, trigonal, inside } = roundCosts(mol, round, rings, fixedDoubles(mol, round));
+  const half = 180 / hub.length + 180 / beside.length;
+  const atMeeting: Bend = { best: half, least: Math.min(MEET_LEAST, half), most: half + MEET_WIDER, gives: MEET_GIVES };
+  const shapes = closedRound(
+    {
+      size: round.length,
+      meet,
+      next,
+      side: cross(sub(next, meet), sub(centroid(hub.map((a) => pos.get(a)!)), meet)) > 0 ? -1 : 1,
+      bends: trigonal.map((t, i) => (!i ? atMeeting : t ? TRIGONAL : FREE)),
+      costs,
+      never,
+      clear: [...pos].filter(([a]) => !round.includes(a)).map(([, p]) => p),
+    },
+    ROUNDS_TRIED,
+  );
+  return shapes.map((pts) => ({
+    pos: new Map([...pos, ...round.slice(2).map((a, i) => [a, pts[i + 2]] as const)]),
+    ways: groupsMeeting(mol, { hub, beside, round }, pos, pts),
+    inside: inside(pts),
+  }));
+}
+
+/**
+ * The groups either side of the gap between a large ring and the small ring beside it, at the atom where they meet: the one on the
+ * small ring's next atom - a lactam's C=O - and the one on the large ring's last - an ester's O. The gap is some 50 degrees, and each
+ * on its own line the two would lie on each other; so the two are turned apart alike, by as much as sets their first atoms
+ * `GROUPS_APART`, at most `GROUPS_TURN`. Where each is turned to; none where they stand apart, or where either atom has no group, or two.
+ */
+function groupsMeeting(mol: Molecule, { hub, beside, round }: Meeting, pos: ReadonlyMap<number, Point>, pts: readonly Point[]): Rounded["ways"] {
+  const x = round[round.length - 1];
+  const c = beside.find((a) => !round.includes(a) && !hub.includes(a) && mol.neighbours[a].includes(round[0]))!;
+  const groupsOf = (a: number, ring: readonly number[]) => (mol.ringsOf[a].length === 1 ? mol.neighbours[a].filter((b) => mol.el[b] !== "H" && !ring.includes(b)) : []);
+  const [onC, onX] = [groupsOf(c, beside), groupsOf(x, round)];
+  if (onC.length !== 1 || onX.length !== 1) return new Map();
+  const [at, pc, px] = [pos.get(round[0])!, pos.get(c)!, pts[pts.length - 1]];
+  const lineC = angleOf(sub(pc, centroid(beside.map((a) => pos.get(a)!))));
+  // (off the bisector of the ring's angle there, on its wider side: into the ring where its corner points in)
+  const lineX = angleOf(scale(add(norm(sub(at, px)), norm(sub(pts[pts.length - 2], px))), -1));
+  const way = cross(sub(pc, at), sub(px, at)) > 0 ? 1 : -1;
+  for (let by = 0; ; by++) {
+    const [tc, tx] = [add(pc, dir(lineC - way * rad(by))), add(px, dir(lineX + way * rad(by)))];
+    if (by < GROUPS_TURN && dist(tc, tx) < GROUPS_APART) continue;
+    return by ? new Map([[c, new Map([[onC[0], tc]])], [x, new Map([[onX[0], tx]])]]) : new Map();
+  }
+}
+
+/**
+ * The large ring's angle at the atom where it meets the small ones: best as wide as the gap left beside it, no less than 60 degrees -
+ * its two neighbours there a bond apart - nor much wider than the gap; and it gives there more readily than at another atom.
+ */
+const MEET_LEAST = 60;
+const MEET_WIDER = 12;
+const MEET_GIVES = 2;
+/** A trigonal atom's angle on it: 120 degrees, or near. */
+const TRIGONAL: Bend = { best: 120, least: 115, most: 125, gives: 0.25 };
+
+/** How far apart the first atoms of two groups side by side where rings meet are set, in bonds (`groupsMeeting`). */
+const GROUPS_APART = 0.95;
+/** The furthest either of them is turned off its line, in degrees: on a ring's corner of 138 degrees its bond then stands 150 from the nearer ring bond, short of where an atom reads as opened (151). */
+const GROUPS_TURN = 39;
+
+/** How many ways of closing a large ring round from the small rings it meets are each grown, the drawing that reads best kept (`roundFromSmall`). */
+const ROUNDS_TRIED = 4;
+const roundsKept = new WeakMap<RingSystem, Rounded[] | null>();
+
 export function ringSystemVariants(mol: Molecule, sys: RingSystem): number {
   const rings = sys.rings.map((i) => mol.rings[i]);
   const macro = rings.filter((r) => isMacrocycle(mol, r));
@@ -128,6 +258,8 @@ export function ringSystemVariants(mol: Molecule, sys: RingSystem): number {
   // (a metal two chelates or more close at: each way of setting them round it)
   if (!macro.length) return metalHub(mol, rings)?.orders.length ?? 1;
   if (hubOf(mol, rings)) return 1;
+  const round = roundFromSmall(mol, sys);
+  if (round) return round.length;
   const across = acrossDrawn(mol, sys);
   if (across) return across.length;
   return Math.max(...macro.filter((r) => r.length === big).map((r) => macrocycleVariants(mol, r, rings).length));
@@ -350,8 +482,10 @@ export function placeRingSystem(
   const ordered = [...rings].sort((p, q) => byOrder(p, q) || byKey(p, q));
   // (or the ring asked for: a bridged system is tried from each)
   const hub = start != null ? null : hubOf(mol, rings);
+  // (or a large ring closed round from two small ones it meets at an atom, below)
+  const round = start != null || hub ? null : roundFromSmall(mol, sys);
   // (or two large rings sharing a path: one ring and a bridge across it, below)
-  const across = start != null || hub ? null : acrossDrawn(mol, sys);
+  const across = start != null || hub ? null : round ? [[round[variant % round.length].pos]] : acrossDrawn(mol, sys);
   // (or a metal that two chelates or more close at: from the metal, below)
   const metal = start != null || hub || across ? null : metalHub(mol, rings);
   // rings alike in all that each tried first, the system that reads best
@@ -1162,7 +1296,7 @@ function placeRing(ring: number[], pos: Map<number, Point>, rings: number[][] = 
     }
     // a macrocycle's run is a chain, drawn as one: a zigzag, never an arc
     if (macro && run.length >= 3) placeChainFrom(ring[i], ring[j], run, pos, rings, rules, heldAt(ring, rings));
-    else placeRun(ring[i], ring[j], run, n, pos);
+    else placeRun(ring[i], ring[j], run, n, pos, rings.some((r) => (rules ? rules.macrocycle(r) : r.length >= MACROCYCLE)));
   }
 }
 
@@ -1735,13 +1869,20 @@ function placeSpiro(ring: number[], pos: Map<number, Point>): void {
   }
 }
 
+/** Two placed atoms this near, in bonds, are bonded; and an arc between them whose bonds are shorter than this is squeezed flat on that bond (`placeRun`). */
+const FUSED_ON = 1.2;
+const SQUEEZED = 0.75;
+
 /**
  * Places `run`, the atoms of an `n`-membered ring between placed atoms `from`
  * and `to`, on an arc of the ring's regular polygon between them - of the
  * four such arcs (two circles, the short way round or the long), the one
- * whose bonds come nearest 1 and that keeps clear of what is placed.
+ * whose bonds come nearest 1 and that keeps clear of what is placed. In a
+ * system with a macrocycle (`whole`) a ring fused on one bond is never
+ * squeezed flat on it: the arc the short way round, its bonds a quarter of
+ * their length, kept clear of all but the bond itself and so won.
  */
-function placeRun(from: number, to: number, run: number[], n: number, pos: Map<number, Point>): void {
+function placeRun(from: number, to: number, run: number[], n: number, pos: Map<number, Point>, whole = false): void {
   const a = pos.get(from)!;
   const b = pos.get(to)!;
   const d = dist(a, b);
@@ -1769,7 +1910,7 @@ function placeRun(from: number, to: number, run: number[], n: number, pos: Map<n
       const pts: Point[] = [];
       for (let k = 1; k < steps; k++) pts.push(add(c, scale(dir(ta + (way * sweep * k) / steps), r)));
       const step = 2 * r * ownMath.sin(sweep / steps / 2);
-      let cost = 40 * Math.abs(step - 1);
+      let cost = 40 * Math.abs(step - 1) + (whole && d < FUSED_ON && step < SQUEEZED ? 1000 : 0);
       pts.forEach((p, i) => {
         // (beside a neighbour of an end it leaves from - two rings fused on
         // neighbouring sides of a third, meeting at that end, as saxitoxin's

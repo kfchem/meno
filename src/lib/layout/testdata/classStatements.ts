@@ -257,6 +257,51 @@ export function sixRing(s: Seen, o: number): number[] {
   return s.rings.find((r) => r.length === 6 && r.includes(o))!;
 }
 
+/**
+ * A large ring that meets two small ones at an atom (ringSystem `roundFromSmall`): the two small rings - `hub` and `beside`, each in
+ * order round - regular and on opposite sides of the side they share, as they are drawn without the large ring; the large ring closed
+ * round outside them; and nothing inside it, the groups on it (`groups`, each a first atom) pointing out.
+ */
+export function smallRingsWhole(molecule: string, through: number, hub: number[], beside: number[], groups: number[]): Statement[] {
+  const regular = (s: Seen, ring: number[]) => {
+    const c = s.mid(ring);
+    const r = 0.5 / Math.sin(Math.PI / ring.length);
+    return ring.every((a, i) => {
+      const b = ring[(i + 1) % ring.length];
+      return Math.abs(Math.hypot(s.d.x[a] - c.x, s.d.y[a] - c.y) / s.L - r) < 0.02 && Math.abs(Math.hypot(s.d.x[a] - s.d.x[b], s.d.y[a] - s.d.y[b]) / s.L - 1) < 0.02;
+    });
+  };
+  const within = (s: Seen, ring: number[], a: number) => {
+    let inside = false;
+    for (let i = 0; i < ring.length; i++) {
+      const [p, q] = [ring[i], ring[(i + 1) % ring.length]];
+      if (s.d.y[p] > s.d.y[a] !== s.d.y[q] > s.d.y[a] && s.d.x[a] < s.d.x[p] + ((s.d.y[a] - s.d.y[p]) / (s.d.y[q] - s.d.y[p])) * (s.d.x[q] - s.d.x[p])) inside = !inside;
+    }
+    return inside;
+  };
+  const shared = hub.filter((a) => beside.includes(a));
+  return [
+    { molecule, says: `the rings of ${hub.length} and ${beside.length} atoms that meet the big ring at one atom each regular`, holds: (s) => regular(s, hub) && regular(s, beside) },
+    {
+      molecule,
+      says: `the two on opposite sides of the bond they share, ${shared.join("-")}`,
+      holds: (s) => {
+        const [p, q] = shared;
+        const side = (m: { x: number; y: number }) => Math.sign((s.d.x[q] - s.d.x[p]) * (m.y - s.d.y[p]) - (s.d.y[q] - s.d.y[p]) * (m.x - s.d.x[p]));
+        return side(s.mid(hub)) === -side(s.mid(beside));
+      },
+    },
+    {
+      molecule,
+      says: `nothing inside the big ring: the two small rings outside it, and the groups at ${groups.join(", ")} pointing out`,
+      holds: (s) => {
+        const ring = bigRing(s, through);
+        return [...hub, ...beside, ...groups].every((a) => ring.includes(a) || !within(s, ring, a));
+      },
+    },
+  ];
+}
+
 /** A fatty acid: C-1 at the right of its chain with its C=O up, and the chain a level zigzag that steps at each cis double bond. */
 /**
  * A peptide as ruled: its main chain (`chain`, in order from its N end's N to its C end's carbonyl carbon, through every alpha carbon)

@@ -129,7 +129,6 @@ export const SPLAYED: Readonly<Record<string, Readonly<Record<string, readonly [
   Ingenol: { C8: [154, "junction"] },
   Strychnine: { N2: [172, "junction"] },
   Vinblastine: { C4: [178, "junction"], N11: [180, "junction"] },
-  "Cytochalasin D": { C27: [162, "junction"] },
   // known: an atom of a ring of nine or more
   "Epothilone B": { C6: [180, "large ring"] },
   Natamycin: { C23: [180, "large ring"] },
