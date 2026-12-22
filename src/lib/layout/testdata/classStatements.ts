@@ -261,62 +261,28 @@ export function sixRing(s: Seen, o: number): number[] {
   return s.rings.find((r) => r.length === 6 && r.includes(o))!;
 }
 
-/** Whether a ring - its atoms in order round - is drawn a regular polygon of the drawing's bond, to a fiftieth of a bond. */
-function regular(s: Seen, ring: number[]): boolean {
-  const c = s.mid(ring);
-  const r = 0.5 / Math.sin(Math.PI / ring.length);
-  return ring.every((a, i) => {
-    const b = ring[(i + 1) % ring.length];
-    return Math.abs(Math.hypot(s.d.x[a] - c.x, s.d.y[a] - c.y) / s.L - r) < 0.02 && Math.abs(Math.hypot(s.d.x[a] - s.d.x[b], s.d.y[a] - s.d.y[b]) / s.L - 1) < 0.02;
-  });
-}
-
-/** Whether atom `a` lies inside a ring's outline. */
-function within(s: Seen, ring: number[], a: number): boolean {
-  let inside = false;
-  for (let i = 0; i < ring.length; i++) {
-    const [p, q] = [ring[i], ring[(i + 1) % ring.length]];
-    if (s.d.y[p] > s.d.y[a] !== s.d.y[q] > s.d.y[a] && s.d.x[a] < s.d.x[p] + ((s.d.y[a] - s.d.y[p]) / (s.d.y[q] - s.d.y[p])) * (s.d.x[q] - s.d.x[p])) inside = !inside;
-  }
-  return inside;
-}
-
-/**
- * The small rings on a large ring - each `[an atom of it, its size]`, fused on a side of it or run through by three atoms - drawn as
- * they are alone, regular, and outside it: the large ring, the one through the atom `through`, gives where one asks an angle the
- * lattice has not (ringSystem `smallRegular`, `placeHeldRun`).
- */
-export function smallRingsRegular(molecule: string, through: number, small: [number, number][]): Statement[] {
-  return small.map(([atom, size]) => ({
-    molecule,
-    says: `the ring of ${size} through ${atom} regular, and outside the big ring`,
-    holds: (s) => {
-      const ring = s.rings.find((r) => r.length === size && r.includes(atom))!;
-      const big = bigRing(s, through);
-      return regular(s, ring) && ring.every((a) => big.includes(a) || !within(s, big, a));
-    },
-  }));
-}
-
-/** Six-membered rings each standing point up, two sides upright within a degree - each by an atom of it and an atom next to that in no other six - so that a row of them runs level. */
-export function pointUp(molecule: string, says: string, rings: [number, number][]): Statement {
-  return {
-    molecule,
-    says,
-    holds: (s) =>
-      rings.every(([a, b]) => {
-        const ring = s.rings.find((r) => r.length === 6 && r.includes(a) && r.includes(b))!;
-        return ring.filter((v, i) => offLevel(s.direction(v, ring[(i + 1) % 6])) > 89).length === 2;
-      }),
-  };
-}
-
 /**
  * A large ring that meets two small ones at an atom (ringSystem `roundFromSmall`): the two small rings - `hub` and `beside`, each in
  * order round - regular and on opposite sides of the side they share, as they are drawn without the large ring; the large ring closed
  * round outside them; and nothing inside it, the groups on it (`groups`, each a first atom) pointing out.
  */
 export function smallRingsWhole(molecule: string, through: number, hub: number[], beside: number[], groups: number[]): Statement[] {
+  const regular = (s: Seen, ring: number[]) => {
+    const c = s.mid(ring);
+    const r = 0.5 / Math.sin(Math.PI / ring.length);
+    return ring.every((a, i) => {
+      const b = ring[(i + 1) % ring.length];
+      return Math.abs(Math.hypot(s.d.x[a] - c.x, s.d.y[a] - c.y) / s.L - r) < 0.02 && Math.abs(Math.hypot(s.d.x[a] - s.d.x[b], s.d.y[a] - s.d.y[b]) / s.L - 1) < 0.02;
+    });
+  };
+  const within = (s: Seen, ring: number[], a: number) => {
+    let inside = false;
+    for (let i = 0; i < ring.length; i++) {
+      const [p, q] = [ring[i], ring[(i + 1) % ring.length]];
+      if (s.d.y[p] > s.d.y[a] !== s.d.y[q] > s.d.y[a] && s.d.x[a] < s.d.x[p] + ((s.d.y[a] - s.d.y[p]) / (s.d.y[q] - s.d.y[p])) * (s.d.x[q] - s.d.x[p])) inside = !inside;
+    }
+    return inside;
+  };
   const shared = hub.filter((a) => beside.includes(a));
   return [
     { molecule, says: `the rings of ${hub.length} and ${beside.length} atoms that meet the big ring at one atom each regular`, holds: (s) => regular(s, hub) && regular(s, beside) },

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { measured } from "../../testing/timeouts";
-import { bigRing, seen, pointUp, smallRingsRegular, smallRingsWhole, type Seen, type Statement } from "./testdata/classStatements";
+import { bigRing, seen, smallRingsWhole, type Seen, type Statement } from "./testdata/classStatements";
 
 // The classes as ruled today, a macrolide's lactone and a large ring that meets two small ones at an atom (see ./classesToday.test.ts for the rulings and the rules they rest on): each
 // statement asserted on main's drawing of the benchmark's molecule, one that does not hold recorded as it is. Atoms by their index in the
@@ -206,15 +206,6 @@ const statements: Statement[] = [
     says: "the alkene C 45=C 46 and the gem-dimethyl carbon C 47 right of the big ring's middle",
     holds: (s) => [45, 46, 47].every((a) => s.right(a, s.mid(bigRing(s, 22)))),
   },
-  // The small rings on these big rings regular and outside them, the big ring giving: sirolimus's pyran, through O 41; bryostatin 1's
-  // three; ivermectin's and avermectin B1a's tetrahydrofuran, through O 25, beside the six fused on the next side of the big ring, and
-  // the spiroketal's pyran on it, through O 14; halichondrin B's tetrahydrofuran through O 11 and its pyran through O 71
-  ...smallRingsRegular("Sirolimus", 28, [[41, 6]]),
-  ...smallRingsRegular("Bryostatin 1", 22, [[32, 6], [44, 6], [49, 6]]),
-  ...(["Ivermectin", "Avermectin B1a"] as const).flatMap((molecule) => smallRingsRegular(molecule, 34, [[25, 5], [30, 6], [14, 6]])),
-  ...smallRingsRegular("Halichondrin B", 11, [[11, 5], [71, 6]]),
-  // (the row of rings its big ring carries, from the pyran fused on it at C 35 and C 72 to the last six, and the cage's own six)
-  pointUp("Halichondrin B", "the cage's six through 19 and 20 and the row of rings from 71 to 58 point up, the row level", [[19, 20], [71, 72], [39, 40], [47, 48], [57, 58]]),
   // Cytochalasin D, C[C@H]1C/C=C/[C@H]2[C@@H](C(=C)[C@H]([C@@H]3[C@@]2([C@@H](...: its isoindolone - the six 5, 6, 7, 9, 10, 11 and the
   // lactam 10, 11, 24, 26, 27 - and its ring of eleven meet at 11, the ring of eleven on the six's side 5-11. On it the methyls 0 and 18,
   // the C=O 17, the OH 19 and the acetate's O 20; 25 the lactam's O, beside the acetate

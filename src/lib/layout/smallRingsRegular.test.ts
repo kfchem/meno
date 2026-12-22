@@ -7,10 +7,14 @@ import { perceive, type LayoutInput } from "./perceive";
 import { notAsGiven } from "./readBack";
 import { anglesOwn } from "./ringClasses";
 import { macrocycleVariants } from "./ringSystem";
+import benchmark from "../../../scripts/layout/molecules.json";
+import heldout from "../../../scripts/layout/heldout.json";
 import { fromSmiles } from "./testdata/fromSmiles";
 import { asSeen, shuffled, SHUFFLE_SEEDS } from "./testdata/shuffled";
 
-// A small ring fused on a side of a large one, or that a large one runs through, is regular as it is alone, and the large ring gives:
+// A large ring lies on the lattice, and a small one on it is fitted to that, up to 19 degrees out of shape in the rings here: a drawing
+// with no fault stays so. One that has a fault - a small ring that has lost its shape, an atom on another, a centre or a double bond
+// not as given - is drawn again with the large ring giving to the small ones (`LayoutInput.largeRingGives`, engine.ts `layoutInOrder`):
 // it takes the small ring's own angle where the two share an atom with nothing else to say it, and closes exactly, every bond 1, bent
 // at as few of its other atoms as will do it (ringClasses.ts `anglesOwn`; ringSystem.ts `smallRegular`, `placeHeldRun`, `closedHolding`;
 // closedRound.ts; docs/LAYOUT-2D.md, *Macrocycles*). The known answers are geometry's: a regular ring of k atoms has 180 - 360 / k
@@ -55,6 +59,10 @@ function drawn(input: LayoutInput) {
   const { overlaps, crossings, clashes, misshapenRings, wrongDoubles } = measureLaidOut(input, d);
   return { d, big, small: rings.filter((r) => r !== big), faults: { overlaps, crossings, clashes, misshapenRings, wrongDoubles }, bonds: lengths.map((l) => l / L) };
 }
+/** The structure to be laid out with its large ring giving to the small ones, whatever its drawing without has. */
+const giving = (smiles: string): LayoutInput => ({ ...fromSmiles(smiles), largeRingGives: true });
+/** How far, at most, an angle of the small rings is from the regular ring's, in degrees. */
+const mostOff = ({ small }: ReturnType<typeof drawn>) => Math.max(...small.flatMap(({ pts }) => anglesOf(pts).map((a) => Math.abs(a - (180 - 360 / pts.length)))));
 const NONE = { overlaps: 0, crossings: 0, clashes: 0, misshapenRings: 0, wrongDoubles: 0 };
 
 function regularOutside({ big, small }: ReturnType<typeof drawn>, count: number) {
@@ -68,7 +76,7 @@ function regularOutside({ big, small }: ReturnType<typeof drawn>, count: number)
 /** How many of the large ring's atoms are bent off the lattice. */
 const bentIn = ({ big }: ReturnType<typeof drawn>) => anglesOf(big.pts).filter((a) => Math.abs(a - 120) > 1.5).length;
 
-describe("small rings on a large one, each regular and outside it", () => {
+describe("small rings on a large one that gives to them, each regular and outside it", () => {
   const one = [12, 14, 16, 20, 22].flatMap((n) =>
     [5, 6].flatMap((k): [string, number, On[]][] => [
       [`a ring of ${k} fused on one of ${n}`, n, [{ at: 1, kind: "fused", k }]],
@@ -81,8 +89,7 @@ describe("small rings on a large one, each regular and outside it", () => {
     ...(n >= 18 ? [[`two fives and a six run through, on ${n}`, n, [{ at: 1, kind: "through", k: 5 }, { at: 5, kind: "through", k: 5 }, { at: 10, kind: "through", k: 6 }]] as [string, number, On[]]] : []),
   ]);
   it.each([...one, ...more])("%s", (_name, n, on) => {
-    const input = fromSmiles(ringWith(n, on));
-    const it = drawn(input);
+    const it = drawn(giving(ringWith(n, on)));
     expect(it.faults).toEqual(NONE);
     regularOutside(it, on.length);
     expect(Math.min(...it.bonds)).toBeGreaterThan(0.99);
@@ -92,28 +99,15 @@ describe("small rings on a large one, each regular and outside it", () => {
     expect(bentIn(it)).toBeLessThanOrEqual(5 * on.filter((r) => r.kind === "through" && r.k === 5).length);
   }, measured(1500));
 
-  // The rings no outline of the lattice holds with every double bond as given, closed whole from their corners held: odd ones, and one
-  // of twenty-two whose double bonds leave its corners no other way
-  it.each([
-    ["two sixes run through two atoms apart on fifteen", 2, ringWith(15, [{ at: 1, kind: "through", k: 6 }, { at: 6, kind: "through", k: 6 }])],
-    ["a five and a six fused in a lactone of fifteen with a double bond", 2, "C1(=O)OCCC/C=C/CC2C(CCC2)C3C(CCCC3)CCC1"],
-    ["a six fused in a lactone of seventeen with two double bonds", 1, "C1(=O)OCCC(OC)C(OC)CC2C(CCCC2)/C=C\\CC/C=C\\CC1"],
-    ["a five fused and two sixes run through in a lactone of twenty-two with two double bonds", 3, "C1(=O)O/C=C\\C2C(CCC2)CC3OC(CCC3)C(=O)C(C)C4OC(CCC4)/C=C\\C(O)CC(C)C(=O)C1"],
-  ])("%s", (_name, count, smiles) => {
-    const it = drawn(fromSmiles(smiles));
-    expect(it.faults).toEqual(NONE);
-    regularOutside(it, count);
-  }, measured(4500));
-
-  it("leaves a drawing with no fault as it was: a six and a five fused on fifteen, their sides within a fiftieth of a bond", () => {
-    const it = drawn(fromSmiles(ringWith(15, [{ at: 3, kind: "fused", k: 6 }, { at: 7, kind: "fused", k: 5 }])));
+  it("keeps a way whose small rings are regular already: a six and a five fused on fifteen, their sides within a fiftieth of a bond", () => {
+    const it = drawn(giving(ringWith(15, [{ at: 3, kind: "fused", k: 6 }, { at: 7, kind: "fused", k: 5 }])));
     expect(it.faults).toEqual(NONE);
     for (const ring of it.small) for (const l of sidesOf(ring.pts)) expect(Math.abs(l - 1)).toBeLessThan(0.02);
   }, measured(1500));
 
   it("keeps a double bond and stereocentres as given while the ring is closed again", () => {
     // (a lactone of sixteen through a tetrahydrofuran, an E double bond in it, a methyl beside the furan, its centres given)
-    const input = fromSmiles("O=C1CC/C=C/CCC[C@@H](C)[C@H]2CC[C@@H](O2)CCO1");
+    const input = giving("O=C1CC/C=C/CCC[C@@H](C)[C@H]2CC[C@@H](O2)CCO1");
     const it = drawn(input);
     expect(it.faults).toEqual(NONE);
     regularOutside(it, 1);
@@ -124,18 +118,100 @@ describe("small rings on a large one, each regular and outside it", () => {
     ["a tetrahydrofuran on sixteen", ringWith(16, [{ at: 1, kind: "through", k: 5 }])],
     ["two sixes on fifteen, closed whole", ringWith(15, [{ at: 1, kind: "through", k: 6 }, { at: 6, kind: "through", k: 6 }])],
   ])("%s: the same drawing in other orders of the atoms", (_name, smiles) => {
-    const g = fromSmiles(smiles);
+    const g = giving(smiles);
     const seen = asSeen(g, layout2D(g));
     for (const seed of SHUFFLE_SEEDS.slice(0, 4)) {
-      const other = shuffled(g, seed);
+      const other: LayoutInput = { ...shuffled(g, seed), largeRingGives: true };
       expect(asSeen(other, layout2D(other))).toBe(seen);
     }
   }, measured(6000));
 });
 
+describe("when a large ring gives", () => {
+  // The rings the lattice draws with a fault, each closed whole from its corners held: odd ones, and one of twenty-two whose double
+  // bonds leave its corners no other way
+  it.each([
+    ["two sixes run through two atoms apart on fifteen, one bent in", 2, ringWith(15, [{ at: 1, kind: "through", k: 6 }, { at: 6, kind: "through", k: 6 }])],
+    ["a five and a six fused in a lactone of fifteen with a double bond, an atom on another", 2, "C1(=O)OCCC/C=C/CC2C(CCC2)C3C(CCCC3)CCC1"],
+    ["a six fused in a lactone of seventeen with two double bonds, an atom on another", 1, "C1(=O)OCCC(OC)C(OC)CC2C(CCCC2)/C=C\\CC/C=C\\CC1"],
+    ["a five fused and two sixes run through in a lactone of twenty-two, a double bond turned", 3, "C1(=O)O/C=C\\C2C(CCC2)CC3OC(CCC3)C(=O)C(C)C4OC(CCC4)/C=C\\C(O)CC(C)C(=O)C1"],
+  ])("where the drawing has a fault without: %s", (_name, count, smiles) => {
+    const it = drawn(fromSmiles(smiles));
+    expect(it.faults).toEqual(NONE);
+    regularOutside(it, count);
+  }, measured(4500));
+
+  // (a five run through at a corner of the lattice has 120 degrees there for its 108; at the most, on thirteen, 19 out)
+  it.each([
+    [13, 19],
+    [14, 12],
+    [15, 14.1],
+    [16, 12],
+    [22, 12],
+  ])("not where it has none: a five that a ring of %i runs through stays %f degrees out of shape", (n, off) => {
+    const smiles = ringWith(n, [{ at: 1, kind: "through", k: 5 }]);
+    const it = drawn(fromSmiles(smiles));
+    expect(it.faults).toEqual(NONE);
+    expect(mostOff(it)).toBeCloseTo(off, 0);
+    expect(mostOff(drawn(giving(smiles)))).toBeLessThan(1);
+  }, measured(3000));
+
+  // (relatives of halichondrin B, its run longer or shorter between the tetrahydrofuran it goes through, its cage and its ester)
+  const smilesOf = (name: string) => [...benchmark.molecules, ...heldout.molecules].find((m) => m.name === name)!.smiles!;
+  const relative = (cage: number, furans: number, ester: number) => {
+    const made = [["[C@@H]2CC[C@H]3C(=C)", `[C@@H]2${"C".repeat(furans)}[C@H]3C(=C)`], ["(O3)CC[C@]45", `(O3)${"C".repeat(cage)}[C@]45`], ["(O8)CC(=O)O", `(O8)${"C".repeat(ester)}C(=O)O`]];
+    return made.reduce((s, [was, is]) => {
+      expect(s.split(was).length).toBe(2);
+      return s.replace(was, is);
+    }, smilesOf("Halichondrin B"));
+  };
+  /** How far the one five that the large ring runs through is out of shape. */
+  const furanOff = (it: ReturnType<typeof drawn>) => {
+    const furans = it.small.filter(({ atoms }) => atoms.length === 5 && atoms.filter((a) => it.big.atoms.includes(a)).length === 3 && !it.small.some((r) => r.atoms !== atoms && r.atoms.some((a) => atoms.includes(a))));
+    expect(furans.length).toBe(1);
+    return mostOff({ ...it, small: furans });
+  };
+
+  it("where it takes away a centre misread: three more atoms to the cage, one fewer between the furans, one more to the ester", () => {
+    const input = fromSmiles(relative(5, 1, 2));
+    const it = drawn(input);
+    expect(notAsGiven(input, it.d)).toEqual([]);
+    expect(it.faults).toMatchObject({ overlaps: 0, wrongDoubles: 0, misshapenRings: 0 });
+  }, measured(9000));
+
+  it("where it takes away an atom on another, a crossing with it: one more atom to the cage, one fewer between the furans, two more to the ester", () => {
+    const input = fromSmiles(relative(3, 1, 3));
+    const it = drawn(input);
+    // (the crossing left is the cage's own)
+    expect(it.faults).toMatchObject({ overlaps: 0, crossings: 1, wrongDoubles: 0, misshapenRings: 0 });
+    expect(notAsGiven(input, it.d)).toEqual([]);
+  }, measured(9000));
+
+  it("not where the fault stays all the same: one fewer atom between the furans, one more to the ester, an atom of the cage on another either way", () => {
+    const smiles = relative(2, 1, 2);
+    const [it, given] = [drawn(fromSmiles(smiles)), drawn(giving(smiles))];
+    expect(it.faults.overlaps).toBe(1);
+    expect(given.faults.overlaps).toBe(1);
+    expect(furanOff(given)).toBeLessThan(1);
+    expect(furanOff(it)).toBeCloseTo(12, 1);
+  }, measured(12000));
+
+  it("not where it would lay an atom on another: two more atoms to the cage, one fewer between the furans, one more to the ester", () => {
+    const smiles = relative(4, 1, 2);
+    expect(drawn(giving(smiles)).faults.overlaps).toBe(1);
+    expect(drawn(fromSmiles(smiles)).faults).toMatchObject({ overlaps: 0, crossings: 1 });
+  }, measured(12000));
+
+  it("not where only its cage's own bonds cross, as halichondrin B's do: its tetrahydrofuran 12 degrees out, its ring on the lattice", () => {
+    const it = drawn(fromSmiles(smilesOf("Halichondrin B")));
+    expect(it.faults).toMatchObject({ overlaps: 0, crossings: 1 });
+    expect(furanOff(it)).toBeCloseTo(12, 1);
+  }, measured(4500));
+});
+
 describe("the ways a large ring is tried in", () => {
   const waysOf = (smiles: string) => {
-    const mol = perceive(fromSmiles(smiles));
+    const mol = perceive(giving(smiles));
     const ring = mol.rings.reduce((p, q) => (q.length > p.length ? q : p));
     return { ring, ways: macrocycleVariants(mol, ring, mol.rings).map(({ shape, at }) => ring.map((_, i) => shape[at(i)])) };
   };

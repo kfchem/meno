@@ -34,7 +34,7 @@ import { bisectorMisses, hydrogenRunsInto, hydrogensMeet, hydrogenSpot, hydrogen
 import { atomDepth, boxesDepth, isName, namesLaid, segmentMeetsBox } from "./names";
 import { LABEL_CLEARANCE, landingOf } from "./labelsRead";
 import { isMetal, key, METAL_BOND, orderOf, perceive, threeRingTip, type LayoutInput, type Molecule, type RingSystem } from "./perceive";
-import { drawnAcross, extendRingSystem, isMacrocycle, MACROCYCLE, metalHub, misshapen, narrowGap, placeRingSystem, regularize, ringSystemVariants, roundFromSmall } from "./ringSystem";
+import { drawnAcross, extendRingSystem, isMacrocycle, largeRingHolds, MACROCYCLE, metalHub, misshapen, narrowGap, placeRingSystem, regularize, ringSystemVariants, roundFromSmall } from "./ringSystem";
 import { bridgeAcross } from "./bridge";
 import { bridgesInside, insideBridges, insideDepth, insideExits, insideUnits, mainRingIndex, onMainRings, setInside, type BridgeInside, type HeldExit } from "./bridgeInside";
 import { drawnByClass, ringStood } from "./ringClasses";
@@ -226,7 +226,7 @@ const turningApart = { on: true };
 
 /**
  * Whether a one-atom bridge across a ring of five or six, in a system drawn flat with a ring more, is drawn inside the ring it spans
- * (bridgeInside.ts) - off while a molecule is laid out again without, to compare (`layoutInOrder`) - and whether one was.
+ * (bridgeInside.ts) - off while a molecule is laid out again without, to compare (`bridgesInsideOrNot`) - and whether one was.
  */
 const inside = { on: true, engaged: false };
 
@@ -523,11 +523,52 @@ function readerCounts(input: LayoutInput, out: Layout2D): number[] {
 }
 
 /**
+ * `input` laid out (`bridgesInsideOrNot`), and where that drawing has a fault a macrocycle's small rings may have made (`ringFaults`) laid
+ * out again with the macrocycle giving to them (`LayoutInput.largeRingGives`): that kept only where it takes such a fault away and is no
+ * worse on anything a reader cannot miss, each count apart. A drawing with no such fault is kept as it is, its macrocycle on the
+ * lattice and the small rings fitted to it - a tetrahydrofuran run through at a corner of the lattice 12 degrees off its own angle.
+ */
+function layoutInOrder(input: LayoutInput): Layout2D {
+  const drawn = bridgesInsideOrNot(input);
+  const mol = perceive(input);
+  if (input.largeRingGives || !largeRingHolds(mol)) return drawn;
+  const faults = ringFaults(input, mol, drawn);
+  if (!faults.some((c) => c > 0)) return drawn;
+  const again = bridgesInsideOrNot({ ...input, largeRingGives: true });
+  const then = ringFaults(input, mol, again);
+  const taken = then.every((c, k) => c <= faults[k]) && then.some((c, k) => c < faults[k]);
+  if (!taken) return drawn;
+  const [a, d] = [readerCounts(input, again), readerCounts(input, drawn)];
+  return a.every((c, k) => c <= d[k]) ? again : drawn;
+}
+
+/**
+ * The faults of a drawing that a macrocycle fitted to the lattice can make round the small rings on it, each counted apart: a centre not
+ * shown as given, a double bond turned, atoms on each other, a ring of five or six that has lost its shape (metrics `RING_ANGLE_LOST`),
+ * and bonds crossing - not two that are both of small rings: a cage's own bonds cross each other whatever the macrocycle does.
+ */
+function ringFaults(input: LayoutInput, mol: Molecule, out: Layout2D): number[] {
+  const m = measureDrawing(input, mol, out);
+  const small = new Set(mol.rings.filter((r) => r.length <= 8).flatMap((r) => r.map((a, i) => key(a, r[(i + 1) % r.length]))));
+  const at = (a: number) => ({ x: out.x[a], y: out.y[a] });
+  let crossings = 0;
+  if (m.crossings) {
+    input.bonds.forEach(({ a, b }, i) => {
+      for (const { a: c, b: d } of input.bonds.slice(i + 1)) {
+        if (a === c || a === d || b === c || b === d || (small.has(key(a, b)) && small.has(key(c, d)))) continue;
+        if (segmentsCross(at(a), at(b), at(c), at(d))) crossings++;
+      }
+    });
+  }
+  return [misreadCentres(input, out).length, turnedDoubleBonds(input, out).length, m.overlaps, m.misshapenRings, crossings];
+}
+
+/**
  * `input` laid out (`laidInOrder`), and where a one-atom bridge was drawn inside its ring (bridgeInside.ts) laid out again with each
  * such bridge where it was before: the drawing with the bridges inside kept only where it is no worse on anything a reader cannot
  * miss (`readerCounts`), each count apart - never a drawing that gains a fault for the bridge's sake.
  */
-function layoutInOrder(input: LayoutInput): Layout2D {
+function bridgesInsideOrNot(input: LayoutInput): Layout2D {
   if (!inside.on) return laidInOrder(input);
   const was = { ...inside };
   inside.engaged = false;
@@ -544,7 +585,7 @@ function layoutInOrder(input: LayoutInput): Layout2D {
   }
 }
 
-/** `input` laid out in its own order, each kind of drawing tried (`layoutInOrder`). */
+/** `input` laid out in its own order, each kind of drawing tried (`bridgesInsideOrNot`). */
 function laidInOrder(input: LayoutInput): Layout2D {
   // The sugars as chairs where they are drawn so (sugarChairs), and else, or where a chair keeps a label on a label or on a bond
   // (chairTurns), or that drawing has a fault the flat drawing of the same structure has not, or does not read back as the compound:
@@ -584,7 +625,7 @@ function glycosideOnChairs(input: LayoutInput, flat: { out: Layout2D; mol: Molec
   );
 }
 
-/** `layoutInOrder`'s drawing with the sugars as chairs where they are drawn so, or flat (`sugarsFlat`): whether any unit is a chair. */
+/** `bridgesInsideOrNot`'s drawing with the sugars as chairs where they are drawn so, or flat (`sugarsFlat`): whether any unit is a chair. */
 function layoutKinds(input: LayoutInput, sugarsFlat: boolean): { out: Layout2D; mol: Molecule; chairs: boolean } {
   // Drawn, then read back as Meno reads a drawing (drawn.ts): a ring system
   // drawn as a solid whose stereocentres do not read as given - a bond out
