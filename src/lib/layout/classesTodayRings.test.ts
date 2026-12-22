@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { measured } from "../../testing/timeouts";
-import { bigRing, seen, type Seen, type Statement } from "./testdata/classStatements";
+import { bigRing, seen, smallRingsWhole, type Seen, type Statement } from "./testdata/classStatements";
 
-// The classes as ruled today, a macrolide's lactone (see ./classesToday.test.ts for the rulings and the rules they rest on): each
+// The classes as ruled today, a macrolide's lactone and a large ring that meets two small ones at an atom (see ./classesToday.test.ts for the rulings and the rules they rest on): each
 // statement asserted on main's drawing of the benchmark's molecule, one that does not hold recorded as it is. Atoms by their index in the
 // SMILES; the page's y runs up.
 
@@ -206,9 +206,13 @@ const statements: Statement[] = [
     says: "the alkene C 45=C 46 and the gem-dimethyl carbon C 47 right of the big ring's middle",
     holds: (s) => [45, 46, 47].every((a) => s.right(a, s.mid(bigRing(s, 22)))),
   },
+  // Cytochalasin D, C[C@H]1C/C=C/[C@H]2[C@@H](C(=C)[C@H]([C@@H]3[C@@]2([C@@H](...: its isoindolone - the six 5, 6, 7, 9, 10, 11 and the
+  // lactam 10, 11, 24, 26, 27 - and its ring of eleven meet at 11, the ring of eleven on the six's side 5-11. On it the methyls 0 and 18,
+  // the C=O 17, the OH 19 and the acetate's O 20; 25 the lactam's O, beside the acetate
+  ...smallRingsWhole("Cytochalasin D", 12, [5, 6, 7, 9, 10, 11], [10, 11, 24, 26, 27], [0, 17, 18, 19, 20, 21, 25]),
 ];
 
-describe("macrocyclic lactones as ruled today, on main's drawing", () => {
+describe("macrocyclic lactones and other large rings as ruled today, on main's drawing", () => {
   it.each(statements.map((x) => [x.molecule, x.says, x] as const))("%s: %s", (_m, _says, x) => {
     expect(x.holds(seen(x.molecule)), x.notYet ?? "holds on main").toBe(!x.notYet);
   }, measured(4500));

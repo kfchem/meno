@@ -283,6 +283,40 @@ they hang from.
   bridged pair of rings, drawn as one (below), and holds none. A ring of
   five or six left out of shape all the same is counted as a fault
   (*LAYOUT-2D-TUNING.md*, *The measure*).
+- **Two small rings and a macrocycle at one atom**: where an atom is in
+  a macrocycle and in two small rings that share a side - a
+  cytochalasan's isoindolone, its six on a side of the ring of eleven,
+  its lactam meeting that ring at one atom - the small rings are drawn
+  first, regular, on opposite sides of the side they share, as they are
+  drawn alone; the macrocycle is then closed round from the side it has,
+  and any other ring placed after (`ringSystem.ts` `roundFromSmall`,
+  `closedRound.ts`). A ring of six and one of five leave 132 degrees
+  outside them there, two sixes 120, and the macrocycle's own angle
+  takes half to two thirds of that - 60 to 90 degrees, which no ring
+  closes with on the lattice. So the rest of it is walked on the lattice
+  from that side to an end near its start, each atom turned as its
+  double bonds, its groups and any other ring on it want (as an outline
+  held for its rings is, above), and the walk closed exactly, each bond
+  the length of the others: bent the least that closes it and keeps
+  atoms three bonds apart or more 1.2 of a bond from each other where it
+  can, then at fewer and fewer atoms, a bend between 108 and 135 degrees
+  costing little and past them by the degree (GR-3.3.2), a trigonal atom
+  kept near 120. The best four ways are grown with what hangs from them
+  and the drawing that reads best is kept, one with a group pointing
+  into the ring only where every other has a fault. The two groups
+  either side of the gap - the lactam's C=O and the group on the
+  macrocycle's next atom - would lie on each other on their own lines,
+  and are turned apart alike, by up to 39 degrees each, until their
+  first atoms are 0.95 of a bond apart. Started from the macrocycle's
+  shape instead, its corner of 120 degrees there left the lactam no
+  room, and it lay flat on the bond it shares. A system with two small
+  rings each on a side of the macrocycle (an avermectin's
+  hexahydrobenzofuran), where the corner they share is the macrocycle's
+  own, is drawn from the macrocycle's shape, and so is a system with two
+  macrocycles; in any system with a macrocycle a small ring fused on one
+  bond is never squeezed flat on it (`placeRun`: an arc whose bonds come
+  under three quarters of their length loses to the ring's regular one,
+  which then overlaps what it must).
 - **A macrocycle by its class**: a macrocycle is read as a cyclic peptide
   or depsipeptide (three residues or more with their alpha and carbonyl
   carbons on it: gramicidin S, valinomycin, enniatin B), a crown, a
