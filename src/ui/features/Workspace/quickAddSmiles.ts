@@ -186,8 +186,11 @@ export function readingSaid(r: Reading): string {
  */
 export type QuickAddAsk = { cancelled: boolean; closed: boolean; under?: LookUpUnderWay | null };
 
-/** A name being looked up: the name, of whom - their plugins' names - since when, how it is let go of, and its end - answered and drawn or said, or let go of. */
-export type LookUpUnderWay = { name: string; services: readonly string[]; since: number; stop: () => void; done: Promise<void> };
+/** Whom a name is asked of: its plugin's name, and the purpose it goes out for (./chem/nameLookup `lookupPurpose`), which the network's card for it goes by. */
+export type LookUpService = { name: string; purpose: string };
+
+/** A name being looked up: the name, of whom, since when, how it is let go of, and its end - answered and drawn or said, or let go of. */
+export type LookUpUnderWay = { name: string; services: readonly LookUpService[]; since: number; stop: () => void; done: Promise<void> };
 
 export const quickAddAsk = (): QuickAddAsk => ({ cancelled: false, closed: false });
 
@@ -223,7 +226,7 @@ export function quickAddClosed(ask: QuickAddAsk, by: "escape" | "elsewhere", goe
  */
 export function sendLookUp(
   name: string,
-  services: readonly string[],
+  services: readonly LookUpService[],
   look: (signal: AbortSignal) => Promise<Answer[]>,
   ask: QuickAddAsk,
   current: () => boolean,

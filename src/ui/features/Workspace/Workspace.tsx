@@ -86,7 +86,7 @@ import { setPictureTaker } from "../../views/pictures";
 import { setFileTaker, type OpenedFile } from "../../views/files";
 import TextColumn from "./TextColumn";
 import PageEdge from "./PageEdge";
-import { cornerRight } from "../../pageCorner";
+import { CornerPill, InCorner } from "../../CornerStack";
 import ConfirmDiscard from "../../layouts/ConfirmDiscard";
 import AboveGuide from "../../layouts/AboveGuide";
 import NameDialog from "../../layouts/NameDialog";
@@ -260,9 +260,8 @@ import { structureInOutput } from "./chem/fromClipboard";
 import { leftOutSaid } from "./utils/readNotes";
 import { outputKindIn } from "../../../lib/calc/probe";
 import { NotRead } from "../../../lib/calc/read";
-import { Elapsed } from "./components/Elapsed";
-import { LookUpsGoingOn } from "./components/LookUpsGoingOn";
-import { useLookUpsGoingOn } from "./lookUpUnderWay";
+import { Elapsed } from "../../controls/Elapsed";
+import { goesOnSaid } from "./lookUpUnderWay";
 import { groupTyped, namedDrawn, putDownFound, putDownSmiles } from "./utils/quickAddSmiles";
 import { newmanDrawing } from "./projections/newman";
 import { isProjection, onlyStandardSugarChairs } from "./projections/projection";
@@ -378,8 +377,6 @@ function WorkspaceContent({
 
   // the column over the canvas's right side, and the layer the page's HTML goes in, cut off where it begins
   const cover = useEditor((s) => s.cover);
-  // (filling the workspace, it leaves no corner of the page beside it: what keeps to that corner keeps to the canvas's)
-  const columnFilled = useEditor((s) => s.columnFilled);
   const [htmlLayer, setHtmlLayer] = useState<HTMLDivElement | null>(null);
   const guideStructure = useRef<HTMLDivElement>(null);
   // (where PDFs opened go: the middle of what is in view, as a paste - set once the events are known)
@@ -1464,7 +1461,6 @@ function WorkspaceContent({
       lost();
     };
   }, [active, store]);
-  const { goingOn, goesOn } = useLookUpsGoingOn();
   const closeQuickAdd = useCallback(() => store.getState().setQuickAdd(null), [store]);
   // (Space pressed twice on the page: Quick Add's field alone, in the middle of the view - not over a menu: hooks/useSpaceTwice)
   useSpaceTwice(active, { store, canvas: () => domRef.current, toWorld: clientToWorld, shut: () => !!menu });
@@ -2244,69 +2240,55 @@ function WorkspaceContent({
           </motion.div>
         )}
       </AnimatePresence>
-      <AnimatePresence>
-        {active && working && (
-          <motion.div
-            key="working"
-            {...RISE}
-            layout
-            // (eased as what it says changes; moved with the column, at once: ../../pageCorner)
-            layoutDependency={`${chem.state}:${working3d}:${copyingShown}:${checkingFiles}:${making3d != null}`}
-            role="status"
-            style={{ right: cornerRight(columnFilled ? 0 : cover) }}
-            className={`absolute bottom-3 z-50 flex items-center gap-2 rounded-full border border-gh-line bg-white/95 shadow-sm text-xs text-gh-gray ${making3d != null && working3d ? "pl-3 pr-1.5 py-1" : "px-3 py-1.5"}`}
-          >
-            <AnimatePresence mode="wait" initial={false}>
-              <motion.span key={chem.state === "setting-up" || chem.state === "starting" ? chem.state : working3d ? "working" : copyingShown ? "copying" : "checking"} {...FADE} className="block">
-                {/* (where chemistry stands said as the line under Quick Add's SMILES field says it: one phrase, ./quickAddSmiles) */}
-                {chem.state === "setting-up" || chem.state === "starting"
-                  ? `${chemistryStep(chem, chemShare)}…`
-                  : working3d || (copyingShown ? "Copying…" : `Checking ${checkingFiles}'s files…`)}
-              </motion.span>
-            </AnimatePresence>
-            {/* (making in 3D: how long, and stopped as the atom map is) */}
-            {making3d != null && working3d && chem.state !== "setting-up" && chem.state !== "starting" && (
-              <>
-                <Elapsed since={making3d} />
-                <button
-                  onClick={() => stop3d.current?.()}
-                  className="rounded-full px-2 py-0.5 text-gh-black transition-colors duration-150 ease-meno hover:bg-gh-base"
-                >
-                  Stop
-                </button>
-              </>
-            )}
-          </motion.div>
-        )}
-      </AnimatePresence>
-      <AnimatePresence>
-        {active && atomMaps.mapping && (
-          <motion.div
-            key="mapping"
-            {...RISE}
-            layout
-            layoutDependency={atomMaps.mapping.phase}
-            role="status"
-            style={{ right: cornerRight(columnFilled ? 0 : cover) }}
-            className="absolute bottom-12 z-50 flex items-center gap-2 rounded-full border border-gh-line bg-white/95 shadow-sm pl-3 pr-1.5 py-1 text-xs text-gh-gray"
-          >
-            <AnimatePresence mode="wait" initial={false}>
-              <motion.span key={atomMaps.mapping.phase} {...FADE} className="block">
-                {atomMaps.mapping.arrowId < 0 ? (atomMaps.mapping.phase === "3d" ? "Making the structures' 3D structures…" : "Mapping the structures' atoms…") : atomMaps.mapping.phase === "3d" ? "Making the reaction's 3D structures…" : "Mapping the reaction's atoms…"}
-              </motion.span>
-            </AnimatePresence>
-            <Elapsed since={atomMaps.mapping.since} />
-            <button
-              onClick={atomMaps.stopMapping}
-              className="rounded-full px-2 py-0.5 text-gh-black transition-colors duration-150 ease-meno hover:bg-gh-base"
+      {/* (what is under way, at the bottom of the page corner's one stack: ../../CornerStack) */}
+      <InCorner>
+        <AnimatePresence>
+          {active && atomMaps.mapping && (
+            <CornerPill key="mapping" said={atomMaps.mapping.phase} className="pl-3 pr-1.5 py-1">
+              <AnimatePresence mode="wait" initial={false}>
+                <motion.span key={atomMaps.mapping.phase} {...FADE} className="block">
+                  {atomMaps.mapping.arrowId < 0 ? (atomMaps.mapping.phase === "3d" ? "Making the structures' 3D structures…" : "Mapping the structures' atoms…") : atomMaps.mapping.phase === "3d" ? "Making the reaction's 3D structures…" : "Mapping the reaction's atoms…"}
+                </motion.span>
+              </AnimatePresence>
+              <Elapsed since={atomMaps.mapping.since} />
+              <button
+                onClick={atomMaps.stopMapping}
+                className="rounded-full px-2 py-0.5 text-gh-black transition-colors duration-150 ease-meno hover:bg-gh-base"
+              >
+                Stop
+              </button>
+            </CornerPill>
+          )}
+          {active && working && (
+            <CornerPill
+              key="working"
+              said={`${chem.state}:${working3d}:${copyingShown}:${checkingFiles}:${making3d != null}`}
+              className={making3d != null && working3d ? "pl-3 pr-1.5 py-1" : undefined}
             >
-              Stop
-            </button>
-          </motion.div>
-        )}
-      </AnimatePresence>
-      {/* (a name still looked up once its Quick Add has closed: over the two above) */}
-      {active && <LookUpsGoingOn goingOn={goingOn} right={cornerRight(columnFilled ? 0 : cover)} bottom={atomMaps.mapping ? 84 : working ? 48 : 12} />}
+              <AnimatePresence mode="wait" initial={false}>
+                <motion.span key={chem.state === "setting-up" || chem.state === "starting" ? chem.state : working3d ? "working" : copyingShown ? "copying" : "checking"} {...FADE} className="block">
+                  {/* (where chemistry stands said as the line under Quick Add's SMILES field says it: one phrase, ./quickAddSmiles) */}
+                  {chem.state === "setting-up" || chem.state === "starting"
+                    ? `${chemistryStep(chem, chemShare)}…`
+                    : working3d || (copyingShown ? "Copying…" : `Checking ${checkingFiles}'s files…`)}
+                </motion.span>
+              </AnimatePresence>
+              {/* (making in 3D: how long, and stopped as the atom map is) */}
+              {making3d != null && working3d && chem.state !== "setting-up" && chem.state !== "starting" && (
+                <>
+                  <Elapsed since={making3d} />
+                  <button
+                    onClick={() => stop3d.current?.()}
+                    className="rounded-full px-2 py-0.5 text-gh-black transition-colors duration-150 ease-meno hover:bg-gh-base"
+                  >
+                    Stop
+                  </button>
+                </>
+              )}
+            </CornerPill>
+          )}
+        </AnimatePresence>
+      </InCorner>
       {/* (a structure carried out of a PDF, over everything: components/StructureFlight) */}
       <StructureFlight />
       {/* (a compound's structure by its number in a PDF's text: components/CompoundCard) */}
@@ -2544,7 +2526,7 @@ function WorkspaceContent({
             onSaid={(words) => {
               if (here.current) setChemError(words);
             }}
-            onGoesOn={goesOn}
+            onGoesOn={goesOnSaid}
             onCoordinates={(structures) => {
               const { at } = quickAdd;
               store.getState().setQuickAdd(null);

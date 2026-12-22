@@ -252,11 +252,12 @@ async function start(pool: Pool, slot: Slot): Promise<Running> {
   }
   const worker = id;
   for (const m of early.splice(0)) hear(m);
-  const kill = () => {
+  // (what it was on taken back by whoever asked it: said to the backend, whose record of the network then says so - src-tauri/src/net.rs `take_back`)
+  const kill = (takenBack = false) => {
     if (stopped || exited) return Promise.resolve();
     stopped = true;
     unwatch();
-    return invoke("ext_kill", { id: worker }).then(
+    return invoke("ext_kill", { id: worker, ...(takenBack ? { takenBack } : {}) }).then(
       () => undefined,
       () => undefined,
     );

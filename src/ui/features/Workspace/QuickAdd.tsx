@@ -26,11 +26,11 @@ import type { Reading } from "./chem/resolve";
 import { FormulaText } from "../../abbreviations/FormulaText";
 import { rolePlugin } from "../../../lib/roles/worker";
 import { useNetwork } from "../../../lib/net/network";
-import { fitting, foundIn, foundNotes, listSaid, NAMES_ROLE, onlyFound, unaskedSaid, type Answer, type FoundBy, type NamedStructure } from "./chem/nameLookup";
+import { fitting, foundIn, foundNotes, listSaid, lookupHosts, lookupPurpose, NAMES_ROLE, onlyFound, unaskedSaid, type Answer, type FoundBy, type NamedStructure } from "./chem/nameLookup";
 import { lookUpNames, notAddedSaid, offlineSaid, readyToLookUp } from "./chem/nameLookupRun";
 import { useReaders } from "../../../lib/calc/workers";
 import { ArrowPathIcon } from "@heroicons/react/24/outline";
-import { Elapsed } from "./components/Elapsed";
+import { Elapsed } from "../../controls/Elapsed";
 import { pluginsFilling } from "../../../lib/calc/catalog";
 
 /** What Quick Add puts down where it was opened. */
@@ -319,7 +319,7 @@ export default function QuickAdd({
   onFound?: (found: NamedStructure, service: string, ask: QuickAddAsk) => Promise<void>;
   /** What a name looked up brought instead of a structure, once Quick Add has closed: said on the page, as what was asked and did not come is. */
   onSaid?: (words: string) => void;
-  /** A name still being looked up as Quick Add closes by anything but Escape: said on the page from then on (./components/LookUpsGoingOn). */
+  /** A name still being looked up as Quick Add closes by anything but Escape: said on the page from then on (./lookUpUnderWay). */
   onGoesOn?: (under: LookUpUnderWay) => void;
   /** Coordinates pasted in the SMILES field - a paper's, copied from a PDF: the structures they hold, shown before they are placed (lib/io/coordinates). */
   onCoordinates?: (structures: CoordinateStructure[]) => void;
@@ -696,7 +696,7 @@ function SmilesField({
     setLooked({ name, going: true, since: Date.now() });
     void sendLookUp(
       name,
-      asking.map((p) => p.name),
+      asking.map((p) => ({ name: p.name, purpose: lookupPurpose(p.id, lookupHosts(p)) })),
       (signal) => lookUpNames(asking, name, undefined, signal),
       ask,
       () => asked.current === mine,

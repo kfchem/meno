@@ -1,8 +1,10 @@
 import { renderToString } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { cornerRight } from "../pageCorner";
-import NetworkToasts, { CornerBox } from "./NetworkToasts";
-import { taskLook } from "./taskLook";
+import { CornerStack } from "../CornerStack";
+import NetworkToasts, { NetworkCard } from "./NetworkToasts";
+import type { CornerCard } from "./cornerCards";
+import { endedSaid, taskLook } from "./taskLook";
 import type { NetConnection, NetTask } from "../../lib/net/network";
 
 // Vitest runs in Node: the notices' container is drawn to a string, and
@@ -14,12 +16,12 @@ const right = (html: string) => /bottom-3[^"]*"[^>]*style="right:([\d.]+)px"/.ex
 describe("the notices in the corner", () => {
   it("sit in the window's corner, as ever, with no panel at its right side", () => {
     expect(right(renderToString(<NetworkToasts onOpen={() => {}} />))).toBe("12");
-    expect(right(renderToString(<CornerBox right={cornerRight(0)} />))).toBe("12");
+    expect(right(renderToString(<CornerStack right={cornerRight(0)} />))).toBe("12");
   });
 
   it("sit left of a panel standing at the window's right side, by the same distance", () => {
-    expect(right(renderToString(<CornerBox right={cornerRight(360)} />))).toBe("372");
-    expect(right(renderToString(<CornerBox right={cornerRight(512.5, 1280)} />))).toBe("524.5");
+    expect(right(renderToString(<CornerStack right={cornerRight(360)} />))).toBe("372");
+    expect(right(renderToString(<CornerStack right={cornerRight(512.5, 1280)} />))).toBe("524.5");
   });
 });
 
@@ -41,5 +43,38 @@ describe("a task's card", () => {
     const done = taskLook(task({ ended: 2, outcome: "done" }), [conn({})]);
     expect([done.failed, done.stopped, done.running]).toEqual([false, null, false]);
     expect(taskLook(task({}), []).running).toBe(true);
+  });
+
+  it("has a request the person took back on the record as stopped by them, one that failed as failed", () => {
+    const ended = (c: Partial<NetConnection>) => endedSaid(conn({ started: 1000, ended: 4100, ...c }));
+    expect(ended({ outcome: "done", stopped: "person", reason: "stopped by you" })).toBe("stopped by you after 3.1 s");
+    expect(ended({ outcome: "done", reason: "the server closed it" })).toBe("done in 3.1 s");
+    expect(ended({ outcome: "failed", reason: "timed out" })).toBe("failed: timed out");
+    expect(ended({ outcome: "blocked", reason: "Meno is offline", stopped: "offline" })).toBe("blocked: Meno is offline");
+    const back = taskLook(task({ ended: 2, outcome: "done", stopped: "person" }), [conn({ stopped: "person" })]);
+    expect([back.failed, back.refused.length, back.hosts]).toEqual([false, 0, ["names.example.org"]]);
+  });
+
+  const html = (card: CornerCard) => renderToString(<NetworkCard card={card} onOpen={() => {}} onDismiss={() => {}} />).replace(/<!-- -->/g, "");
+  const words = (card: CornerCard) => html(card).replace(/<svg.*?<\/svg>/g, "").replace(/<\/?(button|div)[^>]*>/g, "|").replace(/<[^>]+>/g, "").replace(/\|+/g, "|");
+  const asked = (since: number) => ({ key: "t", said: { before: "Looking up “", name: "aspirin", after: "” at Names…" }, purposes: ["lookup:p@h"], since, stop: () => {} });
+
+  it("says of what was asked for its name, of whom, where to, how much, how long - and has Stop, no part of what opens the record", () => {
+    const card: CornerCard = { key: "t", at: 1, asked: asked(Date.now() - 7100), conns: [conn({ received: 5222, outcome: "open" })] };
+    expect(words(card)).toBe("|Looking up “aspirin” at Names…5.1 KB from names.example.org · 7 s|Stop|");
+    // (a long name shortened, the words about it whole)
+    expect(html(card)).toContain('<span class="truncate">aspirin</span>');
+    expect(html(card).match(/<button/g)).toHaveLength(2);
+    expect(html(card)).toMatch(/<\/button><button[^>]*>Stop<\/button>/);
+    expect(words({ ...card, asked: asked(Date.now()), conns: [] })).toBe("|Looking up “aspirin” at Names…Starting…|Stop|");
+    expect(words({ ...card, asked: asked(Date.now()), conns: [], waits: true })).toBe("|Looking up “aspirin” at Names…Waiting…|Stop|");
+  });
+
+  it("says of any other task what it always has, with no Stop", () => {
+    const of = (t: Partial<NetTask>, c: Partial<NetConnection> = {}) => words({ key: "t", at: 1, task: task(t), conns: [conn(c)] });
+    expect(of({})).toBe("|Looking names up5 B from names.example.org|");
+    expect(of({ ended: 2, outcome: "done" })).toBe("|Looking names up5 B from names.example.org · done|");
+    expect(of({ ended: 2, outcome: "failed" })).toBe("|Looking names up5 B from names.example.org · failed|");
+    expect(words({ key: "b", at: 1, conns: [conn({ taskId: null, outcome: "blocked", reason: "Meno is offline" })] })).toBe("|Kept from the network: names.example.orgMeno is offline|");
   });
 });
