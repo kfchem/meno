@@ -1481,9 +1481,24 @@ on a page), and the **Newman projection** (`newman`).
   the picture's order, the numbers of its depths not compared): a face of a cage that Clean-up draws on a chair's picture - tetrodotoxin's
   carbocycle - is a chair to new bonds. A bond led out of one of its atoms goes to an axial or equatorial place of a chair through it: each
   bond of the atom that is not a bond of that ring holds the place nearest the way it is drawn, so an atom where the cage branches offers the
-  one place left and a full atom none; the place is named only where every six-ring through the atom is drawn as a chair and all give it the
-  same kind. Its menu is as for any cage - no *Draw flat*, no *Flip chair*, nothing fused - since Clean-up draws such a system in perspective
+  one place left and a full atom none; the place is named by the cage's solid (below), and where that has nothing to say - a bridge drawn by
+  hand across a chair of the tool's, which has no depth - by the picture, only where every six-ring through the atom is drawn as a chair and
+  all give it the same kind. Its menu is as for any cage - no *Draw flat*, no *Flip chair*, nothing fused - since Clean-up draws such a system in perspective
   either way, and 3D made from it says nothing of a conformation on its account.
+- **Axial and equatorial at a cage's atoms.** The first bond led out of any atom of a cage or a bridged system in perspective (every ring atom of
+  it with its depth) has the pointer's tip too, wherever one of the two words is right; the bond itself goes as it would without one. The words
+  belong to a chair (Pure Appl. Chem. 1996, 68, 2193), so they are told by the forms the rings take in the cage's solid, not by the
+  picture (`lib/chem/perception/projection/cageWords`): every six-membered ring through the atom is a chair in the solid, the drawing shows it
+  as that same chair, and all of them give the place one word - axial within 40 degrees of the ring's axis, equatorial within 40 degrees of
+  its middle plane. A CH of adamantane says "equatorial", for it is that to all three of its chairs; at a CH2 of it each place is axial to one chair
+  and equatorial to the other, and nothing is said. Nothing is said at a boat's atoms (bicyclo[2.2.2]octane, norbornane; its places are bowsprit
+  and flagpole at two of them, and have no name at the other four), a twist-boat's (twistane), or those in no six-membered ring (cubane,
+  the two-carbon bridge of a tropane); at an atom of a double bond; or where a wedge at the atom states its configuration. The place meant is
+  the one the drawing is read by, the nearest seen to the way the bond is led - beside a group already there, the two of them the way that fits
+  both - and about half way between two (12 degrees either side) nothing is said. The solid is the core's own (`projection/cageFit`), the one
+  the layout's reader fits, kept so by a test. It is found in a worker (`projections/cageTip`, `cageTipWorker`), for the solid of a cage
+  of twenty atoms can take a fifth of a second: the tip is empty until then, once for each drawing. R and S are not said: they are shown
+  when asked for.
 - **Fusing** (a ring bond of a chair that stands alone right-clicked; `projections/fuse`): three ways, never two - *Fuse a chair, trans*,
   *Fuse a chair, cis on the upper face*, *Fuse a chair, cis on the lower face* - a second chair fused on the bond (`fused` of the solids), drawn on
   the first ring's four lines, each bond one bond long, as one step. trans takes the two equatorial places of the bond's atoms, which point apart,
