@@ -1,5 +1,5 @@
 import { useFrame, useThree } from "@react-three/fiber";
-import { useEffect, useMemo } from "react";
+import { memo, useEffect, useMemo } from "react";
 import type * as THREE from "three";
 import { ShapeLayer } from "./shapeLayer";
 import type { Shape } from "./shapes";
@@ -20,8 +20,10 @@ export const PAGE_GL_ORDER = 110;
  * fainter), a control as large as a hand needs it - the zoom told to the
  * shader each frame, nothing packed again for it.
  */
-export default function PageShapes({ items, order = PAGE_GL_ORDER }: { items: readonly Shape[]; order?: number }) {
-  const { gl, camera, invalidate } = useThree();
+export default memo(function PageShapes({ items, order = PAGE_GL_ORDER }: { items: readonly Shape[]; order?: number }) {
+  const gl = useThree((s) => s.gl);
+  const camera = useThree((s) => s.camera);
+  const invalidate = useThree((s) => s.invalidate);
   const layer = useMemo(() => new ShapeLayer(order), [order]);
   useEffect(() => () => layer.dispose(), [layer]);
   useEffect(() => {
@@ -30,4 +32,4 @@ export default function PageShapes({ items, order = PAGE_GL_ORDER }: { items: re
   }, [items, layer, invalidate]);
   useFrame(() => layer.view((camera as THREE.OrthographicCamera).zoom || 1, gl.getPixelRatio()));
   return <primitive object={layer.mesh} />;
-}
+});
