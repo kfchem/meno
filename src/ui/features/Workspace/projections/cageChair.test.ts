@@ -53,10 +53,11 @@ describe("tetrodotoxin as Clean-up draws it: a ring of its cage on the chair too
   const ttx = drawnFromSmiles(smilesOf("Tetrodotoxin"));
   const all = new Set(ttx.atoms.map((a) => a.id));
 
-  it("gives every heavy atom but the O of its CH2OH a depth, and draws no wedge", () => {
+  it("gives every heavy atom but the O of its CH2OH a depth, and draws one wedge: on the bond out of the cage at C14, on a ring that looks flat", () => {
     expect(ttx.atoms).toHaveLength(22);
     expect(ttx.atoms.filter((a) => a.z == null).map((a) => `${a.el}${a.id}`)).toEqual(["O22"]);
-    expect(ttx.bonds.filter((b) => b.stereo)).toEqual([]);
+    expect(ttx.bonds.filter((b) => b.stereo).map(({ a, b, stereo, narrow }) => ({ a, b, stereo, narrow }))).toEqual([{ a: 14, b: 15, stereo: "up", narrow: 14 }]);
+    expect(ttx.atoms.find((a) => a.id === 14)!.stereoCentre).toBeUndefined();
   }, measured(1300));
 
   it("has one ring with depth that lies on the chair's picture, its near and far in the picture's order but its depths not the picture's", () => {
@@ -85,11 +86,12 @@ describe("tetrodotoxin as Clean-up draws it: a ring of its cage on the chair too
     expect(flipOf(ttx, all)).toBeNull();
   }, measured(1300));
 
-  it("with every depth taken off, reads each of its centres as unread and none as the other configuration, and says nothing of its rings", () => {
+  it("with every depth taken off, reads each of its centres as unread but the one with a wedge, and none as the other configuration, and says nothing of its rings", () => {
     const off = flat(ttx);
     const differences = compared(stereoOf(ttx), stereoOf(off));
     expect(stereoOf(ttx).centres.size).toBe(9);
-    expect(differences.filter((d) => d.how === "opened")).toHaveLength(9);
+    expect(differences.filter((d) => d.how === "opened")).toHaveLength(8);
+    expect([...stereoOf(off).centres.keys()]).toEqual([14]);
     expect(differences.filter((d) => d.how !== "opened")).toEqual([]);
     const d = drawingOf(off);
     expect(recognisedSaid(d.atoms, d.bonds, cageViews).size).toBe(0);

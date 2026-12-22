@@ -93,7 +93,8 @@ export function identityInputOf(part: Model): { input: IdentityInput; unread: nu
     unread: unreadWedges(drawing, read).map((i) => part.atoms[i].id),
     bondAt,
     get perspective() {
-      return (perspective ??= recognisedSaid(drawing.atoms, drawing.bonds, cageViews));
+      // (a centre with a wedge of its own, as one of a cage on a ring that looks flat takes it, is read from that, not from the ring)
+      return (perspective ??= new Map([...recognisedSaid(drawing.atoms, drawing.bonds, cageViews)].filter(([i]) => !drawing.bonds.some((b) => b.wedge?.narrow === i))));
     },
   };
 }

@@ -454,7 +454,8 @@ describe("cleanUp", () => {
     const drawnC4 = s.model.atoms.find((a) => a.id === id(c4))!;
     expect(drawnC4.stereoCentre).toBe(true);
     expect(s.model.bonds.some((b) => (b.a === id(c4) || b.b === id(c4)) && (b.stereo === "up" || b.stereo === "down"))).toBe(false);
-    expect(s.model.bonds.some((b) => b.stereo === "up" || b.stereo === "down")).toBe(false);
+    // (one centre is drawn with a wedge: C13, on a ring that looks flat)
+    expect(s.model.bonds.filter((b) => b.stereo === "up" || b.stereo === "down").map((b) => b.narrow)).toEqual([id(13)]);
     for (const path of ["tetrodotoxin.mol", "tetrodotoxin.sdf"]) {
       const text = structureFileText(drawnOf(s), path);
       const read = moleculesToEditorModel(readMoleculesFromText(text, path.endsWith(".sdf") ? "sdf" : "mol")).model;
@@ -478,15 +479,15 @@ describe("cleanUp", () => {
     }
   }, measured(3_100));
 
-  it("tells the plugin that makes it in 3D every centre of tetrodotoxin, drawn in perspective with no wedge at all", async () => {
+  it("tells the plugin that makes it in 3D every centre of tetrodotoxin, drawn in perspective with one wedge", async () => {
     const given = fromSmiles("C([C@@]1([C@H]2[C@@H]3[C@H](N=C(N[C@@]34[C@@H]([C@@H]1O[C@]([C@H]4O)(O2)O)O)N)O)O)O");
     const { store } = canvas(flatDrawing(given));
     await cleanUp(store);
     const drawn = store.getState().model;
-    expect(drawn.bonds.some((b) => b.stereo === "up" || b.stereo === "down")).toBe(false);
+    expect(drawn.bonds.filter((b) => b.stereo === "up" || b.stereo === "down")).toHaveLength(1);
     const shown = stereo(drawn);
     expect(shown.size).toBe(given.atoms.filter((a) => a.tetra).length);
-    // (each centre the drawing shows by its depth alone, told the plugin by a wedge in the block - before, none of them was)
+    // (each centre the drawing shows by its depth alone, told the plugin by a wedge in the block)
     const { block, told } = toldTo3d(drawn);
     // (the H a wedge needed, added to the block after every atom of the drawing: the places the drawing's atoms and bonds
     //  hold in the block - those the block names - are its own, as many as it has, the H none of them)

@@ -2,8 +2,10 @@
  * A drawing's rings in perspective that it gives no depth to, their depth worked out (./recognise) so that `readStereo` reads them as it
  * reads a drawing with depth (docs/EDITOR-2D.md, *Drawn in perspective*). A ring system of six-rings drawn as chairs - one ring, or chairs
  * fused on bonds - a ring of five or six drawn as a Haworth ring, or a bridged system or a cage drawn as a view of the engine's solid for
- * it, a bold bond its near edge; no atom of it with a depth already, no wedge at any of its atoms (a wedge reads as it always did);
- * anything else is as drawn. The drawing is not changed: its atoms come back with a depth, and as stereocentres, for the reading.
+ * it, a bold bond its near edge; no atom of it with a depth already, no wedge at any of its atoms (a wedge reads as it always did) but
+ * one out of a cage from an atom on a ring that looks flat, which takes its mark there (./cageMarks); anything else is as drawn. The
+ * drawing is not changed: its atoms come back with a depth, and as stereocentres, for the reading - each but those ./cageMarks names,
+ * which only a mark says.
  *
  * The rings are the core's (../rings), and so is whether they are a bridged system or a cage (../cages). How Meno draws one in perspective
  * is the layout engine's, which the core may not import: those views come from whoever asks (`CageViewsOf`, lib/layout/recognised); asked
@@ -12,9 +14,10 @@
 import { READ_AS_HAWORTH, READ_IN_PERSPECTIVE, recogniseByViews, recogniseChairs, recogniseHaworth, type Recognised } from "./recognise";
 import { ringSystemsOf, smallestRings } from "../rings";
 import { bridgedRings, isCage } from "../cages";
-import { ofTheStructure } from "../graph";
+import { ofTheStructure, type ChemGraph } from "../graph";
 import { readStereo, threeRingPairs, type DrawnAtom, type DrawnBond } from "../stereo/from2d";
 import { notCandidate } from "../stereo/candidates";
+import { markedInCages } from "./cageMarks";
 
 /** What is said of a chair's ring atom whose group is drawn half way between axial and equatorial, its configuration not read. */
 export const BETWEEN_AXIAL_AND_EQUATORIAL = "a group drawn between axial and equatorial: not read";
@@ -88,10 +91,16 @@ function recognise(atoms: readonly DrawnAtom[], drawn: readonly DrawnBond[], cag
   // (the chairs read in depth, each ring system's atoms: their groups asked after, below - a Haworth ring's group drawn neither up nor down
   //  is no Haworth ring's, read as drawn)
   const chairsRead: (readonly number[])[] = [];
+  let asGraph: ChemGraph | null = null;
+  const graph = () => (asGraph ??= { atoms: atoms.map((a) => ({ el: a.el ?? "C", hs: a.hs, ...(a.charge ? { charge: a.charge } : {}) })), bonds: bonds.map((b) => ({ a: b.a, b: b.b, order: b.order })) });
   for (const sys of ringSystemsOf(atoms.length, allRings)) {
     if (sys.atoms.some((i) => atoms[i].z != null)) continue;
-    // (a wedge at any atom of it: read as it always was)
-    if (sys.atoms.some((i) => neighbours[i].some((n) => bondOf.get(key(i, n))?.wedge))) continue;
+    // (the atoms of a cage that take their mark on the bond out of it, as they lie: asked for only where it is one)
+    let byMark: ReadonlySet<number> | null = null;
+    const marked = () => (byMark ??= markedInCages(graph(), (i) => atoms[i], (i) => sys.atoms.includes(i)));
+    // (a wedge at any atom of it, but such a mark, narrow there - one along a bond of the cage is wide at its other atom: read as it always was)
+    const wedgeAt = (i: number, n: number) => bondOf.get(key(i, n))?.wedge;
+    if (sys.atoms.some((i) => neighbours[i].some((n) => wedgeAt(i, n) && (wedgeAt(i, n)!.narrow !== i || !marked().has(i))))) continue;
     // (each ring's atoms in order round it, as places in the system)
     const local = new Map(sys.atoms.map((i, k) => [i, k]));
     const rings = sys.rings.map((r) => allRings[r]);
@@ -111,10 +120,10 @@ function recognise(atoms: readonly DrawnAtom[], drawn: readonly DrawnBond[], cag
       if (got.kind === "unread") for (const i of sys.atoms) said.set(i, got.why);
       if (got.kind !== "depth") continue;
       // (every atom of it a centre, as a tool's projection makes them: whether a centre's sense says anything - quinuclidine's N, whose two
-      //  alike arms run between the same two atoms, says none - is identity's to tell, not the reader's)
+      //  alike arms run between the same two atoms, says none - is identity's to tell, not the reader's; but those only a mark says)
       out ??= atoms.map((a) => a);
       sys.atoms.forEach((i, k) => {
-        out![i] = { ...atoms[i], z: got.z[k], centre: true };
+        out![i] = { ...atoms[i], z: got.z[k], ...(marked().has(i) ? {} : { centre: true }) };
         said.set(i, READ_IN_PERSPECTIVE);
       });
       continue;
@@ -152,13 +161,12 @@ function recognise(atoms: readonly DrawnAtom[], drawn: readonly DrawnBond[], cag
   //  N with its H - carries none to read, wherever its group is drawn
   if (out && chairsRead.length) {
     const read = readStereo(out, bonds).tetra;
-    const graph = { atoms: atoms.map((a) => ({ el: a.el ?? "C", hs: a.hs, ...(a.charge ? { charge: a.charge } : {}) })), bonds: bonds.map((b) => ({ a: b.a, b: b.b, order: b.order })) };
     for (const ring of chairsRead) {
       const inRing = new Set(ring);
       for (const i of ring) {
         const around = neighbours[i];
         if (read.has(i) || atoms[i].hs > 1 || around.length + atoms[i].hs !== 4 || !around.some((n) => !inRing.has(n))) continue;
-        if (notCandidate(graph, { kind: "centre", at: i }) != null) continue;
+        if (notCandidate(graph(), { kind: "centre", at: i }) != null) continue;
         said.set(i, BETWEEN_AXIAL_AND_EQUATORIAL);
       }
     }

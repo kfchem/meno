@@ -454,6 +454,65 @@ describe("a bridged system drawn bond by bond, a bold bond its near edge (norbor
   });
 });
 
+describe("a cage drawn bond by bond, its near edge bold, with stereocentres on rings that look flat (a diamantane's methyl and OH)", () => {
+  // (as the engine draws it, every bond in its place and its two marks, but with no depth: C1 with the methyl and C14 with the OH each stand on
+  //  rings drawn as flat hexagons, and C7 is a bridgehead)
+  const handDrawn = (smi: string) => {
+    const input = fromSmiles(smi);
+    const out = layout2D(input)!;
+    const inRing = (i: number) => input.bonds.filter((b) => b.a === i || b.b === i).length > 1;
+    const depth = (i: number) => (inRing(i) ? out.depth[i]! : -Infinity);
+    const near = input.bonds.map(({ a, b }, k) => ({ k, z: depth(a) + depth(b) })).sort((p, q) => q.z - p.z)[0].k;
+    const byHand = (wedges: readonly { from: number; to: number; stereo: "up" | "down" }[]) => ({
+      atoms: input.atoms.map((a, i): DrawnAtom => ({ x: out.x[i], y: out.y[i], hs: a.hs ?? 0, el: a.el })),
+      bonds: input.bonds.map(({ a, b, order }, k): DrawnBond => {
+        const w = wedges.find((v) => (v.from === a && v.to === b) || (v.from === b && v.to === a));
+        return { a, b, order, ...(k === near ? { bold: true } : {}), ...(w ? { wedge: { narrow: w.from, stereo: w.stereo } } : {}) };
+      }),
+    });
+    return { input, out, byHand };
+  };
+  const { input, out, byHand } = handDrawn("C[C@H]1C2CC3C4C[C@@H]5CC(C14)C(C2)C3[C@H]5O");
+  const read = (d: ReturnType<typeof byHand>) => readStereo(depthOf(d.atoms, d.bonds), d.bonds).tetra;
+  /** Of the three centres, how each is read: as given, as the other configuration, or not. */
+  const as = (t: ReturnType<typeof read>) => [1, 7, 14].map((c) => (!t.has(c) ? "unread" : sameConfiguration(t.get(c)!, input.atoms[c].tetra!) ? "given" : "other"));
+  const other = (w: (typeof out.wedges)[number]) => ({ ...w, stereo: w.stereo === "up" ? ("down" as const) : ("up" as const) });
+
+  it("is read with its marks: those centres from them, the bridgehead from the solid", () => {
+    expect(new Set(out.wedges.map((w) => `${w.from}>${w.to}`))).toEqual(new Set(["1>0", "14>15"]));
+    const d = byHand(out.wedges);
+    const depth = depthOf(d.atoms, d.bonds);
+    expect([1, 7, 14].map((c) => [depth[c].z != null, depth[c].centre ?? false])).toEqual([[true, false], [true, true], [true, false]]);
+    expect(as(read(d))).toEqual(["given", "given", "given"]);
+    // (one the other way: that centre alone the other configuration)
+    expect(as(read(byHand(out.wedges.map((w) => (w.from === 1 ? other(w) : w)))))).toEqual(["other", "given", "given"]);
+  });
+
+  it("states nothing at those centres by a plain bond, and the bridgehead as before", () => {
+    expect(as(read(byHand([])))).toEqual(["unread", "given", "unread"]);
+    expect(as(read(byHand(out.wedges.filter((w) => w.from === 1))))).toEqual(["given", "given", "unread"]);
+  });
+
+  it("is not read from its solid with a wedge along the cage, one narrow at the group, or one at any other atom of it: by its wedges alone, as before", () => {
+    const d = byHand([]);
+    const near = d.bonds.find((b) => b.bold)!;
+    const wedgeOn = (a: number, b: number, narrow: number) => d.bonds.map((q): DrawnBond => ((q.a === a && q.b === b) || (q.a === b && q.b === a) ? { ...q, wedge: { narrow, stereo: "up" } } : q));
+    const along = d.bonds.filter((b) => b !== near && [b.a, b.b].includes(1) && ![b.a, b.b].includes(0));
+    expect(along.length).toBeGreaterThan(0);
+    for (const [a, b, narrow] of [[14, 15, 15], ...along.map((q) => [q.a, q.b, 1])]) {
+      const bonds = wedgeOn(a, b, narrow);
+      expect(bonds.filter((q) => q.wedge), `${a}-${b}`).toHaveLength(1);
+      expect(depthOf(d.atoms, bonds), `${a}-${b}`).toBe(d.atoms);
+    }
+    // (with a methyl on the bridgehead, out of the cage: that plain, the cage is read; on a wedge, it is not)
+    const more = handDrawn("C[C@H]1C2CC3C4C[C@@]5(C)CC(C14)C(C2)C3[C@H]5O").byHand([]);
+    expect(depthOf(more.atoms, more.bonds)[7].z).toBeDefined();
+    const wedged = more.bonds.map((q): DrawnBond => (q.a === 7 && q.b === 8 ? { ...q, wedge: { narrow: 7, stereo: "up" } } : q));
+    expect(wedged.filter((q) => q.wedge)).toHaveLength(1);
+    expect(depthOf(more.atoms, wedged)).toBe(more.atoms);
+  });
+});
+
 describe("no drawing the engine makes in the plane is taken for a chair", () => {
   it("leaves every flat ring of the layout fixtures as drawn: nothing is given a depth but what the engine itself drew in perspective", () => {
     const smis = [
