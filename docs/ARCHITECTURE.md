@@ -677,7 +677,19 @@ What is left before the editor counts as finished, and in what order, is in
   are; structures are laid out together where a name's letters, a note on
   a bond or a bond in perspective reaches from one to the other, and a
   drawing with a bracket (an S-group) is laid out whole. A glide moves only
-  the structures that changed. The round caps are one instanced mesh; the hit areas of atoms and bonds are
+  the structures that changed. While a gesture carries a structure whole, each
+  frame costs only what the gesture can change (docs/EDITOR-2D.md,
+  *Pointer and keys, in 2D and 3D*): shifted, its layout is shifted with it (`carriedLayout`);
+  turned by the selection's handle, it is laid out at each place by
+  `layoutMolecule` with a `Turning`, which notes at the first place what a turn
+  leaves as it is - bond orders, groups, the letters' outlines, each bond as it
+  was drawn - and draws anew only the bonds a label stands at, and a double
+  bond whose second line goes over to its other side. What is made of a
+  structure from its atoms and bonds alone (`utils/byStructure`: the stereo
+  marks) is kept while it is only carried, by the same test (`rigidMotion`), and
+  made again once the gesture ends; and the page itself, its menus and its
+  panels, are not drawn again at each move, only the layers that show the
+  drawing (`DrawingMarks2D`). The round caps are one instanced mesh; the hit areas of atoms and bonds are
   never drawn (picking does not ask whether a material is); the ring
   circles the canvas offers are found without a second layout
   (`ringCircles`), when the pointer looks for one; R, S, E and Z are placed

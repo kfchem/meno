@@ -1872,14 +1872,25 @@ interface does under the press, its wider shadow drawn in to half.
   an angle it is passing through. Molecules in 3D it turns by
   themselves, one or several, or each with Shift, turn freely, never in
   steps (the maintainer, 2026-11-11: a molecule in 3D has no grid to keep
-  to); with a drawing selected they turn in its steps. While it turns, or
-  a selection is dragged, each frame only draws: a structure only carried keeps its
-  layout, turned and moved with it, its labels upright beside their atoms,
-  and electron-pushing arrows on it are carried likewise; each is laid out
-  again once, as it is let go (found on a Surface, 2026-10-24: a turn was
-  choppy). Let go, nothing jumps: a label set otherwise now - OH become HO
-  - goes over as the one carried fades out by its atom and the one set now
-  fades in, together (`DURATION.quick`); an arrow eases from the curve
+  to); with a drawing selected they turn in its steps.
+- **While a selection turns, or is dragged, it follows the pointer in every
+  frame**, however long the structure: each of its atoms is drawn where the
+  pointer has it, never on its way there (the ends of a long peptide go many
+  bonds' lengths in one frame of a quick turn, and an eased glide would leave
+  them behind the whole way). Each frame works out only what the gesture can
+  change. Dragged, a structure keeps its layout, moved with it. Turned, it is
+  laid out where it is then - its labels upright, the H of each on the side
+  it goes there, the bonds ending at them - and the rest of it, which a turn
+  leaves as it is, is turned with it as it was drawn: a bond with no label at
+  an end, the count of each atom's H, the notes on its configuration
+  (docs/ARCHITECTURE.md, *Rendering*). A label set otherwise from one frame to
+  the next - NH become HN - goes over as the one it was fades out by its atom
+  and the one it is fades in, together (`DURATION.quick`). Electron-pushing
+  arrows on it are carried round. What is read from the drawing - a
+  stereocentre drawn by luck, too many bonds - stays as it was read, and all
+  of it is laid out and read again once, as it is let go (found on a Surface,
+  2026-10-24: a turn was choppy). Let go, nothing jumps: a label set otherwise
+  now goes over in the same way; an arrow eases from the curve
   carried to the one laid now (`DURATION.move`), or, not drawn with as
   many dots, the one fades out as the other comes in. A frame that would put the selection where it already is - a
   step of 15 degrees held, a drag held on a guide - puts nothing.
@@ -3212,8 +3223,10 @@ All hover-based, as above.
     too, in that line's words. Worked out by Meno
     itself, with or without the plugin, whatever made the drawing - a
     Clean-up, a SMILES, a hand - and never in an exported picture
-    (`unsureStereo`, `unsureOf`). The engine draws none so where it can
-    help it (docs/LAYOUT-2D-TUNING.md, *A wedge that reads by luck*).
+    (`unsureStereo`, `unsureOf`). A structure turned or moved whole keeps
+    its marks as they were read, and is read again once it is let go. The
+    engine draws none so where it can help it (docs/LAYOUT-2D-TUNING.md, *A
+    wedge that reads by luck*).
   - How R, S, E and Z are written (2026-10-05, the maintainer: the
     parentheses looked clumsy, and a drawing's needs no colour; Meno's own
     style without parentheses, the journals' after IUPAC or their own
