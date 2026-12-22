@@ -196,10 +196,11 @@ describe("when a large ring gives", () => {
     expect(furanOff(it)).toBeCloseTo(12, 1);
   }, measured(12000));
 
-  it("not where it would lay an atom on another: two more atoms to the cage, one fewer between the furans, one more to the ester", () => {
-    const smiles = relative(4, 1, 2);
+  it("not where it would trade one fault for another - a crossing for an atom on an atom: one more atom between the furans, two more to the ester", () => {
+    const smiles = relative(2, 3, 3);
+    // (one of the two crossings is the cage's own)
+    expect(drawn(fromSmiles(smiles)).faults).toMatchObject({ overlaps: 0, crossings: 2 });
     expect(drawn(giving(smiles)).faults.overlaps).toBe(1);
-    expect(drawn(fromSmiles(smiles)).faults).toMatchObject({ overlaps: 0, crossings: 1 });
   }, measured(12000));
 
   it("not where only its cage's own bonds cross, as halichondrin B's do: its tetrahydrofuran 12 degrees out, its ring on the lattice", () => {
