@@ -160,8 +160,8 @@ describe("the gaps Clean-up lays in ginkgolide B", () => {
     expect(marks(readWorkspace(workspaceText(store.getState()))!.drawn.bonds)).toEqual(marks(placed.bonds));
     const record = readRecord(recordText({ atoms: placed.atoms, bonds: placed.bonds }))!;
     expect(marks(record.bonds)).toEqual(marks(placed.bonds));
-    // (a record naming bonds it does not hold: those names dropped)
-    const odd = placed.bonds.map((b) => (b.behindLaid ? { ...b, behindLaid: [...b.behindLaid, 4999, "8"], noGap: [4999] } : b)) as Bond[];
+    // (a record naming bonds it does not hold, or with no list at all: those dropped)
+    const odd = placed.bonds.map((b) => (b.behindLaid ? { ...b, behindLaid: [...b.behindLaid, 4999, "8"], noGap: [4999] } : { ...b, behindLaid: 7 })) as unknown as Bond[];
     const read = readRecord(recordText({ atoms: placed.atoms, bonds: odd }))!.bonds;
     expect(marks(read)).toEqual(marks(placed.bonds));
     expect(read.some((b) => "noGap" in b)).toBe(false);
