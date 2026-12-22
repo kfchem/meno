@@ -351,10 +351,8 @@ impl Models {
     /// What a worker is on taken back by the person, before it is stopped for
     /// it (`ended`): its network task ends as stopped by them, not as failed.
     pub fn taken_back(&self, sidecar: &str) {
-        if let Some(w) = self.workers().get(sidecar) {
-            if let (Some(task), false) = (&w.task, w.asked.is_empty()) {
-                task.take_back();
-            }
+        if let Some(task) = self.workers().get(sidecar).and_then(|w| w.task.as_ref()) {
+            task.take_back();
         }
     }
 
