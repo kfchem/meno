@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { connectStoreToDocument, createEditorStore } from "./store";
 import { createWorkspaceDocument } from "./document";
 import { quickAddLeaves } from "./quickAddLeave";
-import { quickAddAsk, quickAddClosed, sendLookUp } from "./quickAddSmiles";
+import { quickAddAsk, quickAddClosed, sendLookUp, type LookUpUnderWay } from "./quickAddSmiles";
 import { putDownFound } from "./utils/quickAddSmiles";
 import type { Answer, NameFound, NamedStructure } from "./chem/nameLookup";
 import type { EditorState, Model } from "./store/types";
@@ -49,6 +49,7 @@ function editor() {
   const st = () => store.getState();
   const said: string[] = [];
   const field: Answer[][] = [];
+  const goingOn: LookUpUnderWay[] = [];
   /**
    * Quick Add opened at `at` on the page, and `name` looked up from its field: its answer to be given (`answer`), and Quick Add's
    * closing heard as QuickAdd hears it - a press elsewhere (`press`), a turn of the wheel (`wheel`), Escape (`escape`).
@@ -60,19 +61,23 @@ function editor() {
     const leaves = quickAddLeaves(
       () => false,
       (by) => {
-        quickAddClosed(ask, by);
+        quickAddClosed(ask, by, (under) => goingOn.push(under));
         st().setQuickAdd(null);
       },
       () => false,
     );
     let answer!: (answers: Answer[]) => void;
-    const sent = sendLookUp(name, () => new Promise<Answer[]>((r) => (answer = r)), ask, () => true, {
-      inField: (answers) => field.push(answers),
+    let signal!: AbortSignal;
+    const sent = sendLookUp(name, [SERVICE], (s) => ((signal = s), new Promise<Answer[]>((r) => (answer = r))), ask, () => true, {
+      inField: (answers) => void field.push(answers),
       draw: ({ f }) => void putDownFound(store, asked, drawn(), `Add ${f.title} (${f.id})`, () => ask.cancelled),
       say: (words) => said.push(words),
     });
     return {
       asked,
+      ask,
+      /** Whether its plugins were told to let it go. */
+      letGo: () => signal.aborted,
       press: () => leaves.outside(event("pointerdown")),
       wheel: () => leaves.outside(event("wheel")),
       escape: () => leaves.key(event("keydown", "Escape")),
@@ -90,7 +95,7 @@ function editor() {
       },
     };
   };
-  return { doc, store, st, said, field, lookUp };
+  return { doc, store, st, said, field, goingOn, lookUp };
 }
 
 /** The middle of the atoms' box. */
@@ -139,6 +144,51 @@ describe("a name looked up from Quick Add", () => {
     expect(st().model.atoms).toHaveLength(0);
     expect(field).toEqual([]);
     expect(said).toEqual([]);
+  });
+
+  it("is let go of at its plugins too by Escape, and never by a press elsewhere, which hands it to the page to say it goes on - once, till it has come", async () => {
+    const { goingOn, lookUp } = editor();
+    const a = lookUp({ x: 0, y: 0 });
+    a.escape();
+    expect(a.letGo()).toBe(true);
+    expect(goingOn).toEqual([]);
+    await a.answer({ none: true });
+    const b = lookUp({ x: 0, y: 0 }, "caffeine");
+    b.press();
+    expect(b.letGo()).toBe(false);
+    // (closing told twice - the press, then Quick Add fading: said once)
+    quickAddClosed(b.ask, "elsewhere", (under) => goingOn.push(under));
+    expect(goingOn.map((u) => [u.name, u.services])).toEqual([["caffeine", [SERVICE]]]);
+    let over = false;
+    void goingOn[0].done.then(() => (over = true));
+    await Promise.resolve();
+    expect(over).toBe(false);
+    await b.answer({ found: [aspirin], more: 0 });
+    expect(over).toBe(true);
+    expect(b.ask.under).toBeNull();
+  });
+
+  it("taken back on the page, Quick Add closed: let go of at its plugins, nothing added and nothing said", async () => {
+    const { st, said, goingOn, lookUp } = editor();
+    const q = lookUp({ x: 0, y: 0 });
+    q.press();
+    goingOn[0].stop();
+    expect(q.letGo()).toBe(true);
+    await q.answer({ found: [aspirin], more: 0 });
+    expect(st().model.atoms).toHaveLength(0);
+    expect(said).toEqual([]);
+  });
+
+  it("taken back in the field, Quick Add open: nothing comes of it, and the next name sent from the same field does", async () => {
+    const { field, goingOn, lookUp } = editor();
+    const q = lookUp({ x: 0, y: 0 });
+    q.ask.under!.stop();
+    await q.answer({ found: [aspirin], more: 0 });
+    expect(field).toEqual([]);
+    expect(q.ask.cancelled).toBe(false);
+    // (answered: nothing under way, so nothing goes on as Quick Add closes)
+    q.press();
+    expect(goingOn).toEqual([]);
   });
 
   it("adds nothing where the look-up fails after Quick Add closed, and says on the page what came instead", async () => {

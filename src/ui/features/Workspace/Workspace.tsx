@@ -260,6 +260,8 @@ import { structureInOutput } from "./chem/fromClipboard";
 import { leftOutSaid } from "./utils/readNotes";
 import { outputKindIn } from "../../../lib/calc/probe";
 import { NotRead } from "../../../lib/calc/read";
+import { Elapsed } from "./components/Elapsed";
+import { LookUpsGoingOn, useLookUpsGoingOn } from "./components/LookUpsGoingOn";
 import { groupTyped, namedDrawn, putDownFound, putDownSmiles } from "./utils/quickAddSmiles";
 import { newmanDrawing } from "./projections/newman";
 import { isProjection, onlyStandardSugarChairs } from "./projections/projection";
@@ -1461,6 +1463,7 @@ function WorkspaceContent({
       lost();
     };
   }, [active, store]);
+  const { goingOn, goesOn } = useLookUpsGoingOn();
   const closeQuickAdd = useCallback(() => store.getState().setQuickAdd(null), [store]);
   // (Space pressed twice on the page: Quick Add's field alone, in the middle of the view - not over a menu: hooks/useSpaceTwice)
   useSpaceTwice(active, { store, canvas: () => domRef.current, toWorld: clientToWorld, shut: () => !!menu });
@@ -2144,6 +2147,9 @@ function WorkspaceContent({
       : []),
   ];
 
+  // (whether the pill at the bottom right says something is under way)
+  const working = chem.state === "setting-up" || chem.state === "starting" || !!working3d || !!copyingShown || !!checkingFiles;
+
   return (
     <div
       ref={dropRef}
@@ -2238,7 +2244,7 @@ function WorkspaceContent({
         )}
       </AnimatePresence>
       <AnimatePresence>
-        {active && (chem.state === "setting-up" || chem.state === "starting" || working3d || copyingShown || checkingFiles) && (
+        {active && working && (
           <motion.div
             key="working"
             {...RISE}
@@ -2298,6 +2304,8 @@ function WorkspaceContent({
           </motion.div>
         )}
       </AnimatePresence>
+      {/* (a name still looked up once its Quick Add has closed: over the two above) */}
+      {active && <LookUpsGoingOn goingOn={goingOn} right={cornerRight(columnFilled ? 0 : cover)} bottom={atomMaps.mapping ? 84 : working ? 48 : 12} />}
       {/* (a structure carried out of a PDF, over everything: components/StructureFlight) */}
       <StructureFlight />
       {/* (a compound's structure by its number in a PDF's text: components/CompoundCard) */}
@@ -2535,6 +2543,7 @@ function WorkspaceContent({
             onSaid={(words) => {
               if (here.current) setChemError(words);
             }}
+            onGoesOn={goesOn}
             onCoordinates={(structures) => {
               const { at } = quickAdd;
               store.getState().setQuickAdd(null);
@@ -4037,25 +4046,6 @@ export default function Workspace({
  * each with Add - asking for the network as adding always does - and the
  * file read again once one is added.
  */
-/** How long something has been going, in whole seconds, once it has gone two: said beside what it is. */
-function Elapsed({ since }: { since: number }) {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const t = window.setInterval(() => setNow(Date.now()), 1000);
-    return () => window.clearInterval(t);
-  }, []);
-  const s = Math.floor((now - since) / 1000);
-  return (
-    <AnimatePresence initial={false}>
-      {s >= 2 && (
-        <motion.span key="elapsed" {...FADE} className="tabular-nums">
-          {s} s
-        </motion.span>
-      )}
-    </AnimatePresence>
-  );
-}
-
 /**
  * What the import alert offers where no plugin added reads a file: each
  * plugin that would - one here, added as any plugin is; one on offer

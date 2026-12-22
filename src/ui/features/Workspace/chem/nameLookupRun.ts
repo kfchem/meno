@@ -4,15 +4,18 @@
  * *Quick Add*): each asked at once, every answer waited for; the person
  * asked first, the first time, whether names may go to each one's hosts -
  * a no sends nothing there - and a worker started before that yes started
- * again so that it may go out. Nothing is kept on disk: the same name
- * looked up twice goes out twice.
+ * again so that it may go out. What a plugin answered is kept while Meno
+ * runs, so that the same name is there at once and goes out once
+ * (`KeptAnswers`); nothing is kept on disk. A look-up let go of (`signal`)
+ * is let go of at the plugin too: the next name never waits behind it.
  */
 import type { PythonPlugin } from "../../../../lib/calc/catalog";
 import { askToConnect, useNetwork, type ConsentRequest } from "../../../../lib/net/network";
 import { stopWorker, workerOf, workerRunning, type PluginWorker } from "../../../../lib/plugins/process";
 import { pyEnvReady } from "../../../../lib/pyEnv";
+import { ChemStopped } from "../../../../lib/roles/client";
 import { failureSaid, offlineWords, startFailure } from "../../../../lib/plugins/failureSaid";
-import { foundOf, listSaid, lookupConsentOf, lookupHosts, lookupPurpose, MOST_NAMED, NAME_MOST, type Answer, type NameFound, type NamedStructure } from "./nameLookup";
+import { foundIn, foundOf, listSaid, lookupConsentOf, lookupHosts, lookupPurpose, MOST_NAMED, NAME_MOST, type Answer, type NameFound, type NamedStructure } from "./nameLookup";
 import { workedOut, type WorkOutSteps } from "./foundWorkedOut";
 import { smilesBlock, STEREO_ASK_MS } from "./fromSmiles";
 
@@ -33,9 +36,34 @@ export type LookupSteps = {
   worker: (p: PythonPlugin) => Promise<PluginWorker>;
   running: (plugin: string) => boolean;
   stop: (plugin: string, why: string) => Promise<void>;
+  /** What was answered before, kept (`KeptAnswers`); none, and every look-up goes out. */
+  kept?: KeptAnswers;
   /** How what is said of a compound whose service gave its structure alone is worked out (./foundWorkedOut); none, and it stays as it came. */
   workOut?: WorkOutSteps;
 };
+
+/** How many names' answers are kept: far more than one sitting looks up, each a few structures' text. */
+export const KEPT_MOST = 500;
+
+/**
+ * What plugins answered, kept while Meno runs: the compounds found by a
+ * name, or that there is none - by plugin, its version and the name, so
+ * that a plugin updated is asked again - the oldest let go of past
+ * `most`. An error is never kept: what failed is asked again.
+ */
+export class KeptAnswers {
+  private readonly held = new Map<string, NameFound>();
+  constructor(private readonly most = KEPT_MOST) {}
+  private static key = (p: PythonPlugin, name: string) => JSON.stringify([p.id, p.version, name]);
+  get(p: PythonPlugin, name: string): NameFound | undefined {
+    return this.held.get(KeptAnswers.key(p, name));
+  }
+  put(p: PythonPlugin, name: string, found: NameFound): void {
+    if ("error" in found) return;
+    this.held.set(KeptAnswers.key(p, name), found);
+    if (this.held.size > this.most) this.held.delete(this.held.keys().next().value!);
+  }
+}
 
 /** Where Meno is offline: what the lookup row says, before anything is asked - of one plugin, or of several. */
 export const offlineSaid = (p: PythonPlugin | readonly PythonPlugin[]) => {
@@ -49,46 +77,85 @@ export const notAddedSaid = (p: PythonPlugin | readonly PythonPlugin[]) => {
   return ps.length === 1 ? `${ps[0].name} is not added: add it in Settings, Plugins` : `${listSaid(ps.map((q) => q.name))} are not added: add them in Settings, Plugins`;
 };
 
+/** A look-up let go of: nothing more is done for it. */
+const goOn = (signal?: AbortSignal) => {
+  if (signal?.aborted) throw new ChemStopped("The look-up was let go of");
+};
+
 /**
- * `name` looked up through `p`: what it found, none, or why not, in words -
- * never sent where the person has not allowed it, nor where Meno is
- * offline, nor where the name is longer than any is sent.
+ * `name` asked of `p`: what it found, none, or why not, in words - never
+ * sent where the person has not allowed it, nor where Meno is offline, nor
+ * where the name is longer than any is sent, nor where the plugin answered
+ * it before (`KeptAnswers`). Let go of (`signal`), it fails, and the
+ * plugin's worker is not kept on it.
  */
-export async function lookUpName(p: PythonPlugin, name: string, steps: LookupSteps = MENO_STEPS): Promise<NameFound> {
+export async function lookUpName(p: PythonPlugin, name: string, steps: LookupSteps = MENO_STEPS, signal?: AbortSignal): Promise<NameFound> {
   const asked = name.trim();
   if (!asked || asked.length > NAME_MOST) return { error: `A name of 1 to ${NAME_MOST} characters is looked up` };
+  const before = steps.kept?.get(p, asked);
+  if (before) return before;
   if (steps.offline()) return { error: offlineSaid(p) };
   // (a plugin that cannot run is not asked about: the chemist is never asked to allow what then does not happen)
   if (!(await steps.ready(p))) return { error: `${notAddedSaid(p)}.` };
   const hosts = lookupHosts(p);
-  const before = steps.allowed(lookupPurpose(p.id, hosts));
+  const allowed = steps.allowed(lookupPurpose(p.id, hosts));
+  goOn(signal);
   if (!(await steps.ask(lookupConsentOf(p)))) return { error: `Nothing was sent: looking names up at ${hosts.join(", ")} was not allowed.` };
   // (its worker started before it was allowed goes out nowhere: started again, now it may - the backend begins its task as it starts)
-  if (!before && steps.running(p.id)) await steps.stop(p.id, `${p.name} was started again: it may now look names up`);
+  if (!allowed && steps.running(p.id)) await steps.stop(p.id, `${p.name} was started again: it may now look names up`);
+  goOn(signal);
   // (one that cannot be started said so in Meno's words: lib/plugins/failureSaid)
   const worker = await steps.worker(p).catch((e: unknown) => {
     throw startFailure(p.name, e);
   });
-  const found = foundOf(await worker.chem.request("find_name", { name: asked, most: MOST_NAMED }, LOOKUP_MS), MOST_NAMED, hosts);
-  // (a structure given alone: what is said of it worked out by Meno, each at once)
-  const workOut = steps.workOut;
+  const found = foundOf(await worker.chem.request("find_name", { name: asked, most: MOST_NAMED }, { ms: LOOKUP_MS, signal }), MOST_NAMED, hosts);
+  steps.kept?.put(p, asked, found);
+  return found;
+}
+
+/** What is said of each structure given alone worked out by Meno, each at once (./foundWorkedOut): what a row that offers it among others says. */
+async function told(found: NameFound, workOut?: WorkOutSteps): Promise<NameFound> {
   if (!("found" in found) || !workOut) return found;
-  return { found: await Promise.all(found.found.map((f: NamedStructure) => workedOut(f, workOut))), more: found.more };
+  return { found: await Promise.all(found.found.map((f: NamedStructure) => workedOut(f, workOut).catch(() => f))), more: found.more };
 }
 
 /**
  * `name` looked up through each of `plugins` at once (`lookUpName`): every
  * answer waited for, each with who gave it, in the plugins' order - one
  * that fails, its failure in words as that plugin's answer, never the
- * others' end.
+ * others' end. Where several compounds were found, what their rows say of
+ * each is worked out; one alone is drawn with no row, so nothing is worked
+ * out before it is.
  */
-export async function lookUpNames(plugins: readonly PythonPlugin[], name: string, steps: LookupSteps = MENO_STEPS): Promise<Answer[]> {
-  return Promise.all(
+export async function lookUpNames(plugins: readonly PythonPlugin[], name: string, steps: LookupSteps = MENO_STEPS, signal?: AbortSignal): Promise<Answer[]> {
+  const answers = await Promise.all(
     plugins.map(async (p) => ({
       by: { id: p.id, name: p.name },
-      found: await lookUpName(p, name, steps).catch((e: unknown): NameFound => ({ error: failureSaid(e, "look-up", p.name) })),
+      found: await lookUpName(p, name, steps, signal).catch((e: unknown): NameFound => ({ error: failureSaid(e, "look-up", p.name) })),
     })),
   );
+  if (foundIn(answers).length < 2) return answers;
+  return Promise.all(answers.map(async (a) => ({ by: a.by, found: await told(a.found, steps.workOut) })));
+}
+
+/**
+ * The workers of `plugins` started while a name is typed, before it is
+ * sent, so that sending it waits for the service alone: only a plugin the
+ * person has allowed already to go out - one started before the yes goes
+ * out nowhere (`lookUpName`) - and that can run, Meno not offline. Nothing is
+ * asked of the person, and nothing goes out: a names plugin's worker is on
+ * the network only for a name it is asked. One that cannot start says so
+ * when a name is sent, not here.
+ */
+export function readyToLookUp(plugins: readonly PythonPlugin[], steps: LookupSteps = MENO_STEPS): void {
+  if (steps.offline()) return;
+  for (const p of plugins) {
+    if (steps.running(p.id) || !steps.allowed(lookupPurpose(p.id, lookupHosts(p)))) continue;
+    void steps
+      .ready(p)
+      .then((can) => (can ? steps.worker(p) : undefined))
+      .catch(() => undefined);
+  }
 }
 
 /** A wait for the page's next frame - or a moment, where frames are not drawn. */
@@ -113,5 +180,6 @@ const MENO_STEPS: LookupSteps = {
   worker: workerOf,
   running: workerRunning,
   stop: stopWorker,
+  kept: new KeptAnswers(),
   workOut: MENO_WORK_OUT,
 };

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { PythonPlugin } from "../../../../lib/calc/catalog";
 import type { PluginWorker } from "../../../../lib/plugins/process";
-import { lookUpName, lookUpNames, MENO_WORK_OUT, notAddedSaid, offlineSaid, type LookupSteps } from "./nameLookupRun";
+import { KeptAnswers, lookUpName, lookUpNames, MENO_WORK_OUT, notAddedSaid, offlineSaid, readyToLookUp, type LookupSteps } from "./nameLookupRun";
 
 // (a hand-written record in the answer's shape: no answer fetched from any service)
 const HOST = "names.example.org";
@@ -45,8 +45,8 @@ describe("a name looked up", () => {
   it("goes to the plugin's worker as find_name, the most asked for said, and comes back read strictly", async () => {
     const { s, request } = steps();
     expect(await lookUpName(plugin, "  aspirin ", s)).toEqual({ found: [record], more: 0 });
-    expect(request).toHaveBeenCalledWith("find_name", { name: "aspirin", most: 8 }, 90_000);
-    // (asked each time - the backend keeps the yes; nothing kept here: twice looked up, twice sent)
+    expect(request).toHaveBeenCalledWith("find_name", { name: "aspirin", most: 8 }, { ms: 90_000, signal: undefined });
+    // (asked each time - the backend keeps the yes; with nothing to keep answers in, twice looked up, twice sent)
     await lookUpName(plugin, "aspirin", s);
     expect(request).toHaveBeenCalledTimes(2);
   });
@@ -80,14 +80,86 @@ describe("a name looked up", () => {
     await expect(lookUpName(plugin, "aspirin", s)).rejects.toThrow("The plugin that looks names up gave what Meno does not read");
   });
 
-  it("works out what is said of a structure given alone, each at once - and leaves one the service told all of as it came", async () => {
+  it("works out what is said of each structure given alone where several are offered - and leaves one the service told all of as it came", async () => {
     const { formula: _f, charge: _c, centres: _s, doubleBonds: _d, parts: _p, ...alone } = record;
     const worked: string[] = [];
     const workOut = { molblock: async (smiles: string) => (worked.push(smiles), null), pause: async () => undefined, ms: 3000 };
     const { s } = steps({ workOut }, { found: [alone, { ...record, id: "ID 1" }], more: 0 });
     // (no MOL block for its SMILES here: nothing more to say of it, so it comes as given, marked as given alone)
-    expect(await lookUpName(plugin, "aspirin", s)).toEqual({ found: [{ ...alone, structureOnly: true }, { ...record, id: "ID 1" }], more: 0 });
+    expect((await lookUpNames([plugin], "aspirin", s))[0].found).toEqual({ found: [{ ...alone, structureOnly: true }, { ...record, id: "ID 1" }], more: 0 });
     expect(worked).toEqual([record.smiles]);
+  });
+
+  it("works nothing out for the one compound found among all the answers: it is drawn at once, no row saying anything of it", async () => {
+    const { formula: _f, charge: _c, centres: _s, doubleBonds: _d, parts: _p, ...alone } = record;
+    const molblock = vi.fn(async () => null);
+    const { s } = steps({ workOut: { molblock, pause: async () => undefined, ms: 3000 } }, { found: [alone], more: 0 });
+    expect((await lookUpNames([plugin], "aspirin", s))[0].found).toEqual({ found: [{ ...alone, structureOnly: true }], more: 0 });
+    expect(molblock).not.toHaveBeenCalled();
+    // (one from each of two plugins: two to choose from, so each is)
+    await lookUpNames([plugin, { ...plugin, id: "second" } as PythonPlugin], "aspirin", s);
+    expect(molblock).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps what was found, and that there is none, by plugin, version and name: the same name again asks nothing of anyone - an error is asked again", async () => {
+    const kept = new KeptAnswers();
+    const { s, request } = steps({ kept });
+    const first = await lookUpName(plugin, "aspirin", s);
+    // (offline since, and the plugin's worker gone: there all the same)
+    const later = steps({ kept, offline: () => true, ready: async () => false });
+    expect(await lookUpName(plugin, " aspirin ", later.s)).toEqual(first);
+    expect(later.request).not.toHaveBeenCalled();
+    expect(later.s.ask).not.toHaveBeenCalled();
+    await lookUpName(plugin, "caffeine", s);
+    await lookUpName({ ...plugin, version: "2.0.0" } as PythonPlugin, "aspirin", s);
+    await lookUpName({ ...plugin, id: "second" } as PythonPlugin, "aspirin", s);
+    expect(request).toHaveBeenCalledTimes(4);
+    const none = steps({ kept }, { none: true });
+    await lookUpName(plugin, "nothing", none.s);
+    await lookUpName(plugin, "nothing", none.s);
+    expect(none.request).toHaveBeenCalledTimes(1);
+    const failing = steps({ kept }, { error: "The service is busy." });
+    await lookUpName(plugin, "busy", failing.s);
+    await lookUpName(plugin, "busy", failing.s);
+    expect(failing.request).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps the last names asked, the oldest let go of", () => {
+    const kept = new KeptAnswers(2);
+    for (const n of ["a", "b", "c"]) kept.put(plugin, n, { none: true });
+    expect(["a", "b", "c"].map((n) => !!kept.get(plugin, n))).toEqual([false, true, true]);
+  });
+
+  it("let go of, sends nothing more and hands its signal to the plugin's worker, so that it is held on it no longer", async () => {
+    const stop = new AbortController();
+    const { s, request } = steps({ ask: async () => (stop.abort(), true) });
+    await expect(lookUpName(plugin, "aspirin", s, stop.signal)).rejects.toThrow("let go of");
+    expect(s.worker).not.toHaveBeenCalled();
+    const going = new AbortController();
+    const sent = steps();
+    await lookUpNames([plugin], "aspirin", sent.s, going.signal);
+    expect(sent.request).toHaveBeenCalledWith("find_name", { name: "aspirin", most: 8 }, { ms: 90_000, signal: going.signal });
+    expect(request).not.toHaveBeenCalled();
+  });
+
+  it("starts, before a name is sent, the worker of a plugin allowed already that can run - asking nothing, sending nothing - and no other", async () => {
+    const settled = () => new Promise((go) => setTimeout(go, 0));
+    const started = async (over: Partial<LookupSteps>) => {
+      const { s, request } = steps(over);
+      readyToLookUp([plugin], s);
+      await settled();
+      expect(s.ask).not.toHaveBeenCalled();
+      expect(request).not.toHaveBeenCalled();
+      return (s.worker as ReturnType<typeof vi.fn>).mock.calls.length;
+    };
+    expect(await started({})).toBe(1);
+    expect(await started({ allowed: () => false })).toBe(0);
+    expect(await started({ offline: () => true })).toBe(0);
+    expect(await started({ ready: async () => false })).toBe(0);
+    expect(await started({ running: () => true })).toBe(0);
+    // (one that cannot start says nothing here: it says so when a name is sent)
+    const failing = vi.fn(async () => Promise.reject(new Error("no")));
+    expect(await started({ worker: failing })).toBe(1);
   });
 });
 
