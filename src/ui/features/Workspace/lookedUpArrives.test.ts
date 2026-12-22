@@ -168,6 +168,20 @@ describe("a name looked up from Quick Add", () => {
     expect(b.ask.under).toBeNull();
   });
 
+  it("one found while another could not be looked up, Quick Add closed since: not put down as if it were the only one - said on the page, with how many could not be", async () => {
+    const { st, said, lookUp } = editor();
+    const q = lookUp({ x: 0, y: 0 });
+    q.press();
+    await q.answer({ found: [aspirin], more: 0, unasked: [{ id: "ID 2", title: "aspirin" }] });
+    expect(st().model.atoms).toHaveLength(0);
+    expect(said).toEqual([`\u201caspirin\u201d was not added: ${SERVICE} has 1 compound by this name, and 1 more could not be looked up now; look it up again to choose one.`]);
+    // (none left out, as a plugin that says so says it: put down as ever)
+    const whole = lookUp({ x: 0, y: 0 });
+    whole.press();
+    await whole.answer({ found: [aspirin], more: 0, unasked: [] });
+    expect(st().model.atoms).toHaveLength(3);
+  });
+
   it("taken back on the page, Quick Add closed: let go of at its plugins, nothing added and nothing said", async () => {
     const { st, said, goingOn, lookUp } = editor();
     const q = lookUp({ x: 0, y: 0 });

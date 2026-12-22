@@ -43,7 +43,8 @@ Before anything is drawn, Meno checks the structure it reads against the formula
 - Offline, the row is dimmed and says the plugins need the network.
 - Settings, *Chemistry*, lists the plugins that look names up and which names each takes.
 - With no plugin added that takes the text, text that reads as no structure is answered under the field by what went wrong, and *Look it up as a name…*. Choose it for the plugins online that look names up, each offered as *Add* and its name (*List the plugins online* first, where they are not listed yet). Once one is added, press Enter to look the name up.
-- What was found is kept until you quit Meno: the same name again is there at once, and is not sent again. Nothing is kept on disk.
+- Where part of the answer could not be had, the list says so under it, such as *1 more could not be looked up now*, and nothing is drawn until you choose. Point at the words to see which ones; *Look up again* asks once more.
+- A complete answer is kept until you quit Meno, where the plugin says that it is complete: the same name again is there at once, and is not sent again. Any other answer is asked for again. Nothing is kept on disk.
 
 ## Bonds and atoms {#bonds}
 

@@ -6,7 +6,7 @@ import { resolve, sameFormula, type Reading } from "./chem/resolve";
 import { groupRead } from "./utils/grow";
 import { failureSaid } from "../../../lib/plugins/failureSaid";
 import { SmilesNotRead } from "../../../lib/chem/smilesWhy";
-import { foundIn, listSaid, type Answer, type FoundBy } from "./chem/nameLookup";
+import { listSaid, onlyFound, unaskedIn, unaskedSaid, type Answer, type FoundBy } from "./chem/nameLookup";
 
 /**
  * What came of it: drawn (null), or why not - and, where no plugin here reads it, the role the plugins online are offered for
@@ -257,8 +257,8 @@ async function lookedUp(
   const answers = await look;
   if (!current() || ask.cancelled) return;
   if (!ask.closed) return to.inField(answers);
-  const found = foundIn(answers);
-  if (found.length === 1) return to.draw(found[0]);
+  const only = onlyFound(answers);
+  if (only) return to.draw(only);
   to.say(lookedUpNotAdded(name, answers));
 }
 
@@ -281,8 +281,9 @@ export function answersSaid(answers: readonly Answer[]): { none: string | null; 
 
 /**
  * What is said on the page where a name looked up from a Quick Add closed
- * since brought no structure: none by that name, several - to be chosen
- * among only in the field, so looked up again - or why not, in the words the
+ * since brought no structure: none by that name, several, or one where
+ * another could not be looked up - to be chosen among only in the field,
+ * so looked up again - or why not, in the words the
  * field would say it in; of each service asked, by its name.
  */
 export function lookedUpNotAdded(name: string, answers: readonly Answer[]): string {
@@ -290,7 +291,8 @@ export function lookedUpNotAdded(name: string, answers: readonly Answer[]): stri
   if (found.length) {
     const count = found.reduce((n, a) => n + ("found" in a.found ? a.found.found.length + a.found.more : 0), 0);
     const by = found.map((a) => a.by.name);
-    return `“${name}” was not added: ${listSaid(by)} ${has(by)} ${count} compounds by this name; look it up again to choose one.`;
+    const unasked = unaskedIn(answers);
+    return `“${name}” was not added: ${listSaid(by)} ${has(by)} ${count} ${count === 1 ? "compound" : "compounds"} by this name${unasked ? `, and ${unaskedSaid(unasked)}` : ""}; look it up again to choose one.`;
   }
   const { none, errors } = answersSaid(answers);
   const said = [...(none ? [`${none}.`] : []), ...errors];

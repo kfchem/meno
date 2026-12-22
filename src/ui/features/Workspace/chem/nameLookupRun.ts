@@ -15,14 +15,15 @@ import { stopWorker, workerOf, workerRunning, type PluginWorker } from "../../..
 import { pyEnvReady } from "../../../../lib/pyEnv";
 import { ChemStopped } from "../../../../lib/roles/client";
 import { failureSaid, offlineWords, startFailure } from "../../../../lib/plugins/failureSaid";
-import { foundIn, foundOf, listSaid, lookupConsentOf, lookupHosts, lookupPurpose, MOST_NAMED, NAME_MOST, type Answer, type NameFound, type NamedStructure } from "./nameLookup";
+import { foundOf, isWhole, listSaid, lookupConsentOf, lookupHosts, lookupPurpose, MOST_NAMED, NAME_MOST, onlyFound, type Answer, type NameFound, type NamedStructure } from "./nameLookup";
 import { workedOut, type WorkOutSteps } from "./foundWorkedOut";
 import { smilesBlock, STEREO_ASK_MS } from "./fromSmiles";
 
 /**
- * How long a lookup may take, whole: two requests to the service, each
- * given at most 30 s by its plugin and one more try where the service is
- * busy - so 90 s, and the plugin gives up within it, in words.
+ * How long a lookup may take, whole. Each plugin has its own limits, and
+ * gives up within them in its own words: the longest now is 80 s for a
+ * whole lookup, another's 25 s. This is past them all, for a plugin that
+ * does not answer at all.
  */
 export const LOOKUP_MS = 90_000;
 
@@ -49,7 +50,10 @@ export const KEPT_MOST = 500;
  * What plugins answered, kept while Meno runs: the compounds found by a
  * name, or that there is none - by plugin, its version and the name, so
  * that a plugin updated is asked again - the oldest let go of past
- * `most`. An error is never kept: what failed is asked again.
+ * `most`. Only an answer known to be whole is kept (./nameLookup
+ * `isWhole`): an error, or what was found while some could not be looked
+ * up, is asked again; so is what was found by a plugin that does not say
+ * whether any was left out.
  */
 export class KeptAnswers {
   private readonly held = new Map<string, NameFound>();
@@ -59,7 +63,7 @@ export class KeptAnswers {
     return this.held.get(KeptAnswers.key(p, name));
   }
   put(p: PythonPlugin, name: string, found: NameFound): void {
-    if ("error" in found) return;
+    if (!isWhole(found)) return;
     this.held.set(KeptAnswers.key(p, name), found);
     if (this.held.size > this.most) this.held.delete(this.held.keys().next().value!);
   }
@@ -108,7 +112,7 @@ export async function lookUpName(p: PythonPlugin, name: string, steps: LookupSte
   const worker = await steps.worker(p).catch((e: unknown) => {
     throw startFailure(p.name, e);
   });
-  const found = foundOf(await worker.chem.request("find_name", { name: asked, most: MOST_NAMED }, { ms: LOOKUP_MS, signal }), MOST_NAMED, hosts);
+  const found = foundOf(await worker.chem.request("find_name", { name: asked, most: MOST_NAMED, unasked: true }, { ms: LOOKUP_MS, signal }), MOST_NAMED, hosts);
   steps.kept?.put(p, asked, found);
   return found;
 }
@@ -116,16 +120,16 @@ export async function lookUpName(p: PythonPlugin, name: string, steps: LookupSte
 /** What is said of each structure given alone worked out by Meno, each at once (./foundWorkedOut): what a row that offers it among others says. */
 async function told(found: NameFound, workOut?: WorkOutSteps): Promise<NameFound> {
   if (!("found" in found) || !workOut) return found;
-  return { found: await Promise.all(found.found.map((f: NamedStructure) => workedOut(f, workOut).catch(() => f))), more: found.more };
+  return { ...found, found: await Promise.all(found.found.map((f: NamedStructure) => workedOut(f, workOut).catch(() => f))) };
 }
 
 /**
  * `name` looked up through each of `plugins` at once (`lookUpName`): every
  * answer waited for, each with who gave it, in the plugins' order - one
  * that fails, its failure in words as that plugin's answer, never the
- * others' end. Where several compounds were found, what their rows say of
- * each is worked out; one alone is drawn with no row, so nothing is worked
- * out before it is.
+ * others' end. Where what was found is offered in rows, what they say of
+ * each is worked out; the only one found is drawn with no row, so nothing is
+ * worked out before it is (./nameLookup `onlyFound`).
  */
 export async function lookUpNames(plugins: readonly PythonPlugin[], name: string, steps: LookupSteps = MENO_STEPS, signal?: AbortSignal): Promise<Answer[]> {
   const answers = await Promise.all(
@@ -134,7 +138,7 @@ export async function lookUpNames(plugins: readonly PythonPlugin[], name: string
       found: await lookUpName(p, name, steps, signal).catch((e: unknown): NameFound => ({ error: failureSaid(e, "look-up", p.name) })),
     })),
   );
-  if (foundIn(answers).length < 2) return answers;
+  if (onlyFound(answers)) return answers;
   return Promise.all(answers.map(async (a) => ({ by: a.by, found: await told(a.found, steps.workOut) })));
 }
 

@@ -1388,10 +1388,17 @@ that take the text are all taken away, it is dimmed and says to add them.
 Where no plugin here takes the text as a name and nothing reads it, a
 quiet *Look it up as a name…* under what went wrong offers the plugins
 online that look names up; once one is added, what was typed is looked up
-only on the chemist's Enter. What was found by a name, or that there is
-none, is kept while Meno runs - by plugin, its version and the name, the
-last 500 (`KeptAnswers`) - so the same name again is there at once and
-goes out once; an error is not kept, and is asked again. Nothing
+only on the chemist's Enter. Where a plugin says that some entries under
+the name could not be looked up now (PLUGINS.md, *The contract*, `unasked`),
+what was found is not the whole list: it is offered in rows, one compound
+too, with "1 more could not be looked up now" under them - which ones on
+hovering it - and *Look up again* beside it; with Quick Add closed since, it
+is not put down, and the page's line says the same. What was found by a
+name, or that there is none, is kept while Meno runs - by plugin, its
+version and the name, the last 500 (`KeptAnswers`) - so the same name again
+is there at once and goes out once, but only where the answer is known to
+be whole (`isWhole`): one short of some, one of a plugin that does not say
+whether any was left out, and an error are not kept, and are asked again. Nothing
 is kept on disk. Text is
 read as a structure by one reader wherever it is typed (`chem/resolve`):
 here as a whole molecule, in Enumerate's lists and Substituents' groups

@@ -26,7 +26,7 @@ import type { Reading } from "./chem/resolve";
 import { FormulaText } from "../../abbreviations/FormulaText";
 import { rolePlugin } from "../../../lib/roles/worker";
 import { useNetwork } from "../../../lib/net/network";
-import { fitting, foundIn, foundNotes, listSaid, NAMES_ROLE, type Answer, type FoundBy, type NamedStructure } from "./chem/nameLookup";
+import { fitting, foundIn, foundNotes, listSaid, NAMES_ROLE, onlyFound, unaskedSaid, type Answer, type FoundBy, type NamedStructure } from "./chem/nameLookup";
 import { lookUpNames, notAddedSaid, offlineSaid, readyToLookUp } from "./chem/nameLookupRun";
 import { useReaders } from "../../../lib/calc/workers";
 import { ArrowPathIcon } from "@heroicons/react/24/outline";
@@ -616,7 +616,8 @@ function SmilesField({
     if (earlyIds) readyToLookUp(pluginsFilling(NAMES_ROLE).filter((p) => earlyIds.split(" ").includes(p.id)));
   }, [earlyIds]);
   const all = useMemo(() => (answers ? foundIn(answers) : []), [answers]);
-  const several = all.length > 1 ? all : null;
+  // (offered to choose from: several - or one, where another could not be looked up now: chem/nameLookup `onlyFound`)
+  const several = answers && all.length && !onlyFound(answers) ? all : null;
   // (each lookup's own number: one asked again, or the text changed, and an answer that comes after is dropped - not Quick Add
   //  closed, but by Escape: a look-up sent arrives where it was asked for: ./quickAddSmiles `sendLookUp`)
   const asked = useRef(0);
@@ -702,8 +703,8 @@ function SmilesField({
       {
         inField: (answers) => {
           setLooked({ name, answers });
-          const found = foundIn(answers);
-          if (found.length === 1) return draw(found[0], name);
+          const only = onlyFound(answers);
+          if (only) return draw(only, name);
         },
         draw: (f) => draw(f, name),
         say: (words) => onSaid?.(words),
@@ -816,6 +817,9 @@ function SmilesField({
               // (one drawn at a time: a second chosen while the first is read is not drawn over it)
               if (!reading.current) draw(several[i], looked!.name);
             }}
+            onAgain={() => {
+              if (!busy && !reading.current) lookUp(looked!.name);
+            }}
           />
         )}
       </Under>
@@ -879,11 +883,13 @@ function SmilesField({
  * chemist: each by its title, formula and id - what a service gave its
  * structure alone for, its formula as Meno reads it, or none where Meno
  * could not - and in words what is not plain about it; how many more each
- * service has, where it has more. Where more than one service found any,
+ * service has, where it has more; and how many could not be looked up now,
+ * which ones on hovering it, with the name looked up again (`onAgain`)
+ * beside it. Where more than one service found any,
  * each one's are under its name. Enter, or a click, draws the one chosen;
  * the arrows go through them all.
  */
-function FoundRows({ answers, chosen, onChoose }: { answers: readonly Answer[]; chosen: number; onChoose: (i: number) => void }) {
+export function FoundRows({ answers, chosen, onChoose, onAgain }: { answers: readonly Answer[]; chosen: number; onChoose: (i: number) => void; onAgain: () => void }) {
   const by = answers.filter((a) => "found" in a.found && a.found.found.length > 0);
   const named = by.length > 1;
   let at = 0;
@@ -892,7 +898,7 @@ function FoundRows({ answers, chosen, onChoose }: { answers: readonly Answer[]; 
       <div role="radiogroup" aria-label={`Found at ${listSaid(by.map((a) => a.by.name))}`} className="flex flex-col gap-0.5">
         {by.map((a) => {
           if (!("found" in a.found)) return null;
-          const { found, more } = a.found;
+          const { found, more, unasked = [] } = a.found;
           return (
             <div key={a.by.id} role="group" aria-label={named ? a.by.name : undefined} className="flex flex-col gap-0.5">
               {named && <div className="px-0.5 pt-0.5 text-[11px] font-medium text-gh-gray">{a.by.name}</div>}
@@ -929,6 +935,14 @@ function FoundRows({ answers, chosen, onChoose }: { answers: readonly Answer[]; 
               {more > 0 && (
                 <div className="px-0.5 pt-1 text-[11px] text-gh-gray">
                   and {more} more at {a.by.name}
+                </div>
+              )}
+              {unasked.length > 0 && (
+                <div role="status" className="flex items-baseline gap-2 px-0.5 pt-1 text-[11px] text-gh-gray">
+                  <span title={unasked.map((u) => `${u.title} \u00b7 ${u.id}`).join("\n")}>{unaskedSaid(unasked.length)}</span>
+                  <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={onAgain} className="hover:text-gh-black transition-colors duration-150 ease-meno">
+                    Look up again
+                  </button>
                 </div>
               )}
             </div>

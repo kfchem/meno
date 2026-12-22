@@ -93,8 +93,23 @@ export type NamedStructure = {
   structureOnly?: true;
 };
 
-/** What a lookup found: the first matches, and how many more the service has; none by this name; or an error, in the plugin's words. */
-export type NameFound = { found: NamedStructure[]; more: number } | { none: true } | { error: string };
+/** An entry under the name that could not be looked up now, whatever it is: its id and name, as the service writes them. */
+export type Unasked = { id: string; title: string };
+
+/**
+ * What a lookup found: the first matches, how many more the service has,
+ * and which entries could not be looked up now (`unasked`: none, and what
+ * was found is whole; not there, and the plugin does not say); none by this
+ * name; or an error, in the plugin's words.
+ */
+export type NameFound = { found: NamedStructure[]; more: number; unasked?: Unasked[] } | { none: true } | { error: string };
+
+/**
+ * Whether an answer is known to be whole, so that it may be kept and given
+ * again: none by that name, or compounds found by a plugin that says none
+ * was left out. A plugin that does not say may have left some out.
+ */
+export const isWhole = (a: NameFound): boolean => "none" in a || ("found" in a && a.unasked?.length === 0);
 
 /** Who answered: a plugin that looks names up, by its id and name. */
 export type Finder = { id: string; name: string };
@@ -107,6 +122,18 @@ export type FoundBy = { f: NamedStructure; by: Finder };
 
 /** Every compound the answers found, in the plugins' order, each in its service's order. */
 export const foundIn = (answers: readonly Answer[]): FoundBy[] => answers.flatMap((a) => ("found" in a.found ? a.found.found.map((f) => ({ f, by: a.by })) : []));
+
+/** How many entries under the name could not be looked up now, by all the answers. */
+export const unaskedIn = (answers: readonly Answer[]): number => answers.reduce((n, a) => n + ("found" in a.found ? (a.found.unasked?.length ?? 0) : 0), 0);
+
+/** The one compound found among all the answers, drawn with nothing to choose - none where several were, or where another could not be looked up: it is offered then, so that it is not taken for the only one. */
+export function onlyFound(answers: readonly Answer[]): FoundBy | null {
+  const all = foundIn(answers);
+  return all.length === 1 && !unaskedIn(answers) ? all[0] : null;
+}
+
+/** That `n` entries under the name could not be looked up now. */
+export const unaskedSaid = (n: number) => `${n} more could not be looked up now`;
 
 /** What Meno does not read of a plugin's answer. */
 export const NOT_READ = "The plugin that looks names up gave what Meno does not read";
@@ -157,10 +184,18 @@ function namedOf(v: unknown, hosts: readonly string[]): NamedStructure | null {
   return { id: v.id, page: v.page, title: v.title, ...structure, formula: v.formula, charge: v.charge, centres, doubleBonds, parts: v.parts };
 }
 
+/** The entries a plugin could not look up now, read strictly: each its id and name, no id twice; null where anything is amiss. */
+function unaskedOf(v: unknown): Unasked[] | null {
+  if (!Array.isArray(v) || !count(v.length)) return null;
+  const read = v.map((e: unknown) => (isRecord(e) && text(e.id, ID_MOST) && text(e.title, TITLE_MOST) ? { id: e.id, title: e.title } : null));
+  return read.every((e) => e !== null) && new Set(read.map((e) => e.id)).size === read.length ? read : null;
+}
+
 /**
  * A plugin's answer to `find_name`, read strictly: its matches - at most
- * `most`, each whole, its page on a host the plugin names - and how many
- * more the service has; none by this name; or its error in its words.
+ * `most`, each whole, its page on a host the plugin names - how many more
+ * the service has, and the entries it could not look up now, where it says
+ * them; none by this name; or its error in its words.
  * Anything else is refused whole (NOT_READ), never guessed at.
  */
 export function foundOf(raw: unknown, most: number, hosts: readonly string[]): NameFound {
@@ -168,11 +203,14 @@ export function foundOf(raw: unknown, most: number, hosts: readonly string[]): N
   const keys = Object.keys(raw);
   if (keys.length === 1 && raw.none === true) return { none: true };
   if (keys.length === 1 && text(raw.error, 2000)) return { error: raw.error };
-  if (keys.length !== 2 || !Array.isArray(raw.found) || !count(raw.more)) throw new Error(NOT_READ);
+  // (a plugin made before it could say what it could not look up says nothing of it: read as it was)
+  const says = "unasked" in raw;
+  const unasked = says ? unaskedOf(raw.unasked) : undefined;
+  if (keys.length !== (says ? 3 : 2) || unasked === null || !Array.isArray(raw.found) || !count(raw.more)) throw new Error(NOT_READ);
   if (!raw.found.length || raw.found.length > most) throw new Error(NOT_READ);
   const found = raw.found.map((v) => namedOf(v, hosts));
   if (found.some((f) => !f) || new Set(found.map((f) => f!.id)).size !== found.length) throw new Error(NOT_READ);
-  return { found: found as NamedStructure[], more: raw.more };
+  return { found: found as NamedStructure[], more: raw.more, ...(unasked ? { unasked } : {}) };
 }
 
 /** A formula read: each element's count, and its charge. */

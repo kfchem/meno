@@ -45,7 +45,7 @@ describe("a name looked up", () => {
   it("goes to the plugin's worker as find_name, the most asked for said, and comes back read strictly", async () => {
     const { s, request } = steps();
     expect(await lookUpName(plugin, "  aspirin ", s)).toEqual({ found: [record], more: 0 });
-    expect(request).toHaveBeenCalledWith("find_name", { name: "aspirin", most: 8 }, { ms: 90_000, signal: undefined });
+    expect(request).toHaveBeenCalledWith("find_name", { name: "aspirin", most: 8, unasked: true }, { ms: 90_000, signal: undefined });
     // (asked each time - the backend keeps the yes; with nothing to keep answers in, twice looked up, twice sent)
     await lookUpName(plugin, "aspirin", s);
     expect(request).toHaveBeenCalledTimes(2);
@@ -103,7 +103,7 @@ describe("a name looked up", () => {
 
   it("keeps what was found, and that there is none, by plugin, version and name: the same name again asks nothing of anyone - an error is asked again", async () => {
     const kept = new KeptAnswers();
-    const { s, request } = steps({ kept });
+    const { s, request } = steps({ kept }, { found: [record], more: 0, unasked: [] });
     const first = await lookUpName(plugin, "aspirin", s);
     // (offline since, and the plugin's worker gone: there all the same)
     const later = steps({ kept, offline: () => true, ready: async () => false });
@@ -124,6 +124,32 @@ describe("a name looked up", () => {
     expect(failing.request).toHaveBeenCalledTimes(2);
   });
 
+  it("keeps no answer short of an entry that could not be looked up, nor one of a plugin that does not say: the same name asks again - and a whole one, come then, is kept", async () => {
+    const kept = new KeptAnswers();
+    const short = steps({ kept }, { found: [record], more: 0, unasked: [{ id: "ID 2", title: "aspirin" }] });
+    expect(await lookUpName(plugin, "aspirin", short.s)).toEqual({ found: [record], more: 0, unasked: [{ id: "ID 2", title: "aspirin" }] });
+    await lookUpName(plugin, "aspirin", short.s);
+    expect(short.request).toHaveBeenCalledTimes(2);
+    // (a plugin made before it could say: what it found as before, asked each time)
+    const older = steps({ kept }, { found: [record], more: 0 });
+    expect(await lookUpName(plugin, "aspirin", older.s)).toEqual({ found: [record], more: 0 });
+    await lookUpName(plugin, "aspirin", older.s);
+    expect(older.request).toHaveBeenCalledTimes(2);
+    const whole = steps({ kept }, { found: [record], more: 0, unasked: [] });
+    await lookUpName(plugin, "aspirin", whole.s);
+    await lookUpName(plugin, "aspirin", whole.s);
+    expect(whole.request).toHaveBeenCalledTimes(1);
+  });
+
+  it("works out what the row says of the one compound found where another could not be looked up: it is offered, and still said to be short", async () => {
+    const { formula: _f, charge: _c, centres: _s, doubleBonds: _d, parts: _p, ...alone } = record;
+    const unasked = [{ id: "ID 2", title: "aspirin" }];
+    const molblock = vi.fn(async () => null);
+    const { s } = steps({ workOut: { molblock, pause: async () => undefined, ms: 3000 } }, { found: [alone], more: 0, unasked });
+    expect((await lookUpNames([plugin], "aspirin", s))[0].found).toEqual({ found: [{ ...alone, structureOnly: true }], more: 0, unasked });
+    expect(molblock).toHaveBeenCalledTimes(1);
+  });
+
   it("keeps the last names asked, the oldest let go of", () => {
     const kept = new KeptAnswers(2);
     for (const n of ["a", "b", "c"]) kept.put(plugin, n, { none: true });
@@ -138,7 +164,7 @@ describe("a name looked up", () => {
     const going = new AbortController();
     const sent = steps();
     await lookUpNames([plugin], "aspirin", sent.s, going.signal);
-    expect(sent.request).toHaveBeenCalledWith("find_name", { name: "aspirin", most: 8 }, { ms: 90_000, signal: going.signal });
+    expect(sent.request).toHaveBeenCalledWith("find_name", { name: "aspirin", most: 8, unasked: true }, { ms: 90_000, signal: going.signal });
     expect(request).not.toHaveBeenCalled();
   });
 

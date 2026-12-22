@@ -1237,7 +1237,7 @@ The same for every plugin and for Meno's own parts:
     to a plugin whose role says `pictures: true` (*Roles*, above): it
     gives it to its model as an image, with that row's answer; a plugin
     that does not say so is never offered `look`, and is sent no picture;
-  - for *A structure found by its name*, `find_name {name, most}` (answered
+  - for *A structure found by its name*, `find_name {name, most, unasked}` (answered
     `{found, more}` - at most `most` compounds the database holds under
     exactly that name, in its own order, each `{id, page, title, smiles,
     formula, charge, centres, doubleBonds, parts}`: its id as it writes it,
@@ -1245,7 +1245,19 @@ The same for every plugin and for Meno's own parts:
     its SMILES with configurations and isotopes, its formula and charge,
     its stereocentres and stereo double bonds, each `{defined, undefined}`,
     and its covalently bound parts; and how many more it has - or
-    `{none: true}`, or `{error}` in its words). In place of `smiles`, a
+    `{none: true}`, or `{error}` in its words). `unasked`, always true, asks
+    the plugin to say beside `found` and `more` which entries under the name
+    it could not look up now - a service it needs for them did not answer,
+    say: `unasked: [{id, title}]`, empty where none was left out. Only an
+    answer known to be whole is kept by Meno, `{none: true}` or one whose
+    `unasked` is empty; one with some is offered in rows, never drawn at once,
+    and says how many ("1 more could not be looked up now"). A plugin that does
+    not know the field ignores it and answers without it, as before: what it
+    found is drawn or offered as ever, and never kept, as Meno cannot tell
+    whether any was left out. A plugin gives the field only where asked
+    for it: a Meno made before it refuses an answer that has it. With nothing
+    found and some not looked up, the answer is an `{error}`, never
+    `{none: true}`. In place of `smiles`, a
     MOL block (`molblock`, at most 200 000 characters), where the
     database gives a drawing; one of the two, never both. And a plugin
     whose database gives the structure alone may give only `{id, page,
