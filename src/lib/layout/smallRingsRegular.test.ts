@@ -144,6 +144,16 @@ describe("a large ring through two small ones that share one atom", () => {
     expect(anglesOwn(big, rings)![big.indexOf(shared[0])]).toBeCloseTo(angle, 9);
   });
 
+  it("and says nothing where the two share a side, or a third ring is at the atom", () => {
+    const large = Array.from({ length: 16 }, (_, i) => i);
+    // (run through from 0 to 2 and fused on 2-3, the side 2-20 theirs both: the atom has no bond left to share the room with)
+    const through = [0, 1, 2, 20, 21, 22];
+    expect(anglesOwn(large, [large, through, [2, 3, 30, 31, 20]])![2]).toBeUndefined();
+    // (a third ring in the gap on the far side takes some of it)
+    expect(anglesOwn(large, [large, through, [2, 3, 4, 30, 31, 32]])![2]).toBeCloseTo(60, 9);
+    expect(anglesOwn(large, [large, through, [2, 3, 4, 30, 31, 32], [2, 20, 40, 32]])![2]).toBeUndefined();
+  });
+
   const sizes = [12, 13, 14, 15, 16, 18, 22, 30];
   const onEach = pairs.flatMap(([name, on, angle]) => sizes.map((n): [string, number, On[], number] => [name, n, on, angle]));
   it.each(onEach)("%s on %i, giving: both regular and outside it, the room left at the atom shared alike", (_name, n, on, angle) => {
@@ -167,12 +177,30 @@ describe("a large ring through two small ones that share one atom", () => {
     expect(mostOff(it)).toBeCloseTo(18, 0);
   }, measured(3000));
 
+  // (a six and a seven fused on neighbouring sides, and further round a chain of three run through, each sharing an atom with the next:
+  //  three corners off the lattice, so that a walk on it ends far from its start. On the lattice the six and the seven lie over each other)
+  const chain = (n: number, k: number) => ringWith(n, [{ at: 1, kind: "fused", k: 6 }, { at: 2, kind: "fused", k }, { at: 8, kind: "through", k: 6 }, { at: 10, kind: "through", k: 5 }, { at: 12, kind: "through", k: 5 }]);
+  it.each([
+    [17, 7],
+    [18, 6],
+    [18, 7],
+    [19, 7],
+    [20, 7],
+    [22, 7],
+    [24, 7],
+  ])("five small rings on one of %i, a six and a %i on neighbouring sides, drawn with nothing asked: none over another", (n, k) => {
+    const it = drawn(fromSmiles(chain(n, k)));
+    expect(it.faults).toEqual(NONE);
+    regularOutside(it, 5);
+  }, measured(6000));
+
   // (natural products: PubChem's structures)
   it.each([
+    ["13-desmethyl spirolide C, its six and its imine's seven", "CC1CC23CCC(=C(C2/C=C(\\C(CC4CCC5(O4)CCC6(O5)C(CCC(O6)CC(=C)CCCC3=NCC1C)(C)O)O)/C)C)C7C=C(C(=O)O7)C"],
     ["aplysiatoxin", "C[C@@H]1CC([C@@]23C[C@@H]([C@@H]([C@H](O2)[C@@H](C)CC[C@@H](C4=C(C=CC(=C4)O)Br)OC)C)OC(=O)C[C@@H](OC(=O)C[C@@]1(O3)O)[C@@H](C)O)(C)C"],
     ["goniodomin A", "CC1CCOC(C1C)(C2/C=C\\CC(C(C(=C)C3CCC(O3)C4C=CCC(O4)C5CCC(=C)C6(O5)CC(C(=C)C(O6)C7C(CC(=C)C(O7)C(=O)O2)O)C)O)O)O"],
     ["spongistatin 1, two such atoms in its ring of thirty-two", "C[C@H]1[C@H]2CCC/C=C\\[C@H]3C[C@@H](C[C@]4(O3)C[C@H](C[C@H](O4)CC(=O)[C@H]([C@H]([C@@H](C(=C)C[C@H]5C[C@](C[C@]6(O5)C[C@H](C[C@@H](O6)CC(=O)O[C@@H]7[C@H]([C@H]([C@@H]([C@](O2)(C[C@@H]1O)O)O)O[C@@H]([C@H]7O)CC(=C)C[C@@H](/C=C/C(=C)Cl)O)C)OC(=O)C)(C)O)C)OC(=O)C)C)OC)O"],
-  ])("%s: no ring bent in, every centre and double bond as given", (_name, smiles) => {
+  ])("%s: no ring bent in or over another, every centre and double bond as given", (_name, smiles) => {
     const input = fromSmiles(smiles);
     const it = drawn(input);
     expect(it.faults).toEqual(NONE);
@@ -305,6 +333,21 @@ describe("the ways a large ring is tried in", () => {
   };
   const counterclockwise = (pts: readonly Point[]) => pts.reduce((s, p, i) => s + p.x * pts[(i + 1) % pts.length].y - pts[(i + 1) % pts.length].x * p.y, 0) > 0;
 
+  it("are each large ring's own in a molecule of two, asked for one after the other and again", () => {
+    // (a fourteen and an eighteen joined by a bond, a tetrahydropyran run through in each)
+    const [a, b] = [ringWith(14, [{ at: 1, kind: "through", k: 6 }]), ringWith(18, [{ at: 1, kind: "through", k: 6 }])];
+    const mol = perceive(giving(`${a}${b}`));
+    const large = mol.rings.filter((r) => r.length > 8);
+    expect(large.map((r) => r.length).sort((p, q) => p - q)).toEqual([14, 18]);
+    const ways = () => large.map((ring) => macrocycleVariants(mol, ring, mol.rings).map(({ shape }) => shape));
+    const first = ways();
+    first.forEach((shapes, i) => {
+      expect(shapes.length).toBeGreaterThan(0);
+      for (const shape of shapes) expect(shape.length).toBe(large[i].length);
+    });
+    expect(ways()).toEqual(first);
+  });
+
   it("are left as they were where the small ring is within five degrees of its shape: an odd ring's, bent a little all the way round", () => {
     const { ring, ways } = waysOf(ringWith(15, [{ at: 1, kind: "through", k: 6 }]));
     for (const pts of ways) {
@@ -434,5 +477,14 @@ describe("a chain of a large ring closed between two atoms placed", () => {
     expect(angle(pts[4], pts[5], pts[6])).toBeCloseTo(108, 4);
     expect(closedBetween(chain(bends), cost)).toBeNull();
     expect(closedBetween(chain(bends, undefined, () => Infinity), Infinity)).toBeNull();
+  });
+
+  it("turns two of the lattice's sixties at an atom two small rings share, and bends few of the others for it", () => {
+    const { pts } = closedBetween(chain(twelve().map((b, i) => (i === 5 ? { best: 60, least: 60, most: 60, gives: 0 } : b))), Infinity)!;
+    const line = [from, ...pts, to];
+    expect(angle(pts[4], pts[5], pts[6])).toBeCloseTo(60, 4);
+    for (let i = 0; i + 1 < line.length; i++) expect(Math.hypot(line[i].x - line[i + 1].x, line[i].y - line[i + 1].y)).toBeCloseTo(1, 5);
+    const bent = pts.slice(1, -1).filter((p, i) => i + 1 !== 5 && Math.abs(angle(pts[i], p, pts[i + 2]) - 120) > 0.5).length;
+    expect(bent).toBeLessThanOrEqual(4);
   });
 });
