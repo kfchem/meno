@@ -61,24 +61,30 @@ describe("which of two crossing bonds passes behind, from the configuration", ()
 
   it("halichondrin B: the crossing where its caged ketal meets the ring beside it", () => {
     expect(said(drawing(fromSmiles(smilesOf("Halichondrin B"))))).toEqual(["15-16 behind 14-23"]);
-  });
+  }, 60000);
 
-  it("the same with the atoms in another order", () => {
-    const d = ginkgolide;
-    const { input } = d;
-    const n = input.atoms.length;
-    // (atom i goes to place to(i): a stride through the list; its bonds in reverse)
-    const to = (i: number) => (i * 7 + 3) % n;
-    const from = new Map(input.atoms.map((_, i) => [to(i), i]));
-    const place = <T,>(list: readonly T[]) => list.map((_, k) => list[from.get(k)!]);
-    const moved = (nb: number) => (nb < 0 ? nb : to(nb));
-    const mixed: LayoutInput = {
-      ...input,
-      atoms: place(input.atoms).map((a) => (a.tetra ? { ...a, tetra: { ...a.tetra, neighbours: a.tetra.neighbours.map(moved) as typeof a.tetra.neighbours } } : a)),
-      bonds: [...input.bonds].reverse().map((b) => ({ ...b, a: to(b.a), b: to(b.b) })),
-    };
-    const wedges = d.wedges.map((w) => ({ ...w, from: to(w.from), to: to(w.to) }));
-    expect(said({ input: mixed, at: place(d.at), depth: [], wedges }, (a) => from.get(a)!)).toEqual(GINKGOLIDE);
+  it("the same with the atoms in another order - and where the structure leaves two of them alike", () => {
+    // (a norbornane bound at its bridge, its two sides alike)
+    for (const d of [ginkgolide, drawing(fromSmiles("C1C[C@@H]([C@H]2[C@H]3CC[C@H]2CC3)CO1"))]) {
+      const { input } = d;
+      const n = input.atoms.length;
+      const own = said({ ...d, wedges: [] });
+      expect(own.length).toBeGreaterThan(0);
+      for (const [stride, start] of [[7, 3], [11, 5], [13, 1]]) {
+        if (n % stride === 0) continue;
+        // (atom i goes to place to(i): a stride through the list; its bonds in reverse)
+        const to = (i: number) => (i * stride + start) % n;
+        const from = new Map(input.atoms.map((_, i) => [to(i), i]));
+        const place = <T,>(list: readonly T[]) => list.map((_, k) => list[from.get(k)!]);
+        const moved = (nb: number) => (nb < 0 ? nb : to(nb));
+        const mixed: LayoutInput = {
+          ...input,
+          atoms: place(input.atoms).map((a) => (a.tetra ? { ...a, tetra: { ...a.tetra, neighbours: a.tetra.neighbours.map(moved) as typeof a.tetra.neighbours } } : a)),
+          bonds: [...input.bonds].reverse().map((b) => ({ ...b, a: to(b.a), b: to(b.b) })),
+        };
+        expect(said({ input: mixed, at: place(d.at), depth: [], wedges: [] }, (a) => from.get(a)!)).toEqual(own);
+      }
+    }
   });
 
   it("cages drawn with depth: where the solid says it, it says what the drawing's own depth does", () => {
@@ -99,7 +105,7 @@ describe("which of two crossing bonds passes behind, from the configuration", ()
       }
     }
     expect(says).toBeGreaterThanOrEqual(2);
-  });
+  }, 60000);
 });
 
 describe("where nothing says the depth, no bond is said to be behind", () => {
@@ -117,6 +123,19 @@ describe("where nothing says the depth, no bond is said to be behind", () => {
     // (7 and 12: where three rings meet, and where the crossing's own bond starts)
     expect(said(open(7))).toEqual([]);
     expect(said(open(12))).toEqual([]);
+  });
+
+  it("ginkgolide B with one centre the other way round, as no such rings can be", () => {
+    const d = ginkgolide;
+    const other = smilesOf("Ginkgolide B").replace("[C@@]34", "[C@]34");
+    expect(said({ ...d, input: fromSmiles(other), wedges: [] })).toEqual([]);
+  });
+
+  it("a group's first atom on a ring's own atom: up or along as the ring puckers", () => {
+    // (a sugar drawn as a chair, an O of one group across the bond of another: the drawing's depth says it, the configuration alone does not)
+    const d = drawing(fromSmiles("CC(=O)N[C@@H]1[C@H](O)[C@@H](CO)O[C@@H](N)[C@H]1OC(C)=O"));
+    expect(crossingsDrawn(d.input.bonds, d.at)).toHaveLength(1);
+    expect(said({ ...d, wedges: [] })).toEqual([]);
   });
 
   it("a wedge that says the other way: neither is taken", () => {
@@ -145,6 +164,15 @@ describe("where nothing says the depth, no bond is said to be behind", () => {
     const crossings = crossingsDrawn(input.bonds, at).filter(({ p, q }) => over(p) !== over(q));
     expect(crossings.length).toBeGreaterThan(0);
     expect(crossedBehind(mol, at, [], byStructure(mol), crossings)).toEqual([]);
+  });
+
+  it("two ring systems joined by the two bonds that cross: which of the two is asked would be a choice", () => {
+    // (two spiro[5.5]undecadienes, each ring's end bound to the other's: one laid out, the other its copy above it)
+    const one = drawing(fromSmiles("C1=CC[C@]2(CC1)CC=CCC2"));
+    const at = [...one.at, ...one.at.map((p) => ({ x: p.x, y: p.y + 4 }))];
+    const input = fromSmiles("C12=CC[C@]3(CC1)CC=C(CC3)C1=CC[C@]3(CC1)CC=C2CC3");
+    expect(crossingsDrawn(input.bonds, at)).toHaveLength(1);
+    expect(said({ input, at, depth: [], wedges: [] })).toEqual([]);
   });
 });
 

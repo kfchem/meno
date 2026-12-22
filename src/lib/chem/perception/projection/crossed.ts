@@ -6,15 +6,15 @@
  * Two sources, in turn:
  *
  * - **The solid** (./embed): the small rings the two bonds are in and those next to them, each stereocentre the way round it is given, seen the
- *   way they are drawn - the straight map of the solid onto the page that best puts its atoms where they are drawn (`viewed`); the way that map
- *   looks along is the depth. Mirrored, the solid is the other hand's and the depth the other way round.
+ *   way they are drawn - the straight map of the solid onto the page that best puts the atoms beside the crossing where they are drawn
+ *   (`viewed`); the way that map looks along is the depth. Mirrored, the solid is the other hand's and the depth the other way round.
  * - **The wedges and hashes** at the four atoms, where no solid says: the broad end of a solid wedge out of the page, of a hashed one behind it,
  *   every other atom in it.
  *
  * Nothing is guessed. The solid says nothing where a ring junction beside the crossing, or a group's own centre, has no configuration given - its
- * hand would be the finder's choice - where it has a centre the wrong way round, where the bonds beside the crossing and the whole of it disagree,
- * or where the two bonds are less than `LEAST_APART` of a bond apart in depth. Where the solid and the wedges say different things neither is
- * taken. Pure arithmetic on places and bonds: the drawing's places in, pairs of bonds out.
+ * hand would be the finder's choice - where it has a centre the wrong way round, or where the two bonds are less than `LEAST_APART` of a bond
+ * apart in depth. Where the solid and the wedges say different things neither is taken. Pure arithmetic on places and
+ * bonds: the drawing's places in, pairs of bonds out.
  */
 import { CAGE_MOST_RING, solidSized, WHOLE_SOLID_MOST_ATOMS } from "../cages";
 import { ringsAlike } from "../rings";
@@ -169,16 +169,13 @@ function bySolid(mol: SolidMolecule, rings: readonly number[][], at: readonly Pt
   const [a, b, c, d] = four;
   const places = [standsAt(mol, part, a, b), standsAt(mol, part, b, a), standsAt(mol, part, c, d), standsAt(mol, part, d, c)];
   if (!places.every((p): p is Vec3 => p != null)) return 0;
-  // (seen as the rings beside the crossing are drawn, and as all of the part is: a drawing pulled about says one thing by both, or nothing)
-  const says = [part.near, part.atoms].map((of) => {
-    const more = four.map((v, k) => [v, places[k]] as const).filter(([v]) => !of.includes(v));
-    const depth = viewed([...of.map((v) => part.X[part.index.get(v)!]), ...more.map(([, p]) => p)], [...of, ...more.map(([v]) => v)].map((v) => at[v]));
-    if (!depth) return 0;
-    const [za, zb, zc, zd] = places.map(depth);
-    const apart = za + (zb - za) * t - (zc + (zd - zc) * u);
-    return Math.abs(apart) < LEAST_APART ? 0 : Math.sign(apart);
-  });
-  return says[0] === says[1] ? says[0] : 0;
+  // (seen as the rings beside the crossing are drawn, and the ends of its two bonds)
+  const more = four.map((v, k) => [v, places[k]] as const).filter(([v]) => !part.near.includes(v));
+  const depth = viewed([...part.near.map((v) => part.X[part.index.get(v)!]), ...more.map(([, p]) => p)], [...part.near, ...more.map(([v]) => v)].map((v) => at[v]));
+  if (!depth) return 0;
+  const [za, zb, zc, zd] = places.map(depth);
+  const apart = za + (zb - za) * t - (zc + (zd - zc) * u);
+  return Math.abs(apart) < LEAST_APART ? 0 : Math.sign(apart);
 }
 
 /** Which of two crossing bonds is behind, as the wedges drawn at their atoms say (as `bySolid`): 0 where they do not, or one atom is said to be both before the page and behind it. */

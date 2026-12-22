@@ -4,15 +4,19 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { cleanUp } from "./chem/cleanUp";
+import { relayoutTurnedOver } from "./chem/alikeAcross";
+import { cleanUp, drawnAfresh, DRAWN_FLAT } from "./chem/cleanUp";
 import { crossingMenu, orderBetween } from "./chem/crossings";
 import { identityOfDrawn } from "./chem/identityOf";
 import { watchConfiguration } from "./configuration/watch";
-import { createWorkspaceDocument } from "./document";
+import { createWorkspaceDocument, relayout } from "./document";
 import { layoutAtomOf, layoutBonds } from "./layoutOptions";
 import { connectStoreToDocument, createEditorStore } from "./store";
 import type { Bond, Model } from "./store/types";
+import { chairsOn } from "./projections/onRings";
+import { drawnFlatOn, flatBeside } from "./projections/flatBeside";
 import { readRecord, recordText } from "./utils/copyPaste";
+import { ringsOf } from "./utils/rings";
 import { drawnFromSmiles } from "./utils/smilesDrawn";
 import { readWorkspace, workspaceText } from "./utils/workspace";
 import { acsWorldOptions } from "../../../lib/chem/acs";
@@ -20,14 +24,14 @@ import { emfRecords, layoutEmf } from "../../../lib/chem/emf";
 import { createSVG, layoutMolecule } from "../../../lib/chem/layout2d";
 
 const root = fileURLToPath(new URL("../../../../", import.meta.url));
-const smiles = (JSON.parse(readFileSync(resolve(root, "scripts/layout/heldout.json"), "utf8")).molecules as { name: string; smiles: string }[])
-  .concat(JSON.parse(readFileSync(resolve(root, "scripts/layout/molecules.json"), "utf8")).molecules)
-  .find((m) => m.name === "Ginkgolide B")!.smiles;
+const smilesOf = (name: string) => bench.find((m) => m.name === name)!.smiles;
+const bench = (JSON.parse(readFileSync(resolve(root, "scripts/layout/heldout.json"), "utf8")).molecules as { name: string; smiles: string }[])
+  .concat(JSON.parse(readFileSync(resolve(root, "scripts/layout/molecules.json"), "utf8")).molecules);
 
 /** Ginkgolide B as it is placed from its SMILES: its atoms' ids one more than their places in it. */
 let placed: Model;
 beforeAll(() => {
-  placed = drawnFromSmiles(smiles);
+  placed = drawnFromSmiles(smilesOf("Ginkgolide B"));
 }, 60000);
 afterEach(() => vi.useRealTimers());
 
@@ -98,12 +102,69 @@ describe("the gaps Clean-up lays in ginkgolide B", () => {
     stop();
   }, 60000);
 
+  it("where a part alone is cleaned up, away from a crossing of the rest: left as it is drawn, with its gap or without", async () => {
+    const whole = drawnFromSmiles(smilesOf("Halichondrin B"));
+    const gap = ["15-16 behind 14-23"];
+    expect(gaps(whole)).toEqual(gap);
+    // (the end of its chain, CH(OH)CH2OH, pulled out of place)
+    const on = (id: number) => whole.bonds.flatMap((b) => (b.a === id ? [b.b] : b.b === id ? [b.a] : []));
+    const o = whole.atoms.find((a) => a.el === "O" && on(a.id).length === 1 && on(on(a.id)[0]).length === 2)!.id;
+    const [c] = on(o);
+    const part = [o, c, on(c).find((id) => id !== o)!];
+    const bonds = whole.bonds.filter((b) => part.includes(b.a) && part.includes(b.b)).map((b) => b.id);
+    const pulled = { ...whole, atoms: whole.atoms.map((a) => (a.id === o || a.id === c ? { ...a, x: a.x + 0.5, y: a.y + 0.7 } : a)) };
+    for (const [drawn, now] of [[pulled, gap], [{ ...pulled, bonds: pulled.bonds.map(({ behind: _b, behindLaid: _l, ...b }) => b) }, []]] as const) {
+      const { store, model } = page(drawn);
+      await cleanUp(store, part, undefined, { part: { atoms: part, bonds } });
+      const moved = model().atoms.filter((a, i) => Math.hypot(a.x - drawn.atoms[i].x, a.y - drawn.atoms[i].y) > 1e-6).map((a) => a.id);
+      expect(moved.length).toBeGreaterThan(0);
+      expect(moved.every((id) => part.includes(id))).toBe(true);
+      expect(gaps(model())).toEqual(now);
+    }
+  }, 60000);
+
+  it("Draw flat: laid with the flat drawing; of rings laid flat beside a chair that stays, only between two bonds put down together", async () => {
+    // (the middle lactone's ring said to have depth, its gaps not there: drawn flat, the whole laid out)
+    const ring = [8, 9, 11, 12, 13];
+    const { store, model } = page({ atoms: placed.atoms.map((a) => (ring.includes(a.id) ? { ...a, z: 0 } : a)), bonds: placed.bonds.map(({ behind: _b, behindLaid: _l, ...b }) => b) });
+    expect(await drawnFlatOn(store, [ring])).toBeNull();
+    expect(gaps(model())).toEqual(TWO);
+    // (three cyclohexanes in a row, each a chair: the two at the ends laid flat, each by itself)
+    const chairs = page(drawnFromSmiles("O[C@H]1CC[C@@H](CC1)[C@H]1CC[C@@H](CC1)[C@H]1CC[C@@H](O)CC1"));
+    const rings = ringsOf(chairs.model()).map((r) => r.ids).sort((p, q) => Math.min(...p) - Math.min(...q));
+    const made = chairsOn(chairs.model(), rings)!;
+    if ("refused" in made) throw new Error(made.refused);
+    chairs.store.getState().drawAsChair(made);
+    const part = chairs.model();
+    const { change } = await drawnAfresh(part, { kind: "drawn" }, { ...DRAWN_FLAT, labels: "drawnOut" });
+    const of = (r: readonly number[]) => part.bonds.filter((b) => r.includes(b.a) && r.includes(b.b)).map((b) => b.id);
+    const [first, last] = [of(rings[0]), of(rings[2])];
+    const within = { back: first[0], front: first[3] };
+    const laid = flatBeside(part, [rings[0], rings[2]], { ...change, gaps: { among: part.bonds.map((b) => b.id), behind: [within, { back: first[1], front: last[1] }] } });
+    if ("refused" in laid) throw new Error(laid.refused);
+    expect(laid.gaps!.behind).toEqual([within]);
+  }, 60000);
+
+  it("turned over by a Clean-up that draws alike across an arrow: what passed behind passes in front, as in Turn over", () => {
+    const laid = { back: bondAt(placed, 15, 26).id, front: bondAt(placed, 8, 9).id };
+    const change = { atoms: placed.atoms.map(({ id, x, y }) => ({ id, x, y })), bonds: [], gaps: { among: placed.bonds.map((b) => b.id), behind: [laid] } };
+    const doc = { ...createWorkspaceDocument().getState(), model: placed, nextId: 5000 };
+    const over = relayout(doc, relayoutTurnedOver(placed, change)).model;
+    expect(identityOfDrawn(over).text).toBe(identityOfDrawn(placed).text);
+    expect(gaps(over)).toEqual(["8-9 behind 15-26"]);
+  });
+
   it("is saved, opened, copied and pasted as it is, Clean-up's own still", () => {
     const { store, model } = page(placed);
     const marks = (bonds: readonly Bond[]) => bonds.map((b) => [b.behind, b.behindLaid]);
     expect(marks(readWorkspace(workspaceText(store.getState()))!.drawn.bonds)).toEqual(marks(placed.bonds));
     const record = readRecord(recordText({ atoms: placed.atoms, bonds: placed.bonds }))!;
     expect(marks(record.bonds)).toEqual(marks(placed.bonds));
+    // (a record naming bonds it does not hold: those names dropped)
+    const odd = placed.bonds.map((b) => (b.behindLaid ? { ...b, behindLaid: [...b.behindLaid, 4999, "8"], noGap: [4999] } : b)) as Bond[];
+    const read = readRecord(recordText({ atoms: placed.atoms, bonds: odd }))!.bonds;
+    expect(marks(read)).toEqual(marks(placed.bonds));
+    expect(read.some((b) => "noGap" in b)).toBe(false);
     const before = new Set(placed.bonds.map((b) => b.id));
     store.getState().pasteModel({ atoms: record.atoms.map((a) => ({ ...a, x: a.x + 30 })), bonds: record.bonds });
     const added = model().bonds.filter((b) => !before.has(b.id));
