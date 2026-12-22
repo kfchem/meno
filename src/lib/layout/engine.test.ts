@@ -240,9 +240,10 @@ describe("layout2D", () => {
     };
     // (tetrodotoxin's flat drawing crosses bonds; its solid, once its C4a is
     // turned the way it is given, has none. Every centre of the cage shows
-    // itself by the drawing, read with its depth and for sure - C4 too, in
-    // the ring with the C=N, where a wedge read flat said its H went back,
-    // and it comes forward: none is wedged)
+    // itself by the drawing, read with its depth and for sure, but two, each
+    // OH on a wedge: atom 13, on a ring that looks flat and none that lies as
+    // a chair, and C4, atom 4, on the ring with the C=N, fused on the cage
+    // and neither flat nor a chair: cageMarks.test.ts)
     const smiles = "C([C@@]1([C@H]2[C@@H]3[C@H](N=C(N[C@@]34[C@@H]([C@@H]1O[C@]([C@H]4O)(O2)O)O)N)O)O)O";
     const given = input(smiles);
     const ttx = layout2D(given);
@@ -258,8 +259,8 @@ describe("layout2D", () => {
       expect(ttx.depth[i]).toBeCloseTo(from.reduce((t, c) => t + ttx.depth[c]!, 0) / from.length, 9);
     }
     const centres = sys.atoms.filter((a) => given.atoms[a].tetra);
-    for (const c of centres) expect(ttx.solid[c], `C${c} shown by the drawing`).toBe(true);
-    expect(ttx.wedges).toEqual([]);
+    for (const c of centres) expect(ttx.solid[c], `C${c} shown by the drawing`).toBe(c !== 13 && c !== 4);
+    expect([...ttx.wedges].sort((p, q) => p.from - q.from)).toEqual([{ from: 4, to: 19, stereo: "up" }, { from: 13, to: 14, stereo: "up" }]);
     expect(ttx.hydrogens).toEqual([]);
     // (and the drawing, read so, says each of them as given)
     const read = readStereo(
@@ -271,7 +272,7 @@ describe("layout2D", () => {
         ...(ttx.depth[i] != null ? { z: ttx.depth[i]! } : {}),
         ...(ttx.solid[i] && a.tetra ? { centre: true } : {}),
       })),
-      given.bonds.map(({ a, b, order }) => ({ a, b, order })),
+      given.bonds.map(({ a, b, order }) => ({ a, b, order, ...ttx.wedges.flatMap((w) => (w.from === a && w.to === b ? [{ wedge: { stereo: w.stereo, narrow: a } }] : []))[0] })),
     ).tetra;
     for (const c of centres) expect(sameConfiguration(given.atoms[c].tetra!, read.get(c)!), `C${c} read`).toBe(true);
     // (morphine's solid reads as given now too, but its flat drawing has no

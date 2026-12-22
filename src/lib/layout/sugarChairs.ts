@@ -252,6 +252,8 @@ type Way = Pick<Layout2D, "wedges" | "hydrogens" | "bold" | "toward" | "dashed">
   pos: Map<number, Point>;
   depth: Map<number, number>;
   solid: Set<number>;
+  /** Those of its atoms a wedge or hashes show in a cage it carries (`Layout2D.marked`). */
+  marked: Set<number>;
   wavy: [number, number][];
   /** The aglycone's atom bound to C1 where it is turned: its new place. */
   moved: Map<number, Point>;
@@ -319,6 +321,7 @@ function chainWays(mol: Molecule, chain: SugarChain, side: readonly number[], c1
         pos: new Map(side.map((a) => [a, place(at(a))])),
         depth: new Map(side.flatMap((a) => (laid.depth[to.get(a)!] != null ? [[a, laid.depth[to.get(a)!]!] as [number, number]] : []))),
         solid: new Set(side.filter((a) => laid.solid[to.get(a)!])),
+        marked: new Set(side.filter((a) => laid.marked?.[to.get(a)!])),
         wedges: laid.wedges.filter((w) => inSide(w.from)).map((w) => ({ ...w, from: back(w.from), to: w.to < 0 ? w.to : back(w.to) })),
         hydrogens: laid.hydrogens.filter((h) => inSide(h.on)).map((h) => ({ on: back(h.on), at: place(h.at) })),
         bold: pairs(laid.bold),
@@ -383,6 +386,7 @@ function setOnto(drawing: Layout2D, way: Way, side: ReadonlySet<number>): Layout
     out.depth[a] = way.depth.get(a) ?? null;
     out.solid[a] = way.solid.has(a);
   }
+  if (way.marked.size) out.marked = out.solid.map((_, a) => way.marked.has(a) || (!side.has(a) && !!out.marked?.[a]));
   for (const [a, p] of way.moved) {
     const by = { x: p.x - out.x[a], y: p.y - out.y[a] };
     out.x[a] = p.x;

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { factsOf } from "../chem/perception/facts";
+import { markedInCages } from "../chem/perception/projection/cageMarks";
 import { groupDepths, readStereo, sameConfiguration, type DrawnAtom } from "./drawn";
 import { measured } from "../../testing/timeouts";
 import { layout2D, type Layout2D } from "./engine";
@@ -44,12 +45,12 @@ const epimer = (k: number) => {
 };
 
 describe("a cage's stereocentre on a ring that looks flat", () => {
-  it("is marked in tetrodotoxin at one centre alone, its upper right OH; every other stays plain, C4 on the ring neither flat nor a chair too", () => {
+  it("is marked in tetrodotoxin at two centres, its upper right OH, on the flat ring, and its lower left one at C4, on the ring with the C=N, fused on the cage and neither flat nor a chair: a wedge each; every other stays plain", () => {
     const { input, laid } = drawn(TTX);
-    expect(marks(laid)).toEqual(["13>14 up"]);
-    expect(laid.solid[13]).toBe(false);
-    expect(plain(input, laid)).toEqual(input.atoms.flatMap((a, i) => (a.tetra && i !== 13 ? [i] : [])));
-    expect(plain(input, laid)).toContain(4);
+    expect([...marks(laid)].sort()).toEqual(["13>14 up", "4>19 up"]);
+    expect([4, 13].map((a) => laid.solid[a])).toEqual([false, false]);
+    expect(laid.hydrogens).toEqual([]);
+    expect(plain(input, laid)).toEqual(input.atoms.flatMap((a, i) => (a.tetra && i !== 13 && i !== 4 ? [i] : [])));
     expect(misreadCentres(input, laid)).toEqual([]);
   }, measured(1500));
 
@@ -91,13 +92,50 @@ describe("a cage's stereocentre on a ring that looks flat", () => {
     }
   }, measured(1500));
 
-  it("states nothing by a plain bond: taken off, each mark leaves its centre unread, and only that one", () => {
+  it("changes no drawing: an epimer whose mark takes an H of its own is the solid it was, not laid out flat instead", () => {
+    const { input, laid } = drawn("C([C@]1([C@H]2[C@H]3[C@H](N=C(N[C@@]34[C@@H]([C@@H]1O[C@@]([C@@H]4O)(O2)O)O)N)O)O)O");
+    expect(marks(laid)).toEqual(["13>H down", "4>19 up"]);
+    const cage = factsOf(input).ringSystems.flatMap((s) => s.atoms);
+    expect(cage.filter((a) => laid.depth[a] == null)).toEqual([]);
+    expect(input.atoms.flatMap((a, i) => (a.tetra && !laid.solid[i] ? [i] : []))).toEqual([4, 13]);
+    // (atom 4 is one the solid shows only by a hair, a wedge there before this rule)
+    expect(laid.marked!.flatMap((m, i) => (m ? [i] : []))).toEqual([13]);
+    expect(misreadCentres(input, laid)).toEqual([]);
+  }, measured(1500));
+
+  it("is marked in a cage on a sugar drawn as a chair on its steroid, laid out apart from it, and is said to be marked there", () => {
+    const { input, laid } = drawn("C[C@H]1C2CC3C[C@@H]1C[C@@H](C2)[C@H]3OC[C@H]4O[C@@H](O[C@H]5CC[C@]6(C)[C@H]7CC[C@]8(C)CCC[C@H]8[C@@H]7CC=C6C5)[C@H](O)[C@@H](O)[C@@H]4O");
+    expect(marks(laid)).toContain("10>11 down");
+    expect(laid.marked!.flatMap((m, i) => (m ? [i] : []))).toEqual([10]);
+    expect(plain(input, laid)).toContain(1);
+    expect(misreadCentres(input, laid)).toEqual([]);
+  }, measured(2500));
+
+  it("keeps an H the page refers to at a marked centre, once, plain beside the group's mark", () => {
+    const input = fromSmiles("C[C@H]1C2CC3C[C@@H]1C[C@@H](C2)[C@H]3O");
+    const laid = layout2D({ ...input, atoms: input.atoms.map((a, i) => (i === 10 ? { ...a, hydrogenDrawn: true } : a)) });
+    expect(laid.hydrogens.map((h) => h.on)).toEqual([10]);
+    expect(marks(laid)).toEqual(["10>11 up"]);
+    expect(misreadCentres(input, laid)).toEqual([]);
+  });
+
+  it("is left shown by its depth where neither its group nor its H takes a mark on the side the solid has it", () => {
+    for (const [smiles, at] of [["C[C@H]1[C@@H]2CCC[C@@H]1C[C@@H](O)C2", 8], ["C[C@@H]1CC[C@H]2C[C@H]1NC[C@@H]2O", 9]] as const) {
+      const { input, laid } = drawn(smiles);
+      expect(markedInCages(input, (a) => ({ x: laid.x[a], y: laid.y[a] })).has(at), smiles).toBe(true);
+      expect(laid.wedges.map((w) => w.from), smiles).not.toContain(at);
+      expect(plain(input, laid), smiles).toContain(at);
+      expect(misreadCentres(input, laid), smiles).toEqual([]);
+    }
+  }, measured(2500));
+
+  it("states nothing by a plain bond: taken off, each mark leaves its centre unread, and only those", () => {
     const { input, laid } = drawn(TTX);
     const { atoms, bonds } = drawnOf(input, laid);
     const read = (bs: typeof bonds) => readStereo(atoms, bs).tetra;
     const all = read(bonds);
     const bare = read(bonds.map(({ wedge: _wedge, ...b }) => b));
-    expect([...all.keys()].filter((c) => !bare.has(c))).toEqual([13]);
+    expect([...all.keys()].filter((c) => !bare.has(c)).sort((p, q) => p - q)).toEqual([4, 13]);
     for (const [c, t] of bare) expect(sameConfiguration(t, all.get(c)!)).toBe(true);
   }, measured(1500));
 

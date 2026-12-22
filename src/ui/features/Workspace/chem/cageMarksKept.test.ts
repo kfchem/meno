@@ -32,7 +32,7 @@ function editor(m: Model) {
 }
 
 const DRAWN: Record<string, { smiles: string; marks: string[] }> = {
-  "tetrodotoxin": { smiles: molecules.molecules.find((m) => m.name === "Tetrodotoxin")!.smiles, marks: ["13 up"] },
+  "tetrodotoxin": { smiles: molecules.molecules.find((m) => m.name === "Tetrodotoxin")!.smiles, marks: ["13 up", "4 up"] },
   "2-methyl-4-adamantanol": { smiles: "C[C@H]1C2CC3C[C@@H]1C[C@@H](C2)[C@H]3O", marks: ["10 up"] },
 };
 
@@ -40,11 +40,11 @@ describe.each(Object.entries(DRAWN))("%s, its centre on a ring that looks flat m
   const m = drawnFromSmiles(smiles);
   const want = stated(m);
 
-  it("is drawn with the one mark, its centre not said to be shown by the drawing; every other centre is", () => {
+  it("is drawn with its marks, their centres not said to be shown by the drawing; every other centre is", () => {
     expect(marksOf(m)).toEqual(marks);
     const input = fromSmiles(smiles);
-    const at = Number(marks[0].split(" ")[0]);
-    expect(shown(m)).toEqual(input.atoms.flatMap((a, i) => (a.tetra && i !== at ? [i] : [])));
+    const at = marks.map((k) => Number(k.split(" ")[0]));
+    expect(shown(m)).toEqual(input.atoms.flatMap((a, i) => (a.tetra && !at.includes(i) ? [i] : [])));
   }, measured(1_500));
 
   it("is the same drawing cleaned up, and cleaned up again", async () => {
@@ -70,7 +70,7 @@ describe.each(Object.entries(DRAWN))("%s, its centre on a ring that looks flat m
     }
   });
 
-  it("is the same compound turned over, either way, its mark the other: a group in front of the page behind it", () => {
+  it("is the same compound turned over, either way, its marks the other: a group in front of the page behind it", () => {
     for (const axis of ["vertical", "horizontal"] as const) {
       const store = editor(m);
       store.getState().turnSelectionOver(axis);

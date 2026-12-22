@@ -118,6 +118,7 @@ export function restored(out: Layout2D, to: readonly number[]): Layout2D {
     y: to.map((t) => out.y[t]),
     depth: to.map((t) => out.depth[t]),
     solid: to.map((t) => out.solid[t]),
+    ...(out.marked ? { marked: to.map((t) => out.marked![t]) } : {}),
     bold: out.bold.map(pair),
     toward: out.toward.map(pair),
     dashed: out.dashed.map(pair),

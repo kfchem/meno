@@ -616,11 +616,12 @@ export function relayoutFrom(model: Model, part: Model, job: LayoutJob, given: L
   // drawn across flat rings, in depth, reads as on a flat ring. And each label on a group of a sugar's chair the layout draws, read as
   // the chairs put it to where only that clears it of another, HO for OH (lib/layout/chairTurns). Every other reading Clean-up lets
   // go (`relayout`)
+  const inPerspective = (a: number) => laid.solid[a] || !!laid.marked?.[a];
   if (laid.reads) {
     const chairs = new Set(
       laid.solid.some((s) => s)
         ? factsOf(input)
-            .sugars.units.filter((u) => u.atoms.every((a) => laid.solid[a] && !kept.places.has(a)))
+            .sugars.units.filter((u) => u.atoms.every((a) => inPerspective(a) && !kept.places.has(a)))
             .flatMap((u) => u.atoms)
         : [],
     );
@@ -628,7 +629,7 @@ export function relayoutFrom(model: Model, part: Model, job: LayoutJob, given: L
       const read = laid.reads[i];
       if (!read || kept.places.has(i) || byId.get(ids[i])?.labelSide) continue;
       const onChair = !chairs.has(i) && nbOf[i].some((j) => chairs.has(j));
-      if (!onChair && (laid.depth[i] != null || nbOf[i].some((j) => kept.places.has(j) || laid.solid[j]))) continue;
+      if (!onChair && (laid.depth[i] != null || nbOf[i].some((j) => kept.places.has(j) || inPerspective(j)))) continue;
       atoms[i] = { ...atoms[i], reads: read };
     }
   }

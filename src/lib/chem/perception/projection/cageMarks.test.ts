@@ -1,29 +1,39 @@
 import { describe, expect, it } from "vitest";
 import type { ChemGraph } from "../graph";
 import { markedInCages, ringsAskForMark } from "./cageMarks";
-import { sixRingDrawn } from "./recognise";
+import { sixRingDrawn, type SixRingDrawn } from "./recognise";
 
 /**
  * Which atoms of a cage show their configuration by a mark: adamantane as the textbooks draw it, its places written by hand - the flat
  * hexagon at the back, the chairs in front of it - and the choice itself, one answer for each way the rings through an atom can be drawn.
  */
 describe("the rings of six through an atom of a cage, and whether they ask for a mark", () => {
+  const own = (...drawn: SixRingDrawn[]) => drawn.map((d) => ({ drawn: d, fusedOn: false }));
+  const fused = (drawn: SixRingDrawn) => [{ drawn, fusedOn: true }];
+
   it("do where one is drawn flat and none as a lying chair, whatever the others", () => {
-    expect(ringsAskForMark(["flat"])).toBe(true);
-    expect(ringsAskForMark(["flat", "flat"])).toBe(true);
-    expect(ringsAskForMark(["flat", "other"])).toBe(true);
+    expect(ringsAskForMark(own("flat"))).toBe(true);
+    expect(ringsAskForMark(own("flat", "flat"))).toBe(true);
+    expect(ringsAskForMark(own("flat", "other"))).toBe(true);
     // (a chair stood on its end does not excuse it)
-    expect(ringsAskForMark(["upright chair", "flat"])).toBe(true);
+    expect(ringsAskForMark(own("upright chair", "flat"))).toBe(true);
   });
 
   it("do not where a lying chair shows the axis, nor where none is flat", () => {
-    expect(ringsAskForMark(["lying chair", "flat"])).toBe(false);
-    expect(ringsAskForMark(["lying chair"])).toBe(false);
-    expect(ringsAskForMark(["upright chair"])).toBe(false);
-    // (a ring neither flat nor a chair: the plain bond kept)
-    expect(ringsAskForMark(["other"])).toBe(false);
-    expect(ringsAskForMark(["other", "other"])).toBe(false);
+    expect(ringsAskForMark(own("lying chair", "flat"))).toBe(false);
+    expect(ringsAskForMark(own("lying chair"))).toBe(false);
+    expect(ringsAskForMark(own("upright chair"))).toBe(false);
+    // (a ring of the cage neither flat nor a chair, a boat seen from the side: the plain bond kept)
+    expect(ringsAskForMark(own("other"))).toBe(false);
+    expect(ringsAskForMark(own("other", "other"))).toBe(false);
     expect(ringsAskForMark([])).toBe(false);
+  });
+
+  it("do on a ring only fused on the cage, drawn flat or as nothing known at sight; not on one drawn as a chair", () => {
+    expect(ringsAskForMark(fused("other"))).toBe(true);
+    expect(ringsAskForMark(fused("flat"))).toBe(true);
+    expect(ringsAskForMark(fused("upright chair"))).toBe(false);
+    expect(ringsAskForMark(fused("lying chair"))).toBe(false);
   });
 });
 
@@ -55,6 +65,18 @@ describe("the atoms of a cage that take a mark", () => {
     const { set, second } = named(chair);
     expect(second).toBe("lying chair");
     expect(set).toEqual([3, 4, 5]);
+  });
+
+  it("are those of a ring fused on it and drawn aslant, and not those of its own rings drawn alike", () => {
+    // a third ring of six fused on the bond 3-4, seen half from its edge: 3, 4, 9, 10, 11, 12, one corner turned in
+    const fusedOn: [number, number][] = [...bonds, [4, 9], [9, 10], [10, 11], [11, 12], [12, 3]];
+    const aslant = [{ x: 0.6, y: -1.7 }, { x: 1.4, y: -1.5 }, { x: 1.8, y: -1.9 }, { x: 1.9, y: -0.9 }];
+    // (the hexagon with a corner pushed in, 5: neither flat nor a chair, and a ring of the cage itself)
+    const at = [...hexagon.slice(0, 5), { x: -0.2, y: -0.3 }, ...boat, ...aslant];
+    expect(sixRingDrawn([0, 1, 2, 3, 4, 5].map((a) => at[a]))).toBe("other");
+    expect(sixRingDrawn([0, 1, 2, 8, 7, 6].map((a) => at[a]))).toBe("other");
+    expect(sixRingDrawn([3, 4, 9, 10, 11, 12].map((a) => at[a]))).toBe("other");
+    expect([...markedInCages(graphOf(13, fusedOn), (a) => at[a])].sort((p, q) => p - q)).toEqual([9, 10, 11, 12]);
   });
 
   it("are asked for only where the drawing is one in perspective", () => {
