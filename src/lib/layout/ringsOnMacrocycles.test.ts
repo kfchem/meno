@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import benchmark from "../../../scripts/layout/molecules.json";
 import heldout from "../../../scripts/layout/heldout.json";
 import { measured } from "../../testing/timeouts";
-import { layout2D } from "./engine";
+import { layout2D, measureLaidOut } from "./engine";
 import { labelsCrossed } from "./labelsRead";
 import { layoutMetrics, ringMisshapen } from "./metrics";
 import { perceive } from "./perceive";
@@ -100,7 +100,8 @@ describe("the corners a macrocycle holds for the rings it runs through", () => {
 /**
  * The rings drawn, each through a macrocycle or fused on its side: [molecule, an atom of the ring, its size]. Sirolimus, its
  * tetrahydropyran through O 41; bryostatin 1, its three through O 32, O 44 and O 49; halichondrin B, its tetrahydrofuran through O 11
- * and the tetrahydropyran fused on its side at C 35 and C 72, through O 71.
+ * and the tetrahydropyran fused on its side at C 35 and C 72, through O 71; ivermectin and avermectin B1a, their tetrahydrofuran fused
+ * on a side beside a six fused on the next, through O 25, and the spiroketal's pyran through O 14.
  */
 const drawnRings: [string, number, number][] = [
   ["Sirolimus", 41, 6],
@@ -109,6 +110,10 @@ const drawnRings: [string, number, number][] = [
   ["Bryostatin 1", 49, 6],
   ["Halichondrin B", 11, 5],
   ["Halichondrin B", 71, 6],
+  ["Ivermectin", 25, 5],
+  ["Ivermectin", 14, 6],
+  ["Avermectin B1a", 25, 5],
+  ["Avermectin B1a", 14, 6],
 ];
 
 describe("the rings a macrocycle runs through, drawn", () => {
@@ -117,7 +122,7 @@ describe("the rings a macrocycle runs through, drawn", () => {
     if (!drawings.has(name)) drawings.set(name, layout2D(fromSmiles(smilesOf(name))));
     return drawings.get(name)!;
   };
-  it.each(drawnRings)("draws %s's ring through atom %i convex and regular: every angle within 15 degrees of its polygon's, every bond within a tenth", (name, atom, size) => {
+  it.each(drawnRings)("draws %s's ring through atom %i regular: every angle within a degree of its polygon's, every bond within a hundredth", (name, atom, size) => {
     const input = fromSmiles(smilesOf(name));
     const mol = perceive(input);
     const ring = mol.rings.find((r) => r.length === size && r.includes(atom))!;
@@ -125,9 +130,82 @@ describe("the rings a macrocycle runs through, drawn", () => {
     const lengths = input.bonds.map((b) => Math.hypot(out.x[b.a] - out.x[b.b], out.y[b.a] - out.y[b.b])).sort((p, q) => p - q);
     const { angles, bonds } = shapeOf(out.x, out.y, ring, lengths[lengths.length >> 1]);
     const ideal = 180 - 360 / size;
-    expect(Math.max(...angles.map((a) => Math.abs(a - ideal))), angles.map((a) => a.toFixed(1)).join(" ")).toBeLessThanOrEqual(15);
-    expect(Math.min(...bonds)).toBeGreaterThanOrEqual(0.9);
-    expect(Math.max(...bonds)).toBeLessThanOrEqual(1.1);
+    expect(Math.max(...angles.map((a) => Math.abs(a - ideal))), angles.map((a) => a.toFixed(1)).join(" ")).toBeLessThan(1);
+    expect(Math.min(...bonds)).toBeGreaterThan(0.99);
+    expect(Math.max(...bonds)).toBeLessThan(1.01);
+  }, measured(4500));
+
+  // (an atom between one a small ring is held outside at and one with a group keeps 120 degrees or more, so that the two do not lean
+  // together: C 78, the methyl beside the pyran fused on the side, and O 33 of the lactone's C=O stand furthest in, 0.85 of a bond
+  // apart; leaning, 0.63)
+  it("draws no two atoms of halichondrin B nearer than four fifths of a bond", () => {
+    const input = fromSmiles(smilesOf("Halichondrin B"));
+    const { x, y } = drawingOf("Halichondrin B");
+    const lengths = input.bonds.map((b) => Math.hypot(x[b.a] - x[b.b], y[b.a] - y[b.b])).sort((p, q) => p - q);
+    const L = lengths[lengths.length >> 1];
+    const heavy = input.atoms.flatMap((a, i) => (a.el === "H" ? [] : [i]));
+    const near = heavy.flatMap((a) => heavy.flatMap((b) => (a < b && Math.hypot(x[a] - x[b], y[a] - y[b]) < 0.8 * L ? [`${a}-${b}`] : [])));
+    expect(near).toEqual([]);
+  }, measured(4500));
+
+  // (C 15 alone within it, the cage's atom at its long bond; the shortest run round has the cage's four rings within)
+  it("draws halichondrin B's large ring beside its cage, not round it: every other ring and group outside", () => {
+    const input = fromSmiles(smilesOf("Halichondrin B"));
+    const mol = perceive(input);
+    const ring = mol.rings.reduce((p, q) => (q.length > p.length ? q : p));
+    const { x, y } = drawingOf("Halichondrin B");
+    const inside = input.atoms.flatMap((_, v) => {
+      if (ring.includes(v)) return [];
+      let odd = false;
+      ring.forEach((a, i) => {
+        const b = ring[(i + 1) % ring.length];
+        if (y[a] > y[v] !== y[b] > y[v] && x[v] < ((x[b] - x[a]) * (y[v] - y[a])) / (y[b] - y[a]) + x[a]) odd = !odd;
+      });
+      return odd ? [v] : [];
+    });
+    expect(inside).toEqual([15]);
+  }, measured(4500));
+
+  // (the row of rings on the run stands level where that bends the run little more than any way does, and askew where it would bend it
+  // much further: with an atom more in the run on either side of the lactone's C=O and the cage, held level at any price, it left the
+  // drawing with two atoms of the cage on each other)
+  it("draws a longer run from halichondrin B's cage with no atom on another and its tetrahydrofuran regular", () => {
+    const smiles = smilesOf("Halichondrin B").replace("(O3)CC[C@]45", "(O3)CCC[C@]45").replace("(O8)CC(=O)O", "(O8)CCC(=O)O");
+    const input = fromSmiles(smiles);
+    const mol = perceive(input);
+    const big = mol.rings.reduce((p, q) => (q.length > p.length ? q : p));
+    expect(big.length).toBe(24);
+    const out = layout2D(input);
+    const { overlaps, misshapenRings, wrongDoubles } = measureLaidOut(input, out);
+    expect({ overlaps, wrongDoubles }).toEqual({ overlaps: 0, wrongDoubles: 0 });
+    expect(misreadCentres(input, out)).toEqual([]);
+    const lengths = input.bonds.map((b) => Math.hypot(out.x[b.a] - out.x[b.b], out.y[b.a] - out.y[b.b])).sort((p, q) => p - q);
+    const furan = mol.rings.find((r) => r.length === 5 && r.includes(11))!;
+    const { angles, bonds } = shapeOf(out.x, out.y, furan, lengths[lengths.length >> 1]);
+    for (const a of angles) expect(Math.abs(a - 108)).toBeLessThan(1);
+    for (const l of bonds) expect(Math.abs(l - 1)).toBeLessThan(0.01);
+    expect(misshapenRings).toBeLessThanOrEqual(1);
+  }, measured(6000));
+
+  // (halichondrin B's run is closed as a chain from its cage, its tetrahydrofuran through O 11 regular in it: C 6 and C 11's side of
+  // the ring once stood 0.79 and 0.82 bonds from the cage's O 23. Two atoms bonded to one with a five-ring's 108 degrees between are
+  // 1.62 apart, the nearest two not bonded in a regular drawing; an atom of the run nearer than a bond to anything is crowded)
+  it("draws halichondrin B's tetrahydrofuran clear of the oxygen of its cage, every bond of the run from the cage as long as any other", () => {
+    const input = fromSmiles(smilesOf("Halichondrin B"));
+    const mol = perceive(input);
+    const out = drawingOf("Halichondrin B");
+    const lengths = input.bonds.map((b) => Math.hypot(out.x[b.a] - out.x[b.b], out.y[b.a] - out.y[b.b])).sort((p, q) => p - q);
+    const L = lengths[lengths.length >> 1];
+    const furan = mol.rings.find((r) => r.length === 5 && r.includes(11))!;
+    for (const a of furan) expect(Math.hypot(out.x[a] - out.x[23], out.y[a] - out.y[23]) / L, `${a}-23`).toBeGreaterThan(0.95);
+    const big = mol.rings.reduce((p, q) => (q.length > p.length ? q : p));
+    const small = mol.rings.filter((r) => r !== big);
+    // (the cage: rings sharing more than two atoms with another that is not the large ring)
+    const caged = new Set(small.flatMap((r) => (small.some((o) => o !== r && o.filter((a) => r.includes(a)).length > 2) ? r : [])));
+    big.forEach((a, i) => {
+      const b = big[(i + 1) % big.length];
+      if (!(caged.has(a) && caged.has(b))) expect(Math.abs(Math.hypot(out.x[a] - out.x[b], out.y[a] - out.y[b]) / L - 1), `${a}-${b}`).toBeLessThan(0.01);
+    });
   }, measured(4500));
 
   // (a macrocycle's run drawn as a chain from a stereocentre already placed - halichondrin B's from C 14 of its cage, whose long bond

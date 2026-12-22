@@ -34,12 +34,13 @@ import { sharesThreeAtoms } from "../chem/perception/rings";
 import { isMetal, type Molecule, type RingSystem } from "./perceive";
 import { byStructure, ringKey, ringRank } from "./ranks";
 import { flatCost } from "./cage";
-import { closedRound, FREE, type Bend } from "./closedRound";
+import { closedAgain, closedBetween, closedRound, closedWhole, FREE, type Bend } from "./closedRound";
 import { acrossOf, acrossOutlines, roundCosts } from "./ringClasses";
 import { acrossStretched } from "./ringAcross";
 import { tetrapyrroleLaid } from "./tetrapyrrole";
-import { cornersHeld, heldOutlines, lactoneTurnedIn, oddMacrolideOutlines, outlinesByClass } from "./ringClasses";
+import { anglesOwn, cornersHeld, heldOutlines, isTrigonal, lactoneTurnedIn, oddMacrolideOutlines, outlinesByClass } from "./ringClasses";
 import { insideRings } from "./bridgeInside";
+import { bondAngles, type OutlineCosts } from "./outline";
 import * as ownMath from "../ownMath";
 
 /** Rings this size and over are macrocycles, drawn as a closed zigzag - all but those drawn regular (`isMacrocycle`). */
@@ -329,6 +330,9 @@ function shapesFor(mol: Molecule, ring: number[]): Point[][] {
   return keeping.length ? keeping : offered;
 }
 
+/** A way a macrocycle is tried: a shape, and which of its places the ring's atom `i` takes. */
+type Way = { shape: Point[]; at: (i: number) => number };
+
 /**
  * The ways a macrocycle is tried: each of its shapes, its atoms set round
  * it as the groups on them want (`macrocycleFit`) - weighed by the group,
@@ -348,7 +352,7 @@ function shapesFor(mol: Molecule, ring: number[]): Point[][] {
  * outlines found for it with those corners held (`heldOutlines`) join them
  * where each of those turns its lactone's C=O into it, or none is left.
  */
-export function macrocycleVariants(mol: Molecule, ring: number[], rings: number[][]): { shape: Point[]; at: (i: number) => number }[] {
+export function macrocycleVariants(mol: Molecule, ring: number[], rings: number[][]): Way[] {
   const fixed = fixedDoubles(mol, ring);
   const byClass = outlinesByClass(mol, ring, rings, fixed);
   if (byClass) return byClass.map((shape) => ({ shape, at: (i: number) => i }));
@@ -365,7 +369,10 @@ export function macrocycleVariants(mol: Molecule, ring: number[], rings: number[
   const tried = [...shapes, ...beside];
   // (the rings it runs through held to their shape; where no way holds them and none can be found, the ways as they are)
   const held = cornersHeld(ring, rings);
-  const holds = ({ shape, at }: { shape: Point[]; at: (i: number) => number }) => !held || heldMisses(shape, at, held) === 0;
+  const holds = ({ shape, at }: Way) => !held || heldMisses(shape, at, held) === 0;
+  // (one no way draws right joined by its outlines closed whole)
+  const drawnRight = (way: Way) => holds(way) && !wrongDoubles(way.shape, fixed, way.at(0), (way.at(1) - way.at(0) + n) % n === 1 ? 1 : -1);
+  const regularOr = (ways: Way[]) => (!held || ways.some(drawnRight) ? ways : [...ways, ...closedHolding(mol, ring, rings).map(lying)]);
   if (held && !tried.every(holds)) {
     // (outlines found for it join where each way that holds them turns its lactone's C=O into it, its groups mostly in with it)
     const holding = tried.filter(holds);
@@ -374,9 +381,121 @@ export function macrocycleVariants(mol: Molecule, ring: number[], rings: number[
       return !lactoneTurnedIn(mol, ring, ring.map((_, i) => out[at(i)]));
     });
     const found = fair ? [] : (heldOutlines(mol, ring, rings, fixed, held) ?? []).map(lying);
-    if (holding.length || found.length) return [...holding, ...found];
+    if (holding.length || found.length) return regularOr(smallRegular(mol, ring, rings, [...holding, ...found]));
   }
-  return tried;
+  return regularOr(smallRegular(mol, ring, rings, tried));
+}
+
+/** How many outlines a macrocycle closed whole is tried in (`closedHolding`); and those found, kept for the molecule, the ring and the rings on it. */
+const WHOLE_TRIED = 4;
+const wholeKept = new WeakMap<Molecule, Map<string, Point[][]>>();
+
+/**
+ * The outlines of a macrocycle none of whose ways holds the smaller rings on it to their shape with every double bond as given - a
+ * ring of fifteen with a six and a five fused two atoms apart: closed whole, bent where it must be (closedRound.ts `closedWhole`), from
+ * a corner a ring is held outside at, the first by structure. Each its atoms in ring order.
+ */
+function closedHolding(mol: Molecule, ring: number[], rings: number[][]): Point[][] {
+  let known = wholeKept.get(mol);
+  if (!known) wholeKept.set(mol, (known = new Map()));
+  const key = [ring, ...rings].map((r) => r.join(",")).join(";");
+  if (known.has(key)) return known.get(key)!;
+  const held = heldAt(ring, rings)!;
+  const n = ring.length;
+  const by = byStructure(mol);
+  const from = ring.flatMap((v, i) => (held.out.get(v) === true ? [1, -1].map((way) => ring.map((_, k) => ring[(((i + way * k) % n) + n) % n])) : []));
+  const first = from.reduce((p, q) => {
+    const k = p.findIndex((v, i) => by(v, q[i]) !== 0);
+    return k >= 0 && by(p[k], q[k]) > 0 ? q : p;
+  });
+  const { costs, never } = roundCosts(mol, first, rings, fixedDoubles(mol, first));
+  const bends = bendsFor(first, held, (v) => isTrigonal(mol, v), (v) => mol.neighbours[v].length > 2);
+  const at = new Map(first.map((v, i) => [v, i]));
+  // (its bonds up and at 30 degrees, as every outline's)
+  const found = closedWhole(bends, costs, never, WHOLE_TRIED).map((pts) => ring.map((v) => rotateBy(pts[at.get(v)!], Math.PI / 6)));
+  known.set(key, found);
+  return found;
+}
+
+/** How far a macrocycle's angle may be from the one a smaller ring on it wants before that ring is out of shape to the eye, in degrees. */
+const RING_BENT = 5;
+
+/**
+ * The ways a macrocycle is tried, each with the smaller rings it runs through regular (`anglesOwn`): a way that has them so - a
+ * pyran's 120 degrees lie on the lattice - is kept as it is; one that bends such a ring more than `RING_BENT` is closed again with its
+ * corners turned alike and its angle there the small ring's own, bending at as few of its other atoms as close it (closedRound.ts
+ * `closedAgain`), and turned to lie as it did. A way that does not close so is left as it was where no other does either.
+ */
+function smallRegular(mol: Molecule, ring: number[], rings: number[][], ways: Way[]): Way[] {
+  const held = heldAt(ring, rings);
+  if (!held) return ways;
+  const bent = ways.map(({ shape, at }) => {
+    const angles = bondAngles(shape);
+    return ring.some((v, i) => held.own.has(v) && Math.abs(angles[at(i)] - held.own.get(v)!) > RING_BENT);
+  });
+  if (!bent.some((b) => b)) return ways;
+  const bends = bendsFor(ring, held, (v) => isTrigonal(mol, v), (v) => mol.neighbours[v].length > 2);
+  const kept: Way[] = [];
+  const again: Way[] = [];
+  ways.forEach((way, k) => {
+    if (!bent[k]) return void kept.push(way);
+    const laid = ring.map((_, i) => way.shape[way.at(i)]);
+    const out = cornersOut(laid);
+    // (closed counterclockwise: an outline laid clockwise is closed as its mirror image and turned back over)
+    const over = signedArea(laid) < 0;
+    const found = closedAgain(out, bends);
+    if (!found) return;
+    const pts = over ? found.pts.map((p) => ({ x: p.x, y: -p.y })) : found.pts;
+    again.push({ shape: laidAs(pts, laid), at: (i) => i });
+  });
+  const regular = [...kept, ...again];
+  return regular.length ? regular : ways;
+}
+
+/** How much more readily a macrocycle bends beside an atom whose angle a smaller ring says, off the lattice, than elsewhere: what that angle asks is taken there first. */
+const BESIDE_GIVES = 4;
+
+/**
+ * How each atom of a macrocycle bends (closedRound.ts): not at all where the smaller rings on it say its angle (`own`); a trigonal one
+ * near 120 degrees; and where an atom stands between one a smaller ring is held outside at and another with a ring or a group, none of
+ * the three so that the two lean into each other.
+ */
+function bendsFor(ring: readonly number[], { own, out }: Pick<Held, "own" | "out">, trigonal: (v: number) => boolean, bears: (v: number) => boolean): Bend[] {
+  const n = ring.length;
+  const at = (i: number) => ring[(i + n) % n];
+  const offLattice = (v: number) => own.has(v) && Math.abs(own.get(v)! - 120) > 1;
+  /** Whether the ring's place `i` lies between two such atoms. */
+  const between = (i: number) => !own.has(at(i)) && out.get(at(i)) === undefined && [i - 1, i + 1].some((j) => out.get(at(j)) === true && bears(at(2 * i - j)));
+  return ring.map((v, i) => {
+    const angle = own.get(v);
+    if (angle !== undefined) return { best: angle, least: angle, most: angle, gives: 0 };
+    const bend = { ...(trigonal(v) ? TRIGONAL : FREE) };
+    if (between(i)) bend.least = 120;
+    if (between(i - 1) || between(i + 1)) bend.most = 120;
+    if (offLattice(at(i - 1)) || offLattice(at(i + 1))) bend.gives *= BESIDE_GIVES;
+    return bend;
+  });
+}
+
+/** An outline turned and moved to lie as another of the same corners does: the most of its bonds along the other's exactly, the middles of the two on each other. */
+function laidAs(pts: readonly Point[], as: readonly Point[]): Point[] {
+  const n = pts.length;
+  const way = (ps: readonly Point[], i: number) => angleOf(sub(ps[(i + 1) % n], ps[i]));
+  const by = pts.map((_, i) => {
+    const t = way(as, i) - way(pts, i);
+    return t - 2 * Math.PI * Math.round(t / (2 * Math.PI));
+  });
+  // (told from the first, so that turns either side of half a turn are not taken as far apart)
+  const near = by.map((t) => t - 2 * Math.PI * Math.round((t - by[0]) / (2 * Math.PI)));
+  const mean = near.reduce((s, t) => s + t, 0) / n;
+  const along = (t: number) => near.filter((v) => Math.abs(v - t) < 1e-3).length;
+  const turn = near.reduce((b, t) => {
+    const more = along(t) - along(b);
+    return more > 0 || (more === 0 && Math.abs(t - mean) < Math.abs(b - mean) - 1e-6) ? t : b;
+  }, near[0]);
+  const turned = pts.map((p) => rotateBy(p, turn));
+  const move = sub(centroid([...as]), centroid(turned));
+  return turned.map((p) => add(p, move));
 }
 
 /**
@@ -388,11 +507,15 @@ function heldMisses(shape: readonly Point[], at: (i: number) => number, held: re
   return held.reduce((k: number, c, i) => k + (c !== undefined && c !== out[at(i)] ? 1 : 0), 0);
 }
 
+/** Twice a closed shape's area, more than nothing where it runs counterclockwise. */
+function signedArea(shape: readonly Point[]): number {
+  return shape.reduce((s, p, i) => s + cross(p, shape[(i + 1) % shape.length]), 0);
+}
+
 /** Each corner of a closed shape, whether it points out: turns the way the whole shape turns round. */
 function cornersOut(shape: readonly Point[]): boolean[] {
   const n = shape.length;
-  let area = 0;
-  for (let i = 0; i < n; i++) area += cross(shape[i], shape[(i + 1) % n]);
+  const area = signedArea(shape);
   return shape.map((p, i) => Math.sign(cross(sub(p, shape[(i - 1 + n) % n]), sub(shape[(i + 1) % n], p))) * Math.sign(area) > 0);
 }
 
@@ -1230,6 +1353,10 @@ type ChainRules = {
   macrocycle: (ring: readonly number[]) => boolean;
   /** Whether an atom is a stereocentre as given: its configuration to be read from the drawing. */
   centre: (v: number) => boolean;
+  /** Whether an atom has a double bond and two more bonds: near 120 degrees wherever it can be. */
+  trigonal: (v: number) => boolean;
+  /** What each turn of a macrocycle's outline costs, its corners held and its double bonds as given (`roundCosts`). */
+  costs: (ring: readonly number[]) => { costs: OutlineCosts; never: number };
 };
 
 function chainRules(mol: Molecule, sys: RingSystem): ChainRules {
@@ -1255,7 +1382,7 @@ function chainRules(mol: Molecule, sys: RingSystem): ChainRules {
       }
       return weight ? [{ at: pos.get(a)!, weight }] : [];
     });
-  return { cis: chainCis(mol), neighbours: mol.neighbours, loads, before: byStructure(mol), macrocycle: (ring) => isMacrocycle(mol, ring), centre: (v) => mol.tetra.has(v) };
+  return { cis: chainCis(mol), neighbours: mol.neighbours, loads, before: byStructure(mol), macrocycle: (ring) => isMacrocycle(mol, ring), centre: (v) => mol.tetra.has(v), trigonal: (v) => isTrigonal(mol, v), costs: (ring) => roundCosts(mol, ring, sys.rings.map((i) => mol.rings[i]), fixedDoubles(mol, ring)) };
 }
 
 function chainCis(mol: Molecule): ChainCis {
@@ -1300,11 +1427,14 @@ function placeRing(ring: number[], pos: Map<number, Point>, rings: number[][] = 
   }
 }
 
-/** The corners a macrocycle holds for the smaller rings it runs through or has fused on a side (`cornersHeld`), by atom: true out. */
-function heldAt(ring: readonly number[], rings: readonly (readonly number[])[]): Map<number, boolean> | undefined {
-  const held = cornersHeld(ring, rings);
-  if (!held) return undefined;
-  return new Map(ring.flatMap((a, i) => (held[i] === undefined ? [] : [[a, held[i]!] as const])));
+/** What a macrocycle holds for the smaller rings it runs through or has fused on a side, by atom: its corners, true out (`cornersHeld`), and its angles, in degrees (`anglesOwn`). */
+type Held = { ring: readonly number[]; out: ReadonlyMap<number, boolean>; own: ReadonlyMap<number, number> };
+
+function heldAt(ring: readonly number[], rings: readonly (readonly number[])[]): Held | undefined {
+  const [out, own] = [cornersHeld(ring, rings), anglesOwn(ring, rings)];
+  if (!out || !own) return undefined;
+  const byAtom = <T>(at: readonly (T | undefined)[]) => new Map(ring.flatMap((a, i) => (at[i] === undefined ? [] : [[a, at[i]] as [number, T]])));
+  return { ring, out: byAtom(out), own: byAtom(own) };
 }
 
 /**
@@ -1319,8 +1449,10 @@ function heldAt(ring: readonly number[], rings: readonly (readonly number[])[]):
  * searched from and the better kept; searches as good go by the ends'
  * structure. The order of the ring's atoms never decides.
  */
-function placeChainFrom(p: number, q: number, run: number[], pos: Map<number, Point>, rings: number[][], rules?: ChainRules, held?: ReadonlyMap<number, boolean>): void {
+function placeChainFrom(p: number, q: number, run: number[], pos: Map<number, Point>, rings: number[][], rules?: ChainRules, held?: Held): void {
   const back = [...run].reverse();
+  // (from the end first by structure: the ways it closes are the same from either)
+  if (held && rules && run.some((v) => held.out.has(v)) && (rules.before(p, q) <= 0 ? placeHeldRun(p, q, run, pos, rings, rules, held) : placeHeldRun(q, p, back, pos, rings, rules, held))) return;
   const own = (end: number, first: number) => (rules ? rules.neighbours[end].filter((v) => v !== first && !pos.has(v)).length : 0);
   const fromP = own(p, run[0]);
   const fromQ = own(q, back[0]);
@@ -1593,7 +1725,7 @@ function placeChainRun(
   pos: Map<number, Point>,
   rings: number[][] = [],
   rules?: ChainRules,
-  held?: ReadonlyMap<number, boolean>,
+  held?: Held,
 ): number {
   const cis = rules?.cis;
   const loads = rules ? rules.loads(pos) : [];
@@ -1725,22 +1857,13 @@ function placeChainRun(
   // (the corners held for the smaller rings the macrocycle runs through, or has fused on a side, yet to be drawn (`cornersHeld`):
   // each atom of the run held turns into the loop the run closes or out of it as held - a middle one in, so its ring lies outside
   // the loop, its corner there as its polygon has it; one at an end out, so the ring has room)
-  const holdAt = ids.map((v, i) => (i > 0 && i < ids.length - 1 ? held?.get(v) : undefined));
+  const holdAt = ids.map((v, i) => (i > 0 && i < ids.length - 1 ? held?.out.get(v) : undefined));
+  const holding = holdAt.some((h) => h !== undefined);
   const misses = (loop: Point[]) => {
-    if (holdAt.every((h) => h === undefined)) return 0;
+    if (!holding) return 0;
     let area = 0;
     for (let i = 0; i < loop.length; i++) area += cross(loop[i], loop[(i + 1) % loop.length]);
     return holdAt.filter((h, i) => h !== undefined && (Math.sign(cross(sub(loop[i], loop[i - 1]), sub(loop[i + 1], loop[i]))) === Math.sign(area)) !== h).length;
-  };
-  // (a stereocentre with four bonds at an end, those bonds, the run's first among them, all on one side of a line through it: no
-  // wedge on it reads, its configuration lost to the page - its bonds by structure, a long one across a cage among them; with three,
-  // its H stands in the room they leave and reads)
-  const oneSided = (end: number, at: Point, first: Point) => {
-    if (!rules?.centre(end)) return false;
-    const ways = [...rules.neighbours[end].flatMap((v) => (pos.has(v) ? [angleOf(sub(pos.get(v)!, at))] : [])), angleOf(sub(first, at))].sort((p, q) => p - q);
-    if (ways.length < 4) return false;
-    const gaps = ways.map((t, i) => (i + 1 < ways.length ? ways[i + 1] - t : ways[0] + 2 * Math.PI - t));
-    return Math.max(...gaps) > Math.PI + 1e-9;
   };
   let best: Point[] | null = null;
   let bestCost = Infinity;
@@ -1787,7 +1910,7 @@ function placeChainRun(
       // two, whose far neighbours are only now set
       cost += 1000 * wrongAlong([a, ...at, b]);
       cost += 1000 * misses(loop);
-      cost += 1000 * ((oneSided(from, a, at[0]) ? 1 : 0) + (oneSided(to, b, p) ? 1 : 0));
+      cost += 1000 * ((oneSided(from, at[0], pos, rules) ? 1 : 0) + (oneSided(to, p, pos, rules) ? 1 : 0));
       if (cost < bestCost) {
         bestCost = cost;
         best = at;
@@ -1830,6 +1953,81 @@ function placeChainRun(
   const kept = wrongAlong(line) > wrongAlong(found) ? found : line;
   run.forEach((atom, i) => pos.set(atom, kept[i + 1]));
   return bestCost;
+}
+
+/**
+ * Whether a stereocentre with four bonds at an end of a macrocycle's run has them, the run's first (at `first`) among them, all on one
+ * side of a line through it: no wedge on it reads, its configuration lost to the page - its bonds by structure, a long one across a
+ * cage among them. With three, its H stands in the room they leave and reads.
+ */
+function oneSided(end: number, first: Point, pos: ReadonlyMap<number, Point>, rules?: ChainRules): boolean {
+  if (!rules?.centre(end)) return false;
+  const at = pos.get(end)!;
+  const ways = [...rules.neighbours[end].flatMap((v) => (pos.has(v) ? [angleOf(sub(pos.get(v)!, at))] : [])), angleOf(sub(first, at))].sort((p, q) => p - q);
+  if (ways.length < 4) return false;
+  const gaps = ways.map((t, i) => (i + 1 < ways.length ? ways[i + 1] - t : ways[0] + 2 * Math.PI - t));
+  return Math.max(...gaps) > Math.PI + 1e-9;
+}
+
+/** What a row of rings standing askew on a macrocycle's run costs, against what the run is bent further for it to stand point up. */
+const ASKEW = 10;
+
+/**
+ * A run of a macrocycle between two atoms already placed where smaller rings on it have corners held: walked on the lattice as an
+ * outline of the whole ring is, then closed exactly onto both ends with those rings' own angles (closedRound.ts `closedBetween`), so
+ * that a tetrahydrofuran it passes through is regular, as one alone is. Of the ways it closes, the one that costs least with the atoms
+ * placed that the large ring would go round - the block it runs from lies outside it; none that leaves a stereocentre at an end
+ * unread (`oneSided`). False, and nothing placed, where none closes with every double bond as given.
+ */
+function placeHeldRun(from: number, to: number, run: number[], pos: Map<number, Point>, rings: number[][], rules: ChainRules, held: Held): boolean {
+  const n = held.ring.length;
+  const [a, b] = [pos.get(from)!, pos.get(to)!];
+  // (the ring from `from` along the run and on)
+  const at = held.ring.indexOf(from);
+  const way = held.ring[(at + 1) % n] === run[0] ? 1 : -1;
+  const ring = held.ring.map((_, i) => held.ring[(((at + way * i) % n) + n) % n]);
+  const inRing = new Set(ring);
+  const { costs, never } = rules.costs(ring);
+  const bends = bendsFor(ring, held, rules.trigonal, (v) => rules.neighbours[v].length > 2).slice(1, 1 + run.length);
+  const room = (end: number, p: Point) => {
+    const taken = rules.neighbours[end].flatMap((v) => (pos.has(v) ? [angleOf(sub(pos.get(v)!, p))] : []));
+    return splitWidestGap(taken, rules.neighbours[end].length - taken.length).map(dir);
+  };
+  const placed = [...pos].filter(([v]) => v !== from && v !== to).map(([, p]) => p);
+  // (a six-membered ring fused on a side of the run that other rings are fused or joined on, the most of them: it stands point up, as
+  // the block's six does, and all it carries with it)
+  const carried = (r: readonly number[]) => {
+    const all = new Set([r]);
+    for (const q of all) for (const o of rings) if (o.length <= 8 && !all.has(o) && o.some((v) => q.includes(v) && !inRing.has(v))) all.add(o);
+    return all.size - 1;
+  };
+  const sides = rings.flatMap((r) => {
+    const i = run.findIndex((v, j) => r.includes(v) && j + 1 < run.length && r.includes(run[j + 1]));
+    const more = r.length === 6 && i >= 0 && r.filter((v) => inRing.has(v)).length === 2 && !r.some((v) => pos.has(v)) ? carried(r) : 0;
+    return more ? [{ i, more }] : [];
+  });
+  const most = sides.reduce<{ i: number; more: number } | undefined>((p, q) => (!p || q.more > p.more ? q : p), undefined);
+  // (a six standing point up, as every ring system's first is laid - `squareStart` - has its sides at 30 degrees and sixties more)
+  const level = most && { i: most.i, way: 30 };
+  let best: Point[] | null = null;
+  let least = Infinity;
+  const besides = (pts: readonly Point[]): number => {
+    if (oneSided(from, pts[0], pos, rules) || oneSided(to, pts[pts.length - 1], pos, rules)) return Infinity;
+    const byRun = new Map(run.map((v, i) => [v, pts[i]] as const));
+    const outline = ring.map((v) => byRun.get(v) ?? pos.get(v)!);
+    return [...pos].filter(([v, p]) => !inRing.has(v) && insidePolygon(p, outline)).length;
+  };
+  const closing = (side: 1 | -1, level?: { i: number; way: number }) => {
+    const closed = closedBetween({ from: a, to: b, leaves: room(from, a), arrives: room(to, b), side, size: n, costs, never, bends, level, clear: placed, besides }, least);
+    if (closed) [best, least] = [closed.pts, closed.cost];
+  };
+  // (the way that costs least as it comes; and one with that row standing point up instead, for no more than `ASKEW` beyond it)
+  for (const side of [1, -1] as const) closing(side);
+  least += ASKEW;
+  if (level) for (const side of [1, -1] as const) closing(side, level);
+  if (!best) return false;
+  run.forEach((v, i) => pos.set(v, best![i]));
+  return true;
 }
 
 /** Whether a point lies inside a polygon, its corners in order. */
