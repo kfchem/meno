@@ -93,6 +93,14 @@ describe("the gaps Clean-up lays in ginkgolide B", () => {
     doc.undo();
     await vi.runAllTimersAsync();
     expect(gaps(model())).toEqual(TWO);
+    // (every wedge exchanged for a hash and every hash for a wedge: its mirror image, in the same places)
+    const exchanged = (b: Bond): Bond => (b.stereo === "up" ? { ...b, stereo: "down" } : b.stereo === "down" ? { ...b, stereo: "up" } : b);
+    doc.edit("exchange wedges", (d) => ({ ...d, model: { ...d.model, bonds: d.model.bonds.map(exchanged) } }));
+    await vi.runAllTimersAsync();
+    expect(gaps(model())).toEqual([]);
+    doc.undo();
+    await vi.runAllTimersAsync();
+    expect(gaps(model())).toEqual(TWO);
     // (its methyl's centre, away from both crossings, turned: the gaps stay)
     const methyl = model().bonds.find((b) => b.stereo && [b.a, b.b].includes(2))!;
     store.getState().updateBond(methyl.id, { stereo: methyl.stereo === "up" ? "down" : "up" });
