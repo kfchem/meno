@@ -15,7 +15,7 @@ import type { Model } from "./store/types";
 import { readRecord, recordText } from "./utils/copyPaste";
 
 // (the molecules in 3D drawn as the canvas draws them - a test has no WebGL: a stand-in canvas where they are, or, `drawn` false, none)
-const drawing = vi.hoisted(() => ({ drawn: true }));
+const drawing = vi.hoisted(() => ({ drawn: true, images: 0 }));
 vi.mock("./render3d", async (real) => {
   const own = await real<typeof import("./render3d")>();
   const { solidsBounds } = await import("../../../lib/chem/layout2d");
@@ -27,6 +27,7 @@ vi.mock("./render3d", async (real) => {
     ...own,
     solidsDrawnInSteps: async (ms: unknown, layout: { solids?: Parameters<typeof solidsBounds>[0] }) => drawn(ms, layout),
     solidsImageOn: async (d: { bounds: { min: { x: number; y: number }; max: { x: number; y: number } } }, layout: { solidsImage?: unknown }) => {
+      drawing.images++;
       layout.solidsImage = { href: "data:image/png;base64,AAAA", bounds: d.bounds };
       return new Uint8Array([137, 80, 78, 71]);
     },
@@ -178,7 +179,14 @@ describe("the resolution a copied picture is made at", () => {
     expect(useCopiedPicture.getState().lowered).toBeNull();
     await pictureItems(part, aromatic, ACS_1996, undefined, asked(at + 200));
     expect(useCopiedPicture.getState().lowered).toEqual({ asked: at + 200, made: at });
+    // (a copy begun since the picture was drawn: what is said is that one's)
+    useCopiedPicture.setState({ lowered: null });
+    const before = drawing.images;
+    await pictureItems(part, aromatic, ACS_1996, undefined, asked(at + 200), () => drawing.images > before);
+    expect(drawing.images).toBe(before + 1);
+    expect(useCopiedPicture.getState().lowered).toBeNull();
     // (a drawing alone, made as asked: the last copy's no longer said)
+    useCopiedPicture.setState({ lowered: { asked: 1200, made: 605 } });
     await pictureItems(model, aromatic, ACS_1996, undefined, asked(at + 200));
     expect(useCopiedPicture.getState().lowered).toBeNull();
   });

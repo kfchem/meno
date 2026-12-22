@@ -153,7 +153,7 @@ export async function pictureItems(
   if (stale()) return [];
   if (!drawn && solidsHeld(layout)) throw new SolidsNotDrawn();
   // (a bitmap, where the platform takes one, is made from the PNG by the app: clipboard.rs `bitmap`)
-  // (the resolution its molecules in 3D were drawn at, lower where they are large: said in Settings, where it is chosen)
+  // (the resolution its molecules in 3D were drawn at, lower where they are large: said in Settings, where it is chosen - of the last copy, not of one begun before it and done after)
   const zoom = layout.zoom > 0 ? layout.zoom : 1;
   const drawnAt = drawn ? (96 * drawn.pxPerWorld) / zoom : Infinity;
   const pictured = wanted("gvml") || wanted("png") || wanted("dib");
@@ -168,7 +168,7 @@ export async function pictureItems(
     // (made into an object for Office from this and the EMF, on Windows)
     if (wanted("embed")) items.push({ flavor: "embed", text: record });
     if (wanted("png") || wanted("dib")) items.push({ flavor: "png", bytes: png });
-    pictureCopiedAt(dpi, Math.min(drawnAt, own.dpi));
+    if (!stale()) pictureCopiedAt(dpi, Math.min(drawnAt, own.dpi));
     return items;
   }
   const { emf, widthPt, heightPt } = await withEmf(record, layout, opts, drawn);
@@ -187,7 +187,7 @@ export async function pictureItems(
     if (raster) items.push({ flavor: "png", bytes: withText(withDpi(raster.png, raster.dpi), PNG_KEY, record) });
     if (raster) rasterAt = raster.dpi;
   }
-  pictureCopiedAt(dpi, Math.min(drawnAt, rasterAt, dpi));
+  if (!stale()) pictureCopiedAt(dpi, Math.min(drawnAt, rasterAt, dpi));
   return items;
 }
 
