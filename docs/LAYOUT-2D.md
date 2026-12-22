@@ -256,20 +256,59 @@ they hang from.
   as a bond left out (`outline.ts` `openedAtFour`); one the lattice
   cannot hold at all is found two atoms longer on it and closed at both
   gaps by bending four of its atoms (`outlinesOpenedTwice`).
-  An atom whose corner is held never bends, so the small ring keeps its
-  polygon and the macrocycle takes the difference at its bare atoms, as
-  angles off the lattice there: a ring's shape comes before the
-  macrocycle's lattice and its bond lengths. A macrocycle drawn as a chain from a block of
-  rings it shares three atoms with holds the same corners as the chain
-  is searched, a way that turns one the other way costing as much as a
-  double bond's cis or trans broken (`placeChainRun`); a way that leaves
-  a stereocentre of four bonds at either end of the run with them all on one side
-  of a line through it - a long bond across a cage among them - where no
-  wedge on it would read, costs the same. Sirolimus's pyran,
-  bryostatin 1's and halichondrin B's tetrahydrofuran were drawn bent in
-  so, and the pyran fused on halichondrin B's side crushed; tacrolimus's
-  ways already turn its pyran's corners so and are kept as they were.
-  Bryostatin 1's three pyrans are held only by an outline that touches
+  An atom whose corner is held never bends to close such an outline, and
+  the macrocycle takes the difference at its bare atoms, as angles off
+  the lattice there: a ring's shape comes before the macrocycle's
+  lattice. Sirolimus's pyran, bryostatin 1's and halichondrin B's
+  tetrahydrofuran were drawn bent in so, and the pyran fused on
+  halichondrin B's side crushed; tacrolimus's ways already turn its
+  pyran's corners so and are kept as they were.
+- **A small ring regular, the macrocycle giving**: which way a corner
+  turns is not yet its angle. Where a small ring sets the angle, the
+  macrocycle takes it (`ringClasses.ts` `anglesOwn`): at the middle atom
+  of three it runs through, the ring's own - 120 degrees in a pyran,
+  which lies on the lattice, 108 in a tetrahydrofuran, which does not -
+  and at an atom between two small rings fused on neighbouring sides,
+  what the two leave, 132 outside a five and a six (an avermectin's
+  hexahydrobenzofuran). A way that already has every such angle within
+  five degrees is kept exactly as it was, whatever else could be found:
+  a macrocycle with no fault keeps the drawing it has. One that bends a
+  small ring further - on the lattice a tetrahydrofuran is 12 degrees
+  out - is closed again with every corner turned as it was and those
+  angles given (`ringSystem.ts` `smallRegular`, `closedRound.ts`
+  `closedAgain`): every bond of one length, and as few of the other atoms
+  as close it bent off 120 degrees, each within 108 to 135 where it can
+  be, two or three beside the tetrahydrofuran's own on most rings. An
+  atom between a corner held pointing out and an atom that bears a ring
+  or a group keeps at least 120 degrees, and its two neighbours at most
+  120, so that what the two bear does not lean together. The outline is
+  turned to lie as it lay before. Where no way of a macrocycle holds its
+  corners with every double bond as given - two pyrans two atoms apart on
+  a ring of fifteen, where one atom was drawn on another - the whole ring
+  is closed from nothing but its corners held (`closedHolding`,
+  `closedWhole`), and joins the ways tried.
+- **A macrocycle's run from a block of rings**: a macrocycle drawn as a
+  chain from a block of rings it shares three atoms with - halichondrin
+  B's from its caged ketal - holds the same corners and angles. The chain
+  is walked on the lattice from one end of the block to the other, set off
+  straight or turned 25 degrees either way, and closed exactly on both,
+  every bond of one length (`placeHeldRun`, `closedBetween`). What it
+  costs is what any outline costs - its turns, the atoms it bends - with
+  each atom of the block it would go round. A row of rings carried on a
+  side of the run - the most of them, on a six fused there - stands point
+  up as the block's own six does, the side it is fused on given its way as
+  the other angles are given (`closedBetween`: `level`), unless the run
+  would be bent much further for it than for the best way without
+  (`ASKEW`). A way that leaves a stereocentre of four bonds at either end
+  of the run with them all on one side of a line through it - a long bond
+  across a cage among them - where no wedge on it would read, is never
+  taken. Where no chain closes so, the run is searched as it is for a
+  macrocycle that holds no corner, a corner turned the other way costing
+  as much as a double bond's cis or trans broken (`placeChainRun`).
+  Halichondrin B's tetrahydrofuran, 12 degrees out of shape and 0.79 of a
+  bond from an oxygen of the cage, is regular and clear of it so, its tail
+  level as before, at fourteen angles off the lattice where six were.
+- **Bryostatin 1's three pyrans** are held only by an outline that touches
   itself, its C-3 a bond from C-24, and opened there it is drawn as it is
   usually drawn, turned over left to right to keep its ester on the
   left: about as wide as it is tall, the two pyrans joined by their CH2

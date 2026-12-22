@@ -15,7 +15,7 @@ decided. Read both before changing anything.
 | `perceive.ts` | the graph: rings (smallest set of smallest rings), ring systems, pieces, stereo as given |
 | `ringSystem.ts` | each ring system laid out on its own: fused and spiro rings, a ring's shape before its bond lengths, macrocycles fitted to a shape (`macrocycleFit`: heavy groups outside, a macrolide's lactone at the lower left), rings of rings, chains through a hub ring |
 | `macrocycle.ts` | the shapes a macrocycle can take on the lattice |
-| `closedRound.ts` | a macrocycle closed round from a side of it already drawn, where it meets two small rings at an atom |
+| `closedRound.ts` | a macrocycle's outline closed exactly, bent at as few atoms as will do it: round from a side of it already drawn, where it meets two small rings at an atom (`closedRound`); again from an outline whose small rings came out bent (`closedAgain`); whole, from its corners held alone (`closedWhole`); as a chain between two atoms of a block of rings (`closedBetween`) |
 | `cage.ts`, `bridge.ts` | a cage drawn as the solid it is (a chair or boat seen from above; the solid itself is the core's, lib/chem/perception/projection/embed.ts); a bridge drawn across a flat ring |
 | `hapto.ts` | a ring bound face-on to a metal (η⁵-Cp, η⁶-arene), in perspective; a metal with its rings as one system; a metal's slots (section 7) |
 | `assemble.ts` | the structure grown out from its root system in one frame: each bond's direction, zigzags, a cis double bond as a step, a phosphate as a cross, an amino acid's backbone |
@@ -327,6 +327,37 @@ measured against the checkout it started from as "Measuring a change" in
   to eight*), and the molecule stands with C4 above C9, its tert-butyl up.
   For a centre with no such answer, the canvas marks it (EDITOR-2D.md, *Stereochemistry drawn by luck*);
   checking every centre of the bench's 700 takes about 5 ms.
+- **A small ring is regular only where the macrocycle has its angle.** The
+  way a corner turns, held, still left a tetrahydrofuran 12 degrees out:
+  the lattice has 120 degrees there and the ring wants 108. The angle is
+  given now, and the macrocycle closed again round it. What decides how:
+  - `RING_BENT` (`ringSystem.ts`), 5 degrees: how far out a small ring's
+    angle may be for a way to be kept as it is. At 1, tacrolimus, whose
+    pyran is 3 degrees out and which has no fault, is redrawn and reads
+    worse (12.8 on the measure, from 10.2); higher than 12, and no
+    tetrahydrofuran is made regular.
+  - `ON_LATTICE` (`closedRound.ts`), 0.1 degree: how near 120 an atom
+    counts as not bent. At the 1.5 a ring closed round is given, the
+    closure is spread as a degree or two over the whole ring.
+  - `BENT`, `BY_TENS`, `BEYOND` (`closedRound.ts`): what a bent atom costs
+    for being bent, by how far, and past 108 to 135 degrees. They are the
+    exchange between few atoms bent far and many bent a little.
+  - `BESIDE_GIVES` (`ringSystem.ts`), 4: how much more readily the atoms
+    beside a tetrahydrofuran's own take the difference than any others.
+  - `CHAINS_KEPT`, `CHAINS_IN_ALL`, `CHAINS_CLOSED` (`closedRound.ts`),
+    `WHOLE_TRIED` (`ringSystem.ts`): how wide the search is. Time goes
+    with them.
+- **An outline must be judged whole.** Closed for its own angles alone,
+  halichondrin B's run went round its cage and shut it in, every angle
+  good. The atoms gone round are weighed with it. And what the run carries
+  turns with it: closed for the fewest bent atoms (eleven), its tail of
+  seven rings stood 9 degrees askew; held level it takes fourteen, and the
+  drawing reads better by five on the measure. Held level at any price is
+  as wrong: in relatives of halichondrin B with an atom fewer in the run,
+  or one or two more, the drawing taken for it had two atoms of the cage
+  on each other. So a level row is worth so much and no more: `ASKEW`
+  (`ringSystem.ts`), 10, between the 6 it costs halichondrin B and the 15
+  and up it cost those.
 - **Speed.** One measure takes 0.1 to 0.3 ms; the calls multiply by frames,
   shapes and passes. The sheet takes about 8 s; ciclosporin, at about 1 s,
   is the slowest.
