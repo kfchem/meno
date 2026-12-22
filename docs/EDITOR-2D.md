@@ -4514,7 +4514,9 @@ lipids each have their own way of being drawn, which it should know.
      broken there. Its stereocentres (`Atom.stereoCentre`) show their
      configuration by the drawing itself, with no wedges: it is read from
      where their bonds point, so a substituent drawn round to the other
-     side turns its centre (agreed 2026-09-28). A file, the SMILES, R/S
+     side turns its centre (agreed 2026-09-28) - but those on a ring that
+     looks flat, which carry a wedge or hashes (*A cage's centre on a ring
+     that looks flat*, below). A file, the SMILES, R/S
      and its structure in 3D are given the wedges that say it
      (`chem/drawing.ts#forFlatReaders`; until 2026-11-04 the structure in
      3D was not: its centres reached RDKit as left open, and tetrodotoxin's
@@ -4534,6 +4536,34 @@ lipids each have their own way of being drawn, which it should know.
      (`display`). Nothing records what kind of projection a ring is.
      A drawing in perspective states the absolute configuration of every
      stereocentre that has no wavy bond at it (Brecher 2006, ST-3.2).
+     - **A cage's centre on a ring that looks flat** carries a wedge or
+       hashes on its bond out of the cage, as on any flat ring. A plain bond
+       out of a cage says which way it goes only where the picture shows the
+       ring's axis: at a bridgehead, whose three bonds in the cage leave one
+       place, and on a ring drawn as a lying chair. On the flat hexagon at
+       the back of adamantane nothing says whether the OH stands before the
+       ring or behind it. The rule is one, of the drawing as it lies on the
+       page (`lib/chem/perception/projection/cageMarks`, by how each ring of
+       six is drawn, `sixRingDrawn`): an atom of a cage or a bridged system
+       with two bonds in it, one ring of six through it drawn flat and none
+       as a lying chair, is marked; an upright chair beside the flat ring
+       does not excuse it. So is an atom on a ring of six only fused on a
+       side of the cage (it shares three atoms with no other ring) and drawn
+       neither flat nor as a chair: tetrodotoxin's C4, on the ring with the
+       C=N. An atom on rings of the cage itself that are neither keeps its
+       plain bond - the boats of quinine's and ibogaine's cages seen from the
+       side. So tetrodotoxin has two marks, a wedge on each of two OHs, and
+       2-methyl-4-adamantanol one, on its OH.
+       Such an atom is no centre "shown by the drawing itself": it has no
+       `stereoCentre`, it is read from its mark, flat, and with the mark
+       taken off it states nothing. The same goes for the centres marked in a
+       cage drawn by its forms (aconitine, paeoniflorin; docs/LAYOUT-2D.md).
+       What Clean-up found is kept with the drawing and not asked again:
+       turned by a quarter, a ring that lay as a chair stands on its end, and
+       the drawing states what it did; turned over, a wedge becomes hashes.
+       A cage drawn by hand with its near edge bold is read by the same rule,
+       and the depth it is given as it is turned (`depthHeld`) says no marked
+       atom is shown by the drawing.
      - A ring atom with depth, its two ring neighbours with depth, one or
        two groups without: each group takes the free direction it is drawn
        nearer to (a chair's axial or equatorial, a Haworth ring's up or
@@ -4647,7 +4677,9 @@ lipids each have their own way of being drawn, which it should know.
        texts' convention is for ring systems in general, but Meno does not
        apply it to a bridged system yet, since which of its rings is the
        mostly-horizontal one is not always clear. A bridged system drawn
-       another way, or flat, is read as ever.
+       another way, or flat, is read as ever. Of its atoms on a ring that
+       looks flat, only one with a wedge or hashes is a centre (*A cage's
+       centre on a ring that looks flat*, above).
        Where a centre's R or S is shown, its tip says how it was read:
        "Read from the ring as drawn in perspective.", or "Read as a Haworth
        ring."; a centre of a ring the reading took for one in perspective
