@@ -212,7 +212,9 @@ words, a width they break into lines at, and how their lines lie.
   `COLORS.attention`) showing each that does,
   from end to end of what lines up. Spaces between things in a row or a
   column come to the same as others there, each marked. Made larger or
-  smaller, a thing takes another's width or height.
+  smaller, a thing takes another's width or height. Things selected are
+  lined up with each other at once by *Line up* on the right-click menu
+  (docs/EDITOR-2D.md, *Lining up*).
 - **For what is moved whole** - the selection, a structure, words, an arrow, a
   "+", a picture, a shape, a slide, a PDF, a molecule in 3D; a step dragged by
   its card, a Repeat, a set or a conversation by its tab, by itself - and what

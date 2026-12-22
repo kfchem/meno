@@ -2,7 +2,7 @@
  * Things on the page lined up with each other from the right-click menu (docs/EDITOR-2D.md, *Lining up*): what of the selection counts
  * as one thing, the box each goes by, and how far each goes. Nothing is changed here: ./lineUpMove puts them.
  */
-import type { EditorState } from "../store/types";
+import type { EditorState, Model } from "../store/types";
 import type { DrawingStyle } from "../../../../lib/chem/style";
 import { isBox } from "../../../../lib/chem/shapes";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
@@ -10,7 +10,7 @@ import { structuresOf } from "../workflow/entries";
 import type { Box } from "./extent";
 import { selectionCarried } from "./dragSelection";
 import { around, movedBox, noneSelected } from "./guiding";
-import { atomsTaken, bondsAmong } from "./selection";
+import { atomsTaken } from "./selection";
 import { hiddenInStacks } from "./stacks";
 
 type Pt = { x: number; y: number };
@@ -80,6 +80,15 @@ type Thing = Lined & { only: EditorState; ground: boolean };
 
 const ids = (xs: Iterable<number>) => new Set(xs);
 
+/** The drawing taken apart into `structures`: each its atoms and the bonds among them. */
+function apart(model: Model, structures: readonly number[][]): Model[] {
+  const of = new Map(structures.flatMap((s, i) => s.map((id) => [id, i] as const)));
+  const out: Model[] = structures.map(() => ({ ...model, atoms: [], bonds: [] }));
+  for (const a of model.atoms) if (of.has(a.id)) out[of.get(a.id)!].atoms.push(a);
+  for (const b of model.bonds) if (of.has(b.a) && of.get(b.a) === of.get(b.b)) out[of.get(b.a)!].bonds.push(b);
+  return out;
+}
+
 /**
  * The selection as things that are each moved whole, in no order that counts. What a drag of the selection moves, each once: a
  * structure with its words, an arrow with its words where they are selected too, a set with what it holds, a catalytic cycle with what
@@ -124,12 +133,14 @@ export function thingsSelected(st: EditorState, style: DrawingStyle): Thing[] {
   for (const b of st.sets) if (st.selFlow.sets.has(b.id) && !gone.sets.has(b.id)) add({ selFlow: { steps: ids([]), sets: ids([b.id]) } });
   for (const c of st.cycles)
     if (st.selCycles.has(c.id)) add({ selCycles: ids([c.id]) }, { room: (of) => ({ sel: { atoms: of.atoms, bonds: ids([]) }, selCaptions: ids(of.words.map((w) => w.id)) }) });
-  // (a structure's edges and middle are its drawing's: its words, under it, move no edge - but take room)
-  for (const s of structures) {
-    if (s.some((id) => gone.atoms.has(id))) continue;
-    const atoms = ids(s);
-    add({ sel: { atoms, bonds: bondsAmong(st.model, atoms) } }, { drawn: { arrows: [], pluses: [], captions: [] } });
-  }
+  // (a structure's edges and middle are its drawing's: its words, under it, move no edge - but take room. Each by a page with no other
+  //  drawing on it, which says the same of it: hundreds are gone through as the menu opens)
+  const models = apart(st.model, structures);
+  structures.forEach((s, i) => {
+    if (s.some((id) => gone.atoms.has(id))) return;
+    const model = models[i];
+    add({ model, sel: { atoms: ids(s), bonds: ids(model.bonds.map((b) => b.id)) } }, { drawn: { arrows: [], pluses: [], captions: [] } });
+  });
   const hidden = hiddenInStacks(st.molecules3d, st.stacksShown);
   for (const m of st.molecules3d) {
     if (!st.sel3d.has(m.id) || gone.molecules3d.has(m.id)) continue;

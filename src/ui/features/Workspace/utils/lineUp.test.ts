@@ -6,9 +6,10 @@ import { styleOf } from "../../../../lib/chem/style";
 import { movedByKeys } from "../components/buttonHeld";
 import { addConversation } from "../conversation/ops";
 import { selectionMoving } from "./dragSelection";
-import { movedBox, noneSelected } from "./guiding";
+import { guideMove, movedBox, noneSelected } from "./guiding";
 import { LEAST_GAP, LINE_UP_WAYS, linedUp, lineUpOf, thingsSelected, type Lined, type LineUpWay } from "./lineUp";
 import { LINE_UP_MS, lineUp, liningUp } from "./lineUpMove";
+import { PAGE_PX } from "./pageScale";
 
 // Things on the page lined up with each other (docs/EDITOR-2D.md, *Lining up*): what goes by its edges and middles, what gaps are
 // between, what counts as one thing, and the way there - all of it on one clock, one undo step.
@@ -41,6 +42,11 @@ describe("how far each goes", () => {
     expect(ys(upright(...ABC), "down")).toEqual([0, -2, 0]);
     // (whichever was selected or drawn first)
     expect(xs(row([50, 70], [30, 34], [0, 10]), "across")).toEqual([0, -2, 0]);
+  });
+
+  it("moves none of fewer than three for gaps", () => {
+    expect(xs(row([0, 10], [5, 15]), "across")).toEqual([0, 0]);
+    expect(xs(row([0, 10]), "across")).toEqual([0]);
   });
 
   it("keeps the order things stand in, by their middles", () => {
@@ -137,8 +143,11 @@ describe("what is one thing", () => {
 
   it("is a structure of several parts whole, and one held together by a hydrogen bond", () => {
     const held = drawn(ethane(1, 0, 0), ethane(11, 4, 0));
-    held.bonds.push({ id: 99, a: 2, b: 11, order: 1, kind: "hydrogen" } as never);
+    held.bonds.push({ id: 99, a: 2, b: 11, order: 1, hydrogen: true } as never);
     expect(page({ model: held }, chosen(1, 11)).things()).toHaveLength(1);
+    const parts = drawn(ethane(1, 0, 0), ethane(11, 9, 0));
+    expect(page({ model: { ...parts, atoms: parts.atoms.map((a) => ({ ...a, joined: 5 })) } }, chosen(1, 11)).things()).toHaveLength(1);
+    expect(page({ model: parts }, chosen(1, 11)).things()).toHaveLength(2);
   });
 
   it("is a structure with its words: its edges are the drawing's, its room the words' too", () => {
@@ -159,6 +168,9 @@ describe("what is one thing", () => {
     const alone = page(parts, { selArrows: new Set([20]), selPictures: new Set([30]) });
     expect(alone.things()).toHaveLength(2);
     expect(alone.plan()!.by("top")[0].only.selCaptions).toEqual(new Set());
+    // (other words selected with them are a thing of their own)
+    const more = page({ ...parts, captions: [...parts.captions, words(22, 0, 30)] }, { selArrows: new Set([20]), selCaptions: new Set([21, 22]), selPictures: new Set([30]) });
+    expect(more.things()).toHaveLength(3);
     // (the arrow's middle is its line's, words or none)
     expect(both.things()[0].box).toEqual(alone.things()[0].box);
   });
@@ -403,6 +415,22 @@ describe("lined up", () => {
     lineUp(p.store, "right");
     finish();
     expect(p.doc.history().undoDepth).toBe(2);
+  });
+
+  it("lies as the guides have it: a drag that follows is pulled nowhere", () => {
+    const world = (cx: number, cy: number) => ({ x: cx * PAGE_PX, y: cy * PAGE_PX });
+    const none = { shiftKey: false, metaKey: false, ctrlKey: false, altKey: false };
+    const p = page({ model: ethane(1, 0, 0), pictures: [picture(30, 12, 0.6, 8, 6)] }, { ...chosen(1), selPictures: new Set([30]) });
+    const one = () => p.store.setState({ selPictures: new Set() } as never);
+    const both = () => p.store.setState({ ...chosen(1), selPictures: new Set([30]) } as never);
+    one();
+    expect(guideMove(p.store, world, { x: 0, y: 0 }).step(0, 0, none).y).not.toBe(0);
+    both();
+    lineUp(p.store, "middle");
+    finish();
+    one();
+    const d = guideMove(p.store, world, { x: 0, y: 0 }).step(0, 0, none);
+    expect(d.y).toBeCloseTo(0, 9);
   });
 
   it("is lined up at once where no frames are drawn", () => {
