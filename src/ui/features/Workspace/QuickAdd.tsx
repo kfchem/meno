@@ -989,8 +989,9 @@ export function DrawAs({
           aria-disabled={lookup.dim || undefined}
           onMouseDown={(e) => e.preventDefault()}
           onClick={lookup.onChoose}
-          // (it shrinks so much faster than a reading that a reading is shortened only once it can shrink no more: its words about the typed text whole)
-          className={`h-6 shrink-[100000] rounded-full border px-2 text-[11px] leading-6 transition-colors duration-150 ease-meno ${at >= 0 ? "grid grid-cols-[auto_minmax(0,max-content)_auto]" : "max-w-full truncate"} ${lookup.dim ? "border-gh-line text-gh-gray opacity-60" : lookup.chosen ? "border-accel-base bg-accel-lightbase text-gh-black" : "border-gh-line text-gh-gray hover:bg-gh-base"}`}
+          // (it shrinks so much faster than a reading that a reading is shortened only once it can shrink no more: its words about the typed text whole -
+          //  but being looked up, it holds no typed text, and is what is watched: whole)
+          className={`h-6 ${lookup.since !== undefined ? "shrink-0" : "shrink-[100000]"} rounded-full border px-2 text-[11px] leading-6 transition-colors duration-150 ease-meno ${at >= 0 ? "grid grid-cols-[auto_minmax(0,max-content)_auto]" : "max-w-full truncate"} ${lookup.dim ? "border-gh-line text-gh-gray opacity-60" : lookup.chosen ? "border-accel-base bg-accel-lightbase text-gh-black" : "border-gh-line text-gh-gray hover:bg-gh-base"}`}
         >
           {at >= 0 ? (
             <>

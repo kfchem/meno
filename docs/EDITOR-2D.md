@@ -1390,8 +1390,8 @@ quiet *Look it up as a name…* under what went wrong offers the plugins
 online that look names up; once one is added, what was typed is looked up
 only on the chemist's Enter. What was found by a name, or that there is
 none, is kept while Meno runs - by plugin, its version and the name, the
-last 500 (`KeptAnswers`) - so the same name again is there at once, offline
-too, and goes out once; an error is not kept, and is asked again. Nothing
+last 500 (`KeptAnswers`) - so the same name again is there at once and
+goes out once; an error is not kept, and is asked again. Nothing
 is kept on disk. Text is
 read as a structure by one reader wherever it is typed (`chem/resolve`):
 here as a whole molecule, in Enumerate's lists and Substituents' groups

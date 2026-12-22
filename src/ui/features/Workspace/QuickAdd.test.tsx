@@ -144,6 +144,8 @@ describe("what the SMILES field's text will be drawn as", () => {
     const going = row({ since: Date.now(), onStop: none });
     expect(going).toMatch(/<svg[^>]*animate-spin[^>]*>.*Looking up\u2026/);
     expect(going).toMatch(/<button type="button" class="meno-in-a-moment[^"]*">Stop<\/button>/);
+    // (whole, whatever readings stand beside it: they are shortened instead)
+    expect(/<button type="button" role="radio" aria-checked="true"[^>]*class="([^"]*)"/.exec(going)?.[1].split(" ")).toContain("shrink-0");
     // (a quick one shows no seconds; one that has gone on does)
     expect(going).not.toContain("tabular-nums");
     expect(row({ since: Date.now() - 4200, onStop: none }).replace(/<!-- -->/g, "")).toMatch(/tabular-nums[^>]*>4 s</);

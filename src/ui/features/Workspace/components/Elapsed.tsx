@@ -13,7 +13,7 @@ export function Elapsed({ since }: { since: number }) {
   return (
     <AnimatePresence initial={false}>
       {s >= 2 && (
-        <motion.span key="elapsed" {...FADE} className="tabular-nums">
+        <motion.span key="elapsed" {...FADE} className="shrink-0 whitespace-nowrap tabular-nums">
           {s} s
         </motion.span>
       )}
