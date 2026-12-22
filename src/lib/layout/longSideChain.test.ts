@@ -225,6 +225,36 @@ describe("a peptide's long side chain", () => {
     expectClean(input, out);
   });
 
+  it("parts several that no one end takes: as few as will do of those nearest the N end run toward it, the rest toward the C end", () => {
+    // (each lysine palmitoylated, between arginines or alanines: toward one end the last would have too few bonds left to run level)
+    const parted = (residues: string, lysines: readonly number[]) => {
+      const p = peptide(residues);
+      const { input, out } = laid(p.smiles);
+      expectLevel(out, p.main);
+      expectClean(input, out);
+      const up = Math.sign(out.y[along(p, lysines[0], PALM)[1]] - out.y[along(p, lysines[0], PALM)[0]]) as 1 | -1;
+      return lysines.map((k) => {
+        const got = ways(out, along(p, k, PALM));
+        const toward = out.x[along(p, k, PALM)[21]] > out.x[along(p, k, PALM)[0]] ? 1 : -1;
+        const drops = got.filter((w) => Math.abs(w) === 90).length;
+        expect(got).toEqual(expectedWays(got.length, up, drops, toward));
+        return toward * drops;
+      });
+    };
+    // (how many bonds straight away each has, below nought for one that runs toward the N end)
+    expect(parted("RRkRkRkRR", [2, 4, 6])).toEqual([-5, 6, 4]);
+    expect(parted("AkAkAkAkAkAkA", [1, 3, 5, 7, 9, 11])).toEqual([-2, -4, 8, 6, 4, 2]);
+  });
+
+  it("lays the one nearest the N end first where they run toward it, the others passing further from the main chain", () => {
+    // (a palmitoyl lysine before two with their palmitoyls on gamma-glutamyls)
+    const p = peptide("AAAkAgAgR");
+    const { input, out } = laid(p.smiles);
+    const got = ways(out, along(p, 3, PALM));
+    expect(got).toEqual(expectedWays(got.length, Math.sign(got[0]) as 1 | -1, 2, -1));
+    expectClean(input, out);
+  });
+
   it("lays as many level as any way of growing the peptide allows", () => {
     // (between arginines, an octanoyl serine on either side of a palmitoyl lysine)
     const p = peptide("RoRkRoR");

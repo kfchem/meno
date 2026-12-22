@@ -1671,7 +1671,12 @@ made after could put an H that was clear into something (`squareUp` in
     (semaglutide's passes the C end by five and runs toward it). Several
     on one side of the main chain all run the same way, the one nearest
     the end they run toward nearest the main chain, so that none lies
-    across another's way out. Of the frames a peptide is grown in with its
+    across another's way out. Each so runs further from the main chain
+    than the one before, and the last of several may have too few bonds
+    left to run level (the third of three palmitoyl lysines, an arginine
+    between each two and two at either end): where no one end takes them
+    all, as few as will do of those nearest the N end run toward it and
+    the rest toward the C end. Of the frames a peptide is grown in with its
     main chain level, the ones that lay the most of its long side chains
     are kept, and from there a laid one is held as the main chain is. It
     is left as grown where fewer than four of its bonds would run level,
