@@ -335,11 +335,11 @@ measured against the checkout it started from as "Measuring a change" in
   six were and a pyran askew; judged by eye, the drawing on the lattice is
   the better one. So the limit is the one a ring is counted out of shape
   at, `RING_ANGLE_LOST` (`metrics.ts`), 30 degrees. Nothing measured lies
-  near it: over the benchmark, 124 more natural products with a small ring
-  on a macrocycle, 166 made-up macrocycles of 12 to 26 atoms with one to
-  three small rings and 44 relatives of halichondrin B, a five or six on a
-  macrocycle is 24 degrees out at the most (senecionine's), or 58 and
-  more. And it is the finished drawing that is judged (`engine.ts`
+  near it: over the benchmark, 124 more natural products with a macrocycle
+  (110 with a small ring on it), 166 made-up macrocycles of 12 to 26 atoms
+  with one to three small rings and 44 relatives of halichondrin B, a five
+  or six on a macrocycle is 24 degrees out at the most (senecionine's), or
+  58 and more. And it is the finished drawing that is judged (`engine.ts`
   `givenWay`), not each kind of drawing tried on the way to it: put right
   among those, eprinomectin's and cytochalasin B's, which had no fault,
   changed.

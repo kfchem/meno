@@ -175,8 +175,14 @@ describe("when a large ring gives", () => {
     expect(mostOff(it)).toBeCloseTo(12, 1);
   }, measured(9000));
 
-  // (relatives of halichondrin B, its run longer or shorter between the tetrahydrofuran it goes through, its cage and its ester)
   const smilesOf = (name: string) => [...benchmark.molecules, ...heldout.molecules].find((m) => m.name === name)!.smiles!;
+  // (tetrodotoxin's rings drawn by their forms make a fault, so whatever holds it is laid out without them: engine.ts `layout2DAfterForms`)
+  it("also where the molecule is laid out again without its forms: two pyrans two atoms apart on fifteen, tetrodotoxin beside them", () => {
+    const it = drawn(fromSmiles(`C1C%12OC(CCC%12)CCC%13OC(CCC%13)CCCCCC1.${smilesOf("Tetrodotoxin")}`));
+    expect(it.faults).toEqual(NONE);
+  }, measured(9000));
+
+  // (relatives of halichondrin B, its run longer or shorter between the tetrahydrofuran it goes through, its cage and its ester)
   const relative = (cage: number, furans: number, ester: number) => {
     const made = [["[C@@H]2CC[C@H]3C(=C)", `[C@@H]2${"C".repeat(furans)}[C@H]3C(=C)`], ["(O3)CC[C@]45", `(O3)${"C".repeat(cage)}[C@]45`], ["(O8)CC(=O)O", `(O8)${"C".repeat(ester)}C(=O)O`]];
     return made.reduce((s, [was, is]) => {
