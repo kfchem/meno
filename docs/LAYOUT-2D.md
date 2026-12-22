@@ -1574,7 +1574,13 @@ made after could put an H that was clear into something (`squareUp` in
     the chain setting it square. Its ends are held as the rest: the N end's
     N is the chain's left end, the first alpha carbon's side chain hanging
     from it (aspartame's CH2COOH below, Ala-Phe-Gly's methyl, Leu-enkephalin's
-    tyrosine's CH2), and the C end's carbonyl carbon its right. At the C end, where the chain runs on
+    tyrosine's CH2), and the C end's carbonyl carbon its right. A first
+    residue's N written with its acyl group as one label - AcHN, BocHN, as
+    Clean-up writes them - is that residue's N as any other
+    (`labelledResidues.ts`), the label at the chain's left end; as a peptide
+    is placed, the group is drawn out from there, clear of the chain. Read as
+    no N, the label left its residue off the chain, hung from the next
+    one's N, and an acetyl drawn out of it laid its O on that N's H. At the C end, where the chain runs on
     into its last C(=O) - not hung off the alpha carbon, the branch beside
     it carrying the zigzag on (a last proline's too, the chain running
     through its ring: Ala-Ala-Pro's) - what is bonded on to that carbon carries the
