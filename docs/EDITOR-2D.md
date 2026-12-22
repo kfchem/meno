@@ -1345,9 +1345,14 @@ place on the page wherever the view has gone since, the view not moved to
 it, one step to undo, in the workspace it was asked in (its tab closed
 since, it is dropped, nothing said); two sent one after another each come
 to their own place. While it goes on, the page says so at its bottom right
-from a quarter of a second after - "Looking up “aspirin” at PubChem…", how
-long, and *Stop*, which takes it back: nothing comes of it, nothing is said
-(`LookUpsGoingOn`, `LookUpUnderWay`). Arriving after Quick Add has closed, it is selected
+from a quarter of a second after, on the card the network has there for the
+same look-up, in its place, and on no second one: "Looking up “aspirin” at
+PubChem…", under it where it goes, how much has come and how long, and
+*Stop*, which takes it back: the card goes, nothing comes of it, nothing is
+said. Answered, or failed, the card is the network's own again, and goes as
+any other does (`goesOnSaid`, Workspace/lookUpUnderWay; `useAskedOnPage`,
+`cornerCards`, ui/network; docs/ARCHITECTURE.md, *The window asks and
+shows*). Arriving after Quick Add has closed, it is selected
 only where nothing is selected as it comes - what the chemist has chosen
 since stays chosen, and it comes unselected. It never comes inside a
 gesture or an edit under way - atoms dragged, a bond drawn, a box pulled, a

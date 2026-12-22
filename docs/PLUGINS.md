@@ -1114,7 +1114,9 @@ fills.
   structure being made, or on an atom map's 3D structures, lets go of what
   that making asked and nothing else. A request let go of while it waits
   is taken out of the queue; one let go of while the worker is on it stops
-  that worker, and what waits is handed to one started in its place. A
+  that worker, and what waits is handed to one started in its place - on
+  the network's record, where it was on the network, as stopped by the
+  person, not as failed (docs/ARCHITECTURE.md). A
   worker that stops of itself fails the request it was on and those
   waiting, each saying the plugin stopped; the next request starts it
   afresh.
