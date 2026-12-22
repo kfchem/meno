@@ -52,7 +52,7 @@ describe("a task's card", () => {
     expect(ended({ outcome: "failed", reason: "timed out" })).toBe("failed: timed out");
     expect(ended({ outcome: "blocked", reason: "Meno is offline", stopped: "offline" })).toBe("blocked: Meno is offline");
     const back = taskLook(task({ ended: 2, outcome: "done", stopped: "person" }), [conn({ stopped: "person" })]);
-    expect([back.failed, back.refused.length, back.hosts]).toEqual([false, 0, ["names.example.org"]]);
+    expect([back.failed, back.stopped, back.refused.length, back.hosts]).toEqual([false, "stopped by you", 0, ["names.example.org"]]);
   });
 
   const html = (card: CornerCard) => renderToString(<NetworkCard card={card} onOpen={() => {}} onDismiss={() => {}} />).replace(/<!-- -->/g, "");

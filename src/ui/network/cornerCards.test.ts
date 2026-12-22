@@ -54,6 +54,8 @@ describe("the network's cards in the corner", () => {
     // (the first answered, its end said a little after the second's task began)
     const then = { tasks: by(task("t1", 110, { ended: 300, outcome: "done" }), task("t2", 301)), connections: [conn(1, "t1", { ended: 300, outcome: "done" }), conn(2, "t2")], asked: [{ ...a, ended: 310 }, b] };
     expect(cards(then)).toEqual([["a", "t1", [1]], ["b", "asked b", [2]]]);
+    // (one that ended with no task of its own takes none begun after)
+    expect(cards({ tasks: by(task("t3", 400)), connections: [conn(3, "t3")], asked: [{ ...a, ended: 200 }, b] })).toEqual([["b", "asked b", [3]]]);
     // (a task of a name asked before either, and one of another purpose, are on cards of their own)
     expect(cards({ tasks: by(task("t0", 20), task("x", 120, { purpose: "ccd" })), asked: [a] }).map((c) => c[0])).toEqual(["t0", "a", "x"]);
   });
@@ -64,6 +66,8 @@ describe("the network's cards in the corner", () => {
     const tasks = by(task("t1", 110, { ended: 200, outcome: "done" }), task("t2", 111, { purpose: Q }));
     expect(cards({ tasks, asked: [back] })).toEqual([]);
     expect(cards({ tasks: by(task("t1", 110, { ended: 990, outcome: "done", stopped: "person" })), asked: [{ ...back, ended: 995 }] })).toEqual([]);
+    // (let go of here before the app has told of its task's end: that task is on no card meanwhile)
+    expect(cards({ tasks: by(task("t1", 110)), asked: [{ ...back, ended: 205 }] })).toEqual([]);
     // (in the field: no card says what the person just did; what they did not do is said)
     const ended = (t: Partial<NetTask>) => cards({ tasks: by(task("t1", 110, { ended: 990, ...t })) }).length;
     expect(ended({ outcome: "done", stopped: "person" })).toBe(0);
