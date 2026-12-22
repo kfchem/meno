@@ -1546,9 +1546,9 @@ made after could put an H that was clear into something (`squareUp` in
     the middle of its longest line, so that the
     main chain lies level and the rest hangs from it: aspartame, its NH2 the
     main chain's left end and its aspartate's acid's C=O up; angiotensin II
-    and bradykinin, one straight line through their prolines; six arginines
-    with a palmitoyl on a lysine among them, whose longest line runs out
-    through the palmitoyl and leaves half the main chain a branch of it. A proline's
+    and bradykinin, one straight line through their prolines; five arginines
+    round a lysine with a palmitoyl, whose longest line runs out through the
+    palmitoyl and leaves half the main chain a branch of it. A proline's
     ring is a pentagon that holds a residue's N and alpha carbon side by
     side, the only ring of each - proline's, hydroxyproline's (`assemble.ts`
     `onProlineRing`) - and a chain whose middle atom is on one, or is an
