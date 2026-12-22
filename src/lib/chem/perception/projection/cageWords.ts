@@ -1,12 +1,16 @@
 /**
  * Axial and equatorial at the atoms of a cage drawn in perspective: which word, if either, is right for a group at each place an atom of it
- * leaves free, told by the forms its rings take in the core's own solid (./embed, ./ringShape), not by the picture they are drawn on.
+ * leaves free, told by the forms its rings take in the core's own solid (./embed, ./ringShape) and by whether one of them is drawn as a chair.
  *
  * - The words belong to a chair (Pure Appl. Chem. 1996, 68, 2193: the bonds of the chair form of cyclohexane and of other saturated six-membered
  *   rings). So a word is given only where every six-membered ring through the atom (../facts `everyRing`) is a chair in the solid, and is
  *   drawn as that same chair, each atom above or below its ring as the solid has it. One ring a boat (its places are bowsprit and flagpole at
  *   two atoms, and have no name at the other four), a twist-boat, flat or otherwise puckered: no word at any atom of it. An atom in no such
  *   ring has none either: norbornane's rings are of five, and the boat they make between them is no chair; cubane's are of four.
+ * - A word is said of a ring the reader of the page sees to be a chair: one ring through the atom at least is drawn lying, as a chair a
+ *   chemist knows at sight (./recognise `sixRingDrawn`). Where every one is drawn flat, or as a chair stood on its end, the picture shows no
+ *   axis for a bond to be along, and nothing is said, chairs though they are in the solid: at the top CH of adamantane, on the ring drawn
+ *   flat at the back and not on the lying chair, and at the CH2s of that ring in homoadamantane.
  * - A place is axial to a chair within `AXIAL_WITHIN` of the ring's axis, equatorial within `AXIAL_WITHIN` of its middle plane, and neither
  *   between the two. Every chair through the atom must give the place one word: at a CH2 of adamantane each place is axial to one chair
  *   and equatorial to the other, and none is said; at a CH its one place is equatorial to all three.
@@ -21,6 +25,7 @@ import { factsOf } from "../facts";
 import { freeCorners } from "../stereo/senses";
 import { fitsRead, type CageFit, type DrawnAtom, type DrawnBond } from "../stereo/from2d";
 import { cageFits } from "./cageFit";
+import { sixRingDrawn } from "./recognise";
 import { heights, ringShape } from "./ringShape";
 import * as ownMath from "../../../ownMath";
 
@@ -82,7 +87,13 @@ export function freeOfCage(
       // (the chair the solid has is the chair drawn: each atom on the same side of the ring in the drawing as in the solid seen the way it is
       //  drawn - mirrored, where that is the nearer picture of a solid that is its own mirror image)
       const seen = heights(ring.map((a) => fit.map(at(a))));
-      return { ring, chair: ringShape({ bonds, bondIndex }, ring, at).kind === "chair", asDrawn: heights(ring.map(drawn)).every((h, i) => h * seen[i] > 0), axis: axisOf(ring.map(at)) };
+      return {
+        ring,
+        chair: ringShape({ bonds, bondIndex }, ring, at).kind === "chair",
+        asDrawn: heights(ring.map(drawn)).every((h, i) => h * seen[i] > 0),
+        known: sixRingDrawn(ring.map((a) => atoms[a])) === "lying chair",
+        axis: axisOf(ring.map(at)),
+      };
     });
     for (const c of fit.solid.keys()) {
       const inCage = neighbours[c].filter((n) => fit.solid.has(n));
@@ -94,9 +105,11 @@ export function freeOfCage(
       const chairs = open && mine.length > 0 && mine.every((r) => r.chair);
       // (every ring a chair, and one of them not drawn so: this solid is not what is drawn there, and says nothing of it)
       if (chairs && !mine.every((r) => r.asDrawn)) continue;
+      // (chairs all, and none of them drawn as one a chemist knows at sight: places, and no word for them)
+      const told = chairs && mine.some((r) => r.known);
       const places = (open ? freeCorners(inCage.map((n) => unit(sub(at(n), at(c))))) : []).map((way) => {
         const [x, y] = fit.map(way);
-        const words = new Set(chairs ? mine.map((r) => wordOf(way, r.axis)) : [null]);
+        const words = new Set(told ? mine.map((r) => wordOf(way, r.axis)) : [null]);
         return { way: { x, y }, word: words.size === 1 ? [...words][0] : null };
       });
       out.set(c, { places, groups: others.map((n) => ({ x: atoms[n].x - atoms[c].x, y: atoms[n].y - atoms[c].y })) });

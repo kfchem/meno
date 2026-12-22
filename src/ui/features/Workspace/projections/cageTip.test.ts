@@ -3,6 +3,7 @@ import molecules from "../../../../../scripts/layout/molecules.json";
 import { NOMINAL_BOND_LENGTH as L } from "../../../../lib/chem/acs";
 import { cageFits } from "../../../../lib/chem/perception/projection/cageFit";
 import { freeOfCage } from "../../../../lib/chem/perception/projection/cageWords";
+import { sixRingDrawn } from "../../../../lib/chem/perception/projection/recognise";
 import { freeCorners } from "../../../../lib/chem/perception/stereo/senses";
 import { fitsRead, groupDepths as groupDepthsBy, readStereo } from "../../../../lib/chem/perception/stereo/from2d";
 import { drawingOf } from "../../../../lib/layout/drawingOf";
@@ -43,14 +44,30 @@ function saidOf(m: Model, atom: number, group: number): string | null {
 
 const ADAMANTANE = "C1C2CC3CC1CC(C2)C3";
 const SCOPOLAMINE = "CN1[C@@H]2CC(C[C@H]1[C@H]3[C@@H]2O3)OC(=O)[C@H](CO)C4=CC=CC=C4";
+const HOMOADAMANTANE = "C1CC2CC3CC1CC(C2)C3";
 const COCAINE = "CN1[C@H]2CC[C@@H]1[C@H]([C@H](C2)OC(=O)C3=CC=CC=C3)C(=O)OC";
 
 describe("the tip of a bond led out of a cage's atom", () => {
-  it("adamantane: equatorial out of a CH, whichever way it is led; nothing out of a CH2", () => {
+  it("adamantane: equatorial out of a CH of the lying chair, whichever way it is led; nothing out of the top CH, on the ring drawn flat at the back, nor out of a CH2", () => {
     const m = drawnFromSmiles(ADAMANTANE);
-    for (const ch of [2, 4, 6, 8]) expect(saidRound(m, ch)).toEqual(["equatorial"]);
+    // (each of its four rings by its corners, as a chemist sees them)
+    const forms = ([[1, 2, 3, 4, 5, 6], [1, 2, 9, 8, 7, 6], [2, 3, 4, 10, 8, 9], [4, 5, 6, 7, 8, 10]]).map((ring) => sixRingDrawn(ring.map((id) => withAt(m, id))));
+    expect(forms).toEqual(["flat", "lying chair", "upright chair", "flat"]);
+    expect(Math.max(...m.atoms.map((a) => a.y))).toBe(withAt(m, 4).y);
+    for (const ch of [2, 6, 8]) expect(saidRound(m, ch)).toEqual(["equatorial"]);
+    expect(saidRound(m, 4)).toEqual(["nothing"]);
     for (const ch2 of [1, 3, 5, 7, 9, 10]) expect(saidRound(m, ch2)).toEqual(["nothing"]);
   }, measured(520));
+
+  it("homoadamantane: both words at the lying chair's CH2s, equatorial at its CHs; nothing at the three atoms of the ring drawn flat behind it that are not on the chair", () => {
+    const m = drawnFromSmiles(HOMOADAMANTANE);
+    // (by id: 3, 5, 9 the CHs of the lying chair, 4 and 10 its CH2s, 11 the CH2 both rings share; 6, 7, 8 the rest of the ring drawn flat, 1 and 2 the bridge)
+    const ring = (of: number[]) => sixRingDrawn(of.map((id) => withAt(m, id)));
+    expect([ring([3, 4, 5, 11, 9, 10]), ring([5, 6, 7, 8, 9, 11])]).toEqual(["lying chair", "flat"]);
+    for (const ch2 of [4, 10]) expect(saidRound(m, ch2)).toEqual(expect.arrayContaining(["axial", "equatorial"]));
+    for (const ch of [3, 5, 9]) expect(saidRound(m, ch)).toEqual(["equatorial"]);
+    for (const none of [6, 7, 8, 11, 1, 2]) expect(saidRound(m, none)).toEqual(["nothing"]);
+  }, measured(880));
 
   it("nothing out of any atom of bicyclo[2.2.2]octane, norbornane, twistane or cubane", () => {
     for (const smiles of ["C1CC2CCC1CC2", "C1CC2CCC1C2", "C1CC2CC3CCC2CC13", "C12C3C4C1C5C2C3C45"]) {
@@ -81,8 +98,8 @@ describe("the tip of a bond led out of a cage's atom", () => {
     expect(saidOf(levoglucosan, 10, 11)).toBe("");
   }, measured(1520));
 
-  it("the adamantanols: 1-adamantanol's OH equatorial to all three chairs it is on; 2-adamantanol's neither", () => {
-    expect(saidOf(drawnFromSmiles("OC12CC3CC(C1)CC(C3)C2"), 2, 1)).toBe("equatorial");
+  it("the adamantanols: nothing at 1-adamantanol's OH, drawn at the top of the ring that looks flat, nor at 2-adamantanol's", () => {
+    expect(saidOf(drawnFromSmiles("OC12CC3CC(C1)CC(C3)C2"), 2, 1)).toBe("");
     expect(saidOf(drawnFromSmiles("OC1C2CC3CC(C2)CC1C3"), 2, 1)).toBe("");
   }, measured(720));
 
@@ -187,13 +204,13 @@ describe("the solid found off the pointer's thread", () => {
     vi.stubGlobal("Worker", FakeWorker);
     const m = drawnFromSmiles(ADAMANTANE);
     for (let frame = 0; frame < 3; frame++) expect(word(m, 2)).toBe("");
-    expect(word(m, 4)).toBe("");
+    expect(word(m, 6)).toBe("");
     expect(made).toHaveLength(1);
     expect(made[0].url.pathname).toMatch(/cageTipWorker\.ts$/);
     expect(made[0].posted).toHaveLength(1);
     made[0].answer(0);
     expect(word(m, 2)).toBe("equatorial");
-    expect(word(m, 4)).toBe("equatorial");
+    expect(word(m, 6)).toBe("equatorial");
     expect(word(m, 1)).toBe("");
     // (a group more is another drawing: asked again, of the same worker)
     const more = { atoms: [...m.atoms, { ...toward(30, withAt(m, 1)), id: 50, el: "O", r: 0.9 }], bonds: [...m.bonds, { id: 51, a: 1, b: 50, order: 1 as const }] };

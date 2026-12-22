@@ -89,7 +89,7 @@ src/
                           half-chair, envelope, Haworth ring, Newman pair, rings fused on a chair - and views.ts - the standard views, the textbook's
                           chair and Haworth ring as drawn (`drawn`) and their depth - and embed.ts, the solid of a structure's rings found from its bonds alone (`embed`, `solidOf`: the order of
                           atoms the structure leaves alike is handed in), and ringShape.ts, which ring of it is a chair, a boat or flat. The layout draws these solids and asks them of the core. cageFit.ts fits a cage's solid to a
-                          drawing of it in perspective, and cageWords.ts tells from it where a bond out of the cage is axial or equatorial (docs/EDITOR-2D.md,
+                          drawing of it in perspective, and cageWords.ts tells from it, and from how the rings are drawn, where a bond out of the cage is axial or equatorial (docs/EDITOR-2D.md,
                           *Projections*); the pointer's tip asks it in a worker (Workspace/projections/cageTip, cageTipWorker.ts). It imports nothing outside the core.
   samples/                textbook structures and reactions for the tests and the workflow's 3D node
                           (see samples/README.md)

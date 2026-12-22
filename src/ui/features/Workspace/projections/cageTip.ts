@@ -1,7 +1,7 @@
 /**
  * What the pointer's tip says of a bond led out of an atom of a cage drawn in perspective (docs/EDITOR-2D.md, *Projections*): "axial" or
- * "equatorial" where every six-membered ring through the atom is a chair in the solid the cage is, and they agree
- * (lib/chem/perception/projection/cageWords); else nothing.
+ * "equatorial" where every six-membered ring through the atom is a chair in the solid the cage is, they agree, and one of them is drawn as a
+ * chair a chemist knows at sight (lib/chem/perception/projection/cageWords); else nothing.
  *
  * The solid is found off the thread the pointer moves on (cageTipWorker.ts), once for each structure as it is drawn, and the tip is empty
  * until it is: the frames of the stroke ask again, and find it. Where there are no workers - tests - it is found here.
