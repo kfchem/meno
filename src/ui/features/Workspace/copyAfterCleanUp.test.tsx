@@ -127,8 +127,14 @@ const STRUCTURES: [string, number, string?][] = [
 ];
 const smilesOf = (name: string) => bench.molecules.concat(heldout.molecules).find((m) => m.name === name)!.smiles!;
 
-describe("Select all and Clean-up, then what was selected is taken or moved with all its stereocentres", () => {
-  it.each(STRUCTURES)("%s, %i H's drawn: Copy, Cut, Copy as SMILES and a drag", async (name, drawn, smiles = smilesOf(name)) => {
+/** The same, its atoms picked one by one, no bond with them. */
+const BY_ATOMS = STRUCTURES.filter(([name]) => ["Cholesterol", "Estradiol", "Morphine", "Strychnine", "Romidepsin"].includes(name));
+
+describe.each([
+  ["Select all", STRUCTURES, true],
+  ["Every atom picked, no bond,", BY_ATOMS, false],
+] as const)("%s and Clean-up, then what was selected is taken or moved with all its stereocentres", (_, structures, withBonds) => {
+  it.each(structures)("%s, %i H's drawn: Copy, Cut, Copy as SMILES, a drag and Delete", async (name, drawn, smiles = smilesOf(name)) => {
     const { doc, store, said, clip, model } = await mounted();
     const st = store.getState;
     const selectAll = () => st().setSel({ atoms: new Set(model().atoms.map((a) => a.id)), bonds: new Set(model().bonds.map((b) => b.id)) });
@@ -143,9 +149,16 @@ describe("Select all and Clean-up, then what was selected is taken or moved with
     expect(before).toHaveLength(stated(smiles));
 
     selectAll();
+    if (!withBonds) {
+      const each = [...st().sel.atoms];
+      st().clearSel();
+      for (const id of each) st().toggleAtomSel(id);
+    }
+    expect(st().sel.bonds.size).toBe(withBonds ? model().bonds.length : 0);
     await clean();
     expect(hydrogens(model())).toBe(drawn);
     const page = model();
+    expect([st().sel.atoms.size, st().sel.bonds.size]).toEqual([page.atoms.length, withBonds ? page.bonds.length : 0]);
     expect(centres(page)).toBe(before);
 
     // (Copy, and a paste of it on an empty page)
@@ -175,6 +188,13 @@ describe("Select all and Clean-up, then what was selected is taken or moved with
       expect(Math.hypot(a.x - from.x - by.x, a.y - from.y - by.y)).toBeLessThan(1e-9);
     }
     expect(centres(model())).toBe(before);
+
+    // (Delete: nothing of it left, and one undo brings it back, to be selected again)
+    const { sel } = st();
+    st().deleteSelection();
+    expect([model().atoms, model().bonds]).toEqual([[], []]);
+    doc.undo();
+    st().setSel(sel);
 
     // (Cut: nothing of it left on the page, and all of it on the clipboard)
     await writeClipboard([{ flavor: "text", text: "" }]);
