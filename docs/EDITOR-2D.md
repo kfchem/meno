@@ -3324,7 +3324,9 @@ All hover-based, as above.
   - **Stereochemistry drawn by luck** (the maintainer, 2026-10-11): a
     stereocentre whose wedge says its configuration only as its bonds
     happen to fall - two of them in a line, or all of them in one half of
-    the page - and a double bond with a group almost in line with it, which
+    the page - and a double bond with a group almost in line with it, or
+    with both groups of an end on one side of its line and neither much
+    further from it, which
     a reader may take either way, are marked as a valence problem is, the
     ring dashed: "This stereocentre can be read either way as drawn", "This
     double bond can be read as cis or trans as drawn". A centre a hashed
@@ -4938,7 +4940,15 @@ lipids each have their own way of being drawn, which it should know.
      in line, the wedge between them - a T (ST-1.2.12) - or whose two bonds
      are on top of each other, nor at a double bond
      with a group straight on from it (ST-4.4, the linear drawing of a
-     double bond whose configuration is not given). At such a centre
+     double bond whose configuration is not given). Nor at one with both
+     groups of an end on one side of the bond's line, neither of them
+     further from it than the other by 10 degrees. Where one is, it is
+     taken to be where it was put and the other to have strayed over the
+     line, whichever was drawn first: further both ways, more turned from
+     straight on and further from the line carried back along the bond.
+     The text says no end in no ring is to be drawn so, and not how one is
+     read (ST-4.1); the rule is Meno's own (`from2d.ts`
+     `furtherOnOneSide`). At such a centre
      Clean-up would draw one or the other configuration, so it draws
      neither, a wedge on it as a wedge that states none
      (`lib/layout/drawn.ts#IN_LINE`): taken off, the centre ringed.
