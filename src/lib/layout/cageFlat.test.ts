@@ -6,6 +6,7 @@ import { segmentsCross } from "./geometry";
 import { perceive, type LayoutInput } from "./perceive";
 import { notAsGiven } from "./readBack";
 import { fromSmiles } from "./testdata/fromSmiles";
+import { readFromMarks } from "./testdata/readFromMarks";
 import { asSeen, shuffled, SHUFFLE_SEEDS } from "./testdata/shuffled";
 
 // A cage laid flat, its one-atom bridges inside its outline (cageFlat.ts; docs/LAYOUT-2D.md, *A cage laid flat*). The known answers: the
@@ -29,24 +30,6 @@ const bare = (input: LayoutInput, d: Layout2D) => given(input).filter((a) => !d.
 const apart = (d: Layout2D, a: number, b: number) => Math.hypot(d.x[a] - d.x[b], d.y[a] - d.y[b]);
 const mark = (d: Layout2D, from: number, to: number) => d.wedges.find((w) => w.from === from && w.to === to)?.stereo;
 
-/** The centres given whose marks do not say what is given, by the signed volume of each one's bonds: a wedge from it up, hashes down, an H not drawn opposite the rest. */
-function readFromMarks(input: LayoutInput, d: Layout2D): number[] {
-  return given(input).filter((c) => {
-    const { neighbours, volume } = input.atoms[c].tetra!;
-    const way = (x: number, y: number, to: number) => {
-      const l = Math.hypot(x - d.x[c], y - d.y[c]);
-      const stereo = d.wedges.find((w) => w.from === c && (to < 0 ? w.to < 0 : w.to === to))?.stereo;
-      return [(x - d.x[c]) / l, (y - d.y[c]) / l, stereo === "up" ? 1 : stereo === "down" ? -1 : 0];
-    };
-    const bonds = neighbours.filter((n) => n >= 0).map((n) => way(d.x[n], d.y[n], n));
-    const h = d.hydrogens.find((q) => q.on === c);
-    const rest = [0, 1, 2].map((k) => -bonds.reduce((s, b) => s + b[k], 0));
-    const own = neighbours.map((n) => (n >= 0 ? bonds[neighbours.filter((m) => m >= 0).indexOf(n)] : h ? way(h.at.x, h.at.y, -1) : rest));
-    const [u, v, w] = [1, 2, 3].map((i) => own[i].map((q, k) => q - own[0][k]));
-    const says = u[0] * (v[1] * w[2] - v[2] * w[1]) + u[1] * (v[2] * w[0] - v[0] * w[2]) + u[2] * (v[0] * w[1] - v[1] * w[0]);
-    return Math.sign(says) !== -volume;
-  });
-}
 const at = (d: Layout2D, a: number) => ({ x: d.x[a], y: d.y[a] });
 
 /** Every two bonds that cross as drawn. */
