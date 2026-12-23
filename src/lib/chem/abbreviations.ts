@@ -646,6 +646,11 @@ function groupBy(label: string): Abbreviation | undefined {
   if (halided) return halided;
   const prefixed = prefixedGroupOf(label);
   if (prefixed) return prefixed;
+  const turned = turnedOxo(label);
+  if (turned) {
+    const g = composedGroupOf(turned);
+    return g && !g.carrying ? { ...g, also: [label] } : undefined;
+  }
   // (last, a condensed formula: OCH3, CH2OH, COMe, SO2Me, NO - ./chain; Cp in none, only on a metal)
   const chain = chainGroup(label, {
     at: (text, i) => groupLabels().find((l) => l.length > 1 && l !== "Cp" && text.startsWith(l, i)),
@@ -653,6 +658,22 @@ function groupBy(label: string): Abbreviation | undefined {
   });
   if (chain) return { label, smiles: chain, name: label };
   return undefined;
+}
+
+/**
+ * A label whose O's come first, with their count, and then the S, the P or the N they are on, as that group is written from its bond:
+ * O2SPh is the sulfone SO2Ph, O3SMe and OO2SMe the sulfonate OSO2Me, O2NO the nitrate ONO2, O2PPh2 the phosphinate OP(O)Ph2. Letter by
+ * letter they are PhSO2, MeSO3, MeSO2O, O2NO and Ph2PO2 turned round, as pages keep them; read as a chain, O to O to S, they would be a
+ * compound nobody means. The S of a sulfone is the atom bound: O2S is no sulfinate's O. Never with an H behind the S or the P (O2SH: a
+ * sulfinic acid is SO2H). Null for any other label; OSPh, with one O, is what it says, a sulfenate.
+ */
+function turnedOxo(label: string): string | null {
+  const nitro = /^O2N([OS])$/.exec(label);
+  if (nitro) return `${nitro[1]}NO2`;
+  const m = /^(O2|O3|OO2)(Se?|P)(?!H(?![a-z]))(\D.*)$/.exec(label);
+  if (!m || (m[2] === "P" && m[1] !== "O2")) return null;
+  if (m[2] === "P") return `OP(O)${m[3]}`;
+  return `${m[1] === "O2" ? "" : "O"}${m[2]}O2${m[3]}`;
 }
 
 /** A group behind O, S, NH or in an ester (`COMPOSED`) - OMe, SPh, NHBoc, CO2Me - or none. */
@@ -728,6 +749,17 @@ function atomCarryingGroups(label: string): Abbreviation | undefined {
     }
     return null;
   };
+  const element = TABLE.find((x) => x.symbol === m[1])!.name;
+  const plain = (g: Abbreviation) => g.name.replace(/ \(.*\)$/, "");
+  // (an O or an S written right after a P or an As, in no brackets, is its =O or =S, as it is with one bond more on it (POPh2): POPh is
+  //  P(=O)Ph, PONMe2 P(=O)NMe2, PSPh P(=S)Ph. In brackets it is the ester, P(OPh); and so it is unbracketed before what is written by one
+  //  name with its O, a protecting group or an acyl: POTBS, POAc)
+  const oxo = hs === 0 && (m[1] === "P" || m[1] === "As") ? /^([OS])([A-Z(].*)$/.exec(m[3]) : null;
+  const on = oxo && split(oxo[2], 1)?.[0];
+  if (on && !on.role && /^\*(?!C(?:\([^()]*\))?=O|C\(=O\)|C#N|S\()[cCNOS]/.test(on.smiles)) {
+    const atom = m[1] === "P" ? "P" : `[${m[1]}]`;
+    return { label, smiles: `*${atom}(=${oxo[1]})(${on.smiles.slice(1)})`, name: `${plain(on)} and ${oxo[1] === "O" ? "oxo" : "thioxo"} on ${element}`, carrying: true };
+  }
   const groups = split(m[3], 3);
   if (!groups?.length) return undefined;
   // (exactly as many as fill its valence with two bonds of the drawing's - a ring's: BH2Ph, CH2CO2Me read as they were, whole)
@@ -735,8 +767,7 @@ function atomCarryingGroups(label: string): Abbreviation | undefined {
   const atom = hs ? `[${m[1]}H${hs > 1 ? hs : ""}]` : m[1].length > 1 || !"BCNP".includes(m[1]) ? `[${m[1]}]` : m[1];
   const smiles = `*${atom}` + groups.map((g) => `(${g.smiles.slice(1)})`).join("");
   // (named for what it is: the groups, and the H, on the atom - SiHCOOH, carboxy and H on silicon)
-  const names = [...groups.map((g) => g.name.replace(/ \(.*\)$/, "")), ...(hs ? [hs > 1 ? `${hs} H` : "H"] : [])];
-  const element = TABLE.find((x) => x.symbol === m[1])!.name;
+  const names = [...groups.map(plain), ...(hs ? [hs > 1 ? `${hs} H` : "H"] : [])];
   return { label, smiles, name: `${names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : names[0]} on ${element}`, carrying: true };
 }
 
