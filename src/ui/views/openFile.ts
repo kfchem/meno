@@ -16,7 +16,7 @@ import { addPlugin } from "../../lib/calc/workers";
 import { addOnline } from "../../lib/calc/addOnline";
 import type { OpenedText } from "./texts";
 import { isMarkdown } from "../../lib/text/markdown";
-import { colouringFor } from "../../lib/text/colouring";
+import { colouringFor, SHELL_NAMES } from "../../lib/text/colouring";
 
 /** What a file opens as: a tab of `kind`, named for the file, holding `data`. */
 export type Opened = { kind: TabKind; label: string; data: Record<string, unknown> };
@@ -126,6 +126,7 @@ export function openable(): string[] {
       ...cataloguedKinds().flatMap((k) => k.extensions),
       ...textKinds().flatMap((k) => k.extensions),
       ...[...EXT_TEXT].map((ext) => `.${ext}`),
+      ...SHELL_NAMES,
       // (a PDF goes on the page: docs/PDF.md - and a picture)
       ".pdf",
       ".png",

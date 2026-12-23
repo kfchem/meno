@@ -233,8 +233,8 @@ class ShellColouring implements Colouring {
 
 // --- which ------------------------------------------------------------------
 
-/** The names shell scripts go by. */
-const SHELL_NAMES = new Set([".sh", ".bash", ".slurm", ".pbs", ".sge"]);
+/** The names a shell or job script goes by: coloured as one, and offered by Open (ui/views/openFile). */
+export const SHELL_NAMES: ReadonlySet<string> = new Set([".sh", ".bash", ".slurm", ".pbs", ".sge"]);
 
 /** What a text's first line, `#!`, says reads it: a shell, Python - or none Meno colours. */
 function shebang(text: string): "shell" | "python" | null {

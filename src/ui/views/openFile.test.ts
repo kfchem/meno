@@ -66,7 +66,7 @@ describe("openedAs", () => {
 
   it("offers chemical files, calculations' output - of the plugins added, and those only plugins not added read - and text to Open, and no kind nothing reads", () => {
     registerKinds([]);
-    for (const ext of [".meno", ".mol", ".sdf", ".rxn", ".xyz", ".pdb", ".cube", ".log", ".txt", ".py"]) expect(openable()).toContain(ext);
+    for (const ext of [".meno", ".mol", ".sdf", ".rxn", ".xyz", ".pdb", ".cube", ".log", ".txt", ".py", ".sh", ".bash", ".slurm", ".pbs", ".sge"]) expect(openable()).toContain(ext);
     // (nothing added or offered that reads or writes them: no calculation's files)
     expect(openable()).not.toContain(".out");
     expect(openable()).not.toContain(".orb");
