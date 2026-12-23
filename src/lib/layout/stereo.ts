@@ -251,6 +251,9 @@ export function placeStereo(
     return here.length !== 4 || !fourBondsSayNothing(at, here.map((i) => drawn[i]!), here.map((i) => lift[i]));
   };
   const ringBond = (a: number, b: number) => mol.ringBonds.has(key(a, b));
+  // (a wedge goes on a single bond only: a sulfoxide's S=O, a phosphine oxide's P=O stay plain, one of the centre's other bonds marked -
+  //  Brecher 2006, ST-1.5, ST-2.5; the page takes no other: chem/engineLayout)
+  const single = (c: number, n: number) => (mol.bonds[mol.bondIndex.get(key(c, n)) ?? -1]?.order ?? 1) === 1;
   // (an atom with a double bond, or an aromatic one: sp2)
   const unsaturated = (n: number) => mol.neighbours[n].some((m) => (mol.bonds[mol.bondIndex.get(key(n, m)) ?? -1]?.order ?? 1) >= 2);
   // (a ring bond of centre `c` into a bridge drawn across its flat rings: +1 for a bridge in front, -1 for one behind, else 0)
@@ -308,9 +311,7 @@ export function placeStereo(
     const nb = mol.neighbours[c];
     const at = pos.get(c)!;
     if (nb.length !== 4 || nb.some((n) => !pos.has(n))) return [];
-    // (and never a double bond: a phosphine oxide's P=O stays plain - ST-1.5)
-    const single = (n: number) => (mol.bonds[mol.bondIndex.get(key(c, n)) ?? -1]?.order ?? 1) === 1;
-    const free = (n: number) => !used.has(key(c, n)) && !isCentre(n) && single(n);
+    const free = (n: number) => !used.has(key(c, n)) && !isCentre(n) && single(c, n);
     const toward = (n: number) => angleOf(sub(pos.get(n)!, at));
     const ccw = (u: number, v: number) => (((toward(v) - toward(u)) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
     let pairs: { pair: [number, number]; size: number; gap: number }[] = [];
@@ -450,7 +451,7 @@ export function placeStereo(
     // (the bonds to an acyl carbon put after the drawn H)
     const afterTheH = new Set<number>();
     for (const n of mol.neighbours[c]) {
-      if (used.has(key(c, n))) continue;
+      if (used.has(key(c, n)) || !single(c, n)) continue;
       const inRing = ringBond(c, n);
       const end = mol.neighbours[n].length === 1;
       const centre = isCentre(n);
@@ -741,6 +742,7 @@ export function placeStereo(
             out.includes(choice.to) &&
             other != null &&
             !used.has(key(c, other)) &&
+            single(c, other) &&
             simple(choice.to) &&
             simple(other) &&
             readsAs(
