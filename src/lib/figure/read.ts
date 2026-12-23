@@ -294,14 +294,33 @@ export function barBond(shapes: Shapes, letters: readonly FigureLetter[] = []): 
  */
 const BAND = 1.2;
 
+/** How wide the disc over a line's end is at most, in the line's widths: its round end, or a joint. */
+const JOINT_DISC = 1.3;
+
+/** Shapes without the discs drawn over the ends of lines, round ends and joints: no dots, and no part of a hash that begins there. */
+function withoutJoints(shapes: Shapes): Shapes {
+  const widest = shapes.strokes.reduce((m, s) => Math.max(m, s.w), 0);
+  const near = endingNear(shapes.strokes, (s) => [s.a, s.b], 0.3 * widest);
+  const joint = (b: Blob) => {
+    const [w, h] = [b.box[2] - b.box[0], b.box[3] - b.box[1]];
+    if (Math.max(w, h) > JOINT_DISC * widest || Math.min(w, h) < 0.8 * Math.max(w, h) || b.parts.length > 1 || !(b.curved || b.pts.length >= 8)) return false;
+    const at = centre(b.box);
+    return near(at).some((s) => Math.max(w, h) <= JOINT_DISC * s.w && Math.min(dist(s.a, at), dist(s.b, at)) < 0.3 * s.w);
+  };
+  const blobs = shapes.blobs.filter((b) => !joint(b));
+  return blobs.length < shapes.blobs.length ? { ...shapes, blobs } : shapes;
+}
+
 /**
  * Shapes with their chains of bars told by `barBond`: kept as bonds, or given up (`outlineChains`); and without the lines drawn as bands
- * (`BAND`), wider than the figure's usual letter size allows a bond's - by its letters, where it has any.
+ * (`BAND`), wider than the figure's usual letter size allows a bond's - by its letters, where it has any -, and the discs over lines' ends
+ * (`withoutJoints`).
  */
 export function sizedOutlines(shapes: Shapes, letters: readonly FigureLetter[] = []): Shapes {
   const sizes = letters.map((l) => l.size).sort((a, b) => a - b);
   const usual = sizes.length ? sizes[Math.floor(sizes.length / 2)] : 0;
-  const lined = usual ? { ...shapes, strokes: shapes.strokes.filter((s) => s.w <= BAND * usual) } : shapes;
+  const ends = withoutJoints(shapes);
+  const lined = usual ? { ...ends, strokes: ends.strokes.filter((s) => s.w <= BAND * usual) } : ends;
   return outlineChains(lined, barBond(lined, letters));
 }
 

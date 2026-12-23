@@ -85,6 +85,18 @@ describe("a structure of a known formula, read back from its drawing", () => {
         }
       });
 
+  // (as many programs write a drawing's round joints: a disc over each line's end, once or twice; the first lies by a hash's first line)
+  for (const [name, smiles, formula] of [...KNOWN.slice(0, 2), ["catechin", "O[C@H]1Cc2c(O)cc(O)cc2O[C@@H]1c1ccc(O)c(O)c1", "C15H14O6"], ["nicotine", "CN1CCC[C@H]1c1cccnc1", "C10H14N2"]])
+    it(`reads ${name} as ${formula} with a disc over each line's end`, { timeout: measured(800) }, () => {
+      const { model, figure } = drawn(smiles, "acs1996");
+      const discs = figure.paths.flatMap((p) => (p.stroke && !p.fill ? p.d.flatMap((s) => (s[0] === "L" || s[0] === "M" ? [disc([s[1], s[2]], p.width / 2)] : [])) : []));
+      for (const more of [discs, [...discs, ...discs]]) {
+        const read = readOf({ ...figure, paths: [...figure.paths, ...more] });
+        expect([read.formula, read.said]).toEqual([formula, []]);
+        expect(identityOfDrawn(read.model).text).toBe(identityOfDrawn(model).text);
+      }
+    });
+
   // (its lines so thick that a hash's bar, near a square, stands by a bond's end)
   it("reads ginkgolide B with lines over a tenth of a bond wide, no bar of a hash a head", { timeout: measured(400) }, () => {
     const { figure } = drawn(GINKGOLIDE_B, { preset: "rsc", changes: { lineThickness: ofBond(0.11), doubleGap: ofBond(0.22), boldThickness: ofBond(0.2) }, turn: 30 });
@@ -113,6 +125,11 @@ const L = 14.4;
 type P = [number, number];
 const line = (...pts: P[]): FigurePath => ({ fill: null, stroke: "#000000ff", width: 0.6, d: pts.map(([x, y], i) => [i ? "L" : "M", x, y] as FigurePath["d"][number]) });
 const filled = (...pts: P[]): FigurePath => ({ fill: "#000000ff", stroke: null, width: 0, d: [...pts.map(([x, y], i) => [i ? "L" : "M", x, y] as FigurePath["d"][number]), ["Z"]] });
+const disc = ([x, y]: P, r: number): FigurePath => {
+  const k = 0.5523 * r;
+  const round: P[] = [[r, k], [k, r], [0, r], [-k, r], [-r, k], [-r, 0], [-r, -k], [-k, -r], [0, -r], [k, -r], [r, -k], [r, 0]];
+  return { fill: "#000000ff", stroke: null, width: 0, d: [["M", x + r, y], ...round.map(([p, q]): FigurePath["d"][number] => ["C", x + p, y + q]), ["Z"]] };
+};
 const at = (p: P, degrees: number, bonds = 1): P => [p[0] + bonds * L * Math.cos((degrees * Math.PI) / 180), p[1] - bonds * L * Math.sin((degrees * Math.PI) / 180)];
 const between = (p: P, q: P, t: number): P => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
 const figure = (paths: FigurePath[], letters: FigureDrawn["letters"] = []): FigureDrawn => ({ paths, letters, pictures: [] });

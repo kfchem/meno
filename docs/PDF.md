@@ -1725,7 +1725,10 @@ it where it lies out of view.
     hash through its carbon, the ring at that carbon lost, with nothing
     said); a long hash with no such fall is read as it is. Where the two go
     off at an angle, the dot the second starts from goes with its lines: a
-    hash has its dots at its narrow end, never past its wide one. In a picture, a
+    hash has its dots at its narrow end, never past its wide one. A disc
+    over a line's end, up to 1.3 of the line's width across - a joint, or a
+    round end, as many programs write one - is part of the line: taken for
+    a hash's first line, it made a carbon more. In a picture, a
     hash's widest line, where it meets the bonds at its atom, may be traced
     cut short; an end line shorter than the line inside it by more than a
     line's width, where the lines grow toward that end, is taken as cut, and
