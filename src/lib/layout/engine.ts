@@ -262,9 +262,9 @@ const LABELS_TIGHT = LABEL_CLEARANCE;
  * and the faults - those of a cage's shape with what hangs from it (cageForms `formFaults`, its labels' apart), for a ring system drawn
  * flat that does not lie so without one (`flatAtFault`) with each two of its bonds that cross, neither behind; and the labels', measured
  * as they are written, each read the way it finally is, letter by letter: a bond, or a bond's end, nearer to a label than the room the
- * page keeps round one (`LABEL_CLEARANCE`), or another label as near (`LABELS_TIGHT`).
+ * page keeps round one (`LABEL_CLEARANCE`), or another label as near (`LABELS_TIGHT`). Exported for its test.
  */
-function faultsWritten(own: LayoutInput, laid: Layout2D): [number, number] {
+export function faultsWritten(own: LayoutInput, laid: Layout2D): [number, number] {
   const mol = perceive(own);
   const out = asItStands(own, laid);
   const seen = new Set<string>();

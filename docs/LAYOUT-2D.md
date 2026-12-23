@@ -1123,8 +1123,9 @@ they hang from.
     were, each group moved whole with the atom it hangs from: as wide as
     leaves the fewest faults, no wider, and only where every centre still
     reads. Tetrodotoxin is usually drawn so, its level bonds the longer
-    ones; its OH and NH then stand clear of the bonds beside them. A
-    system holding a planar ring is not widened: that ring stays regular.
+    ones; its OH and NH then stand off the bonds beside them, the OH's H
+    by a hair, less than the room the page keeps round a label. A system
+    holding a planar ring is not widened: that ring stays regular.
   - *The forms are read more widely, where that leaves fewer faults.*
     A cage's drawing is finished as it always was. Only where that
     drawing has a fault is the molecule laid out once more with its forms
@@ -1139,8 +1140,8 @@ they hang from.
       quarter of a bond between them;
     - a group on an atom where a chair is fused on, which has one place
       free, may be turned about that atom, 15 degrees at a time, where it
-      is in the way there - methyllycaconitine's C7 OH, by the ethyl on
-      its N. It goes where it has the most room, 0.75 of a bond or more
+      is in the way there - methyllycaconitine's OH on C7, by the ethyl
+      on its N, and its OH on C8. It goes where it has the most room, 0.75 of a bond or more
       from every atom that it is not joined to, on the side of the atom
       that its other three bonds leave open, so that the centre still
       reads by its place;

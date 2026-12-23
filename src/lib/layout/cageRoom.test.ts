@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { measured } from "../../testing/timeouts";
 import molecules from "../../../scripts/layout/molecules.json";
 import { bridgeheadsWith, formFaults, widerReading } from "./cageForms";
-import { layout2D, layout2DWithoutWiderReading, type Layout2D } from "./engine";
+import { faultsWritten, layout2D, layout2DWithoutWiderReading, type Layout2D } from "./engine";
 import { LABEL_CLEARANCE, landingOf } from "./labelsRead";
 import { perceive, type LayoutInput } from "./perceive";
 import { misreadCentres } from "./readBack";
@@ -100,6 +100,24 @@ describe("a cage's labels, read more widely", () => {
   });
 });
 
+describe("the faults of a finished drawing, as it is written", () => {
+  it("count a label tight against another, though the two do not touch", () => {
+    // (two methanols end to end, OH and HO facing each other, their O's `d` bonds apart)
+    const input = fromSmiles("CO.CO");
+    const facing = (d: number): Layout2D => ({ ...layout2D(input), x: [-1, 0, d + 1, d], y: [0, 0, 0, 0] });
+    const touching = (d: number) =>
+      landingOf(
+        input.atoms.map((a) => ({ el: a.el, hs: a.hs })),
+        input.bonds.map(({ a, b, order }) => ({ a, b, order })),
+        (i) => ({ x: facing(d).x[i], y: 0 }),
+        { wedges: [], hydrogens: [] },
+      ).size;
+    expect(faultsWritten(input, facing(2))).toEqual([0, 0]);
+    expect(touching(1.42)).toBe(0);
+    expect(faultsWritten(input, facing(1.42))).toEqual([0, 1]);
+  });
+});
+
 describe("a cage drawn wider for its labels", () => {
   it("tetrodotoxin: no letter on a bond, its level bonds longer than its upright ones, C4's OH plain and C9's on a wedge", () => {
     const input = fromSmiles(TETRODOTOXIN);
@@ -122,7 +140,7 @@ describe("a cage drawn wider for its labels", () => {
 });
 
 describe("a cage's forms read more widely", () => {
-  it("draw methyllycaconitine as aconitine is drawn: no label tight, no centre misread, its C7's OH clear of every other atom", () => {
+  it("draw methyllycaconitine as aconitine is drawn: no label tight, no centre misread, the OH's on C7 and C8 clear of every other atom", () => {
     const input = fromSmiles(METHYLLYCACONITINE);
     const out = layout2D(input);
     // (the methyl of its succinimide on the fourth)
@@ -130,11 +148,13 @@ describe("a cage's forms read more widely", () => {
     expect(out.hydrogens).toEqual([]);
     expect(tight(input, out)).toEqual([]);
     expect(misreadCentres(input, out)).toEqual([]);
-    // (the OH turned about C7, which stood half a bond from the ethyl on N: three quarters of a bond or more from every atom but its own)
-    const [c7, oh] = [11, 26];
-    expect(input.bonds.some(({ a, b }) => a === c7 && b === oh)).toBe(true);
-    const near = (d: Layout2D) => Math.min(...input.atoms.flatMap((_, a) => (a === c7 || a === oh ? [] : [Math.hypot(d.x[oh] - d.x[a], d.y[oh] - d.y[a])])));
-    expect(near(out)).toBeGreaterThanOrEqual(0.75 - 1e-6);
+    // (the OH on C7 and the OH on C8, each turned about its carbon: three quarters of a bond or more from every atom but its own - C8's
+    // stood half a bond from C15 without that room asked for)
+    for (const [c, oh] of [[11, 26], [13, 25]]) {
+      expect(input.bonds.some(({ a, b }) => a === c && b === oh)).toBe(true);
+      const near = Math.min(...input.atoms.flatMap((_, a) => (a === c || a === oh ? [] : [Math.hypot(out.x[oh] - out.x[a], out.y[oh] - out.y[a])])));
+      expect(near).toBeGreaterThanOrEqual(0.75 - 1e-6);
+    }
   }, measured(20_000));
 
   it("draw aconine so too, which was flat with bonds of its cage across others: fewer faults, if one is left", () => {
