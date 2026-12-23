@@ -1069,6 +1069,19 @@ Taken on 2026-10-13:
   drawn, or as many evenly from the first to the last. Nothing is made while
   it is off. A picture and a film draw the molecule alone, one conformer at
   a time.
+  *Paleness by share*, under it on the menu while they are shown together,
+  draws each in proportion to its share instead: the largest share of the
+  set at 0.6 of full strength, half that share half as strong. There is no
+  least strength, so the look says no more than the shares do: one of a
+  hundredth of the largest share is there, but not to be seen. The shares
+  are those the chip shows (`sharesOf`), and it is not offered where there
+  are none: a file's frames, a set without every energy. The proportion is
+  each conformer's own. Where several overlap only the strongest shows - of
+  two nearly as strong, the nearer - and shares are never added up: a place
+  many unlikely conformers take looks as likely as the likeliest of them.
+  Whether they are shown together, and how pale, is the view's and not the
+  file's: both go and come back as the molecule is undone and redone, a
+  copy has neither, and a file opens with one conformer shown.
 - **Frames taken as conformers** (`utils/asConformers.ts`). A molecule
   read from a file with several frames stays a molecule with frames, and
   a file's records stay compounds of their own; nothing is asked as a

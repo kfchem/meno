@@ -200,6 +200,9 @@ describe("a molecule's other conformers drawn with it", () => {
     // the set grown by one, while they are so: it too by its share, as the rest now are
     const more = [0.4, 0.2, 0.1, 0.1, 0.2];
     await o.draw({ m: ethanol(5), on: true, weights: more, byShare: true });
+    for (let k = 0; k < 20 && now().length < 5; k++) await o.frames(1);
+    const come = o.balls(5).find((b) => near(b.z - Math.min(...o.balls(5).map((x) => x.z))) === 0.4)!;
+    expect(come.strength).toBe(near((together.LARGEST_SHARE * 0.2) / 0.4));
     await o.frames(40);
     expect(now().slice().sort()).toEqual([0, ...more.slice(1).map((w) => near((together.LARGEST_SHARE * w) / 0.4))].sort());
     await o.draw({ m: ethanol(5), on: true, weights: more, byShare: false });
