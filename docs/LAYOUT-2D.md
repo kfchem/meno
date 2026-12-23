@@ -388,10 +388,8 @@ they hang from.
   is always out. Its C=O follow the shape, pointing out only as a slight
   tie-break, and of shapes alike the more symmetric comes first (enniatin
   B three-fold, its six C=O all in); of even rings, those that bring the
-  fewest C=O's O near a ring atom are kept first. A ring of up to 24
-  atoms that is not the same all round, and has no tail, has its C=O
-  point out as far as its shape allows instead (*A cyclic peptide's C=O
-  outside*, below). An amide lies along a zigzag where it can. A ring fused on a side (a proline's) keeps both ends
+  fewest C=O's O near a ring atom are kept first. An amide lies along a
+  zigzag where it can. A ring fused on a side (a proline's) keeps both ends
   of that side pointing out, and a double bond keeps its cis or trans. An
   odd ring is drawn one atom shorter on the lattice and closed by bending
   at four atoms, a proline's N or alpha carbon first, then a bare atom,
@@ -420,31 +418,6 @@ they hang from.
   below); any other ring sharing three atoms or more with another of nine
   or more keeps the shapes it has and the steps every ring has, as do
   macrolides and the rest but those below.
-- **A cyclic peptide's C=O outside**: a ring of up to 24 atoms that no
-  main chain leaves as a tail, and whose bonds alone do not repeat round
-  it, is drawn with as few C=O pointing in as its shape allows, once
-  every other group is out (Brecher 2008, GR-3.3.2: as many substituents
-  outside as can be): destruxin A with three of its six in, isariin with
-  none, segetalin A with three of six. There (`carbonylsOut`) a C=O
-  pointing in costs 0.4, next to 0.5 for an amide off its zigzag, and any
-  other group its atoms and six more, so that no C=O is turned out for an
-  N-methyl turned in. An O left inside costs 0.5 more for each other one,
-  and for a ring atom, within 1.25 bonds of it (`crowdedInside`), and two
-  corners side by side pointing in cost 1.5. An odd ring is costed by the
-  turns it has once closed, since closing it can turn the atoms beside the
-  one left out; every place to close it is tried, a bend on a C=O
-  pointing in costs 3 more, a degree outside 108 to 135 costs half what
-  it does elsewhere, and five bends are taken only where they cost less
-  than four. Only outlines nearly as good as the best are offered, since
-  the drawing that reads best is chosen without counting its C=O. The
-  shape that follows the ring is kept where this gains nothing: on an even
-  ring with half its C=O or fewer in, which lies on the lattice whole; and
-  on a ring of seventeen or fewer that would be left more crowded inside
-  (cilengitide, where a second O would be written over an N-H across the
-  ring: one C=O and its N-methyl stay in). A ring of repeats keeps its
-  symmetry, read by its bonds and not its centres, so that a diastereomer
-  is drawn alike (enniatin B, beauvericin: every C=O in). A ring with a
-  tail, and a larger one, is drawn as before (oxytocin, ciclosporin).
 - **A crown, and a bare ring of twelve or fourteen**: a crown (three O, N
   or S or more on its ring, each bare and three bonds or more from the
   next) is drawn from one outline, its units read by those atoms alone:

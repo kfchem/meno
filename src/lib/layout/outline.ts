@@ -14,8 +14,8 @@
  * its bonds off the grid, each as near 108 to 135 degrees as an odd ring allows (Brecher 2008, GR-3.3.2: best at 120 degrees,
  * still fine to 135) - or at five, every angle within, where four close it only pressed to the narrowest they may.
  *
- * A ring whose C=O are to point out as far as its shape allows (`OutlineTerms.carbonylsOut`) is weighed also by how crowded those left
- * pointing in stand (`crowdedInside`), and an odd one by the turns it has once closed, wherever it is closed.
+ * Nor can an odd ring turn out and in by turns all the way round: somewhere two corners side by side point the same way. Where they
+ * point in the ring is dented; one asked for with the pair pointing out (`OutlineTerms.pairOut`) is closed with no such dent.
  */
 import { cross, sub, type Point } from "./geometry";
 import * as ownMath from "../ownMath";
@@ -59,16 +59,15 @@ export type OutlineTerms = {
   /** The ring atoms whose group cannot turn off their bisector, a C=O: an outline where one points into a pocket is set aside (`pocketed`). */
   stiff?: readonly boolean[];
   /**
-   * The C=O (`stiff`) are to point out as far as the ring's shape allows (`ringClasses` `carbonylsFree`): those left pointing in are kept
-   * apart (`crowdedInside`), an odd ring is costed by its turns as closed, every place to close it tried, and no outline much dearer
-   * than the best is offered (`DEARER`).
-   */
-  carbonylsOut?: boolean;
-  /**
    * An odd ring's atoms whose bonds should stay on the lattice where it is closed (`oddOutlines`): where a peptide's main chain leaves
    * the ring as a tail, laid level from there.
    */
   level?: readonly number[];
+  /**
+   * An odd ring is closed with no two corners side by side pointing in, or not at all: what is offered is chosen in a plain order, one
+   * thing before the next, not by weights (`oddOutlines`).
+   */
+  pairOut?: boolean;
 };
 
 /**
@@ -442,35 +441,6 @@ export function pocketed(pts: readonly Point[], at: readonly boolean[]): number 
   return hits;
 }
 
-/** How near, in bonds, the O of a C=O pointing in may stand to another's, or to a ring atom not its own (`crowdedInside`). */
-const INSIDE_NEAR = 1.25;
-
-/**
- * How crowded a ring is inside by its C=O's (`at`) pointing in, each O a bond in along its carbon's bisector: how many of them stand
- * near a ring atom not their own, and how many two of them near each other (`INSIDE_NEAR`).
- */
-export function crowdedInside(pts: readonly Point[], at: readonly boolean[]): number {
-  const turned = cornersPointingOut(pts);
-  const near = (p: Point, q: Point) => ownMath.hypot(p.x - q.x, p.y - q.y) < INSIDE_NEAR;
-  const tips = pts.flatMap((p, i) => {
-    const way = at[i] && !turned[i] ? outward(pts, i) : null;
-    return way ? [{ i, p: { x: p.x + way.x, y: p.y + way.y } }] : [];
-  });
-  return tips.reduce((s, t, k) => s + Number(pts.some((q, j) => j !== t.i && near(q, t.p))) + tips.slice(k + 1).filter((u) => near(u.p, t.p)).length, 0);
-}
-
-/**
- * What the outlines of a ring whose C=O are to point out (`carbonylsOut`) cost more: each crowding inside (`crowdedInside`); two
- * corners side by side both pointing in, on the lattice (an odd ring's is weighed so before an atom is taken out, not for a dent made
- * in closing it); a bend on a C=O pointing in, whose O would lie slanted.
- */
-const CROWDED_INSIDE = 0.5;
-const DENT = 1.5;
-const BENT_INSIDE = 3;
-
-/** How much dearer than the best an outline of such a ring may be and still be offered: one on the lattice, and an odd one. */
-const DEARER = { even: 1.5, odd: 3 };
-
 /** Outlines with how they read (`rerank`): cost, height for width against the aim, less the symmetry kept, plus crowding. */
 function scored(outlines: readonly Outline[], terms: OutlineTerms): { o: Outline; score: number }[] {
   const ops = symmetryOps(terms.classes);
@@ -480,10 +450,7 @@ function scored(outlines: readonly Outline[], terms: OutlineTerms): { o: Outline
       const kept = ops.filter((op) => o.convex.every((c, i) => c === o.convex[op(i)])).length;
       const sym = ops.length ? (terms.symmetry * kept) / ops.length : 0;
       const crowd = terms.groups && terms.crowd ? terms.crowd * crowding(o.pts, terms.groups, terms.crowdLeast) : 0;
-      // (an odd ring's closure has it in its cost: `oddOutlines`)
-      const dents = o.convex.filter((c, i) => !c && !o.convex[(i + 1) % o.convex.length]).length;
-      const inside = terms.carbonylsOut && o.pts.length % 2 === 0 ? CROWDED_INSIDE * crowdedInside(o.pts, terms.stiff ?? []) + DENT * dents : 0;
-      return { o, score: o.cost + terms.aspect * ownMath.sq(hw - terms.target) - sym + crowd + inside };
+      return { o, score: o.cost + terms.aspect * ownMath.sq(hw - terms.target) - sym + crowd };
     })
     .sort((p, q) => p.score - q.score);
 }
@@ -501,18 +468,15 @@ function cornerOrder(o: Outline): number {
  *
  * - On a ring of even size, an outline with a C=O pointing into a pocket (`pocketed`) is set aside where another has fewer, of those
  *   that keep every held wish as well as the best does (a ring fused on a side, a double bond's cis or trans: each 1000 broken) - so
- *   no C=O is bought with a proline laid across a zigzag, where its ring has no side to stand on (actinomycin D). Where the C=O are
- *   to point out (`carbonylsOut`) a pocket is costed with the rest instead (`crowdedInside`).
+ *   no C=O is bought with a proline laid across a zigzag, where its ring has no side to stand on (actinomycin D).
  * - A tie-break (`tieBreak`) chooses only among the outlines whose shape repeats round the ring as often as the best one's without
  *   it: enniatin B's six residues drawn alike, every C=O in, before three of them out.
- * - Where the C=O are to point out, none much dearer than the best (`DEARER`): the engine keeps the drawing that reads best, which
- *   does not count them.
  */
 export function rerank(outlines: Outline[], terms: OutlineTerms, count: number): Outline[] {
   const n = terms.classes.length;
   let pool = scored(outlines, terms);
   const stiff = terms.stiff;
-  if (stiff && !terms.carbonylsOut && n % 2 === 0 && pool.length) {
+  if (stiff && n % 2 === 0 && pool.length) {
     const held = (p: (typeof pool)[number]) => Math.floor(p.o.cost / 1000);
     const pockets = (p: (typeof pool)[number]) => pocketed(p.o.pts, stiff);
     const fewest = Math.min(...pool.map(held));
@@ -535,7 +499,7 @@ export function rerank(outlines: Outline[], terms: OutlineTerms, count: number):
     out.push({ pts: centredWidest(o.pts), convex: o.convex, cost: score });
     if (out.length === count) break;
   }
-  return terms.carbonylsOut ? out.filter((o) => o.cost <= out[0].cost + (n % 2 ? DEARER.odd : DEARER.even)) : out;
+  return out;
 }
 
 /** The maps of a ring's places onto themselves that keep each atom's class: turns, and mirrors. */
@@ -986,11 +950,20 @@ function cornersPointingOut(pts: readonly Point[]): boolean[] {
   return pts.map((q, i) => Math.sign(cross(sub(q, pts[(i - 1 + n) % n]), sub(pts[(i + 1) % n], q))) === Math.sign(area));
 }
 
+/** How many pairs of corners side by side both point into a ring, by each atom's turn (pointing out or not): the ring's dents. */
+export function pairsIn(convex: readonly boolean[]): number {
+  return convex.filter((c, i) => !c && !convex[(i + 1) % convex.length]).length;
+}
+
+/** Whether one list of numbers comes before another: the first of them that differ is the smaller. */
+function comesBefore(p: readonly number[], q: readonly number[]): boolean {
+  const k = p.findIndex((x, i) => x !== q[i]);
+  return k >= 0 && p[k] < q[k];
+}
+
 /** What a closure costs for each ring bond it leaves off the lattice, and for each degree a bend lies outside 108 to 135. */
 const OFF_GRID = 1.5;
 const OUTSIDE = 1;
-/** The same for a ring whose C=O are to point out (`carbonylsOut`): a bend a degree or two further is worth a C=O outside. */
-const OUTSIDE_FREED = 0.5;
 /** How far past 108 to 135 a bend may go where some closure keeps all four bends so near (an odd ring cannot keep all four within). */
 const BEYOND = 8;
 /** How near, in degrees, a bond lies to the grid to count as on it. */
@@ -1002,6 +975,8 @@ const ON_GRID = 1.5;
 const PRESSED = HINGE_LEAST - BEYOND + 1;
 /** How near 108 to 135, in degrees, five bends count as within it (their closure is found to about a third of a degree). */
 const WITHIN = 0.5;
+/** How many lattice rings are closed at five bends where four close none without a dent but past `BEYOND` (`OutlineTerms.pairOut`). */
+const EASED_MOST = 8;
 /** Closures that must bend at least this many degrees outside 108 to 135 in all are not tried. */
 const OUTSIDE_TRIED = 8;
 
@@ -1081,9 +1056,12 @@ function squaredToGrid(ps: readonly Point[], level: readonly number[]): { pts: P
  * tail's atom where four kept it, and one still pressed is left out where another offered, not pressed, points the ring's groups
  * out as well. Rings four bends close short of that keep their four, and so does one whose five would turn a group in.
  *
- * A ring whose C=O are to point out (`terms.carbonylsOut`) is closed at every gap, and each closure costed by its own turns, not by the
- * lattice ring's: closing may turn either atom beside the free one, and a dent it makes there, two C=O's side by side pointing in,
- * is then paid for. It bends at five atoms only where that costs less than four.
+ * Asked for with the pair pointing out (`terms.pairOut`), the ring is read as closed - either atom beside the free one may turn over in
+ * closing - and the closures are taken in this order, each only among those alike in all before it: the fewest held turns broken; the
+ * least of its groups pointing in, a C=O apart (`terms.stiff`); no two corners side by side pointing in; the tail on the lattice;
+ * each bend within `BEYOND` of 108 to 135; the fewest C=O pointing in; and then what they cost. A gap decides where the pair can stand,
+ * so each is tried. Five bends, to 135 and `BEYOND` too, only where no four close it so within that. None is offered where the best
+ * still breaks a held turn or has a dent: a ring too crowded with groups to do without (eleven residues, each with a side chain).
  */
 export function oddOutlines(n: number, costs: OutlineCosts, hingeCost: (i: number) => number, terms: OutlineTerms, count: number): Outline[] {
   // (a bond whose turns are free; held pointing out at both ends - a ring fused on it; or held otherwise)
@@ -1097,17 +1075,26 @@ export function oddOutlines(n: number, costs: OutlineCosts, hingeCost: (i: numbe
   const gaps: number[] = [];
   for (let i = 0; i < n; i++) if (gapCost(i) < Infinity && held(i) !== "held") gaps.push(i);
   gaps.sort((p, q) => gapCost(p) - gapCost(q) || p - q);
-  // (a few gaps, apart from each other - every one where the C=O are to point out: which it is decides how many can)
-  const chosen: number[] = [];
-  for (const g of terms.carbonylsOut ? [] : gaps) {
+  // (a few gaps, apart from each other - every one where the pair is to point out: the gap decides where it stands)
+  const { pairOut } = terms;
+  const chosen: number[] = pairOut ? gaps : [];
+  for (const g of pairOut ? [] : gaps) {
     if (chosen.length === 3) break;
     if (chosen.some((c) => Math.min((g - c + n) % n, (c - g + n) % n) < 3)) continue;
     chosen.push(g);
   }
-  if (terms.carbonylsOut) chosen.push(...gaps);
   type Closure = Outline & { level: boolean; within: boolean; narrowest: number };
-  const rank = (x: Closure) => 2 * Number(x.level) + Number(x.within);
-  const better = (x: Closure, than: Closure | null) => !than || rank(x) > rank(than) || (rank(x) === rank(than) && x.cost < than.cost);
+  // (the order closures are taken in before their cost; how many held turns one breaks, what its groups pointing in cost, a C=O apart,
+  // and how many of its C=O point in)
+  const broken = (x: Closure) => x.convex.filter((c, i) => costs.pair(i, c, x.convex[(i + 1) % n]) >= 1000).length;
+  const groupIn = (i: number) => (terms.stiff?.[i] ? 0 : costs.atom(i, false));
+  const groupsIn = (x: Closure) => x.convex.reduce((s, c, i) => s + (c ? 0 : groupIn(i)), 0);
+  const carbonylsIn = (x: Closure) => x.convex.filter((c, i) => !c && terms.stiff?.[i]).length;
+  const inOrder = (x: Closure) => {
+    const kept = [Number(!x.level), Number(!x.within)];
+    return pairOut ? [broken(x), groupsIn(x), pairsIn(x.convex), ...kept, carbonylsIn(x)] : kept;
+  };
+  const better = (x: Closure, than: Closure | null) => !than || comesBefore([...inOrder(x), x.cost], [...inOrder(than), than.cost]);
   // (each atom's turn in a lattice ring, +60 a corner pointing out: the bends taken turn by what theirs and the free atom's sum to)
   const turn = (c: boolean) => (c ? 60 : -60);
   // (each lattice ring tried: with the free atom taken out, the two atoms it stood between, and their turns and its)
@@ -1117,20 +1104,19 @@ export function oddOutlines(n: number, costs: OutlineCosts, hingeCost: (i: numbe
     const orig = (j: number) => (j <= gap ? j : j === gap + 1 ? -1 : j - 1);
     const pinned = held(gap) === "out";
     const big: OutlineCosts = {
-      atom: (j, c) => (orig(j) < 0 ? 0 : costs.atom(orig(j), c) + (pinned && !c && (orig(j) === gap || orig(j) === (gap + 1) % n) ? 1000 : 0)),
+      atom: (j, c) => {
+        const i = orig(j);
+        if (i < 0) return 0;
+        return costs.atom(i, c) + (pinned && !c && (i === gap || i === (gap + 1) % n) ? 1000 : 0) + (pairOut && !c && groupIn(i) > 0 ? 1000 : 0);
+      },
       pair: (j, p, q) => {
         const x = orig(j);
         const y = orig((j + 1) % (n + 1));
-        return x < 0 || y < 0 ? 0 : costs.pair(x, p, q);
+        return x < 0 || y < 0 ? 0 : costs.pair(x, p, q) + (pairOut && !p && !q ? 1000 : 0);
       },
       place: costs.place && ((j, at) => (orig(j) < 0 ? 0 : costs.place!(orig(j), at))),
     };
-    const withFree = (of: readonly number[], at: number) => [...of.slice(0, gap + 1), at, ...of.slice(gap + 1)];
-    const larger: OutlineTerms = { ...terms, classes: withFree(terms.classes, -1), stiff: undefined };
-    // (what its C=O's crowd inside is read once it is closed. Its groups at their own atoms, the free one with none: any other odd ring's
-    // are read as listed, a place early past the free atom, and keep the drawings they have)
-    if (terms.carbonylsOut && terms.groups) larger.groups = withFree(terms.groups, 0);
-    const lattice = scored(latticeOutlines(n + 1, big, terms.area, 12), larger)
+    const lattice = scored(latticeOutlines(n + 1, big, terms.area, 12), { ...terms, classes: [...terms.classes.slice(0, gap + 1), -1, ...terms.classes.slice(gap + 1)] })
       .slice(0, 4)
       .map(({ o }) => o);
     for (const o of lattice) {
@@ -1139,12 +1125,10 @@ export function oddOutlines(n: number, costs: OutlineCosts, hingeCost: (i: numbe
       tries.push({ o, pts: o.pts.filter((_, j) => orig(j) >= 0), convex, a, b, owed: turn(o.convex[gap + 1]) + turn(convex[a]) + turn(convex[b]) });
     }
   }
-  // (what a ring whose C=O are to point out costs as closed: its area, each atom's turn, and what stands inside)
-  const asClosed = (closed: readonly Point[], turned: readonly boolean[], hinges: readonly number[]) => {
-    const stiff = terms.stiff ?? [];
-    const open = Math.abs(closed.reduce((s, p, i) => s + cross(p, closed[(i + 1) % n]), 0)) / 2 / ((n * n) / (4 * Math.PI));
-    const wants = turned.reduce((s, c, i) => s + costs.atom(i, c) + costs.pair(i, c, turned[(i + 1) % n]), 0);
-    return wants - terms.area * open + CROWDED_INSIDE * crowdedInside(closed, stiff) + BENT_INSIDE * hinges.filter((i) => stiff[i] && !turned[i]).length;
+  // (what a ring costs as closed: each atom's turn, less its area)
+  const asClosed = (closed: readonly Point[], turned: readonly boolean[]) => {
+    const area = Math.abs(closed.reduce((s, p, i) => s + cross(p, closed[(i + 1) % n]), 0)) / 2 / ((n * n) / (4 * Math.PI));
+    return turned.reduce((s, c, i) => s + costs.atom(i, c) + costs.pair(i, c, turned[(i + 1) % n]), 0) - terms.area * area;
   };
   const judged = ({ o, convex }: (typeof tries)[number], closed: Point[], hinges: number[]): Closure => {
     const angles = bondAngles(closed);
@@ -1156,13 +1140,12 @@ export function oddOutlines(n: number, costs: OutlineCosts, hingeCost: (i: numbe
     }
     const { pts: squared, onGrid, onLattice } = squaredToGrid(closed, terms.level ?? []);
     const offGrid = onGrid.filter((x) => !x).length;
-    // (the atoms either side of the one taken out may turn either way once closed)
-    const turned = terms.carbonylsOut ? cornersPointingOut(closed) : convex;
-    const own = terms.carbonylsOut ? asClosed(closed, turned, hinges) : o.cost;
+    // (either atom beside the free one may turn over in closing: where the pair is to point out, the ring is read as closed)
+    const turned = pairOut ? cornersPointingOut(closed) : convex;
     return {
       pts: squared,
       convex: turned,
-      cost: own + hinges.reduce((s, i) => s + hingeCost(i), 0) + 0.3 * bent + OFF_GRID * offGrid + (terms.carbonylsOut ? OUTSIDE_FREED : OUTSIDE) * outside,
+      cost: (pairOut ? asClosed(closed, turned) : o.cost) + hinges.reduce((s, i) => s + hingeCost(i), 0) + 0.3 * bent + OFF_GRID * offGrid + OUTSIDE * outside,
       // (an atom where a tail leaves keeps both its ring bonds on the lattice, so the tail laid on from it lies on the lattice too)
       level: (terms.level ?? []).every((i) => !hinges.includes(i) && onLattice[i] && onLattice[(i - 1 + n) % n]),
       within: hinges.every((i) => angles[i] >= HINGE_LEAST - BEYOND && angles[i] <= HINGE_MOST + BEYOND),
@@ -1191,19 +1174,21 @@ export function oddOutlines(n: number, costs: OutlineCosts, hingeCost: (i: numbe
     }
     return best;
   };
-  // (five bends, every angle within 108 to 135, a tail's atom kept on the lattice where four kept it; the cheapest hinges tried
-  // first, and none once what they alone cost is as much as a closure found that is level and within)
+  // (five bends, every angle within 108 to 135 - to `fiveMost` where the pair is to point out - a tail's atom kept on the lattice where
+  // four kept it; the cheapest hinges tried first, and none once what they alone cost is as much as a closure found that is level and
+  // within)
+  const fiveMost = pairOut ? HINGE_MOST + BEYOND : HINGE_MOST;
   const byFive = (t: (typeof tries)[number], four: Closure): Closure | null => {
     const { o, pts, convex, a, b, owed } = t;
     const may = bendable(t);
-    // (what a closure costs at least, its bends aside: as closed, a ring's atoms cost nothing or more and its area takes off one weight)
-    const before = terms.carbonylsOut ? -terms.area : o.cost;
+    // (what it costs at least, its bends apart: as closed, no less than its area takes off)
+    const before = pairOut ? -terms.area : o.cost;
     const triples: { h: [number, number, number]; least: number }[] = [];
     for (let i = 0; i < may.length; i++) {
       for (let j = i + 1; j < may.length; j++) {
         for (let k = j + 1; k < may.length; k++) {
           const h: [number, number, number] = [may[i], may[j], may[k]];
-          if (outsideAtLeast(owed + h.reduce((s, x) => s + turn(convex[x]), 0), ...h.map((x) => convex[x])) > 0) continue;
+          if (outsideAtLeast(owed + h.reduce((s, x) => s + turn(convex[x]), 0), ...h.map((x) => convex[x])) > 5 * (fiveMost - HINGE_MOST)) continue;
           triples.push({ h, least: before + [a, b, ...h].reduce((s, x) => s + hingeCost(x), 0) });
         }
       }
@@ -1215,16 +1200,15 @@ export function oddOutlines(n: number, costs: OutlineCosts, hingeCost: (i: numbe
       const closed = closeAtFive(pts, a, b, ...h);
       if (!closed) continue;
       const angles = bondAngles(closed);
-      if ([a, b, ...h].some((x) => angles[x] < HINGE_LEAST - WITHIN || angles[x] > HINGE_MOST + WITHIN)) continue;
+      if ([a, b, ...h].some((x) => angles[x] < HINGE_LEAST - WITHIN || angles[x] > fiveMost + WITHIN)) continue;
       const tried = judged(t, closed, [a, b, ...h]);
       if ((tried.level || !four.level) && better(tried, best)) best = tried;
     }
     return best;
   };
   const offered = (out: Closure[]): Outline[] => {
-    const levelled = out.filter((o) => o.level);
-    const pool = levelled.length ? levelled : out;
-    const kept = pool.some((o) => o.within) ? pool.filter((o) => o.within) : pool;
+    const first = out.reduce<Closure | null>((b, o) => (b && !comesBefore(inOrder(o), inOrder(b)) ? b : o), null);
+    const kept = out.filter((o) => !comesBefore(inOrder(first!), inOrder(o)));
     // (and of those, set widest, the ones a tail leaves sideways first - its first bond within 30 degrees of level - so that the zigzag
     // laid on from it runs level beside the ring, not up or down from it)
     const ranked = rerank(kept.map(({ pts, convex, cost }) => ({ pts, convex, cost })), terms, kept.length);
@@ -1237,18 +1221,25 @@ export function oddOutlines(n: number, costs: OutlineCosts, hingeCost: (i: numbe
     return [...ranked.filter(sideways), ...ranked.filter((o) => !sideways(o))].slice(0, count);
   };
   const four = tries.map(byFour);
+  if (pairOut) {
+    const all = four.flatMap((c, k) => (c ? [{ c, k }] : []));
+    const best = all.reduce<Closure | null>((b, { c }) => (better(c, b) ? c : b), null);
+    if (!best || broken(best) || pairsIn(best.convex)) return [];
+    if (best.within) return offered(all.map(({ c }) => c));
+    // (no four bends keep it within: five tried on the rings as good as the best in all that comes before)
+    const alike = all.filter(({ c }) => !broken(c) && groupsIn(c) === groupsIn(best) && !pairsIn(c.convex));
+    alike.sort((p, q) => carbonylsIn(p.c) - carbonylsIn(q.c) || p.c.cost - q.c.cost);
+    const fives = alike.slice(0, EASED_MOST).flatMap(({ c, k }) => byFive(tries[k], c) ?? []);
+    return offered([...all.map(({ c }) => c), ...fives]);
+  }
   const first = offered(four.filter((c): c is Closure => c !== null));
   if (!first.some((o) => Math.min(...bondAngles(o.pts)) < PRESSED)) return first;
   // (a ring offered a closure that four bends close only pressed to the narrowest they may: each lattice ring offered - no other,
   // so the atoms that point out stay those four bends chose - closed by five bends instead where five keep every angle within 108
   // to 135; and one still pressed left out where another offered, not pressed, points the ring's groups out as well - what its
   // atoms cost pointing the way they do no more - so that easing a bend never turns a group or a C=O's O into the ring)
-  const picked = first.map((o) => four.findIndex((c) => c?.convex === o.convex));
-  const five = picked.map((k) => {
-    const eased = byFive(tries[k], four[k]!);
-    // (where the C=O are to point out, a fifth bend only where it costs less)
-    return eased && (!terms.carbonylsOut || eased.cost < four[k]!.cost) ? eased : four[k]!;
-  });
+  const picked = first.map((o) => tries.findIndex((t) => t.convex === o.convex));
+  const five = picked.map((k) => byFive(tries[k], four[k]!) ?? four[k]!);
   const pointed = (c: Closure) => c.convex.reduce((s, x, i) => s + costs.atom(i, x), 0);
   const eased = five.filter((c) => c.narrowest >= PRESSED || !five.some((d) => d.narrowest >= PRESSED && pointed(d) <= pointed(c) + 1e-9));
   return offered(eased);
