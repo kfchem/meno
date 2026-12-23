@@ -38,8 +38,8 @@ try {
     Invoke-MenoClipboardCopy -Read $read -By { } -TimeoutMs 200
     Check "a copy that writes nothing claims nothing" ((Stops { Invoke-MenoClipboardPaste -Read $read -Send $send -AfterMs 0 }) -like "*another program*") $true
     Check "and one asked for its text stops" ((Stops { Invoke-MenoClipboardCopy -Read $read -By { } -Text -TimeoutMs 200 }) -like "nothing was copied*") $true
-    Check "a copy written in two goes: the last is claimed" (Wait-MenoClipboardChange -Before 0 -QuietMs 80 -Read {
-            $script:reads++; if ($script:reads -lt 2) { 0 } elseif ($script:reads -lt 3) { 1 } else { 2 } }.GetNewClosure()) 2
+    $script:reads = 0
+    Check "a copy written in three goes: the last is claimed" (Wait-MenoClipboardChange -Before 0 -QuietMs 80 -Read { $script:reads++; [Math]::Min(3, $script:reads - 1) }) 3
     Check "no change in time: -1" (Wait-MenoClipboardChange -Before 3 -Read { 3 } -TimeoutMs 150) -1
 
     Write-Host "the clipboard's lock"
