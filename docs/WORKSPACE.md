@@ -2555,10 +2555,48 @@ reading in Meno is.
   draws the same 103 atoms with its water named HOH, SOL, WAT or TIP3.
 - **Pointing.** A ribbon lights its outline as a molecule's does; pointed
   at, a residue says its name, number and chain. A click on a ribbon
-  chooses the residue's backbone atom, which can be measured.
+  chooses the residue's backbone atom, which can be measured; a ball or a
+  stick before the ribbon is taken itself, and one behind it is not
+  (*Under the pointer in 3D* below).
 - **Pictures.** An exported picture draws the ribbons as the canvas does
   (the bitmap); where there is no WebGL, as sticks along each ribbon.
   NMR models and trajectories: the ribbon follows each frame.
+
+## Under the pointer in 3D
+
+What a chemist sees in front under the pointer is what the pointer takes:
+the light that follows it, a press, a press and hold and a right-click all
+ask one function (`components/frontPart.ts`), so that none of them takes a
+thing another does not.
+
+- **What is drawn, and nothing else.** A line through the pointer, along
+  the camera's view, takes the first ball, stick or ribbon band it meets,
+  each at the size and in the place it is drawn: the frame shown, turned,
+  magnified, curved sticks along their curve. An atom that is not drawn - a
+  chain's, under its ribbon; a water beside ribbons; a hydrogen left out -
+  takes nothing.
+- **What it is of.** A ball is its atom. A stick is its bond, except where
+  a look draws sticks alone: there the joint its sticks make, as far along
+  each as the atom's ball is wide, is the atom. A stick from a metal to a
+  ring's centre is the molecule's, no bond of it. A ribbon is its residue,
+  and a press on it takes the residue's backbone atom - the alpha carbon,
+  a nucleotide's phosphorus - as before.
+- **Easy reach.** A ball and a stick have none past their own edge. A
+  ribbon has 1.3 Å about each residue's backbone atom (`RIBBON_REACH`, an
+  arrowhead's half width), and a molecule 16 px round its outline
+  (`BODY_PX`), by which it is lit, turned and selected whole. Each counts
+  only where nothing drawn is under the pointer, of any molecule: a
+  ligand's ball beside a coil is the ball, however near the coil.
+- **Several molecules.** The nearest to the eye of what the line meets, not
+  the last placed; at one height, the last placed, which is drawn over the
+  other. Of a stack, only the one shown.
+- **Cost.** It is worked out from the shapes, not read from a picture, so
+  it is the same without WebGL. The balls and sticks are kept for as long
+  as a molecule stands in one look and frame; of a ribbon, only the
+  stretches whose round the line passes are met triangle by triangle. In
+  an entry of 5 500 atoms with 110 000 triangles of ribbon, one question
+  takes 0.16 ms, and the first in a look or frame 9 ms (measured,
+  2026-12-22).
 
 ## Stacks
 

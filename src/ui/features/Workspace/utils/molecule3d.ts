@@ -19,12 +19,14 @@ import type { ParsedBond } from "../../../../lib/chem/molecule";
 import { bondedPairs, bondRadii } from "../../../../utils/structureParsers";
 import { least } from "../../../../lib/chem/lists";
 
-/** How far a ribbon reaches about its chain's backbone, at the most - a strand's arrowhead's half width - in ångströms. */
+/**
+ * How far a ribbon reaches about its chain's backbone, at the most - a strand's arrowhead's half width - in ångströms; and
+ * how near a residue's backbone atom the pointer takes it by, where nothing is drawn under the pointer (components/frontPart).
+ */
 export const RIBBON_REACH = 1.3;
 
 /** World units to the ångström: a bond of 1.5 Å as long as a drawn bond. */
 export const WORLD_PER_ANGSTROM = NOMINAL_BOND_LENGTH / 1.5;
-
 
 /**
  * The widest way out from a point between the ways to its neighbours, given
@@ -370,8 +372,9 @@ export type Solid = {
   /**
    * How far each atom reaches as each look draws it - its ball; or, a
    * chain's backbone atom where the chain is a ribbon, the ribbon's half
-   * width about it: what the molecule is found by under the pointer, and
-   * what room it takes.
+   * width about it: what room the molecule takes, and how near its outline
+   * the pointer is (`onMolecule`). What of it is under the pointer is what
+   * is drawn there: components/frontPart.
    */
   extent: Record<Look, Float32Array>;
   /** How far it reaches from its centre in any frame, all each look draws. */
@@ -671,19 +674,6 @@ export function reachOverFrames(m: Molecule3D, style: Style3D, turn?: Turn3D): {
     r.y1 = Math.max(r.y1, b.maxY);
   }
   return r;
-}
-
-/** The atom seen at a point of the page, the nearest of those there; null where there is none. */
-export function atomAt(pose: Pose, eye: Eye | undefined, x: number, y: number): number | null {
-  let best: number | null = null;
-  let z = -Infinity;
-  seenOnPage(pose, eye).forEach((a, i) => {
-    if (Math.hypot(x - a.x, y - a.y) <= a.r && a.z > z) {
-      best = i;
-      z = a.z;
-    }
-  });
-  return best;
 }
 
 /**
@@ -987,27 +977,6 @@ export function onMolecule(
   }
   if (d > 0 && ringsOf(m).some((ring) => inPolygon(x, y, ring.map((i) => seen[i])))) d = 0;
   return d <= reach;
-}
-
-/**
- * The bond seen at a point of the page - within its stick, the nearest of
- * those there - or null; in balls and sticks, where a molecule has sticks.
- */
-export function bondAt(m: Molecule3D, pose: Pose, eye: Eye | undefined, x: number, y: number, bondRadius: number): number | null {
-  const seen = seenOnPage(pose, eye);
-  let best: number | null = null;
-  let z = -Infinity;
-  m.bonds.forEach((b, i) => {
-    const a1 = seen[b.a1], a2 = seen[b.a2];
-    if (!(pose.radii[b.a1] > 0 && pose.radii[b.a2] > 0)) return;
-    const r = bondRadius * WORLD_PER_ANGSTROM * ((a1.k + a2.k) / 2);
-    const mid = (a1.z + a2.z) / 2;
-    if (toSegment(x, y, a1, a2) <= r && mid > z) {
-      best = i;
-      z = mid;
-    }
-  });
-  return best;
 }
 
 /** The atom whose centre is seen nearest a point of the page. */

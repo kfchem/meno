@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Biopolymer, ChainRun } from "../../../../lib/chem/biopolymer";
 import * as THREE from "three";
-import { residueOnRay, RIBBON_SIZE, ribbonMesh, ribbonPoints, ribbonSpheres, STRUCTURE_COLOURS } from "./ribbon";
+import { residueOnRay, RIBBON_SIZE, ribbonBand, ribbonMesh, ribbonPoints, STRUCTURE_COLOURS } from "./ribbon";
 
 /** Six residues along x, 3.8 Å apart, their guides (carbonyl oxygens) to +y: a helix, then a strand of three, then one more. */
 const places: number[] = [];
@@ -76,30 +76,48 @@ describe("a chain's ribbon", () => {
 
 describe("a ribbon under the pointer", () => {
   const mesh = ribbonMesh(places, [run], bp, "structure", 1, 1);
-  const spheres = ribbonSpheres(mesh);
+  const band = ribbonBand(places, [run], bp, 1);
+  const ray = (x: number, y: number, z: number, dx: number, dy: number, dz: number) => new THREE.Ray(new THREE.Vector3(x, y, z), new THREE.Vector3(dx, dy, dz).normalize());
 
-  it("is found a residue at a time, by a sphere round each residue's own corners", () => {
-    expect([...spheres.residues]).toEqual([0, 1, 2, 3, 4, 5]);
-    for (let k = 0; k < spheres.residues.length; k++) {
-      expect(spheres.radii[k]).toBeGreaterThan(0);
-      // (and none of its corners outside it)
-      mesh.residues.forEach((r, v) => {
-        if (r !== spheres.residues[k]) return;
-        const d = Math.hypot(mesh.positions[3 * v] - spheres.centres[3 * k], mesh.positions[3 * v + 1] - spheres.centres[3 * k + 1], mesh.positions[3 * v + 2] - spheres.centres[3 * k + 2]);
-        expect(d).toBeLessThanOrEqual(spheres.radii[k] + 1e-5);
-      });
-    }
+  it("is the band itself, not the room round it: 1.6 Å across a helix, met at its near face - and nothing past its edge", () => {
+    // (between the first two residues, both a helix's: the band flat, 0.8 Å to each side in y, its near face 0.15 Å up)
+    const on = residueOnRay(band, ray(1.5, 0.7, 50, 0, 0, -1))!;
+    expect(on.residue).toBe(0);
+    expect(50 - on.distance).toBeGreaterThan(0);
+    expect(50 - on.distance).toBeLessThan(0.15 + 1e-6);
+    expect(residueOnRay(band, ray(1.5, 0.9, 50, 0, 0, -1))).toBeNull();
+    // (from its side, its edge)
+    expect(50 - residueOnRay(band, ray(1.5, 50, 0, 0, -1, 0))!.distance).toBeCloseTo(0.8, 6);
   });
 
-  it("says the residue a ray meets first - from above the third residue, that one; from the end of the chain along it, the nearest; beside it, none", () => {
-    const at = (x: number, y: number, z: number, dx: number, dy: number, dz: number) => new THREE.Ray(new THREE.Vector3(x, y, z), new THREE.Vector3(dx, dy, dz).normalize());
-    // (the third residue's sphere is about its own corners: a ray down onto where they gather)
-    const k = 2;
-    const c = new THREE.Vector3().fromArray(spheres.centres, 3 * k);
-    expect(residueOnRay(spheres, at(c.x, c.y, 50, 0, 0, -1))?.residue).toBe(2);
-    expect(residueOnRay(spheres, at(-50, 0, 0, 1, 0, 0))?.residue).toBe(0);
-    expect(residueOnRay(spheres, at(50, 0, 0, -1, 0, 0))?.residue).toBe(5);
-    expect(residueOnRay(spheres, at(9.5, 0, 50, 0, 0, 1))).toBeNull();
-    expect(residueOnRay(spheres, at(9.5, 40, 50, 0, 0, -1))).toBeNull();
+  it("says the residue a ray meets first: down onto each, that one; along the chain, the end it comes from; away from it or beside it, none", () => {
+    for (let k = 0; k < 6; k++) expect(residueOnRay(band, ray(3.8 * k + (k < 5 ? 0.3 : -0.3), 0, 50, 0, 0, -1))?.residue).toBe(k);
+    expect(residueOnRay(band, ray(-50, 0, 0, 1, 0, 0))).toMatchObject({ residue: 0 });
+    expect(residueOnRay(band, ray(50, 0, 0, -1, 0, 0))).toMatchObject({ residue: 5 });
+    expect(residueOnRay(band, ray(9.5, 0, 50, 0, 0, 1))).toBeNull();
+    expect(residueOnRay(band, ray(9.5, 40, 50, 0, 0, -1))).toBeNull();
+  });
+
+  it("is met where three.js meets the mesh that is drawn, triangle by triangle: 2 000 rays from all round", () => {
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute("position", new THREE.BufferAttribute(mesh.positions, 3));
+    geometry.setIndex(new THREE.BufferAttribute(mesh.indices, 1));
+    const drawn = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial());
+    let state = 7;
+    const rnd = () => (state = (state * 16807) % 2147483647) / 2147483647;
+    let met = 0;
+    for (let i = 0; i < 2000; i++) {
+      const to = new THREE.Vector3(19 * rnd(), 2.4 * rnd() - 1.2, 0.8 * rnd() - 0.4);
+      const from = new THREE.Vector3(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5).normalize().multiplyScalar(60).add(to);
+      const rc = new THREE.Raycaster(from, to.clone().sub(from).normalize());
+      const [theirs] = rc.intersectObject(drawn);
+      const ours = residueOnRay(band, rc.ray);
+      expect(!!ours).toBe(!!theirs);
+      if (!theirs) continue;
+      met++;
+      expect(ours!.distance).toBeCloseTo(theirs.distance, 4);
+      expect(ours!.residue).toBe(mesh.residues[theirs.face!.a]);
+    }
+    expect(met).toBeGreaterThan(500);
   });
 });

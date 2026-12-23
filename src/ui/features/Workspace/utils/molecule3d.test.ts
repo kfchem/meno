@@ -1,14 +1,13 @@
 import { describe, expect, it } from "vitest";
 import * as THREE from "three";
-import { STYLE_3D } from "../../../../lib/chem/style3d";
-import type { Molecule3D } from "../store/types";
+import { STYLE_3D, type Style3D } from "../../../../lib/chem/style3d";
+import { frontPart } from "../components/frontPart";
+import type { Molecule3D, Turn3D } from "../store/types";
 import {
   BODY_PX,
   asSeen,
   bondsAt,
   frameBondsOf,
-  atomAt,
-  bondAt,
   bondLines,
   chosenPath,
   frameOf,
@@ -56,6 +55,10 @@ import { bondsByDistance } from "../../../../utils/structureParsers";
 import { least } from "../../../../lib/chem/lists";
 
 /** Two carbons 1.5 Å apart along x, standing at `at`. */
+/** What is in front of a molecule at a point of the page: seen from straight above, or from an eye in perspective. */
+const inFront = (m: Molecule3D, style: Style3D, x: number, y: number, turn?: Turn3D, eye?: THREE.Vector3) =>
+  frontPart(m, style, { turn }, eye ? new THREE.Raycaster(eye, new THREE.Vector3(x, y, 0).sub(eye).normalize()) : new THREE.Raycaster(new THREE.Vector3(x, y, 1000), new THREE.Vector3(0, 0, -1)));
+
 const ethane = (at = { x: 0, y: 0 }): Molecule3D => ({
   id: 1,
   atoms: [
@@ -164,7 +167,7 @@ describe("a molecule in 3D as it is drawn", () => {
     const turn: [number, number, number, number] = [quarter.x, quarter.y, quarter.z, quarter.w];
     const end = seenOnPage(poseOf(m, s, "primary", turn));
     expect(end[0].x).toBeCloseTo(end[1].x, 6);
-    expect(atomAt(poseOf(m, s, "primary", turn), undefined, 0, 0)).toBe(end[0].z > end[1].z ? 0 : 1);
+    expect(inFront(m, STYLE_3D, 0, 0, turn)?.atom).toBe(end[0].z > end[1].z ? 0 : 1);
     // and off to the side, as large and as far out as it is
     const aside = seenBounds(poseOf(ethane({ x: 20, y: 0 }), s, "primary"));
     expect((aside.minX + aside.maxX) / 2).toBeCloseTo(20, 6);
@@ -183,7 +186,7 @@ describe("a molecule in 3D as it is drawn", () => {
     expect(end[0].x).toBeCloseTo(0, 6);
     expect(end[1].x).toBeCloseTo(0, 6);
     // and the nearer of the two is the one seen there
-    expect(atomAt(poseOf(m, s, "primary", [quarter.x, quarter.y, quarter.z, quarter.w]), new THREE.Vector3(0, 0, 60), 0, 0)).toBe(end[0].z > end[1].z ? 0 : 1);
+    expect(inFront(m, STYLE_3D, 0, 0, [quarter.x, quarter.y, quarter.z, quarter.w], new THREE.Vector3(0, 0, 60))?.atom).toBe(end[0].z > end[1].z ? 0 : 1);
   });
 
   it("reaches further out on the page seen from off to its side, as perspective has it", () => {
@@ -300,9 +303,9 @@ describe("what a point is to a molecule in 3D", () => {
     const pose = poseOf(m, solidOf(m, STYLE_3D), "primary");
     const seen = seenOnPage(pose, camera);
     const mid = { x: (seen[0].x + seen[1].x) / 2, y: (seen[0].y + seen[1].y) / 2 };
-    expect(bondAt(m, pose, camera, mid.x, mid.y, STYLE_3D.primary.bondRadius)).toBe(0);
-    expect(atomAt(pose, camera, mid.x, mid.y)).toBeNull();
-    expect(bondAt(m, pose, camera, 0, 0, STYLE_3D.primary.bondRadius)).toBeNull();
+    expect(inFront(m, STYLE_3D, mid.x, mid.y, undefined, camera)).toMatchObject({ atom: null, bond: 0 });
+    expect(inFront(m, STYLE_3D, seen[0].x, seen[0].y, undefined, camera)).toMatchObject({ atom: 0, bond: null });
+    expect(inFront(m, STYLE_3D, 0, 0, undefined, camera)).toBeNull();
   });
 });
 
@@ -473,7 +476,8 @@ describe("a molecule in 3D drawn without the hydrogens on its carbons", () => {
     expect(some.maxX).toBeCloseTo(all.maxX, 6);
     // and the pointer finds nothing where one of them would be
     const h = seenOnPage(poseOf(m, solidOf(m, hiding), "primary"))[2];
-    expect(atomAt(poseOf(m, solidOf(m, hiding), "primary"), undefined, h.x + 0.01, h.y)).not.toBe(2);
+    expect(inFront(m, STYLE_3D, h.x + 0.01, h.y)?.atom).toBe(2);
+    expect(inFront(m, hiding, h.x + 0.01, h.y)?.atom ?? null).not.toBe(2);
   });
 });
 
@@ -499,8 +503,7 @@ describe("a biopolymer's molecule in 3D, its chains as ribbons", () => {
     expect([...s.radii.primary]).toEqual([0, 0, 0]);
     expect(s.extent.primary[0]).toBeCloseTo(RIBBON_REACH * WORLD_PER_ANGSTROM, 6);
     expect(s.hidesH.primary).toBe(false);
-    const pose = poseOf(m, s, "primary");
-    expect(atomAt(pose, undefined, 0, 0)).toBe(1);
+    expect(inFront(m, STYLE_3D, 0, 0)).toMatchObject({ atom: 1, residue: 1 });
   });
 
   it("counts every atom its ribbons stand for toward a very large drawing - a protein of 22 000 atoms in ribbons is one", () => {
