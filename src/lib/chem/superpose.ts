@@ -14,7 +14,7 @@
  */
 import { alignedChains, type AlignedChains, type ChainKind, type ChainStructure } from "./align";
 import { chainRuns, isWater } from "./biopolymer";
-import { boundAlike, type PairedStructure } from "./pairing";
+import { boundAlike, comesFirst, type PairedStructure } from "./pairing";
 import { apart, carried, fitted, fixesTurn, rmsdOver, type Fit, type Point, type RigidMove } from "./rigidFit";
 
 /** How far apart a chain's paired atoms lie, at most, to be kept in its fit, in ångströms. */
@@ -110,9 +110,11 @@ function superposedMolecules(moves: Superposed, stays: Superposed, on?: readonly
   // (mirror images: asked of the whole of one constitution that a turn leaves apart, the reflected one's atoms paired anew. With centres the other way round the two are enantiomers, and refused; without, conformers of one compound as a rule, which are laid as near as they go)
   let mirror = false;
   if (!on && paired.basis === "same" && laid.rmsd > MIRRORED) {
-    const reflected = { ...moves, atoms: moves.atoms.map((a) => ({ ...a, x: -a.x })) };
-    const again = boundAlike(reflected, stays, by);
-    const other = again && superposedPairs(reflected, stays, again.pairs);
+    const reflected = (s: Superposed) => ({ ...s, atoms: s.atoms.map((a) => ({ ...a, x: -a.x })) });
+    // (the same of the two, whichever moves)
+    const [one, two] = comesFirst(moves, stays) ? [reflected(moves), stays] : [moves, reflected(stays)];
+    const again = boundAlike(one, two, by);
+    const other = again && superposedPairs(one, two, again.pairs);
     mirror = !!other && !("none" in other) && other.rmsd <= MIRRORED;
   }
   if (mirror && paired.opposite.length) return { none: "mirror images" };

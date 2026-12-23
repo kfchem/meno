@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { boundAlike } from "./pairing";
 import { centred, rmsdCentred } from "./rigidFit";
-import { butylated, crowded, molecule, moved, renumbered, ring, shuffled, threeOn, turn, type V } from "./superpose.fixtures";
+import { butylated, crowded, molecule, moved, numbers, onDiamond, renumbered, ring, shuffled, threeOn, turn, type V } from "./superpose.fixtures";
 import { superposed, superposedPairs, type Superposed, type Superposition } from "./superpose";
 
 const laid = (a: Superposed, b: Superposed, on?: number[]) => {
@@ -386,5 +386,126 @@ describe("the part two molecules share", () => {
 
   it("methane on water: nothing", () => {
     expect(superposed(molecule([["C", [0, 0, 0]]], []), molecule([["O", [0, 0, 0]]], []))).toEqual({ none: "nothing in common" });
+  });
+});
+
+describe("the part two molecules share, whichever of them moves", () => {
+  /** A carbon with a carbamoyl group along z, and round the axis at 0, 120 and 240 degrees what is given: nothing, or atoms one on the other. */
+  const amide = (...groups: string[][]): Superposed => {
+    const atoms: [string, V][] = [["C", [0, 0, 0]], ["C", [0, 0, 1.51]], ["O", [1.05, 0, 2.15]], ["N", [-1.15, 0, 2.2]]];
+    const bonds: [number, number, number][] = [[0, 1, 1], [1, 2, 2], [1, 3, 1]];
+    const at = threeOn([0, 0, 0], [0, 0, 1], 0);
+    groups.forEach((els, k) => els.forEach((el, n) => bonds.push([n ? atoms.length - 1 : 0, atoms.push([el, at[k].map((v) => v * (n + 1) + (n ? 0.3 * n : 0)) as V]) - 1, 1])));
+    return molecule(atoms, bonds);
+  };
+
+  it("lays a methyl on the CH2 beside another methyl, where that is nearer: lactamide and 2-hydroxy-2-methylbutanamide", () => {
+    const [lactamide, longer] = [amide(["O"], ["C"], []), amide(["O"], ["C", "C"], ["C"])];
+    for (const [a, b] of [[lactamide, longer], [longer, lactamide]]) {
+      const by = laid(moved(a), b);
+      expect(by.pairs).toEqual([0, 1, 2, 3, 4, 5].map((i) => [i, i]));
+      expect(by.rmsd).toBeLessThan(1e-9);
+      expect(by.opposite).toBeUndefined();
+      expect(by.searched).toBe(true);
+    }
+  });
+
+  it("of parts as large, takes one that is not in a line", () => {
+    const chain = (places: V[]) => molecule(places.map((p) => ["C", p]), places.slice(1).map((_, k): [number, number, number] => [k, k + 1, 1]));
+    const [three, five] = [chain([[0, 0, 0], [1.5, 0, 0], [2, 1.4, 0]]), chain([[-3, 0, 0], [-1.5, 0, 0], [0, 0, 0], [1.5, 0, 0], [2, 1.4, 0]])];
+    for (const [a, b, bent] of [[three, five, 1], [five, three, 0]] as const) {
+      const by = laid(a, b);
+      expect(by.rmsd).toBeLessThan(1e-9);
+      expect(by.pairs.map((x) => x[bent]).sort()).toEqual([2, 3, 4]);
+    }
+  });
+
+  /** Every way the largest connected parts in common of two compounds on a diamond's lattice go onto each other, gone through here one after another: an element on its like, a ring's atom on a ring's, bonds on bonds and none on none. */
+  const everyWay = (a: Superposed, b: Superposed): [number, number][][] => {
+    const near = (s: Superposed) => {
+      const out = s.atoms.map(() => new Set<number>());
+      for (const { a1, a2 } of s.bonds) {
+        out[a1].add(a2);
+        out[a2].add(a1);
+      }
+      return out;
+    };
+    // (in a ring: a bond whose ends are still joined without it)
+    const rings = (s: Superposed) => {
+      const inRing = s.atoms.map(() => false);
+      const bonds = new Set<string>();
+      for (const cut of s.bonds) {
+        const g = near({ ...s, bonds: s.bonds.filter((x) => x !== cut) });
+        const seen = new Set([cut.a1]);
+        for (const x of seen) for (const y of g[x]) seen.add(y);
+        if (seen.has(cut.a2)) [inRing[cut.a1], inRing[cut.a2]] = [!!bonds.add(`${cut.a1} ${cut.a2}`), !!bonds.add(`${cut.a2} ${cut.a1}`)];
+      }
+      return { inRing, bonds };
+    };
+    const [na, nb, ra, rb] = [near(a), near(b), rings(a), rings(b)];
+    const could = a.atoms.flatMap((x, i) => b.atoms.flatMap((y, j): [number, number][] => (x.el === y.el && ra.inRing[i] === rb.inRing[j] ? [[i, j]] : [])));
+    const bound = ([i, j]: [number, number], [k, l]: [number, number]) => (na[i].has(k) && nb[j].has(l) && ra.bonds.has(`${i} ${k}`) === rb.bonds.has(`${j} ${l}`) ? 2 : na[i].has(k) || nb[j].has(l) || i === k || j === l ? 0 : 1);
+    let level = new Map(could.map((v) => [v.join(), [v]]));
+    for (;;) {
+      const next = new Map<string, [number, number][]>();
+      for (const set of level.values())
+        for (const v of could) {
+          const how = set.map((u) => bound(u, v));
+          if (how.includes(0) || !how.includes(2)) continue;
+          const grown = [...set, v].sort((x, y) => x[0] - y[0]);
+          next.set(grown.join(" "), grown);
+        }
+      if (!next.size) return [...level.values()];
+      level = next;
+    }
+  };
+
+  /** The carbons of `b` whose groups in a pairing go the other way round in `a`: the sign of the volume three of them span, the angles all tetrahedral. */
+  const turned = (a: Superposed, b: Superposed, pairs: [number, number][]) => {
+    const near = (s: Superposed, k: number) => s.bonds.flatMap(({ a1, a2 }) => (a1 === k ? [a2] : a2 === k ? [a1] : []));
+    const way = (s: Superposed, c: number, [p, q, r]: number[]) => {
+      const v = [p, q, r].map((k) => [s.atoms[k].x - s.atoms[c].x, s.atoms[k].y - s.atoms[c].y, s.atoms[k].z - s.atoms[c].z]);
+      return Math.sign(v[0][0] * (v[1][1] * v[2][2] - v[1][2] * v[2][1]) - v[0][1] * (v[1][0] * v[2][2] - v[1][2] * v[2][0]) + v[0][2] * (v[1][0] * v[2][1] - v[1][1] * v[2][0]));
+    };
+    const to = new Map(pairs);
+    return pairs.flatMap(([i, j]) => {
+      const three = near(a, i).filter((k) => to.has(k)).slice(0, 3);
+      return a.atoms[i].el === "C" && three.length === 3 && way(a, i, three) !== way(b, j, three.map((k) => to.get(k)!)) ? [j] : [];
+    });
+  };
+
+  it("is the same and lies the same way, and is the best there is: random pairs, each looked through here in every way", () => {
+    const less = (s: Superposed): Superposed => ({ atoms: s.atoms.slice(0, -1), bonds: s.bonds.filter((x) => Math.max(x.a1, x.a2) < s.atoms.length - 1) });
+    let shared = 0;
+    let named = 0;
+    for (let seed = 1; seed <= 400; seed++) {
+      const next = numbers(seed);
+      const a = onDiamond(next, 4 + (seed % 4));
+      // (another; or, one time in four, its own mirror image less an atom)
+      const b = seed % 4 === 3 ? less(moved(a, ([x, y, z]) => [-x, y, z])) : onDiamond(next, 4 + ((seed >> 2) % 5));
+      const [one, other] = [superposed(moved(a), b), superposed(b, moved(a))];
+      if ("none" in one || "none" in other) {
+        expect(one).toEqual(other);
+        continue;
+      }
+      expect(other.pairs.map(([j, i]) => [i, j]).sort((x, y) => x[1] - y[1])).toEqual(one.pairs);
+      expect(other.rmsd).toBeCloseTo(one.rmsd, 9);
+      const to = new Map(other.pairs);
+      expect((one.opposite ?? []).map((j) => to.get(j)).sort()).toEqual([...(other.opposite ?? [])].sort());
+      expect(one.searched && other.searched).toBe(true);
+      const ways = everyWay(a, b).map((pairs) => ({ pairs, turned: turned(a, b, pairs) }));
+      expect(one.pairs).toHaveLength(ways[0].pairs.length);
+      const fewest = Math.min(...ways.map((w) => w.turned.length));
+      expect(one.opposite ?? []).toHaveLength(fewest);
+      expect(turned(a, b, one.pairs).sort()).toEqual([...(one.opposite ?? [])].sort());
+      const least = Math.min(...ways.filter((w) => w.turned.length === fewest).map((w) => (superposedPairs(a, b, w.pairs) as Superposition).rmsd));
+      // (within 0.1 of the least, what is outside the part says which)
+      expect(one.rmsd).toBeLessThan(least + 0.1 + 1e-9);
+      if (one.basis === "same") expect(one.rmsd).toBeCloseTo(least, 6);
+      shared++;
+      named += fewest;
+    }
+    expect(shared).toBeGreaterThan(150);
+    expect(named).toBeGreaterThan(5);
   });
 });

@@ -96,6 +96,36 @@ export const crowded = (deg: readonly number[]): Superposed => {
   return molecule(atoms, bonds);
 };
 
+/** Numbers from 0 to 1 that follow from `seed`, no simple order in them. */
+export const numbers = (seed: number) => {
+  let r = seed * 7919 + 1;
+  return () => (r = (r * 48271) % 2147483647) / 2147483647;
+};
+
+/** A compound of up to `most` atoms of C, N, O and F, single bonds alone, made as `next` says on the places of a diamond's lattice: every angle a tetrahedral one, a ring now and then, and either hand of every centre. */
+export const onDiamond = (next: () => number, most: number): Superposed => {
+  const out: V[] = [[1, 1, 1], [1, -1, -1], [-1, 1, -1], [-1, -1, 1]];
+  const room: Record<string, number> = { C: 4, N: 2, O: 2, F: 1 };
+  const atoms: { el: string; at: V; even: boolean }[] = [{ el: "C", at: [0, 0, 0], even: true }];
+  const bonds: [number, number, number][] = [];
+  const held = (k: number) => bonds.filter(([a, b]) => a === k || b === k).length;
+  for (let tries = 0; tries < 4 * most && atoms.length < most; tries++) {
+    const on = Math.floor(next() * atoms.length);
+    const by = out[Math.floor(next() * 4)];
+    const at = atoms[on].at.map((v, i) => v + (atoms[on].even ? by[i] : -by[i])) as V;
+    if (held(on) >= room[atoms[on].el]) continue;
+    const there = atoms.findIndex((a) => a.at.join() === at.join());
+    if (there >= 0) {
+      if (held(there) < room[atoms[there].el] && !bonds.some(([a, b]) => (a === on && b === there) || (a === there && b === on))) bonds.push([on, there, 1]);
+      continue;
+    }
+    const pick = next();
+    atoms.push({ el: pick < 0.7 ? "C" : pick < 0.8 ? "N" : pick < 0.9 ? "O" : "F", at, even: !atoms[on].even });
+    bonds.push([on, atoms.length - 1, 1]);
+  }
+  return molecule(atoms.map((a) => [a.el, a.at.map((v) => (v * 1.53) / Math.sqrt(3)) as V]), bonds);
+};
+
 /** The place of an ideal helix's residue `k`: 1.5 A up and 100 degrees round for each, 2.3 A from its axis. */
 export const onHelix = (k: number): V => [2.3 * Math.cos(100 * k * rad), 2.3 * Math.sin(100 * k * rad), 1.5 * k];
 

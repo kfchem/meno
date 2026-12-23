@@ -51,8 +51,9 @@ export type Paired = { pairs: [number, number][]; basis: "same" | "shared"; oppo
 
 /** The most ways of pairing two molecules of one constitution that are all tried: the number a molecule's own ways onto itself are held to elsewhere. */
 const MOST_WAYS = 1000;
-/** The most parts of one size, of different atoms, that are kept to choose from. */
+/** The most parts of one size, of different atoms, that a search keeps to choose from; and the most there are once each is given the other ends it could have. */
 const MOST_PARTS = 100;
+const MOST_WITH_ENDS = 400;
 /** How many bonds out two atoms' surroundings are compared, for the likeliest partner to be tried first. */
 const ALIKE_ROUNDS = 6;
 /** The most steps - an atom tried as another's partner - a search takes before what it has found by then is taken. */
@@ -312,15 +313,16 @@ function graphOf(s: PairedStructure, atoms: readonly number[], hydrogens: boolea
   return { of, el, mark: of.map((i) => mark[i]), inRing, near, drawn, at: of.map((i): V3 => [s.atoms[i].x, s.atoms[i].y, s.atoms[i].z]), holds };
 }
 
-/** Which way round three neighbours of an atom go, seen from it: 0 where it is too flat to say. */
-function wayRound(g: Graph, centre: number, three: readonly number[]): 1 | -1 | 0 {
+/** Which way round an atom's neighbours go, seen from it - three of them, or four, taken three at a time -: 0 where it is too flat to say. */
+function wayRound(g: Graph, centre: number, around: readonly number[]): 1 | -1 | 0 {
   const c = g.at[centre];
-  const units = three.map((k): V3 => {
+  const units = around.map((k): V3 => {
     const v: V3 = [g.at[k][0] - c[0], g.at[k][1] - c[1], g.at[k][2] - c[2]];
     const l = Math.hypot(...v) || 1;
     return [v[0] / l, v[1] / l, v[2] / l];
   });
-  const v = signedVolume(units[0], units[1], units[2]);
+  const [a, b, d, e] = units;
+  const v = e ? (signedVolume(a, b, d) - signedVolume(a, b, e) + signedVolume(a, d, e) - signedVolume(b, d, e)) / 4 : signedVolume(a, b, d);
   return Math.abs(v) < ONE_WAY_ROUND ? 0 : v > 0 ? 1 : -1;
 }
 
@@ -329,10 +331,10 @@ function oppositeIn(p: Graph, t: Graph, map: ArrayLike<number>): number[] {
   const out: number[] = [];
   for (let c = 0; c < p.of.length; c++) {
     if (map[c] < 0 || !p.holds[c] || !t.holds[map[c]]) continue;
-    const three = [...p.near[c].keys()].filter((k) => map[k] >= 0).slice(0, 3);
-    if (three.length < 3) continue;
-    const w = wayRound(p, c, three);
-    if (w && w * wayRound(t, map[c], three.map((k) => map[k])) < 0) out.push(c);
+    const around = [...p.near[c].keys()].filter((k) => map[k] >= 0);
+    if (around.length < 3) continue;
+    const w = wayRound(p, c, around);
+    if (w && w * wayRound(t, map[c], around.map((k) => map[k])) < 0) out.push(c);
   }
   return out;
 }
@@ -432,13 +434,13 @@ function waysOnto(p: Graph, t: Graph, kinds: Kinds, asked: Asked): { ways: Int32
   }
   // (at each atom's turn: its bonds to those before it, and the centres whose groups are all paired then)
   const before = order.map((k, i) => [...p.near[k]].filter(([j]) => turn[j] < i));
-  const whole: { centre: number; three: number[]; way: 1 | -1 }[][] = order.map(() => []);
+  const whole: { centre: number; around: number[]; way: 1 | -1 }[][] = order.map(() => []);
   for (let c = 0; c < n; c++) {
     if (!p.holds[c]) continue;
-    const three = [...p.near[c].keys()].slice(0, 3);
-    if (three.length < 3) continue;
-    const way = wayRound(p, c, three);
-    if (way) whole[Math.max(turn[c], ...three.map((k) => turn[k]))].push({ centre: c, three, way });
+    const around = [...p.near[c].keys()];
+    if (around.length < 3) continue;
+    const way = wayRound(p, c, around);
+    if (way) whole[Math.max(turn[c], ...around.map((k) => turn[k]))].push({ centre: c, around, way });
   }
   const last = asked.telling ? Math.max(-1, ...[...asked.telling].map((k) => turn[k])) : n - 1;
   const byKind = new Map<number, number[]>();
@@ -487,7 +489,7 @@ function waysOnto(p: Graph, t: Graph, kinds: Kinds, asked: Asked): { ways: Int32
     map[k] = j;
     taken[j] = 1;
     let other = flipped[i];
-    for (const w of whole[i]) if (t.holds[map[w.centre]] && w.way * wayRound(t, map[w.centre], w.three.map((q) => map[q])) < 0) other++;
+    for (const w of whole[i]) if (t.holds[map[w.centre]] && w.way * wayRound(t, map[w.centre], w.around.map((q) => map[q])) < 0) other++;
     if (other > asked.opposite) continue;
     flipped[i + 1] = other;
     if (i + 1 < n) {
@@ -639,8 +641,8 @@ function within(g: Graph, keep: readonly number[]): Graph {
 /**
  * The largest connected parts two graphs have alike found within `steps` steps, each as one way it lies: from each pair of atoms alike, one
  * atom at a time along the bonds, every bond between atoms of the part in one a bond of the same kind in the other and no more; a branch is
- * given up as soon as it cannot outgrow the largest found, of `least` atoms at the least. Ends alike on one atom - a tert-butyl's methyls,
- * a CF3's F - are as good as one another here, and one of them is taken for all; which lies where is asked after (`wayTaken`).
+ * given up as soon as it cannot outgrow the largest found, of `least` atoms at the least. An end is put on an end where there is one, and on
+ * one of them for all: no part with it elsewhere is larger. The parts as large that have it elsewhere are found after (`withOtherEnds`).
  */
 function largestShared(p: Graph, t: Graph, least: number, steps: number): { size: number; ways: Int32Array[]; complete: boolean; steps: number } {
   const [n, m] = [p.of.length, t.of.length];
@@ -709,8 +711,7 @@ function largestShared(p: Graph, t: Graph, least: number, steps: number): { size
       size = part.length;
       ways = new Map();
     }
-    // (which atoms of each, not which on which)
-    const atoms = `${part.slice().sort((x, y) => x - y).join()}|${part.map((k) => map[k]).sort((x, y) => x - y).join()}`;
+    const atoms = atomsOf(map);
     if (ways.has(atoms)) return;
     if (ways.size >= MOST_PARTS) more = true;
     else ways.set(atoms, map.slice());
@@ -772,55 +773,79 @@ function largestShared(p: Graph, t: Graph, least: number, steps: number): { size
   return { size: ways.size ? size : 0, ways: [...ways.values()], complete: !cut && !more, steps: taken };
 }
 
-/** How far what is outside a shared part lies from what is outside it in the other, once the part is laid on the other's: the sum over `p`'s atoms outside it of the square of the distance to the nearest of `t`'s. */
+/** How far what is outside a shared part lies from what is outside it in the other, once the part is laid on the other's: the sum over the atoms outside it in the one with fewer of them - of both, where they have as many - of the square of the distance to the nearest of the other's. */
 function outsideApart(p: Graph, t: Graph, map: ArrayLike<number>, fit: Fit): number {
   const used = new Set(Array.from(map));
-  const rest = t.of.flatMap((_, j) => (used.has(j) ? [] : [carried(fit, point(t.at[j]))]));
-  if (!rest.length) return 0;
-  let sum = 0;
-  p.of.forEach((_, k) => {
-    if (map[k] >= 0) return;
-    const [x, y, z] = p.at[k];
-    sum += Math.min(...rest.map((q) => (q.x - x) ** 2 + (q.y - y) ** 2 + (q.z - z) ** 2));
-  });
-  return sum;
+  const mine = p.at.filter((_, k) => map[k] < 0).map(point);
+  const theirs = t.at.filter((_, j) => !used.has(j)).map((at) => carried(fit, point(at)));
+  if (!mine.length || !theirs.length) return 0;
+  const over = (some: readonly Point[], others: readonly Point[]) =>
+    some.reduce((sum, a) => sum + Math.min(...others.map((b) => (a.x - b.x) ** 2 + (a.y - b.y) ** 2 + (a.z - b.z) ** 2)), 0);
+  if (mine.length === theirs.length) return (over(mine, theirs) + over(theirs, mine)) / 2;
+  return mine.length < theirs.length ? over(mine, theirs) : over(theirs, mine);
 }
 
-/** A shared part with other ends of its own taken for those it has: for each atom of it that has ends alike both in the part and out of it - a CF3 on a CHF2 - each choice of them. One atom's at a time. */
-function otherEnds(p: Graph, t: Graph, map: Int32Array): Int32Array[] {
+/** The parts that come of a shared part by one exchange: an atom of it with one neighbour in it given up for another of that neighbour's that is as good - in the one molecule or in the other. */
+function exchanged(p: Graph, t: Graph, map: Int32Array): Int32Array[] {
   const back = new Int32Array(t.of.length).fill(-1);
   map.forEach((j, k) => j >= 0 && (back[j] = k));
   const out: Int32Array[] = [];
-  const kind = (g: Graph, at: number, k: number) => `${g.el[k]} ${g.near[at].get(k)} ${g.mark[k]}`;
+  // (the atoms of `g` that could stand for its atom `end` on `on`: like it, and bonded to nothing else of the part)
+  const instead = (g: Graph, its: Int32Array, on: number, end: number, bond: number) =>
+    [...g.near[on]].flatMap(([k, o]) =>
+      its[k] < 0 && g.el[k] === g.el[end] && g.inRing[k] === g.inRing[end] && g.mark[k] === g.mark[end] && bondsAlike(o, bond) && [...g.near[k].keys()].every((q) => q === on || q === end || its[q] < 0) ? [k] : [],
+    );
   map.forEach((j, k) => {
     if (j < 0) return;
-    for (const end of p.near[k].keys()) {
-      if (map[end] < 0 || p.near[end].size > 1 || t.near[map[end]].size > 1) continue;
-      for (const other of p.near[k].keys())
-        if (map[other] < 0 && p.near[other].size === 1 && kind(p, k, other) === kind(p, k, end)) {
-          const next = map.slice();
-          [next[other], next[end]] = [map[end], -1];
-          out.push(next);
-        }
-      for (const other of t.near[j].keys())
-        if (back[other] < 0 && t.near[other].size === 1 && kind(t, j, other) === kind(t, j, map[end])) {
-          const next = map.slice();
-          next[end] = other;
-          out.push(next);
-        }
+    const held = [...p.near[k].keys()].filter((q) => map[q] >= 0);
+    if (held.length !== 1) return;
+    const [on] = held;
+    for (const other of instead(p, map, on, k, t.near[map[on]].get(j)!)) {
+      const next = map.slice();
+      [next[other], next[k]] = [j, -1];
+      out.push(next);
+    }
+    for (const other of instead(t, back, map[on], j, p.near[on].get(k)!)) {
+      const next = map.slice();
+      next[k] = other;
+      out.push(next);
     }
   });
   return out;
 }
 
-/** Of the parts shared, the one taken, and the way it lies: the fewest centres opposite; then the least RMSD; and of those within `FIT_ALIKE` of it, what is outside the part nearest. */
-function wayTaken(p: Graph, t: Graph, ways: readonly Int32Array[], measured: readonly number[]): { map: Int32Array; searched: boolean } {
+/** Which atoms of each molecule a part is of, not which on which. */
+const atomsOf = (map: Int32Array) => `${[...map.keys()].filter((k) => map[k] >= 0).join()}|${[...map].filter((j) => j >= 0).sort((x, y) => x - y).join()}`;
+
+/** Shared parts with every other that comes of them by exchanges (`exchanged`), one after another - so that a methyl can lie on a methyl or on the CH2 beside it, whichever is nearer -, and whether that is all of them: `MOST_WITH_ENDS` at the most. */
+function withOtherEnds(p: Graph, t: Graph, ways: readonly Int32Array[]): { ways: Int32Array[]; complete: boolean } {
+  const seen = new Map(ways.map((map) => [atomsOf(map), map]));
+  for (const map of seen.values())
+    for (const next of exchanged(p, t, map)) {
+      const its = atomsOf(next);
+      if (seen.has(its)) continue;
+      if (seen.size >= MOST_WITH_ENDS) return { ways: [...seen.values()], complete: false };
+      seen.set(its, next);
+    }
+  return { ways: [...seen.values()], complete: true };
+}
+
+/** Whether the atoms measured fix a turn, laid on their partners: three or more, not in a line in either molecule. */
+const fixes = (p: Graph, t: Graph, map: ArrayLike<number>, measured: readonly number[]) => {
+  const by = measured.filter((k) => map[k] >= 0);
+  return fixesTurn(by.map((k) => point(p.at[k]))) && fixesTurn(by.map((k) => point(t.at[map[k]])));
+};
+
+/** Of the parts shared, the one taken, and the way it lies: one that fixes a turn; the fewest centres opposite; then the least RMSD; and of those within `FIT_ALIKE` of it, what is outside the part nearest. */
+function wayTaken(p: Graph, t: Graph, found: readonly Int32Array[], measured: readonly number[]): { map: Int32Array; searched: boolean } {
   const counted = new Set(measured);
+  const { ways, complete } = withOtherEnds(p, t, found);
   const steps = Math.max(5000, Math.floor(MOST_STEPS / ways.length));
-  let searched = true;
-  type Laid = { map: Int32Array; opposite: number; rmsd: number };
-  const told = (map: Int32Array): Laid => ({ map, opposite: oppositeIn(p, t, map).length, rmsd: apartBy(p, t, map, measured) });
-  const nearer = (x: Laid, y: Laid) => x.opposite < y.opposite || (x.opposite === y.opposite && x.rmsd < y.rmsd - 1e-6);
+  let searched = complete;
+  type Laid = { map: Int32Array; line: number; opposite: number; rmsd: number };
+  const told = (map: Int32Array): Laid => ({ map, line: Number(!fixes(p, t, map, measured)), opposite: oppositeIn(p, t, map).length, rmsd: apartBy(p, t, map, measured) });
+  const worse = (x: Laid, y: Laid) => x.line - y.line || x.opposite - y.opposite;
+  const nearer = (x: Laid, y: Laid) => (worse(x, y) || (x.rmsd < y.rmsd - 1e-6 ? -1 : 0)) < 0;
   // (the part of the one onto the part of the other as one constitution onto itself: every way, by its symmetry, the nearest first)
   const laid = (way: Int32Array): Laid[] => {
     const mine = p.of.flatMap((_, k) => (way[k] >= 0 ? [k] : []));
@@ -835,25 +860,27 @@ function wayTaken(p: Graph, t: Graph, ways: readonly Int32Array[], measured: rea
       return told(map);
     });
   };
-  const all = ways.flatMap((way) => {
-    let best = laid(way);
+  const all = ways.map(laid);
+  // (more parts than are gone through: from the best of them on, by exchanges, for as long as that comes nearer)
+  if (!complete) {
+    let best = all.reduce((x, y) => (nearer(y[0], x[0]) ? y : x));
     for (let better = true; better; ) {
       better = false;
-      for (const other of otherEnds(p, t, best[0].map)) {
+      for (const other of exchanged(p, t, best[0].map)) {
         const next = laid(other);
-        if (nearer(next[0], best[0])) {
-          best = next;
-          better = true;
-          break;
-        }
+        if (!nearer(next[0], best[0])) continue;
+        best = next;
+        better = true;
+        break;
       }
     }
-    return best;
-  });
-  const fewest = Math.min(...all.map((w) => w.opposite));
-  const some = all.filter((w) => w.opposite === fewest);
-  const least = Math.min(...some.map((w) => w.rmsd));
-  const alike = some.filter((w) => w.rmsd <= least + FIT_ALIKE).map((w) => ({ ...w, outside: outsideApart(p, t, w.map, fitBy(p, t, w.map, measured)) }));
+    all.push(best);
+  }
+  const every = all.flat();
+  const least = every.reduce((x, y) => (nearer(y, x) ? y : x));
+  const alike = every
+    .filter((w) => !worse(w, least) && w.rmsd <= least.rmsd + FIT_ALIKE)
+    .map((w) => ({ ...w, outside: outsideApart(p, t, w.map, fitBy(p, t, w.map, measured)) }));
   const { map } = alike.reduce((x, y) => (y.outside < x.outside - 1e-6 || (y.outside < x.outside + 1e-6 && y.rmsd < x.rmsd - 1e-6) ? y : x));
   return { map, searched };
 }
@@ -864,9 +891,27 @@ export type PairedBy = { first?: readonly number[]; second?: readonly number[]; 
 /**
  * The atoms of two molecules paired by their bonds (the header says how), `on` those of the second the fit is of: every atom but the
  * hydrogens where none are chosen - and the hydrogens too, where one is. Null where the two have fewer than three atoms in common; whether
- * the pairs fix a turn is the caller's to ask.
+ * the pairs fix a turn is the caller's to ask. Whichever of the two is named first, the pairs are the same, and the centres opposite those
+ * of the same pairs: the one that comes first (`comesFirst`) is always gone through - but where atoms are chosen, which are the second's.
  */
 export function boundAlike(first: PairedStructure, second: PairedStructure, by: PairedBy = {}): Paired | null {
+  if (by.on || !comesFirst(first, second)) return pairedBy(first, second, by);
+  const turned = pairedBy(second, first, { first: by.second, second: by.first });
+  if (!turned) return null;
+  const pairs = turned.pairs.map(([j, i]): [number, number] => [i, j]).sort((x, y) => x[1] - y[1]);
+  const onto = new Map(pairs);
+  return { ...turned, pairs, opposite: turned.opposite.map((i) => onto.get(i)!).sort((x, y) => x - y) };
+}
+
+/** Whether, of two structures, `a` is the one gone through for a partner to each of its atoms: the one with fewer atoms, or bonds; else by their atoms, one after another. */
+export function comesFirst(a: PairedStructure, b: PairedStructure): boolean {
+  const [x, y] = [a, b].map((s) => [s.atoms.length, s.bonds.length, ...s.atoms.flatMap((v) => [v.el, v.x, v.y, v.z, v.charge ?? 0]), ...s.bonds.flatMap((v) => [v.a1, v.a2, v.order])]);
+  const at = x.findIndex((v, k) => v !== y[k]);
+  return at >= 0 && x[at] < y[at];
+}
+
+/** `boundAlike`, going through the second's atoms for a partner in the first to each. */
+function pairedBy(first: PairedStructure, second: PairedStructure, by: PairedBy): Paired | null {
   [first, second] = [written(first), written(second)];
   const orders = !first.ordersUnknown && !second.ordersUnknown;
   const all = (s: PairedStructure) => s.atoms.map((_, i) => i);
@@ -876,7 +921,6 @@ export function boundAlike(first: PairedStructure, second: PairedStructure, by: 
   const graphs = (h: boolean, whole: boolean, [one, two]: readonly [readonly number[], readonly number[]]) =>
     [graphOf(second, theirs, h, { orders, whole, mark: two }), graphOf(first, mine, h, { orders, whole, mark: one })] as const;
   const measuredOf = (g: Graph) => g.of.flatMap((i, k) => (!chosen || chosen.has(i) ? [k] : []));
-  const fixes = (g: Graph, map: ArrayLike<number>, measured: readonly number[]) => fixesTurn(measured.filter((k) => map[k] >= 0).map((k) => point(g.at[k])));
   const said = (p: Graph, t: Graph, map: ArrayLike<number>, measured: readonly number[], basis: Paired["basis"], searched: boolean): Paired => ({
     pairs: measured.flatMap((k): [number, number][] => (map[k] >= 0 ? [[t.of[map[k]], p.of[k]]] : [])),
     basis,
@@ -928,7 +972,7 @@ export function boundAlike(first: PairedStructure, second: PairedStructure, by: 
       const { map } = way;
       const its = same ? x.length : part!.size;
       // (atoms in a line - an alkyne's - fix no turn: taken only where no other part is)
-      const line = !fixes(pp, map, measured);
+      const line = !fixes(pp, tt, map, measured);
       if (line && found.length) continue;
       if (its > size || found[0]?.line) found = [];
       size = Math.max(size, its);
