@@ -2717,10 +2717,11 @@ how near that is. The reckoning is built and its answers are checked
   by their sequences (`lib/chem/align.ts`: a global alignment, BLOSUM62),
   and the fit is over their alpha carbons, a nucleic acid's phosphorus.
   Every two chains are looked at first for the best stretch they share,
-  and those with the best are aligned. The two taken are those that align
-  best - of chains as much alike, the one of the same name, then the one
-  that lies nearest -; the rest of each entry goes with its chain. How many
-  residues were paired and how many of them are the same is always given.
+  and those with the best are aligned; of many, those that share no more
+  than chance gives are not. The two taken are those that align best - of
+  chains as much alike, the one of the same name, then the one that lies
+  nearest -; the rest of each entry goes with its chain. How many residues
+  were paired and how many of them are the same is always given.
 - **What two chains are paired on** is one of three:
   - *Their sequences* (`lib/chem/kinship.ts`), where they are more alike
     than chance makes two such sequences: as good an alignment comes up at
@@ -2734,9 +2735,9 @@ how near that is. The reckoning is built and its answers are checked
     is less than half of the shorter chain is not enough by itself: it may
     be a purification tag. Residues the entry marks as an expression tag's
     (SEQADV) are left out from the first. Chains of under 30 residues need
-    a share of the same ones instead: six in ten, and more the shorter. Of strands
-    of under 20 nucleotides, a run of the same ones too long for chance, or
-    as many the same place by place.
+    a share of the same ones instead: six in ten, and more the shorter. Of
+    strands of under 20 nucleotides, a run of the same ones too long for
+    chance, or as many the same place by place.
   - *Their fold* (`lib/chem/foldFit.ts`), where the sequences do not show
     it and the alignment by them still brings the two together: a
     TM-score of 0.5 or more over the shorter chain, with at least two
