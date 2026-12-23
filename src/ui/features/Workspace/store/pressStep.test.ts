@@ -268,6 +268,26 @@ describe("what a press's step is not", () => {
     expect(p.steps()).toBe(1);
   });
 
+  it("a last press's, its release never heard: the next press on or off the page is another", () => {
+    const p = page(plus);
+    p.send("pointerdown", 100);
+    p.send("pointermove", 180);
+    // (put down in the column: the step is the page's as any other)
+    p.win.pointer("pointerdown", null, 400, 400);
+    expect(p.escape().defaultPrevented).toBe(false);
+    expect(p.steps()).toBe(1);
+  });
+
+  it("a second finger's: the first one's drag goes back whole", () => {
+    const p = page(plus);
+    p.send("pointerdown", 100);
+    p.send("pointermove", 180);
+    p.win.pointer("pointerdown", p.canvas, 300, 300, { pointerId: 2, isPrimary: false });
+    p.escape();
+    expect(p.doc.getState()).toEqual(p.start);
+    expect(p.steps()).toBe(0);
+  });
+
   it("Escape's in a talk, which ends the talk", () => {
     const p = page(plus, { quiet: true });
     p.send("pointerdown", 100);

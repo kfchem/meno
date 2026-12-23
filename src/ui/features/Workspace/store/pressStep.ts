@@ -67,7 +67,9 @@ export function watchPressSteps(
   };
   const onDown = (ev: Event) => {
     const e = ev as PointerEvent;
-    if (!pressed && onPage(e.target)) pressed = { id: e.pointerId, state: doc.getState() };
+    // (another finger beside the one held is no press of its own; a first one is, whatever was heard of the last)
+    if (pressed && pressed.id !== e.pointerId && !e.isPrimary) return;
+    pressed = onPage(e.target) ? { id: e.pointerId, state: doc.getState() } : null;
   };
   const onEnd = (ev: Event) => {
     if (!pressed || (ev as PointerEvent).pointerId !== pressed.id) return;
