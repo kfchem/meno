@@ -42,11 +42,13 @@
 //       lost (engineLayout `stereoOf`), where the screen offers the row - not for a structure with no stereocentre carrying an H, which is counted.
 //   H2  the same with Hydrogens None: and each H still drawn at a centre marked as drawn though none was asked (utils/layoutMarks
 //       `hKeptStands`) - how many, and on which structures, said.
+//   P1  the same with Perspective Flat, where the screen offers the row - not for a structure with no bridged ring system, which is
+//       counted: no atom of a bridged ring system left as part of a solid - or refused in the words for it, nothing moved: which, said.
 //   R1  P turned a quarter turn by hand before an arrow, and P as placed after it - its ids moved on - the step's atom map pairing each
 //       atom after the arrow with its own before it (testdata/reactionStep), then Clean up with options, Way round As it lies and
 //       Reaction Alike across the arrow: what is after the arrow, piece by piece, the same as what is before it (chem/alikeAcross), where
 //       the screen offers both - not for a structure in perspective, which is counted. Asked both ways, as W1.
-// The structures: the layout bench (scripts/layout/molecules.json and heldout.json) as their SMILES give them, G1 to G12, W1, W2, H1, H2, R1; and again
+// The structures: the layout bench (scripts/layout/molecules.json and heldout.json) as their SMILES give them, G1 to G12, W1, W2, H1, H2, P1, R1; and again
 // without their @ marks - a structure whose stereocentres its text leaves open, as a chemist often types one - aconitine first: G1, G2,
 // G3, G5 (from 3D every centre is given). Paclitaxel has its own line, both ways. The bench's metals (organometallics.json): each drawn
 // from its label as Quick Add draws one (utils/quickAddSmiles `namedDrawn`, a group drawn out - not through the door), then placed as a
@@ -79,6 +81,7 @@ import { compared } from "../../../../lib/chem/perception/stereo/compare";
 import { hKeptStands } from "../utils/layoutMarks";
 import { structureFromSmiles, withoutStereoOpen } from "./fromSmiles";
 import { formulaOf } from "./make3d";
+import { bridgedRingAtoms, NOT_DRAWN_FLAT } from "./perspectiveAsked";
 import { seedIn3d } from "./testdata/flatSeed";
 import { apart, same, type Apart } from "./testdata/oneDrawing";
 import { heldMap, levelArrow } from "./testdata/reactionStep";
@@ -147,6 +150,7 @@ const asCame: string[] = [];
 const sugared: string[] = [];
 const unturned: Record<string, string[]> = {};
 const hKept: string[] = [];
+const notFlat: string[] = [];
 
 /** The labels of a drawing - groups written by name - by id, each with its words. */
 const labelsOf = (m: Model) => m.atoms.filter((a) => a.el !== "*" && !elementOf(a.el)).map((a) => `${a.id} ${a.el}`).sort();
@@ -328,6 +332,35 @@ async function hydrogens(label: string, P: Model) {
   }
 }
 
+/** P1 of one bench structure, placed (`P`). */
+async function perspective(label: string, P: Model) {
+  const row = cleanUpRowsAt(P, null).find((r) => r.field === "perspective");
+  if (!row) return void (unturned.P1 ??= []).push(label);
+  let picks: Picks = {};
+  rowSet(row, picks, (field, v) => (picks = { ...picks, [field]: v })).options.find((o) => o.name === "Flat")?.pick();
+  const form = optionsRead({ perspective: "flat" });
+  if (!form.ok) return check("P1 given", label, `refused: ${form.why}`);
+  const flat = async (options: CleanUpOptions): Promise<{ m: Model; said: string | null }> => {
+    const store = canvas(P);
+    const said = await cleanUp(store, null, options).then(() => null, (e: unknown) => {
+      if (e instanceof CleanUpRefused) return e.message;
+      throw e;
+    });
+    return { m: store.getState().model, said };
+  };
+  const [byScreen, byForm] = [await flat(askedOf(picks)), await flat(form.options)];
+  if (byScreen.said !== byForm.said) return check("P1 given", label, `the screen says ${byScreen.said}, the conversation ${byForm.said}`);
+  if (byForm.said) {
+    notFlat.push(`${label}: ${byForm.said}`);
+    const known = Object.values(NOT_DRAWN_FLAT).some((w) => byForm.said!.startsWith(w));
+    return check("P1 given", label, known ? apart(P, byForm.m) : byForm.said);
+  }
+  const lost = compared(stereoOf(P), stereoOf(byForm.m));
+  const ring = bridgedRingAtoms(byForm.m);
+  const solid = byForm.m.atoms.filter((a, i) => ring.has(i) && a.stereoCentre).length;
+  check("P1 given", label, lost.length ? `configuration ${lost.map((x) => `${x.kind} ${x.at} ${x.how}`).slice(0, 4).join(", ")}` : solid ? `${solid} atoms of a bridged ring system left in space` : apart(byScreen.m, byForm.m));
+}
+
 /** W1 and W2 of one bench structure, placed (`P`) and as the key draws it (`K`). */
 async function wayRound(label: string, P: Model, K: Model) {
   const T = turnedBy(P, Math.PI / 2);
@@ -382,6 +415,7 @@ async function structure(name: string, smiles: string, form: "given" | "open") {
     }));
     await wayRound(label, P, K);
     await hydrogens(label, P);
+    await perspective(label, P);
     await reaction(label, P);
     const BY_NAME = '{"labels": "byName"}';
     check("G9 given", label, await asked(P, BY_NAME, async (X) => {
@@ -426,8 +460,9 @@ describe("one door: a structure placed is drawn as the Clean-up key draws it", (
       ...Object.keys(counted).map((g) => `${g}: ${fails[g]?.length ?? 0} of ${counted[g]} differ`),
       ...lines,
       `G8 given: ${sugared.length} with a sugar unit (${sugared.join(", ")})`,
-      ...Object.entries(unturned).map(([w, names]) => `${w} given: not offered for ${names.length}, ${w === "H1" ? "no stereocentre carrying an H" : "a ring system in perspective"} (${names.join(", ")})`),
+      ...Object.entries(unturned).map(([w, names]) => `${w} given: not offered for ${names.length}, ${w === "H1" ? "no stereocentre carrying an H" : w === "P1" ? "no bridged ring system" : "a ring system in perspective"} (${names.join(", ")})`),
       `H2 given: ${hKept.length} drawn with an H kept, none asked (${hKept.join(", ")})`,
+      `P1 given: ${notFlat.length} with no flat drawing, left as they were (${notFlat.join("; ")})`,
       ...asCame.map((s) => `metal left as it came, the layout refusing it: ${s}`),
       ...Object.values(fails).flat(),
     ];

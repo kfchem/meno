@@ -3157,8 +3157,8 @@ All hover-based, as above.
       which, a chair or Haworth ring of the chemist's kept) or *Flat* (every
       sugar ring flat with wedges, and a chair or Haworth ring of the
       chemist's laid flat, as *Draw flat* lays one; a cage drawn in
-      perspective stays so in both). Listed only where the structures hold
-      a sugar unit.
+      perspective stays so in both: *Perspective* says that). Listed only
+      where the structures hold a sugar unit.
     - *Way round* (between *Labels* and *Chairs*): *Standard* (the key's:
       the way round Meno's rules lay the structure, however it lay), *As
       it lies* (that drawing turned as a whole, by a step of the lattice -
@@ -3212,6 +3212,19 @@ All hover-based, as above.
       (docs/LAYOUT-2D.md, *Fewer H's, or none*). Listed only where a
       structure holds a stereocentre carrying an H of its own, for whole
       structures.
+    - *Perspective* (between *Hydrogens* and *Chairs*): *Auto* (the key's:
+      a cage such as camphor's or cocaine's seen in space, a ring system
+      drawn in perspective by hand kept as it lies) or *Flat* (every ring
+      system of two rings or more laid flat with wedges, Meno's own cages
+      and the chemist's alike; a chair or a Haworth ring on its own is
+      *Chairs*' to say). Every centre is stated by its marks alone. A
+      structure that cannot be drawn so is left as it is, in the words of
+      what is wrong: "This structure cannot be drawn flat: bonds of its
+      rings would cross." (adamantane, cubane), "... parts of it would lie
+      on each other." (tetrodotoxin) or "... its wedges would not show
+      every stereocentre." (docs/LAYOUT-2D.md, *Drawn flat because
+      asked*). Listed only where a structure holds a bridged ring system,
+      for whole structures.
     - *Reaction* (last): *Each on its own* (the key's: each structure
       drawn as the other options draw it, whatever stands across an
       arrow from it) or *Alike across the arrow* (every structure of the

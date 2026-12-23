@@ -45,6 +45,7 @@ import { editorLayoutOptions, layoutBonds } from "../layoutOptions";
 import { greatest } from "../../../../lib/chem/lists";
 import { projectionsKept } from "./projectionKept";
 import { hydrogensKept } from "./hydrogensAsked";
+import { ringsAskedFlat } from "./perspectiveAsked";
 import { BETWEEN_AXIAL_AND_EQUATORIAL, recognisedSaid, withRecognisedDepth } from "../../../../lib/chem/perception/projection/depth";
 import { cageViews } from "../../../../lib/layout/recognised";
 import { READ_AS_HAWORTH, READ_IN_PERSPECTIVE } from "../../../../lib/chem/perception/projection/recognise";
@@ -476,7 +477,8 @@ export function withSugarsAsAsked(job: LayoutJob, part: Model, flat = false): La
  * at a terminal atom is drawn long enough for the two (roomForLabels).
  * Throws, changing nothing, if the new drawing would not say the
  * stereochemistry the old one said. `flat`: a ring in perspective laid
- * out flat as well, none kept (a chair's *Draw flat*). `placed`: the
+ * out flat as well, none kept (a chair's *Draw flat*) - and with none asked, a ring system the engine was asked to lay flat
+ * (`ringsAskedFlat`). `placed`: the
  * layout is where the drawing is already, at the page's scale over the
  * style's bond length (a part drawn between the rest's atoms, lib/layout
  * around), and is not moved to the part's middle.
@@ -576,10 +578,13 @@ export function relayoutFrom(model: Model, part: Model, job: LayoutJob, given: L
   };
   // (laid flat, a chair drawn by hand: each centre whose group its reading could not place - drawn half way between its
   //  two places - left open, and why: lib/chem/perception/projection/depth)
+  // (laid flat: every ring, or - *Perspective* *Flat* - the ring systems of two rings and more, a ring on its own kept)
+  const asked = ringsAskedFlat(job);
+  const laidFlat = (i: number) => flat || asked.has(i);
   const unplaced = new Map<number, string>();
-  if (flat) {
+  if (flat || asked.size) {
     const d = drawingOf(part);
-    for (const [i, words] of recognisedSaid(d.atoms, d.bonds, cageViews)) if (words === BETWEEN_AXIAL_AND_EQUATORIAL) unplaced.set(part.atoms[i].id, words);
+    for (const [i, words] of recognisedSaid(d.atoms, d.bonds, cageViews)) if (words === BETWEEN_AXIAL_AND_EQUATORIAL && laidFlat(indexOf.get(part.atoms[i].id) ?? -1)) unplaced.set(part.atoms[i].id, words);
   }
   const atoms: Relayout["atoms"] = ids.map((id, i) => ({
     id,
@@ -594,12 +599,12 @@ export function relayoutFrom(model: Model, part: Model, job: LayoutJob, given: L
   // all, and what is flat on it laid out onto it (chem/projectionKept; the maintainer, 2026-11-13)
   // - and a ring in perspective drawn with no depth, recognised as one (lib/chem/perception/projection/depth), kept so too, by the depth worked out for it:
   // the recognition changes nothing in the document, so no depth is stored for it, and its centres stay as the reading finds them
-  const recognised = flat ? new Map<number, number>() : (job.recognised ?? new Map<number, number>());
+  const recognised = new Map([...(job.recognised ?? [])].filter(([i]) => !laidFlat(i)));
   const kept = projectionsKept(
     input,
     was.map((a, i) => {
       // (laid out flat: no ring kept in perspective - none is given a depth to keep it by)
-      if (i >= n || flat) return undefined;
+      if (i >= n || laidFlat(i)) return undefined;
       // (a depth that no longer holds a projection keeps no ring: `LayoutJob.depthLost`)
       const z = (job.depthLost?.has(a.id) ? undefined : a.z) ?? recognised.get(i);
       return { x: a.x, y: a.y, ...(z != null ? { z } : {}), ...(a.stereoCentre ? { stereoCentre: true } : {}) };
@@ -697,7 +702,7 @@ export function relayoutFrom(model: Model, part: Model, job: LayoutJob, given: L
       //  configuration. A look the chemist gave a flat bond stays)
       // (only where the structure is laid out flat - Draw flat: a projection Clean-up keeps keeps its depth and its looks)
       const deep = (id: number) => byId.get(id)?.z != null;
-      return flat && (b.display === "bold" || b.display === "wedge") && deep(b.a) && deep(b.b) ? { display: undefined } : null;
+      return laidFlat(u) && laidFlat(v) && (b.display === "bold" || b.display === "wedge") && deep(b.a) && deep(b.b) ? { display: undefined } : null;
     }
     const key = pairKey(b.a, b.b);
     const far = farEnd.get(key);

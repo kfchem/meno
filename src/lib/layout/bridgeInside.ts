@@ -27,6 +27,19 @@ export const BRIDGE_IN = 0.3;
  */
 export const GROUP_OUT = 1.3;
 
+/** The angle between two groups on a one-atom bridge inside its ring - camphor's two methyls, each across the ring's far bond near enough its middle that a break in that bond shows (cageForms `cleanCrossing`) -, in radians: 36 degrees. */
+const GROUPS_APART = (36 * Math.PI) / 180;
+
+/** How long the bond to each of two groups on a one-atom bridge inside its ring is drawn, in bonds: slanted, they clear the bond they cross as one straight across it does (`GROUP_OUT`). */
+const TWO_GROUPS_OUT = GROUP_OUT / ownMath.cos(GROUPS_APART / 2);
+
+/**
+ * How far inside its ring a bridge with an H in its label sits (`BridgeInside.lettered`), by the ring's size, in place of `BRIDGE_IN`:
+ * in a ring of seven a little on the longer side of the bridgeheads' line, its letters clear of the shorter side's bond; across a
+ * ring of six on the line.
+ */
+const LETTERED_IN: Readonly<Record<number, number>> = { 6: 0, 7: -0.1 };
+
 /** A one-atom bridge across a ring of five or six, drawn inside it. */
 export type BridgeInside = {
   /** The main ring, in order round: a bridgehead, one path, the other bridgehead, the other path back. */
@@ -39,6 +52,17 @@ export type BridgeInside = {
   kept: number;
   /** The system's other ring of the unit (by its index), whose place the main ring takes; none where that ring is the main ring already. */
   swapped: number | null;
+  /**
+   * The path of the main ring whose side of the bridgeheads' line the bridge goes to, where every ring system is asked flat: in a ring of
+   * seven the shorter, a group on the bridge having the longer side's room (`insideExits`); in a ring of six across its middle, the one
+   * that carries less, a group on the bridge crossing its far bond. Else, and where both carry alike, as `setInside` has it.
+   */
+  toward?: readonly number[];
+  /**
+   * Whether the bridge's label has an H and no group stands on it, where every ring system is asked flat: the NH of nortropine, or
+   * across the middle of a ring of six (epibatidine). It stands off the bond its letters would reach (`LETTERED_IN`).
+   */
+  lettered?: boolean;
 };
 
 /**
@@ -51,7 +75,7 @@ export type BridgeInside = {
  * units never share a ring, and no unit's bridge lies on another's main ring.
  */
 export function bridgesInside(mol: Molecule, sys: RingSystem): BridgeInside[] {
-  if (sys.rings.length < 3 || sys.atoms.some((a) => isMetal(mol.el[a]))) return [];
+  if (sys.rings.length < (mol.input.ringsFlat ? 2 : 3) || sys.atoms.some((a) => isMetal(mol.el[a]))) return [];
   const inSys = new Set(sys.atoms);
   const within = (a: number) => mol.neighbours[a].filter((b) => inSys.has(b));
   const bridges = sys.atoms.filter((x) => within(x).length === 2).sort((p, q) => mol.neighbours[p].length - mol.neighbours[q].length || p - q);
@@ -78,6 +102,8 @@ export function bridgesInside(mol: Molecule, sys: RingSystem): BridgeInside[] {
 function unitAt(mol: Molecule, sys: RingSystem, x: number, within: (a: number) => number[]): BridgeInside | null {
   const [h1, h2] = within(x);
   if (mol.neighbours[h1].includes(h2)) return null;
+  // (a main ring of seven too, where every ring system is asked flat: a tropane's)
+  const longest = mol.input.ringsFlat ? 7 : 6;
   // (every path from one bridgehead to the other, not through the bridge, with one to three atoms between)
   const paths: number[][] = [];
   const walk = (at: number, path: number[]) => {
@@ -95,7 +121,7 @@ function unitAt(mol: Molecule, sys: RingSystem, x: number, within: (a: number) =
     for (let j = i + 1; j < paths.length; j++) {
       const [p, q] = [paths[i], paths[j]];
       const size = p.length + q.length + 2;
-      if ((size !== 5 && size !== 6) || p.some((a) => q.includes(a))) continue;
+      if (size < 5 || size > longest || p.some((a) => q.includes(a))) continue;
       const atoms = new Set([h1, h2, x, ...p, ...q]);
       // (a bicycle and nothing more: as many bonds among its atoms as atoms, and one)
       let bonds = 0;
@@ -107,7 +133,12 @@ function unitAt(mol: Molecule, sys: RingSystem, x: number, within: (a: number) =
       const kept = [...throughX].sort((r, t) => mol.rings[r].length - mol.rings[t].length || r - t)[0];
       const other = inside.find((r) => r !== kept)!;
       const main = [h1, ...p, h2, ...[...q].reverse()];
-      return { main, bridge: x, heads: [h1, h2], kept, swapped: mol.rings[other].includes(x) ? other : null };
+      const out = (path: readonly number[]) => path.reduce((n, a) => n + mol.neighbours[a].filter((b) => !atoms.has(b)).length, 0);
+      const less = p.length !== q.length ? p.length - q.length : out(p) - out(q);
+      const toward = mol.input.ringsFlat && less && (size === 7 || (size === 6 && p.length === q.length)) ? { toward: less < 0 ? p : q } : {};
+      const bare = mol.neighbours[x].length === 2 && mol.el[x] !== "C" && mol.hs[x] > 0;
+      const lettered = mol.input.ringsFlat && bare && (size === 7 || (size === 6 && p.length === q.length)) ? { lettered: true } : {};
+      return { main, bridge: x, heads: [h1, h2], kept, swapped: mol.rings[other].includes(x) ? other : null, ...toward, ...lettered };
     }
   return null;
 }
@@ -162,6 +193,23 @@ export function insideRings(mol: Molecule, sys?: RingSystem): { main: number[]; 
   return [...of].flatMap(([s, units]) => (sys && s !== sys ? [] : units.map((u) => ({ main: mol.rings[mainRingIndex(mol, s, u)], kept: mol.rings[u.kept], bridge: u.bridge }))));
 }
 
+/** The middle of the line between a unit's bridgeheads, and the way off it (a unit vector) its bridge goes: into the ring, as `setInside` says; none where the ring is not laid. */
+function inward(u: BridgeInside, pos: ReadonlyMap<number, Point>): { mid: Point; way: Point } | null {
+  const [p, q] = u.heads.map((h) => pos.get(h));
+  if (!p || !q || u.main.some((a) => !pos.has(a))) return null;
+  const { mid, normal } = across(p, q);
+  const c = centroid(u.main.map((a) => pos.get(a)!));
+  const off = (c.x - mid.x) * normal.x + (c.y - mid.y) * normal.y;
+  const to = u.toward && centroid(u.toward.map((a) => pos.get(a)!));
+  let side = to ? ((to.x - mid.x) * normal.x + (to.y - mid.y) * normal.y >= 0 ? 1 : -1) : Math.sign(off);
+  if (!to && Math.abs(off) < 1e-6) {
+    const others = [...pos].filter(([a]) => a !== u.bridge && !u.main.includes(a)).map(([, v]) => v);
+    const room = (s: number) => Math.min(Infinity, ...others.map((o) => dist(o, { x: mid.x + s * normal.x, y: mid.y + s * normal.y })));
+    side = room(1) >= room(-1) - 1e-9 ? 1 : -1;
+  }
+  return { mid, way: { x: side * normal.x, y: side * normal.y } };
+}
+
 /**
  * Each unit's bridge set inside its main ring, as laid: on the line through the bridgeheads' middle square to the line between
  * them, `BRIDGE_IN` off it toward the ring's middle - or, the bridgeheads across the ring from each other (a 1,4 bridge of a
@@ -169,18 +217,10 @@ export function insideRings(mol: Molecule, sys?: RingSystem): { main: number[]; 
  */
 export function setInside(units: readonly BridgeInside[], pos: Map<number, Point>): Map<number, Point> {
   for (const u of units) {
-    const [p, q] = u.heads.map((h) => pos.get(h));
-    if (!p || !q || u.main.some((a) => !pos.has(a))) continue;
-    const { mid, normal } = across(p, q);
-    const c = centroid(u.main.map((a) => pos.get(a)!));
-    const off = (c.x - mid.x) * normal.x + (c.y - mid.y) * normal.y;
-    let side = Math.sign(off);
-    if (Math.abs(off) < 1e-6) {
-      const others = [...pos].filter(([a]) => a !== u.bridge && !u.main.includes(a)).map(([, v]) => v);
-      const room = (s: number) => Math.min(Infinity, ...others.map((o) => dist(o, { x: mid.x + s * normal.x, y: mid.y + s * normal.y })));
-      side = room(1) >= room(-1) - 1e-9 ? 1 : -1;
-    }
-    pos.set(u.bridge, { x: mid.x + side * BRIDGE_IN * normal.x, y: mid.y + side * BRIDGE_IN * normal.y });
+    const at = inward(u, pos);
+    if (!at) continue;
+    const off = u.lettered ? LETTERED_IN[u.main.length] : BRIDGE_IN;
+    pos.set(u.bridge, { x: at.mid.x + off * at.way.x, y: at.mid.y + off * at.way.y });
   }
   return pos;
 }
@@ -212,14 +252,21 @@ export function insideExits(
   for (const u of units) {
     const groups = mol.neighbours[u.bridge].filter((b) => !inSys.has(b));
     const at = pos.get(u.bridge);
-    if (groups.length !== 1 || !at) continue;
+    if (!groups.length || groups.length > (mol.input.ringsFlat ? 2 : 1) || !at) continue;
     const [p, q] = u.heads.map((h) => pos.get(h)!);
     const { mid } = across(p, q);
     const l = dist(at, mid) || 1;
     const way = { x: (at.x - mid.x) / l, y: (at.y - mid.y) / l };
+    // (inside a ring of seven: into its longer side, crossing nothing)
+    if (u.main.length === 7) {
+      if (groups.length === 1) hints.set(u.bridge, new Map([[groups[0], { x: at.x - way.x, y: at.y - way.y }]]));
+      continue;
+    }
     if (!crossesBondMiddle(u.main.map((a) => pos.get(a)!), at, way)) continue;
-    hints.set(u.bridge, new Map([[groups[0], { x: at.x + way.x, y: at.y + way.y }]]));
-    exits.push({ from: u.bridge, to: groups[0], len: GROUP_OUT });
+    const turns = groups.length === 1 ? [0] : [-GROUPS_APART / 2, GROUPS_APART / 2];
+    const ways = turns.map((t) => ({ x: way.x * ownMath.cos(t) - way.y * ownMath.sin(t), y: way.x * ownMath.sin(t) + way.y * ownMath.cos(t) }));
+    hints.set(u.bridge, new Map(groups.map((g, k) => [g, { x: at.x + ways[k].x, y: at.y + ways[k].y }])));
+    for (const g of groups) exits.push({ from: u.bridge, to: g, len: groups.length === 1 ? GROUP_OUT : TWO_GROUPS_OUT });
   }
   return { hints, exits };
 }

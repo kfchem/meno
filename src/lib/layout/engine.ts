@@ -31,7 +31,7 @@ import {
 } from "./assemble";
 import { cellsOf, type Cells } from "./cells";
 import { add, angleOf, dist, mirror, mirrorLines, MIRROR_TOL, rad, rotate, segmentsCross, sub, TIE, wrap } from "./geometry";
-import { bisectorMisses, hydrogenRunsInto, hydrogensMeet, hydrogenSpot, hydrogenWritten, INTO_ACROSS, INTO_UP, LABEL_ROOM, labelsCrowding, labelsOnVertices, layoutMetrics, readingsChosen, readingsOpen, SCORE_WEIGHTS, scoreUnder, trigonalBends, type Geometry, type LayoutMetrics } from "./metrics";
+import { bisectorMisses, hydrogenRunsInto, hydrogensMeet, hydrogenSpot, hydrogenWritten, inkBoxes, INTO_ACROSS, INTO_UP, LABEL_ROOM, labelsCrowding, labelsOnVertices, layoutMetrics, readingsChosen, readingsOpen, SCORE_WEIGHTS, scoreUnder, trigonalBends, type Geometry, type LayoutMetrics } from "./metrics";
 import { atomDepth, boxesDepth, isName, namesLaid, segmentMeetsBox } from "./names";
 import { LABEL_CLEARANCE, landingOf } from "./labelsRead";
 import { isMetal, key, METAL_BOND, orderOf, perceive, threeRingTip, type LayoutInput, type Molecule, type RingSystem } from "./perceive";
@@ -52,7 +52,7 @@ import { affineFit, axialOut, cageSides, flatCost, idealPolyhedron, keepsConfigu
 import { bridgedRings, cageCore, isCage, solidSized, WHOLE_SOLID_MOST_ATOMS } from "../chem/perception/cages";
 import { sharesThreeAtoms } from "../chem/perception/rings";
 import { markedInCages } from "../chem/perception/projection/cageMarks";
-import { formFaults, formsView, LABELS_NEAR, planarRingIn, seenFormsView, type FormFault, type FormsInfo } from "./cageForms";
+import { formFaults, formsView, LABEL_MARGIN, LABELS_NEAR, planarRingIn, seenFormsView, type FormFault, type FormsInfo } from "./cageForms";
 import { distinctFlats, openFlatFaults, solidStatesOpen } from "./openSolid";
 import { turnedApart, type JoinedSide, type Seen } from "./joinedCages";
 import { ringShape } from "../chem/perception/projection/ringShape";
@@ -120,6 +120,8 @@ export type Layout2D = {
    * (`Atom.reads`). Absent where none does.
    */
   reads?: ("left" | "right" | undefined)[];
+  /** Every ring system asked flat (`LayoutInput.ringsFlat`), and one of them has no flat drawing that reads: why. Not a drawing to be taken. */
+  notFlat?: NotFlat;
 } & Stereo;
 
 export function layout2D(input: LayoutInput): Layout2D {
@@ -376,6 +378,9 @@ const inside = { on: true, engaged: false };
 
 /** The drawings with a ring system drawn by its forms in them: each such system's atoms, and what its drawing says. */
 const drawnByForms = new WeakMap<Layout2D, readonly { atoms: readonly number[]; rule: FormsInfo }[]>();
+
+/** How each drawing `layoutInOrder` made was laid out: its molecule, its systems' kinds, whether with its bridges inside, and whether its sugars were set on it as chairs after (`glycosideOnChairs`). */
+const laidAs = new WeakMap<Layout2D, { mol: Molecule; way: Redo; inside: boolean; onChairs: boolean }>();
 
 /** The molecules laid out last, by the input as given: each drawing, handed out as a copy. */
 const laidOutAsGiven = new Map<string, Layout2D>();
@@ -705,6 +710,7 @@ function ringFaults(input: LayoutInput, mol: Molecule, out: Layout2D): number[] 
  * miss (`readerCounts`), each count apart - never a drawing that gains a fault for the bridge's sake.
  */
 function layoutInOrder(input: LayoutInput): Layout2D {
+  if (input.ringsFlat) return ringsLaidFlat(input);
   if (!inside.on) return laidInOrder(input);
   const was = { ...inside };
   inside.engaged = false;
@@ -733,6 +739,7 @@ function laidInOrder(input: LayoutInput): Layout2D {
     // (the aglycone kept as drawn: a system on it drawn by its forms is still that drawing's)
     const ruled = drawnByForms.get(asChairs.out);
     if (onChairs && ruled) drawnByForms.set(onChairs, ruled);
+    if (onChairs) laidAs.set(onChairs, { ...laidAs.get(asChairs.out)!, onChairs: true });
     return onChairs ?? asChairs.out;
   }
   const flat = layoutKinds(input, true);
@@ -837,9 +844,136 @@ function layoutKinds(input: LayoutInput, sugarsFlat: boolean): { out: Layout2D; 
       const score = drawingScore(input, mol, whole.out);
       if (!misread(input, whole.mol, whole.out).size && score < bestScore - 1e-9) [best, bestScore, way] = [whole.out, score, again];
     }
-    best = solidsOpened(input, mol, best, way, (i) => chairs.includes(i) || alone(i));
+    [best, way] = solidsOpened(input, mol, best, way, (i) => chairs.includes(i) || alone(i));
+    laidAs.set(best, { mol, way, inside: inside.on, onChairs: false });
     return { out: best, mol, chairs: chairs.length > 0 };
   }
+}
+
+/**
+ * `input` with every ring system laid flat (`LayoutInput.ringsFlat`): drawn as it is without that, and each system seen in space there - a
+ * solid, or its forms - laid flat instead, of its flat drawings (`flatOffers`) the one whose finished drawing reads best (`flatRead`),
+ * one system after another. What is flat already stays as it is, and so do a sugar's chairs (`sugarsFlat`). Where the best of them does
+ * not read as a flat drawing has to, the drawing says why (`Layout2D.notFlat`): it is not to be taken.
+ */
+function ringsLaidFlat(input: LayoutInput): Layout2D {
+  const { ringsFlat: _asked, ...usual } = input;
+  const drawn = layoutInOrder(usual);
+  const { mol, way, inside: within, onChairs } = laidAs.get(drawn)!;
+  const formed = new Set((drawnByForms.get(drawn) ?? []).flatMap((r) => r.atoms));
+  const inSpace = mol.systems.flatMap((sys, i) => (sys.rings.length > 1 && sys.atoms.some((a) => drawn.solid[a] || formed.has(a)) ? [i] : []));
+  if (!inSpace.length) return drawn;
+  const unshown = unread(usual, drawn);
+  const was = inside.on;
+  inside.on = within;
+  try {
+    const flat = perceive(input);
+    const opened = new Map(way.opened);
+    let best: LaidOut | null = null;
+    let notFlat: NotFlat | undefined;
+    for (const i of inSpace) {
+      let least: number[] | null = null;
+      let taken: SystemLayout | null = null;
+      for (const laid of flatOffers(flat, i)) {
+        const next = laidOut(usual, { ...way, opened: new Map([...opened, [i, laid]]), asked: true });
+        const read = flatRead(usual, next.mol, next.mol.systems[i], next.out);
+        if (!least || lessRead(read, least)) [best, least, taken] = [next, read, laid];
+      }
+      opened.set(i, taken!);
+      notFlat ??= whyNotFlat(least!, unshown);
+    }
+    const out = (onChairs && glycosideOnChairs(usual, best!)) || best!.out;
+    return notFlat ? { ...out, notFlat } : out;
+  } finally {
+    inside.on = was;
+  }
+}
+
+/**
+ * Every flat drawing of a molecule's ring system: with a one-atom bridge inside its ring where it has one (bridgeInside.ts), and without
+ * (`openFlat`); and its one cage laid flat, its bridges inside its outline (cageFlat.ts).
+ */
+function flatOffers(mol: Molecule, i: number): SystemLayout[] {
+  const all = () => {
+    const { flats, ...laid } = openFlat(mol, mol.systems[i]);
+    return (flats ?? [laid.pos]).map((pos) => ({ ...laid, pos }));
+  };
+  const was = inside.on;
+  try {
+    inside.on = true;
+    const within = all();
+    inside.on = false;
+    const cage = cageFlat(mol, mol.systems[i]);
+    return [...within, ...all(), ...(cage ? [{ pos: cage.pos, depth: cage.depth, marks: cage.marks, ...(cage.facing ? { facing: cage.facing } : {}) }] : [])];
+  } finally {
+    inside.on = was;
+  }
+}
+
+/** Why a ring system cannot be drawn flat (`Layout2D.notFlat`): a centre no mark shows as given; bonds of its rings that cross with nothing to say which is in front; a group, an atom or a label on something not its own. */
+export type NotFlat = "unshown" | "crossed" | "covered";
+
+/**
+ * How a finished drawing with a ring system laid flat reads, worst first: centres and double bonds that do not read as given; bonds of the
+ * system that cross with nothing to say which is in front (`crossedUnbroken`); an atom, a label or a group's bond of the system on
+ * something not its own; labels too near each other; bonds that cross, the one behind broken there; and the drawing's score.
+ */
+function flatRead(input: LayoutInput, mol: Molecule, sys: RingSystem, out: Layout2D): number[] {
+  const { faults, crossings } = faultsWith(mol, sys, out);
+  const own = new Set(sys.atoms);
+  // (a label on a bond by its letters where the page sets them: `lettersOnBonds`)
+  const here = faults.filter((f) => f.atoms.some((a) => own.has(a)) && !(f.atoms.length === 3 && f.kind.startsWith("label on a")));
+  const near = here.filter((f) => f.kind === LABELS_NEAR).length;
+  return [unread(input, out), crossedUnbroken(mol, sys, out), here.length - near + lettersOnBonds(input, mol, out, own), near, crossings, drawingScore(input, mol, out)];
+}
+
+/**
+ * How many times a label's letters lie on a bond not its own in a finished drawing, a ring system's atom (`own`) at one or the other, a
+ * margin round the letters: the symbol, and the H where the page sets it - beside the symbol, or over or under it between bonds on
+ * both sides (names `hydrogenSpot`). (`formFaults` has every H beside its symbol.)
+ */
+function lettersOnBonds(input: LayoutInput, mol: Molecule, out: Layout2D, own: ReadonlySet<number>): number {
+  const from = (a: number, b: number) => ({ x: out.x[b] - out.x[a], y: out.y[b] - out.y[a] });
+  let on = 0;
+  mol.el.forEach((el, a) => {
+    if (el === "C" || isName(el)) return;
+    const drawn = out.hydrogens.filter((h) => h.on === a).map((h) => ({ x: h.at.x - out.x[a], y: h.at.y - out.y[a] }));
+    const ways = [...mol.neighbours[a].map((b) => from(a, b)), ...drawn].map((v) => {
+      const l = ownMath.hypot(v.x, v.y) || 1;
+      return { x: v.x / l, y: v.y / l };
+    });
+    const boxes = inkBoxes(el, mol.hs[a], ways, input.atoms[a].labelSide);
+    for (const { a: p, b: q } of input.bonds) {
+      if (p === a || q === a || ![a, p, q].some((b) => own.has(b))) continue;
+      const m = LABEL_MARGIN;
+      if (boxes.some((b) => segmentMeetsBox(from(a, p), from(a, q), { x0: b.x0 - m, x1: b.x1 + m, y0: b.y0 - m, y1: b.y1 + m }))) on++;
+    }
+  });
+  return on;
+}
+
+/** How many centres and double bonds of a finished drawing do not read as given. */
+const unread = (input: LayoutInput, out: Layout2D) => misreadCentres(input, out).length + turnedDoubleBonds(input, out).length;
+
+/** Why a flat drawing with these counts (`flatRead`) is not to be taken, none where it is: by the first of them that a flat drawing has none of - `before`, what the drawing as it was did not show either. */
+function whyNotFlat([unshown, crossed, covered]: readonly number[], before: number): NotFlat | undefined {
+  return unshown > before ? "unshown" : crossed ? "crossed" : covered ? "covered" : undefined;
+}
+
+/** How many bonds of a ring system cross each other in a finished drawing with nothing to say which is in front: no depth that parts them, so no break. */
+function crossedUnbroken(mol: Molecule, sys: RingSystem, out: Layout2D): number {
+  const at = (a: number) => ({ x: out.x[a], y: out.y[a] });
+  const height = ([a, b]: readonly number[]) => (out.depth[a] ?? 0) + (out.depth[b] ?? 0);
+  const own = new Set(sys.atoms);
+  const bonds = sys.atoms.flatMap((a) => mol.neighbours[a].filter((b) => a < b && own.has(b) && mol.ringBonds.has(key(a, b))).map((b) => [a, b]));
+  const cross = (p: readonly number[], q: readonly number[]) => !p.some((a) => q.includes(a)) && height(p) === height(q) && segmentsCross(at(p[0]), at(p[1]), at(q[0]), at(q[1]));
+  return bonds.reduce((n, p, i) => n + bonds.slice(i + 1).filter((q) => cross(p, q)).length, 0);
+}
+
+/** Whether a drawing reads better than another by the first of their counts (`flatRead`) that differs. */
+function lessRead(read: readonly number[], than: readonly number[]): boolean {
+  const k = read.findIndex((c, i) => Math.abs(c - than[i]) > 1e-9);
+  return k >= 0 && read[k] < than[k];
 }
 
 /**
@@ -852,7 +986,7 @@ function layoutKinds(input: LayoutInput, sugarsFlat: boolean): { out: Layout2D; 
  * from the rings is laid out. And asked beside the solid, not for a drawing with nothing at fault: with its acetate written AcO, that label
  * stands near the lactone's O, where the solid has an O on a bond.
  */
-function solidsOpened(input: LayoutInput, mol: Molecule, drawn: Layout2D, way: Redo, held: (i: number) => boolean): Layout2D {
+function solidsOpened(input: LayoutInput, mol: Molecule, drawn: Layout2D, way: Redo, held: (i: number) => boolean): [Layout2D, Redo] {
   let best = drawn;
   const opened = new Map<number, SystemLayout>();
   mol.systems.forEach((sys, i) => {
@@ -867,7 +1001,7 @@ function solidsOpened(input: LayoutInput, mol: Molecule, drawn: Layout2D, way: R
     opened.set(i, flat);
     best = next;
   });
-  return best;
+  return [best, opened.size ? { ...way, opened } : way];
 }
 
 /** What is at fault in a finished drawing of a ring system with what hangs from it, and how many of its bonds cross (cageForms `formFaults`). */
@@ -1030,6 +1164,8 @@ type Redo = {
   sugarsFlat?: boolean;
   /** The systems laid flat in place of a solid (`readFlat`), each with its flat drawing (`clearFlat`). */
   opened?: ReadonlyMap<number, SystemLayout>;
+  /** Those systems laid flat because every ring system is asked flat (`ringsLaidFlat`). */
+  asked?: true;
 };
 
 type LaidOut = {
@@ -2044,7 +2180,11 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
     // (its cage alone, where only that is drawn with depth: `cageAsAlone`)
     const atoms = asAlone.has(i) ? sys.atoms.filter((a) => depth[a] != null) : sys.atoms;
     if (!atoms.length || depth[atoms[0]] == null) return;
-    if (turnedOver(atoms, used.get(i)!, (v) => ({ x: x[v], y: y[v] }))) for (const a of atoms) depth[a] = -depth[a]!;
+    if (turnedOver(atoms, used.get(i)!, (v) => ({ x: x[v], y: y[v] }))) {
+      for (const a of atoms) depth[a] = -depth[a]!;
+      // (and a group held on its bridge, at the bridge's depth: bridgeInside `insideDepth`)
+      if (redo.asked) for (const [to, from] of heldExits) if (mol.systemOf[from] === i && depth[to] != null) depth[to] = -depth[to]!;
+    }
   });
   // a ring bound face-on, seen from a little above: the half of it lower on
   // the page nearer - each atom as near as it is across the ring's axis
@@ -3020,7 +3160,7 @@ function lengthHeld(mol: Molecule, from: number, to: number): boolean {
  * molecule as it is.
  */
 function bridgedInside(mol: Molecule, sys: RingSystem): Molecule {
-  if (!inside.on || insideUnits(mol, sys).length || drawnAsCage(mol, sys)) return mol;
+  if (!inside.on || insideUnits(mol, sys).length || (!mol.input.ringsFlat && drawnAsCage(mol, sys))) return mol;
   const units = bridgesInside(mol, sys);
   if (units.length) inside.engaged = true;
   return onMainRings(mol, sys, units);
@@ -3043,8 +3183,9 @@ function withBridgesInside(mol: Molecule): Molecule {
 function laidInside(mol: Molecule, sys: RingSystem, units: readonly BridgeInside[], variant?: number): SystemLayout {
   const cost = (pos: Map<number, Point>) => flatCost(mol, sys, pos) + 20 * misshapen(mol, sys, pos) + 3 * narrowGap(mol, sys, pos);
   const roomed = (pos: Map<number, Point>) => cost(pos) + flatCost(mol, sys, pos, undefined, true) - flatCost(mol, sys, pos);
+  // (a bicycle on its own has nothing to give to: its main ring stays regular)
   const eased = (pos: Map<number, Point>) => {
-    if (flatCost(mol, sys, pos) < 1 && !narrowGap(mol, sys, pos)) return pos;
+    if (sys.rings.length === 2 || (flatCost(mol, sys, pos) < 1 && !narrowGap(mol, sys, pos))) return pos;
     const trial = new Map(pos);
     regularize(mol, sys, trial);
     setInside(units, trial);
