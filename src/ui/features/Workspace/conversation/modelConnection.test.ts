@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import type { PythonPlugin } from "../../../../lib/calc/catalog";
 import type { PluginWorker } from "../../../../lib/plugins/process";
-import { consentOf, modelConnection, NOT_READ, REPLY_MS, replyOf, type ModelSteps } from "./modelConnection";
+import { WorkerQueue } from "../../../../lib/plugins/queue";
+import { ChemClient } from "../../../../lib/roles/client";
+import { consentOf, modelConnection, NOT_READ, REPLY_MS, replyOf, silentSaid, type ModelSteps } from "./modelConnection";
 
 const plugin = { id: "talker", name: "Talker", roleHosts: { "language-model": ["api.example.com", "files.example.com"] }, roleOptions: {} } as unknown as PythonPlugin;
 
@@ -13,8 +15,8 @@ function steps(o: { yes?: boolean; before?: boolean; running?: boolean; answer?:
   const conversed: unknown[] = [];
   const worker = {
     chem: {
-      request: vi.fn(async (op: string, args: unknown, ms: number, heard?: (t: string) => void) => {
-        done.push(`ask ${op} ${ms}`);
+      request: vi.fn(async (op: string, args: unknown, how: { ms: number }, heard?: (t: string) => void) => {
+        done.push(`ask ${op} ${how.ms}`);
         conversed.push(args);
         for (const part of o.parts ?? []) heard?.(part);
         if (o.held) await o.held;
@@ -144,20 +146,103 @@ describe("a model's plugin's answer, read strictly", () => {
     expect(parts).toEqual(["It is ", "ethanol."]);
   });
 
-  it("ends a reply under way on Stop - its worker stopped - and stops nothing where none is under way", async () => {
-    let go!: () => void;
-    const t = steps({ before: true, held: new Promise<void>((r) => (go = r)) });
-    const c = modelConnection(plugin, t.s);
+});
+
+describe("a model's plugin's worker, a request under way", () => {
+  /** Talker as Meno keeps a plugin: its questions on the host's queue, each handed to a worker the test speaks for. */
+  function talker() {
+    const lines = new Set<(line: string) => void>();
+    /** Each worker started: the requests handed to it, and how it was stopped - for a fault of its own, or as taken back. */
+    const workers: { asked: { id: number; said: { text: string }[] }[]; stopped?: "at fault" | "taken back" }[] = [];
+    const queue = new WorkerQueue(async () => {
+      const w: (typeof workers)[number] = { asked: [] };
+      workers.push(w);
+      return { send: (line: string) => void w.asked.push(JSON.parse(line)), stop: (takenBack?: boolean) => void (w.stopped = takenBack ? "taken back" : "at fault") };
+    });
+    const chem = new ChemClient({ send: () => undefined, listen: (f) => (lines.add(f), () => void lines.delete(f)) }, undefined, "Talker", undefined, queue);
+    const s: ModelSteps = { ...steps({ before: true }).s, worker: async () => (await queue.up(), { chem } as unknown as PluginWorker) };
+    return { workers, say: (m: object) => lines.forEach((f) => f(JSON.stringify(m))), connection: () => modelConnection(plugin, s) };
+  }
+  const saying = (text: string) => ({ ...request, said: [{ by: "person" as const, text, at: 1 }] });
+  /** What a reply came to, so far. */
+  const cameTo = (p: Promise<unknown>) => {
+    const o: { reply?: unknown; error?: string } = {};
+    p.then(
+      (v) => (o.reply = v),
+      (e: Error) => (o.error = e.message),
+    );
+    return o;
+  };
+
+  it("that never answers is given up on by itself after 10 minutes, in words, its worker stopped", async () => {
+    vi.useFakeTimers();
+    try {
+      const t = talker();
+      const got = cameTo(t.connection().send(request));
+      await vi.advanceTimersByTimeAsync(REPLY_MS - 1000);
+      expect([t.workers[0].asked.length, got, t.workers[0].stopped]).toEqual([1, {}, undefined]);
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(got).toEqual({ error: "Talker said nothing for 10 minutes, so Meno stopped waiting. What was done before that is kept: send a message to go on." });
+      expect(got.error).toBe(silentSaid("Talker"));
+      expect(t.workers[0].stopped).toBe("at fault");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("is waited for however long it thinks, so long as a part - an empty one too - comes within each 10 minutes", async () => {
+    vi.useFakeTimers();
+    try {
+      const t = talker();
+      const got = cameTo(t.connection().send(request, () => undefined));
+      await vi.advanceTimersByTimeAsync(0);
+      const { id } = t.workers[0].asked[0];
+      // (half an hour in all: nothing said but that it is still coming)
+      for (let k = 0; k < 3; k++) {
+        await vi.advanceTimersByTimeAsync(REPLY_MS - 1000);
+        t.say({ id, partial: "" });
+      }
+      await vi.advanceTimersByTimeAsync(REPLY_MS - 1000);
+      expect(got).toEqual({});
+      t.say({ id, ok: true, result: { text: "It is ethanol." } });
+      await vi.advanceTimersByTimeAsync(0);
+      expect(got).toEqual({ reply: { text: "It is ethanol." } });
+      expect(t.workers[0].stopped).toBeUndefined();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("fails at once on Stop, in the words given, its worker stopped as taken back; with none under way, Stop stops nothing", async () => {
+    const t = talker();
+    const c = t.connection();
     c.stop!("Stopped, as asked");
-    expect(t.done).toEqual([]);
+    expect(t.workers).toEqual([]);
     const sent = c.send(request);
-    await vi.waitFor(() => expect(t.done).toContain(`ask converse ${REPLY_MS}`));
+    await vi.waitFor(() => expect(t.workers[0]?.asked).toHaveLength(1));
     c.stop!("Stopped, as asked");
-    expect(t.done).toContain("stop talker");
-    go();
-    await sent;
-    // (its reply come: nothing under way to stop)
+    expect(t.workers[0].stopped).toBe("taken back");
+    await expect(sent).rejects.toThrow("Stopped, as asked");
+    // (the next goes to a worker started afresh, and once its reply has come there is nothing to stop)
+    const next = c.send(request);
+    await vi.waitFor(() => expect(t.workers[1]?.asked).toHaveLength(1));
+    t.say({ id: t.workers[1].asked[0].id, ok: true, result: { text: "It is ethanol." } });
+    await expect(next).resolves.toEqual({ text: "It is ethanol." });
     c.stop!("Stopped, as asked");
-    expect(t.done.filter((d) => d === "stop talker")).toHaveLength(1);
+    expect(t.workers[1].stopped).toBeUndefined();
+  });
+
+  it("stopped, leaves another conversation's request waiting behind it to be answered", async () => {
+    const t = talker();
+    const [first, second] = [t.connection(), t.connection()];
+    const one = first.send(saying("first")).catch((e: Error) => e.message);
+    await vi.waitFor(() => expect(t.workers[0]?.asked).toHaveLength(1));
+    const two = second.send(saying("second"));
+    await Promise.resolve();
+    first.stop!("Stopped, as asked");
+    expect(await one).toBe("Stopped, as asked");
+    await vi.waitFor(() => expect(t.workers[1]?.asked.map((q) => q.said[0].text)).toEqual(["second"]));
+    t.say({ id: t.workers[1].asked[0].id, ok: true, result: { text: "Here." } });
+    await expect(two).resolves.toEqual({ text: "Here." });
   });
 });

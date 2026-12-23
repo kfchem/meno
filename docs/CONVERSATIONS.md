@@ -1570,14 +1570,23 @@ a part a line, before its answer (PLUGINS.md, *converse*); a plugin that
 does not gives its reply whole, and it is shown whole. Meno waits up to 10 minutes - as
 long as a model service's own SDK waits for one request by default - for
 the reply whole, or from the last part of it that came; a plugin gives up
-within that, in words (`REPLY_MS`). The words so far are shown as they
+within that, in words (`REPLY_MS`). It is as long between two parts as
+before the first: a model may think as long between two words, and a
+plugin need not say meanwhile that the reply is still coming. A model
+that says nothing for all of it is waited for no longer: its worker is
+stopped, and the turn ends by itself, said so in the conversation, with
+what was said and changed till then kept. The words so far are shown as they
 come: in the column, gathered and shown once a frame at most; on the
 page's card, its latest lines, laid anew about once a second, the card
 gliding to its end as it grows - so that a long reply never holds up the
 drawing, and nothing jumps. Should the plugin fail, or its connection
 break, as the words come, what came is kept as its words and the
 conversation says plainly that the reply broke off, and why. Its tools and what the plugin keeps come with its answer, and
-nothing it says is kept till then. What the plugin answers is read strictly:
+nothing it says is kept till then. *Stop* lets go of the request there and
+then, however long it has been silent: the worker on it is stopped as
+taken back by the person, so that its notice at the window's foot goes at
+once, as no failure, and another conversation's request waiting behind it
+is still answered, by a worker started afresh. What the plugin answers is read strictly:
 its words, plain text, and the tools it calls, each by name with its
 arguments - or its error; anything else is refused, never guessed at
 (conversation/modelConnection `replyOf`). With them, what the plugin keeps
