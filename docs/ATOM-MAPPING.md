@@ -658,8 +658,14 @@ schemes on one page each start at 1.
 - **A step that no longer stands** - its structures edited, its arrow
   deleted or come to mean no reaction - parts the scheme: what comes after
   it is a scheme of its own, numbered from its own first reactants, in the
-  same step. Mapped again, the whole is one scheme again. Undo gives every
-  number back as it was.
+  same step. What the map wrote goes with it: a structure of a deleted
+  arrow that no other map holds keeps no map number and no reacting
+  centre, on the drawing or in 3D. Mapped again, the whole is one scheme
+  again. Undo gives every number back as it was.
+- **A mapped reaction copied**, with a paste or a drag, has the map of the
+  copy: it is numbered as a scheme of its own, and deleting either arrow
+  leaves the other's numbers alone. An arrow copied without all of its
+  structures brings no map; *Atom map* makes one.
 - **Two drawings of one compound** (the end of one row, the start of the
   next) are two structures: only a map the chemist makes between them -
   both selected, *Atom map* - joins them into one scheme.

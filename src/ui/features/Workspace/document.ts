@@ -2338,7 +2338,7 @@ export function removeArrow(
   id: number,
 ): WorkspaceDocument {
   const arrows = doc.arrows.filter((a) => a.id !== id);
-  return arrows.length === doc.arrows.length ? doc : withoutArrowsOf({ ...doc, arrows }, new Set([id]));
+  return arrows.length === doc.arrows.length ? doc : withoutArrowsOf({ ...doc, arrows }, doc, new Set([id]));
 }
 
 // --- electron-pushing arrows: utils/relations -----------------------------
@@ -2604,7 +2604,7 @@ export function deleteDrawn(
   ) {
     return rest;
   }
-  return withoutArrowsOf({ ...rest, arrows: keptArrows, pluses: keptPluses, captions: keptCaptions }, arrows);
+  return withoutArrowsOf({ ...rest, arrows: keptArrows, pluses: keptPluses, captions: keptCaptions }, doc, arrows);
 }
 
 // --- words ---------------------------------------------------------------------
@@ -3143,8 +3143,13 @@ function withCaptionsBy(doc: WorkspaceDocument, by: Map<number, { x: number; y: 
   };
 }
 
-/** `doc` with the words over the arrows `gone` left where they are, over nothing. */
-function withoutArrowsOf(doc: WorkspaceDocument, gone: ReadonlySet<number>): WorkspaceDocument {
+/**
+ * `next`, which holds the arrows `gone` no more, with what they left behind made good: the numbers and reacting centres their atom maps
+ * showed (in `before`) taken off the drawing and its molecules in 3D, the maps that stay numbered in their schemes as they now are
+ * (`mapsWritten`), and the words over them left where they are, over nothing.
+ */
+function withoutArrowsOf(next: WorkspaceDocument, before: WorkspaceDocument, gone: ReadonlySet<number>): WorkspaceDocument {
+  const doc = before.arrows.some((a) => a.atomMap && gone.has(a.id)) ? { ...next, ...mapsWritten(next, pageMaps(before)) } : next;
   if (!doc.captions?.some((c) => c.arrow != null && gone.has(c.arrow))) return doc;
   return {
     ...doc,

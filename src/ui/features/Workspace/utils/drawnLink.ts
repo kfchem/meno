@@ -4,7 +4,7 @@ import { drawingOf } from "../chem/drawing";
 import { keepsAny, statedOf } from "../configuration/kept";
 import { identityInputOf } from "../chem/identityOf";
 import { unitsOf, type GivenPlace, type IdentityInput } from "../../../../lib/chem/identity";
-import type { Model, Molecule3D } from "../store/types";
+import type { ArrowAtomMap, Model, Molecule3D } from "../store/types";
 
 type Atom = Model["atoms"][number];
 type Bond = Model["bonds"][number];
@@ -258,4 +258,22 @@ export function relinked<M extends Pick<Molecule3D, "drawnFrom" | "drawnAs">>(
     bonds: part.bonds.map((b) => ({ ...b, a: idOf(b.a) ?? b.a, b: idOf(b.b) ?? b.b })),
   };
   return { ...m, drawnFrom, drawnAs: signatureOf(renamed, drawnFrom.filter((id): id is number => id != null)) };
+}
+
+/**
+ * An arrow's atom map pasted with the reaction it is of, tied to the pasted drawing's atoms, which `idOf` renames, in `model`, the
+ * page with them put down: of the drawing as it is where it was so in what was copied (`part`), of the drawing before a change where
+ * it was not. None where not every drawn atom it holds came with it: it is the map of that whole reaction, and on the atoms it was
+ * copied from it would number, and clear, what is another arrow's.
+ */
+export function mapRelinked(map: ArrowAtomMap, part: Model, model: Model, idOf: (id: number) => number | undefined): ArrowAtomMap | undefined {
+  const ids = [...map.reactant.drawnFrom, ...map.product.drawnFrom].filter((id): id is number => id != null);
+  if (ids.some((id) => idOf(id) == null)) return undefined;
+  const tied = (side: ArrowAtomMap["reactant"]) => ({ ...side, drawnFrom: side.drawnFrom.map((id) => (id == null ? null : idOf(id)!)) });
+  return {
+    ...map,
+    ...(signatureOf(part, ids) === map.drawnAs ? { drawnAs: signatureOf(model, ids.map((id) => idOf(id)!)) } : {}),
+    reactant: tied(map.reactant),
+    product: tied(map.product),
+  };
 }

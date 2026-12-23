@@ -42,7 +42,7 @@ import { keepingCentres } from "../../configuration/turnedOver";
 import { endsRenamed } from "../../utils/cycles";
 import { selectionScheme, wordsLeft } from "../../utils/selectionScheme";
 import { atomsMiddle, turnOf } from "../../utils/turnBy";
-import { relinked } from "../../utils/drawnLink";
+import { mapRelinked, relinked } from "../../utils/drawnLink";
 import { pictureBytes } from "../../../../../lib/picture/held";
 import { resultKey } from "../../../../../lib/calc/results";
 import type { SavedText, Workspace } from "../../utils/workspace";
@@ -1065,7 +1065,14 @@ export const createModelSlice = (
     if (gesture == null) set((prev: EditorState) => ({ ...prev, appeared: appearedNow(prev.appeared, start, next.atoms.length, performance.now()) }));
     // (put down as a drag begins - a copy dragged: the drag's own step, one undo for both, and Escape takes both back - dropMoveAtoms)
     const pasted = doc.edit(step ?? "paste", (d) => {
-      const model = next.atoms.length || carried.length ? ops.withImportedScheme(ops.appendModel(d, next), ops.schemeOf(tied)) : words.length || shapes.length || arrows.length || pluses.length || cycles.length ? ops.withImportedScheme(d, ops.schemeOf(tied)) : d;
+      const laid = ops.appendModel(d, next);
+      // (a mapped arrow's map of the pasted reaction, not of the one copied: utils/drawnLink)
+      const mapped = arrows.map(({ atomMap, ...a }) => {
+        const map = atomMap && mapRelinked(atomMap, next, laid.model, (id) => idOf.get(id));
+        return map ? { ...a, atomMap: map } : a;
+      });
+      const scheme = ops.schemeOf({ ...tied, ...(arrows.length ? { arrows: mapped } : {}) });
+      const model = next.atoms.length || carried.length ? ops.withImportedScheme(laid, scheme) : words.length || shapes.length || arrows.length || pluses.length || cycles.length ? ops.withImportedScheme(d, scheme) : d;
       const withPictures = pictures.reduce((doc2, { id: _, ...p }) => ops.addPicture(doc2, p), model);
       const withPdfs = pdfs.reduce((doc2, { id: _, reading: _r, ...p }) => ops.addPdf(doc2, p), withPictures);
       const withSlides = inks.reduce((doc2, { id: _, ...k }) => ops.addInk(doc2, k), slides.reduce((doc2, { id: _, ...s }) => ops.addSlide(doc2, s), withPdfs));
