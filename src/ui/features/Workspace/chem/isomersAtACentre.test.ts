@@ -107,6 +107,17 @@ describe("an arrangement nobody gave", () => {
       expect([c.name, marks(twice), drawnText(twice)]).toEqual([c.name, marks(once), drawnText(once)]);
     }
   });
+
+  it("is marked and stays open where a drawing whose hydrogens are counted on the centre is cleaned up", { timeout: measured(30000) }, async () => {
+    for (const c of COMPOUNDS) {
+      const hs = c.groups.filter((g) => g === "H").length;
+      for (let counted = 1; counted <= hs; counted++) {
+        const drawn = drawnAs(isomersOf(c)[0], numbers(counted + 4), counted);
+        const cleaned = await laidOut(drawn, MENO);
+        expect([c.name, counted, marks(cleaned), drawnText(cleaned) === drawnText(drawn)]).toEqual([c.name, counted, c.isomers.length > 1 ? [arrangementSaid(c.centre)] : [], true]);
+      }
+    }
+  });
 });
 
 describe("an arrangement given", () => {
