@@ -4,7 +4,7 @@ import { styleOf } from "../../../../lib/chem/style";
 import { cycleThings, snapToCycles } from "./cycles";
 import { emptyWorkspaceDocument, expandAbbreviation, GROUP_STEP } from "../document";
 import { drawnFoot, freeRoomFor } from "./freePlace";
-import { gestureUnderWay, wordsUnderWay } from "../store/gesture";
+import { onceFree } from "../store/gesture";
 import { selectedOf } from "../store/slices/selectionSlice";
 import { ringAtPoint } from "./ringBySize";
 import { grownBy, putGrown, RING_STEP } from "./grow";
@@ -76,18 +76,8 @@ export async function whileOpen<T>(store: Pick<FoundStore, "getState" | "subscri
 export function putDownFound(store: FoundStore, asked: EditorState["quickAdd"], drawn: Model, step: string, dropped: () => boolean): boolean {
   if (!asked || dropped()) return false;
   if (store.getState().quickAdd === asked) return putDownSmiles(store, asked, drawn, step);
-  const busy = (st: EditorState) => gestureUnderWay(st) || wordsUnderWay(st);
-  const put = () => {
+  onceFree(store, () => {
     if (!dropped()) arrivedAt(store, asked.at, drawn, step);
-  };
-  if (!busy(store.getState())) {
-    put();
-    return true;
-  }
-  const off = store.subscribe((st) => {
-    if (busy(st)) return;
-    off();
-    put();
   });
   return true;
 }

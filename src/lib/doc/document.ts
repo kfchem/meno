@@ -220,6 +220,11 @@ export interface DocumentStore<T> {
    */
   lastChange(): "edit" | "travel" | "reset" | "amend";
   /**
+   * How many edits have been made to it so far, those that only joined the step on top (`EditMeta.joinTop`) not among them: whether
+   * anybody has changed it since, apart from what settled by itself.
+   */
+  editsMade(): number;
+  /**
    * A document of its own, made as this one was - what follows from an
    * edit, what a step costs, the count undo does not take back - holding its
    * present state, its count the most this one's has reached, and none of its
@@ -302,6 +307,7 @@ export function createDocument<T>(
   //  listener makes as it is told of one is made within it too: none does today)
   let acting: { label: string; meta: EditMeta; made: boolean } | null = null;
   let edits = 0;
+  let madeEdits = 0;
   // (nothing of the history gone back on while a change set runs)
   const unmoved = () => {
     if (acting) throw new Error("Nothing of the history is gone back on while a change set runs");
@@ -399,6 +405,7 @@ export function createDocument<T>(
       future = [];
       if (acting) acting.made = true;
       edits++;
+      if (!joins) madeEdits++;
       notify();
       return true;
     },
@@ -554,6 +561,7 @@ export function createDocument<T>(
 
     travelled: () => travelled,
     lastChange: () => last,
+    editsMade: () => madeEdits,
 
     fork: () => createDocument(lifted(present.state), options),
 

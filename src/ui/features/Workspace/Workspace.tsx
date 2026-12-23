@@ -1469,8 +1469,8 @@ function WorkspaceContent({
       }
       // (a 3D structure being made, none of it on the page yet: an undo ends the making - what was drawn is not taken away for it)
       if (undoEndsMaking(n, landing3d.current)) return true;
-      // (nor for a paste none of which is on the page yet: an undo drops it)
-      if (n < 0 && dropPaste()) return true;
+      // (nor for a paste none of which is on the page yet and since which nothing was done: an undo drops it)
+      if (dropPaste(n)) return true;
       return s.holdUndo(n);
     });
     // (a gesture lost - the window left, the pointer taken: let go, its flags with it)

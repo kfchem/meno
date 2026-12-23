@@ -2,7 +2,7 @@ import { chemAtHand, chemWorker } from "../../../../lib/roles/worker";
 import { SmilesNotRead } from "../../../../lib/chem/smilesWhy";
 import type { Model } from "../store/types";
 import { editorModelOf, processFileContent } from "../utils/io";
-import { laidOut, notShownOf, openAsCame, runsAsCame, type OpenDoubles } from "./cleanUp";
+import { fragmentsHolding, laidOut, notShownOf, openAsCame, partOf, runsAsCame, type OpenDoubles } from "./cleanUp";
 import { givenOf, type Given } from "./givenConfiguration";
 import type { ConfiguredCentre, IsomerConfiguration } from "../../../../lib/chem/stereoOpen";
 import { arrangementsMarked } from "./arrangementsMarked";
@@ -77,8 +77,32 @@ export async function smilesArriving(text: string, style?: DrawingStyle, after: 
   return { ...drawn, opens };
 }
 
+/**
+ * What the structures that hold `atoms` leave open as they are drawn on the page now, told of these atoms alone, each by its place among
+ * them - an edited paste's (utils/opensSaid) - as `smilesArriving` tells it of the structure as it came.
+ */
+export function opensAt(model: Model, atoms: readonly number[]): Opens {
+  return async (stop) => {
+    await turn();
+    if (stop?.aborted) return undefined;
+    const place = new Map(atoms.map((id, i) => [id, i]));
+    const part = partOf(model, new Set(fragmentsHolding(model, atoms).flatMap((f) => [...f])));
+    if (!part.atoms.length) return undefined;
+    const block = blockOf(part);
+    await turn();
+    const ends = new Map(part.bonds.map((b) => [b.id, [b.a, b.b]]));
+    const mine = (i: number) => (ends.get(block.bonds[i]) ?? [NaN]).every((id) => place.has(id));
+    const own = (open: { atoms: number[]; bonds?: number[]; cumulated?: number[][] }) => ({
+      atoms: open.atoms.flatMap((i) => (place.has(block.atoms[i]) ? [place.get(block.atoms[i])!] : [])),
+      bonds: (open.bonds ?? []).filter(mine),
+      cumulated: (open.cumulated ?? []).filter((run) => run.every(mine)),
+    });
+    return opensOf(block.molblock, own, stop);
+  };
+}
+
 /** What a structure's MOL block leaves open (chem/openStereo), its atoms told as `own` tells them: no answer in time is `OPEN_NOT_TOLD`. */
-async function opensOf(molblock: string, own: (open: { atoms: number[] }) => object, signal?: AbortSignal): ReturnType<Opens> {
+async function opensOf(molblock: string, own: (open: { atoms: number[]; bonds?: number[]; cumulated?: number[][] }) => object, signal?: AbortSignal): ReturnType<Opens> {
   const asked = openStereo(null, [molblock], undefined, undefined, undefined, STEREO_ASK_MS, signal).then((o) => o.left);
   return withinTime(asked, STEREO_ASK_MS).then(
     (open) => stereoOpenOf(own(open)),

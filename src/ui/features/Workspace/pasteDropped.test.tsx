@@ -7,15 +7,18 @@ import { createWorkspaceDocument } from "./document";
 import { useClipboardActions } from "./clipboardActions";
 import { writeClipboard } from "../../../lib/clipboard";
 import { layout2D, type LayoutInput } from "../../../lib/layout/engine";
+import { holdSteps, takeSteps } from "../../../lib/doc/takeSteps";
 import { decidingWaited } from "../../../lib/chem/isomers";
 import type { IdentityInput } from "../../../lib/chem/identity";
 import { jobsWaiting } from "../../../lib/work/keptWorker";
-import { OPEN_NOT_TOLD_SAID } from "./chem/fromSmiles";
+import { OPEN_NOT_TOLD_SAID, smilesArriving, withoutStereoOpen } from "./chem/fromSmiles";
+import { putDownFound } from "./utils/quickAddSmiles";
 import { measured } from "../../../testing/timeouts";
 
-// A SMILES pasted is on the page as soon as it is laid out, what stereo it leaves open said once it is worked out; and what is still to
-// come of it is dropped as soon as nobody waits for it: an undo, a page wiped, the structure deleted. The hook as the page runs it, the
-// layout and the open places worked out by a stand-in for their workers, which answers when the test lets it.
+// A SMILES pasted is on the page as soon as it is laid out, whatever is done there meanwhile - other drawings edited or deleted, the page
+// wiped - unless an undo takes the paste itself back, or the page is closed; and what stereo it leaves open is said once it is worked out,
+// of the drawing as it then is. The hook as the page runs it, the layout and the open places worked out by a stand-in for their workers,
+// which answers when the test lets it.
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 extend(THREE as never);
@@ -89,7 +92,28 @@ async function mounted() {
   });
   const close = () => act(async () => void root.unmount());
   unmounts.push(close);
-  return { doc, store, said, clip: out.clip!, close, atoms: () => store.getState().model.atoms.length };
+  // (an undo as every path takes it, the page's hold asked first: Workspace)
+  holdSteps(doc, (n) => out.clip!.dropPaste(n));
+  const undo = (n = 1) => takeSteps(doc, -n);
+  const elements = () => store.getState().model.atoms.map((a) => a.el).join("");
+  /** Another drawing's step: one atom put down far away. */
+  const drawn = (el: string, x = 500) => store.getState().pasteModel({ atoms: [{ id: 1, el, x, y: 500 }], bonds: [] } as never);
+  return { doc, store, said, clip: out.clip!, close, undo, elements, drawn, atoms: () => store.getState().model.atoms.length };
+}
+type Page = Awaited<ReturnType<typeof mounted>>;
+/** What the layouts asked so far wait for, answered. */
+const letLayouts = async () => {
+  Held.holds.delete("layout");
+  for (const w of Held.made) if (w.kind === "layout" && !w.ended) for (const q of w.got.splice(0)) await w.answer(q);
+};
+/** `smiles` pasted, its layout held: under way once its layout is asked. */
+async function pastingHeld(page: Page, smiles: string, at = { x: 0, y: 0 }) {
+  Held.holds.add("layout");
+  const before = Held.asked("layout").length;
+  await writeClipboard([{ flavor: "text", text: smiles }]);
+  const p = pasting(page.clip, at);
+  await until(() => Held.asked("layout").length > before);
+  return p;
 }
 
 /** A SMILES pasted, with one centre it says nothing of: whether it ended, and its end. */
@@ -129,11 +153,11 @@ describe("a SMILES pasted", () => {
     expect(said).toEqual([OPEN_NOT_TOLD_SAID]);
   });
 
-  it("deleted, undone or drawn otherwise before that is told nothing of it, and the work is dropped where it is gone", { timeout: measured(1000) }, async () => {
-    for (const how of ["wiped", "undone", "changed"] as const) {
+  it("undone or deleted before that is told nothing of it, and the work is dropped", { timeout: measured(1000) }, async () => {
+    for (const how of ["wiped", "undone"] as const) {
       for (const w of Held.made) w.got = [];
       Held.holds = new Set(["deciding"]);
-      const { doc, store, said, clip, atoms, close } = await mounted();
+      const { store, said, clip, atoms, close, undo } = await mounted();
       await writeClipboard([{ flavor: "text", text: OPEN }]);
       const p = pasting(clip);
       await until(() => atoms() === 6 && Held.asked("deciding").length === 1);
@@ -141,49 +165,153 @@ describe("a SMILES pasted", () => {
       if (how === "wiped") {
         store.getState().selectAll();
         store.getState().deleteSelection();
-        expect(atoms()).toBe(0);
-      } else if (how === "undone") {
-        doc.undo();
-        expect(atoms()).toBe(0);
-      } else {
-        const { model } = store.getState();
-        store.setState({ model: { ...model, atoms: model.atoms.map((a) => (a.el === "O" ? { ...a, el: "N" } : a)) } });
-        await w.answer(w.got[0]);
-      }
+      } else undo();
+      expect(atoms()).toBe(0);
       await p.end;
       expect(said, how).toEqual([]);
       await vi.waitFor(() => expect(jobsWaiting(), how).toBe(0), { timeout: 3000 });
-      expect(w.ended, how).toBe(how !== "changed");
+      expect(w.ended, how).toBe(true);
+      await close();
+    }
+  });
+
+  it("back on the page before that - an undo and a redo, a delete undone - is told what it leaves open all the same", { timeout: measured(1500) }, async () => {
+    for (const how of ["undone and redone", "deleted and undone"] as const) {
+      for (const w of Held.made) w.got = [];
+      Held.holds = new Set(["deciding"]);
+      const { doc, store, said, clip, atoms, close, undo } = await mounted();
+      await writeClipboard([{ flavor: "text", text: OPEN }]);
+      const p = pasting(clip);
+      await until(() => atoms() === 6 && Held.asked("deciding").length === 1);
+      if (how === "undone and redone") undo();
+      else {
+        store.getState().selectAll();
+        store.getState().deleteSelection();
+      }
+      await p.end;
+      expect([atoms(), said]).toEqual([0, []]);
+      Held.holds.clear();
+      if (how === "undone and redone") doc.redo();
+      else undo();
+      expect(atoms()).toBe(6);
+      await vi.waitFor(() => expect(said, how).toHaveLength(1), { timeout: 3000 });
+      expect(said[0]).toContain("1 stereocentre");
+      await close();
+    }
+  });
+
+  it("edited before that is told what it leaves open as it is drawn then, and never what it was", { timeout: measured(1500) }, async () => {
+    // (2-pentanol: its centre lost with the O made another C, and kept with it made an N; another drawing's edit is no edit of it)
+    for (const [to, words] of [["C", 0], ["N", 1], ["other", 1]] as const) {
+      for (const w of Held.made) w.got = [];
+      Held.holds = new Set(["deciding"]);
+      const { store, said, clip, atoms, close, drawn } = await mounted();
+      await writeClipboard([{ flavor: "text", text: "CC(O)CCC" }]);
+      const p = pasting(clip);
+      await until(() => atoms() === 6 && Held.asked("deciding").length === 1);
+      const w = Held.at("deciding");
+      const first = w.got[0];
+      if (to === "other") drawn("O");
+      else {
+        const { model } = store.getState();
+        store.setState({ model: { ...model, atoms: model.atoms.map((a) => (a.el === "O" ? { ...a, el: to } : a)) } });
+      }
+      Held.holds.clear();
+      if (!w.ended) await w.answer(first);
+      await p.end;
+      expect(said, to).toHaveLength(words);
+      if (words) expect(said[0]).toContain("1 stereocentre");
       await close();
     }
   });
 });
 
 describe("a paste still being laid out", () => {
-  it("is dropped by an undo asked meanwhile: nothing of it is put down, and nothing on the page is undone", async () => {
-    const { doc, said, clip, atoms } = await mounted();
+  it("is dropped by an undo asked meanwhile, where nothing was done since: nothing of it is put down, and nothing on the page is undone", async () => {
+    const page = await mounted();
+    const { said, atoms, undo } = page;
     await writeClipboard([{ flavor: "text", text: "CCO" }]);
-    await pasting(clip).end;
+    await pasting(page.clip).end;
     expect(atoms()).toBe(3);
-    Held.holds.add("layout");
-    const before = Held.asked("layout").length;
-    await writeClipboard([{ flavor: "text", text: OPEN }]);
-    const p = pasting(clip);
-    await until(() => Held.asked("layout").length > before);
-    expect(clip.dropPaste()).toBe(true);
+    const p = await pastingHeld(page, OPEN);
+    expect(undo()).toBe("held");
     await p.end;
     expect([atoms(), said]).toEqual([3, []]);
     // (a late answer of it changes nothing)
-    for (const w of Held.made.filter((x) => x.kind === "layout")) await w.answer(w.got[w.got.length - 1]);
+    await letLayouts();
     expect(atoms()).toBe(3);
     // (none left: the next undo is of the page)
-    expect(clip.dropPaste()).toBe(false);
-    doc.undo();
+    expect(undo()).toBe("taken");
     expect(atoms()).toBe(0);
   });
 
+  it("arrives where something was drawn meanwhile and undone: that goes first; a second undo drops the paste", async () => {
+    for (const second of [false, true]) {
+      const page = await mounted();
+      page.drawn("Br");
+      const p = await pastingHeld(page, "CCO");
+      page.drawn("N", 900);
+      page.undo();
+      expect(page.elements()).toBe("Br");
+      if (second) page.undo();
+      await letLayouts();
+      await p.end;
+      expect(page.elements()).toBe(second ? "Br" : "BrCCO");
+      // (arrived, it is the step an undo takes back; dropped, the one before it is)
+      page.undo();
+      expect(page.elements()).toBe(second ? "" : "Br");
+      await page.close();
+    }
+  });
+
+  it("with another begun after it: an undo drops the later one, the next the first; the first arrived, the later is still the one", async () => {
+    const both = await mounted();
+    const [a, b] = [await pastingHeld(both, "CCO"), await pastingHeld(both, "CCN", { x: 300, y: 0 })];
+    both.undo();
+    await letLayouts();
+    await Promise.all([a.end, b.end]);
+    expect(both.elements()).toBe("CCO");
+    await both.close();
+
+    const none = await mounted();
+    const all = [await pastingHeld(none, "CCO"), await pastingHeld(none, "CCN", { x: 300, y: 0 })];
+    none.undo();
+    none.undo();
+    await letLayouts();
+    await Promise.all(all.map((p) => p.end));
+    expect(none.elements()).toBe("");
+    await none.close();
+
+    const one = await mounted();
+    const first = await pastingHeld(one, "CCO");
+    const later = await pastingHeld(one, "CCN", { x: 300, y: 0 });
+    const w = Held.at("layout");
+    await w.answer(w.got[0]);
+    await first.end;
+    expect(one.elements()).toBe("CCO");
+    expect(one.undo()).toBe("held");
+    await letLayouts();
+    await later.end;
+    expect(one.elements()).toBe("CCO");
+  });
+
+  it("is dropped by a step back to before it began, and by none that stops short of that", async () => {
+    for (const [back, left] of [[2, "BrCCO"], [3, ""]] as const) {
+      const page = await mounted();
+      page.drawn("Br");
+      const p = await pastingHeld(page, "CCO");
+      page.drawn("N", 700);
+      page.drawn("N", 900);
+      expect(page.undo(back)).toBe("taken");
+      await letLayouts();
+      await p.end;
+      expect(page.elements()).toBe(left);
+      await page.close();
+    }
+  });
+
   it("is not put down where it came all the same: a drawing copied from the page, which nothing lays out", async () => {
-    const { store, said, clip, atoms } = await mounted();
+    const { store, said, clip, atoms, undo } = await mounted();
     await writeClipboard([{ flavor: "text", text: "CCO" }]);
     await pasting(clip).end;
     store.getState().selectAll();
@@ -191,7 +319,7 @@ describe("a paste still being laid out", () => {
     const p = pasting(clip);
     let dropped = false;
     for (let k = 0; k < 50 && !dropped; k++) {
-      dropped = clip.dropPaste();
+      dropped = clip.dropPaste(-1);
       if (!dropped) await Promise.resolve();
     }
     expect(dropped).toBe(true);
@@ -199,32 +327,62 @@ describe("a paste still being laid out", () => {
     expect([atoms(), said]).toEqual([3, []]);
     await pasting(clip).end;
     expect(atoms()).toBe(6);
+    undo();
+    expect(atoms()).toBe(3);
   });
 
-  it("is dropped with the page wiped, and with the page closed", async () => {
-    const { store, said, clip, atoms, close } = await mounted();
-    await writeClipboard([{ flavor: "text", text: "CCO" }]);
-    await pasting(clip).end;
-    Held.holds.add("layout");
-    await writeClipboard([{ flavor: "text", text: OPEN }]);
-    const p = pasting(clip);
-    await until(() => jobsWaiting() > 0);
-    store.getState().selectAll();
-    store.getState().deleteSelection();
+  it("arrives on a page wiped meanwhile, pasted or typed: only closing the page drops it", async () => {
+    const page = await mounted();
+    const { store, clip, atoms, close, elements } = page;
+    const wipe = () => {
+      store.getState().selectAll();
+      store.getState().deleteSelection();
+      expect(atoms()).toBe(0);
+    };
+    page.drawn("Br");
+    const p = await pastingHeld(page, "CCO");
+    wipe();
+    await letLayouts();
     await p.end;
-    expect([atoms(), said]).toEqual([0, []]);
-    const q = pasting(clip);
-    await vi.waitFor(() => expect(jobsWaiting()).toBeGreaterThan(0));
+    expect(elements()).toBe("CCO");
+    // (typed in Quick Add, which was closed by a press elsewhere)
+    Held.holds.add("layout");
+    const asked = { at: { x: 0, y: 0 } } as never;
+    const typed = smilesArriving("CCN").then((read) => putDownFound(store, asked, withoutStereoOpen(read), "add", () => false));
+    await until(() => jobsWaiting() > 0);
+    wipe();
+    await letLayouts();
+    expect(await typed).toBe(true);
+    expect(elements()).toBe("CCN");
+    const q = await pastingHeld(page, OPEN);
     await close();
     await q.end;
-    expect([atoms(), said]).toEqual([0, []]);
+    expect(elements()).toBe("CCN");
+  });
+
+  it("is put down between two of the chemist's steps: held while a bond is drawn, and while words are typed", async () => {
+    const page = await mounted();
+    const { store, elements } = page;
+    page.drawn("Br");
+    const idle = store.getState();
+    for (const [n, under] of [{ extend: { ...idle.extend, active: true, atomId: 1 } }, { labelEdit: { ...idle.labelEdit, active: true } }].entries()) {
+      const p = await pastingHeld(page, "CCO", { x: 200 * n, y: 0 });
+      store.setState(under);
+      await letLayouts();
+      await new Promise((go) => setTimeout(go, 20));
+      expect(p.said.ended).toBe(false);
+      expect(elements()).toBe("Br" + "CCO".repeat(n));
+      store.setState({ extend: idle.extend, labelEdit: idle.labelEdit });
+      await p.end;
+      expect(elements()).toBe("Br" + "CCO".repeat(n + 1));
+    }
   });
 });
 
 describe("a hundred quick pastes and undos", () => {
   it("leave no job behind, and the page as it was", { timeout: measured(1500) }, async () => {
     Held.holds = new Set(["layout", "deciding"]);
-    const { doc, said, clip, atoms } = await mounted();
+    const { said, clip, atoms, undo } = await mounted();
     await writeClipboard([{ flavor: "text", text: OPEN }]);
     const all: Promise<void>[] = [];
     let landed = 0;
@@ -234,7 +392,7 @@ describe("a hundred quick pastes and undos", () => {
       if (n % 2) {
         // (dropped at whatever point of its making a few turns of the page bring it to)
         for (let k = 0; k < n % 8; k++) await new Promise((go) => setTimeout(go, 0));
-        expect(clip.dropPaste()).toBe(true);
+        expect(undo()).toBe("held");
       } else {
         // (laid out, put down, and undone while what it leaves open is asked)
         await vi.waitFor(
@@ -245,7 +403,7 @@ describe("a hundred quick pastes and undos", () => {
           { timeout: 3000 },
         );
         landed++;
-        doc.undo();
+        undo();
       }
       expect(atoms()).toBe(0);
     }
