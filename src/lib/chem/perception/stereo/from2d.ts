@@ -281,7 +281,7 @@ const HAIR = 0.2;
 const BETWEEN = (12 * Math.PI) / 180;
 /**
  * The same at an atom of a cage in perspective, whose two places are the solid's own, known from the whole drawing of it: only a group on the very
- * middle of the two is not read, where the width of a line decides.
+ * middle of the two is not read, where the width of a line decides - and none where the two are seen less than `BETWEEN` apart.
  */
 const BETWEEN_IN_CAGE = (2 * Math.PI) / 180;
 /** A bond is seen end-on where its length on the page is less than this share of its depth: a Newman projection's central bond. */
@@ -1156,6 +1156,8 @@ function volumeInSpace(
       const us = around.filter(inCage).map((n) => unit3(sub3(solid.get(n)!, s)));
       if (us.length < 2) return 0;
       free = freeCorners(us).map((corner) => map(corner));
+      // (both seen in about one direction, as on a ring drawn all but flat: a plain bond says neither, wherever it is led)
+      if (free.length === 2 && apart(...(free.map((d) => ownMath.atan2(d[1], d[0])) as [number, number])) < BETWEEN) return 0;
     } else if (dirs.size >= 3) {
       free = [unit3([...dirs.values()].reduce((s, u) => sub3(s, unit3(u)), [0, 0, 0] as V3))];
     } else {

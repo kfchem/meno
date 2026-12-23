@@ -27,11 +27,15 @@ const centresOf = (m: Model) => {
   const d = drawingOf(m);
   return readStereo(d.atoms, d.bonds).tetra;
 };
-/** Atom `c` turned over in a SMILES: its epimer there. */
-function epimer(smiles: string, c: number): string {
+/** Atom `c` turned over in a SMILES: its epimer there; or all of them, its mirror image. */
+function epimer(smiles: string, c: number | "all"): string {
   const g = smilesInput(smiles);
   return writeSmiles(
-    g.atoms.map((a, i) => ({ ...a, hs: a.hs ?? 0, ...(i === c ? { tetra: { ...a.tetra!, volume: -a.tetra!.volume as 1 | -1 } } : {}) })),
+    g.atoms.map(({ tetra, ...a }, i) => ({
+      ...a,
+      hs: a.hs ?? 0,
+      ...(tetra ? { tetra: { neighbours: [...tetra.neighbours], volume: (c === "all" || i === c ? -tetra.volume : tetra.volume) as 1 | -1 } } : {}),
+    })),
     g.bonds.map((b) => ({ a1: b.a, a2: b.b, order: b.order, ...(b.stereo ? { cisTrans: b.stereo } : {}) })),
   );
 }
@@ -209,6 +213,17 @@ describe("a cage already drawn, and what a chemist does to it", () => {
       expect(sameConfiguration(led(mid - 3 * toP)!, was)).toBe(reads[1]);
     }
   }, measured(400));
+
+  it("ibogaine's CH2 beside its N, whose two places are seen in one direction: a methyl on a plain bond is read as neither, on a wedge as drawn", () => {
+    const m = drawnFromSmiles(listed("Ibogaine"));
+    const centre = { ...m, atoms: m.atoms.map((x, k) => (k === 10 ? { ...x, stereoCentre: true } : x)) };
+    const [p, q] = placesOf(m, 10);
+    expect(Math.abs(p - q)).toBeLessThan(12);
+    const plain = [0, -30, 30, 80].map((off) => withMethyl(centre, 10, p + off));
+    for (const drawn of plain) expect(centresOf(drawn).has(10)).toBe(false);
+    const [up, down] = (["up", "down"] as const).map((stereo) => centresOf({ ...plain[0], bonds: plain[0].bonds.map((b, k) => (k === plain[0].bonds.length - 1 ? { ...b, stereo } : b)) }).get(10)!);
+    expect(sameConfiguration(up, down)).toBe(false);
+  }, measured(500));
 
   it("bicyclo[4.3.1]decane and 6,8-dioxabicyclo[3.2.1]octane: a methyl led to either place of a CH2 is one epimer, led to the other the other", () => {
     let asked = 0;
