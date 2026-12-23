@@ -1045,6 +1045,15 @@ How these behave:
     over the window waits for its answer, while a save asks about the file's
     size (it was asked a second time after *Cancel*), or while a talk is
     given.
+- **A tab says that it is being saved** (`lib/doc/saving.ts`, `Tabs.tsx`): the
+  word "Saving…" between its name and its ×, in the tab's grey, easing in and
+  out with its room, and on the tab's tip. Said from 0.4 s after the save
+  begins, so that a save of a moment shows nothing, and for 0.4 s at least,
+  so that it does not flicker. It is each tab's own, and gone however the save
+  ends: written, failed, refused. While the chemist is asked - where to save,
+  or whether a large workspace is to be saved whole - nothing is being
+  written, and it is not said. A tab narrower than 112 px, in a full bar,
+  keeps its name and says it on its tip alone.
 - **One file, one tab** (2026-10-21; `true_path`, `src-tauri/src/truepath.rs`,
   and `lib/io/truePath.ts`). A workspace is known by its file's one true
   path: the path the file system itself has for it - every link followed,
