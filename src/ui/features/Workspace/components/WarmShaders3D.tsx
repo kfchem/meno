@@ -1,23 +1,22 @@
-import { useRef } from "react";
-import type * as THREE from "three";
 import type { Style3D } from "../../../../lib/chem/style3d";
 import type { Molecule3D } from "../store/types";
 import Molecule3DView from "./Molecule3DView";
-import { useCompiledAfterFrame, useIdleStart } from "./warmShaders";
+import OffPage from "./OffPage";
+import { useIdleStart } from "./warmShaders";
 
 /**
  * The page's shaders for molecules in 3D made ready before the first is put
  * on it (docs/WORKSPACE.md, *Drawn by WebGL*): a molecule of no account -
- * ethanol, drawn nowhere - made in the workspace's style, unseen and far off
- * the page, once the page has nothing else to do as it starts; its
- * shaders compiled once it stands as a molecule shown stands - its colours
- * given, every part of it in its last state - in the background, where the
- * browser can (`compileAsync`, KHR_parallel_shader_compile), and again
- * whenever the style changes. Kept, unseen, so that its shaders are kept:
- * the first molecule made then draws with them, never waiting a frame on a
- * shader made for it. Kept, it does at each frame what a molecule on the
- * page does at each frame, though it is never drawn: a molecule of nine
- * atoms' work.
+ * ethanol, drawn nowhere - made in the workspace's style, off the page
+ * (OffPage: never drawn, and asked nothing by the pointer), once the page
+ * has nothing else to do as it starts; its shaders compiled once it stands
+ * as a molecule shown stands - its colours given, every part of it in its
+ * last state - in the background, where the browser can (`compileAsync`,
+ * KHR_parallel_shader_compile), and again whenever the style changes. Kept,
+ * so that its shaders are kept: the first molecule made then draws with
+ * them, never waiting a frame on a shader made for it. Kept, it does at each
+ * frame what a molecule on the page does at each frame, though it is never
+ * drawn: a molecule of nine atoms' work.
  */
 export default function WarmShaders3D({ style, stereoFont }: { style: Style3D; stereoFont: Parameters<typeof Molecule3DView>[0]["stereoFont"] }) {
   // (once the page is idle as it starts: never in the way of its first frames)
@@ -60,11 +59,9 @@ const nothing = () => {};
  * shadows or not (KeyLight3D), which every shader lit by it is made for. Again with each style.
  */
 function Warmed({ style, stereoFont }: { style: Style3D; stereoFont: Parameters<typeof Molecule3DView>[0]["stereoFont"] }) {
-  const group = useRef<THREE.Group>(null!);
-  // (as it is put in and with each style; after the next frame of the page's, never in it)
-  useCompiledAfterFrame(group, true, style);
   return (
-    <group ref={group} visible={false} position={[1e6, 1e6, 0]}>
+    // (as it is put in and with each style; after the next frame of the page's, never in it)
+    <OffPage ready again={style}>
       <Molecule3DView
         m={WARM}
         style={style}
@@ -83,6 +80,6 @@ function Warmed({ style, stereoFont }: { style: Style3D; stereoFont: Parameters<
         stereoShown={null}
         stereoFont={stereoFont}
       />
-    </group>
+    </OffPage>
   );
 }
