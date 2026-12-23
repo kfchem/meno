@@ -8,6 +8,7 @@
 import { pluginById } from "../../../../lib/calc/catalog";
 import { useReaders } from "../../../../lib/calc/workers";
 import { useAppSettings, type SavedProcedure } from "../../../../lib/settings/appSettings";
+import { withoutNames } from "./atomsNamed";
 import { absentName, byOf, doerName, MENO } from "./doers";
 import { kindInfo } from "./kinds";
 import { partsBounds, type FlowParts } from "./parts";
@@ -28,7 +29,8 @@ export function procedureOf(p: SavedProcedure): Procedure | null {
     // (its sets as frames: a step's exits keep which step and exit made them, so its wires lead on from them; what any held is not kept)
     parts: {
       sets: read.sets.map(({ members: _h, collection: _l, drawnCollection: _d, unread: _u, keep: _k, notKept: _n, put: _p, core: _c, ...b }) => b),
-      steps: read.steps.map(({ ran: _r, runs: _k, running: _g, ...s }) => s),
+      // (nor the atoms of a page a step's options name)
+      steps: read.steps.map(({ ran: _r, runs: _k, running: _g, names: _a, ...s }) => withoutNames(s)),
       wires: read.wires,
     },
   };

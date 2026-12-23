@@ -36,7 +36,7 @@
 
 - 「Check structures」は構造式を変更しません。各構造式を、描かれたまま「Checked」出力ポートに送るか、理由を付けて「Set aside」出力ポートに送ります。チェック項目ごとに設定項目があり、「Set aside」か「Keep」を選びます。チェック項目は「More than one part (a salt, a mixture)」、「An atom with more bonds than it can have」、「A part with no electrons (H+)」、「Radicals」です。「An atom with more bonds than it can have」だけは、「Keep」の代わりに「Keep as drawn」を選びます。
 - 「Stereoisomers」は、立体中心や二重結合の立体配置が未指定の構造式から、3D構造にできるすべての立体異性体を生成し、それぞれを構造式として出力します。未指定の箇所がない構造式は、描かれたまま出力します。「Stereo left open」は「Every stereoisomer」か「Set aside」です。立体異性体の数が「At most」を超える構造式は、一部ではなく丸ごと除外されます。処理に「Time for one」（秒）より長くかかる構造式も除外されます。軸の立体配置が未指定のアレンも除外されます。
-- 「Enumerate」は、「Template」につないだ1つの構造式から、複数の構造式を生成します。「By」は「R groups」か「Substituents」です。「R groups」では、構造式にR1、R2などを描いておき、「R groups」に各Rとその置換基を`R1: Me, Et`のように書きます。すべての組み合わせが生成されます。「Substituents」では、「Choose on the drawing」で「Positions」の原子を選び（「Done」で終了）、「Groups, one to a line」に置換基を並べ、「Combine」で「One at a time」か「Together」を選びます。生成できなかった組み合わせは、理由を付けて「Aside」出力ポートに送られます。
+- 「Enumerate」は、「Template」につないだ1つの構造式から、複数の構造式を生成します。「By」は「R groups」か「Substituents」です。「R groups」では、構造式にR1、R2などを描いておき、「R groups」に各Rとその置換基を`R1: Me, Et`のように書きます。すべての組み合わせが生成されます。「Substituents」では、「Choose on the drawing」で「Positions」の原子を選び（「Done」で終了）、「Groups, one to a line」に置換基を並べ、「Combine」で「One at a time」か「Together」を選びます。構造式と一緒にステップをコピーすれば、「Positions」はコピー先の構造式でもそのまま使えます。構造式なしで別のワークスペースに貼り付けた場合や、「Save as procedure…」で保存した場合は、原子を選び直してください。生成できなかった組み合わせは、理由を付けて「Aside」出力ポートに送られます。
 
 ### ID、電荷、複合体 {#labels}
 
