@@ -36,7 +36,7 @@ function epimer(smiles: string, c: number | "all"): string {
       hs: a.hs ?? 0,
       ...(tetra ? { tetra: { neighbours: [...tetra.neighbours], volume: (c === "all" || i === c ? -tetra.volume : tetra.volume) as 1 | -1 } } : {}),
     })),
-    g.bonds.map((b) => ({ a1: b.a, a2: b.b, order: b.order, ...(b.stereo ? { cisTrans: b.stereo } : {}) })),
+    g.bonds.map((b) => ({ a1: b.a, a2: b.b, order: b.order, ...(b.stereo ? { cisTrans: { refs: [...b.stereo.refs], cis: b.stereo.cis } } : {}) })),
   );
 }
 /** The centres of a SMILES whose own drawing does not read as they are given: "3 other" or "3 open". */
