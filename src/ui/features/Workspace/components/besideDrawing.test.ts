@@ -54,6 +54,8 @@ describe("numbersBeside", () => {
       { item: n(3), strength: 1, left: false },
       { item: n(1), strength: 0.5, left: true },
     ]);
+    // (back while it was leaving: once)
+    expect(numbersBeside([n(1)], [n(1)], drawn)).toEqual([{ item: n(1), strength: 0.5, left: false }]);
     // (left: nothing of it)
     expect(numbersBeside([n(3)], [n(3), n(1)], {})).toEqual([{ item: n(3), strength: 1, left: false }]);
   });
