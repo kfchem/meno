@@ -288,6 +288,9 @@ export function sharesOf(m: Pick<Molecule3D, "frames" | "shares" | "conformerSet
   return m.conformerSet && !m.partOf && m.energies?.length === n && m.energies.every(Number.isFinite) ? populations(m.energies, m.degeneracies) : undefined;
 }
 
+/** Whether *Paleness by share* is offered on a molecule's menu: its conformers are shown together (`together`), and it has shares for them to be as pale as. */
+export const byShareOffered = (m: Parameters<typeof sharesOf>[0], together: boolean): boolean => together && (m.frames?.length ?? 0) > 0 && !!sharesOf(m);
+
 /**
  * Why a conformer set shows no shares: a frame that is no minimum - its
  * optimisation did not converge, or its calculation judged it has an

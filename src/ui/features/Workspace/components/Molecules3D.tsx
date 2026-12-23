@@ -171,6 +171,7 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
   const growing = useEditor((s) => s.growing3d);
   const found = useEditor((s) => s.lowerFound3d);
   const overlay = useEditor((s) => s.overlay3d);
+  const overlayByShare = useEditor((s) => s.overlayByShare3d);
   const lists = useEditor((s) => s.lists3d);
   // promises asked for: what each came to, or is coming to - and those
   // wanted in this render, asked for once it is done (asking sets state)
@@ -928,6 +929,7 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
             atomNumbers={m.atomNumbers ?? null}
             stereoFont={stereoFont}
             overlay={!!overlay[m.id]}
+            overlayByShare={!!overlayByShare[m.id]}
             linkedAtom={hoveredDrawn != null && m.drawnFrom ? (m.drawnFrom.indexOf(hoveredDrawn) >= 0 ? m.drawnFrom.indexOf(hoveredDrawn) : null) : null}
             onHoverAtom={on.onHoverAtom}
             drawingChanged={!!remake && changedSince.has(m.id)}

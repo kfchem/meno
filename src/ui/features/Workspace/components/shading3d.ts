@@ -46,6 +46,11 @@ export function ballNumbersOf(material: THREE.MeshStandardMaterial) {
   return uniformsOf(material, "atoms").numbers;
 }
 
+/** All a molecule's atoms' or bonds' material is taught (utils/occlusionMaterial): what another drawn like it shares (./togetherLayer). */
+export function taughtOf(material: THREE.MeshStandardMaterial, kind: "atoms" | "bonds"): Uniforms {
+  return uniformsOf(material, kind);
+}
+
 /** How far a molecule's sticks are coloured by their atoms (utils/occlusionMaterial): the bonds' material's own. */
 export function byAtomOf(material: THREE.MeshStandardMaterial) {
   return uniformsOf(material, "bonds").byAtom;

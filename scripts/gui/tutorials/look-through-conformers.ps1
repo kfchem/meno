@@ -106,7 +106,12 @@ Step how-made Click -At (Point 1244 700)
 Start-Sleep -Seconds 2
 Rest-Pointer
 Save-MenoShot -Path (Join-Path $Out "probe-made.png") | Out-Null
-# the molecule in 3D: its middle carbon
+# the molecule in 3D: its middle carbon, held first (unrecorded, the step's words say it) so that the molecule is chosen whole
+# and its menu, the molecule's, has Show all conformers
+Suspend-Steps
+Step choose-3d LongPress -At (Point 1244 312)
+Resume-Steps
+Start-Sleep -Milliseconds 600
 Step show-menu RightClick -At (Point 1244 312)
 Step show-all Click -At (Part MenuItem "Show all conformers")
 Start-Sleep -Seconds 2

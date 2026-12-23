@@ -12,6 +12,6 @@ Put a small chain down from its SMILES, make it in 3D, and go through the confor
 8. {#press-bar} Press a bar. The molecule shows that conformer, and the chip says its number, energy and share.
 9. {#drag-bars} Drag along the bars, from the last back to the first. The molecule goes through the conformers one by one as the pointer passes each bar, and ends on the lowest.
 10. {#how-made} Click the arrow at the foot of the chip. It opens on how the conformers were made: the method and the program, the rounds tried, and how many were set aside as the same as one kept.
-11. {#show-menu} Right-click the molecule in 3D. The chip closes, and the molecule's menu opens.
-12. {#show-all} Choose *Show all conformers*. The others are drawn over the one shown, each as dark as it is likely.
-13. {#let-go} Click an empty spot on the page. The molecule is no longer chosen, and the conformers stay drawn over one another.
+11. {#show-menu} Press and hold the middle atom of the molecule in 3D: after a moment the whole molecule is chosen, shown in blue. Then right-click it. The chip closes, and the molecule's menu opens.
+12. {#show-all} Choose *Show all conformers*. The others are drawn behind the one shown, in the same style but paler: the likelier a conformer is, the stronger it is drawn.
+13. {#let-go} Click an empty spot on the page. The molecule is no longer chosen, and the conformers stay drawn together.

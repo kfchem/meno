@@ -32,7 +32,7 @@ import { VIBRATION_PERIOD, vibrationOffsets } from "../utils/vibration3d";
 import PointedCard3D, { type CardGroups } from "./PointedCard3D";
 import Surface3D from "./Surface3D";
 import { frameCentre } from "../utils/surfaceMesh";
-import { ballLinesOf, ballNumbersOf, byAtomOf, fadeOf, teachBent, useShading3d } from "./shading3d";
+import { ballLinesOf, ballNumbersOf, byAtomOf, fadeOf, taughtOf, teachBent, useShading3d } from "./shading3d";
 import { JOINT_NUMBER_A, jointNumbersMesh, jointShare, jointUniforms, setJointAttributes } from "../utils/jointNumbers";
 import { atomCardHead, atomGlyphsOf, glyphsWidth, NUMBER_HEIGHT_MOST_A, numberHeight, numberPlaces, numbersShownOn, placesViewKey, setBallNumberPlaces, setBallNumbers, type AtomNumberKind, type AtomNumberRow, type AtomNumbersShown } from "../utils/atomNumbers";
 import { outlineMaterial } from "../utils/outlineMaterial";
@@ -261,6 +261,8 @@ export type Molecule3DViewProps = {
   onMenu?: (e: MouseEvent) => void;
   /** Its other frames - conformers - drawn over the one it shows. */
   overlay?: boolean;
+  /** Those each as strong as its share, not as is usual (Overlay3D). */
+  overlayByShare?: boolean;
   /** Its stereocentres' and double bonds' labels shown, by atom and bond index (document `stereoShownOf`); none, none. */
   stereoShown: { atoms: readonly number[]; bonds: readonly number[] } | null;
   /**
@@ -581,7 +583,26 @@ function Molecule3DView(props: Molecule3DViewProps) {
   const [measureTexts, setMeasureTexts] = useState<Record<number, string>>({});
   const [shownMeasures, setShownMeasures] = useState<Measure3D[]>(m.measures ?? []);
   const dirty = useRef(true);
-  // a conformer set's shares, as its chip shows them; and its atoms' elements
+  // the frame its atoms stand in now - null, on their way from one to another - and what its others drawn with it are drawn like (Overlay3D)
+  const resting = useRef<number | null>(null);
+  const alike = () => {
+    const cols = atomCols.current;
+    if (!atomsMat.current || !cols) return null;
+    const lined = atoms.current.geometry.getAttribute("ballLined") as THREE.BufferAttribute | undefined;
+    return {
+      atoms: atomsMat.current,
+      bonds: bondsMat.current,
+      atomsTaught: taughtOf(atomsMat.current, "atoms"),
+      bondsTaught: bondsMat.current ? taughtOf(bondsMat.current, "bonds") : null,
+      outlines,
+      outlined: (lineLook.current?.width ?? 0) > 1e-5,
+      colours: cols,
+      lined: lined?.array ?? null,
+      segments: { balls: segments, sticks: stickSegments },
+      seenBy: atomsMat.current.opacity,
+    };
+  };
+  // a conformer set's shares, as its chip shows them
   const shares = useMemo(
     () => {
       const shares = sharesOf({ frames: m.frames, shares: m.shares, conformerSet: m.conformerSet, partOf: m.partOf, partsAlone: m.partsAlone, energies: m.energies, degeneracies: m.degeneracies, failed: m.failed, imaginary: m.imaginary, numbers: m.numbers, marksUnread: m.marksUnread });
@@ -589,7 +610,6 @@ function Molecule3DView(props: Molecule3DViewProps) {
     },
     [m.frames, m.shares, m.conformerSet, m.partOf, m.partsAlone, m.energies, m.degeneracies, m.failed, m.imaginary, m.numbers, m.marksUnread, solid.frames.length],
   );
-  const els = useMemo(() => m.atoms.map((a) => a.el), [m.atoms]);
   // where the frame shown is centred, in ångströms: what a surface on it is placed about
   const shownFrame = frameOf(solid, frame);
   const centre = useMemo(() => frameCentre({ atoms: m.atoms, frames: m.frames }, shownFrame), [m.atoms, m.frames, shownFrame]);
@@ -854,6 +874,7 @@ function Molecule3DView(props: Molecule3DViewProps) {
       p.set(target);
       reshaped = true;
     }
+    resting.current = rising || (split && (splitT < 1 || split.back)) || far > 1e-4 ? null : frameOf(solid, frame);
     // a vibration chosen: the atoms move in it, its swing eased in and out;
     // another chosen, the one moving comes to rest before the next begins
     const wanted = props.motion?.length === p.length ? props.motion : null;
@@ -2087,13 +2108,18 @@ function Molecule3DView(props: Molecule3DViewProps) {
         )}
         {solid.frames.length > 1 && (
           <Overlay3D
+            on={!!props.overlay && !props.rising}
             solid={solid}
-            bonds={m.bonds}
-            els={els}
-            frame={frameOf(solid, frame)}
-            on={!!props.overlay}
-            radius={(style[look].atoms !== "space" ? style[look] : style.primary).bondRadius * WORLD_PER_ANGSTROM}
+            drawn={drawn}
+            style={style}
+            look={look}
+            fb={fb}
+            runs={runs}
             weights={shares}
+            byShare={!!props.overlayByShare}
+            resting={resting}
+            like={alike}
+            order={OVER_PAGE}
           />
         )}
         <Surface3D
