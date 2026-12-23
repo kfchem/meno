@@ -8,6 +8,7 @@ import { freeCorners } from "../../../../lib/chem/perception/stereo/senses";
 import { fitsRead, groupDepths as groupDepthsBy, readStereo } from "../../../../lib/chem/perception/stereo/from2d";
 import { drawingOf } from "../../../../lib/layout/drawingOf";
 import { groupDepths, readStereo as readStereoOfLayout } from "../../../../lib/layout/drawn";
+import { AGAIN_MS } from "../../../../lib/work/keptWorker";
 import { measured } from "../../../../testing/timeouts";
 import type { Model } from "../store/types";
 import { drawnFromSmiles } from "../utils/smilesDrawn";
@@ -233,6 +234,16 @@ describe("the solid found off the pointer's thread", () => {
     await Promise.resolve();
     expect(word(m, 2)).toBe("");
     expect([made[made.length - 1], failing.posted.length]).toEqual([failing, sent]);
+    // (a minute after, the pointer there again asks anew)
+    const later = Date.now() + AGAIN_MS;
+    vi.spyOn(Date, "now").mockImplementation(() => later);
+    expect(word(m, 2)).toBe("");
+    vi.mocked(Date.now).mockRestore();
+    const second = made[made.length - 1];
+    expect(second).not.toBe(failing);
+    await second.answer(0);
+    expect(word(m, 2)).toBe("equatorial");
+    second.onerror?.({ message: "no" } as ErrorEvent);
     const again = drawnFromSmiles("C1CC2CCC(C1)C2");
     expect(word(again, 3)).toBe("");
     const next = made[made.length - 1];

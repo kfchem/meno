@@ -7,7 +7,7 @@
  */
 import { LINE_TERMS, OCCLUSION_REACH_ANGSTROM, occlusionOf, type Occlusion } from "./occlusion3d";
 import { WORLD_PER_ANGSTROM, type BondLine } from "./molecule3d";
-import { keptWorker, LetGo } from "../../../../lib/work/keptWorker";
+import { keptWorker } from "../../../../lib/work/keptWorker";
 
 /** The reach, in the page's units. */
 const REACH = OCCLUSION_REACH_ANGSTROM * WORLD_PER_ANGSTROM;
@@ -28,10 +28,8 @@ function linesKey(lines: Float32Array): string {
   return `${lines.length}:${h}`;
 }
 
-/** What is kept: its occlusion, or why it did not come. */
-type Entry = Occlusion | { why: Error };
-const kept = new WeakMap<Float32Array, WeakMap<Float32Array, Map<string, Entry>>>();
-function entries(places: Float32Array, radii: Float32Array): Map<string, Entry> {
+const kept = new WeakMap<Float32Array, WeakMap<Float32Array, Map<string, Occlusion>>>();
+function entries(places: Float32Array, radii: Float32Array): Map<string, Occlusion> {
   let byRadii = kept.get(places);
   if (!byRadii) kept.set(places, (byRadii = new WeakMap()));
   let byLines = byRadii.get(radii);
@@ -41,8 +39,7 @@ function entries(places: Float32Array, radii: Float32Array): Map<string, Entry> 
 
 /** Its occlusion if it has been worked out already. */
 export function occlusionKnown(places: Float32Array, radii: Float32Array, lines: Float32Array): Occlusion | undefined {
-  const e = entries(places, radii).get(linesKey(lines));
-  return e && !("why" in e) ? e : undefined;
+  return entries(places, radii).get(linesKey(lines));
 }
 
 /** Its occlusion now - worked out here, if it has not been: for a picture, which is made at once. */
@@ -61,25 +58,19 @@ const worker = keptWorker<Question, Occlusion>(() => new Worker(new URL("./occlu
 
 /**
  * Its occlusion, asked of the worker while somebody waits for it (`signal`) - once, however often it is asked for; refused where it did
- * not come, and then not worked out again.
+ * not come, and for a while after (lib/work/keptWorker `AGAIN_MS`).
  */
 export function askOcclusion(places: Float32Array, radii: Float32Array, lines: Float32Array, signal?: AbortSignal): Promise<Occlusion> {
   const byLines = entries(places, radii);
   const key = linesKey(lines);
   const had = byLines.get(key);
-  if (had) return "why" in had ? Promise.reject(had.why) : Promise.resolve(had);
+  if (had) return Promise.resolve(had);
   const job = `${idOf(places)} ${idOf(radii)} ${key}`;
-  return worker.ask({ places, radii, lines, reach: REACH }, { key: job, signal }).then(
-    ({ atoms, bonds }) => {
-      const o = { atoms, bonds };
-      byLines.set(key, o);
-      return o;
-    },
-    (why: Error) => {
-      if (!(why instanceof LetGo)) byLines.set(key, { why });
-      throw why;
-    },
-  );
+  return worker.ask({ places, radii, lines, reach: REACH }, { key: job, signal }).then(({ atoms, bonds }) => {
+    const o = { atoms, bonds };
+    byLines.set(key, o);
+    return o;
+  });
 }
 
 /** A number for each array asked about, for as long as there is one: what a question under way is told by. */

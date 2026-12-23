@@ -15,8 +15,8 @@ import { structureWith } from "./rings";
 
 type Drawing = { atoms: readonly Atom[]; bonds: readonly Bond[] };
 
-/** What an atom leaves free; null where no solid says; "asked" while the worker has not answered, and for good where no answer came: nothing is said. */
-type Known = FreeOfCage | null | "asked";
+/** What an atom leaves free; null where no solid says; "asked" while the worker has not answered; and where no answer came, the question's key, to be asked again a while after (lib/work/keptWorker `AGAIN_MS`). Nothing is said of the last two. */
+type Known = FreeOfCage | null | "asked" | { notCome: string };
 
 /** What is known of the atoms of each structure asked about, by atom id, for each drawing (its atoms and bonds as they are). */
 const known = new WeakMap<readonly Atom[], { bonds: readonly Bond[]; of: Map<number, Known> }>();
@@ -34,7 +34,7 @@ function freeAt(model: Drawing, id: number): Known {
   if (!kept || kept.bonds !== model.bonds) known.set(model.atoms, (kept = { bonds: model.bonds, of: new Map() }));
   const { of } = kept;
   const had = of.get(id);
-  if (had !== undefined) return had;
+  if (had !== undefined && !(had && typeof had === "object" && "notCome" in had && !worker.givenUp(had.notCome))) return had;
   const part = structureWith(model, id);
   const { atoms, bonds } = drawingOf(part);
   const keep = (free: Map<number, FreeOfCage>) => part.atoms.forEach((a, i) => of.set(a.id, free.get(i) ?? null));
@@ -45,11 +45,13 @@ function freeAt(model: Drawing, id: number): Known {
       asking?.leave.abort();
       asking = { atoms: model.atoms, leave: new AbortController() };
     }
-    worker.ask({ atoms, bonds }, { signal: asking.leave.signal }).then(
+    const key = JSON.stringify([atoms, bonds]);
+    worker.ask({ atoms, bonds }, { key, signal: asking.leave.signal }).then(
       (a) => keep(a.free),
       // (left for another drawing: asked again should the pointer come back to this one)
       (why: unknown) => {
-        if (why instanceof LetGo) for (const a of part.atoms) of.delete(a.id);
+        for (const a of part.atoms) if (why instanceof LetGo) of.delete(a.id);
+        else of.set(a.id, { notCome: key });
       },
     );
   }
@@ -65,6 +67,6 @@ export function cageWord(model: Drawing, tip: number, end: { x: number; y: numbe
   const here = model.atoms.find((a) => a.id === tip);
   if (!here || here.z == null) return null;
   const free = freeAt(model, tip);
-  if (free === "asked") return "";
+  if (free === "asked" || (free && "notCome" in free)) return "";
   return free && (wordToward(free, { x: end.x - here.x, y: end.y - here.y }) ?? "");
 }

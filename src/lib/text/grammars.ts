@@ -23,7 +23,7 @@ export const asksForCode = (grammar: string): boolean => /@(external|context)\b/
 
 const made = new Map<string, Promise<LRParser | null>>();
 
-/** A grammar's parser - or none, where it asks for code, does not read as a grammar, or takes too long to make. */
+/** A grammar's parser - or none, where it asks for code, does not read as a grammar, or takes too long to make: that one tried again where it is wanted a while after (lib/work/keptWorker `AGAIN_MS`). */
 export function grammarParser(grammar: string): Promise<LRParser | null> {
   let p = made.get(grammar);
   if (!p) {
@@ -35,7 +35,10 @@ export function grammarParser(grammar: string): Promise<LRParser | null> {
 
 async function make(grammar: string): Promise<LRParser | null> {
   if (asksForCode(grammar)) return null;
-  if (typeof Worker !== "undefined" && !(await madeApart(grammar))) return null;
+  if (typeof Worker !== "undefined" && !(await madeApart(grammar))) {
+    if (worker.givenUp(grammar)) made.delete(grammar);
+    return null;
+  }
   try {
     const { buildParser } = await import("@lezer/generator");
     return buildParser(grammar);
@@ -51,7 +54,7 @@ const worker = keptWorker<{ grammar: string; enough: number }, { ms: number }>((
 
 /** The grammar made into tables in a worker, within `GRAMMAR_MS`: whether it was, and in no more than `HERE_MOST_MS`. */
 const madeApart = (grammar: string): Promise<boolean> =>
-  worker.ask({ grammar, enough: HERE_MOST_MS }).then(
+  worker.ask({ grammar, enough: HERE_MOST_MS }, { key: grammar }).then(
     (a) => a.ms <= HERE_MOST_MS,
     () => false,
   );

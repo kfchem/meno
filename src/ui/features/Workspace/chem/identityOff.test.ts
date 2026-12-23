@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { constitutionKey, identity, type IdentityInput } from "../../../../lib/chem/identity";
 import { NO_ANSWER_CAME, NOT_YET } from "../../../../lib/table";
-import { jobsWaiting } from "../../../../lib/work/keptWorker";
+import { AGAIN_MS, jobsWaiting } from "../../../../lib/work/keptWorker";
 import { drawnFromSmiles } from "../utils/smilesDrawn";
 import type { Bond } from "../store/types";
 import { drawnHash, placedRecord, recordNow, whenDrawnKnown } from "../workflow/entries";
@@ -120,7 +120,23 @@ const timed = (body: () => Promise<void>) => async () => {
 };
 
 describe("an identity that does not come", () => {
-  it("is said so, and never worked out on the drawing thread: the same as no other's, and not asked again", async () => {
+  it("is asked again where it is read once a minute has gone by, and then is what it is", timed(async () => {
+    const made = standIns();
+    const input = inputOf(TOLYL);
+    expect(identityKnown(input)).toBeUndefined();
+    made[0].answer(0, false);
+    await vi.advanceTimersByTimeAsync(AGAIN_MS - 1000);
+    expect(identityKnown(input)?.late).toBe(true);
+    expect(made[0].posted).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(identityKnown(input)).toBeUndefined();
+    const last = made[made.length - 1];
+    last.answer(last.posted.length - 1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(identityKnown(input)).toEqual({ text: expect.stringMatching(/^from the worker/), complete: true });
+  }));
+
+  it("is said so, and never worked out on the drawing thread: the same as no other's, and not asked again at once", async () => {
     const made = standIns();
     const input = inputOf(TOLYL);
     const asked = Promise.all([identitiesAsked([input]), identitiesAsked([inputOf(FLUORO)])]);

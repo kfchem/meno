@@ -6,10 +6,11 @@
  *   worker is let go and a new one made for the rest.
  * - A job has a limit suited to what it is (`most`), counted from its own turn and never from its asking. Past it the worker is let
  *   go, and the job refused as `NotInTime`, for whoever asked to say where its answer would stand.
- * - A worker that fails takes the job it was at with it, and no other: the rest go to a new one. No job is tried twice. Where two
- *   workers in a row fail with nothing answered, none can be had, and all that wait are refused.
- * - What was not done in its time, or took its worker with it, is refused at once when it is asked again under the same `key`: a
- *   question the page asks by itself is never worked at in a circle. What a person asks for again has no key, and is tried again.
+ * - A worker that fails takes the job it was at with it, and no other: the rest go to a new one. No job is begun again by itself. Where
+ *   two workers in a row fail with nothing answered, none can be had, and all that wait are refused.
+ * - What was not done in its time, or failed, is given up under its `key`: asked again within a minute (`AGAIN_MS`) it is refused at
+ *   once, and after that it is tried again - then refused for twice as long, should it be given up again, and so on, so that what the
+ *   page asks by itself is never worked at in a circle. What a person asks for again has no key, and is tried again at once.
  * - Nothing is worked out on the drawing thread instead: who asks has the refusal, and says it.
  * - A worker with nothing to do is let go after a rest (`rest`), and the memory it held with it.
  *
@@ -39,6 +40,9 @@ export const MOMENT_MS = 250;
 /** How long a worker with nothing to do is kept, in ms, where its rules say nothing else. */
 export const REST_MS = 60_000;
 
+/** How long a question given up is refused at once when it is asked again under its key, in ms: twice as long each further time it is given up. */
+export const AGAIN_MS = 60_000;
+
 /** How many questions given up are remembered by their keys. */
 const GIVEN_UP_MOST = 200;
 
@@ -59,7 +63,7 @@ export type Rules = {
 export type Asking = {
   /** Who asks leaves when it aborts: their promise is refused as `LetGo`. */
   signal?: AbortSignal;
-  /** What the question is: asked again under one key while it waits, it is one job, done for all who ask it; given up, it is not tried again. */
+  /** What the question is: asked again under one key while it waits, it is one job, done for all who ask it; given up, it is refused for a while (`AGAIN_MS`). */
   key?: string;
   /** This job's own limit, in ms, where it is not the worker's. */
   most?: number;
@@ -74,6 +78,8 @@ export type KeptWorker<Q extends object, A> = {
   ask(question: Q, how?: Asking): Promise<A>;
   /** All that waits refused as `LetGo`, and the worker let go. */
   letGo(): void;
+  /** Why the question of this key would be refused at once now: given up not long enough ago (`AGAIN_MS`). None where it would be tried. */
+  givenUp(key: string): Error | undefined;
   /** How many jobs it has, the one it is at among them. */
   jobs(): number;
 };
@@ -100,7 +106,7 @@ export function keptWorker<Q extends object, A>(make: () => Worker, rules: Rules
   /** The first job's time: its timer, what is left of it, and whether it is past and only a late answer waited for. */
   let clock: { timer: ReturnType<typeof setTimeout>; left: number; past: boolean; of: Job } | null = null;
   let resting: ReturnType<typeof setTimeout> | null = null;
-  const givenUp = new Map<string, Error>();
+  const givenUp = new Map<string, { why: Error; until: number; wait: number }>();
   /** Since when the worker has been at jobs nobody waits for, one after another: they have one moment together. */
   let idleSince: number | null = null;
 
@@ -112,7 +118,9 @@ export function keptWorker<Q extends object, A>(make: () => Worker, rules: Rules
   };
   const giveUp = (job: Job, why: Error) => {
     if (job.key !== undefined && !gone(job)) {
-      givenUp.set(job.key, why);
+      const wait = 2 * (givenUp.get(job.key)?.wait ?? AGAIN_MS / 2);
+      givenUp.delete(job.key);
+      givenUp.set(job.key, { why, until: Date.now() + wait, wait });
       if (givenUp.size > GIVEN_UP_MOST) givenUp.delete(givenUp.keys().next().value!);
     }
     refuse(job, why);
@@ -159,15 +167,15 @@ export function keptWorker<Q extends object, A>(make: () => Worker, rules: Rules
   const momentLeft = () => Math.max(0, MOMENT_MS - (Date.now() - (idleSince ??= Date.now())));
 
   /** The worker's error, or a question or an answer that could not be sent: the job it was at refused, the rest to a new worker. */
-  const failed = (why: Error, ran = true) => {
+  const failed = (why: Error) => {
     const at = jobs[0];
     lost++;
     if (at) taken(at);
     end();
     const all = lost < 2 ? [] : jobs;
     if (all.length) jobs = [];
-    if (at) (ran ? giveUp : refuse)(at, why);
-    for (const job of all) refuse(job, why);
+    if (at) giveUp(at, why);
+    for (const job of all) giveUp(job, why);
     go();
   };
 
@@ -180,12 +188,12 @@ export function keptWorker<Q extends object, A>(make: () => Worker, rules: Rules
       const job = jobs.find((x) => x.id === a.id);
       if (!job || job.onTheWay?.(a as never)) return;
       taken(job);
-      const { askers } = job;
-      job.askers = new Set();
-      for (const one of askers) {
-        if (a.ok) one.done(a as never);
-        else one.fail(new Error(a.error));
-      }
+      if (a.ok) {
+        if (job.key !== undefined) givenUp.delete(job.key);
+        const { askers } = job;
+        job.askers = new Set();
+        for (const one of askers) one.done(a as never);
+      } else giveUp(job, new Error(a.error));
       go();
     };
     w.onerror = (e) => {
@@ -210,7 +218,7 @@ export function keptWorker<Q extends object, A>(make: () => Worker, rules: Rules
       worker ??= started();
     } catch (e) {
       lost = 1;
-      return failed(e instanceof Error ? e : new Error(String(e)), false);
+      return failed(e instanceof Error ? e : new Error(String(e)));
     }
     while (handed < Math.min(ahead, jobs.length) && (!handed || !jobs[handed].transfer)) {
       const job = jobs[handed];
@@ -220,7 +228,7 @@ export function keptWorker<Q extends object, A>(make: () => Worker, rules: Rules
       } catch (e) {
         // (what cannot be sent is refused alone)
         jobs.splice(handed, 1);
-        refuse(job, e instanceof Error ? e : new Error(String(e)));
+        giveUp(job, e instanceof Error ? e : new Error(String(e)));
       }
     }
     const first = jobs[0];
@@ -238,12 +246,17 @@ export function keptWorker<Q extends object, A>(make: () => Worker, rules: Rules
     else if (at === 0) counted(job, momentLeft(), true);
   };
 
+  const refused = (key: string): Error | undefined => {
+    const g = givenUp.get(key);
+    return g && Date.now() < g.until ? g.why : undefined;
+  };
+
   const kept: KeptWorker<Q, A> = {
     ask: (question, how = {}) =>
       new Promise<A>((done, fail) => {
         const { signal, key, transfer, onTheWay } = how;
         if (signal?.aborted) return fail(new LetGo());
-        const before = key === undefined ? undefined : givenUp.get(key);
+        const before = key === undefined ? undefined : refused(key);
         if (before) return fail(before);
         let job = key === undefined ? undefined : jobs.find((x) => x.key === key && !gone(x));
         if (!job) {
@@ -268,6 +281,7 @@ export function keptWorker<Q extends object, A>(make: () => Worker, rules: Rules
       end();
       for (const job of all) refuse(job, new LetGo());
     },
+    givenUp: refused,
     jobs: () => jobs.length,
   };
   everyone.add(kept);

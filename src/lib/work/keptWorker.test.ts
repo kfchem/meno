@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { jobsWaiting, keptWorker, LetGo, MOMENT_MS, NotInTime, REST_MS, type Rules } from "./keptWorker";
+import { AGAIN_MS, jobsWaiting, keptWorker, LetGo, MOMENT_MS, NotInTime, REST_MS, type Rules } from "./keptWorker";
 
-type Q = { n: number; took?: number; breaks?: true };
+type Q = { n: number; took?: number; breaks?: true; says?: string };
 type A = { id: number; ok: true; twice: number };
 
-/** A worker on the clock: each question answered `took` ms after its turn, one after another; one that `breaks` fails it. */
+/** A worker on the clock: each question answered `took` ms after its turn, one after another; one that `breaks` fails it, one that `says` is answered with an error. */
 class Clocked {
   static made: Clocked[] = [];
   static loads = true;
@@ -35,6 +35,7 @@ class Clocked {
       if (this.ended) return;
       this.busy = false;
       if (q.breaks) this.onerror?.({ message: "broken" } as ErrorEvent);
+      else if (q.says) this.onmessage?.({ data: { id: q.id, ok: false, error: q.says } } as MessageEvent);
       else this.onmessage?.({ data: { id: q.id, ok: true, twice: 2 * q.n } } as MessageEvent);
       if (!this.ended) this.next();
     }, q.took ?? 10);
@@ -48,6 +49,8 @@ const cameOf = (p: Promise<A>) => {
   p.then((a) => (said.is = a.twice), (e: Error) => (said.is = e instanceof LetGo ? "left" : e instanceof NotInTime ? "not in time" : e.message));
   return said;
 };
+/** How many questions the workers were handed. */
+const asked = () => Clocked.made.reduce((n, m) => n + m.got.length, 0);
 const leaver = () => {
   const c = new AbortController();
   return { signal: c.signal, leave: () => c.abort() };
@@ -188,16 +191,16 @@ describe("a kept worker's jobs", () => {
     expect(Clocked.made.map((m) => m.got.map((q) => q.n))).toEqual([[1, 2, 3, 4], [3, 4]]);
   });
 
-  it("are not tried again under a key once given up, in time or by failing; without one, and once let go, they are", async () => {
+  it("are refused at once under a key given up, in time, by failing or with an error; without one, and once let go, they are tried", async () => {
     const w = kept({ most: 1000 });
-    const first = [w.ask({ n: 1, took: 1_000_000 }, { key: "long" }), w.ask({ n: 2, breaks: true }, { key: "breaks" })].map(cameOf);
+    const first = [w.ask({ n: 1, took: 1_000_000 }, { key: "long" }), w.ask({ n: 2, breaks: true }, { key: "breaks" }), w.ask({ n: 4, says: "no" }, { key: "says" })].map(cameOf);
     await vi.advanceTimersByTimeAsync(3000);
-    expect(first.map((x) => x.is)).toEqual(["not in time", "broken"]);
-    const asked = () => Clocked.made.reduce((n, m) => n + m.got.length, 0);
+    expect(first.map((x) => x.is)).toEqual(["not in time", "broken", "no"]);
     const before = asked();
-    const again = [w.ask({ n: 1 }, { key: "long" }), w.ask({ n: 2 }, { key: "breaks" })].map(cameOf);
+    const again = [w.ask({ n: 1 }, { key: "long" }), w.ask({ n: 2 }, { key: "breaks" }), w.ask({ n: 4 }, { key: "says" })].map(cameOf);
     await vi.advanceTimersByTimeAsync(100);
-    expect(again.map((x) => x.is)).toEqual(["not in time", "broken"]);
+    expect(again.map((x) => x.is)).toEqual(["not in time", "broken", "no"]);
+    expect(["long", "breaks", "says", "other"].map((k) => w.givenUp(k)?.message)).toEqual(["not worked out in time", "broken", "no", undefined]);
     expect(asked()).toBe(before);
     const byHand = cameOf(w.ask({ n: 1 }));
     await vi.advanceTimersByTimeAsync(100);
@@ -213,6 +216,40 @@ describe("a kept worker's jobs", () => {
     const anew = cameOf(w.ask({ n: 1 }, { key: "long" }));
     await vi.advanceTimersByTimeAsync(100);
     expect(anew.is).toBe(2);
+  });
+
+  it("are tried again under a key given up once a minute has gone by, and are as any other once they come", async () => {
+    const w = kept({ most: 1000 });
+    const ask = (q: Partial<Q> = {}) => cameOf(w.ask({ n: 1, ...q }, { key: "k" }));
+    ask({ breaks: true });
+    await vi.advanceTimersByTimeAsync(AGAIN_MS);
+    const early = ask();
+    await vi.advanceTimersByTimeAsync(20);
+    expect([early.is, w.givenUp("k")]).toEqual(["broken", undefined]);
+    const later = ask();
+    await vi.advanceTimersByTimeAsync(20);
+    expect(later.is).toBe(2);
+    // (come once, it is given up afresh: a minute again, not two)
+    ask({ breaks: true });
+    await vi.advanceTimersByTimeAsync(AGAIN_MS + 20);
+    const then = ask();
+    await vi.advanceTimersByTimeAsync(20);
+    expect(then.is).toBe(2);
+  });
+
+  it("given up time after time are tried ever more seldom, however often they are asked: two that wake each other never go round in a circle", async () => {
+    const w = kept({ most: 1000 });
+    const tries: number[] = [];
+    for (let minute = 0; minute < 64; minute++) {
+      const before = asked();
+      for (let s = 0; s < 60; s++) {
+        for (const key of ["a", "b"]) if (!w.givenUp(key)) void cameOf(w.ask({ n: 1, took: 1_000_000 }, { key }));
+        await vi.advanceTimersByTimeAsync(1000);
+      }
+      if (asked() > before) tries.push(minute);
+    }
+    expect(asked()).toBeLessThanOrEqual(2 * 7);
+    expect(tries.length).toBeGreaterThanOrEqual(5);
   });
 
   it("are all refused where no worker can be had, two tried and no more", async () => {

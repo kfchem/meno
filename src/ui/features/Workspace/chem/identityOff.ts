@@ -10,7 +10,8 @@
  *
  * What only somebody showing it waits for is worked out while it is shown: every `SHOWN_MS` those that show one are told to read
  * again, and one nobody reads then is dropped. One not worked out in its time (`ANSWER_MOST_MS`), or that the worker failed on, is
- * kept as that (`late`): the same as no other structure, never asked again, and never worked out on the drawing thread.
+ * kept as that (`late`): the same as no other structure, never worked out on the drawing thread, and asked of the worker again only
+ * once it is read a while after (lib/work/keptWorker `AGAIN_MS`).
  */
 import { create } from "zustand";
 import { constitutionKey, identity, notStated, type IdentityInput } from "../../../../lib/chem/identity";
@@ -85,11 +86,15 @@ function keep(key: string, found: Found): Found {
   return found;
 }
 
-/** What is kept under `key`, now the last to be let go. */
+/** What is kept under `key`, now the last to be let go: nothing, where it was not worked out and it is time to try it again. */
 function had(key: string): Found | undefined {
   const found = known.get(key);
   if (!found) return undefined;
   known.delete(key);
+  if (found.late && !worker.givenUp(key)) {
+    held -= key.length + found.text.length;
+    return undefined;
+  }
   known.set(key, found);
   return found;
 }
