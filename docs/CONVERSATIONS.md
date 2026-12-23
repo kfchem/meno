@@ -205,16 +205,16 @@ the person reads, on the card and beside it, says only what was wrong
 that works is a call written out for the model, never shown to the person
 (`said.ts` `refusalSaid`). What was wrong is said of the thing as a person
 sees it: a bond by its two atoms (*The C-O bond is double already: nothing
-was changed*), an atom by what is drawn there (*The O is labelled so
-already*), any other thing by its kind (*The molecule has one frame*) -
+was changed*), an atom by what is drawn there (*The O has no charge: nothing
+was changed*), any other thing by its kind (*The molecule has one frame*) -
 never by the name the tools give it, `bond:5`, which stands only in what is
-the model's (`change.ts` `bondSaid`, `atomSaid`; `said.ts` `theSaid`). A call refused never reads as done: its line, on
-the card and in the column, is *Not done:* and what was wrong, in the
-colour of attention (*Not done: Ph is a group: its H's and charge are
-written in its label*) - never what the call would have done, which the
-exchange says in the past (*Gave an atom a charge of +1*), as for a call
-made (`said.ts` `callLine`); *Not done* alone where nothing was said but
-the form. A command
+the model's (`change.ts` `bondSaid`, `atomSaid`; `said.ts` `theSaid`). A
+call refused never reads as done: its line, on the card and in the column,
+is *Not done:* and what was wrong, in the colour of attention (*Not done:
+Ph is a group: its H's and charge are written in its label*) - never what
+the call would have done, which the exchange says in the past (*Gave an atom
+a charge of +1*), as for a call made (`said.ts` `callLine`); *Not done*
+alone where nothing was said but the form. A command
 ends in the call a person's own menu or key ends in, and holds no chemistry
 or drawing rule of its own.
 

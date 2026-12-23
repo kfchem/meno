@@ -316,7 +316,7 @@ describe("measured by a conversation", () => {
       set({ id: "molecule:1", measure: [1] }),
     );
     expect(answers(p)).toEqual([
-      "The molecule has 4 atoms: number them from 1 to 4, as read lists them",
+      'The molecule has 4 atoms. Number them from 1 to 4, as read lists them: {"command": "set", "id": "molecule:3", "measure": [1, 2, 3, 4], "value": 180}',
       'Name each atom once: {"command": "set", "id": "molecule:3", "measure": [1, 2, 3, 4], "value": 180}',
       "That distance is measured already: nothing was changed",
       "A distance is set from 0.5 to 20 angstroms",

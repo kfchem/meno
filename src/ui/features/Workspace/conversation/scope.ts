@@ -88,8 +88,8 @@ export const NOT_A_NAME = "That is not a name Meno gives";
 /** A call that names a thing, where a refusal has none of its own to end with. */
 const THING_EXAMPLE = '{"id": "structure:12"}';
 
-/** What a tool says of a name that is an atom's, a bond's or any other part of a drawing, where it takes a thing: the person's words, then the model's. */
-const notAThing = (example: string) => `An atom, a bond or a ring is read with its structure. Name a thing as list names it: ${example}`;
+/** What a tool says of a name that is an atom's, a bond's or any other part of a thing, where it takes a thing: the person's words, then the model's. */
+const notAThing = (example: string) => `That is a part of a thing on the page, not a thing of its own. Name one as list names it - an atom, a bond or a ring is read with its structure: ${example}`;
 export const NOT_A_THING = notAThing(THING_EXAMPLE);
 
 /**
@@ -100,7 +100,7 @@ export const NOT_A_THING = notAThing(THING_EXAMPLE);
  * any thing not there is.
  */
 export function nameRead(v: unknown, example = THING_EXAMPLE): { kind: SeenKind; id: number } | { why: string } | null {
-  if (typeof v !== "string") return { why: notAThing(example) };
+  if (typeof v !== "string") return { why: `${NOT_A_NAME}. Name a thing as list names it: ${example}` };
   const read = readRef(v);
   if ("problem" in read) return { why: `${NOT_A_NAME}. ${asSentence(read.problem)}: ${example}` };
   const r = read.ref;

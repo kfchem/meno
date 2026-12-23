@@ -16,7 +16,7 @@ import { indexGoing, indexProgress, numbersRead, type LabelPlace } from "../util
 import { familyOf } from "../utils/pageStructures";
 import { compoundsFilled, compoundSetAdded, compoundSetOf, compoundsName } from "../utils/compoundSetPage";
 import { findSet } from "../workflow/flow";
-import { frameOf, NO_ROOM, type Changed, type PageCalls, type Planned } from "./change";
+import { frameOf, no, NO_ROOM, type Changed, type PageCalls, type Planned } from "./change";
 import { boxesIn, roomIn, within } from "./figure";
 import { inScope, nameRead, seenId, type Scope } from "./scope";
 import { NO_SUCH } from "./tools";
@@ -72,7 +72,7 @@ export async function planCompounds(page: WorkspaceDocument, scope: Scope, args:
   const named = nameRead(String(args.of), COMPOUNDS_EXAMPLE);
   if (!named) return { ok: false, why: NO_SUCH };
   if ("why" in named) return { ok: false, why: named.why };
-  if (named.kind !== "pdf") return { ok: false, why: `A set of compounds is made of a PDF's compounds: name the PDF as list names it, ${COMPOUNDS_EXAMPLE}` };
+  if (named.kind !== "pdf") return { ok: false, why: `A set of compounds is made of a PDF's compounds. Name the PDF as list names it: ${COMPOUNDS_EXAMPLE}` };
   const seen = inScope(page, scope);
   const pdf = seen.pdf.includes(named.id) ? (page.pdfs ?? []).find((p) => p.id === named.id) : undefined;
   if (!pdf) return { ok: false, why: NO_SUCH };
@@ -93,7 +93,7 @@ export async function planCompounds(page: WorkspaceDocument, scope: Scope, args:
     const some = [...held].sort(([a, pa], [b, pb]) => inReadOrder(first(pa), first(pb)) || a.localeCompare(b)).slice(0, 3);
     return {
       ok: false,
-      why: `The PDF has no compound numbered ${numbers} as Meno holds its compounds now: ${held.size ? `read gives the numbers it holds, such as ${some.map(([n]) => `"${n}"`).join(", ")}` : "Meno found no numbered compound in it"}`,
+      why: `The PDF has no compound numbered ${numbers} as Meno holds its compounds now: ${held.size ? `it holds such numbers as ${some.map(([n]) => `"${n}"`).join(", ")}` : "Meno found no numbered compound in it"}`,
     };
   }
   const { rows, unread } = await compoundRowsNow(pdf.sha256, pdf.pages.length);
@@ -104,7 +104,7 @@ export async function planCompounds(page: WorkspaceDocument, scope: Scope, args:
   // (the set of its compounds there is: theirs to go in - where it lies in the frame, and where they are not in it already)
   const had = compoundSetOf(page, pdf.sha256);
   if (had != null && !seen.set.includes(had)) return { ok: false, why: `The set of the PDF's compounds lies outside the frame, and they go in it: ask the person to bring it into the frame` };
-  if (had != null && compoundsFilled(page, had, mine, new Set()) === page) return { ok: false, why: "Those compounds are in the PDF's set already: nothing was changed" };
+  if (had != null && compoundsFilled(page, had, mine, new Set()) === page) return no("Those compounds are in the PDF's set already: nothing was changed", "Read the set", `{"id": "${seenId("set", had)}"}`);
   const at = placeOf(page, scope, pdf, mine, boxes?.() ?? boxesIn(page));
   if (!at) return { ok: false, why: NO_ROOM };
   return { ok: true, plan: { pdf: pdf.id, rows: mine, at, unread: notRead } };

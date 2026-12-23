@@ -191,10 +191,11 @@ describe("a conversation changes one bond or one atom of a drawing where it is",
     expect(change({ id: "bond:7", drawn: "plain", narrow: "atom:1" })).toEqual({ ok: false, why: 'Only a wedge or a hashed wedge has a narrow end: leave "narrow" out' });
     expect(change({ id: "bond:8", drawn: "wedge" })).toEqual({ ok: false, why: "The C-O bond is drawn so already: nothing was changed" });
     expect(change({ id: "bond:8", drawn: "toString" })).toMatchObject({ ok: false, why: expect.stringContaining('"drawn" is one of "plain", "wedge", "hashed wedge"') });
-    expect(change({ id: "atom:3/h", label: "OD" })).toEqual({ ok: false, why: `The H's written in a label are set with their atom. Write its label anew: {"command": "set", "id": "atom:3", "label": "OH"}` });
+    expect(change({ id: "atom:3/h", label: "OD" })).toEqual({ ok: false, why: `The H's written in a label are set with their atom. Set it on atom:3: {"command": "set", "id": "atom:3", "label": "..."}` });
     expect(change({ id: "atom:3", label: "CH2CH2" })).toMatchObject({ ok: false, why: expect.stringContaining('Meno reads "CH2CH2" as neither an element nor a group it knows') });
     expect(change({ id: "atom:3", label: "O" })).toEqual({ ok: false, why: "The O is labelled so already: nothing was changed" });
-    expect(change({ id: "structure:1", label: "OH" })).toMatchObject({ ok: false, why: expect.stringContaining("Only an atom, a bond or a step is set") });
+    expect(change({ id: "atom:3", label: "OH" })).toEqual({ ok: false, why: "The O has the H's its bonds leave it: nothing was changed" });
+    expect(change({ id: "structure:1", label: "OH" })).toMatchObject({ ok: false, why: expect.stringContaining('"label" is set on an atom. ') });
     expect(change({ id: "atom:3", order: "double" })).toEqual({ ok: false, why: '"order" is set on a bond. Name one as read gives it: {"command": "set", "id": "bond:7", "order": "double"}' });
     expect(change({ id: "bond:8" })).toMatchObject({ ok: false, why: expect.stringContaining("Set one thing at a time") });
     expect(change({ id: "bond 8" })).toMatchObject({ ok: false, why: expect.stringContaining("That is not a name Meno gives. ") });
@@ -293,7 +294,7 @@ describe("a conversation changes one bond's order where it is", () => {
     const four = page(asked({ id: "bond:10", order: "double" }), {}, undefined, neopentanol());
     const before = four.doc.getState().model;
     await four.store.getState().sendToConversation(four.id, "Make it an alkene");
-    expect(four.answers()).toEqual([{ ok: false, answer: 'The C-C bond was not made double: the C would read "Too many bonds: a valence of 5, where carbon takes at most 4."' }]);
+    expect(four.answers()).toEqual([{ ok: false, answer: 'The C-C bond was not made double: one of its two C\'s would read "Too many bonds: a valence of 5, where carbon takes at most 4.". That is atom:1, whose bonds read gives: {"id": "structure:1"}' }]);
     expect(four.doc.getState().model).toBe(before);
     expect(four.store.getState().talking[four.id].changed).toBeUndefined();
     const out = page(asked({ id: "bond:10", order: "single" }), {}, { x0: 30, y0: 0, x1: 90, y1: 40 });

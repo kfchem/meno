@@ -286,8 +286,8 @@ describe("a conversation's structure read from a figure", () => {
       [false, NO_SUCH],
       [false, NO_SUCH],
       [false, "A film is not read as a structure"],
-      [false, 'That PDF has 1 pages: {"what": "structure from a figure", "from": "pdf:<SHA-256>/4/72,310,240,420"}'],
-      [false, `Name a region of one of its pages, as read gives its compounds' figures: {"what": "structure from a figure", "from": "pdf:<SHA-256>/4/72,310,240,420"}`],
+      [false, 'That PDF has one page: {"what": "structure from a figure", "from": "pdf:<SHA-256>/4/72,310,240,420"}'],
+      [false, `A structure is read from a region of a PDF's page, not from the whole PDF. Name one as read gives its compounds' figures: {"what": "structure from a figure", "from": "pdf:<SHA-256>/4/72,310,240,420"}`],
       [false, 'Only a picture or a region of a PDF\'s page is read as a structure: {"what": "structure from a figure", "from": "picture:2"}'],
     ]);
     expect(programs.asked.read).toEqual([]);
@@ -299,7 +299,7 @@ describe("a conversation's structure read from a figure", () => {
     setPrograms(programs);
     const p = page();
     await sent(p, readFigure(`picture:${FIGURE_PICTURE}`));
-    expect(p.tools().map((t) => [t.ok, t.answer])).toEqual([[false, 'No structure was read from the picture. The plugin chosen to read pictures, Picture Reader, may read it: ask again with "by": "plugin"']]);
+    expect(p.tools().map((t) => [t.ok, t.answer])).toEqual([[false, `No structure was read from the picture. The plugin chosen to read pictures, Picture Reader, may read it. Ask for it by that: {"what": "structure from a figure", "from": "picture:${FIGURE_PICTURE}", "by": "plugin"}`]]);
     expect(p.doc.getState().model.atoms.filter((a) => a.id >= 100)).toEqual([]);
     await sent(p, readFigure(`picture:${FIGURE_PICTURE}`, { by: "plugin" }));
     expect(programs.asked.read.map((r) => r.by)).toEqual([undefined, "plugin"]);

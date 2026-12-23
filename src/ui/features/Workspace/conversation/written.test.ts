@@ -193,7 +193,7 @@ describe("read in a form: a file's text, as Export writes it", () => {
     expect(await write("structure:1", "xyz")).toEqual({ ok: false, why: 'The structure is drawn: it has no places in 3D, which an XYZ file holds. It is written as "molfile", "sdf" or "svg": {"id": "structure:1", "as": "molfile"}' });
     expect(await write(water, "molfile")).toEqual({ ok: false, why: `The molecule is in 3D: Export writes its molfile, in 3D, in an SD file. It is written as "sdf", "xyz" or "svg": {"id": "${water}", "as": "sdf"}` });
     const arrow = store.getState().addArrow(8, 0, 0, 4);
-    expect(await write(`arrow:${arrow}`, "svg")).toEqual({ ok: false, why: "Only a structure or a molecule in 3D is written as a file: read an arrow as it is" });
+    expect(await write(`arrow:${arrow}`, "svg")).toEqual({ ok: false, why: "Only a structure or a molecule in 3D is written as a file: read it as it is" });
     // (an arrow between atoms: written with its structure, and said so by name)
     const link = store.getState().addLink({ atom: 3 }, { atom: 1 });
     expect(await write(`relation:${link}`, "molfile")).toEqual({ ok: false, why: 'An arrow between atoms is drawn with its structure. Ask for the structure: {"id": "structure:1"}' });

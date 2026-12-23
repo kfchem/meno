@@ -32,6 +32,9 @@ const withCard = (f: Frame): Frame => ({ ...f, x1: f.x1 + pagePx(CARD.w) + pageP
 /** A frame about a point, `r` each way, its card to the right of it. */
 const about = (p: { x: number; y: number }, r = 0.5): Frame => withCard({ x0: p.x - r, y0: p.y - r, x1: p.x + r, y1: p.y + r });
 
+/** What a name that is no text is answered. */
+const NO_TEXT = 'That is not a name Meno gives. Name a thing as list names it: {"id": "structure:12"}';
+
 /** What a name that is written as no name is answered: the person's sentence, then for the model the reference's own reason and a call that works. */
 const notAName = (bad: string) => {
   const { problem } = readRef(bad) as { problem: string };
@@ -275,7 +278,8 @@ describe("what a conversation sees: what lies inside its frame", () => {
     expect(nameRead("structure:7")).toEqual({ kind: "structure", id: 7 });
     for (const bad of ["molecule:", "molecule:-1", "molecule:1.5", "molecule:01", "Molecule:1", "molecule:1 "]) expect(nameRead(bad)).toEqual({ why: notAName(bad) });
     // (a part of a drawing, not a thing; a kind the page has none of - said as any thing not there)
-    for (const part of ["atom:3", "atom:3/h", "bond:7", "ring:1-2-3", `pdf:${"b".repeat(64)}/1/0,0,10,10`, 3, null]) expect(nameRead(part)).toEqual({ why: NOT_A_THING });
+    for (const part of ["atom:3", "atom:3/h", "bond:7", "ring:1-2-3", `pdf:${"b".repeat(64)}/1/0,0,10,10`]) expect(nameRead(part)).toEqual({ why: NOT_A_THING });
+    for (const none of [3, null, undefined]) expect(nameRead(none)).toEqual({ why: NO_TEXT });
     expect(nameRead("file:1")).toBeNull();
     const { doc, scope } = page();
     expect(inScope(doc.getState(), scope).structure).toEqual([1]);
@@ -393,7 +397,7 @@ describe("a structure read: what is drawn and how Meno reads it, each part by it
     expect(read("structure:99")).toEqual({ ok: false, why: NO_SUCH });
     for (const bad of ["structure:x", "structure:", "structure 1", "", "Structure:1"]) expect(read(bad)).toEqual({ ok: false, why: notAName(bad) });
     expect(read("atom:1")).toEqual({ ok: false, why: NOT_A_THING });
-    expect(read(7)).toEqual({ ok: false, why: NOT_A_THING });
+    expect(read(7)).toEqual({ ok: false, why: NO_TEXT });
   });
 
   it("gives a PDF's compounds as Meno holds them, each by number with regions of its page by name - and how much of the PDF they are from", async () => {

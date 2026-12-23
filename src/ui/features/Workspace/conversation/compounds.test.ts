@@ -229,7 +229,7 @@ describe("a PDF's compounds put as a set by a conversation", () => {
     expect(p.store.getState().talking[p.id].changes).toBe("Put down a structure and added a row to a set, as one undo step.");
     p.store.getState().keepConversationChanges(p.id);
     await sent(p, put(["3"]));
-    expect(answers(p)[2]).toBe(`Those compounds are in the PDF's set already: nothing was changed`);
+    expect(answers(p)[2]).toBe(`Those compounds are in the PDF's set already: nothing was changed. Read the set: {"id": "set:${id}"}`);
   });
 
   it("says the numbers whose structures could not be read, and puts the rest", async () => {
@@ -335,10 +335,10 @@ describe("refused, with why", () => {
     const form = '{"what": "compounds as a set", "of": "pdf:2", "numbers": ["1", "4a"]}';
     expect(answers(p)).toEqual([
       NO_SUCH,
-      `A set of compounds is made of a PDF's compounds: name the PDF as list names it, ${form}`,
+      `A set of compounds is made of a PDF's compounds. Name the PDF as list names it: ${form}`,
       expect.stringMatching(new RegExp(`: ${form.replace(/[{}[\]"]/g, "\\$&")}$`)),
       `Name each number once: ${form}`,
-      'The PDF has no compound numbered "7", "8" as Meno holds its compounds now: read gives the numbers it holds, such as "1", "2", "3"',
+      'The PDF has no compound numbered "7", "8" as Meno holds its compounds now: it holds such numbers as "1", "2", "3"',
       "None of those compounds' structures could be read from the PDF: nothing was put",
       expect.stringContaining(form),
       expect.stringContaining(form),
@@ -353,7 +353,7 @@ describe("refused, with why", () => {
     const p = page();
     await sent(p, { tool: "read", args: { id: "pdf:1" } }, put(["7"]));
     expect((answers(p)[0] as { compounds: { number: string }[] }).compounds.map((c) => c.number)).toEqual(["12", "1", "3", "4"]);
-    expect(answers(p)[1]).toBe('The PDF has no compound numbered "7" as Meno holds its compounds now: read gives the numbers it holds, such as "12", "1", "3"');
+    expect(answers(p)[1]).toBe('The PDF has no compound numbered "7" as Meno holds its compounds now: it holds such numbers as "12", "1", "3"');
   });
 
   it("a PDF outside the frame is no such object; the set of its compounds outside it is not reached", async () => {

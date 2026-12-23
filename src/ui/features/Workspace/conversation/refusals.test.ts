@@ -96,7 +96,7 @@ describe("a change refused, as the card says it", () => {
       // an order
       [set({ id: "bond:16", order: "double" }), "The C-C bond is double already: nothing was changed"],
       [set({ id: "bond:5", order: "single" }), "The C-O bond is single already: nothing was changed"],
-      [set({ id: "bond:28", order: "double" }), 'The C-C bond was not made double: the C would read "Too many bonds: a valence of 5, where carbon takes at most 4."'],
+      [set({ id: "bond:28", order: "double" }), 'The C-C bond was not made double: one of its two C\'s would read "Too many bonds: a valence of 5, where carbon takes at most 4."'],
       [set({ id: "atom:3", order: "double" }), '"order" is set on a bond'],
       // how it is drawn
       [set({ id: "bond:16", drawn: "wedge" }), "The C-C bond is double: only a single bond is drawn as a wedge - make it single first"],
@@ -108,7 +108,7 @@ describe("a change refused, as the card says it", () => {
       [set({ id: "atom:3", radical: false }), "The O has no unpaired electron: nothing was changed"],
       [set({ id: "atom:3/h", label: "OH" }), "The H's written in a label are set with their atom"],
       [set({ id: "bond:5", charge: 1 }), '"charge" is set on an atom'],
-      [set({ id: "structure:1", label: "OH" }), "Only an atom, a bond or a step is set"],
+      [set({ id: "structure:1", label: "OH" }), '"label" is set on an atom'],
       [set({ id: "atom:1", options: {} }), '"options" is set on a step'],
       // a colour
       [set({ id: "bond:5", highlight: "none" }), "The C-O bond is so already: nothing was changed"],
@@ -120,16 +120,19 @@ describe("a change refused, as the card says it", () => {
       // a molecule in 3D
       [set({ id: `molecule:${water}`, turn: { y: 360 } }), "The molecule is turned so already: nothing was changed"],
       [set({ id: `molecule:${water}`, show: 2 }), "The molecule has one frame: there is no other to show"],
-      [set({ id: `molecule:${water}`, measure: [1, 9] }), "The molecule has 3 atoms: number them from 1 to 3, as read lists them"],
+      [set({ id: `molecule:${water}`, measure: [1, 9] }), "The molecule has 3 atoms"],
       [set({ id: `step:${step}`, turn: { y: 90 } }), '"turn" is set on a molecule in 3D'],
-      // a name that is none, and one that names a part of a drawing
+      // a name that is none, whatever is in it, and one that names a part of a thing
+      [set({ id: "bond. 5 {", colour: "none" }), "That is not a name Meno gives"],
+      [{ tool: "change", args: { command: "grow", id: "atom 3", group: "Me" } }, "That is not a name Meno gives"],
+      [{ tool: "put", args: { what: "wire", from: "atom:3", to: `step:${step}` } }, "That is a part of a thing on the page, not a thing of its own"],
       [set({ id: "bond 5", order: "double" }), "That is not a name Meno gives"],
       [{ tool: "read", args: { id: "structure:01" } }, "That is not a name Meno gives"],
-      [{ tool: "read", args: { id: "atom:3" } }, "An atom, a bond or a ring is read with its structure"],
+      [{ tool: "read", args: { id: "atom:3" } }, "That is a part of a thing on the page, not a thing of its own"],
       [{ tool: "put", args: { what: "wire", from: "set", to: `step:${step}` } }, "That is not a name Meno gives"],
       // read in a form
       [{ tool: "read", args: { id: "structure:1", as: "xyz" } }, "The structure is drawn: it has no places in 3D, which an XYZ file holds"],
-      [{ tool: "read", args: { id: `arrow:${arrow}`, as: "svg" } }, "Only a structure or a molecule in 3D is written as a file: read an arrow as it is"],
+      [{ tool: "read", args: { id: `arrow:${arrow}`, as: "svg" } }, "Only a structure or a molecule in 3D is written as a file: read it as it is"],
       [{ tool: "read", args: { id: `relation:${link}`, as: "molfile" } }, "An arrow between atoms is drawn with its structure"],
     ];
     const before = p.doc.getState().model;
@@ -141,6 +144,57 @@ describe("a change refused, as the card says it", () => {
     expect(p.doc.getState().model).toBe(before);
     // (a nitrile's bond made triple on a chair: its N would move)
     expect(await page(chairWithCN()).lines(set({ id: "bond:901", order: "triple" }))).toEqual(["Not done: The C-N bond made triple would draw the group at its end straight, moving an atom: nothing was changed"]);
+  });
+
+  it("says of an atom and a bond what is drawn there: a group, an R, an isotope, a hydrogen bond, a bond to a whole ring", async () => {
+    const at = (id: number, el: string, x: number, y: number, more = {}) => ({ id, el, x, y, r: 0.3, ...more });
+    const ring = [0, 1, 2, 3, 4].map((k) => at(41 + k, "C", 20 + 1.28 * Math.cos((2 * Math.PI * k) / 5), 20 + 1.28 * Math.sin((2 * Math.PI * k) / 5)));
+    const p = page({
+      atoms: [
+        // (acetone; two waters, a hydrogen bond between them; a C with an R1, a D and an OMe; an Fe on a cyclopentadienyl ring)
+        at(1, "C", 0, 0), at(2, "C", 1.3, 0.75), at(3, "O", 1.3, 2.25), at(4, "C", 2.6, 0),
+        at(11, "O", 0, 8), at(12, "H", 1.5, 8), at(13, "O", 3.5, 8),
+        at(21, "C", 0, 14), at(22, "R#", 1.5, 14, { rgroups: [1] }), at(23, "H", 0, 15.5, { isotope: 2 }), at(24, "OMe", -1.5, 14),
+        ...ring, at(46, "*", 20, 20), at(47, "Fe", 20, 23),
+      ],
+      bonds: [
+        { id: 5, a: 1, b: 2, order: 1 }, { id: 6, a: 2, b: 3, order: 2 }, { id: 7, a: 2, b: 4, order: 1 },
+        { id: 14, a: 11, b: 12, order: 1 }, { id: 15, a: 12, b: 13, order: 1, hydrogen: true },
+        { id: 25, a: 21, b: 22, order: 1 }, { id: 26, a: 21, b: 23, order: 1 }, { id: 27, a: 21, b: 24, order: 1 },
+        ...ring.map((a, k) => ({ id: 51 + k, a: a.id, b: ring[(k + 1) % 5].id, order: 1 as const })),
+        { id: 56, a: 46, b: 47, order: 1, endpoints: ring.map((a) => a.id), attach: "all" },
+      ],
+    });
+    const cases: [ToolCall, string][] = [
+      [set({ id: "bond:15", order: "single" }), "The hydrogen bond is not a plain bond between two atoms: its order is not changed here"],
+      [set({ id: "bond:15", drawn: "wedge" }), "The hydrogen bond is not a plain single bond: only a single bond is drawn as a wedge here"],
+      [set({ id: "bond:26", order: "single" }), "The C-2H bond is single already: nothing was changed"],
+      [set({ id: "atom:23", charge: 0 }), "The 2H has no charge: nothing was changed"],
+      [set({ id: "atom:22", label: "R1" }), "The R1 is labelled so already: nothing was changed"],
+      [set({ id: "atom:22", charge: 1 }), "R1 is a group: its H's and charge are written in its label"],
+      [set({ id: "atom:24", highlight: "none" }), "The OMe is so already: nothing was changed"],
+      [set({ id: "bond:27", highlight: "none" }), "The C-OMe bond is so already: nothing was changed"],
+      [set({ id: "bond:56", highlight: "none" }), "The bond to several atoms together is so already: nothing was changed"],
+      // (a ketone's O has no H to be written with: the O it is, not one labelled OH already)
+      [set({ id: "atom:3", label: "OH" }), "The O has the H's its bonds leave it: nothing was changed"],
+    ];
+    const lines: string[] = [];
+    for (const [call] of cases) lines.push((await p.lines(call)).slice(-1)[0]);
+    expect(lines).toEqual(cases.map(([, said]) => `Not done: ${said}`));
+  });
+
+  it("gives the model the name, and a call that works of the kind it asked for", async () => {
+    const p = page();
+    const answer = async (call: ToolCall) => {
+      await p.lines(call);
+      const said = p.doc.getState().conversations![0].said.filter((s) => s.by === "tool");
+      return String(said[said.length - 1].answer);
+    };
+    expect(await answer(set({ id: "atom:3/h", charge: 1 }))).toMatch(/Set it on atom:3: \{"command": "set", "id": "atom:3", "charge": 1\}$/);
+    expect(await answer(set({ id: "atom 3", colour: "#ff0000" }))).toMatch(/\{"command": "set", "id": "atom:\d+", "colour": "#[0-9a-f]{6}"\}$/);
+    expect(await answer(set({ id: "atom 3", charge: 1 }))).toMatch(/\{"command": "set", "id": "atom:3", "charge": -1\}$/);
+    expect(await answer(set({ id: "bond:28", order: "double" }))).toMatch(/That is atom:22, whose bonds read gives: \{"id": "structure:22"\}$/);
+    expect(await answer({ tool: "change", args: { command: "grow", id: "atom 3", group: "Me" } })).toMatch(/\{"command": "grow", /);
   });
 
   it("a SMILES Meno reads and cannot lay out: that, not that the SMILES is wrong", async () => {

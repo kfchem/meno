@@ -167,11 +167,12 @@ export const asSentence = (words: string): string => words.charAt(0).toUpperCase
  * anew: {...}"), that sentence goes with it.
  */
 export function refusalSaid(why: string): string {
-  const at = why.indexOf("{");
+  // (what is quoted in it - a name, a label - is no part of its sentences: a "{" or a ". " in one is no form, nor a sentence's end)
+  const bare = why.replace(/"(?:[^"\\]|\\.)*"/g, (q) => "-".repeat(q.length));
+  const at = bare.indexOf("{");
   if (at < 0) return why;
-  const before = why.slice(0, at);
-  const sentence = before.lastIndexOf(". ");
-  const kept = (sentence >= 0 ? before.slice(0, sentence) : before).replace(/(?:\s*(?:[:,]|\bas\b))+\s*$/, "").trim();
+  const end = bare.slice(0, at).lastIndexOf(". ");
+  const kept = why.slice(0, end >= 0 ? end : at).replace(/(?:\s*(?:[:,]|\b(?:as|or)\b))+\s*$/, "").trim();
   return kept || "Refused";
 }
 

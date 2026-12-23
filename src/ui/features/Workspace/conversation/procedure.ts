@@ -12,8 +12,7 @@ import { byOf, MENO, optionsFor } from "../workflow/doers";
 import { kindInfo } from "../workflow/kinds";
 import { appendParts, partsBounds, type FlowParts } from "../workflow/parts";
 import { procedureNeeds, proceduresSaved } from "../workflow/procedures";
-import { clearSpot, frameOf, NO_ROOM, settable, type Changed, type PageCalls, type Planned } from "./change";
-import { no } from "./change";
+import { clearSpot, frameOf, no, NO_ROOM, settable, type Changed, type PageCalls, type Planned } from "./change";
 import { seenId, type Scope } from "./scope";
 
 export const PROCEDURE_EXAMPLE = '{"what": "procedure", "name": "Screen"}';

@@ -31,7 +31,7 @@ import { notThere, seenRelations } from "./deleteMoveTurn";
 import { asSentence, theSaid } from "./said";
 import { inScope, NOT_A_NAME, placingFrameOf, seenId, structureHolding, wordsSeen, type InScope, type Scope } from "./scope";
 import { arrowFormSaid, laidRelations, NO_SUCH, relationMiddle, relationSaid, structureRead, wordsColour, type View3D } from "./tools";
-import { makeView3d, planView3d, VIEW_KEYS, type View3DPlan, type ViewKey } from "./view3d";
+import { makeView3d, planView3d, VIEW_EXAMPLES, VIEW_KEYS, type View3DPlan, type ViewKey } from "./view3d";
 
 const LINK_EXAMPLE = '{"what": "arrow between atoms", "from": "atom:3", "to": "atom:11"}';
 const PUSH_EXAMPLE = '{"what": "electron arrow", "from": "bond:7", "to": "atom:3"}';
@@ -566,6 +566,9 @@ export function makeMark(d: () => WorkspaceDocument, calls: PageCalls, p: MarkPl
   }
 }
 
+/** A call that works for each key `set` takes: what a refusal about it ends with (conversation/table gives them too). */
+export const SET_EXAMPLES: Readonly<Record<string, string>> = { ...SET_EXAMPLE, ...MARK_EXAMPLES, ...VIEW_EXAMPLES };
+
 /** Every key `set` takes, the atom's, bond's and step's first, then a mark's and a molecule in 3D's: what "set one thing at a time" names. */
 export const SET_KEYS = [...Object.keys(SET_WHAT), ...MARK_KEYS, ...VIEW_KEYS];
 
@@ -578,9 +581,9 @@ export type AnySetPlan = SetPlan | { what: "mark"; mark: MarkPlan } | { what: "3
  */
 export function planAnySet(page: WorkspaceDocument, scope: Scope, args: Record<string, unknown>, view?: View3D): Planned<AnySetPlan> {
   const asked = readRef(String(args.id));
-  if ("problem" in asked) return no(NOT_A_NAME, asSentence(asked.problem), SET_EXAMPLE.order);
-  if (args.value !== undefined && args.measure === undefined) return { ok: false, why: 'Only a measurement is set to a value: give its atoms with it, {"command": "set", "id": "molecule:3", "measure": [1, 2], "value": 1.5}' };
   const keys = SET_KEYS.filter((k) => args[k] !== undefined);
+  if ("problem" in asked) return no(NOT_A_NAME, asSentence(asked.problem), SET_EXAMPLES[keys[0] ?? "order"]);
+  if (args.value !== undefined && args.measure === undefined) return { ok: false, why: 'Only a measurement is set to a value: give its atoms with it, {"command": "set", "id": "molecule:3", "measure": [1, 2], "value": 1.5}' };
   if (keys.length !== 1) return { ok: false, why: `Set one thing at a time, one of ${SET_KEYS.map((k) => `"${k}"`).join(", ")}: ${SET_EXAMPLE.order}` };
   const key = keys[0];
   if ((VIEW_KEYS as readonly string[]).includes(key)) {

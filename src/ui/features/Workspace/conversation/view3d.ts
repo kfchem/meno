@@ -14,7 +14,7 @@ import { firstTurn } from "../utils/firstTurn";
 import { movingAtoms, placesOf, settable, SET_LIMITS, valueOf } from "../utils/edit3d";
 import { kindOf, type MeasureKind } from "../utils/measure3d";
 import { bondsAt } from "../utils/molecule3d";
-import type { Changed, PageCalls, Planned } from "./change";
+import { no, type Changed, type PageCalls, type Planned } from "./change";
 import { inScope, type Scope } from "./scope";
 import { frameShownOf, framesIn, measureRead, NO_SUCH, turnRead, type View3D } from "./tools";
 
@@ -33,7 +33,7 @@ export type View3DPlan =
   | { what: "measure"; id: number; atoms: number[]; frame: number }
   | { what: "value"; id: number; atoms: number[]; kind: MeasureKind; value: number };
 
-const EXAMPLE: Record<ViewKey, string> = {
+export const VIEW_EXAMPLES: Readonly<Record<ViewKey, string>> = {
   turn: '{"command": "set", "id": "molecule:3", "turn": {"y": 90}}',
   show: '{"command": "set", "id": "molecule:3", "show": 2}',
   measure: '{"command": "set", "id": "molecule:3", "measure": [1, 2, 3, 4], "value": 180}',
@@ -51,7 +51,7 @@ const same = (a: readonly number[], b: readonly number[]) => a.join() === b.join
  * thing set on what is not a molecule in 3D, and each refusal of its own below.
  */
 export function planView3d(page: WorkspaceDocument, scope: Scope, ref: Ref, args: Record<string, unknown>, key: ViewKey, view: View3D | undefined): Planned<View3DPlan> {
-  if (!("thing" in ref) || ref.thing !== "molecule") return { ok: false, why: `"${key}" is set on a molecule in 3D. Name one as list names it: ${EXAMPLE[key]}` };
+  if (!("thing" in ref) || ref.thing !== "molecule") return { ok: false, why: `"${key}" is set on a molecule in 3D. Name one as list names it: ${VIEW_EXAMPLES[key]}` };
   const id = ref.id;
   if (!inScope(page, scope).molecule.includes(id)) return { ok: false, why: NO_SUCH };
   const m = page.molecules3d!.find((x) => x.id === id)!;
@@ -63,7 +63,7 @@ export function planView3d(page: WorkspaceDocument, scope: Scope, ref: Ref, args
 /** A turn: degrees about the page's axes, x then y then z, each from where the one before left it - from how it is turned now, or (`first`) as it was first seen. */
 function planTurn(m: Molecule3D, asked: unknown, view: View3D | undefined): Planned<View3DPlan> {
   const t = asked as Record<string, unknown>;
-  const form = `{"x": 0, "y": 90, "z": 0} - degrees about the page's axes - or {"first": true}: ${EXAMPLE.turn}`;
+  const form = `{"x": 0, "y": 90, "z": 0} - degrees about the page's axes - or {"first": true}: ${VIEW_EXAMPLES.turn}`;
   if (Object.keys(t).some((k) => !TURN_KEYS.includes(k))) return { ok: false, why: `"turn" takes "x", "y", "z" and "first": ${form}` };
   for (const k of ["x", "y", "z"] as const)
     if (t[k] !== undefined && (typeof t[k] !== "number" || !Number.isFinite(t[k]) || Math.abs(t[k]) > 360)) return { ok: false, why: `"${k}" is a number of degrees from -360 to 360: ${form}` };
@@ -86,7 +86,7 @@ function planTurn(m: Molecule3D, asked: unknown, view: View3D | undefined): Plan
 function planFrame(m: Molecule3D, frame: number, view: View3D | undefined): Planned<View3DPlan> {
   const count = framesIn(m);
   if (count === 1) return { ok: false, why: "The molecule has one frame: there is no other to show" };
-  if (frame > count) return { ok: false, why: `The molecule has ${count} frames: give one from 1 to ${count}, as ${EXAMPLE.show}` };
+  if (frame > count) return { ok: false, why: `The molecule has ${count} frames: give one from 1 to ${count}, as ${VIEW_EXAMPLES.show}` };
   const shown = frameShownOf(m, view);
   if (shown === frame - 1) return { ok: false, why: `The molecule shows frame ${frame} already: nothing was changed` };
   const was = view?.frames3d[m.id];
@@ -96,8 +96,8 @@ function planFrame(m: Molecule3D, frame: number, view: View3D | undefined): Plan
 /** A measurement of two, three or four atoms, by number from 1 - and, with `value`, set to it, in the frame shown. */
 function planMeasure(m: Molecule3D, numbers: readonly number[], value: number | undefined, view: View3D | undefined): Planned<View3DPlan> {
   const n = m.atoms.length;
-  if (new Set(numbers).size !== numbers.length) return { ok: false, why: `Name each atom once: ${EXAMPLE.measure}` };
-  if (numbers.some((a) => a > n)) return { ok: false, why: `The molecule has ${n} atoms: number them from 1 to ${n}, as read lists them` };
+  if (new Set(numbers).size !== numbers.length) return { ok: false, why: `Name each atom once: ${VIEW_EXAMPLES.measure}` };
+  if (numbers.some((a) => a > n)) return no(`The molecule has ${n} atoms`, `Number them from 1 to ${n}, as read lists them`, VIEW_EXAMPLES.measure);
   const atoms = numbers.map((a) => a - 1);
   const kind = kindOf(atoms);
   const had = (m.measures ?? []).some((x) => same(x.atoms, atoms));

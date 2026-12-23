@@ -5,7 +5,7 @@ import { embeddableFacesReady } from "../../../fonts/embeddableFaces";
 import { styleOf } from "../../../../lib/chem/style";
 import { inScope, type Scope } from "./scope";
 import { oneNamed, oneTaken } from "./oneThing";
-import { FORM_SAID, READ_KIND, asSentence, theSaid } from "./said";
+import { FORM_SAID, asSentence, theSaid } from "./said";
 import type { FileForm, Written } from "./types";
 
 /**
@@ -40,7 +40,7 @@ export async function writtenAs(state: EditorState, scope: Scope, id: string, as
   const s = inScope(state, scope);
   const named = oneNamed(state, s, id);
   if ("why" in named) return { ok: false, why: named.why };
-  if (named.kind !== "structure" && named.kind !== "molecule") return { ok: false, why: `Only a structure or a molecule in 3D is written as a file: read ${READ_KIND[named.kind]} as it is` };
+  if (named.kind !== "structure" && named.kind !== "molecule") return { ok: false, why: `Only a structure or a molecule in 3D is written as a file: read it as it is` };
   if (!FORMS_OF[named.kind].includes(as)) return { ok: false, why: notIn(named.ref, named.kind) };
   const one = oneTaken(state, s, named);
   if (!one) return { ok: false, why: `${asSentence(theSaid(named.kind))} holds nothing to write` };
