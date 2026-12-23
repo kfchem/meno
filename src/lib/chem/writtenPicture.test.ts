@@ -1,10 +1,13 @@
+import { readFileSync } from "node:fs";
+import { parse } from "opentype.js/dist/opentype.mjs";
 import { describe, expect, it } from "vitest";
 import { gdiToSvg, plusToSvg } from "../../../scripts/figure/written/emfToSvg";
 import { drawingLayout, drawingSvg } from "../../ui/features/Workspace/fileActions";
 import type { Drawn } from "../../ui/features/Workspace/store/types";
 import { NOMINAL_BOND_LENGTH } from "./acs";
 import { layoutEmf } from "./emf";
-import { labelFont } from "./labelFonts";
+import { readKerning } from "./kerning";
+import { addFallbackGlyphs, labelFont, letterPlaces, readGlyphs, registerGlyphs } from "./labelFonts";
 import { labelBox, labelSetOf, placeLabel } from "./layout2d";
 import { ACS_1996, MENO, type DrawingStyle } from "./style";
 import { losesSpaces, svgPieces } from "./svgPieces";
@@ -232,5 +235,87 @@ describe("what is said beside an atom, a bond or a bracket", () => {
           }
       }
     }
+  });
+});
+
+describe("how a word's letters stand together", () => {
+  const plex = readFileSync(new URL("../../assets/fonts/IBMPlexSans-Regular.ttf", import.meta.url));
+  const bytes = plex.buffer.slice(plex.byteOffset, plex.byteOffset + plex.byteLength) as ArrayBuffer;
+  // Meno's own typeface as the app has it once its file is read; and a typeface the page does not kern, as Times New Roman
+  registerGlyphs("Kerned Sans", readGlyphs(parse(bytes), readKerning(bytes)));
+  registerGlyphs("Plain Sans", readGlyphs(parse(bytes), () => 0));
+  const bare = (text: string) => [...text].reduce((x, ch) => x + labelFont("Kerned Sans").advance(ch), 0);
+
+  // (what the page's text renderer makes of each word, measured: how much nearer its end is than its letters' bare advances, in ems)
+  const words: [string, number][] = [["VAWa", -0.055], ["Yield, 95%", -0.02], ["reflux for two hours", -0.014], ["TBSO", 0], ["Pd(PPh", -0.02]];
+  it.each(words)("is the page's in the layout's letters, an SVG and both drawings of an EMF: %s", (text, nearer) => {
+    const style: DrawingStyle = { ...MENO, fontFamily: "Kerned Sans" };
+    // (as typed: no count set low)
+    const part = page({ text, marks: [{ from: 0, to: text.length, color: "#cd4560" }] });
+    const { layout, opts } = drawingLayout(part, NONE, style);
+    const [run, ...others] = layout.texts.flatMap((t) => placeLabel(t, opts.fontPx, labelSetOf(opts)));
+    expect(others).toEqual([]);
+    const places = letterPlaces(labelFont("Kerned Sans"), text);
+    expect(places[text.length]).toBeCloseTo(bare(text) + nearer, 9);
+
+    // the SVG: read by the letters' bare advances from each place told, as a reader told not to kern does
+    const svg = drawingSvg(part, NONE, style);
+    const [written] = textsOf(svg);
+    expect(svg.match(/<text /g)!.length).toBe(svg.match(/style="font-kerning:none"/g)!.length);
+    const letters = [...text];
+    const seen = letters.map((ch, i) => ({ ch, x: run.x + places[i] * run.size })).filter((l) => l.ch !== " ");
+    const read = readBy(written, "Kerned Sans", true);
+    expect(read.map((l) => l.ch)).toEqual(seen.map((l) => l.ch));
+    read.forEach((l, i) => expect(l.x, l.ch).toBeCloseTo(seen[i].x, 9));
+
+    // the EMF: each letter's place from the first, in pixels
+    for (const [form, played] of Object.entries(emfOf(part, NONE, style))) {
+      const set = lettersOf(played);
+      expect(set.map((l) => l.ch).join("").replace(/ /g, ""), form).toBe(text.replace(/ /g, ""));
+      const inked = set.filter((l) => l.ch !== " ");
+      const from = letters.map((ch, i) => ({ ch, at: places[i] })).filter((l) => l.ch !== " ");
+      // (its places are whole units of its own, a twentieth of a pixel: half of one off at most, never adding up)
+      inked.forEach((l, i) => expect(Math.abs(l.x - inked[0].x - from[i].at * run.size * layout.zoom), `${form} ${l.ch}`).toBeLessThan(0.026));
+    }
+  });
+
+  it.each([["bold", { bold: true }], ["italic", { italic: true }]] as const)("is the upright letters' in a %s word, whose letters have widths of their own: each told its place, a mark with its letter", (_, how) => {
+    for (const family of ["Kerned Sans", "Arial"]) {
+      const text = "VAte\u0301 x";
+      const [run] = textsOf(drawingSvg(page({ text, marks: [{ from: 0, to: text.length, ...how }] }), NONE, { ...MENO, fontFamily: family }));
+      expect(run.pieces.map((p) => p.text)).toEqual(["V", "A", "t", "e\u0301 ", "x"]);
+      const places = letterPlaces(labelFont(family), text);
+      run.pieces.forEach((p, k) => expect(p.x - run.x, p.text).toBeCloseTo(places[[0, 1, 2, 3, 6][k]] * run.size, 9));
+    }
+  });
+
+  it("is as typed in a typeface the page does not kern: one text, no place told, and a reader told not to kern it", () => {
+    const svg = drawingSvg(page({ text: "VAWa" }), NONE, { ...MENO, fontFamily: "Plain Sans" });
+    expect(textsOf(svg)[0].pieces.map((p) => p.text)).toEqual(["VAWa"]);
+    expect(svg).toContain('style="font-kerning:none"');
+  });
+
+  it("is left to a reader, as before, until the typeface's file is read", () => {
+    const svg = drawingSvg(page({ text: "VAWa" }), NONE, ACS_1996);
+    expect(labelFont("Arial").places).toBeUndefined();
+    expect(letterPlaces(labelFont("Arial"), "VA")[2]).toBeCloseTo(2 * 0.667, 3);
+    expect(textsOf(svg)[0].pieces.map((p) => p.text)).toEqual(["VAWa"]);
+    expect(svg).not.toContain("font-kerning");
+  });
+
+  it("is a Japanese word's too: its letters from the typeface that has them, and the space after them as wide as that one's", () => {
+    const jp = readFileSync(new URL("../../assets/fonts/IBMPlexSansJP-Regular.ttf", import.meta.url));
+    const own = jp.buffer.slice(jp.byteOffset, jp.byteOffset + jp.byteLength) as ArrayBuffer;
+    addFallbackGlyphs(readGlyphs(parse(own, { lowMemory: true }), readKerning(own)));
+    const font = labelFont("Kerned Sans");
+    // (a space is 0.236 wide in Meno's own typeface, 0.248 in its Japanese one, a kanji 1; "V" and "A" of the first only are kerned)
+    const from = (text: string) => letterPlaces(font, text).map((x) => Number(x.toFixed(6)));
+    expect(from("\u5408\u6210 \u5408")).toEqual([0, 1, 2, 2.248, 3.248]);
+    expect(from("( (")).toEqual([0, 0.335, 0.571, 0.906]);
+    expect(from("\u5408 (")).toEqual([0, 1, 1.248, 1.583]);
+    expect(from(" \u5408")).toEqual([0, 0.236, 1.236]);
+    expect(from("\u5408V")[1]).toBe(1);
+    // (each told in an SVG where a reader's own widths would not lead)
+    expect(svgPieces(font, "\u5408 (H)").map((p) => p.text)).toEqual(["\u5408 ", "(H)"]);
   });
 });

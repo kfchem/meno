@@ -18,7 +18,7 @@
  * Records follow [MS-EMF] and [MS-EMFPLUS]; every record's size is a
  * multiple of four, which PowerPoint's reader is strict about.
  */
-import { labelFont } from "./labelFonts";
+import { labelFont, letterPlaces } from "./labelFonts";
 import { greatest, least } from "./lists";
 import {
   circlePoints,
@@ -594,8 +594,10 @@ export function layoutEmf(
       fonts.set(key, h);
     }
     select(h);
-    const units = [...run.text].flatMap((ch) => {
-      const advance = L(font.advance(ch) * run.size);
+    // (each letter's way to the next: between the places the canvas draws them at)
+    const places = letterPlaces(font, run.text).map((at) => L(at * run.size));
+    const units = [...run.text].flatMap((ch, i) => {
+      const advance = places[i + 1] - places[i];
       const code = ch.codePointAt(0)!;
       return code > 0xffff
         ? [

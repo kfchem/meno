@@ -14,7 +14,9 @@ import type { EditorStore } from "../../../src/ui/features/Workspace/store";
 import type { Drawn } from "../../../src/ui/features/Workspace/store/types";
 import { styleOf, STYLE_PRESETS } from "../../../src/lib/chem/style";
 import { NOMINAL_BOND_LENGTH } from "../../../src/lib/chem/acs";
+import { readKerning } from "../../../src/lib/chem/kerning";
 import { readGlyphs, registerGlyphs } from "../../../src/lib/chem/labelFonts";
+import { embeddableFacesReady } from "../../../src/ui/fonts/embeddableFaces";
 import { typefaceRead, useLabelFonts } from "../../../src/ui/fonts/typefaces";
 import { gdiToSvg, plusToSvg } from "./emfToSvg";
 import { PAGES } from "./pages";
@@ -50,7 +52,7 @@ export async function useFonts(files: Record<string, string>) {
   for (const [family, data] of Object.entries(files)) {
     await typefaceRead(family);
     const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0)).buffer;
-    registerGlyphs(family, readGlyphs(parse(bytes, { lowMemory: true })));
+    registerGlyphs(family, readGlyphs(parse(bytes, { lowMemory: true }), readKerning(bytes)));
     const url = URL.createObjectURL(new Blob([bytes], { type: "font/ttf" }));
     useLabelFonts.setState((s) => ({ version: s.version + 1, state: { ...s.state, [family]: "ready" }, urls: { ...s.urls, [family]: url } }));
   }
@@ -133,7 +135,10 @@ async function onScreen(svg: string, v: View) {
   const head = /<svg\b[^>]*>/.exec(svg)![0];
   const seen = head.replace(/ width="[^"]+"/, ` width="${v.W}"`).replace(/ height="[^"]+"/, ` height="${v.H}"`).replace(/ viewBox="[^"]+"/, ` viewBox="${v.x0} ${v.y0} ${v.W / v.z} ${v.H / v.z}"`);
   const { c, ctx } = sheet(v);
-  ctx.drawImage(await image(svgUrl(svg.replace(head, seen))), 0, 0, v.W, v.H);
+  const img = await image(svgUrl(svg.replace(head, seen)));
+  // (a face it carries for letters the first lacks is looked at once those are met: drawn blank until then)
+  await wait(400);
+  ctx.drawImage(img, 0, 0, v.W, v.H);
   return c.toDataURL();
 }
 
@@ -145,6 +150,8 @@ export async function written(v: View) {
   const part = whole(store);
   const out: Record<string, string> = {};
   const notes: string[] = [];
+  // (the letters an exported SVG and a print carry, handed in as Export does)
+  await embeddableFacesReady();
   const svg = await seenDrawingSvg(part, st, style, true, 600);
   out.svg = await onScreen(svg, v);
   const [vx, vy, vw] = / viewBox="([^"]+)"/.exec(svg)![1].split(/\s+/).map(Number);

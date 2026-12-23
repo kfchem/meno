@@ -6055,11 +6055,11 @@ export function fontStack(family: string): string {
     .join(", ");
 }
 
-/** A run as an SVG's `<text>`, at (x, y), its baseline, y down: its spaces kept, and the letters after them where they belong (./svgPieces). */
-function svgText(x: number, y: number, size: number, text: string, font: LabelFont, attributes: string): string {
-  const [first, ...rest] = svgPieces(font, text);
+/** A run as an SVG's `<text>`, at (x, y), its baseline, y down: its spaces kept, and its letters where the canvas draws them (./svgPieces) - a reader told not to kern them again by itself, where Meno knows how they are kerned. */
+function svgText(x: number, y: number, size: number, text: string, font: LabelFont, attributes: string, cut = false): string {
+  const [first, ...rest] = svgPieces(font, text, cut);
   return (
-    `<text x="${x}" y="${y}"${losesSpaces(text) ? ' xml:space="preserve"' : ""} ${attributes} text-anchor="start">${escapeXml(first.text)}` +
+    `<text x="${x}" y="${y}"${losesSpaces(text) ? ' xml:space="preserve"' : ""}${font.places ? ' style="font-kerning:none"' : ""} ${attributes} text-anchor="start">${escapeXml(first.text)}` +
     rest.map((p) => `<tspan x="${x + p.at * size}">${escapeXml(p.text)}</tspan>`).join("") +
     `</text>`
   );
@@ -6085,7 +6085,7 @@ function svgLabel(
   const text = (run: (typeof runs)[number], paint: string) =>
     svgText(run.x, -run.y, run.size, run.text, labelFont(run.family ?? family),
       `font-family="${run.family ? xmlAttr(fontStack(run.family)) : fontFamily}"` +
-      ` font-size="${run.size}"${run.italic ? ' font-style="italic"' : ""}${run.bold ? ' font-weight="bold"' : ""} ${paint}`);
+      ` font-size="${run.size}"${run.italic ? ' font-style="italic"' : ""}${run.bold ? ' font-weight="bold"' : ""} ${paint}`, run.italic || run.bold);
   // (a halo: a stroke round the letters, as far out round them as the canvas's outline - HALO_EMS of their size - every run's
   // first, then every run's letters, so that no halo lies over the letters of the run before it: one outline, as the canvas sets it)
   if (t.halo) for (const run of runs) out += text(run, `fill="none" stroke="${xmlAttr(svgColor(t.halo, "white"))}" stroke-width="${HALO_EMS * 2 * run.size}" stroke-linejoin="round"`);
