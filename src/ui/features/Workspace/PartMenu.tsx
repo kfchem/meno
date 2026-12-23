@@ -12,10 +12,12 @@ import { ICONS_WIDEST, MENU_ICON, iconLines, iconsWidth, oneLineWidth } from "./
 import { BOND_KIND_KEYS, BOND_KIND_NAMES, COMMON_BOND_KINDS, OTHER_BOND_KINDS, type BondKindName } from "./utils/bondKinds";
 import { swallowPress } from "./utils/press";
 import { guideNotice } from "../../../lib/guide/guide";
+import type { OrbitalForm } from "../../../lib/chem/orbitals";
+import { orbitalName } from "./utils/orbitals";
 import MenuChoice, { ChoicesOpen, type ChoiceSet } from "./MenuChoice";
 import CleanUpWithOptions, { CLEAN_UP_WITH_OPTIONS } from "./CleanUpWithOptions";
 import type { CleanUpOptions, CleanUpRow } from "../../../lib/chem/cleanUpOptions";
-import { alignChoice, arrowChoices, crossingChoice, cycleGapChoice, labelSideChoice, linkChoices, lineUpChoice, magnifyChoice, numberKindChoice, paperChoice, pushSourceChoice, shapeLineChoice, slideShapeChoice } from "./menuChoices";
+import { alignChoice, arrowChoices, crossingChoice, cycleGapChoice, labelSideChoice, linkChoices, lineUpChoice, magnifyChoice, numberKindChoice, orbitalChoices, paperChoice, pushSourceChoice, shapeLineChoice, slideShapeChoice } from "./menuChoices";
 import type { LabelSide } from "../../../lib/layout/names";
 import type { LineUpWay } from "./utils/lineUp";
 import { arrowMovesMenu, enterGives, wheelClosesMenu } from "./utils/menuKeys";
@@ -336,6 +338,7 @@ export default function PartMenu({
   push,
   onLink,
   link,
+  orbital,
   arrow,
   pageMap,
   parts,
@@ -565,6 +568,19 @@ export default function PartMenu({
     dash: boolean;
     setDash: (dash: boolean) => void;
     onUnside?: () => void;
+  };
+  /**
+   * What the orbitals right-clicked can be (docs/EDITOR-2D.md, *Orbital lobes*): their two phases swapped, where they have two; which
+   * orbital each is, and how large; and, turned by hand, laid again as Meno lays them.
+   */
+  orbital?: {
+    form: OrbitalForm | null;
+    setForm: (form: OrbitalForm) => void;
+    onBond: boolean;
+    size: number | null;
+    setSize: (size: number) => void;
+    onSwap?: () => void;
+    onLay?: () => void;
   };
   /**
    * What an arrow right-clicked can be (docs/EDITOR-2D.md, *Arrows*): its
@@ -1393,6 +1409,15 @@ export default function PartMenu({
           ...(target.copy ? [{ name: "Copy", keys: "", run: () => void copyText(target.copy!.all) }] : []),
           ...(target.copy?.energies ? [{ name: "Copy energies", keys: "", run: () => void copyText(target.copy!.energies!) }] : []),
         ]
+      : target.kind === "push" && orbital
+        ? [
+            ...(orbital.onSwap ? [{ name: "Swap phases", keys: "", run: orbital.onSwap, icon: MENU_ICONS.swapPhases }] : []),
+            ...colour,
+            del("Delete orbital", keys),
+            // (which it is and how large: each one row the choices ease open under)
+            ...orbitalChoices(orbital).map((set) => choiceItem(set)),
+            ...(orbital.onLay ? [{ name: "Lay as Meno does", keys: "", run: orbital.onLay, divider: true }] : []),
+          ]
       : target.kind === "push" && link
         ? [
             // (where its heads are and how they are drawn: each one row the choices ease open under; dashed or not)
@@ -1619,7 +1644,11 @@ export default function PartMenu({
                     : target.kind === "measure3d"
                       ? "Measurement"
                     : target.kind === "push"
-                      ? link
+                      ? orbital
+                        ? orbital.form
+                          ? orbitalName(orbital.form)
+                          : "Orbitals"
+                      : link
                         ? "Arrow between atoms"
                         : "Electron-pushing arrow"
                     : target.kind === "ring"

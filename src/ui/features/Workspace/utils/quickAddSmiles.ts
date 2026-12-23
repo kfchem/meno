@@ -9,8 +9,9 @@ import { selectedOf } from "../store/slices/selectionSlice";
 import { ringAtPoint } from "./ringBySize";
 import { grownBy, putGrown, RING_STEP } from "./grow";
 import { drawnAfresh, drawnModel, PLACED } from "../chem/cleanUp";
-import type { GroupTyped } from "../quickAddSmiles";
-import type { Reading } from "../chem/resolve";
+import type { FieldReading, GroupTyped } from "../quickAddSmiles";
+import { onBond } from "../../../../lib/chem/orbitals";
+import { orbitalEnds } from "./orbitals";
 import type { GroupStructure } from "../../../../lib/chem/ligands";
 import type { FieldAim } from "./fieldAim";
 
@@ -155,6 +156,10 @@ export function layRing(n: number, docStyle: EditorState["docStyle"]): Promise<M
   return laying;
 }
 
+/** Why an orbital typed is not put where the field is aimed. */
+const ON_AN_ATOM = "goes on an atom or a bond: point at one, or select it";
+const ON_A_BOND = "goes on a bond: point at one, or select it";
+
 /** What Quick Add's field is aimed at (./fieldAim): as Space pressed twice found it, else the point Quick Add was opened at. */
 function aimOf(asked: NonNullable<EditorState["quickAdd"]>): FieldAim {
   return asked.aim ?? { at: asked.at };
@@ -166,8 +171,9 @@ function aimOf(asked: NonNullable<EditorState["quickAdd"]>): FieldAim {
  * (`ONLY_RINGS_FUSE`); on an atom, or a ring on a bond, an atom drawn already that a new bond of it goes to with no room for it
  * (./ringBySize `joinRefused`). Nothing is refused at a point: it is drawn on its own.
  */
-export function groupRefused(st: EditorState, asked: NonNullable<EditorState["quickAdd"]>, r: Reading): string | null {
+export function groupRefused(st: EditorState, asked: NonNullable<EditorState["quickAdd"]>, r: FieldReading): string | null {
   const aim = aimOf(asked);
+  if (r.as === "orbital") return orbitalEnds(st, aim, r.form).length ? null : onBond(r.form) ? ON_A_BOND : ON_AN_ATOM;
   if ("at" in aim) return null;
   const grown = grownBy(st.model, aim, r);
   return grown && !grown.ok ? grown.why : null;
@@ -182,10 +188,17 @@ export function groupRefused(st: EditorState, asked: NonNullable<EditorState["qu
  * off, as a SMILES read is. Unless that Quick Add has gone, as a SMILES read is (`putDownSmiles`), or it is refused: then nothing is
  * drawn, and the field stays, its chip saying why (`groupRefused`). Whether it was drawn, or will be.
  */
-export function putDownGroup(store: { getState(): EditorState }, asked: EditorState["quickAdd"], r: Reading): boolean {
+export function putDownGroup(store: { getState(): EditorState }, asked: EditorState["quickAdd"], r: FieldReading): boolean {
   const st = store.getState();
   if (!asked || st.quickAdd !== asked || r.as === "element") return false;
   const aim = aimOf(asked);
+  if (r.as === "orbital") {
+    const on = orbitalEnds(st, aim, r.form);
+    if (!on.length) return false;
+    st.setQuickAdd(null);
+    st.addOrbitals(r.form, on);
+    return true;
+  }
   if ("at" in aim) {
     st.setQuickAdd(null);
     // (put down as a SMILES read is: at the point aimed at, else where Quick Add puts what it draws, never over what is there)

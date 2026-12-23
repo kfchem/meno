@@ -191,8 +191,8 @@ function turnOverIn(doc: DocumentStore<WorkspaceDocument>, st: EditorState, turn
   const over = keepingCentres(base, turning, turnedOver(base, turning, axis, mid));
   const mirrored = (p: { id: number; x: number; y: number }) => ({ id: p.id, x: axis === "vertical" ? 2 * mid.x - p.x : p.x, y: axis === "horizontal" ? 2 * mid.y - p.y : p.y });
   const scheme = { arrows: turnedOverArrows(among.arrows, mid, axis), pluses: among.pluses.map(mirrored), captions: words.map(mirrored) };
-  // (and the electron-pushing arrows on it, each bent to its other side)
-  doc.edit("turn over", (d) => ops.turnPushesOver(ops.placeMarks(ops.placeAtoms(depthStored(d, held), over.atoms, over.bonds), { markAts, ...scheme, ...turnedOverRest(st, axis, mid) }), turning));
+  // (and the electron-pushing arrows on it, each bent to its other side, and its orbitals, each as its image points)
+  doc.edit("turn over", (d) => ops.turnOrbitalsOver(ops.turnPushesOver(ops.placeMarks(ops.placeAtoms(depthStored(d, held), over.atoms, over.bonds), { markAts, ...scheme, ...turnedOverRest(st, axis, mid) }), turning), d, turning, axis));
 }
 
 export const createModelSlice = (
@@ -1255,9 +1255,23 @@ export const createModelSlice = (
     doc.edit("change arrow between atoms", (d) => ops.updateLink(d, id, patch), gesture ? gestureStep(`push:${id}:${gesture}`) : undefined);
   },
 
-  removePush: (id: number) => {
-    const link = doc.getState().relations?.find((r) => r.id === id)?.kind === "link";
-    if (doc.edit(link ? "delete arrow between atoms" : "delete electron arrow", (d) => ops.removePush(d, id)))
+  addOrbitals: (form: Parameters<EditorState["addOrbitals"]>[0], on: readonly Ref[]) => {
+    const first = doc.getState().nextRelationId ?? 1;
+    doc.edit("add orbital", (d) => ops.addOrbitals(d, form, on));
+    return (doc.getState().relations ?? []).flatMap((r) => (r.kind === "orbital" && r.id >= first ? [r.id] : []));
+  },
+
+  updateOrbitals: (ids: readonly number[], patch: Parameters<EditorState["updateOrbitals"]>[1], gesture?: string) => {
+    doc.edit("change orbital", (d) => ops.updateOrbitals(d, ids, patch), gesture ? gestureStep(`orbitals:${gesture}`) : undefined);
+  },
+
+  dropOrbitalChange: (gesture: string) => {
+    doc.drop(`orbitals:${gesture}`);
+  },
+
+  removePush: (id: number, ...more: number[]) => {
+    const kind = doc.getState().relations?.find((r) => r.id === id)?.kind;
+    if (doc.edit(kind === "orbital" ? "delete orbital" : kind === "link" ? "delete arrow between atoms" : "delete electron arrow", (d) => more.reduce((x, m) => ops.removePush(x, m), ops.removePush(d, id))))
       set((prev: EditorState) => (prev.hoveredPush === id ? { ...prev, hoveredPush: null, hoveredPushGrip: null } : prev));
   },
 

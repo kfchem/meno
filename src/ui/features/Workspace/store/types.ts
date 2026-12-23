@@ -15,6 +15,8 @@ import type { AtomNumberKind, AtomNumbersShown, NumberText } from "../utils/atom
 import type { StructureMap } from "../chem/structureMaps";
 import type { Relation } from "../../../../lib/chem/relation";
 import type { Ref } from "../../../../lib/chem/reference";
+import type { OrbitalForm } from "../../../../lib/chem/orbitals";
+import type { OrbitalPatch } from "../utils/orbitals";
 import type { LinkPatch, PushPatch } from "../utils/relations";
 import type { CyclePatch, ImportedScheme, LabelDrawnOut, MarkOf, MarkPlaces, Relayout, StructureEdit, WorkspaceDocument, WrittenAsLabel } from "../document";
 import type { SetHolds, SetKind, StepKind } from "../workflow/kinds";
@@ -1757,11 +1759,11 @@ export type EditorState = {
    */
   measure3d: (id: number, atoms: readonly number[], ordered?: boolean) => number | null;
   removeMeasure3d: (id: number, measure: number) => void;
-  /** The relations on the page: its electron-pushing arrows and its arrows between atoms (lib/chem/relation). */
+  /** The relations on the page: its electron-pushing arrows, its arrows between atoms and its orbitals (lib/chem/relation). */
   relations: readonly Relation[];
   /** Atom maps between structures on the page, not on an arrow (chem/structureMaps). */
   structureMaps: StructureMap[];
-  /** The electron-pushing arrow, or the arrow between atoms, under the pointer: its menu is the one a right-click opens. */
+  /** The electron-pushing arrow, the arrow between atoms or the orbital under the pointer: its menu is the one a right-click opens. */
   hoveredPush: number | null;
   /**
    * Which of its handles' places has the pointer, where one takes it - its
@@ -1792,8 +1794,14 @@ export type EditorState = {
   addLink: (from: Ref, to: Ref) => number;
   /** An arrow between atoms changed - its heads, its line, its side (null: as Meno lays it), its ends - a run of changes in one gesture one step. */
   updateLink: (id: number, patch: LinkPatch, gesture?: string) => void;
-  /** An arrow taken away - an electron-pushing arrow, or an arrow between atoms - as one step. */
-  removePush: (id: number) => void;
+  /** An orbital of the form `form` put on each of `on` - atoms, or bonds - as one step; their ids. */
+  addOrbitals: (form: OrbitalForm, on: readonly Ref[]) => number[];
+  /** Orbitals changed - what each is, its way (null: as Meno lays it), its size, its phases, its colours (utils/orbitals `OrbitalPatch`) - a run of changes in one gesture one step. */
+  updateOrbitals: (ids: readonly number[], patch: OrbitalPatch | ((r: Relation) => OrbitalPatch), gesture?: string) => void;
+  /** A change of orbitals by a drag let go: each back as it was at the press (Escape). */
+  dropOrbitalChange: (gesture: string) => void;
+  /** An arrow taken away - an electron-pushing arrow, or an arrow between atoms - or an orbital, with others (`more`) or none, as one step. */
+  removePush: (id: number, ...more: number[]) => void;
   /**
    * The electron-pushing arrows and arrows between atoms selected for themselves (docs/EDITOR-2D.md, *Selecting*): a Delete takes
    * them, a copy takes them with the atoms they are drawn on, and nothing moves them - they follow what they join. The view's.

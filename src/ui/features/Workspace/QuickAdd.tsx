@@ -19,10 +19,9 @@ import { togglesOn } from "./utils/press";
 import { quickAddLeaves, typedIntoQuickAdd } from "./quickAddLeave";
 import type { CoordinateStructure } from "../../../lib/io/coordinates";
 import { pastedAs } from "./quickAddPaste";
-import { answersSaid, chemistryLine, faultInField, offerDone, enterDoes, fieldReadings, fieldRows, notDrawnSaid, quickAddAsk, quickAddClosed, readingParts, readingSaid, readSmiles, sendLookUp, type GroupTyped, type LookUpUnderWay, type QuickAddAsk, type Refused } from "./quickAddSmiles";
+import { answersSaid, chemistryLine, faultInField, offerDone, enterDoes, fieldReadings, fieldRows, notDrawnSaid, quickAddAsk, quickAddClosed, readingParts, readingSaid, readSmiles, sendLookUp, type FieldReading, type GroupTyped, type LookUpUnderWay, type QuickAddAsk, type Refused } from "./quickAddSmiles";
 import { useDownloads } from "../../../lib/pyEnv";
 import { calcMadeWith, toggledPanel, type QuickPanel } from "./quickAddPanel";
-import type { Reading } from "./chem/resolve";
 import { FormulaText } from "../../abbreviations/FormulaText";
 import { rolePlugin } from "../../../lib/roles/worker";
 import { useNetwork } from "../../../lib/net/network";
@@ -604,7 +603,7 @@ function SmilesField({
   const [choice, setChoice] = useState(0);
   const at = Math.min(choice, Math.max(0, rows - 1));
   const lookupChosen = lookable && at === offered.length;
-  const chosen: Reading | undefined = lookupChosen ? undefined : offered[at];
+  const chosen: FieldReading | undefined = lookupChosen ? undefined : offered[at];
   // (what a lookup came to - going, found several to choose from, or said - for the text it was asked for; and which found is chosen)
   const [looked, setLooked] = useState<{ name: string; going: true; since: number } | { name: string; answers: Answer[] } | null>(null);
   const [pick, setPick] = useState(0);
@@ -965,8 +964,8 @@ export function DrawAs({
   onChoose,
   lookup,
 }: {
-  offered: readonly Reading[];
-  chosen: Reading | undefined;
+  offered: readonly FieldReading[];
+  chosen: FieldReading | undefined;
   onChoose: (i: number) => void;
   /** The text looked up as a name, last: what the row says (`typed`, the text typed, where the row says it), whether it is chosen, dimmed where it cannot go out; being looked up, since when, and what Stop does. */
   lookup?: { text: string; typed?: string; chosen: boolean; dim: boolean; since?: number; onStop?: () => void; onChoose: () => void };
@@ -1057,7 +1056,7 @@ function RefusedChip({ refused }: { refused: Refused }) {
 }
 
 /** A reading's words as `readingParts` has them, a formula's counts set below the line. */
-function ReadingShown({ r }: { r: Reading }) {
+function ReadingShown({ r }: { r: FieldReading }) {
   const { head, headIsFormula, formula } = readingParts(r);
   return (
     <>

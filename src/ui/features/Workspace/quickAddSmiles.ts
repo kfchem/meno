@@ -3,6 +3,8 @@ import { NoPlugin, type ChemState } from "../../../lib/roles/worker";
 import type { RoleId } from "../../../lib/plugins/roles";
 import { firstSetUpStep, type FirstSetUpCard } from "../../../lib/plugins/firstSetUp";
 import { resolve, sameFormula, type Reading } from "./chem/resolve";
+import type { OrbitalForm } from "../../../lib/chem/orbitals";
+import { orbitalName, orbitalNamed } from "./utils/orbitals";
 import { groupRead } from "./utils/grow";
 import { failureSaid } from "../../../lib/plugins/failureSaid";
 import { SmilesNotRead } from "../../../lib/chem/smilesWhy";
@@ -80,7 +82,7 @@ export function offerDone<F>(needs: RoleId, found: F | null, typed: string, read
  * the lookup, last, where a plugin looks names up and the field is not
  * empty: first only where nothing else reads (docs/EDITOR-2D.md, *Quick Add*).
  */
-export function fieldRows(readings: readonly Reading[], lookable: boolean, group: Reading | null = null): { offered: readonly Reading[]; lookup: boolean; rows: number } {
+export function fieldRows(readings: readonly FieldReading[], lookable: boolean, group: FieldReading | null = null): { offered: readonly FieldReading[]; lookup: boolean; rows: number } {
   const offered = readings.some((r) => r === group || r.as === "label" || r.as === "ring") || lookable ? readings : [];
   return { offered, lookup: lookable, rows: offered.length + (lookable ? 1 : 0) };
 }
@@ -92,7 +94,13 @@ export function fieldRows(readings: readonly Reading[], lookable: boolean, group
  * before (`draw`); unless it is refused (`refused`: why, said in its chip, and nothing drawn). The same for Quick Add however it is
  * opened - two clicks on empty page, or Space pressed twice (utils/quickAddSmiles `groupTyped`).
  */
-export type GroupTyped = { on: "atom" | "bond" | "point"; draw: (r: Reading) => void; refused?: (r: Reading) => string | null };
+export type GroupTyped = { on: "atom" | "bond" | "point"; draw: (r: FieldReading) => void; refused?: (r: FieldReading) => string | null };
+
+/** An orbital's name typed in the field - "p orbital" (utils/orbitals `orbitalNamed`): put on what the field is aimed at, as a group typed is. */
+export type OrbitalReading = { typed: string; as: "orbital"; form: OrbitalForm };
+
+/** What the field's text reads as: a structure (chem/resolve), or an orbital. */
+export type FieldReading = Reading | OrbitalReading;
 
 /** A group typed that cannot be put where the field is aimed: what it is, as its chip names it (`head`, a label in a formula's type where it is one), and why not (`why`). */
 export type Refused = { head: string; headIsFormula: boolean; why: string };
@@ -106,7 +114,14 @@ export type Refused = { head: string; headIsFormula: boolean; why: string };
  * (`refused`): no reading offered, its chip says why, and Enter draws nothing - as for a SMILES with a "*" that cannot be read. Read as
  * it is typed, and nothing more: nothing is shown on the page before Enter.
  */
-export function fieldReadings(text: string, named: boolean, typed?: GroupTyped): { readings: readonly Reading[]; group: Reading | null; refused: Refused | null } {
+export function fieldReadings(text: string, named: boolean, typed?: GroupTyped): { readings: readonly FieldReading[]; group: FieldReading | null; refused: Refused | null } {
+  // (an orbital's name reads as nothing else)
+  const form = typed ? orbitalNamed(text) : null;
+  if (form && typed) {
+    const orbital: OrbitalReading = { typed: text, as: "orbital", form };
+    const why = typed.refused?.(orbital) ?? null;
+    return why ? { readings: [], group: orbital, refused: { head: orbitalName(form), headIsFormula: false, why } } : { readings: [orbital], group: orbital, refused: null };
+  }
   const molecules = named ? resolve(text, "molecule").readings : [];
   const read = typed && text.trim() ? groupRead(text, typed.on, molecules.length > 0) : null;
   if (!read || !typed) return { readings: molecules, group: null, refused: null };
@@ -129,7 +144,7 @@ export type EnterDoes = "group" | "found" | "look up" | "named" | "smiles";
  * comes first, chosen till another is. The group typed chosen (`group`,
  * `fieldReadings`) draws it where the field is aimed.
  */
-export function enterDoes(rows: ReturnType<typeof fieldRows>, choice: number, several: boolean, group: Reading | null = null): EnterDoes {
+export function enterDoes(rows: ReturnType<typeof fieldRows>, choice: number, several: boolean, group: FieldReading | null = null): EnterDoes {
   if (several) return "found";
   const at = Math.min(choice, Math.max(0, rows.rows - 1));
   if (rows.lookup && at === rows.offered.length) return "look up";
@@ -163,14 +178,15 @@ export function chemistryLine(chem: ChemState, share: number | undefined, card?:
 }
 
 /** What a reading under the SMILES field shows: its name (or "SMILES", or its label, or its formula) and its formula after it - none where the head is that formula already. A ring's size, as a molecule the dictionary has: its name - cyclooctane - and formula. */
-export function readingParts(r: Reading): { head: string; headIsFormula: boolean; formula: string | null } {
+export function readingParts(r: FieldReading): { head: string; headIsFormula: boolean; formula: string | null } {
+  if (r.as === "orbital") return { head: orbitalName(r.form), headIsFormula: false, formula: null };
   const named = r.as === "smiles" ? "SMILES" : (r.as === "label" || r.as === "ring") && r.name ? r.name : null;
   const head = named ?? (r.as === "label" ? r.label : r.formula);
   return { head, headIsFormula: named === null, formula: r.as === "label" && !r.name && sameFormula(r.label, r.formula) ? null : r.formula };
 }
 
 /** What a reading under the SMILES field shows, as words: its name for assistive technology (`readingParts`). */
-export function readingSaid(r: Reading): string {
+export function readingSaid(r: FieldReading): string {
   const { head, formula } = readingParts(r);
   return formula ? `${head} \u00b7 ${formula}` : head;
 }

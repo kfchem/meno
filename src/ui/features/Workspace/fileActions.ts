@@ -64,6 +64,7 @@ import { writtenAtoms, writtenOf } from "./utils/written";
 import { writePdb } from "../../../lib/chem/pdb";
 import { writeXyz, xyzComment } from "../../../lib/chem/xyzWriter";
 import { firstFreeBeside, takenBeside, withEnding } from "../../../lib/io/beside";
+import { lobeFill, orbitalShapes } from "./utils/orbitals";
 import { greatest, least } from "../../../lib/chem/lists";
 import { layoutByStructure, structureLayouts } from "../../../lib/chem/layoutStructures";
 import { STYLE_3D, type Style3D } from "../../../lib/chem/style3d";
@@ -800,6 +801,19 @@ export function drawingLayout(
       boxes.flatMap((b) => [b.x0, b.x1]),
       boxes.flatMap((b) => [b.y0, b.y1]),
     );
+  }
+  // (the orbitals, over the shapes and under the drawing, each lobe the curve it is: utils/orbitals)
+  const orbitals = orbitalShapes(model.relations ?? [], atoms, model.bonds, layout, opts, opts.fontPx, NOMINAL_BOND_LENGTH);
+  for (const { orbital, lobes } of orbitals) {
+    for (const lobe of lobes) {
+      const fill = lobeFill(orbital, lobe);
+      const edge = flattenedCurve(lobe.curve);
+      (layout.shapes ??= []).push({ ...(fill ? { fill: { points: edge, color: fill, curve: lobe.curve } } : {}), lines: [], curve: { points: lobe.curve, width: opts.lineWidthPx, color: opts.bondColor ?? "#000000" } });
+      take(
+        edge.map((p) => p.x),
+        edge.map((p) => p.y),
+      );
+    }
   }
   // and writing by hand, as the canvas draws it: a marker's under the drawing, a pen's over it (docs/PRESENTING.md, *Handwriting*)
   const inks = model.inks ?? [];

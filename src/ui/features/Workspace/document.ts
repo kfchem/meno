@@ -65,6 +65,7 @@ import type { RunWith } from "./workflow/run";
 import type { Conversation } from "./conversation/types";
 import { updateConversation } from "./conversation/ops";
 import { straightenedGroup } from "./projections/extend";
+import { orbitalsDocSettled } from "./utils/orbitals";
 import { laidAgainWhereMoved, linksRead, relationsAdded, relationsOn, relationsOpened } from "./utils/relations";
 import * as ownMath from "../../../lib/ownMath";
 
@@ -256,7 +257,8 @@ export function createWorkspaceDocument(
       const extentOf = extentIn?.(next);
       const held = heldSettled(next, before, extentOf);
       // (members as the edit leaves them, then each frame its members' room - where none is being dragged: workflow/fitFrames)
-      const members = repeatsSettled(membersSettled(withOneMagnification(held, before), before));
+      // (and each orbital pointing as its atom's bonds now have it: utils/orbitals)
+      const members = repeatsSettled(membersSettled(withOneMagnification(orbitalsDocSettled(held, before), before), before));
       // (and words that belong to a structure where it now is: utils/tiedCaptions)
       // (and each label side set by hand that can no longer be drawn let go, as the edit leaves it - not while a move goes on: at its end)
       // (and the atom numbers shown, one kind in each group, written as the edit leaves the drawing: utils/drawnNumbers)
@@ -2344,6 +2346,7 @@ export function removeArrow(
 // --- electron-pushing arrows: utils/relations -----------------------------
 
 export { addLink, addPush, laidAgainWhereMoved, removePush, turnPushesOver, updateLink, updatePush } from "./utils/relations";
+export { addOrbitals, turnOrbitalsOver, updateOrbitals } from "./utils/orbitals";
 
 export function addPlus(doc: WorkspaceDocument, x: number, y: number): WorkspaceDocument {
   const pluses = doc.pluses ?? [];

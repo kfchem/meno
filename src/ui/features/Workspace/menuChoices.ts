@@ -1,3 +1,5 @@
+import { ATOM_ORBITALS, BOND_ORBITALS, ORBITAL_SIZES, type OrbitalForm } from "../../../lib/chem/orbitals";
+import { orbitalLetter } from "./utils/orbitals";
 import type { ArrowKind, ArrowWeight } from "../../../lib/chem/reactionArrow";
 import { SHAPE_WIDTHS_PT } from "../../../lib/chem/shapes";
 import type { LabelSide } from "../../../lib/layout/names";
@@ -90,6 +92,22 @@ export function linkChoices(link: {
   return [
     { name: "Heads", now: nowOf(ends, ""), options: ends },
     { name: "Head", now: nowOf(look, ""), options: look },
+  ];
+}
+
+/** What an orbital right-clicked is and how large it is drawn (docs/EDITOR-2D.md, *Orbital lobes*): an atom's one of the atom's, a bond's one of the bond's. */
+export function orbitalChoices(orbital: { form: OrbitalForm | null; setForm: (form: OrbitalForm) => void; onBond: boolean; size: number | null; setSize: (size: number) => void }): ChoiceSet[] {
+  const forms = (orbital.onBond ? BOND_ORBITALS : ATOM_ORBITALS).map((f) => ({ name: orbitalLetter(f), on: f === orbital.form, pick: () => orbital.setForm(f) }));
+  const sizes = (
+    [
+      ["Small", ORBITAL_SIZES.small],
+      ["Regular", ORBITAL_SIZES.regular],
+      ["Large", ORBITAL_SIZES.large],
+    ] as const
+  ).map(([name, k]) => ({ name, on: orbital.size != null && Math.abs(orbital.size - k) < 1e-3, pick: () => orbital.setSize(k) }));
+  return [
+    { name: "Orbital", now: nowOf(forms, ""), options: forms },
+    { name: "Size", now: nowOf(sizes, orbital.size == null ? "" : `${Math.round(orbital.size * 100)} %`), options: sizes },
   ];
 }
 
