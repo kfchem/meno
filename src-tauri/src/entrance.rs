@@ -71,7 +71,11 @@ pub const FOLDER: &str = "entrance";
 /// How long a wrong code, or a wrong key, waits for its answer.
 pub const WAIT: Duration = Duration::from_secs(1);
 
-/// The wrong code that closes its connection.
+/// The wrong codes one connection may give while a code waits: with the last of them that code is shut to it - the right
+/// one given after it is refused as a wrong one is - and only the person's press, making a new code, opens the
+/// conversation to it again. Counted for each code by itself, since a connection may be several chats' (a program's, all
+/// over one): a chat's wrong codes shut what was waiting then, and end no pair. A connection that holds no pair is
+/// closed with its last, having nothing to lose.
 pub const MOST_WRONG: u32 = 5;
 
 /// The longest label a program says of itself (`client`, `folder`), and a workspace's name, in characters.
@@ -81,6 +85,7 @@ const LABEL: usize = 200;
 pub const ALPHABET: &[u8; 32] = b"23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
 
 pub const NOT_GOOD: &str = "That code is not good. Ask the person for the code now shown on the conversation.";
+pub const TOO_MANY: &str = "Too many wrong codes were given here. Ask the person to press \"Join a session\" again on the conversation, and join with the new code.";
 pub const NOT_JOINED: &str = "This session is not joined to a conversation in Meno. Ask the person to press \"Join a session\" on one and give you its code, then call join.";
 pub const NOT_THIS_CHAT: &str = "This chat is not the one joined here. If you are, give the key join gave this session, as \"key\".";
 pub const PERSON_ENDED: &str = "The person ended this session's join in Meno.";
@@ -384,9 +389,16 @@ struct Code {
     conversation: u64,
     scope: Scope,
     until: u64,
+    /// The wrong codes given while it waits, by connection.
+    wrong: HashMap<u64, u32>,
 }
 
 impl Code {
+    /// Whether it is shut to connection `conn`: as many wrong codes given over it, while this one waits, as may be.
+    fn shut_to(&self, conn: u64) -> bool {
+        self.wrong.get(&conn).is_some_and(|n| *n >= MOST_WRONG)
+    }
+
     fn ended(&self, why: &str) -> Told {
         Told { window: self.window.clone(), event: CODE_ENDED, payload: json!({"workspace": self.workspace, "conversation": self.conversation, "why": why}) }
     }
@@ -426,7 +438,7 @@ impl std::fmt::Debug for Row {
     }
 }
 
-/// A program's connection: its wrong codes, the labels it said, the pairs of its ended from Meno's side, by
+/// A program's connection: its wrong codes since it last held a pair, the labels it said, the pairs of its ended from Meno's side, by
 /// their keys, with what its session's next line for one is told; and since when it has held no pair.
 struct Conn {
     wrong: u32,
@@ -535,7 +547,7 @@ impl State {
             }
         };
         let until = now.wall.saturating_add(LIFE.as_millis() as u64);
-        self.codes.push(Code { signs, window: window.into(), workspace: workspace.into(), conversation, scope, until });
+        self.codes.push(Code { signs, window: window.into(), workspace: workspace.into(), conversation, scope, until, wrong: HashMap::new() });
         Ok(Made { code: shown(&signs), until })
     }
 
@@ -624,6 +636,10 @@ impl State {
     /// A connection closed: every pair of its ended, each said.
     fn closed(&mut self, conn: u64, out: &mut Said) {
         self.conns.remove(&conn);
+        // (its number is never another's: what it was counted by goes with it)
+        for code in &mut self.codes {
+            code.wrong.remove(&conn);
+        }
         for pair in self.pairs_of(conn) {
             self.end_row(pair, "closed", None, Instant::now(), out);
         }
@@ -684,12 +700,22 @@ impl State {
     /// `join`: in one call, under the one lock - the code found and taken, the pair written.
     fn join(&mut self, conn: u64, n: u64, code: &[u8; 8], now: Now, heard: &mut Heard, out: &mut Said) {
         self.expire(now, &mut out.told);
-        let Some(i) = self.find(code) else {
+        // (a code shut to this connection is not good, though it be the right one: answered in the same words, as late, and counted alike, so that nothing tells which it was)
+        let Some(i) = self.find(code).filter(|i| !self.codes[*i].shut_to(conn)) else {
+            let joined = self.holds(conn);
             let Some(c) = self.conns.get_mut(&conn) else { return };
-            c.wrong += 1;
-            heard.answer = Some(answer(n, false, NOT_GOOD));
+            if !joined {
+                c.wrong += 1;
+            }
+            heard.close = !joined && c.wrong >= MOST_WRONG;
+            // (which conversation it was meant for is not known: counted for each that waits)
+            for code in &mut self.codes {
+                let given = code.wrong.entry(conn).or_default();
+                *given = given.saturating_add(1);
+            }
+            let shut = self.codes.iter().any(|c| c.shut_to(conn));
+            heard.answer = Some(answer(n, false, if shut { TOO_MANY } else { NOT_GOOD }));
             heard.not_before = Some(now.at + WAIT);
-            heard.close = c.wrong >= MOST_WRONG;
             return;
         };
         if self.pairs_of(conn).len() >= MOST_PAIRS {
@@ -704,7 +730,14 @@ impl State {
             }
         };
         self.next_pair += 1;
-        let (client, folder) = self.conns.get(&conn).map(|c| (c.client.clone(), c.folder.clone())).unwrap_or_default();
+        let (client, folder) = self
+            .conns
+            .get_mut(&conn)
+            .map(|c| {
+                c.wrong = 0;
+                (c.client.clone(), c.folder.clone())
+            })
+            .unwrap_or_default();
         let row = Row {
             pair: self.next_pair,
             conn,
@@ -2698,12 +2731,81 @@ mod tests {
         let mut r = Rig::new();
         let c = r.conn();
         r.code(1);
-        for i in 1..=MOST_WRONG {
+        for i in 1..=5 {
             let h = r.join_at(c, "2222-2222", 10);
-            assert_eq!(text(&h), NOT_GOOD);
+            assert_eq!(text(&h), if i == 5 { TOO_MANY } else { NOT_GOOD }, "{i}");
             assert_eq!(h.not_before, Some(r.at(10).at + WAIT));
             assert_eq!(h.close, i == 5, "{i}");
         }
+        // (nor is one with no code to guess at open longer)
+        let mut r = Rig::new();
+        let c = r.conn();
+        let closes: Vec<bool> = (0..5).map(|_| r.join(c, "2222-2222").close).collect();
+        assert_eq!(closes, [false, false, false, false, true]);
+    }
+
+    /// A connection of several chats', one joined to a conversation: the wrong codes another gives end nothing of it.
+    #[test]
+    fn one_chats_wrong_codes_never_end_anothers_join() {
+        let mut r = Rig::new();
+        let (c, other) = (r.conn(), r.conn());
+        // (four before the join, and many after it: more in all than a connection with no pair may give)
+        for _ in 0..4 {
+            assert!(!r.join(c, "2222-2222").close);
+        }
+        let key = r.joined(c, &r.code(1));
+        let waiting = r.code(2);
+        r.told();
+        for i in 1..=12 {
+            let h = r.join_at(c, "2222-2222", i);
+            assert_eq!((h.close, h.not_before), (false, Some(r.at(i).at + WAIT)), "{i}");
+            assert_eq!(text(&h), if i < 5 { NOT_GOOD } else { TOO_MANY }, "{i}");
+        }
+        assert_eq!((r.pairs(), r.told(), r.shut()), (vec![(c, 1)], vec![], vec![]));
+        r.call(c, Some(&key));
+        assert_eq!(r.events(CALL).iter().map(|e| (e["pair"].clone(), e["conversation"].clone())).collect::<Vec<_>>(), [(json!(1), json!(1))]);
+        // (the code that waited shut to it, the right one too, as a wrong one is: refused after a second, not used up, nothing told - and as good as it was for a program that gave no wrong one)
+        let h = r.join_at(c, &waiting, 20);
+        assert_eq!((text(&h).as_str(), h.close, h.not_before), (TOO_MANY, false, Some(r.at(20).at + WAIT)));
+        assert_eq!((r.pairs().len(), r.told()), (1, vec![]));
+        r.joined(other, &waiting);
+        // (the person's press opens the conversation to it again, five tries as ever)
+        let third = r.code(3);
+        for _ in 0..4 {
+            assert_eq!(text(&r.join(c, "2222-2222")), NOT_GOOD);
+        }
+        r.joined(c, &third);
+        // (its pairs all ended, it is a connection with nothing to lose: closed at its fifth from then)
+        r.e.end("main", "ws", 1, r.at(0)).unwrap();
+        r.e.end("main", "ws", 3, r.at(0)).unwrap();
+        let closes: Vec<bool> = (0..5).map(|_| r.join(c, "2222-2222").close).collect();
+        assert_eq!(closes, [false, false, false, false, true]);
+    }
+
+    /// What may be guessed at one code over one connection is five in all, however they are given: before the connection's
+    /// first join and after it, and whatever other codes come and go meanwhile.
+    #[test]
+    fn a_code_is_guessed_at_five_times_over_a_connection_whatever_else_it_joins() {
+        let mut r = Rig::new();
+        let c = r.conn();
+        let aimed = r.code(9);
+        let wrong = |r: &Rig| text(&r.join(c, "2222-2222"));
+        for _ in 0..2 {
+            assert_eq!(wrong(&r), NOT_GOOD);
+        }
+        r.joined(c, &r.code(1));
+        for _ in 0..2 {
+            assert_eq!(wrong(&r), NOT_GOOD);
+        }
+        r.joined(c, &r.code(2));
+        // (a code made now has had none: with the fifth only the older is shut, and the new one, given right, still joins)
+        let new = r.code(3);
+        assert_eq!(wrong(&r), TOO_MANY);
+        r.joined(c, &new);
+        assert_eq!(text(&r.join(c, &aimed)), TOO_MANY);
+        // (made anew on the person's press: a code of its own, open to it)
+        let anew = r.code(9);
+        r.joined(c, &anew);
     }
 
     #[test]

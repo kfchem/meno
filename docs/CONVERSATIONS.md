@@ -1817,7 +1817,7 @@ every live code, with no early return. It is never on disk.
 1. No live code equals it: the wrong try is counted, and the answer -
    *That code is not good. Ask the person for the code now shown on the
    conversation.* - comes after a second, waited for with the lock let
-   go. The fifth wrong code closes the connection.
+   go (*Wrong codes*, below).
 2. The connection holds 16 pairs already: refused, saying so; the code
    stays live.
 3. Otherwise the code is taken out - removed, not read - the key made (8
@@ -1831,6 +1831,34 @@ every live code, with no early return. It is never on disk.
    Meno's tools from now on. Keep it to this session; a helper working
    for this session may use it. Call joined to see what this session may
    do here.*
+
+**Wrong codes.** A program may hold one connection for several of its
+chats, and no line says which chat it is from; so a chat's wrong codes
+end no other's join. They are counted for each code that waits, by the
+connection they came over (`Code.wrong`): at the fifth over one
+connection while a code waits, that code is shut to it, and the right
+one is refused after that as a wrong one is - *Too many wrong codes were
+given here. Ask the person to press "Join a session" again on the
+conversation, and join with the new code.* - in the same words, after the
+same second, the code not used up, so that nothing tells whether it was
+right. A new code, which the person's press alone makes, is open to it
+again. A wrong code does not say which conversation it was meant for: it
+is counted for every code that waits then, so another chat about to join
+over the same connection may need a new code too. A connection that
+holds a pair is not closed for wrong codes; one that holds none is, at
+its fifth since it last held one: it has no join to lose.
+
+Guessing stays as slow and as limited as when the fifth closed every
+connection. At any one code a connection has five tries, as before,
+whatever it joins meanwhile, and gets no more by waiting, by joining or
+by leaving; a wrong one still takes a second, one at a time for a
+connection. A program that closes its connection and opens another
+begins again, as it always could, but as one of the 8 joined to nothing.
+So in a code's 5 minutes at most some 2,700 tries can be made at it - 8 a
+second for 300 seconds, and 5 from each of the 56 other connections there
+may be - of the 32^8, about 10^12, codes there are. A connection that
+stays open after five wrong codes reaches what its own pairs reach, and
+nothing else.
 
 Two joins with one code at the same moment are two calls one after the
 other: the first takes the code, the second finds none. So one code
@@ -1935,7 +1963,11 @@ connection with no pair reaches nothing; one connection with a pair for
 each of two chats, each key to its own conversation; a key of another
 connection refused; `leave` with one key leaving the other pair; a
 connection closed ending each of its pairs, each said; 16 pairs on a
-connection at most; the fifth wrong code closing the connection; a ninth
+connection at most; the fifth wrong code closing a connection that holds
+no pair, and on one that holds a pair ending nothing: the pair as it was,
+its calls answered, the code that waited shut to that connection alone,
+the right one too, until the person makes another; five tries at a code
+in all, before a join and after it; a ninth
 connection joined to nothing, and a 65th, closed at once; ending one
 pair, each way, touching no other, and an answer for it dropped; no pair
 changed by codes made and taken away for other conversations, wrong
