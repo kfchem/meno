@@ -289,6 +289,47 @@ describe("Cut with what it takes changed while its copy is being made", () => {
     expect(p.said).toEqual([]);
   });
 
+  it("a mark and a wire selected with what they are of, which changed: that it stays is said, and nothing of them", async () => {
+    const p = await page();
+    const { st } = p;
+    const set = st().addSet({ x0: 600, y0: 600, x1: 640, y1: 640 });
+    const step = st().addStep("conformers", "sketchkit", 700, 600);
+    st().connect({ set }, step);
+    const [{ a }] = st().model.bonds;
+    held.holdWrites = true;
+    structure(p);
+    st().selectMarks([`stereo:${a}`], true);
+    st().selectFlow({ sets: [set], steps: [] }, true);
+    st().selectWires([st().wires[0].id], true);
+    const cut = p.clip.cut();
+    await turn();
+    p.doc.edit("oxygen, and a name", (d) => ({ ...d, model: { ...d.model, atoms: d.model.atoms.map((x) => (x.id === a ? { ...x, el: "O" } : x)) }, sets: d.sets!.map((b) => (b.id === set ? { ...b, name: "Kept" } : b)) }));
+    await goOn("writes");
+    await act(() => cut);
+    expect([st().model.atoms.length, st().sets.some((b) => b.id === set), st().wires.length]).toEqual([2, true, 1]);
+    expect(p.said).toEqual([changedNotCut(2)]);
+  });
+
+  it("a mark and a wire selected with other things, deleted meanwhile: nothing is said of them", async () => {
+    const p = await page();
+    const { st } = p;
+    const set = st().addSet({ x0: 600, y0: 600, x1: 640, y1: 640 });
+    const step = st().addStep("conformers", "sketchkit", 700, 600);
+    st().connect({ set }, step);
+    const [{ a }] = st().model.bonds;
+    held.holdWrites = true;
+    st().selectCaptions([st().captions[0].id]);
+    st().selectMarks([`stereo:${a}`], true);
+    st().selectWires([st().wires[0].id], true);
+    const cut = p.clip.cut();
+    await turn();
+    p.doc.edit("deleted", (d) => ({ ...d, model: { atoms: [], bonds: [] }, wires: [] }));
+    await goOn("writes");
+    await act(() => cut);
+    expect([st().captions.length, st().wires.length]).toEqual([0, 0]);
+    expect(p.said).toEqual([]);
+  });
+
   it("a molecule in 3D: turned meanwhile, it goes; an atom of it changed, it stays", async () => {
     const water = { atoms: [{ el: "O", x: 0, y: 0, z: 0 }, { el: "H", x: 0.96, y: 0, z: 0 }], bonds: [{ a1: 0, a2: 1, order: 1 as const }], at: { x: 0, y: 500 } };
     for (const change of ["turned", "changed"] as const) {

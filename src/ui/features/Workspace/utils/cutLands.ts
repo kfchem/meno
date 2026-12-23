@@ -1,5 +1,4 @@
 import type { Bond, Drawn, EditorState, Model } from "../store/types";
-import type { WorkspaceDocument } from "../document";
 import { relationAtoms } from "../../../../lib/chem/relation";
 import { styleOf } from "../../../../lib/chem/style";
 import { setMembers, structuresOf } from "../workflow/entries";
@@ -8,6 +7,7 @@ import { numberTextOff } from "./atomNumbers";
 import { carriedByCycle, cycleThings } from "./cycles";
 import { drawnDeleted, flowCut } from "./drawnDeleted";
 import type { partTaken } from "./partTaken";
+import { pageOf } from "./pageOf";
 import { refPageOf } from "./relations";
 import { fillsBroken } from "./rings";
 import { tiedCaptionsSettled } from "./tiedCaptions";
@@ -138,7 +138,11 @@ function thingsCut({ part, ids3d, ...taken }: Taken, was: EditorState, structure
   for (const id of steps)
     things.set(`steps ${id}`, (s) => {
       const [step] = partsOf(s, new Set(), new Set([id])).steps;
-      return step ? placed(step) : null;
+      if (!step) return null;
+      // (with the runs it had, each as it is: one that ended since is not on the clipboard)
+      const { ran, runs } = s.steps.find((x) => x.id === id)!;
+      const { as, at } = placed(step);
+      return { as: [...as, ran, ...(runs ?? [])], at };
     });
   return things;
 }
@@ -177,6 +181,12 @@ function joined(keys: Iterable<string>, cut: Drawn, was: EditorState, now: Edito
     for (const w of carried.captions) join(`captions ${w}`, `cycles ${c.id}`);
   }
   return root;
+}
+
+/** Whether a cut would take nothing at all off the page as it is: a step that is running, or a set that holds its molecules itself, alone. */
+export function takesNothing(taken: Taken, now: EditorState): boolean {
+  const page = pageOf(now);
+  return drawnDeleted(page, taken.cut ?? taken.part, taken.ids3d) === page;
 }
 
 /**
@@ -233,7 +243,7 @@ export function cutLands(
   // What goes, and what of the page would go with it: the bonds to its atoms, a carbon left with none, the arrows on them, the words
   // tied to them, the wires. Of that too nothing goes that is new or changed: what it is on stays with it.
   const goes = (key: string) => things.has(key) && !stays.has(together(key));
-  const page = { ...now, model: drawing(now), style: now.docStyle } as unknown as WorkspaceDocument;
+  const page = pageOf(now);
   const going = (): { part: Drawn; ids3d: number[] } => {
     const left = { atoms: new Set(drawing(now).atoms.map((a) => a.id)), bonds: new Set(drawing(now).bonds.map((b) => b.id)) };
     const structure = (atom: number) => goes(`structure ${structureOf.get(atom)}`);

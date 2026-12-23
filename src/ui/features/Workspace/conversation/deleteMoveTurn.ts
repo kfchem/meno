@@ -24,7 +24,8 @@ import { atomsMiddle } from "../utils/turnBy";
 import { turned } from "../utils/selection";
 import { stepBox } from "../utils/frameAlone";
 import type { Box } from "../utils/extent";
-import { holdsOwn, inside, setMembers } from "../workflow/entries";
+import { inside, setMembers } from "../workflow/entries";
+import { flowLeaves } from "../workflow/leaves";
 import { rowsChanged } from "./setRows";
 import { no, readsOtherwise, type Changed, type Lit, type PageCalls, type Planned, type ReadNow } from "./change";
 import { inScope, placingFrameOf, SEEN_KINDS, seenId, structureHolding, wordsSeen, type InScope, type Scope } from "./scope";
@@ -119,8 +120,8 @@ export type DeletePlan = {
  * arrow between atoms or an electron arrow (`relation:5`), seen where all its ends are; a workflow's step, set, or wire (`wire:14`)
  * from a set in scope to a step in scope. Refused, saying which, where a name is not there, names the H's written in a label (written
  * anew by `set`), a part that is no thing (a ring, a gap), a kind of thing not deleted from here (a molecule in 3D, a picture, a text,
- * a PDF: the person's), a step that is running or a set that holds its molecules itself - each deleted only on the person's yes, as
- * their own Delete asks them first.
+ * a PDF: the person's), a step that is running or has a run the person keeps, or a set that holds its molecules itself - each deleted
+ * only on the person's yes, as their own Delete asks them first (workflow/leaves).
  */
 export function planDelete(page: WorkspaceDocument, scope: Scope, args: Record<string, unknown>): Planned<DeletePlan> {
   const s = inScope(page, scope);
@@ -154,11 +155,12 @@ export function planDelete(page: WorkspaceDocument, scope: Scope, args: Record<s
         const step = page.steps?.find((x) => x.id === r.id);
         if (!step || !s.step.includes(r.id)) return notThere(name, DELETE_EXAMPLE);
         if (step.running) return no("A step that is running is deleted only on the person's yes: ask them to delete it", `${name} is running`, DELETE_EXAMPLE);
+        if (flowLeaves(page, { sets: [], steps: [r.id] }, "delete").stays.steps.length) return no("A step with a run the person keeps is deleted only on their yes, as the run goes with it: ask them to delete it", `${name} has one`, DELETE_EXAMPLE);
         add(plan.steps!, r.id);
       } else if (r.thing === "set") {
         const set = page.sets?.find((x) => x.id === r.id);
         if (!set || !s.set.includes(r.id)) return notThere(name, DELETE_EXAMPLE);
-        if (holdsOwn(set)) return no("A set that holds its molecules itself is deleted only on the person's yes, as they go with it: ask them to delete it", `${name} holds them`, DELETE_EXAMPLE);
+        if (flowLeaves(page, { sets: [r.id], steps: [] }, "delete").stays.sets.length) return no("A set that holds its molecules itself is deleted only on the person's yes, as they go with it: ask them to delete it", `${name} holds them`, DELETE_EXAMPLE);
         add(plan.sets!, r.id);
       } else if (r.thing === "wire") {
         const w = page.wires?.find((x) => x.id === r.id);

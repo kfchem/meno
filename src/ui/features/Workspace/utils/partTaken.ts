@@ -1,15 +1,18 @@
-import type { Carried3D, Drawn, EditorState } from "../store/types";
+import { modelWithout } from "../document";
+import type { Caption, Carried3D, Drawn, EditorState, Model, Sel } from "../store/types";
 import { drawnOf } from "../fileActions";
 import { styleOf } from "../../../../lib/chem/style";
 import { carriedByCycle, cycleThings } from "./cycles";
 import { partToCopy, schemeAmong } from "./copyPaste";
 import { atomsTaken, bondsAmong, withWedgedHydrogens } from "./selection";
-import { selectedOf } from "../store/slices/selectionSlice";
-import { tieRenumbered } from "./tiedCaptions";
+import { anySelected, pointedPartly } from "../store/slices/selectionSlice";
+import { tiedGone, tieRenumbered } from "./tiedCaptions";
 import { carriedOf } from "./workspace";
 import { setMembers } from "../workflow/entries";
 import { namesCarried } from "../workflow/atomsNamed";
 import { partsOf } from "../workflow/parts";
+import { runsCarried } from "../workflow/run";
+import { pageOf } from "./pageOf";
 import { relationAtoms } from "../../../../lib/chem/relation";
 import { freeSelected } from "./orbitals";
 import { refPageOf } from "./relations";
@@ -24,12 +27,14 @@ function withRelations(part: Drawn, relations: NonNullable<Drawn["relations"]>):
  * What a copy takes of the page as it is (`state`): the drawing's part, and the molecules in 3D - those
  * selected, or with nothing selected the one under the pointer - as they are shown; and those molecules' ids,
  * for a cut. Copy takes it to the clipboard; a drag with the copy key held (`copiesOnDrag`) puts it down at
- * once, where it was, to be dragged. What is under the pointer is taken only where nothing at all is selected (`selectedOf`): not
- * besides a molecule in 3D selected, nor in place of a conversation, a wire or a mark, which a copy does not carry.
+ * once, where it was, to be dragged. What is under the pointer is taken only where nothing at all is selected (`anySelected`): not
+ * besides a molecule in 3D selected, nor in place of a conversation, a wire or a mark, which a copy does not carry, or of atoms selected in
+ * a molecule in 3D or words in a PDF - but for that molecule itself, whole (`pointedPartly`).
  * (`only`: one molecule in 3D, alone - what its own menu was opened on - whatever else is selected or pointed at)
  * (`cut`: what a cut takes away, where that is less than the part - a bond selected alone goes alone, as Delete takes it: its two
  *  atoms are copied with it, a bond being nothing without them, and left where they are - docs/EDITOR-2D.md, *Selecting*; and so an
- *  electron-pushing arrow or an arrow between atoms selected for itself, with the atoms it is drawn on and the bonds among them)
+ *  electron-pushing arrow or an arrow between atoms selected for itself, with the atoms it is drawn on and the bonds among them. A
+ *  structure of which that leaves nothing, two carbons and their bond, takes its number and its other words along, as deleted)
  */
 export function partTaken(state: EditorState, only?: number): { part: Drawn; ids3d: number[]; cut?: Drawn } | null {
   const { model, hovered, hovered3d, molecules3d, selFlow } = state;
@@ -70,8 +75,9 @@ export function partTaken(state: EditorState, only?: number): { part: Drawn; ids
   // (what the copy holds of the drawing: the selection, and the atoms of the arrows selected with it)
   const copied = pushAtoms.size ? { atoms: new Set([...sel.atoms, ...pushAtoms]), bonds: sel.bonds } : sel;
   const sel3d = new Set([...state.sel3d, ...held.flatMap((h) => h.molecules)]);
-  const flow = only != null || (!selFlow.sets.size && !selFlow.steps.size) ? undefined : namesCarried(partsOf(state, selFlow.sets, selFlow.steps), state.fullModel);
-  const pointed = only == null && !selectedOf(state).any;
+  const flow = only != null || (!selFlow.sets.size && !selFlow.steps.size) ? undefined : namesCarried(partsOf(state, selFlow.sets, selFlow.steps, (step) => runsCarried(pageOf(state), step)), state.fullModel);
+  const pointed = only == null && !anySelected(state);
+  const partly = pointedPartly(state);
   const around = pointed ? hovered.atomId ?? model.bonds.find((b) => b.id === hovered.bondId)?.a ?? null : null;
   const whole = partToCopy(drawnOf(state), copied, around);
   // (of the arrows on its atoms, those selected, and those among the atoms selected for themselves - not one that only lies on an
@@ -82,7 +88,7 @@ export function partTaken(state: EditorState, only?: number): { part: Drawn; ids
   //  from those: copied, not cut)
   const ends = drawn ? new Set([...atomsTaken(model, copied)].filter((id) => !sel.atoms.has(id))) : new Set<number>();
   const ids3d =
-    only != null ? [only] : sel3d.size ? [...sel3d] : pointed && hovered3d && !drawn ? [hovered3d.id] : [];
+    only != null ? [only] : sel3d.size ? [...sel3d] : hovered3d && !drawn && (pointed || (partly && "molecule" in partly)) ? [hovered3d.id] : [];
   const carried = copiedMolecules(state, ids3d);
   if (!drawn && !carried.length && !flow && !others) return null;
   // (and words that belong to a molecule in 3D copied: by its place among those copied, as a paste numbers them)
@@ -123,12 +129,17 @@ export function partTaken(state: EditorState, only?: number): { part: Drawn; ids
           bonds: part.bonds.filter((b) => sel.bonds.has(b.id) || !ends.has(b.a) || !ends.has(b.b)),
           ...(part.arrows ? { arrows: goes(part.arrows, lone, among.arrows) } : {}),
           ...(part.pluses ? { pluses: goes(part.pluses, lonePluses, among.pluses) } : {}),
-          ...(part.captions ? { captions: goes(part.captions, words, among.captions) } : {}),
+          ...(part.captions ? { captions: goes(part.captions, [...words, ...tiedToNothing(model, sel, part.captions)], among.captions) } : {}),
         },
         (part.relations ?? []).filter((r) => state.selPushes?.has(r.id) || (relationAtoms(r, refPageOf(model)) ?? []).every((id) => !ends.has(id))),
       )
     : undefined;
   return { part, ids3d: molecules3d.filter((m) => ids3d.includes(m.id)).map((m) => m.id), ...(cut ? { cut } : {}) };
+}
+
+/** The words among `captions` tied to a structure of which nothing is left with `sel` deleted: a carbon left with no bond goes too. */
+function tiedToNothing(model: Model, sel: Pick<Sel, "atoms" | "bonds">, captions: readonly Caption[]): Caption[] {
+  return captions.some((c) => c.of) ? tiedGone({ model, captions: captions as Caption[] }, modelWithout(model, sel.atoms, sel.bonds)) : [];
 }
 
 /**

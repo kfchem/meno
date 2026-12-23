@@ -284,7 +284,7 @@ model could ask the person instead.
 - Build a workflow's steps through the page's own calls: add a step (with Settings' defaults for its role), wire, unwire (`delete` of a wire), move, delete, put down a procedure (`put`'s `procedure`, *A procedure put down*, as built), and set a step's options.
   - A step's kind is changed only among those its doer fills.
   - Options are checked as the step's card checks them, and what its manifest refuses is refused in words: choices, least and most, types.
-  - A step that is running is removed only on the person's yes.
+  - A step that is running, or has a run the person keeps, is removed only on the person's yes.
   - A tool never changes who does a step. A procedure it puts down has the fields left to the person (below) at their defaults, or empty.
 - Left to the person, never set by a tool:
   - cores and memory: a cost for the whole machine;
@@ -894,9 +894,10 @@ one change set.
   step takes the wires into it and the sets of its exits that hold nothing
   with it, a set holding anything staying, emptied of what the step made;
   a set takes its wires, what it holds staying drawn where it was. A step
-  that is running, and a set that holds its molecules itself, are deleted
-  only on the person's yes, as their own *Delete* asks them first: refused,
-  the model told to ask the person. A wire from a set outside the frame is
+  that is running or has a run the person keeps, and a set that holds its
+  molecules itself, are deleted only on the person's yes, as their own
+  *Delete* asks them first (WORKFLOWS.md, *What a cut and a Delete take*):
+  refused, the model told to ask the person. A wire from a set outside the frame is
   not there; a step or a set whose wires reach outside it is refused as
   anything else tied outside (below).
   Its answer names what it took (`deleted`), what went with it (`removed`:

@@ -1,22 +1,18 @@
 import * as ops from "../document";
 import type { WorkspaceDocument } from "../document";
 import type { Drawn } from "../store/types";
+import { flowLeaves } from "../workflow/leaves";
 import { removeParts } from "../workflow/parts";
 
 const ids = (things: readonly { id: number }[] | undefined) => new Set((things ?? []).map((x) => x.id));
 
 /**
- * What a cut of `part` takes of a workflow: its sets and steps - but not a step running, which is asked about on its own, nor a set that
- * holds its molecules itself, on no page, which a copy does not carry (`left`: said by the cut).
+ * What a cut of `part` takes of a workflow: its sets and steps - but not a step running, nor a set that holds its molecules itself, on no
+ * page, which a copy does not carry (`left`: said by the cut): workflow/leaves.
  */
 export function flowCut(flow: Pick<WorkspaceDocument, "sets" | "steps">, part: Drawn): { sets: number[]; steps: number[]; left: number[] } {
-  const [sets, steps] = [ids(part.flow?.sets), ids(part.flow?.steps)];
-  const cut = (flow.sets ?? []).filter((b) => sets.has(b.id));
-  return {
-    sets: cut.filter((b) => !b.collection?.length).map((b) => b.id),
-    steps: (flow.steps ?? []).filter((s) => steps.has(s.id) && !s.running).map((s) => s.id),
-    left: cut.filter((b) => b.collection?.length).map((b) => b.id),
-  };
+  const { goes, stays } = flowLeaves(flow, { sets: ids(part.flow?.sets), steps: ids(part.flow?.steps) }, "cut");
+  return { ...goes, left: stays.sets };
 }
 
 /** `doc` without what `part` holds, nor the molecules in 3D `molecules3d`: what a cut takes away, every kind of thing on the page. */

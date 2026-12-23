@@ -6,7 +6,7 @@
  * takes the run's results away.
  */
 import { addMolecules3d, appendModel, moveMolecules3d, removeMolecules3d, removePictures, withoutAtoms, type WorkspaceDocument } from "../document";
-import type { DrawnModel, DrawnRecord, Member, Model, Molecule3D, SeriesCore, StepRunKept, Turn3D, WorkflowSet, WorkflowStep } from "../store/types";
+import type { DrawnModel, DrawnRecord, Member, Model, Molecule3D, SeriesCore, StepRan, StepRunKept, Turn3D, WorkflowSet, WorkflowStep } from "../store/types";
 import { boxOf } from "../chem/make3d";
 import { partOf } from "../chem/cleanUp";
 import { levelOf } from "../../../../lib/calc/output";
@@ -604,12 +604,24 @@ export function resultsNow(doc: WorkspaceDocument, step: WorkflowStep): RunResul
  * itself, and then none is dropped.
  */
 export function keepRun(doc: WorkspaceDocument, step: WorkflowStep, starts = true): WorkspaceDocument {
-  const ran = step.ran;
-  if (!ran || (!ran.ok && ran.took == null)) return doc;
-  const results = resultsNow(doc, step);
-  const kept: StepRunKept = { ...ran, kind: ran.kind ?? step.kind, ...((ran.options ?? step.options) ? { options: ran.options ?? step.options } : {}), ...(results ? { results } : {}) };
-  return withStepRuns(doc, step.id, [kept, ...(step.runs ?? []).filter((r) => !starts || r.keep)]);
+  if (!didAnything(step.ran)) return doc;
+  return withStepRuns(doc, step.id, [lastRun(doc, step, step.ran), ...(step.runs ?? []).filter((r) => !starts || r.keep)]);
 }
+
+/** Whether a run did anything there is to keep: one refused before it began did not. */
+const didAnything = (ran: StepRan | undefined): ran is StepRan => !!ran && (ran.ok || ran.took != null);
+
+/** What a step last did (`ran`) as an earlier run is kept: its kind and options then, and what its result set holds now. */
+function lastRun(doc: WorkspaceDocument, step: WorkflowStep, ran: StepRan): StepRunKept {
+  const results = resultsNow(doc, step);
+  return { ...ran, kind: ran.kind ?? step.kind, ...((ran.options ?? step.options) ? { options: ran.options ?? step.options } : {}), ...(results ? { results } : {}) };
+}
+
+/**
+ * A step's runs as a copy of it carries them (docs/WORKFLOWS.md, *Copying*): what it last did, with what that gave, first among those it
+ * keeps from before - every one of them, whether the chemist keeps it or not. A copy of a step has not run, and can show each again.
+ */
+export const runsCarried = (doc: WorkspaceDocument, step: WorkflowStep): StepRunKept[] => [...(didAnything(step.ran) ? [lastRun(doc, step, step.ran)] : []), ...(step.runs ?? [])];
 
 /** `doc` with a step's run kept, or no longer (`keep`): what it last did at -1, an earlier run by its place among them. */
 export function keptRun(doc: WorkspaceDocument, id: number, index: number, keep: boolean): WorkspaceDocument {
@@ -644,13 +656,8 @@ export function showRun(
   const shown = step?.runs?.[index];
   if (!step || !shown) return doc;
   const { results, ...ran } = shown;
-  const now = step.ran ? resultsNow(doc, step) : undefined;
   const others = step.runs!.filter((_, i) => i !== index);
-  const was = step.ran;
-  const current: StepRunKept[] = was
-    ? [{ ...was, kind: was.kind ?? step.kind, ...((was.options ?? step.options) ? { options: was.options ?? step.options } : {}), ...(now ? { results: now } : {}) }]
-    : [];
-  doc = withStepRuns(doc, id, [...current, ...others]);
+  doc = withStepRuns(doc, id, [...(step.ran ? [lastRun(doc, step, step.ran)] : []), ...others]);
   if (results) doc = placeResults(doc, stepOf(doc, id)!, results, w, lay?.(results, ran.kind ?? step.kind));
   return setRan(doc, id, ran);
 }

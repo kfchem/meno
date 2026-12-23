@@ -7,6 +7,7 @@ import { selectable } from "../../conversation/selected";
 import { smartSelection, type HeldThing } from "../../utils/smartSelect";
 import { selectionHeld } from "../oneSelection";
 import { freeSelected } from "../../utils/orbitals";
+import { selects } from "../../utils/pdfSelection";
 
 type SetState = StoreApi<EditorState>["setState"];
 
@@ -46,6 +47,24 @@ export function selectedOf(st: Pick<EditorState, "sel" | "sel3d" | "selFlow" | "
       (st.selPushes?.size ?? 0) > 0 ||
       (st.selMarks?.size ?? 0) > 0,
   };
+}
+
+/**
+ * Whether the page's one selection holds anything at all (docs/WORKSPACE.md, *Selecting*): what `selectedOf` says, the atoms and bonds
+ * selected in a molecule in 3D, and the words selected, or a box drawn, in a PDF. What a copy, a cut and a Delete ask before they take
+ * what is under the pointer.
+ */
+export const anySelected = (st: Parameters<typeof selectedOf>[0] & Partial<Pick<EditorState, "chosen3d" | "pdfSel" | "pdfBox">>): boolean => selectedOf(st).any || st.chosen3d != null || selects(st.pdfSel ?? null) || st.pdfBox != null;
+
+/**
+ * The thing on the page of which only a part is selected, where the pointer is over that thing: the molecule in 3D whose atoms or bonds
+ * are selected, the PDF whose words are, or that has the box. The one thing under the pointer that is taken with something selected
+ * (docs/WORKSPACE.md, *Selecting*), and taken whole: a molecule in 3D cannot lose an atom, nor a PDF a word.
+ */
+export function pointedPartly(st: Pick<EditorState, "chosen3d" | "pdfSel" | "pdfBox" | "hovered3d" | "hoveredPdf">): { molecule: number } | { pdf: number } | null {
+  if (st.chosen3d) return st.hovered3d?.id === st.chosen3d.id ? { molecule: st.chosen3d.id } : null;
+  const pdf = (selects(st.pdfSel) ? st.pdfSel : st.pdfBox)?.id;
+  return pdf != null && st.hoveredPdf === pdf ? { pdf } : null;
 }
 
 /** Whether the selection is the atom `id` alone: no other atom, no bond, nothing else selected. */

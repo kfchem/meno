@@ -1276,7 +1276,7 @@ export type ChipCopy = { all: string; energies: string | null };
 /** A line a card says that its menu copies - a step's failure, its program's last line - by the item's name (Workflow2D). */
 export type CopyLine = { name: string; text: string };
 
-export type WorkflowView = "hoveredSet" | "hoveredExit" | "chosenSet" | "hoveredStep" | "hoveredWire" | "openStep" | "choosingAtoms" | "wireDrag" | "wireRefused" | "workflowMenu" | "chipOver" | "askDeleteStep" | "askDeleteSet";
+export type WorkflowView = "hoveredSet" | "hoveredExit" | "chosenSet" | "hoveredStep" | "hoveredWire" | "openStep" | "choosingAtoms" | "wireDrag" | "wireRefused" | "workflowMenu" | "chipOver" | "askDelete";
 /**
  * A job of a step's, as last looked at (lib/jobs): where it is, when it
  * was asked for, started and ended; its place among those waiting, where it
@@ -2252,10 +2252,15 @@ export type EditorState = {
    * nothing changes.
    */
   putCompounds: (pdf: number, rows: readonly CompoundRow[], at: { x: number; y: number }) => number | null;
-  /** A set deleted, or several in one step - one that holds its molecules itself, on no page, which go with it, only once asked about (`askDeleteSet`), `asked`. */
+  /** A set deleted, or several in one step - one that holds its molecules itself, on no page, which go with it, only once asked about (`askDelete`), `asked`. */
   removeSet: (id: number | readonly number[], asked?: boolean) => void;
-  /** Sets that hold their molecules themselves asked to be deleted - by a key, or a selection that held them: the question asked (Workspace). */
-  askDeleteSet: number[] | null;
+  /**
+   * Sets and steps asked to be deleted that are asked about before anything is (workflow/leaves) - by a menu, or in a selection that holds
+   * them alone (`all`) or other things besides (`more`): the question asked (Workspace, workflow/deleteAsked).
+   */
+  askDelete: { sets: number[]; steps: number[]; selection?: "all" | "more" } | null;
+  /** What was asked about (`askDelete`) deleted, and the whole selection it was in, in one step - or, `go` false, all left as it is. */
+  letDelete: (go: boolean) => void;
   /**
    * A step of `kind`, done by `by` - Meno, or a plugin - put down, its
    * card's top left at (x, y), with the defaults Settings has for its kind
@@ -2272,10 +2277,8 @@ export type EditorState = {
   repeatSteps: (ids: readonly number[]) => number | { why: string } | null;
   updateStep: (id: number, patch: { options?: OptionValues; kind?: StepKind; bound?: Bound }) => void;
   chooseAtom: (atom: number) => void;
-  /** A step deleted - its jobs stopped and their files taken away; one running, only once asked about (`askDeleteStep`), `asked`. */
+  /** A step deleted, its jobs stopped; one running, or with a run the chemist keeps, only once asked about (`askDelete`), `asked`. */
   removeStep: (id: number, asked?: boolean) => void;
-  /** A running step asked to be deleted: the question asked (Workspace). */
-  askDeleteStep: number | null;
   /**
    * Steps back (below 0) or forward that would take away a running step - an
    * undo, a redo, or many at once from the history: held, and the question
@@ -2639,7 +2642,7 @@ export type EditorState = {
   /** Before a turn of the selection: the depth worked out for a ring in perspective drawn with none stored on its atoms, in the turn's own step (chem/depthHeld), so that the turn keeps the compound. */
   holdRecognisedDepth: (atoms: ReadonlySet<number>, gesture: string) => void;
   /** The selection deleted, as one undo step. */
-  deleteSelection: () => void;
+  deleteSelection: (asked?: boolean) => void;
   /** A structure from the clipboard added where it already stands, selected, as one undo step. */
   /**
    * What was copied, or read, put down - one step to undo, named `step` where it is not a paste ("Add aspirin (CID 2244)"); with

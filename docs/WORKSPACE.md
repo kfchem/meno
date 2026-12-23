@@ -342,10 +342,13 @@ Taken while stage 1 was built, on 2026-10-03:
   - A box, a lasso or select all takes 3D molecules by their centres,
     with the drawing.
   - Delete, Cut, Copy and Escape include molecules selected whole. With
-    only atoms or bonds of a 3D molecule selected, Delete, Cut and Copy do
-    what they do with nothing selected - a molecule in 3D cannot lose an
-    atom - and take the molecule under the pointer, whole; Escape lets the
-    atoms and bonds go. A drag on any of what is selected moves all of
+    only atoms or bonds of a 3D molecule selected, Delete, Cut and Copy
+    take that molecule, whole, where the pointer is over it - a molecule in
+    3D cannot lose an atom - and else nothing, and say why: not a structure
+    drawn, or another thing, that is under the pointer and is not selected
+    (`pointedPartly`). Words selected in a PDF, or a box
+    on it, are the same: Delete takes the PDF where the pointer is over it.
+    Escape lets the atoms and bonds go. A drag on any of what is selected moves all of
     it, drawing and molecules, as one step; a drag on a molecule not
     selected whole turns it, atoms selected in it or not.
 - **The right-click menu on a 3D molecule.** In 3D the thing under the

@@ -297,6 +297,14 @@ export function tiedCaptionOf(page: Page, of: CaptionOf): Caption | undefined {
   return page.captions?.find((c) => c.of && "atom" in c.of && atoms.has(c.of.atom));
 }
 
+/** The words of `page` that belong to a structure of its drawing of which nothing is left in `next`. */
+export function tiedGone(page: Page, next: Page["model"]): Caption[] {
+  const left = new Set(next.atoms.map((a) => a.id));
+  const by = neighbours(page.model.bonds);
+  const drawn = new Set(page.model.atoms.map((a) => a.id));
+  return (page.captions ?? []).filter((c) => c.of && "atom" in c.of && drawn.has(c.of.atom) && ![...structureOf(page.model.bonds, c.of.atom, by)].some((id) => left.has(id)));
+}
+
 /** The captions among `captions` that belong to a structure all of whose atoms are among `ids`. */
 export function tiedAmong(page: Page, ids: ReadonlySet<number>): Caption[] {
   const tied = (page.captions ?? []).filter((c) => c.of && "atom" in c.of && ids.has(c.of.atom));

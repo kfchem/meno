@@ -463,9 +463,9 @@ export function readDrawn(data: unknown, pointPx = POINT): Drawn | null {
       captions[i] = free;
     }
   }
-  // (a workflow's parts, read as a workspace's are - what they did is a step's own, not a copy's)
+  // (a workflow's parts, read as a workspace's are: a copy of a step has not run, and carries the runs it copies - workflow/run `runsCarried`)
   const read = r.flow ? readWorkflow(r.flow) : undefined;
-  const flow = read ? { ...read, steps: read.steps.map(({ ran: _r, runs: _k, running: _g, ...s }) => s) } : undefined;
+  const flow = read ? { ...read, steps: read.steps.map(({ ran: _r, running: _g, ...s }) => s) } : undefined;
   const pictures = readEach(r.pictures, readPicture, "picture");
   // (slides where their place and size read, in their order; a print frame with its paper, where that reads as one - its size
   //  the paper's, as it was written)

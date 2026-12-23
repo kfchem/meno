@@ -3,7 +3,7 @@ import { Fragment, memo, useEffect, useLayoutEffect, useMemo, useRef, useState, 
 import { useFrame, useThree } from "@react-three/fiber";
 import PageHtml from "./PageHtml";
 import { useEditor, useEditorStore } from "../store";
-import type { EditorState, StepRunKept, WireEnd, WireTo, WorkflowSet, WorkflowStep } from "../store/types";
+import type { EditorState, WireEnd, WireTo, WorkflowSet, WorkflowStep } from "../store/types";
 import { pageAt } from "../utils/page";
 import { pressSelects } from "../utils/pressSelects";
 import { wireRaycast } from "../workflow/wireTaken";
@@ -16,7 +16,8 @@ import FrameTabs, { FRAMES_ORDER, type FrameTab, type FrameTabsOn } from "../pag
 import { dashAdvance } from "../pageGl/runningTick";
 import { useRunningMotion } from "../pageGl/useRunningMotion";
 import { positionBadge, recordLabel } from "../pageGl/workflowMarks";
-import StepCard, { Port, lineOf, shareOf, type PortLook, type RunRow, type RunView } from "../workflow/StepCard";
+import StepCard, { Port, lineOf, shareOf, type PortLook, type RunView } from "../workflow/StepCard";
+import { runRows } from "../workflow/runRows";
 import { clickedOpen, type CardClick } from "../workflow/cardOpen";
 import { flowAlone, selectedAlone, type FlowPart } from "../workflow/clickAgain";
 import { positionMarks } from "../workflow/substituents";
@@ -45,14 +46,14 @@ import { DURATION, EASE, EASE_LEAVE, eased } from "../../../theme/motion";
 import { canWire, entryOnPage, givesOf, inputOf, newestWire, sameEnd, setsAside, sourcesInto, stateOf, stepsRun, TO_CHECK, TO_CHECK_NAME, wiredMembers, wiresInto, wireRefusal } from "../workflow/flow";
 import { bindable } from "../../../../lib/boundOptions";
 import { addHow } from "../workflow/addStep";
-import { droppedBy, namesOf } from "../workflow/earlierRuns";
+import { droppedBy } from "../workflow/earlierRuns";
 import { cardHighOf, exitsOf, howOf, inputsOf, kindInfo, optionsOf, optionsTaking } from "../workflow/kinds";
 import { cardFrameOf, exitStart } from "../workflow/place";
 import { useReaders } from "../../../../lib/calc/workers";
 import { QUIET_AFTER_MIN, useAppSettings } from "../../../../lib/settings/appSettings";
 import { finished, quietFor } from "../../../../lib/jobs";
 import { CARD_H, CARD_W, checkGives, framesHash, givesAt, HTML_DISTANCE, inputLead, nearWire, onLayer, portDown, PORT_PAGE_PX, PX, setTakes, shuttingCard, stepTakes as portTakes, underCard, byTurn, FrameBudget, pointsFor, roundedWay, WIRE_LANE, WireEasing, wireLanes, wireRoute, wireKey, type WireRouted } from "../workflow/look";
-import { byOf, doerOf, inputsFor, installedFor, kindsOf, notReadyFor, optionsFor, optionsNeed, setName, stepOptions, takesNothingBy } from "../workflow/doers";
+import { byOf, doerOf, inputsFor, installedFor, kindsOf, notReadyFor, optionsNeed, setName, stepOptions, takesNothingBy } from "../workflow/doers";
 import { diagramKept, diagramNeeds, diagramOptions, diagramValues } from "../workflow/diagramOptions";
 import { lookFor, useInstalled } from "../../../../lib/plugins/installed";
 import { addsToSelection } from "../../../../lib/doc/shortcuts";
@@ -514,9 +515,6 @@ function WireLine({ target, color, zoom, onHover, onPress, leaving = false }: { 
   );
 }
 
-/** How many of an earlier run's molecules did not read from its file, of both its exits. */
-const notRead = (r: StepRunKept) => (r.results?.unread ?? 0) + (r.results?.restUnread ?? 0);
-
 /** A step's options that may take their value from a property, entry by entry (lib/boundOptions), as its open card offers them: none for a step that takes nothing in, or Render's. */
 function bindsOf(s: WorkflowStep, flow: Parameters<typeof inputOf>[0], onBound: (bound: Record<string, string>) => void): ComponentProps<typeof StepCard>["binds"] {
   const by = byOf(s);
@@ -536,21 +534,6 @@ function bindsOf(s: WorkflowStep, flow: Parameters<typeof inputOf>[0], onBound: 
       onBound(next);
     },
   };
-}
-
-/** A step's runs as its card lists them: the one shown, then those it keeps, each with how it was set - its kind, where it was another. */
-function runRows(s: WorkflowStep): RunRow[] {
-  const by = byOf(s);
-  const how = (kind: WorkflowStep["kind"], options: WorkflowStep["options"]) =>
-    [kind !== s.kind ? kindInfo(kind).name : "", howOf(optionsFor(kind, by), options, by === "meno" ? kindInfo(kind).how : undefined)].filter(Boolean).join(" \u00b7 ");
-  // (each named by when it was, to the second where two were in one minute)
-  const names = namesOf([...(s.ran ? [s.ran.at] : []), ...(s.runs ?? []).map((r) => r.at)]);
-  const first = s.ran ? 1 : 0;
-  return [
-    ...(s.ran ? [{ at: s.ran.at, name: names[0], said: s.ran.said, how: how(s.ran.kind ?? s.kind, s.ran.options ?? s.options), shown: true, keep: !!s.ran.keep }] : []),
-    // (an earlier run's molecules that did not read from its file: said with what it said)
-    ...(s.runs ?? []).map((r, i) => ({ at: r.at, name: names[first + i], said: notRead(r) ? `${r.said} · ${notRead(r).toLocaleString("en-US")} not read` : r.said, how: how(r.kind, r.options), shown: false, keep: !!r.keep })),
-  ];
 }
 
 /** The exits' names (workflow/exitNames), placed on the page as its other words by WebGL are (pageGl `usePlaced`), each where it is given. */

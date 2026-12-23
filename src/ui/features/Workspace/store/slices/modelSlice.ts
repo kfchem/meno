@@ -33,7 +33,7 @@ import type { ImportedScheme, WorkspaceDocument } from "../../document";
 import type { GroupStructure } from "../../../../../lib/chem/ligands";
 import type { ArrowLook } from "../../../../../lib/chem/reactionArrow";
 import { ARROW_LENGTH_BONDS } from "../../../../../lib/chem/reactionScheme";
-import { EditorState, Atom, Bond, Arrow, Model, Drawn, type ArrowAtomMap, type ArrowFormPatch, type MarkAt } from "../types";
+import { EditorState, Atom, Bond, Arrow, Model, Drawn, type Molecule3D, type ArrowAtomMap, type ArrowFormPatch, type MarkAt } from "../types";
 import { atomsTaken, bondsAmong, drawingHeld, marksAtOf, turnedOver, turnedOverArrows } from "../../utils/selection";
 import { turnedOverRest, turnOverMiddle } from "../../utils/turnOver";
 import { oneAtomOrBond } from "../../utils/menuScope";
@@ -54,8 +54,9 @@ import { markOfKey } from "../../utils/markPlaces";
 import { heldSettled } from "../../workflow/held";
 import { framesFitted } from "../../workflow/fitFrames";
 import { namesRenumbered } from "../../workflow/atomsNamed";
-import { appendParts, carriedRenumbered, NO_PARTS, removeParts } from "../../workflow/parts";
-import { holdsOwn } from "../../workflow/entries";
+import { appendParts, carriedRenumbered, NO_PARTS, removeParts, runsRelinked } from "../../workflow/parts";
+import { flowLeaves } from "../../workflow/leaves";
+import { selectedOf } from "./selectionSlice";
 import { recordsShownAdded, recordsShownOf, shownModel } from "../../utils/stacks";
 import { editAtTrueSize } from "../../utils/trueSize";
 import { extentIn, style3dOf } from "../../style3dOf";
@@ -399,7 +400,7 @@ export const createModelSlice = (
     doc.edit(at ? "move mark" : "put mark back", (d) => ops.putMark(d, of, at), gesture ? gestureStep(`mark:${gesture}`) : undefined);
   },
 
-  deleteSelection: () => {
+  deleteSelection: (asked = false) => {
     // (a page of a PDF spread selected: put back in its row, where Meno lays it - nothing taken away; one step, none where it lies there)
     const page = get().selPdfPage;
     if (page) {
@@ -408,17 +409,21 @@ export const createModelSlice = (
     }
     const { sel, sel3d, selFlow, selPictures, selTexts, selCaptions, selPdfs, selSlides, selShapes, selArrows, selPluses, selInks, selCycles, selConversations, selPushes, selMarks, steps, talking } = get();
     if (!sel.atoms.size && !sel.bonds.size && !sel3d.size && !selFlow.sets.size && !selFlow.steps.size && !selFlow.wires?.size && !selPictures.size && !selTexts.size && !selCaptions.size && !selPdfs.size && !selSlides.size && !selShapes.size && !selArrows.size && !selPluses.size && !selInks.size && !selCycles.size && !selConversations.size && !selPushes.size && !selMarks.size) return;
+    // (a step that runs or has a run the chemist keeps, or a set that holds its molecules itself, among it: asked about first, before any
+    //  of it goes - workflow/leaves)
+    const { goes, stays } = flowLeaves(get(), selFlow, "delete");
+    if (!asked && (stays.sets.length || stays.steps.length)) {
+      const more = selectedOf({ ...get(), selFlow: { ...selFlow, sets: new Set(goes.sets), steps: new Set(goes.steps) } }).any;
+      return set({ askDelete: { ...stays, selection: more ? "more" : "all" } });
+    }
     // the arrows and pluses among it go with it, as with a cut, and those
     // selected for themselves - but not the words over an arrow, unless
     // they are in it themselves: they stay where they stand, over none
     // (an arrow and its words are two things); the molecules in 3D selected, and a
-    // workflow's sets and steps, in the same step - but not a step running,
-    // which is asked about on its own
+    // workflow's sets and steps, in the same step
     const among = selectionScheme(get());
     const ids = (xs: { id: number }[]) => new Set(xs.map((x) => x.id));
-    const held = [...selFlow.sets].filter((id) => holdsOwn(get().sets.find((b) => b.id === id)));
-    const idle = [...selFlow.steps].filter((id) => !steps.find((s) => s.id === id)?.running);
-    const gone = steps.filter((s) => idle.includes(s.id));
+    const gone = steps.filter((s) => selFlow.steps.has(s.id));
     // (the conversations selected by their cards, as a card's Delete takes one - but not one whose turn runs: kept, as its Delete is refused)
     const quiet = [...selConversations].filter((id) => !talking[id]?.running);
     // (the arrows on the atoms and the wires selected for themselves, taken away; the marks selected put back where the drawing puts
@@ -453,15 +458,12 @@ export const createModelSlice = (
         ),
         selCycles,
         ),
-        // (but a set that holds its molecules itself, on no page: asked about first, after the rest)
-        [...selFlow.sets].filter((id) => !held.includes(id)),
-        idle,
+        selFlow.sets,
+        selFlow.steps,
       ),
       quiet,
       ),
     );
-    // (those asked about: the selection's sets that hold their molecules themselves - so a selection of nothing else asks, not nothing)
-    if (held.length) set({ askDeleteSet: held });
     // (the marks put back let go of, as all that Delete takes is)
     if (selMarks.size) set({ selMarks: new Set<string>() });
     if (!deleted) return;
@@ -1060,9 +1062,10 @@ export const createModelSlice = (
       // (what is pasted with the drawing tied to the pasted drawing: a molecule in 3D, a cycle - its gaps set by hand kept for what they
       //  were of - and words that belong to a structure; to one not pasted, free. A workflow's parts numbered on from its counter, wired as they were)
       const wordsOf = new Map(words.map((w, k) => [w.id, startCaption + k]));
+      const tie = <M extends Pick<Molecule3D, "drawnFrom" | "drawnAs">>(m: M): M => relinked(m, next, drawing.doc.model, atomOf);
       const tied = {
         ...next,
-        molecules3d: carried.map((m) => relinked(m, next, drawing.doc.model, atomOf)),
+        molecules3d: carried.map(tie),
         ...(cycles.length ? { cycles: cycles.map((c) => endsRenamed(c, atomOf, (id) => wordsOf.get(id))) } : {}),
         ...(words.some((w) => w.of) ? { captions: words.map((w) => tieRenumbered(w, atomOf, (k) => (k < carried.length ? k : undefined))) } : {}),
       };
@@ -1075,7 +1078,7 @@ export const createModelSlice = (
       sheetIds = sheetsAdded;
       if (!flow.sets.length && !flow.steps.length) return drawn;
       // (the records a set's structures carried, by their atoms' ids as pasted)
-      const added = appendParts(drawn, namesRenumbered(carriedRenumbered(flow, atomOf), atomOf, d.model));
+      const added = appendParts(drawn, runsRelinked(namesRenumbered(carriedRenumbered(flow, atomOf), atomOf, d.model), tie));
       pastedFlow = added;
       return added.doc;
     }, gesture != null ? gestureStep(`move-atoms:${gesture}`) : undefined);

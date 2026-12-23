@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { renderToString } from "react-dom/server";
-import { Port, stateLine } from "./StepCard";
+import type { ReactElement, ReactNode } from "react";
+import type { WorkflowStep } from "../store/types";
+import StepCard, { Port, stateLine } from "./StepCard";
+import { kindInfo } from "./kinds";
 import { PORT_SHARE, portSize } from "./look";
 
 // Vitest runs in Node, with no page to mount on: the server's renderer draws the port.
@@ -67,5 +70,43 @@ describe("a failed step's line, and one that cannot run", () => {
     for (const state of ["no-input", "ready", "running", "waiting", "done", "stopped"] as const) expect(stateLine(state, undefined, { ended: 0, total: 1, since: 0 }, 0).why).toBeUndefined();
     // (a step that cannot run, given no input yet: No input, as it was)
     expect(stateLine("no-input", undefined, undefined, 0, "ORCA not found")).toMatchObject({ text: "No input" });
+  });
+});
+
+describe("an open step's runs", () => {
+  /** Every button of what is drawn, in its order. */
+  const buttons = (n: ReactNode): ReactElement<{ onClick: () => void; children: ReactNode }>[] => {
+    if (Array.isArray(n)) return n.flatMap(buttons);
+    if (!n || typeof n !== "object" || !("props" in n)) return [];
+    const e = n as ReactElement<{ onClick: () => void; children: ReactNode }>;
+    return [...(e.type === "button" ? [e] : []), ...buttons(e.props.children)];
+  };
+
+  it("are each kept and shown by its own buttons, the run that is shown with none to show it", () => {
+    const pressed: unknown[] = [];
+    const noop = () => {};
+    const runs = [-1, 0, 1].map((index) => ({ index, at: 1000 - index, name: `14:${20 + index}`, said: "3 found", how: "", keep: index === 1 }));
+    const drawn = StepCard({
+      step: { id: 1, kind: "rank", x: 0, y: 0, options: {} } as unknown as WorkflowStep,
+      info: kindInfo("rank"),
+      who: "Meno",
+      state: "done",
+      open: true,
+      inputs: [],
+      optionList: [],
+      options: {},
+      kinds: [],
+      runs,
+      onOptions: noop,
+      onKind: noop,
+      onShowRun: (index) => pressed.push(["show", index]),
+      onKeepRun: (index, keep) => pressed.push(["keep", index, keep]),
+      onCardDown: noop,
+      onContextMenu: noop,
+      onHover: noop,
+      onClose: noop,
+    });
+    for (const b of buttons(drawn).filter((x) => ["Keep", "Kept", "Show"].includes(String(x.props.children)))) b.props.onClick();
+    expect(pressed).toEqual([["keep", -1, true], ["keep", 0, true], ["show", 0], ["keep", 1, false], ["show", 1]]);
   });
 });

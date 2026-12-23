@@ -1516,11 +1516,11 @@ describe("a step that runs a plugin's program", () => {
     await settle();
     await settle();
     st().removeStep(step);
-    expect(st().askDeleteStep).toBe(step);
+    expect(st().askDelete).toEqual({ sets: [], steps: [step] });
     expect(st().steps).toHaveLength(1);
-    st().removeStep(step, true);
+    st().letDelete(true);
     expect(st().steps).toHaveLength(0);
-    expect(st().askDeleteStep).toBeNull();
+    expect(st().askDelete).toBeNull();
     await settle();
     expect(asked.stopped).toEqual([idOf(1)]);
     expect(asked.removed).toEqual([]);

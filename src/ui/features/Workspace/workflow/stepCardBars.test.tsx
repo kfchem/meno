@@ -6,6 +6,7 @@ import OptionsForm from "../../../options/OptionsForm";
 import { optionsNeed, stepOptions, stepRole, stepValues } from "./doers";
 import { useAppSettings } from "../../../../lib/settings/appSettings";
 import { inputsOf, kindInfo, optionsOf } from "./kinds";
+import { runRows } from "./runRows";
 
 // Vitest runs in Node, with no page to mount on: the server's renderer draws the card.
 
@@ -45,6 +46,30 @@ describe("a step's card open to its options", () => {
     expect(html).toMatch(/>Close</);
     expect(html).toMatch(/>Meno</);
     for (const gone of ["meno-barred", "meno-words", "aria-hidden=\"false\""]) expect(html).not.toContain(gone);
+  });
+});
+
+describe("a step's card with the runs it lists", () => {
+  /** A Filter step's card, open, of a step with these runs. */
+  const listing = (more: Partial<WorkflowStep>) => {
+    const s = { id: 1, kind: "filter", x: 0, y: 0, options: {}, ...more } as WorkflowStep;
+    const noop = () => {};
+    const html = renderToString(
+      <StepCard step={s} info={kindInfo(s.kind)} who="Meno" how="" state="ready" open inputs={[]} optionList={[]} options={{}} kinds={[]} runs={runRows(s)}
+        onOptions={noop} onKind={noop} onShowRun={noop} onKeepRun={noop} onCardDown={noop} onContextMenu={noop} onHover={noop} onClose={noop} />,
+    );
+    return { runs: html.includes(">Runs<"), shown: html.match(/>Shown</g)?.length ?? 0, show: html.match(/>Show</g)?.length ?? 0, keep: html.match(/>Keep</g)?.length ?? 0 };
+  };
+  const ran = { at: 2, ok: true, said: "2 kept", input: "k" };
+  const run = { at: 1, ok: true, said: "1 kept", input: "k", kind: "filter" as const };
+
+  it("lists the one it shows with an earlier one, not that one alone", () => {
+    expect(listing({ ran, runs: [run] })).toEqual({ runs: true, shown: 1, show: 1, keep: 2 });
+    expect(listing({ ran })).toEqual({ runs: false, shown: 0, show: 0, keep: 0 });
+  });
+
+  it("lists the run of a step pasted, which has not run, though it is one alone: to be shown", () => {
+    expect(listing({ runs: [run] })).toEqual({ runs: true, shown: 0, show: 1, keep: 1 });
   });
 });
 

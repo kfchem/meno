@@ -18,7 +18,7 @@ import { menuHolds } from "./menuRoom";
 import { holdingCardOpen } from "./menuCards";
 import { documentOf, useEditor, useEditorStore, EditorProvider } from "./store";
 import { DROP_SAID_STAYS_MS, letDropSaidGo, useDropSaid } from "./utils/dropSaid";
-import { selectedOf } from "./store/slices/selectionSlice";
+import { anySelected, pointedPartly, selectedOf } from "./store/slices/selectionSlice";
 import { useStructureEvents } from "./hooks/useStructureEvents";
 import { useCanvasSetup } from "./hooks/useCanvasSetup";
 import PageHits from "./pageGl/PageHits";
@@ -154,7 +154,7 @@ const NO_IDS: number[] = [];
 function expandable(a: { el: string; abbrev?: unknown } | undefined): boolean {
   return !!a && (!!a.abbrev || (!isElementSymbol(a.el) && !!abbreviationOf(a.el)));
 }
-import { useClipboardActions, useCopyingShown } from "./clipboardActions";
+import { nothingDeleted, useClipboardActions, useCopyingShown } from "./clipboardActions";
 import {
   chargeStep,
   clipboardIntent,
@@ -304,6 +304,7 @@ import { titled } from "../../../lib/calc/sources";
 import { byOf, MENO, missingFor } from "./workflow/doers";
 import { tableOfText } from "../../../lib/table";
 import { TABLE_SET } from "./workflow/model";
+import { deleteAsked } from "./workflow/deleteAsked";
 import { heldOwn, holdsOf, holdsOwn } from "./workflow/entries";
 import { setStructures } from "./workflow/run";
 import { openSettingsAt } from "../SettingsPanel/section";
@@ -1287,6 +1288,13 @@ function WorkspaceContent({
       } else if (isDeleteKey(e) && selected) {
         e.preventDefault();
         if (!busy) st.deleteSelection();
+      } else if (isDeleteKey(e) && !busy && anySelected(st)) {
+        // (atoms selected in a molecule in 3D, words in a PDF: that molecule or PDF under the pointer, whole; nothing else)
+        e.preventDefault();
+        const whole = pointedPartly(st);
+        if (!whole) setChemError(nothingDeleted(st));
+        else if ("molecule" in whole) st.removeMolecule3d(whole.molecule);
+        else st.removePdf(whole.pdf);
       } else if (isDeleteKey(e) && kind && id != null) {
         e.preventDefault();
         deletePart(kind, id);
@@ -1449,9 +1457,11 @@ function WorkspaceContent({
   // the pen's card, while writing with a mouse or a trackpad (docs/PRESENTING.md, *Handwriting*)
   const inkMode = useEditor((s) => s.inkMode);
   const endInk = useCallback(() => store.getState().setInkMode(null), [store]);
-  const askDeleteStep = useEditor((s) => s.askDeleteStep);
-  const askDeleteSet = useEditor((s) => s.askDeleteSet);
-  const setsNow = useEditor((s) => s.sets);
+  // (what is asked before it is deleted, as it is now: gone, nothing is asked)
+  const askDelete = useEditor((s) => s.askDelete);
+  useEditor((s) => (s.askDelete ? s.sets : null));
+  useEditor((s) => (s.askDelete ? s.steps : null));
+  const asked = askDelete && deleteAsked(store.getState(), askDelete);
   // Steps back or forward asked of this page's document - by the keys, Edit > Undo, the title bar's
   // Undo or its history, all one way (lib/doc/takeSteps) - are held first where they should be: an undo
   // or a redo that would take away a running step asks first what deleting it asks
@@ -2682,30 +2692,7 @@ function WorkspaceContent({
         )}
       </AnimatePresence>
       <AnimatePresence>
-        {askDeleteStep != null && (
-          <ConfirmDiscard
-            title="Delete a step that is running?"
-            message="Its jobs are stopped, and their files go with it."
-            discardLabel="Delete step"
-            onCancel={() => store.getState().setWorkflowView({ askDeleteStep: null })}
-            onDiscard={() => store.getState().removeStep(askDeleteStep, true)}
-          />
-        )}
-      </AnimatePresence>
-      <AnimatePresence>
-        {askDeleteSet != null && askDeleteSet.every((id) => setsNow.some((b) => b.id === id)) && (
-          <ConfirmDiscard
-            title={
-              askDeleteSet.length === 1
-                ? `Delete the set and the ${heldOwn(store.getState(), setsNow.find((b) => b.id === askDeleteSet[0])!) ?? "molecules"} it holds?`
-                : `Delete ${askDeleteSet.length} sets and the molecules they hold?`
-            }
-            message={`They are on no page: they go with ${askDeleteSet.length === 1 ? "the set" : "the sets"}. Undo brings them back until the workspace is closed.`}
-            discardLabel={askDeleteSet.length === 1 ? "Delete set" : "Delete sets"}
-            onCancel={() => store.getState().setWorkflowView({ askDeleteSet: null })}
-            onDiscard={() => store.getState().removeSet(askDeleteSet, true)}
-          />
-        )}
+        {asked && <ConfirmDiscard title={asked.title} message={asked.message} discardLabel={asked.label} onCancel={() => store.getState().letDelete(false)} onDiscard={() => store.getState().letDelete(true)} />}
       </AnimatePresence>
       <AnimatePresence>
         {askUndo != null && (
