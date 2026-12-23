@@ -252,6 +252,22 @@ export const PAGES: PageSpec[] = [
     },
   },
   {
+    id: "words-cuts",
+    name: "Bold, italic and bold italic words, of Meno's typeface and the system's; bold Japanese",
+    build: async () => {
+      const text = "Yield 82%, VAWa fjord, tert-butyl; ";
+      const three = [{ bold: true }, { italic: true }, { bold: true, italic: true }];
+      const marks = three.map((as, i) => ({ from: i * text.length, to: (i + 1) * text.length, ...as }));
+      const line = (y: number, more: object) => words(0, y, text.repeat(3).trimEnd(), { size: 9, marks, ...more });
+      return only({
+        captions: [
+          line(5, {}), line(3, { font: "Arial" }), line(1, { font: "Times New Roman" }), line(-1, { font: "Helvetica" }),
+          words(0, -3, "Compound 12 in \u6c34 at pH 7", { marks: [{ from: 0, to: 25, bold: true }] }),
+        ],
+      });
+    },
+  },
+  {
     id: "words-own",
     name: "Words of their own size and typeface, Japanese",
     build: async () => only({

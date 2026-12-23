@@ -13,7 +13,7 @@ The forms: `svg` (Export), `png` (a copy, at 600 dpi), `emf` and `gdi` (a copy's
 
 What to know when reading it:
 
-- A browser cannot read the system's typefaces, which the app reads through its shell, so the script hands the page the files of the few the pages use. Without them every Arial label differs, which is the harness and not the app.
+- A browser cannot read the system's typefaces, which the app reads through its shell, so the script hands the page the files of the few the pages use, each with its bold, italic and bold italic. Without them every Arial label differs, which is the harness and not the app.
 - A copy's PNG and metafile name their typefaces and do not carry them: a Japanese word in them is drawn in the system's Japanese typeface where IBM Plex Sans JP is not installed, and differs in its strokes, not its places.
 - The metafile and the PDF are drawn here by stand-ins (`emfToSvg.ts`, the headless browser's print), not by the programs that would show them.
 - Not compared: pictures and PDF pages lying on the page, films, stacks, surfaces and ribbons. Marks that are the page's alone (a frame's edge and name, a warning's box) are never written.
