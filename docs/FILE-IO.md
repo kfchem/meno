@@ -1607,6 +1607,17 @@ left out, with its size.
   for a device (`nul`). Such a file is never read under the other's name
   (jobs.rs `taken_for_another`): it is recorded as not had, and said, and
   its job's folder stays; nor is a folder of such a name looked through.
+- **A name that is not text.** A file's name may be none that text can give:
+  half of a surrogate pair on Windows, bytes that are not UTF-8 on Linux. A
+  workspace's record names a file by text, and so does the page as it asks
+  for one, so such a file cannot be kept. It is recorded as not had under
+  the nearest text to its name, and said, and its job's folder stays, as
+  above (jobs.rs `as_text`, `Told.unnamed`). So is one the record could not
+  tell from a path of another kind: a name with a backslash in it on Linux
+  or macOS, or one that begins as a drive's does (`c:run.out`). Any other
+  name is kept and read back, up to 4,096 characters with the folders it is
+  in (`workflow/saved.ts` `keptName`). Renamed in the folder, the file is
+  kept by the next save.
 - **Room for them.** A workspace's file keeps at most 10,000 files, and
   comes to 1 GB at most (above). A job may write more, and a job's file
   never keeps a workspace from being saved: the page's own files find room
@@ -1642,6 +1653,13 @@ left out, with its size.
     the one saved to last: Save As over another workspace's file asks, and
     keeps that file, where it has any of them; Save As to a new file, which
     takes nothing from the one before, does neither.
+  - **A save not written leaves no choice behind.** *Don't keep their raw
+    outputs* turns the raw outputs of the steps named off as it is pressed.
+    Where that save is then not written - cancelled at a question after it,
+    or failed, the disk full or no leave to write - they are turned on again
+    as they were, as if never asked (`leaveRawOut`): else the next save
+    would leave them out unasked, though only the file had them. What was
+    done on the page meanwhile stays.
   - **Kept again once there is room.** One left out that no job's folder has
     is looked for with every save where all a workspace's files are (below),
     the copy kept beside it among them: it is back in the file as soon as it

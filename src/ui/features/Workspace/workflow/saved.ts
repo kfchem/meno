@@ -146,8 +146,8 @@ function readSet(v: unknown): WorkflowSet | null {
 const JOB_STATES: readonly JobState[] = ["waiting", "running", "done", "failed", "stopped", "gone"];
 /** A job's id, as jobs are named (lib/jobs): what a file may name one by. */
 export const JOB = /^(?:[a-z0-9]+(?:-[a-z0-9]+)*-[0-9a-f]{8}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/;
-/** A file's name in a job's folder: inside it. */
-const IN_FOLDER = /^(?!\/)(?![A-Za-z]:)(?!.*(?:^|[\\/])\.\.?(?:[\\/]|$)).{1,200}$/;
+/** A file's name in a job's folder: inside it, whatever else it is, and as long as a path may be (src-tauri jobs.rs `as_text`). */
+const IN_FOLDER = /^(?!\/)(?![A-Za-z]:)(?!(?:[^]*[\\/])?\.\.?(?:[\\/]|$))[^]{1,4096}$/;
 
 function optionsIn(v: unknown): OptionValues {
   const options: OptionValues = {};

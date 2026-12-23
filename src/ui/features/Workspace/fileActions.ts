@@ -1042,6 +1042,8 @@ export function useFileActions(nameTab?: (label: string) => void, tabId?: string
       let at = await made();
       // (the file this tab's save is written to, held by it until it holds it as saved: lib/doc/savers `writingTo`)
       let unclaim: (() => void) | undefined;
+      // (raw outputs left out as this save's question was answered: put back where it is then not written - else the next save would leave them out unasked)
+      let putBack: (() => void)[] = [];
       try {
         // (no room in the file for every job's file, or past the size Settings says, as the file it replaces was not: asked
         //  - never anything left out unasked that was not before - docs/FILE-IO.md, *A step's jobs*)
@@ -1062,7 +1064,7 @@ export function useFileActions(nameTab?: (label: string) => void, tabId?: string
               agreed = at.jobs.noRoom?.going ?? null;
               continue;
             }
-            for (const s of asked.steps) store.getState().keepRawOutputs(s.id, false);
+            putBack.push(store.getState().leaveRawOut(asked.steps.map((s) => s.id)));
             unstageAll(at);
             at = await made();
           }
@@ -1113,6 +1115,7 @@ export function useFileActions(nameTab?: (label: string) => void, tabId?: string
           }
         }
         const { kept, old, now, notKept } = written;
+        putBack = [];
         store.getState().markSavedAs(kept, at.written, at.jobs.records);
         store.getState().markLeftKept();
         // (its job files, from now on copied by Meno from the file just written - never read back into the page by the next save;
@@ -1135,6 +1138,7 @@ export function useFileActions(nameTab?: (label: string) => void, tabId?: string
         setError(said.length ? said.join(" ") : null);
         return true;
       } finally {
+        for (const back of putBack.reverse()) back();
         unclaim?.();
         unstageAll(at);
       }

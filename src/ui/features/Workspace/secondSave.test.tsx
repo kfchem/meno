@@ -50,6 +50,8 @@ const io = vi.hoisted(() => ({
   packFails: false,
   /** Whether the next write finds a piece set down for it gone. */
   loseStaged: false,
+  /** Whether nothing can be written: no leave to. */
+  noLeave: false,
   /** The jobs' folders on this computer, by job id: each file's bytes by its name, and whether another program holds it so that it cannot be read. None, but where a test makes one. */
   folders: new Map<string, Map<string, { data: Uint8Array; held?: boolean; role?: "raw" }>>(),
   /** How much a workspace's file may hold, where a test says less than it may; and how many bytes the backend refuses one past. */
@@ -147,6 +149,7 @@ vi.mock("./utils/workspace", async (real) => {
 vi.mock("../../../lib/io/writeDocument", () => {
   const writeDocumentNow = async (path: string, content: Uint8Array, keepOld: boolean, appended: readonly Appended[] = []) => {
     io.sent.push(content.length);
+    if (io.noLeave) throw new Error("Access is denied. (os error 5)");
     // (what the page wrote, as it wrote it - the first entry, what it is, stored)
     const entries: Zippable = Object.fromEntries(Object.entries(unzipSync(content)).map(([name, data]) => [name, [data, { level: name.startsWith("files/") ? 6 : 0 }]]));
     for (const a of appended) {
@@ -232,6 +235,7 @@ afterEach(async () => {
   io.asks.length = 0;
   io.packFails = false;
   io.loseStaged = false;
+  io.noLeave = false;
   io.folders.clear();
   io.most = null;
   io.refusedPast = Infinity;
@@ -697,7 +701,7 @@ describe("a workspace saved again and again in one session", () => {
         expect(times).toBe(answers.length);
         return { asked: asked as NonNullable<FileActions["sizeAsked"]> | null, said: files().error };
       };
-      return { store, save };
+      return { doc, store, save };
     }
     /** The job files the file at `path` holds, by name; and what its record of `job` leaves out. */
     const inFile = (path: string, job = A) => {
@@ -762,6 +766,37 @@ describe("a workspace saved again and again in one session", () => {
       expect((await other.save(["no raw"], "saveAs")).said).toBeNull();
       expect(inFile(io.picked, B).names).toEqual(["work/run.out"]);
     });
+
+    it("puts the raw outputs left out as it asked back where nothing is written then - cancelled at the next question, or the write failing -, so that the next save keeps those that only the file has", async () => {
+      io.folders.set(A, new Map([...small(12), ["work/run.out", { data: madeUpOutput(++made * 1000, 100) }]]));
+      const { doc, store, save } = await workspaceOf([A, B], SAVED);
+      await save();
+      const raw = inFile(SAVED).names.filter((n) => n.endsWith(".tmp"));
+      expect(raw).toHaveLength(12);
+      io.folders.delete(A);
+      // (a second job, with more of what it read back than there is room for: asked again once no raw outputs are kept)
+      io.folders.set(B, new Map(Array.from({ length: 30 }, (_, i) => [`work/${i}.out`, { data: madeUpOutput(++made * 1000, 50) }])));
+      io.most = { files: 20, bytes: Infinity };
+      const [before, keptRaw] = [io.disk.get(SAVED), () => store.getState().steps!.map((s) => s.keepRaw)];
+      const was = doc.history().undoDepth;
+      expect((await save(["no raw", "cancel"])).said).toBeNull();
+      expect([keptRaw(), io.disk.get(SAVED) === before]).toEqual([[undefined, undefined], true]);
+      // (as if it had never been: the atom the save here is drawn before it, and nothing else)
+      expect(doc.history().undoDepth).toBe(was + 1);
+      // (nothing to be written, after both answers)
+      io.noLeave = true;
+      expect((await save(["no raw", "all"])).said).toBe("Save failed: Access is denied. (os error 5)");
+      expect([keptRaw(), io.disk.get(SAVED) === before]).toEqual([[undefined, undefined], true]);
+      io.noLeave = false;
+      io.most = null;
+      expect((await save()).said).toBeNull();
+      expect(inFile(SAVED).names.filter((n) => n.endsWith(".tmp"))).toEqual(raw);
+      expect(inFile(SAVED, B).names).toHaveLength(30);
+      // (and written: left out from then on, as answered)
+      io.most = { files: 20, bytes: Infinity };
+      await save(["no raw", "all"]);
+      expect([keptRaw(), inFile(SAVED).names]).toEqual([[false, false], ["work/run.out"]]);
+    }, 20_000);
 
     it("asks the first time one goes that only the file has, and keeps the file as it was beside the new one - each time after too, unasked and said, never over a copy kept before", async () => {
       io.folders.set(A, small(60));

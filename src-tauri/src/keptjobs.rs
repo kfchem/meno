@@ -95,7 +95,7 @@ pub struct KeptJobFile {
 }
 
 /// A file in a job's folder that could not be read as the folder was listed - another program holds it, or Windows opens
-/// no file by its name (jobs `taken_for_another`), say - or a
+/// no file by its name (jobs `taken_for_another`), or no text names it (`as_text`), say - or a
 /// folder in it that could not be looked through: by its name, as `KeptJobFile` has it, its size - none where that is
 /// not known, or it is a folder - and what it is to the job. Never one that is gone.
 #[derive(Serialize, Clone, Debug, PartialEq)]
@@ -192,7 +192,7 @@ fn listed_with(dir: &Path, also: &[String], told: jobs::Told) -> KeptFiles {
         Some(r) if r.reads.contains(rel) => Role::Read,
         _ => Role::Raw,
     };
-    let jobs::Told { mut files, unseen, cut } = told;
+    let jobs::Told { mut files, unnamed, unseen, cut } = told;
     if cut {
         let listed: HashSet<&str> = files.iter().map(String::as_str).collect();
         let named = roles.iter().flat_map(|r| r.inputs.iter().chain(&r.reads)).map(String::as_str).chain(also.iter().filter_map(|n| n.strip_prefix("work/")));
@@ -231,6 +231,9 @@ fn listed_with(dir: &Path, also: &[String], told: jobs::Told) -> KeptFiles {
             Err(u) => out.unread.push(u),
         }
     }
+    // (one no text names, there and not to be asked for: never left out unsaid)
+    let unnamed = unnamed.into_iter().filter(|rel| !handed.iter().any(|h| rel.starts_with(h.as_str())));
+    out.unread.extend(unnamed.map(|rel| UnreadJobFile { role: role_of(&rel), name: format!("work/{rel}"), size: None, folder: false }));
     // (a folder of its work folder not looked through - or its work folder itself: what is in it not known)
     let folders = unseen.into_iter().filter(|rel| !handed.iter().any(|h| format!("{rel}/").starts_with(h.as_str())));
     out.unread.extend(folders.map(|rel| UnreadJobFile { name: format!("work/{rel}").trim_end_matches('/').to_string(), size: None, role: Role::Raw, folder: true }));
@@ -1582,13 +1585,56 @@ mod tests {
         fs::remove_dir_all(fs::canonicalize(&root).unwrap()).unwrap();
     }
 
+    /// The name `before`, a mark that no text has, and `after`: half a pair on Windows, bytes that are not UTF-8 on Linux.
+    #[cfg(any(windows, target_os = "linux"))]
+    fn no_text(before: &str, after: &str) -> std::ffi::OsString {
+        #[cfg(windows)]
+        return std::os::windows::ffi::OsStringExt::from_wide(&before.encode_utf16().chain([0xD800]).chain(after.encode_utf16()).collect::<Vec<_>>());
+        #[cfg(target_os = "linux")]
+        return std::os::unix::ffi::OsStringExt::from_vec([before.as_bytes(), &[0xFF], after.as_bytes()].concat());
+    }
+
+    /// (macOS makes no file of such a name.)
+    #[cfg(any(windows, target_os = "linux"))]
+    #[test]
+    fn a_file_whose_name_no_text_gives_is_not_had_and_its_folder_stays() {
+        let root = temp("no-text");
+        let dir = job(&root);
+        let (record, bytes) = whole(&dir);
+        let work = dir.join("work");
+        fs::write(work.join(no_text("a", ".out")), "an output").unwrap();
+        fs::create_dir(work.join(no_text("in", ""))).unwrap();
+        fs::write(work.join(no_text("in", "")).join("run.out"), "another").unwrap();
+        // (and one whose name is the mark such a name is shown with: a name as any other)
+        fs::write(work.join("a\u{FFFD}.txt"), "its own").unwrap();
+        let KeptFiles { files, unread, more } = kept_files(&dir, &[]);
+        assert!(!more);
+        let not_had = |name: &str| UnreadJobFile { name: name.into(), size: None, role: Role::Raw, folder: false };
+        assert_eq!(unread, [not_had("work/a\u{FFFD}.out"), not_had("work/in\u{FFFD}/run.out")]);
+        let own = files.iter().find(|f| f.name == "work/a\u{FFFD}.txt").unwrap().clone();
+        assert_eq!(own.sha256, hex(&Sha256::digest("its own")));
+        assert_eq!(files.iter().filter(|f| **f != own).cloned().collect::<Vec<_>>(), record);
+        // (its folder stays, though the file saved holds all that can be had)
+        let held: Vec<(&str, &[u8])> = bytes.iter().map(|(s, b)| (s.as_str(), b.as_slice())).chain([(own.sha256.as_str(), &b"its own"[..])]).collect();
+        let (path, saved) = saved(&root, &held, &files);
+        let (done, trashed) = clear(&root, &path, std::slice::from_ref(&saved), true);
+        assert_eq!((done.gone.len(), trashed.len()), (0, 0));
+        assert_eq!(done.left[0].why, "its work/a\u{FFFD}.out could not be read");
+        // (given a name: had, and the folder gone once the file saved holds it)
+        fs::rename(work.join(no_text("a", ".out")), work.join("a.out")).unwrap();
+        fs::rename(work.join(no_text("in", "")), work.join("in")).unwrap();
+        let KeptFiles { files, unread, .. } = kept_files(&dir, &[]);
+        assert!(unread.is_empty() && ["work/a.out", "work/in/run.out"].iter().all(|n| files.iter().any(|f| f.name == *n)));
+        fs::remove_dir_all(root).unwrap();
+    }
+
     #[test]
     fn of_a_folder_with_more_than_meno_looks_at_what_the_job_reads_and_what_a_file_has_is_looked_for_by_name() {
         let root = temp("more");
         let dir = job(&root);
         write_roles(&dir, vec!["input.inp".into()], vec!["input.out".into(), "never.out".into()]).unwrap();
         // (the looking through come to one file alone)
-        let cut = || jobs::Told { files: vec!["sub/scratch.tmp".into()], unseen: vec![], cut: true };
+        let cut = || jobs::Told { files: vec!["sub/scratch.tmp".into()], unnamed: vec![], unseen: vec![], cut: true };
         let names = |k: &KeptFiles| k.files.iter().map(|f| f.name.clone()).collect::<Vec<_>>();
         fs::write(dir.join("work/other.tmp"), "o").unwrap();
         let bare = listed_with(&dir, &[], cut());

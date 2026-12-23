@@ -1959,19 +1959,40 @@ pub fn work_files_told(dir: &Path) -> Told {
     files_told(&dir.join(WORK), WORK_DEEPEST, KEPT_MOST)
 }
 
-/// What is in a folder: its files, by their paths inside it; the folders in it not looked through, by theirs - one that
-/// could not be read, is too deep, or that the system takes for another, and the folder itself (an empty path) where it
-/// could not be read; and whether it holds more than was looked at (`cut`), what was not come to then not known.
+/// What is in a folder: its files, by their paths inside it; those that text does not name (`as_text`), as near as it
+/// comes; the folders in it not looked through, by theirs - one that could not be read, is too deep, or that the system
+/// takes for another, and the folder itself (an empty path) where it could not be read; and whether it holds more than
+/// was looked at (`cut`), what was not come to then not known.
 #[derive(Default)]
 pub struct Told {
     pub files: Vec<String>,
+    pub unnamed: Vec<String>,
     pub unseen: Vec<String>,
     pub cut: bool,
 }
 
 /// The files in `base`, by their paths inside it, as `files_told` gives them.
 fn files_within(base: &Path, deepest: usize, most: usize) -> Vec<String> {
-    files_told(base, deepest, most).files
+    let Told { mut files, unnamed, .. } = files_told(base, deepest, most);
+    if !unnamed.is_empty() {
+        files.extend(unnamed);
+        files.sort();
+    }
+    files
+}
+
+/// The longest path inside a job's folder a workspace's record takes, in UTF-16 code units (src/ui/features/Workspace/workflow/saved.ts `keptName`).
+const NAME_MOST: usize = 4096;
+
+/// The path `rel` inside a folder as text, by which the page and a workspace's record name its file: none where no text
+/// names it and it alone - a name of half a pair (Windows), or of bytes that are not UTF-8 -, or where a record would
+/// not take it (saved.ts `keptName`): one that begins as a drive's ("a:b"), or with a mark in it that parts folders on
+/// another system, or longer than any there is.
+fn as_text(rel: &Path) -> Option<String> {
+    let text = rel.to_str()?;
+    let text = if cfg!(windows) { text.replace('\\', "/") } else { text.to_string() };
+    let drive = matches!(text.as_bytes(), [letter, b':', ..] if letter.is_ascii_alphabetic());
+    (!drive && !text.contains('\\') && text.encode_utf16().count() <= NAME_MOST).then_some(text)
 }
 
 /// Whether `path`, as listed in `base`, is one the system takes for
@@ -2034,7 +2055,10 @@ fn files_told(base: &Path, deepest: usize, most: usize) -> Told {
                         self.told.unseen.extend(self.inside(&p));
                     }
                 } else if kind.is_file() {
-                    self.told.files.extend(self.inside(&p));
+                    match p.strip_prefix(self.base).ok().and_then(as_text) {
+                        Some(rel) => self.told.files.push(rel),
+                        None => self.told.unnamed.extend(self.inside(&p)),
+                    }
                 }
             }
         }
@@ -2043,6 +2067,7 @@ fn files_told(base: &Path, deepest: usize, most: usize) -> Told {
     w.walk(base, deepest);
     let mut told = w.told;
     told.files.sort();
+    told.unnamed.sort();
     told.unseen.sort();
     told.unseen.dedup();
     told
@@ -4186,6 +4211,35 @@ mod tests {
         let listed = rx.recv_timeout(Duration::from_secs(10)).expect("listed in finite time");
         assert_eq!(listed, vec!["input.txt", "x/real.txt"]);
         let _ = fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn a_path_is_told_by_its_text_where_a_workspace_s_record_takes_that_text_back() {
+        let text = |p: &str| as_text(Path::new(p));
+        for name in ["run.out", "sub/run.out", "a b/\u{5B89}\u{606F}.log", "a\u{FFFD}.out", "1:2", "sub/c:run.out"] {
+            assert_eq!(text(name).as_deref(), Some(name));
+        }
+        // (as long as a record takes, in the units it counts in - an emoji is two)
+        let long = |n: usize| format!("{}\u{1F9EA}", "a".repeat(n - 2));
+        assert_eq!(text(&long(NAME_MOST)), Some(long(NAME_MOST)));
+        assert_eq!(text(&long(NAME_MOST + 1)), None);
+        // (what is read as a drive's, or as folders on another system)
+        assert_eq!(text("c:run.out"), None);
+        assert_eq!(text("sub\\run.out"), cfg!(windows).then(|| "sub/run.out".to_string()));
+    }
+
+    /// (What a job gave, as one digest, and its size are of these names: they stay as they were.)
+    #[cfg(unix)]
+    #[test]
+    fn a_name_that_parts_folders_on_another_system_is_told_apart_and_listed_as_before() {
+        let base = temp();
+        for name in ["b\\c.out", "a.out", "z.out"] {
+            fs::write(base.join(name), "").unwrap();
+        }
+        let Told { files, unnamed, unseen, cut } = files_told(&base, WORK_DEEPEST, WORK_MOST);
+        assert_eq!((files, unnamed, unseen, cut), (vec!["a.out".into(), "z.out".into()], vec!["b/c.out".to_string()], vec![], false));
+        assert_eq!(files_within(&base, WORK_DEEPEST, WORK_MOST), ["a.out", "b/c.out", "z.out"]);
+        let _ = fs::remove_dir_all(base);
     }
 
     #[test]
