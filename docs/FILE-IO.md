@@ -363,7 +363,14 @@ aromatic circle* has the plain bond's pen, in both the EMF's drawings.
 *A text's size* is the one the layout gives it (`textSize`), on the page
 and in every picture: an atom number, inv and ret, and1 and or1, a query
 bond's S/D and a bracket's n are 0.8 of the labels' size, words given a
-size of their own at theirs.
+size of their own at theirs. *A structure shown magnified* is written as
+large as it is shown, its lines and letters with it (docs/WORKSPACE.md,
+*Magnified display*): a picture hands each atom to the layout as the page
+does (`layoutAtomOf`). *A copy's PNG* is drawn by the web view from an
+SVG that carries its letters, as an exported one does: an image there is
+given only the typefaces that come with the computer, not those installed
+since, IBM Plex Sans among them. An EMF only names its typefaces, so
+Japanese letters in it are the reader's own.
 
 Every file a chemist chooses where to put - a workspace saved, an export,
 a text, a style, a procedure, a picture or film, a PDF - is written by one
@@ -1185,7 +1192,9 @@ As this part of step 5 was built (#155, from main beside step 3):
     adds a few kilobytes to a picture (about 2 KB for one face and a
     dozen letters). A typeface picked from the computer's own is not
     carried - its licence is not Meno's to judge - and is only named, as
-    Arial is (a reader has it).
+    Arial is (a reader has it); a letter it has not - a Japanese one in
+    Times New Roman - is carried, in IBM Plex Sans JP, as the page draws
+    it.
 - **What a writer takes** is said by it (step 7): Meno's own take what is
   selected on the page; a plugin's, one molecule - the molecules in 3D
   selected, several as one system. A plugin's writer is offered only where
