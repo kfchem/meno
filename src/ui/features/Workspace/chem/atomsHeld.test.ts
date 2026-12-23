@@ -1,6 +1,7 @@
 /**
- * What a drawing holds, atom for atom (./atomsHeld), and the one check every whole layout ends in: a drawing that would not hold the
- * structure's own atoms is not made - the structure left as it is, and said so. Known answers, counted by hand; a label by the atoms
+ * What a drawing holds, atom for atom (./atomsHeld), and what every whole layout is held to: a label that would stand for other atoms
+ * than its group is not written, and a drawing that would not hold the structure's own atoms is not made - the structure left as it is,
+ * and said so. Known answers, counted by hand; a label by the atoms
  * *Expand abbreviation* draws out of it.
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -12,12 +13,23 @@ import { atomsHeld, sameAtomsHeld } from "./atomsHeld";
 import { cleanUp, laidOut, NOT_ITS_ATOMS } from "./cleanUp";
 
 // (the groups a Clean-up writes, put wrong here to see the drawing refused: none, unless a test sets it)
-const wrong = vi.hoisted(() => ({ labels: null as Contraction[] | null }));
+const wrong = vi.hoisted(() => ({ labels: null as Contraction[] | null, lost: false }));
 vi.mock("../../../../lib/chem/contract", async (own) => {
   const real = await own<typeof import("../../../../lib/chem/contract")>();
   return { ...real, labelTrials: (...asked: Parameters<typeof real.labelTrials>) => (wrong.labels ? [wrong.labels][Symbol.iterator]() : real.labelTrials(...asked)) };
 });
-afterEach(() => (wrong.labels = null));
+// (and a layout that leaves the last atom out, where a test asks for one)
+vi.mock("./engineLayout", async (own) => {
+  const real = await own<typeof import("./engineLayout")>();
+  return {
+    ...real,
+    relayoutFrom: (...asked: Parameters<typeof real.relayoutFrom>) => {
+      const change = real.relayoutFrom(...asked);
+      return wrong.lost ? { ...change, removed: [asked[1].atoms[asked[1].atoms.length - 1].id] } : change;
+    },
+  };
+});
+afterEach(() => Object.assign(wrong, { labels: null, lost: false }));
 
 const atom = (id: number, x: number, y: number, el = "C", more: Partial<Atom> = {}): Atom => ({ id, x, y, r: 0.9, el, ...more });
 const bond = (id: number, a: number, b: number, order: Bond["order"] = 1): Bond => ({ id, a, b, order });
@@ -81,7 +93,7 @@ describe("what a drawing holds", () => {
 });
 
 describe("a layout that would not hold the structure's atoms", () => {
-  it("is not made: a trimethylsilyl put as TES, a structure left as it was drawn, and said why; written as TMS, it is", async () => {
+  it("is not made: a trimethylsilyl put as TES stays drawn; written as TMS, it is; and a layout that left an atom out is refused, the structure as it was drawn, and said why", async () => {
     // but-3-yn-1-yl(trimethyl)silane's chain and silyl, drawn awry
     const m: Model = {
       atoms: [atom(1, 0, 0), atom(2, 1.5, 0.4), atom(3, 2.4, -0.6), atom(4, 4, 0, "Si"), atom(5, 5.2, 0.8), atom(6, 4.4, -1.4), atom(7, 3.8, 1.5)],
@@ -97,7 +109,10 @@ describe("a layout that would not hold the structure's atoms", () => {
       return { refused, model: store.getState().model, steps: doc.history().undoDepth };
     };
     const tes = await run("TES");
-    expect(tes).toEqual({ refused: `Clean-up left C6H12Si as drawn: ${NOT_ITS_ATOMS}.`, model: m, steps: 0 });
+    expect([tes.refused, tes.model.atoms.map((a) => a.el), said(tes.model)]).toEqual(["", m.atoms.map((a) => a.el), said(m)]);
+    wrong.lost = true;
+    expect(await run("TMS")).toEqual({ refused: `Clean-up left C6H12Si as drawn: ${NOT_ITS_ATOMS}.`, model: m, steps: 0 });
+    wrong.lost = false;
     const tms = await run("TMS");
     expect(tms.refused).toBe("");
     expect(tms.model.atoms.map((a) => a.el)).toEqual(["C", "C", "C", "TMS"]);

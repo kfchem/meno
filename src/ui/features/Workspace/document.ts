@@ -35,6 +35,7 @@ import { numbers3d, pageMaps, pageSchemes, sameMap, schemeOfMap, sideMolecules, 
 import { joinedAdded, joinedStructures, joinsSettled, separatedStructures } from "./utils/joinedParts";
 import { etaHeld } from "./chem/eta";
 import { wedgesHeld } from "./chem/drawing";
+import { openAtLabel } from "./chem/openAtLabel";
 import { crossingsHeld, crossingsRemapped, gapsLaid, movingNow, orderedCrossing, withMarks, type LaidGaps } from "./chem/crossings";
 import { labelSidesKept } from "./utils/labelSide";
 import { flatKeptLetGo } from "./utils/flatMemory";
@@ -935,7 +936,10 @@ function oneAtom(a: Atom): boolean {
  * dictionary's are: what Enumerate joins each R group by
  * (workflow/enumerate), one function for both. Set down clear of the
  * labels as `style` draws them: the page's own, unless given (a structure
- * placed, drawn out in the style it is placed in - chem/cleanUp).
+ * placed, drawn out in the style it is placed in - chem/cleanUp). A double
+ * bond into the label that could have an E and a Z is marked open, as the
+ * label showed neither (chem/openAtLabel) - but where the group lies as it
+ * was drawn (`abbrev`).
  */
 export function expandAbbreviation(doc: WorkspaceDocument, id: number, group?: GroupStructure, style: DrawingStyle = styleOf(doc.style)): WorkspaceDocument {
   const atoms = doc.model.atoms;
@@ -1033,7 +1037,8 @@ export function expandAbbreviation(doc: WorkspaceDocument, id: number, group?: G
       ...(b.endpoints ? { endpoints: b.endpoints.map((e) => ids[e]) } : {}),
     });
   }
-  return { ...doc, nextId, model: { atoms: nextAtoms, bonds: nextBonds }, expanded: ids };
+  const drawn: Model = { atoms: nextAtoms, bonds: nextBonds };
+  return { ...doc, nextId, model: a.abbrev && !group ? drawn : openAtLabel(drawn, touching.map((b) => b.id)), expanded: ids };
 }
 
 /**
@@ -1102,6 +1107,8 @@ export type WrittenAsLabel = { atoms: readonly number[]; at: number; label: stri
  * whole ion written as its formula - shown as the one atom `at`, labelled,
  * standing for the group as the label does (drawn out again as the
  * dictionary draws it). A group that is not so attached is left as it is.
+ * A double bond into a label carries no mark of an open E or Z: a label
+ * shows neither (chem/openAtLabel).
  */
 export function writtenAsLabels(doc: WorkspaceDocument, groups: readonly WrittenAsLabel[]): WorkspaceDocument {
   let atoms = doc.model.atoms;
@@ -1123,7 +1130,7 @@ export function writtenAsLabels(doc: WorkspaceDocument, groups: readonly Written
           ? []
           : [a],
     );
-    bonds = bonds.filter((b) => !(ids.has(b.a) && ids.has(b.b)));
+    bonds = bonds.flatMap((b) => (ids.has(b.a) && ids.has(b.b) ? [] : ids.size > 1 && b.order === 2 && b.stereo === "either" && ids.has(b.a) !== ids.has(b.b) ? [{ ...b, stereo: "none" as const }] : [b]));
   }
   if (atoms === doc.model.atoms) return doc;
   return relationsOn({ ...doc, model: { atoms, bonds } }, doc);

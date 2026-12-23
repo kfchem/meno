@@ -2986,14 +2986,35 @@ open the same way for both kinds.
   each element and of each isotope as before, an H drawn or not, a label as
   the group it is drawn out as (`chem/atomsHeld.ts`, `sameAtomsHeld`). A
   drawing that would not hold either is refused, the structure left as it
-  is and said so. The two are looked at apart: the stereochemistry is
-  compared on the structure with its labels already written, so an H a
-  label had left out was not missed there.
+  is and said so. The stereochemistry is looked at twice: by
+  `relayoutFrom` on the structure with its labels already written, and
+  once more, every label drawn out again, against the structure as it was
+  before any of them (`chem/cleanUp.ts`, `configurationKept`) - what a
+  label had taken away was missed by the first.
   Where Clean-up makes a metal's bonds to each atom of a ring one bond to
   its centre, a valence a file states for the metal, or for an atom of the
   ring, goes down with them (`document.ts`, `relayout`): ferrocene's iron
   ten, then two, with no H either way, and a hydride a file states so
   kept; each CH of its rings five, then four, with its one H.
+
+- **What no label takes in.** A label stands for its group's atoms and says
+  nothing of a configuration (`chem/cleanUp.ts`, `sayingConfiguration`), so
+  what says one stays drawn, and the label is the group on it: both atoms
+  of a double bond that has an E and a Z, stated or open - the N of an
+  imine, a hydrazone, an oxime ether, a nitrone, an azo compound, an
+  amidine: Boc on the N, never NBoc - the ends of an allene's or a
+  biaryl's axis and of a longer run of double bonds, and each centre. A
+  double bond with two groups alike at an end has neither, and its N is
+  written as any other: Ph2C=NBoc. The page and a structure put down go by
+  one rule, for a placement lays the groups out by name first and draws
+  them out after: with NMs written on a C=N, the methylsulfonyl drawn out
+  again lay on whichever side had room.
+  A label that would stand for other atoms, another charge or another
+  isotope than its group is not written, and its group stays drawn, the
+  others written as before (`labelsThatHold`). Where a drawing made with
+  labels does not show the configuration of the structure as it was before
+  them, it is laid out once more with none written; where that one does
+  not either, it is refused.
 
 - **What a placement and the key share: the drawing.** The key writes the
   groups by name. A placement never makes a label: it draws each of those
