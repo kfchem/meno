@@ -394,6 +394,7 @@ export function createEditorStore(
     pdfSel: null,
     pdfFind: null,
     menuAsk: null,
+    exportAsk: null,
     pdfFlash: null,
     pdfWords: null,
     pdfBox: null,

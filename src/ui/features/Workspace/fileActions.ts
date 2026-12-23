@@ -73,6 +73,8 @@ import { STYLE_3D, type Style3D } from "../../../lib/chem/style3d";
 import { fragmentOf } from "./chem/cleanUp";
 import { tieRenumbered } from "./utils/tiedCaptions";
 import { mapNumbersWritten } from "./utils/mapNumbersWritten";
+import { COMPOUND_ITEMS, compoundItems, compoundTitle } from "./utils/compoundItems";
+import { rowCheck } from "./utils/rowCheck";
 
 /** A file's name without its folder. */
 export function fileNameOf(path: string): string {
@@ -298,7 +300,10 @@ export function structureFileText(given: Drawn, path: string, options: OptionVal
     const ids = "ids" in r ? new Set(r.ids) : null;
     const one = "model" in r ? r.model : { ...loose, atoms: loose.atoms.filter((a) => ids!.has(a.id)), bonds: loose.bonds.filter((b) => ids!.has(b.a) && ids!.has(b.b)) };
     const number = recordNumber(r.record);
-    return writeMolfile(forFlatReaders(one), { title: `${title} ${number ?? k + 1}`, version }) + recordData(r.record) + (ids ? captionAmong(ids) : "") + "$$$$\n";
+    // (a PDF's compound titled with the numbers the PDF gives it, and saying them, its pages and its PDF as items: utils/compoundItems)
+    const sources = r.record.sources;
+    const said = sources?.length ? compoundItems(sources, drawn.pdfNames, rowCheck(one, one.atoms.map((a) => a.id), sources)).map(([name, text]) => dataItem(name, text)).join("") : "";
+    return writeMolfile(forFlatReaders(one), { title: sources?.length ? compoundTitle(sources) : `${title} ${number ?? k + 1}`, version }) + said + recordData(r.record) + (ids ? captionAmong(ids) : "") + "$$$$\n";
   });
   // (a loose structure with text of its own a record of its own, its text beside it; the rest one record, as before)
   const own: Set<number>[] = [];
@@ -408,13 +413,15 @@ export function withHeld(part: Drawn, state: Pick<EditorState, "sets">): Drawn {
  * structures (workflow/parts `partsOf`); and, of each of those sets, the
  * structures it holds off the page (`withHeld`): holding is for the page alone.
  */
-export function exportedDrawn(state: Parameters<typeof drawnOf>[0] & Pick<EditorState, "sets" | "steps" | "wires" | "molecules3d" | "turns3d" | "frames3d"> & Partial<Pick<EditorState, "lists3d" | "stacksShown">>, part?: Drawn): Drawn {
-  if (part) return withHeld(part, state);
+export function exportedDrawn(state: Parameters<typeof drawnOf>[0] & Pick<EditorState, "sets" | "steps" | "wires" | "molecules3d" | "turns3d" | "frames3d"> & Partial<Pick<EditorState, "lists3d" | "stacksShown" | "pdfs">>, part?: Drawn): Drawn {
+  // (the PDFs on the page by name, for the compounds that came from them)
+  const pdfNames = Object.fromEntries((state.pdfs ?? []).map((p) => [p.sha256, p.name]));
+  if (part) return { ...withHeld(part, state), pdfNames };
   const flow = state.sets.length ? partsOf(state, new Set(state.sets.map((b) => b.id)), new Set(state.steps.map((s) => s.id))) : undefined;
   // (text that belongs to a molecule in 3D by its place among those carried, as a copy carries it)
   const drawn = drawnOf(state);
   const captions = drawn.captions?.map((c) => tieRenumbered(c, (id: number) => id, (id: number) => { const at = state.molecules3d.findIndex((m) => m.id === id); return at < 0 ? undefined : at; }));
-  return withHeld({ ...drawn, ...(captions ? { captions } : {}), molecules3d: carriedOf(state), ...(flow ? { flow } : {}) }, state);
+  return { ...withHeld({ ...drawn, ...(captions ? { captions } : {}), molecules3d: carriedOf(state), ...(flow ? { flow } : {}) }, state), pdfNames };
 }
 
 /** What a file of one molfile - MOL or RXN - says it left out of what is written (`drawn`): the structures its sets hold off the page, which one molfile cannot hold as records; none where they hold none. */
@@ -468,7 +475,7 @@ function valueData(v: Property["value"]): string {
 function recordData(r: DrawnRecord): string {
   const s = r.status;
   const state = s == null ? [] : s === "done" ? [dataItem("State", "finished")] : "failed" in s ? [dataItem("State", "failed"), dataItem("Failed", s.failed)] : [dataItem("State", "set aside"), dataItem("Set aside", s.aside)];
-  return [...state, ...(r.stale ? [dataItem("Stale", r.stale)] : []), ...(r.from?.length ? [dataItem("From", r.from.join(" "))] : [])].join("") + propertyItems(r.properties ?? {});
+  return [...state, ...(r.stale ? [dataItem("Stale", r.stale)] : []), ...(r.from?.length ? [dataItem("From", r.from.join(" "))] : [])].join("") + propertyItems(r.properties ?? {}, !!r.sources?.length);
 }
 
 /** One SD data item: its name and its lines as an SD file can hold them. */
@@ -494,10 +501,13 @@ function labelOf(name: string, p: Property): string {
   return itemName(p.status === "computed" && typeof p.value === "number" && p.unit !== "none" ? `${name} (${p.unit})` : name);
 }
 
-/** What a property is written under (`labelOf`), with "(property)" after it where that is one of Meno's own items (`MENO_ITEMS`). */
-function propertyLabel(name: string, p: Property): string {
+/** Whether a name is one of the items Meno writes of its own (`MENO_ITEMS`) - of a PDF's `compound`, of those it writes of one too (utils/compoundItems). */
+const isMenoItem = (label: string, compound: boolean) => MENO_ITEMS.has(label) || (compound && COMPOUND_ITEMS.has(label));
+
+/** What a property is written under (`labelOf`), with "(property)" after it where that is one of Meno's own items (`isMenoItem`). */
+function propertyLabel(name: string, p: Property, compound = false): string {
   const label = labelOf(name, p);
-  return MENO_ITEMS.has(label) ? `${label} (property)` : label;
+  return isMenoItem(label, compound) ? `${label} (property)` : label;
 }
 
 /** A property whose value is a table - a conformer's vibrations: one an SD file's data item does not hold, a line of it being 200 characters at most (`propertyItems`). */
@@ -513,12 +523,12 @@ const isTable = (p: Property) => typeof p.value === "object" && "table" in p.val
  * frequencies have their own item. A structure drawn's record writes them
  * so (`recordData`), and a molecule in 3D each frame's.
  */
-function propertyItems(properties: Record<string, Property>): string {
+function propertyItems(properties: Record<string, Property>, compound = false): string {
   return Object.entries(properties)
     .filter(([, p]) => !isTable(p))
     .map(([name, p]) => {
       const st = p.status;
-      return dataItem(propertyLabel(name, p), st === "computed" ? valueData(p.value) : "failed" in st ? `not worked out: ${st.failed}` : `not applicable: ${st.notApplicable}`);
+      return dataItem(propertyLabel(name, p, compound), st === "computed" ? valueData(p.value) : "failed" in st ? `not worked out: ${st.failed}` : `not applicable: ${st.notApplicable}`);
     })
     .join("");
 }
@@ -535,19 +545,19 @@ export function propertiesSaid(drawn: Drawn): string[] {
   const said: string[] = [];
   const clashed = new Set<string>();
   const tables = { count: 0, names: new Set<string>() };
-  const clashes = (properties: Record<string, Property> | undefined) => {
+  const clashes = (properties: Record<string, Property> | undefined, compound = false) => {
     for (const [name, p] of Object.entries(properties ?? {})) {
       if (isTable(p)) {
         tables.count += 1;
         tables.names.add(name);
-      } else if (MENO_ITEMS.has(labelOf(name, p))) clashed.add(propertyLabel(name, p));
+      } else if (isMenoItem(labelOf(name, p), compound)) clashed.add(propertyLabel(name, p, compound));
     }
   };
   for (const m of drawn.molecules3d ?? []) {
     if (!m.properties?.length) continue;
     const n = 1 + (m.frames?.length ?? 0);
     if (m.properties.length === n) {
-      m.properties.forEach(clashes);
+      m.properties.forEach((r) => clashes(r));
       continue;
     }
     const names = new Set(m.properties.flatMap((r) => Object.keys(r ?? {})));
@@ -556,7 +566,7 @@ export function propertiesSaid(drawn: Drawn): string[] {
     said.push(`${names.size} ${names.size === 1 ? "property" : "properties"} could not be written for ${who}: ${names.size === 1 ? "it is" : "they are"} not one for each frame.`);
   }
   const { loose } = recordDrawings(drawn);
-  for (const r of setRecordsOf(drawn, loose)) clashes(r.record.properties);
+  for (const r of setRecordsOf(drawn, loose)) clashes(r.record.properties, !!r.record.sources?.length);
   const listed = (labels: string[]) => (labels.length > 1 ? `${labels.slice(0, -1).join(", ")} and ${labels[labels.length - 1]}` : labels[0]);
   if (tables.count) {
     const names = listed([...tables.names].map((l) => `"${l}"`));
