@@ -1,26 +1,31 @@
 /**
  * Which chain of one PDB entry goes on which of another, and which residue on which: what the chains are laid on each other by
- * (./superpose; docs/WORKSPACE.md, *Superposition*).
+ * (./superpose; docs/WORKSPACE.md, *Superposition*). One of these, the first there is:
  *
- * - **By their sequences**, aligned (./align): every two chains are looked at for a stretch in common, and those with the best are aligned.
- * - **What an alignment is worth**: it follows the sequence, not the fold. Under about a quarter of the pairs identical an alignment by
- *   sequence alone is not to be trusted (B. Rost, Protein Eng. 12, 85 (1999)), and none is given (`LEAST_IDENTICAL`). The shorter the
- *   chains, the more alike they must be for that not to be chance: an alignment is given only where two sequences of these lengths that
- *   have nothing to do with each other would score as much less than once in a hundred times (`BY_CHANCE`) - S. Karlin and S. F. Altschul,
- *   Proc. Natl. Acad. Sci. USA 87, 2264 (1990); with gaps, S. F. Altschul et al., Nucleic Acids Res. 25, 3389 (1997). For under `SHORT`
- *   residues that is no measure: they are paired where every pair is identical, or, two short chains, by the numbers their entries give them.
+ * - **By their sequences**, aligned (./align): every two chains are looked at for a stretch in common, those with the best are aligned, and
+ *   an alignment counts where two such sequences are more alike than chance makes them (./kinship).
+ * - **By their fold** (`fold`): two proteins' chains whose sequences do not show them to be related - of relatives far apart, under about a
+ *   quarter of the residues are the same, and no alignment is to be trusted by itself (B. Rost, Protein Eng. 12, 85 (1999)) -, but whose
+ *   shapes agree, paired by that same alignment (./foldFit). That they are related is not said. Not nucleic acids: any strand of a duplex
+ *   lies on any other.
+ * - **By their numbers in the entries** (`numbered`): two strands, or two short peptides, numbered alike, with more of the same residues at the same
+ *   numbers than chance gives; only where such chains are the greater part of both entries.
  *
- * Pure.
+ * A chain of repeats lies on another of the same in more than one way, one or more repeats along: of an alignment nearly as good as the best
+ * that shares no pair with it, both are given (`along`), for the fit to choose from. Residues an entry marks as an expression tag's take
+ * no part, unless they are what is chosen. Pure.
  */
-import { aligned, bestStretch, CHANCE, score, type Alignment, type ChainKind } from "./align";
+import { aligned, bestStretch, score, type Alignment, type ChainKind } from "./align";
 import { chainRuns, type Biopolymer } from "./biopolymer";
+import { alikeInFold } from "./foldFit";
+import { akin, LEAST_PAIRED, samePlaces } from "./kinship";
 
 export type { ChainKind };
 
-/** How often chance may give as good a score, at the most, for two chains to be paired by their sequences. */
-const BY_CHANCE = 0.01;
-/** Under so many residues paired, an alignment is given only where all of them are identical. */
+/** Peptides of under so many residues can go by their numbers. */
 const SHORT = 10;
+/** How often chance may put so many of the same residues at the same numbers, at the most: eight of ten, in two decamers each its own partner, are there once in 64 times. */
+const BY_NUMBERS = 0.02;
 
 /**
  * The amino acid's letter a residue's name stands for: the twenty standard ones; the residues made from one of them that entries hold most
@@ -52,10 +57,10 @@ export type ChainStructure = { atoms: readonly { el: string; x: number; y: numbe
 
 /**
  * An entry's chains, each a protein's or a nucleic acid's residues in order, gaps in it passed over: those its ribbons are drawn of (./biopolymer
- * `chainRuns`) - and the nucleotide before a run's first, which an entry often gives without its phosphorus, so that it has a partner by
+ * `chainRuns`), an expression tag's only where `tags` are asked for - and the nucleotide before a run's first, which an entry often gives without its phosphorus, so that it has a partner by
  * its letter and none to fit.
  */
-export function chainsOf(s: ChainStructure): Chain[] {
+export function chainsOf(s: ChainStructure, tags = false): Chain[] {
   const bp = s.biopolymer;
   if (!bp) return [];
   const chains = new Map<string, Chain>();
@@ -70,19 +75,14 @@ export function chainsOf(s: ChainStructure): Chain[] {
     };
     const before = run.residues[0] - 1;
     if (run.kind === "nucleic" && before >= 0 && bp.residues[before].chain === id && NUCLEOTIDES[bp.residues[before].name] && !chain.residues.includes(before)) add(before, null);
-    run.residues.forEach((r, k) => add(r, run.trace[k]));
+    run.residues.forEach((r, k) => (tags || !bp.residues[r].tag) && add(r, run.trace[k]));
     chains.set(key, chain);
   }
-  return [...chains.values()];
+  return [...chains.values()].filter((c) => c.residues.length);
 }
 
-/** The least part of an alignment's pairs that must be identical for it to be given (Rost, above). */
-const LEAST_IDENTICAL = 0.25;
-/** The least part of the shorter chain an alignment must pair: with no cost at the ends, a few residues alike by chance where two unrelated chains overlap would do otherwise. */
-const LEAST_PAIRED = 0.5;
-
-/** Two chains paired: which, and the backbone atoms of each pair of residues that has both - the first's, the second's - with the residues they are of; how many residues were paired and how many of them are identical; `numbered` where they were paired by their numbers in the entries and not by their sequences. */
-export type AlignedChains = { kind: ChainKind; chains: [Chain, Chain]; atoms: [number, number][]; residues: [number, number][]; aligned: number; identical: number; numbered?: true };
+/** Two chains paired: which, and the backbone atoms of each pair of residues that has both - the first's, the second's - with the residues they are of; how many residues were paired and how many of them are identical; `numbered` where they were paired by their numbers in the entries and not by their sequences; `fold`, how near their folds are, from 0.5 to 1 (./foldFit), where only that and not the sequences speaks for the pairing; `along` where it is not the best alignment but one some of their repeats along. */
+export type AlignedChains = { kind: ChainKind; chains: [Chain, Chain]; atoms: [number, number][]; residues: [number, number][]; aligned: number; identical: number; numbered?: true; fold?: number; along?: true };
 
 /** The most a sequence can score with any other: each residue with its own kind. */
 const most = (c: Chain) => c.letters.reduce((s, x) => s + score(c.kind, x, x), 0);
@@ -93,23 +93,23 @@ const AS_ALIKE = 0.9;
 const MOST_PLACES = 1.6e8;
 /** The most places looked at before that; past it, the same. */
 const MOST_LOOKED = 1e9;
+/** The most places gone through to tell what chance gives, over all chains (./kinship): past it, the pairs left are not judged, and that is said. */
+const MOST_DRAWN = 2e8;
+/** The most pairs of chains whose folds are compared: those with the best alignments. */
+const MOST_FOLDS = 24;
+/** The most places of an alignment for others beside it to be looked for, and the most of these. */
+const MOST_ALONG = 4e6;
+const MOST_WAYS_ALONG = 24;
+/** Of chains as much alike, those of which that is asked. */
+const MOST_REPEATING = 4;
 /** A stretch in common so far above chance (./align `bestStretch`) leaves no doubt: one in a million times would chance give it. */
 const PLAIN = Math.log(1e6);
 
 /** A sequence aligned with itself. */
 const itself = (c: Chain): Alignment => ({ pairs: c.letters.map((_, i) => [i, i]), identical: c.letters.length, score: most(c) });
 
-/** Whether two sequences aligned are worth pairing by (the header says how): `among`, how many ways two residues of all the chains compared can be put together. */
-function worth(kind: ChainKind, p: Chain, q: Chain, by: Alignment, among: number): boolean {
-  const n = by.pairs.length;
-  if (n < LEAST_PAIRED * Math.min(p.letters.length, q.letters.length) || by.identical < LEAST_IDENTICAL * n) return false;
-  if (n < SHORT && by.identical < n) return false;
-  const { lambda, k } = CHANCE[kind];
-  return k * among * Math.exp(-lambda * by.score) <= BY_CHANCE || (n === p.letters.length && n === q.letters.length && by.identical === n);
-}
-
 /** Two chains' residues paired, by their places in each. */
-function pairedAs(p: Chain, q: Chain, pairs: readonly (readonly [number, number])[], numbered = false): AlignedChains {
+function pairedAs(p: Chain, q: Chain, pairs: readonly (readonly [number, number])[], how: Pick<AlignedChains, "numbered" | "fold" | "along"> = {}): AlignedChains {
   const both = pairs.filter(([i, j]) => p.trace[i] !== null && q.trace[j] !== null);
   return {
     kind: p.kind,
@@ -118,13 +118,16 @@ function pairedAs(p: Chain, q: Chain, pairs: readonly (readonly [number, number]
     residues: both.map(([i, j]) => [p.residues[i], q.residues[j]]),
     aligned: pairs.length,
     identical: pairs.filter(([i, j]) => p.letters[i] === q.letters[j]).length,
-    ...(numbered ? { numbered } : {}),
+    ...how,
   };
 }
 
-/** The pairings of one entry's chains with another's that are worth it, each with its score; and whether every two were compared, within `MOST_PLACES` of `work`. */
-function worthPairing(a: ChainStructure, b: ChainStructure, mine: readonly Chain[], theirs: readonly Chain[], work: { places: number; looked: number }): { found: { by: AlignedChains; score: number }[]; searched: boolean } {
+type Found = { by: AlignedChains; score: number };
+
+/** The pairings of one entry's chains with another's there is a ground for, each with its score; and whether every two were compared, within `MOST_PLACES` and the like of `work`. */
+function worthPairing(a: ChainStructure, b: ChainStructure, mine: readonly Chain[], theirs: readonly Chain[], work: { places: number; looked: number; drawn: number }): { found: Found[]; searched: boolean } {
   let searched = true;
+  const unsure: { p: Chain; q: Chain; by: Alignment }[] = [];
   for (const kind of ["protein", "nucleic"] as const) {
     const [ps, qs] = [mine, theirs].map((cs) => cs.filter((c) => c.kind === kind));
     // (of the sequences there are, each once: a second copy of a chain is no second chance)
@@ -145,8 +148,8 @@ function worthPairing(a: ChainStructure, b: ChainStructure, mine: readonly Chain
       }),
     );
     tries.sort((x, y) => (x.look === y.look ? 0 : y.look - x.look) || y.most - x.most || Number(y.p.id === y.q.id) - Number(x.p.id === x.q.id));
-    const known = new Map<string, Alignment>();
-    const found: { by: AlignedChains; score: number }[] = [];
+    const known = new Map<string, { by: Alignment; akin: boolean }>();
+    const found: Found[] = [];
     let best = 0;
     let plain = false;
     const nothing = Math.log(looked.size);
@@ -155,51 +158,104 @@ function worthPairing(a: ChainStructure, b: ChainStructure, mine: readonly Chain
       if (could < AS_ALIKE * best || (plain && look < nothing && look > -Infinity)) continue;
       if (!known.has(key)) {
         const places = look === Infinity ? 0 : p.letters.length * q.letters.length;
-        if (look === -Infinity || work.places + places > MOST_PLACES) {
+        if (look === -Infinity || work.places + places > MOST_PLACES || work.drawn > MOST_DRAWN) {
           searched = false;
           continue;
         }
         work.places += places;
-        known.set(key, places ? aligned(kind, p.letters, q.letters) : itself(p));
+        const by = places ? aligned(kind, p.letters, q.letters) : itself(p);
+        known.set(key, { by, akin: !places || (by.score >= AS_ALIKE * best && akin(kind, p.letters, q.letters, by, among, looked.size, work)) });
       }
-      const by = known.get(key)!;
-      if (!worth(kind, p, q, by, among)) continue;
+      const { by, akin: alike } = known.get(key)!;
+      if (!alike) {
+        unsure.push({ p, q, by });
+        continue;
+      }
       best = Math.max(best, by.score);
       plain ||= look >= PLAIN;
       found.push({ by: pairedAs(p, q, by.pairs), score: by.score });
     }
     if (found.length) return { found, searched };
   }
-  // (two short chains - peptides - of other residues, numbered alike)
+  const folds = foldedAlike(a, b, unsure);
+  return { found: folds.length ? folds : numberedAlike(a, b, mine, theirs), searched };
+}
+
+/** Of proteins' chains whose sequences say nothing sure, aligned, those whose folds agree. */
+function foldedAlike(a: ChainStructure, b: ChainStructure, unsure: readonly { p: Chain; q: Chain; by: Alignment }[]): Found[] {
+  const enough = unsure.filter(({ p, q, by }) => p.kind === "protein" && by.pairs.length >= LEAST_PAIRED * Math.min(p.letters.length, q.letters.length));
+  const places = (s: ChainStructure, c: Chain) => c.trace.map((i) => (i === null ? null : s.atoms[i]));
+  return enough
+    .sort((x, y) => y.by.score - x.by.score)
+    .slice(0, MOST_FOLDS)
+    .flatMap(({ p, q, by }) => {
+      const fold = alikeInFold(places(a, p), places(b, q), by.pairs);
+      return fold === null ? [] : [{ by: pairedAs(p, q, by.pairs, { fold }), score: fold }];
+    });
+}
+
+/** Two strands, or two short peptides, paired by their residues' numbers in the entries (the header says when). */
+function numberedAlike(a: ChainStructure, b: ChainStructure, mine: readonly Chain[], theirs: readonly Chain[]): Found[] {
+  const goes = (c: Chain) => c.kind === "nucleic" || c.letters.length < SHORT;
+  const greater = (s: ChainStructure) => {
+    const all = chainsOf(s);
+    const count = (some: readonly Chain[]) => some.reduce((n, c) => n + c.letters.length, 0);
+    return 2 * count(all.filter(goes)) > count(all);
+  };
+  if (![...mine, ...theirs].some(goes) || !greater(a) || !greater(b)) return [];
   const numbers = (s: ChainStructure, c: Chain) => new Map(c.residues.map((r, k) => [`${s.biopolymer!.residues[r].seq} ${s.biopolymer!.residues[r].iCode}`, k]));
-  const found = mine.flatMap((p) =>
+  return mine.filter(goes).flatMap((p) =>
     theirs.flatMap((q) => {
-      if (p.kind !== q.kind || p.letters.length >= SHORT || q.letters.length >= SHORT) return [];
+      if (p.kind !== q.kind || !goes(q)) return [];
       const [one, two] = [numbers(a, p), numbers(b, q)];
       const pairs = [...one].flatMap(([number, i]): [number, number][] => (two.has(number) ? [[i, two.get(number)!]] : []));
-      const inOrder = pairs.every(([, j], k) => !k || j > pairs[k - 1][1]);
-      return inOrder && pairs.length === Math.min(one.size, two.size) ? [{ by: pairedAs(p, q, pairs, true), score: pairs.length }] : [];
+      if (pairs.length < LEAST_PAIRED * Math.min(one.size, two.size) || pairs.some(([, j], k) => k && j <= pairs[k - 1][1])) return [];
+      const by = pairedAs(p, q, pairs, { numbered: true });
+      return samePlaces(p.kind, p.letters, q.letters, pairs) <= BY_NUMBERS ? [{ by, score: by.identical }] : [];
     }),
   );
-  return { found, searched };
+}
+
+/** The other ways two chains of repeats go on each other: alignments nearly as good as theirs that share no pair with it or with one another. */
+function waysAlong({ kind, chains: [p, q], residues, numbered, fold }: AlignedChains): AlignedChains[] {
+  const [n, m] = [p.letters.length, q.letters.length];
+  if (numbered || fold !== undefined || n * m > MOST_ALONG) return [];
+  const barred = new Uint8Array((n + 1) * (m + 1));
+  const bar = (pairs: Alignment["pairs"]) => pairs.forEach(([i, j]) => (barred[(i + 1) * (m + 1) + j + 1] = 1));
+  const [mine, theirs] = [p, q].map((c) => new Map(c.residues.map((r, k) => [r, k])));
+  const best = residues.map(([r, s]): [number, number] => [mine.get(r)!, theirs.get(s)!]);
+  bar(best);
+  const least = AS_ALIKE * aligned(kind, p.letters, q.letters).score;
+  const out: AlignedChains[] = [];
+  while (out.length < MOST_WAYS_ALONG) {
+    const by = aligned(kind, p.letters, q.letters, barred);
+    if (by.score < least) break;
+    out.push(pairedAs(p, q, by.pairs, { along: true }));
+    bar(by.pairs);
+  }
+  return out;
 }
 
 /**
  * Which chain of one entry goes on which of another: the two that align best, a protein's before a nucleic acid's - and, with residues of
  * the second chosen (`only`), one for each chain that has any of them. Where several chains of the first are as much alike (`AS_ALIKE`), as
- * a dimer's are, all of them, for the fit to choose from: those of the same name as the chain they go on alone, where there are any. In the
- * order they are to be taken in: for each chain of the second, its own list. Empty where no two go together.
+ * a dimer's are, all of them, for the fit to choose from: those of the same name as the chain they go on alone, where there are any; and
+ * after them the other ways a chain of repeats goes on its like. In the order they are to be taken in: for each chain of the second, its
+ * own list. Empty where no two go together.
  */
 export function chainsOnto(a: ChainStructure, b: ChainStructure, only?: ReadonlySet<number>): { each: AlignedChains[][]; searched: boolean } {
-  const [mine, all] = [chainsOf(a), chainsOf(b)];
+  // (a tag's residues take part where they are what is chosen)
+  const tags = !!only && [...only].some((r) => b.biopolymer?.residues[r].tag);
+  const [mine, all] = [chainsOf(a, tags), chainsOf(b, tags)];
   const chosen = (c: Chain) => c.residues.filter((r) => only!.has(r)).length;
   const alike = (found: readonly { by: AlignedChains; score: number }[]) => {
     const best = Math.max(...found.map((x) => x.score));
     const near = found.filter((x) => x.score >= AS_ALIKE * best).map((x) => x.by);
     const named = near.filter(({ chains: [p, q] }) => p.id === q.id);
-    return named.length ? named : near;
+    const those = named.length ? named : near;
+    return [...those, ...those.slice(0, MOST_REPEATING).flatMap(waysAlong)];
   };
-  const work = { places: 0, looked: 0 };
+  const work = { places: 0, looked: 0, drawn: 0 };
   if (!only) {
     const { found, searched } = worthPairing(a, b, mine, all, work);
     return { each: found.length ? [alike(found)] : [], searched };

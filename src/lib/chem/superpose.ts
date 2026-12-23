@@ -56,12 +56,14 @@ export type Superposition = {
   mirror?: true;
   /**
    * Chains': their kind and ids - the one that moves first; of several, "A, B" -, how many residues were paired and how many of them are
-   * identical; `numbered` where they were paired by their numbers in the entries and not by their sequences; whether the fit is of their
-   * backbone atoms or of the atoms chosen; the number of pairs and the RMSD over them before any was left out (`APART`); and `far` where
+   * identical; `numbered` where they were paired by their numbers in the entries and not by their sequences; `fold` where their sequences
+   * do not show them to be related and only their folds are alike: how near these are, from 0.5 to 1 (./foldFit); `along` where they are
+   * chains of repeats that lie as well on each other one or more repeats along: in how many other ways; whether the fit is of their backbone
+   * atoms or of the atoms chosen; the number of pairs and the RMSD over them before any was left out (`APART`); and `far` where
    * no more come so near at once than do by chance (`NEAR_BY_CHANCE`): the fit is over every pair, however far, and this is how many do - 0
    * where not even three.
    */
-  chains?: { kind: ChainKind; ids: [string, string]; aligned: number; identical: number; numbered?: true; over: "backbone" | "chosen"; all: { n: number; rmsd: number }; far?: number };
+  chains?: { kind: ChainKind; ids: [string, string]; aligned: number; identical: number; numbered?: true; fold?: number; along?: number; over: "backbone" | "chosen"; all: { n: number; rmsd: number }; far?: number };
 };
 
 /**
@@ -70,7 +72,7 @@ export type Superposition = {
  * than three residues. "not in the other": of those chosen, the other has fewer than three. "ligand and residues": a ligand's atoms were
  * chosen with fewer than three residues of a chain, and the two go by different things. "in a line": three atoms or more, and all in a
  * line, so that no one turn is the best. "mirror images": two compounds that are, by a centre or an axis they hold the other way round.
- * "sequences unlike": no two of their chains go together. "not all compared": no two of those that were aligned do, and there are more
+ * "sequences unlike": no two of their chains go together, by their sequences, their folds or their numbers. "not all compared": no two of those that were aligned do, and there are more
  * chains than can all be (./chainsOnto).
  */
 export type NoSuperposition = { none: "no place" | "too few in common" | "too few chosen" | "not in the other" | "ligand and residues" | "in a line" | "mirror images" | "sequences unlike" | "not all compared" };
@@ -196,13 +198,16 @@ function byName(moves: Superposed, stays: Superposed, on: readonly number[], by:
 
 /** The most ways of putting chains that are alike on each other whose fits are compared. */
 const MOST_FITS = 60;
+/** Two ways of putting a chain of repeats on another lie as well as each other where the one brings nearly as many pairs near as the other, and as near: in parts of its number, and in angstroms. */
+const AS_MANY = 0.95;
+const AS_WELL = 0.25;
 
 /**
  * One entry laid on another by a chain of each (./chainsOnto): over the backbone atoms - alpha carbons, phosphorus - of the residues
  * aligned, those left out that lie further than `APART` from each other. With atoms chosen (`on`), none left out: over those very atoms,
  * where the residues they are of are the same in both, each by its name; otherwise over the backbone atoms of their residues - in every
- * chain that has any of them, each on a chain of its own. Where several chains are as much alike and none has the other's name, the ones
- * that lie nearest.
+ * chain that has any of them, each on a chain of its own. Where several chains are as much alike and none has the other's name, or a chain
+ * of repeats goes on another in several ways, the ones that lie nearest.
  */
 function superposedChains(moves: Superposed, stays: Superposed, on?: readonly number[]): Superposition | NoSuperposition {
   const chosen = on && new Set(on.map((i) => stays.biopolymer!.residueOf[i]));
@@ -211,18 +216,27 @@ function superposedChains(moves: Superposed, stays: Superposed, on?: readonly nu
   const [first, ...rest] = each;
   const ways = first.slice(0, MOST_FITS).map((one) => [one, ...partnersBeside(moves, stays, one, rest)]);
   const laid = (way: readonly AlignedChains[], among = 1) => laidBy(moves, stays, way, on, chosen, among);
-  let best: { way: AlignedChains[]; by: Superposition } | undefined;
+  type Laid = { way: AlignedChains[]; by: Superposition };
+  let best: Laid | undefined;
+  const every: Laid[] = [];
   let none: NoSuperposition | undefined;
   const near = (by: Superposition) => by.chains!.far ?? by.pairs.length;
   for (const way of ways) {
     const by = laid(way, ways.length);
     if ("none" in by) none ??= by;
-    else if (!best || near(by) > near(best.by) || (near(by) === near(best.by) && by.rmsd < best.by.rmsd - 1e-6)) best = { way, by };
+    else {
+      every.push({ way, by });
+      if (!best || near(by) > near(best.by) || (near(by) === near(best.by) && by.rmsd < best.by.rmsd - 1e-6)) best = { way, by };
+    }
   }
   if (!best) return none!;
   // (the one taken looked at as closely as if it had been the only one)
   const by = ways.length > 1 ? laid(best.way) : best.by;
-  return "none" in by ? by : { ...by, searched: searched && first.length <= MOST_FITS };
+  if ("none" in by) return by;
+  const { way: taken, by: its } = best;
+  const same = (one: AlignedChains, other: AlignedChains) => one.chains.every((c, k) => c === other.chains[k]);
+  const along = every.filter(({ way, by: x }) => way !== taken && same(way[0], taken[0]) && near(x) >= AS_MANY * near(its) && x.rmsd <= its.rmsd + AS_WELL).length;
+  return { ...by, searched: searched && first.length <= MOST_FITS, chains: { ...by.chains!, ...(along ? { along } : {}) } };
 }
 
 /** For each further chain chosen, the one it goes on where the first pair of chains is laid on each other: of those not yet taken, the nearest - so that of two copies of a complex each chain gets the partner that stands where it does. */
@@ -277,6 +291,7 @@ function laidBy(moves: Superposed, stays: Superposed, pairs: readonly AlignedCha
       aligned: sum((c) => c.aligned),
       identical: sum((c) => c.identical),
       ...(chains.some((c) => c.numbered) ? { numbered: true as const } : {}),
+      ...(chains.some((c) => c.fold !== undefined) ? { fold: Math.min(...chains.map((c) => c.fold ?? 1)) } : {}),
       over: named ? "chosen" : "backbone",
       all,
       ...(!chosen && !within ? { far: part?.kept.length ?? 0 } : {}),

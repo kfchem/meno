@@ -92,14 +92,14 @@ export function unreadHands(near: readonly (readonly number[])[], el: readonly s
       const [x, y] = [besides(i, j), besides(j, i)];
       if (rings.length === 1) {
         // (a bond of one ring between two atoms that two rings share: the third neighbour of each is of the next ring)
-        const joined = [[i, x], [j, y]].every(([k, some]) => some.every((o) => through(k as number, o).length > 0));
+        const joined = x.every((o) => through(i, o).length > 0) && y.every((o) => through(j, o).length > 0);
         if (joined) for (const [a, b] of [[i, j], [j, i]]) rim.set(a, [...(rim.get(a) ?? []), b]);
       }
       // (a biaryl's: in no ring of six - of seven, bridged across - and each end in a ring of its own)
       if (rings.some(([p, q]) => p === q || way(p, q, 4, i, j)) || !way(x[0], x[1], 6, i, j) || !way(y[0], y[1], 6, j, i)) continue;
       const carries = [x, y].map((some) => some.filter((o) => heavy[o].length > 2).length);
-      const ringsOn = [[i, x], [j, y]].every(([k, some]) => (some as number[]).some((o) => heavy[o].length === 3 && besides(o, k as number).every((z) => through(o, z).length > 0)));
-      if (carries[0] + carries[1] < 3 && !(carries[0] && carries[1] && ringsOn)) continue;
+      const fused = (k: number, some: readonly number[]) => some.some((o) => heavy[o].length === 3 && besides(o, k).every((z) => through(o, z).length > 0));
+      if (carries[0] + carries[1] < 3 && !(carries[0] && carries[1] && fused(i, x) && fused(j, y))) continue;
       out.push({ kind: "biaryl", atoms: [i, j], groups: [x, y], sense: sign(sineOf(at[x[0]], at[i], at[j], at[y[0]])) });
     }
   });

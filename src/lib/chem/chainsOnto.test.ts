@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { aligned } from "./align";
 import { alignedChains, chainsOf, chainsOnto } from "./chainsOnto";
 import { superposed } from "./superpose";
-import { entry, numbers, onHelix, type V } from "./superpose.fixtures";
+import { bundled, entry, numbers, onHelix, type V } from "./superpose.fixtures";
 
 const LETTERS = "ARNDCQEGHILKMFPSTWYV";
 const align = (a: string, b: string) => aligned("protein", [...a], [...b]);
@@ -94,21 +94,87 @@ describe("the chains of two entries", () => {
     expect(alike.filter(Boolean).length).toBeGreaterThanOrEqual(57);
   });
 
-  it("pairs a few residues where all are identical, or, two short chains, by their numbers - and says which", () => {
+  it("pairs a few residues where all are identical, or, two short chains alike in more than chance gives, by their numbers - and says which", () => {
     const [a, b] = [entry([["A", "GWCHM", helix(5)]]), entry([["B", "GWCHM", helix(5)]])];
     expect(alignedChains(a, b)).toMatchObject({ aligned: 5, identical: 5 });
     expect(alignedChains(a, b)!.numbered).toBeUndefined();
-    const other = entry([["B", "PKTID", helix(5)]]);
-    expect(alignedChains(a, other)).toMatchObject({ aligned: 5, identical: 0, numbered: true });
+    expect(alignedChains(a, entry([["B", "GKCHD", helix(5)]]))).toMatchObject({ aligned: 5, identical: 3, numbered: true });
+    // (none the same, or no more than chance gives)
+    for (const word of ["PKTID", "GKTIM"]) expect(alignedChains(a, entry([["B", word, helix(5)]]))).toBeNull();
+    // (beside chains that make up more of the entry, no ground to lay it by)
+    const beside = (word: string, large: string) => entry([["B", word, helix(5)], ["C", large, helix(large.length)]]);
+    expect(superposed(beside("GWCHM", one), beside("GKCHD", other))).toEqual({ none: "sequences unlike" });
     const elsewhere = (word: string) => {
       const s = entry([["B", word, helix(word.length)]]);
       s.biopolymer!.residues.forEach((x) => (x.seq += 20));
       return s;
     };
-    expect(alignedChains(a, elsewhere("PKTID"))).toBeNull();
-    // (three residues, all there are in both; and nine with one changed)
+    expect(alignedChains(a, elsewhere("GKCHD"))).toBeNull();
+    // (three residues, all there are in both; nine with one changed; and nine with four)
     expect(alignedChains(entry([["A", "AAA", helix(3)]]), elsewhere("AAA"))).toMatchObject({ aligned: 3, identical: 3 });
-    expect(alignedChains(entry([["A", "GWCHMWCYW", helix(9)]]), elsewhere("GWCHKWCYW"))).toBeNull();
+    expect(alignedChains(entry([["A", "GWCHMWCYW", helix(9)]]), elsewhere("GWCHKWCYW"))).toMatchObject({ aligned: 9, identical: 8 });
+    expect(alignedChains(entry([["A", "GWCHMWCYW", helix(9)]]), elsewhere("GWKTKWCPS"))).toBeNull();
+  });
+
+  it("pairs two chains of one fold whose sequences do not show them related, and says that it is by that; not of two folds, nor one helix", () => {
+    const next = numbers(21);
+    const word = (n: number) => Array.from({ length: n }, () => LETTERS[Math.floor(20 * next())]).join("");
+    const fold = bundled(4, 20);
+    // (one residue in ten kept, in a row of its own each: too few for the sequences, enough for the alignment to run place by place)
+    const a = word(fold.length);
+    const b = [...a].map((x, k) => (k % 6 ? word(1) : x)).join("");
+    const on = (at: V[]) => alignedChains(entry([["A", a, fold]]), entry([["A", b, at]]));
+    const found = on(fold)!;
+    expect(found.aligned).toBeGreaterThan(80);
+    expect(found.fold).toBeGreaterThan(0.7);
+    expect(found.identical / found.aligned).toBeLessThan(0.3);
+    expect(on(bundled(4, 20, -1))).toBeNull();
+    expect(alignedChains(entry([["A", a, helix(89)]]), entry([["A", b, helix(89)]]))).toBeNull();
+    const by = superposed(entry([["A", a, fold]]), entry([["A", b, fold]]));
+    expect(by).toMatchObject({ basis: "sequence", chains: { aligned: found.aligned, identical: found.identical, fold: found.fold } });
+  });
+
+  it("leaves out what the entry says is an expression tag's, unless it is what is chosen", () => {
+    const tag = "MGSSHHHHHHSSGLVPRGSHM";
+    const tagged = (word: string) => {
+      const s = entry([["A", tag + word, helix(21 + word.length)]]);
+      s.biopolymer!.residues.slice(0, 21).forEach((r) => (r.tag = true));
+      return s;
+    };
+    expect(chainsOf(tagged(one))[0].letters.join("")).toBe(one);
+    expect(alignedChains(tagged(one), tagged(one))).toMatchObject({ aligned: 35 });
+    expect(alignedChains(tagged(one.slice(0, 12)), tagged(other.slice(0, 12)))).toBeNull();
+    expect(superposed(tagged(one), tagged(one), [3, 4, 5, 6])).toMatchObject({ rmsd: expect.closeTo(0, 6), pairs: [[3, 3], [4, 4], [5, 5], [6, 6]] });
+  });
+
+  it("two short strands by their numbers, from numbers alike in both and more of the same than chance gives", () => {
+    const strand = (word: string, from = 1) => {
+      const s = entry([["A", word, [...word].map((_, k): V => [6 * k, k % 2, 0])]]);
+      s.biopolymer!.residues.forEach((r, k) => Object.assign(r, { name: `D${word[k]}`, seq: from + k }));
+      s.biopolymer!.names.fill("P");
+      return { ...s, atoms: s.atoms.map((x) => ({ ...x, el: "P" })) };
+    };
+    expect(alignedChains(strand("CCAACGTTGG"), strand("CCAGCGCTGG"))).toMatchObject({ kind: "nucleic", aligned: 10, identical: 8, numbered: true });
+    expect(alignedChains(strand("CCAACGTTGG"), strand("CCAGCGCTGG", 21))).toBeNull();
+    expect(alignedChains(strand("GGATCCAC"), strand("TTCGAGTA"))).toBeNull();
+    expect(alignedChains(strand("CGCGAATTCGCG"), strand("CGCAAATTTGCG"))).toMatchObject({ aligned: 12, identical: 10 });
+  });
+
+  it("chains of repeats: every way they go on each other, one repeat along, for the fit to choose from; and where two lie as well, says so", () => {
+    const next = numbers(31);
+    const word = Array.from({ length: 23 }, () => LETTERS[Math.floor(20 * next())]).join("");
+    // (each repeat a helix of twenty and the loop to the next; six of them round a wide turn, five on six: the first five, or the last)
+    const [six, five] = [bundled(6, 20), bundled(5, 20)];
+    const [a, b] = [word.repeat(5).slice(0, 112), word.repeat(6).slice(0, 135)];
+    expect(chainsOnto(entry([["A", a, five]]), entry([["A", b, six]])).each[0].map((c) => [c.residues[0][1], c.along]).sort()).toEqual([[0, true], [23, undefined]]);
+    const laid = (at: V[]) => {
+      const by = superposed(entry([["A", a, at]]), entry([["A", b, six]]));
+      return "move" in by ? { rmsd: by.rmsd, first: by.pairs[0], count: by.pairs.length } : by;
+    };
+    expect(laid(five)).toEqual({ rmsd: expect.closeTo(0, 6), first: [0, 0], count: 112 });
+    expect(laid(six.slice(23))).toEqual({ rmsd: expect.closeTo(0, 6), first: [0, 23], count: 112 });
+    // (one long helix: the one way lies as well as the other)
+    expect(superposed(entry([["A", word.repeat(5), helix(115)]]), entry([["A", word.repeat(6), helix(138)]]))).toMatchObject({ chains: { along: 1 } });
   });
 
   it("gives nothing for sequences too unlike - nor for a few residues alike at two ends that happen to overlap", () => {

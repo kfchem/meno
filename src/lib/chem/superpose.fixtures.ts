@@ -129,6 +129,23 @@ export const onDiamond = (next: () => number, most: number): Superposed => {
 /** The place of an ideal helix's residue `k`: 1.5 A up and 100 degrees round for each, 2.3 A from its axis. */
 export const onHelix = (k: number): V => [2.3 * Math.cos(100 * k * rad), 2.3 * Math.sin(100 * k * rad), 1.5 * k];
 
+/** Alpha carbons of helices of `each` residues side by side, up and down by turns, 10 A apart on a square's corners - `round` 1, or -1 the other way round it -, a loop of three residues from each to the next. */
+export const bundled = (helices: number, each: number, round: 1 | -1 = 1): V[] => {
+  const corner: [number, number][] = [[0, 0], [10, 0], [10, 10], [0, 10]];
+  const out: V[] = [];
+  for (let h = 0; h < helices; h++) {
+    const [x, y] = [corner[h % 4][0], round * (corner[h % 4][1] + 20 * Math.floor(h / 4))];
+    const up = Array.from({ length: each }, (_, k): V => {
+      const [u, v, w] = onHelix(k);
+      return h % 2 ? [x + u, y - v, 1.5 * (each - 1) - w] : [x + u, y + v, w];
+    });
+    const last = out[out.length - 1];
+    if (last) for (const t of [0.25, 0.5, 0.75]) out.push(last.map((c, i) => c + t * (up[0][i] - c) + (i === 2 ? (h % 2 ? 1 : -1) * 12 * t * (1 - t) : 0)) as V);
+    out.push(...up);
+  }
+  return out;
+};
+
 /** A chain of `n` alpha carbons folded up on itself as `next` says: 3.8 A from one to the next, no three in a row nearer than 5 A from end to end, no two others nearer than 3.9, all within a ball as large as a protein of so many residues. */
 export const walk = (n: number, next: () => number): V[] => {
   const most = 2.9 * n ** 0.38;

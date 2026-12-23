@@ -80,16 +80,21 @@ function tabled(kind: ChainKind, a: readonly string[], b: readonly string[]) {
 
 const NONE = -1e9;
 
+/** The score of two sequences aligned (`aligned`), without the alignment. */
+export const alignedScore = (kind: ChainKind, a: readonly string[], b: readonly string[]): number => (a.length && b.length ? Math.max(...scored(kind, a, b)) : 0);
+
 /**
  * Two sequences aligned over their whole lengths at the best score: residues paired in order, a gap costing its kind's (`GAPS`) but at the
- * ends. Of alignments as good, a pair goes before a gap, read from the end.
+ * ends. Of alignments as good, a pair goes before a gap, read from the end. `barred`: pairs not to be made - a residue of `a` and one of
+ * `b`, at (i + 1)(length of b + 1) + j + 1 - so that the next best way beside others is found (M. S. Waterman and M. Eggert, J. Mol. Biol.
+ * 197, 723 (1987)).
  */
-export function aligned(kind: ChainKind, a: readonly string[], b: readonly string[]): Alignment {
+export function aligned(kind: ChainKind, a: readonly string[], b: readonly string[], barred?: Uint8Array): Alignment {
   const [n, m] = [a.length, b.length];
   if (!n || !m) return { pairs: [], identical: 0, score: 0 };
   // (two bits each: the pair's, the gap in b's, the gap in a's)
   const from = new Uint8Array((n + 1) * (m + 1));
-  const ends = scored(kind, a, b, from);
+  const ends = scored(kind, a, b, from, barred);
   const best = Math.max(...ends);
   let state = ends.indexOf(best);
   const pairs: [number, number][] = [];
@@ -106,8 +111,8 @@ export function aligned(kind: ChainKind, a: readonly string[], b: readonly strin
   return { pairs: pairs.reverse(), identical, score: best };
 }
 
-/** The best scores of two sequences aligned whole, ending in a pair, in a gap in `b` and in one in `a`; and, written into `from`, which of the three each step came from. */
-function scored(kind: ChainKind, a: readonly string[], b: readonly string[], from?: Uint8Array): [number, number, number] {
+/** The best scores of two sequences aligned whole, ending in a pair, in a gap in `b` and in one in `a`; and, written into `from`, which of the three each step came from; no pair made that is `barred`. */
+function scored(kind: ChainKind, a: readonly string[], b: readonly string[], from?: Uint8Array, barred?: Uint8Array): [number, number, number] {
   const [n, m] = [a.length, b.length];
   const { s, t, table, size } = tabled(kind, a, b);
   const { open, each } = GAPS[kind];
@@ -145,7 +150,7 @@ function scored(kind: ChainKind, a: readonly string[], b: readonly string[], fro
       acrossPair = upPair;
       acrossAlone = upAlone;
       acrossBeside = upBeside;
-      pair[j] = leftPair = best + table[row + t[j - 1]];
+      pair[j] = leftPair = barred && barred[i * width + j] ? NONE : best + table[row + t[j - 1]];
       alone[j] = leftAlone = down;
       beside[j] = leftBeside = right;
     }

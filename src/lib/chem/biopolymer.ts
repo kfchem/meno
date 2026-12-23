@@ -12,10 +12,11 @@ import type { PdbAtom, PdbHelix, PdbResidue, PdbStrand } from "./pdb";
  * A residue: its name, chain, sequence number and insertion code (which,
  * together, are the residue: ATOM, *Details*) - the atoms listed one after
  * another that share them (`sameResidue`); whether a standard residue's
- * ATOM records give it; and whether it is water named as a molecular
- * dynamics program names it (`mdWater`), which its name alone does not say.
+ * ATOM records give it; whether it is water named as a molecular
+ * dynamics program names it (`mdWater`), which its name alone does not say;
+ * and whether the entry says it is an expression tag's (SEQADV).
  */
-export type BioResidue = { name: string; chain: string; seq: number; iCode: string; standard: boolean; water?: true };
+export type BioResidue = { name: string; chain: string; seq: number; iCode: string; standard: boolean; water?: true; tag?: true };
 
 /** A residue's secondary structure, where a record gives one. */
 export type Structure = "helix" | "strand";
@@ -64,11 +65,11 @@ function between(residues: readonly BioResidue[], at: Map<string, number>, init:
 
 /**
  * A model's atoms as a biopolymer: their names and residues, and the
- * residues' secondary structure from `helices` and `strands`. Undefined
+ * residues' secondary structure from `helices` and `strands`, and which are an expression tag's (`tags`). Undefined
  * where it holds no chain to draw - no alpha carbon and no phosphorus of a
  * nucleic acid's backbone (Introduction, MDLTYP: "C alpha or P atoms").
  */
-export function biopolymerOf(atoms: readonly PdbAtom[], helices: readonly PdbHelix[], strands: readonly PdbStrand[]): Biopolymer | undefined {
+export function biopolymerOf(atoms: readonly PdbAtom[], helices: readonly PdbHelix[], strands: readonly PdbStrand[], tags: readonly PdbResidue[] = []): Biopolymer | undefined {
   if (!atoms.some((a) => traceKind(a.name, a.element))) return undefined;
   const residues: BioResidue[] = [];
   // (each residue by its chain, number and insertion code, as HELIX and SHEET records name it: the first so numbered)
@@ -90,6 +91,10 @@ export function biopolymerOf(atoms: readonly PdbAtom[], helices: readonly PdbHel
       r.standard = false;
     }
   });
+  for (const t of tags) {
+    const i = at.get(keyOfRecord(t));
+    if (i !== undefined) residues[i].tag = true;
+  }
   const structure: (Structure | null)[] = residues.map(() => null);
   for (const h of helices) for (const i of between(residues, at, h.init, h.end)) structure[i] = "helix";
   for (const s of strands) for (const i of between(residues, at, s.init, s.end)) structure[i] = "strand";
@@ -157,7 +162,8 @@ export function readBiopolymer(raw: unknown, n: number): Biopolymer | undefined 
       Number.isInteger(v.seq) &&
       typeof v.iCode === "string" &&
       typeof v.standard === "boolean" &&
-      (v.water === undefined || v.water === true)
+      (v.water === undefined || v.water === true) &&
+      (v.tag === undefined || v.tag === true)
     );
   };
   if (!residues.every(fine)) return undefined;
@@ -165,7 +171,7 @@ export function readBiopolymer(raw: unknown, n: number): Biopolymer | undefined 
   return {
     names: names as string[],
     residueOf: residueOf as number[],
-    residues: (residues as BioResidue[]).map(({ name, chain, seq, iCode, standard, water }) => ({ name, chain, seq, iCode, standard, ...(water ? { water } : {}) })),
+    residues: (residues as BioResidue[]).map(({ name, chain, seq, iCode, standard, water, tag }) => ({ name, chain, seq, iCode, standard, ...(water ? { water } : {}), ...(tag ? { tag } : {}) })),
     structure: structure as (Structure | null)[],
   };
 }
