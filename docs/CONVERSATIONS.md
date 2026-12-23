@@ -351,6 +351,16 @@ Asking the person to pick an atom of a structure inside (`ask`) is under
 *may read* too: the person picks, and nothing changes.
 A new one may read, and may not propose changes until the person turns
 that on.
+What the person switches off holds at once, as *Stop* does: it is asked
+before every call and, where a call waits - on the person, a program, a
+file being read - again once the wait is over, at one place for every
+call (`conversation/turn` `answer`). A pick made after *May read* was
+switched off is not given, and a change still being planned as *May
+propose changes* was switched off is not made; the model is told that it
+may not, and no more. What was read before *May read* was switched off is
+in the conversation and goes to the model with it as before - what was
+read earlier in the same turn too, which the model gets with its next
+request, for the first time.
 In stage 1, running is no right a conversation can have. A right to run,
 given by the person for one conversation, is a question for stage 2: not
 ruled out, and not built now.
@@ -683,7 +693,8 @@ person's click: no tool picks one, and `ask` only asks.
   the drawing's history or a change to the file.
 - **Escape** answers none, wherever the keys are - the message box just
   sent from, too - but while a word is being composed; a field typed in
-  hears it as well. *Stop* answers none, and the turn stops. A structure
+  hears it as well. *Stop* answers none, and the turn stops: nothing more
+  of that reply is done (*Talked to from the page*). A structure
   taken away while it is asked about (undone, deleted) answers none.
 - **One question at a time.** Another, while one waits, is told the person
   has a question before them already.
@@ -1516,7 +1527,15 @@ which its card and its column are built:
   outside the page's history. While it talks it is marked so, the words of
   a reply shown as they come, and *Stop* ends the turn: a reply under way
   where it is (its plugin's worker stopped, and started afresh for the
-  next), else at its next reply.
+  next), else where it is in the reply's calls.
+- **After *Stop*, nothing more of that reply is done**: no call left in it
+  is made, and one that waits - on a program, a PDF being read, the person -
+  gives nothing and makes nothing once its wait is over. Each says so on
+  the card, and to the model with the next message: *Not done: Stopped
+  before this was put on the page*. What was made before *Stop* stays, one
+  step to keep, discard or undo. The next message can be sent once the
+  wait is over. A session outside Meno whose pair ends while its call waits
+  is stopped the same way.
 - **A turn's changes** are one step, marked: *Keep* lets the mark go;
   *Discard* undoes that step - refused, and why, where a step it added is
   running, or where the page has changed since: then undo is the
