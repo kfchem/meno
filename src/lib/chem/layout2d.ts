@@ -3423,6 +3423,8 @@ export function buildBondPrimitives(
     const atom = atoms[at];
     const out: Neighbour[] = [];
     if (!atom || hasLabel(atom)) return out;
+    const doubleOff = toWorld(opts.doubleOffsetPx, zoom, units);
+    const tripleOff = toWorld(opts.tripleOffsetPx, zoom, units);
     const here = adjBonds?.get(at) ?? [];
     const thickCorner = broadAt(bond, at) && here.some((b) => b !== bond && broadAt(b, at));
     for (const b of here) {
@@ -3431,8 +3433,7 @@ export function buildBondPrimitives(
       // (its own line's half width, and how far apart its lines are: as heavy as its own weight says)
       const itsStyle = weighted(style, b);
       const lineHalf = itsStyle === style ? styleHalf : lineHalfOf(itsStyle, zoom);
-      const doubleOff = toWorld(itsStyle.doubleOffsetPx, zoom, units);
-      const tripleOff = toWorld(itsStyle.tripleOffsetPx, zoom, units);
+      const [offTwo, offThree] = itsStyle === opts ? [doubleOff, tripleOff] : [toWorld(itsStyle.doubleOffsetPx, zoom, units), toWorld(itsStyle.tripleOffsetPx, zoom, units)];
       if (thickCorner && !broadAt(b, at)) continue;
       // (a ring in perspective's bold edge and wedge meet square, their
       // outer corner filled to a point after (perspectiveCorners))
@@ -3447,9 +3448,9 @@ export function buildBondPrimitives(
       const turn = b.a1 === at ? 1 : -1;
       const offsets =
         b.order === 3
-          ? [0, tripleOff, -tripleOff]
+          ? [0, offThree, -offThree]
           : b.order === 2
-            ? doubleOffsets(b, doubleOff, doubleSides)
+            ? doubleOffsets(b, offTwo, doubleSides)
             : [0];
       // (a double bond with one line off its axis has its other line on it)
       const lines = (b.order === 2 && offsets.length === 1 ? [0, ...offsets] : offsets).map(
