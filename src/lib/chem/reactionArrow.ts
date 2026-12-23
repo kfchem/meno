@@ -251,6 +251,28 @@ function dashesOf(points: readonly P[], width: number): P[][] {
 }
 
 /**
+ * The dashes of a line `width` wide that runs into a half head at its end
+ * (`atEnd`) or its start, `under` of it beneath the head: a dash at the head,
+ * reaching a dash's length back from behind it, so that no gap comes beside
+ * the head, and one at the line's other end - spread a little for that, as
+ * an arrow between atoms' are (lib/chem/pushArrow `dashesAlong`).
+ */
+function dashesFrom(points: readonly P[], width: number, atEnd: boolean, under: number): P[][] {
+  const way = atEnd ? points.slice().reverse() : points.slice();
+  const total = pathLength(way);
+  const [dash, gap] = [4.5 * width, dashGap(width)];
+  const seen = total - under;
+  const count = Math.round((seen + gap) / (dash + gap));
+  if (!(count > 1)) return [points.slice()];
+  const k = (seen + gap) / (count * (dash + gap));
+  const out = Array.from({ length: count }, (_, i) => {
+    const from = under + i * (dash + gap) * k;
+    return trimmed(way, i ? from : 0, i < count - 1 ? total - from - dash * k : 0);
+  });
+  return atEnd ? out.map((p) => p.reverse()).reverse() : out;
+}
+
+/**
  * What an arrow from `from` to its point at `to` fills, as `form` makes it,
  * with the measures `m`: each piece a closed outline - its lines, or their
  * dashes, each apart; its heads; its cross - in the order they are drawn.
@@ -281,11 +303,11 @@ export function arrowPieces(from: P, to: P, form: ArrowForm, m: ArrowMeasures, h
    * goes - stopping that much short of its middle, so that no corner of it
    * shows beside the head; its middle stays where the line was cut.
    */
-  const line = (points: readonly P[], start?: Edges, end?: Edges) => {
+  const line = (points: readonly P[], start?: Edges, end?: Edges, dashes?: P[][]) => {
     const first = points[0];
     const last = points[points.length - 1];
     const near = (p: P, q: P) => dist(p, q) <= 1e-9 * (1 + Math.abs(q.x) + Math.abs(q.y));
-    for (const piece of form.dash ? dashesOf(points, 2 * t) : [points.slice()]) {
+    for (const piece of form.dash ? (dashes ?? dashesOf(points, 2 * t)) : [points.slice()]) {
       const o = strokeOutline(piece, 2 * t);
       if (o.length <= 2) continue;
       const n = piece.length;
@@ -307,37 +329,61 @@ export function arrowPieces(from: P, to: P, form: ArrowForm, m: ArrowMeasures, h
       out.push(o);
     }
   };
+  /**
+   * A half head and its line have one straight edge between them: the line's
+   * inner edge, the one away from the barb, runs on to the point, which
+   * stands on it - half the line's width off the line's middle. `covers` is
+   * how far from its back the head still covers what lies `c` to the barb's
+   * side of the line's middle; `under`, how far from its back the line runs
+   * on inside it, halfway at least.
+   */
+  const covers = (c: number) => (w + t > 0 ? (h * (w - c)) / (w + t) : 0);
+  const under = Math.min(Math.max(h / 2, d), covers(0));
+  /** How long the last stretch of a line through `points` is - or its first - and whether it lies straight behind a half head the whole length of the head. */
+  const lastLeg = (points: readonly P[], atEnd: boolean) => {
+    const n = points.length;
+    const leg = atEnd ? dist(points[n - 2], points[n - 1]) : dist(points[0], points[1]);
+    return { leg, straight: n === 2 || leg >= h + 3 * t };
+  };
   /** A head with its point at `s` along `points`, pointing along them (or back, `back`), whole or half - `side` 1 its left half, -1 its right. */
   const head = (points: readonly P[], s: number, back: boolean, side: 0 | 1 | -1 = 0) => {
     const { at: tip, u: along } = pointAlong(points, s);
     const u = back ? { x: -along.x, y: -along.y } : along;
     const n = { x: -u.y, y: u.x };
     const at = (a: number, c: number): P => ({ x: tip.x - u.x * (h - a) + n.x * c, y: tip.y - u.y * (h - a) + n.y * c });
-    // (its back drawn in to the line, where the style draws it in; a half head's to the line's middle)
-    const notch = at(d, 0);
-    if (side === 1) out.push([tip, at(0, w), notch]);
-    else if (side === -1) out.push([tip, notch, at(0, -w)]);
-    else out.push(d > 0 ? [at(0, -w), tip, at(0, w), notch] : [at(0, -w), tip, at(0, w)]);
+    if (side === 0) {
+      // (its back drawn in to the line, where the style draws it in)
+      out.push(d > 0 ? [at(0, -w), tip, at(0, w), at(d, 0)] : [at(0, -w), tip, at(0, w)]);
+      return;
+    }
+    // (a half head's back is drawn in the same way, as far as the line's outer edge, and goes on square across the line - or, a
+    //  corner of the line that near, drawn in all the way to the inner edge)
+    const drawn = covers(t) * (h > 0 ? d / h : 0);
+    const behind = lastLeg(points, !back).straight ? [at(drawn, side * t), at(drawn, -side * t)] : [at(d, -side * t)];
+    const o = [at(h, -side * t), at(0, side * w), ...behind];
+    out.push(side === 1 ? o : [o[0], ...o.slice(1).reverse()]);
   };
   /**
    * Where a line through `points` is cut for a head at its end (`atEnd`) or
    * at its start, whole or `half`: how far from that end, and how far short
    * of the cut its edges stop. Its middle runs on into the head as far as
-   * the middle of the head's back - a half head's, halfway along the head
-   * at least, as it was drawn - so that nothing shows between them. Its end
-   * is square across, but where a corner of that would show beside the head
-   * (a line nearly as wide as the head, its back drawn in deep), that corner
-   * stops short, on the head's edge. A head reaching back past the line's
+   * the middle of the head's back - a half head's, as far as `under` - so
+   * that nothing shows between them. Its end is square across, but where a
+   * corner of that would show beside the head (a line nearly as wide as the
+   * head, its back drawn in deep), that corner stops short, on the head's edge. A head reaching back past the line's
    * last corner takes the line's end at that corner, inside it.
    */
   const cutFor = (points: readonly P[], atEnd: boolean, half: boolean): { cut: number; edges?: Edges } => {
-    const middle = half ? Math.max(h / 2, d) : d;
+    const { leg, straight } = lastLeg(points, atEnd);
+    // (a corner within a half head: its line goes on round it, where the head covers all its width there)
+    const middle = !half ? d : straight ? under : Math.max(d, Math.min(Math.max(under, h - leg + 3 * t), covers(t)));
     const cut = h - middle;
-    const n = points.length;
-    const leg = atEnd ? dist(points[n - 2], points[n - 1]) : dist(points[0], points[1]);
-    if (cut > leg) return { cut: leg };
+    if (half && !straight) {
+      // (so little past a corner that the line has no room to turn there: at the corner too, a hair before it, so that no turn is left)
+      if (cut > leg - 2 * t) return { cut: leg * (1 + 1e-9) };
+    } else if (cut > leg) return { cut: leg };
     // (the head's edge across from the line's edge: where its sides are as far apart as the line is wide)
-    const short = Math.max(0, middle - (w > 0 ? h * (1 - t / w) : 0));
+    const short = Math.max(0, middle - (half ? covers(t) : w > 0 ? h * (1 - t / w) : 0));
     if (!(short > 0)) return { cut };
     // (a whole head over both edges; a half head over the one on its outer side, the left of the way it points - the
     //  line's left at its end, its right at its start)
@@ -355,8 +401,10 @@ export function arrowPieces(from: P, to: P, form: ArrowForm, m: ArrowMeasures, h
     const lower = middle(offsetPath(path, -g / 2), halves[1]);
     const top = cutFor(upper, true, !form.full);
     const bottom = cutFor(lower, false, !form.full);
-    line(trimmed(upper, 0, top.cut), undefined, top.edges);
-    line(trimmed(lower, bottom.cut, 0), bottom.edges);
+    const [there, home] = [trimmed(upper, 0, top.cut), trimmed(lower, bottom.cut, 0)];
+    const dashes = (points: readonly P[], atEnd: boolean, cut: number) => (form.dash && !form.full ? dashesFrom(points, 2 * t, atEnd, h - cut) : undefined);
+    line(there, undefined, top.edges, dashes(there, true, top.cut));
+    line(home, bottom.edges, undefined, dashes(home, false, bottom.cut));
     head(upper, pathLength(upper), false, form.full ? 0 : 1);
     head(lower, 0, true, form.full ? 0 : 1);
     return out;
