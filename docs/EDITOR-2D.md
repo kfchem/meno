@@ -4933,7 +4933,9 @@ lipids each have their own way of being drawn, which it should know.
    - **A configuration the drawing does not state is not drawn in** (the
      maintainer, 2026-10-27). Read by IUPAC's recommendations (Brecher,
      Pure Appl. Chem. 78, 1897, 2006), with "linear" within 10 degrees of
-     a straight line (ST-0.1), a drawing states no configuration at a
+     a straight line (ST-0.1; a corner of 170 degrees itself, as a large
+     ring is often laid out with, is read, whichever side of it a file's
+     four decimals put it), a drawing states no configuration at a
      centre with three bonds and its H left out whose two plain bonds are
      in line, the wedge between them - a T (ST-1.2.12) - or whose two bonds
      are on top of each other, nor at a double bond
