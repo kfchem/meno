@@ -14,6 +14,7 @@
  */
 import { WORLD_PER_ANGSTROM, magnifiedOf } from "./molecule3d";
 import { inDocument } from "./shownAs";
+import { CHAIN_COLOURS } from "./ribbon";
 import { apart, carried, fitted, fixesTurn, type Point, type RigidMove } from "../../../../lib/chem/rigidFit";
 import { boundAtoms, type NoSuperposition, type Superposed, type Superposition } from "../../../../lib/chem/superpose";
 import { otherWayRound, type OtherWayRound } from "../../../../lib/chem/pairing";
@@ -24,7 +25,7 @@ import type { Molecule3D, Superposed3D, SuperposedFit, Turn3D } from "../store/t
  * that no common element has. A structure's carbons are drawn in its colour beside the other elements in theirs, and blue ones, which
  * the chains begin with, would be taken for nitrogens.
  */
-export const LAID_COLOURS = ["#4fa8b8", "#d98a4b", "#b05fae", "#5aa469", "#c9a227", "#c75a6b", "#8a7fd1", "#4f7cc4"];
+export const LAID_COLOURS = [5, 1, 3, 2, 4, 6, 7, 0].map((i) => CHAIN_COLOURS[i]);
 
 type Q = RigidMove["q"];
 type At = Molecule3D["at"];
