@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { arrowMeasures, arrowOutline, arrowPath, arrowPieces, cornerAt, pathLength, pointAlong, levelCorner, strokeOutline, type ArrowForm, type ArrowMeasures } from "./reactionArrow";
+import { arrowMeasures, arrowOutline, arrowPath, arrowPieces, cornerAt, halvesOf, pathLength, pointAlong, levelCorner, strokeOutline, type ArrowForm, type ArrowMeasures } from "./reactionArrow";
 import { ACS_1996, MENO, ofBond, pt, resolveStyle } from "./style";
 
 type P = { x: number; y: number };
@@ -225,6 +225,142 @@ describe("an arrow's kinds, heads, dashes, weight and corners", () => {
     const o = strokeOutline([{ x: 0, y: 0 }, { x: 4, y: 0 }, { x: 4, y: 4 }], 0.2);
     expect(o).toHaveLength(6);
     expect(Math.abs(area2(o)) / 2).toBeCloseTo(0.2 * 8, 6);
+  });
+});
+
+describe("an equilibrium's lines of two lengths", () => {
+  // (along x from 0 to 10: the line to the point above, the line back below)
+  const span = (o: P[]) => [Math.min(...o.map((p) => p.x)), Math.max(...o.map((p) => p.x))].map((x) => Math.round(x * 1e6) / 1e6);
+  const meanY = (o: P[]) => o.reduce((s, p) => s + p.y, 0) / o.length;
+  const above = (pieces: P[][]) => pieces.filter((o) => meanY(o) > 0);
+  const below = (pieces: P[][]) => pieces.filter((o) => meanY(o) < 0);
+  const across = (pieces: P[][]) => span(pieces.flat());
+
+  it("draws the shorter three fifths of the longer, about its middle, either way round", () => {
+    const even = arrowPieces(from, to, { kind: "equilibrium" }, plain);
+    expect([across(above(even)), across(below(even))]).toEqual([[0, 10], [0, 10]]);
+    const forward = arrowPieces(from, to, { kind: "equilibrium", longer: "forward" }, plain);
+    expect([across(above(forward)), across(below(forward))]).toEqual([[0, 10], [2, 8]]);
+    const backward = arrowPieces(from, to, { kind: "equilibrium", longer: "backward" }, plain);
+    expect([across(above(backward)), across(below(backward))]).toEqual([[2, 8], [0, 10]]);
+  });
+
+  it("leaves the longer exactly as an even equilibrium's, and the shorter's head as large and as far from it", () => {
+    for (const full of [undefined, true] as const) {
+      const even = arrowPieces(from, to, { kind: "equilibrium", full }, plain);
+      const forward = arrowPieces(from, to, { kind: "equilibrium", full, longer: "forward" }, plain);
+      expect(above(forward)).toEqual(above(even));
+      // (its head, back to the tail - the last drawn: the same outline, 2 along)
+      expect(forward[forward.length - 1]).toEqual(even[even.length - 1].map((p) => ({ x: expect.closeTo(p.x + 2, 9), y: expect.closeTo(p.y, 9) })));
+    }
+  });
+
+  it("points either way still: forward at the arrow's point, back toward its tail", () => {
+    for (const longer of ["forward", "backward"] as const) {
+      const pieces = arrowPieces(from, to, { kind: "equilibrium", longer }, plain);
+      // (a half head is a triangle of its tip and two behind it)
+      const [up] = above(pieces).filter((o) => o.length === 3);
+      const [down] = below(pieces).filter((o) => o.length === 3);
+      expect(up[0].x).toBeGreaterThan(up[1].x);
+      expect(down[0].x).toBeLessThan(down[1].x);
+    }
+  });
+
+  it("keeps the shorter about the middle of a line that turns, dashed or heavy", () => {
+    // (up 4 and down again over x = 5: the line back - its line the second drawn, its head the last - from end to end and three fifths of it)
+    const corners = [{ along: 0.5, across: 4 }];
+    const back = (longer?: "forward") => {
+      const pieces = arrowPieces(from, to, { kind: "equilibrium", corners, longer }, plain);
+      // (its far end's two corners, the line's middle between them)
+      const [, , p, q] = pieces[1];
+      return { tip: pieces[pieces.length - 1][0].x, far: (p.x + q.x) / 2, turns: Math.max(...pieces[1].map((p) => p.y)) };
+    };
+    const [even, short] = [back(), back("forward")];
+    // (its stretches are straight and alike either side of the corner, so that it is three fifths as far from the corner each way)
+    expect(5 - short.tip).toBeCloseTo(0.6 * (5 - even.tip), 9);
+    expect(short.far - 5).toBeCloseTo(0.6 * (even.far - 5), 9);
+    expect(short.turns).toBeCloseTo(even.turns, 9);
+    const thick = arrowPieces(from, to, { kind: "equilibrium", longer: "backward", weight: "thick" }, plain);
+    expect([across(above(thick)), across(below(thick))]).toEqual([[2, 8], [0, 10]]);
+    // (the longer's last dash ends where its dashes come to)
+    const dashed = arrowPieces(from, to, { kind: "equilibrium", longer: "backward", dash: true }, plain);
+    expect([across(above(dashed)), across(below(dashed))[0]]).toEqual([[2, 8], 0]);
+    expect(dashed.length).toBeGreaterThan(8);
+  });
+
+  it("keeps the heads alike, none longer than the shorter line, on a short arrow", () => {
+    const pieces = arrowPieces(from, { x: 2, y: 0 }, { kind: "equilibrium", longer: "forward" }, plain);
+    const long = pieces.filter((o) => o.length === 3).map((o) => span(o));
+    expect(long).toEqual([[0.8, 2], [0.4, 1.6]]);
+  });
+
+  it("are an equilibrium's alone: any other arrow is drawn the same with one said", () => {
+    for (const kind of [undefined, "retrosynthetic", "noReaction", "dipole"] as const) expect(arrowPieces(from, to, { kind, longer: "forward" }, plain)).toEqual(arrowPieces(from, to, { kind }, plain));
+  });
+
+  it("go over from one to the other through the lengths between", () => {
+    expect(halvesOf({})).toEqual([1, 1]);
+    expect(halvesOf({ longer: "forward" })).toEqual([1, 0.6]);
+    expect(halvesOf({ longer: "backward" })).toEqual([0.6, 1]);
+    const half = arrowPieces(from, to, { kind: "equilibrium", longer: "forward" }, plain, [1, 0.8]);
+    expect([across(above(half)), across(below(half))]).toEqual([[0, 10], [1, 9]]);
+  });
+});
+
+describe("a dipole arrow", () => {
+  const r = 0.6; // (its bar reaches as far to either side as its head, 1.2 wide, does)
+  const spans = (o: P[]) => ({ x: [Math.min(...o.map((p) => p.x)), Math.max(...o.map((p) => p.x))], y: [Math.min(...o.map((p) => p.y)), Math.max(...o.map((p) => p.y))] });
+  const barOf = (pieces: P[][]) => pieces.map(spans).find((s) => s.x[1] - s.x[0] < 0.21 && s.y[1] - s.y[0] > 1)!;
+
+  it("is a line with one head at its point, its tail crossed by a bar as wide as the head", () => {
+    const pieces = arrowPieces(from, to, { kind: "dipole" }, plain);
+    expect(pieces).toHaveLength(3);
+    const bar = barOf(pieces);
+    // (a plus sign at the tail: as much of the line behind the bar as the bar reaches to either side)
+    expect(bar.x).toEqual([expect.closeTo(r - 0.1, 9), expect.closeTo(r + 0.1, 9)]);
+    expect(bar.y).toEqual([expect.closeTo(-r, 9), expect.closeTo(r, 9)]);
+    expect(Math.min(...pieces.flat().map((p) => p.x))).toBe(0);
+    // (one head, at the point: the arrow's widest at its other end is the bar)
+    expect(pieces.filter((o) => o.some((p) => p.x === 10))).toHaveLength(1);
+    expect(pieces.filter((o) => o.length === 3)).toHaveLength(1);
+  });
+
+  it("points the way it is drawn, its bar at the other end", () => {
+    const bar = barOf(arrowPieces(to, from, { kind: "dipole" }, plain));
+    expect(bar.x).toEqual([expect.closeTo(10 - r - 0.1, 9), expect.closeTo(10 - r + 0.1, 9)]);
+  });
+
+  it("has one head whatever heads are said of it", () => {
+    for (const heads of [0, 2] as const) expect(arrowPieces(from, to, { kind: "dipole", heads }, plain)).toEqual(arrowPieces(from, to, { kind: "dipole" }, plain));
+  });
+
+  it("keeps its plus whole where its line is dashed", () => {
+    const pieces = arrowPieces(from, to, { kind: "dipole", dash: true }, plain);
+    // (the first stretch, through the bar and as far again; then a gap; then dashes)
+    expect(spans(pieces[0]).x).toEqual([expect.closeTo(0, 9), expect.closeTo(2 * r, 9)]);
+    expect(spans(pieces[1]).x[0]).toBeCloseTo(2 * r + 3 * 0.2, 9);
+    expect(pieces.length).toBeGreaterThan(5);
+    expect(barOf(pieces)).toBeDefined();
+  });
+
+  it("turns at its corners, its bar across the first stretch", () => {
+    // (up from the tail, then level: the bar lies level)
+    const bar = arrowPieces(from, to, { kind: "dipole", corners: [{ along: 0, across: 4 }] }, plain).map(spans).find((s) => s.y[1] - s.y[0] < 0.21 && s.x[1] - s.x[0] > 1)!;
+    expect(bar.x).toEqual([expect.closeTo(-r, 9), expect.closeTo(r, 9)]);
+    expect(bar.y).toEqual([expect.closeTo(r - 0.1, 9), expect.closeTo(r + 0.1, 9)]);
+  });
+
+  it("holds its bar behind its head on a short arrow", () => {
+    // (2.6 long, its head 2: the bar halfway along what is left)
+    const bar = barOf(arrowPieces(from, { x: 2.6, y: 0 }, { kind: "dipole" }, plain));
+    expect((bar.x[0] + bar.x[1]) / 2).toBeCloseTo(0.3, 9);
+  });
+
+  it("rounds its bar's ends and its tail in a style with round ends", () => {
+    const pieces = arrowPieces(from, to, { kind: "dipole" }, { ...plain, round: true });
+    const all = pieces.flat();
+    expect(Math.min(...all.map((p) => p.x))).toBeCloseTo(-0.1, 9);
+    expect(Math.max(...all.map((p) => p.y))).toBeCloseTo(r + 0.1, 9);
   });
 });
 

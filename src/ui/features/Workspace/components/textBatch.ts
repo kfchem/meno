@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { BatchedText, Text } from "troika-three-text";
 import { createDerivedMaterial } from "troika-three-utils";
+import { keepLetterSheet } from "../../../fonts/letterSheet";
 import { fadeLetters } from "./labelFade";
 
 /**
@@ -107,6 +108,8 @@ export class TextBatch {
   /** A member's letters set: its chunk packed once none of its members is still being set. */
   private readonly heard = (e: { target: unknown }) => {
     const t = e.target as Text;
+    // (one sheet for every text there is: a workspace's first letters, WarmShaders2D's, are set in a batch)
+    keepLetterSheet(t.textRenderInfo?.sdfTexture);
     const c = this.chunkOf.get(t);
     if (c) {
       if (this.counted.has(t)) {

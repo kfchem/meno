@@ -22,6 +22,9 @@ import PushDraw2D from "./PushDraw2D";
 import { BLUE_MARK, markDepth, markStrength } from "./blueMark";
 import { SELECTION_DEPTH } from "./selectionShade";
 import { RING_IN, RING_OUT, easeOutBack, easeOutCubic } from "./ringTiming";
+import { chairDrawing, seenPlaces } from "../projections/chair";
+import { dropOutcome } from "../utils/dropOutcome";
+import type { Atom, Model } from "../store/types";
 
 // What a drag draws besides the drawing (components/dragLines): its thin lines and a dot at each of their ends - the atoms they run from,
 // and the pointer's - coming in as the drag begins, as the ring behind an atom under the pointer does (components/ringTiming), and going
@@ -167,8 +170,48 @@ async function page() {
   };
   // (a first frame starts the clock)
   await frames(1);
-  return { st, a, b, c, frames, rings, drawnIn, fire, three };
+  return { doc, st, a, b, c, frames, rings, drawnIn, fire, three };
 }
+
+describe("a chair's group dragged", () => {
+  it("is shown coming to rest at the place the drop puts it, though the pointer is on another atom beside that place", async () => {
+    const w = await page();
+    const d = chairDrawing({ at: { x: 0, y: 0 }, firstId: 1, firstBondId: 100 });
+    const [k, root] = [0, d.atoms[0]];
+    const [from, to] = (["equatorial", "axial"] as const).map((kind) => seenPlaces(d, k).find((p) => p.free.kind === kind)!.place);
+    const near = { x: to.x + 0.3 * L, y: to.y };
+    const atom = (id: number, el: string, at: { x: number; y: number }) => ({ id, el, r: 0.9, x: at.x, y: at.y }) as Atom;
+    // (an OH at the equatorial place, and a carbon of another structure 0.3 bonds from the axial one)
+    const model: Model = { atoms: [...d.atoms, atom(50, "O", from), atom(60, "C", near)], bonds: [...d.bonds, { id: 150, a: root.id, b: 50, order: 1 }] };
+    await act(async () => w.doc.reset({ ...w.doc.getState(), model, nextId: 1000 }));
+    await act(async () => {
+      w.st().beginMoveDrag(50, { x: from.x, y: from.y });
+      w.st().updateMovePointer(near.x, near.y);
+    });
+    await w.frames(120);
+    const shown = w.st().moveDrag.preview!;
+    expect(Math.hypot(shown.x - to.x, shown.y - to.y)).toBeLessThan(0.02 * L);
+    const drop = dropOutcome(model, 50, near, { x: 0, y: 0 }, false);
+    expect("move" in drop && Math.hypot(drop.move.x - to.x, drop.move.y - to.y)).toBeLessThan(1e-9);
+  });
+
+  it("is shown at its own place where an atom stands on the other: the drop leaves it there", async () => {
+    const w = await page();
+    const d = chairDrawing({ at: { x: 0, y: 0 }, firstId: 1, firstBondId: 100 });
+    const [from, to] = (["equatorial", "axial"] as const).map((kind) => seenPlaces(d, 0).find((p) => p.free.kind === kind)!.place);
+    const atom = (id: number, el: string, at: { x: number; y: number }) => ({ id, el, r: 0.9, x: at.x, y: at.y }) as Atom;
+    const model: Model = { atoms: [...d.atoms, atom(50, "O", from), atom(60, "N", to)], bonds: [...d.bonds, { id: 150, a: d.atoms[0].id, b: 50, order: 1 }] };
+    await act(async () => w.doc.reset({ ...w.doc.getState(), model, nextId: 1000 }));
+    await act(async () => {
+      w.st().beginMoveDrag(50, { x: from.x, y: from.y });
+      w.st().updateMovePointer(to.x, to.y);
+    });
+    await w.frames(120);
+    const shown = w.st().moveDrag.preview!;
+    expect(Math.hypot(shown.x - from.x, shown.y - from.y)).toBeLessThan(0.02 * L);
+    expect(dropOutcome(model, 50, to, { x: 0, y: 0 }, false)).toEqual({ stay: true });
+  });
+});
 
 describe("the rings of a drag", () => {
   it("come in at the neighbours' atoms and the pointer as an atom is dragged, as the hover ring does", async () => {

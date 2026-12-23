@@ -4,6 +4,7 @@ import { createHash } from "node:crypto";
 import { DamagedMenoFile, isMenoFile, MENO_MEDIA_TYPE, menoFileBytes, menoKindOf, MOST_FILE, MOST_FILES, MOST_WORKSPACE, NotMenoFile, readMenoFile, readStyleFile, styleFileBytes } from "./menoFile";
 import { writeMenoFile } from "./menoFileWriter";
 import { holdPicturesOf, pictureBytes } from "../picture/held";
+import { stepsOf } from "../../testing/steps";
 import { measured } from "../../testing/timeouts";
 
 const sha = (b: Uint8Array) => createHash("sha256").update(b).digest("hex");
@@ -78,12 +79,12 @@ describe("a workspace file", () => {
     });
     const file = readMenoFile(menoFileBytes("{}", kept));
     expect(file.files).toHaveLength(5000);
-    // (the reads alone timed: each compared after)
-    const t = performance.now();
-    const read = kept.map((k) => file.data(k.sha256));
-    const took = performance.now() - t;
+    // (the reads' work alone counted, not timed - a few look-ups a file; the directory read again adds each of its 5000 entries to a
+    //  list, for every file - and each compared after)
+    let read: (Uint8Array | null)[] = [];
+    const steps = stepsOf(() => (read = kept.map((k) => file.data(k.sha256))));
     expect(read.every((d, i) => d != null && Buffer.from(d).equals(kept[i].data))).toBe(true);
-    expect(took).toBeLessThan(1500);
+    expect(steps).toBeLessThan(20 * 5000);
     expect(file.data("0".repeat(64))).toBeNull();
   }, measured(450));
 
