@@ -2010,7 +2010,7 @@ function oneSided(end: number, first: Point, pos: ReadonlyMap<number, Point>, ru
 }
 
 /** What a row of rings standing askew on a macrocycle's run costs, against what the run is bent further for it to stand point up. */
-const ASKEW = 10;
+const ASKEW = 15;
 
 /**
  * A run of a macrocycle between two atoms already placed where smaller rings on it have corners held: walked on the lattice as an
@@ -2061,7 +2061,13 @@ function heldRun(from: number, to: number, run: number[], pos: ReadonlyMap<numbe
   });
   const most = sides.reduce<{ i: number; more: number } | undefined>((p, q) => (!p || q.more > p.more ? q : p), undefined);
   // (a six standing point up, as every ring system's first is laid - `squareStart` - has its sides at 30 degrees and sixties more)
-  const level = most && { i: most.i, way: 30 };
+  const levels = most
+    ? [{ i: most.i, way: 30 }]
+    : // (and with no such row, a six the run goes through at three atoms: its sides on the lattice, standing point up or on a side)
+      rings.flatMap((r) => {
+        const i = run.findIndex((v, j) => j + 2 < run.length && [v, run[j + 1], run[j + 2]].every((u) => r.includes(u)));
+        return r.length === 6 && i >= 0 && !r.some((v) => pos.has(v)) ? [30].map((way) => ({ i, way })) : [];
+      });
   let best: Point[] | null = null;
   let least = Infinity;
   const besides = (pts: readonly Point[]): number => {
@@ -2077,7 +2083,7 @@ function heldRun(from: number, to: number, run: number[], pos: ReadonlyMap<numbe
   // (the way that costs least as it comes; and one with that row standing point up instead, for no more than `ASKEW` beyond it)
   for (const side of [1, -1] as const) closing(side);
   least += ASKEW;
-  if (level) for (const side of [1, -1] as const) closing(side, level);
+  for (const level of levels) for (const side of [1, -1] as const) closing(side, level);
   return best;
 }
 
