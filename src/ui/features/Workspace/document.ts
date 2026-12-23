@@ -45,7 +45,7 @@ import { sha256Hex } from "../../../lib/binary/sha256";
 import { ringKeyOf, ringThere } from "./utils/rings";
 import { addedStacks, freshRecordsId, freshStackId, settledRecords, unmarked } from "./utils/stacks";
 import { inArrowReach, wordsSet, type WordsMark } from "../../../lib/chem/captions";
-import { labelSetOf } from "../../../lib/chem/layout2d";
+import { labelSetOf, type LabelWeight } from "../../../lib/chem/layout2d";
 import { isBox, moved as shapeMoved } from "../../../lib/chem/shapes";
 import { GAP_MOST, sameBranch, type Cycle, type CycleBranch } from "../../../lib/chem/cycle";
 import type { InkStroke } from "../../../lib/chem/ink";
@@ -324,6 +324,19 @@ export function setLabelSides(doc: WorkspaceDocument, ids: Iterable<number>, sid
     changed = true;
     const { labelSide: _was, ...rest } = a;
     return side ? { ...rest, labelSide: side } : rest;
+  });
+  return changed ? { ...doc, model: { ...doc.model, atoms } } : doc;
+}
+
+/** `doc` with the labels of the atoms `ids` set bold - or, `weight` null, regular again: a look alone (store/types `Atom.weight`; docs/EDITOR-2D.md, *Label weight*). */
+export function setLabelWeight(doc: WorkspaceDocument, ids: Iterable<number>, weight: LabelWeight | null): WorkspaceDocument {
+  const these = new Set(ids);
+  let changed = false;
+  const atoms = doc.model.atoms.map((a) => {
+    if (!these.has(a.id) || (a.weight ?? null) === weight) return a;
+    changed = true;
+    const { weight: _was, ...rest } = a;
+    return weight ? { ...rest, weight } : rest;
   });
   return changed ? { ...doc, model: { ...doc.model, atoms } } : doc;
 }

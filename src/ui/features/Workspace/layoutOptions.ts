@@ -49,9 +49,10 @@ export function layoutAtomOf(a: Atom, at?: { x: number; y: number }): LAtom {
     ...(a.labelSide ? { labelSide: a.labelSide } : {}),
     // (its atom number shown beside it, of the kind its group shows: utils/drawnNumbers)
     ...(a.numberText ? { numberText: a.numberText } : {}),
-    // (its colour, and its highlight)
+    // (its colour, its highlight, and its label bold)
     ...(a.color ? { color: a.color } : {}),
     ...(a.highlight ? { highlight: a.highlight } : {}),
+    ...(a.weight ? { weight: a.weight } : {}),
     // (shown magnified: laid out in the style so many times over)
     ...(a.magnified != null && a.magnified !== 1 ? { magnified: a.magnified } : {}),
   };

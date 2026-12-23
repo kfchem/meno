@@ -41,6 +41,8 @@ describe("what a tool call did, as the exchange says it", () => {
     expect(set({ id: "structure:1", colour: "none" })).toBe("Took the structure's colour away");
     expect(set({ id: "caption:4", colour: "#c0392b" })).toBe("Coloured words");
     expect(set({ id: "bond:7", highlight: "#ffe082" })).toBe("Highlighted a bond");
+    expect(set({ id: "atom:2", bold: true })).toBe("Set the atom's label bold");
+    expect(set({ id: "structure:2", bold: false })).toBe("Set the structure's labels regular");
     expect(set({ id: "arrow:2", kind: "equilibrium" })).toBe("Made an arrow an equilibrium arrow");
     expect(set({ id: "arrow:2", kind: "no reaction" })).toBe("Made an arrow a no-reaction arrow");
     expect(set({ id: "arrow:2", kind: "toString" })).toBe("Changed a thing where it is");
@@ -78,7 +80,7 @@ describe("what a tool call did, as the exchange says it", () => {
       ["change", { command: "move", ids: ["step:3"], by: { x: 1, y: 0 } }],
       ["change", { command: "turn", id: "step:3", angle: 30 }],
       ["change", { command: "number", id: "arrow:3" }],
-      ...["colour", "highlight", "kind", "heads", "head", "line", "dash", "text"].map((k): [string, Record<string, unknown>] => ["change", { command: "set", id: "arrow:3", [k]: "none" }]),
+      ...["colour", "highlight", "bold", "kind", "heads", "head", "line", "dash", "text"].map((k): [string, Record<string, unknown>] => ["change", { command: "set", id: "arrow:3", [k]: "none" }]),
     ];
     for (const [tool, args] of calls) expect(callSaid({ tool, args })).not.toMatch(/_|:\d|"what"|"command"/);
   });

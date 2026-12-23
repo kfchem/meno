@@ -49,6 +49,7 @@ import type { JobState, KeptRole } from "../../../../lib/jobs";
 import type { PagePlace } from "../../../../lib/pdf/layout";
 import type { KeptBond, KeptCentre } from "../configuration/kept";
 import type { LabelSide } from "../../../../lib/layout/names";
+import type { LabelWeight } from "../../../../lib/chem/layout2d";
 
 /** An atom as the editor holds it: its chemistry (lib/chem/molecule), where it is, and more. */
 export type Atom = EditorAtom & {
@@ -101,6 +102,8 @@ export type Atom = EditorAtom & {
   color?: string;
   /** The colour it is highlighted in, behind the drawing, where it is (#rrggbb; drawn as a light tint). */
   highlight?: string;
+  /** Its label - its charge with it - set bold, for emphasis (docs/EDITOR-2D.md, *Label weight*): a look, no chemistry. Unset, regular. */
+  weight?: LabelWeight;
   /** Where it was drawn in the figure it was read from - a PDF's, or a picture (docs/PDF.md, *Stage 5*): lit there while it is under the pointer, and it while that place is. */
   seen?: FigureSpot;
   /** What was unsure of it as it was read from a figure: marked until it is changed. */
@@ -2453,6 +2456,8 @@ export type EditorState = {
   setRadicals: (ids: Iterable<number>, on: boolean) => void;
   /** The side the label of every atom of `ids` runs to, set by the chemist (`Atom.labelSide`), one step; null, Meno decides again. */
   setLabelSides: (ids: Iterable<number>, side: LabelSide | null) => void;
+  /** The labels of the atoms `ids` set bold (`Atom.weight`), one step; null, regular again. */
+  setLabelWeight: (ids: Iterable<number>, weight: LabelWeight | null) => void;
   deleteAtom: (id: number) => void;
   deleteBond: (id: number) => void;
   /**

@@ -158,6 +158,15 @@ export function labelSideChoice(labelSide: { now: LabelSide | null; sides: reado
   return { name: "Label side", now: nowOf(options, "Automatic"), options };
 }
 
+/** How heavy the labels right-clicked are set (docs/EDITOR-2D.md, *Label weight*): regular or bold, as their typeface is made. */
+export function labelWeightChoice(labels: { bold: boolean | null; set: (bold: boolean) => void }): ChoiceSet {
+  const options = [
+    { name: "Regular", on: labels.bold === false, pick: () => labels.set(false) },
+    { name: "Bold", on: labels.bold === true, pick: () => labels.set(true) },
+  ];
+  return { name: "Label weight", now: nowOf(options, "Mixed"), options };
+}
+
 /**
  * Where the bond right-clicked crosses another: in front of it, behind it - the bond behind drawn with a gap - or neither said,
  * no gap. The one that holds chosen again takes the mark away: so "No gap" is that.

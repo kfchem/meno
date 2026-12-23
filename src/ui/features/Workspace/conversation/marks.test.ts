@@ -363,7 +363,7 @@ describe("colours, set by a conversation", () => {
     expect(refusalSaid(why(p.change("change", { command: "set", id: `arrow:${p.arrow}`, highlight: "#ffe082" })))).toBe('"highlight" is set on an atom, a bond or a structure, not on a reaction arrow');
     expect(refusalSaid(why(p.change("change", { command: "set", id: "atom:8", colour: "blue" })))).toBe('A colour is given as #rrggbb, or "none"');
     expect(refusalSaid(why(p.change("change", { command: "set", id: "bond:11", highlight: "#FFE082" })))).toBe("bond:11 is so already: nothing was changed");
-    expect(refusalSaid(why(p.change("change", { command: "set", id: "atom:8", colour: "#123456", kind: "equilibrium" })))).toBe("Set one thing at a time, one of " + '"drawn", "order", "label", "charge", "radical", "options", "colour", "highlight", "kind", "heads", "head", "line", "dash", "text", "turn", "show", "measure"');
+    expect(refusalSaid(why(p.change("change", { command: "set", id: "atom:8", colour: "#123456", kind: "equilibrium" })))).toBe("Set one thing at a time, one of " + '"drawn", "order", "label", "charge", "radical", "options", "colour", "highlight", "bold", "kind", "heads", "head", "line", "dash", "text", "turn", "show", "measure"');
   });
 });
 
@@ -469,6 +469,41 @@ describe("what the person has selected, as list gives it", () => {
   });
 });
 
+describe("a label bold, set by a conversation", () => {
+  type Read = { smiles: string; atoms: { ref: string; bold?: boolean }[] };
+  const set = (p: ReturnType<typeof page>, id: string, bold: boolean) => p.change("change", { command: "set", id, bold });
+  const read = (p: ReturnType<typeof page>) => value(p.read("structure:1")) as unknown as Read;
+
+  it("sets an atom's label or a structure's labels bold, as the menu's Label weight does; reads them back; and makes them regular again", () => {
+    const p = page();
+    const d = () => p.doc.getState();
+    const plain = read(p);
+    expect(plain.atoms.some((a) => "bold" in a)).toBe(false);
+    expect(value(set(p, "atom:3", true))).toEqual({ id: "atom:3", bold: true });
+    expect(d().model.atoms.filter((a) => a.weight).map((a) => a.id)).toEqual([3]);
+    expect(read(p).atoms.filter((a) => a.bold).map((a) => a.ref)).toEqual(["atom:3"]);
+    // (a look alone: the SMILES as it was)
+    expect(read(p).smiles).toBe(plain.smiles);
+    expect(value(set(p, "atom:3", false))).toEqual({ id: "atom:3", bold: false });
+    expect(d().model).toEqual(page().doc.getState().model);
+    expect(value(set(p, "structure:1", true))).toEqual({ id: "structure:1", bold: true });
+    // (said of the atoms whose label is drawn, and no other structure's)
+    expect(read(p).atoms.filter((a) => a.bold).map((a) => a.ref)).toEqual(["atom:3"]);
+    expect(d().model.atoms.find((a) => a.id === 31)!.weight).toBeUndefined();
+    value(set(p, "structure:1", false));
+    expect(d().model).toEqual(page().doc.getState().model);
+  });
+
+  it("refuses what the menu does not offer: a corner with no label, a bond, an arrow, and what is so already", () => {
+    const p = page();
+    const refused = (id: string, bold: boolean) => refusalSaid(why(set(p, id, bold)));
+    expect(refused("atom:1", true)).toBe("atom:1 has no label to make bold");
+    expect(refused("atom:3", false)).toBe("atom:3 is so already: nothing was changed");
+    expect(refused("bond:4", true)).toBe('"bold" is set on an atom or a structure, not on a bond');
+    expect(refused(`arrow:${p.arrow}`, true)).toBe('"bold" is set on an atom or a structure, not on a reaction arrow');
+  });
+});
+
 describe("the card's count of what a turn changed", () => {
   it("says colours, highlights and arrows' forms as what they are", () => {
     const p = page();
@@ -476,5 +511,12 @@ describe("the card's count of what a turn changed", () => {
     value(p.change("change", { command: "set", id: `arrow:${p.arrow}`, kind: "equilibrium" }));
     value(p.change("change", { command: "set", id: "bond:11", highlight: "#ffe082" }));
     expect(changesCounted(was, p.doc.getState())).toBe("Changed an arrow and highlighted a bond, as one undo step.");
+  });
+
+  it("counts an atom whose label was set bold as changed", () => {
+    const p = page();
+    const was = p.doc.getState();
+    value(p.change("change", { command: "set", id: "atom:3", bold: true }));
+    expect(changesCounted(was, p.doc.getState())).toBe("Changed an atom, as one undo step.");
   });
 });

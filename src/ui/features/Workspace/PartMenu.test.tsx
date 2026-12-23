@@ -915,6 +915,30 @@ describe("the menu of whole structures selected (docs/EDITOR-2D.md, *What a righ
   });
 });
 
+describe("the Label weight row (docs/EDITOR-2D.md, *Label weight*)", () => {
+  const labelWeight = { bold: true, set: none };
+  const bondKind = { current: "single" as const, choose: none };
+  const magnify = { now: 1, set: none };
+  const parts = { menu: "parts" as const, thing: "This atom", count: "3 atoms, 2 bonds", more: true, ofKind: "3 atoms", whole: false };
+
+  it("is where the thing's look is set: beside a label's side, a part's or a structure's magnification, a ring's colour", () => {
+    const atom = menu(target({ kind: "atom", id: 1 }), { onEditLabel: none, onChain: none, labelSide: { now: null, sides: ["left"], set: none }, labelWeight });
+    expect(atom.listed).toEqual(["Edit label", "Label side", "Label weight", "Chain from here", "Unpaired electron"]);
+    expect(atom.chosen["Label weight"]).toBe("Bold");
+    const part = menu(target({ kind: "atom", id: 1, selection: "here", drawing: true }), { scope: parts, bondKind, magnify, labelWeight: { ...labelWeight, bold: null } });
+    expect(part.listed).toEqual(["Unpaired electron", "Magnification", "Label weight"]);
+    expect(part.chosen["Label weight"]).toBe("Mixed");
+    expect(onStructure({ magnify, labelWeight: { ...labelWeight, bold: false } }).chosen).toEqual({ Magnification: "100 %", "Label weight": "Regular" });
+    expect(menu({ ...target({ kind: "ring", id: 1 }), ring: "1-2-3-4-5-6" }, { onColour: none, asChair: { run: none }, labelWeight }).listed).toEqual(["Label weight", "Draw as chair"]);
+    expect(menu({ ...target({ selection: "here", drawing: true }), kind: "atom", id: 1 }, { scope: mixedScope, magnify, labelWeight }).chosen).toEqual({ Magnification: "100 %", "Label weight": "Bold" });
+  });
+
+  it("is not there where no label is, nor on a bond", () => {
+    expect(menu(target({ kind: "atom", id: 1 }), { onEditLabel: none }).listed).not.toContain("Label weight");
+    expect(menu(target({ kind: "bond", id: 2 }), { bondKind }).listed).not.toContain("Label weight");
+  });
+});
+
 describe("a thing's menu holds only its own rows (docs/EDITOR-2D.md, *What a right-click gives*)", () => {
   // (what the selection's menu offers, given each time: none of it may show on a thing's own menu)
   const selection = { onExport: none, onSlideAround: none, onBoxAround: none, onUseAsInput: none, onAddText: none };

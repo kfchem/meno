@@ -141,8 +141,8 @@ export function changesCounted(was: Page, now: Page, shown?: Shown3D): string {
   const newStructures = structuresOf(now.model).filter((s) => s.every((id) => !atWas.has(id)));
   const newAtoms = now.model.atoms.filter((a) => !atWas.has(a.id)).length - newStructures.reduce((n, s) => n + s.length, 0);
   const newBonds = now.model.bonds.filter((b) => !bondsWas.has(b.id) && atWas.has(b.a) && atWas.has(b.b)).length;
-  // (what reads otherwise in place: an atom's label, charge or radical; a bond's order or how it is drawn - a structure turned over aside)
-  const chem = (a: Page["model"]["atoms"][number]) => JSON.stringify([a.el, a.charge ?? 0, a.radical ?? null, a.isotope ?? null, a.hCount ?? null, a.abbrev ?? null]);
+  // (what reads otherwise in place: an atom's label - bold or not - charge or radical; a bond's order or how it is drawn - a structure turned over aside)
+  const chem = (a: Page["model"]["atoms"][number]) => JSON.stringify([a.el, a.charge ?? 0, a.radical ?? null, a.isotope ?? null, a.hCount ?? null, a.abbrev ?? null, a.weight ?? null]);
   const changedAtoms = now.model.atoms.filter((a) => atWas.has(a.id) && !overAtoms.has(a.id) && chem(atWas.get(a.id)!) !== chem(a)).length;
   const bondChem = (b: Page["model"]["bonds"][number]) => JSON.stringify([b.order, b.stereo ?? "none", b.display ?? "plain", !!b.dative]);
   const changedBonds = now.model.bonds.filter((b) => bondsWas.has(b.id) && !overAtoms.has(b.a) && bondChem(bondsWas.get(b.id)!) !== bondChem(b)).length;

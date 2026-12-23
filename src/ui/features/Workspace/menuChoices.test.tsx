@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { renderToString } from "react-dom/server";
 import MenuChoice, { ChoicesOpen, type ChoiceSet } from "./MenuChoice";
-import { alignChoice, arrowChoices, crossingChoice, cycleGapChoice, labelSideChoice, linkChoices, lineUpChoice, magnifyChoice, numberKindChoice, paperChoice, pushSourceChoice, shapeLineChoice, slideShapeChoice, wordsFontChoices } from "./menuChoices";
+import { alignChoice, arrowChoices, crossingChoice, cycleGapChoice, labelSideChoice, labelWeightChoice, linkChoices, lineUpChoice, magnifyChoice, numberKindChoice, paperChoice, pushSourceChoice, shapeLineChoice, slideShapeChoice, wordsFontChoices } from "./menuChoices";
 import { MagnificationChoices } from "./components/MagnifiedMark";
 import { SystemTypefaces, TypefaceRow } from "../TextEditor/TextMenuHost";
 import { typefaceChoice } from "../TextEditor/textMenu";
@@ -118,6 +118,18 @@ describe("one-row sets of the other menus", () => {
     expect(side.options).toHaveLength(3);
     side.options[1].pick();
     expect(set.mock.calls).toEqual([["left"]]);
+  });
+
+  it("labels regular or bold - Mixed where they are not alike", () => {
+    const set = vi.fn();
+    const labels = labelWeightChoice({ bold: false, set });
+    expect(read(labels)).toEqual({ now: "Regular", on: ["Regular"], names: ["Regular", "Bold"] });
+    pick(labels, "Bold");
+    expect(read(labelWeightChoice({ bold: true, set }))).toMatchObject({ now: "Bold", on: ["Bold"] });
+    const mixed = labelWeightChoice({ bold: null, set });
+    expect(read(mixed)).toMatchObject({ now: "Mixed", on: [] });
+    pick(mixed, "Regular");
+    expect(set.mock.calls).toEqual([[true], [false]]);
   });
 
   it("which of two crossing bonds is in front: no gap takes the one said away", () => {

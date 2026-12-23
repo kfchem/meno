@@ -1,0 +1,125 @@
+// Labels regular or bold (docs/EDITOR-2D.md, *Label weight*): what the menu says of them, set as one step, kept through a copy, a save and
+// its opening, a turn, a move and Clean-up - and read as no chemistry.
+import { describe, expect, it } from "vitest";
+import { BOLD_GROWS } from "../../../../lib/chem/layout2d";
+import { DEFAULT_STYLE_CHOICE, styleOf } from "../../../../lib/chem/style";
+import { drawnSmiles } from "../chem/drawnSmiles";
+import { cleanUp } from "../chem/cleanUp";
+import { BOLD } from "../components/textBatch";
+import { createWorkspaceDocument } from "../document";
+import { editorLayoutOptions } from "../layoutOptions";
+import { connectStoreToDocument, createEditorStore } from "../store";
+import type { Bond, Model } from "../store/types";
+import { clipItems, readDrawn, readRecord } from "./copyPaste";
+import { labelWeightOf } from "./labelWeight";
+
+const opts = editorLayoutOptions(styleOf(DEFAULT_STYLE_CHOICE));
+const L = 1.5;
+const atom = (id: number, el: string, x: number, y: number, more: Partial<Model["atoms"][number]> = {}) => ({ id, el, x, y, r: 0.9, ...more }) as Model["atoms"][number];
+const bond = (id: number, a: number, b: number, more: Partial<Bond> = {}) => ({ id, a, b, order: 1, ...more }) as Bond;
+
+/** 1-Chloroethanol: the stereocentre 2 with its methyl (1), OH (3) and Cl (4) - the bond to the OH (102) as `oh` has it. */
+const chloroethanol = (oh: Partial<Bond> = {}): Model => ({
+  atoms: [atom(1, "C", -L * 0.866, -L / 2), atom(2, "C", 0, 0), atom(3, "O", 0, L), atom(4, "Cl", L * 0.866, -L / 2)],
+  bonds: [bond(101, 1, 2), bond(102, 2, 3, oh), bond(103, 2, 4)],
+});
+
+function canvas(m: Model) {
+  const doc = createWorkspaceDocument();
+  doc.reset({ ...doc.getState(), model: m, nextId: 2000 });
+  const store = createEditorStore(doc);
+  connectStoreToDocument(store, doc);
+  return { doc, store };
+}
+const bolds = (m: Pick<Model, "atoms">) => m.atoms.map((a) => a.weight);
+
+describe("what a menu's Label weight says", () => {
+  const said = (m: Model, ids: number[]) => labelWeightOf(m, new Set(ids), opts);
+
+  it("of an atom with a label, bold or not; of a corner's carbon, or of no atom, nothing", () => {
+    const m = chloroethanol();
+    expect(said(m, [3])).toEqual({ bold: false });
+    expect(said({ ...m, atoms: m.atoms.map((a) => (a.id === 3 ? { ...a, weight: "bold" as const } : a)) }, [3])).toEqual({ bold: true });
+    expect(said(m, [2])).toBeNull();
+    expect(said(m, [])).toBeNull();
+    // (an atom on its own shows its label: CH4)
+    expect(said({ atoms: [atom(1, "C", 0, 0)], bonds: [] }, [1])).toEqual({ bold: false });
+  });
+
+  it("of a part: all bold, none, or some of each - the corners without a label counting for nothing", () => {
+    const { store } = canvas(chloroethanol());
+    const now = () => said(store.getState().model, [1, 2, 3, 4]);
+    expect(now()).toEqual({ bold: false });
+    store.getState().setLabelWeight([3, 4], "bold");
+    expect(now()).toEqual({ bold: true });
+    store.getState().setLabelWeight([4], null);
+    expect(now()).toEqual({ bold: null });
+  });
+});
+
+describe("a label set bold", () => {
+  it("is one step, nothing else touched; undone, as it was; done again; regular leaves no mark of it; what it is already is no step", () => {
+    const { doc, store } = canvas(chloroethanol());
+    const before = store.getState().model;
+    store.getState().setLabelWeight([3, 4], "bold");
+    const now = store.getState().model;
+    expect(bolds(now)).toEqual([undefined, undefined, "bold", "bold"]);
+    expect(now.bonds).toEqual(before.bonds);
+    expect(now.atoms.map(({ weight: _w, ...a }) => a)).toEqual(before.atoms);
+    expect(doc.history().undoLabel).toBe("label weight");
+    store.getState().setLabelWeight([3], "bold");
+    expect(doc.history().undoDepth).toBe(1);
+    doc.undo();
+    expect(store.getState().model).toEqual(before);
+    doc.redo();
+    expect(store.getState().model).toEqual(now);
+    store.getState().setLabelWeight([3, 4], null);
+    expect(store.getState().model).toEqual(before);
+    for (const a of store.getState().model.atoms) expect(a).not.toHaveProperty("weight");
+  });
+
+  it("is kept through a copy, and a save and its opening; a drawing saved without one opens without; anything else there is left out", () => {
+    const { store } = canvas(chloroethanol());
+    store.getState().setLabelWeight([3], "bold");
+    const m = store.getState().model;
+    for (const read of [readRecord(clipItems(m)[0].text!)!, readDrawn(JSON.parse(JSON.stringify(m)))!]) expect(bolds(read)).toEqual([undefined, undefined, "bold", undefined]);
+    for (const a of readDrawn(JSON.parse(JSON.stringify(chloroethanol())))!.atoms) expect(a).not.toHaveProperty("weight");
+    for (const weight of [0, 700, null, "", "Bold", "thick", true, ["bold"]]) {
+      const odd = readDrawn({ atoms: m.atoms.map((a) => ({ ...a, weight })), bonds: m.bonds })!;
+      expect(odd.atoms).toHaveLength(4);
+      for (const a of odd.atoms) expect(a).not.toHaveProperty("weight");
+    }
+  });
+
+  it("Clean-up keeps it, and draws the structure where it draws it without: a bold label moves no atom", async () => {
+    const [plain, bold] = [canvas(chloroethanol()), canvas(chloroethanol())];
+    bold.store.getState().setLabelWeight([3, 4], "bold");
+    await cleanUp(plain.store);
+    await cleanUp(bold.store);
+    const [p, b] = [plain.store.getState().model, bold.store.getState().model];
+    expect(b.atoms.map((a) => [a.x, a.y])).toEqual(p.atoms.map((a) => [a.x, a.y]));
+    expect(bolds(b)).toEqual([undefined, undefined, "bold", "bold"]);
+  });
+
+  it("is given the room its letters are drawn wider by", () => {
+    expect(parseFloat(BOLD) / 100).toBeCloseTo(BOLD_GROWS, 9);
+  });
+});
+
+describe("a bold label is no chemistry", () => {
+  it("the SMILES and the MOL file of a drawing are the same with it and without - at a stereocentre on a wedge and a hash, on a double bond, with a charge and an isotope", () => {
+    const mol = (m: Model) => clipItems(m).find((i) => i.flavor === "mol")!.text;
+    const drawings: Model[] = [
+      chloroethanol(),
+      chloroethanol({ stereo: "up", narrow: 2 }),
+      chloroethanol({ stereo: "down", narrow: 2 }),
+      { atoms: [atom(1, "C", -L * 0.866, -L / 2), atom(2, "C", 0, 0), atom(3, "N", L * 0.866, -L / 2, { charge: 1, isotope: 15 }), atom(4, "C", 2 * L * 0.866, 0)], bonds: [bond(101, 1, 2), bond(102, 2, 3, { order: 2 }), bond(103, 3, 4)] },
+    ];
+    for (const m of drawings) {
+      const bold: Model = { ...m, atoms: m.atoms.map((a) => ({ ...a, weight: "bold" })) };
+      expect(drawnSmiles(bold)).toBe(drawnSmiles(m));
+      expect(mol(bold)).toBe(mol(m));
+    }
+    expect(drawnSmiles(drawings[1])).not.toBe(drawnSmiles(drawings[2]));
+  });
+});
