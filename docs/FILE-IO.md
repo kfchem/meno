@@ -366,11 +366,22 @@ bond's S/D and a bracket's n are 0.8 of the labels' size, words given a
 size of their own at theirs. *A structure shown magnified* is written as
 large as it is shown, its lines and letters with it (docs/WORKSPACE.md,
 *Magnified display*): a picture hands each atom to the layout as the page
-does (`layoutAtomOf`). *A copy's PNG* is drawn by the web view from an
-SVG that carries its letters, as an exported one does: an image there is
-given only the typefaces that come with the computer, not those installed
-since, IBM Plex Sans among them. An EMF only names its typefaces, so
-Japanese letters in it are the reader's own.
+does (`layoutAtomOf`). *A copy's PNG* is drawn by the web view from an SVG
+in which the letters are shapes, not text (`createSVG`'s "drawn",
+`lib/chem/svgOutlines.ts`): the page's own letters, from the same files, a
+bold or italic one with no letter of its own thickened or leaned as there.
+Text would not do: the web view gives an image only the typefaces that come
+with the computer, not those installed since, and one the image carries is
+read only once a letter needs it. For a letter the typeface before it lacks,
+a Japanese one beside Arial, that is after the image has said it is
+ready, and the first copy of such words had none of them, or none of their
+line. With no typeface in it, there is nothing to wait for. The files are
+read before the picture is laid out (`utils/withLetters`). Words with a
+letter no file has a shape for - an emoji - or whose letters join, take
+marks or run from the right are left as text, the whole run of them, in the
+computer's own typefaces, which are there at once. The picture a
+conversation is shown is made the same way. An EMF only names its typefaces,
+so Japanese letters in it are the reader's own.
 
 Every file a chemist chooses where to put - a workspace saved, an export,
 a text, a style, a procedure, a picture or film, a PDF - is written by one

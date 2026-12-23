@@ -35,8 +35,8 @@ import type { Drawn } from "./store/types";
 import { readRecord, recordText } from "./utils/copyPaste";
 import { solidsDrawnInSteps, solidsImageOn, solidsPicture, type SolidsDrawn } from "./render3d";
 import { plexReady } from "./pageGl/valueChips";
-import { embeddableFacesReady } from "../../fonts/embeddableFaces";
 import { breath } from "./utils/breath";
+import { withLetters } from "./utils/withLetters";
 import { useAppSettings } from "../../../lib/settings/appSettings";
 import { pictureCopiedAt } from "../../../lib/settings/copiedPicture";
 
@@ -145,7 +145,7 @@ export async function pictureItems(
   await plexReady();
   await breath();
   if (stale()) return [];
-  const { record, molecules3d, layout, opts, reach } = laidOut(part, aromatic, style);
+  const { record, molecules3d, layout, opts, reach } = await withLetters(() => laidOut(part, aromatic, style));
   await breath();
   if (stale()) return [];
   // (drawn a step at a time, the page drawn between them)
@@ -182,10 +182,9 @@ export async function pictureItems(
   ].filter((i) => wanted(i.flavor as ClipItem["flavor"])) as ClipItem[];
   let rasterAt = Infinity;
   if (wanted("png") || wanted("dib")) {
-    // (it carries its letters: an image is drawn by itself, in the computer's typefaces alone, and the web view may be given
-    // none the chemist or Meno installed)
-    await embeddableFacesReady();
-    const svg = createSVG(layout, opts, true);
+    // (its letters drawn, not text: an image is drawn by itself, and the web view reads a typeface it carries too late for the
+    // first drawing, and may be given none the chemist or Meno installed - lib/chem/svgOutlines)
+    const svg = createSVG(layout, opts, "drawn");
     await breath();
     const raster = await rasterized(svg, dpi).catch(() => null);
     if (raster) items.push({ flavor: "png", bytes: withText(withDpi(raster.png, raster.dpi), PNG_KEY, record) });
@@ -223,8 +222,7 @@ export async function solidsPng(
   if (typeof document === "undefined") return null;
   const over: Layout = { ...layout, solidsImage: { href: "", bounds: drawn.bounds } };
   const written = layout.solidsTexts?.length || layout.measures?.some((m) => !m.chip);
-  if (written) await embeddableFacesReady();
-  const frame = rasterFrame(createSVG(over, opts, !!written), wantedDpi);
+  const frame = rasterFrame(createSVG(over, opts, "drawn"), wantedDpi);
   if (!frame.view || !frame.perUnit) return null;
   const canvas = document.createElement("canvas");
   canvas.width = frame.width;
@@ -338,7 +336,9 @@ export function rasterFrame(
  * An SVG drawn at `dpi` - its pixels CSS pixels, 96 to the inch - or lower
  * where it is large (`pictureDpiFor`), at its own scale (`rasterFrame`): as
  * a PNG, and the resolution it was drawn at; null where there is no page to
- * draw it in.
+ * draw it in. Its letters are to be drawn ones (`createSVG`'s "drawn"): text
+ * in a typeface an SVG carries is drawn only once the web view has read it,
+ * which `decode` does not wait for.
  */
 export async function rasterized(
   svg: string,

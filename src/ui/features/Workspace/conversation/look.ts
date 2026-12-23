@@ -4,7 +4,6 @@ import { rasterized } from "../picture";
 import type { Drawn } from "../store/types";
 import { partTaken } from "../utils/partTaken";
 import { bondsAmong } from "../utils/selection";
-import { embeddableFacesReady } from "../../../fonts/embeddableFaces";
 import { styleOf } from "../../../../lib/chem/style";
 import { useAppSettings } from "../../../../lib/settings/appSettings";
 import { toBase64 } from "../../../../lib/chem/svgFonts";
@@ -69,9 +68,8 @@ function lookPart(state: EditorState, scope: Scope, id: string | undefined): { p
 export async function lookSvg(state: EditorState, scope: Scope, asked: LookAsked): Promise<{ svg: string; shows: string[]; notShown: string[] } | { why: string }> {
   const made = lookPart(state, scope, asked.id);
   if ("why" in made) return made;
-  // (the faces it carries the letters of, ready, as Export has them)
-  await embeddableFacesReady();
-  const svg = await seenDrawingSvg(made.part, asked.names ? { ...state, names: true } : state, styleOf(state.docStyle), true);
+  // (made a bitmap of: its letters drawn, as a copied picture's are - lib/chem/svgOutlines)
+  const svg = await seenDrawingSvg(made.part, asked.names ? { ...state, names: true } : state, styleOf(state.docStyle), "drawn");
   return { svg, shows: made.shows, notShown: made.notShown };
 }
 

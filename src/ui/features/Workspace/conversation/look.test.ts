@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { createWorkspaceDocument } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";
@@ -5,6 +6,7 @@ import { drawingLayout, seenDrawingSvg } from "../fileActions";
 import { partTaken } from "../utils/partTaken";
 import { readWorkspace, workspaceText } from "../utils/workspace";
 import { styleOf } from "../../../../lib/chem/style";
+import { registerEmbeddableFace } from "../../../../lib/chem/svgFonts";
 import { COLORS } from "../../../theme/colors";
 import { addConversation, updateConversation } from "./ops";
 import { scriptedModel } from "./scripted";
@@ -73,7 +75,7 @@ function page() {
 }
 
 describe("look: the picture the person sees", () => {
-  it("is the picture Export makes of what lies in the frame, selected - the same SVG - and never of what lies outside it", async () => {
+  it("is the picture Export makes of what lies in the frame, selected - its letters as shapes, as a copied picture's are - and never of what lies outside it", async () => {
     const { store, scope } = page();
     const looked = await lookSvg(store.getState(), scope(), { names: false });
     if ("why" in looked) throw new Error(looked.why);
@@ -81,12 +83,23 @@ describe("look: the picture the person sees", () => {
     // (the person selects the structure in the frame, and exports it as an SVG: Export's own path - fileActions `exportAs`)
     store.setState({ sel: { atoms: new Set([1, 2, 3, 4, 5, 6]), bonds: new Set([7, 8, 9, 16, 17]) } });
     const state = store.getState();
-    const exported = await seenDrawingSvg(partTaken(state)!.part, state, styleOf(state.docStyle), true);
+    const exported = await seenDrawingSvg(partTaken(state)!.part, state, styleOf(state.docStyle), "drawn");
     expect(looked.svg).toBe(exported);
     // (the benzene outside the frame: not in it - the page's whole drawing is another picture)
     store.setState({ sel: { atoms: new Set([1, 2, 3, 4, 5, 6, 10, 11, 12, 13, 14, 15]), bonds: new Set([7, 8, 9, 16, 17, 20, 21, 22, 23, 24, 25]) } });
     const both = store.getState();
-    expect(looked.svg).not.toBe(await seenDrawingSvg(partTaken(both)!.part, both, styleOf(both.docStyle), true));
+    expect(looked.svg).not.toBe(await seenDrawingSvg(partTaken(both)!.part, both, styleOf(both.docStyle), "drawn"));
+  });
+
+  it("carries no typeface: it is made a bitmap, whose first drawing would not wait for one", async () => {
+    registerEmbeddableFace("IBM Plex Sans", {}, new Uint8Array(readFileSync(new URL("../../../../../src-tauri/resources/fonts/IBMPlexSans-Regular.ttf", import.meta.url))));
+    const { store, scope } = page();
+    store.getState().setDocumentStyle({ preset: "meno", changes: {} });
+    const looked = await lookSvg(store.getState(), scope(), { names: false });
+    if ("why" in looked) throw new Error(looked.why);
+    const state = store.getState();
+    expect(await seenDrawingSvg({ ...state.model }, state, styleOf(state.docStyle), true)).toContain("@font-face");
+    expect(looked.svg).not.toContain("@font-face");
   });
 
   it("draws nothing that lies outside the frame, which Export of the same selection takes along: a \"+\" just past its edge, words of a structure's own far off", async () => {
@@ -258,7 +271,7 @@ function crowded() {
 /** What Export draws of what the person points at, nothing selected: the structure under the pointer, with the words that belong to it. */
 async function pointedAt(store: ReturnType<typeof page>["store"], atom: number, names = false) {
   const state = { ...store.getState(), hovered: { atomId: atom, bondId: null } };
-  return seenDrawingSvg(partTaken(state)!.part, names ? { ...state, names: true } : state, styleOf(state.docStyle), true);
+  return seenDrawingSvg(partTaken(state)!.part, names ? { ...state, names: true } : state, styleOf(state.docStyle), "drawn");
 }
 
 const textsOf = (svg: string) => [...svg.matchAll(/<text[^>]*>([^<]*)<\/text>/g)].map((m) => m[1]);

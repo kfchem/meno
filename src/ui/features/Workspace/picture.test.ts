@@ -5,9 +5,9 @@ import { writeClipboard } from "../../../lib/clipboard";
 import { withText } from "../../../lib/binary/png";
 import { NOMINAL_BOND_LENGTH } from "../../../lib/chem/acs";
 import { ACS_1996, inPoints } from "../../../lib/chem/style";
-import { registerEmbeddableFace } from "../../../lib/chem/svgFonts";
+import { labelFont } from "../../../lib/chem/labelFonts";
 import { structureInDrop, structureOnClipboard } from "./chem/fromClipboard";
-import { laidOut, onlySolids, pictureDpiFor, pictureItems, rasterFrame, structureInPicture, structurePicture } from "./picture";
+import { laidOut, onlySolids, pictureDpiFor, pictureItems, rasterFrame, solidsPng, structureInPicture, structurePicture } from "./picture";
 import { useCopiedPicture } from "../../../lib/settings/copiedPicture";
 import { SolidsNotDrawn, type Layout } from "../../../lib/chem/layout2d";
 import { emfRecords } from "../../../lib/chem/emf";
@@ -89,10 +89,12 @@ describe("pictures of a structure", () => {
     expect(records.filter((r) => r.type === 42)).toHaveLength(0);
   });
 
-  it("draw the PNG with the letters it uses carried along, Japanese ones too: an image has none but the computer's own", async () => {
-    const face = (at: string) => new Uint8Array(readFileSync(new URL(at, import.meta.url)));
-    registerEmbeddableFace("IBM Plex Sans", {}, face("../../../../src-tauri/resources/fonts/IBMPlexSans-Regular.ttf"));
-    registerEmbeddableFace("IBM Plex Sans JP", {}, face("../../../assets/fonts/IBMPlexSansJP-Regular.ttf"));
+  it("draw the PNG with its letters as shapes, Japanese ones too, whole at the first drawing: a web view reads a typeface an image carries only later", async () => {
+    // (Meno's own files, which the page has its letters from; Arial is not to be had here, and is drawn in Meno's)
+    vi.stubGlobal("fetch", async (url: string) => {
+      const b = readFileSync(new URL(`../../../../${/(?:src|src-tauri)\/(?:assets|resources)\/.*$/.exec(url)![0]}`, import.meta.url));
+      return { ok: true, arrayBuffer: async () => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) };
+    });
     const drawn: Blob[] = [];
     vi.stubGlobal("document", {
       createElement: () => ({ getContext: () => ({ drawImage: () => undefined }), toBlob: (done: (b: Blob) => void) => done(new Blob([PIXEL])) }),
@@ -100,13 +102,29 @@ describe("pictures of a structure", () => {
     vi.stubGlobal("Image", class { src = ""; decode = async () => undefined; });
     const made = vi.spyOn(URL, "createObjectURL").mockImplementation((b) => (drawn.push(b as Blob), "blob:one"));
     try {
-      const words = { ...model, captions: [{ id: 5, x: 0, y: 3, text: "水 (aq.)" }] };
-      const items = await pictureItems(words, aromatic, { ...ACS_1996, fontFamily: "IBM Plex Sans" }, new Set(["png"] as const));
-      expect(items.map((i) => i.flavor)).toEqual(["png"]);
-      expect(drawn).toHaveLength(1);
-      const svg = await drawn[0].text();
-      expect([...svg.matchAll(/@font-face\{font-family:'([^']+)'/g)].map((m) => m[1]).sort()).toEqual(["IBM Plex Sans", "IBM Plex Sans JP"]);
-      expect(svg).toContain("unicode-range:U+6C34}");
+      const words = (font?: string) => ({ ...model, captions: [{ id: 5, x: 0, y: 3, text: "\u6C34 (aq.)", ...(font ? { font } : {}) }] });
+      for (const font of [undefined, "Arial", "Times New Roman"]) {
+        drawn.length = 0;
+        const items = await pictureItems(words(font), aromatic, { ...ACS_1996, fontFamily: "IBM Plex Sans" }, new Set(["png"] as const));
+        expect(items.map((i) => i.flavor)).toEqual(["png"]);
+        const svgs = drawn.filter((b) => b.type === "image/svg+xml");
+        expect(svgs).toHaveLength(1);
+        const svg = await svgs[0].text();
+        // (no text, so no typeface to wait for: the letters of the nitrogen's label and of the words, the Japanese one's among them)
+        expect(svg).not.toMatch(/<text|@font-face|font-family/);
+        const outline = labelFont("IBM Plex Sans").outline("\u6C34")!;
+        expect(outline.length).toBeGreaterThan(10);
+        const commands = [...svg.matchAll(/ d="([^"]*Q[^"]*)"/g)].map((m) => m[1].replace(/[^A-Z]/g, ""));
+        expect(commands.some((c) => c.startsWith(outline.map((o) => o.type).join("")))).toBe(true);
+      }
+      // (and what is written over molecules in 3D, laid on their own drawing)
+      const { layout, opts } = laidOut(words("Arial"), aromatic, ACS_1996);
+      drawn.length = 0;
+      const canvas = { width: 10, height: 10 } as HTMLCanvasElement;
+      await solidsPng({ ...layout, solidsTexts: layout.texts }, opts, { canvas, bounds: { min: { x: 0, y: 0 }, max: { x: 1, y: 1 } }, pxPerWorld: 1 }, 300);
+      const [over] = drawn.filter((b) => b.type === "image/svg+xml");
+      expect(await over.text()).toContain("<path");
+      expect(await over.text()).not.toMatch(/<text|@font-face|font-family/);
     } finally {
       made.mockRestore();
       vi.unstubAllGlobals();
