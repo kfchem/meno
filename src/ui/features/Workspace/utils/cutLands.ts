@@ -1,4 +1,4 @@
-import type { Drawn, EditorState, Model } from "../store/types";
+import type { Bond, Drawn, EditorState, Model } from "../store/types";
 import type { WorkspaceDocument } from "../document";
 import { relationAtoms } from "../../../../lib/chem/relation";
 import { styleOf } from "../../../../lib/chem/style";
@@ -9,7 +9,7 @@ import { carriedByCycle, cycleThings } from "./cycles";
 import { drawnDeleted, flowCut } from "./drawnDeleted";
 import type { partTaken } from "./partTaken";
 import { refPageOf } from "./relations";
-import { fillsAmong } from "./rings";
+import { fillsBroken } from "./rings";
 import { tiedCaptionsSettled } from "./tiedCaptions";
 
 type Taken = NonNullable<ReturnType<typeof partTaken>>;
@@ -87,13 +87,20 @@ function structureByAtom(model: Model): Map<number, number> {
   return new Map(structuresOf(model, true).flatMap((ids, i) => ids.map((id) => [id, i] as const)));
 }
 
+/** The atom maps of a page, an arrow's and those between structures, that hold one of `atoms`: as they were made, shown or not. */
+const mapsOn = (s: EditorState, atoms: ReadonlySet<number>) =>
+  [...s.arrows.flatMap((a) => a.atomMap ?? []), ...(s.structureMaps ?? []).map((m) => m.map)]
+    .filter((m) => [m.reactant, m.product].some((side) => side.drawnFrom.some((id) => id != null && atoms.has(id))))
+    .map(({ shown: _s, ...map }) => map);
+
 /** What a cut takes, a thing at a time: how each is seen on a page (null where nothing the cut takes of it is there), by its key. */
 function thingsCut({ part, ids3d, ...taken }: Taken, was: EditorState, structureOf: ReadonlyMap<number, number>): Map<string, (s: EditorState) => Seen | null> {
   const cut = taken.cut ?? part;
   const things = new Map<string, (s: EditorState) => Seen | null>();
-  // (each structure: its atoms that are cut and the ends of its bonds that are, those bonds, and the fills of its rings)
+  // (each structure: its atoms that are cut and the ends of its bonds that are, those bonds; and what is lost with them, though it is
+  //  kept beside them: the fills and circles of the rings they are of, and the atom maps they are in)
   const atomsCut = new Set(cut.atoms.map((a) => a.id));
-  const structures = new Map<number, { atoms: Set<number>; bonds: number[] }>();
+  const structures = new Map<number, { atoms: Set<number>; bonds: Bond[] }>();
   const of = (atom: number) => {
     const k = structureOf.get(atom) ?? -1;
     if (!structures.has(k)) structures.set(k, { atoms: new Set(), bonds: [] });
@@ -102,14 +109,14 @@ function thingsCut({ part, ids3d, ...taken }: Taken, was: EditorState, structure
   for (const id of atomsCut) of(id).atoms.add(id);
   for (const b of cut.bonds) {
     const s = of(b.a);
-    s.bonds.push(b.id);
+    s.bonds.push(b);
     s.atoms.add(b.a).add(b.b);
   }
   for (const [k, { atoms, bonds }] of structures)
     things.set(`structure ${k}`, (s) => {
-      const [as, bs] = [[...atoms].map((id) => [id, KINDS.atoms.seen(s, id)] as const), bonds.flatMap((id) => KINDS.bonds.seen(s, id) ?? [])];
+      const [as, bs] = [[...atoms].map((id) => [id, KINDS.atoms.seen(s, id)] as const), bonds.flatMap((b) => KINDS.bonds.seen(s, b.id) ?? [])];
       if (!bs.length && !as.some(([id, seen]) => seen && atomsCut.has(id))) return null;
-      return together([...as.flatMap(([, seen]) => seen ?? []), ...bs], [fillsAmong(s.ringFills, atoms)]);
+      return together([...as.flatMap(([, seen]) => seen ?? []), ...bs], [fillsBroken(s.ringFills, atomsCut, bonds), fillsBroken(s.aromaticRings, atomsCut, bonds), mapsOn(s, atoms)]);
     });
   // (an arrow on the atoms that goes alone, its atoms left where they are: one on atoms cut goes with them)
   const page = refPageOf(drawing(was));

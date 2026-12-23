@@ -3,7 +3,7 @@ import { drawnOf } from "../fileActions";
 import { styleOf } from "../../../../lib/chem/style";
 import { carriedByCycle, cycleThings } from "./cycles";
 import { partToCopy, schemeAmong } from "./copyPaste";
-import { atomsTaken, bondsAmong } from "./selection";
+import { atomsTaken, bondsAmong, withWedgedHydrogens } from "./selection";
 import { selectedOf } from "../store/slices/selectionSlice";
 import { tieRenumbered } from "./tiedCaptions";
 import { carriedOf } from "./workspace";
@@ -64,7 +64,9 @@ export function partTaken(state: EditorState, only?: number): { part: Drawn; ids
   const others = pictures.length + words.length + pdfs.length + sheets.length + slides.length + shapes.length + lone.length + lonePluses.length + inks.length + cycles.length + pushes.length > 0;
   const heldAtoms = new Set([...held.flatMap((h) => h.structures.flat()), ...onCycles.flatMap((o) => o.atoms)]);
   const own = only != null ? { atoms: new Set<number>(), bonds: new Set<number>() } : state.sel;
-  const sel = heldAtoms.size ? { atoms: new Set([...own.atoms, ...heldAtoms]), bonds: new Set([...own.bonds, ...bondsAmong(model, heldAtoms)]) } : own;
+  const chosen = heldAtoms.size ? { atoms: new Set([...own.atoms, ...heldAtoms]), bonds: new Set([...own.bonds, ...bondsAmong(model, heldAtoms)]) } : own;
+  // (and the H's on a wedge from an atom selected, which say its configuration: they go with it, as Delete takes them)
+  const sel = withWedgedHydrogens(model, chosen);
   // (what the copy holds of the drawing: the selection, and the atoms of the arrows selected with it)
   const copied = pushAtoms.size ? { atoms: new Set([...sel.atoms, ...pushAtoms]), bonds: sel.bonds } : sel;
   const sel3d = new Set([...state.sel3d, ...held.flatMap((h) => h.molecules)]);
@@ -76,7 +78,8 @@ export function partTaken(state: EditorState, only?: number): { part: Drawn; ids
   //  arrow's atoms)
   const taken = atomsTaken(model, sel);
   const drawn = whole && pushAtoms.size ? withRelations(whole, (whole.relations ?? []).filter((r) => state.selPushes.has(r.id) || (relationAtoms(r, refPageOf(model)) ?? []).every((id) => taken.has(id)))) : whole;
-  // (the atoms the part holds only as the ends of a bond selected alone, or of an arrow selected for itself: copied, not cut)
+  // (the atoms the part holds only as the ends of a bond selected alone, or of an arrow selected for itself, and the H's on a wedge
+  //  from those: copied, not cut)
   const ends = drawn ? new Set([...atomsTaken(model, copied)].filter((id) => !sel.atoms.has(id))) : new Set<number>();
   const ids3d =
     only != null ? [only] : sel3d.size ? [...sel3d] : pointed && hovered3d && !drawn ? [hovered3d.id] : [];
