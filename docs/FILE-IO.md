@@ -1228,6 +1228,15 @@ work.meno (zip)
   `ribbonColours`). So it opens the same on any computer. A file saved
   without `style3d` - before workspaces carried them, or a procedure's -
   opens in Settings' styles in 3D as they are then, and keeps them.
+- **What is chosen to be seen of a PDB entry's chains** (docs/WORKSPACE.md,
+  *Ribbons*) is kept on its molecule in 3D: `chainsDrawn`, under `primary`
+  and `secondary`, the look it was chosen in - `ribbon` (true or false) and
+  `atoms` (`"near"`, `"shown"` or `"hidden"`) of the entry; `chains`, each
+  `{ chain, ribbon, atoms }` where it is otherwise; and `residues`, those
+  `shown` and those `hidden` alone, by their place among the entry's
+  residues. Each is left out where it is as the look has it, so a file
+  saved before this could be chosen opens as it was shown. One that does
+  not read - a chain or a residue the entry has not - is left out, and said.
 - **A workspace's texts are kept in it too** (the maintainer, 2026-10-07:
   held in the workspace, editable, written back by Export). Each is a file
   kept, `text/plain`, by its SHA-256 - one that is an output's words kept
