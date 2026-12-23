@@ -13,7 +13,6 @@ import { shapeWord, shapeWordBox } from "../../../../lib/chem/shapeWords";
 import { useEditor, useEditorStore } from "../store";
 import { bracketsSaid } from "../utils/bracketsRound";
 import { useDrawnLayout } from "./drawnLayoutContext";
-import { countBox } from "./UnitBrackets2D";
 
 export default function BracketWord2D() {
   const at = useEditor((s) => s.bracketTyping);
@@ -49,7 +48,7 @@ function Count({ id }: { id: number }) {
     const counted = atoms.map((a) => (a.sgroups?.some((x) => x.id === id) ? { ...a, sgroups: a.sgroups.map((x) => (x.id === id ? { ...x, label: label || "n" } : x)) } : a));
     return bracketedGroups(counted, bonds, opts, laidAt).find((x) => x.id === id);
   }, [atoms, bonds, opts, laidAt, id, label]);
-  const box = g && countBox(g, opts);
+  const box = g?.text && shapeWordBox(g.text, opts);
   if (!g?.text || !box) return null;
   return <Field name={`count:${id}`} box={box} size={g.text.fontPx} initial={label ?? ""} label="Repeat count" keep={(count) => store.getState().updateUnit(id, { count })} />;
 }

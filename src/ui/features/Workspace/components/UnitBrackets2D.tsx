@@ -12,9 +12,10 @@
 import type * as THREE from "three";
 import { memo, useCallback, useEffect, useMemo, useState } from "react";
 import { useThree } from "@react-three/fiber";
-import { bracketedGroups, labelBox, labelSetOf, type BracketedGroup, type LayoutOptions } from "../../../../lib/chem/layout2d";
+import { bracketedGroups, type BracketedGroup } from "../../../../lib/chem/layout2d";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { bondLinePtOf } from "../../../../lib/chem/shapes";
+import { shapeWordBox } from "../../../../lib/chem/shapeWords";
 import { setCursor } from "../../../theme/cursors";
 import { useEditor, useEditorStore } from "../store";
 import type { EditorState } from "../store/types";
@@ -43,13 +44,6 @@ const segmentDistance = (p: Pt, a: Pt, b: Pt): number => {
   const t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / Math.max(dx * dx + dy * dy, 1e-12)));
   return Math.hypot(p.x - a.x - t * dx, p.y - a.y - t * dy);
 };
-
-/** The box the count of a unit's brackets takes on the page; null where nothing is written there. */
-export function countBox(g: Pick<BracketedGroup, "text">, opts: LayoutOptions): { x0: number; y0: number; x1: number; y1: number } | null {
-  if (!g.text) return null;
-  const b = labelBox(g.text, g.text.fontPx, labelSetOf(opts));
-  return { x0: g.text.x - b.left, y0: g.text.y - b.bottom, x1: g.text.x + b.right, y1: g.text.y + b.top };
-}
 
 /** The bracketed groups of the drawing as it stands this frame. */
 function useUnitBrackets(): readonly BracketedGroup[] {
@@ -83,7 +77,7 @@ const UnitItem = memo(function UnitItem({ g }: { g: BracketedGroup }) {
   const selected = useEditor((s) => s.selMarks.has(key));
   const [glowing, setGlowing] = useState(false);
   if ((hovered || selected) && !glowing) setGlowing(true);
-  const count = useMemo(() => countBox(g, opts), [g, opts]);
+  const count = useMemo(() => (g.text ? shapeWordBox(g.text, opts) : null), [g, opts]);
   const box = useMemo(() => {
     const ps = [...g.lines.flat(), ...(count ? [{ x: count.x0, y: count.y0 }, { x: count.x1, y: count.y1 }] : [])];
     return ps.reduce((b, p) => ({ x0: Math.min(b.x0, p.x), y0: Math.min(b.y0, p.y), x1: Math.max(b.x1, p.x), y1: Math.max(b.y1, p.y) }), { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity });

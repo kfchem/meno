@@ -3341,6 +3341,8 @@ All hover-based, as above.
     that is over its valence only by its dashed bonds is not marked. The
     carbon of an SN2 transition state, three bonds and two dashed ones, is
     right; a carbon of five whole bonds is marked, whatever else it has.
+    This is the page's mark alone: a file has no half bond, so *Check
+    structures*, and what a plugin is given, count a dashed bond whole.
   - **An adduct** - BH3 in H3N→BH3 by an arrow, or Me3N-BH3, Et2O-BF3
     drawn with a plain line, its charges not written - is not marked: the
     pair is the donor's, so the bond takes none of the B's valence, nor,
