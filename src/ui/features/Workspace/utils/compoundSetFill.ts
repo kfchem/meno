@@ -17,6 +17,7 @@ import { compoundSetAdded, compoundSetOf, compoundsFilled, compoundsName } from 
 import { compoundRowsNow, compoundSetPlace, forgetNamed, readCompounds } from "./compoundRowsNow";
 import { fillKey, fillOf, useCompoundFills, type CompoundFill } from "./compoundFills";
 import { pageBoxes } from "./freePlace";
+import { comingIntoView } from "./appear";
 
 /** The sets filling now, by workspace and id (./compoundFills `fillKey`): what stops each listening to its PDF's index, and what reads it on. */
 const filling = new Map<string, { stop: () => void; readOn: (name: string) => void }>();
@@ -87,7 +88,7 @@ function fillFrom(store: EditorStore, id: number, p: PdfItem): void {
         if (doc !== of) break;
         const { rows, unread } = await compoundRowsNow(sha256, pages);
         // (into every state of the history that holds the set - its making undone, a redo brings it back filled)
-        doc.amend((d) => compoundsFilled(d, id, rows, placed), { unsaved: true });
+        comingIntoView(() => doc.amend((d) => compoundsFilled(d, id, rows, placed), { unsaved: true }));
         for (const r of rows) placed.add(r.key);
         say(unread);
       } while (again);
