@@ -27,6 +27,8 @@ The field also takes a group, and puts it on what is selected. Type a label - Ph
 
 A structure put down from the field never lies over what is already on the page. Where something is in the way, it goes in the nearest free room, and the view follows it if it lands out of sight. It never goes into a conversation's frame by itself: drag it in when you want the conversation to see it. One undo takes the structure away.
 
+A very long chain, such as a peptide of a hundred residues, can take some minutes to be laid out. *Laying out the structure…* then stands under the field, with how long it has taken and *Stop*; for a structure you pasted, it stands at the bottom right of the page. After a paste you can go on drawing: the structure comes onto the page when it is ready. An undo meanwhile takes back what you drew last, and the paste itself where you have drawn nothing since. Closing the field drops the structure typed in it.
+
 ## A structure by its name {#by-name}
 
 A name is looked up in online databases, through plugins that do it: add them in Settings, *Plugins*, or from *Look it up as a name…*, as told below. Once one is added, the *SMILES* icon is called *SMILES or name*. Each plugin says which names it takes - one English names, another Japanese names, say - and a name is looked up at every plugin that takes it, together.
@@ -155,7 +157,7 @@ Right-click what is chosen for what acts on all of it: a structure chosen whole,
 
 ## Tidying a drawing {#clean-up}
 
-Press and hold a structure to choose it whole, right-click it and choose *Clean up this structure* - or, for several chosen, *Clean up these structures*. Meno lays it out again as such structures are drawn in papers, and you can go on from there.
+Press and hold a structure to choose it whole, right-click it and choose *Clean up this structure* - or, for several chosen, *Clean up these structures*. Meno lays it out again as such structures are drawn in papers, and you can go on from there. A very large structure takes longer: *Cleaning up…* then stands at the bottom right of the page, with *Stop*, which leaves the drawing as it was.
 
 A pyranose, or a chain of them such as lactose, is drawn as chairs where it is clear which chair each ring takes: every centre of the ring given, and one chair clearly preferred. Every bond of a chair stands exactly axial or equatorial, so its position can be told from the drawing; a ring whose link to the next would otherwise run straight through the O between them, or fold back, is drawn turned over, seen from its other side. So too the sugars of a glycoside, such as phenyl beta-D-glucopyranoside or a steroid's 3-O-glucoside: the rest of the structure is drawn as it would be with the sugars flat, only the atom the sugar hangs from turned a little where the chair's bond needs it, and the chairs hang from it, provided nothing then lies on anything else. Any other sugar is drawn flat, with wedges. To have one tidy draw every sugar flat, use *Clean up with options*, below.
 

@@ -661,7 +661,7 @@ kept for one kind of job goes by one rule, written once
 
 - **A job is worked out as long as somebody waits for it.** Who asks may leave
   (an `AbortSignal`): the drawing it was asked of is changed or gone, the paste
-  is undone, the step is stopped, the view closed. A job the last of them has
+  is undone or stopped, the step is stopped, the view closed. A job the last of them has
   left is dropped - at once while it waits its turn; where the worker is at it, it
   has a moment more to end (a quarter of a second), and then the worker is let go
   and a new one made for the rest.
@@ -669,7 +669,22 @@ kept for one kind of job goes by one rule, written once
   from its asking. Past it the worker is let go and the job refused, and that is
   said where its result would stand.
 - **A worker that fails takes the job it was at with it, and no other.** The rest
-  go to a new one. What failed or ran out of time is not begun again by itself.
+  go to a new one.
+- **What did not come is not begun again in a circle.** A job with a name (`key`)
+  that failed or ran out of time is refused for a minute; asked anew after that it
+  is tried again, and each time it fails once more the wait is twice as long, so
+  that two structures that never end cannot take turns for ever. An answer
+  forgets it. Who keeps answers by name keeps no failure past that
+  (`givenUp`).
+- **What a person asked for comes, within its limit.** A structure pasted,
+  typed or found by its name arrives also where the page was edited, or wiped,
+  meanwhile; it is dropped by an undo, by *Stop* and by the workspace closed, and
+  one typed in Quick Add by its closing. An undo takes the latest thing: what was
+  done on the page since the paste began first, and the paste only when nothing
+  of it is left (`lib/doc/begun.ts`). It comes in between two of the chemist's
+  own edits, never inside a drag or a word being typed (`store/gesture.ts`
+  `onceFree`). Longer than a moment, it is said on the page (EDITOR-2D.md, *Laid
+  out while you draw*).
 - **Nothing falls back on the drawing thread.** What is worked out there is small
   by a count: a structure's identity up to 16 atoms (weighed by its AND and OR
   groups), a file's grammar that a worker made in 50 ms or less, one tile of a
@@ -680,8 +695,8 @@ kept for one kind of job goes by one rule, written once
 | --- | --- | --- | --- | --- |
 | `chem/identityWorker.ts` | a structure's identity, its constitution's key, a cage's labels | 60 s | who asked left; what is only shown: nobody read it for 3 s | a table's cell says so; a record is kept by its drawing; the structure is the same as no other |
 | `chem/cipWorker.ts` | R/S and E/Z of a structure | 30 s | the drawing changed | no label; its tip: "No R or S: it was not worked out in time." |
-| `chem/layoutWorker.ts` | a structure laid out; its next trial beside it | 60 s | the drawing changed, the paste undone or wiped, the Quick Add it was typed in closed | "It was not laid out in time."; Clean up leaves the drawing as it was |
-| `chem/decidingWorker.ts` | which open places decide | 3 s for a paste | the structure gone from the page | "Whether it leaves any stereochemistry open was not worked out." |
+| `chem/layoutWorker.ts` | a structure laid out; its next trial beside it | 10 min: a chain of a hundred residues takes some minutes | stopped by the person, the paste undone, the Quick Add it was typed in closed, the workspace closed; for Clean up and *Draw flat* the drawing changed | "It was not laid out in time."; Clean up leaves the drawing as it was |
+| `chem/decidingWorker.ts` | which open places decide | 3 s for a paste | the structure gone from the page; edited, or brought back by redo, it is counted anew | "Whether it leaves any stereochemistry open was not worked out." |
 | `chem/pageConformersWorker.ts` | conformers set side by side for the page | 60 s | - (most of a second for thousands of them; let go with its last job) | the step or the card says why |
 | `conversation/rewriteWorker.ts` | a rewrite's new drawing | 60 s | the answer stopped | the reply says it |
 | `projections/cageTipWorker.ts` | which corners of a cage are free, for the pointer's tip | 10 s | the pointer elsewhere | no tip |
