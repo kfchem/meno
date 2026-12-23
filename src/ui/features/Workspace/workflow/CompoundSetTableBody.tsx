@@ -5,13 +5,14 @@ import { styleOf } from "../../../../lib/chem/style";
 import { writeClipboard } from "../../../../lib/clipboard";
 import type { Box } from "../../../../lib/pdf/figures";
 import { documentOf, useEditor, useEditorStore } from "../store";
-import type { CompoundSource, Model, WorkflowSet } from "../store/types";
+import type { CompoundSource, DrawnRecord, Model, WorkflowSet } from "../store/types";
 import { drawingSvg } from "../fileActions";
 import { partOf } from "../chem/cleanUp";
 import { drawnSmiles } from "../chem/drawnSmiles";
 import { readerOf } from "../components/pdfColumnReader";
 import { pagesSaid, regionOf, rowNumbers, rowPages, rowsCopied } from "../utils/compoundSet";
-import { fillOf, fillReading, useCompoundFills } from "../utils/compoundFills";
+import { fillOf, fillPictures, fillReading, useCompoundFills } from "../utils/compoundFills";
+import { chosenDrawn } from "../utils/compoundsExported";
 import { rowCheck } from "../utils/rowCheck";
 import { lensDpi, lensPictureOf } from "../utils/lensPicture";
 import { setName } from "./doers";
@@ -24,13 +25,15 @@ import SortChevron from "./SortChevron";
 export const COMPOUND_ROW_PX = 64;
 /** How tall the line of the columns' names is, in px. */
 const HEAD_PX = 24;
+/** The look of the head's buttons, as in the column's other tables. */
+const BUTTON = "h-7 shrink-0 rounded-md px-2 transition-colors duration-150 ease-meno enabled:hover:bg-gh-base disabled:text-gh-gray";
 /** How many rows are drawn beyond those in view, each way: none blank as it scrolls. */
 const BEYOND = 4;
 /** How large a caption's picture is shown at most, in px. */
 const CAPTION_MOST = { width: 88, height: 40 };
 
-/** One row: a structure the set holds, its place there, its sources, what it is written as, and why it is to be checked, where it is. */
-type Row = { at: number; ids: number[]; part: Model; key: string; sources: CompoundSource[]; smiles: string; check: string | null };
+/** One row: a structure the set holds, by its first atom's id (`at`: the same row whatever is put in the set or taken out of it), its atoms, its record with its sources, what it is written as, and why it is to be checked, where it is. */
+type Row = { at: number; ids: number[]; record?: DrawnRecord; part: Model; key: string; sources: CompoundSource[]; smiles: string; check: string | null };
 
 /** The structures drawn as small pictures, by their drawing and look: drawn once, as each comes into view. */
 const drawn = new Map<string, string>();
@@ -88,9 +91,10 @@ function CaptionPicture({ source, onShow }: { source: CompoundSource; onShow: (p
  * number order as it opens (`COMPOUND_ORDER`); a column's name pressed puts
  * the rows in its order, up, and pressed again, down (./compoundOrder). A
  * number, or a page, pressed shows that place in the PDF, marked a moment.
- * Rows are chosen as in any of the column's tables, and *Copy* puts those
- * chosen - or all - on the clipboard as text, in the table's order: number,
- * SMILES and page.
+ * Rows are chosen as in any of the column's tables, and sent on in the
+ * table's order: *Put on the page* makes those chosen a set of their own
+ * beside this one, *Export...* writes those chosen - or all - as a file, and
+ * *Copy* puts them on the clipboard as text: number, SMILES and page.
  */
 export default function CompoundSetTableBody({ set }: { set: WorkflowSet }) {
   const store = useEditorStore();
@@ -104,11 +108,11 @@ export default function CompoundSetTableBody({ set }: { set: WorkflowSet }) {
   // (worked out again as the set changes, or the drawing it reads)
   const rows = useMemo((): Row[] => {
     const held = setMembers({ ...store.getState(), model }, set);
-    return held.structures.map((ids, at) => {
+    return held.structures.map((ids, k) => {
       const part = partOf(model, new Set(ids));
-      const sources = held.records[at]?.sources ?? [];
+      const sources = held.records[k]?.sources ?? [];
       // (to check by the rule the set's To check exit goes by: the sign marks the rows it gives)
-      return { at, ids, part, key: drawingKey(model, ids), sources, smiles: drawnSmiles(part), check: rowCheck(model, ids, sources) };
+      return { at: ids[0], ids, record: held.records[k], part, key: drawingKey(model, ids), sources, smiles: drawnSmiles(part), check: rowCheck(model, ids, sources) };
     });
   }, [store, model, set]);
   // (in the order of a column, as its name was last pressed - by number as it opens)
@@ -117,6 +121,8 @@ export default function CompoundSetTableBody({ set }: { set: WorkflowSet }) {
   const height = sorted.length * COMPOUND_ROW_PX;
   const [chosen, setChosen] = useState<ReadonlySet<number>>(new Set());
   const anchor = useRef<number | null>(null);
+  // (those of them still in the set, in the table's order)
+  const picked = useMemo(() => sorted.filter((r) => chosen.has(r.at)), [sorted, chosen]);
   const [copied, setCopied] = useState<string | null>(null);
   const [body, setBody] = useState<HTMLDivElement | null>(null);
   const [view, setView] = useState({ top: 0, height: 0 });
@@ -155,11 +161,18 @@ export default function CompoundSetTableBody({ set }: { set: WorkflowSet }) {
     if (r) show(r.pdf, page, box);
   };
 
+  // (what is sent on: the rows chosen - or, none chosen, all - in the table's order)
+  const sent = picked.length ? picked : sorted;
+  const putOnPage = () => {
+    const id = store.getState().placeChosen(set, sent, `From ${name}`);
+    const made = id != null ? store.getState().sets.find((b) => b.id === id) : undefined;
+    if (made) store.getState().requestShow(made);
+  };
+  const exportRows = () => store.getState().askExport({ part: chosenDrawn(store.getState(), set, sent), as: "sdf" });
   const copy = () => {
-    const of = chosen.size ? sorted.filter((r) => chosen.has(r.at)) : sorted;
-    const text = rowsCopied(of.map((r) => ({ numbers: rowNumbers(r.sources), smiles: r.smiles, pages: rowPages(r.sources) })));
+    const text = rowsCopied(sent.map((r) => ({ numbers: rowNumbers(r.sources), smiles: r.smiles, pages: rowPages(r.sources) })));
     void writeClipboard([{ flavor: "text", text }]).then(
-      () => setCopied(`${of.length.toLocaleString("en-US")} copied`),
+      () => setCopied(`${sent.length.toLocaleString("en-US")} copied`),
       (e: unknown) => setCopied(`Copy failed: ${e instanceof Error ? e.message : String(e)}`),
     );
   };
@@ -172,19 +185,28 @@ export default function CompoundSetTableBody({ set }: { set: WorkflowSet }) {
   const n = rows.length;
   const reading = fillReading(fill);
   const unread = fill?.unread.length ? `${fill.unread.length} not read` : null;
+  const pictures = fillPictures(fill);
+  const picturesTitle = pictures ? `Figures that are pictures, their structures not taken: ${pictures.pages}. Draw a box round one in the PDF to read it as a structure.` : undefined;
   const unreadTitle = fill?.unread.length ? `Numbered structures that could not be read: ${pagesSaid([...new Set(fill.unread.map((u) => u.page + 1))])}. Point at each in the PDF to read it again.` : undefined;
 
   return (
     <div className="absolute inset-0 flex flex-col bg-white text-xs text-gh-black">
       <div className="h-9 shrink-0 flex items-center gap-2 px-3 border-b border-gh-line">
-        <span className="flex-1 min-w-0 truncate text-gh-gray" title={unreadTitle ?? name}>
-          {chosen.size ? `${chosen.size.toLocaleString("en-US")} of ${n.toLocaleString("en-US")} chosen` : `${n.toLocaleString("en-US")} ${n === 1 ? "compound" : "compounds"}`}
+        <span className="flex-1 min-w-0 truncate text-gh-gray" title={[unreadTitle, picturesTitle].filter(Boolean).join("\n") || name}>
+          {picked.length ? `${picked.length.toLocaleString("en-US")} of ${n.toLocaleString("en-US")} chosen` : `${n.toLocaleString("en-US")} ${n === 1 ? "compound" : "compounds"}`}
           {reading ? ` · ${reading}` : ""}
           {unread ? ` · ${unread}` : ""}
+          {pictures ? ` · ${pictures.said}` : ""}
         </span>
         {copied && <span className="shrink-0 text-gh-gray">{copied}</span>}
-        <button onClick={copy} disabled={!n} title="Number, SMILES and page of each row chosen - or of all - as text" className="h-7 shrink-0 rounded-md px-2 transition-colors duration-150 ease-meno enabled:hover:bg-gh-base disabled:text-gh-gray">
-          {chosen.size ? "Copy" : "Copy all"}
+        <button onClick={putOnPage} disabled={!picked.length} title="The rows chosen, copied as a set of their own beside this one" className={BUTTON}>
+          Put on the page
+        </button>
+        <button onClick={exportRows} disabled={!n} title="The rows chosen - or all - as a file: an SD file holds each with its numbers, its pages and the PDF's name" className={BUTTON}>
+          {picked.length ? "Export\u2026" : "Export all\u2026"}
+        </button>
+        <button onClick={copy} disabled={!n} title="Number, SMILES and page of each row chosen - or of all - as text" className={BUTTON}>
+          {picked.length ? "Copy" : "Copy all"}
         </button>
       </div>
       <div ref={setBody} onScroll={(e) => setView({ top: e.currentTarget.scrollTop, height: e.currentTarget.clientHeight })} className="flex-1 min-h-0 overflow-auto">

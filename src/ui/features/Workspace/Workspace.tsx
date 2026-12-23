@@ -2105,13 +2105,21 @@ function WorkspaceContent({
   // molecules in 3D - as Meno writes it, or a plugin added that writes
   // molecules in 3D, where it holds any (the maintainer, 2026-10-10: Export
   // is for the selection; the whole page, by Select all first)
-  const startExport = (taken: { part: Drawn; ids3d: number[] }) => {
+  const startExport = (taken: { part: Drawn; ids3d: number[] }, as?: string) => {
     const state = store.getState();
     const what = holdsOfDrawn(taken.part);
     const added = useReaders.getState().state;
     const theirs = what.solid ? pluginWriters(WRITER_PLUGINS.filter((p) => added[p.id] === "added")) : [];
-    setExporting({ writers: [...exportKinds(what).map((k) => WRITERS[k]), ...theirs], from: exportKindOf(state, what), what, selected: taken.ids3d, part: taken });
+    setExporting({ writers: [...exportKinds(what).map((k) => WRITERS[k]), ...theirs], from: as ?? exportKindOf(state, what), what, selected: taken.ids3d, part: taken });
   };
+  // (asked for from outside the canvas: the rows chosen in the table of a PDF's compounds)
+  const exportAsk = useEditor((s) => s.exportAsk);
+  useEffect(() => {
+    if (!exportAsk) return;
+    store.getState().askExport(null);
+    startExport({ part: exportAsk.part, ids3d: [] }, exportAsk.as);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [exportAsk]);
 
   // What the workspace does as a whole - opening, saving as, fitting, R and
   // S, its texts, its style, its workflow - on the right-click menu on empty
