@@ -436,8 +436,8 @@ function finished(mol: Molecule, sys: RingSystem, plan: Plan, laid: ReadonlyMap<
     const { k, l, s, t } = over[0];
     const rise = (b: number, f: number) => depth.get(m.atoms[m.bonds[b].a])! * (1 - f) + depth.get(m.atoms[m.bonds[b].b])! * f;
     const front = m.bonds[rise(k, s) >= rise(l, t) ? k : l];
-    const [from, to] = [m.atoms[front.a], m.atoms[front.b]];
-    turned = raised(from, to, m, laid, solid) < 0;
+    // (an outline's bond in front carries no mark into a bridge: either side is as good)
+    turned = front.kind === "bridge" && raised(m.atoms[front.a], m.atoms[front.b], m, laid, solid) < 0;
   }
   if (turned) {
     pos.forEach((q, a) => pos.set(a, { x: -q.x, y: q.y }));
