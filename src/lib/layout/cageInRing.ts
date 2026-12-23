@@ -22,7 +22,7 @@ export function cagesOf(mol: Molecule): Set<string>[] {
 }
 
 /** A ring's bonds, each by its atoms (`key`). */
-function bondsOf(ring: readonly number[]): string[] {
+export function bondsOf(ring: readonly number[]): string[] {
   return ring.map((a, k) => key(a, ring[(k + 1) % ring.length]));
 }
 
