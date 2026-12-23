@@ -40,7 +40,7 @@ import { factsOf } from "../../../../lib/chem/perception/facts";
 import { alikeIn } from "./alikeGroups";
 import * as ownMath from "../../../../lib/ownMath";
 import { CLEAN_UP_DEFAULTS, type BondLies, type CleanUpOptions } from "../../../../lib/chem/cleanUpOptions";
-import { bondTurn, heldInDepth, inPerspective, NOT_TURNED, placesAfter, relayoutTurned, turnAsked } from "./wayRound";
+import { bondTurn, heldInDepth, inPerspective, NOT_TURNED, placesAfter, relayoutTurned, turnAsked, whereItLay } from "./wayRound";
 import { drawnAlike, mappedSteps, stepsHolding } from "./alikeAcross";
 
 /**
@@ -675,7 +675,7 @@ function wayRoundOf(m: Model, done: Cleaned, wayRound: CleanUpOptions["wayRound"
   if (wayRound === "standard") return done;
   if (heldInDepth(done.part, done.change)) throw new Error(NOT_TURNED);
   const angle = turnAsked(m, done.part, done.change, wayRound);
-  return angle === 0 ? done : { ...done, change: relayoutTurned(done.part, done.change, angle) };
+  return { ...done, change: whereItLay(done.part, angle === 0 ? done.change : relayoutTurned(done.part, done.change, angle)) };
 }
 
 /** The structure a door's call lays out (`drawnAfresh`), as it is then: its labels written. */

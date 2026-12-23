@@ -3253,13 +3253,14 @@ All hover-based, as above.
       smaller, the one nearer the standard way round - 4-phenyltoluene's
       methyl stays on the side the standard drawing has it; the bond wins
       over the lattice. The bond's two atoms stay drawn, no label written
-      over them). A turn is of the whole structure about its middle, which
-      stays where *Standard* puts it: never a mirror, never larger or
-      smaller, every bond, wedge and label as after a turn by hand, no R or
-      S shown; the structure eases into place as for any Clean-up. Listed
-      only where a turn can change something: never for a structure that
-      holds a ring system in perspective - a chair, a cage, a ring the
-      chemist drew so - which is never turned. Where the drawing Clean-up
+      over them). A turn is of the whole structure about its middle - of its
+      atoms other than H - which stays where it was, so that the same
+      Clean-up again leaves the structure where it is: never a mirror,
+      never larger or smaller, every bond, wedge and label as after a turn
+      by hand, no R or S shown; the structure eases into place as for any
+      Clean-up. Listed only where a turn can change something: never for a
+      structure that holds a ring system in perspective - a chair, a cage,
+      a ring the chemist drew so - which is never turned. Where the drawing Clean-up
       makes holds one all the same (a sugar laid out as a chair, *Chairs*
       *Auto*), nothing of that structure moves and Meno says why; a bond
       named that is of no structure cleaned up moves nothing either, said.
