@@ -123,15 +123,19 @@ function putWhere(model: Pick<Model, "atoms" | "bonds">, r: Relation, to: Orbita
   return { ...rest, ends: [to.on], shape: orbitalShape({ ...s, way: to.way, size, swapped: swapped || undefined } as Parameters<typeof orbitalShape>[0]) };
 }
 
+/** Relations laid by the edit that made them: not laid again from how they were a step of the same drag before (`orbitalsDocSettled`). */
+const laidAlready = new WeakSet<readonly Relation[]>();
+
 /** A page's relations with `r` on it laid (lib/chem/orbitals `orbitalsSettled`): a p put on an atom with its first phase on the side it was, `lay` (degrees), of the two ways along its axis. */
 function laidWith(model: Pick<Model, "atoms" | "bonds">, relations: readonly Relation[], id: number, before: readonly Relation[], lay: number | null): readonly Relation[] {
   const page = orbitalPageOf(model);
   const settled = orbitalsSettled(relations, page, before, page);
-  if (lay == null) return settled;
-  return settled.map((r) => {
-    if (r.id !== id || r.shape?.form !== "p" || r.shape.way == null || Math.cos(((r.shape.way - lay) * Math.PI) / 180) > -1e-6) return r;
+  const laid = settled.map((r) => {
+    if (lay == null || r.id !== id || r.shape?.form !== "p" || r.shape.way == null || Math.cos(((r.shape.way - lay) * Math.PI) / 180) > -1e-6) return r;
     return { ...r, shape: { ...r.shape, way: turnWithin(r.shape.way + 180) } };
   });
+  laidAlready.add(laid);
+  return laid;
 }
 
 /** An orbital of the form `form` as it is put down: its way and its size the usual ones. */
@@ -292,7 +296,7 @@ export function turnOrbitalsOver(doc: WorkspaceDocument, before: WorkspaceDocume
 /** `doc` - made by an edit of `before` - with its orbitals pointing as they do after it (lib/chem/orbitals `orbitalsSettled`): the document's own part of every edit. */
 export function orbitalsDocSettled(doc: WorkspaceDocument, before: WorkspaceDocument): WorkspaceDocument {
   const relations = doc.relations;
-  if (!relations?.length || (relations === before.relations && doc.model === before.model) || !orbitalsOf(relations).length) return doc;
+  if (!relations?.length || (doc.model === before.model && (relations === before.relations || laidAlready.has(relations))) || !orbitalsOf(relations).length) return doc;
   const settled = orbitalsSettled(relations, orbitalPageOf(doc.model), before.relations ?? [], orbitalPageOf(before.model));
   return settled === relations ? doc : { ...doc, relations: settled };
 }

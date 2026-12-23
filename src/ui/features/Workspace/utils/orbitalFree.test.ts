@@ -7,7 +7,7 @@ import { createWorkspaceDocument, isBlankDocument, placeMarks } from "../documen
 import type { EditorState } from "../store/types";
 import { drawingLayout, drawnOf } from "../fileActions";
 import { frameContents } from "../presenting/printPage";
-import { arrowMoves } from "./arrowMove";
+import { arrowMoves, arrowsSelected } from "./arrowMove";
 import { centredAt, clipItems, readRecord, recordText } from "./copyPaste";
 import { selectedBox } from "./extent";
 import { lineUpOf } from "./lineUp";
@@ -93,6 +93,16 @@ describe("an orbital free on the page, as any placed thing", () => {
     expect(doc.history().undoDepth).toBe(undo + 1);
     doc.undo();
     expect(free(st, p).at).toEqual(near({ x: 3, y: 4 }));
+  });
+
+  it("takes the arrow keys selected, as one on an atom does not", () => {
+    const { st, p } = page();
+    expect(arrowsSelected(st())).toBe(true);
+    const [held] = st().addOrbitals("p", [{ atom: st().addAtom(0, 0, "C") }]);
+    st().selectPushes([held]);
+    expect(arrowsSelected(st())).toBe(false);
+    st().selectPushes([held, p]);
+    expect(arrowsSelected(st())).toBe(true);
   });
 
   it("goes round with what is selected with it, by its middle, and points as far round", () => {
@@ -250,9 +260,32 @@ describe("an orbital put on what is there, and off it", () => {
     expect(free(st, q).at).toEqual({ x: 5, y: 9 });
   });
 
-  it("a pi put on a bond stays filled on the side it was filled", () => {
+  it("carried over an atom and on, leaves one turned there by hand as it was, though that is a way Meno lays two", () => {
     const { st } = editor();
-    const { bond } = ethene(st);
+    const c = st().addAtom(0, 0, "C");
+    const o = st().addAtomBonded(c, L, 0);
+    st().writeLabel([o], "O");
+    st().addAtomBonded(o, 1.5 * L, -0.866 * L);
+    const [own] = st().addOrbitals("sp3", [{ atom: o }]);
+    const q = st().putOrbital("sp3", { at: { x: 5, y: 9 } })!;
+    const alone = st().relations;
+    st().placeOrbital(q, { on: { atom: o } }, "g", alone);
+    const ofTwo = one(st, own).shape!.way!;
+    st().placeOrbital(q, { at: { x: 5, y: 9 } }, "g", alone);
+    st().updateOrbitals([own], { way: ofTwo });
+    const byHand = st().relations;
+    st().placeOrbital(q, { on: { atom: o } }, "h", byHand);
+    st().placeOrbital(q, { at: { x: 6, y: 9 } }, "h", byHand);
+    expect(one(st, own).shape!.way).toBeCloseTo(ofTwo, 9);
+  });
+
+  it.each([
+    ["rightward", 1],
+    ["leftward", -1],
+  ])("a pi put on a bond drawn %s stays filled on the side it was filled", (_, way) => {
+    const { st } = editor();
+    st().addAtomBonded(st().addAtom(0, 0, "C"), way * L, 0);
+    const bond = st().model.bonds[0].id;
     const up = st().putOrbital("pi", { at: { x: 5, y: 9 } })!;
     const down = st().putOrbital("pi", { at: { x: 5, y: 9 }, swapped: true })!;
     const filledUp = (id: number) => {
