@@ -19,6 +19,7 @@ import { noteTurns } from "../store/turnJournal";
 import { noteFrames } from "../store/frameJournal";
 import type { Turn3D } from "../store/types";
 import type { View3D } from "./tools";
+import { withStepsGone } from "./changesSaid";
 import { addSaid } from "./ops";
 import { leftRoom, OUTSIDE_TOO, PAST_THE_FRAME, reachedPast } from "./reach";
 import { inScope, SEEN_KINDS, seenId, type Scope, type Selected } from "./scope";
@@ -194,8 +195,9 @@ export async function answer(
       trial.done();
     }
   }
+  const before = c.page();
   const made = act(() => e.make(c, planned.plan));
-  return made.ok ? { ok: true, answer: made.value, gave: [] } : refused(made.why);
+  return made.ok ? { ok: true, answer: withStepsGone(before, c.page(), made.value), gave: [] } : refused(made.why);
 }
 
 export type Turn = {

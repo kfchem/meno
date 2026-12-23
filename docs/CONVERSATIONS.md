@@ -862,7 +862,11 @@ one change set.
   - a structure's words and its compound number go with it; where part of
     it is left, they stay, on another of its atoms (`retied`);
   - a reaction arrow deleted leaves its words standing; an arrow between
-    atoms deleted leaves its atoms.
+    atoms deleted leaves its atoms;
+  - what it was on leaves the steps of the talk's slides (docs/PRESENTING.md,
+    *Steps*), and the answer says how many steps went, and how many show
+    less (`slideSteps`) - as every command's does that took any
+    (`changesSaid.ts` `withStepsGone`).
   And a workflow's steps, sets and wires (`wire:14`, as `read` gives a
   step's inputs and a set's wires), each as its own menu's *Delete* takes
   it: a wire taken away is the set unwired from the step, both left; a
@@ -1456,7 +1460,7 @@ on its card:
   atoms and an arrow between atoms*, *Moved a structure*, *Turned a
   structure over*, *Changed an atom and a bond*, *Coloured an atom*, *Added
   2 rows to a set* - a row a set there was gained, as a set added is
-  counted - then *as one undo step*
+  counted -, *Removed a structure and a slide's step* - then *as one undo step*
   (`changesSaid.ts` `changesCounted`, from the page before the turn's first
   change and after its last).
 - *Keep* lets the light and the faint drawing go, eased out; *Discard*

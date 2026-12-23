@@ -1,6 +1,19 @@
 import type { WorkspaceDocument } from "../document";
 import type { Shown3D } from "./change";
+import { stepsLess } from "../presenting/slideSteps";
 import { kindInfo } from "../workflow/kinds";
+
+/**
+ * What a change answers (`value`), with what it took of the slides' steps besides (docs/PRESENTING.md, *Steps*): they go with what they
+ * are on, and nothing else of the answer says so. As it is, where it took none.
+ */
+export function withStepsGone(before: Pick<WorkspaceDocument, "slides">, after: Pick<WorkspaceDocument, "slides">, value: unknown): unknown {
+  const { gone, less } = stepsLess(before, after);
+  if ((!gone && !less) || typeof value !== "object" || value === null || Array.isArray(value)) return value;
+  const steps = (n: number) => (n === 1 ? "1 step of the talk's slides" : `${n} steps of the talk's slides`);
+  const said = [...(gone ? [`${steps(gone)} went with what ${gone === 1 ? "it" : "they"} showed`] : []), ...(less ? [`${steps(less)} ${less === 1 ? "shows" : "show"} less than before`] : [])];
+  return { ...value, slideSteps: said.join("; ") };
+}
 
 /** What a turn's changes leave to say besides that it changed the page, as the card and the column say it alike. */
 export type RunsAgainOf = { id: number | string; kind: string };
@@ -20,7 +33,7 @@ export function discardedSaid(result: "dropped" | "running" | "since" | "none"):
 }
 
 /** A page as the turn's changes are told from: what of it they are counted in. */
-type Page = Pick<WorkspaceDocument, "model" | "arrows" | "pluses" | "relations" | "captions" | "texts" | "steps" | "sets" | "wires"> & Partial<Pick<WorkspaceDocument, "molecules3d">>;
+type Page = Pick<WorkspaceDocument, "model" | "arrows" | "pluses" | "relations" | "captions" | "texts" | "steps" | "sets" | "wires"> & Partial<Pick<WorkspaceDocument, "molecules3d" | "slides">>;
 
 /**
  * What a turn deleted, as it stood before: drawn faint where it was till its changes are kept or discarded (components/ConversationGone2D).
@@ -160,6 +173,7 @@ export function changesCounted(was: Page, now: Page, shown?: Shown3D): string {
   };
   const gone = <T extends { id: number }>(a: readonly T[] | undefined, b: readonly T[] | undefined) => (a ?? []).filter((x) => !idsOf(b).has(x.id));
   const some = (n: number, one: string, many: string) => (n ? [counted(n, one, many)] : []);
+  const slideSteps = stepsLess(was, now);
   const removed = [
     ...some(goneWhole.length, "structure", "structures"),
     ...some(goneAtoms, "atom", "atoms"),
@@ -171,6 +185,8 @@ export function changesCounted(was: Page, now: Page, shown?: Shown3D): string {
     ...some(gone(was.texts, now.texts).length, "text", "texts"),
     ...some(gone(was.steps, now.steps).length, "step", "steps"),
     ...some(gone(was.sets, now.sets).length, "set", "sets"),
+    // (what a talk showed step by step, gone with what it was on: nothing on the page says it)
+    ...some(slideSteps.gone, "slide's step", "slides' steps"),
   ];
   const put = [
     ...some(newStructures.length, "structure", "structures"),
@@ -222,6 +238,7 @@ export function changesCounted(was: Page, now: Page, shown?: Shown3D): string {
       : []),
     ...some((now.steps ?? []).filter((s) => stepsWas.has(s.id) && JSON.stringify(stepsWas.get(s.id)!.options) !== JSON.stringify(s.options)).length, "step's options", "steps' options"),
     ...some(reshaped, "3D structure's shape", "3D structures' shapes"),
+    ...some(slideSteps.less, "slide's step", "slides' steps"),
   ];
   // (rows a set there was gained - a structure, a molecule or a picture it did not hold; a structure it held, though its atoms changed,
   //  is none - said with the set, as a set added is said)

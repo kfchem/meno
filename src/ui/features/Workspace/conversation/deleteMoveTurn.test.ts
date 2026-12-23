@@ -216,6 +216,29 @@ describe("a conversation deletes", () => {
     expect(answer.removed).toBeUndefined();
   });
 
+  it("says what went of the slides' steps with it: a step whose only thing it was, and one that shows less - and nothing where none did", async () => {
+    // (ethanol, and an arrow beside it: one step on each, and one on both)
+    const structure = { structure: 1 } as const;
+    const arrow = { thing: "arrow" as const, id: 1 };
+    const steps = [[structure], [arrow], [structure, arrow]].map((things, i) => ({ id: i + 1, motion: "in" as const, things, start: "click" as const, seconds: 0.5 }));
+    const talk = () => page(ethanol(), { arrows: [{ id: 1, x: 40, y: 10, angle: 0, length: 6 }], nextArrowId: 2, slides: [{ id: 1, x: 40, y: 15, w: 160, h: 90, steps }], nextSlideId: 2 });
+    const p = talk();
+    const before = p.doc.getState().slides;
+    await p.turn({ command: "delete", ids: ["arrow:1"] });
+    expect(p.answers()[0]).toEqual({ ok: true, answer: { deleted: ["arrow:1"], slideSteps: "1 step of the talk's slides went with what it showed; 1 step of the talk's slides shows less than before" } });
+    expect(p.talking().changes).toBe("Changed a slide's step and removed an arrow and a slide's step, as one undo step.");
+    expect(p.doc.getState().slides![0].steps!.map((s) => s.things)).toEqual([[structure], [structure]]);
+    p.store.getState().keepConversationChanges(p.id);
+    p.doc.undo();
+    expect(p.doc.getState().slides).toEqual(before);
+    // (an atom of the structure alone: each step is on what is left of it, and nothing is said)
+    const q = talk();
+    await q.turn({ command: "delete", ids: ["atom:1"] });
+    expect(q.answers()[0]).toMatchObject({ ok: true, answer: { deleted: ["atom:1"] } });
+    expect((q.answers()[0].answer as Record<string, unknown>).slideSteps).toBeUndefined();
+    expect(q.doc.getState().slides![0].steps!.map((s) => s.things.length)).toEqual([1, 1, 2]);
+  });
+
   it("refuses in plain words what it does not delete, naming nothing on the card - the page untouched", async () => {
     const p = page(ethanol());
     const before = p.doc.getState();
