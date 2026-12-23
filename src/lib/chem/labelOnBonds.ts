@@ -103,12 +103,16 @@ export function misfit(read: OnBonds | null, bonds: readonly BondOut[]): { el: s
   return out > read.takes && !takes.includes(valence) ? { el, valence, takes } : null;
 }
 
-/** A whole molecule on a bond that is a pair lent: the pair its first atom's to give, or its boron's place to take one, all its H kept. */
+/**
+ * A whole molecule on a bond, all its H kept: a pair lent, its first atom's to give or its boron's place to take one, or the double bond
+ * of an ylide (PH3, SMe2).
+ */
 function wholeOn(s: GroupStructure, bonds: readonly BondOut[]): GroupStructure {
   const { el, charge = 0, hs } = s.atoms[0];
-  if (!bonds.every((b) => lent(b, el))) return s;
-  if (LENDS.has(el)) return { ...s, attach: [0], lends: [true] };
-  return takesPairGroup13.has(el) ? { ...s, attach: [0], atoms: s.atoms.map((a, i) => (i ? a : { ...a, hs: hs ?? implicitHydrogens(el, ownBonds(s, 0), charge) })) } : s;
+  const pair = bonds.every((b) => lent(b, el));
+  if (pair && LENDS.has(el)) return { ...s, attach: [0], lends: [true] };
+  if (pair && !takesPairGroup13.has(el)) return s;
+  return { ...s, attach: [0], atoms: s.atoms.map((a, i) => (i ? a : { ...a, hs: hs ?? implicitHydrogens(el, ownBonds(s, 0), charge) })) };
 }
 
 /** The orders of a label's bonds together, a pair lent and a hydrogen bond aside. */

@@ -11,7 +11,7 @@ import type { Model } from "./types";
 import { measured } from "../../../../testing/timeouts";
 
 // A carbon typed with its hydrogens - CH2, H2C, CH3, CH - is written out so: drawn labelled, its hydrogens its bonds' own, the compound
-// as it was. Typed H its bonds do not give are said, the carbon drawn with its bonds' own.
+// as it was. Typed H its bonds do not give are said, the carbon drawn with its bonds' own - as another element's are.
 
 /** A store holding `smiles` drawn, and a way to type `typed` over its `index`-th atom as the label box keeps it. */
 function typing(smiles: string) {
@@ -77,6 +77,26 @@ describe("a carbon typed with its hydrogens", () => {
     expect(useNotices.getState().notices.find((n) => n.id === "carbon-written-hydrogens")?.text).toBe(
       "CH was typed on a carbon whose bonds leave it two H: it is drawn CH2, as its bonds have it.",
     );
+  }, measured(3000));
+
+  it("another element is drawn with its bonds' hydrogens too, and that said where those typed are not them: NH2, OH, SH in a chain", () => {
+    for (const [index, typed, drawn, text] of [
+      [1, "NH2", "NH", "NH2 was typed where the bonds leave nitrogen one H: it is drawn NH, as its bonds have it."],
+      [1, "OH", "O", "OH was typed where the bonds leave oxygen no H: it is drawn O, as its bonds have it."],
+      [1, "SH", "S", "SH was typed where the bonds leave sulfur no H: it is drawn S, as its bonds have it."],
+      [0, "NH", "H2N", "NH was typed where the bonds leave nitrogen two H: it is drawn NH2, as its bonds have it."],
+      [1, "NH3+", "N+H2", "NH3+ was typed where the bonds leave nitrogen two H: it is drawn NH2+, as its bonds have it."],
+    ] as const) {
+      useNotices.setState({ notices: [] });
+      const t = typing("CCC");
+      t.type(index, typed);
+      expect(t.labels().join(" "), typed).toContain(drawn);
+      expect(useNotices.getState().notices.map((n) => n.text), typed).toEqual([text]);
+    }
+    // (and nothing where they are: an amine's NH2, a secondary one's NH, an alcohol's OH, a charge's NH3+ and O-)
+    useNotices.setState({ notices: [] });
+    for (const [index, typed] of [[0, "NH2"], [1, "NH"], [0, "OH"], [0, "NH3+"], [0, "O-"], [1, "O"], [0, "N"]] as const) typing("CCC").type(index, typed);
+    expect(useNotices.getState().notices).toEqual([]);
   }, measured(3000));
 
   it("typed as C alone, is written out with its hydrogens too: a bare C would say it has none (Brecher 2008, GR-2.1.1)", () => {

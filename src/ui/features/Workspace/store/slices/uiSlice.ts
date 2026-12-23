@@ -6,7 +6,7 @@ import { gestureStep } from "../../../../../lib/doc/document";
 import { marksAll } from "../../../../../lib/chem/captions";
 import * as ops from "../../document";
 import type { WorkspaceDocument } from "../../document";
-import { EditorState, type Atom } from "../types";
+import { EditorState, type Atom, type Model } from "../types";
 import type { LeftOut } from "../../utils/readNotes";
 import { StoreApi } from "zustand";
 import { styleOf, type StyleChoice } from "../../../../../lib/chem/style";
@@ -19,7 +19,8 @@ import { keptAsWords } from "../../chem/keptAsWords";
 import { labelTextOf, readLabel } from "../../utils/labelTyping";
 import { abbreviationOf, labelRefused } from "../../../../../lib/chem/abbreviations";
 import { hydrogensKept } from "../../../../../lib/chem/labelOnBonds";
-import { implicitHydrogens } from "../../../../../lib/chem/molecule";
+import { hydrogensOn } from "../../../../../lib/chem/perception/hydrogens";
+import { ELEMENTS } from "../../../../../lib/chem/elements";
 import { restyledDocument } from "../../restyle";
 import { easeStyle } from "../../styleEase";
 import { haworthLabelsStepped, haworthStemsClose } from "../../projections/haworthLabels";
@@ -113,7 +114,8 @@ export function createUiSlice(
       // (a carbon typed - C alone, or with its H: how many were typed - written out: a bare C would say it has none, IUPAC
       // GR-2.1.1)
       const typedC = read.kind === "element" && read.el === "C" ? /^\d*C(H(\d*))?/.exec(value) : null;
-      const typedH = typedC?.[1] ? typedC : null;
+      // (the H typed with an element, of a carbon or any other: NH2, OH)
+      const typedH = read.kind === "element" && !named ? /^\d*[A-Z][a-z]?H(\d*)/.exec(value) : null;
       // (not the C a corner opens with from the menu, kept as it was with nothing typed: that carbon stays as it is drawn - one
       //  opened so is never one begun by a letter typed, `grow`)
       const untouched = !!how?.untouched;
@@ -168,23 +170,29 @@ export function createUiSlice(
         const close = haworthStemsClose(labelled.model);
         return steps.length || close.length ? ops.placeAtoms(labelled, steps, close) : labelled;
       });
-      // (the H typed are not what its bonds give - CH2 on a carbon of three bonds - said: it is drawn with its bonds' own, the
-      // compound as drawn; a label never changes it)
+      // (the H typed are not what its bonds give - CH2 on a carbon of three bonds, NH2 in a chain - said: it is drawn with its bonds'
+      // own, the compound as drawn; a label never changes it)
       if (changed && typedH) {
-        const typedCount = typedH[2] ? Number(typedH[2]) : 1;
+        const typedCount = typedH[1] ? Number(typedH[1]) : 1;
+        const el = read.kind === "element" ? read.el : "";
         const model = get().model;
         const off = ids.flatMap((i) => {
           const a = model.atoms.find((x) => x.id === i);
-          if (!a) return [];
-          const has = carbonHydrogens(model, a);
-          return has === typedCount ? [] : [has];
+          // (its letters kept - NaH, NH3 on a carbon - it is words, or a ligand: ../../chem/keptAsWords)
+          if (!a || a.el !== el) return [];
+          const has = hydrogensDrawn(model, a);
+          return has === typedCount ? [] : [{ has, drawn: labelTextOf({ ...a, el: `${el}${has === 0 ? "" : has === 1 ? "H" : `H${has}`}` }) || el }];
         });
         if (off.length) {
-          const has = off[0];
+          const { has, drawn } = off[0];
+          const left = HYDROGENS[has] ?? `${has} H`;
           useNotices.getState().show({
             id: "carbon-written-hydrogens",
             title: "Hydrogens as the bonds give them",
-            text: `${value} was typed on a carbon whose bonds leave it ${HYDROGENS[has] ?? `${has} H`}: it is drawn ${has === 0 ? "C" : has === 1 ? "CH" : `CH${has}`}, as its bonds have it.`,
+            text:
+              el === "C"
+                ? `${value} was typed on a carbon whose bonds leave it ${left}: it is drawn ${drawn}, as its bonds have it.`
+                : `${value} was typed where the bonds leave ${NAMES.get(el) ?? el} ${left}: it is drawn ${drawn}, as its bonds have it.`,
           });
         }
       }
@@ -408,8 +416,14 @@ export function createUiSlice(
 /** A count of H in words, as the notices say it. */
 const HYDROGENS = ["no H", "one H", "two H", "three H", "four H"];
 
-/** How many H a carbon of `model` carries, as its bonds leave it (lib/chem/molecule `implicitHydrogens`). */
-function carbonHydrogens(model: { bonds: readonly { a: number; b: number; order: number }[] }, a: Pick<Atom, "id" | "charge" | "radical">): number {
-  const sum = model.bonds.reduce((t, b) => t + (b.a === a.id || b.b === a.id ? b.order : 0), 0);
-  return implicitHydrogens("C", sum, a.charge ?? 0, a.radical);
+const NAMES = new Map(ELEMENTS.map((e) => [e.symbol, e.name]));
+
+/** How many H an atom of `model` carries, as its bonds leave it (lib/chem/perception/hydrogens). */
+function hydrogensDrawn(model: Pick<Model, "atoms" | "bonds">, a: Atom): number {
+  const at = new Map(model.atoms.map((x, i) => [x.id, i]));
+  return hydrogensOn(
+    model.atoms,
+    model.bonds.map((b) => ({ ...b, a: at.get(b.a)!, b: at.get(b.b)! })),
+    at.get(a.id)!,
+  );
 }

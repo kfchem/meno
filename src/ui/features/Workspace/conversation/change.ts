@@ -445,11 +445,15 @@ export function planSet(page: WorkspaceDocument, scope: Scope, args: Record<stri
       if (!label) return { ok: false, why: `Give ${name}'s label, as the person types one: {"command": "set", "id": "${name}", "label": "OH"}` };
       // (a label that would be kept as words - letters Meno reads as nothing, a formula it refuses: never written by a tool, the atom's chemistry lost)
       const bonded = page.model.bonds.some((b) => b.a === atom.id || b.b === atom.id);
-      const words = readLabel(label, isElementSymbol).kind === "text" || hydrogensKept(label, bonded) ? keptAsWords({ ...page.model, atoms: page.model.atoms.map((a) => (a.id === atom.id ? { id: a.id, x: a.x, y: a.y, r: a.r, el: label } : a)) }, atom.id) : null;
+      const written = readLabel(label, isElementSymbol).kind === "text" || hydrogensKept(label, bonded) ? { ...page.model, atoms: page.model.atoms.map((a) => (a.id === atom.id ? { id: a.id, x: a.x, y: a.y, r: a.r, el: label } : a)) } : null;
+      const words = written && keptAsWords(written, atom.id);
       if (words === "compound") return { ok: false, why: `${label} is a compound, not a group: ${name} has bonds, and a label on it is what is bonded there` };
       if (words === "short") return { ok: false, why: `${label} takes two bonds, and ${name} has one: add the atom after it first, then set the label` };
       if (words || (readLabel(label, isElementSymbol).kind === "text" && labelRefused(label)))
         return { ok: false, why: `Meno reads ${JSON.stringify(label)} as neither an element nor a group it knows: a label is written as the person types one, as OH, NH2, OMe or N+` };
+      // (a group with more bonds than it has room for - NHBoc or OMe in a chain -, as a bond's order is judged below)
+      const over = written && marksOf(written).valence.get(atom.id);
+      if (over && (marksOf(page.model).valence.get(atom.id)?.valence ?? -1) < over.valence) return { ok: false, why: `${name} was not labelled ${label}: it would read "${valenceMessage(label, over)}"` };
       return { ok: true, plan: { what, atom, label } };
     }
     if (isGroup(atom)) return { ok: false, why: `${atom.el} is a group: its H's and charge are written in its label. Write the label anew: {"command": "set", "id": "${name}", "label": "..."}` };

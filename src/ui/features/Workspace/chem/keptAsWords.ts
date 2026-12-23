@@ -1,7 +1,7 @@
 /**
  * Whether an atom's label is words, none of it chemistry Meno reads: letters that read as nothing, or a compound's name or formula - MeOH,
- * THF, NH3 - on an atom that has bonds it is no part of (lib/chem/labelOnBonds): what is said where one is written, and where a bond is
- * drawn to one, so that no atom is lost in silence.
+ * THF, NH3 - on an atom that has bonds it is no part of (lib/chem/labelOnBonds): what is said where one is written, and where a bond
+ * drawn, changed or deleted makes one, so that no atom is lost in silence.
  */
 import { labelRead, waysOut } from "../../../../lib/chem/abbreviationPlace";
 import { abbreviationOf, readsAsNothing } from "../../../../lib/chem/abbreviations";
@@ -24,8 +24,15 @@ export function keptAsWords(model: Pick<Model, "atoms" | "bonds">, id: number): 
   return ways.length && abbreviationOf(a.el) ? "compound" : null;
 }
 
-/** The first compound's label of `after` that a bond drawn has made words: none of `before`'s, and there with no bond of its own, or none. */
-export function madeWords(before: Pick<Model, "atoms" | "bonds">, after: Pick<Model, "atoms" | "bonds">): string | null {
-  const a = after.atoms.find((x) => keptAsWords(after, x.id) === "compound" && before.atoms.some((y) => y.id === x.id && y.el === x.el) && !keptAsWords(before, x.id));
-  return a?.el ?? null;
+/**
+ * The first label a change of its bonds has made words, and what it is there: a compound's that a bond is drawn to, or an atom's with what
+ * it carries that has lost one of the two it takes - CHOH with its neighbour deleted. Null where none has become so.
+ */
+export function madeWords(before: Pick<Model, "atoms" | "bonds">, after: Pick<Model, "atoms" | "bonds">): { label: string; as: "compound" | "short" } | null {
+  for (const x of after.atoms) {
+    if (x.abbrev || isElementSymbol(x.el)) continue;
+    const as = keptAsWords(after, x.id);
+    if ((as === "compound" || as === "short") && before.atoms.some((y) => y.id === x.id && y.el === x.el) && !keptAsWords(before, x.id)) return { label: x.el, as };
+  }
+  return null;
 }

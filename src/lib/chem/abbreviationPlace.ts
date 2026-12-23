@@ -8,7 +8,7 @@ import { kekuleOrders } from "./kekulize";
 import { readOnBonds, type BondOut, type OnBonds } from "./labelOnBonds";
 import { metal, takesPairGroup13 } from "./perception/elements";
 import { implicitHydrogens, valenceOrder, type AbbreviationStructure, type AtomChem } from "./molecule";
-import type { ValenceBond } from "./perception/hydrogens";
+import { LABEL_VALENCES, type ValenceBond } from "./perception/hydrogens";
 import { readSmiles, type SmilesAtom } from "./smiles";
 import { movedBond } from "./structureBonds";
 import * as ownMath from "../ownMath";
@@ -394,14 +394,15 @@ export function drawnAsSaid(s: GroupStructure, ways: readonly BondOut[] = []): G
     const usual = usualOf(i, sum[i]);
     if (a.hs > usual) {
       // (more than it takes by single bonds, drawn; those its bonds out as drawn leave no place for - or a pair a boron's H leave
-      //  one for: BH3 on an amine - kept on it)
-      const own = outside.has(i) && takesPairGroup13.has(a.el) ? a.hs : Math.min(a.hs, Math.max(usual, usualOf(i, singly[i])));
+      //  one for: BH3 on an amine; or that a higher valence of it holds: PH3 on a double bond - kept on it)
+      const holds = outside.has(i) && (takesPairGroup13.has(a.el) || (ways.length > 0 && !!LABEL_VALENCES[a.el]?.includes(sum[i] + a.hs)));
+      const own = holds ? a.hs : Math.min(a.hs, Math.max(usual, usualOf(i, singly[i])));
       for (let k = own; k < a.hs; k++) {
         atoms.push({ el: "H", hs: 0 });
         bonds.push({ a1: i, a2: atoms.length - 1, order: 1 });
         sum[i]++;
       }
-      if (own > usual) atoms[i] = { ...a, valence: sum[i] + own };
+      if (own !== usualOf(i, sum[i])) atoms[i] = { ...a, valence: sum[i] + own };
     } else if (a.hs < usual) {
       if (usual - a.hs === 1 && !outside.has(i) && (a.el !== "C" || pi.has(i))) atoms[i] = { ...a, radical: "doublet" };
       else atoms[i] = { ...a, valence: sum[i] + a.hs };

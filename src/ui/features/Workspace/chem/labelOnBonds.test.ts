@@ -183,6 +183,41 @@ describe("a whole molecule is hung on no bond", () => {
     }
   });
 
+  // (by hand: each label's letters, a methyl for each bond, or a =CH2 - SO2NH2 is S, O2 and NH2)
+  it.each([
+    ["NHBoc", "C6H13NO2", "C7H16NO2", "C8H19NO2", "C6H12NO2"],
+    ["NHAc", "C3H7NO", "C4H10NO", "C5H13NO", "C3H6NO"],
+    ["NHTs", "C8H11NO2S", "C9H14NO2S", "C10H17NO2S", "C8H10NO2S"],
+    ["NHMe", "C2H7N", "C3H10N", "C4H13N", "C2H6N"],
+    ["NHBn", "C8H11N", "C9H14N", "C10H17N", "C8H10N"],
+    ["NHCbz", "C9H11NO2", "C10H14NO2", "C11H17NO2", "C9H10NO2"],
+    ["NHFmoc", "C16H15NO2", "C17H18NO2", "C18H21NO2", "C16H14NO2"],
+    ["NHPh", "C7H9N", "C8H12N", "C9H15N", "C7H8N"],
+    ["CHO", "C2H4O", "C3H7O", "C4H10O", "C2H3O"],
+    ["CO2H", "C2H4O2", "C3H7O2", "C4H10O2", "C2H3O2"],
+    ["CONH2", "C2H5NO", "C3H8NO", "C4H11NO", "C2H4NO"],
+    ["SO2NH2", "CH5NO2S", "C2H8NO2S", "C3H11NO2S", "CH4NO2S"],
+  ])("%s keeps its H by one bond, two, three and a double one, and is marked from the second on", (label, one, two, three, double) => {
+    const drawn = [around(label, "C"), around(label, "C", "C"), around(label, "C", "C", "C"), { ...around(label, "C"), bonds: [tie(101, 1, 2, 2)] }];
+    [one, two, three, double].forEach((formula, k) => {
+      const m = drawn[k];
+      expect([formulaOf(m), ...Object.values(filesOf(m)).map(formulaByNumbers), formulaOf(allExpanded(m))], `${label} ${k}`).toEqual(Array.from({ length: PLACES + 2 }, () => formula));
+      expect([...marksOf(m).valence.keys()], `${label} ${k}`).toEqual(k ? [1] : []);
+    });
+  });
+
+  it("an ylide's P or S keeps the H its label has: PH3, PH2Me and SH2 on a double bond", () => {
+    // (by hand: H2C=PH3 is CH5P, H2C=PH2-CH3 C2H7P, H2C=SH2 CH4S)
+    for (const [label, formula, hs] of [["PH3", "CH5P", 3], ["PH2Me", "C2H7P", 2], ["PHMe2", "C3H9P", 1], ["SH2", "CH4S", 2]] as const) {
+      const m: Model = { atoms: [atom(1, "C", 0, 0), atom(2, label, 1.5, 0)], bonds: [tie(101, 1, 2, 2)] };
+      expect(read(m), label).toEqual({ key: keyOf(allExpanded(m)), formula, files: Array.from({ length: PLACES }, () => formula) });
+      // (all of them on it, none drawn as an atom)
+      expect(allExpanded(m).atoms.filter((a) => a.el === "H"), label).toEqual([]);
+      expect(keyOf(m), label).toMatch(new RegExp(`(^|;)[PS]\\|0\\|${hs}\\|`));
+      expect(marksOf(m).valence.size, label).toBe(0);
+    }
+  });
+
   it("a group's S or P between two bonds is given no H: SPh and PPh2 are marked, and PPh2 with a =O drawn on it is right", () => {
     for (const [label, formula, said] of [
       ["SPh", "C9H13S", "SPh does not fit its bonds: a valence of 3, where sulfur takes 2, 4 or 6."],
@@ -284,6 +319,36 @@ describe("typed on an atom", () => {
     s().addAtomBonded(3, 3.9, 0.75);
     expect(said()).toEqual([]);
     expect(read(s().model)).toMatchObject({ key: keyOf(drawnOut("CCC(C)O")), formula: "C4H10O" });
+  });
+
+  it("one left with one of its two bonds is said to be words until the other is drawn, however the bond went, and undo makes it the group again", () => {
+    const TEXT = "Kept as words: CHOH takes two bonds, and now has one: it is kept as words until the other is drawn. Undo brings back what was deleted.";
+    type Store = ReturnType<ReturnType<typeof page>["s"]>;
+    const WAYS: ((s: Store) => void)[] = [
+      (s) => s.deleteAtom(4),
+      (s) => s.deleteBond(103),
+      (s) => void s.deleteNamed({ atoms: [4] }),
+      (s) => {
+        s.setSel({ atoms: new Set([4]), bonds: new Set() });
+        s.deleteSelection();
+      },
+    ];
+    for (const go of WAYS) {
+      const { s, doc } = page(chain("C", "C", "CHOH", "C"));
+      expect(formulaOf(s().model)).toBe("C4H10O");
+      go(s());
+      expect(said()).toEqual([TEXT]);
+      words({ atoms: s().model.atoms.slice(0, 3), bonds: s().model.bonds }, "CHOH");
+      doc.undo();
+      expect(formulaOf(s().model)).toBe("C4H10O");
+    }
+    // (an ylide's PPh3 on a bond made single; and nothing said of an NHBoc, a group by its one bond whatever is deleted beside it)
+    const ylide = page({ atoms: [atom(1, "C", 0, 0), atom(2, "PPh3", 1.5, 0)], bonds: [tie(101, 1, 2, 2)] });
+    ylide.s().setBondOrder(101, 1);
+    expect(said()).toEqual(["Kept as words: PPh3 is a compound, not a group, so with this bond on it, it is kept as words. Undo brings the bond back as it was."]);
+    const amine = page(chain("C", "C", "C", "NHBoc"));
+    amine.s().deleteAtom(1);
+    expect(said()).toEqual([]);
   });
 
   it("a group or an element is that, and nothing is said: CHOH in a chain, CO2Na, NH2 typed NH2, CH2", () => {
