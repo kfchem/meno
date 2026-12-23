@@ -51,6 +51,13 @@ its version in every workflow that uses it, in a change of its own.
 
 ## Each release
 
+One list, in the order it is done. Each line says what to do, and *Right:*
+how to see that it is. Stop at the first line that is not right: a draft
+that fails one is not published.
+
+In the commands, `v0.2.0` stands for the version being released and
+`v0.1.0` for the last one published.
+
 Builds carry PDFium's library (docs/PDF.md): `node scripts/fetch-pdfium.mjs`
 fetches it at the release pinned there, checks its SHA-256 and puts it in
 `src-tauri/pdfium/<system>/` - the CI and the release workflow run it
@@ -61,44 +68,199 @@ on a computer with little of it (about 2 GB where there are 8 or fewer):
 `npm run build` and `npm run typecheck` give it 4 GB
 (`--max-old-space-size`), so that a build does not stop there.
 
-1. On a branch: raise the version, the same in both `package.json` and
+### Before the tag
+
+1. On a branch, raise the version, the same in `package.json` and
    `src-tauri/Cargo.toml` (the app takes its version from `package.json`),
-   bring the third-party notices up to date (`npm run notices`, see
-   *Third-party notices*, below), and merge it into `main` as usual. Before that, see which files Meno
-   carries no longer since the last release, and add each to the Windows
-   installer's hook (see *What an installed Meno does*, below) - each the
-   installer carried, that is, as `bundle.resources` in
+   and in the two lock files, `package-lock.json` and `src-tauri/Cargo.lock`.
+   *Right:* `git diff --stat` shows those four files, and
+   `npm run check:tauri` passes.
+2. On the same branch, bring the third-party notices up to date
+   (`npm run notices`, see *Third-party notices*, below). *Right:*
+   `scripts/licenses/notices.test.mjs` passes, in `npm test`.
+3. See which files Meno carries no longer since the last release, and add
+   each to the Windows installer's hook (see *What an installed Meno does*,
+   below) - each the installer carried, that is, as `bundle.resources` in
    `src-tauri/tauri.windows.conf.json` picks them (a plugin's
    `requirements.in` is not among them):
 
    ```bash
-   git diff --name-status --diff-filter=DR "$(git describe --tags --abbrev=0)" -- src-tauri/resources
+   git diff --name-status --diff-filter=DR v0.1.0 -- src-tauri/resources
    ```
-2. Tag `main` with the version, prefixed `v`, and push the tag:
+
+   *Right:* every such file listed is named in `src-tauri/windows/hooks.nsh`.
+4. Write the release notes: what a user can do now that they could not, and
+   what was put right. *Right:* each thing they name is in `main`.
+5. Merge the branch into `main` as usual, and wait for CI's run on the
+   commit that is to be tagged:
 
    ```bash
-   git tag v0.2.0 origin/main
-   git push origin v0.2.0
+   git fetch origin
+   gh run list --workflow ci.yml --commit "$(git rev-parse origin/main)"
    ```
 
-   The workflow refuses a tag that is not the version in both files.
-3. The workflow builds the Windows installer (NSIS, per user) and its
-   update, then the Mac's disk image and its update, signs the updates,
-   and puts them all on a **draft** release with `latest.json`, which
-   names an update for each (`windows-x86_64`, `darwin-aarch64`). The Mac
-   job waits for the Windows one: each reads `latest.json`, adds its own
-   and puts it back whole. Each job then checks that its update's
-   signature names the version it is released as (see below).
-4. If the run passed: try the draft's installers, write the release notes on
-   the release page if you like, and publish it. The Menos installed find it
-   the next time they look - shortly after they start, and once a day while
-   they run. Never publish the draft of a run that failed. (Editing the
-   notes does not change `latest.json`, whose `notes` were written as the
-   workflow ran; Meno does not show them for now.)
-5. Publishing also rebuilds the website (`.github/workflows/pages.yml`):
-   its download buttons, the version and the files' sizes come from the
-   release just published. If the release's files are ever named
-   otherwise, change `ASSETS` in `scripts/site/release.mjs` to match.
+   *Right:* the run is complete and every job passed. It runs the frontend's
+   typecheck, lint, tests and build on Linux, the tests on Windows, and the
+   Rust check, clippy and tests on Windows and macOS. A run cancelled
+   because a later push came is no result: run it again.
+6. CI does not run the frontend's tests on a Mac: run `npm test` there, on
+   that commit. *Right:* it passes. Look through CI's test counts for Linux
+   and Windows too: a suite that did not run is not a suite that passed.
+7. On a Mac and on Windows, build that commit (`npm run tauri build`) and
+   run the GUI scenarios whose names begin `conformance-`, and any for what
+   changed since the last release (`scripts/gui/README.md`). *Right:* each
+   shot shows what the head of its scenario says it must. What a scenario
+   needs and was not there (a plugin, a sample file) is said, not passed
+   over.
+8. With nothing else running on the computer, time Clean-up:
+   `npm run layout-timing-command`. *Right:* it passes, and its times are
+   not clearly longer than the last release's, timed on the same computer.
+9. Render a film with molecules that change in it, on a Mac and on Windows
+   (*Render…* on a molecule's menu, with the plugin that renders). *Right:*
+   each film plays through, with no frame missing and nothing jumping.
+
+### The tag and the draft
+
+10. Tag `main` with the version, prefixed `v`, and push that tag alone:
+
+    ```bash
+    git tag v0.2.0 origin/main
+    git push origin v0.2.0
+    ```
+
+    *Right:* `gh run list --workflow release.yml` shows a run for the tag.
+    (The workflow refuses a tag that is not the version in both
+    `package.json` and `Cargo.toml`.)
+11. Wait for the run. It builds the Windows installer (NSIS, per user) and
+    its update, then the Mac's disk image and its update, signs the updates,
+    and puts them all on a **draft** release with `latest.json`. The Mac job
+    waits for the Windows one: each reads `latest.json`, adds its own and
+    puts it back whole. *Right:* both jobs passed, each with its step *The
+    update is signed for this version*. Never publish the draft of a run
+    that failed.
+12. Fetch the draft's files into an empty folder:
+    `gh release download v0.2.0 --dir <folder>`. *Right:* there are six -
+    `Meno_0.2.0_x64-setup.exe` and its `.sig`, `Meno_0.2.0_aarch64.dmg`,
+    `Meno_aarch64.app.tar.gz` and its `.sig`, and `latest.json`.
+13. Read `latest.json`. *Right:* its `version` is `0.2.0`; it names an
+    update for `windows-x86_64` and for `darwin-aarch64`, at this tag's
+    files; and each `signature` is what the `.sig` file of the file it names
+    holds.
+14. Check that the Menos installed will accept each update: from the
+    repository, run this on `Meno_0.2.0_x64-setup.exe` and on
+    `Meno_aarch64.app.tar.gz`, each beside its `.sig`, with the last
+    release's `plugins.updater.pubkey` in `src-tauri/tauri.conf.json`
+    (the key has not changed unless this release changes it on purpose):
+
+    ```bash
+    node -e '
+    const c = require("node:crypto"), fs = require("node:fs");
+    const b64 = (s) => Buffer.from(s, "base64");
+    const line = (s) => b64(b64(s).toString().split("\n")[1]);
+    const pub = line(require("./src-tauri/tauri.conf.json").plugins.updater.pubkey);
+    const sig = line(fs.readFileSync(process.argv[1] + ".sig", "utf8"));
+    const key = c.createPublicKey({ key: Buffer.concat([b64("MCowBQYDK2VwAyEA"), pub.subarray(10)]), format: "der", type: "spki" });
+    const hash = c.createHash("blake2b512").update(fs.readFileSync(process.argv[1])).digest();
+    const ok = sig.subarray(2, 10).equals(pub.subarray(2, 10)) && c.verify(null, hash, key, sig.subarray(10));
+    console.log(ok ? "signed with this key" : "NOT signed with this key");
+    process.exit(ok ? 0 : 1);
+    ' <folder>/Meno_aarch64.app.tar.gz
+    ```
+
+    *Right:* `signed with this key`, for both.
+15. Put the release notes on the draft's page. *Right:* the draft shows
+    them. (`latest.json`'s `notes` were written as the workflow ran and do
+    not change; Meno does not show them for now.)
+
+### The draft, on Windows and on a Mac
+
+Do every line of this part on both. Keep a copy of `settings.json`
+beforehand (`scripts/gui/README.md` says where it is). What Meno asks
+before it uses the network is answered by the person at the computer.
+
+16. With the last release installed, make a workspace to open later: a
+    drawing, a molecule in 3D and a PDF of your own making, saved as a
+    `.meno`. *Right:* the file is there; Settings, *Network* reads the last
+    version.
+17. Install the draft over it, as a person would: on Windows open the
+    installer; on a Mac open the disk image and drag Meno over the one in
+    Applications. *Right:* it installs without error (a Mac may need letting
+    through once, see *The Mac*, below).
+18. Start Meno. *Right:* its window and page show, Settings, *Network* reads
+    the new version, and what was set before is still set.
+19. Open the workspace of step 16, save it, close it and open it again.
+    *Right:* each time everything is where it was and looks as it did, and
+    nothing says an error.
+20. Run one calculation (a plugin's step of a workflow, or an optimisation
+    of a molecule). *Right:* it ends done, its result is on the page, and
+    its output can be opened.
+21. Open a PDF, scroll it, select some of its text, and keep it in a saved
+    workspace. *Right:* its pages are sharp, the text selects, and it is
+    there when the workspace is opened again.
+22. Copy a drawing and a molecule in 3D, and paste into a slide program.
+    *Right:* each looks as it does on the page. On Windows, double-click the
+    pasted structure: it opens in the new Meno.
+23. Open each section of Settings in turn: *General*, *Drawing*, *3D*,
+    *Chemistry*, *Files*, *Calculations*, *Conversations*, *Plugins*,
+    *Dictionary* and *Network*. *Right:* each shows its contents, none is
+    empty or says an error. (A Mac may ask to use a key Meno keeps, since
+    each build is signed anew.)
+24. Look at each kind of 3D view:
+    - a molecule in its primary and its secondary style (double-click it);
+    - a PDB entry, as ribbons with what is bound as atoms;
+    - an orbital or a density;
+    - a set of conformers, stepped through, and laid out as a grid;
+    - a vibration, moving;
+    - the style's preview in Settings, *3D*;
+    - a slide with a molecule in 3D, presented;
+    - a rendered picture and a rendered film.
+
+    *Right:* each draws whole, turns smoothly and leaves no blank or black
+    patch.
+25. Try the update from the last version to the end. A draft's
+    `latest.json` is not yet where installed Menos look, so give the last
+    version the draft's update the way the updater would: put the last
+    release back (and its `settings.json`); then on Windows run
+    `Meno_0.2.0_x64-setup.exe /S /UPDATE`, and on a Mac quit Meno and
+    replace `Meno.app` with the one in `Meno_aarch64.app.tar.gz`. *Right:*
+    Meno starts, reads the new version and opens the workspace of step 16;
+    on a Mac, `codesign --verify --deep --strict` on the app says nothing.
+    That Meno fetches and installs it by itself can only be seen after
+    publishing (step 28).
+
+### Publishing
+
+26. Publish the draft. The Menos installed find it the next time they look -
+    shortly after they start, and once a day while they run. *Right:* the
+    release is marked the latest, and
+    `https://github.com/kfchem/meno/releases/latest/download/latest.json`
+    names the new version.
+27. Publishing also rebuilds the website (`.github/workflows/pages.yml`).
+    *Right:* its run passed, and the site's download buttons give the new
+    version and its files' sizes. If the release's files are ever named
+    otherwise, change `ASSETS` in `scripts/site/release.mjs` to match.
+
+### After publishing
+
+28. On a Mac and on Windows, start the last release with *Keep Meno up to
+    date* on, and leave it. *Right:* within a minute or so a notice says the
+    new version is ready. Quit Meno, start it again: Settings, *Network*
+    reads the new version, and *Up to date*.
+29. Read the plugins' list with Meno's own reader, as the released version
+    reads it (one entry it refuses blocks the whole list). In a checkout of
+    the released tag, after `npm ci`:
+
+    ```bash
+    curl -sSfL -o <folder>/catalogue-2.json https://github.com/kfchem/meno-plugins/releases/download/catalogue/catalogue-2.json
+    npx tsx -e 'import("./src/lib/plugins/catalogue.ts").then(({ acceptCatalogue }) => {
+      const read = acceptCatalogue(JSON.parse(require("node:fs").readFileSync(process.argv[1], "utf8")));
+      if ("why" in read) { console.error(read.why); process.exit(1); }
+      console.log(read.catalogue.plugins.map((p) => p.id + " " + p.version).join("\n"));
+    })' <folder>/catalogue-2.json
+    ```
+
+    *Right:* it prints every plugin offered with its version, and no reason
+    for refusing. Do it again after any plugin is published.
 
 An installed Meno checks more than the signature itself: the signature's
 trusted comment must carry the version `latest.json` announces
