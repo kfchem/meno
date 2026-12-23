@@ -223,9 +223,9 @@ export function changesCounted(was: Page, now: Page, shown?: Shown3D): string {
     ...(differs(was.captions, now.captions, inkOf).some(([p, q]) => p.text === q.text) ? ["words"] : []),
   ];
   const highlighted = [...some(differs(was.model.atoms, now.model.atoms, (a) => a.highlight).length, "atom", "atoms"), ...some(differs(was.model.bonds, now.model.bonds, (b) => b.highlight).length, "bond", "bonds")];
-  // (an arrow's form - its kind, heads, dashes, line - and an arrow between atoms' or an electron arrow's heads and dashes: never where
+  // (an arrow's form - its kind, heads, lengths, dashes, line - and an arrow between atoms' or an electron arrow's heads and dashes: never where
   //  it lies or how it bends, a move's)
-  const formOf = (a: NonNullable<Page["arrows"]>[number]) => [a.kind ?? null, a.heads ?? null, a.full ?? null, a.dash ?? null, a.weight ?? null];
+  const formOf = (a: NonNullable<Page["arrows"]>[number]) => [a.kind ?? null, a.heads ?? null, a.full ?? null, a.longer ?? null, a.dash ?? null, a.weight ?? null];
   const relationFormOf = (r: NonNullable<Page["relations"]>[number]) => [r.shape?.heads ?? null, r.shape?.head ?? null, r.shape?.dash ?? null, r.shape?.half ?? null];
   const changed = [
     ...some(changedAtoms, "atom", "atoms"),

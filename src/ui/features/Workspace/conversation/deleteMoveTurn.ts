@@ -225,6 +225,21 @@ export function wentWith(
 }
 
 /**
+ * `made`, a change of what is there made from `before`, its answer with the arrows between atoms that went with an H it left written
+ * nowhere (utils/relations `writtenHsSettled`) - named as a delete names them (`removed`), and which H each ended on said no more.
+ */
+export function withArrowsGone(before: WorkspaceDocument, after: WorkspaceDocument, scope: Scope, made: Changed): Changed {
+  // (a change only tried is asked for no answer - ../../../tried)
+  if (!made.ok || before.relations === after.relations || triedNow()) return made;
+  const { removed, relationsGone } = wentWith(before, after, inScope(before, scope), inScope(after, scope));
+  if (!relationsGone.length) return made;
+  const { hydrogens, ...value } = made.value as { hydrogens?: Record<string, string> };
+  const ends = new Set(relationsGone.flatMap((r) => r.ends.map(refText)));
+  const which = Object.entries(hydrogens ?? {}).filter(([ref]) => !ends.has(ref));
+  return { ...made, value: { ...value, removed, ...(which.length ? { hydrogens: Object.fromEntries(which) } : {}) } };
+}
+
+/**
  * What of a workflow went with a change beyond what it named, by name: each set - the empty set of a step's exit - and each wire. All
  * of it lies in the frame: a change that takes away a set or a wire outside it is refused (conversation/reach `reachedPast`).
  */
