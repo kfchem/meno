@@ -67,10 +67,10 @@ export function joinsSettled(model: Model): Model {
   return { ...model, atoms: model.atoms.map((a) => (a.joined != null && lone.has(a.joined) ? withoutJoined(a) : a)) };
 }
 
-/** Atoms brought in - a paste, a record added - with their numbers made fresh past those already here (`here`), so that what comes joins nothing on the page. */
-export function joinedAdded<A extends Pick<Atom, "joined">>(atoms: readonly A[], here: readonly Pick<Atom, "joined">[]): A[] {
+/** Atoms brought in - a paste, a record added - with their numbers made fresh from `first` (`freshJoined` of those already here), so that what comes joins nothing on the page. */
+export function joinedAdded<A extends Pick<Atom, "joined">>(atoms: readonly A[], first: number): A[] {
   if (!atoms.some((a) => a.joined != null)) return [...atoms];
-  let next = freshJoined(here);
+  let next = first;
   const fresh = new Map<number, number>();
   return atoms.map((a) => {
     if (a.joined == null) return a;

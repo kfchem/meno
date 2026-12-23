@@ -3699,12 +3699,16 @@ molecules in 3D. *Enumerate* (P3) is the first step to use it.
 - **Out.** Such a step's outcome holds structures drawn (`DrawnOutcome`):
   those it kept, and those it set aside. Each exit's set holds its own,
   on the page and in the step's order, each moved whole to its place in
-  the set, laid out as a run lays its results by its atoms' box. Each is a
-  structure of its own, its atoms, bonds and groups numbered afresh, as a
-  paste is. So a step may give many in one numbering, as Enumerate gives
-  its products in their template's, and they stay apart. Any of them
-  that is a record of a stack comes out a structure in its own right. The
-  set says it holds structures drawn, and wires on as a set of them does.
+  the set, laid out as a run lays its results by its atoms' box. Each is
+  a structure of its own, its atoms, bonds and groups numbered afresh,
+  as a paste is, and everything in it that names one of them with it:
+  the configuration it keeps, an arrangement said not to be given, the
+  bonds one passes behind (utils/renumbered). Its configuration, and
+  the values in its record, are thus those it was given. And a step may
+  give many in one numbering, as Enumerate gives its products in their
+  template's, and they stay apart. Any of them that is a record of a
+  stack comes out a structure in its own right. The set says it holds
+  structures drawn, and wires on as a set of them does.
 - **Run again**, the step takes away what it put in its sets, and
   nothing else, and the new ones take their place, the set's top left
   where it was. Each set keeps which atoms its step put on the page
