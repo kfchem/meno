@@ -454,8 +454,8 @@ function sitesAmong(atoms: readonly ProtonAtom[], bonds: readonly ProtonBond[], 
     found.push(f);
   };
   const N_WAYS = { charges: [0, 1], doubles: [0, 1] };
-  // (an atom not bonded to a metal: one whose hydrogens another site may move)
-  const free = (i: number) => !g.metals[i].length;
+  // (an atom among these and not bonded to a metal: one whose hydrogens a site may move)
+  const free = (i: number) => among.has(i) && !g.metals[i].length;
   const simple = (kind: SiteKind, names: Names, title = names[0]) => ({ kind, cap: false, exo: [], title, names });
   // (an atom bonded to a metal: in no other site, its hydrogens moved by none - a site of its own where its bond to the metal may be in place of a hydrogen or not, the two leaving it different hydrogens)
   for (const i of g.heavy) {
@@ -501,7 +501,7 @@ function sitesAmong(atoms: readonly ProtonAtom[], bonds: readonly ProtonBond[], 
       const ns = g.near[c].filter((j) => r.includes(j) && atoms[j].el === "N" && g.near[j].length === 2 && free(j));
       if (!ns.length) continue;
       for (const x of g.near[c]) {
-        if (!among.has(x) || !free(x) || inFlat.has(x) || atoms[x].el !== "N" || g.near[x].length > 3 || g.near[x].some((j) => j !== c && order(x, j) !== 1)) continue;
+        if (!free(x) || inFlat.has(x) || atoms[x].el !== "N" || g.near[x].length > 3 || g.near[x].some((j) => j !== c && order(x, j) !== 1)) continue;
         if (g.near[x].some((j) => j !== c && (["N", "O"].includes(atoms[j].el) || (["C", "S", "P"].includes(atoms[j].el) && doublyToHetero(j))))) continue;
         const changing = [...ns, x];
         add({
@@ -589,7 +589,8 @@ function sitesAmong(atoms: readonly ProtonAtom[], bonds: readonly ProtonBond[], 
 
 /**
  * The sites of a molecule without its hydrogens - of some of its atoms
- * (`among`; all, unset): each with its forms, and the form it is drawn in
+ * (`among`; all, unset; the others are what those are bonded to, counted
+ * and never changed): each with its forms, and the form it is drawn in
  * now. Its atoms are named by `label` where a form says where its
  * hydrogens go. A site with one form alone - nothing to choose - is none.
  *
@@ -668,7 +669,7 @@ export function protonationSites(
     // (the form it is drawn in now: its atoms' hydrogens as its orders and charges give them, and its charge - however its bonds are drawn, a carboxylate's either way)
     const drawnCharge = f.changing.reduce((s, i) => s + (atoms[i].charge ?? 0), 0);
     const now = list.findIndex((form) => form.charge === drawnCharge && form.at.every((x) => x.h === hydrogensOf(atoms[x.atom], Math.round(g.sum[x.atom]))));
-    sites.push({ kind: f.kind, title: f.title, atoms: f.atoms, changing: f.changing, forms: list, now: now < 0 ? null : now });
+    sites.push({ kind: f.kind, title: f.title, atoms: f.atoms.filter((i) => inside.has(i)), changing: f.changing, forms: list, now: now < 0 ? null : now });
   }
   return sites;
 }

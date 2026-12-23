@@ -345,6 +345,23 @@ describe("what is not a site", () => {
   });
 });
 
+describe("some of a molecule's atoms alone, the others what they are bonded to", () => {
+  /** The sites among all of a molecule's atoms but `others`: each its kind, the atoms it is of and those whose hydrogens it moves. */
+  const without = (smiles: string, others: number[]) => {
+    const { atoms, bonds } = skeleton(smiles);
+    const sites = protonationSites(atoms, bonds, label(atoms), atoms.flatMap((_, i) => (others.includes(i) ? [] : [i])));
+    return sites.map((s) => [s.kind, s.atoms, s.changing]);
+  };
+
+  it("the others' bonds count, and none of their hydrogens is moved", () => {
+    // (N-methylguanidine, an amino group of it another residue's; acetic acid with one oxygen another's, no acid; a chain's amine beside an amine)
+    expect(without("CN=C(N)N", [])).toEqual([["guanidine", [2, 1, 3, 4], [1, 3, 4]]]);
+    expect(without("CN=C(N)N", [4])).toEqual([["guanidine", [2, 1, 3], [1, 3]]]);
+    expect(without("CC(=O)O", [3])).toEqual([]);
+    expect(without("NCCN", [2, 3])).toEqual([["amine", [0], [0]]]);
+  });
+});
+
 describe("where the card starts", () => {
   const { atoms, bonds } = skeleton("CC(=O)[O-]");
   const sites = protonationSites(atoms, bonds, label(atoms));

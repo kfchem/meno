@@ -3049,12 +3049,28 @@ that draws a molecule in 3D as a formula). Pure logic in
     maintainer, 2026-10-23): a V2000 molfile has no dative bond, so a
     ligand such as water is often drawn with a single bond to its metal,
     which read as drawn would be a hydroxide.
+  - **Bonds to the chains.** A ligand's atom bonded to one outside it - a
+    glycan's C1 on an asparagine, a covalent inhibitor's carbon on a
+    cysteine, an ester's oxygen - has that bond counted with its others,
+    each as the molecule has it: by the file's CONECT records, or by
+    distance (`chem/bondedOut.ts`). So C1 there has one hydrogen, the
+    ester's oxygen none, and an acid whose oxygen the bond took is no
+    acid. A chain's own bond orders may be unknown: its carbonyl is known
+    by its length, so that a nitrogen on it is an amide's. No atom of the
+    chain is changed, or given a hydrogen. The bond itself counts as the
+    molecule has it, single: a lysine's imine is taken for its amine.
+    An atom that would have more bonds than it can
+    (`mostBonds`) - a ketone's carbon that a serine has added to, still
+    drawn C=O - is named on the card with the atom at the other end, and
+    nothing can be added until the bond orders, or the charge, are those
+    of the bound ligand.
   - **The hydrogens.** The forms chosen are drawn together - every site's
     bonds found again at once, the card saying so where they cannot all be
     drawn - and the hydrogens they leave room for are added by RDKit's
     `AddHs`, as many on each atom as its form gives (`add_hydrogens`'s
-    `hydrogens`), where the atoms' geometry puts them, bonded to their
-    atoms and in their residue. A PDB entry's ligand kept as the CCD defines it is
+    `hydrogens`), where the atoms' geometry puts them - the atoms it is
+    bonded to outside it sent with it, so that none is put where one of
+    those stands - bonded to their atoms and in their residue. A PDB entry's ligand kept as the CCD defines it is
     given the CCD's own hydrogens instead, by their names, each where the
     component's ideal shape puts it beside its atom: the component's atom
     and its neighbours - and theirs, until three not in a line - fitted
