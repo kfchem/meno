@@ -286,6 +286,10 @@ describe("a mistake", () => {
     expect(await fails({ items: [{ file: "a.mol" }, { file: "b.mol", arrowAfter: {} }] })).toContain("item 2");
     expect(await fails({ items: [{ file: "a.mol", record: 2 }] })).toContain("item 1");
   });
+  it("two figures of one name are refused: the second would be written over the first", async () => {
+    const f = { name: "table", items: [{ file: "a.mol" }] };
+    await expect(drawFigures({ figures: [f, { ...f, name: "row" }, f] }, read)).rejects.toThrow('figure "table": the name is used twice.');
+  });
 });
 
 it("draws in every style preset, and a figure's own style overrides the manifest's", async () => {
