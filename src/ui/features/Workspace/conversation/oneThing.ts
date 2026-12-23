@@ -5,6 +5,7 @@
  * in the scope, selected - and, of all that goes with it, only what lies in the scope: never a thing outside it, however near.
  */
 import type { Drawn, EditorState } from "../store/types";
+import { withNothingSelected } from "../store/oneSelection";
 import { partTaken } from "../utils/partTaken";
 import { bondsAmong } from "../utils/selection";
 import { refPageOf } from "../utils/relations";
@@ -17,30 +18,12 @@ import { NO_SUCH } from "./tools";
 /** What the page has selected, by kind - the rest nothing. */
 type Chosen = Partial<Pick<EditorState, "sel" | "sel3d" | "selArrows" | "selPluses" | "selCaptions" | "selPushes">>;
 
-/** The page with exactly `chosen` selected, and nothing pointed at - or the atom `pointed` at: what Export then takes (utils/partTaken). */
+/**
+ * The page with exactly `chosen` selected, and nothing pointed at - or the atom `pointed` at: what Export then takes (utils/partTaken).
+ * What the person has selected on the page (`state`) is no part of it, of whatever kind, and stays selected.
+ */
 export function selecting(state: EditorState, chosen: Chosen, pointed: number | null = null): EditorState {
-  const none = new Set<number>();
-  return {
-    ...state,
-    sel: chosen.sel ?? { atoms: none, bonds: none },
-    sel3d: chosen.sel3d ?? none,
-    selArrows: chosen.selArrows ?? none,
-    selPluses: chosen.selPluses ?? none,
-    selCaptions: chosen.selCaptions ?? none,
-    selPushes: chosen.selPushes ?? none,
-    selPictures: none,
-    selPdfs: none,
-    selPdfPage: null,
-    selTexts: none,
-    selSlides: none,
-    selShapes: none,
-    selInks: none,
-    selCycles: none,
-    selConversations: none,
-    selFlow: { sets: none, steps: none },
-    hovered: { atomId: pointed, bondId: null },
-    hovered3d: null,
-  };
+  return { ...withNothingSelected(state), ...chosen, hovered: { atomId: pointed, bondId: null } };
 }
 
 /** One thing in the scope, by kind and id, and by its own name as `read` gives it - a structure by its lowest atom's; an orbital free on the page by its name as a relation. */
@@ -103,7 +86,7 @@ export function oneTaken(state: EditorState, s: InScope, named: OneNamed): { par
     case "molecule":
       // (alone, as its own menu takes it, with the words that belong to it)
       molecules = [named.id];
-      taken = partTaken(state, named.id);
+      taken = partTaken(selecting(state, {}), named.id);
       break;
     case "arrow":
       // (with its words: two things, each taken)

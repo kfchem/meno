@@ -190,3 +190,36 @@ describe("a long press watched for by a kind's own press", () => {
     expect(sorted(st().sel.atoms)).toEqual([1, 2]);
   });
 });
+
+describe("a hand that shakes after a long press", () => {
+  for (const px of [1, MOV_PX - 1]) {
+    it(`${px} px off where it pressed: nothing moves, and no undo step - let go, or led back`, () => {
+      const fire = withWindow();
+      const { doc, store, st } = page();
+      const word = st().addCaption("free", 50, 7);
+      const depth = doc.history().undoDepth;
+      watchHold(store, toWorld, press(), { kind: "caption", id: word }, () => true);
+      held();
+      fire("pointermove", AT.x + px, AT.y);
+      fire("pointermove", AT.x, AT.y - px);
+      fire("pointerup", AT.x, AT.y - px);
+      expect(st().captions.find((c) => c.id === word)).toMatchObject({ x: 50, y: 7 });
+      expect(doc.history().undoDepth).toBe(depth);
+    });
+  }
+
+  it("gone as far as a drag begins, it moves by all of the way from the press; and led back within that, it follows still", () => {
+    const fire = withWindow();
+    const { doc, store, st } = page();
+    const word = st().addCaption("free", 50, 7);
+    const depth = doc.history().undoDepth;
+    const from = toWorld(AT.x, AT.y);
+    watchHold(store, toWorld, press(), { kind: "caption", id: word }, () => true);
+    held();
+    fire("pointermove", AT.x + 300, AT.y);
+    fire("pointermove", AT.x + 2, AT.y, { metaKey: true, altKey: false });
+    fire("pointerup", AT.x + 2, AT.y, { metaKey: true, altKey: false });
+    expect(st().captions.find((c) => c.id === word)!.x - 50).toBeCloseTo(toWorld(AT.x + 2, AT.y).x - from.x, 6);
+    expect(doc.history().undoDepth).toBe(depth + 1);
+  });
+});

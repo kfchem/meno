@@ -18,15 +18,17 @@
  * Records follow [MS-EMF] and [MS-EMFPLUS]; every record's size is a
  * multiple of four, which PowerPoint's reader is strict about.
  */
-import { labelFont } from "./labelFonts";
+import { labelFont, letterPlaces } from "./labelFonts";
 import { greatest, least } from "./lists";
 import {
   circlePoints,
   labelSetOf,
+  lineHalfOf,
   measureLabelBox,
   placeLabel,
   SolidsNotDrawn,
   solidsHeld,
+  textSize,
   type Layout,
   type LayoutOptions,
   type Poly,
@@ -508,8 +510,10 @@ export function layoutEmf(
   // stroked: aromatic circles, then lines
   if ((layout.circles ?? []).length) {
     select(NULL_BRUSH);
+    // (as wide as a plain bond's line)
+    const width = 2 * lineHalfOf(opts, zoom) * zoom;
     for (const c of layout.circles) {
-      const id = penFor(opts.lineWidthPx, c.color ? colorRef(c.color) : stroke);
+      const id = penFor(width, c.color ? colorRef(c.color) : stroke);
       // (an ellipse in perspective: as the points round it)
       if (c.squash != null && c.squash < 1) {
         const pts = points(circlePoints(c, 48));
@@ -590,8 +594,10 @@ export function layoutEmf(
       fonts.set(key, h);
     }
     select(h);
-    const units = [...run.text].flatMap((ch) => {
-      const advance = L(font.advance(ch) * run.size);
+    // (each letter's way to the next: between the places the canvas draws them at)
+    const places = letterPlaces(font, run.text).map((at) => L(at * run.size));
+    const units = [...run.text].flatMap((ch, i) => {
+      const advance = places[i + 1] - places[i];
       const code = ch.codePointAt(0)!;
       return code > 0xffff
         ? [
@@ -655,13 +661,10 @@ export function layoutEmf(
     });
   };
   if (layout.texts.length) {
-    const fontSize = opts.units === "world" ? opts.fontPx : opts.fontPx / zoom;
     for (const t of layout.texts) {
       const color = t.color ? colorRef(t.color) : ink;
-      // (words given a size of their own: at it)
-      const size = t.ownSize ? (opts.units === "world" ? t.fontPx : t.fontPx / zoom) : fontSize;
-      // (and in a typeface of their own: in it)
-      for (const run of placeLabel(t, size, t.family ? { ...set, fontFamily: t.family } : set)) {
+      // (words in a typeface of their own: in it)
+      for (const run of placeLabel(t, textSize(t, opts, zoom), t.family ? { ...set, fontFamily: t.family } : set)) {
         if (run.mark || !run.text) continue; // (a mark is drawn with the lines and shapes)
         writeRun(run, run.color ? colorRef(run.color) : color, run.family ?? t.family);
       }
@@ -782,8 +785,7 @@ export function layoutEmf(
   }
   // R, S, E and Z on the molecules in 3D, over them (with no halo: GDI has none to give letters)
   for (const t of layout.solidsTexts ?? []) {
-    const size = t.ownSize ? (opts.units === "world" ? t.fontPx : t.fontPx / zoom) : opts.units === "world" ? opts.fontPx : opts.fontPx / zoom;
-    for (const run of placeLabel(t, size, t.family ? { ...set, fontFamily: t.family } : set)) {
+    for (const run of placeLabel(t, textSize(t, opts, zoom), t.family ? { ...set, fontFamily: t.family } : set)) {
       if (run.mark || !run.text) continue;
       writeRun(run, run.color ? colorRef(run.color) : t.color ? colorRef(t.color) : ink, run.family ?? t.family);
     }

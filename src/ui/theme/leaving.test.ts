@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { renderToString } from "react-dom/server";
 import { PresenceContext } from "motion/react";
 import { createElement } from "react";
-import { Leaving, QUESTION_ARRIVING_MS, arrival, heldWhile, type HeldHandlers } from "./leaving";
+import { Leaving, QUESTION_ARRIVING_MS, arrival, giveUpKeys, heldWhile, type HeldHandlers } from "./leaving";
 
 const event = () => {
   const done = { stopped: false, prevented: false };
@@ -42,6 +42,23 @@ describe("a part coming into view or going out of it", () => {
   it("leaves them be while it is in view", () => {
     expect(holds(heldWhile(false))).toEqual([false, false, false, false]);
     expect(holds(heldAsDrawn(0))).toEqual([false, false, false, false]);
+  });
+
+  it("says on its outermost element that it is going, and only then", () => {
+    expect(heldAsDrawn(0, true)["data-leaving"]).toBe(true);
+    expect(heldAsDrawn(0)["data-leaving"]).toBeUndefined();
+  });
+
+  it("gives up the keys as it goes: a field in it that has the focus lets it go, one elsewhere keeps it", () => {
+    // (no page to mount on here: what has the focus, as far as `giveUpKeys` asks it)
+    const focused = (going: boolean) => {
+      const at = { left: false, closest: (selector: string) => (going && selector === "[data-leaving]" ? {} : null), blur: () => void (at.left = true) };
+      giveUpKeys({ activeElement: at });
+      return at.left;
+    };
+    expect(focused(true)).toBe(true);
+    expect(focused(false)).toBe(false);
+    expect(() => giveUpKeys({ activeElement: null })).not.toThrow();
   });
 
   it("takes no click as a question comes - one meant for the question before it is not its answer", () => {
