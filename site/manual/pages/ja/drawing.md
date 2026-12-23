@@ -46,6 +46,21 @@
 - 結果の一部を取得できなかった場合は、一覧の下に「1 more could not be looked up now」のように件数が表示され、候補を選ぶまで何も描かれません。この表示にポインターを合わせると、取得できなかった候補が表示されます。「Look up again」を押すと、もう一度検索されます。
 - 結果がすべてそろっているとプラグインが示した場合、その結果はMenoを終了するまで保持されます。同じ名前をもう一度検索すると、結果がすぐに表示され、名前は再送信されません。それ以外の場合は、もう一度検索されます。ディスクには何も保存されません。
 
+## 自分の構造式を名前で呼び出す {#templates}
+
+よく描く骨格は、名前を付けて保存しておくと、名前を入力するだけで配置できます。
+
+1. 構造式を描きます。原子の配置、くさび形結合、電荷、ラベル、色は、すべて描いたとおりに保存されます。
+2. 構造式を四角形の範囲選択で囲み、右クリックメニューで「Save as template…」を選びます。右側に、構造式と名前の入力欄を示したパネルが開きます。
+3. steroidのような名前を入力し、Enterか「Save」を押します。
+4. 配置するときは、キャンバスの空白部分をダブルクリックするか、Spaceキーを2回押して、名前を入力します。入力欄の下に名前と分子式が表示されるので、Enterを押します。
+
+構造式は、保存したときの配置のまま、選択された状態で単独で配置されます。キャンバス上の既存の要素に重なることはなく、1回の取り消しで消えます。原子や結合が選択されているときも、結合されずに単独で配置されます。構造式と一緒に選択した矢印、「+」、文字も保存されます。3D構造や画像は保存されず、そのことがパネルに表示されます。描画スタイルの異なるワークスペースでは、そのワークスペースのスタイルで描かれます。
+
+- 名前にはスペースも使えます。すでに意味のある名前（元素記号、Menoの辞書にあるラベルや独自のラベル、環の大きさを表す数、ほかのテンプレートの名前）は付けられず、その名前が何を表すかがパネルに表示されます。
+- 入力した文字列がSMILESやラベルとしても読める場合は、それぞれが候補として表示されます。大文字と小文字まで同じ名前を入力するとテンプレートが最初に、そうでなければ最後に並びます。
+- 保存したテンプレートは、設定の[「Dictionary」](settings#dictionary)に一覧表示されます。名前の変更と削除もここで行います。
+
 ## 結合と原子 {#bonds}
 
 原子にポインターを合わせると、その原子が強調表示されます。次の操作はその原子に対して行われます。
@@ -105,7 +120,7 @@
 - 原子：アイコンは「Charge one up」「Charge one down」「Electron-pushing arrow」「Fishhook arrow」「Arrow between atoms」「Colour…」「Delete atom」です。一覧には「Edit label」「Label side」（ラベルを書く側を選べる場合）「Chain from here」（その原子にまだ結合を追加できる場合）「Unpaired electron」と、立体中心になりうる原子では「Show R/S」があります。
 - 結合：アイコンは、結合の種類を表す「Single bond」「Double bond」「Triple bond」「Wedge」「Hashed wedge」と、それに続く「More kinds of bond」です。結合の現在の種類のアイコンは、結合の向きどおりに描かれています。このアイコンをもう一度選ぶと、くさび形結合の細い端が反対側の原子に移り、二重結合は2本目の線の位置が移ります。複数の結合を選択している場合は、選んだ種類がすべての結合に設定されます。「More kinds of bond」を選ぶと2段目が開き、「Wavy bond」「Bold bond」「Bold dashed bond」「Dashed bond」「Dative bond」が並びます。最後のアイコンは「Colour…」と「Delete bond」です。一覧には「Electron-pushing arrow」「Fishhook arrow」「Arrow between atoms」と、ほかの結合と交差する結合では「Crossing」（「In front」「Behind」「No gap」）があります。
 - 環の内側：「Colour…」と、いす形に描き直せる環では「Draw as chair」、いす形では「Flip chair」、奥行きを付けて描いた環では「Draw flat」があります。いずれもその環だけに働き、ほかの環は描き方が変わりません（[いす形](#projections)）。
-- 全体を選択した構造式（長押しするか、四角形の範囲選択で囲みます）：アイコンは「Clean up this structure」「3D structure」「Colour…」「Cut」「Copy」「Delete structure」です。一覧には「Clean up with options」（[構造式を整える](#clean-up)）「Add text」「Magnification」「Copy as SMILES」「Export…」「Turn over left to right」「Turn over top to bottom」「Slide around this」「Box around this」「Save as abbreviation…」と、「Flip chair」など、その構造式に応じた項目があります。構造式の横の空白部分を右クリックしても同じメニューが開き、最初に「Paste」が並びます。
+- 全体を選択した構造式（長押しするか、四角形の範囲選択で囲みます）：アイコンは「Clean up this structure」「3D structure」「Colour…」「Cut」「Copy」「Delete structure」です。一覧には「Clean up with options」（[構造式を整える](#clean-up)）「Add text」「Magnification」「Copy as SMILES」「Export…」「Turn over left to right」「Turn over top to bottom」「Slide around this」「Box around this」「Save as abbreviation…」「Save as template…」と、「Flip chair」など、その構造式に応じた項目があります。構造式の横の空白部分を右クリックしても同じメニューが開き、最初に「Paste」が並びます。
 
 ## 電子の動きを示す矢印 {#electron-arrows}
 

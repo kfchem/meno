@@ -768,3 +768,37 @@ const WATER_TALK = {
     { a1: 0, a2: 2, order: 1 },
   ],
 };
+
+describe("what is seen of a PDB entry's chains, chosen", () => {
+  const chain = {
+    atoms: [0, 1, 2].map((k) => ({ el: "C", x: 3.8 * k, y: 0, z: 0 })),
+    bonds: [],
+    biopolymer: { names: ["CA", "CA", "CA"], residueOf: [0, 1, 2], residues: [1, 2, 3].map((seq) => ({ name: "ALA", chain: "A", seq, iCode: "", standard: true })), structure: [null, null, null] },
+  };
+
+  it("is one step for all of them, undone and done again, and named by what it does", () => {
+    const doc = createWorkspaceDocument();
+    doc.edit("add", (d) => addMolecule3d(addMolecule3d(d, { ...chain, at: { x: 0, y: 0 } }), { ...chain, at: { x: 0, y: 9 } }));
+    const store = createEditorStore(doc);
+    connectStoreToDocument(store, doc);
+    const st = () => store.getState();
+    const now = () => st().molecules3d.map((m) => m.chainsDrawn);
+    const label = () => doc.history().undoLabel;
+    st().setChainsDrawn([1, 2], { atoms: "shown" });
+    expect(now()).toEqual([{ primary: { atoms: "shown" } }, { primary: { atoms: "shown" } }]);
+    expect(label()).toBe("show atoms");
+    st().setChainsDrawn([1], { ribbon: false });
+    expect(label()).toBe("hide ribbon");
+    doc.undo();
+    doc.undo();
+    expect(now()).toEqual([undefined, undefined]);
+    doc.redo();
+    expect(now()).toEqual([{ primary: { atoms: "shown" } }, { primary: { atoms: "shown" } }]);
+    st().setChainsDrawn([1], { atoms: "hidden" });
+    expect(label()).toBe("hide atoms");
+    // (as it is already: no step)
+    const depth = doc.history().undoDepth;
+    st().setChainsDrawn([1], { atoms: "hidden" });
+    expect(doc.history().undoDepth).toBe(depth);
+  });
+});

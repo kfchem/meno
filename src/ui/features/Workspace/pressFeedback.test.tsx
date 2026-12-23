@@ -30,6 +30,7 @@ describe("the icons of a right-click menu", () => {
         onRunStep={none}
         onStepOptions={none}
         onSaveAbbreviation={none}
+        onSaveTemplate={none}
         clipboard={{ onCut: none, onCopy: none, onCopySmiles: none, onPaste: none, onSelectAll: none }}
         onClose={none}
         bondKind={{ current: bondKind as never, choose: none }}

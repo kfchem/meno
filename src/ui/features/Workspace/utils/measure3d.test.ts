@@ -132,6 +132,20 @@ describe("a measurement in a picture", () => {
     expect(measurePictureMarks(methane, hiding).map((x) => x.text)).toEqual(["1.430 Å"]);
   });
 
+  it("is written between two backbone atoms their ribbon goes along, as between two atoms drawn - not to one nothing shows", () => {
+    // (three residues of a chain, an alpha carbon each, the last with a side chain's carbon: 7.6 A from the first to the third)
+    const chain = {
+      atoms: [...[0, 1, 2].map((k) => ({ el: "C", x: 3.8 * k, y: 0, z: 0 })), { el: "C", x: 7.6, y: 1.5, z: 0 }],
+      bonds: [{ a1: 2, a2: 3, order: 1 }],
+      at: { x: 0, y: 0 },
+      biopolymer: { names: ["CA", "CA", "CA", "CB"], residueOf: [0, 1, 2, 2], residues: [1, 2, 3].map((seq) => ({ name: "ALA", chain: "A", seq, iCode: "", standard: true })), structure: [null, null, null] },
+      measures: [{ id: 1, atoms: [0, 2] }, { id: 2, atoms: [2, 3] }],
+    };
+    expect(measurePictureMarks(chain, STYLE_3D).map((x) => x.text)).toEqual(["7.600 Å"]);
+    // the residue's side chain shown: both
+    expect(measurePictureMarks({ ...chain, chainsDrawn: { primary: { residues: { shown: [2] } } } }, STYLE_3D).map((x) => x.text)).toEqual(["7.600 Å", "1.500 Å"]);
+  });
+
   // an O and an N 9 Å apart along the page, and a carbon off to one side: standing about its atoms' middle, the line's
   // middle stands at x 0, 0.4 Å up
   const middle = { x: 0, y: 0.4 * WORLD_PER_ANGSTROM };
