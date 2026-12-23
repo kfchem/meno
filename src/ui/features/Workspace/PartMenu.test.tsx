@@ -49,6 +49,7 @@ function menu(t: MenuTarget, extra: Partial<Parameters<typeof PartMenu>[0]> = {}
       onRunStep={none}
       onStepOptions={none}
       onSaveAbbreviation={none}
+      onSaveTemplate={none}
       clipboard={{ onCut: none, onCopy: none, onCopySmiles: none, onPaste: none, onSelectAll: none }}
       onClose={none}
       {...extra}
@@ -74,7 +75,7 @@ function menu(t: MenuTarget, extra: Partial<Parameters<typeof PartMenu>[0]> = {}
 }
 
 /** What the selection's menu lists for a drawing, after a structure's own rows: none of a thing's own menu. */
-const SELECTION_ROWS = ["Copy as SMILES", "Turn over left to right", "Turn over top to bottom", "Save as abbreviation…"];
+const SELECTION_ROWS = ["Copy as SMILES", "Turn over left to right", "Turn over top to bottom", "Save as abbreviation…", "Save as template…"];
 
 /** The menu of whole structures selected - "This structure", "2 structures" - right-clicked on an atom (or a bond) of them. */
 function onStructure(extra: Partial<Parameters<typeof PartMenu>[0]> = {}, count = "This structure", kind: "atom" | "bond" = "atom") {
@@ -210,7 +211,7 @@ describe("the right-click menu", () => {
     expect(m.lines).toEqual(["3 atoms"]);
     expect(m.icons).toEqual(["Paste"]);
     expect(m.selIcons).toEqual(["Cut", "Copy", "Clean up these structures", "3D structures", "Delete selection"]);
-    expect(m.listed).toEqual(["Copy as SMILES", "Export…", "Turn over left to right", "Turn over top to bottom", "Slide around these", "Box around these", "Save as abbreviation…"]);
+    expect(m.listed).toEqual(["Copy as SMILES", "Export…", "Turn over left to right", "Turn over top to bottom", "Slide around these", "Box around these", "Save as abbreviation…", "Save as template…"]);
     expect(m.html).toContain('aria-label="Selection"');
     // (one arrow selected: "this"; nothing drawn, nothing of a drawing's)
     const one = menu(target({ selection: "here", drawing: false }), { onExport: none, onSlideAround: none, onBoxAround: none, scope: { ...scope, thing: "1 arrow", count: "1 arrow", more: false } });
@@ -219,7 +220,7 @@ describe("the right-click menu", () => {
     const lineUp = { ways: [{ way: "left" as const, on: true }], set: none };
     const after = (html: string, name: string) => new RegExp(`role="separator"[^>]*></div>(?:<div>)?<button[^>]*><span>${name}`).test(html);
     const lined = menu(here, { onExport: none, onSlideAround: none, onBoxAround: none, scope, lineUp });
-    expect(lined.listed).toEqual(["Copy as SMILES", "Export…", "Line up", "Turn over left to right", "Turn over top to bottom", "Slide around these", "Box around these", "Save as abbreviation…"]);
+    expect(lined.listed).toEqual(["Copy as SMILES", "Export…", "Line up", "Turn over left to right", "Turn over top to bottom", "Slide around these", "Box around these", "Save as abbreviation…", "Save as template…"]);
     expect(lined.chosen).toMatchObject({ "Line up": "Left edges" });
     expect(["Line up", "Turn over left to right", "Slide around these", "Box around these"].filter((n) => after(lined.html, n))).toEqual(["Line up", "Slide around these"]);
     const plain = menu(target({ selection: "here", drawing: false }), { onExport: none, onSlideAround: none, onBoxAround: none, scope: { ...scope, thing: "2 pictures", count: "2 pictures" }, lineUp });
@@ -235,7 +236,7 @@ describe("the right-click menu", () => {
     const m = menu(here, { onExport: none, canvas: [{ name: "Fit to content", keys: "", run: none }], scope });
     expect(m.icons).toEqual(["Paste", "Select all"]);
     expect(m.selIcons).toEqual(["Cut", "Copy", "Clean up these structures", "3D structures", "Delete selection"]);
-    expect(m.listed).toEqual(["Fit to content", "Copy as SMILES", "Export…", "Turn over left to right", "Turn over top to bottom", "Save as abbreviation…"]);
+    expect(m.listed).toEqual(["Fit to content", "Copy as SMILES", "Export…", "Turn over left to right", "Turn over top to bottom", "Save as abbreviation…", "Save as template…"]);
   });
 
   it("offers an atom map on whole structures selected - made between two, or, on a structure in maps, what they do - and never on an atom", () => {
@@ -436,6 +437,17 @@ describe("the menu of a molecule in 3D, and of a measurement on one", () => {
     // (what is the whole entry's stays on its own menu; and of a molecule that is no entry, all of it does)
     expect(onParts("This atom", 1, { atom: 2 }, { molecule3d: molecule3d({ chosen: 1, ofLigand: true, onOrdersFromDictionary: none, onDrawFormula: none }) }).listed).toEqual([]);
     expect(onParts("This atom", 1, { atom: 2 }, { molecule3d: molecule3d({ chosen: 1, ...orders }) }).listed).toEqual([]);
+  });
+
+  it("on a PDB entry: its ribbon and its atoms, each a row whose choices open in place - on the entry's own menu, and by name on its atoms'", () => {
+    const row = (name: string, now: string) => ({ name, now, options: ["Shown", "Hidden"].map((x) => ({ name: x, on: x === now, pick: none })) });
+    const own = onMolecule({ molecule3d: molecule3d({ chains: [row("Ribbon", "Shown"), row("Atoms", "Hidden")] }), ...outs });
+    expect(own.chosen).toMatchObject({ Ribbon: "Shown", Atoms: "Hidden" });
+    expect(own.listed.slice(0, 3)).toEqual(["Ribbon", "Atoms", "Reset orientation"]);
+    const numbers = { items: [{ name: "Show this atom's number", run: none }], kinds: [] };
+    const part = onParts("This atom", 1, { atom: 2 }, { molecule3d: molecule3d({ chosen: 1, chains: [row("Atoms of PHE 43", "Hidden"), row("Ribbon of chain A", "")] }), numbers });
+    expect(part.listed).toEqual(["Show this atom&#x27;s number", "Atoms of PHE 43", "Ribbon of chain A"]);
+    expect(part.html).toMatch(/role="separator"[^>]*><\/div>.{0,200}Atoms of PHE 43/);
   });
 
   it("on the menu of a molecule whose hydrogens wait for its bond orders: said so, in the place of Add hydrogens…", () => {
@@ -854,7 +866,7 @@ describe("the right-click's one rule (docs/EDITOR-2D.md, *Selecting*)", () => {
     expect(m.selIcons).toEqual(["Cut", "Copy"]);
     // (one line: the shape's colour, then cut and copy, Delete at the right end)
     expect(m.rows).toEqual([["Colour…", "Cut", "Copy", "Delete selection"]]);
-    expect(m.listed).toEqual(["Line", "Dashed line", "Corners…", "Bring to front", "Send to back", "Copy as SMILES", "Turn over left to right", "Turn over top to bottom", "Save as abbreviation…"]);
+    expect(m.listed).toEqual(["Line", "Dashed line", "Corners…", "Bring to front", "Send to back", "Copy as SMILES", "Turn over left to right", "Turn over top to bottom", "Save as abbreviation…", "Save as template…"]);
   });
 });
 
@@ -892,7 +904,7 @@ describe("the menu of whole structures selected (docs/EDITOR-2D.md, *What a righ
     expect(m.lines).toEqual(["This structure"]);
     expect(m.rows).toEqual([["Clean up this structure", "3D structure", "Colour…", "Cut", "Copy", "Delete structure"]]);
     expect(m.selIcons).toEqual(["Cut", "Copy"]);
-    expect(m.listed).toEqual(["Add text", "Copy as SMILES", "Export…", "Turn over left to right", "Turn over top to bottom", "Slide around this", "Box around this", "Use as input", "Save as abbreviation…"]);
+    expect(m.listed).toEqual(["Add text", "Copy as SMILES", "Export…", "Turn over left to right", "Turn over top to bottom", "Slide around this", "Box around this", "Use as input", "Save as abbreviation…", "Save as template…"]);
     expect(m.html).toContain('aria-label="Structure"');
     for (const name of sets) expect([...m.icons, ...m.listed]).not.toContain(name);
   });
@@ -907,7 +919,7 @@ describe("the menu of whole structures selected (docs/EDITOR-2D.md, *What a righ
     const m = onStructure({ ...extra, ...all, fischer: { run: none }, parts: { onJoin: none, onSeparate: none }, records: { spread: false, run: none } }, "2 structures");
     expect(m.lines).toEqual(["2 structures"]);
     expect(m.rows).toEqual([["Clean up these structures", "3D structures", "Colour…", "Cut", "Copy", "Delete"]]);
-    expect(m.listed).toEqual(["Make one structure", "Copy as SMILES", "Export…", "Turn over left to right", "Turn over top to bottom", "Slide around these", "Box around these", "Use as input", "Save as abbreviation…"]);
+    expect(m.listed).toEqual(["Make one structure", "Copy as SMILES", "Export…", "Turn over left to right", "Turn over top to bottom", "Slide around these", "Box around these", "Use as input", "Save as abbreviation…", "Save as template…"]);
   });
 
   it("on the page beside them is the same menu, Paste first - nothing of the page's own", () => {
@@ -915,7 +927,7 @@ describe("the menu of whole structures selected (docs/EDITOR-2D.md, *What a righ
     const page = menu(target({ selection: "here", drawing: true }), { ...all, scope, canvas: [{ name: "Fit to content", keys: "", run: none }] });
     expect(page.lines).toEqual(["This structure"]);
     expect(page.rows).toEqual([["Paste", "Clean up this structure", "3D structure", "Cut", "Copy", "Delete structure"]]);
-    expect(page.listed).toEqual(["Add text", "Copy as SMILES", "Export…", "Turn over left to right", "Turn over top to bottom", "Slide around this", "Box around this", "Use as input", "Save as abbreviation…"]);
+    expect(page.listed).toEqual(["Add text", "Copy as SMILES", "Export…", "Turn over left to right", "Turn over top to bottom", "Slide around this", "Box around this", "Use as input", "Save as abbreviation…", "Save as template…"]);
     expect(page.html).toContain('aria-label="Structure"');
   });
 
@@ -1041,15 +1053,18 @@ describe("a thing's menu holds only its own rows (docs/EDITOR-2D.md, *What a rig
     expect([n.lines, n.rows, n.listed, n.chosen]).toEqual([["This number"], m.rows, ["Align", "Free from its structure"], { Align: "Centre" }]);
   });
 
-  it("an equilibrium arrow: half or full heads in the Heads row; a retrosynthetic arrow, no Heads row; a bent arrow, Straighten", () => {
-    const arrow = { kind: "equilibrium", setKind: none, heads: 1, setHeads: none, full: true, setFull: none, dash: true, setDash: none, weight: "thick", setWeight: none } as never;
+  it("an equilibrium arrow: half or full heads in the Heads row, its longer line in the Lengths row; a retrosynthetic or a dipole arrow, neither row; a bent arrow, Straighten", () => {
+    const arrow = { kind: "equilibrium", setKind: none, heads: 1, setHeads: none, full: true, setFull: none, longer: "forward", setLonger: none, dash: true, setDash: none, weight: "thick", setWeight: none } as never;
     const [at, own] = one("arrow", "This arrow");
     const eq = menu(at, { ...selection, ...own, onColour: none, arrow });
-    expect(eq.listed).toEqual(["Kind", "Heads", "Line", "Dashed line", "Arrow style…"]);
-    expect(eq.chosen).toEqual({ Kind: "Equilibrium", Heads: "Full", Line: "Thick" });
+    expect(eq.listed).toEqual(["Kind", "Heads", "Lengths", "Line", "Dashed line", "Arrow style…"]);
+    expect(eq.chosen).toEqual({ Kind: "Equilibrium", Heads: "Full", Lengths: "Forward longer", Line: "Thick" });
     expect(eq.html).toMatch(/Dashed line<\/span><svg[^>]*aria-label="Chosen"/);
     const retro = menu(at, { ...selection, ...own, onColour: none, arrow: { ...(arrow as object), kind: "retrosynthetic" } as never });
     expect(retro.listed).toEqual(["Kind", "Line", "Dashed line", "Arrow style…"]);
+    const dipole = menu(at, { ...selection, ...own, onColour: none, arrow: { ...(arrow as object), kind: "dipole" } as never });
+    expect(dipole.listed).toEqual(["Kind", "Line", "Dashed line", "Arrow style…"]);
+    expect(dipole.chosen).toEqual({ Kind: "Dipole", Line: "Thick" });
     const bent = menu(at, { ...selection, ...own, onColour: none, arrow: { ...(arrow as object), kind: null, onStraighten: none } as never });
     expect(bent.listed).toEqual(["Kind", "Heads", "Line", "Dashed line", "Straighten", "Arrow style…"]);
   });

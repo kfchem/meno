@@ -24,7 +24,7 @@ import { asBonds, bondLinePtOf, fillOutline, flattenedCurve, lineWidthOf, outlin
 import { inkColour, inkWidth, markerColour, MARKER_OPACITY, strokeOutline, strokesBounds } from "../../../lib/chem/ink";
 import { setInUse } from "../../../lib/chem/palette";
 import { embeddableFacesReady } from "../../fonts/embeddableFaces";
-import { createSVG, HALO_EMS, labelBox, labelSetOf, measureLabelBox, SolidsNotDrawn, type Layout, type LayoutOptions, type MeasureMark } from "../../../lib/chem/layout2d";
+import { createSVG, HALO_EMS, labelBox, labelSetOf, measureLabelBox, SolidsNotDrawn, textSize, type Layout, type LayoutOptions, type MeasureMark } from "../../../lib/chem/layout2d";
 import { arrowsWithWords, wordsSet } from "../../../lib/chem/captions";
 import { arrowsOfCycles, cycleThings } from "./utils/cycles";
 import { withRingStars, writeMolfile, writeMolfile3d, writeSdf, type Atom3D } from "../../../lib/chem/molWriter";
@@ -840,7 +840,7 @@ export function drawingLayout(
   if (words.length) {
     layout.texts.push(...words);
     // (each line's ink, about where it is set)
-    const boxes = words.map((t) => ({ t, b: labelBox(t, t.ownSize ? t.fontPx : opts.fontPx, t.family ? { ...set, fontFamily: t.family } : set) }));
+    const boxes = words.map((t) => ({ t, b: labelBox(t, textSize(t, opts, layout.zoom), t.family ? { ...set, fontFamily: t.family } : set) }));
     take(
       boxes.flatMap(({ t, b }) => [t.x - b.left, t.x + b.right]),
       boxes.flatMap(({ t, b }) => [t.y - b.bottom, t.y + b.top]),

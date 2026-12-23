@@ -800,6 +800,17 @@ export function labelProblem(label: string, except?: CustomAbbreviation): string
   if (/\s/.test(l)) return "A label has no spaces.";
   if (l.length > 24) return "A label is at most 24 characters.";
   if (/^[\d,]/.test(l) || /^[+−-]|[+−-]$/.test(l)) return "A label starts with a letter and ends without a charge.";
+  return labelTaken(l, except);
+}
+
+/**
+ * What a label means already, as why it cannot be given to anything else of
+ * the user's own - an abbreviation (`labelProblem`), or a template by its
+ * name (Workspace/utils/templates): an element's symbol, a generic one, one
+ * of the user's own abbreviations but `except`, or a label the dictionary or
+ * its grammar has. Null where it means nothing.
+ */
+export function labelTaken(l: string, except?: CustomAbbreviation): string | null {
   if (ELEMENTS.has(l)) return `${l} is an element's symbol.`;
   if (GENERIC_SYMBOLS.has(l)) return `${l} already means ${GENERIC_SYMBOLS.get(l)}.`;
   const own = custom.get(l);

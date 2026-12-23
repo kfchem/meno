@@ -27,6 +27,7 @@ import { greatest, least, pushAll } from "./lists";
 import { groupDepths, readStereo, type DrawnAtom, type DrawnBond } from "../layout/drawn";
 import { clearRowSide, isName, LABEL_SIDE_CLEAR_DEG, namesLaid, rowClearer, type LabelSide } from "../layout/names";
 import { embeddedFonts, noteText, type TextUse } from "./svgFonts";
+import { losesSpaces, svgPieces } from "./svgPieces";
 import * as ownMath from "../ownMath";
 
 export { implicitHydrogens };
@@ -415,6 +416,7 @@ export type TextItem = {
   y: number;
   /** The whole label as plain text (subscripts inline), for simple consumers. */
   text: string;
+  /** Its size, on the page and in every picture of it (`textSize`): the labels', or its own - a note's beside an atom, that of words given one. */
   fontPx: number;
   /** The label split into runs, so subscripts can be drawn smaller. */
   runs?: TextRun[];
@@ -453,11 +455,6 @@ export type TextItem = {
   twoElectrons?: { kind: "triplet" | "singlet"; sides: readonly ("up" | "down" | "left" | "right")[] };
   /** Its colour, where it is not the labels' (as CSS). */
   color?: string;
-  /**
-   * Set at its own size - `fontPx` - in pictures too, not at the labels':
-   * words on the page given a size of their own (docs/EDITOR-2D.md, *Text*).
-   */
-  ownSize?: boolean;
   /**
    * Set in a typeface of its own, by name, in pictures too, not the
    * labels': words on the page given one (docs/EDITOR-2D.md, *Text*).
@@ -1201,6 +1198,11 @@ function toWorld(
   return units === "world" ? n : pxToWorld(n, zoom);
 }
 
+/** How large a text is set, in the drawing's coordinates: as the page sets it, for every picture. */
+export function textSize(t: Pick<TextItem, "fontPx">, opts: LayoutOptions, zoom: number): number {
+  return toWorld(t.fontPx, zoom, opts.units);
+}
+
 /**
  * The bounds, grown to take in everything the bonds draw: the outer lines of
  * a triple bond, a wedge's broad end and a wavy bond's swing all reach past
@@ -1427,6 +1429,12 @@ type Neighbour = {
   len: number;
   /** Where its lines lie off its own line, the `plus` side positive. */
   lines: number[];
+  /**
+   * How far out from the atom its ink runs on in one straight piece along the
+   * edge a cut follows: without end for a line, a dash's length for dashes,
+   * and nothing for hashes, dots, a wave or a wedge narrowing away from here.
+   */
+  run: number;
 };
 
 /**
@@ -1805,6 +1813,17 @@ function centredPair(
   return { lines: out, meets, ends };
 }
 
+/**
+ * Whether the bond a corner's cut follows carries on from that corner, so that
+ * the wedge's outline goes over into the bond's there. A cut runs through the
+ * atom and out the other side of it, where there is no bond: the corner there
+ * sticks out free, as at a CH2OH drawn on a wedge, the one away from the OH.
+ */
+function runsOnFrom(corner: Vec2, atom: Vec2, bond: Neighbour): boolean {
+  const out = vdot(vsub(corner, atom), bond.dir);
+  return out > 0 && out < bond.run;
+}
+
 /** Where two cuts cross: the point both bonds' outlines meet at. */
 function cutsCross(a: Cut, b: Cut): Vec2 | null {
   const den = vcross(a.dir, b.dir);
@@ -2000,10 +2019,12 @@ function broadEnd(
   const baseL = mitredL ?? vadd(squareL, back);
   const baseR = mitredR ?? vadd(squareR, back);
   const points = [baseL];
-  // A corner cut along a bond carries on into that bond, so it is not a free
-  // corner and must stay as it is; the rest may be softened - a corner on a
-  // cut straight across the end, for a bond running straight on, as well.
-  const soften = [!mitredL || !!cutL?.square];
+  // A corner the bond it is cut along carries on from is not a free corner
+  // and must stay as it is; the rest may be softened - one on the other side
+  // of the atom from that bond, and one on a cut straight across the end, for
+  // a bond running straight on, as well.
+  const free = (mitred: Vec2 | null, cut: Cut | null) => !mitred || !cut || !!cut.square || !runsOnFrom(mitred, p, neighbours[cut.key]);
+  const soften = [free(mitredL, cutL)];
   const close =
     mitredL && mitredR && cutL && cutR && cutL.key !== cutR.key
       ? centredClose(p, neighbours, cutL.key, cutR.key)
@@ -2038,7 +2059,7 @@ function broadEnd(
     }
   }
   points.push(baseR);
-  soften.push(!mitredR || !!cutR?.square);
+  soften.push(free(mitredR, cutR));
   return { points, soften };
 }
 
@@ -3332,6 +3353,7 @@ export function buildBondPrimitives(
     if (!atom || hasLabel(atom)) return out;
     const doubleOff = toWorld(opts.doubleOffsetPx, zoom, units);
     const tripleOff = toWorld(opts.tripleOffsetPx, zoom, units);
+    const dashLength = opts.dashLengthPx != null ? toWorld(opts.dashLengthPx, zoom, units) : toWorld(opts.hashSpacingPx, zoom, units) * 0.6;
     const here = adjBonds?.get(at) ?? [];
     const thickCorner = broadAt(bond, at) && here.some((b) => b !== bond && broadAt(b, at));
     for (const b of here) {
@@ -3365,8 +3387,10 @@ export function buildBondPrimitives(
       const kind = bondKind(b);
       const shape = kind === "bold" || (b.order === 2 && b.display === "bold") ? "bold" : kind === "wedge" || (b.order === 2 && b.display === "wedge") ? "wedge" : null;
       const broad = b.display === "wedge" && b.stereo !== "up" ? boldHalf : broadHalf;
-      const own = shape === "bold" ? boldHalf : shape === "wedge" && wedgeBaseAtom(b, deg) === at ? broad : lineHalf;
+      const broadHere = shape === "wedge" && wedgeBaseAtom(b, deg) === at;
+      const own = shape === "bold" ? boldHalf : broadHere ? broad : lineHalf;
       const halfOf = (v: number) => (Math.abs(v) < 1e-12 ? own : lineHalf);
+      const broken = kind === "hashedWedge" || kind === "hashed" || kind === "dotted" || kind === "wavy";
       out.push({
         dir: vnorm(d),
         plus: Math.max(own, ...lines.map((v) => v + halfOf(v))),
@@ -3375,6 +3399,7 @@ export function buildBondPrimitives(
         centred: !lines.includes(0),
         len: vlen(d),
         lines,
+        run: broken || broadHere ? 0 : kind === "dashed" ? dashLength : Infinity,
       });
     }
     return out;
@@ -6036,10 +6061,20 @@ export function fontStack(family: string): string {
     .join(", ");
 }
 
-/** A label as the canvas draws it: set by `placeLabel`, run by run. */
+/** A run as an SVG's `<text>`, at (x, y), its baseline, y down: its spaces kept, and its letters where the canvas draws them (./svgPieces) - a reader told not to kern them again by itself, where Meno knows how they are kerned. */
+function svgText(x: number, y: number, size: number, text: string, font: LabelFont, attributes: string, cut = false): string {
+  const [first, ...rest] = svgPieces(font, text, cut);
+  return (
+    `<text x="${x}" y="${y}"${losesSpaces(text) ? ' xml:space="preserve"' : ""}${font.places ? ' style="font-kerning:none"' : ""} ${attributes} text-anchor="start">${escapeXml(first.text)}` +
+    rest.map((p) => `<tspan x="${x + p.at * size}">${escapeXml(p.text)}</tspan>`).join("") +
+    `</text>`
+  );
+}
+
 /** How far a text's halo reaches out round its letters, in ems of them: as the canvas's (StereoInk3D, its outline's width). */
 export const HALO_EMS = 0.12;
 
+/** A label as the canvas draws it: set by `placeLabel`, run by run. */
 function svgLabel(
   t: TextItem,
   fontSize: number,
@@ -6054,9 +6089,9 @@ function svgLabel(
   // (each run in its typeface: its own, where it has one - letters of words marked so - or the label's)
   if (use) for (const run of runs) noteText(use, run.family ?? family, !!run.bold, !!run.italic, xmlChars(run.text));
   const text = (run: (typeof runs)[number], paint: string) =>
-    `<text x="${run.x}" y="${-run.y}" font-family="${run.family ? xmlAttr(fontStack(run.family)) : fontFamily}"` +
-    ` font-size="${run.size}"${run.italic ? ' font-style="italic"' : ""}${run.bold ? ' font-weight="bold"' : ""} ${paint}` +
-    ` text-anchor="start">${escapeXml(run.text)}</text>`;
+    svgText(run.x, -run.y, run.size, run.text, labelFont(run.family ?? family),
+      `font-family="${run.family ? xmlAttr(fontStack(run.family)) : fontFamily}"` +
+      ` font-size="${run.size}"${run.italic ? ' font-style="italic"' : ""}${run.bold ? ' font-weight="bold"' : ""} ${paint}`, run.italic || run.bold);
   // (a halo: a stroke round the letters, as far out round them as the canvas's outline - HALO_EMS of their size - every run's
   // first, then every run's letters, so that no halo lies over the letters of the run before it: one outline, as the canvas sets it)
   if (t.halo) for (const run of runs) out += text(run, `fill="none" stroke="${xmlAttr(svgColor(t.halo, "white"))}" stroke-width="${HALO_EMS * 2 * run.size}" stroke-linejoin="round"`);
@@ -6102,7 +6137,6 @@ export function createSVG(layout: Layout, opts: LayoutOptions, embedFonts = fals
   const fill = opts.labelColor ?? "black";
   const set = labelSetOf(opts);
   const strokeWidth = toWorld(opts.lineWidthPx, zoom, opts.units);
-  const fontSize = toWorld(opts.fontPx, zoom, opts.units);
   // (with `embedFonts`: the characters of the text, by typeface, for the letters the picture carries - ./svgFonts)
   const use: TextUse | undefined = embedFonts ? new Map() : undefined;
   let s = "";
@@ -6185,7 +6219,7 @@ export function createSVG(layout: Layout, opts: LayoutOptions, embedFonts = fals
       ` stroke-linejoin="miter" stroke-miterlimit="2" />`;
   });
   for (const t of layout.texts) {
-    s += svgLabel(t, t.ownSize ? toWorld(t.fontPx, zoom, opts.units) : fontSize, t.family ? { ...set, fontFamily: t.family } : set, svgColor(t.color, fill), use);
+    s += svgLabel(t, textSize(t, opts, zoom), t.family ? { ...set, fontFamily: t.family } : set, svgColor(t.color, fill), use);
   }
   const img = layout.solidsImage;
   // (an image with no href: the molecules are drawn under the SVG, not in it - a copy's picture lays what is over them on its own canvas)
@@ -6195,7 +6229,7 @@ export function createSVG(layout: Layout, opts: LayoutOptions, embedFonts = fals
   }
   // (R, S, E and Z on them, over them)
   for (const t of layout.solidsTexts ?? []) {
-    s += svgLabel(t, t.ownSize ? toWorld(t.fontPx, zoom, opts.units) : fontSize, t.family ? { ...set, fontFamily: t.family } : set, svgColor(t.color, fill), use);
+    s += svgLabel(t, textSize(t, opts, zoom), t.family ? { ...set, fontFamily: t.family } : set, svgColor(t.color, fill), use);
   }
   // (their measurements' lines and fans are in the molecules' image, in
   // depth among the atoms, and their values' chips over them: only what is
@@ -6225,8 +6259,7 @@ function svgMeasure(m: MeasureMark, family: string | undefined, use?: TextUse): 
   return (
     `<rect x="${box.min.x}" y="${-box.max.y}" width="${box.max.x - box.min.x}" height="${box.max.y - box.min.y}"` +
     ` rx="${(box.max.y - box.min.y) / 2}" fill="white" fill-opacity="0.9" stroke="none" />` +
-    `<text x="${box.baseline.x}" y="${-box.baseline.y}" font-family="${xmlAttr(fontStack(family ?? "Arial"))}"` +
-    ` font-size="${m.size}" fill="${xmlAttr(m.color)}" stroke="none" text-anchor="start">${escapeXml(m.text)}</text>`
+    svgText(box.baseline.x, -box.baseline.y, m.size, m.text, labelFont(family), `font-family="${xmlAttr(fontStack(family ?? "Arial"))}" font-size="${m.size}" fill="${xmlAttr(m.color)}" stroke="none"`)
   );
 }
 

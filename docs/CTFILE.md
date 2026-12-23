@@ -555,7 +555,8 @@ abbreviation…* in its menu takes its structure (written by Meno's own
 SMILES writer, `writeSmiles`), and shows the atoms as the new label unless
 asked not to. A label of one's own may not be an element's symbol, nor one
 that already means something - Meno's, one put together by rule, or
-another of one's own - as IUPAC (GR-2.2) does not accept either. Once
+another of one's own - as IUPAC (GR-2.2) does not accept either; nor the
+name of a template of one's own (docs/EDITOR-2D.md, *Templates*). Once
 saved it is known as Meno's own are, and stands behind O, S or NH and in an
 ester as a group does.
 
