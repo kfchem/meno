@@ -498,10 +498,14 @@ export function placeStereo(
       const u = angleOf(sub(pos.get(n)!, at)) - ownMath.atan2(-y, -x);
       return Math.abs(ownMath.atan2(ownMath.sin(u), ownMath.cos(u)));
     };
+    // (at a sulfoxide's S in no ring, and any centre with a double bond, the smaller of two groups as wanted: ST-1.2.1)
+    const doubled = mol.systemOf[c] < 0 && mol.neighbours[c].some((n) => !single(c, n));
     let byAtoms: ((p: number, q: number) => number) | null = null;
     const byWant = (p: Choice, q: Choice) => {
       if (Math.abs(p.rank - q.rank) > 1e-9) return p.rank - q.rank;
       if (p.to < 0 || q.to < 0) return p.to < 0 ? 1 : -1;
+      const larger = doubled ? beyond(mol, c, p.to) - beyond(mol, c, q.to) : 0;
+      if (larger) return larger;
       const off = offBisector(p.to) - offBisector(q.to);
       return Math.abs(off) > TIE_BY_DRAWING ? off : (byAtoms ??= byPiece(mol))(p.to, q.to);
     };
@@ -901,6 +905,13 @@ const ROOM_FOR_AN_H_BESIDE_AN_ACYL = 0.5;
 
 /** How much nearer the bisector of a centre's other bonds one of two bonds as wanted must be drawn to be taken first. */
 const TIE_BY_DRAWING = (2 * Math.PI) / 180;
+
+/** How many atoms the group of centre `c` that starts at `n` has, `c` in no ring. */
+function beyond(mol: Molecule, c: number, n: number): number {
+  const seen = new Set([c, n]);
+  for (const u of seen) if (u !== c) for (const v of mol.linked[u]) seen.add(v);
+  return seen.size - 1;
+}
 
 /** `p` turned about `c` by `t`. */
 function turnAbout(p: Point, c: Point, t: number): Point {
