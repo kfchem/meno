@@ -182,6 +182,40 @@ describe("a press on an arrow on the atoms", () => {
   });
 });
 
+describe("a press on an orbital free on the page", () => {
+  /** One selected with a place of its own, whose own drag moves it (`ownAlone`) but where more that moves is selected with it. */
+  function free() {
+    const { fire, event } = withWindow();
+    const p = page();
+    const id = p.st().putOrbital("p", { at: { x: 5, y: 5 } })!;
+    const { t, told } = thing({ selected: () => p.st().selPushes.has(id), alone: () => p.st().selectAlone("push", id), toggle: () => p.st().togglePushSel(id), ownAlone: () => !p.st().sel.atoms.size, held: { kind: "push", id } });
+    const heldThenMoved = () => {
+      pressSelects(p.store, toWorld, event("pointerdown", 0, 0), { x: 0, y: 0 }, t, false);
+      vi.advanceTimersByTime(longPressMs() + 10);
+      fire("pointermove", 100, 0);
+      fire("pointermove", 200, 0);
+      fire("pointerup", 200, 0);
+    };
+    return { ...p, id, told, heldThenMoved, x: () => p.st().relations.find((r) => r.id === id)!.at!.x };
+  }
+
+  it("held still and dragged: its own drag, by which it catches on an atom", () => {
+    const { st, id, told, heldThenMoved, x } = free();
+    heldThenMoved();
+    expect([told, [...st().selPushes], x()]).toEqual([["drag 100"], [id], 5]);
+  });
+
+  it("with atoms selected too: the selection dragged, it with them", () => {
+    const { st, c, id, told, heldThenMoved, x } = free();
+    st().selectStructure(c);
+    st().togglePushSel(id);
+    heldThenMoved();
+    expect(told).toEqual([]);
+    expect(x()).toBeCloseTo(7, 6);
+    expect(st().model.atoms.find((a) => a.id === c)!.x).toBeCloseTo(2, 6);
+  });
+});
+
 describe("a press on a mark selected", () => {
   it("dragged: moves the selection - let go where it was pressed, it alone selected", () => {
     const { fire, event } = withWindow();

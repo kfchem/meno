@@ -205,6 +205,27 @@ export function relayoutTurned(part: Model, change: Relayout, angle: number): Re
 }
 
 /**
+ * `change`, made to `part` and moving each of its atoms (as a layout and `relayoutTurned` do), with the whole moved along so that its middle lies
+ * where it lay in `part`: the middle of its atoms other than H - or of all, where it has no other. A layout is put down about the atoms
+ * the engine placed and turned about all it drew, an H at a centre among them, so a structure laid out and turned comes to lie a little
+ * beside where it lay, and did so again at each Clean-up asked the same.
+ */
+export function whereItLay(part: Model, change: Relayout): Relayout {
+  const after = placesAfter(part, change);
+  const there = part.atoms.filter((a) => after.has(a.id));
+  const heavy = there.filter((a) => a.el !== "*" && readAs(a) !== "H");
+  const own = heavy.length ? heavy : there;
+  const [was, now] = [middleOf(own), middleOf(own.map((a) => after.get(a.id)!))];
+  const moved = <T extends Pt>(p: T): T => ({ ...p, x: p.x + was.x - now.x, y: p.y + was.y - now.y });
+  return {
+    ...change,
+    atoms: change.atoms.map(moved),
+    ...(change.added ? { added: change.added.map(moved) } : {}),
+    ...(change.eta ? { eta: change.eta.map(moved) } : {}),
+  };
+}
+
+/**
  * The turn *Way round* asks of `laid` - a structure laid out afresh, `change` made to it - where it lay as `page` (radians,
  * anticlockwise): *As it lies*, the lattice's step nearest how its principal part lay (`nearestLatticeTurn`); a bond named, the turn
  * that lays it level or upright (`bondTurn`). Throws, saying why, where the bond is not drawn once laid out.
