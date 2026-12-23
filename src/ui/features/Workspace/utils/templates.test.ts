@@ -257,6 +257,18 @@ describe("what a template's name typed reads as", () => {
     expect(typed(editor(), "steroid  CORE")).toMatchObject({ said: ["Steroid core \u00b7 C6H12"], does: "template" });
   });
 
+  it("is put down where what else the text is would be refused: a side chain written with its star, typed at a bond", () => {
+    const e = editor();
+    drawnOnPage(e.st, "C1CCCCC1");
+    const aim: FieldAim = { bond: e.st().model.bonds[0].id };
+    // (no template so named: no ring, so refused on a bond)
+    expect(typed(e, "*CC(N)=O", aim).refused).not.toBeNull();
+    e.st().setQuickAdd(null);
+    saveTemplate("*CC(N)=O", six());
+    expect(typed(e, "*CC(N)=O", aim)).toMatchObject({ does: "template", refused: null });
+    expect(e.st().model.atoms).toHaveLength(12);
+  });
+
   it("is not read where no template has it, nor where its drawing is in a form not known here", () => {
     expect(typed(editor(), "steroid").said).toEqual([]);
     useAppSettings.setState({ templates: [{ id: "t-1", name: "steroid", saved: 0, drawing: { format: "meno-structure", version: 9999, atoms: [{ id: 1, x: 0, y: 0, el: "C" }], bonds: [] } }] });
