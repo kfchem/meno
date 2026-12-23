@@ -232,7 +232,7 @@ const most = (c: Chain) => c.letters.reduce((s, x) => s + score(c.kind, x, x), 0
 /** A pairing that scores at least so much of the best one's is of chains as much alike: a dimer's two, one of them with a loop its entry lacks. */
 const AS_ALIKE = 0.9;
 /** The most places compared, a residue of the one with a residue of the other, over all chains: past it, the pairs of chains left are not tried, and that is said. */
-const MOST_PLACES = 4e8;
+const MOST_PLACES = 1.5e8;
 
 /** Whether two sequences aligned are worth pairing by (the header says how): `among`, how many ways two residues of all the chains compared can be put together. */
 function worth(kind: ChainKind, p: Chain, q: Chain, by: Alignment, among: number): boolean {
@@ -257,8 +257,8 @@ function pairedAs(p: Chain, q: Chain, pairs: readonly (readonly [number, number]
   };
 }
 
-/** The pairings of one entry's chains with another's that are worth it, each with its score; and whether every two were tried. */
-function worthPairing(a: ChainStructure, b: ChainStructure, mine: readonly Chain[], theirs: readonly Chain[]): { found: { by: AlignedChains; score: number }[]; searched: boolean } {
+/** The pairings of one entry's chains with another's that are worth it, each with its score; and whether every two were tried, within `MOST_PLACES` of `work`. */
+function worthPairing(a: ChainStructure, b: ChainStructure, mine: readonly Chain[], theirs: readonly Chain[], work: { places: number }): { found: { by: AlignedChains; score: number }[]; searched: boolean } {
   let searched = true;
   for (const kind of ["protein", "nucleic"] as const) {
     const [ps, qs] = [mine, theirs].map((cs) => cs.filter((c) => c.kind === kind));
@@ -271,16 +271,15 @@ function worthPairing(a: ChainStructure, b: ChainStructure, mine: readonly Chain
     const known = new Map<string, Alignment>();
     const found: { by: AlignedChains; score: number }[] = [];
     let best = 0;
-    let places = 0;
     for (const { p, q, most: could } of tries) {
       if (could < AS_ALIKE * best) break;
       const key = `${p.letters.join(" ")}|${q.letters.join(" ")}`;
       if (!known.has(key)) {
-        places += p.letters.length * q.letters.length;
-        if (places > MOST_PLACES) {
+        if (work.places > MOST_PLACES) {
           searched = false;
           break;
         }
+        work.places += p.letters.length * q.letters.length;
         known.set(key, aligned(kind, p.letters, q.letters));
       }
       const by = known.get(key)!;
@@ -319,12 +318,13 @@ export function chainsOnto(a: ChainStructure, b: ChainStructure, only?: Readonly
     const named = near.filter(({ chains: [p, q] }) => p.id === q.id);
     return named.length ? named : near;
   };
+  const work = { places: 0 };
   if (!only) {
-    const { found, searched } = worthPairing(a, b, mine, all);
+    const { found, searched } = worthPairing(a, b, mine, all, work);
     return { each: found.length ? [alike(found)] : [], searched };
   }
   const theirs = all.filter((c) => chosen(c) > 0).sort((p, q) => chosen(q) - chosen(p));
-  const by = theirs.map((q) => worthPairing(a, b, mine, [q]));
+  const by = theirs.map((q) => worthPairing(a, b, mine, [q], work));
   return { each: by.flatMap(({ found }) => (found.length ? [alike(found)] : [])), searched: by.every((x) => x.searched) };
 }
 

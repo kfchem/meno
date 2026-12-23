@@ -412,14 +412,15 @@ type Asked = {
   under?: Fit;
   /** A pairing whose partners are tried before any other. */
   prefer?: ArrayLike<number>;
+  /** The orders atoms are gone through in, by the one they begin with, for searches of the same two graphs to share. */
+  orders?: Map<number, Order>;
 };
 
-/**
- * The ways `p`'s atoms are `t`'s, one constitution: searched for atom by atom, each after one bonded to it, each taken only to an atom of
- * its kind bonded to the partners of those before it by bonds of the same kinds, and no more than `differ` held the other way round.
- * Without recursion: a long chain would overflow the stack.
- */
-function waysOnto(p: Graph, t: Graph, kinds: Kinds, asked: Asked): { ways: Int32Array[]; complete: boolean; steps: number } {
+/** The order a graph's atoms are gone through in: each after one bonded to it, `from` it; `before`, its bonds to those before it; `whole`, the places compared whose atoms are all paired at its turn. */
+type Order = { order: number[]; from: Int32Array; turn: Int32Array; before: [number, number][][]; whole: Unit[][] };
+
+/** A part at a time, each from its atom of the rarest kind - or from `start`. */
+function orderOf(p: Graph, kinds: Kinds, start?: number): Order {
   const n = p.of.length;
   const order: number[] = [];
   const from = new Int32Array(n).fill(-1);
@@ -429,43 +430,57 @@ function waysOnto(p: Graph, t: Graph, kinds: Kinds, asked: Asked): { ways: Int32
     from[k] = by;
     order.push(k);
   };
-  // (a part at a time, each from its atom of the rarest kind - or from where it is asked to start)
   const many = new Map<number, number>();
   for (const k of kinds.p) many.set(k, (many.get(k) ?? 0) + 1);
   const starts = p.of.map((_, k) => k).sort((x, y) => many.get(kinds.p[x])! - many.get(kinds.p[y])! || p.near[y].size - p.near[x].size || x - y);
-  if (asked.start) starts.unshift(asked.start[0]);
+  if (start !== undefined) starts.unshift(start);
   for (const s of starts) {
     if (turn[s] >= 0) continue;
     for (let q = (add(s, -1), order.length - 1); q < order.length; q++) for (const k of p.near[order[q]].keys()) if (turn[k] < 0) add(k, order[q]);
   }
-  // (at each atom's turn: its bonds to those before it, and the places compared whose atoms are all paired then)
-  const before = order.map((k, i) => [...p.near[k]].filter(([j]) => turn[j] < i));
   const whole: Unit[][] = order.map(() => []);
   for (const u of unitsOf(p)) whole[Math.max(...u.atoms.map((k) => turn[k]))].push(u);
+  return { order, from, turn, before: order.map((k, i) => [...p.near[k]].filter(([j]) => turn[j] < i)), whole };
+}
+
+/**
+ * The ways `p`'s atoms are `t`'s, one constitution: searched for atom by atom, each after one bonded to it, each taken only to an atom of
+ * its kind bonded to the partners of those before it by bonds of the same kinds, and no more than `differ` held the other way round.
+ * Without recursion: a long chain would overflow the stack.
+ */
+function waysOnto(p: Graph, t: Graph, kinds: Kinds, asked: Asked): { ways: Int32Array[]; complete: boolean; steps: number } {
+  const n = p.of.length;
+  const begun = asked.start ? asked.start[0] : -1;
+  const { order, from, turn, before, whole } = asked.orders?.get(begun) ?? orderOf(p, kinds, asked.start?.[0]);
+  asked.orders?.set(begun, { order, from, turn, before, whole });
   const last = asked.telling ? Math.max(-1, ...[...asked.telling].map((k) => turn[k])) : n - 1;
   const byKind = new Map<number, number[]>();
   kinds.t.forEach((k, j) => (byKind.get(k) ?? byKind.set(k, []).get(k)!).push(j));
   const map = new Int32Array(n).fill(-1);
   const taken = new Uint8Array(n);
   const flipped = new Int32Array(n + 1);
+  let steps = 0;
+  const { under } = asked;
+  const here = under ? p.at.map(point) : [];
+  const laid = under && t.at.map((at) => carried(under, point(at)));
   const wanted = (i: number): number[] => {
     const k = order[i];
     if (asked.start && k === asked.start[0]) return [asked.start[1]];
     const among = from[k] >= 0 ? [...t.near[map[from[k]]].keys()].filter((j) => kinds.t[j] === kinds.p[k]) : [...(byKind.get(kinds.p[k]) ?? [])];
-    if (asked.under) {
-      const near = new Map(among.map((j) => {
-        const q = carried(asked.under!, point(t.at[j]));
-        return [j, (q.x - p.at[k][0]) ** 2 + (q.y - p.at[k][1]) ** 2 + (q.z - p.at[k][2]) ** 2];
-      }));
+    if (among.length < 2) return among;
+    if (laid) {
+      // (looking through many - water on water - is work too)
+      steps += among.length >> 2;
       const first = asked.prefer ? asked.prefer[k] : -1;
-      return among.sort((x, y) => Number(y === first) - Number(x === first) || near.get(x)! - near.get(y)!);
+      const { x, y, z } = here[k];
+      const far = (j: number) => (j === first ? -1 : (laid[j].x - x) ** 2 + (laid[j].y - y) ** 2 + (laid[j].z - z) ** 2);
+      return among.map((j) => ({ j, far: far(j) })).sort((a, b) => a.far - b.far).map(({ j }) => j);
     }
     const own = among.indexOf(k);
     if (own > 0) among.unshift(...among.splice(own, 1));
     return among;
   };
   const ways: Int32Array[] = [];
-  let steps = 0;
   const choices: { list: number[]; next: number }[] = [];
   if (n) choices.push({ list: wanted(0), next: 0 });
   while (choices.length) {
@@ -521,7 +536,8 @@ function sameOnto(p: Graph, t: Graph, measured: readonly number[], steps = MOST_
   const kinds = kindsOf(p, t);
   if (!kinds) return null;
   const n = p.of.length;
-  const one = waysOnto(p, t, kinds, { most: 1, steps: MOST_STEPS, differ: Infinity }).ways[0];
+  const orders = new Map<number, Order>();
+  const one = waysOnto(p, t, kinds, { most: 1, steps: MOST_STEPS, differ: Infinity, orders }).ways[0];
   if (!one) return null;
   const telling = measured.length < n ? new Set(measured) : undefined;
   // (as little the other way round as can be: nothing, then one, up to what the first way has)
@@ -529,7 +545,7 @@ function sameOnto(p: Graph, t: Graph, measured: readonly number[], steps = MOST_
   let found = { ways: [one], complete: false };
   let differ = 0;
   for (; differ <= top; differ++) {
-    found = waysOnto(p, t, kinds, { most: MOST_WAYS + 1, steps, differ, telling });
+    found = waysOnto(p, t, kinds, { most: MOST_WAYS + 1, steps, differ, telling, orders });
     if (found.ways.length || !found.complete) break;
   }
   if (!found.ways.length) {
@@ -551,9 +567,9 @@ function sameOnto(p: Graph, t: Graph, measured: readonly number[], steps = MOST_
   // Too many ways to try them all: from a few starts, each atom's partner taken as the nearest under the fit made so far, and the fit
   // made anew, until it settles; then, from the best of those on, each atom given another atom bonded to its neighbour's partner in turn - a
   // methyl the next methyl, a phenyl's carbon the one across -, the rest following only as they must, for as long as that comes nearer.
-  let left = 10 * steps;
+  let left = 3 * steps;
   const near = (under: Fit, start: readonly [number, number], prefer?: Int32Array): Way | null => {
-    const w = waysOnto(p, t, kinds, { most: 1, steps: 20 * n + 1000, differ, start, under, prefer });
+    const w = waysOnto(p, t, kinds, { most: 1, steps: 20 * n + 1000, differ, start, under, prefer, orders });
     left -= w.steps;
     return w.ways.length ? { map: w.ways[0], rmsd: apartBy(p, t, w.ways[0], measured) } : null;
   };
@@ -577,7 +593,7 @@ function sameOnto(p: Graph, t: Graph, measured: readonly number[], steps = MOST_
     for (const r of members.get(kinds.p[root])!)
       for (const x of t.near[r].keys())
         for (const y of t.near[r].keys()) {
-          if (x === y || kinds.t[x] !== kinds.p[a] || kinds.t[y] !== kinds.p[b] || left <= 5 * steps) continue;
+          if (x === y || kinds.t[x] !== kinds.p[a] || kinds.t[y] !== kinds.p[b] || left <= 1.5 * steps) continue;
           const three = new Int32Array(n).fill(-1);
           [three[root], three[a], three[b]] = [r, x, y];
           settle(fitBy(p, t, three, [root, a, b]), [root, r]);
@@ -585,7 +601,9 @@ function sameOnto(p: Graph, t: Graph, measured: readonly number[], steps = MOST_
   }
   const nearest: Way[] = [];
   for (let way of [...settled.values(), told.reduce((x, y) => (y.rmsd < x.rmsd ? y : x))].sort((x, y) => x.rmsd - y.rmsd)) {
-    for (let better = true; better && left > 0; ) {
+    // (none lies nearer than one that lies on the other)
+    if (nearest.length && nearest.some((w) => w.rmsd <= AS_NEAR)) break;
+    for (let better = way.rmsd > AS_NEAR; better && left > 0; ) {
       better = false;
       for (let k = 0; k < n && left > 0; k++) {
         const others = new Set([...p.near[k].keys()].flatMap((q) => [...t.near[way.map[q]].keys()]));
@@ -841,7 +859,7 @@ const fixes = (p: Graph, t: Graph, map: ArrayLike<number>, measured: readonly nu
 function wayTaken(p: Graph, t: Graph, found: readonly Int32Array[], measured: readonly number[]): { map: Int32Array; searched: boolean } {
   const counted = new Set(measured);
   const { ways, complete } = withOtherEnds(p, t, found);
-  const steps = Math.max(5000, Math.floor(MOST_STEPS / ways.length));
+  const steps = Math.max(1500, Math.floor(MOST_STEPS / ways.length));
   let searched = complete;
   type Laid = { map: Int32Array; line: number; differ: number; rmsd: number };
   const told = (map: Int32Array): Laid => ({ map, line: Number(!fixes(p, t, map, measured)), differ: difference(p, t, map), rmsd: apartBy(p, t, map, measured) });

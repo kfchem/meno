@@ -129,16 +129,40 @@ export function fittedWithin(from: readonly Point[], to: readonly Point[], most 
 const residuesInChains = (s: Superposed) => new Set(s.biopolymer ? chainRuns(s.biopolymer, s.atoms).flatMap((r) => r.residues) : []);
 const hasChains = (s: Superposed) => residuesInChains(s).size > 0;
 
-/** The atoms of an entry that are neither a chain's, which its sequence pairs, nor water's: its ligands and ions. Every atom, of a molecule that has no chains. */
-function boundAtoms(s: Superposed): number[] | undefined {
+const HYDROGENS: ReadonlySet<string> = new Set(["H", "D", "T"]);
+
+/** The atoms of water standing by itself: an entry's by its residues' names; a molecule's, each O without a charge that is bonded to one or two hydrogens and nothing else, or to nothing, and those hydrogens. */
+function waterAtoms(s: Superposed): Set<number> {
   const bp = s.biopolymer;
-  if (!bp) return undefined;
+  if (bp) return new Set(s.atoms.flatMap((_, i) => (isWater(bp.residues[bp.residueOf[i]]) ? [i] : [])));
+  const near = s.atoms.map((): number[] => []);
+  for (const { a1, a2 } of s.bonds) {
+    near[a1].push(a2);
+    near[a2].push(a1);
+  }
+  const out = new Set<number>();
+  s.atoms.forEach((a, i) => {
+    if (a.el !== "O" || a.charge || near[i].length > 2 || !near[i].every((h) => HYDROGENS.has(s.atoms[h].el) && near[h].length === 1)) return;
+    for (const j of [i, ...near[i]]) out.add(j);
+  });
+  return out;
+}
+
+/**
+ * The atoms that go by their bonds: a molecule's; of an entry, those that are not a chain's, which its sequence pairs - its ligands and
+ * ions. The water about them is left out: nothing says which is which in the other, and there are more ways to pair them than can be tried.
+ * It takes part where there is nothing else, or (`water`) where it alone is chosen.
+ */
+function boundAtoms(s: Superposed, water = false): number[] {
+  const wet = waterAtoms(s);
+  const all = s.atoms.map((_, i) => i);
+  if (water || (!s.biopolymer && wet.size === all.length)) return all.filter((i) => wet.has(i));
   const inChain = residuesInChains(s);
-  return s.atoms.flatMap((_, i) => (inChain.has(bp.residueOf[i]) || isWater(bp.residues[bp.residueOf[i]]) ? [] : [i]));
+  return all.filter((i) => !wet.has(i) && !inChain.has(s.biopolymer?.residueOf[i] ?? -1));
 }
 
 /** An entry read as any other molecule is, by its bonds, its chains among them: each bonded piece of at most as many atoms as `other` has, or as a shared part is looked for among. */
-function byItsBonds(s: Superposed, other: Superposed): { s: Superposed; atoms?: number[] } {
+function byItsBonds(s: Superposed, other: Superposed): { s: Superposed; atoms: number[] } {
   const bp = s.biopolymer;
   if (!bp || !hasChains(s)) return { s, atoms: boundAtoms(s) };
   const most = Math.max(SHARED_MOST_ATOMS, heavy(other));
@@ -175,7 +199,9 @@ const moveOf = ({ q, from, to }: RigidMove): RigidMove => ({ q, from, to });
 /** One molecule laid on another by their bonds (./pairing), over `on` alone - atoms of the one that stays - where the chemist chose some; of entries, by their ligands, or by all that is bonded in them, their chains too (`chains`: and at least so many atoms in common). */
 function superposedMolecules(moves: Superposed, stays: Superposed, on?: readonly number[], chains?: number): Superposition | NoSuperposition {
   if (on && on.length < 3) return { none: "too few chosen" };
-  const [one, two] = chains !== undefined ? [byItsBonds(moves, stays), byItsBonds(stays, moves)] : [moves, stays].map((s) => ({ s, atoms: boundAtoms(s) }));
+  const water = !!on && waterAtoms(stays).has(on[0]);
+  const its = (s: Superposed) => ({ s, atoms: boundAtoms(s, water) });
+  const [one, two] = chains !== undefined ? [byItsBonds(moves, stays), byItsBonds(stays, moves)] : [its(moves), its(stays)];
   [moves, stays] = [one.s, two.s];
   const by = { first: one.atoms, second: two.atoms, on, least: chains };
   const paired = boundAlike(moves, stays, by);
@@ -247,14 +273,16 @@ function superposedChains(moves: Superposed, stays: Superposed, on?: readonly nu
 
 /** For each further chain chosen, the one it goes on where the first pair of chains is laid on each other: of those not yet taken, the nearest - so that of two copies of a complex each chain gets the partner that stands where it does. */
 function partnersBeside(moves: Superposed, stays: Superposed, one: AlignedChains, rest: readonly AlignedChains[][]): AlignedChains[] {
-  const ends = ({ atoms }: AlignedChains): [Point[], Point[]] => [atoms.map(([i]) => moves.atoms[i]), atoms.map(([, j]) => stays.atoms[j])];
-  const [from, to] = ends(one);
+  const ends = (atoms: AlignedChains["atoms"]): [Point[], Point[]] => [atoms.map(([i]) => moves.atoms[i]), atoms.map(([, j]) => stays.atoms[j])];
+  const [from, to] = ends(one.atoms);
   const fit = rest.length && fixesTurn(from) && fixesTurn(to) ? fitted(from, to) : null;
   const taken = new Set([one.chains[0]]);
   return rest.flatMap((candidates) => {
     const free = candidates.filter((c) => !taken.has(c.chains[0]) && c.atoms.length);
     if (!free.length) return [];
-    const far = fit ? free.map((c) => rmsdOver(fit, ...ends(c))) : [0];
+    // (a few residues along the chain say where it stands)
+    const some = ({ atoms }: AlignedChains) => ends(atoms.filter((_, k) => k % Math.ceil(atoms.length / 12) === 0));
+    const far = fit ? free.map((c) => rmsdOver(fit, ...some(c))) : [0];
     const next = free[far.indexOf(Math.min(...far))];
     taken.add(next.chains[0]);
     return [next];
@@ -305,17 +333,21 @@ function laidBy(moves: Superposed, stays: Superposed, pairs: readonly AlignedCha
  * One structure laid on another: `moves` on `stays`, by what the two have in common. The chains of two PDB entries go by their sequences;
  * everything else by its bonds, an entry's ligands and ions among them - and its chains too, where a molecule whose file says nothing of
  * chains is wholly one of them, or where they are too short to go by their backbones. `on`, atoms of the one that stays the chemist chose: the fit is over those and their
- * partners, and the rest is carried along - a ligand's atoms chosen go by the ligand, the chains' by their residues.
+ * partners, and the rest is carried along - a ligand's atoms chosen go by the ligand, the chains' by their residues. Water takes no part
+ * unless it is all there is, or all that is chosen.
  */
 export function superposed(moves: Superposed, stays: Superposed, on?: readonly number[]): Superposition | NoSuperposition {
   if (!placed(moves.atoms) || !placed(stays.atoms)) return { none: "no place" };
+  // (water chosen with other atoms: the others)
+  const wet = on && waterAtoms(stays);
+  if (on?.some((i) => !wet!.has(i))) on = on.filter((i) => !wet!.has(i));
   if (!hasChains(moves) || !hasChains(stays)) {
     const by = superposedMolecules(moves, stays, on);
     if (!hasChains(moves) && !hasChains(stays)) return by;
     // (a molecule on an entry: by a ligand of it - or by its chains, where the one is wholly in the other: a peptide whose file says nothing of chains)
     const [entry, other] = hasChains(moves) ? [moves, stays] : [stays, moves];
     if (!on && "pairs" in by && by.pairs.length === heavy(other)) return by;
-    const whole = Math.min(heavy(other), heavy({ atoms: byItsBonds(entry, other).atoms!.map((i) => entry.atoms[i]) }));
+    const whole = Math.min(heavy(other), heavy({ atoms: byItsBonds(entry, other).atoms.map((i) => entry.atoms[i]) }));
     const all = superposedMolecules(moves, stays, on, whole);
     return "pairs" in all && all.pairs.length >= (on ? on.length : whole) && !("pairs" in by && by.pairs.length >= all.pairs.length) ? all : by;
   }

@@ -71,6 +71,51 @@ describe("molecules laid on each other", () => {
     expect(laid(bent("N"), bent("O"), [0, 1, 2]).pairs).toHaveLength(3);
   });
 
+  it("water about a molecule takes no part, but where it is all there is or all that is chosen", () => {
+    // (phenol, and three waters that stand elsewhere in the other; atoms 7 to 15, each an O and its two hydrogens)
+    const wet = (at: V[]) =>
+      molecule(
+        [...ring().map((p): [string, V] => ["C", p]), ["O", [2.77, 0, 0]], ...at.flatMap(([x, y, z]): [string, V][] => [["O", [x, y, z]], ["H", [x + 0.96, y, z]], ["H", [x - 0.24, y + 0.93, z]]])],
+        [[0, 1, 2], [1, 2, 1], [2, 3, 2], [3, 4, 1], [4, 5, 2], [5, 0, 1], [0, 6, 1], ...at.flatMap((_, k): [number, number, number][] => [[7 + 3 * k, 8 + 3 * k, 1], [7 + 3 * k, 9 + 3 * k, 1]])],
+      );
+    const [a, b] = [wet([[8, 0, 0], [0, 9, 0], [0, 0, 7]]), wet([[-8, 0, 1], [3, 9, 0], [5, 0, 7]])];
+    const heavy = [0, 1, 2, 3, 4, 5, 6];
+    for (const [one, two] of [[a, b], [a, wet([])], [wet([]), b]]) {
+      const by = laid(moved(one), two);
+      expect(by.basis).toBe("same");
+      expect(by.pairs.map(([, j]) => j)).toEqual(heavy);
+      expect(by.rmsd).toBeLessThan(1e-9);
+    }
+    // (chosen with the molecule: the molecule; by itself: water on water, as near as it goes)
+    const every = b.atoms.map((_, i) => i);
+    expect(laid(moved(a), b, every).pairs.map(([, j]) => j)).toEqual(heavy);
+    expect(laid(moved(a), b, [...every].reverse()).pairs.map(([, j]) => j)).toEqual(heavy);
+    expect(superposed(a, b, [0, 1, 7, 10, 13])).toEqual({ none: "too few chosen" });
+    const alone = laid(moved(a), b, every.slice(7));
+    expect(alone.pairs).toHaveLength(9);
+    expect(alone.rmsd).toBeGreaterThan(1);
+    const [one, two] = [a, b].map((s) => ({ atoms: s.atoms.slice(7), bonds: s.bonds.slice(7).map((x) => ({ ...x, a1: x.a1 - 7, a2: x.a2 - 7 })) }));
+    expect(laid(moved(one), two).pairs).toHaveLength(3);
+    // (a hydroxide, or an O on a metal, is no water)
+    const zinc = molecule([["Zn", [0, 0, 0]], ["O", [1.9, 0, 0]], ["O", [0, 1.9, 0]], ["O", [0, 0, 1.9], -1], ["O", [9, 9, 9], -2]], [[0, 1, 1], [0, 2, 1], [0, 3, 1]]);
+    expect(laid(moved(zinc), zinc).pairs).toHaveLength(5);
+  });
+
+  it("two hundred waters about a molecule: its own atoms, every way of pairing them tried", () => {
+    const box = (seed: number) => {
+      let x = seed;
+      const r = () => (x = (x * 48271) % 2147483647) / 2147483647;
+      const at = Array.from({ length: 200 }, (): V => [30 * r() + 6, 30 * r(), 30 * r()]);
+      return molecule([...ring().map((p): [string, V] => ["C", p]), ["O", [2.77, 0, 0]], ...at.map((p): [string, V] => ["O", p])], [[0, 1, 2], [1, 2, 1], [2, 3, 2], [3, 4, 1], [4, 5, 2], [5, 0, 1], [0, 6, 1]]);
+    };
+    const b = box(7);
+    for (const on of [undefined, b.atoms.map((_, i) => i)]) {
+      const by = laid(moved(box(3)), b, on);
+      expect(by.pairs).toHaveLength(7);
+      expect(by.searched).toBe(true);
+    }
+  });
+
   it("atoms in a line, or fewer than three: refused", () => {
     const line = molecule([["O", [-1.16, 0, 0]], ["C", [0, 0, 0]], ["O", [1.16, 0, 0]]], [[0, 1, 2], [1, 2, 2]]);
     expect(superposed(line, moved(line))).toEqual({ none: "in a line" });
