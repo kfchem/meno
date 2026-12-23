@@ -280,3 +280,54 @@ describe("Clean up with options lists Reaction only where a step is mapped", () 
     expect(cleanUpRowsAt(model, ids[1][0], { part: true }, { arrows, pluses: [] }).some((r) => r.field === "reaction")).toBe(false);
   });
 });
+
+describe("Alike across the arrow: the skeleton both structures share held where it lies in the starting material", () => {
+  // phenylalanine, its amine protected: the product comes out with its amine up, where the starting material's is down
+  const PROTECTION = ["N[C@@H](Cc1ccccc1)C(=O)O", "N([C@@H](Cc1ccccc1)C(=O)O)C(=O)OC(C)(C)C"];
+  // a mesylate displaced by cyanide with inversion: nine carbons kept, the centre the other hand
+  const INVERSION = ["CCCCCC[C@@H](C)OS(C)(=O)=O", "CCCCCC[C@H](C)C#N"];
+  // a ketone reduced, then the alcohol made the chloride: one skeleton through two steps
+  const ONE_SKELETON = ["CC(c1ccc(CC(C)C)cc1)=O", "CC(c1ccc(CC(C)C)cc1)O", "CC(c1ccc(CC(C)C)cc1)Cl"];
+  // a ring ketone widened to a seven-ring lactone: the ring is another ring, and what is left beside it is less than half the product
+  const WIDENED = ["CC(C)C1CCC(C)CC1=O", "CC(C)C1CCC(C)CC(O1)=O"];
+
+  it("a group put on leaves every atom of the starting material at its place, the same compound", async () => {
+    const { model, arrows, ids } = schemeOf(PROTECTION, [12]);
+    const own = await cleaned(model, arrows, OWN);
+    const alike = await cleaned(model, arrows, ALIKE);
+    expect(alike.said).toBeNull();
+    expect(r3(offAlike(own.model, ids[1], ids[0], 12))).toBeGreaterThan(1);
+    expect(r3(offAlike(alike.model, ids[1], ids[0], 12))).toBe(0);
+    expect(identityOf(alike.model, 101)).toBe(identityOf(own.model, 101));
+  });
+
+  it("a centre inverted keeps its carbons at their places, its wedge a hash: the product's own configuration", async () => {
+    const { model, arrows, ids } = schemeOf(INVERSION, [8]);
+    const own = await cleaned(model, arrows, OWN);
+    const alike = await cleaned(model, arrows, ALIKE);
+    expect(alike.said).toBeNull();
+    expect(r3(offAlike(alike.model, ids[1], ids[0], 8))).toBe(0);
+    expect(identityOf(alike.model, 101)).toBe(identityOf(own.model, 101));
+    const wedge = (from: number) => pieceOf(alike.model, from).bonds.flatMap((b) => (b.stereo ? [b.stereo] : []));
+    expect([wedge(1).length, wedge(101).length]).toEqual([1, 1]);
+    expect(wedge(1)).not.toEqual(wedge(101));
+  });
+
+  it("each step of a scheme holds the skeleton as the structure before it lies, so the whole scheme lies as its first", async () => {
+    const { model, arrows, ids } = schemeOf(ONE_SKELETON, [12, 12]);
+    const alike = await cleaned(model, arrows, ALIKE);
+    expect(alike.said).toBeNull();
+    expect(r3(offAlike(alike.model, ids[1], ids[0], 12))).toBe(0);
+    expect(r3(offAlike(alike.model, ids[2], ids[1], 12))).toBe(0);
+  });
+
+  it("a ring made another size is laid out as the layout lays it, turned alone: too little beside it to hold", async () => {
+    const { model, arrows, ids } = schemeOf(WIDENED, [9]);
+    const own = await cleaned(model, arrows, OWN);
+    const alike = await cleaned(model, arrows, ALIKE);
+    expect(alike.said).toBeNull();
+    // (each distance between two atoms of it as on its own: the drawing one rigid thing)
+    const spans = (m: Model) => ids[1].flatMap((p, i) => ids[1].slice(i + 1).map((q) => { const at = placesOf(m); return r3(Math.hypot(at.get(p)!.x - at.get(q)!.x, at.get(p)!.y - at.get(q)!.y)); }));
+    expect(spans(alike.model)).toEqual(spans(own.model));
+  });
+});

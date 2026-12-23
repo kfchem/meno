@@ -262,13 +262,21 @@ function liesAlike(at: ReadonlyMap<number, Pt>, there: ReadonlyMap<number, Pt>, 
   return Math.max(0, ...moves.map((m) => moves.filter((o) => ownMath.hypot(o.x - m.x, o.y - m.y) <= near).length));
 }
 
+/** The atoms of `ids` (of `page`) in a ring there, by id. */
+function inRings(page: Model, ids: ReadonlySet<number>): Set<number> {
+  const atoms = page.atoms.filter((a) => ids.has(a.id));
+  const index = new Map(atoms.map((a, i) => [a.id, i]));
+  const bonds = page.bonds.filter((b) => index.has(b.a) && index.has(b.b)).map((b) => ({ a: index.get(b.a)!, b: index.get(b.b)!, order: b.order }));
+  return new Set(factsOf({ atoms: atoms.map((a) => ({ el: readAs(a) })), bonds }).ringSystems.flatMap((s) => s.atoms.map((i) => atoms[i].id)));
+}
+
 /**
  * The atoms of `input` (`ids`, by id) that may stand where their partners stand (`partner`, of `page`), as the pieces they make by the
  * bonds both structures have, the largest first: each mapped atom - a ring's, only where every ring joined to it is there before the
- * arrow with the same atoms and the same bonds, so that a ring made, opened, widened or closed is laid out whole and stays regular; not
- * one that is linear on one side of the arrow alone. Of two pieces a new bond joins, the larger: their places are no bond apart.
+ * arrow with the same atoms and the same bonds, so that a ring made, opened, widened or closed is laid out whole and stays regular, and
+ * the atoms of a ring opened, a chain now, are laid out as a chain; not one that is linear on one side of the arrow alone. Of two pieces a new bond joins, the larger: their places are no bond apart.
  */
-function sharedSkeleton(input: LayoutInput, ids: readonly number[], partner: ReadonlyMap<number, number>, page: Model): number[][] {
+function sharedSkeleton(input: LayoutInput, ids: readonly number[], partner: ReadonlyMap<number, number>, page: Model, ringed: ReadonlySet<number>): number[][] {
   const pairKey = (p: number, q: number) => (p < q ? `${p},${q}` : `${q},${p}`);
   const before = new Map(page.bonds.map((b) => [pairKey(b.a, b.b), b]));
   const of = ids.map((id) => partner.get(id));
@@ -281,6 +289,8 @@ function sharedSkeleton(input: LayoutInput, ids: readonly number[], partner: Rea
     const same = mine.every((b) => both(b) && before.has(pairKey(of[b.a]!, of[b.b]!))) && page.bonds.filter((b) => theirs.has(b.a) && theirs.has(b.b)).length === mine.length;
     if (!same) for (const a of sys.atoms) stays.delete(a);
   }
+  const inRing = new Set(factsOf(input).ringSystems.flatMap((s) => s.atoms));
+  for (const i of [...stays]) if (!inRing.has(i) && ringed.has(of[i]!)) stays.delete(i);
   const straight = (orders: readonly number[]) => orders.includes(3) || orders.filter((o) => o === 2).length > 1;
   for (const i of [...stays]) {
     const now = input.bonds.filter((b) => b.a === i || b.b === i).map((b) => b.order);
@@ -324,7 +334,8 @@ function drawnThere(input: LayoutInput, at: readonly Pt[]): Layout2D {
  * middle), and only the rest laid out between them (lib/layout/around `layoutAround`). Tried with all of the skeleton held, with its
  * largest piece alone, and with the changed part put in and each piece of the skeleton carried on its new bond as it is drawn; of these,
  * the one that leaves the most mapped atoms as their partners lie. None - the drawing stays as it is - where none leaves more so than
- * `change` does, or where each would be the worse drawing: a fault more (`FAULTS`), bonds, rings or angles less regular (`NO_WORSE`), a
+ * `change` does, or fewer than half the structure's atoms other than H - a small group held would turn the rest off its own way round -
+ * or where each would be the worse drawing: a fault more (`FAULTS`), bonds, rings or angles less regular (`NO_WORSE`), a
  * bond stretched to hold a place, a centre, a double bond or an axis that would not read as it does (engineLayout `relayoutFrom`).
  */
 async function skeletonHeld(part: Model, change: Relayout, there: ReadonlyMap<number, Pt>, pairs: readonly (readonly [number, number])[], page: Model, style: DrawingStyle | undefined): Promise<Relayout | null> {
@@ -337,7 +348,7 @@ async function skeletonHeld(part: Model, change: Relayout, there: ReadonlyMap<nu
   if (input.atoms.length !== ids.length || job.recognised?.size || ids.some((id) => !at.has(id))) return null;
   const partner = new Map(pairs);
   if (page.atoms.some((a) => a.z != null && there.has(a.id) && pairs.some(([, r]) => r === a.id))) return null;
-  const pieces = sharedSkeleton(input, ids, partner, page);
+  const pieces = sharedSkeleton(input, ids, partner, page, inRings(page, new Set(there.keys())));
   if (!pieces.length || pieces[0].length < 3) return null;
   const k = NOMINAL_BOND_LENGTH;
   const measured = (c: Relayout) => {
@@ -345,9 +356,11 @@ async function skeletonHeld(part: Model, change: Relayout, there: ReadonlyMap<nu
     return measureLaidOut(input, drawnThere(input, ids.map((id) => ({ x: now.get(id)!.x / k, y: now.get(id)!.y / k }))));
   };
   const today = measured(change);
-  let best: { change: Relayout; alike: number; score: number } | null = null;
+  const heavy = part.atoms.filter((a) => a.el !== "*" && readAs(a) !== "H").length;
+  let best: { change: Relayout; alike: number } | null = null;
   for (const way of [{ pieces, held: true as const }, { pieces: pieces.slice(0, 1), held: true as const }, { pieces, held: undefined }]) {
     if (way.held && way.pieces === pieces && pieces.length === 1) continue;
+    if (best && best.alike >= pieces.flat().length) break; // (all of it held already)
     const places = await laidRound(input, ids, at, there, partner, way.pieces, way.held);
     if (!places) continue;
     let tried: Relayout;
@@ -357,11 +370,13 @@ async function skeletonHeld(part: Model, change: Relayout, there: ReadonlyMap<nu
       continue; // (it would not read as the structure does, or an atom would lie on another)
     }
     const alike = liesAlike(placesAfter(part, tried), there, pairs);
+    // (most of the drawing the changed part's: a small group held would only turn the rest of it off its own way round)
+    if (2 * alike < heavy) continue;
     if (alike <= Math.max(alikeNow, best?.alike ?? 0)) continue;
     const m = measured(tried);
     if (FAULTS.some((f) => m[f] > today[f])) continue;
     if ((Object.keys(NO_WORSE) as (keyof typeof NO_WORSE)[]).some((f) => m[f] > today[f] + NO_WORSE[f])) continue;
-    best = { change: whereItLay(part, { ...tried, atoms: tried.atoms }), alike, score: m.score };
+    best = { change: whereItLay(part, tried), alike };
   }
   return best?.change ?? null;
 }
