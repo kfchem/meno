@@ -1,4 +1,5 @@
 import { bondFraction, type DrawingStyle, type Length } from "./style";
+import { WEIGHT_SHARE, type LineWeight } from "./weight";
 
 /**
  * How a reaction arrow is drawn: its line, and its head - a triangle, or
@@ -92,9 +93,9 @@ export function arrowOutline(from: P, to: P, m: ArrowMeasures): P[] {
 export type ArrowKind = "equilibrium" | "retrosynthetic" | "noReaction";
 export const ARROW_KINDS: readonly ArrowKind[] = ["equilibrium", "retrosynthetic", "noReaction"];
 
-/** How heavy an arrow's line is besides the regular, as a share of it: as a shape's thin and thick lines are of its regular one (lib/chem/shapes `WEIGHT_PT`). */
-export type ArrowWeight = "thin" | "thick";
-export const WEIGHT_SHARE: Record<ArrowWeight, number> = { thin: 0.6, thick: 2 };
+/** How heavy an arrow's line is besides the regular, as a share of it: a bond's weights (./weight). */
+export type ArrowWeight = LineWeight;
+export { WEIGHT_SHARE };
 
 /** A corner of an arrow's line: along it from its tail, as a share of how far its point is, and across it to its left, in the drawing's units - so that it moves, turns and grows with the arrow. */
 export type ArrowCorner = { along: number; across: number };

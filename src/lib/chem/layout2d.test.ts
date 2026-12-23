@@ -2864,7 +2864,7 @@ describe("which atoms are finished off at all", () => {
     return m;
   };
   const caps = (atoms: Atom[], bonds: Bond[]) =>
-    joinsAtAtoms(atoms, bonds, opts(), degOf(bonds)).caps;
+    new Set(joinsAtAtoms(atoms, bonds, opts(), degOf(bonds)).caps.keys());
 
   it("caps a plain end and a plain join", () => {
     const atoms: Atom[] = [

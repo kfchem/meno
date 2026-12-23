@@ -509,7 +509,7 @@ export function layoutEmf(
   if ((layout.circles ?? []).length) {
     select(NULL_BRUSH);
     for (const c of layout.circles) {
-      const id = penFor(opts.lineWidthPx, c.color ? colorRef(c.color) : stroke);
+      const id = penFor(opts.lineWidthPx * (c.share ?? 1), c.color ? colorRef(c.color) : stroke);
       // (an ellipse in perspective: as the points round it)
       if (c.squash != null && c.squash < 1) {
         const pts = points(circlePoints(c, 48));
