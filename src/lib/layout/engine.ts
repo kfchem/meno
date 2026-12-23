@@ -37,6 +37,7 @@ import { LABEL_CLEARANCE, landingOf } from "./labelsRead";
 import { isMetal, key, METAL_BOND, orderOf, perceive, threeRingTip, type LayoutInput, type Molecule, type RingSystem } from "./perceive";
 import { drawnAcross, extendRingSystem, isMacrocycle, largeRingHolds, MACROCYCLE, metalHub, misshapen, narrowGap, placeRingSystem, regularize, ringSystemVariants, roundFromSmall } from "./ringSystem";
 import { bridgeAcross } from "./bridge";
+import { cageFlat } from "./cageFlat";
 import { bridgesInside, insideBridges, insideDepth, insideExits, insideUnits, mainRingIndex, onMainRings, setInside, type BridgeInside, type HeldExit } from "./bridgeInside";
 import { drawnByClass, ringStood } from "./ringClasses";
 import { longSideChains, longSideChainsLaid } from "./longSideChain";
@@ -1055,6 +1056,8 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
   const wholeToo: number[] = [];
   // (the systems drawn flat with a bridge across them, in front or behind: bridge.ts)
   const bridgedFlat = new Set<number>();
+  // (and of a cage laid flat, the bonds its centres' marks go on: cageFlat.ts)
+  const marksInto = new Map<number, readonly number[]>();
   // (the systems drawn ring by ring in their forms (cageForms), each with what its drawing as it stands says; their groups' first bonds
   // held as that drawing set them while what hangs from them grows - assemble `heldExits`)
   const ruled = new Set<number>();
@@ -1148,6 +1151,7 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
       exitLengths.set(x.to, x.len);
     }
     if (laid.depth?.size && !laid.solid && !laid.solidAtoms) bridgedFlat.add(i);
+    laid.marks?.forEach((to, a) => marksInto.set(a, to));
     if (laid.asAlone) {
       asAlone.add(i);
       for (const a of laid.solidAtoms ?? []) solid[a] = true;
@@ -2092,7 +2096,7 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
   // (placeStereo)
   const bridged = new Map<number, number>();
   for (const i of bridgedFlat) {
-    const atoms = mol.systems[i].atoms;
+    const atoms = asAlone.has(i) ? mol.systems[i].atoms.filter((a) => depth[a] != null) : mol.systems[i].atoms;
     if (atoms.some((a) => depth[a] == null || solid[a] || faceOn.has(a) || isMetal(mol.el[a]))) continue;
     for (const a of atoms) bridged.set(a, depth[a]!);
   }
@@ -2125,7 +2129,7 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
   const drawnAtoms: DrawnAtom[] = input.atoms.map((a, i) => ({ x: x[i], y: y[i], el: a.el, hs: mol.hs[i], ...(a.charge ? { charge: a.charge } : {}) }));
   // (and of a bridge drawn inside its ring, the bridgeheads marked on their bonds into it first: bridgeInside.ts)
   const insideHeads = new Set([...bridgedFlat].flatMap((i) => (bridged.has(mol.systems[i].atoms[0]) ? insideUnits(mol, mol.systems[i]).flatMap((u) => u.heads) : [])));
-  const stereo = hydrogensWhereUnread(drawnAtoms, input.bonds.map(({ a, b, order }) => ({ a, b, order })), tetra, bridgeheadsMarked(input, mol, x, y, depth, solid, final, tetra, bridged, insideHeads), 1);
+  const stereo = hydrogensWhereUnread(drawnAtoms, input.bonds.map(({ a, b, order }) => ({ a, b, order })), tetra, bridgeheadsMarked(input, mol, x, y, depth, solid, final, tetra, bridged, insideHeads, marksInto), 1);
   // (none for an allene's axis that sets nothing - an end of two alike groups, 2-methylpenta-2,3-diene's, given by a SMILES or
   //  read from 3D: such a wedge states nothing, and Meno reads none there - chem/perception/symmetry `settingCisTrans`)
   for (const axis of settingAxes(input)) {
@@ -2174,9 +2178,10 @@ function bridgeheadsMarked(
   tetra: ReadonlyMap<number, Tetrahedral>,
   bridged: ReadonlyMap<number, number>,
   insideHeads: ReadonlySet<number> = new Set(),
+  into: ReadonlyMap<number, readonly number[]> = new Map(),
 ): Stereo {
   if (!bridged.size) return placeStereo(mol, pos, tetra);
-  const marked = placeStereo(mol, pos, tetra, undefined, undefined, bridged, insideHeads);
+  const marked = placeStereo(mol, pos, tetra, undefined, undefined, bridged, insideHeads, into);
   const intoBridge = marked.wedges.some((w) => w.to >= 0 && bridged.has(w.from) && bridged.has(w.to) && bridged.get(w.from) !== bridged.get(w.to));
   if (!intoBridge) return marked;
   const plain = placeStereo(mol, pos, tetra);
@@ -2431,6 +2436,8 @@ type SystemLayout = {
   exits?: HeldExit[];
   /** A cage and the small rings joined to it drawn as they are alone, the system's large ring closed round from them (`cageAsAlone`): turned and mirrored as a flat system is, whole. */
   asAlone?: true;
+  /** A cage laid flat (cageFlat.ts): the bonds its centres' marks go on. */
+  marks?: ReadonlyMap<number, readonly number[]>;
 };
 
 /**
@@ -2452,7 +2459,7 @@ function cageAsAlone(mol: Molecule, i: number): SystemLayout | null {
   const views = (clearerSides(open, open.systems[block], laid) ?? laid.views)?.map((v) => ({ ...v, pos: onto(v.pos), other: undefined }));
   const { hints, depth } = views?.[0] ?? laid;
   const solidAtoms = laid.solid ? open.systems[block].atoms : laid.solidAtoms;
-  return { pos: views?.[0].pos ?? onto(laid.pos), hints, depth, exits: laid.exits, rule: laid.rule, views, solidAtoms, asAlone: true };
+  return { pos: views?.[0].pos ?? onto(laid.pos), hints, depth, exits: laid.exits, rule: laid.rule, views, solidAtoms, marks: laid.marks, asAlone: true };
 }
 
 /**
@@ -2501,9 +2508,19 @@ function layoutSystem(mol: Molecule, i: number, asSolid = false, asWhole = false
   return seen ? { ...seen, solid: true } : usual;
 }
 
+/** A cage laid flat, its bridges inside its outline (cageFlat.ts), where that shows every stereocentre given in it by a mark and has no fault; null for any other. */
+function cageLaidFlat(mol: Molecule, sys: RingSystem): SystemLayout | null {
+  if (!sys.atoms.some((a) => mol.tetra.has(a)) || solidStatesOpen(mol, sys)) return null;
+  const laid = cageFlat(mol, sys);
+  if (!laid || laid.crossings > 1 || flatCost(mol, sys, laid.pos, laid.depth, true, true) >= 1) return null;
+  return { pos: laid.pos, depth: laid.depth, marks: laid.marks };
+}
+
 /** A ring system laid out flat, as a cage, by its forms, as its whole solid or as its cage in perspective with the rest flat onto it. */
 function usualSystem(mol: Molecule, i: number, asSolid = false, asWhole = false): SystemLayout {
   const sys = mol.systems[i];
+  const laidFlat = asSolid || asWhole ? null : cageLaidFlat(mol, sys);
+  if (laidFlat) return laidFlat;
   // a cage - norbornane, tropane, quinuclidine, adamantane, cubane - is drawn in
   // perspective, the way it always is; anything else flat
   if (drawnAsCage(mol, sys)) {

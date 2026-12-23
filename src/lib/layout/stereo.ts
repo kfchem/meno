@@ -224,6 +224,11 @@ export function placeStereo(
    * bridge before anything else, its H not drawn.
    */
   insideHeads: ReadonlySet<number> = new Set(),
+  /**
+   * The centres of a cage laid flat (cageFlat.ts), each with the bond its mark goes on before anything else - into its bridge, or out of
+   * the regular rings - and, at one with no H, the bond beside it that takes the opposite mark.
+   */
+  into: ReadonlyMap<number, readonly number[]> = new Map(),
 ): Stereo {
   const wedges: Wedge[] = [];
   const hydrogens: { on: number; at: Point }[] = [];
@@ -454,13 +459,13 @@ export function placeStereo(
       const inRing = ringBond(c, n);
       const end = mol.neighbours[n].length === 1;
       const centre = isCentre(n);
-      const side = !centre && pos.has(n) ? bridgeSide(c, n) : 0;
+      const side = !centre && !into.has(c) && pos.has(n) ? bridgeSide(c, n) : 0;
       const ringed = inRing && !sideInMacrocycle(c, n);
       const acyl = !ringed && mol.acyls.has(n);
       if (acyl && hasH && mol.systemOf[c] >= 0) afterTheH.add(n);
       // (a bridgehead of a bridge drawn inside its ring: on that bond first of all, before an H the core would have drawn - the bridge
       //  in front or behind shows the centre, as a bridged bicycle's bridge does - the maintainer's ruling)
-      const rank = side && insideHeads.has(c) ? INTO_INSIDE_BRIDGE :
+      const rank = (side && insideHeads.has(c)) || into.get(c)?.[0] === n ? INTO_INSIDE_BRIDGE :
         (ringed ? (ringFirst ? 1 : 100) + (side ? -0.5 - (0.5 * room(n)) / Math.PI : !centre && unsaturated(n) ? 1 : 0) : 0) +
         (ringed && oneRingBond && !side && ringsOn(n) > 1 ? RING_BOND_SHARED : 0) +
         (end ? 0 : 2) +
@@ -651,7 +656,8 @@ export function placeStereo(
     // an acyclic centre's, drawn as the layout draws one (ST-1.1.1), and a
     // spiro atom's two bonds of one ring (ST-1.3.4) - each way round, as
     // its configuration reads.
-    for (const pair of hasH ? [] : wedgePairs(c)) {
+    const beside = into.get(c) ?? [];
+    for (const pair of beside.length > 1 ? [[beside[0], beside[1]]] : hasH ? [] : wedgePairs(c)) {
       for (const strict of [true, false]) {
         for (const stereo of ["up", "down"] as const) {
           const lift = t.neighbours.map((n) => (n === pair[0] ? (stereo === "up" ? 1 : -1) : n === pair[1] ? (stereo === "up" ? -1 : 1) : 0));
