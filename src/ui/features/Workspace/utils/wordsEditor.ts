@@ -84,11 +84,13 @@ export class WordsEditor implements FieldHost {
   onChange: () => void = () => {};
   /** Whether what is typed is written as it is meant: not, unless said. */
   smart: () => boolean = () => false;
+  /** Whether the caret was last put where it is by a press among the words, not by a key. */
+  byPress = false;
   /** Where up and down keep the caret across, until it is moved across. */
   private goalX: number | null = null;
   private undone: Step[] = [];
   private redone: Step[] = [];
-  private lastTyped: { at: number; kind: "insert" | "delete" } | null = null;
+  protected lastTyped: { at: number; kind: "insert" | "delete" } | null = null;
   /** The parts written as they were meant and then undone: left as typed until they are written again. */
   private declined: Span[] = [];
   /** Where the last letters typed end - none once the caret is moved, or the words are pasted into or undone. */
@@ -118,6 +120,7 @@ export class WordsEditor implements FieldHost {
 
   private moved(sel: Sel, keepGoal = false, keepPending = false): void {
     this.sel = sel;
+    this.byPress = false;
     this.typedTo = null;
     if (!keepPending) this.pending = null;
     if (!keepGoal) this.goalX = null;
@@ -129,11 +132,10 @@ export class WordsEditor implements FieldHost {
   edit(e: Edit, sel?: Sel, typed = true): void {
     // (one step to undo for a run of typing, or of deleting: each run its own)
     const kind = e.insert ? "insert" : "delete";
-    const now = performance.now();
-    const run = this.lastTyped && this.lastTyped.kind === kind && now - this.lastTyped.at < RUN_MS && !e.insert.includes("\n");
+    const run = this.lastTyped && this.lastTyped.kind === kind && this.goesOn(this.lastTyped.at) && !e.insert.includes("\n");
     if (!run) this.undone.push(this.asNow());
     this.redone = [];
-    this.lastTyped = { at: now, kind };
+    this.lastTyped = { at: performance.now(), kind };
     this.declined = this.declined.flatMap((s) => spanThrough(s, e) ?? []);
     this.styles = stylesThrough(this.styles, e, e.insert ? this.pending : null);
     const pending = this.pending;
@@ -144,6 +146,11 @@ export class WordsEditor implements FieldHost {
     if (!typed || !e.insert) return;
     this.typedTo = e.from + e.insert.length;
     if (this.smart()) this.write(typedChanges(this.text, e.from, e.from + e.insert.length));
+  }
+
+  /** Whether what is typed now, or deleted, is of the run before it, last typed at `at` (ms): one step to undo with it. */
+  protected goesOn(at: number): boolean {
+    return performance.now() - at < RUN_MS;
   }
 
   /** The words kept: the word last typed ended there - and written as it is meant, if it is to be. */
@@ -191,11 +198,13 @@ export class WordsEditor implements FieldHost {
    */
   undo(): void {
     const was = this.undone.pop();
-    if (!was) return;
+    if (!was) return this.allUndone();
     this.redone.push({ ...this.asNow(), wrote: was.wrote });
     this.restore(was);
     if (was.wrote) this.declined = [...this.declined, ...was.wrote];
   }
+  /** An undo with nothing of what was written left to take back: none, unless said. */
+  protected allUndone(): void {}
   redo(): void {
     const was = this.redone.pop();
     if (!was) return;
@@ -547,6 +556,7 @@ export class WordsEditor implements FieldHost {
       sel = { anchor: a, head: b };
     } else sel = extend ? { anchor: this.sel.anchor, head: at } : caretAt(at);
     this.moved(sel);
+    this.byPress = true;
     return sel;
   }
 
@@ -558,8 +568,7 @@ export class WordsEditor implements FieldHost {
       const lo = Math.min(selFrom(from), a);
       const hi = Math.max(selTo(from), b);
       this.moved(at < selFrom(from) ? { anchor: hi, head: lo } : { anchor: lo, head: hi });
-      return;
-    }
-    this.moved({ anchor: from.anchor, head: at });
+    } else this.moved({ anchor: from.anchor, head: at });
+    this.byPress = true;
   }
 }

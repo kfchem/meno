@@ -214,7 +214,7 @@ import { marksBetween, textOf } from "../../../lib/pdf/text";
 import { pdfRoom } from "../../../lib/pdf/layout";
 import { copying, readClipboard, writeClipboard } from "../../../lib/clipboard";
 import { PdfPictures } from "./components/pdfPictures";
-import { FollowCover, PAGE_HTML_LAYER, PageHtmlLayer, pageHtmlLayerStyle } from "./components/coverLayer";
+import { FollowCover, PAGE_CANVAS, PAGE_HTML_LAYER, PageHtmlLayer, pageHtmlLayerStyle } from "./components/coverLayer";
 import { useKeepUnselected } from "./hooks/useKeepUnselected";
 import { FollowStyle } from "./components/FollowStyle";
 import { pointOfStyle } from "./restyle";
@@ -3636,6 +3636,8 @@ function WorkspaceContent({
       <PageHtmlLayer.Provider value={htmlLayer}>
       <Canvas
         key={tabId}
+        // (no box a caret past its edge can scroll: the pointer stays on what it is on)
+        className={PAGE_CANVAS}
         // The page is seen straight from above, orthographically: the drawing
         // as ever, and a molecule in 3D as a picture of it shows it, however
         // high it stands. (A view that is to show depth can have a camera in
