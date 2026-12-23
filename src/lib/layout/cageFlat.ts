@@ -90,7 +90,7 @@ function plansOf(mol: Molecule, sys: RingSystem): Plan[] {
           const shared = round.indexOf(end);
           if (shared < 1 || shared > MOST_SHARED || (shared * 2 === base.length && way < 0)) continue;
           const plan = planOf(round, shared, path, next);
-          if (!plan) continue;
+          if (!plan || !plan.bridges.every((b) => letterAlone(mol, b.at))) continue;
           const taken = new Set(round.slice(0, shared + 1));
           if (beside.some((r) => r.filter((a) => taken.has(a)).length > 1)) continue;
           plans.push(plan);
@@ -151,6 +151,11 @@ function planOf(base: number[], shared: number, path: readonly number[], next: R
   const bridge = new Set(bridges.map((b) => b.at));
   if (path.some((a) => next.get(a)!.some((n) => !bridge.has(n) && !round.has(key(a, n))))) return null;
   return { base, shared, path: [...path].reverse(), bridges: bridges.sort((p, q) => p.at - q.at) };
+}
+
+/** Whether an atom is written as its one letter with nothing on it - an O, an S. A bridge with an H or a group on it has no room inside for them, and a bare carbon there reads as a bend in one bond. */
+function letterAlone(mol: Molecule, a: number): boolean {
+  return mol.el[a] !== "C" && !mol.hs[a] && !mol.charge[a] && mol.neighbours[a].length === 2;
 }
 
 /** The most bridges laid inside one outline: a reader takes in two, side by side. */
