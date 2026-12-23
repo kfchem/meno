@@ -10,7 +10,7 @@ import { act } from "react";
 import { _roots, advance, createRoot, extend, type RootState } from "@react-three/fiber";
 import { STYLE_3D, type Style3D } from "../../../../lib/chem/style3d";
 import type { Molecule3D } from "../store/types";
-import { solidOf } from "../utils/molecule3d";
+import { solidOf, WORLD_PER_ANGSTROM } from "../utils/molecule3d";
 import { occludedMaterial } from "../utils/occlusionMaterial";
 import { outlineMaterial } from "../utils/outlineMaterial";
 import * as together from "../utils/together3d";
@@ -309,5 +309,48 @@ describe("a molecule's other conformers drawn with it", () => {
     await o.frames(60);
     expect(ribbons()).toHaveLength(0);
     expect(o.balls(5)).toHaveLength(3);
+  });
+
+  it("a chain's frames show what is chosen of it: the ribbon through the atom of a residue shown with it, in each frame its own; hidden, no ribbon", async () => {
+    // five alpha carbons on a zigzag, wider in each frame: a smooth ribbon passes inside its corners
+    const zigzag = (wide: number) => [0, 1, 2, 3, 4].flatMap((i) => [3 * i, i % 2 ? wide : 0, 0]);
+    const atoms = [0, 1, 2, 3, 4].map((i) => ({ el: "C", x: zigzag(2)[3 * i], y: zigzag(2)[3 * i + 1], z: 0 }));
+    const m: Molecule3D = {
+      id: 1,
+      at: { x: 0, y: 0 },
+      atoms,
+      bonds: [],
+      frames: [zigzag(3), zigzag(4)],
+      biopolymer: {
+        names: atoms.map(() => "CA"),
+        residueOf: [0, 1, 2, 3, 4],
+        residues: [1, 2, 3, 4, 5].map((seq) => ({ name: "ALA", chain: "A", seq, iCode: "", standard: true })),
+        structure: [null, null, null, null, null],
+      },
+    } as Molecule3D;
+    // how far the second residue's own point of each ribbon is from its first's, in angstroms: up its zigzag, between the middles of the ten corners round each
+    const heights = (o: Awaited<ReturnType<typeof overlay>>) => {
+      const found = new Set<THREE.BufferGeometry>();
+      (o.everything() as THREE.Scene).traverseVisible((x) => {
+        if ((x as THREE.Mesh).isMesh && !(x as THREE.InstancedMesh).isInstancedMesh) found.add((x as THREE.Mesh).geometry);
+      });
+      return [...found].map((g) => {
+        const at = g.getAttribute("position");
+        const middle = (point: number) => Array.from({ length: 10 }, (_, s) => at.getY(10 * point + s)).reduce((a, b) => a + b, 0) / 10;
+        return Math.abs(middle(8) - middle(0)) / WORLD_PER_ANGSTROM;
+      }).sort((a, b) => a - b);
+    };
+    const smooth = await overlay({ m, on: true });
+    await smooth.frames(30);
+    expect(heights(smooth)).toHaveLength(2);
+    expect(heights(smooth)[0]).toBeLessThan(2.5);
+    const through = await overlay({ m: { ...m, chainsDrawn: { primary: { residues: { shown: [1] } } } }, on: true });
+    await through.frames(30);
+    expect(heights(through)[0]).toBeCloseTo(3, 4);
+    expect(heights(through)[1]).toBeCloseTo(4, 4);
+    const hidden = await overlay({ m: { ...m, chainsDrawn: { primary: { ribbon: false, atoms: "shown" } } }, on: true });
+    await hidden.frames(30);
+    expect(heights(hidden)).toHaveLength(0);
+    expect(hidden.balls(5).length).toBeGreaterThan(0);
   });
 });
