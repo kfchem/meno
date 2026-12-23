@@ -118,6 +118,17 @@ describe("what two molecules laid on each other hold otherwise", () => {
     expect(said(single(ethene(["C"], ["C"])), single(ethene(["C"], [undefined, "C"])))).toEqual({});
   });
 
+  it("nor of one so twisted that its groups do not agree, in whatever order they are listed", () => {
+    const flat = ethene(["Cl", "C"], ["O", "F"]);
+    // (both groups of the one end on one side of the bond)
+    const twisted: Superposed = { ...flat, atoms: flat.atoms.map((v, k) => (k === 5 ? { ...v, y: 0.9, z: 0.9 } : v)) };
+    const listed = (s: Superposed) => [[0, 1, 2, 3, 4], [4, 3, 2, 1, 0], [2, 0, 1, 4, 3], [1, 0, 2, 3, 4]].map((order) => ({ ...s, bonds: order.map((k) => s.bonds[k]) }));
+    for (const one of listed(flat)) {
+      for (const two of listed(twisted)) expect(saidBothWays(one, two)).toEqual({});
+    }
+    expect(saidBothWays(flat, ethene(["Cl", "C"], ["F", "O"]))).toEqual({ doubles: [[0, 1]] });
+  });
+
   it("in a part two compounds share as in one compound: 1-chloropropene on 1-chlorobut-1-ene", () => {
     const propene = ethene(["Cl"], [undefined, "C"]);
     const [z, e] = [ethene(["Cl"], ["C"]), ethene(["Cl"], [undefined, "C"])].map((s): Superposed => {

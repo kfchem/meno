@@ -132,8 +132,8 @@ export function unitsOf(p: Placed, has: (k: number) => boolean = () => true): Un
     if (p.space.across[k] && around.length >= 2) out.push({ kind: "metal", at: k, atoms: [k, ...around] });
     const other = p.space.double[k];
     if (other > k && has(other)) {
-      const groups = [[k, other], [other, k]].map(([one, two]) => [...p.near[one].keys()].find((j) => j !== two && has(j)));
-      if (groups.every((j) => j !== undefined)) out.push({ kind: "double", at: k, atoms: [k, other, groups[0]!, groups[1]!] });
+      const groups = [[k, other], [other, k]].map(([one, two]) => [...p.near[one].keys()].filter((j) => j !== two && has(j)));
+      if (groups.every((some) => some.length)) out.push({ kind: "double", at: k, atoms: [k, other, ...groups[0], ...groups[1]] });
     }
   });
   p.space.runs.forEach((r, at) => {
@@ -153,9 +153,12 @@ export function differs(p: Placed, t: Placed, { kind, at, atoms }: Unit, map: Ar
   if (kind === "centre") return t.holds[map[c]] && wayRound(p, c, rest) * wayRound(t, map[c], onto(rest)) < 0 ? 1 : 0;
   if (kind === "double") {
     if (t.space.double[map[c]] !== map[rest[0]]) return 0;
-    const cis = (g: Placed, [a, b, x, y]: readonly number[]) => cisAt(g.at[a], g.at[b], g.at[x], g.at[y]);
-    const [one, two] = [cis(p, atoms), cis(t, onto(atoms))];
-    return one !== null && two !== null && one !== two ? 1 : 0;
+    // (by every group of one end with every one of the other: a bond so twisted that they do not agree is not read, whatever order the groups are listed in)
+    const cis = (g: Placed, a: number, b: number, x: number, y: number) => cisAt(g.at[a], g.at[b], g.at[x], g.at[y]);
+    const [d, ...groups] = rest;
+    const said = groups.filter((x) => p.near[c].has(x)).flatMap((x) => groups.filter((y) => p.near[d].has(y)).map((y) => [cis(p, c, d, x, y), cis(t, map[c], map[d], map[x], map[y])]));
+    const read = said.filter(([one, two]) => one !== null && two !== null);
+    return read.length > 0 && read.every(([one, two]) => one !== two) ? 1 : 0;
   }
   if (kind === "run") {
     const [a, b, x, y] = onto(atoms);

@@ -67,8 +67,9 @@ src/
                           Mac (docs/LAYOUT-2D.md, *The same drawing in every engine*)
   lib/chem/reactionMap.ts a reaction's full atom map in 3D, hydrogens included (accelMapper.ts: ACCeL's mapper, ported; docs/ATOM-MAPPING.md)
   lib/chem/superpose.ts   one structure in 3D laid on another: which atoms correspond - by their bonds (pairing.ts), by the chains'
-                          sequences (align.ts) - the rigid move and how near it brings them (rigidFit.ts, which the conformers and the
-                          workflow take their fits and RMSDs from too; docs/WORKSPACE.md, *Superposition*)
+                          sequences (align.ts) - what the two hold otherwise, centres, double bonds, axes and metals (pairedUnits.ts),
+                          the rigid move and how near it brings them (rigidFit.ts, which the conformers and the workflow take their
+                          fits and RMSDs from too; docs/WORKSPACE.md, *Superposition*)
   lib/chem/reference.ts   a reference: the one way to name a thing on a page - an atom, its written H's, a bond, a gap, a ring and
                           its faces, a group, a structure, any other thing, a region of a PDF's page - its text, and how it is kept
                           through edits and copies (docs/REFERENCES.md)

@@ -2649,40 +2649,70 @@ how near that is. The reckoning is built and its answers are checked
   there), every atom weighing alike. It never reflects and never changes
   a shape, and the structures' own coordinates are left as their files
   have them. Fewer than three atoms, or atoms in a line, fix no turn:
-  there is no superposition, and the reason is given.
-- **The same compound** (`lib/chem/pairing.ts`). Atoms are paired by their
+  there is no superposition, and the reason is given - each its own: too
+  few atoms in common, too few chosen, those chosen not in the other, a
+  ligand chosen together with a residue or two, atoms in a line, a
+  coordinate that is no number.
+- **The same compound** (`lib/chem/pairing.ts`): the same elements,
+  hydrogens and bonds, and the same charge. Atoms are paired by their
   bonds, whatever order each file lists them in, hydrogens left out
-  unless one is chosen. Where the molecule's symmetry allows several ways
-  - a phenyl turned over, a tert-butyl's methyls round, a carboxylate's
-  two O either way - the one of least RMSD is taken. Each tetrahedral
-  carbon's groups keep the way round they go, so an isopropyl's two
-  methyls are not exchanged to make the number smaller. Up to 1000 ways
-  are all tried; past that the best found from several starts is taken,
-  and said not to be sure.
-- **Enantiomers** that are each other's mirror image as they stand (within
-  0.1 Å) are refused, and that is the reason given. In other shapes, and
-  two diastereomers, they are laid as near as they go, and the centres
-  that differ are named. Mirror-image conformers of one compound are laid
-  too, and said to be so.
+  unless one is chosen. Where its double bonds are drawn does not count -
+  a ring's, a carboxylate's, an acetylacetonate's on its metal -, and
+  hydrogens a file does not have at all are not missed. Where the
+  molecule's symmetry allows several ways - a phenyl turned over, a
+  tert-butyl's methyls round, a carboxylate's two O either way - the one
+  of least RMSD is taken. Up to 1000 ways are all tried; past that the
+  best found from several starts, within a number of steps, is taken, and
+  said not to be sure. Two that differ only in where hydrogens and double
+  bonds are - tautomers - are paired whole too, and it is said that they
+  share the skeleton.
+- **What the two hold otherwise** (`lib/chem/pairedUnits.ts`), by Meno's
+  own reading of places: a centre's configuration, a double bond cis in
+  the one and trans in the other, an allene's axis, the arrangement of a
+  metal's donors. Atoms are paired so that as little as can be is
+  otherwise - an isopropyl's two methyls are not exchanged to make the
+  number smaller - and what is left is named.
+- **Mirror images.** Two compounds that are each other's mirror image as
+  they stand (within 0.1 Å), a centre or an axis the other way round, are
+  refused, and that is the reason given. In other shapes they are laid as
+  near as they go, and what differs is named. Where nothing Meno reads is
+  the other way round, they are laid too and said to be mirror images,
+  no more: that may be two conformers, or the two hands of a helicene or
+  of a crowded biaryl, which are not read.
 - **Different compounds.** The largest connected part they share: the
   same elements, bonds of the same order, ring atoms on ring atoms, three
-  atoms at the least. Finding the largest is a search that can grow
-  without end, so it is cut short at a number of steps, and then said not
-  to be sure. It is a part by bonds, not by shape: two molecules alike in
-  shape alone share nothing.
+  atoms at the least. The part, the number and what is named are the same
+  whichever of the two moves. Finding the largest is a search that can
+  grow without end, so it is cut short at a number of steps, and then said
+  not to be sure. It is a part by bonds, not by shape: two molecules alike
+  in shape alone share nothing.
+- **Water** that stands by itself takes no part, in an entry or about a
+  molecule, unless it is all there is or all that is chosen.
 - **Chains of PDB entries** (`lib/chem/align.ts`). Residues are paired by
   their sequences (a global alignment, BLOSUM62), and the fit is over
   their alpha carbons, a nucleic acid's phosphorus. The two chains taken
-  are those that align best; the rest of each entry goes with its chain.
-  Pairs further than 2.0 Å apart are left out and the fit made anew
-  until the pairs kept are those it brings within 2.0 Å. Both numbers are
-  given: over the pairs kept, and over all of them. An alignment follows
-  the sequence, not the fold: with under a quarter of the pairs identical,
-  or under half of the shorter chain paired, there is none.
+  are those that align best - of chains as much alike, the one of the same
+  name, then the one that lies nearest -; the rest of each entry goes with
+  its chain. An alignment follows the sequence, not the fold, and there is
+  none where chance would give it: where two unrelated sequences of these
+  lengths would score as much once in a hundred times or oftener, where
+  under a quarter of the pairs are identical, or where under half of the
+  shorter chain is paired. So the shorter the chains, the more alike they
+  must be. Under ten residues every pair must be identical; two chains as
+  short as that go by their residues' numbers otherwise, and that is said.
+- **A part of a chain that moved.** Pairs further than 2.0 Å apart are left
+  out and the fit made anew until the pairs kept are those it brings
+  within 2.0 Å. It is begun from the whole and from stretches of twenty
+  residues, and the largest set found is kept: a loose tail or a turned
+  domain is left out, and the larger part lies on its like. Both numbers
+  are given: over the pairs kept, and over all of them. Where no three
+  pairs come so near at once, the fit is over all, and that is said.
 - **Atoms chosen** in the structure that stays: the fit is over those and
   their partners alone, nothing left out, and the rest is carried along.
   A ligand's are paired by its bonds; a residue's by their names, where
-  the residue is the same in both, and otherwise by its backbone atom.
+  the residue is the same in both, and otherwise by its backbone atom. With
+  atoms chosen in several chains each chain goes on a partner of its own,
+  and all of them count.
 - **The RMSD** is always over exactly the pairs the fit is of, and given
   with their number. It is not the number by which two conformers are one
   (every atom, in the file's order: docs/WORKFLOWS.md), and never feeds it.

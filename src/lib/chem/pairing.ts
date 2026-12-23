@@ -5,10 +5,10 @@
  * - **One constitution** (`basis` "same"): the same elements, hydrogens and bonds, and the same charge in all; every atom but the hydrogens
  *   is paired, whatever order each file lists them in. The orders of the bonds are not asked: one compound can be drawn with its double
  *   bonds in more than one place - an acetylacetonate's on its metal, a carboxylate's, a cyanine's, a ring's - and two drawings of it are
- *   one constitution. They only choose between ways that lie as near as each other (`AS_NEAR`). A symmetric
- *   molecule can be paired in several ways - a phenyl turned over, a carboxylate's two O, a tert-butyl's methyls round - and the way of
- *   least RMSD is taken, so that none of these makes two alike structures look apart. All ways are tried up to `MOST_WAYS`; past it the best
- *   found from several starts is taken, and said not to be sure (`searched` false).
+ *   one constitution. They only choose between ways that lie as near as each other (`AS_NEAR`). A symmetric molecule can be paired in
+ *   several ways - a phenyl turned over, a carboxylate's two O, a tert-butyl's methyls round - and the way of least RMSD is taken, so that
+ *   none of these makes two alike structures look apart. All ways are tried up to `MOST_WAYS`; past it the best found from several starts,
+ *   within a number of steps, is taken, and said not to be sure (`searched` false).
  * - **One skeleton** (`basis` "skeleton"): the same atoms but for the hydrogens, bonded alike, and as many hydrogens in all, but in other places -
  *   tautomers, a zwitterion and its uncharged form. Every atom is paired here too, and it is said that the two are not one constitution.
  * - **A part in common** (`basis` "shared"): the largest connected part the two have alike - the same elements, bonds of the same order,
@@ -909,9 +909,10 @@ export type PairedBy = { first?: readonly number[]; second?: readonly number[]; 
 
 /**
  * The atoms of two molecules paired by their bonds (the header says how), `on` those of the second the fit is of: every atom but the
- * hydrogens where none are chosen - and the hydrogens too, where one is. Null where the two have fewer than three atoms in common, or than `least`; whether
- * as many of those chosen have a partner, and whether the pairs fix a turn, is the caller's to ask. Whichever of the two is named first, the pairs are the same, and what is said to be
- * the other way round: the one that comes first (`comesFirst`) is always gone through - but where atoms are chosen, which are the second's.
+ * hydrogens where none are chosen - and the hydrogens too, where one is. Null where the two have fewer than three atoms in common, or than
+ * `least`; whether as many of those chosen have a partner, and whether the pairs fix a turn, is the caller's to ask. Whichever of the two is
+ * named first, the pairs are the same, and what is said to be the other way round: the one that comes first (`comesFirst`) is always gone
+ * through - but where atoms are chosen, which are the second's.
  */
 export function boundAlike(first: PairedStructure, second: PairedStructure, by: PairedBy = {}): Paired | null {
   if (by.on || !comesFirst(first, second)) return pairedBy(first, second, by);

@@ -7,9 +7,9 @@
  * - **Which atom is which**: by their bonds, for molecules (./pairing); by their sequences, for the chains of PDB entries (./align); or as
  *   the chemist paired them.
  * - **What is said**: the RMSD, always over exactly the pairs the fit is of, and with their number. In a molecule nothing is left out but
- *   hydrogens (which are taken only where they are asked for). In a chain, pairs that lie further than `APART` from each other are left
- *   out - of a protein whose one domain has turned, the larger is laid on its like -, and the number over every pair aligned is given beside
- *   it.
+ *   hydrogens, which are taken only where they are asked for, and water that stands by itself. In a chain, pairs that lie further than
+ *   `APART` from each other are left out - of a protein whose one domain has turned, the larger is laid on its like -, and the number over
+ *   every pair aligned is given beside it.
  *
  * The coordinates given are never changed: what comes back is the move. Pure.
  */
