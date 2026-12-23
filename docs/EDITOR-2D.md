@@ -2415,7 +2415,9 @@ Both go together, because both touch every layer.
   4, which is an aromatic bond wherever orders are read from a file.
   - Drawn as four parallel lines, as far apart as a triple bond's three, two on
     either side of the line between the atoms: none lies on it, so none is
-    joined to another bond's end (`lib/chem/layout2d` `multipleLines`).
+    joined to another bond's end (`lib/chem/layout2d` `multipleLines`). It
+    takes the pointer as wide as they lie (`components/drawingUnder`
+    `pressWidth`).
   - Its menu gives one between two metals of the d block only, groups 3 to 12
     (`utils/bondKinds` `quadrupleNot`, `perception/elements` `dBlockMetal`).
     Between any others its icon is grey, and says "Quadruple bond: only between
