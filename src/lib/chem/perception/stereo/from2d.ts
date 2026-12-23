@@ -1005,8 +1005,11 @@ function unsureStereoOf(atoms: readonly DrawnAtom[], bonds: readonly DrawnBond[]
   bonds.forEach((bond, i) => {
     if (bond.order !== 2 || bondOf.get(key(bond.a, bond.b)) !== bond) return;
     const { a, b } = bond;
-    if (atoms[a].z != null || atoms[b].z != null || inRingUnder(a, b, OPEN_RING)) return;
+    if (inRingUnder(a, b, OPEN_RING)) return;
     if ([a, b].some((x) => neighbours[x].some((n) => bondOf.get(key(x, n))!.either))) return;
+    // (an end drawn in space - a cage's, its ring bonds at whatever angle the view has them - is asked only whether both its groups are on one
+    //  side, as what is then not stated is said there too)
+    const inSpace = atoms[a].z != null || atoms[b].z != null;
     // (a group on either end within the turn of the bond's own line: cis and trans told apart by luck)
     // (a group exactly in line says nothing, as an allene's middle does; one
     // by a double or triple bond is no group of a stereo double bond)
@@ -1027,7 +1030,7 @@ function unsureStereoOf(atoms: readonly DrawnAtom[], bonds: readonly DrawnBond[]
       const g = neighbours[end].filter((n) => n !== other);
       return g.length === 2 && furtherOnOneSide(offTheLine(atoms, end, other, g[0]), offTheLine(atoms, end, other, g[1]), UNSURE_TURN) === null;
     };
-    if (groups && !cumulated && (inLine(a, b) || inLine(b, a) || strayed(a, b) || strayed(b, a))) doubles.push(i);
+    if (groups && !cumulated && ((!inSpace && (inLine(a, b) || inLine(b, a))) || strayed(a, b) || strayed(b, a))) doubles.push(i);
   });
   // (none at a double bond that has no cis or trans to show - an end of two alike groups: perception/symmetry
   //  `settingCisTrans`, asked as readStereo asks it, with the bond given one, every other configuration as read)

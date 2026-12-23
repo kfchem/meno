@@ -77,6 +77,18 @@ describe("both groups of a double bond's end on one side of its line", () => {
     expect(inEveryOrder(propene(242, 257, 60))).toEqual(["E"]);
   });
 
+  it("marks it at an end drawn in space too, as a cage's", () => {
+    const inSpace = (methyl: number, chlorine: number) => {
+      const { atoms, bonds } = propene(methyl, chlorine, 60);
+      return { atoms: atoms.map((a, i) => (i === 0 || i === 2 || i === 3 ? { ...a, z: 0.2 * i } : a)), bonds };
+    };
+    expect(inEveryOrder(inSpace(240, 245))).toEqual(["open, marked"]);
+    expect(inEveryOrder(inSpace(240, 300))).toEqual(["open, marked"]);
+    // (its two groups on either side: read, and no mark, however near the line one of them is seen)
+    expect(inEveryOrder(inSpace(120, 240))).toEqual(["E"]);
+    expect(inEveryOrder(inSpace(120, 349))).toEqual(["E"]);
+  });
+
   it("marks none that has no cis or trans to show: an end of two methyls", () => {
     const { atoms, bonds } = propene(240, 245, 60);
     const methylbutene = { atoms: atoms.map((a, i) => (i === 3 ? { ...a, el: "C", hs: 3 } : a)), bonds };
