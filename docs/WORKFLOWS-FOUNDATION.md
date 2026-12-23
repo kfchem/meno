@@ -1125,7 +1125,7 @@ drawn, aromatic rings as one form.* What that means, plainly:
   with an `@OH` or in 3D. Its text says the arrangement only where one is
   given and sets something; given none, it is the third structure below,
   and SF6 and SF5Cl have none. (An atom of six bonds that is a corner of
-  a cage - a phosphorus in a carborane - is no such centre.) A hydrogen
+  a cage - a silicon in a carborane - is no such centre.) A hydrogen
   bonded to the centre has its place like any other donor where it is
   drawn as an atom, written as `[H]` or placed in 3D: cis- and
   trans-PtHCl(PMe3)2, fac- and mer-IrH3(PMe3)3 are two structures each
