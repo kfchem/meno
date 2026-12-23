@@ -445,7 +445,7 @@ describe("the configuration a SMILES writes", () => {
       taken(D, "CC(N)C(=O)O");
     }
     const e = refused(fischer("CO2H", ["H/NH2"], "CH3"), "C[C@H](N)C(=O)O");
-    expect(e.message).toBe("the SMILES is of another stereoisomer than the molecule: at its 2nd atom, C, it writes the opposite configuration. To give the bond orders all the same, write it without @");
+    expect(e.message).toBe("the SMILES is of another stereoisomer than the molecule. At its 2nd atom, C, it writes the opposite configuration. To give the bond orders all the same, write it without @");
     expect(e).toMatchObject({ at: 1, length: 5 });
   });
 
@@ -468,8 +468,8 @@ describe("the configuration a SMILES writes", () => {
       const forms = [of("H/OH", "OH/H"), of("OH/H", "H/OH"), of("H/OH", "H/OH"), of("OH/H", "OH/H")];
       forms.forEach((form, k) => [rr, ss, meso, other].forEach((smiles, j) => (Math.min(k, 2) === Math.min(j, 2) ? taken : refused)(form, smiles)));
       // (one centre is enough to be another: the fewest that differ are named)
-      expect(refused(forms[2], rr).message).toMatch(/at its \d(th|rd) atom, C, it writes/);
-      expect(refused(forms[0], ss).message).toMatch(/at its 4th atom, C, and 1 other place, it writes/);
+      expect(refused(forms[2], rr).message).toMatch(/At its \d(th|rd) atom, C, it writes/);
+      expect(refused(forms[0], ss).message).toMatch(/At its 4th atom, C, and 1 other place, it writes/);
     }
   });
 
@@ -503,7 +503,7 @@ describe("the configuration a SMILES writes", () => {
         ["O=C[C@H](O)[C@@H](O)[C@@H](O)[C@H](O)CO", 20, "7th"], // galactose
       ] as const) {
         const e = refused(file, smiles);
-        expect(e.message).toContain(`at its ${atom} atom, C, it writes`);
+        expect(e.message).toContain(`At its ${atom} atom, C, it writes`);
         expect(e.at).toBe(at);
         expect(smiles.slice(e.at, e.at! + e.length!)).toMatch(/^\[C@@?H\]$/);
       }
@@ -552,7 +552,7 @@ describe("the configuration a SMILES writes", () => {
     // (seen from the CH2F, the lone pair, the methyl and the O run clockwise: @@)
     const [r, s] = ["FC[S@@](C)=O", "FC[S@](C)=O"];
     taken(sulfoxide, r);
-    expect(refused(sulfoxide, s).message).toMatch(/at its 3rd atom, S, it writes/);
+    expect(refused(sulfoxide, s).message).toMatch(/At its 3rd atom, S, it writes/);
     taken(mirrored(sulfoxide), s);
     refused(mirrored(sulfoxide), r);
   });
@@ -570,7 +570,7 @@ describe("the configuration a SMILES writes", () => {
     taken(cis, "CC=CC");
     taken(trans, "CC=CC");
     const e = refused(trans, "C/C=C\\C");
-    expect(e.message).toBe("the SMILES is of another stereoisomer than the molecule: at its double bond from its 2nd atom, C, to its 3rd, C, it writes the opposite configuration. To give the bond orders all the same, write it without / and \\");
+    expect(e.message).toBe("the SMILES is of another stereoisomer than the molecule. At its double bond from its 2nd atom, C, to its 3rd, C, it writes the opposite configuration. To give the bond orders all the same, write it without / and \\");
     expect(e).toMatchObject({ at: 3, length: 1 });
     // (acetaldehyde oxime; and an imine, whose only group beside the bond is its H: asked where the file has it)
     taken(across(false, "CCNO"), "C/C=N/O");
@@ -599,7 +599,7 @@ describe("the configuration a SMILES writes", () => {
     };
     // (seen from the near methyl, the H beside it, the far end's H and its methyl run clockwise: @@)
     taken(allene, "CC=[C@@]=CC");
-    expect(refused(allene, "CC=[C@]=CC").message).toMatch(/at its 3rd atom, C, it writes/);
+    expect(refused(allene, "CC=[C@]=CC").message).toMatch(/At its 3rd atom, C, it writes/);
     taken(mirrored(allene), "CC=[C@]=CC");
     refused(mirrored(allene), "CC=[C@@]=CC");
     // (the near end's H written, and before its methyl: the other way round)
@@ -611,7 +611,7 @@ describe("the configuration a SMILES writes", () => {
     });
     taken(triene(true), "C/C=C=C=C\\C");
     refused(triene(false), "C/C=C=C=C\\C");
-    expect(refused(triene(true), "C/C=C=C=C/C").message).toMatch(/at its double bonds from its 2nd atom, C, to its 5th, C, it writes/);
+    expect(refused(triene(true), "C/C=C=C=C/C").message).toMatch(/At its double bonds from its 2nd atom, C, to its 5th, C, it writes/);
   });
 
   it("what the places do not show clearly is taken as the SMILES writes it", () => {

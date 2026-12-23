@@ -322,5 +322,5 @@ function otherConfiguration(other: readonly ConfigurationSaid[], called: string)
   const besides = more.length ? `, and ${more.length} other ${more.length === 1 ? "place" : "places"}` : "";
   const marks = [...(other.some((c) => c.marks === "@") ? ["@"] : []), ...(other.some((c) => c.marks === "/") ? ["/", "\\"] : [])];
   const listed = marks.length === 1 ? marks[0] : `${marks.slice(0, -1).join(", ")} and ${marks[marks.length - 1]}`;
-  return new SmilesNotIts(`the SMILES is of another stereoisomer than ${called}: at ${first.named}${besides}, it writes the opposite configuration. To give the bond orders all the same, write it without ${listed}`, first.place);
+  return new SmilesNotIts(`the SMILES is of another stereoisomer than ${called}. At ${first.named}${besides}, it writes the opposite configuration. To give the bond orders all the same, write it without ${listed}`, first.place);
 }
