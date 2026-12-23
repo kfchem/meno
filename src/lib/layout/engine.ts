@@ -956,7 +956,7 @@ function lettersOnBonds(input: LayoutInput, mol: Molecule, out: Layout2D, own: R
 const unread = (input: LayoutInput, out: Layout2D) => misreadCentres(input, out).length + turnedDoubleBonds(input, out).length;
 
 /** Why a flat drawing with these counts (`flatRead`) is not to be taken, none where it is: by the first of them that a flat drawing has none of - `before`, what the drawing as it was did not show either. */
-function whyNotFlat([unshown, crossed, covered]: readonly number[], before: number): NotFlat | undefined {
+export function whyNotFlat([unshown, crossed, covered]: readonly number[], before: number): NotFlat | undefined {
   return unshown > before ? "unshown" : crossed ? "crossed" : covered ? "covered" : undefined;
 }
 

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { forgetLaidOut, layout2D, type Layout2D, type NotFlat } from "./engine";
+import { forgetLaidOut, layout2D, whyNotFlat, type Layout2D, type NotFlat } from "./engine";
+import { segmentsCross } from "./geometry";
 import type { LayoutInput } from "./perceive";
 import { misreadCentres, turnedDoubleBonds } from "./readBack";
 import { fromSmiles } from "./testdata/fromSmiles";
@@ -23,6 +24,8 @@ const IN_SPACE: [string, string][] = [
   ["norcocaine, an NH inside a ring of seven", "COC(=O)[C@H]1[C@H](C[C@@H]2CC[C@H]1N2)OC(=O)c1ccccc1"],
   ["epibatidine, an NH across a ring of six", "C1C[C@@H]2[C@H](C[C@H]1N2)c1ccc(Cl)nc1"],
   ["quinine, a quinuclidine", "COC1=CC2=C(C=CN=C2C=C1)[C@H]([C@@H]3C[C@@H]4CCN3C[C@@H]4C=C)O"],
+  // (its bare CH2-CH2 the bridge, the path with its OH on the ring round it)
+  ["3-quinuclidinol", "O[C@@H]1CN2CCC1CC2"],
   ["DABCO", "C1CN2CCN1CC2"],
   ["camphor", "CC1(C)[C@@H]2CC[C@@]1(C)C(=O)C2"],
   ["borneol", "C[C@@]12CC[C@@H](C1(C)C)C[C@@H]2O"],
@@ -53,6 +56,19 @@ describe("every ring system drawn flat because asked", () => {
       expect(out).toEqual(layout2D(input));
       expect(misreadCentres(input, marksAlone(out))).toEqual([]);
     }, 60000);
+
+  it("camphor's two methyls on its bridge stand one on each side of the ring bond they cross, both as deep as the bridge", () => {
+    const { input, out } = flat("CC1(C)[C@@H]2CC[C@@]1(C)C(=O)C2");
+    const at = (a: number) => ({ x: out.x[a], y: out.y[a] });
+    // (its atom 1 the bridge, 0 and 2 the methyls on it; the ring of six round it, 3 4 5 6 8 10)
+    const ring = input.bonds.filter((b) => ![0, 1, 2, 7, 9].some((a) => a === b.a || a === b.b));
+    const crossedBy = (methyl: number) => ring.filter((b) => segmentsCross(at(1), at(methyl), at(b.a), at(b.b)));
+    expect(ring).toHaveLength(6);
+    expect(crossedBy(0)).toHaveLength(1);
+    expect(crossedBy(2)).toEqual(crossedBy(0));
+    expect(out.depth[1]).toBeTruthy();
+    expect([out.depth[0], out.depth[2]]).toEqual([out.depth[1], out.depth[1]]);
+  }, 60000);
 
   it("a sugar's chair is no ring system of two rings: phenyl beta-D-glucopyranoside the same asked and unasked, its chair kept", () => {
     const { input, out } = flat("OC[C@H]1O[C@@H](Oc2ccccc2)[C@H](O)[C@@H](O)[C@@H]1O");
@@ -97,4 +113,12 @@ describe("a structure with no flat drawing that reads says why", () => {
       expect(out.notFlat).toBe(why);
       expect(layout2D(input).notFlat).toBeUndefined();
     }, 120000);
+
+  it("gives the first of the three reasons that holds, a centre or double bond unread only where the drawing as it was read it", () => {
+    expect(whyNotFlat([1, 1, 1], 0)).toBe("unshown");
+    expect(whyNotFlat([1, 1, 1], 1)).toBe("crossed");
+    expect(whyNotFlat([1, 0, 1], 1)).toBe("covered");
+    expect(whyNotFlat([1, 0, 0], 1)).toBeUndefined();
+    expect(whyNotFlat([0, 0, 0], 0)).toBeUndefined();
+  });
 });
