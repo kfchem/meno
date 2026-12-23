@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { registerKinds } from "../../lib/io/kinds";
 import { MANIFESTS } from "../../lib/plugins/known";
 import { checkedStructures, readStructures } from "./structures";
+import { stepsOf } from "../../testing/steps";
 import sampleSdf from "../../samples/cholesterol.sdf?raw";
 import sampleRxn from "../../samples/esterification.rxn?raw";
 import samplePdb from "../../samples/cholesterol.pdb?raw";
@@ -385,10 +386,15 @@ describe("a file with no coordinates, damaged (reader fuzzing, 2026-10-13)", () 
   it("is not laid out where the reader marks a record cut short - its atoms made up for lines it lacks", async () => {
     const { laidOutWhereUnplaced } = await import("./unplaced");
     // (999 atoms said, one given: 998 made-up carbons at the origin, laid out in seconds)
-    const cut = { atoms: Array.from({ length: 999 }, () => ({ el: "C", x: 0, y: 0, z: 0 })), bonds: [], ct: { cut: true } } as never;
-    const t = performance.now();
-    expect(laidOutWhereUnplaced([cut])[0]).toBe(cut);
-    expect(performance.now() - t).toBeLessThan(200);
+    const of = (n: number, ct: object) => ({ atoms: Array.from({ length: n }, () => ({ el: "C", x: 0, y: 0, z: 0 })), bonds: [], ct }) as never;
+    const cut = of(999, { cut: true });
+    // (nor laid out and then left aside - its work counted, not timed, the first time it is asked, as a layout made is kept: three steps
+    //  an atom, to see that none has a place; one not cut short is laid out, at a hundred thousand steps for twenty atoms)
+    let read: unknown[] = [];
+    const steps = stepsOf(() => (read = laidOutWhereUnplaced([cut])));
+    expect(read[0]).toBe(cut);
+    expect(steps).toBeLessThan(10 * 999);
+    expect(stepsOf(() => void laidOutWhereUnplaced([of(20, {})]))).toBeGreaterThan(10 * 999);
   });
 
   it("draws a double bond a file with no places leaves open as open: but-2-ene straight on, 3-methylpent-2-ene with its code 3 (Brecher 2006, ST-4.4)", async () => {
