@@ -406,23 +406,46 @@ function Test-ShotDimmed($px) {
     return $true
 }
 
+function Get-MenoCardNo {
+    # The "Not now" of a card Meno shows as it first starts - the one in the row of its yes - or nothing. On a Mac.
+    $nos = Get-MenoPartsLike Button "Not now"
+    if (-not $nos.Count) { return $null }
+    foreach ($like in "Set up", "Keep up to date") {
+        $yes = Get-MenoPartsLike Button $like
+        foreach ($y in $yes) {
+            foreach ($n in $nos) { if ([Math]::Abs($n.CY - $y.CY) -le 30) { return $n } }
+        }
+    }
+    return $null
+}
+
 function Close-MenoQuestion {
     <#
       .SYNOPSIS
-      A question Meno asks as it starts - keeping it up to date, on a fresh
-      profile - waited for, however long it takes to come, and answered no.
+      A question Meno asks as it starts - a card at its corner on a fresh
+      profile ("Set up chemistry?", "Keep Meno up to date?"), or one over a
+      dimmed page - waited for, however long it takes to come, and answered
+      no.
 
       .DESCRIPTION
-      The window is shot every quarter second until the page is seen dimmed
-      under a question (Test-ShotDimmed), or `TimeoutSec` has passed; then
-      Escape answers it - "Not now", which fetches nothing - wherever its
-      button stands. A fixed wait clicked "Not now" before the question came
+      Every quarter second, until `TimeoutSec` has passed: on a Mac, a
+      card's two buttons are looked for by name, and its "Not now" pressed;
+      else the window is shot, and where the page is seen dimmed under a
+      question (Test-ShotDimmed), Escape answers it - "Not now", which
+      fetches nothing - wherever its button stands. A fixed wait clicked "Not now" before the question came
       (it comes some 3 s after the start). Whether there was one.
     #>
     param([int] $TimeoutSec = 12)
     $png = Join-Path ([System.IO.Path]::GetTempPath()) "meno-question-$PID.png"
     $until = (Get-Date).AddSeconds($TimeoutSec)
     while ((Get-Date) -lt $until) {
+        # (a card dims nothing: told by its buttons)
+        $no = if ($onMac) { Get-MenoCardNo }
+        if ($no) {
+            Invoke-MenoClick -X $no.CX -Y $no.CY
+            Start-Sleep -Milliseconds 600
+            return $true
+        }
         Save-MenoShot -Path $png | Out-Null
         try { $px = Read-ShotPixels -Png $png } finally { Remove-Item $png -ErrorAction SilentlyContinue }
         if (Test-ShotDimmed $px) {
