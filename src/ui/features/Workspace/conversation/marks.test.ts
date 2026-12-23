@@ -183,7 +183,7 @@ describe("an arrow between atoms, put by a conversation", () => {
     const before = p.doc.getState();
     expect(refusalSaid(why(p.change("change", { command: "set", id: `relation:${id}`, dash: true })))).toBe(`relation:${id} is so already: nothing was changed`);
     expect(refusalSaid(why(p.change("change", { command: "set", id: `relation:${id}`, head: "fishhook" })))).toBe(`An arrow between atoms' head is "open" or "filled"`);
-    expect(refusalSaid(why(p.change("change", { command: "set", id: `relation:${id}`, line: "thick" })))).toBe(`"line" is set on a reaction arrow, a bond, a structure or an atom\'s label, not on an arrow`);
+    expect(refusalSaid(why(p.change("change", { command: "set", id: `relation:${id}`, line: "thick" })))).toBe(`"line" is set on a reaction arrow, a bond, a structure or an atom's label, not on an arrow`);
     expect(p.doc.getState()).toBe(before);
   });
 });
