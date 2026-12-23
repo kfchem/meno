@@ -4,7 +4,7 @@ import { labelFont, registerCut, type GlyphSource } from "../../../../lib/chem/l
 import { NOMINAL_BOND_LENGTH as L } from "../../../../lib/chem/acs";
 import { DEFAULT_STYLE_CHOICE, styleOf } from "../../../../lib/chem/style";
 import { editorLayoutOptions } from "../layoutOptions";
-import type { Model } from "../document";
+import type { Model } from "../store/types";
 import { labelsDrawn } from "./engineLayout";
 
 /** t-Bu, drawn with an italic t, on a carbon. */
