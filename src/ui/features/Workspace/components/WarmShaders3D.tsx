@@ -25,10 +25,13 @@ export default function WarmShaders3D({ style, stereoFont }: { style: Style3D; s
   return on ? <Warmed style={style} stereoFont={stereoFont} /> : null;
 }
 
-/** Ethanol, C-C-O and its six hydrogens, as a molecule in 3D: what the page's molecules are drawn with, and nothing more. */
+/**
+ * Ethanol, C-C-O and its six hydrogens, as a molecule in 3D: what the page's molecules are drawn with, and nothing more.
+ * Far off the page by its own place: a molecule is under the pointer where that is (./frontPart), drawn or not.
+ */
 const WARM: Molecule3D = {
   id: -1,
-  at: { x: 0, y: 0 },
+  at: { x: 1e6, y: 1e6 },
   atoms: [
     { el: "C", x: -1.17, y: 0.18, z: 0 },
     { el: "C", x: 0.29, y: -0.34, z: 0 },
@@ -64,7 +67,7 @@ function Warmed({ style, stereoFont }: { style: Style3D; stereoFont: Parameters<
   // (as it is put in and with each style; after the next frame of the page's, never in it)
   useCompiledAfterFrame(group, true, style);
   return (
-    <group ref={group} visible={false} position={[1e6, 1e6, 0]}>
+    <group ref={group} visible={false}>
       <Molecule3DView
         m={WARM}
         style={style}

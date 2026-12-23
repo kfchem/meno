@@ -2195,6 +2195,8 @@ space-filling side by side is better science than either alone.
   put on it (components/WarmShaders3D): a molecule of no account, unseen
   and far off the page, drawn in the workspace's style, is compiled in the
   background once its colours are given, and again as the style changes.
+  It is far off the page by its own place, which is where the pointer finds
+  a molecule, drawn or not (components/frontPart): it takes no pointer.
   It stands under the page's own lights, which are there with no molecule
   in 3D on the page as well, and is compiled once a frame of the page's
   has run with it: a shader is made for the lights it is lit by and for
