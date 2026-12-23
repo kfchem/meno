@@ -6,7 +6,7 @@ import { resolve, sameFormula, type Reading } from "./chem/resolve";
 import { groupRead } from "./utils/grow";
 import { failureSaid } from "../../../lib/plugins/failureSaid";
 import { SmilesNotRead } from "../../../lib/chem/smilesWhy";
-import { foundIn, listSaid, type Answer, type FoundBy } from "./chem/nameLookup";
+import { listSaid, onlyFound, unaskedIn, unaskedSaid, type Answer, type FoundBy } from "./chem/nameLookup";
 
 /**
  * What came of it: drawn (null), or why not - and, where no plugin here reads it, the role the plugins online are offered for
@@ -179,16 +179,33 @@ export function readingSaid(r: Reading): string {
  * One Quick Add, as a look-up sent from it hears of it: Escape pressed while
  * it was open (`cancelled`) - the look-up let go; or closed some other way
  * (`closed`) - a press elsewhere, a turn of the wheel, a choice, another
- * opened - the look-up going on, its answer no longer the field's.
+ * opened - the look-up going on, its answer no longer the field's. The
+ * look-up under way, while there is one (`under`): so that Escape lets it
+ * go at its plugins too, and the page says it goes on once the field that
+ * said so is gone.
  */
-export type QuickAddAsk = { cancelled: boolean; closed: boolean };
+export type QuickAddAsk = { cancelled: boolean; closed: boolean; under?: LookUpUnderWay | null };
+
+/** Whom a name is asked of: its plugin's name, and the purpose it goes out for (./chem/nameLookup `lookupPurpose`), which the network's card for it goes by. */
+export type LookUpService = { name: string; purpose: string };
+
+/** A name being looked up: the name, of whom, since when, how it is let go of, and its end - answered and drawn or said, or let go of. */
+export type LookUpUnderWay = { name: string; services: readonly LookUpService[]; since: number; stop: () => void; done: Promise<void> };
 
 export const quickAddAsk = (): QuickAddAsk => ({ cancelled: false, closed: false });
 
-/** Quick Add closed: by Escape the look-up it is waiting for let go; by anything else, only closed (./quickAddLeave). */
-export function quickAddClosed(ask: QuickAddAsk, by: "escape" | "elsewhere"): void {
-  if (by === "escape" && !ask.closed) ask.cancelled = true;
+/**
+ * Quick Add closed: by Escape the look-up it is waiting for let go; by
+ * anything else, only closed (./quickAddLeave), and the look-up under way
+ * then handed to the page (`goesOn`), once, to say that it goes on.
+ */
+export function quickAddClosed(ask: QuickAddAsk, by: "escape" | "elsewhere", goesOn?: (under: LookUpUnderWay) => void): void {
+  if (ask.closed) return;
   ask.closed = true;
+  if (by === "escape") {
+    ask.cancelled = true;
+    ask.under?.stop();
+  } else if (ask.under) goesOn?.(ask.under);
 }
 
 /**
@@ -201,20 +218,50 @@ export function quickAddClosed(ask: QuickAddAsk, by: "escape" | "elsewhere"): vo
  * one compound found among them all is drawn (`draw`) - put down where
  * Quick Add was opened (utils/quickAddSmiles `putDownFound`) - and anything
  * else is said on the page, as the chemistry's line says what was asked and
- * did not come (`say`; `lookedUpNotAdded`).
+ * did not come (`say`; `lookedUpNotAdded`). While it goes on it is its
+ * Quick Add's `under`: let go of there (`stop`) - by Escape, another text,
+ * Stop in the field or on the page - it is let go of at its plugins too
+ * (the signal `look` is given), and what comes of it is dropped. Done once
+ * what came is drawn, offered or said.
  */
-export async function sendLookUp(
+export function sendLookUp(
   name: string,
-  look: () => Promise<Answer[]>,
+  services: readonly LookUpService[],
+  look: (signal: AbortSignal) => Promise<Answer[]>,
   ask: QuickAddAsk,
   current: () => boolean,
-  to: { inField: (answers: Answer[]) => void; draw: (found: FoundBy) => void; say: (words: string) => void },
+  to: LookedUpTo,
 ): Promise<void> {
-  const answers = await look();
+  const going = new AbortController();
+  const stop = () => {
+    // (its Quick Add closed: nothing else of it to come, so a compound being drawn is dropped too)
+    if (ask.closed) ask.cancelled = true;
+    going.abort();
+  };
+  const done = lookedUp(name, look(going.signal), ask, () => current() && !going.signal.aborted, to).finally(() => {
+    if (ask.under === under) ask.under = null;
+  });
+  const under: LookUpUnderWay = { name, services, since: Date.now(), stop, done };
+  ask.under = under;
+  return done;
+}
+
+/** Where what a look-up brings goes: to the field, drawn, or said on the page. */
+type LookedUpTo = { inField: (answers: Answer[]) => void | Promise<void>; draw: (found: FoundBy) => void | Promise<void>; say: (words: string) => void };
+
+/** What a look-up sent brought, given where it goes (`sendLookUp`). */
+async function lookedUp(
+  name: string,
+  look: Promise<Answer[]>,
+  ask: QuickAddAsk,
+  current: () => boolean,
+  to: LookedUpTo,
+): Promise<void> {
+  const answers = await look;
   if (!current() || ask.cancelled) return;
   if (!ask.closed) return to.inField(answers);
-  const found = foundIn(answers);
-  if (found.length === 1) return to.draw(found[0]);
+  const only = onlyFound(answers);
+  if (only) return to.draw(only);
   to.say(lookedUpNotAdded(name, answers));
 }
 
@@ -237,8 +284,9 @@ export function answersSaid(answers: readonly Answer[]): { none: string | null; 
 
 /**
  * What is said on the page where a name looked up from a Quick Add closed
- * since brought no structure: none by that name, several - to be chosen
- * among only in the field, so looked up again - or why not, in the words the
+ * since brought no structure: none by that name, several, or one where
+ * another could not be looked up - to be chosen among only in the field,
+ * so looked up again - or why not, in the words the
  * field would say it in; of each service asked, by its name.
  */
 export function lookedUpNotAdded(name: string, answers: readonly Answer[]): string {
@@ -246,7 +294,8 @@ export function lookedUpNotAdded(name: string, answers: readonly Answer[]): stri
   if (found.length) {
     const count = found.reduce((n, a) => n + ("found" in a.found ? a.found.found.length + a.found.more : 0), 0);
     const by = found.map((a) => a.by.name);
-    return `“${name}” was not added: ${listSaid(by)} ${has(by)} ${count} compounds by this name; look it up again to choose one.`;
+    const unasked = unaskedIn(answers);
+    return `“${name}” was not added: ${listSaid(by)} ${has(by)} ${count} ${count === 1 ? "compound" : "compounds"} by this name${unasked ? `, and ${unaskedSaid(unasked)}` : ""}; look it up again to choose one.`;
   }
   const { none, errors } = answersSaid(answers);
   const said = [...(none ? [`${none}.`] : []), ...errors];

@@ -15,8 +15,9 @@ import { guideNotice } from "../../../lib/guide/guide";
 import MenuChoice, { ChoicesOpen, type ChoiceSet } from "./MenuChoice";
 import CleanUpWithOptions, { CLEAN_UP_WITH_OPTIONS } from "./CleanUpWithOptions";
 import type { CleanUpOptions, CleanUpRow } from "../../../lib/chem/cleanUpOptions";
-import { alignChoice, arrowChoices, crossingChoice, cycleGapChoice, labelSideChoice, linkChoices, magnifyChoice, numberKindChoice, paperChoice, pushSourceChoice, shapeLineChoice, slideShapeChoice } from "./menuChoices";
+import { alignChoice, arrowChoices, crossingChoice, cycleGapChoice, labelSideChoice, linkChoices, lineUpChoice, magnifyChoice, numberKindChoice, paperChoice, pushSourceChoice, shapeLineChoice, slideShapeChoice } from "./menuChoices";
 import type { LabelSide } from "../../../lib/layout/names";
+import type { LineUpWay } from "./utils/lineUp";
 import { arrowMovesMenu, enterGives, wheelClosesMenu } from "./utils/menuKeys";
 import { copying, writeClipboard } from "../../../lib/clipboard";
 import type { ChipCopy, CopyLine, Paper } from "./store/types";
@@ -343,6 +344,7 @@ export default function PartMenu({
   shape,
   cycle,
   onBoxAround,
+  lineUp,
   onCombinePdfs,
   canvas = [],
   clipboard,
@@ -694,6 +696,8 @@ export default function PartMenu({
   cycle?: { onIn: () => void; onOut: () => void; inHere?: boolean; outHere?: boolean; onRemoveArrow?: () => void; ccw: boolean; onTurn: () => void; gap: number; setGap: (gap: number) => void; onResetEnd?: () => void; onResetAll?: () => void };
   /** A rectangle, its corners rounded, made round what is selected. */
   onBoxAround?: () => void;
+  /** What is selected lined up with each other (utils/lineUp): the ways there are, which it is lined up by already, and doing it; unset, where there are not two things to line up. */
+  lineUp?: { ways: readonly { way: LineUpWay; on: boolean }[]; set: (way: LineUpWay) => void };
   /** What the workspace does as a whole - open, save as, fit, R and S, its style - offered on empty space. */
   canvas?: CanvasCommand[];
   clipboard: MenuClipboard;
@@ -941,6 +945,8 @@ export default function PartMenu({
     : [];
   // What each target's menu has: the frequent, as icons along its top -
   // Delete at its right end, always - and the rest listed under them.
+  // (what is selected lined up with each other: one row, the ways easing open under it)
+  const lineUpItem = (extra?: Partial<Item>): Item[] => (lineUp ? [choiceItem(lineUpChoice(lineUp), extra)] : []);
   // (shown larger or smaller: one row, its magnifications easing open under it - its true size among them)
   const magnifyItems: Item[] = magnify ? [choiceItem(magnifyChoice(magnify), { divider: true })] : [];
   // (the side an atom's label runs to: one row, the sides easing open under it)
@@ -976,6 +982,8 @@ export default function PartMenu({
   // (one structure, or one thing selected: "Slide around this"; several - and a selection of several kinds, as before - "these")
   const oneStructure = scope?.count === "This structure";
   const these = (structures ? oneStructure : pageSelection && !scope?.more) ? "this" : "these";
+  // (several of one kind - arrows, "+" signs, words, shapes, cycles - on whose own menu the selection's rows are not: lined up there)
+  const lineUpOwn = (extra?: Partial<Item>): Item[] => (ownRule && menuOf === "kind" ? lineUpItem(extra) : []);
   const paste: Item = { name: "Paste", keys: shortcut("V"), run: clipboard.onPaste, icon: MENU_ICONS.paste };
   // an atom's own: its charge - the + and - keys do it too - the arrows from it, its colour; its label and its electron
   const atomOwn: Item[] = [
@@ -1171,10 +1179,11 @@ export default function PartMenu({
                 },
               ]
             : []),
-          { name: "Arrow style…", keys: "", run: onArrowStyle, divider: true },
+          ...lineUpOwn({ divider: true }),
+          { name: "Arrow style…", keys: "", run: onArrowStyle, divider: !lineUpOwn().length },
         ]
       : target.kind === "plus"
-      ? [del("Delete plus")]
+      ? [del("Delete plus"), ...lineUpOwn()]
       : target.kind === "caption"
       ? [
           { name: "Edit text", keys: "", run: onEditText, icon: MENU_ICONS.edit },
@@ -1190,11 +1199,14 @@ export default function PartMenu({
           // (how its lines lie: one row, after its size, line spacing and typeface - `font`, drawn before the list - the ways easing
           //  open under it; raised and lowered letters are the keys' and the menu's of words being written)
           ...(captionAlign ? [choiceItem(alignChoice(captionAlign))] : []),
-          ...(onFreeText ? [{ name: "Free from its structure", keys: "", run: onFreeText, divider: true }] : []),
-          ...(onFitWords ? [{ name: "As wide as its words", keys: "", run: onFitWords, divider: !onFreeText }] : []),
-          ...(onShowSource ? [{ name: "Show in the PDF", keys: "", run: onShowSource, divider: !onFreeText && !onFitWords }] : []),
+          ...group([
+            ...lineUpOwn(),
+            ...(onFreeText ? [{ name: "Free from its structure", keys: "", run: onFreeText }] : []),
+            ...(onFitWords ? [{ name: "As wide as its words", keys: "", run: onFitWords }] : []),
+            ...(onShowSource ? [{ name: "Show in the PDF", keys: "", run: onShowSource }] : []),
           // (made an atom's label - grey where the words read as no label, why in its tip)
-          ...(asLabel ? [{ name: "Make atom label", keys: "", run: "run" in asLabel ? asLabel.run : () => {}, ...("why" in asLabel ? { disabled: true, tip: asLabel.why } : {}), divider: !onFreeText && !onFitWords && !onShowSource }] : []),
+          ...(asLabel ? [{ name: "Make atom label", keys: "", run: "run" in asLabel ? asLabel.run : () => {}, ...("why" in asLabel ? { disabled: true, tip: asLabel.why } : {}) }] : []),
+          ]),
         ]
       : target.kind === "pdf"
       ? [
@@ -1295,7 +1307,8 @@ export default function PartMenu({
           choiceItem(shapeLineChoice(shape)),
           { name: "Dashed line", keys: "", run: shape.onDash, checked: shape.dash, keep: true },
           ...(shape.onCorners ? [{ name: "Corners…", keys: "", run: shape.onCorners }] : []),
-          { name: "Bring to front", keys: "", run: shape.onFront, divider: true },
+          ...lineUpOwn({ divider: true }),
+          { name: "Bring to front", keys: "", run: shape.onFront, divider: !lineUpOwn().length },
           { name: "Send to back", keys: "", run: shape.onBack },
         ]
       : target.kind === "ink"
@@ -1313,7 +1326,8 @@ export default function PartMenu({
           cycle.inHere ? { name: "Arrow coming in (one is here)", keys: "", run: () => {}, disabled: true } : { name: "Arrow coming in", keys: "", run: cycle.onIn },
           cycle.outHere ? { name: "Arrow going out (one is here)", keys: "", run: () => {}, disabled: true } : { name: "Arrow going out", keys: "", run: cycle.onOut },
           ...(cycle.onRemoveArrow ? [{ name: "Remove this arrow", keys: "", run: cycle.onRemoveArrow }] : []),
-          { name: cycle.ccw ? "Turn clockwise" : "Turn anticlockwise", keys: "", run: cycle.onTurn, divider: true },
+          ...lineUpOwn({ divider: true }),
+          { name: cycle.ccw ? "Turn clockwise" : "Turn anticlockwise", keys: "", run: cycle.onTurn, divider: !lineUpOwn().length },
           // (how far its arrows stop short of what is on it: one row, the gaps easing open under it)
           choiceItem(cycleGapChoice(cycle), { divider: true }),
           // (ends set by hand given back the cycle's gap: the arrow's right-clicked, or all)
@@ -1499,15 +1513,17 @@ export default function PartMenu({
         ...(drawing ? [{ name: "Copy as SMILES", keys: "", run: clipboard.onCopySmiles }] : []),
         ...(onExport ? [{ name: "Export…", keys: "", run: onExport }] : []),
         ...(onRender ? [{ name: "Render…", keys: "", run: onRender }] : []),
+        // (how it lies on the page: lined up, turned over - with no drawing in it, lined up and what is made round it, one group)
+        ...lineUpItem({ divider: true }),
         ...(drawing
           ? [
-              { name: "Turn over left to right", keys: "", run: () => onTurnOver("vertical"), divider: true },
+              { name: "Turn over left to right", keys: "", run: () => onTurnOver("vertical"), divider: !lineUp },
               { name: "Turn over top to bottom", keys: "", run: () => onTurnOver("horizontal") },
             ]
           : []),
-        ...(onSlideAround ? [{ name: `Slide around ${these}`, keys: "", run: onSlideAround, divider: true }] : []),
-        ...(onPrintFrameAround ? [{ name: `Print frame around ${these}`, keys: "", run: onPrintFrameAround, divider: !onSlideAround }] : []),
-        ...(onBoxAround ? [{ name: `Box around ${these}`, keys: "", run: onBoxAround, divider: !onSlideAround && !onPrintFrameAround }] : []),
+        ...(onSlideAround ? [{ name: `Slide around ${these}`, keys: "", run: onSlideAround, divider: drawing || !lineUp }] : []),
+        ...(onPrintFrameAround ? [{ name: `Print frame around ${these}`, keys: "", run: onPrintFrameAround, divider: !onSlideAround && (drawing || !lineUp) }] : []),
+        ...(onBoxAround ? [{ name: `Box around ${these}`, keys: "", run: onBoxAround, divider: !onSlideAround && !onPrintFrameAround && (drawing || !lineUp) }] : []),
         ...(onCombinePdfs ? [{ name: "Combine into one PDF", keys: "", run: onCombinePdfs, divider: true }] : []),
         ...(onJoinConformers && target.kind == null ? [{ ...joinItem(onJoinConformers), divider: true }] : []),
         ...(onUseAsInput ? [{ name: "Use as input", keys: "", run: onUseAsInput, divider: true }] : []),
@@ -1778,7 +1794,7 @@ export default function PartMenu({
       {/* the selection's listed items, after a rule */}
       {selRules.map((item, k) => [
         (item.divider || (k === 0 && list.length > 0)) && <div key={`${item.name}-sel-divider`} role="separator" className="my-1 border-t border-gh-line" />,
-        item.own ? <div key={`sel-${item.name}`}>{item.own}</div> : <button
+        item.own || item.choice ? <div key={`sel-${item.name}`}>{item.own ?? <MenuChoice set={item.choice!} more={item.more} />}</div> : <button
           key={`sel-${item.name}`}
           role="menuitem"
           onClick={run(item)}

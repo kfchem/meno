@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { useEffect, useRef, useState } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useEditor } from "../store";
-import { COLORS, ALPHA } from "../../../theme/colors";
+import { BLUE_MARK, markDepth, markStrength } from "./blueMark";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { lineHalfOf, type BondReach } from "../../../../lib/chem/layout2d";
 import { useDrawnLayout } from "./drawnLayoutContext";
@@ -138,7 +138,7 @@ export default function HoverOverlay2D() {
       // (a pulse: narrower and brighter, and back, over its run)
       const swing = Math.sin(Math.PI * band.pulse);
       const w = targetWorld * widthAt(band.u) * (1 - 0.25 * swing);
-      const opacity = Math.min(1, ALPHA.highlight * easeOutCubic(band.u) * (1 + 0.35 * swing));
+      const opacity = Math.min(1, markStrength(band.u) * (1 + 0.35 * swing));
       // (an η3-allyl's bond: its curve banded with it - chem/eta)
       const bond = model.bonds.find((b) => b.id === id);
       const arc = bond?.endpoints?.length === 3 ? allylCurveOf(bond, new Map(drawn.atoms.map((a) => [a.id, a])), model.bonds) : null;
@@ -161,6 +161,7 @@ export default function HoverOverlay2D() {
         old?.dispose();
       }
       (mesh.material as THREE.MeshBasicMaterial).opacity = opacity;
+      mesh.position.z = markDepth(opacity);
       mesh.visible = opacity > 0.005;
     }
     if (moving) {
@@ -180,17 +181,9 @@ export default function HoverOverlay2D() {
             const band = bands.current.get(id);
             if (band) band.mesh = m;
           }}
-          position={[0, 0, -0.02]}
           visible={false}
         >
-          <meshBasicMaterial
-            color={COLORS.highlight}
-            transparent
-            opacity={0}
-            depthTest={true}
-            depthWrite={false}
-            toneMapped={false}
-          />
+          <meshBasicMaterial {...BLUE_MARK} />
         </mesh>
       ))}
     </group>

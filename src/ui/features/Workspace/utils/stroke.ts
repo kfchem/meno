@@ -22,6 +22,7 @@ import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { etaBondAt, etaRingAt } from "../chem/eta";
 import { ATOM_PICK_RADIUS_RATIO } from "../constants";
 import { chairExtension, groupBend } from "../projections/extend";
+import { cageWord } from "../projections/cageTip";
 import type { Atom, Bond } from "../store/types";
 
 /**
@@ -304,7 +305,7 @@ export type StrokeTarget = {
   turn?: 1 | -1;
   /** Set when a bond from a metal ends inside a ring, on no atom: the ring it binds, `end` its centre (chem/eta). */
   ring?: number[];
-  /** Set when it goes to a free position of a projection: what the place is called ("axial", "equatorial"). */
+  /** Set when it goes to a free position of a projection, or out of an atom of a cage in perspective: what the place is called ("axial", "equatorial"), "" where neither is right. */
   position?: string;
 };
 
@@ -419,7 +420,9 @@ export function strokeTarget(
       turn,
     };
   }
-  return { tip: t.tip, end, trigonalTo, turn, ...(chair ? { position: chair.name } : {}) };
+  // (an atom of a cage drawn on no chair's picture: the bond goes as any, and is said to be axial or equatorial where the cage's solid has it so)
+  const word = chair ? chair.name : s.nodes.length === 0 && t.tipAtom != null ? cageWord({ atoms: model.atoms as Atom[], bonds: model.bonds as unknown as Bond[] }, t.tipAtom, end) : null;
+  return { tip: t.tip, end, trigonalTo, turn, ...(word != null ? { position: word } : {}) };
 }
 
 function lay(s: Stroke, target: StrokeTarget): Stroke {

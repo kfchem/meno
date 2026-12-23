@@ -67,4 +67,4 @@ What each label stands for - Boc, DMP, XPhos, Grubbs II - drawn.
 - *Work offline*.
 - *Keep Meno up to date*, with *Look now* ([Installing](installing#updates)).
 - *Allowed*: what has been allowed to use the network, each with *Withdraw*: looking for updates, the list of plugins, the downloads that set a plugin up, a plugin's look-ups of names, a conversation's sending, and others. Look-ups and conversations are allowed for one plugin and its hosts at a time.
-- *Connections since Meno started*: every connection, when, for what, where to, and how much went each way.
+- *Connections since Meno started*: every connection, when, for what, where to, how much went each way, and how it ended. One you stopped is there as *stopped by you*.

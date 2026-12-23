@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
-import { ALPHA, COLORS } from "../../../theme/colors";
+import { BLUE_MARK, markStrength } from "./blueMark";
 import { useEditor } from "../store";
 import { strokeTarget } from "../utils/stroke";
 import { useDrawnLayout } from "./drawnLayoutContext";
@@ -100,14 +100,7 @@ export default function SnapArc2D() {
 
   return (
     <mesh ref={mesh} geometry={geometry} visible={false} renderOrder={25}>
-      <meshBasicMaterial
-        color={COLORS.highlight}
-        transparent
-        opacity={ALPHA.highlight}
-        depthWrite={false}
-        depthTest={false}
-        toneMapped={false}
-      />
+      <meshBasicMaterial {...BLUE_MARK} opacity={markStrength(1)} depthTest={false} />
     </mesh>
   );
 }

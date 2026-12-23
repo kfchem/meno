@@ -17,13 +17,13 @@ const TETRODOTOXIN = "C([C@@]1([C@H]2[C@@H]3[C@H](N=C(N[C@@]34[C@@H]([C@@H]1O[C@
 /** Ring atoms as a set, written in order of id. */
 const ids = (ring: readonly number[]) => [...ring].sort((p, q) => p - q);
 
-/** The ends a bond dragged out of atom `id` takes, the pointer in each of eight directions round it: each end once, and whether any is named. */
+/** The ends a bond dragged out of atom `id` takes, the pointer in each of eight directions round it: each end once, and each name it is given once. */
 function dragged(m: Model, id: number) {
   const here = m.atoms.find((a) => a.id === id)!;
   const ends = Array.from({ length: 8 }, (_, k) => chairExtension(m, id, { x: here.x + Math.cos((k * Math.PI) / 4), y: here.y + Math.sin((k * Math.PI) / 4) }));
   return {
     ends: [...new Set(ends.map((e) => (e ? `${e.end.x.toFixed(6)},${e.end.y.toFixed(6)}` : "none")))],
-    named: ends.some((e) => !!e?.name),
+    names: [...new Set(ends.flatMap((e) => (e?.name ? [e.name] : [])))].sort(),
   };
 }
 
@@ -52,17 +52,19 @@ describe("tetrodotoxin's chair face, a chair to the tools", () => {
     }
   }, measured(1300));
 
-  it("gives a new bond the one place left at an atom with a hydrogen, wherever the pointer is, unnamed; a full atom none", () => {
-    // (C-2 and C-9 carry four atoms; C-3, C-4, C-10 and C-11 three and a hydrogen - each in a six-ring of the cage not drawn as a chair)
+  it("gives a new bond the one place left at an atom with a hydrogen, wherever the pointer is, equatorial where every six-ring through it is a chair it is that to; a full atom none", () => {
+    // (C-2 and C-9 carry four atoms; C-3, C-4, C-10 and C-11 three and a hydrogen. The cage is a dioxaadamantane's: C-3 and C-11 are two of its
+    //  CHs, their fourth place equatorial to all three chairs, as adamantane's; C-10, one of its two-bonded corners, has its place axial to
+    //  one chair and equatorial to the other; C-4 is in the guanidine's flat ring as well)
     for (const id of [2, 9]) {
       expect(projectionBond(ttx, id)).toBe("full");
-      expect(dragged(ttx, id)).toEqual({ ends: ["none"], named: false });
+      expect(dragged(ttx, id)).toEqual({ ends: ["none"], names: [] });
     }
     for (const id of [3, 4, 10, 11]) {
       const placed = projectionBond(ttx, id);
       expect(typeof placed).toBe("object");
       const p = placed as { x: number; y: number };
-      expect(dragged(ttx, id)).toEqual({ ends: [`${p.x.toFixed(6)},${p.y.toFixed(6)}`], named: false });
+      expect(dragged(ttx, id)).toEqual({ ends: [`${p.x.toFixed(6)},${p.y.toFixed(6)}`], names: id === 3 || id === 11 ? ["equatorial"] : [] });
     }
   }, measured(1300));
 
@@ -98,7 +100,7 @@ describe("tetrodotoxin's chair face, a chair to the tools", () => {
 describe("other rings of bridged systems that Clean-up draws on a chair's picture", () => {
   const smilesOf = (name: string) => (benchmark.molecules as { name: string; smiles: string }[]).find((m) => m.name === name)!.smiles;
 
-  it("adamantane: one face a chair to new bonds, its menu none of the three entries, two places at each CH2 of it and one at each bridgehead, unnamed", () => {
+  it("adamantane: one face a chair to new bonds, its menu none of the three entries, two places at each CH2 of it, unnamed, and one at each bridgehead, equatorial", () => {
     const m = drawnFromSmiles(smilesOf("Adamantane"));
     const found = projectionsIn(m);
     expect(found.map((f) => [f.kind, f.ring.length, f.bridged])).toEqual([["chair", 6, true]]);
@@ -106,7 +108,7 @@ describe("other rings of bridged systems that Clean-up draws on a chair's pictur
       expect(projectionOffered(m, { kind: "atom", id, at: id })).toBeNull();
       const bonds = m.bonds.filter((b) => b.a === id || b.b === id).length;
       expect(dragged(m, id).ends, `atom ${id}`).toHaveLength(bonds === 2 ? 2 : 1);
-      expect(dragged(m, id).named).toBe(false);
+      expect(dragged(m, id).names).toEqual(bonds === 2 ? [] : ["equatorial"]);
     }
   }, measured(1300));
 
@@ -115,7 +117,7 @@ describe("other rings of bridged systems that Clean-up draws on a chair's pictur
     const found = projectionsIn(m);
     expect(found.map((f) => [f.kind, f.ring.length, f.bridged])).toEqual([["chair", 6, true]]);
     for (const id of found[0].ring) {
-      expect(dragged(m, id).named).toBe(true);
+      expect(dragged(m, id).names.length).toBeGreaterThan(0);
       expect(projectionOffered(m, { kind: "atom", id, at: id })).toBeNull();
     }
   }, measured(1300));

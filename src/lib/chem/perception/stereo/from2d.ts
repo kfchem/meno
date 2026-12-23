@@ -570,6 +570,14 @@ export function readStereo(atoms: readonly DrawnAtom[], bonds: readonly DrawnBon
   return { ...read, cisTrans: new Map([...read.cisTrans].map(([i, c]) => [kept.at(i), c])) };
 }
 
+/**
+ * The solid each atom of a bridged system or a cage in perspective is read against, by atom: `fit`'s, or its second, the centres of the first
+ * reading held, where that is the nearer picture of the drawing (`readCentres`) - the very one `readStereo` reads the atom's centre from.
+ */
+export function fitsRead(atoms: readonly DrawnAtom[], bonds: readonly DrawnBond[], fit: CageFitter = () => new Map()): ReadonlyMap<number, CageFit> {
+  return readCentres(atoms, linesRead(atoms, structureOf(bonds).bonds).bonds, fit).fits;
+}
+
 function readStereoOf(atoms: readonly DrawnAtom[], bonds: readonly DrawnBond[], fit: CageFitter): DrawnStereo {
   const { neighbours, bondOf, lift, keepsPyramid, tetra } = readCentres(atoms, bonds, fit);
   const inRingUnder = ringsOfDrawing(atoms, bonds);

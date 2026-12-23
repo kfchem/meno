@@ -355,6 +355,29 @@ export function cornersHeld(ring: readonly number[], rings: readonly (readonly n
   return any && !clash ? held : null;
 }
 
+/**
+ * The angle a macrocycle must have at an atom it shares with smaller rings for those to be regular, in degrees, by place round it: at
+ * the middle atom of a ring it runs through by three, that ring's own angle (a tetrahydrofuran's 108, a pyran's 120); at an atom where
+ * two rings on sides of it next to each other meet, what the two leave (an avermectin's hexahydrobenzofuran, 360 - 120 - 108 = 132).
+ * Undefined at any other atom, which takes any angle. Null where it holds no corner (`cornersHeld`).
+ */
+export function anglesOwn(ring: readonly number[], rings: readonly (readonly number[])[]): (number | undefined)[] | null {
+  if (!cornersHeld(ring, rings)) return null;
+  const n = ring.length;
+  const inRing = new Set(ring);
+  const inside = (r: readonly number[]) => 180 - 360 / r.length;
+  const on = (r: readonly number[]) => r.filter((v) => inRing.has(v)).length;
+  const small = rings.filter((r) => r.length <= 8);
+  return ring.map((a, i) => {
+    const [before, after] = [ring[(i - 1 + n) % n], ring[(i + 1) % n]];
+    const at = small.filter((r) => r.includes(a));
+    const through = at.find((r) => r.includes(before) && r.includes(after));
+    if (through) return on(through) === 3 ? inside(through) : undefined;
+    const [p, q] = [before, after].map((v) => at.find((r) => r.includes(v) && on(r) === 2));
+    return p && q && at.length === 2 && p.filter((v) => q.includes(v)).length === 2 ? 360 - inside(p) - inside(q) : undefined;
+  });
+}
+
 /** Whether a macrocycle's corners, each pointing out or not (`convex`), turn its lactone's C=O into it: its C a corner pointing in. */
 export function lactoneTurnedIn(mol: Molecule, ring: readonly number[], convex: readonly boolean[]): boolean {
   const n = ring.length;
@@ -450,9 +473,14 @@ export function roundCosts(
   return {
     costs: { atom: (i, convex) => (held && held[i] !== undefined && held[i] !== convex ? HELD : 0) + base.atom(i, convex), pair: base.pair },
     never: HELD / 2,
-    trigonal: ring.map((a) => mol.neighbours[a].length === 3 && mol.neighbours[a].some((b) => bondOrder(mol, a, b) === 2)),
+    trigonal: ring.map((a) => isTrigonal(mol, a)),
     inside: (pts) => turnsOf(pts).reduce((sum, convex, i) => sum + base.atom(i, convex), 0),
   };
+}
+
+/** Whether an atom is trigonal: a double bond and two more bonds at it. */
+export function isTrigonal(mol: Molecule, a: number): boolean {
+  return mol.neighbours[a].length === 3 && mol.neighbours[a].some((b) => bondOrder(mol, a, b) === 2);
 }
 
 const cache = new WeakMap<Molecule, Map<string, Point[][] | null>>();

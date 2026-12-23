@@ -36,15 +36,57 @@ function oppositeParallel(ring: readonly Pt[]): boolean {
   return [0, 1, 2].every((i) => Math.abs(cross2(e[i], e[i + 3])) <= PARALLEL * ownMath.hypot(e[i].x, e[i].y) * ownMath.hypot(e[i + 3].x, e[i + 3].y));
 }
 
-/** Whether a ring's outline as drawn turns both ways. */
-function notConvex(ring: readonly Pt[]): boolean {
+/** Which way a ring's outline as drawn turns at the end of each of its bonds: 1 or -1, 0 where it runs straight on. */
+function turnsOf(ring: readonly Pt[]): number[] {
   const n = ring.length;
   const e = ring.map((p, i) => ({ x: ring[(i + 1) % n].x - p.x, y: ring[(i + 1) % n].y - p.y }));
-  const turns = e.map((u, i) => Math.sign(cross2(u, e[(i + 1) % n])));
+  return e.map((u, i) => Math.sign(cross2(u, e[(i + 1) % n])));
+}
+
+/** Whether a ring's outline as drawn turns both ways. */
+export function notConvex(ring: readonly Pt[]): boolean {
+  const turns = turnsOf(ring);
   return turns.some((t) => t > 0) && turns.some((t) => t < 0);
 }
 
 const cross2 = (u: Pt, v: Pt) => u.x * v.y - u.y * v.x;
+
+/**
+ * How a ring of six is drawn, by its corners alone. "flat": its outline is convex, a hexagon's, whatever solid it stands for - the ring at the
+ * back of adamantane. A chair's outline turns in at two opposite corners and out at the other four, no two of its bonds crossing: a "lying
+ * chair" where its long axis is within `LEVEL_ANGLE` of level, as chemists draw a chair and know it at sight, and else an "upright chair", the
+ * same outline stood on its end. "other": any other outline - a boat's, a twist-boat's.
+ */
+export type SixRingDrawn = "flat" | "lying chair" | "upright chair" | "other";
+
+/**
+ * How a ring of six, its atoms in order round it, is drawn (`SixRingDrawn`): the one definition the layout and the pointer's tip ask. It says
+ * how the picture looks, not which solid it is of: `drawnAsChair` asks more of a ring before its depth is worked out from its corners.
+ */
+export function sixRingDrawn(ring: readonly Pt[]): SixRingDrawn {
+  if (!notConvex(ring)) return "flat";
+  const turns = turnsOf(ring);
+  // (the way round: the way more of its corners turn; as many turning either way is a ring whose bonds cross)
+  const round = Math.sign(turns.reduce((s, t) => s + t, 0));
+  const [first, second] = turns.flatMap((t, i) => (t === -round ? [i] : []));
+  if (ring.length !== 6 || second - first !== 3 || crossesItself(ring)) return "other";
+  return leanOf(ring) <= LEVEL_ANGLE ? "lying chair" : "upright chair";
+}
+
+/** Whether two bonds of a ring, its atoms in order round it, cross. */
+function crossesItself(ring: readonly Pt[]): boolean {
+  const n = ring.length;
+  const side = (p: Pt, q: Pt, r: Pt) => Math.sign(cross2({ x: q.x - p.x, y: q.y - p.y }, { x: r.x - p.x, y: r.y - p.y }));
+  const cut = (i: number, j: number) => side(ring[i], ring[(i + 1) % n], ring[j]) * side(ring[i], ring[(i + 1) % n], ring[(j + 1) % n]) < 0;
+  return ring.some((_, i) => ring.some((_, j) => j > i + 1 && (j + 1) % n !== i && cut(i, j) && cut(j, i)));
+}
+
+/** How far from level a ring's long axis lies as drawn, in radians: the principal axis of its places. */
+function leanOf(ring: readonly Pt[]): number {
+  const mid = [0, 1].map((k) => ring.reduce((s, p) => s + (k ? p.y : p.x), 0) / ring.length);
+  const [sxx, syy, sxy] = ring.reduce((s, p) => [s[0] + ownMath.sq(p.x - mid[0]), s[1] + ownMath.sq(p.y - mid[1]), s[2] + (p.x - mid[0]) * (p.y - mid[1])], [0, 0, 0]);
+  return Math.abs(0.5 * ownMath.atan2(2 * sxy, sxx - syy));
+}
 
 /** How far the two rows of the fitted map may differ in length, as a ratio, and in angle from a right angle: a textbook chair is "drawn the way textbooks do, not exactly as it is seen", so generous. */
 export const MOST_UNEQUAL = 0.25;
@@ -440,14 +482,10 @@ export function recogniseChairs(places: readonly Pt[], rings: readonly (readonly
   // say the same, and one at least must)
   const votes = rings.flatMap((ring, k) => {
     if (!asChair[k]) return [];
-    const mid = [0, 1].map((k) => ring.reduce((s, i) => s + (k ? places[i].y : places[i].x), 0) / ring.length);
-    const [sxx, syy, sxy] = ring.reduce(
-      (s, i) => [s[0] + ownMath.sq(places[i].x - mid[0]), s[1] + ownMath.sq(places[i].y - mid[1]), s[2] + (places[i].x - mid[0]) * (places[i].y - mid[1])],
-      [0, 0, 0],
-    );
-    if (Math.abs(0.5 * ownMath.atan2(2 * sxy, sxx - syy)) > LEVEL_ANGLE) return [];
+    if (leanOf(ring.map((i) => places[i])) > LEVEL_ANGLE) return [];
+    const midY = ring.reduce((s, i) => s + places[i].y, 0) / ring.length;
     const ringMiddle = ring.reduce((m, i) => m + depth[i], 0) / ring.length;
-    return [ring.reduce((s, i) => s + (depth[i] - ringMiddle) * (places[i].y - mid[1]), 0) < 0 ? 1 : -1];
+    return [ring.reduce((s, i) => s + (depth[i] - ringMiddle) * (places[i].y - midY), 0) < 0 ? 1 : -1];
   });
   if (!votes.length || votes.some((v) => v !== votes[0])) return { kind: "unread", why: NOT_MARKED };
   return { kind: "depth", z: depth.map((v) => votes[0] * v), by: "convention" };
