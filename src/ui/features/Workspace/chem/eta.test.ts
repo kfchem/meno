@@ -304,7 +304,8 @@ describe("a ligand bound so, in a file", () => {
     const id = m.atoms.find((a) => a.el === metal)!.id;
     const orders = (a: number) => m.bonds.reduce((n, b) => n + (b.a === a || b.b === a ? b.order : 0), 0);
     const bound = (a: number) => m.bonds.some((b) => (b.a === id && b.b === a) || (b.b === id && b.a === a));
-    return { ...m, atoms: m.atoms.map((a) => (a.el === "C" && bound(a.id) && orders(a.id) < 4.5 ? { ...a, valence: orders(a.id) + 1 } : a)) };
+    const carbonyl = (a: number) => m.bonds.some((b) => b.order === 3 && (b.a === a || b.b === a));
+    return { ...m, atoms: m.atoms.map((a) => (a.el === "C" && bound(a.id) && !carbonyl(a.id) ? { ...a, valence: orders(a.id) + 1 } : a)) };
   }
 
   it.each(COMPLEXES)("%s: a valence stated for each carbon of its rings goes down by the bond to the metal it loses: one H each, as before", async (_name, m, el) => {
