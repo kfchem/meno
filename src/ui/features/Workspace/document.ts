@@ -34,7 +34,7 @@ import { schemeWalks } from "./chem/schemeNumbers";
 import { numbers3d, pageMaps, pageSchemes, sameMap, schemeOfMap, sideMolecules, type MapKey, type PageMap, type StructureMap } from "./chem/structureMaps";
 import { joinedAdded, joinedStructures, joinsSettled, separatedStructures } from "./utils/joinedParts";
 import { etaHeld } from "./chem/eta";
-import { undrawnHydrogens, wedgesHeld } from "./chem/drawing";
+import { wedgesHeld } from "./chem/drawing";
 import { crossingsHeld, crossingsRemapped, gapsLaid, movingNow, orderedCrossing, withMarks, type LaidGaps } from "./chem/crossings";
 import { labelSidesKept } from "./utils/labelSide";
 import { flatKeptLetGo } from "./utils/flatMemory";
@@ -902,13 +902,19 @@ export function relayout(doc: WorkspaceDocument, change: Relayout): WorkspaceDoc
     atoms.push({ id: star, x: e.x, y: e.y, r: 0.9, el: "*" });
     bonds.push({ id: nextId++, a: e.metal, b: star, order: 1, coordination: true, endpoints: [...e.atoms], attach: "all", stereo: "none" });
   }
-  // (a valence a file states for such a metal counts its bonds as they were drawn - ferrocene's iron ten: it goes down with them, so
-  //  that the metal has the H it had, none of its own made of the eight bonds fewer)
-  const rebound = new Set((change.eta ?? []).map((e) => e.metal));
+  // (a valence a file states there counts the bonds as they were drawn - ferrocene's iron ten, each CH of its rings five: it goes down with
+  //  them, so that the metal and every atom it binds has the H it had, none more made of the bonds fewer)
+  const fewer = new Map<number, number>();
+  for (const e of change.eta ?? []) fewer.set(e.metal, (fewer.get(e.metal) ?? 0) - 1);
+  const elements = new Map(fewer.size ? atoms.map((a) => [a.id, a.el]) : []);
+  for (const b of fewer.size ? doc.model.bonds : [])
+    if (unbonded.has(b.id)) for (const id of [b.a, b.b]) fewer.set(id, (fewer.get(id) ?? 0) + setValenceOrder(b, elements.get(id)));
   for (const [i, a] of atoms.entries()) {
-    if (a.valence == null || !rebound.has(a.id)) continue;
+    const lost = fewer.get(a.id);
+    if (a.valence == null || !lost) continue;
     const bonded = bonds.reduce((n, b) => n + (b.a === a.id || b.b === a.id ? setValenceOrder(b, a.el) : 0), 0);
-    atoms[i] = { ...a, valence: bonded + (undrawnHydrogens(doc.model).get(a.id) ?? 0) };
+    // (stated lower than the bonds drawn, it left no H: nor does it now)
+    atoms[i] = { ...a, valence: Math.max(Math.floor(bonded), a.valence - lost) };
   }
   // (an arrow with an end on what moved laid again for the new drawing: its bend and side let go, as marks are put back)
   const relations = laidAgainWhereMoved(doc.relations, doc.model, { atoms });

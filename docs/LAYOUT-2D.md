@@ -2990,9 +2990,10 @@ open the same way for both kinds.
   compared on the structure with its labels already written, so an H a
   label had left out was not missed there.
   Where Clean-up makes a metal's bonds to each atom of a ring one bond to
-  its centre, a valence a file states for the metal goes down with them
-  (`document.ts`, `relayout`): ferrocene's iron ten, then two, with no H
-  either way, and a hydride a file states so kept.
+  its centre, a valence a file states for the metal, or for an atom of the
+  ring, goes down with them (`document.ts`, `relayout`): ferrocene's iron
+  ten, then two, with no H either way, and a hydride a file states so
+  kept; each CH of its rings five, then four, with its one H.
 
 - **What a placement and the key share: the drawing.** The key writes the
   groups by name. A placement never makes a label: it draws each of those

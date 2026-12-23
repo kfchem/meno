@@ -70,7 +70,7 @@ function labelsAsAtoms(m: Drawing): Read {
 /**
  * The H of each atom of `m` not drawn - of a ring or a chain bonded to a metal atom by atom, ferrocene drawn with ten bonds, as of the
  * same bound by one bond to its centre, which Clean-up makes of it (./engineLayout, ./eta): none of its carbons an H fewer for a bond to
- * the metal.
+ * the metal. But where a valence is stated for one: its H are what all its bonds leave of it, the metal's too, and are held to that.
  */
 function undrawnBound(m: Read): Map<number, number> {
   const undrawn = undrawnHydrogens(m);
@@ -80,7 +80,7 @@ function undrawnBound(m: Read): Map<number, number> {
   if (!bound.length) return undrawn;
   const taken = new Set(bound.flatMap((r) => r.bonds));
   const free = undrawnHydrogens({ ...m, bonds: m.bonds.filter((_, i) => !taken.has(i)) });
-  for (const i of bound.flatMap((r) => r.ring)) undrawn.set(m.atoms[i].id, free.get(m.atoms[i].id) ?? 0);
+  for (const i of bound.flatMap((r) => r.ring)) if (m.atoms[i].valence == null) undrawn.set(m.atoms[i].id, free.get(m.atoms[i].id) ?? 0);
   return undrawn;
 }
 
