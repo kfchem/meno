@@ -422,7 +422,7 @@ export function useStructureEvents(
   const [framesAsked, setFramesAsked] = useState<{ at: { x: number; y: number } | null; words: ReturnType<typeof framesAskWords>; answer: (a: FramesAnswer | null) => void } | null>(null);
   const framesAnswer = useRef<((a: FramesAnswer | null) => void) | null>(null);
   /** Asked once for a drop or a paste; another asked meanwhile lets the one before go, nothing of it put down. */
-  const askFrames = (groups: number[][], at: { x: number; y: number } | null) =>
+  const askFrames = (groups: number[][], otherwise: string[], at: { x: number; y: number } | null) =>
     new Promise<FramesAnswer | null>((done) => {
       framesAnswer.current?.(null);
       const answer = (a: FramesAnswer | null) => {
@@ -434,7 +434,7 @@ export function useStructureEvents(
       framesAnswer.current = answer;
       // (the mark of a drop being read gives way to the question: what was dropped is read)
       setDropping(null);
-      setFramesAsked({ at, words: framesAskWords(groups), answer });
+      setFramesAsked({ at, words: framesAskWords(groups, otherwise), answer });
     });
 
   /**
@@ -529,7 +529,7 @@ export function useStructureEvents(
       // (read again, where a plugin added tells what they are: those texts alone, not the whole drop)
       texts: (texts) => putTexts(texts, at, again && (() => void openFilesAt(texts.map((t) => t.file), at))),
       failed: (failed) => (failed.length ? reportImportError("append", new Error(failed.join(" "))) : setImportError(null)),
-      ask: (groups) => askFrames(groups, askedAt),
+      ask: (groups, otherwise) => askFrames(groups, otherwise, askedAt),
     });
 
   const dismissImportError = () => setImportError(null);

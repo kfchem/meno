@@ -24,6 +24,7 @@ import { isNotStatedText, LIGANDS_NOT_STATED } from "../../../../lib/chem/ligand
 import { rankedSet, valueKeysOf } from "./valueSteps";
 import { joinedSet } from "./joinStep";
 import { barrierSet } from "./barrierStep";
+import { asFirst } from "./renumbered";
 import { ensembleSet } from "./ensembleStep";
 import type { StyleChoice } from "../../../../lib/chem/style";
 import type { DrawnRecord, SeriesCore } from "../store/types";
@@ -357,7 +358,12 @@ export function pushTo<K, V>(groups: Map<K, V[]>, key: K, value: V): Map<K, V[]>
  * energies in one list, what made them said once. Else not at all, and
  * why: an entry whose stereoisomer is not known - not asked, not
  * perceived, or a centre left unspecified - is no conformer of a known
- * compound; constitution alone would sum diastereomers.
+ * compound; constitution alone would sum diastereomers. A conformer set has
+ * one atom order, its first's: an entry whose atoms are listed in another -
+ * another program's, another drawing's - is renumbered as its compound's
+ * first (lib/chem/atomOrder `orderedAs`, ./renumbered), all it keeps by atom
+ * with it, and counted; where which atom is which is not certain, not at
+ * all, and why.
  */
 export function asConformers(entries: readonly SetEntry[]): Outcome3D {
   const unknown = entries.findIndex((e) => stereoIdentity(e.stereo) == null);
@@ -368,11 +374,17 @@ export function asConformers(entries: readonly SetEntry[]): Outcome3D {
   }
   const groups = new Map<string, SetEntry[]>();
   for (const e of entries) pushTo(groups, `${compoundKey(e)}|${stereoIdentity(e.stereo)}`, e);
-  const unlike = [...groups.values()].map(unlikeMade);
-  const first = unlike.findIndex((why) => why != null);
-  if (first >= 0) return { ok: false, said: `Compound ${compoundLetter(first)}: ${unlike[first]}` };
-  const kept = [...groups.values()].flatMap((g, compound) => g.map((e, i) => ({ ...e, compound, number: i + 1 })));
-  return { ok: true, holds: "conformers", kept, aside: [], said: `${plural(groups.size, "compound")} · ${kept.length}` };
+  const kept: SetEntry[] = [];
+  let renumbered = 0;
+  for (const [compound, came] of [...groups.values()].entries()) {
+    const one = asFirst(came);
+    if ("why" in one) return { ok: false, said: `Compound ${compoundLetter(compound)}: the atoms of entry ${entries.indexOf(came[one.at]) + 1} are listed in another order than entry ${entries.indexOf(came[0]) + 1}'s, and which is which is not certain: ${one.why}` };
+    const unlike = unlikeMade(one.entries);
+    if (unlike) return { ok: false, said: `Compound ${compoundLetter(compound)}: ${unlike}` };
+    renumbered += one.renumbered;
+    kept.push(...one.entries.map((e, i) => ({ ...e, compound, number: i + 1 })));
+  }
+  return { ok: true, holds: "conformers", kept, aside: [], said: `${plural(groups.size, "compound")} · ${kept.length}${renumbered ? ` · atoms of ${renumbered} put in the first's order` : ""}` };
 }
 
 /** The entries of each compound, in the order they came. */

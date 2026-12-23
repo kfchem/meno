@@ -14,6 +14,8 @@ import { runMeno } from "./workflow/meno";
 import { byShareOffered, sharesOf, sharesWithheld } from "./utils/molecule3d";
 import { processFileContent } from "./utils/io";
 import type { Molecule3D } from "./store/types";
+import type { Molecule } from "../../../lib/chem/molecule";
+import { chiral, listed, meso } from "../../../lib/chem/atomOrder.fixtures";
 import { setChipRuns } from "./utils/chipSaid";
 import { chipWide, hasChip } from "./workflow/selectionSet";
 import { xyzFileText } from "./fileActions";
@@ -286,6 +288,20 @@ describe("one compound for a join, as Group by constitution takes one", () => {
     expect(state().molecules3d[0].frames).toHaveLength(1);
   });
 
+  it("two files in one order by their bonds, a CH2's hydrogens or a meso compound's two halves the other way round in one: joined, each atom at its own place", () => {
+    const placed = (m: Molecule, id: number) => ({ ...m, id, at: { x: 0, y: 0 } }) as unknown as Molecule3D;
+    const cases: [Molecule, Molecule, number[], number][] = [
+      [chiral(60, 60), chiral(180, 75), [0, 1, 2, 3, 4, 5, 7, 6, 8, 9, 10], 11],
+      // (its methyls' hydrogens each other's as well: its other eight atoms)
+      [meso(180, 60), meso(70, 60), [3, 2, 1, 0, 6, 7, 4, 5, 11, 12, 13, 8, 9, 10], 8],
+    ];
+    for (const [first, own, order, sure] of cases) {
+      const ms = [placed(first, 1), placed(listed(own, order), 2)];
+      expect(sameAtomsInOrder(ms[0], ms[1])).toBe(true);
+      expect(joined(ms).frames![0].slice(0, 3 * sure)).toEqual(own.atoms.slice(0, sure).flatMap((a) => [a.x, a.y, a.z]));
+    }
+  });
+
   it("toluene with its atoms listed in another order: one compound, but the same atoms in the same order it is not, so no join is offered", async () => {
     // (the same molecule, numbered backwards: the methyl carbon last, the hydrogens first - a frame joined atom by atom would put
     //  a hydrogen where the other file has its methyl carbon)
@@ -323,13 +339,16 @@ describe("one compound for a join, as Group by constitution takes one", () => {
 
   it("As conformers takes toluene in its two Kekule structures as one compound's conformers, and in another atom order too", () => {
     const told = (m: Molecule3D) => setEntries([m], "molecules").map((e) => ({ ...e, stereo: { perceived: true as const, elements: [], key: "A", by: { plugin: "invented", version: "1.0.0" } } }));
-    for (const other of [toluene(2, 1), toluene(2, 0, backwards)]) {
+    for (const [other, said] of [[toluene(2, 1), "1 compound · 2"], [toluene(2, 0, backwards), "1 compound · 2 · atoms of 1 put in the first's order"]] as const) {
       const out = runMeno("as-conformers", [...told(toluene(1, 0)), ...told(other)].map((e, i) => ({ ...e, compound: i })), "molecules");
       expect(out.ok && out.kept.map((e) => [e.compound, e.number])).toEqual([
         [0, 1],
         [0, 2],
       ]);
-      expect(out.said).toBe("1 compound · 2");
+      expect(out.said).toBe(said);
+      // (each atom at its own place, the ring turned over or not: the methyl's carbon and the one it is on where they are in both)
+      expect(out.ok && out.kept[1].atoms.map((x) => x.el)).toEqual(toluene(1, 0).atoms.map((x) => x.el));
+      expect(out.ok && out.kept[1].xyz.slice(0, 6)).toEqual(out.ok && out.kept[0].xyz.slice(0, 6));
     }
   });
 });

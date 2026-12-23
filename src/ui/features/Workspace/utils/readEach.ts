@@ -16,7 +16,7 @@ import { readRecord } from "./copyPaste";
 import { drawnFoot, freeRoomFor, importedScheme, placeOpened } from "./freePlace";
 import { style3dOf } from "../style3dOf";
 import { asFrames } from "./asConformers";
-import { framesGroups, moleculeOf, type FramesAnswer, type ReadFile } from "./framesOfFiles";
+import { bondedOtherwise, framesGroups, moleculeOf, type FramesAnswer, type ReadFile } from "./framesOfFiles";
 import { holdPdfBytes } from "../../../../lib/pdf/reader";
 import { pictureToAdd } from "./pictures";
 import { heldEach } from "./heldEach";
@@ -120,14 +120,14 @@ type Text = Extract<FileRead, { kind: "text" }>;
  * one beside the other. Those that cannot be read named together
  * (`failed`, none where all were), keeping none of the rest off the page.
  * The files that can be one molecule's frames (utils/framesOfFiles) wait
- * for the question's answer (`ask`): none - the question let go - and none
+ * for the question's answer (`ask`, given those of them bonded otherwise): none - the question let go - and none
  * of them is put down. Whether anything was.
  */
 export async function putSeveral(
   get: () => EditorState,
   reads: readonly FileRead[],
   at: Pt,
-  to: { texts: (texts: Text[]) => void; failed: (failed: string[]) => void; ask: (groups: number[][]) => Promise<FramesAnswer | null> },
+  to: { texts: (texts: Text[]) => void; failed: (failed: string[]) => void; ask: (groups: number[][], otherwise: string[]) => Promise<FramesAnswer | null> },
 ): Promise<boolean> {
   const failed: string[] = [];
   const of = <K extends FileRead["kind"]>(kind: K) => reads.filter((r): r is Extract<FileRead, { kind: K }> => r.kind === kind);
@@ -166,7 +166,7 @@ export async function putSeveral(
   to.failed(failed);
   // those that can be one molecule's frames: asked about, and put down as answered - its own step
   if (!groups.length) return put;
-  const answer = await to.ask(groups);
+  const answer = await to.ask(groups, bondedOtherwise(structures, groups));
   if (!answer) return put;
   putAnswered(get(), groups.map((g) => g.map((k) => structures[k])), answer, at);
   return true;

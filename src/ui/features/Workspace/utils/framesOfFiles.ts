@@ -8,6 +8,7 @@
  */
 import type { Molecule3D } from "../store/types";
 import type { ProcessedFileResult } from "./io";
+import { byName } from "./asConformers";
 
 /** A file read, by its name: what Meno read of it. */
 export type ReadFile = { name: string; result: Pick<ProcessedFileResult, "model" | "molecules3d" | "arrow" | "pluses" | "captions"> };
@@ -50,15 +51,35 @@ export function framesGroups(files: readonly ReadFile[]): { groups: number[][]; 
 /** The two answers: each file a molecule of its own, or each group the frames of one molecule. */
 export type FramesAnswer = "each" | "frames";
 
-/** What the question says, of the groups found (`framesGroups`): its title, its words, and its two answers. */
-export function framesAskWords(groups: readonly (readonly unknown[])[]): { title: string; said: string; each: string; frames: string } {
+/**
+ * The files of the groups whose atoms are not bonded as those of their
+ * group's first by name are, by name: the same elements in the same order,
+ * but a reaction path's bonds broken and formed - or a file that lists its
+ * atoms in another order, whose places would be frames of the wrong atoms.
+ * Which of the two, a file does not say: the question does.
+ */
+export function bondedOtherwise(files: readonly ReadFile[], groups: readonly (readonly number[])[]): string[] {
+  const joins = (i: number) => moleculeOf(files[i])!.bonds.map((b) => `${Math.min(b.a1, b.a2)}-${Math.max(b.a1, b.a2)}`).sort().join(" ");
+  return groups.flatMap((g) => {
+    const [first, ...others] = [...g].sort((a, b) => byName(files[a].name, files[b].name));
+    const had = joins(first);
+    return others.filter((i) => joins(i) !== had).map((i) => files[i].name);
+  });
+}
+
+/** What the question says, of the groups found (`framesGroups`) and the files of them `bondedOtherwise`: its title, its words, and its two answers. */
+export function framesAskWords(groups: readonly (readonly unknown[])[], otherwise: readonly string[] = []): { title: string; said: string; each: string; frames: string } {
   const files = groups.reduce((n, g) => n + g.length, 0);
   const one = groups.length === 1;
+  const named = otherwise.length > 3 ? `${otherwise.length} of them` : otherwise.join(", ").replace(/, ([^,]*)$/, " and $1");
+  const apart = otherwise.length
+    ? ` The atoms are bonded otherwise in ${named}: a reaction's path, or atoms listed in another order. As frames, each atom is the one at its place in the list.`
+    : "";
   return {
     title: "Frames of one molecule?",
     said: one
-      ? `These ${files} files hold the same atoms in the same order. Read each on its own, or as the frames of one molecule, in the files' name order?`
-      : `These ${files} files hold the atoms of ${groups.length} molecules, each in the same order. Read each on its own, or as the frames of ${groups.length} molecules, in the files' name order?`,
+      ? `These ${files} files hold the same ${apart ? "elements" : "atoms"} in the same order.${apart} Read each on its own, or as the frames of one molecule, in the files' name order?`
+      : `These ${files} files hold the atoms of ${groups.length} molecules, each in the same order.${apart} Read each on its own, or as the frames of ${groups.length} molecules, in the files' name order?`,
     each: "Each on its own",
     frames: one ? "As frames of one molecule" : `As frames of ${groups.length} molecules`,
   };
