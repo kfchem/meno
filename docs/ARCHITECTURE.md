@@ -721,6 +721,19 @@ What is left before the editor counts as finished, and in what order, is in
   files (`ui/fonts/embeddableFaces.ts`), by the figure scripts from the
   same files (`scripts/fonts/embeddableFaces.ts`) - and `lib/chem` stays
   pure. A typeface picked from the computer's own is only named.
+- **Bold and italic**: a run set bold, italic or both - a word's, a label's
+  prefix, R, S, E or Z - is drawn in the typeface's own file of it: Meno's
+  own for IBM Plex Sans, the system's for one of the system's (`font_file`),
+  read as the first letter is set so and never before
+  (`ui/fonts/typefaces.ts` `requestCut`). Until it is read, what was drawn
+  stays as it was, and a label new to the page is not drawn; then it fades
+  in, so no letter is seen in one form and then the other
+  (`components/letterCuts.ts`). A typeface with no such file, and a letter
+  the file lacks - a Japanese one in a Latin typeface - keep the upright
+  letters, thickened by an outline or leaned by 12 degrees. The drawing and
+  its pictures measure such runs by those letters (`LayoutOptions.ownCuts`,
+  which `editorLayoutOptions` sets); a clean-up measures labels by the
+  upright ones, so that it comes out the same whatever has been read.
 - **Hover, then act**: `hovered.atomId` / `hovered.bondId` is the subject
   of a key (Delete, the clean-up key) and of the menu a right-click opens at
   the pointer (`PartMenu.tsx`), which offers the same actions to the mouse
@@ -1726,7 +1739,7 @@ closing quits Meno once they have been asked to stop.
 | `write_document` | `lib/io/writeDocument.ts` | A document the chemist chose where to put - saved, exported, a picture, a PDF - written whole or not at all: beside it first, then put in its place, the file there left as it was where anything fails, and what it had besides its bytes kept; with `keep-old`, the file there kept beside it first as `<name>.bak`; only where the fs plugin's scope lets the page write (`savefile.rs`; docs/FILE-IO.md, *Save and Export*). |
 | `write_app_file` | `lib/io/writeDocument.ts` | One of Meno's own files - its settings, its environments' notes - written whole or not at all, as a document is; only a path inside Meno's data folder or its local one, and in none of the folders whose contents Meno or a plugin runs (`savefile.rs`; `folders.rs` `RUN`). |
 | `font_families` | `ui/fonts/typefaces.ts` | Every typeface installed (fontdb), for the label typeface picker. |
-| `font_file` | `ui/fonts/typefaces.ts` | One family's regular face as a font file of its own - out of its collection, its character map made plain (`fonts.rs`). |
+| `font_file` | `ui/fonts/typefaces.ts` | One family's regular face - or its own bold, italic or bold italic, refused where it has none - as a font file of its own: out of its collection, its character map made plain (`fonts.rs`). |
 | `clipboard_write`, `clipboard_read`, `clipboard_takes` | `lib/clipboard.ts` | The system clipboard, for structures: what a copy puts on it, in place of what was there; the first of the kinds asked for that it holds; the kinds a copy may put on it on this platform (`clipboard.rs`). |
 | `clipboard_file_names`, `clipboard_file` | `lib/clipboard.ts` | The files copied in the Finder or Explorer: their names, in order, and one's bytes by its place - the page names no path. |
 | `drag_read` | `lib/clipboard.ts` | The first of the kinds asked for in what was just dropped - a picture or an object dragged out of Word or PowerPoint - read as the clipboard is: on a Mac the drag pasteboard, on Windows what Meno's window over the page read (`drop.rs`). |

@@ -352,9 +352,11 @@ GPOS table, and the older `kern` table only in a file without one, so that
 Times New Roman is not kerned, though a browser would). One function gives
 the places (`letterPlaces`): the EMF's letters all have theirs, and an SVG
 gives its own to each letter that does not follow from the widths of those
-before it - so to every bold or italic one, whose face has other widths
-than the upright letters the page leans or thickens - and tells its reader
-not to kern besides (`font-kerning`). How wide a run is taken to be, for
+before it, and tells its reader not to kern besides (`font-kerning`).
+*Bold and italic letters* are the typeface's own on the page as in a
+picture (docs/ARCHITECTURE.md, *Bold and italic*), so they follow from
+their own widths; where the page thickens or leans the upright letter for
+want of its own, every such letter is given its place. How wide a run is taken to be, for
 what is set after it or for a line's middle or end, is still its letters'
 own widths, on the page and in every picture alike. *An
 aromatic circle* has the plain bond's pen, in both the EMF's drawings.

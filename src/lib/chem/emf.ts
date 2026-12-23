@@ -18,7 +18,7 @@
  * Records follow [MS-EMF] and [MS-EMFPLUS]; every record's size is a
  * multiple of four, which PowerPoint's reader is strict about.
  */
-import { labelFont, letterPlaces } from "./labelFonts";
+import { letterPlaces } from "./labelFonts";
 import { greatest, least } from "./lists";
 import {
   circlePoints,
@@ -26,6 +26,7 @@ import {
   lineHalfOf,
   measureLabelBox,
   placeLabel,
+  runFont,
   SolidsNotDrawn,
   solidsHeld,
   textSize,
@@ -567,7 +568,7 @@ export function layoutEmf(
   // (in the labels' typeface - or words' own, where they have one)
   const writeRun = (run: { x: number; y: number; size: number; italic?: boolean; bold?: boolean; text: string }, color: number, own = family) => {
     const face = own.slice(0, 31);
-    const font = labelFont(own);
+    const font = runFont({ ...run, family: own }, set);
     if (textColor == null) w.add(EMR.SETTEXTALIGN, 4, (v) => v.setUint32(0, 24, true)); // TA_BASELINE | TA_LEFT
     if (textColor !== color) {
       w.add(EMR.SETTEXTCOLOR, 4, (v) => v.setUint32(0, color, true));
