@@ -62,6 +62,10 @@ describe("a caption", () => {
     const [first, second] = [texts(svg).find((t) => t.text === "1a")!, texts(svg).find((t) => t.text === "85 %")!];
     expect(second.y).toBeGreaterThan(first.y);
   });
+  it("may be numbers, 0 among them: an energy above the lowest, say", async () => {
+    const { svg } = await draw({ items: [{ file: "a.mol", id: 7, value: 0 }, { file: "b.mol", id: 8, value: 1.5 }] });
+    expect(texts(svg).map((t) => t.text).sort()).toEqual(["0", "1.5", "7", "8"]);
+  });
 });
 
 describe("a grid", () => {
@@ -235,11 +239,11 @@ describe("a mistake", () => {
     const m = await fails({ items: [{ file: "a.mol", highlight: { bonds: [3] } }] });
     expect(m).toContain("item 1");
     expect(m).toMatch(/bond 3 is not in the file, which has 2/);
-    expect(await fails({ items: [{ file: "a.mol", highlight: { atoms: [0] } }] })).toMatch(/atom 0 is not in the file/);
+    expect(await fails({ items: [{ file: "a.mol", highlight: { atoms: [0] } }] })).toContain('number 1 of "atoms" of "highlight" takes a whole number from 1, not 0.');
   });
   it("an unknown style names the figure, or the manifest", async () => {
-    expect(await fails({ style: "nope" })).toContain('figure "table": unknown style "nope"');
-    expect(await fails({}, { style: "nope" })).toContain('The manifest: unknown style "nope"');
+    expect(await fails({ style: "nope" })).toMatch(/^figure "table": "style" takes "meno", .*, not "nope"\.$/);
+    expect(await fails({}, { style: "nope" })).toMatch(/^The manifest: "style" takes "meno", .*, not "nope"\.$/);
   });
   it("a file that is not a structure's names the item", async () => {
     files["empty.mol"] = "nothing here";

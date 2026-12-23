@@ -1,7 +1,8 @@
 # A still picture of a molecule in 3D
 
-A development script, not part of the app, with no promised interface: its
-input may change. It gives one frame of an XYZ file as the picture Meno
+A development script, not part of the app. Its manifest is a promised
+interface: one written today is read by later versions of Meno too (*The
+manifest*, below). It gives one frame of an XYZ file as the picture Meno
 itself draws of a molecule in 3D, as a PNG: lit balls and sticks with their
 shading and shadow, chosen atom pairs measured as Meno measures them (a
 dashed line, its distance written), seen from a view chosen by atoms. For a
@@ -84,12 +85,14 @@ that one machine's picture equals another's.
 
 One JSON file. `out` is the folder the pictures are written to, and each
 `xyz` is a path - both relative to the manifest. A figure is written as
-`<out>/<name>.png`. A key the manifest does not know is refused by name.
+`<out>/<name>.png`. `version` is the version the manifest is written in, 1;
+left out, it is 1.
 `notes` may also stand at the manifest's top, beside `out` and `figures`, to
 say it of every figure; a figure's own `notes` wins.
 
 ```json
 {
+  "version": 1,
   "out": "pictures",
   "figures": [
     {
@@ -137,6 +140,15 @@ say it of every figure; a figure's own `notes` wins.
 `margin` and `box` are refused: the picture is framed as Meno frames a
 copied picture, round what it draws with a small margin of its own, and is
 transparent round the molecule.
+
+The manifest's form is written down in `manifest-v1.schema.json`, a JSON
+Schema, and the script checks a manifest by that file: a field it does not
+have, or one given what it does not take, is refused by name, with what it
+takes. A field of version 1 keeps its name and what it does from one version of
+Meno to the next, and a manifest that says no version is read as version 1, for
+good; docs/MANIFESTS.md says what is kept and what is not. An editor that
+checks JSON by a schema finds it where the manifest names it, in `"$schema"`:
+Meno reads nothing from that field.
 
 Atoms are numbered from 1, in the file's order, as they are counted in the
 file. An atom number or a frame the file does not have, or a file that cannot

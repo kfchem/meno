@@ -237,19 +237,19 @@ describe("a mistake in an arrow", () => {
   it("an atom the file does not have is refused, naming the figure, the item, the arrow and its end", async () => {
     const m = await fails({ links: [{ from: 5, to: 3 }, { from: 1, to: 9 }] });
     expect(m).toBe('figure "table", item 2 ("2"): arrow 2 of "links", its "to": atom 9 is not in the file, which has 5 (numbered from 1).');
-    expect(await fails({ links: [{ from: 0, to: 3 }] })).toContain('arrow 1 of "links", its "from": atom 0 is not in the file, which has 5');
-    expect(await fails({ links: [{ from: 1.5, to: 3 }] })).toContain("atom 1.5 is not in the file");
-    expect(await fails({ links: [{ from: { atom: "1" } as unknown as number, to: 3 }] })).toContain('atom "1" is not in the file');
+    expect(await fails({ links: [{ from: 0, to: 3 }] })).toContain('"from" of arrow 1 of "links" takes a whole number from 1, not 0.');
+    expect(await fails({ links: [{ from: 1.5, to: 3 }] })).toContain('"from" of arrow 1 of "links" takes a whole number from 1, not 1.5.');
+    expect(await fails({ links: [{ from: { atom: "1" } as unknown as number, to: 3 }] })).toContain('"atom" of "from" of arrow 1 of "links" takes a whole number from 1, not "1".');
   });
   it("a bond or a gap's atom the file does not have, likewise", async () => {
     expect(await fails({ electrons: [{ from: { bond: 5 }, to: 4 }] })).toContain('arrow 1 of "electrons", its "from": bond 5 is not in the file, which has 4 (numbered from 1).');
     expect(await fails({ electrons: [{ from: 4, to: { gap: [4, 6] } }] })).toContain('its "to": atom 6 is not in the file, which has 5');
   });
   it("an end its kind cannot take is refused, saying what it takes", async () => {
-    expect(await fails({ links: [{ from: { bond: 1 }, to: 3 }] })).toContain('arrow 1 of "links", its "from": an arrow between atoms ends on an atom or the H\'s written in its label, not on a bond.');
-    expect(await fails({ links: [{ from: 1, to: { gap: [1, 3] } }] })).toContain("not on a gap");
-    expect(await fails({ electrons: [{ from: { atom: 4, h: true }, to: 3 }] })).toContain("an electron-pushing arrow ends on an atom, a bond or a gap, not on the H's written in a label.");
-    expect(await fails({ links: [{ from: { atm: 1 } as unknown as number, to: 3 }] })).toContain('its "from": an end is an atom\'s number, {"atom": n}, {"atom": n, "h": true}, {"bond": n} or {"gap": [a, b]}');
+    expect(await fails({ links: [{ from: { bond: 1 }, to: 3 }] })).toContain('"from" of arrow 1 of "links" takes an atom\'s number, {"atom": n}, or {"atom": n, "h": true} for the H\'s written in its label, not {"bond":1}.');
+    expect(await fails({ links: [{ from: 1, to: { gap: [1, 3] } }] })).toContain('"to" of arrow 1 of "links" takes an atom\'s number, {"atom": n}, or {"atom": n, "h": true} for the H\'s written in its label, not {"gap":[1,3]}.');
+    expect(await fails({ electrons: [{ from: { atom: 4, h: true }, to: 3 }] })).toContain('"h" of "from" of arrow 1 of "electrons" takes false, not true.');
+    expect(await fails({ links: [{ from: { atm: 1 } as unknown as number, to: 3 }] })).toContain('"from" of arrow 1 of "links" takes an atom\'s number, {"atom": n}, or {"atom": n, "h": true} for the H\'s written in its label, not {"atm":1}.');
     expect(await fails({ links: [{ from: 4, to: { atom: 4, h: true } }] })).toContain('arrow 1 of "links": its two ends are on one atom; it ties two.');
     expect(await fails({ electrons: [{ from: { gap: [1, 2] }, to: { gap: [2, 1] } }] })).toContain("its two ends are the same");
   });
@@ -258,14 +258,14 @@ describe("a mistake in an arrow", () => {
     expect(await fails({ links: [{ from: 5, to: { atom: 2, h: true } }] })).toContain('arrow 1 of "links", its "to": atom 2 (C) is drawn with no H written in its label.');
   });
   it("a field it does not have, or a value it does not take, is refused before any file is read", async () => {
-    expect(await fails({ links: [{ from: 5, to: 3, heds: "to" } as unknown as { from: number; to: number }] })).toContain('arrow 1 of "links": "heds" is not one of its fields (from, to, heads, head, dash, side, color).');
-    expect(await fails({ links: [{ from: 5, to: 3, heads: "up" as "to" }] })).toContain('"heads" is "both", "from", "to", "none".');
-    expect(await fails({ links: [{ from: 5, to: 3, side: "above" as "left" }] })).toContain('"side" is "left", "right".');
-    expect(await fails({ links: [{ from: 5, to: 3, color: "red" }] })).toContain('"color" is #rrggbb.');
-    expect(await fails({ electrons: [{ from: 4, to: 3, half: "yes" as unknown as boolean }] })).toContain('"half" is true or false.');
-    expect(await fails({ links: [{ from: 5 } as { from: number; to: number }] })).toContain('arrow 1 of "links" needs a "from" and a "to".');
-    expect(await fails({ links: {} as unknown as [] })).toContain('"links" must be a list of arrows');
+    expect(await fails({ links: [{ from: 5, to: 3, heds: "to" } as unknown as { from: number; to: number }] })).toContain('"heds" is not a field of arrow 1 of "links"; the fields are from, to, heads, head, dash, side, color.');
+    expect(await fails({ links: [{ from: 5, to: 3, heads: "up" as "to" }] })).toContain('"heads" of arrow 1 of "links" takes "both", "from", "to" or "none", not "up".');
+    expect(await fails({ links: [{ from: 5, to: 3, side: "above" as "left" }] })).toContain('"side" of arrow 1 of "links" takes "left" or "right", not "above".');
+    expect(await fails({ links: [{ from: 5, to: 3, color: "red" }] })).toContain('"color" of arrow 1 of "links" takes a colour written #rrggbb, not "red".');
+    expect(await fails({ electrons: [{ from: 4, to: 3, half: "yes" as unknown as boolean }] })).toContain('"half" of arrow 1 of "electrons" takes true or false, not "yes".');
+    expect(await fails({ links: [{ from: 5 } as { from: number; to: number }] })).toContain('"to" of arrow 1 of "links" is missing; it takes');
+    expect(await fails({ links: {} as unknown as [] })).toContain('"links" takes a list of arrows, not {}.');
     // (found before the file is read: a manifest naming a missing file with a bad arrow says the arrow)
-    expect(await fails({ file: "nowhere.mol", links: [{ from: 5, to: 3, head: "round" as "open" }] })).toContain('"head" is "open", "filled".');
+    expect(await fails({ file: "nowhere.mol", links: [{ from: 5, to: 3, head: "round" as "open" }] })).toContain('"head" of arrow 1 of "links" takes "open" or "filled", not "round".');
   });
 });

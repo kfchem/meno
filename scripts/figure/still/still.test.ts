@@ -150,31 +150,31 @@ describe("the manifest", () => {
     expect(readManifest(manifest([{ name: "a", xyz: "in/a.xyz", notes: false }])).figures[0].notes).toBe(false);
     const all = readManifest(manifest([{ name: "a", xyz: "in/a.xyz" }, { name: "b", xyz: "in/a.xyz", notes: true }], { notes: false }));
     expect(all.figures.map((f) => f.notes)).toEqual([false, undefined]);
-    expect(() => readManifest(manifest([{ name: "a", xyz: "in/a.xyz", notes: "no" }]))).toThrow(/figure "a": notes: give true or false/);
-    expect(() => readManifest(manifest([], { notes: 0 }))).toThrow(/the manifest: notes: give true or false/);
+    expect(() => readManifest(manifest([{ name: "a", xyz: "in/a.xyz", notes: "no" }]))).toThrow(/figure "a": "notes" takes true or false/);
+    expect(() => readManifest(manifest([], { notes: 0 }))).toThrow(/The manifest: "notes" takes true or false/);
   });
 
   it("a missing file names the figure", () => {
     expect(() => readManifest(manifest([{ name: "gone", xyz: "in/none.xyz" }]))).toThrow(/figure "gone".*in\/none\.xyz/);
   });
 
-  it("an unknown key is refused by name, the figure named", () => {
-    expect(() => readManifest(manifest([{ name: "k", xyz: "in/a.xyz", colour: "red" }]))).toThrow(/figure "k": unknown key "colour"/);
-    expect(() => readManifest(manifest([], { size: 3 }))).toThrow(/the manifest: unknown key "size"/);
+  it("an unknown field is refused by name, the figure named", () => {
+    expect(() => readManifest(manifest([{ name: "k", xyz: "in/a.xyz", colour: "red" }]))).toThrow(/figure "k": "colour" is not a field here/);
+    expect(() => readManifest(manifest([], { size: 3 }))).toThrow(/The manifest: "size" is not a field here/);
   });
 
   it("a margin or a frame of its own is refused with the reason: Meno's picture is framed as a copied picture is", () => {
-    expect(() => readManifest(manifest([{ name: "m", xyz: "in/a.xyz", margin: 0.1 }]))).toThrow(/figure "m": margin is not taken: .*copied picture/);
-    expect(() => readManifest(manifest([{ name: "b", xyz: "in/a.xyz", box: [0, 0, 1, 1] }]))).toThrow(/figure "b": box is not taken: .*copied picture/);
+    expect(() => readManifest(manifest([{ name: "m", xyz: "in/a.xyz", margin: 0.1 }]))).toThrow(/figure "m": "margin" is not taken: .*copied picture/);
+    expect(() => readManifest(manifest([{ name: "b", xyz: "in/a.xyz", box: [0, 0, 1, 1] }]))).toThrow(/figure "b": "box" is not taken: .*copied picture/);
   });
 
   it("a resolution Meno does not make a picture at is refused, the ones it does said", () => {
-    expect(() => readManifest(manifest([{ name: "d", xyz: "in/a.xyz", dpi: 72 }]))).toThrow(/figure "d": dpi: give 300, 600, 1200/);
+    expect(() => readManifest(manifest([{ name: "d", xyz: "in/a.xyz", dpi: 72 }]))).toThrow(/figure "d": "dpi" takes 300, 600 or 1200, not 72/);
   });
 
   it("a name with a folder in it, or two figures of one name, are refused", () => {
-    expect(() => readManifest(manifest([{ name: "../x", xyz: "in/a.xyz" }]))).toThrow(/name: give a file name/);
-    expect(() => readManifest(manifest([{ name: "a", xyz: "in/a.xyz" }, { name: "a", xyz: "in/a.xyz" }]))).toThrow(/figure "a": two figures have this name/);
+    expect(() => readManifest(manifest([{ name: "../x", xyz: "in/a.xyz" }]))).toThrow(/"name" takes a file name, without a folder/);
+    expect(() => readManifest(manifest([{ name: "a", xyz: "in/a.xyz" }, { name: "a", xyz: "in/a.xyz" }]))).toThrow(/figure "a": the name is used twice/);
   });
 });
 

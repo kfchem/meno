@@ -1,0 +1,40 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "an object with an \"out\" and a \"figures\" list",
+  "description": "The manifest of `npm run still`, version 1: pictures of molecules in 3D, each written as a PNG file (scripts/figure/still/README.md). Every path is from the manifest's folder. An optional field given as null is read as one left out.",
+  "type": "object",
+  "required": ["out", "figures"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": { "type": "string", "description": "This schema's path or address, for an editor that checks a file by it. Meno reads nothing from it." },
+    "version": { "const": 1, "description": "The manifest's version. Left out, it is 1." },
+    "out": { "type": "string", "minLength": 1, "title": "a folder's path", "description": "The folder the pictures are written to." },
+    "notes": { "type": "boolean", "description": "Every figure's \"notes\", where a figure does not say its own." },
+    "figures": { "type": "array", "title": "a list of figures", "items": { "$ref": "#/definitions/figure" } }
+  },
+  "definitions": {
+    "count": { "type": "integer", "minimum": 1, "description": "A number counted from 1: an atom's in the order of its file, or a frame's." },
+    "pairs": {
+      "type": "array",
+      "title": "a list of pairs of atoms' numbers",
+      "items": { "type": "array", "title": "two atoms' numbers", "minItems": 2, "maxItems": 2, "items": { "$ref": "#/definitions/count" } }
+    },
+    "figure": {
+      "type": "object",
+      "title": "an object with a \"name\" and an \"xyz\"",
+      "required": ["name", "xyz"],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "type": "string", "pattern": "^(?!\\.\\.?$)[^/\\\\]+$", "title": "a file name, without a folder", "description": "The file is <name>.png. No two figures have the same." },
+        "xyz": { "type": "string", "minLength": 1, "title": "the path of an XYZ file" },
+        "frame": { "type": "integer", "minimum": 1, "description": "Which frame of the file, from 1; left out, the first." },
+        "distances": { "$ref": "#/definitions/pairs" },
+        "noStick": { "$ref": "#/definitions/pairs" },
+        "hydrogens": { "type": "boolean", "description": "false leaves out the hydrogens on carbon; left out, every atom is drawn." },
+        "view": { "type": "array", "title": "a list of two or three atoms' numbers", "minItems": 2, "maxItems": 3, "description": "Three atoms: their plane faces the eye, the first two lying left to right. Two: that pair lies left to right. Left out, as Meno first shows the file opened.", "items": { "$ref": "#/definitions/count" } },
+        "notes": { "type": "boolean", "description": "false leaves out what Meno says over a molecule in a picture of it; left out, it is written." },
+        "dpi": { "enum": [300, 600, 1200], "description": "Pixels to the inch; left out, 600." }
+      }
+    }
+  }
+}

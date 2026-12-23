@@ -157,12 +157,12 @@ describe("a workspace built from a manifest", () => {
   it("refuses a wrong manifest with a sentence naming the entry", async () => {
     const wrong = (entries: unknown[], extra: object = {}) => buildDocument({ title: "t", entries, ...extra }, read);
     await expect(wrong([{ text: "intro.md" }, { structure: "absent.mol" }])).rejects.toThrow(new DocumentError(`Entry 2 (absent.mol): the file "absent.mol" cannot be read (is it missing?).`));
-    await expect(wrong([{ structure: "propane.mol", caption: "1" }])).rejects.toThrow(`Entry 1 (propane.mol): unknown key "caption"`);
+    await expect(wrong([{ structure: "propane.mol", caption: "1" }])).rejects.toThrow(`Entry 1 (propane.mol): "caption" is not a field here; the fields are structure, id, record, keepLayout.`);
     await expect(wrong([{ molecule3d: "mixed.xyz", conformers: true }])).rejects.toThrow(
       "Entry 1 (mixed.xyz): frame 2 has other atoms than frame 1, so the frames are not conformers of one molecule.",
     );
-    await expect(wrong([{ text: "intro.md" }], { colour: "red" })).rejects.toThrow(`The manifest: unknown key "colour"`);
-    await expect(buildDocument({ entries: [{ text: "intro.md" }] }, read)).rejects.toThrow(`The manifest needs a "title".`);
+    await expect(wrong([{ text: "intro.md" }], { colour: "red" })).rejects.toThrow(`The manifest: "colour" is not a field here; the fields are version, title, out, style, width, entries.`);
+    await expect(buildDocument({ entries: [{ text: "intro.md" }] }, read)).rejects.toThrow(`The manifest: "title" is missing; it takes the words over everything.`);
   });
 
   it("says of a text that goes on past its sheet where the sheet leaves off, by its entry - the text kept whole", async () => {
