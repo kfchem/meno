@@ -410,7 +410,11 @@ now kept by a rule in `LAYOUT-2D.md`:
   - both of a ring atom's two groups marked.
   - (2026-10-17) no wedge at a centre of a solid that the perspective,
     read with its depth, shows for sure (tetrodotoxin's C4), as R/S is
-    read from the perspective; a file is given a wedge for it.
+    read from the perspective; a file is given a wedge for it. Only one on
+    a ring drawn as a flat hexagon, whose sides the picture does not show,
+    has its wedge or hashes (tetrodotoxin's C9; docs/LAYOUT-2D.md, *A
+    cage's centre on a ring that looks flat*); a slanted ring fused on the
+    cage is no such ring, and C4 has none.
 - **A tert-butyl** fanned, its methyls 60 degrees apart, not a cross; and
   so a trimethylsilyl, a trimethylammonium, a CF3 and a CCl3. A molecule
   grown from one (tert-butanol) has its other bond level, the fan to one

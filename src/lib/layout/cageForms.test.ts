@@ -126,7 +126,8 @@ for (const [name, smiles, a, g] of [
       expect(out.wedges.filter((w) => inSys.has(w.to))).toEqual([]);
       expect(out.bold).toEqual([]);
       expect(out.toward).toEqual([]);
-      expect(systemAtoms(a).every((i) => out.solid[i])).toBe(true);
+      // (each atom in depth a centre the drawing itself shows, but those that take a mark)
+      expect(systemAtoms(a).filter((i) => !out.solid[i]).sort()).toEqual([...new Set(out.wedges.flatMap((w) => (inSys.has(w.from) ? [w.from] : [])))].sort());
       // (C1's OMe and C3's OH on the chair's own directions: vertical, or parallel to a ring bond of the chair)
       const chair = RINGS(a)["ring A"];
       const ringLines = chair.map((p, k) => Math.round(deg(out, p, chair[(k + 1) % 6]) % 180));
@@ -320,8 +321,9 @@ describe("a wedge or hashes added by hand to a drawing in perspective", () => {
     ["methyl beta-D-glucopyranoside", "CO[C@@H]1O[C@H](CO)[C@@H](O)[C@H](O)[C@H]1O", 5, true],
     // (cocaine: C2's ester and C3's benzoate on the tropane's ring)
     ["cocaine", "CN1[C@H]2CC[C@@H]1[C@H]([C@H](C2)OC(=O)C3=CC=CC=C3)C(=O)OC", 2, false],
-    // (aconitine: its centres in the solid that carry a group and no mark of the layout's own - how many, the drawing says)
-    ["aconitine", ACONITINE, null, true],
+    // (aconitine: its centres in the solid that carry a group and no mark of the layout's own - how many, the drawing says; those on its
+    //  ring that looks flat have the layout's)
+    ["aconitine", ACONITINE, null, false],
   ] as const;
   for (const [name, smiles, marked, hashed] of cases) {
     it(`reads as given: ${name}`, { timeout: 60_000 }, () => {
