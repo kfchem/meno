@@ -356,6 +356,19 @@ describe("molecules in 3D and their drawings", () => {
     state().setOverlay3d(2, false);
     expect(state().overlay3d).toEqual({});
   });
+
+  it("show those as pale as their shares, or as is usual, as the view has it: apart from their being shown", () => {
+    const { state } = editor();
+    state().setOverlayByShare3d(2, true);
+    expect(state().overlayByShare3d).toEqual({ 2: true });
+    expect(state().overlay3d).toEqual({});
+    // (shown and hidden again: still so)
+    state().setOverlay3d(2, true);
+    state().setOverlay3d(2, false);
+    expect(state().overlayByShare3d).toEqual({ 2: true });
+    state().setOverlayByShare3d(2, false);
+    expect(state().overlayByShare3d).toEqual({});
+  });
 });
 
 describe("a document's object opened again (on Windows, a double-click on it in Word or PowerPoint)", () => {
@@ -645,7 +658,7 @@ describe("a measurement on a molecule in 3D set to a value", () => {
 });
 
 describe("a molecule in 3D shown overlaid, undone away", () => {
-  it("is not shown overlaid in the next molecule made with its id, and is again when redone", () => {
+  it("is not shown overlaid in the next molecule made with its id, nor as pale as its shares, and is again when redone", () => {
     const doc = createWorkspaceDocument();
     const store = createEditorStore(doc);
     connectStoreToDocument(store, doc);
@@ -654,16 +667,20 @@ describe("a molecule in 3D shown overlaid, undone away", () => {
     doc.edit("3D structure", (d) => addMolecule3d(d, { ...water, frames, at: { x: 0, y: 0 } }));
     const first = state().molecules3d[0].id;
     state().setOverlay3d(first, true);
+    state().setOverlayByShare3d(first, true);
     doc.undo();
     expect(state().overlay3d[first]).toBeUndefined();
+    expect(state().overlayByShare3d[first]).toBeUndefined();
     // redone: the same molecule, overlaid as it was
     doc.redo();
     expect(state().overlay3d[first]).toBe(true);
+    expect(state().overlayByShare3d[first]).toBe(true);
     // undone, and another made in its place, with its id: not overlaid
     doc.undo();
     doc.edit("3D structure", (d) => addMolecule3d(d, { ...water, frames, at: { x: 9, y: 0 } }));
     expect(state().molecules3d[0].id).toBe(first);
     expect(state().overlay3d[first]).toBeUndefined();
+    expect(state().overlayByShare3d[first]).toBeUndefined();
   });
 });
 

@@ -133,7 +133,7 @@ import { markKey, marksShown } from "./utils/markPlaces";
 import { useEasedStyle3D, useStyle3D, useStyleNames3D } from "./style3d";
 import { style3dOf } from "./style3dOf";
 import { LARGE_ATOMS } from "./utils/largeDrawing";
-import { bondsAt, chosenPath, frameOf, lookOf, notesOf, solidOf } from "./utils/molecule3d";
+import { bondsAt, byShareOffered, chosenPath, frameOf, lookOf, notesOf, solidOf } from "./utils/molecule3d";
 import { madeRoom } from "./utils/fitExtent";
 import { movingAtoms, movingFor } from "./utils/edit3d";
 import { abbreviationOf } from "../../../lib/chem/abbreviations";
@@ -1725,6 +1725,9 @@ function WorkspaceContent({
                 conformers: !!menuMolecule.conformerSet,
                 set: (on: boolean) => store.getState().setOverlay3d(menuMolecule.id, on),
               },
+              ...(byShareOffered(menuMolecule, !!store.getState().overlay3d[menuMolecule.id])
+                ? { overlayByShare: { on: !!store.getState().overlayByShare3d[menuMolecule.id], set: (on: boolean) => store.getState().setOverlayByShare3d(menuMolecule.id, on) } }
+                : {}),
             }
           : {}),
       }

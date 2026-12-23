@@ -406,10 +406,22 @@ describe("the menu of a molecule in 3D, and of a measurement on one", () => {
     expect(onMolecule({ molecule3d: molecule3d({ chosen: 3 }) }).listed).toEqual(["Reset orientation"]);
   });
 
+  it("Paleness by share under Show one conformer, ticked while it is so; not there where it is not offered", () => {
+    const overlay = { on: true, conformers: true, set: none };
+    const ticked = (on: boolean) => {
+      const m = onMolecule({ molecule3d: molecule3d({ overlay, overlayByShare: { on, set: none } }) });
+      expect(m.listed.slice(0, 2)).toEqual(["Show one conformer", "Paleness by share"]);
+      return /aria-label="Chosen"/.test(m.html);
+    };
+    expect([ticked(true), ticked(false)]).toEqual([true, false]);
+    expect(onMolecule({ molecule3d: molecule3d({ overlay }) }).listed).not.toContain("Paleness by share");
+  });
+
   it("holds every row it can have in its groups - shown, turned, made of, conformers, results, made from it - a line above each", () => {
     const m = onMolecule({
       molecule3d: molecule3d({
         overlay: { on: false, conformers: true, set: none },
+        overlayByShare: { on: true, set: none },
         framesConformers: { on: true, set: none },
         onTurnLikeDrawing: none,
         onRemake: none,
@@ -433,6 +445,7 @@ describe("the menu of a molecule in 3D, and of a measurement on one", () => {
       "Show atom numbers",
       "Numbers",
       "Show all conformers",
+      "Paleness by share",
       "Frames are conformers",
       "Reset orientation",
       "Turn like the drawing",

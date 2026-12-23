@@ -13,7 +13,7 @@ import { EditorProvider, storeOf, connectStoreToDocument } from "../store";
 import { addMolecule3d, createWorkspaceDocument } from "../document";
 import type { Molecule3D } from "../store/types";
 import { STYLE_3D } from "../../../../lib/chem/style3d";
-import { ALIKE } from "../utils/together3d";
+import { ALIKE, LARGEST_SHARE, strengthsOf } from "../utils/together3d";
 import Molecules3D from "./Molecules3D";
 
 vi.mock("../../../../lib/calc/workers", () => ({ readerClient: () => Promise.reject(new Error("no workers in tests")) }));
@@ -62,46 +62,51 @@ afterEach(async () => {
   vi.restoreAllMocks();
 });
 
+/** The page with this one molecule on it: its store, its id, frames going by, and how strong each frame's balls are drawn - none, nothing of theirs there. */
+async function page(molecule: Omit<Molecule3D, "id">) {
+  vi.stubGlobal("window", { addEventListener: () => undefined, removeEventListener: () => undefined, setTimeout, clearTimeout, devicePixelRatio: 1 });
+  vi.stubGlobal("requestAnimationFrame", () => 0);
+  vi.stubGlobal("cancelAnimationFrame", () => undefined);
+  const doc = createWorkspaceDocument();
+  const store = storeOf(doc);
+  connectStoreToDocument(store, doc);
+  doc.edit("add", (d) => addMolecule3d(d, molecule));
+  const id = store.getState().molecules3d[0].id;
+  const canvas = { style: {}, width: 800, height: 600, addEventListener: () => undefined, removeEventListener: () => undefined } as unknown as HTMLCanvasElement;
+  const root = createRoot(canvas);
+  await act(async () => {
+    await root.configure({ gl: nothingDrawn() as never, size: { width: 800, height: 600, top: 0, left: 0 }, frameloop: "never", orthographic: true });
+    root.render(
+      <EditorProvider tabId="t" document={doc}>
+        <Molecules3D style={STYLE_3D} />
+      </EditorProvider>,
+    );
+  });
+  mounted.push(() => act(async () => void root.unmount()));
+  const state = (_roots as unknown as Map<HTMLCanvasElement, { store: { getState(): RootState } }>).get(canvas)!.store.getState();
+  let clock = performance.now();
+  vi.spyOn(performance, "now").mockImplementation(() => clock);
+  const frames = async (n: number) => {
+    for (let k = 0; k < n; k++) {
+      clock += 1000 / 60;
+      await act(async () => state.advance(clock));
+    }
+  };
+  const strengths = () => {
+    let found: number[] = [];
+    state.scene.traverseVisible((o) => {
+      const m = o as THREE.InstancedMesh;
+      const at = m.isInstancedMesh && m.count && m.instanceColor ? m.geometry.getAttribute("paleStrength") : null;
+      if (at) found = Array.from({ length: m.count / 3 }, (_, j) => +(at.array[3 * j] as number).toFixed(3));
+    });
+    return found;
+  };
+  return { store, id, frames, strengths };
+}
+
 describe("a molecule's conformers together, on the page", () => {
   it("come as they are asked for, all but the one shown; stepping, the one it leaves and the one it goes to are both there until it stands in that; and go", async () => {
-    vi.stubGlobal("window", { addEventListener: () => undefined, removeEventListener: () => undefined, setTimeout, clearTimeout, devicePixelRatio: 1 });
-    vi.stubGlobal("requestAnimationFrame", () => 0);
-    vi.stubGlobal("cancelAnimationFrame", () => undefined);
-    const doc = createWorkspaceDocument();
-    const store = storeOf(doc);
-    connectStoreToDocument(store, doc);
-    doc.edit("add", (d) => addMolecule3d(d, water));
-    const id = store.getState().molecules3d[0].id;
-    const canvas = { style: {}, width: 800, height: 600, addEventListener: () => undefined, removeEventListener: () => undefined } as unknown as HTMLCanvasElement;
-    const root = createRoot(canvas);
-    await act(async () => {
-      await root.configure({ gl: nothingDrawn() as never, size: { width: 800, height: 600, top: 0, left: 0 }, frameloop: "never", orthographic: true });
-      root.render(
-        <EditorProvider tabId="t" document={doc}>
-          <Molecules3D style={STYLE_3D} />
-        </EditorProvider>,
-      );
-    });
-    mounted.push(() => act(async () => void root.unmount()));
-    const state = (_roots as unknown as Map<HTMLCanvasElement, { store: { getState(): RootState } }>).get(canvas)!.store.getState();
-    let clock = performance.now();
-    vi.spyOn(performance, "now").mockImplementation(() => clock);
-    const frames = async (n: number) => {
-      for (let k = 0; k < n; k++) {
-        clock += 1000 / 60;
-        await act(async () => state.advance(clock));
-      }
-    };
-    /** How strong each frame's balls are drawn: none, nothing of theirs there. */
-    const strengths = () => {
-      let found: number[] = [];
-      state.scene.traverseVisible((o) => {
-        const m = o as THREE.InstancedMesh;
-        const at = m.isInstancedMesh && m.count && m.instanceColor ? m.geometry.getAttribute("paleStrength") : null;
-        if (at) found = Array.from({ length: m.count / 3 }, (_, j) => +(at.array[3 * j] as number).toFixed(3));
-      });
-      return found;
-    };
+    const { store, id, frames, strengths } = await page(water);
     await frames(5);
     expect(strengths()).toEqual([]);
     await act(async () => store.getState().setOverlay3d(id, true));
@@ -115,5 +120,20 @@ describe("a molecule's conformers together, on the page", () => {
     await act(async () => store.getState().setOverlay3d(id, false));
     await frames(60);
     expect(strengths()).toEqual([]);
+  });
+
+  it("each as strong as the share its chip says, asked so of this molecule; as is usual again, asked no more", async () => {
+    const shares = [0.5, 0.25, 0.25];
+    const { store, id, frames, strengths } = await page({ ...water, conformerSet: true, shares });
+    await act(async () => store.getState().setOverlay3d(id, true));
+    await frames(40);
+    const usual = [0, ...Array.from(strengthsOf(3, shares)).slice(1)].map((v) => +v.toFixed(3));
+    expect(strengths()).toEqual(usual);
+    await act(async () => store.getState().setOverlayByShare3d(id, true));
+    await frames(40);
+    expect(strengths()).toEqual([0, LARGEST_SHARE / 2, LARGEST_SHARE / 2]);
+    await act(async () => store.getState().setOverlayByShare3d(id, false));
+    await frames(40);
+    expect(strengths()).toEqual(usual);
   });
 });

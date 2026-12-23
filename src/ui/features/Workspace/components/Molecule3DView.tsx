@@ -258,6 +258,8 @@ export type Molecule3DViewProps = {
   onMenu?: (e: MouseEvent) => void;
   /** Its other frames - conformers - drawn over the one it shows. */
   overlay?: boolean;
+  /** Those each as strong as its share, not as is usual (Overlay3D). */
+  overlayByShare?: boolean;
   /** Its stereocentres' and double bonds' labels shown, by atom and bond index (document `stereoShownOf`); none, none. */
   stereoShown: { atoms: readonly number[]; bonds: readonly number[] } | null;
   /**
@@ -2133,6 +2135,7 @@ function Molecule3DView(props: Molecule3DViewProps) {
             fb={fb}
             runs={runs}
             weights={shares}
+            byShare={!!props.overlayByShare}
             resting={resting}
             like={alike}
             order={OVER_PAGE}

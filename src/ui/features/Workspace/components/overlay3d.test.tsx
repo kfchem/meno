@@ -65,7 +65,7 @@ function ethanol(frames: number): Molecule3D {
   };
 }
 
-type Say = { on: boolean; m: Molecule3D; style?: Style3D; look?: "primary" | "secondary"; weights?: number[] };
+type Say = { on: boolean; m: Molecule3D; style?: Style3D; look?: "primary" | "secondary"; weights?: number[]; byShare?: boolean };
 async function overlay(first: Say) {
   const canvas = { style: {}, width: 800, height: 600, addEventListener: () => undefined, removeEventListener: () => undefined } as unknown as HTMLCanvasElement;
   const root = createRoot(canvas);
@@ -73,10 +73,10 @@ async function overlay(first: Say) {
   const bonds = new THREE.MeshStandardMaterial({ color: "#123456" });
   const own = { atoms, bonds, atomsTaught: occludedMaterial(atoms, "atoms"), bondsTaught: occludedMaterial(bonds, "bonds"), outlines: { atoms: outlineMaterial(), bonds: outlineMaterial(), bent: outlineMaterial(true) }, outlined: false, lined: null, segments: { balls: 32, sticks: 16 }, seenBy: 1 };
   const resting = { current: 0 as number | null };
-  const draw = ({ on, m, style = STYLE_3D, look = "primary", weights }: Say) => {
+  const draw = ({ on, m, style = STYLE_3D, look = "primary", weights, byShare = false }: Say) => {
     // (its atoms red, green, blue by turns)
     const colours = Float32Array.from({ length: 3 * m.atoms.length }, (_, i) => (i % 3 === Math.floor(i / 3) % 3 ? 1 : 0));
-    root.render(<Overlay3D on={on} solid={solidOf(m, style)} drawn={m} style={style} look={look} fb={null} runs={m.biopolymer ? chainRuns(m.biopolymer, m.atoms) : []} weights={weights} resting={resting} like={() => ({ ...own, colours })} order={100} />);
+    root.render(<Overlay3D on={on} solid={solidOf(m, style)} drawn={m} style={style} look={look} fb={null} runs={m.biopolymer ? chainRuns(m.biopolymer, m.atoms) : []} weights={weights} byShare={byShare} resting={resting} like={() => ({ ...own, colours })} order={100} />);
   };
   await act(async () => {
     await root.configure({ gl: nothingDrawn() as never, size: { width: 800, height: 600, top: 0, left: 0 }, frameloop: "never", orthographic: true });
@@ -171,6 +171,43 @@ describe("a molecule's other conformers drawn with it", () => {
     o.resting.current = 2;
     await o.frames(1);
     expect(o.balls(5).map((b) => b.strength)).toEqual([near(s[0]), near(s[3]), near(s[1]), 0]);
+  });
+
+  it("each as strong as its share, asked so: eased there from where it was and back, nothing laid out anew; one come since, by its share at once", async () => {
+    const laid = vi.spyOn(together, "laidFrame");
+    const weights = [0.5, 0.25, 0.15, 0.1];
+    const say = { m: ethanol(4), on: true, weights };
+    const o = await overlay(say);
+    await o.frames(30);
+    const usual = together.strengthsOf(4, weights);
+    const share = [0, 1, 2, 3].map((i) => (together.LARGEST_SHARE * weights[i]) / 0.5);
+    const now = () => o.balls(5).map((b) => b.strength);
+    expect(now()).toEqual([0, near(usual[1]), near(usual[2]), near(usual[3])]);
+    const times = laid.mock.calls.length;
+    await o.draw({ ...say, byShare: true });
+    // a step on its way: each between the two, none there yet
+    await o.frames(1);
+    for (const i of [1, 2, 3]) {
+      const [lo, hi] = [usual[i], share[i]].sort((a, b) => a - b);
+      expect(now()[i]).toBeGreaterThan(lo);
+      expect(now()[i]).toBeLessThan(hi);
+    }
+    await o.frames(30);
+    expect(now()).toEqual([0, near(share[1]), near(share[2]), near(share[3])]);
+    // (half as likely, half as strong)
+    expect(now()[1]).toBeCloseTo(together.LARGEST_SHARE / 2, 3);
+    expect(laid.mock.calls.length).toBe(times);
+    // the set grown by one, while they are so: it too by its share, as the rest now are
+    const more = [0.4, 0.2, 0.1, 0.1, 0.2];
+    await o.draw({ m: ethanol(5), on: true, weights: more, byShare: true });
+    await o.frames(40);
+    expect(now().slice().sort()).toEqual([0, ...more.slice(1).map((w) => near((together.LARGEST_SHARE * w) / 0.4))].sort());
+    await o.draw({ m: ethanol(5), on: true, weights: more, byShare: false });
+    await o.frames(1);
+    const back = Array.from(together.strengthsOf(5, more)).slice(1).map(near);
+    expect(now().slice(1).every((v) => !back.includes(v))).toBe(true);
+    await o.frames(40);
+    expect(now().slice(1).sort()).toEqual(back.sort());
   });
 
   it("in the molecule's look, going over to another as it does: its hydrogens hidden shrink away, its finish and colours the molecule's own", async () => {

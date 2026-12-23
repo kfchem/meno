@@ -12,7 +12,8 @@ import TogetherLayer, { TOGETHER_ORDER, type Alike } from "./togetherLayer";
  * A molecule's other frames - its other conformers - drawn with the one it
  * shows, in the molecule's own look and paler (./togetherLayer): the
  * likelier a conformer is (`weights`, by Boltzmann; all alike, without), the
- * nearer to full strength. They fade in and out. In the molecule's own
+ * nearer to full strength - or, `byShare`, each in proportion to its share.
+ * They fade in and out. In the molecule's own
  * frame, about its centre.
  *
  * Made only while they are shown, or fading out: off - as they nearly always
@@ -31,6 +32,7 @@ export default function Overlay3D({
   fb,
   runs,
   weights,
+  byShare,
   resting,
   like,
   order,
@@ -44,6 +46,8 @@ export default function Overlay3D({
   fb: FrameBonds | null;
   runs: readonly ChainRun[];
   weights?: readonly number[];
+  /** Whether each is drawn as strong as its share. */
+  byShare: boolean;
   /** The frame the molecule itself stands in now - null, on its way to another. */
   resting: RefObject<number | null>;
   /** The molecule's own finish, colours and lines as they are drawn now, and how much of it is seen (utils/stacks). */
@@ -54,7 +58,7 @@ export default function Overlay3D({
   const { gl, camera, scene, invalidate } = useThree();
   const holder = useRef<THREE.Group>(null!);
   const layer = useRef<TogetherLayer | null>(null);
-  useEffect(() => invalidate(), [on, solid, drawn, style, look, weights, invalidate]);
+  useEffect(() => invalidate(), [on, solid, drawn, style, look, weights, byShare, invalidate]);
   useEffect(
     () => () => {
       layer.current?.dispose();
@@ -75,7 +79,7 @@ export default function Overlay3D({
       l.ready = false;
       holder.current.add(l.group);
     }
-    const { moving, gone } = l.step({ on, drawn, solid, style, look, fb, runs, weights, resting: resting.current, like: now }, dt, now.seenBy);
+    const { moving, gone } = l.step({ on, drawn, solid, style, look, fb, runs, weights, byShare, resting: resting.current, like: now }, dt, now.seenBy);
     if (made) {
       const mine = l;
       const ready = () => {

@@ -5,7 +5,7 @@ import { bondRadiusOf, STYLE_3D, type Style3D } from "../../../../lib/chem/style
 import type { Molecule3D } from "../store/types";
 import { bentLinesOf, linesOf, solidOf, WORLD_PER_ANGSTROM } from "./molecule3d";
 import { domeGeometry } from "./paleMaterial";
-import { ALIKE, FAINTEST, frameKey, framesDrawn, framesMost, laidFrame, partsOf, roundnessOf, STRONGEST, strengthsOf, thinned, trianglesPerFrame, TRIANGLES_MOST, type Parts } from "./together3d";
+import { ALIKE, FAINTEST, frameKey, framesDrawn, framesMost, laidFrame, LARGEST_SHARE, partsOf, roundnessOf, STRONGEST, strengthsOf, thinned, trianglesPerFrame, TRIANGLES_MOST, type Parts } from "./together3d";
 
 /** Methanal and a methyl group's hydrogens left out: C=O with an O-H's hydrogen shown and a C-H's hidden where a look hides them. Two frames: the second's oxygen side turned a quarter about z. */
 const m: Molecule3D = {
@@ -48,6 +48,19 @@ describe("how strongly each conformer is drawn", () => {
   });
   it("all alike where nothing says which is likelier", () => {
     expect(Array.from(strengthsOf(3))).toEqual([ALIKE, ALIKE, ALIKE].map(Math.fround));
+    expect(Array.from(strengthsOf(3, undefined, true))).toEqual([ALIKE, ALIKE, ALIKE].map(Math.fround));
+  });
+  it("by its share: in proportion to it, half as likely half as strong - 50, 25 and 25%; 90, 9 and 1%", () => {
+    const of = (...shares: number[]) => Array.from(strengthsOf(shares.length, shares, true), (s) => s / LARGEST_SHARE);
+    const is = (got: number[], want: number[]) => got.forEach((v, i) => expect(v).toBeCloseTo(want[i], 6));
+    is(of(0.5, 0.25, 0.25), [1, 1 / 2, 1 / 2]);
+    is(of(0.9, 0.09, 0.01), [1, 1 / 10, 1 / 90]);
+    // (whatever they add up to, and in whatever order; no least strength: of no share, not there)
+    is(of(0.01, 0.02, 0), [1 / 2, 1, 0]);
+    is(of(0, 0), [0, 0]);
+    // the likeliest stronger than it is as is usual, and still clearly paler than the one shown
+    expect(LARGEST_SHARE).toBeGreaterThan(STRONGEST);
+    expect(LARGEST_SHARE).toBeLessThan(0.7);
   });
 });
 

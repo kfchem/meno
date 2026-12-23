@@ -1596,6 +1596,9 @@ export type EditorState = {
   /** Molecules in 3D shown with all their frames at once - their conformers overlaid - by id. */
   overlay3d: Record<number, true>;
   setOverlay3d: (id: number, on: boolean) => void;
+  /** Those whose other conformers, shown with the one they stand in, are each as strong as its share (utils/together3d) - by id; kept as `overlay3d` is, and on while they are not shown. */
+  overlayByShare3d: Record<number, true>;
+  setOverlayByShare3d: (id: number, on: boolean) => void;
   /**
    * Molecules in 3D with one of their calculation's lists open under them
    * (lib/calc/results), by id: the list, by its result's id; the row chosen

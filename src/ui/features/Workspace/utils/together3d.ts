@@ -17,6 +17,8 @@ import { stickBends } from "./stickBend";
 export const FAINTEST = 0.22;
 export const STRONGEST = 0.45;
 export const ALIKE = 0.36;
+/** How strongly the conformer of the largest share is drawn, not itself the one shown, where each is drawn in proportion to its share. */
+export const LARGEST_SHARE = 0.6;
 
 /**
  * How strongly each of `n` frames is drawn beside the one shown: by its
@@ -24,10 +26,19 @@ export const ALIKE = 0.36;
  * hundredth as likely, or less, faintest - by the logarithm between, so
  * that a tenth as likely is halfway; all alike where there are no shares.
  * Never as strong as the one shown, nor so faint that it is not seen.
+ *
+ * `byShare`, asked for: each in proportion to its share, the largest share
+ * of the set at `LARGEST_SHARE` - half that share, half as strong. With no
+ * least strength: a share too small to be seen is not seen.
  */
-export function strengthsOf(n: number, weights?: readonly number[]): Float32Array {
+export function strengthsOf(n: number, weights?: readonly number[], byShare = false): Float32Array {
   const out = new Float32Array(n).fill(ALIKE);
   if (!weights) return out;
+  if (byShare) {
+    const largest = greatest(weights);
+    for (let i = 0; i < n; i++) out[i] = largest > 0 ? (LARGEST_SHARE * Math.max(0, weights[i] ?? 0)) / largest : 0;
+    return out;
+  }
   const most = Math.max(greatest(weights), 1e-12);
   for (let i = 0; i < n; i++) {
     const w = Math.min(1, Math.max(0, 1 + Math.log10(Math.max((weights[i] ?? 0) / most, 1e-6)) / 2));

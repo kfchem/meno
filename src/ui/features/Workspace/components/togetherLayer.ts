@@ -50,6 +50,8 @@ export type Shown = {
   fb: FrameBonds | null;
   runs: readonly ChainRun[];
   weights?: readonly number[];
+  /** Whether each is as strong as its share (utils/together3d `strengthsOf`). */
+  byShare: boolean;
   /** The frame the molecule itself stands in - null, on its way from one to another. */
   resting: number | null;
   like: Alike;
@@ -156,8 +158,8 @@ class Kind {
   }
 }
 
-/** One frame drawn: which it is - told by where its atoms are (`key`; `id`, one of its own where two are alike) - how strongly now, and to what. */
-type Block = { id: string; key: string; frame: number; strength: number; to: number; drawn?: number; leaving?: true };
+/** One frame drawn: which it is - told by where its atoms are (`key`; `id`, one of its own where two are alike) - how strongly now, and how strongly it is to be: as is usual, and by its share. */
+type Block = { id: string; key: string; frame: number; strength: number; usual: number; share: number; drawn?: number; leaving?: true };
 
 /** Frames being laid out: those to be drawn, and what of them has been laid. */
 type Plan = Pick<Shown, "solid" | "drawn" | "style" | "look" | "fb" | "runs" | "weights"> & { parts: Parts; lineBond: number[]; blocks: Block[]; laid: Laid[]; next: number; first: boolean };
@@ -285,11 +287,12 @@ export default class TogetherLayer {
     let restrengthened = this.resting !== this.rested.key;
     this.resting = this.rested.key;
     for (const b of this.blocks) {
-      if (b.strength === b.to) continue;
-      const v = b.strength + (b.to - b.strength) * k;
-      b.strength = Math.abs(v - b.to) < 0.004 ? b.to : v;
+      const goal = o.byShare ? b.share : b.usual;
+      if (b.strength === goal) continue;
+      const v = b.strength + (goal - b.strength) * k;
+      b.strength = Math.abs(v - goal) < 0.004 ? goal : v;
       restrengthened = true;
-      if (b.strength !== b.to) moving = true;
+      if (b.strength !== goal) moving = true;
     }
     if (restrengthened || this.fresh) this.strengthen();
     if (this.repaint || !this.sameColours(o.like.colours)) this.recolour(o.like);
@@ -309,13 +312,14 @@ export default class TogetherLayer {
     const parts = partsOf(solid, drawn.bonds, lineBond, bentLinesOf(drawn, solid), look, this.sameAtoms(drawn) ? this.parts : null);
     this.ribbonTriangles = solid.ribbons[look] ? RESIDUE_TRIANGLES * o.runs.reduce((s, r) => s + r.residues.length, 0) : 0;
     const most = framesMost(parts, o.like.outlined, this.ribbonTriangles);
-    const strengths = strengthsOf(solid.frames.length, o.weights);
+    const usual = strengthsOf(solid.frames.length, o.weights);
+    const shares = strengthsOf(solid.frames.length, o.weights, true);
     const alike = new Map<string, number>();
     const blocks = framesDrawn(solid.frames.length, most, o.weights).map((frame): Block => {
       const key = frameKey(solid.frames[frame]);
       const nth = alike.get(key) ?? 0;
       alike.set(key, nth + 1);
-      return { frame, key, id: `${key}#${nth}`, strength: strengths[frame], to: strengths[frame] };
+      return { frame, key, id: `${key}#${nth}`, strength: (o.byShare ? shares : usual)[frame], usual: usual[frame], share: shares[frame] };
     });
     this.away = false;
     this.asked = this.plan = { solid, drawn, style: o.style, look, fb: o.fb, runs: o.runs, weights: o.weights, parts, lineBond, blocks, laid: [], next: 0, first: !this.blocks.length };

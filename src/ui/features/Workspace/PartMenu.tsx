@@ -158,6 +158,8 @@ export type MenuMolecule3D = {
   onWholeWithoutH?: () => void;
   /** Its frames all shown at once, or one: unset, where it has one only; `conformers`, whether they are a conformer set's. */
   overlay?: { on: boolean; conformers: boolean; set: (on: boolean) => void };
+  /** *Paleness by share*, while its conformers are shown together: ticked where each of the others is as strong as its share; unset, where they are not shown so or have no shares. */
+  overlayByShare?: { on: boolean; set: (on: boolean) => void };
   /** *Frames are conformers*, ticked where they are marked so: unset, where its frames are not each alike (utils/asConformers `conformersOffered`). */
   framesConformers?: { on: boolean; set: (on: boolean) => void };
   /** *Join as conformers*: the molecules selected with it, one compound, made one set; unset, where they are not (utils/asConformers `joinable`). */
@@ -909,6 +911,9 @@ export default function PartMenu({
                   run: () => molecule3d.overlay!.set(!molecule3d.overlay!.on),
                 },
               ]
+            : []),
+          ...(molecule3d.overlayByShare
+            ? [{ name: "Paleness by share", keys: "", run: () => molecule3d.overlayByShare!.set(!molecule3d.overlayByShare!.on), checked: molecule3d.overlayByShare.on }]
             : []),
           ...(molecule3d.framesConformers
             ? [{ name: "Frames are conformers", keys: "", run: () => molecule3d.framesConformers!.set(!molecule3d.framesConformers!.on), checked: molecule3d.framesConformers.on }]
