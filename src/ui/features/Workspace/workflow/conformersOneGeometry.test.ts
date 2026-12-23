@@ -156,6 +156,17 @@ describe("atoms held in a calculation, listed in any order, are the same atoms h
   });
 });
 
+it("three ligands on a metal, which stands on their other side in the second record: kept as they stand, and the step and Join say what they can", () => {
+  const complex = (up: number): Molecule => ({
+    atoms: ([["Fe", 0, 0, up], ["Br", 0, 2.3, 0], ["O", 1.6, -0.9, 0], ["O", -1.6, -0.9, 0], ["F", 2.3, -1.3, 1.2], ["F", -2.3, -1.3, 1.2]] as const).map(([el, x, y, z]) => ({ el, x, y, z })),
+    bonds: [[0, 1], [0, 2], [0, 3], [2, 4], [3, 5]].map(([a1, a2]) => ({ a1, a2, order: 1 })),
+  });
+  expect(asConformers(told(onPage([complex(0.6), listed(complex(-0.6), shuffled(6, 1))]))).said).toBe(
+    "1 compound \u00b7 2 \u00b7 atoms of 1 put in the first's order \u00b7 1 entry would lie nearer its compound's first with a metal's ligands the other way round: kept as it stands",
+  );
+  expect(joinedOf(onPage([complex(0.6), complex(-0.6)])).said).toBeNull();
+});
+
 describe("a ring whose double bonds stay where they are", () => {
   /** 1,2-Dichlorocyclooctatetraene, a tub: its chlorines across a double bond, 1.34 long, or (`across`) across a single one, 1.47. */
   const tub = (across: boolean): Molecule => {

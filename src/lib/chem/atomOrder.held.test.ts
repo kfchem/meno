@@ -86,6 +86,27 @@ describe("a pyramid of three", () => {
     expect(matched(pyramid(centre, 0.5), pyramid(centre, -0.5))).toBe("itself");
   });
 
+  it("round a metal keeps the hand it stands in, and says so where the other lies nearer", () => {
+    /** Two like ligands of two atoms and a bromine, a metal `up` above them, or below; the ligands' far atoms above. */
+    const complex = (up: number): Molecule => ({
+      atoms: ([["Fe", 0, 0, up], ["Br", 0, 2.3, 0], ["O", 1.6, -0.9, 0], ["O", -1.6, -0.9, 0], ["F", 2.3, -1.3, 1.2], ["F", -2.3, -1.3, 1.2]] as const).map(([el, x, y, z]) => ({ el, x, y, z })),
+      bonds: [[0, 1], [0, 2], [0, 3], [2, 4], [3, 5]].map(([a1, a2]) => ({ a1, a2, order: 1 })),
+    });
+    const like = orderedAs(complex(0.6));
+    for (let seed = 1; seed <= 6; seed++) {
+      const order = shuffled(6, seed);
+      const taken = (up: number) => {
+        const found = like(listed(complex(up), order));
+        return "why" in found ? found : { ...found, order: found.order.map((j) => order[j]) };
+      };
+      expect(taken(0.6)).toEqual({ order: own(6) });
+      // (the metal on the other side: each ligand the other, that the three are one way round)
+      expect(taken(-0.6)).toEqual({ order: [0, 1, 3, 2, 5, 4], kept: true });
+    }
+    // (listed as the first, it is left as it is)
+    expect(like(complex(-0.6))).toEqual({ order: own(6) });
+  });
+
   it("flattened to half the height a regular one has it still has a hand; all but flat it has none", () => {
     expect(matched(pyramid("P", 0.5), pyramid("P", -0.22))).toBe("refused");
     expect(matched(pyramid("P", 0.5), pyramid("P", -0.06))).toBe("itself");

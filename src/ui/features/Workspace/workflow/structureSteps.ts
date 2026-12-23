@@ -232,7 +232,8 @@ export const REBOND_IN_PLACE_MOST = 35;
 export const rebondInPlaceMost = (e: Pick<Entry, "structure">): number => (e.structure.atoms.some((a) => metal.has(a.el)) ? 0 : REBOND_IN_PLACE_MOST);
 
 /**
- * How long Re-bond waits on its keys before it is shown working: as long as a copy is made before "Copying…" is shown
+ * How long a step waits on what it asks before it runs - Re-bond on its keys,
+ * As conformers on which stereoisomer each entry is - before it is shown working: as long as a copy is made before "Copying…" is shown
  * (clipboardActions `COPYING_SHOWN_AFTER_MS`), Meno's wait before it says a short piece of work is under way - so that one
  * done sooner flashes nothing.
  */
