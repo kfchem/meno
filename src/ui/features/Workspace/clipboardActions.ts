@@ -8,7 +8,8 @@ import { isWorkspaceFile } from "./utils/workspace";
 import { styleOf } from "../../../lib/chem/style";
 import { labelPtOf } from "./restyle";
 import { reactionForSmiles } from "./chem/reactionFile";
-import { drawnSmiles } from "./chem/drawnSmiles";
+import { smilesToCopy } from "./chem/drawnSmiles";
+import { STEREO_NOT_WRITTEN } from "./workflow/structuresTable";
 import { structureOnClipboard } from "./chem/fromClipboard";
 import { openCentresAmong, smilesSaid, withoutStereoOpen, type SmilesDrawn, type StereoOpen } from "./chem/fromSmiles";
 import { leftOutSaid } from "./utils/readNotes";
@@ -253,7 +254,10 @@ export function useClipboardActions(
             return;
           }
           // (the text Meno writes of the drawing, the structures table's: chem/drawnSmiles)
-          await writeClipboard([{ flavor: "text", text: reaction ? reaction.smiles : drawnSmiles(p) }]);
+          const { smiles, left } = reaction ?? smilesToCopy(p);
+          await writeClipboard([{ flavor: "text", text: smiles }]);
+          // (stereo drawn that the SMILES does not write: copied without it, and said, about the atoms it is at)
+          if (left?.length) onError(`Copy as SMILES: ${STEREO_NOT_WRITTEN}.`, left);
         } catch (e) {
           onError(`Copy as SMILES failed: ${e instanceof Error ? e.message : String(e)}`);
         }

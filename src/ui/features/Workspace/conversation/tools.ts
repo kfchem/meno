@@ -41,10 +41,11 @@ import { readRef } from "../../../../lib/chem/reference";
 import { editorLayoutOptions, layoutAtomOf, layoutBonds } from "../layoutOptions";
 import { nameOf, setMembers } from "../workflow/entries";
 import { exitsOf, kindInfo } from "../workflow/kinds";
+import { STEREO_NOT_WRITTEN } from "../workflow/structuresTable";
 import { inputsFor, setName } from "../workflow/doers";
 import { stepBox } from "../utils/frameAlone";
 import { degrees, narrowEnd, undrawnHydrogens } from "../chem/drawing";
-import { drawnSmiles, drawnWritten } from "../chem/drawnSmiles";
+import { drawnWritten } from "../chem/drawnSmiles";
 import { cipAnswersOf, cipJobsOf, cipMarksFrom, cipSaid } from "../chem/cipMarks";
 import { labelTextOf } from "../utils/labelTyping";
 import { indexGoing, indexWhole, numbersRead } from "../utils/compoundIndex";
@@ -92,7 +93,10 @@ const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 export function listed(d: WorkspaceDocument, s: InScope): Listed[] {
   const out: Listed[] = [];
   const add = (kind: SeenKind, id: number, line: string) => out.push({ id: seenId(kind, id), kind, line });
-  for (const id of s.structure) add("structure", id, `a structure drawn: ${drawnSmiles(structureModel(d, s.structureAtoms.get(id)!)) || "no atoms"}`);
+  for (const id of s.structure) {
+    const { smiles, left } = drawnWritten(structureModel(d, s.structureAtoms.get(id)!));
+    add("structure", id, [`a structure drawn: ${smiles || "no atoms"}`, left ? STEREO_NOT_WRITTEN : ""].filter(Boolean).join(" · "));
+  }
   for (const id of s.molecule) {
     const m = d.molecules3d!.find((x) => x.id === id)!;
     const frames = framesIn(m);

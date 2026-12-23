@@ -8,7 +8,7 @@ import { documentOf, useEditor, useEditorStore } from "../store";
 import type { CompoundSource, Model, WorkflowSet } from "../store/types";
 import { drawingSvg } from "../fileActions";
 import { partOf } from "../chem/cleanUp";
-import { drawnSmiles } from "../chem/drawnSmiles";
+import { drawnWritten } from "../chem/drawnSmiles";
 import { readerOf } from "../components/pdfColumnReader";
 import { pagesSaid, regionOf, rowNumbers, rowPages, rowsCopied } from "../utils/compoundSet";
 import { fillOf, fillReading, useCompoundFills } from "../utils/compoundFills";
@@ -17,6 +17,7 @@ import { lensDpi, lensPictureOf } from "../utils/lensPicture";
 import { setName } from "./doers";
 import { drawingKey, setMembers } from "./entries";
 import { chooseRows } from "./setTable";
+import { STEREO_NOT_WRITTEN } from "./structuresTable";
 import { COMPOUND_ORDER, compoundOrder, orderPressed, type CompoundColumn, type CompoundOrder } from "./compoundOrder";
 import SortChevron from "./SortChevron";
 
@@ -30,7 +31,7 @@ const BEYOND = 4;
 const CAPTION_MOST = { width: 88, height: 40 };
 
 /** One row: a structure the set holds, its place there, its sources, what it is written as, and why it is to be checked, where it is. */
-type Row = { at: number; ids: number[]; part: Model; key: string; sources: CompoundSource[]; smiles: string; check: string | null };
+type Row = { at: number; ids: number[]; part: Model; key: string; sources: CompoundSource[]; smiles: string; left: boolean; check: string | null };
 
 /** The structures drawn as small pictures, by their drawing and look: drawn once, as each comes into view. */
 const drawn = new Map<string, string>();
@@ -90,7 +91,8 @@ function CaptionPicture({ source, onShow }: { source: CompoundSource; onShow: (p
  * number, or a page, pressed shows that place in the PDF, marked a moment.
  * Rows are chosen as in any of the column's tables, and *Copy* puts those
  * chosen - or all - on the clipboard as text, in the table's order: number,
- * SMILES and page.
+ * SMILES and page. Where a drawing states stereo that its SMILES does not
+ * write, the SMILES's tip and the text copied say so.
  */
 export default function CompoundSetTableBody({ set }: { set: WorkflowSet }) {
   const store = useEditorStore();
@@ -108,7 +110,8 @@ export default function CompoundSetTableBody({ set }: { set: WorkflowSet }) {
       const part = partOf(model, new Set(ids));
       const sources = held.records[at]?.sources ?? [];
       // (to check by the rule the set's To check exit goes by: the sign marks the rows it gives)
-      return { at, ids, part, key: drawingKey(model, ids), sources, smiles: drawnSmiles(part), check: rowCheck(model, ids, sources) };
+      const { smiles, left } = drawnWritten(part);
+      return { at, ids, part, key: drawingKey(model, ids), sources, smiles, left, check: rowCheck(model, ids, sources) };
     });
   }, [store, model, set]);
   // (in the order of a column, as its name was last pressed - by number as it opens)
@@ -157,7 +160,7 @@ export default function CompoundSetTableBody({ set }: { set: WorkflowSet }) {
 
   const copy = () => {
     const of = chosen.size ? sorted.filter((r) => chosen.has(r.at)) : sorted;
-    const text = rowsCopied(of.map((r) => ({ numbers: rowNumbers(r.sources), smiles: r.smiles, pages: rowPages(r.sources) })));
+    const text = rowsCopied(of.map((r) => ({ numbers: rowNumbers(r.sources), smiles: r.smiles, left: r.left, pages: rowPages(r.sources) })));
     void writeClipboard([{ flavor: "text", text }]).then(
       () => setCopied(`${of.length.toLocaleString("en-US")} copied`),
       (e: unknown) => setCopied(`Copy failed: ${e instanceof Error ? e.message : String(e)}`),
@@ -240,7 +243,7 @@ export default function CompoundSetTableBody({ set }: { set: WorkflowSet }) {
                 </div>
                 <div role="gridcell" className="min-w-0 p-1 flex items-center justify-center overflow-hidden" dangerouslySetInnerHTML={{ __html: structurePicture(`${row.key}|${JSON.stringify(docStyle)}|${aromaticEnabled}`, row.part, { aromaticEnabled, aromaticRings }, style) }} />
                 <div role="gridcell" className="min-w-0 px-2 flex items-center">
-                  <span className="break-all line-clamp-3 font-mono text-[11px] leading-[14px]" title={row.smiles}>
+                  <span className="break-all line-clamp-3 font-mono text-[11px] leading-[14px]" title={row.left ? `${row.smiles}\n${STEREO_NOT_WRITTEN}` : row.smiles}>
                     {row.smiles}
                   </span>
                 </div>

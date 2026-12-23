@@ -591,7 +591,7 @@ atom or a bond given where a thing is asked for is refused too: it is
 read with its structure.
 
 - **`list`** gives each thing in scope, as a line, up to 500 of them, saying how many more there are:
-  - *a structure drawn: CO*;
+  - *a structure drawn: CO* - followed by *· stereo drawn, not written here* where the drawing states stereo that its SMILES does not write: `read` names where;
   - *a molecule in 3D: H2O · B3LYP/def2-SVP · gas phase*;
   - *a step: Energy window · by meno · done*.
 - **`read`** gives one in full.

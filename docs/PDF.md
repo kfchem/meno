@@ -2734,7 +2734,8 @@ from its *To check*.
     drawn from the PDF, never a number Meno writes;
   - its drawing as it is on the page, which can be edited there;
   - its SMILES as Meno writes it from the drawing (*A structures set as a
-    table*, docs/WORKFLOWS.md);
+    table*, docs/WORKFLOWS.md); its tip says where the drawing states
+    stereo that the SMILES does not write;
   - the pages that draw it: "p. 3 · also p. 7".
 
   A number, or a page, pressed shows that place in the PDF in the column,
@@ -2758,7 +2759,9 @@ from its *To check*.
   tables, and *Copy* puts those chosen - *Copy all* where none is - on the
   clipboard as text, in the table's order, a line each under a line naming
   the columns: number, SMILES and page ("1, 1'", "CCO", "3, 7"), tabs
-  between.
+  between - and, where the drawing of any of them states stereo that its
+  SMILES does not write, a column that says which, *stereo in the drawing*,
+  as a structures set's table has it.
 - **Wiring it on.** The set gives from two ports on its right side: its
   own, half way down, gives the rows that need no check, and *To check*,
   a port's step below and named so, the rows with the warning sign - by

@@ -4,7 +4,7 @@ import { arrowEnds, betweenStructures, reactionMeant, reactionRoles } from "../.
 import type { Drawn } from "../store/types";
 import { mapMarks, mapStanding } from "./atomMap";
 import { forFlatReaders } from "./drawing";
-import { drawnSmiles } from "./drawnSmiles";
+import { smilesToCopy } from "./drawnSmiles";
 
 /** How near an arrow's tail or point a structure is drawn, at most, for the arrow to show its reaction: in bonds. */
 const NEAR_BONDS = 5;
@@ -103,13 +103,15 @@ function withMapMarks(drawn: Drawn, arrow: Pick<NonNullable<Drawn["arrows"]>[num
  * them (lib/chem/reactionScheme `reactionRoles`), each written as Meno writes
  * a structure drawn (chem/drawnSmiles `drawnWritten`), those of one role
  * after a dot, with the numbers of the arrow's atom map where it has one of
- * the drawing as drawn - or why it holds none to write: more than one arrow,
+ * the drawing as drawn - and, where the drawing states stereo that they do
+ * not write, the atoms it is at (`left`) - or why it holds none to write:
+ * more than one arrow,
  * an arrow that means no reaction, or nothing on one side of it. None where
  * the drawing shows no reaction, which is written as a SMILES of its
  * molecules. Never a mixture of a reaction's molecules, as if they were one
  * (2026-10-22).
  */
-export function reactionForSmiles(drawn: Drawn): { smiles: string } | { why: string } | null {
+export function reactionForSmiles(drawn: Drawn): { smiles: string; left?: number[] } | { why: string } | null {
   const arrows = reactionArrows(drawn);
   if (!arrows.length) return null;
   if (arrows.length > 1) return { why: `a reaction SMILES holds one reaction, and the selection has ${arrows.length} arrows: copy its steps one at a time` };
@@ -120,11 +122,12 @@ export function reactionForSmiles(drawn: Drawn): { smiles: string } | { why: str
     return { why: `the arrow has nothing ${roles.reactants.length ? "after it - no product" : "before it - no reactant"} to write as a reaction` };
   const marked = withMapMarks(drawn, arrows[0]);
   const written = (molecules: number[][]) =>
-    molecules
-      .map((ids) => {
-        const inside = new Set(ids);
-        return drawnSmiles({ atoms: marked.atoms.filter((a) => inside.has(a.id)), bonds: marked.bonds.filter((b) => inside.has(b.a) && inside.has(b.b)) });
-      })
-      .join(".");
-  return { smiles: `${written(roles.reactants)}>${written(roles.reagents)}>${written(roles.products)}` };
+    molecules.map((ids) => {
+      const inside = new Set(ids);
+      return smilesToCopy({ atoms: marked.atoms.filter((a) => inside.has(a.id)), bonds: marked.bonds.filter((b) => inside.has(b.a) && inside.has(b.b)) });
+    });
+  const sides = [written(roles.reactants), written(roles.reagents), written(roles.products)];
+  const smiles = sides.map((side) => side.map((m) => m.smiles).join(".")).join(">");
+  const left = sides.flat().flatMap((m) => m.left);
+  return { smiles, ...(left.length ? { left } : {}) };
 }

@@ -6,9 +6,12 @@ import { storeOf } from "./store";
 import { createWorkspaceDocument } from "./document";
 import { useClipboardActions } from "./clipboardActions";
 import { readClipboard, writeClipboard } from "../../../lib/clipboard";
+import { identityText, type IdentityInput } from "../../../lib/chem/identity";
+import { smilesInput } from "../../../lib/layout/smilesInput";
 
 // Copy as SMILES on a drawing with a metal whose ligands are not stated (docs/EDITOR-2D.md, *Ligands not stated*) says why and
-// writes nothing: the clipboard holds what it held. The hook mounted in a renderer that draws nothing, so that it runs as the page runs it.
+// writes nothing: the clipboard holds what it held. On one that states stereo a SMILES does not write, it copies the rest and says so.
+// The hook mounted in a renderer that draws nothing, so that it runs as the page runs it.
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 extend(THREE as never);
@@ -21,9 +24,13 @@ afterEach(async () => {
 async function mounted() {
   const store = storeOf(createWorkspaceDocument());
   const said: string[] = [];
+  const about: (readonly number[])[] = [];
   const out: { clip?: ReturnType<typeof useClipboardActions> } = {};
   function Probe() {
-    out.clip = useClipboardActions(store, (m) => said.push(m));
+    out.clip = useClipboardActions(store, (m, at) => {
+      said.push(m);
+      if (at) about.push(at);
+    });
     return null;
   }
   const canvas = { style: {}, width: 10, height: 10, addEventListener: () => undefined, removeEventListener: () => undefined } as unknown as HTMLCanvasElement;
@@ -37,7 +44,7 @@ async function mounted() {
     root.render(<Probe />);
   });
   unmounts.push(() => act(async () => void root.unmount()));
-  return { store, said, clip: out.clip! };
+  return { store, said, about, clip: out.clip! };
 }
 
 describe("Copy as SMILES on a metal whose ligands are not stated", () => {
@@ -71,6 +78,60 @@ describe("Copy as SMILES", () => {
     await act(async () => void (await clip.copySmiles()));
     expect(said).toEqual([]);
     expect((await readClipboard(["text"]))?.text).toBe("CC1=CC=CC=C1");
+  });
+
+  it("says that the drawing states stereo a SMILES does not write, at the atoms it is at - and copies the rest", async () => {
+    const { store, said, about, clip } = await mounted();
+    const c = (id: number, x: number, y: number) => ({ id, x, y, el: "C" });
+    const chosen = (model: { atoms: { id: number }[]; bonds: { id: number }[] }) => store.setState({ model, fullModel: model, sel: { atoms: new Set(model.atoms.map((a) => a.id)), bonds: new Set(model.bonds.map((b) => b.id)) } } as never);
+    // (4-methylhexa-2,3-diene drawn one hand, its axis said by a wedge at its end: Meno's SMILES does not write an axis's)
+    const allene = (stereo: object) => ({
+      atoms: [c(1, 0, 0), c(2, 1.3, 0.75), c(3, 2.6, 0.75), c(4, 3.9, 0.75), c(5, 5.2, 0), c(6, 5.2, 1.5), c(7, 6.5, 2.25)],
+      bonds: [{ id: 10, a: 1, b: 2, order: 1 }, { id: 11, a: 2, b: 3, order: 2 }, { id: 12, a: 3, b: 4, order: 2 }, { id: 13, a: 4, b: 5, order: 1, ...stereo }, { id: 14, a: 4, b: 6, order: 1 }, { id: 15, a: 6, b: 7, order: 1 }],
+    });
+    chosen(allene({ stereo: "up", narrow: 4 }));
+    await act(async () => void (await clip.copySmiles()));
+    expect(said).toEqual(["Copy as SMILES: stereo drawn, not written here."]);
+    expect(about).toEqual([[2, 3, 4]]);
+    expect((await readClipboard(["text"]))?.text).toBe("CC=C=C(C)CC");
+    // (drawn with no wedge, and with a wavy bond - its hand not known - it states none: nothing said)
+    for (const stereo of [{}, { stereo: "wavy" }]) {
+      chosen(allene(stereo));
+      await act(async () => void (await clip.copySmiles()));
+    }
+    expect(said).toHaveLength(1);
+  });
+
+  it("copies the N of 1-chloro-2-methylaziridine with its configuration, whichever atom was drawn first, and says nothing", async () => {
+    const { store, said, clip } = await mounted();
+    // (its ring in the page, the Cl and the methyl on wedges toward the reader: on one side)
+    const atoms = [
+      { id: 1, x: 0, y: 0, el: "N" },
+      { id: 2, x: 1.5, y: 0, el: "C" },
+      { id: 3, x: 0.75, y: 1.3, el: "C" },
+      { id: 4, x: -1.3, y: -0.75, el: "Cl" },
+      { id: 5, x: 2.8, y: -0.75, el: "C" },
+    ];
+    const bonds = [
+      { id: 10, a: 1, b: 2, order: 1 },
+      { id: 11, a: 2, b: 3, order: 1 },
+      { id: 12, a: 3, b: 1, order: 1 },
+      { id: 13, a: 1, b: 4, order: 1, stereo: "up", narrow: 1 },
+      { id: 14, a: 2, b: 5, order: 1, stereo: "up", narrow: 2 },
+    ];
+    const read = new Set<string>();
+    for (let k = 0; k < atoms.length; k++) {
+      const model = { atoms: [...atoms.slice(k), ...atoms.slice(0, k)], bonds: [...bonds.slice(k), ...bonds.slice(0, k)] };
+      store.setState({ model, fullModel: model, sel: { atoms: new Set(atoms.map((a) => a.id)), bonds: new Set(bonds.map((b) => b.id)) } } as never);
+      await act(async () => void (await clip.copySmiles()));
+      const text = (await readClipboard(["text"]))!.text!;
+      expect(text).toMatch(/\[N@@?\]/);
+      read.add(identityText(smilesInput(text) as IdentityInput));
+    }
+    expect(said).toEqual([]);
+    // (by hand, the H at C2 and the lone pair away from the reader. From the methyl: H, C3, N run anticlockwise, @; from C2: the lone
+    //  pair, Cl, C3 run clockwise, @@)
+    expect([...read]).toEqual([identityText(smilesInput("C[C@H]1[N@@](Cl)C1") as IdentityInput)]);
   });
 
   it("says that a bond to a whole ring has no SMILES, and leaves the clipboard as it was", async () => {

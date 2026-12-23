@@ -34,6 +34,7 @@ import { marksBetween, wordAt, type PageText } from "../../../../lib/pdf/text";
 import type { LabelPlace } from "./compoundIndex";
 import { mentionAt } from "./compoundMentions";
 import { familyOf, isVariableLabel } from "./pageStructures";
+import { STEREO_COLUMN, STEREO_NOT_WRITTEN } from "../workflow/structuresTable";
 
 /** A structure numbered in a PDF, as it was read: its drawing (its middle at naught), its box on the page, and its identity - none where that is not worked out in full. */
 export type StructureRead = { model: Model; box: Box; identity: string | null };
@@ -220,10 +221,14 @@ export function pagesSaid(pages: readonly number[]): string {
 // (why a row is to be checked: utils/rowCheck, the one rule the table and the set's To check exit go by)
 export { toCheck } from "./rowCheck";
 
-/** Rows copied as text (tab between columns, a line each): their numbers, their SMILES and their pages, under a line naming each. */
-export function rowsCopied(rows: readonly { numbers: readonly string[]; smiles: string; pages: readonly number[] }[]): string {
-  const lines = rows.map((r) => [r.numbers.join(", "), r.smiles, r.pages.join(", ")].join("\t"));
-  return ["Number\tSMILES\tPage", ...lines].join("\n");
+/**
+ * Rows copied as text (tab between columns, a line each): their numbers, their SMILES and their pages, under a line naming each - and,
+ * where the drawing of any states stereo that its SMILES does not write (`left`), a column that says which, as the structures table has it.
+ */
+export function rowsCopied(rows: readonly { numbers: readonly string[]; smiles: string; left?: boolean; pages: readonly number[] }[]): string {
+  const any = rows.some((r) => r.left);
+  const lines = rows.map((r) => [r.numbers.join(", "), r.smiles, ...(any ? [r.left ? STEREO_NOT_WRITTEN : ""] : []), r.pages.join(", ")].join("\t"));
+  return [["Number", "SMILES", ...(any ? [STEREO_COLUMN] : []), "Page"].join("\t"), ...lines].join("\n");
 }
 
 /** Two lists of sources alike: the same places, numbers and marks, in the same order. */
