@@ -16,7 +16,7 @@
 import { chainRuns, isWater } from "./biopolymer";
 import { chainsOnto, type AlignedChains, type ChainKind, type ChainStructure } from "./chainsOnto";
 import type { Differing } from "./pairedUnits";
-import { boundAlike, comesFirst, SHARED_MOST_ATOMS, type PairedStructure } from "./pairing";
+import { boundAlike, comesFirst, SHARED_MOST_ATOMS, type PairedBy, type PairedStructure } from "./pairing";
 import { fitted, fixesTurn, rmsdOver, type Point, type RigidMove } from "./rigidFit";
 import { fittedWithin } from "./stillPart";
 
@@ -67,13 +67,13 @@ export type Superposition = {
 };
 
 /**
- * Why there is no superposition. "no place": a coordinate of theirs is no number. "too few in common": fewer than three atoms, or none, of
- * one kind bonded alike in both, hydrogens aside. "too few chosen": fewer than three atoms were, or of chains whose residues differ, fewer
+ * Why there is no superposition. "no place": a coordinate of theirs is no number. "too few in common": fewer than three atoms bonded alike
+ * in both, hydrogens counted only where the two are one constitution. "too few chosen": fewer than three atoms were, or of chains whose residues differ, fewer
  * than three residues. "not in the other": of those chosen, the other has fewer than three. "ligand and residues": a ligand's atoms were
  * chosen with fewer than three residues of a chain, and the two go by different things. "in a line": three atoms or more, and all in a
  * line, so that no one turn is the best. "mirror images": two compounds that are, by a centre or an axis they hold the other way round.
- * "sequences unlike": no two of their chains go together, by their sequences, their folds or their numbers. "not all compared": no two of those that were aligned do, and there are more
- * chains than can all be (./chainsOnto).
+ * "sequences unlike": no two of their chains go together, by their sequences, their folds or their numbers. "not all compared": none was found, and not all there is could be looked through - more chains than can all be aligned (./chainsOnto), or a
+ * piece larger than a part in common is looked for in (./pairing).
  */
 export type NoSuperposition = { none: "no place" | "too few in common" | "too few chosen" | "not in the other" | "ligand and residues" | "in a line" | "mirror images" | "sequences unlike" | "not all compared" };
 
@@ -82,7 +82,7 @@ const hasChains = (s: Superposed) => residuesInChains(s).size > 0;
 
 const HYDROGENS: ReadonlySet<string> = new Set(["H", "D", "T"]);
 
-/** The atoms of water standing by itself: an entry's by its residues' names; a molecule's, each O without a charge that is bonded to one or two hydrogens and nothing else, or to nothing, and those hydrogens. */
+/** The atoms of water standing by itself: an entry's by its residues' names; a molecule's, each O without a charge that is bonded to two hydrogens and nothing else, or to nothing, and those hydrogens - with one it is a hydroxide, whose charge an XYZ file does not give. */
 function waterAtoms(s: Superposed): Set<number> {
   const bp = s.biopolymer;
   if (bp) return new Set(s.atoms.flatMap((_, i) => (isWater(bp.residues[bp.residueOf[i]]) ? [i] : [])));
@@ -93,7 +93,7 @@ function waterAtoms(s: Superposed): Set<number> {
   }
   const out = new Set<number>();
   s.atoms.forEach((a, i) => {
-    if (a.el !== "O" || a.charge || near[i].length > 2 || !near[i].every((h) => HYDROGENS.has(s.atoms[h].el) && near[h].length === 1)) return;
+    if (a.el !== "O" || a.charge || near[i].length % 2 || near[i].length > 2 || !near[i].every((h) => HYDROGENS.has(s.atoms[h].el) && near[h].length === 1)) return;
     for (const j of [i, ...near[i]]) out.add(j);
   });
   return out;
@@ -112,10 +112,10 @@ function boundAtoms(s: Superposed, water = false): number[] {
   return all.filter((i) => !wet.has(i) && !inChain.has(s.biopolymer?.residueOf[i] ?? -1));
 }
 
-/** An entry read as any other molecule is, by its bonds, its chains among them: each bonded piece of at most as many atoms as `other` has, or as a shared part is looked for among. */
-function byItsBonds(s: Superposed, other: Superposed): { s: Superposed; atoms: number[] } {
+/** An entry read as any other molecule is, by its bonds, its chains among them: each bonded piece of at most as many atoms as `other` has, or as a shared part is looked for among; and whether there are larger ones. */
+function byItsBonds(s: Superposed, other: Superposed): { s: Superposed; atoms: number[]; larger: boolean } {
   const bp = s.biopolymer;
-  if (!bp || !hasChains(s)) return { s, atoms: boundAtoms(s) };
+  if (!bp || !hasChains(s)) return { s, atoms: boundAtoms(s), larger: false };
   const most = Math.max(SHARED_MOST_ATOMS, heavy(other));
   const piece = s.atoms.map((_, i) => i);
   const root = (i: number): number => {
@@ -127,7 +127,7 @@ function byItsBonds(s: Superposed, other: Superposed): { s: Superposed; atoms: n
   s.atoms.forEach((a, i) => a.el !== "H" && size.set(root(i), (size.get(root(i)) ?? 0) + 1));
   const atoms = s.atoms.flatMap((_, i) => (isWater(bp.residues[bp.residueOf[i]]) || (size.get(root(i)) ?? 0) > most ? [] : [i]));
   // (the orders of a chain's bonds: an entry gives none)
-  return { s: s.chainOrders ? s : { ...s, bondOrders: "unknown" }, atoms };
+  return { s: s.chainOrders ? s : { ...s, bondOrders: "unknown" }, atoms, larger: [...size.values()].some((n) => n > most) };
 }
 
 const heavy = (s: Pick<Superposed, "atoms">) => s.atoms.filter((a) => a.el !== "H").length;
@@ -147,16 +147,22 @@ const placed = (atoms: readonly Point[]) => atoms.every((a) => Number.isFinite(a
 
 const moveOf = ({ q, from, to }: RigidMove): RigidMove => ({ q, from, to });
 
-/** One molecule laid on another by their bonds (./pairing), over `on` alone - atoms of the one that stays - where the chemist chose some; of entries, by their ligands, or by all that is bonded in them, their chains too (`chains`: and at least so many atoms in common). */
+/** One molecule laid on another by their bonds (./pairing) - by their hydrogens too, where the other atoms are too few to fix a turn, or in a line, and the two are one constitution -, over `on` alone - atoms of the one that stays - where the chemist chose some; of entries, by their ligands, or by all that is bonded in them, their chains too (`chains`: and at least so many atoms in common). */
 function superposedMolecules(moves: Superposed, stays: Superposed, on?: readonly number[], chains?: number): Superposition | NoSuperposition {
   if (on && on.length < 3) return { none: "too few chosen" };
   const water = !!on && waterAtoms(stays).has(on[0]);
-  const its = (s: Superposed) => ({ s, atoms: boundAtoms(s, water) });
+  const its = (s: Superposed) => ({ s, atoms: boundAtoms(s, water), larger: false });
   const [one, two] = chains !== undefined ? [byItsBonds(moves, stays), byItsBonds(stays, moves)] : [its(moves), its(stays)];
   [moves, stays] = [one.s, two.s];
-  const by = { first: one.atoms, second: two.atoms, on, least: chains };
-  const paired = boundAlike(moves, stays, by);
-  if (!paired || paired.pairs.length < 3) return { none: on ? "not in the other" : "too few in common" };
+  const work = { untried: one.larger || two.larger };
+  let by: PairedBy = { first: one.atoms, second: two.atoms, on, least: chains, work };
+  let paired = boundAlike(moves, stays, by);
+  const turns = (pairs: Superposition["pairs"]) => fixesTurn(pairs.map(([i]) => moves.atoms[i])) && fixesTurn(pairs.map(([, j]) => stays.atoms[j]));
+  if (!on && !(paired && turns(paired.pairs))) {
+    const all = boundAlike(moves, stays, { ...by, hydrogens: true });
+    if (all && turns(all.pairs)) [by, paired] = [{ ...by, hydrogens: true }, all];
+  }
+  if (!paired || paired.pairs.length < 3) return { none: work.untried ? "not all compared" : on ? "not in the other" : "too few in common" };
   const laid = superposedPairs(moves, stays, paired.pairs);
   if ("none" in laid) return laid;
   // (mirror images: asked of the whole of one constitution that a turn leaves apart, the reflected one's atoms paired anew. With a centre or an axis the other way round the two are enantiomers, and refused; without, they are laid as near as they go)
@@ -319,7 +325,8 @@ export function superposed(moves: Superposed, stays: Superposed, on?: readonly n
     if (!on && "pairs" in by && by.pairs.length === heavy(other)) return by;
     const whole = Math.min(heavy(other), heavy({ atoms: byItsBonds(entry, other).atoms.map((i) => entry.atoms[i]) }));
     const all = superposedMolecules(moves, stays, on, whole);
-    return "pairs" in all && all.pairs.length >= (on ? on.length : whole) && !("pairs" in by && by.pairs.length >= all.pairs.length) ? all : by;
+    if ("pairs" in all && all.pairs.length >= (on ? on.length : whole) && !("pairs" in by && by.pairs.length >= all.pairs.length)) return all;
+    return "none" in by && "none" in all && all.none === "not all compared" ? all : by;
   }
   const bound = on && new Set(boundAtoms(stays));
   if (on?.every((i) => bound!.has(i))) return superposedMolecules(moves, stays, on);

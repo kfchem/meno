@@ -900,8 +900,13 @@ function wayTaken(p: Graph, t: Graph, found: readonly Int32Array[], measured: re
   return { map, searched };
 }
 
-/** What of each molecule takes part - the atoms not a chain's or water's, in an entry - and the atoms of the second the fit is to be of, where the chemist chose some; and how many atoms a part in common must have to be looked for, where that is more than three. */
-export type PairedBy = { first?: readonly number[]; second?: readonly number[]; on?: readonly number[]; least?: number };
+/**
+ * What of each molecule takes part - the atoms not a chain's or water's, in an entry - and the atoms of the second the fit is to be of, where
+ * the chemist chose some; how many atoms a part in common must have to be looked for, where that is more than three; and whether the
+ * hydrogens are paired too, of one constitution. `work.untried` is told where null does not mean that there is nothing in common: a piece
+ * was too large to be looked through, or there were more steps to take than are.
+ */
+export type PairedBy = { first?: readonly number[]; second?: readonly number[]; on?: readonly number[]; least?: number; hydrogens?: true; work?: { untried: boolean } };
 
 /**
  * The atoms of two molecules paired by their bonds (the header says how), `on` those of the second the fit is of: every atom but the
@@ -912,7 +917,7 @@ export type PairedBy = { first?: readonly number[]; second?: readonly number[]; 
  */
 export function boundAlike(first: PairedStructure, second: PairedStructure, by: PairedBy = {}): Paired | null {
   if (by.on || !comesFirst(first, second)) return pairedBy(first, second, by);
-  const turned = pairedBy(second, first, { first: by.second, second: by.first, least: by.least }, 1);
+  const turned = pairedBy(second, first, { ...by, first: by.second, second: by.first }, 1);
   return turned && { ...turned, pairs: turned.pairs.map(([j, i]): [number, number] => [i, j]).sort((x, y) => x[1] - y[1]) };
 }
 
@@ -930,7 +935,7 @@ function pairedBy(first: PairedStructure, second: PairedStructure, by: PairedBy,
   const all = (s: PairedStructure) => s.atoms.map((_, i) => i);
   const [mine, theirs] = [by.first ?? all(first), by.second ?? all(second)];
   const chosen = by.on && new Set(by.on);
-  const withHydrogens = !!by.on?.some((i) => isHydrogen(second.atoms[i].el));
+  const withHydrogens = by.hydrogens || !!by.on?.some((i) => isHydrogen(second.atoms[i].el));
   const graphs = (h: boolean, whole: boolean, [one, two]: readonly [readonly number[], readonly number[]]) =>
     [graphOf(second, theirs, h, { orders, whole, mark: two }), graphOf(first, mine, h, { orders, whole, mark: one })] as const;
   const measuredOf = (g: Graph) => g.of.flatMap((i, k) => (!chosen || chosen.has(i) ? [k] : []));
@@ -947,6 +952,7 @@ function pairedBy(first: PairedStructure, second: PairedStructure, by: PairedBy,
     const same = p.of.length ? sameOnto(p, t, measured) : null;
     if (same) return said(p, t, same.map, measured, "same", same.searched);
   }
+  if (by.hydrogens) return null;
   if (hydrogensMoved(first, second, mine, theirs)) {
     const none = [first, second].map((s) => s.atoms.map(() => 0));
     const [p, t] = graphs(false, true, [none[0], none[1]]);
@@ -963,9 +969,11 @@ function pairedBy(first: PairedStructure, second: PairedStructure, by: PairedBy,
   };
   const [p, t] = graphs(false, false, [bonded(first), bonded(second)]);
   const tried = (whole: Graph): Paired | null => {
-    const pairs = partsOf(whole)
-      .filter((x) => x.length <= SHARED_MOST_ATOMS)
-      .flatMap((x) => partsOf(t).filter((y) => y.length <= SHARED_MOST_ATOMS).map((y) => ({ x, y, most: Math.min(x.length, y.length) })))
+    const [ours, others] = [partsOf(whole), partsOf(t)];
+    const some = [ours, others].map((parts) => parts.filter((x) => x.length <= SHARED_MOST_ATOMS));
+    let untried = some[0].length < ours.length || some[1].length < others.length;
+    const pairs = some[0]
+      .flatMap((x) => some[1].map((y) => ({ x, y, most: Math.min(x.length, y.length) })))
       .filter(({ x }) => !chosen || x.some((k) => chosen.has(whole.of[k])))
       .sort((u, v) => v.most - u.most);
     let left = MOST_STEPS;
@@ -985,7 +993,10 @@ function pairedBy(first: PairedStructure, second: PairedStructure, by: PairedBy,
       }
       const way = same ?? (part!.ways.length ? wayTaken(pp, tt, part!.ways, measured) : null);
       if (!way) {
-        if (left <= 0) break;
+        if (left <= 0) {
+          untried = true;
+          break;
+        }
         continue;
       }
       complete &&= way.searched;
@@ -998,7 +1009,10 @@ function pairedBy(first: PairedStructure, second: PairedStructure, by: PairedBy,
       size = Math.max(size, its);
       found.push({ p: pp, t: tt, map, measured, line, differ: difference(pp, tt, map), rmsd: apartBy(pp, tt, map, measured) });
     }
-    if (!found.length) return null;
+    if (!found.length) {
+      if (untried && by.work) by.work.untried = true;
+      return null;
+    }
     const best = found.reduce((u, v) => (v.differ < u.differ || (v.differ === u.differ && v.rmsd < u.rmsd - 1e-6) ? v : u));
     return said(best.p, best.t, best.map, best.measured, "shared", complete);
   };

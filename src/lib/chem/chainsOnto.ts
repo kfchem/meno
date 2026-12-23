@@ -49,6 +49,12 @@ const NUCLEOTIDES: Record<string, string> = {
 /** A residue as an alignment reads it: its letter, or where it has none, its name. */
 const letterOf = (kind: ChainKind, name: string): string => (kind === "protein" ? AMINO_ACIDS : NUCLEOTIDES)[name] ?? name;
 
+/** The names an entry gives a residue whose kind it does not know: two of these are not known to be the same. */
+const NOT_KNOWN: Record<ChainKind, ReadonlySet<string>> = { protein: new Set(["UNK"]), nucleic: new Set(["N", "DN"]) };
+const notKnown = (c: Chain) => c.letters.some((x) => NOT_KNOWN[c.kind].has(x));
+/** Two chains' letters, those of residues not known unlike each other. */
+const known = (p: Chain, q: Chain) => [p, q].map((c, side) => c.letters.map((x) => (NOT_KNOWN[c.kind].has(x) ? `${x} ${side}` : x)));
+
 /** A chain as an alignment reads it: its id, its kind, its residues by their place in the entry's list, each one's letter, and its backbone atom - an alpha carbon, a phosphorus - where the entry has it. */
 export type Chain = { id: string; kind: ChainKind; residues: number[]; letters: string[]; trace: (number | null)[] };
 
@@ -117,7 +123,7 @@ function pairedAs(p: Chain, q: Chain, pairs: readonly (readonly [number, number]
     atoms: both.map(([i, j]) => [p.trace[i]!, q.trace[j]!]),
     residues: both.map(([i, j]) => [p.residues[i], q.residues[j]]),
     aligned: pairs.length,
-    identical: pairs.filter(([i, j]) => p.letters[i] === q.letters[j]).length,
+    identical: pairs.filter(([i, j]) => p.letters[i] === q.letters[j] && !NOT_KNOWN[p.kind].has(p.letters[i])).length,
     ...how,
   };
 }
@@ -140,7 +146,7 @@ function worthPairing(a: ChainStructure, b: ChainStructure, mine: readonly Chain
       qs.map((q, j) => {
         const key = `${first[i]}|${second[j]}`;
         if (!looked.has(key)) {
-          const same = first[i] === second[j];
+          const same = first[i] === second[j] && !notKnown(p);
           if (!same) work.looked += p.letters.length * q.letters.length;
           looked.set(key, same ? Infinity : work.looked > MOST_LOOKED ? -Infinity : bestStretch(kind, p.letters, q.letters));
         }
@@ -148,7 +154,7 @@ function worthPairing(a: ChainStructure, b: ChainStructure, mine: readonly Chain
       }),
     );
     tries.sort((x, y) => (x.look === y.look ? 0 : y.look - x.look) || y.most - x.most || Number(y.p.id === y.q.id) - Number(x.p.id === x.q.id));
-    const known = new Map<string, { by: Alignment; akin: boolean }>();
+    const told = new Map<string, { by: Alignment; akin: boolean }>();
     const found: Found[] = [];
     let best = 0;
     let plain = false;
@@ -156,17 +162,20 @@ function worthPairing(a: ChainStructure, b: ChainStructure, mine: readonly Chain
     for (const { p, q, key, look, most: could } of tries) {
       // (one that cannot reach nearly the best; and, where two have a stretch in common that is no chance, one whose best is as good as chance gives among so many)
       if (could < AS_ALIKE * best || (plain && look < nothing && look > -Infinity)) continue;
-      if (!known.has(key)) {
+      if (!told.has(key)) {
         const places = look === Infinity ? 0 : p.letters.length * q.letters.length;
         if (look === -Infinity || work.places + places > MOST_PLACES || work.drawn > MOST_DRAWN) {
           searched = false;
           continue;
         }
         work.places += places;
-        const by = places ? aligned(kind, p.letters, q.letters) : itself(p);
-        known.set(key, { by, akin: !places || (by.score >= AS_ALIKE * best && akin(kind, p.letters, q.letters, by, among, looked.size, work)) });
+        const [mine, theirs] = known(p, q);
+        const by = places ? aligned(kind, mine, theirs) : itself(p);
+        const alike = !places || (by.score >= AS_ALIKE * best && akin(kind, mine, theirs, by, among, looked.size, work));
+        // (their sequences say nothing: residues not known are paired with such, for the folds to be compared)
+        told.set(key, { by: !alike && notKnown(p) && notKnown(q) ? aligned(kind, p.letters, q.letters) : by, akin: alike });
       }
-      const { by, akin: alike } = known.get(key)!;
+      const { by, akin: alike } = told.get(key)!;
       if (!alike) {
         unsure.push({ p, q, by });
         continue;

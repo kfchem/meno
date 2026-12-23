@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { aligned } from "./align";
 import { alignedChains, chainsOf, chainsOnto } from "./chainsOnto";
 import { superposed } from "./superpose";
-import { bundled, entry, numbers, onHelix, type V } from "./superpose.fixtures";
+import { bundled, entry, numbers, onHelix, walk, type V } from "./superpose.fixtures";
 
 const LETTERS = "ARNDCQEGHILKMFPSTWYV";
 const align = (a: string, b: string) => aligned("protein", [...a], [...b]);
@@ -132,6 +132,18 @@ describe("the chains of two entries", () => {
     expect(alignedChains(entry([["A", a, helix(89)]]), entry([["A", b, helix(89)]]))).toBeNull();
     const by = superposed(entry([["A", a, fold]]), entry([["A", b, fold]]));
     expect(by).toMatchObject({ basis: "sequence", chains: { aligned: found.aligned, identical: found.identical, fold: found.fold } });
+  });
+
+  it("does not take residues whose kind the entry does not know for the same: their folds are compared", () => {
+    const unknown = (n: number, at: V[]) => {
+      const s = entry([["A", "A".repeat(n), at]]);
+      s.biopolymer!.residues.forEach((r) => (r.name = "UNK"));
+      return s;
+    };
+    const fold = bundled(4, 20);
+    expect(alignedChains(unknown(89, fold), unknown(89, fold))).toMatchObject({ aligned: 89, identical: 0, fold: expect.closeTo(1, 6) });
+    expect(alignedChains(unknown(89, fold), unknown(89, walk(89, numbers(3))))).toBeNull();
+    expect(alignedChains(unknown(40, helix(40)), unknown(40, helix(40)))).toBeNull();
   });
 
   it("leaves out what the entry says is an expression tag's, unless it is what is chosen", () => {

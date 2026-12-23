@@ -64,11 +64,42 @@ describe("molecules laid on each other", () => {
   it("too few in common, too few chosen, chosen and not in the other: each refused for what it is", () => {
     const bent = (last: string) => molecule([["C", [0, 0, 0]], ["C", [1.5, 0, 0]], ["C", [2, 1.4, 0]], [last, [3.4, 1.5, 0.5]], ["F", [3.9, 2.7, 0.9]]], [[0, 1, 1], [1, 2, 1], [2, 3, 1], [3, 4, 1]]);
     const water = molecule([["O", [0, 0, 0]], ["H", [0.96, 0, 0]], ["H", [-0.24, 0.93, 0]]], [[0, 1, 1], [0, 2, 1]]);
-    expect(superposed(water, water)).toEqual({ none: "too few in common" });
     expect(superposed(water, bent("N"))).toEqual({ none: "too few in common" });
     expect(superposed(bent("N"), bent("N"), [0, 1])).toEqual({ none: "too few chosen" });
     expect(superposed(bent("N"), bent("O"), [2, 3, 4])).toEqual({ none: "not in the other" });
     expect(laid(bent("N"), bent("O"), [0, 1, 2]).pairs).toHaveLength(3);
+  });
+
+  it("goes by the hydrogens too where the other atoms are too few to fix a turn, or in a line, and the two are one constitution", () => {
+    // (a methyl at the origin, its three hydrogens about the x axis, what it carries along it)
+    const methyl = (rest: [string, V][], bonds: [number, number, number][], charge?: number): Superposed => {
+      const h = [0, 120, 240].map((t): [string, V] => ["H", [-0.36, 1.03 * Math.cos((t * Math.PI) / 180), 1.03 * Math.sin((t * Math.PI) / 180)]]);
+      const m = molecule([["C", [0, 0, 0]], ...h, ...rest], [[0, 1, 1], [0, 2, 1], [0, 3, 1], ...bonds]);
+      return charge ? { ...m, atoms: m.atoms.map((x) => (x.el === "O" ? { ...x, charge } : x)) } : m;
+    };
+    // (chloromethane and a hydroxide behind it, as an XYZ file has them, without charges, and with; acetonitrile; methanol)
+    const attacked = (far: number, charge?: number) => methyl([["Cl", [1.8, 0, 0]], ["O", [-far, 0, 0]], ["H", [-far - 0.4, 0.9, 0]]], [[0, 4, 1], [5, 6, 1]], charge);
+    for (const m of [attacked(2.6), attacked(2.6, -1), methyl([["C", [1.46, 0, 0]], ["N", [2.62, 0, 0]]], [[0, 4, 1], [4, 5, 3]]), methyl([["O", [1.42, 0, 0]], ["H", [1.74, 0.9, 0]]], [[0, 4, 1], [4, 5, 1]])]) {
+      const by = laid(moved(m), m);
+      expect(by).toMatchObject({ basis: "same", rmsd: expect.closeTo(0, 6) });
+      expect(by.pairs).toHaveLength(m.atoms.length);
+    }
+    expect(laid(moved(attacked(2.6)), attacked(3)).rmsd).toBeGreaterThan(0.05);
+    const water = molecule([["O", [0, 0, 0]], ["H", [0.96, 0, 0]], ["H", [-0.24, 0.93, 0]]], [[0, 1, 1], [0, 2, 1]]);
+    expect(laid(moved(water), water).pairs).toHaveLength(3);
+    // (where the others fix the turn, they alone)
+    expect(laid(moved(chiral(1)), chiral(1)).pairs.every(([i]) => chiral(1).atoms[i].el !== "H")).toBe(true);
+    // (hydrogen cyanide: in a line with its hydrogen; methanol on methanethiol: two compounds, and one atom in common)
+    const cyanide = molecule([["H", [-1.07, 0, 0]], ["C", [0, 0, 0]], ["N", [1.16, 0, 0]]], [[0, 1, 1], [1, 2, 3]]);
+    expect(superposed(cyanide, moved(cyanide))).toEqual({ none: "too few in common" });
+    expect(superposed(methyl([["O", [1.42, 0, 0]], ["H", [1.74, 0.9, 0]]], [[0, 4, 1], [4, 5, 1]]), methyl([["S", [1.82, 0, 0]], ["H", [2, 1.33, 0]]], [[0, 4, 1], [4, 5, 1]]))).toEqual({ none: "too few in common" });
+  });
+
+  it("a piece too large to be looked through: said, and not that there is too little in common", () => {
+    const zigzag = (n: number, last: string) => molecule(Array.from({ length: n }, (_, k): [string, V] => [k === n - 1 ? last : "C", [1.25 * k, k % 2 ? 0.8 : 0, 0]]), Array.from({ length: n - 1 }, (_, k): [number, number, number] => [k, k + 1, 1]));
+    expect(superposed(zigzag(5, "N"), zigzag(380, "O"))).toMatchObject({ basis: "shared" });
+    expect(superposed(zigzag(5, "N"), zigzag(420, "O"))).toEqual({ none: "not all compared" });
+    expect(superposed(zigzag(420, "N"), zigzag(5, "O"))).toEqual({ none: "not all compared" });
   });
 
   it("water about a molecule takes no part, but where it is all there is or all that is chosen", () => {
