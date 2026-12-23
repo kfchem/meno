@@ -1616,7 +1616,8 @@ on a page), and the **Newman projection** (`newman`).
   the two-carbon bridge of a tropane); at an atom of a double bond; or where a wedge at the atom states its configuration. The place meant is
   the one the drawing is read by, the nearest seen to the way the bond is led - beside a group already there, the two of them the way that fits
   both - and about half way between two (12 degrees either side) nothing is said. The solid is the core's own (`projection/cageFit`), the one
-  the layout's reader fits, kept so by a test. It is found in a worker (`projections/cageTip`, `cageTipWorker`), for the solid of a cage
+  the layout's reader fits, kept so by a test; each structure of a drawing has its own found from it alone, so that a cage reads the
+  same whatever is drawn beside it. It is found in a worker (`projections/cageTip`, `cageTipWorker`), for the solid of a cage
   of twenty atoms can take a fifth of a second: the tip is empty until then, once for each drawing. R and S are not said: they are shown
   when asked for.
 - **Fusing** (a ring bond of a chair that stands alone right-clicked; `projections/fuse`): three ways, never two - *Fuse a chair, trans*,

@@ -1181,6 +1181,21 @@ describe("the core's reader on its own: the cage's fit handed in, and the drawn 
     expect(core(deep.atoms, deep.bonds, fit).tetra.get(0)).toEqual(core(deep.atoms, deep.bonds).tetra.get(0));
   });
 
+  it("asks the solid of each structure of a drawing on its own, and reads each as it is read alone", () => {
+    const one = drawing(0.04);
+    const alone = core(one.atoms, one.bonds, fit).tetra.get(0)!;
+    // (the same centre twice, the second's atoms after the first's, and a flat structure between them)
+    const beside = {
+      atoms: [...one.atoms, { x: 20, y: 0, hs: 3 }, { x: 21, y: 0, hs: 3 }, ...one.atoms.map((p) => ({ ...p, x: p.x + 40 }))],
+      bonds: [...one.bonds, { a: 4, b: 5, order: 1 }, ...one.bonds.map((b) => ({ ...b, a: b.a + 6, b: b.b + 6 }))],
+    };
+    const asked: number[] = [];
+    const read = core(beside.atoms, beside.bonds, (atoms, bonds, held) => (asked.push(atoms.length), fit(atoms, bonds, held))).tetra;
+    expect(new Set(asked)).toEqual(new Set([4]));
+    expect(read.get(0)).toEqual(alone);
+    expect(read.get(6)).toEqual({ ...alone, neighbours: alone.neighbours.map((n) => (n < 0 ? n : n + 6)) });
+  });
+
   it("reads no centre drawn as a T - two plain bonds within IN_LINE of a line, the wedge between them - and reads one bent further", () => {
     const at = (deg: number): { atoms: DrawnAtom[]; bonds: DrawnBond[] } => ({
       atoms: [
