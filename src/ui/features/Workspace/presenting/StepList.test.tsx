@@ -4,6 +4,7 @@ import { renderToString } from "react-dom/server";
 import { createWorkspaceDocument } from "../document";
 import { EditorProvider, storeOf } from "../store";
 import type { EditorState, Slide, SlideStep } from "../store/types";
+import { START_SAID, startsOffered } from "./slideSteps";
 import StepList, { StepRow } from "./StepList";
 
 // Vitest runs in Node, with no page to mount on: the list as the server's renderer writes it - which reads a store as it began: here, as it stands.
@@ -27,11 +28,11 @@ function list(slides: Slide[], then: (st: EditorState) => void = () => {}): stri
   then(st());
   return shown(<StepList />);
 }
-/** The row of a step at a click, its choices open. */
-function opened(of: SlideStep, click: number): string {
+/** The row of a step at a click, its choices open; `first`, its slide's. */
+function opened(of: SlideStep, click: number, first = click === 1 && of.start === "click"): string {
   const { st, shown } = page([slide(1, { steps: [of] })]);
   const none = () => {};
-  return shown(<StepRow step={of} click={click} start={of.start} last lit={false} open dy={null} page={st()} does={{ open: none, show: none, press: none, dragged: () => false }} />);
+  return shown(<StepRow step={of} click={click} start={of.start} first={first} last lit={false} open dy={null} page={st()} does={{ open: none, show: none, press: none, dragged: () => false }} />);
 }
 const rows = (html: string) => [...html.matchAll(/role="listitem" aria-label="([^"]*)"/g)].map((m) => m[1]);
 const words = (html: string) => html.replace(/<!-- -->/g, "").replace(/<svg.*?<\/svg>/g, "").replace(/<[^>]*>/g, "|").replace(/\|+/g, "|").split("|").map((w) => w.trim()).filter(Boolean);
@@ -58,14 +59,27 @@ describe("the list of the slides' steps", () => {
     expect(words(html).filter((w) => /^\d+$/.test(w))).toEqual(["1", "1", "2"]);
   });
 
-  it("opens a step to its choices: when it starts, but for the first of its slide; its motion, but for one not offered; its length", () => {
+  it("opens a step to its choices: when it starts; its motion, but for one not offered; its length", () => {
     const choices = (html: string) => [...html.matchAll(/data-choice="([^"]*)"/g)].map((m) => m[1]);
-    expect(choices(opened(step(1), 1))).toEqual(["Motion"]);
+    expect(choices(opened(step(1), 1))).toEqual(["Starts", "Motion"]);
     expect(choices(opened(step(1), 2))).toEqual(["Starts", "Motion"]);
     expect(choices(opened(step(1, { start: "with" }), 1))).toEqual(["Starts", "Motion"]);
     expect(choices(opened(step(1, { motion: "morph", into: { thing: "picture", id: 2 } }), 2))).toEqual(["Starts"]);
     for (const click of [1, 2]) expect(opened(step(1), click)).toContain('aria-label="Length of the step in seconds"');
     expect(words(opened(step(1), 1))).toContain("Delete step");
+  });
+
+  it("a slide's first step starts on a click or as the slide comes; any other on a click, or with or after the one before", () => {
+    const starts = (first: boolean) => startsOffered(first).map((s) => START_SAID[s]);
+    expect(starts(true)).toEqual(["On click", "After the slide comes"]);
+    expect(starts(false)).toEqual(["On click", "With the one before", "After the one before"]);
+    // (what the row says it is now is one of them, whatever a file or a move left it)
+    const now = (steps: SlideStep[]) => rows(list([slide(1, { steps })], (st) => st.setSlideSeen(1)));
+    expect(now([step(1, { start: "with" }), step(2, { start: "come" })])).toEqual(["Fade in, on click", "Fade in, after the one before"]);
+    const html = list([slide(1, { steps: [step(1, { start: "come" }), step(2, { start: "with" }), step(3)] })], (st) => st.setSlideSeen(1));
+    expect(rows(html)).toEqual(["Fade in, after the slide comes", "Fade in, with the one before", "Fade in, on click"]);
+    // (no click of its own: the first number of a click is that of the third)
+    expect(words(html).filter((w) => /^\d+$/.test(w))).toEqual(["1", "1"]);
   });
 
   it("shows, and lights, the steps of what is selected on the page, whatever slide is in view", () => {

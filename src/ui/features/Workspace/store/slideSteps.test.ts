@@ -239,7 +239,7 @@ describe("the steps in a workspace's file", () => {
 
   it("each names its things by where the file has them, and they come back as they were", () => {
     const { state, put, named } = editor(kinds());
-    put(0, { things: [{ structure: 11 }] }, { motion: "out", things: NAMED.map((thing) => ({ thing, id: 2 })), start: "after", seconds: 1.5 }, { motion: "morph", things: [{ structure: 1 }], into: pic(1), start: "with" });
+    put(0, { things: [{ structure: 11 }], start: "come" }, { motion: "out", things: NAMED.map((thing) => ({ thing, id: 2 })), start: "after", seconds: 1.5 }, { motion: "morph", things: [{ structure: 1 }], into: pic(1), start: "with" });
     state().changeToSlide(2, { fade: 0.8, pairs: [{ from: { structure: 1 }, into: pic(2) }] });
     const text = workspaceText(state());
     const file = JSON.parse(text).slides as { steps?: { things: unknown[] }[] }[];
@@ -256,7 +256,7 @@ describe("the steps in a workspace's file", () => {
     const here = { state, put, named } as ReturnType<typeof editor>;
     expect(back.named().map((ts) => ts.map(what(back)))).toEqual(named().map((ts) => ts.map(what(here))));
     expect(back.steps().map(({ id, motion, start, seconds }) => [id, motion, start, seconds])).toEqual([
-      [1, "in", "click", 0.5],
+      [1, "in", "come", 0.5],
       [2, "out", "after", 1.5],
       [3, "morph", "with", 0.5],
     ]);

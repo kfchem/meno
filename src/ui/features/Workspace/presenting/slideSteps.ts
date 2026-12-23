@@ -26,10 +26,10 @@ export const MOTIONS_OFFERED: readonly StepMotion[] = ["in", "out"];
 
 /** What a step does, and when it starts, as they are said. */
 export const MOTION_SAID: Record<StepMotion, string> = { in: "Fade in", out: "Fade out", morph: "Morph" };
-export const START_SAID: Record<StepStart, string> = { click: "On click", with: "With the one before", after: "After the one before" };
+export const START_SAID: Record<StepStart, string> = { click: "On click", with: "With the one before", after: "After the one before", come: "After the slide comes" };
 
 const MOTIONS: readonly StepMotion[] = ["in", "out", "morph"];
-const STARTS: readonly StepStart[] = ["click", "with", "after"];
+const STARTS: readonly StepStart[] = ["click", "with", "after", "come"];
 
 /** Every kind a step can name besides a structure, and where the page keeps its things of that kind: of the texts, those whose sheet lies on it. */
 const THINGS_OF: Record<ThingKind, (page: StepPage) => readonly { id: number }[]> = {
@@ -58,10 +58,20 @@ export const secondsWithin = (s: number): number => Math.min(SECONDS_RANGE[1], M
 
 // --- clicks and lengths --------------------------------------------------------------
 
-/** What a slide's step waits for, as the talk takes it: the first, a click - there is no step before it - whatever it says. */
-export const startOf = (steps: readonly Pick<StepOf<unknown>, "start">[], i: number): StepStart => (i === 0 ? "click" : steps[i].start);
+/** The starts a step can be given, by whether it is its slide's first: the first has none before it, and only it follows the slide's own coming. */
+export const startsOffered = (first: boolean): readonly StepStart[] => (first ? ["click", "come"] : ["click", "with", "after"]);
 
-/** Which click of its slide brings each step, from 1. */
+/**
+ * What a slide's step waits for, as the talk takes it. The first, a click, or the slide's coming: there is no step before it,
+ * whatever it says. Any other that says the slide's coming - it was the first, and was moved - the step before it.
+ */
+export function startOf(steps: readonly Pick<StepOf<unknown>, "start">[], i: number): StepStart {
+  const said = steps[i].start;
+  if (i === 0) return said === "come" ? "come" : "click";
+  return said === "come" ? "after" : said;
+}
+
+/** Which click of its slide brings each step, from 1 - or 0, those that run by themselves once the slide has come: its first, if it does, and what goes with or after it. */
 export function clicksOf(steps: readonly Pick<StepOf<unknown>, "start">[]): number[] {
   let click = 0;
   return steps.map((_, i) => (startOf(steps, i) === "click" ? ++click : click));
@@ -79,27 +89,30 @@ export function timesOf(steps: readonly Pick<StepOf<unknown>, "start" | "seconds
   let from = 0;
   return steps.map((s, i) => {
     const start = startOf(steps, i);
-    if (start === "click") over = 0;
+    if (start === "click" || start === "come") over = 0;
     if (start !== "with") from = over;
     over = Math.max(over, from + s.seconds);
     return { from, to: from + s.seconds };
   });
 }
 
-/** How long each click of a slide lasts, in seconds, until all it brought is over: by click, from the first. */
+/** How long each click of a slide lasts, in seconds, until all it brought is over: by click, that of 0 what runs by itself as the slide comes. */
 export function lengthsOf(steps: readonly Pick<StepOf<unknown>, "start" | "seconds">[]): number[] {
   const clicks = clicksOf(steps);
-  const out: number[] = [];
-  timesOf(steps).forEach(({ to }, i) => (out[clicks[i] - 1] = Math.max(out[clicks[i] - 1] ?? 0, to)));
+  const out: number[] = Array.from({ length: clickCount(steps) + 1 }, () => 0);
+  timesOf(steps).forEach(({ to }, i) => (out[clicks[i]] = Math.max(out[clicks[i]], to)));
   return out;
 }
+
+/** What a slide's place in its steps is as the talk comes to it: before what runs by itself, where its first step does; else before its first click. */
+export const asItComes = (steps: readonly Pick<StepOf<unknown>, "start">[]): number => (steps.length && startOf(steps, 0) === "come" ? -1 : 0);
 
 /** Everything a step names: what it shows, takes away or turns, and what that turns into. */
 export const thingsNamed = <T>(s: Pick<StepOf<T>, "things" | "into">): T[] => (s.into === undefined ? [...s.things] : [...s.things, s.into]);
 
 /**
- * Whether each thing a slide's steps name is there once `click` clicks are done (0, as the slide comes), by its key (`keyOf`:
- * `thingKeys`). Before its first step, a thing that step brings - by a fade in, or as what another goes over into - is not there, and
+ * Whether each thing a slide's steps name is there once `click` clicks are done, by its key (`keyOf`: `thingKeys`): after 0, what
+ * runs by itself as the slide comes is done too; at -1, nothing is yet (`asItComes`). Before its first step, a thing that step brings - by a fade in, or as what another goes over into - is not there, and
  * one it takes away is. What no step names is not among them: it is there all along.
  */
 export function shownAt<T>(steps: readonly StepOf<T>[], click: number, keyOf: (t: T) => string): Map<string, boolean> {

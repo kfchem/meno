@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { createWorkspaceDocument, type WorkspaceDocument } from "../document";
 import type { SlideStep, StepStart, Thing } from "../store/types";
-import { addSlideStep, changeSlideStep, changeToSlide, clickCount, clicksOf, eachOnce, lengthsOf, nextStepId, orderSlideStep, removeSlideStep, secondsWithin, shownAt, startOf, thingKeys, timesOf } from "./slideSteps";
+import { addSlideStep, asItComes, changeSlideStep, changeToSlide, clickCount, clicksOf, eachOnce, lengthsOf, nextStepId, orderSlideStep, removeSlideStep, secondsWithin, shownAt, startOf, thingKeys, timesOf } from "./slideSteps";
 
 const A: Thing = { thing: "picture", id: 1 };
 const B: Thing = { thing: "picture", id: 2 };
@@ -34,7 +34,7 @@ describe("the clicks and lengths of a slide's steps", () => {
       { from: 0.5, to: 1 },
       { from: 1, to: 1.5 },
     ]);
-    expect(lengthsOf(after)).toEqual([1.5]);
+    expect(lengthsOf(after)).toEqual([0, 1.5]);
     // (a long one, a short one with it, and one after both: it waits for the long one)
     const both = [step("click", { seconds: 2 }), step("with", { seconds: 0.5 }), step("after", { seconds: 1 })];
     expect(timesOf(both).map((t) => t.from)).toEqual([0, 0, 2]);
@@ -42,7 +42,24 @@ describe("the clicks and lengths of a slide's steps", () => {
     expect(timesOf([step("click"), step("after"), step("with")]).map((t) => t.from)).toEqual([0, 0.5, 0.5]);
     // (each click counts its time from itself)
     expect(timesOf([step("click", { seconds: 2 }), step("click")])[1]).toEqual({ from: 0, to: 0.5 });
-    expect(lengthsOf([...both, step("click", { seconds: 0.3 })])).toEqual([3, 0.3]);
+    expect(lengthsOf([...both, step("click", { seconds: 0.3 })])).toEqual([0, 3, 0.3]);
+  });
+
+  it("the first may run by itself once the slide has come, and what goes with and after it runs along: no click of theirs", () => {
+    const steps = [step("come"), step("with"), step("after"), step("click"), step("after")];
+    expect(clicksOf(steps)).toEqual([0, 0, 0, 1, 1]);
+    expect(clickCount(steps)).toBe(1);
+    expect(timesOf(steps).map((t) => t.from)).toEqual([0, 0, 0.5, 0, 0.5]);
+    expect(lengthsOf(steps)).toEqual([1, 1]);
+    // (the talk comes to the slide with nothing of it done; to one whose first waits, or with none, there is nothing to run)
+    expect([steps, [step("click")], []].map(asItComes)).toEqual([-1, 0, 0]);
+  });
+
+  it("one that says the slide's coming, moved from the first place, goes after the one before it - and does again as it says, moved back", () => {
+    const steps = [step("click"), step("come"), step("click")];
+    expect(steps.map((_, i) => startOf(steps, i))).toEqual(["click", "after", "click"]);
+    expect(clicksOf(steps)).toEqual([1, 1, 2]);
+    expect(startOf([steps[1], steps[0]], 0)).toBe("come");
   });
 
   it("a length is kept to a tenth, within what a step can take", () => {
@@ -68,6 +85,15 @@ describe("what is there after each click", () => {
       { "picture 1": true, "picture 2": false, "picture 3": false },
       { "picture 1": false, "picture 2": true, "picture 3": false },
       { "picture 1": false, "picture 2": false, "picture 3": true },
+    ]);
+  });
+
+  it("what runs by itself as the slide comes is not done before it does, and is before any click", () => {
+    const steps = [step("come"), step("with", { motion: "out", things: [B] }), step("click", { things: [C] })];
+    expect([-1, 0, 1].map((k) => there(steps, k))).toEqual([
+      { "picture 1": false, "picture 2": true, "picture 3": false },
+      { "picture 1": true, "picture 2": false, "picture 3": false },
+      { "picture 1": true, "picture 2": false, "picture 3": true },
     ]);
   });
 

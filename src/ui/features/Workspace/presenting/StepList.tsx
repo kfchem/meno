@@ -27,11 +27,9 @@ import { around } from "../utils/guiding";
 import { talkOf } from "./printFrames";
 import { movesOn, placeAmong } from "./rowDrag";
 import { boxOf } from "./slides";
-import { clicksOf, MOTION_SAID, MOTIONS_OFFERED, SECONDS_RANGE, START_SAID, startOf, STEP_SECONDS, thingsNamed } from "./slideSteps";
+import { clicksOf, MOTION_SAID, MOTIONS_OFFERED, SECONDS_RANGE, START_SAID, startOf, startsOffered, STEP_SECONDS, thingsNamed } from "./slideSteps";
 import { smallPicture, thingName } from "./stepPicture";
 import { anyThingSelected, boxOfThing, stepsLit, stepTargets } from "./stepThings";
-
-const STARTS = Object.keys(START_SAID) as StepStart[];
 
 /** How far a press moves before it is a drag, in px. */
 const DRAG_PX = 4;
@@ -77,7 +75,7 @@ const Small = memo(function Small({ thing, page, wide }: { thing: Thing; page: E
 function StartMark({ start }: { start: StepStart }) {
   const said = START_SAID[start];
   if (start === "click") return <CursorArrowRaysIcon role="img" aria-label={said} title={said} className="h-3.5 w-3.5 text-gh-gray" />;
-  if (start === "after") return <ClockIcon role="img" aria-label={said} title={said} className="h-3.5 w-3.5 text-gh-gray" />;
+  if (start === "after" || start === "come") return <ClockIcon role="img" aria-label={said} title={said} className="h-3.5 w-3.5 text-gh-gray" />;
   return <span role="img" aria-label={said} title={said} className="block h-3.5 w-px bg-gh-line" />;
 }
 
@@ -124,7 +122,7 @@ type RowDoes = {
 type Carried = { kind: "step" | "slide"; id: number };
 
 /** A step in the list, and - `open` - its choices under it. */
-export const StepRow = memo(function StepRow({ step, click, start, last, lit, open, dy, page, does }: { step: SlideStep; click: number; start: StepStart; last: boolean; lit: boolean; open: boolean; dy: number | null; page: EditorState; does: RowDoes }) {
+export const StepRow = memo(function StepRow({ step, click, start, first, last, lit, open, dy, page, does }: { step: SlideStep; click: number; start: StepStart; first: boolean; last: boolean; lit: boolean; open: boolean; dy: number | null; page: EditorState; does: RowDoes }) {
   const store = useEditorStore();
   const st = store.getState();
   const said = `${MOTION_SAID[step.motion]}, ${START_SAID[start].toLowerCase()}`;
@@ -179,10 +177,7 @@ export const StepRow = memo(function StepRow({ step, click, start, last, lit, op
         <Chevron open={open} name="Step's choices" onPress={() => does.open(open ? null : `step-${step.id}`)} />
       </div>
       <Under open={open} name="Step">
-        {/* (the first waits for a click whatever is chosen: there is none before it) */}
-        {click > 1 || start !== "click" ? (
-          <MenuChoice set={{ name: "Starts", now: START_SAID[start], options: STARTS.map((k) => ({ name: START_SAID[k], on: start === k, pick: () => st.changeSlideStep(step.id, { start: k }) })) }} />
-        ) : null}
+        <MenuChoice set={{ name: "Starts", now: START_SAID[start], options: startsOffered(first).map((k) => ({ name: START_SAID[k], on: start === k, pick: () => st.changeSlideStep(step.id, { start: k }) })) }} />
         {offered && <MenuChoice set={{ name: "Motion", now: MOTION_SAID[step.motion], options: MOTIONS_OFFERED.map((k) => ({ name: MOTION_SAID[k], on: step.motion === k, pick: () => st.changeSlideStep(step.id, { motion: k }) })) }} />}
         <Length of="the step" value={step.seconds} onChange={(s) => st.changeSlideStep(step.id, { seconds: s })} />
         <button onClick={() => st.removeSlideStep(step.id)} className="w-full h-8 px-3 flex items-center text-left transition-colors duration-150 ease-meno hover:bg-gh-base">
@@ -448,6 +443,7 @@ export default function StepList() {
                           step={step}
                           click={clicks[k]}
                           start={startOf(steps, k)}
+                          first={k === 0}
                           last={k === steps.length - 1}
                           lit={lit.has(step.id)}
                           open={opened === `step-${step.id}`}

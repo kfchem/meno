@@ -496,8 +496,8 @@ export type Thing = { structure: number } | { thing: ThingKind; id: number };
 export type ThingAt = { structure: number } | { thing: ThingKind; at: number };
 /** What a step does: its things fade in, or out, or the one it names goes over into another. */
 export type StepMotion = "in" | "out" | "morph";
-/** What a step waits for: a click, or the step before it - beside it, or after it. */
-export type StepStart = "click" | "with" | "after";
+/** What a step waits for: a click, or the step before it - beside it, or after it; or, of a slide's first, nothing but the slide coming into view. */
+export type StepStart = "click" | "with" | "after" | "come";
 /**
  * One thing that happens on a slide while it is shown (docs/PRESENTING.md, *Steps*): what fades in or out together, or - a morph,
  * of one thing alone - goes over into another (`into`); what it waits for; and how long it takes, in seconds.
