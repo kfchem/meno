@@ -3338,7 +3338,10 @@ Known answers (`foldToward.test.ts`): oleic acid asked square is one U, its
 carboxyl above its tail, its double bond cis; cholesterol asked tall and
 naphthalene asked tall are turned; cholesterol asked square has its side
 chain run up from its rings, C20's marks exchanged; benzene asked wide
-is refused; angiotensin (1-12) runs to the right, down and back; and
+is refused; angiotensin (1-12) runs to the right, down and back; an ester's
+and an amide's own bond are trans in every fold; cocaine and two adamantanes
+on one chain, in perspective, are neither turned nor turned over; a
+square-planar platinum keeps its four neighbours where they stood; and
 made-up chains and rings, sixty of them at each run and a thousand under
 `MENO_FOLDS=1000`, have nothing worse than they came with.
 
