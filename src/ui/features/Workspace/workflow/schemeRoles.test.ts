@@ -95,6 +95,24 @@ describe("a set around a drawn reaction: each structure's role and reaction", ()
     expect(said({ heads: 2 })).toEqual([none, ["1 two-headed arrow: resonance forms, no reaction"]]);
   });
 
+  it("passes over a dipole arrow by a molecule: the reaction's roles as without it, and a set with one alone as with no arrow", () => {
+    const dipole = arrow(2, -4.5, 1.5, { kind: "dipole", length: L });
+    const doc = page([A1, C], [arrow(1, 0, 0), dipole]);
+    expect(rolesOf(doc)).toEqual({ 1: "reactant/1", 7: "product/1" });
+    expect(saidOf(doc)).toEqual(["1 reaction: 1 reactant, 1 product"]);
+    const alone = page([A1, C], [dipole]);
+    expect(schemeRoles(alone, FRAME, lyingIn(alone, FRAME).structures)).toEqual(schemeRoles(page([A1, C], []), FRAME, lyingIn(alone, FRAME).structures));
+  });
+
+  it("reads an equilibrium the same whichever of its lines is the longer", () => {
+    const read = (extra: Partial<Arrow>) => {
+      const doc = page([A1, C], [arrow(1, 0, 0, { kind: "equilibrium", ...extra })]);
+      return [rolesOf(doc), saidOf(doc)];
+    };
+    expect(read({ longer: "backward" })).toEqual(read({}));
+    expect(read({ longer: "forward" })).toEqual(read({}));
+  });
+
   it("reads an equilibrium as drawn - the tail side the reactants - and says so", () => {
     const doc = page([A1, C], [arrow(1, 0, 0, { kind: "equilibrium", heads: 2 })]);
     expect(rolesOf(doc)).toEqual({ 1: "reactant/1", 7: "product/1" });

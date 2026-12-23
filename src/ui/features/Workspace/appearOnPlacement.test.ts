@@ -1,13 +1,13 @@
 // Every way of putting a structure on the page marks the atoms it brought as coming into view (utils/appear), so that the drawing grows them
 // from their middle as a molecule in 3D is: a SMILES or a name from Quick Add, a file dropped or opened, several files, a record, a paste,
 // a structure read from a figure. What a copy in hand is, a copy dragged, is not.
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { connectStoreToDocument, createEditorStore } from "./store";
 import { createWorkspaceDocument } from "./document";
 import { putDownFound, putDownSmiles } from "./utils/quickAddSmiles";
 import { putSeveral, putStructure, readOne } from "./utils/readEach";
 import { processFileContent } from "./utils/io";
-import { stillAppearing } from "./utils/appear";
+import { APPEAR_MS, stillAppearing } from "./utils/appear";
 import type { Drawn, EditorState, Model } from "./store/types";
 
 /** Three atoms in a row, made up. */
@@ -24,6 +24,17 @@ const drawn = (): Model => ({
 });
 /** An invented 2D molfile: ethanol's heavy atoms, flat. */
 const flat = `ethanol, made up\n  Invented01012612002D\n\n  3  2  0  0  0  0  0  0  0  0999 V2000\n    0.0000    0.0000    0.0000 C   0  0  0  0  0  0  0  0  0  0  0  0\n    0.8660    0.5000    0.0000 C   0  0  0  0  0  0  0  0  0  0  0  0\n    1.7320    0.0000    0.0000 O   0  0  0  0  0  0  0  0  0  0  0  0\n  1  2  1  0  0  0  0\n  2  3  1  0  0  0  0\nM  END\n`;
+
+/**
+ * The time these tests run at: it stands still but where a test moves it, so that a runner that stalls between two lines - for longer than
+ * a structure takes to come into view - finds the same as one that does not.
+ */
+let now = 0;
+beforeEach(() => {
+  now = 1000;
+  vi.spyOn(performance, "now").mockImplementation(() => now);
+});
+afterEach(() => vi.restoreAllMocks());
 
 function editor() {
   const doc = createWorkspaceDocument();
@@ -45,7 +56,7 @@ describe("every path that puts a structure on the page marks it as coming into v
     expect(putDownSmiles(store, open(), drawn())).toBe(true);
     expect(st().model.atoms).toHaveLength(3);
     expect(allMarked()).toBe(true);
-    expect(stillAppearing(st().appeared, performance.now())).toBe(true);
+    expect(stillAppearing(st().appeared, now + APPEAR_MS - 1)).toBe(true);
   });
 
   it("a name looked up, with Quick Add still open and with it gone", () => {
@@ -150,7 +161,7 @@ describe("what is not a put-down is not marked", () => {
     doc.undo();
     expect(st().model.atoms).toHaveLength(3);
     expect(allMarked()).toBe(true);
-    expect(stillAppearing(st().appeared, performance.now())).toBe(true);
+    expect(stillAppearing(st().appeared, now + APPEAR_MS - 1)).toBe(true);
   });
 
   it("an undo of a bond or an atom, which brings back part of a structure, and a file opened, mark nothing", () => {

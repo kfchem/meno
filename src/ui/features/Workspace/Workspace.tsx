@@ -6,7 +6,7 @@ import { noPluginSaid, useRoleOffer } from "../../../lib/roles/worker";
 import { canvasAlerts } from "./utils/alerts";
 import { bondKindMenu } from "./utils/bondKinds";
 import { crossingMenu } from "./chem/crossings";
-import type { ArrowKind, ArrowWeight } from "../../../lib/chem/reactionArrow";
+import type { ArrowKind, ArrowLonger, ArrowWeight } from "../../../lib/chem/reactionArrow";
 import { canTakeBond, valenceOrder } from "../../../lib/chem/molecule";
 import { usePresentingWindow } from "../../presenting";
 import { typefaceRead } from "../../fonts/typefaces";
@@ -65,6 +65,8 @@ import { pageEvents } from "./utils/pageEvents";
 import DocumentStylePanel from "./DocumentStylePanel";
 import ArrowStylePanel from "./ArrowStylePanel";
 import SaveAbbreviationPanel from "./SaveAbbreviationPanel";
+import SaveTemplatePanel from "./SaveTemplatePanel";
+import { templateSelected, type TemplateOf } from "./utils/templates";
 import { abbreviationFromSelection } from "./chem/abbreviationFromSelection";
 import { chainFrom } from "./components/chainFrom";
 import { openCentresAmong, smilesSaid, structureFromMolblock, structureFromSmiles, withoutStereoOpen, type SmilesDrawn, type StereoOpen } from "./chem/fromSmiles";
@@ -192,6 +194,7 @@ import { EYE_HEIGHT, eyeOf } from "./utils/page";
 import Molecules3D from "./components/Molecules3D";
 import { NOMINAL_BOND_LENGTH } from "../../../lib/chem/acs";
 import QuickAdd from "./QuickAdd";
+import { openingOf } from "./quickAddLeave";
 import { useSpaceTwice } from "./hooks/useSpaceTwice";
 import { rewriteSelectedWords, rewritesWords } from "./utils/wordsPress";
 import Captions2D from "./components/Captions2D";
@@ -262,7 +265,7 @@ import { outputKindIn } from "../../../lib/calc/probe";
 import { NotRead } from "../../../lib/calc/read";
 import { Elapsed } from "../../controls/Elapsed";
 import { goesOnSaid } from "./lookUpUnderWay";
-import { groupTyped, namedDrawn, putDownFound, putDownSmiles } from "./utils/quickAddSmiles";
+import { groupTyped, namedDrawn, putDownFound, putDownSmiles, templateTyped } from "./utils/quickAddSmiles";
 import { newmanDrawing } from "./projections/newman";
 import { isProjection, onlyStandardSugarChairs } from "./projections/projection";
 import { FUSE_WAYS, fusedOn } from "./projections/fuse";
@@ -274,7 +277,8 @@ import { addedName, notDrawnWhy } from "./chem/nameLookup";
 import { addedBox } from "./store/slices/modelSlice";
 import type { SelectableKind } from "./store/slices/selectionSlice";
 import { isScopedKind, menuScope, pageScope, partsScope, reachedOf, structuresSelected, unselectedScope } from "./utils/menuScope";
-import { completedFrom, menuOn3d, wholeOn3d } from "./utils/menuOn3d";
+import { chainRows } from "./utils/chainRows";
+import { atomsSelected, completedFrom, menuOn3d, wholeOn3d } from "./utils/menuOn3d";
 import { viewPanning } from "./components/viewGoal";
 import { gestureUnderWay, letLostGesturesGo, wordsUnderWay } from "./store/gesture";
 import { sendEscape, shutColumnOnceHeard } from "./columnEscape";
@@ -348,6 +352,7 @@ function WorkspaceContent({
   toggleStyle,
   openArrowStyle,
   openSaveAbbreviation,
+  openSaveTemplate,
   fadeIn,
 }: {
   active: boolean;
@@ -371,6 +376,8 @@ function WorkspaceContent({
   openArrowStyle: (id: number) => void;
   /** The selected group saved as an abbreviation, in the panel beside the canvas. */
   openSaveAbbreviation: (ids: number[], smiles: string, notKept?: string) => void;
+  /** The drawing selected kept as a template, in the panel beside the canvas. */
+  openSaveTemplate: (of: TemplateOf, more: boolean) => void;
   /** Whether it fades into view: made again after it failed (CanvasBoundary). */
   fadeIn?: boolean;
 }) {
@@ -427,7 +434,7 @@ function WorkspaceContent({
   };
   useOfficeLink(officeId);
 
-  const onCreated = useCanvasSetup(camRef, domRef);
+  const { gl, onCreated } = useCanvasSetup(active, camRef, domRef);
 
   // the plugins that fill the chemistry roles: their marks on the structure
   // and R/S on request; and clean-up, by Meno's own layout engine (chem/cleanUp)
@@ -1660,6 +1667,18 @@ function WorkspaceContent({
             run: () => (ids && ids.length > 1 ? store.getState().setLook3d(ids, other) : store.getState().switchLook3d(menuMolecule.id)),
           };
         })(),
+        // (what is seen of a PDB entry's chains: of all of it, and those selected with it - or of the residues and chains of the atoms selected)
+        ...(() => {
+          const { sel3d } = store.getState();
+          const ids = !menu?.parts3d && menu?.selection === "here" && sel3d.has(menuMolecule.id) ? [...sel3d] : [menuMolecule.id];
+          const chains = chainRows(
+            menuMolecule,
+            (look) => style3d[look].biopolymers === "ribbons",
+            (change) => store.getState().setChainsDrawn(ids, change),
+            menu?.parts3d ? atomsSelected(menuMolecule, chosen3d) : undefined,
+          );
+          return chains.length ? { chains } : {};
+        })(),
         chosen: chosen3d?.id === menuMolecule.id ? (chosenPath(menuMolecule, chosen3d)?.length ?? 0) : 0,
         onMeasure: () => store.getState().measureChosen3d(),
         ...(chosenSettable ? { onSetChosen: () => store.getState().setChosen3d() } : {}),
@@ -2465,7 +2484,7 @@ function WorkspaceContent({
       <AnimatePresence>
         {quickAdd && (
           <QuickAdd
-            key={`${quickAdd.x},${quickAdd.y}`}
+            key={openingOf(quickAdd)}
             x={quickAdd.x}
             y={quickAdd.y}
             within={quickAdd.within}
@@ -2475,6 +2494,8 @@ function WorkspaceContent({
             // (a group typed in its field - a ring's size, a group the dictionary has, a SMILES with its "*" - however Quick Add opened:
             //  named as it goes where the field is aimed, and drawn there on Enter, one step - utils/quickAddSmiles `groupTyped`)
             onGroup={groupTyped(store, quickAdd)}
+            // (a template of the chemist's own by its name: put down as it was laid - utils/quickAddSmiles `templateTyped`)
+            onTemplate={templateTyped(store, quickAdd)}
             onStep={(kind, by) => {
               const st = store.getState();
               const { at, wire } = quickAdd;
@@ -2743,6 +2764,10 @@ function WorkspaceContent({
             const made = abbreviationFromSelection(m, atoms);
             if ("problem" in made) sayAbout(`This selection cannot be saved as an abbreviation. ${made.problem}`, atoms);
             else openSaveAbbreviation([...atoms], made.smiles, made.notKept);
+          }}
+          onSaveTemplate={() => {
+            const { of, more } = templateSelected(store.getState());
+            openSaveTemplate(of, more);
           }}
           onRunStep={() => {
             if (menu.kind !== "step" || menu.id == null) return;
@@ -3441,6 +3466,8 @@ function WorkspaceContent({
               setHeads: (heads: 1 | 2) => set({ heads }),
               full: !!a.full,
               setFull: (full: boolean) => set({ full }),
+              longer: a.longer ?? "even",
+              setLonger: (longer: ArrowLonger | "even") => set({ longer }),
               dash: !!a.dash,
               setDash: (dash: boolean) => set({ dash }),
               weight: a.weight ?? "regular",
@@ -3650,14 +3677,8 @@ function WorkspaceContent({
         // (where the pointer is, from the screen: the same for a move of no distance Meno makes as for the system's - utils/pageEvents)
         events={pageEvents}
         onDoubleClick={handleDoubleClick}
-        gl={{
-          antialias: true,
-          alpha: false,
-          depth: true,
-          // (a stencil, for what blends once where its shapes overlap: components/blendOnce)
-          stencil: true,
-          powerPreference: "high-performance",
-        }}
+        // (the page's renderer, one for every workspace, drawing this one while it is in front: utils/pageRenderer)
+        gl={gl}
         onCreated={onCreated}
       >
         <color attach="background" args={["#ffffff"]} />
@@ -3964,7 +3985,7 @@ export default function Workspace({
   // panel beside the canvas rather than over it, so the drawing stays in
   // view while it changes. One panel at a time.
   const [panel, setPanel] = useState<
-    "style" | { arrow: number } | { abbreviation: { ids: number[]; smiles: string; notKept?: string } } | null
+    "style" | { arrow: number } | { abbreviation: { ids: number[]; smiles: string; notKept?: string } } | { template: { of: TemplateOf; more: boolean } } | null
   >(null);
   const styleOpen = panel === "style";
   // (a talk begun shuts the panel: the talk has the whole of the window, not what is left beside it)
@@ -3996,6 +4017,7 @@ export default function Workspace({
                   toggleStyle={() => setPanel((p) => (p === "style" ? null : "style"))}
                   openArrowStyle={(id) => setPanel({ arrow: id })}
                   openSaveAbbreviation={(ids, smiles, notKept) => setPanel({ abbreviation: { ids, smiles, notKept } })}
+                  openSaveTemplate={(of, more) => setPanel({ template: { of, more } })}
                   fadeIn={reloaded}
                 />
               )}
@@ -4013,7 +4035,7 @@ export default function Workspace({
         <AnimatePresence initial={false}>
           {panel && (
             <motion.div
-              key={panel === "style" ? "style" : "arrow" in panel ? `arrow-${panel.arrow}` : `abbreviation-${panel.abbreviation.ids.join(",")}`}
+              key={panel === "style" ? "style" : "arrow" in panel ? `arrow-${panel.arrow}` : "template" in panel ? `template-${panel.template.of.atoms.join(",")}` : `abbreviation-${panel.abbreviation.ids.join(",")}`}
               initial={{ width: 0, opacity: 0 }}
               animate={{ width: "auto", opacity: 1 }}
               exit={{ width: 0, opacity: 0 }}
@@ -4024,6 +4046,8 @@ export default function Workspace({
                 <DocumentStylePanel onClose={() => setPanel(null)} />
               ) : "arrow" in panel ? (
                 <ArrowStylePanel arrowId={panel.arrow} onClose={() => setPanel(null)} />
+              ) : "template" in panel ? (
+                <SaveTemplatePanel key={panel.template.of.atoms.join(",")} of={panel.template.of} more={panel.template.more} onClose={() => setPanel(null)} />
               ) : (
                 <SaveAbbreviationPanel
                   // (opened anew for another group: a panel of its own, with its own group to keep to)
