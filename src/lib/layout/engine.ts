@@ -2064,9 +2064,11 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
   // C4, the nearest atom, its OH and its H both toward the viewer (the
   // maintainer, 2026-10-17, as R/S is read from the perspective). Any other
   // centre of a solid carries a wedge.
-  // (and only where it reads so for sure: its bonds out of the solid each
-  // turned 15 degrees either way, it still reads as given - a bond drawn
-  // between the two corners the solid leaves free says nothing)
+  // (and only where it reads so for sure, to a person's eye too: its bonds out of the solid each turned 10 degrees either way, it still
+  // reads as given - a bond drawn between the two corners the solid leaves free says nothing. Ten, as no group of the cages measured has
+  // between 7.5 and 12.25 left: below stand a methyl on twistane 1, bicyclo[4.4.1]undecane C2 0.5, cineole 1.5, bispidine C3 4,
+  // 6,8-dioxabicyclo[3.2.1]octane and levoglucosan 5.75 and 7.5, bicyclo[3.2.1]octane C2 6.5; above, read by their places with no mark,
+  // bicyclo[4.2.2]decane 12.25, epibatidine's pyridyl 12.7, granatane 13.75, camphor 14.75)
   const tetra = new Map<number, Tetrahedral>();
   mol.systems.forEach((sys, i) => {
     const own = sys.atoms.filter((a) => solid[a]);
@@ -2075,7 +2077,7 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
     if (formsOf.has(i)) return;
     // (a sugar's chair: its groups on the chair's own places, which the reader takes as they are - read as given there, it shows them)
     const centres = own.filter((a) => input.atoms[a].tetra);
-    const unsure = byAHair(input, mol, x, y, depth, centres, groupDepth, centres, chairs?.has(i) ? [] : [-15, 15]);
+    const unsure = byAHair(input, mol, x, y, depth, centres, groupDepth, centres, chairs?.has(i) ? [] : [-10, 10]);
     for (const a of own) if (input.atoms[a].tetra && unsure.has(a)) solid[a] = false;
   });
   input.atoms.forEach((a, i) => a.tetra && !solid[i] && tetra.set(i, a.tetra));

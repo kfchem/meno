@@ -8,7 +8,7 @@ import { fitsRead, sameConfiguration } from "../../../../lib/chem/perception/ste
 import type { Tetrahedral } from "../../../../lib/chem/perception/stereo/types";
 import { writeSmiles } from "../../../../lib/chem/smiles";
 import { drawingOf } from "../../../../lib/layout/drawingOf";
-import { readStereo } from "../../../../lib/layout/drawn";
+import { readStereo, unsureStereo } from "../../../../lib/layout/drawn";
 import { smilesInput } from "../../../../lib/layout/smilesInput";
 import { measured } from "../../../../testing/timeouts";
 import type { Model } from "../store/types";
@@ -162,6 +162,59 @@ function placesOf(m: Model, i: number): number[] {
     return (Math.atan2(y, x) * 180) / Math.PI;
   });
 }
+
+// (nargenicin A1 and nodusmicin: the ether-bridged ring system with its macrocycle, as a chemist types them)
+const NARGENICIN = "C[C@@H]1/C=C(/[C@]23[C@@H](C[C@H](C(=O)O[C@H]1C(C)O)OC)C=C[C@@H]4[C@H]2[C@@H]([C@H]([C@H]([C@@H]4O3)OC(=O)C5=CC=CN5)C)O)\\C";
+const NODUSMICIN = "C[C@@H]1/C=C(\\[C@]23[C@@H](C[C@H](C(=O)O[C@@H]1[C@@H](C)O)OC)C=C[C@@H]4[C@H]2[C@@H]([C@H]([C@H]([C@@H]4O3)O)C)O)/C";
+const COCAINE = "CN1[C@H]2CC[C@@H]1[C@H]([C@H](C2)OC(=O)C3=CC=CC=C3)C(=O)OC";
+
+describe("a natural product whose cage is drawn in space", () => {
+  // `open`: the centres of the cage that their places alone do not say, by atom: each on a ring that looks flat, with three or four of its bonds in the
+  // cage, or with its group half way between its two places. Clean-up marks each of them, and no other's reading leans on a mark
+  it.each([
+    { name: "cocaine", smiles: COCAINE, open: [] },
+    { name: "scopolamine", smiles: "CN1[C@@H]2CC(C[C@H]1[C@H]3[C@@H]2O3)OC(=O)[C@H](CO)C4=CC=CC=C4", open: [] },
+    { name: "quinine", smiles: "COC1=CC2=C(C=CN=C2C=C1)[C@H]([C@@H]3C[C@@H]4CCN3C[C@@H]4C=C)O", open: [] },
+    { name: "the quinuclidine of quinupristin", smiles: "CS[C@@H]1CN2CCC1CC2", open: [] },
+    { name: "ibogaine", smiles: "CC[C@H]1C[C@@H]2C[C@@H]3[C@H]1N(C2)CCC4=C3NC5=C4C=C(C=C5)OC", open: [6] },
+    { name: "gelsemine", smiles: "CN1C[C@]2([C@@H]3C[C@@H]4[C@]5([C@H]2[C@H]1[C@H]3CO4)C6=CC=CC=C6NC5=O)C=C", open: [7] },
+    { name: "paeoniflorin", smiles: "C[C@]12C[C@@]3([C@@H]4C[C@]1([C@@]4([C@H](O2)O3)COC(=O)C5=CC=CC=C5)O[C@H]6[C@@H]([C@H]([C@@H]([C@H](O6)CO)O)O)O)O", open: [1, 3, 6, 7] },
+    { name: "aconitine", smiles: listed("Aconitine"), open: [17, 18, 28, 29] },
+    { name: "nargenicin A1", smiles: NARGENICIN, open: [1, 4, 5, 7, 11] },
+    { name: "nodusmicin", smiles: NODUSMICIN, open: [1, 4, 5, 7, 11] },
+  ])("$name: every centre as typed, its mirror image as its mirror image, none marked as readable either way", ({ smiles, open }) => {
+    expect(unlike(smiles)).toEqual([]);
+    expect(unlike(epimer(smiles, "all"))).toEqual([]);
+    const input = smilesInput(smiles);
+    const n = input.atoms.length;
+    const m = drawnFromSmiles(smiles);
+    const d = drawingOf(m);
+    const centres = input.atoms.flatMap((a, i) => (a.tetra ? [i] : []));
+    expect(unsureStereo(d.atoms, d.bonds).atoms.filter((i) => centres.includes(i))).toEqual([]);
+    // (its marks taken off, and the H's drawn to carry one)
+    const kept = new Set(m.atoms.slice(0, n).map((a) => a.id));
+    const bare = { ...m, atoms: m.atoms.slice(0, n), bonds: m.bonds.filter((b) => kept.has(b.a) && kept.has(b.b)).map(({ stereo: _s, narrow: _n, ...b }) => b) } as Model;
+    const b = drawingOf(bare);
+    const cage = [...fitsRead(b.atoms, b.bonds, cageFits).keys()].filter((i) => centres.includes(i)).sort((p, q) => p - q);
+    const read = readStereo(b.atoms, b.bonds).tetra;
+    expect(cage.filter((i) => !read.has(i))).toEqual(open);
+    expect(cage.filter((i) => read.has(i) && !sameConfiguration(read.get(i)!, input.atoms[i].tetra!))).toEqual([]);
+  }, measured(4000));
+
+  it("cocaine with a methyl on the carbon that bears the benzoate, and its epimer there: each as typed", () => {
+    const more = COCAINE.replace("[C@H](C2)OC(=O)C3=CC=CC=C3)", "[C@](C2)(OC(=O)C3=CC=CC=C3)C)");
+    expect(unlike(more)).toEqual([]);
+    expect(unlike(epimer(more, 7))).toEqual([]);
+    expect(unlike(epimer(more, "all"))).toEqual([]);
+  }, measured(1500));
+
+  it("a group clear of half way between its two places gets no mark, one within ten degrees of where its reading turns does", () => {
+    const marks = (smiles: string) => drawnFromSmiles(smiles).bonds.filter((b) => b.stereo).length;
+    expect(marks("Clc1ccc(cn1)[C@H]1C[C@@H]2CC[C@H]1N2")).toBe(0); // epibatidine, 12.75 left
+    expect(marks("C1C[C@H]([C@@H]2CC[C@H](C1)CC2)C")).toBe(0); // 2-methylbicyclo[4.2.2]decane, 12.25 and more
+    expect(marks("C1N[C@H]([C@@H]2CNC[C@H]1C2)C")).toBe(1); // a methylbispidine, 4
+  }, measured(800));
+});
 
 describe("a cage already drawn, and what a chemist does to it", () => {
   it("2-methylbicyclo[3.2.1]octane: a methyl drawn on C4 turns no other centre", () => {
