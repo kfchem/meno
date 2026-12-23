@@ -2068,7 +2068,7 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
   // reads as given - a bond drawn between the two corners the solid leaves free says nothing. Ten, as no group of the cages measured has
   // between 7.5 and 12.25 left: below stand a methyl on twistane 1, bicyclo[4.4.1]undecane C2 0.5, cineole 1.5, bispidine C3 4,
   // 6,8-dioxabicyclo[3.2.1]octane and levoglucosan 5.75 and 7.5, bicyclo[3.2.1]octane C2 6.5; above, read by their places with no mark,
-  // bicyclo[4.2.2]decane 12.25, epibatidine's pyridyl 12.7, granatane 13.75, camphor 14.75)
+  // bicyclo[4.2.2]decane 12.25, epibatidine's pyridyl 12.75, granatane 13.75, camphor 14.75)
   const tetra = new Map<number, Tetrahedral>();
   mol.systems.forEach((sys, i) => {
     const own = sys.atoms.filter((a) => solid[a]);
