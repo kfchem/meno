@@ -123,9 +123,9 @@ export class SuperposedGlide {
     return moving;
   }
 
-  /** A molecule gone from the page let go of. */
-  gone(id: number): void {
-    this.seen.delete(id);
-    this.lows.delete(id);
+  /** The molecules on the page now: what was kept of any other let go of. */
+  keep(ids: ReadonlySet<number>): void {
+    for (const id of this.seen.keys()) if (!ids.has(id)) this.seen.delete(id);
+    for (const id of this.lows.keys()) if (!ids.has(id)) this.lows.delete(id);
   }
 }

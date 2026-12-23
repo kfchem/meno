@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { atomColour, STYLE_3D } from "../../../../lib/chem/style3d";
 import { entry, onHelix } from "../../../../lib/chem/superpose.fixtures";
 import { chainRuns } from "../../../../lib/chem/biopolymer";
-import { memberStyle } from "./memberLook";
+import { memberStyle, paled, shapedBy } from "./memberLook";
 import { ribbonPoints } from "./ribbon";
 
 const style = STYLE_3D;
@@ -40,5 +40,19 @@ describe("a structure's own colour", () => {
     const seen = (by: Parameters<typeof ribbonPoints>[3]) => new Set(runs.flatMap((run) => ribbonPoints(places, run, chains.biopolymer!, by, 1, 1).map((p) => `#${p.colour.getHexString()}`)));
     expect(seen(memberStyle(style, one).ribbonColours)).toEqual(new Set(["#d98a4b"]));
     expect(seen("chain").size).toBeGreaterThan(1);
+  });
+
+  it("shares the page's style's shapes, so that they are worked out once", () => {
+    expect(shapedBy(memberStyle(style, one))).toBe(style);
+    expect(shapedBy(style)).toBe(style);
+  });
+});
+
+describe("a colour drawn paler", () => {
+  it("is so much of it over white: all of it, none of it, and half", () => {
+    expect(paled("#d98a4b", 1)).toBe("#d98a4b");
+    expect(paled("#000000", 0)).toBe("#ffffff");
+    expect(paled("#000000", 0.5)).toBe("#808080");
+    expect(paled("#ff0000", 0.36)).toBe("#ffa3a3");
   });
 });
