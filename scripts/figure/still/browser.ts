@@ -129,8 +129,8 @@ export function foundBrowser(
 /** What to say where no browser is found. */
 export const NO_BROWSER = `No Chromium-family browser was found: set ${BROWSER_VARIABLE} to the path of one (Google Chrome, Chromium, Microsoft Edge).`;
 
-/** A page in the browser: an expression evaluated in it, its value given back. */
-export type Page = { evaluate<T>(expression: string): Promise<T> };
+/** A page in the browser: an expression evaluated in it, its value given back; and a command of the DevTools protocol sent to it, or to the whole browser. */
+export type Page = { evaluate<T>(expression: string): Promise<T>; send<T>(method: string, params: object): Promise<T>; browser<T>(method: string, params: object): Promise<T> };
 
 /**
  * `withPage` given a page of the browser at `path` opened at `url`, once
@@ -154,6 +154,8 @@ export async function withBrowserPage<T>(path: string, url: string, ready: strin
       const { targetId } = await cdp.send<{ targetId: string }>("Target.createTarget", { url });
       const { sessionId } = await cdp.send<{ sessionId: string }>("Target.attachToTarget", { targetId, flatten: true });
       const page: Page = {
+        send: (method, params) => cdp.send(method, params, sessionId),
+        browser: (method, params) => cdp.send(method, params),
         async evaluate<V>(expression: string) {
           const r = await cdp.send<{ result: { value?: V }; exceptionDetails?: { text: string; exception?: { description?: string } } }>(
             "Runtime.evaluate",
