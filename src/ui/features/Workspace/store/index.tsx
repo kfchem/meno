@@ -421,6 +421,7 @@ export function createEditorStore(
     turns3d: {},
     rising3d: {},
     overlay3d: {},
+    overlayByShare3d: {},
     lists3d: {},
     frames3d: {},
     lowerFound3d: {},

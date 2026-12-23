@@ -102,6 +102,21 @@ describe("a workspace file", () => {
     expect(doc.history().undoDepth).toBe(0);
   });
 
+  it("opens with each molecule's one conformer shown, and their paleness as is usual: the view's, as they are looked at, not the file's", () => {
+    const { st } = canvas();
+    const text = workspaceText(st());
+    st().setOverlay3d(2, true);
+    st().setOverlayByShare3d(2, true);
+    expect(workspaceText(st())).toBe(text);
+    const doc = createWorkspaceDocument();
+    const store = createEditorStore(doc);
+    connectStoreToDocument(store, doc);
+    store.getState().openWorkspace(readWorkspace(text)!, true);
+    expect(store.getState().molecules3d).toHaveLength(2);
+    expect(store.getState().overlay3d).toEqual({});
+    expect(store.getState().overlayByShare3d).toEqual({});
+  });
+
   it("takes from a file's own style a typeface's name, never markup in its place", () => {
     const { st } = canvas();
     const json = JSON.parse(workspaceText(st()));

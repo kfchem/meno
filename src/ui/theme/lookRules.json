@@ -63,7 +63,6 @@
       "src/ui/features/Workspace/components/LabelTyping2D.tsx": 1,
       "src/ui/features/Workspace/components/MarkdownRows.tsx": 1,
       "src/ui/features/Workspace/components/Molecule3DView.tsx": 2,
-      "src/ui/features/Workspace/components/Overlay3D.tsx": 2,
       "src/ui/features/Workspace/components/PdfColumn.tsx": 1,
       "src/ui/features/Workspace/components/Pdfs2D.tsx": 1,
       "src/ui/features/Workspace/components/PictureFlight.tsx": 1,

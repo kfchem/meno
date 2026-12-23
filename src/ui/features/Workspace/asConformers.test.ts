@@ -11,7 +11,7 @@ import { readStructures } from "../../../lib/io/structures";
 import { conformersOffered, framesAlike, joinable, joined, joinKnownNot, joinOffered, lowestFrame, notOneCompound, oneCompound, sameAtomsInOrder } from "./utils/asConformers";
 import { setEntries } from "./workflow/entries";
 import { runMeno } from "./workflow/meno";
-import { sharesOf, sharesWithheld } from "./utils/molecule3d";
+import { byShareOffered, sharesOf, sharesWithheld } from "./utils/molecule3d";
 import { processFileContent } from "./utils/io";
 import type { Molecule3D } from "./store/types";
 import { setChipRuns } from "./utils/chipSaid";
@@ -52,6 +52,17 @@ describe("frames taken as conformers, on purpose", () => {
     const swapped = "3\nx\nO 0 0 0\nH 0.96 0 0\nH -0.24 0.93 0\n3\ny\nH 0 0 0\nO 0.96 0 0\nH -0.24 0.93 0\n";
     expect(conformersOffered(fromFile(swapped))).toBe(false);
     expect(conformersOffered(fromFile(block("one", 0.96)))).toBe(false);
+  });
+
+  it("offers their paleness by share while a set's conformers are shown together: not one at a time, nor of a file's frames, a set without every energy, or one conformer", () => {
+    const set = { ...fromFile(alike), conformerSet: true };
+    expect(sharesOf(set)).toHaveLength(3);
+    expect(byShareOffered(set, true)).toBe(true);
+    expect(byShareOffered(set, false)).toBe(false);
+    expect(byShareOffered({ ...set, conformerSet: undefined }, true)).toBe(false);
+    expect(byShareOffered({ ...set, energies: undefined }, true)).toBe(false);
+    expect(byShareOffered({ ...set, energies: [set.energies![0], NaN, set.energies![2]] }, true)).toBe(false);
+    expect(byShareOffered({ ...set, frames: undefined, energies: [set.energies![0]] }, true)).toBe(false);
   });
 
   it("marks the molecule a conformer set, shows its lowest, and is undone", () => {

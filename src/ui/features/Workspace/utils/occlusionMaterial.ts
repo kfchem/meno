@@ -43,8 +43,9 @@ export type Occluded = { strength: { value: number }; direct: { value: number };
 export function occludedMaterial(
   material: THREE.MeshStandardMaterial,
   kind: "atoms" | "bonds",
-  // (sticks that may bend - ./stickBend - drawn apart, so that straight ones never pay for it; sharing another's uniforms, as their twin)
-  o: { bend?: boolean; like?: Occluded } = {},
+  // (sticks that may bend - ./stickBend - drawn apart, so that straight ones never pay for it; sharing another's uniforms, as their twin;
+  //  `also`: taught something more after all this, and named for it - ./paleMaterial)
+  o: { bend?: boolean; like?: Occluded; also?: { name: string; teach: (shader: THREE.WebGLProgramParametersWithUniforms) => void } } = {},
 ): Occluded {
   const strength = o.like?.strength ?? { value: 0 };
   const direct = o.like?.direct ?? { value: 0 };
@@ -53,7 +54,7 @@ export function occludedMaterial(
   const lines: BallLineUniforms = o.like?.lines ?? { amount: { value: new THREE.Vector3() }, width: { value: 0 }, least: { value: 0.5 }, colour: { value: new THREE.Color() } };
   const numbers: BallNumberUniforms = o.like?.numbers ?? ballNumberUniforms();
   const bend = kind === "bonds" && !!o.bend;
-  menoShader(material, bend ? "occluded-bent-bonds" : `occluded-${kind}`, (shader) => {
+  menoShader(material, `${o.also ? `${o.also.name}-` : ""}${bend ? "occluded-bent-bonds" : `occluded-${kind}`}`, (shader) => {
     shader.uniforms.occlusionStrength = strength;
     shader.uniforms.occlusionDirect = direct;
     withFade(shader, fade);
@@ -135,6 +136,7 @@ export function occludedMaterial(
           reflectedLight.directSpecular *= mix( 1.0, open, occlusionDirect );
         }`,
       );
+    o.also?.teach(shader);
   });
   material.needsUpdate = true;
   return { strength, direct, fade, byAtom, lines, numbers };

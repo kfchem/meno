@@ -50,11 +50,12 @@ import { chairFaults, chairsPlaced } from "./chairTurns";
 import { affineFit, axialOut, cageSides, flatCost, idealPolyhedron, keepsConfigurations, projectCage, solidOf, templateOnBond, tiedViews, type CageView } from "./cage";
 import { bridgedRings, cageCore, isCage, solidSized, WHOLE_SOLID_MOST_ATOMS } from "../chem/perception/cages";
 import { sharesThreeAtoms } from "../chem/perception/rings";
+import { markedInCages } from "../chem/perception/projection/cageMarks";
 import { formFaults, formsView, planarRingIn, seenFormsView, type FormFault, type FormsInfo } from "./cageForms";
 import { distinctFlats, openFlatFaults, solidStatesOpen } from "./openSolid";
 import { turnedApart, type JoinedSide, type Seen } from "./joinedCages";
 import { ringShape } from "../chem/perception/projection/ringShape";
-import { hydrogensWhereUnread, readStereo, sameConfiguration, wedgesForFlat, type DrawnAtom, type DrawnBond } from "./drawn";
+import { groupDepths as drawnGroupDepths, hydrogensWhereUnread, readStereo, sameConfiguration, wedgesForFlat, type DrawnAtom, type DrawnBond } from "./drawn";
 import { axisWedge, placeStereo, type Stereo, type Tetrahedral } from "./stereo";
 import { etaSpins, PAIR_DEPTH, placeEta, placeUnit, unitVariants } from "./hapto";
 import type { Point } from "./geometry";
@@ -89,6 +90,13 @@ export type Layout2D = {
    * its stereochemistry shown by the drawing itself rather than by wedges.
    */
   solid: boolean[];
+  /**
+   * Those of its atoms whose configuration a wedge or hashes show instead - on
+   * a ring that looks flat (chem/perception/projection/cageMarks), or marked
+   * by its forms - where there are any: drawn in perspective with the rest,
+   * `solid` false (`inPerspective`).
+   */
+  marked?: boolean[];
   /**
    * The bonds drawn bold, by their atoms: the near edges of a ring seen in
    * perspective - one bound face-on to a metal, or turned on its bond
@@ -151,7 +159,7 @@ export function layout2DFirst(input: LayoutInput): Layout2D | null {
   }
   laid = laidOutKeepingToday(own);
   if (formsFault(own, laid)) return null;
-  laid = givenWay(own, laid, { asBefore: laidOutKeepingToday, byRules: laidOutByRules });
+  laid = cagesMarked(own, givenWay(own, laid, { asBefore: laidOutKeepingToday, byRules: laidOutByRules }));
   kept(key, laid);
   return finished(input, given, laid, to);
 }
@@ -249,10 +257,11 @@ function withoutForms(own: LayoutInput, rulesOn: boolean): WithoutForms {
 export function layout2DAfterForms(input: LayoutInput, fresh: WithoutForms, today: Layout2D | null): Layout2D {
   const { to, own, key } = ownOrder(input);
   const chosen = (of: LayoutInput, { laid, engaged }: WithoutForms, before: Layout2D | null) => (engaged ? keptOrToday(of, laid, before ?? withoutForms(of, false).laid) : laid);
-  const laid = givenWay(own, chosen(own, fresh, today), {
+  const given = givenWay(own, chosen(own, fresh, today), {
     asBefore: (giving) => chosen(giving, withoutForms(giving, true), null),
     byRules: (caged) => withoutForms(caged, true).laid,
   });
+  const laid = cagesMarked(own, given);
   kept(key, laid);
   return finished(input, JSON.stringify(input), laid, to);
 }
@@ -262,6 +271,69 @@ function ownOrder(input: LayoutInput): { to: number[]; own: LayoutInput; key: st
   const to = walkOrder(input, canonicalOrderRanks(input));
   const own = reordered(input, to);
   return { to, own, key: JSON.stringify(own) };
+}
+
+/**
+ * A drawing with the centres of its cages that lie on a ring that looks flat given a wedge or hashes on the bond out of the cage, as on
+ * any flat ring: the picture shows no side of the ring there (chem/perception/projection/cageMarks). The last step, on the drawing chosen:
+ * every place in it, and which drawing it is, as with those centres shown by the solid like the rest. A mark never points against the side
+ * the solid has its group on (`marksAgainstSolid`): the H is marked there instead, the group's bond plain - the group's other place is
+ * between its two ring bonds, inside the ring - and where the H does not read, the centre stays shown by the solid. Not in a system drawn
+ * by its forms, which marks its centres itself (cageForms).
+ */
+function cagesMarked(input: LayoutInput, laid: Layout2D): Layout2D {
+  if (!laid.solid.some(Boolean)) return laid;
+  const ruled = drawnByForms.get(laid) ?? [];
+  const inForms = new Set(ruled.flatMap((r) => r.atoms));
+  const byForms = new Set(ruled.flatMap((r) => r.rule.wedges.map((w) => w.from)));
+  const pos = new Map(laid.x.map((x, a) => [a, { x, y: laid.y[a] }]));
+  const named = new Set([...markedInCages(input, (a) => pos.get(a)!, (a) => laid.solid[a] && !inForms.has(a))].filter((a) => input.atoms[a].tetra));
+  if (!named.size && !byForms.size) return laid;
+  const mol = perceive(input);
+  const atoms: DrawnAtom[] = input.atoms.map((a, i) => ({ ...pos.get(i)!, el: a.el, hs: mol.hs[i], ...(a.charge ? { charge: a.charge } : {}) }));
+  const bonds: DrawnBond[] = input.bonds.map(({ a, b, order }) => ({ a, b, order }));
+  let stereo: Stereo = laid;
+  while (named.size) {
+    const tetra = new Map([...named].map((a) => [a, input.atoms[a].tetra!]));
+    const others: Stereo = { wedges: laid.wedges, hydrogens: laid.hydrogens.filter((h) => !named.has(h.on)) };
+    const placed = placeStereo(mol, pos, tetra, undefined, { stereo: others });
+    stereo = hydrogensWhereUnread(atoms, bonds, tetra, { wedges: [...others.wedges, ...placed.wedges], hydrogens: [...others.hydrogens, ...placed.hydrogens] }, 1);
+    const against = marksAgainstSolid(input, mol, laid, named, stereo);
+    if (against.size) stereo = hydrogensWhereUnread(atoms, bonds, tetra, stereo, 1, against);
+    const still = against.size ? [...marksAgainstSolid(input, mol, laid, named, stereo).keys()] : [];
+    if (!still.length) break;
+    for (const c of still) named.delete(c);
+    stereo = laid;
+  }
+  // (and those of a chain of sugars set onto its aglycone, laid out - and marked - on its own: sugarChairs `onAglycone`)
+  const marked = laid.solid.map((_, a) => named.has(a) || byForms.has(a) || !!laid.marked?.[a]);
+  return { ...laid, wedges: stereo.wedges, hydrogens: stereo.hydrogens, solid: laid.solid.map((s, a) => s && !marked[a]), marked };
+}
+
+/**
+ * Of a drawing's centres `named`, marked as `stereo` has them, those whose mark points against the side of the page the drawing in space
+ * puts its end on, as Meno reads a group's place out of a cage (drawn.ts `groupDepths`): each with the atom its mark goes to (-1 its H).
+ */
+function marksAgainstSolid(input: LayoutInput, mol: Molecule, laid: Layout2D, named: ReadonlySet<number>, stereo: Stereo): Map<number, number> {
+  const cages = new Set([...named].map((c) => mol.systemOf[c]));
+  const { x, y, depth } = laid;
+  const inCage = (i: number) => cages.has(mol.systemOf[i]) && depth[i] != null;
+  const atoms: DrawnAtom[] = input.atoms.map((a, i) => ({ x: x[i], y: y[i], el: a.el, hs: mol.hs[i], ...(inCage(i) ? { z: depth[i]!, ...(a.tetra ? { centre: true } : {}) } : {}) }));
+  const bonds: DrawnBond[] = input.bonds.map(({ a, b, order }) => ({ a, b, order }));
+  const hydrogen = new Map<number, number>();
+  for (const { on, at } of stereo.hydrogens) {
+    atoms[on] = { ...atoms[on], hs: Math.max(0, atoms[on].hs - 1) };
+    hydrogen.set(on, atoms.push({ x: at.x, y: at.y, el: "H", hs: 0 }) - 1);
+    bonds.push({ a: on, b: atoms.length - 1, order: 1 });
+  }
+  const depths = drawnGroupDepths(atoms, bonds);
+  const out = new Map<number, number>();
+  for (const w of stereo.wedges) {
+    if (!named.has(w.from)) continue;
+    const z = depths.get(w.to === -1 ? hydrogen.get(w.from)! : w.to);
+    if (z != null && (z - depth[w.from]!) * (w.stereo === "up" ? 1 : -1) < -1e-6) out.set(w.from, w.to);
+  }
+  return out;
 }
 
 /** A molecule's drawing in its own order kept for later (`laidOutBefore`). */
@@ -756,6 +828,11 @@ function layoutKinds(input: LayoutInput, sugarsFlat: boolean): { out: Layout2D; 
   }
 }
 
+/** Whether an atom of a drawing is of a cage drawn as the solid it is: by the solid alone, or with a mark (`Layout2D.marked`). */
+function inPerspective(out: Pick<Layout2D, "solid" | "marked">, a: number): boolean {
+  return out.solid[a] || !!out.marked?.[a];
+}
+
 /** A whole drawing as it is measured (`measureDrawing`): the H's its wedges stand on drawn as atoms. */
 function drawingGeometry(input: LayoutInput, mol: Molecule, out: Layout2D): Geometry {
   const x = [...out.x];
@@ -799,7 +876,7 @@ function drawingGeometry(input: LayoutInput, mol: Molecule, out: Layout2D): Geom
     // (each label on an upright bond read as the drawing puts it to: `Layout2D.reads`)
     ...(out.reads ? { reads: out.reads } : {}),
     cisTrans: input.bonds.flatMap((b, i) => (b.stereo ? [{ bond: i, refs: b.stereo.refs, cis: b.stereo.cis }] : [])),
-    perspective: [...out.solid, ...out.hydrogens.map(() => false)],
+    perspective: [...out.x.map((_, a) => inPerspective(out, a)), ...out.hydrogens.map(() => false)],
     depth: [...out.depth, ...out.hydrogens.map(() => null)],
     tetra: input.atoms.map((a) => a.tetra),
     sugars: mol.sugarRings,

@@ -1050,7 +1050,38 @@ Taken on 2026-10-13:
   where a file of coordinates gave none, and tied to it.
 - **Conformer sets.** Each conformer's share at room temperature
   (Boltzmann) stands beside its energy; *Show all conformers* draws the
-  others over the one shown, each as dark as it is likely.
+  others with the one shown (`utils/together3d.ts`,
+  `components/togetherLayer.ts`): each in the molecule's own look - its
+  balls, sticks and ribbons, its colours, its hydrogens as the look has
+  them - the one shown at full strength and the others paler, the likeliest
+  at 0.45 of it, one a hundredth as likely or less at 0.22, by the logarithm
+  of the share between (0.36 each, where there are no shares: a file's
+  frames, *Show all frames*). The others are one see-through layer
+  (`utils/paleMaterial.ts`): a pass that writes only their depth, then their
+  colours where nothing of theirs is nearer, so that they never add up where
+  they overlap; and they stand behind the molecule, the paler the further,
+  so that nothing lies over the one shown and the likeliest of the others is
+  seen whole. Going to another conformer, the molecule leaves the first
+  one's paler self where it was and covers the second's; a conformer that
+  joins the set grows in, one that leaves it shrinks away. Many are drawn
+  less finely, within 1.5 million triangles a pass; past what fits at the
+  coarsest - about 500 frames of a molecule of 63 atoms - the likeliest are
+  drawn, or as many evenly from the first to the last. Nothing is made while
+  it is off. A picture and a film draw the molecule alone, one conformer at
+  a time.
+  *Paleness by share*, under it on the menu while they are shown together,
+  draws each in proportion to its share instead: the largest share of the
+  set at 0.6 of full strength, half that share half as strong. There is no
+  least strength, so the look says no more than the shares do: one of a
+  hundredth of the largest share is there, but not to be seen. The shares
+  are those the chip shows (`sharesOf`), and it is not offered where there
+  are none: a file's frames, a set without every energy. The proportion is
+  each conformer's own. Where several overlap only the strongest shows - of
+  two nearly as strong, the nearer - and shares are never added up: a place
+  many unlikely conformers take looks as likely as the likeliest of them.
+  Whether they are shown together, and how pale, is the view's and not the
+  file's: both go and come back as the molecule is undone and redone, a
+  copy has neither, and a file opens with one conformer shown.
 - **Frames taken as conformers** (`utils/asConformers.ts`). A molecule
   read from a file with several frames stays a molecule with frames, and
   a file's records stay compounds of their own; nothing is asked as a
@@ -2555,10 +2586,48 @@ reading in Meno is.
   draws the same 103 atoms with its water named HOH, SOL, WAT or TIP3.
 - **Pointing.** A ribbon lights its outline as a molecule's does; pointed
   at, a residue says its name, number and chain. A click on a ribbon
-  chooses the residue's backbone atom, which can be measured.
+  chooses the residue's backbone atom, which can be measured; a ball or a
+  stick before the ribbon is taken itself, and one behind it is not
+  (*Under the pointer in 3D* below).
 - **Pictures.** An exported picture draws the ribbons as the canvas does
   (the bitmap); where there is no WebGL, as sticks along each ribbon.
   NMR models and trajectories: the ribbon follows each frame.
+
+## Under the pointer in 3D
+
+What a chemist sees in front under the pointer is what the pointer takes:
+the light that follows it, a press, a press and hold and a right-click all
+ask one function (`components/frontPart.ts`), so that none of them takes a
+thing another does not.
+
+- **What is drawn, and nothing else.** A line through the pointer, along
+  the camera's view, takes the first ball, stick or ribbon band it meets,
+  each at the size and in the place it is drawn: the frame shown, turned,
+  magnified, curved sticks along their curve. An atom that is not drawn - a
+  chain's, under its ribbon; a water beside ribbons; a hydrogen left out -
+  takes nothing.
+- **What it is of.** A ball is its atom. A stick is its bond, except where
+  a look draws sticks alone: there the joint its sticks make, as far along
+  each as the atom's ball is wide, is the atom. A stick from a metal to a
+  ring's centre is the molecule's, no bond of it. A ribbon is its residue,
+  and a press on it takes the residue's backbone atom - the alpha carbon,
+  a nucleotide's phosphorus - as before.
+- **Easy reach.** A ball and a stick have none past their own edge. A
+  ribbon has 1.3 Å about each residue's backbone atom (`RIBBON_REACH`, an
+  arrowhead's half width), and a molecule 16 px round its outline
+  (`BODY_PX`), by which it is lit, turned and selected whole. Each counts
+  only where nothing drawn is under the pointer, of any molecule: a
+  ligand's ball beside a coil is the ball, however near the coil.
+- **Several molecules.** The nearest to the eye of what the line meets, not
+  the last placed; at one height, the last placed, which is drawn over the
+  other. Of a stack, only the one shown.
+- **Cost.** It is worked out from the shapes, not read from a picture, so
+  it is the same without WebGL. The balls and sticks are kept for as long
+  as a molecule stands in one look and frame; of a ribbon, only the
+  stretches whose round the line passes are met triangle by triangle. In
+  an entry of 5 500 atoms with 110 000 triangles of ribbon, one question
+  takes 0.16 ms, and the first in a look or frame 9 ms (measured,
+  2026-12-22).
 
 ## Stacks
 
