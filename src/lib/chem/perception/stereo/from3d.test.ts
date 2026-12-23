@@ -117,8 +117,6 @@ describe("a configuration read from places", () => {
 });
 
 describe("a configuration the places show clearly", () => {
-  const at = (el: number, d: number): Place => [d * Math.cos((el * Math.PI) / 180), d * Math.sin((el * Math.PI) / 180), 0];
-
   it("a centre's: by its neighbours' directions, not how far off they are; none where they are nearly in one plane with it", () => {
     // (three below the centre, clockwise from above; the fourth above it)
     const [p, q, r, top]: Place[] = [[1, 0, -0.35], [-0.5, -0.87, -0.35], [-0.5, 0.87, -0.35], [0, 0, 1]];
@@ -145,7 +143,7 @@ describe("a configuration the places show clearly", () => {
 
   it("two groups about a line: on one side of it or not, and which way they turn, each where it is clear; neither for a group on the line", () => {
     const [a, b]: Place[] = [[0, 0, 0], [0, 0, 1.3]];
-    const turned = (by: number) => clearTurnAt(a, b, [1, 0, -0.6], [...at(by, 1).slice(0, 2), 1.9] as Place);
+    const turned = (by: number) => clearTurnAt(a, b, [1, 0, -0.6], [Math.cos((by * Math.PI) / 180), Math.sin((by * Math.PI) / 180), 1.9]);
     expect([0, 50, 70, 90, 110, 130, 180].map((by) => turned(by).cis)).toEqual([true, true, null, null, null, false, false]);
     const one = turned(90).sense;
     expect(Math.abs(one)).toBe(1);
