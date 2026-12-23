@@ -67,6 +67,11 @@ export type LayoutInput = Omit<ChemGraph, "atoms"> & {
    */
   largeRingGives?: true;
   /**
+   * A cage a large ring runs through is drawn, with the small rings joined to it, as it is alone, and the large ring closed round from it
+   * (engine `cageAsAlone`). Set by the layout itself, for a drawing with a fault without (engine `givenWay`): an instruction to the layout.
+   */
+  cageAsAlone?: true;
+  /**
    * How few of its stereocentres' own H's are drawn as atoms (*Clean up with options*, *Hydrogens*; docs/LAYOUT-2D.md, *Fewer H's, or
    * none*): "fewer", an H only at a ring atom whose every bond is in a ring, every other centre stated by a wedge on a bond out of its
    * rings or on its chain where one reads; "none", no H, a centre whose every bond is in a ring stated by a wedge on a ring bond - an
