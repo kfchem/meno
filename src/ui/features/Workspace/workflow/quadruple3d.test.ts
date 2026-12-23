@@ -72,6 +72,7 @@ describe("a quadruple bond in a molecule in 3D", () => {
     const text = writeMolfile3d(m.atoms, m.bonds, { version });
     expect(text).toContain(version);
     expect(text).toContain(BOND_FIELD);
+    if (version === "V3000") expect(text).toContain(`COUNTS ${m.atoms.length} ${m.bonds.length} 1 0`);
     const back = (await processFileContent("a.mol", text)).molecules3d!;
     expect(back).toHaveLength(1);
     expect(back[0].bonds).toEqual(m.bonds);

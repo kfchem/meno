@@ -126,12 +126,12 @@ describe("the other keys of a structure", () => {
       return inputKey(doc, doc.steps![0], "meno");
     };
     expect(keyOf(in3d(true))).not.toBe(keyOf(in3d(false)));
-    const entry = (m: Molecule3D) => ({ atoms: m.atoms, bonds: m.bonds }) as SetEntry;
+    const entry = (m: Molecule3D, compound = 0) => ({ atoms: m.atoms, bonds: m.bonds, compound, number: 1, xyz: m.atoms.flatMap((a) => [a.x, a.y, a.z]) }) as SetEntry;
     expect(numberingKey([entry(in3d(true))])).not.toBe(numberingKey([entry(in3d(false))]));
     expect(numberedLike(in3d(true), [in3d(true), in3d(false)]).map((r) => "order" in r)).toEqual([true, false]);
     // (Duplicates sets aside one of two alike, and never one of the other bond at the same places)
     const kept = (...ms: Molecule3D[]) => {
-      const out = runMeno("duplicates", ms.map((m, i) => ({ ...entry(m), compound: i, number: 1, xyz: m.atoms.flatMap((a) => [a.x, a.y, a.z]) }) as SetEntry), "molecules");
+      const out = runMeno("duplicates", ms.map(entry), "molecules");
       return "kept" in out ? out.kept.length : out;
     };
     expect([kept(in3d(true), in3d(true)), kept(in3d(true), in3d(false))]).toEqual([1, 2]);

@@ -11,6 +11,7 @@ import { bondChem } from "./molecule";
 import { bondingPairs, isQuadruple } from "./perception/graph";
 import { hydrogenCounts, valenceOrder } from "./perception/hydrogens";
 import { overBonded } from "./perception/overBonded";
+import { symmetryClasses } from "./perception/symmetry";
 import { readSmiles, SmilesError, writeSmiles } from "./smiles";
 
 /** Octachlorodirhenate(III), each Re of oxidation state III with four chlorides: one minus to each. */
@@ -135,6 +136,13 @@ describe("a quadruple bond in a SMILES", () => {
     expect(sameAs("Cl[Re]$[Re]Br")).toBe(sameAs("Br[Re]$[Re]Cl"));
     // (which of two bonds it is: two molecules)
     expect(sameAs("Cl[Mo]$[Mo]#[Mo]Br")).not.toBe(sameAs("Cl[Mo]#[Mo]$[Mo]Br"));
+    // (and the two ends of one apart: Mo#Mo-Mo$Mo, which with either bond at both ends is the same turned about)
+    const ends = (left?: true, right?: true) => {
+      const four = (q?: true) => (q ? { quadruple: q } : {});
+      const [a, , , d] = symmetryClasses({ atoms: Array.from({ length: 4 }, () => ({ el: "Mo" })), bonds: [{ a: 0, b: 1, order: 3, ...four(left) }, { a: 1, b: 2, order: 1 }, { a: 2, b: 3, order: 3, ...four(right) }] });
+      return a === d;
+    };
+    expect([ends(), ends(true, true), ends(undefined, true)]).toEqual([true, true, false]);
   });
 
   it("is laid out as the triple bond it is held as, and kept in a group's structure", () => {
