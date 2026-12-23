@@ -45,7 +45,10 @@ const FOUR = drawnFromSmiles("Cl[Mo]$[Mo]Cl");
 const THREE = drawnFromSmiles("Cl[Mo]#[Mo]Cl");
 const fours = (bonds: readonly { order: number; quadruple?: true }[]) => bonds.filter(isQuadruple).length;
 /** What reads a molecule in 3D as a formula, asked: its heavy atoms and their bonds, a triple bond where it was given a quadruple one, and no word of it. */
-const reads = (answer: Model) => ({ request: async () => ({ molblock: writeMolfile({ ...answer, bonds: answer.bonds.map(({ quadruple: _word, ...b }) => b) } as Model), perceived: false }) }) as never;
+const reads = (answer: Model) => {
+  const molblock = writeMolfile(answer, { version: "V3000" }).replace(/M {2}V30 BEGIN SGROUP[^]*END SGROUP\n/, "").replace(/(COUNTS \d+ \d+) 1/, "$1 0");
+  return { request: async () => ({ molblock, perceived: false }) } as never;
+};
 
 describe("a quadruple bond in a molecule in 3D", () => {
   it("is said of the bond made of it, of order 3; nothing is said of a triple one", () => {
@@ -54,7 +57,8 @@ describe("a quadruple bond in a molecule in 3D", () => {
   });
 
   it("is there in the molecule drawn as a formula again: the structure it was made of", async () => {
-    for (const smiles of ["Cl[Mo]$[Mo]Cl", "Cl[Re-](Cl)(Cl)(Cl)$[Re-](Cl)(Cl)(Cl)Cl", "Cl[Mo]#[Mo]Cl"]) {
+    // (a hydride too: the valence the answer states of its metal counts the bond three)
+    for (const smiles of ["Cl[Mo]$[Mo]Cl", "Cl[Re-](Cl)(Cl)(Cl)$[Re-](Cl)(Cl)(Cl)Cl", "[MoH]$[MoH]", "Cl[Mo]#[Mo]Cl"]) {
       const drawing = drawnFromSmiles(smiles);
       const { model } = await formulaOf(reads(drawing), made(drawing), 0);
       expect(fours(model.bonds)).toBe(fours(drawing.bonds));
@@ -80,6 +84,10 @@ describe("a quadruple bond in a molecule in 3D", () => {
     const record = entryOfSet(e, "0");
     expect(record.structure.bonds[1]).toEqual({ a1: 1, a2: 2, order: 3, quadruple: true });
     expect(setEntryOfEntry(record, { compound: e.compound, number: e.number }, e)).toEqual(e);
+    // (one of another bond is another entry: nothing the entry before carried is of it)
+    const carrying = { ...e, energy: -1 };
+    expect(setEntryOfEntry(record, { compound: e.compound, number: e.number }, carrying)).toHaveProperty("energy");
+    expect(setEntryOfEntry(entryOfSet(t, "0"), { compound: e.compound, number: e.number }, carrying)).not.toHaveProperty("energy");
     expect(constitutionGroupKey(record)).not.toBe(constitutionGroupKey(entryOfSet(t, "0")));
     expect(pluginEntry(e).bonds[1]).toEqual({ a1: 1, a2: 2, order: 3 });
   });

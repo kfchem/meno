@@ -1193,14 +1193,25 @@ export async function drawnOf(chem: ChemClient, m: Drawable, frame: number): Pro
   return { drawn, ordersUnknown: wanted && !perceived, ...(configuration ? { configuration } : {}) };
 }
 
-/** `drawn`, a molecule in 3D's formula, its heavy atoms in their order, with each quadruple bond the molecule has said to be one: the plugin's answer has a triple bond there. */
+/**
+ * `drawn`, a molecule in 3D's formula, its heavy atoms in their order, with each quadruple bond the molecule has said to be one, where the
+ * plugin's answer has a triple bond there and no word of it: and a valence it states of an atom of one, which counts that bond three,
+ * counting four (as utils/structureParsers reads a file).
+ */
 function quadrupleFrom3d(drawn: Model, atoms: readonly { el: string }[], bonds: Molecule3D["bonds"]): Model {
   const four = bonds.filter(isQuadruple);
   if (!four.length) return drawn;
   const heavy = atoms.flatMap((a, i) => (a.el === "H" ? [] : [i]));
   const id = new Map(heavy.map((i, k) => [i, drawn.atoms[k]?.id]));
   const pairs = new Set(four.flatMap((b) => [`${id.get(b.a1)},${id.get(b.a2)}`, `${id.get(b.a2)},${id.get(b.a1)}`]));
-  return { ...drawn, bonds: drawn.bonds.map((b) => (b.order === 3 && pairs.has(`${b.a},${b.b}`) ? { ...b, quadruple: true as const } : b)) };
+  const unsaid = drawn.bonds.filter((b) => b.order === 3 && !b.quadruple && pairs.has(`${b.a},${b.b}`));
+  if (!unsaid.length) return drawn;
+  const more = (id: number) => unsaid.filter((b) => b.a === id || b.b === id).length;
+  return {
+    ...drawn,
+    atoms: drawn.atoms.map((a) => (a.valence != null && more(a.id) ? { ...a, valence: a.valence + more(a.id) } : a)),
+    bonds: drawn.bonds.map((b) => (unsaid.includes(b) ? { ...b, quadruple: true as const } : b)),
+  };
 }
 
 /**
