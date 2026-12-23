@@ -118,8 +118,8 @@ export function withStickBend(shader: { vertexShader: string }): void {
 const RINGS = 16;
 
 /** A stick of radius 1 and length 1 along y, centred, with `segments` round it - its rings close together toward its ends, where a line bends. */
-export function bentStickGeometry(segments: number): THREE.CylinderGeometry {
-  const g = new THREE.CylinderGeometry(1, 1, 1, segments, RINGS);
+export function bentStickGeometry(segments: number, rings = RINGS): THREE.CylinderGeometry {
+  const g = new THREE.CylinderGeometry(1, 1, 1, segments, rings);
   const pos = g.getAttribute("position") as THREE.BufferAttribute;
   for (let i = 0; i < pos.count; i++) {
     // (from evenly spaced, to closer toward either end: half a cosine's turn)

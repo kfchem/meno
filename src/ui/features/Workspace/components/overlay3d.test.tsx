@@ -1,15 +1,19 @@
 /**
- * A molecule's other conformers drawn over it (Overlay3D): drawn into a
- * scene without WebGL, the work of laying them out counted - none while
- * they are off, every bond of every other frame while they are shown.
+ * A molecule's other conformers drawn with it (Overlay3D, togetherLayer):
+ * into a scene without WebGL, what is drawn read from its instances - none
+ * while they are off; every other frame, in the molecule's look, each as
+ * strong as it is likely, while they are shown.
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import * as THREE from "three";
 import { act } from "react";
 import { _roots, advance, createRoot, extend, type RootState } from "@react-three/fiber";
-import { STYLE_3D } from "../../../../lib/chem/style3d";
+import { STYLE_3D, type Style3D } from "../../../../lib/chem/style3d";
 import type { Molecule3D } from "../store/types";
 import { solidOf } from "../utils/molecule3d";
+import { occludedMaterial } from "../utils/occlusionMaterial";
+import { outlineMaterial } from "../utils/outlineMaterial";
+import * as together from "../utils/together3d";
 import Overlay3D from "./Overlay3D";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -36,7 +40,7 @@ afterEach(async () => {
   vi.restoreAllMocks();
 });
 
-/** Ethanol in four frames: its two bonds between heavy atoms, three frames other than the one shown. */
+/** Ethanol, but two of its hydrogens - one on carbon, one on oxygen - left out, in so many frames, each a tenth of an angstrom along z further round its oxygen. */
 function ethanol(frames: number): Molecule3D {
   const atoms = [
     { el: "C", x: -1.17, y: 0.18, z: 0 },
@@ -56,76 +60,179 @@ function ethanol(frames: number): Molecule3D {
       { a1: 0, a2: 3, order: 1 },
       { a1: 2, a2: 4, order: 1 },
     ],
-    frames: Array.from({ length: frames - 1 }, (_, k) => at.map((v, i) => (i % 3 === 2 ? v + 0.1 * (k + 1) : v))),
+    frames: Array.from({ length: frames - 1 }, (_, k) => at.map((v, i) => (i === 14 ? v + 0.1 * (k + 1) : v))),
   };
 }
 
-async function overlay(m: Molecule3D, on: boolean) {
+type Say = { on: boolean; m: Molecule3D; style?: Style3D; look?: "primary" | "secondary"; weights?: number[] };
+async function overlay(first: Say) {
   const canvas = { style: {}, width: 800, height: 600, addEventListener: () => undefined, removeEventListener: () => undefined } as unknown as HTMLCanvasElement;
   const root = createRoot(canvas);
-  // (its elements one list for each molecule, as the molecule's view keeps them)
-  const elsOf = new WeakMap<Molecule3D, string[]>();
-  const draw = (m: Molecule3D, on: boolean) => {
-    if (!elsOf.has(m)) elsOf.set(m, m.atoms.map((a) => a.el));
-    const els = elsOf.get(m)!;
-    root.render(<Overlay3D solid={solidOf(m, STYLE_3D)} bonds={m.bonds} els={els} frame={0} on={on} radius={0.1} />);
+  const atoms = new THREE.MeshStandardMaterial({ roughness: 0.3 });
+  const bonds = new THREE.MeshStandardMaterial({ color: "#123456" });
+  const own = { atoms, bonds, atomsTaught: occludedMaterial(atoms, "atoms"), bondsTaught: occludedMaterial(bonds, "bonds"), outlines: { atoms: outlineMaterial(), bonds: outlineMaterial(), bent: outlineMaterial(true) }, outlined: false, lined: null, segments: { balls: 32, sticks: 16 }, seenBy: 1 };
+  const resting = { current: 0 as number | null };
+  const draw = ({ on, m, style = STYLE_3D, look = "primary", weights }: Say) => {
+    // (its atoms red, green, blue by turns)
+    const colours = Float32Array.from({ length: 3 * m.atoms.length }, (_, i) => (i % 3 === Math.floor(i / 3) % 3 ? 1 : 0));
+    root.render(<Overlay3D on={on} solid={solidOf(m, style)} drawn={m} style={style} look={look} fb={null} runs={[]} weights={weights} resting={resting} like={() => ({ ...own, colours })} order={100} />);
   };
   await act(async () => {
     await root.configure({ gl: nothingDrawn() as never, size: { width: 800, height: 600, top: 0, left: 0 }, frameloop: "never", orthographic: true });
-    draw(m, on);
+    draw(first);
   });
   mounted.push(() => act(async () => void root.unmount()));
   const state = () => (_roots as unknown as Map<HTMLCanvasElement, { store: { getState(): RootState } }>).get(canvas)!.store.getState();
-  const mesh = () => {
-    let found: THREE.InstancedMesh | null = null;
-    state().scene.traverse((o) => {
-      if ((o as THREE.InstancedMesh).isInstancedMesh) found = o as THREE.InstancedMesh;
+  /** All its instanced meshes that are drawn: balls' and sticks', each a depth's and a colours'. */
+  const meshes = () => {
+    const found: THREE.InstancedMesh[] = [];
+    state().scene.traverseVisible((o) => {
+      if ((o as THREE.InstancedMesh).isInstancedMesh && (o as THREE.InstancedMesh).count) found.push(o as THREE.InstancedMesh);
     });
-    return found! as THREE.InstancedMesh;
+    return found;
+  };
+  /** The balls drawn, frame by frame in the order they are laid: how strong, how large, and where. */
+  const balls = (per: number) => {
+    const mesh = meshes().find((x) => x.instanceColor);
+    if (!mesh) return [];
+    const strength = mesh.geometry.getAttribute("paleStrength").array;
+    const at = mesh.instanceMatrix.array;
+    return Array.from({ length: mesh.count / per }, (_, j) => ({ strength: Math.round(1000 * strength[per * j]) / 1000, sizes: Array.from({ length: per }, (_, k) => at[16 * (per * j + k)]), z: at[16 * (per * j + per - 1) + 14] / together1A }));
   };
   let t = performance.now();
   const frames = async (n: number) => {
     for (let k = 0; k < n; k++) await act(async () => advance((t += 50), true, state()));
   };
-  return { mesh, frames, redraw: (m: Molecule3D, on: boolean) => act(async () => draw(m, on)) };
+  return { meshes, balls, frames, resting, own, everything: () => state().scene.children.length && state().scene, draw: (s: Say) => act(async () => draw(s)) };
 }
+/** The page's units to an angstrom along z of the last atom, from the centre: a fifth of what one atom of five moves is the centre's. */
+const together1A = (() => {
+  const s = solidOf(ethanol(2), STYLE_3D).frames;
+  return (s[1][14] - s[0][14]) / 0.1;
+})();
+const near = (v: number) => Math.round(1000 * v) / 1000;
 
-describe("a molecule's other conformers drawn over it", () => {
-  it("are laid out only while shown or fading out: none off, every bond of every other frame on, let go once faded out", async () => {
-    const laid = vi.spyOn(THREE.InstancedMesh.prototype, "setColorAt");
+describe("a molecule's other conformers drawn with it", () => {
+  it("are made only while shown or fading out: nothing off, every frame's balls and sticks on, all let go once faded out", async () => {
+    const laid = vi.spyOn(together, "laidFrame");
     const m = ethanol(4);
-    const o = await overlay(m, false);
+    const o = await overlay({ m, on: false });
     await o.frames(3);
     expect(laid).not.toHaveBeenCalled();
-    expect(o.mesh().count).toBe(0);
-    // (shown: two bonds between heavy atoms, in each of the three other frames)
-    await o.redraw(m, true);
-    await o.frames(3);
-    expect(laid).toHaveBeenCalledTimes(6);
-    expect(o.mesh().count).toBe(6);
-    expect(o.mesh().visible).toBe(true);
-    // (off: faded out, still drawn as it goes; then let go)
-    laid.mockClear();
-    await o.redraw(m, false);
-    expect(o.mesh().count).toBe(6);
+    expect(o.meshes()).toHaveLength(0);
+    await o.draw({ m, on: true });
     await o.frames(30);
-    expect(o.mesh().count).toBe(0);
-    expect(o.mesh().visible).toBe(false);
-    expect(laid).not.toHaveBeenCalled();
+    expect(laid).toHaveBeenCalledTimes(4);
+    // (its five balls - hydrogens as the look shows them - and four sticks, in each of four frames; a depth's pass, then a colours')
+    expect(o.meshes().map((x) => x.count).sort((a, b) => a - b)).toEqual([16, 16, 20, 20]);
+    for (const x of o.meshes()) {
+      const material = x.material as THREE.Material;
+      expect([material.colorWrite, material.depthWrite]).toEqual(x.renderOrder === 98.5 ? [false, true] : [true, false]);
+    }
+    expect(o.meshes().filter((x) => x.renderOrder === 98.5)).toHaveLength(2);
+    expect(o.meshes().filter((x) => x.renderOrder === 98.6)).toHaveLength(2);
+    await o.draw({ m, on: false });
+    await o.frames(1);
+    expect(o.meshes().length).toBeGreaterThan(0);
+    await o.frames(30);
+    expect(o.meshes()).toHaveLength(0);
+    let left = 0;
+    (o.everything() as THREE.Scene).traverse((x) => (left += (x as THREE.Mesh).isMesh ? 1 : 0));
+    expect(left).toBe(0);
+    expect(laid).toHaveBeenCalledTimes(4);
   });
 
-  it("lay nothing out as the molecule's frames change while they are off - a conformer set growing", async () => {
-    const laid = vi.spyOn(THREE.InstancedMesh.prototype, "setColorAt");
-    const o = await overlay(ethanol(4), false);
-    for (const n of [8, 40, 200]) await o.redraw(ethanol(n), false);
+  it("lay nothing out as the molecule's frames change while they are off - a conformer set growing - and then all it has", async () => {
+    const laid = vi.spyOn(together, "laidFrame");
+    const o = await overlay({ m: ethanol(4), on: false });
+    for (const n of [8, 40, 200]) await o.draw({ m: ethanol(n), on: false });
     await o.frames(3);
     expect(laid).not.toHaveBeenCalled();
-    expect(o.mesh().count).toBe(0);
-    // (nor room made for them: one instance's)
-    expect(o.mesh().instanceMatrix.array.length).toBe(16);
-    // (and, shown then, as the frames are now)
-    await o.redraw(ethanol(200), true);
-    expect(o.mesh().count).toBe(2 * 199);
-    expect(o.mesh().instanceMatrix.array.length).toBe(16 * 2 * 199);
+    await o.draw({ m: ethanol(200), on: true });
+    await o.frames(60);
+    expect(o.balls(5)).toHaveLength(200);
+  });
+
+  it("each as strong as it is likely, the likeliest first; the one the molecule stands in not at all - and, gone on to another, that one instead", async () => {
+    const weights = [0.8, 0.08, 0.008, 0.112];
+    const say = { m: ethanol(4), on: true, weights };
+    const o = await overlay(say);
+    await o.frames(30);
+    const s = together.strengthsOf(4, weights);
+    // (in the order 0, 3, 1, 2: each told by where its last atom is)
+    expect(o.balls(5).map((b) => b.strength)).toEqual([0, near(s[3]), near(s[1]), near(s[2])]);
+    const z = o.balls(5).map((b) => b.z);
+    expect(z.map((v) => near(v - z[0]))).toEqual([0, 0.3, 0.1, 0.2]);
+    // on its way from the first to the third: all four drawn; there, the third is the molecule's own
+    o.resting.current = null;
+    await o.frames(1);
+    expect(o.balls(5).map((b) => b.strength)).toEqual([near(s[0]), near(s[3]), near(s[1]), near(s[2])]);
+    o.resting.current = 2;
+    await o.frames(1);
+    expect(o.balls(5).map((b) => b.strength)).toEqual([near(s[0]), near(s[3]), near(s[1]), 0]);
+  });
+
+  it("in the molecule's look, going over to another as it does: its hydrogens hidden shrink away, its finish and colours the molecule's own", async () => {
+    const m = ethanol(3);
+    const o = await overlay({ m, on: true });
+    await o.frames(30);
+    const shown = o.balls(5)[1].sizes;
+    const radii = solidOf(m, STYLE_3D).radii.primary;
+    shown.forEach((v, i) => expect(v).toBeCloseTo(radii[i], 5));
+    const mesh = o.meshes().find((x) => x.instanceColor)!;
+    expect(Array.from(mesh.instanceColor!.array.slice(0, 9))).toEqual([1, 0, 0, 0, 1, 0, 0, 0, 1]);
+    expect((mesh.material as THREE.MeshStandardMaterial).roughness).toBeCloseTo(0.3);
+    expect((o.meshes().find((x) => !x.instanceColor)!.material as THREE.MeshStandardMaterial).color.getHexString()).toBe("123456");
+    // hydrogens on carbon hidden: the first carbon's goes, a little at a time; the oxygen's stays
+    const hiding: Style3D = { primary: { ...STYLE_3D.primary, hydrogens: "carbonHidden" }, secondary: { ...STYLE_3D.secondary, hydrogens: "carbonHidden" } } as Style3D;
+    await o.draw({ m, on: true, style: hiding });
+    await o.frames(2);
+    const going = o.balls(5)[1].sizes;
+    expect(going[3]).toBeGreaterThan(0);
+    expect(going[3]).toBeLessThan(shown[3]);
+    await o.frames(40);
+    const after = o.balls(5)[1].sizes;
+    expect(after[3]).toBe(0);
+    expect(after[4]).toBeCloseTo(shown[4], 5);
+    // the other look, space-filling: every ball grown to its atom's own size
+    await o.draw({ m, on: true, look: "secondary" });
+    await o.frames(40);
+    o.balls(5)[1].sizes.forEach((v, i) => expect(v).toBeCloseTo(solidOf(m, STYLE_3D).radii.secondary[i], 5));
+  });
+
+  it("a set growing while they are shown: each new conformer grows in where it stands, those there stay; one gone from it shrinks away", async () => {
+    const o = await overlay({ m: ethanol(3), on: true });
+    await o.frames(30);
+    const full = o.balls(5)[1].sizes[0];
+    await o.draw({ m: ethanol(5), on: true });
+    await o.frames(1);
+    let now = o.balls(5);
+    expect(now).toHaveLength(5);
+    expect(now[1].sizes[0]).toBeCloseTo(full, 6);
+    expect(now[4].sizes[0]).toBeLessThan(0.8 * full);
+    await o.frames(40);
+    now = o.balls(5);
+    for (const b of now) expect(b.sizes[0]).toBeCloseTo(full, 5);
+    // (undone, back to three: the two go out, then are gone)
+    await o.draw({ m: ethanol(3), on: true });
+    await o.frames(2);
+    now = o.balls(5);
+    expect(now).toHaveLength(5);
+    expect(now[4].sizes[0]).toBeLessThan(full);
+    expect(now[2].sizes[0]).toBeCloseTo(full, 6);
+    await o.frames(40);
+    expect(o.balls(5)).toHaveLength(3);
+  });
+
+  it("a set of other atoms takes their place once these have faded - no conformer of one molecule turns into another's", async () => {
+    const o = await overlay({ m: ethanol(3), on: true });
+    await o.frames(30);
+    const m = ethanol(3);
+    const water: Molecule3D = { ...m, atoms: m.atoms.slice(2), bonds: [], frames: m.frames!.map((f) => f.slice(6)) };
+    await o.draw({ m: water, on: true });
+    await o.frames(1);
+    expect(o.meshes().map((x) => x.count)).toContain(15);
+    await o.frames(60);
+    expect(o.meshes().map((x) => x.count)).toEqual([9, 9]);
   });
 });

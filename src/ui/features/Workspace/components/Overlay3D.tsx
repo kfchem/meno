@@ -1,105 +1,93 @@
 import { useFrame, useThree } from "@react-three/fiber";
-import { useLayoutEffect, useMemo, useRef, useState } from "react";
-import * as THREE from "three";
-import type { ParsedBond } from "../../../../lib/chem/molecule";
-import type { Solid } from "../utils/molecule3d";
-import { greatest } from "../../../../lib/chem/lists";
-
-/** How thick the other frames' bonds are, as the molecule's own; how they come and go. */
-const THIN = 0.55;
-const TAU = 0.08;
-/** The other frames' grey: the likeliest darkest, the least likely nearly white. */
-const DARK = new THREE.Color("#7a828a");
-const LIGHT = new THREE.Color("#e4e7ea");
-
-const up = new THREE.Vector3(0, 1, 0);
+import { useEffect, useRef, type RefObject } from "react";
+import type * as THREE from "three";
+import type { ChainRun } from "../../../../lib/chem/biopolymer";
+import type { Style3D } from "../../../../lib/chem/style3d";
+import type { Molecule3D } from "../store/types";
+import type { FrameBonds, Look, Solid } from "../utils/molecule3d";
+import { FRAME_ORDER } from "../utils/page";
+import TogetherLayer, { TOGETHER_ORDER, type Alike } from "./togetherLayer";
 
 /**
- * A molecule's other frames - its other conformers - drawn over the one it
- * shows: their bonds between heavy atoms, thin and grey, each as dark as its
- * conformer is likely (`weights`, by Boltzmann; all alike, without). They
- * fade in and out. In the molecule's own frame, about its centre.
+ * A molecule's other frames - its other conformers - drawn with the one it
+ * shows, in the molecule's own look and paler (./togetherLayer): the
+ * likelier a conformer is (`weights`, by Boltzmann; all alike, without), the
+ * nearer to full strength. They fade in and out. In the molecule's own
+ * frame, about its centre.
  *
  * Made only while they are shown, or fading out: off - as they nearly always
  * are - a molecule of a thousand frames, or a conformer set growing as its
- * search goes on, costs nothing as it is put on the page or grows.
+ * search goes on, costs nothing as it is put on the page or grows. Their
+ * shaders are made as they are first shown, in the background where the
+ * browser can, and nothing of theirs is drawn until then: the page never
+ * waits a frame on them.
  */
 export default function Overlay3D({
-  solid,
-  bonds,
-  els,
-  frame,
   on,
-  radius,
+  solid,
+  drawn,
+  style,
+  look,
+  fb,
+  runs,
   weights,
+  resting,
+  like,
+  order,
 }: {
-  solid: Solid;
-  bonds: ParsedBond[];
-  els: string[];
-  frame: number;
   on: boolean;
-  radius: number;
-  weights?: number[];
+  solid: Solid;
+  /** The molecule as it is drawn: its bonds those any of its frames has, with its sticks to its rings' centres. */
+  drawn: Molecule3D;
+  style: Style3D;
+  look: Look;
+  fb: FrameBonds | null;
+  runs: readonly ChainRun[];
+  weights?: readonly number[];
+  /** The frame the molecule itself stands in now - null, on its way to another. */
+  resting: RefObject<number | null>;
+  /** The molecule's own finish, colours and lines as they are drawn now, and how much of it is seen (utils/stacks). */
+  like: () => (Alike & { seenBy: number }) | null;
+  /** The order the molecule is drawn in. */
+  order: number;
 }) {
-  const invalidate = useThree((s) => s.invalidate);
-  const mesh = useRef<THREE.InstancedMesh>(null!);
-  const level = useRef(0);
-  const heavy = useMemo(() => bonds.filter((b) => els[b.a1] !== "H" && els[b.a2] !== "H"), [bonds, els]);
-  const others = useMemo(() => solid.frames.map((_, i) => i).filter((i) => i !== frame), [solid, frame]);
-  // (made while shown or fading out; let go once faded out)
-  const [made, setMade] = useState(on);
-  if (on && !made) setMade(true);
-  const count = made ? Math.max(1, others.length * heavy.length) : 1;
-  useLayoutEffect(() => {
-    if (!made) {
-      mesh.current.count = 0;
-      return;
-    }
-    const m = new THREE.Matrix4();
-    const q = new THREE.Quaternion();
-    const a = new THREE.Vector3();
-    const b = new THREE.Vector3();
-    const mid = new THREE.Vector3();
-    const s = new THREE.Vector3();
-    const along = new THREE.Vector3();
-    const colour = new THREE.Color();
-    const most = weights ? Math.max(greatest(weights), 1e-12) : 1;
-    let k = 0;
-    for (const f of others) {
-      const p = solid.frames[f];
-      // (the likeliest dark; one a hundredth as likely, nearly white)
-      const w = weights ? Math.max(0, 1 + Math.log10(Math.max(weights[f] / most, 1e-6)) / 2) : 0.6;
-      colour.copy(LIGHT).lerp(DARK, w);
-      for (const bond of heavy) {
-        a.set(p[3 * bond.a1], p[3 * bond.a1 + 1], p[3 * bond.a1 + 2]);
-        b.set(p[3 * bond.a2], p[3 * bond.a2 + 1], p[3 * bond.a2 + 2]);
-        along.subVectors(b, a);
-        const length = along.length();
-        q.setFromUnitVectors(up, length > 1e-9 ? along.divideScalar(length) : up);
-        m.compose(mid.addVectors(a, b).multiplyScalar(0.5), q, s.set(radius * THIN, length, radius * THIN));
-        mesh.current.setMatrixAt(k, m);
-        mesh.current.setColorAt(k, colour);
-        k++;
-      }
-    }
-    mesh.current.count = k;
-    mesh.current.instanceMatrix.needsUpdate = true;
-    if (mesh.current.instanceColor) mesh.current.instanceColor.needsUpdate = true;
-    invalidate();
-  }, [made, solid, heavy, others, weights, radius, invalidate]);
-  useFrame((_, dt) => {
-    const to = on ? 1 : 0;
-    const v = to + (level.current - to) * Math.exp(-Math.min(dt, 1 / 30) / TAU);
-    level.current = Math.abs(v - to) < 0.01 ? to : v;
-    (mesh.current.material as THREE.MeshBasicMaterial).opacity = 0.85 * level.current;
-    mesh.current.visible = level.current > 0;
-    if (level.current !== to) invalidate();
-    else if (!on && made) setMade(false);
-  });
-  return (
-    <instancedMesh ref={mesh} args={[undefined, undefined, count]} frustumCulled={false} raycast={() => {}} renderOrder={99}>
-      <cylinderGeometry args={[1, 1, 1, 8]} />
-      <meshBasicMaterial transparent opacity={0} depthWrite={false} toneMapped={false} />
-    </instancedMesh>
+  const { gl, camera, scene, invalidate } = useThree();
+  const holder = useRef<THREE.Group>(null!);
+  const layer = useRef<TogetherLayer | null>(null);
+  useEffect(() => invalidate(), [on, solid, drawn, style, look, weights, invalidate]);
+  useEffect(
+    () => () => {
+      layer.current?.dispose();
+      layer.current = null;
+    },
+    [],
   );
+  // (just after the molecule itself: what it is drawn with this frame, theirs is)
+  useFrame((_, dt) => {
+    if (!on && !layer.current) return;
+    const now = like();
+    if (!now) return;
+    let l = layer.current;
+    const made = !l;
+    if (!l) {
+      l = layer.current = new TogetherLayer(now);
+      l.order = order + TOGETHER_ORDER;
+      l.ready = false;
+      holder.current.add(l.group);
+    }
+    const { moving, gone } = l.step({ on, drawn, solid, style, look, fb, runs, weights, resting: resting.current, like: now }, dt, now.seenBy);
+    if (made) {
+      const mine = l;
+      const ready = () => {
+        mine.ready = true;
+        invalidate();
+      };
+      void Promise.resolve(gl.compileAsync(mine.group, camera, scene)).then(ready, ready);
+    }
+    if (gone) {
+      l.dispose();
+      layer.current = null;
+    } else if (moving) invalidate();
+  }, FRAME_ORDER.molecules + 0.01);
+  return <group ref={holder} />;
 }
