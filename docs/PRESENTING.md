@@ -125,8 +125,9 @@ page; a talk is a way through it.
   its start as its slide comes, or as its step brings it, and a click on it
   pauses it or plays it on. A click elsewhere goes on. A drag elsewhere, the
   wheel and a pinch move and zoom the view freely - for a question; the veil
-  goes meanwhile, and the next key goes on from there. What works a molecule - its frames - is
-  not shown; what it says - a measurement's value - is.
+  goes meanwhile, and the next key goes on from there. What works a
+  molecule - its frames - is not shown; what it says - a measurement's
+  value - is.
 - **On and back go by a slide's steps** (*Steps*): on brings the slide's next
   step and, with the last of them done, the next slide; back takes the last
   step back and, with none done, goes to the slide before, all of its steps
@@ -215,9 +216,10 @@ text shown in it closes the list.
 
 - **A step's row** says the click that brings it - a number, where it waits
   for one; a line, where it starts with the one before; a clock, where it
-  starts after it, or by itself after the slide comes - what it is on, drawn small, how many more things, what
-  they do, and how long. At its end it eases open to its choices: *Starts*
-  and *Motion*, one row each, *Length*, and *Delete step*.
+  starts after it, or by itself after the slide comes - what it is on, drawn
+  small, how many more things, what they do, and how long. At its end it
+  eases open to its choices: *Starts* and *Motion*, one row each, *Length*,
+  and *Delete step*.
 - **The list and the page show each other**: a row pressed selects what it
   is on and brings it into view; what is selected on the page - all of it,
   or an atom of it - lights its rows, and brings the first into view.
