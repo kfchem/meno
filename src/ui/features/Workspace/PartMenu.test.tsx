@@ -203,6 +203,16 @@ describe("the right-click menu", () => {
     // (one arrow selected: "this"; nothing drawn, nothing of a drawing's)
     const one = menu(target({ selection: "here", drawing: false }), { onExport: none, onSlideAround: none, onBoxAround: none, scope: { ...scope, thing: "1 arrow", count: "1 arrow", more: false } });
     expect([one.icons, one.selIcons, one.listed]).toEqual([["Paste"], ["Cut", "Copy", "Delete selection"], ["Export…", "Slide around this", "Box around this"]]);
+    // (several things: lined up first of how they lie on the page, over a line - with no drawing, first of what is made round them)
+    const lineUp = { ways: [{ way: "left" as const, on: true }], set: none };
+    const after = (html: string, name: string) => new RegExp(`role="separator"[^>]*></div>(?:<div>)?<button[^>]*><span>${name}`).test(html);
+    const lined = menu(here, { onExport: none, onSlideAround: none, onBoxAround: none, scope, lineUp });
+    expect(lined.listed).toEqual(["Copy as SMILES", "Export…", "Line up", "Turn over left to right", "Turn over top to bottom", "Slide around these", "Box around these", "Save as abbreviation…"]);
+    expect(lined.chosen).toMatchObject({ "Line up": "Left edges" });
+    expect(["Line up", "Turn over left to right", "Slide around these", "Box around these"].filter((n) => after(lined.html, n))).toEqual(["Line up", "Slide around these"]);
+    const plain = menu(target({ selection: "here", drawing: false }), { onExport: none, onSlideAround: none, onBoxAround: none, scope: { ...scope, thing: "2 pictures", count: "2 pictures" }, lineUp });
+    expect(plain.listed).toEqual(["Export…", "Line up", "Slide around these", "Box around these"]);
+    expect(["Line up", "Slide around these", "Box around these"].filter((n) => after(plain.html, n))).toEqual(["Line up"]);
     // (opened on an atom of it: the atom's menu, no paste there)
     expect(menu({ ...here, kind: "atom", id: 1 }).icons).not.toContain("Paste");
   });
@@ -956,6 +966,29 @@ describe("a thing's menu holds only its own rows (docs/EDITOR-2D.md, *What a rig
     const two = menu(at, { ...selection, onColour: none, arrow, scope: { menu: "kind", thing: "This arrow", count: "2 arrows", more: true, ofKind: "2 arrows", whole: false } });
     expect([two.lines, two.rows, two.listed]).toEqual([["2 arrows"], [["Colour…", "Cut", "Copy", "Delete"]], m.listed]);
     expect(two.html).toContain('aria-label="Arrow"');
+  });
+
+  it("several of one kind - arrows, plus signs, words, shapes, cycles: lined up on their own menu, once; one alone, not", () => {
+    const lineUp = { ways: [{ way: "middle" as const, on: true }], set: none };
+    const arrow = { kind: null, setKind: none, heads: 1, setHeads: none, full: false, setFull: none, dash: false, setDash: none, weight: "regular", setWeight: none } as never;
+    const words = { font: <div aria-label="Font rows">rows</div>, bold: false, italic: false, list: false, onBold: none, onItalic: none, onList: none };
+    const shape = { width: null, onWidth: none, dash: false, onDash: none, onFront: none, onBack: none };
+    const cycle = { onIn: none, onOut: none, ccw: false, onTurn: none, gap: 0.75, setGap: none };
+    const extra = { ...selection, onColour: none, arrow, words, shape, cycle, captionAlign: { now: "left" as const, set: none }, onFitWords: none, lineUp };
+    const listed = {
+      arrow: ["Kind", "Heads", "Line", "Dashed line", "Line up", "Arrow style…"],
+      plus: ["Line up"],
+      caption: ["Align", "Line up", "As wide as its words"],
+      shape: ["Line", "Dashed line", "Line up", "Bring to front", "Send to back"],
+      cycle: ["Arrow coming in", "Arrow going out", "Line up", "Turn anticlockwise", "Arrows"],
+    } as const;
+    for (const kind of ["arrow", "plus", "caption", "shape", "cycle"] as const) {
+      const [at, own] = one(kind, "This");
+      const m = menu(at, { ...extra, scope: { menu: "kind", thing: "This", count: "2 of it", more: true, ofKind: "2 of it", whole: false } });
+      expect(m.listed, kind).toEqual(listed[kind]);
+      expect(m.chosen, kind).toMatchObject({ "Line up": "Middles" });
+      expect(menu(at, { ...extra, ...own }).listed, kind).not.toContain("Line up");
+    }
   });
 
   it("a plus sign: cut, copy, Delete - nothing listed", () => {

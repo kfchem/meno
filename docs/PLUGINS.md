@@ -1036,7 +1036,9 @@ fills.
   role it fills says to add it there (the maintainer, 2026-10-06).
 - **Starting it.** Once set up, the worker starts the first time it is
   asked for, not when Meno starts. In practice that is as soon as a
-  structure is drawn in 3D or a step asks for it; the drawing's own checks - too many
+  structure is drawn in 3D or a step asks for it, and for a plugin that
+  looks names up as a name is typed, before it is sent, where the person
+  has allowed it before (EDITOR-2D.md, *A name looked up*); the drawing's own checks - too many
   bonds, R and S - are Meno's and start no plugin, nor does a SMILES
   typed, pasted or made by a step, which Meno reads itself. Its first
   import may take a while; up to 90 s is allowed.
@@ -1112,7 +1114,9 @@ fills.
   structure being made, or on an atom map's 3D structures, lets go of what
   that making asked and nothing else. A request let go of while it waits
   is taken out of the queue; one let go of while the worker is on it stops
-  that worker, and what waits is handed to one started in its place. A
+  that worker, and what waits is handed to one started in its place - on
+  the network's record, where it was on the network, as stopped by the
+  person, not as failed (docs/ARCHITECTURE.md). A
   worker that stops of itself fails the request it was on and those
   waiting, each saying the plugin stopped; the next request starts it
   afresh.
@@ -1235,7 +1239,7 @@ The same for every plugin and for Meno's own parts:
     to a plugin whose role says `pictures: true` (*Roles*, above): it
     gives it to its model as an image, with that row's answer; a plugin
     that does not say so is never offered `look`, and is sent no picture;
-  - for *A structure found by its name*, `find_name {name, most}` (answered
+  - for *A structure found by its name*, `find_name {name, most, unasked}` (answered
     `{found, more}` - at most `most` compounds the database holds under
     exactly that name, in its own order, each `{id, page, title, smiles,
     formula, charge, centres, doubleBonds, parts}`: its id as it writes it,
@@ -1243,7 +1247,19 @@ The same for every plugin and for Meno's own parts:
     its SMILES with configurations and isotopes, its formula and charge,
     its stereocentres and stereo double bonds, each `{defined, undefined}`,
     and its covalently bound parts; and how many more it has - or
-    `{none: true}`, or `{error}` in its words). In place of `smiles`, a
+    `{none: true}`, or `{error}` in its words). `unasked`, always true, asks
+    the plugin to say beside `found` and `more` which entries under the name
+    it could not look up now - a service it needs for them did not answer,
+    say: `unasked: [{id, title}]`, empty where none was left out. Only an
+    answer known to be whole is kept by Meno, `{none: true}` or one whose
+    `unasked` is empty; one with some is offered in rows, never drawn at once,
+    and says how many ("1 more could not be looked up now"). A plugin that does
+    not know the field ignores it and answers without it, as before: what it
+    found is drawn or offered as ever, and never kept, as Meno cannot tell
+    whether any was left out. A plugin gives the field only where asked
+    for it: a Meno made before it refuses an answer that has it. With nothing
+    found and some not looked up, the answer is an `{error}`, never
+    `{none: true}`. In place of `smiles`, a
     MOL block (`molblock`, at most 200 000 characters), where the
     database gives a drawing; one of the two, never both. And a plugin
     whose database gives the structure alone may give only `{id, page,

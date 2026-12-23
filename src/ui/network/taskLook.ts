@@ -4,6 +4,7 @@ import type { NetConnection, NetTask } from "../../lib/net/network";
 const STOPPED: Record<NonNullable<NetTask["stopped"]>, string> = {
   offline: "stopped: Meno is offline",
   withdrawn: "stopped: no longer allowed",
+  person: "stopped by you",
 };
 
 /**
@@ -20,8 +21,22 @@ export function taskLook(task: NetTask, conns: NetConnection[]) {
     running,
     stopped,
     failed: !running && !stopped && task.outcome === "failed",
+    ...wentTo(conns),
+  };
+}
+
+/** Where connections went, each host once - those refused aside, those cut as their task was stopped kept - and those refused. */
+export function wentTo(conns: readonly NetConnection[]) {
+  return {
     refused: conns.filter((c) => c.outcome === "blocked" && !c.stopped),
-    // (where it went: those refused aside, those cut as it was stopped kept)
     hosts: [...new Set(conns.filter((c) => c.outcome !== "blocked" || c.stopped).map((c) => c.host))],
   };
+}
+
+/** How a connection ended, or that it is open, as its row in the record says it. */
+export function endedSaid(c: NetConnection): string {
+  const took = `${(((c.ended ?? c.started) - c.started) / 1000).toFixed(1)} s`;
+  if (c.outcome === "open") return "open";
+  if (c.outcome === "done") return c.stopped === "person" ? `stopped by you after ${took}` : `done in ${took}`;
+  return `${c.outcome}${c.reason ? `: ${c.reason}` : ""}`;
 }

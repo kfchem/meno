@@ -20,6 +20,7 @@
  */
 import { insidePolygon, segmentsCross, type Point } from "./geometry";
 import { markFaults } from "./marksRead";
+import { notConvex, sixRingDrawn } from "../chem/perception/projection/recognise";
 import { ringShape } from "../chem/perception/projection/ringShape";
 import type { Molecule, RingSystem } from "./perceive";
 import type { Configuration } from "../chem/smiles";
@@ -734,18 +735,14 @@ function findFormsView(mol: Molecule, given: RingSystem, asSeen = false, fewerTh
         if (!E.every(onD)) continue;
         if (E.filter((e) => Math.abs(e.y) < 1e-6).length > (L === 5 ? 1 : 0)) continue;
         if (E.some((e) => ownMath.hypot(e.x, e.y) < 0.7 - 1e-6 || ownMath.hypot(e.x, e.y) > 1.25 + 1e-6)) continue;
-        const turns = E.map((e, k) => Math.sign(e.x * E[(k + 1) % L].y - e.y * E[(k + 1) % L].x));
-        const convex = turns.every((t) => t === turns[0]);
+        const convex = !notConvex(P);
         const dirs = E.map((e) => `${Math.round(degOf(e))}${Math.abs(ownMath.hypot(e.x, e.y) - 1) > 0.02 ? `:${ownMath.hypot(e.x, e.y).toFixed(2)}` : ""}`).join(",");
         let form: string;
         let chair = false;
         if (L === 6) {
-          const vertical = E.some((e) => Math.abs(e.x) < 1e-6);
-          if (convex) form = `flat six-ring (${dirs})`;
-          else {
-            chair = true;
-            form = `${vertical ? "upright" : "lying"} chair (${dirs})`;
-          }
+          // (a ring with its opposite sides parallel: flat, or a chair - lying or upright, told where the drawing is finished, `kindOf`)
+          chair = !convex;
+          form = `${chair ? "chair" : "flat six-ring"} (${dirs})`;
         } else form = `five-ring ${convex ? "convex" : "concave"} (${dirs})`;
         out.push({ pos, form, chair });
       }
@@ -946,8 +943,7 @@ function findFormsView(mol: Molecule, given: RingSystem, asSeen = false, fewerTh
       const f = st.forms.get(r) ?? "";
       if (/^as seen/.test(f)) return "as the solid is seen";
       if (/flat six-ring/.test(f)) return "flat six-ring";
-      if (/upright chair/.test(f)) return "upright chair";
-      if (/lying chair/.test(f)) return "lying chair";
+      if (/chair/.test(f)) return sixRingDrawn(rings[r].map((i) => pts[i])) === "lying chair" ? "lying chair" : "upright chair";
       // (a five-ring by its sides: two vertical sides - an envelope seen from the side; a level side - one seen from the front)
       const m = f.match(/five-ring \w+ \(([^)]*)\)/);
       if (m) {
