@@ -51,7 +51,6 @@
 // G3, G5 (from 3D every centre is given). Paclitaxel has its own line, both ways. The bench's metals (organometallics.json): each drawn
 // from its label as Quick Add draws one (utils/quickAddSmiles `namedDrawn`, a group drawn out - not through the door), then placed as a
 // structure through the door: G2 and G3; one the layout refuses is left as it came, as placement leaves it, and named.
-// Left out: halichondrin B - the seed's flat drawing puts two of its atoms 0.03 of a bond apart, which no placement is asked to mend.
 //
 // Not through the door, each for its reason (docs/LAYOUT-2D.md, *A structure from a plugin*): Clean-up of part of a structure (it
 // lays out what is selected, the rest held); a conversation's rewrite of a structure (its atoms kept where they were); a file read
@@ -95,8 +94,7 @@ vi.mock("../../../../lib/roles/worker", () => ({
 
 const root = fileURLToPath(new URL("../../../../../", import.meta.url));
 const read = (f: string) => JSON.parse(readFileSync(resolve(root, "scripts/layout", f), "utf8")).molecules as { name: string; smiles?: string; label?: string }[];
-const LEFT_OUT = new Map([["Halichondrin B", "the seed's flat drawing puts two of its atoms 0.03 of a bond apart"]]);
-const bench = [...read("molecules.json"), ...read("heldout.json")].filter((m) => m.smiles && !LEFT_OUT.has(m.name)) as { name: string; smiles: string }[];
+const bench = [...read("molecules.json"), ...read("heldout.json")].filter((m) => m.smiles) as { name: string; smiles: string }[];
 const open = [...bench.filter((m) => m.name === "Aconitine"), ...bench.filter((m) => m.name !== "Aconitine")]
   .filter((m) => m.smiles.includes("@"))
   .map((m) => ({ name: m.name, smiles: m.smiles.replace(/@+/g, "") }));
@@ -430,7 +428,6 @@ describe("one door: a structure placed is drawn as the Clean-up key draws it", (
       `G8 given: ${sugared.length} with a sugar unit (${sugared.join(", ")})`,
       ...Object.entries(unturned).map(([w, names]) => `${w} given: not offered for ${names.length}, ${w === "H1" ? "no stereocentre carrying an H" : "a ring system in perspective"} (${names.join(", ")})`),
       `H2 given: ${hKept.length} drawn with an H kept, none asked (${hKept.join(", ")})`,
-      ...[...LEFT_OUT].map(([name, why]) => `left out: ${name} - ${why}`),
       ...asCame.map((s) => `metal left as it came, the layout refusing it: ${s}`),
       ...Object.values(fails).flat(),
     ];
