@@ -67,6 +67,19 @@ describe("what a superposition's chip says", () => {
     expect(rows.flat().join(" ")).not.toMatch(/\b[RSEZ]\b/);
   });
 
+  it("the double bond whose groups are on the other sides, named - never by E or Z", async () => {
+    const alkene = (b1: string, b2: string) =>
+      molecule(
+        [["C", [0, 0, 0]], ["C", [0, 0, 1.34]], ["Br", [1.3, 0, -0.75]], ["C", [-1.3, 0, -0.75]], [b1, [1.3, 0, 2.09]], [b2, [-1.3, 0, 2.09]]],
+        [[0, 1, 2], [0, 2, 1], [0, 3, 1], [1, 4, 1], [1, 5, 1]],
+      );
+    const { state, said } = page([alkene("Cl", "C"), moved(alkene("C", "Cl"))]);
+    await state().superpose3d(1, [2]);
+    const { rows } = said();
+    expect(rows).toContainEqual(["", "Opposite geometry at C1=C2"]);
+    expect(rows.flat().join(" ")).not.toMatch(/\b[RSEZ]\b/);
+  });
+
   it("chains: both numbers, which chain is on which, and how alike", async () => {
     const letters = "MKTAYIAKQRQISFVKSHFSRQ";
     const places = [...letters].map((_, k) => onHelix(k));

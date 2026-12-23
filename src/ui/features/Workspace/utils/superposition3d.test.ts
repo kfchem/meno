@@ -365,6 +365,19 @@ describe("structures superposed", () => {
     expect(thingsSelected(state(), styleOf(DEFAULT_STYLE_CHOICE))).toHaveLength(1);
   });
 
+  it("lined up by the room of them all, whichever of them is selected", async () => {
+    const longer = molecule([...bent.atoms.map((a): [string, [number, number, number]] => [a.el, [a.x, a.y, a.z]]), ["C", [-2.1, 1.4, -0.5]], ["C", [-3.4, 1.9, -1.1]]], [[0, 1, 1], [1, 2, 1], [2, 3, 1], [1, 4, 1], [4, 5, 1], [5, 6, 1]]);
+    const { store, state } = editor([bent, moved(longer), bent]);
+    await state().superpose3d(1, [2]);
+    const room = (id: number) => {
+      store.setState({ sel3d: new Set([id]) });
+      return thingsSelected(state(), styleOf(DEFAULT_STYLE_CHOICE)).map((t) => t.box);
+    };
+    expect(room(1)).toEqual(room(2));
+    const [all, one] = [room(1)[0], room(3)[0]];
+    expect(all.x1 - all.x0 + all.y1 - all.y0).toBeGreaterThan(one.x1 - one.x0 + one.y1 - one.y0 + 1);
+  });
+
   it("one that stood in a stack: out of it, and the stack as it was", async () => {
     const { doc, state } = editor([bent, elsewhere, third, bent]);
     doc.edit("stack", (d) => [2, 3, 4].reduce((on, id) => changeMolecule3d(on, id, (m) => ({ ...m, stack: { id: 1, spread: true as const } })), d));
