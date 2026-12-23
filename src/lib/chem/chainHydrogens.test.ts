@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { inventedChain, type InventedResidue } from "../../testing/inventedChain";
-import { chainHydrogens, chainResidues, chainsSurvey, chainsTotal, FORMS, type ChainMolecule, type Chosen, type SiteKind } from "./chainHydrogens";
+import { bareOf, chainHydrogens, chainResidues, chainsSurvey, chainsTotal, FORMS, type ChainMolecule, type Chosen, type SiteKind } from "./chainHydrogens";
 import { RESIDUES } from "./chainResidues";
-import { torsionOf, type Point } from "./placeHydrogens";
+import { opposite, torsionOf, type Point } from "./placeHydrogens";
 
 /** The chains' hydrogens with each site as it stands at first, a histidine's on its delta nitrogen - or by kind. */
 function put(m: ChainMolecule, by: Partial<Record<SiteKind, string>> = {}) {
@@ -17,6 +17,8 @@ function put(m: ChainMolecule, by: Partial<Record<SiteKind, string>> = {}) {
   return { ...r, survey, of, charge, names: (seq: number, chain?: string) => of(seq, chain).map((h) => h.name).sort() };
 }
 const at = (m: ChainMolecule, seq: number, name: string) => m.atoms[m.atoms.findIndex((_, i) => m.biopolymer.names[i] === name && m.biopolymer.residues[m.biopolymer.residueOf[i]].seq === seq)];
+/** The same, where a test has an `at` of its own. */
+const atOf = at;
 const apart = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 const angle = (a: Point, b: Point, c: Point) => {
   const [u, v] = [a, c].map((p) => ({ x: p.x - b.x, y: p.y - b.y, z: p.z - b.z }));
@@ -174,7 +176,7 @@ describe("what follows from a residue's bonds", () => {
     expect(r.names(2).filter((n) => n.startsWith("HD"))).toEqual(["HD21"]);
     expect(r.names(3)).toEqual(["H", "HA", "HB2", "HB3"]);
     expect(r.names(5, "B")).toEqual(["H1", "H2", "H3", "HA", "HB"]);
-    expect(r.survey.linked).toEqual([1, 2, 4]);
+    expect(r.survey.linked).toEqual([[1, 4], [2, 4]]);
   });
   it("gives a lysine bonded to a carbonyl an amide's one hydrogen, and leaves one bonded to another carbon", () => {
     const amide = inventedChain([{ name: "GLY" }, { name: "LYS" }, { name: "GLY", end: true }, { name: "GLY", chain: "B" }], { links: [[1, "NZ", 3, "C"]] });
@@ -184,7 +186,164 @@ describe("what follows from a residue's bonds", () => {
   });
 });
 
+describe("water beside a chain", () => {
+  const CHAIN: InventedResidue[] = [{ name: "GLY" }, { name: "ASP" }, { name: "SER" }, { name: "GLY", end: true }];
+  /** The bonds an older Meno found by distance alone put back: each water to the atom it is near. */
+  const older = (m: ReturnType<typeof inventedChain>) => {
+    const wet = m.atoms.flatMap((_, i) => (m.biopolymer.residues[m.biopolymer.residueOf[i]].name === "HOH" ? [i] : []));
+    const more = wet.flatMap((i) => m.atoms.flatMap((a, k) => (k !== i && apart(a, m.atoms[i]) < 1.45 ? [{ a1: k, a2: i, order: 1 }] : [])));
+    expect(more.length).toBe(wet.length);
+    return { ...m, bonds: [...m.bonds, ...more] };
+  };
+  it("is bonded to none of its atoms, however near: an acid is asked of, an OH and a CH2 keep their hydrogens", () => {
+    const dry = put(inventedChain(CHAIN));
+    const wet = inventedChain(CHAIN, { waters: [[1, "OD2", 1.25], [2, "OG", 1.4], [1, "CB", 1.4]] });
+    // (opened now, and as a molecule saved before has it)
+    for (const m of [wet, older(wet)]) {
+      const r = put(m);
+      expect([r.survey.left, r.survey.linked]).toEqual([[], []]);
+      expect(r.survey.sites.map((s) => [s.kind, s.start])).toEqual([["start", "charged"], ["asp", "charged"], ["end", "charged"]]);
+      expect([r.names(2), r.charge(2)]).toEqual([["H", "HA", "HB2", "HB3"], -1]);
+      expect([r.names(3), r.charge(3)]).toEqual([["H", "HA", "HB2", "HB3", "HG"], 0]);
+      expect(r.hydrogens.length).toBe(dry.hydrogens.length);
+      // (such a bond is none, and goes)
+      expect([...r.none]).toEqual(m.bonds.flatMap((_, k) => (k >= wet.bonds.length ? [k] : [])));
+    }
+  });
+  it("on a metal is the metal's, and takes nothing from the residue that holds it", () => {
+    const m = inventedChain([{ name: "GLY" }, { name: "HIS" }, { name: "GLY", end: true }], { metals: [{ el: "Zn", to: [[1, "NE2"]] }], waters: [[1, "ND1", 6]] });
+    const [zn, o] = [m.atoms.findIndex((a) => a.el === "Zn"), m.biopolymer.names.length - 1];
+    const r = put({ ...m, bonds: [...m.bonds, { a1: zn, a2: o, order: 1 }] });
+    expect([r.none.size, r.survey.onMetal, r.names(2)]).toEqual([0, [1], ["H", "HA", "HB2", "HB3", "HD1", "HD2", "HE1"]]);
+  });
+});
+
+describe("a cap on a protein's chain", () => {
+  // (each cap with what it closes: its hydrogens by name; and the residue it is on, an end no more)
+  it.each([
+    ["ACE", ["H1", "H2", "H3"]],
+    ["FOR", ["H1"]],
+    ["NH2", ["HN1", "HN2"]],
+    ["NME", ["H1", "H2", "H3", "HN2"]],
+  ] as const)("%s is given its own", (name, names) => {
+    const first = name === "ACE" || name === "FOR";
+    const m = inventedChain(first ? [{ name }, { name: "ALA" }, { name: "GLY", end: true }] : [{ name: "GLY" }, { name: "ALA" }, { name }]);
+    const cap = first ? 1 : 3;
+    const r = put(m);
+    expect([r.survey.left, r.survey.open, r.survey.linked, r.survey.given]).toEqual([[], [], [], [0, 1, 2]]);
+    expect([r.names(cap), r.charge(cap)]).toEqual([[...names], 0]);
+    expect(r.names(2)).toEqual(["H", "HA", "HB1", "HB2", "HB3"]);
+    expect(r.survey.sites.map((s) => s.kind)).toEqual([first ? "end" : "start"]);
+    // (every atom's bonds and hydrogens fill its valence)
+    const valence: Record<string, number> = { C: 4, N: 3, O: 2 };
+    m.atoms.forEach((a, i) => {
+      const bonds = m.bonds.reduce((s, b, k) => s + (b.a1 === i || b.a2 === i ? (r.orders.get(k) ?? 1) : 0), 0);
+      expect(bonds + r.hydrogens.filter((h) => h.on === i).length).toBe(valence[a.el] + r.charges.get(i)!);
+    });
+  });
+  it("puts an amide's two in the plane of its carbonyl, 120 degrees from its bond, and an acetyl's first over its C=O", () => {
+    const amide = inventedChain([{ name: "GLY" }, { name: "ALA" }, { name: "NH2" }]);
+    const [h1, h2] = ["HN1", "HN2"].map((n) => put(amide).of(3).find((h) => h.name === n)!);
+    const [ca, c, n] = [at(amide, 2, "CA"), at(amide, 2, "C"), at(amide, 3, "N")];
+    expect([torsionOf(ca, c, n, h1), Math.abs(torsionOf(ca, c, n, h2)), angle(c, n, h1), apart(n, h2)].map((v) => Math.round(v * 100) / 100 + 0)).toEqual([0, 180, 120, 1.01]);
+    const acetyl = inventedChain([{ name: "ACE" }, { name: "GLY", end: true }]);
+    const first = put(acetyl).of(1).find((h) => h.name === "H1")!;
+    expect(Math.abs(torsionOf(at(acetyl, 2, "N"), at(acetyl, 1, "C"), at(acetyl, 1, "CH3"), first))).toBeCloseTo(180, 3);
+  });
+  it("keeps the hydrogens it has already, and is not said to be left", () => {
+    const m = inventedChain([{ name: "GLY" }, { name: "ALA" }, { name: "NH2" }]);
+    const n = m.atoms.indexOf(at(m, 3, "N"));
+    const hs = put(m).of(3);
+    const had = {
+      atoms: [...m.atoms, ...hs.map((h) => ({ el: "H", x: h.x, y: h.y, z: h.z }))],
+      bonds: [...m.bonds, ...hs.map((_, k) => ({ a1: n, a2: m.atoms.length + k, order: 1 }))],
+      biopolymer: { ...m.biopolymer, names: [...m.biopolymer.names, "HN1", "HN2"], residueOf: [...m.biopolymer.residueOf, 2, 2] },
+    };
+    const r = chainHydrogens(had, chainsSurvey(had).sites.map((s) => s.start))!;
+    expect([chainsSurvey(had).left, chainsSurvey(had).open, chainsSurvey(had).given]).toEqual([[], [], [0, 1]]);
+    expect(r.hydrogens.length).toBe(put(m).hydrogens.length - 2);
+  });
+  it("is left and named with an atom missing, and is nothing's where it is on no chain", () => {
+    const part = inventedChain([{ name: "ACE", without: ["O", "CH3"] }, { name: "GLY" }, { name: "GLY", end: true }]);
+    expect(chainsSurvey(part).left).toEqual([{ residue: 0, why: "missing", names: ["O", "CH3"] }]);
+    expect(put(part).names(2)).toEqual(["H", "HA2", "HA3"]);
+    const loose = inventedChain([{ name: "GLY" }, { name: "GLY", end: true }, { name: "NH2", gap: true }]);
+    expect(chainResidues(loose)).toEqual([0, 1]);
+  });
+});
+
+describe("a residue after two found at one place", () => {
+  it.each([[undefined], [true as const]])("has its own hydrogens, bonded once whichever of them is there", (inTurn) => {
+    const m = inventedChain([{ name: "GLY" }, { name: "ASP" }, { name: "SER" }, { name: "GLY" }, { name: "GLY", end: true }], { either: { at: 2, name: "ALA", ...(inTurn ? { inTurn } : {}) } });
+    const r = put(m);
+    // (either said once, however the entry lists their atoms)
+    expect(r.survey.left.map((l) => [l.why, m.biopolymer.residues[l.residue].name])).toEqual([["twice", "SER"], ["twice", "ALA"]]);
+    expect([r.names(2), r.names(3), r.names(4), r.names(5)]).toEqual([["H", "HA", "HB2", "HB3"], [], ["H", "HA2", "HA3"], ["H", "HA2", "HA3"]]);
+    expect([r.survey.open, r.survey.linked]).toEqual([[], []]);
+    const h = r.of(4).find((x) => x.name === "H")!;
+    expect(angle(at(m, 3, "C"), at(m, 4, "N"), h)).toBeCloseTo(angle(at(m, 4, "CA"), at(m, 4, "N"), h), 3);
+  });
+});
+
+/** A chain with its hydrogens put, as the entry then holds them. */
+function added(m: ReturnType<typeof inventedChain>, r = put(m)) {
+  const bp = m.biopolymer;
+  return {
+    atoms: [...m.atoms, ...r.hydrogens.map((h) => ({ el: "H", x: h.x, y: h.y, z: h.z }))],
+    bonds: [...m.bonds, ...r.hydrogens.map((h, k) => ({ a1: h.on, a2: m.atoms.length + k, order: 1 }))],
+    biopolymer: { ...bp, names: [...bp.names, ...r.hydrogens.map((h) => h.name)], residueOf: [...bp.residueOf, ...r.hydrogens.map((h) => bp.residueOf[h.on])] },
+  };
+}
+
+describe("what an entry is still without", () => {
+  const WHOLE: InventedResidue[] = [{ name: "GLY" }, { name: "PRO" }, { name: "SER" }, { name: "GLY", end: true }];
+  const none = { residues: 0, ends: 0, waters: 0, others: 0 };
+  it("is nothing of a chain whose every residue has them, at its ends too", () => {
+    expect(bareOf(added(inventedChain(WHOLE)))).toEqual(none);
+    expect(bareOf(added(inventedChain([{ name: "ACE" }, { name: "ALA" }, { name: "NH2" }])))).toEqual(none);
+    expect(bareOf(added(inventedChain([{ name: "DA", end: true }, { name: "DT" }, { name: "G" }])))).toEqual(none);
+    // (a metal's, and its chloride's, none to have)
+    expect(bareOf(added(inventedChain([{ name: "GLY" }, { name: "HIS" }, { name: "GLY", end: true }], { metals: [{ el: "Zn", to: [[1, "NE2"]] }] })))).toEqual(none);
+  });
+  it("is a residue whose carbons have none, those on its nitrogen and oxygen given; one bonded to another at that carbon has its own", () => {
+    const m = added(inventedChain(WHOLE));
+    const polar = m.atoms.map((a, i) => a.el !== "H" || m.bonds.some((b) => (b.a2 === i && m.atoms[b.a1].el !== "C") || (b.a1 === i && m.atoms[b.a2].el !== "C")));
+    const place = polar.map((k, i) => (k ? polar.slice(0, i).filter(Boolean).length : -1));
+    const only = {
+      atoms: m.atoms.filter((_, i) => polar[i]),
+      bonds: m.bonds.flatMap((b) => (polar[b.a1] && polar[b.a2] ? [{ ...b, a1: place[b.a1], a2: place[b.a2] }] : [])),
+      biopolymer: { ...m.biopolymer, names: m.biopolymer.names.filter((_, i) => polar[i]), residueOf: m.biopolymer.residueOf.filter((_, i) => polar[i]) },
+    };
+    expect(bareOf(only)).toEqual({ ...none, residues: 4 });
+    const bound = inventedChain([{ name: "GLY" }, { name: "SER" }, { name: "GLY", end: true }, { name: "ALA", chain: "B", end: true }], { links: [[1, "OG", 3, "CB"]] });
+    expect(bareOf(added(bound))).toEqual(none);
+  });
+  it("is a water, a residue left, a chain cut either side of a gap or at its end, and a lone nitrogen", () => {
+    expect(bareOf(added(inventedChain(WHOLE, { water: true })))).toEqual({ ...none, waters: 1 });
+    expect(bareOf(added(inventedChain([{ name: "GLY" }, { name: "LYS", without: ["NZ"] }, { name: "GLY", end: true }])))).toEqual({ ...none, residues: 1 });
+    expect(bareOf(added(inventedChain([{ name: "GLY" }, { name: "ALA" }, { name: "PRO", gap: true, seq: 9 }, { name: "GLY", seq: 10, end: true }])))).toEqual({ ...none, ends: 2 });
+    expect(bareOf(added(inventedChain([{ name: "GLY" }, { name: "ALA" }])))).toEqual({ ...none, ends: 1 });
+    expect(bareOf(added(inventedChain([{ name: "A" }, { name: "G", gap: true, seq: 5 }])))).toEqual({ ...none, ends: 2 });
+    expect(bareOf(added(inventedChain([{ name: "GLY" }, { name: "ASP" }, { name: "SER" }, { name: "GLY", end: true }], { either: { at: 2, name: "ALA", inTurn: true } })))).toEqual({ ...none, residues: 1 });
+    const m = added(inventedChain(WHOLE, { water: true }));
+    const as = (name: string, el: string, charge?: number) => {
+      const o = m.biopolymer.residues.findIndex((r) => r.name === "HOH");
+      return { ...m, atoms: m.atoms.map((a, i) => (m.biopolymer.residueOf[i] === o ? { ...a, el, ...(charge ? { charge } : {}) } : a)), biopolymer: { ...m.biopolymer, residues: m.biopolymer.residues.map((r, i) => (i === o ? { ...r, name } : r)) } };
+    };
+    expect([bareOf(as("NH4", "N", 1)), bareOf(as("CL", "Cl")), bareOf(as("O", "O", -2))]).toEqual([{ ...none, others: 1 }, none, none]);
+  });
+});
+
 describe("what is not in the entry", () => {
+  it("puts nothing on a first nitrogen, or a last O3', where the entry says its chain has more beyond it", () => {
+    const m = inventedChain([{ name: "GLY" }, { name: "ALA" }, { name: "GLY", end: true }]);
+    const first = { ...m, biopolymer: { ...m.biopolymer, residues: m.biopolymer.residues.map((r, i) => (i ? r : { ...r, unseen: "before" as const })) } };
+    const r = put(first);
+    expect([r.survey.sites.map((s) => s.kind), r.survey.open, r.names(1), r.charge(1)]).toEqual([["end"], [0], ["HA2", "HA3"], 0]);
+    const rna = inventedChain([{ name: "A", end: true }, { name: "G" }]);
+    const last = { ...rna, biopolymer: { ...rna.biopolymer, residues: rna.biopolymer.residues.map((r, i) => (i ? { ...r, unseen: "after" as const } : r)) } };
+    expect([put(rna).names(2).includes("HO3'"), put(last).names(2).includes("HO3'"), put(last).survey.open]).toEqual([true, false, [1]]);
+  });
   it("leaves a residue with atoms missing as it is, and names them", () => {
     const m = inventedChain([{ name: "GLY" }, { name: "LYS", without: ["CE", "NZ"] }, { name: "ALA", end: true }]);
     const r = put(m);
@@ -317,9 +476,14 @@ describe("where the hydrogens stand", () => {
     ["DA", "DC", "DG", "DT"],
   ].map((names) => names.map((name, k) => ({ name, ...(k === names.length - 1 && names.length === 5 ? { end: true as const } : {}) })));
   /** Each hydrogen with its atom, its atom's other neighbours, and what kind of atom it is on. */
-  const all = CHAINS.flatMap((residues) => {
+  const made = CHAINS.map((residues) => {
     const m = inventedChain(residues);
-    const r = put(m, { asp: "second", his: "both" });
+    return { m, r: put(m, { asp: "second", his: "both" }) };
+  });
+  it("on every atom that carries them: nothing of any residue of the table is without, but a nucleotide's first phosphate with no third oxygen", () => {
+    for (const { m, r } of made) expect(bareOf(added(m, r))).toEqual({ residues: 0, ends: m.biopolymer.names.includes("P") ? 1 : 0, waters: 0, others: 0 });
+  });
+  const all = made.flatMap(({ m, r }) => {
     return r.hydrogens.map((h) => {
       const near = m.bonds.flatMap((b) => (b.a1 === h.on ? [b.a2] : b.a2 === h.on ? [b.a1] : []));
       const double = m.bonds.some((b, k) => (b.a1 === h.on || b.a2 === h.on) && r.orders.get(k) === 2);
@@ -372,6 +536,53 @@ describe("where the hydrogens stand", () => {
       }
     }
     expect([pairs > 40, alone > 60]).toEqual([true, true]);
+  });
+  describe("of an atom whose three neighbours lie nearly in a plane with it", () => {
+    // (three neighbours at unlike angles about the atom, which stands `up` out of their plane)
+    const three = (up: number): Point[] => [0, 100, 215].map((t, k) => ({ x: (1.4 + k / 10) * Math.cos((t * Math.PI) / 180), y: (1.4 + k / 10) * Math.sin((t * Math.PI) / 180), z: -up }));
+    const O = { x: 0, y: 0, z: 0 };
+    const at = (up: number) => opposite(O, three(up), 1.09);
+    it("stands off the plane, as far from each: never over one of them", () => {
+      for (const up of [0.6, 0.3, 0.1, 0.03, 1e-3, 1e-6]) {
+        const h = at(up);
+        const angles = three(up).map((p) => angle(p, O, h));
+        expect(Math.max(...angles) - Math.min(...angles)).toBeLessThan(1e-4);
+        expect([angles[0] >= 90, h.z > 0, apart(h, O)]).toEqual([true, true, expect.closeTo(1.09, 6)]);
+      }
+    });
+    it("on the side the atom stands out to, either hand, and turns there little by little as it flattens", () => {
+      for (const up of [0.5, 0.05, 1e-4]) expect([Math.sign(at(up).z), Math.sign(at(-up).z)]).toEqual([1, -1]);
+      let most = 0;
+      for (let up = 0.6; up > 0.002; up -= 0.002) most = Math.max(most, apart(at(up), at(up - 0.002)));
+      expect(most).toBeLessThan(0.01);
+      expect(Math.hypot(at(1e-6).x, at(1e-6).y)).toBeLessThan(1e-4);
+    });
+    it("keeps an amino acid's hand: looking from its H, its C=O, side chain and N clockwise, its alpha carbon pressed almost flat", () => {
+      const made = inventedChain([{ name: "GLY" }, { name: "ALA" }, { name: "GLY", end: true }]);
+      const hand = (p: Point, a: Point, b: Point, d: Point) => {
+        const [u, v, w] = [a, b, d].map((q) => ({ x: q.x - p.x, y: q.y - p.y, z: q.z - p.z }));
+        return u.x * (v.y * w.z - v.z * w.y) + u.y * (v.z * w.x - v.x * w.z) + u.z * (v.x * w.y - v.y * w.x);
+      };
+      // (an L-alanine: the invented chain, or its mirror image)
+      const L = hand(atOf(made, 2, "CA"), atOf(made, 2, "N"), atOf(made, 2, "C"), atOf(made, 2, "CB")) > 0 ? 1 : -1;
+      const m = { ...made, atoms: made.atoms.map((a) => ({ ...a, x: a.x * L })) };
+      const ca = m.atoms.indexOf(atOf(m, 2, "CA"));
+      const [n, c, cb] = ["N", "C", "CB"].map((x) => atOf(m, 2, x));
+      // (the foot of the alpha carbon in its neighbours' plane, and the way out of it to where it stands)
+      const [u, v] = [c, cb].map((q) => ({ x: q.x - n.x, y: q.y - n.y, z: q.z - n.z }));
+      const w = { x: u.y * v.z - u.z * v.y, y: u.z * v.x - u.x * v.z, z: u.x * v.y - u.y * v.x };
+      const k = ((m.atoms[ca].x - n.x) * w.x + (m.atoms[ca].y - n.y) * w.y + (m.atoms[ca].z - n.z) * w.z) / (w.x ** 2 + w.y ** 2 + w.z ** 2);
+      const out = (part: number) => ({ ...m.atoms[ca], x: m.atoms[ca].x - k * w.x * (1 - part), y: m.atoms[ca].y - k * w.y * (1 - part), z: m.atoms[ca].z - k * w.z * (1 - part) });
+      // (just past the plane, which coordinates do not tell from in it: L, as its name is; further, the coordinates' own)
+      for (const part of [1, 0.2, 0.02, 0, -0.02, -0.2, -1]) {
+        const pressed = { ...m, atoms: m.atoms.map((a, i) => (i === ca ? out(part) : a)) };
+        const h = put(pressed).of(2).find((x) => x.name === "HA")!;
+        // (from its H: C, CB and N; and the hand of the coordinates, the alpha carbon where it is)
+        expect(Math.sign(hand(h, c, cb, n))).toBe(part > -0.1 ? 1 : -1);
+        if (Math.abs(part) > 0.1) expect(Math.sign(hand(pressed.atoms[ca], n, c, cb))).toBe(Math.sign(part));
+        for (const p of [n, c, cb]) expect(angle(p, pressed.atoms[ca], h)).toBeGreaterThan(88);
+      }
+    });
   });
   it("staggers what turns about its bond", () => {
     for (const { h, m, near, sisters, kind } of all) {

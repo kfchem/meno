@@ -22,6 +22,20 @@ export type InventedResidue = {
 };
 export type InventedLink = [number, string, number, string];
 export type InventedMetal = { el: string; to: [number, string][] };
+export type InventedExtra = {
+  links?: InventedLink[];
+  metals?: InventedMetal[];
+  /** A water far from the chain. */
+  water?: boolean;
+  /** Waters each so far, in ångströms, from an atom, on the side its neighbours leave. */
+  waters?: [number, string, number][];
+  /** Residues with a second position of each atom. */
+  second?: number[];
+  /** Another residue found at one's place, in the other alternate location: of its atoms, those the first has. Listed after it, or in turn with it. */
+  either?: { at: number; name: string; inTurn?: true };
+  /** Lines before its atoms. */
+  head?: string[];
+};
 
 type P = { x: number; y: number; z: number };
 type Atom = P & { residue: number; name: string; el: string; metal?: true };
@@ -30,7 +44,7 @@ const LENGTH: Record<string, number> = { "C C": 1.53, "C N": 1.47, "C O": 1.43, 
 const FLAT_LENGTH: Record<string, number> = { "C C": 1.39, "C N": 1.34, "C O": 1.24 };
 
 /** An invented entry's text. */
-export function inventedPdb(residues: InventedResidue[], extra: { links?: InventedLink[]; metals?: InventedMetal[]; water?: boolean; second?: number[] } = {}): string {
+export function inventedPdb(residues: InventedResidue[], extra: InventedExtra = {}): string {
   const atoms: Atom[] = [];
   const at = (r: number, n: string) => atoms.findIndex((a) => a.residue === r && a.name === n);
   const bonds: [number, number][] = [];
@@ -44,7 +58,7 @@ export function inventedPdb(residues: InventedResidue[], extra: { links?: Invent
       if (b.order === 2 && b.a !== "P") double.add(at(r, b.a)).add(at(r, b.b));
     }
     if (res.end) bonds.push(kind.type === "protein" ? [at(r, "C"), at(r, "OXT")] : [at(r, "P"), at(r, "OP3")]);
-    if (r && !res.gap && (res.chain ?? "A") === (residues[r - 1].chain ?? "A")) bonds.push(kind.type === "protein" ? [at(r - 1, "C"), at(r, "N")] : [at(r - 1, "O3'"), at(r, "P")]);
+    if (r && !res.gap && (res.chain ?? "A") === (residues[r - 1].chain ?? "A")) bonds.push([at(r - 1, RESIDUES.get(residues[r - 1].name)!.links.after!), at(r, kind.links.before!)]);
   });
   for (const [r, a, s, b] of extra.links ?? []) bonds.push([at(r, a), at(s, b)]);
   for (const m of extra.metals ?? []) {
@@ -115,7 +129,7 @@ export function inventedPdb(residues: InventedResidue[], extra: { links?: Invent
       b.y -= y * k;
       b.z -= z * k;
     }
-  const lines: string[] = [];
+  const lines: string[] = [...(extra.head ?? [])];
   let serial = 0;
   const write = (record: string, name: string, alt: string, res: string, chain: string, seq: number, p: P, el: string, occupancy = 1) => {
     const shown = el.length === 1 && name.length < 4 ? ` ${name.padEnd(3)}` : name.padEnd(4);
@@ -126,13 +140,24 @@ export function inventedPdb(residues: InventedResidue[], extra: { links?: Invent
     if (a.metal) return;
     const res = residues[a.residue];
     if (res.without?.includes(a.name)) return;
-    const two = extra.second?.includes(a.residue);
+    const either = extra.either?.at === a.residue ? extra.either : null;
+    const two = extra.second?.includes(a.residue) || either;
     const seq = res.seq ?? a.residue + 1;
-    write(res.name === "MSE" ? "HETATM" : "ATOM", a.name, two ? "A" : " ", res.name, res.chain ?? "A", seq, a, a.el, two ? 0.6 : 1);
+    write(res.name === "MSE" || RESIDUES.get(res.name)!.type === "cap" ? "HETATM" : "ATOM", a.name, two ? "A" : " ", res.name, res.chain ?? "A", seq, a, a.el, two ? 0.6 : 1);
     // (its second position a little way off, as another of a side chain's places is)
-    if (two) write("ATOM", a.name, "B", res.name, res.chain ?? "A", seq, { x: a.x + 0.4, y: a.y + 0.4, z: a.z }, a.el, 0.4);
+    if (either) {
+      const other = () => atoms.filter((b) => b.residue === a.residue && RESIDUES.get(either.name)!.atoms.get(b.name) === b.el && (!either.inTurn || b === a));
+      if (either.inTurn || atoms[atoms.indexOf(a) + 1]?.residue !== a.residue) for (const b of other()) write("ATOM", b.name, "B", either.name, res.chain ?? "A", seq, { x: b.x + 0.12, y: b.y, z: b.z }, b.el, 0.4);
+    } else if (two) write("ATOM", a.name, "B", res.name, res.chain ?? "A", seq, { x: a.x + 0.4, y: a.y + 0.4, z: a.z }, a.el, 0.4);
   });
   atoms.forEach((a, i) => a.metal && write("HETATM", a.name, " ", a.name, "A", 900 + i, a, a.el));
+  (extra.waters ?? []).forEach(([r, n, d], k) => {
+    const i = at(r, n);
+    const a = atoms[i];
+    const away = near[i].reduce((s, j) => ({ x: s.x + a.x - atoms[j].x, y: s.y + a.y - atoms[j].y, z: s.z + a.z - atoms[j].z }), { x: 0, y: 0, z: 0 });
+    const size = Math.hypot(away.x, away.y, away.z);
+    write("HETATM", "O", " ", "HOH", "A", 950 + k, { x: a.x + (away.x / size) * d, y: a.y + (away.y / size) * d, z: a.z + (away.z / size) * d }, "O");
+  });
   if (extra.water) write("HETATM", "O", " ", "HOH", "A", 990, { x: -12, y: -12, z: -12 }, "O");
   return `${lines.join("\n")}\nEND\n`;
 }

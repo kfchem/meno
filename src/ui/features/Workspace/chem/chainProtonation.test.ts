@@ -6,8 +6,9 @@ import { STYLE_3D } from "../../../../lib/chem/style3d";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import { addMolecule3d, createWorkspaceDocument } from "../document";
 import type { Molecule3D, Turn3D } from "../store/types";
-import { isSkeleton, noHydrogensInFile, ordersUnknown, residuesWithoutH, withComponents, withoutHMark } from "../utils/completeness";
+import { isSkeleton, noHydrogensInFile, ordersUnknown, stillBare, stillBareMark, withComponents, withoutHMark } from "../utils/completeness";
 import { readCarried3D } from "../utils/copyPaste";
+import { knownOfMolecules } from "../utils/written";
 import { poseOf, seenOnPage, solidOf } from "../utils/molecule3d";
 import { canAskDictionary } from "./bondOrders";
 import { addChainHydrogens, canAddToChains, chainsAsked, chosenOf, residueName, rowsOf, saidOfChains, totalOf } from "./chainProtonation";
@@ -98,12 +99,60 @@ describe("a protein's chains given hydrogens as chosen", () => {
 
   it("says how many residues were left, and does not take the entry for whole", () => {
     const { store, molecule } = editor(opened([{ name: "GLY" }, { name: "LYS", without: ["NZ"] }, { name: "GLY", end: true }]));
-    expect(residuesWithoutH(molecule())).toBe(0);
+    // (none has any yet, and that is said another way)
+    expect(stillBareMark(molecule())).toBeNull();
     const p = chainsAsked(molecule())!;
     addChainHydrogens(store, p, p.survey.sites.map((s) => s.start));
     const m = molecule();
-    expect([residuesWithoutH(m), withoutHMark(1), withoutHMark(3)]).toEqual([1, "1 residue without hydrogens", "3 residues without hydrogens"]);
+    expect([stillBare(m).residues, stillBareMark(m)]).toEqual([1, "1 residue without hydrogens"]);
     expect([m.chainOrders, noHydrogensInFile(m), isSkeleton(m), ordersUnknown(m, true)]).toEqual([undefined, false, true, true]);
+  });
+
+  const STILL: [string, InventedResidue[], Parameters<typeof inventedChain>[1], string][] = [
+    ["a water", [{ name: "GLY" }, { name: "SER" }, { name: "GLY", end: true }], { water: true }, "1 water without hydrogens"],
+    ["a chain cut at a gap", [{ name: "GLY" }, { name: "SER" }, { name: "GLY", gap: true, seq: 9, end: true }], undefined, "2 cut chain ends without hydrogens"],
+    ["an end whose last oxygen is not there", [{ name: "GLY" }, { name: "SER" }], undefined, "1 cut chain end without hydrogens"],
+    ["a cap with an atom missing", [{ name: "ACE", without: ["CH3"] }, { name: "GLY", end: true }], undefined, "1 residue without hydrogens"],
+  ];
+  it.each(STILL)("stays a skeleton, with no charge or spin, while it has %s without hydrogens", (_, residues, extra, mark) => {
+    const { store, molecule } = editor(opened(residues, extra));
+    const p = chainsAsked(molecule())!;
+    addChainHydrogens(store, p, p.survey.sites.map((s) => s.start));
+    const m = molecule();
+    expect([noHydrogensInFile(m), isSkeleton(m), stillBareMark(m)]).toEqual([false, true, mark]);
+    expect(knownOfMolecules([m])).not.toHaveProperty("charge");
+    expect(knownOfMolecules([m])).not.toHaveProperty("multiplicity");
+  });
+
+  it("is whole, its charge and spin known, once every atom that carries hydrogens has them - its caps' too", () => {
+    const { store, molecule } = editor(opened([{ name: "ACE" }, { name: "ASP" }, { name: "NH2" }]));
+    const p = chainsAsked(molecule())!;
+    addChainHydrogens(store, p, p.survey.sites.map((s) => s.start));
+    const m = molecule();
+    // (N-acetylaspartamide's anion, C6H9N2O4-: its hydrogens 3 of the acetyl, 4 of the residue, 2 of the amide)
+    const count = (el: string) => m.atoms.filter((a) => a.el === el).length;
+    expect([count("C"), count("H"), count("N"), count("O")]).toEqual([6, 9, 2, 4]);
+    expect([isSkeleton(m), stillBareMark(m), m.chainOrders, ordersUnknown(m, true)]).toEqual([false, null, "chosen", false]);
+    expect(knownOfMolecules([m])).toMatchObject({ charge: -1, multiplicity: 1 });
+  });
+
+  it("counts them together in its mark", () => {
+    expect(withoutHMark({ residues: 16, ends: 2, waters: 1200, others: 1 })).toBe("16 residues, 2 cut chain ends, 1,200 waters, 1 other atom without hydrogens");
+    expect(withoutHMark({ residues: 0, ends: 0, waters: 0, others: 0 })).toBeNull();
+  });
+
+  it("takes away a bond of a residue's to water, which a molecule saved before may have, and with undo gives it back", () => {
+    const m = opened([{ name: "GLY" }, { name: "ASP" }, { name: "GLY", end: true }], { waters: [[1, "OD2", 1.25]] });
+    const [od2, o] = [m.biopolymer!.names.indexOf("OD2"), m.atoms.length - 1];
+    expect(m.bonds.some((b) => b.a2 === o)).toBe(false);
+    const { doc, store, molecule } = editor({ ...m, bonds: [...m.bonds, { a1: od2, a2: o, order: 1 }] });
+    const before = molecule();
+    const p = chainsAsked(before)!;
+    addChainHydrogens(store, p, p.survey.sites.map((s) => s.start));
+    expect(molecule().bonds.filter((b) => b.a1 === o || b.a2 === o)).toEqual([]);
+    expect(molecule().atoms[od2].charge).toBe(-1);
+    doc.undo();
+    expect(molecule()).toEqual(before);
   });
 
   it("adds nothing to a molecule changed while the card was open, and is not offered where there are hydrogens, or frames", () => {
@@ -150,7 +199,18 @@ describe("what the card shows", () => {
       ["Beside a gap in the chain, or its end not in the entry", ["CYS 4 (A)", "ASN 12 (A)"]],
       ["Disulfides", ["CYS 1 (A)–CYS 4 (A)"]],
       ["On a metal", ["HIS 3 (A)"]],
-      ["Bonded to another residue", ["ASN 12 (A)", "SER 14 (A)"]],
+      ["Bonded to another residue", ["ASN 12 (A)–SER 14 (A)"]],
+    ]);
+  });
+  it("two residues in one place, each named once and lit whole, their atoms listed in turn", () => {
+    const m = opened([{ name: "GLY" }, { name: "SER" }, { name: "GLY", end: true }], { either: { at: 1, name: "ALA", inTurn: true } });
+    const [twice] = saidOfChains(chainsAsked({ id: 1, ...m })!);
+    expect([twice.said, twice.residues.map((r) => [r.name, r.atoms.map((i) => m.biopolymer!.names[i])])]).toEqual([
+      "Two residues in one place, left without hydrogens",
+      [
+        ["SER 2 (A)", ["N", "CA", "C", "O", "CB", "OG"]],
+        ["ALA 2 (A)", ["N", "CA", "C", "O", "CB"]],
+      ],
     ]);
   });
   it("names a residue as pointing at it does", () => {

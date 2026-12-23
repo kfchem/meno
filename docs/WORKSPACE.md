@@ -3067,19 +3067,36 @@ formula). Pure logic in `utils/completeness.ts`, the requests in
     OH on a metal is asked, as either is found: a serine's and a
     threonine's stand with their hydrogen, a tyrosine's without. An atom
     bonded to another residue beside the chain - a sugar's asparagine, a
-    lysine's amide - has one hydrogen fewer.
+    lysine's amide - has one hydrogen fewer, and the card names both
+    residues of the pair. Water is bonded to no residue, however near the
+    entry has it; a bond to it in a molecule opened before Meno knew that
+    goes as the hydrogens are put.
+  - **A chain's ends.** A chain's first residue is its start, and is asked,
+    unless the entry says that its chain has residues before it that are
+    not there (`lib/chem/chainEnds.ts`): by number, those not located
+    (REMARK 465); or, for a chain it lists none of, by the chain's sequence
+    (SEQRES), where the first residues with atoms are found in it and not
+    at its beginning. Such an end is a cut one (below), and so is a last
+    nucleotide's. A cap - an acetyl or a formyl on the first nitrogen, an
+    amide's NH2 or an N-methylamide on the last carbonyl (the CCD's ACE,
+    FOR, NH2 and NME) - is a residue of the chain it closes: it has its own
+    hydrogens, and the residue it is on is no end.
   - **What is left as it is, and said.** Nothing of a residue is made up.
     One with an atom missing is given no hydrogens, and the card names it
     and the atom; so is a residue Meno has no table of (it knows the twenty
-    amino acids, selenomethionine and the nucleotides of DNA and RNA,
-    `lib/chem/chainResidues.ts`), two residues in one place, and one whose
-    atoms or bonds are not its kind's. The nitrogen after a gap in a chain,
-    and the carbon of an end whose last oxygen is not in the entry, are
-    given nothing where the next residue would be. Water, ligands and ions
-    are not touched: a ligand has its own card (above). While some residues
-    are without, the entry's mark says how many (*3 residues without
-    hydrogens*, `residuesWithoutH`), and it is still a skeleton (below).
-    Atoms in two places are read in the first, as the whole entry is.
+    amino acids, selenomethionine, the nucleotides of DNA and RNA, and the
+    four caps, `lib/chem/chainResidues.ts`), two residues in one place, and
+    one whose atoms or bonds are not its kind's. The residues either side
+    of two in one place have all of theirs: whichever of the two is there,
+    each is bonded once. The nitrogen after a gap in a chain, or at a start
+    the entry says is none, and the carbon of an end whose last oxygen is
+    not in the entry, are given nothing where the next residue would be.
+    Water, ligands and ions are not touched: a ligand has its own card
+    (above). While anything that should carry hydrogens has none, the
+    entry's mark says what (*3 residues, 2 cut chain ends, 58 waters
+    without hydrogens*, `stillBareMark`), and it is still a skeleton
+    (below). Atoms in two places are read in the first, as the whole entry
+    is.
   - **Bonds.** An entry gives no bonds for its standard residues, and they
     are found from distances. Where two atoms of a residue that are bonded
     stand too far apart to be found so - in an old entry - the bond is
@@ -3101,8 +3118,15 @@ formula). Pure logic in `utils/completeness.ts`, the requests in
     these hydrogens go on into calculations, and 0.97 is short for the
     distance between the two nuclei.
     An atom with two neighbours or three has its hydrogens in the
-    room they leave: opposite them, or a tetrahedron's angle apart across
-    them. One at the end of a chain has them at its own angle to the bond -
+    room they leave: opposite two in their plane, or a tetrahedron's angle
+    apart across them; of three, at one angle to all of them, on the side
+    the atom stands out to. So where an old entry has the three nearly in a
+    plane with their atom, the hydrogen stands at right angles to it, over
+    none of them, and turns there little by little as the atom flattens. An
+    amino acid's alpha carbon that stands out by less than a tenth of what
+    a tetrahedron's does has its hydrogen on the side that makes it L, as
+    its residue's name says; further out, the coordinates say. One at the
+    end of a chain has them at its own angle to the bond -
     109.47°, 120° on a flat atom, 96.5° on a sulfur - and staggered. A
     hydroxyl's, a thiol's and an uncharged amine's could stand in more than
     one staggered place: the one with the most room is taken, the first of
@@ -3194,9 +3218,14 @@ formula). Pure logic in `utils/completeness.ts`, the requests in
   over it, their formal charges only those its heavy atoms set (a nitro
   group's, an azide's). The way on is its hydrogens added, the chemist
   choosing how it is protonated - or, for a PDB ligand, the CCD's (*How it
-  is protonated*, above): a molecule with hydrogens is no skeleton, but
-  for a PDB entry whose chains were given theirs and some residues left
-  without (*A protein's hydrogens*, above).
+  is protonated*, above). A molecule with hydrogens is no skeleton, but
+  for a PDB entry, whose file or chemist may give some of it hydrogens and
+  the rest none: it stays one while a residue of its chains has none, or
+  none on a carbon that should; while a chain is cut, neither the next
+  residue nor a hydrogen on the atom it would be bonded to; and while a
+  water, or an atom by itself that is no ion, is bare (`bareOf`,
+  `lib/chem/chainHydrogens.ts`). Its charge, spin and formula are not
+  stated until then.
 
 ## Risks
 

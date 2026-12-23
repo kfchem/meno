@@ -56,15 +56,38 @@ function across(a: Point): Point {
   return unit(cross(a, other));
 }
 
+/** How far, at most, the plane through the points one step from an atom towards its three neighbours passes by the atom for it to lie in their plane: a tetrahedron's is a third of a step off. */
+const IN_PLANE = 1 / 30;
+
 /**
  * The hydrogen of an atom with two neighbours or three, in the room they
- * leave: opposite them.
+ * leave. Of two, opposite them, in their plane. Of three, at one angle to
+ * all of them, on the side of the atom they leave free: along the normal of
+ * the plane through the points one step from the atom towards each. Where
+ * an entry has the three nearly in a plane with the atom, that is at right
+ * angles to it - opposite their sum is then in the plane, on top of one of
+ * them - and the side is the one the atom stands out to: the hand its
+ * neighbours have it is the hand it keeps. Only where it stands out by less
+ * than a tenth of what a tetrahedron's does (`IN_PLANE`), which coordinates
+ * do not tell from nothing, is it the side of its known hand, where it has
+ * one: `hand` 1, its three neighbours in the order given anticlockwise seen
+ * from it, -1 clockwise.
  */
-export function opposite(at: Point, near: readonly Point[], length: number): Point {
+export function opposite(at: Point, near: readonly Point[], length: number, hand?: 1 | -1): Point {
   const ways = near.map((p) => unit(sub(p, at)));
   const sum = ways.reduce(add, { x: 0, y: 0, z: 0 });
-  // (neighbours that leave no side free - in a line, or all round it in a plane: at right angles to them)
-  const out = size(sum) > 1e-3 ? times(unit(sum), -1) : near.length > 2 ? unit(cross(ways[0], ways[1])) : across(ways[0]);
+  // (two in a line leave no side free: at right angles to them)
+  let out = size(sum) > 1e-3 ? times(unit(sum), -1) : across(ways[0]);
+  if (ways.length > 2) {
+    const [a, b, c] = ways;
+    const normal = add(cross(a, b), add(cross(b, c), cross(c, a)));
+    // (nought only where two of the three lie one over another)
+    if (size(normal) > 1e-3) {
+      const beyond = dot(unit(normal), a);
+      const side = hand && Math.abs(beyond) < IN_PLANE ? hand : beyond > 0 ? 1 : -1;
+      out = times(unit(normal), -side);
+    }
+  }
   return add(at, times(out, length));
 }
 

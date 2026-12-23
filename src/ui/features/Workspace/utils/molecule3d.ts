@@ -10,7 +10,7 @@ import { PAGE_PX } from "./pageScale";
 import { atomColour, atomRadius, bondRadiusOf, countedAtoms, hiddenAtoms, hidesCarbonHydrogens, HIDDEN_MARK, HIDDEN_MARK_COLOUR, ribbonsOf, type BondEnds, type MoleculeLook, type Role3D, type Style3D } from "../../../../lib/chem/style3d";
 import { chainRuns } from "../../../../lib/chem/biopolymer";
 import { ribbonPoints } from "./ribbon";
-import { ADDED_MARK, atomsLeftOutMark, CCD_HYDROGENS_MARK, ESTIMATED_MARK, leftOutMark, NO_H_MARK, noHydrogensInFile, ORDERS_MARK, ordersUnknown, residuesWithoutH, withoutHMark, entriesMark, notConvergedMark, TOGETHER_MARK } from "./completeness";
+import { ADDED_MARK, atomsLeftOutMark, CCD_HYDROGENS_MARK, ESTIMATED_MARK, leftOutMark, NO_H_MARK, noHydrogensInFile, ORDERS_MARK, ordersUnknown, stillBareMark, entriesMark, notConvergedMark, TOGETHER_MARK } from "./completeness";
 import { measureLabelBox, type MeasureMark, type SolidMark } from "../../../../lib/chem/layout2d";
 import { seenAt, type Eye } from "./page";
 import { MARK_SCALE, stereoTextEms } from "../chem/marks";
@@ -1457,7 +1457,7 @@ export function saidOf(m: Molecule3D, solid: Solid, look: Look): string[] {
     ...(noHydrogensInFile(m, chainsDrawn) ? [NO_H_MARK, ...(m.bondOrders === "estimated" ? [ESTIMATED_MARK] : [])] : []),
     ...(m.hydrogensAdded?.some((x) => x.by === "chosen") ? [ADDED_MARK] : []),
     ...(m.hydrogensAdded?.some((x) => x.by === "dictionary") ? [CCD_HYDROGENS_MARK] : []),
-    ...(chainsDrawn && residuesWithoutH(m) ? [withoutHMark(residuesWithoutH(m))] : []),
+    ...(chainsDrawn && stillBareMark(m) ? [stillBareMark(m)!] : []),
     ...(ordersUnknown(m, chainsDrawn) ? [ORDERS_MARK] : []),
     ...(m.framesLeftOut ? [leftOutMark(m.framesLeftOut)] : []),
     ...(m.together ? [TOGETHER_MARK] : []),

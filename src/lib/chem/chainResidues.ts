@@ -2,18 +2,25 @@
  * The residues a protein's and a nucleic acid's chains are made of, as
  * Meno knows them of its own (docs/WORKSPACE.md, *A protein's hydrogens*):
  * the twenty amino acids of the genetic code and selenomethionine, and the
- * nucleotides of RNA and DNA - each one's atoms by the names a PDB entry
- * gives them, the bonds between them with their orders, and the charges it
- * always has. How many hydrogens an atom carries is not in the table: it
- * follows from its valence (./chainHydrogens). What is written here is how
- * the residue is drawn neutral; the forms the chemist chooses among change
- * some orders and charges of it.
+ * nucleotides of RNA and DNA, with the small groups that close a protein's
+ * chain - each one's atoms by the names a PDB entry gives them, the bonds
+ * between them with their orders, and the charges it always has. How many
+ * hydrogens an atom carries is not in the table: it follows from its valence
+ * (./chainHydrogens). What is written here is how the residue is drawn
+ * neutral; the forms the chemist chooses among change some orders and
+ * charges of it.
  */
 
 /** A bond of a residue, by its atoms' names. */
 export type ResidueBond = { a: string; b: string; order: 1 | 2 };
-/** A residue's atoms, each with its element; its bonds; the charge an atom of it always has. */
-export type ResidueKind = { type: "protein" | "nucleic"; atoms: Map<string, string>; bonds: ResidueBond[]; charges: Record<string, number> };
+/** The atoms by which a residue is bonded to the one before it in its chain, and to the one after. */
+export type ResidueLinks = { before?: string; after?: string };
+/**
+ * A residue's atoms, each with its element; its bonds; the charge an atom of
+ * it always has; its links in its chain; and, for a cap - a group that
+ * closes a protein's chain - its hydrogens' names, by the atom they are on.
+ */
+export type ResidueKind = { type: "protein" | "nucleic" | "cap"; atoms: Map<string, string>; bonds: ResidueBond[]; charges: Record<string, number>; links: ResidueLinks; hydrogens?: Record<string, string[]> };
 
 /** "CA-CB CG=OD1" as bonds: a dash a single one, an equals sign a double. */
 const bondsOf = (text: string): ResidueBond[] =>
@@ -32,8 +39,15 @@ function kindOf(type: ResidueKind["type"], text: string, charges: Record<string,
   const bonds = bondsOf(text);
   const atoms = new Map<string, string>();
   for (const { a, b } of bonds) for (const n of [a, b]) atoms.set(n, elementOf(n));
-  return { type, atoms, bonds, charges };
+  return { type, atoms, bonds, charges, links: type === "nucleic" ? { before: "P", after: "O3'" } : { before: "N", after: "C" } };
 }
+
+/** A cap by its bonds, the one atom it is linked by, and its hydrogens' names. */
+const cap = (text: string, links: ResidueLinks, hydrogens: Record<string, string[]>): ResidueKind => {
+  const kind = kindOf("cap", text);
+  for (const n of Object.keys(hydrogens)) kind.atoms.set(n, elementOf(n));
+  return { ...kind, links, hydrogens };
+};
 
 /** An amino acid by its side chain's bonds: each written from the backbone outward, so that an atom's first neighbour is the one nearer the backbone. */
 const amino = (side: string) => kindOf("protein", `N-CA CA-C C=O ${side}`);
@@ -80,6 +94,11 @@ export const RESIDUES: ReadonlyMap<string, ResidueKind> = new Map(
     TRP: amino("CA-CB CB-CG CG=CD1 CG-CD2 CD1-NE1 NE1-CE2 CD2=CE2 CD2-CE3 CE3=CZ3 CZ3-CH2 CH2=CZ2 CZ2-CE2"),
     TYR: amino(`CA-CB ${PHENYL} CZ-OH`),
     VAL: amino("CA-CB CB-CG1 CB-CG2"),
+    // (an acetyl or a formyl on a chain's first nitrogen; an amide's NH2, or its N-methyl, on a last carbonyl)
+    ACE: cap("C=O C-CH3", { after: "C" }, { CH3: ["H1", "H2", "H3"] }),
+    FOR: cap("C=O", { after: "C" }, { C: ["H1"] }),
+    NH2: cap("", { before: "N" }, { N: ["HN1", "HN2"] }),
+    NME: cap("N-C", { before: "N" }, { N: ["HN2"], C: ["H1", "H2", "H3"] }),
     A: rna(ADENINE),
     C: rna(CYTOSINE),
     G: rna(GUANINE),
@@ -94,13 +113,14 @@ export const RESIDUES: ReadonlyMap<string, ResidueKind> = new Map(
   }),
 );
 
-/** Names older entries and other programs' files give some atoms, by what the entries give them now: a phosphate's O1P, a sugar's O5*, thymine's C5M, isoleucine's CD. */
+/** Names older entries and other programs' files give some atoms, by what the entries give them now: a phosphate's O1P, a sugar's O5*, thymine's C5M, isoleucine's CD, an N-methyl cap's CH3. */
 export function currentName(residue: string, name: string): string {
   const n = name.replace(/\*/g, "'");
   const phosphate = /^O([123])P$/.exec(n);
   if (phosphate) return `OP${phosphate[1]}`;
   if (residue === "DT" && n === "C5M") return "C7";
   if (residue === "ILE" && n === "CD") return "CD1";
+  if (residue === "NME" && n === "CH3") return "C";
   return n;
 }
 
@@ -112,6 +132,7 @@ export function currentName(residue: string, name: string): string {
  * hydroxyls', which keep the O (HO3').
  */
 export function hydrogenNames(kind: ResidueKind, name: string, n: number): string[] {
+  if (kind.hydrogens) return kind.hydrogens[name].slice(0, n);
   const el = kind.atoms.get(name) ?? elementOf(name);
   const rest = name.slice(el.length);
   if (name === "N") return n === 1 ? ["H"] : kind.bonds.some((b) => b.a === "CD" && b.b === "N") ? ["H2", "H3"] : ["H1", "H2", "H3"].slice(0, n);

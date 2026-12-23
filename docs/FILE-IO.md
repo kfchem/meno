@@ -2025,7 +2025,14 @@ As step 7 was built - decided with the maintainer on 2026-10-06:
     in five columns (ATOM, serial: 7-11) and so holds at most 99,999 of
     them (MODEL, *Details*), and a file of more - a molecular dynamics
     frame in its water - numbers them over again, or past the columns in
-    a count of its own, or with stars. Those atoms' bonds are by distance;
+    a count of its own, or with stars. Those atoms' bonds are by distance.
+    By distance, water is bonded to nothing but a metal and its own
+    hydrogens, and two atoms of different alternate locations are not
+    bonded, but for one residue's link to the next in its chain;
+  - REMARK 465's residues not located and SEQRES's sequences, for whether a
+    chain's first and last residue with atoms are its ends
+    (docs/WORKSPACE.md, *A protein's hydrogens*): marked on the residue
+    (`BioResidue` `unseen`), and not kept otherwise;
   - HEADER's ID code and TITLE, kept for later;
   - HELIX and SHEET records (Secondary Structure Section, since
     2026-10-10), every field kept, and with them each atom's name and
@@ -2035,7 +2042,7 @@ As step 7 was built - decided with the maintainer on 2026-10-06:
   entry in about 0.2 s, its bonds found cube by cube
   (`bondsByDistance`).
 - **What is read can grow.** Each record read has a handler of its own;
-  every other record is counted by name. Reading one more - SEQRES, LINK
+  every other record is counted by name. Reading one more - LINK
   and SSBOND - is a handler more, and what the atoms already keep is there
   for it.
 - **What is written** (Export, molecules in 3D only): HETATM records, each
