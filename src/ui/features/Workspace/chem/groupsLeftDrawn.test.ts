@@ -1,6 +1,7 @@
 /**
  * What a group is left drawn for (docs/LAYOUT-2D.md): Clean-up writes no group by name that would take away what is tied to its atoms or
- * put on them - an electron-pushing arrow or an arrow between atoms, an atom map that stands, a colour, a number or a mark on part of it.
+ * put on them - an electron-pushing arrow or an arrow between atoms, an orbital, an atom map that stands, a colour, a number or a mark on
+ * part of it, a ring filled with a colour.
  * That group alone stays drawn out; the others are written as before. Asked for every group by its name, how many stayed, and why, is
  * said, on the screen and by a conversation. Known answers by hand: atoms are numbered as their SMILES writes them, from 1.
  */
@@ -14,6 +15,7 @@ import { createWorkspaceDocument, expandAbbreviation, type WorkspaceDocument } f
 import { connectStoreToDocument, createEditorStore } from "../store";
 import type { Model } from "../store/types";
 import { joinedStructures } from "../utils/joinedParts";
+import { ringThere } from "../utils/rings";
 import { mapStanding } from "./atomMap";
 import { cleanUp, DRAWN_FLAT, fragmentsHolding } from "./cleanUp";
 import { nextFree } from "./engineLayout";
@@ -33,6 +35,7 @@ const drawn = (smiles: string): Model => drawnAt(fromSmiles(smiles), 1, 0, 0);
 const bondOf = (m: Model, a: number, b: number): number => m.bonds.find((x) => (x.a === a && x.b === b) || (x.a === b && x.b === a))!.id;
 const electrons = (from: Ref, to: Ref, id = 1): Relation => ({ id, kind: "electrons", ends: [from, to] });
 const link = (a: number, b: number, id = 1): Relation => ({ id, kind: "link", ends: [{ atom: a }, { atom: b }] });
+const orbital = (on: Ref, form: "p" | "pi", id = 1): Relation => ({ id, kind: "orbital", ends: [on], shape: { form } });
 /** The labels on a drawing, by the atom each stands at. */
 const labels = (m: Model) => Object.fromEntries(m.atoms.filter((a) => !elementOf(a.el)).map((a) => [a.id, a.el]));
 
@@ -129,6 +132,40 @@ describe("an arrow drawn to a group's atoms", () => {
     const p = pageOf(m, { relations: [arrow] });
     expect(await p.clean("auto", DRAWN_FLAT)).toBeNull();
     expect(p.relations()).toEqual([arrow]);
+  });
+});
+
+describe("an orbital on a group's atoms", () => {
+  // (N-(4-methoxybutyl)tosylamide: the ring 2 to 7, S 8, its O's 9 and 10, N 11, OMe 16)
+  const TOSYLAMIDE = "Cc1ccc(cc1)S(=O)(=O)NCCCCOC";
+
+  it.each<[string, (m: Model) => Relation]>([
+    ["a p orbital on a carbon of the ring", () => orbital({ atom: 3 }, "p")],
+    ["a pi orbital on a bond of the ring", (m) => orbital({ bond: bondOf(m, 3, 4) }, "pi")],
+  ])("%s keeps the tosyl drawn, and that is said where every group is asked for by its name", async (_what, on) => {
+    const m = drawn(TOSYLAMIDE);
+    const free = pageOf(m);
+    expect(await free.clean()).toBeNull();
+    expect(labels(free.model())).toEqual({ 11: "NHTs" });
+    const p = pageOf(m, { relations: [on(m)] });
+    expect(await p.clean()).toBeNull();
+    expect(labels(p.model())).toEqual({});
+    expect(p.relations()).toMatchObject([{ kind: "orbital", ends: on(m).ends }]);
+    const byName = pageOf(m, { relations: [on(m)] });
+    expect(await byName.clean("byName")).toBe("1 group was left drawn out, because of an orbital drawn on it.");
+    expect(byName.relations()).toHaveLength(1);
+  });
+
+  it("one on the N alone leaves the tosyl to be written; one free on the page holds nothing", async () => {
+    const m = drawn(TOSYLAMIDE);
+    const p = pageOf(m, { relations: [orbital({ atom: 11 }, "p")] });
+    expect(await p.clean()).toBeNull();
+    expect(labels(p.model())).toEqual({ 8: "Ts" });
+    expect(p.relations()).toHaveLength(1);
+    const beside = pageOf(m, { relations: [{ id: 1, kind: "orbital", ends: [], at: { x: 30, y: 30 }, shape: { form: "p" } }] });
+    expect(await beside.clean()).toBeNull();
+    expect(labels(beside.model())).toEqual({ 11: "NHTs" });
+    expect(beside.relations()).toHaveLength(1);
   });
 });
 
@@ -258,6 +295,24 @@ describe("what is put on part of a group", () => {
     expect(key.model().bonds.filter((b) => b.unsure)).toHaveLength(1);
   });
 
+  it("a ring filled with a colour stays drawn, its group with it; a ring no longer there holds nothing", async () => {
+    // (hexyl benzoate: the ring 1 to 6, its C=O 7 and 8, its O 9 - and beside it, from 101, the same with no fill)
+    const [m, other] = [drawn("c1ccccc1C(=O)OCCCCCC"), drawnAt(fromSmiles("c1ccccc1C(=O)OCCCCCC"), 101, 0, -12)];
+    const both: Model = { atoms: [...m.atoms, ...other.atoms], bonds: [...m.bonds, ...other.bonds] };
+    const p = pageOf(both, { ringFills: { "1-2-3-4-5-6": YELLOW } });
+    expect(await p.clean()).toBeNull();
+    expect(labels(p.model())).toEqual({ 109: "OBz" });
+    expect(ringThere(p.model(), "1-2-3-4-5-6")).toBe(true);
+    expect(p.doc.getState().ringFills).toEqual({ "1-2-3-4-5-6": YELLOW });
+    // (asked for by name, said; drawn flat, kept too)
+    const byName = pageOf(m, { ringFills: { "1-2-3-4-5-6": YELLOW } });
+    expect(await byName.clean("byName")).toBe("1 group was left drawn out, because of a colour, a number or a mark on part of it.");
+    expect(ringThere(byName.model(), "1-2-3-4-5-6")).toBe(true);
+    const gone = pageOf(m, { ringFills: { "1-2-3-4-5-7": YELLOW } });
+    expect(await gone.clean()).toBeNull();
+    expect(labels(gone.model())).toEqual({ 9: "OBz" });
+  });
+
   it("a single bond drawn bold or dashed in it does; a double bond's own line does not", async () => {
     const m = drawn(BOC_OTBS);
     const side = pageOf({ ...m, bonds: m.bonds.map((b) => (b.order === 2 ? { ...b, display: "bold" as const } : b)) });
@@ -336,6 +391,8 @@ describe("what is said", () => {
     [[s("arrow")], "1 group was left drawn out, because of an arrow drawn to it."],
     [[s("arrow"), s("arrow")], "2 groups were left drawn out, because of arrows drawn to them."],
     [[s("arrow"), s("map"), s("map")], "3 groups were left drawn out, because of an arrow drawn to one and the atom map."],
+    [[s("orbital")], "1 group was left drawn out, because of an orbital drawn on it."],
+    [[s("orbital"), s("orbital"), s("arrow")], "3 groups were left drawn out, because of an arrow drawn to one and orbitals drawn on them."],
     [[s("mark"), s("mark")], "2 groups were left drawn out, because of a colour, a number or a mark on part of them."],
     [[s("map", true)], "1 label was left written, because of the atom map."],
   ])("%#", (stayed, said) => expect(staySaid(stayed)).toBe(said));

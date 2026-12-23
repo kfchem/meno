@@ -1,34 +1,41 @@
 /**
  * What on the page names atoms and bonds of a drawing, so that Clean-up writes no group by name that would take one away
- * (docs/LAYOUT-2D.md, *What a group is left drawn for*): the ends of its electron-pushing arrows and arrows between atoms, and every atom
- * of a drawing that an atom map standing on it was made of. A map that no longer stands - of a drawing changed since, or of an arrow that
- * has come to mean no reaction - holds nothing back.
+ * (docs/LAYOUT-2D.md, *What a group is left drawn for*): the ends of its electron-pushing arrows and arrows between atoms, what its
+ * orbitals are on, its rings filled with a colour, and every atom of a drawing that an atom map standing on it was made of. A map that no
+ * longer stands - of a drawing changed since, or of an arrow that has come to mean no reaction - holds nothing back.
  */
 import type { StructureMap } from "./structureMaps";
 import { pageMaps } from "./structureMaps";
 import { mapAtoms, mapShows, mapStanding } from "./atomMap";
 import type { Relation } from "../../../../lib/chem/relation";
-import type { Arrow, Model } from "../store/types";
+import type { Arrow, Model, RingFills } from "../store/types";
 import { signedAtoms } from "../utils/drawnLink";
+import { ringThere } from "../utils/rings";
 
 export type Tied = {
-  /** The atoms, by id, an arrow has an end on, or on a gap beside. */
-  atoms: ReadonlySet<number>;
-  /** The bonds, by id, an arrow has an end on. */
-  bonds: ReadonlySet<number>;
+  /** The atoms, by id, an arrow has an end on, or on a gap beside, and those an orbital is on: which of the two, an arrow where both are. */
+  atoms: ReadonlyMap<number, "arrow" | "orbital">;
+  /** The bonds, by id, an arrow has an end on or an orbital is on, and those of a ring filled with a colour: which, the first of them where several are. */
+  bonds: ReadonlyMap<number, "arrow" | "orbital" | "mark">;
   /** The atoms, by id, of the drawings the maps that stand were made of, a label among them where one was. */
   mapped: ReadonlySet<number>;
 };
 
-/** What of the drawing of `page` its arrows and its atom maps name (`Tied`). */
-export function tiedOn(page: { model: Model; relations: readonly Relation[]; arrows: readonly Arrow[]; structureMaps?: readonly StructureMap[] }): Tied {
-  const atoms = new Set<number>();
-  const bonds = new Set<number>();
-  for (const r of page.relations)
-    for (const e of r.ends) {
-      if ("bond" in e) bonds.add(e.bond);
-      else if ("gap" in e) e.gap.forEach((id) => atoms.add(id));
-      else if ("atom" in e) atoms.add(e.atom);
+/** What of the drawing of `page` its arrows, its orbitals, its filled rings and its atom maps name (`Tied`). */
+export function tiedOn(page: { model: Model; relations: readonly Relation[]; arrows: readonly Arrow[]; structureMaps?: readonly StructureMap[]; ringFills?: RingFills }): Tied {
+  const atoms = new Map<number, "arrow" | "orbital">();
+  const bonds = new Map<number, "arrow" | "orbital" | "mark">();
+  // (a label has no ring to fill: every bond of a filled one stays drawn)
+  const filled = Object.keys(page.ringFills ?? {}).flatMap((key) => (ringThere(page.model, key) ? [new Set(key.split("-").map(Number))] : []));
+  if (filled.length) for (const b of page.model.bonds) if (filled.some((ring) => ring.has(b.a) && ring.has(b.b))) bonds.set(b.id, "mark");
+  for (const why of ["orbital", "arrow"] as const)
+    for (const r of page.relations) {
+      if ((r.kind === "orbital") !== (why === "orbital")) continue;
+      for (const e of r.ends) {
+        if ("bond" in e) bonds.set(e.bond, why);
+        else if ("gap" in e) e.gap.forEach((id) => atoms.set(id, why));
+        else if ("atom" in e) atoms.set(e.atom, why);
+      }
     }
   const mapped = new Set<number>();
   for (const m of pageMaps(page))
@@ -44,8 +51,11 @@ export function tiesKept(tied: Tied | undefined, was: Pick<Model, "atoms" | "bon
   return was.atoms.every((a) => atoms.has(a.id) || !(tied.atoms.has(a.id) || tied.mapped.has(a.id))) && was.bonds.every((b) => bonds.has(b.id) || !tied.bonds.has(b.id));
 }
 
+/** What a group is left drawn out for, in the order one is named by where several hold it. */
+export const WHYS = ["arrow", "orbital", "map", "mark"] as const;
+
 /** A group left drawn out, or a label left written, where Clean-up was asked to write or draw out every one: why. */
-export type Stayed = { atoms: readonly number[]; label?: true; why: "arrow" | "map" | "mark" };
+export type Stayed = { atoms: readonly number[]; label?: true; why: (typeof WHYS)[number] };
 
 /** What is said of the groups and labels a Clean-up asked for every one of them left as they were (`Stayed`), or null where it left none: how many, and why. */
 export function staySaid(stayed: readonly Stayed[]): string | null {
@@ -57,6 +67,7 @@ export function staySaid(stayed: readonly Stayed[]): string | null {
     const count = (why: Stayed["why"]) => of.filter((s) => s.why === why).length;
     const whys = [
       ...(count("arrow") ? [count("arrow") > 1 ? "arrows drawn to them" : `an arrow drawn to ${count("arrow") === of.length ? them : "one"}`] : []),
+      ...(count("orbital") ? [count("orbital") > 1 ? "orbitals drawn on them" : `an orbital drawn on ${count("orbital") === of.length ? them : "one"}`] : []),
       ...(count("map") ? ["the atom map"] : []),
       ...(count("mark") ? [`a colour, a number or a mark on part of ${count("mark") === of.length ? them : "one"}`] : []),
     ];

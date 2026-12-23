@@ -118,6 +118,7 @@ export async function planCleanUp(page: WorkspaceDocument, scope: Scope, args: R
       pluses: page.pluses,
       relations: page.relations ?? [],
       structureMaps: page.structureMaps ?? [],
+      ringFills: page.ringFills ?? {},
       relayout: (change, labels = []) => {
         kept = { change, labels };
       },

@@ -2652,17 +2652,22 @@ chem/tiedTo):
   the N is drawn and Boc is written on it. A bond that leaves a group
   stays where the label is written, and holds nothing: an arrow on the
   bond from the chain to an OTBS leaves the OTBS to be written.
+- **An orbital.** The atom one is on goes into no label, and of a bond one
+  is on, no label takes in both atoms: a phenyl with a p orbital on one of
+  its atoms is drawn, and the rest of its structure written as before. One
+  free on the page holds nothing.
 - **An atom map that stands**, on a reaction arrow or between two
   structures without one: every atom of the drawings it was made of. A
   label it was made of is left as it is, in every choice, for drawn out it
   would be other atoms. A map that no longer stands - a structure of it
   changed since - holds nothing back.
 - **What is put on part of a group**: a colour, a highlight or a number
-  shown that is not one and the same on all of it, a mark of what was hard
-  to read, a single bond drawn bold, hashed or dashed. A group all of one
-  look is written, and its label takes it; a label drawn out
-  gives its colour and highlight to the atoms and bonds it becomes
-  (document `writtenAsLabels`, `expandAbbreviation`).
+  shown that is not one and the same on all of it, a ring filled with a
+  colour, which no label has, a mark of what was hard to read, a single
+  bond drawn bold, hashed or dashed. A group all of one look is written,
+  and its label takes it; a label drawn out gives its colour and highlight
+  to the atoms and bonds it becomes (document `writtenAsLabels`,
+  `expandAbbreviation`).
 
 A label on the page with any of these is written again as it was, in no
 larger one: Boc with an arrow on it, on an N, stays Boc and does not
@@ -2676,10 +2681,10 @@ screen and in a conversation's answer: "2 groups were left drawn out,
 because of arrows drawn to them." (tiedTo `staySaid`). A group of which
 only one atom stays drawn - Boc written beside its N - is not counted.
 
-Beside the count of a structure's atoms, the atoms and bonds its arrows
-and maps name are looked for in what was laid out (tiedTo `tiesKept`);
-where one is gone the structure is laid out once more, the labels on the
-page kept and no other written.
+Beside the count of a structure's atoms, the atoms and bonds its arrows,
+orbitals, filled rings and maps name are looked for in what was laid out
+(tiedTo `tiesKept`); where one is gone the structure is laid out once more,
+the labels on the page kept and no other written.
 
 Words near an atom hold nothing: a caption names the structure, by one of
 its atoms, and is kept beside it whichever atoms are written by name.
