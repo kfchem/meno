@@ -30,8 +30,8 @@ import { DEFAULT_WORKSPACE_3D, type Workspace3D } from "../../../lib/chem/worksp
 import { pathLength, pointAlong, type ArrowLook } from "../../../lib/chem/reactionArrow";
 import { arrowPoints, reactionMeant, wordsLine } from "../../../lib/chem/reactionScheme";
 import { mapAtoms, mapMarks, mapShows, mapStanding } from "./chem/atomMap";
-import { schemeWalks } from "./chem/schemeNumbers";
-import { numbers3d, pageMaps, pageSchemes, sameMap, schemeOfMap, sideMolecules, type MapKey, type PageMap, type StructureMap } from "./chem/structureMaps";
+import { schemeWalks, type MapNumbers } from "./chem/schemeNumbers";
+import { molecules3dOf, numbers3d, pageMaps, pageSchemes, sameMap, schemeOfMap, sideMolecules, type MapKey, type PageMap, type PageMapAt, type StructureMap } from "./chem/structureMaps";
 import { joinedAdded, joinedStructures, joinsSettled, separatedStructures } from "./utils/joinedParts";
 import { etaHeld } from "./chem/eta";
 import { wedgesHeld } from "./chem/drawing";
@@ -1893,18 +1893,21 @@ export function numbersOnceMapped(_shown: AtomNumbersShown | undefined): AtomNum
  *   atom-map numbers where a map first numbers them (`numbersOnceMapped`),
  *   as they were where it numbered them already, and hidden with them where
  *   they are taken off.
+ *
+ * `among`, the maps whose drawn atoms are the only ones an edit can have
+ * changed the numbers of (`mapsTogether`): the others are left as they show.
  */
-function mapsWritten(doc: WorkspaceDocument, before: readonly PageMap[]): Pick<WorkspaceDocument, "model" | "molecules3d"> {
+function mapsWritten(doc: WorkspaceDocument, before: readonly PageMap[], among?: ReadonlySet<ArrowAtomMap>): Pick<WorkspaceDocument, "model" | "molecules3d"> {
   const schemes = pageSchemes(doc);
-  const maps = schemes.maps.map((m, k) => {
+  const maps = schemes.maps.flatMap((m, k) => {
+    if (among && !among.has(m.map)) return [];
     const n = schemes.of[k];
-    return n ? { ...m, numbers: n } : m;
+    return [n ? { ...m, numbers: n } : m];
   });
   const inside = new Set<number>([...before, ...maps].flatMap((m) => [...mapAtoms(m.map)]));
   const numbers = new Map<number, number>();
   const centres = new Map<number, number>();
-  for (const [k, { map }] of maps.entries()) {
-    const n = schemes.of[k];
+  for (const { map, numbers: n } of maps as (PageMap & { numbers?: MapNumbers })[]) {
     if (!map.shown || !n) continue;
     const marks = mapMarks(map, doc.model, n);
     for (const [id, v] of marks.numbers) numbers.set(id, v);
@@ -1930,7 +1933,7 @@ function mapsWritten(doc: WorkspaceDocument, before: readonly PageMap[]): Pick<W
   if (!molecules) return { model };
   // (a map that does not stand numbers nothing: given no scheme's numbers, numbers3d leaves its molecules bare)
   const now = numbers3d(maps, molecules, doc.model);
-  const touched = new Set([...numbers3d(before, molecules, doc.model).touched, ...now.touched]);
+  const touched = new Set([...molecules3dOf(before, molecules, doc.model), ...now.touched]);
   if (!touched.size) return { model, molecules3d: molecules };
   const molecules3d = molecules.map((m) => {
     if (!touched.has(m.id)) return m;
@@ -1957,6 +1960,18 @@ function mapsWritten(doc: WorkspaceDocument, before: readonly PageMap[]): Pick<W
     return same ? m : next;
   });
   return { model, molecules3d: molecules3d.some((m, i) => m !== molecules[i]) ? molecules3d : molecules };
+}
+
+/** Of a page's maps, those of `of` and every other that holds a drawn atom with one of them, one with another: no number of theirs is on another map's atoms. */
+function mapsTogether(maps: readonly PageMap[], of: (map: PageMap, k: number) => boolean): Set<ArrowAtomMap> {
+  const holders = new Map<number, number[]>();
+  maps.forEach(({ map }, k) => {
+    for (const id of mapAtoms(map)) holders.set(id, [...(holders.get(id) ?? []), k]);
+  });
+  const out = new Set(maps.flatMap((m, k) => (of(m, k) ? [k] : [])));
+  // (a set gone through while it grows goes on to what is added)
+  for (const k of out) for (const id of mapAtoms(maps[k].map)) for (const l of holders.get(id)!) out.add(l);
+  return new Set([...out].map((k) => maps[k].map));
 }
 
 /**
@@ -2063,15 +2078,11 @@ export function addStructureMaps(doc: WorkspaceDocument, made: readonly Structur
 function molecules3dTurned(maps: readonly PageMap[], next: WorkspaceDocument, before: WorkspaceDocument): boolean {
   const was = new Map((before.molecules3d ?? []).map((m) => [m.id, m]));
   const placed = (p: Molecule3D["atoms"], q: Molecule3D["atoms"]) => p === q || (p.length === q.length && p.every((a, i) => a.el === q[i].el && a.x === q[i].x && a.y === q[i].y && a.z === q[i].z));
-  return maps.some(({ map }) =>
-    [map.reactant, map.product].some((side) =>
-      [...sideMolecules(side, next.molecules3d ?? [], next.model).keys()].some((id) => {
-        const m = next.molecules3d!.find((x) => x.id === id)!;
-        const old = was.get(id);
-        return !old || old.frames !== m.frames || !placed(old.atoms, m.atoms);
-      }),
-    ),
-  );
+  const others = (next.molecules3d ?? []).filter((m) => {
+    const old = was.get(m.id);
+    return old !== m && (!old || old.frames !== m.frames || !placed(old.atoms, m.atoms));
+  });
+  return others.length > 0 && maps.some(({ map }) => [map.reactant, map.product].some((side) => sideMolecules(side, others, next.model).size > 0));
 }
 
 /** A structure of several parts kept to two pieces or more after an edit: a number left on one piece - the others deleted - taken off (utils/joinedParts). */
@@ -2108,16 +2119,25 @@ function mapsSettled(next: WorkspaceDocument, before: WorkspaceDocument): Worksp
   //  chem/structureMaps - a page map's and an arrow's alike)
   const remade = next.molecules3d !== before.molecules3d && molecules3dTurned(maps, next, before);
   const turned = (m: PageMap) => mapStanding({ atomMap: m.map, kind: m.kind, heads: m.heads }, next.model) !== mapStanding({ atomMap: m.map, kind: m.kind, heads: m.heads }, before.model);
-  // (a scheme whose order the page's reading order decides, its maps moved into another: numbered again, chem/schemeNumbers)
-  const reordered = () => maps.length > 1 && (next.model !== before.model || next.arrows !== before.arrows) && schemesRead(next) !== schemesRead(before);
-  if (!remade && !(next.model !== before.model && maps.some(turned)) && !reordered()) return next;
-  return { ...next, ...mapsWritten(next, maps) };
+  if (remade || (next.model !== before.model && maps.some(turned))) return { ...next, ...mapsWritten(next, maps) };
+  if (maps.length < 2 || (next.model === before.model && next.arrows === before.arrows)) return next;
+  // (a scheme whose order the page's reading order decides, its maps moved into another: numbered again, chem/schemeNumbers - it alone,
+  //  its numbers its own. A map deleted took its numbers with it, `withoutArrowsOf`)
+  const was = schemesRead(before, new Set(maps.map((m) => keyRead(m.key))));
+  const now = schemesRead(next);
+  const moved = new Set([...[...now].filter(([walk]) => !was.has(walk)), ...[...was].filter(([walk]) => !now.has(walk))].flatMap(([, keys]) => keys));
+  if (!moved.size) return next;
+  const together = mapsTogether(maps, (_m, k) => moved.has(keyRead(maps[k].key)));
+  return { ...next, ...mapsWritten(next, maps.filter((m) => together.has(m.map)), together) };
 }
 
-/** The page's schemes as their maps are walked (chem/schemeNumbers), in words: which maps, in which order. */
-function schemesRead(doc: WorkspaceDocument): string {
+const keyRead = (key: MapKey) => ("arrow" in key ? `arrow ${key.arrow}` : `map ${key.structureMap}`);
+
+/** The page's schemes as their maps are walked (chem/schemeNumbers), each in words - which maps, in which order; of those `among`, where given - with its maps. */
+function schemesRead(doc: WorkspaceDocument, among?: ReadonlySet<string>): Map<string, string[]> {
   const standing = pageMaps(doc).filter((m) => mapShows(mapStanding({ atomMap: m.map, kind: m.kind, heads: m.heads }, doc.model)));
-  return JSON.stringify(schemeWalks(standing).map((walk) => walk.map((k) => standing[k].key)));
+  const walks = schemeWalks(standing).map((walk) => walk.map((k) => keyRead(standing[k].key)).filter((key) => !among || among.has(key)));
+  return new Map(walks.map((keys) => [keys.join(", "), keys]));
 }
 
 /**
@@ -3149,7 +3169,10 @@ function withCaptionsBy(doc: WorkspaceDocument, by: Map<number, { x: number; y: 
  * (`mapsWritten`), and the words over them left where they are, over nothing.
  */
 function withoutArrowsOf(next: WorkspaceDocument, before: WorkspaceDocument, gone: ReadonlySet<number>): WorkspaceDocument {
-  const doc = before.arrows.some((a) => a.atomMap && gone.has(a.id)) ? { ...next, ...mapsWritten(next, pageMaps(before)) } : next;
+  const held = pageMaps(before);
+  const goes = (m: PageMapAt) => "arrow" in m.key && gone.has(m.key.arrow);
+  const mapped = held.filter(goes);
+  const doc = mapped.length ? { ...next, ...mapsWritten(next, mapped, mapsTogether(held, (_m, k) => goes(held[k]))) } : next;
   if (!doc.captions?.some((c) => c.arrow != null && gone.has(c.arrow))) return doc;
   return {
     ...doc,

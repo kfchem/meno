@@ -1405,9 +1405,13 @@ work.meno (zip)
     electron-pushing arrows, molecules in 3D and their measurements,
     pictures, slides, catalytic cycles, handwriting and its strokes, texts,
     PDFs, their pages laid apart and the writing on them, sets, steps, wires,
-    a step's earlier runs and jobs under way. Ties whose other end is not
-    there: a set's member, a result set's step, a text's molecule and words
-    tied to an arrow. Within a molecule in 3D: a calculation's record, its
+    a step's earlier runs and jobs under way. An atom map, an arrow's
+    (the arrow stays) or one between structures: one with any value that
+    is none of a map's, in a copy's record one of atoms the record does not
+    hold, and one an arrow holds of the reaction it was copied from
+    (docs/ATOM-MAPPING.md, *Files saved before*). Ties whose other end is
+    not there: a set's member, a result set's step, a text's molecule and
+    words tied to an arrow. Within a molecule in 3D: a calculation's record, its
     results and its notes of what could not be read, and each property of
     a frame (`Molecule3D.properties`) that does not read, and each entry
     it was made from that is no text. Within a

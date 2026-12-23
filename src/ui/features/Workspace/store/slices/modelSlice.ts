@@ -43,6 +43,8 @@ import { endsRenamed } from "../../utils/cycles";
 import { selectionScheme, wordsLeft } from "../../utils/selectionScheme";
 import { atomsMiddle, turnOf } from "../../utils/turnBy";
 import { mapRelinked, relinked } from "../../utils/drawnLink";
+import { withoutMapsLeft } from "../../utils/mapsCopied";
+import { pairsHeld } from "../../chem/structureMaps";
 import { pictureBytes } from "../../../../../lib/picture/held";
 import { resultKey } from "../../../../../lib/calc/results";
 import type { SavedText, Workspace } from "../../utils/workspace";
@@ -761,8 +763,10 @@ export const createModelSlice = (
    * - an Office document's object opened again - brings its slides and its
    * writing by hand with it, numbered from the first.
    */
-  openModel: (next: Model & Pick<Drawn, "inks" | "slides" | "molecules3d">, scheme?: ImportedScheme) => {
-    const opened = ops.withImportedScheme(ops.replaceModel(doc.getState(), next), scheme);
+  openModel: (next: Model & Pick<Drawn, "inks" | "slides" | "molecules3d" | "structureMaps">, scheme?: ImportedScheme) => {
+    const drawn = ops.withImportedScheme(ops.replaceModel(doc.getState(), next), scheme);
+    // (and its atom maps between structures, on the drawing's own atoms as they were)
+    const opened = next.structureMaps?.length ? ops.addStructureMaps(drawn, next.structureMaps.map((m) => m.map)).doc : drawn;
     const withSlides = (next.slides ?? []).reduce((d, { id: _, ...s }) => ops.addSlide(d, s), opened);
     doc.reset(
       (next.inks ?? []).reduce((d, { id: _, ...k }) => ops.addInk(d, k), withSlides),
@@ -1010,7 +1014,9 @@ export const createModelSlice = (
     haworthPuts.set(get().model, { ids, at: { x: middle.x + shift.x, y: middle.y + shift.y }, size });
   },
 
-  pasteModel: (given: Drawn, step?: string, gesture?: string) => {
+  pasteModel: (asked: Drawn, step?: string, gesture?: string) => {
+    // (of a part of the page put down as it was taken - a copy dragged - nothing of an atom map that did not go whole with it: utils/mapsCopied)
+    const given = withoutMapsLeft(asked);
     // (from a workspace in another style: converted by its bond over this one's, about its middle - a record that says none, as it is)
     const converted = given.bondPt ? restyledDrawn(given, given.bondPt / bondPtOf(get().docStyle), style3dOf(get())) : given;
     // (and its words as large in print: those given no size at the labels' size it was copied in)
@@ -1067,12 +1073,19 @@ export const createModelSlice = (
     const pasted = doc.edit(step ?? "paste", (d) => {
       const laid = ops.appendModel(d, next);
       // (a mapped arrow's map of the pasted reaction, not of the one copied: utils/drawnLink)
+      const solids = tied.molecules3d.map((m, i) => ({ ...m, id: start3d + i }));
+      const mapHere = (map: ArrowAtomMap) => {
+        const here = mapRelinked(map, next, laid.model, (id) => idOf.get(id));
+        return here && pairsHeld(here, solids, laid.model);
+      };
       const mapped = arrows.map(({ atomMap, ...a }) => {
-        const map = atomMap && mapRelinked(atomMap, next, laid.model, (id) => idOf.get(id));
+        const map = atomMap && mapHere(atomMap);
         return map ? { ...a, atomMap: map } : a;
       });
+      const between = (next.structureMaps ?? []).flatMap((m) => mapHere(m.map) ?? []);
       const scheme = ops.schemeOf({ ...tied, ...(arrows.length ? { arrows: mapped } : {}) });
-      const model = next.atoms.length || carried.length ? ops.withImportedScheme(laid, scheme) : words.length || shapes.length || arrows.length || pluses.length || cycles.length ? ops.withImportedScheme(d, scheme) : d;
+      const put = next.atoms.length || carried.length ? ops.withImportedScheme(laid, scheme) : words.length || shapes.length || arrows.length || pluses.length || cycles.length ? ops.withImportedScheme(d, scheme) : d;
+      const model = between.length ? ops.addStructureMaps(put, between).doc : put;
       const withPictures = pictures.reduce((doc2, { id: _, ...p }) => ops.addPicture(doc2, p), model);
       const withPdfs = pdfs.reduce((doc2, { id: _, reading: _r, ...p }) => ops.addPdf(doc2, p), withPictures);
       const withSlides = inks.reduce((doc2, { id: _, ...k }) => ops.addInk(doc2, k), slides.reduce((doc2, { id: _, ...s }) => ops.addSlide(doc2, s), withPdfs));

@@ -177,9 +177,19 @@ export function mapStanding(arrow: Pick<Arrow, "atomMap"> & Partial<Pick<Arrow, 
   if (!m) return "none";
   // (made of an arrow that has since come to mean no reaction - crossed out, retrosynthetic, headless, two-headed: kept, said, never shown)
   if (reactionMeant(arrow) !== true) return "refused";
-  const ids = [...m.reactant.drawnFrom, ...m.product.drawnFrom].filter((id): id is number => id != null);
-  if (signatureOf(model, ids) !== m.drawnAs) return "changed";
+  if (!asDrawn(m, model)) return "changed";
   return m.complete ? "ready" : "incomplete";
+}
+
+/** Whether each map is of the drawing as it is, by drawing: neither is ever changed in place, and a page of many maps asks it of each again and again. */
+const drawings = new WeakMap<Model, WeakMap<ArrowAtomMap, boolean>>();
+
+function asDrawn(map: ArrowAtomMap, model: Model): boolean {
+  let known = drawings.get(model);
+  if (!known) drawings.set(model, (known = new WeakMap()));
+  let is = known.get(map);
+  if (is == null) known.set(map, (is = signatureOf(model, mapAtoms(map)) === map.drawnAs));
+  return is;
 }
 
 /** Why a map cannot be written in 3D as a reaction - partial, or of the drawing before an edit, or none - or null where it can. */

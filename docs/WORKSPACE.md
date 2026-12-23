@@ -2474,7 +2474,11 @@ as R and S are, cannot be told from its neighbours'.
   the molecule's own order, and says that it is that (`chem/placesSaid`):
   "configuration at atoms 9 and 18 (atom order) not kept in 3D", "the
   double bond 3=4 (atom order)". A haptic bond's star (*) is no atom, and
-  is not counted; no element is joined to the number. Not its atom map
+  is not counted; nor is a label bound to a metal through its ring or its
+  pi system (Cp, cod), whose own atoms come after the drawing's
+  (`chem/atomOrder`, which numbers the drawing's *Atom order* too, the
+  same before and after its 3D structure is made). No element is joined
+  to the number. Not its atom map
   number, whatever the drawing shows: the map may be made again or taken
   away, and the row stays.
 - **How they are drawn.** In the balls' own shader (utils/occlusionMaterial,

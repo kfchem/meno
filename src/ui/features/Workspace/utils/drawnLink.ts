@@ -230,8 +230,8 @@ function configurationsRead(model: Model, of: ReadonlySet<number>): { said: stri
 export function linkOf(m: Pick<Molecule3D, "drawnFrom" | "drawnAs">, model: Model): "live" | "changed" | "gone" | null {
   if (!m.drawnFrom) return null;
   const ids = m.drawnFrom.filter((id): id is number => id != null);
-  const present = new Set(model.atoms.map((a) => a.id));
-  if (!ids.some((id) => present.has(id))) return "gone";
+  const { byId } = pageIndex(model);
+  if (!ids.some((id) => byId.has(id))) return "gone";
   return m.drawnAs != null && signatureOf(model, ids) !== m.drawnAs ? "changed" : "live";
 }
 

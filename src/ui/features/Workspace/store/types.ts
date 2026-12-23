@@ -13,6 +13,7 @@ import type { ShowBox } from "../utils/viewShow";
 import type { ChemMarks } from "../chem/marks";
 import type { AtomNumberKind, AtomNumbersShown, NumberText } from "../utils/atomNumbers";
 import type { StructureMap } from "../chem/structureMaps";
+import type { MapsLeft } from "../utils/mapsCopied";
 import type { Relation } from "../../../../lib/chem/relation";
 import type { Ref } from "../../../../lib/chem/reference";
 import type { LinkPatch, PushPatch } from "../utils/relations";
@@ -1308,6 +1309,10 @@ export type Drawn = Model & {
    * (chem/schemeNumbers `file`): its scheme's, worked out on the whole page. Never kept or pasted; where none is given, the map's own alone.
    */
   mapNumbers?: Record<number, number[]>;
+  /** Atom maps between structures carried, each with every structure of it (chem/structureMaps). */
+  structureMaps?: StructureMap[];
+  /** Of what is copied from the page, what atom maps that do not go whole with it put on it (utils/mapsCopied): shown in a picture of it, never kept or pasted. */
+  mapsLeft?: MapsLeft;
 };
 
 export type EditorState = {
@@ -2742,7 +2747,7 @@ export type EditorState = {
   ) => void;
   endMoveDrag: () => void;
   /** The structure a tab opens with: where its document starts, not an edit. */
-  openModel: (next: Model & Pick<Drawn, "inks" | "slides" | "molecules3d">, scheme?: ImportedScheme) => void;
+  openModel: (next: Model & Pick<Drawn, "inks" | "slides" | "molecules3d" | "structureMaps">, scheme?: ImportedScheme) => void;
   /** Joins what readers reading an output as well have found to each molecule read from it (lib/calc/readings): learnt of the document, not done to it - nothing to undo. */
   joinReadings: () => void;
   /** A file opened over the canvas's contents, as one undo step. */

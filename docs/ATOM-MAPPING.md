@@ -662,10 +662,47 @@ schemes on one page each start at 1.
   arrow that no other map holds keeps no map number and no reacting
   centre, on the drawing or in 3D. Mapped again, the whole is one scheme
   again. Undo gives every number back as it was.
+- **Numbers no map gave** - a file's, or written by hand - stay on atoms
+  that no map holds, whatever becomes of the maps beside them. On the
+  atoms it numbers, *Atom map* takes their place: the arrow deleted, those
+  atoms have none, and only undo gives a file's numbers back.
 - **A mapped reaction copied**, with a paste or a drag, has the map of the
-  copy: it is numbered as a scheme of its own, and deleting either arrow
-  leaves the other's numbers alone. An arrow copied without all of its
-  structures brings no map; *Atom map* makes one.
+  copy: it is numbered as a scheme of its own, and hiding either map,
+  changing a structure of either or deleting either arrow leaves the
+  other's numbers alone. So has a map between structures with no arrow,
+  copied with both sides; and a map of a drawing changed since is so of
+  the copy too, and says it.
+  - **A map goes whole or not at all.** Copied without every structure of
+    it, or without its arrow, it stays behind, and nothing it wrote is on
+    the copy: no number and no reacting centre on its atoms, its bonds or
+    its molecules in 3D, nor in a file written of it (`utils/mapsCopied`).
+    Numbers no map gave go with their atoms. *Atom map* makes the copy's.
+    A picture or a file of part of a page shows that part as it is seen,
+    numbers and all; only what is copied leaves them.
+  - **Its conformers paired** (*Pair conformers*) stay paired where the
+    molecule in 3D of either side came with it; else the copy's reaction
+    in 3D is of the map's own two.
+  - **Files saved before.** Releases to v0.1.37 gave a reaction pasted the
+    map of the one it was copied from, on that one's atoms: the copy read
+    as mapped, and *Export reaction in 3D* wrote the first. Such a file is
+    set right as it opens (`chem/mapsOpened`). Where the numbers on the
+    copy say of every atom which of the map's it is - one atom for each
+    number, of its element, on its side - and the structures so found are
+    the map's bond for bond, the map is given the copy's atoms. A copy may
+    lie so close by the first that its arrow takes structures of both.
+    Whose are whose is then said by how they lie: a paste moves a reaction
+    as one, so each arrow's own lie from it as the first's do from the
+    first, to a hundredth of a bond, and where one such way leads every
+    arrow of one map to structures of its own, they are those, on one
+    another or not. Where none does - an arrow of them deleted, a
+    structure moved or changed - an arrow's own are those nearer its ends
+    by half a bond or more, with no other that may be their copy within a
+    bond of them. Else it is in doubt, and the map is left out, and said,
+    with the numbers it had put there, and the arrow offers *Atom map*:
+    the first's map too, where its structures and a copy's lie on one
+    another and one of the two arrows is gone, as the arrow left may be
+    either's. A map whose arrow takes its structures and no copy of them
+    is that arrow's, and is left as it was saved.
 - **Two drawings of one compound** (the end of one row, the start of the
   next) are two structures: only a map the chemist makes between them -
   both selected, *Atom map* - joins them into one scheme.

@@ -1285,5 +1285,6 @@ export function drawnOf(state: Pick<EditorState, "model" | "arrows" | "pluses" |
     ...(state.shapes?.length ? { shapes: state.shapes } : {}),
     ...(state.inks?.length ? { inks: state.inks } : {}),
     ...(state.cycles?.length ? { cycles: state.cycles } : {}),
+    ...(state.structureMaps?.length ? { structureMaps: state.structureMaps } : {}),
   };
 }
