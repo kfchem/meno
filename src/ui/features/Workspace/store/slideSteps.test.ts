@@ -489,7 +489,7 @@ describe("the steps in a copy", () => {
       open(e);
       expect(e.state().model.atoms.some((a) => a.id === 1)).toBe(true);
       e.state().pasteModel(centredAt(part, away));
-      expect(e.state().slides.at(-1)).toMatchObject({ y: 100 });
+      expect(e.state().slides[e.state().slides.length - 1]).toMatchObject({ y: 100 });
       expect(e.state().slides.flatMap((s) => s.steps ?? [])).toEqual([]);
     }
   });
