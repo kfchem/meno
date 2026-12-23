@@ -81,6 +81,9 @@ describe("the numbers of the steps on the page", () => {
     const st = page([...pictures, ...pictures].map((p) => ({ things: [pic(p.id)] })), { pictures });
     expect(marks(st).length).toBe(6);
     expect(covered(st)).toEqual([]);
+    // (two so near that the number over the one reaches over the other)
+    const two = [picture(1, 0, 0, 0.5, 0.5), picture(2, 0.6, 0, 0.5, 0.5)];
+    expect(covered(page(two.map((p) => ({ things: [pic(p.id)] })), { pictures: two }))).toEqual([]);
     // (at the slide's top: under it, not off the slide)
     const top = page([{ things: [pic(1)] }], { pictures: [picture(1, 0, 8, 2, 2)] });
     expect(boxed(marks(top)[0]).y1).toBeLessThan(7);
@@ -96,6 +99,10 @@ describe("the numbers of the steps on the page", () => {
     expect(boxed(a).y1).toBeLessThan(9);
     expect(boxed(b).x0).toBeCloseTo(boxOfThing(st, propane, ACS_1996)!.x0, 9);
     expect(spot(b).y).toBeGreaterThan(0);
+    // (at the edge of what it lies on, not beyond it)
+    const edge = page([{ things: [pic(2)] }], { pictures: [picture(1, 0, 0, 10, 6), picture(2, 4.3, 0, 1, 1)] });
+    expect(boxed(marks(edge)[0]).x0).toBeCloseTo(3.8, 9);
+    expect(boxed(marks(edge)[0]).y0).toBeGreaterThan(0.5);
     // (and of what is larger than its slide, on the slide)
     expect(spot(marks(page([{ things: [pic(1)] }], { pictures: [picture(1, 3, 2, 80, 60)] }))[0])).toEqual(spot(a));
   });
