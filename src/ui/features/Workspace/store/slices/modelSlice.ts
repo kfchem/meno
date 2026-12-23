@@ -37,7 +37,7 @@ import { EditorState, Atom, Bond, Arrow, Model, Drawn, type ArrowAtomMap, type A
 import { atomsTaken, bondsAmong, marksAtOf, turnedOver, turnedOverArrows } from "../../utils/selection";
 import { turnedOverRest, turnOverMiddle } from "../../utils/turnOver";
 import { oneAtomOrBond } from "../../utils/menuScope";
-import { fragmentOf } from "../../chem/cleanUp";
+import { fragmentOf, selectionAdded } from "../../chem/cleanUp";
 import { keepingCentres } from "../../configuration/turnedOver";
 import { endsRenamed } from "../../utils/cycles";
 import { selectionScheme, wordsLeft } from "../../utils/selectionScheme";
@@ -659,13 +659,18 @@ export const createModelSlice = (
   relayout: (change: Parameters<typeof ops.relayout>[1], labels: readonly ops.WrittenAsLabel[] = [], drawnOut: readonly ops.LabelDrawnOut[] = []) => {
     // (laid out at true size - the places given are - and each structure shown as large as it was: utils/trueSize; the labels it
     //  judged drawn out first, with the ids they took when it laid them out)
+    const { model: before, sel } = get();
     const edited = doc.edit("clean up", (d) =>
       editAtTrueSize(d, (t) => {
         const out = drawnOut.length ? ops.drawnOutAsJudged(t, drawnOut) : t;
         return ops.relayout(labels.length ? ops.writtenAsLabels(out, labels) : out, change);
       }),
     );
-    if (edited && labels.length) forgetDeleted(set);
+    if (!edited) return;
+    if (labels.length) forgetDeleted(set);
+    // (what it draws anew on what is selected, an H to carry a wedge, selected with it)
+    const { atoms, bonds } = selectionAdded(before, sel, get().model);
+    if (atoms.size || bonds.size) set((prev) => ({ ...prev, sel: { atoms: new Set([...prev.sel.atoms, ...atoms]), bonds: new Set([...prev.sel.bonds, ...bonds]) } }));
   },
 
   justExpanded: () =>
