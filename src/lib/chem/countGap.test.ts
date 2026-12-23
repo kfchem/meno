@@ -1,7 +1,10 @@
+import { readFileSync } from "node:fs";
+import { parse } from "opentype.js/dist/opentype.mjs";
 import { describe, expect, it } from "vitest";
-import { ACS_LABEL_SET, createSVG, labelSetOf, placeLabel, runsPlaces, runsWidth, type LabelSet, type PlacedRun, type TextRun } from "./layout2d";
+import { ACS_LABEL_SET, createSVG, labelHulls, labelSetOf, placeLabel, runsPlaces, runsWidth, type LabelSet, type PlacedRun, type TextRun } from "./layout2d";
 import { emfPlusRecords, layoutEmf } from "./emf";
-import { labelFont } from "./labelFonts";
+import { labelFont, letterPlaces, readGlyphs, registerGlyphs } from "./labelFonts";
+import { readKerning } from "./kerning";
 import { ACS_1996, MENO, type DrawingStyle } from "./style";
 import { NOMINAL_BOND_LENGTH } from "./acs";
 import { drawingLayout } from "../../ui/features/Workspace/fileActions";
@@ -77,6 +80,30 @@ describe.each([["the ACS style, in Arial", ACS_1996], ["Meno's own, in IBM Plex 
     // (the picture's own scale, off its one bond)
     const scale = (lines.getFloat32(12, true) - lines.getFloat32(4, true)) / (line.x2 - line.x1);
     expect((at("3") - at("P")) / scale).toBeCloseTo(runs[runs.length - 1].x - runs[0].x, 2);
+  });
+});
+
+describe("a group whose letters are drawn nearer together", () => {
+  const plex = readFileSync(new URL("../../assets/fonts/IBMPlexSans-Regular.ttf", import.meta.url));
+  const bytes = plex.buffer.slice(plex.byteOffset, plex.byteOffset + plex.byteLength) as ArrayBuffer;
+  registerGlyphs("Kerned Count Sans", readGlyphs(parse(bytes), readKerning(bytes)));
+  const set = { ...ACS_LABEL_SET, fontFamily: "Kerned Count Sans" };
+  it("has its count, and its letters' outlines, where they are drawn: (o-Tol)3P, whose o is drawn under the bar of its T", () => {
+    const runs: TextRun[] = [{ text: "(" }, { text: "o", italic: true }, { text: "-Tol)" }, { text: "3", sub: true }, { text: "P" }];
+    const label = { x: 0, y: 0, text: "(o-Tol)3P", fontPx: 1, runs, anchorRun: 4 };
+    const placed = placeLabel(label, 1, set);
+    const places = letterPlaces(labelFont(set.fontFamily), "-Tol)");
+    const bare = [..."-Tol)"].reduce((w, ch) => w + labelFont(set.fontFamily).advance(ch), 0);
+    expect(places[5]).toBeLessThan(bare - 0.02);
+    const measure = placeLabel({ x: 0, y: 0, text: "Ph3", fontPx: 1, runs: [{ text: "Ph" }, { text: "3", sub: true }] }, 1, set);
+    const nearer = placed[2].x + places[5] - placed[3].x;
+    expect(nearer).toBeGreaterThan(0.005);
+    expect(nearer).toBeLessThan(0.05);
+    // (its bracket's outline, the third run's last, as near the count's as the h's is)
+    const hulls = labelHulls(label, 1, set);
+    const at = 1 + 1 + 5;
+    expect(apart(hulls[at - 1], hulls[at])).toBeCloseTo(gapAt(measure, 1, set), 4);
+    expect(runsWidth(runs, 1, set)).toBeCloseTo(Math.max(...runsPlaces(runs, 1, set)), 12);
   });
 });
 

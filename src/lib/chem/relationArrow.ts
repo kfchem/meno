@@ -35,7 +35,7 @@
  *
  * Pure: no DOM, no Tauri, no network.
  */
-import { labelFont } from "./labelFonts";
+import { labelFont, letterPlaces } from "./labelFonts";
 import { isTail, placeLabel, type LabelSet, type TextItem } from "./layout2d";
 import { linkParts, pointAt, pushMeasures, type PushMeasures, type PushScene, type PushShape } from "./pushArrow";
 import type { DrawingStyle } from "./style";
@@ -335,11 +335,11 @@ export function writtenH(t: TextItem, fontSize: number, set: LabelSet): { at: P;
   const glyphs: { ch: string; run: number; pts: P[] }[] = [];
   for (const [k, run] of placeLabel(t, fontSize, set).entries()) {
     if (run.mark || isTail(runs, k, anchor)) continue;
-    let pen = run.x;
-    for (const ch of run.text) {
+    const places = letterPlaces(font, run.text);
+    for (const [i, ch] of [...run.text].entries()) {
+      const pen = run.x + places[i] * run.size;
       const pts = font.hull(ch).map((p) => ({ x: pen + p.x * run.size, y: run.y + p.y * run.size }));
       if (pts.length) glyphs.push({ ch, run: k, pts });
-      pen += font.advance(ch) * run.size;
     }
   }
   // (the H nearest its symbol, not of the symbol's own run)

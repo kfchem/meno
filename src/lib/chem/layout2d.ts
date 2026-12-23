@@ -1,7 +1,7 @@
 import "./fonts";
 import { allylCurve } from "./allylArc";
 import { ARIAL } from "./arial";
-import { labelFont, type LabelFont } from "./labelFonts";
+import { labelFont, letterPlaces, type LabelFont } from "./labelFonts";
 import { doubleBondSides } from "./doubleSides";
 import {
   chargeText,
@@ -811,9 +811,8 @@ export function pxToWorld(px: number, zoom: number): number {
 }
 
 function runWidth(font: LabelFont, text: string, size: number): number {
-  let w = 0;
-  for (const ch of text) w += font.advance(ch) * size;
-  return w;
+  const places = letterPlaces(font, text);
+  return places[places.length - 1] * size;
 }
 
 /** The typeface a run is set in: its own (`TextRun.family`), or the label's, `font`. */
@@ -858,14 +857,15 @@ export function runsPlaces(runs: readonly TextRun[], fontSize: number, set: Labe
       for (let k = 1; k < r.text.length; k++) out.push(done + w);
     } else {
       const face = runFont(r, font);
+      const places = letterPlaces(face, r.text);
       let k = 0;
       for (const ch of r.text) {
-        if (k > 0) out.push(done + w);
+        if (k > 0) out.push(done + places[k] * size);
         // (cut between the halves of a letter of two code units: the first half, as runWidth reads it)
-        if (ch.length === 2) out.push(done + (w + face.advance(ch[0]) * size));
-        w += face.advance(ch) * size;
-        k += ch.length;
+        if (ch.length === 2) out.push(done + (places[k] + face.advance(ch[0])) * size);
+        k++;
       }
+      w = places[places.length - 1] * size;
     }
     done += w;
     if (r.text.length) out.push(done);
@@ -1007,15 +1007,15 @@ export function unpairedDots(t: TextItem, fontSize: number, set: LabelSet, lineW
   const run = placeLabel(t, fontSize, set)[t.anchorRun ?? 0];
   if (!run || run.mark) return [];
   const font = labelFont(set.fontFamily);
-  let pen = run.x;
+  const places = letterPlaces(font, run.text);
   const xs: number[] = [];
   const ys: number[] = [];
-  for (const ch of run.text) {
+  for (const [k, ch] of [...run.text].entries()) {
+    const pen = run.x + places[k] * run.size;
     for (const p of font.hull(ch)) {
       xs.push(pen + p.x * run.size);
       ys.push(run.y + p.y * run.size);
     }
-    pen += font.advance(ch) * run.size;
   }
   if (!xs.length) return [];
   const r = Math.max(lineWorld * 1.25, fontSize * set.subscriptSize * 0.075);
@@ -1105,7 +1105,6 @@ export function labelHulls(
     // (its charge and a radical's dots, which a bond is kept clear of by
     // where they are put, not by stopping short of them)
     if (!tail && isTail(runs, k, anchor)) continue;
-    let pen = run.x - t.x;
     if (run.mark) {
       const { c, r } = markCircle(run);
       out.push(
@@ -1117,13 +1116,14 @@ export function labelHulls(
       continue;
     }
     const face = runFont(run, font);
-    for (const ch of run.text) {
+    const places = letterPlaces(face, run.text);
+    for (const [i, ch] of [...run.text].entries()) {
+      const pen = run.x - t.x + places[i] * run.size;
       const hull = face.hull(ch).map((p) => ({
         x: pen + p.x * run.size,
         y: run.y - t.y + p.y * run.size,
       }));
       if (hull.length > 0) out.push(hull);
-      pen += face.advance(ch) * run.size;
     }
   }
   // (two electrons of the atom's own round its symbol, as a charge's circle is: a bond is kept clear of them by where they are put)
