@@ -612,12 +612,39 @@ pub(crate) fn copy_of(path: &Path) -> Vec<PathBuf> {
     [Some(stem), numbered].into_iter().flatten().filter(|s| !s.is_empty()).map(|s| path.with_file_name(s)).collect()
 }
 
-/// Whether the workspace file in `sources` at `from` holds `a` - by its
+/// What there is where a save looks for the files it keeps.
+enum Place {
+    /// A zip, as a workspace's file is.
+    Zip(zip::ZipArchive<File>),
+    Nothing,
+    /// A file that cannot be looked in: held by another program so that no one else can read it, not to be read, or no
+    /// zip at all. What it has is not known.
+    Shut,
+}
+
+/// The places a save looks in, each opened once.
+type Places = HashMap<PathBuf, Place>;
+
+/// The file at `path`, looked in: tried again over a second while another program holds it (a backup, a virus scan).
+fn looked_in(path: &Path) -> Place {
+    let opened = crate::savefile::while_held(|| {
+        zip::ZipArchive::new(plain_file(path)?).map_err(|e| match e {
+            zip::result::ZipError::Io(e) => e,
+            e => io::Error::other(e),
+        })
+    });
+    match opened {
+        Ok(archive) => Place::Zip(archive),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => Place::Nothing,
+        Err(_) => Place::Shut,
+    }
+}
+
+/// Whether the workspace file in `places` at `from` holds `a` - by its
 /// name, `files/<sha256>`, and size; and, `whole`, read whole and what its
 /// SHA-256 says.
-fn holds(sources: &mut HashMap<PathBuf, Option<zip::ZipArchive<File>>>, from: &Path, a: &Asked, whole: bool, buf: &mut [u8]) -> bool {
-    let archive = sources.entry(from.to_path_buf()).or_insert_with(|| File::open(from).ok().and_then(|f| zip::ZipArchive::new(f).ok()));
-    let Some(archive) = archive else { return false };
+fn holds(places: &mut Places, from: &Path, a: &Asked, whole: bool, buf: &mut [u8]) -> bool {
+    let Place::Zip(archive) = places.entry(from.to_path_buf()).or_insert_with(|| looked_in(from)) else { return false };
     let Ok(mut entry) = archive.by_name(&format!("files/{}", a.sha256)) else { return false };
     if entry.size() != a.size {
         return false;
@@ -632,7 +659,7 @@ fn holds(sources: &mut HashMap<PathBuf, Option<zip::ZipArchive<File>>>, from: &P
 /// size, and, `whole`, its SHA-256, read whole; a save checks it as it is
 /// written in any case. None for one found nowhere.
 pub fn found_where(target: &Path, asked: &[Asked], jobs_roots: &[PathBuf], whole: bool, readable: impl Fn(&Path) -> bool) -> Vec<Option<Found>> {
-    let mut sources = HashMap::new();
+    let mut looked = Places::new();
     let mut buf = vec![0u8; CHUNK];
     // (the copies beside each place, looked for once - not once for every job file)
     let mut beside = Beside::default();
@@ -644,7 +671,7 @@ pub fn found_where(target: &Path, asked: &[Asked], jobs_roots: &[PathBuf], whole
             }
             let named = a.from.iter().filter(|p| readable(p)).cloned().chain(readable(target).then(|| target.to_path_buf()));
             for (p, via) in beside.with_copies(named) {
-                if holds(&mut sources, &p, a, whole, &mut buf) {
+                if holds(&mut looked, &p, a, whole, &mut buf) {
                     return Some(Found { from: Some(p.to_string_lossy().into_owned()), via: via.map(|v| v.to_string_lossy().into_owned()) });
                 }
             }
@@ -698,10 +725,10 @@ pub struct FoundKept {
     pub packed: u64,
 }
 
-/// Where each of a workspace's own files asked for is, and whether the file it was last saved to may still hold
-/// something of one found nowhere - one of its own, or a file of a step's job the save has from nowhere (`lost`):
-/// it has it in it, damaged; or it is there, but does not read as a whole workspace - so that, saved over, it is
-/// kept beside the new one.
+/// Where each of a workspace's own files asked for is, and whether the file it was last saved to - or one it is saved
+/// over - may still hold something of one found nowhere - one of its own, or a file of a step's job the save has from
+/// nowhere (`lost`): it has it in it, damaged; or it is there, but cannot be looked in (`Place::Shut`), or does not
+/// read as a whole workspace - so that, saved over, it is kept beside the new one.
 #[derive(Serialize, Clone, Debug, PartialEq)]
 pub struct KeptWhere {
     pub found: Vec<Option<FoundKept>>,
@@ -764,11 +791,11 @@ impl Beside {
 /// file where it was (`at`, only where `readable`, read whole: only bytes that are what its SHA-256 says); else, a
 /// PDF, where Meno holds it (`pdfs`). In a workspace's file by its name and - where the page knows it - its size,
 /// and, `whole`, read whole and what its SHA-256 says; a save checks every one as it is written in any case. And
-/// whether `saved` - the file last saved to - still holds something of one found nowhere, or of a step's job file
-/// the save has from nowhere (`lost`, by SHA-256) (`KeptWhere`).
+/// whether `saved` - the file last saved to, or the one saved over - may still hold something of one found nowhere,
+/// or of a step's job file the save has from nowhere (`lost`, by SHA-256) (`KeptWhere`).
 #[allow(clippy::too_many_arguments)]
 pub fn kept_where(target: &Path, saved: Option<&Path>, places: &[PathBuf], asked: &[AskedKept], lost: &[String], pdfs: Option<&Path>, whole: bool, readable: impl Fn(&Path) -> bool) -> KeptWhere {
-    let mut sources: HashMap<PathBuf, Option<zip::ZipArchive<File>>> = HashMap::new();
+    let mut looked = Places::new();
     let mut buf = vec![0u8; CHUNK];
     let named = places.iter().filter(|p| readable(p)).cloned().chain(readable(target).then(|| target.to_path_buf()));
     let all = Beside::default().with_copies(named);
@@ -779,8 +806,7 @@ pub fn kept_where(target: &Path, saved: Option<&Path>, places: &[PathBuf], asked
                 return None;
             }
             for (p, via) in &all {
-                let archive = sources.entry(p.clone()).or_insert_with(|| File::open(p).ok().and_then(|f| zip::ZipArchive::new(f).ok()));
-                let Some(archive) = archive else { continue };
+                let Place::Zip(archive) = looked.entry(p.clone()).or_insert_with(|| looked_in(p)) else { continue };
                 let Ok(mut entry) = archive.by_name(&format!("files/{}", a.sha256)) else { continue };
                 if a.size.is_some_and(|n| n != entry.size()) {
                     continue;
@@ -806,17 +832,17 @@ pub fn kept_where(target: &Path, saved: Option<&Path>, places: &[PathBuf], asked
                 .then_some(FoundKept { from: None, via: None, at: false, pdf: true, size, packed: size })
         })
         .collect();
-    // (the file last saved to: something of one found nowhere in it, damaged - of its own, or a job file had from
-    //  nowhere - or not a workspace's file at all, cut short among them)
-    let holds = saved.filter(|s| readable(s) && s.extension().is_some_and(|e| e.eq_ignore_ascii_case("meno")) && s.is_file()).is_some_and(|s| {
-        let archive = sources.entry(s.to_path_buf()).or_insert_with(|| File::open(s).ok().and_then(|f| zip::ZipArchive::new(f).ok()));
-        match archive {
-            None => File::open(s).is_ok(),
-            Some(archive) => {
-                let mut missing = asked.iter().zip(&found).filter(|(_, f)| f.is_none()).map(|(a, _)| a.sha256.as_str()).chain(lost.iter().map(String::as_str).filter(|h| is_sha(h)));
-                !reads_as_workspace(archive, &mut buf) || missing.any(|h| archive.by_name(&format!("files/{h}")).is_ok())
+    // (the file last saved to, or saved over: something of one found nowhere in it, damaged - of its own, or a job file
+    //  had from nowhere - or not to be looked in, or not a workspace's file at all, cut short among them: what it has of
+    //  them is not known, and so taken to be there)
+    let holds = saved.filter(|s| readable(s) && s.extension().is_some_and(|e| e.eq_ignore_ascii_case("meno"))).is_some_and(|s| {
+        let mut missing = asked.iter().zip(&found).filter(|(_, f)| f.is_none()).map(|(a, _)| a.sha256.as_str()).chain(lost.iter().map(String::as_str)).filter(|h| is_sha(h)).peekable();
+        missing.peek().is_some()
+            && match looked.entry(s.to_path_buf()).or_insert_with(|| looked_in(s)) {
+                Place::Nothing => false,
+                Place::Shut => true,
+                Place::Zip(archive) => !reads_as_workspace(archive, &mut buf) || missing.any(|h| archive.index_for_name(&format!("files/{h}")).is_some()),
             }
-        }
     });
     KeptWhere { found, holds }
 }
@@ -2390,6 +2416,58 @@ mod tests {
         // (a workspace without one of them: nothing of it there)
         holding(&target, &[]);
         assert!(!kept_where(&target, Some(&target), &[], &[asked_kept(&sha_p, None)], &[], None, false, |_| true).holds);
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn a_file_saved_over_that_cannot_be_looked_in_counts_as_having_what_is_found_nowhere_and_is_kept_beside() {
+        let root = temp("shut-over");
+        let target = root.join("w.meno");
+        let (job, own) = (b"SCF Done made-up\n".repeat(2_000), b"made-up output\n".repeat(500));
+        let (sha_j, sha_o) = (hex(&Sha256::digest(&job)), hex(&Sha256::digest(&own)));
+        holding(&target, &[(&sha_j, &job), (&sha_o, &own)]);
+        let old = fs::read(&target).unwrap();
+        let jobs_ask = [asked(&sha_j, job.len(), &[&target])];
+        let lost = [sha_j.clone()];
+        let shut = held_shut(&target);
+        // (held all the while the save looks: found nowhere, and taken to be there - a job file, or one of its own)
+        assert_eq!(found_where(&target, &jobs_ask, &[], false, |_| true), vec![None]);
+        let look = |own: &[AskedKept], lost: &[String]| kept_where(&target, Some(&target), &[], own, lost, None, false, |_| true);
+        assert_eq!(look(&[], &lost), KeptWhere { found: vec![], holds: true });
+        assert_eq!(look(&[asked_kept(&sha_o, None)], &[]), KeptWhere { found: vec![None], holds: true });
+        // (nothing missing: nothing it could be the only one to have)
+        assert!(!look(&[], &[]).holds);
+        // (let go before it is written: kept beside, whole)
+        drop(shut);
+        let kept = crate::savefile::replace_keeping(&target, true, |f| f.write_all(b"new")).unwrap().unwrap();
+        assert_eq!((fs::read(&kept).unwrap(), fs::read(&target).unwrap()), (old, b"new".to_vec()));
+        // (and found there by the next look)
+        assert_eq!(found_where(&target, &jobs_ask, &[], true, |_| true)[0].as_ref().and_then(|f| f.from.clone()), Some(kept.to_string_lossy().into_owned()));
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    /// (Elsewhere no program holds a file so.)
+    #[cfg(windows)]
+    #[test]
+    fn on_windows_a_file_held_a_moment_as_a_save_looks_in_it_is_looked_in_once_it_is_let_go() {
+        let root = temp("held-look");
+        let target = root.join("w.meno");
+        let job = b"SCF Done made-up\n".repeat(2_000);
+        let sha = hex(&Sha256::digest(&job));
+        holding(&target, &[(&sha, &job)]);
+        for own in [false, true] {
+            let held = held_shut(&target);
+            let letting_go = std::thread::spawn(move || {
+                std::thread::sleep(std::time::Duration::from_millis(400));
+                drop(held);
+            });
+            let from = match own {
+                false => found_where(&target, &[asked(&sha, job.len(), &[])], &[], false, |_| true).remove(0).and_then(|f| f.from),
+                true => kept_where(&target, Some(&target), &[], &[asked_kept(&sha, None)], &[], None, false, |_| true).found.remove(0).and_then(|f| f.from),
+            };
+            assert_eq!(from, Some(target.to_string_lossy().into_owned()));
+            letting_go.join().unwrap();
+        }
         fs::remove_dir_all(root).unwrap();
     }
 

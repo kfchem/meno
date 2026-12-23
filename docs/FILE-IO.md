@@ -1367,19 +1367,23 @@ work.meno (zip)
   save could not carry something into the new file - a file of the
   workspace's own, or a file of a step's job - and the file saved over is
   the one it was last saved to, and that still has something of one in
-  it, damaged, or does not read as a whole workspace - cut short, or none
-  at all - so that what it holds is not known, it may be the only copy,
-  and partly to be had: it is first kept beside the new one, as it is, and
-  Save says so: "... The file as it was is kept beside it as
+  it, damaged, or cannot be looked in - held by another program (a backup,
+  a virus scan) for longer than the five tries over a second it is given
+  (`looked_in`, `while_held`), or not to be read - or does not read as a
+  whole workspace - cut short, or none at all - so that what it holds is
+  not known, it may be the only copy, and to be had whole or in part: it
+  is first kept beside the new one, as it is, and Save says so: "... The file as it was is kept beside it as
   aspirin.meno.bak." - with job files alone too: "Saved, but 2 files of
   steps' jobs are not in the file: they could not be read. The file as it
   was is kept beside it as aspirin.meno.bak." (`lastHolds`, `workspaceFile`,
   with the job files' `lost`; `kept_files_where`; `write_document` asked
   with `keep-old`). So is another workspace's file saved over with Save As,
-  where that has something of one in it (`overHolds`). Never over a copy
+  where that has something of one in it, or what it has is not known
+  (`overHolds`) - of a job's file there was no room for, too. Never over a copy
   kept before, which may hold more: `aspirin.meno.bak`, else `aspirin.meno.1.bak`,
   `aspirin.meno.2.bak` and on. The same file under a second name where the
-  file system has them (a hard link: everything it had with it), else a
+  file system has them (a hard link: everything it had with it, and
+  nothing read of it), else a
   copy of its bytes; where it cannot be kept, the file is not saved over,
   and why is said. Kept once: the file saved then holds nothing of it, so
   the next save keeps no copy. A save that can keep everything keeps no

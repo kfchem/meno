@@ -244,12 +244,14 @@ function outputKept<M extends Pick<Molecule3D, "calc">>(m: M, kept: ReadonlySet<
  * name; and whether the file it was last saved to may hold something the
  * save could not carry into the new one - a file of its own, or of a
  * step's job (`JobsKept`'s `lost`) - still (`lastHolds`): it has one of
- * them in it, damaged, or it does not read as a whole workspace - cut
- * short, or none at all - so that, saved over, it is kept beside the new
- * one (fileActions); and whether the file it is saved over, whichever that
- * is - another workspace's too - has something of one of them in it, or of
- * a step's job file there was no room for that no job's folder has
- * (`JobsKept`'s `onlyOut`) (`overHolds`): kept beside it then too.
+ * them in it, damaged, or it cannot be looked in, held by another program,
+ * or it does not read as a whole workspace - cut short, or none at all -
+ * so that, saved over, it is kept beside the new one (fileActions); and
+ * whether the file it is saved over, whichever that is - another
+ * workspace's too - has something of one of them in it, or of a step's job
+ * file there was no room for that no job's folder has (`JobsKept`'s
+ * `onlyOut`), or may have, what it holds not to be known (`overHolds`):
+ * kept beside it then too.
  */
 export type SavedFile = { bytes: Uint8Array; notKept: string[]; lastHolds: boolean; overHolds: boolean; appended: Appended[]; staged: string | null; pending: Piece[]; adds: number } & {
   /** What it keeps of its steps' jobs: all it was given, or - where the file has no room for all - what finds it (workflow/keptJobs `inRoom`). None where it was given none. */
@@ -384,10 +386,11 @@ export async function workspaceFile(state: Saved & { savedPath?: string | null }
     bytes = await written(kept);
   }
   // (what this one has not, nor any job's folder - looked for in the file it takes the place of, whichever that is, by its name:
-  //  damaged there, it is something of it still)
+  //  damaged there, it is something of it still; and where that file cannot be looked in - held by another program, no
+  //  workspace at all - what is found nowhere is taken to be there)
   const lacks = [...new Set([...notHad, ...lost, ...(kept?.onlyOut ?? []).map((f) => f.sha256)])];
-  const replaced = target && lacks.length ? (await where(target, null, [], lacks.map((sha256) => ({ sha256 })), false)).found : [];
-  const inIt = new Set(lacks.filter((_, k) => replaced[k]?.from && !replaced[k].via));
+  const replaced = target && lacks.length ? await where(target, target, [], lacks.map((sha256) => ({ sha256 })), false) : null;
+  const inIt = new Set(lacks.filter((_, k) => (replaced?.found[k] ? replaced.found[k].from && !replaced.found[k].via : replaced?.holds)));
   if (kept?.noRoom) {
     const going = kept.onlyOut.reduce((n, f) => n + (inIt.has(f.sha256) ? f.files : 0), 0);
     // (asked the first time any goes from the file it has been saved to: of another file, not asked before)

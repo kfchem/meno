@@ -52,6 +52,8 @@ const io = vi.hoisted(() => ({
   loseStaged: false,
   /** Whether nothing can be written: no leave to. */
   noLeave: false,
+  /** The files another program holds as a save looks in them, so that no one else can read them - let go before it writes. */
+  shut: new Set<string>(),
   /** The jobs' folders on this computer, by job id: each file's bytes by its name, and whether another program holds it so that it cannot be read. None, but where a test makes one. */
   folders: new Map<string, Map<string, { data: Uint8Array; held?: boolean; role?: "raw" }>>(),
   /** How much a workspace's file may hold, where a test says less than it may; and how many bytes the backend refuses one past. */
@@ -94,7 +96,7 @@ vi.mock("../../../lib/jobs", async (real) => ({
       const places = [...new Set([...a.from, target])];
       for (const p of [...places, ...places.map((q) => `${q}.bak`)]) {
         const f = io.disk.get(p);
-        if (!f) continue;
+        if (!f || io.shut.has(p)) continue;
         let data: Uint8Array | undefined;
         try {
           data = unzip(f.bytes, { filter: (e) => e.name === `files/${a.sha256}` })[`files/${a.sha256}`];
@@ -135,14 +137,21 @@ vi.mock("./workflow/keptJobs", async (real) => {
 // (with less room than a workspace's file has, where a test says so - and what the file saved over, a copy beside it, and the file last saved to hold looked at then, as src-tauri keptjobs.rs `kept_where` does)
 vi.mock("./utils/workspace", async (real) => {
   const all = await real<typeof import("./utils/workspace")>();
+  // (what it has, by name; none where it cannot be looked in - held, or no workspace at all)
   const inIt = (path: string | null) => {
     const f = path ? io.disk.get(path) : null;
-    return new Set(f ? Object.keys(unzipSync(f.bytes)) : []);
+    if (path && io.shut.has(path)) return null;
+    try {
+      return new Set(f ? Object.keys(unzipSync(f.bytes)) : []);
+    } catch {
+      return null;
+    }
   };
   const where: NonNullable<Parameters<typeof all.workspaceFile>[2]>["where"] = async (target, saved, _p, asked, _w, lost = []) => {
     const [there, beside, last] = [target, `${target}.bak`, saved].map(inIt);
-    const found = asked.map(({ sha256: sha }) => (there.has(`files/${sha}`) ? { from: target, size: 1, packed: 1 } : beside.has(`files/${sha}`) ? { from: `${target}.bak`, via: target, size: 1, packed: 1 } : null));
-    return { found, holds: lost.some((sha) => last.has(`files/${sha}`)) };
+    const found = asked.map(({ sha256: sha }) => (there?.has(`files/${sha}`) ? { from: target, size: 1, packed: 1 } : beside?.has(`files/${sha}`) ? { from: `${target}.bak`, via: target, size: 1, packed: 1 } : null));
+    const missing = [...asked.filter((_, k) => !found[k]).map((a) => a.sha256), ...lost];
+    return { found, holds: missing.some((sha) => !last || last.has(`files/${sha}`)) };
   };
   return { ...all, workspaceFile: (...[state, jobs, ways]: Parameters<typeof all.workspaceFile>) => all.workspaceFile(state, jobs, io.most ? { ...ways, most: io.most, where } : ways) };
 });
@@ -236,6 +245,7 @@ afterEach(async () => {
   io.packFails = false;
   io.loseStaged = false;
   io.noLeave = false;
+  io.shut.clear();
   io.folders.clear();
   io.most = null;
   io.refusedPast = Infinity;
@@ -869,6 +879,45 @@ describe("a workspace saved again and again in one session", () => {
       expect(asked!.noRoom).toMatchObject({ files: 15, only: 15, going: 15 });
       expect(said).toContain("The file as it was is kept beside it as other.meno.bak.");
       expect(io.disk.get(`${other}.bak`)!.bytes).toBe(theirs);
+    });
+
+    it("keeps the file beside the new one where another program holds it as the save looks in it, though it is let go before it is written: what is found nowhere may be there", async () => {
+      io.folders.set(A, small(12));
+      io.most = { files: 50, bytes: Infinity };
+      const { save } = await workspaceOf([A], SAVED);
+      await save();
+      const full = io.disk.get(SAVED)!.bytes;
+      io.folders.delete(A);
+      io.shut.add(SAVED);
+      expect((await save()).said).toBe("Saved, but 12 files of steps' jobs are not in the file: they could not be read. The file as it was is kept beside it as large.meno.bak.");
+      expect(io.disk.get(`${SAVED}.bak`)!.bytes).toBe(full);
+      expect(inFile(SAVED).data).toEqual([]);
+      // (looked in: nothing is missing, and nothing kept beside)
+      io.shut.clear();
+      io.disk.delete(`${SAVED}.bak`);
+      expect((await save()).said).toBeNull();
+      expect(io.disk.has(`${SAVED}.bak`)).toBe(false);
+    });
+
+    it("keeps another workspace's file saved over beside the new one, where it cannot be looked in - held by another program, or no workspace at all - and any it leaves out is found nowhere", async () => {
+      io.folders.set(A, small(60));
+      const { save } = await workspaceOf([A], SAVED);
+      await save();
+      io.folders.delete(A);
+      io.most = { files: 50, bytes: Infinity };
+      for (const [name, bytes] of [
+        ["held", io.disk.get(SAVED)!.bytes],
+        ["none", new Uint8Array([1, 2, 3])],
+      ] as const) {
+        const over = `/made/up/${name}.meno`;
+        io.disk.set(over, { bytes, mtime: ++io.clock });
+        if (name === "held") io.shut.add(over);
+        io.picked = over;
+        const { asked, said } = await save(["all"], "saveAs");
+        expect(asked!.noRoom).toEqual({ files: 10, only: 10, going: 10, earlier: 0, most: "files" });
+        expect(said).toContain(`The file as it was is kept beside it as ${name}.meno.bak.`);
+        expect(io.disk.get(`${over}.bak`)!.bytes).toBe(bytes);
+      }
     });
 
     it("saves with fewer where the file came to more than was counted - asked first, as any it leaves out are", async () => {
