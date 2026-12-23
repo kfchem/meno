@@ -261,14 +261,57 @@ export function ribbonMesh(places: ArrayLike<number>, runs: readonly ChainRun[],
  */
 export type RibbonBand = { lines: RibbonPoint[][]; stretches: { line: number; from: number }[]; centres: Float32Array; radii: Float32Array };
 
-/** The stretches of a ribbon at some of its residues (`of`, how much of each is lit: 0 to 1): the triangles that lie on those alone, and how much each of its corners is. */
-export function stretchesOf(made: Pick<RibbonMesh, "residues" | "indices">, of: ReadonlyMap<number, number>): { grown: Float32Array; indices: Uint32Array } {
+/** The stretches of a ribbon at some of its residues (`at`), as triangles of their own: which of the ribbon's corners they have, and each triangle's three among those. */
+export function stretchesOf(made: Pick<RibbonMesh, "residues" | "indices">, at: Iterable<number>): { corners: Uint32Array; indices: Uint32Array } {
   const { residues, indices } = made;
+  const lit = new Set(at);
+  // (each corner's place among theirs, from 1: 0 where its residue is none of them, -1 until a triangle has it)
+  const place = new Int32Array(residues.length);
+  for (let i = 0; i < residues.length; i++) if (lit.has(residues[i])) place[i] = -1;
+  const corners: number[] = [];
   const some: number[] = [];
   for (let t = 0; t < indices.length; t += 3) {
-    if ([0, 1, 2].every((k) => of.has(residues[indices[t + k]]))) some.push(indices[t], indices[t + 1], indices[t + 2]);
+    if (!place[indices[t]] || !place[indices[t + 1]] || !place[indices[t + 2]]) continue;
+    for (let k = t; k < t + 3; k++) {
+      const i = indices[k];
+      if (place[i] < 0) place[i] = corners.push(i);
+      some.push(place[i] - 1);
+    }
   }
-  return { grown: Float32Array.from(residues, (r) => of.get(r) ?? 0), indices: Uint32Array.from(some) };
+  return { corners: Uint32Array.from(corners), indices: Uint32Array.from(some) };
+}
+
+/**
+ * The stretches of a ribbon (`made`) at some of its residues, as `g`'s
+ * triangles: its corners, each grown as much as its residue is (`of`, 0 to
+ * 1). Found once for a ribbon and its residues and kept, so that as they
+ * light up only how much each corner is grown is written. Whether there are
+ * any.
+ */
+export function fillStretches(g: THREE.BufferGeometry, made: RibbonMesh, of: ReadonlyMap<number, number>): boolean {
+  const kept = g.userData as { made?: RibbonMesh; at?: ReadonlySet<number>; corners?: Uint32Array };
+  if (kept.made !== made || !kept.at || !kept.corners || kept.at.size !== of.size || [...of.keys()].some((r) => !kept.at!.has(r))) {
+    const { corners, indices } = stretchesOf(made, of.keys());
+    const at = (from: Float32Array) => {
+      const to = new Float32Array(3 * corners.length);
+      for (let k = 0; k < corners.length; k++) for (let c = 0; c < 3; c++) to[3 * k + c] = from[3 * corners[k] + c];
+      return new THREE.BufferAttribute(to, 3);
+    };
+    // (what the graphics card holds of the last ones let go)
+    g.dispose();
+    g.setAttribute("position", at(made.positions));
+    g.setAttribute("normal", at(made.normals));
+    g.setAttribute("grown", new THREE.BufferAttribute(new Float32Array(corners.length), 1));
+    g.setIndex(new THREE.BufferAttribute(indices, 1));
+    kept.made = made;
+    kept.at = new Set(of.keys());
+    kept.corners = corners;
+  }
+  const grown = g.getAttribute("grown") as THREE.BufferAttribute;
+  const corners = kept.corners!;
+  for (let k = 0; k < corners.length; k++) (grown.array as Float32Array)[k] = of.get(made.residues[corners[k]]) ?? 0;
+  grown.needsUpdate = true;
+  return corners.length > 0;
 }
 
 /** The ribbons of a molecule's runs for the pointer: the same as `ribbonMesh` draws, at their full size. */

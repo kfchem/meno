@@ -41,7 +41,7 @@ import { ISO_ORBITAL, isoOf } from "../../../../lib/calc/grids";
 import { dollyAt, dollyMatrix, RISE_ACROSS_FROM, RISE_END, RISE_GROW, RISE_UP } from "../utils/rise";
 import { chainRuns } from "../../../../lib/chem/biopolymer";
 import { bandsDrawn, layersAtRest, layersTowards } from "../utils/layersShown";
-import { ribbonMesh, stretchesOf, type RibbonMesh } from "../utils/ribbon";
+import { fillStretches, ribbonMesh, type RibbonMesh } from "../utils/ribbon";
 import { sameMoleculeProps } from "../utils/moleculeHandlers";
 import { BALLS_NEAR, ballSegmentsFor, ballSegmentsNext, carriedInstanced, carriedSphere, outlineSegments, pxPerWorld, stickSegmentsFor } from "../utils/largeDrawing";
 import { typedValue } from "../utils/typedValue";
@@ -1515,7 +1515,7 @@ function Molecule3DView(props: Molecule3DViewProps) {
           const v = b ? r.v * (1 - keptOf(b)) : 0;
           for (const i of b && v > 0.001 ? [b.a1, b.a2] : []) of.set(residueOf[i], Math.max(of.get(residueOf[i]) ?? 0, v));
         }
-      bandRing.visible = of.size > 0 && !!ribbonNow.current && fillStretches(chosenBandGeo, ribbonGeo, ribbonNow.current, of);
+      bandRing.visible = of.size > 0 && !!ribbonNow.current && fillStretches(chosenBandGeo, ribbonNow.current, of);
     }
     (chosenBandMat.userData.grow as { value: number }).value = CHOSEN_PX * pxIn;
     // the chosen bonds' sleeves
@@ -2297,16 +2297,6 @@ function fillGeometry(g: THREE.BufferGeometry, m: { positions: Float32Array; nor
     index.needsUpdate = true;
   } else g.setIndex(new THREE.BufferAttribute(m.indices, 1));
   g.computeBoundingSphere();
-}
-
-/** The stretches of a ribbon (`band`, its triangles `made`) at some of its residues, as `g`'s triangles: its corners, each grown as much as its residue is (`of`, 0 to 1). Whether there are any. */
-function fillStretches(g: THREE.BufferGeometry, band: THREE.BufferGeometry, made: RibbonMesh, of: ReadonlyMap<number, number>): boolean {
-  const { grown, indices } = stretchesOf(made, of);
-  g.setAttribute("position", band.getAttribute("position"));
-  g.setAttribute("normal", band.getAttribute("normal"));
-  g.setAttribute("grown", new THREE.BufferAttribute(grown, 1));
-  g.setIndex(new THREE.BufferAttribute(indices, 1));
-  return indices.length > 0;
 }
 
 const mtx = new THREE.Matrix4();

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Biopolymer, ChainRun } from "../../../../lib/chem/biopolymer";
 import * as THREE from "three";
-import { residueOnRay, RIBBON_SIZE, ribbonBand, ribbonMesh, ribbonPoints, stretchesOf, STRUCTURE_COLOURS } from "./ribbon";
+import { fillStretches, residueOnRay, RIBBON_SIZE, ribbonBand, ribbonMesh, ribbonPoints, stretchesOf, STRUCTURE_COLOURS } from "./ribbon";
 
 /** Six residues along x, 3.8 Å apart, their guides (carbonyl oxygens) to +y: a helix, then a strand of three, then one more. */
 const places: number[] = [];
@@ -75,15 +75,51 @@ describe("a chain's ribbon", () => {
 
   it("is lit at some of its residues along their own stretch of it, no farther", () => {
     const mesh = ribbonMesh(places, [run], bp, "structure", 1, 1);
-    const lit = stretchesOf(mesh, new Map([[2, 0.5]]));
-    const xs = [...lit.indices].map((i) => mesh.positions[3 * i]);
+    const lit = stretchesOf(mesh, [2]);
+    const xs = [...lit.indices].map((i) => mesh.positions[3 * lit.corners[i]]);
     // (the third residue's, half way to the one before it and to the one after)
     expect(Math.min(...xs)).toBeGreaterThanOrEqual(1.5 * 3.8 - 1e-6);
     expect(Math.max(...xs)).toBeLessThanOrEqual(2.5 * 3.8 + 1e-6);
     expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThan(0.7 * 3.8);
-    expect(new Set([...lit.indices].map((i) => lit.grown[i]))).toEqual(new Set([0.5]));
-    expect(stretchesOf(mesh, new Map()).indices).toHaveLength(0);
-    expect(stretchesOf(mesh, new Map([0, 1, 2, 3, 4, 5].map((r) => [r, 1]))).indices).toEqual(Uint32Array.from(mesh.indices));
+    // (its own corners and no others, each once)
+    expect(new Set([...lit.corners].map((i) => mesh.residues[i]))).toEqual(new Set([2]));
+    expect(new Set(lit.corners).size).toBe(lit.corners.length);
+    expect(new Set(lit.indices).size).toBe(lit.corners.length);
+    expect(stretchesOf(mesh, []).indices).toHaveLength(0);
+    // (at every residue, the ribbon's own triangles, in its order)
+    const all = stretchesOf(mesh, [0, 1, 2, 3, 4, 5]);
+    expect([...all.indices].map((i) => all.corners[i])).toEqual([...mesh.indices]);
+  });
+
+  it("lights up where it is lit already without being found anew: only how much each corner is grown is written", () => {
+    const mesh = ribbonMesh(places, [run], bp, "structure", 1, 1);
+    const g = new THREE.BufferGeometry();
+    let letGo = 0;
+    g.addEventListener("dispose", () => letGo++);
+    const grown = () => new Set(Array.from(g.getAttribute("grown").array, (x) => Math.round(1000 * x) / 1000));
+    expect(fillStretches(g, mesh, new Map([[2, 0.25]]))).toBe(true);
+    const [position, index] = [g.getAttribute("position"), g.getIndex()];
+    expect(position.count).toBe(stretchesOf(mesh, [2]).corners.length);
+    expect(grown()).toEqual(new Set([0.25]));
+    const version = (g.getAttribute("grown") as THREE.BufferAttribute).version;
+    letGo = 0;
+    expect(fillStretches(g, mesh, new Map([[2, 0.75]]))).toBe(true);
+    expect(g.getAttribute("position")).toBe(position);
+    expect(g.getIndex()).toBe(index);
+    expect(grown()).toEqual(new Set([0.75]));
+    expect((g.getAttribute("grown") as THREE.BufferAttribute).version).toBeGreaterThan(version);
+    expect(letGo).toBe(0);
+    // (another residue, as many of them: its own stretch, and what was held of the last let go)
+    fillStretches(g, mesh, new Map([[3, 0.75]]));
+    expect(letGo).toBe(1);
+    const xs = Array.from({ length: g.getAttribute("position").count }, (_, i) => g.getAttribute("position").getX(i));
+    expect(Math.min(...xs)).toBeGreaterThanOrEqual(2.5 * 3.8 - 1e-6);
+    expect(Math.max(...xs)).toBeLessThanOrEqual(3.5 * 3.8 + 1e-6);
+    // (the ribbon made afresh, its atoms moved: where it is now)
+    const moved = ribbonMesh(places.map((x, i) => (i % 3 === 2 ? x + 5 : x)), [run], bp, "structure", 1, 1);
+    fillStretches(g, moved, new Map([[3, 0.75]]));
+    expect(g.getAttribute("position").getZ(0)).toBeGreaterThan(3);
+    expect(fillStretches(g, moved, new Map())).toBe(false);
   });
 
   it("shrinks to nothing as it goes, and is as large as `k` makes an ångström", () => {
