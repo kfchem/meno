@@ -46,7 +46,7 @@ src/
   lib/entry.ts            the entry record a workflow's molecule is (docs/WORKFLOWS-FOUNDATION.md, PR 1)
   lib/chem/identity.ts    a structure's identity (its canonical text, Kekulé-free) and symmetry: orbits from the
                           automorphisms Clean-up's canonical search finds, and the group they generate, capped
-  lib/doc/                documents and undo; savers.ts; menoFile.ts: the workspace file, a zip
+  lib/doc/                documents and undo; savers.ts; saving.ts: which tabs say "Saving…"; menoFile.ts: the workspace file, a zip
                           (mimetype, workspace.json, files kept by SHA-256), written off the page
                           (menoFileWorker.ts) - docs/FILE-IO.md, *The workspace file*
   lib/roles/              the roles' workers (RDKit's, for now): client, sidecar, the MOL blocks they are asked about
