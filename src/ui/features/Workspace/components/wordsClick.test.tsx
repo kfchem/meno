@@ -19,6 +19,22 @@ import { longPressMs } from "../longPress";
 // (the words' letters are drawn by a typeface loaded in the app: none here)
 vi.mock("./Labels2D", () => ({ WholeTexts2D: () => null }));
 
+// (the system the press is on, whatever system the tests run on - on a Mac a Ctrl-press is the system's right-click)
+const platform = vi.hoisted(() => ({ mac: null as boolean | null }));
+vi.mock("../../../../lib/doc/shortcuts", async (actual) => {
+  const real = await actual<typeof import("../../../../lib/doc/shortcuts")>();
+  const mac = () => platform.mac ?? real.IS_MAC;
+  return {
+    ...real,
+    get IS_MAC() {
+      return mac();
+    },
+    asksForMenu: (e: Parameters<typeof real.asksForMenu>[0], m = mac()) => real.asksForMenu(e, m),
+    addsToSelection: (e: Parameters<typeof real.addsToSelection>[0], m = mac()) => real.addsToSelection(e, m),
+    copiesOnDrag: (e: Parameters<typeof real.copiesOnDrag>[0], m = mac()) => real.copiesOnDrag(e, m),
+  };
+});
+
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 extend(THREE as never);
 
@@ -47,12 +63,20 @@ const listeners = new Map<string, Set<Listener>>();
 const fire = (type: string, x: number, y: number) => {
   for (const f of [...(listeners.get(type) ?? [])]) f({ clientX: x, clientY: y, pointerId: 1, button: 0 });
 };
+/** A key pressed or let go, as the window hears it; whether it was kept from anyone else. */
+const fireKey = (type: string, key: string) => {
+  let kept = false;
+  const e = { type, key, shiftKey: false, ctrlKey: false, altKey: false, metaKey: false, preventDefault: () => undefined, stopPropagation: () => void (kept = true) };
+  for (const f of [...(listeners.get(type) ?? [])]) (f as unknown as (k: typeof e) => void)(e);
+  return kept;
+};
 const mounted: (() => Promise<void>)[] = [];
 const was = (globalThis as { window?: unknown }).window;
 afterEach(async () => {
   for (const unmount of mounted.splice(0)) await unmount();
   listeners.clear();
   (globalThis as { window?: unknown }).window = was;
+  platform.mac = null;
 });
 
 // (1 unit is 40 px on the screen, the page's middle at the screen's: 400, 300)
@@ -136,6 +160,14 @@ async function page() {
     await act(async () => fire("pointerup", at.x + dx, at.y + dy));
     return guides;
   };
+  /** A drag of the words `id` begun, by `dx`, `dy` pixels, and held. */
+  const lead = async (id: number, dx: number, dy: number, keys: Partial<PointerEvent> = {}) => {
+    const c = st().captions.find((x) => x.id === id)!;
+    const from = screenOf(c.x, c.y);
+    await press(id, from, keys);
+    await act(async () => fire("pointermove", from.x + dx, from.y + dy));
+    return from;
+  };
   const at = (id: number) => {
     const c = st().captions.find((x) => x.id === id)!;
     return { x: c.x, y: c.y };
@@ -157,7 +189,7 @@ async function page() {
       vi.useRealTimers();
     }
   };
-  return { doc, st, a, b, number, free, other, arrow, over, click, drag, hold, at };
+  return { doc, st, a, b, number, free, other, arrow, over, click, drag, hold, lead, at };
 }
 
 describe("a click on words", () => {
@@ -344,5 +376,51 @@ describe("a long press on words (docs/EDITOR-2D.md, *What a long press takes*)",
       await hold(over, keys);
       expect(st().selArrows.has(arrow)).toBe(false);
     }
+  });
+});
+
+describe("words being dragged, let go by Escape - which an undo sends", () => {
+  it("are back over their arrow, no step left; the pointer led on moves nothing, and the button coming up is no click", async () => {
+    const { doc, st, over, arrow, lead, at } = await page();
+    const was = at(over);
+    const depth = doc.history().undoDepth;
+    const from = await lead(over, 200, 160);
+    expect(at(over).x).toBeCloseTo(was.x + 5, 6);
+    expect(st().captions.find((c) => c.id === over)!.arrow ?? null).toBeNull();
+    let kept = false;
+    await act(async () => void (kept = fireKey("keydown", "Escape")));
+    expect(kept).toBe(true);
+    expect(at(over)).toEqual(was);
+    expect(st().captions.find((c) => c.id === over)!.arrow).toBe(arrow);
+    expect(doc.history().undoDepth).toBe(depth);
+    await act(async () => fire("pointermove", from.x + 300, from.y));
+    await act(async () => fire("pointerup", from.x + 300, from.y));
+    expect(at(over)).toEqual(was);
+    expect(doc.history().undoDepth).toBe(depth);
+    expect(st().selCaptions.size).toBe(0);
+    expect(st().panHold.active).toBe(false);
+  });
+});
+
+describe("a Ctrl-press on words", () => {
+  it("on a Mac is the right press's: a click selects nothing of its own and a drag moves nothing", async () => {
+    platform.mac = true;
+    const { doc, st, free, click, lead, at } = await page();
+    const was = at(free);
+    const depth = doc.history().undoDepth;
+    await click(free, 0, { ctrlKey: true });
+    expect(st().selCaptions.size).toBe(0);
+    expect(st().panHold.active).toBe(false);
+    const from = await lead(free, 80, 0, { ctrlKey: true });
+    await act(async () => fire("pointerup", from.x + 80, from.y));
+    expect(at(free)).toEqual(was);
+    expect(doc.history().undoDepth).toBe(depth);
+  });
+
+  it("off a Mac is the main press it was: they are added to the selection", async () => {
+    platform.mac = false;
+    const { st, free, click } = await page();
+    await click(free, 0, { ctrlKey: true });
+    expect([...st().selCaptions]).toEqual([free]);
   });
 });

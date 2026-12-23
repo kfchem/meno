@@ -43,7 +43,7 @@ const fire = (type: string, x: number, y: number) => {
   for (const f of [...(listeners.get(type) ?? [])]) f({ clientX: x, clientY: y, pointerId: 1, button: 0 });
 };
 const fireKey = (type: string, keys: { key: string; shiftKey?: boolean; ctrlKey?: boolean; altKey?: boolean; metaKey?: boolean }) => {
-  const e = { shiftKey: false, ctrlKey: false, altKey: false, metaKey: false, ...keys, preventDefault: () => undefined, stopPropagation: () => undefined };
+  const e = { type, shiftKey: false, ctrlKey: false, altKey: false, metaKey: false, ...keys, preventDefault: () => undefined, stopPropagation: () => undefined };
   for (const f of [...(listeners.get(type) ?? [])]) (f as unknown as (k: typeof e) => void)(e);
 };
 const mounted: (() => Promise<void>)[] = [];
@@ -138,5 +138,26 @@ describe("a \"+\" dragged by itself", () => {
     expect(st().pluses[0].x).toBeCloseTo(1, 5);
     expect(st().pluses[0].y).toBeCloseTo(0, 5);
     await act(async () => fire("pointerup", 440, 312));
+  });
+
+  it("let go by Escape - which an undo sends - it is back where it was, no step left; the pointer led on moves nothing, and the button coming up is no click", async () => {
+    const { doc, st, hold } = await page();
+    const was = { ...st().pluses[0] };
+    const depth = doc.history().undoDepth;
+    await hold(100, 60);
+    // (lined up on its way with a box beside it: about 2.5 across)
+    expect(Math.abs(st().pluses[0].x - was.x - 2.5)).toBeLessThan(0.3);
+    expect(doc.history().undoDepth).toBe(depth + 1);
+    await act(async () => fireKey("keydown", { key: "Escape" }));
+    expect(st().pluses[0]).toEqual(was);
+    expect(doc.history().undoDepth).toBe(depth);
+    await act(async () => fire("pointermove", 550, 300));
+    await act(async () => fireKey("keydown", { key: "Shift", shiftKey: true }));
+    await act(async () => fire("pointerup", 550, 300));
+    expect(st().pluses[0]).toEqual(was);
+    expect(doc.history().undoDepth).toBe(depth);
+    expect(st().selPluses.size).toBe(0);
+    expect(st().panHold.active).toBe(false);
+    expect(st().guides).toBeNull();
   });
 });
