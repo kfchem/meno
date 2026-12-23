@@ -373,7 +373,8 @@ workflow step's *Run* stays the person's.
 Each message the person sends has a limit to how many replies and tool
 calls follow it, so that a loop never spends what the person pays for
 their key without end. The card shows it, and *Stop* is always there; a
-turn that reaches the limit stops and says so.
+turn that reaches the limit stops and says so, and each call left in the
+reply says that it was not made.
 
 ## The send log
 
@@ -1503,7 +1504,10 @@ and takes the model's replies in turn (`conversation/turn`):
   calls after one message, saying which -
   or where it fails part way (a tool that throws, a reply not as one is),
   saying why: its changes so far kept to keep or discard, and it is never
-  left talking.
+  left talking. Ended by the limit or a failure with calls of its last reply
+  unanswered, each is answered as one stopped is (*After Stop*, below), the
+  one that failed too: on the card and to the model with the next message
+  no call is without its answer, which would read as done.
 - **The send log** has an entry for each go: what of the page it carried
   - each thing by its id and characters - how many characters in all, and
   where it went.

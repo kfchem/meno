@@ -129,7 +129,7 @@ const chars = (v: unknown) => JSON.stringify(v ?? null).length;
 
 const refused = (why: string): Answer => ({ ok: false, answer: why, gave: [] });
 
-/** What a call of a tool had not come to where the person's Stop came first: said to the model, and on the card after "Not done". */
+/** What a call of a tool had not come to where the turn stopped first: said to the model, and on the card after "Not done". */
 const NOT_YET: ReadonlyMap<string, string> = new Map([
   ["list", "this was read"],
   ["read", "this was read"],
@@ -140,7 +140,7 @@ const NOT_YET: ReadonlyMap<string, string> = new Map([
   ["change", "this change was made"],
 ]);
 
-/** Why a call was not done where the person's Stop came first - before it, or while it waited. */
+/** Why a call was not done where the turn stopped first - before it, or while it waited: the person's *Stop*, the limit, a call that failed. */
 export const stoppedBefore = (tool: string): string => `Stopped before ${NOT_YET.get(tool) ?? "this was done"}`;
 
 /** Why a conversation with `rights` may not make a call that takes `right`; null, where it may. */
@@ -382,6 +382,9 @@ export async function runTurn(o: {
   const looks = !!o.look && !!connection.pictures;
   const stopped = () => !!o.stop?.() || !!o.signal?.aborted;
   let calls = 0;
+  // (the calls of the last reply that are not answered yet: where the turn ends with some left, each is said not to have been made)
+  let left: readonly ToolCall[] = [];
+  const notMade = (): Said[] => left.map((k) => ({ by: "tool", tool: k.tool.slice(0, 40), answer: stoppedBefore(k.tool), ok: false, at: now() }));
   // (a turn that fails part way - a tool that throws, a reply not as one is - ends there, saying why: its changes kept to keep or discard)
   try {
     for (let replies = 0; ; replies++) {
@@ -425,10 +428,11 @@ export async function runTurn(o: {
       const asked = Array.isArray(reply?.calls) ? reply.calls.filter((k): k is ToolCall => typeof k?.tool === "string") : [];
       keep([{ by: "model", text, ...(asked.length ? { calls: asked } : {}), ...(reply?.keep !== undefined ? { keep: reply.keep } : {}), at: now() }]);
       if (!asked.length) return { sent: true, ...madeSoFar() };
-      for (const call of asked) {
+      for (const [k, call] of asked.entries()) {
+        left = asked.slice(k);
         // (stopped, each call left is answered so below - none made - and the turn ends before its next go)
         if (calls >= limits.calls && !stopped()) {
-          keep([{ by: "meno", text: `Stopped at the limit of ${limits.calls} tool calls for one message.`, at: now() }]);
+          keep([...notMade(), { by: "meno", text: `Stopped at the limit of ${limits.calls} tool calls for one message.`, at: now() }]);
           return { sent: true, stopped: "limit", ...madeSoFar() };
         }
         calls++;
@@ -455,9 +459,10 @@ export async function runTurn(o: {
         const things = got.things ?? [...new Set(got.gave.map((g) => g.id))];
         keep([{ by: "tool", tool: call.tool.slice(0, 40), answer: got.answer, ok: got.ok, ...(things.length ? { things } : {}), ...(got.picture ? { picture: got.picture } : {}), at: now() }]);
       }
+      left = [];
     }
   } catch (e) {
-    keep([{ by: "meno", text: `The turn stopped: ${e instanceof Error ? e.message : String(e)}`, at: now() }]);
+    keep([...notMade(), { by: "meno", text: `The turn stopped: ${e instanceof Error ? e.message : String(e)}`, at: now() }]);
     return { sent: true, ...madeSoFar() };
   }
 }
