@@ -11,6 +11,7 @@
  * Pure: found from the molecule's graph and its configurations alone.
  */
 import { solidOf } from "./cage";
+import { bondsOf } from "./cageInRing";
 import type { Point } from "./geometry";
 import { isMetal, key, type Molecule, type RingSystem } from "./perceive";
 import { extendRingSystem } from "./ringSystem";
@@ -75,7 +76,7 @@ function plansOf(mol: Molecule, sys: RingSystem): Plan[] {
     next.set(q, [...(next.get(q) ?? []), p]);
   }
   for (const list of next.values()) list.sort((p, q) => p - q);
-  const inCage = (r: readonly number[]) => ringBonds(r).every((b) => cage.has(b));
+  const inCage = (r: readonly number[]) => bondsOf(r).every((b) => cage.has(b));
   const beside = here.filter((r) => !inCage(r));
   const plans: Plan[] = [];
   for (const base of here.filter((r) => inCage(r) && (r.length === 5 || r.length === 6))) {
@@ -113,11 +114,7 @@ function cagesOf(rings: readonly (readonly number[])[]): Set<string>[] {
     const onto = cages.filter((cage) => cage.some((r) => sharesThreeAtoms(r, ring)));
     cages = [...cages.filter((cage) => !onto.includes(cage)), [ring, ...onto.flat()]];
   }
-  return cages.filter((cage) => cage.length > 1).map((cage) => new Set(cage.flatMap(ringBonds)));
-}
-
-function ringBonds(ring: readonly number[]): string[] {
-  return ring.map((a, k) => key(a, ring[(k + 1) % ring.length]));
+  return cages.filter((cage) => cage.length > 1).map((cage) => new Set(cage.flatMap(bondsOf)));
 }
 
 /** Every path of the cage's atoms outside the base from its atom `start` back to another atom of it of a later place in the molecule's order: each its atoms, then the base's atom it ends at. */
@@ -139,7 +136,7 @@ function pathsFrom(start: number, next: ReadonlyMap<number, number[]>, inBase: R
 function planOf(base: number[], shared: number, path: readonly number[], next: ReadonlyMap<number, number[]>): Plan | null {
   const outline = [...base.slice(0, shared + 1), ...[...path].reverse()];
   const on = new Set(outline);
-  const round = new Set(ringBonds(outline));
+  const round = new Set(bondsOf(outline));
   const placed = new Set([...base, ...path]);
   const bridges: Plan["bridges"] = [];
   for (const [a, near] of next) {
