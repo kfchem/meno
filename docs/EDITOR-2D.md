@@ -2425,14 +2425,24 @@ Both go together, because both touch every layer.
     of them is no such bond. A conversation's `set` asks the same.
   - A SMILES holds it as `$`, read and written between any two atoms. It counts
     four of an atom's valence: `C$C` has no hydrogens, and a metal takes none, as
-    ever. A quadruple and a triple bond are two compounds to Meno's identity.
+    ever. A quadruple and a triple bond are two compounds to Meno's identity,
+    and to whatever compares a structure with what it was - a step's record, the
+    link to a molecule in 3D, an atom map (`perception/graph` `orderSaid`); a
+    search for a structure that holds one of them does not find the other.
   - A MOL, SD or RXN file has no such bond: it is written as a triple bond, with
     a data Sgroup over its two atoms, its field `MENO_BOND` and its data
-    `quadruple`, which Meno reads back into the bond it was
-    (`lib/chem/quadrupleSgroup`); another program keeps a triple bond with data
-    on its two atoms. A notice says so as the file is written (`fileActions`
-    `quadrupleSaid`). The word on a bond that is no triple bond stays data.
-  - A molecule in 3D and a set's entries hold it as a triple bond.
+    `quadruple`, which Meno reads back into the bond it was where both atoms
+    are metals (`lib/chem/quadrupleSgroup`); another program keeps a triple bond
+    with data on its two atoms. A notice says so as the file is written, and as
+    a copy is made, whose MOL file is the same (`chem/quadrupleWritten`).
+  - That word is of the bond as the file has it. On a bond that is no triple
+    bond, or joins an atom that is no metal, it is data and nothing else; and it
+    goes once that bond is given another order or kind, or is deleted, in Meno
+    (`chem/bondWord`), so that a bond made triple is written as a triple bond.
+  - A molecule in 3D holds it too: made from the drawing, and in its MOL file, a
+    step's entry and an atom map, it is said of the bond, and the molecule drawn
+    as a formula has it again (`chem/make3d`). What makes the 3D structure is
+    given a triple bond, and in 3D it is drawn as one.
 - **Where a wedge is read.** A wedge or hashes narrow at an atom state a
   configuration only where Meno's candidates put a centre (four groups, or
   three and a lone pair it keeps: docs/WORKFLOWS-FOUNDATION.md;
