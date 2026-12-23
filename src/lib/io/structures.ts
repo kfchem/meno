@@ -16,7 +16,7 @@ import { atomsTogether, bondsByDistance, wholeXyzFrames } from "../../utils/stru
 import type { Molecule, ParsedAtom, ParsedBond } from "../chem/molecule";
 import { readPdb, type PdbAtom, type PdbEntry, type PdbModel, type PdbUnreadableAtom } from "../chem/pdb";
 import { readRxnfile } from "../chem/ctfile";
-import { biopolymerOf, isWater, namedWater, residuesOf, sameResidue, type Biopolymer } from "../chem/biopolymer";
+import { biopolymerOf, hydrogensAlone, isWater, namedWater, residuesOf, sameResidue, type Biopolymer } from "../chem/biopolymer";
 import { withUnseen } from "../chem/chainEnds";
 import { metal } from "../chem/perception/elements";
 import { laidOutAsRead, laidOutWhereUnplaced } from "./unplaced";
@@ -481,23 +481,38 @@ function pdbBonds(atoms: readonly PdbAtom[], conect: readonly [number, number][]
   }
   const { residues, residueOf } = residuesOf(atoms);
   const water = residues.map(isWater);
+  const found = bondsByDistance(atoms.map((a) => ({ el: a.element, x: a.x, y: a.y, z: a.z })));
+  // (hydrogens listed apart from their residues' other atoms: each of the atom nearest it)
+  const alone = hydrogensAlone(
+    { residues, residueOf },
+    atoms.map((a) => ({ el: a.element })),
+  );
+  const nearest = new Map<number, number>();
+  const apart = (p: number, q: number) => Math.hypot(atoms[p].x - atoms[q].x, atoms[p].y - atoms[q].y, atoms[p].z - atoms[q].z);
+  for (const { a1, a2 } of found)
+    for (const [h, o] of [
+      [a1, a2],
+      [a2, a1],
+    ]) {
+      if (!alone[residueOf[h]] || alone[residueOf[o]]) continue;
+      const was = nearest.get(h);
+      if (was === undefined || apart(h, o) < apart(h, was)) nearest.set(h, o);
+    }
   /**
    * Whether two atoms near enough to be bonded can be: not water with
-   * anything but a metal, or its own hydrogens - it is a molecule by itself,
-   * and one so near is another's place, or badly placed; and not two atoms
-   * that are never there at once, of different alternate locations - but a
-   * chain's own link, where the entry begins two residues' lists with
-   * different ones.
+   * anything but a metal, or its own hydrogens, wherever they are listed -
+   * it is a molecule by itself, and one so near is another's place, or badly
+   * placed; and not two atoms that are never there at once, of different
+   * alternate locations - but a chain's own link, where the entry begins two
+   * residues' lists with different ones.
    */
   const couldBond = (p: number, q: number) => {
     const [a, b, r, s] = [atoms[p], atoms[q], residueOf[p], residueOf[q]];
     if (r === s) return true;
-    if (water[r] || water[s]) return metal.has(a.element) || metal.has(b.element);
+    if (water[r] || water[s]) return metal.has(a.element) || metal.has(b.element) || nearest.get(p) === q || nearest.get(q) === p;
     return !a.altLoc || !b.altLoc || a.altLoc === b.altLoc || CHAIN_LINKS.has(`${a.name} ${b.name}`);
   };
-  const near = bondsByDistance(atoms.map((a) => ({ el: a.element, x: a.x, y: a.y, z: a.z }))).filter(
-    (b) => !(spoken.has(b.a1) && spoken.has(b.a2)) && couldBond(b.a1, b.a2),
-  );
+  const near = found.filter((b) => !(spoken.has(b.a1) && spoken.has(b.a2)) && couldBond(b.a1, b.a2));
   const seen = new Set(given.map((b) => `${b.a1} ${b.a2}`));
   return [...given, ...near.filter((b) => !seen.has(`${b.a1} ${b.a2}`))].sort((x, y) => x.a1 - y.a1 || x.a2 - y.a2);
 }

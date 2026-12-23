@@ -3073,14 +3073,25 @@ formula). Pure logic in `utils/completeness.ts`, the requests in
     goes as the hydrogens are put.
   - **A chain's ends.** A chain's first residue is its start, and is asked,
     unless the entry says that its chain has residues before it that are
-    not there (`lib/chem/chainEnds.ts`): by number, those not located
-    (REMARK 465); or, for a chain it lists none of, by the chain's sequence
-    (SEQRES), where the first residues with atoms are found in it and not
-    at its beginning. Such an end is a cut one (below), and so is a last
-    nucleotide's. A cap - an acetyl or a formyl on the first nitrogen, an
-    amide's NH2 or an N-methylamide on the last carbonyl (the CCD's ACE,
-    FOR, NH2 and NME) - is a residue of the chain it closes: it has its own
-    hydrogens, and the residue it is on is no end.
+    not there (`lib/chem/chainEnds.ts`). The chain's sequence (SEQRES) says
+    so first: where the first residues with atoms, as far as their numbers
+    run on, stand in one place of it alone, they are the chain's start if
+    that is its beginning and are not if it is further on, whatever their
+    numbers - a protein made of two has the numbers of each. Else the list
+    of residues not located (REMARK 465) does, by number: one of the chain
+    before the first with atoms, or none. Residues of one number are told
+    apart by a letter, which may go up along the chain or down (1C, 1B, 1A,
+    1): as two of them stand in the chain, or else in the list. An end cut
+    so is left as one (below), and so is a last nucleotide's. An entry that
+    has neither record, or whose chain is not its sequence, does not say,
+    and neither does a workspace saved before Meno kept it: the first
+    residue is asked as a start all the same, and the card says *Not known
+    whether this is the chain's start*, by name, so that a cut one can be
+    chosen neutral; likewise a last nucleotide's end. A protein's end is
+    known by its last oxygen. A cap - an acetyl or a formyl on the first
+    nitrogen, an amide's NH2 or an N-methylamide on the last carbonyl (the
+    CCD's ACE, FOR, NH2 and NME) - is a residue of the chain it closes: it
+    has its own hydrogens, and the residue it is on is no end.
   - **What is left as it is, and said.** Nothing of a residue is made up.
     One with an atom missing is given no hydrogens, and the card names it
     and the atom; so is a residue Meno has no table of (it knows the twenty
@@ -3091,12 +3102,27 @@ formula). Pure logic in `utils/completeness.ts`, the requests in
     each is bonded once. The nitrogen after a gap in a chain, or at a start
     the entry says is none, and the carbon of an end whose last oxygen is
     not in the entry, are given nothing where the next residue would be.
+    Whatever is odd about one residue, the others are given theirs: one
+    whose hydrogens cannot be worked out is left and named like these.
     Water, ligands and ions are not touched: a ligand has its own card
-    (above). While anything that should carry hydrogens has none, the
-    entry's mark says what (*3 residues, 2 cut chain ends, 58 waters
-    without hydrogens*, `stillBareMark`), and it is still a skeleton
-    (below). Atoms in two places are read in the first, as the whole entry
+    (above). Atoms in two places are read in the first, as the whole entry
     is.
+  - **What still has none.** While anything that should carry hydrogens has
+    none, the entry's mark says what (*3 residues, 2 cut chain ends, 58
+    waters without hydrogens*, `stillBareMark`), and it is still a skeleton
+    (below). Only what is certain to lack one is counted (`bareOf`), so that
+    an entry that came with its hydrogens is whole: a residue or a water
+    with none at all; a carbon that its residue's kind gives one, with
+    nothing in its place; a chain's end with neither a hydrogen nor a
+    neighbour, and no residue within 2.5 Å that its link, too long to be
+    found, would be to; an atom by itself that is no ion. An ion is not
+    counted, in whichever record a program writes it. A file may list its
+    hydrogens after all its other atoms: each is then the residue's whose
+    atom it is bonded to, or else the residue's that has its name and
+    number - and where one is bonded to nothing, nothing else is said of
+    that residue. An entry so refused that the card can do no more for can
+    be said to be whole by the chemist (*Complete without hydrogens*,
+    below).
   - **Bonds.** An entry gives no bonds for its standard residues, and they
     are found from distances. Where two atoms of a residue that are bonded
     stand too far apart to be found so - in an old entry - the bond is
@@ -3193,7 +3219,9 @@ formula). Pure logic in `utils/completeness.ts`, the requests in
   SO2, SO3, NO2 and N2O (their orders not estimated as they are);
   these, and any other that is whole without hydrogens, are said so by the
   chemist - *Complete without hydrogens* on its menu (`wholeWithoutH`,
-  one undo step; never a PDB entry's). A skeleton is given no charge or
+  one undo step). A PDB entry has it where its chains cannot be given
+  hydrogens: they have some already, and a residue or its waters have none;
+  it has frames; or no residue of it is whole. A skeleton is given no charge or
   spin (`lib/io/writers` `speciesOf` gives none: before, H-less
   methylamine's 13 electrons made it a neutral doublet, and ethane's
   heavy atoms were C2); a step whose plugin needs the whole molecule -

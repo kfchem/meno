@@ -330,7 +330,7 @@ describe("what an entry is still without", () => {
       const o = m.biopolymer.residues.findIndex((r) => r.name === "HOH");
       return { ...m, atoms: m.atoms.map((a, i) => (m.biopolymer.residueOf[i] === o ? { ...a, el, ...(charge ? { charge } : {}) } : a)), biopolymer: { ...m.biopolymer, residues: m.biopolymer.residues.map((r, i) => (i === o ? { ...r, name } : r)) } };
     };
-    expect([bareOf(as("NH4", "N", 1)), bareOf(as("CL", "Cl")), bareOf(as("O", "O", -2))]).toEqual([{ ...none, others: 1 }, none, none]);
+    expect([bareOf(as("NH4", "N", 1)), bareOf(as("CL", "Cl")), bareOf(as("O", "O", -2)), bareOf(as("OXO", "O", -2)), bareOf(as("O", "O")), bareOf(as("OXO", "O"))]).toEqual([{ ...none, others: 1 }, none, none, none, none, { ...none, others: 1 }]);
   });
 });
 

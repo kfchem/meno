@@ -12,8 +12,8 @@ import { lacksHydrogens as lacking } from "../../../../lib/chem/skeleton";
 import type { Unmarked } from "../../../../lib/calc/output";
 import { writeMolfile3d } from "../../../../lib/chem/molWriter";
 import { readMolfile } from "../../../../lib/chem/ctfile";
-import { chainRuns, isWater } from "../../../../lib/chem/biopolymer";
-import { bareOf, chainResidues, isCap, type Bare } from "../../../../lib/chem/chainHydrogens";
+import { chainRuns, isWater, type Biopolymer } from "../../../../lib/chem/biopolymer";
+import { bareOf, chainResidues, chainsHaveHydrogens, isCap, type Bare } from "../../../../lib/chem/chainHydrogens";
 import { metal } from "../../../../lib/chem/perception/elements";
 import type { Component } from "../../../../lib/chem/ccd";
 import type { Molecule3D } from "../store/types";
@@ -168,8 +168,10 @@ export function ordersUnknown(m: Known, chainsAsAtoms: boolean): boolean {
 /**
  * Whether a molecule's file leaves out its hydrogens, as a look draws it:
  * some of it is a skeleton (lib/chem/skeleton `lacksHydrogens`) - all of
- * it; for a PDB entry, its chains, where they are drawn as atoms, or a
- * ligand - unless the chemist has said it is whole without any.
+ * it; for a PDB entry, its chains, where they are drawn as atoms and none
+ * of their hydrogens is listed elsewhere (lib/chem/chainHydrogens
+ * `chainsHaveHydrogens`), or a ligand - unless the chemist has said it is
+ * whole without any.
  */
 export function noHydrogensInFile(m: Known & Pick<Molecule3D, "wholeWithoutH">, chainsAsAtoms = true): boolean {
   if (m.wholeWithoutH) return false;
@@ -177,7 +179,7 @@ export function noHydrogensInFile(m: Known & Pick<Molecule3D, "wholeWithoutH">, 
   if (!bp) return lacksHydrogens(m, m.atoms.map((_, i) => i), m.bondOrders === "unknown");
   const open = new Set(stillUnknown(m));
   const chains = m.atoms.flatMap((_, i) => (bp.residues[bp.residueOf[i]]?.standard ? [i] : []));
-  if (chainsAsAtoms && chains.length && lacksHydrogens(m, chains, true)) return true;
+  if (chainsAsAtoms && chains.length && lacksHydrogens(m, chains, true) && !bareIn({ atoms: m.atoms, bonds: m.bonds, biopolymer: bp }).some) return true;
   return ligandGroups(m).some((g) => lacksHydrogens(m, g, open.has(g[0])));
 }
 
@@ -201,7 +203,18 @@ export function withoutHMark(b: Bare): string | null {
 }
 
 const NONE: Bare = { residues: 0, ends: 0, waters: 0, others: 0 };
-const bare = new WeakMap<object, { atoms: unknown; biopolymer: unknown; v: Bare }>();
+const bare = new WeakMap<object, { atoms: unknown; biopolymer: unknown; v: { bare: Bare; some: boolean } }>();
+
+/** What of an entry is bare (`bareOf`), and whether some of its chains have hydrogens: worked out once for a molecule as it is. */
+function bareIn(m: Pick<Molecule3D, "atoms" | "bonds"> & { biopolymer: Biopolymer }): { bare: Bare; some: boolean } {
+  const { atoms, bonds, biopolymer } = m;
+  const was = bare.get(bonds);
+  if (was && was.atoms === atoms && was.biopolymer === biopolymer) return was.v;
+  const of = { atoms, bonds, biopolymer };
+  const v = { bare: bareOf(of), some: chainsHaveHydrogens(of) };
+  bare.set(bonds, { atoms, biopolymer, v });
+  return v;
+}
 
 /**
  * What of a PDB entry should carry hydrogens and has none
@@ -210,20 +223,16 @@ const bare = new WeakMap<object, { atoms: unknown; biopolymer: unknown; v: Bare 
  * no entry.
  */
 export function stillBare(m: Pick<Molecule3D, "atoms" | "bonds" | "biopolymer">): Bare {
-  const biopolymer = m.biopolymer;
-  if (!biopolymer) return NONE;
-  const was = bare.get(m.bonds);
-  if (was && was.atoms === m.atoms && was.biopolymer === biopolymer) return was.v;
-  const v = bareOf({ atoms: m.atoms, bonds: m.bonds, biopolymer });
-  bare.set(m.bonds, { atoms: m.atoms, biopolymer, v });
-  return v;
+  const { atoms, bonds, biopolymer } = m;
+  return biopolymer ? bareIn({ atoms, bonds, biopolymer }).bare : NONE;
 }
 
-/** What an entry's mark says of what is still without hydrogens: where some of its chains have them - else none has, and that is said (`NO_H_MARK`); null, nothing. */
-export function stillBareMark(m: Pick<Molecule3D, "atoms" | "bonds" | "biopolymer">): string | null {
-  const bp = m.biopolymer;
-  const chainsHave = !!bp && m.atoms.some((a, i) => a.el === "H" && bp.residues[bp.residueOf[i]].standard);
-  return chainsHave ? withoutHMark(stillBare(m)) : null;
+/** What an entry's mark says of what is still without hydrogens: where some of its chains have them - else none has, and that is said (`NO_H_MARK`); null, nothing, or the chemist has said it is whole without. */
+export function stillBareMark(m: Pick<Molecule3D, "atoms" | "bonds" | "biopolymer" | "wholeWithoutH">): string | null {
+  const { atoms, bonds, biopolymer } = m;
+  if (!biopolymer || m.wholeWithoutH) return null;
+  const { bare, some } = bareIn({ atoms, bonds, biopolymer });
+  return some ? withoutHMark(bare) : null;
 }
 
 /** Whether some of the molecule, or of `atoms`, has hydrogens: bond orders are sought from its shape only then. */

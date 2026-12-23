@@ -6,6 +6,7 @@
  * bond or an angle apart towards that distance, the others apart), from
  * places drawn from a seed. No entry's coordinates are copied.
  */
+import { chainHydrogens, chainsSurvey, type SiteKind } from "../lib/chem/chainHydrogens";
 import { RESIDUES } from "../lib/chem/chainResidues";
 import { readStructures, type FileMolecule3D } from "../lib/io/structures";
 
@@ -131,11 +132,7 @@ export function inventedPdb(residues: InventedResidue[], extra: InventedExtra = 
     }
   const lines: string[] = [...(extra.head ?? [])];
   let serial = 0;
-  const write = (record: string, name: string, alt: string, res: string, chain: string, seq: number, p: P, el: string, occupancy = 1) => {
-    const shown = el.length === 1 && name.length < 4 ? ` ${name.padEnd(3)}` : name.padEnd(4);
-    const n = (v: number, w: number, d: number) => v.toFixed(d).padStart(w);
-    lines.push(`${record.padEnd(6)}${String(++serial).padStart(5)} ${shown}${alt}${res.padStart(3)} ${chain}${String(seq).padStart(4)}    ${n(p.x, 8, 3)}${n(p.y, 8, 3)}${n(p.z, 8, 3)}${n(occupancy, 6, 2)}${n(10, 6, 2)}          ${el.toUpperCase().padStart(2)}`);
-  };
+  const write = (record: string, name: string, alt: string, res: string, chain: string, seq: number, p: P, el: string, occupancy = 1) => lines.push(atomLine(++serial, { record, name, alt, res, chain, seq, at: p, el, occupancy }));
   atoms.forEach((a) => {
     if (a.metal) return;
     const res = residues[a.residue];
@@ -172,4 +169,37 @@ function rand(a: number, b: number, c: number): number {
 export function inventedChain(...a: Parameters<typeof inventedPdb>): FileMolecule3D & { biopolymer: NonNullable<FileMolecule3D["biopolymer"]> } {
   const m = readStructures("pdb", "invented.pdb", inventedPdb(...a)).molecules3d?.[0];
   return m as FileMolecule3D & { biopolymer: NonNullable<FileMolecule3D["biopolymer"]> };
+}
+
+/** An atom as an entry lists it. */
+export type ListedAtom = { record?: string; name: string; alt?: string; res: string; chain?: string; seq: number; at: P; el: string; occupancy?: number };
+
+function atomLine(serial: number, { record = "ATOM", name, alt = " ", res, chain = "A", seq, at, el, occupancy = 1 }: ListedAtom): string {
+  const shown = el.length === 1 && name.length < 4 ? ` ${name.padEnd(3)}` : name.padEnd(4);
+  const n = (v: number, w: number, d: number) => v.toFixed(d).padStart(w);
+  return `${record.padEnd(6)}${String(serial).padStart(5)} ${shown}${alt}${res.padStart(3)} ${chain}${String(seq).padStart(4)}    ${n(at.x, 8, 3)}${n(at.y, 8, 3)}${n(at.z, 8, 3)}${n(occupancy, 6, 2)}${n(10, 6, 2)}          ${el.toUpperCase().padStart(2)}`;
+}
+
+/** An entry of atoms as they are listed, as Meno opens it. */
+export function listedEntry(atoms: readonly ListedAtom[], head: readonly string[] = []): ReturnType<typeof inventedChain> {
+  const text = [...head, ...atoms.map((a, i) => atomLine(i + 1, a)), "END", ""].join("\n");
+  return readStructures("pdb", "listed.pdb", text).molecules3d![0] as ReturnType<typeof inventedChain>;
+}
+
+/** An invented chain that has its hydrogens, as Meno gives them (lib/chem/chainHydrogens; a site as it stands at first, a histidine's on its delta nitrogen, or by kind), as atoms to list: the heavy ones, and the hydrogens. */
+export function wholeChain(residues: InventedResidue[], by: Partial<Record<SiteKind, string>> = {}, extra: InventedExtra = {}): { heavy: ListedAtom[]; hydrogens: ListedAtom[] } {
+  const m = inventedChain(residues, extra);
+  const { names, residueOf, residues: its } = m.biopolymer;
+  const listed = (i: number, name: string, el: string, { x, y, z }: P): ListedAtom => {
+    const r = its[residueOf[i]];
+    return { record: r.standard ? "ATOM" : "HETATM", name, res: r.name, chain: r.chain, seq: r.seq, at: { x, y, z }, el };
+  };
+  const { hydrogens } = chainHydrogens(m, chainsSurvey(m).sites.map((s) => by[s.kind] ?? s.start ?? "delta"))!;
+  return { heavy: m.atoms.map((a, i) => listed(i, names[i], a.el, a)), hydrogens: hydrogens.map((h) => listed(h.on, h.name, "H", h)) };
+}
+
+/** Each residue's hydrogens after its other atoms, as an entry lists them. */
+export function byResidue({ heavy, hydrogens }: { heavy: readonly ListedAtom[]; hydrogens: readonly ListedAtom[] }): ListedAtom[] {
+  const same = (a: ListedAtom, b: ListedAtom | undefined) => a.seq === b?.seq && a.chain === b.chain;
+  return heavy.flatMap((a, i) => (same(a, heavy[i + 1]) ? [a] : [a, ...hydrogens.filter((h) => same(h, a))]));
 }

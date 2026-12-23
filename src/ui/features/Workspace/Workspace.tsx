@@ -74,7 +74,7 @@ import { xyzLeavesOut } from "../../../lib/chem/xyzWriter";
 import OrdersCard from "./OrdersCard";
 import ProtonationCard from "./ProtonationCard";
 import { addHydrogensAsChosen, addHydrogensFromDictionary, keptAsDictionary, protonationOf, useProtonationMark, type Protonation } from "./chem/protonate";
-import { addChainHydrogens, canAddToChains, chainsAsked, type ChainsAsked } from "./chem/chainProtonation";
+import { addChainHydrogens, canAddToChains, canBeWholeWithoutH, chainsAsked, type ChainsAsked } from "./chem/chainProtonation";
 import ChainHydrogensCard from "./ChainHydrogensCard";
 import { canAddHydrogens, canAskDictionary, canGiveOrders, estimateOrders, hydrogensWaitForOrders, ordersFromDictionary, ordersFromSmiles, useBondOrders } from "./chem/bondOrders";
 import { isSkeleton } from "./utils/completeness";
@@ -1732,8 +1732,8 @@ function WorkspaceContent({
               },
             }
           : {}),
-        // (a skeleton that has no hydrogens to add - carbon dioxide's atoms, say, where Meno could not tell: whole, as the chemist says; never a PDB entry's chains)
-        ...(!menuMolecule.biopolymer && isSkeleton(menuMolecule)
+        // (a skeleton that has no hydrogens to add - carbon dioxide's atoms, say, where Meno could not tell: whole, as the chemist says; a PDB entry's chains, where they cannot be given theirs)
+        ...(canBeWholeWithoutH(menuMolecule)
           ? { onWholeWithoutH: () => store.getState().changeMolecule3d("complete without hydrogens", menuMolecule.id, (m) => ({ ...m, wholeWithoutH: true })) }
           : {}),
         ...(resultsOn(menuMolecule.calc?.results, "list").length

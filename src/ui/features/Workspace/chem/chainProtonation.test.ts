@@ -172,6 +172,23 @@ describe("a protein's chains given hydrogens as chosen", () => {
     expect(canAddToChains({ ...m, atoms: m.atoms.map((a, i) => (i ? a : { ...a, el: "H" })) })).toBe(false);
     expect(canAddToChains({ ...m, biopolymer: undefined })).toBe(false);
   });
+
+  it("gives all the others theirs where one residue is bonded as none is: a glycine by its alpha carbon", () => {
+    const { store, molecule } = editor(opened([{ name: "CYS" }, { name: "ALA" }, { name: "ALA" }, { name: "GLY" }, { name: "ALA", end: true }], { links: [[0, "SG", 3, "CA"]] }));
+    const p = chainsAsked(molecule())!;
+    expect(saidOfChains(p).map((s) => [s.said, ...s.residues.map((r) => r.name)])).toContainEqual(["Bonded to another residue", "CYS 1 (A)–GLY 4 (A)"]);
+    addChainHydrogens(store, p, p.survey.sites.map((s) => s.start));
+    const m = molecule();
+    const names = (r: number) => m.biopolymer!.names.filter((_, i) => m.atoms[i].el === "H" && m.biopolymer!.residueOf[i] === r);
+    // (its one hydrogen on the side its three neighbours leave)
+    expect(names(3)).toEqual(["H", "HA"]);
+    const [h, ca] = ["HA", "CA"].map((n) => m.atoms[m.biopolymer!.names.findIndex((x, i) => x === n && m.biopolymer!.residueOf[i] === 3)]);
+    const near = m.bonds.flatMap((b) => (m.atoms[b.a1] === ca ? [m.atoms[b.a2]] : m.atoms[b.a2] === ca ? [m.atoms[b.a1]] : [])).filter((a) => a !== h);
+    expect(near.map((a) => a.el).sort()).toEqual(["C", "N", "S"]);
+    const way = (a: typeof h) => new THREE.Vector3(a.x - ca.x, a.y - ca.y, a.z - ca.z);
+    for (const a of near) expect(THREE.MathUtils.radToDeg(way(a).angleTo(way(h)))).toBeGreaterThan(100);
+    expect([isSkeleton(m), stillBareMark(m)]).toEqual([false, null]);
+  });
 });
 
 describe("what the card shows", () => {
@@ -197,10 +214,37 @@ describe("what the card shows", () => {
     expect(saidOfChains(p).map((s) => [s.said, s.residues.map((r) => [r.name, ...(r.more ? [r.more] : [])].join(" "))])).toEqual([
       ["Atoms missing, left without hydrogens", ["LYS 2 (A) no CE, NZ"]],
       ["Beside a gap in the chain, or its end not in the entry", ["CYS 4 (A)", "ASN 12 (A)"]],
+      ["Not known whether this is the chain's start", ["CYS 1 (A)"]],
       ["Disulfides", ["CYS 1 (A)–CYS 4 (A)"]],
       ["On a metal", ["HIS 3 (A)"]],
       ["Bonded to another residue", ["ASN 12 (A)–SER 14 (A)"]],
     ]);
+  });
+  it("the first and last residue of a chain, where the entry does not say whether it goes on beyond them; an end with its last atom is one", () => {
+    const seqres = (names: string[]) => [`SEQRES   1 A ${String(names.length).padStart(4)}  ${names.map((n) => n.padStart(3)).join(" ")}`];
+    const said = (m: ReturnType<typeof opened>) => saidOfChains(chainsAsked({ id: 1, ...m })!).map((s) => [s.said, ...s.residues.map((r) => r.name)]);
+    const ENDS: InventedResidue[] = [{ name: "GLY" }, { name: "SER" }, { name: "GLY", end: true }];
+    expect(said(opened(ENDS))).toEqual([["Not known whether this is the chain's start", "GLY 1 (A)"]]);
+    const m = opened(ENDS, { head: seqres(["GLY", "SER", "GLY"]) });
+    expect(said(m)).toEqual([]);
+    // (a workspace saved before Meno kept what the entry says: asked as before, and said)
+    const saved = JSON.parse(JSON.stringify({ ...m, id: 1 }));
+    for (const r of saved.biopolymer.residues) delete r.tip;
+    const back = readCarried3D(saved)!;
+    expect(said(back)).toEqual([["Not known whether this is the chain's start", "GLY 1 (A)"]]);
+    expect(rowsOf(chainsAsked({ ...back, id: 1 })!.survey).map((r) => r.kind)).toEqual(["start", "end"]);
+    // (a nitrogen another residue holds is no start; nor one the entry says is cut)
+    expect(said(opened([{ name: "ACE" }, { name: "SER" }, { name: "NH2" }]))).toEqual([]);
+    expect(said(opened(ENDS, { head: seqres(["ALA", "GLY", "SER", "GLY"]) }))).toEqual([["Beside a gap in the chain, or its end not in the entry", "GLY 1 (A)"]]);
+    const RNA: InventedResidue[] = [{ name: "A", without: ["P", "OP1", "OP2"] }, { name: "G" }];
+    expect(said(opened(RNA))).toEqual([["Not known whether this is the chain's start", "A 1 (A)"], ["Not known whether this is the chain's end", "G 2 (A)"]]);
+    expect(said(opened(RNA, { head: seqres(["A", "G"]) }))).toEqual([]);
+    expect(said(opened([{ name: "A", end: true }, { name: "G" }], { head: seqres(["A", "G"]) }))).toEqual([]);
+    // (a start with its phosphate's last oxygen is one; and a ring of residues has neither, nor a residue after a gap in a chain)
+    expect(said(opened([{ name: "A", end: true }, { name: "G" }]))).toEqual([["Not known whether this is the chain's end", "G 2 (A)"]]);
+    const RING: InventedResidue[] = ["GLY", "ALA", "GLY", "ALA", "GLY", "ALA"].map((name) => ({ name }));
+    expect(said(opened(RING, { links: [[5, "C", 0, "N"]] }))).toEqual([]);
+    expect(said(opened([{ name: "ACE" }, { name: "SER" }, { name: "GLY", gap: true }, { name: "NH2" }]))).toEqual([["Beside a gap in the chain, or its end not in the entry", "SER 2 (A)", "GLY 3 (A)"]]);
   });
   it("two residues in one place, each named once and lit whole, their atoms listed in turn", () => {
     const m = opened([{ name: "GLY" }, { name: "SER" }, { name: "GLY", end: true }], { either: { at: 1, name: "ALA", inTurn: true } });

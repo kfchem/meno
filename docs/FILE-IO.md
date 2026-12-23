@@ -2027,12 +2027,14 @@ As step 7 was built - decided with the maintainer on 2026-10-06:
     frame in its water - numbers them over again, or past the columns in
     a count of its own, or with stars. Those atoms' bonds are by distance.
     By distance, water is bonded to nothing but a metal and its own
-    hydrogens, and two atoms of different alternate locations are not
+    hydrogens - of those a file lists after its other atoms, the ones
+    nearer to it than to any other atom - and two atoms of different alternate locations are not
     bonded, but for one residue's link to the next in its chain;
   - REMARK 465's residues not located and SEQRES's sequences, for whether a
     chain's first and last residue with atoms are its ends
     (docs/WORKSPACE.md, *A protein's hydrogens*): marked on the residue
-    (`BioResidue` `unseen`), and not kept otherwise;
+    (`BioResidue` `unseen` where the chain goes on, `tip` where it does
+    not, neither where the entry does not say), and not kept otherwise;
   - HEADER's ID code and TITLE, kept for later;
   - HELIX and SHEET records (Secondary Structure Section, since
     2026-10-10), every field kept, and with them each atom's name and

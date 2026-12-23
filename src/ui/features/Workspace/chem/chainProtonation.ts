@@ -7,11 +7,11 @@
  * there moved (lib/chem/chainHydrogens).
  */
 import * as THREE from "three";
-import { chainHydrogens, chainResidues, chainsSurvey, chainsTotal, FORMS, isCap, type ChainMolecule, type ChainsSurvey, type Chosen, type LeftResidue, type SiteKind } from "../../../../lib/chem/chainHydrogens";
+import { chainHydrogens, chainResidues, chainsHaveHydrogens, chainsSurvey, chainsTotal, FORMS, isCap, type ChainMolecule, type ChainsSurvey, type Chosen, type LeftResidue, type SiteKind } from "../../../../lib/chem/chainHydrogens";
 import type { BioResidue } from "../../../../lib/chem/biopolymer";
 import type { EditorStore } from "../store";
 import type { Molecule3D, Turn3D } from "../store/types";
-import { stillUnknown } from "../utils/completeness";
+import { isSkeleton, stillUnknown } from "../utils/completeness";
 import { magnifiedOf, WORLD_PER_ANGSTROM } from "../utils/molecule3d";
 
 /** An entry's chains as its card was shown them: the molecule as it was then, and what is asked and said of it. */
@@ -21,9 +21,19 @@ export type ChainsAsked = { id: number; of: ChainMolecule; survey: ChainsSurvey 
 export function canAddToChains(m: Molecule3D): boolean {
   const bp = m.biopolymer;
   if (!bp || m.frames?.length || m.wholeWithoutH) return false;
-  // (a cap's own do not count: they may have been given with a ligand's, before Meno knew it for the chain's)
-  const chains = new Set(chainResidues({ atoms: m.atoms, biopolymer: bp }).filter((r) => !isCap(bp.residues[r].name)));
-  return chains.size > 0 && !m.atoms.some((a, i) => a.el === "H" && chains.has(bp.residueOf[i]));
+  const of = { atoms: m.atoms, bonds: m.bonds, biopolymer: bp };
+  return !chainsHaveHydrogens(of) && chainResidues(of).some((r) => !isCap(bp.residues[r].name));
+}
+
+/**
+ * Whether the chemist is offered to say that a molecule is whole without
+ * hydrogens: a skeleton - of an entry, one whose chains the card can give
+ * none (they have some already, it has frames, or no residue of it is
+ * whole: alpha carbons alone), so that no entry is refused with no way on.
+ */
+export function canBeWholeWithoutH(m: Molecule3D): boolean {
+  if (!isSkeleton(m)) return false;
+  return !canAddToChains(m) || !chainsSurvey({ atoms: m.atoms, bonds: m.bonds, biopolymer: m.biopolymer! }).given.length;
 }
 
 /** What an entry's chains are asked before their hydrogens are put; none where they cannot be given any. */
@@ -110,6 +120,8 @@ export function saidOfChains(p: ChainsAsked): SaidOfResidues[] {
   return [
     ...left,
     { said: "Beside a gap in the chain, or its end not in the entry", residues: survey.open.map((r) => one(r)) },
+    { said: "Not known whether this is the chain's start", residues: survey.unsaid.start.map((r) => one(r)) },
+    { said: "Not known whether this is the chain's end", residues: survey.unsaid.end.map((r) => one(r)) },
     { said: "Disulfides", residues: survey.disulfides.map(both) },
     { said: "On a metal", residues: survey.onMetal.map((r) => one(r)) },
     { said: "Bonded to another residue", residues: survey.linked.map(both) },
@@ -156,7 +168,7 @@ export function addChainHydrogens(store: EditorStore, p: ChainsAsked, chosen: Ch
   if (!r) throw new Error("Choose each histidine's hydrogens first.");
   const bp = of.biopolymer;
   const n = m.atoms.length;
-  const given = new Set(p.survey.given);
+  const given = new Set(p.survey.given.filter((x) => !r.failed.includes(x)));
   const at = heldAt(m, r.hydrogens, store.getState().turns3d[p.id]);
   // (a residue by itself - one between two caps - is among what a ligand's orders are sought for: its own are given here)
   const unknown = stillUnknown(m);
@@ -187,7 +199,7 @@ export function addChainHydrogens(store: EditorStore, p: ChainsAsked, chosen: Ch
     biopolymer: { ...bp, names: [...bp.names, ...r.hydrogens.map((h) => h.name)], residueOf: [...bp.residueOf, ...r.hydrogens.map((h) => bp.residueOf[h.on])] },
     ...(left.length < unknown.length ? (left.length ? { unknownOrders: left } : { bondOrders: "assigned" as const }) : m.unknownOrders ? { unknownOrders: m.unknownOrders } : {}),
     // (every residue of its chains given: their orders known)
-    ...(p.survey.left.length ? {} : { chainOrders: "chosen" as const }),
+    ...(p.survey.left.length || r.failed.length ? {} : { chainOrders: "chosen" as const }),
     hydrogensAdded: [...(m.hydrogensAdded ?? []), { by: "chosen" as const, atoms: bp.residueOf.flatMap((x, i) => (given.has(x) ? [i] : [])) }],
   }));
 }
