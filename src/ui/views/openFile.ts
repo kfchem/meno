@@ -172,8 +172,13 @@ export function workspaceOfFile(bytes: Uint8Array, name = "This workspace", from
   // (a PDF it keeps that cannot be held would be blank: said, by its name)
   holdPdfsOf(file, (name, why) => useNotices.getState().show({ id: `pdf-not-held:${name}`, title: "A PDF could not be opened", text: `${name}, in this workspace: ${why}.` }));
   holdPicturesOf(file);
-  // (its steps' jobs' files: written back out only when wanted, where their folders are not on this computer)
-  holdJobFilesOf(file, from);
+  // (its steps' jobs' files: written back out only when wanted, where their folders are not on this computer - and, once
+  //  Meno has a copy of the file to have them from, the file, which they make large, held here no more: only its outputs
+  //  and pictures, a PDF held by Meno already)
+  void holdJobFilesOf(file, from).then((had) => {
+    const elsewhere = [...had, ...file.files.filter((f) => f.media === "application/pdf").map((f) => f.sha256)];
+    if (elsewhere.length) file.letGo(elsewhere);
+  });
   return file.workspace;
 }
 

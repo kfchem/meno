@@ -10,8 +10,8 @@ import type { CalcSource, ReaderOutput } from "../../../../../lib/calc/output";
 import { readOutput } from "../../../../../lib/calc/read";
 import { heldOutput, rememberOutput } from "../../../../../lib/calc/asks";
 import { addedNow, pluginClient } from "../../../../../lib/calc/workers";
-import { computerCores, computerResources, finished, jobDigest, jobFiles, jobFolder, jobOf, limitsOf, listJobs, overLimits, processesOf, programStamp, readJobFile, readJobLog, removeJob, runningOf, startJob, stopJob, stopJobAlone, STOPPED_ALONE, threadsOf, writeJobBack, type Job } from "../../../../../lib/jobs";
-import { heldJobFile, heldJobSource, keptLogOf, recordOf, showFilesSaid } from "../../workflow/keptJobs";
+import { computerCores, computerResources, finished, jobDigest, jobFiles, jobFolder, jobOf, limitsOf, listJobs, overLimits, processesOf, programStamp, readJobFile, readJobLog, removeJob, runningOf, startJob, stopJob, stopJobAlone, STOPPED_ALONE, threadsOf, type Job } from "../../../../../lib/jobs";
+import { jobFileBack, keptLogOf, recordOf, showFilesSaid } from "../../workflow/keptJobs";
 import { valuesOf, type OptionValues } from "../../../../../lib/options";
 import { lookFor, programKey, tooOld, useInstalled } from "../../../../../lib/plugins/installed";
 import { jobKey, reusable } from "../../../../../lib/jobKeys";
@@ -1887,7 +1887,7 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
       text += read.text;
       from = read.next;
     }
-    if (!text && step && !step.running) text = (await keptLogOf(job, recordOf(step, job))) ?? "";
+    if (!text && step && !step.running) text = (await keptLogOf(job, recordOf(step, job), get().savedPath ?? null)) ?? "";
     return text;
   }
 
@@ -2483,13 +2483,7 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
       const differs: string[] = [];
       const notHad: string[] = [...(kept?.left ?? []).map((l) => l.name)];
       for (const f of kept?.files ?? []) {
-        const from = await heldJobSource(f.sha256);
-        const bytes = from ? null : heldJobFile(f.sha256);
-        if (!from && !bytes) {
-          notHad.push(f.name);
-          continue;
-        }
-        const back = await writeJobBack(job, f.name, f.sha256, from ? { from } : { bytes: bytes! }).catch(() => null);
+        const back = await jobFileBack(job, f, get().savedPath ?? null);
         if (!back) {
           notHad.push(f.name);
           continue;

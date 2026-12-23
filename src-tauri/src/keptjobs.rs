@@ -247,6 +247,17 @@ pub(crate) fn staged_in(root: &Path, save: &str) -> Option<PathBuf> {
     uuid::Uuid::parse_str(save).ok().filter(|u| u.hyphenated().to_string() == save).map(|_| root.join(save))
 }
 
+/// The folder the files of the job `id` are read from, and whether it is its own: its own, in whichever of the jobs'
+/// folders `jobs_roots` holds it; or, where none does, the one *Show files* wrote what a workspace kept of it back out
+/// to (`WRITTEN_BACK`), beside Meno's own jobs' folder - the last of them (jobs.rs `all_roots`).
+fn folder_of(jobs_roots: &[PathBuf], id: &str) -> Option<(PathBuf, bool)> {
+    if let Some(dir) = jobs::job_in(jobs_roots, id) {
+        return Some((dir, true));
+    }
+    let back = jobs_roots.last()?.parent()?.join(WRITTEN_BACK).join(id);
+    back.is_dir().then_some((back, false))
+}
+
 /// Whether `sha256` is a SHA-256 as Meno writes one: 64 lower-case hex digits.
 fn is_sha(sha256: &str) -> bool {
     sha256.len() == 64 && sha256.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
@@ -338,7 +349,7 @@ fn carried<W: Write>(sources: &mut Sources, from: &Path, sha256: &str, out: &mut
 
 /// Adds job files to the workspace file `zip` - a zip, as the page wrote it,
 /// which lists them already (`files.json`) - each from its job's folder in
-/// whichever of the jobs' folders `jobs_roots` holds it, as `files/<sha256>`, deflated; one it holds already, or
+/// whichever of the jobs' folders `jobs_roots` holds it, or where it was written back out (`folder_of`), as `files/<sha256>`, deflated; one it holds already, or
 /// added already, once - or, carried (`from`), from the workspace file it
 /// was opened from, read from it as it is written. Fails, saying which,
 /// where a file is no longer there, is not a plain file in its job's
@@ -399,7 +410,7 @@ pub fn append_job_files<F: Read + Write + Seek>(zip: F, jobs_roots: &[PathBuf], 
             }
             continue;
         }
-        let dir = jobs::job_in(jobs_roots, &a.job).ok_or_else(|| gone(io::Error::from(io::ErrorKind::NotFound)))?;
+        let (dir, _) = folder_of(jobs_roots, &a.job).ok_or_else(|| gone(io::Error::from(io::ErrorKind::NotFound)))?;
         let mut file = open_inside(&dir, &a.name).map_err(gone)?;
         out.start_file(entry.as_str(), options).map_err(|e| e.to_string())?;
         if copied_checked(&mut file, &mut out, &mut buf).map_err(gone)? != a.sha256 {
@@ -441,7 +452,7 @@ pub struct Asked {
     pub from: Vec<PathBuf>,
 }
 
-/// Where a job file asked for is: in the workspace file `from`, or - none - in its job's folder.
+/// Where a job file asked for is: in the workspace file `from`, or - none - in its job's folder, or the one it was written back out to.
 #[derive(Serialize, Clone, Debug, PartialEq)]
 pub struct Found {
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -509,8 +520,10 @@ fn holds(sources: &mut HashMap<PathBuf, Option<zip::ZipArchive<File>>>, from: &P
 /// Where each job file `asked` for is to be had whole, for a save to
 /// `target`: in the workspace files it names (`from`), each only where
 /// `readable`; `target` as it is now, whoever wrote it; a copy kept beside
-/// any of those; else its job's folder in `jobs_roots`. By its name and
-/// size, and, `whole`, its SHA-256, read whole; a save checks it as it is
+/// any of those; else its job's folder in `jobs_roots`, or the one it was
+/// written back out to (`folder_of`). By its name and size, and, `whole`,
+/// its SHA-256, read whole - as one written back out always is: shown to
+/// the chemist, it may have been changed there; a save checks it as it is
 /// written in any case. None for one found nowhere.
 pub fn found_where(target: &Path, asked: &[Asked], jobs_roots: &[PathBuf], whole: bool, readable: impl Fn(&Path) -> bool) -> Vec<Option<Found>> {
     let mut sources = HashMap::new();
@@ -529,10 +542,10 @@ pub fn found_where(target: &Path, asked: &[Asked], jobs_roots: &[PathBuf], whole
                     return Some(Found { from: Some(p.to_string_lossy().into_owned()), via: via.map(|v| v.to_string_lossy().into_owned()) });
                 }
             }
-            let dir = jobs::job_in(jobs_roots, &a.job)?;
+            let (dir, own) = folder_of(jobs_roots, &a.job)?;
             let mut file = open_inside(&dir, &a.name).ok()?;
             let size_ok = file.metadata().is_ok_and(|m| m.len() == a.size);
-            (size_ok && (!whole || copied_checked(&mut file, &mut io::sink(), &mut buf).is_ok_and(|sha| sha == a.sha256))).then_some(Found { from: None, via: None })
+            (size_ok && ((own && !whole) || copied_checked(&mut file, &mut io::sink(), &mut buf).is_ok_and(|sha| sha == a.sha256))).then_some(Found { from: None, via: None })
         })
         .collect()
 }
@@ -815,8 +828,8 @@ pub struct WrittenBack {
 /// A job's file a workspace kept, written back out (`job_write_back`), by
 /// its name in the job's folder and its SHA-256: what `write` writes. One
 /// there already as it is, left; one there that is not it, left too, and
-/// said. Written whole, or not at all; and only if it is what its SHA-256
-/// says.
+/// said. Written whole, or not at all - no folder then left for it, empty;
+/// and only if it is what its SHA-256 says.
 fn write_back(root: &Path, id: &str, name: &str, sha256: &str, write: impl FnOnce(&mut File, &mut Sha256) -> Result<(), String>) -> Result<WrittenBack, String> {
     if !jobs::job_id_ok(id) || !kept_name(name) || sha256.len() != 64 {
         return Err(format!("not a job's file: {id} {name}"));
@@ -849,6 +862,11 @@ fn write_back(root: &Path, id: &str, name: &str, sha256: &str, write: impl FnOnc
     })();
     if let Err(e) = written {
         let _ = fs::remove_file(&part);
+        for folder in path.ancestors().skip(1).take_while(|p| *p != root) {
+            if fs::remove_dir(folder).is_err() {
+                break;
+            }
+        }
         return Err(format!("{name}: {e}"));
     }
     Ok(WrittenBack { work, differs: false })
@@ -857,9 +875,10 @@ fn write_back(root: &Path, id: &str, name: &str, sha256: &str, write: impl FnOnc
 /// Writes a file a workspace kept of the job `id` back out, in Meno's local
 /// data folder, where its own folder is not on this computer - its job,
 /// name and SHA-256 as headers; read from the workspace file it was opened
-/// from (`from`, a path, percent-encoded), or else sent as its bytes - and
-/// says where its work folder is, and whether a file there that is not it
-/// was left as it is.
+/// from (`from`, a path, percent-encoded - or a copy kept beside one, and
+/// that one, `via`), or else sent as its bytes - and says where its work
+/// folder is, and whether a file there that is not it was left as it is.
+/// Sent as no bytes, only one there already is told of.
 #[tauri::command]
 pub async fn job_write_back(app: AppHandle, request: tauri::ipc::Request<'_>) -> Result<WrittenBack, String> {
     let header = |k: &str| request.headers().get(k).and_then(|v| v.to_str().ok()).map(str::to_string);
@@ -867,9 +886,10 @@ pub async fn job_write_back(app: AppHandle, request: tauri::ipc::Request<'_>) ->
         return Err("a job's file is sent with its job, its name and its SHA-256".into());
     };
     let root = crate::local_data_dir(&app)?.join(WRITTEN_BACK);
-    match header("from").and_then(|f| crate::savefile::percent_decoded(&f)).map(PathBuf::from) {
+    let path = |k: &str| header(k).and_then(|f| crate::savefile::percent_decoded(&f)).map(PathBuf::from);
+    match path("from") {
         Some(from) => {
-            if !crate::savefile::may_read(&app, &from) {
+            if !may_take_from(&from, path("via").as_deref(), None, |p| crate::savefile::may_read(&app, p)) {
                 return Err(format!("Meno may not read {}", from.display()));
             }
             tauri::async_runtime::spawn_blocking(move || {
@@ -1477,6 +1497,46 @@ mod tests {
         let err = append_job_files(Cursor::new(base_zip("{}")), &[], &[one]).unwrap_err();
         assert!(err.contains(" could not be kept: "), "{err}");
         fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn a_job_file_written_back_out_is_taken_from_there_only_while_it_is_as_it_was_and_after_its_jobs_own_folder() {
+        let data = temp("written-back");
+        let (chosen, own) = (data.join("chosen"), data.join("jobs"));
+        let roots = [chosen.clone(), own.clone()];
+        let out = b"SCF Done ".repeat(4_000);
+        let sha = hex(&Sha256::digest(&out));
+        let target = data.join("study.meno");
+        let there = || found_where(&target, &[asked(&sha, out.len(), &[])], &roots, false, |_| true).remove(0);
+        let one = Appended { sha256: sha.clone(), job: ID.into(), name: "work/run.out".into(), ..Default::default() };
+        let added = || append_job_files(Cursor::new(base_zip("{}")), &roots, std::slice::from_ref(&one));
+        let read = |zip: Vec<u8>| {
+            let mut bytes = Vec::new();
+            zip::ZipArchive::new(Cursor::new(zip)).unwrap().by_name(&format!("files/{sha}")).unwrap().read_to_end(&mut bytes).unwrap();
+            bytes
+        };
+        assert_eq!(there(), None);
+        assert!(added().is_err());
+        // (*Show files* wrote it back out: found there, and added from there)
+        write_back(&data.join(WRITTEN_BACK), ID, "work/run.out", &sha, |file, h| {
+            h.update(&out);
+            file.write_all(&out).map_err(|e| e.to_string())
+        })
+        .unwrap();
+        assert_eq!(there(), Some(Found { from: None, via: None }));
+        assert_eq!(read(added().unwrap().into_inner()), out);
+        // (its job's own folder first, where there is one)
+        fs::create_dir_all(chosen.join(ID).join("work")).unwrap();
+        fs::write(chosen.join(ID).join("job.json"), "{}").unwrap();
+        assert_eq!(there(), None);
+        fs::write(chosen.join(ID).join("work/run.out"), &out).unwrap();
+        assert_eq!(there(), Some(Found { from: None, via: None }));
+        fs::remove_dir_all(&chosen).unwrap();
+        // (changed there since, to another of its very size: not it, and not taken)
+        fs::write(data.join(WRITTEN_BACK).join(ID).join("work/run.out"), b"SCF Dome ".repeat(4_000)).unwrap();
+        assert_eq!(there(), None);
+        assert!(added().is_err());
+        fs::remove_dir_all(data).unwrap();
     }
 
     #[test]
