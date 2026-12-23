@@ -11,7 +11,7 @@ import { connectStoreToDocument, createEditorStore } from "../store";
 import type { ArrowAtomMap, Drawn, Molecule3D } from "../store/types";
 import { mapRelinked, signatureOf } from "../utils/drawnLink";
 import { partTaken } from "../utils/partTaken";
-import { mapAtoms, mapStanding } from "./atomMap";
+import { exportOf, mapAtoms, mapStanding } from "./atomMap";
 import { schemeOf } from "./testdata/reactionStep";
 
 /** Cyclohexanone reduced to cyclohexanol, and that oxidised to the ketone again: both steps mapped and shown, the first two structures in 3D too. */
@@ -173,6 +173,25 @@ describe("a mapped reaction pasted has the map of the copy", () => {
     expect(mapsStand(e.now())).toEqual(["ready", "ready"]);
     for (const a of [...e.now().arrows]) e.st().removeArrow(a.id);
     expect(e.now().model.atoms.filter((a) => a.map).map((a) => [a.id, a.map])).toEqual(taken.map((a) => [a.id, a.map]));
+  });
+
+  it("is written in 3D as the copy's own: on another page too, and not the first reaction's once a structure of the copy is changed", () => {
+    const { d } = mapped();
+    const source = editing(ops.removeArrow(d, 9002));
+    const written = (e: ReturnType<typeof editing>) => exportOf(e.st(), { arrow: e.now().arrows[e.now().arrows.length - 1].id });
+    const other = editing(emptyWorkspaceDocument());
+    other.st().pasteModel(copied(source));
+    expect("map" in written(other)).toBe(true);
+    // on the same page: the pasted ketone given a methyl
+    const was = new Set(source.now().model.atoms.map((a) => a.id));
+    source.st().pasteModel(copied(source));
+    expect("map" in written(source)).toBe(true);
+    const at = source.now().model.atoms.find((a) => !was.has(a.id))!;
+    source.doc.edit("a methyl drawn", (x) => ({
+      ...x,
+      model: { ...x.model, atoms: [...x.model.atoms, { id: 60_000, el: "C", x: at.x - 1.8, y: at.y, r: 0.9 }], bonds: [...x.model.bonds, { id: 60_001, a: at.id, b: 60_000, order: 1 }] },
+    }));
+    expect(written(source)).toEqual({ refused: expect.any(String) });
   });
 
   it("the arrow alone, or with one of its structures, brings no map", () => {
