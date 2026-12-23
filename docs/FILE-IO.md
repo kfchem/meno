@@ -95,47 +95,45 @@ specification writes it, except at these places, each by one rule:
    bond, between two main-group atoms a single bond with its charges
    (`lib/chem/perception/lentBond.ts`). Meno writes them. The specification
    has no such bond.
-8. The quadruple bond `$` is refused: the page has no quadruple bond. The
-   specification has it.
-9. `te` is read as an aromatic symbol in brackets. The specification's list
+8. `te` is read as an aromatic symbol in brackets. The specification's list
    ends at `se` and `as`.
-10. A `/` or `\` at both ends of one ring bond is read by what it says at
-    each end: a `/` at one and a `\` at the other say one direction, as the
-    specification's own cyclooctatetraene, `C/1=C/C=C\C=C/C=C\1`, writes
-    them, and are read; the same symbol at both ends points the bond two
-    ways and is refused. The specification's *Rings* asks for the same
-    symbol at both ends.
-11. A `/` or `\` at one end of a double bond only is read as stating no
+9. A `/` or `\` at both ends of one ring bond is read by what it says at
+   each end: a `/` at one and a `\` at the other say one direction, as the
+   specification's own cyclooctatetraene, `C/1=C/C=C\C=C/C=C\1`, writes
+   them, and are read; the same symbol at both ends points the bond two
+   ways and is refused. The specification's *Rings* asks for the same
+   symbol at both ends.
+10. A `/` or `\` at one end of a double bond only is read as stating no
     configuration. The specification counts it invalid unless the reader is
     asked to relax its rules.
-12. `@SP` and `@OH` are read only at a metal. The specification allows them
+11. `@SP` and `@OH` are read only at a metal. The specification allows them
     on any atom.
-13. A tetrahedral mark on an atom of three neighbours and no H, which the
+12. A tetrahedral mark on an atom of three neighbours and no H, which the
     specification does not describe, is read with the atom's lone pair in
     an H's place where the atom keeps a configuration, as a sulfoxide's S
     does (`lib/chem/lonePairCentres.ts`). It is refused where the atom keeps
     none, as an amine's N does, and where readers read the same text
     differently: the lone pair written first, or a ring closed at the
     centre itself with no double bond.
-14. A mark that cannot state a configuration - a tetrahedral mark on a
+13. A mark that cannot state a configuration - a tetrahedral mark on a
     centre of three neighbours with its own H among them, `[C@H](C)C`, a
     centre with two H, an allene with two H on one end - is refused. The
     specification allows it.
-15. An H written inside the bracket of an `@SP`, `@TB` or `@OH` centre,
+14. An H written inside the bracket of an `@SP`, `@TB` or `@OH` centre,
     `[Pt@SP1H]`, is refused, asking for it as an atom, `[H]`, so that its
     place among the neighbours is written. The specification counts a
     bracket's H as the first neighbour at a tetrahedral centre, and says
     nothing of one at the other centres; refusing it there is Meno's
     choice.
-16. `@TH1` and `@TH2` on an allene's middle atom, and `@AL1` and `@AL2` on
+15. `@TH1` and `@TH2` on an allene's middle atom, and `@AL1` and `@AL2` on
     any other atom, are refused: each class is read only where it is one.
     The specification does not say.
-17. An empty SMILES is refused: there is nothing to draw. The
+16. An empty SMILES is refused: there is nothing to draw. The
     specification's grammar allows one.
-18. All 118 elements are read in brackets, `[Nh]`, `[Mc]`, `[Ts]` and
+17. All 118 elements are read in brackets, `[Nh]`, `[Mc]`, `[Ts]` and
     `[Og]` among them, which the specification's list of symbols does not
     have.
-19. A ring of lowercase atoms that can be read only with an atom in
+18. A ring of lowercase atoms that can be read only with an atom in
     brackets a bond short - a radical as written, `c1cc[n+]cc1`,
     `c1cc[c]cc1`, `c1cc[n]c1`, `c1cc[o+]c1` - is refused, saying which
     atom: a radical is written with the ring's single and double bonds,
@@ -149,7 +147,9 @@ specification writes it, except at these places, each by one rule:
     that valences be checked, and lists no aromatic ring atom a bond
     short; refusing such a ring is Meno's own choice.
 
-Everything else follows the specification.
+Everything else follows the specification - the quadruple bond `$` among
+it, read and written between any two atoms (docs/EDITOR-2D.md, *A quadruple
+bond*).
 
 ### Coordinates in a text
 

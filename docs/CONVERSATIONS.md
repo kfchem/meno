@@ -768,8 +768,9 @@ words, numbers and colours*, below).
   bond, how it is drawn and the wedge's narrow end, and each centre that
   reads otherwise now (`centres`: C2 now R).
 - **A bond's order**, `{"command": "set", "id": "bond:7", "order": "double"}` - `single`,
-  `double` or `triple` - set through the page's own call, as
-  the bond's menu sets it; the bond keeps its id and its atoms. The H's of
+  `double`, `triple` or, between two metals of the d block alone,
+  `quadruple` - set through the page's own call, as
+  the bond's menu sets it (`read` gives a quadruple bond's order as 4); the bond keeps its id and its atoms. The H's of
   its atoms follow, as they do for any bond drawn: a label that shows them
   reads anew, and the answer gives each of the bond's atoms whose label
   reads otherwise now (`labels`: OH made O at a C=O). A double bond made
