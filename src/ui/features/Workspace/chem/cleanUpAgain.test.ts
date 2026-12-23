@@ -76,7 +76,7 @@ describe("a structure selected whole, cleaned up again", () => {
     expect(p.model()).toBe(drawn);
   }, measured(650));
 
-  it("is cleaned whole after an undo and a redo too, its H's back and not selected", async () => {
+  it("is cleaned whole after an undo and a redo too, its H's back and selected with the rest", async () => {
     const p = await page(ROMIDEPSIN);
     p.selectAll();
     await p.clean({ hydrogens: "none" });
@@ -85,7 +85,7 @@ describe("a structure selected whole, cleaned up again", () => {
     p.doc.undo();
     p.doc.redo();
     expect(p.hydrogens()).toHaveLength(2);
-    expect(p.selected().atoms).toHaveLength(p.all().atoms.length - 2);
+    expect(p.selected()).toEqual(p.all());
     await expect(p.clean()).resolves.toBeUndefined();
   });
 

@@ -18,6 +18,7 @@ import { LABEL_SIDE_CLEAR_DEG } from "../../../../lib/chem/layout2d";
 import { LABEL_SIDES, type LabelSide } from "../../../../lib/layout/names";
 import { arrowPoints } from "../../../../lib/chem/reactionScheme";
 import { middleOfPoints } from "../../../../lib/chem/lists";
+import { plainHydrogenAtoms } from "../../../../lib/chem/perception/fold";
 import { withTheirStars } from "../chem/eta";
 
 type Pt = { x: number; y: number };
@@ -35,6 +36,145 @@ export function bondsAmong(model: Pick<Model, "bonds">, atoms: ReadonlySet<numbe
 export function atomsTaken(model: Pick<Model, "bonds">, sel: Pick<Sel, "atoms" | "bonds">): Set<number> {
   const out = new Set(sel.atoms);
   if (sel.bonds.size) for (const b of model.bonds) if (sel.bonds.has(b.id)) out.add(b.a).add(b.b);
+  return out;
+}
+
+type Drawing = Pick<Model, "atoms" | "bonds">;
+
+/**
+ * The atoms and bonds selected, kept to those the drawing still has: an undo
+ * that takes back what was pasted, say, takes it out of the selection too -
+ * else nothing would be seen selected and the keys and the menu would still
+ * act on a selection. The same selection where nothing of it is gone, so that
+ * `selectionFollowed` knows it for the one that was picked.
+ */
+export function drawingHeld(sel: Sel, model: Drawing): Sel {
+  if (!sel.atoms.size && !sel.bonds.size) return sel;
+  // (counted, not gathered: this runs at every frame of a move of what is selected)
+  let heldAtoms = 0;
+  let heldBonds = 0;
+  for (const a of model.atoms) if (sel.atoms.has(a.id)) heldAtoms++;
+  for (const b of model.bonds) if (sel.bonds.has(b.id)) heldBonds++;
+  if (heldAtoms === sel.atoms.size && heldBonds === sel.bonds.size) return sel;
+  const atoms = new Set(model.atoms.map((a) => a.id));
+  const bonds = new Set(model.bonds.map((b) => b.id));
+  return { atoms: new Set([...sel.atoms].filter((id) => atoms.has(id))), bonds: new Set([...sel.bonds].filter((id) => bonds.has(id))) };
+}
+
+/**
+ * The selection through the changes of a drawing, called at each with the drawing before it, what was selected, and the drawing after
+ * it (docs/EDITOR-2D.md, *Selecting*): what is gone leaves it (`drawingHeld`), and a structure selected whole is selected whole still.
+ * The atoms new to the drawing that are joined to such structures alone - an H Clean-up draws to carry a wedge, a label drawn out,
+ * what a redo puts back - are selected with them, and so are the new bonds, where the structure's bonds were. So Copy, Cut, Delete, a
+ * move and a letter typed go on meaning all of it. Not where `drawn` is false: a file opened, say, draws nothing on what was there.
+ *
+ * What was picked as a part stays that part, whatever is drawn on it, and so does one atom - also where the rest of its structure was
+ * taken away meanwhile, which an undo brings back. So each atom's word is taken as it was picked, and kept until something else is.
+ */
+export function selectionFollowed(): (before: Drawing, sel: Sel, after: Drawing, drawn: boolean) => Sel {
+  let seen: Sel | null = null;
+  let picked: ReadonlySet<number> = new Set();
+  return (before, sel, after, drawn) => {
+    const same = sameThings(before.atoms, after.atoms) && sameThings(before.bonds, after.bonds);
+    if (same || !drawn || sel.atoms.size + sel.bonds.size < 2) return drawingHeld(sel, after);
+    const whole = selectedWhole(before, sel);
+    if (sel !== seen) picked = new Set(whole.keys());
+    const more = addedToWhole(before, whole, picked, after);
+    if (more.atoms.length) picked = new Set([...picked, ...more.atoms]);
+    seen = drawingHeld(more.atoms.length || more.bonds.length ? { atoms: new Set([...sel.atoms, ...more.atoms]), bonds: new Set([...sel.bonds, ...more.bonds]) } : sel, after);
+    return seen;
+  };
+}
+
+/** Whether two lists hold the same things in the same order, as at every frame of a move. */
+const sameThings = (a: readonly { id: number }[], b: readonly { id: number }[]): boolean => a === b || (a.length === b.length && a.every((x, i) => x.id === b[i].id));
+
+/**
+ * The atoms of the structures selected whole - by each of their atoms - each with its structure's word: whether its bonds are selected
+ * too. An atom by itself has none: it is so where no bond of the others is left out.
+ */
+function selectedWhole(model: Drawing, sel: Pick<Sel, "atoms" | "bonds">): Map<number, { bonds: boolean }> {
+  const whole = new Map<number, { bonds: boolean }>();
+  const alone: { bonds: boolean }[] = [];
+  const next = neighbours(model.bonds);
+  const seen = new Set<number>();
+  for (const start of sel.atoms) {
+    if (seen.has(start)) continue;
+    const ids = reachedFrom(start, next, seen);
+    const word = { bonds: true };
+    if (ids.length === 1) alone.push(word);
+    if (ids.every((id) => sel.atoms.has(id))) for (const id of ids) whole.set(id, word);
+  }
+  const left = model.bonds.filter((b) => sel.atoms.has(b.a) && sel.atoms.has(b.b) && !sel.bonds.has(b.id));
+  for (const b of left) if (whole.has(b.a)) whole.get(b.a)!.bonds = false;
+  if (left.length) for (const word of alone) word.bonds = false;
+  return whole;
+}
+
+/** What `after` has that `before` had not and that is joined to the structures `whole` alone, where they were picked so (`picked`). */
+function addedToWhole(before: Drawing, whole: ReadonlyMap<number, { bonds: boolean }>, picked: ReadonlySet<number>, after: Drawing): { atoms: number[]; bonds: number[] } {
+  const [hadAtoms, hadBonds] = [new Set(before.atoms.map((a) => a.id)), new Set(before.bonds.map((b) => b.id))];
+  const fresh = new Set(after.atoms.filter((a) => !hadAtoms.has(a.id)).map((a) => a.id));
+  const words = new Map([...whole].filter(([id]) => picked.has(id)));
+  const next = neighbours(after.bonds);
+  const seen = new Set<number>();
+  const atoms: number[] = [];
+  for (const start of fresh) {
+    if (seen.has(start)) continue;
+    // (the new atoms joined to one another go together, by the atoms they are on)
+    const group = reachedFrom(start, next, seen, fresh);
+    const on = group.flatMap((id) => (next.get(id) ?? []).filter((n) => !fresh.has(n)));
+    if (!on.length || !on.every((id) => words.has(id))) continue;
+    const word = { bonds: on.every((id) => words.get(id)!.bonds) };
+    for (const id of group) words.set(id, word);
+    atoms.push(...group);
+  }
+  return { atoms, bonds: after.bonds.filter((b) => !hadBonds.has(b.id) && words.get(b.a)?.bonds && words.get(b.b)?.bonds).map((b) => b.id) };
+}
+
+/**
+ * The selection with the plain H's beside it whose bond is a wedge from one of its atoms, and those bonds: such an H is drawn to say
+ * that atom's configuration. An H on a plain bond, a deuterium and a charged H are atoms of their own, left out where they are.
+ */
+export function withWedgedHydrogens(model: Pick<Model, "atoms" | "bonds">, sel: Pick<Sel, "atoms" | "bonds">): Sel {
+  const wedges = model.bonds.filter((b) => (b.stereo === "up" || b.stereo === "down" || b.stereo === "wavy") && sel.atoms.has(b.a) !== sel.atoms.has(b.b));
+  if (!wedges.length) return sel;
+  const at = new Map(model.atoms.map((a, i) => [a.id, i]));
+  const plain = plainHydrogenAtoms({
+    atoms: model.atoms.map(({ el, charge, isotope, radical, map }) => ({ el, charge, isotope, radical, ...(map ? { mapped: true as const } : {}) })),
+    bonds: model.bonds.map((b) => ({ a: at.get(b.a)!, b: at.get(b.b)!, order: b.order })),
+  });
+  const held: Sel = { atoms: new Set(sel.atoms), bonds: new Set(sel.bonds) };
+  for (const b of wedges) {
+    const beside = sel.atoms.has(b.a) ? b.b : b.a;
+    if (!plain[at.get(beside)!]) continue;
+    held.atoms.add(beside);
+    held.bonds.add(b.id);
+  }
+  return held;
+}
+
+/** The atoms each atom is bonded to. */
+function neighbours(bonds: readonly { a: number; b: number }[]): Map<number, number[]> {
+  const next = new Map<number, number[]>();
+  const add = (a: number, b: number) => void (next.get(a)?.push(b) ?? next.set(a, [b]));
+  for (const { a, b } of bonds) {
+    add(a, b);
+    add(b, a);
+  }
+  return next;
+}
+
+/** The atoms joined to `start`, itself first, put into `seen` - through those `among` alone, where given. */
+function reachedFrom(start: number, next: ReadonlyMap<number, readonly number[]>, seen: Set<number>, among?: ReadonlySet<number>): number[] {
+  const out = [start];
+  seen.add(start);
+  for (const id of out)
+    for (const n of next.get(id) ?? [])
+      if (!seen.has(n) && (!among || among.has(n))) {
+        seen.add(n);
+        out.push(n);
+      }
   return out;
 }
 
