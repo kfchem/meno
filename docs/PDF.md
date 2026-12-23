@@ -1622,10 +1622,19 @@ it where it lies out of view.
   nor one more than six times as long as its labels' letters would have a
   bond (the capitals by a line's end; a caption's letters, set larger or
   smaller, are not taken, unless no letter lies by a line's end). The
-  small filled pieces that round off a joint - at a line's end, no longer
-  than 1.3 of its width - are no wedges and do not count: a ring of seven
-  or eight drawn alone has more of them than bonds, and was read as as many
-  propanes as it has corners.
+  small filled pieces that round off a joint are no wedges and do not
+  count (`jointPieces`): each lies where two lines end, is at most twice as
+  long as those are wide and as it is wide itself (a sliver, as at a corner
+  nearly straight, is shorter than 0.6 of the lines' width), and a drawing
+  has them at two joints or more, or slimmer ones at five or more. A ring
+  of seven or more drawn alone, a
+  smaller one drawn flat, and a chain with narrow corners have more of them
+  than bonds: a ring of seven came out as seven propanes, a chain as no
+  structure. A wedge with a thick line's end beside it - a bar, a band, a
+  highlight, a frame's corner - counts as the bond it is, and so do two
+  wedges with a bent bar beside each; not so a stub of a wedge, no longer
+  than twice its width, with a bent bar beside it in a drawing that has such
+  pieces at its other joints.
   Of the lines that meet, those meeting another other than square count,
   where any do: where every line meets the others square - a frame, a
   graph's axes - and no wedge is drawn, no structure is drawn, and none
@@ -1734,9 +1743,11 @@ it where it lies out of view.
     shorter than 0.3 of a bond (2026-11-13: a label's hashed bond of three such
     marks was not read, and the label with it). Its
     lines all go one way, so two hashes meeting at an atom, joined there
-    through its joints' dots, are two; and a hash's narrow end set off
-    from its atom, its first line taken as a joint's or stopping short,
-    is carried on to the bond end it points at, under half a bond on -
+    through its joints' dots, are two; its lines are of one thickness, so a
+    piece over three times as thick as most of them - of a thick curve drawn
+    in short lines past the atom - is none of them; and a hash's narrow end
+    set off from its atom, its first line taken as a joint's or stopping
+    short, is carried on to the bond end it points at, under half a bond on -
     such a hash may be two lines; and so may one between an atom and a label
     that reads (an OH, an NH2; an H's may be one line), cut back at the
     label, and one bar of a thick hash is still a line across it. Where
@@ -1792,6 +1803,23 @@ it where it lies out of view.
     laid along a bond about as wide as them, which may be the bond's only
     line, is kept (2026-11-20; a table's shaded row was read as a straight
     chain of carbons, its headings that chain's compounds' numbers);
+  - no wide line - four times as wide as the figure's thinnest, or more -
+    that is laid behind a bond as a highlight (`withoutHighlights`): along
+    its middle, over half its length, the bond's own ink in another colour,
+    a thin line or a wedge, or a hashed bond's lines across it. It hid the
+    first lines of a hashed bond at its end, and the bond's carbon was lost
+    with nothing said. A bold bond's own middle line is of the bond's
+    colour, and the bond stays bold; and a line that meets at its end
+    another as wide, of its colour, with no bond's ink on it - a frame's
+    side that lies along a bond by chance - is kept as a line;
+  - a line that lies along another is that one drawn again only where it is
+    no more than twice as wide: under a wider bar the bonds are kept, which
+    it hides (`drawnOver`). They were left out as drawn again, and a ring's
+    side or a hashed bond's lines were lost with nothing said;
+  - no filled area behind a structure, a coloured ground, which is read as
+    one wide line: another colour than what is drawn on it, three lines,
+    wedges or pieces and more lying wholly on it, and none that crosses
+    its edge (`withoutGrounds`);
   - no line more than six bonds long - a table's rule, a graph's axis, a
     frame round part of the figure - nor a short line or dash between two
     words of a line of text, a caption's "3aa, R = H, 73%": the line goes
@@ -2220,6 +2248,22 @@ it where it lies out of view.
     across it, the point a group is attached at: never a methyl, sure
     ("Its bond is drawn short, as one to a label is, but no label is read
     at its end.");
+  - a bond's open end drawn more than 2.2 of the figure's bonds away, with
+    no label read at it: a pointer, a rule or a bar that touches the
+    structure is read as a bond there ("Its bond is drawn far longer than
+    the figure's others, with no label at its end: it may be a line beside
+    the structure.");
+  - a bond drawn far thicker than the others (`tellThicker`): over 3.8
+    times the thinnest line it hangs together with, or, where all of those
+    are as thick, the thinnest of another part of two bonds or more; or as
+    thick as a bold bond is but of another colour than the thin ones,
+    where its end is bare or its whole part is drawn so; or as thick as a
+    bold bond and over 1.6 of the figure's bonds long. A bar over a bond, a
+    frame's side or a pointer is read as a bond there ("It is drawn far
+    thicker than the figure's other bonds: it may be a bar or a frame's
+    side beside the structure."). A bold bond is three times and a half as
+    wide as the others at the most, and a thin arrow or rule elsewhere in
+    the figure says nothing of a structure drawn in thicker lines;
   - a stereocentre whose configuration the figure does not show - no
     wedge narrow at it, no wavy bond at it, and a centre left open by
     the one answer every reader asks (docs/CIP.md, *Open places*:
@@ -2337,7 +2381,9 @@ being arrows.
   is a bond cut short at its label, by a line whose other end runs into a
   label too, stops short of a line passing in front, or meets two lines or
   more - a cage's bonds, at a sharp angle: a half head of one stroke ends
-  at no label, its arrow's tail in the open; nor is a letter drawn as its outline, round as a C or
+  at no label, its arrow's tail in the open; nor is a stroke where a wedge
+  begins too, a stereocentre's next bond, or one under a third as wide as
+  the arrow's line, a bond beside a bar; nor is a letter drawn as its outline, round as a C or
   an O is, by a bond's end (2026-11-20).
   An arrow drawn as one filled outline, its line and its head in one
   shape, is read by how wide it is along its length, measured from its

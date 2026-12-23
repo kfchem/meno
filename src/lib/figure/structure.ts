@@ -119,6 +119,14 @@ const calledAs = (el: string) => (el === "C" ? "a carbon" : (NAMES.get(el) ?? `"
 
 /** How short a bond's open end may be drawn, for the figure's bond, before it is taken to have been drawn to something not read. */
 const SHORT_END = 0.72;
+/** What is said of an open end drawn longer than `LONG_END`. */
+export const LONG_OPEN = "Its bond is drawn far longer than the figure's others, with no label at its end: it may be a line beside the structure.";
+/** The longest a bond's open end with no label is drawn, in the figure's bonds: a longer line may be a pointer, an axis or a bar that touches the structure. */
+const LONG_END = 2.2;
+/** What is said of a bond drawn as a bar or a frame's side is: bold and longer than `LONG_BOLD`, or thicker still (`ReadBond.bar`) with nothing at one end. */
+export const BOLD_BAR = "It is drawn far thicker than the figure's other bonds: it may be a bar or a frame's side beside the structure.";
+/** The longest a bold bond is drawn, in the figure's bonds: a Haworth ring's front edge. */
+const LONG_BOLD = 1.6;
 
 /** How what an atom says of a charge no atom carries begins: "A charge of 18− is more than sulfur carries." - one place for the words and for those that tell the sentence (`saysChargeTooMuch`). */
 const CHARGE_TOO_MUCH = "A charge of";
@@ -434,12 +442,21 @@ export function structureOf(given: FigureRead, reads: LabelReader, about?: { x: 
     }
   }
   // a bond's open end - an atom of one bond, with no label - drawn short, as a bond to a label is: a letter there not read (an
-  // I, set alone), or a wavy line across it, the point a group is attached at - never a methyl, sure
+  // I, set alone), or a wavy line across it, the point a group is attached at - never a methyl, sure; nor one drawn far longer than the others
   read.atoms.forEach((a, i) => {
     if (a.label || a.el || degree[i] !== 1) return;
     const b = read.bonds.find((x) => x.a === i || x.b === i)!;
     const other = read.atoms[b.a === i ? b.b : b.a];
-    if (read.bond && Math.hypot(a.x - other.x, a.y - other.y) < SHORT_END * read.bond) (atoms[i].unsure ??= []).push("Its bond is drawn short, as one to a label is, but no label is read at its end.");
+    const long = read.bond ? Math.hypot(a.x - other.x, a.y - other.y) / read.bond : 1;
+    if (long < SHORT_END) (atoms[i].unsure ??= []).push("Its bond is drawn short, as one to a label is, but no label is read at its end.");
+    if (long > LONG_END) (atoms[i].unsure ??= []).push(LONG_OPEN);
+  });
+  read.bonds.forEach((b, k) => {
+    const [p, q] = [read.atoms[b.a], read.atoms[b.b]];
+    if ([b.a, b.b].some((i) => atoms[i].unsure?.includes(LONG_OPEN))) return;
+    const bare = [b.a, b.b].some((i) => degree[i] === 1 && !read.atoms[i].label && !read.atoms[i].el);
+    const long = read.bond && Math.hypot(p.x - q.x, p.y - q.y) > LONG_BOLD * read.bond;
+    if (b.thicker === "far" || (b.thicker === "coloured" && bare) || (b.thicker && long)) (bonds[k].unsure ??= []).push(BOLD_BAR);
   });
   return { atoms, bonds };
 }

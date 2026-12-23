@@ -159,6 +159,9 @@ const middle = (xs: readonly number[]) => [...xs].sort((a, b) => a - b)[xs.lengt
 /** How many lines of the usual length, each meeting another at an angle, make a structure whose bonds say how long a bond is: a ring's worth, or a chain's. */
 const JOINED = 3;
 
+/** How many times as thick as a round's own lines another line is at most, to say how long the figure's bonds are. */
+const THICKER = 3;
+
 /**
  * The shapes with each circle drawn in pieces made one closed curve. `bondOf` says how long the figure's bonds are drawn, given shapes: asked of
  * those left when every such round is out, for a circle's many sides would be counted as bonds.
@@ -174,7 +177,10 @@ export function withRounds(shapes: Shapes, bondOf: (s: Shapes) => number): Shape
     const gone = new Set<object>(rounds.flatMap((r) => r.map((p) => p.of)));
     return { ...shapes, strokes: shapes.strokes.filter((s) => !gone.has(s)), curves: shapes.curves.filter((c) => !gone.has(c)) };
   };
-  const rest = without(found);
+  // (nor the lines far thicker than any such round's own: a frame's sides or a chart's bars beside a ring of atoms are no bonds)
+  const others = without(found);
+  const thick = THICKER * Math.max(...found.flat().map((p) => p.of.w));
+  const rest = { ...others, strokes: others.strokes.filter((s) => s.w <= thick) };
   const length = bondOf(rest);
   const usual = rest.strokes.filter((s) => Math.abs(dist(s.a, s.b) - length) < length / 4);
   const joined = usual.filter((s) => usual.some((t) => t !== s && [t.a, t.b].some((q) => Math.min(dist(q, s.a), dist(q, s.b)) < MEETS * length) && Math.abs(Math.sin(turned(way(s.a, s.b), way(t.a, t.b)))) > 0.3));

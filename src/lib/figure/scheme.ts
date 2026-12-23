@@ -485,13 +485,15 @@ export function arrowsOf(shapes: Shapes, letters: readonly FigureLetter[], bond:
       if (taken(l)) break;
       const u = unit(from, e);
       const free = headsNear(e, l.w, heads).filter((h) => !h.of.some((o) => used.has(o) || l.of.includes(o)));
-      // (a barb only by the end: headAt takes one with an end within its tolerance of it)
+      // (a barb only by the end: headAt takes one with an end within its tolerance of it - and no line far thinner than the arrow's, a bond beside a bar)
       const barbTol = Math.max(0.06 * bond, 2 * l.w) * (1 + 1e-9) + 1e-9;
-      const head = headAt(e, u, l.w, free, barbs.filter((b) => !used.has(b) && !l.of.includes(b) && Math.min(dist(b.a, e), dist(b.b, e)) <= barbTol), bond);
+      const head = headAt(e, u, l.w, free, barbs.filter((b) => !used.has(b) && !l.of.includes(b) && 3 * b.w >= l.w && Math.min(dist(b.a, e), dist(b.b, e)) <= barbTol), bond);
       if (!head || sharedOpenHead(l, e, u, head)) continue;
       // (nothing but its head where its line ends there - another line ending by it there too: an atom, its bonds a structure's)
       const own = (m: Line) => head.of.some((o) => m.of.includes(o)) || (!!head.outline && onOutline(m.a, head.outline) && onOutline(m.b, head.outline));
       if (linesNear(e).some((m) => m !== l && !taken(m) && (dist(m.a, e) < near || dist(m.b, e) < near) && !own(m))) continue;
+      // (nor a single barb where a wedge begins too: a stereocentre, the barb its next bond)
+      if (head.barb && shapes.wedges.some((w) => dist(w.tip, e) < near)) continue;
       // (back along it: through a corner where one line, and only one, goes on from its end)
       const chain: Line[] = [l];
       const path: Point[] = [e, from];

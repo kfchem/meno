@@ -52,6 +52,8 @@ export type ReadBond = {
   /** In a ring drawn with a circle in it: its order is the ring's to work out. */
   aromatic?: true;
   bold?: boolean;
+  /** How it is drawn beside the thinnest lines it hangs together with: as a bold bond is, so and in a colour none of those has, or far thicker, as a bar or a frame's side (`BAR_TIMES`). */
+  thicker?: "bold" | "coloured" | "far";
   unsure?: string[];
   /** A bond one of a repeat unit's brackets crosses, by the number of its pair of brackets (`ReadAtom.repeat`). */
   repeat?: { group: number };
@@ -94,7 +96,7 @@ export function bondLength(lengths: readonly number[], least = 0): number {
 }
 
 /** A bond as drawn, before its ends are atoms: its ends, what kind it is, and how sure. */
-type Drawn = { a: Point; b: Point; order: 1 | 2 | 3; stereo?: "up" | "down" | "wavy"; either?: true; bold?: boolean; unsure?: string[] };
+type Drawn = { a: Point; b: Point; order: 1 | 2 | 3; stereo?: "up" | "down" | "wavy"; either?: true; bold?: boolean; line?: Stroke; unsure?: string[] };
 
 /**
  * Hashes: three or more short strokes side by side, each across the line
@@ -106,6 +108,9 @@ type Drawn = { a: Point; b: Point; order: 1 | 2 | 3; stereo?: "up" | "down" | "w
 // shape hardly longer than wide; a line stroked has its path's way, however short, unless it is
 // next to nothing long - a dot drawn as a line's round ends)
 const dotOf = (s: Stroke, filled: ReadonlySet<Stroke>) => len(s) < (filled.has(s) ? 1.3 : 0.5) * s.w;
+
+/** How many times as thick as most of a hash's lines one is, at the least, to be no line of it. */
+const FAR_THICKER = 3;
 
 /** Two short strokes side by side as a hash's are: one way (or one a dot), near, the step from one to the next across them. */
 function sideBySide(s: Stroke, t: Stroke, bond: number, filled: ReadonlySet<Stroke>): boolean {
@@ -133,6 +138,7 @@ function hashesOf(short: Stroke[], bond: number, filled: ReadonlySet<Stroke>): {
   // (each in turn - those a group let go again at the end, to group anew)
   const queue = [...short];
   const letGo = new Set<Stroke>();
+  const heavy = new Set<Stroke>();
   for (let q = 0; q < queue.length; q++) {
     const s = queue[q];
     if (!left.has(s)) continue;
@@ -145,6 +151,16 @@ function hashesOf(short: Stroke[], bond: number, filled: ReadonlySet<Stroke>): {
           left.delete(t);
         }
       }
+    }
+    // (a hash's lines are of one thickness: one far thicker than most of them - of a curve of short lines laid by it - is another's,
+    // let go, to be grouped anew once)
+    const widths = group.filter((g) => !dot_(g) && g.w > 1e-3 * bond).map((g) => g.w).sort((x, y) => x - y);
+    const usual = widths[Math.floor((widths.length - 1) / 2)] ?? 0;
+    for (const g of group.filter((g) => widths.length >= 3 && g.w > FAR_THICKER * usual)) {
+      group.splice(group.indexOf(g), 1);
+      left.add(g);
+      if (!heavy.has(g)) queue.push(g);
+      heavy.add(g);
     }
     // (its lines all one way, as thick as the rest: lines another way, reached through a dot - two hashes meeting at
     // an atom, joined by its joints' dots - are another's, let go)
@@ -218,7 +234,7 @@ function hashesOf(short: Stroke[], bond: number, filled: ReadonlySet<Stroke>): {
     if (l0 > l1 * 1.25) [a, b] = [b, a];
     const either = l1 <= l0 * 1.25 && l0 <= l1 * 1.25;
     for (const o of order) used.add(o.g);
-    hashes.push({ a, b, order: 1, stereo: "down", ...(either ? { either: true } : {}) });
+    hashes.push({ a, b, order: 1, stereo: "down", ...(either ? { either: true } : {}), line: r0.g });
     groups.push(order.map((o) => o.g));
   }
   return { hashes, used, groups };
@@ -510,7 +526,7 @@ function multiples(lines: Stroke[], bond: number, bold: (s: Stroke) => boolean =
       const p1 = { x: s0.a.x + u.x * hi, y: s0.a.y + u.y * hi };
       ends = [f(p0), f(p1)];
     }
-    bonds.push({ a: ends[0], b: ends[1], order: group.length as 2 | 3, ...(group.some(bold) ? { bold: true } : {}) });
+    bonds.push({ a: ends[0], b: ends[1], order: group.length as 2 | 3, ...(group.some(bold) ? { bold: true } : {}), line: group.reduce((p, q) => (q.w > p.w ? q : p)) });
   }
   return { bonds, used };
 }
@@ -548,6 +564,41 @@ const THIN_MARK = 0.16;
 
 /** How many times the thin lines' width a line is, at the least, to be bold: a perspective drawing's near edge is a little over twice it. */
 const BOLD_TIMES = 1.8;
+/** How many times the thin lines' width a line is, at the least, to be thicker than a bold bond is drawn: that is three times and a half at the most. */
+const BAR_TIMES = 3.8;
+
+/**
+ * Says of each bond drawn thicker than others how much (`ReadBond.thicker`), for it may be a bar beside the structure: by the thinnest line it hangs
+ * together with - a chart's bars may be more than the bonds - or, where all of those are as thick, by the thinnest of another part of two bonds or
+ * more. (A rule or an arrow's thin line elsewhere on the page tells nothing of a structure drawn in thicker lines.) `lines`: what each was
+ * drawn with; `all`: every line read as a bond's, where no other part has a thinner one.
+ */
+function tellThicker(atoms: number, bonds: readonly ReadBond[], lines: ReadonlyMap<ReadBond, Stroke>, all: readonly Stroke[], bond: number): void {
+  const root = Array.from({ length: atoms }, (_, i) => i);
+  const top = (i: number): number => (root[i] === i ? i : (root[i] = top(root[i])));
+  for (const b of bonds) root[top(b.a)] = top(b.b);
+  const parts = new Map<number, ReadBond[]>();
+  for (const b of bonds) parts.set(top(b.a), [...(parts.get(top(b.a)) ?? []), b]);
+  const drawn = (of: readonly ReadBond[]) => of.flatMap((b) => lines.get(b) ?? []);
+  const least = (of: readonly Stroke[]) => of.reduce((m, s) => Math.min(m, s.w), Infinity);
+  const others = [...parts.values()].flatMap((of) => (of.length > 1 ? drawn(of) : []));
+  const elsewhere = others.some((s) => s.w > BOLD_TIMES * least(others)) ? others : all;
+  for (const of of parts.values()) {
+    const own = drawn(of);
+    const alone = !own.some((s) => s.w > BOLD_TIMES * least(own));
+    const by = alone ? elsewhere : own;
+    const thinnest = least(by);
+    const inks = new Set(by.filter((s) => s.w <= BOLD_TIMES * thinnest).map((s) => s.ink));
+    for (const b of of) {
+      const s = lines.get(b);
+      // (a hashed bond's lines are as thick as they are: they tell how thick a line is here, and it is no bar)
+      if (!s || b.stereo === "down" || s.w <= BOLD_TIMES * thinnest) continue;
+      const coloured = !inks.has(s.ink);
+      if (s.w > BAR_TIMES * thinnest || (coloured && alone)) b.thicker = "far";
+      else if (s.w > 0.12 * bond) b.thicker = coloured ? "coloured" : "bold";
+    }
+  }
+}
 
 const SYMBOLS = new Set(ELEMENTS.map((e) => e.symbol));
 /** Whether a label is an element's symbol alone, with its H and charge (N, OH, Cl-): no group's name (Me is one). */
@@ -897,8 +948,38 @@ const CUT_WITHIN = 0.5;
 /** A bond is drawn from corner to corner at most this many times as long as one cut back at its labels. */
 const CUT_MOST = 2.2;
 
-/** How long the filled piece at a joint of lines is at most, in the lines' widths (`figureBond`). */
-const JOINT_PIECE = 1.3;
+/** How long the filled piece that rounds off a joint is at most, in the widths of the lines it joins, however narrow their corner. */
+const JOINT_PIECE = 2;
+/** ... and in its own width, being about as wide as the lines - unless it is but a sliver, shorter than `SLIVER` of them, as at a corner nearly straight. */
+const PIECE_SHAPE = 2;
+const SLIVER = 0.6;
+/** At how many joints of a drawing such pieces lie at the least: at one alone they are no majority among its bonds, and may be wedges at a frame's corner. */
+const JOINTS_WITH_PIECES = 2;
+/** ... and at how many a drawing's pieces are its joints' though they are slimmer than that: so many wedges with a bent line at each are not drawn. */
+const JOINTS_WITH_SLIM = 5;
+
+/**
+ * The filled pieces that round off a figure's joints, which are no wedges: a ring drawn alone has more of them than bonds. Each lies where two lines
+ * end and is short beside their width and its own, and a drawing has them at joint after joint. A wedge with a thick line's end beside it - a bar, a
+ * band, a frame's corner, a bent bar - is a wedge.
+ */
+function jointPieces(shapes: Shapes): Set<Wedge> {
+  const found = shapes.wedges.flatMap((wedge) => {
+    const long = dist(wedge.tip, wedge.base);
+    const ends = shapes.strokes.flatMap((line) => {
+      const p = [line.a, line.b].find((q) => Math.min(dist(q, wedge.tip), dist(q, wedge.base)) <= line.w);
+      return p && long <= JOINT_PIECE * line.w ? [{ wedge, p, width: line.w, slim: long > PIECE_SHAPE * wedge.w && long > SLIVER * line.w }] : [];
+    });
+    return ends.length > 1 ? [ends[0]] : [];
+  });
+  const joints = (pieces: typeof found) => {
+    const apart: typeof found = [];
+    for (const f of pieces) if (!apart.some((j) => dist(j.p, f.p) <= f.width)) apart.push(f);
+    return apart.length;
+  };
+  const own = joints(found) >= JOINTS_WITH_SLIM ? found : found.filter((f) => !f.slim);
+  return new Set(joints(own) < JOINTS_WITH_PIECES ? [] : own.map((f) => f.wedge));
+}
 
 /**
  * How long a figure's bonds are drawn, from the shapes its paths make and
@@ -931,10 +1012,8 @@ export function figureBond(shapes: Shapes, letters: readonly FigureLetter[]): nu
   // (lines meeting, every one of them square - a frame, a graph's axes - and no wedge: no structure is drawn, no bond; a cyclobutane
   // drawn alone, a square, is so too)
   if (joined.length && !angled.length && !shapes.wedges.length) return 0;
-  // (a joint's filled piece, at a line's end and hardly longer than the line is wide, is no wedge and no bond's length: a ring drawn alone has
-  // more of them than bonds)
-  const piece = (w: Wedge) => shapes.strokes.some((s) => dist(w.tip, w.base) <= JOINT_PIECE * s.w && [s.a, s.b].some((e) => Math.min(dist(e, w.tip), dist(e, w.base)) <= s.w));
-  const lengths = [...(joined.length ? joined : shapes.strokes).map(len), ...shapes.wedges.filter((w) => !piece(w)).map((w) => dist(w.tip, w.base))].filter((l) => l <= most);
+  const pieces = jointPieces(shapes);
+  const lengths = [...(joined.length ? joined : shapes.strokes).map(len), ...shapes.wedges.filter((w) => !pieces.has(w)).map((w) => dist(w.tip, w.base))].filter((l) => l <= most);
   let found = bondLength(lengths, least);
   // (where every line of the length found meets the others only square - a frame's sides, round a graph or a part of the figure - it is
   // none: the length of the rest)
@@ -946,7 +1025,8 @@ export function figureBond(shapes: Shapes, letters: readonly FigureLetter[]): nu
   const ofFound = joined.filter((s) => Math.abs(len(s) - found) <= found / 8);
   if (found && ofFound.length && ofFound.every(squareOnly)) found = bondLength(lengths.filter((l) => Math.abs(l - found) > found / 8), least);
   // (most of the lines of the length found cut back at a label - a peptide's, a polyol's - are drawn shorter than their bonds: the bonds are as
-  // long as those drawn from corner to corner, two of them or more, no more than a label at both ends would cut away)
+  // long as those drawn from corner to corner, two of them or more, no more than a label at both ends would cut away. Drawn as those are, that is:
+  // a bar of a chart or a frame's side, thicker or of another colour, is none)
   const written = letters.filter((l) => /[A-Za-z]/.test(l.c));
   const cutAt = (p: Point, own: object) => written.some((l) => fromBox(p, l.box) < CUT_WITHIN * l.size) && !tips.some((q) => q.of !== own && dist(p, q.p) < 0.12 * found);
   const cuts = new Map<Stroke, boolean>();
@@ -956,7 +1036,8 @@ export function figureBond(shapes: Shapes, letters: readonly FigureLetter[]): nu
     return had;
   };
   if (found && ofFound.filter(cut).length * 2 > ofFound.length) {
-    const corners = [...joined.filter((s) => !cut(s)).map(len), ...shapes.wedges.filter((w) => !cutAt(w.tip, w) && !cutAt(w.base, w)).map((w) => dist(w.tip, w.base))];
+    const alike = (s: Stroke) => ofFound.some((t) => s.w <= 1.5 * t.w && s.ink === t.ink);
+    const corners = [...joined.filter((s) => !cut(s) && alike(s)).map(len), ...shapes.wedges.filter((w) => !cutAt(w.tip, w) && !cutAt(w.base, w)).map((w) => dist(w.tip, w.base))];
     const whole = bondLength(corners.filter((l) => l > found && l <= Math.min(most, CUT_MOST * found)));
     if (corners.filter((l) => Math.abs(l - whole) <= whole / 8).length >= 2) found = Math.max(found, whole);
   }
@@ -1716,7 +1797,7 @@ function readOnce(given: FigureDrawn, reads: (label: string) => boolean, known: 
   const bold = (s: Stroke) => s.w > BOLD_TIMES * thin && s.w > 0.12 * bond;
   const { bonds: multi, used: inMulti } = multiples(whole, bond, bold);
   const drawnBonds: Drawn[] = [
-    ...whole.filter((s) => !inMulti.has(s)).map((s): Drawn => ({ a: s.a, b: s.b, order: 1, ...(bold(s) ? { bold: true } : {}) })),
+    ...whole.filter((s) => !inMulti.has(s)).map((s): Drawn => ({ a: s.a, b: s.b, order: 1, ...(bold(s) ? { bold: true } : {}), line: s })),
     ...multi,
     ...hashes,
     // (a short wedge too, where it points into a label - a stereocentre's H set close, the wedge cut back at it)
@@ -1968,6 +2049,7 @@ function readOnce(given: FigureDrawn, reads: (label: string) => boolean, known: 
 
   // bonds between the atoms their ends are
   const bonds: ReadBond[] = [];
+  const drawnWith = new Map<ReadBond, Stroke>();
   drawnBonds.forEach((d, i) => {
     const a = atomOfEnd.get(ends[2 * i])!;
     const b = atomOfEnd.get(ends[2 * i + 1])!;
@@ -1978,7 +2060,9 @@ function readOnce(given: FigureDrawn, reads: (label: string) => boolean, known: 
       return;
     }
     bonds.push({ a, b, order: d.order, ...(d.stereo ? { stereo: d.stereo } : {}), ...(d.either ? { either: true } : {}), ...(d.bold ? { bold: true } : {}), ...(d.unsure ? { unsure: [...d.unsure] } : {}) });
+    if (d.line) drawnWith.set(bonds[bonds.length - 1], d.line);
   });
+  tellThicker(atoms.length, bonds, drawnWith, whole, bond);
 
   // a ring's circle: its bonds aromatic
   const bands = bandsOf(shapes.blobs.filter((b) => !inLetters.has(b)));

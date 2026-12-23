@@ -174,8 +174,14 @@ export function chargeMarks(shapes: Shapes, bond: number): ChargeMark[] {
     if (ring) rings.push({ ...ring, of: [c] });
   }
   for (const { at, r, of } of rings) {
-    // its sign: one stroke across its middle, and another square to it for a "+" (however the page is turned)
-    const inside = shapes.strokes.filter((s) => !s.outline && !taken.has(s) && dist(s.a, at) < 0.95 * r && dist(s.b, at) < 0.95 * r && dist(s.a, s.b) > 0.5 * r);
+    // its sign: one stroke across its middle, and another square to it for a "+" (however the page is turned). A line a bond goes on from is
+    // a bond itself, with a circle drawn round it
+    const goesOn = (s: Stroke) =>
+      [s.a, s.b].some((e) => {
+        const by = (p: Point, q: Point) => (dist(p, e) < 0.1 * r && dist(q, at) > r) || (dist(q, e) < 0.1 * r && dist(p, at) > r);
+        return shapes.strokes.some((t) => t !== s && by(t.a, t.b)) || shapes.wedges.some((w) => by(w.tip, w.base));
+      });
+    const inside = shapes.strokes.filter((s) => !s.outline && !taken.has(s) && dist(s.a, at) < 0.95 * r && dist(s.b, at) < 0.95 * r && dist(s.a, s.b) > 0.5 * r && !goesOn(s));
     if (inside.length < 1 || inside.length > 2 || inside.some((s) => dist(mid(s.a, s.b), at) > 0.3 * r)) continue;
     if (inside.length === 2) {
       const [s, t] = inside;
