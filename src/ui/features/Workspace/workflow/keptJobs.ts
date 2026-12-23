@@ -35,7 +35,7 @@ export type JobsKept = {
   staged: string | null;
   /** Those files, to be sent once the save is to be written (`sendPieces`) - never before the size warning is answered: each by its SHA-256 and name, read only as it is sent. */
   pending: Piece[];
-  /** The jobs whose folder is here but did not give every file: one the file last kept thrown away there, or one there not to be read. No such folder is taken away for this save (`clearableJobs`). */
+  /** The jobs whose folder is here but did not give every file last kept of them: one thrown away there, or one there not to be read. No such folder is taken away for this save (`clearableJobs`). */
   short: Set<string>;
   /** How many job files this save could have from nowhere - not in the file, or anywhere Meno looked, and held of nothing by the page: each recorded as not had, and said (`jobFilesNotHadSaid`). */
   notHad: number;
@@ -358,7 +358,7 @@ export async function jobsToKeep(
       // (what its folder has not, or could not give now, as the file last kept it - never taken for left out on purpose)
       const given = new Set(here?.files.map((f) => f.name));
       const kept = (was?.files ?? []).filter((f) => !given.has(f.name));
-      if (here && (kept.length || here.unread.length)) out.short.add(job);
+      if (here && kept.length) out.short.add(job);
       for (const f of kept) {
         if (!raw && f.role === "raw") {
           left.push({ name: f.name, size: f.size, why: "raw" });

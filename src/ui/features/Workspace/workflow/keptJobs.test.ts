@@ -138,6 +138,17 @@ describe("what a save keeps of the steps' jobs", () => {
       }
     });
 
+    it("takes one its folder has no more from another job's folder that gives the same, looked for nowhere else, and kept once", async () => {
+      const asked = inTheFile();
+      const k = await jobsToKeep([opened(), step(2, [J2])], async (j) => here(j === J1 ? without("work/job.out") : folder("b")), () => null, asked.where);
+      expect(asked.names).toEqual([]);
+      expect(names(k)).toEqual(every);
+      expect(k.appended.filter((a) => a.sha256 === output.sha256)).toEqual([{ sha256: output.sha256, job: J2, name: "work/job.out" }]);
+      expect(k.listed.filter((f) => f.sha256 === output.sha256)).toHaveLength(1);
+      expect(k.notHad).toBe(0);
+      expect(clearableJobs(k)).toEqual([J2]);
+    });
+
     it("takes a file changed in the folder since, and one new in it, from the folder", async () => {
       const changed = folder("a").map((f) => (f.name === "work/job.out" ? { ...f, sha256: sha("9"), size: 7 } : f));
       const asked = inTheFile();
