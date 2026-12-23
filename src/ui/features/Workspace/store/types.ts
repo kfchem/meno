@@ -2705,6 +2705,13 @@ export type EditorState = {
    */
   savedPath: string | null;
   /**
+   * What the last save of this session kept of each of the steps' jobs, by
+   * job id: what the next save keeps again, where a job's folder does not
+   * give it (workflow/keptJobs `jobsToKeep`). None until it has been saved:
+   * what a file opened keeps, its steps say themselves (`StepRan`'s `kept`).
+   */
+  jobsSaved: ReadonlyMap<string, KeptJob>;
+  /**
    * What the workspace's file held, as it was opened, that could not be
    * read and was left out (utils/readNotes) - said on every save, for none
    * of it is in the file saved - and whether the file it was opened from
@@ -2724,9 +2731,10 @@ export type EditorState = {
   /**
    * The document has just been written to `path`: it is saved there - as
    * it was when its writing began (`written`, from `writing`), where it may
-   * have changed since.
+   * have changed since - with what that file keeps of its steps' jobs
+   * (`jobsSaved`); none where it was opened from it.
    */
-  markSavedAs: (path: string, written?: WorkspaceDocument) => void;
+  markSavedAs: (path: string, written?: WorkspaceDocument, jobsSaved?: ReadonlyMap<string, KeptJob>) => void;
   /** The document as it is: what is about to be written, for `markSavedAs` once it is. */
   writing: () => WorkspaceDocument;
   /**

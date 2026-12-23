@@ -50,6 +50,8 @@ const io = vi.hoisted(() => ({
   packFails: false,
   /** Whether the next write finds a piece set down for it gone. */
   loseStaged: false,
+  /** The jobs' folders on this computer, by job id: each file's bytes by its name, and whether another program holds it so that it cannot be read. None, but where a test makes one. */
+  folders: new Map<string, Map<string, { data: Uint8Array; held?: boolean }>>(),
 }));
 vi.mock("@tauri-apps/plugin-dialog", () => ({ save: async () => io.picked }));
 vi.mock("@tauri-apps/plugin-fs", () => ({
@@ -68,8 +70,16 @@ vi.mock("../../../lib/jobs", async (real) => ({
     const f = io.disk.get(p);
     return f ? { size: f.bytes.length, mtime: f.mtime } : null;
   },
-  // (no job's folder on this computer: the workspace's file was made on another)
-  jobKept: async () => null,
+  // (as src-tauri keptjobs.rs `kept_files` lists a job's folder; no such folder where the workspace's file was made on another computer)
+  jobKept: async (job: string) => {
+    const { sha256Hex: hash } = await import("../../../lib/binary/sha256");
+    const all = [...(io.folders.get(job) ?? [])];
+    if (!io.folders.has(job)) return null;
+    return {
+      files: all.filter(([, f]) => !f.held).map(([name, f]) => ({ name, size: f.data.length, sha256: hash(f.data), deflated: f.data.length, role: "read" })),
+      unread: all.filter(([, f]) => f.held).map(([name, f]) => ({ name, size: f.data.length, role: "read" })),
+    };
+  },
   // (as src-tauri keptjobs.rs `found_where` looks: the files named, the target as it is now, a copy kept beside them)
   jobFilesWhere: async (target: string, asked: { sha256: string; size: number; from: string[] }[], whole: boolean) => {
     io.asks.push(whole);
@@ -135,7 +145,12 @@ vi.mock("../../../lib/io/writeDocument", () => {
         entries[`files/${a.sha256}`] = [io.known.get(a.sha256)!, { level: 6 }];
         continue;
       }
-      if (!a.from) throw new Error(`no folder of ${a.job} here`);
+      if (!a.from) {
+        const f = io.folders.get(a.job)?.get(a.name);
+        if (!f || f.held || sha256Hex(f.data) !== a.sha256) throw new Error(`${a.name} could not be kept: not in the folder of ${a.job}`);
+        entries[`files/${a.sha256}`] = [f.data, { level: 6 }];
+        continue;
+      }
       const from = io.disk.get(a.from);
       if (!from) throw new Error(`${a.from} is not there`);
       const data = unzipSync(from.bytes, { filter: (f) => f.name === `files/${a.sha256}` })[`files/${a.sha256}`];
@@ -192,6 +207,7 @@ afterEach(async () => {
   io.asks.length = 0;
   io.packFails = false;
   io.loseStaged = false;
+  io.folders.clear();
 });
 
 async function tabOf(doc: ReturnType<typeof createWorkspaceDocument>): Promise<() => FileActions> {
@@ -520,5 +536,93 @@ describe("a workspace saved again and again in one session", () => {
     await act(async () => void (await files().save()));
     expect(files().error).toBe("Saved, but 1 file of a step's job is not in the file: it could not be read.");
     expect(verifies(SAVED)).toBe(true);
+  });
+
+  describe("a job run here, saved, and its folder changed before the next save", () => {
+    const JOB = "0b6f5c1e-0000-4000-8000-0000000002a1";
+    const OUT = "work/job.out";
+    /** A step whose job ran here: its folder holds its output and its log. Saved once - and, `opened`, opened again from that file, as another day. */
+    async function savedOnce(opened: boolean) {
+      const data = madeUpOutput(++made * 1000, 4096);
+      const folder = new Map<string, { data: Uint8Array; held?: boolean }>([[OUT, { data }], ["log.txt", { data: new TextEncoder().encode(`made up ${made}`) }]]);
+      io.folders.set(JOB, folder);
+      const step: WorkflowStep = { id: 1, kind: "optimise", x: 0, y: 0, ran: { at: 1, ok: true, said: "done", input: "in", jobs: [JOB] } };
+      const open = async (steps: WorkflowStep[]) => {
+        const doc = createWorkspaceDocument();
+        const store = storeOf(doc);
+        doc.edit("opened", (d) => ({ ...d, steps }));
+        store.getState().markSavedAs(SAVED, store.getState().writing());
+        return { store, files: await tabOf(doc) };
+      };
+      let at = await open([step]);
+      let atoms = 0;
+      const save = async () => {
+        at.store.getState().addAtom(1.5 * atoms++, 0, "C");
+        await act(async () => void (await at.files().save()));
+        return at.files().error;
+      };
+      expect(await save()).toBeNull();
+      if (opened) {
+        const file = readMenoFile(io.disk.get(SAVED)!.bytes);
+        holdJobFilesOf(file, { path: SAVED, size: io.disk.get(SAVED)!.bytes.length, mtime: io.disk.get(SAVED)!.mtime });
+        at = await open((JSON.parse(file.workspace) as { steps: WorkflowStep[] }).steps);
+      }
+      /** The job's output as the file saved holds it now, and what its record leaves out. */
+      const inFile = () => {
+        const file = readMenoFile(io.disk.get(SAVED)!.bytes);
+        const kept = (JSON.parse(file.workspace) as { steps: WorkflowStep[] }).steps[0].ran!.kept!.find((k) => k.job === JOB)!;
+        const out = kept.files.find((f) => f.name === OUT);
+        return { out: out ? file.data(out.sha256) : undefined, left: kept.left, log: kept.files.some((f) => f.name === "log.txt") };
+      };
+      return { folder, data, save, inFile };
+    }
+
+    for (const opened of [false, true])
+      describe(opened ? "opened again from its file" : "in the session it ran in", () => {
+        it("keeps its output, save after save, thrown away in the folder - and with the whole folder thrown away - and says nothing amiss", async () => {
+          const { folder, data, save, inFile } = await savedOnce(opened);
+          folder.delete(OUT);
+          for (let k = 0; k < 2; k++) {
+            expect(await save()).toBeNull();
+            expect(inFile()).toEqual({ out: data, left: undefined, log: true });
+          }
+          io.folders.delete(JOB);
+          for (let k = 0; k < 2; k++) {
+            expect(await save()).toBeNull();
+            expect(inFile()).toEqual({ out: data, left: undefined, log: true });
+          }
+        });
+
+        it("keeps its output while another program holds it, and takes what the folder has of it once it is let go", async () => {
+          const { folder, data, save, inFile } = await savedOnce(opened);
+          const newer = madeUpOutput(++made * 1000, 5000);
+          folder.set(OUT, { data: newer, held: true });
+          expect(await save()).toBeNull();
+          expect(inFile()).toEqual({ out: data, left: undefined, log: true });
+          folder.set(OUT, { data: newer });
+          expect(await save()).toBeNull();
+          expect(inFile().out).toEqual(newer);
+        });
+      });
+
+    it("says one it can have from nowhere", async () => {
+      const { folder, save, inFile } = await savedOnce(false);
+      folder.delete(OUT);
+      // (the file saved to written over from outside, by one that holds none of it: its last copy gone too)
+      io.disk.set(SAVED, { bytes: menoFileBytes("{}", []), mtime: ++io.clock });
+      expect(await save()).toBe("Saved, but 1 file of a step's job is not in the file: it could not be read.");
+      expect(inFile()).toEqual({ out: undefined, left: [{ name: OUT, size: 4096, why: "not had" }], log: true });
+    });
+
+    it("says one held by another program that no file has yet, and keeps it with the next save it can be read for", async () => {
+      const { folder, save, inFile } = await savedOnce(false);
+      const late = madeUpOutput(++made * 1000, 300);
+      folder.set("work/late.out", { data: late, held: true });
+      expect(await save()).toBe("Saved, but 1 file of a step's job is not in the file: it could not be read.");
+      expect(inFile().left).toEqual([{ name: "work/late.out", size: 300, why: "not had" }]);
+      folder.set("work/late.out", { data: late });
+      expect(await save()).toBeNull();
+      expect(inFile().left).toBeUndefined();
+    });
   });
 });

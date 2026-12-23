@@ -1951,36 +1951,76 @@ pub fn work_files(dir: &Path) -> Vec<String> {
     files_within(&dir.join(WORK), WORK_DEEPEST, WORK_MOST)
 }
 
+/// As `work_files`, and what of the work folder was not looked through, by its path inside it: a folder that could not
+/// be read, or is too deep; and the work folder itself (an empty path), where it holds more than is looked at.
+pub fn work_files_told(dir: &Path) -> (Vec<String>, Vec<String>) {
+    files_told(&dir.join(WORK), WORK_DEEPEST, WORK_MOST)
+}
+
+/// The files in `base`, by their paths inside it, as `files_told` gives them.
+fn files_within(base: &Path, deepest: usize, most: usize) -> Vec<String> {
+    files_told(base, deepest, most).0
+}
+
 /// The files in `base`, by their paths inside it: no link followed, nor
 /// listed - a link to a folder above it would never end - at most `deepest`
 /// folders down, and no more than `most` files and folders looked at - a
-/// program making folders by the thousand is not walked for good.
-fn files_within(base: &Path, deepest: usize, most: usize) -> Vec<String> {
-    fn walk(base: &Path, at: &Path, left: usize, most: usize, seen: &mut usize, out: &mut Vec<String>) {
-        let Ok(entries) = fs::read_dir(at) else { return };
-        for e in entries.flatten() {
-            if *seen >= most {
-                return;
-            }
-            *seen += 1;
-            // (what it is itself, as `symlink_metadata` says: a link is neither)
-            let Ok(kind) = e.file_type() else { continue };
-            let p = e.path();
-            if kind.is_dir() {
-                if left > 0 {
-                    walk(base, &p, left - 1, most, seen, out);
+/// program making folders by the thousand is not walked for good. And what
+/// was not looked through (`work_files_told`).
+fn files_told(base: &Path, deepest: usize, most: usize) -> (Vec<String>, Vec<String>) {
+    struct Walk<'a> {
+        base: &'a Path,
+        most: usize,
+        seen: usize,
+        files: Vec<String>,
+        unseen: Vec<String>,
+    }
+    impl Walk<'_> {
+        fn inside(&self, p: &Path) -> Option<String> {
+            p.strip_prefix(self.base).ok().map(|rel| rel.to_string_lossy().replace('\\', "/"))
+        }
+        fn walk(&mut self, at: &Path, left: usize) {
+            let entries = match fs::read_dir(at) {
+                Ok(entries) => entries,
+                // (gone, or never there: nothing in it)
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => return,
+                Err(_) => return self.unseen.extend(self.inside(at)),
+            };
+            for e in entries {
+                // (what comes after it not to be had either)
+                let Ok(e) = e else { return self.unseen.extend(self.inside(at)) };
+                if self.seen >= self.most {
+                    return self.unseen.push(String::new());
                 }
-            } else if kind.is_file() {
-                if let Ok(rel) = p.strip_prefix(base) {
-                    out.push(rel.to_string_lossy().replace('\\', "/"));
+                self.seen += 1;
+                let p = e.path();
+                // (what it is itself, as `symlink_metadata` says: a link is neither)
+                let kind = match e.file_type() {
+                    Ok(kind) => kind,
+                    Err(e) if e.kind() == std::io::ErrorKind::NotFound => continue,
+                    Err(_) => {
+                        self.unseen.extend(self.inside(&p));
+                        continue;
+                    }
+                };
+                if kind.is_dir() {
+                    if left > 0 {
+                        self.walk(&p, left - 1);
+                    } else {
+                        self.unseen.extend(self.inside(&p));
+                    }
+                } else if kind.is_file() {
+                    self.files.extend(self.inside(&p));
                 }
             }
         }
     }
-    let mut out = Vec::new();
-    walk(base, base, deepest, most, &mut 0, &mut out);
-    out.sort();
-    out
+    let mut w = Walk { base, most, seen: 0, files: Vec::new(), unseen: Vec::new() };
+    w.walk(base, deepest);
+    w.files.sort();
+    w.unseen.sort();
+    w.unseen.dedup();
+    (w.files, w.unseen)
 }
 
 /// A job's runner started apart from Meno - a process group of its own,
@@ -4135,6 +4175,13 @@ mod tests {
         assert_eq!(files_within(&base, 1, WORK_MOST), ["a/f1", "f0"]);
         assert_eq!(files_within(&base, 0, WORK_MOST), ["f0"]);
         assert!(files_within(&base, WORK_DEEPEST, 2).len() <= 1);
+        // (and what was not looked through told: a folder too deep by its path, one with more than is looked at as itself)
+        assert!(files_told(&base, WORK_DEEPEST, WORK_MOST).1.is_empty());
+        assert_eq!(files_told(&base, 1, WORK_MOST).1, ["a/b"]);
+        assert_eq!(files_told(&base, 0, WORK_MOST).1, ["a"]);
+        assert_eq!(files_told(&base, WORK_DEEPEST, 7).1, [""; 0]);
+        assert_eq!(files_told(&base, WORK_DEEPEST, 6).1, [""]);
+        assert!(files_told(&base.join("none"), WORK_DEEPEST, WORK_MOST).1.is_empty());
         let _ = fs::remove_dir_all(base);
         // (folders counted too: fifty folders of a file each, ten looked at - five folders and their files, in whatever order they come)
         let many = temp();
@@ -5073,7 +5120,7 @@ mod tests {
         assert_eq!(run_job(&dir), 0);
         assert!(fs::read_to_string(dir.join(LOG)).unwrap().contains("needed program ran"));
         // (the link is never a file the job kept: not listed, so neither kept as a raw output nor saved in a workspace)
-        let kept = crate::keptjobs::kept_files(&dir);
+        let kept = crate::keptjobs::kept_files(&dir).files;
         assert!(kept.iter().any(|f| f.name == "work/input.txt"));
         assert!(kept.iter().all(|f| !f.name.contains("tool")), "{:?}", kept.iter().map(|f| &f.name).collect::<Vec<_>>());
         let _ = fs::remove_dir_all(&root);
@@ -5363,7 +5410,7 @@ mod tests {
         };
         let (_, dir) = make_handed_job(&root, &spec, &[JobFile { name: "input.txt".into(), text: "input".into() }], &[], &handed).unwrap();
         assert_eq!(fs::read_to_string(dir.join(WORK).join("presets/looks/gold.py")).unwrap(), "# gold.py\n");
-        let kept: Vec<String> = crate::keptjobs::kept_files(&dir).into_iter().map(|f| f.name).collect();
+        let kept: Vec<String> = crate::keptjobs::kept_files(&dir).files.into_iter().map(|f| f.name).collect();
         assert_eq!(kept, ["work/input.txt"]);
         // (one that cannot be copied - gone since - leaves no folder)
         let away = temp();

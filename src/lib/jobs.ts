@@ -109,8 +109,12 @@ export const jobFolder = (id: string) => runnerOf(id).folder(id);
 export type KeptRole = "input" | "read" | "log" | "raw";
 /** A job's file a workspace may keep: its name in the job's folder (`work/...`, `log.txt`, `after.txt`), size, SHA-256, about how much it comes to deflated, and what it is to the job - `unsure` where the job never said (made by an older Meno). */
 export type KeptJobFile = { name: string; size: number; sha256: string; deflated: number; role: KeptRole; unsure?: true };
-/** A job's files a workspace may keep, where its folder is on this computer; null where it is not. */
-export const jobKept = (id: string) => invoke<KeptJobFile[] | null>("job_kept", { id });
+/** A file in a job's folder that could not be read as it was listed - another program holds it, say - or a folder in it that could not be looked through: never one that is gone. */
+export type UnreadJobFile = { name: string; size: number; role: KeptRole };
+/** What a job's folder gives a workspace's file to keep (src-tauri keptjobs.rs `kept_files`): its files, and those there that could not be read. */
+export type JobFolderFiles = { files: KeptJobFile[]; unread: UnreadJobFile[] };
+/** A job's files a workspace may keep, and those that could not be read, where its folder is on this computer; null where it is not. */
+export const jobKept = (id: string) => invoke<JobFolderFiles | null>("job_kept", { id });
 /** A file the page may read, as it is now: its size, and when it was last written (ms); none where it is not there or may not be read (src-tauri keptjobs.rs `file_now`). */
 export const fileNow = (path: string) => invoke<{ size: number; mtime: number | null } | null>("file_now", { path });
 /** A job file a save keeps whose job's folder the page did not find (src-tauri keptjobs.rs `job_files_where`): by its SHA-256, its job, its name and size there, and the workspace files to look in first (`from`). */

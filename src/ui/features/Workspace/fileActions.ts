@@ -1023,9 +1023,9 @@ export function useFileActions(nameTab?: (label: string) => void, tabId?: string
         // (saved as it was as its writing began: what changes while it is written - typed on, a job's results - is still unsaved)
         const written = store.getState().writing();
         // (a file it has, held nowhere, taken from where it was saved before - read before this one takes its place, Save As's too)
-        const { savedPath } = store.getState();
-        // (its job files whose folders are not here: each taken by Meno from wherever it finds it whole - only one found nowhere sent, alone)
-        const jobs = await jobsToKeep(store.getState().steps ?? [], undefined, undefined, findJobFiles(path, savedPath ?? null, whole));
+        const { savedPath, jobsSaved } = store.getState();
+        // (its job files their folders do not give: each taken by Meno from wherever it finds it whole - only one found nowhere sent, alone)
+        const jobs = await jobsToKeep(store.getState().steps ?? [], undefined, undefined, findJobFiles(path, savedPath ?? null, whole), undefined, jobsSaved);
         // (a job file past what a workspace's file keeps of one: asked about first - never written to be refused)
         // (what was set down for it taken away where what follows fails: never left for a save that is not written)
         const file = jobs.largest > MOST_FILE ? null : await workspaceFile(store.getState(), jobs, { target: path, whole }).catch((e: unknown) => {
@@ -1096,7 +1096,7 @@ export function useFileActions(nameTab?: (label: string) => void, tabId?: string
           written = await write();
         }
         const { kept, old, now, notKept } = written;
-        store.getState().markSavedAs(kept, at.written);
+        store.getState().markSavedAs(kept, at.written, at.jobs.records);
         store.getState().markLeftKept();
         // (its job files, from now on copied by Meno from the file just written - never read back into the page by the next save;
         //  a note not taken costs the next save only that: never a save that was written said to have failed)

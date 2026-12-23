@@ -1561,8 +1561,8 @@ left out, with its size.
   `steps[].runs[].kept`), every file kept - its name in the job's folder,
   its SHA-256, size and what it is to the job (`input`, `read`, `log` or
   `raw`) - and every file left out, with its name, its size and why (`raw`,
-  under *Don't keep raw outputs*; `not had`, where a job's folder is not on
-  this computer and the file it was opened from did not hold it).
+  under *Don't keep raw outputs*; `not had`, where neither its job's folder
+  nor any file Meno looks in gives it).
 - **Written from the disk, not through the page.** A study's outputs come
   to hundreds of megabytes. The page writes the workspace and lists the
   jobs' files in `files.json`; Meno then adds their bytes from the jobs'
@@ -1571,6 +1571,20 @@ left out, with its size.
   changed since it was listed fails the save, and the file saved before
   stays as it was. Only a plain file inside its job's folder is read: never
   through a link, whatever the page's list says.
+- **What the file has stays in it.** No file of a job that the workspace's
+  file keeps is left out of the next save, but by *Don't keep raw
+  outputs*: of a job whose folder is on this computer, each file is taken
+  from there, as it is there now - one changed since, and one new - and
+  each that the folder no longer has, or that could not be read there,
+  from the file last saved or opened, as where the folder is gone. A file
+  another program holds as the workspace is saved is never taken for one
+  thrown away (`kept_files` names it, with what it could not read), nor is
+  a folder in a job's folder that could not be looked through, or one
+  deeper, or holding more files, than Meno looks: what the file kept of it
+  is kept, the last save's copy where the folder's is newer, until a save
+  can read it; and one that no file keeps yet is recorded as not had, and
+  said. So deleting an output from a job's folder does not make the file
+  smaller: *Don't keep raw outputs* does.
 - **Kept again from wherever they are.** A workspace opened on another
   computer has its jobs' files in the `.meno` it was opened from. Saved
   again, Meno takes each from wherever it finds it whole
@@ -1604,9 +1618,10 @@ left out, with its size.
   jobs are not in the file: they could not be read." A save that takes
   every job file from the disk and one that sends some through the page
   count them by the one rule, and say the same words: a file a job's
-  record names is counted each time no save can put it into the file -
-  in no place Meno looks, and held of nothing by the page - and only
-  then; a file left out under *Don't keep raw outputs* is never counted.
+  record names, or one in its folder that could not be read, is counted
+  each time no save can put it into the file - in no place Meno looks, and
+  held of nothing by the page - and only then; a file left out under
+  *Don't keep raw outputs* is never counted.
   One whose only copy was in the file saved over - its job's folder moved
   to the Trash by an earlier save (WORKFLOWS.md, *A job's folder*) - is counted once
   that file is written over from outside by one without it, and not

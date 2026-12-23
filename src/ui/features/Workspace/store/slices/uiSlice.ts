@@ -47,8 +47,8 @@ export function createUiSlice(
     setShownMarks: (marks: EditorState["shownMarks"]) => {
       if (get().shownMarks !== marks) set({ shownMarks: marks });
     },
-    markSavedAs: (path: string, written?: WorkspaceDocument) => {
-      set((prev: EditorState) => ({ ...prev, savedPath: path }));
+    markSavedAs: (path: string, written?: WorkspaceDocument, jobsSaved: EditorState["jobsSaved"] = new Map()) => {
+      set((prev: EditorState) => ({ ...prev, savedPath: path, jobsSaved }));
       doc.markSaved(written);
     },
     writing: () => doc.getState(),

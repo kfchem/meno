@@ -5,7 +5,8 @@
  * the workspace is saved. Where a job's folder is on this computer, its
  * files are listed from it (src-tauri keptjobs.rs) and added to the file
  * from the disk as it is written (`appended`); where it is not - the
- * workspace opened from a file made elsewhere - they are kept again from
+ * workspace opened from a file made elsewhere - and, of a folder that is,
+ * each file it no longer has or could not give, they are kept again from
  * wherever Meno finds them whole (src-tauri keptjobs.rs `job_files_where`):
  * the file saved to before, as it is now, whoever wrote it; a copy kept
  * beside it; a file it was opened from or saved to this session; its job's
@@ -17,7 +18,7 @@
  * out, or what is not to be had, each job's record names, with its size.
  */
 import { readTextFile } from "@tauri-apps/plugin-fs";
-import { clearSavedFolders, fileNow, jobFilesWhere, jobKept, stageJobFile, unstageJobFiles, writeJobBack, type AskedJobFile, type ClearedSaved, type FoundJobFile, type KeptJobFile } from "../../../../lib/jobs";
+import { clearSavedFolders, fileNow, jobFilesWhere, jobKept, stageJobFile, unstageJobFiles, writeJobBack, type AskedJobFile, type ClearedSaved, type FoundJobFile, type JobFolderFiles } from "../../../../lib/jobs";
 import type { Appended } from "../../../../lib/io/writeDocument";
 import { JOB_FILE_MEDIA, MOST_FILE, MOST_WORKSPACE_FILE, type KeptFile, type MenoFile } from "../../../../lib/doc/menoFile";
 import { kindInfo } from "./kinds";
@@ -34,6 +35,8 @@ export type JobsKept = {
   staged: string | null;
   /** Those files, to be sent once the save is to be written (`sendPieces`) - never before the size warning is answered: each by its SHA-256 and name, read only as it is sent. */
   pending: Piece[];
+  /** The jobs whose folder is here but did not give every file: one the file last kept thrown away there, or one there not to be read. No such folder is taken away for this save (`clearableJobs`). */
+  short: Set<string>;
   /** How many job files this save could have from nowhere - not in the file, or anywhere Meno looked, and held of nothing by the page: each recorded as not had, and said (`jobFilesNotHadSaid`). */
   notHad: number;
   /** Those files, each by its SHA-256: so that the file last saved to, where it may still hold one, is kept beside the new one (utils/workspace `workspaceFile`'s `lastHolds`). */
@@ -81,8 +84,30 @@ export const jobsOfStep = (s: WorkflowStep): string[] => [...new Set([s.ran, ...
 /** The records of the jobs whose folders this session's saves took away once the file held them whole, by job id: read as a file opened keeps them. */
 const cleared = new Map<string, KeptJob>();
 
-/** What is kept of a job, where its folder is not here: what the file a workspace was opened from kept of it, or what a save this session kept of it before its folder was taken away. */
+/** What is kept of a job, where its folder does not give it: what the file a workspace was opened from kept of it, or what a save this session kept of it before its folder was taken away. */
 export const recordOf = (s: WorkflowStep, job: string): KeptJob | undefined => [s.ran, ...(s.runs ?? [])].flatMap((r) => r?.kept ?? []).find((k) => k.job === job) ?? cleared.get(job);
+
+/**
+ * What is kept of a job by the file last saved to (`saved`) and by the one
+ * opened (`opened`), as one: each file as the last saved has it, and one it
+ * lacks - it could be had from nowhere then, say - as the file opened had
+ * it; what either left out that neither keeps, left out.
+ */
+function keptTogether(saved: KeptJob | undefined, opened: KeptJob | undefined): KeptJob | undefined {
+  if (!saved || !opened) return saved ?? opened;
+  const names = new Set(saved.files.map((f) => f.name));
+  const files = [...saved.files, ...opened.files.filter((f) => !names.has(f.name))];
+  for (const f of files) names.add(f.name);
+  const left = [...(saved.left ?? []), ...(opened.left ?? [])].filter((l) => !names.has(l.name) && names.add(l.name));
+  return { job: saved.job, files, ...(left.length ? { left } : {}) };
+}
+
+/** The names of `files` and of every folder they are in, each once: "work/a/b.out", "work/a", "work". */
+function namesAndFolders(files: readonly { name: string }[]): Set<string> {
+  const out = new Set<string>();
+  for (const { name } of files) for (let n = name; n && !out.has(n); n = n.slice(0, Math.max(0, n.lastIndexOf("/")))) out.add(n);
+  return out;
+}
 
 /** A workspace's file opened this session, where it was: its path, and its size and when it was written as it was opened. */
 export type OpenedFrom = { path: string; size: number; mtime: number | null };
@@ -130,13 +155,14 @@ export async function heldJobSource(sha256: string, now: (path: string) => Promi
 
 /**
  * The jobs a save holds every file of, each added from its folder: none of
- * its files left out (a step's *Don't keep raw outputs*, or not had), and
- * none kept again from another file - the jobs whose folders may go once
- * the file is written (docs/WORKFLOWS.md, *A job's folder*).
+ * its files left out (a step's *Don't keep raw outputs*, or not had), none
+ * its folder did not give (`short`), and none kept again from another file -
+ * the jobs whose folders may go once the file is written (docs/WORKFLOWS.md,
+ * *A job's folder*).
  */
 export function clearableJobs(jobs: JobsKept): string[] {
   const fromFolder = new Set(jobs.appended.filter((a) => !a.from && !a.staged).map((a) => a.sha256));
-  return [...jobs.records.values()].filter((r) => !r.left?.length && r.files.length > 0 && r.files.every((f) => fromFolder.has(f.sha256))).map((r) => r.job);
+  return [...jobs.records.values()].filter((r) => !r.left?.length && !jobs.short.has(r.job) && r.files.length > 0 && r.files.every((f) => fromFolder.has(f.sha256))).map((r) => r.job);
 }
 
 /**
@@ -272,28 +298,36 @@ export async function keptLogOf(job: string, record: KeptJob | undefined): Promi
 
 /**
  * What a save keeps of `steps`' jobs: each job's files listed from its
- * folder (`read`) where it is on this computer; else as the file it was
- * opened from kept them - each taken by Meno from wherever it finds it whole
- * (`where`, `findJobFiles`), never through the page; and only one found
- * nowhere sent from what the page holds of it (`bytesOf`), read and sent one
- * at a time (`stage`, into the save's own `staged`), so that the page never
- * holds more than one of them. One held nowhere is recorded as not had. A
- * job with neither - its folder gone, and never kept - has nothing to keep
- * and no record.
+ * folder (`read`) where it is on this computer; what the folder does not
+ * give of them, or the folder not here, as the file it was last saved to
+ * (`saved`) or opened from kept them - each taken by Meno from wherever it
+ * finds it whole (`where`, `findJobFiles`), never through the page; and only
+ * one found nowhere sent from what the page holds of it (`bytesOf`), read
+ * and sent one at a time (`stage`, into the save's own `staged`), so that the
+ * page never holds more than one of them. So a file thrown away in the
+ * folder, or held there by another program as the workspace is saved, is
+ * kept still: only a step's *Don't keep raw outputs* leaves one out. One
+ * held nowhere is recorded as not had, and counted. A job with neither - its
+ * folder gone, and never kept - has nothing to keep and no record.
  */
 export async function jobsToKeep(
   steps: readonly WorkflowStep[],
-  read: (job: string) => Promise<KeptJobFile[] | null> = jobKept,
+  read: (job: string) => Promise<JobFolderFiles | null> = jobKept,
   bytesOf: (sha256: string) => Uint8Array | null = heldJobFile,
   where: (asked: readonly Omit<AskedJobFile, "from">[]) => Promise<(FoundJobFile | null)[]> = async (asked) => asked.map(() => null),
   packedOf: (sha256: string) => number | undefined = heldJobPacked,
+  saved: ReadonlyMap<string, KeptJob> = new Map(),
 ): Promise<JobsKept> {
-  const out: JobsKept = { records: new Map(), listed: [], appended: [], staged: null, pending: [], notHad: 0, lost: [], steps: [], bytes: 0, adds: 0, largest: 0, packed: new Map() };
+  const out: JobsKept = { records: new Map(), listed: [], appended: [], staged: null, pending: [], short: new Set(), notHad: 0, lost: [], steps: [], bytes: 0, adds: 0, largest: 0, packed: new Map() };
+  // (the files the jobs' folders give, by SHA-256: each once - and those asked for, each once, but one a folder gives)
   const seen = new Set<string>();
+  const wanted = new Set<string>();
   const stepBytes = new Map<number, number>();
   const add = (step: number, n: number) => stepBytes.set(step, (stepBytes.get(step) ?? 0) + n);
-  // (the job files of jobs not here, each once: where Meno finds each is asked once for them all)
-  const asked: (Omit<AskedJobFile, "from"> & { step: number; f: KeptJobEntry })[] = [];
+  // (the job files their folders do not give, each once: where Meno finds each is asked once for them all)
+  const lacking: (Omit<AskedJobFile, "from"> & { step: number; f: KeptJobEntry })[] = [];
+  // (those that could not be read, and that no file has: how many)
+  let unread = 0;
   for (const step of steps) {
     const raw = step.keepRaw !== false;
     for (const job of jobsOfStep(step)) {
@@ -301,41 +335,52 @@ export async function jobsToKeep(
       const files: KeptJobEntry[] = [];
       const left: LeftJobEntry[] = [];
       const here = await read(job).catch(() => null);
-      if (here) {
-        for (const f of here) {
-          if (!raw && f.role === "raw") {
-            left.push({ name: f.name, size: f.size, why: "raw" });
-            continue;
-          }
-          files.push({ name: f.name, sha256: f.sha256, size: f.size, role: f.role });
-          if (seen.has(f.sha256)) continue;
-          seen.add(f.sha256);
-          out.listed.push({ sha256: f.sha256, name: f.name, media: JOB_FILE_MEDIA, size: f.size });
-          out.appended.push({ sha256: f.sha256, job, name: f.name });
-          out.largest = Math.max(out.largest, f.size);
-          out.packed.set(f.sha256, f.deflated);
-          add(step.id, f.deflated);
-          out.adds += f.deflated;
+      const was = keptTogether(saved.get(job), recordOf(step, job));
+      if (!here && !was) continue;
+      for (const f of here?.files ?? []) {
+        if (!raw && f.role === "raw") {
+          left.push({ name: f.name, size: f.size, why: "raw" });
+          continue;
         }
-      } else {
-        const was = recordOf(step, job);
-        if (!was) continue;
-        for (const f of was.files) {
-          if (!raw && f.role === "raw") {
-            left.push({ name: f.name, size: f.size, why: "raw" });
-            continue;
-          }
-          files.push(f);
-          if (seen.has(f.sha256)) continue;
-          seen.add(f.sha256);
-          asked.push({ sha256: f.sha256, job, name: f.name, size: f.size, step: step.id, f });
-        }
-        // (what that file had left out, still left out - and said)
-        left.push(...(was.left ?? []).filter((l) => !left.some((x) => x.name === l.name)));
+        files.push({ name: f.name, sha256: f.sha256, size: f.size, role: f.role });
+        if (seen.has(f.sha256)) continue;
+        seen.add(f.sha256);
+        out.listed.push({ sha256: f.sha256, name: f.name, media: JOB_FILE_MEDIA, size: f.size });
+        out.appended.push({ sha256: f.sha256, job, name: f.name });
+        out.largest = Math.max(out.largest, f.size);
+        out.packed.set(f.sha256, f.deflated);
+        add(step.id, f.deflated);
+        out.adds += f.deflated;
       }
+      // (what its folder has not, or could not give now, as the file last kept it - never taken for left out on purpose)
+      const given = new Set(here?.files.map((f) => f.name));
+      const kept = (was?.files ?? []).filter((f) => !given.has(f.name));
+      if (here && (kept.length || here.unread.length)) out.short.add(job);
+      for (const f of kept) {
+        if (!raw && f.role === "raw") {
+          left.push({ name: f.name, size: f.size, why: "raw" });
+          continue;
+        }
+        files.push(f);
+        if (wanted.has(f.sha256)) continue;
+        wanted.add(f.sha256);
+        lacking.push({ sha256: f.sha256, job, name: f.name, size: f.size, step: step.id, f });
+      }
+      // (one there that no file kept, itself or - a folder not looked through - anything in it: not had, and said)
+      const known = here?.unread.length ? namesAndFolders(kept) : null;
+      for (const u of here?.unread ?? []) {
+        if (known!.has(u.name)) continue;
+        const byChoice = !raw && u.role === "raw";
+        left.push({ name: u.name, size: u.size, why: byChoice ? "raw" : "not had" });
+        if (!byChoice) unread++;
+      }
+      // (what that file had left out, still left out - and said)
+      for (const l of left) given.add(l.name);
+      left.push(...(was?.left ?? []).filter((l) => !given.has(l.name)));
       out.records.set(job, { job, files, ...(left.length ? { left } : {}) });
     }
   }
+  const asked = lacking.filter((a) => !seen.has(a.sha256));
   const found = await where(asked.map(({ sha256, job, name, size }) => ({ sha256, job, name, size })));
   const notHad = new Set<string>();
   for (const [k, a] of asked.entries()) {
@@ -362,7 +407,7 @@ export async function jobsToKeep(
     out.adds += packed;
   }
   // (one found nowhere and held nowhere: not had, in every job's record that has it)
-  out.notHad = notHad.size;
+  out.notHad = notHad.size + unread;
   out.lost = [...notHad];
   if (notHad.size)
     for (const [job, r] of out.records) {

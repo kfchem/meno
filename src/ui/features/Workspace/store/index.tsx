@@ -522,6 +522,7 @@ export function createEditorStore(
     panHold: { active: false, pointerId: null },
     suppressDblClickUntil: 0,
     savedPath: null,
+    jobsSaved: new Map(),
     leftOnOpen: null,
     openedName: null,
 

@@ -15,7 +15,7 @@ Everything on a workspace's page is kept in one file, a .meno: its drawings and 
 
 A workspace that keeps calculations' raw outputs can grow large. Past a size - 500 MB at first, set in Settings, *General*, *Say a workspace is large past* - Meno asks as it saves: *Save it all*, *Don't keep their raw outputs*, or *Cancel*. Past 1 GB a workspace would be too large to open again, and *Save it all* is not offered.
 
-To leave raw outputs out ahead of that, choose *Don't keep raw outputs* on a step's right-click menu, or *Don't keep in the file* on a set's.
+To leave raw outputs out ahead of that, choose *Don't keep raw outputs* on a step's right-click menu, or *Don't keep in the file* on a set's. Deleting an output from the folder *Show files* opens does not take it out of the workspace: once saved in the file, it stays there.
 
 ## Opening other files {#opening}
 

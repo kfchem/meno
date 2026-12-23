@@ -6,8 +6,9 @@
 //! would not pass through whole.
 //!
 //! - [`job_kept`] lists a job's files with their sizes, SHA-256s and what
-//!   each is to the job (`Role`): the page decides what is kept and writes
-//!   the list into the workspace;
+//!   each is to the job (`Role`), and names those there that could not be
+//!   read: the page decides what is kept and writes the list into the
+//!   workspace;
 //! - [`append_job_files`] adds them to a workspace's file as it is written,
 //!   each deflated, and only if it is still what its SHA-256 says;
 //! - [`job_write_back`] writes the files a workspace kept of a job back out,
@@ -93,6 +94,23 @@ pub struct KeptJobFile {
     pub unsure: bool,
 }
 
+/// A file in a job's folder that could not be read as the folder was listed - another program holds it, say - or a
+/// folder in it that could not be looked through: by its name, as `KeptJobFile` has it, its size, where that is known,
+/// and what it is to the job. Never one that is gone.
+#[derive(Serialize, Clone, Debug, PartialEq)]
+pub struct UnreadJobFile {
+    pub name: String,
+    pub size: u64,
+    pub role: Role,
+}
+
+/// A job's files a workspace may keep, and those there that could not be read: never one left out unsaid.
+#[derive(Serialize, Clone, Debug, Default, PartialEq)]
+pub struct KeptFiles {
+    pub files: Vec<KeptJobFile>,
+    pub unread: Vec<UnreadJobFile>,
+}
+
 /// A file's SHA-256 and deflated size, by where it is, its size and when it was written: a job's files do not change once it is done, and are read once a session.
 type Seen = HashMap<(PathBuf, u64, Option<SystemTime>), (String, u64)>;
 static SEEN: Mutex<Option<Seen>> = Mutex::new(None);
@@ -109,14 +127,21 @@ impl Write for Counted {
     }
 }
 
-/// A file's SHA-256, in hex, and how much it comes to deflated as it is kept.
+/// Whether `file`, open, gives its bytes now: its first read - another program may hold them though it opens (Windows).
+fn gives(file: &mut File) -> io::Result<()> {
+    io::copy(&mut Read::take(&mut *file, 1), &mut io::sink())?;
+    file.rewind()
+}
+
+/// A file's SHA-256, in hex, and how much it comes to deflated as it is kept: none where it cannot be read now, though it was before.
 fn digest(path: &Path) -> io::Result<(String, u64)> {
-    let meta = fs::metadata(path)?;
+    let mut file = File::open(path)?;
+    gives(&mut file)?;
+    let meta = file.metadata()?;
     let key = (path.to_path_buf(), meta.len(), meta.modified().ok());
     if let Some(hit) = SEEN.lock().ok().and_then(|s| s.as_ref().and_then(|m| m.get(&key).cloned())) {
         return Ok(hit);
     }
-    let mut file = File::open(path)?;
     let mut sha = Sha256::new();
     let mut deflate = flate2::write::DeflateEncoder::new(Counted(0), flate2::Compression::new(LEVEL as u32));
     let mut buf = vec![0u8; CHUNK];
@@ -140,34 +165,41 @@ fn hex(bytes: &[u8]) -> String {
 }
 
 /// A job's files a workspace may keep, from its folder `dir`: its work
-/// folder's, then its logs - each with what it is to the job.
-pub fn kept_files(dir: &Path) -> Vec<KeptJobFile> {
+/// folder's, then its logs - each with what it is to the job. One there that
+/// cannot be read is named, never left out as if it were not there: the
+/// save then takes it from the file last kept, or says it has it not.
+pub fn kept_files(dir: &Path) -> KeptFiles {
     let roles = read_roles(dir);
     let handed = jobs::handed_folders(dir);
-    let mut names: Vec<(String, Role)> = jobs::work_files(dir)
+    let role_of = |rel: &String| match &roles {
+        Some(r) if r.inputs.contains(rel) => Role::Input,
+        Some(r) if r.reads.contains(rel) => Role::Read,
+        _ => Role::Raw,
+    };
+    let (files, unseen) = jobs::work_files_told(dir);
+    let mut names: Vec<(String, Role)> = files
         .into_iter()
         // (never a file a preset plugin handed it: that plugin's, not the job's)
         .filter(|rel| !handed.iter().any(|h| rel.starts_with(h.as_str())))
-        .map(|rel| {
-            let role = match &roles {
-                Some(r) if r.inputs.contains(&rel) => Role::Input,
-                Some(r) if r.reads.contains(&rel) => Role::Read,
-                _ => Role::Raw,
-            };
-            (format!("work/{rel}"), role)
-        })
+        .map(|rel| (format!("work/{rel}"), role_of(&rel)))
         .collect();
     names.sort_by(|a, b| a.0.cmp(&b.0));
     names.extend(LOGS.iter().filter(|l| dir.join(l).is_file()).map(|l| (l.to_string(), Role::Log)));
-    names
-        .into_iter()
-        .filter_map(|(name, role)| {
-            let path = dir.join(&name);
-            let size = fs::metadata(&path).ok()?.len();
-            let (sha256, deflated) = digest(&path).ok()?;
-            Some(KeptJobFile { unsure: roles.is_none() && role == Role::Raw, name, size, sha256, deflated, role })
-        })
-        .collect()
+    let mut out = KeptFiles::default();
+    for (name, role) in names {
+        let path = dir.join(&name);
+        let size = fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
+        match digest(&path) {
+            Ok((sha256, deflated)) => out.files.push(KeptJobFile { unsure: roles.is_none() && role == Role::Raw, name, size, sha256, deflated, role }),
+            // (gone since it was listed: not there)
+            Err(e) if e.kind() == io::ErrorKind::NotFound => {}
+            Err(_) => out.unread.push(UnreadJobFile { name, size, role }),
+        }
+    }
+    // (a folder of its work folder not looked through - or its work folder itself: what is in it not known)
+    let folders = unseen.into_iter().filter(|rel| !handed.iter().any(|h| format!("{rel}/").starts_with(h.as_str())));
+    out.unread.extend(folders.map(|rel| UnreadJobFile { name: format!("work/{rel}").trim_end_matches('/').to_string(), size: 0, role: Role::Raw }));
+    out
 }
 
 /// Whether `name` is one a job's kept file may have: in its work folder, or one of its logs.
@@ -175,9 +207,9 @@ pub fn kept_name(name: &str) -> bool {
     LOGS.contains(&name) || name.strip_prefix("work/").is_some_and(jobs::inside_name)
 }
 
-/// A job's files a workspace may keep, where its folder is on this computer; none where it is not.
+/// A job's files a workspace may keep, and those that could not be read, where its folder is on this computer; none where it is not.
 #[tauri::command]
-pub async fn job_kept(app: AppHandle, id: String) -> Result<Option<Vec<KeptJobFile>>, String> {
+pub async fn job_kept(app: AppHandle, id: String) -> Result<Option<KeptFiles>, String> {
     if !jobs::job_id_ok(&id) {
         return Err(format!("no job {id}"));
     }
@@ -531,7 +563,7 @@ pub fn found_where(target: &Path, asked: &[Asked], jobs_roots: &[PathBuf], whole
             }
             let dir = jobs::job_in(jobs_roots, &a.job)?;
             let mut file = open_inside(&dir, &a.name).ok()?;
-            let size_ok = file.metadata().is_ok_and(|m| m.len() == a.size);
+            let size_ok = file.metadata().is_ok_and(|m| m.len() == a.size) && gives(&mut file).is_ok();
             (size_ok && (!whole || copied_checked(&mut file, &mut io::sink(), &mut buf).is_ok_and(|sha| sha == a.sha256))).then_some(Found { from: None, via: None })
         })
         .collect()
@@ -977,9 +1009,10 @@ fn not_held(archive: &mut zip::ZipArchive<File>, f: &SavedFile, buf: &mut [u8]) 
 /// After a save to `path`: the folders of `jobs` moved to the system's Trash
 /// (`trash`), each only where the file at `path` - read back, every file of
 /// the job's record, to its size and SHA-256 - holds the job whole; where its
-/// folder holds nothing the record does not; where it has finished
-/// (`finished`); and while that file is as it was read back. Any other is
-/// left where it was, said why. Nothing is deleted outright.
+/// folder holds nothing the record does not, and nothing that cannot be
+/// read; where it has finished (`finished`); and while that file is as it
+/// was read back. Any other is left where it was, said why. Nothing is
+/// deleted outright.
 pub fn clear_saved(roots: &[PathBuf], path: &Path, jobs: &[SavedJob], finished: impl Fn(&Path) -> bool, mut trash: impl FnMut(&Path) -> Result<(), String>) -> ClearedSaved {
     let all = |why: &str| ClearedSaved { gone: vec![], left: jobs.iter().map(|j| LeftJob { job: j.job.clone(), why: why.into(), quiet: false }).collect(), at: None };
     let Some(before) = now_of(path) else { return all("the file saved could not be read back") };
@@ -1018,8 +1051,14 @@ pub fn clear_saved(roots: &[PathBuf], path: &Path, jobs: &[SavedJob], finished: 
             out.left.push(left("it has not finished".into(), true));
             continue;
         }
-        // (its folder as it is now: every file in the record, as the record has it - nothing it wrote since, nothing changed)
-        let now: HashSet<(String, String)> = kept_files(&dir).into_iter().map(|f| (f.name, f.sha256)).collect();
+        // (its folder as it is now: every file in the record, as the record has it - nothing it wrote since, nothing changed, and
+        //  nothing there that cannot be read, which no file saved holds for sure)
+        let KeptFiles { files, unread } = kept_files(&dir);
+        if let Some(u) = unread.first() {
+            out.left.push(left(format!("its {} could not be read", u.name), false));
+            continue;
+        }
+        let now: HashSet<(String, String)> = files.into_iter().map(|f| (f.name, f.sha256)).collect();
         let saved: HashSet<(String, String)> = j.files.iter().map(|f| (f.name.clone(), f.sha256.clone())).collect();
         if now != saved {
             out.left.push(left("its folder holds what the file saved does not".into(), false));
@@ -1165,7 +1204,7 @@ mod tests {
         let root = temp("list");
         let dir = job(&root);
         write_roles(&dir, vec!["input.inp".into()], vec!["input.out".into()]).unwrap();
-        let files = kept_files(&dir);
+        let files = kept_files(&dir).files;
         let named: Vec<(&str, Role)> = files.iter().map(|f| (f.name.as_str(), f.role)).collect();
         assert_eq!(named, [("work/input.inp", Role::Input), ("work/input.out", Role::Read), ("work/sub/scratch.tmp", Role::Raw), ("log.txt", Role::Log)]);
         // (SHA-256 of "! opt\n", as sha256sum gives it)
@@ -1182,7 +1221,7 @@ mod tests {
     fn a_job_that_never_said_its_roles_has_every_work_file_raw_and_unsure() {
         let root = temp("unsure");
         let dir = job(&root);
-        let files = kept_files(&dir);
+        let files = kept_files(&dir).files;
         assert!(files.iter().filter(|f| f.name.starts_with("work/")).all(|f| f.role == Role::Raw && f.unsure));
         assert!(files.iter().any(|f| f.name == "log.txt" && f.role == Role::Log && !f.unsure));
         fs::remove_dir_all(root).unwrap();
@@ -1204,7 +1243,7 @@ mod tests {
     fn appends_each_file_once_deflated_after_what_the_page_wrote() {
         let root = temp("append");
         let dir = job(&root);
-        let files = kept_files(&dir);
+        let files = kept_files(&dir).files;
         let mut appended: Vec<Appended> = files.iter().map(|f| Appended { sha256: f.sha256.clone(), job: ID.into(), name: f.name.clone(), from: None, ..Default::default() }).collect();
         appended.push(appended[0].clone());
         let out = append_job_files(Cursor::new(base_zip("{}")), std::slice::from_ref(&root), &appended).unwrap().into_inner();
@@ -1229,7 +1268,7 @@ mod tests {
         let chosen = temp("chosen");
         let own = temp("own");
         let dir = job(&own);
-        let f = kept_files(&dir).into_iter().find(|f| f.name == "log.txt").unwrap();
+        let f = kept_files(&dir).files.into_iter().find(|f| f.name == "log.txt").unwrap();
         let one = Appended { sha256: f.sha256, job: ID.into(), name: f.name, from: None, ..Default::default() };
         let out = append_job_files(Cursor::new(base_zip("{}")), &[chosen.clone(), own.clone()], std::slice::from_ref(&one)).unwrap().into_inner();
         let mut z = zip::ZipArchive::new(Cursor::new(out)).unwrap();
@@ -1247,7 +1286,7 @@ mod tests {
     fn a_file_changed_since_it_was_listed_fails_the_save() {
         let root = temp("changed");
         let dir = job(&root);
-        let f = kept_files(&dir).into_iter().find(|f| f.name == "work/input.inp").unwrap();
+        let f = kept_files(&dir).files.into_iter().find(|f| f.name == "work/input.inp").unwrap();
         fs::write(dir.join("work/input.inp"), "! changed\n").unwrap();
         let err = append_job_files(Cursor::new(base_zip("{}")), std::slice::from_ref(&root), &[Appended { sha256: f.sha256, job: ID.into(), name: f.name, from: None, ..Default::default() }]).unwrap_err();
         assert_eq!(err, "work/input.inp changed while the workspace was saved");
@@ -1258,7 +1297,7 @@ mod tests {
     fn a_save_adds_them_to_its_hidden_file_before_it_takes_the_old_ones_place_or_leaves_the_old_one() {
         let root = temp("save");
         let dir = job(&root);
-        let files = kept_files(&dir);
+        let files = kept_files(&dir).files;
         let appended: Vec<Appended> = files.iter().map(|f| Appended { sha256: f.sha256.clone(), job: ID.into(), name: f.name.clone(), from: None, ..Default::default() }).collect();
         let path = root.join("work.meno");
         fs::write(&path, b"the workspace saved before").unwrap();
@@ -1277,6 +1316,106 @@ mod tests {
         assert!(save(&appended).is_err());
         assert_eq!(fs::read(&path).unwrap(), before);
         assert!(!fs::read_dir(&root).unwrap().any(|e| e.unwrap().file_name().to_string_lossy().ends_with(".part")));
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    /// The file at `path` held so that nobody else can read it, until let go: open and shared with nobody (Windows); else no longer the user's to read.
+    #[cfg(windows)]
+    fn held_shut(path: &Path) -> File {
+        use std::os::windows::fs::OpenOptionsExt;
+        fs::OpenOptions::new().read(true).write(true).share_mode(0).open(path).unwrap()
+    }
+    #[cfg(unix)]
+    struct Shut(PathBuf);
+    #[cfg(unix)]
+    impl Drop for Shut {
+        fn drop(&mut self) {
+            use std::os::unix::fs::PermissionsExt;
+            let _ = fs::set_permissions(&self.0, fs::Permissions::from_mode(0o600));
+        }
+    }
+    #[cfg(unix)]
+    fn held_shut(path: &Path) -> Shut {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(path, fs::Permissions::from_mode(0o000)).unwrap();
+        Shut(path.to_path_buf())
+    }
+
+    #[test]
+    fn a_file_in_a_jobs_folder_that_cannot_be_read_is_named_never_left_out_though_it_was_read_before_and_one_gone_is_not_there() {
+        let root = temp("shut");
+        let dir = job(&root);
+        write_roles(&dir, vec!["input.inp".into()], vec!["input.out".into()]).unwrap();
+        let before = kept_files(&dir);
+        assert!(before.unread.is_empty());
+        let out = UnreadJobFile { name: "work/input.out".into(), size: 18_000, role: Role::Read };
+        let rest: Vec<KeptJobFile> = before.files.iter().filter(|f| f.name != out.name).cloned().collect();
+        let shut = held_shut(&dir.join(&out.name));
+        assert_eq!(kept_files(&dir), KeptFiles { files: rest.clone(), unread: vec![out.clone()] });
+        drop(shut);
+        assert_eq!(kept_files(&dir), before);
+        // (open to be read by others, its bytes held: a lock on them, as Windows keeps it)
+        #[cfg(windows)]
+        {
+            let file = fs::OpenOptions::new().read(true).write(true).open(dir.join(&out.name)).unwrap();
+            file.lock().unwrap();
+            assert_eq!(kept_files(&dir), KeptFiles { files: rest.clone(), unread: vec![out.clone()] });
+            drop(file);
+            assert_eq!(kept_files(&dir), before);
+        }
+        fs::remove_file(dir.join(&out.name)).unwrap();
+        assert_eq!(kept_files(&dir), KeptFiles { files: rest, unread: vec![] });
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn a_folder_in_a_jobs_folder_not_looked_through_is_named() {
+        let root = temp("deep");
+        let dir = job(&root);
+        // (deeper than Meno looks: thirty-three folders down)
+        let deep = (0..33).fold(PathBuf::from("work"), |p, _| p.join("d"));
+        fs::create_dir_all(dir.join(&deep)).unwrap();
+        fs::write(dir.join(&deep).join("run.out"), "energies").unwrap();
+        let KeptFiles { files, unread } = kept_files(&dir);
+        assert_eq!(files.len(), 4);
+        assert_eq!(unread, [UnreadJobFile { name: deep.to_string_lossy().replace('\\', "/"), size: 0, role: Role::Raw }]);
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn a_second_save_over_the_same_file_keeps_an_output_held_shut_or_thrown_away_since_the_first() {
+        let root = temp("twice");
+        let dir = job(&root);
+        let path = root.join("work.meno");
+        let page = base_zip("{}");
+        let save = |appended: &[Appended]| crate::savefile::replace_keeping(&path, false, |f| crate::savefile::document_written(f, &page, Some((std::slice::from_ref(&root), appended)), Some(MOST_WORKSPACE_FILE)));
+        let added = |f: &KeptJobFile, from: Option<PathBuf>| Appended { sha256: f.sha256.clone(), job: ID.into(), name: f.name.clone(), from, ..Default::default() };
+        let first = kept_files(&dir).files;
+        save(&first.iter().map(|f| added(f, None)).collect::<Vec<_>>()).unwrap();
+        let out = first.iter().find(|f| f.name == "work/input.out").unwrap();
+        let bytes = fs::read(dir.join(&out.name)).unwrap();
+        let held = || {
+            let mut kept = Vec::new();
+            zip::ZipArchive::new(File::open(&path).unwrap()).unwrap().by_name(&format!("files/{}", out.sha256)).unwrap().read_to_end(&mut kept).unwrap();
+            kept
+        };
+        // (as the page saves again: what the folder gives from it, and what it does not from where Meno finds it - the file saved over)
+        let again = || {
+            let now = kept_files(&dir);
+            assert!(now.files.iter().all(|f| f.name != out.name));
+            let asked = [Asked { sha256: out.sha256.clone(), job: ID.into(), name: out.name.clone(), size: out.size, from: vec![] }];
+            let found = found_where(&path, &asked, std::slice::from_ref(&root), false, |_| true).remove(0).unwrap();
+            assert_eq!(found.from.as_deref(), path.to_str());
+            save(&now.files.iter().map(|f| added(f, None)).chain([added(out, found.from.map(PathBuf::from))]).collect::<Vec<_>>()).unwrap();
+        };
+        let shut = held_shut(&dir.join(&out.name));
+        again();
+        assert_eq!(held(), bytes);
+        drop(shut);
+        fs::remove_file(dir.join(&out.name)).unwrap();
+        again();
+        again();
+        assert_eq!(held(), bytes);
         fs::remove_dir_all(root).unwrap();
     }
 
@@ -1339,7 +1478,7 @@ mod tests {
         std::os::unix::fs::symlink(&secret, dir.join("work/linked.out")).unwrap();
         std::os::unix::fs::symlink(&root, dir.join("work/up")).unwrap();
         // (never listed)
-        assert!(kept_files(&dir).iter().all(|f| f.name != "work/linked.out" && !f.name.starts_with("work/up")));
+        assert!(kept_files(&dir).files.iter().all(|f| f.name != "work/linked.out" && !f.name.starts_with("work/up")));
         // (and, named by the page all the same, refused)
         let sha256 = hex(&Sha256::digest(b"not a job's"));
         for name in ["work/linked.out", "work/up/secret.txt"] {
@@ -1645,7 +1784,7 @@ mod tests {
 
     /// A job's folder's files as a save keeps them: each SHA-256 with its bytes.
     fn whole(dir: &Path) -> (Vec<KeptJobFile>, Vec<(String, Vec<u8>)>) {
-        let files = kept_files(dir);
+        let files = kept_files(dir).files;
         let bytes = files.iter().map(|f| (f.sha256.clone(), fs::read(dir.join(&f.name)).unwrap())).collect();
         (files, bytes)
     }
@@ -1677,6 +1816,26 @@ mod tests {
         let failing = clear_saved(std::slice::from_ref(&root), &path, std::slice::from_ref(&job), |_| true, |_| Err("full".into()));
         assert_eq!(failing.left[0].why, "its folder could not be moved to the Trash: full");
         assert!(dir.is_dir());
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn leaves_a_jobs_folder_where_one_of_its_files_cannot_be_read_though_all_the_record_names_is_held() {
+        let root = temp("clear-shut");
+        let dir = job(&root);
+        let (record, bytes) = whole(&dir);
+        let held: Vec<(&str, &[u8])> = bytes.iter().map(|(s, b)| (s.as_str(), b.as_slice())).collect();
+        let out = record.iter().position(|f| f.name == "work/input.out").unwrap();
+        // (saved while it was held: the record without it - and with it, from the file saved before)
+        let without = |k: usize| (0..record.len()).filter(|&i| i != k).collect::<Vec<_>>();
+        let shut = held_shut(&dir.join("work/input.out"));
+        for of in [without(out), (0..record.len()).collect()] {
+            let (path, job) = saved(&root, &of.iter().map(|&i| held[i]).collect::<Vec<_>>(), &of.iter().map(|&i| record[i].clone()).collect::<Vec<_>>());
+            let (done, trashed) = clear(&root, &path, std::slice::from_ref(&job), true);
+            assert_eq!((done.gone.len(), trashed.len()), (0, 0));
+            assert_eq!(done.left, [LeftJob { job: ID.into(), why: "its work/input.out could not be read".into(), quiet: false }]);
+        }
+        drop(shut);
         fs::remove_dir_all(root).unwrap();
     }
 
