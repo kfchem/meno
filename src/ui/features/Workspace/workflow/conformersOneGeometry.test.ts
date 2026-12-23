@@ -73,8 +73,14 @@ describe("a geometry listed in another order is no other conformer", () => {
     expect(pauses).toBeGreaterThan(5);
     expect(await runMenoInTurns("as-conformers", entries, "molecules", undefined, undefined, { ...how, stopped: () => true })).toBeNull();
     // (and stopped inside one: of two records, the first turn is before the second is looked at)
+    const waters = "O.O.O.O.O.O.O";
+    const two = told(onPage([standing(waters), listed(standing(waters, 2), shuffled(21, 1))]));
     pauses = 0;
-    expect(await runMenoInTurns("as-conformers", entries.slice(0, 2), "molecules", undefined, undefined, { ...how, stopped: () => pauses > 2 })).toBeNull();
+    expect(await runMenoInTurns("as-conformers", two, "molecules", undefined, undefined, how)).not.toBeNull();
+    expect(pauses).toBeGreaterThan(20);
+    pauses = 0;
+    expect(await runMenoInTurns("as-conformers", two, "molecules", undefined, undefined, { ...how, stopped: () => pauses > 10 })).toBeNull();
+    expect(pauses).toBe(11);
   });
 
   it("read from files that give no bonds, each molecule's found from its distances", () => {

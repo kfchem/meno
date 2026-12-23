@@ -400,6 +400,7 @@ export function* nearestOf(p: ReturnType<typeof aboutCentre>, q: ReturnType<type
     };
     // (few enough to lay each: what a group's other ways gain at most is each one's own best turn)
     if (open.reduce((t, o) => t * o.ways.length, 1) <= LAID_OUTRIGHT) {
+      if (due()) yield;
       open.forEach((o, i) => {
         const from = i ? ends[i - 1] : 0;
         for (let w = from; w < ends[i]; w++) {
