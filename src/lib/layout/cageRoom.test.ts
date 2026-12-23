@@ -1,0 +1,155 @@
+import { describe, expect, it } from "vitest";
+import { measured } from "../../testing/timeouts";
+import molecules from "../../../scripts/layout/molecules.json";
+import { bridgeheadsWith, formFaults, widerReading } from "./cageForms";
+import { layout2D, layout2DWithoutWiderReading, type Layout2D } from "./engine";
+import { LABEL_CLEARANCE, landingOf } from "./labelsRead";
+import { perceive, type LayoutInput } from "./perceive";
+import { misreadCentres } from "./readBack";
+import { fromSmiles } from "./testdata/fromSmiles";
+
+// The room a cage gives what hangs from it (docs/LAYOUT-2D.md, *Room for a cage's groups and labels*): a cage in space drawn wider for its
+// labels; and its forms read more widely - a bridgehead shown by its partner, labels one above the other, a group turned to stand clear -
+// only where the finished drawing then has fewer faults.
+
+const TETRODOTOXIN = molecules.molecules.find((m) => m.name === "Tetrodotoxin")!.smiles;
+const METHYLLYCACONITINE =
+  "CCN1C[C@@]2(CC[C@@H]([C@@]34[C@@H]2[C@@H]([C@@]([C@H]31)([C@]5(C[C@@H]([C@H]6C[C@@H]4[C@@H]5[C@H]6OC)OC)O)O)OC)OC)COC(=O)c7ccccc7N8C(=O)C[C@H](C)C8=O";
+const TALATISAMINE = "CCN1C[C@@]2(CC[C@@H]([C@@]34[C@@H]2C[C@@H]([C@H]31)[C@]5(C[C@@H]([C@H]6C[C@@H]4[C@@H]5[C@H]6O)OC)O)OC)COC";
+// (hederacine A, its H on the bridgehead written on it)
+const HEDERACINE = "[C@H]12C/C(=C(\\C)C(=O)O)[C@](O)(C[C@]3(C)[C@H](N)CC[C@@]31C)N2C";
+
+/** The labels of a drawing a bond comes too near to, or another label, as the page writes them, each by its atom. */
+const tight = (input: LayoutInput, out: Layout2D): string[] => {
+  const mol = perceive(input);
+  const lengths = input.bonds.map(({ a, b }) => Math.hypot(out.x[a] - out.x[b], out.y[a] - out.y[b])).sort((p, q) => p - q);
+  const L = lengths[lengths.length >> 1];
+  return [
+    ...landingOf(
+      input.atoms.map((a, i) => ({ el: a.el, hs: mol.hs[i], charge: mol.charge[i] })),
+      input.bonds.map(({ a, b, order }) => ({ a, b, order })),
+      (i) => ({ x: out.x[i] / L, y: out.y[i] / L }),
+      { wedges: out.wedges, hydrogens: out.hydrogens.map((h) => ({ on: h.on, at: { x: h.at.x / L, y: h.at.y / L } })) },
+      out.reads,
+      LABEL_CLEARANCE,
+      undefined,
+      LABEL_CLEARANCE,
+    ),
+  ].sort();
+};
+
+describe("the bridgeheads of a bicycle", () => {
+  const tied = (smiles: string, a: number) => {
+    const mol = perceive(fromSmiles(smiles));
+    return bridgeheadsWith(mol, mol.systems[mol.systemOf[a]], a);
+  };
+  it("say each other's configuration in a small one: norbornane, bicyclo[2.2.2]octane, bicyclo[3.3.1]nonane", () => {
+    expect(tied("C1CC2CCC1C2", 2)).toEqual([5]);
+    expect(tied("C1CC2CCC1C2", 5)).toEqual([2]);
+    expect(tied("C1CC2CCC1CC2", 2)).toEqual([5]);
+    expect(tied("C1CC2CCCC(C1)C2", 2)).toEqual([6]);
+  });
+  it("and not in one whose ring round the two larger bridges is of ten, nor at a fusion, nor at an atom that is no bridgehead", () => {
+    expect(tied("C1CCC2CCCCC1C2", 3)).toEqual([]);
+    expect(tied("C1CCC2CCCCC2C1", 3)).toEqual([]);
+    expect(tied("C1CC2CCC1C2", 0)).toEqual([]);
+  });
+});
+
+describe("a cage's labels, read more widely", () => {
+  const wide = <T>(f: () => T): T => {
+    widerReading.on = true;
+    try {
+      return f();
+    } finally {
+      widerReading.on = false;
+    }
+  };
+  // (cyclohexane-1,2-diol, its ring out of the way, its two OH put where the test says)
+  const mol = perceive(fromSmiles("OC1CCCCC1O"));
+  const ring = [1, 2, 3, 4, 5, 6];
+  const kinds = (dx: number, dy: number) => {
+    const pos = new Map(ring.map((a, k) => [a, { x: -4 + Math.cos((k * Math.PI) / 3), y: Math.sin((k * Math.PI) / 3) }]));
+    pos.set(0, { x: 0, y: 0 });
+    pos.set(7, { x: dx, y: dy });
+    return formFaults(mol, [0, 7], pos, []).faults.map((f) => f.kind);
+  };
+  it("stand apart one above the other once they do not touch; side by side they still need a quarter of a bond", () => {
+    // (0.72 of a bond up, their letters 0.12 to 0.18 apart)
+    expect(kinds(0, 0.72)).toEqual(["labels too near to read apart"]);
+    expect(wide(() => kinds(0, 0.72))).toEqual([]);
+    expect(wide(() => kinds(0, 0.6))).toEqual(["label on a label"]);
+    expect(kinds(1.07, 0)).toEqual(["labels too near to read apart"]);
+    expect(wide(() => kinds(1.07, 0))).toEqual(["labels too near to read apart"]);
+  });
+  it("an NH2 is as wide as it is written, its 2 with it", () => {
+    // (a bond upright 0.85 of a bond to the right of the N, past the H of an NH and through the 2 of an NH2)
+    const through = (smiles: string) => {
+      const m = perceive(fromSmiles(smiles));
+      const pos = new Map([
+        [0, { x: 0, y: 0 }],
+        [1, { x: -1, y: 0 }],
+        [2, { x: 0.85, y: -0.5 }],
+        [3, { x: 0.85, y: 0.5 }],
+      ]);
+      return formFaults(m, [0, 1, 2, 3], pos, []).faults.map((f) => f.kind);
+    };
+    expect(through("OC.CC")).toEqual([]);
+    expect(through("NC.CC")).toEqual(["label on a bond"]);
+  });
+});
+
+describe("a cage drawn wider for its labels", () => {
+  it("tetrodotoxin: no letter on a bond, its level bonds longer than its upright ones, C4's OH plain and C9's on a wedge", () => {
+    const input = fromSmiles(TETRODOTOXIN);
+    const out = layout2D(input);
+    const mol = perceive(input);
+    const lengths = input.bonds.map(({ a, b }) => Math.hypot(out.x[a] - out.x[b], out.y[a] - out.y[b])).sort((p, q) => p - q);
+    const L = lengths[lengths.length >> 1];
+    const letters = landingOf(
+      input.atoms.map((a, i) => ({ el: a.el, hs: mol.hs[i] })),
+      input.bonds.map(({ a, b, order }) => ({ a, b, order })),
+      (i) => ({ x: out.x[i] / L, y: out.y[i] / L }),
+      { wedges: out.wedges, hydrogens: out.hydrogens },
+      out.reads,
+    );
+    expect([...letters]).toEqual([]);
+    expect(out.wedges.map((w) => `${w.from} ${w.stereo}`)).toEqual(["13 up"]);
+    expect(out.hydrogens).toEqual([]);
+    expect(misreadCentres(input, out)).toEqual([]);
+  }, measured(4000));
+});
+
+describe("a cage's forms read more widely", () => {
+  it("draw methyllycaconitine as aconitine is drawn: no label tight, no centre misread, its C7's OH clear of every other atom", () => {
+    const input = fromSmiles(METHYLLYCACONITINE);
+    const out = layout2D(input);
+    // (the methyl of its succinimide on the fourth)
+    expect(out.wedges.length).toBe(4);
+    expect(out.hydrogens).toEqual([]);
+    expect(tight(input, out)).toEqual([]);
+    expect(misreadCentres(input, out)).toEqual([]);
+    // (the OH turned about C7, which stood half a bond from the ethyl on N: three quarters of a bond or more from every atom but its own)
+    const [c7, oh] = [11, 26];
+    expect(input.bonds.some(({ a, b }) => a === c7 && b === oh)).toBe(true);
+    const near = (d: Layout2D) => Math.min(...input.atoms.flatMap((_, a) => (a === c7 || a === oh ? [] : [Math.hypot(d.x[oh] - d.x[a], d.y[oh] - d.y[a])])));
+    expect(near(out)).toBeGreaterThanOrEqual(0.75 - 1e-6);
+  }, measured(20_000));
+
+  it("draw talatisamine so too, which was flat with a bond across another and four H's written", () => {
+    const input = fromSmiles(TALATISAMINE);
+    const [was, out] = [layout2DWithoutWiderReading(input), layout2D(input)];
+    expect(was.hydrogens.length).toBeGreaterThan(0);
+    expect(was.solid.some(Boolean)).toBe(false);
+    expect(out.hydrogens).toEqual([]);
+    expect(out.wedges.length).toBe(2);
+    expect(misreadCentres(input, out)).toEqual([]);
+  }, measured(12_000));
+
+  it("leave hederacine A as it is: drawn so, its OH would stand tight by the methyl on its N, one fault for one", () => {
+    const input = fromSmiles(HEDERACINE);
+    const out = layout2D(input);
+    expect(out).toEqual(layout2DWithoutWiderReading(input));
+    expect(tight(input, out)).toEqual([]);
+  }, measured(8000));
+});

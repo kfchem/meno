@@ -542,7 +542,10 @@ and the held-out list takes new ones. What it showed, by kind:
   the OH in the middle of the cage reads O|H: a label's H goes on the
   side away from its own bond, and a cage bond passes there; nudging the
   OH round its bond finds no better place, and placing the H by the bonds
-  around it is the drawing's rule, not the engine's. Its orientation is
+  around it is the drawing's rule, not the engine's. Drawn wider sideways
+  (2026-12-24, docs/LAYOUT-2D.md, *Room for a cage's groups and labels*)
+  its labels lie on no bond, the OH on C9 and the ring's NH still close
+  to one. Its orientation is
   done (2026-10-13): of the template views alike, the level one, its
   guanidine ring beside the cage as in the usual drawing.
 - **The solids' rules still open** (the maintainer, 2026-10-12): quinine's
