@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
+import { readMolfile } from "../../../../lib/chem/ctfile";
+import { fromCtfile } from "../../../../utils/structureParsers";
 import { drawnFromSmiles } from "../chem/testdata/identityCases";
+import { createWorkspaceDocument } from "../document";
+import { connectStoreToDocument, createEditorStore } from "../store";
 import type { Model } from "../store/types";
-import { checked, overOf, partFormula, readOf, untoldSaid, type Check } from "./checkStructures";
+import { checked, checkedInTurns, overOf, partFormula, readOf, untoldSaid, type Check } from "./checkStructures";
+import { inTurns } from "./meno";
 
 const none = new Set<Check>();
 /** What the step says of a drawing, its options at their defaults but for those kept. */
@@ -10,6 +15,41 @@ const of = (smiles: string, keep: ReadonlySet<Check> = none) => ofDrawing(drawnF
 
 const at = (id: number, el: string, x = 0, more: object = {}) => ({ id, el, x, y: 0, r: 0.9, ...more });
 const bond = (id: number, a: number, b: number, order: 1 | 2 | 3 = 1, more: object = {}) => ({ id, a, b, order, ...more });
+
+/** The first atom of `labels` with each of the others on it by a single bond, a carbon each, then its label typed on it. */
+function typed(labels: readonly string[]): Model {
+  const doc = createWorkspaceDocument();
+  const store = createEditorStore(doc);
+  connectStoreToDocument(store, doc);
+  const angle = (i: number) => (2 * Math.PI * i) / (labels.length - 1);
+  const atoms = labels.map((_, i) => (i ? at(i + 1, "C", 1.5 * Math.cos(angle(i)), { y: 1.5 * Math.sin(angle(i)) }) : at(1, "C")));
+  doc.edit("draw", (d) => ({ ...d, model: { atoms, bonds: labels.slice(1).map((_, i) => bond(100 + i, 1, i + 2)) }, nextId: 1000 }));
+  labels.forEach((label, i) => label !== "C" && store.getState().writeLabel([i + 1], label));
+  return doc.getState().model;
+}
+
+/** A V3000 file's one structure, its atoms' and its bonds' lines, as it comes into a drawing. */
+function fromFile(atoms: readonly string[], bonds: readonly string[]): Model {
+  const numbered = (lines: readonly string[]) => lines.map((l, i) => `M  V30 ${i + 1} ${l}`);
+  const ct = readMolfile(["", "", "", "  0  0  0     0  0            999 V3000", "M  V30 BEGIN CTAB", `M  V30 COUNTS ${atoms.length} ${bonds.length} 0 0 0`, "M  V30 BEGIN ATOM", ...numbered(atoms), "M  V30 END ATOM", "M  V30 BEGIN BOND", ...numbered(bonds), "M  V30 END BOND", "M  V30 END CTAB", "M  END", ""].join("\n"))!;
+  const read = fromCtfile(ct);
+  return {
+    atoms: read.atoms.map((a, i) => ({ ...a, id: i + 1, r: 0.9 })),
+    bonds: read.bonds.map((b, i) => {
+      const { endpoints, attach } = ct.bonds[i];
+      return { id: 1000 + i, a: b.a1 + 1, b: b.a2 + 1, order: b.order, ...(endpoints?.length ? { endpoints: endpoints.map((e) => e + 1), attach } : {}) };
+    }),
+  } as Model;
+}
+/** A ring's atom lines, `n` carbons around `y`, the last with `more`. */
+const ringLines = (n: number, y = 0, more = "") => Array.from({ length: n }, (_, i) => `C ${(1.4 * Math.cos((2 * Math.PI * i) / n)).toFixed(3)} ${(y + 0.5 * Math.sin((2 * Math.PI * i) / n)).toFixed(3)} 0 0${i === n - 1 ? more : ""}`);
+/** The electrons of each piece. */
+const electrons = (drawn: Model) => readOf(drawn).pieces.map((p) => p.electrons);
+/** Pieces made one structure. */
+const madeOne = (smiles: string): Model => {
+  const m = drawnFromSmiles(smiles);
+  return { ...m, atoms: m.atoms.map((a) => ({ ...a, joined: 1 })) };
+};
 
 describe("Check structures, Meno's", () => {
   it("keeps as drawn a structure with nothing to find", () => {
@@ -46,14 +86,14 @@ describe("Check structures, Meno's", () => {
   });
 
   it("keeps one it cannot tell a radical or not, and says so: a metal's own electrons, an R, a label it does not know", () => {
-    expect(of("[Cu+2]")).toEqual({ as: "drawn", untold: ["Cu"] });
+    expect(of("[Fe+2]")).toEqual({ as: "drawn", untold: ["Fe"] });
     expect(of("*c1ccccc1")).toMatchObject({ as: "drawn", untold: [expect.any(String)] });
     const unknown: Model = { atoms: [at(1, "C"), at(2, "Xyz", 1.5)], bonds: [bond(11, 1, 2)] };
     expect(ofDrawing(unknown)).toEqual({ as: "drawn", untold: ["Xyz"] });
     // (an R by its number, as it is drawn)
     expect(ofDrawing({ atoms: [at(1, "C"), at(2, "R#", 1.5, { rgroups: [1] })], bonds: [bond(11, 1, 2)] })).toEqual({ as: "drawn", untold: ["R1"] });
     // (not looked for: nothing said of it)
-    expect(of("[Cu+2]", new Set<Check>(["radicals"]))).toEqual({ as: "drawn" });
+    for (const s of ["[Fe+2]", "[Cu+2]"]) expect(of(s, new Set<Check>(["radicals"])), s).toEqual({ as: "drawn" });
   });
 
   it("counts an abbreviation as what it stands for, and says of a label alone there is nothing to check", () => {
@@ -72,6 +112,105 @@ describe("Check structures, Meno's", () => {
     expect(ofDrawing(spokes)).toEqual({ as: "drawn", untold: ["Fe"] });
     // (26 + 2 x (5 x 6 + 5))
     expect(readOf(spokes).pieces.map((p) => p.electrons)).toEqual([96]);
+  });
+
+  it("takes a typed Cp or allyl on a metal as bound to it, no radical", () => {
+    // (each by hand; Fe 26, C5H5 35, C10H15 75, Ti 22, Cl 17, Co 27, CO 14, Rh 45, PMe3 42, Pd 46, C3H5 23, PPh3 138, Na 11, Mg 12, Zn 30, CH3 9)
+    const cases: [string[], number, object][] = [
+      [["Fe", "Cp", "Cp"], 96, { untold: ["Fe"] }],
+      [["Fe", "Cp*", "Cp*"], 176, { untold: ["Fe"] }],
+      [["Ti", "Cp", "Cp", "Cl", "Cl"], 126, {}],
+      [["Co", "Cp", "CO", "CO"], 90, { untold: ["Co"] }],
+      [["Rh", "Cp*", "Cl", "Cl", "PMe3"], 196, { untold: ["Rh"] }],
+      [["Pd", "allyl", "Cl", "PPh3"], 224, {}],
+      [["Mg", "Cp", "Cp"], 82, {}],
+      [["Zn", "Cp", "C"], 74, {}],
+    ];
+    for (const [labels, count, more] of cases) {
+      const drawn = typed(labels);
+      expect(electrons(drawn), labels.join(" ")).toEqual([count]);
+      expect(ofDrawing(drawn), labels.join(" ")).toMatchObject({ as: "drawn", ...more });
+    }
+  });
+
+  it("takes a file's ring bound to a metal, its fifth carbon marked a doublet, the same, and a radical beside the ring for one", () => {
+    const five = (from: number) => [2, 1, 2, 1, 1].map((order, i) => `${order} ${from + i} ${from + ((i + 1) % 5)}`);
+    const ferrocene = (mark: string, metal = "Fe", more: string[] = [], moreBonds: string[] = []) =>
+      fromFile([...ringLines(5, 2, mark), ...ringLines(5, -2, mark), `${metal} 0 0 0 0`, "* 0 2 0 0", "* 0 -2 0 0", ...more], [...five(1), ...five(6), "1 11 12 ENDPTS=(5 1 2 3 4 5) ATTACH=ALL", "1 11 13 ENDPTS=(5 6 7 8 9 10) ATTACH=ALL", ...moreBonds]);
+    for (const mark of ["", " RAD=2"]) {
+      expect(electrons(ferrocene(mark)), mark).toEqual([96]);
+      expect(ofDrawing(ferrocene(mark)), mark).toEqual({ as: "drawn", untold: ["Fe"] });
+      // (cobaltocene: its odd electron is the metal's matter, and said to be there)
+      expect(electrons(ferrocene(mark, "Co")), mark).toEqual([97]);
+      expect(ofDrawing(ferrocene(mark, "Co")), mark).toEqual({ as: "drawn", odd: ["Co"] });
+    }
+    // (a CH2 on the ring's first carbon, a doublet's: C11H11Fe)
+    const beside = ferrocene(" RAD=2", "Fe", ["C 3 3 0 0 RAD=2"], ["1 1 14"]);
+    expect(electrons(beside)).toEqual([103]);
+    expect(ofDrawing(beside)).toEqual({ aside: "a radical: unpaired electrons on C", kind: "radical" });
+  });
+
+  it("takes a file's group at a variable place as on one of its atoms", () => {
+    // (toluene 50, chlorocyclohexane 64)
+    const six = (orders: number[]) => orders.map((order, i) => `${order} ${i + 1} ${((i + 1) % 6) + 1}`);
+    const toluene = fromFile([...ringLines(6), "* 0 0 0 0", "C 2.5 2.5 0 0"], [...six([2, 1, 2, 1, 2, 1]), "1 7 8 ENDPTS=(6 1 2 3 4 5 6) ATTACH=ANY"]);
+    const chloride = fromFile([...ringLines(6), "* 0 0 0 0", "Cl 2.5 2.5 0 0"], [...six([1, 1, 1, 1, 1, 1]), "1 7 8 ENDPTS=(3 1 2 3) ATTACH=ANY"]);
+    expect([electrons(toluene), electrons(chloride)]).toEqual([[50], [64]]);
+    expect([ofDrawing(toluene), ofDrawing(chloride)]).toEqual([{ as: "drawn" }, { as: "drawn" }]);
+  });
+
+  it("checks pieces made one structure, with no bond in any, as one: each piece's electrons its own", () => {
+    expect(electrons(madeOne("[Na+].[Cl-]"))).toEqual([10, 18]);
+    for (const s of ["[Na+].[Cl-]", "O.O", "[NH4+].[Cl-]"]) expect(ofDrawing(madeOne(s)), s).toEqual({ as: "drawn" });
+    expect(ofDrawing(madeOne("[CH3].[CH3]"))).toMatchObject({ kind: "radical" });
+    expect(ofDrawing(madeOne("[H+].[Cl-]"))).toEqual({ aside: "a part with no electrons (H+)", kind: "no electrons" });
+    // (one of them a metal whose ligands are not stated: none of it read)
+    const unstated: Model = { atoms: [at(1, "PdLn", 0, { joined: 1 }), at(2, "Cl", 4, { charge: -1, joined: 1 })], bonds: [] };
+    expect(readOf(unstated).parts).toBe(0);
+    // (nothing to read at all: said with no name in it)
+    expect(checked({ parts: 0, over: [], pieces: [] }, none)).toEqual({ aside: "no structure to check", kind: "unreadable" });
+  });
+
+  it("takes a D as a hydrogen", () => {
+    expect(electrons(typed(["C", "D"]))).toEqual([10]);
+    expect(ofDrawing(typed(["C", "D"]))).toEqual({ as: "drawn" });
+  });
+
+  it("keeps a metal's odd number of electrons and says it is one, wherever the metal's own are not told", () => {
+    // (Cu 29 + 2 x 17, Fe 26 + 3 x 17, V 23 + 4 x 17: each odd; Fe(II) even)
+    for (const [s, el, n] of [["Cl[Cu]Cl", "Cu", 63], ["Cl[Fe](Cl)Cl", "Fe", 77], ["Cl[V](Cl)(Cl)Cl", "V", 91]] as const) {
+      expect(electrons(drawnFromSmiles(s)), s).toEqual([n]);
+      expect(of(s), s).toEqual({ as: "drawn", odd: [el] });
+    }
+    expect(of("Cl[Fe]Cl")).toEqual({ as: "drawn", untold: ["Fe"] });
+    // (an R leaves the count itself open)
+    expect(Object.keys(of("*[Cu]Cl"))).toEqual(["as", "untold"]);
+  });
+
+  it("says too many bonds before a radical, and with its parts kept looks at every one of them", () => {
+    // (an O of three bonds on a carbon marked a doublet)
+    const both: Model = { atoms: [at(1, "C", 0, { radical: "doublet" }), at(2, "O", 1.5), at(3, "C", 3), at(4, "C", 1.5, { y: 1.5 })], bonds: [bond(11, 1, 2), bond(12, 2, 3), bond(13, 2, 4)] };
+    expect(ofDrawing(both)).toEqual({ aside: "an atom with more bonds than it can have (O)", kind: "valence" });
+    expect(ofDrawing(both, new Set<Check>(["valence"]))).toEqual({ aside: "a radical: unpaired electrons on C", kind: "radical" });
+    const parts = new Set<Check>(["parts"]);
+    expect(of("CCO.[H+]", parts)).toEqual({ aside: "a part with no electrons (H+)", kind: "no electrons" });
+    expect(of("CCO.[CH3]", parts)).toEqual({ aside: "a radical: unpaired electrons on C", kind: "radical" });
+    expect(of("CCO.C[Hg]", parts)).toMatchObject({ kind: "radical" });
+    expect(of("CCO.[CH2]", parts)).toMatchObject({ kind: "radical or not" });
+    expect(of("CCO.Cl[Fe]Cl", parts)).toEqual({ as: "drawn", untold: ["Fe"] });
+    expect(of("CCO.Cl[Cu]Cl", parts)).toEqual({ as: "drawn", odd: ["Cu"] });
+  });
+
+  it("is worked out in turns, the same as at once, saying how far it is, and given up where it is stopped", async () => {
+    const drawn = ["CCO", "[CH3]", "Cl[Cu]Cl", "[Na+].[Cl-]"].map((s) => drawnFromSmiles(s));
+    // (a clock that moves on with each look: every structure its own turn)
+    let t = 0;
+    const how = { now: () => (t += 100), tell: 0, pause: async () => {} };
+    const told: number[] = [];
+    const out = await inTurns((due) => checkedInTurns(drawn, none, due), { ...how, onDone: (n) => told.push(n) });
+    expect(out).toEqual(drawn.map((m) => ofDrawing(m)));
+    expect(told).toEqual([1, 2, 3]);
+    expect(await inTurns((due) => checkedInTurns(drawn, none, due), { ...how, stopped: () => true })).toBeNull();
   });
 
   it("judges too many bonds by the one rule the page marks atoms by", () => {
@@ -96,6 +235,8 @@ describe("Check structures, Meno's", () => {
     expect(untoldSaid([{ as: "drawn" }, { aside: "2 parts", kind: "parts" }])).toBeNull();
     expect(untoldSaid([{ as: "drawn", untold: ["Fe"] }, { as: "drawn" }, { as: "drawn", untold: ["R", "Fe"] }])).toBe("2 not checked for radicals (Fe, R)");
     expect(untoldSaid([{ as: "drawn", untold: ["Fe", "Co", "Ni", "R"] }])).toBe("1 not checked for radicals (Fe, Co, Ni, others)");
+    expect(untoldSaid([{ as: "drawn", odd: ["Cu"] }, { as: "drawn", odd: ["Cu"] }])).toBe("2 kept with an odd number of electrons (Cu)");
+    expect(untoldSaid([{ as: "drawn", odd: ["V"] }, { as: "drawn", untold: ["Fe"] }])).toBe("1 not checked for radicals (Fe) \u00b7 1 kept with an odd number of electrons (V)");
   });
 
   it("writes a part as its formula: its elements in the order met, how many, and its charge", () => {

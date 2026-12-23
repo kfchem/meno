@@ -31,9 +31,10 @@ export const CHECK_OPTIONS: readonly Option[] = [
 /**
  * What is said of one structure: kept as drawn - with, where it could not
  * be told whether it is a radical, the atoms that leave it open, by their
- * elements or labels (`untold`) - or set aside with why and its kind.
+ * elements or labels: `untold`, or `odd` where its electrons are an odd
+ * number all the same - or set aside with why and its kind.
  */
-export type Checked = { as: "drawn"; untold?: string[] } | { aside: string; kind: string };
+export type Checked = { as: "drawn"; untold?: string[]; odd?: string[] } | { aside: string; kind: string };
 
 /** Atoms said as a chemist reads them: their elements, each once, in the order met - "C, O". */
 export function described(atoms: readonly { el: string }[]): string {
@@ -87,11 +88,14 @@ export function readOf(drawn: Model): ReadStructure {
  * unpaired, or a part of an odd number of electrons; an atom with electrons
  * in no bond that the drawing does not say are paired - else kept as drawn,
  * the atoms that leave open whether it is a radical named with it. One with
- * no part to check, a label alone, is set aside, saying so.
+ * a transition metal and an odd number of electrons - Cu(II), Fe(III) - is
+ * kept too: an unpaired electron of the metal's own makes no radical
+ * (lib/chem/electrons), but that there is one is known, and is said.
+ * One with no part to check, a label alone, is set aside, saying so.
  */
 export function checked(read: ReadStructure, keep: ReadonlySet<Check>): Checked {
   const { parts, over, pieces, alone } = read;
-  if (!parts) return { aside: `no structure to check: ${described(alone ?? [])} alone`, kind: "unreadable" };
+  if (!parts) return { aside: alone?.length ? `no structure to check: ${described(alone)} alone` : "no structure to check", kind: "unreadable" };
   if (!keep.has("parts") && parts > 1) return { aside: `${parts} parts (a salt, or a mixture)`, kind: "parts" };
   if (!keep.has("valence") && over.length) return { aside: `an atom with more bonds than it can have (${described(over)})`, kind: "valence" };
   if (!keep.has("electrons")) {
@@ -104,17 +108,43 @@ export function checked(read: ReadStructure, keep: ReadonlySet<Check>): Checked 
   if (pieces.some((p) => p.multiplicity != null && p.multiplicity > 1)) return { aside: "a radical: an odd number of electrons, so at least one unpaired", kind: "radical" };
   const either = pieces.flatMap((p) => p.either);
   if (either.length) return { aside: `electrons in no bond on ${described(either)}: paired or not, the drawing does not say`, kind: "radical or not" };
-  const untold = [...new Set(pieces.flatMap((p) => p.beyond.map((a) => a.el)))];
-  return { as: "drawn", ...(untold.length ? { untold } : {}) };
+  const beyond = [...new Set(pieces.flatMap((p) => p.beyond.map((a) => a.el)))];
+  if (!beyond.length) return { as: "drawn" };
+  // (all its pieces' together: a label's two halves, Rh2(OAc)4's, written out with no bond between them, are one structure's)
+  const electrons = pieces.reduce<number | null>((n, p) => (n == null || p.electrons == null ? null : n + p.electrons), 0);
+  return electrons != null && electrons % 2 !== 0 ? { as: "drawn", odd: beyond } : { as: "drawn", untold: beyond };
 }
 
-/** What the step's line adds where it could not be told of some it kept whether they are radicals: how many, and the atoms that leave it open - "2 not checked for radicals (Fe, R)". */
+/**
+ * Structures drawn read and checked one after another (`readOf`, `checked`),
+ * in turns that let the page go on between two of them where one is up
+ * (`due`; ./meno `inTurns`): how many are done, at each.
+ */
+export function* checkedInTurns(drawn: readonly Model[], keep: ReadonlySet<Check>, due: () => boolean): Generator<number, Checked[]> {
+  const answers: Checked[] = [];
+  for (const m of drawn) {
+    if (answers.length && due()) yield answers.length;
+    answers.push(checked(readOf(m), keep));
+  }
+  return answers;
+}
+
+/**
+ * What the step's line adds of those it kept whose electrons the drawing
+ * does not tell, each with the atoms that leave them open: how many could
+ * not be told to be radicals or not - "2 not checked for radicals (Fe, R)" -
+ * and how many have an odd number of them, so at least one unpaired - "1
+ * kept with an odd number of electrons (Cu)".
+ */
 export function untoldSaid(answers: readonly Checked[]): string | null {
-  const untold = answers.flatMap((a) => ("as" in a && a.untold ? [a.untold] : []));
-  if (!untold.length) return null;
-  const named = [...new Set(untold.flat())];
-  const shown = named.length > UNTOLD_NAMED ? [...named.slice(0, UNTOLD_NAMED), "others"] : named;
-  return `${untold.length} not checked for radicals (${shown.join(", ")})`;
+  const line = (of: "untold" | "odd", words: string) => {
+    const found = answers.flatMap((a) => ("as" in a && a[of] ? [a[of]] : []));
+    if (!found.length) return [];
+    const named = [...new Set(found.flat())];
+    const shown = named.length > UNTOLD_NAMED ? [...named.slice(0, UNTOLD_NAMED), "others"] : named;
+    return [`${found.length} ${words} (${shown.join(", ")})`];
+  };
+  return [...line("untold", "not checked for radicals"), ...line("odd", "kept with an odd number of electrons")].join(" \u00b7 ") || null;
 }
 
 /** How many of the atoms that leave it open the step's line names. */

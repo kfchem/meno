@@ -58,10 +58,10 @@ import { cubeGrid } from "../../../../../lib/calc/cube";
 import { resultKey, resultsOn } from "../../../../../lib/calc/results";
 import { firstFrame } from "../../utils/firstTurn";
 import { emptyIn, energiesBy, energyLevels, fillExit, inputEntries, keepRun, keptOf, keptRun, laidOver, LAID_OVER, seenAs, viewKeptOrFirst, ranAs, ranEmpty, resultsOf, runStep as runMenoStep, showRun, whyNot, withResults, type RunResults, type RunWith, type Worked } from "../../workflow/run";
-import { compoundKeysAsked, DRAWN_AND_3D, runDuplicatesDrawnInTurns, runMenoInTurns } from "../../workflow/meno";
+import { compoundKeysAsked, DRAWN_AND_3D, inTurns, runDuplicatesDrawnInTurns, runMenoInTurns } from "../../workflow/meno";
 import { ENUMERATE_STOPPED, enumerateStopped, runMenoDrawnOff } from "../../workflow/enumerateOff";
 import { atomMapPlan, atomMapSet, moleculeOfEntry, rebondKeysAsked, rebondKeysKnown, REBOND_WORKING_AFTER_MS, type EntriesMapped } from "../../workflow/structureSteps";
-import { CHECKS, checked, readOf, untoldSaid, type Checked } from "../../workflow/checkStructures";
+import { CHECKS, checkedInTurns, untoldSaid, type Checked } from "../../workflow/checkStructures";
 import { mapOntoOff } from "../../chem/mapProducts";
 import { valenceFlagged } from "../../workflow/enumerateChecks";
 import { perceiveStereo } from "../../workflow/configurations";
@@ -428,9 +428,14 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
    * *Check structures*, Meno's own reading of each structure drawn
    * (workflow/checkStructures): its parts, too many bonds, its electrons -
    * each kept as drawn or set aside, saying why, never one changed. It asks
-   * no plugin.
+   * no plugin. Worked out in turns that let the page go on, as Duplicates
+   * is, its card saying how many it has been through; stopped, nothing is
+   * put in.
    */
   async function checkDrawn(id: number, at: number): Promise<void> {
+    // (working already: Run pressed again meanwhile starts nothing)
+    if (get().menoWorking[id]) return;
+    menoStops.delete(id);
     const d = doc.getState();
     const step = stepOf(d, id)!;
     const key = inputKey(d, step, "meno");
@@ -440,31 +445,50 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
     if (!entries.length) return void fail(id, "Nothing came in", at, key);
     const own = stepValues(step);
     const keep = new Set(CHECKS.filter((k) => own[k] === "keep"));
-    let answers: Checked[];
+    const working = (patch: { done: number } | null) =>
+      set((prev) => {
+        const rest = { ...prev.menoWorking };
+        if (patch) rest[id] = { since: at, total: entries.length, ...patch };
+        else delete rest[id];
+        return { ...prev, menoWorking: rest };
+      });
+    const how = { onDone: (done: number) => working({ done }), stopped: () => menoStops.has(id) };
+    let answers: Checked[] | null;
+    working({ done: 0 });
     try {
       // (a structure with a metal whose ligands are not stated is not read: set aside, and said why - lib/chem/ligandsNotStated)
       const said = await notStatedAside<Checked>(
         entries.map((e) => e.drawn),
-        async (asked) => asked.map((drawn) => checked(readOf(drawn), keep)),
+        async (asked) => (await inTurns((due) => checkedInTurns(asked, keep, due), how)) ?? "",
         { aside: NOT_STATED_CHECK_WHY, kind: LIGANDS_NOT_STATED },
       );
-      if (typeof said === "string") return void fail(id, said, at, key);
-      answers = said;
+      // (stopped between two: no answers)
+      answers = typeof said === "string" ? null : said;
     } catch (e) {
       return void fail(id, message(e), at, key);
+    } finally {
+      menoStops.delete(id);
+      working(null);
     }
-    if (!stepOf(doc.getState(), id)) return;
+    const still = stepOf(doc.getState(), id);
+    if (!still) return;
+    if (!answers) {
+      const took = Date.now() - at;
+      const as = { kind: still.kind, ...(step.options ? { options: step.options } : {}) };
+      return void doc.edit("stop step", (x) => setRan(keepRun(x, still), id, { at, ok: false, stopped: true, said: `Stopped after ${clock(took)}`, input: key, took, ...as }));
+    }
+    const each = answers;
     // (a record without the status it came in with: what this step says of it is its own)
     const carried = (e: DrawnEntry) => {
       const { status: _status, ...rest } = e.record ?? {};
       return Object.keys(rest).length ? rest : undefined;
     };
-    const kept = entries.flatMap((e, i) => ("as" in answers[i] ? [{ ...e, record: carried(e) }] : []));
+    const kept = entries.flatMap((e, i) => ("as" in each[i] ? [{ ...e, record: carried(e) }] : []));
     const aside = entries.flatMap((e, i) => {
-      const a = answers[i];
+      const a = each[i];
       return "aside" in a ? [{ ...e, record: { ...carried(e), status: { aside: a.aside } } }] : [];
     });
-    doc.edit("run step", (x) => ranAs(x, id, { ok: true, holds: "structures", kept, aside, said: [drawnSaid(answers), untoldSaid(answers)].filter(Boolean).join(" \u00b7 ") }, key, { ...w, byOf, now: at }));
+    doc.edit("run step", (x) => ranAs(x, id, { ok: true, holds: "structures", kept, aside, said: [drawnSaid(each), untoldSaid(each)].filter(Boolean).join(" \u00b7 ") }, key, { ...w, byOf, now: at }));
   }
 
   /**
