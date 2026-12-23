@@ -168,25 +168,33 @@ describe("an N-aryl oxaziridine's N, pasted as a SMILES", () => {
     });
 });
 
-describe("a sulfur, a phosphorus or a selenium centre with a lone pair, as a SMILES, no plugin at hand", () => {
+describe("a sulfur, a phosphorus or a selenium centre as a SMILES, no plugin at hand", () => {
   /**
    * Each SMILES, `#` the centre's mark, and its atoms round that centre in the order OpenSMILES takes them (the atom written before it, its
    * lone pair, then the rest as written, a ring-closure digit's atom where the digit stands), counted by hand. `@` is anticlockwise seen
-   * from the first, -1 by `handSense`; `@@` clockwise, +1.
+   * from the first, -1 by `handSense`; `@@` clockwise, +1. A centre with four groups and no lone pair (a sulfoximine's S) has two marks.
    */
   const LP = "lp" as const;
-  const CENTRES: { name: string; smiles: string; at: number; round: (number | "lp")[] }[] = [
+  const CENTRES: { name: string; smiles: string; at: number; round: (number | "lp")[]; marks?: number }[] = [
     { name: "ethyl phenyl sulfoxide", smiles: "CC[S#](=O)c1ccccc1", at: 2, round: [1, LP, 3, 4] },
     { name: "isopropyl phenyl sulfoxide", smiles: "CC(C)[S#](=O)c1ccccc1", at: 3, round: [1, LP, 4, 5] },
     { name: "tert-butyl phenyl sulfoxide", smiles: "CC(C)(C)[S#](=O)c1ccccc1", at: 4, round: [1, LP, 5, 6] },
     { name: "phenyl p-tolyl sulfoxide", smiles: "Cc1ccc(cc1)[S#](=O)c1ccccc1", at: 7, round: [4, LP, 8, 9] },
     { name: "omeprazole", smiles: "COc1ccc2[nH]c(nc2c1)[S#](=O)Cc1ncc(C)c(OC)c1C", at: 11, round: [7, LP, 12, 13] },
     { name: "modafinil", smiles: "NC(=O)C[S#](=O)C(c1ccccc1)c1ccccc1", at: 4, round: [3, LP, 5, 6] },
-    { name: "an N-tert-butanesulfinyl imine", smiles: "CC(C)(C)[S#](=O)/N=C/c1ccccc1", at: 4, round: [1, LP, 5, 6] },
+    { name: "an N-tert-butanesulfinyl imine, E", smiles: "CC(C)(C)[S#](=O)/N=C/c1ccccc1", at: 4, round: [1, LP, 5, 6] },
+    { name: "an N-tert-butanesulfinyl imine, Z", smiles: "CC(C)(C)[S#](=O)/N=C\\c1ccccc1", at: 4, round: [1, LP, 5, 6] },
+    { name: "an N-tert-butanesulfinyl ketimine, E", smiles: "CC(C)(C)[S#](=O)/N=C(C)/c1ccccc1", at: 4, round: [1, LP, 5, 6] },
+    { name: "tert-butanesulfinamide", smiles: "CC(C)(C)[S#](N)=O", at: 4, round: [1, LP, 5, 6] },
     { name: "an N-benzyl tert-butanesulfinamide", smiles: "CC(C)(C)[S#](=O)NCc1ccccc1", at: 4, round: [1, LP, 5, 6] },
+    { name: "an N-(1-phenylethyl) tert-butanesulfinamide", smiles: "CC(C)(C)[S#](=O)N[C@@H](C)c1ccccc1", at: 4, round: [1, LP, 5, 6] },
     { name: "methyl p-toluenesulfinate", smiles: "CO[S#](=O)c1ccc(C)cc1", at: 2, round: [1, LP, 3, 4] },
+    { name: "isopropyl benzenesulfinate", smiles: "CC(C)O[S#](=O)c1ccccc1", at: 4, round: [3, LP, 5, 6] },
     { name: "allicin's thiosulfinate", smiles: "C=CCS[S#](=O)CC=C", at: 4, round: [3, LP, 5, 6] },
     { name: "a sulfilimine", smiles: "CC[S#](=Nc1ccccc1)c1ccccc1", at: 2, round: [1, LP, 3, 10] },
+    { name: "an N-tosyl sulfilimine", smiles: "CC(C)[S#](=NS(=O)(=O)c1ccc(C)cc1)c1ccccc1", at: 3, round: [1, LP, 4, 15] },
+    { name: "a sulfoximine with its NH", smiles: "C[S#](=N)(=O)c1ccccc1", at: 1, round: [0, 2, 3, 4], marks: 2 },
+    { name: "an N-methyl S-isopropyl sulfoximine", smiles: "CC(C)[S#](=O)(=NC)c1ccccc1", at: 3, round: [1, 4, 5, 7], marks: 2 },
     { name: "2-methylthiolane 1-oxide", smiles: "O=[S#]1CCC[C@H]1C", at: 1, round: [0, LP, 5, 2] },
     { name: "2-methylthiolane 1-oxide, its carbon left open", smiles: "O=[S#]1CCCC1C", at: 1, round: [0, LP, 5, 2] },
     { name: "4-methylthiane 1-oxide", smiles: "O=[S#]1CC[C@H](C)CC1", at: 1, round: [0, LP, 7, 2] },
@@ -196,15 +204,15 @@ describe("a sulfur, a phosphorus or a selenium centre with a lone pair, as a SMI
     { name: "isopropyl phenyl selenoxide", smiles: "CC(C)[Se#](=O)c1ccccc1", at: 3, round: [1, LP, 4, 5] },
   ];
 
-  it.each(CENTRES)("$name is drawn with its configuration on a single bond, each hand its own, the same typed, pasted, in a conversation and cleaned up", async ({ smiles, at, round }) => {
+  it.each(CENTRES)("$name is drawn with its configuration on a single bond, each hand its own, the same typed, pasted, in a conversation and cleaned up", async ({ smiles, at, round, marks: many = 1 }) => {
     const { smilesDrawing, ownSmilesPlaced, withoutStereoOpen } = await import("./fromSmiles");
     const said: string[] = [];
     for (const [mark, sense] of [["@", -1], ["@@", 1]] as const) {
       const text = smiles.replace("#", mark);
       const pasted = withoutStereoOpen(await paste(text));
       const marks = pasted.bonds.filter((b) => (b.stereo === "up" || b.stereo === "down") && b.narrow === pasted.atoms[at].id);
-      expect(marks, text).toHaveLength(1);
-      expect(marks[0].order, `${text}: no double bond wedged`).toBe(1);
+      expect(marks, text).toHaveLength(many);
+      for (const b of marks) expect(b.order, `${text}: no double bond wedged`).toBe(1);
       expect(handSense(pasted, at, round), text).toBe(sense);
       const read = identityOfDrawn(labelsDrawnOut(pasted)).text;
       expect(read, text).toBe(identity(smilesInput(text)).text);
@@ -219,6 +227,29 @@ describe("a sulfur, a phosphorus or a selenium centre with a lone pair, as a SMI
       expect(again.map((b) => [b.id, b.stereo]), `${text}, cleaned up`).toEqual(marks.map((b) => [b.id, b.stereo]));
     }
     expect(said[0]).not.toBe(said[1]);
+  });
+
+  it("keeps a sulfinyl imine's E and Z beside its S: four isomers, the S and the phenyl drawn on the sides of N=C the text gives", async () => {
+    const { withoutStereoOpen } = await import("./fromSmiles");
+    const ids = new Set<string>();
+    for (const mark of ["@", "@@"])
+      for (const [slash, together] of [["/", false], ["\\", true]] as const) {
+        // (C0 C1 C2 C3 S4 O5 N6 C7 c8: S/N=C/c trans, E; S/N=C\c cis, Z)
+        const text = `CC(C)(C)[S${mark}](=O)/N=C${slash}c1ccccc1`;
+        const drawn = withoutStereoOpen(await paste(text));
+        const [s, n, c, ph] = [4, 6, 7, 8].map((i) => drawn.atoms[i]);
+        const side = (p: { x: number; y: number }) => Math.sign((c.x - n.x) * (p.y - n.y) - (c.y - n.y) * (p.x - n.x));
+        expect(side(s) * side(ph), text).toBe(together ? 1 : -1);
+        ids.add(identityOfDrawn(labelsDrawnOut(drawn)).text);
+      }
+    expect(ids.size).toBe(4);
+  });
+
+  it("says an imine's E or Z is left open where the text gives only the S, and still draws the S", async () => {
+    const { structureFromSmiles } = await import("./fromSmiles");
+    const drawn = await structureFromSmiles("CC(C)(C)[S@](=O)N=Cc1ccccc1", MENO);
+    expect(drawn.stereoOpen).toMatchObject({ centres: 0, bonds: 1 });
+    expect(handSense(drawn, 4, [1, LP, 5, 6])).toBe(-1);
   });
 
   it("adds no mark at any other atom: tert-butyl phenyl sulfoxide has the one, with no centre but its S", async () => {
