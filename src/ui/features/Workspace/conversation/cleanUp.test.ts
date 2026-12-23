@@ -396,6 +396,34 @@ describe("clean_up: what it keeps, what it takes by a part, and what it refuses"
     expect(atomForAtom(mine)).toEqual(atomForAtom(doc.getState().model));
   });
 
+  it("leaves a group an arrow is drawn to drawn out, the arrow on it, and says so where every group was asked for by name - the screen's drawing atom for atom (docs/LAYOUT-2D.md, *What a group is left drawn for*)", async () => {
+    // (4-(tert-butyldimethylsilyloxy)butanol, a fluoride beside it: an arrow from the F to the Si)
+    const silyl = await awry(FOR.labels);
+    const si = silyl.atoms.find((a) => a.el === "Si")!;
+    const m: Model = { atoms: [...silyl.atoms, { id: 90, el: "F", x: si.x + L, y: si.y + 3 * L, r: 0.3, charge: -1 }], bonds: silyl.bonds };
+    const relations = [{ id: 1, kind: "electrons" as const, ends: [{ atom: 90 }, { atom: si.id }] }];
+    const p = page(m);
+    p.doc.reset({ ...p.doc.getState(), relations, nextRelationId: 2 });
+    await p.cleanUpCalled({ ids: ["structure:1"], options: { labels: "byName" } });
+    const said = "1 group was left drawn out, because of an arrow drawn to it.";
+    expect(p.answers()).toEqual([{ ok: true, answer: expect.objectContaining({ left: said }) }]);
+    const mine = p.doc.getState();
+    // (what is on the Si written by its own name)
+    expect(mine.model.atoms.map((a) => a.el).sort()).toEqual(["C", "C", "C", "C", "F", "Me", "Me", "O", "O", "Si", "t-Bu"]);
+    expect(mine.relations).toEqual(relations);
+    const doc = createWorkspaceDocument();
+    doc.reset({ ...doc.getState(), model: m, relations, nextRelationId: 2, nextId: 200 });
+    const store = createEditorStore(doc);
+    connectStoreToDocument(store, doc);
+    await expect(cleanUp(store, si.id, askedOf({ labels: "byName" }))).rejects.toThrow(said);
+    expect(atomForAtom(mine.model)).toEqual(atomForAtom(doc.getState().model));
+    // (no arrow: the group is written, and nothing is said)
+    const q = page(m);
+    await q.cleanUpCalled({ ids: ["structure:1"], options: { labels: "byName" } });
+    expect(q.answers()).toEqual([{ ok: true, answer: expect.not.objectContaining({ left: expect.anything() }) }]);
+    expect(q.doc.getState().model.atoms.some((a) => a.el === "OTBS")).toBe(true);
+  });
+
   it("lays an arrow with an end on what it moved again, as the screen does: its bend and side let go, what it means kept (docs/REFERENCES.md, *Move, turn, Clean-up*)", async () => {
     // (butan-2-ol drawn awry in the frame and an alkoxide's O, 6, beside it: an arrow from the O's lone pair onto C2 bent by hand, and one between C1 and C3 set on a side by hand, dashed, coloured)
     const at = (k: number, up: number) => ({ x: 40 + k * L * Math.cos(Math.PI / 6), y: 30 + up * L });

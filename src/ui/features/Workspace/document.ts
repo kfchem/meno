@@ -932,7 +932,9 @@ function oneAtom(a: Atom): boolean {
  * placed, drawn out in the style it is placed in - chem/cleanUp). A double
  * bond into the label that could have an E and a Z is marked open, as the
  * label showed neither (chem/openAtLabel) - but where the group lies as it
- * was drawn (`abbrev`).
+ * was drawn (`abbrev`). Its atoms and bonds take the label's colour and
+ * highlight, and the atom it is attached by its number shown; all of them
+ * stay a part of the structure the label was a part of.
  */
 export function expandAbbreviation(doc: WorkspaceDocument, id: number, group?: GroupStructure, style: DrawingStyle = styleOf(doc.style)): WorkspaceDocument {
   const atoms = doc.model.atoms;
@@ -987,6 +989,7 @@ export function expandAbbreviation(doc: WorkspaceDocument, id: number, group?: G
       return { x: h.x + x * ownMath.cos(t.turn) - y * ownMath.sin(t.turn), y: h.y + x * ownMath.sin(t.turn) + y * ownMath.cos(t.turn) };
     });
   })();
+  const look = group ? {} : { ...(a.color ? { color: a.color } : {}), ...(a.highlight ? { highlight: a.highlight } : {}) };
   const atomOf = (k: number): Atom => {
     const { x: _x, y: _y, z, stereoCentre, ...chem } = s.atoms[k];
     return {
@@ -999,6 +1002,9 @@ export function expandAbbreviation(doc: WorkspaceDocument, id: number, group?: G
       // (in perspective, as Clean-up draws a cage)
       ...(z != null ? { z } : {}),
       ...(stereoCentre ? { stereoCentre: true } : {}),
+      ...look,
+      ...(k === head && !group && a.numberShown ? { numberShown: a.numberShown } : {}),
+      ...(!group && a.joined != null ? { joined: a.joined } : {}),
     };
   };
   const nextAtoms = atoms.map((x) => (x.id === id ? atomOf(head) : x));
@@ -1028,6 +1034,7 @@ export function expandAbbreviation(doc: WorkspaceDocument, id: number, group?: G
       ...(b.display ? { display: b.display } : {}),
       ...bondChem(b),
       ...(b.endpoints ? { endpoints: b.endpoints.map((e) => ids[e]) } : {}),
+      ...look,
     });
   }
   const drawn: Model = { atoms: nextAtoms, bonds: nextBonds };
@@ -1113,7 +1120,10 @@ export type WrittenAsLabel = { atoms: readonly number[]; at: number; label: stri
  * standing for the group as the label does (drawn out again as the
  * dictionary draws it). A group that is not so attached is left as it is.
  * A double bond into a label carries no mark of an open E or Z: a label
- * shows neither (chem/openAtLabel).
+ * shows neither (chem/openAtLabel). A label takes the colour, the
+ * highlight and the number shown of the atom it stands at: Clean-up writes
+ * a group of one look only. It stays a part of the structure the atom was
+ * a part of (`Atom.joined`).
  */
 export function writtenAsLabels(doc: WorkspaceDocument, groups: readonly WrittenAsLabel[]): WorkspaceDocument {
   let atoms = doc.model.atoms;
@@ -1130,7 +1140,7 @@ export function writtenAsLabels(doc: WorkspaceDocument, groups: readonly Written
     const held = isElementSymbol(g.label) ? placedAbbreviation(g.label, toward, NOMINAL_BOND_LENGTH) : null;
     atoms = atoms.flatMap((a) =>
       a.id === g.at
-        ? [{ id: a.id, x: a.x, y: a.y, r: a.r, el: g.label, ...(held ? { abbrev: { ...held, ...(toward ? { toward } : {}) } } : {}) }]
+        ? [{ id: a.id, x: a.x, y: a.y, r: a.r, el: g.label, ...(a.color ? { color: a.color } : {}), ...(a.highlight ? { highlight: a.highlight } : {}), ...(a.numberShown ? { numberShown: a.numberShown } : {}), ...(a.joined != null ? { joined: a.joined } : {}), ...(held ? { abbrev: { ...held, ...(toward ? { toward } : {}) } } : {}) }]
         : ids.has(a.id)
           ? []
           : [a],

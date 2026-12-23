@@ -14,7 +14,7 @@ import { styleOf } from "../../../../lib/chem/style";
 import { parity } from "../../../../lib/chem/perception/stereo/geometry";
 import { linkAngleHeld, LINK_ANGLE } from "../../../../lib/layout/chairTurns";
 import type { Relayout, WrittenAsLabel } from "../document";
-import { CleanUpSuperseded, drawnAfresh, DRAWN_FLAT, hydrogensReferredTo, partOf, type CleanUpPage } from "../chem/cleanUp";
+import { CleanUpSuperseded, drawnAfresh, DRAWN_FLAT, partOf, tiesOf, type CleanUpPage } from "../chem/cleanUp";
 import { gapsOfAll, gapsWithin } from "../chem/crossings";
 import { identityOfDrawn } from "../chem/identityOf";
 import { stereoOf } from "../chem/engineLayout";
@@ -335,18 +335,19 @@ export async function drawnFlatOn(store: CleanUpPage, rings: readonly (readonly 
   const style = styleOf(store.getState().docStyle);
   const expanded = store.getState().justExpanded();
   // (each H something on the page refers to drawn again, the same atom, as Clean-up draws it: chem/cleanUp `hydrogensReferredTo`)
-  const referred = hydrogensReferredTo(store.getState().relations, model);
+  // (and no group written that an arrow or an atom map on the page has atoms of)
+  const { referred, tied } = tiesOf(store.getState());
   const changes: Relayout[] = [];
   const labels: WrittenAsLabel[] = [];
   for (const ids of whole) {
-    const c = await drawnAfresh(partOf(model, ids), { kind: "drawn", expanded, referred }, DRAWN_FLAT, style);
+    const c = await drawnAfresh(partOf(model, ids), { kind: "drawn", expanded, referred, tied }, DRAWN_FLAT, style);
     changes.push(c.change);
     labels.push(...c.labels);
   }
   for (const s of beside) {
     const part = partOf(model, s.ids);
     // (every group drawn out: no label is written on what is laid flat beside what stays as drawn)
-    const c = await drawnAfresh(part, { kind: "drawn", expanded, referred }, { ...DRAWN_FLAT, labels: "drawnOut" }, style);
+    const c = await drawnAfresh(part, { kind: "drawn", expanded, referred, tied }, { ...DRAWN_FLAT, labels: "drawnOut" }, style);
     if (c.labels.length) return FLAT_NOT_BESIDE;
     const made = flatBeside(part, s.rings, c.change);
     if ("refused" in made) return made.refused;

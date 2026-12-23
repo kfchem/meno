@@ -14,7 +14,7 @@ import type { Arrow, Model } from "../store/types";
 import { chair } from "../../../../lib/layout/testdata/projections";
 import { ALIKE_NOT_TURNED, mappedSteps, saysWayRound, SHARE_TOO_LITTLE, stepsHolding } from "./alikeAcross";
 import { reactionOf } from "./atomMap";
-import { cleanUp, CleanUpRefused, NotDrawnAlike } from "./cleanUp";
+import { cleanUp, CleanUpRefused, NotAllAsAsked } from "./cleanUp";
 import { cleanUpRowsAt } from "./cleanUpRows";
 import { nextFree } from "./engineLayout";
 import { identityOfDrawn } from "./identityOf";
@@ -221,9 +221,9 @@ describe("Alike across the arrow: what is not drawn alike", () => {
       const { model, arrows } = schemeOf(smiles, [n]);
       const own = await cleaned(model, arrows, OWN);
       const alike = await cleaned(model, arrows, ALIKE);
-      expect(alike.said, what).toBeInstanceOf(NotDrawnAlike);
+      expect(alike.said, what).toBeInstanceOf(NotAllAsAsked);
       expect(alike.said!.message, what).toBe(SHARE_TOO_LITTLE);
-      expect([...(alike.said as NotDrawnAlike).atoms].sort((a, b) => a - b), what).toEqual(alike.model.atoms.map((a) => a.id).sort((a, b) => a - b));
+      expect([...(alike.said as NotAllAsAsked).atoms].sort((a, b) => a - b), what).toEqual(alike.model.atoms.map((a) => a.id).sort((a, b) => a - b));
       expect(alike.model, what).toEqual(own.model);
     }
   });
@@ -250,7 +250,7 @@ describe("Alike across the arrow: what is not drawn alike", () => {
     const arrow = { ...levelArrow(9001, 4 * k, 8 * k, 0), atomMap: heldMap(model, ids(left), ids(right), new Map(ids(right).map((id, j) => [id, ids(left)[j]]))) };
     const own = await cleaned(model, [arrow], OWN);
     const alike = await cleaned(model, [arrow], ALIKE);
-    expect(alike.said).toBeInstanceOf(NotDrawnAlike);
+    expect(alike.said).toBeInstanceOf(NotAllAsAsked);
     expect(alike.said!.message).toBe(ALIKE_NOT_TURNED);
     expect(alike.model).toEqual(own.model);
   });

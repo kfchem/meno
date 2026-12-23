@@ -17,7 +17,7 @@
 import { readRef, refText } from "../../../../lib/chem/reference";
 import { CLEAN_UP_DEFAULTS, CLEAN_UP_ROWS, optionsForm, optionsRead, type CleanUpOptions } from "../../../../lib/chem/cleanUpOptions";
 import { mappedSteps, stepsHolding } from "../chem/alikeAcross";
-import { cleanUp, CleanUpRefused, failureSaid, fragmentsHolding, NotDrawnAlike, partSelected, type CleanUpPage } from "../chem/cleanUp";
+import { cleanUp, CleanUpRefused, failureSaid, fragmentsHolding, NotAllAsAsked, partSelected, type CleanUpPage } from "../chem/cleanUp";
 import { cleanUpRowsAt } from "../chem/cleanUpRows";
 import { listSaid } from "../chem/nameLookup";
 import type { Relayout, WorkspaceDocument, WrittenAsLabel } from "../document";
@@ -117,6 +117,7 @@ export async function planCleanUp(page: WorkspaceDocument, scope: Scope, args: R
       arrows: page.arrows,
       pluses: page.pluses,
       relations: page.relations ?? [],
+      structureMaps: page.structureMaps ?? [],
       relayout: (change, labels = []) => {
         kept = { change, labels };
       },
@@ -126,8 +127,8 @@ export async function planCleanUp(page: WorkspaceDocument, scope: Scope, args: R
   try {
     await cleanUp(onPage, around, options, byPart.length ? { part } : {});
   } catch (e) {
-    // (what could not be drawn alike was cleaned up all the same: said, its structures named as cleaned)
-    if (e instanceof NotDrawnAlike) left = { said: e.message, atoms: [] };
+    // (what could not be drawn alike, or a group left drawn out, was cleaned up all the same: said, its structures named as cleaned)
+    if (e instanceof NotAllAsAsked) left = { said: e.message, atoms: [] };
     else if (!(e instanceof CleanUpRefused)) return no(sentence(failureSaid(e) ?? "The structure changed while it was being cleaned up, so nothing was moved"), "", CLEAN_UP_EXAMPLE);
     else left = { said: e.message, atoms: e.atoms };
   }

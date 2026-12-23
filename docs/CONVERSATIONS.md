@@ -1127,6 +1127,9 @@ person's draws, atom for atom.
   nothing is laid out, the call is refused in those words. One drawn so
   already is refused as that, nothing made; where some are left and the
   rest is drawn so already, the refusal says both, and names the rest.
+  Asked for every group by its name, how many stayed drawn for what is tied
+  to them or put on part of them, and why, is said in `left` too, in the
+  words the screen shows (LAYOUT-2D.md, *What a group is left drawn for*).
 - **Planned, then made.** The plan runs Clean-up on the page as it is,
   off the drawing's thread as the person's runs, and keeps the one page
   call it ends in (store `relayout`) without making it; the making is that

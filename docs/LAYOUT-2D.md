@@ -2635,6 +2635,55 @@ chem/cleanUp `hydrogensReferredTo`).
   exactly as before. A caption names a structure, not an atom of it, and
   does not keep an H drawn.
 
+### What a group is left drawn for
+
+Clean-up writes a group by its name by taking its atoms off the page but
+one, the label's. What was tied to the atoms taken away, or put on them,
+would go with them, and nobody would be told. So a group stays drawn out
+where the page has something on its atoms - that group alone; the others
+of the same structure are written as before (chem/cleanUp `heldDrawn`,
+chem/tiedTo):
+
+- **An arrow.** The atom an electron-pushing arrow or an arrow between
+  atoms has an end on goes into no label, nor do the two atoms of a gap;
+  of a bond with an end on it, no label takes in both atoms. With an
+  arrow from the C=O of a Boc-NH to its O, the Boc-NH is drawn and an OTBS
+  in the same structure is written; with one from the N to the N-C bond,
+  the N is drawn and Boc is written on it. A bond that leaves a group
+  stays where the label is written, and holds nothing: an arrow on the
+  bond from the chain to an OTBS leaves the OTBS to be written.
+- **An atom map that stands**, on a reaction arrow or between two
+  structures without one: every atom of the drawings it was made of. A
+  label it was made of is left as it is, in every choice, for drawn out it
+  would be other atoms. A map that no longer stands - a structure of it
+  changed since - holds nothing back.
+- **What is put on part of a group**: a colour, a highlight or a number
+  shown that is not one and the same on all of it, a mark of what was hard
+  to read, a single bond drawn bold, hashed or dashed. A group all of one
+  look is written, and its label takes it; a label drawn out
+  gives its colour and highlight to the atoms and bonds it becomes
+  (document `writtenAsLabels`, `expandAbbreviation`).
+
+A label on the page with any of these is written again as it was, in no
+larger one: Boc with an arrow on it, on an N, stays Boc and does not
+become NHBoc. *Drawn out* draws it out as asked, and an end on the label is
+then on the atom it is attached by.
+
+The key says nothing of a group left drawn: it writes a group only where
+that reads better. Asked for every group by its name, or for every label to
+be drawn out, Clean-up says how many it left and why, in one line, on the
+screen and in a conversation's answer: "2 groups were left drawn out,
+because of arrows drawn to them." (tiedTo `staySaid`). A group of which
+only one atom stays drawn - Boc written beside its N - is not counted.
+
+Beside the count of a structure's atoms, the atoms and bonds its arrows
+and maps name are looked for in what was laid out (tiedTo `tiesKept`);
+where one is gone the structure is laid out once more, the labels on the
+page kept and no other written.
+
+Words near an atom hold nothing: a caption names the structure, by one of
+its atoms, and is kept beside it whichever atoms are written by name.
+
 ### Fewer H's, or none
 
 *Clean up with options*, *Hydrogens*, says how many of its stereocentres'

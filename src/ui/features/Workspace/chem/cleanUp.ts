@@ -12,7 +12,7 @@ import { styleOf, type DrawingStyle } from "../../../../lib/chem/style";
 import { useAppSettings } from "../../../../lib/settings/appSettings";
 import type { Layout2D } from "../../../../lib/layout/engine";
 import { emptyWorkspaceDocument, endpointsHeld, expandAbbreviation, relayout, writtenAsLabels, type LabelDrawnOut, type WorkspaceDocument, type WrittenAsLabel } from "../document";
-import type { EditorState, Model, Sel } from "../store/types";
+import type { Atom, EditorState, Model, Sel } from "../store/types";
 import type { Relation } from "../../../../lib/chem/relation";
 import { gapsOfAll, gapsWhereMoved } from "./crossings";
 import { drawingOf, readAs, undrawnHydrogens } from "./drawing";
@@ -44,6 +44,8 @@ import * as ownMath from "../../../../lib/ownMath";
 import { CLEAN_UP_DEFAULTS, type BondLies, type CleanUpOptions } from "../../../../lib/chem/cleanUpOptions";
 import { bondTurn, heldInDepth, inPerspective, NOT_TURNED, placesAfter, relayoutTurned, turnAsked, whereItLay } from "./wayRound";
 import { drawnAlike, mappedSteps, stepsHolding } from "./alikeAcross";
+import { staySaid, tiedOn, tiesKept, type Stayed, type Tied } from "./tiedTo";
+import { ON_ANOTHER } from "../utils/layoutMarks";
 
 /**
  * An atom and every atom bonded to it, however far along - a haptic bond
@@ -238,6 +240,48 @@ function keptDrawn(part: Model, expanded: ReadonlySet<number>, referred: Readonl
   const drawing = drawingOf(part);
   for (const b of drawing.bonds) if (b.wedge) keep.add(part.atoms[b.wedge.narrow].id);
   return keep;
+}
+
+/**
+ * What of `m` - a structure, the labels on it `out` drawn out - no label takes in for what the page names of it (`tied`) or for what is
+ * put on part of it (docs/LAYOUT-2D.md, *What a group is left drawn for*), each with why. Atoms: each an arrow has an end on, or a map
+ * that stands was made of; each with a mark of what was unsure of it as it was read (but one of the layout's own for an atom lying on
+ * another, which a new layout answers). Bonds, no label taking in both atoms of one: each an arrow has an end on, each with such a mark, each
+ * single one drawn bold, hashed or dashed but the front edge of a ring in perspective, and each whose atoms or itself are not all of one colour and highlight, or not all numbered, so that a
+ * group written is of one look, which its label takes. A label on the page with any of these may be written again, as it was, and in no
+ * larger one.
+ */
+function heldDrawn(m: Model, out: readonly LabelOut[], tied: Tied | undefined): { atoms: Map<number, Stayed["why"]>; bonds: Map<number, Stayed["why"]> } {
+  const atoms = new Map<number, Stayed["why"]>();
+  const bonds = new Map<number, Stayed["why"]>();
+  const at = new Map(m.atoms.map((a) => [a.id, a]));
+  const labels = new Map(out.map((l) => [l.atom.id, l]));
+  const hold = (id: number, why: Stayed["why"]) => {
+    const label = labels.get(id);
+    if (label) for (const b of label.bonds) bonds.set(b.id, why);
+    else if (at.has(id)) atoms.set(id, why);
+  };
+  const marked = (a: Atom) => !!a.unsure && !a.unsure.as.startsWith(ON_ANOTHER);
+  for (const a of m.atoms) if (a.el !== "H" && marked(a)) hold(a.id, "mark");
+  for (const { atom } of out) if (marked(atom)) hold(atom.id, "mark");
+  // (an atom of a label drawn out: numbered as its label is)
+  const drawnOut = new Map(out.flatMap((l) => [...l.ids].map((id) => [id, l.atom] as const)));
+  const numbered = (a: Atom) => (drawnOut.get(a.id) ?? a).numberShown;
+  // (the front edge of a ring drawn in perspective: bold, a wedge widening to it at either end - Clean-up's own, as a phenyl's on a phosphine)
+  const widens = (b: Model["bonds"][number], id: number) => m.bonds.some((w) => w !== b && w.display === "wedge" && w.narrow !== id && (w.a === id || w.b === id));
+  for (const b of m.bonds) {
+    const [p, q] = [at.get(b.a)!, at.get(b.b)!];
+    if (p.el === "H" || q.el === "H") continue;
+    const unlike = numbered(p) !== numbered(q) || (["color", "highlight"] as const).some((k) => p[k] !== q[k] || (!!b[k] && b[k] !== p[k]));
+    // (a double bond's "bold" is only the line its second one lies beside, Clean-up's own)
+    const line = b.order === 1 && (b.display === "hashed" || b.display === "dashed" || (b.display === "bold" && !(widens(b, b.a) && widens(b, b.b))));
+    if (unlike || b.unsure || line) bonds.set(b.id, "mark");
+  }
+  if (!tied) return { atoms, bonds };
+  for (const id of tied.mapped) if (at.has(id)) atoms.set(id, "map");
+  for (const id of tied.atoms) hold(id, "arrow");
+  for (const b of m.bonds) if (tied.bonds.has(b.id)) bonds.set(b.id, "arrow");
+  return { atoms, bonds };
 }
 
 /**
@@ -540,14 +584,17 @@ export type From = {
    * that what refers to it still does (engineLayout `layoutJob`'s `referred`; docs/LAYOUT-2D.md, *An H the page refers to*).
    */
   referred?: ReadonlySet<number>;
+  /** What the page's arrows and atom maps name of it (./tiedTo): in no label written, and a label a map was made of left as it is. */
+  tied?: Tied;
 };
 
 /**
  * A structure laid out afresh: the labels on its drawing drawn out to be judged, each with the first id its atoms took (`drawnOut`,
  * document `drawnOutAsJudged`; none written back as it was), the groups written by name (`labels`; none where they are drawn out), the
  * structure as it was laid out (`part`, those labels drawn out and these written), and the edits that lay it out (`change`, of `part`).
+ * `stayed`: asked to write or draw out every group, those it left as they were for what is tied to them or put on them (./tiedTo).
  */
-export type Cleaned = { labels: WrittenAsLabel[]; drawnOut: LabelDrawnOut[]; part: Model; change: Relayout };
+export type Cleaned = { labels: WrittenAsLabel[]; drawnOut: LabelDrawnOut[]; part: Model; change: Relayout; stayed?: readonly Stayed[] };
 
 /**
  * A label on the drawing a Clean-up drew out to judge it: the label's atom as it was (`atom`), the first id its group's atoms and bonds
@@ -608,6 +655,7 @@ type Read = Pick<From, "given" | "asNew" | "arranged" | "unplaced" | "unwedged" 
  * (`sayingConfiguration`), a label that stands for other atoms than its group is not written (`labelsThatHold`), and the drawing made is
  * compared with the structure as it was before its labels - its centres, each E or Z, its axes (`configurationStated`,
  * `configurationKept`): laid out once more with no group written where a label lost one, and refused where that does not keep it either.
+ * So laid out once more too where an atom or a bond that an arrow or an atom map on the page names (`From.tied`) is no longer there.
  *
  * How, `options` says: one record (lib/chem/cleanUpOptions), given by the entrance that asks - the key its first choices, every
  * placement `labels` "drawnOut", *Draw flat* `chairs` "flat", *Clean up with options* the chemist's picks - and kept nowhere. Nothing
@@ -629,8 +677,9 @@ export async function drawnAfresh(part: Model, from: From, options: CleanUpOptio
   const was = configurationStated(part, from);
   const kept = (done: Cleaned) => configurationKept(was, part, drawnModel(done));
   let done = await laidAfresh(part, from, options, style);
-  // (a label that says less than its group: laid out with none written, whichever it was - what stood written on the page stays so)
-  if (!kept(done) && options.labels !== "kept") done = await laidAfresh(part, from, { ...options, labels: "kept" }, style);
+  // (a label that says less than its group, or that took in what an arrow or a map names: laid out with none written, whichever it was -
+  //  what stood written on the page stays so)
+  if (options.labels !== "kept" && !(kept(done) && tiesKept(from.tied, part, drawnModel(done)))) done = await laidAfresh(part, from, { ...options, labels: "kept" }, style);
   if (!sameAtomsHeld(part, drawnModel(done))) throw new LayoutRefused(NOT_ITS_ATOMS, part);
   if (!kept(done)) throw new LayoutRefused(NOT_ITS_CONFIGURATION, part);
   return done;
@@ -702,7 +751,9 @@ async function laidAfresh(part: Model, from: From, options: CleanUpOptions, styl
   const { straight } = marked;
   // (the labels on the drawing judged as any group is, whoever wrote them: each that Meno can draw out drawn out where it stands, and
   //  written again only where the rules write it - but where every label is to be kept as written)
-  const page = options.labels === "kept" ? { model: marked.model, out: [] } : await labelsOut(marked.model, from.ids ?? { next: nextFree(marked.model) }, style);
+  // (one an atom map standing on the page was made of, left as it is: drawn out, the map would stand no more)
+  const stays = marked.model.atoms.filter((a) => from.tied?.mapped.has(a.id) && labelJudged(a)).map((a) => a.id);
+  const page = options.labels === "kept" ? { model: marked.model, out: [] } : await labelsOut(marked.model, from.ids ?? { next: nextFree(marked.model) }, style, new Set(stays));
   const m = page.model;
   // (a label written again as it was - its group, in its words, where it stood - is that label as it was, nothing of it changed; but
   //  where every group is to be drawn out)
@@ -711,9 +762,12 @@ async function laidAfresh(part: Model, from: From, options: CleanUpOptions, styl
   const index = new Map(m.atoms.map((a, i) => [a.id, i]));
   // (each atom's H not drawn as the page counts them, so that no label written loses or adds one)
   const undrawn = undrawnHydrogens(m);
+  // (what an arrow or a map on the page names, or what is put on part of a group: drawn)
+  const held = heldDrawn(m, page.out, from.tied);
   const graph = contractGraph(
     m.atoms.map((a) => ({ el: readAs(a), charge: a.charge, hs: undrawn.get(a.id) ?? 0 })),
     m.bonds.map((b) => ({
+      ...(held.bonds.has(b.id) ? { kept: true as const } : {}),
       a1: index.get(b.a)!,
       a2: index.get(b.b)!,
       order: b.order,
@@ -735,11 +789,23 @@ async function laidAfresh(part: Model, from: From, options: CleanUpOptions, styl
   // (and the bond named to lie level or upright, drawn: no label hides its two atoms)
   const named = typeof options.wayRound === "object" ? m.bonds.find((b) => b.id === (options.wayRound as BondLies).bond) : undefined;
   if (named) for (const id of [named.a, named.b]) keep.add(index.get(id)!);
-  const turned = (done: Cleaned): Cleaned => wayRoundOf(m, done, options.wayRound === "asItLies" || named ? options.wayRound : "standard");
+  const others = new Set(keep);
+  for (const id of held.atoms.keys()) keep.add(index.get(id)!);
   // (the atoms of the labels on the drawing, drawn out: of two groups alike, the one written already written again)
   const written = new Set(page.out.flatMap((l) => [...l.ids].map((id) => index.get(id)!)));
   const trials = labelTrials(graph, keep, options.labels, written);
   const labelsOf = labelsThatHold(m, saying);
+  // (asked for every group by its name, or for every one drawn out: those left as they were, each with why)
+  const stayed = [
+    ...(options.labels === "drawnOut" ? stays.map((id): Stayed => ({ atoms: [id], label: true, why: "map" })) : []),
+    ...(options.labels === "byName" || options.labels === "byNameAlkylsDrawn"
+      ? groupsHeld(m, held, labelsOf(labelTrials(unheld(graph), others, options.labels, written).next().value || []), labelsOf(labelTrials(graph, keep, options.labels, written).next().value || []))
+      : []),
+  ];
+  const turned = (done: Cleaned): Cleaned => ({
+    ...wayRoundOf(m, done, options.wayRound === "asItLies" || named ? options.wayRound : "standard"),
+    ...(stayed.length ? { stayed } : {}),
+  });
   let best: Trial | null = null;
   let bare: Trial | null = null;
   // (each trial's next, should it hide anything, laid out alongside it on a worker beside the drawing's - which groups that one writes
@@ -780,16 +846,37 @@ async function laidAfresh(part: Model, from: From, options: CleanUpOptions, styl
   return turned({ labels: [], drawnOut: taken(page.out), part: m, change: takenOn(whole, style, flat, placed) });
 }
 
+/** `g` with no bond of it to stay drawn. */
+const unheld = (g: ContractGraph): ContractGraph => ({ ...g, bonds: g.bonds.map(({ kept: _kept, ...b }) => b) });
+
 /**
- * `m` with each label on it that Clean-up judges (`labelJudged`) drawn out where it stands, as *Expand abbreviation* draws one out
- * (document `expandAbbreviation`), its new atoms and bonds taking their ids on from `ids` - which it moves on past them - and each
- * label so drawn out. A label Meno cannot draw out stays.
+ * Of the groups that would be written by name but for what holds them (`free`), those left drawn out (`now`: the labels written) by what
+ * `held` names in them, each with why: a tosyl of which only the tolyl is written, its SO2 drawn, is one, and a methyl. Not one
+ * written but for one atom: Boc beside its N.
  */
-async function labelsOut(m: Model, ids: { next: number }, style: DrawingStyle | undefined): Promise<{ model: Model; out: LabelOut[] }> {
+function groupsHeld(m: Model, held: ReturnType<typeof heldDrawn>, free: readonly WrittenAsLabel[], now: readonly WrittenAsLabel[]): Stayed[] {
+  const written = new Set(now.flatMap((x) => x.atoms));
+  const hydrogens = new Set(m.atoms.flatMap((a) => (a.el === "H" ? [a.id] : [])));
+  return free.flatMap((g): Stayed[] => {
+    const inside = new Set(g.atoms);
+    const left = g.atoms.filter((id) => !written.has(id) && !hydrogens.has(id)).length;
+    if (!left || (left === 1 && g.atoms.some((id) => written.has(id)))) return [];
+    const whys = new Set([...g.atoms.map((id) => held.atoms.get(id)), ...m.bonds.map((b) => (inside.has(b.a) && inside.has(b.b) ? held.bonds.get(b.id) : undefined))]);
+    const why = (["arrow", "map", "mark"] as const).find((w) => whys.has(w));
+    return why ? [{ atoms: g.atoms, why }] : [];
+  });
+}
+
+/**
+ * `m` with each label on it that Clean-up judges (`labelJudged`) - but those `stays` names - drawn out where it stands, as *Expand
+ * abbreviation* draws one out (document `expandAbbreviation`), its new atoms and bonds taking their ids on from `ids` - which it moves
+ * on past them - and each label so drawn out. A label Meno cannot draw out stays.
+ */
+async function labelsOut(m: Model, ids: { next: number }, style: DrawingStyle | undefined, stays: ReadonlySet<number>): Promise<{ model: Model; out: LabelOut[] }> {
   let doc: WorkspaceDocument = { ...emptyWorkspaceDocument(), model: m, nextId: ids.next };
   const out: LabelOut[] = [];
   for (const a of m.atoms) {
-    if (!labelJudged(a)) continue;
+    if (!labelJudged(a) || stays.has(a.id)) continue;
     await breath();
     // (its ids taken, and the next free moved past them, at once: another structure of the same Clean-up takes none of them)
     const from = ids.next;
@@ -1251,7 +1338,10 @@ function keptAsGiven(part: Model): Pick<From, "given" | "asNew"> {
  * *Alike across the arrow*: every structure of each mapped reaction step it
  * asks about cleaned up, and each after an arrow then set the way round of
  * the one before it (chem/alikeAcross) - in the same one step; what could
- * not be set so, said (`NotDrawnAlike`).
+ * not be set so, said (`NotAllAsAsked`). A group an arrow or an atom map on
+ * the page has atoms of, or with a colour, a number or a mark on part of it,
+ * stays drawn out, only that one (`heldDrawn`); asked for every group by its
+ * name, how many, and why, is said so too.
  */
 export async function cleanUp(
   store: CleanUpPage,
@@ -1301,14 +1391,15 @@ export async function cleanUp(
   if (bondNamed && !parts.some(ofBond)) throw new Error(BOND_NOT_CLEANED);
   // (the ids of what is drawn out of labels, from the page's first free one: each structure's its own)
   const ids = { next: store.getState().nextId };
-  // (and each H something on the page refers to drawn again, the same atom: what refers to it still does)
-  const referred = hydrogensReferredTo(store.getState().relations, model);
+  // (and each H something on the page refers to drawn again, the same atom: what refers to it still does - and no group written that
+  //  would take away what an arrow or an atom map names)
+  const { referred, tied } = tiesOf(store.getState());
   // (each on its own: one that cannot be laid out, refused, named with the rest below)
   const [settled, partSettled] = await Promise.all([
     // (through the one door, the groups a chemist would write by name written so: `drawnAfresh`)
     //  (a centre whose wedges say nothing laid out with none, marked; a drawing kept as it came laid out from what it was given, as it was
     //  placed: chem/givenKept)
-    Promise.allSettled(wholes.map((part) => drawnAfresh(part, { kind: "drawn", expanded, ids, unwedged: true, referred, ...keptAsGiven(part) }, options, style))),
+    Promise.allSettled(wholes.map((part) => drawnAfresh(part, { kind: "drawn", expanded, ids, unwedged: true, referred, tied, ...keptAsGiven(part) }, options, style))),
     // (a part, with a bond of its structure named to lie level or upright: the structure turned so as one, and the part cleaned - `partTurned`)
     Promise.allSettled(partly.map(([part, atoms]) => (ofBond(part) ? partTurned(model, part, atoms, ofBond(part)!, style, referred) : partCleaned(model, part, atoms, style, referred)))),
   ]);
@@ -1339,15 +1430,26 @@ export async function cleanUp(
   // (`from`, the part as it is on the page - what is named by its atoms; `part`, as it was laid out - what its formula is read from)
   const left: { part: Model; from: Model; why: string; said?: true }[] = [...unlaid.map((u) => ({ ...u, from: u.part })), ...refused];
   const named = [...left.map((l) => ({ part: l.from, formula: partFormula(l.part), why: l.why, ...(l.said ? { said: l.said } : {}) })), ...pairs];
-  if (named.length) throw new CleanUpRefused(named, all.length, alike?.notAlike?.said);
-  if (alike?.notAlike) throw new NotDrawnAlike(alike.notAlike.said, alike.notAlike.atoms);
+  // (and what was laid out, but not all as asked: structures not alike across the arrow, groups left drawn out for what is tied to them)
+  const stayed = cleaned.flatMap((c) => c.stayed ?? []);
+  const also = [alike?.notAlike?.said, staySaid(stayed)].filter((x): x is string => !!x).join(" ");
+  if (named.length) throw new CleanUpRefused(named, all.length, also || undefined);
+  if (also) throw new NotAllAsAsked(also, [...(alike?.notAlike?.atoms ?? []), ...stayed.flatMap((s) => s.atoms)]);
 }
 
 /**
  * What Clean-up reads of the page, and the one call it ends in: the editor's store - or the page a conversation plans on
  * (conversation/cleanUp), the call kept to be made in its change set.
  */
-export type CleanUpPage = { getState(): Pick<EditorState, "model" | "nextId" | "justExpanded" | "docStyle" | "relayout" | "arrows" | "pluses" | "relations"> };
+export type CleanUpPage = { getState(): Pick<EditorState, "model" | "nextId" | "justExpanded" | "docStyle" | "relayout" | "arrows" | "pluses" | "relations" | "structureMaps"> };
+
+/** What of the drawing the page's arrows and atom maps name (./tiedTo `tiedOn`), and of its H's drawn as atoms those they refer to (`hydrogensReferredTo`), one a map was made of among them. */
+export function tiesOf(page: Pick<EditorState, "model" | "relations" | "arrows" | "structureMaps">): { referred: Set<number>; tied: Tied } {
+  const tied = tiedOn(page);
+  const referred = hydrogensReferredTo(page.relations, page.model);
+  for (const a of page.model.atoms) if (a.el === "H" && tied.mapped.has(a.id)) referred.add(a.id);
+  return { referred, tied };
+}
 
 /**
  * The H's drawn as atoms that something on the page refers to (docs/LAYOUT-2D.md, *An H the page refers to*): each end of an arrow
@@ -1367,16 +1469,17 @@ export function hydrogensReferredTo(relations: readonly Relation[], model: Model
 }
 
 /**
- * What *Alike across the arrow* could not draw alike, laid out all the same (chem/alikeAcross `drawnAlike`): in its own words, about
- * those structures (`atoms`, as they are on the page now).
+ * What was laid out all the same, but not all as asked: structures *Alike across the arrow* could not draw alike (chem/alikeAcross
+ * `drawnAlike`), and groups and labels left as they were for what is tied to them (./tiedTo `staySaid`). In its own words, about those
+ * atoms (`atoms`, as they are on the page now).
  */
-export class NotDrawnAlike extends Error {
+export class NotAllAsAsked extends Error {
   constructor(
     said: string,
     readonly atoms: readonly number[],
   ) {
     super(said);
-    this.name = "NotDrawnAlike";
+    this.name = "NotAllAsAsked";
   }
 }
 
