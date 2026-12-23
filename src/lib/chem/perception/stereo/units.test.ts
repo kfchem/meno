@@ -39,6 +39,12 @@ describe("identity's fill, moved into the core", () => {
     }
   });
 
+  it("takes two groups alike whose SF4Cl's arrangement nobody gave as alike: the carbon between them is no centre", () => {
+    const smiles = (c: string) => `O${c}(S(F)(F)(F)(F)Cl)S(F)(F)(F)(F)Cl`;
+    one(smiles("[C@H]"), smiles("[C@@H]"), smiles("C"));
+    for (const c of ["[C@H]", "[C@@H]", "C"]) expect(filledIn(smilesInput(smiles(c))).input.atoms.filter((a) => a.tetra)).toEqual([]);
+  });
+
   it("takes a ring's double bond as able to carry cis or trans from eight atoms: cyclooctene's (trans-cyclooctene is made), not cycloheptene's", () => {
     const bonds = (smiles: string) => blanksOf(smilesInput(smiles) as unknown as Parameters<typeof blanksOf>[0]).filter((b) => b.kind === "bond").length;
     expect([bonds("C1=CCCCCC1"), bonds("C1=CCCCCCC1")]).toEqual([0, 1]);
