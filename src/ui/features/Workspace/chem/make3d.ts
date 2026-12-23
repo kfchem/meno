@@ -1206,7 +1206,7 @@ function quadrupleFrom3d(drawn: Model, atoms: readonly { el: string }[], bonds: 
   const pairs = new Set(four.flatMap((b) => [`${id.get(b.a1)},${id.get(b.a2)}`, `${id.get(b.a2)},${id.get(b.a1)}`]));
   const unsaid = drawn.bonds.filter((b) => b.order === 3 && !b.quadruple && pairs.has(`${b.a},${b.b}`));
   if (!unsaid.length) return drawn;
-  const more = (id: number) => unsaid.filter((b) => b.a === id || b.b === id).length;
+  const more = (atom: number) => unsaid.filter((b) => b.a === atom || b.b === atom).length;
   return {
     ...drawn,
     atoms: drawn.atoms.map((a) => (a.valence != null && more(a.id) ? { ...a, valence: a.valence + more(a.id) } : a)),
