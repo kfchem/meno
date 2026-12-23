@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { forgetLaidOut } from "../../../../lib/layout/engine";
 import { MENO } from "../../../../lib/chem/style";
 import { readSmiles } from "../../../../lib/chem/smiles";
-import { identityText, type IdentityInput } from "../../../../lib/chem/identity";
+import { arrangementOpen, identityText, type IdentityInput } from "../../../../lib/chem/identity";
 import type { Model } from "../store/types";
 import { readMarks } from "../utils/figures";
 import { ARRANGEMENT_SAID, BONDED_ARRANGEMENT_SAID, arrangementSaid } from "../utils/arrangement";
@@ -97,6 +97,42 @@ describe("a main-group centre of six bonds: its bonds across kept as drawn, and 
     for (const pairs of [[[1, 2], [3, 5], [4, 6]], [[1, 3], [2, 4], [5, 6]]] as [number, number][][]) expect(identityText({ ...input, arrangements: [{ metal: 0, pairs }] })).toBe(identityText(input));
     // (the six with no bonds between them: an octahedron, C and H across or beside)
     expect(markedAt(arrangementsMarked(cage(["H", "C", "B", "B", "B", "B"], false)), "Si")).toBe(BONDED_ARRANGEMENT_SAID);
+  });
+
+  it("a platinum with four SF4Cl groups: open where two of them are cis and two trans, not where one is the other isomer, as they are given", () => {
+    // (Pt 0, and four S, each with a Cl and four F: the Cl across from the Pt, or beside it. Three alike and one: one way to lie round
+    //  the Pt. Two and two: cis or trans)
+    const s = (k: number) => 1 + 6 * k;
+    const atoms = [{ el: "Pt", hs: 0, charge: -2 }, ...Array.from({ length: 4 }, () => ["S", "Cl", "F", "F", "F", "F"].map((el) => ({ el, hs: 0 }))).flat()];
+    const bonds = [0, 1, 2, 3].flatMap((k) => [{ a: 0, b: s(k), order: 1 }, ...[1, 2, 3, 4, 5].map((i) => ({ a: s(k), b: s(k) + i, order: 1 }))]);
+    const given = (trans: boolean, k: number) => ({ metal: s(k), pairs: (trans ? [[0, s(k) + 1], [s(k) + 2, s(k) + 3], [s(k) + 4, s(k) + 5]] : [[0, s(k) + 2], [s(k) + 1, s(k) + 3], [s(k) + 4, s(k) + 5]]) as [number, number][] });
+    const open = (...trans: boolean[]) => arrangementOpen({ atoms, bonds, arrangements: trans.map(given) }, 0);
+    expect(open(true, true, true, true)).toBe(false);
+    expect(open(true, true, true, false)).toBe(false);
+    expect(open(true, true, false, false)).toBe(true);
+  });
+
+  it("a phosphate of three glycol chelates is one compound, given or not; of two chelates and two F, cis or trans", () => {
+    // (P 0 with O 1 to 6 or F; a chelate joins two O by two CH2. Three chelates: every pairing that joins no chelate's two O across is
+    //  the same one, its hand apart. Two chelates and two F: the two F across, or beside)
+    const input = (chelates: readonly (readonly [number, number])[]): IdentityInput => {
+      const on = new Set(chelates.flat());
+      return {
+        atoms: [{ el: "P", hs: 0, charge: -1 }, ...[1, 2, 3, 4, 5, 6].map((i) => ({ el: on.has(i) ? "O" : "F", hs: 0 })), ...chelates.flatMap(() => [{ el: "C", hs: 2 }, { el: "C", hs: 2 }])],
+        bonds: [...[1, 2, 3, 4, 5, 6].map((b) => ({ a: 0, b, order: 1 })), ...chelates.flatMap(([p, q], k) => [{ a: p, b: 7 + 2 * k, order: 1 }, { a: 7 + 2 * k, b: 8 + 2 * k, order: 1 }, { a: 8 + 2 * k, b: q, order: 1 }])],
+      };
+    };
+    const three = input([[1, 2], [3, 4], [5, 6]]);
+    const two = input([[1, 2], [3, 4]]);
+    const given = (g: IdentityInput, ...pairs: [number, number][]) => identityText({ ...g, arrangements: [{ metal: 0, pairs }] });
+    expect(given(three, [1, 3], [2, 5], [4, 6])).toBe(identityText(three));
+    expect(given(three, [1, 6], [2, 4], [3, 5])).toBe(identityText(three));
+    expect(arrangementOpen(three, 0)).toBe(false);
+    const trans = given(two, [5, 6], [1, 3], [2, 4]);
+    const cis = given(two, [1, 5], [2, 3], [4, 6]);
+    expect(new Set([trans, cis, identityText(two)]).size).toBe(3);
+    expect(given(two, [5, 6], [1, 4], [2, 3])).toBe(trans);
+    expect(arrangementOpen(two, 0)).toBe(true);
   });
 
   it("trans-SF4Cl2 typed with its octahedral mark is drawn trans, with nothing said; typed with none, it comes marked not given", { timeout: 120000 }, async () => {
