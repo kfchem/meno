@@ -8,6 +8,7 @@ import { readRef, refText } from "../../../../lib/chem/reference";
 import type { WorkspaceDocument } from "../document";
 import { grow, ONLY_RINGS_FUSE, putGrown, type GrowEdit, type GrowOn } from "../utils/grow";
 import { no, readsOtherwise, readHolding, type Changed, type PageCalls, type Planned } from "./change";
+import { withArrowsGone } from "./deleteMoveTurn";
 import { OUTSIDE_TOO } from "./reach";
 import { asSentence } from "./said";
 import { inScope, NOT_A_NAME, seenId, structureHolding, type Scope } from "./scope";
@@ -67,8 +68,8 @@ export function planGrow(page: WorkspaceDocument, scope: Scope, args: Record<str
 /**
  * The group or ring grown through the page's own calls, as the field grows it: the structure by name as it is now - its name kept,
  * or the name it has now where the ring joined it to another - its SMILES and its mapped SMILES, ready for the next; the new atoms'
- * names; and what reads otherwise of the atoms that were there. Lit till kept or discarded: the new atoms and bonds, and the atoms
- * drawn already that they are bonded to.
+ * names; what reads otherwise of the atoms that were there; and the arrows between atoms that went with an H it took the place of.
+ * Lit till kept or discarded: the new atoms and bonds, and the atoms drawn already that they are bonded to.
  */
 export function makeGrow(d: () => WorkspaceDocument, calls: PageCalls, scope: Scope, p: GrowPlan): Changed {
   const before = d();
@@ -88,7 +89,7 @@ export function makeGrow(d: () => WorkspaceDocument, calls: PageCalls, scope: Sc
   const id = structureHolding(s1, p.at);
   const was = read0?.ref;
   const now = id === undefined ? null : structureRead(after, id, s1.structureAtoms.get(id)!, s1);
-  return {
+  return withArrowsGone(before, after, scope, {
     ok: true,
     value: {
       ...(now ? { id: seenId("structure", id!), ...(was && was !== now.ref ? { was } : {}), smiles: now.smiles, mappedSmiles: now.mappedSmiles } : {}),
@@ -96,5 +97,5 @@ export function makeGrow(d: () => WorkspaceDocument, calls: PageCalls, scope: Sc
       ...readsOtherwise(read0, now),
     },
     lit,
-  };
+  });
 }

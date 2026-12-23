@@ -45,6 +45,8 @@ describe("what a tool call did, as the exchange says it", () => {
     expect(set({ id: "bond:7", highlight: "#ffe082" })).toBe("Highlighted a bond");
     expect(set({ id: "arrow:2", kind: "equilibrium" })).toBe("Made an arrow an equilibrium arrow");
     expect(set({ id: "arrow:2", kind: "no reaction" })).toBe("Made an arrow a no-reaction arrow");
+    expect(set({ id: "arrow:2", kind: "dipole" })).toBe("Made an arrow a dipole arrow");
+    expect(set({ id: "arrow:2", lengths: "forward longer" })).toBe("Changed the lengths of an equilibrium's lines");
     expect(set({ id: "arrow:2", kind: "toString" })).toBe("Changed a thing where it is");
     expect(set({ id: "arrow:2", line: "thick" })).toBe("Made an arrow's line thick");
     expect(set({ id: "relation:5", heads: "at the second end" })).toBe("Changed an arrow's heads");

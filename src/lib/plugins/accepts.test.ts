@@ -132,15 +132,29 @@ describe("a pattern", () => {
     expect(tried).toBe(12 * 28);
   });
 
-  it("is matched in time that grows only with the text, where the engine's own would go back and forth", () => {
+  it("is matched in work that grows only with the text, where the engine's own would go back and forth", () => {
     // (a* five times over, then b: past 10^10 ways a backtracking engine may try on a text of a's with no b - here one pass a part)
-    const items = patternRead("a*a*a*a*a*b")!;
+    const parts = patternRead("a*a*a*a*a*b")!;
     const t = "a".repeat(5000);
-    const start = performance.now();
-    expect(patternFits(items, t)).toBe(false);
-    expect(patternFits(items, `${t}b`)).toBe(true);
-    // (measured some milliseconds; a whole second allowed for a machine under load)
-    expect(performance.now() - start).toBeLessThan(1000);
+    // (counted, not timed: each time a part is asked of a character - one time past a pass of every part is an error at once, as a
+    //  search that goes back and forth would not come to its end)
+    let asked = 0;
+    const once = (text: string) => {
+      asked = 0;
+      const most = parts.length * text.length;
+      const items = parts.map((p) => ({
+        ...p,
+        fits: (ch: string) => {
+          if (++asked > most) throw new Error("a character asked of a part a second time");
+          return p.fits(ch);
+        },
+      }));
+      return patternFits(items, text);
+    };
+    expect(once(t)).toBe(false);
+    expect(asked).toBeGreaterThan(0);
+    expect(once(`${t}b`)).toBe(true);
+    expect(asked).toBeGreaterThan(0);
   });
 });
 

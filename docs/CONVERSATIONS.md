@@ -236,7 +236,11 @@ model could ask the person instead.
 - `list`: what lies inside, each thing as its name, its kind and a line of
   what it is - and what of it the person has selected, by name, where they
   have selected any (`selected`). What is selected outside the frame is
-  never given, and no tool changes the selection.
+  never given, and no tool changes the selection. That line is all the
+  selection does: `read` and `look` give the same whatever is selected, of
+  whatever kind and wherever it lies. Both begin from the page with nothing
+  selected (`store/oneSelection` `withNothingSelected`), which names every
+  kind of selection, or the type check fails.
 - `read`: one thing in full.
   - A structure drawn: each atom and bond by its lasting name; what is drawn - labels, H's, wedges and their narrow ends; Meno's R or S and E or Z; and its SMILES as Meno writes it, with its atoms in the order written and what it does not write. With it, its mapped SMILES (`mappedSmiles`): the same SMILES with each atom mapped by its name - `[CH3:12]` is `atom:12`, a drawn H `[H:15]`, a label standing for a group `[*:9]` - ready to edit for `rewrite`.
   - With it, its arrows between atoms and electron arrows whose every end lies in a structure in scope (`relations`): each by its name (`relation:5`), its kind, its ends by name, its heads where it has not one at each end, how they are drawn, its dashes and its colour, and which of two H's a drawn H it ends on is (`which`: pro-R, pro-S). One with an end outside the frame is not given. Each atom's and bond's colour and highlight, where it has one.
@@ -418,6 +422,7 @@ going on with it is shown the tools it has (`conversationToolsAsOneTable`).
   - both searches find only what lies inside;
   - a structure as a file's text (`conversation/written.test.ts`): ethanol drawn writes the molfile measured, its atom block to four places, titled `structure:1`, the same text Export writes of it pointed at, and its SD file the same with `$$$$`; (E)-pent-3-en-2-ol with its wedge, written as a molfile and read back, is the same SMILES with its wedge; water in 3D writes the XYZ and SD files measured; an SVG holds the labels drawn and is Export's; words of its own outside the frame are not written, those inside are; each form a kind is not written in, an arrow, an arrow between atoms, an atom and a thing outside the frame are refused in words; a 5,000-atom molecule's XYZ, 240,016 characters (measured), is refused;
   - one thing looked at (`conversation/look.test.ts`): a structure beside a "+", an arrow with its words and a set is drawn alone, Export's picture of it pointed at; its words outside the frame are not drawn; an arrow is drawn with its words, a set with its rows in the frame alone; a step is refused, an arrow between atoms points to its structure; the frame's own picture draws no "+" or words lying outside it that Export of the same selection takes along;
+  - whatever is selected (`conversation/anySelection.test.ts`): with something of each kind selected - outside the frame, on another structure in it, on the structure asked for - a structure's SMILES, molfile, SD file, SVG picture and `look`, a molecule in 3D's XYZ and SD file, the frame's `look` and what a print frame prints are what they are with nothing selected, and the selection is as it was, where nothing is given too;
   - **one sweep over the table, for every command** (`conversation/table.test.ts`): what it does names every argument it takes; a name outside the frame is *There is no such object* and the page is as it was; without its right it is not offered, and refused; a change is in the turn's one change set - *Discard* gives the page back exactly, *Keep* then undo too; no atom or bond it did not name moves or is renamed; nothing is sent anywhere and no job folder is made; and the page after it is the page after the person's own call;
   - known answers for `set`: a wedge at (E)-pent-3-en-2-ol's C2 reads R, a hashed wedge S; its O labelled NH2 is still R; ethanol's C-O made double is acetaldehyde, its OH read O; pyridine's N one up is pyridinium; ethanol's methyl given an unpaired electron is `[CH2]CO`;
   - known answers for `clean_up` (`conversation/cleanUp.test.ts`, the SMILES plugin stood in for): for every option of the one table and each of its values, none given and an empty record included, a structure drawn awry - 4-(tert-butyldimethylsilyloxy)butanol for Labels, a glucopyranose for Chairs - cleaned up is the page the screen's *Clean up with options* gives with the same pick, atom for atom, and each value draws otherwise; Labels' *Auto* writes the OTBS as one atom, the 7 it stood for named deleted, *Drawn out* keeps all 13 atoms by their names; the pentenol drawn awry reads the same SMILES, C2 R and its double bond E after, every name kept, lit, and *Discard* gives the page back; two atoms of hexanol's chain clean up that part alone, as the key with them selected, its O where it was, one atom the whole; an option the table has not, a value it has not, options not an object, *Chairs* with no sugar, options with a part, a name not a structure's, atom or bond, and a name outside the frame are each refused in words, the page as it was; a structure drawn so already, and an atom alone, are refused, nothing made;
@@ -603,7 +608,7 @@ thing is asked for is refused too: it is read with its structure.
   - A molecule in 3D: its formula and atoms (up to 2000; past that, its counts alone), how many frames, its energies in hartrees, and its calculation (program, level, charge and multiplicity). Where it has imaginary frequencies, how many each frame has.
   - A text: its name and words, cut after 100,000 characters, saying so.
   - A PDF: its name and how many pages, and its compounds as Meno holds them now: each number a structure in its figures is set by, with the region of that figure and of the caption that gave the number, up to 200, saying how many more. It says whether they are from the whole PDF or the figures read so far, and where the rest of it is still being read. Its pages are read for their numbers first, as the person's *Compounds as a set* reads them, for up to 30 seconds (*A PDF's compounds as a set*).
-  - A reaction arrow: its kind (*reaction arrow*, *equilibrium*, *retrosynthetic*, *no reaction*), its heads and line as its menu names them, whether it is dashed, its colour, its tail and its point, the words that go with it by name, and the structures at its tail and past its point, as *Number compounds* reads them.
+  - A reaction arrow: its kind (*reaction arrow*, *equilibrium*, *retrosynthetic*, *no reaction*, *dipole*), its heads and line as its menu names them, which of an equilibrium's two lines is the longer, whether it is dashed, its colour, its tail and its point, the words that go with it by name, and the structures at its tail and past its point, as *Number compounds* reads them (none for a dipole arrow, which stands by one molecule).
   - Words on the page: their text, where their middle lies, the arrow they go with or the structure they belong to - in scope - whether they are its compound's number, and their colour where all of them are one.
   - An arrow between atoms or an electron arrow (`relation:5`): as the structure its ends lie in gives it, and where its middle is laid.
   - A set: its name, and its rows that lie in scope - its structures, molecules and pictures - by name. A set's frame may reach past the conversation's, its middle inside it; a row that lies outside is not given. Its frame's corners, and each wire out of it into a step in scope, by name (`wire:14`), with the step and the input it goes into.
@@ -814,7 +819,11 @@ words, numbers and colours*, below).
   now reads where it differs, so that the model never guesses the
   chemistry it caused: each label that reads otherwise (`labels`), each
   centre's R or S (`centres`), each double bond's E or Z (`doubles`) -
-  `none` where it reads none now.
+  `none` where it reads none now - and each arrow between atoms that went
+  with an H the change left written in no label (`removed`, as a delete
+  names one: the arrow on an OH's H, the OH made O). One whose other end
+  is outside the frame does not go: the change is refused, as every change
+  that would reach past it.
 - **Refused, saying why**, and nothing changed: a bond or atom not in scope
   (as every tool answers one: "There is no such object"); a thing set on
   what does not have it (an order on an atom); two things at once; a way
@@ -1219,8 +1228,9 @@ beside it, if anywhere.
   person's alone.
 - **An arrow's form**, by the words of its menu: a reaction arrow's
   `kind` (*reaction arrow*, *equilibrium*, *retrosynthetic*, *no
-  reaction*), its `heads` (*at the end*, *at both ends*; an equilibrium's
-  *half*, *full*), its `line` (*thin*, *regular*, *thick*) and `dash`; an
+  reaction*, *dipole*), its `heads` (*at the end*, *at both ends*; an
+  equilibrium's *half*, *full*), an equilibrium's `lengths` (*even*,
+  *forward longer*, *backward longer*), its `line` (*thin*, *regular*, *thick*) and `dash`; an
   arrow between atoms' `heads` (*at both ends*, *at the first end*, *at the
   second end*, *none*), `head` (*open*, *filled*) and `dash`; an electron
   arrow's `head` (*full*, *fishhook*).

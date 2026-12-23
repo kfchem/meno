@@ -59,6 +59,7 @@ Every plugin Meno offers, with *Add* and *Remove*: the manual's Plugins page say
 What each label stands for - Boc, DMP, XPhos, Grubbs II - drawn.
 
 - *Yours*: labels of your own. *Add a label* asks for the label, how else it is written, its name, and its structure as SMILES, with `*` where it is attached. Or select a group on the page and choose *Save as abbreviation…* on its menu.
+- *Templates*, under them: drawings you kept with [*Save as template…*](drawing#templates), each as it was laid, with its name and formula. *Rename* gives one another name, and *Remove* takes it out. They are kept with your settings.
 - Then Meno's own: *Groups*, *Reagents*, *Ligands*, *Buchwald precatalysts* and *Counter-anions*.
 - *Find a label, name or SMILES* looks through them all.
 
