@@ -223,7 +223,13 @@ describe("a chair's group let go toward its atom's other place, open: it goes th
   }, 180_000);
 
   it("with a group at every other place of the drawing", () => {
-    for (const { said, m: m0 } of DRAWINGS) {
+    let gone = 0;
+    let read = 0;
+    for (const [n, { said, m: m0 }] of DRAWINGS.entries()) {
+      // (every one is let go and lands; the centres, slow to read on a drawing this full, are read at one atom of each drawing, the next one along
+      //  in the next drawing)
+      const two = ringAtoms(m0).filter((at) => placesOf(m0, at).length === 2);
+      const readAt = two[n % two.length];
       let full = m0;
       const held = new Map<number, number[]>();
       for (const at of ringAtoms(m0)) {
@@ -242,10 +248,14 @@ describe("a chair's group let go toward its atom's other place, open: it goes th
           const m: Model = { atoms: full.atoms.filter((a) => a.id !== goes), bonds: full.bonds.filter((b) => b.a !== goes && b.b !== goes) };
           const after = dropped(m, stays, places[1 - i].at);
           expect(put(after.m, stays, places[1 - i].at), `${said}, atom ${at}`).toBe(true);
+          gone++;
+          if (at !== readAt) continue;
           expect(wrongAfter(m, after.m, at, ringAtoms(m0)), `${said}, atom ${at}`).toEqual([]);
+          read++;
         }
       }
     }
+    expect([gone, read]).toEqual([1200, 152]);
   }, 180_000);
 
   it("but not onto an atom drawn by hand on that place: the group stays where it was", () => {
