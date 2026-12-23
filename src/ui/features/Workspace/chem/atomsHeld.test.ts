@@ -60,9 +60,7 @@ describe("what a drawing holds", () => {
         expect(said(m), `${label} on ${on}`).toEqual(said(out));
       }
   });
-});
 
-describe("a layout that would not hold the structure's atoms", () => {
   it("is the same of a ring bound to a metal atom by atom and by one bond to its centre: ferrocene drawn with ten bonds, cleaned up", async () => {
     // (cyclopentadiene's six H each, as the rings are drawn, neutral)
     const ring = (from: number, y: number) => Array.from({ length: 5 }, (_, i) => atom(from + i, 0.85 * Math.sin((2 * Math.PI * i) / 5), y + 0.4 * Math.cos((2 * Math.PI * i) / 5)));
@@ -75,7 +73,9 @@ describe("a layout that would not hold the structure's atoms", () => {
     expect(laid.bonds.filter((b) => b.endpoints?.length)).toHaveLength(2);
     expect([said(ferrocene), said(laid)]).toEqual([{ Fe: 1, C: 10, H: 12 }, { Fe: 1, C: 10, H: 12 }]);
   });
+});
 
+describe("a layout that would not hold the structure's atoms", () => {
   it("is not made: a trimethylsilyl put as TES, a structure left as it was drawn, and said why; written as TMS, it is", async () => {
     // but-3-yn-1-yl(trimethyl)silane's chain and silyl, drawn awry
     const m: Model = {
