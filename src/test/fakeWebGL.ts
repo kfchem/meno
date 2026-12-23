@@ -12,12 +12,14 @@ const MOST = 16;
 export class FakeWindow {
   /** Every context made, in the order made. */
   readonly contexts: FakeContext[] = [];
+  /** How many canvases were made. */
+  canvases = 0;
   /** No context to be had: the graphics gone for now. */
   refusing = false;
   private clock = 0;
 
   /** What `document` is, to what makes a canvas. */
-  readonly document = { createElement: () => new FakeCanvas(this) };
+  readonly document = { createElement: () => (this.canvases++, new FakeCanvas(this)) };
 
   get live(): number {
     return this.contexts.filter((c) => !c.lost).length;

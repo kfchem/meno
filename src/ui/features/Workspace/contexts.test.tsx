@@ -376,6 +376,10 @@ describe("what is drawn with the pictures' renderer", () => {
     const { pictureMarks } = await import("./utils/molecule3d");
     const m = { ...SAMPLE_3D, turn: SAMPLE_TURN };
     const layout = { zoom: 20, solids: pictureMarks(m, STYLE_3D) };
+    await solidsDrawnInSteps([m], layout, STYLE_3D, 96);
+    const before = win.canvases;
+    await solidsDrawnInSteps([m], layout, STYLE_3D, 96);
+    const forOne = win.canvases - before;
     let wanted = true;
     const first = solidsDrawnInSteps([m], layout, STYLE_3D, 96);
     const second = solidsDrawnInSteps([m], layout, STYLE_3D, 96, undefined, () => !wanted);
@@ -384,6 +388,7 @@ describe("what is drawn with the pictures' renderer", () => {
     expect(await second).toBeNull();
     expect((await first)?.canvas.width).toBeGreaterThan(10);
     expect((await third)?.canvas.width).toBeGreaterThan(10);
+    expect(win.canvases - before).toBe(3 * forOne);
     expect(win.contexts).toHaveLength(1);
   });
 });
