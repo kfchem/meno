@@ -8,6 +8,7 @@ Everything on a workspace's page is kept in one file, a .meno: its drawings and 
 
 - *Save* is the button at the top of the window (⌘S on a Mac, Ctrl+S on Windows). A workspace saved before goes back to its file; one never saved asks where first, and its tab then takes the file's name. A save that takes more than a moment says *Saving…* on the tab until it is done; you can work on meanwhile, and what you change by then is not in that save.
 - *Save As…* (⇧⌘S, or Ctrl+Shift+S) saves it as a new file. Press and hold the *Save* button, or right-click it, for a menu of *Save*, *Save As…* and *Open…*.
+- The keys work while you are typing in a field too. A label, a name or words on the page are saved as typed so far; a question you have not sent, or a SMILES you have not finished, stays in its field and is not in the file.
 - *Open…*, on the same menu (⌘O, or Ctrl+O), opens a .meno in a tab of its own, or brings its tab forward if it is open already. A .meno double-clicked in Finder or File Explorer, or dropped on the window, opens the same way.
 - *New workspace*, the + beside the tabs, opens an empty one, and *Close tab*, the × on a tab, closes one. A dot on a tab means changes not saved: Meno asks before such a tab or the window closes - *Save*, *Close without saving*, or *Cancel*.
 

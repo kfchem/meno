@@ -1022,6 +1022,29 @@ How these behave:
   workspace as it is when it begins; one that fails does not stop the next.
   Ctrl/Cmd+S held down saves once, as it is pressed. What changes while a
   save writes is still unsaved after it, as before.
+- **The save keys, from wherever the keys are** (`saveKey.ts`,
+  `ui/controls/keptOnLeaving.ts`). Ctrl/Cmd+S and Ctrl/Cmd+Shift+S are heard
+  in every field too. A field typed in on the page - a question's, a set's
+  name, a style's name, a SMILES for bond orders - keeps its keys from the
+  page behind it, and these were lost with them: the workspace stayed
+  unsaved, and nothing said so. They are heard now as the key goes down to
+  its field, on the document; Ctrl/Cmd+O likewise (`App.tsx`).
+  - What is typed and not yet kept is kept first, by the field's own way of
+    keeping it as it is left, so that the file has what the screen shows: a
+    set's or a style's name, an atom's label, a number in a card or in
+    Styles - one past its most as the most it may be. A field still there
+    has the keys again, its caret where it was.
+  - Words being written on the page are kept as leaving them keeps them, and
+    written on: their caret, the space just typed at their end and what can
+    be undone of them as they were. Escape after a save goes back to the
+    words saved.
+  - What its field does not keep on leaving is not put in the workspace: a
+    question not sent, a SMILES not given yet, a page's number, a distance or
+    an angle not entered with Enter. It stays in its field.
+  - Nothing is saved while an input method composes a word, while a question
+    over the window waits for its answer, while a save asks about the file's
+    size (it was asked a second time after *Cancel*), or while a talk is
+    given.
 - **A tab says that it is being saved** (`lib/doc/saving.ts`, `Tabs.tsx`): the
   word "Saving…" between its name and its ×, in the tab's grey, easing in and
   out with its room, and on the tab's tip. Said from 0.4 s after the save
