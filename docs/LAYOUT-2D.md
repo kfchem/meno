@@ -2989,6 +2989,10 @@ open the same way for both kinds.
   is and said so. The two are looked at apart: the stereochemistry is
   compared on the structure with its labels already written, so an H a
   label had left out was not missed there.
+  Where Clean-up makes a metal's bonds to each atom of a ring one bond to
+  its centre, a valence a file states for the metal goes down with them
+  (`document.ts`, `relayout`): ferrocene's iron ten, then two, with no H
+  either way, and a hydride a file states so kept.
 
 - **What a placement and the key share: the drawing.** The key writes the
   groups by name. A placement never makes a label: it draws each of those
