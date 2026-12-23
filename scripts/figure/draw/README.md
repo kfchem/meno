@@ -68,13 +68,19 @@ Paths are from the manifest's folder.
 - A figure: `name` (the file's name: letters, digits, `_`, `-`, `.`), `items`, and
   `columns` to put the items in a grid of that many to a row; without it they stand
   in one row.
-- An item: `file` (.mol, .sdf or .rxn), `id` and `value` (the caption's first and
-  second line, a text or a number, centred under the structure), `record` (an .sdf file's record, from
-  1; the first unless said), `keepLayout`, `highlight`, `arrowAfter`, `links` and
+- An item: `file` (.mol, .sdf or .rxn), `id` and `value` (the caption's lines,
+  centred under the structure), `record` (an .sdf file's record, from 1; the
+  first unless said), `keepLayout`, `highlight`, `arrowAfter`, `links` and
   `electrons`.
+- `id` is the caption's first line, `value` the next, each a text or a number.
+  `value` may be a list, a line for each: one energy by each of three methods,
+  say.
 - `highlight`: `atoms` and `bonds`, by number from 1 in the file's order (a MOL
   file's atom block and bond block; in an .rxn file, its molecules one after the
-  other), and `color` (#rrggbb; yellow where not given).
+  other), and `color` (#rrggbb; yellow where not given). For more colours than
+  one, a list of them, each part in its own:
+  `"highlight": [{ "atoms": [1, 2], "color": "#ffd400" }, { "atoms": [5], "color": "#9ecbff" }]`.
+  An atom or a bond in two colours is refused.
 - `arrowAfter`: an arrow from this item to the next one of a row, with its words
   `over` and `under` it. The arrow is as long as its words need. Arrows are for
   rows: an item of a grid, or the last item of a row, cannot have one.

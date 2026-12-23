@@ -87,8 +87,8 @@ One JSON file. `out` is the folder the pictures are written to, and each
 `xyz` is a path - both relative to the manifest. A figure is written as
 `<out>/<name>.png`. `version` is the version the manifest is written in, 1;
 left out, it is 1.
-`notes` may also stand at the manifest's top, beside `out` and `figures`, to
-say it of every figure; a figure's own `notes` wins.
+`notes` and `style` may also stand at the manifest's top, beside `out` and
+`figures`, to say it of every figure; a figure's own wins.
 
 ```json
 {
@@ -101,6 +101,8 @@ say it of every figure; a figure's own `notes` wins.
       "frame": 1,
       "distances": [[3, 9], [5, 11]],
       "noStick": [[3, 9]],
+      "numbers": [3, 9, 5, 11],
+      "style": "balls",
       "hydrogens": true,
       "view": [3, 5, 9],
       "notes": false,
@@ -114,15 +116,30 @@ say it of every figure; a figure's own `notes` wins.
 - `frame`: which frame of the file, counting from 1; the first where left out.
 - `distances`: pairs of atoms measured as Meno measures a distance: a
   dashed line, in depth among the atoms, and the distance in the unit and
-  decimals Meno writes it in, on its chip where the canvas places it.
+  decimals Meno writes it in, on its chip where the canvas places it: on the
+  middle of its own line, or, where another value is there already, just off it.
 - `noStick`: pairs whose own stick is left out, so that only the dashed line
   shows. An XYZ file has no bonds: they are found by distance, so a pair
   that is forming or breaking may come out bonded.
+- `numbers`: the atoms marked with their number, on them, as Meno shows atom
+  numbers: a list of them - those that react, say, so that the text can speak of
+  them - or `true` for every atom, to find which is which. A number too small to
+  read in the picture, or with no room on its atom, is left out as Meno leaves it
+  out, and the run says how many were. In Sticks a number stands where the sticks
+  meet, and one that rises toward the viewer can cover it: a style with balls
+  keeps it clear.
+- `style`: how the molecule is drawn, one of Meno's styles in 3D: `balls` (Ball
+  and stick, where left out), `glossy`, `outlined`, `print` (greys, for black and
+  white), `pastel`, `modelKit` (Model kit), `licorice` (Sticks) or `space`
+  (Space-filling). In a large molecule `licorice` keeps every hydrogen and still
+  shows what is behind it: each is the end of a thin stick, not a ball.
 - `hydrogens`: `true` (the default) draws every atom. `false` leaves out the
   hydrogens on carbon, as a look of Meno's can. Hiding hydrogens can mislead
   a reader about the molecule - how crowded an atom is, which way a group
   points, whether a carbon is a methyl or a methylene - so leave them in
-  unless the picture is only for the heavy atoms.
+  unless the picture is only for the heavy atoms; `"style": "licorice"` makes
+  room without leaving any out. Of a hydrogen left out, a `numbers` is refused,
+  and a distance is not drawn, which the run says.
 - `view`: three atoms - their plane faces the eye, the first two lying left to
   right, the third above that line; or two atoms - that pair lies left to
   right, and the rest of the molecule is spread as wide as it can be up and
@@ -157,7 +174,7 @@ be read, stops the run with an error that names the figure and the number.
 ## What the picture is
 
 The style is a new workspace's own (its drawing style and its styles in
-3D). What Meno says over a molecule in a picture made of it is said here
+3D), but for the `style` asked for. What Meno says over a molecule in a picture made of it is said here
 too, unless `notes` is `false` - that its bond orders are not known (an XYZ
 file has none), that its hydrogens on carbon are hidden. Sticks from an XYZ file show which atoms are
 joined, not bond orders. Unlike a picture Meno copies, the PNG carries no record of

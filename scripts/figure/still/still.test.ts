@@ -12,7 +12,11 @@ import { describe, expect, it } from "vitest";
 import { rmSync } from "node:fs";
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
+import { LOOK_3D_PRESETS, STYLE_3D } from "../../../src/lib/chem/style3d";
+import { pagePx } from "../../../src/ui/features/Workspace/pageGl/units";
 import { principalTurn } from "../../../src/ui/features/Workspace/utils/align3d";
+import { measurePictureMarks } from "../../../src/ui/features/Workspace/utils/measure3d";
+import { VALUE_OFF_PX } from "../../../src/ui/features/Workspace/utils/molecule3d";
 import { browserOptions, browserPlaces, browserSearch, cachedBrowsers, endedOnSignal, foundBrowser, NO_BROWSER, profileRemoved, startFailure } from "./browser";
 import { checkReport } from "./check";
 import { drawnFigures } from "./draw";
@@ -111,6 +115,57 @@ describe("a figure made ready for Meno's picture", () => {
     expect(hidden.dpi).toBe(1200);
   });
 
+  it("atoms marked are those whose number Meno shows, counted as the file counts them; all of them, or none", () => {
+    // (the app's own marks: utils/atomNumbers - each its place in the molecule, by index from 0 there)
+    const three = xyz(["O 0 0 0", "N 0 2 0", "C 0 0 3"]);
+    expect(stillInput({ name: "n", xyz: "", numbers: [3, 1] }, three).molecule.atomNumbers).toEqual({ kind: "order", atoms: [0, 2] });
+    expect(stillInput({ name: "n", xyz: "", numbers: true }, three).molecule.atomNumbers).toEqual({ kind: "order" });
+    for (const numbers of [undefined, false, []]) expect(stillInput({ name: "n", xyz: "", numbers }, three).molecule).not.toHaveProperty("atomNumbers");
+    expect(() => stillInput({ name: "n", xyz: "", numbers: [4] }, three)).toThrow('figure "n": numbers: atom number 4 is not in the file (it has 3 atoms, numbered from 1)');
+  });
+
+  it("a style is the app's of that name, whole; its hydrogens on carbon left out only where asked", () => {
+    for (const p of LOOK_3D_PRESETS) {
+      const kept = stillInput({ name: "s", xyz: "", style: p.id }, two).docStyle3d;
+      expect(kept?.primary.look ?? LOOK_3D_PRESETS[0].look, p.id).toEqual(p.look);
+      expect(stillInput({ name: "s", xyz: "", style: p.id, hydrogens: false }, two).docStyle3d!.primary.look).toEqual({ ...p.look, hydrogens: "carbonHidden" });
+    }
+  });
+
+  // A water 2 angstroms and more from a methane: O 1, H 2 and 3; C 4, H 5 to 8.
+  const pair = xyz(["O 0 0 0", "H -0.96 0 0", "H 0.24 0.93 0", "C 3.2 0 0", "H 2.11 0 0", "H 3.56 1.03 0", "H 3.56 -0.51 0.89", "H 3.56 -0.51 -0.89"]);
+
+  it("what is asked for of a hydrogen left out: a distance is said not to be in the picture, a number is refused", () => {
+    const said: string[] = [];
+    stillInput({ name: "p", xyz: "", hydrogens: false, distances: [[1, 5], [1, 4], [1, 2]] }, pair, (line) => said.push(line));
+    expect(said).toEqual(['figure "p": the distance of atoms 1 and 5 is not in the picture: "hydrogens": false leaves out atom 5.']);
+    expect(() => stillInput({ name: "p", xyz: "", hydrogens: false, numbers: [1, 5, 6] }, pair)).toThrow('figure "p": numbers: "hydrogens": false leaves out atom 5, 6, so the number has no atom to stand on');
+    // (an H on oxygen stays; with every hydrogen drawn, none is left out; nor one whose own stick is left out, bonded to no carbon then)
+    stillInput({ name: "p", xyz: "", hydrogens: false, numbers: [2] }, pair);
+    stillInput({ name: "p", xyz: "", numbers: [5] }, pair);
+    stillInput({ name: "p", xyz: "", hydrogens: false, numbers: [5], distances: [[1, 5]], noStick: [[4, 5]] }, pair, (line) => said.push(line));
+    expect(said).toHaveLength(1);
+  });
+
+  it("a distance's value stands on the middle of its own line, or just off it where another is there", () => {
+    // Two lines side by side, as two bonds forming at once: 1 to 2 and 3 to 4, each 2.1 long, 1.4 apart; the four in the screen's plane.
+    const four = xyz(["C 0 0 0", "C 2.1 0 0", "C 0 1.4 0", "C 2.1 1.4 0"]);
+    const f = { name: "d", xyz: "", view: [1, 2, 3], noStick: [[1, 3], [2, 4]] as [number, number][] };
+    const marksOf = (distances: [number, number][], text: string) => measurePictureMarks(stillInput({ ...f, distances }, text).molecule, STYLE_3D);
+    const off = (m: ReturnType<typeof measurePictureMarks>[number]) => {
+      const ends = m.lines.flat();
+      return Math.hypot(m.label.x - (Math.min(...ends.map((p) => p.x)) + Math.max(...ends.map((p) => p.x))) / 2, m.label.y - (Math.min(...ends.map((p) => p.y)) + Math.max(...ends.map((p) => p.y))) / 2);
+    };
+    const apart = marksOf([[1, 2], [3, 4]], four);
+    expect(apart.map((m) => m.text)).toEqual(["2.100 \u00c5", "2.100 \u00c5"]);
+    for (const m of apart) expect(off(m)).toBeLessThan(1e-6);
+    // Two that cross at one middle: the first on it, the second off it by no more than the two chips' own size.
+    const crossed = marksOf([[1, 4], [2, 3]], four);
+    expect(off(crossed[0])).toBeLessThan(1e-6);
+    expect(off(crossed[1])).toBeGreaterThan(0);
+    expect(off(crossed[1])).toBeLessThan(Math.hypot(crossed[1].chip!.w, crossed[1].chip!.h) + pagePx(2 * VALUE_OFF_PX));
+  });
+
   it("notes: false leaves out what Meno says over the picture; the notes written where it is not said", () => {
     expect(stillInput({ name: "n", xyz: "" }, two).notes).toBeUndefined();
     expect(stillInput({ name: "n", xyz: "", notes: true }, two).notes).toBeUndefined();
@@ -152,6 +207,11 @@ describe("the manifest", () => {
     expect(all.figures.map((f) => f.notes)).toEqual([false, undefined]);
     expect(() => readManifest(manifest([{ name: "a", xyz: "in/a.xyz", notes: "no" }]))).toThrow(/figure "a": "notes" takes true or false/);
     expect(() => readManifest(manifest([], { notes: 0 }))).toThrow(/The manifest: "notes" takes true or false/);
+  });
+
+  it("style is a figure's field or the manifest's; a figure's own wins", () => {
+    const all = readManifest(manifest([{ name: "a", xyz: "in/a.xyz" }, { name: "b", xyz: "in/a.xyz", style: "print" }], { style: "licorice" }));
+    expect(all.figures.map((f) => f.docStyle3d?.primary.id)).toEqual(["licorice", "print"]);
   });
 
   it("a missing file names the figure", () => {

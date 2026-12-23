@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { STYLE_PRESETS } from "../../src/lib/chem/style";
+import { DEFAULT_STYLE_3D_CHOICE, LOOK_3D_PRESETS } from "../../src/lib/chem/style3d";
 import { DEFAULT_APP_SETTINGS, PICTURE_DPIS } from "../../src/lib/settings/appSettings";
 import { buildDocument, checked as documentChecked } from "../document/build";
 import documentV1 from "../document/manifest-v1.schema.json";
@@ -37,7 +38,7 @@ const drawFull = {
   style: "acs1996",
   out: "figures",
   figures: [
-    { name: "table", style: "meno", columns: 2, items: [{ file: "a.mol", id: "1a", value: 85, highlight: { atoms: [1], bonds: [2], color: "#ff8800" } }, { file: "two.sdf", record: 2, id: 2, value: "72 %", keepLayout: true }] },
+    { name: "table", style: "meno", columns: 2, items: [{ file: "a.mol", id: "1a", value: 85, highlight: { atoms: [1], bonds: [2], color: "#ff8800" } }, { file: "two.sdf", record: 2, id: 2, value: ["72 %", 1.5], keepLayout: true, highlight: [{ atoms: [1], color: "#0066cc" }, { bonds: [3], color: "#ff8800" }, { atoms: [4] }] }] },
     { name: "row", items: [{ file: "a.mol", arrowAfter: { over: "H2", under: "rt" } }, { file: "a.mol" }] },
     {
       name: "arrows",
@@ -53,7 +54,8 @@ const stillFull = {
   version: 1,
   out: "pictures",
   notes: true,
-  figures: [{ name: "ts1", xyz: "w.xyz", frame: 2, distances: [[2, 3]], noStick: [[1, 2]], hydrogens: false, view: [1, 2, 3], notes: false, dpi: 300 }],
+  style: "outlined",
+  figures: [{ name: "ts1", xyz: "w.xyz", frame: 2, distances: [[2, 3]], noStick: [[1, 2]], numbers: [1, 3], style: "licorice", hydrogens: false, view: [1, 2, 3], notes: false, dpi: 300 }],
 };
 const documentFull = {
   $schema: "manifest-v1.schema.json",
@@ -70,6 +72,7 @@ const ITEM = 'figure "table", item 1 ("1a")';
 const LINK = 'figure "arrows", item 1 (h.mol)';
 const PUSHED = 'figure "arrows", item 2 (add.mol)';
 const STYLES = '"meno", "acs1996", "rsc", "wiley" or "nature"';
+const LOOKS = '"balls", "glossy", "outlined", "print", "pastel", "modelKit", "licorice" or "space"';
 const COLOUR = "a colour written #rrggbb";
 const LINK_END = 'an atom\'s number, {"atom": n}, or {"atom": n, "h": true} for the H\'s written in its label';
 const PUSHED_END = 'an atom\'s number, {"atom": n}, {"bond": n}, or {"gap": [a, b]} for the gap between two atoms';
@@ -94,10 +97,15 @@ const SCRIPTS: Record<string, { schema: Schema; full: object; check: (manifest: 
       ["figures.0.items", [], `${TABLE}: "items" takes a list of at least one item, not [].`],
       ["figures.0.items.0.file", "a.pdb", `${ITEM}: "file" takes the path of a .mol, .sdf or .rxn file, not "a.pdb".`],
       ["figures.0.items.0.id", ["1a"], 'figure "table", item 1 ("1a"): "id" takes text or a number, not ["1a"].'],
-      ["figures.0.items.0.value", true, `${ITEM}: "value" takes text or a number, not true.`],
+      ["figures.0.items.0.value", true, `${ITEM}: "value" takes text, a number, or a list of them, a line each, not true.`],
+      ["figures.0.items.1.value", ["72 %", { b: 1 }], 'figure "table", item 2 ("2"): line 2 of "value" takes text or a number, not {"b":1}.'],
       ["figures.0.items.1.record", "2", `figure "table", item 2 ("2"): "record" takes ${COUNT}, not "2".`],
       ["figures.0.items.1.keepLayout", "yes", 'figure "table", item 2 ("2"): "keepLayout" takes true or false, not "yes".'],
-      ["figures.0.items.0.highlight", "#ff0000", `${ITEM}: "highlight" takes an object of "atoms", "bonds" and "color", not "#ff0000".`],
+      ["figures.0.items.0.highlight", "#ff0000", `${ITEM}: "highlight" takes an object of "atoms", "bonds" and "color", or a list of them, not "#ff0000".`],
+      ["figures.0.items.1.highlight", [4], 'figure "table", item 2 ("2"): part 1 of "highlight" takes an object of "atoms", "bonds" and "color", not 4.'],
+      ["figures.0.items.1.highlight.0.atoms", "1", `figure "table", item 2 ("2"): "atoms" of part 1 of "highlight" takes a list of atoms' numbers, not "1".`],
+      ["figures.0.items.1.highlight.1.bonds", [0], `figure "table", item 2 ("2"): number 1 of "bonds" of part 2 of "highlight" takes ${COUNT}, not 0.`],
+      ["figures.0.items.1.highlight.1.color", "orange", `figure "table", item 2 ("2"): "color" of part 2 of "highlight" takes ${COLOUR}, not "orange".`],
       ["figures.0.items.0.highlight.atoms", 4, `${ITEM}: "atoms" of "highlight" takes a list of atoms' numbers, not 4.`],
       ["figures.0.items.0.highlight.bonds", [1, 0], `${ITEM}: number 2 of "bonds" of "highlight" takes ${COUNT}, not 0.`],
       ["figures.0.items.0.highlight.color", "red", `${ITEM}: "color" of "highlight" takes ${COLOUR}, not "red".`],
@@ -140,12 +148,16 @@ const SCRIPTS: Record<string, { schema: Schema; full: object; check: (manifest: 
       ["version", 1.5, 'The manifest: "version" takes 1, not 1.5.'],
       ["out", "", `The manifest: "out" takes a folder's path, not "".`],
       ["notes", 0, 'The manifest: "notes" takes true or false, not 0.'],
+      ["style", "sticks", `The manifest: "style" takes ${LOOKS}, not "sticks".`],
       ["figures", "ts1", 'The manifest: "figures" takes a list of figures, not "ts1".'],
       ["figures.0.name", "..", 'figure "..": "name" takes a file name, without a folder, not "..".'],
       ["figures.0.xyz", ["w.xyz"], 'figure "ts1": "xyz" takes the path of an XYZ file, not ["w.xyz"].'],
       ["figures.0.frame", 0, `figure "ts1": "frame" takes ${COUNT}, not 0.`],
       ["figures.0.distances", [[1, 2, 3]], `figure "ts1": pair 1 of "distances" takes two atoms' numbers, not [1,2,3].`],
       ["figures.0.noStick", [1, 2], `figure "ts1": pair 1 of "noStick" takes two atoms' numbers, not 1.\nfigure "ts1": pair 2 of "noStick" takes two atoms' numbers, not 2.`],
+      ["figures.0.numbers", 3, `figure "ts1": "numbers" takes true for every atom, or a list of atoms' numbers, not 3.`],
+      ["figures.0.numbers", [1, "H2"], `figure "ts1": number 2 of "numbers" takes ${COUNT}, not "H2".`],
+      ["figures.0.style", "meno", `figure "ts1": "style" takes ${LOOKS}, not "meno".`],
       ["figures.0.hydrogens", "no", 'figure "ts1": "hydrogens" takes true or false, not "no".'],
       ["figures.0.view", [1], `figure "ts1": "view" takes a list of two or three atoms' numbers, not [1].`],
       ["figures.0.notes", "no", 'figure "ts1": "notes" takes true or false, not "no".'],
@@ -340,8 +352,9 @@ describe("what a manifest's words stand for", () => {
     expect((drawV1 as Schema).definitions!.style.enum).toEqual(styles);
     expect((documentV1 as Schema).properties!.style.enum).toEqual(styles);
     expect((stillV1 as Schema).definitions!.figure.properties!.dpi.enum).toEqual([...PICTURE_DPIS]);
+    expect((stillV1 as Schema).definitions!.style.enum).toEqual(LOOK_3D_PRESETS.map((p) => p.id));
     // (what the schemas say of a field left out)
-    expect([styles[0], DEFAULT_APP_SETTINGS.pictures.dpi]).toEqual(["meno", 600]);
+    expect([styles[0], DEFAULT_APP_SETTINGS.pictures.dpi, DEFAULT_STYLE_3D_CHOICE.primary]).toEqual(["meno", 600, "balls"]);
   });
 });
 

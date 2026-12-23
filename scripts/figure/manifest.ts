@@ -99,7 +99,7 @@ export function faultsOf(schema: Schema, value: unknown): Fault[] {
 }
 
 /** What an entry of a list is called, by the list's name; else by its number alone. */
-const ENTRY: Readonly<Record<string, string>> = { figures: "figure", items: "item", links: "arrow", electrons: "arrow", distances: "pair", noStick: "pair" };
+const ENTRY: Readonly<Record<string, string>> = { figures: "figure", items: "item", links: "arrow", electrons: "arrow", distances: "pair", noStick: "pair", highlight: "part", value: "line" };
 
 /** A place within a manifest, in words, from the inside out: `"color" of arrow 2 of "links"`. */
 const placeSaid = (path: Path) =>

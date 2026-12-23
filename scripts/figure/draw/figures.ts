@@ -31,7 +31,7 @@ import { linksRead, refPageOf } from "../../../src/ui/features/Workspace/utils/r
 
 /** Words over and under the arrow after an item: each line of them is a line of the text. */
 export type ArrowWords = { over?: string; under?: string };
-/** What is highlighted in an item, by number from 1 in its file's order, and the colour (#rrggbb) it is highlighted in. */
+/** What is highlighted in an item in one colour, by number from 1 in its file's order, and that colour (#rrggbb). */
 export type Highlight = { atoms?: number[]; bonds?: number[]; color?: string };
 /**
  * An end of an arrow tied to the drawing, by number from 1 in its file's order, as a highlight's are: an atom - its number, or
@@ -52,13 +52,14 @@ export type ItemSpec = {
   file: string;
   /** The caption's first line, centred under the structure. */
   id?: string | number;
-  /** Its second line: a value, say. */
-  value?: string | number;
+  /** The lines after it: a value, say, or several, a line each. */
+  value?: string | number | (string | number)[];
   /** Which record of an .sdf file (from 1; the first unless said). */
   record?: number;
   /** The file's own coordinates, as they are (scaled to the bond length): not Meno's layout. An .rxn file is always drawn as it is. */
   keepLayout?: boolean;
-  highlight?: Highlight;
+  /** What is highlighted: in one colour, or - a list - each part in its own. */
+  highlight?: Highlight | Highlight[];
   /** An arrow from this item to the next, with these words over it and under it. */
   arrowAfter?: ArrowWords;
   /** Arrows between atoms of this item, in the order they are laid. */
@@ -190,6 +191,22 @@ function numbered(list: readonly number[] | undefined, count: number, what: stri
   });
 }
 
+/** The colour of each atom, or bond, of an item that is highlighted, by its id: a list's parts each in their own, none in two. */
+function highlighted(spec: ItemSpec, which: "atoms" | "bonds", list: readonly { id: number }[], at: string): Map<number, string> {
+  const parts = spec.highlight == null ? [] : Array.isArray(spec.highlight) ? spec.highlight : [spec.highlight];
+  const what = which === "atoms" ? "atom" : "bond";
+  const colours = new Map<number, string>();
+  for (const part of parts) {
+    const color = part.color ?? DEFAULT_HIGHLIGHT;
+    for (const n of numbered(part[which], list.length, what, at)) {
+      const before = colours.get(list[n - 1].id);
+      if (before != null && before.toLowerCase() !== color.toLowerCase()) throw new FigureError(`${at}: "highlight" has ${what} ${n} in two colours, ${before} and ${color}.`);
+      colours.set(list[n - 1].id, color);
+    }
+  }
+  return colours;
+}
+
 type Aromatic = { aromaticEnabled: boolean; aromaticRings: Record<string, boolean> };
 
 /**
@@ -218,8 +235,8 @@ async function drawnItem(spec: ItemSpec, at: string, read: (path: string) => str
     throw new FigureError(`${at}: ${e instanceof Error ? e.message : String(e)}`);
   }
   if (!drawn.atoms.length) throw new FigureError(`${at}: "${spec.file}" holds no flat structure (a 3D structure is not drawn here).`);
-  const atomIds = numbered(spec.highlight?.atoms, drawn.atoms.length, "atom", at).map((n) => drawn.atoms[n - 1].id);
-  const bondIds = numbered(spec.highlight?.bonds, drawn.bonds.length, "bond", at).map((n) => drawn.bonds[n - 1].id);
+  const atomColours = highlighted(spec, "atoms", drawn.atoms, at);
+  const bondColours = highlighted(spec, "bonds", drawn.bonds, at);
   // (the arrows between atoms a MOL or SD file holds - as data on their two atoms, as Meno writes them - taken off its atoms as opening
   //  it on the page takes them, those on its atoms kept: utils/relations `linksRead`, `relationsOpened`)
   const opened = linksRead(drawn);
@@ -247,13 +264,10 @@ async function drawnItem(spec: ItemSpec, at: string, read: (path: string) => str
     }
     drawn = { ...drawn, atoms: model.atoms, bonds: model.bonds };
   }
-  const color = spec.highlight?.color ?? DEFAULT_HIGHLIGHT;
-  const aSet = new Set(atomIds);
-  const bSet = new Set(bondIds);
   // (by id, which the layout keeps: a file's atom is the same atom after it)
-  const atoms = drawn.atoms.map((a) => (aSet.has(a.id) ? { ...a, highlight: color } : a));
-  const bonds = drawn.bonds.map((b) => (bSet.has(b.id) ? { ...b, highlight: color } : b));
-  if (aSet.size !== atoms.filter((a) => a.highlight === color && aSet.has(a.id)).length || bSet.size !== bonds.filter((b) => bSet.has(b.id)).length)
+  const atoms = drawn.atoms.map((a) => (atomColours.has(a.id) ? { ...a, highlight: atomColours.get(a.id) } : a));
+  const bonds = drawn.bonds.map((b) => (bondColours.has(b.id) ? { ...b, highlight: bondColours.get(b.id) } : b));
+  if (atomColours.size !== atoms.filter((a) => atomColours.has(a.id)).length || bondColours.size !== bonds.filter((b) => bondColours.has(b.id)).length)
     throw new FigureError(`${at}: Meno's layout did not keep the atoms or bonds to highlight.`);
   const laid = { atoms, bonds };
   if (relations.some((r) => !relationAtoms(r, refPageOf(laid)))) throw new FigureError(`${at}: Meno's layout did not keep the atoms an arrow is tied to.`);
@@ -314,7 +328,7 @@ async function drawnFigure(fig: FigureSpec, style: DrawingStyle, read: (path: st
     return { text, halfW: s.halfW, halfH: s.halfH };
   };
   fig.items.forEach((spec, j) => {
-    const text = [spec.id, spec.value].filter((l) => l != null && l !== "").join("\n");
+    const text = [spec.id, spec.value].flat().filter((l) => l != null && l !== "").join("\n");
     if (text) items[j].caption = wordsOf(text);
   });
   const structH = Math.max(...items.map((p) => p.h));

@@ -41,8 +41,16 @@
         "record": { "type": "integer", "minimum": 1, "description": "Which record of an .sdf file, from 1; left out, the first. For no other file." },
         "keepLayout": { "type": "boolean", "description": "true keeps the file's own coordinates, scaled to the style's bond length; left out, Meno lays the structure out. An .rxn file is always drawn as it is." },
         "id": { "type": ["string", "number"], "description": "The first line under the structure." },
-        "value": { "type": ["string", "number"], "description": "The second line under the structure." },
-        "highlight": { "$ref": "#/definitions/highlight" },
+        "value": {
+          "title": "text, a number, or a list of them, a line each",
+          "description": "The lines under the structure after the first: one, or several.",
+          "anyOf": [{ "type": ["string", "number"] }, { "type": "array", "items": { "type": ["string", "number"] } }]
+        },
+        "highlight": {
+          "title": "an object of \"atoms\", \"bonds\" and \"color\", or a list of them",
+          "description": "Atoms and bonds with a colour behind them; a list, for more colours than one. No atom or bond stands in two colours.",
+          "anyOf": [{ "$ref": "#/definitions/highlight" }, { "type": "array", "items": { "$ref": "#/definitions/highlight" } }]
+        },
         "arrowAfter": { "$ref": "#/definitions/arrowAfter" },
         "links": { "type": "array", "title": "a list of arrows", "description": "Arrows between atoms of this item.", "items": { "$ref": "#/definitions/link" } },
         "electrons": { "type": "array", "title": "a list of arrows", "description": "Electron-pushing arrows of this item.", "items": { "$ref": "#/definitions/electrons" } }
@@ -51,7 +59,7 @@
     "highlight": {
       "type": "object",
       "title": "an object of \"atoms\", \"bonds\" and \"color\"",
-      "description": "Atoms and bonds with a colour behind them.",
+      "description": "Atoms and bonds, and the colour behind them; no colour said, #ffd400.",
       "additionalProperties": false,
       "properties": {
         "atoms": { "type": "array", "title": "a list of atoms' numbers", "items": { "$ref": "#/definitions/count" } },

@@ -10,9 +10,14 @@
     "version": { "const": 1, "description": "The manifest's version. Left out, it is 1." },
     "out": { "type": "string", "minLength": 1, "title": "a folder's path", "description": "The folder the pictures are written to." },
     "notes": { "type": "boolean", "description": "Every figure's \"notes\", where a figure does not say its own." },
+    "style": { "$ref": "#/definitions/style" },
     "figures": { "type": "array", "title": "a list of figures", "items": { "$ref": "#/definitions/figure" } }
   },
   "definitions": {
+    "style": {
+      "enum": ["balls", "glossy", "outlined", "print", "pastel", "modelKit", "licorice", "space"],
+      "description": "How the molecule is drawn: a style in 3D of Meno's list, by its name in this one (\"licorice\" is Sticks). A figure's own stands over the manifest's; left out in both, \"balls\"."
+    },
     "count": { "type": "integer", "minimum": 1, "description": "A number counted from 1: an atom's in the order of its file, or a frame's." },
     "pairs": {
       "type": "array",
@@ -30,6 +35,12 @@
         "frame": { "type": "integer", "minimum": 1, "description": "Which frame of the file, from 1; left out, the first." },
         "distances": { "$ref": "#/definitions/pairs" },
         "noStick": { "$ref": "#/definitions/pairs" },
+        "numbers": {
+          "title": "true for every atom, or a list of atoms' numbers",
+          "description": "The atoms marked with their number, on them, as Meno shows atom numbers.",
+          "anyOf": [{ "type": "boolean" }, { "type": "array", "items": { "$ref": "#/definitions/count" } }]
+        },
+        "style": { "$ref": "#/definitions/style" },
         "hydrogens": { "type": "boolean", "description": "false leaves out the hydrogens on carbon; left out, every atom is drawn." },
         "view": { "type": "array", "title": "a list of two or three atoms' numbers", "minItems": 2, "maxItems": 3, "description": "Three atoms: their plane faces the eye, the first two lying left to right. Two: that pair lies left to right. Left out, as Meno first shows the file opened.", "items": { "$ref": "#/definitions/count" } },
         "notes": { "type": "boolean", "description": "false leaves out what Meno says over a molecule in a picture of it; left out, it is written." },
