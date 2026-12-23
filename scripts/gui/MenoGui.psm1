@@ -47,6 +47,7 @@ public static class NativeGui {
     SetProcessDPIAware();
   }
   [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+  [DllImport("user32.dll")] public static extern uint GetClipboardSequenceNumber();
   [DllImport("user32.dll")] public static extern uint SendInput(uint n, INPUT[] p, int size);
   [DllImport("user32.dll")] public static extern int GetSystemMetrics(int i);
   [DllImport("user32.dll")] public static extern IntPtr SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint flags);
@@ -180,6 +181,8 @@ public static class NativeGui {
 # never by a run: MenoConsent.psm1 decides, from what UI Automation names
 # the part a press lands on, or the part that has the keys)
 Import-Module (Join-Path $PSScriptRoot "MenoConsent.psm1")
+# (the clipboard's lock and whose it is: MenoHands.psm1)
+Import-Module (Join-Path $PSScriptRoot "MenoHands.psm1")
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, WindowsBase
 
 $script:Window = [IntPtr]::Zero
@@ -251,7 +254,10 @@ function Complete-FileDialog {
     Send-MenoText -Text $Path
     Send-MenoKey -Key Enter
     Wait-ForegroundClass -Class $DialogClass -Not -What "the open dialog to go" -TimeoutMs $TimeoutMs
+    $closed = Get-Date
     Start-Sleep -Milliseconds 800
+    # (when it was seen to have gone)
+    return $closed
 }
 
 function Complete-SaveDialog {
@@ -265,7 +271,7 @@ function Complete-SaveDialog {
       (Not yet run on Windows.)
     #>
     param([Parameter(Mandatory)] [string] $Path, [int] $TimeoutMs = 15000)
-    Complete-FileDialog -Path $Path -TimeoutMs $TimeoutMs
+    $null = Complete-FileDialog -Path $Path -TimeoutMs $TimeoutMs
 }
 
 # The window class of the system's dialogs, the open dialog among them.
@@ -397,7 +403,7 @@ function Get-HeldKeys {
     param([string[]] $Hold)
     # The comma keeps the array whole: returned bare, an empty one unrolls to
     # $null and a single key to a scalar, and Hold() is handed neither.
-    return , [uint16[]] @($Hold | ForEach-Object { @{ Shortcut = 0x11; Shift = 0x10; Alt = 0x12 }[$_] })
+    return , [uint16[]] @($Hold | ForEach-Object { @{ Shortcut = 0x11; Shift = 0x10; Alt = 0x12; Control = 0x11 }[$_] })
 }
 
 function Set-MenoHeldKeys {
@@ -408,7 +414,7 @@ function Set-MenoHeldKeys {
       on Windows, over an atom: docs/EDITOR-2D.md, *A bond by one click*).
       A scenario lets them go before it ends.
     #>
-    param([Parameter(Mandatory)] [ValidateSet("Shortcut", "Shift", "Alt")] [string[]] $Hold, [switch] $Up)
+    param([Parameter(Mandatory)] [ValidateSet("Shortcut", "Shift", "Alt", "Control")] [string[]] $Hold, [switch] $Up)
     [NativeGui]::Hold((Get-HeldKeys $Hold), [bool] $Up)
     Start-Sleep -Milliseconds 100
 }
@@ -421,7 +427,7 @@ function Invoke-MenoClick {
     #>
     param(
         [Parameter(Mandatory)] [int] $X, [Parameter(Mandatory)] [int] $Y, [int] $Count = 1, [switch] $Right,
-        [ValidateSet("Shortcut", "Shift", "Alt")] [string[]] $Hold = @()
+        [ValidateSet("Shortcut", "Shift", "Alt", "Control")] [string[]] $Hold = @()
     )
     $keys = Get-HeldKeys $Hold
     [NativeGui]::Hold($keys, $false)
@@ -509,6 +515,69 @@ function Assert-NotYesKeys {
     Assert-NotNetworkYes -Look $look -What $What
 }
 
+function Invoke-MenoHeldPress {
+    <#
+      .SYNOPSIS
+      A press with a key held, as a hand makes it: the pointer there, the key
+      down -LeadMs before the button, held through the press, let go -TailMs
+      after it (Control is Shortcut's key here).
+    #>
+    param(
+        [Parameter(Mandatory)] [int] $X, [Parameter(Mandatory)] [int] $Y,
+        [ValidateSet("Shortcut", "Shift", "Alt", "Control")] [string[]] $Hold = @("Control"),
+        [ValidateRange(0, 5000)] [int] $LeadMs = 250,
+        [ValidateRange(0, 5000)] [int] $PressMs = 80,
+        [ValidateRange(0, 5000)] [int] $TailMs = 150,
+        [switch] $Right
+    )
+    $p = ConvertTo-Screen $X $Y
+    Assert-NotYesAt -At $p -What "a held press"
+    [NativeGui]::MoveTo($p.X, $p.Y)
+    Start-Sleep -Milliseconds 80
+    $keys = Get-HeldKeys $Hold
+    [NativeGui]::Hold($keys, $false)
+    try {
+        Start-Sleep -Milliseconds $LeadMs
+        if ($Right) { [NativeGui]::RightDown($p.X, $p.Y) } else { [NativeGui]::LeftDown($p.X, $p.Y) }
+        try { Start-Sleep -Milliseconds $PressMs }
+        finally { if ($Right) { [NativeGui]::RightUp($p.X, $p.Y) } else { [NativeGui]::LeftUp($p.X, $p.Y) } }
+        Start-Sleep -Milliseconds $TailMs
+    } finally { [NativeGui]::Hold($keys, $true) }
+    Start-Sleep -Milliseconds 120
+}
+
+function Get-MenoMenu {
+    # (as Find-MenoPart)
+    param([double] $TimeoutSec)
+    throw "Get-MenoMenu is on a Mac only"
+}
+
+function Get-MenoPartAt {
+    # (what UI Automation gives for any point is Tauri's pane for its resize borders)
+    param([int] $X, [int] $Y)
+    throw "Get-MenoPartAt is on a Mac only"
+}
+
+function Set-MenoClipboard {
+    # (as MenoGui.macOS.psm1's)
+    param([Parameter(Mandatory)] [AllowEmptyString()] [string] $Text)
+    Write-MenoClipboard -Text $Text -Read { [NativeGui]::GetClipboardSequenceNumber() }
+}
+
+function Invoke-MenoPaste {
+    param([Parameter(Mandatory)] [AllowEmptyString()] [string] $Text)
+    Use-MenoClipboard {
+        Set-MenoClipboard -Text $Text
+        Send-MenoShortcut V
+    }
+}
+
+function Invoke-MenoCopy {
+    param([switch] $Cut, [scriptblock] $By, [double] $TimeoutSec = 5)
+    $do = if ($By) { $By } elseif ($Cut) { { Send-ShortcutKeys X } } else { { Send-ShortcutKeys C } }
+    Invoke-MenoClipboardCopy -Read { [NativeGui]::GetClipboardSequenceNumber() } -By $do -Text -TimeoutMs ([int]($TimeoutSec * 1000))
+}
+
 function Invoke-WinClick([int] $X, [int] $Y, [int] $Count, [bool] $Right) {
     $p = ConvertTo-Screen $X $Y
     Assert-NotYesAt -At $p -What "a click"
@@ -557,7 +626,7 @@ function Invoke-MenoDrag {
         [int] $Count = 1,
         [scriptblock] $AtStep,
         [switch] $Right,
-        [ValidateSet("Shortcut", "Shift", "Alt")] [string[]] $Hold = @(),
+        [ValidateSet("Shortcut", "Shift", "Alt", "Control")] [string[]] $Hold = @(),
         [int[][]] $Via = @()
     )
     $path = Get-DragPath $FromX $FromY $Via $ToX $ToY $Steps
@@ -678,11 +747,11 @@ function Send-MenoText {
 }
 
 function Send-MenoKey {
-    param([Parameter(Mandatory)] [ValidateSet("Enter", "Escape", "Tab", "Backspace", "Up", "Down", "1", "2", "3")] [string] $Key, [switch] $Shift)
+    param([Parameter(Mandatory)] [ValidateSet("Enter", "Escape", "Tab", "Backspace", "Space", "Up", "Down", "Left", "Right", "1", "2", "3")] [string] $Key, [switch] $Shift)
     # (Escape answers a question no: always let through)
     if ($Key -ne "Escape") { Assert-NotYesKeys -What "the $Key key" }
     # (a digit too, alone - a bond key: docs/EDITOR-2D.md, *Bond keys*)
-    $vk = @{ Enter = 0x0D; Escape = 0x1B; Tab = 0x09; Backspace = 0x08; Up = 0x26; Down = 0x28; "1" = 0x31; "2" = 0x32; "3" = 0x33 }[$Key]
+    $vk = @{ Enter = 0x0D; Escape = 0x1B; Tab = 0x09; Backspace = 0x08; Space = 0x20; Up = 0x26; Down = 0x28; Left = 0x25; Right = 0x27; "1" = 0x31; "2" = 0x32; "3" = 0x33 }[$Key]
     # (with Shift, if asked: Shift+Enter)
     if ($Shift) { [NativeGui]::Chord([uint16[]] @(0x10), [uint16] $vk) }
     else { [NativeGui]::TapKey([ushort] $vk) }
@@ -693,9 +762,24 @@ function Send-MenoShortcut {
     <#
       .SYNOPSIS
       The platform's shortcut key - Ctrl here, Cmd on a Mac - with a letter
-      or a digit, and Shift if asked: Send-MenoShortcut Z is undo.
+      or a digit, and Shift if asked: Send-MenoShortcut Z is undo. V, C and X
+      as MenoGui.macOS.psm1's: V only where the clipboard is this run's, C and
+      X claiming the copy unless -NoClaim.
     #>
-    param([Parameter(Mandatory)] [ValidatePattern("^[A-Za-z0-9]$")] [string] $Key, [switch] $Shift)
+    param([Parameter(Mandatory)] [ValidatePattern("^[A-Za-z0-9]$")] [string] $Key, [switch] $Shift, [switch] $NoClaim)
+    # (a paste, a copy and a cut go by the clipboard, which is one for the computer: MenoHands.psm1)
+    if ($Key -eq "V") {
+        Invoke-MenoClipboardPaste -Read { [NativeGui]::GetClipboardSequenceNumber() } -Send { Send-ShortcutKeys $Key -Shift:$Shift }
+    } elseif (($Key -eq "C" -or $Key -eq "X") -and -not $NoClaim) {
+        Invoke-MenoClipboardCopy -Read { [NativeGui]::GetClipboardSequenceNumber() } -By { Send-ShortcutKeys $Key -Shift:$Shift }
+    } else {
+        Send-ShortcutKeys $Key -Shift:$Shift
+    }
+}
+
+function Send-ShortcutKeys {
+    # Send-MenoShortcut's keys themselves.
+    param([Parameter(Mandatory)] [string] $Key, [switch] $Shift)
     Assert-NotYesKeys -What "a shortcut"
     $mods = @([uint16] 0x11)                  # VK_CONTROL
     if ($Shift) { $mods += [uint16] 0x10 }    # VK_SHIFT
@@ -730,4 +814,5 @@ function Wait-MenoSettled {
 Export-ModuleMember -Function Get-MenoBuild, Get-MenoProfile, Start-MenoProcess, Close-MenoProcess, Complete-FileDialog, Complete-SaveDialog,
     Get-MenoWindow, Set-MenoWindow, Get-ClientOrigin, Get-ClientSize,
     ConvertTo-Screen, Find-MenoPart, Get-MenoPartsLike, Get-MenoVersion, Save-MenoShot, Invoke-MenoClick, Invoke-MenoDrag, Move-MenoPointer, Move-MenoPointerAlong, Invoke-MenoWheel, Invoke-MenoSwipe,
-    Send-MenoText, Send-MenoKey, Send-MenoShortcut, Set-MenoHeldKeys, Wait-MenoSettled
+    Send-MenoText, Send-MenoKey, Send-MenoShortcut, Set-MenoHeldKeys, Wait-MenoSettled,
+    Invoke-MenoHeldPress, Get-MenoMenu, Get-MenoPartAt, Set-MenoClipboard, Invoke-MenoPaste, Invoke-MenoCopy

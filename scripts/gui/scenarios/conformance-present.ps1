@@ -84,7 +84,7 @@ function Types { (& /usr/bin/osascript -l JavaScript -e 'ObjC.import("AppKit"); 
 function CopyAndList([string] $What) {
   $before = ClipCount
   $t0 = Get-Date
-  Send-MenoShortcut C
+  Send-MenoShortcut C -NoClaim
   $changes = @()
   $last = $before
   do {

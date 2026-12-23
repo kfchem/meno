@@ -147,15 +147,18 @@ function Open-MenoFile {
       away.
 
       With -All (macOS), every file in that file's folder is opened at once.
+      With -PassThru, the time the dialog was seen to close comes back: what a
+      timed open starts from.
     #>
-    param([Parameter(Mandatory)] [string] $Path, [switch] $All)
+    param([Parameter(Mandatory)] [string] $Path, [switch] $All, [switch] $PassThru)
     $full = (Resolve-Path $Path).Path
     Send-MenoShortcut O
-    if ($All) { Complete-FileDialog -Path $full -All } else { Complete-FileDialog -Path $full }
+    $closed = if ($All) { Complete-FileDialog -Path $full -All } else { Complete-FileDialog -Path $full }
     # The dialog took the foreground with it; take it back.
     Get-MenoWindow -ProcessName Meno -TimeoutSec 10 | Out-Null
     Set-MenoWindow -Width $Width -Height $Height
     Wait-MenoSettled -TimeoutMs 8000 | Out-Null
+    if ($PassThru) { $closed }
 }
 
 function Invoke-MenoChainFromHere {
@@ -231,13 +234,16 @@ function Invoke-MenoQuickAdd {
       with -CalcRows rows of steps (and procedures) at most -CalcMost icons
       long - Meno's own, alone, by default - and a warning says so.
 
-      The first row (src/ui/features/Workspace/QuickAdd.tsx ROW, layout A of
-      2026-10-29): Bond, Chain, SMILES, Text, Arrow, then two groups that each
-      open a row below it - Scheme (Plus, Electron-pushing arrow, Catalytic
-      cycle, Slide) and Marks on the page (the shapes, then Pen). An item of
-      a group's row is clicked there, its group opened first. SMILES opens
-      the field below the row, which then takes the keys; Shapes (or Marks),
-      the marks' row; Calculations, the calculations. -Pen is taken and
+      The first row (src/ui/features/Workspace/QuickAdd.tsx ROW): Bond, Chain,
+      SMILES, Text, Arrow, Scheme, Marks on the page, Projections,
+      Conversation; Scheme, Marks and Projections each open a row below it -
+      Scheme's (Plus, Electron-pushing arrow, Arrow between atoms, Catalytic
+      cycle, Slide, Print frame), Marks' (the shapes, then Pen), Projections'
+      (Chair, Haworth ring, Newman projection). An item of a group's row is
+      clicked there, its group opened first. SMILES opens the field below the
+      row, which then takes the keys; Shapes (or Marks), the marks' row;
+      Calculations, the calculations. tests/hands.tests.ps1 checks these lists
+      against QuickAdd.tsx. -Pen is taken and
       ignored: the pen is always among the marks. -PassThru returns where the
       box stands, in shot pixels (Left, Top): a shape is drawn by a press on
       its icon in the row below (Get-MenoShapeIcon) and a drag.
@@ -245,16 +251,17 @@ function Invoke-MenoQuickAdd {
     param(
         [Parameter(Mandatory)] [int] $X,
         [Parameter(Mandatory)] [int] $Y,
-        [Parameter(Mandatory)] [ValidateSet("Bond", "Chain", "SMILES", "Text", "Arrow", "Scheme", "Marks", "Shapes", "Plus", "Electron-pushing arrow", "Catalytic cycle", "Slide", "Pen", "Calculations")] [string] $Item,
+        [Parameter(Mandatory)] [ValidateSet("Bond", "Chain", "SMILES", "Text", "Arrow", "Scheme", "Marks", "Shapes", "Projections", "Conversation", "Plus", "Electron-pushing arrow", "Arrow between atoms", "Catalytic cycle", "Slide", "Print frame", "Pen", "Chair", "Haworth ring", "Newman projection", "Calculations")] [string] $Item,
         [int] $CalcRows = 1,
         [int] $CalcMost = 4,
         [switch] $Pen,
         [switch] $PassThru
     )
-    # (as QuickAdd.tsx's ROW has them, the Calculations button after them; and the rows Scheme and Marks open)
-    $row = @("Bond", "Chain", "SMILES", "Text", "Arrow", "Scheme", "Marks")
-    $scheme = @("Plus", "Electron-pushing arrow", "Catalytic cycle", "Slide")
+    # (as QuickAdd.tsx's ROW has them, the Calculations button after them; and the rows Scheme, Marks and Projections open)
+    $row = @("Bond", "Chain", "SMILES", "Text", "Arrow", "Scheme", "Marks", "Projections", "Conversation")
+    $scheme = @("Plus", "Electron-pushing arrow", "Arrow between atoms", "Catalytic cycle", "Slide", "Print frame")
     $marks = @("Rectangle", "Ellipse", "Line", "Pen")
+    $projections = @("Chair", "Haworth ring", "Newman projection")
     $null = $Pen
     Invoke-MenoClick -X $X -Y $Y -Count 2
     Start-Sleep -Milliseconds 350
@@ -275,13 +282,13 @@ function Invoke-MenoQuickAdd {
         $top = if ($py - 14 - $h -ge 4) { $py - 14 - $h } else { $py + 14 }
         $top = [Math]::Max(4, [Math]::Min($top, $ch - 4 - $mostH))
     }
-    $first = if ($Item -eq "Shapes") { "Marks" } elseif ($scheme -contains $Item) { "Scheme" } elseif ($marks -contains $Item) { "Marks" } else { $Item }
+    $first = if ($Item -eq "Shapes") { "Marks" } elseif ($scheme -contains $Item) { "Scheme" } elseif ($marks -contains $Item) { "Marks" } elseif ($projections -contains $Item) { "Projections" } else { $Item }
     $ix = if ($first -eq "Calculations") { $left + 1 + 4 + $row.Count * 38 + 9 + 18 } else { $left + 1 + 4 + $row.IndexOf($first) * 38 + 18 }
     $iy = $top + 1 + 4 + 18
     Invoke-MenoClick -X ([int](2 * $ix)) -Y ([int](2 * ($iy + 40)))
     Start-Sleep -Milliseconds 300
     # (an item of a group's row: clicked in the row its group opened below, 4 + 1 + 4 CSS px under the first)
-    $inRow = if ($scheme -contains $Item) { $scheme } elseif ($Item -ne "Shapes" -and $marks -contains $Item) { $marks } else { $null }
+    $inRow = if ($scheme -contains $Item) { $scheme } elseif ($marks -contains $Item) { $marks } elseif ($projections -contains $Item) { $projections } else { $null }
     if ($inRow) {
         $jx = $left + 1 + 4 + $inRow.IndexOf($Item) * 38 + 18
         $jy = $top + 1 + 4 + 36 + 4 + 1 + 4 + 18

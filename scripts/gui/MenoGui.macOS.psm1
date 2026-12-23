@@ -11,6 +11,8 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
 # (a question about the network is answered by the person at the computer, never by a run)
 Import-Module (Join-Path $PSScriptRoot "MenoConsent.psm1")
+# (the clipboard's lock and whose it is, and a menu's words: MenoHands.psm1)
+Import-Module (Join-Path $PSScriptRoot "MenoHands.psm1")
 
 Add-Type -TypeDefinition @'
 using System;
@@ -44,6 +46,8 @@ public static class MacGui {
   [DllImport(CF)] [return: MarshalAs(UnmanagedType.I1)] static extern bool CFNumberGetValue(IntPtr n, long type, out double v);
   [DllImport(CF)] static extern ulong CFGetTypeID(IntPtr o);
   [DllImport(CF)] static extern ulong CFStringGetTypeID();
+  [DllImport(CF)] static extern ulong CFBooleanGetTypeID();
+  [DllImport(CF)] [return: MarshalAs(UnmanagedType.I1)] static extern bool CFBooleanGetValue(IntPtr b);
   [DllImport(CF)] static extern IntPtr CFStringCreateWithCString(IntPtr alloc, byte[] s, uint encoding);
   [DllImport(CF)] [return: MarshalAs(UnmanagedType.I1)] static extern bool CFStringGetCString(IntPtr s, byte[] buf, long size, uint encoding);
 
@@ -81,6 +85,7 @@ public static class MacGui {
   [DllImport(ObjC, EntryPoint = "objc_msgSend")] static extern byte SendBool(IntPtr self, IntPtr sel);
   [DllImport(ObjC, EntryPoint = "objc_msgSend")] static extern byte SendBoolOptions(IntPtr self, IntPtr sel, ulong options);
   [DllImport(ObjC, EntryPoint = "objc_msgSend")] static extern int SendInt(IntPtr self, IntPtr sel);
+  [DllImport(ObjC, EntryPoint = "objc_msgSend")] static extern long SendLong(IntPtr self, IntPtr sel);
 
   // Undocumented, and only used to name the right app in an error message.
   [DllImport("/usr/lib/libSystem.B.dylib")] static extern int responsibility_get_pid_responsible_for_pid(int pid);
@@ -439,6 +444,75 @@ public static class MacGui {
       for (long i = 0; i < n; i++) Walk(CFArrayGetValueAtIndex(kids, i), within, parts, depth + 1);
       if (name != null) within.RemoveAt(within.Count - 1);
     } finally { CFRelease(kids); }
+  }
+
+  // The clipboard's change count: it goes up with every write, by anyone.
+  public static long PasteboardCount() {
+    IntPtr board = Send(Cls("NSPasteboard"), sel_registerName("generalPasteboard"));
+    return board == IntPtr.Zero ? -1 : SendLong(board, sel_registerName("changeCount"));
+  }
+
+  // The menus Meno has open (role menu), each with what is in it, top to
+  // bottom: its rows (menu items and other controls), the words between
+  // them, its rules.
+  public class MenuPart { public string Kind; public string Name; public bool Greyed; public bool Open; public string Group; }
+  public class Menu { public string Name; public List<MenuPart> Parts = new List<MenuPart>(); }
+
+  public static List<Menu> Menus(int pid) {
+    var menus = new List<Menu>();
+    IntPtr app = AXUIElementCreateApplication(pid);
+    try {
+      IntPtr wins;
+      if (AXUIElementCopyAttributeValue(app, Str("AXWindows"), out wins) != 0 || wins == IntPtr.Zero) return menus;
+      try {
+        long n = CFArrayGetCount(wins);
+        for (long i = 0; i < n; i++) FindMenus(CFArrayGetValueAtIndex(wins, i), menus, 0);
+      } finally { CFRelease(wins); }
+    } finally { CFRelease(app); }
+    return menus;
+  }
+
+  static void Children(IntPtr e, Action<IntPtr> each) {
+    IntPtr kids;
+    if (AXUIElementCopyAttributeValue(e, Str("AXChildren"), out kids) != 0 || kids == IntPtr.Zero) return;
+    try {
+      long n = CFArrayGetCount(kids);
+      for (long i = 0; i < n; i++) each(CFArrayGetValueAtIndex(kids, i));
+    } finally { CFRelease(kids); }
+  }
+
+  static void FindMenus(IntPtr e, List<Menu> menus, int depth) {
+    if ((AxText(e, "AXRole") ?? "") == "AXMenu") {
+      var menu = new Menu { Name = AxText(e, "AXTitle") ?? AxText(e, "AXDescription") ?? "" };
+      Children(e, k => ReadMenu(k, menu.Parts, "", 0));
+      menus.Add(menu);
+      return;
+    }
+    if (depth < 80) Children(e, k => FindMenus(k, menus, depth + 1));
+  }
+
+  static bool? AxBool(IntPtr e, string attr) {
+    IntPtr v;
+    if (AXUIElementCopyAttributeValue(e, Str(attr), out v) != 0 || v == IntPtr.Zero) return null;
+    try { return CFGetTypeID(v) == CFBooleanGetTypeID() ? CFBooleanGetValue(v) : (bool?)null; } finally { CFRelease(v); }
+  }
+
+  static void ReadMenu(IntPtr e, List<MenuPart> parts, string group, int depth) {
+    string role = AxText(e, "AXRole") ?? "";
+    string name = AxText(e, "AXTitle") ?? AxText(e, "AXDescription");
+    if (role.StartsWith("AXMenuItem") || Controls.Contains(role) || role == "AXTextField") {
+      if (name == null) name = Words(e, 0).Trim();
+      if (role == "AXTextField") name = (name + ": " + (AxText(e, "AXValue") ?? "")).Trim();
+      parts.Add(new MenuPart { Kind = "row", Name = name, Greyed = AxBool(e, "AXEnabled") == false, Open = AxBool(e, "AXExpanded") == true, Group = group });
+      return;
+    }
+    if (role == "AXStaticText") {
+      string words = AxText(e, "AXValue");
+      if (words != null) parts.Add(new MenuPart { Kind = "note", Name = words, Group = group });
+      return;
+    }
+    if (role == "AXSplitter") { parts.Add(new MenuPart { Kind = "separator", Name = "", Group = group }); return; }
+    if (depth < 20) Children(e, k => ReadMenu(k, parts, name ?? group, depth + 1));
   }
 
   // The process a process answers to - a web view's content process, the
@@ -849,6 +923,8 @@ function Assert-NotYesAt {
     $look = Wait-PageRead
     if (-not $look) { $look = Read-MacPart { [MacGui]::ChainAt($At.X, $At.Y) } }
     Assert-NotNetworkYes -Look $look -What "$What at ($([int]$At.X), $([int]$At.Y)) pt"
+    # (a menu's Paste row is a paste, as its keys are: only of what this run put on the clipboard)
+    if (@($look.Chain | Where-Object { $_ -like "AXMenuItem`tPaste*" }).Count) { Assert-MenoClipboardMine -Count ([MacGui]::PasteboardCount()) }
 }
 
 function Assert-NotYesKeys {
@@ -961,13 +1037,15 @@ function Find-MenoPart {
       is there.
     #>
     param(
-        [Parameter(Mandatory)] [string] $Role,
-        [Parameter(Mandatory)] [string] $Name,
+        [string] $Role,
+        [string] $Name,
         [string] $Within,
         [string] $Row,
         [switch] $Reveal,
         [double] $TimeoutSec = 5
     )
+    # (not [Mandatory]: that asks at the prompt, and a run has nobody to answer - it would wait for ever)
+    if (-not $Role -or -not $Name) { throw "Find-MenoPart needs -Role and -Name: got role '$Role', name '$Name'" }
     $axRole = if ($Role.StartsWith("AX")) { $Role } else { "AX$Role" }
     $what = "$Role '$Name'$(if ($Within) { " in '$Within'" })$(if ($Row) { " in the row of '$Row'" })"
     $isIt = { param($p) $p.Role -eq $axRole -and $p.Name -eq $Name -and (-not $Within -or ($p.Within -split "`n") -contains $Within) }
@@ -1042,10 +1120,11 @@ function Get-MenoPartsLike {
       .SYNOPSIS
       The parts of Meno's window, now, of -Role whose names are like -Like (a
       wildcard: "Allow*"), with their names, in pixels of the window's shot -
-      none waited for, but the page's tree, which the web view builds only
+      X, Y, Width, Height and the middle, CX and CY, as Find-MenoPart's - none waited for, but the page's tree, which the web view builds only
       once asked.
     #>
-    param([Parameter(Mandatory)] [string] $Role, [Parameter(Mandatory)] [string] $Like)
+    param([string] $Role, [string] $Like)
+    if (-not $Role -or -not $Like) { throw "Get-MenoPartsLike needs -Role and -Like: got role '$Role', like '$Like'" }
     $axRole = if ($Role.StartsWith("AX")) { $Role } else { "AX$Role" }
     $until = [DateTime]::UtcNow.AddSeconds(4)
     do {
@@ -1061,8 +1140,89 @@ function Get-MenoPartsLike {
             Name = $_.Name
             X = [int][math]::Round(($_.X - $w.X) * $k); Y = [int][math]::Round(($_.Y - $w.Y) * $k)
             Width = [int][math]::Round($_.Width * $k); Height = [int][math]::Round($_.Height * $k)
+            CX = [int][math]::Round(($_.X - $w.X + $_.Width / 2) * $k); CY = [int][math]::Round(($_.Y - $w.Y + $_.Height / 2) * $k)
         }
     })
+}
+
+function Get-MenoMenu {
+    <#
+      .SYNOPSIS
+      The menu Meno has open, read as text: its name, its heading (what it
+      acts on), and a line to each row, saying which are greyed, which are
+      icons and which are open - or $null where none is open after
+      -TimeoutSec.
+
+      .DESCRIPTION
+      Read as Accessibility names it, so a look need not read a picture:
+      (Get-MenoMenu).Text to print, .Heading, and .Rows - each with Name,
+      Greyed, Open and Group ("Frequent", for the icons). A menu just shut
+      may still be there while it eases out: wait a moment after Escape.
+    #>
+    param([double] $TimeoutSec = 3)
+    Get-WindowInfo | Out-Null
+    $until = [DateTime]::UtcNow.AddSeconds($TimeoutSec)
+    do {
+        $menus = @([MacGui]::Menus($script:MenoPid))
+        if ($menus.Count) {
+            $read = @($menus | ForEach-Object { Format-MenoMenu -Name $_.Name -Parts $_.Parts.ToArray() })
+            if ($read.Count -eq 1) { return $read[0] }
+            return [pscustomobject]@{ Name = $read[-1].Name; Heading = $read[-1].Heading; Rows = $read[-1].Rows; Text = (($read | ForEach-Object Text) -join "`n") }
+        }
+        Start-Sleep -Milliseconds 150
+    } while ([DateTime]::UtcNow -lt $until)
+    return $null
+}
+
+function Get-MenoPartAt {
+    <#
+      .SYNOPSIS
+      What is under a point, in shot pixels, as Accessibility names it: its
+      Role and Name, and Chain, the parts it sits in ("role<TAB>name", itself
+      first). The canvas's drawing has no parts: a point on it reads the page.
+    #>
+    param([Parameter(Mandatory)] [int] $X, [Parameter(Mandatory)] [int] $Y)
+    $p = ConvertTo-Screen $X $Y
+    $look = Wait-PageRead
+    if (-not $look) { $look = Read-MacPart { [MacGui]::ChainAt($p.X, $p.Y) } }
+    if ($look.Unread) { throw "what is at ($X, $Y) could not be read: $($look.Unread)" }
+    $role, $name = "$(@($look.Chain)[0])" -split "`t", 2
+    [pscustomobject]@{ Role = $role; Name = $name; Chain = $look.Chain }
+}
+
+function Set-MenoClipboard {
+    <#
+      .SYNOPSIS
+      Text put on the clipboard as this run's, so that a paste of it may be
+      sent (Set-Clipboard alone is not: MenoHands.psm1).
+    #>
+    param([Parameter(Mandatory)] [AllowEmptyString()] [string] $Text)
+    Write-MenoClipboard -Text $Text -Read { [MacGui]::PasteboardCount() }
+}
+
+function Invoke-MenoPaste {
+    <#
+      .SYNOPSIS
+      -Text pasted into Meno (Cmd+V), with the clipboard's lock held from
+      putting it there to Meno's having read it.
+    #>
+    param([Parameter(Mandatory)] [AllowEmptyString()] [string] $Text)
+    Use-MenoClipboard {
+        Set-MenoClipboard -Text $Text
+        Send-MenoShortcut V
+    }
+}
+
+function Invoke-MenoCopy {
+    <#
+      .SYNOPSIS
+      A copy made and its text given back: Cmd+C, -Cut's Cmd+X, or -By a
+      script of the run's own (a menu's "Copy as SMILES" clicked). One that
+      writes nothing in -TimeoutSec stops the run.
+    #>
+    param([switch] $Cut, [scriptblock] $By, [double] $TimeoutSec = 5)
+    $do = if ($By) { $By } elseif ($Cut) { { Send-ShortcutKeys X } } else { { Send-ShortcutKeys C } }
+    Invoke-MenoClipboardCopy -Read { [MacGui]::PasteboardCount() } -By $do -Text -TimeoutMs ([int]($TimeoutSec * 1000))
 }
 
 function Get-MenoVersion {
@@ -1105,8 +1265,8 @@ function Set-HeldKeys {
     # -Hold's names pressed, or let go: Shortcut is Command here, Ctrl on
     # Windows; Alt is Option.
     param([string[]] $Hold, [switch] $Up)
-    $codes = @{ Shortcut = 55; Shift = 56; Alt = 58 }
-    $flags = @{ Shortcut = 0x100000; Shift = 0x20000; Alt = 0x80000 }
+    $codes = @{ Shortcut = 55; Shift = 56; Alt = 58; Control = 59 }
+    $flags = @{ Shortcut = 0x100000; Shift = 0x20000; Alt = 0x80000; Control = 0x40000 }
     [MacGui]::HoldKeys([uint16[]] @($Hold | ForEach-Object { $codes[$_] }), [uint64[]] @($Hold | ForEach-Object { $flags[$_] }), -not $Up)
 }
 
@@ -1118,7 +1278,7 @@ function Set-MenoHeldKeys {
       on Windows, over an atom: docs/EDITOR-2D.md, *A bond by one click*).
       A scenario lets them go before it ends.
     #>
-    param([Parameter(Mandatory)] [ValidateSet("Shortcut", "Shift", "Alt")] [string[]] $Hold, [switch] $Up)
+    param([Parameter(Mandatory)] [ValidateSet("Shortcut", "Shift", "Alt", "Control")] [string[]] $Hold, [switch] $Up)
     Assert-MenoFront
     Set-HeldKeys -Hold $Hold -Up:$Up
     Start-Sleep -Milliseconds 100
@@ -1132,13 +1292,47 @@ function Invoke-MenoClick {
     #>
     param(
         [Parameter(Mandatory)] [int] $X, [Parameter(Mandatory)] [int] $Y, [int] $Count = 1, [switch] $Right,
-        [ValidateSet("Shortcut", "Shift", "Alt")] [string[]] $Hold = @()
+        [ValidateSet("Shortcut", "Shift", "Alt", "Control")] [string[]] $Hold = @()
     )
     $p = ConvertTo-Screen $X $Y
     Assert-MenoFront -At $p
     Assert-NotYesAt -At $p -What "a click"
     Set-HeldKeys $Hold
     try { Invoke-MacClick $p $Count $Right } finally { Set-HeldKeys $Hold -Up }
+}
+
+function Invoke-MenoHeldPress {
+    <#
+      .SYNOPSIS
+      A press with a key held, as a hand makes it: the pointer there, the key
+      down -LeadMs before the button, held through the press, let go -TailMs
+      after it. -Hold Control is the Mac's Ctrl-press, which opens a menu;
+      Invoke-MenoClick -Hold presses key and button all but at once.
+    #>
+    param(
+        [Parameter(Mandatory)] [int] $X, [Parameter(Mandatory)] [int] $Y,
+        [ValidateSet("Shortcut", "Shift", "Alt", "Control")] [string[]] $Hold = @("Control"),
+        [ValidateRange(0, 5000)] [int] $LeadMs = 250,
+        [ValidateRange(0, 5000)] [int] $PressMs = 80,
+        [ValidateRange(0, 5000)] [int] $TailMs = 150,
+        [switch] $Right
+    )
+    $p = ConvertTo-Screen $X $Y
+    Assert-MenoFront -At $p
+    Assert-NotYesAt -At $p -What "a held press"
+    [MacGui]::MoveTo($p.X, $p.Y)
+    Start-Sleep -Milliseconds 80
+    Set-HeldKeys $Hold
+    try {
+        Start-Sleep -Milliseconds $LeadMs
+        # (looked at again: something may have come up while the key was held)
+        Assert-MenoFront -At $p
+        if ($Right) { [MacGui]::RightDown($p.X, $p.Y) } else { [MacGui]::LeftDown($p.X, $p.Y, 1) }
+        try { Start-Sleep -Milliseconds $PressMs }
+        finally { if ($Right) { [MacGui]::RightUp($p.X, $p.Y) } else { [MacGui]::LeftUp($p.X, $p.Y, 1) } }
+        Start-Sleep -Milliseconds $TailMs
+    } finally { Set-HeldKeys $Hold -Up }
+    Start-Sleep -Milliseconds 120
 }
 
 function Invoke-MacClick($p, [int] $Count, [bool] $Right) {
@@ -1190,7 +1384,7 @@ function Invoke-MenoDrag {
         [int] $Count = 1,
         [scriptblock] $AtStep,
         [switch] $Right,
-        [ValidateSet("Shortcut", "Shift", "Alt")] [string[]] $Hold = @(),
+        [ValidateSet("Shortcut", "Shift", "Alt", "Control")] [string[]] $Hold = @(),
         [int[][]] $Via = @()
     )
     $a = ConvertTo-Screen $FromX $FromY
@@ -1343,13 +1537,13 @@ function Send-MenoText {
 }
 
 function Send-MenoKey {
-    param([Parameter(Mandatory)] [ValidateSet("Enter", "Escape", "Tab", "Backspace", "Up", "Down", "1", "2", "3")] [string] $Key, [switch] $Shift)
+    param([Parameter(Mandatory)] [ValidateSet("Enter", "Escape", "Tab", "Backspace", "Space", "Up", "Down", "Left", "Right", "1", "2", "3")] [string] $Key, [switch] $Shift)
     Assert-MenoFront
     # (Escape answers a question no: always let through)
     if ($Key -ne "Escape") { Assert-NotYesKeys -What "the $Key key" }
     # Virtual key codes of the ANSI layout; these are the same on all of them.
     # (a digit too, alone - a bond key: docs/EDITOR-2D.md, *Bond keys*)
-    $code = @{ Enter = 36; Escape = 53; Tab = 48; Backspace = 51; Up = 126; Down = 125; "1" = 18; "2" = 19; "3" = 20 }[$Key]
+    $code = @{ Enter = 36; Escape = 53; Tab = 48; Backspace = 51; Space = 49; Up = 126; Down = 125; Left = 123; Right = 124; "1" = 18; "2" = 19; "3" = 20 }[$Key]
     # (with Shift, if asked: Shift+Enter)
     if ($Shift) { [MacGui]::Chord([uint16[]] @(56), [uint64[]] @(0x20000), [uint16] $code) }
     else { [MacGui]::TapKey([uint16] $code) }
@@ -1361,8 +1555,26 @@ function Send-MenoShortcut {
       .SYNOPSIS
       The platform's shortcut key - Cmd here, Ctrl on Windows - with a letter
       or a digit, and Shift if asked: Send-MenoShortcut Z is undo.
+
+      .DESCRIPTION
+      V is sent only where the clipboard is this run's (MenoHands.psm1); C and
+      X wait till the copy is on it and claim it - unless -NoClaim, for a run
+      that times the copy itself, which may then not paste it.
     #>
-    param([Parameter(Mandatory)] [ValidatePattern("^[A-Za-z0-9]$")] [string] $Key, [switch] $Shift)
+    param([Parameter(Mandatory)] [ValidatePattern("^[A-Za-z0-9]$")] [string] $Key, [switch] $Shift, [switch] $NoClaim)
+    # (a paste, a copy and a cut go by the clipboard, which is one for the computer: MenoHands.psm1)
+    if ($Key -eq "V") {
+        Invoke-MenoClipboardPaste -Read { [MacGui]::PasteboardCount() } -Send { Send-ShortcutKeys $Key -Shift:$Shift }
+    } elseif (($Key -eq "C" -or $Key -eq "X") -and -not $NoClaim) {
+        Invoke-MenoClipboardCopy -Read { [MacGui]::PasteboardCount() } -By { Send-ShortcutKeys $Key -Shift:$Shift }
+    } else {
+        Send-ShortcutKeys $Key -Shift:$Shift
+    }
+}
+
+function Send-ShortcutKeys {
+    # Send-MenoShortcut's keys themselves.
+    param([Parameter(Mandatory)] [string] $Key, [switch] $Shift)
     Assert-MenoFront
     Assert-NotYesKeys -What "a shortcut"
     # Virtual key codes of the ANSI layout, which is where letters and digits
@@ -1464,6 +1676,8 @@ function Complete-FileDialog {
     }
     Send-MenoKey -Key Enter
     Wait-DialogWindows -What "the open panel to close" -Until { param($d) $d.Count -eq 0 } | Out-Null
+    # (when it was seen to have gone)
+    return Get-Date
 }
 
 function Complete-SaveDialog {
@@ -1529,5 +1743,6 @@ Export-ModuleMember -Function Get-MenoBuild, Get-MenoProfile, Start-MenoProcess,
     Get-MenoWindow, Set-MenoWindow, Get-ClientOrigin, Get-ClientSize,
     ConvertTo-Screen, Find-MenoPart, Get-MenoPartsLike, Get-MenoVersion, Save-MenoShot, Invoke-MenoClick, Invoke-MenoDrag, Move-MenoPointer, Move-MenoPointerAlong, Invoke-MenoWheel, Invoke-MenoSwipe,
     Send-MenoText, Send-MenoKey, Send-MenoShortcut, Set-MenoHeldKeys, Wait-MenoSettled,
+    Invoke-MenoHeldPress, Get-MenoMenu, Get-MenoPartAt, Set-MenoClipboard, Invoke-MenoPaste, Invoke-MenoCopy,
     # (the guard's two readings of the window list, for scripts/gui/tests/guard.tests.ps1)
     Find-SystemWindow, Find-WindowAt

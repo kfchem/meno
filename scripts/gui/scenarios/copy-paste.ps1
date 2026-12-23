@@ -38,7 +38,7 @@ Invoke-MenoClick -X 346 -Y 1046     # Paste, its first icon
 Wait-MenoSettled | Out-Null
 Save-Step "pasted-from-menu"
 
-Set-Clipboard -Value "Oc1ccccc1"
+Set-MenoClipboard -Text "Oc1ccccc1"
 Send-MenoKey Escape
 Move-MenoPointer -X 1900 -Y 400
 Send-MenoShortcut V
