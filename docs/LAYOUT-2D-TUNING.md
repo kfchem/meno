@@ -15,6 +15,7 @@ decided. Read both before changing anything.
 | `perceive.ts` | the graph: rings (smallest set of smallest rings), ring systems, pieces, stereo as given |
 | `ringSystem.ts` | each ring system laid out on its own: fused and spiro rings, a ring's shape before its bond lengths, macrocycles fitted to a shape (`macrocycleFit`: heavy groups outside, a macrolide's lactone at the lower left), rings of rings, chains through a hub ring |
 | `macrocycle.ts` | the shapes a macrocycle can take on the lattice |
+| `closedRound.ts` | a macrocycle's outline closed exactly, bent at as few atoms as will do it: round from a side of it already drawn, where it meets two small rings at an atom (`closedRound`); and where it gives to the small rings on it, again from an outline (`closedAgain`), whole, from its corners held alone (`closedWhole`), or as a chain between two atoms of a block of rings (`closedBetween`) |
 | `cage.ts`, `bridge.ts` | a cage drawn as the solid it is (a chair or boat seen from above; the solid itself is the core's, lib/chem/perception/projection/embed.ts); a bridge drawn across a flat ring |
 | `hapto.ts` | a ring bound face-on to a metal (η⁵-Cp, η⁶-arene), in perspective; a metal with its rings as one system; a metal's slots (section 7) |
 | `assemble.ts` | the structure grown out from its root system in one frame: each bond's direction, zigzags, a cis double bond as a step, a phosphate as a cross, an amino acid's backbone |
@@ -326,6 +327,50 @@ measured against the checkout it started from as "Measuring a change" in
   to eight*), and the molecule stands with C4 above C9, its tert-butyl up.
   For a centre with no such answer, the canvas marks it (EDITOR-2D.md, *Stereochemistry drawn by luck*);
   checking every centre of the bench's 700 takes about 5 ms.
+- **A macrocycle bends for a small ring only where the drawing has a
+  fault.** The way a corner turns, held, still leaves a tetrahydrofuran 12
+  degrees out: the lattice has 120 degrees there and the ring wants 108.
+  Given its angle wherever it was more than five out, halichondrin B's was
+  regular, with fourteen angles of its macrocycle off the lattice where
+  six were and a pyran askew; judged by eye, the drawing on the lattice is
+  the better one. So the limit is the one a ring is counted out of shape
+  at, `RING_ANGLE_LOST` (`metrics.ts`), 30 degrees. Nothing measured lies
+  near it: over the benchmark, 124 more natural products with a macrocycle
+  (110 with a small ring on it), 166 made-up macrocycles of 12 to 26 atoms
+  with one to three small rings and 44 relatives of halichondrin B, a five
+  or six on a macrocycle is 24 degrees out at the most (senecionine's), or
+  58 and more. And it is the finished drawing that is judged (`engine.ts`
+  `givenWay`), not each kind of drawing tried on the way to it: put right
+  among those, eprinomectin's and cytochalasin B's, which had no fault,
+  changed.
+  Within a drawing that gives:
+  - `RING_BENT` (`ringSystem.ts`), 5 degrees: how far out a small ring's
+    angle may be for a way to be kept as it is.
+  - `ON_LATTICE` (`closedRound.ts`), 0.1 degree: how near 120 an atom
+    counts as not bent. At the 1.5 a ring closed round is given, the
+    closure is spread as a degree or two over the whole ring.
+  - `BENT`, `BY_TENS`, `BEYOND` (`closedRound.ts`): what a bent atom costs
+    for being bent, by how far, and past 108 to 135 degrees. They are the
+    exchange between few atoms bent far and many bent a little.
+  - `BESIDE_GIVES` (`ringSystem.ts`), 4: how much more readily the atoms
+    beside a tetrahydrofuran's own take the difference than any others.
+  - `CHAINS_KEPT`, `CHAINS_IN_ALL`, `CHAINS_CLOSED` (`closedRound.ts`),
+    `WHOLE_TRIED` (`ringSystem.ts`): how wide the search is. Time goes
+    with them.
+  - `TRIED`, `STEPS_TRIED`, `SETTLED` (`closedRound.ts`): a ring being tried
+    with an atom fewer bent starts from the one before it and stops at a
+    thousandth of a degree, as it is closed by then; only the best is
+    taken on to `SETTLED`. A ring closed round from where small rings meet
+    (`closedRound`) is settled at every try, from its best angles: on which
+    side a cytochalasin's phenyl lies hangs on the last digits, and closed
+    the quicker way cytochalasin B's went to the worse one.
+- **A run must be judged whole.** Closed for its own angles alone, the run
+  of halichondrin B's kind went round its cage and shut it in, every angle
+  good: the atoms gone round are weighed with it. And what the run carries
+  turns with it, so the row of rings on it is held level - worth so much
+  and no more (`ASKEW`, `ringSystem.ts`, 10): held level at any price, in
+  relatives with an atom fewer in the run, or one or two more, the drawing
+  taken for it had two atoms of the cage on each other.
 - **Speed.** One measure takes 0.1 to 0.3 ms; the calls multiply by frames,
   shapes and passes. The sheet takes about 8 s; ciclosporin, at about 1 s,
   is the slowest.
@@ -531,7 +576,9 @@ and the held-out list takes new ones. What it showed, by kind:
   flat drawing can lay out without a crossing. The whole is drawn as a
   solid seen down an axis, and loses to the flat drawing (61 against 32):
   its four O's, tert-butyl, methyl and seven centre H's crowd any view of
-  so compact a solid. Lean-away does not apply: it opens narrow gaps
+  so compact a solid. The two bonds its lactone crosses are drawn broken
+  behind it, as the configuration has them (docs/LAYOUT-2D.md, *Two bonds
+  that cross outside a cage*). Lean-away does not apply: it opens narrow gaps
   between groups, and here the rings themselves cannot lie flat. The
   usual drawing lays its lactone and first cyclopentane flat, draws the
   ether O27 as a one-atom bridge from C7 to C26, and the rest in

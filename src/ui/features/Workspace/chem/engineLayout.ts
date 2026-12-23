@@ -23,7 +23,9 @@ import { keepsAny, keptAsDrawn, keptReading } from "../configuration/kept";
 import { arrangedCentre, pairingDrawn } from "../../../../lib/chem/arrangement";
 import { lonePairCentres } from "../../../../lib/chem/lonePairCentres";
 import type { Layout2D, LayoutInput } from "../../../../lib/layout/engine";
-import { etaBondedAtomByAtom, type Arranged, type CisTrans } from "../../../../lib/layout/perceive";
+import { etaBondedAtomByAtom, perceive, type Arranged, type CisTrans } from "../../../../lib/layout/perceive";
+import { byStructure } from "../../../../lib/layout/ranks";
+import { crossedBehind, crossingsDrawn, type DrawnWedge } from "../../../../lib/chem/perception/projection/crossed";
 import { drawnRoundMetal } from "../../../../lib/chem/perception/elements";
 import { plainHydrogenAtoms } from "../../../../lib/chem/perception/fold";
 import { alikeIn } from "./alikeGroups";
@@ -34,6 +36,7 @@ import { allylChain } from "./eta";
 import type { Tetrahedral } from "../../../../lib/layout/stereo";
 import { relayout, emptyWorkspaceDocument, type Relayout } from "../document";
 import { lying, onEachOther } from "../utils/onEachOther";
+import type { LaidGaps } from "./crossings";
 import type { Bond, Model } from "../store/types";
 import { degrees, drawingOf, linesStating, readAs } from "./drawing";
 import { ofTheStructure } from "../../../../lib/chem/perception/graph";
@@ -753,6 +756,7 @@ export function relayoutFrom(model: Model, part: Model, job: LayoutJob, given: L
   const change: Relayout = { atoms, bonds: dropped.size ? bonds.filter((b) => !dropped.has(b.id)) : bonds, added, removed, ...(eta.length ? { eta } : {}) };
   if (style) roomForLabels(part, change, style);
   if (style && posed.length) allylLinesSeen(part, change, style, posed);
+  change.gaps = gapsOf(part, job, change, laid.wedges.filter((w) => w.to >= 0 && w.to < n && !kept.projected.has(w.from)));
   // (and never a layout with two atoms on each other, or an atom on a bond,
   // where the drawing had none: a picture that misstates the structure - a
   // bond hidden under another, its wedge with it - is worse than the old one.
@@ -806,6 +810,34 @@ function drawnBothWays(part: Model, change: Relayout) {
     ...(change.added ?? []).map((h, i) => [h.on, -1 - i] as const),
   ];
   return { was, bondsWere, now, bondsNow };
+}
+
+/**
+ * The gaps of the layout `change` makes of `part`: where two of its bonds cross and their atoms do not all carry a depth, which passes behind,
+ * from the configuration `job` gives and the wedges drawn (`wedges`, by the job's atoms) - lib/chem/perception/projection/crossed - and none
+ * where these do not say. Every path a structure is laid out by comes through here, so each gives the same.
+ */
+function gapsOf(part: Model, job: LayoutJob, change: Relayout, wedges: readonly DrawnWedge[]): LaidGaps {
+  const at = new Map(change.atoms.map((a) => [a.id, a]));
+  const idOf = new Map(part.bonds.map((b) => [pairKey(b.a, b.b), b.id]));
+  const gaps = { among: part.bonds.map((b) => b.id), behind: [] as { back: number; front: number }[] };
+  const { atoms, bonds } = job.input;
+  // (a star standing for a ring bound atom by atom is no atom of the drawing: at its ring's centre)
+  const places = atoms.map((a, i): { x: number; y: number; z?: number } => {
+    const own = i < job.ids.length ? at.get(job.ids[i]) : undefined;
+    if (own) return own;
+    const ring = (a.pi ?? []).flatMap((j) => at.get(job.ids[j]) ?? []);
+    return { x: ring.reduce((s, p) => s + p.x, 0) / ring.length, y: ring.reduce((s, p) => s + p.y, 0) / ring.length };
+  });
+  const id = (k: number) => (bonds[k].a < job.ids.length && bonds[k].b < job.ids.length ? idOf.get(pairKey(job.ids[bonds[k].a], job.ids[bonds[k].b])) : undefined);
+  const deep = (k: number) => places[bonds[k].a].z != null && places[bonds[k].b].z != null;
+  // (a bond to a pi system's centre goes into its ring, not over or under its edges: neither is broken for the other - lib/chem/layout2d)
+  const drawn = (k: number) => id(k) != null && !part.bonds.find((b) => b.id === id(k))!.endpoints?.length;
+  const asked = crossingsDrawn(bonds, places).filter(({ p, q }) => !(deep(p) && deep(q)) && drawn(p) && drawn(q));
+  if (!asked.length) return gaps;
+  const mol = perceive(job.input);
+  for (const { back, front } of crossedBehind(mol, places, wedges, byStructure(mol), asked)) gaps.behind.push({ back: id(back)!, front: id(front)! });
+  return gaps;
 }
 
 /**

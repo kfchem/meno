@@ -184,7 +184,7 @@ export function grow(
   } else {
     // (a chain compound with its rings on its side chains grown from the middle of its main chain, as one with none is from its longest)
     const chain = mainChainOf(mol, piece);
-    const { middle, path } = chain ? { middle: chain[Math.floor((chain.length - 1) / 2)], path: chain } : middleOfLongestPath(mol, piece);
+    const { middle, path } = chain ? { middle: middleOffRings(mol, chain), path: chain } : middleOfLongestPath(mol, piece);
     pos.set(middle, { x: 0, y: 0 });
     // the longest chain level through the middle, the middle at a peak;
     // anything else on it straight up
@@ -378,13 +378,14 @@ export function rootSystems(mol: Molecule, piece: number[]): number[] {
  * The main chain a chain compound is grown from, rather than from a ring:
  * a peptide's longest run of residues, two or more (the core's, lib/chem/
  * perception/residues), N, alpha carbon and C(=O) of each in turn, where
- * none of them is in a ring and every ring of the piece is a small one on a
- * side chain - aspartame's phenyl on its phenylalanine - so that the main
- * chain carries the zigzag, level, and the ring hangs from it, as a peptide
- * is drawn. Null for any other piece: an amino acid alone (tryptophan is
+ * none of them is in a ring but a proline's (`onProlineRing`) and every
+ * other ring of the piece is a small one on a side chain - aspartame's
+ * phenyl on its phenylalanine - so that the main chain carries the zigzag,
+ * level, through its prolines, and the rings hang from it, as a peptide is
+ * drawn. Null for any other piece: an amino acid alone (tryptophan is
  * drawn from its indole, its backbone hung from it as an amino acid's is),
- * a cyclic peptide, a ring on the main chain (proline's) or at either end
- * of it, a ring on no side chain.
+ * a peptide with no ring at all, a cyclic peptide, a ring of another size
+ * on the main chain (pipecolic acid's), a ring on no side chain.
  */
 function mainChainOf(mol: Molecule, piece: number[]): number[] | null {
   const here = new Set(piece);
@@ -395,7 +396,9 @@ function mainChainOf(mol: Molecule, piece: number[]): number[] | null {
     const r = mol.residues.get(alpha)!;
     return [r.n, alpha, r.carbonyl];
   });
-  if (chain.some((v) => mol.systemOf[v] >= 0)) return null;
+  // (no ring on it but a proline's, on its own N and alpha carbon)
+  const prolines = new Set(run.map((alpha) => mol.residues.get(alpha)!).flatMap((r) => (onProlineRing(mol, r) ? [r.n, r.alpha] : [])));
+  if (chain.some((v) => mol.systemOf[v] >= 0 && !prolines.has(v))) return null;
   // (what hangs from the run's side chains, not passing through the chain)
   const onChain = new Set(chain);
   const side = new Set<number>();
@@ -410,7 +413,34 @@ function mainChainOf(mol: Molecule, piece: number[]): number[] | null {
   }
   const ringed = piece.filter((v) => mol.systemOf[v] >= 0);
   const small = (v: number) => mol.ringsOf[v].every((r) => mol.rings[r].length < MACROCYCLE);
-  return ringed.length && ringed.every((v) => side.has(v) && small(v)) ? chain : null;
+  return ringed.length && ringed.every((v) => (side.has(v) || prolines.has(v)) && small(v)) ? chain : null;
+}
+
+/**
+ * Whether a residue is on a proline's ring: its N and its alpha carbon side by side on one pentagon, the only ring of each, its carbonyl
+ * carbon off it - proline, hydroxyproline.
+ */
+export function onProlineRing(mol: Molecule, r: Residue): boolean {
+  const [ring, ...more] = mol.ringsOf[r.alpha];
+  return (
+    ring != null &&
+    !more.length &&
+    mol.rings[ring].length === 5 &&
+    mol.ringsOf[r.n].length === 1 &&
+    mol.ringsOf[r.n][0] === ring &&
+    !mol.ringsOf[r.carbonyl].includes(ring)
+  );
+}
+
+/**
+ * The atom of a main chain (`mainChainOf`) a peptide is grown from: its middle one, or where that is on a proline's ring the nearest to
+ * it that is on none, the N end's side first - the carbonyl carbon of every residue is on none. Grown from an atom of the ring, the
+ * chain's bonds were set there as on any chain atom, and the ring laid to fit them, its pentagon lost.
+ */
+function middleOffRings(mol: Molecule, chain: readonly number[]): number {
+  const middle = Math.floor((chain.length - 1) / 2);
+  const from = (k: number) => Math.abs(k - middle);
+  return chain[[...chain.keys()].filter((k) => mol.systemOf[chain[k]] < 0).sort((p, q) => from(p) - from(q) || p - q)[0]];
 }
 
 /**

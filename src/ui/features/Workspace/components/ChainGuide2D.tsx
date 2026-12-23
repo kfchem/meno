@@ -8,7 +8,9 @@ import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { CHAIN_EASE, DOUBLE_CLICK_MS, MOV_PX } from "../constants";
 import { traceEndedBy } from "../utils/press";
 import { cellOf, cellsWithin, type Honeycomb } from "../utils/honeycomb";
-import { setLinePoints } from "../utils/linePoints";
+import { useDragLines, type DragLine } from "./dragLines";
+import { useDrawnLayout } from "./drawnLayoutContext";
+import { devicePx, thinLine } from "../pageGl/units";
 import { trailShown } from "../utils/chain";
 import { follow } from "../../../theme/motion";
 import { pageLength } from "../utils/pageScale";
@@ -29,8 +31,9 @@ const easeOut = (u: number) => 1 - Math.pow(1 - Math.min(1, Math.max(0, u)), 3);
  * The honeycomb a chain is traced on (utils/chain), while it is: opening
  * out from where the chain starts, lines of the drawing's own lengths and
  * angles, fading with the distance from the chain's end, and folding back
- * into the start once it is done; and the trail the pointer leaves, faintly,
- * so that a loop drawn for a ring can be seen.
+ * into the start once it is done; and the trail the pointer leaves, in the
+ * look of whatever is drawn out (components/dragLines), so that a loop drawn
+ * for a ring can be seen.
  *
  * It also leads a chain traced with the button up (`extend.tracing`): the
  * pointer's moves go to it, a click ends it, and Escape - or the other
@@ -41,22 +44,8 @@ export default function ChainGuide2D() {
   const store = useEditorStore();
   const { camera, gl, invalidate } = useThree();
   const mesh = useRef<THREE.Mesh>(null!);
-  const trailLine = useMemo(() => {
-    const line = new THREE.Line(
-      new THREE.BufferGeometry(),
-      new THREE.LineBasicMaterial({ color: COLORS.highlight, transparent: true, opacity: 0.35, depthWrite: false, toneMapped: false }),
-    );
-    line.frustumCulled = false;
-    line.visible = false;
-    return line;
-  }, []);
-  useEffect(
-    () => () => {
-      trailLine.geometry.dispose();
-      (trailLine.material as THREE.Material).dispose();
-    },
-    [trailLine],
-  );
+  const lineWidthWorld = useDrawnLayout().opts.lineWidthPx;
+  const marks = useDragLines();
   const chain = extend.active && extend.stroke?.kind === "chain" ? extend.stroke.chain : undefined;
   // the honeycomb as it was last shown: kept to fold away once the chain is done
   const shown = useRef<{ honeycomb: Honeycomb; head: { x: number; y: number }; open: number } | null>(null);
@@ -153,12 +142,12 @@ export default function ChainGuide2D() {
       s.open = Math.max(0, s.open - step / FOLD_S);
     }
     shown.current = s && s.open > 0 ? s : null;
-    // the trail: where the pointer has been
+    // the trail: where the pointer has been, to where it is
     const trail = chain ? trailShown(chain.trail) : [];
-    if (trail.length > 1) {
-      setLinePoints(trailLine.geometry, trail, -0.03);
-      trailLine.visible = true;
-    } else trailLine.visible = false;
+    const path = trail.length > 1 && extend.pointer ? [...trail, extend.pointer] : [];
+    const lines = path.slice(1).map((p, i): DragLine => [path[i], p]);
+    const pen = thinLine(lineWidthWorld, devicePx((camera as { zoom?: number }).zoom || 1, gl.getPixelRatio()));
+    if (marks.frame(lines, pen, dt, path.length ? [path[0], path[path.length - 1]] : [])) invalidate();
     if (!shown.current) {
       mesh.current.visible = false;
       return;
@@ -211,7 +200,7 @@ export default function ChainGuide2D() {
       <mesh ref={mesh} geometry={geometry} visible={false} frustumCulled={false} renderOrder={-3}>
         <meshBasicMaterial vertexColors transparent side={THREE.DoubleSide} depthWrite={false} toneMapped={false} />
       </mesh>
-      <primitive object={trailLine} />
+      <primitive object={marks.object} />
     </group>
   );
 }

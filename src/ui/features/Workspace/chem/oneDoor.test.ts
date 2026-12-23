@@ -133,6 +133,25 @@ describe("a structure placed is drawn as the Clean-up key draws it", () => {
     }
   }, 240000);
 
+  it("ginkgolide B, two bonds of a ring behind its lactone: the same gaps placed, after the key, put by a conversation and drawn from 3D", async () => {
+    const smiles = smilesOf("Ginkgolide B");
+    const P = await placed(smiles);
+    const gaps = (m: Model) => m.bonds.flatMap((b) => (b.behind ?? []).map((id) => [b, m.bonds.find((o) => o.id === id)!].map((o) => [o.a, o.b].sort((p, q) => p - q).join("-")).join(" behind "))).sort();
+    expect(gaps(P)).toHaveLength(2);
+    // (each path's gaps are in `apart`, by their bonds' ends)
+    const K = await keyed(P);
+    expect(gaps(K)).toEqual(gaps(P));
+    expect(same(apart(P, K)), JSON.stringify(apart(P, K))).toBe(true);
+    const put = await planStructure(emptyWorkspaceDocument(), ROOMY, smiles);
+    expect(put.ok && same(apart(P, put.plan)), put.ok ? JSON.stringify(apart(P, put.plan)) : put.why).toBe(true);
+    const { molecule, chem } = await seedIn3d(smiles);
+    const from3d = (await formulaOf(chem as never, molecule as never, 0, style)).model;
+    expect(same(apart(P, from3d)), JSON.stringify(apart(P, from3d))).toBe(true);
+    // (an old drawing, no gaps in it: the key lays them and moves nothing)
+    const old: Model = { ...P, bonds: P.bonds.map(({ behind: _b, behindLaid: _l, ...b }) => b) };
+    expect(gaps(await keyed(old))).toEqual(gaps(P));
+  }, 120000);
+
   it("a one-atom bridge inside its ring (solanoeclepin A, benzonorbornen-7-one): placed, after the key, put by a conversation and drawn from 3D, one drawing, the bridge inside", async () => {
     // (their ring round the bridge and the bridge, by the order the SMILES gives the atoms: the bridge 0.3 of a bond off its
     // bridgeheads' line, toward the ring's middle - lib/layout/bridgeInside)

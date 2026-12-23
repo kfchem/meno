@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { renderToString } from "react-dom/server";
 import MenuChoice, { ChoicesOpen, type ChoiceSet } from "./MenuChoice";
-import { alignChoice, arrowChoices, crossingChoice, cycleGapChoice, labelSideChoice, linkChoices, magnifyChoice, numberKindChoice, paperChoice, pushSourceChoice, shapeLineChoice, slideShapeChoice, wordsFontChoices } from "./menuChoices";
+import { alignChoice, arrowChoices, crossingChoice, cycleGapChoice, labelSideChoice, linkChoices, lineUpChoice, magnifyChoice, numberKindChoice, paperChoice, pushSourceChoice, shapeLineChoice, slideShapeChoice, wordsFontChoices } from "./menuChoices";
 import { MagnificationChoices } from "./components/MagnifiedMark";
 import { SystemTypefaces, TypefaceRow } from "../TextEditor/TextMenuHost";
 import { typefaceChoice } from "../TextEditor/textMenu";
@@ -282,5 +282,31 @@ describe("a set of choices as one row", () => {
     // (as wide as the menu, never widening it as it opens: a long choice cut short)
     expect(html).toMatch(/role="group" aria-label="Line" class="[^"]*\bw-0 min-w-full\b/);
     expect(html).toMatch(/role="menuitemradio" aria-checked="false" class="[^"]*"><span class="min-w-0 truncate">Thin<\/span>/);
+  });
+});
+
+describe("what is selected lined up with each other", () => {
+  const ways = (...on: string[]) => (["left", "centre", "right", "top", "middle", "bottom", "across", "down"] as const).map((way) => ({ way, on: on.includes(way) }));
+
+  it("has each way by its edges, middles or gaps, and says what holds now, its gaps too - or nothing", () => {
+    const set = vi.fn();
+    expect(read(lineUpChoice({ ways: ways(), set }))).toEqual({
+      now: "",
+      on: [],
+      names: ["Left edges", "Centres", "Right edges", "Top edges", "Middles", "Bottom edges", "Equal gaps across", "Equal gaps down"],
+    });
+    expect(read(lineUpChoice({ ways: ways("middle"), set }))).toMatchObject({ now: "Middles", on: ["Middles"] });
+    expect(read(lineUpChoice({ ways: ways("middle", "across"), set }))).toMatchObject({ now: "Middles, equal gaps", on: ["Middles", "Equal gaps across"] });
+    expect(lineUpChoice({ ways: ways("down"), set }).now).toBe("Equal gaps down");
+    // (of one size and in line: every edge and the middles hold, the first is said)
+    expect(lineUpChoice({ ways: ways("top", "middle", "bottom"), set }).now).toBe("Top edges");
+    pick(lineUpChoice({ ways: ways(), set }), "Equal gaps across");
+    expect(set.mock.calls).toEqual([["across"]]);
+  });
+
+  it("is a row that says its name alone where nothing holds", () => {
+    const row = (...on: string[]) => renderToString(<MenuChoice set={lineUpChoice({ ways: ways(...on), set: none })} />);
+    expect(row()).toContain('aria-label="Line up"');
+    expect(row("left")).toContain('aria-label="Line up: Left edges"');
   });
 });

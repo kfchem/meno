@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { layoutMolecule, type Atom as LAtom, type Bond as LBond, type Layout } from "../../../lib/chem/layout2d";
+import { layoutMolecule, type Atom as LAtom, type Bond as LBond, type Layout, type Turning } from "../../../lib/chem/layout2d";
 import { clustersOf, layoutByStructure, structureLayouts } from "../../../lib/chem/layoutStructures";
 import { ACS_1996 } from "../../../lib/chem/style";
 import { moleculesToEditorModel, readMoleculesFromText } from "../../../utils/importers";
@@ -8,6 +8,7 @@ import { editorLayoutOptions, layoutAtomOf, layoutBonds } from "./layoutOptions"
 import { degrees, narrowEnd } from "./chem/drawing";
 import { bondKindStepPatch, singleRoundPatch } from "./utils/bondKinds";
 import type { Atom, Bond } from "./store/types";
+import { peptide, turned } from "../../../testing/peptide";
 import { stepsOf } from "../../../testing/steps";
 
 type M = { atoms: Atom[]; bonds: Bond[] };
@@ -174,31 +175,93 @@ describe("a drawing laid out a structure at a time", () => {
     expect(third.lines.some((l) => before.has(l))).toBe(false);
   });
 
-  it("carries a structure turned while a gesture lasts - its layout turned with it, its labels upright - and lays it out again once the gesture ends", () => {
+  /** The drawing as far as it is seen, each number to a ten-thousandth of a bond. */
+  const seen = (l: Layout) => {
+    const near = (v: unknown): unknown =>
+      typeof v === "number" ? Math.round(v * 1e4) / 1e4 + 0 : Array.isArray(v) ? v.map(near) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, near(x)])) : v;
+    return near({ lines: l.lines, polys: l.polys, texts: l.texts, under: l.under, reach: l.reach, bounds: l.bounds });
+  };
+
+  it("draws a structure turned while a gesture lasts as it is drawn where it is then - its labels upright, their H on the side they go - at every place of the turn", () => {
+    const drawings: [string, M, string][] = [
+      ["a peptide", peptide(8), "NH"],
+      ["a steroid with names, a charge and colours", dressed(cholesterol), "OTBS"],
+      ["a steroid in perspective", deep(cholesterol), "HO"],
+      ["a double bond with its ends alike, its second line on the lower side", { atoms: [at(1, 0, 0), at(2, 0.87, 0.5), at(3, 1.73, 0), at(4, 2.6, 0.5)], bonds: [bond(5, 1, 2), bond(6, 2, 3, { order: 2 }), bond(7, 3, 4)] }, ""],
+    ];
+    for (const [name, m, label] of drawings) {
+      const kept = structureLayouts();
+      // (its bonds the very ones all through, as the canvas hands them on: it is by that that it is seen to be only turned)
+      const { atoms: rest, bonds } = laidOut(m);
+      const first = layoutByStructure(rest, bonds, opts, ZOOM, kept);
+      const written = (l: Layout) => l.texts.map((t) => `${t.atom ?? t.markOf}${t.text}${t.stack ?? ""}`).join();
+      let otherwise = 0;
+      for (const degrees of [7, 20, 51, 98, 131, 170, 201, 263, 322]) {
+        const { atoms } = laidOut(turned(m, (degrees * Math.PI) / 180, { x: 3, y: -2 }));
+        const during = layoutByStructure(atoms, bonds, opts, ZOOM, kept, [], true);
+        expect(seen(during), `${name}, ${degrees}`).toEqual(seen(layoutMolecule(atoms, bonds, opts, ZOOM, true)));
+        expect([...kept.laid.values()].every((l) => l.base?.turn), `${name}, ${degrees}`).toBe(true);
+        if (written(during) !== written(first)) otherwise++;
+      }
+      // (and that is not the drawing turned with its labels as they were: some of them are set otherwise on the way)
+      if (label) expect(otherwise, name).toBeGreaterThan(0);
+      // (let go: laid out again, to the last digit as if it had been drawn there)
+      const { atoms } = laidOut(turned(m, 2.2, { x: 3, y: -2 }));
+      layoutByStructure(atoms, bonds, opts, ZOOM, kept, [], true);
+      expect(marks(layoutByStructure(atoms, bonds, opts, ZOOM, kept)), name).toEqual(marks(layoutMolecule(atoms, bonds, opts, ZOOM)));
+    }
+  });
+
+  it("draws anew, at each place of a turn, only the bonds at a label, and works out nothing again that a turn leaves as it is", () => {
+    const m = peptide(30);
+    const { atoms, bonds } = laidOut(m);
+    const labelled = bonds.filter((b) => [b.a1, b.a2].some((i) => atoms[i].el !== "C")).length;
+    expect([bonds.length, labelled]).toEqual([150, 90]);
+    // (as the canvas lays it out: its rings' circles found apart from this)
+    const opts = editorLayoutOptions(ACS_1996);
+    const turning: Turning = {};
+    layoutMolecule(atoms, bonds, opts, ZOOM, true, turning);
+    expect(turning.anew).toBe(150);
+    for (const degrees of [15, 100, 260]) {
+      const angle = (degrees * Math.PI) / 180;
+      turning.motion = { cos: Math.cos(angle), sin: Math.sin(angle), dx: 0, dy: 0 };
+      const there = laidOut(turned(m, angle));
+      const one = stepsOf(() => layoutMolecule(there.atoms, [], opts, ZOOM, true, turning));
+      expect(turning.anew).toBe(90);
+      // (counted, not timed: 0.85 of the whole, the bond orders, the groups and the letters' outlines taken as noted; the first or the last of them worked out again, 0.89)
+      expect(one / stepsOf(() => layoutMolecule(there.atoms, there.bonds, opts, ZOOM, true))).toBeLessThan(0.87);
+    }
+    // (and so a structure at a time: the first frame of a turn all of it, each after it only those)
+    const kept = structureLayouts();
+    layoutByStructure(atoms, bonds, opts, ZOOM, kept);
+    const anew = [5, 10, 15, 200].map((degrees) => {
+      const there = laidOut(turned(m, (degrees * Math.PI) / 180));
+      layoutByStructure(there.atoms, bonds, opts, ZOOM, kept, [], true);
+      return [...kept.laid.values()].map((l) => l.base?.turn?.turning.anew);
+    });
+    expect(anew).toEqual([[150], [90], [90], [90]]);
+  });
+
+  it("carries a structure moved while a gesture lasts, its labels as they are, and lays it out again once the gesture ends", () => {
     const m = row([dressed(cholesterol), taxol], 3);
     const { atoms, bonds } = laidOut(m);
     const kept = structureLayouts();
     const first = layoutByStructure(atoms, bonds, opts, ZOOM, kept);
-    // (all of it turned by 30 degrees about a point and moved, as the selection's handle turns it)
-    const a = Math.PI / 6;
-    const turned = atoms.map((p) => ({ ...p, x: p.x * Math.cos(a) - p.y * Math.sin(a) + 2, y: p.x * Math.sin(a) + p.y * Math.cos(a) - 1 }));
-    const during = layoutByStructure(turned, bonds, opts, ZOOM, kept, [], true);
-    // (each line turned and moved as the atoms were)
-    const at = (x: number, y: number) => ({ x: x * Math.cos(a) - y * Math.sin(a) + 2, y: x * Math.sin(a) + y * Math.cos(a) - 1 });
-    const sorted = (l: { lines: { x1: number; y1: number; x2: number; y2: number }[] }) => l.lines.map((q) => [q.x1, q.y1, q.x2, q.y2].map((v) => Math.round(v * 1e6) / 1e6).join()).sort();
-    expect(sorted(during)).toEqual(sorted({ lines: first.lines.map((q) => ({ x1: at(q.x1, q.y1).x, y1: at(q.x1, q.y1).y, x2: at(q.x2, q.y2).x, y2: at(q.x2, q.y2).y })) }));
-    // (each label moved with its atom, upright: its letters as they were)
-    const label = first.texts.find((t) => t.atom != null && t.text.length > 1)!;
-    const now = during.texts.find((t) => t.atom === label.atom && t.text === label.text)!;
-    expect(now.x - turned[label.atom!].x).toBeCloseTo(label.x - atoms[label.atom!].x, 9);
-    expect(now.y - turned[label.atom!].y).toBeCloseTo(label.y - atoms[label.atom!].y, 9);
-    expect(now.runs).toEqual(label.runs);
+    const moved = atoms.map((p) => ({ ...p, x: p.x + 2, y: p.y - 1 }));
+    const during = layoutByStructure(moved, bonds, opts, ZOOM, kept, [], true);
+    const sorted = (l: { lines: { x1: number; y1: number; x2: number; y2: number }[] }) => l.lines.map((q) => [q.x1, q.y1, q.x2, q.y2].map((v) => Math.round(v * 1e6) / 1e6 + 0).join()).sort();
+    expect(sorted(during)).toEqual(sorted({ lines: first.lines.map((q) => ({ x1: q.x1 + 2, y1: q.y1 - 1, x2: q.x2 + 2, y2: q.y2 - 1 })) }));
+    // (each label moved with its atom, its letters the very ones: not set again)
+    during.texts.forEach((t, i) => {
+      expect(t.runs).toBe(first.texts[i].runs);
+      expect([t.x - first.texts[i].x, t.y - first.texts[i].y].map((v) => Math.round(v * 1e9) / 1e9)).toEqual([2, -1]);
+    });
     // (an atom changed besides its place - a charge - is laid out again, gesture or not)
-    const charged = turned.map((p, i) => (i === 0 ? { ...p, charge: 1 } : p));
+    const charged = moved.map((p, i) => (i === 0 ? { ...p, charge: 1 } : p));
     expect(marks(layoutByStructure(charged, bonds, opts, ZOOM, kept, [], true))).toEqual(marks(layoutMolecule(charged, bonds, opts, ZOOM)));
     // (let go: laid out again, as if it had been drawn there)
-    layoutByStructure(turned, bonds, opts, ZOOM, kept, [], true);
-    expect(marks(layoutByStructure(turned, bonds, opts, ZOOM, kept))).toEqual(marks(layoutMolecule(turned, bonds, opts, ZOOM)));
+    layoutByStructure(moved, bonds, opts, ZOOM, kept, [], true);
+    expect(marks(layoutByStructure(moved, bonds, opts, ZOOM, kept))).toEqual(marks(layoutMolecule(moved, bonds, opts, ZOOM)));
   });
 
   it("says which atom each label is of by its place in the drawing, as atoms come and go before it", () => {

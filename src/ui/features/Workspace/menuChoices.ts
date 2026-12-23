@@ -9,6 +9,7 @@ import { MAGNIFICATIONS, magnificationText } from "./utils/magnified";
 import { faceFor, spacingFor } from "./utils/wordsFont";
 import type { Paper } from "./store/types";
 import { PAPER_CHOICES, paperName, samePaper } from "./presenting/printFrames";
+import type { LineUpWay } from "./utils/lineUp";
 
 // Each set of choices of which one is on, in a right-click menu, as one row (MenuChoice): what the thing has now, and each
 // choice setting that and nothing else (docs/EDITOR-2D.md, *What a right-click gives*).
@@ -228,4 +229,28 @@ export function slideShapeChoice(slide: { standard: boolean; onShape: () => void
 export function paperChoice(frame: { paper: Paper; onPaper: (paper: Paper) => void }): ChoiceSet {
   const options = PAPER_CHOICES.map((p) => ({ name: paperName(p), on: samePaper(p, frame.paper), pick: () => frame.onPaper(p) }));
   return { name: "Paper", now: paperName(frame.paper), options };
+}
+
+/** Each way things line up, as the menu says it: by their edges or their middles, not the words' lines *Align* sets. */
+const LINE_UP_NAMES: Record<LineUpWay, string> = {
+  left: "Left edges",
+  centre: "Centres",
+  right: "Right edges",
+  top: "Top edges",
+  middle: "Middles",
+  bottom: "Bottom edges",
+  across: "Equal gaps across",
+  down: "Equal gaps down",
+};
+
+/**
+ * What is selected lined up with each other (docs/EDITOR-2D.md, *Lining up*): the first way it is lined up now is said, with its gaps
+ * where they are equal too - nothing, where it is not. Each way it is lined up already is on, and picks nothing.
+ */
+export function lineUpChoice(lineUp: { ways: readonly { way: LineUpWay; on: boolean }[]; set: (way: LineUpWay) => void }): ChoiceSet {
+  const options = lineUp.ways.map(({ way, on }) => ({ name: LINE_UP_NAMES[way], on, pick: () => lineUp.set(way) }));
+  const on = lineUp.ways.filter((w) => w.on).map((w) => w.way);
+  const gaps = on.find((w) => w === "across" || w === "down");
+  const line = on.find((w) => w !== "across" && w !== "down");
+  return { name: "Line up", now: line ? `${LINE_UP_NAMES[line]}${gaps ? ", equal gaps" : ""}` : gaps ? LINE_UP_NAMES[gaps] : "", options };
 }

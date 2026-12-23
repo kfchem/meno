@@ -50,6 +50,8 @@ export default function FigureNotes2D() {
   const [shown, setShown] = useState<Shown[]>([]);
   useEffect(() => {
     setShown((was) => {
+      // (no note, and none going: nothing to show again, at each frame of a drag)
+      if (!notes.length && !was.length) return was;
       const now = performance.now();
       const at = figureNotePlaces(model, notes, places.current);
       const byId = new Map(model.atoms.map((a) => [a.id, a] as const));

@@ -8,7 +8,8 @@ export type ChoiceOption = { name: string; on: boolean; pick: () => void; face?:
 
 /**
  * A set of choices of which one is on (docs/EDITOR-2D.md, *What a right-click gives*): the row's name, the choice the thing
- * has now as it is said - the one on, or what it is where it is none of them (a size typed) - and the choices.
+ * has now as it is said - the one on, or what it is where it is none of them (a size typed; nothing, where there is none to say) -
+ * and the choices.
  */
 export type ChoiceSet = { name: string; now: string; options: readonly ChoiceOption[] };
 
@@ -89,7 +90,7 @@ export default function MenuChoice({ set, more, note }: { set: ChoiceSet; more?:
         role="menuitem"
         aria-haspopup="true"
         aria-expanded={open}
-        aria-label={`${set.name}: ${set.now}`}
+        aria-label={set.now ? `${set.name}: ${set.now}` : set.name}
         data-choice={set.name}
         // (kept open: the menu goes on)
         onClick={() => setOpen(!open)}

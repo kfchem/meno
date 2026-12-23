@@ -325,9 +325,9 @@ export const HOLDS_RINGS = 12;
  *   there, and holds none (an epoxide on a polyene macrolide's side).
  * Null for a smaller macrocycle, for one with no such ring, and where two rings want one atom turned both ways.
  */
-export function cornersHeld(ring: readonly number[], rings: readonly (readonly number[])[]): (boolean | undefined)[] | null {
+export function cornersHeld(ring: readonly number[], rings: readonly (readonly number[])[], from = HOLDS_RINGS): (boolean | undefined)[] | null {
   const n = ring.length;
-  if (n < HOLDS_RINGS) return null;
+  if (n < from) return null;
   const inRing = new Set(ring);
   const held: (boolean | undefined)[] = new Array(n).fill(undefined);
   let clash = false;
@@ -353,6 +353,29 @@ export function cornersHeld(ring: readonly number[], rings: readonly (readonly n
     want((middle + 1) % n, true);
   }
   return any && !clash ? held : null;
+}
+
+/**
+ * The angle a macrocycle must have at an atom it shares with smaller rings for those to be regular, in degrees, by place round it: at
+ * the middle atom of a ring it runs through by three, that ring's own angle (a tetrahydrofuran's 108, a pyran's 120); at an atom where
+ * two rings on sides of it next to each other meet, what the two leave (an avermectin's hexahydrobenzofuran, 360 - 120 - 108 = 132).
+ * Undefined at any other atom, which takes any angle. Null where it holds no corner (`cornersHeld`).
+ */
+export function anglesOwn(ring: readonly number[], rings: readonly (readonly number[])[]): (number | undefined)[] | null {
+  if (!cornersHeld(ring, rings)) return null;
+  const n = ring.length;
+  const inRing = new Set(ring);
+  const inside = (r: readonly number[]) => 180 - 360 / r.length;
+  const on = (r: readonly number[]) => r.filter((v) => inRing.has(v)).length;
+  const small = rings.filter((r) => r.length <= 8);
+  return ring.map((a, i) => {
+    const [before, after] = [ring[(i - 1 + n) % n], ring[(i + 1) % n]];
+    const at = small.filter((r) => r.includes(a));
+    const through = at.find((r) => r.includes(before) && r.includes(after));
+    if (through) return on(through) === 3 ? inside(through) : undefined;
+    const [p, q] = [before, after].map((v) => at.find((r) => r.includes(v) && on(r) === 2));
+    return p && q && at.length === 2 && p.filter((v) => q.includes(v)).length === 2 ? 360 - inside(p) - inside(q) : undefined;
+  });
 }
 
 /** Whether a macrocycle's corners, each pointing out or not (`convex`), turn its lactone's C=O into it: its C a corner pointing in. */
@@ -431,6 +454,33 @@ export function heldOutlines(mol: Molecule, ring: readonly number[], rings: read
   const found = kept.length ? kept.map((o) => o.pts) : null;
   known.set(key, found);
   return found;
+}
+
+/**
+ * How a large ring closed round from two small rings it meets at an atom is judged (closedRound.ts), as an outline held for the rings
+ * it runs through is (`heldOutlines`): what each atom's turn costs, the corners at any other ring on it held whatever its size; which
+ * of its atoms are trigonal, a double bond and two more bonds at them; and, of an outline, how many heavy atoms its groups pointing
+ * in have.
+ */
+export function roundCosts(
+  mol: Molecule,
+  ring: readonly number[],
+  rings: readonly (readonly number[])[],
+  fixed: readonly RingDouble[],
+): { costs: OutlineCosts; never: number; trigonal: boolean[]; inside: (pts: readonly Point[]) => number } {
+  const base = oddMacrolideCosts(mol, ring, fixed);
+  const held = cornersHeld(ring, rings, 0);
+  return {
+    costs: { atom: (i, convex) => (held && held[i] !== undefined && held[i] !== convex ? HELD : 0) + base.atom(i, convex), pair: base.pair },
+    never: HELD / 2,
+    trigonal: ring.map((a) => isTrigonal(mol, a)),
+    inside: (pts) => turnsOf(pts).reduce((sum, convex, i) => sum + base.atom(i, convex), 0),
+  };
+}
+
+/** Whether an atom is trigonal: a double bond and two more bonds at it. */
+export function isTrigonal(mol: Molecule, a: number): boolean {
+  return mol.neighbours[a].length === 3 && mol.neighbours[a].some((b) => bondOrder(mol, a, b) === 2);
 }
 
 const cache = new WeakMap<Molecule, Map<string, Point[][] | null>>();

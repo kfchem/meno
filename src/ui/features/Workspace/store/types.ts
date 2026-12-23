@@ -209,10 +209,15 @@ export type Bond = BondChem & {
   /** A dative bond, drawn as an arrow from `a`, the donor, to `b`. */
   dative?: boolean;
   /**
-   * The bonds (by id) it passes behind where they cross on the page, said by the chemist: drawn with a gap there (chem/crossings). A look; kept
-   * on the bond behind, never both ways, and only where the two bonds' atoms do not all carry a depth, which says it then.
+   * The bonds (by id) it passes behind where they cross on the page - said by the chemist, or laid by Clean-up (`behindLaid`): drawn with a gap
+   * there (chem/crossings). A look; kept on the bond behind, never both ways, and only where the two bonds' atoms do not all carry a depth, which
+   * says it then.
    */
   behind?: number[];
+  /** Those of `behind` that Clean-up laid, from the configuration: each Clean-up lays them again; the others are the chemist's, which it keeps. */
+  behindLaid?: number[];
+  /** The bonds (by id) it crosses with no gap, said by the chemist (*No gap*): Clean-up lays none there. Kept on either of the two. */
+  noGap?: number[];
   /**
    * Its line stops close to the label at its end (lib/chem/layout2d `Bond.close`): a labelled group's bond inside a Haworth ring's
    * picture, so that its stem shows as the figures draw it - put so as the label is typed (projections/haworthLabels). Clean-up takes it

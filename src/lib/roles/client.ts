@@ -47,7 +47,7 @@ export type ChemRequests = {
    * order. Its answer is read by the caller, strictly, as whatever the plugin
    * gave (Workspace/chem/nameLookup `foundOf`).
    */
-  find_name: { args: { name: string; most: number }; result: unknown };
+  find_name: { args: { name: string; most: number; unasked?: true }; result: unknown };
   to_smiles: { args: { molblock: string }; result: { smiles: string } };
   /** A reaction, as an RXN file holds it, as a reaction SMILES: "reactants>agents>products". */
   rxn_to_smiles: { args: { rxnblock: string }; result: { smiles: string } };

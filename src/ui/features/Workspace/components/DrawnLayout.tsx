@@ -34,9 +34,10 @@ import { nextWriteStep, writeMoving, writingAt, writtenLetters, type WriteStep }
  * be drawn there at once: a drag follows the pointer. Further - a snap of a
  * turn, a drop onto an atom - or with no button held - a Clean-up, an undo -
  * the drawing goes there rather than appearing there. What the pointer
- * carries - the atoms that moved all moved alike, a selection dragged - is
- * drawn there at once however far it went: a quick drag would otherwise
- * glide behind the pointer the whole way (the maintainer, 2026-10-07).
+ * carries - the atoms that moved all moved alike, a selection dragged or
+ * turned by its handle - is drawn there at once however far it went: a quick
+ * drag, or the ends of a long structure turned, would otherwise glide behind
+ * the pointer the whole way (the maintainer, 2026-10-07).
  */
 const FOLLOWED = 0.35 * NOMINAL_BOND_LENGTH;
 /** Close enough to where it is going to be drawn there. */
@@ -280,8 +281,9 @@ export function DrawnLayoutProvider({ children }: { children: ReactNode }) {
         if (shift === undefined) shift = { dx, dy };
         else if (Math.hypot(dx - shift.dx, dy - shift.dy) > ARRIVED) shift = null;
       }
-      // (and a copy dragged while what it is of goes back, each moving its own way - to the end of that way, the button let go: both eased by the drag itself - utils/dragSelection)
-      const carried = (pressHeld() && shift != null) || selectionMoving.apart;
+      // (a selection turned by its handle, however far the turn takes the ends of a long structure in one frame: it eases its own steps - Selection2D's turn.
+      //  And a copy dragged while what it is of goes back, each moving its own way - to the end of that way, the button let go: both eased by the drag itself - utils/dragSelection)
+      const carried = (pressHeld() && shift != null) || selectionMoving.active || selectionMoving.apart;
       const atOnce = carried || (!glide.current && (far <= ARRIVED || (pressHeld() && far <= FOLLOWED)));
       if (atOnce) {
         glide.current = null;

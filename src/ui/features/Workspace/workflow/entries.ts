@@ -50,9 +50,14 @@ export const inside = (b: Frame, p: Pt) => p.x >= b.x0 && p.x <= b.x1 && p.y >= 
  */
 export function structuresOf(model: Model, asDrawn = false): number[][] {
   const around = new Map<number, number[]>();
+  const near = (p: number, q: number) => {
+    const here = around.get(p);
+    if (here) here.push(q);
+    else around.set(p, [q]);
+  };
   const join = (p: number, q: number) => {
-    around.set(p, [...(around.get(p) ?? []), q]);
-    around.set(q, [...(around.get(q) ?? []), p]);
+    near(p, q);
+    near(q, p);
   };
   for (const b of model.bonds) {
     if (b.hydrogen && !asDrawn) continue;

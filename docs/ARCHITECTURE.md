@@ -88,7 +88,7 @@ src/
   lib/chem/perception/projection/  the solids the projection tools draw and read (pure geometry, bond length 1): solids.ts - the ideal chair and its flip, boat,
                           half-chair, envelope, Haworth ring, Newman pair, rings fused on a chair - and views.ts - the standard views, the textbook's
                           chair and Haworth ring as drawn (`drawn`) and their depth - and embed.ts, the solid of a structure's rings found from its bonds alone (`embed`, `solidOf`: the order of
-                          atoms the structure leaves alike is handed in), and ringShape.ts, which ring of it is a chair, a boat or flat. The layout draws these solids and asks them of the core. cageFit.ts fits a cage's solid to a
+                          atoms the structure leaves alike is handed in), ringShape.ts, which ring of it is a chair, a boat or flat, and crossed.ts, which of two bonds that cross in a flat drawing is behind. The layout draws these solids and asks them of the core. cageFit.ts fits a cage's solid to a
                           drawing of it in perspective, and cageWords.ts tells from it, and from how the rings are drawn, where a bond out of the cage is axial or equatorial (docs/EDITOR-2D.md,
                           *Projections*); the pointer's tip asks it in a worker (Workspace/projections/cageTip, cageTipWorker.ts). It imports nothing outside the core.
   samples/                textbook structures and reactions for the tests and the workflow's 3D node
@@ -680,7 +680,19 @@ What is left before the editor counts as finished, and in what order, is in
   are; structures are laid out together where a name's letters, a note on
   a bond or a bond in perspective reaches from one to the other, and a
   drawing with a bracket (an S-group) is laid out whole. A glide moves only
-  the structures that changed. The round caps are one instanced mesh; the hit areas of atoms and bonds are
+  the structures that changed. While a gesture carries a structure whole, each
+  frame costs only what the gesture can change (docs/EDITOR-2D.md,
+  *Pointer and keys, in 2D and 3D*): shifted, its layout is shifted with it (`carriedLayout`);
+  turned by the selection's handle, it is laid out at each place by
+  `layoutMolecule` with a `Turning`, which notes at the first place what a turn
+  leaves as it is - bond orders, groups, the letters' outlines, each bond as it
+  was drawn - and draws anew only the bonds a label stands at, and a double
+  bond whose second line goes over to its other side. What is made of a
+  structure from its atoms and bonds alone (`utils/byStructure`: the stereo
+  marks) is kept while it is only carried, by the same test (`rigidMotion`), and
+  made again once the gesture ends; and the page itself, its menus and its
+  panels, are not drawn again at each move, only the layers that show the
+  drawing (`DrawingMarks2D`). The round caps are one instanced mesh; the hit areas of atoms and bonds are
   never drawn (picking does not ask whether a material is); the ring
   circles the canvas offers are found without a second layout
   (`ringCircles`), when the pointer looks for one; R, S, E and Z are placed
@@ -1692,7 +1704,7 @@ closing quits Meno once they have been asked to stop.
 | `plugin_files_remove` | - | A plugin's files taken away: `current` first, then its folder (`catalogue.rs`). |
 | `ext_spawn_sidecar` | `lib/plugins/process.ts` | Spawn a process with piped stdio; returns an id. |
 | `ext_stdin` | `lib/plugins/process.ts` | Write to a sidecar's stdin: to a model plugin's worker, whole lines alone, each a JSON object and none a converse (`model.rs`). |
-| `ext_kill` | `lib/plugins/process.ts` | Kill a sidecar and emit `ext:exit`. |
+| `ext_kill` | `lib/plugins/process.ts` | Kill a sidecar and emit `ext:exit`; `takenBack`: because the person took back what it was on. |
 | `ext_converse` | `lib/plugins/process.ts` | A converse request to a model plugin's worker, the person's key added from the keychain; the one way such a request reaches it (`model.rs`). |
 | `model_key_set`, `model_key_forget`, `model_key_held` | `lib/roles/modelKey.ts` | A model plugin's key kept in the system's keychain, forgotten, or whether one is kept - never read back (`model.rs`). |
 | `entrance_command` | `conversation/outside.ts` | The bridge of a plugin that fills the outside entrance, copied the person's alone to `<local data>/entrance/<plugin>/bridge.py`, the tools given written beside it as `tools.json`; and where Meno listens - the folder, or on Windows the pipe's name - given, nothing made there (`entrance.rs`; CONVERSATIONS.md, *The outside entrance, as built*). |
@@ -2032,7 +2044,14 @@ to be able to work with nothing going out at all.
   the yes withdrawn - that stopped a spell under way, the spell ends done,
   saying what stopped it (`Task::stopped`), and its notice goes as a
   finished one's does with no fault shown; the connection's refused line on
-  the record is as any other's. A server's closing of it once let go of -
+  the record is as any other's. Where the person took back what the worker
+  was asked - Stop, Escape, another name typed, which stops the worker
+  (`ext_kill` with `takenBack`; `Net::take_back`) - the spell ends done, its
+  `stopped` "person", whatever had gone wrong in it before; a connection it
+  holds is closed at once, however silent the service, and is on the record
+  as "stopped by you", with how long after (`endedSaid`). No card says it. A
+  worker stopped for anything else with a request unanswered - past its
+  time, gone of itself - fails its spell as ever. A server's closing of it once let go of -
   its end, and the few bytes that come just before it (`CLOSING`, at most
   `CLOSING_MOST`), where the host said the last that went before it let go
   - begins no spell and passes nothing on (where the worker said last, what
@@ -2066,11 +2085,22 @@ to be able to work with nothing going out at all.
 - **The window asks and shows** (`lib/net/network.ts`, `ui/network/`): a
   purpose's first use of the network waits on the user's yes
   (`askToConnect`, remembered in the settings until withdrawn); each task
-  has a card in the corner while it runs; the top bar switches offline mode;
+  has a card in the corner while it runs, and for 6 s after. What the
+  person asked for and the page says is under way - a name looked up, its
+  field closed since (docs/EDITOR-2D.md, *A name looked up*) - is on that
+  same card: `askedOnPage.ts` keeps what was asked, under which purposes,
+  and `cornerCards.ts` gives each task to the one that asked for it, so
+  that one thing has one card, in one place, from the task's own words to
+  the asked one's and back; the top bar switches offline mode;
   Settings › Network holds the allowed purposes and the record. While a
   talk is given in the window (docs/PRESENTING.md), the cards and the
   question wait until it ends; the record is kept as ever. The corner is
-  the page's (`ui/pageCorner.ts`): while a panel stands at the window's
+  the page's (`ui/pageCorner.ts`), and what stands there is one stack
+  (`ui/CornerStack.tsx`): at the bottom what a workspace says is under way
+  - a structure made in 3D, atoms mapped, a copy made (`InCorner`,
+  `CornerPill`) - over it the notices and the network's cards, 8 px apart,
+  each moving along as one under it comes or goes. Nothing is placed there
+  at a distance of its own. While a panel stands at the window's
   right side - a conversation, a text or a PDF in the column, a style
   panel - the cards sit left of it, as far from its edge as from the
   window's with none, and move with it as it slides or is dragged; the

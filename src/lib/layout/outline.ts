@@ -564,8 +564,8 @@ export function bondAngles(ps: readonly Point[]): number[] {
  * The angles a ring closed off the lattice bends its hinges within, where it can (Brecher 2008, GR-3.3.2: best at 120 degrees,
  * still fine to 135).
  */
-const HINGE_LEAST = 108;
-const HINGE_MOST = 135;
+export const HINGE_LEAST = 108;
+export const HINGE_MOST = 135;
 
 /**
  * A ring closed again where an atom was taken out of a lattice ring one larger, bending only at four atoms: `a` and `b` (the two the
