@@ -2773,7 +2773,8 @@ from its *To check*.
 - **Undoing it.** Making the set is one step: *Undo* takes it away,
   rows and all; *Redo* brings it back filled. What the reading finds is
   learnt of the PDF, not done by the chemist, and comes in as a step's
-  results do, with no undo step of its own. A row taken out of the set
+  results do, with no undo step of its own; each entry has its lasting id
+  as it comes in. A row taken out of the set
   (deleted, or dragged out) is not put back while the workspace is open;
   an edited row keeps the chemist's drawing and only gains places.
 - **Asked of a conversation.** A conversation that may propose changes puts

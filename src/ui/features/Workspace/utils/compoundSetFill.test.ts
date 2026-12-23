@@ -97,6 +97,24 @@ describe("a PDF's compounds as a set, filled as it is read", () => {
     expect(fillReading(fill(id))).toBeNull();
   });
 
+  it("gives each entry its lasting id as it comes, as an edit of the chemist's would: the next edit, and an undo, leave it", async () => {
+    readPage = async (p) => [{ figure: FIGURE, labels: [drawn(p, String(p + 1))] }];
+    const { store, pdf, fill } = workspace();
+    const id = compoundsAsSet(store, pdf)!;
+    await vi.waitFor(() => expect(fill(id).reading).toBe(false));
+    const doc = documentOf(store)!;
+    const ids = () => doc.getState().sets!.find((b) => b.id === id)!.members!.map((m) => ("structure" in m ? m.record?.id : null));
+    const first = ids();
+    expect(first).toHaveLength(3);
+    for (const x of first) expect(x).toMatch(/^[0-9a-z]+-[0-9a-z]+$/);
+    expect(new Set(first).size).toBe(3);
+    // (an edit elsewhere on the page settles every set: the same ids)
+    store.getState().addAtom(-40, -40, "N");
+    expect(ids()).toEqual(first);
+    doc.undo();
+    expect(ids()).toEqual(first);
+  });
+
   it("fills with a figure read after every page was gone through - a figure the pointer reads - and asked for again, changes nothing", async () => {
     readPage = async (p) => (p === 0 ? [{ figure: FIGURE, labels: [drawn(0, "1")] }] : []);
     const { store, pdf, rows, fill } = workspace();
