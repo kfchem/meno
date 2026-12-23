@@ -85,9 +85,19 @@ export interface LabelFont {
  * measured as: a white square. The text renderer would look for it on the
  * network otherwise, which the window may not reach, and leave the whole
  * text it is in undrawn. Only once a typeface that has the square is read;
- * until then, a letter not yet known is a capital's box, as before.
+ * until then, a letter not yet known is a capital's box. One that is an em
+ * wide wherever it is had is measured so (`EM_WIDE`).
  */
 export const STAND_IN = "\u25A1";
+/**
+ * A letter that the typefaces which have it set about an em wide: a Chinese,
+ * a Japanese or a Korean one, the full-width forms of others - not the
+ * half-width ones - and an emoji. It is measured so where none of Meno's has
+ * it - its file not read yet, or not to be had - as every written form leaves
+ * it to the reader's own typefaces, and would be cut off in less room; only
+ * the canvas draws a stand-in there, a narrower one in some typefaces.
+ */
+const EM_WIDE = /^(?![\uFF61-\uFFDC])[\p{Script=Han}\p{Script=Hangul}\u3000-\u30FF\u31F0-\u31FF\uFF01-\uFF60\uFFE0-\uFFE6\p{Emoji_Presentation}]$/u;
 /** A mark, or a format character - a variation selector, a joiner - that comes with a letter: none of its own, where its letter is a stand-in. */
 const WITH_A_LETTER = /^[\p{Mn}\p{Me}\p{Cf}]$/u;
 
@@ -245,7 +255,7 @@ export function lacksLetter(family: string, ch: string): boolean {
  * `family`, letter by letter: its own sources first, then the fallbacks,
  * then the default typeface's; a character none of them has is taken as a
  * white square, once one of them has it (`STAND_IN`) - as a capital's box
- * until then.
+ * until then - or, one of the wide ones, as an em (`EM_WIDE`).
  */
 export function labelFont(family: string | undefined): LabelFont {
   const name = family ?? DEFAULT_LABEL_FAMILY;
@@ -277,6 +287,9 @@ function lettersOf(family: string, upright: readonly GlyphSource[], cut: LabelFo
   // (a letter as it is drawn: itself, the stand-in, or nothing)
   const standing = has(STAND_IN);
   const as = (ch: string) => (!standing || !ch.trim() || has(ch) ? ch : WITH_A_LETTER.test(ch) ? "" : STAND_IN);
+  // (a wide letter none has: its em, and a capital's box as wide)
+  const emWide = (ch: string) => ch >= "\u1100" && EM_WIDE.test(ch) && !has(ch);
+  const EM_BOX: GlyphPoint[] = [[0, 0], [1, 0], [1, first.capHeight], [0, first.capHeight]].map(([x, y]) => ({ x, y }));
   // (the files a letter is drawn from, in turn: the typeface's own, a fallback's for one it lacks)
   const file = upright.find((s) => s.kern);
   const home = own ?? file;
@@ -300,7 +313,7 @@ function lettersOf(family: string, upright: readonly GlyphSource[], cut: LabelFo
           at += source?.kern?.(before, c) ?? 0;
           out[out.length - 1] = at;
         }
-        at += (white && source !== home && source?.has(c) ? source : pick(c)).advance(c);
+        at += white && source !== home && source?.has(c) ? source.advance(c) : emWide(ch) ? 1 : pick(c).advance(c);
         before = c;
         from = source;
       }
@@ -313,10 +326,12 @@ function lettersOf(family: string, upright: readonly GlyphSource[], cut: LabelFo
     capHeight: first.capHeight,
     has,
     advance: (ch) => {
+      if (emWide(ch)) return 1;
       const c = as(ch);
       return c ? pick(c).advance(c) : 0;
     },
     hull: (ch) => {
+      if (emWide(ch)) return EM_BOX;
       const c = as(ch);
       return c ? pick(c).hull(c) : [];
     },

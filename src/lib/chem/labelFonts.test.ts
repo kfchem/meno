@@ -25,6 +25,7 @@ import {
   registerGlyphs,
   STAND_IN,
   tableGlyphs,
+  type GlyphSource,
 } from "./labelFonts";
 
 const cl: TextItem = {
@@ -188,6 +189,28 @@ describe("a font read from its file", () => {
     expect(f.advance("\u200D")).toBe(0);
     // (what it has, as it is)
     expect(f.shown("Pd(PPh3)4, 水")).toBe("Pd(PPh3)4, 水");
+  });
+});
+
+describe("a wide letter no typeface of Meno's has", () => {
+  // (Korean, which Plex Sans JP has not, and an emoji: the reader's own typefaces write them, about an em wide)
+  const table = tableGlyphs(IBM_PLEX_SANS);
+  /** A typeface with a white square of its own, narrower than an em, as Arial has. */
+  const square: GlyphSource = { ...table, has: (ch) => ch === STAND_IN || table.has(ch), advance: (ch) => (ch === STAND_IN ? 0.6 : table.advance(ch)), kern: () => 0 };
+
+  it("is measured an em wide, whatever stands in for it on the canvas, so that a picture written with it is not cut off", () => {
+    registerGlyphs("Narrow Square", square);
+    const f = labelFont("Narrow Square");
+    for (const ch of ["\uAC00", "\uD658", "\u{1F4A6}"]) {
+      expect(f.has(ch)).toBe(false);
+      expect(f.shown(ch)).toBe(STAND_IN);
+      expect(f.advance(ch)).toBe(1);
+      expect(Math.max(...f.hull(ch).map((p) => p.x))).toBe(1);
+    }
+    expect(letterPlaces(f, "\uAC00o\uD658")).toEqual([0, 1, 1 + f.advance("o"), 2 + f.advance("o")]);
+    // (a letter it has keeps its own width; a half-width one is measured as the square it is drawn as)
+    expect(f.advance("H")).toBe(table.advance("H"));
+    expect(f.advance("\uFFA1")).toBe(0.6);
   });
 });
 

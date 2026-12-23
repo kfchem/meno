@@ -1336,7 +1336,7 @@ the kinds the plugins here or on offer online (their catalogue entries'
   tests - it answers in place, carried the same way. The worker has the
   label typefaces' ASCII tables only, not those the page reads from font
   files: an RXN file's reaction laid out round a label of other letters is
-  spaced by a capital's box for them.
+  spaced by a capital's box for them, a full-width one's an em wide.
 - Promises (stage 3d): a row's motion or surface may be `{ "ask": key }`.
   Chosen, it is asked for of the reader that gave it (`lib/calc/asks.ts`
   `askFor`), the output's text and kind sent again - each opened output is
@@ -2042,9 +2042,10 @@ to be able to work with nothing going out at all.
   from the app or from blobs it made. Anything it is kept from reaching is
   put on the record (`securitypolicyviolation`). A letter no typeface of
   Meno's has - an emoji - is drawn on the canvas as a white square, and
-  measured as one (`lib/chem/labelFonts` `STAND_IN`), so that the canvas's
-  text renderer never looks for it on the network, which the window does
-  not reach.
+  measured as one (`lib/chem/labelFonts` `STAND_IN`; one that is about an em
+  wide wherever it is had, an emoji or a Korean letter, as that em), so that
+  the canvas's text renderer never looks for it on the network, which the
+  window does not reach.
 - **Everything else goes through the app's proxy** (`src-tauri/src/net.rs`),
   on the loopback address. A child process that may use the network - uv
   or pixi setting up a plugin's environment - is begun as a *task* with a
