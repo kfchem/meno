@@ -228,12 +228,12 @@ try {
         Push-Location -LiteralPath $scratch
         try { Check "a prepared home given relative to where the run is" (Copy-Of "home" (Join-Path $scratch "run7/home-ready-1")) "" } finally { Pop-Location }
 
-        & $tutorial { $script:CloneArgs = @("-cRP", "-Z") }
+        & $tutorial { $script:CloneTrees = $false; $script:CloneArgs = @("-cRP", "-Z") }
         try {
             $before = Listing $home2
             Check "where the disk cannot clone: copied all the same" (Copy-Of $home2 (Join-Path $scratch "run8/home-ready-1")) ""
             Check "the same copy, the prepared home untouched" "$(Test-Path -LiteralPath (Join-Path $scratch "run8/home-ready-1/$menoIn/uv/plugin-other/files/f.txt")) $(NoLinks (Join-Path $scratch 'run8')) $((Listing $home2) -ceq $before)" "True 0 True"
-        } finally { & $tutorial { $script:CloneArgs = @("-cRP") } }
+        } finally { & $tutorial { $script:CloneTrees = $true; $script:CloneArgs = @("-cRP") } }
 
         Write-Host "a run's copies"
         $raw = Join-Path $scratch "run9"
@@ -308,6 +308,31 @@ $calls = $ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.
 $start = @($calls | Where-Object { $_.GetCommandName() -eq "Start-Tutorial" })[0].Extent.Text
 Check "run.ps1 hands Start-Tutorial -ReadyHome, else MENO_TUTORIAL_HOME" ($start -like '*-Ready (Resolve-ReadyHome -Given $ReadyHome)*') $true
 Check "run.ps1 takes the copies away as a tutorial ends" (@($calls | Where-Object { $_.GetCommandName() -eq "Remove-TutorialHomes" }).Count) 1
+
+Write-Host "the question about keeping up to date, after the first edit"
+Check "Copy-ReadyHome for a script to call" ([bool](Get-Command Copy-ReadyHome -ErrorAction SilentlyContinue)) $true
+# (the window's verbs stood in for: the card there from the second look, gone once its Not now is pressed)
+$global:looks = 0; $global:pressed = @()
+function global:Get-MenoPartsLike([string] $Role, [string] $Like) {
+    $global:looks++
+    $up = $global:looks -gt 2 -and -not $global:pressed.Count
+    return , @(if ($up) { [pscustomobject]@{ Name = $Like; CX = 1; CY = 1 } })
+}
+function global:Find-MenoPart { param($Role, $Name, $Within, $Row, [switch] $Reveal, $TimeoutSec) [pscustomobject]@{ X = 0; Y = 0; Width = 2; Height = 2; CX = 7; CY = 8; Near = $null } }
+function global:Invoke-MenoClick([int] $X, [int] $Y) { $global:pressed += "$X,$Y" }
+function global:Wait-MenoSettled { param($TimeoutMs) $true }
+function global:Save-MenoShot { throw "a shot was taken: the step was recorded" }
+try {
+    & $tutorial { param($d) Start-Tutorial -Raw $d -Dest $d } ([System.IO.Path]::GetTempPath())
+    Deny-UpdateQuestion -TimeoutSec 10
+    Check "answered Not now, once" ($global:pressed -join ";") "7,8"
+    Check "in no shot, and recording goes on after" "$(& $tutorial { $script:Tut.Recording }) $(& $tutorial { $script:Tut.Steps.Count })" "True 0"
+    $global:pressed = @(); $global:looks = -1000
+    Deny-UpdateQuestion -TimeoutSec 1
+    Check "no card: nothing pressed" $global:pressed.Count 0
+} finally {
+    foreach ($f in "Get-MenoPartsLike", "Find-MenoPart", "Invoke-MenoClick", "Wait-MenoSettled", "Save-MenoShot") { Remove-Item "function:global:$f" }
+}
 
 if ($failed) { Write-Host "$failed failed"; exit 1 }
 Write-Host "all passed"

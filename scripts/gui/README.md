@@ -174,7 +174,7 @@ available:
 | `Invoke-MenoCopy [-Cut] [-By { ... }]` | a copy made - Cmd+C, Cmd+X, or the script's own, a menu's *Copy as SMILES* clicked - and its text given back |
 | `Set-MenoClipboard -Text` | text put on the clipboard as this run's, to paste later |
 | `Set-MenoHeldKeys -Hold [-Up]` | presses `Shortcut`, `Shift` or `Alt` and keeps it down - what the pointer shows with a key held, Option over an atom - until `-Up` lets it go; a scenario lets it go before it ends |
-| `Close-MenoQuestion [-TimeoutSec]` | a question Meno asks as it starts (keeping it up to date, from an emptied `settings.json` that is not set offline) waited for in shots, however late it comes, and answered "Not now" with Escape; true where there was one |
+| `Close-MenoQuestion [-TimeoutSec]` | a question Meno asks as it starts - a first start's card at the corner ("Set up chemistry?", "Keep Meno up to date?"; on a Mac), or one over a dimmed page - waited for, however late it comes, and answered "Not now"; true where there was one |
 | `Get-ClientSize`, `Wait-MenoSettled` | |
 
 **The clipboard is one for the whole computer, and a run pastes only what
@@ -239,6 +239,7 @@ unless told otherwise. The verbs are MenoTutorial.psm1's:
 | `Point 600 400` | a point of the window, for the drawing on the page |
 | `Step <id> Click -At <part>` | a step: shot, mark kept, done. Also `DoubleClick`, `RightClick`, `LongPress`, `Drag -Path` (`-Traced`: led with the button up and ended by a click), `Type -Text`, `Key -Text`, `Shortcut -Text`. `-NotDone` records a step the run must not take - the yes of a question about the network, which is the reader's to answer - and leaves it undone. A step done goes through the verbs above, so the guard stops it before it would answer such a question yes |
 | `Suspend-Steps`, `Resume-Steps` | steps done unrecorded: answering what the page is not about |
+| `Deny-UpdateQuestion [-TimeoutSec]` | right after a fresh home's first edit: "Keep Meno up to date?" comes once the page has rested; waited for and answered "Not now", unrecorded, so that no picture holds it. A tutorial that opens Settings for it instead answers it there |
 
 A part found `-Within` another (a dialog) or by its `-Row` keeps that one's
 place as well: the page shows the picture near the spot wide enough to take
@@ -276,9 +277,9 @@ copies it into the run's folder and Meno is started on the copy.
   before Meno showed that card, and its question about them answered, keeps
   no answer to the card and never shows it: it is taken as answered, as
   Meno takes it.
-- **Copied** (`Copy-ReadyHome`) from its Meno folder
+- **Copied** (`Copy-ReadyHome`, which a script may also call itself) - each entry cloned as a whole tree where the disk can, and its links followed without starting a program for each: a home of some 170,000 files takes a minute or so. Taken from its Meno folder
   (`Library/Application Support/Meno`) alone - nothing of the prepared home
-  outside the entries named here is read or copied - cloned where the disk can: the
+  outside the entries named here is read or copied: the
   plugins added, with the list of plugins online Meno keeps beside them,
   its signature and state (`plugins`); uv's and pixi's folders - their caches, the
   Pythons, the plugins' downloaded files and the records of each set up
