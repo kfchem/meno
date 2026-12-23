@@ -785,6 +785,9 @@ function dashes(bits: readonly Stroke[], words: readonly Word[], bond: number, r
   return [...found.values()].map((f) => ({ a: f.a, b: f.b, order: Math.min(3, f.n) as 1 | 2 | 3 }));
 }
 
+/** How long the filled piece at a joint of lines is at most, in the lines' widths (`figureBond`). */
+const JOINT_PIECE = 1.3;
+
 /**
  * How long a figure's bonds are drawn, from the shapes its paths make and
  * its letters: the length most of its lines that meet another share (a
@@ -816,7 +819,10 @@ export function figureBond(shapes: Shapes, letters: readonly FigureLetter[]): nu
   // (lines meeting, every one of them square - a frame, a graph's axes - and no wedge: no structure is drawn, no bond; a cyclobutane
   // drawn alone, a square, is so too)
   if (joined.length && !angled.length && !shapes.wedges.length) return 0;
-  const lengths = [...(joined.length ? joined : shapes.strokes).map(len), ...shapes.wedges.map((w) => dist(w.tip, w.base))].filter((l) => l <= most);
+  // (a joint's filled piece, at a line's end and hardly longer than the line is wide, is no wedge and no bond's length: a ring drawn alone has
+  // more of them than bonds)
+  const piece = (w: Wedge) => shapes.strokes.some((s) => dist(w.tip, w.base) <= JOINT_PIECE * s.w && [s.a, s.b].some((e) => Math.min(dist(e, w.tip), dist(e, w.base)) <= s.w));
+  const lengths = [...(joined.length ? joined : shapes.strokes).map(len), ...shapes.wedges.filter((w) => !piece(w)).map((w) => dist(w.tip, w.base))].filter((l) => l <= most);
   let found = bondLength(lengths, least);
   // (where every line of the length found meets the others only square - a frame's sides, round a graph or a part of the figure - it is
   // none: the length of the rest)

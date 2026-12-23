@@ -1593,7 +1593,11 @@ it where it lies out of view.
   meet none, do not count, nor a line shorter than its letters are tall,
   nor one more than six times as long as its labels' letters would have a
   bond (the capitals by a line's end; a caption's letters, set larger or
-  smaller, are not taken, unless no letter lies by a line's end).
+  smaller, are not taken, unless no letter lies by a line's end). The
+  small filled pieces that round off a joint - at a line's end, no longer
+  than 1.3 of its width - are no wedges and do not count: a ring of seven
+  or eight drawn alone has more of them than bonds, and was read as as many
+  propanes as it has corners.
   Of the lines that meet, those meeting another other than square count,
   where any do: where every line meets the others square - a frame, a
   graph's axes - and no wedge is drawn, no structure is drawn, and none
