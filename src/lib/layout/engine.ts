@@ -37,7 +37,7 @@ import { LABEL_CLEARANCE, landingOf } from "./labelsRead";
 import { isMetal, key, METAL_BOND, orderOf, perceive, threeRingTip, type LayoutInput, type Molecule, type RingSystem } from "./perceive";
 import { drawnAcross, extendRingSystem, isMacrocycle, largeRingHolds, MACROCYCLE, metalHub, misshapen, narrowGap, placeRingSystem, regularize, ringSystemVariants, roundFromSmall } from "./ringSystem";
 import { bridgeAcross } from "./bridge";
-import { cageFlat, offLatticeBy } from "./cageFlat";
+import { cageFlat, cageRoundRing, onOneSide, offLatticeBy } from "./cageFlat";
 import { bridgesInside, insideBridges, insideDepth, insideExits, insideUnits, mainRingIndex, onMainRings, setInside, type BridgeInside, type HeldExit } from "./bridgeInside";
 import { drawnByClass, ringStood } from "./ringClasses";
 import { longSideChains, longSideChainsLaid } from "./longSideChain";
@@ -2549,6 +2549,20 @@ function cageLaidFlat(mol: Molecule, sys: RingSystem): SystemLayout | null {
   return { pos: laid.pos, depth: laid.depth, marks: laid.marks, ...(laid.facing ? { facing: laid.facing } : {}), solidToo: true };
 }
 
+/**
+ * A cage with a three-membered ring on its one-atom bridge laid flat with that ring clear of the cage (cageFlat.ts `cageRoundRing`) - a
+ * trichothecene's epoxide -, where nothing in it is at fault; null for any other. To be tried as its solid too, as `cageLaidFlat`.
+ */
+function ringLaidClear(mol: Molecule, sys: RingSystem): SystemLayout | null {
+  if (mol.input.cagesAsSolids) return null;
+  const laid = cageRoundRing(mol, sys);
+  if (!laid || laid.crossings || flatCost(mol, sys, laid.pos, undefined, true, true) >= 1) return null;
+  return { pos: laid.pos, marks: laid.marks, solidToo: true };
+}
+
+/** How much a centre that no mark can show weighs among a flat drawing's faults (`flatCost`): as an atom on a bond. */
+const CENTRE_NOT_SHOWN = 5;
+
 /** A ring system laid out flat, as a cage, by its forms, as its whole solid or as its cage in perspective with the rest flat onto it. */
 function usualSystem(mol: Molecule, i: number, asSolid = false, asWhole = false): SystemLayout {
   const sys = mol.systems[i];
@@ -2572,8 +2586,17 @@ function usualSystem(mol: Molecule, i: number, asSolid = false, asWhole = false)
   // in it by depth (openSolid.ts).
   if (solidStatesOpen(mol, sys)) return openFlat(mol, sys);
   const flat = layoutFlat(mol, sys);
+  // (an atom with its four bonds in the system all on one side of it - an epoxide drawn inside the angle of the two ring bonds it stands
+  // on: no mark says which way round it is, and the ring is turned out of that angle where the cage can be opened for it. In a large ring
+  // that is the cage's as drawn alone to do: `cageAsAlone`)
+  const oneSided = onOneSide(mol, sys, flat.pos);
+  if (oneSided.length && !asSolid && !asWhole) {
+    const clear = ringLaidClear(mol, sys);
+    if (clear) return clear;
+  }
+  const unshown = cageBlock(mol, i) ? 0 : oneSided.filter((a) => mol.tetra.has(a)).length;
   // (the room the system's bonds out of it have counted: a flat drawing that leaves a substituent none is not one without a fault)
-  const flatFaults = flatCost(mol, sys, flat.pos, flat.depth, true);
+  const flatFaults = flatCost(mol, sys, flat.pos, flat.depth, true) + CENTRE_NOT_SHOWN * unshown;
   // (and not where its bonds are only a little uneven and a bond or two
   // passes behind another where a bridge crosses a ring - no atom on
   // another or on a bond, no bond crossing one in front of it: how morphine
@@ -2834,6 +2857,8 @@ function keepsDoubleBonds(mol: Molecule, pos: ReadonlyMap<number, Point>): boole
 function openFlat(mol: Molecule, sys: RingSystem): SystemLayout {
   const tried: Map<number, Point>[] = [];
   const laid = layoutFlat(mol, sys, undefined, tried);
+  const clear = onOneSide(mol, sys, laid.pos).length ? ringLaidClear(mol, sys) : null;
+  if (clear) return { pos: clear.pos };
   if (laid.hints || laid.exits) return laid;
   const flats = distinctFlats([laid.pos, ...tried], sys.atoms);
   return flats.length > 1 ? { pos: flats[0], flats } : { pos: laid.pos };

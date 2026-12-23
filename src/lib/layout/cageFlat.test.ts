@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { measured } from "../../testing/timeouts";
-import { cageFlat } from "./cageFlat";
+import { cageFlat, cageRoundRing, onOneSide } from "./cageFlat";
 import { layout2D, measureLaidOut, type Layout2D } from "./engine";
 import { segmentsCross } from "./geometry";
 import { perceive, type LayoutInput } from "./perceive";
@@ -189,4 +189,107 @@ describe("a cage that is not laid flat", () => {
     expect(d.solid.some(Boolean)).toBe(true);
     expect(drawn(longer).d.solid.some(Boolean)).toBe(false);
   }, measured(2500));
+});
+
+// A cage laid flat round a three-membered ring on its one-atom bridge (docs/LAYOUT-2D.md, *A cage opened round its epoxide*): the
+// nucleus of the trichothecenes. The known answers: the configuration given, from the marks alone (`readFromMarks`), and the shape.
+const nucleus = "CC(=O)O[C@@H]2C[C@@H]3[C@]4([C@]2([C@]5(CCC(=C[C@H]5O3)C)COC(=O)C)C)CO4";
+const [ESTER_C, CH2, O_C, SPIRO, METHYL_C, HEAD, OXANE_C, OXANE_O, EPOXIDE_C, EPOXIDE_O] = [4, 5, 6, 7, 8, 9, 14, 15, 23, 24];
+const verrucarin = "C[C@@H]1CCOC(=O)/C=C/C=C\\C(=O)O[C@@H]2C[C@@H]3[C@]4([C@]2([C@]5(CCC(=C[C@H]5O3)C)COC(=O)[C@H]1O)C)CO4";
+const other = (smiles: string) => smiles.replace(/@+/g, (m) => (m === "@" ? "@@" : "@"));
+
+/** The widest angle at an atom with no bond of its own in it, in degrees. */
+const widest = (d: Layout2D, a: number, near: readonly number[]) => {
+  const ways = near.map((b) => (Math.atan2(d.y[b] - d.y[a], d.x[b] - d.x[a]) * 180) / Math.PI).sort((p, q) => p - q);
+  return Math.max(...ways.map((t, k) => (k ? t - ways[k - 1] : t + 360 - ways[ways.length - 1])));
+};
+
+describe("a cage opened round its epoxide", () => {
+  it("shows every centre given, the epoxide's carbon among them, in either mirror form", () => {
+    for (const smiles of [nucleus, other(nucleus)]) {
+      const { input, d } = drawn(smiles);
+      expect(readFromMarks(input, d)).toEqual([]);
+      expect(notAsGiven(input, d)).toEqual([]);
+      expect(d.wedges.some((w) => w.from === SPIRO)).toBe(true);
+      expect(d.solid.some(Boolean)).toBe(false);
+    }
+  });
+
+  it("has the ring of six regular, the epoxide out of it with the carbon's four bonds all round, and nothing on anything", () => {
+    const { input, d } = drawn(nucleus);
+    const six = [SPIRO, METHYL_C, HEAD, OXANE_C, OXANE_O, O_C];
+    const side = apart(d, SPIRO, METHYL_C);
+    six.forEach((a, k) => expect(apart(d, a, six[(k + 1) % 6])).toBeCloseTo(side, 6));
+    six.forEach((a, k) => expect(apart(d, a, six[(k + 2) % 6])).toBeCloseTo(side * Math.sqrt(3), 6));
+    const middle = { x: six.reduce((t, a) => t + d.x[a], 0) / 6, y: six.reduce((t, a) => t + d.y[a], 0) / 6 };
+    for (const a of [EPOXIDE_C, EPOXIDE_O]) expect(Math.hypot(d.x[a] - middle.x, d.y[a] - middle.y)).toBeGreaterThan(1.5 * side);
+    expect(widest(d, SPIRO, [METHYL_C, O_C, EPOXIDE_C, EPOXIDE_O])).toBeLessThan(125);
+    // (the five round it: its three bonds of its own near alike, and no longer than the epoxide needs)
+    const own = [[METHYL_C, ESTER_C], [ESTER_C, CH2], [CH2, O_C]].map(([a, b]) => apart(d, a, b) / side);
+    expect(Math.max(...own) - Math.min(...own)).toBeLessThan(0.25);
+    expect(Math.max(...own)).toBeLessThan(1.9);
+    const m = measureLaidOut(input, d);
+    expect([m.overlaps, m.crossings, m.clashes]).toEqual([0, 0, 0]);
+  });
+
+  it("has the epoxide's O on the side away from the ring's O", () => {
+    const { d } = drawn(nucleus);
+    expect(apart(d, EPOXIDE_O, OXANE_O)).toBeGreaterThan(apart(d, EPOXIDE_C, OXANE_O));
+  });
+
+  it("is the same with no configuration given, where nothing is marked", () => {
+    const [marked, plain] = [drawn(nucleus), drawn(nucleus.replace(/\[(C)@+H?\]/g, "$1"))];
+    expect(plain.d.wedges).toEqual([]);
+    for (const [a, b] of [[SPIRO, EPOXIDE_O], [ESTER_C, CH2], [O_C, EPOXIDE_C], [HEAD, ESTER_C]]) expect(apart(plain.d, a, b)).toBeCloseTo(apart(marked.d, a, b), 6);
+  });
+
+  it("is drawn so in a large ring, every centre shown", () => {
+    const { input, d } = drawn(verrucarin);
+    expect(readFromMarks(input, d)).toEqual([]);
+    expect(notAsGiven(input, d)).toEqual([]);
+    const m = measureLaidOut(input, d);
+    expect([m.overlaps, m.crossings, m.clashes]).toEqual([0, 0, 0]);
+  }, measured(30_000));
+
+  it("is the same drawing whatever order the atoms come in", () => {
+    const input = fromSmiles(nucleus);
+    const as = asSeen(input, layout2D(input));
+    for (const seed of SHUFFLE_SEEDS) {
+      const s = shuffled(input, seed);
+      expect(asSeen(s, layout2D(s))).toEqual(as);
+    }
+  }, measured(30_000));
+
+  it("is not made for a group on the epoxide, which has no room in it, nor for a cage with none: the first is drawn as its solid, every centre shown", () => {
+    const grouped = drawn(nucleus.replace(/CO4$/, "[C@@H](C)O4"));
+    const system = (smiles: string) => {
+      const mol = perceive(fromSmiles(smiles));
+      return { mol, sys: mol.systems[mol.systemOf[SPIRO]] };
+    };
+    const { mol, sys } = system(nucleus.replace(/CO4$/, "[C@@H](C)O4"));
+    expect(cageRoundRing(mol, sys)).toBeNull();
+    expect(notAsGiven(grouped.input, grouped.d)).toEqual([]);
+    expect(grouped.d.solid.some(Boolean)).toBe(true);
+    const plain = system(ketal);
+    expect(cageRoundRing(plain.mol, plain.sys)).toBeNull();
+  }, measured(30_000));
+});
+
+describe("an atom with its ring bonds on one side", () => {
+  // (methylenecyclohexane's oxirane, 1-oxaspiro[2.5]octane: the spiro atom has four bonds in its system)
+  const mol = perceive(fromSmiles("C1CCCCC12CO2"));
+  const sys = mol.systems[0];
+  const at = (turn: number) => {
+    const p = (deg: number) => ({ x: Math.cos((deg * Math.PI) / 180), y: Math.sin((deg * Math.PI) / 180) });
+    const pos = new Map(sys.atoms.map((a) => [a, { x: 5, y: a }]));
+    pos.set(5, { x: 0, y: 0 });
+    [[4, 0], [0, 120], [6, turn], [7, turn + 40]].forEach(([a, t]) => pos.set(a, p(t)));
+    return pos;
+  };
+  it("is one with the four within half a turn, not one with a bond beyond it", () => {
+    expect(onOneSide(mol, sys, at(30))).toEqual([5]);
+    expect(onOneSide(mol, sys, at(139))).toEqual([5]);
+    expect(onOneSide(mol, sys, at(141))).toEqual([]);
+    expect(onOneSide(mol, sys, at(220))).toEqual([]);
+  });
 });
