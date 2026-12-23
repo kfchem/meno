@@ -3201,7 +3201,12 @@ All hover-based, as above.
       in one line with the one before it, it is cleaned up on its own and
       Meno says "These structures share too little to be drawn alike.";
       one that holds a ring system in perspective is never turned, and
-      that is said too. Listed for whole structures.)
+      that is said too - whether its atoms have a depth or not: a chair
+      or a Haworth ring drawn bond by bond, or read from a file or a
+      figure, has none, and is read by which of its atoms lie lower on
+      the page, so turned it would be another compound
+      (`chem/wayRound` `heldInDepth`). A cage Clean-up lays out flat,
+      with wedges, is turned as any other. Listed for whole structures.)
     The options are one table (lib/chem/cleanUpOptions): its rows on this
     screen, the form a conversation is told them in, and the record the
     one door takes (docs/LAYOUT-2D.md, *One door*) all come from it, so a

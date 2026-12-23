@@ -10,16 +10,18 @@ import { NOMINAL_BOND_LENGTH as k } from "../../../../lib/chem/acs";
 import { CLEAN_UP_DEFAULTS, type CleanUpOptions } from "../../../../lib/chem/cleanUpOptions";
 import { createWorkspaceDocument } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";
-import type { Arrow, Model } from "../store/types";
-import { chair } from "../../../../lib/layout/testdata/projections";
+import type { Arrow, ArrowAtomMap, Model } from "../store/types";
+import { fromSmiles } from "../../../../lib/layout/testdata/fromSmiles";
+import { identity } from "../../../../lib/chem/identity";
+import { chair, haworth } from "../../../../lib/layout/testdata/projections";
 import { ALIKE_NOT_TURNED, mappedSteps, saysWayRound, SHARE_TOO_LITTLE, stepsHolding } from "./alikeAcross";
 import { reactionOf } from "./atomMap";
 import { cleanUp, CleanUpRefused, NotDrawnAlike } from "./cleanUp";
 import { cleanUpRowsAt } from "./cleanUpRows";
 import { nextFree } from "./engineLayout";
 import { identityOfDrawn } from "./identityOf";
-import { heldMap, levelArrow, schemeOf } from "./testdata/reactionStep";
-import { middleOf, nearestWay } from "./wayRound";
+import { drawnAt, heavyIds, heldMap, levelArrow, schemeOf } from "./testdata/reactionStep";
+import { inPerspective, middleOf, nearestWay } from "./wayRound";
 
 const OWN: CleanUpOptions = { ...CLEAN_UP_DEFAULTS, reaction: "own" };
 const ALIKE: CleanUpOptions = { ...CLEAN_UP_DEFAULTS, reaction: "alike" };
@@ -82,6 +84,11 @@ const pieceOf = (m: Model, from: number): Model => {
 };
 const middleOfPiece = (m: Model, from: number) => middleOf(pieceOf(m, from).atoms);
 const identityOf = (m: Model, from: number) => identityOfDrawn(pieceOf(m, from)).text;
+/** The map `map` of the same atoms where `m` now has them: a drawing seen in a mirror, its map made of it. */
+const mapMoved = (map: ArrowAtomMap, m: Model): ArrowAtomMap => {
+  const [before, after] = [map.reactant, map.product].map((side) => side.drawnFrom!.map((id) => id!));
+  return heldMap(m, before, after, new Map(map.maps[0].flatMap((i, j) => (i >= 0 ? [[after[j], before[i]] as const] : []))));
+};
 const r3 = (x: number) => Math.round(x * 1000) / 1000;
 
 describe("Alike across the arrow: the product set the way round of the starting material", () => {
@@ -254,6 +261,98 @@ describe("Alike across the arrow: what is not drawn alike", () => {
     expect(alike.said!.message).toBe(ALIKE_NOT_TURNED);
     expect(alike.model).toEqual(own.model);
   });
+
+  // (a chair or a Haworth ring with no depth, as one drawn bond by bond or read from a file or a figure has none: read by which of its atoms
+  //  lie lower on the page, so another compound once turned - which Clean-up, keeping it as it lies, must not do)
+  const GLUCOSYL = "[C@@H]2O[C@H](CO)[C@@H](O)[C@H](O)[C@H]2O";
+  const CELLOBIOSYL = "[C@@H]2O[C@H](CO)[C@@H](O[C@@H]3O[C@H](CO)[C@@H](O)[C@H](O)[C@H]3O)[C@H](O)[C@H]2O";
+  const MENTHOL = "CC(C)[C@@H]1CC[C@@H](C)C[C@H]1O";
+  const otherHand = (s: string) => s.replace(/@+/g, (m) => (m === "@" ? "@@" : "@"));
+  const centresIn = (text: string) => (text.match(/@+/g) ?? []).length;
+  it.each([
+    ["phenyl glucoside", "c1ccccc1O", GLUCOSYL, 7, 5],
+    ["benzyl glucoside", "c1ccccc1CO", GLUCOSYL, 8, 5],
+    ["menthyl glucoside", MENTHOL, GLUCOSYL, 11, 8],
+    ["phenyl cellobioside", "c1ccccc1O", CELLOBIOSYL, 7, 10],
+  ] as const)("a chair with no depth keeps every centre, either hand of the compound: %s", async (_name, alcohol, sugar, shared, centres) => {
+    let asked = 0;
+    for (const mirrored of [false, true]) {
+      // (the scheme's drawing gives no atom a depth: its sugars are chairs without one. The other hand is the same drawing seen in a mirror)
+      const { model: drawn, arrows, ids } = schemeOf([alcohol, alcohol + sugar], [shared]);
+      const model: Model = mirrored ? { atoms: drawn.atoms.map((a) => ({ ...a, x: -a.x })), bonds: drawn.bonds } : drawn;
+      const steps = mirrored ? arrows.map((a) => ({ ...a, x: -a.x, angle: Math.PI, atomMap: mapMoved(a.atomMap!, model) })) : arrows;
+      const smiles = mirrored ? otherHand(alcohol + sugar) : alcohol + sugar;
+      const said = identity(fromSmiles(smiles)).text;
+      expect(pieceOf(model, 101).atoms.some((a) => a.z != null)).toBe(false);
+      expect(inPerspective(pieceOf(model, 101))).toBe(true);
+      expect(centresIn(said)).toBe(centres);
+      expect(identityOf(model, 101)).toBe(said);
+      const own = await cleaned(model, steps, OWN);
+      const alike = await cleaned(model, steps, ALIKE);
+      expect(identityOf(alike.model, 101)).toBe(said);
+      // (left as on its own; and said, where it would have been turned - not where it lies as the alcohol does already)
+      const turn = wayOf(own.model, ids[1], ids[0], shared) !== "0";
+      if (turn) asked++;
+      expect(alike.said?.message ?? null).toBe(turn ? ALIKE_NOT_TURNED : null);
+      expect(alike.model).toEqual(own.model);
+      // (done again, the same)
+      const again = await cleaned(alike.model, alike.arrows, ALIKE);
+      expect(identityOf(again.model, 101)).toBe(said);
+    }
+    expect(asked).toBeGreaterThan(0);
+  }, 60_000);
+
+  it.each([
+    ["a chair of cyclohexane with two groups", chair({ 0: { place: "equatorial", el: "O", hs: 0 }, 1: "equatorial" }), 6, 2],
+    ["a Haworth ring", haworth([true, false, true, false, true]), 6, 5],
+  ] as const)("so too %s drawn by hand, either hand of it", async (_name, d, o, centres) => {
+    let asked = 0;
+    for (const side of [1, -1]) {
+      // (its first group's O given a phenyl, the ring that phenol before the arrow has)
+      const on = d.atoms[d.bonds.find((b) => b.b === o)!.a];
+      const out = Math.atan2(d.atoms[o].y - on.y, d.atoms[o].x - on.x);
+      const ring = [0, 1, 2, 3, 4, 5].map((i) => ({ x: d.atoms[o].x + 3 * Math.cos(out) - 1.5 * Math.cos(out + (i * Math.PI) / 3), y: d.atoms[o].y + 3 * Math.sin(out) - 1.5 * Math.sin(out + (i * Math.PI) / 3) }));
+      const atoms = [...ring.map((p) => ({ ...p, el: "C" })), ...d.atoms.map((a) => ({ x: a.x, y: a.y, el: a.el ?? "C" }))];
+      // (its nearest atom two bonds after the arrow's head)
+      const near = Math.min(...atoms.map((a) => side * a.x));
+      const right: Model = {
+        atoms: atoms.map((a, i) => ({ id: 101 + i, x: 10 * k + (side * a.x - near) * (k / 1.5), y: a.y * (k / 1.5), r: 0.9, el: a.el })),
+        bonds: [...ring.map((_, i) => ({ a: i, b: (i + 1) % 6, order: i % 2 ? 1 : 2 })), { a: 0, b: 6 + o, order: 1 }, ...d.bonds.map((b) => ({ a: b.a + 6, b: b.b + 6, order: b.order }))].map((b, i) => ({ id: 201 + i, a: 101 + b.a, b: 101 + b.b, order: b.order as 1 | 2 | 3 })),
+      };
+      const phenol = fromSmiles("c1ccccc1O");
+      const left = drawnAt(phenol, 1, 0, 0);
+      const model: Model = { atoms: [...left.atoms, ...right.atoms], bonds: [...left.bonds, ...right.bonds] };
+      const before = heavyIds(model, 1, phenol.atoms.length);
+      const after = right.atoms.map((a) => a.id);
+      const phenoxy = [101, 102, 103, 104, 105, 106, 107 + o].map((id, i) => [id, before[(i === 6 ? 6 : (i + 5) % 6)]] as const);
+      const arrow = { ...levelArrow(9001, 4 * k, 8 * k, 0), atomMap: heldMap(model, before, after, new Map(phenoxy)) };
+      expect(mappedSteps(model, [arrow], [])).toHaveLength(1);
+      const was = identityOf(model, 101);
+      expect(centresIn(was)).toBe(centres);
+      const own = await cleaned(model, [arrow], OWN);
+      const alike = await cleaned(model, [arrow], ALIKE);
+      expect(own.said).toBeNull();
+      expect(identityOf(alike.model, 101)).toBe(was);
+      const turn = wayOf(own.model, phenoxy.map(([p]) => p), phenoxy.map(([, r]) => r), 7) !== "0";
+      if (turn) asked++;
+      expect(alike.said?.message ?? null).toBe(turn ? ALIKE_NOT_TURNED : null);
+      expect(alike.model).toEqual(own.model);
+    }
+    expect(asked).toBeGreaterThan(0);
+  }, 60_000);
+
+  it("a cage laid out flat is turned as any flat ring system is: only what the drawing shows in perspective is not", async () => {
+    // (benzobicyclo[3.2.1]octene, a cage by its rings, which the layout draws flat; o-xylene before the arrow)
+    const { model, arrows, ids } = schemeOf(["c1ccc(c(c1)C)C", "c1ccc2c(c1)CC1CCC2C1"], [6]);
+    const own = await cleaned(model, arrows, OWN);
+    const alike = await cleaned(model, arrows, ALIKE);
+    expect(inPerspective(pieceOf(own.model, 101))).toBe(true);
+    expect(pieceOf(own.model, 101).atoms.some((a) => a.z != null)).toBe(false);
+    expect(wayOf(own.model, ids[1], ids[0], 6)).not.toBe("0");
+    expect(alike.said).toBeNull();
+    expect(wayOf(alike.model, ids[1], ids[0], 6)).toBe("0");
+    expect(identityOf(alike.model, 101)).toBe(identityOf(model, 101));
+  }, 60_000);
 
   it("what else was left as drawn is said first, then what was not drawn alike", () => {
     const left = new CleanUpRefused([{ formula: "C4H10", why: "it would put one atom on another, so nothing was moved" }], 3, SHARE_TOO_LITTLE);

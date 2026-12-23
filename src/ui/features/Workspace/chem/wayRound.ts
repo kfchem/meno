@@ -9,11 +9,12 @@ import { cageCore, isCage } from "../../../../lib/chem/perception/cages";
 import { factsOf } from "../../../../lib/chem/perception/facts";
 import { ofTheStructure } from "../../../../lib/chem/perception/graph";
 import type { BondLies } from "../../../../lib/chem/cleanUpOptions";
-import type { Relayout } from "../document";
+import { emptyWorkspaceDocument, relayout, type Relayout } from "../document";
 import type { Model } from "../store/types";
 import { recognisedSaid } from "../../../../lib/chem/perception/projection/depth";
 import { cageViews } from "../../../../lib/layout/recognised";
 import { drawingOf, readAs } from "./drawing";
+import { nextFree } from "./engineLayout";
 import * as ownMath from "../../../../lib/ownMath";
 
 type Pt = { x: number; y: number };
@@ -77,19 +78,27 @@ export function principalPart(part: Model): number[] {
  * Clean-up asks again of what it lays out (`heldInDepth`).
  */
 export function inPerspective(part: Model): boolean {
-  if (part.atoms.some((a) => a.z != null)) return true;
-  const drawing = drawingOf(part);
-  if (recognisedSaid(drawing.atoms, drawing.bonds, cageViews).size) return true;
+  if (drawnInDepth(part)) return true;
   const { graph, facts } = heavyGraph(part);
   const rings = { el: graph.atoms.map((a) => a.el), rings: facts.rings.map((r) => [...r]), neighbours: facts.around };
   return facts.ringSystems.some((sys) => isCage(rings, sys) || cageCore(rings, sys) != null);
 }
 
-/** Whether `part`, once `change` is made, holds an atom with a depth: a ring system in perspective, which is never turned. */
+/** Whether a drawing shows a ring system in perspective: an atom with a depth, or a ring read as drawn so with none. */
+function drawnInDepth(part: Model): boolean {
+  if (part.atoms.some((a) => a.z != null)) return true;
+  const drawing = drawingOf(part);
+  return recognisedSaid(drawing.atoms, drawing.bonds, cageViews).size > 0;
+}
+
+/**
+ * Whether `part`, once `change` is made, is drawn with a ring system in perspective, which is never turned. A chair or a Haworth ring drawn
+ * bond by bond, or read from a file or a figure, has no depth, and Clean-up, which keeps it as it lies, gives it none (chem/depthHeld): it is
+ * read by which of its atoms lie lower on the page, so turned it would be another compound. The drawing made is asked, not what kind of ring
+ * system it is: a cage laid out flat, with wedges, may be turned.
+ */
 export function heldInDepth(part: Model, change: Relayout): boolean {
-  const given = new Map(change.atoms.map((a) => [a.id, a]));
-  const gone = new Set(change.removed ?? []);
-  return part.atoms.some((a) => !gone.has(a.id) && (given.has(a.id) ? given.get(a.id)!.z != null : a.z != null));
+  return drawnInDepth(relayout({ ...emptyWorkspaceDocument(), model: part, nextId: nextFree(part) }, change).model);
 }
 
 /** Where each atom of `part` is once `change` is made: as it was, moved where the change moves it, none taken away. */

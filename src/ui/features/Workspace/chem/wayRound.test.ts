@@ -17,6 +17,7 @@ import type { Bond, Model } from "../store/types";
 import { BOND_NOT_CLEANED, cleanUp, CleanUpRefused, partSelected } from "./cleanUp";
 import { cleanUpRowsAt } from "./cleanUpRows";
 import { sameStereo } from "./engineLayout";
+import { identityOfDrawn } from "./identityOf";
 import { inPerspective, LATTICE_STEP, nearestLatticeTurn, NOT_TURNED, principalPart } from "./wayRound";
 
 const k = NOMINAL_BOND_LENGTH;
@@ -498,6 +499,37 @@ describe("what is never turned", () => {
     // (and not offered)
     expect(cleanUpRowsAt(C, null, { bond }).find((r) => r.field === "wayRound")).toBeUndefined();
   });
+
+  it("a chair with no depth, as one drawn bond by bond or read from a file or a figure has none: refused so too, every centre kept", async () => {
+    // (phenyl beta-D-glucopyranoside, its chair's depth left out by `drawn`)
+    const G = drawn(fromSmiles("c1ccccc1O[C@@H]2O[C@H](CO)[C@@H](O)[C@H](O)[C@H]2O"));
+    expect(G.atoms.some((a) => a.z != null)).toBe(false);
+    expect(inPerspective(G)).toBe(true);
+    const was = identityOfDrawn(G).text;
+    expect(was.match(/@+/g)).toHaveLength(5);
+    const bond = G.bonds.find((b) => b.a === 7 || b.b === 7)!.id;
+    for (const wayRound of ["asItLies", { bond, lies: "level" }, { bond, lies: "upright" }] as const) {
+      const { doc, store } = canvas(G);
+      await expect(cleanUp(store, null, { ...CLEAN_UP_DEFAULTS, wayRound })).rejects.toThrow(NOT_TURNED);
+      expect(store.getState().model).toEqual(G);
+      expect(identityOfDrawn(store.getState().model).text).toBe(was);
+      expect(doc.history().undoDepth).toBe(0);
+    }
+  }, 60_000);
+
+  it("a cage laid out flat, with wedges, is turned: nothing of it is drawn in perspective", async () => {
+    // (strychnine, a cage by its rings, which the layout draws flat)
+    const S = drawn(fromSmiles("O=C1C[C@@H]2OCC=C3CN4CC[C@]56[C@@H]4C[C@@H]3[C@@H]2[C@@H]5N1c1ccccc16"));
+    const was = identityOfDrawn(S).text;
+    const bond = S.bonds[0].id;
+    for (const lies of ["level", "upright"] as const) {
+      const { store } = canvas(S);
+      await cleanUp(store, null, { ...CLEAN_UP_DEFAULTS, wayRound: { bond, lies } });
+      const got = store.getState().model;
+      expect(offLying(got, bond, lies), lies).toBeLessThan(1e-6);
+      expect(identityOfDrawn(got).text).toBe(was);
+    }
+  }, 60_000);
 
   it("a part of such a structure, a bond of it named: refused, saying why, nothing moved", async () => {
     // (the chair's methyl drawn on to a propyl, flat: the chain's two new atoms the part, the bond between them named)
