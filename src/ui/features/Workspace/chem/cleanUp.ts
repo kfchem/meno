@@ -1330,11 +1330,11 @@ export async function cleanUp(
     throw new CleanUpSuperseded();
   }
   if (cleaned.length || partChanges.length) {
-    store.getState().relayout(
-      allOf([...cleaned.map((c) => c.change), ...partChanges]),
-      cleaned.flatMap((c) => c.labels),
-      cleaned.flatMap((c) => c.drawnOut),
-    );
+    store.getState().relayout({
+      change: allOf([...cleaned.map((c) => c.change), ...partChanges]),
+      labels: cleaned.flatMap((c) => c.labels),
+      drawnOut: cleaned.flatMap((c) => c.drawnOut),
+    });
   }
   // (`from`, the part as it is on the page - what is named by its atoms; `part`, as it was laid out - what its formula is read from)
   const left: { part: Model; from: Model; why: string; said?: true }[] = [...unlaid.map((u) => ({ ...u, from: u.part })), ...refused];
