@@ -7,20 +7,18 @@
 import { describe, expect, it, vi } from "vitest";
 import { CLEAN_UP_DEFAULTS } from "../../../../lib/chem/cleanUpOptions";
 import { isElementSymbol } from "../../../../lib/roles/molblock";
-import { contractToAbbreviation, createWorkspaceDocument, emptyWorkspaceDocument, expandAbbreviation } from "../document";
-import { drawnOf, structureFileText } from "../fileActions";
+import { contractToAbbreviation, createWorkspaceDocument, expandAbbreviation } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";
-import type { Atom, Bond, Model } from "../store/types";
+import type { Model } from "../store/types";
 import { structureRead } from "../conversation/tools";
 import { modelOf } from "../utils/figures";
 import { readLabel } from "../utils/labelTyping";
 import { drawnFromSmiles } from "../utils/smilesDrawn";
 import { cleanUp } from "./cleanUp";
 import { drawnSmiles } from "./drawnSmiles";
-import { identityOfDrawn, labelsDrawnOut } from "./identityOf";
-import { drawnBlocksOf } from "./make3d";
-import { formulaOfDrawn, formulaWritten } from "./nameLookup";
+import { labelsDrawnOut } from "./identityOf";
 import { blockOf, bondedByNumbers, formulaByNumbers, saidByNumbers } from "./testdata/contractedBlock";
+import { atom, docOf, drawnOut, filesOf, formulaOf, keyOf, read, tie } from "./testdata/labelPlaces";
 
 vi.mock("../../../../lib/roles/worker", () => ({
   chemAtHand: async () => false,
@@ -28,9 +26,6 @@ vi.mock("../../../../lib/roles/worker", () => ({
     throw new Error("the plugin is not here");
   },
 }));
-
-const atom = (id: number, el: string, x: number, y: number): Atom => ({ id, el, x, y, r: 0.9 }) as Atom;
-const tie = (id: number, a: number, b: number, order: 1 | 2): Bond => ({ id, a, b, order, stereo: "none" }) as Bond;
 
 /** Where a label is put: its drawing, with the label on the right of its bond or on the left, the atom it hangs on, and the compound's SMILES with the group at `*`. */
 type Place = { on: string; at: number; drawing: (label: string, left: boolean) => Model; smiles: string };
@@ -76,6 +71,11 @@ const LABELS: [string, string, string, [string, string, string]][] = [
   ["CHMe", "MeHC", "CC", ["C4H8", "C3H7N", "C8H14"]],
   ["NBoc", "BocN", "NC(=O)OC(C)(C)C", ["C7H13NO2", "C6H12N2O2", "C11H19NO2"]],
   ["NNHTs", "TsHNN", "NNS(=O)(=O)c1ccc(C)cc1", ["C9H12N2O2S", "C8H11N3O2S", "C13H18N2O2S"]],
+  ["C(CN)2", "(NC)2C", "C(C#N)C#N", ["C5H4N2", "C4H3N3", "C9H10N2"]],
+  ["CMe2", "Me2C", "C(C)C", ["C5H10", "C4H9N", "C9H16"]],
+  ["CF2", "F2C", "C(F)F", ["C3H4F2", "C2H3F2N", "C7H10F2"]],
+  ["CHOMe", "MeOHC", "COC", ["C4H8O", "C3H7NO", "C8H14O"]],
+  ["NOH", "HON", "NO", ["C2H5NO", "CH4N2O", "C6H11NO"]],
   ["PPh3", "Ph3P", "P(c1ccccc1)(c1ccccc1)c1ccccc1", ["C20H19P", "C19H18NP", "C24H25P"]],
 ];
 const EVERY = PLACES.flatMap((place, k) => LABELS.flatMap(([right, left, group, formulae]) => [
@@ -83,24 +83,8 @@ const EVERY = PLACES.flatMap((place, k) => LABELS.flatMap(([right, left, group, 
   { name: `${left} at the left of ${place.on}`, at: place.at, drawing: place.drawing(left, true), label: left, smiles: place.smiles.replace("*", group), formula: formulae[k] },
 ]));
 
-const docOf = (model: Model) => ({ ...emptyWorkspaceDocument(), model, nextId: 1000 });
-const keyOf = (m: Model) => identityOfDrawn(labelsDrawnOut(m)).text;
 const labelIn = (m: Model, label: string) => m.atoms.find((a) => a.el === label)!.id;
 const expanded = (m: Model, label: string) => expandAbbreviation(docOf(m), labelIn(m, label)).model;
-const formulaOf = (m: Model) => {
-  const f = formulaOfDrawn(labelsDrawnOut(m));
-  return f && formulaWritten(f);
-};
-const filesOf = (m: Model) => {
-  const drawn = drawnOf(docOf(m) as unknown as Parameters<typeof drawnOf>[0]);
-  return {
-    V2000: structureFileText(drawn, "a.mol"),
-    V3000: structureFileText(drawn, "a.mol", { version: "V3000" }),
-    SD: structureFileText(drawn, "a.sdf"),
-    RXN: structureFileText({ ...drawn, arrows: [{ id: 900, x: Math.max(...m.atoms.map((a) => a.x)) + 4, y: 0, angle: 0, length: 3 }] }, "a.rxn").split("$MOL\n")[1],
-    "what 3D is made from": drawnBlocksOf(m, m.atoms.map((a) => a.id))[0].molblock,
-  };
-};
 
 describe("a label on a double bond is the compound its letters write", () => {
   it.each(EVERY)("$name", ({ drawing, label, smiles, formula }) => {
@@ -123,8 +107,6 @@ describe("a label on a double bond is the compound its letters write", () => {
 });
 
 const DOORS = Object.keys(filesOf(ON_CARBON.drawing("CHPh", false)));
-const read = (m: Model) => ({ key: keyOf(m), formula: formulaOf(m), files: Object.values(filesOf(m)).map(formulaByNumbers) });
-const drawnOut = (smiles: string) => drawnFromSmiles(smiles) as Model;
 
 describe("the hydrogens of a label's first atom are those written", () => {
   // (by hand: isopentane's CH, 2-phenylbutane's, and so on - one H, between two bonds as on a double one)
@@ -183,7 +165,7 @@ describe("the hydrogens of a label's first atom are those written", () => {
   });
 
   it("a label Meno has no group for stays the words it is in every place, at either end", () => {
-    for (const [label, left] of [["C(CN)2", false], ["(NC)2C", true], ["CHR", false], ["RHC", true], ["PhHC", false], ["BocN", false]] as const) {
+    for (const [label, left] of [["CHR", false], ["RHC", true], ["PhHC", false], ["BocN", false]] as const) {
       const m = ON_CARBON.drawing(label, left);
       expect(drawnSmiles(m), label).toBe("CC=*");
       expect(expanded(m, label), label).toBe(m);

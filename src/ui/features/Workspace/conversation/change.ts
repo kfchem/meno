@@ -28,12 +28,14 @@ import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { ARROW_LENGTH_BONDS, arrowEnds } from "../../../../lib/chem/reactionScheme";
 import { isMarkdown } from "../../../../lib/text/markdown";
 import { readRef, refText } from "../../../../lib/chem/reference";
-import { readsAsNothing, labelRefused } from "../../../../lib/chem/abbreviations";
+import { labelRefused } from "../../../../lib/chem/abbreviations";
+import { hydrogensKept } from "../../../../lib/chem/labelOnBonds";
 import { isElementSymbol } from "../../../../lib/roles/molblock";
 import { bondKindOf, bondKindPatchOn, patchChangesNothing, type BondKindName } from "../utils/bondKinds";
 import { readLabel } from "../utils/labelTyping";
 import { degrees, narrowEnd } from "../chem/drawing";
 import { updateBond as bondUpdated } from "../document";
+import { keptAsWords } from "../chem/keptAsWords";
 import { marksOf, valenceMessage } from "../chem/marks";
 import { NO_SUCH, structureRead } from "./tools";
 import { triedNow } from "../../../tried";
@@ -442,7 +444,11 @@ export function planSet(page: WorkspaceDocument, scope: Scope, args: Record<stri
       const label = (args.label as string).normalize("NFKC").trim();
       if (!label) return { ok: false, why: `Give ${name}'s label, as the person types one: {"command": "set", "id": "${name}", "label": "OH"}` };
       // (a label that would be kept as words - letters Meno reads as nothing, a formula it refuses: never written by a tool, the atom's chemistry lost)
-      if (readLabel(label, isElementSymbol).kind === "text" && (readsAsNothing(label) || labelRefused(label)))
+      const bonded = page.model.bonds.some((b) => b.a === atom.id || b.b === atom.id);
+      const words = readLabel(label, isElementSymbol).kind === "text" || hydrogensKept(label, bonded) ? keptAsWords({ ...page.model, atoms: page.model.atoms.map((a) => (a.id === atom.id ? { id: a.id, x: a.x, y: a.y, r: a.r, el: label } : a)) }, atom.id) : null;
+      if (words === "compound") return { ok: false, why: `${label} is a compound, not a group: ${name} has bonds, and a label on it is what is bonded there` };
+      if (words === "short") return { ok: false, why: `${label} takes two bonds, and ${name} has one: add the atom after it first, then set the label` };
+      if (words || (readLabel(label, isElementSymbol).kind === "text" && labelRefused(label)))
         return { ok: false, why: `Meno reads ${JSON.stringify(label)} as neither an element nor a group it knows: a label is written as the person types one, as OH, NH2, OMe or N+` };
       return { ok: true, plan: { what, atom, label } };
     }

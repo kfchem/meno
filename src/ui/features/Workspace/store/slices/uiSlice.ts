@@ -15,8 +15,10 @@ import { useAppSettings } from "../../../../../lib/settings/appSettings";
 import { fitResultSets } from "../../workflow/run";
 import { reachOverFrames } from "../../utils/molecule3d";
 import { isElementSymbol } from "../../../../../lib/roles/molblock";
+import { keptAsWords } from "../../chem/keptAsWords";
 import { labelTextOf, readLabel } from "../../utils/labelTyping";
-import { abbreviationOf, labelRefused, readsAsNothing } from "../../../../../lib/chem/abbreviations";
+import { abbreviationOf, labelRefused } from "../../../../../lib/chem/abbreviations";
+import { hydrogensKept } from "../../../../../lib/chem/labelOnBonds";
 import { implicitHydrogens } from "../../../../../lib/chem/molecule";
 import { restyledDocument } from "../../restyle";
 import { easeStyle } from "../../styleEase";
@@ -120,8 +122,12 @@ export function createUiSlice(
       const signTyped = /[+\-−]/.test(value);
       const massTyped = /^\d/.test(value);
       const keepsCarbon = (at: Atom) => written && at.el === "C";
+      // (an element with H the drawing would not give it - NaH, a PdH, an NH3 on an atom that has bonds -: its letters kept)
+      const lettersKept = (d: Pick<WorkspaceDocument, "model">, i: number) => read.kind === "element" && hydrogensKept(value, d.model.bonds.some((b) => b.a === i || b.b === i));
       const chem = (d: WorkspaceDocument, at: Atom) =>
-        named
+        lettersKept(d, at.id)
+          ? { el: value }
+          : named
           ? { el: value, abbrev: ops.groupHeldAt(d, at.id, value) }
           : read.kind === "charge"
           ? { ...at, charge: read.charge }
@@ -147,7 +153,7 @@ export function createUiSlice(
       const before = new Map(
         ids.flatMap((i) => {
           const a = get().model.atoms.find((x) => x.id === i);
-          return a && !readsAsNothing(a.el) ? [[i, a.el] as const] : [];
+          return a && keptAsWords(get().model, i) !== "nothing" ? [[i, a.el] as const] : [];
         }),
       );
       const changed = doc.edit(ids.length > 1 ? `change ${ids.length} atoms to ${value}` : value ? `change atom to ${value}` : "change atom", (d) => {
@@ -188,13 +194,23 @@ export function createUiSlice(
       // structure. What it would have been read as, and the rule, are the docs' (CTFILE), not the notice's)
       if (changed && read.kind === "text" && labelRefused(value)) {
         useNotices.getState().show({ id: "label-refused", title: "Not read", text: `${value} is not read as written. Draw it to give it its structure; the label is kept as words.` });
-      } else if (changed && read.kind === "text" && !named && readsAsNothing(value)) {
-        const lost = ids.map((i) => before.get(i)).find((was) => was != null);
-        if (lost) {
+      } else if (changed && !named) {
+        // (or a compound's name or formula on an atom of a structure - MeOH, THF, NH3 on a carbon -, which it is no part of)
+        const model = get().model;
+        const words = ids.flatMap((i) => {
+          const was = before.get(i);
+          const as = was != null && keptAsWords(model, i);
+          return as ? [{ was, as }] : [];
+        })[0];
+        if (words) {
+          const was = words.was === "C" ? "carbon" : words.was;
           useNotices.getState().show({
             id: "label-read-as-nothing",
             title: "Kept as words",
-            text: `${value} is not an element or a group Meno reads, so it is kept as words, and this atom is no longer ${lost === "C" ? "a carbon" : lost}. Undo brings the ${lost === "C" ? "carbon" : lost} back.`,
+            text:
+              words.as === "short"
+                ? `${value} takes two bonds, and this atom has one: it is kept as words until the other is drawn.`
+                : `${value} is ${words.as === "compound" ? "a compound, not a group" : "not an element or a group Meno reads"}, so it is kept as words, and this atom is no longer ${was === "carbon" ? "a carbon" : was}. Undo brings the ${was} back.`,
           });
         }
       }

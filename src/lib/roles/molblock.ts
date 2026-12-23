@@ -1,5 +1,4 @@
 import { writeMolfile, type WriterModel } from "../chem/molWriter";
-import { abbreviationOf } from "../chem/abbreviations";
 import { labelRead, waysOut } from "../chem/abbreviationPlace";
 import { ELEMENTS } from "../chem/elements";
 
@@ -19,8 +18,8 @@ export function isElementSymbol(label: string): boolean {
  */
 export function chemMolblock(model: WriterModel): string {
   const at = new Map(model.atoms.map((a) => [a.id, a]));
-  // (as the writer reads it on its bonds, too: PhHC on the left of its bond)
-  const known = (a: WriterModel["atoms"][number]) => !!abbreviationOf(a.el) || !!labelRead(a.el, waysOut(a, model.bonds, (id) => at.get(id)));
+  // (as the writer reads it on its bonds: PhHC on the left of its bond, and no MeOH on a carbon)
+  const known = (a: WriterModel["atoms"][number]) => !!labelRead(a.el, waysOut(a, model.bonds, (id) => at.get(id)));
   return writeMolfile(
     {
       // (an abbreviation is written out, as the dictionary or the file has it)

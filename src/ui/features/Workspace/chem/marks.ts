@@ -9,6 +9,8 @@
  * maintainer's ruling of 2026-10-21, reversing that of 2026-10-10, which
  * kept them out of every picture.
  */
+import { labelOnBonds, waysOut as labelsWaysOut } from "../../../../lib/chem/abbreviationPlace";
+import { misfit } from "../../../../lib/chem/labelOnBonds";
 import { isElementSymbol } from "../../../../lib/roles/molblock";
 import { overBondedDrawn, writtenElements } from "../../../../lib/chem/molWriter";
 import { ELEMENTS } from "../../../../lib/chem/elements";
@@ -39,9 +41,10 @@ export const MARKS_APART = 0.6;
  * An atom's valence past what it takes: its valence and, where known, the
  * most it takes; and, on a label written out (MeCN, OMe), the element of
  * the group's atom that carries the label's bonds (`as`: MeCN's N), which
- * is what was checked.
+ * is what was checked. `takes`, on a label whose S or P has a valence that is
+ * none of its own - SPh between two bonds - those it has.
  */
-export type ValenceProblem = { valence: number; most?: number; as?: string };
+export type ValenceProblem = { valence: number; most?: number; as?: string; takes?: readonly number[] };
 
 export type ChemMarks = {
   /** Atoms with more bonds than they can have, by id. */
@@ -71,6 +74,15 @@ export const NO_MARKS: ChemMarks = {
 export function marksOf(model: Model): ChemMarks {
   const marks: ChemMarks = { valence: new Map(), centres: new Map(), doubleBonds: new Map() };
   const over = overBondedDrawn(model);
+  // (a label's S or P with a valence it does not have - SPh, PPh2 between two bonds -, which an atom drawn is given an H for)
+  let byAtom: Map<number, Model["atoms"][number]> | undefined;
+  for (const a of model.atoms) {
+    if (a.abbrev || isElementSymbol(a.el) || over.has(a.id)) continue;
+    byAtom ??= new Map(model.atoms.map((x) => [x.id, x]));
+    const ways = labelsWaysOut(a, model.bonds, (id) => byAtom!.get(id));
+    const odd = misfit(labelOnBonds(a.el, ways), ways);
+    if (odd) marks.valence.set(a.id, { valence: odd.valence, takes: odd.takes, as: odd.el });
+  }
   if (!over.size) return marks;
   // (each label's element as written out - the group's atom in its place: made once, and only where a label has too many bonds)
   let written: Map<number, string> | undefined;
@@ -122,9 +134,13 @@ export function shownMarks(
 
 const NAMES = new Map(ELEMENTS.map((e) => [e.symbol, e.name]));
 
+/** Numbers one of which it is: 3 or 5; 2, 4 or 6. */
+const listed = (n: readonly number[]) => `${n.slice(0, -1).join(", ")} or ${n[n.length - 1]}`;
+
 /** What is wrong with an atom's valence, in words: named by its element - a label's by that of its atom that carries its bonds (`as`). */
 export function valenceMessage(el: string, p: ValenceProblem): string {
   const name = NAMES.get(p.as ?? el) ?? el;
+  if (p.takes) return `${el} does not fit its bonds: a valence of ${p.valence}, where ${name} takes ${listed(p.takes)}.`;
   return p.most != null
     ? `Too many bonds: a valence of ${p.valence}, where ${name} takes at most ${p.most}.`
     : `Too many bonds: a valence of ${p.valence} is more than ${name} takes.`;

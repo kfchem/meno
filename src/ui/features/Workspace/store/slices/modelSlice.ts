@@ -1,5 +1,7 @@
 import { editorLayoutOptions } from "../../layoutOptions";
 import { leftTogether } from "../../utils/readNotes";
+import { useNotices } from "../../../../notices";
+import { madeWords } from "../../chem/keptAsWords";
 import { tieRenumbered } from "../../utils/tiedCaptions";
 import { styleOf } from "../../../../../lib/chem/style";
 import type { Ref } from "../../../../../lib/chem/reference";
@@ -219,6 +221,14 @@ function turnOverIn(doc: DocumentStore<WorkspaceDocument>, st: EditorState, turn
   doc.edit("turn over", (d) => ops.turnPushesOver(ops.placeMarks(turned(d), { markAts, ...scheme, ...turnedOverRest(st, axis, mid) }), turning));
 }
 
+/** Bonds drawn, as the step `name` - and, where one goes to a compound's label (MeOH, THF on a carbon), which it makes words, that said (chem/keptAsWords). */
+function drawBond(doc: DocumentStore<WorkspaceDocument>, name: string, edit: (d: WorkspaceDocument) => WorkspaceDocument) {
+  const before = doc.getState().model;
+  doc.edit(name, edit);
+  const label = madeWords(before, doc.getState().model);
+  if (label) useNotices.getState().show({ id: "label-read-as-nothing", title: "Kept as words", text: `${label} is a compound, not a group, so with a bond on it, it is kept as words. Undo takes the bond away.` });
+}
+
 export const createModelSlice = (
   doc: DocumentStore<WorkspaceDocument>,
   set: SetState,
@@ -232,7 +242,7 @@ export const createModelSlice = (
 
   addBond: (a: number, b: number, order: Bond["order"] = 1) => {
     const id = doc.getState().nextId;
-    doc.edit("add bond", (d) => ops.addBond(d, a, b, order));
+    drawBond(doc, "add bond", (d) => ops.addBond(d, a, b, order));
     return id;
   },
 
@@ -243,7 +253,7 @@ export const createModelSlice = (
   ): number | null => {
     const before = doc.getState();
     if (a === b || ops.hasBond(before, a, b)) return null;
-    doc.edit("add bond", (d) => ops.connectAtoms(d, a, b, order));
+    drawBond(doc, "add bond", (d) => ops.connectAtoms(d, a, b, order));
     return before.nextId;
   },
 
@@ -256,7 +266,7 @@ export const createModelSlice = (
     order: Bond["order"] = 1,
   ) => {
     const id = doc.getState().nextId;
-    doc.edit("extend bond", (d) =>
+    drawBond(doc, "extend bond", (d) =>
       ops.addAtomBonded(d, baseId, x, y, el, order),
     );
     return id;
@@ -272,7 +282,7 @@ export const createModelSlice = (
   },
 
   replaceDraggedAtomWith: (movingId: number, targetId: number) => {
-    doc.edit("merge atoms", (d) =>
+    drawBond(doc, "merge atoms", (d) =>
       ops.replaceDraggedAtomWith(d, movingId, targetId),
     );
   },

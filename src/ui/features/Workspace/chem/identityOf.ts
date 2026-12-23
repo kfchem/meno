@@ -24,6 +24,7 @@ import { ofTheStructure } from "../../../../lib/chem/perception/graph";
 import { piSystems, unreadWedges } from "./engineLayout";
 import { heldAsItLies, placedAbbreviation, waysOut } from "../../../../lib/chem/abbreviationPlace";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
+import { takesLabelPair } from "../../../../lib/chem/molWriter";
 import { isElementSymbol } from "../../../../lib/roles/molblock";
 import { lentForm } from "../../../../lib/chem/perception/lentBond";
 import * as ownMath from "../../../../lib/ownMath";
@@ -207,8 +208,12 @@ export function labelsDrawnOut(part: Model, from?: Map<number, number>): Model {
     let way = 0;
     for (const [i, b] of bonds.entries()) {
       if (b.a !== a.id && b.b !== a.id) continue;
+      const lends = !a.abbrev && s.lends?.[way] && !b.dative;
       const to = ids[s.attach[way++] ?? head];
-      if (to !== a.id) bonds[i] = { ...b, ...(b.a === a.id ? { a: to } : { b: to }), ...(b.narrow === a.id ? { narrow: to } : {}) };
+      const at = b.a === a.id ? b.b : b.a;
+      // (a donor that lends its pair to an atom that takes one keeps all its H - a water on a metal: as the file writer has it)
+      if (lends && takesLabelPair(part.atoms.find((x) => x.id === at))) bonds[i] = { ...b, coordination: true, a: to, b: at, ...(b.narrow === a.id ? { narrow: to } : {}) };
+      else if (to !== a.id) bonds[i] = { ...b, ...(b.a === a.id ? { a: to } : { b: to }), ...(b.narrow === a.id ? { narrow: to } : {}) };
     }
     for (const id of ids) if (id !== a.id) from?.set(id, a.id);
     s.atoms.forEach(({ x, y, ...chem }, k) => atoms.push({ ...chem, id: ids[k], x: a.x + x, y: a.y + y, r: a.r }));
