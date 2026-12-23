@@ -7,7 +7,7 @@
 import { AROMATIC } from "../aromatic";
 import { elementOf, endsAsDrawn } from "../chalcogenEnds";
 import { drawnRoundMetal } from "../elements";
-import { canonicalSearched, canonicalWritten, settingCisTrans, symmetryClasses, type SymmetryInput } from "../symmetry";
+import { canonicalSearched, canonicalWritten, piLinks, settingCisTrans, symmetryClasses, type SymmetryInput } from "../symmetry";
 import { CENTRE_ELEMENTS, inSmallRing } from "./candidates";
 import { lonePairCentres, trigonalEnd } from "./lonePairs";
 import { runsOf } from "./runs";
@@ -465,19 +465,19 @@ function turnedOver(b: Exclude<Blank, { kind: "biaryl" | "metal" }>, automorphis
 }
 
 /**
- * `around`, each atom's neighbours by the bonds of `g`, with each star joined to the atoms of its pi system (`LayoutAtom.pi`), both ways:
- * a walk over a group goes on through a metal's pi ligand, so that a ferrocenyl group is all of the ferrocene, not one ring of it.
+ * Each atom's neighbours by the bonds of `g`, each star's the atoms of its pi system too and theirs the star (../symmetry `piLinks`): a walk
+ * over a group goes on through a metal's pi ligand, so that a ferrocenyl group is all of the ferrocene, not one ring of it.
  */
-function throughStars(g: SymmetryInput, around: number[][]): void {
-  g.atoms.forEach((a, i) =>
-    a.pi?.forEach((m) => {
-      around[i].push(m);
-      around[m].push(i);
-    }),
-  );
+function withStars(g: SymmetryInput): number[][] {
+  const around = piLinks(g);
+  for (const b of g.bonds) {
+    around[b.a].push(b.b);
+    around[b.b].push(b.a);
+  }
+  return around;
 }
 
-/** `atom` as one of a group written as a molecule of its own, `index` its atoms' places there: a star's pi system by those places. */
+/** `atom` as one of a group written as a molecule of its own, `index` its atoms' places there: a star's pi system by those places, an atom of it outside the group (a bridgehead, which the group's own atoms are marked by) left out. */
 function ofGroup({ pi, ...atom }: SymmetryInput["atoms"][number], index: ReadonlyMap<number, number>): SymmetryInput["atoms"][number] {
   return pi ? { ...atom, pi: pi.flatMap((m) => index.get(m) ?? []) } : atom;
 }
@@ -491,15 +491,10 @@ function ofGroup({ pi, ...atom }: SymmetryInput["atoms"][number], index: Readonl
  * different atoms (tropine's C3): a centre still (found in the chemistry check).
  */
 function bridgesAlike(g: SymmetryInput, places: ReadonlySet<number>, classes: readonly number[]): (at: number, side: readonly number[]) => boolean {
-  const around: number[][] = g.atoms.map(() => []);
+  const around = withStars(g);
   const order = new Map<string, number>();
   const key = (p: number, q: number) => (p < q ? `${p},${q}` : `${q},${p}`);
-  for (const b of g.bonds) {
-    around[b.a].push(b.b);
-    around[b.b].push(b.a);
-    order.set(key(b.a, b.b), b.order);
-  }
-  throughStars(g, around);
+  for (const b of g.bonds) order.set(key(b.a, b.b), b.order);
   const configured = new Set<number>();
   g.atoms.forEach((a, i) => a.tetra && configured.add(i));
   for (const b of g.bonds) if (b.stereo) [b.a, b.b].forEach((i) => configured.add(i));
@@ -585,15 +580,10 @@ function groupsAlike(
   places: ReadonlySet<number>,
   classes: readonly number[],
 ): ((at: number, side: readonly number[]) => boolean) & { all: (at: number, side: readonly number[]) => boolean; allButOne: (at: number, side: readonly number[]) => boolean } {
-  const around: number[][] = g.atoms.map(() => []);
+  const around = withStars(g);
   const order = new Map<string, number>();
   const key = (p: number, q: number) => (p < q ? `${p},${q}` : `${q},${p}`);
-  for (const b of g.bonds) {
-    around[b.a].push(b.b);
-    around[b.b].push(b.a);
-    order.set(key(b.a, b.b), b.order);
-  }
-  throughStars(g, around);
+  for (const b of g.bonds) order.set(key(b.a, b.b), b.order);
   const configured = new Set<number>();
   g.atoms.forEach((a, i) => a.tetra && configured.add(i));
   for (const b of g.bonds) if (b.stereo) [b.a, b.b].forEach((i) => configured.add(i));
