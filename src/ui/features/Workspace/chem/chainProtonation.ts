@@ -1,0 +1,169 @@
+/**
+ * A PDB entry's chains given the hydrogens its file leaves out
+ * (docs/WORKSPACE.md, *A protein's hydrogens*): what the chemist is asked,
+ * kind of residue by kind of residue, as its card shows it
+ * (ChainHydrogensCard), and the hydrogens put as chosen - with the charges
+ * and bond orders that go with them - as one undo step, no atom that is
+ * there moved (lib/chem/chainHydrogens).
+ */
+import * as THREE from "three";
+import { chainHydrogens, chainResidues, chainsSurvey, chainsTotal, FORMS, type ChainMolecule, type ChainsSurvey, type Chosen, type LeftResidue, type SiteKind } from "../../../../lib/chem/chainHydrogens";
+import type { BioResidue } from "../../../../lib/chem/biopolymer";
+import type { EditorStore } from "../store";
+import type { Molecule3D, Turn3D } from "../store/types";
+import { magnifiedOf, WORLD_PER_ANGSTROM } from "../utils/molecule3d";
+
+/** An entry's chains as its card was shown them: the molecule as it was then, and what is asked and said of it. */
+export type ChainsAsked = { id: number; of: ChainMolecule; survey: ChainsSurvey };
+
+/** Whether an entry's chains can be given hydrogens: it has chains with none, nobody has said it is whole without, and it has one frame. */
+export function canAddToChains(m: Molecule3D): boolean {
+  const bp = m.biopolymer;
+  if (!bp || m.frames?.length || m.wholeWithoutH) return false;
+  const chains = new Set(chainResidues({ atoms: m.atoms, biopolymer: bp }));
+  return chains.size > 0 && !m.atoms.some((a, i) => a.el === "H" && chains.has(bp.residueOf[i]));
+}
+
+/** What an entry's chains are asked before their hydrogens are put; none where they cannot be given any. */
+export function chainsAsked(m: Molecule3D): ChainsAsked | null {
+  if (!canAddToChains(m)) return null;
+  const of = { atoms: m.atoms, bonds: m.bonds, biopolymer: m.biopolymer! };
+  return { id: m.id, of, survey: chainsSurvey(of) };
+}
+
+/** A kind of residue as its row names it, and one of its own residues under it. */
+export const KIND_NAME: Record<SiteKind, string> = {
+  his: "Histidine",
+  asp: "Aspartic acid",
+  glu: "Glutamic acid",
+  lys: "Lysine",
+  arg: "Arginine",
+  cys: "Cysteine",
+  hydroxyl: "OH on a metal",
+  start: "Chain start, N",
+  end: "Chain end, C",
+  phosphate: "Chain start, 5′ phosphate",
+};
+/** The rows' order: what is asked before what stands chosen, and the chains' ends last. */
+const ORDER = Object.keys(KIND_NAME) as SiteKind[];
+
+/** The rows of an entry's card: each kind it has, with the places of its sites in the survey. */
+export function rowsOf(survey: ChainsSurvey): { kind: SiteKind; sites: number[] }[] {
+  return ORDER.flatMap((kind) => {
+    const sites = survey.sites.flatMap((s, k) => (s.kind === kind ? [k] : []));
+    return sites.length ? [{ kind, sites }] : [];
+  });
+}
+
+/** What a row says where its residues are not all alike, and the choice that shows them one under another. */
+export const EACH = "One by one";
+
+/** The way some sites of a kind are chosen, as their row says it: each alike, or not; or still to choose. */
+export function chosenOf(kind: SiteKind, sites: readonly number[], chosen: Chosen): string {
+  const key = chosen[sites[0]];
+  if (sites.some((k) => chosen[k] !== key)) return EACH;
+  return FORMS[kind].find((f) => f.key === key)?.name ?? "Choose…";
+}
+
+/** A residue as pointing at it names it: "HIS 57 (A)". */
+export const residueName = (r: BioResidue): string => `${r.name} ${r.seq}${r.iCode}${r.chain ? ` (${r.chain})` : ""}`;
+
+/** Something said of some residues beside the choices: what, and each residue's name, its atoms, and - of one with atoms missing - which. */
+export type SaidOfResidues = { said: string; residues: { name: string; atoms: number[]; more?: string }[] };
+
+const LEFT: Record<LeftResidue["why"], string> = {
+  missing: "Atoms missing, left without hydrogens",
+  unknown: "Other residues, left without hydrogens",
+  twice: "Two residues in one place, left without hydrogens",
+  bonds: "Atoms or bonds unlike the residue's, left without hydrogens",
+};
+
+/** What a card says of an entry's chains: the residues left, the chains' gaps, and what a residue is by its bonds. */
+export function saidOfChains(p: ChainsAsked): SaidOfResidues[] {
+  const { survey, of } = p;
+  const bp = of.biopolymer;
+  const atomsOf = new Map<number, number[]>();
+  bp.residueOf.forEach((r, i) => {
+    const its = atomsOf.get(r);
+    if (its) its.push(i);
+    else atomsOf.set(r, [i]);
+  });
+  const one = (r: number, more?: string) => ({ name: residueName(bp.residues[r]), atoms: atomsOf.get(r) ?? [], ...(more ? { more } : {}) });
+  const left = (Object.keys(LEFT) as LeftResidue["why"][]).map((why) => ({
+    said: LEFT[why],
+    residues: survey.left.filter((l) => l.why === why).map((l) => one(l.residue, l.names.length ? `${why === "missing" ? "no " : ""}${l.names.join(", ")}` : undefined)),
+  }));
+  return [
+    ...left,
+    { said: "Beside a gap in the chain, or its end not in the entry", residues: survey.open.map((r) => one(r)) },
+    { said: "Disulfides", residues: survey.disulfides.map(([a, b]) => ({ name: `${residueName(bp.residues[a])}–${residueName(bp.residues[b])}`, atoms: [...(atomsOf.get(a) ?? []), ...(atomsOf.get(b) ?? [])] })) },
+    { said: "On a metal", residues: survey.onMetal.map((r) => one(r)) },
+    { said: "Bonded to another residue", residues: survey.linked.map((r) => one(r)) },
+  ].filter((s) => s.residues.length);
+}
+
+/** How many hydrogens would be put as chosen, and the charge of the residues given them; null until each is chosen. */
+export const totalOf = (p: ChainsAsked, chosen: Chosen) => chainsTotal(p.of, chosen);
+
+/**
+ * Where on the page a molecule stands once `added` are among its atoms, so
+ * that the atoms it has are seen where they were: it is drawn, and turned,
+ * about the middle of its atoms, and more atoms move that middle.
+ */
+function heldAt(m: Molecule3D, added: readonly { x: number; y: number; z: number }[], turn?: Turn3D): Molecule3D["at"] {
+  const middle = (atoms: readonly { x: number; y: number; z: number }[]) => atoms.reduce((c, a) => c.add(a as THREE.Vector3), new THREE.Vector3()).divideScalar(atoms.length || 1);
+  const by = middle([...m.atoms, ...added]).sub(middle(m.atoms)).multiplyScalar(WORLD_PER_ANGSTROM * magnifiedOf(m));
+  if (turn) by.applyQuaternion(new THREE.Quaternion(...turn));
+  return { x: m.at.x + by.x, y: m.at.y + by.y, ...(m.at.z != null ? { z: m.at.z + by.z } : {}) };
+}
+
+const CHANGED = "The molecule changed while this was open: nothing was added. Ask for its hydrogens again.";
+
+/**
+ * An entry's chains given their hydrogens as chosen, as one undo step: the
+ * hydrogens after its atoms, each bonded to its own and in its residue, by
+ * the name an entry gives it; the residues' charges and bond orders with
+ * them, and what is there seen where it was. Throws, changing nothing,
+ * where one is not chosen, or the molecule
+ * is no longer as the card was shown it.
+ */
+export function addChainHydrogens(store: EditorStore, p: ChainsAsked, chosen: Chosen): void {
+  const m = store.getState().molecules3d.find((x) => x.id === p.id);
+  if (!m || !canAddToChains(m)) throw new Error(CHANGED);
+  const of = { atoms: m.atoms, bonds: m.bonds, biopolymer: m.biopolymer! };
+  const same = m.atoms === p.of.atoms && m.bonds === p.of.bonds && m.biopolymer === p.of.biopolymer;
+  // (its atoms may have been given anew with nothing asked of changed - its ligand's orders found: the same questions, the same answers)
+  if (!same && JSON.stringify(chainsSurvey(of)) !== JSON.stringify(p.survey)) throw new Error(CHANGED);
+  const r = chainHydrogens(of, chosen);
+  if (!r) throw new Error("Choose each histidine's hydrogens first.");
+  const bp = of.biopolymer;
+  const n = m.atoms.length;
+  const given = new Set(p.survey.given);
+  const at = heldAt(m, r.hydrogens, store.getState().turns3d[p.id]);
+  store.getState().changeMolecule3d("add hydrogens", p.id, () => ({
+    ...m,
+    at,
+    atoms: [
+      ...m.atoms.map((a, i) => {
+        const c = r.charges.get(i);
+        if (c == null || c === (a.charge ?? 0)) return a;
+        const { charge: _was, ...rest } = a;
+        return c ? { ...rest, charge: c } : rest;
+      }),
+      ...r.hydrogens.map((h) => ({ el: "H", x: h.x, y: h.y, z: h.z })),
+    ],
+    bonds: [
+      ...m.bonds.map((b, k) => {
+        const order = r.orders.get(k);
+        return order == null || order === b.order ? b : { ...b, order };
+      }),
+      ...r.bonds,
+      ...r.hydrogens.map((h, k) => ({ a1: h.on, a2: n + k, order: 1 })),
+    ],
+    ...(m.drawnFrom ? { drawnFrom: [...m.drawnFrom, ...r.hydrogens.map(() => null)] } : {}),
+    biopolymer: { ...bp, names: [...bp.names, ...r.hydrogens.map((h) => h.name)], residueOf: [...bp.residueOf, ...r.hydrogens.map((h) => bp.residueOf[h.on])] },
+    // (every residue of its chains given: their orders known)
+    ...(p.survey.left.length ? {} : { chainOrders: "chosen" as const }),
+    hydrogensAdded: [...(m.hydrogensAdded ?? []), { by: "chosen" as const, atoms: bp.residueOf.flatMap((x, i) => (given.has(x) ? [i] : [])) }],
+  }));
+}

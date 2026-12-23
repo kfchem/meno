@@ -3040,11 +3040,73 @@ formula). Pure logic in `utils/completeness.ts`, the requests in
     as the chemist chose them and sees them (the maintainer, 2026-11-25). One undo step. Not for a molecule with other frames (an NMR
     entry's models, a trajectory), which would be left without them; nor,
     yet, for a set of many in a workflow, which waits for the pH model.
-- **Not done: protonating a protein.** A chain's hydrogens depend on each
-  residue's protonation state - histidine's tautomer, the pH, what is
-  near - which is a calculation of its own, not a completion of the file.
-  Only ligands are given hydrogens; a plugin for proteins could come
-  later.
+- **A protein's hydrogens.** *Add hydrogens to chains…*, on a PDB entry's
+  menu and on that of an atom of its chains, where the chains have none
+  (`ChainHydrogensCard`, `chem/chainProtonation.ts`,
+  `lib/chem/chainHydrogens.ts`). Meno works out no protonation: it does not
+  know the pH, and does not guess what a residue's surroundings make of it.
+  The chemist chooses, kind of residue by kind of residue, and only then
+  are the hydrogens put. Nothing is run and nothing leaves Meno.
+  - **What is asked.** A row for each kind the entry has, with how many of
+    it there are and how they stand; pressed, it opens in place to the ways
+    that kind can be, and *One by one* shows its residues under it, each a
+    row of its own. Aspartic and glutamic acid, lysine and arginine stand
+    charged, a cysteine as its thiol, a chain's start and its end charged;
+    any of them can be chosen otherwise. A histidine stands no way: H on
+    Nδ, on Nε or on both is chosen, for all of them or one by one, and *Add
+    hydrogens* waits for it. The residues of the row under the pointer are
+    lit on the molecule; the card stands at the canvas's side, so that they
+    are seen. Under the rows are the hydrogens and the charge that the
+    choice gives.
+  - **What is not asked, as the bonds say it.** Two cysteines bonded by
+    their sulfurs have no hydrogen on them. A bond to a metal is made by a
+    lone pair and takes no hydrogen's place: a cysteine on a metal is its
+    thiolate and a carboxylate stays one, a histidine on a metal has its
+    hydrogen on its other nitrogen, and one between two metals has none and
+    is charged 1−; a lysine or a chain's start on a metal is an amine. An
+    OH on a metal is asked, as either is found: a serine's and a
+    threonine's stand with their hydrogen, a tyrosine's without. An atom
+    bonded to another residue beside the chain - a sugar's asparagine, a
+    lysine's amide - has one hydrogen fewer.
+  - **What is left as it is, and said.** Nothing of a residue is made up.
+    One with an atom missing is given no hydrogens, and the card names it
+    and the atom; so is a residue Meno has no table of (it knows the twenty
+    amino acids, selenomethionine and the nucleotides of DNA and RNA,
+    `lib/chem/chainResidues.ts`), two residues in one place, and one whose
+    atoms or bonds are not its kind's. The nitrogen after a gap in a chain,
+    and the carbon of an end whose last oxygen is not in the entry, are
+    given nothing where the next residue would be. Water, ligands and ions
+    are not touched: a ligand has its own card (above). While some residues
+    are without, the entry's mark says how many (*3 residues without
+    hydrogens*, `residuesWithoutH`), and it is still a skeleton (below).
+    Atoms in two places are read in the first, as the whole entry is.
+  - **Bonds.** An entry gives no bonds for its standard residues, and they
+    are found from distances. Where two atoms of a residue that are bonded
+    stand too far apart to be found so - in an old entry - the bond is
+    known all the same, as is one residue's to the next, up to 2.5 Å; it is
+    given with the hydrogens. With them too go the bonds' orders and the
+    atoms' charges, so that the chains no longer say their orders are
+    unknown (`chainOrders` *chosen*); the dictionary, asked afterwards,
+    leaves a residue so given as it was chosen.
+  - **Where a hydrogen stands** (`lib/chem/placeHydrogens.ts`). At the
+    length between the nuclei, by its atom's element, shape and charge: C-H
+    1.09 Å, on a flat carbon 1.08; N-H 1.01, on an ammonium 1.03; O-H 0.97;
+    S-H 1.34. An atom with two neighbours or three has its hydrogens in the
+    room they leave: opposite them, or a tetrahedron's angle apart across
+    them. One at the end of a chain has them at its own angle to the bond -
+    109.47°, 120° on a flat atom, 96.5° on a sulfur - and staggered. A
+    hydroxyl's, a thiol's and an uncharged amine's could stand in more than
+    one staggered place: the one with the most room is taken, the first of
+    them where all have it. They are not turned towards what they could
+    hydrogen-bond to. No atom of the entry is moved, so where two stand too
+    near each other their hydrogens do as well: an optimisation moves them.
+  - **Named as entries name them**, by the CCD's names: the two hydrogens
+    of a CH2 are told apart by the rule of IUPAC and IUB (1970) - a side
+    chain's HB2 is the one next clockwise after CG, looking from CA to CB.
+    One undo step. The entry is drawn about the middle of its atoms, which
+    its hydrogens move: its place on the page is set for it, so that what
+    was there is seen where it was. Not for an entry with more than one
+    frame, nor for one whose chains have a hydrogen.
 - **From the Chemical Component Dictionary** (the maintainer's ruling,
   2026-10-11: asked for, from the menu, not on opening; standard residues
   too). A PDB entry's right-click menu has *Bond orders from the CCD*:
@@ -3123,7 +3185,9 @@ formula). Pure logic in `utils/completeness.ts`, the requests in
   over it, their formal charges only those its heavy atoms set (a nitro
   group's, an azide's). The way on is its hydrogens added, the chemist
   choosing how it is protonated - or, for a PDB ligand, the CCD's (*How it
-  is protonated*, above): a molecule with hydrogens is no skeleton.
+  is protonated*, above): a molecule with hydrogens is no skeleton, but
+  for a PDB entry whose chains were given theirs and some residues left
+  without (*A protein's hydrogens*, above).
 
 ## Risks
 

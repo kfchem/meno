@@ -421,6 +421,9 @@ describe("the menu of a molecule in 3D, and of a measurement on one", () => {
     const known = onParts("This bond", 2, { bond: 0 }, { molecule3d: molecule3d({ chosen: 2, ofLigand: true, onAddHydrogens: none }) });
     expect(known.listed).toEqual(["Measure distance", "Add hydrogens to ligand…"]);
     expect(known.html).not.toContain('disabled=""');
+    // (on a chain's atom, its chains' hydrogens - as on the entry's own menu)
+    expect(onParts("This atom", 1, { atom: 2 }, { molecule3d: molecule3d({ chosen: 1, ofLigand: true, onAddToChains: none }) }).listed).toEqual(["Add hydrogens to chains…"]);
+    expect(onMolecule({ molecule3d: molecule3d({ ofLigand: true, onOrdersFromDictionary: none, onAddToChains: none }) }).listed).toEqual(["Reset orientation", "Bond orders from the CCD", "Add hydrogens to chains…"]);
     // (what is the whole entry's stays on its own menu; and of a molecule that is no entry, all of it does)
     expect(onParts("This atom", 1, { atom: 2 }, { molecule3d: molecule3d({ chosen: 1, ofLigand: true, onOrdersFromDictionary: none, onDrawFormula: none }) }).listed).toEqual([]);
     expect(onParts("This atom", 1, { atom: 2 }, { molecule3d: molecule3d({ chosen: 1, ...orders }) }).listed).toEqual([]);

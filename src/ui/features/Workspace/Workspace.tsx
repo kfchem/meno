@@ -74,6 +74,8 @@ import { xyzLeavesOut } from "../../../lib/chem/xyzWriter";
 import OrdersCard from "./OrdersCard";
 import ProtonationCard from "./ProtonationCard";
 import { addHydrogensAsChosen, addHydrogensFromDictionary, keptAsDictionary, protonationOf, useProtonationMark, type Protonation } from "./chem/protonate";
+import { addChainHydrogens, canAddToChains, chainsAsked, type ChainsAsked } from "./chem/chainProtonation";
+import ChainHydrogensCard from "./ChainHydrogensCard";
 import { canAddHydrogens, canAskDictionary, canGiveOrders, estimateOrders, hydrogensWaitForOrders, ordersFromDictionary, ordersFromSmiles, useBondOrders } from "./chem/bondOrders";
 import { isSkeleton } from "./utils/completeness";
 import { labelTextOf } from "./utils/labelTyping";
@@ -675,6 +677,11 @@ function WorkspaceContent({
     adding.current = addingHydrogens;
   }, [addingHydrogens]);
   const markProtonated = useCallback((atoms: number[] | null) => useProtonationMark.getState().mark(atoms && protonating ? { id: protonating.id, atoms } : null), [protonating]);
+  // a PDB entry's chains' hydrogens, added as the chemist chooses, kind of residue by kind of residue - as one undo step
+  const [askingChains, setAskingChains] = useState<ChainsAsked | null>(null);
+  // (one function always: the card listens for Escape by it, and one made anew as that key also lets go of what is selected would miss it)
+  const shutChains = useCallback(() => setAskingChains(null), []);
+  const markChains = useCallback((atoms: number[] | null) => useProtonationMark.getState().mark(atoms && askingChains ? { id: askingChains.id, atoms } : null), [askingChains]);
   // a PDB entry's residues given their orders from the wwPDB's dictionary - as one undo step
   const lookUpComponents = useCallback(
     async (id: number) => {
@@ -1415,6 +1422,7 @@ function WorkspaceContent({
     setCornersCard(null);
     setNaming(null);
     setGivingOrders(null);
+    setAskingChains(null);
     // (not while its hydrogens are being added: they would be added after it had gone)
     if (!adding.current) setProtonating(null);
   }, [talking]);
@@ -1710,7 +1718,17 @@ function WorkspaceContent({
           ? {
               onAddHydrogens: () => {
                 setProtonatingTurn((n) => n + 1);
+                setAskingChains(null);
                 setProtonating(protonationOf(menuMolecule, menuAtom3d));
+              },
+            }
+          : {}),
+        // (its chains' own, on any atom of it but a ligand's)
+        ...(!menuPart && !addingHydrogens && canAddToChains(menuMolecule)
+          ? {
+              onAddToChains: () => {
+                setProtonating(null);
+                setAskingChains(chainsAsked(menuMolecule));
               },
             }
           : {}),
@@ -2092,7 +2110,7 @@ function WorkspaceContent({
   // Export: the kind and its options asked in a card over the canvas, then the file's name
   const [exporting, setExporting] = useState<{ writers: Writer[]; from?: string; what: Holds; selected: number[]; part: { part: Drawn; ids3d: number[] } } | null>(null);
   // (a card a menu's row opens holds the view where the menu had it, as the menu did: it goes back once the last of them has shut - menuRoom)
-  const cardOpen = holdingCardOpen({ ask3d, colourCard, coords, cornersCard, exporting, givingOrders, naming, pdfCard, protonating, rendering, inkMode, menu });
+  const cardOpen = holdingCardOpen({ ask3d, askingChains, colourCard, coords, cornersCard, exporting, givingOrders, naming, pdfCard, protonating, rendering, inkMode, menu });
   useEffect(() => (cardOpen ? menuAnchor.hold() : undefined), [cardOpen, menuAnchor]);
   // (a talk begun shuts Export's card and Render's: nothing over a talk, its keys the talk's)
   useEffect(() => {
@@ -2402,6 +2420,20 @@ function WorkspaceContent({
                 setAddingHydrogens(false);
               }
               setProtonating(null);
+            }}
+          />
+        )}
+      </AnimatePresence>
+      <AnimatePresence>
+        {askingChains && (
+          <ChainHydrogensCard
+            key={`chains-${askingChains.id}`}
+            asked={askingChains}
+            onCancel={shutChains}
+            onMark={markChains}
+            onAdd={(chosen) => {
+              addChainHydrogens(store, askingChains, chosen);
+              setAskingChains(null);
             }}
           />
         )}

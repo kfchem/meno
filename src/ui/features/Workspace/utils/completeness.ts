@@ -13,6 +13,7 @@ import type { Unmarked } from "../../../../lib/calc/output";
 import { writeMolfile3d } from "../../../../lib/chem/molWriter";
 import { readMolfile } from "../../../../lib/chem/ctfile";
 import { chainRuns, isWater } from "../../../../lib/chem/biopolymer";
+import { chainResidues } from "../../../../lib/chem/chainHydrogens";
 import { metal } from "../../../../lib/chem/perception/elements";
 import type { Component } from "../../../../lib/chem/ccd";
 import type { Molecule3D } from "../store/types";
@@ -106,8 +107,8 @@ export function ligandGroups(m: Pick<Molecule3D, "atoms" | "bonds" | "biopolymer
 /**
  * What an action on a molecule acts on (its bond orders found or given,
  * its hydrogens added): the ligand `atom` is part of, for a PDB entry -
- * its chains' own are not Meno's to complete (protonating a protein is not
- * done) - or else, the molecule's every atom. Null where `atom` is in a
+ * its chains' hydrogens are chosen on a card of their own
+ * (chem/chainProtonation) - or else, the molecule's every atom. Null where `atom` is in a
  * chain.
  */
 export function partOf(m: Pick<Molecule3D, "atoms" | "bonds" | "biopolymer">, atom: number | null): number[] | null {
@@ -157,9 +158,9 @@ export function stillUnknown(m: Known): number[] {
   return m.unknownOrders ?? ligandGroups(m).flat();
 }
 
-/** Whether a molecule's bond orders are unknown as a look draws it: its file gave none and none were found or given - for a PDB entry, a ligand's - or its chains are drawn as atoms, whose own were not given from the dictionary. */
+/** Whether a molecule's bond orders are unknown as a look draws it: its file gave none and none were found or given - for a PDB entry, a ligand's - or its chains are drawn as atoms, whose own were not given. */
 export function ordersUnknown(m: Known, chainsAsAtoms: boolean): boolean {
-  return stillUnknown(m).length > 0 || (!!m.biopolymer && chainsAsAtoms && m.chainOrders !== "dictionary");
+  return stillUnknown(m).length > 0 || (!!m.biopolymer && chainsAsAtoms && !m.chainOrders);
 }
 
 /**
@@ -188,7 +189,31 @@ const lacksHydrogens = (m: Pick<Molecule3D, "atoms" | "bonds">, atoms: readonly 
  * spin, no calculation is run on it and it is not drawn as a formula
  * (lib/chem/skeleton).
  */
-export const isSkeleton = (m: Known & Pick<Molecule3D, "wholeWithoutH">): boolean => noHydrogensInFile(m, true);
+export const isSkeleton = (m: Known & Pick<Molecule3D, "wholeWithoutH" | "hydrogensAdded">): boolean => noHydrogensInFile(m, true) || residuesWithoutH(m) > 0;
+
+/** What an entry says whose chains were given hydrogens but for some residues (`residuesWithoutH`): "1 residue without hydrogens", "3 residues without hydrogens". */
+export const withoutHMark = (residues: number) => `${residues.toLocaleString("en")} residue${residues === 1 ? "" : "s"} without hydrogens`;
+
+const without = new WeakMap<object, { residueOf: unknown; n: number }>();
+
+/**
+ * How many residues of a PDB entry's chains were left without hydrogens as
+ * its chains were given theirs (chem/chainProtonation) - an atom missing,
+ * a residue Meno does not know: none where its chains' were not added.
+ */
+export function residuesWithoutH(m: Pick<Molecule3D, "atoms" | "biopolymer" | "hydrogensAdded">): number {
+  const bp = m.biopolymer;
+  if (!bp || !m.hydrogensAdded) return 0;
+  const was = without.get(m.atoms);
+  if (was && was.residueOf === bp.residueOf) return was.n;
+  const chains = chainResidues({ atoms: m.atoms, biopolymer: bp });
+  const inChains = new Set(chains);
+  const has = new Set(m.atoms.flatMap((a, i) => (a.el === "H" ? [bp.residueOf[i]] : [])));
+  const given = m.hydrogensAdded.some((g) => g.by === "chosen" && g.atoms.some((i) => inChains.has(bp.residueOf[i])));
+  const n = given ? chains.filter((r) => !has.has(r)).length : 0;
+  without.set(m.atoms, { residueOf: bp.residueOf, n });
+  return n;
+}
 
 /** Whether some of the molecule, or of `atoms`, has hydrogens: bond orders are sought from its shape only then. */
 export function hasHydrogens(m: Pick<Molecule3D, "atoms">, atoms?: readonly number[]): boolean {
@@ -329,7 +354,9 @@ const pairOf = (a: string, b: string) => (a < b ? `${a}\n${b}` : `${b}\n${a}`);
  * Chemical Component Dictionary defines each residue (`components`, by
  * residue name): a residue whose every atom the component names, with its
  * element, and whose every bond within it the component has - single,
- * double or triple - takes the component's; any other is left as it was.
+ * double or triple - takes the component's; any other is left as it was,
+ * and so is one given its hydrogens as the chemist chose: its orders and
+ * charges are the ones chosen with them.
  * Bonds between residues (a peptide's, a disulfide, a ligand's link) stay
  * as they are. Its ligands so given are known; its chains, where every
  * residue of them was given. Null where it is no PDB entry; `given`, the
@@ -347,9 +374,10 @@ export function withComponents(m: Molecule3D, components: ReadonlyMap<string, Co
   const orders = new Map<number, number>();
   const charges = new Map<number, number>();
   const given: number[] = [];
+  const chosen = new Set((m.hydrogensAdded ?? []).flatMap((g) => (g.by === "chosen" ? g.atoms.map((i) => bp.residueOf[i]) : [])));
   bp.residues.forEach((residue, r) => {
     const c = components.get(residue.name);
-    if (!c || isWater(residue) || !members[r].length) return;
+    if (!c || chosen.has(r) || isWater(residue) || !members[r].length) return;
     const atomOf = new Map(c.atoms.map((a) => [a.name, a]));
     const named = members[r].map((i) => atomOf.get(bp.names[i]));
     if (named.some((a, k) => !a || a.element.toUpperCase() !== m.atoms[members[r][k]].el.toUpperCase())) return;
@@ -377,16 +405,14 @@ export function withComponents(m: Molecule3D, components: ReadonlyMap<string, Co
   });
   const done = new Set(given);
   const left = stillUnknown(m).filter((i) => !done.has(bp.residueOf[i]));
-  const inRun = new Uint8Array(bp.residues.length);
-  for (const run of chainRuns(bp, m.atoms)) for (const r of run.residues) inRun[r] = 1;
-  const chains = bp.residues.flatMap((residue, r) => ((residue.standard || inRun[r]) && !isWater(residue) ? [r] : []));
+  const chains = chainResidues({ atoms: m.atoms, biopolymer: bp });
   const { unknownOrders: _was, ...rest } = m;
   const molecule: Molecule3D = {
     ...rest,
     atoms,
     bonds,
     ...(m.bondOrders === "unknown" ? (left.length ? { bondOrders: "unknown" as const, unknownOrders: left } : { bondOrders: "dictionary" as const }) : {}),
-    ...(chains.length && chains.every((r) => done.has(r)) ? { chainOrders: "dictionary" as const } : {}),
+    ...(chains.length && chains.every((r) => done.has(r) || chosen.has(r)) && chains.some((r) => done.has(r)) ? { chainOrders: "dictionary" as const } : {}),
   };
   return { molecule, given };
 }
