@@ -119,6 +119,39 @@ describe("texts nothing told, opened while the plugins online are not listed", (
     expect(useNotices.getState().notices).toEqual([]);
   });
 
+  it("are not said of a file shown as what it is: a plain text, and any text Meno colours - a log or an output still is", () => {
+    const bash = "#!/bin/bash\n#SBATCH -n 4\n";
+    const known: [string, string, boolean][] = [
+      ["job.sh", "", false],
+      ["setup.bash", "", false],
+      ["run.slurm", "", false],
+      ["run.pbs", "#PBS -N water\n", false],
+      ["run.sge", "#$ -cwd\n", false],
+      ["submit", bash, false],
+      ["fit", "#!/usr/bin/env python3\n", false],
+      ["notes.md", "", false],
+      ["notes.markdown", "", false],
+      ["notes.txt", "", false],
+      ["TABLE.CSV", "", false],
+      ["set.json", "", false],
+      ["set.xml", "", false],
+      ["fit.py", "", false],
+      ["water.log", "", true],
+      ["water.out", "", true],
+      ["run.OUT", bash, true],
+      ["run.log", bash, true],
+      ["water.gjf", "", true],
+      ["water.inp", "", true],
+      ["README", "plain words\n", true],
+      ["submit", "#!/usr/bin/perl\n", true],
+    ];
+    for (const [name, head, said] of known) {
+      useNotices.setState({ notices: [] });
+      sayNoneTold([name], () => {}, none, () => head);
+      expect([name, head, useNotices.getState().notices.length === 1]).toEqual([name, head, said]);
+    }
+  });
+
   it("listed, say in the notice's place what each is and the plugin that reads it, with Add - added, the file read again", async () => {
     const online = await import("../../lib/plugins/online");
     const workers = await import("../../lib/calc/addOnline");

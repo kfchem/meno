@@ -741,8 +741,9 @@ Meno's own figure reader reads it as it reads a PDF's figure (2026-11-18).
 
 ### A shell script
 
-A text is coloured as a shell script where its name ends `.sh`, `.bash` or
-`.slurm`, and where its first line, `#!`, names a shell (one that names
+A text is coloured as a shell script where its name ends `.sh`, `.bash`,
+`.slurm`, `.pbs` or `.sge`, and where its first line, `#!`, names a shell
+(one that names
 Python is coloured as Python; one that names anything else is left plain).
 The reader is Meno's own (lib/text/shell), a line at a time, as far as the
 text is read:

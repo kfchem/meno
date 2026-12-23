@@ -585,6 +585,11 @@ export default function App() {
         const u = untold.find((x) => x.name === name);
         return u ? kindOfFile(name, textOf(u.bytes)) : null;
       },
+      // (its first line may say what reads it: a script with no extension)
+      (name) => {
+        const u = untold.find((x) => x.name === name);
+        return u ? textOf(u.bytes.subarray(0, 4096)) : "";
+      },
     );
   // Closing with unsaved changes: the tabs that hold them, and whether
   // each can be saved (lib/doc/savers).

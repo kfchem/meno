@@ -30,7 +30,7 @@ Double-click a PDF, or choose *Read* on its right-click menu. It opens in a colu
 
 A text file or a Markdown text (.txt, .md) dropped on the window is read the same way, under a tab of its own beside the PDFs. Click a tab to show what it holds, and the × on it to stop reading it. A Markdown text is shown formatted. A link in it opens only from its right-click menu, as a PDF's does: right-click the link and choose *Open link* for a web or mail address, or *Go to “Results”* (with the heading's own name) for a heading in the text. A click on a link does what a click elsewhere on the words does. While its tab is chosen, the top of the column has a button marked `</>`, its tip *Show source*: a click shows what the text is written in, and a second click, its tip now *Show formatted*, goes back.
 
-A shell script (.sh, .bash, .slurm, or a text whose first line begins `#!` and names a shell) is shown in colour, with the lines a queue reads (`#SBATCH`, `#PBS`, `#$`) set apart from comments. In a Markdown text a footnote (`[^1]`) is shown as a small raised number, and its note at the foot of the text: right-click the number and choose *Go to note*, and to come back right-click the arrow after the note and choose *Back to the text*.
+A shell script (.sh, .bash, .slurm, .pbs, .sge, or a text whose first line begins `#!` and names a shell) is shown in colour, with the lines a queue reads (`#SBATCH`, `#PBS`, `#$`) set apart from comments. In a Markdown text a footnote (`[^1]`) is shown as a small raised number, and its note at the foot of the text: right-click the number and choose *Go to note*, and to come back right-click the arrow after the note and choose *Back to the text*.
 
 ## Finding words {#find}
 
