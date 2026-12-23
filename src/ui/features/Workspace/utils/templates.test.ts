@@ -307,19 +307,21 @@ describe("what a template's name typed reads as", () => {
 describe("a template's name", () => {
   const one = { atoms: [{ id: 1, x: 0, y: 0, r: 0.9, el: "C" }], bonds: [] };
 
-  it("cannot be what means something already, as an abbreviation's label cannot: an element, a group, a reagent, a ring's size, one's own", () => {
+  it("cannot be what means something already, as an abbreviation's label cannot: an element, a group, a reagent, a ring's size, an orbital, one's own", () => {
     expect(templateNameProblem("")).toBe("Give it a name.");
     expect(templateNameProblem("Ca")).toBe("Ca is an element's symbol.");
     expect(templateNameProblem("Ph")).toBe("Ph already means phenyl.");
     expect(templateNameProblem("DMF")).toBe("DMF already means N,N-dimethylformamide.");
     expect(templateNameProblem("8")).toBe("8 is a ring's size.");
+    expect(templateNameProblem("p orbital")).toBe("p orbital is an orbital's name.");
+    expect(templateNameProblem("Sigma orbitals")).toBe("Sigma orbitals is an orbital's name.");
     expect(templateNameProblem("n".repeat(81))).toBe("A name is at most 80 characters.");
     useAppSettings.getState().setAbbreviations([{ label: "Xyl", smiles: "*C", name: "my xylyl" }]);
     expect(templateNameProblem("Xyl")).toBe("Xyl is already one of yours: my xylyl.");
     saveTemplate("Steroid", one);
     expect(templateNameProblem("steroid")).toBe("Steroid is already one of your templates.");
     // (names of skeletons, with spaces and figures: each may be)
-    for (const n of ["taxane core", "ergoline", "PNP", "2nd generation", "TS1", "A ring"]) expect(templateNameProblem(n), n).toBeNull();
+    for (const n of ["taxane core", "ergoline", "PNP", "2nd generation", "TS1", "A ring", "p orbital of ethene"]) expect(templateNameProblem(n), n).toBeNull();
   });
 
   it("cannot be an abbreviation's label either, written so", () => {

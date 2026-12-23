@@ -4114,11 +4114,11 @@ All hover-based, as above.
   - Its name may have spaces, up to 80 characters. What means something
     already is refused, and said, as for an abbreviation's label
     (lib/chem/abbreviations `labelTaken`): an element's symbol, a label of
-    Meno's, of its grammar or of one's own; and a ring's size, and another
-    template's name in any capitals. In turn no abbreviation takes a
-    template's name. A name that reads as a SMILES as well may be given. A
-    name only a database knows is not asked after: nothing is sent out to
-    find it.
+    Meno's, of its grammar or of one's own; and a ring's size, an orbital's
+    name ("p orbital"), and another template's name in any capitals. In turn
+    no abbreviation takes a template's name. A name that reads as a SMILES
+    as well may be given. A name only a database knows is not asked after:
+    nothing is sent out to find it.
   - The panel shows the drawing as it is, and keeps it as it is when *Save*
     is pressed; it closes when an atom of it goes or a bond changes, as
     *Save as abbreviation* does.

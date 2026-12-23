@@ -17,7 +17,7 @@ import { ringSizeTyped } from "../chem/resolve";
 import { drawnOf } from "../fileActions";
 import type { Drawn, EditorState, Model } from "../store/types";
 import { partToCopy, readRecord, recordText } from "./copyPaste";
-import { freeSelected } from "./orbitals";
+import { freeSelected, orbitalNamed } from "./orbitals";
 import { atomsTaken } from "./selection";
 
 /** What of the page a template is made of: the atoms, and the arrows, "+" signs and words selected with them, by their ids. */
@@ -126,9 +126,9 @@ export function templateNamed(text: string, templates: readonly SavedTemplate[] 
 /**
  * Why a template cannot have this name, or null if it can: it must not mean
  * something already, as an abbreviation's label must not
- * (lib/chem/abbreviations `labelTaken`), nor be a ring's size, nor another
- * template's name. `except`, the id of the one being renamed, may keep its
- * own.
+ * (lib/chem/abbreviations `labelTaken`), nor be a ring's size, an orbital's
+ * name or another template's. `except`, the id of the one being renamed,
+ * may keep its own.
  */
 export function templateNameProblem(name: string, except?: string): string | null {
   const n = nameKept(name);
@@ -136,6 +136,7 @@ export function templateNameProblem(name: string, except?: string): string | nul
   if (!n) return "Give it a name.";
   if (n.length > TEMPLATE_NAME_MOST) return `A name is at most ${TEMPLATE_NAME_MOST} characters.`;
   if (ringSizeTyped(said) != null) return `${n} is a ring's size.`;
+  if (orbitalNamed(said)) return `${n} is an orbital's name.`;
   const other = templateNamed(said, useAppSettings.getState().templates.filter((t) => t.id !== except));
   if (other) return `${other.template.name} is already one of your templates.`;
   return labelTaken(said);
