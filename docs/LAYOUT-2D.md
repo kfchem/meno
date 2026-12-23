@@ -409,7 +409,9 @@ they hang from.
   the ring's groups and C=O pointing out as well (microcystin-LR: five
   bends, from 127 to 135 degrees). Rings that four bends close short of
   that keep their four, and so does one whose five bends would turn a
-  group into the ring (teixobactin: two of its C=O).
+  group into the ring (teixobactin: two of its C=O). One of fifteen atoms
+  or more is first asked for with no dent (*An odd ring's pair out*,
+  below), and closed so only where it has none such.
   An atom a tail leaves from is kept off the bends, its ring bonds on the
   lattice, and outlines that send the tail out sideways, not up or down,
   are offered first. The three best outlines are each grown and the
@@ -418,6 +420,32 @@ they hang from.
   below); any other ring sharing three atoms or more with another of nine
   or more keeps the shapes it has and the steps every ring has, as do
   macrolides and the rest but those below.
+- **An odd ring's pair out**: an odd ring cannot turn out and in by turns
+  all the way round; somewhere two corners side by side point the same
+  way. Pointing in, they dent it, and push what they carry at the far
+  side. A cyclic peptide's odd ring of fifteen atoms or more has those two
+  point out (`oddOutlines`, `pairOut`), and is chosen in a plain order,
+  each thing only among the rings alike in all before it: a ring fused on
+  a side and a double bond's cis or trans kept; every group but a C=O
+  out; no two corners side by side pointing in; the atom a tail leaves
+  from on the lattice; each bend within 100 to 143 degrees; the fewest C=O
+  pointing in; and last its bends, the bonds they leave off the grid, its
+  amides' zigzag and its area, weighed as for any odd ring. It is read as
+  closed, since closing it can turn over an atom beside the one left out,
+  and that atom is tried at every place in the ring, for it decides where
+  the two can stand. Four atoms bend, and five only where no four keep
+  within 100 to 143 (polymyxin B1, bacitracin A). So destruxin A has four
+  of its six C=O in where it had five, isariin none, polymyxin B1 one,
+  its chain running straight on into the ring.
+  - Where the groups leave no such ring it is closed as any odd ring:
+    ciclosporin's eleven residues, each with a side chain and seven with
+    an N-methyl, and microcystin-LR's. One of thirteen atoms always is: in
+    so small a ring the N-H's then pointing in all face each other.
+  - Virginiamycin S1's has one bend of 156 degrees: no four or five keep
+    its groups out and the two corners out within less.
+  - The fewest C=O in comes before what the ring costs, so on a small ring
+    with two N-methyls a C=O's O may stand near an N-H across it, where
+    one more C=O in would leave more room.
 - **A crown, and a bare ring of twelve or fourteen**: a crown (three O, N
   or S or more on its ring, each bare and three bonds or more from the
   next) is drawn from one outline, its units read by those atoms alone:
