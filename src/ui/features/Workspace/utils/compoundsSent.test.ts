@@ -5,10 +5,10 @@ import type { Box, PageObject } from "../../../../lib/pdf/figures";
 import type { PageText } from "../../../../lib/pdf/text";
 import { identitiesAsked, identityKnown } from "../chem/identityOff";
 import { createWorkspaceDocument } from "../document";
-import { exportedDrawn, structureFileText } from "../fileActions";
+import { exportedDrawn, propertiesSaid, structureFileText } from "../fileActions";
 import { connectStoreToDocument, storeOf } from "../store";
 import type { Model } from "../store/types";
-import { setMembers, structureInputOf } from "../workflow/entries";
+import { placedRecord, setMembers, structureInputOf } from "../workflow/entries";
 import { findSet } from "../workflow/flow";
 import { forgetIndex, indexPlaces, labelsRead } from "./compoundIndex";
 import { compoundItems, compoundTitle } from "./compoundItems";
@@ -194,6 +194,17 @@ describe("an SD file written from rows of a PDF's compounds", () => {
     expect(records.slice(1).every((r) => r.items["To check"])).toBe(true);
   });
 
+  it("writes a property of a compound's own under one of those names apart from it, and says so", async () => {
+    const { st, set, rowsAt } = workspaceOf(await rowsOfPdf());
+    const [first, second] = rowsAt([0, 1]);
+    const Pages = { value: "twelve", unit: "none" as const, status: "computed" as const };
+    const drawn = exportedDrawn(st(), chosenDrawn(st(), set(), [{ ...first, record: { ...first.record, properties: { Pages } } }, second]));
+    const [one, two] = sdRead(structureFileText(drawn, "/x/compounds.sdf"));
+    expect([one.items.Pages, one.items["Pages (property)"]]).toEqual(["1, 2", "twelve"]);
+    expect(two.items).not.toHaveProperty("Pages (property)");
+    expect(propertiesSaid(drawn)).toEqual(['1 property written as "Pages (property)": its name is one of Meno\'s own items.']);
+  });
+
   it("keeps wedges, charges and mass numbers, and titles a compound with no number by its page", async () => {
     const row = (smiles: string, page: number, label?: string): CompoundRow => ({ model: drawnFromSmiles(smiles), sources: [{ at: `pdf:${sha}/${page}/10,20,30,40`, ...(label ? { label } : {}) }] }) as CompoundRow;
     // (L-alanine as its zwitterion; a deuterated acetone; (R)-1-phenylethanol, with no number)
@@ -231,7 +242,8 @@ describe("rows of a PDF's compounds put on the page", () => {
   it("are a set of their own in the table's order, each drawn as it was with its number, pages and why it is to check; one step to undo", async () => {
     const { doc, st, set, rowsAt } = workspaceOf(await rowsOfPdf());
     const before = doc.getState();
-    const chosen = rowsAt([4, 0, 2]);
+    // (each with a lasting id, as one a step gave has: a copy is another structure, and takes none of them)
+    const chosen = rowsAt([4, 0, 2]).map((c, k) => ({ ...c, record: placedRecord(c.record!, before.model, c.ids, () => `lasting ${k}`) }));
     const id = st().placeChosen(set(), chosen, "From schemes.pdf")!;
     const made = findSet(doc.getState(), id)!;
     expect(made.name).toBe("From schemes.pdf");
@@ -240,6 +252,9 @@ describe("rows of a PDF's compounds put on the page", () => {
     // (copies: atoms of their own, the same drawings, moved)
     const all = chosen.flatMap((c) => c.ids);
     expect(held.structures.flat().some((a) => all.includes(a))).toBe(false);
+    const lasting = chosen.map((c) => c.record.id);
+    expect(lasting.every(Boolean)).toBe(true);
+    expect(held.records.filter((r) => r?.id && lasting.includes(r.id))).toEqual([]);
     const { model } = doc.getState();
     held.structures.forEach((ids, k) => {
       const [now, was] = [ids, chosen[k].ids].map((of) => of.map((a) => model.atoms.find((x) => x.id === a)!));
@@ -257,6 +272,17 @@ describe("rows of a PDF's compounds put on the page", () => {
     expect(set().members).toEqual(before.sets!.find((b) => b.id === set().id)!.members);
     // (clear of the set they are from)
     expect(made.x0 >= set().x1 || made.x1 <= set().x0 || made.y0 >= set().y1 || made.y1 <= set().y0).toBe(true);
+    // (each at a place of its own in the set's frame, none over another)
+    const boxes = held.structures.map((ids) => {
+      const [xs, ys] = [ids.map((a) => model.atoms.find((x) => x.id === a)!.x), ids.map((a) => model.atoms.find((x) => x.id === a)!.y)];
+      return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+    });
+    for (const [k, p] of boxes.entries()) {
+      expect(p[0] > made.x0 && p[1] > made.y0 && p[2] < made.x1 && p[3] < made.y1).toBe(true);
+      for (const q of boxes.slice(k + 1)) expect(p[2] < q[0] || q[2] < p[0] || p[3] < q[1] || q[3] < p[1]).toBe(true);
+    }
+    // (nor is it ever taken for the PDF's: that one gone, the PDF has none)
+    expect(compoundSetOf({ ...doc.getState(), sets: doc.getState().sets!.filter((b) => b.id !== set().id) }, sha)).toBeNull();
     doc.undo();
     expect(doc.getState().sets).toEqual(before.sets);
     expect(doc.getState().model.atoms).toHaveLength(before.model.atoms.length);
