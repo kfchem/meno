@@ -2751,9 +2751,9 @@ below).
     than chance gives, and where such chains are the greater part of both
     entries. This is said too.
 
-  Otherwise there is no superposition, and the sequences are said to be
-  unlike. A residue whose kind the entry does not know is never counted as
-  the same as another.
+  Otherwise there is no superposition, and it is said that no two of the
+  chains are alike enough. A residue whose kind the entry does not know
+  is never counted as the same as another.
 - **Chains of repeats** go on each other in more ways than one, one repeat
   along or more. Each is tried and the nearest taken; where others lie as
   well, it is said in how many.
@@ -2783,7 +2783,9 @@ below).
   it is and turned as it is; from the page beside them, the first in the
   page's order. The others glide onto it. What each is laid by follows
   from what they are, in the order above; nothing is asked. One that
-  cannot be laid stays where it is, and why is said in one sentence.
+  cannot be laid stays where it is, and why is said in one sentence;
+  where several cannot, each for a reason of its own, each reason has the
+  names of those it is of.
 - **Never in the way.** The reckoning runs in a worker
   (`utils/superposeOff.ts`): the page goes on being drawn and worked on,
   and the glide begins when it is done. A page changed meanwhile so that
@@ -2812,17 +2814,36 @@ below).
 - **Its chip**, under the lowest of them, says the RMSD and over how many
   atoms - for chains, over the alpha carbons kept - and for three or more,
   from the least to the most. Clicked, it has a row for each by its
-  colour: its RMSD, the RMSD over all that were aligned where pairs were
-  left out, what it was laid by, what the two hold otherwise - centres,
-  double bonds and axes the other way round, metals arranged otherwise -,
-  that they are mirror images where nothing of that is, and whether every
-  way of pairing was tried. It is said of the two as they are now: worked
-  out anew in another frame shown, or once an atom is moved. That row
-  says its name too, so a chip of its own that says no more than the name
-  fades out while they are superposed. One with frames keeps its own, under
-  the one they share, and the signs of their notices stand in one row at
-  the corner of them all. The chips' room counts as theirs: what is put on
-  the page later is put clear of it.
+  colour, with its RMSD, and under it, a line each and only where there
+  is such a thing to say:
+  - how many pairs of two chains were left out as more than 2.0 Å apart,
+    and the RMSD if the two are laid over all that were aligned; or that
+    too few came near for any to be left out;
+  - what it was laid by: the same atoms and bonds, the same skeleton, the
+    part they share; which chain is on which, by sequence or by residue
+    numbers, and how many of the residues are identical; for two alike in
+    fold alone, that they are, and not shown to be related; for chains of
+    repeats, in how many other places along them they fitted nearly as
+    well;
+  - what the two hold otherwise: centres, double bonds and axes the other
+    way round, metals arranged otherwise;
+  - what was not compared: a metal's arrangement, a place's handedness;
+  - that they are mirror images as they stand, where nothing that Meno
+    reads is the other way round;
+  - that another pairing, a larger part or two other chains could do
+    better, where not all could be tried.
+
+  Each line is true by itself and short enough for the width of the
+  chip, since any of them can stand together. The numbers, and what
+  differs, are said of the two as they are now: worked out anew in
+  another frame shown, or once an atom is moved. What was found of the
+  shapes as they were laid - how many came near, other places along
+  repeats - is said as past. The row says its name too, so a chip of its
+  own that says no more than the name fades out while they are
+  superposed. One with frames keeps its own, under the one they share,
+  and the signs of their notices stand in one row at the corner of them
+  all. The chips' room counts as theirs: what is put on the page later
+  is put clear of it.
 - **Changed after.** An atom deleted that was one of a pair: the pairs
   left are what it is laid by now, and the number is theirs; of a chain,
   or with fewer than three pairs left, there is no number any more, and
@@ -2839,7 +2860,8 @@ below).
   workspace file keeps each one's own coordinates and its move
   (docs/FILE-IO.md).
 - **Not yet.** Atoms chosen in each of them as what to lay them by, and
-  chains paired by their fold rather than by their sequence.
+  chains whose residues are paired by their shapes where their sequences
+  do not align them.
 
 ## Under the pointer in 3D
 
