@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { apart, carried } from "./rigidFit";
-import { entry, molecule, moved, onHelix, ring, turn, type V } from "./superpose.fixtures";
-import { APART, fittedWithin, superposed, superposedPairs, type Superposed } from "./superpose";
+import { entry, molecule, moved, numbers, onHelix, ring, turn, walk, type V } from "./superpose.fixtures";
+import { APART, superposed, superposedPairs, type Superposed } from "./superpose";
 
 const laid = (a: Superposed, b: Superposed, on?: number[]) => {
   const by = superposed(a, b, on);
@@ -231,16 +231,22 @@ describe("chains laid on each other", () => {
     expect(superposed(site(side, "HFCY"), b, [4, 5, 6, 7])).toEqual({ none: "too few chosen" });
   });
 
-  it("no three pairs that come near at once: none is kept, and over a chain's every pair that is said", () => {
-    const from = [0, 10, 20, 30].map((x) => ({ x, y: x % 20, z: 0 }));
-    const to = from.map((p, k) => ({ x: p.x * 3, y: -p.y * 2, z: 9 * k }));
-    expect(fittedWithin(from, to)).toBeNull();
+  it("no three pairs that come near at once: none is left out, and that is said", () => {
     // (four residues, two and two, with what lies between them missing: 20 A apart in the one, 60 in the other)
     const chain = (gap: number) => entry([["A", "WCHM", [[0, 0, 0], [3.8, 0, 0], [3.8, gap, 0], [3.8, gap, 3.8]]]]);
     const by = laid(chain(20), chain(60));
     expect(by.pairs).toHaveLength(4);
-    expect(by.chains!.far).toBe(true);
+    expect(by.chains!.far).toBe(0);
     expect(by.rmsd).toBe(by.chains!.all.rmsd);
+  });
+
+  it("two shapes that have no more in common than any two have by chance: over every pair, and how few come near is said", () => {
+    const [a, b] = [walk(60, numbers(3)), walk(60, numbers(4))].map((places) => entry([["A", letters + letters.slice(0, 20), places]]));
+    const by = laid(a, b);
+    expect(by.pairs).toHaveLength(60);
+    expect(by.rmsd).toBe(by.chains!.all.rmsd);
+    expect(by.chains!.far).toBeGreaterThanOrEqual(4);
+    expect(by.chains!.far).toBeLessThanOrEqual(10);
   });
 
   it("a loose tail that stands elsewhere: the part that keeps its shape, all of it, and no pair of the tail that is far", () => {

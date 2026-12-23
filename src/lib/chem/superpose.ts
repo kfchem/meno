@@ -8,8 +8,8 @@
  *   the chemist paired them.
  * - **What is said**: the RMSD, always over exactly the pairs the fit is of, and with their number. In a molecule nothing is left out but
  *   hydrogens, which are taken only where they are asked for, and water that stands by itself. In a chain, pairs that lie further than
- *   `APART` from each other are left out - of a protein whose one domain has turned, the larger is laid on its like -, and the number over
- *   every pair aligned is given beside it.
+ *   `APART` from each other are left out - of a protein whose one domain has turned, the larger is laid on its like (./stillPart) -, and the
+ *   number over every pair aligned is given beside it.
  *
  * The coordinates given are never changed: what comes back is the move. Pure.
  */
@@ -17,10 +17,13 @@ import { chainsOnto, type AlignedChains, type ChainKind, type ChainStructure } f
 import { chainRuns, isWater } from "./biopolymer";
 import type { Differing } from "./pairedUnits";
 import { boundAlike, comesFirst, SHARED_MOST_ATOMS, type PairedStructure } from "./pairing";
-import { apart, carried, fitted, fixesTurn, rmsdOver, type Fit, type Point, type RigidMove } from "./rigidFit";
+import { fitted, fixesTurn, rmsdOver, type Point, type RigidMove } from "./rigidFit";
+import { fittedWithin } from "./stillPart";
 
 /** How far apart a chain's paired atoms lie, at most, to be kept in its fit, in ångströms. */
 export const APART = 2;
+/** So many pairs of two chains come that near at once by chance, whatever their shapes: of two walks of 12 to 1000 steps as long as a chain's, folded up as closely, no more than this many in 99 of 100. A part no larger, and less than half of the pairs, is nothing to lay them by. */
+const NEAR_BY_CHANCE = 10;
 /** The RMSD within which a molecule lies on another's mirror image, in ångströms, for the two to be said to be mirror images - where no turn brings them as near. */
 export const MIRRORED = 0.1;
 
@@ -53,9 +56,10 @@ export type Superposition = {
    * Chains': their kind and ids - the one that moves first; of several, "A, B" -, how many residues were paired and how many of them are
    * identical; `numbered` where they were paired by their numbers in the entries and not by their sequences; whether the fit is of their
    * backbone atoms or of the atoms chosen; the number of pairs and the RMSD over them before any was left out (`APART`); and `far` where
-   * none could be, no three of them coming so near at once: the fit is over every pair, however far.
+   * no more come so near at once than do by chance (`NEAR_BY_CHANCE`): the fit is over every pair, however far, and this is how many do - 0
+   * where not even three.
    */
-  chains?: { kind: ChainKind; ids: [string, string]; aligned: number; identical: number; numbered?: true; over: "backbone" | "chosen"; all: { n: number; rmsd: number }; far?: true };
+  chains?: { kind: ChainKind; ids: [string, string]; aligned: number; identical: number; numbered?: true; over: "backbone" | "chosen"; all: { n: number; rmsd: number }; far?: number };
 };
 
 /**
@@ -67,66 +71,6 @@ export type Superposition = {
  * "sequences unlike": no two of their chains are.
  */
 export type NoSuperposition = { none: "no place" | "too few in common" | "too few chosen" | "not in the other" | "ligand and residues" | "in a line" | "mirror images" | "sequences unlike" };
-
-/** The most times a chain's fit is made anew with other pairs left out. */
-const MOST_ROUNDS = 100;
-/** How many pairs in a row a chain's fit is begun from, beside all of them; and how many of these beginnings are followed to their end: those that bring the most pairs near. */
-const STRETCH = 20;
-const MOST_STARTS = 12;
-
-/**
- * A fit over the pairs that lie within `most` of each other once it is made, as many as can be found: begun from every pair and from
- * stretches of `STRETCH` pairs in a row - a part that keeps its shape, where another has moved -, those within `most` are fitted, and again,
- * each time over all of the pairs - one left out comes back where the new fit brings it near - until the pairs kept are those the fit
- * itself brings within `most`. Of the ends, the one with the most pairs; of as many, the nearest. Null where no beginning ends with enough
- * to fix a turn.
- */
-export function fittedWithin(from: readonly Point[], to: readonly Point[], most = APART): { fit: Fit; kept: number[] } | null {
-  const every = from.map((_, i) => i);
-  const over = (kept: readonly number[]) =>
-    fitted(
-      kept.map((i) => from[i]),
-      kept.map((i) => to[i]),
-    );
-  const near = (fit: Fit, among: readonly number[]) => among.filter((i) => apart(carried(fit, from[i]), to[i]) <= most);
-  const fixes = (kept: readonly number[]) => fixesTurn(kept.map((i) => from[i])) && fixesTurn(kept.map((i) => to[i]));
-  const settled = (first: readonly number[]): { fit: Fit; kept: number[] } | null => {
-    let kept = [...first];
-    let back = true;
-    const seen = new Set<string>();
-    for (let round = 0; ; round++) {
-      const fit = over(kept);
-      const said = kept.join();
-      // (sets that come round again: from there on none is taken back, so that it ends)
-      if (round >= MOST_ROUNDS || seen.has(said)) back = false;
-      seen.add(said);
-      const next = near(fit, back ? every : kept);
-      if (!fixes(next)) return null;
-      if (next.length === kept.length && next.every((i, k) => i === kept[k])) return { fit, kept };
-      kept = next;
-    }
-  };
-  const width = Math.min(STRETCH, Math.max(4, Math.floor(from.length / 2)));
-  const starts: { near: number[] }[] = [];
-  for (let at = 0; at + width <= from.length; at += Math.max(1, width >> 1)) {
-    const stretch = every.slice(at, at + width);
-    if (fixes(stretch)) starts.push({ near: near(over(stretch), every) });
-  }
-  starts.sort((a, b) => b.near.length - a.near.length);
-  let best: { fit: Fit; kept: number[]; rmsd: number } | null = null;
-  for (const start of [every, ...starts.slice(0, MOST_STARTS).map((x) => x.near)]) {
-    const end = fixes(start) ? settled(start) : null;
-    if (!end || (best && end.kept.length < best.kept.length)) continue;
-    const rmsd = rmsdOver(
-      end.fit,
-      end.kept.map((i) => from[i]),
-      end.kept.map((i) => to[i]),
-    );
-    if (!best || end.kept.length > best.kept.length || rmsd < best.rmsd - 1e-9) best = { ...end, rmsd };
-    if (best.kept.length === from.length) break;
-  }
-  return best && { fit: best.fit, kept: best.kept };
-}
 
 const residuesInChains = (s: Superposed) => new Set(s.biopolymer ? chainRuns(s.biopolymer, s.atoms).flatMap((r) => r.residues) : []);
 const hasChains = (s: Superposed) => residuesInChains(s).size > 0;
@@ -262,15 +206,20 @@ function superposedChains(moves: Superposed, stays: Superposed, on?: readonly nu
   const { each, searched } = chainsOnto(moves, stays, chosen);
   if (!each.length) return { none: "sequences unlike" };
   const [first, ...rest] = each;
-  let best: Superposition | undefined;
+  const ways = first.slice(0, MOST_FITS).map((one) => [one, ...partnersBeside(moves, stays, one, rest)]);
+  const laid = (way: readonly AlignedChains[], among = 1) => laidBy(moves, stays, way, on, chosen, among);
+  let best: { way: AlignedChains[]; by: Superposition } | undefined;
   let none: NoSuperposition | undefined;
-  for (const one of first.slice(0, MOST_FITS)) {
-    const laid = laidBy(moves, stays, [one, ...partnersBeside(moves, stays, one, rest)], on, chosen);
-    if ("none" in laid) none ??= laid;
-    else if (!best || laid.pairs.length > best.pairs.length || (laid.pairs.length === best.pairs.length && laid.rmsd < best.rmsd - 1e-6)) best = laid;
+  const near = (by: Superposition) => by.chains!.far ?? by.pairs.length;
+  for (const way of ways) {
+    const by = laid(way, ways.length);
+    if ("none" in by) none ??= by;
+    else if (!best || near(by) > near(best.by) || (near(by) === near(best.by) && by.rmsd < best.by.rmsd - 1e-6)) best = { way, by };
   }
   if (!best) return none!;
-  return { ...best, searched: searched && first.length <= MOST_FITS };
+  // (the one taken looked at as closely as if it had been the only one)
+  const by = ways.length > 1 ? laid(best.way) : best.by;
+  return "none" in by ? by : { ...by, searched: searched && first.length <= MOST_FITS };
 }
 
 /** For each further chain chosen, the one it goes on where the first pair of chains is laid on each other: of those not yet taken, the nearest - so that of two copies of a complex each chain gets the partner that stands where it does. */
@@ -291,8 +240,8 @@ function partnersBeside(moves: Superposed, stays: Superposed, one: AlignedChains
   });
 }
 
-/** Chains laid on each other, each on its partner, in one move; told of in the order the entry that stays lists them. */
-function laidBy(moves: Superposed, stays: Superposed, pairs: readonly AlignedChains[], on?: readonly number[], chosen?: ReadonlySet<number>): Superposition | NoSuperposition {
+/** Chains laid on each other, each on its partner, in one move; told of in the order the entry that stays lists them. `among`: how many such ways are looked at, to take one. */
+function laidBy(moves: Superposed, stays: Superposed, pairs: readonly AlignedChains[], on?: readonly number[], chosen?: ReadonlySet<number>, among = 1): Superposition | NoSuperposition {
   const chains = [...pairs].sort((a, b) => a.chains[1].residues[0] - b.chains[1].residues[0]);
   const by = { atoms: chains.flatMap((c) => c.atoms), residues: chains.flatMap((c) => c.residues) };
   const named = on && byName(moves, stays, on, by);
@@ -307,7 +256,8 @@ function laidBy(moves: Superposed, stays: Superposed, pairs: readonly AlignedCha
   if (!fixesTurn(from) || !fixesTurn(to)) return { none: "in a line" };
   const whole = fitted(from, to);
   const all = { n: atoms.length, rmsd: rmsdOver(whole, from, to) };
-  const within = chosen ? null : fittedWithin(from, to);
+  const part = chosen ? null : fittedWithin(from, to, APART, among);
+  const within = part && (part.kept.length > NEAR_BY_CHANCE || 2 * part.kept.length >= atoms.length) ? part : null;
   const { fit, kept } = within ?? { fit: whole, kept: atoms.map((_, k) => k) };
   const pick = (ps: readonly Point[]) => kept.map((k) => ps[k]);
   const ids = (side: 0 | 1) => chains.map((c) => c.chains[side].id).join(", ");
@@ -326,7 +276,7 @@ function laidBy(moves: Superposed, stays: Superposed, pairs: readonly AlignedCha
       ...(chains.some((c) => c.numbered) ? { numbered: true as const } : {}),
       over: named ? "chosen" : "backbone",
       all,
-      ...(!chosen && !within ? { far: true as const } : {}),
+      ...(!chosen && !within ? { far: part?.kept.length ?? 0 } : {}),
     },
   };
 }
