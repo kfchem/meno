@@ -14,7 +14,7 @@ The forms: `svg` (Export), `png` (a copy, at 600 dpi), `emf` and `gdi` (a copy's
 What to know when reading it:
 
 - A browser cannot read the system's typefaces, which the app reads through its shell, so the script hands the page the files of the few the pages use, each with its bold, italic and bold italic. Without them every Arial label differs, which is the harness and not the app.
-- A copy's metafile names its typefaces and does not carry them: a Japanese word in it is drawn in the system's Japanese typeface where IBM Plex Sans JP is not installed, and differs in its strokes, not its places. A copy's PNG has its letters drawn as shapes, the page's own.
+- A copy's metafile names its typefaces and does not carry them: a Japanese word in it names a Japanese typeface of Windows (`src/lib/chem/readerFaces.ts`), drawn here in the system's where that is not installed, and differs in its strokes, not its places. A copy's PNG has its letters drawn as shapes, the page's own.
 - The metafile and the PDF are drawn here by stand-ins (`emfToSvg.ts`, the headless browser's print), not by the programs that would show them.
 - Not compared: pictures and PDF pages lying on the page, films, stacks, surfaces and ribbons. Marks that are the page's alone (a frame's edge and name, a warning's box) are never written.
 - A difference under 0.22 pt is taken as the anti-aliasing of an edge.

@@ -28,7 +28,8 @@ src/
   lib/core/               tab state: types.ts (TabKind, State, Action), state.ts (reducer)
   lib/chem/               layout2d.ts (2D depiction primitives), style.ts / styleFields.ts (drawing style),
                           labelFonts.ts (label typefaces, letter by letter), kerning.ts (how a typeface's
-                          letters stand together, from its file), ctfile.ts (molfiles,
+                          letters stand together, from its file), readerFaces.ts (the typefaces a
+                          metafile names for letters its own has not: docs/FILE-IO.md), ctfile.ts (molfiles,
                           SDfiles and Rxnfiles read as CTfile Formats has them: docs/CTFILE.md),
                           pdb.ts (PDB files read and written as the wwPDB's format v3.3 has them)
   lib/net/                network.ts: the network's record, consent, offline mode

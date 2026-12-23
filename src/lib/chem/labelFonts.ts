@@ -244,6 +244,11 @@ export function hasLabelFont(family: string): boolean {
   return families.has(key(family));
 }
 
+/** Whether `family` is known to have a letter of its own: by its file, once read, or a table written ahead of time. */
+export function hasLetter(family: string, ch: string): boolean {
+  return !!families.get(key(family))?.some((s) => s.has(ch));
+}
+
 /** Whether `family`'s file has been read and has no such letter: it is then drawn in another typeface's. */
 export function lacksLetter(family: string, ch: string): boolean {
   const own = families.get(key(family)) ?? [];

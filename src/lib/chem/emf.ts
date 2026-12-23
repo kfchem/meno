@@ -15,11 +15,16 @@
  * them where they would come to too much (`plainSize`). Without that bitmap
  * no EMF is made of a drawing that holds them.
  *
+ * Letters are characters and the name of a typeface, never numbers of a
+ * typeface's glyphs: they stay text, in the reader's own typefaces. Those
+ * the drawing's typeface has not are named one that has them (./readerFaces).
+ *
  * Records follow [MS-EMF] and [MS-EMFPLUS]; every record's size is a
  * multiple of four, which PowerPoint's reader is strict about.
  */
 import { letterPlaces } from "./labelFonts";
 import { greatest, least } from "./lists";
+import { ANY_CHARSET, drawnAsNothing, faceParts, lineAscent } from "./readerFaces";
 import {
   circlePoints,
   labelSetOf,
@@ -82,6 +87,7 @@ const PLUS = {
   DRAW_ELLIPSE: 0x400f,
   DRAW_BEZIERS: 0x4019,
   DRAW_IMAGE: 0x401a,
+  DRAW_STRING: 0x401c,
   SET_ANTI_ALIAS_MODE: 0x401e,
   SET_TEXT_RENDERING_HINT: 0x401f,
   SET_INTERPOLATION_MODE: 0x4021,
@@ -92,14 +98,15 @@ const PLUS = {
 const PLUS_COMMENT = 0x2b464d45;
 /** The metafile signature and the GDI+ version the records are written for (1.1). */
 const PLUS_VERSION = 0xdbc01002;
-const PLUS_OBJECT = { PEN: 2, IMAGE: 5, FONT: 6, IMAGE_ATTRIBUTES: 8 } as const;
+const PLUS_OBJECT = { PEN: 2, IMAGE: 5, FONT: 6, STRING_FORMAT: 7, IMAGE_ATTRIBUTES: 8 } as const;
 /** An EMF+ object record's flag saying its object goes on in the next; and how much of an object one record takes (a multiple of 4, so that every part's data is whole words: `largeObject`). */
 const CONTINUED = 0x8000;
 const OBJECT_PART = 0xfff0;
 /** The high bit of a drawing record's flags: its brush is a colour given in place. */
 const SOLID = 0x8000;
-/** EMF+ has only 64 object slots; the drawing needs a pen per width and a font per size. */
-const PLUS_SLOTS = 64;
+/** EMF+ has only 64 object slots; the drawing needs a pen per width and a font per size. The last is kept for the one string format, which a font must not take the place of. */
+const PLUS_SLOTS = 63;
+const FORMAT_SLOT = 63;
 /** InterpolationModeHighQualityBicubic ([MS-EMFPLUS] 2.1.1.16). */
 const HIGH_QUALITY_BICUBIC = 7;
 
@@ -565,9 +572,21 @@ export function layoutEmf(
   const family = set.fontFamily ?? "Arial";
   const fonts = new Map<string, number>();
   let textColor: number | null = null;
-  // (in the labels' typeface - or words' own, where they have one)
-  const writeRun = (run: { x: number; y: number; size: number; italic?: boolean; bold?: boolean; text: string }, color: number, own = family) => {
-    const face = own.slice(0, 31);
+  /** EMF+'s string format that sets a letter where it is told - from its rectangle's left edge, unwrapped, uncut, with no margin - defined when first wanted. */
+  let formatted = false;
+  const defineFormat = () => {
+    if (formatted) return;
+    formatted = true;
+    w.plus(PLUS.OBJECT, (PLUS_OBJECT.STRING_FORMAT << 8) | FORMAT_SLOT, 60, (v) => {
+      v.setUint32(0, PLUS_VERSION, true);
+      v.setUint32(4, 0x4 | 0x1000 | 0x4000, true); // NoFitBlackBox, NoWrap, NoClip
+      // any language; near the left and the top; digits as they are; no tabs, no hotkeys, no margins
+      v.setFloat32(44, 1, true); // Tracking: as wide as the typeface has it
+      // no trimming, no tab stops, no ranges
+    });
+  };
+  // (in the labels' typeface - or words' own, where they have one; `whole`, the words the run is among)
+  const writeRun = (run: { x: number; y: number; size: number; italic?: boolean; bold?: boolean; text: string }, color: number, own = family, whole = run.text) => {
     const font = runFont({ ...run, family: own }, set);
     if (textColor == null) w.add(EMR.SETTEXTALIGN, 4, (v) => v.setUint32(0, 24, true)); // TA_BASELINE | TA_LEFT
     if (textColor !== color) {
@@ -575,9 +594,18 @@ export function layoutEmf(
       textColor = color;
     }
     const height = L(run.size);
+    // (each letter's way to the next: between the places the canvas draws them at)
+    const places = letterPlaces(font, run.text).map((at) => L(at * run.size));
+    // (letters the typeface has not, in one that has them: each at its own place all the same, so nothing beside them moves)
+    for (const part of faceParts(run.text, own, whole)) writeLetters(part.text, places.slice(part.from), { ...run, height, color }, part.as?.face ?? own, part.as?.charset ?? ANY_CHARSET);
+  };
+  /** Letters in one typeface, `places` where each stands, and the next after them, from the run's start. */
+  const writeLetters = (text: string, places: readonly number[], run: { x: number; y: number; height: number; italic?: boolean; bold?: boolean; color: number }, named: string, charset: number) => {
+    const { height, color } = run;
+    const face = named.slice(0, 31);
     const italic = !!run.italic;
     const bold = !!run.bold;
-    const key = `${height}${italic ? " italic" : ""}${bold ? " bold" : ""}${own === family ? "" : ` ${own}`}`;
+    const key = `${height}${italic ? " italic" : ""}${bold ? " bold" : ""}${named === family ? "" : ` ${named}`}${charset === ANY_CHARSET ? "" : ` ${charset}`}`;
     let h = fonts.get(key);
     if (h == null) {
       h = w.handle();
@@ -587,7 +615,7 @@ export function layoutEmf(
         v.setInt32(4, -height, true); // the em, not the cell
         v.setInt32(20, bold ? 700 : 400, true); // FW_BOLD or FW_NORMAL
         if (italic) v.setUint8(24, 1); // lfItalic
-        v.setUint8(27, 1); // DEFAULT_CHARSET
+        v.setUint8(27, charset);
         v.setUint8(28, 4); // OUT_TT_PRECIS
         v.setUint8(30, 4); // ANTIALIASED_QUALITY
         [...face].forEach((ch, i) => v.setUint16(32 + 2 * i, ch.charCodeAt(0), true));
@@ -595,29 +623,19 @@ export function layoutEmf(
       fonts.set(key, h);
     }
     select(h);
-    // (each letter's way to the next: between the places the canvas draws them at)
-    const places = letterPlaces(font, run.text).map((at) => L(at * run.size));
-    const units = [...run.text].flatMap((ch, i) => {
+    const left = X(run.x) + places[0];
+    const units = [...text].flatMap((ch, i) => {
       const advance = places[i + 1] - places[i];
-      const code = ch.codePointAt(0)!;
-      return code > 0xffff
-        ? [
-            { unit: 0xd800 + ((code - 0x10000) >> 10), dx: advance },
-            { unit: 0xdc00 + ((code - 0x10000) & 0x3ff), dx: 0 },
-          ]
-        : [{ unit: code, dx: advance }];
+      return ch.length === 2 ? [{ unit: ch.charCodeAt(0), dx: advance }, { unit: ch.charCodeAt(1), dx: 0 }] : [{ unit: ch.charCodeAt(0), dx: advance }];
     });
 
-    // EMF+: each letter where GDI's advances put it. A letter beyond the
-    // BMP cannot be looked up this way, so is left to the GDI record.
-    let at = X(run.x);
-    const glyphs = units.flatMap((u) => {
-      const x = at;
-      at += u.dx;
-      return u.unit >= 0xd800 && u.unit < 0xe000 ? [] : [{ unit: u.unit, x }];
-    });
-    if (glyphs.length) {
-      const id = object(`font ${key}`, PLUS_OBJECT.FONT, 24 + 2 * face.length, (v) => {
+    // EMF+: each letter where GDI's advances put it, and none for what is
+    // only drawn with another. A letter beyond the BMP cannot be looked up
+    // this way: it is set as a string, by its line's top
+    const placed = [...text].map((ch, i) => ({ ch, x: X(run.x) + places[i] })).filter((g) => !drawnAsNothing(g.ch));
+    const glyphs = placed.filter((g) => g.ch.length === 1);
+    const plusFont = () =>
+      object(`font ${key}`, PLUS_OBJECT.FONT, 24 + 2 * face.length, (v) => {
         v.setUint32(0, PLUS_VERSION, true);
         v.setFloat32(4, px(height), true); // the em
         v.setUint32(8, 0, true); // in the drawing's own units
@@ -626,6 +644,8 @@ export function layoutEmf(
         v.setUint32(20, face.length, true);
         for (let i = 0; i < face.length; i++) v.setUint16(24 + 2 * i, face.charCodeAt(i), true);
       });
+    if (glyphs.length) {
+      const id = plusFont();
       const n = glyphs.length;
       w.plus(PLUS.DRAW_DRIVER_STRING, SOLID | id, 16 + 2 * n + 8 * n, (v) => {
         v.setUint32(0, argb(color), true);
@@ -633,10 +653,23 @@ export function layoutEmf(
         v.setUint32(8, 0, true); // no transform
         v.setUint32(12, n, true);
         glyphs.forEach((g, i) => {
-          v.setUint16(16 + 2 * i, g.unit, true);
+          v.setUint16(16 + 2 * i, g.ch.charCodeAt(0), true);
           v.setFloat32(16 + 2 * n + 8 * i, px(g.x), true);
           v.setFloat32(16 + 2 * n + 8 * i + 4, px(Y(run.y)), true);
         });
+      });
+    }
+    for (const g of placed) {
+      if (g.ch.length !== 2) continue;
+      defineFormat();
+      const id = plusFont();
+      w.plus(PLUS.DRAW_STRING, SOLID | id, 28 + 4, (v) => {
+        v.setUint32(0, argb(color), true);
+        v.setUint32(4, FORMAT_SLOT, true);
+        v.setUint32(8, 2, true); // its two code units
+        [px(g.x), px(Y(run.y)) - lineAscent(named) * px(height), 2 * px(height), 2 * px(height)].forEach((n, i) => v.setFloat32(12 + 4 * i, n, true));
+        v.setUint16(28, g.ch.charCodeAt(0), true);
+        v.setUint16(30, g.ch.charCodeAt(1), true);
       });
     }
 
@@ -650,11 +683,11 @@ export function layoutEmf(
       const scale = 2540 / 96 / S; // .01 mm to the logical unit
       v.setFloat32(20, scale, true);
       v.setFloat32(24, scale, true);
-      v.setInt32(28, X(run.x), true);
+      v.setInt32(28, left, true);
       v.setInt32(32, Y(run.y), true);
       v.setUint32(36, units.length, true);
       v.setUint32(40, offString, true);
-      v.setUint32(44, 0, true); // no options
+      v.setUint32(44, 0, true); // no options: characters, not glyph numbers
       // no clipping rectangle (48..63)
       v.setUint32(64, offString + strBytes, true);
       units.forEach((u, i) => v.setUint16(68 + 2 * i, u.unit, true));
@@ -665,9 +698,11 @@ export function layoutEmf(
     for (const t of layout.texts) {
       const color = t.color ? colorRef(t.color) : ink;
       // (words in a typeface of their own: in it)
-      for (const run of placeLabel(t, textSize(t, opts, zoom), t.family ? { ...set, fontFamily: t.family } : set)) {
+      const runs = placeLabel(t, textSize(t, opts, zoom), t.family ? { ...set, fontFamily: t.family } : set);
+      const whole = runs.map((r) => (r.mark ? "" : r.text)).join("");
+      for (const run of runs) {
         if (run.mark || !run.text) continue; // (a mark is drawn with the lines and shapes)
-        writeRun(run, run.color ? colorRef(run.color) : color, run.family ?? t.family);
+        writeRun(run, run.color ? colorRef(run.color) : color, run.family ?? t.family, whole);
       }
     }
   }

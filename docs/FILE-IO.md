@@ -386,8 +386,40 @@ picture waits for ever, or leaves a letter's place empty. A Chinese,
 Japanese or Korean letter or an emoji left as text is given an em, so that
 the picture is as wide as the words. An SVG that is exported waits for its
 files in the same way. The picture a conversation is shown is made as a
-copy's PNG is. An EMF only names its typefaces, so Japanese letters in it
-are the reader's own.
+copy's PNG is.
+
+**The letters an EMF's typeface has not** - Japanese ones in Arial, an
+emoji. An EMF carries no typeface: its text is characters, never numbers of
+a typeface's glyphs, with the name of the typeface each is looked up in, so
+it stays text and is set in the reader's own typefaces. It has every word
+twice, for GDI and for EMF+. GDI finds a letter its typeface has not in
+another; EMF+ looks in the one named alone, and draws an empty box. So
+`lib/chem/readerFaces.ts` divides a run where its typeface has not the
+letters, and names those one that every Windows has, with the character set
+of their writing:
+
+| Letters | Typeface | Character set |
+| --- | --- | --- |
+| Japanese | Yu Gothic | SHIFTJIS_CHARSET |
+| simplified Chinese | Microsoft YaHei | GB2312_CHARSET |
+| traditional Chinese | Microsoft JhengHei | CHINESEBIG5_CHARSET |
+| Korean | Malgun Gothic | HANGUL_CHARSET |
+| signs, Greek, emoji | Segoe UI Symbol | DEFAULT_CHARSET |
+| emoji of Unicode 7 and later | Segoe UI Emoji | DEFAULT_CHARSET |
+| Chinese characters beyond the Basic Multilingual Plane | SimSun-ExtB | DEFAULT_CHARSET |
+
+Chinese characters are shared among the writings, so the words they stand
+among say which one it is: kana Japanese, Hangul Korean, and characters
+alone the writing whose code page has the most of them - Japanese where
+there are as many of two, as the page draws them (a word such as
+"temperature", 温度, is the same in both). A typeface that has the letters
+itself keeps them, but for IBM Plex Sans JP, which comes with Meno and which
+a reader has not. Each letter is still told the place it has on the page, so
+nothing beside it moves, whatever the reader's typeface has for its width.
+EMF+ looks up a letter by one code unit, which an emoji is not; a letter
+beyond the Basic Multilingual Plane is therefore a string of its own
+([MS-EMFPLUS] 2.3.4.14), set by the top of its line. Two emoji joined into
+one are drawn there side by side. Letters of other scripts an EMF's typeface has not - Thai, say - are still named it.
 
 Every file a chemist chooses where to put - a workspace saved, an export,
 a text, a style, a procedure, a picture or film, a PDF - is written by one
