@@ -1057,9 +1057,25 @@ atom labelled 8 is no ring.
   bay, on round the rings there. Where they crowd both sides alike - a bond
   of a zigzag chain, a bond alone - the side whose corners come least near
   what is drawn; where that is alike too, the side the pointer is on, else
-  the upper one. A corner that comes within 0.3 of a bond of a drawn atom is
-  that atom, and a bond drawn already is not drawn again: a third ring fused
-  in a bay closes on the second (phenalene's thirteen carbons).
+  the upper one. The middle bond of a bay is crowded alike by the rings
+  there on both its sides, one of them the inside of the ring it is in: the
+  ring goes outside, into the bay, unless there is clearly more room inside,
+  as in a macrocycle. The ring goes on that bond's own structure and on no
+  other. A side is free where no corner comes within 0.3 of a bond of an
+  atom of that structure, and a free side is taken before one that is not.
+  Where neither is free, the ring closes on the atoms that stand at its
+  corners, and a bond drawn already is not drawn again: a third ring fused
+  in a bay closes on the second (phenalene's thirteen carbons), a ring on
+  the bond of phenanthrene's bay brings two atoms (4,5-dihydropyrene), and
+  the last of kekulene's twelve rings closes on both its neighbours. The
+  side inside a ring the bond is in is never the one gone over to.
+- **It never closes on another molecule**, which would make one compound of
+  two. Where an atom of another stands at a corner, that side is not taken:
+  the ring goes to the other where that would do as well, and where it would
+  not, nothing is drawn and the field says *there is no free place for it
+  here*. So what the ring makes of a structure does not depend on what
+  stands beside it. (An atom led onto another by hand is bonded to it, as
+  before: that is asked for.)
 - **With an atom selected, Space twice, the number, Enter: the ring is
   joined to that atom** - a cyclo-n-yl - by a new bond, a bond long, where
   a bond out of the atom goes where there is room: out of a
@@ -1068,7 +1084,14 @@ atom labelled 8 is no ring.
   of any other, on the bisector of the widest gap between its bonds -
   straight on from a lone bond, up at 30 degrees from an atom alone. The
   ring, regular, every side a bond long, hangs from the new bond's end,
-  straight on along it.
+  straight on along it. It is joined there and nowhere else: it closes on no
+  atom drawn, of another molecule or of the same one bent round to it. Where
+  it would come nearer than half a bond to what is drawn, or cross it, the
+  new bond is turned, 5 degrees at a time, no further than clears it
+  (`waysOut`) - first in that gap, to within 45 degrees of the bonds beside
+  it, then in the atom's others. Where nothing clears it, it goes where it is
+  freest; where it would lie on an atom drawn whichever way it went, it is
+  not drawn: *there is no free place for it here*.
 - **An atom with no room for the bond is refused**: a carbon of four
   bonds, an O of two, a label for a group already bonded (`joinRefused`,
   by the hydrogens its bonds leave it - none left, no bond more). The ring
@@ -1135,6 +1158,9 @@ It is drawn out, its atoms and bonds, never left as a label (document
   single bond from the atom the group is attached by - the "*"'s neighbour,
   a label's first atom - the bond going where a ring's would
   (utils/ringBySize `bondOutOf`), the group laid out from it, straight on.
+  Where an atom of the group would then lie on one drawn, and so read as
+  bonded to it, the bond is turned as a ring's is, the least that lays none
+  so.
   It is named by its name and its formula, the attachment not counted as a
   hydrogen: *phenyl · C6H5*, *methoxy · CH3O*, *SMILES · C2H3O*. A text
   that reads as a molecule too - CN, cyano and the SMILES of methylamine;
