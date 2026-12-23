@@ -801,6 +801,13 @@ again.
   between Chinese and Japanese letters, never before a closing mark nor
   after an opening one; a word wider than the column between its
   letters; a line's end in a paragraph a space, a break where it says.
+- **Footnotes** (`[^1]`, and `[^1]: its words`, further lines indented by
+  four columns). The reference is a small raised number, the notes numbered
+  in the order they are first referred to and set at the text's foot under
+  a line. A note nobody refers to is shown after them; a reference with no
+  note stays as typed. The number leads to its note, and an arrow after the
+  note's last words leads back - from their right-click menu, as a link
+  does: no click moves the text.
 - **Links** are followed from their right-click menu alone, as a PDF's
   are (the maintainer, 2026-12-16: as for a PDF's links, 2026-12-15, a
   viewer that jumps to a link at a click made by mistake is a nuisance;

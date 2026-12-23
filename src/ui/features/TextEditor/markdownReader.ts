@@ -7,12 +7,14 @@
  * MarkdownText). The text itself is written in its source.
  */
 import { caretAt, lineAround, Lines, selFrom, selTo, wordAround, type Sel } from "../../../lib/text/editing";
-import { readMarkdown, type Block, type MarkdownDoc } from "../../../lib/text/markdown";
+import { headingWords, NOTE, readMarkdown, type Block, type MarkdownDoc } from "../../../lib/text/markdown";
 import { layOut, rowAt, type CodeColours, type Laid, type Piece } from "./markdownLayout";
 import { measureText } from "./markdownType";
 
 /** How far the view's foot may be scrolled past the text's, in px: none. */
 const MOST_PAST = 0;
+/** How far round a footnote's number, or its arrow back, is still on it, in px. */
+const NOTE_REACH_PX = 3;
 
 export class MarkdownReader {
   private text = "";
@@ -125,7 +127,7 @@ export class MarkdownReader {
     const want = slug.toLowerCase();
     const find = (blocks: readonly Block[]): string | null => {
       for (const b of blocks) {
-        if (b.kind === "heading" && b.slug === want) return b.runs.map((r) => r.text).join("").replace(/\s+/g, " ").trim();
+        if (b.kind === "heading" && b.slug === want) return headingWords(b.runs).replace(/\s+/g, " ").trim();
         // (one in a quote or a list's item too, as the layout goes to it)
         const inner = b.kind === "quote" ? [b.blocks] : b.kind === "list" ? b.items.map((i) => i.blocks) : [];
         for (const bs of inner) {
@@ -191,7 +193,10 @@ export class MarkdownReader {
     for (const p of row.pieces) {
       if (!p.link) continue;
       const w = measureText(p.text, p.font);
-      if (x >= p.x && x <= p.x + w && local >= p.y - p.font.px && local <= p.y + p.font.px * 0.35) return p.link;
+      // (a footnote's number and its arrow are small: a little round them taken too)
+      const small = p.link.startsWith(NOTE) || p.at < 0 ? NOTE_REACH_PX : 0;
+      const base = p.y - (p.lift ?? 0);
+      if (x >= p.x - small && x <= p.x + w + small && local >= base - p.font.px - small && local <= base + p.font.px * 0.35 + small) return p.link;
     }
     return null;
   }

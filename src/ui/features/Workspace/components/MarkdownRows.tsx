@@ -64,7 +64,7 @@ export function MarkdownRows({
   );
   const shown = laid.rows.slice(first, rows);
   const shift = laid.rows[first]?.y ?? 0;
-  const pieces = shown.flatMap((r) => r.pieces.filter((p) => p.text.trim()).map((p) => ({ p, top: r.y })));
+  const pieces = shown.flatMap((r) => r.pieces.filter((p) => p.text.trim()).map((p) => ({ p, top: r.y - (p.lift ?? 0) })));
   const within = (top: number) => top - shift < reach;
   // (told once every part's letters are set)
   const synced = useRef(new Set<number>());
