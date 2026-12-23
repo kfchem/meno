@@ -33,6 +33,7 @@ import { schemeWalks } from "./chem/schemeNumbers";
 import { numbers3d, pageMaps, pageSchemes, sameMap, schemeOfMap, sideMolecules, type MapKey, type PageMap, type StructureMap } from "./chem/structureMaps";
 import { freshJoined, joinedStructures, joinsSettled, separatedStructures } from "./utils/joinedParts";
 import { renumbered } from "./utils/renumbered";
+import type { Numbers } from "../../../utils/renumbered";
 import { etaHeld } from "./chem/eta";
 import { wedgesHeld } from "./chem/drawing";
 import { crossingsHeld, gapsLaid, movingNow, orderedCrossing, withMarks, type LaidGaps } from "./chem/crossings";
@@ -1351,12 +1352,22 @@ function ownIdsFree(model: Model, next: Model): boolean {
  * (a structure held off the page laid out again, workflow/held: what was
  * worked out from it names its atoms by them), renumbered where any is.
  */
-export function appendModel(
-  doc: WorkspaceDocument,
-  given: Model & { relations?: readonly Relation[]; ringFills?: RingFills },
-  keep = false,
-): WorkspaceDocument {
-  if (given.atoms.length === 0 && given.bonds.length === 0) return doc;
+export function appendModel(doc: WorkspaceDocument, given: Appended, keep = false): WorkspaceDocument {
+  return modelAppended(doc, given, keep).doc;
+}
+
+/** A structure to add, with the arrows between its atoms and its rings' fills. */
+type Appended = Model & { relations?: readonly Relation[]; ringFills?: RingFills };
+
+/**
+ * `appendModel`, with the new number of each atom, bond and group by its
+ * old one - for whatever else comes with the structure and names them (a
+ * paste's words, molecules in 3D, cycles and records): never counted on
+ * from the document's next number, as an atom may be left out (a haptic
+ * bond's star that came without its ring: utils/renumbered).
+ */
+export function modelAppended(doc: WorkspaceDocument, given: Appended, keep = false): { doc: WorkspaceDocument; to: Numbers } {
+  if (given.atoms.length === 0 && given.bonds.length === 0) return { doc, to: { atoms: new Map(), bonds: new Map(), groups: new Map() } };
   // (the arrows between atoms a MOL or SD file wrote as data on its atoms: arrows again - utils/relations `linksRead`)
   const next = linksRead(given);
   const own = keep && ownIdsFree(doc.model, next);
@@ -1370,12 +1381,15 @@ export function appendModel(
     return ids.every((id) => id != null) ? [[ringKeyOf(ids as number[]), color] as const] : [];
   });
   return {
-    ...doc,
-    nextId: after.id,
-    model: { atoms: [...doc.model.atoms, ...added.atoms], bonds: [...doc.model.bonds, ...added.bonds] },
-    // (its electron-pushing arrows and arrows between atoms with it, on its atoms' and bonds' new ids)
-    ...relationsAdded(doc, next.relations, to.atoms, to.bonds),
-    ...(fills.length ? { ringFills: { ...(doc.ringFills ?? {}), ...Object.fromEntries(fills) } } : {}),
+    doc: {
+      ...doc,
+      nextId: after.id,
+      model: { atoms: [...doc.model.atoms, ...added.atoms], bonds: [...doc.model.bonds, ...added.bonds] },
+      // (its electron-pushing arrows and arrows between atoms with it, on its atoms' and bonds' new ids)
+      ...relationsAdded(doc, next.relations, to.atoms, to.bonds),
+      ...(fills.length ? { ringFills: { ...(doc.ringFills ?? {}), ...Object.fromEntries(fills) } } : {}),
+    },
+    to,
   };
 }
 
