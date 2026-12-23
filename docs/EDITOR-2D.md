@@ -4946,8 +4946,8 @@ lipids each have their own way of being drawn, which it should know.
      taken to be where it was put and the other to have strayed over the
      line, whichever was drawn first: further both ways, more turned from
      straight on and further from the line carried back along the bond.
-     The text says no end in no ring is to be drawn so, and not how one is
-     read (ST-4.1); the rule is Meno's own (`from2d.ts`
+     The text says that an end outside a ring is not to be drawn so, and not
+     how one is read (ST-4.1); the rule is Meno's own (`from2d.ts`
      `furtherOnOneSide`). At such a centre
      Clean-up would draw one or the other configuration, so it draws
      neither, a wedge on it as a wedge that states none

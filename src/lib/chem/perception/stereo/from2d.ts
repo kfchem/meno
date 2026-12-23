@@ -943,7 +943,7 @@ function unreadWhyOf(atoms: readonly DrawnAtom[], bonds: readonly DrawnBond[], c
  * in one half of the page (ibogaine's bridgehead, bilobalide's carbon,
  * drawn so); and the double bonds whose cis or trans changes so, a group
  * on one in line with it, or both groups of an end on one side of its line,
- * neither much further from it. A reader - RDKit, a chemist - may take either
+ * neither much further from it. Whoever reads the drawing may take either
  * the other way (docs/LAYOUT-2D-TUNING.md, *A wedge that reads by luck*).
  * A centre with a lone pair for its fourth group - a sulfoxide's S, a
  * phosphine's P (lib/chem/lonePairCentres) - is asked so too: its
