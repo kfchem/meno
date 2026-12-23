@@ -348,7 +348,7 @@ export function moleculesAsTable(entries: readonly Entry[], constitutionOf: Cons
   }
   const rows = entries.map((e): Cell[] => [
     e.id,
-    constitutionOf({ atoms: e.structure.atoms.map((a) => ({ el: a.el, ...(a.charge ? { charge: a.charge } : {}) })), bonds: e.structure.bonds.map((b) => ({ a: b.a1, b: b.a2, order: b.order })) }),
+    constitutionOf({ atoms: e.structure.atoms.map((a) => ({ el: a.el, ...(a.charge ? { charge: a.charge } : {}) })), bonds: e.structure.bonds.map((b) => ({ a: b.a1, b: b.a2, order: b.order, ...(b.quadruple ? { quadruple: true as const } : {}) })) }),
     stereoIdentity(e.stereo) ?? "not known",
     ...keys.map(({ name, variant }) => {
       const given = e.properties[name];

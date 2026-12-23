@@ -987,8 +987,8 @@ export function writeRxnfile(
  * atom-map number, written in the atom-atom mapping field; none, 0 there.
  */
 export type Atom3D = { el: string; x: number; y: number; z: number; charge?: number; radical?: Radical; isotope?: number; noImplicitH?: boolean; map?: number };
-/** A bond of a molecule in 3D, by its atoms' numbers from 0 - and, for a bond to several atoms at once (V3000 ENDPTS), those atoms, bound to all of them. */
-export type Bond3D = { a1: number; a2: number; order: number; endpoints?: number[] };
+/** A bond of a molecule in 3D, by its atoms' numbers from 0 - and, for a bond to several atoms at once (V3000 ENDPTS), those atoms, bound to all of them; a quadruple bond of order 3, and said so (./perception/graph `isQuadruple`). */
+export type Bond3D = { a1: number; a2: number; order: number; endpoints?: number[]; quadruple?: true };
 
 /**
  * A molecule in 3D with each ring or chain bound to a metal through all its
@@ -1049,7 +1049,8 @@ const mapField = (a: Atom3D): number => (a.map != null && Number.isInteger(a.map
  * ("CTfile Formats") - as the sum of its bonds' orders; and so has each
  * atom a reader would give hydrogens the core does not (`statedValences`:
  * a tin, a metal, a carbene's carbon, an iodine of two bonds, a P on a
- * metal), every H here an atom.
+ * metal), every H here an atom. A quadruple bond is written as a drawing's
+ * is: a triple bond, with the word on its two atoms (./quadrupleSgroup).
  */
 export function writeMolfile3d(
   atoms: Atom3D[],
@@ -1078,18 +1079,20 @@ export function writeMolfile3d(
       order: b.order,
       ...(b.order === COORDINATION_BOND ? { coordination: true } : {}),
       ...(b.order === HYDROGEN_BOND ? { hydrogen: true } : {}),
+      ...(isQuadruple(b) ? { quadruple: true } : {}),
       type: b.order === 4 ? orders[k] : b.order,
       first: b.a1,
     })),
   );
   const valenceWritten = (i: number) => stated[i] != null;
   const valenceOf = (i: number) => stated[i] ?? 0;
+  const quadruple = bonds.filter(isQuadruple);
   if (version === "V3000" || (version === "auto" && needsV3000In3d(atoms, bonds))) {
     const lines = [
       ...head,
       V3000_COUNTS,
       "M  V30 BEGIN CTAB",
-      `M  V30 COUNTS ${atoms.length} ${bonds.length} 0 0 0`,
+      `M  V30 COUNTS ${atoms.length} ${bonds.length} ${quadruple.length} 0 0`,
       "M  V30 BEGIN ATOM",
     ];
     atoms.forEach((a, i) =>
@@ -1111,6 +1114,11 @@ export function writeMolfile3d(
         ),
       );
       lines.push("M  V30 END BOND");
+    }
+    if (quadruple.length) {
+      lines.push("M  V30 BEGIN SGROUP");
+      quadruple.forEach((b, k) => lines.push(`M  V30 ${k + 1} DAT 0 ATOMS=(2 ${b.a1 + 1} ${b.a2 + 1}) FIELDNAME=${v30String(QUADRUPLE_FIELD.name)} FIELDDATA=${v30String(QUADRUPLE_FIELD.data[0])}`));
+      lines.push("M  V30 END SGROUP");
     }
     lines.push("M  V30 END CTAB", "M  END");
     return lines.flatMap(fitV3000).join("\n") + "\n";
@@ -1136,6 +1144,15 @@ export function writeMolfile3d(
   props("CHG", atoms.flatMap((a, i) => (a.charge ? [[i + 1, a.charge] as [number, number]] : [])));
   props("RAD", atoms.flatMap((a, i) => (a.radical ? [[i + 1, RADICAL_CODE[a.radical]] as [number, number]] : [])));
   props("ISO", atoms.flatMap((a, i) => (a.isotope ? [[i + 1, a.isotope] as [number, number]] : [])));
+  quadruple.forEach((b, k) => {
+    const n = i3(k + 1);
+    lines.push(
+      `M  STY${i3(1)} ${n} DAT`,
+      `M  SAL ${n}${i3(2)} ${i3(b.a1 + 1)} ${i3(b.a2 + 1)}`,
+      `M  SDT ${n} ${QUADRUPLE_FIELD.name.padEnd(SDT_NAME)}T${" ".repeat(SDT_UNITS)}`,
+      `M  SED ${n} ${QUADRUPLE_FIELD.data[0]}`,
+    );
+  });
   lines.push("M  END");
   return lines.join("\n") + "\n";
 }

@@ -15,6 +15,7 @@ import { readMolfile } from "../../../../lib/chem/ctfile";
 import { chainRuns, isWater } from "../../../../lib/chem/biopolymer";
 import { metal } from "../../../../lib/chem/perception/elements";
 import type { Component } from "../../../../lib/chem/ccd";
+import type { ParsedBond } from "../../../../lib/chem/molecule";
 import type { Molecule3D } from "../store/types";
 
 /** What a molecule says of what its file leaves out, on the canvas and in a picture of it. */
@@ -215,6 +216,9 @@ export function blockOf(m: Pick<Molecule3D, "atoms" | "bonds">, atoms?: readonly
   return { molblock: block, atoms: which };
 }
 
+/** A bond given another order: what was said of the one it was, that it is a quadruple bond, goes with it. */
+const ofOrder = ({ quadruple: _was, ...b }: ParsedBond, order: number): ParsedBond => ({ ...b, order });
+
 /**
  * A molecule given the bond orders, and the charges, the worker found or
  * was given for some of its atoms (`atoms`, the block's in their order;
@@ -237,7 +241,7 @@ export function withOrders(m: Molecule3D, atoms: readonly number[], molblock: st
   }
   const bonds = m.bonds.map((b) => {
     const o = order.get(b.a1 < b.a2 ? `${b.a1} ${b.a2}` : `${b.a2} ${b.a1}`);
-    return o != null && o !== b.order ? { ...b, order: o } : b;
+    return o != null && o !== b.order ? ofOrder(b, o) : b;
   });
   const charged = new Map(which.map((i, k) => [i, ct.atoms[k].charge ?? 0]));
   const atomsNow = m.atoms.map((a, i) => {
@@ -262,7 +266,7 @@ export function withPartOrders(m: Molecule3D, atoms: readonly number[], orders: 
   const bonds = m.bonds.map((b) => {
     if (!at.has(b.a1) || !at.has(b.a2)) return b;
     const order = orders[k++];
-    return order === b.order ? b : { ...b, order };
+    return order === b.order ? b : ofOrder(b, order);
   });
   const atomsNow = m.atoms.map((a, i) => {
     const k = at.get(i);
@@ -367,7 +371,7 @@ export function withComponents(m: Molecule3D, components: ReadonlyMap<string, Co
   });
   const bonds = m.bonds.map((b, k) => {
     const order = orders.get(k);
-    return order != null && order !== b.order ? { ...b, order } : b;
+    return order != null && order !== b.order ? ofOrder(b, order) : b;
   });
   const atoms = m.atoms.map((a, i) => {
     const c = charges.get(i);

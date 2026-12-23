@@ -38,6 +38,7 @@ import { laidOut, runsAsCame, structuresIn } from "./cleanUp";
 import { runsIn3dOf } from "../../../../lib/chem/cip/in3d";
 import { givenOf, type Given } from "./givenConfiguration";
 import { arrangementsMarked } from "./arrangementsMarked";
+import { isQuadruple } from "../../../../lib/chem/perception/graph";
 import { forFlatReaders, undrawnHydrogens } from "./drawing";
 import { greatest, least } from "../../../../lib/chem/lists";
 import { drawnBox } from "../../../../utils/importers";
@@ -79,6 +80,8 @@ export type Block = {
   centres?: { metal: number; atoms: number[] }[];
   /** Its coordination bonds - drawn as a dative arrow or as a coordination bond, a donor's to its metal - by place among its bonds as written, each written from the atom that lends its pair. */
   coordination?: number[];
+  /** Its quadruple bonds, by place among its bonds as written, each written as a triple bond with the word on its two atoms (lib/chem/quadrupleSgroup). */
+  quadruple?: number[];
 };
 
 /**
@@ -230,9 +233,11 @@ export function blockOf(part: Model): Block {
   const centres = centresIn(molblock);
   // (a dative arrow or a coordination bond between two atoms - not a multi-centre bond's to its star, which is none of the molecule's bonds)
   const coordination = index.bonds.flatMap((b, i) => ((b.dative || b.coordination) && !b.endpoints?.length ? [i] : []));
+  const quadruple = index.bonds.flatMap((b, i) => (isQuadruple(b) ? [i] : []));
   return {
     ...(centres.length ? { centres } : {}),
     ...(coordination.length ? { coordination } : {}),
+    ...(quadruple.length ? { quadruple } : {}),
     molblock,
     // (the drawing's own atoms: the stars etaBound adds come after them, and are no atoms of the drawing)
     atoms: part.atoms.map((a) => a.id),
@@ -350,10 +355,12 @@ export function moleculeOf(c: Conformers & { partsAlone?: true }, block: Block, 
         z: first[3 * k + 2],
       };
     }),
-    // (a coordination bond as drawn: the CTfile's type, from the atom that lends its pair - the plugin's answer says single)
+    // (a coordination bond as drawn: the CTfile's type, from the atom that lends its pair - the plugin's answer says single; and a
+    //  quadruple bond as drawn, of order 3 and said to be one - the plugin's answer says triple)
     bonds: bondsKept.map((i) => {
       const [a1, a2] = [atomAt.get(c.bonds[i].a1)!, atomAt.get(c.bonds[i].a2)!];
-      return block.coordination?.includes(i) ? { a1, a2, order: COORDINATION_BOND } : { a1, a2, order: c.bonds[i].order };
+      if (block.coordination?.includes(i)) return { a1, a2, order: COORDINATION_BOND };
+      return { a1, a2, order: c.bonds[i].order, ...(block.quadruple?.includes(i) ? { quadruple: true as const } : {}) };
     }),
     // (each multi-centre bond one stick from the metal to its atoms' centre, the star no atom: utils/molecule3d withCentres)
     ...centresOf(block, atomAt),
@@ -1182,8 +1189,18 @@ export async function drawnOf(chem: ChemClient, m: Drawable, frame: number): Pro
   const bonds = bondsAt(m, frame);
   const wanted = bonds.length > 0 && bonds.every((b) => b.order === 1);
   const { molblock, perceived, configuration } = await chem.request("drawing_of", { molblock: writeMolfile3d(atoms, bonds), perceive: wanted });
-  const drawn = editorModelOf((await processFileContent("formula.mol", molblock)).model);
+  const drawn = quadrupleFrom3d(editorModelOf((await processFileContent("formula.mol", molblock)).model), atoms, bonds);
   return { drawn, ordersUnknown: wanted && !perceived, ...(configuration ? { configuration } : {}) };
+}
+
+/** `drawn`, a molecule in 3D's formula, its heavy atoms in their order, with each quadruple bond the molecule has said to be one: the plugin's answer has a triple bond there. */
+function quadrupleFrom3d(drawn: Model, atoms: readonly { el: string }[], bonds: Molecule3D["bonds"]): Model {
+  const four = bonds.filter(isQuadruple);
+  if (!four.length) return drawn;
+  const heavy = atoms.flatMap((a, i) => (a.el === "H" ? [] : [i]));
+  const id = new Map(heavy.map((i, k) => [i, drawn.atoms[k]?.id]));
+  const pairs = new Set(four.flatMap((b) => [`${id.get(b.a1)},${id.get(b.a2)}`, `${id.get(b.a2)},${id.get(b.a1)}`]));
+  return { ...drawn, bonds: drawn.bonds.map((b) => (b.order === 3 && pairs.has(`${b.a},${b.b}`) ? { ...b, quadruple: true as const } : b)) };
 }
 
 /**

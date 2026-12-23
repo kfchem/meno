@@ -1,0 +1,123 @@
+/**
+ * A quadruple bond in a molecule in 3D (lib/chem/perception/graph `isQuadruple`): from the drawing it was made of to its MOL file, a step's
+ * entry, an atom map and a saved workspace, and back to a drawing. What makes the 3D structure and what reads it as a formula knows of no
+ * such bond and answers a triple one: Meno says which bond it was, as it does of a coordination bond.
+ */
+import { describe, expect, it } from "vitest";
+import { menoFileBytes, readMenoFile } from "../../../../lib/doc/menoFile";
+import { writeMolfile, writeMolfile3d } from "../../../../lib/chem/molWriter";
+import { isQuadruple } from "../../../../lib/chem/perception/graph";
+import { BOND_FIELD } from "../../../../lib/chem/quadrupleSgroup";
+import { constitutionGroupKey } from "../../../../lib/nodes/group";
+import type { Conformers } from "../../../../lib/roles/client";
+import { keptMap, mappedPairSdf } from "../chem/atomMap";
+import { drawnSmiles } from "../chem/drawnSmiles";
+import { identityOfDrawn } from "../chem/identityOf";
+import { blocksOf, formulaOf, moleculeOf } from "../chem/make3d";
+import { addMolecule3d, createWorkspaceDocument, emptyWorkspaceDocument } from "../document";
+import { connectStoreToDocument, createEditorStore } from "../store";
+import type { Model, Molecule3D } from "../store/types";
+import { withPartOrders } from "../utils/completeness";
+import { processFileContent } from "../utils/io";
+import { bondsAt } from "../utils/molecule3d";
+import { drawnFromSmiles } from "../utils/smilesDrawn";
+import { readWorkspace, workspaceText } from "../utils/workspace";
+import { entryOfSet, setEntries, setEntryOfEntry } from "./entries";
+import { pluginEntry } from "./programs";
+
+/** A drawing's molecule in 3D as Meno makes it of the plugin's answer: its atoms in a row, 2.2 A apart, no hydrogen, each bond of the order the answer gives - a triple bond where the drawing has a quadruple one. */
+function made(drawing: Model): Molecule3D {
+  const [block] = blocksOf(drawing, drawing.atoms.map((a) => a.id));
+  const at = new Map(drawing.atoms.map((a, i) => [a.id, i]));
+  const answer = {
+    atoms: drawing.atoms.map((a) => ({ el: a.el, charge: a.charge ?? 0 })),
+    bonds: drawing.bonds.map((b) => ({ a1: at.get(b.a)!, a2: at.get(b.b)!, order: b.order as 1 | 2 | 3 })),
+    frames: [drawing.atoms.flatMap((_, i) => [2.2 * i, 0.3 * (i % 2), 0.2 * i])],
+    energies: [0],
+    field: "UFF",
+    cip: { atoms: {}, bonds: {} },
+    chosen: { atoms: {}, bonds: {} },
+    smiles: "",
+  } as unknown as Conformers;
+  return { ...moleculeOf(answer, block), id: 1, at: { x: 0, y: 0 } } as Molecule3D;
+}
+const FOUR = drawnFromSmiles("Cl[Mo]$[Mo]Cl");
+const THREE = drawnFromSmiles("Cl[Mo]#[Mo]Cl");
+const fours = (bonds: readonly { order: number; quadruple?: true }[]) => bonds.filter(isQuadruple).length;
+/** What reads a molecule in 3D as a formula, asked: its heavy atoms and their bonds, a triple bond where it was given a quadruple one, and no word of it. */
+const reads = (answer: Model) => ({ request: async () => ({ molblock: writeMolfile({ ...answer, bonds: answer.bonds.map(({ quadruple: _word, ...b }) => b) } as Model), perceived: false }) }) as never;
+
+describe("a quadruple bond in a molecule in 3D", () => {
+  it("is said of the bond made of it, of order 3; nothing is said of a triple one", () => {
+    expect(made(FOUR).bonds).toEqual([{ a1: 0, a2: 1, order: 1 }, { a1: 1, a2: 2, order: 3, quadruple: true }, { a1: 2, a2: 3, order: 1 }]);
+    expect(made(THREE).bonds).toEqual([{ a1: 0, a2: 1, order: 1 }, { a1: 1, a2: 2, order: 3 }, { a1: 2, a2: 3, order: 1 }]);
+  });
+
+  it("is there in the molecule drawn as a formula again: the structure it was made of", async () => {
+    for (const smiles of ["Cl[Mo]$[Mo]Cl", "Cl[Re-](Cl)(Cl)(Cl)$[Re-](Cl)(Cl)(Cl)Cl", "Cl[Mo]#[Mo]Cl"]) {
+      const drawing = drawnFromSmiles(smiles);
+      const { model } = await formulaOf(reads(drawing), made(drawing), 0);
+      expect(fours(model.bonds)).toBe(fours(drawing.bonds));
+      expect(drawnSmiles(model)).toBe(drawnSmiles(drawing));
+      expect(identityOfDrawn(model).text).toBe(identityOfDrawn(drawing).text);
+    }
+  });
+
+  it.each(["V2000", "V3000"] as const)("is written in its MOL file in 3D and read back, in %s; a triple bond's file has no word of it", async (version) => {
+    const m = made(FOUR);
+    const text = writeMolfile3d(m.atoms, m.bonds, { version });
+    expect(text).toContain(version);
+    expect(text).toContain(BOND_FIELD);
+    const back = (await processFileContent("a.mol", text)).molecules3d!;
+    expect(back).toHaveLength(1);
+    expect(back[0].bonds).toEqual(m.bonds);
+    expect(writeMolfile3d(made(THREE).atoms, made(THREE).bonds, { version })).not.toMatch(/MENO_BOND|SGROUP|STY/);
+  });
+
+  it("is kept by a step's entry and tells its compound from the triple bond's; a program is given a triple bond", () => {
+    const [e] = setEntries([made(FOUR)], "molecules");
+    const [t] = setEntries([made(THREE)], "molecules");
+    const record = entryOfSet(e, "0");
+    expect(record.structure.bonds[1]).toEqual({ a1: 1, a2: 2, order: 3, quadruple: true });
+    expect(setEntryOfEntry(record, { compound: e.compound, number: e.number }, e)).toEqual(e);
+    expect(constitutionGroupKey(record)).not.toBe(constitutionGroupKey(entryOfSet(t, "0")));
+    expect(pluginEntry(e).bonds[1]).toEqual({ a1: 1, a2: 2, order: 3 });
+  });
+
+  it("is kept through a workspace saved and opened again, and in the frames whose bonds are found from where the atoms are", () => {
+    const doc = addMolecule3d(emptyWorkspaceDocument(), { ...made(FOUR), at: { x: 0, y: 0 } });
+    const editor = () => {
+      const held = createWorkspaceDocument();
+      const store = createEditorStore(held);
+      connectStoreToDocument(store, held);
+      return { held, store };
+    };
+    const saving = editor();
+    saving.held.edit("as it was", () => doc);
+    const file = readMenoFile(menoFileBytes(workspaceText(saving.store.getState()), []));
+    const opened = editor();
+    opened.store.getState().openWorkspace(readWorkspace(file.workspace)!, true);
+    expect(fours(opened.store.getState().molecules3d[0].bonds)).toBe(1);
+    const near = made(FOUR);
+    const moving = { ...near, bondsFrom: "distance", frames: [near.atoms.flatMap((a) => [a.x, a.y, a.z + 0.01])] } as Molecule3D;
+    for (const frame of [0, 1]) expect(fours(bondsAt(moving, frame))).toBe(1);
+  });
+
+  it("goes with its order: given another by an estimate, and then a triple one, it is triple", () => {
+    const m = made(FOUR);
+    const all = m.atoms.map((_, i) => i);
+    const charges = all.map(() => 0);
+    expect(withPartOrders(m, all, [1, 3, 1], charges).bonds).toEqual(m.bonds);
+    const double = withPartOrders(m, all, [1, 2, 1], charges);
+    expect(fours(withPartOrders(double, all, [1, 3, 1], charges).bonds)).toBe(0);
+  });
+
+  it("is kept in an atom map, and in the pair of records written of it", () => {
+    const m = made(FOUR);
+    const side = { molecule: { atoms: m.atoms, bonds: m.bonds }, drawnFrom: [...m.drawnFrom!] };
+    const one = m.atoms.map((_, i) => i);
+    const kept = keptMap(FOUR, { reactant: side.molecule, product: side.molecule, maps: [one], complete: [true] } as never, [side], [side]);
+    expect([fours(kept.reactant.bonds), fours(kept.product.bonds)]).toEqual([1, 1]);
+    expect(mappedPairSdf(kept, "pair").match(/MENO_BOND/g)).toHaveLength(2);
+  });
+});

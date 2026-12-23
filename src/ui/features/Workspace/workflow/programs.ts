@@ -95,7 +95,8 @@ export function pluginEntry(e: SetEntry, wired?: readonly Restraint[]): PluginEn
       ...(a.radical ? { radical: a.radical } : {}),
       ...(a.isotope ? { isotope: a.isotope } : {}),
     })),
-    // (a coordination bond single and marked, as the entry record holds one: docs/PLUGINS.md, *The entry a plugin is given*)
+    // (a coordination bond single and marked, as the entry record holds one: docs/PLUGINS.md, *The entry a plugin is given*;
+    //  a quadruple bond of order 3, a triple bond: an entry given has no word for one)
     bonds: e.bonds.map((b) => (b.order === COORDINATION_BOND ? { a1: b.a1, a2: b.a2, order: 1, coordination: true as const } : { a1: b.a1, a2: b.a2, order: b.order })),
   };
   // (an isotope's mass with it, where NIST gives a measured one: what a program's input may take for an atom)
