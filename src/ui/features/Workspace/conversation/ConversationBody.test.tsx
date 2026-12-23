@@ -46,6 +46,6 @@ describe("a reply in the column", () => {
       expect(html).toContain(`<span>Here it is:\n\n</span>${block}<span>That is all.</span>`);
       expect(html).not.toContain("```");
     }
-    expect(written("One line.  And another.\nA third.")).toMatch(/<div class="[^"]*whitespace-pre-wrap[^"]*"><span>One line\.  And another\.\nA third\.<\/span><\/div>/);
+    expect(written("One line.  And another.\nA third.")).toMatch(/<div class="[^"]*whitespace-pre-wrap[^"]*"><span>One line\. {2}And another\.\nA third\.<\/span><\/div>/);
   });
 });

@@ -27,7 +27,7 @@ function page(whole: boolean) {
   const turn = async (replies: readonly ModelReply[]) => {
     const model = scriptedModel(replies as never);
     await runTurn({ doc, calls: store.getState(), id: 1, words: "Go on.", connection: { ...model, pictures: true }, turn: "t1", look: async () => ({ ok: false, why: "not here" }) });
-    return model.asked as { told: string; said: unknown; tools: { name: string; does: string }[] }[];
+    return model.asked;
   };
   const answers = () => conversation().said.flatMap((s) => (s.by === "tool" ? [s.answer] : []));
   return { doc, store, conversation, turn, answers };
