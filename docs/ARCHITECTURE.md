@@ -881,7 +881,7 @@ not taken from either.
   key of what it ran on, kept with the run, tells *Changed*.
 - **Kinds and who does them** (`workflow/kinds.ts`, `workflow/doers.ts`):
   Meno's table of kinds; Meno does the steps on entries alone
-  (`workflow/meno.ts`, the RMSD in `workflow/rmsd.ts`), and a run
+  (`workflow/meno.ts`, the RMSD in `lib/chem/rigidFit.ts`), and a run
   (`workflow/run.ts`) puts what it gave in a result set to the right of
   its step, in one edit. What came in, worked out by a program (*Optimise*,
   *Energy*, *Frequencies*), is then turned in the view (`turns3d`) to lie
