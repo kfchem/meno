@@ -10,7 +10,7 @@
  */
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { plainHydrogenAtoms } from "../../../../lib/chem/perception/fold";
-import { arrowEnds } from "../../../../lib/chem/reactionScheme";
+import { arrowEnds, reactionRoles } from "../../../../lib/chem/reactionScheme";
 import type { Arrow, ArrowAtomMap, Drawn, Model } from "../store/types";
 import { atomSaid, mapRelinked, pageIndex, renumbered, signatureOf, signatureRead } from "../utils/drawnLink";
 import { withoutMapsLeft } from "../utils/mapsCopied";
@@ -237,21 +237,33 @@ export function mapsOfOwnArrows(drawn: Drawn): Drawn {
   const lead = new Map(mapped.map((a) => [a.id, elsewhere.has(a.id) ? -Infinity : Math.min(...leadsAtEnds(a, model))]));
   const stands = new Set(mapped.flatMap((a) => (lead.get(a.id)! > NEARER ? [a.id] : [])));
   const turnedLead = (a: Mapped) => Math.min(...leadsAtEnds(a, model, true));
-  // (the first of several is the one drawn first, but where another alone stands at the map's own, and that one two bonds farther off,
-  //  turned about or not: the first's arrow drawn anew, or cut and pasted back, once its reaction was copied)
+  // (what each side of an arrow takes of its map's atoms)
+  const takes = (a: Mapped) => {
+    const own = [0, 1].map((k) => new Set(drawnOf(a.atomMap, k as 0 | 1)));
+    return takenBy(a).map(({ pieces }, k) => (!pieces.length ? "nothing" : pieces.some((p) => p.some((id) => own[k].has(id))) ? "its own" : pieces.some((p) => p.some((id) => own[1 - k].has(id))) ? "the other side's" : "others"));
+  };
+  // (whether it leads from the one side of its map to the other: it takes the map's own at both its ends, and its line goes within a bond of them)
+  const between = (a: Mapped) => {
+    const { from, to } = arrowEnds(a);
+    const off = ({ x, y }: { x: number; y: number }) => Math.abs((x - from.x) * (to.y - from.y) - (y - from.y) * (to.x - from.x)) / Math.hypot(to.x - from.x, to.y - from.y);
+    return takes(a).every((of) => of === "its own") && ([0, 1] as const).every((k) => drawnOf(a.atomMap, k).some((id) => byId.has(id) && off(byId.get(id)!) < NOMINAL_BOND_LENGTH));
+  };
+  // (the first of several is the one drawn first, but where another alone stands at the map's own and leads from the one side to the
+  //  other, and that one two bonds farther off, turned about or not: the first's arrow drawn anew, or cut and pasted back, once its
+  //  reaction was copied)
   for (const [name, same] of alike) {
-    const at = same.filter((a) => stands.has(a.id));
+    const at = same.filter((a) => stands.has(a.id) && (a === same[0] || between(a)));
     if (at.length === 1 && lead.get(at[0].id)! - Math.max(lead.get(same[0].id)!, turnedLead(same[0])) > 2 * ON_ONE) alike.set(name, [at[0], ...same.filter((a) => a !== at[0])]);
   }
   // (an arrow that may be a copy of the first's, taken to other structures, the first's deleted since: one drawn before it is gone from the
   //  page, and it stands between others, turned about or not, or leads from the map's own on one side to what is none of the map's on the
-  //  other)
+  //  other. A reagent over it is at neither end, however near)
   const given = new Set((drawn.arrows ?? []).flatMap((a) => (a.id > 0 ? [a.id] : [])));
   const oneGone = (a: Mapped) => [...given].filter((id) => id < a.id).length < a.id - 1;
   const atOthers = (a: Mapped) => {
-    const own = [0, 1].map((k) => new Set(drawnOf(a.atomMap, k as 0 | 1)));
-    const takes = takenBy(a).map(({ pieces }, k) => (!pieces.length ? "nothing" : pieces.some((p) => p.some((id) => own[k].has(id))) ? "its own" : pieces.some((p) => p.some((id) => own[1 - k].has(id))) ? "the other side's" : "others"));
-    return (Math.max(...leadsAtEnds(a, model)) < -NEARER && turnedLead(a) < -NEARER) || (takes.includes("its own") && takes.includes("others"));
+    const over = new Set(reactionRoles(model, a, pluses, NOMINAL_BOND_LENGTH).reagents.flat());
+    const [asDrawn, turned] = [false, true].map((about) => leadsAtEnds(a, model, about, over));
+    return (Math.max(...asDrawn) < -NEARER && Math.min(...turned) < -NEARER) || (takes(a).includes("its own") && takes(a).includes("others"));
   };
   const reused = new Set(mapped.flatMap((a) => (oneGone(a) && here(a) && mapStanding(a, model) !== "changed" && atOthers(a) ? [a.id] : [])));
   const marks = numbersPlaced(loose, model);
@@ -437,8 +449,8 @@ export function mapsOfOwnArrows(drawn: Drawn): Drawn {
   });
 }
 
-/** How much nearer the ends of an arrow the atoms of its map are, each on its side, than any other: at its start and at its point. Or with the arrow `turned` about. */
-function leadsAtEnds(arrow: Mapped, model: Model, turned = false): [number, number] {
+/** How much nearer the ends of an arrow the atoms of its map are, each on its side, than any other but `over`: at its start and at its point. Or with the arrow `turned` about. */
+function leadsAtEnds(arrow: Mapped, model: Model, turned = false, over?: ReadonlySet<number>): [number, number] {
   const reactant = new Set(drawnOf(arrow.atomMap, 0));
   const product = new Set(drawnOf(arrow.atomMap, 1));
   const { from, to } = arrowEnds(arrow);
@@ -448,7 +460,7 @@ function leadsAtEnds(arrow: Mapped, model: Model, turned = false): [number, numb
     for (const a of model.atoms) {
       const d = Math.hypot(a.x - end.x, a.y - end.y);
       if (side.has(a.id)) mine = Math.min(mine, d);
-      else if (!plainIn(model).has(a.id)) others = Math.min(others, d);
+      else if (!over?.has(a.id) && !plainIn(model).has(a.id)) others = Math.min(others, d);
     }
     return mine === Infinity ? -Infinity : others - mine;
   };

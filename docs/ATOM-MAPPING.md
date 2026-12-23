@@ -715,9 +715,9 @@ schemes on one page each start at 1.
   - **The first's map stays the first's.** Of the arrows with one map the
     first drawn is the one it was made for, unless that one was deleted.
     Drawn anew once its reaction was copied, or cut and pasted back, it is
-    a later one: where one alone of them stands at the map's own atoms, and
-    the first drawn two bonds farther off, turned about or not, that one is
-    the first's.
+    a later one: where one alone of them stands at the map's own atoms, in
+    line with them and taking them at both its ends, and the first drawn
+    two bonds farther off, turned about or not, that one is the first's.
     It keeps its map wherever it was moved or turned since, and its
     structures too, while the page holds no more structures like the map's
     than those arrows have; an arrow with nothing at its ends keeps one in
@@ -731,7 +731,8 @@ schemes on one page each start at 1.
     it stands between others: at both its ends another structure is nearer
     than the map's own there by half a bond or more, and it does not stand
     at those two turned about, or on one side it takes the map's own and on
-    the other none of them. A page that a release before this one opened
+    the other none of them. A reagent written over or under it is at neither
+    end, however near. A page that a release before this one opened
     and saved again has its arrows numbered anew, and no longer says that
     one is gone.
   - **Else it is in doubt**, and the

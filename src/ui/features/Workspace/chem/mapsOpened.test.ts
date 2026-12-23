@@ -331,6 +331,44 @@ describe("a copy's arrow drawn before the first's, or put between other structur
     // (and one drawn before it gone: it may be that one's copy)
     expect(alone((a, file) => ([a.id, a.x, a.y] = [2, file.arrows[1].x, file.arrows[1].y]))).toEqual(["none"]);
   });
+
+  /** A reagent of seven carbons written over an arrow (`up` 1) or under it (-1), as long as the arrow: nearer both its ends than the reaction's own structures. */
+  const reagentAlong = (file: Saved, arrow: Saved["arrows"][number], up: number) => {
+    const chain = [0, 1, 2, 3, 4, 5, 6].map((i) => ({ id: 500 + i, el: "C", x: arrow.x + (i - 3) * 1.2, y: arrow.y + up * (0.9 + 0.9 * (i % 2)) }));
+    file.atoms.push(...chain);
+    (file.bonds as object[]).push(...chain.slice(1).map((c, i) => ({ id: 510 + i, a: chain[i].id, b: c.id, order: 1 })));
+  };
+  const withoutCopy = (file: Saved) => {
+    file.atoms = file.atoms.filter((a) => a.id < 1000);
+    file.bonds = (file.bonds as { a: number }[]).filter((b) => b.a < 1000);
+  };
+
+  it("an arrow deleted, drawn anew and mapped under a reagent as long as it, nothing copied: its map stays, turned about since or not", () => {
+    for (const up of [1, -1]) {
+      for (const turn of [0, 180]) {
+        const page = near(300, (file) => {
+          withoutCopy(file);
+          reagentAlong(file, file.arrows[0], up);
+          file.arrows = [{ ...file.arrows[0], id: 9200, angle: turn }];
+        });
+        expect([page.whose, page.maps, page.left], `${up}, ${turn}`).toEqual([["the first's"], ["ready"], 0]);
+      }
+    }
+  });
+
+  it("the first's arrow moved along with its reagent, and of the copy its arrow alone left: the first keeps its map", () => {
+    for (const y of [6, -6, 9, -9, 14.4, -14.4]) {
+      for (const by of [4.5, 5.4]) {
+        const page = near(y, (file) => {
+          withoutCopy(file);
+          file.arrows[0].x += by;
+          [file.arrows[0].id, file.arrows[1].id] = [1, 2];
+          reagentAlong(file, file.arrows[0], y > 0 ? -1 : 1);
+        });
+        expect([page.whose, page.left], `${y}, ${by}`).toEqual([["the first's", "none"], 1]);
+      }
+    }
+  });
 });
 
 /**
