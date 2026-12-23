@@ -2864,17 +2864,34 @@ formula). Pure logic in `utils/completeness.ts`, the requests in
   hydrogens swapped, the same in a complex) and dioxygen, read as single.
   Tautomers are the estimate's weak point: which nitrogen of a histidine
   carries the hydrogen.
-- **Given from a SMILES.** Right-click a ligand (for a PDB entry, the
-  one under the pointer), *Bond orders from SMILES…*: a card over the
-  canvas takes its SMILES, and RDKit's `AssignBondOrdersFromTemplate`
-  gives each bond the order the SMILES has for it, and each atom its
-  charge. The SMILES must be the ligand's heavy atoms and bonds, all of
+- **Where a ligand's are given.** A right-click on an atom or a bond of a
+  PDB entry's ligand has, below what acts on the atoms, that ligand's
+  bond orders and its hydrogens (`utils/menuOn3d.ts`, `completedFrom`):
+  *Ligand's bond orders from SMILES…*, *Estimate ligand's bond orders
+  from distances* and *Add hydrogens to ligand…*, each where it applies.
+  With several atoms selected they are there where one ligand holds them
+  all. A metal is its residue's ligand's - a heme's iron, bonded to it in
+  the entry or not - or else the one ligand's it is bonded to; a free
+  ion, and one that a chain alone or several ligands hold, has none of
+  these rows (`utils/completeness.ts`, `ligandOf`). The entry's own menu has the same rows where it can say which
+  ligand: the only one the entry has, or, with the entry selected whole,
+  the one under the pointer. Each row names the ligand, as an entry's
+  chains are not completed (below); a molecule that is no PDB entry has
+  the rows on its own menu alone, as *Bond orders from SMILES…*, *Estimate
+  bond orders from distances* and *Add hydrogens…*. Where only the bond
+  orders are missing, the row for the hydrogens is there, greyed: *Add
+  hydrogens to ligand… (needs its bond orders)*.
+- **Given from a SMILES.** *Bond orders from SMILES…*, or a ligand's: a
+  card over the canvas takes its SMILES, and RDKit's
+  `AssignBondOrdersFromTemplate` gives each bond the order the SMILES has
+  for it, and each atom its charge. The SMILES must be the ligand's heavy atoms and bonds, all of
   them; else the card says so and nothing changes. One undo step.
 - **How it is protonated** (the maintainer's decisions, 2026-10-21 and
-  2026-10-22). Its orders known, a molecule without hydrogens - for a PDB
-  entry, the ligand under the pointer - has *Add hydrogens…* in the same
-  menu: a card over the canvas, *How it is protonated*, with a row for
-  each of its sites and the forms to choose from, the site lit on the
+  2026-10-22). Its orders known, a molecule without hydrogens has *Add
+  hydrogens…* in its menu, and a PDB entry's ligand *Add hydrogens to
+  ligand…* in its atoms': a card over the canvas, *How it is
+  protonated*, with a row for each of its sites and the forms to choose
+  from, the site lit on the
   molecule while the pointer is over its row; any other nitrogen, oxygen
   or sulfur can be given a charge of its own (*Charge another atom…*);
   and the charge and spin the molecule would have. Nothing is chosen for

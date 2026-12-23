@@ -974,7 +974,7 @@ export async function seenDrawingSvg(model: Drawn, aromatic: PictureState, style
   await plexReady();
   const { layout, opts, reach } = seenLayout(model, aromatic, style);
   const drawn = await solidsDrawnInSteps(seenOnly(model.molecules3d ?? []), layout, style3dOf(aromatic), dpi, reach).catch(() => null);
-  if (drawn) solidsImageOn(drawn, layout);
+  if (drawn) await solidsImageOn(drawn, layout);
   return createSVG(layout, opts, embedFonts);
 }
 

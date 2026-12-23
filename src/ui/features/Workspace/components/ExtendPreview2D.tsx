@@ -1,13 +1,11 @@
-import * as THREE from "three";
 import { devicePx, thinLine } from "../pageGl/units";
-import { useMemo, useRef } from "react";
+import { useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useEditor } from "../store";
-import { COLORS, ALPHA } from "../../../theme/colors";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { strokeTarget } from "../utils/stroke";
 import { useDrawnLayout } from "./drawnLayoutContext";
-import { TAU, follow } from "../../../theme/motion";
+import { useDragLines } from "./dragLines";
 import { bondLengthFrom } from "../utils/magnified";
 import { FREE_BLEND_S, SNAP_SPRING, easeOutCubic, freedAngle, springAngle } from "../utils/angleSpring";
 
@@ -17,8 +15,9 @@ import { FREE_BLEND_S, SNAP_SPRING, easeOutCubic, freedAngle, springAngle } from
 //   has paused, straight onto an atom it closes onto - and publishes that as
 //   the gesture's preview: the drawing itself (DrawnLayout) lays the bond out
 //   there, joined to the rest as it will be once dropped.
-// - Draws only what is not the drawing: a thin highlight line from the atom
-//   it leaves to the pointer.
+// - Draws only what is not the drawing: a thin line from the atom it leaves
+//   to the pointer and a small dot at each end, in the one look of whatever
+//   is moved or drawn out (components/dragLines).
 export default function ExtendPreview2D() {
   const model = useEditor((s) => s.model);
   const extend = useEditor((s) => s.extend);
@@ -26,8 +25,7 @@ export default function ExtendPreview2D() {
   const { camera, gl, invalidate } = useThree();
   // The drawing's own line, in world units.
   const lineWidthWorld = useDrawnLayout().opts.lineWidthPx;
-  const thin = useRef<THREE.Mesh>(null!);
-  const q = useMemo(() => new THREE.Quaternion(), []);
+  const marks = useDragLines();
   // The shown angle springs to the snapped one; length stays a bond's.
   const curAngRef = useRef(0);
   const angVelRef = useRef(0);
@@ -35,8 +33,6 @@ export default function ExtendPreview2D() {
   // Letting go of the grid eases from the snapped bond to the pointer.
   const freeing = useRef<{ t: number; ang: number } | null>(null);
   const wasFree = useRef(false);
-  // how far the thin line is in view: in as a bond is drawn out, out after
-  const seen = useRef(0);
 
   useFrame((_, dtRaw) => {
     // Angle smoothing runs while the gesture is active (on-demand rendering).
@@ -46,16 +42,11 @@ export default function ExtendPreview2D() {
       extend.active && extend.stroke && ptr
         ? strokeTarget(model, extend.stroke, ptr, bondLengthFrom(model.atoms, extend.stroke.baseId))
         : null;
-    const seenTo = target && ptr ? 1 : 0;
-    if (seen.current !== seenTo) {
-      const n = follow(seen.current, seenTo, Math.min(dtRaw || 0.016, 1 / 20), TAU.quick);
-      seen.current = Math.abs(n - seenTo) < 0.01 ? seenTo : n;
-    }
-    if (thin.current) (thin.current.material as THREE.MeshBasicMaterial).opacity = ALPHA.highlight * seen.current;
-    if (!target || !thin.current || !ptr) {
-      // (let go: the line goes out of view where it was)
-      if (thin.current) thin.current.visible = seen.current > 0;
-      if (seen.current > 0) invalidate();
+    // (as wide as the drawing's lines - thinner than a device pixel, a device pixel wide and as much fainter: pageGl/units `thinLine`)
+    const pen = thinLine(lineWidthWorld, devicePx((camera as { zoom?: number }).zoom || 1, gl.getPixelRatio()));
+    // the thin line from the atom it leaves to the pointer, behind the bonds (let go: it goes out of view where it was)
+    if (marks.frame(target && ptr ? [[target.tip, ptr]] : null, pen, dtRaw)) invalidate();
+    if (!target || !ptr) {
       angVelRef.current = 0;
       lastTip.current = null;
       freeing.current = null;
@@ -113,22 +104,6 @@ export default function ExtendPreview2D() {
     }
     wasFree.current = free;
 
-    // the thin line from the atom it leaves to the pointer, behind the bonds
-    const zoom = (camera as THREE.OrthographicCamera).zoom || 1;
-    // (as wide as the drawing's lines - thinner than a device pixel, a device pixel wide and as much fainter: pageGl/units `thinLine`)
-    const drawn = thinLine(lineWidthWorld, devicePx(zoom, gl.getPixelRatio()));
-    const thickWorld = drawn.width;
-    (thin.current.material as THREE.MeshBasicMaterial).opacity = ALPHA.highlight * seen.current * drawn.ink;
-    q.setFromAxisAngle(new THREE.Vector3(0, 0, 1), toPtr);
-    thin.current.position.set(
-      tip.x + (ptr.x - tip.x) * 0.5,
-      tip.y + (ptr.y - tip.y) * 0.5,
-      -0.04,
-    );
-    thin.current.quaternion.copy(q);
-    thin.current.scale.set(Math.max(lenPtr, 1e-6), thickWorld, 1);
-    thin.current.visible = true;
-
     // The drawing lays the bond out there.
     if (Number.isFinite(end.x) && Number.isFinite(end.y)) {
       setExtendPreview(end.x, end.y, {
@@ -139,19 +114,5 @@ export default function ExtendPreview2D() {
     }
   });
 
-  return (
-    <group>
-      <mesh ref={thin} visible={false}>
-        <planeGeometry args={[1, 1]} />
-        <meshBasicMaterial
-          color={COLORS.highlight}
-          transparent
-          opacity={0}
-          depthWrite={false}
-          depthTest={true}
-          toneMapped={false}
-        />
-      </mesh>
-    </group>
-  );
+  return <primitive object={marks.object} />;
 }

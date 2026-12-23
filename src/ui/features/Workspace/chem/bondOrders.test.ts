@@ -7,7 +7,7 @@ import type { Molecule3D } from "../store/types";
 import { stillUnknown } from "../utils/completeness";
 import type { Component } from "../../../../lib/chem/ccd";
 import { addHydrogensAsChosen, protonationOf } from "./protonate";
-import { canAddHydrogens, canAskDictionary, canGiveOrders, estimateOrders, ordersFromDictionary, ordersFromSmiles, perceiveOrders } from "./bondOrders";
+import { canAddHydrogens, canAskDictionary, canGiveOrders, estimateOrders, hydrogensWaitForOrders, ordersFromDictionary, ordersFromSmiles, perceiveOrders } from "./bondOrders";
 
 /** The worker, as these tests have it answer: each request's answer by its name. */
 const answers: Record<string, (args: Record<string, unknown>) => unknown> = {};
@@ -105,6 +105,8 @@ describe("a molecule in 3D's bond orders, sought from its shape", () => {
     expect(stillUnknown(molecule())).toEqual([2, 3]);
     expect(canGiveOrders(molecule(), [2, 3])).toBe(true);
     expect(canAddHydrogens(molecule(), [2, 3])).toBe(false);
+    // (which waits for them alone - said on its menu)
+    expect(hydrogensWaitForOrders(molecule(), [2, 3])).toBe(true);
 
     answers.orders_from_smiles = () => ({ molblock: writeMolfile3d(entry.atoms.slice(2), [{ a1: 0, a2: 1, order: 2 }]) });
     await ordersFromSmiles(store, molecule().id, 3, "C=O");
@@ -120,6 +122,7 @@ describe("a molecule in 3D's bond orders, sought from its shape", () => {
       ),
     });
     expect(canAddHydrogens(molecule(), [2, 3])).toBe(true);
+    expect(hydrogensWaitForOrders(molecule(), [2, 3])).toBe(false);
     // (formaldehyde: no site to choose)
     const p = protonationOf(molecule(), 2)!;
     expect(p.sites).toEqual([]);
@@ -191,5 +194,28 @@ describe("a molecule in 3D's bond orders, sought from its shape", () => {
     });
     expect(() => estimateOrders(flat.store, flat.molecule().id, null)).toThrow(/cannot be told/);
     expect(flat.molecule().bondOrders).toBe("unknown");
+  });
+});
+
+describe("hydrogens that wait for the bond orders alone", () => {
+  const waits = (m: Omit<Molecule3D, "id">, atoms: number[] | null = [2, 3]) => hydrogensWaitForOrders({ id: 1, ...m }, atoms);
+
+  it("are a skeleton's whose orders are unknown", () => {
+    expect(waits(entry)).toBe(true);
+    // (no part of it asked of: a chain's atom, or one of several ligands not said which)
+    expect(waits(entry, null)).toBe(false);
+    expect(waits(entry, [])).toBe(false);
+  });
+
+  it("are none where something else is in the way, or nothing is missing", () => {
+    // (other frames, which would be left without them)
+    expect(waits({ ...entry, frames: [entry.atoms.map(({ x, y, z }) => ({ x, y, z }))] as never })).toBe(false);
+    // (said to be whole by the chemist)
+    expect(waits({ ...entry, wholeWithoutH: true })).toBe(false);
+    // (its hydrogens there)
+    expect(waits(acetic, acetic.atoms.map((_, i) => i))).toBe(false);
+    // (carbon dioxide, which has none to add)
+    const co2 = { ...acetic, atoms: [{ el: "O", x: -1.16, y: 0, z: 0 }, { el: "C", x: 0, y: 0, z: 0 }, { el: "O", x: 1.16, y: 0, z: 0 }], bonds: [{ a1: 0, a2: 1, order: 1 }, { a1: 1, a2: 2, order: 1 }] };
+    expect(waits(co2, [0, 1, 2])).toBe(false);
   });
 });

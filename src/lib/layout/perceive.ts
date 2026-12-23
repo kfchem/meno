@@ -11,6 +11,7 @@ import { factsOf } from "../chem/perception/facts";
 import { dinucleotidesOf, nucleosidesOf, ringsDrawnAsSugars, type Dinucleotide, type Nucleoside, type RingDrawnAsSugar, type Sugars } from "../chem/perception/sugars";
 import type { Acyls } from "../chem/perception/acyls";
 import type { Residues } from "../chem/perception/residues";
+import { residuesDrawn } from "./labelledResidues";
 import type { Steroid } from "../chem/perception/steroids";
 import { ringPairsOf, type RingPair } from "../chem/perception/ringPairs";
 import { macrolactonesOf, type Macrolactone } from "../chem/perception/macrolactones";
@@ -61,6 +62,11 @@ export type LayoutInput = Omit<ChemGraph, "atoms"> & {
   arrangements?: readonly Arranged[];
   /** Its sugars drawn flat, never as chairs (the workspace's style says so, or *Draw flat* asks it): an instruction to the layout. */
   sugarsFlat?: true;
+  /**
+   * A large ring gives to the smaller rings on it: closed again with those regular, wherever that takes its atoms off the lattice. Set by
+   * the layout itself, for a drawing that has a fault without (engine `layoutInOrder`): an instruction to the layout.
+   */
+  largeRingGives?: true;
   /**
    * How few of its stereocentres' own H's are drawn as atoms (*Clean up with options*, *Hydrogens*; docs/LAYOUT-2D.md, *Fewer H's, or
    * none*): "fewer", an H only at a ring atom whose every bond is in a ring, every other centre stated by a wedge on a bond out of its
@@ -157,7 +163,7 @@ export type Molecule = {
   dinucleotides: readonly Dinucleotide[];
   /** The acyl carbons and their kinds, as the core has them (`Facts.acyls`): asked once, here, and carried. */
   acyls: Acyls;
-  /** The residues of a peptide, as the core has them (`Facts.residues`): asked once, here, and carried. */
+  /** The residues of a peptide, as the core has them (`Facts.residues`), a label of an N (NHAc) read as its N (./labelledResidues): asked once, here, and carried. */
   residues: Residues;
   /** The lone six-rings standing on an axis - its ends, the one on top, the ring atom whose group is to its right - as the core has them (`ringAxesOf`). */
   ringAxes: readonly RingAxis[];
@@ -418,7 +424,7 @@ export function perceive(input: LayoutInput): Molecule {
     nucleosides,
     dinucleotides: dinucleotidesOf(facts, nucleosides),
     acyls: facts.acyls,
-    residues: facts.residues,
+    residues: residuesDrawn(graph, facts),
     ringAxes: ringAxesOf(graph, facts),
     steroids: facts.steroids,
     ringPairs: ringPairsOf(graph, facts),

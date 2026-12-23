@@ -120,7 +120,10 @@ pub struct Task {
     /// its yes withdrawn ("withdrawn") while it was under way: it ends
     /// "done", its reason saying what stopped it, its notice going as a
     /// finished one's does (NetworkToasts.tsx); the connection cut is on the
-    /// record as refused all the same.
+    /// record as refused all the same. Or what it was asked taken back
+    /// ("person": Stop, Escape, another name typed): it ends "done" too, its
+    /// notice going at once, and its connection is on the record as stopped,
+    /// not refused.
     pub stopped: Option<String>,
 }
 
@@ -143,9 +146,12 @@ pub struct Connection {
     pub outcome: String,
     /// Why it was blocked, or how it ended (`Ended`): "the server closed it", "nothing came either way for 120 s".
     pub reason: Option<String>,
-    /// Cut as the chemist stopped its task ("offline", "withdrawn": `Task::stopped`).
+    /// Cut as the chemist stopped its task ("offline", "withdrawn", "person": `Task::stopped`).
     pub stopped: Option<String>,
 }
+
+/// What the person took back, by its kind and in the record's words (`Net::take_back`).
+const TAKEN_BACK: (&str, &str) = ("person", "stopped by you");
 
 /// What holds a task begun at rest under way, in its spell: each request
 /// its worker has yet to answer counts one, taken by the worker's handle
@@ -162,6 +168,10 @@ struct Spell {
     asked: bool,
     /// Where the chemist stopped it ("offline", "withdrawn", why): `Task::stopped`.
     stopped: Option<(&'static str, &'static str)>,
+    /// Set once the person has taken back what its worker was asked
+    /// (`Net::take_back`): one for all the task's spells, and shared with its
+    /// connections, which end after the task does (`Holding::taken_back`).
+    taken_back: Arc<AtomicBool>,
     failed: bool,
     why: Option<String>,
 }
@@ -320,7 +330,7 @@ impl Net {
         if let Some(last) = resting.remove(token) {
             let task = Task { id: uuid::Uuid::new_v4().to_string(), started: now_ms(), ended: None, outcome: None, reason: None, stopped: None, ..last };
             tasks.insert(token.into(), task.clone());
-            *spell = Spell { holds: 1, ..Spell::default() };
+            *spell = Spell { holds: 1, taken_back: spell.taken_back.clone(), ..Spell::default() };
             self.emit("net:task", &task);
             self.write_log(&serde_json::json!({ "task": task }));
             return Some(task);
@@ -409,6 +419,20 @@ impl Net {
         let mut spells = self.0.spells.lock().unwrap();
         if let Some(spell) = spells.get_mut(token).filter(|s| s.holds > 0 && s.stopped.is_none()) {
             spell.stopped = Some((kind, why));
+        }
+    }
+
+    /// What its worker was asked taken back by the person, the worker about to
+    /// be stopped for it: the spell under way ends as stopped by them,
+    /// whatever had gone wrong in it before - they ask no more of it - and so
+    /// does each connection still open on it.
+    fn take_back(&self, token: &str) {
+        let mut spells = self.0.spells.lock().unwrap();
+        let Some(spell) = spells.get_mut(token) else { return };
+        spell.taken_back.store(true, Ordering::SeqCst);
+        if spell.holds > 0 {
+            (spell.failed, spell.why) = (false, None);
+            spell.stopped.get_or_insert(TAKEN_BACK);
         }
     }
 
@@ -625,6 +649,11 @@ impl TaskHandle {
                 self.net.spoil(&self.token, Some("Meno is offline"));
             }
         }
+    }
+
+    /// What its worker was asked taken back by the person (`Net::take_back`).
+    pub fn take_back(&self) {
+        self.net.take_back(&self.token);
     }
 
     /// Something in its spell under way went wrong - an answer that said it
@@ -885,6 +914,7 @@ impl Net {
         c.outcome = "failed".into();
         c.reason = Some(why.into());
         c.ended = Some(now_ms());
+        holding.said_taken_back(&mut c);
         self.record(&c);
         holding.spoil(why);
     }
@@ -935,6 +965,12 @@ impl Net {
                     }
                     c.sent = s - sent_before;
                     c.received = r - received_before;
+                    // (what it is for taken back by the person, its worker stopped: a service that says nothing would hold it open - closed now, both ways)
+                    if holding.said_taken_back(&mut c) {
+                        c.ended = Some(now_ms());
+                        self.record(&c);
+                        return;
+                    }
                     if holding.let_go(quiet) {
                         c.outcome = "done".into();
                         c.reason = Some(format!("nothing came either way for {} s; kept open", quiet.as_secs_f64()));
@@ -961,6 +997,10 @@ impl Net {
             c.reason = Some(why);
             c.stopped = holding.stopped().map(str::to_string);
             c.ended = Some(now_ms());
+            // (bytes on their way as its worker was stopped by the person: cut for that)
+            if !let_go {
+                holding.said_taken_back(&mut c);
+            }
             self.record(&c);
             return;
         }
@@ -985,6 +1025,7 @@ impl Net {
         c.outcome = "done".into();
         c.reason = Some(holding.said(ended));
         c.ended = Some(now_ms());
+        holding.said_taken_back(&mut c);
         self.record(&c);
     }
 }
@@ -998,6 +1039,8 @@ struct Holding {
     token: Option<String>,
     /// The purpose of its task, its consent looked at again where bytes wake it (`moved`).
     purpose: String,
+    /// Whether what its worker was asked has been taken back (`Spell::taken_back`).
+    taken_back: Arc<AtomicBool>,
     stir: Mutex<Stir>,
 }
 
@@ -1030,7 +1073,8 @@ impl Holding {
     fn new(net: &Net, token: Option<&str>, purpose: Option<&str>) -> Arc<Holding> {
         let (withdrawn, ends) = (net.0.withdrawn.load(Ordering::SeqCst), net.0.ends.load(Ordering::SeqCst));
         let stir = Stir { held: token.is_some(), last: Instant::now(), again: None, writing: 0, cut: None, withdrawn, ends, withheld: 0, host_last: false, stopped: None };
-        Arc::new(Holding { net: net.clone(), token: token.map(str::to_string), purpose: purpose.unwrap_or_default().to_string(), stir: Mutex::new(stir) })
+        let taken_back = token.and_then(|t| net.0.spells.lock().unwrap().get(t).map(|s| s.taken_back.clone())).unwrap_or_default();
+        Arc::new(Holding { net: net.clone(), token: token.map(str::to_string), taken_back, purpose: purpose.unwrap_or_default().to_string(), stir: Mutex::new(stir) })
     }
 
     /// The connection failed, or was refused: so did its run.
@@ -1119,6 +1163,19 @@ impl Holding {
     /// Where the chemist cut it, if they did.
     fn stopped(&self) -> Option<&'static str> {
         self.stir.lock().unwrap().stopped
+    }
+
+    /// A connection ended as its worker was stopped, what it was asked taken
+    /// back by the person: on the record as that, whatever closed it. Whether
+    /// it was.
+    fn said_taken_back(&self, c: &mut Connection) -> bool {
+        let taken_back = self.taken_back.load(Ordering::SeqCst);
+        if taken_back {
+            c.outcome = "done".into();
+            c.stopped = Some(TAKEN_BACK.0.into());
+            c.reason = Some(TAKEN_BACK.1.into());
+        }
+        taken_back
     }
 
     /// How it ended, in words (`HowEnded::said`), and the bytes of a closing not passed on, where there were some.
@@ -2016,6 +2073,82 @@ mod tests {
             assert_eq!(spells[0]["outcome"], "done");
             let conn = net.0.recent.lock().unwrap()[0].clone();
             assert_eq!((conn.task_id.as_deref(), conn.received), (spells[0]["id"].as_str(), 5));
+        });
+    }
+
+    #[test]
+    fn what_the_person_took_back_ends_stopped_by_them_its_connection_too_and_a_worker_gone_of_itself_failed() {
+        runtime().block_on(async {
+            let (net, port, _) = proxy_and_echo().await;
+            let told = net.told();
+            // (a service that takes the connection and answers nothing; and a port nothing listens on)
+            let silent = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
+            let to = silent.local_addr().unwrap().port();
+            tokio::spawn(async move {
+                let mut kept = Vec::new();
+                while let Ok((s, _)) = silent.accept().await {
+                    kept.push(s);
+                }
+            });
+            let dead = std::net::TcpListener::bind(("127.0.0.1", 0)).unwrap().local_addr().unwrap().port();
+            net.0.granted.lock().unwrap().insert("lookup-like".into());
+            let begin = || net.begin_resting("lookup-like", "Testing", Some(vec![format!("127.0.0.1:{to}"), format!("127.0.0.1:{dead}")])).unwrap();
+            let last = || spells_told(&told).last().cloned().unwrap();
+            let on_record = || net.0.recent.lock().unwrap().last().cloned().unwrap();
+
+            // (asked, waiting on the service, taken back: the worker stopped, its connection closing after - both as stopped by the person)
+            let task = begin();
+            task.resume();
+            let (mut c, _) = ask(port, to, Some(&task.token)).await;
+            c.write_all(b"hello").await.unwrap();
+            till(|| on_record().sent == 5).await;
+            task.take_back();
+            task.finish(false);
+            assert_eq!((last()["outcome"].as_str(), last()["stopped"].as_str(), last()["reason"].as_str()), (Some("done"), Some("person"), Some("stopped by you")));
+            // (its worker gone, the service still saying nothing: on the record at once, closed)
+            drop(c);
+            till(|| on_record().ended.is_some()).await;
+            let conn = on_record();
+            assert_eq!((conn.outcome.as_str(), conn.stopped.as_deref(), conn.reason.as_deref(), conn.sent), ("done", Some("person"), Some("stopped by you"), 5));
+
+            // (the same with bytes still on their way as it is stopped: cut for that, and no refusal)
+            let task = begin();
+            task.resume();
+            let (mut c, _) = ask(port, to, Some(&task.token)).await;
+            task.take_back();
+            task.finish(false);
+            c.write_all(b"hello").await.unwrap();
+            till(|| on_record().ended.is_some()).await;
+            assert_eq!((on_record().outcome.as_str(), on_record().stopped.as_deref()), ("done", Some("person")));
+            drop(c);
+
+            // (the same, its worker gone of itself: failed, its connection as it ended)
+            let task = begin();
+            task.resume();
+            let (c, _) = ask(port, to, Some(&task.token)).await;
+            task.finish(false);
+            assert_eq!((last()["outcome"].as_str(), last()["stopped"].is_null()), (Some("failed"), true));
+            drop(c);
+            till(|| on_record().ended.is_some()).await;
+            assert_eq!((on_record().outcome.as_str(), on_record().stopped.as_deref()), ("done", None));
+
+            // (a connection had failed before it was taken back: that one on the record as failed, what was taken back as stopped)
+            let task = begin();
+            task.resume();
+            let (_, status) = ask(port, dead, Some(&task.token)).await;
+            assert_eq!(status, "HTTP/1.1 502 Bad Gateway");
+            till(|| on_record().ended.is_some()).await;
+            assert_eq!(on_record().outcome, "failed");
+            task.take_back();
+            task.finish(false);
+            assert_eq!((last()["outcome"].as_str(), last()["stopped"].as_str(), last()["reason"].as_str()), (Some("done"), Some("person"), Some("stopped by you")));
+
+            // (nothing under way: nothing to take back, and nothing told)
+            let task = begin();
+            let before = spells_told(&told).len();
+            task.take_back();
+            task.finish(true);
+            assert_eq!((spells_told(&told).len(), net.running()), (before, 0));
         });
     }
 

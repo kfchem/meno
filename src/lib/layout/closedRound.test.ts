@@ -70,6 +70,14 @@ describe("a large ring closed round from two small rings it meets at an atom", (
     angles.forEach((a, i) => i !== meet && expect(a).toBeGreaterThan(95));
   }, measured(1200));
 
+  // (PubChem's structure. Which side its phenyl goes hangs on the last digits of the ring: closed less exactly it went to the other, and the drawing read worse by 4)
+  it("cytochalasin B: the ring settled to the last digits, its phenyl on the side that reads better", () => {
+    const g = fromSmiles("C[C@@H]1CCC[C@H](/C=C/C(=O)O[C@]23[C@@H](/C=C/C1)[C@@H](C(=C)[C@H]([C@H]2[C@@H](NC3=O)CC4=CC=CC=C4)C)O)O");
+    const { d, faults } = drawn(g);
+    expect(faults).toEqual(NONE);
+    expect(measureLaidOut(g, d).score).toBeLessThan(11);
+  }, measured(3000));
+
   it("cytochalasin D: its isoindolone regular, no fault, its centres as given, and the acetate's O and the lactam's clear of each other", () => {
     const g = fromSmiles(smilesOf("Cytochalasin D"));
     const { d, L, bonds, faults } = drawn(g);

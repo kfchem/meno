@@ -1,9 +1,7 @@
-import * as THREE from "three";
 import { devicePx, thinLine } from "../pageGl/units";
 import { useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useEditor } from "../store";
-import { COLORS, ALPHA } from "../../../theme/colors";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { useDrawnLayout } from "./drawnLayoutContext";
 import { bondMoveSnap, computeMoveSnap, onAnotherAtom, onOneAxis, snapAngleAbout } from "../utils/moveSnap";
@@ -12,22 +10,16 @@ import { mergeTarget } from "../utils/dropMerge";
 import { bondLengthFrom } from "../utils/magnified";
 import { FREE_BLEND_S, MOVE_SPRING, SNAP_SPRING, easeOutCubic, springAngle, springPoint } from "../utils/angleSpring";
 import { TAU, follow } from "../../../theme/motion";
-import { DRAG_DOT_RADIUS_RATIO, dragDotPoints, type DotPoint } from "../utils/dragDots";
-import { BLEND_ONCE } from "./blendOnce";
-import { easeOutBack, easeOutCubic as ringOpacity, ringStep } from "./ringTiming";
+import { useDragLines, type DragLine } from "./dragLines";
 
 // Preview for moving an atom without mutating coordinates during drag.
 // - Works out where the atom snaps to, springing towards it, and publishes
 //   that as the drag's preview: the drawing itself (DrawnLayout) lays the
 //   atom out there, bonds, wedges, joins and label alike, so a drag is drawn
 //   exactly as the drop will be.
-// - Draws only what is not the drawing: thin highlight lines from the
-//   neighbours to the pointer, a dot at the pointer, and a small dot at each
-//   end of those lines (`dragDotPoints`) in the lines' own colour and
-//   strength, coming in as the drag begins and going out as it ends, as the
-//   ring behind an atom does (components/ringTiming). The lines and dots
-//   blend into each pixel once (components/blendOnce), so the whole preview
-//   is one even blue where its shapes overlap.
+// - Draws only what is not the drawing: thin lines from the neighbours to
+//   the pointer and a small dot at each of their ends, in the one look of
+//   whatever is moved or drawn out (components/dragLines).
 // - A bond dragged by itself (`moveDrag.bond`): the shift its two atoms go
 //   by springs to where it snaps (utils/moveSnap `bondMoveSnap`) and eases
 //   onto the pointer's way where it goes freely; published as where its first
@@ -39,32 +31,15 @@ export default function MovePreview2D() {
   const { camera, gl, invalidate } = useThree();
   // The drawing's own line, in world units.
   const lineWidthWorld = useDrawnLayout().opts.lineWidthPx;
-  const thinInst = useRef<THREE.InstancedMesh>(null!);
-  const cursorDot = useRef<THREE.Mesh>(null!);
-  const cursorDotOutline = useRef<THREE.Mesh>(null!);
-  // the rings at the ends of the thin lines: where they are now (null when
-  // the frame has no drag), where they last were, and how far in they are
-  const ringInst = useRef<THREE.InstancedMesh>(null!);
-  const ringsNow = useRef<DotPoint[] | null>(null);
-  const ringsAt = useRef<DotPoint[]>([]);
-  const ringsIn = useRef(0);
-  // one thin line per neighbour of the dragged atom
-  const countCap = Math.max(model.bonds.length, 1);
-  // (a ring at each end of the lines: the atoms, and the pointer's)
-  const ringCap = model.atoms.length + 2;
-  // temp transforms
-  const tmpM = useRef(new THREE.Matrix4());
-  const tmpQ = useRef(new THREE.Quaternion());
+  const marks = useDragLines();
+  // the lines the drag has at this frame (null when the frame has no drag)
+  const now = useRef<DragLine[] | null>(null);
 
   // spring state for snapped angle
   const curAngRef = useRef(0);
   const angVelRef = useRef(0);
   const lastActiveRef = useRef(false);
   const lastAtomIdRef = useRef<number | null>(null);
-  // how far the preview's lines and dot are in view: in as a drag starts,
-  // out after it, from where they last were
-  const seenRef = useRef(0);
-  const thinOpacityRef = useRef<number>(ALPHA.highlight);
   // For deg>=2 candidate-based snapping
   const centerRef = useRef<{ x: number; y: number } | null>(null);
   const radiusRef = useRef(NOMINAL_BOND_LENGTH);
@@ -88,69 +63,18 @@ export default function MovePreview2D() {
   const bondFollow = useRef<{ from: { x: number; y: number }; t0: number } | null>(null);
 
   useFrame((_, dtRaw) => {
-    ringsNow.current = null;
+    now.current = null;
     frame(dtRaw);
-    ringsFrame(dtRaw);
+    // (as wide as the drawing's lines - thinner than a device pixel, a device pixel wide and as much fainter: pageGl/units `thinLine`)
+    const pen = thinLine(lineWidthWorld, devicePx((camera as { zoom?: number }).zoom || 1, gl.getPixelRatio()));
+    if (marks.frame(now.current, pen, dtRaw)) invalidate();
   });
-
-  /** The rings' frame: in while a drag shows lines, out from where they last were once it does not. */
-  function ringsFrame(dtRaw: number) {
-    const m = ringInst.current;
-    if (!m) return;
-    const inward = ringsNow.current != null;
-    if (ringsNow.current) ringsAt.current = ringsNow.current;
-    const u = ringStep(ringsIn.current, inward, Math.min(Math.max(dtRaw || 0.016, 0.001), 0.05));
-    ringsIn.current = u;
-    if (u === 0 && !inward) ringsAt.current = [];
-    const pts = ringsAt.current;
-    const size = DRAG_DOT_RADIUS_RATIO * NOMINAL_BOND_LENGTH * Math.max(0, easeOutBack(u));
-    let n = 0;
-    if (size > 1e-5) {
-      for (const p of pts) {
-        if (n >= ringCap) break;
-        tmpQ.current.identity();
-        tmpM.current.compose(new THREE.Vector3(p.x, p.y, -0.02), tmpQ.current, new THREE.Vector3(size, size, 1));
-        m.setMatrixAt(n++, tmpM.current);
-      }
-    }
-    m.count = n;
-    m.visible = n > 0;
-    m.instanceMatrix.needsUpdate = true;
-    (m.material as THREE.MeshBasicMaterial).opacity = thinOpacityRef.current * ringOpacity(u);
-    // (in motion: drawn again; at rest in, as the drag moves it)
-    if (inward ? u < 1 : u > 0) invalidate();
-  }
 
   function frame(dtRaw: number) {
     // Preview follows the pointer while dragging (on-demand rendering).
     if (moveDrag.active) invalidate();
-    const mThin = thinInst.current;
-    if (!mThin || !cursorDot.current) return;
-    const live = moveDrag.active && moveDrag.atomId != null && !!moveDrag.pointer;
-    const seenTo = live ? 1 : 0;
-    if (seenRef.current !== seenTo) {
-      const n = follow(seenRef.current, seenTo, Math.min(dtRaw, 1 / 20), TAU.quick);
-      seenRef.current = Math.abs(n - seenTo) < 0.01 ? seenTo : n;
-    }
-    const dotMat = cursorDot.current.material as THREE.MeshBasicMaterial;
-    if (!live && seenRef.current > 0) {
-      // let go: what was shown goes out of view where it was
-      const matThin = mThin.material as THREE.MeshBasicMaterial | undefined;
-      if (matThin) matThin.opacity = thinOpacityRef.current * seenRef.current;
-      dotMat.opacity = ALPHA.highlight * seenRef.current;
-      invalidate();
-      return;
-    }
-    dotMat.opacity = ALPHA.highlight * seenRef.current;
-
-    // hide by default
-    mThin.count = 0;
-    mThin.visible = false;
-    cursorDot.current.visible = false;
-    if (cursorDotOutline.current) cursorDotOutline.current.visible = false;
 
     if (!moveDrag.active || moveDrag.atomId == null || !moveDrag.pointer) {
-      mThin.instanceMatrix.needsUpdate = true;
       angVelRef.current = 0;
       lastActiveRef.current = false;
       mergeOnto.current = null;
@@ -160,10 +84,7 @@ export default function MovePreview2D() {
 
     const moving = model.atoms.find((x) => x.id === moveDrag.atomId);
     const ptr = moveDrag.pointer;
-    if (!moving || !ptr) {
-      mThin.instanceMatrix.needsUpdate = true;
-      return;
-    }
+    if (!moving || !ptr) return;
     if (moveDrag.bond) {
       drawBond(moveDrag.bond, moving, ptr, dtRaw);
       lastActiveRef.current = true;
@@ -182,17 +103,6 @@ export default function MovePreview2D() {
     const L = NOMINAL_BOND_LENGTH;
     // (as the drop measures it - a magnified atom's bond is longer: utils/dropOutcome)
     const bondL = bondLengthFrom(model.atoms, moving.id);
-    const zoom = (camera as any)?.zoom || 1;
-    // (as wide as the drawing's lines - thinner than a device pixel, a device pixel wide and as much fainter: pageGl/units `thinLine`)
-    const thinLn = thinLine(lineWidthWorld, devicePx(zoom, gl.getPixelRatio()));
-    const thinW = thinLn.width;
-
-    // opacity for thin highlights; reduce overlap darkening
-    const baseOpacity = ALPHA.highlight;
-    const op = baseOpacity / Math.sqrt(Math.max(1, deg));
-    const matThin = mThin.material as THREE.MeshBasicMaterial | undefined;
-    thinOpacityRef.current = Math.max(0.18, Math.min(baseOpacity, op)) * thinLn.ink;
-    if (matThin) matThin.opacity = thinOpacityRef.current * seenRef.current;
 
     // determine snapping for deg cases
     const justActivated =
@@ -326,44 +236,13 @@ export default function MovePreview2D() {
       pyPrev += (mergeOnto.current.y - pyPrev) * mergeSeenRef.current;
     }
 
-    // Draw preview lines
-    // 1) thin neighbors -> cursor
-    if (deg > 0 && mThin) {
-      let thinCount = 0;
-      for (const id of nbrIds) {
-        const nb = model.atoms.find((a) => a.id === id);
-        if (!nb) continue;
-        const dx = ptr.x - nb.x;
-        const dy = ptr.y - nb.y;
-        const len = Math.max(1e-6, Math.hypot(dx, dy));
-        const ang = Math.atan2(dy, dx);
-        tmpQ.current.setFromAxisAngle(new THREE.Vector3(0, 0, 1), ang);
-        tmpM.current.compose(
-          new THREE.Vector3(nb.x + dx * 0.5, nb.y + dy * 0.5, -0.04),
-          tmpQ.current,
-          new THREE.Vector3(len, thinW, 1)
-        );
-        mThin.setMatrixAt(thinCount++, tmpM.current);
-      }
-      mThin.count = thinCount;
-      mThin.visible = thinCount > 0;
-      mThin.instanceMatrix.needsUpdate = true;
-    }
     // Where the drawing puts the atom: every layer lays it out there.
     if (Number.isFinite(pxPrev) && Number.isFinite(pyPrev)) {
       setMoveDragPreview(pxPrev, pyPrev);
     }
 
-    // cursor dot (deg >= 2)
-    if (deg >= 2 && cursorDot.current) {
-      const rWorld = thinW * 0.5;
-      cursorDot.current.position.set(ptr.x, ptr.y, -0.035);
-      cursorDot.current.scale.set(rWorld, rWorld, 1);
-      cursorDot.current.visible = true;
-      if (cursorDotOutline.current) cursorDotOutline.current.visible = false;
-    }
-
-    if (deg > 0) ringsNow.current = dragDotPoints([...nbrIds.map((id) => model.atoms.find((a) => a.id === id)), ptr].filter((p): p is DotPoint => !!p));
+    // the thin lines: from each neighbour to the pointer
+    now.current = model.atoms.filter((a) => nbrIds.includes(a.id)).map((nb) => [nb, ptr]);
     lastActiveRef.current = true;
     lastAtomIdRef.current = moving.id;
   }
@@ -375,7 +254,6 @@ export default function MovePreview2D() {
     ptr: { x: number; y: number },
     dtRaw: number,
   ) {
-    const mThin = thinInst.current;
     const other = model.atoms.find((x) => x.id === drag.with);
     if (!other) return;
     const way = { x: ptr.x - drag.from.x, y: ptr.y - drag.from.y };
@@ -410,7 +288,7 @@ export default function MovePreview2D() {
       { atom: first, far: other.id, at: { x: first.x + held.x, y: first.y + held.y } },
       { atom: other, far: first.id, at: { x: other.x + held.x, y: other.y + held.y } },
     ];
-    const lines: [{ x: number; y: number }, { x: number; y: number }][] = [[ends[0].at, ends[1].at]];
+    const lines: DragLine[] = [[ends[0].at, ends[1].at]];
     for (const end of ends) {
       for (const b of model.bonds) {
         const nb = b.a === end.atom.id && b.b !== end.far ? b.b : b.b === end.atom.id && b.a !== end.far ? b.a : null;
@@ -418,83 +296,8 @@ export default function MovePreview2D() {
         if (n) lines.push([n, end.at]);
       }
     }
-    const zoom = (camera as any)?.zoom || 1;
-    const thinLn = thinLine(lineWidthWorld, devicePx(zoom, gl.getPixelRatio()));
-    const matThin = mThin.material as THREE.MeshBasicMaterial | undefined;
-    thinOpacityRef.current = Math.max(0.18, Math.min(ALPHA.highlight, ALPHA.highlight / Math.sqrt(lines.length))) * thinLn.ink;
-    if (matThin) matThin.opacity = thinOpacityRef.current * seenRef.current;
-    let count = 0;
-    for (const [p, q] of lines) {
-      if (count >= countCap) break;
-      const dx = q.x - p.x;
-      const dy = q.y - p.y;
-      tmpQ.current.setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.atan2(dy, dx));
-      tmpM.current.compose(new THREE.Vector3(p.x + dx * 0.5, p.y + dy * 0.5, -0.04), tmpQ.current, new THREE.Vector3(Math.max(1e-6, Math.hypot(dx, dy)), thinLn.width, 1));
-      mThin.setMatrixAt(count++, tmpM.current);
-    }
-    mThin.count = count;
-    mThin.visible = count > 0;
-    mThin.instanceMatrix.needsUpdate = true;
-    ringsNow.current = dragDotPoints(lines.flat());
+    now.current = lines;
   }
 
-  return (
-    <group>
-      <instancedMesh
-        ref={thinInst}
-        name="drag lines"
-        key={"mv-lines-" + countCap}
-        args={[undefined as any, undefined as any, countCap]}
-        frustumCulled={false}
-        visible={false}
-      >
-        <planeGeometry args={[1, 1]} />
-        <meshBasicMaterial
-          color={COLORS.highlight}
-          transparent
-          opacity={ALPHA.highlight}
-          depthWrite={false}
-          depthTest={true}
-          toneMapped={false}
-          {...BLEND_ONCE}
-        />
-      </instancedMesh>
-      <instancedMesh
-        ref={ringInst}
-        name="drag rings"
-        key={"mv-rings-" + ringCap}
-        args={[undefined as any, undefined as any, ringCap]}
-        frustumCulled={false}
-        visible={false}
-      >
-        <circleGeometry args={[1, 64]} />
-        <meshBasicMaterial color={COLORS.highlight} transparent opacity={0} depthWrite={false} depthTest={true} toneMapped={false} {...BLEND_ONCE} />
-      </instancedMesh>
-      <mesh ref={cursorDot} frustumCulled={false} visible={false}>
-        <circleGeometry args={[1, 32]} />
-        <meshBasicMaterial
-          color={COLORS.highlight}
-          transparent
-          opacity={ALPHA.highlight}
-          depthWrite={false}
-          depthTest={true}
-          toneMapped={false}
-          {...BLEND_ONCE}
-        />
-      </mesh>
-      {/* outline disabled: we match highlight color/opacity and draw behind bonds */}
-      <mesh ref={cursorDotOutline} frustumCulled={false} visible={false}>
-        <ringGeometry args={[0.9, 1, 48]} />
-        <meshBasicMaterial
-          color={COLORS.highlight}
-          transparent
-          opacity={ALPHA.highlight}
-          depthWrite={false}
-          depthTest={true}
-          toneMapped={false}
-          {...BLEND_ONCE}
-        />
-      </mesh>
-    </group>
-  );
+  return <primitive object={marks.object} />;
 }

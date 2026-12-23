@@ -25,8 +25,8 @@ export type NetTask = {
   outcome?: "done" | "failed" | null;
   /** Why it failed, or what stopped it, where it said. */
   reason?: string | null;
-  /** Where the chemist stopped it while it was under way: Meno set to work offline, or its yes withdrawn (net.rs `Task::stopped`). */
-  stopped?: "offline" | "withdrawn" | null;
+  /** Where the chemist stopped it while it was under way: Meno set to work offline, its yes withdrawn, or what it was asked taken back - Stop, Escape, another name typed (net.rs `Task::stopped`). */
+  stopped?: "offline" | "withdrawn" | "person" | null;
 };
 
 /** One connection, or one refused. */
@@ -43,8 +43,8 @@ export type NetConnection = {
   received: number;
   outcome: "open" | "done" | "failed" | "blocked";
   reason?: string | null;
-  /** Cut as the chemist stopped its task (`NetTask.stopped`): on the record as refused, no refusal of theirs on its card. */
-  stopped?: "offline" | "withdrawn" | null;
+  /** Cut as the chemist stopped its task (`NetTask.stopped`): on the record as refused, no refusal of theirs on its card - or, what it was asked taken back, as stopped by them. */
+  stopped?: "offline" | "withdrawn" | "person" | null;
 };
 
 /** A purpose's first use of the network, waiting on the user's yes or no. */
