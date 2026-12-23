@@ -19,7 +19,7 @@ import { noteTurns } from "../store/turnJournal";
 import { noteFrames } from "../store/frameJournal";
 import type { Turn3D } from "../store/types";
 import type { View3D } from "./tools";
-import { addSaid } from "./ops";
+import { addSaid, refusedInstead } from "./ops";
 import { leftRoom, OUTSIDE_TOO, PAST_THE_FRAME, reachedPast } from "./reach";
 import { inScope, SEEN_KINDS, seenId, type Scope, type Selected } from "./scope";
 import { argsRefusal, entryOf, pageMoved, rightOf, toolsFor as tableTools, type Context, type Offered } from "./table";
@@ -46,11 +46,11 @@ export type Connection = {
   id: string;
   to: string;
   /**
-   * The request sent; its reply, whole - with `heard`, given each part of its words as it comes, where the connection can. `went`:
-   * called as the request goes out, by a connection that waits for anything first - the person's yes, its program's start. One that
-   * failed, or was stopped, without calling it sent nothing.
+   * The request sent; its reply, whole - with `heard`, given each part of its words as it comes, where the connection can. `request`
+   * is asked for once, as it goes out - after whatever the connection waits for first: the person's yes, its program's start - and
+   * holds what may go then. One that failed, or was stopped, without asking for it sent nothing.
    */
-  send(request: ModelRequest, heard?: (text: string) => void, went?: () => void): Promise<ModelReply>;
+  send(request: () => ModelRequest, heard?: (text: string) => void): Promise<ModelReply>;
   /** What is under way ended where it is - failing at once, in `why`; not gone out yet, it never goes - where the connection can end it. */
   stop?(why: string): void;
   /**
@@ -147,10 +147,22 @@ const NOT_YET: ReadonlyMap<string, string> = new Map([
 /** Why a call was not done where the person's Stop came first - before it, or while it waited. */
 export const stoppedBefore = (tool: string): string => `Stopped before ${NOT_YET.get(tool) ?? "this was done"}`;
 
+/** What a reading is answered where the conversation may not read - and what one is sent as, where *May read* was switched off before it was sent. */
+const MAY_NOT_READ = "This conversation may not read the page";
+
+/**
+ * What the conversation read that was not sent to its model: the answers of its reading tools, given or refused, that no reply of the
+ * model follows. A session outside Meno's are neither: they were answered as they were made, and are never sent to a model.
+ */
+export function readNotSent(c: Conversation): ReadonlySet<Said> {
+  const last = c.said.reduce((at, x, i) => (x.by === "model" && !x.outside ? i : at), -1);
+  return new Set(c.said.slice(last + 1).filter((x) => x.by === "tool" && !x.outside && rightOf(x.tool) === "read" && x.answer !== MAY_NOT_READ));
+}
+
 /** Why a conversation with `rights` may not make a call that takes `right`; null, where it may. */
 const notLet = (right: ReturnType<typeof rightOf>, rights: Conversation["rights"] | undefined): string | null =>
   right === "read" && !rights?.read
-    ? "This conversation may not read the page"
+    ? MAY_NOT_READ
     : right === "propose" && !rights?.propose
       ? "This conversation may not propose changes: the person has not let it"
       : null;
@@ -389,8 +401,7 @@ export async function runTurn(o: {
   // (a turn that fails part way - a tool that throws, a reply not as one is - ends there, saying why: its changes kept to keep or discard)
   try {
     for (let replies = 0; ; replies++) {
-      const c = conversation();
-      if (!c) return { sent: true, stopped: "gone", ...madeSoFar() };
+      if (!conversation()) return { sent: true, stopped: "gone", ...madeSoFar() };
       if (stopped()) {
         keep([{ by: "meno", text: "Stopped, as asked.", at: now() }]);
         return { sent: true, stopped: "asked", ...madeSoFar() };
@@ -399,16 +410,25 @@ export async function runTurn(o: {
         keep([{ by: "meno", text: `Stopped at the limit of ${limits.replies} replies for one message.`, at: now() }]);
         return { sent: true, stopped: "limit", ...madeSoFar() };
       }
-      const request: ModelRequest = { told: toldFor(scopeOf(c)), said: saidToSend(doc.getState(), c, !!connection.pictures), tools: toolsFor(c, looks) };
-      // (in the send log as it goes out, not before: one stopped or not allowed till then went nowhere)
-      const carried = { to: connection.to, things: gave, ...(pictured.length ? { pictures: pictured } : {}), chars: chars(withoutPictures(request.said)) + request.told.length };
-      let logged = false;
-      const went = () => {
-        if (!logged) keep([], [{ at: now(), ...carried }]);
-        logged = true;
+      // (made as it goes out, and in the send log then: what was moved out of the frame or switched off while the connection waited is
+      //  not in it, and one stopped or not allowed till then went nowhere)
+      const request = (): ModelRequest => {
+        const was = conversation();
+        // (what was read and has not gone to the model yet does not go: it is told that it may not read, as of any reading refused)
+        if (was && !was.rights.read) {
+          const held = readNotSent(was);
+          doc.amend((d) => refusedInstead(d, id, held, MAY_NOT_READ), { unsaved: true });
+          gave = [];
+          pictured = [];
+        }
+        const c = conversation();
+        if (!c) throw new Error("There is no such conversation");
+        const made = { told: toldFor(scopeOf(c)), said: saidToSend(doc.getState(), c, !!connection.pictures), tools: toolsFor(c, looks) };
+        keep([], [{ at: now(), to: connection.to, things: gave, ...(pictured.length ? { pictures: pictured } : {}), chars: chars(withoutPictures(made.said)) + made.told.length }]);
+        gave = [];
+        pictured = [];
+        return made;
       };
-      gave = [];
-      pictured = [];
       let reply: ModelReply;
       // (its words as they come: shown till the reply is whole)
       let soFar = "";
@@ -417,9 +437,9 @@ export async function runTurn(o: {
           soFar += text;
           o.heard?.(soFar);
         };
-        reply = await connection.send(request, hear, went);
-        went();
+        reply = await connection.send(request, hear);
       } catch (e) {
+        if (!conversation()) return { sent: true, stopped: "gone", ...madeSoFar() };
         // (ended by Stop as it came: what it had said so far kept as its words, and said to have stopped)
         if (stopped()) {
           keep([...(soFar ? [{ by: "model" as const, text: soFar, at: now() }] : []), { by: "meno", text: "Stopped, as asked.", at: now() }]);

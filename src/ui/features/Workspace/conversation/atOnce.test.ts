@@ -12,8 +12,9 @@ import { addConversation, updateConversation } from "./ops";
 import { callLine, exchangeRows } from "./said";
 import { scriptedModel } from "./scripted";
 import { entryOf, type Args, type Entry } from "./table";
-import { stoppedBefore, type ModelReply, type ModelRequest } from "./turn";
+import { readNotSent, stoppedBefore, type ModelReply, type ModelRequest } from "./turn";
 import type { ToolCall } from "./tools";
+import type { Conversation, Said } from "./types";
 
 const ASK: ToolCall = { tool: "ask", args: { id: "structure:1", question: "Which atom is the oxygen?" } };
 const READ: ToolCall = { tool: "read", args: { id: "structure:1" } };
@@ -263,5 +264,204 @@ describe("a right switched off while a call waits", () => {
       await p.send([{ text: "", calls: [PUT] }, { text: "There." }]);
       expect(p.atoms()).toBe(5);
     }
+  });
+});
+
+/** A connection that waits before each request goes out, as one does for the person's yes: let go, the request is asked for and answered. */
+function waiting(replies: readonly ModelReply[], went: ModelRequest[]) {
+  const gates: (() => void)[] = [];
+  let k = 0;
+  setConnectionMaker(() => ({
+    id: "waits",
+    to: "api.example.com",
+    send: async (request) => {
+      await new Promise<void>((r) => gates.push(r));
+      went.push(request());
+      return replies[k++] ?? { text: "" };
+    },
+  }));
+  return { gates, go: async (n: number) => (await vi.waitFor(() => expect(gates.length).toBeGreaterThan(n)), gates[n]()) };
+}
+const answersIn = (r: ModelRequest) => r.said.flatMap((s) => (s.by === "tool" ? [[s.tool, s.ok ? "given" : s.answer]] : []));
+
+describe("May read switched off after something was read", () => {
+  it("before it was sent: the model is told that it may not read, once for each reading, and the send log names nothing of the page", async () => {
+    const p = page();
+    const done = p.send([{ text: "", calls: [READ, PUT, { tool: "read", args: { id: "structure:99" } }, ASK] }, { text: "I see." }, { text: "Still." }]);
+    await vi.waitFor(() => expect(p.store.getState().asked).not.toBeNull());
+    allow(p, { read: false });
+    await done;
+    const told = [["read", NOT_READ], ["put", "given"], ["read", NOT_READ], ["ask", NOT_READ]];
+    expect(answersIn(p.requests[1])).toEqual(told);
+    expect(JSON.stringify(p.requests[1].said)).not.toMatch(/atom:[12]\b|"smiles":"CO"/);
+    expect(p.requests[1].tools.map((t) => t.name)).toEqual(["put", "change"]);
+    expect(p.doc.getState().conversations![0].sent.flatMap((s) => s.things)).toEqual([]);
+    // (the card says the same of each)
+    expect(p.lines().filter((l) => l === `Not done: ${NOT_READ}`)).toHaveLength(3);
+    // (and it stays so: switched on again, what was held back is not sent after all)
+    allow(p, { read: true });
+    await p.store.getState().sendToConversation(1, "And now?");
+    expect(answersIn(p.requests[2])).toEqual(told);
+  });
+
+  it("before it was sent, its turn stopped meanwhile: the next message does not send it either", async () => {
+    const p = page();
+    const done = p.send([{ text: "", calls: [READ, ASK] }]);
+    await vi.waitFor(() => expect(p.store.getState().asked).not.toBeNull());
+    p.stop();
+    await done;
+    allow(p, { read: false });
+    await p.send([{ text: "Yes." }]);
+    expect(answersIn(p.requests[1])).toEqual([["read", NOT_READ], ["ask", NOT_READ]]);
+    expect(JSON.stringify(p.requests[1].said)).not.toContain("atom:");
+  });
+
+  it("after it was sent: it stays in the conversation, as what was said does", async () => {
+    const p = page();
+    await p.send([{ text: "", calls: [READ] }, { text: "Methanol." }]);
+    allow(p, { read: false });
+    await p.send([{ text: "Yes." }]);
+    expect(answersIn(p.requests[2])).toEqual([["read", "given"]]);
+    expect(p.lines()[0]).not.toContain("Not done");
+  });
+
+  it("off and on again before anything goes out: it is sent, as it may be", async () => {
+    const p = page();
+    const done = p.send([{ text: "", calls: [READ, ASK] }, { text: "I see." }]);
+    await vi.waitFor(() => expect(p.store.getState().asked).not.toBeNull());
+    allow(p, { read: false });
+    allow(p, { read: true });
+    await done;
+    expect(answersIn(p.requests[1])[0]).toEqual(["read", "given"]);
+    expect(p.doc.getState().conversations![0].sent.flatMap((s) => s.things).map((t) => t.id)).toEqual(["structure:1"]);
+  });
+
+  it("as the request waits to go out, on the person's yes: nothing read is in it, nor in the send log", async () => {
+    const p = page();
+    const went: ModelRequest[] = [];
+    const { go } = waiting([{ text: "", calls: [READ] }, { text: "I see." }], went);
+    const done = p.store.getState().sendToConversation(1, "Go on.");
+    await go(0);
+    await vi.waitFor(() => expect(p.said().some((s) => s.by === "tool")).toBe(true));
+    await new Promise((r) => setTimeout(r, 0));
+    allow(p, { read: false });
+    await go(1);
+    await done;
+    expect(answersIn(went[1])).toEqual([["read", NOT_READ]]);
+    expect(went[1].tools.map((t) => t.name)).toEqual(["put", "change"]);
+    expect(p.doc.getState().conversations![0].sent.map((s) => s.things)).toEqual([[], []]);
+  });
+
+  it("as the request waits to go out, a structure moved out of the frame or the conversation taken away: neither goes", async () => {
+    for (const gone of [false, true]) {
+      const p = page();
+      const went: ModelRequest[] = [];
+      const { go } = waiting([{ text: "", calls: [READ] }, { text: "I see." }], went);
+      const done = p.store.getState().sendToConversation(1, "Go on.");
+      await go(0);
+      await vi.waitFor(() => expect(p.said().some((s) => s.by === "tool")).toBe(true));
+      await new Promise((r) => setTimeout(r, 0));
+      if (gone) while (p.doc.undo());
+      else p.doc.edit("move", (d) => ({ ...d, model: { ...d.model, atoms: d.model.atoms.map((a) => ({ ...a, x: a.x + 500 })) } }));
+      await go(1);
+      await done;
+      expect(went.slice(1).map(answersIn)).toEqual(gone ? [] : [[["read", "given"]]]);
+      expect(JSON.stringify(went[1]?.said ?? [])).not.toContain("atom:");
+      expect(p.store.getState().talking[1]).toMatchObject({ running: false });
+    }
+  });
+
+  it("the question before the person goes from the page at once - this conversation's alone", async () => {
+    const p = page();
+    p.doc.edit("conversation", (d) => addConversation(d, { x0: 100, y0: -5, x1: 160, y1: 40 }));
+    const done = p.send([{ text: "", calls: [ASK] }, { text: "I see." }]);
+    await vi.waitFor(() => expect(p.store.getState().asked).not.toBeNull());
+    p.store.getState().updateConversation(2, { rights: { read: false } });
+    allow(p, { propose: false });
+    expect(p.store.getState().asked).not.toBeNull();
+    allow(p, { read: false });
+    expect(p.store.getState().asked).toBeNull();
+    await done;
+    expect(p.lines()).toEqual([`Not done: ${NOT_READ}`]);
+  });
+});
+
+describe("what was read and is not sent yet", () => {
+  const tool = (name: string, at: number, more: object = {}) => ({ by: "tool", tool: name, answer: { n: at }, ok: true, at, ...more }) as Said;
+  const model = (at: number, more: object = {}) => ({ by: "model", text: "", at, ...more }) as Said;
+  const of = (said: Said[]) => [...readNotSent({ said } as unknown as Conversation)].map((s) => s.at);
+
+  it("the readings no reply of the model follows, given or refused; never a change, nor what a session outside Meno read", () => {
+    expect(of([])).toEqual([]);
+    expect(of([tool("read", 1)])).toEqual([1]);
+    expect(of([model(1), tool("read", 2), model(3), tool("list", 4), tool("put", 5), tool("ask", 6, { ok: false }), { by: "meno", text: "Stopped, as asked.", at: 7 }])).toEqual([4, 6]);
+    // (a session's call and its answer: no reply of the model, and nothing of the model's)
+    expect(of([model(1), tool("read", 2), model(3, { outside: true }), tool("read", 4, { outside: true })])).toEqual([2]);
+    expect(of([model(1), tool("read", 2), model(3)])).toEqual([]);
+  });
+});
+
+describe("what a conversation may do is no part of the page's history", () => {
+  const rights = (p: ReturnType<typeof page>, id = 1) => p.doc.getState().conversations!.find((c) => c.id === id)!.rights;
+
+  it("switching adds no step and clears no redo; undo and redo leave it; the file is to be saved", () => {
+    const p = page();
+    p.doc.edit("draw", (d) => ({ ...d, model: { ...d.model, atoms: d.model.atoms.map((a) => ({ ...a, x: a.x + 1 })) } }));
+    p.doc.undo();
+    p.doc.markSaved();
+    const was = p.doc.history();
+    allow(p, { propose: false });
+    expect(p.doc.history()).toEqual({ ...was, dirty: true });
+    p.doc.redo();
+    expect(rights(p)).toEqual({ read: true, propose: false });
+    p.doc.undo();
+    p.doc.undo();
+    expect(rights(p)).toEqual({ read: true, propose: false });
+    // (undone past where it was put down and done again: as it was switched last)
+    while (p.doc.undo());
+    expect(p.doc.getState().conversations ?? []).toEqual([]);
+    while (p.doc.redo());
+    expect(rights(p)).toEqual({ read: true, propose: false });
+  });
+
+  it("taken away, and brought back by undo: as it was switched last", () => {
+    const p = page();
+    allow(p, { read: false });
+    p.store.getState().removeConversation(1);
+    p.doc.undo();
+    expect(rights(p)).toEqual({ read: false, propose: true });
+  });
+
+  it("switched while a turn makes changes: they are one step still, and Discard takes back all the card counts, and leaves the switch", async () => {
+    const p = page();
+    const before = p.doc.getState().model;
+    const done = p.send([{ text: "", calls: [PUT, ASK] }, { text: "", calls: [PUT] }, { text: "There." }]);
+    await vi.waitFor(() => expect(p.store.getState().asked).not.toBeNull());
+    allow(p, { read: false });
+    await done;
+    expect(p.atoms()).toBe(8);
+    expect(p.store.getState().talking[1].changes).toBe("Put down 2 structures, as one undo step.");
+    expect(p.store.getState().discardConversationChanges(1)).toBe("dropped");
+    expect(p.doc.getState().model).toBe(before);
+    expect(rights(p)).toEqual({ read: false, propose: true });
+  });
+
+  it("switched between Discard's changes and Discard: it still takes them back", async () => {
+    const p = page();
+    const before = p.doc.getState().model;
+    await p.send([{ text: "", calls: [PUT] }, { text: "There." }]);
+    allow(p, { propose: false });
+    expect(p.store.getState().discardConversationChanges(1)).toBe("dropped");
+    expect(p.doc.getState().model).toBe(before);
+    expect(rights(p).propose).toBe(false);
+  });
+
+  it("whether it sees the whole page, which it reaches, is a step as before", () => {
+    const p = page();
+    const { undoDepth } = p.doc.history();
+    p.store.getState().updateConversation(1, { wholePage: true });
+    expect(p.doc.history().undoDepth).toBe(undoDepth + 1);
+    p.doc.undo();
+    expect(p.doc.getState().conversations![0].wholePage).toBeUndefined();
   });
 });

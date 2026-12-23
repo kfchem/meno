@@ -357,10 +357,19 @@ file being read - again once the wait is over, at one place for every
 call (`conversation/turn` `answer`). A pick made after *May read* was
 switched off is not given, and a change still being planned as *May
 propose changes* was switched off is not made; the model is told that it
-may not, and no more. What was read before *May read* was switched off is
-in the conversation and goes to the model with it as before - what was
-read earlier in the same turn too, which the model gets with its next
-request, for the first time.
+may not, and no more. A question of the conversation's own before the
+person (`ask`) goes from the page as *May read* is switched off.
+What was read and has not gone to the model yet does not go: as its next
+request goes out with *May read* off, each reading no reply of the model
+follows (`turn` `readNotSent`) is answered as a reading refused is, in the
+conversation, on its card and to the model, and the send log names nothing
+of it. That is so for a reading a stopped turn left behind too. What was
+sent before is in the conversation and goes with it as before.
+What it may do is what the person lets it, no part of the page's history:
+switching a right adds no step and clears no redo, no undo and no *Discard*
+takes it back, and a turn it is switched in is one step still. A file keeps
+it as it is when saved. What the conversation reaches - its frame, or the
+whole page - is of the page, and a step to undo.
 In stage 1, running is no right a conversation can have. A right to run,
 given by the person for one conversation, is a question for stage 2: not
 ruled out, and not built now.
@@ -653,8 +662,9 @@ A conversation is kept with the page (`conversation/types`,
 `conversation/ops`): its frame, or the whole page; its rights - a new one
 may read and proposes nothing until the person lets it; the plugin it
 talks through, by its id; what was said; and what was sent where. Put
-down, changed and taken away, it is a step of the page's history. What is
-said and sent is not: undo takes none of it back, and *Clear* empties both.
+down, moved, sized, made to see the whole page and taken away, it is a step
+of the page's history. What is said and sent is not: undo takes none of it
+back, and *Clear* empties both. Nor are its rights (*Rights*).
 A workspace's file saves it all (`conversations`), and opening one reads it
 back strictly (`conversation/saved`): one not as Meno writes it is left out
 and said, as is a thing said that is not.
@@ -693,8 +703,8 @@ person's click: no tool picks one, and `ask` only asks.
   the drawing's history or a change to the file.
 - **Escape** answers none, wherever the keys are - the message box just
   sent from, too - but while a word is being composed; a field typed in
-  hears it as well. *Stop* answers none, and the turn stops: nothing more
-  of that reply is done (*Talked to from the page*). A structure
+  hears it as well. *May read* switched off takes the question away. *Stop*
+  answers none, and the turn stops: nothing more of that reply is done (*Talked to from the page*). A structure
   taken away while it is asked about (undone, deleted) answers none.
 - **One question at a time.** Another, while one waits, is told the person
   has a question before them already.
@@ -1506,9 +1516,11 @@ and takes the model's replies in turn (`conversation/turn`):
   left talking.
 - **The send log** has an entry for each go: what of the page it carried
   - each thing by its id and characters - how many characters in all, and
-  where it went. The entry is made as the request goes out (`Connection`
-  `send`, its `went`), so one that was stopped or not allowed before that
-  has none.
+  where it went. The request is made as it goes out (`Connection` `send`
+  asks for it then), after the person's yes and its plugin's start, and
+  the entry with it: what was moved out of the frame or switched off till
+  then is not in it, and one that was stopped or not allowed before that
+  has no entry.
 
 ### The scripted test model (2026-11-05)
 

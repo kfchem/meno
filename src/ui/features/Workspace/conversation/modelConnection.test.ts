@@ -54,7 +54,7 @@ describe("a conversation's connection through a model's plugin", () => {
 
   it("sends the request as converse - no key of the page's in it - with the plugin's options, and reads the answer", async () => {
     const t = steps({ before: true });
-    expect(await modelConnection(plugin, t.s).send(request)).toEqual({ text: "It is ethanol." });
+    expect(await modelConnection(plugin, t.s).send(() => request)).toEqual({ text: "It is ethanol." });
     expect(t.done).toEqual(["consent model:talker@api.example.com,files.example.com", "worker", `ask converse ${REPLY_MS}`]);
     // (a reply waited for 10 minutes - whole, or from the last of its words as they come, which it may send: `stream`)
     expect(REPLY_MS).toBe(600_000);
@@ -64,16 +64,16 @@ describe("a conversation's connection through a model's plugin", () => {
 
   it("sends nothing on a no: the worker never asked", async () => {
     const t = steps({ yes: false });
-    await expect(modelConnection(plugin, t.s).send(request)).rejects.toThrow("Nothing was sent: sending to api.example.com and files.example.com was not allowed.");
+    await expect(modelConnection(plugin, t.s).send(() => request)).rejects.toThrow("Nothing was sent: sending to api.example.com and files.example.com was not allowed.");
     expect(t.done).toEqual(["consent model:talker@api.example.com,files.example.com"]);
   });
 
   it("starts again a worker begun before it was allowed - it went out nowhere - and only then", async () => {
     const first = steps({ before: false, running: true });
-    await modelConnection(plugin, first.s).send(request);
+    await modelConnection(plugin, first.s).send(() => request);
     expect(first.done).toEqual(["consent model:talker@api.example.com,files.example.com", "stop talker", "worker", `ask converse ${REPLY_MS}`]);
     const later = steps({ before: true, running: true });
-    await modelConnection(plugin, later.s).send(request);
+    await modelConnection(plugin, later.s).send(() => request);
     expect(later.done).not.toContain("stop talker");
   });
 
@@ -92,15 +92,15 @@ describe("a conversation's connection through a model's plugin", () => {
       },
       allowed: (purpose) => allowed.has(purpose),
     };
-    await modelConnection(plugin, s).send(request);
-    await modelConnection(plugin, s).send(request);
+    await modelConnection(plugin, s).send(() => request);
+    await modelConnection(plugin, s).send(() => request);
     // (the same hosts in another order: the same yes)
     const reordered = { ...plugin, roleHosts: { "language-model": ["files.example.com", "api.example.com"] } } as unknown as PythonPlugin;
-    await modelConnection(reordered, s).send(request);
+    await modelConnection(reordered, s).send(() => request);
     expect(asked).toEqual(["Send this conversation to api.example.com and files.example.com, for Talker?"]);
     // (updated: its manifest names another host - asked again, by the hosts it names now)
     const updated = { ...plugin, roleHosts: { "language-model": ["api.example.com", "other.example.net"] } } as unknown as PythonPlugin;
-    await modelConnection(updated, s).send(request);
+    await modelConnection(updated, s).send(() => request);
     expect(asked).toEqual(["Send this conversation to api.example.com and files.example.com, for Talker?", "Send this conversation to api.example.com and other.example.net, for Talker?"]);
     expect([...allowed]).toEqual(["model:talker@api.example.com,files.example.com", "model:talker@api.example.com,other.example.net"]);
   });
@@ -110,13 +110,13 @@ describe("a conversation's connection through a model's plugin", () => {
     const allowed = new Set([consentOf(plugin).purpose]);
     const t = steps({ running: true });
     const s: ModelSteps = { ...t.s, allowed: (purpose) => allowed.has(purpose) };
-    await modelConnection(plugin, s).send(request);
-    await modelConnection(plugin, s).send(request);
+    await modelConnection(plugin, s).send(() => request);
+    await modelConnection(plugin, s).send(() => request);
     expect(t.done.filter((d) => d.startsWith("stop"))).toEqual([]);
   });
 
   it("refuses an answer it does not read", async () => {
-    await expect(modelConnection(plugin, steps({ before: true, answer: { words: "hi" } }).s).send(request)).rejects.toThrow(NOT_READ);
+    await expect(modelConnection(plugin, steps({ before: true, answer: { words: "hi" } }).s).send(() => request)).rejects.toThrow(NOT_READ);
   });
 });
 
@@ -155,12 +155,12 @@ describe("a request stopped before it went out", () => {
     };
     return { c: modelConnection(plugin, s), go, out, seen };
   }
-  const saying = (text: string) => ({ ...request, said: [{ by: "person" as const, text, at: 1 }] });
+  const saying = (text: string) => () => ({ ...request, said: [{ by: "person" as const, text, at: 1 }] });
 
   it.each(["consent", "start"] as const)("ends at once in the words given, and never goes out - held at the %s", async (at) => {
     const t = heldAt(at);
-    const went = vi.fn();
-    const sent = t.c.send(saying("first"), undefined, went);
+    const went = vi.fn(saying("first"));
+    const sent = t.c.send(went);
     await Promise.resolve();
     t.c.stop!("Stopped, as asked");
     // (at once: the yes, or the worker, not waited for)
@@ -185,12 +185,12 @@ describe("a request stopped before it went out", () => {
     expect(t.out).toEqual(["second"]);
   });
 
-  it("says it went as it goes: after the yes and the start, before the reply", async () => {
+  it("asks for the request as it goes out: after the yes and the start, once, before the reply", async () => {
     const t = steps({ yes: true });
-    await modelConnection(plugin, t.s).send(request, undefined, () => t.done.push("went"));
+    await modelConnection(plugin, t.s).send(() => (t.done.push("went"), request));
     expect(t.done.slice(-3)).toEqual(["worker", "went", `ask converse ${REPLY_MS}`]);
     const no = steps({ yes: false });
-    await modelConnection(plugin, no.s).send(request, undefined, () => no.done.push("went")).catch(() => undefined);
+    await modelConnection(plugin, no.s).send(() => (no.done.push("went"), request)).catch(() => undefined);
     expect(no.done).not.toContain("went");
   });
 });
@@ -215,7 +215,7 @@ describe("a model's plugin's answer, read strictly", () => {
   it("gives each part of the reply's words to what hears them, as the worker sends them", async () => {
     const parts: string[] = [];
     const t = steps({ before: true, parts: ["It is ", "ethanol."] });
-    expect(await modelConnection(plugin, t.s).send(request, (p) => parts.push(p))).toEqual({ text: "It is ethanol." });
+    expect(await modelConnection(plugin, t.s).send(() => request, (p) => parts.push(p))).toEqual({ text: "It is ethanol." });
     expect(parts).toEqual(["It is ", "ethanol."]);
   });
 
@@ -225,7 +225,7 @@ describe("a model's plugin's answer, read strictly", () => {
     const c = modelConnection(plugin, t.s);
     c.stop!("Stopped, as asked");
     expect(t.done).toEqual([]);
-    const sent = c.send(request);
+    const sent = c.send(() => request);
     await vi.waitFor(() => expect(t.done).toContain(`ask converse ${REPLY_MS}`));
     c.stop!("Stopped, as asked");
     expect(t.done).toContain("stop talker");

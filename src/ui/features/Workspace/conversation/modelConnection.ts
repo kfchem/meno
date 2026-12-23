@@ -131,7 +131,7 @@ export function modelConnection(p: PythonPlugin, steps: ModelSteps = MENO_STEPS)
     to: hosts.join(", "),
     // (its model given a picture as a picture, where its plugin says so: then it is offered look)
     ...(p.rolePictures?.includes(MODEL_ROLE) ? { pictures: true } : {}),
-    async send(request: ModelRequest, heard?: (text: string) => void, went?: () => void): Promise<ModelReply> {
+    async send(request: () => ModelRequest, heard?: (text: string) => void): Promise<ModelReply> {
       const end = new AbortController();
       let stopped = "";
       stopIt = (why) => {
@@ -142,9 +142,9 @@ export function modelConnection(p: PythonPlugin, steps: ModelSteps = MENO_STEPS)
         const worker = await unlessStopped(ready(end.signal), end.signal, () => stopped);
         if (!worker || end.signal.aborted) throw new Error(stopped);
         stopIt = (why) => void steps.stop(p.id, why);
-        went?.();
+        const { told, said, tools } = request();
         // (`stream`: its words may be sent as they come, each part a line of its own - docs/PLUGINS.md, *converse*)
-        const raw = await worker.chem.request("converse", { told: request.told, said: request.said, tools: request.tools, options: steps.options(p), stream: true }, REPLY_MS, heard);
+        const raw = await worker.chem.request("converse", { told, said, tools, options: steps.options(p), stream: true }, REPLY_MS, heard);
         return replyOf(raw);
       } finally {
         stopIt = null;

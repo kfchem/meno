@@ -1,8 +1,9 @@
 /**
  * Conversations on the page, as edits to the document (conversation/types):
  * one put down, changed, taken away - each a step of the page's history -
- * and what is said and sent added to one, which is no step of it: undo
- * does not take back what was said, nor what was sent (`amend`).
+ * and what is said and sent added to one, and what it may do switched,
+ * which are no step of it: undo takes back neither what was said and sent,
+ * nor what the person lets it do (`amend`).
  */
 import type { WorkspaceDocument } from "../document";
 import { framedForCard } from "../pageGl/conversationCard";
@@ -21,6 +22,13 @@ export function addConversation(doc: WorkspaceDocument, frame: { x0: number; y0:
   const id = doc.nextConversationId ?? 1;
   const made: Conversation = { id, x0, y0, x1, y1, ...(wholePage ? { wholePage: true as const } : {}), rights: { ...NEW_RIGHTS }, said: [], sent: [] };
   return { ...doc, conversations: [...(doc.conversations ?? []), made], nextConversationId: id + 1 };
+}
+
+/** `doc` with each of `rows` said in the conversation `id` - tools' answers - refused instead, as `why`: what it held is in the conversation no more. */
+export function refusedInstead(doc: WorkspaceDocument, id: number, rows: ReadonlySet<Said>, why: string): WorkspaceDocument {
+  if (!rows.size || !doc.conversations?.some((c) => c.id === id)) return doc;
+  const refused = (x: Said): Said => (x.by === "tool" && rows.has(x) ? { by: "tool", tool: x.tool, answer: why, ok: false, at: x.at } : x);
+  return { ...doc, conversations: doc.conversations.map((c) => (c.id === id ? { ...c, said: c.said.map(refused) } : c)) };
 }
 
 /** What may be changed of a conversation: its frame (made as large as its card needs), whether it sees the whole page, its rights, its connection (null: none). */
