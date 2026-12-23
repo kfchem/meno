@@ -6,8 +6,12 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { NOMINAL_BOND_LENGTH as L } from "../../../../lib/chem/acs";
 import { createWorkspaceDocument, type WorkspaceDocument } from "../document";
+import { styleOf } from "../../../../lib/chem/style";
+import { editorLayoutOptions } from "../layoutOptions";
+import { captionBox } from "../utils/extent";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import type { Model } from "../store/types";
+import { NO_ROOM } from "./change";
 import { changesCounted } from "./changesSaid";
 import { setConnectionMaker } from "./connections";
 import { OUTSIDE_TOO } from "./reach";
@@ -481,6 +485,35 @@ describe("words, put by a conversation", () => {
     value(p.change("change", { command: "delete", ids: [`arrow:${p.arrow}`] }));
     expect(p.doc.getState().arrows.find((x) => x.id === p.arrow)).toBeUndefined();
     expect(p.doc.getState().captions!.find((x) => x.id === idOf(v.id))).toMatchObject({ text: kept.text, x: kept.x, y: kept.y });
+  });
+});
+
+describe("a scheme by a PDF", () => {
+  /** The scheme with a page of 40 by 5 whose top is at `top` under it, or whose left edge is at `left` beside its arrow. */
+  const withPdf = (at: { top: number } | { left: number }) => {
+    const p = page();
+    const pages = ("top" in at ? [[320, 40]] : [[40, 40]]) as [number, number][];
+    p.doc.reset({ ...p.doc.getState(), pdfs: [{ id: 1, name: "made-up.pdf", sha256: "e".repeat(64), pages, page: 0, ...("top" in at ? { x: 14, y: at.top - 2.5 } : { x: at.left + 2.5, y: 0 }) }] });
+    return p;
+  };
+
+  it("is not numbered where the numbers would lie on the PDF, and is where they lie clear of it", () => {
+    const p = withPdf({ top: -1 });
+    expect(why(p.change("change", { command: "number", id: `arrow:${p.arrow}` }))).toBe(NO_ROOM);
+    expect((p.doc.getState().captions ?? []).filter((x) => x.number)).toEqual([]);
+    const q = withPdf({ top: -4 });
+    value(q.change("change", { command: "number", id: `arrow:${q.arrow}` }));
+  });
+
+  it("takes no words over its arrow that would lengthen the arrow onto the PDF", () => {
+    const p = page();
+    const words = { what: "words", text: "NaH, THF, 0 C", over: `arrow:${p.arrow}` };
+    value(p.change("put", words));
+    // (the same words, a PDF just past their end: clear of them, not of the arrow, which reaches past its words)
+    const end = captionBox(p.doc.getState().captions!.find((x) => x.text === words.text)!, editorLayoutOptions(styleOf(p.doc.getState().style))).x1;
+    const q = withPdf({ left: end + 0.05 });
+    expect(refusalSaid(why(q.change("put", words)))).toBe("There is no room by that arrow for those words");
+    value(q.change("put", { ...words, text: "H" }));
   });
 });
 

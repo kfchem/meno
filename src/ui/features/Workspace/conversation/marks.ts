@@ -28,7 +28,7 @@ import { DRAFT_ORBITAL, freeOrbitalBox, newOrbital, orbitalPut, type OrbitalPut 
 import { freePlace, labelBoxes, labelledPart } from "../utils/freePlace";
 import { refPageOf, updateLink as linkUpdated, type LinkPatch } from "../utils/relations";
 import { drawnStructureBox, tiedCaptionOf } from "../utils/tiedCaptions";
-import { atomSaid, bondSaid, clearSpot, frameOf, makeSet, no, NO_ROOM, planSet, SET_EXAMPLE, SET_WHAT, taken, type Changed, type Lit, type PageCalls, type Planned, type SetPlan } from "./change";
+import { atomSaid, bondSaid, clearSpot, frameOf, makeSet, no, NO_ROOM, onPdf, pdfsCover, planSet, SET_EXAMPLE, SET_WHAT, taken, type Changed, type Lit, type PageCalls, type Planned, type SetPlan } from "./change";
 import { notThere, outOfRoom, seenRelations, withArrowsGone } from "./deleteMoveTurn";
 import { asSentence, theSaid } from "./said";
 import { inScope, NOT_A_NAME, placingFrameOf, seenId, structureHolding, wordsSeen, type InScope, type Scope } from "./scope";
@@ -232,10 +232,11 @@ function drawnBoxes(d: WorkspaceDocument): Box[] {
   for (const c of d.captions ?? []) out.push(captionBox(c, opts));
   // (the arrows between atoms and electron arrows, along their curves)
   for (const pts of laidRelations(d).values()) for (const q of pts) out.push({ x0: q.x - pad, y0: q.y - pad, x1: q.x + pad, y1: q.y + pad });
-  // (and what else lies there - a sheet, a picture, a step, a molecule in 3D - by where it stands, as a thing put down is kept clear of it)
+  // (and what else lies there - a sheet, a picture, a step, a molecule in 3D - by where it stands, as a thing put down is kept clear of it; a PDF by all it covers)
   const m = 1.5;
   const drawn = new Set<object>([...d.model.atoms, ...d.arrows, ...d.pluses, ...(d.captions ?? [])]);
   for (const q of taken(d)) if (!drawn.has(q)) out.push({ x0: q.x - m, y0: q.y - m, x1: q.x + m, y1: q.y + m });
+  out.push(...pdfsCover(d));
   return out;
 }
 
@@ -277,7 +278,10 @@ export function planWords(page: WorkspaceDocument, scope: Scope, args: Record<st
     const side = place === "over" ? up : -up;
     const others = (page.captions ?? []).map((c) => ({ ...c, ...halves(wordsSet(c, opts, set)) }));
     const at = captionPlace({ x: a.x + nx * side * 1e-3, y: a.y + ny * side * 1e-3 }, half, [a], opts.fontPx, others);
-    if (at.arrow !== id) return no("There is no room by that arrow for those words", "Put them at a place instead", WORDS_EXAMPLE);
+    // (nor on a PDF, the words or the arrow, drawn as long as they need)
+    const drawn = arrowPoints(arrowsDrawn({ ...page, captions: [...(page.captions ?? []), { id: -1, text, x: at.x, y: at.y, arrow: id }] }).find((x) => x.id === id)!);
+    const line = { x0: Math.min(...drawn.map((q) => q.x)), x1: Math.max(...drawn.map((q) => q.x)), y0: Math.min(...drawn.map((q) => q.y)), y1: Math.max(...drawn.map((q) => q.y)) };
+    if (at.arrow !== id || onPdf(page, box(at.x, at.y)) || onPdf(page, line)) return no("There is no room by that arrow for those words", "Put them at a place instead", WORDS_EXAMPLE);
     if (!inside(at.x, at.y)) return { ok: false, why: NO_ROOM };
     return { ok: true, plan: { text, x: at.x, y: at.y, arrow: id } };
   }
@@ -299,7 +303,7 @@ export function planWords(page: WorkspaceDocument, scope: Scope, args: Record<st
     const b = drawnStructureBox(page.model, new Set(s.structureAtoms.get(holding)!), page.style);
     if (!b) return notThere(name.slice(0, 60), '{"what": "words", "text": "crude", "of": "structure:12"}');
     const at = { x: (b.x0 + b.x1) / 2, y: b.y0 - opts.fontPx };
-    if (!inside(at.x, at.y)) return { ok: false, why: NO_ROOM };
+    if (!inside(at.x, at.y) || onPdf(page, box(at.x, at.y))) return { ok: false, why: NO_ROOM };
     return { ok: true, plan: { text, ...at, of: holding } };
   }
   if (place === "at") {
@@ -317,10 +321,19 @@ export function planWords(page: WorkspaceDocument, scope: Scope, args: Record<st
     const step = NOMINAL_BOND_LENGTH / 6;
     const gap = NOMINAL_BOND_LENGTH / 12;
     const foot = { x0: -half.w, y0: -half.h, x1: half.w, y1: half.h };
-    const p = freePlace(there, foot, { x, y }, step, gap, 30);
-    const b = box(p.x, p.y);
-    const clear = there.every((o) => o.x1 <= b.x0 - gap || o.x0 >= b.x1 + gap || o.y1 <= b.y0 - gap || o.y0 >= b.y1 + gap);
-    if (!clear || !inside(p.x, p.y)) return { ok: false, why: NO_ROOM };
+    const clear = (p: { x: number; y: number }) => {
+      const b = box(p.x, p.y);
+      return inside(p.x, p.y) && there.every((o) => o.x1 <= b.x0 - gap || o.x0 >= b.x1 + gap || o.y1 <= b.y0 - gap || o.y0 >= b.y1 + gap);
+    };
+    // (looked for about the place; where that lies well inside a page of a PDF, about the points just off its four sides too)
+    const off = pdfsCover(page).flatMap((o) =>
+      x > o.x0 && x < o.x1 && y > o.y0 && y < o.y1
+        ? [{ x: o.x1 + gap + half.w, y }, { x: o.x0 - gap - half.w, y }, { x, y: o.y0 - gap - half.h }, { x, y: o.y1 + gap + half.h }]
+        : [],
+    );
+    const far = (p: { x: number; y: number }) => Math.hypot(p.x - x, p.y - y);
+    const p = [{ x, y }, ...off].map((q) => freePlace(there, foot, q, step, gap, 30)).filter(clear).sort((a, b) => far(a) - far(b))[0];
+    if (!p) return { ok: false, why: NO_ROOM };
     return { ok: true, plan: { text, x: p.x, y: p.y } };
   }
   const spot = clearSpot(page, frameOf(page, scope), 2 * half.w, 2 * half.h);
@@ -364,14 +377,14 @@ export function planNumber(page: WorkspaceDocument, scope: Scope, args: Record<s
   const from = typeof args.from === "number" ? args.from : numberedFrom(page, arrows);
   const after = compoundsNumbered(page, arrows, from);
   if (after === page) return no("The compounds are numbered so already: nothing was changed", "", NUMBER_EXAMPLE);
-  // (each number that comes or changes on a structure in the frame, and itself in it: nothing written past the frame)
+  // (each number that comes or changes on a structure in the frame, and itself in it: nothing written past the frame, nor on a PDF)
   const frame = wordsFrame(scope);
   const { opts } = sizesOf(page);
   for (const c of after.captions ?? []) {
     const was = page.captions?.find((x) => x.id === c.id);
     if (was && was.text === c.text) continue;
     if (c.of && "atom" in c.of && structureHolding(s, c.of.atom) === undefined) return no("That scheme reaches past the frame: nothing was numbered", "Ask the person to make the frame larger, or to number it themselves", NUMBER_EXAMPLE);
-    if (frame && !within(captionBox(c, opts), frame)) return { ok: false, why: NO_ROOM };
+    if ((frame && !within(captionBox(c, opts), frame)) || onPdf(page, captionBox(c, opts))) return { ok: false, why: NO_ROOM };
   }
   return { ok: true, plan: { arrows, from } };
 }

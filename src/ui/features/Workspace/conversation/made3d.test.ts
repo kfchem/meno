@@ -12,6 +12,8 @@ vi.mock("@tauri-apps/api/core", async (actual) => ({ ...(await actual<object>())
 import { NOMINAL_BOND_LENGTH as L } from "../../../../lib/chem/acs";
 import { butanol3d, FIGURE_PDF, FIGURE_PDF_OUT, FIGURE_PICTURE, FIGURE_PICTURE_OUT, figurePictures, testPrograms } from "../../../../testing/conversationPrograms";
 import { createWorkspaceDocument, type WorkspaceDocument } from "../document";
+import { style3dOf } from "../style3dOf";
+import { lookOf, poseOf, seenBounds, solidOf } from "../utils/molecule3d";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import type { Model } from "../store/types";
 import { cardBlocks, cardRect } from "../pageGl/conversationCard";
@@ -207,6 +209,18 @@ describe("a conversation's 3D structure", () => {
     await sent(p, make3d("structure:1"));
     expect(p.tools().map((t) => [t.ok, t.answer])).toEqual([[false, NO_ROOM]]);
     expect(p.doc.getState().molecules3d).toEqual([]);
+  });
+
+  it("puts what is made of a structure drawn on a PDF beside the PDF, not on it", async () => {
+    const p = page();
+    // (a PDF of 15 by 10 on the page, the ethanol drawn in its middle: nothing the size of ethanol in 3D fits beside it on the PDF)
+    p.doc.reset({ ...p.doc.getState(), pdfs: [...p.doc.getState().pdfs!, { id: 90, name: "made-up.pdf", sha256: "9".repeat(64), pages: [[120, 80]], x: 2 + c, y: 6, page: 0 }] });
+    await sent(p, make3d("structure:1"));
+    expect(p.tools().map((t) => t.ok)).toEqual([true]);
+    const m = p.doc.getState().molecules3d![0];
+    const seen = seenBounds(poseOf(m, solidOf(m, style3dOf({ docStyle3d: p.doc.getState().style3d })), lookOf(m)));
+    const pdf = pdfRoom(p.doc.getState().pdfs!.find((d) => d.id === 90)!);
+    expect(seen.maxX < pdf.x0 || seen.minX > pdf.x1 || seen.maxY < pdf.y0 || seen.minY > pdf.y1).toBe(true);
   });
 
   it("says why, in the person's words, where the search fails", async () => {

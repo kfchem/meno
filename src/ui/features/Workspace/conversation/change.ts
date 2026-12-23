@@ -12,7 +12,9 @@
  * a program's keywords, what is kept on disk among them.
  */
 import type { Option, OptionValues } from "../../../../lib/options";
-import { emptyWorkspaceDocument, type WorkspaceDocument } from "../document";
+import { emptyWorkspaceDocument, textsInRow, type WorkspaceDocument } from "../document";
+import { pointOfStyle } from "../restyle";
+import { sheetOfText, sheetRoom } from "../utils/textSheets";
 import type { EditorState, Model, Turn3D } from "../store/types";
 import { labelBoxes, labelledPart } from "../utils/freePlace";
 import { styleOf, type DrawingStyle } from "../../../../lib/chem/style";
@@ -26,6 +28,7 @@ import { NOT_LAID_OUT, ownSmilesPlaced } from "../chem/fromSmiles";
 import { centredAt } from "../utils/copyPaste";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { freeOrbitals } from "../../../../lib/chem/relation";
+import { pdfRoom, spreadSheets } from "../../../../lib/pdf/layout";
 import { ARROW_LENGTH_BONDS, arrowEnds } from "../../../../lib/chem/reactionScheme";
 import { isMarkdown } from "../../../../lib/text/markdown";
 import { readRef, refText } from "../../../../lib/chem/reference";
@@ -138,7 +141,7 @@ export type PageCalls = Pick<
 
 const MARGIN = 1.5;
 
-/** The points of what lies on the page: what a thing put down is kept clear of. */
+/** The points of what lies on the page but its PDFs, which are kept clear of by what they cover (`pdfsCover`). */
 export function taken(d: WorkspaceDocument): { x: number; y: number }[] {
   return [
     ...d.model.atoms,
@@ -153,19 +156,38 @@ export function taken(d: WorkspaceDocument): { x: number; y: number }[] {
   ].filter((p): p is { x: number; y: number } => !!p && Number.isFinite(p.x) && Number.isFinite(p.y));
 }
 
+/** What the page's PDFs cover: a stack its sheets, a spread one each page where it lies, an icon its name under it too. */
+export const pdfsCover = (d: WorkspaceDocument): Box[] =>
+  (d.pdfs ?? []).flatMap((p) => (p.spread && !p.icon ? spreadSheets(p).map((s) => ({ x0: s.x - s.w / 2, x1: s.x + s.w / 2, y0: s.y - s.h / 2, y1: s.y + s.h / 2 })) : [pdfRoom(p)]));
+
+/** Whether a box lies on one of these, or nearer to one than `gap`: just the gap away is clear, whatever the last digit of its sum. */
+const near = (b: Box, others: readonly Box[], gap: number): boolean => others.some((p) => b.x0 < p.x1 + gap - 1e-9 && b.x1 > p.x0 - gap + 1e-9 && b.y0 < p.y1 + gap - 1e-9 && b.y1 > p.y0 - gap + 1e-9);
+
+/** Whether a box lies on a PDF. */
+export const onPdf = (d: WorkspaceDocument, b: Box): boolean => near(b, pdfsCover(d), 0);
+
 /**
  * Where something `w` by `h` is put down: the first place inside `frame`,
- * row by row from its top left, with nothing on the page in it or near it;
+ * row by row from its lower left, with nothing on the page in it or near it;
  * where there is none, its middle, not clear: the caller then puts nothing down (`NO_ROOM`).
  */
 export function clearSpot(d: WorkspaceDocument, frame: { x0: number; y0: number; x1: number; y1: number }, w: number, h: number): { at: { x: number; y: number }; clear: boolean } {
   const points = taken(d);
-  const stepX = Math.max(w + MARGIN, 1);
-  const stepY = Math.max(h + MARGIN, 1);
-  for (let y = frame.y0 + MARGIN + h / 2; y + h / 2 <= frame.y1 - MARGIN; y += stepY) {
-    for (let x = frame.x0 + MARGIN + w / 2; x + w / 2 <= frame.x1 - MARGIN; x += stepX) {
-      const free = points.every((p) => Math.abs(p.x - x) > w / 2 + MARGIN || Math.abs(p.y - y) > h / 2 + MARGIN);
-      if (free) return { at: { x, y }, clear: true };
+  const pdfs = pdfsCover(d);
+  // (its own size apart, and just before and just past each PDF; where none of those is clear, a gap apart: room between them is room too)
+  for (const step of [(size: number) => Math.max(size + MARGIN, 1), () => MARGIN]) {
+    const places = (from: number, to: number, size: number, sides: [number, number][]) => {
+      const first = from + MARGIN + size / 2;
+      const out = new Set(sides.flatMap(([a, b]) => [a - MARGIN - size / 2, b + MARGIN + size / 2]).filter((p) => p > first && p + size / 2 <= to - MARGIN));
+      for (let p = first; p + size / 2 <= to - MARGIN; p += step(size)) out.add(p);
+      return [...out].sort((a, b) => a - b);
+    };
+    const xs = places(frame.x0, frame.x1, w, pdfs.map((p) => [p.x0, p.x1]));
+    for (const y of places(frame.y0, frame.y1, h, pdfs.map((p) => [p.y0, p.y1]))) {
+      for (const x of xs) {
+        const free = points.every((p) => Math.abs(p.x - x) > w / 2 + MARGIN || Math.abs(p.y - y) > h / 2 + MARGIN);
+        if (free && !near({ x0: x - w / 2, x1: x + w / 2, y0: y - h / 2, y1: y + h / 2 }, pdfs, MARGIN)) return { at: { x, y }, clear: true };
+      }
     }
   }
   return { at: { x: (frame.x0 + frame.x1) / 2, y: (frame.y0 + frame.y1) / 2 }, clear: false };
@@ -178,14 +200,15 @@ type Box = { x0: number; y0: number; x1: number; y1: number };
 
 /**
  * Where a piece `w` by `h` goes in `frame`: after the scheme's last piece
- * (`after`), where it lies wholly inside the frame; else the first clear
+ * (`after`), where it lies wholly inside the frame and on no PDF; else the first clear
  * room in it (`clearSpot`); else its middle, said to be over what lies
  * there, not clear - and then nothing is put down (`NO_ROOM`). Never over
  * what lies there, nor outside the frame: the frame is the person's, and
  * what a conversation sees - nothing it puts down moves it, nor reaches past it.
  */
 export function placeIn(d: WorkspaceDocument, frame: Box, after: { x: number; y: number } | null, w: number, h: number): { at: { x: number; y: number }; clear: boolean } {
-  if (after && after.x - w / 2 >= frame.x0 && after.x + w / 2 <= frame.x1 && after.y - h / 2 >= frame.y0 && after.y + h / 2 <= frame.y1) return { at: after, clear: true };
+  const there = after && { x0: after.x - w / 2, x1: after.x + w / 2, y0: after.y - h / 2, y1: after.y + h / 2 };
+  if (after && there && there.x0 >= frame.x0 && there.x1 <= frame.x1 && there.y0 >= frame.y0 && there.y1 <= frame.y1 && !onPdf(d, there)) return { at: after, clear: true };
   return clearSpot(d, frame, w, h);
 }
 
@@ -239,11 +262,11 @@ export function nextInScheme(d: WorkspaceDocument, scope: Scope, w: number): { x
 /** The frame a change is put down in: the conversation's, or - one of the whole page - round what is on it. */
 export function frameOf(d: WorkspaceDocument, scope: Scope): { x0: number; y0: number; x1: number; y1: number } {
   if ("frame" in scope) return placingFrameOf(scope.frame);
-  const points = taken(d);
+  const points = [...taken(d), ...pdfsCover(d).flatMap((p) => [{ x: p.x0, y: p.y0 }, { x: p.x1, y: p.y1 }])];
   if (!points.length) return { x0: -20, y0: -20, x1: 20, y1: 20 };
   const xs = points.map((p) => p.x);
   const ys = points.map((p) => p.y);
-  // (one of the whole page: below all of it, where nothing is)
+  // (one of the whole page: above all of it, where nothing is)
   const y0 = Math.max(...ys) + 4;
   return { x0: Math.min(...xs), y0, x1: Math.max(Math.max(...xs), Math.min(...xs) + 40), y1: y0 + 40 };
 }
@@ -363,9 +386,18 @@ export function planPlus(page: WorkspaceDocument, scope: Scope): Planned<{ x: nu
 
 /** A text sheet (`put`, "text"), where there is room: Markdown where it is named as a Markdown file is. */
 export function planText(page: WorkspaceDocument, scope: Scope, args: Record<string, unknown>): Planned<{ name: string; text: string; at: { x: number; y: number } }> {
-  const spot = clearSpot(page, frameOf(page, scope), 12, 8);
+  const name = str(args, "name") || "Notes";
+  const text = str(args, "text") ?? "";
+  // (room for it as it is laid, an icon with its name under it - document `textsInRow`: so that it goes where it is put, and is not moved on)
+  const [laid] = textsInRow([{ name, text, ...(isMarkdown(name) ? { markdown: true as const } : {}) }], { x: 0, y: 0 }, {}, pointOfStyle(page.style));
+  const room = sheetRoom(laid)!;
+  // (and its sheet, opened to its size about the same middle, inside the frame: conversation/reach `leftRoom`)
+  const sheet = sheetOfText(laid);
+  const past = "frame" in scope ? { x: Math.max(0, (sheet.w - (room.x1 - room.x0)) / 2 - MARGIN), up: Math.max(0, laid.at.y - room.y1 - MARGIN), down: Math.max(0, room.y0 - (laid.at.y - sheet.h) - MARGIN) } : { x: 0, up: 0, down: 0 };
+  const frame = frameOf(page, scope);
+  const spot = clearSpot(page, { x0: frame.x0 + past.x, x1: frame.x1 - past.x, y0: frame.y0 + past.down, y1: frame.y1 - past.up }, room.x1 - room.x0, room.y1 - room.y0);
   if (!spot.clear) return { ok: false, why: NO_ROOM };
-  return { ok: true, plan: { name: str(args, "name") || "Notes", text: str(args, "text") ?? "", at: spot.at } };
+  return { ok: true, plan: { name, text, at: { x: spot.at.x - (room.x0 + room.x1) / 2, y: spot.at.y - (room.y0 + room.y1) / 2 } } };
 }
 
 export function makeText(d: () => WorkspaceDocument, calls: PageCalls, p: { name: string; text: string; at: { x: number; y: number } }): Changed {
