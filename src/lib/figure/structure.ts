@@ -17,6 +17,7 @@ import { linesOpen, readStereo, type DrawnAtom, type DrawnBond, type DrawnStereo
 import { placesOpen, type IdentityInput } from "../chem/identity";
 import type { Places } from "../chem/perception/stereo/open";
 import { bondLength, type FigureRead } from "./read";
+import { otherReadings } from "./labelSplits";
 
 /** What a stereocentre drawn as a cross of plain bonds on the page's axes says: a Fischer projection's, read so only when the chemist asks. */
 export const FISCHER_CROSS = "Drawn as a cross of plain bonds: no configuration is read. Read as Fischer projection, if it is one.";
@@ -335,6 +336,9 @@ export function structureOf(given: FigureRead, reads: LabelReader, about?: { x: 
     // (NC with its bond at the N - right of the bond, or upright - shows an isocyanide, R-N#C, by GR-2.1.6; it is read as a nitrile,
     //  as NC is typed (the maintainer, 2026-10-11), so the reading is kept and the doubt said)
     const text = label && "as" in label && label.as ? label.as : a.label;
+    // (a text turned round that splits into the units of two compounds, MeO2SiPrN: read as one of them, the other said)
+    const others = !a.el && text && label?.read && (fromRightAt[i] || label.el !== text) ? otherReadings(text, label.el) : [];
+    if (others.length) unsure.push(`Read as ${label!.el}, but ${text} written here may be ${others.join(" or ")}: its letters can be split either way.`);
     if (!a.el && label?.read && text === "NC" && !fromRightAt[i]) unsure.push("Read as a nitrile (CN), but NC written here may be an isocyanide, bonded at its N.");
     // (ONO2 left of its bond, read outward from it, is O-O-N=O; a nitrate ester is written so only on a bond's right - O2NO on its left)
     if (!a.el && label?.read && text === "ONO2" && fromRightAt[i]) unsure.push("Read as O-O-N=O; a nitrate on this side of its bond is written O2NO, so this may be a nitrate.");
