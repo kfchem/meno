@@ -283,8 +283,10 @@ what the web view edits, so the two are Meno's. Choosing one tells the page,
 which undoes or redoes the active tab's document - or, with a field of the
 browser's own undo in focus (a single-line input, rich text, a text box that
 says so), that field - and the page tells the menu which has a step to take,
-the other greyed (both stay on in such a field). Windows and Linux show no
-app menu, so the keys are all there is.
+the other greyed (both stay on in such a field). Each item says the step it
+would take ("Undo Move", "Redo Clean-up"; only "Undo" in such a field), in
+the words the title bar's tip and history use (`lib/doc/stepWords`, one
+table). Windows and Linux show no app menu, so the keys are all there is.
 
 An edit may say who made it where it was not the person at the keyboard
 (`EditMeta.by`: "a conversation, by <its connection>"). The history keeps it

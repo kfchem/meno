@@ -6,7 +6,8 @@
  * Meno's: each tells the page, which does what the key does - where a
  * text field of the browser's own undo has the focus, that field's undo;
  * else the active tab's document - and the page tells the menu which of
- * them has anything to do, so that one without is greyed.
+ * them has anything to do, so that one without is greyed, and what each
+ * would take back or do again ("Undo Move": ./stepWords).
  *
  * Windows and Linux have no app menu: their window shows none, and the keys
  * are all there is.
@@ -15,6 +16,8 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { IS_MAC, undoIntent } from "./shortcuts";
 import { takeSteps, type StepsDoc } from "./takeSteps";
+import { menuWords } from "./stepWords";
+import type { HistoryInfo } from "./document";
 
 export type EditCommand = "undo" | "redo";
 
@@ -60,10 +63,17 @@ export function fieldStep(el: Element | null, command: EditCommand, mac = IS_MAC
   return document.execCommand(command);
 }
 
-/** Which of the menu's items can do anything: those the active document has a step for - and both while a field of the browser's own undo has the focus, whose history is not known here. */
-export function editMenuState(history: { undoDepth: number; redoDepth: number } | null, active: unknown): { undo: boolean; redo: boolean } {
+/** What the menu's items are told: which can do anything, and the name of the step each would take (`menuWords`). */
+export type EditMenuState = { undo: boolean; redo: boolean; undoName?: string; redoName?: string };
+
+/** Which of the menu's items can do anything: those the active document has a step for, each named by it - and both while a field of the browser's own undo has the focus, whose history is not known here, neither named. */
+export function editMenuState(history: Pick<HistoryInfo, "undoDepth" | "redoDepth" | "undoLabel" | "redoLabel" | "undoBy" | "redoBy"> | null, active: unknown): EditMenuState {
   if (fieldHasUndo(active)) return { undo: true, redo: true };
-  return { undo: (history?.undoDepth ?? 0) > 0, redo: (history?.redoDepth ?? 0) > 0 };
+  const undo = (history?.undoDepth ?? 0) > 0;
+  const redo = (history?.redoDepth ?? 0) > 0;
+  const undoName = undo ? menuWords(history?.undoLabel, history?.undoBy) : undefined;
+  const redoName = redo ? menuWords(history?.redoLabel, history?.redoBy) : undefined;
+  return { undo, redo, ...(undoName ? { undoName } : {}), ...(redoName ? { redoName } : {}) };
 }
 
 /** `run` given each command the menu sends. What stops it. */
@@ -81,7 +91,7 @@ export function watchEditMenu(run: (command: EditCommand) => void, hear: typeof 
   };
 }
 
-/** Tells the menu which of its items can do anything (`editMenuState`). A menu that is not there, or is not told, is as it was. */
-export function tellEditMenu(state: { undo: boolean; redo: boolean }, send: typeof invoke = invoke): void {
+/** Tells the menu which of its items can do anything, and what each would do (`editMenuState`). A menu that is not there, or is not told, is as it was. */
+export function tellEditMenu(state: EditMenuState, send: typeof invoke = invoke): void {
   void send("edit_menu_state", state).catch(() => {});
 }

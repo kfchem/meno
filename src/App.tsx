@@ -264,7 +264,7 @@ export default function App() {
     let told = "";
     const tell = () => {
       const now = editMenuState(doc ? doc.history() : null, document.activeElement);
-      const key = `${now.undo}|${now.redo}`;
+      const key = JSON.stringify(now);
       if (key === told) return;
       told = key;
       tellEditMenu(now);

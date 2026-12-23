@@ -26,10 +26,10 @@ import { templateDrawing, templateFormula, templateNamed } from "./templates";
  * is (lib/chem/cycle). Never over what is there: where something is, in
  * the free room nearest, clear of every frame too (./freePlace
  * `freeRoomFor`) - and, put further off, brought into view where it is not
- * seen whole. One step to undo, named `step` where it is not a paste.
+ * seen whole. One step to undo, named `step`.
  * Whether it was put down.
  */
-export function putDownSmiles(store: { getState(): EditorState }, asked: EditorState["quickAdd"], drawn: Model, step?: string): boolean {
+export function putDownSmiles(store: { getState(): EditorState }, asked: EditorState["quickAdd"], drawn: Model, step = "add structure"): boolean {
   const st = store.getState();
   if (!asked || st.quickAdd !== asked) return false;
   st.setQuickAdd(null);

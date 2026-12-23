@@ -163,7 +163,8 @@ describe("the names the page and the app share with the menu's Rust side (src-ta
   it("the command the page tells the menu its state by is one the app registers, with the arguments the page sends", () => {
     const name = [...tellSource().matchAll(/send\("([^"]+)"/g)].map((m) => m[1]);
     expect(name).toEqual(["edit_menu_state"]);
-    expect(rust).toMatch(/pub fn edit_menu_state\(app: AppHandle, undo: bool, redo: bool\)/);
+    // (the page's `undoName` and `redoName` are the command's `undo_name` and `redo_name`)
+    expect(rust).toMatch(/pub fn edit_menu_state\(\s*app: AppHandle,\s*undo: bool,\s*redo: bool,\s*undo_name: Option<String>,\s*redo_name: Option<String>,\s*\)/);
     expect(lib).toContain("editmenu::edit_menu_state");
   });
 });
