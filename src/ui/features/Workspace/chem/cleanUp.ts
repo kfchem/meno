@@ -411,15 +411,18 @@ async function partCleaned(model: Model, piece: Model, chosen: readonly number[]
  * `piece` - the rest and the part together, as one rigid thing - turned about its middle until the bond named lies level or upright,
  * then the part drawn afresh between the rest's atoms (`partCleaned`), and the whole turned again, where the part moved the bond, to lay
  * it so exactly. Every atom of `piece` moves; the rest's keep their distances to each other. Throws, moving nothing, where `piece`
- * holds a ring system in perspective, which is never turned, or where the part cannot be cleaned up alone.
+ * holds a ring system in perspective - as it lies, or once turned either time (`heldInDepth`) - which is never turned, or where the part
+ * cannot be cleaned up alone.
  */
 async function partTurned(model: Model, piece: Model, chosen: readonly number[], wayRound: BondLies, style: DrawingStyle, referred: ReadonlySet<number>): Promise<Relayout> {
-  if (inPerspective(piece)) throw new PartRefused(`This structure ${NOT_TURNED.replace(/^it /, "")}`);
+  const refused = () => new PartRefused(`This structure ${NOT_TURNED.replace(/^it /, "")}`);
+  if (inPerspective(piece)) throw refused();
   const bond = piece.bonds.find((b) => b.id === wayRound.bond)!;
   const none: Relayout = { atoms: [], bonds: [] };
   const was = placesAfter(piece, none);
   // (turned first, as one: the rest and the part together)
   const first = relayoutTurned(piece, none, bondTurn(was.get(bond.a)!, was.get(bond.b)!, wayRound.lies));
+  if (heldInDepth(piece, first)) throw refused();
   const to = new Map(first.atoms.map((a) => [a.id, a]));
   const turnedOf = (a: Model["atoms"][number]) => (to.has(a.id) ? { ...a, x: to.get(a.id)!.x, y: to.get(a.id)!.y } : a);
   const turnedPiece: Model = { ...piece, atoms: piece.atoms.map(turnedOf) };
@@ -427,7 +430,9 @@ async function partTurned(model: Model, piece: Model, chosen: readonly number[],
   // (then the part cleaned between the rest's atoms where they now lie; and the bond, should the part have moved it, laid so exactly)
   const cleaned = (await partCleaned(turnedModel, turnedPiece, chosen, style, referred)) ?? none;
   const now = placesAfter(turnedPiece, cleaned);
-  return relayoutTurned(turnedPiece, cleaned, bondTurn(now.get(bond.a)!, now.get(bond.b)!, wayRound.lies));
+  const last = relayoutTurned(turnedPiece, cleaned, bondTurn(now.get(bond.a)!, now.get(bond.b)!, wayRound.lies));
+  if (heldInDepth(turnedPiece, last)) throw refused();
+  return last;
 }
 
 /** A part that could not be cleaned up alone, and why: said as it is, a sentence of its own. */
@@ -656,13 +661,17 @@ function writtenBack(labels: readonly WrittenAsLabel[], out: readonly LabelOut[]
 /**
  * `done`, a structure laid out afresh from `m` the standard way round, the way round `wayRound` asks (chem/wayRound): turned as a whole
  * about its middle, nothing else of it changed - each label reading as after a turn by hand; as it is, where no turn is asked or none
- * is needed. Throws, saying why, where it holds a ring system in perspective, which is never turned.
+ * is needed. Throws, saying why, where it holds a ring system in perspective - as it is laid out, or once turned (`heldInDepth`) - which is
+ * never turned.
  */
 function wayRoundOf(m: Model, done: Cleaned, wayRound: CleanUpOptions["wayRound"]): Cleaned {
   if (wayRound === "standard") return done;
   if (heldInDepth(done.part, done.change)) throw new Error(NOT_TURNED);
   const angle = turnAsked(m, done.part, done.change, wayRound);
-  return { ...done, change: whereItLay(done.part, angle === 0 ? done.change : relayoutTurned(done.part, done.change, angle)) };
+  if (angle === 0) return { ...done, change: whereItLay(done.part, done.change) };
+  const turned = relayoutTurned(done.part, done.change, angle);
+  if (heldInDepth(done.part, turned)) throw new Error(NOT_TURNED);
+  return { ...done, change: whereItLay(done.part, turned) };
 }
 
 /** The structure a door's call lays out (`drawnAfresh`), as it is then: its labels written. */

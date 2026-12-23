@@ -21,6 +21,7 @@ import { cleanUpRowsAt } from "./cleanUpRows";
 import { nextFree } from "./engineLayout";
 import { identityOfDrawn } from "./identityOf";
 import { drawnAt, heavyIds, heldMap, levelArrow, schemeOf } from "./testdata/reactionStep";
+import { SLANTWISE, SLANTWISE_SMILES, slantwise, type Slantwise } from "./testdata/slantwiseRings";
 import { inPerspective, middleOf, nearestWay } from "./wayRound";
 
 const OWN: CleanUpOptions = { ...CLEAN_UP_DEFAULTS, reaction: "own" };
@@ -339,6 +340,59 @@ describe("Alike across the arrow: what is not drawn alike", () => {
       expect(alike.model).toEqual(own.model);
     }
     expect(asked).toBeGreaterThan(0);
+  }, 60_000);
+
+  it("a Haworth ring the turn would leave read as no projection is held: turned over and a quarter turn, none of its centres would be read", async () => {
+    // (beta-D-glucopyranose drawn by hand, no depth; tetrahydropyran before the arrow, mapped to its ring)
+    const d = haworth([true, false, true, false, true]);
+    const right: Model = {
+      atoms: d.atoms.map((a, i) => ({ id: 101 + i, x: 10 * k + a.x * (k / 1.5), y: a.y * (k / 1.5), r: 0.9, el: a.el ?? "C" })),
+      bonds: d.bonds.map((b, i) => ({ id: 201 + i, a: 101 + b.a, b: 101 + b.b, order: b.order as 1 | 2 | 3 })),
+    };
+    const left = drawnAt(fromSmiles("O1CCCCC1"), 1, 0, 0);
+    const model: Model = { atoms: [...left.atoms, ...right.atoms], bonds: [...left.bonds, ...right.bonds] };
+    const [before, after] = [heavyIds(model, 1, 6), right.atoms.map((a) => a.id)];
+    const arrow = { ...levelArrow(9001, 4 * k, 7 * k, 0), atomMap: heldMap(model, before, after, new Map(before.map((id, i) => [after[i], id]))) };
+    const was = identityOf(model, 101);
+    expect(centresIn(was)).toBe(5);
+    const own = await cleaned(model, [arrow], OWN);
+    expect(wayOf(own.model, after, before, 6)).toBe("-90 over");
+    const alike = await cleaned(model, [arrow], ALIKE);
+    expect(alike.said!.message).toBe(ALIKE_NOT_TURNED);
+    expect(alike.model).toEqual(own.model);
+    expect(identityOf(alike.model, 101)).toBe(was);
+  }, 60_000);
+
+  it.each(Object.keys(SLANTWISE) as Slantwise[])("a ring with its near edge bold, read as no projection where it lies, is held where the turn would have it read as one, and turned where not: %s", async (name) => {
+    // (none of its five centres is read; laid out it is a flat ring, that edge bold still, read as a Haworth ring at some turns)
+    const right = slantwise(name, 101, 1, 12 * k);
+    expect(inPerspective(right)).toBe(false);
+    expect(centresIn(identityOf(right, 101))).toBe(0);
+    for (const [before, held] of [
+      [SLANTWISE_SMILES, true],
+      ["CC(C)O", false],
+    ] as const) {
+      // (before the arrow the same glucoside drawn flat, mapped atom to atom - or isopropanol, mapped to the aglycone)
+      const n = before.length > 6 ? 15 : 4;
+      const left = drawnAt(fromSmiles(before), 1, 0, 0);
+      const model: Model = { atoms: [...left.atoms, ...right.atoms], bonds: [...left.bonds, ...right.bonds] };
+      const [ids, after] = [heavyIds(model, 1, n), right.atoms.map((a) => a.id)];
+      const arrow = { ...levelArrow(9001, 5 * k, 8 * k, 0), atomMap: heldMap(model, ids, after, new Map(ids.map((id, i) => [after[i], id]))) };
+      const own = await cleaned(model, [arrow], OWN);
+      const alike = await cleaned(model, [arrow], ALIKE);
+      expect(own.said).toBeNull();
+      expect(wayOf(own.model, after, ids, n)).not.toBe("0");
+      expect(centresIn(identityOf(alike.model, 101))).toBe(0);
+      expect(identityOf(alike.model, 101)).toBe(identityOf(model, 101));
+      if (held) {
+        expect(alike.said).toBeInstanceOf(NotDrawnAlike);
+        expect(alike.said!.message).toBe(ALIKE_NOT_TURNED);
+        expect(alike.model).toEqual(own.model);
+      } else {
+        expect(alike.said).toBeNull();
+        expect(wayOf(alike.model, after, ids, n)).toBe("0");
+      }
+    }
   }, 60_000);
 
   it("a cage laid out flat is turned as any flat ring system is: only what the drawing shows in perspective is not", async () => {
