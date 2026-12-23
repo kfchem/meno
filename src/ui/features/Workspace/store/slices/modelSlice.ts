@@ -656,7 +656,7 @@ export const createModelSlice = (
     }
   },
 
-  relayout: (change: Parameters<typeof ops.relayout>[1], labels: readonly ops.WrittenAsLabel[] = [], drawnOut: readonly ops.LabelDrawnOut[] = []) => {
+  relayout: ({ change, labels, drawnOut }: ops.LaidAnew) => {
     // (laid out at true size - the places given are - and each structure shown as large as it was: utils/trueSize; the labels it
     //  judged drawn out first, with the ids they took when it laid them out)
     const edited = doc.edit("clean up", (d) =>

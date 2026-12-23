@@ -1077,6 +1077,14 @@ export function joinGroup(doc: WorkspaceDocument, atomId: number, group: GroupSt
 export type WrittenAsLabel = { atoms: readonly number[]; at: number; label: string };
 
 /**
+ * A Clean-up as it goes on the page, one edit (store `relayout`): the labels it drew out to judge them (`drawnOut`), the groups it
+ * writes by their names (`labels`), and the layout of the drawing with both made (`change`). One record, each of the three always
+ * given: a group written by name may hold atoms a label was drawn out as, so that the layout put on the page without them would lose
+ * the rest of what the label stood for. What passes a Clean-up on passes on the record.
+ */
+export type LaidAnew = { change: Relayout; labels: readonly WrittenAsLabel[]; drawnOut: readonly LabelDrawnOut[] };
+
+/**
  * Groups written by their labels, as Clean-up writes them: each group's
  * atoms - with one bond to the rest of the drawing, from `at`, or none, a
  * whole ion written as its formula - shown as the one atom `at`, labelled,

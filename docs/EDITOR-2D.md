@@ -1624,7 +1624,7 @@ on a page), and the **Newman projection** (`newman`).
   same. Where a link cannot be set nearer and its two rings would lie nearer than a bond, nothing is flipped and Meno says so: "Flipped,
   these chairs would lie on top of each other at their link, so nothing was moved."
   *Draw flat* on rings of a structure none of whose other projections stays is Clean-up's *Draw flat* on that structure, whole, as
-  before. Where one stays, the rings are laid flat in place (`flatBeside`): the structure is laid out flat through the one door, every
+  before - its labels judged and drawn out as there, beside a structure that keeps a chair too. Where one stays, the rings are laid flat in place (`flatBeside`): the structure is laid out flat through the one door, every
   group drawn out (no label written - where one would be, nothing is moved and Meno says so: "These rings could not be laid flat while
   the rest stays as drawn, so nothing was moved."); each piece of it reached from the rings without passing an atom that keeps its depth
   is taken from that drawing, scaled to the page's bond length, and set in place, turned about its one bond to the side held most so that

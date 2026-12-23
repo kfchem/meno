@@ -128,7 +128,7 @@ describe("an arrow between atoms, put by a conversation", () => {
     value(p.change("change", { command: "move", ids: ["structure:1"], by: { x: 0, y: -L } }));
     expect(relationOf(p.doc.getState(), id).ends).toEqual([{ atom: 1 }, { atom: 6 }]);
     // (laid anew as Clean-up lays it: acetaldehyde's methyl C moved)
-    p.store.getState().relayout({ atoms: [{ id: 6, x: 8, y: 0.4 }], bonds: [] });
+    p.store.getState().relayout({ change: { atoms: [{ id: 6, x: 8, y: 0.4 }], bonds: [] }, labels: [], drawnOut: [] });
     expect(relationOf(p.doc.getState(), id).ends).toEqual([{ atom: 1 }, { atom: 6 }]);
     const read = value(p.read(`relation:${id}`));
     expect(read).toMatchObject({ ref: `relation:${id}`, kind: "arrow between atoms", ends: ["atom:1", "atom:6"] });
