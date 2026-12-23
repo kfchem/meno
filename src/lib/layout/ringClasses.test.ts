@@ -178,6 +178,12 @@ describe("a cyclic peptide's odd ring", () => {
     }
   });
 
+  it("of fifteen atoms points every C=O out where one of its five residues is a glycine", { timeout: measured(500) }, () => {
+    const found = offered(cyclo("NCC(=O)", ala, ala, ala, ala));
+    expect(found.length).toBeGreaterThan(0);
+    for (const o of found) expect(o).toMatchObject({ n: 15, pairs: 0, groups: 0, carbonyls: 0 });
+  });
+
   it("of thirteen atoms is closed as any odd ring, its C=O following the shape", { timeout: measured(500) }, () => {
     const found = offered(cyclo(ala, ala, ala, "NCCC(=O)"));
     expect(found.length).toBeGreaterThan(0);

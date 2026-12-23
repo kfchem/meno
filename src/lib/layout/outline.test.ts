@@ -244,14 +244,18 @@ describe("an odd ring closed with no two corners side by side pointing in", () =
   });
 
   it("keeps the atom a tail leaves by off its bends, both its ring bonds on the lattice's own directions", { timeout: measured(3_500) }, () => {
-    const kinds = ".go.go.go.go.go.g..o.go";
-    const { out } = made(kinds, { level: [1] });
-    expect(out.length).toBeGreaterThan(0);
-    for (const o of out) {
-      expect(bondAngles(o.pts)[1]).toBeCloseTo(120, 6);
-      for (const i of [0, 1]) {
-        const k = ((Math.atan2(o.pts[i + 1].y - o.pts[i].y, o.pts[i + 1].x - o.pts[i].x) * 180) / Math.PI - 30) / 60;
-        expect(Math.abs(k - Math.round(k)) * 60).toBeLessThan(1);
+    for (const [kinds, tail] of [
+      [".go.go.go.go.go.g..o.go", 1],
+      [".go..o.go.go.go.g..o.", 4],
+    ] as const) {
+      const { out } = made(kinds, { level: [tail] });
+      expect(out.length, kinds).toBeGreaterThan(0);
+      for (const o of out) {
+        expect(bondAngles(o.pts)[tail], kinds).toBeCloseTo(120, 6);
+        for (const i of [tail - 1, tail]) {
+          const k = ((Math.atan2(o.pts[i + 1].y - o.pts[i].y, o.pts[i + 1].x - o.pts[i].x) * 180) / Math.PI - 30) / 60;
+          expect(Math.abs(k - Math.round(k)) * 60, kinds).toBeLessThan(1);
+        }
       }
     }
   });
