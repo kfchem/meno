@@ -230,8 +230,8 @@ describe("an odd ring closed with no two corners side by side pointing in", () =
   });
 
   it("sets no C=O's O nearer than 0.95 of a bond to an atom of the ring, if one more C=O points in for it", { timeout: measured(1_000) }, () => {
-    // (five residues with a group on one or two of their N's: every ring of theirs with two C=O in has an O by an atom across it)
-    for (const kinds of ["ggo.go.gog.o..o", ".goggo.goggo..o"]) {
+    // (five residues with a group on one or two of their N's: every ring of theirs with two C=O in has an O by an atom across it, 0.89 of a bond off at best)
+    for (const kinds of ["ggo.go.gog.o..o", "ggo..oggo..o..o"]) {
       const { out } = made(kinds);
       expect(out.length, kinds).toBeGreaterThan(0);
       for (const o of out) {
