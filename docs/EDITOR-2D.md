@@ -5396,6 +5396,11 @@ lipids each have their own way of being drawn, which it should know.
        back is refused as any layout that changes a configuration is
        (`heldSaysOther`; `chem/engineLayout.ts`, `sameStereo`): Clean-up
        leaves the structure as it lies, and says so.
+       Only the structures drawn anew are read for it, each by itself,
+       and all the labels of one are tried in one reading, but of two
+       bonded to each other the second once the first is settled: the
+       readings grow neither with the page nor with the labels of a
+       structure (`chem/heldGroupWork.test.ts` counts them).
      - An atom moved by hand across the double bond a label is on makes
        the other isomer, as it does where the group is drawn.
      - *Expand abbreviation* looks for room by turning the group about its
