@@ -513,7 +513,7 @@ function pdbMolecules(entry: PdbEntry, filename: string): FileMolecule3D[] {
   const named = filename ? { name: filename } : {};
   // (its chains, residues and secondary structure: what it is drawn as a biopolymer by)
   const biopolymer = (atoms: readonly PdbAtom[]) => {
-    const bp = biopolymerOf(atoms, entry.helices, entry.strands);
+    const bp = biopolymerOf(atoms, entry.helices, entry.strands, entry.tags);
     return bp ? { biopolymer: bp } : {};
   };
   if (alike) {

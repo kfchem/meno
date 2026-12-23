@@ -132,7 +132,7 @@ describe("what a superposition's chip says", () => {
     const helix = (n: number) => Array.from({ length: n }, (_, k) => onHelix(k));
     expect(await under(entry([["A", "GAVLI", helix(5)]]), entry([["B", "GAVLK", helix(5)]]))).toEqual(["Chain B on A by residue numbers, 4 of 5 identical"]);
     const apart = (gap: number) => entry([["A", "WCHM", [[0, 0, 0], [3.8, 0, 0], [3.8, gap, 0], [3.8, gap, 3.8]]]]);
-    expect(await under(apart(20), apart(60))).toEqual(["Chain A on A by sequence, 4 of 4 identical", "Over every pair: no part of them lies within 2 Å"]);
+    expect(await under(apart(20), apart(60))).toEqual(["Chain A on A by sequence, 4 of 4 identical", "Over every pair: no three of them come within 2 Å at once"]);
   });
 
   it("three: from the least to the most; one whose fit is gone says so", async () => {

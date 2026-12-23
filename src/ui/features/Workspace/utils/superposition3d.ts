@@ -523,7 +523,7 @@ export function asSuperposed(m: Pick<Molecule3D, "atoms" | "bonds" | "frames" | 
   };
 }
 
-const NOTHING_OTHERWISE: Differing = { opposite: [], doubles: [], axes: [], metals: [] };
+const NOTHING_OTHERWISE: Differing = { opposite: [], doubles: [], axes: [], metals: [], metalsUntold: [], handsUntold: [] };
 const says = new WeakMap<object, { of: readonly [object, object, object, object]; says: LaidSays | null }>();
 /** What is said of the structure `m` of a superposition (`laid`, all of it), as they are shown; null, of the one the others were laid on, or where what it was laid by is gone. */
 export function laidSays(laid: readonly Molecule3D[], m: Molecule3D, frames: Readonly<Record<number, number>>): LaidSays | null {
@@ -569,7 +569,8 @@ export const WHY_NOT: Record<NoSuperposition["none"], string> = {
   "ligand and residues": "A ligand goes by itself: its atoms alone, or three residues or more",
   "in a line": "The atoms to go by are in a line: no one turn is the best",
   "mirror images": "They are mirror images: no turn lays one on the other",
-  "sequences unlike": "Their sequences are not alike enough to lay them on each other",
+  "sequences unlike": "Neither their sequences nor their folds are alike enough to lay them on each other",
+  "not all compared": "Nothing in common was found, and they are too large for all of them to be compared",
 };
 
 /** What is said where some, or all, of the structures asked for could not be laid (`none`, why, of each of those; `of`, how many were asked). */

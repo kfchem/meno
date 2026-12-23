@@ -2087,7 +2087,11 @@ As step 7 was built - decided with the maintainer on 2026-10-06:
   - HELIX and SHEET records (Secondary Structure Section, since
     2026-10-10), every field kept, and with them each atom's name and
     residue on the molecule in 3D: its chains drawn as ribbons
-    (docs/WORKSPACE.md, *Ribbons*).
+    (docs/WORKSPACE.md, *Ribbons*);
+  - of the SEQADV records, those that say a residue is an expression
+    tag's, kept with that residue: such residues take no part in laying
+    one entry's chain on another's (docs/WORKSPACE.md, *Superposition*).
+    The other SEQADV records are counted as not read.
   mmCIF later. A big structure is read quickly: a 58,870-atom
   entry in about 0.2 s, its bonds found cube by cube
   (`bondsByDistance`).

@@ -129,6 +129,40 @@ export const onDiamond = (next: () => number, most: number): Superposed => {
 /** The place of an ideal helix's residue `k`: 1.5 A up and 100 degrees round for each, 2.3 A from its axis. */
 export const onHelix = (k: number): V => [2.3 * Math.cos(100 * k * rad), 2.3 * Math.sin(100 * k * rad), 1.5 * k];
 
+/** Alpha carbons of helices of `each` residues side by side, up and down by turns, 10 A apart on a square's corners - `round` 1, or -1 the other way round it -, a loop of three residues from each to the next. */
+export const bundled = (helices: number, each: number, round: 1 | -1 = 1): V[] => {
+  const corner: [number, number][] = [[0, 0], [10, 0], [10, 10], [0, 10]];
+  const out: V[] = [];
+  for (let h = 0; h < helices; h++) {
+    const [x, y] = [corner[h % 4][0], round * (corner[h % 4][1] + 20 * Math.floor(h / 4))];
+    const up = Array.from({ length: each }, (_, k): V => {
+      const [u, v, w] = onHelix(k);
+      return h % 2 ? [x + u, y - v, 1.5 * (each - 1) - w] : [x + u, y + v, w];
+    });
+    const last = out[out.length - 1];
+    if (last) for (const t of [0.25, 0.5, 0.75]) out.push(last.map((c, i) => c + t * (up[0][i] - c) + (i === 2 ? (h % 2 ? 1 : -1) * 12 * t * (1 - t) : 0)) as V);
+    out.push(...up);
+  }
+  return out;
+};
+
+/** A chain of `n` alpha carbons folded up on itself as `next` says: 3.8 A from one to the next, no three in a row nearer than 5 A from end to end, no two others nearer than 3.9, all within a ball as large as a protein of so many residues. */
+export const walk = (n: number, next: () => number): V[] => {
+  const most = 2.9 * n ** 0.38;
+  for (;;) {
+    const out: V[] = [[0, 0, 0]];
+    for (let tries = 0; out.length < n && tries < 100 * n; tries++) {
+      const way = [next() - 0.5, next() - 0.5, next() - 0.5];
+      const l = Math.hypot(...way);
+      const at = out[out.length - 1].map((v, i) => v + (3.8 * way[i]) / l) as V;
+      const off = (k: number) => Math.hypot(...at.map((v, i) => v - out[k][i]));
+      if (l > 0.5 || Math.hypot(at[0] - most * 0.9, at[1], at[2]) > most || out.some((_, k) => k < out.length - 1 && off(k) < (k === out.length - 2 ? 5 : 3.9))) continue;
+      out.push(at);
+    }
+    if (out.length === n) return out;
+  }
+};
+
 const THREE: Record<string, string> = {
   A: "ALA", R: "ARG", N: "ASN", D: "ASP", C: "CYS", Q: "GLN", E: "GLU", G: "GLY", H: "HIS", I: "ILE",
   L: "LEU", K: "LYS", M: "MET", F: "PHE", P: "PRO", S: "SER", T: "THR", W: "TRP", Y: "TYR", V: "VAL",

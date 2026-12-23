@@ -2661,11 +2661,14 @@ below).
   there is no superposition, and the reason is given - each its own: too
   few atoms in common, too few chosen, those chosen not in the other, a
   ligand chosen together with a residue or two, atoms in a line, a
-  coordinate that is no number.
+  coordinate that is no number, chains whose sequences are unlike. Where
+  nothing was found and not all could be looked through - a piece of more
+  than 400 atoms, more chains than are aligned -, that is the reason given.
 - **The same compound** (`lib/chem/pairing.ts`): the same elements,
   hydrogens and bonds, and the same charge. Atoms are paired by their
   bonds, whatever order each file lists them in, hydrogens left out
-  unless one is chosen. Where its double bonds are drawn does not count -
+  unless one is chosen, or unless the other atoms alone fix no turn, as
+  methanol's or acetonitrile's do not. Where its double bonds are drawn does not count -
   a ring's, a carboxylate's, an acetylacetonate's on its metal -, and
   hydrogens a file does not have at all are not missed. Where the
   molecule's symmetry allows several ways - a phenyl turned over, a
@@ -2681,13 +2684,26 @@ below).
   metal's donors. Atoms are paired so that as little as can be is
   otherwise - an isopropyl's two methyls are not exchanged to make the
   number smaller - and what is left is named.
+- **A metal's donors** (`lib/chem/donorShape.ts`), whichever metal it is,
+  and those of a P, S, Si or the like with five or six: up to six, which stand opposite one another in the ideal
+  shape they are nearest to - of a trigonal bipyramid the two on its axis,
+  of a square pyramid the two pairs of its base and the one on top -, so
+  that cis on trans and fac on mer are named. Where they stand about as near
+  to another shape, the metal is named as one whose arrangement was not
+  compared. More than six donors are not.
+- **Hands that are not read** (`lib/chem/unreadHands.ts`): a crowded
+  biaryl's, a helicene's, a trans double bond's in a ring of eight or nine.
+  Meno gives these no name and does not keep them apart. They are found by
+  their shape, and where two such stand on one another turned opposite
+  ways, or one is too flat to say, the answer names them as not compared.
+  What is not looked for: the axis of a crowded amide, anilide or styrene;
+  the plane of a cyclophane or of a bridged ring.
 - **Mirror images.** Two compounds that are each other's mirror image as
   they stand (within 0.1 Å), a centre or an axis the other way round, are
   refused, and that is the reason given. In other shapes they are laid as
   near as they go, and what differs is named. Where nothing Meno reads is
   the other way round, they are laid too and said to be mirror images,
-  no more: that may be two conformers, or the two hands of a helicene or
-  of a crowded biaryl, which are not read.
+  no more: that may be two conformers, or two hands that are not read.
 - **Different compounds.** The largest connected part they share: the
   same elements, bonds of the same order, ring atoms on ring atoms, three
   atoms at the least. The part, the number and what is named are the same
@@ -2697,25 +2713,59 @@ below).
   in shape alone share nothing.
 - **Water** that stands by itself takes no part, in an entry or about a
   molecule, unless it is all there is or all that is chosen.
-- **Chains of PDB entries** (`lib/chem/align.ts`). Residues are paired by
-  their sequences (a global alignment, BLOSUM62), and the fit is over
-  their alpha carbons, a nucleic acid's phosphorus. The two chains taken
-  are those that align best - of chains as much alike, the one of the same
-  name, then the one that lies nearest -; the rest of each entry goes with
-  its chain. An alignment follows the sequence, not the fold, and there is
-  none where chance would give it: where two unrelated sequences of these
-  lengths would score as much once in a hundred times or oftener, where
-  under a quarter of the pairs are identical, or where under half of the
-  shorter chain is paired. So the shorter the chains, the more alike they
-  must be. Under ten residues every pair must be identical; two chains as
-  short as that go by their residues' numbers otherwise, and that is said.
-- **A part of a chain that moved.** Pairs further than 2.0 Å apart are left
-  out and the fit made anew until the pairs kept are those it brings
-  within 2.0 Å. It is begun from the whole and from stretches of twenty
-  residues, and the largest set found is kept: a loose tail or a turned
-  domain is left out, and the larger part lies on its like. Both numbers
-  are given: over the pairs kept, and over all of them. Where no three
-  pairs come so near at once, the fit is over all, and that is said.
+  An O with one hydrogen is a hydroxide, and takes part.
+- **Chains of PDB entries** (`lib/chem/chainsOnto.ts`). Residues are paired
+  by their sequences (`lib/chem/align.ts`: a global alignment, BLOSUM62),
+  and the fit is over their alpha carbons, a nucleic acid's phosphorus.
+  Every two chains are looked at first for the best stretch they share,
+  and those with the best are aligned; of many, those that share no more
+  than chance gives are not. The two taken are those that align best - of
+  chains as much alike, the one of the same name, then the one that lies
+  nearest -; the rest of each entry goes with its chain. How many residues
+  were paired and how many of them are the same is always given.
+- **What two chains are paired on** is one of three:
+  - *Their sequences* (`lib/chem/kinship.ts`), where they are more alike
+    than chance makes two such sequences: as good an alignment comes up at
+    most once in a hundred times when the residues of either are put in
+    another order - all of them, those of each window of ten, those at each
+    seventh and each second place, those at the same place of the chain's
+    own repeat. So two coiled coils, two membrane proteins or two
+    disordered chains are not taken for relatives because they are made of
+    the same few residues. At least half of the shorter chain is paired,
+    or 35 residues that are plainly the same. One stretch of under 35 that
+    is less than half of the shorter chain is not enough by itself: it may
+    be a purification tag. Residues the entry marks as an expression tag's
+    (SEQADV) are left out from the first. Chains of under 30 residues need
+    a share of the same ones instead: six in ten, and more the shorter. Of
+    strands of under 20 nucleotides, a run of the same ones too long for
+    chance, or as many the same place by place.
+  - *Their fold* (`lib/chem/foldFit.ts`), where the sequences do not show
+    it and the alignment by them still brings the two together: a
+    TM-score of 0.5 or more over the shorter chain, with at least two
+    helices or strands not along one line. This is said, with the share of
+    the same residues, and no more than that: alike in fold does not mean
+    related. Nucleic acids do not go by this, since any strand of a duplex
+    lies on any other.
+  - *Their residues' numbers*, for strands and for peptides of under ten
+    residues: numbered alike, with more of the same at the same numbers
+    than chance gives, and where such chains are the greater part of both
+    entries. This is said too.
+
+  Otherwise there is no superposition, and the sequences are said to be
+  unlike. A residue whose kind the entry does not know is never counted as
+  the same as another.
+- **Chains of repeats** go on each other in more ways than one, one repeat
+  along or more. Each is tried and the nearest taken; where others lie as
+  well, it is said in how many.
+- **A part of a chain that moved** (`lib/chem/stillPart.ts`). Pairs further
+  than 2.0 Å apart are left out: a loose tail or a turned domain, so that
+  the larger part lies on its like. Which part that is does not depend on
+  how all of them would fit: it is grown from short runs of neighbours all
+  along the chain and from pairs of such runs, and the largest set found
+  that comes within 2.0 Å at once is kept. Both numbers are given: over the pairs kept, and
+  over all of them. Where no more than twelve come so near at once, and
+  fewer than half, two chains of any shape would do as much: the fit is
+  over all, and how many do come near is said.
 - **Atoms chosen** in the structure that stays: the fit is over those and
   their partners alone, nothing left out, and the rest is carried along.
   A ligand's are paired by its bonds; a residue's by their names, where

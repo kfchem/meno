@@ -43,7 +43,9 @@ function underRmsd(m: Molecule3D, on: Molecule3D, s: LaidSays): string[] {
     // (of several, "A, B": each on the one in its place)
     const [mine, theirs] = s.chains.ids.map((ids) => ids.split(", ").map((id) => id || "?"));
     out.push(`Chain${mine.length > 1 ? "s" : ""} ${mine.join(", ")} on ${theirs.join(", ")} by ${s.chains.numbered ? "residue numbers" : "sequence"}, ${s.chains.identical} of ${s.chains.aligned} identical`);
-    if (s.chains.far) out.push(`Over every pair: no part of them lies within ${APART} Å`);
+    if (s.chains.fold !== undefined) out.push("Alike in fold, not shown to be related");
+    if (s.chains.along) out.push(`Repeats: ${counted(s.chains.along, "other way")} along lie${s.chains.along === 1 ? "s" : ""} as near`);
+    if (s.chains.far !== undefined) out.push(`Over every pair: no ${s.chains.far ? `more than ${s.chains.far}` : "three"} of them come within ${APART} Å at once`);
   } else {
     const hydrogens = [m, on].some((x) => x.atoms.some((a) => a.el === "H")) && !m.superposed!.fit!.pairs.some(([i]) => m.atoms[i].el === "H");
     out.push(`${BASIS[s.basis]}${hydrogens && s.basis !== "skeleton" ? ", without hydrogens" : ""}`);
@@ -56,6 +58,8 @@ function underRmsd(m: Molecule3D, on: Molecule3D, s: LaidSays): string[] {
   if (s.axes.length) out.push(`Opposite configuration along ${named(s.axes.map(along), "axis", "axes")}`);
   if (s.doubles.length) out.push(`Opposite geometry at ${named(s.doubles.map(along), "double bond")}`);
   if (s.metals.length) out.push(`Another arrangement around ${named(s.metals.map(name), "metal")}`);
+  if (s.metalsUntold.length) out.push(`Arrangement not compared around ${named(s.metalsUntold.map(name), "metal")}`);
+  if (s.handsUntold.length) out.push(`Hands not compared at ${named(s.handsUntold.map((atoms) => atoms.map(name).join("-")), "place")}`);
   if (s.mirror) out.push("Mirror images of each other");
   if (!s.searched) out.push(`Not every way of pairing ${s.chains ? "the chains" : "like atoms"} was tried`);
   return out;

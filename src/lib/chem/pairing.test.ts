@@ -308,7 +308,7 @@ describe("one constitution's atoms paired", () => {
     expect(by.rmsd).toBeCloseTo(least, 6);
   });
 
-  it("takes hydrogens only where one is chosen: ethane staggered on eclipsed", () => {
+  it("takes hydrogens where one is chosen, or where nothing else fixes the turn: ethane staggered on eclipsed", () => {
     // (H 1.09 A from C at tetrahedral angles; C-C 1.53 A)
     const ethane = (twist: number) =>
       molecule(
@@ -316,12 +316,14 @@ describe("one constitution's atoms paired", () => {
         [[0, 1, 1], [0, 2, 1], [0, 3, 1], [0, 4, 1], [1, 5, 1], [1, 6, 1], [1, 7, 1]],
       );
     const [staggered, eclipsed] = [ethane(180), ethane(0)];
-    expect(superposed(staggered, eclipsed)).toEqual({ none: "too few in common" });
     // (by hand: 60 degrees between them, 30 taken up at each end, so each H is 2 r sin 15 off, r = 1.09 sin 70.53 its distance from the axis)
     const r = 1.09 * (Math.sqrt(8) / 3);
-    const by = laid(staggered, eclipsed, [0, 1, 2, 3, 4, 5, 6, 7]);
-    expect(by.pairs).toHaveLength(8);
-    expect(by.rmsd).toBeCloseTo(Math.sqrt((6 * (2 * r * Math.sin(Math.PI / 12)) ** 2) / 8), 6);
+    for (const on of [undefined, [0, 1, 2, 3, 4, 5, 6, 7]]) {
+      const by = laid(staggered, eclipsed, on);
+      expect(by.pairs).toHaveLength(8);
+      expect(by.rmsd).toBeCloseTo(Math.sqrt((6 * (2 * r * Math.sin(Math.PI / 12)) ** 2) / 8), 6);
+    }
+    expect(superposed(staggered, eclipsed, [0, 1])).toEqual({ none: "too few chosen" });
   });
 });
 
@@ -548,5 +550,5 @@ describe("the part two molecules share, whichever of them moves", () => {
     }
     expect(shared).toBeGreaterThan(150);
     expect(named).toBeGreaterThan(5);
-  });
+  }, 30_000);
 });

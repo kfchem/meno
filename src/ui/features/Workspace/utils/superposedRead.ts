@@ -46,7 +46,9 @@ function chainsRead(v: unknown): SuperposedFit["chains"] | null {
     identical: c.identical,
     ...(c.numbered === true ? { numbered: true as const } : {}),
     over: c.over,
-    ...(c.far === true ? { far: true as const } : {}),
+    ...(typeof c.fold === "number" && c.fold > 0 && c.fold <= 1 ? { fold: c.fold } : {}),
+    ...(counted(c.along, 1) ? { along: c.along } : {}),
+    ...(counted(c.far) ? { far: c.far } : {}),
   };
 }
 
