@@ -666,7 +666,7 @@ export const TABLE: readonly Entry[] = [
       '"ids" a structure whole, or atoms and bonds of one: two or more of a structure, less than all of it, clean up that part alone, between the rest of it kept where it is, its ring systems whole, as Clean up this part does; one atom or bond, the structure whole.',
       `"options" as Clean up with options takes them, for whole structures, each only where it changes anything: ${CLEAN_UP_OPTIONS_SAID}`,
       "Every name stays, R and S, E and Z, which H a drawn H is; a group written by its name takes the atoms it stands for, a label drawn out adds them. A structure Clean-up cannot lay out is left as drawn, and said. To place a structure, use move.",
-      'The answer names the structures cleaned up by their names now ("cleaned"), those cleaned up by a part ("parts"), the atoms "added" and "deleted", the labels asked to be drawn out that could not be and stay written ("labelsLeft": tell the person), what was "left" as drawn, and what reads otherwise.',
+      'The answer names the structures cleaned up by their names now ("cleaned"), those cleaned up by a part ("parts"), those drawn so already and not moved ("unchanged"), the atoms "added" and "deleted", the labels asked to be drawn out that could not be and stay written ("labelsLeft": tell the person), what was "left" as drawn, and what reads otherwise.',
     ].join(" "),
     example: CLEAN_UP_EXAMPLE,
     plan: (c, args) => planCleanUp(c.page(), c.scope(), args, () => c.calls.justExpanded()),

@@ -1174,11 +1174,12 @@ person's draws, atom for atom.
   As for every change in a frame, it is tried on a copy first: a structure
   that would grow past the frame or under its card is refused, nothing
   made. Its answer names the structures cleaned up by their names now
-  (`cleaned`), those cleaned up by a part (`parts`), the atoms `added` and
+  (`cleaned`), those cleaned up by a part (`parts`), those drawn so already,
+  of which nothing changed (`unchanged`: not lit), the atoms `added` and
   `deleted`, the labels still written though *Drawn out* was asked, as they
-  could not be drawn out - an R - (`labelsLeft`), what was `left` as drawn,
-  and what reads otherwise: the labels drawn out and the groups written,
-  and nothing else.
+  could not be drawn out - an R - (`labelsLeft`, each as a read gives it),
+  what was `left` as drawn, and what reads otherwise: the labels drawn out
+  and the groups written, and nothing else.
 
 How it is used: the chemist asks for the TBS ether drawn by hand to be
 tidied with its groups drawn out. The conversation calls `clean_up` with

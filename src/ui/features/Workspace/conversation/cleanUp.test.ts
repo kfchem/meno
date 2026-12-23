@@ -266,6 +266,24 @@ describe("clean_up: what it keeps, what it takes by a part, and what it refuses"
     expect(pageOf(q.doc.getState())).toEqual(was);
   });
 
+  it("names apart what is drawn so already: of two structures one is moved, lit and cleaned, the other unchanged", async () => {
+    // (the pentenol as Clean-up draws it, a hexanol drawn awry beside it - its atoms and bonds numbered on)
+    const drawn = await screen(pentenol(), (store) => cleanUp(store, 1));
+    const h = hexanol();
+    const beside: Model = { atoms: [...drawn.atoms, ...h.atoms.map((a) => ({ ...a, id: a.id + 100 }))], bonds: [...drawn.bonds, ...h.bonds.map((b) => ({ ...b, id: b.id + 100, a: b.a + 100, b: b.b + 100 }))] };
+    const p = page(beside);
+    await p.cleanUpCalled({ ids: ["structure:1", "structure:101"] });
+    expect(p.answers()).toEqual([{ ok: true, answer: { cleaned: ["structure:101"], unchanged: ["structure:1"] } }]);
+    expect(p.talking().lit?.atoms.sort((a, b) => a - b)).toEqual([101, 102, 103, 104, 105, 106, 107]);
+    expect(p.doc.getState().model.atoms.filter((a) => a.id < 100)).toEqual(drawn.atoms);
+    // (no atom of it moved, but a mark put by hand put back where the drawing puts it: a change too)
+    const marked: Model = { ...beside, atoms: beside.atoms.map((a) => (a.id === 1 ? { ...a, stereoAt: { x: 0.5, y: 0.5 } } : a)) };
+    const q = page(marked);
+    await q.cleanUpCalled({ ids: ["structure:1", "structure:101"] });
+    expect(q.answers()).toEqual([{ ok: true, answer: { cleaned: ["structure:1", "structure:101"] } }]);
+    expect(q.doc.getState().model.atoms.filter((a) => a.id < 100)).toEqual(drawn.atoms);
+  });
+
   it("by a part: two atoms of hexanol's chain clean up that part alone, as the Clean-up key does with them selected; one atom, all of it", async () => {
     const p = page(hexanol());
     await p.cleanUpCalled({ ids: ["atom:3", "atom:4"] });
