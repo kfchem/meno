@@ -28,18 +28,21 @@ export function bondsAmong(model: Pick<Model, "bonds">, atoms: ReadonlySet<numbe
   return new Set(model.bonds.filter((b) => atoms.has(b.a) && atoms.has(b.b)).map((b) => b.id));
 }
 
+type Drawing = Pick<Model, "atoms" | "bonds">;
+
 /**
  * The atoms a move, a copy, a cut, a turn, a turn-over or a clean-up of the selection `sel` takes: its atoms and the two ends of each
  * of its bonds. A bond is selected alone - its atoms are not selected with it, nor shaded (docs/EDITOR-2D.md, *Selecting*) - yet what
  * is done to it in space is done to its two atoms. Delete, a colour and the bond's menu take the bond alone.
+ *
+ * And the H's drawn on a wedge from one of them (`withWedgedHydrogens`), selected or not: without its H a centre would lose its
+ * configuration. One atom by itself is taken by itself: dragged, it moves in its structure, and none of the structure with it.
  */
-export function atomsTaken(model: Pick<Model, "bonds">, sel: Pick<Sel, "atoms" | "bonds">): Set<number> {
+export function atomsTaken(model: Drawing, sel: Pick<Sel, "atoms" | "bonds">): Set<number> {
   const out = new Set(sel.atoms);
   if (sel.bonds.size) for (const b of model.bonds) if (sel.bonds.has(b.id)) out.add(b.a).add(b.b);
-  return out;
+  return out.size > 1 ? withWedgedHydrogens(model, { atoms: out, bonds: new Set() }).atoms : out;
 }
-
-type Drawing = Pick<Model, "atoms" | "bonds">;
 
 /**
  * The atoms and bonds selected, kept to those the drawing still has: an undo
@@ -137,6 +140,7 @@ function addedToWhole(before: Drawing, whole: ReadonlyMap<number, { bonds: boole
  * that atom's configuration. An H on a plain bond, a deuterium and a charged H are atoms of their own, left out where they are.
  */
 export function withWedgedHydrogens(model: Pick<Model, "atoms" | "bonds">, sel: Pick<Sel, "atoms" | "bonds">): Sel {
+  if (!sel.atoms.size) return sel;
   const wedges = model.bonds.filter((b) => (b.stereo === "up" || b.stereo === "down" || b.stereo === "wavy") && sel.atoms.has(b.a) !== sel.atoms.has(b.b));
   if (!wedges.length) return sel;
   const at = new Map(model.atoms.map((a, i) => [a.id, i]));

@@ -472,9 +472,20 @@ done to a bond in space is done to its two atoms: dragged, turned, turned
 over, copied, dragged as a copy or cleaned up, a bond selected takes them
 with it and a drag from one of them moves the selection; a letter typed
 does not go to them (*Labels typed in place*); a bond not selected, dragged, moves
-by itself, its two atoms with it (*A bond dragged*). Delete, the menu's Delete and Cut
-take the bond alone - a carbon end left with no bond goes with it, as a
-carbon on its own is nothing drawn (`deleteParts`) - Cut copying the bond
+by itself, its two atoms with it (*A bond dragged*). An H drawn on a wedge
+from an atom that is dragged, turned, turned over, copied, dragged as a
+copy, cut or deleted goes with that atom, selected or not, and is not
+selected by it: it says the atom's configuration, and without it the atom
+has none (`withWedgedHydrogens`, utils/selection). An H on a plain bond, a
+deuterium, a charged H, an H with a map number, one on a metal and an H of
+H2 are atoms of their own, and stay as they were picked; so does an H
+picked alone. One atom dragged by itself moves in its structure, its H
+left where it is, as its other neighbours are. Known answers:
+wedgedHydrogensTaken.test.ts. Delete, the menu's Delete and Cut
+take the bond alone - a bare carbon end left with no bond goes with it, as
+a carbon on its own is nothing drawn (`deleteParts`); one that says
+anything of its own, a charge, a mass number, a colour, a number, its H's
+written out, stays (deletedCarbons.test.ts) - Cut copying the bond
 with its two atoms, as a bond is nothing without them. A colour goes to
 the bond alone (`atomsTaken`, utils/selection). A double-click on a bond
 makes it double, its second line on the side Meno chooses for it
@@ -2290,7 +2301,8 @@ interface does under the press, its wider shadow drawn in to half.
 **Copy, cut and paste** (PR #68; pictures, PR #69). Ctrl/⌘ with C, X and
 V, as everywhere, and the same from the menus.
 
-- What is copied is the selection - its atoms and every bond among them -
+- What is copied is the selection - its atoms, the H's on a wedge from one
+  of them (*Selecting*) and every bond among them -
   or, with nothing at all selected (`selectedOf`), the structure under the
   pointer: with a molecule in 3D selected, that molecule alone, wherever
   the pointer is. From a molecule in 3D's own menu, that molecule alone,
@@ -2314,16 +2326,17 @@ V, as everywhere, and the same from the menus.
   - What it takes is what was selected, or pointed at, when it was asked
     for. What is selected or pointed at meanwhile changes nothing.
   - Each thing goes only where the page still holds it as the clipboard was
-    given it: what is not on the clipboard stays, but for a carbon left
+    given it: what is not on the clipboard stays, but for a bare carbon left
     with no bond, which goes along as Delete takes it. One changed since
     stays on the page whole; the rest goes, and Meno says how many
     stayed. A thing is what a person counts: a structure with its number and
     the words tied to it, a molecule in 3D with its words, a set with what it
     holds, a catalytic cycle with what lies on it, or a caption, an arrow or
     a picture of its own.
-  - A structure changes with its atoms, its bonds, the arrows on its atoms,
-    the fills of its rings and its words - edited, or new - or with a bond
-    drawn to it; a molecule in 3D with a conformer its search has found
+  - A structure changes with its atoms, its bonds, the arrows on its atoms
+    and its words - edited, or new - with a bond drawn to it, with the
+    colour or the circle of a ring that would go with the cut, whole or
+    broken, and with an atom map made of it, shown or not; a molecule in 3D with a conformer its search has found
     since; a set with something put into it. One open to be written in
     stays as well.
   - Only moved, a thing goes, and one undo brings it back where it was moved
@@ -2826,7 +2839,7 @@ All hover-based, as above.
 
 - Delete an atom or a bond; delete a selection. (PR #54: the atom or bond
   under the pointer, by Delete or Backspace or from the menu a right-click
-  opens there, one undo step each; a carbon left with no bonds goes too.
+  opens there, one undo step each; a bare carbon left with no bonds goes too.
   PR #66: the selection, by the same keys or its menu, in one step.)
 - Selection: Ctrl/⌘ and a click on an atom or a bond adds it or takes it
   out, Shift and a click everything along the bonds to it, a long press a
