@@ -561,7 +561,11 @@ moves together, in the same time and the same way.
   nothing more as it fades (`ui/theme/leaving.ts`: `useLeaving`, or
   `Leaving` under a component's own `AnimatePresence`): its presses and
   clicks are its own and its window listeners off, so a double-click's
-  second click does not do the first's again; a question - a consent, a
+  second click does not do the first's again. The keys are given up as it
+  begins to go, not when it has faded (`giveUpKeys`): a field in it lets go of
+  the focus, so that what is typed next is the page's, however slowly the fade
+  runs; and Quick Add asked for again while the last fades is a new one
+  (`openingOf`), its field empty. A question - a consent, a
   discard - takes no click for `QUESTION_ARRIVING_MS` as it comes, or as
   Meno's window comes back in front with it up, nor while the window is
   not in front (`arrival`: on Windows the click that brings Meno back

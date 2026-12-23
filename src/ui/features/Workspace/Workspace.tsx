@@ -192,6 +192,7 @@ import { EYE_HEIGHT, eyeOf } from "./utils/page";
 import Molecules3D from "./components/Molecules3D";
 import { NOMINAL_BOND_LENGTH } from "../../../lib/chem/acs";
 import QuickAdd from "./QuickAdd";
+import { openingOf } from "./quickAddLeave";
 import { useSpaceTwice } from "./hooks/useSpaceTwice";
 import { rewriteSelectedWords, rewritesWords } from "./utils/wordsPress";
 import Captions2D from "./components/Captions2D";
@@ -2468,7 +2469,7 @@ function WorkspaceContent({
       <AnimatePresence>
         {quickAdd && (
           <QuickAdd
-            key={`${quickAdd.x},${quickAdd.y}`}
+            key={openingOf(quickAdd)}
             x={quickAdd.x}
             y={quickAdd.y}
             within={quickAdd.within}
