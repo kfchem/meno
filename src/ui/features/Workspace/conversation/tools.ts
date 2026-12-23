@@ -56,6 +56,7 @@ import { pointAt, pushMeasures } from "../../../../lib/chem/pushArrow";
 import { linkMeasures } from "../../../../lib/chem/relationArrow";
 import { pushShapes } from "../utils/pushes";
 import { drawnHydrogenEnds, linkShapes } from "../utils/links";
+import { orbitalPoints, orbitalShapes } from "../utils/orbitals";
 import { hydrogenJobsOf, hydrogensSaidFrom } from "../chem/hydrogensSaid";
 import { mappedSmiles } from "./mapped";
 
@@ -218,7 +219,7 @@ export function structureRead(d: WorkspaceDocument, id: number, ids: readonly nu
 }
 
 /** A relation's kind, in the page's own words. */
-export const RELATION_KIND: Readonly<Record<Relation["kind"], string>> = { link: "arrow between atoms", electrons: "electron arrow" };
+export const RELATION_KIND: Readonly<Record<Relation["kind"], string>> = { link: "arrow between atoms", electrons: "electron arrow", orbital: "orbital" };
 
 /** Which ends of an arrow between atoms have a head, in words: none where both do, as an arrow between atoms is first drawn. */
 function headsSaid(r: Relation): { heads?: string } {
@@ -228,8 +229,9 @@ function headsSaid(r: Relation): { heads?: string } {
 }
 
 /**
- * Each arrow between atoms and electron arrow of the page as it is laid on the drawing - as the canvas lays them - by id: the points
- * its curve runs through, tail to tip. What words are kept off, and where `read` says an arrow's middle lies.
+ * Each arrow between atoms, electron arrow and orbital of the page as it is laid on the drawing - as the canvas lays them - by id: the
+ * points its curve runs through, tail to tip; an orbital's, what it is on between the points round its lobes. What words are kept off,
+ * and where `read` says an arrow's middle lies.
  */
 export function laidRelations(d: WorkspaceDocument): Map<number, { x: number; y: number }[]> {
   const relations = d.relations ?? [];
@@ -243,7 +245,10 @@ export function laidRelations(d: WorkspaceDocument): Map<number, { x: number; y:
     ...pushShapes(relations, atoms, d.model.bonds, layout, opts, opts.fontPx, pushMeasures(style, NOMINAL_BOND_LENGTH)),
     ...linkShapes(relations, atoms, d.model.bonds, layout, opts, opts.fontPx, linkMeasures(style, NOMINAL_BOND_LENGTH)),
   ];
-  return new Map(laid.map(({ push, shape }) => [push.id, Array.from({ length: 21 }, (_, k) => pointAt(shape, k / 20))]));
+  return new Map([
+    ...laid.map(({ push, shape }) => [push.id, Array.from({ length: 21 }, (_, k) => pointAt(shape, k / 20))] as const),
+    ...orbitalShapes(relations, atoms, d.model.bonds, layout, opts, opts.fontPx, NOMINAL_BOND_LENGTH).map((o) => [o.orbital.id, orbitalPoints(o)] as const),
+  ]);
 }
 
 /** Where an arrow between atoms or an electron arrow is laid at its middle, to two places: none where it is not laid. */
@@ -257,10 +262,24 @@ export function relationMiddle(d: WorkspaceDocument, id: number): { x: number; y
 /**
  * A relation as `read` gives it: by name, its kind in the page's words, its two ends by name, which ends of an arrow between atoms have
  * a head, how they are drawn where not as first drawn - an arrow between atoms' filled, an electron arrow's a fishhook - its line in
- * dashes, its colour; and `which` H a drawn H it ends on is, where said. Nothing of what it means: it holds none.
+ * dashes, its colour; and `which` H a drawn H it ends on is, where said. An orbital's: what it is on, what it is (`orbital`), the way its
+ * first lobe points, its size where not the regular one, whether its phases are swapped, and the colours its two phases are filled
+ * with, where given. Nothing of what it means: it holds none.
  */
 export function relationSaid(r: Relation, which?: Record<string, string>) {
   const s = r.shape ?? {};
+  if (r.kind === "orbital")
+    return {
+      ref: refText({ thing: "relation", id: r.id }),
+      kind: RELATION_KIND[r.kind],
+      on: refText(r.ends[0]),
+      orbital: s.form,
+      ...(s.way != null ? { way: Math.round(s.way) } : {}),
+      ...(s.size != null ? { size: Math.round(s.size * 100) / 100 } : {}),
+      ...(s.swapped ? { swapped: true } : {}),
+      ...(r.color ? { colour: r.color } : {}),
+      ...(s.other ? { otherColour: s.other } : {}),
+    };
   return {
     ref: refText({ thing: "relation", id: r.id }),
     kind: RELATION_KIND[r.kind],

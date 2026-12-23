@@ -169,7 +169,7 @@ export const TABLE: readonly Entry[] = [
       "A molecule in 3D gives its atoms in their order, numbered from 1 as measure names them, how it is turned (turn, a quaternion [x, y, z, w]), the frame it shows of how many (frame, frames), and its measures with their values in that frame.",
       "An arrow between atoms or an electron arrow (relation:5) gives its ends and where its middle lies; a reaction arrow its form, its words, and the structures at its tail and past its point;",
       "words what they say, where they lie, and the arrow or structure they go with. Colours as #rrggbb. An electron arrow shows electrons moving; an arrow between atoms holds no meaning",
-      "of its own: what it says is in the chemist's words, if anywhere.",
+      "of its own: what it says is in the chemist's words, if anywhere. An orbital (relation:6), lobes drawn on an atom or a bond, gives what it is on, which orbital it is and the way its first lobe points: a drawing, nothing of the molecule.",
       'With "as", a structure or a molecule in 3D as a file\'s text, as Meno\'s Export writes that file: "molfile", "sdf", "xyz" or "svg", {"id": "structure:12", "as": "molfile"} -',
       "a drawing as a molfile, an SD file or an SVG picture; a molecule in 3D as an SD file, in 3D, an XYZ file or an SVG picture. Use it to hand a structure to another program.",
     ].join(" "),
@@ -524,7 +524,7 @@ export const TABLE: readonly Entry[] = [
     right: "propose",
     takes: object({ command: one("delete"), ids: NAMES }, ["command", "ids"]),
     does: [
-      '"delete": things taken away, by name: atoms, bonds or whole structures of a drawing, reaction arrows, "+" signs, words, and arrows between atoms or electron arrows (relation:5, as read gives them) - {"command": "delete", "ids": ["atom:3", "bond:7"]};',
+      '"delete": things taken away, by name: atoms, bonds or whole structures of a drawing, reaction arrows, "+" signs, words, and arrows between atoms, electron arrows or orbitals (relation:5, as read gives them) - {"command": "delete", "ids": ["atom:3", "bond:7"]};',
       "a workflow's steps, sets and wires (wire:14, as read gives a step's or a set's) - a wire taken away is the set unwired from the step.",
       "As the person's Delete key: a carbon left with no bond goes too; an arrow between atoms or an electron arrow whose end goes, goes with it; a structure's words and number go with it, or stay with what is left of it, on another of its atoms;",
       "a reaction arrow deleted leaves its words standing; a step's wires go with it, and the sets of its exits that hold nothing; a set's wires go with it, what it holds staying. A deleted name is never given again.",

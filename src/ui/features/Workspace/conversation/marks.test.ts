@@ -210,6 +210,30 @@ describe("an electron arrow, put by a conversation", () => {
   });
 });
 
+describe("an orbital the person put on a drawing, to a conversation", () => {
+  it("is read by name: what it is on, which it is, the way its first lobe points - with its structure, and alone", () => {
+    const p = page();
+    const [id] = p.store.getState().addOrbitals("p", [{ atom: 7 }]);
+    const said = { ref: `relation:${id}`, kind: "orbital", on: "atom:7", orbital: "p", way: expect.any(Number) };
+    expect(value(p.read("structure:7")).relations).toEqual([said]);
+    expect(value(p.read(`relation:${id}`))).toMatchObject({ ...said, middle: { x: expect.any(Number), y: expect.any(Number) } });
+    p.store.getState().updateOrbitals([id], { swapped: true, size: 0.65, other: "#aa3344" });
+    expect(value(p.read(`relation:${id}`))).toMatchObject({ size: 0.65, swapped: true, otherColour: "#aa3344" });
+  });
+
+  it("is coloured and deleted as an arrow between atoms is, the molecule as it was; a head it has none of is refused", () => {
+    const p = page();
+    const [id] = p.store.getState().addOrbitals("p", [{ atom: 7 }]);
+    const model = p.doc.getState().model;
+    value(p.change("change", { command: "set", id: `relation:${id}`, colour: "#317689" }));
+    expect(relationOf(p.doc.getState(), id).color).toBe("#317689");
+    expect(refusalSaid(why(p.change("change", { command: "set", id: `relation:${id}`, head: "fishhook" })))).toBe('"head" is set on an arrow between atoms or an electron arrow, not on an orbital');
+    value(p.change("change", { command: "delete", ids: [`relation:${id}`] }));
+    expect(p.doc.getState().relations).toEqual([]);
+    expect(p.doc.getState().model).toEqual(model);
+  });
+});
+
 describe("words, put by a conversation", () => {
   it("go over a reaction arrow and under it, as words typed by it go - its own words", () => {
     const p = page();

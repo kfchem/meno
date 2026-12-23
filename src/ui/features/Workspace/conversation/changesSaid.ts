@@ -106,7 +106,7 @@ const counted = (n: number, one: string, many: string) => (n === 1 ? `${/^[aeiou
 /** Parts said as one list: "2 atoms, a bond and an arrow". */
 const listed = (parts: readonly string[]) => (parts.length <= 1 ? (parts[0] ?? "") : `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`);
 
-const RELATION_NOUN: Record<string, readonly [string, string]> = { link: ["arrow between atoms", "arrows between atoms"], electrons: ["electron arrow", "electron arrows"] };
+const RELATION_NOUN: Record<string, readonly [string, string]> = { link: ["arrow between atoms", "arrows between atoms"], electrons: ["electron arrow", "electron arrows"], orbital: ["orbital", "orbitals"] };
 
 /**
  * What a turn's changes did to the page, as its card's waiting line counts them - what each thing is, never how it was made, never
@@ -205,10 +205,10 @@ export function changesCounted(was: Page, now: Page, shown?: Shown3D): string {
     ...(differs(was.captions, now.captions, inkOf).some(([p, q]) => p.text === q.text) ? ["words"] : []),
   ];
   const highlighted = [...some(differs(was.model.atoms, now.model.atoms, (a) => a.highlight).length, "atom", "atoms"), ...some(differs(was.model.bonds, now.model.bonds, (b) => b.highlight).length, "bond", "bonds")];
-  // (an arrow's form - its kind, heads, dashes, line - and an arrow between atoms' or an electron arrow's heads and dashes: never where
-  //  it lies or how it bends, a move's)
+  // (an arrow's form - its kind, heads, dashes, line - an arrow between atoms' or an electron arrow's heads and dashes, and an orbital's
+  //  kind, size and phases: never where it lies, how it bends or the way it points, a move's)
   const formOf = (a: NonNullable<Page["arrows"]>[number]) => [a.kind ?? null, a.heads ?? null, a.full ?? null, a.dash ?? null, a.weight ?? null];
-  const relationFormOf = (r: NonNullable<Page["relations"]>[number]) => [r.shape?.heads ?? null, r.shape?.head ?? null, r.shape?.dash ?? null, r.shape?.half ?? null];
+  const relationFormOf = (r: NonNullable<Page["relations"]>[number]) => [r.shape?.heads ?? null, r.shape?.head ?? null, r.shape?.dash ?? null, r.shape?.half ?? null, r.shape?.form ?? null, r.shape?.size ?? null, r.shape?.swapped ?? null];
   const changed = [
     ...some(changedAtoms, "atom", "atoms"),
     ...some(changedBonds, "bond", "bonds"),

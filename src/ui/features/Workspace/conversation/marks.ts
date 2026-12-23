@@ -332,7 +332,7 @@ export function makeNumber(d: () => WorkspaceDocument, calls: PageCalls, scope: 
  * arrow's kind and line; an arrow's heads and how they are drawn, and whether its line is dashed; words written anew.
  */
 export const MARK_ON = {
-  colour: "an atom, a bond, a structure, an arrow or words",
+  colour: "an atom, a bond, a structure, an arrow, an orbital or words",
   highlight: "an atom, a bond or a structure",
   kind: "a reaction arrow",
   heads: "a reaction arrow or an arrow between atoms",
@@ -412,7 +412,7 @@ function namedIn(page: WorkspaceDocument, s: InScope, name: string, example: str
     const caption = wordsSeen(page, s, r.id) ? page.captions?.find((c) => c.id === r.id) : undefined;
     return caption ? { kind: "caption", id: r.id, caption } : gone;
   }
-  return { refused: no("Only an atom, a bond, a structure, an arrow or words are set so", "Name one as read gives it", example) };
+  return { refused: no("Only an atom, a bond, a structure, an arrow, an orbital or words are set so", "Name one as read gives it", example) };
 }
 
 /** A call that works for each key: what a refusal about it ends with. */
@@ -438,7 +438,7 @@ export function planMark(page: WorkspaceDocument, scope: Scope, args: Record<str
   const s = inScope(page, scope);
   const n = namedIn(page, s, name, example);
   if ("refused" in n) return n.refused;
-  const wrong = () => no<never>(`"${key}" is set on ${MARK_ON[key]}, not on ${KIND_SAID[n.kind]}`, "Name one as read gives it", example);
+  const wrong = () => no<never>(`"${key}" is set on ${MARK_ON[key]}, not on ${n.kind === "relation" && n.relation.kind === "orbital" ? "an orbital" : KIND_SAID[n.kind]}`, "Name one as read gives it", example);
   const already = { ok: false as const, why: `${name.slice(0, 60)} is so already: nothing was changed` };
   if (key === "colour" || key === "highlight") {
     const v = str(args[key]).trim().toLowerCase();
@@ -508,7 +508,7 @@ export function planMark(page: WorkspaceDocument, scope: Scope, args: Record<str
     if (linkUpdated(page, n.id, patch) === page) return already;
     return { ok: true, plan: { key: "link", name, id: n.id, patch } };
   }
-  if (n.kind === "relation" && key === "head") {
+  if (n.kind === "relation" && n.relation.kind === "electrons" && key === "head") {
     if (v !== "full" && v !== "fishhook") return no('An electron arrow\'s head is "full" or "fishhook"', "", '{"command": "set", "id": "relation:5", "head": "fishhook"}');
     const half = v === "fishhook";
     if (!!n.relation.shape?.half === half) return already;
