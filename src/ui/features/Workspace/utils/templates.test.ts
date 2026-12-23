@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { useAppSettings, acceptAppSettings, settingsFileText } from "../../../../lib/settings/appSettings";
 import { labelProblem } from "../../../../lib/chem/abbreviations";
+import { styleOf } from "../../../../lib/chem/style";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import { createWorkspaceDocument } from "../document";
@@ -9,6 +10,8 @@ import { identityOfDrawn } from "../chem/identityOf";
 import { enterDoes, fieldReadings, fieldRows, readingSaid, type FieldReading } from "../quickAddSmiles";
 import type { FieldAim } from "./fieldAim";
 import { groupTyped, namedDrawn, putDownSmiles, putDownTemplate, TEMPLATE_STEP, templateTyped } from "./quickAddSmiles";
+import { editorLayoutOptions } from "../layoutOptions";
+import { arrowBox, captionBox } from "./extent";
 import { drawnFromSmiles } from "./smilesDrawn";
 import { labelIsTemplate, removeTemplate, renameTemplate, saveTemplate, templateDrawing, templateFormula, templateNamed, templateNameProblem, templateSelected, templateTaken } from "./templates";
 
@@ -154,6 +157,31 @@ describe("a drawing kept as a template, and its name typed", () => {
       expect(did).toMatchObject({ does: "template", refused: null });
       const after = to.st().model;
       expect([after.atoms.length - before.atoms.length, after.bonds.length - before.bonds.length]).toEqual([6, 6]);
+    }
+  });
+
+  it("has its arrows, signs and words clear of what is there too: a scheme put down on a page with a benzene on it", () => {
+    const from = editor();
+    const ids = drawnOnPage(from.st, "C1CCCCC1");
+    const st = from.st();
+    // (an arrow and a "+" to its right, words to its left, each further out than the ring)
+    const mid = { x: 0, y: 0 };
+    for (const a of st.model.atoms) [mid.x, mid.y] = [mid.x + a.x / 6, mid.y + a.y / 6];
+    const arrow = st.addArrow(mid.x + 6 * L, mid.y, 0, 4 * L);
+    const words = from.st().addCaption("reflux, 12 h", mid.x - 6 * L, mid.y);
+    from.store.setState({ sel: { atoms: new Set(ids), bonds: new Set() }, selArrows: new Set([arrow]), selCaptions: new Set([words]) });
+    keep(from.st, "scheme");
+    const to = editor();
+    drawnOnPage(to.st, "c1ccccc1");
+    const there = to.st().model.atoms;
+    const at = { x: there[0].x - 6 * L, y: there[0].y };
+    typed(to, "scheme", { at });
+    const style = styleOf(to.st().docStyle);
+    const [a] = to.st().arrows;
+    const [c] = to.st().captions;
+    expect(a.x - c.x).toBeCloseTo(12 * L, 6);
+    for (const box of [arrowBox(a), captionBox(c, editorLayoutOptions(style))]) {
+      expect(there.filter((p) => p.x > box.x0 - L / 2 && p.x < box.x1 + L / 2 && p.y > box.y0 - L / 2 && p.y < box.y1 + L / 2)).toEqual([]);
     }
   });
 

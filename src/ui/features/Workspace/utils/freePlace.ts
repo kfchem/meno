@@ -1,4 +1,4 @@
-import { besidesBoxes, captionBox, type Box } from "./extent";
+import { arrowBox, besidesBoxes, captionBox, type Box } from "./extent";
 import type { Drawn, EditorState, Model } from "../store/types";
 import type { DrawingStyle } from "../../../../lib/chem/style";
 import { buildTextLabels, labelHulls, labelSetOf } from "../../../../lib/chem/layout2d";
@@ -233,11 +233,7 @@ export function drawnFoot(model: Drawn, at: Pt, style: DrawingStyle): Box {
   for (const b of labelBoxes(labelledPart(model), style)) take(b);
   for (const p of model.pluses ?? []) take({ x0: p.x - pad, y0: p.y - pad, x1: p.x + pad, y1: p.y + pad });
   for (const c of model.captions ?? []) take(captionBox(c, editorLayoutOptions(style)));
-  for (const a of model.arrows ?? []) {
-    const hx = (a.length / 2) * Math.abs(Math.cos(a.angle));
-    const hy = (a.length / 2) * Math.abs(Math.sin(a.angle));
-    take({ x0: a.x - hx - pad, y0: a.y - hy - pad, x1: a.x + hx + pad, y1: a.y + hy + pad });
-  }
+  for (const b of (model.arrows ?? []).map(arrowBox)) take({ x0: b.x0 - pad, y0: b.y0 - pad, x1: b.x1 + pad, y1: b.y1 + pad });
   return x0 <= x1 ? { x0, y0, x1, y1 } : { x0: -pad, y0: -pad, x1: pad, y1: pad };
 }
 

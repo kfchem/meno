@@ -49,7 +49,8 @@ export default function SaveTemplatePanel({ of, more, onClose }: { of: TemplateO
       </header>
       <div className="flex-1 overflow-auto px-4 py-3">
         <p className="mb-3 text-xs leading-snug text-gh-gray">
-          The selected drawing, kept as it is laid in Settings › Dictionary. To put it down again, double-click empty space or press Space twice, and type its name.
+          Keeps the selected drawing, as it is laid, in Settings › Dictionary. To put it down again, double-click empty space or press Space twice, and type
+          its name.
         </p>
         {more && <p className="mb-3 text-xs leading-snug text-gh-black">Only the drawing is kept, not what else is selected.</p>}
         <form
