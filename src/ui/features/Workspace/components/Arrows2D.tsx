@@ -25,6 +25,7 @@ import { useDrawnArrows, wordsKeptBy } from "./drawnArrows";
 import { TAU, follow } from "../../../theme/motion";
 import { useDrawnLayout } from "./drawnLayoutContext";
 import { glidden, poseOf, type Pose } from "../utils/arrowGlide";
+import { ThingGroup } from "../presenting/AwayGroup";
 
 /** An end handle's radius on the page, in page pixels; and how far round it a press takes it, as a share of that radius on the screen at the page's own scale. */
 const HANDLE_PX = 6;
@@ -507,8 +508,8 @@ export default function Arrows2D() {
           </group>
         );
         return (
+          <ThingGroup key={a.id} thing={`arrow:${a.id}`}>
           <group
-            key={a.id}
             position={[0, 0, 0.02]}
             // (the arrow under the pointer is the one a right-click's menu is for)
             onPointerOver={() => store.getState().setHoveredArrow(a.id)}
@@ -535,6 +536,7 @@ export default function Arrows2D() {
               ...pts.slice(1).map((q, i) => handle(`mid-${i}`, { x: (pts[i].x + q.x) / 2, y: (pts[i].y + q.y) / 2 }, (e) => startCorner(a.id, i, true, e), MID_SHARE)),
             ]}
           </group>
+          </ThingGroup>
         );
       })}
     </group>

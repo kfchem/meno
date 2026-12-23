@@ -16,6 +16,14 @@ import { editorLayoutOptions } from "../layoutOptions";
 import { useDrawingStyle } from "../useDrawingStyle";
 import { useDrawnLayout, useDrawnZoom } from "./drawnLayoutContext";
 import { TAU, follow } from "../../../theme/motion";
+import AwayGroup from "../presenting/AwayGroup";
+
+/** The atoms a circle is of, by their ids: its ring's, or the two seen along their bond, by its key - or, one of a ring seen in perspective, which has none, the atom nearest its middle. */
+function circleAtoms(c: { c: { x: number; y: number }; key?: string }, atoms: readonly { id: number; x: number; y: number }[]): number[] {
+  if (c.key) return (c.key.match(/\d+/g) ?? []).map(Number);
+  const far = (a: { x: number; y: number }) => Math.hypot(a.x - c.c.x, a.y - c.c.y);
+  return atoms.length ? [atoms.reduce((n, a) => (far(a) < far(n) ? a : n)).id] : [];
+}
 
 export default function AromaticCircles2D() {
   const { camera, invalidate } = useThree();
@@ -284,8 +292,8 @@ export default function AromaticCircles2D() {
         // (thinner than a device pixel, a device pixel wide and as faint as the bonds: components/drawnInk)
         const thin = thinLine(lw, 1 / Math.max(dpr, 1));
         return (
+          <AwayGroup key={k} away={(now) => now.structures.size > 0 && now.anyOf(circleAtoms(c, atoms))}>
           <CapJoinLine
-            key={k}
             points={pts}
             color={c.color ?? opts.bondColor ?? "black"}
             lineWidth={thin.width}
@@ -297,6 +305,7 @@ export default function AromaticCircles2D() {
             renderOrder={25}
             opacity={level * drawnInk(opts, zoom, dpr).ink}
           />
+          </AwayGroup>
         );
       })}
       {/* hover preview ring (gray), opening out as it fades in */}

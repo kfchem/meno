@@ -323,6 +323,7 @@ import { compoundsAsSet } from "./utils/compoundSetFill";
 import { sheetRoom } from "./utils/textSheets";
 import { styleOf } from "../../../lib/chem/style";
 import Presenter from "./presenting/Presenter";
+import TalkPage from "./presenting/TalkPage";
 import EmptyPageLine from "./components/EmptyPageLine";
 import { emptyPageLineShown, pageHoldsNothing, thingInHand } from "./utils/emptyPage";
 import { useWaitedFor, whileOnItsWay } from "../../views/onItsWay";
@@ -3812,6 +3813,8 @@ function WorkspaceContent({
         <PanZoom2D />
         {/* a talk given from the slides: the view, the molecules turned in it, the keys (docs/PRESENTING.md) */}
         <Presenter />
+        {/* ... and the page drawn as its slides' steps have it: what has not come yet not there, what comes or goes faded (docs/PRESENTING.md, *Steps*) */}
+        <TalkPage />
         {/* (the view following the column over the canvas's right side) */}
         <FollowCover />
         <FollowStyle />

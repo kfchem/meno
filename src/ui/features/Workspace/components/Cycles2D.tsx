@@ -18,6 +18,7 @@ import ReactionArrow2D from "./ReactionArrow2D";
 import { useDrawnZoom } from "./drawnLayoutContext";
 import { holdLight, holdOrMove } from "../utils/holdPress";
 import { pressMovedUnder } from "./viewGoal";
+import { ThingGroup } from "../presenting/AwayGroup";
 
 type Pt = { x: number; y: number };
 
@@ -65,7 +66,9 @@ export default function Cycles2D() {
   return (
     <group>
       {cycles.map((c) => (
-        <CycleItem key={c.id} c={c} things={things} selected={sel.has(c.id)} hovered={hovered === c.id} zoom={zoom} toWorld={toWorld} />
+        <ThingGroup key={c.id} thing={`cycle:${c.id}`}>
+          <CycleItem c={c} things={things} selected={sel.has(c.id)} hovered={hovered === c.id} zoom={zoom} toWorld={toWorld} />
+        </ThingGroup>
       ))}
     </group>
   );

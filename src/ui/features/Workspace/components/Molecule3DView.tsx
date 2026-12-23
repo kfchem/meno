@@ -2194,6 +2194,7 @@ function Molecule3DView(props: Molecule3DViewProps) {
           >
             {props.stereoFont.opts && (
               <StereoInk3D
+                of={m.id}
                 text={mark.text}
                 opts={props.stereoFont.opts}
                 ink={(ink) => {

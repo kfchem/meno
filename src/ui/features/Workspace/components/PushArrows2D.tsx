@@ -9,7 +9,7 @@ import { DURATION, EASE, TAU, eased, follow } from "../../../theme/motion";
 import { ATOM_HOVER_RING_RADIUS_RATIO, ATOM_PICK_RADIUS_RATIO, DOUBLE_CLICK_MS, MOV_PX } from "../constants";
 import { addsToSelection } from "../../../../lib/doc/shortcuts";
 import { useEditor, useEditorStore, type Relation } from "../store";
-import { linkHeads } from "../../../../lib/chem/relation";
+import { linkHeads, relationAtoms } from "../../../../lib/chem/relation";
 import type { Ref } from "../../../../lib/chem/reference";
 import { pageAt } from "../utils/page";
 import { handleTakes } from "../utils/pushHandle";
@@ -24,6 +24,10 @@ import { polyTriangles } from "./polyTriangles";
 import { pressSelects } from "../utils/pressSelects";
 import { showPushes } from "../utils/pushesShown";
 import { rightDragPush } from "../utils/rightDrag";
+import { refPageOf } from "../utils/relations";
+import AwayGroup from "../presenting/AwayGroup";
+import { talkSteps } from "../presenting/talk";
+import type { AwayNow } from "../presenting/talkAway";
 import { SHADE } from "./selectionShade";
 
 type P = { x: number; y: number };
@@ -208,14 +212,18 @@ export default function PushArrows2D() {
   // it has come)
   const ink = opts.bondColor ?? "black";
   const linkInk = style.linkArrowColor ?? ink;
+  // (in a talk with steps, one for each arrow: one of them may be there and another not)
+  const apart = useEditor((s) => s.presenting != null && talkSteps(s.slides));
   const drawn = useMemo(() => {
     const colourOf = (r: Relation) => r.color ?? (r.kind === "link" ? linkInk : ink);
     const meshes = (these: readonly { push: Relation; shape: PushShape }[], opacity: number, kind: string) => {
       const byColour = new Map<string, (typeof these)[number][]>();
-      for (const one of these) byColour.set(colourOf(one.push), [...(byColour.get(colourOf(one.push)) ?? []), one]);
-      return [...byColour].map(([color, them]) => ({
-        key: `${kind}:${color}`,
-        color,
+      const together = ({ push }: (typeof these)[number]) => (apart ? `${push.id}` : colourOf(push));
+      for (const one of these) byColour.set(together(one), [...(byColour.get(together(one)) ?? []), one]);
+      return [...byColour].map(([key, them]) => ({
+        key: `${kind}:${key}`,
+        of: apart ? them[0].push : null,
+        color: colourOf(them[0].push),
         opacity,
         geometry: shapesGeometry(
           them.flatMap(({ push, shape }) =>
@@ -230,8 +238,10 @@ export default function PushArrows2D() {
       ...meshes(shown.now.filter((x) => shown.coming.has(x.push.id)), shown.u, "coming"),
       ...meshes(shown.going, 1 - shown.u, "going"),
     ];
-  }, [shown, m, lm, ink, linkInk]);
+  }, [shown, m, lm, ink, linkInk, apart]);
   useEffect(() => () => drawn.forEach((d) => d.geometry.dispose()), [drawn]);
+  // (not there in a talk while it is not, or while a structure it stands on is not)
+  const away = (now: AwayNow, push: Relation | null) => !!push && now.any && (now.has(`relation:${push.id}`) || now.anyOf(relationAtoms(push, refPageOf(model)) ?? []));
 
   const toWorld = (cx: number, cy: number): P => {
     const r = gl.domElement.getBoundingClientRect();
@@ -431,10 +441,12 @@ export default function PushArrows2D() {
   return (
     <group>
       <PageTip at={tip} zoom={zoom} />
-      {drawn.map(({ key, color, opacity, geometry }) => (
-        <mesh key={key} geometry={geometry} renderOrder={21} frustumCulled={false} raycast={() => {}}>
+      {drawn.map(({ key, of, color, opacity, geometry }) => (
+        <AwayGroup key={key} away={(now) => away(now, of)}>
+        <mesh geometry={geometry} renderOrder={21} frustumCulled={false} raycast={() => {}}>
           <meshBasicMaterial color={color} opacity={opacity} toneMapped={false} depthTest={false} depthWrite={false} transparent side={THREE.DoubleSide} />
         </mesh>
+        </AwayGroup>
       ))}
       {/* (an arrow between atoms lit: its two ends ringed, as an atom under the pointer is) */}
       {shapes.flatMap(({ push, from, to }) => {

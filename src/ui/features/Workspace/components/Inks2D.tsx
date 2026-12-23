@@ -33,6 +33,7 @@ import { type Held } from "./held";
 import { useDrawnLayout, useDrawnZoom } from "./drawnLayoutContext";
 import { bondLinePtOf } from "../../../../lib/chem/shapes";
 import { boxRaycast, NO_RAYCAST, PartFramesProvider, pixelNow, SQUARE, UNSEEN, usePartFrame, usePartFrames } from "./partFrames";
+import { useThingRef } from "../presenting/talkAway";
 
 /** Where writing lies: a pen's over the drawing, words and shapes (under the slides' frames, 0.6); a marker's over the shapes and under the drawing's fills (-0.05). */
 const Z_PEN = 0.3;
@@ -122,6 +123,7 @@ function TalkStroke({ k, z, pointPx, ink }: { k: { look: InkLook; stroke: InkStr
 // (drawn again only as it changes: a pointer coming onto one piece leaves the other thousands as they were)
 const InkItem = memo(function InkItem({ k, z, pointPx, ink, selected, hovered, toWorld }: { k: Ink; z: number; pointPx: number; ink: string; selected: boolean; hovered: boolean; toWorld: (cx: number, cy: number) => Pt }) {
   const store = useEditorStore();
+  const there = useThingRef(`ink:${k.id}`);
   // (the canvas's state taken a part at a time: the whole of it would draw every piece again as any of it changed)
   const camera = useThree((st) => st.camera);
   const invalidate = useThree((st) => st.invalidate);
@@ -222,7 +224,7 @@ const InkItem = memo(function InkItem({ k, z, pointPx, ink, selected, hovered, t
     window.addEventListener("pointerup", onUp, true);
   };
   return (
-    <group position={[0, 0, z]}>
+    <group ref={there} position={[0, 0, z]}>
       {glowing && (
         <group position={[0, 0, -Z_STEP / 4]}>
           <LightRound k={k} pointPx={pointPx} to={selected ? CHOSEN : hovered ? LIT : 0} gone={() => setGlowing(false)} />

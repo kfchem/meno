@@ -8,6 +8,7 @@ import { COLORS } from "../../../theme/colors";
 import { stereoTextItem } from "../chem/marks";
 import { ITALIC_SLANT } from "./textBatch";
 import { fadeLetters } from "./labelFade";
+import AwayGroup from "../presenting/AwayGroup";
 
 /** Where one of R, S, E and Z goes this frame: its middle on the screen, in pixels from the canvas's top left, its letters' size in pixels, and how opaque it is. */
 export type StereoInk = { place(at: { x: number; y: number }, fontPx: number, opacity: number): void };
@@ -16,7 +17,7 @@ export type StereoInk = { place(at: { x: number; y: number }, fontPx: number, op
 const ORDER = 60;
 
 /**
- * One of R, S, E and Z beside a molecule in 3D (Molecule3DView), drawn by
+ * One of R, S, E and Z beside a molecule in 3D (Molecule3DView: `of`, its id), drawn by
  * WebGL in the same frame as the molecule, so it never lags a turn, a pan
  * or a zoom (docs/LOOK.md, rule 7): set as the drawing's are (chem/marks
  * `stereoTextItem`) - the letter leaning, an axis's a smaller and lower, in
@@ -25,7 +26,7 @@ const ORDER = 60;
  * on, and placed frame by frame where Molecule3DView's placing puts it on
  * the screen (`ink.place`).
  */
-export default function StereoInk3D({ text, opts, ink }: { text: string; opts: LayoutOptions; ink: Ref<StereoInk> }) {
+export default function StereoInk3D({ of, text, opts, ink }: { of: number; text: string; opts: LayoutOptions; ink: Ref<StereoInk> }) {
   const scene = useThree((s) => s.scene);
   const camera = useThree((s) => s.camera);
   const size = useThree((s) => s.size);
@@ -55,6 +56,8 @@ export default function StereoInk3D({ text, opts, ink }: { text: string; opts: L
   else if (ink) (ink as { current: StereoInk | null }).current = handle;
   if (font === null) return null;
   return createPortal(
+    // (on the page and not within its molecule: not there in a talk while the molecule is not)
+    <AwayGroup away={(now) => now.has(`molecule:${of}`)}>
     <group ref={group} visible={false} renderOrder={ORDER}>
       {runs
         .filter((r) => !r.mark)
@@ -78,7 +81,8 @@ export default function StereoInk3D({ text, opts, ink }: { text: string; opts: L
             </Text>
           </group>
         ))}
-    </group>,
+    </group>
+    </AwayGroup>,
     scene,
   );
 }

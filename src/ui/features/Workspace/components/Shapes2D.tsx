@@ -64,6 +64,7 @@ import { devicePx } from "../pageGl/units";
 import { roundHandleAt, roundInOf, roundsOf } from "./shapeRounds";
 import { pageLength, reachAt } from "../utils/pageScale";
 import { boxRaycast, NO_RAYCAST, PartFramesProvider, pixelNow, SQUARE, UNSEEN, usePartFrame, usePartFrames } from "./partFrames";
+import { useThingRef } from "../presenting/talkAway";
 
 /** Where shapes lie: under the drawing and its fills (-0.05), over the pictures (Pictures2D's -0.3); each a little over the one before. */
 const Z = -0.2;
@@ -267,6 +268,7 @@ const ShapeItem = memo(function ShapeItem({
   // (the canvas's state taken a part at a time: the whole of it would draw every shape again as any of it changed)
   const camera = useThree((st) => st.camera);
   const invalidate = useThree((st) => st.invalidate);
+  const there = useThingRef(`shape:${s.id}`);
   // the light along its line, under the pointer or selected - there only as long as it is
   const [glowing, setGlowing] = useState(false);
   if ((hovered || selected) && !glowing) setGlowing(true);
@@ -388,7 +390,7 @@ const ShapeItem = memo(function ShapeItem({
   };
 
   return (
-    <group position={[0, 0, z]}>
+    <group ref={there} position={[0, 0, z]}>
       {glowing && <LightAlong s={look} pointPx={pointPx} to={selected ? CHOSEN : hovered ? LIT : 0} gone={() => setGlowing(false)} />}
       <ShapeLook s={look} pointPx={pointPx} ink={ink} />
       {easing && <RoundEase from={shownRound} to={toRound} onStep={setShownRound} />}

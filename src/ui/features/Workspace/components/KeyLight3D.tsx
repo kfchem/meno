@@ -6,6 +6,7 @@ import { LARGE_ATOMS, largeOn, lighterText } from "../utils/largeDrawing";
 import { useNotices } from "../../../notices";
 import { useAppSettings } from "../../../../lib/settings/appSettings";
 import { withSharedSetting } from "../../../../lib/chem/style3d";
+import { moleculesAway, useAway } from "../presenting/talkAway";
 
 /** The shadow map's size, in texels a side. */
 const SHADOW_MAP = 2048;
@@ -113,6 +114,15 @@ export default function KeyLight3D({
     if (last.current && last.current.sign === sign && last.current.box === key) return;
     last.current = { sign, box: key };
     fitShadow(light, box);
+    gl.shadowMap.needsUpdate = true;
+  });
+
+  // (cast by the molecules there: again as one is not in a talk, or is there again)
+  const gone = useRef("");
+  useAway((now) => {
+    const molecules = moleculesAway(now);
+    if (molecules === gone.current) return;
+    gone.current = molecules;
     gl.shadowMap.needsUpdate = true;
   });
 

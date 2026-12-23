@@ -27,7 +27,7 @@ import { useDrawnLayout, useDrawnZoom } from "./drawnLayoutContext";
 import { usePresence } from "../../../theme/presence";
 import { MarkHold } from "./MarkHold2D";
 import MarkBoxes2D from "./MarkBoxes2D";
-import { marksDrawn } from "./marksHeld";
+import { markAtoms, marksDrawn } from "./marksHeld";
 import { Texts2D } from "./Labels2D";
 import PageTip from "./PageTip";
 
@@ -351,7 +351,7 @@ export default function ChemMarks2D({
           />
         );
       })}
-      {boxesNow.length > 0 && <MarkBoxes2D boxes={boxesNow} leaving={boxesLeaving} />}
+      {boxesNow.length > 0 && <MarkBoxes2D boxes={boxesNow} leaving={boxesLeaving} atomsOf={(key) => markAtoms(key, ends)} />}
       {/* what the box pointed at says, under it: words over the page, while it is pointed at */}
       <PageTip
         at={
@@ -370,6 +370,7 @@ export default function ChemMarks2D({
           keyOf={(_, i) => stereoKeys[i]}
           leaving={stereoLeaving}
           arriving={stereoArriving}
+          away={(_, key, ink) => markAtoms(key, ends).some(ink.atom)}
         />
       )}
     </group>

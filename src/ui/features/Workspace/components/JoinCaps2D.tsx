@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { useDrawnLayout } from "./drawnLayoutContext";
 import { colorInstances, wholeInstances, whiteInstances, widenedMaterial } from "./instances";
+import { awayStrengths, useInkAway } from "./inkAway";
 import { inkOnceWhileFaint, partStrengths, strengthInstances } from "./structureStrength";
 import { lineWidening } from "../utils/largeZoom";
 import { drawnInk, inkOnce } from "./drawnInk";
@@ -71,6 +72,12 @@ export default function JoinCaps2D() {
     // (each as strong as its structure - coming into view or leaving, the whole of it alike: utils/appear `strengthOf`)
     strengthInstances(m, partStrengths(layout, "fills", fills.length, atoms, growing, held));
   }, [layout, countCap, tmpM, opts.bondColor, atoms, growing, held]);
+
+  // (none of a structure not there in a talk)
+  useInkAway((ink) => {
+    const m = inst.current;
+    if (m) strengthInstances(m, awayStrengths(partStrengths(layout, "fills", layout.fills.length, atoms, growing, held), ink?.owners.fills ?? [], ink));
+  });
 
   return (
     <instancedMesh

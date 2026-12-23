@@ -8,6 +8,7 @@ import { boxFill, outlineBand, type MarkBoxShape } from "./markBox";
 import { pageLength } from "../utils/pageScale";
 import { devicePx } from "../pageGl/units";
 import { thinStroke, widensAbout } from "./drawnInk";
+import AwayGroup from "../presenting/AwayGroup";
 
 /** A mark's box where it stands on the page, in the page's units: its middle, and its shape. */
 export type MarkBox = Omit<MarkBoxShape, "radius"> & { key: string; x: number; y: number; dashed?: boolean };
@@ -27,9 +28,10 @@ const ORDER = 40;
  * be read either way - drawn by WebGL with the page, so that they never
  * lag a pan or a zoom: their place and size, their outline and its
  * dashes, in the page's units: as large on the page at every zoom. Each comes in and goes out as
- * an element's meno-fade-in and -out would (`leaving`: the keys going).
+ * an element's meno-fade-in and -out would (`leaving`: the keys going),
+ * and is not there in a talk while the structure of its atoms is not (`atomsOf`).
  */
-export default function MarkBoxes2D({ boxes, leaving }: { boxes: readonly MarkBox[]; leaving: ReadonlySet<string> }) {
+export default function MarkBoxes2D({ boxes, leaving, atomsOf }: { boxes: readonly MarkBox[]; leaving: ReadonlySet<string>; atomsOf: (key: string) => readonly number[] }) {
   const invalidate = useThree((s) => s.invalidate);
   const camera = useThree((s) => s.camera);
   const dpr = useThree((s) => s.viewport.dpr);
@@ -61,8 +63,8 @@ export default function MarkBoxes2D({ boxes, leaving }: { boxes: readonly MarkBo
   return (
     <group renderOrder={ORDER}>
       {boxes.map((b) => (
+        <AwayGroup key={b.key} away={(now) => now.structures.size > 0 && now.anyOf(atomsOf(b.key))}>
         <Box
-          key={b.key}
           box={b}
           width={pageLength(BORDER_PX)}
           radius={b.round ? 0 : pageLength(RADIUS_PX)}
@@ -72,6 +74,7 @@ export default function MarkBoxes2D({ boxes, leaving }: { boxes: readonly MarkBo
             else materials.current.delete(b.key);
           }}
         />
+        </AwayGroup>
       ))}
     </group>
   );

@@ -14,6 +14,7 @@ import { drawnInk } from "./drawnInk";
 import { useEditor, useEditorStore } from "../store";
 import { selectionMoving } from "../utils/dragSelection";
 import { fadeLetters, fadedOpacity, fadingOut } from "./labelFade";
+import { useInkAway, type InkAway } from "./inkAway";
 import { BOLD, ITALIC_SLANT, TextBatch, atSize, type BatchRun } from "./textBatch";
 import { noTextSets, setDrawn, textsGiven } from "./textSets";
 
@@ -188,6 +189,7 @@ export default function Labels2D() {
       strength={strength}
       scale={scale}
       waiting={waiting}
+      away={(t, _, ink) => ink.gone(ink.owners.texts.get(t))}
       onDrawn={waited ? () => store.getState().labelShown() : undefined}
     />
   );
@@ -235,6 +237,8 @@ type TextsProps = {
    * are not drawn as a batch, never told.
    */
   waiting?: (texts: readonly TextItem[]) => void;
+  /** Which of them are not there in a talk, given what of the drawing's ink is not (./inkAway): drawn at no strength. Where they are drawn as a batch. */
+  away?: (t: TextItem, key: string, ink: InkAway) => boolean;
   /** How opaque all of them are, read at each frame: a label being written as it comes and goes (LabelTyping2D). */
   opacity?: { readonly current: number };
   /** The typeface they are set in, where it is not the labels': words on the page given one of their own (Captions2D). */
@@ -418,7 +422,7 @@ function EachText2D({
  * while it is the same item, faded in as the font comes, told when drawn -
  * as `EachText2D` draws them one by one.
  */
-function BatchedTexts2D({ texts: items, renderOrder = 30, fade = true, onDrawn, keyOf, leaving, arriving, opacity, strength, scale, waiting, family: own }: TextsProps) {
+function BatchedTexts2D({ texts: items, renderOrder = 30, fade = true, onDrawn, keyOf, leaving, arriving, opacity, strength, scale, waiting, away, family: own }: TextsProps) {
   const { opts, growing, held: holding } = useDrawnLayout();
   const family = own ?? opts.fontFamily ?? "Arial";
   const fallback = useMemo(() => needsFallback(items.map((t) => t.text)), [items]);
@@ -568,6 +572,19 @@ function BatchedTexts2D({ texts: items, renderOrder = 30, fade = true, onDrawn, 
       going = true;
     }
     if (going) invalidate();
+  });
+  // (those not there in a talk, by key: at no strength over all of the above, and as strong again as the rest once back)
+  const gone = useRef(new Set<string>());
+  useInkAway((ink) => {
+    const b = batch;
+    if (!b || !away) return;
+    const was = gone.current;
+    gone.current = new Set(ink ? items.flatMap((t, i) => (away(t, keyOf ? keyOf(t, i) : `txt-${i}`, ink) ? [keyOf ? keyOf(t, i) : `txt-${i}`] : [])) : []);
+    for (const k of was) if (!gone.current.has(k)) b.fadeKey(k, Math.min(seen.current.level, opacity?.current ?? 1, fadedOpacity(out.current.get(k) ?? 1)));
+    for (const k of gone.current) b.fadeKey(k, 0);
+  });
+  useFrame(() => {
+    for (const k of gone.current) batch?.fadeKey(k, 0);
   });
   if (!batch) return null;
   return <primitive object={batch.root} />;

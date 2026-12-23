@@ -34,6 +34,7 @@ import { holdCursor, setCursor, type CursorName } from "../../../theme/cursors";
 import { captionPointer } from "./captionPointer";
 import { NO_RAYCAST, PartFramesProvider, SQUARE, UNSEEN, usePartFrame, usePartFrames } from "./partFrames";
 import { pageLength, reachAt } from "../utils/pageScale";
+import { useThingRef } from "../presenting/talkAway";
 
 type Pt = { x: number; y: number };
 
@@ -134,6 +135,7 @@ export default function Captions2D() {
 // (drawn again only as it changes: a pointer coming onto one caption leaves the others as they were)
 const CaptionWords = memo(function CaptionWords({ c, set, selected, hovered, writes }: { c: Caption; set: LabelSet; selected: boolean; hovered: boolean; writes: boolean }) {
   const store = useEditorStore();
+  const there = useThingRef(`caption:${c.id}`);
   const { opts } = useDrawnLayout();
   // (at its own size, or the labels'; its letters as they were marked)
   const fs = wordsFontPx(c, opts);
@@ -176,7 +178,7 @@ const CaptionWords = memo(function CaptionWords({ c, set, selected, hovered, wri
   // (each typeface's words drawn by their own, kept as they were while they go: none of them set anew)
   const faces = [...(going && going.font !== face ? [{ font: going.font, items: going.items, opacity: leaving }] : []), { font: face, items: laid.items, opacity: going ? coming : undefined }];
   return (
-    <group position={[c.x, c.y, 0]}>
+    <group ref={there} position={[c.x, c.y, 0]}>
       {faces.map((f) => (
         <WholeTexts2D
           key={f.font ?? ""}

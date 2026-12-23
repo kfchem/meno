@@ -19,6 +19,7 @@ import { useDrawingStyle } from "../useDrawingStyle";
 import { useDrawnLayout, useDrawnZoom } from "./drawnLayoutContext";
 import { inkOnce } from "./drawnInk";
 import { devicePx, thinLine } from "../pageGl/units";
+import { ThingGroup } from "../presenting/AwayGroup";
 
 /**
  * The "+" signs of a reaction scheme, as the drawing style draws them, in
@@ -71,8 +72,8 @@ export default function Pluses2D() {
   return (
     <group>
       {pluses.map((p) => (
+        <ThingGroup key={p.id} thing={`plus:${p.id}`}>
         <group
-          key={p.id}
           position={[p.x, p.y, 0.02]}
           onPointerOver={() => setHoveredPlus(p.id)}
           onPointerOut={() => setHoveredPlus(null)}
@@ -208,6 +209,7 @@ export default function Pluses2D() {
             <meshBasicMaterial transparent opacity={0} depthTest={false} depthWrite={false} />
           </mesh>
         </group>
+        </ThingGroup>
       ))}
     </group>
   );
