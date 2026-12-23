@@ -4,7 +4,7 @@ import { NOMINAL_BOND_LENGTH } from "../../../lib/chem/acs";
 import { openFont } from "../../../lib/chem/fontSubset";
 import { ACS_1996, MENO, type DrawingStyle } from "../../../lib/chem/style";
 import { registerEmbeddableFace } from "../../../lib/chem/svgFonts";
-import { addFallbackGlyphs, labelFont, readGlyphs, registerCut, registerGlyphs, STAND_IN, THICKENED, type GlyphSource } from "../../../lib/chem/labelFonts";
+import { addFallbackGlyphs, hasLabelFont, labelFont, readGlyphs, registerCut, registerGlyphs, STAND_IN, THICKENED, type GlyphSource } from "../../../lib/chem/labelFonts";
 import { readKerning } from "../../../lib/chem/kerning";
 import { drawingLayout, drawingSvg } from "./fileActions";
 import { createSVG, HALO_EMS } from "../../../lib/chem/layout2d";
@@ -149,6 +149,15 @@ describe("a picture made a bitmap has its letters drawn, not text", () => {
     const [px, py] = /^M(\S+) ([^A-Z]+)/.exec(d)!.slice(1).map(Number);
     expect(px).toBeCloseTo(x + first.x * size, 4);
     expect(py).toBeCloseTo(y + first.y * size, 4);
+  });
+
+  it("draws a typeface with no file to be had in the default one's letters, as the page does, the Japanese one's only where it has none", () => {
+    // (Arial's widths are Meno's own, written ahead of time; its letters are in its file alone, which nothing has read here)
+    expect(hasLabelFont("Arial")).toBe(true);
+    const [none, own] = [labelFont("Arial"), labelFont("IBM Plex Sans")];
+    expect(none.outline("o")!.length).toBeGreaterThan(5);
+    expect(none.outline("o")).toBe(own.outline("o"));
+    expect(none.outline("\u6C34")).toBe(own.outline("\u6C34"));
   });
 
   it("draws a bold word in the typeface's own bold, and a letter that has none thickened as on the page", () => {
