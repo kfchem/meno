@@ -238,7 +238,7 @@ describe("a mistake in an arrow", () => {
     const m = await fails({ links: [{ from: 5, to: 3 }, { from: 1, to: 9 }] });
     expect(m).toBe('figure "table", item 2 ("2"): arrow 2 of "links", its "to": atom 9 is not in the file, which has 5 (numbered from 1).');
     expect(await fails({ links: [{ from: 0, to: 3 }] })).toContain('"from" of arrow 1 of "links" takes a whole number from 1, not 0.');
-    expect(await fails({ links: [{ from: 1.5, to: 3 }] })).toContain('"from" of arrow 1 of "links" takes a whole number from 1, not 1.5.');
+    expect(await fails({ links: [{ from: 1.5, to: 3 }] })).toContain('"from" of arrow 1 of "links" takes an atom\'s number, {"atom": n}, or {"atom": n, "h": true} for the H\'s written in its label, not 1.5.');
     expect(await fails({ links: [{ from: { atom: "1" } as unknown as number, to: 3 }] })).toContain('"atom" of "from" of arrow 1 of "links" takes a whole number from 1, not "1".');
   });
   it("a bond or a gap's atom the file does not have, likewise", async () => {

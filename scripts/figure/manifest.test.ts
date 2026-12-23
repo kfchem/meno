@@ -366,6 +366,8 @@ describe("a later version", () => {
     const held = (m: unknown) => heldTo(schemas, m, { where: () => ({ said: "The manifest", length: 0 }), refused: (words) => new Error(words) });
     expect(held({ a: "x" })).toEqual({ a: "x" });
     expect(held({ version: 1, a: "x" })).toEqual({ version: 1, a: "x" });
+    // (and a field of null is handed on as one not given, whatever reads it next)
+    expect(Object.keys(held({ version: null, a: null }) as object)).toEqual([]);
     expect(held({ version: 2, b: "x" })).toEqual({ version: 2, b: "x" });
     expect(() => held({ version: 2, a: "x" })).toThrow('"a" is not a field here; the fields are version, b.');
     expect(() => held({ b: "x" })).toThrow('"b" is not a field here; the fields are version, a.');
