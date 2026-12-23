@@ -2593,6 +2593,56 @@ reading in Meno is.
   (the bitmap); where there is no WebGL, as sticks along each ribbon.
   NMR models and trajectories: the ribbon follows each frame.
 
+## Superposition
+
+One structure in 3D laid on another: which atoms of the two correspond,
+the one rigid move - a turn and a shift - that brings them nearest, and
+how near that is. The reckoning is built and its answers are checked
+(`lib/chem/superpose.ts`, pure); the page does not offer it yet.
+
+- **The move.** The least sum of squared distances between the atoms
+  paired, by the quaternion method (`lib/chem/rigidFit.ts`, the sources
+  there), every atom weighing alike. It never reflects and never changes
+  a shape, and the structures' own coordinates are left as their files
+  have them. Fewer than three atoms, or atoms in a line, fix no turn:
+  there is no superposition, and the reason is given.
+- **The same compound** (`lib/chem/pairing.ts`). Atoms are paired by their
+  bonds, whatever order each file lists them in, hydrogens left out
+  unless one is chosen. Where the molecule's symmetry allows several ways
+  - a phenyl turned over, a tert-butyl's methyls round, a carboxylate's
+  two O either way - the one of least RMSD is taken. Each tetrahedral
+  carbon's groups keep the way round they go, so an isopropyl's two
+  methyls are not exchanged to make the number smaller. Up to 1000 ways
+  are all tried; past that the best found from several starts is taken,
+  and said not to be sure.
+- **Enantiomers** that are each other's mirror image as they stand (within
+  0.1 Å) are refused, and that is the reason given. In other shapes, and
+  two diastereomers, they are laid as near as they go, and the centres
+  that differ are named. Mirror-image conformers of one compound are laid
+  too, and said to be so.
+- **Different compounds.** The largest connected part they share: the
+  same elements, bonds of the same order, ring atoms on ring atoms, three
+  atoms at the least. Finding the largest is a search that can grow
+  without end, so it is cut short at a number of steps, and then said not
+  to be sure. It is a part by bonds, not by shape: two molecules alike in
+  shape alone share nothing.
+- **Chains of PDB entries** (`lib/chem/align.ts`). Residues are paired by
+  their sequences (a global alignment, BLOSUM62), and the fit is over
+  their alpha carbons, a nucleic acid's phosphorus. The two chains taken
+  are those that align best; the rest of each entry goes with its chain.
+  Pairs further than 2.0 Å apart are left out and the fit made anew
+  until the pairs kept are those it brings within 2.0 Å. Both numbers are
+  given: over the pairs kept, and over all of them. An alignment follows
+  the sequence, not the fold: with under a quarter of the pairs identical,
+  or under half of the shorter chain paired, there is none.
+- **Atoms chosen** in the structure that stays: the fit is over those and
+  their partners alone, nothing left out, and the rest is carried along.
+  A ligand's are paired by its bonds; a residue's by their names, where
+  the residue is the same in both, and otherwise by its backbone atom.
+- **The RMSD** is always over exactly the pairs the fit is of, and given
+  with their number. It is not the number by which two conformers are one
+  (every atom, in the file's order: docs/WORKFLOWS.md), and never feeds it.
+
 ## Under the pointer in 3D
 
 What a chemist sees in front under the pointer is what the pointer takes:
