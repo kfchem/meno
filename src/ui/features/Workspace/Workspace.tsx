@@ -69,7 +69,8 @@ import SaveTemplatePanel from "./SaveTemplatePanel";
 import { templateSelected, type TemplateOf } from "./utils/templates";
 import { abbreviationFromSelection } from "./chem/abbreviationFromSelection";
 import { chainFrom } from "./components/chainFrom";
-import { openCentresAmong, smilesSaid, structureFromMolblock, structureFromSmiles, withoutStereoOpen, type SmilesDrawn, type StereoOpen } from "./chem/fromSmiles";
+import { molblockArriving, OPEN_NOT_TOLD, openCentresAmong, smilesArriving, smilesSaid, withoutStereoOpen, type Arrived } from "./chem/fromSmiles";
+import { opensSaid } from "./utils/opensSaid";
 import ExportCard from "./ExportCard";
 import { pdbLeavesOut } from "../../../lib/chem/pdb";
 import { xyzLeavesOut } from "../../../lib/chem/xyzWriter";
@@ -517,11 +518,17 @@ function WorkspaceContent({
   const { shown: chemShown, sayAbout, about: chemAbout } = useTiedSaying(documentOf(store), chemError, setChemError);
   // (what a structure read from text leaves open, said about the centres it counts - lit while the pointer rests on the words, or said plainly
   //  where they are not on the page yet)
-  const sayOpen = useCallback(
-    (words: string, open: StereoOpen | undefined, had: ReadonlySet<number>) => {
-      const about = openCentresAmong(open, store.getState().model.atoms.filter((a) => !had.has(a.id)));
-      if (about.length) sayAbout(words, about);
-      else setChemError(words);
+  const sayPutDown = useCallback(
+    (read: Arrived, had: ReadonlySet<number>) => {
+      const words = smilesSaid(read);
+      if (words) setChemError(words);
+      const came = store.getState().model.atoms.filter((a) => !had.has(a.id));
+      void opensSaid(store, came.map((a) => a.id), read.opens, (open) => {
+        const about = open === OPEN_NOT_TOLD ? [] : openCentresAmong(open, came);
+        const all = smilesSaid({ ...read, stereoOpen: open });
+        if (about.length) sayAbout(all, about);
+        else setChemError(all);
+      });
     },
     [store, sayAbout],
   );
@@ -1443,6 +1450,7 @@ function WorkspaceContent({
   // Undo or its history, all one way (lib/doc/takeSteps) - are held first where they should be: an undo
   // or a redo that would take away a running step asks first what deleting it asks
   const askUndo = useEditor((s) => s.askUndo);
+  const { dropPaste } = clip;
   useEffect(() => {
     const doc = documentOf(store);
     if (!active || !doc) return;
@@ -1461,6 +1469,8 @@ function WorkspaceContent({
       }
       // (a 3D structure being made, none of it on the page yet: an undo ends the making - what was drawn is not taken away for it)
       if (undoEndsMaking(n, landing3d.current)) return true;
+      // (nor for a paste none of which is on the page yet: an undo drops it)
+      if (n < 0 && dropPaste()) return true;
       return s.holdUndo(n);
     });
     // (a gesture lost - the window left, the pointer taken: let go, its flags with it)
@@ -1469,7 +1479,7 @@ function WorkspaceContent({
       held();
       lost();
     };
-  }, [active, store]);
+  }, [active, store, dropPaste]);
   const closeQuickAdd = useCallback(() => store.getState().setQuickAdd(null), [store]);
   // (Space pressed twice on the page: Quick Add's field alone, in the middle of the view - not over a menu: hooks/useSpaceTwice)
   useSpaceTwice(active, { store, canvas: () => domRef.current, toWorld: clientToWorld, shut: () => !!menu });
@@ -2539,12 +2549,11 @@ function WorkspaceContent({
             onSmiles={async (smiles) => {
               // (read by Meno's own reader and drawn by its engine - there, selected, as a paste is; nothing, should this Quick Add
               // have gone while it was read: utils/quickAddSmiles)
-              const read = await structureFromSmiles(smiles, style);
+              const read = await smilesArriving(smiles, style);
               // (and the stereo it leaves open, said as a paste of it says it - about the centres, by the atoms it put down - and what
               //  its marks state that the drawing does not show)
-              const said = smilesSaid(read);
               const had = new Set(store.getState().model.atoms.map((a) => a.id));
-              if (putDownSmiles(store, quickAdd, withoutStereoOpen(read)) && said) sayOpen(said, read.stereoOpen, had);
+              if (putDownSmiles(store, quickAdd, withoutStereoOpen(read))) sayPutDown(read, had);
             }}
             onNamed={(label) => {
               // (a molecule the dictionary has, drawn from it - no plugin asked - and put down as a SMILES read is: chem/resolve)
@@ -2554,15 +2563,14 @@ function WorkspaceContent({
               // (a compound found by its name: its SMILES drawn as a typed one is, or its MOL block as a plugin's drawing is - but only
               //  where Meno reads it as the service's formula and charge, where the service gave those; its stereo left undefined there
               //  drawn open, and said, never given: chem/nameLookup)
-              const read: SmilesDrawn = found.smiles !== undefined ? await structureFromSmiles(found.smiles, style, "ignore") : await structureFromMolblock(found.molblock ?? "", style);
+              const read = found.smiles !== undefined ? await smilesArriving(found.smiles, style, "ignore") : await molblockArriving(found.molblock ?? "", style);
               const why = notDrawnWhy(read, found, service);
               if (why) throw new Error(why);
-              const said = smilesSaid(read);
               // (where Quick Add was opened, though it has closed since by anything but Escape - the view left where it is, a gesture
               //  or an edit under way let end first; nothing, should this workspace's tab have been closed: utils/quickAddSmiles `putDownFound`)
               if (!here.current) return;
               const had = new Set(store.getState().model.atoms.map((a) => a.id));
-              if (putDownFound(store, quickAdd, withoutStereoOpen(read), addedName(found), () => ask.cancelled || !here.current) && said) sayOpen(said, read.stereoOpen, had);
+              if (putDownFound(store, quickAdd, withoutStereoOpen(read), addedName(found), () => ask.cancelled || !here.current)) sayPutDown(read, had);
             }}
             onSaid={(words) => {
               if (here.current) setChemError(words);

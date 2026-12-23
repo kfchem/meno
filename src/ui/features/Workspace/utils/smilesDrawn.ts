@@ -114,8 +114,8 @@ function centresHydrogensFolded(model: Model, input: LayoutInput): { model: Mode
  * `model` - a SMILES's drawing not laid out (`smilesUnplaced`) - set out by Meno's engine from `input`, its engine input atom for atom,
  * on the engine's worker (chem/layOut `layOut`): as a structure with no bond is, which the one door lays out nothing of.
  */
-export async function setOutOff(model: Model, input: LayoutInput): Promise<Model> {
-  return drawnAs(model, { input, ids: model.atoms.map((a) => a.id), folded: new Map<number, number[]>() }, await layOut(input));
+export async function setOutOff(model: Model, input: LayoutInput, signal?: AbortSignal): Promise<Model> {
+  return drawnAs(model, { input, ids: model.atoms.map((a) => a.id), folded: new Map<number, number[]>() }, await layOut(input, signal));
 }
 
 /**
