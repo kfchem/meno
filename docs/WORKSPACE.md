@@ -2712,8 +2712,10 @@ below).
   every moment of a glide or a turn (`utils/superposedGlide.ts`). A press
   selects one, for its own menu, style and Delete.
 - **Told apart.** By colour: each has a colour of its own, taken by its
-  carbons and its ribbon, the other elements keeping theirs. Or by
-  paleness: the first as it is and the others paler, as conformers shown
+  carbons and its ribbon, the other elements keeping theirs - teal,
+  orange, purple, and so on (`LAID_COLOURS`): the first of them those that
+  no common element has, so that a carbon is not taken for a nitrogen. Or
+  by paleness: the first as it is and the others paler, as conformers shown
   together are. *Told apart by* on their menu chooses. Each keeps its own
   look either way, and separated, its own colours are back.
 - **Its chip**, under the lowest of them, says the RMSD and over how many
@@ -2722,7 +2724,8 @@ below).
   colour: its RMSD, the RMSD over all that were aligned where pairs were
   left out, what it was laid by, the centres and double bonds that are the
   other way round, and whether every way of pairing was tried. A molecule
-  with frames has its own chip under that one.
+  with frames has its own chip under that one, and the signs of their
+  notices stand in one row at the corner of them all.
 - **Changed after.** An atom deleted that was one of a pair: the pairs
   left are what it is laid by now, and the number is theirs; of a chain,
   or with fewer than three pairs left, there is no number any more, and

@@ -14,11 +14,17 @@
  */
 import { WORLD_PER_ANGSTROM, magnifiedOf } from "./molecule3d";
 import { inDocument } from "./shownAs";
-import { CHAIN_COLOURS } from "./ribbon";
 import { apart, carried, fitted, fixesTurn, type Point, type RigidMove } from "../../../../lib/chem/rigidFit";
 import { boundAtoms, type NoSuperposition, type Superposed, type Superposition } from "../../../../lib/chem/superpose";
 import { otherWayRound, type OtherWayRound } from "../../../../lib/chem/pairing";
 import type { Molecule3D, Superposed3D, SuperposedFit, Turn3D } from "../store/types";
+
+/**
+ * The colours superposed structures are told apart by, in the order they are given: the chains' (./ribbon `CHAIN_COLOURS`), those first
+ * that no common element has. A structure's carbons are drawn in its colour beside the other elements in theirs, and blue ones, which
+ * the chains begin with, would be taken for nitrogens.
+ */
+export const LAID_COLOURS = ["#4fa8b8", "#d98a4b", "#b05fae", "#5aa469", "#c9a227", "#c75a6b", "#8a7fd1", "#4f7cc4"];
 
 type Q = RigidMove["q"];
 type At = Molecule3D["at"];
@@ -420,7 +426,7 @@ export function superposedOn(molecules: readonly Molecule3D[], stays: number, la
   const pale = one.superposed?.pale ? { pale: true as const } : {};
   const taken = new Set([one, ...others].flatMap((m) => (m.superposed && were.length ? [m.superposed.colour] : [])));
   const colour = (had?: string) => {
-    const c = had && !taken.has(had) ? had : (CHAIN_COLOURS.find((x) => !taken.has(x)) ?? CHAIN_COLOURS[taken.size % CHAIN_COLOURS.length]);
+    const c = had && !taken.has(had) ? had : (LAID_COLOURS.find((x) => !taken.has(x)) ?? LAID_COLOURS[taken.size % LAID_COLOURS.length]);
     taken.add(c);
     return c;
   };

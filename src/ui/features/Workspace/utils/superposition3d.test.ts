@@ -1,15 +1,18 @@
 // Structures laid on each other, through the document and the store a canvas has (docs/WORKSPACE.md, *Superposition*).
 import { describe, expect, it } from "vitest";
+import * as THREE from "three";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import { addMolecules3d, changeMolecule3d, createWorkspaceDocument, schemeOf } from "../document";
 import { WORLD_PER_ANGSTROM, magnifiedOf } from "./molecule3d";
-import { laidSays, laidWith, pointsShown, superpositionsIn } from "./superposition3d";
+import { LAID_COLOURS, laidSays, laidWith, pointsShown, superpositionsIn } from "./superposition3d";
+import { CHAIN_COLOURS } from "./ribbon";
 import { inDocument } from "./shownAs";
 import { readRecord, recordText } from "./copyPaste";
 import { carriedOf, readWorkspace, workspaceText } from "./workspace";
 import { selectionCarried } from "./dragSelection";
 import { thingsSelected } from "./lineUp";
 import { DEFAULT_STYLE_CHOICE, styleOf } from "../../../../lib/chem/style";
+import { STYLE_3D, atomColour } from "../../../../lib/chem/style3d";
 import { apart, turnOf, type Point } from "../../../../lib/chem/rigidFit";
 import { entry, molecule, moved, onHelix } from "../../../../lib/chem/superpose.fixtures";
 import type { Superposed } from "../../../../lib/chem/superpose";
@@ -73,6 +76,22 @@ describe("structures superposed", () => {
     expect(said(state(), 1)).toBeNull();
     // (their own coordinates never rewritten)
     expect(state().molecules3d[1].atoms).toEqual(elsewhere.atoms);
+  });
+
+  it("the first colours are taken for no other element's: a carbon in one is told from every atom beside it", () => {
+    expect(new Set(LAID_COLOURS)).toEqual(new Set(CHAIN_COLOURS));
+    // (how far apart two hues are seen to be: the angle between them in CIELAB, in degrees)
+    const hue = (hex: string) => {
+      const c = new THREE.Color(hex);
+      const f = (t: number) => (t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116);
+      const [x, y, z] = [(0.4124 * c.r + 0.3576 * c.g + 0.1805 * c.b) / 0.9505, 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b, (0.0193 * c.r + 0.1192 * c.g + 0.9505 * c.b) / 1.0888].map(f);
+      return (Math.atan2(200 * (y - z), 500 * (x - y)) * 180) / Math.PI;
+    };
+    const between = (a: string, b: string) => Math.abs(((hue(a) - hue(b) + 540) % 360) - 180);
+    const elements = ["N", "O", "S", "F", "Cl"].map((el) => atomColour(el, STYLE_3D.primary));
+    const nearest = (c: string) => Math.min(...elements.map((e) => between(c, e)));
+    // (the chains' first, their blue, lies by nitrogen's: each of these is further from every element's than that)
+    for (const c of LAID_COLOURS.slice(0, 3)) expect(nearest(c), c).toBeGreaterThan(nearest(CHAIN_COLOURS[0]) + 1);
   });
 
   it("told apart: each of a colour of its own, and by strength instead where asked", async () => {

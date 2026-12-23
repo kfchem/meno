@@ -3,8 +3,8 @@
  * whole - one of its structures missing, a turn that is none, a pair of an atom that is not there - is none, and its structures stand by
  * themselves where the file has them (docs/FILE-IO.md, *What does not read*). It is said once of each.
  */
-import { CHAIN_COLOURS } from "./ribbon";
 import { leftOut } from "./readNotes";
+import { LAID_COLOURS } from "./superposition3d";
 import type { Point, RigidMove } from "../../../../lib/chem/rigidFit";
 import type { Carried3D, Superposed3D, SuperposedFit } from "../store/types";
 
@@ -68,7 +68,7 @@ export function superposedRead(v: unknown, atoms: number): Superposed3D | undefi
   const fit = s.fit === undefined ? undefined : fitRead(s.fit, atoms);
   const move = s.move === undefined ? undefined : moveRead(s.move);
   if (fit === null || move === null) return undefined;
-  const colour = isColour(s.colour) ? s.colour : CHAIN_COLOURS[(s.n - 1) % CHAIN_COLOURS.length];
+  const colour = isColour(s.colour) ? s.colour : LAID_COLOURS[(s.n - 1) % LAID_COLOURS.length];
   return { id: s.id, n: s.n, colour, ...(s.pale === true ? { pale: true as const } : {}), ...(fit ? { fit } : {}), ...(move ? { move } : {}) };
 }
 
