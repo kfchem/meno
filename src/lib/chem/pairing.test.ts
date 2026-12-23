@@ -118,7 +118,7 @@ describe("one constitution, however its double bonds are drawn", () => {
     expect(boundAlike(formamide, formamide)?.basis).toBe("same");
     expect(boundAlike(formamide, imidic)?.basis).not.toBe("same");
     const sixRing = (orders: number[]) => molecule(ring().map((p) => ["C", p]), orders.map((o, k): [number, number, number] => [k, (k + 1) % 6, o]));
-    expect(superposed(sixRing([1, 2, 1, 2, 1, 2]), sixRing([1, 1, 1, 1, 1, 1]))).toEqual({ none: "nothing in common" });
+    expect(superposed(sixRing([1, 2, 1, 2, 1, 2]), sixRing([1, 1, 1, 1, 1, 1]))).toEqual({ none: "too few in common" });
     expect(laid(sixRing([1, 2, 1, 2, 1, 2]), sixRing([2, 1, 2, 1, 2, 1])).basis).toBe("same");
   });
 
@@ -130,6 +130,47 @@ describe("one constitution, however its double bonds are drawn", () => {
     const nitrogens = (order: number) => molecule([["C", [0, 0, 0]], ["N", [1.2, 0.7, 0]], ["N", [2.4, 0, 0]], ["C", [3.6, 0.7, 0]]], [[0, 1, 1], [1, 2, order], [2, 3, 1]]);
     expect(boundAlike(nitrogens(2), nitrogens(2))?.basis).toBe("same");
     expect(boundAlike(nitrogens(2), nitrogens(1))?.basis).not.toBe("same");
+  });
+
+  it("hydrogens that one file does not have do not count: an acid, an amine beside it, a phosphonic acid, on the same without theirs", () => {
+    const bare = (s: Superposed): Superposed => {
+      const kept = s.atoms.flatMap((a, i) => (a.el === "H" ? [] : [i]));
+      return { atoms: kept.map((i) => s.atoms[i]), bonds: s.bonds.flatMap((b) => (kept.includes(b.a1) && kept.includes(b.a2) ? [{ ...b, a1: kept.indexOf(b.a1), a2: kept.indexOf(b.a2) }] : [])) };
+    };
+    const acetic = acid([2, 0], [1, 0], true);
+    const glycine = { atoms: [...acetic.atoms, { el: "N", x: -0.6, y: -0.8, z: 1.1 }, { el: "H", x: -0.2, y: -1.7, z: 1.1 }, { el: "H", x: -1.6, y: -0.9, z: 1 }], bonds: [...acetic.bonds, { a1: 0, a2: 6, order: 1 }, { a1: 6, a2: 7, order: 1 }, { a1: 6, a2: 8, order: 1 }] };
+    const phosphonic = molecule(
+      [["P", [0, 0, 0]], ["O", [0, 0, 1.48]], ["O", [1.5, 0, -0.5]], ["O", [-0.7, 1.3, -0.5]], ["C", [-0.8, -1.4, -0.6]], ["H", [2.1, 0.7, -0.2]], ["H", [-1.6, 1.3, -0.2]]],
+      [[0, 1, 2], [0, 2, 1], [0, 3, 1], [0, 4, 1], [2, 5, 1], [3, 6, 1]],
+    );
+    // (the methyl's own three, which one file gives one of: the carbons' are asked, as their valence leaves them)
+    const unsaid = (s: Superposed): Superposed => ({ ...bare(s), bonds: bare(s).bonds.map((b) => ({ ...b, order: 1 })), bondOrders: "unknown" });
+    for (const whole of [acetic, glycine, phosphonic])
+      for (const [one, two] of [[whole, bare(whole)], [bare(whole), whole], [whole, unsaid(whole)], [unsaid(whole), whole]]) {
+        const by = laid(moved(one), two);
+        expect([by.basis, by.pairs.length, by.rmsd < 1e-9]).toEqual(["same", bare(whole).atoms.length, true]);
+      }
+  });
+
+  it("two tautomers have one skeleton, all of it paired, and are not said to be the same: 2-pyridone and 2-hydroxypyridine", () => {
+    // (the ring's N first and its C2 second; the hydrogen on the N in the one, on the O in the other)
+    const out = (k: number, r: number) => polar(r, 60 * k);
+    const pyridine = (keto: boolean, h = true, charge = 0): Superposed =>
+      molecule(
+        [["N", polar(1.39, 0)], ...[1, 2, 3, 4, 5].map((k): [string, V] => ["C", polar(1.39, 60 * k)]), ["O", out(1, 2.65), charge], ...[2, 3, 4, 5].map((k): [string, V] => ["H", out(k, 2.47)]), ...(h ? [["H", keto ? polar(2.4, 0) : polar(3.1, 45)] as [string, V]] : [])],
+        [[0, 1, keto ? 1 : 2], [1, 2, 1], [2, 3, 2], [3, 4, 1], [4, 5, 2], [5, 0, 1], [1, 6, keto ? 2 : 1], ...[2, 3, 4, 5].map((k): [number, number, number] => [k, k + 5, 1]), ...(h ? [[keto ? 0 : 6, 11, 1] as [number, number, number]] : [])],
+      );
+    for (const keto of [true, false]) {
+      const by = laid(moved(pyridine(keto)), pyridine(!keto));
+      expect([by.basis, by.pairs.length, itself(by), by.rmsd < 1e-9]).toEqual(["skeleton", 7, true, true]);
+      expect(laid(pyridine(keto), pyridine(keto)).basis).toBe("same");
+    }
+    // (an azo compound and its hydrazine: two hydrogens more, no tautomer)
+    const nitrogens = (order: number) => molecule([["C", [0, 0, 0]], ["N", [1.2, 0.7, 0]], ["N", [2.4, 0, 0]], ["C", [3.6, 0.7, 0]], ["H", [-0.9, 0.6, 0]]], [[0, 1, 1], [1, 2, order], [2, 3, 1], [0, 4, 1]]);
+    expect(boundAlike(nitrogens(2), nitrogens(1))?.basis).not.toBe("skeleton");
+    // (its anion has a hydrogen less: another compound too)
+    const anion = superposed(pyridine(true), pyridine(false, false, -1));
+    expect("basis" in anion && anion.basis).not.toBe("skeleton");
   });
 
   it("without hydrogens, an acid's two O go either way round", () => {
@@ -194,7 +235,7 @@ describe("one constitution's atoms paired", () => {
     // (its two O up out of the plane of the rest, on either side of it: each O's partner is the one it lies on, not the one the pyramid would ask for)
     const steep = (up: number, orders: boolean): Superposed => ({
       ...molecule([["C", [0, 0, 0]], ["C", [1.5, 0, 0]], ["O", [2, 1, up], -1], ["O", [2, -1, up]], ["N", [-0.6, 1.3, 0]]], [[0, 1, 1], [1, 2, 1], [1, 3, orders ? 2 : 1], [0, 4, 1]]),
-      ...(orders ? {} : { ordersUnknown: true }),
+      ...(orders ? {} : { bondOrders: "unknown" }),
     });
     for (const orders of [true, false]) {
       const by = laid(steep(0.7, orders), steep(-0.7, orders));
@@ -222,7 +263,7 @@ describe("one constitution's atoms paired", () => {
 
   it("compares a structure without bond orders by elements and bonds alone", () => {
     const m = xylene(1);
-    const bare = { ...m, bonds: m.bonds.map((b) => ({ ...b, order: 1 })), ordersUnknown: true };
+    const bare = { ...m, bonds: m.bonds.map((b) => ({ ...b, order: 1 })), bondOrders: "unknown" };
     const by = laid(moved(bare), m);
     expect(by.basis).toBe("same");
     expect(by.rmsd).toBeLessThan(1e-9);
@@ -275,7 +316,7 @@ describe("one constitution's atoms paired", () => {
         [[0, 1, 1], [0, 2, 1], [0, 3, 1], [0, 4, 1], [1, 5, 1], [1, 6, 1], [1, 7, 1]],
       );
     const [staggered, eclipsed] = [ethane(180), ethane(0)];
-    expect(superposed(staggered, eclipsed)).toEqual({ none: "in a line" });
+    expect(superposed(staggered, eclipsed)).toEqual({ none: "too few in common" });
     // (by hand: 60 degrees between them, 30 taken up at each end, so each H is 2 r sin 15 off, r = 1.09 sin 70.53 its distance from the axis)
     const r = 1.09 * (Math.sqrt(8) / 3);
     const by = laid(staggered, eclipsed, [0, 1, 2, 3, 4, 5, 6, 7]);
@@ -381,11 +422,11 @@ describe("the part two molecules share", () => {
   it("keeps a ring's atoms to a ring's: hexane on cyclohexane shares nothing", () => {
     const chain = molecule(ring().map((p) => ["C", p]), [[0, 1, 1], [1, 2, 1], [2, 3, 1], [3, 4, 1], [4, 5, 1]]);
     const cyclo = molecule(ring().map((p) => ["C", p]), [[0, 1, 1], [1, 2, 1], [2, 3, 1], [3, 4, 1], [4, 5, 1], [5, 0, 1]]);
-    expect(superposed(chain, cyclo)).toEqual({ none: "nothing in common" });
+    expect(superposed(chain, cyclo)).toEqual({ none: "too few in common" });
   });
 
   it("methane on water: nothing", () => {
-    expect(superposed(molecule([["C", [0, 0, 0]]], []), molecule([["O", [0, 0, 0]]], []))).toEqual({ none: "nothing in common" });
+    expect(superposed(molecule([["C", [0, 0, 0]]], []), molecule([["O", [0, 0, 0]]], []))).toEqual({ none: "too few in common" });
   });
 });
 

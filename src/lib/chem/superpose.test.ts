@@ -50,12 +50,33 @@ describe("molecules laid on each other", () => {
     expect(by.opposite).toEqual([1]);
   });
 
+  it("a coordinate that is no number: refused for that", () => {
+    const bad = (s: Superposed, x: number): Superposed => ({ ...s, atoms: s.atoms.map((a, k) => (k === 1 ? { ...a, x } : a)) });
+    const other = molecule([["C", [0, 0, 0]], ["N", [1.5, 0, 0]], ["C", [2, 1.4, 0]]], [[0, 1, 1], [1, 2, 1]]);
+    for (const x of [NaN, Infinity])
+      for (const stays of [chiral(1), other]) {
+        expect(superposed(bad(chiral(1), x), stays)).toEqual({ none: "no place" });
+        expect(superposed(stays, bad(chiral(1), x))).toEqual({ none: "no place" });
+        expect(superposedPairs(bad(chiral(1), x), chiral(1), [[0, 0], [1, 1], [2, 2]])).toEqual({ none: "no place" });
+      }
+  });
+
+  it("too few in common, too few chosen, chosen and not in the other: each refused for what it is", () => {
+    const bent = (last: string) => molecule([["C", [0, 0, 0]], ["C", [1.5, 0, 0]], ["C", [2, 1.4, 0]], [last, [3.4, 1.5, 0.5]], ["F", [3.9, 2.7, 0.9]]], [[0, 1, 1], [1, 2, 1], [2, 3, 1], [3, 4, 1]]);
+    const water = molecule([["O", [0, 0, 0]], ["H", [0.96, 0, 0]], ["H", [-0.24, 0.93, 0]]], [[0, 1, 1], [0, 2, 1]]);
+    expect(superposed(water, water)).toEqual({ none: "too few in common" });
+    expect(superposed(water, bent("N"))).toEqual({ none: "too few in common" });
+    expect(superposed(bent("N"), bent("N"), [0, 1])).toEqual({ none: "too few chosen" });
+    expect(superposed(bent("N"), bent("O"), [2, 3, 4])).toEqual({ none: "not in the other" });
+    expect(laid(bent("N"), bent("O"), [0, 1, 2]).pairs).toHaveLength(3);
+  });
+
   it("atoms in a line, or fewer than three: refused", () => {
     const line = molecule([["O", [-1.16, 0, 0]], ["C", [0, 0, 0]], ["O", [1.16, 0, 0]]], [[0, 1, 2], [1, 2, 2]]);
     expect(superposed(line, moved(line))).toEqual({ none: "in a line" });
     const m = chiral(1);
-    expect(superposedPairs(m, m, [[0, 0]])).toEqual({ none: "in a line" });
-    expect(superposedPairs(m, m, [[0, 0], [2, 2]])).toEqual({ none: "in a line" });
+    expect(superposedPairs(m, m, [[0, 0]])).toEqual({ none: "too few chosen" });
+    expect(superposedPairs(m, m, [[0, 0], [2, 2]])).toEqual({ none: "too few chosen" });
   });
 
   it("by the chemist's own pairs, whatever they are", () => {
@@ -161,8 +182,8 @@ describe("chains laid on each other", () => {
     expect(by.pairs).toEqual([[5, 4], [4, 5], [7, 6], [6, 7]]);
     expect(by.chains!.over).toBe("chosen");
     expect(by.rmsd).toBeLessThan(1e-9);
-    // (a residue that is another in the first: by the backbone, which for two residues fixes no turn)
-    expect(superposed(site(side, "HFCY"), b, [4, 5, 6, 7])).toEqual({ none: "in a line" });
+    // (a residue that is another in the first: by the backbone, and two residues are too few for that)
+    expect(superposed(site(side, "HFCY"), b, [4, 5, 6, 7])).toEqual({ none: "too few chosen" });
   });
 
   it("too few left to fix a turn: every pair", () => {
@@ -185,5 +206,53 @@ describe("chains laid on each other", () => {
     expect(by.rmsd).toBeLessThan(1e-9);
     const alone = laid(moved(ligand), s);
     expect(alone.pairs.map(([, j]) => j).sort((x, y) => x - y)).toEqual([40, 41, 42, 43, 44, 45, 46]);
+    // (with a residue: neither what a ligand goes by nor what a chain does)
+    expect(superposed(moved(s), s, [40, 41, 42, 20])).toEqual({ none: "ligand and residues" });
+  });
+
+  it("residues chosen that the other chain does not have: refused for that", () => {
+    const [a, b] = [entry([["A", letters.slice(0, 20) + letters.slice(30), helix(40).filter((_, k) => k < 20 || k >= 30)]]), entry([["A", letters, helix(40)]])];
+    expect(superposed(a, b, [22, 23, 24, 25])).toEqual({ none: "not in the other" });
+    expect(superposed(a, b, [16, 17])).toEqual({ none: "too few chosen" });
+    // (of those chosen, the three it has)
+    expect(laid(a, b, [17, 18, 19, 20, 21]).pairs).toEqual([[17, 17], [18, 18], [19, 19]]);
+  });
+
+  it("a peptide on the same from a file that says nothing of chains, by its bonds; and one too short for its backbone", () => {
+    // (each residue N, CA, C and O, an alanine's with its CB, the next N on the C: made-up places, no two atoms in one)
+    const peptide = (word: string): Superposed => {
+      const s = entry([["A", word, helix(word.length)]]);
+      const bp = s.biopolymer!;
+      const atoms = [...s.atoms];
+      const bonds: { a1: number; a2: number; order: number }[] = [];
+      let before = -1;
+      [...word].forEach((letter, r) => {
+        const { x, y, z } = s.atoms[r];
+        const add = (name: string, on: number, dx: number, dy: number, dz: number) => {
+          atoms.push({ el: name[0], x: x + dx, y: y + dy, z: z + dz });
+          bp.names.push(name);
+          bp.residueOf.push(r);
+          bonds.push({ a1: on, a2: atoms.length - 1, order: 1 });
+          return atoms.length - 1;
+        };
+        const n = add("N", r, -1.2, 0.3, -0.7);
+        if (before >= 0) bonds.push({ a1: before, a2: n, order: 1 });
+        const c = add("C", r, 0.4, 1.1, 0.9);
+        add("O", c, 1.1, 1.3, 1.2);
+        if (letter === "A") add("CB", r, 0.9, -1, 0.2);
+        before = c;
+      });
+      return { ...s, atoms, bonds, bondOrders: "unknown" };
+    };
+    const [known, unsaid] = [peptide("GAGGAG"), { ...peptide("GAGGAG"), biopolymer: undefined }];
+    for (const [one, two] of [[known, unsaid], [unsaid, known]]) {
+      const by = laid(moved(one), two);
+      expect([by.basis, by.pairs.length, by.rmsd < 1e-9]).toEqual(["same", 26, true]);
+    }
+    const two = laid(moved(peptide("GA")), peptide("GA"));
+    expect([two.basis, two.pairs.length, two.rmsd < 1e-9]).toEqual(["same", 9, true]);
+    // (what a small molecule has in common with a stretch of a chain is not what it is laid on)
+    const small = molecule([["N", [0, 0, 0]], ["C", [1.4, 0, 0]], ["C", [2, 1.4, 0]], ["O", [3.2, 1.6, 0]], ["Cl", [1, 2.8, 0]]], [[0, 1, 1], [1, 2, 1], [2, 3, 2], [2, 4, 1]]);
+    expect(superposed(small, known)).toEqual({ none: "too few in common" });
   });
 });

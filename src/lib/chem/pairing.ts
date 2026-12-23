@@ -9,6 +9,8 @@
  *   molecule can be paired in several ways - a phenyl turned over, a carboxylate's two O, a tert-butyl's methyls round - and the way of
  *   least RMSD is taken, so that none of these makes two alike structures look apart. All ways are tried up to `MOST_WAYS`; past it the best
  *   found from several starts is taken, and said not to be sure (`searched` false).
+ * - **One skeleton** (`basis` "skeleton"): the same atoms but for the hydrogens, bonded alike, and as many hydrogens in all, but in other places -
+ *   tautomers, a zwitterion and its uncharged form. Every atom is paired here too, and it is said that the two are not one constitution.
  * - **A part in common** (`basis` "shared"): the largest connected part the two have alike - the same elements, bonds of the same order,
  *   ring atoms on ring atoms - found by growing it bond by bond and going back (J. J. McGregor, Software Pract. Exper. 12, 23 (1982)), within
  *   `MOST_STEPS`: past it, the largest found. Of the ways it lies as well, the one that brings what is outside it nearest.
@@ -41,15 +43,15 @@ import { lonePairCentres } from "./perception/stereo/lonePairs";
 import { difference, differing, differs, inSpace, spaceWithin, unitsOf, type Differing, type InSpace, type Unit } from "./pairedUnits";
 import { carried, centred, fitted, fixesTurn, rmsdCentred, type Fit, type Point } from "./rigidFit";
 
-/** A molecule in 3D as pairing reads it: its atoms, and its bonds by their places in the list, of CTfile bond types; `ordersUnknown` where its file gave no orders. */
+/** A molecule in 3D as pairing reads it: its atoms, and its bonds by their places in the list, of CTfile bond types; `bondOrders` "unknown" where its file gave none and none have been found or given since. */
 export type PairedStructure = {
   atoms: readonly (Point & { el: string; charge?: number })[];
   bonds: readonly { a1: number; a2: number; order: number }[];
-  ordersUnknown?: boolean;
+  bondOrders?: string;
 };
 
 /** Atoms paired: each pair an atom of the first molecule and its partner in the second, by their places in the lists; what they were paired by; what the first holds the other way round, by the second's atoms (./pairedUnits); and whether every way there is was looked at. */
-export type Paired = { pairs: [number, number][]; basis: "same" | "shared"; searched: boolean } & Differing;
+export type Paired = { pairs: [number, number][]; basis: "same" | "skeleton" | "shared"; searched: boolean } & Differing;
 
 /** The most ways of pairing two molecules of one constitution that are all tried: the number a molecule's own ways onto itself are held to elsewhere. */
 const MOST_WAYS = 1000;
@@ -61,7 +63,7 @@ const ALIKE_ROUNDS = 6;
 /** The most steps - an atom tried as another's partner - a search takes before what it has found by then is taken. */
 const MOST_STEPS = 200_000;
 /** The most atoms two molecules' shared part is looked for among, hydrogens left out. */
-const SHARED_MOST_ATOMS = 400;
+export const SHARED_MOST_ATOMS = 400;
 /** Ways a shared part lies that differ by no more than this in RMSD, in ångströms, fit as well as each other: what is outside the part then says which is taken. */
 const FIT_ALIKE = 0.1;
 /** RMSDs of two ways of pairing one constitution that differ by no more than this, in ångströms, are as near as each other: the double bonds as they are drawn then say which is taken. */
@@ -184,7 +186,7 @@ function bondsOf(s: PairedStructure): { a: number; b: number; order: number }[] 
 
 /** A structure with its oxides of S, P, Se and their like written one way, as Meno's identity has them (./perception/chalcogenEnds): S(+)-O(-) as S=O. */
 function written(s: PairedStructure): PairedStructure {
-  if (s.ordersUnknown) return s;
+  if (ordersUnknown(s)) return s;
   const bonds = bondsOf(s);
   const g = { atoms: s.atoms.map(({ el, charge }) => ({ el, ...(charge ? { charge } : {}) })), bonds };
   const one = unchargedEnds(g);
@@ -192,6 +194,7 @@ function written(s: PairedStructure): PairedStructure {
   return { atoms: s.atoms.map((a, i) => ({ ...a, charge: one.atoms[i].charge ?? 0 })), bonds: one.bonds.map((b) => ({ a1: b.a, a2: b.b, order: b.order })) };
 }
 
+const ordersUnknown = (s: PairedStructure) => s.bondOrders === "unknown";
 const hasHydrogens = (s: PairedStructure) => s.atoms.some((a) => isHydrogen(a.el));
 
 /**
@@ -201,9 +204,9 @@ const hasHydrogens = (s: PairedStructure) => s.atoms.some((a) => isHydrogen(a.el
  */
 function hydrogensSaid(s: PairedStructure): { counts: number[]; every: boolean } | null {
   const every = hasHydrogens(s);
-  if (!every && s.ordersUnknown) return null;
+  if (!every && ordersUnknown(s)) return null;
   const bonds = bondsOf(s);
-  const left = s.ordersUnknown ? null : hydrogenCounts(s.atoms, bonds);
+  const left = ordersUnknown(s) ? null : hydrogenCounts(s.atoms, bonds);
   const counts = s.atoms.map(() => 0);
   const onMetal = s.atoms.map(() => false);
   for (const { a, b } of bonds)
@@ -233,7 +236,7 @@ function hydrogensCompared(first: PairedStructure, second: PairedStructure): [nu
  * unless there is a metal, whose bonds and carbonyls are drawn in more than one way. Nothing is asked where a file gives no orders.
  */
 function wholesAlike(first: PairedStructure, second: PairedStructure, mine: readonly number[], theirs: readonly number[]): boolean {
-  if (first.ordersUnknown || second.ordersUnknown) return true;
+  if (ordersUnknown(first) || ordersUnknown(second)) return true;
   const each = [[first, mine], [second, theirs]] as const;
   const sum = (xs: readonly number[]) => xs.reduce((x, y) => x + y, 0);
   if (each.every(([s]) => hasHydrogens(s))) {
@@ -246,6 +249,15 @@ function wholesAlike(first: PairedStructure, second: PairedStructure, mine: read
     return sum(valenceOrders(s.atoms, bonds).map((o, k) => (o > 1 && o <= 3 && within.has(bonds[k].a) && within.has(bonds[k].b) ? o - 1 : 0)));
   });
   return d === e;
+}
+
+/** Whether two structures that are not one constitution have as many hydrogens as each other, and one charge, where both say them: tautomers, if their skeletons are one. */
+function hydrogensMoved(first: PairedStructure, second: PairedStructure, mine: readonly number[], theirs: readonly number[]): boolean {
+  const [one, two] = [[first, mine] as const, [second, theirs] as const].map(([s, of]) => {
+    const said = hydrogensSaid(s);
+    return said?.every ? [said.counts, s.atoms.map((a) => a.charge ?? 0)].map((each) => of.reduce((sum, i) => sum + (isHydrogen(s.atoms[i].el) ? 0 : each[i]), 0)) : null;
+  });
+  return !!one && !!two && one[0] === two[0] && (one[1] === two[1] || ordersUnknown(first) || ordersUnknown(second));
 }
 
 /** What a structure's atoms and bonds are compared by: the orders of its bonds where they are known, `whole` where they are but drawn and only what is joined to what is compared; and each atom's `mark`. */
@@ -874,18 +886,18 @@ function wayTaken(p: Graph, t: Graph, found: readonly Int32Array[], measured: re
   return { map, searched };
 }
 
-/** What of each molecule takes part - the atoms not a chain's or water's, in an entry - and the atoms of the second the fit is to be of, where the chemist chose some. */
-export type PairedBy = { first?: readonly number[]; second?: readonly number[]; on?: readonly number[] };
+/** What of each molecule takes part - the atoms not a chain's or water's, in an entry - and the atoms of the second the fit is to be of, where the chemist chose some; and how many atoms a part in common must have to be looked for, where that is more than three. */
+export type PairedBy = { first?: readonly number[]; second?: readonly number[]; on?: readonly number[]; least?: number };
 
 /**
  * The atoms of two molecules paired by their bonds (the header says how), `on` those of the second the fit is of: every atom but the
- * hydrogens where none are chosen - and the hydrogens too, where one is. Null where the two have fewer than three atoms in common; whether
- * the pairs fix a turn is the caller's to ask. Whichever of the two is named first, the pairs are the same, and what is said to be
+ * hydrogens where none are chosen - and the hydrogens too, where one is. Null where the two have fewer than three atoms in common, or than `least`; whether
+ * as many of those chosen have a partner, and whether the pairs fix a turn, is the caller's to ask. Whichever of the two is named first, the pairs are the same, and what is said to be
  * the other way round: the one that comes first (`comesFirst`) is always gone through - but where atoms are chosen, which are the second's.
  */
 export function boundAlike(first: PairedStructure, second: PairedStructure, by: PairedBy = {}): Paired | null {
   if (by.on || !comesFirst(first, second)) return pairedBy(first, second, by);
-  const turned = pairedBy(second, first, { first: by.second, second: by.first }, 1);
+  const turned = pairedBy(second, first, { first: by.second, second: by.first, least: by.least }, 1);
   return turned && { ...turned, pairs: turned.pairs.map(([j, i]): [number, number] => [i, j]).sort((x, y) => x[1] - y[1]) };
 }
 
@@ -899,7 +911,7 @@ export function comesFirst(a: PairedStructure, b: PairedStructure): boolean {
 /** `boundAlike`, going through the second's atoms for a partner in the first to each; what differs by the atoms of the second, or (`of` 1) of the first. */
 function pairedBy(first: PairedStructure, second: PairedStructure, by: PairedBy, of: 0 | 1 = 0): Paired | null {
   [first, second] = [written(first), written(second)];
-  const orders = !first.ordersUnknown && !second.ordersUnknown;
+  const orders = !ordersUnknown(first) && !ordersUnknown(second);
   const all = (s: PairedStructure) => s.atoms.map((_, i) => i);
   const [mine, theirs] = [by.first ?? all(first), by.second ?? all(second)];
   const chosen = by.on && new Set(by.on);
@@ -920,6 +932,13 @@ function pairedBy(first: PairedStructure, second: PairedStructure, by: PairedBy,
     const same = p.of.length ? sameOnto(p, t, measured) : null;
     if (same) return said(p, t, same.map, measured, "same", same.searched);
   }
+  if (hydrogensMoved(first, second, mine, theirs)) {
+    const none = [first, second].map((s) => s.atoms.map(() => 0));
+    const [p, t] = graphs(false, true, [none[0], none[1]]);
+    const measured = measuredOf(p);
+    const one = p.of.length ? sameOnto(p, t, measured) : null;
+    if (one) return said(p, t, one.map, measured, "skeleton", one.searched);
+  }
 
   // (not one constitution: the part in common - of all there is, or where that holds none of the atoms chosen, of those alone)
   const bonded = (s: PairedStructure) => {
@@ -936,7 +955,7 @@ function pairedBy(first: PairedStructure, second: PairedStructure, by: PairedBy,
       .sort((u, v) => v.most - u.most);
     let left = MOST_STEPS;
     let complete = true;
-    let size = 3;
+    let size = Math.max(3, by.least ?? 0);
     let found: { p: Graph; t: Graph; map: ArrayLike<number>; measured: number[]; line: boolean; differ: number; rmsd: number }[] = [];
     for (const { x, y, most } of pairs) {
       if (most < size) break;

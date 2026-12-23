@@ -114,7 +114,7 @@ describe("what two molecules laid on each other hold otherwise", () => {
   });
 
   it("nor where no order says that a bond is a double one", () => {
-    const single = (s: Superposed): Superposed => ({ ...s, bonds: s.bonds.map((b) => ({ ...b, order: 1 })), ordersUnknown: true });
+    const single = (s: Superposed): Superposed => ({ ...s, bonds: s.bonds.map((b) => ({ ...b, order: 1 })), bondOrders: "unknown" });
     expect(said(single(ethene(["C"], ["C"])), single(ethene(["C"], [undefined, "C"])))).toEqual({});
   });
 
