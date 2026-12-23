@@ -906,8 +906,13 @@ async fn ext_spawn_sidecar(
 
 /// A sidecar stopped: a model plugin's worker ended first - its network
 /// task finished, nothing more sent it, its keys still taken out of what it
-/// has yet to say (model.rs) - then the process. Whether it was running.
-fn stop_worker(models: &model::Models, state: &ProcState, id: &str) -> bool {
+/// has yet to say (model.rs) - then the process. Stopped because the person
+/// took back what it was on (`taken_back`), that task is on the record as
+/// stopped by them. Whether it was running.
+fn stop_worker(models: &model::Models, state: &ProcState, id: &str, taken_back: bool) -> bool {
+    if taken_back {
+        models.taken_back(id);
+    }
     models.ended(id);
     state.reap(id)
 }
@@ -1079,8 +1084,8 @@ fn entrance_reset(window: tauri::Window, entrance: State<'_, entrance::Entrance>
 }
 
 #[tauri::command]
-async fn ext_kill(app: AppHandle, id: String, state: State<'_, ProcState>) -> Result<(), String> {
-    if stop_worker(&app.state::<model::Models>(), &state, &id) {
+async fn ext_kill(app: AppHandle, id: String, taken_back: Option<bool>, state: State<'_, ProcState>) -> Result<(), String> {
+    if stop_worker(&app.state::<model::Models>(), &state, &id, taken_back.unwrap_or(false)) {
         let _ = app.emit("ext:exit", serde_json::json!({"id": id}).to_string());
     }
     Ok(())
@@ -2137,10 +2142,14 @@ mod tests {
         let seen = tasks();
         assert_eq!(seen.len(), 2, "{seen:?}");
         assert!(seen[1]["ended"].is_null() && net.running() == 1, "a request unanswered keeps its task: {seen:?}");
-        // (stopped, as ext_kill stops it, the request still unanswered: that task failed)
-        stop_worker(&models, &state, "w1");
+        // (stopped, as ext_kill stops it, the request still unanswered: that task failed - or, taken back by the person, stopped by them)
+        stop_worker(&models, &state, "w1", false);
         out.join().unwrap();
         assert_eq!(tasks()[1]["outcome"], "failed");
+        models.started("w2", "finder", model::Hosted::Names, hosted_task(&net, "finder", model::Hosted::Names, &hosts));
+        models.asking("w2", "{\"id\":3,\"op\":\"find_name\",\"name\":\"aspirin\",\"most\":5}\n");
+        stop_worker(&models, &state, "w2", true);
+        assert_eq!((tasks()[2]["outcome"].as_str(), tasks()[2]["stopped"].as_str()), (Some("done"), Some("person")));
         assert_eq!((net.running(), net.tasks_resting().len()), (0, 0));
         let _ = fs::remove_dir_all(&dir);
     }
@@ -2292,7 +2301,7 @@ mod tests {
         // (stopped, as ext_kill stops it: its task ended, its key still taken out of what is still to be read)
         let m = models();
         let state = ProcState(Mutex::new(HashMap::new()));
-        assert!(!stop_worker(&m, &state, "w1"));
+        assert!(!stop_worker(&m, &state, "w1", false));
         assert_eq!(net.running(), 0);
         assert_eq!(m.scrub("w1", KEY), "[key]");
         assert!(m.converse_line("w1", r#"{"op":"converse"}"#).is_err());

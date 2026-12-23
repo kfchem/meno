@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { PythonPlugin } from "../../../../lib/calc/catalog";
 import type { Model } from "../store/types";
-import { addedName, fitting, foundIn, formulaOfDrawn, formulaRead, formulaWritten, foundNotes, foundOf, lookupConsentOf, lookupPurpose, MOST_NAMED, NOT_READ, notDrawnWhy, type NamedStructure } from "./nameLookup";
+import { addedName, fitting, foundIn, formulaOfDrawn, formulaRead, formulaWritten, foundNotes, foundOf, isWhole, lookupConsentOf, lookupPurpose, MOST_NAMED, NOT_READ, notDrawnWhy, onlyFound, unaskedIn, type Answer, type NamedStructure } from "./nameLookup";
 
 // (every record here is hand-written in the answer's shape, its values set by hand: no answer fetched from any service)
 const HOST = "names.example.org";
@@ -79,6 +79,43 @@ describe("a structure found by its name", () => {
     for (const raw of bad) expect(() => foundOf(raw, 8, [HOST]), JSON.stringify(raw)).toThrow(NOT_READ);
     // (one more than asked for: refused, never cut down)
     expect(() => foundOf({ found: [aspirin, { ...aspirin, id: "ID 1" }], more: 0 }, 1, [HOST])).toThrow(NOT_READ);
+  });
+
+  it("reads which entries could not be looked up now, where the plugin says it - strictly, and none as none; a plugin that says nothing of it reads as before", () => {
+    const left = [{ id: "ID 2", title: "aspirin" }];
+    expect(foundOf({ found: [aspirin], more: 0, unasked: left }, 8, [HOST])).toStrictEqual({ found: [aspirin], more: 0, unasked: left });
+    expect(foundOf({ found: [aspirin], more: 0, unasked: [] }, 8, [HOST])).toStrictEqual({ found: [aspirin], more: 0, unasked: [] });
+    expect(foundOf({ found: [aspirin], more: 0 }, 8, [HOST])).toStrictEqual({ found: [aspirin], more: 0 });
+    for (const unasked of [null, 1, "one", {}, [null], [{ id: "ID 2" }], [{ id: "", title: "a" }], [{ id: "ID 2", title: 3 }], [...left, ...left]])
+      expect(() => foundOf({ found: [aspirin], more: 0, unasked }, 8, [HOST]), JSON.stringify(unasked)).toThrow(NOT_READ);
+    // (none by this name, with some not looked up, is not known: an error's to say)
+    expect(() => foundOf({ none: true, unasked: left }, 8, [HOST])).toThrow(NOT_READ);
+    expect(() => foundOf({ found: [], more: 0, unasked: left }, 8, [HOST])).toThrow(NOT_READ);
+    expect(() => foundOf({ found: [aspirin], more: 0, other: [] }, 8, [HOST])).toThrow(NOT_READ);
+  });
+
+  it("knows an answer whole: none, or found with nothing left out - never an error, one short of some, nor one whose plugin does not say", () => {
+    const found = [aspirin];
+    expect(isWhole({ none: true })).toBe(true);
+    expect(isWhole({ found, more: 3, unasked: [] })).toBe(true);
+    expect(isWhole({ found, more: 0, unasked: [{ id: "ID 2", title: "aspirin" }] })).toBe(false);
+    expect(isWhole({ found, more: 0 })).toBe(false);
+    expect(isWhole({ error: "The service is busy" })).toBe(false);
+  });
+
+  it("gives the one compound found to be drawn at once - none where several were, or where an entry of any plugin's could not be looked up", () => {
+    const by = (name: string, left?: number): Answer => ({
+      by: { id: name, name },
+      found: { found: [aspirin], more: 0, ...(left === undefined ? {} : { unasked: Array.from({ length: left }, (_, i) => ({ id: `ID ${i}`, title: "aspirin" })) }) },
+    });
+    const none: Answer = { by: { id: "none", name: "none" }, found: { none: true } };
+    expect(onlyFound([none, by("a", 0)])?.by.name).toBe("a");
+    // (one that does not say: drawn as before)
+    expect(onlyFound([by("a")])?.f).toBe(aspirin);
+    expect(onlyFound([by("a", 1), none])).toBeNull();
+    expect(onlyFound([by("a", 0), by("b", 0)])).toBeNull();
+    expect(onlyFound([none])).toBeNull();
+    expect(unaskedIn([by("a", 2), none, by("b"), by("c", 1)])).toBe(3);
   });
 
   it("reads a formula as counts and a charge, never as text - D and T as hydrogen, an unreadable one as none", () => {

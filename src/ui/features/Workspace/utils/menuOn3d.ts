@@ -5,9 +5,10 @@
  * itself. On the molecule selected whole, or off its atoms and bonds, the menu is the molecule's, it selected (alone, where it
  * was not).
  */
-import type { EditorState } from "../store/types";
+import type { EditorState, Molecule3D } from "../store/types";
 import type { MenuTarget } from "../PartMenu";
 import { selectedOf } from "../store/slices/selectionSlice";
+import { ligandOf, partOf } from "./completeness";
 
 type Opened = Pick<MenuTarget, "kind" | "id" | "selection" | "drawing" | "atom" | "bond" | "parts3d">;
 
@@ -30,4 +31,24 @@ export function menuOn3d(store: { getState: () => EditorState }, id: number): Op
 export function wholeOn3d(store: { getState: () => EditorState }, id: number): Opened {
   if (!store.getState().sel3d.has(id)) store.getState().selectAlone("molecule3d", id);
   return { kind: "molecule3d", id, selection: "here", drawing: selectedOf(store.getState()).drawing };
+}
+
+/**
+ * What of a molecule its menu can complete - its bond orders given, its hydrogens added - and the atom that says which (chem/bondOrders,
+ * chem/protonate). On the menu of the atoms and bonds selected in it, the ligand of a PDB entry that holds them all, and nothing of a
+ * molecule that is none: that is its own menu's. On its own, all of it, or the entry's ligand under the pointer - the only one there is,
+ * where the pointer is on none (utils/completeness `partOf`).
+ */
+export function completedFrom(
+  m: Molecule3D,
+  menu: Pick<MenuTarget, "atom" | "bond" | "parts3d">,
+  chosen: EditorState["chosen3d"],
+): { atom: number | null; part: number[] | null } {
+  // (a bond's first atom, on a bond)
+  const atom = menu.atom ?? (menu.bond != null ? (m.bonds[menu.bond]?.a1 ?? null) : null);
+  const of = chosen?.id === m.id ? chosen : null;
+  const selected = of ? [...of.atoms, ...of.bonds.flatMap((b) => (m.bonds[b] ? [m.bonds[b].a1, m.bonds[b].a2] : []))] : [];
+  const part = menu.parts3d ? ligandOf(m, selected) : m.biopolymer && atom != null ? ligandOf(m, [atom]) : partOf(m, atom);
+  // (a metal of the ligand's residue that no bond joins to it: an atom of the ligand says which it is, for what is done to it - `partOf`)
+  return { atom: part && atom != null && !part.includes(atom) ? part[0] : atom, part };
 }

@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { atomColour, ballCircles, bondRadiusOf, KEY_LIGHT_FROM, linedBall, LINE_LEAST_PX, lineWidth, type Style3D } from "../../../lib/chem/style3d";
 import { solidsBounds, type MeasureMark, type SolidMark } from "../../../lib/chem/layout2d";
+import { plainSize, type SolidsPicture } from "../../../lib/chem/emf";
 import { EYE_HEIGHT } from "./utils/page";
 import { withCentres, bondLines, bondsAt, frameOf, heightOf, linesOf, lookOf, magnifiedOf, pictureMarks, solidOf, WORLD_PER_ANGSTROM } from "./utils/molecule3d";
 import { outlineMaterial } from "./utils/outlineMaterial";
@@ -672,19 +673,46 @@ function solidsGiven(drawn: Rendered3D | null, pxPerWorld: number): SolidsDrawn 
 }
 
 /**
- * The molecules of `drawn` (`solidsDrawnInSteps`) set on `layout` as an image, for
- * its SVG and anything drawn from that, and given as a bitmap, for an EMF.
+ * The molecules of `drawn` (`solidsDrawnInSteps`) set on `layout` as an image,
+ * for its SVG and anything drawn from that, and given as that image's PNG.
+ * (Written and spelled out by the browser, not here a letter at a time: a
+ * large picture's is megabytes, and held the page up.)
  */
-export function solidsImageOn(
+export async function solidsImageOn(
   drawn: { canvas: HTMLCanvasElement; bounds: Bounds },
   layout: { solidsImage?: { href: string; bounds: Bounds } },
-) {
+): Promise<Uint8Array> {
+  const blob = await new Promise<Blob | null>((done) => drawn.canvas.toBlob(done, "image/png"));
+  if (!blob) throw new Error("the molecules in 3D could not be written as a PNG");
+  const href = await new Promise<string>((done, failed) => {
+    const reader = new FileReader();
+    reader.onload = () => done(reader.result as string);
+    reader.onerror = () => failed(reader.error ?? new Error("the PNG could not be read"));
+    reader.readAsDataURL(blob);
+  });
+  layout.solidsImage = { href, bounds: drawn.bounds };
+  return new Uint8Array(await blob.arrayBuffer());
+}
+
+/**
+ * The molecules of `drawn` as an EMF takes them: `png` (`solidsImageOn`),
+ * and their pixels, for GDI - fewer of them where the EMF, holding `held`
+ * bytes besides the picture, would come to too much (lib/chem/emf
+ * `plainSize`).
+ */
+export function solidsPicture(drawn: { canvas: HTMLCanvasElement; bounds: Bounds }, png: Uint8Array, held: number): SolidsPicture {
   const { canvas, bounds } = drawn;
-  const href = canvas.toDataURL("image/png");
-  const binary = atob(href.slice(href.indexOf(",") + 1));
-  const png = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i++) png[i] = binary.charCodeAt(i);
-  const rgba = canvas.getContext("2d")!.getImageData(0, 0, canvas.width, canvas.height).data;
-  layout.solidsImage = { href, bounds };
-  return { png, rgba, width: canvas.width, height: canvas.height, bounds };
+  const { width, height } = canvas;
+  const rgbaSize = plainSize(width, height, held + png.length);
+  let from = canvas;
+  if (rgbaSize.width !== width || rgbaSize.height !== height) {
+    from = document.createElement("canvas");
+    from.width = rgbaSize.width;
+    from.height = rgbaSize.height;
+    const ctx = from.getContext("2d")!;
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(canvas, 0, 0, rgbaSize.width, rgbaSize.height);
+  }
+  const rgba = from.getContext("2d")!.getImageData(0, 0, rgbaSize.width, rgbaSize.height).data;
+  return { png, rgba, rgbaSize, width, height, bounds };
 }

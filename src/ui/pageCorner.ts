@@ -6,7 +6,8 @@
  *
  * The workspace in front says how much of the window's right side its panels
  * take (features/Workspace/PageEdge); as they slide or are dragged, it says
- * so again, so what keeps to the corner moves with them.
+ * so again, so what keeps to the corner moves with them. What stands there
+ * stands in one stack (./CornerStack).
  */
 import { create } from "zustand";
 
@@ -33,6 +34,9 @@ type PageCorner = {
   right: number;
   /** The tab whose panels those are. */
   of: string | null;
+  /** Where in the stack what is under way stands, at its bottom (./CornerStack `InCorner`); none till the stack is on the page. */
+  under: HTMLElement | null;
+  stands: (under: HTMLElement | null) => void;
   /** The tab in front says where, by how much of the window its panels take. */
   say: (of: string, right: number) => void;
   /** A tab no longer in front lets go, unless another has spoken since. */
@@ -42,6 +46,8 @@ type PageCorner = {
 export const usePageCorner = create<PageCorner>((set, get) => ({
   right: CORNER_GAP,
   of: null,
+  under: null,
+  stands: (under) => set({ under }),
   say: (of, right) => {
     const s = get();
     if (s.of !== of || s.right !== right) set({ of, right });

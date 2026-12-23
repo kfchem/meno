@@ -1631,16 +1631,20 @@ made after could put an H that was clear into something (`squareUp` in
     to the carboxyl carbon 30 degrees up to the right, the C=O straight up,
     the ring on the left with its N below the alpha carbon (`ringAminoAcidOf`).
     A peptide
-    of two residues or more whose rings are small ones on its side chains,
-    and its prolines' own, is
-    grown from the middle of its main chain, not from a ring, so that the
-    main chain lies level and the ring hangs from it: aspartame, its NH2 the
+    of two residues or more with no ring, or whose rings are small ones on
+    its side chains and its prolines' own, is
+    grown from the middle of its main chain, not from a ring and not from
+    the middle of its longest line, so that the
+    main chain lies level and the rest hangs from it: aspartame, its NH2 the
     main chain's left end and its aspartate's acid's C=O up; angiotensin II
-    and bradykinin, one straight line through their prolines. A proline's
+    and bradykinin, one straight line through their prolines; five arginines
+    round a lysine with a palmitoyl, whose longest line runs out through the
+    palmitoyl and leaves half the main chain a branch of it. A proline's
     ring is a pentagon that holds a residue's N and alpha carbon side by
     side, the only ring of each - proline's, hydroxyproline's (`assemble.ts`
-    `onProlineRing`) - and a chain whose middle atom is on one is grown from
-    the nearest atom to it on no ring. A peptide with a ring of another
+    `onProlineRing`) - and a chain whose middle atom is on one, or is an
+    alpha carbon with four bonds to heavy atoms (alpha-aminoisobutyric
+    acid's), is grown from the nearest atom to it that is neither. A peptide with a ring of another
     size on its main chain (pipecolic acid's, azetidine-2-carboxylic acid's)
     is grown from a ring, as any compound with rings is: such a ring turns
     the chain off its line. A peptide's main
@@ -1651,7 +1655,8 @@ made after could put an H that was clear into something (`squareUp` in
     core's `backbone`), the whole molecule or part of a larger one with no
     macrocycle (`assemble.ts` `levelChainOf`) - is laid as a regular zigzag,
     level, its N end on the left; a side chain off it is a branch, however
-    long, and the chain is grown along it from the first: every bond along it
+    long (a long one laid level beside it: below), and the chain is grown
+    along it from the first: every bond along it
     30 degrees above or below level in turn, 120 degrees at every atom,
     each C=O straight up or down on its carbon's bisector, each side
     chain's first bond on its alpha carbon's, the N-H on the N's. It is
@@ -1660,7 +1665,13 @@ made after could put an H that was clear into something (`squareUp` in
     the chain setting it square. Its ends are held as the rest: the N end's
     N is the chain's left end, the first alpha carbon's side chain hanging
     from it (aspartame's CH2COOH below, Ala-Phe-Gly's methyl, Leu-enkephalin's
-    tyrosine's CH2), and the C end's carbonyl carbon its right. At the C end, where the chain runs on
+    tyrosine's CH2), and the C end's carbonyl carbon its right. A first
+    residue's N written with its acyl group as one label - AcHN, BocHN, as
+    Clean-up writes them - is that residue's N as any other
+    (`labelledResidues.ts`), the label at the chain's left end; as a peptide
+    is placed, the group is drawn out from there, clear of the chain. Read as
+    no N, the label left its residue off the chain, hung from the next
+    one's N, and an acetyl drawn out of it laid its O on that N's H. At the C end, where the chain runs on
     into its last C(=O) - not hung off the alpha carbon, the branch beside
     it carrying the zigzag on (a last proline's too, the chain running
     through its ring: Ala-Ala-Pro's) - what is bonded on to that carbon carries the
@@ -1716,7 +1727,55 @@ made after could put an H that was clear into something (`squareUp` in
     one bond out of each (`bisectorMisses`); it leaves out nothing else.
     A chain that ends on a proline's N is laid level up to it, the bond
     out of its alpha carbon on the pentagon's bisector, and a ring other
-    than a pentagon on two atoms of the chain is left as grown. A cyclic
+    than a pentagon on two atoms of the chain is left as grown. Through an
+    alpha carbon of four bonds to heavy atoms (alpha-aminoisobutyric acid's)
+    the chain runs straight on and its line steps up or down by a bond's
+    rise, on to the N end's NH2 too where that residue is the first, though
+    the NH2 is as light a branch as a methyl; the chain is level by the
+    longest part of it that is one zigzag
+    (`engine.ts` `setLevel`).
+    A long side chain of a peptide - a lipidated lysine's, a farnesylated
+    cysteine's - is laid level beside its main chain (`longSideChain.ts`).
+    Long is ten atoms or more in a line on no ring from its first atom: an
+    arginine's has six, an acetylated lysine's seven, an octanoylated
+    serine's ten. It leaves its alpha carbon straight up or down as any
+    side chain does and goes on as a slanted zigzag, a bond straight away
+    from the main chain and one 60 degrees off that in turn, by as few
+    bonds straight away as leave it clear; from there it runs 30 degrees
+    above and below level in turn to its last atom, what hangs from it (a
+    C=O, a gamma-glutamyl's acid) on the zigzag's own corners, pointing
+    away from it, an acid at its end with its C=O up. Clear is no bond of
+    it across another, no atom of it within 1.25 bonds of another, and no
+    letters within 0.5 of a bond of other letters or of a bond, a label's
+    H and its charge with it: the letters set how far off it runs, two
+    bonds straight away beside alanines, four past a phenylalanine or an
+    arginine. And it goes on further where its own atoms would else lie on
+    each other: turned level a bond sooner, a gamma-glutamyl's acid would
+    reach for the place of the C=O before it, still on the slant
+    (liraglutide's, five bonds straight away). The turn from the slant to
+    level is not put on a double bond, or on an amide's or an ester's C-N
+    or C-O, which are trans as drawn. A side chain beside it that was
+    drawn on into its way is turned over on its first bond where the long
+    one is clear only so. It runs toward the C end, as the sequence reads;
+    toward the N end where it is clear only so, or where it would pass the
+    C end by ten bond lengths more than it would pass the N end
+    (semaglutide's passes the C end by five and runs toward it). Several
+    on one side of the main chain all run the same way, the one nearest
+    the end they run toward nearest the main chain, so that none lies
+    across another's way out. Each so runs further from the main chain
+    than the one before, and the last of several may have too few bonds
+    left to run level (the third of three palmitoyl lysines, an arginine
+    between each two and two at either end): where no one end takes them
+    all, as few as will do of those nearest the N end run toward it and
+    the rest toward the C end. Of the frames a peptide is grown in with its
+    main chain level, the ones that lay the most of its long side chains
+    are kept, and from there a laid one is held as the main chain is. It
+    is left as grown where fewer than four of its bonds would run level,
+    where a double bond given cis along it turns it off its line (an
+    oleoyl's), where the line meets a ring before its tenth atom (a
+    dye's), where a branch of ten atoms or more hangs from it, where an
+    atom of it is held, and where the main chain does not lie level: a
+    cyclic peptide's, or one with a ring other than a proline's on it. A cyclic
     peptide, a peptide on a macrocycle, is drawn as any macrocycle, its
     ring where its own drawing sets it, its main chain not laid level; a
     tail that leaves the ring by a bond on no ring (oxytocin's
@@ -2061,6 +2120,26 @@ way a group's bond leaves it is what shows it (tetrodotoxin's, none
 wedged). And the turn that sets a piece square (`squareUp`) is read from
 the drawing before these moves: a label's bond turned to clear another
 does not turn the whole.
+
+Semaglutide, 291 atoms, has some 1600 such moves tried, each scored as a
+whole drawing. Four things keep that work small; none of them changes a
+drawing, to its last digit. What lies near a label is found by the square cells of the page the
+atoms and bonds lie in (`cells.ts` `cellsOf`), in the order of the atoms,
+and the reader's own test is then made of it as of any pair: the work for
+each residue is the same however long the peptide. What is worked out of a
+few atoms' places alone - an angle, a bond's length and direction, where a
+label's H goes - is kept while those atoms lie just where they did
+(`metrics.ts` `keptWhere`, `keptAlong`). A move is measured only as far as
+shows it to be no better than the best so far (`scoreUnder`): every
+measure adds to the score and none takes from it, so the quick ones are
+read first, then the labels, and what is drawn over what last, each only
+where the score may still come out under. And a drawing the step comes
+back to - it is made a second time without the moves for two H's that
+meet, to judge them by, and goes the same way until the first of those is
+taken - has its moves, its wedges and its faults kept from the first time
+(`engine.ts` `readOnce`, `roomForHydrogens`'s `tried`).
+`longPeptideWork.test.ts` counts the places read and the lengths and
+directions worked out, and fails where they grow with the peptide again.
 
 A label whose one bond is upright may be written either way, as the
 maintainer ruled: OH or HO, NH2 or H2N. Where its H written after the
@@ -3111,9 +3190,10 @@ to 1.2 ulps off and its hypot up to 1.8 (measured). `x ** 2` is written `ownMath
    as its chair, level; a ring bound face-on to a metal, with the metal,
    in perspective (section 7).
 3. Grow the structure out from the frame (section 3), or, with no ring,
-   from the middle of its longest chain - a peptide whose rings are small
-   ones on its side chains, and its prolines', from the middle of its main
-   chain - placing
+   from the middle of its longest chain - a peptide with no ring, or whose
+   rings are small ones on its side chains and its prolines', from the
+   middle of its main chain, its long side chains then laid level beside
+   it - placing
    each bond by the rules of section 2 and choosing among free placements
    by section 5.
 4. Try the frame's orientations and keep the one that reads best by

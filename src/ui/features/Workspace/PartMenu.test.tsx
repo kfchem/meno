@@ -203,6 +203,16 @@ describe("the right-click menu", () => {
     // (one arrow selected: "this"; nothing drawn, nothing of a drawing's)
     const one = menu(target({ selection: "here", drawing: false }), { onExport: none, onSlideAround: none, onBoxAround: none, scope: { ...scope, thing: "1 arrow", count: "1 arrow", more: false } });
     expect([one.icons, one.selIcons, one.listed]).toEqual([["Paste"], ["Cut", "Copy", "Delete selection"], ["Export…", "Slide around this", "Box around this"]]);
+    // (several things: lined up first of how they lie on the page, over a line - with no drawing, first of what is made round them)
+    const lineUp = { ways: [{ way: "left" as const, on: true }], set: none };
+    const after = (html: string, name: string) => new RegExp(`role="separator"[^>]*></div>(?:<div>)?<button[^>]*><span>${name}`).test(html);
+    const lined = menu(here, { onExport: none, onSlideAround: none, onBoxAround: none, scope, lineUp });
+    expect(lined.listed).toEqual(["Copy as SMILES", "Export…", "Line up", "Turn over left to right", "Turn over top to bottom", "Slide around these", "Box around these", "Save as abbreviation…"]);
+    expect(lined.chosen).toMatchObject({ "Line up": "Left edges" });
+    expect(["Line up", "Turn over left to right", "Slide around these", "Box around these"].filter((n) => after(lined.html, n))).toEqual(["Line up", "Slide around these"]);
+    const plain = menu(target({ selection: "here", drawing: false }), { onExport: none, onSlideAround: none, onBoxAround: none, scope: { ...scope, thing: "2 pictures", count: "2 pictures" }, lineUp });
+    expect(plain.listed).toEqual(["Export…", "Line up", "Slide around these", "Box around these"]);
+    expect(["Line up", "Slide around these", "Box around these"].filter((n) => after(plain.html, n))).toEqual(["Line up"]);
     // (opened on an atom of it: the atom's menu, no paste there)
     expect(menu({ ...here, kind: "atom", id: 1 }).icons).not.toContain("Paste");
   });
@@ -392,6 +402,36 @@ describe("the menu of a molecule in 3D, and of a measurement on one", () => {
     expect(bond.icons).toEqual([]);
     expect(bond.listed).toEqual(["Measure distance", "Set distance…"]);
     expect(bond.html).toContain('aria-label="Bond"');
+  });
+
+  it("on an atom or a bond of a PDB entry's ligand: below what acts on it, that ligand's bond orders and hydrogens, each row naming it", () => {
+    const numbers = { items: [{ name: "Show this atom's number", run: none }], kinds: [] };
+    const orders = { onOrdersFromSmiles: none, onEstimateOrders: none, hydrogensWait: true };
+    const unknown = onParts("This atom", 1, { atom: 2 }, { molecule3d: molecule3d({ chosen: 1, ofLigand: true, ...orders }), numbers });
+    // (its hydrogens wait for its bond orders: said, and not to be pressed)
+    expect(unknown.listed).toEqual([
+      "Show this atom&#x27;s number",
+      "Ligand&#x27;s bond orders from SMILES…",
+      "Estimate ligand&#x27;s bond orders from distances",
+      "Add hydrogens to ligand… (needs its bond orders)",
+    ]);
+    expect(unknown.html).toMatch(/<button[^>]*disabled=""[^>]*><span>Add hydrogens to ligand… \(needs its bond orders\)/);
+    expect(unknown.html).toMatch(/role="separator"[^>]*><\/div><button[^>]*><span>Ligand&#x27;s bond orders from SMILES…/);
+    expect(unknown.icons).toEqual([]);
+    const known = onParts("This bond", 2, { bond: 0 }, { molecule3d: molecule3d({ chosen: 2, ofLigand: true, onAddHydrogens: none }) });
+    expect(known.listed).toEqual(["Measure distance", "Add hydrogens to ligand…"]);
+    expect(known.html).not.toContain('disabled=""');
+    // (what is the whole entry's stays on its own menu; and of a molecule that is no entry, all of it does)
+    expect(onParts("This atom", 1, { atom: 2 }, { molecule3d: molecule3d({ chosen: 1, ofLigand: true, onOrdersFromDictionary: none, onDrawFormula: none }) }).listed).toEqual([]);
+    expect(onParts("This atom", 1, { atom: 2 }, { molecule3d: molecule3d({ chosen: 1, ...orders }) }).listed).toEqual([]);
+  });
+
+  it("on the menu of a molecule whose hydrogens wait for its bond orders: said so, in the place of Add hydrogens…", () => {
+    const wait = onMolecule({ molecule3d: molecule3d({ onOrdersFromSmiles: none, onEstimateOrders: none, hydrogensWait: true }) });
+    expect(wait.listed).toEqual(["Reset orientation", "Bond orders from SMILES…", "Estimate bond orders from distances", "Add hydrogens… (needs its bond orders)"]);
+    expect(wait.html).toMatch(/<button[^>]*disabled=""[^>]*><span>Add hydrogens… \(needs its bond orders\)/);
+    // (a PDB entry's: its ligand's, never its chains')
+    expect(onMolecule({ molecule3d: molecule3d({ ofLigand: true, onOrdersFromDictionary: none, onAddHydrogens: none }) }).listed).toEqual(["Reset orientation", "Bond orders from the CCD", "Add hydrogens to ligand…"]);
   });
 
   it("off its atoms or on its mark: \"This molecule\", its look, its turn, cut, copy and Delete as icons, and its rows in groups", () => {
@@ -926,6 +966,29 @@ describe("a thing's menu holds only its own rows (docs/EDITOR-2D.md, *What a rig
     const two = menu(at, { ...selection, onColour: none, arrow, scope: { menu: "kind", thing: "This arrow", count: "2 arrows", more: true, ofKind: "2 arrows", whole: false } });
     expect([two.lines, two.rows, two.listed]).toEqual([["2 arrows"], [["Colour…", "Cut", "Copy", "Delete"]], m.listed]);
     expect(two.html).toContain('aria-label="Arrow"');
+  });
+
+  it("several of one kind - arrows, plus signs, words, shapes, cycles: lined up on their own menu, once; one alone, not", () => {
+    const lineUp = { ways: [{ way: "middle" as const, on: true }], set: none };
+    const arrow = { kind: null, setKind: none, heads: 1, setHeads: none, full: false, setFull: none, dash: false, setDash: none, weight: "regular", setWeight: none } as never;
+    const words = { font: <div aria-label="Font rows">rows</div>, bold: false, italic: false, list: false, onBold: none, onItalic: none, onList: none };
+    const shape = { width: null, onWidth: none, dash: false, onDash: none, onFront: none, onBack: none };
+    const cycle = { onIn: none, onOut: none, ccw: false, onTurn: none, gap: 0.75, setGap: none };
+    const extra = { ...selection, onColour: none, arrow, words, shape, cycle, captionAlign: { now: "left" as const, set: none }, onFitWords: none, lineUp };
+    const listed = {
+      arrow: ["Kind", "Heads", "Line", "Dashed line", "Line up", "Arrow style…"],
+      plus: ["Line up"],
+      caption: ["Align", "Line up", "As wide as its words"],
+      shape: ["Line", "Dashed line", "Line up", "Bring to front", "Send to back"],
+      cycle: ["Arrow coming in", "Arrow going out", "Line up", "Turn anticlockwise", "Arrows"],
+    } as const;
+    for (const kind of ["arrow", "plus", "caption", "shape", "cycle"] as const) {
+      const [at, own] = one(kind, "This");
+      const m = menu(at, { ...extra, scope: { menu: "kind", thing: "This", count: "2 of it", more: true, ofKind: "2 of it", whole: false } });
+      expect(m.listed, kind).toEqual(listed[kind]);
+      expect(m.chosen, kind).toMatchObject({ "Line up": "Middles" });
+      expect(menu(at, { ...extra, ...own }).listed, kind).not.toContain("Line up");
+    }
   });
 
   it("a plus sign: cut, copy, Delete - nothing listed", () => {

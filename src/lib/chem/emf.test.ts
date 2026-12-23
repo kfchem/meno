@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { colorRef, emfComments, emfPlusRecords, emfRecords, layoutEmf } from "./emf";
+import { colorRef, emfComments, emfPlusRecords, emfRecords, layoutEmf, MOST_EMF_BYTES, plainSize } from "./emf";
 import { drawingLayout } from "../../ui/features/Workspace/fileActions";
 import { ACS_1996, MENO } from "./style";
 import { createSVG, SolidsNotDrawn } from "./layout2d";
@@ -306,6 +306,35 @@ describe("molecules in 3D in an EMF", () => {
     expect(emf2.length % 4).toBe(0);
   });
 
+  it("draws for GDI the pixels given it where they are fewer than the PNG's - in the same place - and the PNG whole for EMF+", () => {
+    const bounds = { min: { x: 4, y: -2 }, max: { x: 8, y: 2 } };
+    const blendOf = (e: Uint8Array) => {
+      const { body } = emfRecords(e)!.find((r) => r.type === 114)!;
+      return new DataView(body.buffer, body.byteOffset, body.byteLength);
+    };
+    const imageOf = (e: Uint8Array) => {
+      const p = emfPlusRecords(e);
+      const image = p.find((r) => r.type === 0x4008 && ((r.flags >> 8) & 0x7f) === 5)!.data;
+      const draw = p.find((r) => r.type === 0x401a)!.data;
+      // (the image's size, and the part of it drawn: all)
+      return [image.getUint32(8, true), image.getUint32(12, true), draw.getFloat32(16, true), draw.getFloat32(20, true)];
+    };
+    const whole = layoutEmf(layout, opts, undefined, drawnAs(bounds, undefined, 40, 20)).emf;
+    const fewer = layoutEmf(layout, opts, undefined, { ...drawnAs(bounds, undefined, 40, 20), rgba: new Uint8Array(10 * 5 * 4), rgbaSize: { width: 10, height: 5 } }).emf;
+    expect(imageOf(whole)).toEqual([40, 20, 40, 20]);
+    expect(imageOf(fewer)).toEqual([40, 20, 40, 20]);
+    const [w, f] = [blendOf(whole), blendOf(fewer)];
+    // [MS-EMF] 2.3.1.1: cxSrc, cySrc; and the DIB's own width and height
+    expect([w.getInt32(92, true), w.getInt32(96, true), w.getInt32(104, true), w.getInt32(108, true)]).toEqual([40, 20, 40, 20]);
+    expect([f.getInt32(92, true), f.getInt32(96, true), f.getInt32(104, true), f.getInt32(108, true)]).toEqual([10, 5, 10, 5]);
+    expect(f.getUint32(88, true)).toBe(10 * 5 * 4);
+    // (where it goes on the page, and how large: the same)
+    const place = (v: DataView) => [16, 20, 24, 28].map((at) => v.getInt32(at, true));
+    expect(place(f)).toEqual(place(w));
+    // (pixels not the size said for them: refused)
+    expect(() => layoutEmf(layout, opts, undefined, { ...drawnAs(bounds, undefined, 40, 20), rgbaSize: { width: 10, height: 5 } })).toThrow(SolidsNotDrawn);
+  });
+
   it("is the image drawn in 3D in the SVG, where the image says - and refused with none", () => {
     const image = { href: "data:image/png;base64,AAAA", bounds: { min: { x: 4, y: -2 }, max: { x: 8, y: 2 } } };
     const svg = createSVG({ ...layout, solidsImage: image }, opts);
@@ -582,5 +611,39 @@ describe("layoutEmf with R and S on a molecule in 3D", () => {
     const italic = fonts.filter((f) => f.italic);
     expect(italic).toHaveLength(1);
     expect(Math.abs(italic[0].em - own.em * MARK_SCALE)).toBeLessThanOrEqual(1);
+  });
+});
+
+describe("the GDI bitmap's size in an EMF", () => {
+  // (four bytes a pixel, beside what else the EMF holds, 35 million bytes in all)
+  it("is the picture's own as long as the EMF comes to no more than Windows' clipboard takes, one pixel past it smaller", () => {
+    // 5000 by 1750: 8.75 million pixels, 35 million bytes - the last that fits with nothing beside it
+    expect(plainSize(5000, 1750, 0)).toEqual({ width: 5000, height: 1750 });
+    const past = plainSize(5000, 1750, 4);
+    expect(past.width * past.height).toBeLessThan(5000 * 1750);
+    expect(past.width).toBeGreaterThan(4990);
+    // (a small molecule's, as pasted every day: every pixel of it)
+    expect(plainSize(866, 641, 200_000)).toEqual({ width: 866, height: 641 });
+  });
+
+  it("is smaller, its shape kept, for a large protein's picture: the whole EMF within the limit", () => {
+    // (8149 by 5776 pixels with a PNG of 9.5 million bytes and a record of half a million: 188 million bytes otherwise)
+    const held = 9_524_499 + 520_876;
+    const { width, height } = plainSize(8149, 5776, held);
+    const bytes = held + 4 * width * height;
+    expect(bytes).toBeLessThanOrEqual(MOST_EMF_BYTES);
+    // (no smaller than it need be: a pixel more each way would be past it)
+    expect(held + 4 * (width + 1) * (height + 1)).toBeGreaterThan(MOST_EMF_BYTES);
+    expect(width / height).toBeCloseTo(8149 / 5776, 2);
+  });
+
+  it("is a million pixels all the same where the PNG alone comes to the limit, and never none", () => {
+    const { width, height } = plainSize(8000, 6000, 60_000_000);
+    expect(width * height).toBeLessThanOrEqual(1_000_000);
+    expect(width * height).toBeGreaterThan(990_000);
+    // (a picture of less than that is not made larger)
+    expect(plainSize(300, 200, 60_000_000)).toEqual({ width: 300, height: 200 });
+    // (a line a pixel high, longer than fits: still a line)
+    expect(plainSize(2_000_000, 1, 60_000_000).height).toBe(1);
   });
 });

@@ -73,8 +73,9 @@ src/
   lib/chem/perception/    the core of what the chemistry reads of a structure (one definition per concept): graph.ts (the graph the core
                           reads), facts.ts (a graph's neighbours, bonds, pieces and rings, worked out once per graph object), rings.ts (the smallest set of smallest rings, every ring alike in size to one - `ringsAlike`, which `Facts.everyRing` gives for one ring system on its first asking, the same rings whatever the order of the atoms - and what two rings share: spiro, fused, bridged - `sharesThreeAtoms`, the one test of two rings bridged), cages.ts (whether rings are bridged as a set, whether a ring system is a cage and which part of one is its cage core - read from every smallest set of its rings - and a cage's atoms whose configurations are tied, with the sizes they are read at named once: the one answer the layout, the stereo count, the CIP and the UI ask), aromatic.ts (Meno's rule for an aromatic ring: an atom's pi electrons, counted 4n + 2 by ring and by pair of rings fused at a bond; its count of an atom's pi electrons, charge and all, is the one lib/chem/aromaticSides takes for a five-ring drawn as aromatic), elements.ts (what kind of element: the metals, the elements that are none, and each set a reader takes, under its name), hydrogens.ts (an atom's hydrogens that are no atoms of their own, counted once - hydrogenCounts, an aromatic bond by its Kekulé order - the valence they are counted against, and Meno's other valence tables side by side, each under its name - a formula's, a label's, a carrier's, OpenSMILES's, and the lone pair's and the CIP's valence electrons - each imported back by the file whose table it is; lib/chem/molecule re-exports the count), acyls.ts (an acyl carbon and its kind, read from what it is bound to, never a name: an acid, an ester, an anhydride, an amide, a carbamate, a carbonate, a urea, a thioester, an acyl halide, a ketone, an aldehyde, with the atom of its double bond - an O, or the S or N of a thioamide's or an amidine's - and whether it is in a ring; `Facts.acyls` gives it on its first asking, and `isAcidCarbonyl` is the one test of an acid's carbonyl the layout asks), residues.ts (at a peptide's alpha carbon, the neighbour that carries the backbone on: what the layout grows a peptide by), steroids.ts (the steroid skeletons of a structure, each of its seventeen carbons at its locant and C-18 and C-19, read from locantParents.ts's cyclopenta[a]phenanthrene: what the layout sets a steroid's frame by, `Facts.steroids`), ringPairs.ts (two ring systems on one bond, the only two of their piece, and the principal one of them by the graphical rules' four steps - more rings, larger rings, more multiple bonds, more heteroatoms: what the layout sets at the lower left of the other), macrolactones.ts (the rings of twelve or more with an ester in them, each ring numbered from each ester's carbonyl carbon away from its ring O: what the layout lays a macrolide's ester on the left by, and reads which way its ring runs by where two drawings score alike), skeletonParents.ts (the parent skeletons whose way of lying is a fact of the skeleton, not a rule - ingenane, saxitoxin, artemisinin, gibberellane, one line each: where a structure has one, found by the graph alone, its atom at each locant, and which of its parts lies at the left, which to the right rising so many degrees, and which below: what the layout sets the frame of a bridged or compact polycycle by), kekule.ts (Kekulé orders for aromatic bonds; lib/chem/kekulize re-exports them), fold.ts (the one test of a plain hydrogen, plainHydrogen, and the one fold of them into the atoms they are on, hydrogensFolded, its configuration carried; lib/chem/identity re-exports the fold), chalcogenEnds.ts (the end chalcogens on P, As, Sb, S, Se and Te as identity compares them: the uncharged form, and the ends of one centre sharing their double bonds, charges and - within one element - hydrogens), flatRings.ts (the rings a structure holds flat and its aromatic atoms as drawn, by aromatic.ts's rule: what a conformer search, what a structure leaves open and the lone-pair rule ask; lib/chem/aromaticity and lib/chem/conformersSought re-export them), stereo/units.ts (where a structure can carry a configuration and carries none, and identity's fill of each that sets nothing - filledIn; lib/chem/identity imports it back and re-exports it), stereo/candidates.ts (Meno's candidates by shape: every atom and bond that can carry a configuration, whether it carries one or not, each with why, and why not for a place asked that cannot - centres of four groups and of three with a lone pair, double bonds, runs of cumulated double bonds, axes the drawing states; the drawing's reader, stereo/from2d, reads a configuration only where it puts a centre), stereo/open.ts (which candidates are open - none read, and one would say something - and which read are stated, with what a centre's bonds and hydrogen are for its marks: the one answer, `openIn`, asked by identity's `placesOpen` by the input's atoms, and by stereo/from2d with nothing read for which end of a hashed or bold line is a stereocentre; docs/CIP.md, *Open places*), stereo/movingCN.ts (the C=N bonds whose E/Z is none of their own, with why; lib/chem/stereoOpen re-exports it), stereo/from3d.ts (a configuration read from atoms' places in space - a centre's sense, a double bond's side, an allene's axis and an odd cumulene's cis or trans - by stereo/geometry, each under its reader's named tolerance; lib/chem/stereoOpen re-exports `configuredFrom`, and the CIP's reading of a molecule in 3D reads its runs here), stereo/lonePairs.ts (which atoms of three keep a configuration by their lone pair - Meno's rule, with its known answers - the one test of a double bond's end as trigonal-planar, trigonalEnd, and the other callers' lists of atoms with a lone pair, each under its name; lib/chem/lonePairCentres re-exports the rule), stereo/types.ts (the
                           types for a centre, a double bond, an axis and an odd cumulene), stereo/from2d.ts (the reader of a drawing's
-                          configuration: wedges, depth, the lines that say none; a cage's solid fitted to the drawing is the layout's, handed
-                          in by lib/layout/drawn, which keeps every name it had), stereo/senses.ts (a volume and an axis's turn as drawn, a
+                          configuration: wedges, depth, the lines that say none; a cage's solid fitted to the drawing is handed in by its caller -
+                          the layout's by lib/layout/drawn, which keeps every name it had, the core's own, projection/cageFit, by
+                          projection/cageWords through `fitsRead`), stereo/senses.ts (a volume and an axis's turn as drawn, a
                           tetrahedron's free corners; the layout imports them back), ringAxis.ts (a lone six-ring that is its piece's parent, its one pair of opposite atoms that both carry a group, the end on top and the ring atom whose principal group is to the right: what the layout stands the ring upright by), symmetry.ts (a structure's symmetry classes,
                           its orbits under the automorphisms found, and its canonical ranks and text: the one refinement and search,
                           which identity and the layout's own orders (lib/layout/canonical) take). Two rules, each kept by a test: it imports nothing of the layout's,
@@ -87,7 +88,9 @@ src/
   lib/chem/perception/projection/  the solids the projection tools draw and read (pure geometry, bond length 1): solids.ts - the ideal chair and its flip, boat,
                           half-chair, envelope, Haworth ring, Newman pair, rings fused on a chair - and views.ts - the standard views, the textbook's
                           chair and Haworth ring as drawn (`drawn`) and their depth - and embed.ts, the solid of a structure's rings found from its bonds alone (`embed`, `solidOf`: the order of
-                          atoms the structure leaves alike is handed in), ringShape.ts, which ring of it is a chair, a boat or flat, and crossed.ts, which of two bonds that cross in a flat drawing is behind. The layout draws these solids and asks them of the core. It imports nothing outside its folder.
+                          atoms the structure leaves alike is handed in), ringShape.ts, which ring of it is a chair, a boat or flat, and crossed.ts, which of two bonds that cross in a flat drawing is behind. The layout draws these solids and asks them of the core. cageFit.ts fits a cage's solid to a
+                          drawing of it in perspective, and cageWords.ts tells from it, and from how the rings are drawn, where a bond out of the cage is axial or equatorial (docs/EDITOR-2D.md,
+                          *Projections*); the pointer's tip asks it in a worker (Workspace/projections/cageTip, cageTipWorker.ts). It imports nothing outside the core.
   samples/                textbook structures and reactions for the tests and the workflow's 3D node
                           (see samples/README.md)
   ui/layouts/TopBar       custom title bar: tabs, "+" (a new workspace), online/offline, Save (the workspace in front), Settings,
@@ -1701,7 +1704,7 @@ closing quits Meno once they have been asked to stop.
 | `plugin_files_remove` | - | A plugin's files taken away: `current` first, then its folder (`catalogue.rs`). |
 | `ext_spawn_sidecar` | `lib/plugins/process.ts` | Spawn a process with piped stdio; returns an id. |
 | `ext_stdin` | `lib/plugins/process.ts` | Write to a sidecar's stdin: to a model plugin's worker, whole lines alone, each a JSON object and none a converse (`model.rs`). |
-| `ext_kill` | `lib/plugins/process.ts` | Kill a sidecar and emit `ext:exit`. |
+| `ext_kill` | `lib/plugins/process.ts` | Kill a sidecar and emit `ext:exit`; `takenBack`: because the person took back what it was on. |
 | `ext_converse` | `lib/plugins/process.ts` | A converse request to a model plugin's worker, the person's key added from the keychain; the one way such a request reaches it (`model.rs`). |
 | `model_key_set`, `model_key_forget`, `model_key_held` | `lib/roles/modelKey.ts` | A model plugin's key kept in the system's keychain, forgotten, or whether one is kept - never read back (`model.rs`). |
 | `entrance_command` | `conversation/outside.ts` | The bridge of a plugin that fills the outside entrance, copied the person's alone to `<local data>/entrance/<plugin>/bridge.py`, the tools given written beside it as `tools.json`; and where Meno listens - the folder, or on Windows the pipe's name - given, nothing made there (`entrance.rs`; CONVERSATIONS.md, *The outside entrance, as built*). |
@@ -2041,7 +2044,14 @@ to be able to work with nothing going out at all.
   the yes withdrawn - that stopped a spell under way, the spell ends done,
   saying what stopped it (`Task::stopped`), and its notice goes as a
   finished one's does with no fault shown; the connection's refused line on
-  the record is as any other's. A server's closing of it once let go of -
+  the record is as any other's. Where the person took back what the worker
+  was asked - Stop, Escape, another name typed, which stops the worker
+  (`ext_kill` with `takenBack`; `Net::take_back`) - the spell ends done, its
+  `stopped` "person", whatever had gone wrong in it before; a connection it
+  holds is closed at once, however silent the service, and is on the record
+  as "stopped by you", with how long after (`endedSaid`). No card says it. A
+  worker stopped for anything else with a request unanswered - past its
+  time, gone of itself - fails its spell as ever. A server's closing of it once let go of -
   its end, and the few bytes that come just before it (`CLOSING`, at most
   `CLOSING_MOST`), where the host said the last that went before it let go
   - begins no spell and passes nothing on (where the worker said last, what
@@ -2075,11 +2085,22 @@ to be able to work with nothing going out at all.
 - **The window asks and shows** (`lib/net/network.ts`, `ui/network/`): a
   purpose's first use of the network waits on the user's yes
   (`askToConnect`, remembered in the settings until withdrawn); each task
-  has a card in the corner while it runs; the top bar switches offline mode;
+  has a card in the corner while it runs, and for 6 s after. What the
+  person asked for and the page says is under way - a name looked up, its
+  field closed since (docs/EDITOR-2D.md, *A name looked up*) - is on that
+  same card: `askedOnPage.ts` keeps what was asked, under which purposes,
+  and `cornerCards.ts` gives each task to the one that asked for it, so
+  that one thing has one card, in one place, from the task's own words to
+  the asked one's and back; the top bar switches offline mode;
   Settings › Network holds the allowed purposes and the record. While a
   talk is given in the window (docs/PRESENTING.md), the cards and the
   question wait until it ends; the record is kept as ever. The corner is
-  the page's (`ui/pageCorner.ts`): while a panel stands at the window's
+  the page's (`ui/pageCorner.ts`), and what stands there is one stack
+  (`ui/CornerStack.tsx`): at the bottom what a workspace says is under way
+  - a structure made in 3D, atoms mapped, a copy made (`InCorner`,
+  `CornerPill`) - over it the notices and the network's cards, 8 px apart,
+  each moving along as one under it comes or goes. Nothing is placed there
+  at a distance of its own. While a panel stands at the window's
   right side - a conversation, a text or a PDF in the column, a style
   panel - the cards sit left of it, as far from its edge as from the
   window's with none, and move with it as it slides or is dragged; the

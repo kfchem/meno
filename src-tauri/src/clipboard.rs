@@ -213,6 +213,36 @@ fn bitmap(given: &[Given], names: &'static [&'static str]) -> Vec<(&'static str,
     }
 }
 
+/// Whether `name` is a picture's, on either platform (`names`).
+#[cfg_attr(not(any(target_os = "macos", target_os = "windows")), allow(dead_code))]
+fn is_picture(name: &str) -> bool {
+    ["gvml", "png", "emf", "dib"].iter().any(|flavor| names(flavor).contains(&name))
+}
+
+/// Puts each of `entries` on the clipboard with `put`, in order. A picture
+/// it will not take - a large one, in a form that spells out each pixel - is
+/// left out, and the others go on: any one of them is a picture to paste.
+/// The copy fails where the structure itself is refused, or every picture.
+#[cfg_attr(not(any(target_os = "macos", target_os = "windows")), allow(dead_code))]
+fn put_each(entries: &[(&str, Payload)], mut put: impl FnMut(&str, &Payload) -> Result<(), String>) -> Result<(), String> {
+    let mut refused = None;
+    let mut pictures = 0;
+    for (name, payload) in entries {
+        match put(name, payload) {
+            Ok(()) => pictures += usize::from(is_picture(name)),
+            Err(e) if is_picture(name) => {
+                crate::logfile::logged!("a picture is left off the clipboard: {e}");
+                refused = Some(e);
+            }
+            Err(e) => return Err(e),
+        }
+    }
+    match refused {
+        Some(e) if pictures == 0 => Err(e),
+        _ => Ok(()),
+    }
+}
+
 /// An object for Office to embed, ahead of the pictures, made from the
 /// record (the "embed" kind) and the EMF beside it - when Meno is registered
 /// to serve one, as Office could do nothing with it otherwise. If it cannot
@@ -389,17 +419,17 @@ mod platform {
             let pb = NSPasteboard::generalPasteboard();
             pb.clearContents();
             pb.declareTypes_owner(&NSArray::from_retained_slice(&names), None);
-            for ((_, payload), name) in entries.iter().zip(&names) {
+            super::put_each(entries, |name, payload| {
                 let data = match payload {
                     Payload::Text(text) => NSData::with_bytes(text.as_bytes()),
                     Payload::Bytes(bytes) => NSData::with_bytes(bytes),
                 };
-                if !pb.setData_forType(Some(&data), name) {
+                if !pb.setData_forType(Some(&data), &NSString::from_str(name)) {
                     return Err(format!("the clipboard would not take {name}"));
                 }
-            }
+                Ok(())
+            })
         }
-        Ok(())
     }
 
     /// The files on the clipboard, copied in the Finder, or on the drag
@@ -546,9 +576,9 @@ mod platform {
             if EmptyClipboard() == 0 {
                 return Err("the clipboard could not be emptied".into());
             }
-            for (name, payload) in entries {
+            super::put_each(entries, |name, payload| {
                 let data = stored(name, payload);
-                if *name == "CF_ENHMETAFILE" {
+                if name == "CF_ENHMETAFILE" {
                     let emf = SetEnhMetaFileBits(data.len() as u32, data.as_ptr());
                     if emf.is_null() {
                         return Err("the picture is not an enhanced metafile Windows reads".into());
@@ -557,7 +587,7 @@ mod platform {
                         DeleteEnhMetaFile(emf);
                         return Err("the clipboard would not take the picture".into());
                     }
-                    continue;
+                    return Ok(());
                 }
                 let block = GlobalAlloc(GMEM_MOVEABLE, data.len().max(1));
                 if block.is_null() {
@@ -574,9 +604,9 @@ mod platform {
                     GlobalFree(block);
                     return Err(format!("the clipboard would not take {name}"));
                 }
-            }
+                Ok(())
+            })
         }
-        Ok(())
     }
 
     /// The files on the clipboard, copied in Explorer: its list of them
@@ -689,6 +719,41 @@ mod tests {
         // (lines ended so already: not ended twice)
         assert_eq!(crlf("a\r\nb\n"), "a\r\nb\r\n");
         assert_eq!(crlf("CCO"), "CCO");
+    }
+
+    /// The names of what `put_each` put, of `flavors` as this platform names
+    /// them, where the clipboard refuses `refuses`; and what it gave.
+    #[cfg(any(target_os = "macos", target_os = "windows"))]
+    fn put_but(flavors: &[&str], refuses: &[&str]) -> (Vec<String>, Result<(), String>) {
+        let no: Vec<&str> = refuses.iter().flat_map(|f| names(f)).copied().collect();
+        let entries: Vec<(&str, Payload)> = flavors.iter().flat_map(|f| names(f)).map(|n| (*n, Payload::Text("x"))).collect();
+        let mut put = Vec::new();
+        let done = put_each(&entries, |name, _| {
+            if no.contains(&name) {
+                return Err(format!("no {name}"));
+            }
+            put.push(name.to_string());
+            Ok(())
+        });
+        (put, done)
+    }
+
+    #[cfg(any(target_os = "macos", target_os = "windows"))]
+    #[test]
+    fn a_picture_the_clipboard_refuses_leaves_the_others_on_it() {
+        let all = ["meno", "mol", "gvml", "emf", "png", "dib"];
+        let of = |flavors: &[&str]| flavors.iter().flat_map(|f| names(f)).map(|n| n.to_string()).collect::<Vec<_>>();
+        assert_eq!(put_but(&all, &[]), (of(&all), Ok(())));
+        // (the one refused left out, those after it still put)
+        assert_eq!(put_but(&all, &["gvml"]), (of(&["meno", "mol", "emf", "png", "dib"]), Ok(())));
+        assert_eq!(put_but(&all, &["emf", "dib"]), (of(&["meno", "mol", "gvml", "png"]), Ok(())));
+        // (none taken: the copy has nothing to paste as a picture, and says so)
+        assert!(put_but(&all, &["gvml", "emf", "png", "dib"]).1.is_err());
+        // (the structure refused: the copy failed, whatever of its pictures could go)
+        assert!(put_but(&all, &["meno"]).1.is_err());
+        assert!(put_but(&all, &["mol"]).1.is_err());
+        // (a copy of no picture: nothing missing)
+        assert_eq!(put_but(&["meno", "mol"], &[]), (of(&["meno", "mol"]), Ok(())));
     }
 
     #[test]

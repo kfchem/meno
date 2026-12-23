@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { renderToString } from "react-dom/server";
-import QuickAdd, { DrawAs, Under } from "./QuickAdd";
+import QuickAdd, { DrawAs, FoundRows, Under } from "./QuickAdd";
 import { CALC_MOST, CALC_ROW, LIST_LEAST, LIST_MOST, listWidth, stepsMost } from "./quickAddLabel";
 import { pastedAs } from "./quickAddPaste";
 import { calcMadeWith, toggledPanel } from "./quickAddPanel";
@@ -136,6 +136,37 @@ describe("what the SMILES field's text will be drawn as", () => {
     // (what it says where it cannot go out holds no typed text: shortened whole, as before)
     const away = renderToString(<DrawAs offered={readings} chosen={readings[0]} onChoose={none} lookup={{ text: "Looking up\u2026", chosen: false, dim: false, onChoose: none }} />);
     expect(away).toMatch(/class="[^"]*\btruncate\b[^"]*">Looking up\u2026<\/button>/);
+  });
+
+  it("a name being looked up: a mark turning beside the words, and Stop beside the row, come after a moment - neither where nothing is looked up", () => {
+    const { readings } = resolve("NBS", "molecule");
+    const row = (over: object) => renderToString(<DrawAs offered={readings} chosen={undefined} onChoose={none} lookup={{ text: "Looking up\u2026", chosen: true, dim: false, onChoose: none, ...over }} />);
+    const going = row({ since: Date.now(), onStop: none });
+    expect(going).toMatch(/<svg[^>]*animate-spin[^>]*>.*Looking up\u2026/);
+    expect(going).toMatch(/<button type="button" class="meno-in-a-moment[^"]*">Stop<\/button>/);
+    // (whole, whatever readings stand beside it: they are shortened instead)
+    expect(/<button type="button" role="radio" aria-checked="true"[^>]*class="([^"]*)"/.exec(going)?.[1].split(" ")).toContain("shrink-0");
+    // (a quick one shows no seconds; one that has gone on does)
+    expect(going).not.toContain("tabular-nums");
+    expect(row({ since: Date.now() - 4200, onStop: none }).replace(/<!-- -->/g, "")).toMatch(/tabular-nums[^>]*>4 s</);
+    const still = row({});
+    expect(still).not.toContain("animate-spin");
+    expect(still).not.toContain("Stop");
+  });
+
+  it("compounds found while another could not be looked up now: how many said in words under the rows, which ones on hovering, and a way to look up again - nothing of it where all were", () => {
+    const f = { id: "J1.001A", page: "https://names.example/1", title: "testamine", smiles: "CCN", structureOnly: true as const };
+    const html = (unasked?: { id: string; title: string }[]) =>
+      renderToString(<FoundRows answers={[{ by: { id: "names", name: "Names Service" }, found: { found: [f], more: 0, unasked } }]} chosen={0} onChoose={none} onAgain={none} />).replace(/<!-- -->/g, "");
+    const short = html([{ id: "J1.002B", title: "testamine" }]);
+    expect(short).toContain('<span title="testamine \u00b7 J1.002B">1 more could not be looked up now</span>');
+    expect(short).toMatch(/<button type="button"[^>]*>Look up again<\/button>/);
+    expect(html([{ id: "J1.002B", title: "a" }, { id: "J1.003C", title: "a" }])).toContain("2 more could not be looked up now");
+    for (const whole of [html([]), html()]) {
+      expect(whole).toContain("J1.001A");
+      expect(whole).not.toContain("could not");
+      expect(whole).not.toContain("Look up again");
+    }
   });
 
   it("a formula's counts set below the line at the drawing's size, never a font's subscript digits", () => {
