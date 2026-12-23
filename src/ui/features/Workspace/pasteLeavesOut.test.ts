@@ -4,10 +4,11 @@ import { connectStoreToDocument, storeOf } from "./store";
 import type { Atom, Bond, Drawn } from "./store/types";
 import { readRecord, recordText } from "./utils/copyPaste";
 import { linkOf, signatureOf } from "./utils/drawnLink";
+import { ringKeyOf } from "./utils/rings";
 
 // A drawing put down that leaves one of its atoms out - the star of an iron's bond to a ring that is not in the copy - and
 // everything that comes with the drawing and names its atoms: words, a molecule in 3D, a cycle, a set's records, the record
-// shown of a stack. Each names the atom it named, never the one after it.
+// shown of a stack, a ring's circle and its colour, an orbital. Each names the atom it named, never the one after it.
 
 const at = (id: number, el: string, x: number, y = 0, more: Partial<Atom> = {}): Atom => ({ id, el, x, y, r: 0.9, ...more });
 const bond = (id: number, a: number, b: number, more: Partial<Bond> = {}): Bond => ({ id, a, b, order: 1, ...more });
@@ -84,6 +85,61 @@ describe("a drawing put down without the star of a ring that stayed behind", () 
       expect(doc.getState().captions?.map((w) => w.of)).toEqual([{ atom: the("O") }]);
     });
   }
+
+  // (a benzene with a circle and a colour in its ring; an orbital on the O, one on the C-N bond, one free on the page - and one on the star, which goes with it)
+  const RING = Array.from({ length: 6 }, (_, k) => ({ id: 21 + k, x: 60 + 1.5 * Math.cos((k * Math.PI) / 3), y: 10 + 1.5 * Math.sin((k * Math.PI) / 3) }));
+  const withRingAndOrbitals = (): Drawn => {
+    const { atoms, bonds } = drawing();
+    const key = ringKeyOf(RING.map((a) => a.id));
+    return {
+      atoms: [...atoms, ...RING.map((a) => at(a.id, "C", a.x, a.y))],
+      bonds: [...bonds, ...RING.map((a, k) => bond(31 + k, a.id, RING[(k + 1) % 6].id, { order: k % 2 ? 1 : 2 }))],
+      ringFills: { [key]: "#ffcc00" },
+      aromaticRings: { [key]: true },
+      relations: [
+        { id: 1, kind: "orbital", ends: [{ atom: 4 }], shape: { form: "p" } },
+        { id: 2, kind: "orbital", ends: [{ atom: 2 }], shape: { form: "s" } },
+        { id: 3, kind: "orbital", ends: [{ bond: 13 }], shape: { form: "sigma" } },
+        { id: 4, kind: "orbital", ends: [], at: { x: 5, y: 40 }, shape: { form: "s" } },
+      ],
+    };
+  };
+  type St = ReturnType<ReturnType<typeof page>["st"]>;
+  const WAYS: [string, (st: St, d: Drawn) => void][] = [
+    ["pasted", (st, d) => st.pasteModel(readRecord(recordText(d))!)],
+    ["a copy dragged", (st, d) => st.pasteModel(d, "copy", "1")],
+    ["added as a file is", (st, d) => st.appendModel(d)],
+    ["read off a page and put down", (st, d) => st.putRead(d)],
+  ];
+  for (const [way, put] of WAYS)
+    for (const before of [0, 3])
+      it(`${way}, ${before ? "beside a structure" : "on an empty page"}: a ring's circle and colour stay in that ring, and each orbital on its atom, its bond or its place`, () => {
+        const { doc, st, the } = page();
+        if (before) st().pasteModel({ atoms: Array.from({ length: before }, (_, k) => at(k + 1, "S", 60 + 5 * k, -30)), bonds: [] });
+        put(st(), withRingAndOrbitals());
+        const says = () => {
+          const d = doc.getState();
+          const c = d.model.atoms.find((a) => a.el === "C" && a.x === 0)!.id;
+          const n = the("N");
+          const ring = ringKeyOf(RING.map((r) => d.model.atoms.find((a) => Math.hypot(a.x - r.x, a.y - r.y) < 1e-6)!.id));
+          const bondCN = d.model.bonds.find((b) => [b.a, b.b].sort((p, q) => p - q).join() === [c, n].sort((p, q) => p - q).join())!.id;
+          return { ring, orbitals: [[{ atom: the("O") }], [{ bond: bondCN }], []] };
+        };
+        const right = () => {
+          const { ring, orbitals } = says();
+          const d = doc.getState();
+          expect(d.aromaticRings).toEqual({ [ring]: true });
+          expect(d.ringFills).toEqual({ [ring]: "#ffcc00" });
+          expect(d.relations?.map((r) => r.ends)).toEqual(orbitals);
+          expect(d.relations?.map((r) => r.shape?.form)).toEqual(["p", "sigma", "s"]);
+          expect(d.relations?.[2].at).toEqual({ x: 5, y: 40 });
+        };
+        right();
+        doc.undo();
+        expect([Object.keys(doc.getState().aromaticRings), Object.keys(doc.getState().ringFills ?? {}), doc.getState().relations ?? []]).toEqual([[], [], []]);
+        doc.redo();
+        right();
+      });
 
   it("opened as a file is: a stack in it shows the record it showed", () => {
     const { st } = page();

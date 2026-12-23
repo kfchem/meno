@@ -4,11 +4,12 @@
  * another place (`movedBy`). The one place that does either for a drawing on
  * the page: a paste, a file, a step's results, a structure dragged off a PDF.
  */
-import { among, APART, EDITOR_ATOM, EDITOR_BOND, renumbering, SAME, type Carried, type Numbers } from "../../../../utils/renumbered";
+import { among, APART, carrying, EDITOR_ATOM, EDITOR_BOND, renumbering, SAME, type Carried, type Numbers } from "../../../../utils/renumbered";
 import { keptBondMoved, keptCentreMoved } from "../configuration/kept";
-import type { Atom, Bond, Model } from "../store/types";
+import type { Atom, Bond, Drawn, Model } from "../store/types";
 import { arrangementRenumbered } from "./arrangement";
 import { freshJoined, joinedAdded } from "./joinedParts";
+import { ringsRenumbered } from "./rings";
 import { addedStacks, freshRecordsId } from "./stacks";
 
 export const ATOM: Carried<Atom> = {
@@ -53,6 +54,30 @@ export const BOND: Carried<Bond> = {
   unsure: SAME,
   flatKept: SAME,
 };
+
+/**
+ * What a drawing has besides its atoms and bonds that names them: a colour in a ring and an aromatic ring's circle, by the ring's
+ * atoms; and its relations - arrows between atoms, electron-pushing arrows, orbitals - by their ends.
+ */
+export type NamedBeside = Pick<Drawn, "ringFills" | "aromaticRings" | "relations">;
+
+/** Rings by key on their atoms' new numbers, those that came along whole: none where none did. */
+const ringsOn = <T>(rings: Readonly<Record<string, T>>, to: Numbers): Record<string, T> | undefined => {
+  const now = ringsRenumbered(rings, (id) => to.atoms.get(id));
+  return Object.keys(now).length ? now : undefined;
+};
+
+export const BESIDE: Carried<NamedBeside> = {
+  ringFills: ringsOn,
+  aromaticRings: ringsOn,
+  // (each on its ends' new numbers, and on one of its own after the page's: utils/relations `relationsAdded`)
+  relations: APART,
+};
+
+const besideOnto = carrying(BESIDE);
+
+/** The rings a drawing names, on new numbers (`BESIDE`). */
+export const besideOn = ({ ringFills, aromaticRings }: NamedBeside, to: Numbers): Pick<Drawn, "ringFills" | "aromaticRings"> => besideOnto({ ringFills, aromaticRings }, to);
 
 const page = renumbering(ATOM, BOND);
 

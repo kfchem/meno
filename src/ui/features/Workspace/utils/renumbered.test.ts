@@ -5,7 +5,7 @@ import { keptFrom, withKept } from "../configuration/kept";
 import type { Atom, Bond, Model } from "../store/types";
 import { arrangementAs, ARRANGEMENT_SAID } from "./arrangement";
 import { structuresOf } from "../workflow/entries";
-import { ATOM, BOND, movedBy, numberedApart, onNumbers, renumbered } from "./renumbered";
+import { ATOM, BESIDE, besideOn, BOND, movedBy, numberedApart, onNumbers, renumbered } from "./renumbered";
 
 const FIRST = { id: 101, joined: 5, stack: 3 };
 const at = (id: number, el: string, x: number, y: number, more: Partial<Atom> = {}): Atom => ({ id, el, x, y, r: 0.9, ...more });
@@ -66,6 +66,18 @@ describe("a drawing on other numbers (utils/renumbered)", () => {
       { id: 106, a: 101, b: 102, order: 1, stereo: "up", narrow: 101, behind: [107] },
       { id: 107, a: 101, b: 103, order: 1 },
     ]);
+  });
+
+  it("names a ring by its atoms' new numbers, for its colour and its circle, in their new order - and leaves out one not all of whose atoms came along", () => {
+    // (the atoms not in the order of their ids: the ring's last is numbered first)
+    const { atoms, bonds } = full();
+    const { to } = renumbered({ atoms: [atoms[3], atoms[0], atoms[1]], bonds: bonds.filter((b) => b.id === 11 || b.id === 13) }, FIRST);
+    expect([...to.atoms]).toEqual([[4, 101], [1, 102], [2, 103]]);
+    const rings = { ringFills: { "1-2-4": "#ffcc00", "1-2-3": "#cd4560" }, aromaticRings: { "1-2-4": true as const, "1-2-3": true as const } };
+    expect(besideOn(rings, to)).toEqual({ ringFills: { "101-102-103": "#ffcc00" }, aromaticRings: { "101-102-103": true } });
+    expect(besideOn({ aromaticRings: { "1-2-3": true } }, to)).toEqual({});
+    // (all a drawing has beside its atoms and bonds that names them: what is added to the table is added here, or to pasteLeavesOut.test.ts)
+    expect(Object.keys(BESIDE).sort()).toEqual(["aromaticRings", "relations", "ringFills"]);
   });
 
   it("on its own numbers where it is to keep them, the first free after its own", () => {

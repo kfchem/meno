@@ -44,6 +44,7 @@ import {
   Wedges2D,
   PushArrows2D,
   PushDraw2D,
+  Lobes2D,
   Fills2D,
   Labels2D,
   LabelTyping2D,
@@ -276,6 +277,8 @@ import { flatsGivenBack } from "./projections/flatAgain";
 import { addedName, notDrawnWhy } from "./chem/nameLookup";
 import { addedBox } from "./store/slices/modelSlice";
 import type { SelectableKind } from "./store/slices/selectionSlice";
+import { onBond, twoPhased, type OrbitalForm } from "../../../lib/chem/orbitals";
+import { orbitalsTurned, orbitalsWith, type OrbitalPatch } from "./utils/orbitals";
 import { isScopedKind, menuScope, pageScope, partsScope, reachedOf, structuresSelected, unselectedScope } from "./utils/menuScope";
 import { chainRows } from "./utils/chainRows";
 import { atomsSelected, completedFrom, menuOn3d, wholeOn3d } from "./utils/menuOn3d";
@@ -313,6 +316,7 @@ import Shapes2D from "./components/Shapes2D";
 import Inks2D from "./components/Inks2D";
 import InkWriting from "./components/InkWriting";
 import PenCard from "./PenCard";
+import { orbitalFrom } from "./components/orbitalFrom";
 import { shapeFrom } from "./components/shapeFrom";
 import { arrowFrom } from "./components/arrowFrom";
 import { roundedOfBondPt, roundedPt, roundestOf } from "../../../lib/chem/shapes";
@@ -2013,7 +2017,7 @@ function WorkspaceContent({
           : m.kind === "bond" && m.id != null
             ? { atoms: [], bonds: [m.id], rings: [] }
             : m.kind === "push" && m.id != null
-            ? { atoms: [], bonds: [], rings: [], pushes: [m.id] }
+            ? { atoms: [], bonds: [], rings: [], pushes: orbitalsWith(st.relations, st.selPushes, m.id) }
             : m.kind === "arrow" && m.id != null
             ? { atoms: [], bonds: [], rings: [], arrows: [m.id] }
             : m.kind === "cycle" && m.id != null
@@ -2535,6 +2539,10 @@ function WorkspaceContent({
               const { at } = quickAdd;
               store.getState().setQuickAdd(null);
               shapeFrom(store, press, at, kind, clientToWorld);
+            }}
+            onOrbital={(form, press) => {
+              store.getState().setQuickAdd(null);
+              orbitalFrom(store, press, form, clientToWorld);
             }}
             onSmiles={async (smiles) => {
               // (read by Meno's own reader and drawn by its engine - there, selected, as a paste is; nothing, should this Quick Add
@@ -3627,6 +3635,27 @@ function WorkspaceContent({
                 : {}),
             };
           })()}
+          // (an orbital, with those selected with it: what each choice is given to, as one step)
+          orbital={(() => {
+            if (menu.kind !== "push" || menu.id == null) return undefined;
+            const st = store.getState();
+            const at = st.relations.find((x) => x.id === menu.id && x.kind === "orbital");
+            if (!at) return undefined;
+            const taken = new Set(orbitalsWith(st.relations, st.selPushes, at.id));
+            const them = st.relations.filter((x) => x.kind === "orbital" && taken.has(x.id));
+            const same = <T,>(of: (r: (typeof them)[number]) => T): T | null => (them.every((r) => of(r) === of(at)) ? of(at) : null);
+            const set = (patch: OrbitalPatch | ((r: (typeof them)[number]) => OrbitalPatch)) => store.getState().updateOrbitals(them.map((r) => r.id), patch);
+            const form = at.shape!.form!;
+            return {
+              form: same((r) => r.shape!.form!),
+              setForm: (f: OrbitalForm) => set({ form: f }),
+              onBond: onBond(form),
+              size: same((r) => r.shape?.size ?? 1),
+              setSize: (size: number) => set({ size }),
+              ...(them.some((r) => twoPhased(r.shape!.form!)) ? { onSwap: () => set((r) => ({ swapped: !r.shape?.swapped })) } : {}),
+              ...(orbitalsTurned(st, them) ? { onLay: () => set({ way: null }) } : {}),
+            };
+          })()}
           push={(() => {
             if (menu.kind !== "push" || menu.id == null) return undefined;
             const st = store.getState();
@@ -3705,6 +3734,8 @@ function WorkspaceContent({
           <Pictures2D />
           {/* Shapes, over the pictures and under the drawing (docs/PRESENTING.md, *Shapes*) */}
           <Shapes2D />
+          {/* Orbitals' lobes, over the shapes and under the drawing they are on (docs/EDITOR-2D.md, *Orbital lobes*) */}
+          <Lobes2D />
           {/* Writing by hand: a marker's under the drawing, a pen's over it (docs/PRESENTING.md, *Handwriting*) */}
           <Inks2D />
           <InkWriting />
