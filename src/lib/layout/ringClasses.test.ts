@@ -311,6 +311,32 @@ describe("a cyclic peptide drawn by its class", () => {
     }
   });
 
+  it("draws polymyxin B1's, bacitracin A's and daptomycin's rings with no dent: no two corners side by side pointing in", { timeout: measured(8_000) }, () => {
+    // (each ring's size, and how many of its C=O point in)
+    const cards: Record<string, [number, number]> = { "Polymyxin B1": [23, 1], "Bacitracin A": [25, 1], Daptomycin: [31, 5] };
+    for (const [name, [size, carbonylsIn]] of Object.entries(cards)) {
+      const d = drawn(name);
+      const [ring, ...more] = peptideRings(d.mol);
+      expect(more, name).toEqual([]);
+      expect(ring, name).toHaveLength(size);
+      const pts = ring.map(d.at);
+      const turn = (i: number) => {
+        const [p, q, r] = [pts[(i + size - 1) % size], pts[i], pts[(i + 1) % size]];
+        return (q.x - p.x) * (r.y - q.y) - (q.y - p.y) * (r.x - q.x);
+      };
+      const way = Math.sign(pts.reduce((t, p, i) => t + p.x * pts[(i + 1) % size].y - pts[(i + 1) % size].x * p.y, 0));
+      const pointsIn = pts.map((_, i) => Math.sign(turn(i)) === -way);
+      expect(pointsIn.filter((v, i) => v && pointsIn[(i + 1) % size]), name).toEqual([]);
+      const inward = ring.filter((_, i) => pointsIn[i]);
+      expect(inward.filter((a) => carbonylO(d.mol, ring, a) != null), name).toHaveLength(carbonylsIn);
+      // (what else points in holds nothing but its H)
+      for (const a of inward.filter((x) => carbonylO(d.mol, ring, x) == null)) {
+        expect(d.mol.neighbours[a].filter((b) => !ring.includes(b) && d.mol.el[b] !== "H"), `${name}: at ${a}`).toEqual([]);
+      }
+      expect(notAsGiven(fromSmiles(smilesOf(name)), d.out), name).toEqual([]);
+    }
+  });
+
   it("opens no branch point of its peptide cards to more than 150 degrees between two of its bonds", { timeout: measured(10_000) }, () => {
     // (an atom of single bonds only and three heavy neighbours: two side chains that meet are turned 30 degrees apart, to 150 at most)
     for (const name of ["Gramicidin S", "Tyrocidine A", "Valinomycin", "Enniatin B", "Oxytocin", "Teixobactin", "Daptomycin", "Microcystin-LR"]) {
