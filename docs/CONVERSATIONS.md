@@ -1108,7 +1108,8 @@ person's draws, atom for atom.
   centre whose wedges say nothing laid out with none, ringed, as the key
   does: LAYOUT-2D.md, *When the layout cannot draw it right*); where
   nothing is laid out, the call is refused in those words. One drawn so
-  already is refused as that, nothing made.
+  already is refused as that, nothing made; where some are left and the
+  rest is drawn so already, the refusal says both, and names the rest.
 - **Planned, then made.** The plan runs Clean-up on the page as it is,
   off the drawing's thread as the person's runs, and keeps the one page
   call it ends in (store `relayout`) without making it; the making is that
