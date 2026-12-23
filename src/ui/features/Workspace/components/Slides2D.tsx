@@ -20,6 +20,9 @@
  *   proportions kept and the opposite corner where it was.
  * - Lit while the pointer is on its edge or its number.
  *
+ * While the column lists the slides' steps, each thing a step names carries
+ * the number of the click that brings it (./StepMarks2D).
+ *
  * A print frame (presenting/printFrames) is drawn as a slide is, but out of
  * the talk: its paper's name over its upper left corner in place of a
  * number - a press on it is as on its edge - no line to or from it, and no
@@ -27,7 +30,7 @@
  */
 import { longPressMs } from "../longPress";
 import * as THREE from "three";
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { Text } from "@react-three/drei";
 import { useEditor, useEditorStore } from "../store";
@@ -43,6 +46,8 @@ import { dragSelection } from "../utils/dragSelection";
 import { DOUBLE_CLICK_MS } from "../constants";
 import { HeldLight } from "./HeldLight";
 import { heldShows, type Held } from "./held";
+import { FIGURES_PX, NUMBER_PX, PartFrames, SlideNumber, usePartFrame, type PartFrame } from "./slideNumber";
+import StepMarks2D from "./StepMarks2D";
 import { useStyleOptions } from "../useDrawingStyle";
 import { useLabelFontUrl } from "../../../fonts/typefaces";
 import { boxOf, joinOf, markScale } from "../presenting/slides";
@@ -52,13 +57,11 @@ import { devicePx, thinLine } from "../pageGl/units";
 
 /** Where slides' frames lie: over the drawing and what is on the page. */
 const Z = 0.6;
-/** The frame's line, in page pixels; how far either side of it a press still takes it, in screen pixels; the number's disc and its figures, the dashes of the line to the next and its arrowhead, in page pixels. */
+/** The frame's line, in page pixels; how far either side of it a press still takes it, in screen pixels; the dashes of the line to the next and its arrowhead, in page pixels. */
 const LINE_PX = 1.5;
 const EDGE_PX = 6;
-const NUMBER_PX = 11;
 /** How far over a print frame's top its name stands, in page pixels. */
 const NAME_GAP_PX = 4;
-const FIGURES_PX = 12;
 const JOIN_PX = 1.5;
 const DASH_PX = 7;
 const GAP_PX = 5;
@@ -180,6 +183,7 @@ export default function Slides2D() {
             onCarry={startCarry}
           />
         ))}
+        <StepMarks2D font={font} seen={seen} />
         {carried && (
           <group position={[carried.at.x, carried.at.y, 0.01]}>
             <SlideNumber n={talk.findIndex((x) => x.id === carried.id) + 1} font={font} opacity={carriedSeen} />
@@ -188,23 +192,6 @@ export default function Slides2D() {
       </group>
     </PartFrames.Provider>
   );
-}
-
-/** A part's work at each frame, before it is drawn: given a pixel's size on the page, and the frame's time. */
-type PartFrame = (px: number, dt: number) => void;
-const PartFrames = createContext<Set<PartFrame> | null>(null);
-
-/** `work` done at each frame by the slides' one frame callback (Slides2D), as long as the part is there. */
-function usePartFrame(work: PartFrame): void {
-  const parts = useContext(PartFrames);
-  const latest = useRef(work);
-  latest.current = work;
-  useEffect(() => {
-    if (!parts) return;
-    const part: PartFrame = (px, dt) => latest.current(px, dt);
-    parts.add(part);
-    return () => void parts.delete(part);
-  }, [parts]);
 }
 
 /**
@@ -220,36 +207,6 @@ function useScreenSize(place: (px: number) => void, deps: readonly unknown[]): v
     at.current = { px, deps };
     place(px);
   });
-}
-
-/**
- * A slide's number: a disc in Meno's colour, its figures in white, as large
- * on the page at every zoom - but never more than a sixth of its slide's
- * height (`h`, the slide's on the page), smaller with a smaller slide
- * (presenting/slides `markScale`); as seen as `opacity` says, frame by frame.
- * Carried onto another slide, with no `h`, at its own size.
- */
-function SlideNumber({ n, font, opacity, h }: { n: number; font: string | null; opacity: () => number; h?: number }) {
-  const group = useRef<THREE.Group>(null);
-  const disc = useRef<THREE.MeshBasicMaterial>(null);
-  const figures = useRef<THREE.Mesh & { fillOpacity: number }>(null);
-  const k = pageLength(h == null ? 1 : markScale(h, 2 * NUMBER_PX));
-  usePartFrame(() => {
-    const o = opacity();
-    if (disc.current) disc.current.opacity = o;
-    if (figures.current) figures.current.fillOpacity = o;
-  });
-  return (
-    <group ref={group} scale={[k, k, 1]}>
-      <mesh renderOrder={44}>
-        <circleGeometry args={[NUMBER_PX, 28]} />
-        <meshBasicMaterial ref={disc} color={COLORS.base} transparent opacity={opacity()} depthTest={false} toneMapped={false} />
-      </mesh>
-      <Text ref={figures} font={font ?? undefined} fontSize={FIGURES_PX} anchorX="center" anchorY="middle" color="#ffffff" fillOpacity={opacity()} renderOrder={45}>
-        {String(n)}
-      </Text>
-    </group>
-  );
 }
 
 /**

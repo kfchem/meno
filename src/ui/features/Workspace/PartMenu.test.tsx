@@ -213,6 +213,12 @@ describe("the right-click menu", () => {
     const plain = menu(target({ selection: "here", drawing: false }), { onExport: none, onSlideAround: none, onBoxAround: none, scope: { ...scope, thing: "2 pictures", count: "2 pictures" }, lineUp });
     expect(plain.listed).toEqual(["Export…", "Line up", "Slide around these", "Box around these"]);
     expect(["Line up", "Slide around these", "Box around these"].filter((n) => after(plain.html, n))).toEqual(["Line up"]);
+    // (what lies on a slide: a step of it made, in the same group - or, a slide round it not offered, the first of that group)
+    const onSlide = menu(target({ selection: "here", drawing: false }), { onExport: none, onSlideAround: none, onStep: none, onBoxAround: none, scope: { ...scope, thing: "2 pictures", count: "2 pictures" } });
+    expect(onSlide.listed).toEqual(["Export…", "Slide around these", "Add a step", "Box around these"]);
+    expect(["Slide around these", "Add a step", "Box around these"].filter((n) => after(onSlide.html, n))).toEqual(["Slide around these"]);
+    const alone = menu(target({ selection: "here", drawing: false }), { onExport: none, onStep: none, onPrintFrameAround: none, onBoxAround: none, scope: { ...scope, thing: "2 pictures", count: "2 pictures" } });
+    expect(["Add a step", "Print frame around these", "Box around these"].filter((n) => after(alone.html, n))).toEqual(["Add a step"]);
     // (opened on an atom of it: the atom's menu, no paste there)
     expect(menu({ ...here, kind: "atom", id: 1 }).icons).not.toContain("Paste");
   });
@@ -649,12 +655,12 @@ describe("the menu of a picture, a film, a text's sheet, a slide and writing by 
     expect(menu(target({ kind: "text", id: 1, selection: "here" }), { text: { ...text, icon: true, onStructures: undefined, onTable: undefined } }).listed).toEqual([]);
   });
 
-  it("a slide: its talk's icons, cut, copied and deleted; its shape in one row, what is on it selected, and it exported", () => {
-    const slide = { onPresent: none, onLater: none, around: false, onAround: none, standard: false, onShape: none, onSelectOn: none };
+  it("a slide: its talk's icons, cut, copied and deleted; its shape in one row, what is on it selected, its steps listed, and it exported", () => {
+    const slide = { onPresent: none, onLater: none, around: false, onAround: none, standard: false, onShape: none, onSelectOn: none, onSteps: none };
     const m = menu(target({ kind: "slide", id: 1, selection: "here" }), { slide, onExport: none, onSlideAround: none, onBoxAround: none });
     expect(m.icons).toEqual(["Present from here", "Earlier in the talk", "Later in the talk", "Show the page around it", "Delete slide"]);
     expect(m.selIcons).toEqual(["Cut", "Copy"]);
-    expect(m.listed).toEqual(["Shape", "Select what is on it", "Export…"]);
+    expect(m.listed).toEqual(["Shape", "Select what is on it", "Steps", "Export…"]);
     expect(m.chosen).toEqual({ Shape: "16:9" });
     expect(menu(target({ kind: "slide", id: 1, selection: "here" }), { slide: { ...slide, standard: true } }).chosen).toEqual({ Shape: "4:3" });
   });

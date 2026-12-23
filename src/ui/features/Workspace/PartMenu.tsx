@@ -15,12 +15,12 @@ import { guideNotice } from "../../../lib/guide/guide";
 import MenuChoice, { ChoicesOpen, type ChoiceSet } from "./MenuChoice";
 import CleanUpWithOptions, { CLEAN_UP_WITH_OPTIONS } from "./CleanUpWithOptions";
 import type { CleanUpOptions, CleanUpRow } from "../../../lib/chem/cleanUpOptions";
-import { alignChoice, arrowChoices, crossingChoice, cycleGapChoice, labelSideChoice, linkChoices, lineUpChoice, magnifyChoice, numberKindChoice, paperChoice, pushSourceChoice, shapeLineChoice, slideShapeChoice } from "./menuChoices";
+import { alignChoice, arrowChoices, crossingChoice, cycleGapChoice, labelSideChoice, linkChoices, lineUpChoice, magnifyChoice, numberKindChoice, paperChoice, pushSourceChoice, shapeLineChoice, slideShapeChoice, stepChoice } from "./menuChoices";
 import type { LabelSide } from "../../../lib/layout/names";
 import type { LineUpWay } from "./utils/lineUp";
 import { arrowMovesMenu, enterGives, wheelClosesMenu } from "./utils/menuKeys";
 import { copying, writeClipboard } from "../../../lib/clipboard";
-import type { ChipCopy, CopyLine, Paper } from "./store/types";
+import type { ChipCopy, CopyLine, Paper, StepMotion } from "./store/types";
 import type { PdfLink } from "../../../lib/pdf/reader";
 import { MENU_MARGIN, MENU_OFF } from "./menuAt";
 import { useMenuAt, type MenuAnchor } from "./useMenuAt";
@@ -345,6 +345,7 @@ export default function PartMenu({
   words,
   slide,
   onSlideAround,
+  onStep,
   printFrame,
   onPrintFrameAround,
   shape,
@@ -673,9 +674,11 @@ export default function PartMenu({
    * last; the page about it shown while it is, or not; the other
    * proportions; and what is on it selected.
    */
-  slide?: { onPresent: () => void; onEarlier?: () => void; onLater?: () => void; around: boolean; onAround: () => void; standard: boolean; onShape: () => void; onSelectOn: () => void };
+  slide?: { onPresent: () => void; onEarlier?: () => void; onLater?: () => void; around: boolean; onAround: () => void; standard: boolean; onShape: () => void; onSelectOn: () => void; onSteps: () => void };
   /** A slide made round what is selected, last in the talk. */
   onSlideAround?: () => void;
+  /** A step of its slide made for what is selected (docs/PRESENTING.md, *Steps*): fading in, or out. Unset, where none of it lies on a slide of the talk. */
+  onStep?: (motion: StepMotion) => void;
   /**
    * What the print frame right-clicked can do (docs/PRESENTING.md, *Print
    * frames*) - a slide with a paper, in its place: what lies in it printed,
@@ -1321,6 +1324,7 @@ export default function PartMenu({
           // (its shape: one row, 16:9 and 4:3 easing open under it; what lies on it selected; a slide is made to be exported)
           choiceItem(slideShapeChoice(slide)),
           { name: "Select what is on it", keys: "", run: slide.onSelectOn },
+          { name: "Steps", keys: "", run: slide.onSteps },
           ...(onExport ? [{ name: "Export…", keys: "", run: onExport }] : []),
         ]
       : target.kind === "shape" && shape
@@ -1547,8 +1551,9 @@ export default function PartMenu({
             ]
           : []),
         ...(onSlideAround ? [{ name: `Slide around ${these}`, keys: "", run: onSlideAround, divider: drawing || !lineUp }] : []),
-        ...(onPrintFrameAround ? [{ name: `Print frame around ${these}`, keys: "", run: onPrintFrameAround, divider: !onSlideAround && (drawing || !lineUp) }] : []),
-        ...(onBoxAround ? [{ name: `Box around ${these}`, keys: "", run: onBoxAround, divider: !onSlideAround && !onPrintFrameAround && (drawing || !lineUp) }] : []),
+        ...(onStep ? [choiceItem(stepChoice(onStep), { divider: !onSlideAround && (drawing || !lineUp) })] : []),
+        ...(onPrintFrameAround ? [{ name: `Print frame around ${these}`, keys: "", run: onPrintFrameAround, divider: !onSlideAround && !onStep && (drawing || !lineUp) }] : []),
+        ...(onBoxAround ? [{ name: `Box around ${these}`, keys: "", run: onBoxAround, divider: !onSlideAround && !onStep && !onPrintFrameAround && (drawing || !lineUp) }] : []),
         ...(onCombinePdfs ? [{ name: "Combine into one PDF", keys: "", run: onCombinePdfs, divider: true }] : []),
         ...(onJoinConformers && target.kind == null ? [{ ...joinItem(onJoinConformers), divider: true }] : []),
         ...(onUseAsInput ? [{ name: "Use as input", keys: "", run: onUseAsInput, divider: true }] : []),

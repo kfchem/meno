@@ -4,7 +4,7 @@ import type { Conversation } from "./conversation/types";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import clsx from "clsx";
-import { ArrowsPointingInIcon, ArrowsPointingOutIcon, ArrowUpTrayIcon, ChatBubbleLeftRightIcon, ChevronDoubleRightIcon, ChevronDownIcon, ChevronUpIcon, CodeBracketIcon, ExclamationTriangleIcon, MagnifyingGlassIcon, StopCircleIcon, XMarkIcon } from "@heroicons/react/24/outline";
+import { ArrowsPointingInIcon, ArrowsPointingOutIcon, ArrowUpTrayIcon, ChatBubbleLeftRightIcon, ChevronDoubleRightIcon, ChevronDownIcon, ChevronUpIcon, CodeBracketIcon, ExclamationTriangleIcon, MagnifyingGlassIcon, PresentationChartBarIcon, StopCircleIcon, XMarkIcon } from "@heroicons/react/24/outline";
 import { save as saveDialog } from "@tauri-apps/plugin-dialog";
 import { exists } from "@tauri-apps/plugin-fs";
 import { writeDocument } from "../../../lib/io/writeDocument";
@@ -51,6 +51,7 @@ import { linkAt, linksOf, type PdfLink } from "../../../lib/pdf/reader";
 import { goBack, isBackKey, linkHint, readerOf } from "./components/pdfColumnReader";
 import { DOUBLE_CLICK_MS } from "./constants";
 import { atomAtSpot } from "./utils/figures";
+import StepList from "./presenting/StepList";
 
 
 /** How far a pinch's step zooms the column, by ratio, per px of it, and how far a notch of the wheel with Ctrl or ⌘ does: as on the canvas (PanZoom2D). */
@@ -106,11 +107,13 @@ export default function TextColumn({ slideIn = false }: { slideIn?: boolean }) {
   // (a conversation read here: over all else - conversation/ConversationBody)
   const talkId = useEditor((s) => s.conversationShown);
   const talk = useEditor((s) => (talkId == null ? undefined : s.conversations.find((c) => c.id === talkId)));
-  const table = talk ? undefined : tables.find((b) => b.id === tableId);
-  const pdf = talk || table ? undefined : read.find((p) => p.id === pdfShownId);
-  const shown = talk || pdf || table ? undefined : texts.find((t) => t.id === shownId);
+  // (the steps of the talk's slides, listed here over all else - presenting/StepList)
+  const listed = useEditor((s) => s.stepListShown);
+  const table = talk || listed ? undefined : tables.find((b) => b.id === tableId);
+  const pdf = talk || listed || table ? undefined : read.find((p) => p.id === pdfShownId);
+  const shown = talk || listed || pdf || table ? undefined : texts.find((t) => t.id === shownId);
   // (one that could not be read, shown as what it is: no words, nothing to edit or copy)
-  const lostShown = talk || pdf || table || shown ? undefined : lost.find((t) => t.id === shownId);
+  const lostShown = talk || listed || pdf || table || shown ? undefined : lost.find((t) => t.id === shownId);
   // as wide as it was dragged - a text's, as it first opened; a PDF's, most of the canvas
   const [room, setRoom] = useState(0);
   const [roomEl, setRoomEl] = useState<HTMLDivElement | null>(null);
@@ -124,19 +127,21 @@ export default function TextColumn({ slideIn = false }: { slideIn?: boolean }) {
   const [textWidth, setTextWidth] = useState<number | null>(null);
   // (a set's table: as wide as it was dragged, its own - else as wide as its columns)
   const [tableWidth, setTableWidth] = useState<number | null>(null);
+  // (the slides' steps: as wide as a row of them needs, or as it was dragged)
+  const [stepsWidth, setStepsWidth] = useState<number | null>(null);
   const pdfWidth = useEditor((s) => s.pdfColumnWidth);
   const setPdfWidth = useEditor((s) => s.setPdfColumnWidth);
   const canvas = room || window.innerWidth;
   const widest = Math.max(COLUMN_NARROWEST, canvas * COLUMN_WIDEST);
   // (filling the workspace: as wide as the canvas, over all of it, the tabs and its own header kept)
   const filled = useEditor((s) => s.columnFilled);
-  const width = filled ? canvas : columnWidthFor(canvas, table ? "table" : !!pdf, pdf ? pdfWidth : table ? tableWidth : textWidth);
-  const setWidth = pdf ? setPdfWidth : table ? setTableWidth : setTextWidth;
+  const width = filled ? canvas : columnWidthFor(canvas, table ? "table" : listed ? "steps" : !!pdf, pdf ? pdfWidth : table ? tableWidth : listed ? stepsWidth : textWidth);
+  const setWidth = pdf ? setPdfWidth : table ? setTableWidth : listed ? setStepsWidth : setTextWidth;
   const [dragging, setDragging] = useState(false);
   // (how much of the canvas it covers, as it slides and as it is dragged: what is in view is the rest)
   const store = useEditorStore();
   // (the width the canvas lays a PDF out at in it - not changed as it shuts on what it showed)
-  const showing = open && !!(talk || shown || pdf || table || lostShown);
+  const showing = open && !!(talk || listed || shown || pdf || table || lostShown);
   // (going over to filling the workspace, or back: what it shows laid out at its width as it eases there, frame by
   // frame - laid out at once at the width it goes to, a page jumped to its new size first, and the column then eased)
   const easing = useRef(false);
@@ -175,7 +180,7 @@ export default function TextColumn({ slideIn = false }: { slideIn?: boolean }) {
       {/* (the canvas's width, measured: what the column's share is of) */}
       <div ref={setRoomEl} aria-hidden className="absolute inset-0 pointer-events-none" />
       <AnimatePresence initial={slideIn}>
-        {open && (talk || shown || pdf || table || lostShown) && (
+        {open && (talk || listed || shown || pdf || table || lostShown) && (
           <motion.div
             key="texts"
             ref={setEl}
@@ -192,7 +197,7 @@ export default function TextColumn({ slideIn = false }: { slideIn?: boolean }) {
             }}
             className={clsx("absolute top-0 right-0 z-20 h-full overflow-hidden", dragging && "select-none")}
           >
-            <Column texts={texts} lost={lost} read={read} shown={shown} lostShown={lostShown} pdf={pdf} tables={tables} table={table} talk={talk} width={eased ?? width} />
+            <Column texts={texts} lost={lost} read={read} shown={shown} lostShown={lostShown} pdf={pdf} tables={tables} table={table} talk={talk} listed={listed} width={eased ?? width} />
             {!filled && <Edge width={width} widest={widest} setWidth={setWidth} setDragging={setDragging} />}
           </motion.div>
         )}
@@ -211,6 +216,7 @@ function Column({
   tables,
   table,
   talk,
+  listed,
   width,
 }: {
   texts: WorkspaceText[];
@@ -222,6 +228,8 @@ function Column({
   tables: WorkflowSet[];
   table?: WorkflowSet;
   talk?: Conversation;
+  /** The steps of the talk's slides are what it shows. */
+  listed: boolean;
   width: number;
 }) {
   const store = useEditorStore();
@@ -301,6 +309,7 @@ function Column({
             <Name key={`pdf-${p.id}`} name={p.name} title={p.name} chosen={p.id === pdf?.id} onShow={() => showPdf(p.id)} onClose={() => stopReadingPdf(p.id)} />
           ))}
           {talk && <Name key={`talk-${talk.id}`} name={COLUMN_TAB.name} title={COLUMN_TAB.title} icon={<ChatBubbleLeftRightIcon className="h-3.5 w-3.5 shrink-0" aria-hidden />} chosen onShow={() => {}} onClose={() => store.getState().stopReadingConversation()} />}
+          {listed && <Name key="steps" name="Steps" title="The steps of the talk's slides" icon={<PresentationChartBarIcon className="h-3.5 w-3.5 shrink-0" aria-hidden />} chosen onShow={() => {}} onClose={() => store.getState().showStepList(false)} />}
           {tables.map((b) => (
             <Name key={`set-${b.id}`} name={setName(b, steps)} title={setName(b, steps)} chosen={b.id === table?.id} onShow={() => showSetTable(b.id)} onClose={() => stopReadingSetTable(b.id)} />
           ))}
@@ -391,6 +400,7 @@ function Column({
           )}
         </AnimatePresence>
         {talk && <ConversationBody key={`talk-${talk.id}`} conversation={talk} />}
+        {listed && <StepList />}
         {pdf && (locked.has(pdf.sha256) ? <LockedPdf key={`locked-${pdf.id}`} pdf={pdf} /> : <PdfBody key={`pdf-${pdf.id}`} pdf={pdf} />)}
         {table &&
           (table.collection ? (

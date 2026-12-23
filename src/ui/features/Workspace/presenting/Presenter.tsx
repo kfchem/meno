@@ -411,7 +411,7 @@ export default function Presenter() {
         canvas: { w: sizeNow.current.width, h: sizeNow.current.height },
         // (one turning once round as the talk found it: as it comes back to)
         turns: turnsBeforeOnce(store, s.turns3d),
-        texts: { open: s.textsOpen, pdf: s.pdfShown, text: s.textShown, cover: s.textsOpen ? s.cover : 0 },
+        texts: { open: s.textsOpen, pdf: s.pdfShown, text: s.textShown, steps: s.stepListShown, cover: s.textsOpen ? s.cover : 0 },
         madeFull: false,
         top: 0,
         flight: null,

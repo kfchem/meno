@@ -73,7 +73,8 @@ export default function PdfColumn() {
   const words = useEditor((s) => s.pdfWords);
   const picture = useEditor((s) => s.pdfPicture);
   const texts = useEditor((s) => s.texts);
-  const textShown = useEditor((s) => s.textShown);
+  // (none under the slides' steps, listed over it)
+  const textShown = useEditor((s) => (s.stepListShown ? null : s.textShown));
   // (what the column's chosen tab names; shutting, what it showed, as it slides away - columnDrawn)
   const last = useRef<ColumnLast>({ pdf: null, text: null });
   const reading = pdfs.some((p) => p.id === shown && p.reading);
