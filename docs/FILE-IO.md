@@ -337,6 +337,16 @@ four are installed (`label_fonts_installed`; `src-tauri/src/labelfonts.rs`).
 To share a deck with someone without them, PowerPoint's *Embed fonts in
 the file* carries them in it (the manual says so).
 
+**A written picture shows what the page shows** - Export's SVG, a copy's
+PNG and EMF, a print frame's PDF. Its words are text, not outlines, so a
+program that opens the SVG sets the letters again; what it would set
+otherwise, the file says (`lib/chem/svgPieces.ts`). *Spaces*: a run's
+spaces at its start, its end or side by side ("(cat.)" after the 4 of
+H2SO4) are taken out by a reader that is not told to keep them, and
+programs differ in what tells them. The letter after such a space
+therefore has its own place in the file, which every reader follows, and
+`xml:space` keeps the space itself for whoever copies the words.
+
 Every file a chemist chooses where to put - a workspace saved, an export,
 a text, a style, a procedure, a picture or film, a PDF - is written by one
 writer, whole or not at all (*Save and Export*, *A document is written

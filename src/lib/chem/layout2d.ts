@@ -26,6 +26,7 @@ import { greatest, least, pushAll } from "./lists";
 import { groupDepths, readStereo, type DrawnAtom, type DrawnBond } from "../layout/drawn";
 import { clearRowSide, isName, LABEL_SIDE_CLEAR_DEG, namesLaid, rowClearer, type LabelSide } from "../layout/names";
 import { embeddedFonts, noteText, type TextUse } from "./svgFonts";
+import { losesSpaces, svgPieces } from "./svgPieces";
 import * as ownMath from "../ownMath";
 
 export { implicitHydrogens };
@@ -6053,10 +6054,20 @@ export function fontStack(family: string): string {
     .join(", ");
 }
 
-/** A label as the canvas draws it: set by `placeLabel`, run by run. */
+/** A run as an SVG's `<text>`, at (x, y), its baseline, y down: its spaces kept, and the letters after them where they belong (./svgPieces). */
+function svgText(x: number, y: number, size: number, text: string, font: LabelFont, attributes: string): string {
+  const [first, ...rest] = svgPieces(font, text);
+  return (
+    `<text x="${x}" y="${y}"${losesSpaces(text) ? ' xml:space="preserve"' : ""} ${attributes} text-anchor="start">${escapeXml(first.text)}` +
+    rest.map((p) => `<tspan x="${x + p.at * size}">${escapeXml(p.text)}</tspan>`).join("") +
+    `</text>`
+  );
+}
+
 /** How far a text's halo reaches out round its letters, in ems of them: as the canvas's (StereoInk3D, its outline's width). */
 export const HALO_EMS = 0.12;
 
+/** A label as the canvas draws it: set by `placeLabel`, run by run. */
 function svgLabel(
   t: TextItem,
   fontSize: number,
@@ -6071,9 +6082,9 @@ function svgLabel(
   // (each run in its typeface: its own, where it has one - letters of words marked so - or the label's)
   if (use) for (const run of runs) noteText(use, run.family ?? family, !!run.bold, !!run.italic, xmlChars(run.text));
   const text = (run: (typeof runs)[number], paint: string) =>
-    `<text x="${run.x}" y="${-run.y}" font-family="${run.family ? xmlAttr(fontStack(run.family)) : fontFamily}"` +
-    ` font-size="${run.size}"${run.italic ? ' font-style="italic"' : ""}${run.bold ? ' font-weight="bold"' : ""} ${paint}` +
-    ` text-anchor="start">${escapeXml(run.text)}</text>`;
+    svgText(run.x, -run.y, run.size, run.text, labelFont(run.family ?? family),
+      `font-family="${run.family ? xmlAttr(fontStack(run.family)) : fontFamily}"` +
+      ` font-size="${run.size}"${run.italic ? ' font-style="italic"' : ""}${run.bold ? ' font-weight="bold"' : ""} ${paint}`);
   // (a halo: a stroke round the letters, as far out round them as the canvas's outline - HALO_EMS of their size - every run's
   // first, then every run's letters, so that no halo lies over the letters of the run before it: one outline, as the canvas sets it)
   if (t.halo) for (const run of runs) out += text(run, `fill="none" stroke="${xmlAttr(svgColor(t.halo, "white"))}" stroke-width="${HALO_EMS * 2 * run.size}" stroke-linejoin="round"`);
@@ -6242,8 +6253,7 @@ function svgMeasure(m: MeasureMark, family: string | undefined, use?: TextUse): 
   return (
     `<rect x="${box.min.x}" y="${-box.max.y}" width="${box.max.x - box.min.x}" height="${box.max.y - box.min.y}"` +
     ` rx="${(box.max.y - box.min.y) / 2}" fill="white" fill-opacity="0.9" stroke="none" />` +
-    `<text x="${box.baseline.x}" y="${-box.baseline.y}" font-family="${xmlAttr(fontStack(family ?? "Arial"))}"` +
-    ` font-size="${m.size}" fill="${xmlAttr(m.color)}" stroke="none" text-anchor="start">${escapeXml(m.text)}</text>`
+    svgText(box.baseline.x, -box.baseline.y, m.size, m.text, labelFont(family), `font-family="${xmlAttr(fontStack(family ?? "Arial"))}" font-size="${m.size}" fill="${xmlAttr(m.color)}" stroke="none"`)
   );
 }
 
