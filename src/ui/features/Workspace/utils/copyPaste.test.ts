@@ -336,7 +336,7 @@ describe("an arrow in a record", () => {
 describe("a record with what is no entry in its lists", () => {
   const STRAYS: unknown[] = [null, 0, 7, "", "C", [], [1, 2], true];
   const ink = { pen: "pen", strokes: [{ points: [0, 0, 0.5, 1, 1, 0.5] }] };
-  // (a cyclopropane, its ring filled, an electron-pushing arrow on it - and one of everything else a record carries)
+  // (a cyclopropane, its ring filled and with a circle, an electron-pushing arrow on it - and one of everything else a record carries)
   const WHOLE = {
     format: "meno-structure",
     version: 2,
@@ -352,6 +352,7 @@ describe("a record with what is no entry in its lists", () => {
     ],
     relations: [{ id: 1, kind: "electrons", ends: [{ atom: 1 }, { bond: 12 }] }],
     ringFills: { "1-2-3": "#ff0000" },
+    aromaticRings: { "1-2-3": true },
     arrows: [{ id: 1, x: 6, y: 0, angle: 0, length: 2, corners: [{ along: 0.5, across: 0.2 }] }],
     pluses: [{ id: 1, x: -3, y: 0 }],
     captions: [{ id: 1, x: 6, y: 1, text: "heat", marks: [{ from: 0, to: 2, bold: true }] }],
@@ -409,6 +410,7 @@ describe("a record with what is no entry in its lists", () => {
     expect([d.molecules3d, d.molecules3d![0].measures, d.molecules3d![0].made?.how, d.pictures, d.slides, d.shapes, d.inks].map((l) => l?.length)).toEqual([1, 1, 1, 1, 1, 1, 1]);
     expect([d.flow?.sets, d.flow?.steps, d.flow?.wires, d.pdfs, d.pdfs?.[0].placed, d.pdfs?.[0].inks, d.sheets].map((l) => l?.length)).toEqual([1, 1, 1, 1, 1, 1, 1]);
     expect(d.ringFills).toEqual({ "1-2-3": "#ff0000" });
+    expect(d.aromaticRings).toEqual({ "1-2-3": true });
   });
 
   it("reads round it in any list of entries: it is left out, and what reads is read as before", () => {

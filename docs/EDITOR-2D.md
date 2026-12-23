@@ -3908,6 +3908,22 @@ All hover-based, as above.
   is taken only if it is one (#rrggbb), as it goes into a picture's
   markup (`Atom.color`, `highlight`; `Bond.color`, `highlight`;
   `ringFills`; layout2d `under`; `ColourCard`, `Fills2D`, `utils/rings`).
+- **Aromatic circles.** A click in the middle of a ring that can have
+  one, the pointer rested there for half a second, draws its circle or
+  takes it off, one ring at a time. A ring bound to a metal through all its atoms
+  has its circle always, and offers none (`utils/rings` `circlesToGive`).
+  The drawing keeps its double bonds under it: a MOL, SD or RXN file and a
+  SMILES say the same with the circle and without. The circle is saved with
+  the workspace and goes with its ring wherever the ring is copied whole -
+  copy and paste, a copy dragged, another page, a copy's pictures (EMF,
+  PNG) and the structure opened again from a document that holds it; of a
+  ring copied in part, or whose neighbour alone has one, none. A ring atom
+  dropped on another atom leaves the ring its circle, and its fill. On a
+  page that gives every aromatic ring its circle, as a saved workspace can
+  say, each ring copied has its own on any page, one pasted there has it as
+  the others do, and a click in one ring changes that ring alone
+  (`aromaticRings`; `AromaticCircles2D`, `utils/rings` `ringsRenumbered`,
+  document `ringToggled`).
 - Everything a molfile, SDfile or Rxnfile can hold, read after CTfile Formats
   and drawn after IUPAC's recommendations: docs/CTFILE.md, step by step.
 - Abbreviations: Meno's own, those put together by rule (OTBS, 2,6-diMeBz)

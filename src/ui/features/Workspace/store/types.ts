@@ -257,6 +257,8 @@ export type SelFlow = { sets: Set<number>; steps: Set<number>; wires?: Set<numbe
 export type Model = { atoms: Atom[]; bonds: Bond[] };
 /** Rings filled with a colour (#rrggbb), behind the drawing, by each ring's key: its atoms' ids, ascending, joined by "-" (utils/rings). */
 export type RingFills = Record<string, string>;
+/** The aromatic rings drawn with a circle in place of their double bonds, by ring key, as a fill is (`RingFills`): those with one only. */
+export type RingCircles = Record<string, true>;
 /**
  * An arrow (docs/EDITOR-2D.md, *Arrows*): a reaction's, or any - where its
  * middle is, which way it points from its tail to its point and how far
@@ -1281,6 +1283,8 @@ export type Drawn = Model & {
   labelPt?: number;
   relations?: readonly Relation[];
   ringFills?: RingFills;
+  /** The aromatic rings drawn with a circle, by ring key (`RingCircles`). */
+  aromaticRings?: RingCircles;
   arrows?: Arrow[];
   pluses?: Plus[];
   captions?: Caption[];
