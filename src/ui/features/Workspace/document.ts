@@ -9,7 +9,7 @@
 import { numbersWith, type AtomNumberKind, type AtomNumbersShown } from "./utils/atomNumbers";
 import { groupsHolding, kindToShow, numbersSettled, type NumberGroup } from "./utils/drawnNumbers";
 import { createDocument, type DocumentStore } from "../../../lib/doc";
-import { bondChem, chemistry, type AtomChem } from "../../../lib/chem/molecule";
+import { bondChem, chemistry, setValenceOrder, type AtomChem } from "../../../lib/chem/molecule";
 import { placedAbbreviation, placedStructure } from "../../../lib/chem/abbreviationPlace";
 import { abbreviationStructure } from "../../../lib/chem/abbreviations";
 import type { GroupStructure } from "../../../lib/chem/ligands";
@@ -37,6 +37,7 @@ import { besideOn, renumbered, type NamedBeside } from "./utils/renumbered";
 import type { Numbers } from "../../../utils/renumbered";
 import { etaHeld } from "./chem/eta";
 import { wedgesHeld } from "./chem/drawing";
+import { openAtLabel } from "./chem/openAtLabel";
 import { pickedSidesTurned } from "./chem/pickedSides";
 import { crossingsHeld, gapsLaid, movingNow, orderedCrossing, withMarks, type LaidGaps } from "./chem/crossings";
 import { labelSidesKept } from "./utils/labelSide";
@@ -895,6 +896,20 @@ export function relayout(doc: WorkspaceDocument, change: Relayout): WorkspaceDoc
     atoms.push({ id: star, x: e.x, y: e.y, r: 0.9, el: "*" });
     bonds.push({ id: nextId++, a: e.metal, b: star, order: 1, coordination: true, endpoints: [...e.atoms], attach: "all", stereo: "none" });
   }
+  // (a valence a file states there counts the bonds as they were drawn - ferrocene's iron ten, each CH of its rings five: it goes down with
+  //  them, so that the metal and every atom it binds has the H it had, none more made of the bonds fewer)
+  const fewer = new Map<number, number>();
+  for (const e of change.eta ?? []) fewer.set(e.metal, (fewer.get(e.metal) ?? 0) - 1);
+  const elements = new Map(fewer.size ? atoms.map((a) => [a.id, a.el]) : []);
+  for (const b of fewer.size ? doc.model.bonds : [])
+    if (unbonded.has(b.id)) for (const id of [b.a, b.b]) fewer.set(id, (fewer.get(id) ?? 0) + setValenceOrder(b, elements.get(id)));
+  for (const [i, a] of atoms.entries()) {
+    const lost = fewer.get(a.id);
+    if (a.valence == null || !lost) continue;
+    const bonded = bonds.reduce((n, b) => n + (b.a === a.id || b.b === a.id ? setValenceOrder(b, a.el) : 0), 0);
+    // (stated lower than the bonds drawn, it left no H: nor does it now)
+    atoms[i] = { ...a, valence: Math.max(Math.floor(bonded), a.valence - lost) };
+  }
   if (!changed && atoms.every((a, i) => sameMark(a.unsure, doc.model.atoms[i].unsure))) return doc;
   // (an arrow with an end on what moved laid again for the new drawing: its bend and side let go, as marks are put back)
   const relations = laidAgainWhereMoved(doc.relations, doc.model, { atoms });
@@ -915,7 +930,10 @@ function oneAtom(a: Atom): boolean {
  * dictionary's are: what Enumerate joins each R group by
  * (workflow/enumerate), one function for both. Set down clear of the
  * labels as `style` draws them: the page's own, unless given (a structure
- * placed, drawn out in the style it is placed in - chem/cleanUp).
+ * placed, drawn out in the style it is placed in - chem/cleanUp). A double
+ * bond into the label that could have an E and a Z is marked open, as the
+ * label showed neither (chem/openAtLabel) - but where the group lies as it
+ * was drawn (`abbrev`).
  */
 export function expandAbbreviation(doc: WorkspaceDocument, id: number, group?: GroupStructure, style: DrawingStyle = styleOf(doc.style)): WorkspaceDocument {
   const atoms = doc.model.atoms;
@@ -995,13 +1013,10 @@ export function expandAbbreviation(doc: WorkspaceDocument, id: number, group?: G
     const at = s.attach[k] ?? head;
     const to = ids[at];
     const moved = { ...(b.a === id ? { ...b, a: to } : { ...b, b: to }), ...(b.narrow === id ? { narrow: to } : {}) };
-    // to a pi system's star: a haptic bond, to all its atoms; to a donor
-    // that lends its pair to an atom that takes one, a coordination bond
-    // (drawn as it was); to any other atom, the bond as drawn
     const pi = s.haptic?.find((h) => h.star === at);
     if (pi) return { ...moved, endpoints: pi.atoms.map((e) => ids[e]), attach: "all" as const, coordination: true };
     const other = atoms.find((x) => x.id === (b.a === id ? b.b : b.a));
-    return s.lends?.[k] && !moved.dative && takesLabelPair(other) ? { ...moved, coordination: true } : moved;
+    return coordinatesDrawnOut(s, k, moved, other) ? { ...moved, coordination: true } : moved;
   });
   for (const b of s.bonds) {
     nextBonds.push({
@@ -1016,7 +1031,17 @@ export function expandAbbreviation(doc: WorkspaceDocument, id: number, group?: G
       ...(b.endpoints ? { endpoints: b.endpoints.map((e) => ids[e]) } : {}),
     });
   }
-  return { ...doc, nextId, model: { atoms: nextAtoms, bonds: nextBonds }, expanded: ids };
+  const drawn: Model = { atoms: nextAtoms, bonds: nextBonds };
+  return { ...doc, nextId, model: a.abbrev && !group ? drawn : openAtLabel(drawn, touching.map((b) => b.id)), expanded: ids };
+}
+
+/**
+ * Whether a label's bond `b`, its `k`-th, is a coordination bond once its group `s` is drawn out: to a pi system's star, a haptic bond, to
+ * all its atoms; and of a donor that lends its pair to an atom that takes one (`other`), drawn as it was. Any other is the bond as drawn.
+ */
+export function coordinatesDrawnOut(s: Pick<GroupStructure, "attach" | "haptic" | "lends">, k: number, b: Pick<Bond, "dative">, other: Atom | undefined): boolean {
+  const at = s.attach[k] ?? s.attach[0] ?? 0;
+  return !!s.haptic?.some((h) => h.star === at) || (!!s.lends?.[k] && !b.dative && takesLabelPair(other));
 }
 
 /** A label drawn out by a Clean-up before it judges it (chem/cleanUp `drawnAfresh`): the label's atom, and the first id its atoms and bonds took. */
@@ -1088,6 +1113,8 @@ export type WrittenAsLabel = { atoms: readonly number[]; at: number; label: stri
  * whole ion written as its formula - shown as the one atom `at`, labelled,
  * standing for the group as the label does (drawn out again as the
  * dictionary draws it). A group that is not so attached is left as it is.
+ * A double bond into a label carries no mark of an open E or Z: a label
+ * shows neither (chem/openAtLabel).
  */
 export function writtenAsLabels(doc: WorkspaceDocument, groups: readonly WrittenAsLabel[]): WorkspaceDocument {
   let atoms = doc.model.atoms;
@@ -1109,7 +1136,7 @@ export function writtenAsLabels(doc: WorkspaceDocument, groups: readonly Written
           ? []
           : [a],
     );
-    bonds = bonds.filter((b) => !(ids.has(b.a) && ids.has(b.b)));
+    bonds = bonds.flatMap((b) => (ids.has(b.a) && ids.has(b.b) ? [] : ids.size > 1 && b.order === 2 && b.stereo === "either" && ids.has(b.a) !== ids.has(b.b) ? [{ ...b, stereo: "none" as const }] : [b]));
   }
   if (atoms === doc.model.atoms) return doc;
   return relationsOn({ ...doc, model: { atoms, bonds } }, doc);

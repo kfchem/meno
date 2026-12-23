@@ -5489,7 +5489,12 @@ lipids each have their own way of being drawn, which it should know.
        (IUPAC, Brecher 2008, GR-2.2, GR-2.3.5, GR-2.3.7). Which it is, is
        decided by Meno's own label reader: the label must split into the
        atom, its H and the groups, and be read back as exactly the atoms
-       it stands for, or it is not written;
+       it stands for, the H on each of them counted, or it is not
+       written. The H's a label takes away are the H's it says, whatever
+       the element: an H drawn on aluminium, gallium, indium or
+       thallium, which no valence gives them, is written as a silicon's
+       is - SiHEt2, AlHiBu for one side of (iBu)2AlH - or its atom
+       stays drawn;
      - a whole ion alone - one centre with four atoms or more of one other
        element on it and nothing else, of charge one - is written as its
        formula with its charge where Meno reads that formula back as the
@@ -5508,6 +5513,23 @@ lipids each have their own way of being drawn, which it should know.
        element's own at the atom's charge (VAL=4 on Si, as a typed
        SMILES's structure has on every Si) says nothing more, and leaves
        TMS and OTBS written by name; any other set valence keeps it drawn.
+       So is what holds a bond that is a query or a reacting centre;
+     - an H drawn as an atom that has something of its own goes into no
+       label, its atom's neither: a deuterium or a tritium (Boc on N-D is
+       Boc, N and D), an H with a map number, one an arrow points to, one
+       with a colour, a highlight or a number its atom has not. Of a
+       structure all in one colour, an H is as any other;
+     - what says a configuration goes into no label: both atoms of a
+       double bond with an E and a Z, stated or open, the ends of an axis,
+       a centre. So an N-Boc imine is Boc on a drawn N, and azobenzene
+       and an N-aryl amidine keep their N's
+       ([LAYOUT-2D.md](LAYOUT-2D.md), *What no label takes in*);
+     - and whatever was written, the drawing is held to the structure's
+       own atoms: as many of each element and of each isotope as before,
+       H's drawn or not, a label counted as the group it draws out as
+       (`chem/atomsHeld.ts`). One that is not is not made: the structure
+       stays as it was, and Clean-up says so, as where its
+       stereochemistry would not be kept.
 
      *Clean up with options* asks the rules otherwise, one run at a
      time (`labelTrials`): *Written by name* writes every named group and
@@ -5529,6 +5551,18 @@ lipids each have their own way of being drawn, which it should know.
      written whatever it holds (OTs on ethanol, NHCbz on glycine);
      *Drawn out* writes nothing; *Kept as written* writes nothing and
      keeps every label already there.
+
+     **What a label does not say.** NBoc written on a C=N by hand, or read
+     from a file, shows no side of that double bond, so nobody has stated
+     its E or Z. Its atoms have to lie somewhere where the group is read
+     or drawn out, and lie on one side only for that. So *Copy as SMILES*
+     and the structure's identity write no side there, and no E or Z is
+     shown (`chem/identityOf.ts`, `labelsDrawnOut`); and where the label
+     is drawn out - *Expand abbreviation*, or a Clean-up that draws it out
+     - the bond is marked open, as every double bond whose E or Z is not
+     stated is (`chem/openAtLabel.ts`). A group that was drawn and then
+     contracted, or that a file gives with its atoms' places, is held by
+     its label as it was drawn, and its bond is not marked.
 
      It is one undo step with the layout. The dictionary's pictures of
      reagents, complexes and counter-anions (BArF's CF3) follow the same
