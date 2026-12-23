@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactElement } from "react";
+import { useEffect, useLayoutEffect, useRef, type ReactElement } from "react";
 import { useIsPresent } from "motion/react";
 import { DURATION } from "./motion";
 
@@ -15,7 +15,7 @@ export const QUESTION_ARRIVING_MS = 2 * DURATION.base * 1000;
 type Held = { stopPropagation(): void; preventDefault(): void };
 
 /** The handlers `heldWhile` gives, to spread on a part's outermost element. */
-export type HeldHandlers = ReturnType<typeof heldWhile>;
+export type HeldHandlers = ReturnType<typeof heldWhile> & { "data-leaving"?: true };
 
 /**
  * What a part going out of view with motion's `exit` - a menu, Quick Add,
@@ -35,6 +35,22 @@ export function heldWhile(holding: boolean | (() => boolean)) {
     e.preventDefault();
   };
   return { onPointerDownCapture: hold, onMouseDownCapture: hold, onClickCapture: hold, onDoubleClickCapture: hold };
+}
+
+/** On the outermost element of a part going out of view, so that what is in it is known for it (`giveUpKeys`). */
+const LEAVING = "data-leaving";
+
+/**
+ * What a part going does with the keys: gives them up as it begins to go,
+ * not when it has faded. A field in it that had the focus kept it for as
+ * long as the part was on the page - unseen at the end, and long on a slow
+ * machine - and a Delete or a letter typed then went into it. The focus is
+ * let go only where it is still in such a part: one already taken
+ * elsewhere is left where it is.
+ */
+export function giveUpKeys(page: { activeElement: unknown }): void {
+  const at = page.activeElement as { closest?(selector: string): unknown; blur?(): void } | null;
+  if (at?.closest?.(`[${LEAVING}]`)) at.blur?.();
 }
 
 /**
@@ -61,8 +77,8 @@ export function arrival(arrivingMs: number) {
 
 /**
  * Whether the part this is called in is going out of view (motion's
- * `AnimatePresence` keeping it on the page while it fades), and the handlers
- * that keep presses and clicks on it to itself meanwhile (`heldWhile`) -
+ * `AnimatePresence` keeping it on the page while it fades) - the keys given
+ * up as it begins to (`giveUpKeys`) - and the handlers that keep presses and clicks on it to itself meanwhile (`heldWhile`) -
  * and, given `arriving` (ms), for that long after it is seen to come: put
  * in front, or its window back in front (`arrival`) - a question that must
  * be seen to be answered (ConsentDialog). What it listens for on the
@@ -71,6 +87,10 @@ export function arrival(arrivingMs: number) {
  */
 export function useLeaving(arriving = 0) {
   const leaving = !useIsPresent();
+  // (before any key can come: the focus let go as the part is drawn as going)
+  useLayoutEffect(() => {
+    if (leaving) giveUpKeys(document);
+  }, [leaving]);
   const clock = useRef<ReturnType<typeof arrival> | null>(null);
   if (arriving > 0 && !clock.current) clock.current = arrival(arriving);
   useEffect(() => {
@@ -87,7 +107,8 @@ export function useLeaving(arriving = 0) {
       document.removeEventListener("visibilitychange", look);
     };
   }, []);
-  return { leaving, held: heldWhile(() => leaving || (clock.current?.tooSoon(inFront(), performance.now()) ?? false)) };
+  const held: HeldHandlers = { ...heldWhile(() => leaving || (clock.current?.tooSoon(inFront(), performance.now()) ?? false)), [LEAVING]: leaving || undefined };
+  return { leaving, held };
 }
 
 /** Whether Meno's window is in view and in front, taking the keys and the pointer. */

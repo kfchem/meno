@@ -103,11 +103,12 @@ down -Z (3.4). Built by `render/renderScene.ts`:
   Where the look colours a bond by its atoms (`bondColouring: "byAtom"`),
   each line is two sticks, its halves, each in its atom's colour, as the
   canvas splits it at its middle.
-- **Its chains as ribbons**, where its look draws them so: one mesh, made
+- **Its chains as ribbons**, those shown so, with or without their atoms
+  (docs/WORKSPACE.md, *Ribbons*): one mesh, made
   as the canvas makes it (`utils/ribbon.ts`), each point in the ribbon's
   colour (`COLOR_0` over a white material, as an NCI surface's below) and
   in the look's finish - clay and white one colour - and the chain atoms
-  the ribbon stands for left out, as the canvas leaves them. Its triangles
+  that are not shown left out, as the canvas leaves them. Its triangles
   face as their normals do (anticlockwise seen from outside, 3.7.2.1): a
   renderer that takes a face's front by its turn, as Cycles does, lights
   it. A film that moves its atoms has the ribbon of each moment, shown

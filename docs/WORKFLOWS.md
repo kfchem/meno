@@ -410,7 +410,8 @@ arrow in its frame has no properties added and nothing said.
 - A plain, dashed or bent arrow gives roles; an equilibrium too, as drawn (its
   tail side the reactants), said once, with their number where there are several. A crossed-out arrow, a retrosynthetic
   one (its tail holds the target), a line with no head and a two-headed arrow
-  (resonance forms) give none, and the count line says which.
+  (resonance forms) give none, and the count line says which. A dipole arrow,
+  by one molecule, is passed over as if it were not there.
 - A structure of two arrows has no role, said: a scheme of several steps is
   drawn as one drawing for each reaction. A structure on no arrow, in a set
   with an arrow, has none either, said.
