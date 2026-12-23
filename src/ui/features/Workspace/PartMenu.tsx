@@ -155,6 +155,10 @@ export type MenuMolecule3D = {
   onEstimateOrders?: () => void;
   /** The hydrogens its file leaves out - its ligand's - added, the chemist choosing how it is protonated (ProtonationCard): unset, where it has them or its bond orders are not known. */
   onAddHydrogens?: () => void;
+  /** Its hydrogens wait for its bond orders - its ligand's - which are not known: said so in the place of *Add hydrogens…*, not to be pressed. */
+  hydrogensWait?: boolean;
+  /** Its bond orders and its hydrogens are its ligand's - a PDB entry's - and their rows say so: a chain's are not among them. */
+  ofLigand?: boolean;
   /** Said to be whole without hydrogens - it has none to add (lib/chem/skeleton): unset, where it is no skeleton, or a PDB entry. */
   onWholeWithoutH?: () => void;
   /** Its frames all shown at once, or one: unset, where it has one only; `conformers`, whether they are a conformer set's. */
@@ -901,6 +905,19 @@ export default function PartMenu({
   // (the molecule's own, in groups, each a line above it where something is over it: what is shown on it; how it is turned; what
   //  it is made of; its conformers; what its calculations gave; and what is made of it - each row where it applies, as before)
   const group = (items: Item[]): Item[] => items.map((item, k) => (k === 0 ? { ...item, divider: true } : item));
+  // (its bond orders given and its hydrogens added - of a PDB entry, its ligand's, and said to be: the same rows on the ligand's atoms)
+  const ligand = molecule3d?.ofLigand;
+  const completing: Item[] = molecule3d
+    ? [
+        ...(molecule3d.onOrdersFromSmiles ? [{ name: ligand ? "Ligand's bond orders from SMILES…" : "Bond orders from SMILES…", keys: "", run: molecule3d.onOrdersFromSmiles }] : []),
+        ...(molecule3d.onEstimateOrders ? [{ name: ligand ? "Estimate ligand's bond orders from distances" : "Estimate bond orders from distances", keys: "", run: molecule3d.onEstimateOrders }] : []),
+        ...(molecule3d.onAddHydrogens
+          ? [{ name: ligand ? "Add hydrogens to ligand…" : "Add hydrogens…", keys: "", run: molecule3d.onAddHydrogens }]
+          : molecule3d.hydrogensWait
+            ? [{ name: ligand ? "Add hydrogens to ligand… (needs its bond orders)" : "Add hydrogens… (needs its bond orders)", keys: "", run: () => {}, disabled: true }]
+            : []),
+      ]
+    : [];
   const moleculeOwn: Item[] = molecule3d
     ? [
         ...group([
@@ -928,9 +945,7 @@ export default function PartMenu({
           ...(molecule3d.onRemake ? [{ name: "Make again from the drawing", keys: "", run: molecule3d.onRemake }] : []),
           ...(molecule3d.onDrawFormula ? [{ name: "Draw as formula", keys: "", run: molecule3d.onDrawFormula }] : []),
           ...(molecule3d.onOrdersFromDictionary ? [{ name: "Bond orders from the CCD", keys: "", run: molecule3d.onOrdersFromDictionary }] : []),
-          ...(molecule3d.onOrdersFromSmiles ? [{ name: "Bond orders from SMILES…", keys: "", run: molecule3d.onOrdersFromSmiles }] : []),
-          ...(molecule3d.onEstimateOrders ? [{ name: "Estimate bond orders from distances", keys: "", run: molecule3d.onEstimateOrders }] : []),
-          ...(molecule3d.onAddHydrogens ? [{ name: "Add hydrogens…", keys: "", run: molecule3d.onAddHydrogens }] : []),
+          ...completing,
           ...(molecule3d.onWholeWithoutH ? [{ name: "Complete without hydrogens", keys: "", run: molecule3d.onWholeWithoutH }] : []),
         ]),
         ...group([
@@ -1092,10 +1107,12 @@ export default function PartMenu({
       ? [
           // an atom or a bond of it right-clicked: what acts on the atoms and bonds selected in it, and nothing of the molecule's -
           // its own menu is had off its atoms, on its mark, or on it selected whole by a long press (the maintainer, 2026-12-02 and
-          // 2026-12-11): measured and set; R and S, and their numbers, shown or hidden on them - the kind of number is the molecule's
+          // 2026-12-11): measured and set; R and S, and their numbers, shown or hidden on them - the kind of number is the molecule's;
+          // and, where they are a ligand's of a PDB entry, that ligand completed: which of them, only its atoms can say
           ...measureItems,
           ...(stereo ? [{ name: stereo.name, keys: "", run: stereo.run, divider: true }] : []),
           ...(numbers?.items ?? []).map((it, k) => ({ name: it.name, keys: "", run: it.run, ...(k === 0 && !stereo ? { divider: true } : {}) })),
+          ...group(ligand ? completing : []),
         ]
       : target.kind === "molecule3d" && molecule3d
       ? [
