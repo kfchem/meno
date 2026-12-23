@@ -2441,8 +2441,8 @@ Both go together, because both touch every layer.
     (`chem/bondWord`), so that a bond made triple is written as a triple bond.
   - A molecule in 3D holds it too: made from the drawing, and in its MOL file, a
     step's entry and an atom map, it is said of the bond, and the molecule drawn
-    as a formula has it again (`chem/make3d`). What makes the 3D structure is
-    given a triple bond, and in 3D it is drawn as one.
+    as a formula has it again where it joins two metals (`chem/make3d`). What
+    makes the 3D structure is given a triple bond, and in 3D it is drawn as one.
 - **Where a wedge is read.** A wedge or hashes narrow at an atom state a
   configuration only where Meno's candidates put a centre (four groups, or
   three and a lone pair it keeps: docs/WORKFLOWS-FOUNDATION.md;

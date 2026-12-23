@@ -14,7 +14,7 @@ import type { Conformers } from "../../../../lib/roles/client";
 import { keptMap, mappedPairSdf } from "../chem/atomMap";
 import { drawnSmiles } from "../chem/drawnSmiles";
 import { identityOfDrawn } from "../chem/identityOf";
-import { blocksOf, formulaOf, moleculeOf } from "../chem/make3d";
+import { blockOf, formulaOf, moleculeOf } from "../chem/make3d";
 import { addMolecule3d, createWorkspaceDocument, emptyWorkspaceDocument } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import type { Model, Molecule3D } from "../store/types";
@@ -28,10 +28,10 @@ import { pluginEntry } from "./programs";
 
 /** A drawing's molecule in 3D as Meno makes it of the plugin's answer: its atoms in a row, 2.2 A apart, no hydrogen, each bond of the order the answer gives - a triple bond where the drawing has a quadruple one. */
 function made(drawing: Model): Molecule3D {
-  const [block] = blocksOf(drawing, drawing.atoms.map((a) => a.id));
+  const block = blockOf(drawing);
   const at = new Map(drawing.atoms.map((a, i) => [a.id, i]));
   const answer = {
-    atoms: drawing.atoms.map((a) => ({ el: a.el, charge: a.charge ?? 0 })),
+    atoms: drawing.atoms.map((a) => ({ el: a.isotope === 2 ? "D" : a.el, charge: a.charge ?? 0 })),
     bonds: drawing.bonds.map((b) => ({ a1: at.get(b.a)!, a2: at.get(b.b)!, order: b.order as 1 | 2 | 3 })),
     frames: [drawing.atoms.flatMap((_, i) => [2.2 * i, 0.3 * (i % 2), 0.2 * i])],
     energies: [0],
@@ -45,9 +45,9 @@ function made(drawing: Model): Molecule3D {
 const FOUR = drawnFromSmiles("Cl[Mo]$[Mo]Cl");
 const THREE = drawnFromSmiles("Cl[Mo]#[Mo]Cl");
 const fours = (bonds: readonly { order: number; quadruple?: true }[]) => bonds.filter(isQuadruple).length;
-/** What reads a molecule in 3D as a formula, asked: its heavy atoms and their bonds, a triple bond where it was given a quadruple one, and no word of it. */
+/** What reads a molecule in 3D as a formula, asked: its heavy atoms, the hydrogens of H2 and their bonds, a triple bond where it was given a quadruple one, and no word of it. */
 const reads = (answer: Model) => {
-  const molblock = writeMolfile(answer, { version: "V3000" }).replace(/M {2}V30 BEGIN SGROUP[^]*END SGROUP\n/, "").replace(/(COUNTS \d+ \d+) 1/, "$1 0");
+  const molblock = writeMolfile(answer, { version: "V3000" }).replace(/M {2}V30 BEGIN SGROUP[^]*END SGROUP\n/, "").replace(/(COUNTS \d+ \d+) \d+/, "$1 0");
   return { request: async () => ({ molblock, perceived: false }) } as never;
 };
 
@@ -65,6 +65,35 @@ describe("a quadruple bond in a molecule in 3D", () => {
       expect(fours(model.bonds)).toBe(fours(drawing.bonds));
       expect(drawnSmiles(model)).toBe(drawnSmiles(drawing));
       expect(identityOfDrawn(model).text).toBe(identityOfDrawn(drawing).text);
+    }
+  });
+
+  it.each([
+    ["H2 before it, beside a cyanide", "[H][H].N#C[Mo]$[Mo]Cl", ["Mo Mo"]],
+    ["H2 after it", "N#C[Mo]$[Mo]Cl.[H][H]", ["Mo Mo"]],
+    ["D2 before it", "[2H][2H].N#C[Mo]$[Mo]Cl", ["Mo Mo"]],
+    ["two of them, H2 before and between", "[H][H].N#C[Mo]$[Mo]Cl.[H][H].N#C[W]$[W]Cl", ["Mo Mo", "W W"]],
+  ])("is on its own two metals in the formula where the answer keeps hydrogens as atoms: %s", async (_, smiles, wanted) => {
+    const drawing = drawnFromSmiles(smiles);
+    expect(drawing.atoms.some((a) => a.el === "H")).toBe(true);
+    const { model } = await formulaOf(reads(drawing), made(drawing), 0);
+    const el = new Map(model.atoms.map((a) => [a.id, a.el]));
+    expect(model.bonds.filter(isQuadruple).map((b) => `${el.get(b.a)} ${el.get(b.b)}`)).toEqual(wanted);
+    expect(identityOfDrawn(model).text).toBe(identityOfDrawn(drawing).text);
+  });
+
+  it("is said of no bond in the formula but one between two metals", async () => {
+    const drawing = drawnFromSmiles("CC#CC");
+    const m = made(drawing);
+    const said = { ...m, bonds: m.bonds.map((x) => (x.order === 3 ? { ...x, quadruple: true as const } : x)), wholeWithoutH: true as const };
+    const { model } = await formulaOf(reads(drawing), said, 0);
+    expect(fours(model.bonds)).toBe(0);
+  });
+
+  it("is guessed on no bond of an answer whose atoms are others than the molecule's", async () => {
+    for (const other of ["Cl[W]#[Mo]Cl", "Cl[Mo]#[Mo](Cl)Cl"]) {
+      const { model } = await formulaOf(reads(drawnFromSmiles(other)), made(FOUR), 0);
+      expect(fours(model.bonds)).toBe(0);
     }
   });
 

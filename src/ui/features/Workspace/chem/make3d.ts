@@ -39,6 +39,7 @@ import { runsIn3dOf } from "../../../../lib/chem/cip/in3d";
 import { givenOf, type Given } from "./givenConfiguration";
 import { arrangementsMarked } from "./arrangementsMarked";
 import { isQuadruple } from "../../../../lib/chem/perception/graph";
+import { readsQuadruple } from "../../../../lib/chem/quadrupleSgroup";
 import { forFlatReaders, undrawnHydrogens } from "./drawing";
 import { greatest, least } from "../../../../lib/chem/lists";
 import { drawnBox } from "../../../../utils/importers";
@@ -1194,15 +1195,21 @@ export async function drawnOf(chem: ChemClient, m: Drawable, frame: number): Pro
 }
 
 /**
- * `drawn`, a molecule in 3D's formula, its heavy atoms in their order, with each quadruple bond the molecule has said to be one, where the
- * plugin's answer has a triple bond there and no word of it: and a valence it states of an atom of one, which counts that bond three,
- * counting four (as utils/structureParsers reads a file).
+ * `drawn`, a molecule in 3D's formula, with each quadruple bond between two metals the molecule has said to be one, where the plugin's
+ * answer has a triple bond there and no word of it: and a valence it states of an atom of one, which counts that bond three, counting four
+ * (as utils/structureParsers reads a file). The answer has the heavy atoms in their order, and among them the hydrogens it keeps as atoms,
+ * as those of H2: heavy atom is matched with heavy atom, element for element, and where the two lists do not agree throughout, the formula
+ * stays as the answer has it.
  */
 function quadrupleFrom3d(drawn: Model, atoms: readonly { el: string }[], bonds: Molecule3D["bonds"]): Model {
-  const four = bonds.filter(isQuadruple);
+  const four = bonds.filter((b) => isQuadruple(b) && readsQuadruple(atoms[b.a1].el, atoms[b.a2].el));
   if (!four.length) return drawn;
-  const heavy = atoms.flatMap((a, i) => (a.el === "H" ? [] : [i]));
-  const id = new Map(heavy.map((i, k) => [i, drawn.atoms[k]?.id]));
+  // (deuterium, D in 3D, is an H of its mass in the answer)
+  const isHeavy = (a: { el: string }) => a.el !== "H" && a.el !== "D" && a.el !== "T";
+  const heavy = atoms.flatMap((a, i) => (isHeavy(a) ? [i] : []));
+  const came = drawn.atoms.filter(isHeavy);
+  if (came.length !== heavy.length || came.some((a, k) => a.el !== atoms[heavy[k]].el)) return drawn;
+  const id = new Map(heavy.map((i, k) => [i, came[k].id]));
   const pairs = new Set(four.flatMap((b) => [`${id.get(b.a1)},${id.get(b.a2)}`, `${id.get(b.a2)},${id.get(b.a1)}`]));
   const unsaid = drawn.bonds.filter((b) => b.order === 3 && !b.quadruple && pairs.has(`${b.a},${b.b}`));
   if (!unsaid.length) return drawn;
