@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { JobFolderFiles, KeptJobFile, UnreadJobFile } from "../../../../lib/jobs";
-import { JOB_FILE_MEDIA, menoFileBytes, MOST_FILE, MOST_WORKSPACE_FILE, readMenoFile } from "../../../../lib/doc/menoFile";
+import { JOB_FILE_MEDIA, menoFileBytes, MOST_WORKSPACE_FILE, readMenoFile } from "../../../../lib/doc/menoFile";
 import type { KeptJob, WorkflowStep } from "../store/types";
 import { readFileSync } from "node:fs";
 import { clearableJobs, heldJobFile, heldJobSource, holdJobFilesOf, jobFilesEarlierSaid, jobsOfStep, jobsToKeep, sendPieces, showFilesSaid, sizeAsk, takesPast, withKeptJobs, type JobsKept } from "./keptJobs";
@@ -45,12 +45,11 @@ describe("what a save keeps of the steps' jobs", () => {
     ]);
     expect(kept.listed.every((f) => f.media === JOB_FILE_MEDIA)).toBe(true);
     expect(kept.steps).toEqual([
-      { step: 1, bytes: 60 + 200 + 4000 + 8 },
-      { step: 2, bytes: 60 + 4000 },
+      { step: 1, bytes: 60 + 200 + 4000 + 8, files: 4 },
+      { step: 2, bytes: 60 + 4000, files: 2 },
     ]);
     expect(kept.bytes).toBe(4268 + 4060);
     expect(kept.adds).toBe(4268 + 4060);
-    expect(kept.largest).toBe(5000);
   });
 
   it("with Don't keep raw outputs, keeps what a job was given, what was read back and its logs, and names each file left out with its size", async () => {
@@ -153,7 +152,8 @@ describe("what a save keeps of the steps' jobs", () => {
       const changed = folder("a").map((f) => (f.name === "work/job.out" ? { ...f, sha256: sha("9"), size: 7 } : f));
       const asked = inTheFile();
       const k = await save(opened(), here([...changed, { name: "work/new.out", size: 5, sha256: sha("8"), deflated: 5, role: "raw" }]), asked.where);
-      expect(asked.names).toEqual([]);
+      // (the one before asked for too, to be kept where the file has no room for the one there now)
+      expect(asked.names).toEqual(["work/job.out"]);
       expect(names(k)).toEqual([...every, "work/new.out"].sort());
       expect(k.records.get(J1)!.files.find((f) => f.name === "work/job.out")).toMatchObject({ sha256: sha("9"), size: 7 });
     });
@@ -412,17 +412,6 @@ describe("the size warning", () => {
     expect(takesPast(T + T / 2 + 9, T + 10, T)).toBe(false);
   });
 
-  it("refuses, offering only to keep no raw outputs, a workspace past what a workspace file may come to - however large it was before", () => {
-    const MB = 2 ** 20;
-    const steps = [step(1, [J1])];
-    const jobs = { steps: [{ step: 1, bytes: 1200 * MB }], adds: 1200 * MB, largest: 600 * MB };
-    expect(sizeAsk(steps, jobs, 10 * MB, 1100 * MB, 500)).toMatchObject({ bytes: 1210 * MB, most: MOST_WORKSPACE_FILE });
-    // (under it: no `most`, a warning only)
-    expect(sizeAsk(steps, { ...jobs, adds: 600 * MB }, 10 * MB, null, 500)!.most).toBeUndefined();
-    // (one job file past what a workspace's file keeps of one - deflating well, or not yet written to be measured: refused all the same)
-    expect(sizeAsk(steps, { ...jobs, adds: 300 * MB, largest: MOST_FILE + 1 }, 0, 2 * MB, 500)).toMatchObject({ most: MOST_WORKSPACE_FILE });
-  });
-
   it("holds the same most as the save that refuses one past it (src-tauri keptjobs.rs)", () => {
     const rust = readFileSync(new URL("../../../../../src-tauri/src/keptjobs.rs", import.meta.url), "utf8");
     const most = /pub const MOST_WORKSPACE_FILE: u64 = 1 << (\d+);/.exec(rust);
@@ -432,20 +421,20 @@ describe("the size warning", () => {
   it("names the largest steps, numbered where several are of a kind, with the file the page wrote and the job files added from the disk", () => {
     const MB = 2 ** 20;
     const steps = [step(1, [J1]), step(2, [J2]), step(3, [J3], { kind: "conformers" })];
-    const jobs = { steps: [{ step: 2, bytes: 400 * MB }, { step: 3, bytes: 90 * MB }, { step: 1, bytes: 20 * MB }], adds: 510 * MB, largest: 300 * MB };
+    const jobs = { steps: [{ step: 2, bytes: 400 * MB, files: 40 }, { step: 3, bytes: 90 * MB, files: 9 }, { step: 1, bytes: 20 * MB, files: 2 }], adds: 510 * MB };
     expect(sizeAsk(steps, jobs, 10 * MB, null, 500)).toEqual({
       bytes: 520 * MB,
       threshold: 500 * MB,
       steps: [
-        { id: 2, name: "Optimise 2", bytes: 400 * MB },
-        { id: 3, name: "Conformers", bytes: 90 * MB },
-        { id: 1, name: "Optimise 1", bytes: 20 * MB },
+        { id: 2, name: "Optimise 2", bytes: 400 * MB, files: 40 },
+        { id: 3, name: "Conformers", bytes: 90 * MB, files: 9 },
+        { id: 1, name: "Optimise 1", bytes: 20 * MB, files: 2 },
       ],
     });
     // (the file there past it already; or under the threshold Settings says; or no job files to leave out: nothing asked)
     expect(sizeAsk(steps, jobs, 10 * MB, 600 * MB, 500)).toBeNull();
     expect(sizeAsk(steps, jobs, 10 * MB, null, 1000)).toBeNull();
-    expect(sizeAsk(steps, { steps: [], adds: 0, largest: 0 }, 900 * MB, null, 500)).toBeNull();
+    expect(sizeAsk(steps, { steps: [], adds: 0 }, 900 * MB, null, 500)).toBeNull();
   });
 });
 

@@ -1140,8 +1140,8 @@ export type StepRan = {
 };
 /** A job's file a workspace's file keeps (docs/FILE-IO.md, *A step's jobs*): its name in the job's folder, SHA-256, size, and what it is to the job. */
 export type KeptJobEntry = { name: string; sha256: string; size: number; role: KeptRole };
-/** A job's file a workspace's file does not keep - its step keeps no raw outputs, or it was not to be had - by its name and size. */
-export type LeftJobEntry = { name: string; size: number; why: "raw" | "not had" };
+/** A job's file a workspace's file does not keep - its step keeps no raw outputs, it was not to be had, or the file had no room for it - by its name and size; and whether no job's folder had it either as it was left out for want of room (`gone`). */
+export type LeftJobEntry = { name: string; size: number; why: "raw" | "not had" | "no room"; gone?: true };
 /** What a workspace's file keeps of one of a step's jobs, and what it left out: nothing left out unsaid. */
 export type KeptJob = { job: string; files: KeptJobEntry[]; left?: LeftJobEntry[] };
 /**

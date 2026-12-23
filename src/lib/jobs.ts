@@ -111,10 +111,10 @@ export type KeptRole = "input" | "read" | "log" | "raw";
 export type KeptJobFile = { name: string; size: number; sha256: string; deflated: number; role: KeptRole; unsure?: true };
 /** A file in a job's folder that could not be read as it was listed - another program holds it, say - or a folder in it that could not be looked through (`folder`; `size` none, as where it is not known, and its `role` says nothing): never one that is gone. */
 export type UnreadJobFile = { name: string; size: number | null; role: KeptRole; folder?: true };
-/** What a job's folder gives a workspace's file to keep (src-tauri keptjobs.rs `kept_files`): its files, and those there that could not be read. */
-export type JobFolderFiles = { files: KeptJobFile[]; unread: UnreadJobFile[] };
-/** A job's files a workspace may keep, and those that could not be read, where its folder is on this computer; null where it is not. */
-export const jobKept = (id: string) => invoke<JobFolderFiles | null>("job_kept", { id });
+/** What a job's folder gives a workspace's file to keep (src-tauri keptjobs.rs `kept_files`): its files, and those there that could not be read; and whether it holds more than Meno looks at (`more`), files of it then in neither list. */
+export type JobFolderFiles = { files: KeptJobFile[]; unread: UnreadJobFile[]; more?: true };
+/** A job's files a workspace may keep, and those that could not be read, where its folder is on this computer; null where it is not. `also`: the names of those a workspace's file has of it, looked for by name where the folder holds more than Meno looks at. */
+export const jobKept = (id: string, also: readonly string[] = []) => invoke<JobFolderFiles | null>("job_kept", { id, also });
 /** A file the page may read, as it is now: its size, and when it was last written (ms); none where it is not there or may not be read (src-tauri keptjobs.rs `file_now`). */
 export const fileNow = (path: string) => invoke<{ size: number; mtime: number | null } | null>("file_now", { path });
 /** A job file a save keeps whose job's folder the page did not find (src-tauri keptjobs.rs `job_files_where`): by its SHA-256, its job, its name and size there, and the workspace files to look in first (`from`). */

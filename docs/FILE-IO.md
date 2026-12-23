@@ -908,7 +908,8 @@ How these behave:
   takes the old one's place, which is left as it was, and the failure says
   how large it would have been. This holds whatever the workspace keeps:
   before #555 nothing held its total, and several files of up to 1 GB each
-  could add up past it.
+  could add up past it. Its steps' jobs' files never bring it there: as many
+  are kept as there is room for (*A step's jobs*, *Room for them*).
   - The file keeps what it had besides its bytes - it is the chemist's too
     - as far as the system lets it be kept: a new file takes the old one's
     place, and would else have the folder's defaults. Its permissions; on
@@ -1562,7 +1563,11 @@ left out, with its size.
   its SHA-256, size and what it is to the job (`input`, `read`, `log` or
   `raw`) - and every file left out, with its name, its size and why (`raw`,
   under *Don't keep raw outputs*; `not had`, where neither its job's folder
-  nor any file Meno looks in gives it).
+  nor any file Meno looks in gives it; `no room`, where the file had no room
+  for it, with `gone` where its job's folder had it no more either). A Meno
+  before `no room` was written reads past such an entry, and drops it from
+  the record as it saves: nothing kept is lost by that, only what was said
+  of what is not.
 - **Written from the disk, not through the page.** A study's outputs come
   to hundreds of megabytes. The page writes the workspace and lists the
   jobs' files in `files.json`; Meno then adds their bytes from the jobs'
@@ -1572,26 +1577,74 @@ left out, with its size.
   stays as it was. Only a plain file inside its job's folder is read: never
   through a link, whatever the page's list says.
 - **What the file has stays in it.** No file of a job that the workspace's
-  file keeps is left out of the next save, but by *Don't keep raw
-  outputs*: of a job whose folder is on this computer, each file is taken
-  from there, as it is there now - one changed since, and one new - and
-  each that the folder no longer has, or that could not be read there,
-  from the file last saved or opened, as where the folder is gone. A file
-  another program holds as the workspace is saved is never taken for one
-  thrown away (`kept_files` names it, with what it could not read), nor is
-  a folder in a job's folder that could not be looked through, or one
-  deeper, or holding more files, than Meno looks: what the file kept of it
-  is kept, until a save can read it. Where the one in the folder is another
-  by its size - changed after its job ended, which only a person or another
-  program does: a job's files are kept once its run is over - Save says how
-  many it kept as they were: "Saved, but 1 file of a step's job, changed
-  since, could not be read: the workspace keeps the earlier one." One
-  changed and as large as before cannot be told while it cannot be read.
-  One that no file keeps yet is recorded as not had, and said - a folder
-  under *Don't keep raw outputs* too, for what is in it is not known, an
-  output read back perhaps - until a save looks through that folder whole.
-  So deleting an output from a job's folder does not make the file smaller:
-  *Don't keep raw outputs* does.
+  file keeps is left out of the next save, but by *Don't keep raw outputs*,
+  or for want of room, asked or said (*Room for them*, below): of a job
+  whose folder is on this computer, each file is taken from there, as it is
+  there now - one changed since, and one new - and each that the folder no
+  longer has, or that could not be read there, from the file last saved or
+  opened, as where the folder is gone. A file another program holds as the
+  workspace is saved is never taken for one thrown away (`kept_files` names
+  it, with what it could not read), nor is a folder in a job's folder that
+  could not be looked through, or one deeper than Meno looks: what the file
+  kept of it is kept, until a save can read it. Where the one in the folder
+  is another by its size - changed after its job ended, which only a person
+  or another program does: a job's files are kept once its run is over -
+  Save says how many it kept as they were: "Saved, but 1 file of a step's
+  job, changed since, could not be read: the workspace keeps the earlier
+  one." One changed and as large as before cannot be told while it cannot
+  be read. One that no file keeps yet is recorded as not had, and said - a
+  folder under *Don't keep raw outputs* too, for what is in it is not
+  known, an output read back perhaps - until a save looks through that
+  folder whole. So deleting an output from a job's folder does not make the
+  file smaller: *Don't keep raw outputs* does. The folder of a job of which
+  any file was not had stays where it is, until the user removes it (*Show
+  files* opens it) or clears finished jobs' files in Settings.
+- **A name Windows does not open as it is.** A program may name a file or a
+  folder in a way Windows takes for another - it leaves out the dot or the
+  space a name ends in, so that `run.out.` would be read as `run.out` - or
+  for a device (`nul`). Such a file is never read under the other's name
+  (jobs.rs `taken_for_another`): it is recorded as not had, and said, and
+  its job's folder stays; nor is a folder of such a name looked through.
+- **Room for them.** A workspace's file keeps at most 10,000 files, and
+  comes to 1 GB at most (above). A job may write more, and a job's file
+  never keeps a workspace from being saved: the page's own files find room
+  first - its texts, PDFs and pictures, and the outputs its results were
+  read from, which stay for good - and then the jobs' files, as many as
+  there is room for (`workflow/keptJobs.ts` `inRoom`):
+  1. those no job's folder has any more, which only a workspace's file has;
+  2. those that the file last saved has too, or one of their name;
+  3. the rest.
+
+  Among each of these the files the job was given, those Meno read back and
+  its logs go before its raw outputs. So one is left out only where its
+  job's folder has it still, for as long as there is any such, and a second
+  save leaves out what the first did. What is counted is what each comes to
+  in the file, a file two jobs have or a result was read from once. One
+  taken from another file is known only as it was packed there, so 1 MB is
+  left free, and where the file still comes to more than it may, it is made
+  once more with fewer.
+  - **A file changed in its folder** since it was last saved takes the place
+    of the one before. Where it finds no room, the one before stays in the
+    file, and Save says so: never neither.
+  - **Asked, and said.** The first time any is left out, Save asks: how many
+    files there would be, or how large it would come to, the steps that add
+    most, and *Save what fits*, *Don't keep their raw outputs* or *Cancel*.
+    After that it says how many are not in the file, why, and where they
+    are, with each save that leaves any out. It asks once more the first
+    time one is left out that no job's folder has, and that the file saved
+    over has. That file is then kept beside the new one (`route.meno.bak`),
+    that time and each time after - under a name of its own, never over a
+    copy kept before (`savefile.rs` `kept_beside`) - so that what goes from
+    the one is still in the other.
+  - **Its job's folder stays**, whatever *Keep job folders once saved*
+    says: only a job the file holds whole has its folder moved to the Trash.
+    Clearing finished jobs' files in Settings looks at no workspace, and
+    takes the folder, and with it what no file holds.
+  - **A folder of very many files.** Meno looks at 50,000 files and folders
+    of a job's (`KEPT_MOST`). Where there are more, the files the job was
+    given, those read back of it, and those the workspace's file has already
+    are looked for by their names, so that none is taken for gone that is
+    there; Save says "more than" so many, and the folder stays.
 - **Kept again from wherever they are.** A workspace opened on another
   computer has its jobs' files in the `.meno` it was opened from. Saved
   again, Meno takes each from wherever it finds it whole
@@ -1628,7 +1681,10 @@ left out, with its size.
   record names, or one in its folder that could not be read, is counted
   each time no save can put it into the file - in no place Meno looks, and
   held of nothing by the page - and only then; a file left out under
-  *Don't keep raw outputs* is never counted.
+  *Don't keep raw outputs* is never counted. Of a job run since the
+  workspace was opened, only the first such save counts it: what it writes
+  keeps the file's name and size alone, and the saves after it look for it
+  no more - the file saved before that one has it still.
   One whose only copy was in the file saved over - its job's folder moved
   to the Trash by an earlier save (WORKFLOWS.md, *A job's folder*) - is counted once
   that file is written over from outside by one without it, and not
@@ -1648,10 +1704,10 @@ left out, with its size.
   it is kept from again holds it - never its size unpacked), says that raw
   outputs can name this computer, and offers *Don't keep their raw
   outputs* for those steps, *Save it all*, or *Cancel*, which saves
-  nothing. Meno never leaves anything out on its own. Past what a
-  workspace's file may hold at all (1 GB, above), the card says it cannot
-  be saved as it is, and offers only *Don't keep their raw outputs*, or
-  *Cancel*.
+  nothing. A workspace is never made smaller than it need be on Meno's own
+  part: only what a workspace's file has no room for at all is left out
+  unless the user says so, and that is asked and said as above (*Room for
+  them*).
 - **Opened on another computer**, a workspace holds its jobs' files for
   the session, each read from it only when wanted. *Show files* on a step
   whose job's folder is not there writes the files kept of it back out, in

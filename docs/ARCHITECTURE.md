@@ -1931,7 +1931,7 @@ path it is given:
   its size); the file its program reads as its input (Gaussian's) is
   opened by the same rules. Its files are listed without following links,
   32 folders deep, and no more than 10,000 files and folders are looked
-  at. The runner (`Meno --job <folder>`) checks it all again before it
+  at - 50,000 as a workspace is saved (FILE-IO.md, *A step's jobs*). The runner (`Meno --job <folder>`) checks it all again before it
   runs anything, whoever started it: its folder must be
   `<local app data>/jobs/<id>`, links resolved (`runner_folder`, which runs the
   job in the folder it checked), and what it is to run - the program, the programs after it, their arguments against

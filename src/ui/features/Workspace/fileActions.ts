@@ -9,8 +9,7 @@ import { linkHeads } from "../../../lib/chem/relation";
 import { exists } from "@tauri-apps/plugin-fs";
 import { fileNow, unstageJobFiles } from "../../../lib/jobs";
 import { writeDocument, writeDocumentNow, type Appended, type FileNow } from "../../../lib/io/writeDocument";
-import { clearSavedJobs, dropNotedSources, findJobFiles, jobFilesEarlierSaid, jobsToKeep, sendPieces, LARGE_WORKSPACE_MB, noteJobFilesSaved, sizeAsk, takenFromElsewhereFailed, type SizeAsk } from "./workflow/keptJobs";
-import { MOST_FILE } from "../../../lib/doc/menoFile";
+import { cameToMore, clearSavedJobs, dropNotedSources, findJobFiles, jobFilesEarlierSaid, jobFilesNoRoomSaid, jobsToKeep, sendPieces, LARGE_WORKSPACE_MB, noteJobFilesSaved, roomAsk, sizeAsk, takenFromElsewhereFailed, type SizeAnswer, type SizeAsk } from "./workflow/keptJobs";
 import { truePath } from "../../../lib/io/truePath";
 import { turnsOf } from "../../../lib/doc/saveTurns";
 import { heldElsewhere, writingTo } from "../../../lib/doc/savers";
@@ -39,7 +38,7 @@ import { drawnHashesAsked, imaginaryOf, recordNow, recordNumber, structureInputO
 import { identitiesAsked } from "./chem/identityOff";
 import { partsOf } from "./workflow/parts";
 import { useNotices } from "../../notices";
-import { carriedOf, isWorkspaceFile, notKeptSaid, workspaceFile } from "./utils/workspace";
+import { carriedOf, isWorkspaceFile, notKeptSaid, workspaceFile, type KeptWays } from "./utils/workspace";
 import { leftOutSavedSaid } from "./utils/readNotes";
 import { bondsAt, notePictureMarks, pictureMarks, stereoPictureSpots3d } from "./utils/molecule3d";
 import { isSkeleton } from "./utils/completeness";
@@ -1009,7 +1008,7 @@ export function useFileActions(nameTab?: (label: string) => void, tabId?: string
   }, []);
 
   // (the size warning, while it is asked: what it says, and how it is answered)
-  const [sizeAsked, setSizeAsked] = useState<(SizeAsk & { answer: (a: "all" | "no raw" | "cancel") => void }) | null>(null);
+  const [sizeAsked, setSizeAsked] = useState<(SizeAsk & { answer: (a: SizeAnswer) => void }) | null>(null);
 
   // (whether it was saved: not, where the size warning was cancelled)
   const saveTo = useCallback(
@@ -1019,44 +1018,55 @@ export function useFileActions(nameTab?: (label: string) => void, tabId?: string
       // (the workspace's own files and its job files, all set down for one save: each taken away)
       const unstageAll = (at: { jobs: { staged: string | null }; file: { staged: string | null } | null }) => (unstage(at.jobs), unstage(at.file));
       // (the workspace's file, as it is as its writing begins - with what is kept of its steps' jobs, listed from their folders)
-      const made = async (whole = false) => {
+      const ways: Pick<KeptWays, "whole" | "over"> = {};
+      const made = async () => {
         // (saved as it was as its writing began: what changes while it is written - typed on, a job's results - is still unsaved)
         const written = store.getState().writing();
         // (a file it has, held nowhere, taken from where it was saved before - read before this one takes its place, Save As's too)
         const { savedPath, jobsSaved } = store.getState();
         // (its job files their folders do not give: each taken by Meno from wherever it finds it whole - only one found nowhere sent, alone)
-        const jobs = await jobsToKeep(store.getState().steps ?? [], undefined, undefined, findJobFiles(path, savedPath ?? null, whole), undefined, jobsSaved);
-        // (a job file past what a workspace's file keeps of one: asked about first - never written to be refused)
+        const all = await jobsToKeep(store.getState().steps ?? [], undefined, undefined, findJobFiles(path, savedPath ?? null, !!ways.whole), undefined, jobsSaved);
         // (what was set down for it taken away where what follows fails: never left for a save that is not written)
-        const file = jobs.largest > MOST_FILE ? null : await workspaceFile(store.getState(), jobs, { target: path, whole }).catch((e: unknown) => {
-          unstage(jobs);
+        const file = await workspaceFile(store.getState(), all, { target: path, ...ways }).catch((e: unknown) => {
+          unstage(all);
           throw e;
         });
+        // (as many of them as the file has room for: workflow/keptJobs `inRoom`)
+        const jobs = file.jobs ?? all;
         // (what its file held that could not be read as it opened: not in this one - so the file it was opened from, the first time it is saved over, kept beside it)
         const { leftOnOpen } = store.getState();
-        return { written, savedPath, leftOnOpen, jobs, file, whole };
+        return { written, savedPath, leftOnOpen, jobs, file };
       };
       let at = await made();
       // (the file this tab's save is written to, held by it until it holds it as saved: lib/doc/savers `writingTo`)
       let unclaim: (() => void) | undefined;
       try {
-        // (past the size Settings says, as the file it replaces was not: asked - never anything left out unasked - docs/FILE-IO.md, *A step's jobs*)
+        // (no room in the file for every job's file, or past the size Settings says, as the file it replaces was not: asked
+        //  - never anything left out unasked that was not before - docs/FILE-IO.md, *A step's jobs*)
         const before = await fileNow(path).then((f) => f?.size ?? null, () => null);
-        const asked = sizeAsk(store.getState().steps ?? [], at.jobs, at.file ? at.file.bytes.length + at.file.adds : 0, before, useAppSettings.getState().calculations.largeWorkspaceMB ?? LARGE_WORKSPACE_MB);
-        if (asked) {
-          const answer = await new Promise<"all" | "no raw" | "cancel">((answer) => setSizeAsked({ ...asked, answer }));
-          setSizeAsked(null);
-          if (answer === "cancel") return false;
-          if (answer === "no raw") {
+        let sizeSaid = false;
+        let agreed: number | null = null;
+        const agreedTo = async (): Promise<boolean> => {
+          for (;;) {
+            const steps = store.getState().steps ?? [];
+            const threshold = useAppSettings.getState().calculations.largeWorkspaceMB ?? LARGE_WORKSPACE_MB;
+            const asked = roomAsk(steps, at.jobs, at.file.whole, threshold, agreed) ?? (sizeSaid ? null : sizeAsk(steps, at.jobs, at.file.bytes.length + at.file.adds, before, threshold));
+            if (!asked) return true;
+            const answer = await new Promise<SizeAnswer>((answer) => setSizeAsked({ ...asked, answer }));
+            setSizeAsked(null);
+            if (answer === "cancel") return false;
+            sizeSaid = true;
+            if (answer === "all") {
+              agreed = at.jobs.noRoom?.going ?? null;
+              continue;
+            }
             for (const s of asked.steps) store.getState().keepRawOutputs(s.id, false);
             unstageAll(at);
             at = await made();
           }
-        }
-        // (still past it, its raw outputs left out or none to leave: written, to say why it cannot be)
+        };
+        if (!(await agreedTo())) return false;
         const write = async () => {
-          // (past what a workspace's file keeps of a job file: made, to say why it cannot be written)
-          at.file ??= await workspaceFile(store.getState(), at.jobs, { target: path, whole: at.whole });
           const { bytes, notKept, lastHolds, appended } = at.file;
           // (only now, the size warning answered, what Meno found nowhere sent from what the page holds of it - one at a time:
           //  what is sent is only what the answer keeps, and nothing is set down for a save cancelled)
@@ -1080,20 +1090,25 @@ export function useFileActions(nameTab?: (label: string) => void, tabId?: string
           );
           return { ...done, notKept };
         };
-        let written: Awaited<ReturnType<typeof write>>;
-        try {
-          written = await write();
-        } catch (e) {
-          // (a file its job files were to be copied from no longer holding one as it was asked for - written over since: no longer
-          //  taken as where they are, and the save made again at once, each job file read whole where Meno finds it, and only
-          //  one found nowhere sent from what the page holds of it)
-          const message = e instanceof Error ? e.message : String(e);
-          const tried = [...(at.file?.appended ?? []), ...at.jobs.appended];
-          const failed = dropNotedSources(message, tried);
-          if (!failed && !takenFromElsewhereFailed(message, tried)) throw e;
-          unstageAll(at);
-          at = await made(true);
-          written = await write();
+        let written: Awaited<ReturnType<typeof write>> | undefined;
+        while (!written) {
+          try {
+            written = await write();
+          } catch (e) {
+            const message = e instanceof Error ? e.message : String(e);
+            const tried = [...at.file.appended, ...at.jobs.appended];
+            // (larger than a workspace's file may be after all, what its job files come to in it being only about known: made
+            //  again once, with fewer of them)
+            if (ways.over === undefined && at.jobs.listed.length && cameToMore(message)) ways.over = at.jobs.adds;
+            // (a file its job files were to be copied from no longer holding one as it was asked for - written over since: no longer
+            //  taken as where they are, and the save made again at once, each job file read whole where Meno finds it, and only
+            //  one found nowhere sent from what the page holds of it)
+            else if (!ways.whole && (dropNotedSources(message, tried) || takenFromElsewhereFailed(message, tried))) ways.whole = true;
+            else throw e;
+            unstageAll(at);
+            at = await made();
+            if (!(await agreedTo())) return false;
+          }
         }
         const { kept, old, now, notKept } = written;
         store.getState().markSavedAs(kept, at.written, at.jobs.records);
@@ -1111,6 +1126,10 @@ export function useFileActions(nameTab?: (label: string) => void, tabId?: string
         const keptAs = old && fileNameOf(old);
         // (and the job files it holds nothing of, found nowhere: counted, as what else it could not keep is said - and the file kept beside it said with them, as with the rest)
         const said = [notKeptSaid(notKept, keptAs, at.jobs.notHad), leftOutSavedSaid(at.leftOnOpen?.left, notKept.length || at.jobs.notHad ? null : keptAs), jobFilesEarlierSaid(at.jobs.earlier)].filter(Boolean);
+        // (and those the file had no room for: still in their jobs' folders, which stay)
+        const raw = (store.getState().steps ?? []).some((s) => s.keepRaw !== false && at.jobs.steps.some((a) => a.step === s.id));
+        const noRoom = jobFilesNoRoomSaid(at.jobs.noRoom, raw, said.length ? null : keptAs);
+        if (noRoom) said.push(noRoom);
         setError(said.length ? said.join(" ") : null);
         return true;
       } finally {
