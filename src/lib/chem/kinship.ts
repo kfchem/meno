@@ -2,7 +2,7 @@
  * What two sequences aligned (./align) say of whether their chains go together (docs/WORKSPACE.md, *Superposition*), for the chains of two PDB
  * entries to be laid on each other by (./chainsOnto): that they are related ("sure"), being more alike than chance makes two such
  * sequences, and not by a repeat or a tag; that they are alike only where they repeat themselves ("repeats"), or only at their ends ("ends");
- * that they are so short that chance puts the one in the other ("short"); or nothing.
+ * that they are so short that chance makes as much alike ("short"); or nothing.
  *
  * - **Chance** is measured on the sequences themselves: one of the two is put in another order and aligned with the other again, over and
  *   over, and how the scores spread (E. J. Gumbel's extreme value distribution, by their mean and their standard deviation) says how
@@ -11,7 +11,9 @@
  *   protein's few kinds of residue -, which part of it is made of what - each window of ten put in order by itself, as W. R. Pearson and
  *   D. J. Lipman's (Proc. Natl. Acad. Sci. USA 85, 2444 (1988)) -, and what comes back in it, residues changing places only with those of the
  *   same phase - a coiled coil's sevens, collagen's threes, a strand's twos -, and within windows of 28, for a chain may be one in a part of
- *   it only; and so by any other period it repeats itself by, in the part where it does. The two are more alike than chance where it gives less than one in a hundred by each of these (`BY_CHANCE`).
+ *   it only; which of it is greasy - within the same windows, residues changing places only with those as greasy: a helix bundle's order -; and
+ *   so by any other period it repeats itself by, in the part where it does. The two are more alike than chance where it gives less than one
+ *   in a hundred by each of these (`BY_CHANCE`).
  * - **Not by repeats**: the residues in stretches that repeat themselves or are of few kinds (./repeatedStretches) are put aside, and what is
  *   left must be more alike than chance by itself. Two coiled coils have a heptad in common, whatever else they have or have not.
  * - **Nor by a tag**: a stretch in common at an end of both chains, or one at each end, is put aside as well (`taggedAlike`), and what is
@@ -244,7 +246,7 @@ const AT_A_PLACE = 0.15;
 
 /**
  * What two chains' sequences say of them: that they are related (`sure`); that they are alike, and only where they repeat themselves, as unrelated
- * ones are too (`repeats`), or at their ends, as two that carry one tag are (`ends`); or that one so short would be in the other, or as much of it, by chance (`short`).
+ * ones are too (`repeats`), or at their ends, as two that carry one tag are (`ends`); or that chance makes as much alike of chains so short (`short`).
  */
 export type Kinship = "sure" | "repeats" | "ends" | "short";
 

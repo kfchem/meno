@@ -2722,20 +2722,36 @@ how near that is. The reckoning is built and its answers are checked
   chains as much alike, the one of the same name, then the one that lies
   nearest -; the rest of each entry goes with its chain. How many residues
   were paired and how many of them are the same is always given.
-- **What two chains are paired on** is one of three:
+- **What two chains are paired on** is one of these, the first there is:
   - *Their sequences* (`lib/chem/kinship.ts`), where they are more alike
     than chance makes two such sequences: as good an alignment comes up at
     most once in a hundred times when the residues of either are put in
     another order - all of them, those of each window of ten, those at each
-    seventh and each second place, those at the same place of the chain's
-    own repeat. So two coiled coils, two membrane proteins or two
-    disordered chains are not taken for relatives because they are made of
-    the same few residues. At least half of the shorter chain is paired,
-    or 35 residues that are plainly the same. One stretch of under 35 that
-    is less than half of the shorter chain is not enough by itself: it may
-    be a purification tag. Residues the entry marks as an expression tag's
-    (SEQADV) are left out from the first. Chains of under 30 residues need
-    a share of the same ones instead: six in ten, and more the shorter. Of
+    seventh, each third and each second place within 28 residues, the
+    greasy ones and the others there, those at the same place of the
+    chain's own repeat. So two coiled coils, two
+    membrane proteins or two disordered chains are not taken for relatives
+    because they are made of the same few residues. At least half of the
+    shorter chain is paired, or 35 residues that are plainly the same.
+  - That must hold *without what repeats* (`lib/chem/repeatedStretches.ts`):
+    heptads, collagen's threes and other repeats of up to fifteen residues,
+    runs and linkers, strands of guanine runs are put aside, and a stretch
+    of under 35 residues at an end of both, which may be a purification
+    tag. Residues the entry marks as an expression tag's (SEQADV) are left
+    out from the first. One chain in two entries - nine in ten of it paired
+    and nine in ten of that the same - counts as related even so.
+  - *Alike, and not shown to be related* (`chains.doubt`): laid, and it is
+    said why that is no proof. `repeats`: alike only where the sequences
+    repeat, as any two coiled coils or collagens are, and as a tropomyosin
+    is on another. `ends`: two short chains alike only at their ends, as by
+    a tag. `short`: a strand or a peptide so short that chance makes as
+    much alike - of a strand, one time in a hundred or more, of four
+    letters and all the places it could begin at; of a peptide, as two
+    turns of unrelated coiled coils are.
+  - Chains of under 30 residues are too short to be put in another order.
+    They need more of the same residues, place by place and without a gap,
+    than chance gives over all the ways of laying one along the other; where
+    both may be a part of a coiled coil, more than two of these have. Of
     strands of under 20 nucleotides, a run of the same ones too long for
     chance, or as many the same place by place.
   - *Their fold* (`lib/chem/foldFit.ts`), where the sequences do not show
@@ -2750,6 +2766,8 @@ how near that is. The reckoning is built and its answers are checked
     than chance gives, and where such chains are the greater part of both
     entries. This is said too.
 
+  Chains alike only where they repeat come before those alike in fold;
+  those alike only at their ends, or by being short, after all others.
   Otherwise there is no superposition, and the sequences are said to be
   unlike. A residue whose kind the entry does not know is never counted as
   the same as another.

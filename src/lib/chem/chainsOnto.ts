@@ -13,7 +13,7 @@
  * - **By their numbers in the entries** (`numbered`): two strands, or two short peptides, numbered alike, with more of the same residues at the same
  *   numbers than chance gives; only where such chains are the greater part of both entries.
  * - **By their ends** (`doubt` "ends"): two short chains alike there, as two that carry one tag are, and not beside that.
- * - **Wholly in the other** (`doubt` "short"): a strand or a peptide so short that one as long as the other holds it by chance.
+ * - **By being short** (`doubt` "short"): a strand or a peptide so short that chance makes as much alike, most often one wholly in the other.
  *
  * A chain of repeats lies on another of the same in more than one way, one or more repeats along: of an alignment nearly as good as the best
  * that shares no pair with it, both are given (`along`), for the fit to choose from. Residues an entry marks as an expression tag's take
@@ -92,7 +92,7 @@ export function chainsOf(s: ChainStructure, tags = false): Chain[] {
   return [...chains.values()].filter((c) => c.residues.length);
 }
 
-/** Two chains paired: which, and the backbone atoms of each pair of residues that has both - the first's, the second's - with the residues they are of; how many residues were paired and how many of them are identical; `numbered` where they were paired by their numbers in the entries and not by their sequences; `fold`, how near their folds are, from 0.5 to 1 (./foldFit), where only that and not the sequences speaks for the pairing; `doubt`, where the sequences are alike and that does not show the chains to be related: only where they repeat themselves, or only at their ends, or the one so short that the other holds it by chance (./kinship); `along` where it is not the best alignment but one some of their repeats along. */
+/** Two chains paired: which, and the backbone atoms of each pair of residues that has both - the first's, the second's - with the residues they are of; how many residues were paired and how many of them are identical; `numbered` where they were paired by their numbers in the entries and not by their sequences; `fold`, how near their folds are, from 0.5 to 1 (./foldFit), where only that and not the sequences speaks for the pairing; `doubt`, where the sequences are alike and that does not show the chains to be related: only where they repeat themselves, or only at their ends, or being so short that chance makes as much alike (./kinship); `along` where it is not the best alignment but one some of their repeats along. */
 export type AlignedChains = { kind: ChainKind; chains: [Chain, Chain]; atoms: [number, number][]; residues: [number, number][]; aligned: number; identical: number; numbered?: true; fold?: number; doubt?: Exclude<Kinship, "sure">; along?: true };
 
 /** The most a sequence can score with any other: each residue with its own kind. */

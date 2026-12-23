@@ -60,7 +60,7 @@ export type Superposition = {
    * identical; `numbered` where they were paired by their numbers in the entries and not by their sequences; `fold` where their sequences
    * do not show them to be related and only their folds are alike: how near these are, from 0.5 to 1 (./foldFit); `doubt` where
    * their sequences are alike and do not show them to be related: "repeats", only in stretches that repeat themselves, as unrelated coiled coils
-   * and collagens are; "ends", only at their ends, as two that carry a tag are; "short", the one wholly in the other and so short that chance puts it there; `along` where they are
+   * and collagens are; "ends", only at their ends, as two that carry a tag are; "short", so short that chance makes as much alike; `along` where they are
    * chains of repeats that lie as well on each other one or more repeats along: in how many other ways; whether the fit is of their backbone
    * atoms or of the atoms chosen; the number of pairs and the RMSD over them before any was left out (`APART`); and `far` where
    * no more come so near at once than do by chance (`NEAR_BY_CHANCE`): the fit is over every pair, however far, and this is how many do - 0
