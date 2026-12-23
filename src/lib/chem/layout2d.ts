@@ -774,7 +774,7 @@ export function mostShare(opts: LayoutOptions, bond: Bond): number {
 
 /** How wide the lines a bond is drawn with are, as a share of the style's line: its weight (`Bond.weight`), as far as its kind takes one (`mostShare`). */
 export function bondShare(opts: LayoutOptions, bond: Bond): number {
-  if (!bond.weight) return 1;
+  if (!bond.weight || bondKind(bond) === "bold") return 1;
   return Math.min(lineShare(opts, bond.weight), mostShare(opts, bond));
 }
 

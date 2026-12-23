@@ -172,7 +172,7 @@ describe("what a weight does to each kind of bond", () => {
       const inChain = (weight?: number) => layoutMolecule(chain(3), [{ a1: 0, a2: 1, order: 1 }, { a1: 1, a2: 2, order: 1, display: "bold", weight }, { a1: 2, a2: 3, order: 1 }], optsOf(id), Z);
       for (const weight of [THIN, THICK]) expect(inChain(weight)).toEqual(inChain());
     }
-    expect(bondShare(ACS, { a1: 0, a2: 1, order: 1, display: "bold", weight: THICK })).toBe(1);
+    for (const weight of [THIN, THICK]) expect(bondShare(ACS, { a1: 0, a2: 1, order: 1, display: "bold", weight })).toBe(1);
     const double = (weight?: number) => two({ order: 2, display: "bold", doubleMode: "right", weight });
     expect(across(double(THICK))).toBeCloseTo(across(double()), 6);
     expect(double(THICK).lines[0].widthPx / double().lines[0].widthPx).toBeCloseTo(2, 6);
