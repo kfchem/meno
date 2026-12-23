@@ -1562,6 +1562,11 @@ opens: it is converted to the form this build saves as it is read, once.
   as a chair put down by the tool keeps nothing, and *Draw flat* lays
   them out as it lays out any such chair.
 
+  A record's aromatic circles (`aromaticRings`, by the ring's atoms, as its
+  fills are) are such a field too: a copy or a picture made before a record
+  held them is read as it is, without. A circle of a ring the record does
+  not hold is let go as it is read.
+
   Workspace 5 to 6 judges a cage as it lies on its saved page, turned or
   not, moves no atom and adds none. A centre of a cage drawn by hand with its
   near edge bold gets its mark too: it was read from the drawing, and saved
