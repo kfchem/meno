@@ -2517,12 +2517,12 @@ quarter of a bond: with less, taxol's AcO sat on its OBz.
   bond. In no ring, it goes to an end atom first (a methyl, an NH2), then,
   at a centre with a double bond, to the smaller of the two groups that go
   on (ST-1.2.1) - an ethyl phenyl sulfoxide's ethyl, a tert-butanesulfinyl
-  imine's tert-butyl; in a ring, to the ring bond away from another centre. Where each of its single
-  bonds goes to a centre (a sulfoxide between two of them, 7-thianorbornene
-  7-oxide), it goes on one of those bonds, as ST-2.5 has it. A
-  sulfilimine's S=N and a sulfonium ylide's S=C hold no cis or trans, the S
-  being no trigonal-planar end (`trigonalEnd`), so neither is opened with a
-  wavy bond (`openDoubleBonds`).
+  imine's tert-butyl; in a ring, to the ring bond away from another
+  centre. Where each of its single bonds goes to a centre (a sulfoxide
+  between two of them, 7-thianorbornene 7-oxide), it goes on one of those
+  bonds, as ST-2.5 has it. A sulfilimine's S=N and a sulfonium ylide's S=C
+  hold no cis or trans, the S being no trigonal-planar end (`trigonalEnd`),
+  so neither is opened with a wavy bond (`openDoubleBonds`).
 - A cage drawn in perspective shows its stereochemistry by the drawing
   itself, with no wedges; what it shows is read back from the solid the
   cage is drawn from, fitted to where its atoms are and how deep, and the
