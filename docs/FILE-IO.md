@@ -1587,9 +1587,11 @@ left out, with its size.
   many it kept as they were: "Saved, but 1 file of a step's job, changed
   since, could not be read: the workspace keeps the earlier one." One
   changed and as large as before cannot be told while it cannot be read.
-  One that no file keeps yet is recorded as not had, and said. So deleting
-  an output from a job's folder does not make the file smaller: *Don't keep
-  raw outputs* does.
+  One that no file keeps yet is recorded as not had, and said - a folder
+  under *Don't keep raw outputs* too, for what is in it is not known, an
+  output read back perhaps - until a save looks through that folder whole.
+  So deleting an output from a job's folder does not make the file smaller:
+  *Don't keep raw outputs* does.
 - **Kept again from wherever they are.** A workspace opened on another
   computer has its jobs' files in the `.meno` it was opened from. Saved
   again, Meno takes each from wherever it finds it whole

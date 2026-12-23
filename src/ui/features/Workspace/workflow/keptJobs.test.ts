@@ -194,11 +194,86 @@ describe("what a save keeps of the steps' jobs", () => {
     it("keeps what the file kept of a folder that could not be looked through, and says one it kept nothing of", async () => {
       const s = step(1, [J1]);
       s.ran!.kept = [{ job: J1, files: [input, { name: "work/deep/a.out", sha256: sha("5"), size: 3, role: "read" }] }];
-      const folders: UnreadJobFile[] = [{ name: "work/deep", size: null, role: "raw" }, { name: "work/de", size: null, role: "raw" }];
+      const folders: UnreadJobFile[] = [{ name: "work/deep", size: null, role: "raw", folder: true }, { name: "work/de", size: null, role: "raw", folder: true }];
       const k = await save(s, here([folder("a")[0]], folders));
       expect(names(k)).toEqual(["work/deep/a.out", "work/job.inp"]);
       expect(k.records.get(J1)!.left).toEqual([{ name: "work/de", size: 0, why: "not had" }]);
       expect(k.notHad).toBe(1);
+    });
+
+    describe("a folder in a job's folder that could not be looked through", () => {
+      const shut = (name: string): UnreadJobFile => ({ name, size: null, role: "raw", folder: true });
+      const sub: KeptJobFile[] = [
+        { name: "work/sub/run.out", size: 7, sha256: sha("7"), deflated: 5, role: "read" },
+        { name: "work/sub/run.tmp", size: 9, sha256: sha("9"), deflated: 6, role: "raw" },
+      ];
+      const all = [...folder("a"), ...sub];
+      const notHad = { name: "work/sub", size: 0, why: "not had" as const };
+      const leftOf = (k: Awaited<ReturnType<typeof save>>) => k.records.get(J1)!.left;
+
+      it("is had once it is: no longer named as left out, by that save or any after it, and its job's folder may go", async () => {
+        const ran = step(1, [J1]);
+        const denied = await save(ran, here(folder("a"), [shut("work/sub")]));
+        expect([leftOf(denied), denied.notHad, clearableJobs(denied)]).toEqual([[notHad], 1, []]);
+        const given = await save(ran, here(all), undefined, denied.records);
+        expect(names(given)).toEqual(all.map((f) => f.name).sort());
+        expect([leftOf(given), given.notHad, clearableJobs(given)]).toEqual([undefined, 0, [J1]]);
+        // (the same of a workspace opened, its file saying so - and once its job's folder has gone)
+        const opened = step(1, [J1]);
+        opened.ran!.kept = [denied.records.get(J1)!];
+        const again = await save(opened, here(all));
+        expect([leftOf(again), clearableJobs(again)]).toEqual([undefined, [J1]]);
+        const gone = await save(opened, null, undefined, again.records);
+        expect([leftOf(gone), names(gone)]).toEqual([undefined, names(again)]);
+        // (one of its files not to be read now: that one named, not the folder)
+        const one = await save(opened, here([...folder("a"), sub[0]], [{ name: "work/sub/run.tmp", size: 9, role: "raw" }]));
+        expect(leftOf(one)).toEqual([{ name: "work/sub/run.tmp", size: 9, why: "not had" }]);
+        const none = await save(opened, here(folder("a"), [{ name: "work/sub/run.out", size: 7, role: "read" }]));
+        expect(leftOf(none)).toEqual([{ name: "work/sub/run.out", size: 7, why: "not had" }]);
+      });
+
+      it("is still not had where only some of it was looked through, or nothing is in it now", async () => {
+        const opened = step(1, [J1]);
+        opened.ran!.kept = [{ job: J1, files: [], left: [notHad] }];
+        // (it, a folder in it, or the one it is in - more in it than is looked at - not looked through, though a file of it is listed)
+        for (const u of ["work/sub", "work/sub/deep", "work"]) {
+          const k = await save(opened, here(all, [shut(u)]));
+          expect(leftOf(k), u).toContainEqual(notHad);
+          expect(clearableJobs(k), u).toEqual([]);
+          // (nor by the save after it, its job's folder gone)
+          expect(leftOf(await save(opened, null, undefined, k.records)), u).toContainEqual(notHad);
+        }
+        // (looked through in part, the file opened keeping something of it)
+        const some = step(1, [J1]);
+        some.ran!.kept = [{ job: J1, files: [{ name: "work/sub/run.out", size: 7, sha256: sha("7"), role: "read" }], left: [notHad] }];
+        expect(leftOf(await save(some, here([...folder("a"), sub[1]], [shut("work/sub")])))).toEqual([notHad]);
+        // (gone, or emptied: what was in it is not known; one named alike is another)
+        expect(leftOf(await save(opened, here(folder("a"))))).toEqual([notHad]);
+        expect(leftOf(await save(opened, here([...folder("a"), { ...sub[0], name: "work/sub2/run.out" }])))).toEqual([notHad]);
+        // (another not looked through says nothing of it)
+        expect(leftOf(await save(opened, here(all, [shut("work/su")])))).toEqual([{ ...notHad, name: "work/su" }]);
+      });
+
+      it("is never left out by choice with Don't keep raw outputs: said, and named as not had - but where all in it was left out so before", async () => {
+        const s = step(1, [J1], { keepRaw: false });
+        const k = await save(s, here(folder("a"), [shut("work/sub"), { name: "work/other.tmp", size: 9, role: "raw" }]));
+        expect(leftOf(k)).toEqual([{ name: "work/job.tmp", size: 5000, why: "raw" }, notHad, { name: "work/other.tmp", size: 9, why: "raw" }]);
+        expect(k.notHad).toBe(1);
+        // (looked through by the save before, which left its one file out by that choice: nothing of it not had)
+        const first = await save(s, here([...folder("a"), sub[1]]));
+        const then = await save(s, here(folder("a"), [shut("work/sub")]), undefined, first.records);
+        expect([leftOf(then), then.notHad]).toEqual([leftOf(first), 0]);
+        // (one of its files not had then: that says nothing of the rest)
+        const lacked = new Map([[J1, { job: J1, files: [], left: [{ name: "work/sub/run.out", size: 7, why: "not had" as const }] }]]);
+        const still = await save(s, here(folder("a"), [shut("work/sub")]), undefined, lacked);
+        expect([leftOf(still), still.notHad]).toEqual([[{ name: "work/job.tmp", size: 5000, why: "raw" }, notHad, { name: "work/sub/run.out", size: 7, why: "not had" }], 1]);
+        // (more in it than is looked at, by every save: said by every one)
+        const many = await save(s, here(folder("a"), [shut("work")]));
+        expect([many.notHad, (await save(s, here(folder("a"), [shut("work")]), undefined, many.records)).notHad]).toEqual([1, 1]);
+        // (raw outputs kept from then on: that file is not had)
+        const raw = await save(step(1, [J1]), here(folder("a"), [shut("work/sub")]), undefined, first.records);
+        expect([leftOf(raw)![0], raw.notHad]).toEqual([notHad, 1]);
+      });
     });
 
     it("with Don't keep raw outputs, leaves the raw ones out by that choice, wherever they are, and still keeps the rest", async () => {

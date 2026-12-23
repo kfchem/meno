@@ -93,15 +93,33 @@ export const recordOf = (s: WorkflowStep, job: string): KeptJob | undefined => [
  * What is kept of a job by the file last saved to (`saved`) and by the one
  * opened (`opened`), as one: each file as the last saved has it, and one it
  * lacks - it could be had from nowhere then, say - as the file opened had
- * it; what either left out that neither keeps, left out.
+ * it; what either left out that neither keeps, left out - but a folder the
+ * file opened had not, which the last saved did.
  */
 function keptTogether(saved: KeptJob | undefined, opened: KeptJob | undefined): KeptJob | undefined {
   if (!saved || !opened) return saved ?? opened;
   const names = new Set(saved.files.map((f) => f.name));
   const files = [...saved.files, ...opened.files.filter((f) => !names.has(f.name))];
   for (const f of files) names.add(f.name);
-  const left = [...(saved.left ?? []), ...(opened.left ?? [])].filter((l) => !names.has(l.name) && names.add(l.name));
+  // (every save says again what the one before it had not: a folder it no longer names, and has files of, it had whole)
+  const still = (opened.left ?? []).filter((l) => !anyIn(l.name, saved.files));
+  const left = [...(saved.left ?? []), ...still].filter((l) => !names.has(l.name) && names.add(l.name));
   return { job: saved.job, files, ...(left.length ? { left } : {}) };
+}
+
+/** Whether any of `files` is in the folder `folder`, or in one in it. */
+const anyIn = (folder: string, files: readonly { name: string }[]): boolean => files.some((f) => f.name.startsWith(`${folder}/`));
+
+/**
+ * Whether `name` - left out of a file before - is a folder that a job's
+ * folder, listed now, gives whole: files listed in it, and neither it, nor
+ * one in it, nor one it is in not looked through. One of its files alone
+ * does not say so; one in it that could not be read is named by itself.
+ * One gone since, or empty now, is not had: what was in it is not known.
+ */
+function lookedThrough(name: string, here: JobFolderFiles): boolean {
+  const folders = here.unread.filter((u) => u.folder);
+  return anyIn(name, [...here.files, ...here.unread]) && !anyIn(name, folders) && !folders.some((u) => u.name === name || name.startsWith(`${u.name}/`));
 }
 
 /** The names of `files` and of every folder they are in, each once: "work/a/b.out", "work/a", "work". */
@@ -369,19 +387,21 @@ export async function jobsToKeep(
         wanted.add(f.sha256);
         lacking.push({ sha256: f.sha256, job, name: f.name, size: f.size, step: step.id, f });
       }
-      // (one there that no file kept, itself or - a folder not looked through - anything in it: not had, and said)
-      const known = here?.unread.length ? namesAndFolders(kept) : null;
+      // (one there that no file kept, itself or - a folder not looked through - anything in it: not had, and said. With no raw
+      //  outputs kept, a folder the last save left files of out by that choice was looked through then)
+      const known = here?.unread.length ? namesAndFolders([...kept, ...(raw ? [] : (was?.left ?? []).filter((l) => l.why === "raw" && !given.has(l.name)))]) : null;
       const sizes = new Map(here?.unread.map((u) => [u.name, u.size]));
       for (const f of files) if (sizes.has(f.name) && sizes.get(f.name) !== null && sizes.get(f.name) !== f.size) earlier.push(f.sha256);
       for (const u of here?.unread ?? []) {
         if (known!.has(u.name)) continue;
-        const byChoice = !raw && u.role === "raw";
+        // (a folder never: what is in it is not known, an output read back of the job perhaps)
+        const byChoice = !raw && !u.folder && u.role === "raw";
         left.push({ name: u.name, size: u.size ?? 0, why: byChoice ? "raw" : "not had" });
         if (!byChoice) unread++;
       }
-      // (what that file had left out, still left out - and said)
+      // (what that file had left out, still left out - and said; but a folder looked through whole now, its files all here)
       for (const l of left) given.add(l.name);
-      left.push(...(was?.left ?? []).filter((l) => !given.has(l.name)));
+      left.push(...(was?.left ?? []).filter((l) => !given.has(l.name) && !(here && lookedThrough(l.name, here))));
       out.records.set(job, { job, files, ...(left.length ? { left } : {}) });
     }
   }

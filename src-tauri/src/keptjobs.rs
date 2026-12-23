@@ -102,6 +102,9 @@ pub struct UnreadJobFile {
     pub name: String,
     pub size: Option<u64>,
     pub role: Role,
+    /// A folder: what is in it, and what that is to the job, not known - its `role` says nothing.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub folder: bool,
 }
 
 /// A job's files a workspace may keep, and those there that could not be read: never one left out unsaid.
@@ -193,12 +196,12 @@ pub fn kept_files(dir: &Path) -> KeptFiles {
             Ok((sha256, deflated)) => out.files.push(KeptJobFile { unsure: roles.is_none() && role == Role::Raw, name, size: size.unwrap_or(0), sha256, deflated, role }),
             // (gone since it was listed: not there)
             Err(e) if e.kind() == io::ErrorKind::NotFound => {}
-            Err(_) => out.unread.push(UnreadJobFile { name, size, role }),
+            Err(_) => out.unread.push(UnreadJobFile { name, size, role, folder: false }),
         }
     }
     // (a folder of its work folder not looked through - or its work folder itself: what is in it not known)
     let folders = unseen.into_iter().filter(|rel| !handed.iter().any(|h| format!("{rel}/").starts_with(h.as_str())));
-    out.unread.extend(folders.map(|rel| UnreadJobFile { name: format!("work/{rel}").trim_end_matches('/').to_string(), size: None, role: Role::Raw }));
+    out.unread.extend(folders.map(|rel| UnreadJobFile { name: format!("work/{rel}").trim_end_matches('/').to_string(), size: None, role: Role::Raw, folder: true }));
     out
 }
 
@@ -1348,7 +1351,7 @@ mod tests {
         write_roles(&dir, vec!["input.inp".into()], vec!["input.out".into()]).unwrap();
         let before = kept_files(&dir);
         assert!(before.unread.is_empty());
-        let out = UnreadJobFile { name: "work/input.out".into(), size: Some(18_000), role: Role::Read };
+        let out = UnreadJobFile { name: "work/input.out".into(), size: Some(18_000), role: Role::Read, folder: false };
         let rest: Vec<KeptJobFile> = before.files.iter().filter(|f| f.name != out.name).cloned().collect();
         let shut = held_shut(&dir.join(&out.name));
         assert_eq!(kept_files(&dir), KeptFiles { files: rest.clone(), unread: vec![out.clone()] });
@@ -1378,7 +1381,12 @@ mod tests {
         fs::write(dir.join(&deep).join("run.out"), "energies").unwrap();
         let KeptFiles { files, unread } = kept_files(&dir);
         assert_eq!(files.len(), 4);
-        assert_eq!(unread, [UnreadJobFile { name: deep.to_string_lossy().replace('\\', "/"), size: None, role: Role::Raw }]);
+        let deep = deep.to_string_lossy().replace('\\', "/");
+        assert_eq!(unread, [UnreadJobFile { name: deep.clone(), size: None, role: Role::Raw, folder: true }]);
+        // (told the page as a folder; a file not read is not)
+        assert_eq!(serde_json::to_value(&unread[0]).unwrap(), serde_json::json!({ "name": deep, "size": null, "role": "raw", "folder": true }));
+        let file = UnreadJobFile { name: "work/run.out".into(), size: Some(8), role: Role::Read, folder: false };
+        assert_eq!(serde_json::to_value(file).unwrap(), serde_json::json!({ "name": "work/run.out", "size": 8, "role": "read" }));
         fs::remove_dir_all(root).unwrap();
     }
 

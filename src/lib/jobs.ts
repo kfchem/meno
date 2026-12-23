@@ -109,8 +109,8 @@ export const jobFolder = (id: string) => runnerOf(id).folder(id);
 export type KeptRole = "input" | "read" | "log" | "raw";
 /** A job's file a workspace may keep: its name in the job's folder (`work/...`, `log.txt`, `after.txt`), size, SHA-256, about how much it comes to deflated, and what it is to the job - `unsure` where the job never said (made by an older Meno). */
 export type KeptJobFile = { name: string; size: number; sha256: string; deflated: number; role: KeptRole; unsure?: true };
-/** A file in a job's folder that could not be read as it was listed - another program holds it, say - or a folder in it that could not be looked through (`size` none, as where it is not known): never one that is gone. */
-export type UnreadJobFile = { name: string; size: number | null; role: KeptRole };
+/** A file in a job's folder that could not be read as it was listed - another program holds it, say - or a folder in it that could not be looked through (`folder`; `size` none, as where it is not known, and its `role` says nothing): never one that is gone. */
+export type UnreadJobFile = { name: string; size: number | null; role: KeptRole; folder?: true };
 /** What a job's folder gives a workspace's file to keep (src-tauri keptjobs.rs `kept_files`): its files, and those there that could not be read. */
 export type JobFolderFiles = { files: KeptJobFile[]; unread: UnreadJobFile[] };
 /** A job's files a workspace may keep, and those that could not be read, where its folder is on this computer; null where it is not. */
