@@ -1,4 +1,4 @@
-import type { ArrowKind, ArrowWeight } from "../../../lib/chem/reactionArrow";
+import type { ArrowKind, ArrowLonger, ArrowWeight } from "../../../lib/chem/reactionArrow";
 import { compoundNumberTyped } from "../../../lib/chem/reactionScheme";
 import { AnimatePresence, motion } from "motion/react";
 import { RISE } from "../../theme/motion";
@@ -568,8 +568,9 @@ export default function PartMenu({
   };
   /**
    * What an arrow right-clicked can be (docs/EDITOR-2D.md, *Arrows*): its
-   * kind, its heads - one or two; an equilibrium's half or full - dashed or
-   * not, how heavy its line is, and straight again where it turns.
+   * kind, its heads - one or two; an equilibrium's half or full - which of
+   * an equilibrium's lines is the longer, dashed or not, how heavy its line
+   * is, and straight again where it turns.
    */
   arrow?: {
     kind: ArrowKind | null;
@@ -578,6 +579,8 @@ export default function PartMenu({
     setHeads: (heads: 1 | 2) => void;
     full: boolean;
     setFull: (full: boolean) => void;
+    longer: ArrowLonger | "even";
+    setLonger: (longer: ArrowLonger | "even") => void;
     dash: boolean;
     setDash: (dash: boolean) => void;
     weight: ArrowWeight | "regular";

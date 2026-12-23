@@ -68,6 +68,8 @@ src/
   lib/chem/reference.ts   a reference: the one way to name a thing on a page - an atom, its written H's, a bond, a gap, a ring and
                           its faces, a group, a structure, any other thing, a region of a PDF's page - its text, and how it is kept
                           through edits and copies (docs/REFERENCES.md)
+  lib/chem/labelHydrogen.ts  the H a group's label writes, and the atom it is on (NHBoc's N, the O of CO2H's OH; none for a group's
+                          name, THP): what a reference to a label's H's is kept by
   lib/chem/cip/           R/S and E/Z by Meno's own reading of the CIP rules: prepare.ts (the 1966 conventions), digraph.ts,
                           rank.ts (rules 1a to 5), in3d.ts (a molecule in 3D's) - docs/CIP.md; on the drawing by Workspace/chem/cipMarks (cipWorker.ts)
   lib/chem/perception/    the core of what the chemistry reads of a structure (one definition per concept): graph.ts (the graph the core
@@ -192,9 +194,29 @@ site/                     the website, kfchem.github.io/meno: plain HTML, CSS an
   (`ui/layouts/inFront`), which `Deck` gives each tab: one left open in a
   tab behind waits, unanswered, the keys the tab's in front, Escape too,
   until its own tab comes back.
-- Every live canvas holds a WebGL context, and `lib/core/limits.ts`
-  budgets them, 16 in all: a workspace costs one, and opening past the
-  limit is refused with a notice.
+- A window holds three WebGL contexts, however many workspaces are open,
+  molecules copied and previews shown: the pages' (`Workspace/utils/pageRenderer`),
+  the pictures' (`Workspace/utils/pictureRenderer`) and the letters'
+  (troika's own, kept by `ui/fonts/letterSheet`). The system's web view lets
+  a window hold 16, those let go of among them for a while, and past them
+  takes the one used longest ago away for good: a page or every letter is
+  blank from then on. So nothing makes a renderer of its own: a `Canvas` is
+  given one (`gl`), and a picture asks `pictureGl` for one. What it gets is
+  a view of the kept renderer (`Workspace/utils/sharedRenderer`), with a
+  size, colours and shadows of its own.
+  - The pages' canvas goes to the workspace in front, its page drawn on it
+    before the screen shows it; the one left keeps its page's picture on its
+    own canvas while it fades out. The workspace's own canvas takes the
+    pointer and the keys, and is what places are measured from.
+  - A context taken away all the same is made again, and everything drawn
+    with it is drawn again, the workspaces as they were. What only the
+    graphics card held - a picture drawn into a target - is drawn again by
+    what made it, keyed on `useRenewals`.
+  - `contexts.test.tsx` counts the contexts over many workspaces, copies
+    and previews in a stand-in for such a window (`src/test/fakeWebGL`), and
+    takes them away.
+- `lib/core/limits.ts` lets 16 workspaces be open at once; opening past
+  them is refused with a notice.
 - Meno starts on a workspace, and "+" makes another: the canvas is
   the workspace (docs/WORKSPACE.md), so there is no start page.
 - **Open** (Ctrl/Cmd+O, or the menu) reads the files picked in the system's

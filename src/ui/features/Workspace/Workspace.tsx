@@ -6,7 +6,7 @@ import { noPluginSaid, useRoleOffer } from "../../../lib/roles/worker";
 import { canvasAlerts } from "./utils/alerts";
 import { bondKindMenu } from "./utils/bondKinds";
 import { crossingMenu } from "./chem/crossings";
-import type { ArrowKind, ArrowWeight } from "../../../lib/chem/reactionArrow";
+import type { ArrowKind, ArrowLonger, ArrowWeight } from "../../../lib/chem/reactionArrow";
 import { canTakeBond, valenceOrder } from "../../../lib/chem/molecule";
 import { usePresentingWindow } from "../../presenting";
 import { typefaceRead } from "../../fonts/typefaces";
@@ -427,7 +427,7 @@ function WorkspaceContent({
   };
   useOfficeLink(officeId);
 
-  const onCreated = useCanvasSetup(camRef, domRef);
+  const { gl, onCreated } = useCanvasSetup(active, camRef, domRef);
 
   // the plugins that fill the chemistry roles: their marks on the structure
   // and R/S on request; and clean-up, by Meno's own layout engine (chem/cleanUp)
@@ -3444,6 +3444,8 @@ function WorkspaceContent({
               setHeads: (heads: 1 | 2) => set({ heads }),
               full: !!a.full,
               setFull: (full: boolean) => set({ full }),
+              longer: a.longer ?? "even",
+              setLonger: (longer: ArrowLonger | "even") => set({ longer }),
               dash: !!a.dash,
               setDash: (dash: boolean) => set({ dash }),
               weight: a.weight ?? "regular",
@@ -3653,14 +3655,8 @@ function WorkspaceContent({
         // (where the pointer is, from the screen: the same for a move of no distance Meno makes as for the system's - utils/pageEvents)
         events={pageEvents}
         onDoubleClick={handleDoubleClick}
-        gl={{
-          antialias: true,
-          alpha: false,
-          depth: true,
-          // (a stencil, for what blends once where its shapes overlap: components/blendOnce)
-          stencil: true,
-          powerPreference: "high-performance",
-        }}
+        // (the page's renderer, one for every workspace, drawing this one while it is in front: utils/pageRenderer)
+        gl={gl}
         onCreated={onCreated}
       >
         <color attach="background" args={["#ffffff"]} />

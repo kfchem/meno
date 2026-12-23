@@ -268,3 +268,128 @@ describe("a bond's end at a labelled atom", () => {
     expect(Math.abs(-(y2 - y1) - (line.y2 - line.y1) * ZOOM * 20)).toBeLessThanOrEqual(1);
   });
 });
+
+describe("a wedge's wide end and a bold bond's, with round ends", () => {
+  // The bond lies along x from a centre at the origin, broad (or bold) at (L, 0), the bonds on from there each `deg` round from it: 120 and
+  // -120 are the two ways a chain goes on. The style rounds an end by half a line's width, HALF.
+  const at = (from: Vec2, deg: number): Vec2 => ({ x: from.x + L * Math.cos((deg * Math.PI) / 180), y: from.y + L * Math.sin((deg * Math.PI) / 180) });
+  type On = { deg: number } & Partial<Bond>;
+  const drawn = (on: On[], first: Partial<Bond> = { stereo: "up", narrow: 0 }, over: Partial<LayoutOptions> = {}) => {
+    const c = { x: L, y: 0 };
+    const places: Vec2[] = [{ x: 0, y: 0 }, c, at({ x: 0, y: 0 }, 120), at({ x: 0, y: 0 }, -120), ...on.map((n) => at(c, 180 - n.deg))];
+    const atoms: Atom[] = places.map((q, id) => ({ id, ...q, el: "C" }));
+    const plain: Bond[] = [{ a1: 0, a2: 2, order: 1 }, { a1: 0, a2: 3, order: 1 }];
+    const bonds: Bond[] = [{ a1: 0, a2: 1, order: 1, ...first }, ...plain, ...on.map(({ deg: _, ...b }, i) => ({ a1: 1, a2: 4 + i, order: 1, ...b }) as Bond)];
+    const o = style(over);
+    return { o, layout: layoutMolecule(atoms, bonds, o, ZOOM), ink: buildAllPrimitives(atoms, bonds, o, ZOOM) };
+  };
+  /** The wedge or bold bond of a drawing: its shape, of those drawn, that reaches past the bond's middle. */
+  const shape = ({ layout }: ReturnType<typeof drawn>) => layout.polys.find((p) => p.points.some((q) => q.x > 0.7 * L) && p.points.some((q) => q.x < 0.3 * L))!.points;
+  const has = (outline: readonly Vec2[], p: Vec2) => outline.some((q) => Math.hypot(q.x - p.x, q.y - p.y) < 1e-9);
+  const angleAt = (outline: readonly Vec2[], i: number) => {
+    const n = outline.length;
+    const [p, a, b] = [outline[i], outline[(i + n - 1) % n], outline[(i + 1) % n]];
+    const turn = Math.atan2(a.y - p.y, a.x - p.x) - Math.atan2(b.y - p.y, b.x - p.x);
+    return Math.acos(Math.cos(turn));
+  };
+
+  it("rounds the corner away from the one bond going on - a CH2OH's, an ethyl's - by half a line, the bond's own corner and every edge as they were", () => {
+    for (const first of [{ stereo: "up", narrow: 0 }, { display: "bold" }] as Partial<Bond>[]) {
+      for (const deg of [60, 75, 90, 109.5, 120, 135, 150]) {
+        const said = `${first.display ?? "wedge"} ${deg}`;
+        const sharp = shape(drawn([{ deg }], first, { joinStyle: "sharp" }));
+        const round = shape(drawn([{ deg }], first));
+        // (the bond goes on up the page: its corner is the upper of the two at the wide end, the free one the lower)
+        const ends = sharp.filter((p) => p.x > L / 2);
+        expect(ends, said).toHaveLength(2);
+        const [own, free] = ends[0].y > ends[1].y ? ends : [ends[1], ends[0]];
+        expect(has(round, own), said).toBe(true);
+        expect(has(round, free), said).toBe(false);
+        // an arc of half a line's width about a centre that far from both edges, which run into it
+        const half = angleAt(sharp, sharp.indexOf(free)) / 2;
+        const back = HALF / Math.tan(half);
+        const arc = round.filter((p) => Math.hypot(p.x - free.x, p.y - free.y) <= back + 1e-9);
+        const [start, end] = [arc[0], arc[arc.length - 1]];
+        for (const p of [start, end]) expect(Math.hypot(p.x - free.x, p.y - free.y), said).toBeCloseTo(back, 9);
+        const middle = { x: (start.x + end.x) / 2 - free.x, y: (start.y + end.y) / 2 - free.y };
+        const out = HALF / Math.sin(half) / Math.hypot(middle.x, middle.y);
+        const centre = { x: free.x + middle.x * out, y: free.y + middle.y * out };
+        expect(arc.length, said).toBeGreaterThan(3);
+        for (const p of arc) expect(Math.hypot(p.x - centre.x, p.y - centre.y), said).toBeCloseTo(HALF, 9);
+        // and nothing else of the outline moved: what is rounded off lies within the outline the edges made
+        for (const p of round) expect(onInk([], [{ points: sharp }], p), `${said}: ${p.x}, ${p.y}`).toBe(true);
+      }
+    }
+  });
+
+  /** The points of the shapes near the wide end's atom where the drawing's ink, all of it, comes to a corner narrower than `least` degrees. */
+  const pointed = ({ ink }: ReturnType<typeof drawn>, least: number): string[] => {
+    const lines = [...ink.lines, ...ink.fills.map((f) => ({ x1: f.c.x, y1: f.c.y, x2: f.c.x, y2: f.c.y, widthPx: 2 * f.r * ZOOM }))];
+    const near = 0.06 * 2 * HALF;
+    return ink.polys.flatMap((poly) => poly.points.filter((p) => Math.hypot(p.x - L, p.y) < 0.45 * L)).flatMap((p) => {
+      const n = Array.from({ length: 180 }, (_, k) => (k * Math.PI) / 90).filter((a) => onInk(lines, ink.polys, { x: p.x + near * Math.cos(a), y: p.y + near * Math.sin(a) })).length;
+      return n * 2 < least ? [`${n * 2} degrees at ${p.x.toFixed(3)}, ${p.y.toFixed(3)}`] : [];
+    });
+  };
+  // (a corner of a rounding's own steps turns by 45 degrees at the most where it turns half round, two of them seen from so near)
+  const kinds: [string, On[][]][] = [
+    ["a single bond", [60, 75, 90, 105, 120, 135, 150, 165, 180].map((deg) => [{ deg }])],
+    ["a double bond, its second line either side or centred", (["left", "right", "center"] as const).flatMap((doubleMode) => [90, 105, 120, 135, 150].map((deg) => [{ deg, order: 2 as const, doubleMode }]))],
+    ["a triple bond", [90, 105, 120, 180].map((deg) => [{ deg, order: 3 as const }])],
+    ["two bonds, one either side", [[120, -120], [90, -150], [90, -90], [72, -144]].map((d) => d.map((deg) => ({ deg })))],
+    ["two bonds, both on one side", [[60, 120], [90, 150], [90, 180], [72, 144], [45, 100]].map((d) => d.map((deg) => ({ deg })))],
+    ["a hashed wedge, narrow or broad here", [1, 4].flatMap((narrow) => [90, 120, 150].map((deg) => [{ deg, stereo: "down" as const, narrow }]))],
+    ["a hashed wedge and a plain bond", [90, 120, 150].map((deg) => [{ deg, stereo: "down" as const, narrow: 1 }, { deg: -120 }])],
+    ["a dashed bond", [90, 120, 150].map((deg) => [{ deg, display: "dashed" as const }])],
+    ["a dashed bond and a plain one", [120, 135].map((deg) => [{ deg, display: "dashed" as const }, { deg: -120 }])],
+    ["a wedge broad here too", [90, 120, 150].map((deg) => [{ deg, stereo: "up" as const, narrow: 4 }])],
+    ["a bold bond", [90, 120, 150].map((deg) => [{ deg, display: "bold" as const }])],
+  ];
+  it.each(kinds)("has no sharp corner left at the wide end: %s", (_, ways) => {
+    for (const on of ways) expect(pointed(drawn(on), 134), JSON.stringify(on)).toEqual([]);
+  });
+  it("(and the way of telling sees them where the style asks for square ends)", () => {
+    expect(pointed(drawn([{ deg: 120 }], undefined, { joinStyle: "sharp" }), 134)).not.toEqual([]);
+  });
+
+  it("rounds both corners where no line runs on from either: a bond going on as hashes, dots or a wave, or a wedge drawing in from its own broad end", () => {
+    const ways: Partial<Bond>[] = [{ stereo: "down", narrow: 1 }, { stereo: "down", narrow: 4 }, { display: "hashed" }, { hydrogen: true }, { stereo: "wavy" }, { stereo: "up", narrow: 4 }];
+    for (const bond of ways) {
+      const sharp = shape(drawn([{ deg: 120, ...bond }], undefined, { joinStyle: "sharp" }));
+      const round = shape(drawn([{ deg: 120, ...bond }]));
+      const ends = sharp.filter((q) => q.x > L / 2);
+      expect(ends, JSON.stringify(bond)).toHaveLength(2);
+      for (const p of ends) expect(has(round, p), JSON.stringify(bond)).toBe(false);
+    }
+  });
+
+  it("keeps the point of a corner a line runs on from: two bonds on, one either side, are joined with no notch", () => {
+    for (const bond of [{}, { display: "dashed" as const }]) {
+      const on = [{ deg: 100, ...bond }, { deg: -120 }];
+      const sharp = shape(drawn(on, undefined, { joinStyle: "sharp" }));
+      const round = shape(drawn(on));
+      for (const p of sharp.filter((q) => q.x > L / 2)) expect(has(round, p), `${JSON.stringify(bond)}: ${p.x}, ${p.y}`).toBe(true);
+    }
+  });
+
+  it("is the same wide end on the page, in the SVG a copy or a saved picture writes, and in the EMF a copy carries", () => {
+    const { layout, o } = drawn([{ deg: 120 }]);
+    const wedge = layout.polys[0].points;
+    const svg = createSVG(layout, o);
+    const paths = [...svg.matchAll(/<path d="([^"]*)"/g)].map((m) => [...m[1].matchAll(/-?\d[\d.e-]*/g)].map((v) => Number(v[0])));
+    const written = paths.find((v) => v.length >= 2 * wedge.length)!;
+    wedge.forEach((p, i) => {
+      expect(written[2 * i]).toBeCloseTo(p.x, 5);
+      expect(written[2 * i + 1]).toBeCloseTo(-p.y, 5);
+    });
+    // (a polygon's record: its box, its count, its points, in the EMF's own units, 20 to a pixel)
+    const polygon = emfRecords(layoutEmf(layout, o).emf)!.find((r) => r.type === 3)!;
+    const v = new DataView(polygon.body.buffer, polygon.body.byteOffset, polygon.body.byteLength);
+    expect(v.getUint32(16, true)).toBe(wedge.length);
+    const [x0, y0] = [v.getInt32(20, true), v.getInt32(24, true)];
+    wedge.forEach((p, i) => {
+      expect(Math.abs(v.getInt32(20 + 8 * i, true) - x0 - (p.x - wedge[0].x) * ZOOM * 20)).toBeLessThanOrEqual(1);
+      expect(Math.abs(-(v.getInt32(24 + 8 * i, true) - y0) - (p.y - wedge[0].y) * ZOOM * 20)).toBeLessThanOrEqual(1);
+    });
+  });
+});

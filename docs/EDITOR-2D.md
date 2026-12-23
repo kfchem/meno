@@ -495,7 +495,7 @@ the menu, a double bond drawn or Quick Add - is drawn on the side Meno
 chooses, never on one picked while it was double before. A side the chemist
 picked stays theirs: Clean-up keeps it beside the groups it was beside,
 turning it to the bond's other side where the new drawing has turned the
-bond over (`document.ts` `pickedSidesTurned`); a side Meno chooses is chosen
+bond over, and so does *Turn over* (`chem/pickedSides.ts`); a side Meno chooses is chosen
 again, by the same rule, for the new drawing. In the menu's row of kinds, the icon of the kind the bond already
 has is drawn as the bond lies - a wedge narrow at the end it is narrow at,
 its left or upper atom at the icon's left; a double bond's second line on
@@ -620,7 +620,7 @@ which looks like no other part of Meno and was not shown in every view).
 | A conversation's tab or frame line - "This conversation" | read (in the column, as a double-click on its tab or its card does); Delete (not while it talks) | |
 | Conversations selected by their cards, with the rest - "1 conversation" in the selection's count | Delete selection takes them with the rest, but not one whose turn is running, which stays selected; cut, copy, copy-drag and paste never carry a conversation | |
 | A step | run and run from here (or stop, while it runs), options; Delete | show log, show files, save as procedure |
-| An arrow | colour, cut, copy; Delete | kind - reaction arrow, equilibrium, retrosynthetic or no reaction; heads - at the end or at both ends (an equilibrium: half or full; a retrosynthetic: none, and no row); line - thin, regular or thick (each one row); dashed line; straighten (where it turns); atom map (a reaction drawn on either side of it: made; then show or hide it, other map, export reaction in 3D - or said incomplete); number compounds (a scheme's compounds by it, from the number typed in the field it opens); line up (several; one row); arrow style |
+| An arrow | colour, cut, copy; Delete | kind - reaction arrow, equilibrium, retrosynthetic, no reaction or dipole; heads - at the end or at both ends (an equilibrium: half or full; a retrosynthetic or a dipole: none, and no row); lengths, an equilibrium's alone - even, forward longer or backward longer; line - thin, regular or thick (each one row); dashed line; straighten (where it turns); atom map (a reaction drawn on either side of it: made; then show or hide it, other map, export reaction in 3D - or said incomplete); number compounds (a scheme's compounds by it, from the number typed in the field it opens); line up (several; one row); arrow style |
 | A catalytic cycle | colour, cut, copy; Delete | an arrow coming in or going out where it was right-clicked, remove the arrow there (on one), line up (several; one row), turn clockwise or anticlockwise, arrows - how far they stop short of what is on it: close, a little apart, apart or well apart (one row), reset this arrow's gap (on one set by hand), reset all arrow gaps (where any is) |
 | A measurement | Delete | set its distance, angle or torsion angle |
 | A "+" | cut, copy; Delete | line up (several; one row) |
@@ -646,7 +646,7 @@ computer, each shown in itself (`TypefaceRow`); and a press on a
 magnification mark eases its choices in under the mark, 100 % among them,
 the one shown in the accent colour (`MagnificationChoices`).
 Rows that appear or go as the thing changes - an equilibrium's half or
-full heads - ease in and out too.
+full heads, its lengths - ease in and out too.
 
 The icon that turns a molecule in 3D to its other look - the second 3D
 style, one step from the right-click menu as from a double-click
@@ -1480,7 +1480,11 @@ on a page), and the **Newman projection** (`newman`).
   the pointer is, eased over from its position, stays where let go and changes places with no group (on another atom, it keeps to its positions,
   as a free drop never lands on one); it then stands as drawn by hand. Let go unpaused toward the other position while a group holds it, the two
   groups change places, each carried whole, as one undo step; a group drawn off both positions goes to the nearer free one, and only with both
-  held by other groups does the drag go as any (`projectionDrop`, utils/dropOutcome, MovePreview2D).
+  held by other groups does the drag go as any (`projectionDrop`, utils/dropOutcome, MovePreview2D). A position is reached however near the
+  drawing's own atoms and positions lie to it - a fused pair's short ones, 0.29 to 0.36 bonds from an atom or from the next one's end, an
+  eclipsed Newman pair's spokes, 0.21 apart - and only an atom standing on it (within `PLACE_CLEAR`, 0.15 bonds) keeps the group where it was;
+  the preview shows the group at the position it goes to - its own, where it stays - never on an atom beside it. Known answers (`chairExchange.test.ts`): at every atom
+  with two positions of the 4 chairs and the 72 fused pairs the tool draws, both ways, with every other position open or held.
   At a ring-fusion atom of a pair of chairs the tool fused (*Fusing*), which has one position, the place the other ring's bond holds there is
   one to let the group go on too (the maintainer, 2026-12-02: a chemist does this on paper to see the compound with the other junction). Let go
   unpaused on that bond - by it, from its first third out to a little past the atom it leads to - the group and that bond change places - the configuration at that atom turned, at no other - and the pair is drawn again,
@@ -2111,7 +2115,9 @@ interface does under the press, its wider shadow drawn in to half.
   centre it states: hashes drawn narrow at their far end, which state the
   centre at their wide end, become a wedge narrow at that centre, and a
   line of hashes that states a centre a wedge narrow at it; a wedge that
-  states nothing - narrow at its far end - is left as it is. Part of a
+  states nothing - narrow at its far end - is left as it is. A double
+  bond's second line on a side the chemist picked stays beside the same
+  groups. Part of a
   structure turned over keeps every configuration too: a centre turned
   with only some of its neighbours, or one that stays while a neighbour is
   turned, has its wedges and hashes exchanged or kept, all together,
@@ -2581,6 +2587,11 @@ Both go together, because both touch every layer.
   efavirenz's alkyne stood 0.2 of a bond into the C≡C, a spike between its
   outer lines) - and its two corners are rounded like any free corner (they
   were left sharp).
+  Where a bond goes on from it at an angle - the CH2OH of a glucose drawn on a wedge, an ethyl - the end is cut
+  along that bond, and the corner on the other side of the atom from it is free too, and rounded alike: by half
+  a line's width, the point alone, the wedge's edges, its length and its width as they were. A corner keeps its
+  point only where a line runs on from it (`runsOnFrom`), as at an isopropyl's two bonds; hashes, dots, a wave
+  or the gap after a dash are no line to run on, and the corner there is rounded.
 - **Two thick bonds at a bare atom** - a wedge's wide end and a bold bond,
   or two bold bonds - are joined to each other alone, one thick line round
   the corner, whatever thin bonds meet the atom too (a group up or down at a
@@ -3838,7 +3849,11 @@ All hover-based, as above.
     *Open* or *Filled* (each one row); *Dashed*; *Colour…*; *Delete arrow*.
     Its ends are dragged onto another atom as an electron-pushing arrow's
     are; an atom deleted takes the arrows on it in the same step, and undo
-    brings both back.
+    brings both back. So does an H a label no longer writes: the arrow on
+    the H of an OH goes as the OH is made O - by a double bond, a bond
+    drawn on it, a negative charge - or retyped as Cl or OCH3; an arrow on
+    the O itself stays, and so does one on an OH retyped NH2. *Expand
+    abbreviation* on CO2H leaves it on the H of the acid's OH.
   - In the bonds' ink, unless the style gives arrows between atoms a colour
     of their own (Settings, the drawing style, *Arrows between atoms*) or
     the arrow is given one from its menu. Drawn the same on the canvas, in
@@ -3943,7 +3958,26 @@ All hover-based, as above.
   - **Kinds**, on its menu's *Kind* row: a reaction's; an equilibrium's - two
     lines, a half head on the outer side of each, pointing either way, or
     full heads; a retrosynthetic arrow - two lines and an open head across
-    them; and a reaction that does not go, crossed out at its middle.
+    them; a reaction that does not go, crossed out at its middle; and a
+    dipole arrow - its tail crossed by a bar as wide as its head, as far
+    along as it reaches to either side, so that the tail reads as a plus
+    sign, whole where the line is dashed.
+  - **An equilibrium's lengths**, on the *Lengths* row its menu has: even;
+    forward longer, the line to its point the longer; or backward longer,
+    the line back to its tail. The shorter is six tenths of the longer,
+    about its middle (along the line, where it turns), its head as large.
+    The arrow stays as long as it was, and its handles, words and what is
+    read from it stay as they were: an equilibrium of any lengths is read
+    as drawn. Given a longer line, the other draws in to its length, and
+    out again, rather than jumping there. Another kind given for a while
+    leaves the lengths as they were.
+  - **A dipole arrow** shows a direction by one molecule and stands between
+    no structures. It means no reaction, and what reads a drawn reaction or
+    scheme passes it over as if it were not there (`lib/chem/reactionScheme`
+    `betweenStructures`): the molecule by it copies as its own SMILES, and a
+    reaction with one drawn by a molecule is still one reaction. It says
+    nothing of which end is negative: two conventions are in use, pointing
+    opposite ways, so that the sense drawn is the chemist's to say.
   - **Heads**, a reaction's and a crossed-out one's: at its point, or at
     both ends (a resonance arrow). A plain line with no head is a shape
     (docs/PRESENTING.md, *Shapes*).
