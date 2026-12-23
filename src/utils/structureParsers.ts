@@ -2,6 +2,7 @@ import { ELEMENTS, elementOf, singleBondRadius } from "../lib/chem/elements";
 import type { Molecule, ParsedAtom, ParsedBond, StereoGroup } from "../lib/chem/molecule";
 import { readSDfile, type CtMolecule } from "../lib/chem/ctfile";
 import { stereoGroupNamed } from "../lib/chem/perception/stereo/configuration";
+import { quadrupleOf } from "../lib/chem/quadrupleSgroup";
 
 // (a file's molecule is the one in lib/chem/molecule; the names it had here)
 export type { Molecule };
@@ -15,6 +16,9 @@ export type Bond = ParsedBond;
  */
 export function fromCtfile(ct: CtMolecule): Molecule {
   const groups = stereoGroupsOf(ct);
+  // (its quadruple bonds, triple ones to the file: a valence the file sets on an atom of one counts it as three, the core as four)
+  const quadruple = new Set(ct.sgroups.flatMap((g) => quadrupleOf(g, ct.bonds) ?? []));
+  const onQuadruple = (i: number) => [...quadruple].filter((k) => ct.bonds[k].a1 === i || ct.bonds[k].a2 === i).length;
   const atoms: Atom[] = ct.atoms.map((a, i) => ({
     x: a.x,
     y: a.y,
@@ -28,17 +32,17 @@ export function fromCtfile(ct: CtMolecule): Molecule {
     ...(a.mass ? { isotope: a.mass } : {}),
     ...(a.rgroups?.length ? { rgroups: a.rgroups } : {}),
     ...(a.list ? { list: a.list } : {}),
-    ...(a.valence != null ? { valence: a.valence } : {}),
+    ...(a.valence != null ? { valence: a.valence + onQuadruple(i) } : {}),
     ...(a.hCount != null ? { hCount: a.hCount } : {}),
     ...(a.map ? { map: a.map } : {}),
     ...(a.invRet ? { invRet: a.invRet } : {}),
     ...(a.exactChange ? { exactChange: true } : {}),
     ...(groups.atoms.get(i) ? { stereoGroup: groups.atoms.get(i) } : {}),
   }));
-  const bonds: Bond[] = ct.bonds.map((b) => {
+  const bonds: Bond[] = ct.bonds.map((b, k) => {
     const code =
       b.stereo === "up" ? 1 : b.stereo === "down" ? 6 : b.stereo === "either" ? (b.type === 2 ? 3 : 4) : undefined;
-    return { a1: b.a1, a2: b.a2, order: b.type, ...(code ? { stereoCode: code } : {}) };
+    return { a1: b.a1, a2: b.a2, order: b.type, ...(code ? { stereoCode: code } : {}), ...(quadruple.has(k) ? { quadruple: true as const } : {}) };
   });
   return { atoms, bonds, ct };
 }

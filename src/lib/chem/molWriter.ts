@@ -5,10 +5,12 @@ import { placedAbbreviation } from "./abbreviationPlace";
 import { COORDINATION_BOND, type AbbreviationStructure, type AtomChem, type BondChem, type SgroupMark } from "./molecule";
 import { ladderElement, valenceCounts, valencesAt, type CountedAtom, type CountedBond, type Radical } from "./perception/hydrogens";
 import { overBonded, type OverBond } from "./perception/overBonded";
+import { bondingPairs, isQuadruple } from "./perception/graph";
 import { halogens, metal } from "./perception/elements";
 import { valenceOrders } from "./perception/kekule";
 import { ELEMENTS } from "./elements";
 import { TABLE_MASS } from "./ctfile";
+import { QUADRUPLE_FIELD } from "./quadrupleSgroup";
 import { atTrueSize } from "./magnified2d";
 import { greatest, least } from "./lists";
 import { isMetal } from "../layout/perceive";
@@ -282,7 +284,9 @@ export function overBondedDrawn(model: WriterModel): Map<number, OverBond> {
   });
   // (its hydrogens stated: a count set, or what a valence set leaves past its bonds - a [BH3]'s three)
   const orders = out.atoms.map(() => 0);
-  for (const b of bonds) if (!b.hydrogen) [orders[b.a], orders[b.b]] = [orders[b.a] + b.order, orders[b.b] + b.order];
+  // (a quadruple bond, of order 3, said to be one: four pairs at each end)
+  for (const q of out.bonds.filter(isQuadruple)) for (const b of bonds) if (b.a === index.get(q.a) && b.b === index.get(q.b)) Object.assign(b, { quadruple: true });
+  for (const b of bonds) if (!b.hydrogen) [orders[b.a], orders[b.b]] = [orders[b.a] + bondingPairs(b), orders[b.b] + bondingPairs(b)];
   const stated = (a: WriterAtom, i: number) => a.hCount ?? (a.valence != null ? Math.max(0, a.valence - orders[i]) : undefined);
   const atoms = out.atoms.map((a, i) => {
     const hs = stated(a, i);
@@ -329,7 +333,9 @@ type Group = {
 
 /**
  * Every Sgroup to write: the abbreviations written out, then the groups
- * the atoms carry (SgroupMark), each once, in the order they first come.
+ * the atoms carry (SgroupMark), each once, in the order they first come,
+ * then the data that says of a triple bond that it is a quadruple one
+ * (./quadrupleSgroup).
  */
 function groupsOf(model: WriterModel, sups: Sup[]): Group[] {
   const out: Group[] = sups.map((g) => ({ type: "SUP", atoms: g.atoms, label: g.label }));
@@ -363,6 +369,7 @@ function groupsOf(model: WriterModel, sups: Sup[]): Group[] {
   parents.forEach((p, k) => {
     if (p != null && at.has(p)) out[k].parent = at.get(p);
   });
+  for (const b of model.bonds) if (isQuadruple(b)) out.push({ type: "DAT", atoms: [b.a, b.b], field: QUADRUPLE_FIELD });
   return out;
 }
 
@@ -780,6 +787,9 @@ function readerOrder(type: number, el: string, first: boolean): number {
  *   higher valence with an H;
  * - (d) a P, an S or an Se bonded to a metal, whose step the core chooses by its bonds to non-metals alone - a phosphine on Pd read as
  *   P(V) with an H otherwise.
+ * An atom of a quadruple bond states its valence too, whatever its element: a file has a triple bond there (./quadrupleSgroup), and a
+ * reader would fill the fourth place with an H - C2's carbons read as ethyne's.
+ *
  * Each states its bonds' orders as a reader sums them (`readerOrder`) and the hydrogens the core gives it, so that the hydrogens a
  * reader leaves are the core's. An atom whose valence or hydrogen count is set already keeps it; an H, and an atom that is no
  * element's (a label, a star, a list), states none. Not stated: an O that an N, S or P lends its pair to by an arrow - the core counts
@@ -790,12 +800,14 @@ function statedValences(atoms: readonly StatedAtom[], bonds: readonly StatedBond
   const written = atoms.map(() => 0);
   const lent = atoms.map(() => false);
   const onMetal = atoms.map(() => false);
+  const onQuadruple = atoms.map(() => false);
   for (const b of bonds) {
     for (const [end, other] of [
       [b.a, b.b],
       [b.b, b.a],
     ]) {
       written[end] += readerOrder(b.type, atoms[end].el, end === b.first);
+      if (isQuadruple(b)) onQuadruple[end] = true;
       // (an arrow lends from its first atom, a: perception/hydrogens `valenceOrder`)
       if ((b.dative || b.coordination) && (metal.has(atoms[other].el) || (b.dative && end === b.a))) lent[end] = true;
       if (metal.has(atoms[other].el)) onMetal[end] = true;
@@ -804,6 +816,7 @@ function statedValences(atoms: readonly StatedAtom[], bonds: readonly StatedBond
   return atoms.map((a, i) => {
     if (a.bare) return written[i];
     if (!a.element || a.set || a.el === "H") return null;
+    if (onQuadruple[i]) return written[i] + hs[i];
     const differs =
       valencesAt(a.el).length === 0 || (a.el === "C" && lent[i]) || (halogens.has(a.el) && written[i] > 1) || (ladderElement(a.el) && onMetal[i]);
     return differs ? written[i] + hs[i] : null;
@@ -824,6 +837,7 @@ function withStatedValences(model: WriterModel, aliases: Map<number, string>): W
         a,
         b: c,
         order: b.order,
+        ...(isQuadruple(b) ? { quadruple: true } : {}),
         ...(b.dative ? { dative: true } : {}),
         ...(b.coordination ? { coordination: true } : {}),
         ...(b.hydrogen ? { hydrogen: true } : {}),
@@ -842,6 +856,13 @@ function withStatedValences(model: WriterModel, aliases: Map<number, string>): W
     })),
     bonds,
   );
+  // (one set already, a quadruple bond of its atom counted as four: as the file has the bond, as three)
+  for (const b of bonds)
+    if (b.quadruple)
+      for (const end of [b.a, b.b]) {
+        const set = model.atoms[end].valence;
+        if (set != null) stated[end] = (stated[end] ?? set) - 1;
+      }
   return stated.some((v) => v != null) ? { ...model, atoms: model.atoms.map((a, i) => (stated[i] == null ? a : { ...a, valence: stated[i]! })) } : model;
 }
 
