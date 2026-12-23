@@ -54,6 +54,8 @@ const io = vi.hoisted(() => ({
   noLeave: false,
   /** The files another program holds as a save looks in them, so that no one else can read them - let go before it writes. */
   shut: new Set<string>(),
+  /** How many looks at what a file holds those are shut for: let go then. */
+  shutFor: Infinity,
   /** The jobs' folders on this computer, by job id: each file's bytes by its name, and whether another program holds it so that it cannot be read. None, but where a test makes one. */
   folders: new Map<string, Map<string, { data: Uint8Array; held?: boolean; role?: "raw" }>>(),
   /** How many files of a job's folder Meno looks at: past it, those it is asked for by name alone besides. */
@@ -153,6 +155,7 @@ vi.mock("./utils/workspace", async (real) => {
     }
   };
   const where: NonNullable<Parameters<typeof all.workspaceFile>[2]>["where"] = async (target, saved, _p, asked, _w, lost = []) => {
+    if (io.shutFor-- <= 0) io.shut.clear();
     const [there, beside, last] = [target, `${target}.bak`, saved].map(inIt);
     const found = asked.map(({ sha256: sha }) => (there?.has(`files/${sha}`) ? { from: target, size: 1, packed: 1 } : beside?.has(`files/${sha}`) ? { from: `${target}.bak`, via: target, size: 1, packed: 1 } : null));
     const missing = [...asked.filter((a, k) => !found[k] && !a.of).map((a) => a.sha256), ...lost];
@@ -167,7 +170,7 @@ vi.mock("./utils/workspace", async (real) => {
       ...theirs.flatMap((k) => (jobs.has(k.job) ? k.files.map(({ name, role, size, sha256 }) => ({ job: k.job, name, role, size, sha256 })) : [])),
       ...bare.map(([sha256, x]) => ({ job: "", name: x.name, role: "" as const, size: x.size, sha256 })),
     ].filter((x) => last!.has(`files/${x.sha256}`));
-    return { found, holds: missing.some((sha) => !last || last.has(`files/${sha}`)) || (jobs.size > 0 && !last), named };
+    return { found, holds: missing.some((sha) => !last || last.has(`files/${sha}`)) || (jobs.size > 0 && !last), shut: !last, named };
   };
   return { ...all, workspaceFile: (...[state, jobs, ways]: Parameters<typeof all.workspaceFile>) => all.workspaceFile(state, jobs, io.most ? { ...ways, most: io.most, where } : ways) };
 });
@@ -262,6 +265,7 @@ afterEach(async () => {
   io.loseStaged = false;
   io.noLeave = false;
   io.shut.clear();
+  io.shutFor = Infinity;
   io.folders.clear();
   io.most = null;
   io.looksAt = Infinity;
@@ -702,10 +706,10 @@ describe("a workspace saved again and again in one session", () => {
     /** A folder of `n` small files of a job, all raw outputs. */
     const small = (n: number): Folder => new Map(Array.from({ length: n }, (_, i) => [`work/${String(i).padStart(3, "0")}.tmp`, { data: new TextEncoder().encode(`made up ${++made}`), role: "raw" as const }]));
     /** A workspace of one step for each of `jobs`, never saved, or (`savedPath`) saved to there. */
-    async function workspaceOf(jobs: string[], savedPath: string | null, kept: KeptJob[] = []) {
+    async function workspaceOf(jobs: string[], savedPath: string | null, kept: KeptJob[] = [], more: readonly WorkflowStep[] = []) {
       const doc = createWorkspaceDocument();
       const store = storeOf(doc);
-      doc.edit("opened", (d) => ({ ...d, steps: jobs.map((job, i): WorkflowStep => ({ id: i + 1, kind: "optimise", x: 0, y: 0, ran: { at: 1, ok: true, said: "done", input: "in", jobs: [job], ...(kept.some((k) => k.job === job) ? { kept: kept.filter((k) => k.job === job) } : {}) } })) }));
+      doc.edit("opened", (d) => ({ ...d, steps: jobs.map((job, i): WorkflowStep => ({ id: i + 1, kind: "optimise", x: 0, y: 0, ran: { at: 1, ok: true, said: "done", input: "in", jobs: [job], ...(kept.some((k) => k.job === job) ? { kept: kept.filter((k) => k.job === job) } : {}) } })).concat(more) }));
       if (savedPath) store.getState().markSavedAs(savedPath, store.getState().writing());
       const files = await tabOf(doc);
       let atoms = 0;
@@ -782,7 +786,7 @@ describe("a workspace saved again and again in one session", () => {
       io.picked = "/made/up/new.meno";
       const { save } = await workspaceOf([A], null);
       const { asked } = await save(["cancel"], "saveAs");
-      expect(asked).toMatchObject({ files: 104, noRoom: { files: 4, only: 0, going: 0, most: "files" }, steps: [{ id: 1, files: 104 }] });
+      expect(asked).toMatchObject({ files: 104, noRoom: { files: 4, only: 0, going: 0, most: "files" }, steps: [{ ids: [1], files: 104 }] });
       expect(io.disk.has(io.picked)).toBe(false);
       expect((await save(["all"], "saveAs")).said).toBe("Saved, but 4 files of steps' jobs are not in the file: a workspace file keeps at most 10,000 files. They are in their jobs' folders. Don't keep raw outputs on a step makes room.");
       expect([inFile(io.picked).data.length, inFile(io.picked).left.map((l) => l.name)]).toEqual([100, ["work/099.tmp", "work/100.tmp", "work/101.tmp", "work/102.tmp"]]);
@@ -795,6 +799,34 @@ describe("a workspace saved again and again in one session", () => {
       expect((await other.save(["no raw"], "saveAs")).said).toBeNull();
       expect(inFile(io.picked, B).names).toEqual(["work/run.out"]);
     });
+
+    it("asks once of a job that several steps have, names them all, and leaves its raw outputs out of the file as it is answered", async () => {
+      io.folders.set(A, new Map([...small(103), ["work/run.out", { data: madeUpOutput(++made * 1000, 100) }]]));
+      // (two more that took its job up again: one of them in a run it keeps)
+      const run = { at: 1, ok: true, said: "done", input: "in", kind: "optimise" as const, jobs: [A] };
+      const more: WorkflowStep[] = [
+        { id: 2, kind: "optimise", x: 0, y: 0, ran: run },
+        { id: 3, kind: "optimise", x: 0, y: 0, runs: [run] },
+      ];
+      io.most = { files: 100, bytes: Infinity };
+      const room = await workspaceOf([A], SAVED, [], more);
+      const { asked, said } = await room.save(["no raw"]);
+      expect(asked!.steps).toMatchObject([{ ids: [1, 2, 3], name: "Optimise 1, Optimise 2, Optimise 3", files: 104 }]);
+      expect([said, inFile(SAVED).names, room.store.getState().steps!.map((s) => s.keepRaw)]).toEqual([null, ["work/run.out"], [false, false, false]]);
+      // (as where it is only large)
+      io.most = null;
+      io.picked = "/made/up/large-shared.meno";
+      const { useAppSettings } = await import("../../../lib/settings/appSettings");
+      const was = useAppSettings.getState().calculations;
+      try {
+        useAppSettings.setState({ calculations: { ...was, largeWorkspaceMB: 0.0001 } });
+        const second = await (await workspaceOf([A], null, [], more)).save(["no raw"], "saveAs");
+        expect([second.asked!.noRoom, second.asked!.steps.map((s) => s.ids)]).toEqual([undefined, [[1, 2, 3]]]);
+        expect([second.said, inFile(io.picked).names]).toEqual([null, ["work/run.out"]]);
+      } finally {
+        useAppSettings.setState({ calculations: was });
+      }
+    }, 20_000);
 
     it("puts the raw outputs left out as it asked back where nothing is written then - cancelled at the next question, or the write failing -, so that the next save keeps those that only the file has", async () => {
       io.folders.set(A, new Map([...small(12), ["work/run.out", { data: madeUpOutput(++made * 1000, 100) }]]));
@@ -924,6 +956,29 @@ describe("a workspace saved again and again in one session", () => {
       io.disk.delete(`${SAVED}.bak`);
       expect((await save()).said).toBeNull();
       expect(io.disk.has(`${SAVED}.bak`)).toBe(false);
+    });
+
+    it("looks in a file that another program held once more as the new one is to be written: let go then, it keeps no copy where nothing is missing, and has what only that file had", async () => {
+      io.folders.set(A, small(12));
+      io.most = { files: 50, bytes: Infinity };
+      const { save } = await workspaceOf([A], SAVED);
+      await save();
+      const names = inFile(SAVED).names;
+      expect(names).toHaveLength(12);
+      for (const [folder, looks] of [[true, 1], [false, 2]] as const) {
+        if (!folder) io.folders.delete(A);
+        io.shut.add(SAVED);
+        io.shutFor = looks;
+        expect([folder, (await save()).said, inFile(SAVED).names, io.shut.size, io.disk.has(`${SAVED}.bak`)]).toEqual([folder, null, names, 0, false]);
+      }
+      // (what is then found in it, and finds no room, asked about as ever)
+      io.most = { files: 10, bytes: Infinity };
+      const before = io.disk.get(SAVED)!.bytes;
+      io.shut.add(SAVED);
+      io.shutFor = 2;
+      const { asked } = await save(["all"]);
+      expect(asked!.noRoom).toMatchObject({ files: 2, only: 2, going: 2 });
+      expect([inFile(SAVED).names.length, io.disk.get(`${SAVED}.bak`)!.bytes === before]).toEqual([10, true]);
     });
 
     it("keeps another workspace's file saved over beside the new one, where it cannot be looked in - held by another program, or no workspace at all - and any it leaves out is found nowhere", async () => {

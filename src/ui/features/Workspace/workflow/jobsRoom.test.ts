@@ -410,8 +410,8 @@ describe("what a save asks and says of job files there is no room for", () => {
     const ask = (was: { short?: true; gone?: true }, n: NoRoom | null, agreed?: number) => roomAsk(steps, { steps: adding, wasShort: !!was.short, wasGone: !!was.gone, noRoom: n }, whole, 500, agreed);
     expect(ask({}, null)).toBeNull();
     const n = said({ files: 4 });
-    expect(ask({}, n)).toEqual({ ...whole, threshold: 500 * 2 ** 20, noRoom: n, steps: [{ id: 3, name: "Conformers", bytes: 100, files: 7 }, { id: 1, name: "Optimise 1", bytes: 900, files: 2 }] });
-    expect(ask({}, { ...n, most: "bytes" })!.steps.map((s) => s.id)).toEqual([1, 3]);
+    expect(ask({}, n)).toEqual({ ...whole, threshold: 500 * 2 ** 20, noRoom: n, steps: [{ ids: [3], name: "Conformers", bytes: 100, files: 7 }, { ids: [1], name: "Optimise 1", bytes: 900, files: 2 }] });
+    expect(ask({}, { ...n, most: "bytes" })!.steps.map((s) => s.ids)).toEqual([[1], [3]]);
     expect(ask({ short: true }, n)).toBeNull();
     expect(ask({ short: true }, said({ files: 4, only: 1, going: 1 }))).not.toBeNull();
     expect(ask({ short: true, gone: true }, said({ files: 4, only: 1, going: 1 }))).toBeNull();

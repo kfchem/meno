@@ -8,6 +8,7 @@ import { clearableJobs, heldJobFile, heldJobSource, holdJobFilesOf, jobFilesEarl
 const J1 = "0b6f5c1e-0000-4000-8000-000000000001";
 const J2 = "0b6f5c1e-0000-4000-8000-000000000002";
 const J3 = "0b6f5c1e-0000-4000-8000-000000000003";
+const J4 = "0b6f5c1e-0000-4000-8000-000000000004";
 const sha = (c: string) => c.repeat(64);
 
 /** A job's folder as src-tauri keptjobs.rs lists it: what it was given, what was read back, its log, and a scratch file. */
@@ -438,15 +439,30 @@ describe("the size warning", () => {
       bytes: 520 * MB,
       threshold: 500 * MB,
       steps: [
-        { id: 2, name: "Optimise 2", bytes: 400 * MB, files: 40 },
-        { id: 3, name: "Conformers", bytes: 90 * MB, files: 9 },
-        { id: 1, name: "Optimise 1", bytes: 20 * MB, files: 2 },
+        { ids: [2], name: "Optimise 2", bytes: 400 * MB, files: 40 },
+        { ids: [3], name: "Conformers", bytes: 90 * MB, files: 9 },
+        { ids: [1], name: "Optimise 1", bytes: 20 * MB, files: 2 },
       ],
     });
     // (the file there past it already; or under the threshold Settings says; or no job files to leave out: nothing asked)
     expect(sizeAsk(steps, jobs, 10 * MB, 600 * MB, 500)).toBeNull();
     expect(sizeAsk(steps, jobs, 10 * MB, null, 1000)).toBeNull();
     expect(sizeAsk(steps, { steps: [], adds: 0 }, 900 * MB, null, 500)).toBeNull();
+  });
+
+  it("names the steps that share a job together, with those that share another of theirs, and what they add as one: its raw outputs are left out only of them all", () => {
+    const MB = 2 ** 20;
+    const run = (jobs: string[]) => ({ at: 1, ok: true, said: "done", input: "in", kind: "optimise" as const, jobs });
+    // (1 and 4 have one job, 4 and 6 another; 5 has it too, and keeps no raw outputs already; 2 and 3 have each its own, 3 no raw outputs)
+    const steps = [step(1, [J1]), step(2, [J2]), step(3, [J3], { keepRaw: false }), step(4, [], { runs: [run([J1]), run([J4])] }), step(5, [J1], { keepRaw: false }), step(6, [J4], { kind: "conformers" })];
+    const rows = (adding: [number, number, number][]) => {
+      const added = adding.map(([id, bytes, files]) => ({ step: id, bytes: bytes * MB, files }));
+      return sizeAsk(steps, { steps: added, adds: 900 * MB }, 0, null, 500)!.steps.map((s) => [s.ids, s.name, s.bytes / MB, s.files]);
+    };
+    const shared = [[1, 4, 6], "Optimise 1, Optimise 4, Conformers", 500, 5];
+    expect(rows([[2, 400, 9], [1, 300, 3], [4, 200, 2]])).toEqual([shared, [[2], "Optimise 2", 400, 9]]);
+    // (and as many as before are named: those of one job are one of them)
+    expect(rows([[1, 300, 3], [4, 200, 2], [3, 90, 1], [2, 80, 1]])).toEqual([shared, [[3], "Optimise 3", 90, 1], [[2], "Optimise 2", 80, 1]]);
   });
 });
 

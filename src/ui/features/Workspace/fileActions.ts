@@ -1064,12 +1064,19 @@ export function useFileActions(nameTab?: (label: string) => void, tabId?: string
               agreed = at.jobs.noRoom?.going ?? null;
               continue;
             }
-            putBack.push(store.getState().leaveRawOut(asked.steps.map((s) => s.id)));
+            putBack.push(store.getState().leaveRawOut(asked.steps.flatMap((s) => s.ids)));
             unstageAll(at);
             at = await made();
           }
         };
         if (!(await agreedTo())) return false;
+        // (the file it is saved over could not be looked in - another program held it - and would be kept beside it for that
+        //  alone: looked in once more, now that it is to be written)
+        if (at.file.shut) {
+          unstageAll(at);
+          at = await made();
+          if (!(await agreedTo())) return false;
+        }
         const write = async () => {
           const { bytes, notKept, lastHolds, overHolds, appended } = at.file;
           // (only now, the size warning answered, what Meno found nowhere sent from what the page holds of it - one at a time:

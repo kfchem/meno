@@ -1380,7 +1380,10 @@ work.meno (zip)
   with `keep-old`). So is another workspace's file saved over with Save As,
   where that has something of one in it, or what it has is not known
   (`overHolds`) - or has a file of these steps' jobs that would be nowhere
-  once it is replaced (*A step's jobs*, below). Never over a copy
+  once it is replaced (*A step's jobs*, below). Either, where it could not
+  be looked in, is looked in once more as the new one is to be written
+  (`shut`; `saveTo`): let go by then, what it holds is known, and taken
+  from it. One of no bytes at all holds nothing. Never over a copy
   kept before, which may hold more: `aspirin.meno.bak`, else `aspirin.meno.1.bak`,
   `aspirin.meno.2.bak` and on. The same file under a second name where the
   file system has them (a hard link: everything it had with it, and
@@ -1632,7 +1635,10 @@ left out, with its size.
 - **A job of two steps.** A step run on what another was run on, alike in
   all, takes the other's job up again: the two have one job. Its raw outputs
   are left out only where both steps say *Don't keep raw outputs*, and are
-  counted to one that keeps them.
+  counted to one that keeps them. So the question a save asks (*Asked, and
+  said*; *A size warning*, below) names such steps together, as one of its
+  largest, and *Don't keep their raw outputs* is answered for each of them
+  (`stepsNamed`).
 - **A name Windows does not open as it is.** A program may name a file or a
   folder in a way Windows takes for another - it leaves out the dot or the
   space a name ends in, so that `run.out.` would be read as `run.out` - or
