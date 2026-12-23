@@ -63,7 +63,7 @@ import { workspace3dOf } from "../../../../../lib/chem/workspaceStyle3d";
 import { firstTurn } from "../../utils/firstTurn";
 import { noteTurns } from "../turnJournal";
 import { fischerCentres, fischerWedges } from "../../utils/fischer";
-import { byItsAtoms, hasSteps, placedAgain, putInPlace, slideCut, slideReplaced, slideStepsSettled, standsOn, thingBack, thingLists, thingOpened } from "../../presenting/slideSteps";
+import { byItsAtoms, hasSteps, placedAgain, putInPlace, slideCut, slideReplaced, slideStepsSettled, thingBack, thingLists, thingOpened } from "../../presenting/slideSteps";
 
 type SetState = StoreApi<EditorState>["setState"];
 type GetState = StoreApi<EditorState>["getState"];
@@ -892,7 +892,8 @@ export const createModelSlice = (
     const pdfShown = ws.pdfShown != null ? ws.pdfShown + 1 : null;
     // (what its file held that could not be read: said on every save - and, opened as the document, its file kept beside the first saved over it; opened into one, never its file to keep)
     const leftOnOpen = start ? (ws.leftOut ? { left: ws.leftOut, kept: false } : null) : ws.leftOut ? { left: leftTogether(get().leftOnOpen?.left, ws.leftOut), kept: true } : get().leftOnOpen;
-    set((prev: EditorState) => ({ ...prev, turns3d, frames3d, lists3d, stacksShown, heldShown, recordsShown, model: shownModel(prev.fullModel, recordsShown), textShown: shown ?? texts[0]?.id ?? textsLost[0]?.id ?? null, pdfShown, textsOpen: shown != null || pdfShown != null, leftOnOpen }));
+    // (another page, as one opened at the start is: store/index)
+    set((prev: EditorState) => ({ ...prev, pageKey: crypto.randomUUID(), turns3d, frames3d, lists3d, stacksShown, heldShown, recordsShown, model: shownModel(prev.fullModel, recordsShown), textShown: shown ?? texts[0]?.id ?? textsLost[0]?.id ?? null, pdfShown, textsOpen: shown != null || pdfShown != null, leftOnOpen }));
   },
 
   /** A file opened over what the canvas holds: one step, arrow and all. */
@@ -1103,7 +1104,7 @@ export const createModelSlice = (
       const { doc: withSheets, ids: sheetsAdded } = ops.addSheets(withInks, sheets.map(({ id: _, ...t }) => t));
       sheetIds = sheetsAdded;
       // (the slides last, their steps on what was pasted with them - of its pictures and sheets, those that were)
-      const opened = thingBack(thingOpened((id) => idOf.get(id), thingLists(withSheets, d)), standsOn(d));
+      const opened = thingBack(thingOpened((id) => idOf.get(id), thingLists(withSheets, d)));
       const drawn = slides.length
         ? ops.addSlides(withSheets, slides.map((s, i) => (cutHere[i] ? { ...slideCut(cutHere[i]!.slide, back!.on, onPasted), x: s.x, y: s.y, w: s.w, h: s.h } : slideReplaced(s, onPasted))), opened)
         : withSheets;

@@ -476,9 +476,21 @@ describe("the steps in a copy", () => {
     const part = cut(e);
     other.state().pasteModel(centredAt(part, away));
     expect(other.state().slides.map((s) => s.steps)).toEqual([undefined, undefined]);
-    // (and a file opened in this one's place)
-    e.state().openWorkspace(readWorkspace(workspaceText(other.state()))!);
-    e.state().pasteModel(centredAt(part, away));
-    expect(e.state().slides.map((s) => s.steps)).toEqual([undefined, undefined, undefined]);
+  });
+
+  it("cut alone and pasted once another file is open in the page's place, a slide has no step on what has the same names there", () => {
+    type E = ReturnType<typeof editor>;
+    // (the file: the page itself as it stands with the slide cut, opened over it; and a drawing put in place of the page's, or opened as a page of its own)
+    for (const open of [(e: E) => e.state().openWorkspace(readWorkspace(workspaceText(e.state()))!), (e: E) => e.state().replaceModel(chain(1, 3, 0)), (e: E) => e.state().openModel(chain(1, 3, 0))]) {
+      const e = editor();
+      e.put(1, { things: [{ structure: 1 }] });
+      e.state().selectSlides([2]);
+      const part = cut(e);
+      open(e);
+      expect(e.state().model.atoms.some((a) => a.id === 1)).toBe(true);
+      e.state().pasteModel(centredAt(part, away));
+      expect(e.state().slides.at(-1)).toMatchObject({ y: 100 });
+      expect(e.state().slides.flatMap((s) => s.steps ?? [])).toEqual([]);
+    }
   });
 });

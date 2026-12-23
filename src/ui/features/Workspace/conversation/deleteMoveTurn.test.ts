@@ -15,6 +15,7 @@ import { setConnectionMaker } from "./connections";
 import { refusalSaid } from "./said";
 import { scriptedModel } from "./scripted";
 import { callTool } from "./tools";
+import { changeTool } from "./table";
 import { scopeOf } from "./turn";
 
 const AT = { x: 10, y: 10 };
@@ -231,6 +232,8 @@ describe("a conversation deletes", () => {
     p.store.getState().keepConversationChanges(p.id);
     p.doc.undo();
     expect(p.doc.getState().slides).toEqual(before);
+    // (called at once, not in a turn: the same is said)
+    expect(changeTool(() => p.doc.getState(), p.store.getState(), scopeOf(p.doc.getState().conversations![0]), "change", { command: "delete", ids: ["arrow:1"] })).toMatchObject({ ok: true, value: { slideSteps: "1 step of the talk's slides went with what it showed; 1 step of the talk's slides shows less than before" } });
     // (an atom of the structure alone: each step is on what is left of it, and nothing is said)
     const q = talk();
     await q.turn({ command: "delete", ids: ["atom:1"] });

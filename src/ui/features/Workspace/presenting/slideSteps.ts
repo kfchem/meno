@@ -519,13 +519,11 @@ export const slideCut = (slide: Slide, copied: (t: Thing) => ThingAt | null, wer
     return (at && were(at)) ?? t;
   });
 
-/** How the page names what `slideCut` names: what was `pasted` (`thingOpened`), and else what is on the page still (`there`). */
+/** How the page names what `slideCut` names: what was `pasted` (`thingOpened`), and else by its own name - what is not there any more leaves the steps as they settle. */
 export const thingBack =
-  (pasted: (t: ThingAt) => Thing | null, there: (t: Thing) => boolean) =>
-  (t: ThingAt | Thing): Thing | null => {
-    const one = "id" in t ? null : pasted(t);
-    return one ?? ("at" in t || !there(t) ? null : t);
-  };
+  (pasted: (t: ThingAt) => Thing | null) =>
+  (t: ThingAt | Thing): Thing | null =>
+    "id" in t ? t : (pasted(t) ?? ("at" in t ? null : t));
 
 /** A page's things of each kind, in the order it keeps them - only those put after `before` had its own, where given: what a paste put down. */
 export function thingLists(page: StepPage, before?: StepPage): Record<ThingKind, readonly { id: number }[]> {

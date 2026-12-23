@@ -200,6 +200,13 @@ describe("a step on what a workflow's step gave", () => {
     andBack(e, e.was, [[first], [second]]);
   });
 
+  it("one given stands for one alone: of two alike, one comes again - the other's step goes, said", () => {
+    const e = ran(molecules([row("CO", "a"), row("CO", "b")]));
+    e.run(molecules([row("CO", "a")]));
+    andBack(e, e.was, [[e.gave()[0]]]);
+    expect(said).toEqual([ONE]);
+  });
+
   it("is on the one at its place, where as many came as before and it is of another compound: its input corrected", () => {
     const e = ran(molecules([row("CO", "a"), row("CN", "b")]));
     e.run(molecules([row("CS", "a"), row("CN", "b")]));

@@ -7,7 +7,7 @@ import { connectStoreToDocument, createEditorStore } from ".";
 import { ACS_1996 } from "../../../../lib/chem/style";
 import { createWorkspaceDocument } from "../document";
 import { marksOf } from "../presenting/stepMarks";
-import { seenFor } from "../presenting/stepsOnStacks";
+import { seenFor, stepsOnStacks } from "../presenting/stepsOnStacks";
 import { stepsLit } from "../presenting/stepThings";
 import { thereNow, thingsAway } from "../presenting/talk";
 import { talkFadesOf } from "../presenting/talkFades";
@@ -90,6 +90,13 @@ describe("a step on a stack of molecules in 3D", () => {
     expect(thingsAway(e.state(), e.state().presenting!)).toEqual(["molecule:1", "molecule:2", "molecule:3"]);
   });
 
+  it("makes what the stack shows another thing, and another thing what it shows", () => {
+    const e = page([]);
+    e.state().showInStack(5, 2);
+    const step = (from: Thing, into: Thing): SlideStep => ({ id: 1, motion: "morph", things: [from], into, start: "click", seconds: 1 });
+    expect(stepsOnStacks(e.state())([step(mol(1), mol(4)), step(mol(4), mol(3))])).toEqual([step(mol(2), mol(4)), step(mol(4), mol(2))]);
+  });
+
   it("laid out as a grid, each is itself", () => {
     const e = page([{ things: [mol(1)] }], true);
     e.state().present(0);
@@ -152,6 +159,21 @@ describe("a step on a stack of drawings", () => {
     f.state().selectStepThings(1);
     expect([...f.state().sel.atoms].sort((a, b) => a - b)).toEqual([11, 12, 13]);
     expect(stepsLit(f.state())).toEqual([1]);
+  });
+
+  it("is there on the slide the stack lies on, whichever record is turned up, before a later slide's step brings it", () => {
+    const e = page([]);
+    const steps: SlideStep[] = [{ id: 1, motion: "in", things: [{ structure: 21 }], start: "click", seconds: 0.5 }];
+    e.doc.edit("steps", (d) => ({ ...d, slides: d.slides!.map((s) => (s.id === 2 ? { ...s, steps } : s)) }));
+    e.state().showRecord(7, 1);
+    e.state().present(0);
+    expect(drawnThere(e)).toEqual([21]);
+    // (nor is any of those out of sight away: turning to another changes nothing of what is there)
+    expect(thingsAway(e.state(), e.state().presenting!)).toEqual([]);
+    e.state().showRecord(7, 2);
+    expect(drawnThere(e)).toEqual([31]);
+    e.state().presentAt(1);
+    expect(drawnThere(e)).toEqual([]);
   });
 
   it("stays on the stack as its record is deleted", () => {
