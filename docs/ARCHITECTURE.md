@@ -47,7 +47,8 @@ src/
   lib/entry.ts            the entry record a workflow's molecule is (docs/WORKFLOWS-FOUNDATION.md, PR 1)
   lib/chem/identity.ts    a structure's identity (its canonical text, Kekulé-free) and symmetry: orbits from the
                           automorphisms Clean-up's canonical search finds, and the group they generate, capped
-  lib/doc/                documents and undo; savers.ts; menoFile.ts: the workspace file, a zip
+  lib/doc/                documents and undo; savers.ts; beingWritten.ts, closing.ts: the files being
+                          written, and the window's closing, which waits for them; menoFile.ts: the workspace file, a zip
                           (mimetype, workspace.json, files kept by SHA-256), written off the page
                           (menoFileWorker.ts) - docs/FILE-IO.md, *The workspace file*
   lib/roles/              the roles' workers (RDKit's, for now): client, sidecar, the MOL blocks they are asked about
@@ -473,8 +474,9 @@ The page itself can stop under Meno: the system takes its process away
   window stopped working again, soon after it was started again." or
   "Meno's window stopped working.", what was not saved, the save, "Meno
   will close."), and Meno closes as a quit closes it once it is
-  dismissed (`RunEvent::Exit`: its sidecars ended; a running job goes on
-  apart from Meno, as after any quit). A save being written is waited for
+  dismissed (`RunEvent::Exit`: its sidecars ended, a file still being
+  written given a moment and else given up - `underway.rs`; a running job
+  goes on apart from Meno, as after any quit). A save being written is waited for
   first, at most `CLOSE_WAIT`, half a minute, as the window shows nothing
   meanwhile; past it the message says "that save had not ended: once Meno is
   started again, open Route.meno to see what it holds." Stops after Meno has
@@ -1759,6 +1761,7 @@ closing quits Meno once they have been asked to stop.
 | `pdf_figure_raw` | `ui/features/Workspace/utils/pdfStructures.ts` | The same as `pdf_figure`, as its JSON in bytes: a worker unpacks it (`structuresRead`), so that megabytes of paths are never parsed on the drawing's thread. |
 | `write_document` | `lib/io/writeDocument.ts` | A document the chemist chose where to put - saved, exported, a picture, a PDF - written whole or not at all: beside it first, then put in its place, the file there left as it was where anything fails, and what it had besides its bytes kept; with `keep-old`, the file there kept beside it first as `<name>.bak`; only where the fs plugin's scope lets the page write (`savefile.rs`; docs/FILE-IO.md, *Save and Export*). |
 | `write_app_file` | `lib/io/writeDocument.ts` | One of Meno's own files - its settings, its environments' notes - written whole or not at all, as a document is; only a path inside Meno's data folder or its local one, and in none of the folders whose contents Meno or a plugin runs (`savefile.rs`; `folders.rs` `RUN`). |
+| `leave_at_once` | `lib/doc/unsavedWork.ts` | *Leave at once* pressed as Meno closes: the documents still being written are given up as it goes, not waited for (`underway.rs`; docs/FILE-IO.md, *Not closed on a file being written*). |
 | `font_families` | `ui/fonts/typefaces.ts` | Every typeface installed (fontdb), for the label typeface picker. |
 | `font_file` | `ui/fonts/typefaces.ts` | One family's regular face as a font file of its own - out of its collection, its character map made plain (`fonts.rs`). |
 | `clipboard_write`, `clipboard_read`, `clipboard_takes` | `lib/clipboard.ts` | The system clipboard, for structures: what a copy puts on it, in place of what was there; the first of the kinds asked for that it holds; the kinds a copy may put on it on this platform (`clipboard.rs`). |
@@ -2180,7 +2183,8 @@ to be able to work with nothing going out at all.
   now* closes the window, so that unsaved work is asked about first; the
   restart is kept by the page alone till the window is left for good
   (`windowLeft`, lib/update.ts: *Cancel*, or a save that does not happen,
-  forgets it), then asked of Meno (`update_restart`), which quits - the
+  forgets it; a file still being written is waited for first, as at any
+  closing), then asked of Meno (`update_restart`), which quits - the
   update installed as it does (`install_on_exit`) - and is started again by
   the quit itself, whatever the install came to. On Windows
   the installer is left in a folder of the temporary directory

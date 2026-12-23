@@ -18,6 +18,7 @@ import { EditorProvider, storeOf } from "./store";
 import { createWorkspaceDocument } from "./document";
 import { useFileActions, type FileActions } from "./fileActions";
 import { holdJobFilesOf } from "./workflow/keptJobs";
+import { allWritten, namesBeingWritten } from "../../../lib/doc/beingWritten";
 import { JOB_FILE_MEDIA, menoFileBytes, readMenoFile, type KeptData, type MenoFile } from "../../../lib/doc/menoFile";
 import { sha256Hex } from "../../../lib/binary/sha256";
 import type { Appended } from "../../../lib/io/writeDocument";
@@ -455,6 +456,31 @@ describe("a workspace saved again and again in one session", () => {
     }
   }, 60_000);
 
+  it("takes the question for cancelled once its tab is closed - or is, as it comes to ask: nothing written, and nothing left asking for Meno's closing to stop at", async () => {
+    const { useAppSettings } = await import("../../../lib/settings/appSettings");
+    const was = useAppSettings.getState().calculations;
+    ROLE = "raw";
+    try {
+      const { files } = await savedThen(() => null);
+      useAppSettings.setState({ calculations: { ...was, largeWorkspaceMB: 0.01 } });
+      const unmount = mounted.pop()!;
+      let saving: Promise<unknown> = Promise.resolve();
+      await act(async () => void (saving = files().save()));
+      for (let i = 0; i < 100 && !files().sizeAsked; i++) await act(async () => void (await new Promise((r) => setTimeout(r, 5))));
+      expect(files().sizeAsked).not.toBeNull();
+      expect(await allWritten()).toEqual({ how: "asks" });
+      await unmount();
+      expect(await saving).toBe(false);
+      // (closed before it asks: the same)
+      expect(await files().save()).toBe(false);
+      expect(await allWritten()).toEqual({ how: "written" });
+      expect([io.disk.has(SAVED), io.pieces, io.staged.size]).toEqual([false, [], 0]);
+    } finally {
+      useAppSettings.setState({ calculations: was });
+      ROLE = "read";
+    }
+  });
+
   it("asks how large a save may be before anything is looked for whole or sent: Cancel sets nothing down, and without raw outputs none of them is sent", async () => {
     const { useAppSettings } = await import("../../../lib/settings/appSettings");
     const was = useAppSettings.getState().calculations;
@@ -472,6 +498,8 @@ describe("a workspace saved again and again in one session", () => {
         expect(io.pieces).toEqual([]);
         expect(io.staged.size).toBe(0);
         expect(io.asks.every((whole) => !whole)).toBe(true);
+        // (and nothing being written while it is asked: Meno's closing does not wait for it - lib/doc/closing)
+        expect(namesBeingWritten()).toEqual([]);
         await act(async () => void (files().sizeAsked!.answer(answer), await saving));
       };
       await asked("cancel");

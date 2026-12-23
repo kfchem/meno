@@ -42,6 +42,7 @@ mod roaming;
 mod savefile;
 mod tools;
 mod truepath;
+mod underway;
 mod update;
 mod windowseen;
 mod windowstate;
@@ -1571,7 +1572,8 @@ pub fn run() {
             keptjobs::job_file_staged,
             keptjobs::job_files_unstaged,
             keptjobs::job_write_back,
-            keptjobs::job_clear_saved
+            keptjobs::job_clear_saved,
+            underway::leave_at_once
         ])
         .build(context)
         .expect("error while building tauri application")
@@ -1595,6 +1597,8 @@ pub fn run() {
                     ole::shutdown();
                     ole::flush_clipboard();
                 }
+                // a file still being written: a moment to end, else given up, nothing of it left (underway.rs)
+                underway::leave();
                 // a newer Meno, downloaded, goes in as this one quits
                 update::install_on_exit(app);
             }
