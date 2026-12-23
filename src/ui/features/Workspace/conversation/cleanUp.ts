@@ -145,7 +145,8 @@ export function makeCleanUp(d: () => WorkspaceDocument, calls: PageCalls, scope:
   const readBefore = readsOf(before, inScope(before, scope), p.atoms);
   calls.relayout(p.change, p.labels);
   const after = d();
-  if (after.model === before.model) return { ok: false, why: "It is drawn so already: nothing was moved" };
+  // (nothing changed: what it left as drawn, and why, where it left any - the rest drawn so already)
+  if (after.model === before.model) return { ok: false, why: p.left ? sentence(p.left.said) : "It is drawn so already: nothing was moved" };
   const s = inScope(after, scope);
   const there = new Set(after.model.atoms.map((a) => a.id));
   const was = new Set(before.model.atoms.map((a) => a.id));

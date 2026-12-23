@@ -12,7 +12,7 @@ import { styleOf, type DrawingStyle } from "../../../../lib/chem/style";
 import { useAppSettings } from "../../../../lib/settings/appSettings";
 import type { Layout2D } from "../../../../lib/layout/engine";
 import { emptyWorkspaceDocument, endpointsHeld, expandAbbreviation, relayout, writtenAsLabels, type LabelDrawnOut, type WorkspaceDocument, type WrittenAsLabel } from "../document";
-import type { EditorState, Model } from "../store/types";
+import type { EditorState, Model, Sel } from "../store/types";
 import type { Relation } from "../../../../lib/chem/relation";
 import { gapsOfAll, gapsWhereMoved } from "./crossings";
 import { drawingOf, readAs, undrawnHydrogens } from "./drawing";
@@ -253,8 +253,9 @@ export const PART_IN_PERSPECTIVE = "This part is drawn in perspective and stays 
 /**
  * The atoms of `structure` (ids) the selection makes a part of (docs/LAYOUT-2D.md, *A part between fixed neighbours*): its selected
  * atoms and the two ends of each selected bond, widened to whole ring systems - or null where the structure is cleaned whole: where
- * one atom or one bond of it is selected (a bond alone, or with its two ends, is one), none, or where the part widened takes in all of it. The
- * rings are the core's (lib/chem/perception/facts), of the structure's own bonds.
+ * one atom or one bond of it is selected (a bond alone, or with its two ends, is one), none, or where the part widened takes in all of it -
+ * all but the H's drawn at its stereocentres, which the layout counts with their centres and draws where a wedge needs them
+ * (engineLayout `layoutJob`). The rings are the core's (lib/chem/perception/facts), of the structure's own bonds.
  */
 export function partSelected(model: Model, structure: ReadonlySet<number>, atoms: Iterable<number>, bonds: Iterable<number>): number[] | null {
   const own = model.bonds.filter((b) => structure.has(b.a) && structure.has(b.b));
@@ -278,7 +279,47 @@ export function partSelected(model: Model, structure: ReadonlySet<number>, atoms
       grew = true;
     });
   }
-  return part.size < ids.length ? [...part].map((i) => ids[i]).sort((p, q) => p - q) : null;
+  const left = ids.filter((_, i) => !part.has(i));
+  if (!left.length) return null;
+  if (left.every((id) => el.get(id) === "H")) {
+    const centres = new Set([...layoutJob(partOf(model, new Set(ids)), undefined, false, true).folded.values()].flat());
+    if (left.every((id) => centres.has(id))) return null;
+  }
+  return [...part].map((i) => ids[i]).sort((p, q) => p - q);
+}
+
+/**
+ * What Clean-up, having made `before` into `after`, adds to the selection `sel`: each atom new to the drawing - an H drawn to carry a
+ * wedge, an atom of a label drawn out, a haptic bond's star - that is joined, itself or through other new ones, to selected atoms alone,
+ * and each new bond between two selected atoms. So what was selected whole is so still, and what is done next is done to all of it. One
+ * atom or one bond selected of a larger structure names that structure for Clean-up (`partSelected`) and stays the one selected.
+ */
+export function selectionAdded(before: Model, sel: Pick<Sel, "atoms" | "bonds">, after: Model): Sel {
+  const was = new Set(before.atoms.map((a) => a.id));
+  const fresh = after.atoms.filter((a) => !was.has(a.id)).map((a) => a.id);
+  const [atoms, bonds] = [new Set<number>(), new Set<number>()];
+  if (!sel.atoms.size) return { atoms, bonds };
+  const growing = new Set<number>();
+  for (const ids of fragmentsHolding(before, sel.atoms, false)) {
+    const own = before.bonds.filter((b) => sel.bonds.has(b.id) && ids.has(b.a) && ids.has(b.b));
+    const ends = new Set(own.flatMap((b) => [b.a, b.b]));
+    const mine = [...ids].filter((id) => sel.atoms.has(id));
+    if (mine.length === ids.size || own.length + mine.filter((id) => !ends.has(id)).length > 1) for (const id of mine) growing.add(id);
+  }
+  const next = neighboursIn(after, false);
+  const done = new Set<number>();
+  for (const id of fresh) {
+    if (done.has(id)) continue;
+    // (the new atoms joined to one another, and the atoms that were there they are joined to)
+    const [group, on] = [new Set([id]), new Set<number>()];
+    for (const u of group) for (const v of next.get(u) ?? []) (was.has(v) ? on : group).add(v);
+    for (const u of group) done.add(u);
+    if (on.size && [...on].every((v) => growing.has(v))) for (const u of group) atoms.add(u);
+  }
+  const had = new Set(before.bonds.map((b) => b.id));
+  const chosen = (id: number) => growing.has(id) || atoms.has(id);
+  for (const b of after.bonds) if (!had.has(b.id) && chosen(b.a) && chosen(b.b)) bonds.add(b.id);
+  return { atoms, bonds };
 }
 
 /**

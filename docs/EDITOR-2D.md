@@ -3029,7 +3029,14 @@ All hover-based, as above.
   whose wedges say no configuration is laid out with none, ringed, the
   rest as ever (LAYOUT-2D.md, *When the layout cannot draw it right*). An undo, a
   redo or any other edit made while Clean-up is still working ends it
-  quietly: nothing of it is applied and nothing is said.)
+  quietly: nothing of it is applied and nothing is said. A drawing
+  Clean-up lays out just as it is - cleaned up already - is left as it
+  is, with no undo step: a place within a millionth of a bond of the
+  atom's own is the same place, document `relayout`. What it draws anew
+  on what is selected - an H to carry a wedge, the atoms of a label drawn
+  out - is selected with it, so a structure selected whole is so still;
+  one atom or one bond selected stays the one selected: chem/cleanUp
+  `selectionAdded`. Known answers: chem/cleanUpAgain.test.ts.)
   - **A part selected is cleaned alone** (the maintainer, 2026-12-02: with a
     part selected, Clean-up cleans the selected part). With two or more
     atoms or bonds of a structure selected, but not all of it,
@@ -3045,7 +3052,8 @@ All hover-based, as above.
     an icon next to *Clean up this structure* (to its right), which still
     cleans the whole; the key is shown only on the entry it runs - with
     part of a structure selected, not on the entries that clean whole
-    structures. Nothing selected, the whole structure, or
+    structures. Nothing selected, the whole structure - also where only
+    the H's drawn at its stereocentres are not selected - or
     one atom or one bond of it (a bond selected alone, or with its two
     ends, is one): the whole
     structure, as before. Of several structures, one wholly selected is
