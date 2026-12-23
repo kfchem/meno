@@ -182,7 +182,7 @@ export default function App() {
       if (!gone) stopUpdates = startUpdates();
       // the plugins set up here before they came online, asked about once (lib/plugins/usedBefore)
       if (!gone && isTauri()) void getUsedBefore(sayUsedBefore);
-      // chemistry set up from one card, where nothing here reads SMILES yet (lib/plugins/firstSetUp)
+      // chemistry set up from one card, where nothing here makes structures in 3D yet (lib/plugins/firstSetUp)
       if (!gone && isTauri()) void offerFirstSetUp(FIRST_SET_UP);
     })();
     const unwatch = useNetwork.subscribe((s, prev) => {

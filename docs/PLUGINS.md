@@ -2066,7 +2066,7 @@ starts with none in place. As it first starts, it offers to get those again
 
 ### First start
 
-Where no plugin here reads and writes SMILES, nothing was set up here
+Where no plugin here makes structures in 3D, nothing was set up here
 before (that is *Plugins used before*), the card was never answered and
 Meno is online, a card at the edge of the window asks once: *Set up
 chemistry?*, with *Set up* and *Not now* (`lib/plugins/firstSetUp`,
