@@ -45,9 +45,13 @@ export type ModelReply = { text: string; calls?: ToolCall[]; keep?: unknown };
 export type Connection = {
   id: string;
   to: string;
-  /** The request sent; its reply, whole - with `heard`, given each part of its words as it comes, where the connection can. */
-  send(request: ModelRequest, heard?: (text: string) => void): Promise<ModelReply>;
-  /** A reply under way ended where it is - its request failing at once, in `why` - where the connection can end one. */
+  /**
+   * The request sent; its reply, whole - with `heard`, given each part of its words as it comes, where the connection can. `went`:
+   * called as the request goes out, by a connection that waits for anything first - the person's yes, its program's start. One that
+   * failed, or was stopped, without calling it sent nothing.
+   */
+  send(request: ModelRequest, heard?: (text: string) => void, went?: () => void): Promise<ModelReply>;
+  /** What is under way ended where it is - failing at once, in `why`; not gone out yet, it never goes - where the connection can end it. */
   stop?(why: string): void;
   /**
    * Its model is given a picture as a picture - a tool's answer with one (`look`) is sent with it, as an image - where its plugin
@@ -361,17 +365,25 @@ export async function runTurn(o: {
         return { sent: true, stopped: "limit", ...madeSoFar() };
       }
       const request: ModelRequest = { told: toldFor(scopeOf(c)), said: saidToSend(doc.getState(), c, !!connection.pictures), tools: toolsFor(c, looks) };
-      keep([], [{ at: now(), to: connection.to, things: gave, ...(pictured.length ? { pictures: pictured } : {}), chars: chars(withoutPictures(request.said)) + request.told.length }]);
+      // (in the send log as it goes out, not before: one stopped or not allowed till then went nowhere)
+      const carried = { to: connection.to, things: gave, ...(pictured.length ? { pictures: pictured } : {}), chars: chars(withoutPictures(request.said)) + request.told.length };
+      let logged = false;
+      const went = () => {
+        if (!logged) keep([], [{ at: now(), ...carried }]);
+        logged = true;
+      };
       gave = [];
       pictured = [];
       let reply: ModelReply;
       // (its words as they come: shown till the reply is whole)
       let soFar = "";
       try {
-        reply = await connection.send(request, (text) => {
+        const hear = (text: string) => {
           soFar += text;
           o.heard?.(soFar);
-        });
+        };
+        reply = await connection.send(request, hear, went);
+        went();
       } catch (e) {
         // (ended by Stop as it came: what it had said so far kept as its words, and said to have stopped)
         if (o.stop?.()) {
