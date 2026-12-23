@@ -172,18 +172,16 @@ type Again = { asBefore: (input: LayoutInput) => Layout2D; byRules: (input: Layo
 function givenWay(own: LayoutInput, drawn: Layout2D, again: Again): Layout2D {
   if (own.largeRingGives) return drawn;
   const mol = perceive(own);
-  const caged = mol.systems.some((_, i) => cageBlock(mol, i)) ? withCageAsAlone(own, mol, drawn, again) : null;
-  // (with no fault left, nothing a macrocycle that gives could better)
-  if (caged && !faultsSeen(own, mol, caged).some((c) => c > 0)) return caged;
-  const given = givenRing(own, mol, drawn, again);
-  return caged && clearlyBetter(own, mol, caged, given) ? caged : given;
-}
-
-/** A molecule laid out with a cage its large ring runs through drawn as it is alone, where that is better than `drawn`; else null. */
-function withCageAsAlone(own: LayoutInput, mol: Molecule, drawn: Layout2D, again: Again): Layout2D | null {
-  if (!faultsSeen(own, mol, drawn).some((c) => c > 0)) return null;
+  if (!mol.systems.some((_, i) => cageBlock(mol, i))) return givenRing(own, mol, drawn, again);
+  const seen = faultsSeen(own, mol, drawn);
+  if (seen.every((c) => c === 0)) return drawn;
   const caged = again.byRules({ ...own, largeRingGives: true, cageAsAlone: true });
-  return !formsFault(own, caged) && clearlyBetter(own, mol, caged, drawn) ? caged : null;
+  const left = faultsSeen(own, mol, caged);
+  const kept = !formsFault(own, caged) && clearlyBetter(left, seen);
+  // (with no fault left, nothing a macrocycle that gives could better)
+  if (kept && left.every((c) => c === 0)) return caged;
+  const given = givenRing(own, mol, drawn, again);
+  return kept && (given === drawn || clearlyBetter(left, faultsSeen(own, mol, given))) ? caged : given;
 }
 
 /** Everything a drawing is judged by where a molecule is laid out another way, each counted apart: `ringFaults` and `readerCounts`. */
@@ -191,10 +189,9 @@ function faultsSeen(own: LayoutInput, mol: Molecule, out: Layout2D): number[] {
   return [...ringFaults(own, mol, out), ...readerCounts(own, out)];
 }
 
-/** Whether a drawing is no worse than another on any count (`faultsSeen`), and better on one. */
-function clearlyBetter(own: LayoutInput, mol: Molecule, out: Layout2D, than: Layout2D): boolean {
-  const [o, t] = [faultsSeen(own, mol, out), faultsSeen(own, mol, than)];
-  return o.every((c, k) => c <= t[k]) && o.some((c, k) => c < t[k]);
+/** Whether a drawing's counts (`faultsSeen`) are no worse than another's on any, and better on one. */
+function clearlyBetter(counts: readonly number[], than: readonly number[]): boolean {
+  return counts.every((c, k) => c <= than[k]) && counts.some((c, k) => c < than[k]);
 }
 
 /**

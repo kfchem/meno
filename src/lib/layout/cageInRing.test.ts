@@ -1,0 +1,177 @@
+import { describe, expect, it } from "vitest";
+import { measured } from "../../testing/timeouts";
+import { cageSides } from "./cage";
+import { cageBlock, cagesOf } from "./cageInRing";
+import { layout2D, measureLaidOut, type Layout2D } from "./engine";
+import { segmentsCross } from "./geometry";
+import { key, perceive, type LayoutInput } from "./perceive";
+import { notAsGiven } from "./readBack";
+import benchmark from "../../../scripts/layout/molecules.json";
+import { fromSmiles } from "./testdata/fromSmiles";
+import { asSeen, shuffled, SHUFFLE_SEEDS } from "./testdata/shuffled";
+
+// A cage that a large ring runs through is drawn as the cage is alone, the large ring closed round it, where the drawing has a fault
+// otherwise and none is made by it (cageInRing.ts; engine.ts `givenWay`, `cageAsAlone`; docs/LAYOUT-2D.md, *Macrocycles*). The known
+// answers are the drawings themselves, one against another: the same molecule with its large ring cut open far from the cage has the
+// cage alone, and drawn by the rules every cage is drawn by; the cage in the ring has the same distances between all its atoms.
+// Natural products: PubChem's structures.
+
+const halichondrinB = benchmark.molecules.find((m) => m.name === "Halichondrin B")!.smiles!;
+const eribulin = "C[C@@H]1C[C@@H]2CC[C@H]3C(=C)C[C@@H](O3)CC[C@]45C[C@@H]6[C@H](O4)[C@H]7[C@@H](O6)[C@@H](O5)[C@@H]8[C@@H](O7)CC[C@@H](O8)CC(=O)C[C@H]9[C@H](C[C@H](C1=C)O2)O[C@@H]([C@@H]9OC)C[C@@H](CN)O";
+const norhalichondrinB = "C[C@@H]1C[C@@H]2CC[C@H]3C(=C)C[C@@H](O3)CC[C@]45C[C@@H]6[C@H](O4)[C@H]7[C@@H](O6)[C@@H](O5)[C@@H]8[C@@H](O7)CC[C@@H](O8)CC(=O)O[C@@H]9[C@H]([C@H]3C(C[C@@H]4[C@H](O3)C[C@@]3(O4)CC4C(O3)[C@H](C[C@]3(O4)C[C@@H]([C@H]4[C@@H](O3)C[C@H]([C@H](O4)CC(=O)O)O)C)C)O[C@H]9C[C@H](C1=C)O2)C";
+const halichondrinC = "C[C@@H]1C[C@@H]2CC[C@H]3C(=C)C[C@@H](O3)CC[C@]45C[C@@]6([C@H](O4)[C@H]7[C@@H](O6)[C@@H](O5)[C@@H]8[C@@H](O7)CC[C@@H](O8)CC(=O)O[C@@H]9[C@H]([C@H]3[C@H](C[C@@H]4[C@H](O3)C[C@@]3(O4)C[C@H]4[C@@H](O3)[C@H](C[C@]3(O4)C[C@@H]([C@H]4[C@@H](O3)C[C@H](O4)[C@H](C[C@H](CO)O)O)C)C)O[C@H]9C[C@H](C1=C)O2)C)O";
+const satratoxinH = "CC1=CC2C3(CC1)COC(=O)/C=C/4\\CCOC(C4O)(C=CC=CC(=O)OC5C3(C6(CO6)C(C5)O2)C)C(C)O";
+const roridinA = "C[C@@H]1CCO[C@H](/C=C/C=C\\C(=O)O[C@@H]2C[C@@H]3[C@]4([C@]2([C@]5(CCC(=C[C@H]5O3)C)COC(=O)[C@H]1O)C)CO4)[C@@H](C)O";
+const sorangicinA = "C[C@H]1[C@H]2C/C=C/[C@H]3[C@@H]([C@H]4C[C@@H](O3)[C@H](O4)/C=C/C=C\\C=C/C(=O)O[C@H]5C=C[C@H](C/C=C/CC/C=C/[C@@H]([C@@H]([C@H](O2)C[C@@H]1O)O)O)O[C@H]5/C(=C/[C@H](C)CCCCC(=O)O)/C)C";
+const pectenotoxin2 = "C[C@@H]1CCO[C@@]([C@@H]1O)([C@@H]2C[C@@H]3[C@H](O2)/C=C/C(=C/[C@@H](C[C@]4(CC[C@@H](O4)[C@]56CC[C@](O5)(C[C@@H](O6)[C@@H]7C(=O)C[C@@](O7)([C@H]([C@@H]8CC[C@]9(O8)CCC[C@H](O9)[C@H](C(=O)O3)C)O)C)C)C)C)/C)O";
+
+const NONE = { overlaps: 0, crossings: 0, clashes: 0, misshapenRings: 0, wrongDoubles: 0 };
+const faultsOf = (input: LayoutInput, d: Layout2D) => {
+  const { overlaps, crossings, clashes, misshapenRings, wrongDoubles } = measureLaidOut(input, d);
+  return { overlaps, crossings, clashes, misshapenRings, wrongDoubles };
+};
+/** A drawing's distances in bonds of its own (the median). */
+const apartIn = (input: LayoutInput, d: Layout2D) => {
+  const lengths = input.bonds.map((b) => Math.hypot(d.x[b.a] - d.x[b.b], d.y[b.a] - d.y[b.b])).sort((p, q) => p - q);
+  const L = lengths[lengths.length >> 1];
+  return (a: number, b: number) => Math.hypot(d.x[a] - d.x[b], d.y[a] - d.y[b]) / L;
+};
+/** The molecule's cage in a large ring (`cageBlock`) and the atoms of it and the small rings joined to it. */
+const cageIn = (input: LayoutInput) => {
+  const mol = perceive(input);
+  const [found] = mol.systems.flatMap((_, i) => cageBlock(mol, i) ?? []);
+  return found && { ...found, atoms: found.open.systems[found.block].atoms };
+};
+/** The furthest two of `atoms` are from as far apart in one drawing as they, or `as` they are called there, in another. */
+const mostApart = (atoms: readonly number[], p: ReturnType<typeof apartIn>, q: ReturnType<typeof apartIn>, as = (a: number) => a) =>
+  Math.max(...atoms.flatMap((a) => atoms.map((b) => Math.abs(p(a, b) - q(as(a), as(b))))));
+
+describe("a cage that a large ring runs through", () => {
+  const smallest = (input: LayoutInput) => perceive(input).rings.map((r) => r.length).sort((p, q) => p - q);
+
+  it("is a system of its own once the large ring is cut open far from it, and nothing else of the molecule changed", () => {
+    // (bicyclo[2.2.2]octane, a chain of nine from the one bridgehead to the other atom next to it: a ring of twelve)
+    const input = fromSmiles("C1CC2(CC3)CCC3(CC2)CCCCCCCCC1");
+    const it = cageIn(input)!;
+    expect(it.atoms.length).toBe(8);
+    expect(it.open.input.bonds.length).toBe(input.bonds.length - 1);
+    expect(it.open.input.atoms).toEqual(input.atoms);
+    expect(smallest(it.open.input)).toEqual([6, 6]);
+  });
+
+  it("has the small rings joined to it with it: halichondrin B's cage of four rings and the pyran fused on it, seventeen atoms", () => {
+    expect(cageIn(fromSmiles(halichondrinB))!.atoms.length).toBe(17);
+  });
+
+  it.each([
+    ["a cage with no large ring", "C1CC2CCC1CC2"],
+    ["a cage beside a large ring, joined to it by a bond", "C1CC2(CCC1CC2)C3CCCCCCCCCCC3"],
+    ["a large ring through a ring that is no cage", "C1CC2CCCC(O2)CCCCCCCC1"],
+    ["a large ring through two fused rings", "C1CC2CCC3CCCCC3C2CCCCCCCC1"],
+    // (two large rings through one cage: which of them to cut, and the other's shape with it, is not settled)
+    ["a cage in two large rings", "C1CCCCCCC23CCC(CC2)(CC3)CCCCCCCC4(CCCCCCCC1)CCCCCCCCC4"],
+  ])("is none: %s", (_name, smiles) => {
+    expect(cageIn(fromSmiles(smiles))).toBeUndefined();
+  });
+
+  it("is not cut open at a double bond or at a stereocentre, nor in a small ring", () => {
+    for (const smiles of [halichondrinB, eribulin, halichondrinC, roridinA, sorangicinA]) {
+      const input = fromSmiles(smiles);
+      const left = new Set(cageIn(input)!.open.input.bonds.map((b) => key(b.a, b.b)));
+      const [cut, ...more] = input.bonds.filter((b) => !left.has(key(b.a, b.b)));
+      expect(more).toEqual([]);
+      expect(cut.order).toBe(1);
+      expect([input.atoms[cut.a].tetra, input.atoms[cut.b].tetra]).toEqual([undefined, undefined]);
+      expect(perceive(input).rings.some((r) => r.length < 9 && r.includes(cut.a) && r.includes(cut.b))).toBe(false);
+    }
+  });
+
+  it("is drawn as it is alone, whichever cage it is, and nothing else is out of shape for it", () => {
+    for (const [name, smiles] of Object.entries({ halichondrinB, eribulin, norhalichondrinB, satratoxinH, roridinA })) {
+      const input = fromSmiles(smiles);
+      const { open, atoms } = cageIn(input)!;
+      const [here, alone] = [layout2D(input), layout2D(open.input)];
+      expect(mostApart(atoms, apartIn(input, here), apartIn(open.input, alone)), name).toBeLessThan(1e-3);
+      expect(faultsOf(input, here), name).toEqual(NONE);
+      const apart = apartIn(input, here);
+      const outside = input.bonds.filter((b) => !(atoms.includes(b.a) && atoms.includes(b.b))).map((b) => apart(b.a, b.b));
+      expect(Math.min(...outside), name).toBeGreaterThan(0.95);
+      expect(Math.max(...outside), name).toBeLessThan(1.2);
+    }
+  }, measured(9000));
+
+  it.each(Object.entries({ halichondrinB, eribulin, norhalichondrinB, halichondrinC, satratoxinH }))("has every centre and double bond as given: %s", (_name, smiles) => {
+    const input = fromSmiles(smiles);
+    expect(notAsGiven(input, layout2D(input))).toEqual([]);
+  }, measured(3000));
+
+  it.each(Object.entries({ halichondrinB, eribulin, norhalichondrinB, halichondrinC }))("lies on the left, all that hangs from the large ring running to the right: %s", (_name, smiles) => {
+    const input = fromSmiles(smiles);
+    const d = layout2D(input);
+    const { atoms } = cageIn(input)!;
+    const system = perceive(input).systems.find((s) => s.atoms.includes(atoms[0]))!.atoms;
+    const mean = (of: readonly number[], v: readonly number[]) => of.reduce((s, a) => s + v[a], 0) / of.length;
+    const rest = input.atoms.map((_, a) => a).filter((a) => !system.includes(a));
+    expect(mean(rest, d.x) - mean(atoms, d.x)).toBeGreaterThan(Math.abs(mean(rest, d.y) - mean(atoms, d.y)));
+    expect(Math.max(...d.x) - Math.min(...d.x)).toBeGreaterThan(1.2 * (Math.max(...d.y) - Math.min(...d.y)));
+  }, measured(3000));
+
+  it("is the same drawing whatever order the atoms come in", () => {
+    for (const smiles of [halichondrinB, eribulin, satratoxinH]) {
+      const input = fromSmiles(smiles);
+      const first = asSeen(input, layout2D(input));
+      for (const seed of SHUFFLE_SEEDS.slice(0, 2)) {
+        const other = shuffled(input, seed);
+        expect(asSeen(other, layout2D(other))).toEqual(first);
+      }
+    }
+  }, measured(12000));
+});
+
+describe("the side a cage in a large ring is seen from", () => {
+  /** A drawing's bonds of the cage that pass behind others. */
+  const behind = (input: LayoutInput, d: Layout2D, atoms: readonly number[]) => {
+    const at = (a: number) => ({ x: d.x[a], y: d.y[a] });
+    const own = input.bonds.filter((b) => atoms.includes(b.a) && atoms.includes(b.b));
+    return own.flatMap((p, i) => own.slice(i + 1).filter((q) => ![p.a, p.b].some((a) => a === q.a || a === q.b) && segmentsCross(at(p.a), at(p.b), at(q.a), at(q.b)))).length;
+  };
+
+  it("is halichondrin B's for halichondrin C, one bond behind another, not the side its OH alone would have it seen from", () => {
+    const [b, c] = [fromSmiles(halichondrinB), fromSmiles(halichondrinC)];
+    const [cageB, cageC] = [cageIn(b)!, cageIn(c)!];
+    const [ofB, ofC] = [layout2D(b), layout2D(c)];
+    // (the two SMILES name the same atoms in the same order, but for the OH, written last)
+    expect(cageC.atoms).toEqual(cageB.atoms);
+    expect(mostApart(cageC.atoms, apartIn(c, ofC), apartIn(b, ofB))).toBeLessThan(0.6);
+    expect(behind(b, ofB, cageB.atoms)).toBe(1);
+    expect(behind(c, ofC, cageC.atoms)).toBe(1);
+    const alone = layout2D(cageC.open.input);
+    expect(mostApart(cageC.atoms, apartIn(cageC.open.input, alone), apartIn(b, ofB))).toBeGreaterThan(1);
+  }, measured(9000));
+
+  it("is one of several of its solid, each a whole drawing with every bond in the cage's band", () => {
+    const { open, block } = cageIn(fromSmiles(halichondrinC))!;
+    const sides = cageSides(open, open.systems[block]).flat();
+    expect(sides.length).toBeGreaterThan(3);
+    for (const { pos } of sides) expect(pos.size).toBe(open.systems[block].atoms.length);
+  }, measured(1500));
+});
+
+describe("a molecule with a cage in a large ring keeps its drawing", () => {
+  it.each(Object.entries({ sorangicinA, pectenotoxin2 }))("where that has no fault, its cage flat and none as it is alone: %s", (_name, smiles) => {
+    const input = fromSmiles(smiles);
+    const d = layout2D(input);
+    const { open, atoms } = cageIn(input)!;
+    expect(faultsOf(input, d)).toEqual(NONE);
+    expect(notAsGiven(input, d)).toEqual([]);
+    expect(mostApart(atoms, apartIn(input, d), apartIn(open.input, layout2D(open.input)))).toBeGreaterThan(1);
+  }, measured(6000));
+});
+
+describe("cagesOf", () => {
+  it("is each cage's bonds, and no large ring's", () => {
+    const sizes = (smiles: string) => cagesOf(perceive(fromSmiles(smiles))).map((c) => c.size).sort();
+    expect(sizes("C1CC2CCC1CC2.C1CC2CCC1C2")).toEqual([8, 9]);
+    expect(sizes("C1CC2(CC3)CCC3(CC2)CCCCCCCCC1")).toEqual([9]);
+  });
+});
