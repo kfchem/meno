@@ -165,6 +165,25 @@ describe("a cage laid flat in a large ring", () => {
   }, measured(9000));
 });
 
+describe("a large ring closed round a cage laid flat", () => {
+  /** The rings of six drawn standing point up, two bonds upright and the others 30 degrees off level, to half a degree. */
+  const standing = (input: LayoutInput, d: Layout2D) =>
+    perceive(input).rings.filter((r) => r.length === 6 && r.every((a, i) => {
+      const b = r[(i + 1) % 6];
+      const way = (Math.atan2(d.y[b] - d.y[a], d.x[b] - d.x[a]) * 180) / Math.PI;
+      return Math.abs(((((way - 30) % 60) + 90) % 60) - 30) < 0.5;
+    })).length;
+
+  it("has the cage's fused rings stand point up and, with them, the six it goes through, eribulin's, or the row of rings it carries, halichondrin B's", () => {
+    const [e, h] = [fromSmiles(eribulin), fromSmiles(halichondrinB)];
+    // (all three of eribulin's; of halichondrin B's seven, all but the one between its cage and its row)
+    expect(perceive(e).rings.filter((r) => r.length === 6).length).toBe(3);
+    expect(standing(e, layout2D(e))).toBe(3);
+    expect(perceive(h).rings.filter((r) => r.length === 6).length).toBe(7);
+    expect(standing(h, layout2D(h))).toBe(6);
+  }, measured(7000));
+});
+
 describe("the side a cage in a large ring is seen from, drawn as its solid", () => {
   /** A drawing's bonds of the cage that pass behind others. */
   const behind = (input: LayoutInput, d: Layout2D, atoms: readonly number[]) => {

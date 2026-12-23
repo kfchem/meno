@@ -103,6 +103,18 @@ describe("a cage laid flat", () => {
     }
   }, measured(3000));
 
+  it("has its marks with no H drawn as well, where none are asked", () => {
+    for (const smiles of [ketal, eribulin]) {
+      const input: LayoutInput = { ...fromSmiles(smiles), stereoHydrogens: "none" };
+      const d = layout2D(input);
+      expect(d.hydrogens).toEqual([]);
+      expect(d.solid.some(Boolean)).toBe(false);
+      expect(bare(input, d)).toEqual([]);
+      expect(readFromMarks(input, d)).toEqual([]);
+      expect(measureLaidOut(input, d)).toMatchObject(NONE);
+    }
+  }, measured(5000));
+
   it("is the same drawing whatever order the atoms come in", () => {
     const { input, d } = drawn(ketal);
     for (const seed of SHUFFLE_SEEDS.slice(0, 3)) {

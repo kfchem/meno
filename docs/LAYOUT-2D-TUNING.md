@@ -384,9 +384,9 @@ measured against the checkout it started from as "Measuring a change" in
   and no more (`ASKEW`, `ringSystem.ts`, 15): held level at any price, in
   relatives with an atom fewer in the run, or one or two more, the drawing
   taken for it had two atoms of the cage on each other. At 10, with the
-  cage laid flat, halichondrin B's row stood 6 degrees askew for want of a
-  closing that cost 12.5 more; at 15 it is level, and no drawing of the
-  lists has a fault for it.
+  cage laid flat, halichondrin B's row ran up the page at 30 degrees,
+  level costing 12.5 more; at 15 it is level, and no drawing of the lists
+  has a fault for it.
 - **A cage laid flat** (`cageFlat.ts`). Its numbers are what a reader
   needs, set by eye on the ketal of four rings and then left alone: the
   relatives, a longer outline, bridges of S and the mirror image came out
