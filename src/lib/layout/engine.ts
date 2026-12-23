@@ -550,20 +550,31 @@ function readerCounts(input: LayoutInput, out: Layout2D): number[] {
   return [misreadCentres(input, out).length, turned.length - inRing, faultsIn(measureLaidOut(input, out)), inRing];
 }
 
+/** A molecule's rings of eight or fewer in cages, each the rings bridged to one another - three atoms shared or more, one through the next -, by their bonds (`key`). */
+function cagesOf(mol: Molecule): Set<string>[] {
+  let cages: number[][][] = [];
+  for (const ring of mol.rings) {
+    if (ring.length > 8) continue;
+    const onto = cages.filter((cage) => cage.some((r) => sharesThreeAtoms(r, ring)));
+    cages = [...cages.filter((cage) => !onto.includes(cage)), [ring, ...onto.flat()]];
+  }
+  return cages.map((cage) => new Set(cage.flatMap((r) => r.map((a, i) => key(a, r[(i + 1) % r.length])))));
+}
+
 /**
  * The faults of a drawing that a macrocycle fitted to the lattice can make round the small rings on it, each counted apart: a centre not
  * shown as given, a double bond turned, atoms on each other, a ring of five or six that has lost its shape (metrics `RING_ANGLE_LOST`),
- * and bonds crossing - not two that are both of small rings: a cage's own bonds cross each other whatever the macrocycle does.
+ * and bonds crossing - not two of one cage (`cagesOf`), which cross each other whatever the macrocycle does.
  */
 function ringFaults(input: LayoutInput, mol: Molecule, out: Layout2D): number[] {
   const m = measureDrawing(input, mol, out);
-  const small = new Set(mol.rings.filter((r) => r.length <= 8).flatMap((r) => r.map((a, i) => key(a, r[(i + 1) % r.length]))));
+  const cages = m.crossings ? cagesOf(mol) : [];
   const at = (a: number) => ({ x: out.x[a], y: out.y[a] });
   let crossings = 0;
   if (m.crossings) {
     input.bonds.forEach(({ a, b }, i) => {
       for (const { a: c, b: d } of input.bonds.slice(i + 1)) {
-        if (a === c || a === d || b === c || b === d || (small.has(key(a, b)) && small.has(key(c, d)))) continue;
+        if (a === c || a === d || b === c || b === d || cages.some((cage) => cage.has(key(a, b)) && cage.has(key(c, d)))) continue;
         if (segmentsCross(at(a), at(b), at(c), at(d))) crossings++;
       }
     });

@@ -292,8 +292,9 @@ they hang from.
   the finished drawing has a fault a reader cannot miss (`engine.ts`
   `ringFaults`) - a ring of five or six that has lost its shape, more than
   30 degrees out (`RING_ANGLE_LOST`), an atom on another, a centre or a
-  double bond not as given, two bonds crossing that are not both a small
-  ring's (a cage's own bonds cross whatever the macrocycle does) - it is
+  double bond not as given, two bonds crossing that are not both of one
+  cage (`cagesOf`: small rings bridged to one another, whose bonds cross
+  whatever the macrocycle does) - it is
   laid out once more with the macrocycle giving to its small rings
   (`LayoutInput.largeRingGives`), and that drawing is kept only where it
   takes such a fault away and is no worse on any other (`givenWay`).
@@ -305,17 +306,29 @@ they hang from.
     angle a small ring sets (`ringClasses.ts` `anglesOwn`) - at the middle
     atom of three it runs through, the ring's own, 108 degrees in a
     tetrahydrofuran; at an atom between two small rings fused on
-    neighbouring sides, what the two leave, 132 outside a five and a six.
+    neighbouring sides, what the two leave, 132 outside a five and a six;
+    at an atom that two small rings share and nothing else - a
+    spiroketal's, the macrocycle running through both - half of what the
+    two leave, 60 degrees beside two pyrans, the gap between the two on
+    the far side as wide. On the lattice the macrocycle has 120 there, and
+    one of the two pyrans is bent in: aplysiatoxin's, goniodomin A's, both
+    pairs of spongistatin 1's; and where the two are fused on neighbouring
+    sides instead, one is drawn over the other: a spirolide's six and its
+    imine's seven.
     A way that has each within five degrees is kept; any other is closed
     again with every corner turned as it was and those angles given
-    (`closedRound.ts` `closedAgain`): every bond of one length, and as few
+    (`closedRound.ts` `closedAgain`), or left out where it does not close
+    so: every bond of one length, and as few
     of the other atoms as close it bent off 120 degrees, each within 108
     to 135 where it can be. An atom between a corner held pointing out and
     an atom that bears a ring or a group keeps at least 120 degrees, and
     its two neighbours at most 120, so that what the two bear does not
     lean together. Where no way holds the corners with every double bond
     as given, the whole ring is closed from nothing but those
-    (`closedHolding`, `closedWhole`), and joins the ways tried.
+    (`closedHolding`, `closedWhole`), and joins the ways tried. Several
+    corners off the lattice leave a walk on it far from where it began:
+    where too few ways close, those that end as far off as five bonds are
+    closed too (`GAP_WHOLE`).
   - *Its run from a block of rings* it shares three atoms with, as
     halichondrin B's from its caged ketal (`placeHeldRun`,
     `closedBetween`): walked on the lattice from one end of the block to
