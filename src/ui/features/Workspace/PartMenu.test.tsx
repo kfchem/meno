@@ -427,6 +427,17 @@ describe("the menu of a molecule in 3D, and of a measurement on one", () => {
     expect(onParts("This atom", 1, { atom: 2 }, { molecule3d: molecule3d({ chosen: 1, ...orders }) }).listed).toEqual([]);
   });
 
+  it("on a PDB entry: its ribbon and its atoms, each a row whose choices open in place - on the entry's own menu, and by name on its atoms'", () => {
+    const row = (name: string, now: string) => ({ name, now, options: ["Shown", "Hidden"].map((x) => ({ name: x, on: x === now, pick: none })) });
+    const own = onMolecule({ molecule3d: molecule3d({ chains: [row("Ribbon", "Shown"), row("Atoms", "Hidden")] }), ...outs });
+    expect(own.chosen).toMatchObject({ Ribbon: "Shown", Atoms: "Hidden" });
+    expect(own.listed.slice(0, 3)).toEqual(["Ribbon", "Atoms", "Reset orientation"]);
+    const numbers = { items: [{ name: "Show this atom's number", run: none }], kinds: [] };
+    const part = onParts("This atom", 1, { atom: 2 }, { molecule3d: molecule3d({ chosen: 1, chains: [row("Atoms of PHE 43", "Hidden"), row("Ribbon of chain A", "")] }), numbers });
+    expect(part.listed).toEqual(["Show this atom&#x27;s number", "Atoms of PHE 43", "Ribbon of chain A"]);
+    expect(part.html).toMatch(/role="separator"[^>]*><\/div>.{0,200}Atoms of PHE 43/);
+  });
+
   it("on the menu of a molecule whose hydrogens wait for its bond orders: said so, in the place of Add hydrogens…", () => {
     const wait = onMolecule({ molecule3d: molecule3d({ onOrdersFromSmiles: none, onEstimateOrders: none, hydrogensWait: true }) });
     expect(wait.listed).toEqual(["Reset orientation", "Bond orders from SMILES…", "Estimate bond orders from distances", "Add hydrogens… (needs its bond orders)"]);

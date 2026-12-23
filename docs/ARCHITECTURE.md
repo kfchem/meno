@@ -811,7 +811,8 @@ What is left before the editor counts as finished, and in what order, is in
   in 3D*):
   - What they are: the document's `molecules3d`. Each has its atoms in
     ångströms, its other frames and their energies, its look (the 3D
-    style's primary, or its secondary), its measurements, and where on the page its
+    style's primary, or its secondary), what is chosen to be seen of a PDB
+    entry's chains in each (`chainsDrawn`), its measurements, and where on the page its
     centre stands. How each is turned and which frame it shows are the
     store's (`turns3d`, `frames3d`), not the document's, and so are what
     is selected of them (`sel3d`) and the atoms and bonds chosen in one
@@ -831,8 +832,10 @@ What is left before the editor counts as finished, and in what order, is in
     light and turning they share - kept in the app's settings (`style3d`)
     and edited in Settings by `StyleEditor/Style3DEditor`; the canvas
     reads it through `Workspace/style3d.ts`. `solidOf` works out each
-    atom's radius in both looks (none for an atom a look leaves out), and
-    the view eases between them (docs/WORKSPACE.md, *Styles in 3D*). A 1.5 Å bond is as long as a drawn one.
+    atom's radius in both looks (none for an atom a look leaves out) and
+    which ribbons each draws (`lib/chem/biopolymer` `chainLayers`), and
+    the view eases between them (docs/WORKSPACE.md, *Styles in 3D*,
+    *Ribbons*; `utils/layersShown.ts`). A 1.5 Å bond is as long as a drawn one.
     Its depth (docs/WORKSPACE.md, *Depth in 3D*): each atom's ambient
     occlusion as nine spherical-harmonic terms and each bond line's two
     ends (`utils/occlusion3d.ts`), worked out for the frame shown in both
