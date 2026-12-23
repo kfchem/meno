@@ -25,6 +25,7 @@ import { readSmiles, SmilesError, smilesErrorSaid } from "../../../../lib/chem/s
 import { NOT_LAID_OUT, ownSmilesPlaced } from "../chem/fromSmiles";
 import { centredAt } from "../utils/copyPaste";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
+import { freeOrbitals } from "../../../../lib/chem/relation";
 import { ARROW_LENGTH_BONDS, arrowEnds } from "../../../../lib/chem/reactionScheme";
 import { isMarkdown } from "../../../../lib/text/markdown";
 import { readRef, refText } from "../../../../lib/chem/reference";
@@ -103,6 +104,7 @@ export type PageCalls = Pick<
   | "turnOver"
   | "addLink"
   | "addPush"
+  | "putOrbital"
   | "updateLink"
   | "updatePush"
   | "setArrowForm"
@@ -147,6 +149,7 @@ export function taken(d: WorkspaceDocument): { x: number; y: number }[] {
     ...(d.steps ?? []),
     ...(d.texts ?? []).flatMap((t) => (t.at ? [t.at] : [])),
     ...(d.pictures ?? []),
+    ...freeOrbitals(d.relations ?? []).map((r) => r.at),
   ].filter((p): p is { x: number; y: number } => !!p && Number.isFinite(p.x) && Number.isFinite(p.y));
 }
 

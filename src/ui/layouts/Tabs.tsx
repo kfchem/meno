@@ -2,6 +2,7 @@ import { AnimatePresence, Reorder, motion, useMotionValue } from "motion/react";
 import { XMarkIcon } from "@heroicons/react/24/outline";
 import clsx from "clsx";
 import { useEffect, useRef, type RefObject } from "react";
+import { useSavingSaid } from "../../lib/doc/saving";
 import { DURATION, EASE, EASE_SLIDE, FADE, LEAVE } from "../theme/motion";
 import { dragTo, dragWithin, reorders, scrollToShow, tabGestures, watchDragEnds, type DragMark } from "./tabDrag";
 import { risesAfter, tabInitial, tabRoom, useMovedAlong, useRises } from "./tabMotion";
@@ -141,6 +142,7 @@ function Tab({
   // it is laid now (after the others have made way for it, too) from its place in the strip as scrolled
   // (motion's own dragConstraints, given the room, left a tab closed meanwhile in the strip, unseen, taking up its room)
   const x = useMotionValue(0);
+  const saving = useSavingSaid(tab.id);
   const self = useRef<HTMLLIElement>(null);
   useRises(self, rises);
   useMovedAlong(self, count, "add");
@@ -181,7 +183,7 @@ function Tab({
           : "bg-transparent text-gh-gray border border-transparent"
       )}
       {...tabGestures(draggingRef, onSelect)}
-      title={tab.label}
+      title={saving ? `${tab.label}: saving…` : tab.label}
     >
       <Shoulders shown={selected} />
       <div
@@ -206,6 +208,20 @@ function Tab({
           </AnimatePresence>
           {tab.label}
         </span>
+        {/* (its room opens and closes with it, so that a long name makes way for it as it comes; a tab too narrow for both keeps its name) */}
+        <AnimatePresence initial={false}>
+          {saving && (
+            <motion.span
+              key="saving"
+              initial={{ opacity: 0, width: 0 }}
+              animate={{ opacity: 1, width: "auto", transition: { duration: DURATION.base, ease: EASE } }}
+              exit={{ opacity: 0, width: 0, transition: LEAVE }}
+              className="ml-auto shrink-0 overflow-hidden whitespace-nowrap text-gh-gray @max-[7rem]:hidden"
+            >
+              <span className="px-1.5">Saving…</span>
+            </motion.span>
+          )}
+        </AnimatePresence>
         <button
           // Closing on the press made a tab easy to lose while
           // reaching to drag it: a full click closes, and the press
