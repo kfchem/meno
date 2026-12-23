@@ -28,12 +28,25 @@ The same holds for the exchange as it is saved and opened again.
 - **A card on the page, inside a frame.** It lies against the frame's
   right edge, drawn on the page: what was said in turn - each question in
   a light ground against the right, each reply as paragraphs, lists and
-  `inline code` (in Plex Mono, on a light ground of its own), each tool call a quiet line - and, last, the changes
+  `inline code` (in Plex Mono, on a light ground of its own), a file's
+  lines and a table's rows with every space kept (*A reply's columns*,
+  below), each tool call a quiet line - and, last, the changes
   waiting to be kept, with *Keep* and *Discard*. Its words scale with the
   page at every zoom, as everything on the page does. It opens in the right column, as a text
   sheet or a PDF does. The column shows the exchange, what was sent, and
   the changes waiting to be kept: the one conversation of the frame in
   focus, never a list of them.
+- **A reply's columns.** Where a reply's columns matter, its lines are set
+  in Plex Mono with every space where it was, in the card and in the
+  column alike, as it comes and once it has come
+  (`conversation/replyStretches`). They matter between two lines of three
+  backticks, neither of which is shown, and in two lines or more, one
+  under the other, whose words stand two spaces or more apart, or a tab,
+  or which are a table's rows drawn with bars. Two spaces after a
+  sentence, or after a list item's mark, are none of a column's, and prose
+  is set as ever. In the column a line too long for it is read by moving
+  it sideways, never broken, and what is copied has its spaces; the card,
+  which is not moved sideways, starts such a line anew.
 - **Its card is scrolled without the wheel**, which on the page always
   zooms and moves the view, over the card as anywhere:
   - a track on its right edge, as thin as a hairline at rest and wider

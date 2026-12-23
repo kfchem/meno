@@ -19,10 +19,10 @@ const said: Said[] = [
 
 const conversation: Conversation = { id: 1, x0: 0, y0: 0, x1: 100, y1: 50, rights: { read: true, propose: true }, said, sent: [] };
 
-const column = () =>
+const column = (c = conversation) =>
   renderToString(
     <EditorProvider tabId="body-tab" document={createWorkspaceDocument()}>
-      <ConversationBody conversation={conversation} />
+      <ConversationBody conversation={c} />
     </EditorProvider>,
   );
 
@@ -32,5 +32,20 @@ describe("a call's line in the column", () => {
     expect(html).toMatch(/<span class="text-accel-accent">Not done: Ph is a group: its H&#x27;s and charge are written in its label<\/span>/);
     expect(html).not.toContain("Gave an atom a charge of +1");
     expect(html).toMatch(/<span class="">Put down a &quot;\+&quot; · Done<\/span>|<span>Put down a &quot;\+&quot; · Done<\/span>/);
+  });
+});
+
+describe("a reply in the column", () => {
+  const written = (text: string) => column({ ...conversation, said: [{ by: "model", text, at: 1 }] });
+
+  it("sets a file's lines in the face whose letters are all as wide, their spaces kept, without the backticks that held them - and its prose as ever", () => {
+    const rows = "C   0.000   1.234\n  H  10.000  -1.234\n";
+    const block = `<div class="overflow-x-auto whitespace-pre font-mono text-xs leading-5">${rows}</div>`;
+    for (const t of [`Here it is:\n\n\`\`\`\n${rows}\`\`\`\nThat is all.`, `Here it is:\n\n${rows}That is all.`]) {
+      const html = written(t);
+      expect(html).toContain(`<span>Here it is:\n\n</span>${block}<span>That is all.</span>`);
+      expect(html).not.toContain("```");
+    }
+    expect(written("One line.  And another.\nA third.")).toMatch(/<div class="[^"]*whitespace-pre-wrap[^"]*"><span>One line\.  And another\.\nA third\.<\/span><\/div>/);
   });
 });

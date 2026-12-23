@@ -11,8 +11,30 @@ import { writeClipboard } from "../../../../lib/clipboard";
 import Fold from "./Fold";
 import OutsideRow, { Eased, WholePageSwitch } from "./OutsideRow";
 import { sentHead, useOutsideOf } from "./outside";
+import { replyStretches } from "./replyStretches";
 import { callJson, callLine, exchangeRows, foundRows, heardParagraphs, pictureSentLine, type ExchangeRow } from "./said";
 import type { Conversation } from "./types";
+
+/**
+ * A model's words as they came: its prose by paragraph, and the lines whose columns matter (conversation/replyStretches) each on one
+ * line, however long, in the face whose letters are all as wide, turned sideways where they do not fit. Each part is kept as it was
+ * drawn: as more comes, only the last is drawn anew - a long reply never redrawn whole.
+ */
+function Reply({ text, coming }: { text: string; coming?: boolean }) {
+  return (
+    <div className="max-w-[92%] text-sm text-gh-black whitespace-pre-wrap break-words" aria-busy={coming}>
+      {replyStretches(text).map((s, k) =>
+        s.columns ? (
+          <div key={k} className="overflow-x-auto whitespace-pre font-mono text-xs leading-5">
+            {s.text}
+          </div>
+        ) : (
+          heardParagraphs(s.text).map((p, n) => <span key={`${k}:${n}`}>{p}</span>)
+        ),
+      )}
+    </div>
+  );
+}
 
 /** One row of the exchange: words as words, never drawn as a page; a call with what came of it on its line, what it found folded below in Meno's words - the call as it went, copied as JSON on asking. */
 function Row({ r }: { r: ExchangeRow }) {
@@ -49,7 +71,7 @@ function Row({ r }: { r: ExchangeRow }) {
   const s = r.said;
   if (s.by === "person")
     return <div className="self-end max-w-[85%] rounded-lg bg-gh-base px-3 py-2 text-sm text-gh-black whitespace-pre-wrap break-words">{s.text}</div>;
-  if (s.by === "model") return <div className="max-w-[92%] text-sm text-gh-black whitespace-pre-wrap break-words">{s.text}</div>;
+  if (s.by === "model") return <Reply text={s.text} />;
   return <div className="text-xs text-gh-gray">{"text" in s ? s.text : ""}</div>;
 }
 
@@ -130,14 +152,7 @@ export default function ConversationBody({ conversation: c }: { conversation: Co
         {exchangeRows(c.said).map((r, k) => (
           <Row key={k} r={r} />
         ))}
-        {heard && (
-          <div className="max-w-[92%] text-sm text-gh-black whitespace-pre-wrap break-words" aria-busy="true">
-            {/* (a paragraph each, kept as it was drawn: as more comes, only the last is drawn anew - a long reply never redrawn whole) */}
-            {heardParagraphs(heard).map((p, k) => (
-              <span key={k}>{p}</span>
-            ))}
-          </div>
-        )}
+        {heard && <Reply text={heard} coming />}
         {running && (
           <div key={talking?.working ?? ""} className="text-xs text-gh-gray meno-fade-in">
             {runningSaid(talking?.working)}

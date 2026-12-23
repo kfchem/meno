@@ -29,6 +29,19 @@ describe("a conversation's words as the card's blocks", () => {
     ]);
   });
 
+  it("keeps the columns of a file's lines: in the face whose letters are all as wide, every space where it was, one line close under the other", () => {
+    const rows = ["HETATM   12  CA  GLY A  10       1.560", "  ATOM    1  N   ALA A   1      11.104"];
+    const code = (text: string, gap?: number) => ({ kind: "reply" as const, spans: [{ text, code: true as const }], ...(gap === undefined ? {} : { gap }) });
+    // (between lines of backticks, and without)
+    expect(replyBlocks(`\`\`\`\n${rows.join("\n")}\n\`\`\``)).toEqual<CardBlock[]>([code(rows[0]), code(rows[1], 0)]);
+    expect(replyBlocks(`Two lines:\n${rows.join("\n")}\n\nThat is all.`)).toEqual<CardBlock[]>([{ kind: "reply", spans: [{ text: "Two lines:" }] }, code(rows[0], 0), code(rows[1], 0), { kind: "reply", spans: [{ text: "That is all." }] }]);
+    expect(replyBlocks("C\t1.0\nH\t2.0")).toEqual<CardBlock[]>([code("C       1.0"), code("H       2.0", 0)]);
+    // laid: each line one run in Plex Mono, its spaces and all
+    const laid = cardLayout(replyBlocks(rows.join("\n")), 900);
+    expect(laid.lines.map((l) => l.runs.map((r) => [r.text, r.mono]))).toEqual(rows.map((r) => [[r, true]]));
+    expect(laid.lines[1].y - laid.lines[0].y).toBe(CARD.line);
+  });
+
   it("reads \"1)\" as a list marker too, kept as written", () => {
     expect(replyBlocks("1) one\n2) two")).toEqual<CardBlock[]>([
       { kind: "item", marker: "1)", spans: [{ text: "one" }] },
