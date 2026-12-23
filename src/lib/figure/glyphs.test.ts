@@ -129,6 +129,25 @@ describe("letters drawn as their outlines", () => {
     expect([...read].sort((p, q) => p.box[0] - q.box[0]).map((l) => l.c).join("")).toBe("NHO");
   });
 
+  it("tells a round letter between round letters by the capitals one letter further: the small o of an HOOoCCH", () => {
+    const o = glyphShape("o", FACE.O.parts.map((p) => pts(p)), 0.72);
+    const word = (small: number): FigureDrawn => ({ paths: [...outlined("HOO", 100, 100), ...outlined("O", 122.8, 100, small), ...outlined("CCH", 122.8 + 0.78 * small, 100)], letters: [], pictures: [] });
+    const text = (f: FigureDrawn) => shapeLetters(shapesOf(f), 14.4, [o, ...KNOWN]).sort((p, q) => p.box[0] - q.box[0]).map((l) => l.c).join("");
+    expect([text(word(7)), text(word(10))]).toEqual(["HOOoCCH", "HOOOCCH"]);
+  });
+
+  it("reads a stem with a dot over it, both plain strokes, as an i where the stem is lower than the letters beside it: as tall as they, it is an l and a mark of its own", () => {
+    const i = glyphShape("i", [pts([[0.07, -0.52], [0.16, -0.52], [0.16, 0], [0.07, 0]]), pts([[0.06, -0.73], [0.17, -0.73], [0.17, -0.62], [0.06, -0.62]])], 0.72);
+    const box = (x0: number, y0: number, x1: number, y1: number): FigurePath => ({ fill: "#000000ff", stroke: null, width: 0, d: [["M", x0, y0], ["L", x1, y0], ["L", x1, y1], ["L", x0, y1], ["Z"]] });
+    const stem = (tall: number): FigureDrawn => ({
+      paths: [...outlined("H", 100, 100), { ...stroke([108, 100], [108, 100 - tall]), width: 0.9 }, box(107.45, 98 - tall, 108.55, 99.1 - tall)],
+      letters: [],
+      pictures: [],
+    });
+    const text = (tall: number) => shapeLetters(shapesOf(stem(tall)), 14.4, [i, ...KNOWN]).sort((p, q) => p.box[0] - q.box[0]).map((l) => l.c).join("");
+    expect([text(5.2), text(7.2)]).toEqual(["Hi", "Hl"]);
+  });
+
   it("reads nothing as letters without the letters' shapes to match", () => {
     const f: FigureDrawn = { paths: outlined("OH", 100, 100), letters: [], pictures: [] };
     expect(shapeLetters(shapesOf(f), 14.4, [])).toEqual([]);

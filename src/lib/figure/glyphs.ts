@@ -68,7 +68,19 @@ function alike(a: Float32Array, b: Float32Array): number {
 }
 
 /** A letter drawn as shapes: its outlines, the box round them, and the shapes they came from. */
-type Drawn = { parts: Point[][]; box: Box; from: object[]; among?: string };
+type Drawn = { parts: Point[][]; box: Box; from: object[]; among?: string; /** The one small mark over it, which may be its dot. */ dot?: Mark };
+
+/** A mark smaller than a letter: a dot, or a line as short. */
+type Mark = { box: Box; parts: Point[][]; from: object };
+
+/** A line's four corners: as long as it is, as wide as it is drawn; a dot's - a line of no length - a square's. */
+function corners(s: Stroke): Point[] {
+  const l = Math.hypot(s.b.x - s.a.x, s.b.y - s.a.y);
+  const u = l ? { x: (s.b.x - s.a.x) / l, y: (s.b.y - s.a.y) / l } : { x: 0, y: 1 };
+  const [h, out] = [s.w / 2, l ? 0 : s.w / 2];
+  const at = (p: Point, along: number, aside: number): Point => ({ x: p.x + u.x * along - u.y * aside, y: p.y + u.y * along + u.x * aside });
+  return [at(s.a, -out, -h), at(s.b, out, -h), at(s.b, out, h), at(s.a, -out, h)];
+}
 
 /**
  * Shapes read as letters, joined as one letter where one lies within
@@ -105,6 +117,8 @@ export type ShapeLetter = FigureLetter & { sure: number; alts: string[]; from: o
 /** How sure a reading must be to be taken as one; and how near a second reading must come to be offered besides. */
 const TAKEN = 0.55;
 const NEAR = 0.08;
+/** How tall an i's stem is at most beside the tallest letter by it: a capital's, or a small l's, is as tall as it. */
+const STEM = 0.88;
 
 /**
  * Letters read from shapes drawn as letters: the figure's filled shapes
@@ -145,8 +159,8 @@ export function shapeLetters(shapes: Shapes, bond: number, known: readonly Glyph
   const line = widths.length ? widths[Math.floor(widths.length / 2)] : 0;
   const ends = [...shapes.strokes.flatMap((s) => [s.a, s.b]), ...shapes.wedges.flatMap((w) => [w.tip, w.base])];
   const free = (s: Stroke) => [s.a, s.b].every((p) => !ends.some((q) => q !== s.a && q !== s.b && Math.hypot(p.x - q.x, p.y - q.y) < 0.08 * bond));
-  const besideOf = (b: Box) =>
-    glyphs.find((g) => Math.abs(g.box[3] - b[3]) < 0.25 * (g.box[3] - g.box[1]) && Math.min(Math.abs(g.box[0] - b[2]), Math.abs(b[0] - g.box[2])) < 0.4 * (g.box[3] - g.box[1]));
+  const besides = (g: Box, b: Box) => Math.abs(g[3] - b[3]) < 0.25 * (g[3] - g[1]) && Math.min(Math.abs(g[0] - b[2]), Math.abs(b[0] - g[2])) < 0.4 * (g[3] - g[1]);
+  const besideOf = (b: Box) => glyphs.find((g) => besides(g.box, b));
   const bars = shapes.strokes.filter((s) => !taken.has(s) && s.outline);
   for (const s of bars) {
     const b = boxOf(s.outline!);
@@ -155,7 +169,8 @@ export function shapeLetters(shapes: Shapes, bond: number, known: readonly Glyph
     if (besideOf(b) || free(s)) glyphs.push({ parts: [s.outline!], box: b, from: [s] });
   }
   // (and a stem however thin with a dot just over it - an i, a j, set small and italic as the i of an iPr is - each of its own)
-  const dots = shapes.blobs.filter((d) => !taken.has(d) && !sized(d.box) && d.box[3] - d.box[1] < 0.18 * bond);
+  const small = (b: Box) => !sized(b) && b[3] - b[1] < 0.18 * bond;
+  const dots = shapes.blobs.filter((d) => !taken.has(d) && small(d.box));
   for (const s of bars) {
     const b = boxOf(s.outline!);
     // (upright, or leaning as an italic one does)
@@ -165,6 +180,23 @@ export function shapeLetters(shapes: Shapes, bond: number, known: readonly Glyph
     if (!dot) continue;
     const box: Box = [Math.min(b[0], dot.box[0]), dot.box[1], Math.max(b[2], dot.box[2]), b[3]];
     if (box[3] - box[1] >= 0.18 * bond && box[3] - box[1] <= 1.1 * bond) glyphs.push({ parts: [s.outline!, ...dot.parts], box, from: [s, dot], among: "ij" });
+  }
+  // (a stem drawn as a line with no outline, as one traced from a picture is, beside a letter on its line, a mark just over it: an i's)
+  const marks: Mark[] = [
+    ...dots.map((d) => ({ box: d.box, parts: d.parts, from: d as object })),
+    ...shapes.strokes.filter((s) => !taken.has(s) && !s.outline).flatMap((s) => (small(boxOf(corners(s))) ? [{ box: boxOf(corners(s)), parts: [corners(s)], from: s as object }] : [])),
+  ];
+  const over = (b: Box) => marks.filter((m) => dotOver(m.box, b));
+  for (const s of shapes.strokes) {
+    if (taken.has(s) || s.outline || Math.abs(s.a.x - s.b.x) >= 0.3 * Math.abs(s.a.y - s.b.y)) continue;
+    const b = boxOf(corners(s));
+    if (tall(b) && over(b).length === 1 && besideOf(b)) glyphs.push({ parts: [corners(s)], box: b, from: [s] });
+  }
+  // (one mark over a letter drawn in one piece may be its dot, too small to be a letter's part by itself: told below, by which it is more like)
+  for (const g of glyphs) {
+    if (g.among || g.parts.length !== 1) continue;
+    const [dot, ...more] = over(g.box);
+    if (dot && !more.length && !g.from.includes(dot.from)) g.dot = dot;
   }
   for (const s of bars) {
     const b = boxOf(s.outline!);
@@ -185,13 +217,10 @@ export function shapeLetters(shapes: Shapes, bond: number, known: readonly Glyph
     if (high) glyphs.push({ parts: [s.outline!], box: b, from: [s] });
   }
   const tallest = glyphs.reduce((m, g) => Math.max(m, g.box[3] - g.box[1]), 0);
-  const out: ShapeLetter[] = [];
-  for (const g of glyphs) {
+  const scores = (g: Drawn) => {
     const ink = inkOf(g.parts, g.box);
-    const w = g.box[2] - g.box[0];
-    const h = g.box[3] - g.box[1];
-    const aspect = w / Math.max(h, 1e-6);
-    const scored = known
+    const aspect = (g.box[2] - g.box[0]) / Math.max(g.box[3] - g.box[1], 1e-6);
+    return known
       .filter((k) => !g.among || g.among.includes(k.c))
       .map((k) => {
         // (a sign or a bar as thin as a line has no shape to speak of: told by its proportions alone)
@@ -200,6 +229,19 @@ export function shapeLetters(shapes: Shapes, bond: number, known: readonly Glyph
         return { k, score: shape - 0.35 * Math.min(prop, 2) };
       })
       .sort((p, q) => q.score - p.score);
+  };
+  const out: ShapeLetter[] = [];
+  for (const one of glyphs) {
+    let [g, scored] = [one, scores(one)];
+    // (a stem - read as one without it, or as no letter surely - with a mark over it is an i, its mark no taller above it than an i's is
+    //  over the letters beside it: over an I or an l, as tall as they, it is a mark of its own)
+    if (one.dot && (/[Il1ij]/.test(scored[0]?.k.c ?? "I") || scored[0].score < TAKEN)) {
+      const dotted: Drawn = { parts: [...one.parts, ...one.dot.parts], box: boxOf([...one.parts, ...one.dot.parts].flat()), from: [...one.from, one.dot.from], among: "ij" };
+      const beside = glyphs.filter((o) => o !== one && besides(o.box, one.box));
+      const top = Math.max(...beside.map((o) => o.box[3] - o.box[1]));
+      if (beside.length && one.box[3] - one.box[1] < STEM * top) [g, scored] = [dotted, scores(dotted)];
+    }
+    const h = g.box[3] - g.box[1];
     const best = scored[0];
     // (a stem with a dot over it is an i or a j by its shape alone, however it leans: the nearer of the two, taken surely)
     if (!best || (best.score < 0.35 && !g.among)) continue;
@@ -233,12 +275,15 @@ export function shapeLetters(shapes: Shapes, bond: number, known: readonly Glyph
   for (const l of out) {
     if (!alike2.includes(l.c.toLowerCase())) continue;
     const h = l.box[3] - l.box[1];
-    const near = (m: ShapeLetter) => {
+    const by = (m: ShapeLetter, l: ShapeLetter) => {
       const mh = m.box[3] - m.box[1];
       return m !== l && Math.abs(m.box[3] - l.box[3]) < 0.2 * mh && Math.min(Math.abs(m.box[0] - l.box[2]), Math.abs(l.box[0] - m.box[2])) < 1.5 * mh;
     };
-    const beside = out.filter((m) => own(m) && near(m));
-    const alone = !out.some(near);
+    const next = out.filter((m) => by(m, l));
+    const alone = !next.length;
+    // (beside it only letters as doubtful as it is - the s of a BuOsC between an O and a C -: the capitals beside those)
+    const told = next.filter(own);
+    const beside = told.length ? told : out.filter((m) => m !== l && own(m) && next.some((n) => by(m, n)));
     if (!beside.length && !(alone && usual != null)) continue;
     const small = h < 0.85 * (beside.length ? Math.max(...beside.map((m) => m.box[3] - m.box[1])) : usual!);
     const c = small ? l.c.toLowerCase() : l.c.toUpperCase();

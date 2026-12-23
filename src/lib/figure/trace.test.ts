@@ -598,6 +598,73 @@ describe("ink read as nothing beside a structure read", () => {
   });
 });
 
+describe("a dot or a short line read as nothing beside a structure read", () => {
+  // (ethylamine: a methyl at 0, 0, a carbon at 52, 30, and an NH2 at 104, 0 whose N is at its left, its letters 20 tall; lines 3 wide)
+  type Line = Shapes["strokes"][number];
+  const line = (x0: number, y0: number, x1: number, y1: number, w = 3): Line => ({ a: { x: x0, y: y0 }, b: { x: x1, y: y1 }, w });
+  const dot = (x: number, y: number, w: number) => line(x, y, x, y, w);
+  const letters = [[96, "N"], [116, "H"]].map(([x]) => ({ from: [], box: [Number(x), -10, Number(x) + 16, 10] as [number, number, number, number] }));
+  const read: FigureRead = {
+    atoms: [
+      { x: 0, y: 0 },
+      { x: 52, y: 30 },
+      { x: 104, y: 0, label: "NH2", box: [96, -10, 142, 14] },
+    ],
+    bonds: [
+      { a: 0, b: 1, order: 1 },
+      { a: 1, b: 2, order: 1 },
+    ],
+    bond: 60,
+    left: { letters: [] },
+  };
+  const bonds = [line(0, 0, 52, 30), line(52, 30, 92, 7)];
+  const said = (more: Line[], of = read, own = bonds) => [...unreadInk(of, { strokes: [...own, ...more], wedges: [], curves: [], blobs: [] }, [], letters).keys()];
+
+  it("marks a label with a dash, a stem or a dot by its letters, none farther than two fifths of their height", () => {
+    expect(said([])).toEqual([]);
+    expect(said([line(138, -8, 138, 8)])).toEqual([2]);
+    expect(said([line(100, -14, 108, -14)])).toEqual([2]);
+    expect(said([dot(104, -14, 3)])).toEqual([2]);
+    expect(said([line(138, -28, 138, -20)])).toEqual([]);
+    expect(said([line(142.5, -8, 142.5, 8)])).toEqual([]);
+  });
+
+  it("marks a bare carbon where a line that is no bond touches it, at a chain's end and at a joint", () => {
+    expect(said([line(3, -3, 10, -16)])).toEqual([0]);
+    expect(said([line(52, 24, 50, 10)])).toEqual([1]);
+    expect(said([line(52, 18, 50, 4)])).toEqual([]);
+  });
+
+  it("marks nothing for a bond's own lines: its second one, a piece of it, one that runs to the edge of a wide label", () => {
+    expect(said([line(8, 12, 44, 33), line(80, 14, 91, 8), line(52, 30, 96, 16)])).toEqual([]);
+    // (nor for a line's bend, hardly longer than it is wide, at another's end)
+    expect(said([line(92, 7, 93, 10)])).toEqual([]);
+    expect(said([line(92, 7, 90, 14)])).toEqual([2]);
+  });
+
+  it("knows a bond to the edge of a wide label whose atom is at its other end, and a line at the same carbon that does not go to it", () => {
+    // (a methanesulfonamide written to the left of its bond, say: a carbon at 80, 50, the label from 96 to 182, its N at 170)
+    const wide: FigureRead = { ...read, atoms: [{ x: 80, y: 50 }, { x: 170, y: 0, label: "MeO2SNH", box: [96, -10, 182, 14] }], bonds: [{ a: 0, b: 1, order: 1 }] };
+    expect(said([line(80, 50, 92, 16)], wide, [])).toEqual([]);
+    const level: FigureRead = { ...wide, atoms: [{ x: 80, y: 30 }, wide.atoms[1]] };
+    expect(said([line(80, 30, 92, 34)], level, [])).toEqual([0]);
+  });
+
+  it("marks an atom for a round dot by it that is wider than the lines and at no line's end", () => {
+    expect(said([dot(0, -20, 6)])).toEqual([0]);
+    expect(said([dot(0, -20, 3)])).toEqual([]);
+    expect(said([dot(0, -40, 6)])).toEqual([]);
+    expect(said([dot(2, -1, 6)])).toEqual([]);
+  });
+
+  it("marks nothing for the sign of a charge in a ring by the label", () => {
+    const at = (k: number) => ({ x: 141 + 6 * Math.cos((k * Math.PI) / 12), y: -10 + 6 * Math.sin((k * Math.PI) / 12) });
+    const ring = Array.from({ length: 24 }, (_, k): Line => ({ a: at(k), b: at(k + 1), w: 1, outline: [at(k), at(k + 1)] }));
+    expect(said([...ring, line(137.5, -10, 144.5, -10, 1)])).toEqual([]);
+    expect(said([line(137.5, -10, 144.5, -10, 1)])).toEqual([2]);
+  });
+});
+
 // (found in review, #1277: the edges of the numbers of the joint rule and the wedge rule)
 const vx = (x: number, y: number, free = false): Vertex => ({ at: { x, y }, deep: 1, free, pieces: [] });
 const layx = (a: Vertex, b: Vertex, from: Point, to: Point) => ({ piece: { a, b, pts: [], patch: 0 } as Piece, a: from, b: to, length: Math.hypot(to.x - from.x, to.y - from.y) });

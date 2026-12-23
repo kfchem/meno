@@ -26,6 +26,9 @@ export const NOT_DRAWN = "A stereocentre whose configuration is not drawn: none 
 /** What a label reads as - an element, with its charge, or a label Meno keeps as a group's name - or null, where it reads as nothing. */
 export type LabelReader = (label: string) => { el: string; charge?: number; isotope?: number } | null;
 
+/** What no label says, so that an O of a picture was read as a naught or a D: a count that begins with a naught (0H, Ph02S), two or more deuteriums on a sulfur beside its bond (SD2Ph). */
+const MISREAD = /(?:^|\D)0|SD[2-9]/;
+
 /**
  * A label as drawn, read: as it is, or - drawn on its bond's left, read
  * from the bond outward - turned round (HO as OH, TBSO as OTBS, MeO2C as
@@ -50,7 +53,7 @@ export function readDrawnLabel(drawn: string, reads: LabelReader, fromRight = fa
   if (charged) tries.push(`${reversedLabel(charged[1])}${charged[2]}`);
   const hn = /^H(\d*)([A-Z][a-z]?)(?=[A-Z(]|$)/.exec(drawn);
   if (hn && hn[2] !== "H") tries.push(`${hn[2]}H${hn[1]}${drawn.slice(hn[0].length)}`);
-  for (const t of tries) {
+  for (const t of tries.filter((t) => !MISREAD.test(t))) {
     const r = reads(t);
     if (r) return { ...r, read: true };
   }
@@ -115,6 +118,8 @@ function countedAs(el: string, charge: number, radical?: Radical): CountedAtom {
   return { ...own, el: a.el, charge: (a.charge ?? 0) + charge, hs: bonds + (a.hs ?? 0) };
 }
 
+/** The elements that have no bond in any compound a figure draws. */
+const BONDLESS: ReadonlySet<string> = new Set(["He", "Ne"]);
 const calledAs = (el: string) => (el === "C" ? "a carbon" : (NAMES.get(el) ?? `"${el}"`));
 
 /** How short a bond's open end may be drawn, for the figure's bond, before it is taken to have been drawn to something not read. */
@@ -252,10 +257,12 @@ export function structureOf(given: FigureRead, reads: LabelReader, about?: { x: 
     if (!a.label) return null;
     const fromRight = fromRightAt[i];
     const first = readDrawnLabel(a.label, reads, fromRight);
-    if (first.read || !a.alts) return first;
+    // (He or Ne with a bond to it is no reading: an M is as near to an N drawn as a shape)
+    const stands = (l: { el?: string; read: boolean }) => l.read && !(l.el && BONDLESS.has(l.el) && read.bonds.some((b) => b.a === i || b.b === i));
+    if (stands(first) || !a.alts) return first;
     for (const alt of a.alts) {
       const r = readDrawnLabel(alt, reads, fromRight);
-      if (r.read) return { ...r, as: alt };
+      if (stands(r)) return { ...r, as: alt };
     }
     return first;
   });
@@ -295,6 +302,7 @@ export function structureOf(given: FigureRead, reads: LabelReader, about?: { x: 
   const over = overBonded(read.atoms.map((_, i) => countedAs(els[i], charges[i])), countedBonds);
   const overDotted = radicals.some(Boolean) ? overBonded(read.atoms.map((_, i) => countedAs(els[i], charges[i], radicals[i])), countedBonds) : over;
   const tooMany = read.atoms.map((_, i): string | null => {
+    if (BONDLESS.has(els[i]) && degree[i]) return `More bonds meet here than ${calledAs(els[i])} has.`;
     const o = over.get(i);
     if (o) {
       if (o.most == null || o.most < 0) return `${CHARGE_TOO_MUCH} ${chargeText(charges[i])} is more than ${calledAs(els[i])} carries.`;

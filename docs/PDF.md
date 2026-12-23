@@ -573,6 +573,16 @@ Meno's own figure reader reads it as it reads a PDF's figure (2026-11-18).
   nothing is said. A molecule's formula - a reagent's or a solvent's, NaOH,
   MeOH, K2CO3, NaBH4 - is no lone ion, and a lone Na by a structure read
   whole and neutral is a reagent's: neither is said.
+- **Ink by a label read as nothing**: a dot or a short line, no longer
+  than the label's letters are tall and beside, over or under one of them
+  within 0.4 of its height, that is no letter, no charge's sign and no
+  part of a bond, leaves the label's atom unsure in the same words: an i's
+  dot whose stem was not read, a minus, a lone pair, a stop. So does a
+  line that touches a carbon without a label and is none of its bonds (an
+  I alone, an S whose ink runs into the bond), and a round dot by an
+  atom, wider than the lines and at no line's end - a radical's electron,
+  which is not read in a picture. A kink of a line, hardly longer than it
+  is wide, is none.
 - **An atom its bonds do not fit**: read from a picture, an atom written
   as its element alone - no H, no charge, no charge drawn by it, no
   radical's dots - whose bonds its element cannot hold uncharged, by the
@@ -662,7 +672,12 @@ Meno's own figure reader reads it as it reads a PDF's figure (2026-11-18).
 - **Its letters traced** (2026-11-18): a picture holds no text, so its
   letters are traced too and read by the matcher, as a PDF's letters
   drawn as outlines are (*Letters drawn as outlines*). Where a PDF writes
-  letters over the picture, those are read as written.
+  letters over the picture, those are read as written. A small i's stem
+  comes traced as a line and its dot as a patch or a short line, each less
+  than a letter: a stem shorter than the letters by it (under 0.88 of the
+  tallest) with one mark just over it is an i, the two together (SiMe3,
+  OiPr, CO2iPr, Li). An I or an l, as tall as its letters, keeps its own
+  reading, a mark over it a mark.
 - **Measured** on Meno's own round trip: each drawing printed as a PDF,
   its figure drawn as a picture at a resolution and traced, then read
   and compared with what it was drawn from (`scripts/figure/roundtrip`,
@@ -1781,14 +1796,19 @@ it where it lies out of view.
   its letters one path (Boc, MeO), is read letter by letter, each sized on
   its own. A letter whose small form is its capital made smaller (c C,
   o O, s S, v V, w W, x X, z Z) is told by the capitals beside it on its
-  line: as tall as they, a capital; well under, small - and one set alone,
-  no letter beside it (an O at a bond's end), by the height most of the
-  figure's other capitals share. A round dot, solid - one outline, as wide
+  line, or, between letters of its kind alone (the s of a BuOsC), by those
+  one letter further: as tall as they, a capital; well under, small - and
+  one set alone, no letter beside it (an O at a bond's end), by the height
+  most of the figure's other capitals share. A round dot, solid - one outline, as wide
   as it is tall, filling its box as a disc does, nothing drawn within it -
   is no letter: a mark a scheme sets at a bond's end (an o and an e have
   their holes). A letter that could
   be another (l or I, O or 0) is read as the one that makes its label
-  read; one that matched weakly is marked ("Its letters are drawn as
+  read - a count that begins with a naught makes none (0H is OH, Ph02S
+  PhO2S), nor do two deuteriums or more on a sulfur beside its bond (SD2Ph
+  is SO2Ph), and a neon or a helium with a bond to it is none (Me, its M
+  as near to an N);
+  one that matched weakly is marked ("Its letters are drawn as
   shapes: read as "Cl"."). A stem with a dot just over it, however thin
   and however it leans (an italic i set small, as the i of an iPr is), is
   an i or a j, the nearer of the two. A minus set high after a subscript's
@@ -1885,7 +1905,9 @@ it where it lies out of view.
   level 7 after it are one run, CH37). An N2 or N2+ is read by its bonds, never by its letters (IUPAC, glossary of class names, 1995): N2 at the end of ONE double bond to a carbon is a diazo group, =N+=N-, and N2+ at the end of ONE single bond to a carbon a diazonium group, N+ triply bonded to an N - each written out as its atoms (`diazoRead`, lib/figure/structure), so that files and 3D have them; any other N2 - on two bonds or more, on one single bond uncharged - stays unread and marked, as a label is that is not read: a word N2 may land on the atom beneath it, and that atom is a carbon, left as drawn. O2 at a bond's end has no one meaning (a peroxyl radical, dioxygen on a metal, two oxo groups written short) and stays unread and marked; SO2, CO2 and NO2 are as they were, and an N2 with no bond is a word of the conditions, no atom. A label that is a variable's name and an element's symbol too is read by Meno's own rule (docs/CTFILE.md): an Ar with a bond is an aryl group's, the atom unmarked and written to a MOL file as a star atom with its alias, never as argon; a Y with one bond is a variable's, as X and Z are, and the atom says it was taken so and not as yttrium (a label cannot tell them); a Y with two bonds or more, or a charge, is yttrium. A charge drawn in a small circle - a "+" or a "-" in a ring,
   as Meno draws one and as many papers do - is the charge of the atom it is
   by, however the page is turned and where a box drawn across it cuts some
-  of its ring off; never a bond, nor a scheme's "+". Its ring may be drawn
+  of its ring off; never a bond, nor a scheme's "+". A bar in the ring
+  under three times as long as it is wide is no "-": it may be a "+" run
+  together in a small picture, and is no sign read. Its ring may be drawn
   as many short pieces, as Meno draws it, or as one filled ring - its outer
   and its inner circle in one outline, as some papers draw it and as a
   picture's ring is traced - with its sign one filled shape in its hole: a
