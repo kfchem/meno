@@ -3,11 +3,11 @@
  * (docs/ARCHITECTURE.md, *When the page stops*; src-tauri/src/pagestop.rs).
  * What the app cannot know by itself the page tells it as it goes - the
  * workspace file being saved, by its name, its write sent with the token
- * the app gave that save, and the files its tabs hold or that it is
- * opening, to be opened again - and the page started again is told, once,
- * what came of the chemist's work, in words the app makes: at once, and,
- * where a save was still being written, once that save has ended. That the
- * files are open again it says only once it has opened every one of them.
+ * the app gave that save, and the files its tabs hold, to be opened again -
+ * and the page started again is told, once, what came of the chemist's
+ * work, in words the app makes: at once, and, where a save was still being
+ * written, once that save has ended. That the files are open again it says
+ * only once it has opened every one of them.
  */
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
@@ -22,38 +22,37 @@ let lists = 0;
 /** This page, among those the window has had: a page started again after one stopped counts its lists anew. */
 const page = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
 
-/** The files being opened: read, no tab holding them yet. */
-const opening = new Set<string>();
-
 /** What came of each file opened, by its path as it was given: whether it is open. And what waits to hear of one. */
 const outcomes = new Map<string, boolean>();
 const waiting = new Set<() => void>();
 
 /**
- * The files the window's tabs hold now (lib/doc/savers), and those it is
- * opening, told to the app where they changed. None before the first is
- * not told: a page started again holds nothing as it comes up, and the app
- * has what is to come back.
+ * The files the window's tabs hold now (lib/doc/savers), told to the app
+ * where they changed - with those this page has tried to open: the app keeps
+ * what it gave to be opened again till then.
  */
 export function tellOpenFiles(paths: readonly string[] = savedPaths(), to: Send = send): void {
-  const all = [...new Set([...paths, ...opening])];
-  const key = JSON.stringify(all);
-  if (key === told || (told === undefined && !all.length)) return;
+  const tried = [...outcomes.keys()];
+  const key = JSON.stringify([paths, tried]);
+  if (key === told) return;
   told = key;
-  void to("page_files", { paths: all, told: ++lists, page }).catch(() => {});
+  void to("page_files", { paths: [...paths], tried, told: ++lists, page }).catch(() => {});
 }
 
 /** The last part of `path`, as a file's name. */
 const nameOf = (path: string) => path.split(/[\\/]/).pop() || path;
 
-/** The saves under way, each its file's name and the token the app gave it. */
-const saves = new Set<{ name: string; token: number }>();
+/** The saves under way, each its file's path and the token the app gave it. */
+const saves = new Set<{ path: string; token: number }>();
 
-/** The token a document written to `path` is sent with: that of the save under way of a file of its name, if one is. */
+/**
+ * The token a document written to `path` is sent with: that of the save
+ * under way of that file, if one is - or, its path written otherwise there,
+ * of a file of its name.
+ */
 export function saveTokenFor(path: string): number | undefined {
-  const name = nameOf(path);
-  for (const s of saves) if (s.name === name) return s.token;
-  return undefined;
+  const under = [...saves];
+  return (under.find((s) => s.path === path) ?? under.find((s) => nameOf(s.path) === nameOf(path)))?.token;
 }
 
 /**
@@ -64,7 +63,7 @@ export function saveTokenFor(path: string): number | undefined {
  */
 export async function whileSaving<T>(path: string, save: () => Promise<T>, to: Send = send): Promise<T> {
   const token = (await to("page_saving", { name: nameOf(path) }).catch(() => null)) as number | null;
-  const held = typeof token === "number" ? { name: nameOf(path), token } : null;
+  const held = typeof token === "number" ? { path, token } : null;
   if (held) saves.add(held);
   try {
     return await save();
@@ -155,22 +154,16 @@ export async function openableNow(paths: readonly string[], to: Send = send): Pr
 /**
  * `open` given the files of `paths` to open now (`openableNow`), asked
  * before any is read: one held back is read only once the write that held
- * it has ended, by the app - never as it was before. While they are being
- * opened they are among the files the page tells of (`tellOpenFiles`): it
- * may stop before a tab holds one. `open` gives those of them that are open.
+ * it has ended, by the app - never as it was before. `open` gives those of
+ * them that are open.
  */
 export async function openUnlessHeld(paths: readonly string[], open: (now: readonly string[]) => Promise<ReadonlySet<string>>, to: Send = send): Promise<void> {
   const now = await openableNow(paths, to);
-  now.forEach((p) => opening.add(p));
-  tellOpenFiles(undefined, to);
   let opened: ReadonlySet<string> = new Set();
   try {
     opened = await open(now);
   } finally {
-    for (const p of now) {
-      opening.delete(p);
-      outcomes.set(p, opened.has(p));
-    }
+    for (const p of now) outcomes.set(p, opened.has(p));
     tellOpenFiles(undefined, to);
     for (const look of [...waiting]) look();
   }

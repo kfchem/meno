@@ -93,7 +93,7 @@ pub fn opened_of(urls: &[tauri::Url]) -> Vec<String> {
 /// Files to open: each by its one true path (truepath.rs), so that one
 /// already open in a tab - however its path was written here - brings that
 /// tab forward; the page let read and write each - as Open's dialog lets it
-/// a file picked there - kept, and the page told. Gives each as the page is given it.
+/// a file picked there - kept, and the page told. Gives the paths the page is given.
 pub fn open(app: &AppHandle, paths: Vec<String>) -> Vec<String> {
     if paths.is_empty() {
         return paths;
@@ -112,7 +112,7 @@ pub fn open(app: &AppHandle, paths: Vec<String>) -> Vec<String> {
     paths
 }
 
-/// `paths` kept for the page to take, each once: one the page that stopped never took is opened again as it is.
+/// `paths` kept for the page to take, each once: a page that stopped may have left some it never took.
 fn keep(kept: &mut Vec<String>, paths: &[String]) {
     for p in paths {
         if !kept.contains(p) {
@@ -185,6 +185,13 @@ mod tests {
         ];
         assert_eq!(opened_of(&urls), vec![p.to_string_lossy().into_owned(), sdf.to_string_lossy().into_owned()]);
         let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn keeps_a_path_the_page_has_not_taken_once() {
+        let mut kept = vec!["/w/a.meno".to_string()];
+        keep(&mut kept, &["/w/b.meno".into(), "/w/a.meno".into(), "/w/b.meno".into()]);
+        assert_eq!(kept, ["/w/a.meno", "/w/b.meno"]);
     }
 
     #[test]

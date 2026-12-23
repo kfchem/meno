@@ -124,6 +124,8 @@ describe("what the page tells the app as it goes", () => {
       "page_saving Other.meno",
       "page_saved 3",
     ]);
+    // (two saves at once of files of one name: each its own)
+    await whileSaving("/w/Route.meno", () => whileSaving("/x/Route.meno", async () => expect([saveTokenFor("/w/Route.meno"), saveTokenFor("/x/Route.meno")]).toEqual([4, 5]), to), to);
     // (none once it has ended)
     expect(saveTokenFor("/home/someone/Route.meno")).toBeUndefined();
   });
@@ -176,22 +178,21 @@ describe("what the page tells the app as it goes", () => {
     expect(order).toEqual(["asked", "read /w/a.meno"]);
   });
 
-  it("tells of the files it is opening until a tab holds them or they could not be read, never of one held back", async () => {
+  it("tells of the files it has tried to open, once each is open or could not be read, never of one held back", async () => {
     vi.resetModules();
     const own = await import("./pageBack");
-    const lists: string[][] = [];
+    const lists: unknown[] = [];
     const to = async (command: string, args: Record<string, unknown>) => {
-      if (command === "page_files") lists.push(args.paths as string[]);
+      if (command === "page_files") lists.push([args.paths, args.tried]);
       return command === "page_hold_opens" ? (args.paths as string[]).filter((p) => !p.endsWith("Route.meno")) : null;
     };
-    // (as it comes up it holds none, and says nothing of it: the app has what is to come back)
     own.tellOpenFiles([], to);
-    expect(lists).toEqual([]);
-    await own.openUnlessHeld(["/w/a.meno", "/w/Route.meno"], async (now) => {
-      own.tellOpenFiles(["/w/b.meno"], to);
-      return new Set(now);
-    }, to);
-    expect(lists).toEqual([["/w/a.meno"], ["/w/b.meno", "/w/a.meno"], []]);
+    await own.openUnlessHeld(["/w/a.meno", "/w/damaged.meno", "/w/Route.meno"], async () => (own.tellOpenFiles(["/w/a.meno"], to), new Set(["/w/a.meno"])), to);
+    expect(lists).toEqual([
+      [[], []],
+      [["/w/a.meno"], []],
+      [[], ["/w/a.meno", "/w/damaged.meno"]],
+    ]);
   });
 
   it("sends each list with this page's own mark, the same each time", () => {

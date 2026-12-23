@@ -10,8 +10,8 @@
 //!
 //! What the back end cannot know by itself the page tells it as it goes:
 //! each workspace file being saved, by its name (`page_saving`, which gives
-//! that save a token its write is sent with) and the files its tabs hold, or
-//! that it is opening (`page_files`). A save's bytes are written here, apart from the page
+//! that save a token its write is sent with) and the files its tabs hold
+//! (`page_files`). A save's bytes are written here, apart from the page
 //! (savefile.rs), so a page that stops during a save may leave the file as
 //! saved. The write is followed by its token, its end marked however it
 //! ends (`Mark`); a save the stopped page had not yet handed over is never
@@ -101,7 +101,7 @@ pub struct Back {
     pub words: String,
     pub files: Vec<String>,
     pub opened: Option<String>,
-    /// The saves, by their tokens, whose end the words say.
+    /// The saves, by their tokens, of which the words say all there is to say.
     #[serde(skip)]
     ends: Vec<u64>,
 }
@@ -164,7 +164,11 @@ pub fn said(then: Then, saves: &[Saving], waited: &[u64]) -> String {
         Then::CloseGone => "Meno's window stopped working.".to_string(),
     }];
     s.push("What was not saved is lost.".into());
-    for Saving { name, token, written, .. } in saves {
+    for (i, Saving { name, token, written, target, .. }) in saves.iter().enumerate() {
+        // (its file written again since, by a later save: that one says what the file is)
+        if target.is_some() && saves[i + 1..].iter().any(|s| s.target == *target && matches!(s.written, Written::Done | Written::Unknown)) {
+            continue;
+        }
         let of_it = if !closing && waited.contains(token) {
             format!("{name} was being saved: what came of that save is said here once it has ended.")
         } else {
@@ -181,7 +185,7 @@ pub fn said(then: Then, saves: &[Saving], waited: &[u64]) -> String {
     s.join(" ")
 }
 
-/// What is said of the files that were open, once those opened again are: `others`, one more held back till its save has ended.
+/// What is said once the files that were open are open again. `others`: one of them is not yet, as its save is still being written.
 fn open_again_said(others: bool) -> String {
     format!("The {}files that were open are open again, as they were last saved.", if others { "other " } else { "" })
 }
@@ -208,7 +212,7 @@ pub fn later_said(saving: &Saving, files: Vec<String>) -> Back {
         words: save_said(&saving.name, saving.written, false),
         opened: (!files.is_empty()).then(|| format!("{} is open again.", saving.name)),
         files,
-        ends: if saving.written == Written::Writing { Vec::new() } else { vec![saving.token] },
+        ends: vec![saving.token],
     }
 }
 
@@ -253,8 +257,9 @@ struct Held {
     saves: Vec<Saving>,
     /// The token the next save is given.
     tokens: u64,
-    /// The workspace files its tabs hold.
+    /// The workspace files its tabs hold, and those given to it to open again that it has not tried yet (`coming`).
     files: Vec<String>,
+    coming: Vec<String>,
     /// When the page was last started again.
     started_again: Option<Instant>,
     /// Whether Meno closes: nothing more is done of a stop.
@@ -274,8 +279,9 @@ impl Held {
         }
         let then = then(kind, self.started_again, now);
         let Held { saves, waiting, .. } = self;
-        // (a save of an earlier page: let go once its end is said - one that was not yet here stays refused)
-        saves.retain(|s| !s.left || !s.said || s.written == Written::Shut || waiting.iter().any(|w| w.token == s.token));
+        // (a save of an earlier page: let go once it is said what came of it - but one that was not yet here stays refused, and
+        //  one still being written is waited for by a save over it, and before Meno closes)
+        saves.retain(|s| !s.left || !s.said || matches!(s.written, Written::Shut | Written::Writing) || waiting.iter().any(|w| w.token == s.token));
         let mut fresh = Vec::new();
         for s in saves.iter_mut().filter(|s| !s.left) {
             s.left = true;
@@ -287,7 +293,7 @@ impl Held {
                 fresh.push(s.token);
             }
         }
-        let saves = saves.iter().filter(|s| !s.said).cloned().collect();
+        let saves = saves.iter().filter(|s| !s.said || (s.written == Written::Writing && then != Then::StartAgain)).cloned().collect();
         let waited = waiting.iter().map(|w| w.token).collect();
         // (what the page that stopped was not told of a save's end: said to the next, of the saves themselves)
         self.now_said = None;
@@ -298,6 +304,7 @@ impl Held {
         }
         self.files_told = 0;
         let files = if then == Then::StartAgain { std::mem::take(&mut self.files) } else { Vec::new() };
+        self.coming.clear();
         if then == Then::StartAgain {
             self.started_again = Some(now);
             self.unanswered = false;
@@ -307,7 +314,7 @@ impl Held {
         Some(Plan { then, saves, waited, fresh, now: files })
     }
 
-    /// `back` told to the page: the ends of the saves it says are said.
+    /// `back` told to the page: what came of the saves it speaks of is said.
     fn told(&mut self, back: Option<Back>) -> Option<Back> {
         let back = back?;
         for s in self.saves.iter_mut().filter(|s| back.ends.contains(&s.token)) {
@@ -316,9 +323,21 @@ impl Held {
         Some(back)
     }
 
-    /// A list of files from `page`, its `told`-th: taken where it is the newest of the page now, or the first of a
-    /// page come back; never a stopped page's. Whether it was.
-    fn files_told(&mut self, page: &str, told: u64, files: Vec<String>) -> bool {
+    /// `files` given to the page to open again: those of its tabs from now on, whatever it tells meanwhile, till it has
+    /// tried them.
+    fn given_back(&mut self, files: &[String]) {
+        for f in files {
+            for list in [&mut self.files, &mut self.coming] {
+                if !list.contains(f) {
+                    list.push(f.clone());
+                }
+            }
+        }
+    }
+
+    /// A list of files from `page`, its `told`-th, with those it has `tried` to open since it came up: taken where it is
+    /// the newest of the page now, or the first of a page come back; never a stopped page's. Whether it was.
+    fn files_told(&mut self, page: &str, told: u64, files: Vec<String>, tried: &[String]) -> bool {
         if self.gone.iter().any(|g| g == page) {
             return false;
         }
@@ -328,6 +347,9 @@ impl Held {
         self.files_from = Some(page.to_string());
         self.files_told = told;
         self.files = files;
+        let mut coming = std::mem::take(&mut self.coming);
+        coming.retain(|f| !tried.contains(f));
+        self.given_back(&coming);
         true
     }
 }
@@ -396,13 +418,14 @@ impl PageStop {
         let Some(token) = token else { return Ok(None) };
         let mut held = self.held();
         let Some(s) = held.saves.iter_mut().find(|s| s.token == token) else { return Ok(None) };
-        match s.written {
-            Written::NotYet => {
+        match (s.left, s.written) {
+            // (written again, too, where its first write failed: the page makes such a save once more)
+            (false, Written::NotYet | Written::Failed | Written::Unknown) => {
                 s.written = Written::Writing;
                 s.target = Some(target.to_path_buf());
                 Ok(Some(token))
             }
-            Written::Shut => Err("the window that asked for this save had stopped".into()),
+            (true, Written::Shut | Written::Failed | Written::Unknown) => Err("the window that asked for this save had stopped".into()),
             _ => Ok(None),
         }
     }
@@ -503,17 +526,17 @@ pub fn page_saved(state: tauri::State<'_, PageStop>, token: u64) {
     state.saved(token);
 }
 
-/// The workspace files the page's tabs hold: those it may read, which are workspace files, kept to open again -
-/// looked at off the window's thread (a folder on a network gone must not hold the window).
+/// The workspace files the page's tabs hold: those it may read, which are workspace files, kept to open again, with
+/// those given to it that are not among the ones it has `tried` to open - looked at off the window's thread (a folder on a network gone must not hold the window).
 #[tauri::command]
-pub async fn page_files(app: AppHandle, paths: Vec<String>, told: u64, page: String) {
+pub async fn page_files(app: AppHandle, paths: Vec<String>, tried: Vec<String>, told: u64, page: String) {
     let _ = tauri::async_runtime::spawn_blocking(move || {
         use tauri_plugin_fs::FsExt;
         let scope = app.try_fs_scope();
         let paths = paths.into_iter().filter(|p| scope.as_ref().is_some_and(|s| s.is_allowed(p)) && crate::opened::is_workspace(Path::new(p))).collect();
         // (each list in its turn: one looked at more slowly never takes a later one's place, nor a stopped page's a
         //  page's come back)
-        app.state::<PageStop>().held().files_told(&page, told, paths);
+        app.state::<PageStop>().held().files_told(&page, told, paths, &tried);
     })
     .await;
 }
@@ -603,11 +626,11 @@ fn run_start_again(state: &PageStop, plan: Plan, limit: Duration, open: impl Fn(
             words,
             files: now.clone(),
             opened: (!now.is_empty() && unread.is_empty()).then(|| open_again_said(others)),
-            ends: plan.saves.iter().filter(|s| !plan.waited.contains(&s.token) && s.written != Written::Writing).map(|s| s.token).collect(),
+            ends: plan.saves.iter().filter(|s| !plan.waited.contains(&s.token)).map(|s| s.token).collect(),
         });
-        // (what comes back is what its tabs are tied to, till the page started again tells its own: should it stop
+        // (what comes back is what its tabs are tied to, till the page started again has tried it: should it stop
         //  again before it does, these are opened again - and those held back, whenever it stops)
-        held.files = now;
+        held.given_back(&now);
     }
     reload();
     // (those waited for since an earlier stop are still, by the start that stop had)
@@ -625,7 +648,9 @@ fn run_start_again(state: &PageStop, plan: Plan, limit: Duration, open: impl Fn(
                 break;
             }
             drop(held);
-            files.extend(open(state.held_by_others(later, Some(saving.token))));
+            let given = open(state.held_by_others(later, Some(saving.token)));
+            state.held().given_back(&given);
+            files.extend(given);
         }
         told();
     }
@@ -811,18 +836,18 @@ mod tests {
     fn a_page_come_back_is_taken_from_its_first_list_and_a_stopped_page_s_late_list_never() {
         let mut held = Held::default();
         for told in 1..=5 {
-            assert!(held.files_told("old", told, vec![format!("/w/{told}.meno")]));
+            assert!(held.files_told("old", told, vec![format!("/w/{told}.meno")], &[]));
         }
         // an older list of the same page, late: let be
-        assert!(!held.files_told("old", 3, vec!["/w/3.meno".into()]));
+        assert!(!held.files_told("old", 3, vec!["/w/3.meno".into()], &[]));
         held.stopped(Kind::Ended, Instant::now());
         // the page that came back counts from one: taken
-        assert!(held.files_told("new", 1, vec!["/w/a.meno".into()]));
+        assert!(held.files_told("new", 1, vec!["/w/a.meno".into()], &[]));
         assert_eq!(held.files, vec!["/w/a.meno".to_string()]);
         // the stopped page's late list after that: never
-        assert!(!held.files_told("old", 6, vec!["/w/6.meno".into()]));
+        assert!(!held.files_told("old", 6, vec!["/w/6.meno".into()], &[]));
         assert_eq!(held.files, vec!["/w/a.meno".to_string()]);
-        assert!(held.files_told("new", 2, vec!["/w/b.meno".into()]));
+        assert!(held.files_told("new", 2, vec!["/w/b.meno".into()], &[]));
         assert_eq!(held.files, vec!["/w/b.meno".to_string()]);
     }
 
@@ -1016,16 +1041,18 @@ mod tests {
         let dir = folder("twice", &["w/a.meno", "w/b.meno"]);
         let (a, b) = (at(&dir, "w/a.meno"), at(&dir, "w/b.meno"));
         let state = PageStop::default();
-        assert!(state.held().files_told("first page", 1, vec![a.clone(), b.clone()]));
+        assert!(state.held().files_told("first page", 1, vec![a.clone(), b.clone()], &[]));
         let t0 = Instant::now();
         let (opened, _) = stop_and_start(&state, t0);
         assert_eq!(opened, vec![vec![a.clone(), b.clone()]]);
-        // the page that came back says nothing of its files before it stops again, long after: both again
+        // the page that came back holds none as it comes up, and has read one as it stops again, long after: both again
+        assert!(state.held().files_told("second page", 1, vec![], &[]));
+        assert!(state.held().files_told("second page", 2, vec![a.clone()], &[a.clone()]));
         let (opened, said) = stop_and_start(&state, t0 + SOON + Duration::from_secs(30));
         assert_eq!(opened, vec![vec![a.clone(), b.clone()]]);
         assert_eq!(said.1.unwrap(), "The files that were open are open again, as they were last saved.");
-        // and once it tells its own - a tab closed - that is what comes back
-        assert!(state.held().files_told("third page", 1, vec![a.clone()]));
+        // and once it has tried both - one of them closed, or not to be read - what it holds is what comes back
+        assert!(state.held().files_told("third page", 1, vec![a.clone()], &[a.clone(), b.clone()]));
         let (opened, _) = stop_and_start(&state, t0 + 2 * SOON + Duration::from_secs(60));
         assert_eq!(opened, vec![vec![a.clone()]]);
         let _ = std::fs::remove_dir_all(&dir);
@@ -1035,7 +1062,7 @@ mod tests {
     fn a_file_gone_since_is_named_and_the_rest_are_not_said_to_be_all_open() {
         let dir = folder("gone", &["w/a.meno", "w/b.meno"]);
         let state = PageStop::default();
-        assert!(state.held().files_told("page", 1, vec![at(&dir, "w/a.meno"), at(&dir, "w/b.meno")]));
+        assert!(state.held().files_told("page", 1, vec![at(&dir, "w/a.meno"), at(&dir, "w/b.meno")], &[]));
         std::fs::remove_file(dir.join("w/b.meno")).unwrap();
         let (opened, said) = stop_and_start(&state, Instant::now());
         assert_eq!(opened, vec![vec![at(&dir, "w/a.meno")]]);
@@ -1138,6 +1165,12 @@ mod tests {
         );
         assert_eq!(said(Then::CloseGone, &[], &[]), "Meno's window stopped working. What was not saved is lost. Meno will close.");
         assert_eq!(open_again_said(false), "The files that were open are open again, as they were last saved.");
+        // two saves of one file: what the last one left
+        let of = |token, written| Saving { target: Some(PathBuf::from(NOWHERE)), ..saving("Route.meno", token, written) };
+        assert_eq!(
+            said(Then::StartAgain, &[of(1, Written::Failed), of(2, Written::Done)], &[]),
+            "Meno's window stopped working and was started again. What was not saved is lost. Route.meno was being saved, and the save was finished: Route.meno is as saved."
+        );
     }
 
     /// Two stops, the second `later` after the first, while `w/Route.meno` is being written: the page between them tells
@@ -1153,7 +1186,7 @@ mod tests {
         is_up.recv().unwrap();
         told_now(&state);
         assert_eq!(std::mem::take(&mut *opened.lock().unwrap()), [at(&dir, "w/a.meno")]);
-        assert!(state.held().files_told("second page", 1, vec![at(&dir, "w/a.meno")]));
+        assert!(state.held().files_told("second page", 1, vec![at(&dir, "w/a.meno")], &[at(&dir, "w/a.meno")]));
         let plan = state.held().stopped(Kind::Ended, Instant::now() + later).unwrap();
         (dir, state, token, write, plan, opened, run)
     }
@@ -1219,7 +1252,7 @@ mod tests {
         let dir = folder("two", &["w/a.meno", "w/b.meno"]);
         let (a, b) = (at(&dir, "w/a.meno"), at(&dir, "w/b.meno"));
         let state = Arc::new(PageStop::default());
-        assert!(state.held().files_told("page", 1, vec![a.clone(), b.clone()]));
+        assert!(state.held().files_told("page", 1, vec![a.clone(), b.clone()], &[]));
         // a large save, and one of another tab begun and ended meanwhile: the first still known
         let first = state.saving("a.meno".into());
         state.write_begins(Some(first), Path::new(&a)).unwrap();
@@ -1240,7 +1273,74 @@ mod tests {
     }
 
     #[test]
-    fn a_file_saved_again_while_its_first_save_is_still_being_written_is_opened_after_the_last() {
+    fn two_saves_still_being_written_at_a_stop_are_each_opened_as_they_end() {
+        let dir = folder("two-on", &["w/a.meno", "w/b.meno", "w/c.meno"]);
+        let files = ["w/a.meno", "w/b.meno", "w/c.meno"].map(|f| at(&dir, f));
+        let state = Arc::new(PageStop::default());
+        state.held().files = files.to_vec();
+        let mut writes: Vec<Mark> = files[..2]
+            .iter()
+            .map(|f| {
+                let token = state.saving(Path::new(f).file_name().unwrap().to_string_lossy().into_owned());
+                state.write_begins(Some(token), Path::new(f)).unwrap();
+                mark(&state, token)
+            })
+            .collect();
+        let plan = state.held().stopped(Kind::Ended, Instant::now()).unwrap();
+        assert_eq!(plan.fresh.len(), 2);
+        let (did, done) = std::sync::mpsc::channel();
+        let (runs, told) = (state.clone(), did.clone());
+        let run = std::thread::spawn(move || run_start_again(&runs, plan, Duration::from_secs(60), move |f| (did.send(f.join(" ")).unwrap(), f).1, || {}, move || told.send("told".into()).unwrap()));
+        assert_eq!(done.recv().unwrap(), files[2]);
+        // the second ends first: its file at once, never after the first's
+        for k in [1, 0] {
+            let mut write = writes.remove(k);
+            write.ended(true);
+            drop(write);
+            assert_eq!([done.recv().unwrap(), done.recv().unwrap()], [files[k].clone(), "told".into()]);
+            assert!(state.held().files.contains(&files[k]));
+        }
+        run.join().unwrap();
+        assert_eq!(told_later(&state).into_iter().map(|(_, opened)| opened.unwrap()).collect::<Vec<_>>(), ["b.meno is open again.", "a.meno is open again."]);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_save_waited_for_as_long_as_it_is_waited_for_is_said_once_and_still_waited_for_by_a_save_over_it() {
+        let (dir, state, token, write, plan) = stopped_while_writing("past", "Route.meno", &["w/Route.meno"]);
+        run_start_again(&state, plan, Duration::ZERO, |f| f, || {}, || {});
+        told_now(&state);
+        assert_eq!(told_later(&state).len(), 1);
+        let long_after = Instant::now() + 30 * SOON;
+        assert!(state.held().stopped(Kind::Ended, long_after).unwrap().saves.is_empty());
+        assert!(state.write_after_left(&dir.join("w/Route.meno"), None, Duration::ZERO).is_err());
+        // Meno closing: waited for all the same
+        assert_eq!(state.held().stopped(Kind::Gone, long_after).unwrap().saves[0].token, token);
+        // it ends, a chemist's own save after it: nothing said of it at a stop later still
+        state.held().closing = false;
+        drop(write);
+        assert!(state.held().stopped(Kind::Ended, long_after + 2 * SOON).unwrap().saves.is_empty());
+        assert!(state.held().saves.is_empty());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_save_made_again_after_its_write_failed_is_followed_and_a_stopped_page_s_is_not_written() {
+        let state = Arc::new(PageStop::default());
+        let token = state.saving("Route.meno".into());
+        for written in [Written::Failed, Written::Unknown] {
+            assert_eq!(state.write_begins(Some(token), Path::new(NOWHERE)), Ok(Some(token)));
+            state.write_ends(token, written);
+        }
+        assert_eq!(state.write_begins(Some(token), Path::new(NOWHERE)), Ok(Some(token)));
+        assert_eq!(state.held().saves[0].written, Written::Writing);
+        state.write_ends(token, Written::Failed);
+        state.held().stopped(Kind::Ended, Instant::now());
+        assert!(state.write_begins(Some(token), Path::new(NOWHERE)).is_err());
+    }
+
+    #[test]
+    fn a_file_saved_again_while_its_first_save_is_still_being_written_is_held_back_for_the_last() {
         let (dir, state, first, write, plan) = stopped_while_writing("again", "Route.meno", &["w/Route.meno"]);
         let route = at(&dir, "w/Route.meno");
         assert!(state.hold_opens(plan.now).is_empty());

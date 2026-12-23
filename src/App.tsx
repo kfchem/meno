@@ -100,8 +100,9 @@ export default function App() {
   };
   // Shown when an action is refused, e.g. the WebGL canvas budget is full.
   const [notice, setNotice] = useState<string | null>(null);
-  // What came of the work, where this page is the one started again after the page stopped under Meno: kept
-  // above any notice said after it, till dismissed (lib/pageBack).
+  // What came of the work, where this page is the one started again after the page stopped under Meno, and each
+  // file given to it from outside that could not be read: kept above any notice said after it, till dismissed
+  // (lib/pageBack).
   const [backSaid, setBackSaid] = useState<string[]>([]);
   // (a talk given in the window: the title bar makes way for it)
   const presenting = usePresentingWindow((s) => s.on);
@@ -482,14 +483,15 @@ export default function App() {
       if (paths.length) firstActionDone();
     }
   };
-  /** Those of `paths` that are open, once each is, or could not be read: each of these named, in one notice. */
+  /** Each of `paths` opened, but for those that could not be read, each named, and workspaces there is no room for: which are open. */
   const openPathsAlone = async (paths: readonly string[], outside = false): Promise<Set<string>> => {
     const open = new Set(paths);
     const unread: string[] = [];
     const couldNot = (path: string, said: string) => {
       open.delete(path);
       unread.push(said);
-      setNotice(unread.join(" "));
+      if (outside) setBackSaid((was) => [...was, said]);
+      else setNotice(unread.join(" "));
     };
     // (where what is not a workspace file goes: the workspace in front as
     // Open was pressed - not the tab of a workspace file opened with it,

@@ -383,8 +383,7 @@ The page itself can stop under Meno: the system takes its process away
   says it is saved, or else the file it was opened from, the view not yet
   knowing it) - are opened again from their files, as a file opened
   from outside Meno is (`opened.rs`): each as it was last saved. The page
-  tells the back end which they are as its tabs change and after each save,
-  those it is still opening among them
+  tells the back end which they are as its tabs change and after each save
   (`page_files`, looked at off the window's thread); only workspace files it
   may read are kept, in memory alone - each list numbered by the page that
   sends it, so that a page started again is believed from its first list
@@ -402,10 +401,10 @@ The page itself can stop under Meno: the system takes its process away
   that does not read, is named instead, once, as Meno names a file it
   could not open ("b.meno could not be read: it is no longer where it
   was."), by the back end where it is not to be opened at all, else by the
-  page as it finds it damaged; several in one notice. What came back is
-  what the back end holds till the page started again tells its own - it
-  tells of none as it comes up, before it has any - so a second stop
-  before it does opens the same again.
+  page as it finds it damaged. What came back the back end holds till the
+  page started again has tried to open it (`Held.coming`; `tried`, told
+  with its files), so a second stop before it has opens the same again; a
+  file it was only opening for the chemist is not among them.
 - **A save under way.** The page tells the back end the name of each
   workspace file it saves as the save begins - and is given a token for
   that save, which its write is sent with - and that it ended as it ends
@@ -450,8 +449,8 @@ The page itself can stop under Meno: the system takes its process away
     written: that save is waited for on, from the stop it was under way at,
     its file held back from the next page as from the last and opened in
     the page there is once it has ended. So with every save under way at a
-    stop, whichever page it was of (`Held.saves`, `Held.waiting`): none is
-    forgotten for a later one, a save's end not told to a page before it
+    stop, whichever page it was of (`Held.saves`, `Held.waiting`): each is
+    waited for its ten minutes, none forgotten for a later one, a save's end not told to a page before it
     stopped is told to the next, and a file saved again meanwhile is opened
     after the last of its saves.
 - **Never a loop.** A page that stops again within two minutes of being
