@@ -5,12 +5,12 @@ import { superposed, type Superposed } from "./superpose";
 const rad = Math.PI / 180;
 const mirrored = (s: Superposed) => moved(s, ([x, y, z]) => [-x, y, z]);
 
-/** What is said to be the other way round, or otherwise, of `b` where `a` is laid on it: all four kinds, those with something in them. */
+/** What is said to be the other way round, or otherwise, of `b` where `a` is laid on it, and not to be told: every kind, those with something in them. */
 const said = (a: Superposed, b: Superposed) => {
   const by = superposed(moved(a), b);
   if ("none" in by) return by;
-  const { opposite, doubles, axes, metals, mirror } = by;
-  return Object.fromEntries(Object.entries({ opposite, doubles, axes, metals, mirror }).filter(([, those]) => those !== undefined));
+  const { opposite, doubles, axes, metals, metalsUntold, mirror } = by;
+  return Object.fromEntries(Object.entries({ opposite, doubles, axes, metals, metalsUntold, mirror }).filter(([, those]) => those !== undefined));
 };
 /** The same asked with either of the two moving: one answer, of molecules whose atoms are listed alike. */
 const saidBothWays = (a: Superposed, b: Superposed) => {
@@ -50,6 +50,9 @@ const run = (n: number, deg: number, hydrogens = true): Superposed => {
 const CORNERS: V[] = [[1, 1, 1], [1, -1, -1], [-1, 1, -1], [-1, -1, 1]].map((v) => v.map((x) => x / Math.sqrt(3)) as V);
 const SQUARE: V[] = [[1, 0, 0], [0, 1, 0], [-1, 0, 0], [0, -1, 0]];
 const OCTAHEDRON: V[] = [[1, 0, 0], [0, 1, 0], [0, 0, 1], [-1, 0, 0], [0, -1, 0], [0, 0, -1]];
+/** The two axial donors of five first, then the three about them; and a square pyramid's apex first, then its base. */
+const BIPYRAMID: V[] = [[0, 0, 1], [0, 0, -1], ...[0, 120, 240].map((a): V => [Math.cos(a * rad), Math.sin(a * rad), 0])];
+const PYRAMID: V[] = [[0, 0, 1], ...[0, 90, 180, 270].map((a): V => [Math.sin(102 * rad) * Math.cos(a * rad), Math.sin(102 * rad) * Math.sin(a * rad), Math.cos(102 * rad)])];
 /** A metal with a donor each way, 2.1 A off. */
 const complex = (metal: string, donors: string[], ways: V[]) =>
   molecule([[metal, [0, 0, 0]], ...donors.map((el, k): [string, V] => [el, ways[k].map((x) => 2.1 * x) as V])], donors.map((_, k) => [0, k + 1, 1]));
@@ -195,8 +198,68 @@ describe("what two molecules laid on each other hold otherwise", () => {
     expect(said(four, four)).toEqual({});
   });
 
-  it("nothing is said of a metal where the one stands flat and the other as a tetrahedron", () => {
-    expect(said(complex("Ni", ["Cl", "Br", "N", "S"], SQUARE), complex("Ni", ["Cl", "Br", "N", "S"], CORNERS))).toEqual({});
+  it("a main-group metal's as a transition metal's: tin and magnesium", () => {
+    for (const metal of ["Sn", "Mg", "Ca", "Al", "Pb"]) {
+      const six = (...donors: string[]) => complex(metal, donors, OCTAHEDRON);
+      expect(saidBothWays(six("Cl", "Cl", "C", "C", "C", "C"), six("Cl", "C", "C", "Cl", "C", "C")), metal).toEqual({ metals: [0] });
+      expect(saidBothWays(six("Cl", "Cl", "Cl", "N", "N", "N"), six("Cl", "Cl", "N", "Cl", "N", "N")), metal).toEqual({ metals: [0] });
+      expect(said(six("Cl", "Cl", "C", "C", "C", "C"), six("C", "Cl", "Cl", "C", "C", "C")), metal).toEqual({});
+    }
+    const four = complex("Sn", ["Cl", "Br", "N", "S"], CORNERS);
+    expect(saidBothWays(four, mirrored(four))).toEqual({ none: "mirror images" });
+  });
+
+  it("five donors: which two are the axial ones, which one the apex, and the one shape on the other", () => {
+    for (const metal of ["Fe", "Cu", "Zn", "Sn", "P"]) {
+      const [three, square] = [BIPYRAMID, PYRAMID].map((ways) => (...donors: string[]) => complex(metal, donors, ways));
+      expect(saidBothWays(three("Cl", "Cl", "N", "N", "N"), three("Cl", "N", "Cl", "N", "N")), metal).toEqual({ metals: [0] });
+      expect(saidBothWays(three("Cl", "Cl", "N", "N", "N"), three("N", "N", "N", "Cl", "Cl")), metal).toEqual({ metals: [0] });
+      expect(said(three("Cl", "N", "Cl", "N", "N"), three("N", "Cl", "N", "N", "Cl")), metal).toEqual({});
+      expect(saidBothWays(square("O", "N", "N", "N", "N"), square("N", "O", "N", "N", "N")), metal).toEqual({ metals: [0] });
+      expect(saidBothWays(square("O", "Cl", "Cl", "N", "N"), square("O", "Cl", "N", "Cl", "N")), metal).toEqual({ metals: [0] });
+      expect(said(square("O", "Cl", "Cl", "N", "N"), square("O", "N", "Cl", "Cl", "N")), metal).toEqual({});
+      expect(saidBothWays(three("Cl", "Br", "N", "O", "S"), square("Cl", "Br", "N", "O", "S")), metal).toEqual({ metals: [0] });
+      const all = three("Cl", "Br", "N", "O", "S");
+      expect(saidBothWays(all, mirrored(all)), metal).toEqual({ none: "mirror images" });
+    }
+  });
+
+  it("a metal square in the one and tetrahedral in the other is arranged otherwise", () => {
+    expect(saidBothWays(complex("Ni", ["Cl", "Br", "N", "S"], SQUARE), complex("Ni", ["Cl", "Br", "N", "S"], CORNERS))).toEqual({ metals: [0] });
+  });
+
+  it("donors too far from any shape: said not to be told, and nothing where they stand alike all the same", () => {
+    const heaped: V[] = [[1, 0, 0], [0.8, 0.6, 0], [0.8, -0.6, 0], [0.8, 0, 0.6], [0.8, 0, -0.6], [-1, 0, 0]];
+    const donors = ["Cl", "Br", "I", "N", "P", "S"];
+    const [one, six] = [complex("Ca", donors, heaped), complex("Ca", donors, OCTAHEDRON)];
+    expect(saidBothWays(one, six)).toEqual({ metalsUntold: [0] });
+    expect(said(one, one)).toEqual({});
+    // (seven donors have no shape here: the same by their angles, or not told)
+    const seven = (last: V) => complex("Zr", [...donors, "O"], [...OCTAHEDRON, last]);
+    const [here, there]: V[] = [[0.6, 0.6, 0.53], [-0.6, -0.6, 0.53]];
+    expect(said(seven(here), seven(here))).toEqual({});
+    expect(saidBothWays(seven(here), seven(there))).toEqual({ metalsUntold: [0] });
+  });
+
+  it("two atoms of an alkene are one donor, and so are a ring's five", () => {
+    // (ethene on a square metal, along the square's axis or in its plane: across from it is one and the same)
+    const alkene = (across: "Cl" | "N", flat: boolean): Superposed => {
+      const s = complex("Pt", ["Cl", "N", "Cl"], across === "Cl" ? [[0, 1, 0], [0, -1, 0], [-1, 0, 0]] : [[0, 1, 0], [-1, 0, 0], [0, -1, 0]]);
+      const [y, z] = flat ? [0.7, 0] : [0, 0.7];
+      return {
+        atoms: [...s.atoms, { el: "C", x: 2, y, z }, { el: "C", x: 2, y: -y, z: -z }],
+        bonds: [...s.bonds, { a1: 0, a2: 4, order: 1 }, { a1: 0, a2: 5, order: 1 }, { a1: 4, a2: 5, order: 1 }],
+      };
+    };
+    expect(said(alkene("Cl", false), alkene("Cl", true))).toEqual({});
+    expect(saidBothWays(alkene("Cl", false), alkene("N", true))).toEqual({ metals: [0] });
+    const ring = (turned: number): Superposed => {
+      const s = complex("Ru", ["Cl", "Br", "N"], [[0.8, 0, -0.6], [-0.4, 0.69, -0.6], [-0.4, -0.69, -0.6]]);
+      const five = [0, 1, 2, 3, 4].map((k) => ({ el: "C", x: 1.2 * Math.cos((72 * k + turned) * rad), y: 1.2 * Math.sin((72 * k + turned) * rad), z: 1.8 }));
+      return { atoms: [...s.atoms, ...five], bonds: [...s.bonds, ...five.flatMap((_, k) => [{ a1: 0, a2: 4 + k, order: 1 }, { a1: 4 + k, a2: 4 + ((k + 1) % 5), order: 1 }])] };
+    };
+    expect(said(ring(0), ring(30))).toEqual({});
+    expect(saidBothWays(ring(0), mirrored(ring(0)))).toEqual({ none: "mirror images" });
   });
 
   it("what Meno does not read is not claimed: a hindered biaryl and its mirror image are mirror images, no more", () => {

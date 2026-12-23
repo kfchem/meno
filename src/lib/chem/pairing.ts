@@ -30,7 +30,6 @@
  * (a nitro's, a phosphate's, an amidinium's), a cyanine's, a chelate's on its metal (`sharedOrders`) - as single or double ones, whichever
  * the other has. An oxide of S, P, Se or the like is one, drawn S=O or S(+)-O(-), as Meno's identity has it (`written`). Pure.
  */
-import { arrangedCentre } from "./arrangement";
 import { COORDINATION_BOND } from "./molecule";
 import { aromaticForm } from "./perception/aromatic";
 import { unchargedEnds } from "./perception/chalcogenEnds";
@@ -315,13 +314,10 @@ function graphOf(s: PairedStructure, atoms: readonly number[], hydrogens: boolea
     const ends = [...near[k].keys()].filter((j) => near[j].size === 1).map((j) => el[j]);
     return ["O", "S", "N"].some((x) => ends.filter((e) => e === x).length > 1);
   };
-  const donors = of.map(() => 0);
   const joins = bondsOf(s).filter((b) => place.has(b.a) || place.has(b.b));
-  for (const b of joins) for (const i of [b.a, b.b]) if (place.has(i)) donors[place.get(i)!]++;
   const holds = of.map((_, k) => {
-    // (a metal of four donors: a tetrahedron's corners, where that is how they stand)
-    if (metal(k) && arrangedCentre(el[k], donors[k])) return donors[k] === 4;
-    if (!CENTRE_ELEMENTS.has(el[k])) return false;
+    // (a metal's donors are read as such: ./donorShape)
+    if (metal(k) || !CENTRE_ELEMENTS.has(el[k])) return false;
     const n = near[k].size;
     if (n === 4) return true;
     if (n !== 3) return false;

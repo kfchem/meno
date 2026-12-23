@@ -45,6 +45,8 @@ export type Superposition = {
   doubles?: number[][];
   axes?: number[][];
   metals?: number[];
+  /** And what could not be told: the metals where donors stand too far from any ideal shape to say whether they are arranged alike (./donorShape). */
+  metalsUntold?: number[];
   /** The two are mirror images of each other as they stand, with none of these the other way round: reflected, the one would lie on the other within `MIRRORED`, and turned it does not. Whether they are conformers of one compound is not said: a helicene's hand is among what is not read. */
   mirror?: true;
   /**
@@ -218,9 +220,9 @@ function superposedMolecules(moves: Superposed, stays: Superposed, on?: readonly
     const other = again && superposedPairs(a, b, again.pairs);
     mirror = !!other && !("none" in other) && other.rmsd <= MIRRORED;
   }
-  const { opposite, doubles, axes, metals } = paired;
-  const otherwise = Object.fromEntries(Object.entries({ opposite, doubles, axes, metals }).filter(([, those]) => those.length)) as Partial<Differing>;
-  if (mirror && Object.keys(otherwise).length) return { none: "mirror images" };
+  const { opposite, doubles, axes, metals, metalsUntold } = paired;
+  if (mirror && [opposite, doubles, axes, metals].some((those) => those.length)) return { none: "mirror images" };
+  const otherwise = Object.fromEntries(Object.entries({ opposite, doubles, axes, metals, metalsUntold }).filter(([, those]) => those.length)) as Partial<Differing>;
   return { ...laid, basis: paired.basis, searched: paired.searched, ...otherwise, ...(mirror ? { mirror } : {}) };
 }
 
