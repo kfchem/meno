@@ -7,6 +7,7 @@ import {
   arrowMeasures,
   arrowPieces,
   type ArrowForm,
+  type ArrowHalves,
   type ArrowLook,
 } from "../../../../lib/chem/reactionArrow";
 import { useDrawingStyle } from "../useDrawingStyle";
@@ -20,7 +21,9 @@ import { devicePx, thinLine } from "../pageGl/units";
  * kind, heads, dashes, weight and corners - measured as the drawing style
  * has them, over which `look` sets what this arrow sets for itself; in the
  * bonds' colour unless told otherwise. Its head may be drawn smaller, while
- * it comes or goes (`headScale`, a share of its size).
+ * it comes or goes (`headScale`, a share of its size), and an equilibrium's
+ * lines each as long as it has got to (`halves`), while they go over to what
+ * its form says.
  */
 export default function ReactionArrow2D({
   x1,
@@ -31,6 +34,7 @@ export default function ReactionArrow2D({
   form,
   color,
   headScale = 1,
+  halves,
   z = 0,
 }: {
   x1: number;
@@ -41,6 +45,7 @@ export default function ReactionArrow2D({
   form?: ArrowForm;
   color?: string;
   headScale?: number;
+  halves?: ArrowHalves;
   z?: number;
 }) {
   const style = useDrawingStyle();
@@ -57,17 +62,19 @@ export default function ReactionArrow2D({
   const thickness = measures.thickness / thin;
   // (its material at its strength as it is drawn)
   const ink = (m: THREE.MeshBasicMaterial | null) => void (m && inkOnce(m, thin));
+  const [ahead, back] = halves ?? [];
   const geometry = useMemo(() => {
     const pieces = arrowPieces(
       { x: x1, y: y1 },
       { x: x2, y: y2 },
       JSON.parse(formKey) as ArrowForm,
       { ...measures, thickness, headLength: measures.headLength * headScale, headWidth: measures.headWidth * headScale },
+      ahead != null && back != null ? [ahead, back] : undefined,
     );
     return new THREE.ShapeGeometry(
       pieces.map((o) => new THREE.Shape(o.map((p) => new THREE.Vector2(p.x, p.y)))),
     );
-  }, [measures, formKey, thickness, headScale, x1, y1, x2, y2]);
+  }, [measures, formKey, thickness, headScale, ahead, back, x1, y1, x2, y2]);
   useEffect(() => () => geometry.dispose(), [geometry]);
 
   return (

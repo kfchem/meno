@@ -620,7 +620,7 @@ which looks like no other part of Meno and was not shown in every view).
 | A conversation's tab or frame line - "This conversation" | read (in the column, as a double-click on its tab or its card does); Delete (not while it talks) | |
 | Conversations selected by their cards, with the rest - "1 conversation" in the selection's count | Delete selection takes them with the rest, but not one whose turn is running, which stays selected; cut, copy, copy-drag and paste never carry a conversation | |
 | A step | run and run from here (or stop, while it runs), options; Delete | show log, show files, save as procedure |
-| An arrow | colour, cut, copy; Delete | kind - reaction arrow, equilibrium, retrosynthetic or no reaction; heads - at the end or at both ends (an equilibrium: half or full; a retrosynthetic: none, and no row); line - thin, regular or thick (each one row); dashed line; straighten (where it turns); atom map (a reaction drawn on either side of it: made; then show or hide it, other map, export reaction in 3D - or said incomplete); number compounds (a scheme's compounds by it, from the number typed in the field it opens); line up (several; one row); arrow style |
+| An arrow | colour, cut, copy; Delete | kind - reaction arrow, equilibrium, retrosynthetic, no reaction or dipole; heads - at the end or at both ends (an equilibrium: half or full; a retrosynthetic or a dipole: none, and no row); lengths, an equilibrium's alone - even, forward longer or backward longer; line - thin, regular or thick (each one row); dashed line; straighten (where it turns); atom map (a reaction drawn on either side of it: made; then show or hide it, other map, export reaction in 3D - or said incomplete); number compounds (a scheme's compounds by it, from the number typed in the field it opens); line up (several; one row); arrow style |
 | A catalytic cycle | colour, cut, copy; Delete | an arrow coming in or going out where it was right-clicked, remove the arrow there (on one), line up (several; one row), turn clockwise or anticlockwise, arrows - how far they stop short of what is on it: close, a little apart, apart or well apart (one row), reset this arrow's gap (on one set by hand), reset all arrow gaps (where any is) |
 | A measurement | Delete | set its distance, angle or torsion angle |
 | A "+" | cut, copy; Delete | line up (several; one row) |
@@ -646,7 +646,7 @@ computer, each shown in itself (`TypefaceRow`); and a press on a
 magnification mark eases its choices in under the mark, 100 % among them,
 the one shown in the accent colour (`MagnificationChoices`).
 Rows that appear or go as the thing changes - an equilibrium's half or
-full heads - ease in and out too.
+full heads, its lengths - ease in and out too.
 
 The icon that turns a molecule in 3D to its other look - the second 3D
 style, one step from the right-click menu as from a double-click
@@ -3943,7 +3943,26 @@ All hover-based, as above.
   - **Kinds**, on its menu's *Kind* row: a reaction's; an equilibrium's - two
     lines, a half head on the outer side of each, pointing either way, or
     full heads; a retrosynthetic arrow - two lines and an open head across
-    them; and a reaction that does not go, crossed out at its middle.
+    them; a reaction that does not go, crossed out at its middle; and a
+    dipole arrow - its tail crossed by a bar as wide as its head, as far
+    along as it reaches to either side, so that the tail reads as a plus
+    sign, whole where the line is dashed.
+  - **An equilibrium's lengths**, on the *Lengths* row its menu has: even;
+    forward longer, the line to its point the longer; or backward longer,
+    the line back to its tail. The shorter is six tenths of the longer,
+    about its middle (along the line, where it turns), its head as large.
+    The arrow stays as long as it was, and its handles, words and what is
+    read from it stay as they were: an equilibrium of any lengths is read
+    as drawn. Given a longer line, the other draws in to its length, and
+    out again, rather than jumping there. Another kind given for a while
+    leaves the lengths as they were.
+  - **A dipole arrow** shows a direction by one molecule and stands between
+    no structures. It means no reaction, and what reads a drawn reaction or
+    scheme passes it over as if it were not there (`lib/chem/reactionScheme`
+    `betweenStructures`): the molecule by it copies as its own SMILES, and a
+    reaction with one drawn by a molecule is still one reaction. It says
+    nothing of which end is negative: two conventions are in use, pointing
+    opposite ways, so that the sense drawn is the chemist's to say.
   - **Heads**, a reaction's and a crossed-out one's: at its point, or at
     both ends (a resonance arrow). A plain line with no head is a shape
     (docs/PRESENTING.md, *Shapes*).

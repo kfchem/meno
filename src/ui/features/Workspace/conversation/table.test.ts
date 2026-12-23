@@ -381,6 +381,7 @@ const CASES: readonly Case[] = [
     },
   },
   { entry: "change set", marked: true, args: (p) => set({ id: `arrow:${p.marks.arrow}`, kind: "equilibrium" }), person: (s, p) => s.setArrowForm([p.marks.arrow], { kind: "equilibrium" }) },
+  { entry: "change set", marked: true, args: (p) => set({ id: `arrow:${p.marks.arrow}`, kind: "dipole" }), person: (s, p) => s.setArrowForm([p.marks.arrow], { kind: "dipole" }) },
   { entry: "change set", marked: true, args: (p) => set({ id: `arrow:${p.marks.arrow}`, line: "thick" }), person: (s, p) => s.setArrowForm([p.marks.arrow], { weight: "thick" }) },
   { entry: "change set", marked: true, args: (p) => set({ id: `relation:${p.marks.link}`, heads: "at the second end" }), person: (s, p) => s.updateLink(p.marks.link, { heads: [false, true] }) },
   { entry: "change set", marked: true, args: (p) => set({ id: `relation:${p.marks.link}`, dash: true }), person: (s, p) => s.updateLink(p.marks.link, { dash: true }) },

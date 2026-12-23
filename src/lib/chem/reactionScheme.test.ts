@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { NOMINAL_BOND_LENGTH } from "./acs";
-import { arrowEnds, arrowPoints, compoundNumberTyped, compoundsInReadingOrder, drawnArrowPoint, inReadingOrder, plusMeasures, plusOutline, reactionMeant, reactionRoles, reshapedArrow, schemeOutlines, schemePieces, stepNumbered, stepSides, wordsLine } from "./reactionScheme";
+import { arrowEnds, arrowPoints, betweenStructures, compoundNumberTyped, compoundsInReadingOrder, drawnArrowPoint, inReadingOrder, plusMeasures, plusOutline, reactionMeant, reactionRoles, reshapedArrow, schemeOutlines, schemePieces, stepNumbered, stepSides, wordsLine } from "./reactionScheme";
 import { ACS_1996, bondFraction } from "./style";
 
 const L = NOMINAL_BOND_LENGTH;
@@ -207,6 +207,11 @@ describe("whether an arrow means a reaction", () => {
     expect(reactionMeant({ kind: "noReaction", heads: 2 })).toEqual({ why: "a crossed-out arrow: no reaction" });
     expect(reactionMeant({ kind: "retrosynthetic", heads: 2 })).toEqual({ why: "a retrosynthetic arrow: draw the reaction forward to map it" });
   });
+  it("does not for a dipole arrow, whatever heads are said of it - nor stands between structures, as every other kind does", () => {
+    for (const heads of [undefined, 0, 1, 2] as const) expect(reactionMeant({ kind: "dipole", heads })).toEqual({ why: "a dipole arrow: no reaction" });
+    expect(betweenStructures({ kind: "dipole" })).toBe(false);
+    for (const kind of [undefined, null, "equilibrium", "retrosynthetic", "noReaction"] as const) expect(betweenStructures({ kind })).toBe(true);
+  });
 });
 
 describe("an arrow drawn out from a point", () => {
@@ -292,8 +297,8 @@ describe("whether an arrow's compounds are numbered", () => {
     expect([{}, { heads: 1 as const }, { kind: "equilibrium" as const }, { kind: "retrosynthetic" as const }, { kind: "noReaction" as const }].map(stepNumbered)).toEqual([true, true, true, true, true]);
   });
 
-  it("are not for resonance forms' two-headed arrow, nor a line with no head", () => {
-    expect([{ heads: 2 as const }, { heads: 0 as const }].map(stepNumbered)).toEqual([false, false]);
+  it("are not for resonance forms' two-headed arrow, a line with no head, nor a dipole arrow", () => {
+    expect([{ heads: 2 as const }, { heads: 0 as const }, { kind: "dipole" as const }].map(stepNumbered)).toEqual([false, false, false]);
   });
 });
 
