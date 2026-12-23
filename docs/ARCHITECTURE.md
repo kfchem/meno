@@ -682,15 +682,15 @@ kept for one kind of job goes by one rule, written once
 | `chem/cipWorker.ts` | R/S and E/Z of a structure | 30 s | the drawing changed | no label; its tip: "No R or S: it was not worked out in time." |
 | `chem/layoutWorker.ts` | a structure laid out; its next trial beside it | 60 s | the drawing changed, the paste undone or wiped | "It was not laid out in time."; Clean up leaves the drawing as it was |
 | `chem/decidingWorker.ts` | which open places decide | 3 s for a paste | the structure gone from the page | "Whether it leaves any stereochemistry open was not worked out." |
-| `chem/pageConformersWorker.ts` | conformers set side by side for the page | 60 s | the step stopped | the step says why |
+| `chem/pageConformersWorker.ts` | conformers set side by side for the page | 60 s | - (most of a second for thousands of them; let go with its last job) | the step or the card says why |
 | `conversation/rewriteWorker.ts` | a rewrite's new drawing | 60 s | the answer stopped | the reply says it |
 | `projections/cageTipWorker.ts` | which corners of a cage are free, for the pointer's tip | 10 s | the pointer elsewhere | no tip |
 | `utils/occlusionWorker.ts` | the shade in a molecule in 3D | 30 s | the molecule gone, its look changed | drawn without it |
 | `utils/surfaceWorker.ts` | a grid's surface | 60 s | the molecule gone | no surface is drawn |
-| `utils/pictureWorker.ts`, `utils/structuresWorker.ts` | a figure read from a picture; the structures in a PDF's figure | 60 s | the card closed | the card says it was not read |
+| `utils/pictureWorker.ts`, `utils/structuresWorker.ts` | a figure read from a picture; the structures in a PDF's figure | 60 s | - (a PDF's kept for the next look at it) | the column says it was not read; the pointer shows none |
 | `lib/pdf/decodeWorker.ts` | a tile of a PDF's page | 10 s | - | that one tile is decoded on the drawing thread: a page is never left without its pictures |
 | `lib/doc/menoFileWorker.ts` | the workspace file written | 5 min | - | the save fails, saying why; the file on disk as it was |
-| `lib/calc/builtinWorker.ts` | a calculation's output read | 10 min | the reading stopped | the reading fails, saying why |
+| `lib/calc/builtinWorker.ts` | a calculation's output read | 10 min | - | the reading fails, saying why |
 | `lib/text/grammarWorker.ts` | a plugin's grammar tried | 5 s | - | the text is shown without colours |
 | `chem/atomMapWorker.ts`, `chem/productsMapWorker.ts`, `chem/roundsWorker.ts`, `chem/growingWorker.ts`, `workflow/enumerateWorker.ts` | a step's or a card's own work | none | its step stopped, its card closed: the worker ended with it | the step or card says why |
 

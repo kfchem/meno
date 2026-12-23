@@ -90,19 +90,19 @@ const MOST_MS = 60_000;
 const worker = keptWorker<{ asked: DraftAsked }, { drafted: Drafted }>(() => new Worker(new URL("./rewriteWorker.ts", import.meta.url), { type: "module" }), { most: MOST_MS });
 
 /** A draft made in the worker - here, where there are no workers (tests); refused, saying so, where none came. */
-function draftedOffThread(d: DraftAsked): Promise<Drafted> {
+function draftedOffThread(d: DraftAsked, signal?: AbortSignal): Promise<Drafted> {
   if (typeof Worker === "undefined") return Promise.resolve().then(() => rewritten(d.model, d.nextId, d.ids, d.name, d.text, d.where));
-  return worker.ask({ asked: d }).then(
+  return worker.ask({ asked: d }, { signal }).then(
     (a) => a.drafted,
     (e: Error) => ({ ok: false, said: `the new form of ${d.name} was not worked out: ${e.message}`, more: "" }),
   );
 }
 
-/** `rewrite` planned as `planRewrite` plans it, its draft made off the drawing's thread: the turn waits on it, and the page is not held. */
-export async function planRewriteOffThread(page: WorkspaceDocument, scope: Scope, args: Record<string, unknown>): Promise<Planned<RewritePlan>> {
+/** `rewrite` planned as `planRewrite` plans it, its draft made off the drawing's thread: the turn waits on it until its Stop (`signal`), and the page is not held. */
+export async function planRewriteOffThread(page: WorkspaceDocument, scope: Scope, args: Record<string, unknown>, signal?: AbortSignal): Promise<Planned<RewritePlan>> {
   const a = asked(page, scope, args);
   if (!a.ok) return a;
-  return plannedFrom(a.name, a.atoms, await draftedOffThread(a.asked));
+  return plannedFrom(a.name, a.atoms, await draftedOffThread(a.asked, signal));
 }
 
 /**
