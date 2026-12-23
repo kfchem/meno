@@ -705,6 +705,21 @@ export function structureRewritten(doc: WorkspaceDocument, edit: StructureEdit):
 }
 
 /**
+ * How near (in bonds) a place laid out lies to where the atom is, to be the same place: a layout turned and set back about its middle
+ * comes back to its own places within rounding - some 1e-15 bonds - and nothing seen is moved by less.
+ */
+const SAME_PLACE = 1e-6;
+
+/** Whether `p`, a place laid out, is where the atom `a` is drawn (`SAME_PLACE`), its depth too. */
+function placedThere(a: Atom, p: { x: number; y: number; z?: number }): boolean {
+  const near = (u: number, v: number) => Math.abs(u - v) <= SAME_PLACE * NOMINAL_BOND_LENGTH;
+  return near(a.x, p.x) && near(a.y, p.y) && (a.z == null || p.z == null ? a.z == null && p.z == null : near(a.z, p.z));
+}
+
+/** Whether two marks (Atom `unsure`) are one: the same said, of the same. */
+const sameMark = (p: Atom["unsure"], q: Atom["unsure"]): boolean => p === q || (!!p && !!q && p.as === q.as && p.said.join("\n") === q.said.join("\n"));
+
+/**
  * A new layout for some of the structure, as edits: where each atom goes
  * (and its depth, where it is drawn in perspective; none, where it is not),
  * the wedges changed, and the H atoms drawn to carry a wedge - added, or
@@ -761,7 +776,10 @@ export type Relayout = {
 /**
  * A new layout for some of the structure - a clean-up - in one edit: atoms
  * moved, wedges changed, H atoms added and taken away where the new layout
- * needs them. Nothing that would not change is touched.
+ * needs them. Nothing that would not change is touched: an atom laid out
+ * where it is stays exactly there, and where that is all, and each mark the
+ * layout leaves is there already, the document is the one given - no edit,
+ * and no undo step.
  */
 export function relayout(doc: WorkspaceDocument, change: Relayout): WorkspaceDocument {
   const to = new Map(change.atoms.map((a) => [a.id, a]));
@@ -773,7 +791,7 @@ export function relayout(doc: WorkspaceDocument, change: Relayout): WorkspaceDoc
     if (gone.has(a.id)) return [];
     const p = to.get(a.id);
     if (!p) return [a];
-    if (p.x === a.x && p.y === a.y && p.z === a.z && !!p.stereoCentre === !!a.stereoCentre && !a.chargeAt && !a.stereoAt && p.reads === a.reads && !p.arrangementOpen && !p.configurationOpen) return [a];
+    if (placedThere(a, p) && !!p.stereoCentre === !!a.stereoCentre && !a.chargeAt && !a.stereoAt && p.reads === a.reads) return [a];
     changed = true;
     const { z: _z, stereoCentre: _c, chargeAt: _q, stereoAt: _s, reads: _r, ...rest } = a;
     return [
@@ -831,7 +849,6 @@ export function relayout(doc: WorkspaceDocument, change: Relayout): WorkspaceDoc
       bonds.splice(0, bonds.length, ...laid);
     }
   }
-  if (!changed) return doc;
   // (a square-planar centre laid out with no arrangement given: marked "which donors are next to each other is not given", while
   // its neighbours lie round it as they do now - docs/LAYOUT-2D.md, *A metal with four bonds*)
   for (const [i, a] of atoms.entries()) {
@@ -872,6 +889,7 @@ export function relayout(doc: WorkspaceDocument, change: Relayout): WorkspaceDoc
     atoms.push({ id: star, x: e.x, y: e.y, r: 0.9, el: "*" });
     bonds.push({ id: nextId++, a: e.metal, b: star, order: 1, coordination: true, endpoints: [...e.atoms], attach: "all", stereo: "none" });
   }
+  if (!changed && atoms.every((a, i) => sameMark(a.unsure, doc.model.atoms[i].unsure))) return doc;
   // (an arrow with an end on what moved laid again for the new drawing: its bend and side let go, as marks are put back)
   const relations = laidAgainWhereMoved(doc.relations, doc.model, { atoms });
   return relationsOn({ ...doc, nextId, model: { atoms, bonds }, ...(relations ? { relations } : {}) }, doc);
