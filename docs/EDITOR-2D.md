@@ -3383,8 +3383,8 @@ All hover-based, as above.
     stereocentre whose wedge says its configuration only as its bonds
     happen to fall - two of them in a line, or all of them in one half of
     the page - and a double bond with a group almost in line with it, or
-    with both groups of an end on one side of its line and neither much
-    further from it, which
+    with both groups of an end on one side of its line, a butatriene's end
+    among them, which
     a reader may take either way, are marked as a valence problem is, the
     ring dashed: "This stereocentre can be read either way as drawn", "This
     double bond can be read as cis or trans as drawn". A centre a hashed
@@ -5054,15 +5054,20 @@ lipids each have their own way of being drawn, which it should know.
      in line, the wedge between them - a T (ST-1.2.12) - or whose two bonds
      are on top of each other, nor at a double bond
      with a group straight on from it (ST-4.4, the linear drawing of a
-     double bond whose configuration is not given). Nor at one with both
-     groups of an end on one side of the bond's line, neither of them
-     further from it than the other by 10 degrees. Where one is, it is
-     taken to be where it was put and the other to have strayed over the
-     line, whichever was drawn first: further both ways, more turned from
-     straight on and further from the line carried back along the bond.
+     double bond whose configuration is not given) or drawn back along the
+     bond itself. Nor at one with both
+     groups of an end on one side of the bond's line and off it: such an end
+     states neither, whichever group was drawn first, and the bond is ringed.
+     Only where one of the two is about on the line - within 20 degrees of it,
+     straight on or back along the bond - and the other further from it, by
+     10 degrees or more, is the other read. So a group led round an end takes
+     the bond from one isomer to the other only through neither.
      The text says that an end outside a ring is not to be drawn so, and not
      how one is read (ST-4.1); the rule is Meno's own (`from2d.ts`
-     `furtherOnOneSide`). At such a centre
+     `groupRead`). An end in a ring - one of eight atoms or more, or a cage
+     seen in perspective, whose bonds stand as the ring has them - is read by
+     the further of the two, by 10 degrees or more, and states neither where
+     neither is further. At such a centre
      Clean-up would draw one or the other configuration, so it draws
      neither, a wedge on it as a wedge that states none
      (`lib/layout/drawn.ts#IN_LINE`): taken off, the centre ringed.
@@ -5099,7 +5104,9 @@ lipids each have their own way of being drawn, which it should know.
      unspecified configuration - and the rest around it, so the new drawing
      leaves it unsaid as the old one did (the maintainer's ruling;
      `straightEnds`, `LayoutAtom.linear`). An end with two
-     groups is not one of these: its other group states the bond. A
+     groups is not one of these: its other group states the bond - or, both
+     off the line on one side of it, the bond states neither, and a layout,
+     which would state one, is refused, saying so, and nothing is moved. A
      structure that arrives with no drawing of its own - a SMILES, a name
      looked up, a file with no places - is drawn so as well (ST-4.4,
      ST-6.2): a double bond that could have a cis or trans and is given

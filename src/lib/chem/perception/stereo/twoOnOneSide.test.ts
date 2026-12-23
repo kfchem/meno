@@ -1,7 +1,9 @@
 /**
- * Both groups of a double bond's end drawn on one side of its line: the one further from the line decides, whichever is listed first, and where
- * neither is further the drawing says neither. The known answers, by hand: 1-bromo-2-chloroprop-1-ene with Br and Cl on opposite sides is (E),
- * on one side (Z) - Cl before CH3 and Br before H - and with only its CH3 strayed over the line, Cl where it was, it is still what it was.
+ * Both groups of a double bond's end drawn on one side of its line: the drawing says neither cis nor trans, whichever group is listed first, and
+ * the page marks the bond; with one of the two about on the line - within 20 degrees of it - and the other clearly off it, the other is read. So
+ * a group led round the end never takes the bond straight from one isomer to the other. The known answers, by hand: 1-bromo-2-chloroprop-1-ene
+ * with Br and Cl on opposite sides is (E), on one side (Z) - Cl before CH3 and Br before H - and with only its CH3 a little over the line, Cl
+ * where it was, it is still what it was.
  */
 import { describe, expect, it } from "vitest";
 import { measured } from "../../../../testing/timeouts";
@@ -52,29 +54,62 @@ describe("both groups of a double bond's end on one side of its line", () => {
     expect(inEveryOrder(propene(240, 120, 60))).toEqual(["Z"]);
   });
 
-  it("the group further from the line decides, in every order of the bonds: the methyl past the line by up to 55 degrees, Cl where it was", () => {
-    for (const turn of [0, 77]) for (const past of [0, 5, 9.97, 10.03, 13, 30, 55]) {
+  it("a group about on the line leaves the other to say it, in every order of the bonds: the methyl past the line by less than 20 degrees, Cl where it was", () => {
+    for (const turn of [0, 77]) for (const past of [0, 5, 9.97, 10.03, 13, 19.9]) {
       const near = past > 0 && past < 12 ? ", marked" : "";
       expect(inEveryOrder(propene(180 + past, 290, 60, turn)), `${past} past, turned ${turn}`).toEqual([`E${near}`]);
       expect(inEveryOrder(propene(180 - past, 70, 60, turn)), `${past} past the other way, turned ${turn}`).toEqual([`Z${near}`]);
       // (and Cl the one past the line, the methyl where it was: Cl is across the line from it)
       expect(inEveryOrder(propene(70, 180 - past, 60, turn)), `Cl ${past} past, turned ${turn}`).toEqual([`E${near}`]);
+      // (the line runs on both ways: the methyl as near the bond itself, on Cl's side of it)
+      expect(inEveryOrder(propene(360 - past, 290, 60, turn)), `${past} from the bond, turned ${turn}`).toEqual([past < 12 ? "E, marked" : "E"]);
     }
   }, measured(1000));
 
-  it("says neither where neither group is further from the line, and the page marks the bond", () => {
-    // (on top of each other; 60 degrees from the line each, one of them drawn back along the bond; one further round, but nearer the bond)
-    for (const [methyl, chlorine] of [[240, 240], [240, 245], [240, 300], [240, 295], [230, 340], [200, 350]])
+  it("says neither where both groups are off the line on one side of it, and the page marks the bond", () => {
+    // (the methyl from 20 degrees past the line on, wherever it goes on that side)
+    for (const past of [20.1, 30, 55, 90, 125, 159.9]) for (const [m, c] of [[180 + past, 290], [290, 180 + past], [180 - past, 70], [70, 180 - past]]) expect(inEveryOrder(propene(m, c, 60)), `${m} ${c}`).toEqual(["open, marked"]);
+    // (on top of each other; both about on the line, one of them back along the bond; one near the line and the other no more than 10 degrees further)
+    for (const [methyl, chlorine] of [[240, 240], [185, 195], [185, 355], [198, 207]])
       for (const [m, c] of [[methyl, chlorine], [chlorine, methyl], [360 - methyl, 360 - chlorine]]) expect(inEveryOrder(propene(m, c, 60)), `${m} ${c}`).toEqual(["open, marked"]);
-    // (and with a group drawn on the double bond itself)
-    expect(inEveryOrder(propene(0, 240, 60))).toEqual(["open, marked"]);
-    expect(inEveryOrder(propene(240, 360, 60))).toEqual(["open, marked"]);
+    expect(inEveryOrder(propene(198, 209, 60))).toEqual(["E"]);
+    // (the methyl exactly straight on, on neither side: the chlorine, off the line, is read however the page is turned)
+    for (const turn of [0, 77, 130]) expect(inEveryOrder(propene(180, 195, 60, turn))).toEqual(["E"]);
   });
 
-  it("marks one read by less than the 12 degrees a page is sure by", () => {
-    // (62 and 73 degrees from the line; 62 and 77)
-    expect(inEveryOrder(propene(242, 253, 60))).toEqual(["E, marked"]);
-    expect(inEveryOrder(propene(242, 257, 60))).toEqual(["E"]);
+  it("a group led all the way round never takes the bond from one isomer to the other but through neither, marked", () => {
+    const answers = (drawn: (deg: number) => ReturnType<typeof propene>) => Array.from({ length: 121 }, (_, k) => said(drawn(3 * k + 0.3)));
+    // (every neither is 10 degrees wide or more, so steps of three pass none over)
+    const seen: string[] = [];
+    for (const other of [185, 201, 255, 290, 345]) for (const led of [answers((deg) => propene(deg, other, 60)), answers((deg) => propene(other, deg, 60))]) {
+      const kinds = led.map((x) => x.replace(", marked", ""));
+      kinds.forEach((k, i) => i && expect([k, kinds[i - 1]].sort().join(), `${other}, ${i}`).not.toBe("E,Z"));
+      for (const x of led) if (x.startsWith("open")) expect(x).toBe("open, marked");
+      seen.push(...kinds);
+    }
+    expect(new Set(seen)).toEqual(new Set(["E", "Z", "open"]));
+    // (the only group of its end, the bromine: neither where it lies on the line, straight on or back along the bond)
+    const bromine = answers((deg) => propene(120, 240, deg));
+    expect(bromine.map((x) => x[0]).join("").replace(/(.)\1+/g, "$1")).toBe("oEoZo");
+    expect(bromine.filter((x) => x === "open")).toEqual([]);
+  }, measured(2000));
+
+  it("an end in a ring keeps its ring's word: of its two ring bonds on one side the further from the line is read, as a cage is seen", () => {
+    // (1-(bromomethylidene)-2-chlorocyclobutane: the methyl's and the chlorine's places now C4 and C2 of the ring)
+    const ring = (c4: number, c2: number) => {
+      const { atoms, bonds } = propene(c4, c2, 60);
+      const far = { x: atoms[2].x + atoms[3].x, y: atoms[2].y + atoms[3].y, el: "C", hs: 2 };
+      return {
+        atoms: [...atoms.map((a, i) => (i === 2 ? { ...a, hs: 2 } : i === 3 ? { ...a, el: "C", hs: 1 } : a)), far, { x: atoms[3].x, y: atoms[3].y - 1, el: "Cl", hs: 0 }],
+        bonds: [...bonds, { a: 2, b: 5, order: 1 }, { a: 3, b: 5, order: 1 }, { a: 3, b: 6, order: 1 }],
+      };
+    };
+    const [flat, seen, neither] = [ring(120, 240), ring(210, 240), ring(235, 240)].map(({ atoms, bonds }) => [said({ atoms, bonds }), said({ atoms, bonds: [...bonds].reverse() })]);
+    expect(flat).toEqual(["E", "E"]);
+    expect(seen).toEqual(flat);
+    expect(neither).toEqual(["open, marked", "open, marked"]);
+    // (the same two bonds in no ring)
+    expect(inEveryOrder(propene(210, 240, 60))).toEqual(["open, marked"]);
   });
 
   it("marks it at an end drawn in space too, as a cage's", () => {
@@ -87,6 +122,7 @@ describe("both groups of a double bond's end on one side of its line", () => {
     // (its two groups on either side: read, and no mark, however near the line one of them is seen)
     expect(inEveryOrder(inSpace(120, 240))).toEqual(["E"]);
     expect(inEveryOrder(inSpace(120, 349))).toEqual(["E"]);
+    expect(inEveryOrder(inSpace(120, 187))).toEqual(["E"]);
   });
 
   it("marks none that has no cis or trans to show: an end of two methyls", () => {
@@ -127,12 +163,28 @@ describe("a butatriene's end with both groups on one side of the line through it
       return run.cis === (flips % 2 === 0) ? "Z" : "E";
     });
   };
-  it("the further one decides, whichever is listed first; neither further, neither said", () => {
+  it("one about on the line leaves the other to say it, whichever is listed first; both off it on one side, neither is said", () => {
     expect(sides(triene(120, 240))).toEqual(["E", "E"]);
     expect(sides(triene(240, 120))).toEqual(["Z", "Z"]);
-    for (const past of [5, 9.97, 10.03, 20, 40]) expect(sides(triene(180 + past, 290)), `${past}`).toEqual(["E", "E"]);
-    for (const past of [5, 9.97, 10.03, 20, 40]) expect(sides(triene(180 - past, 70)), `${past}`).toEqual(["Z", "Z"]);
-    expect(sides(triene(240, 245))).toEqual(["open", "open"]);
-    expect(sides(triene(240, 300))).toEqual(["open", "open"]);
+    for (const past of [5, 9.97, 10.03, 19.9]) expect(sides(triene(180 + past, 290)), `${past}`).toEqual(["E", "E"]);
+    for (const past of [5, 9.97, 10.03, 19.9]) expect(sides(triene(180 - past, 70)), `${past}`).toEqual(["Z", "Z"]);
+    for (const [m, c] of [[240, 245], [240, 300], [200.1, 290], [225, 290]]) expect(sides(triene(m, c)), `${m} ${c}`).toEqual(["open", "open"]);
+  });
+
+  it("the page marks the end's own double bond wherever neither is said, and none that is sure", () => {
+    const marks = (m: number, c: number) => {
+      const { atoms, bonds } = triene(m, c);
+      return unsureStereo(atoms, bonds).bonds;
+    };
+    for (const [m, c] of [[240, 245], [240, 300], [225, 290], [184, 188]]) expect(marks(m, c), `${m} ${c}`).toEqual([0]);
+    expect(marks(120, 240)).toEqual([]);
+    expect(marks(195, 290)).toEqual([]);
+    // (its other end: the last double bond)
+    const { atoms, bonds } = triene(120, 240);
+    const over = atoms.map((a, i) => (i === 7 ? { ...a, y: -a.y, x: a.x + 0.3 } : a));
+    expect(unsureStereo(over, bonds).bonds).toEqual([2]);
+    // (an end of two methyls has no cis or trans to show)
+    const alike = triene(240, 300);
+    expect(unsureStereo(alike.atoms.map((a, i) => (i === 5 ? { ...a, el: "C", hs: 3 } : a)), alike.bonds).bonds).toEqual([]);
   });
 });

@@ -20,9 +20,10 @@
  * - A double bond's groups are on the side they are drawn on - but in a
  *   ring of seven atoms or fewer, which has them as its ring does (cis),
  *   however it is drawn: a benzene ring's bonds say nothing. With both
- *   groups of an end on one side of the bond's line, the one further from
- *   it is where it is drawn and the other has strayed over the line;
- *   neither further, the drawing says neither. Nor does one
+ *   groups of an end on one side of the bond's line and well off it, the
+ *   drawing says neither; with one of the two about on the line, the other
+ *   is read. At an end in a ring, whose bonds stand as the ring has them,
+ *   the further of the two is read. Nor does one
  *   with an end whose two other groups are alike, however it is drawn:
  *   turned over, it is the same molecule (2-methylbut-2-ene's, a prenyl's,
  *   a cyclohexylidene's), so none is read there - and an odd cumulene's
@@ -68,7 +69,7 @@
  *   bond is open.
  * - ST-4.1: an end's two groups are not to be drawn on one side of the
  *   bond's line. The text does not say how such a drawing is read: Meno's
- *   own rule, whichever group is listed first (`furtherOnOneSide`).
+ *   own rule, whichever group is listed first (`groupRead`).
  * - ST-3.1 to ST-3.3: depth and crossings (`volumeInSpace`; a cage's solid
  *   fitted to the drawing is the layout's, handed in as `fit`).
  * - ST-1.1.9 to 1.1.11, four-bond depictions the text calls ambiguous: read
@@ -418,35 +419,76 @@ const offTheLine = (atoms: readonly DrawnAtom[], end: number, other: number, n: 
   return ownMath.atan2(ownMath.sin(t), ownMath.cos(t));
 };
 
+/** How far a group turned so is from the bond's line, which runs on both ways: straight on from the bond, and back along it. */
+const fromTheLine = (turn: number) => Math.min(Math.abs(turn), Math.PI - Math.abs(turn));
+
+/**
+ * How near a double bond's line one of an end's two groups is taken to be on it, so that the other, on the same side and clearly off it, says
+ * which side is which: 20 degrees. A group on the line moved off it by a third of a bond is 19.5 degrees from it, and the page's own steps
+ * set a group at 30 (by convention: no text gives a number).
+ */
+const ON_THE_LINE = (20 * Math.PI) / 180;
+
 /**
  * Two groups of a double bond's end drawn on one side of its line, where they belong on either side (the text has no such drawing of an end
- * that is in no ring, and does not say how to read one: ST-4.1): the one further from the line, 0 or 1, is where it is drawn and the other has
- * strayed over; `null` where neither is further, within `within`, so that the drawing says neither cis nor trans. Further from the line both
- * ways: more turned from straight on, and further from the line carried on through the bond as well - a group drawn back along the bond is near
- * its line too, and may as well be the one that strayed. `undefined` where they are not on one side.
+ * that is in no ring, and does not say how to read one: ST-4.1): the one read, 0 or 1 - clearly off the line, the other about on it
+ * (`ON_THE_LINE`), and further off than it by `IN_LINE` - or `null`, neither cis nor trans, where both are off the line or both about on it.
+ * So a group led round the end never takes the bond from cis to trans without the drawing saying neither between.
  */
-function furtherOnOneSide(t: number, u: number, within = IN_LINE): 0 | 1 | null | undefined {
-  const back = (x: number) => Math.PI - Math.abs(x) < 1e-6;
-  if (!back(t) && !back(u) && (t > 0 !== u > 0 || !t || !u)) return undefined;
+function offTheLineOnOneSide(t: number, u: number): 0 | 1 | null {
+  const [f, g] = [fromTheLine(t), fromTheLine(u)];
+  const read = (p: number, q: number) => p >= ON_THE_LINE && q < ON_THE_LINE && p - q >= IN_LINE;
+  return read(f, g) ? 0 : read(g, f) ? 1 : null;
+}
+
+/**
+ * The same at an end held by a ring - a ring of eight or more through the double bond, or a cage seen in perspective, whose bonds stand as the
+ * ring has them: the one further from the line, 0 or 1, is where it is drawn and the other has strayed over; `null` where neither is further,
+ * within `within`. Further from the line both ways: more turned from straight on, and further from the line carried on through the bond as
+ * well - a group drawn back along the bond is near its line too, and may as well be the one that strayed.
+ */
+function furtherOnOneSide(t: number, u: number, within = IN_LINE): 0 | 1 | null {
   const [p, q] = [Math.abs(t), Math.abs(u)];
-  const [f, g] = [Math.min(p, Math.PI - p), Math.min(q, Math.PI - q)];
+  const [f, g] = [fromTheLine(t), fromTheLine(u)];
   if (p > q && f - g >= within) return 0;
   if (q > p && g - f >= within) return 1;
   return null;
 }
 
+/** Whether an end's two groups, turned so, are on one side of the bond's line: one exactly straight on is on neither, one exactly back along the bond on both. */
+const onOneSide = (t: number, u: number) => {
+  const back = (x: number) => Math.PI - Math.abs(x) < 1e-6;
+  const on = (x: number) => Math.abs(x) < 1e-6;
+  return back(t) || back(u) || (t > 0 === u > 0 && !on(t) && !on(u));
+};
+
 /**
- * The group of a double bond's end (`from`, the bond's other atom, or the run's next one) that its cis or trans is read from, of `groups`: one
- * off the bond's line - straight on from it, within `IN_LINE`, a group states neither - and of two on one side of the line the further
- * (`furtherOnOneSide`), whichever is listed first; -1 where none states it.
+ * The group of a double bond's end (`from`, the bond's other atom, or the run's next one) that its cis or trans is read from, of `groups`; -1
+ * where the drawing says neither there. One off the bond's line: straight on from it, within `IN_LINE`, a group states neither, nor drawn
+ * back along the bond itself. Of two on one side of the line, whichever is listed first, `offTheLineOnOneSide`'s. At an end `held` by a ring
+ * the ring says where its bonds go: only straight on states neither, and of two on one side the further is read (`furtherOnOneSide`).
  */
-function groupRead(atoms: readonly DrawnAtom[], end: number, from: number, groups: readonly number[]): number {
+function groupRead(atoms: readonly DrawnAtom[], end: number, from: number, groups: readonly number[], held: boolean): number {
   const turns = groups.map((n) => offTheLine(atoms, end, from, n));
-  if (groups.length === 2 && turns.some((t) => Math.abs(t) >= IN_LINE)) {
-    const further = furtherOnOneSide(turns[0], turns[1]);
-    if (further !== undefined) return further === null ? -1 : groups[further];
+  if (groups.length === 2 && onOneSide(turns[0], turns[1]) && turns.some((t) => Math.abs(t) >= IN_LINE)) {
+    const one = held ? furtherOnOneSide(turns[0], turns[1]) : offTheLineOnOneSide(turns[0], turns[1]);
+    return one === null ? -1 : groups[one];
   }
-  return groups.find((_, k) => Math.abs(turns[k]) >= IN_LINE) ?? -1;
+  return groups.find((_, k) => (held ? Math.abs(turns[k]) : fromTheLine(turns[k])) >= IN_LINE) ?? -1;
+}
+
+/**
+ * Whether what is read at a double bond's end - an odd cumulene's likewise - is read, or not read, only as its groups happen to fall, so that
+ * the page marks the bond (`unsureStereo`): a group within `UNSURE_TURN` of the line; and every end whose groups say neither side, but one
+ * whose only group stands exactly straight on - the way a double bond of no known configuration is drawn (ST-4.4). At an end held by a ring,
+ * only two groups on one side with neither further by `UNSURE_TURN`, and, the end drawn flat, one so near straight on.
+ */
+function endByLuck(atoms: readonly DrawnAtom[], end: number, from: number, groups: readonly number[], held: boolean): boolean {
+  const turns = groups.map((n) => offTheLine(atoms, end, from, n));
+  const exact = (t: number) => Math.abs(t) <= 1e-3;
+  if (atoms[end].z == null && turns.some((t) => !exact(t) && (held ? Math.abs(t) : fromTheLine(t)) < UNSURE_TURN)) return true;
+  if (held) return turns.length === 2 && onOneSide(turns[0], turns[1]) && furtherOnOneSide(turns[0], turns[1], UNSURE_TURN) === null;
+  return groupRead(atoms, end, from, groups, held) < 0 && !(turns.length === 1 && exact(turns[0]));
 }
 
 /**
@@ -625,16 +667,18 @@ function readStereoOf(atoms: readonly DrawnAtom[], bonds: readonly DrawnBond[], 
   const { neighbours, bondOf, lift, keepsPyramid, tetra } = readCentres(atoms, bonds, fit);
   const inRingUnder = ringsOfDrawing(atoms, bonds);
 
+  // (the group an end is read by, a ring at the end holding its bonds or not)
+  const endRead = (end: number, from: number, groups: readonly number[]) => groupRead(atoms, end, from, groups, groups.some((n) => inRingUnder(end, n, Infinity)));
   const cisTrans = new Map<number, CisTrans>();
   // (its runs of cumulated double bonds: perception/stereo/runs, the reader's rule of what a run goes on through)
   const runs = runsOf({ atoms, bonds });
   bonds.forEach((bond, i) => {
     if (bond.order !== 2 || bondOf.get(key(bond.a, bond.b)) !== bond) return;
     const { a, b } = bond;
-    // (each end's group off the bond's line, and of two on one side of it the further)
-    const ra = groupRead(atoms, a, b, neighbours[a].filter((n) => n !== b));
-    const rb = groupRead(atoms, b, a, neighbours[b].filter((n) => n !== a));
-    if (ra < 0 || rb < 0 || inRingUnder(a, b, OPEN_RING)) return;
+    // (each end's group off the bond's line, and of two on one side of it `groupRead`'s)
+    if (inRingUnder(a, b, OPEN_RING)) return;
+    const [ra, rb] = [[a, b], [b, a]].map(([end, other]) => endRead(end, other, neighbours[end].filter((n) => n !== other)));
+    if (ra < 0 || rb < 0) return;
     // (an end with a second double bond, or a triple one - an azide's
     // middle N, an allene's middle C - is straight through, and the bond
     // has no cis or trans of its own, however the drawing bends it)
@@ -778,8 +822,7 @@ function readStereoOf(atoms: readonly DrawnAtom[], bonds: readonly DrawnBond[], 
         const t = along.x * v.y - along.y * v.x;
         return Math.abs(t) < 1e-6 * (ownMath.hypot(along.x, along.y) * ownMath.hypot(v.x, v.y) || 1) ? 0 : Math.sign(t);
       };
-      const ri = groupRead(atoms, i, ti, near);
-      const rj = groupRead(atoms, j, tj, far);
+      const [ri, rj] = [endRead(i, ti, near), endRead(j, tj, far)];
       if (ri < 0 || rj < 0) continue;
       const [si, sj] = [side(ri, i), side(rj, j)];
       if (si && sj) odd.push({ atoms: [i, j], refs: [ri, rj], cis: si === sj });
@@ -942,9 +985,9 @@ function unreadWhyOf(atoms: readonly DrawnAtom[], bonds: readonly DrawnBond[], c
  * their bonds in the page turned a little either way, or with every bond
  * in one half of the page (ibogaine's bridgehead, bilobalide's carbon,
  * drawn so); and the double bonds whose cis or trans changes so, a group
- * on one in line with it, or both groups of an end on one side of its line,
- * neither much further from it. Whoever reads the drawing may take either
- * the other way (docs/LAYOUT-2D-TUNING.md, *A wedge that reads by luck*).
+ * on one in line with it, or both groups of an end on one side of its line -
+ * a butatriene's among them, its end's own bond the one marked. Whoever
+ * reads the drawing may take either the other way (docs/LAYOUT-2D-TUNING.md, *A wedge that reads by luck*).
  * A centre with a lone pair for its fourth group - a sulfoxide's S, a
  * phosphine's P (lib/chem/lonePairCentres) - is asked so too: its
  * configuration read as readStereo reads it, from its three groups. A
@@ -1001,48 +1044,48 @@ function unsureStereoOf(atoms: readonly DrawnAtom[], bonds: readonly DrawnBond[]
     const spread = around.length < 4 || widest < Math.PI - UNSURE_TURN;
     if (!v || !steady || !spread) centres.push(c);
   });
+  const groupsAt = (end: number, from: number) => neighbours[end].filter((n) => n !== from);
+  const either = (x: number) => neighbours[x].some((n) => bondOf.get(key(x, n))!.either);
+  // (whether the end's groups say one side only as they happen to fall, or neither: `endByLuck`)
+  const lucky = (end: number, from: number) => {
+    const groups = groupsAt(end, from);
+    return endByLuck(atoms, end, from, groups, groups.some((n) => inRingUnder(end, n, Infinity)));
+  };
   const doubles: number[] = [];
   bonds.forEach((bond, i) => {
     if (bond.order !== 2 || bondOf.get(key(bond.a, bond.b)) !== bond) return;
     const { a, b } = bond;
-    if (inRingUnder(a, b, OPEN_RING)) return;
-    if ([a, b].some((x) => neighbours[x].some((n) => bondOf.get(key(x, n))!.either))) return;
-    // (an end drawn in space - a cage's, its ring bonds at whatever angle the view has them - is asked only whether both its groups are on one
-    //  side, as what is then not stated is said there too)
-    const inSpace = atoms[a].z != null || atoms[b].z != null;
-    // (a group on either end within the turn of the bond's own line: cis and trans told apart by luck)
-    // (a group exactly in line says nothing, as an allene's middle does; one
-    // by a double or triple bond is no group of a stereo double bond)
-    const inLine = (end: number, other: number) =>
-      neighbours[end]
-        .filter((n) => n !== other && bondOf.get(key(end, n))!.order === 1)
-        .some((n) => {
-          const u = ownMath.atan2(atoms[n].y - atoms[end].y, atoms[n].x - atoms[end].x);
-          const w = ownMath.atan2(atoms[end].y - atoms[other].y, atoms[end].x - atoms[other].x);
-          const off = Math.abs(ownMath.atan2(ownMath.sin(u - w), ownMath.cos(u - w)));
-          return off > 1e-3 && off < UNSURE_TURN;
-        });
-    const groups = neighbours[a].some((n) => n !== b) && neighbours[b].some((n) => n !== a);
     // (nor one cumulated with another, which has none: readStereo)
-    const cumulated = runs.cumulatedAt(a, b) || runs.cumulatedAt(b, a);
-    // (or an end's two groups on one side of the line, neither further from it by more than the turn)
-    const strayed = (end: number, other: number) => {
-      const g = neighbours[end].filter((n) => n !== other);
-      return g.length === 2 && furtherOnOneSide(offTheLine(atoms, end, other, g[0]), offTheLine(atoms, end, other, g[1]), UNSURE_TURN) === null;
-    };
-    if (groups && !cumulated && ((!inSpace && (inLine(a, b) || inLine(b, a))) || strayed(a, b) || strayed(b, a))) doubles.push(i);
+    if (inRingUnder(a, b, OPEN_RING) || either(a) || either(b) || runs.cumulatedAt(a, b) || runs.cumulatedAt(b, a)) return;
+    if (groupsAt(a, b).length && groupsAt(b, a).length && (lucky(a, b) || lucky(b, a))) doubles.push(i);
   });
+  // (and an odd cumulene's, a butatriene's, whose cis or trans is read at the run's two ends: the mark on the end's own double bond)
+  const ended: { bond: number; ends: [number, number]; refs: [number, number] }[] = [];
+  for (const { atoms: run, odd } of runs.all) {
+    const [i, j] = [run[0], run[run.length - 1]];
+    const ends = [[i, run[1]], [j, run[run.length - 2]]] as const;
+    // (each end with two groups, an H among them at most: as readStereo reads one)
+    if (!odd || ends.some(([end, from]) => !groupsAt(end, from).length || groupsAt(end, from).length + atoms[end].hs !== 2 || either(end))) continue;
+    const refs: [number, number] = [groupsAt(i, run[1])[0], groupsAt(j, run[run.length - 2])[0]];
+    for (const [end, from] of ends) if (lucky(end, from)) ended.push({ bond: bonds.indexOf(bondOf.get(key(end, from))!), ends: [i, j], refs });
+  }
   // (none at a double bond that has no cis or trans to show - an end of two alike groups: perception/symmetry
   //  `settingCisTrans`, asked as readStereo asks it, with the bond given one, every other configuration as read)
-  if (!doubles.length) return { atoms: centres, bonds: doubles };
+  if (!doubles.length && !ended.length) return { atoms: centres, bonds: [] };
   const read = readStereo(atoms, bonds);
   const unit = doubles.filter((i) => {
     const { a, b } = bonds[i];
-    const refs: [number, number] = [neighbours[a].find((n) => n !== b)!, neighbours[b].find((n) => n !== a)!];
+    const refs: [number, number] = [groupsAt(a, b)[0], groupsAt(b, a)[0]];
     const { graph, bondAt } = drawnGraph(atoms, bonds, { ...read, cisTrans: new Map(read.cisTrans).set(i, { refs, cis: true }) });
     return !!settingCisTrans(graph).bonds[bondAt.indexOf(i)].stereo;
   });
-  return { atoms: centres, bonds: unit };
+  const run = ended.filter(({ ends, refs }) => {
+    const given: Cumulated = { atoms: ends, refs, cis: true };
+    const others = read.cumulated.filter((c) => !(c.atoms[0] === ends[0] && c.atoms[1] === ends[1]));
+    const { graph } = drawnGraph(atoms, bonds, { ...read, cumulated: [...others, given] });
+    return !!settingCisTrans(graph).cumulated?.includes(given);
+  });
+  return { atoms: centres, bonds: [...unit, ...run.map((r) => r.bond)] };
 }
 
 /**
