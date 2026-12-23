@@ -419,7 +419,7 @@ going on with it is shown the tools it has (`conversationToolsAsOneTable`).
   - known answers for `grow` (`conversation/grow.test.ts`, `utils/grow.test.ts`): each of the Space-twice field's own cases - Ph, OMe, Boc, CO2Et, NCS, Cl, C, a SMILES with its "*" and a ring's size on ethanol's CH3 carbon; a six fused on its C-C, a three on a six's bond, a five joined to a six's atom - typed in the field and given to `grow` on two pages holding the same drawing gives the same page after, each the compound written by hand, and the same refusal in the same words where the field refuses; a conversation's methyl on ethanol's CH3 carbon is propan-1-ol, `atom:100` lit with the carbon it hangs on, and its phenyl, as Ph or as \*c1ccccc1, is 3-phenylpropan-1-ol; a six on its C-C is cyclohexanol on the side away from the O; two grows in one turn are one change set, *Discard* and *Keep* then undo giving the page back; Ph on a bond, a text that is no group, a ring of 21, a SMILES with two "*", an atom's H's, a name outside the frame, a carbon of four bonds, a six that would close on an atom of a chain reaching past the frame and a phenyl past the frame's edge are each refused, nothing changed;
   - known answers for `rewrite` (`conversation/rewrite.test.ts`): the pentenol's OH made a mesylate is `C[C@@H](OS(C)(=O)=O)/C=C/C`, every old atom by its name and in its place, the wedge as drawn, C2 still R; C2 inverted reads S, its own wedge turned and no other mark touched; its OH made NH2 is still R; 1-(methylamino)ethanol's OH made NH2 keeps the arrangement and reads S, as the new priorities say; drawn H's kept by their names where their atom still carries them; an AND group's centre kept where untouched and refused where touched; a map naming another structure's atom, or one outside the frame, refused;
   - nothing outside the frame goes with a change (`conversation/reach.test.ts`): a move, a turn by an angle and over, a delete of an atom and of a structure, a label set and a rewrite, each with words tied to the structure outside the frame, an arrow drawn to an atom outside it, or an arrow or "+" outside it that the move or turn would carry, is refused in the same words, the page as it was to the byte; the same with what lies outside tied to nothing, or with the words inside the frame, is made as before; a conversation of the whole page makes each; tried, a label set refused shows no notice and leaves the history, the saved state and the selection as they were, made it shows its notice once, and no trial, made or refused, sets a timer, asks anything of the network, writes to the console or leaves a listener on its copy; and all a change moves, turns or makes ends inside the frame: a turn over that would take an atom past the frame's edge or under its card, and a move that would carry a "+", a reaction arrow or words out of it, are refused in words of their own, the page as it was to the byte; a turn over and a move carrying a "+" that stays inside, a colour set on a structure reaching under the card, and a step put down, its card and sets inside the frame, are made; a conversation of the whole page makes the refused ones;
-  - known answers for a workflow's editing (`conversation/workflowEdits.test.ts`): a step's read gives its card's box, its input with the wire into it by name and its two exits' sets by the page's names, a wire from a set outside the frame not given; a wire deleted unwires the set from the step, both left, the card saying *Unwired a set from a step*; a step deleted takes its wire and its two exits' empty sets, named, and is refused while a wire into it comes from outside the frame; a set deleted takes its wire, what it holds staying; a running step, a set holding its molecules itself and a wire from outside are refused, the page as it was; a step moved by (10, 4) is there, its wires and the set it takes from as they were; a set moved takes its ethanol once, named with it or not, its frame fitted as the person's drag fits it; a Repeat moved takes the step it holds and that step's sets, each once; a move past the frame is refused with the room there is; *Screen* put down by its name in another case keeps its match, leaves its conditions to the person and named so, all of it inside the frame and the selection as it was; one not saved, one of two by a name, one needing a plugin not added, and one with no room are each refused, the page as it was;
+  - known answers for a workflow's editing (`conversation/workflowEdits.test.ts`): a step's read gives its card's box, its input with the wire into it by name and its two exits' sets by the page's names, a wire from a set outside the frame not given; a wire deleted unwires the set from the step, both left, the card saying *Unwired a set from a step*; a step deleted takes its wire and its two exits' empty sets, named, and is refused while a wire into it comes from outside the frame; a set deleted takes its wire, what it holds staying; a running step, a set holding its molecules itself and a wire from outside are refused, the page as it was; a step moved by (10, 4) is there, its wires and the set it takes from as they were; a set moved takes its ethanol once, named with it or not, its frame fitted as the person's drag fits it (a structure alone in its set, one of two, one moved out of it, one put half over it, one whose frame pushes a neighbour or another set aside, by how far and by places: `conversation/deleteMoveTurn.test.ts`, the frame each time the one a drag's calls give); a Repeat moved takes the step it holds and that step's sets, each once; a move past the frame is refused with the room there is; *Screen* put down by its name in another case keeps its match, leaves its conditions to the person and named so, all of it inside the frame and the selection as it was; one not saved, one of two by a name, one needing a plugin not added, and one with no room are each refused, the page as it was;
   - `put` of a structure names its atoms in the SMILES's order; a question by that structure returns the atom picked by that name, and none on Escape; one by a structure outside the frame is refused; the pick leaves the drawing's history as it was;
   - two structures and an arrow placed are one undo, said to be the conversation's, never joined to the person's drag before or after;
   - *Discard* of a change set with a running step asks the person;
@@ -876,10 +876,22 @@ one change set.
   drag moves them selected - steps and sets with them, a step as its
   card's drag moves it (a Repeat with the steps it holds and the sets they
   give), a set as its tab's drag moves it, with what it holds, each moved
-  once, then the frames settled as the drag's release settles them: each
-  set's frame fitted to what it holds - or atoms each put at its own place,
+  once - or atoms each put at its own place,
   `{"command": "move", "places": {"atom:3": {"x": 12.5, "y": 8}}}`, as
-  `read` gives places. To place things, never to tidy a structure: that is
+  `read` gives places. Either way the frames are then settled as the
+  drag's release settles them (docs/WORKFLOWS.md, *A set holds its
+  members, in order*): each set's frame fitted to what it holds, so that
+  it goes with the only structure in it (a side sized by hand held, as
+  ever); a structure moved clear out of it no longer its member; what no
+  set holds eased off a set's frame or a conversation's card it lies over;
+  a set that a frame grew over moved clear, with what it holds. The answer
+  names what was so moved besides, and how far (`movedAside`:
+  `structure:12` by 1.5 to the right), and it is lit with what was named.
+  A set seen by the conversation whose frame reaches past the
+  conversation's is fitted too, where no side of it goes further out than
+  it was; one whose middle lies outside is not resized: such a move is
+  refused, as anything else that would change what lies outside.
+  To place things, never to tidy a structure: that is
   `clean_up`'s (*To clean up*). A structure's words and number go with it, and
   arrows between atoms are laid again. Its answer says what reads otherwise
   now: a centre a substituent was moved across reads the other way
@@ -937,8 +949,9 @@ one change set.
   move or a turn carries. Where any of it would end even partly outside,
   nothing is made: "That would take something outside the frame: nothing
   was changed. Ask the person to make the frame larger, or choose a place
-  inside it." What a change sets where it is - a colour, a label - is not
-  judged. A step put down is planned with room for its card and its sets.
+  further inside it." What a change sets where it is - a colour, a label -
+  is not judged, nor a side of a set's frame that reached past the
+  conversation's already and goes no further out. A step put down is planned with room for its card and its sets.
   A conversation of the whole page holds to no frame.
 
 How it is used: the chemist has a set wired into *Filter* and asks, in the

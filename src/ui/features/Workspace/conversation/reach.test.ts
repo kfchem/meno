@@ -54,7 +54,7 @@ const ARROW = { arrows: [{ id: 1, x: -10.3, y: 10.45, angle: Math.PI / 2, length
 const PLUS = { pluses: [{ id: 1, x: -10.3, y: 10.2 }], nextPlusId: 2 };
 
 /** The refusal where a change would take what it moves, turns or makes past the frame, word for word. */
-const PAST = "That would take something outside the frame: nothing was changed. Ask the person to make the frame larger, or choose a place inside it.";
+const PAST = "That would take something outside the frame: nothing was changed. Ask the person to make the frame larger, or choose a place further inside it.";
 /** Where what a conversation moves may go: the frame, its card's room aside - x from -10 to 73.35, y from -10 to 40. */
 const ROOM = placingFrameOf(FRAME);
 /** For ethanol just inside the frame's left edge: a reaction arrow whose middle lies inside the frame, lying across its edge - carried, and so in reach. */
@@ -332,6 +332,16 @@ describe("reachedPast", () => {
 });
 
 describe("leftRoom", () => {
+  it("lets a set's frame that lay past the room already be fitted, where no side of it goes further out - never one put or grown past it", () => {
+    // (the room from -10 along x; a set's frame from -10.5, only its margin past it)
+    const set = { id: 1, name: "Set 1", x0: -10.5, y0: 5, x1: 10, y1: 15, members: [] };
+    const d = { ...createWorkspaceDocument().getState(), sets: [set] };
+    const fitted = (to: Partial<typeof set>) => leftRoom(d, { ...d, sets: [{ ...set, ...to }] }, FRAMED);
+    expect([fitted({ x1: 12 }), fitted({ x0: -10.2 }), fitted({ x0: -5, y1: 14 })]).toEqual([false, false, false]);
+    expect([fitted({ x0: -10.6 }), fitted({ x1: ROOM.x1 + 0.1 }), fitted({ y1: 40.1 })]).toEqual([true, true, true]);
+    expect(leftRoom({ ...d, sets: [] }, d, FRAMED)).toBe(true);
+  });
+
   const FRAMED = { frame: FRAME };
   const base = (): WorkspaceDocument => ({ ...createWorkspaceDocument().getState(), model: ethanolAt(10, 10) });
   const putAtom = (d: WorkspaceDocument, x: number, y: number) => ({ ...d, model: { ...d.model, atoms: [...d.model.atoms, { id: 9, el: "C", x, y, r: 0.3 }] } });

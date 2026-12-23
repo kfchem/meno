@@ -418,10 +418,11 @@ let moves = 0;
 /**
  * `move` made: names moved by how far as a drag moves them selected and nothing else (store `moveDrawn`) - the arrows, "+" signs and
  * words among them with them; atoms each put at its place as a drag puts them (`moveAtoms`, then `settleMove`) - in the change set.
- * A set is moved as its tab's drag moves it, with what it holds (`moveSet`), and a step as its card's (`moveStep`) - then the frames
- * settled as the drag's release settles them (`settleFrames`): each set's frame fitted to what it holds, a Repeat's to its steps.
- * The atoms moved and their bonds are lit. Its answer: what moved, and what reads otherwise now - a centre an atom moved across, which
- * H a drawn H is - as `set`'s says it.
+ * A set is moved as its tab's drag moves it, with what it holds (`moveSet`), and a step as its card's (`moveStep`). Then, whatever
+ * moved, the frames are settled as the drag's release settles them (`settleFrames`): each set's frame fitted to what it holds, a
+ * Repeat's to its steps, what no set holds eased off a frame or a conversation's card it lies over, and a set a frame grew over moved
+ * clear of it. The atoms moved and their bonds are lit, those the settle moved with them. Its answer: what moved, what the settle moved
+ * aside (`movedAside`), and what reads otherwise now - a centre an atom moved across, which H a drawn H is - as `set`'s says it.
  */
 export function makeMove(d: () => WorkspaceDocument, calls: PageCalls, scope: Scope, p: MovePlan): Changed {
   const before = d();
@@ -439,17 +440,74 @@ export function makeMove(d: () => WorkspaceDocument, calls: PageCalls, scope: Sc
       if (t) calls.moveStep(id, t.x + by.x, t.y + by.y, gesture);
     }
     if (moving.size) calls.moveDrawn(moving, by);
-    if (flow) calls.settleFrames(before);
   } else {
     const gesture = `conversation-move-${++moves}`;
     calls.moveAtoms(p.places!, gesture);
     calls.settleMove(gesture, moving);
   }
+  const put = d();
+  if (flow ? put === before : put.model.atoms === before.model.atoms) return { ok: false, why: "It could not be moved" };
+  calls.settleFrames(before);
   const after = d();
-  if (flow ? after === before : after.model.atoms === before.model.atoms) return { ok: false, why: "It could not be moved" };
+  const aside = movedAside(put, after, scope);
   const reads = readsOtherwise(readBefore, readsOf(after, inScope(after, scope), all));
-  return { ok: true, value: { moved: p.names, ...(p.by ? { by: p.by } : {}), ...reads }, lit: litAround(after, new Set(all)) };
+  return { ok: true, value: { moved: p.names, ...(p.by ? { by: p.by } : {}), ...(aside.things.length ? { movedAside: aside.things } : {}), ...reads }, lit: litAround(after, new Set([...all, ...aside.atoms])) };
 }
+
+/**
+ * What the settle of a move moved besides, from `put` to `after`, by name and how far, and its atoms: each set in scope moved clear of a
+ * frame that grew over it, with what it holds; then what no such set holds - a structure, a molecule in 3D or a picture in scope,
+ * eased off a frame or a conversation's card it lay over. A set's frame only fitted to what it holds is not among them.
+ */
+function movedAside(put: WorkspaceDocument, after: WorkspaceDocument, scope: Scope): { things: { id: string; by: Pt }[]; atoms: number[] } {
+  if (put === after) return { things: [], atoms: [] };
+  const s = inScope(after, scope);
+  const shift = (was: Pt | undefined, now: Pt | undefined): Pt | null => {
+    const by = was && now ? { x: hundredths(now.x - was.x), y: hundredths(now.y - was.y) } : { x: 0, y: 0 };
+    return by.x || by.y ? by : null;
+  };
+  const byId = <T extends { id: number }>(xs: readonly T[] | undefined) => new Map((xs ?? []).map((x) => [x.id, x]));
+  const [atomsWere, atomsAre] = [byId(put.model.atoms), byId(after.model.atoms)];
+  const [moleculesWere, moleculesAre] = [byId(put.molecules3d), byId(after.molecules3d)];
+  const [picturesWere, picturesAre] = [byId(put.pictures), byId(after.pictures)];
+  const structure = (atoms: readonly number[]) => shift(atomsWere.get(atoms[0]), atomsAre.get(atoms[0]));
+  const molecule = (id: number) => shift(moleculesWere.get(id)?.at, moleculesAre.get(id)?.at);
+  const picture = (id: number) => shift(picturesWere.get(id), picturesAre.get(id));
+  const things: { id: string; by: Pt }[] = [];
+  const atoms: number[] = [];
+  const told = { structures: new Set<number>(), molecules: new Set<number>(), pictures: new Set<number>() };
+  const setsWere = byId(put.sets);
+  for (const b of after.sets ?? []) {
+    const was = setsWere.get(b.id);
+    if (!s.set.includes(b.id) || !was || (was.x0 === b.x0 && was.y0 === b.y0)) continue;
+    const held = setMembers(after, b);
+    // (a set moved clear takes what it holds with it; one whose frame is fitted holds what stayed; one that holds nothing is not fitted)
+    const moved = [...held.structures.map(structure), ...held.molecules.map(molecule), ...held.pictures.map(picture)];
+    const by = moved.length ? moved[0] : shift({ x: was.x0, y: was.y0 }, { x: b.x0, y: b.y0 });
+    if (!by) continue;
+    things.push({ id: refText({ thing: "set", id: b.id }), by });
+    held.structures.flat().forEach((id) => told.structures.add(id));
+    held.molecules.forEach((id) => told.molecules.add(id));
+    held.pictures.forEach((id) => told.pictures.add(id));
+  }
+  for (const [id, ids] of s.structureAtoms) {
+    const by = structure(ids);
+    if (!by) continue;
+    atoms.push(...ids);
+    if (!ids.some((a) => told.structures.has(a))) things.push({ id: refText({ structure: id }), by });
+  }
+  const eased = (thing: "molecule" | "picture", ids: readonly number[], held: ReadonlySet<number>, far: (id: number) => Pt | null) =>
+    ids.forEach((id) => {
+      const by = held.has(id) ? null : far(id);
+      if (by) things.push({ id: refText({ thing, id }), by });
+    });
+  eased("molecule", s.molecule, told.molecules, molecule);
+  eased("picture", s.picture, told.pictures, picture);
+  return { things, atoms };
+}
+
+/** A length as `read` gives places: to a hundredth. */
+const hundredths = (v: number) => Math.round(v * 100) / 100 + 0;
 
 // --- turn --------------------------------------------------------------------------
 

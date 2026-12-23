@@ -29,7 +29,7 @@ import { laidRelations } from "./tools";
 export const OUTSIDE_TOO = "Something outside the frame is tied to this or drawn with it: nothing was changed. Ask the person to do it, or to bring that into the frame first.";
 
 /** A refusal's words where a change would take something it moves, turns or makes past the frame: said and shown whole, likewise. */
-export const PAST_THE_FRAME = "That would take something outside the frame: nothing was changed. Ask the person to make the frame larger, or choose a place inside it.";
+export const PAST_THE_FRAME = "That would take something outside the frame: nothing was changed. Ask the person to make the frame larger, or choose a place further inside it.";
 
 /** Whether two states of one thing are the same: the same object, or one made anew the same in every field. */
 const same = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.stringify(b);
@@ -95,6 +95,7 @@ export function reachedPast(before: WorkspaceDocument, after: WorkspaceDocument,
 }
 
 type Pt = { x: number; y: number };
+type Box = { x0: number; y0: number; x1: number; y1: number };
 const corners = (b: { x0: number; y0: number; x1: number; y1: number }): Pt[] => [
   { x: b.x0, y: b.y0 },
   { x: b.x1, y: b.y1 },
@@ -121,7 +122,8 @@ function placedAnew<T extends { id: number }>(before: readonly T[] | undefined, 
  * words by their box, as words put are kept to the frame (marks `planWords`); an arrow between atoms or an electron arrow along its
  * curve; a text by its sheet; a set by its frame, a step by its card (a Repeat by its frame too); a picture by its corners, a PDF by
  * its room, a molecule in 3D by its place. What a change sets where it is - a colour, a label, an order - and what it leaves where it
- * was are not judged. Never, for the whole page.
+ * was are not judged: so too a side of a set's frame that lay past the room already and goes no further out, as its frame is fitted
+ * to what is moved in it. Never, for the whole page.
  */
 export function leftRoom(before: WorkspaceDocument, after: WorkspaceDocument, scope: Scope): boolean {
   const room = roomOf(scope);
@@ -145,11 +147,22 @@ export function leftRoom(before: WorkspaceDocument, after: WorkspaceDocument, sc
   if (out(placedAnew(before.captions, after.captions, (c) => corners(captionBox(c, opts))))) return true;
   if (relationsLeft(before, after, atomsWere, atomsNow, out)) return true;
   if (out(placedAnew(before.texts, after.texts, (t) => (t.at && !t.of ? sheetCorners(t.at, sheetOfText(t)) : [])))) return true;
-  if (out(placedAnew(before.sets, after.sets, (s) => corners(s)))) return true;
+  const setsWere = new Map((before.sets ?? []).map((s) => [s.id, s]));
+  if (before.sets !== after.sets && (after.sets ?? []).some((s) => frameLeft(setsWere.get(s.id), s, room))) return true;
   if (out(placedAnew(before.steps, after.steps, stepCorners))) return true;
   if (out(placedAnew(before.pictures, after.pictures, cornersOf))) return true;
   if (out(placedAnew(before.pdfs, after.pdfs, (p) => corners(pdfRoom(p))))) return true;
   return out(placedAnew(before.molecules3d, after.molecules3d, (m) => [m.at]));
+}
+
+/** Whether a set's frame, put or changed, lies past the room by a side that did not lie as far out before. */
+function frameLeft(was: Box | undefined, now: Box, room: Box): boolean {
+  if (was && same(corners(was), corners(now))) return false;
+  const [x0, x1] = [Math.min(room.x0, room.x1), Math.max(room.x0, room.x1)];
+  const [y0, y1] = [Math.min(room.y0, room.y1), Math.max(room.y0, room.y1)];
+  // (more than a rounding further out than the room, or than it was)
+  const EPS = 1e-6;
+  return now.x0 < Math.min(x0, was?.x0 ?? x0) - EPS || now.y0 < Math.min(y0, was?.y0 ?? y0) - EPS || now.x1 > Math.max(x1, was?.x1 ?? x1) + EPS || now.y1 > Math.max(y1, was?.y1 ?? y1) + EPS;
 }
 
 /** A step's card by its corners - and a Repeat's frame, where it is one. */
