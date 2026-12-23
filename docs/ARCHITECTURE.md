@@ -383,7 +383,8 @@ The page itself can stop under Meno: the system takes its process away
   says it is saved, or else the file it was opened from, the view not yet
   knowing it) - are opened again from their files, as a file opened
   from outside Meno is (`opened.rs`): each as it was last saved. The page
-  tells the back end which they are as its tabs change and after each save
+  tells the back end which they are as its tabs change and after each save,
+  those it is still opening among them
   (`page_files`, looked at off the window's thread); only workspace files it
   may read are kept, in memory alone - each list numbered by the page that
   sends it, so that a page started again is believed from its first list
@@ -395,13 +396,17 @@ The page itself can stop under Meno: the system takes its process away
   kept before anything said after it, a file that could not be read among
   them, till OK: "Meno's window stopped working and was started again. What
   was not saved is lost.", then "The files that were open are open again,
-  as they were last saved." where every one of them is; a file gone or
-  that cannot be read since is named instead, as Meno names a file it
+  as they were last saved." - by the page, once it has opened every one of
+  them (`Back`; `allOpen` in `lib/pageBack.ts`), never before: "The other
+  files ..." while one is held back for its save, below. A file gone, or
+  that does not read, is named instead, once, as Meno names a file it
   could not open ("b.meno could not be read: it is no longer where it
-  was."). What came back is what the back end holds till the page started
-  again tells its own, so a second stop before it does opens the same
-  again.
-- **A save under way.** The page tells the back end the name of the
+  was."), by the back end where it is not to be opened at all, else by the
+  page as it finds it damaged; several in one notice. What came back is
+  what the back end holds till the page started again tells its own - it
+  tells of none as it comes up, before it has any - so a second stop
+  before it does opens the same again.
+- **A save under way.** The page tells the back end the name of each
   workspace file it saves as the save begins - and is given a token for
   that save, which its write is sent with - and that it ended as it ends
   (`page_saving`, `page_saved`, round `saveTo` in `fileActions.ts`;
@@ -438,8 +443,17 @@ The page itself can stop under Meno: the system takes its process away
     (`page_came_back_later`, told by `page-came-back`): finished, did not
     happen, or, where its write ended without saying how, "Meno cannot tell
     whether that save was finished: look at Route.meno before saving over
-    it." Past the limit it is not opened, and it is said: "that save has not
+    it."; then "Route.meno is open again.", once it is. Past the limit it is
+    not opened, and it is said: "that save has not
     ended yet: open Route.meno again later, to see what it holds."
+  - A page may stop again while the save an earlier one left is still being
+    written: that save is waited for on, from the stop it was under way at,
+    its file held back from the next page as from the last and opened in
+    the page there is once it has ended. So with every save under way at a
+    stop, whichever page it was of (`Held.saves`, `Held.waiting`): none is
+    forgotten for a later one, a save's end not told to a page before it
+    stopped is told to the next, and a file saved again meanwhile is opened
+    after the last of its saves.
 - **Never a loop.** A page that stops again within two minutes of being
   started again (`SOON`: long enough to read the files opened again, so
   that one that stops the page as it opens is caught) is not started a
@@ -450,7 +464,8 @@ The page itself can stop under Meno: the system takes its process away
   "Meno's window stopped working.", what was not saved, the save, "Meno
   will close."), and Meno closes as a quit closes it once it is
   dismissed (`RunEvent::Exit`: its sidecars ended; a running job goes on
-  apart from Meno, as after any quit). A save being written is waited for
+  apart from Meno, as after any quit). A save being written - the save of an
+  earlier page too - is waited for
   first, at most `CLOSE_WAIT`, half a minute, as the window shows nothing
   meanwhile; past it the message says "that save had not ended: once Meno is
   started again, open Route.meno to see what it holds." Stops after Meno has

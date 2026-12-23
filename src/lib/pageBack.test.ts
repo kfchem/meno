@@ -1,40 +1,39 @@
-import { describe, expect, it } from "vitest";
-import { cameBack, openableNow, openUnlessHeld, saveTokenFor, sayCameBack, tellOpenFiles, whileSaving } from "./pageBack";
+import { describe, expect, it, vi } from "vitest";
+import { type Back, cameBack, openableNow, openUnlessHeld, saveTokenFor, sayCameBack, tellOpenFiles, whileSaving } from "./pageBack";
 
 type Heard = (event: string, handler: () => void) => Promise<() => void>;
 
 /** An app that answers as src-tauri/src/pagestop.rs does: the words once, after a stop, and what is said later once; none at any other start. */
-function app(now: string | null, later: string | null = null) {
-  const left: Record<string, string | null> = { page_came_back: now, page_came_back_later: later };
+function app(now: Back | null, ...later: Back[]) {
+  const left: Record<string, Back[]> = { page_came_back: now ? [now] : [], page_came_back_later: later };
   const asked: [string, Record<string, unknown>][] = [];
   let tokens = 0;
   let told: () => void = () => {};
   const to = async (command: string, args: Record<string, unknown>) => {
     asked.push([command, args]);
     if (command === "page_saving") return ++tokens;
-    if (!(command in left)) return null;
-    const said = left[command];
-    left[command] = null;
-    return said;
+    return left[command]?.shift() ?? null;
   };
   const hear: Heard = async (_event, handler) => {
     told = handler;
     return () => {};
   };
-  return { to, asked, hear: hear as never, tell: () => told(), setLater: (w: string) => (left.page_came_back_later = w) };
+  return { to, asked, hear: hear as never, tell: () => told(), setLater: (w: Back) => left.page_came_back_later.push(w) };
 }
 
 const settle = () => new Promise((done) => setTimeout(done, 0));
 
+const back = (words: string, files: string[] = [], opened: string | null = null): Back => ({ words, files, opened });
 const STOPPED = "Meno's window stopped working and was started again. What was not saved is lost.";
 const DURING = `${STOPPED} Route.meno was being saved, and that save did not happen: Route.meno is as it was before.`;
 const PENDING = `${STOPPED} Route.meno was being saved: what came of that save is said here once it has ended.`;
-const ENDED = "Route.meno was being saved, and the save was finished: Route.meno is as saved. It is open again.";
+const ENDED = "Route.meno was being saved, and the save was finished: Route.meno is as saved.";
+const OPEN = "The files that were open are open again, as they were last saved.";
 
 describe("the page started again after it stopped", () => {
   it("says what came of the work once, in the app's words, either way", async () => {
     for (const words of [STOPPED, DURING]) {
-      const { to, hear } = app(words);
+      const { to, hear } = app(back(words));
       const said: string[] = [];
       sayCameBack((w) => said.push(w), to, hear);
       // (asked again - as a second mount asks - nothing more)
@@ -45,23 +44,54 @@ describe("the page started again after it stopped", () => {
   });
 
   it("says what came of a save being written once it has ended, after what it said at once", async () => {
-    const back = app(PENDING);
+    const { to, hear, setLater, tell } = app(back(PENDING));
     const said: string[] = [];
-    sayCameBack((w) => said.push(w), back.to, back.hear);
+    sayCameBack((w) => said.push(w), to, hear);
     await settle();
     expect(said).toEqual([PENDING]);
-    back.setLater(ENDED);
-    back.tell();
+    // (two saves ended before it asked: each said, in its turn)
+    setLater(back(ENDED));
+    setLater(back("a.meno too"));
+    tell();
     await settle();
-    back.tell();
+    tell();
     await settle();
-    expect(said).toEqual([PENDING, ENDED]);
+    expect(said).toEqual([PENDING, ENDED, "a.meno too"]);
+  });
+
+  it("says that the files are open again only once each is, and never where one could not be read", async () => {
+    for (const damaged of [false, true]) {
+      const files = ["a", "b"].map((n) => `/w/${damaged ? "damaged" : "whole"}/${n}.meno`);
+      const { to, hear } = app(back(STOPPED, files, OPEN));
+      const said: string[] = [];
+      sayCameBack((w) => said.push(w), to, hear);
+      await settle();
+      expect(said).toEqual([STOPPED]);
+      let read: () => void = () => {};
+      const opened = openUnlessHeld(files, () => new Promise((done) => (read = () => done(new Set(damaged ? [files[0]] : files)))), to);
+      await settle();
+      expect(said).toEqual([STOPPED]);
+      read();
+      await opened;
+      await settle();
+      expect(said).toEqual(damaged ? [STOPPED] : [STOPPED, OPEN]);
+    }
+  });
+
+  it("says it too where the files were open before it asked, and not where opening them failed as a whole", async () => {
+    const { to, hear } = app(back(STOPPED, ["/w/early.meno"], OPEN), back(ENDED, ["/w/failed.meno"], "Route.meno is open again."));
+    await openUnlessHeld(["/w/early.meno"], async (now) => new Set(now), to);
+    await expect(openUnlessHeld(["/w/failed.meno"], () => Promise.reject(new Error("no")), to)).rejects.toThrow("no");
+    const said: string[] = [];
+    sayCameBack((w) => said.push(w), to, hear);
+    await settle();
+    expect(said).toEqual([STOPPED, OPEN, ENDED]);
   });
 
   it("says what was said later even where the app told it before the page listened", async () => {
-    const back = app(PENDING, ENDED);
+    const { to, hear } = app(back(PENDING), back(ENDED));
     const said: string[] = [];
-    sayCameBack((w) => said.push(w), back.to, back.hear);
+    sayCameBack((w) => said.push(w), to, hear);
     await settle();
     expect(said).toEqual([PENDING, ENDED]);
   });
@@ -142,8 +172,26 @@ describe("what the page tells the app as it goes", () => {
       order.push("asked");
       return (args.paths as string[]).filter((p) => !p.endsWith("Route.meno"));
     };
-    await openUnlessHeld(["/w/a.meno", "/w/Route.meno"], async (now) => void order.push(`read ${now.join(" ")}`), to);
+    await openUnlessHeld(["/w/a.meno", "/w/Route.meno"], async (now) => (order.push(`read ${now.join(" ")}`), new Set(now)), to);
     expect(order).toEqual(["asked", "read /w/a.meno"]);
+  });
+
+  it("tells of the files it is opening until a tab holds them or they could not be read, never of one held back", async () => {
+    vi.resetModules();
+    const own = await import("./pageBack");
+    const lists: string[][] = [];
+    const to = async (command: string, args: Record<string, unknown>) => {
+      if (command === "page_files") lists.push(args.paths as string[]);
+      return command === "page_hold_opens" ? (args.paths as string[]).filter((p) => !p.endsWith("Route.meno")) : null;
+    };
+    // (as it comes up it holds none, and says nothing of it: the app has what is to come back)
+    own.tellOpenFiles([], to);
+    expect(lists).toEqual([]);
+    await own.openUnlessHeld(["/w/a.meno", "/w/Route.meno"], async (now) => {
+      own.tellOpenFiles(["/w/b.meno"], to);
+      return new Set(now);
+    }, to);
+    expect(lists).toEqual([["/w/a.meno"], ["/w/b.meno", "/w/a.meno"], []]);
   });
 
   it("sends each list with this page's own mark, the same each time", () => {

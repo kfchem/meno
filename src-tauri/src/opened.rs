@@ -93,10 +93,10 @@ pub fn opened_of(urls: &[tauri::Url]) -> Vec<String> {
 /// Files to open: each by its one true path (truepath.rs), so that one
 /// already open in a tab - however its path was written here - brings that
 /// tab forward; the page let read and write each - as Open's dialog lets it
-/// a file picked there - kept, and the page told.
-pub fn open(app: &AppHandle, paths: Vec<String>) {
+/// a file picked there - kept, and the page told. Gives each as the page is given it.
+pub fn open(app: &AppHandle, paths: Vec<String>) -> Vec<String> {
     if paths.is_empty() {
-        return;
+        return paths;
     }
     let paths: Vec<String> = paths.iter().map(|p| crate::truepath::true_path_or_given(p)).collect();
     for p in &paths {
@@ -106,9 +106,19 @@ pub fn open(app: &AppHandle, paths: Vec<String>) {
         let _ = app.state::<tauri::scope::Scopes>().allow_file(p);
     }
     if let Ok(mut kept) = app.state::<Opened>().0.lock() {
-        kept.extend(paths);
+        keep(&mut kept, &paths);
     }
     let _ = app.emit("opened-files", ());
+    paths
+}
+
+/// `paths` kept for the page to take, each once: one the page that stopped never took is opened again as it is.
+fn keep(kept: &mut Vec<String>, paths: &[String]) {
+    for p in paths {
+        if !kept.contains(p) {
+            kept.push(p.clone());
+        }
+    }
 }
 
 /// Meno's window brought forward, as a file is opened in it from outside.
