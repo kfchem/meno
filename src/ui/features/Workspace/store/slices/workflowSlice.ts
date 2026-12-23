@@ -125,7 +125,8 @@ export function createWorkflowSlice(doc: DocumentStore<WorkspaceDocument>, set: 
       if (doc.travelled()) return;
       doc.edit("fit frames", (d) => framesSettled(d, down, extentIn(d)), { joinTop: true });
     },
-    moveSet: (id: number, dx: number, dy: number, gesture?: string) => doc.edit("move set", (d) => wf.moveSet(d, id, dx, dy), coalesce("set-move", id, gesture)),
+    moveSet: (id: number | readonly number[], dx: number, dy: number, gesture?: string) =>
+      doc.edit("move set", (d) => wf.moveSet(d, id, dx, dy), coalesce("set-move", typeof id === "number" ? id : (id[0] ?? 0), gesture)),
     sizeSet: (id: number, side: Side, asked: Frame, gesture?: string) => doc.edit("resize set", (d) => setSized(d, id, side, asked, extentIn(d)), coalesce("set-size", id, gesture)),
     // (the one asked for shown in the column - a PDF read there before giving way, as a text asked for does)
     readSetTable: (id: number) => set((prev: EditorState) => ({ ...prev, setsRead: prev.setsRead.includes(id) ? prev.setsRead : [...prev.setsRead, id], setTableShown: id, textsOpen: true, pdfShown: null, conversationShown: null })),
