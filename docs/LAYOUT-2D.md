@@ -912,9 +912,13 @@ they hang from.
   chair or a boat, in a ring bridged across another (ibogaine's
   isoquinuclidine, gelsemine's cage), or anywhere else the solid's depth
   says it. Only where it reads so for sure - each of its bonds out of the
-  solid turned 15 degrees either way, it still reads as given; one drawn
-  between the two corners the solid leaves free says nothing. A wedge at
-  such a centre, read flat, can say otherwise than the drawing:
+  solid turned 10 degrees either way, it still reads as given; one drawn
+  between the two corners the solid leaves free says nothing. (Ten: of
+  the 1585 centres read by their places in 504 drawings of cages, none has
+  between 7.5 and 12.25 degrees left before its reading turns.
+  Epibatidine's pyridyl, with 12.75, is read by its place; a methyl on
+  twistane, with 1, is marked.) A wedge at such a centre, read flat, can
+  say otherwise than the drawing:
   tetrodotoxin's C4, in the ring with the C=N, is the drawing's nearest
   atom, its OH and its H both toward the viewer, and a wedge on the OH
   said the H went back (the maintainer, 2026-10-17, as R/S is read from

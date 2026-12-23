@@ -4677,8 +4677,23 @@ lipids each have their own way of being drawn, which it should know.
        changes nothing of how the rest of it is read. (The solid worked out
        from the structure was asked before, and with a methyl more could be
        a boat where a chair was drawn.) A group on the very middle of its
-       two places, 2 degrees either side, is not read, nor any where the
-       drawing shows no solid. That worked-out solid, fitted to the drawing,
+       two places, 2 degrees either side, is not read, nor one led anywhere
+       where the two places are seen less than 12 degrees apart (a methyl
+       on ibogaine's CH2 beside its N: 5), nor any where the
+       drawing shows no solid. Such a centre, one on a ring that looks flat,
+       and many a one with three or four bonds in the cage, says nothing by
+       its place alone: it is read by its wedge or hashes, and left open where
+       these are taken off. A known limit, by compound, each marked by
+       Clean-up: in aconitine the C-OH with three cage bonds, and the
+       carbons of the benzoate, of the methoxy group next to it and of the
+       OH beside that, on a ring that looks flat; in nargenicin A1 and in
+       nodusmicin the CH of the methyl, the CH-O and the CH-OCH3 of the
+       lactone, the carbon of the ether bridge and the ring fusion beside
+       it; in paeoniflorin the carbons of the methyl, of the OH, of the
+       sugar's O and of the benzoate's CH2; gelsemine's spiro carbon;
+       ibogaine's CH beside the indole. None of cocaine, scopolamine or
+       quinine.
+       That worked-out solid, fitted to the drawing,
        still says how a bridgehead goes whose three bonds are drawn all but
        in one plane. Every other ring system with depth - a chair, chairs fused (a decalin, a
        steroid's rings), a Haworth ring - is read from its own ring bonds as
