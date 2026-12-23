@@ -1050,7 +1050,25 @@ Taken on 2026-10-13:
   where a file of coordinates gave none, and tied to it.
 - **Conformer sets.** Each conformer's share at room temperature
   (Boltzmann) stands beside its energy; *Show all conformers* draws the
-  others over the one shown, each as dark as it is likely.
+  others with the one shown (`utils/together3d.ts`,
+  `components/togetherLayer.ts`): each in the molecule's own look - its
+  balls, sticks and ribbons, its colours, its hydrogens as the look has
+  them - the one shown at full strength and the others paler, the likeliest
+  at 0.45 of it, one a hundredth as likely or less at 0.22, by the logarithm
+  of the share between (0.36 each, where there are no shares: a file's
+  frames, *Show all frames*). The others are one see-through layer
+  (`utils/paleMaterial.ts`): a pass that writes only their depth, then their
+  colours where nothing of theirs is nearer, so that they never add up where
+  they overlap; and they stand behind the molecule, the paler the further,
+  so that nothing lies over the one shown and the likeliest of the others is
+  seen whole. Going to another conformer, the molecule leaves the first
+  one's paler self where it was and covers the second's; a conformer that
+  joins the set grows in, one that leaves it shrinks away. Many are drawn
+  less finely, within 1.5 million triangles a pass; past what fits at the
+  coarsest - about 500 frames of a molecule of 63 atoms - the likeliest are
+  drawn, or as many evenly from the first to the last. Nothing is made while
+  it is off. A picture and a film draw the molecule alone, one conformer at
+  a time.
 - **Frames taken as conformers** (`utils/asConformers.ts`). A molecule
   read from a file with several frames stays a molecule with frames, and
   a file's records stay compounds of their own; nothing is asked as a
