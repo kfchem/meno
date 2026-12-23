@@ -84,7 +84,8 @@ describe("whether two sequences are more alike than chance makes them", () => {
     const [side, face] = ["LLLIVMAF", "EEKKQRNSDTA"];
     const times = (n: number, one: () => string) => Array.from({ length: n }, one).join("");
     const like = (one: string, kept: number, n: number) => (next: () => number) => times(n, () => kin(next, one, kept));
-    const ankyrins = like("DGNTPLHLAAERGHLEVVKLLLEAGADVNAKDK", 0.45, 4);
+    const ankyrin = "DGNTPLHLAAERGHLEVVKLLLEAGADVNAKDK";
+    const behind = (next: () => number) => drawn(next, 100, LETTERS) + like(ankyrin, 0.5, 3)(next);
     const barrel = (next: () => number) => times(6, () => drawn(next, 3, wet) + drawn(next, 5, "VVIILFAT") + drawn(next, 4, loop) + drawn(next, 13, ...HEPTAD) + drawn(next, 3, loop));
     const said: [string, ChainKind, number, (next: () => number) => string, Kinship | null][] = [
       ["a greasy half before a charged one", "protein", 124, (next) => drawn(next, 40, "LLLLAAAVVVIIIFFGG") + drawn(next, 40, "EEEKKKDDSSNQRR"), null],
@@ -92,8 +93,10 @@ describe("whether two sequences are more alike than chance makes them", () => {
       ["a strand's turns", "protein", 141, (next) => Array.from({ length: 40 }, (_, k) => drawn(next, 1, (k % 2 === 0) === next() < 0.9 ? side : face)).join(""), null],
       ["a coil before a greasy helix", "protein", 101, (next) => drawn(next, 60, ...HEPTAD) + drawn(next, 22, greasy), null],
       ["runs of guanine", "nucleic", 238, (next) => times(10, () => "GG" + drawn(next, 1 + Math.floor(next() * 3), "ACT")).slice(0, 40), null],
-      ["four ankyrin repeats", "protein", 101, ankyrins, "repeats"],
-      ["four more, more alike", "protein", 112, ankyrins, "repeats"],
+      ["four ankyrin repeats", "protein", 101, like(ankyrin, 0.45, 4), "repeats"],
+      ["four more, more alike", "protein", 112, like(ankyrin, 0.45, 4), "repeats"],
+      ["three behind a hundred others, told by one stretch", "protein", 123, behind, "repeats"],
+      ["three behind a hundred others, in that part", "protein", 147, behind, "repeats"],
       ["five zinc fingers", "protein", 103, like("TGEKPYKCPECGKSFSRSSNLTKHQRTH", 0.6, 5), "repeats"],
       ["four blades of a propeller", "protein", 107, like("GHTGPVTSVAFSPDGKLLASGSDDGTIKLWDLSTGKCLRTLK", 0.4, 4), "repeats"],
       ["a barrel, strands and helices by turns", "protein", 118, barrel, "repeats"],
