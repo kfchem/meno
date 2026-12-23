@@ -106,7 +106,7 @@ function wrongAfter(before: Model | Senses, after: Model | Senses, at: number, c
     const want = id === at ? -1 : 1;
     for (const how of ["page", "made"] as const) {
       const [p, q] = [was[how].get(id)!, now[how].get(id)!];
-      if (p === 0 && q === 0) continue;
+      if (p === 0 && q === 0 && id !== at) continue;
       if (p === 0 || q !== want * p) out.push(`centre ${id} read for the ${how === "page" ? "page" : "3D step"}: ${p} then ${q}`);
     }
   }
@@ -186,6 +186,88 @@ describe("a chair's two groups exchanged: the exchanged centre reads the other c
       }
     }
   }, 180_000);
+});
+
+describe("a chair's group let go toward its atom's other place, open: it goes there, however near the drawing's own atoms and places are", () => {
+  /** `m` with an OH at place `i` of ring atom `at` let go at its other place: the drawing before and after, and where it was to go. */
+  const crossed = (m: Model, at: number, i: 0 | 1) => {
+    const places = placesOf(m, at);
+    const oh = withGroup(m, at, places[i].at, "O");
+    return { before: oh.m, after: dropped(oh.m, oh.id, places[1 - i].at), id: oh.id, to: places[1 - i].at };
+  };
+  const put = (m: Model, id: number, to: { x: number; y: number }) => {
+    const a = m.atoms.find((x) => x.id === id)!;
+    return Math.hypot(a.x - to.x, a.y - to.y) < 1e-9;
+  };
+
+  it("at every atom with two places of the 76 drawings, both ways, places drawn short too: its centre reads the other configuration, every other its own", () => {
+    let gone = 0;
+    const short = new Set<string>();
+    for (const { said, m: m0 } of DRAWINGS) {
+      for (const at of ringAtoms(m0)) {
+        if (placesOf(m0, at).length !== 2) continue;
+        for (const i of [0, 1] as const) {
+          const { before, after, id, to } = crossed(m0, at, i);
+          expect(after.exchanged).toBe(false);
+          expect(put(after.m, id, to), `${said}, atom ${at}`).toBe(true);
+          expect(wrongAfter(before, after.m, at, ringAtoms(m0)), `${said}, atom ${at}`).toEqual([]);
+          const here = m0.atoms.find((a) => a.id === at)!;
+          if (Math.hypot(to.x - here.x, to.y - here.y) < 0.99 * L) short.add(said);
+          gone++;
+        }
+      }
+    }
+    // (600 atoms with two places, each both ways; 56 of the 72 fused pairs have a place drawn short)
+    expect(gone).toBe(1200);
+    expect(short.size).toBe(56);
+  }, 180_000);
+
+  it("with a group at every other place of the drawing", () => {
+    let gone = 0;
+    let read = 0;
+    for (const [n, { said, m: m0 }] of DRAWINGS.entries()) {
+      // (every one is let go and lands; the centres, slow to read on a drawing this full, are read at one atom of each drawing, the next one along
+      //  in the next drawing)
+      const two = ringAtoms(m0).filter((at) => placesOf(m0, at).length === 2);
+      const readAt = two[n % two.length];
+      let full = m0;
+      const held = new Map<number, number[]>();
+      for (const at of ringAtoms(m0)) {
+        for (const p of placesOf(m0, at)) {
+          const g = withGroup(full, at, p.at, "C");
+          full = g.m;
+          held.set(at, [...(held.get(at) ?? []), g.id]);
+        }
+      }
+      for (const at of ringAtoms(m0)) {
+        const places = placesOf(m0, at);
+        if (places.length !== 2) continue;
+        for (const i of [0, 1] as const) {
+          // (that atom's other group taken away: its place open)
+          const [stays, goes] = [held.get(at)![i], held.get(at)![1 - i]];
+          const m: Model = { atoms: full.atoms.filter((a) => a.id !== goes), bonds: full.bonds.filter((b) => b.a !== goes && b.b !== goes) };
+          const after = dropped(m, stays, places[1 - i].at);
+          expect(put(after.m, stays, places[1 - i].at), `${said}, atom ${at}`).toBe(true);
+          gone++;
+          if (at !== readAt) continue;
+          expect(wrongAfter(m, after.m, at, ringAtoms(m0)), `${said}, atom ${at}`).toEqual([]);
+          read++;
+        }
+      }
+    }
+    expect([gone, read]).toEqual([1200, 152]);
+  }, 180_000);
+
+  it("but not onto an atom drawn by hand on that place: the group stays where it was", () => {
+    for (const p of PICTURES) {
+      const d = pictured(p);
+      const m0: Model = { atoms: d.atoms, bonds: d.bonds };
+      const places = placesOf(m0, d.ring[0]);
+      const oh = withGroup(m0, d.ring[0], places[0].at, "O");
+      const m: Model = { atoms: [...oh.m.atoms, { id: 9000, el: "N", r: 0.9, x: places[1].at.x + 0.1 * L, y: places[1].at.y } as Atom], bonds: oh.m.bonds };
+      expect(dropOutcome(m, oh.id, places[1].at, { x: 0, y: 0 }, false)).toEqual({ stay: true });
+    }
+  });
 });
 
 describe("a ring drawn by hand on a chair's lines: its bond at a ring-fusion atom is no group to exchange with", () => {
