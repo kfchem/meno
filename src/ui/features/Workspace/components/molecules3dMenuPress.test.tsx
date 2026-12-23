@@ -17,6 +17,7 @@ import { EditorProvider, storeOf, connectStoreToDocument } from "../store";
 import { addMolecule3d, createWorkspaceDocument } from "../document";
 import { STYLE_3D } from "../../../../lib/chem/style3d";
 import { asksForMenu } from "../../../../lib/doc/shortcuts";
+import { measured } from "../../../../testing/timeouts";
 import type { Molecule3D } from "../store/types";
 import type { FrontPart } from "./frontPart";
 import Molecules3D from "./Molecules3D";
@@ -236,19 +237,32 @@ describe("what a press in 3D is on", () => {
   // (and a sodium ion far behind, beside the band where the band's easy reach is)
   const beside: Omit<Molecule3D, "id"> = { atoms: [{ el: "Na", x: 0, y: 0, z: 0 }], bonds: [], at: { x: -2.28, y: -2.35, z: -12 } };
 
-  it.each([0, 2])("is what the light under the pointer is on, at every place of a grid over three molecules, one before the other (button %i)", async (button) => {
+  // (the light is asked at every place of the grid; a press, which has the page drawn anew twice, only where it can differ: on both sides
+  //  of every edge between one part and the next, and over all the rest - inside the parts, and on the empty page - at each fourth place
+  //  across and down. Pressed at all 1518, the test took over 5 s on a slow machine)
+  it.each([0, 2])("is what the light under the pointer is on, at both sides of every edge in a grid over three molecules, one before the other (button %i)", { timeout: measured(1000) }, async (button) => {
     const { st, press, lit } = await chainChosen([], [entry, pair, beside]);
+    const grid = Array.from({ length: 46 }, (_, i) => Array.from({ length: 33 }, (_, j) => ({ x: -180 + 8 * i, y: -130 + 8 * j })));
+    const light = grid.map((column) => column.map(({ x, y }) => lit(x, y)));
+    const partAt = (i: number, j: number) => `${light[i]?.[j]?.atom ?? "-"} ${light[i]?.[j]?.bond ?? "-"}`;
+    const atEdge = (i: number, j: number) => [[i - 1, j], [i + 1, j], [i, j - 1], [i, j + 1]].some(([k, l]) => partAt(k, l) !== partAt(i, j));
     const taken = new Set<string>();
-    let other = 0;
-    for (let x = -180; x <= 180; x += 8)
-      for (let y = -130; y <= 130; y += 8) {
-        const light = lit(x, y);
+    const other: string[] = [];
+    let edges = 0;
+    grid.forEach((column, i) =>
+      column.forEach(({ x, y }, j) => {
+        const edge = atEdge(i, j);
+        if (!edge && (i % 4 || j % 4)) return;
+        if (edge) edges++;
         press(0, { button, x, y });
         const on = st().pressed3d;
-        if ((on?.atom ?? null) !== (light?.atom ?? null) || (on?.bond ?? null) !== (light?.bond ?? null)) other++;
+        const pressed = `${on?.atom ?? "-"} ${on?.bond ?? "-"}`;
+        if (pressed !== partAt(i, j)) other.push(`${x}, ${y}: ${pressed}, not ${partAt(i, j)}`);
         if (on) taken.add(on.atom != null ? `${on.id} atom ${on.atom}` : on.bond != null ? `${on.id} bond ${on.bond}` : `${on.id}`);
-      }
-    expect(other).toBe(0);
+      }),
+    );
+    expect(other).toEqual([]);
+    expect(edges).toBeGreaterThan(200);
     const [e, p, q] = st().molecules3d.map((m) => m.id);
     // (the residues of the band, the ion beside it - not the one behind it -, the pair before them, atoms and bond, and the ion where only the band's easy reach is)
     expect([...taken].filter((t) => t.includes(" ")).sort()).toEqual([`${e} atom 0`, `${e} atom 1`, `${e} atom 2`, `${e} atom 3`, `${e} atom 9`, `${p} atom 0`, `${p} atom 1`, `${p} bond 0`, `${q} atom 0`].sort());

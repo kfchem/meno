@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { stepsOf } from "../../testing/steps";
 import {
   ABBREVIATIONS,
   abbreviationOf,
@@ -481,11 +482,16 @@ describe("an atom with a group on it, its other bonds the drawing's", () => {
 describe("a long label", () => {
   it("is told to be no abbreviation at once: not tried as a complex's formula at every length of every part", () => {
     // (OTBS forty times took 32 s to draw, a chain of sixty CH2 15 s; with a metal's symbol in it, half a second)
-    for (const label of ["OTBS".repeat(40), "CH2".repeat(60), "OTBS".repeat(40) + "Pd", "Pd" + "CH2".repeat(60)]) {
-      const t = performance.now();
-      expect(abbreviationOf(label), label.slice(0, 12)).toBeUndefined();
-      expect(abbreviationStructure(label)).toBeNull();
-      expect(performance.now() - t, label.slice(0, 12)).toBeLessThan(2000);
+    for (const label of [(n: number) => "OTBS".repeat(n), (n: number) => "CH2".repeat(n), (n: number) => `${"OTBS".repeat(n)}Pd`, (n: number) => `Pd${"CH2".repeat(n)}`]) {
+      expect(abbreviationOf(label(60)), label(1)).toBeUndefined();
+      expect(abbreviationStructure(label(60)), label(1)).toBeNull();
+      // (its work counted, not timed, with nothing kept of the labels read before: a label twice as long takes some twice the look-ups
+      //  and array calls - tried at every length of every part, eight times)
+      const steps = (n: number) => {
+        setCustomAbbreviations([]);
+        return stepsOf(() => void [abbreviationOf(label(n)), abbreviationStructure(label(n))]);
+      };
+      expect(steps(60) / steps(30), label(1)).toBeLessThan(3);
     }
     // (a complex's formula still reads)
     expect(abbreviationOf("Pd(PPh3)4")?.kind).toBe("complex");
