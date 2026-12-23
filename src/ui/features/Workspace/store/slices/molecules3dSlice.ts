@@ -4,6 +4,7 @@ import { setsOnPage } from "../../workflow/onPage";
 import type { DocumentStore } from "../../../../../lib/doc";
 import * as ops from "../../document";
 import type { WorkspaceDocument } from "../../document";
+import type { ChainsChange } from "../../../../../lib/chem/biopolymer";
 import type { EditorState, Growing3D, Grown3D, Look3D, Model, Molecule3D, Rising3D, Turn3D } from "../types";
 import { chosenPath, lookOf, reachOf, solidOf, bondsAt, reachOverFrames, withGrowth, withLooks } from "../../utils/molecule3d";
 import { editedCopy, isResult, movingAtoms, placesOf, stereoAfter, withValue } from "../../utils/edit3d";
@@ -367,6 +368,21 @@ export function createMolecules3dSlice(doc: DocumentStore<WorkspaceDocument>, se
         "change magnification",
         (d) => fitResultSets(ops.setMagnified3d(d, ids, k), (m, turn) => reachOverFrames({ ...m, id: 0 }, style, turn), (id) => turns3d[id], new Set(ids)),
         gesture ? { coalesceKey: `magnify:${gesture}` } : undefined,
+      );
+    },
+    setChainsDrawn: (ids: number[], change: ChainsChange) => {
+      // (a result set they no longer fit laid out again, its frame widened: the same step to undo)
+      const style = style3dOf(get());
+      const { turns3d } = get();
+      const on = "ribbon" in change ? change.ribbon : change.atoms !== false && change.atoms !== "hidden";
+      const what = "ribbon" in change ? "ribbon" : change.atoms === "near" ? "atoms near what is bound" : "atoms";
+      doc.edit(`${on ? "show" : "hide"} ${what}`, (d) =>
+        fitResultSets(
+          ops.setChainsDrawn(d, ids, change, (look) => style[look].biopolymers === "ribbons"),
+          (m, turn) => reachOverFrames({ ...m, id: 0 }, style, turn),
+          (id) => turns3d[id],
+          new Set(ids),
+        ),
       );
     },
     learnMolecule3d: (id: number, change: (m: Molecule3D) => Molecule3D) => {
