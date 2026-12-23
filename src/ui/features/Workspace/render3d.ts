@@ -7,7 +7,6 @@ import { withCentres, bondLines, bondsAt, frameOf, heightOf, linesOf, lookOf, ma
 import { outlineMaterial } from "./utils/outlineMaterial";
 import { MEASURE_FAN_OPACITY, MEASURE_RADIUS, measureMarks, piecesOf } from "./utils/measure3d";
 import { COLORS } from "../../theme/colors";
-import { chainRuns } from "../../../lib/chem/biopolymer";
 import { ribbonMesh } from "./utils/ribbon";
 import type { Carried3D, Molecule3D } from "./store/types";
 import { backToFront } from "./utils/backToFront";
@@ -440,7 +439,8 @@ function* renderSteps(
       }
       // its chains as ribbons, where its look draws them so
       if (solid.ribbons[look] && m.biopolymer) {
-        const made = ribbonMesh(places, chainRuns(m.biopolymer, m.atoms), m.biopolymer, style.ribbonColours, 1, WORLD_PER_ANGSTROM);
+        const { runs, through } = solid.bands[look];
+        const made = ribbonMesh(places, runs, m.biopolymer, style.ribbonColours, 1, WORLD_PER_ANGSTROM, through);
         const geometry = new THREE.BufferGeometry();
         geometry.setAttribute("position", new THREE.BufferAttribute(made.positions, 3));
         geometry.setAttribute("normal", new THREE.BufferAttribute(made.normals, 3));

@@ -1,19 +1,19 @@
 import { useThree } from "@react-three/fiber";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import type * as THREE from "three";
+import { useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { labelFont } from "../../../../lib/chem/labelFonts";
 import { useLabelFontUrl } from "../../../fonts/typefaces";
 import { useDrawnLayout } from "./drawnLayoutContext";
+import OffPage from "./OffPage";
 import { TextBatch } from "./textBatch";
-import { useCompiledAfterFrame, useIdleStart } from "./warmShaders";
+import { useIdleStart } from "./warmShaders";
 
 /**
  * What a drawing is drawn with made ready before the first is drawn
  * (docs/WORKSPACE.md, *Drawn by WebGL*, *Shaders made ready*), as
  * WarmShaders3D does for molecules in 3D. A drawing's bonds and their caps
  * have their shaders from the start (components/instances
- * `whiteInstances`); what comes only with a drawing is made here, unseen
- * and far off the page. The letters labels are written in - every element
+ * `whiteInstances`); what comes only with a drawing is made here, off the
+ * page (OffPage). The letters labels are written in - every element
  * symbol's, the digits, the charges' signs (`WARM_LETTERS`) - are set as
  * soon as the page has drawn its first frame and its typeface is read, in
  * that typeface and as Labels2D sets its labels (`TextBatch`): the text
@@ -52,7 +52,6 @@ function usePageDrawn(): boolean {
 }
 
 function Warmed({ idle }: { idle: boolean }) {
-  const group = useRef<THREE.Group>(null!);
   const { opts } = useDrawnLayout();
   const font = useLabelFontUrl(opts.fontFamily ?? "Arial", false);
   const invalidate = useThree((st) => st.invalidate);
@@ -73,14 +72,13 @@ function Warmed({ idle }: { idle: boolean }) {
     check();
     return stop;
   }, [batch, opts.fontFamily]);
-  useCompiledAfterFrame(group, idle && !!batch && set === batch, batch);
   return (
-    <group ref={group} visible={false} position={[1e6, 1e6, 0]}>
+    <OffPage ready={idle && !!batch && set === batch} again={batch}>
       {batch && <primitive object={batch.root} />}
       <mesh>
         <circleGeometry args={[1, 8]} />
         <meshBasicMaterial transparent />
       </mesh>
-    </group>
+    </OffPage>
   );
 }

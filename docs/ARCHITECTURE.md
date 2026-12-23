@@ -27,7 +27,8 @@ src/
   App.tsx                 tab reducer wiring, TopBar + Deck
   lib/core/               tab state: types.ts (TabKind, State, Action), state.ts (reducer)
   lib/chem/               layout2d.ts (2D depiction primitives), style.ts / styleFields.ts (drawing style),
-                          labelFonts.ts (label typefaces, letter by letter), ctfile.ts (molfiles,
+                          labelFonts.ts (label typefaces, letter by letter), kerning.ts (how a typeface's
+                          letters stand together, from its file), ctfile.ts (molfiles,
                           SDfiles and Rxnfiles read as CTfile Formats has them: docs/CTFILE.md),
                           pdb.ts (PDB files read and written as the wwPDB's format v3.3 has them)
   lib/net/                network.ts: the network's record, consent, offline mode
@@ -108,7 +109,8 @@ src/
   ui/fonts/               the typefaces labels are drawn in, read from their files; troika, which draws
                           them, takes each letter from the first font that has it and places letters
                           by GPOS's kerning and marks alone, as a browser does (scripts/patch-troika.mjs,
-                          run after every install)
+                          run after every install) - and by the older kern table only in a file with no
+                          GPOS; a written picture's letters by the same rule (lib/chem/kerning.ts)
   ui/features/Workspace/components/PageHtml
                           drei's Html, laid over the canvas. After every install (scripts/patch-three-react.mjs)
                           its root is kept while its place changes and unmounted after React's commit once it
@@ -583,7 +585,11 @@ moves together, in the same time and the same way.
   nothing more as it fades (`ui/theme/leaving.ts`: `useLeaving`, or
   `Leaving` under a component's own `AnimatePresence`): its presses and
   clicks are its own and its window listeners off, so a double-click's
-  second click does not do the first's again; a question - a consent, a
+  second click does not do the first's again. The keys are given up as it
+  begins to go, not when it has faded (`giveUpKeys`): a field in it lets go of
+  the focus, so that what is typed next is the page's, however slowly the fade
+  runs; and Quick Add asked for again while the last fades is a new one
+  (`openingOf`), its field empty. A question - a consent, a
   discard - takes no click for `QUESTION_ARRIVING_MS` as it comes, or as
   Meno's window comes back in front with it up, nor while the window is
   not in front (`arrival`: on Windows the click that brings Meno back
@@ -769,6 +775,11 @@ What is left before the editor counts as finished, and in what order, is in
 - **Import**: what a file is, `lib/io/kinds.ts#kindOf` (once, by whoever
   takes it in) → `utils/io.ts#processFileContent` → `utils/importers.ts`, or
   the calculation readers (`lib/calc`).
+- **Templates**: a chemist's own drawings kept by a name (`utils/templates.ts`,
+  `SaveTemplatePanel`), each in Settings (`appSettings.ts#SavedTemplate`) as
+  the record a copy writes (`utils/copyPaste.ts`), and put down as a paste is
+  by its name typed in Quick Add's field (`utils/quickAddSmiles.ts#templateTyped`) -
+  docs/EDITOR-2D.md, *Templates*.
 - **Chemistry**: RDKit's marks on the structure, in `chem/` and
   `ChemMarks2D` (see the chemistry worker below); clean-up and a SMILES's
   layout by Meno's own engine (`src/lib/layout`), run in a web worker
@@ -808,7 +819,8 @@ What is left before the editor counts as finished, and in what order, is in
   in 3D*):
   - What they are: the document's `molecules3d`. Each has its atoms in
     ångströms, its other frames and their energies, its look (the 3D
-    style's primary, or its secondary), its measurements, and where on the page its
+    style's primary, or its secondary), what is chosen to be seen of a PDB
+    entry's chains in each (`chainsDrawn`), its measurements, and where on the page its
     centre stands. How each is turned and which frame it shows are the
     store's (`turns3d`, `frames3d`), not the document's, and so are what
     is selected of them (`sel3d`) and the atoms and bonds chosen in one
@@ -828,8 +840,10 @@ What is left before the editor counts as finished, and in what order, is in
     light and turning they share - kept in the app's settings (`style3d`)
     and edited in Settings by `StyleEditor/Style3DEditor`; the canvas
     reads it through `Workspace/style3d.ts`. `solidOf` works out each
-    atom's radius in both looks (none for an atom a look leaves out), and
-    the view eases between them (docs/WORKSPACE.md, *Styles in 3D*). A 1.5 Å bond is as long as a drawn one.
+    atom's radius in both looks (none for an atom a look leaves out) and
+    which ribbons each draws (`lib/chem/biopolymer` `chainLayers`), and
+    the view eases between them (docs/WORKSPACE.md, *Styles in 3D*,
+    *Ribbons*; `utils/layersShown.ts`). A 1.5 Å bond is as long as a drawn one.
     Its depth (docs/WORKSPACE.md, *Depth in 3D*): each atom's ambient
     occlusion as nine spherical-harmonic terms and each bond line's two
     ends (`utils/occlusion3d.ts`), worked out for the frame shown in both

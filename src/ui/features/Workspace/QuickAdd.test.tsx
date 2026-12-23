@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { renderToString } from "react-dom/server";
 import QuickAdd, { DrawAs, FoundRows, Under } from "./QuickAdd";
 import { CALC_MOST, CALC_ROW, LIST_LEAST, LIST_MOST, listWidth, stepsMost } from "./quickAddLabel";
@@ -141,14 +141,17 @@ describe("what the SMILES field's text will be drawn as", () => {
   it("a name being looked up: a mark turning beside the words, and Stop beside the row, come after a moment - neither where nothing is looked up", () => {
     const { readings } = resolve("NBS", "molecule");
     const row = (over: object) => renderToString(<DrawAs offered={readings} chosen={undefined} onChoose={none} lookup={{ text: "Looking up\u2026", chosen: true, dim: false, onChoose: none, ...over }} />);
-    const going = row({ since: Date.now(), onStop: none });
+    // (the clock standing still: a runner that stalls adds no second to those said)
+    const clock = vi.spyOn(Date, "now").mockReturnValue(1_000_000);
+    onTestFinished(() => clock.mockRestore());
+    const going = row({ since: 1_000_000, onStop: none });
     expect(going).toMatch(/<svg[^>]*animate-spin[^>]*>.*Looking up\u2026/);
     expect(going).toMatch(/<button type="button" class="meno-in-a-moment[^"]*">Stop<\/button>/);
     // (whole, whatever readings stand beside it: they are shortened instead)
     expect(/<button type="button" role="radio" aria-checked="true"[^>]*class="([^"]*)"/.exec(going)?.[1].split(" ")).toContain("shrink-0");
     // (a quick one shows no seconds; one that has gone on does)
     expect(going).not.toContain("tabular-nums");
-    expect(row({ since: Date.now() - 4200, onStop: none }).replace(/<!-- -->/g, "")).toMatch(/tabular-nums[^>]*>4 s</);
+    expect(row({ since: 1_000_000 - 4200, onStop: none }).replace(/<!-- -->/g, "")).toMatch(/tabular-nums[^>]*>4 s</);
     const still = row({});
     expect(still).not.toContain("animate-spin");
     expect(still).not.toContain("Stop");
