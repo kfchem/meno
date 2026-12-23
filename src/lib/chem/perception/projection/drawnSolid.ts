@@ -10,7 +10,7 @@
  * a search for the structure's likeliest form would have. Nothing but the cage's own atoms and bonds goes in - not the groups on it, nor
  * an element, a charge, a wedge or a configuration - so a group just added changes nothing of how it is read.
  *
- * No other program's way of doing this is followed; the known answers are in drawnSolid.test.ts.
+ * The known answers are in drawnSolid.test.ts.
  */
 type Vec3 = [number, number, number];
 
