@@ -47,6 +47,13 @@ function readFromMarks(input: LayoutInput, d: Layout2D): number[] {
     return Math.sign(says) !== -volume;
   });
 }
+const at = (d: Layout2D, a: number) => ({ x: d.x[a], y: d.y[a] });
+
+/** Every two bonds that cross as drawn. */
+const crossingsOf = ({ bonds }: LayoutInput, d: Layout2D) =>
+  bonds.flatMap((p, i) =>
+    bonds.slice(i + 1).filter((q) => p.a !== q.a && p.a !== q.b && p.b !== q.a && p.b !== q.b && segmentsCross(at(d, p.a), at(d, p.b), at(d, q.a), at(d, q.b))).map((q) => [p, q]),
+  );
 const NONE = { overlaps: 0, crossings: 0, clashes: 0, misshapenRings: 0 };
 
 describe("a cage laid flat", () => {
@@ -94,8 +101,7 @@ describe("a cage laid flat", () => {
   it("has one bond over another and no more, the one in front a wedge", () => {
     for (const smiles of [ketal, mirrored]) {
       const { input, d } = drawn(smiles);
-      const at = (a: number) => ({ x: d.x[a], y: d.y[a] });
-      const crossing = input.bonds.flatMap((p, i) => input.bonds.slice(i + 1).filter((q) => ![p.a, p.b].some((a) => a === q.a || a === q.b) && segmentsCross(at(p.a), at(p.b), at(q.a), at(q.b))).map((q) => [p, q]));
+      const crossing = crossingsOf(input, d);
       expect(crossing.length).toBe(1);
       const high = crossing[0].map((b) => (d.depth[b.a] ?? 0) + (d.depth[b.b] ?? 0));
       const front = crossing[0][high[0] > high[1] ? 0 : 1];
@@ -103,6 +109,21 @@ describe("a cage laid flat", () => {
       expect(mark(d, B, O4)).toBe("up");
     }
   }, measured(3000));
+
+  it("has no two bonds at an atom closer than 41 degrees, and no letter within 0.7 of the crossing", () => {
+    const { input, d } = drawn(ketal);
+    const way = (from: number, to: number) => Math.atan2(d.y[to] - d.y[from], d.x[to] - d.x[from]);
+    const between = input.atoms.flatMap((_, a) => {
+      const ways = input.bonds.flatMap((b) => (b.a === a ? [way(a, b.b)] : b.b === a ? [way(a, b.a)] : [])).sort((p, q) => p - q);
+      return ways.slice(1).map((w, i) => w - ways[i]).concat(ways.length > 1 ? [ways[0] + 2 * Math.PI - ways[ways.length - 1]] : []);
+    });
+    expect((Math.min(...between) * 180) / Math.PI).toBeGreaterThan(41);
+    const [p, q, r, s] = crossingsOf(input, d)[0].flatMap((b) => [at(d, b.a), at(d, b.b)]);
+    const along = ((r.x - p.x) * (s.y - r.y) - (r.y - p.y) * (s.x - r.x)) / ((q.x - p.x) * (s.y - r.y) - (q.y - p.y) * (s.x - r.x));
+    const place = { x: p.x + along * (q.x - p.x), y: p.y + along * (q.y - p.y) };
+    const letters = input.atoms.flatMap((a, i) => (a.el === "C" ? [] : [Math.hypot(d.x[i] - place.x, d.y[i] - place.y)]));
+    expect(Math.min(...letters)).toBeGreaterThan(0.7);
+  }, measured(1500));
 
   it("has its marks with no H drawn as well, where none are asked", () => {
     for (const smiles of [ketal, eribulin]) {
