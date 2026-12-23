@@ -3248,7 +3248,20 @@ All hover-based, as above.
       a half turn round and is turned back; anisole to 4-bromoanisole,
       the product, a lone ring standing upright on its two opposite
       groups on its own, comes out turned over and 60 degrees round, and
-      is laid as the anisole lies all the same. Which atoms are which is
+      is laid as the anisole lies all the same. Where the part both
+      structures share still lies otherwise once turned - a chain bent
+      the other way, a group on the other side of it - that part is held
+      where it lies in the structure before the arrow, and only what the
+      reaction changed is laid out round it: phenylalanine and its
+      Boc-protected amine, the acid, the ring and the nitrogen stand at
+      the same places on both sides, the new group beyond the nitrogen; a
+      centre inverted keeps its carbons where they were, its wedge a hash.
+      The product stays as it was laid out and turned where less than half
+      of it would then lie as the starting material does, or where holding
+      it would be the worse drawing (docs/LAYOUT-2D.md, *Held across an
+      arrow*): no bond is stretched to reach a place, a ring made, opened
+      or made another size is laid out whole, and every centre and double
+      bond keeps its configuration. Which atoms are which is
       the atom map *Atom map* made for the step and kept on its arrow
       (docs/ATOM-MAPPING.md), where it still stands for the drawing - a
       partial map by the atoms it pairs - so the row is listed only

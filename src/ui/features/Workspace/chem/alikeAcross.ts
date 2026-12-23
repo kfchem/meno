@@ -8,26 +8,33 @@
  * other side. The structure before the arrow is always the one followed, whichever was asked about; in a scheme of several steps each
  * step follows the structure before its own arrow, set first, so the whole scheme follows its first starting material.
  *
+ * Where the skeleton the two share still lies otherwise - a chain bent the other way, a group on the other side - it is held where it
+ * lies in the structure before the arrow, and only what the reaction changed is laid out round it (`skeletonHeld`): never where that
+ * would be the worse drawing, or would hold less than half of it.
+ *
  * Which atoms are which: the atom map kept on the step's arrow (*Atom map*, chem/atomMap `mapStanding`), where it stands for the drawing
  * as it is - a partial map by the atoms it pairs. Where none is kept, there is no step to draw alike.
  */
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
+import type { CleanUpOptions } from "../../../../lib/chem/cleanUpOptions";
 import { factsOf } from "../../../../lib/chem/perception/facts";
 import { arrowEnds, inReadingOrder } from "../../../../lib/chem/reactionScheme";
 import type { DrawingStyle } from "../../../../lib/chem/style";
 import { AT_STANDARD_LENGTH } from "../../../../lib/layout/around";
+import { hydrogensWhereUnread } from "../../../../lib/layout/drawn";
 import { measureLaidOut, type Layout2D, type LayoutInput } from "../../../../lib/layout/engine";
-import type { LayoutMetrics } from "../../../../lib/layout/metrics";
+import { bisectorMisses, readingsChosen, trigonalBends, type LayoutMetrics } from "../../../../lib/layout/metrics";
 import { perceive } from "../../../../lib/layout/perceive";
-import { placeStereo, type Tetrahedral } from "../../../../lib/layout/stereo";
+import { axisWedge, placeStereo, type Tetrahedral } from "../../../../lib/layout/stereo";
 import * as ownMath from "../../../../lib/ownMath";
 import { emptyWorkspaceDocument, relayout, type Relayout } from "../document";
 import type { Arrow, Model, Plus } from "../store/types";
 import { mapShows, mapStanding, reactionOf } from "./atomMap";
 import { readAs, wedgesExchanged } from "./drawing";
-import { layoutJob, nextFree, relayoutFrom } from "./engineLayout";
+import { layoutJob, nextFree, relayoutFrom, type LayoutJob } from "./engineLayout";
+import { withHydrogensAsAsked } from "./hydrogensAsked";
 import { layOutAround } from "./layOut";
-import { heldInDepth, middleOf, nearestWay, placesAfter, relayoutTurned, whereItLay } from "./wayRound";
+import { atomsInDepth, heldInDepth, middleOf, nearestWay, placesAfter, relayoutTurned, whereItLay } from "./wayRound";
 
 type Pt = { x: number; y: number };
 
@@ -146,7 +153,7 @@ export function relayoutTurnedOver(part: Model, change: Relayout): Relayout {
   });
   // (the drawing as the change leaves it: each H it adds one atom and one bond, numbered on from the part's own, as the page numbers them)
   const base = nextFree(part);
-  const drawn = relayout({ ...emptyWorkspaceDocument(), model: part, nextId: base }, change).model;
+  const drawn = drawnBy(part, change);
   const addedBond = (i: number) => base + 2 * i + 1;
   const ids = new Set(drawn.bonds.map((b) => b.id));
   const exchanged = new Map(wedgesExchanged(drawn, ids).map((w) => [w.id, w]));
@@ -181,6 +188,12 @@ export function relayoutTurnedOver(part: Model, change: Relayout): Relayout {
   };
 }
 
+/** `part` with `change` made to it: each H it adds one atom and one bond, numbered on from the part's own. */
+const drawnBy = (part: Model, change: Relayout): Model => relayout({ ...emptyWorkspaceDocument(), model: part, nextId: nextFree(part) }, change).model;
+
+/** How the Clean-up under way draws: in the page's style, the H's something on the page refers to drawn (chem/cleanUp `hydrogensReferredTo`), as its options ask. */
+export type AsAsked = { style?: DrawingStyle; referred?: ReadonlySet<number>; options?: Pick<CleanUpOptions, "hydrogens" | "chairs"> };
+
 /** A structure a Clean-up asked about, as it is on the page (`part`), and as it was laid out (`done`: its edits) - none where it was left as drawn. */
 export type Laid = { part: Model; done: { part: Model; change: Relayout } | null };
 
@@ -193,7 +206,7 @@ export type Laid = { part: Model; done: { part: Model; change: Relayout } | null
  * turned. One with no way round of its own - an atom, atoms in a line - or no atom mapped by any step, left as laid out, nothing said.
  * The edits of each (`changes`, by `laid`; none for one not laid out).
  */
-export async function drawnAlike(steps: readonly MappedStep[], laid: readonly Laid[], page: Model, style?: DrawingStyle): Promise<{ changes: (Relayout | null)[]; notAlike: { said: string; atoms: number[] } | null }> {
+export async function drawnAlike(steps: readonly MappedStep[], laid: readonly Laid[], page: Model, asked: AsAsked = {}): Promise<{ changes: (Relayout | null)[]; notAlike: { said: string; atoms: number[] } | null }> {
   const pieceOf = new Map<number, number>();
   laid.forEach((l, i) => l.part.atoms.forEach((a) => pieceOf.set(a.id, i)));
   const changes = laid.map((l) => l.done?.change ?? null);
@@ -219,7 +232,8 @@ export async function drawnAlike(steps: readonly MappedStep[], laid: readonly La
       // (the structure before the arrow it shares most mapped atoms with - on a tie, the first along the arrow - as it lies now)
       const shared = step.before.map((ids) => new Set(ids)).map((ids) => ({ ids, n: mine.filter(([, r]) => ids.has(r)).length }));
       const ref = shared.reduce((best, s) => (s.n > best.n ? s : best));
-      const there = new Map([...new Set([...ref.ids].flatMap((id) => (pieceOf.has(id) ? [pieceOf.get(id)!] : [])))].flatMap((k) => [...placesOf(k)]));
+      const theirs = [...new Set([...ref.ids].flatMap((id) => (pieceOf.has(id) ? [pieceOf.get(id)!] : [])))];
+      const there = new Map(theirs.flatMap((k) => [...placesOf(k)]));
       for (const a of page.atoms) if (ref.ids.has(a.id) && !pieceOf.has(a.id)) there.set(a.id, { x: a.x, y: a.y });
       const pairs = mine.filter(([, r]) => ref.ids.has(r) && there.has(r));
       if (!saysWayRound(pairs.map(([p]) => at.get(p)!)) || !saysWayRound(pairs.map(([, r]) => there.get(r)!))) {
@@ -240,20 +254,41 @@ export async function drawnAlike(steps: readonly MappedStep[], laid: readonly La
         changes[i] = whereItLay(done.part, way.angle ? relayoutTurned(done.part, over, way.angle) : over);
       }
       // (and where the skeleton they share still lies otherwise, held where it lies in that structure, the rest laid out round it)
-      changes[i] = (await skeletonHeld(done.part, changes[i]!, there, pairs, page, style)) ?? changes[i];
+      // (as each structure before the arrow lies now: a chair this Clean-up made among them)
+      const inDepth = () => {
+        const asItLies = [...theirs.map((k) => (laid[k].done ? drawnBy(laid[k].done!.part, changes[k]!) : laid[k].part)), pagePart(page, (id) => ref.ids.has(id) && !pieceOf.has(id))];
+        const deep = new Set(asItLies.flatMap((m) => [...atomsInDepth(m)]));
+        return pairs.some(([, r]) => deep.has(r));
+      };
+      changes[i] = (await skeletonHeld(done.part, changes[i]!, there, pairs, page, inDepth, asked)) ?? changes[i];
     }
   }
   return { changes, notAlike: said.size ? { said: [...said].join(" "), atoms: [...about] } : null };
 }
 
+/** The atoms of `page` that `of` takes, and the bonds between them. */
+const pagePart = (page: Model, of: (id: number) => boolean): Model => ({ ...page, atoms: page.atoms.filter((a) => of(a.id)), bonds: page.bonds.filter((b) => of(b.a) && of(b.b)) });
+
 /** Within this of its partner's place, in bonds, a mapped atom lies as it does: a twentieth of a bond, no difference an eye finds. */
 const LIES_ALIKE = 0.05;
 
 /** How much a drawing with its skeleton held may lose to the drawing without, on each measure that is an average (lib/layout/metrics): nothing an eye finds. */
-const NO_WORSE = { bondSpread: 0.01, ringError: 0.01, angleError: 2, macroAngleError: 3 } as const;
+const NO_WORSE = { ringError: 0.01, angleError: 2, macroAngleError: 3 } as const;
+
+/**
+ * How much further off its place, in degrees, a bond may stand with the skeleton held than without (`bondsOff`): the third of a step of
+ * the lattice. Beside a chair or a five-membered ring bonds stand off the lattice; held so where that ring is gone, they look bent.
+ */
+const BENT = 10;
 
 /** What a reader cannot miss, each counted: a drawing with its skeleton held has no more of any than the drawing without. */
 const FAULTS = ["overlaps", "crossings", "clashes", "wrongDoubles", "misshapenRings"] as const satisfies readonly (keyof LayoutMetrics)[];
+
+/** How far off its place each atom of `input` that has one has a bond, in degrees, drawn at `at` (lib/layout/metrics): a ring's bond out off its line, an acyl's or an alkene's off 120. */
+function bondsOff(input: LayoutInput, at: readonly Pt[]): Map<number, number> {
+  const g = { x: at.map((p) => p.x), y: at.map((p) => p.y), edges: input.bonds.map((b) => [b.a, b.b] as const), orders: input.bonds.map((b) => b.order), elements: input.atoms.map((a) => a.el) };
+  return new Map([...bisectorMisses(g).atoms, ...trigonalBends(g).atoms].map(({ atom, by }) => [atom, by]));
+}
 
 /** How many of `pairs` lie as their partners do, the drawing set down where most do. */
 function liesAlike(at: ReadonlyMap<number, Pt>, there: ReadonlyMap<number, Pt>, pairs: readonly (readonly [number, number])[]): number {
@@ -320,12 +355,52 @@ function piecesBy(atoms: readonly number[], bonds: readonly { a: number; b: numb
   });
 }
 
-/** `input` with every atom where `at` puts it, flat, its centres' wedges and H's as the layout places them (lib/layout/stereo `placeStereo`). */
+/**
+ * `input` with every atom where `at` puts it, flat: its centres' wedges and H's as the layout places them - an H drawn where a wedge alone
+ * would not be read (lib/layout/stereo `placeStereo`, lib/layout/drawn `hydrogensWhereUnread`) - its axes' wedges, and each label on an
+ * upright bond read the way that runs into less (lib/layout/metrics `readingsChosen`).
+ */
 function drawnThere(input: LayoutInput, at: readonly Pt[]): Layout2D {
   const n = input.atoms.length;
+  const mol = perceive(input);
+  const pos = new Map(at.map((p, i) => [i, p]));
   const tetra = new Map<number, Tetrahedral>(input.atoms.flatMap((a, c) => (a.tetra ? [[c, a.tetra] as const] : [])));
-  const { wedges, hydrogens } = placeStereo(perceive(input), new Map(at.map((p, i) => [i, p])), tetra);
-  return { x: at.map((p) => p.x), y: at.map((p) => p.y), depth: new Array(n).fill(null), solid: new Array(n).fill(false), bold: [], toward: [], dashed: [], wedges, hydrogens };
+  const atoms = input.atoms.map((a, i) => ({ ...at[i], el: a.el, hs: mol.hs[i], ...(a.charge ? { charge: a.charge } : {}) }));
+  const { wedges, hydrogens } = hydrogensWhereUnread(atoms, input.bonds.map(({ a, b, order }) => ({ a, b, order })), tetra, placeStereo(mol, pos, tetra), 1);
+  const axes = (input.axes ?? []).flatMap((x) => axisWedge(mol, pos, x) ?? []);
+  const reads = readingsChosen({
+    x: at.map((p) => p.x),
+    y: at.map((p) => p.y),
+    edges: input.bonds.map((b) => [b.a, b.b]),
+    elements: input.atoms.map((a) => a.el),
+    hydrogens: input.atoms.map((_, i) => mol.hs[i] - (hydrogens.some((h) => h.on === i) ? 1 : 0)),
+    labelled: input.atoms.map((a) => (a.el !== "C" && a.el !== "*") || !!a.charge),
+    sides: input.atoms.map((a) => a.labelSide),
+  });
+  return { x: at.map((p) => p.x), y: at.map((p) => p.y), depth: new Array(n).fill(null), solid: new Array(n).fill(false), bold: [], toward: [], dashed: [], wedges: [...wedges, ...axes], hydrogens, reads };
+}
+
+/**
+ * What a skeleton held in `part` is drawn from: `part` as `change` lays it out, read again - what that drawing states of each centre,
+ * double bond and axis, whether the page's drawing said it or what a drawing kept as it came was given (chem/givenKept), to be stated by
+ * the new one, and none more - with the H's it has drawn and those it takes away its centres' own, *Hydrogens* as asked. None where the
+ * drawing holds a ring system in perspective or a metal's ring bound atom by atom: those are drawn as a whole.
+ */
+function jobAgain(part: Model, change: Relayout, { referred, options }: AsAsked): LayoutJob | null {
+  const says = layoutJob(drawnBy(part, change), undefined, false, true, referred);
+  const own = new Set(part.atoms.map((a) => a.id));
+  if (change.eta?.length || says.bound || says.recognised?.size || says.ids.some((id) => !own.has(id))) return null;
+  const folded = new Map([...says.folded].map(([c, hs]) => [c, hs.filter((h) => own.has(h))]));
+  const gone = new Set(change.removed ?? []);
+  for (const b of part.bonds)
+    for (const [h, on] of [[b.a, b.b], [b.b, b.a]]) {
+      const c = gone.has(h) ? says.ids.indexOf(on) : -1;
+      if (c >= 0) folded.set(c, [...(folded.get(c) ?? []), h]);
+    }
+  if (says.ids.length + [...folded.values()].flat().length !== part.atoms.length) return null;
+  // (a depth the page's drawing had, and this one no longer has, keeps no ring: `LayoutJob.depthLost`)
+  const deep = part.atoms.flatMap((a) => (a.z != null ? [a.id] : []));
+  return withHydrogensAsAsked({ ...says, folded, stated: true, ...(deep.length ? { depthLost: new Set(deep) } : {}), input: { ...says.input, sugarsFlat: true } }, options?.hydrogens ?? "auto");
 }
 
 /**
@@ -335,50 +410,69 @@ function drawnThere(input: LayoutInput, at: readonly Pt[]): Layout2D {
  * largest piece alone, and with the changed part put in and each piece of the skeleton carried on its new bond as it is drawn; of these,
  * the one that leaves the most mapped atoms as their partners lie. None - the drawing stays as it is - where none leaves more so than
  * `change` does, or fewer than half the structure's atoms other than H - a small group held would turn the rest off its own way round -
- * or where each would be the worse drawing: a fault more (`FAULTS`), bonds, rings or angles less regular (`NO_WORSE`), a
- * bond stretched to hold a place, a centre, a double bond or an axis that would not read as it does (engineLayout `relayoutFrom`).
+ * or where each would be the worse drawing: a fault more (`FAULTS`), rings or angles less regular (`NO_WORSE`), a bond bent (`BENT`) or
+ * stretched to hold a place, a centre, a double bond or an axis that would not read as it does (engineLayout `relayoutFrom`). None either
+ * where a mapped atom stands before the arrow in a ring system in perspective, or on one, placed as that drawing has it (`inDepth`).
  */
-async function skeletonHeld(part: Model, change: Relayout, there: ReadonlyMap<number, Pt>, pairs: readonly (readonly [number, number])[], page: Model, style: DrawingStyle | undefined): Promise<Relayout | null> {
+async function skeletonHeld(part: Model, change: Relayout, there: ReadonlyMap<number, Pt>, pairs: readonly (readonly [number, number])[], page: Model, inDepth: () => boolean, asked: AsAsked): Promise<Relayout | null> {
   const at = placesAfter(part, change);
   const alikeNow = liesAlike(at, there, pairs);
   if (alikeNow === pairs.length) return null;
-  const job = layoutJob(part);
+  const job = jobAgain(part, change, asked);
+  if (!job) return null;
   const { input, ids } = job;
-  // (a metal's bound rings, a structure in depth: drawn as a whole)
-  if (input.atoms.length !== ids.length || job.recognised?.size || ids.some((id) => !at.has(id))) return null;
   const partner = new Map(pairs);
-  if (page.atoms.some((a) => a.z != null && there.has(a.id) && pairs.some(([, r]) => r === a.id))) return null;
   const pieces = sharedSkeleton(input, ids, partner, page, inRings(page, new Set(there.keys())));
-  if (!pieces.length || pieces[0].length < 3) return null;
+  if (!pieces.length || pieces[0].length < 3 || inDepth()) return null;
   const k = NOMINAL_BOND_LENGTH;
-  const measured = (c: Relayout) => {
+  const drawnBonds = (c: Relayout) => {
     const now = placesAfter(part, c);
-    return measureLaidOut(input, drawnThere(input, ids.map((id) => ({ x: now.get(id)!.x / k, y: now.get(id)!.y / k }))));
+    return ids.map((id) => ({ x: now.get(id)!.x / k, y: now.get(id)!.y / k }));
   };
+  const measured = (c: Relayout) => measureLaidOut(input, drawnThere(input, drawnBonds(c)));
   const today = measured(change);
+  const offToday = bondsOff(input, drawnBonds(change));
   const heavy = part.atoms.filter((a) => a.el !== "*" && readAs(a) !== "H").length;
+  // (what is marked on the drawing without, marked on this one too: the drawing on the page is what each is about)
+  const marks = new Map(change.atoms.map(({ id, arrangementOpen, configurationOpen, unwedged }) => [id, { ...(arrangementOpen ? { arrangementOpen } : {}), ...(configurationOpen ? { configurationOpen } : {}), ...(unwedged ? { unwedged } : {}) }]));
+  const marked = (c: Relayout): Relayout => ({ ...c, atoms: c.atoms.map(({ arrangementOpen: _a, configurationOpen: _c, unwedged: _u, ...a }) => ({ ...a, ...marks.get(a.id) })) });
   let best: { change: Relayout; alike: number } | null = null;
   for (const way of [{ pieces, held: true as const }, { pieces: pieces.slice(0, 1), held: true as const }, { pieces, held: undefined }]) {
     if (way.held && way.pieces === pieces && pieces.length === 1) continue;
+    // (most of the drawing the changed part's: a small group held would only turn the rest of it off its own way round)
+    if (2 * way.pieces.flat().length < heavy) continue;
     if (best && best.alike >= pieces.flat().length) break; // (all of it held already)
     const places = await laidRound(input, ids, at, there, partner, way.pieces, way.held);
     if (!places) continue;
     let tried: Relayout;
     try {
-      tried = relayoutFrom(part, part, job, drawnThere(input, places), style, false, true);
+      tried = marked(relayoutFrom(part, part, job, drawnThere(input, places), asked.style, asked.options?.chairs === "flat", true));
     } catch {
       continue; // (it would not read as the structure does, or an atom would lie on another)
     }
     const alike = liesAlike(placesAfter(part, tried), there, pairs);
-    // (most of the drawing the changed part's: a small group held would only turn the rest of it off its own way round)
-    if (2 * alike < heavy) continue;
+    if (2 * alike < heavy) continue; // (carried on its new bonds, less of it may lie so than was held)
     if (alike <= Math.max(alikeNow, best?.alike ?? 0)) continue;
+    if ([...bondsOff(input, drawnBonds(tried))].some(([i, by]) => by > (offToday.get(i) ?? 0) + BENT)) continue;
     const m = measured(tried);
     if (FAULTS.some((f) => m[f] > today[f])) continue;
     if ((Object.keys(NO_WORSE) as (keyof typeof NO_WORSE)[]).some((f) => m[f] > today[f] + NO_WORSE[f])) continue;
     best = { change: whereItLay(part, tried), alike };
   }
   return best?.change ?? null;
+}
+
+/** Whether the groups `refs` at the two ends of the bond `b` lie on one side of it. */
+function cisNow(b: { a: number; b: number }, refs: readonly [number, number], at: readonly Pt[]): boolean {
+  const side = (r: number) => (at[b.b].x - at[b.a].x) * (at[r].y - at[b.a].y) - (at[b.b].y - at[b.a].y) * (at[r].x - at[b.a].x);
+  return side(refs[0]) * side(refs[1]) > 0;
+}
+
+/** `p` turned over the line through `a` and `b`. */
+function mirroredAcross(p: Pt, a: Pt, b: Pt): Pt {
+  const [ux, uy] = [b.x - a.x, b.y - a.y];
+  const t = ((p.x - a.x) * ux + (p.y - a.y) * uy) / (ux * ux + uy * uy);
+  return { x: 2 * (a.x + t * ux) - p.x, y: 2 * (a.y + t * uy) - p.y };
 }
 
 /**
@@ -398,7 +492,7 @@ async function laidRound(
   const k = NOMINAL_BOND_LENGTH;
   const inRing = new Set(factsOf(input).ringSystems.flatMap((s) => s.atoms));
   const still = new Set(pieces.flat());
-  // (a part is joined to what is held by single bonds: a held atom a multiple bond joins to it goes with it - one of a ring held stays, the bond taken as single while the part is laid out, its two atoms' reading checked after)
+  // (a part is joined to what is held by single bonds: a held atom a multiple bond joins to it goes with it - one of a ring held stays, the bond taken as single while the part is laid out, which is then turned over it where it is cis for trans)
   for (let grew = true; grew; ) {
     grew = false;
     for (const b of input.bonds) {
@@ -422,6 +516,11 @@ async function laidRound(
     const r = await layOutAround({ ...input, bonds }, piece, { at: places, unit: 1, ...(held ? { held } : {}) });
     if ("refused" in r || (held && r.mismatch > AT_STANDARD_LENGTH)) return null;
     places.forEach((_, i) => (places[i] = { x: r.layout.x[i], y: r.layout.y[i] }));
+    const joins = input.bonds.filter((b) => piece.includes(b.a) !== piece.includes(b.b));
+    if (joins.length === 1 && joins[0].stereo && cisNow(joins[0], joins[0].stereo.refs, places) !== joins[0].stereo.cis) {
+      const [p, q] = [places[joins[0].a], places[joins[0].b]];
+      for (const i of piece) places[i] = mirroredAcross(places[i], p, q);
+    }
   }
   return places;
 }

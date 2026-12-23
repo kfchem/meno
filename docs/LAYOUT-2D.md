@@ -2977,7 +2977,9 @@ open the same way for both kinds.
   each after its arrow set the way round, by the lattice and turned over
   where that lies nearer, that puts its mapped atoms nearest the
   structure's before the arrow (`src/ui/features/Workspace/chem/alikeAcross.ts`);
-  this too comes after the layout.
+  this too comes after the layout. Where the skeleton the two share still
+  lies otherwise, it is held as it lies before the arrow (*Held across an
+  arrow*, below).
   *Clean up with options* asks the chemist's picks;
   the same table gives the form a conversation is told (a JSON Schema,
   `optionsForm`) and reads what it gives (`optionsRead`: an option left
@@ -3372,6 +3374,49 @@ worker). The rules below are the maintainer's rulings of 2026-10-23.
   projection, and the flat rest of the part is laid onto it; a part that
   is only such a ring system moves nothing ("This part is drawn in
   perspective and stays as it is"). A branch carried keeps its depth.
+
+## Held across an arrow
+
+*Clean up with options*, *Reaction*, *Alike across the arrow* turns each
+structure after an arrow, as one rigid thing, to lie as the structure
+before it. Two drawings laid out apart can still differ after that: a
+chain bent the other way, a group on the other side of it. There the
+skeleton both share is held where it lies before the arrow, and only the
+rest laid out round it, by the same `layoutAround` as a part between fixed
+neighbours (`src/ui/features/Workspace/chem/alikeAcross.ts`
+`skeletonHeld`), told that the rest is not to move (`held`).
+
+- **What is held.** Each atom the step's atom map pairs, by the bonds both
+  structures have, a piece of three atoms at the least. Not the atoms of a
+  ring system that is not the same on both sides - one made, opened,
+  widened or closed is laid out whole, so it stays regular - nor an atom
+  that is linear on one side only. Of two pieces a new bond joins, the
+  larger alone: their places are no bond apart.
+- **Three ways are tried**: every piece held, the largest alone, and the
+  changed part put in with each piece carried on its new bond as it is
+  drawn. Taken: the one that leaves the most mapped atoms within a
+  twentieth of a bond of where their partners lie.
+- **Never the worse drawing.** The drawing without stays where that one
+  has more atoms on atoms, bonds crossing, atoms on bonds or rings out of
+  shape, or rings or angles less regular than the drawing without; where a
+  bond out of a ring, or one of a carbon with a double bond, would stand
+  more than 10 degrees further off its place, as one can that stood beside
+  a chair; where a bond would have to be stretched to reach a held place;
+  and where a centre, a double bond or an axis would not read as it does.
+  So a wrong atom map holds nothing it should not: it can only leave the
+  drawing as it is without.
+- **Nothing in perspective.** A structure with a ring in perspective, or a
+  metal's ring bound atom by atom, is drawn as a whole, never held; and no
+  atom is held where its partner stands in or on such a ring, placed as
+  the perspective has it (`chem/wayRound` `atomsInDepth`).
+- **Not for a small part.** Where less than half the structure's atoms,
+  H's apart, would lie as before the arrow, nothing is held: a small group
+  held would turn all the rest off the way round it has on its own.
+- **What the drawing without states, this one states, and no more**: each
+  configuration, the H's an arrow on the page points at, the marks of a
+  centre left open; *Hydrogens* and *Chairs* as asked. A new double bond
+  on a held ring with a stated configuration has its far group turned over
+  the bond where it came the other way.
 
 ## A drawing made regular, cleared keeping its arrangement
 
