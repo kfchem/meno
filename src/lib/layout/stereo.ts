@@ -256,6 +256,9 @@ export function placeStereo(
     return here.length !== 4 || !fourBondsSayNothing(at, here.map((i) => drawn[i]!), here.map((i) => lift[i]));
   };
   const ringBond = (a: number, b: number) => mol.ringBonds.has(key(a, b));
+  // (a wedge goes on a single bond only: a sulfoxide's S=O, a phosphine oxide's P=O stay plain, one of the centre's other bonds marked -
+  //  Brecher 2006, ST-1.5, ST-2.5; the page takes no other: chem/engineLayout)
+  const single = (c: number, n: number) => (mol.bonds[mol.bondIndex.get(key(c, n)) ?? -1]?.order ?? 1) === 1;
   // (an atom with a double bond, or an aromatic one: sp2)
   const unsaturated = (n: number) => mol.neighbours[n].some((m) => (mol.bonds[mol.bondIndex.get(key(n, m)) ?? -1]?.order ?? 1) >= 2);
   // (a ring bond of centre `c` into a bridge drawn across its flat rings: +1 for a bridge in front, -1 for one behind, else 0)
@@ -313,9 +316,7 @@ export function placeStereo(
     const nb = mol.neighbours[c];
     const at = pos.get(c)!;
     if (nb.length !== 4 || nb.some((n) => !pos.has(n))) return [];
-    // (and never a double bond: a phosphine oxide's P=O stays plain - ST-1.5)
-    const single = (n: number) => (mol.bonds[mol.bondIndex.get(key(c, n)) ?? -1]?.order ?? 1) === 1;
-    const free = (n: number) => !used.has(key(c, n)) && !isCentre(n) && single(n);
+    const free = (n: number) => !used.has(key(c, n)) && !isCentre(n) && single(c, n);
     const toward = (n: number) => angleOf(sub(pos.get(n)!, at));
     const ccw = (u: number, v: number) => (((toward(v) - toward(u)) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
     let pairs: { pair: [number, number]; size: number; gap: number }[] = [];
@@ -455,7 +456,7 @@ export function placeStereo(
     // (the bonds to an acyl carbon put after the drawn H)
     const afterTheH = new Set<number>();
     for (const n of mol.neighbours[c]) {
-      if (used.has(key(c, n))) continue;
+      if (used.has(key(c, n)) || !single(c, n)) continue;
       const inRing = ringBond(c, n);
       const end = mol.neighbours[n].length === 1;
       const centre = isCentre(n);
@@ -502,10 +503,14 @@ export function placeStereo(
       const u = angleOf(sub(pos.get(n)!, at)) - ownMath.atan2(-y, -x);
       return Math.abs(ownMath.atan2(ownMath.sin(u), ownMath.cos(u)));
     };
+    // (at a sulfoxide's S in no ring, and any centre with a double bond, the smaller of two groups as wanted: ST-1.2.1)
+    const doubled = mol.systemOf[c] < 0 && mol.neighbours[c].some((n) => !single(c, n));
     let byAtoms: ((p: number, q: number) => number) | null = null;
     const byWant = (p: Choice, q: Choice) => {
       if (Math.abs(p.rank - q.rank) > 1e-9) return p.rank - q.rank;
       if (p.to < 0 || q.to < 0) return p.to < 0 ? 1 : -1;
+      const larger = doubled ? beyond(mol, c, p.to) - beyond(mol, c, q.to) : 0;
+      if (larger) return larger;
       const off = offBisector(p.to) - offBisector(q.to);
       return Math.abs(off) > TIE_BY_DRAWING ? off : (byAtoms ??= byPiece(mol))(p.to, q.to);
     };
@@ -747,6 +752,7 @@ export function placeStereo(
             out.includes(choice.to) &&
             other != null &&
             !used.has(key(c, other)) &&
+            single(c, other) &&
             simple(choice.to) &&
             simple(other) &&
             readsAs(
@@ -905,6 +911,13 @@ const ROOM_FOR_AN_H_BESIDE_AN_ACYL = 0.5;
 
 /** How much nearer the bisector of a centre's other bonds one of two bonds as wanted must be drawn to be taken first. */
 const TIE_BY_DRAWING = (2 * Math.PI) / 180;
+
+/** How many atoms the group of centre `c` that starts at `n` has, `c` in no ring. */
+function beyond(mol: Molecule, c: number, n: number): number {
+  const seen = new Set([c, n]);
+  for (const u of seen) if (u !== c) for (const v of mol.linked[u]) seen.add(v);
+  return seen.size - 1;
+}
 
 /** `p` turned about `c` by `t`. */
 function turnAbout(p: Point, c: Point, t: number): Point {

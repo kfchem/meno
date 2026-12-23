@@ -2584,11 +2584,20 @@ quarter of a bond: with less, taxol's AcO sat on its OBz.
   groups and a wedge is a stereocentre instead for an S, Se, Te, P, As or
   Sb, its fourth group a lone pair (a sulfoxide's S, a phosphine's P).
 - A stereocentre whose fourth group is a lone pair - a sulfoxide's or a
-  sulfonium's S, a phosphine's P, an arsine's As - is drawn as one with its
-  H left out: one wedge, the lone pair the fourth, undrawn group, and read
-  back from it so (`readStereo`). A selenoxide's Se, a telluride's Te or a
-  stibine's Sb is not read from its wedge, so Clean-up leaves such a
-  drawing as it is (2026-10-29).
+  sulfonium's S, a phosphine's P, an arsine's As, a selenoxide's Se - is
+  drawn as one with its H left out: one wedge, the lone pair the fourth,
+  undrawn group, and read back from it so (`readStereo`). The wedge goes on
+  a single bond only: a sulfoxide's S=O and a sulfilimine's S=N are drawn
+  plain (IUPAC 2006 ST-1.5, ST-2.5), and the page takes a wedge on no other
+  bond. In no ring, it goes to an end atom first (a methyl, an NH2), then,
+  at a centre with a double bond, to the smaller of the two groups that go
+  on (ST-1.2.1) - an ethyl phenyl sulfoxide's ethyl, a tert-butanesulfinyl
+  imine's tert-butyl; in a ring, to the ring bond away from another
+  centre. Where each of its single bonds goes to a centre (a sulfoxide
+  between two of them, 7-thianorbornene 7-oxide), it goes on one of those
+  bonds, as ST-2.5 has it. A sulfilimine's S=N and a sulfonium ylide's S=C
+  hold no cis or trans, the S being no trigonal-planar end (`trigonalEnd`),
+  so neither is opened with a wavy bond (`openDoubleBonds`).
 - A cage drawn in perspective shows its stereochemistry by the drawing
   itself, with no wedges; what it shows is read back from the solid the
   cage is drawn from, fitted to where its atoms are and how deep, and the
