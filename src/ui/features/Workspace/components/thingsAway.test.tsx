@@ -165,8 +165,7 @@ describe("a structure not there in a talk", () => {
   const two = async () => {
     const [a, b] = [drawing(1, 0), drawing(11, 6)];
     const { doc, away } = pageOf(() => ({ model: { atoms: [...a.atoms, ...b.atoms], bonds: [...a.bonds, ...b.bonds] }, nextId: 30 }));
-    const drawn = laid({ atoms: [...a.atoms, ...b.atoms], bonds: [...a.bonds, ...b.bonds] });
-    let layout = drawn;
+    let layout = laid({ atoms: [...a.atoms, ...b.atoms], bonds: [...a.bonds, ...b.bonds] });
     const s = await scene(() => (
       <EditorProvider tabId="t" document={doc}>
         <DrawnLayoutContext.Provider value={layout}>
@@ -200,7 +199,9 @@ describe("a structure not there in a talk", () => {
       for (const [key, level] of letters.level) put(out.letters, letters.at.get(key)!, level);
       return Object.fromEntries(Object.entries(out).map(([k, [l, r]]) => [k, [[...l], [...r]]]));
     };
-    return { ...s, away, ink, relaid: () => ((layout = { ...drawn }), s.again()) };
+    // (the other one first, now: each line, cap and letter is another's than the one in its place was)
+    const otherwise = laid({ atoms: [...b.atoms, ...a.atoms], bonds: [...b.bonds, ...a.bonds] });
+    return { ...s, away, ink, relaid: () => ((layout = otherwise), s.again()) };
   };
   const all = (l: number, r: number) => ({ lines: [[l], [r]], polys: [[l], [r]], fills: [[l], [r]], letters: [[l], [r]] });
 
