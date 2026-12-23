@@ -1997,7 +1997,8 @@ interface does under the press, its wider shadow drawn in to half.
   indane - within a few degrees of the pointer (`TURN_UPRIGHT_WINDOW`, 5
   degrees; such a stop is taken over a step that near, so that the two
   never stand a few degrees apart): `turnStops`. On the 30 degree grid
-  every such stop is a step already. The shown angle does not jump from step to
+  every such stop is a step already. No number is written for the angle: what
+  is shown is the drawing itself, turned. It does not jump from step to
   step: it springs to the one it snaps to, as a bond's angle and a moved
   atom's do - one spring for all three (`utils/angleSpring`) - and a pause
   of `FREE_MS` since the last move, the bond's own rule, lets it go of the
