@@ -4,6 +4,7 @@ import { NOMINAL_BOND_LENGTH } from "../../../lib/chem/acs";
 import { openFont } from "../../../lib/chem/fontSubset";
 import { ACS_1996, MENO, type DrawingStyle } from "../../../lib/chem/style";
 import { registerEmbeddableFace } from "../../../lib/chem/svgFonts";
+import { registerGlyphs, type GlyphSource } from "../../../lib/chem/labelFonts";
 import { drawingSvg } from "./fileActions";
 
 type Page = Parameters<typeof drawingSvg>[0];
@@ -84,6 +85,24 @@ describe("a picture carries the letters it uses", () => {
   it("does not carry Arial, which a reader has", () => {
     const svg = drawingSvg(scheme({ over: "Et3N", under: "CH2Cl2" }), aromatic, ACS_1996, true);
     expect(svg).not.toContain("@font-face");
+  });
+
+  it("carries Japanese letters beside a typeface that is only named and has none, in the one they are drawn in", () => {
+    registerEmbeddableFace("IBM Plex Sans JP", {}, new Uint8Array(readFileSync(new URL("../../../assets/fonts/IBMPlexSansJP-Regular.ttf", import.meta.url))));
+    const own: DrawingStyle = { ...MENO, fontFamily: "Garamond" };
+    const page = scheme({ over: "Et3N, 水", under: "収率 82%" });
+    // (its file not read: what it lacks is not known)
+    expect(drawingSvg(page, aromatic, own, true)).not.toContain("@font-face");
+    const latin: GlyphSource = { capHeight: 0.7, has: (ch) => ch < "\u0100", advance: () => 0.5, hull: () => [], kern: () => 0 };
+    registerGlyphs("Garamond", latin);
+    const svg = drawingSvg(page, aromatic, own, true);
+    const faces = carried(svg);
+    expect(faces.map((f) => [f.family, f.weight, f.style])).toEqual([["IBM Plex Sans JP", "400", "normal"]]);
+    const font = openFont(faces[0].bytes);
+    for (const ch of "水収率") expect(font.glyphOf(ch.codePointAt(0)!), ch).toBeGreaterThan(0);
+    // (none of the typeface's own)
+    expect(font.glyphOf("8".codePointAt(0)!)).toBe(0);
+    expect(svg).toMatch(/<text [^>]*font-family="Garamond, 'IBM Plex Sans JP'/);
   });
 
   it("limits each face to the letters it holds, so that two pictures in one page add up", () => {

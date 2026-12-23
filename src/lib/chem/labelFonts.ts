@@ -217,6 +217,13 @@ export function hasLabelFont(family: string): boolean {
   return families.has(key(family));
 }
 
+/** Whether `family`'s file has been read and has no such letter: it is then drawn in another typeface's. */
+export function lacksLetter(family: string, ch: string): boolean {
+  const own = families.get(key(family)) ?? [];
+  // (what a table written ahead has not, the file may have)
+  return own.some((s) => s.kern) && !own.some((s) => s.has(ch));
+}
+
 /**
  * `family`, letter by letter: its own sources first, then the fallbacks,
  * then the default typeface's; a character none of them has is taken as a

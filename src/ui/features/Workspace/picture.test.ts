@@ -5,6 +5,7 @@ import { writeClipboard } from "../../../lib/clipboard";
 import { withText } from "../../../lib/binary/png";
 import { NOMINAL_BOND_LENGTH } from "../../../lib/chem/acs";
 import { ACS_1996, inPoints } from "../../../lib/chem/style";
+import { registerEmbeddableFace } from "../../../lib/chem/svgFonts";
 import { structureInDrop, structureOnClipboard } from "./chem/fromClipboard";
 import { laidOut, onlySolids, pictureDpiFor, pictureItems, rasterFrame, structureInPicture, structurePicture } from "./picture";
 import { useCopiedPicture } from "../../../lib/settings/copiedPicture";
@@ -85,6 +86,30 @@ describe("pictures of a structure", () => {
     const records = emfRecords(items[1].bytes!)!;
     expect(records.filter((r) => r.type === 114)).toHaveLength(1);
     expect(records.filter((r) => r.type === 42)).toHaveLength(0);
+  });
+
+  it("draw the PNG with the letters it uses carried along, Japanese ones too: an image has none but the computer's own", async () => {
+    const face = (at: string) => new Uint8Array(readFileSync(new URL(at, import.meta.url)));
+    registerEmbeddableFace("IBM Plex Sans", {}, face("../../../../src-tauri/resources/fonts/IBMPlexSans-Regular.ttf"));
+    registerEmbeddableFace("IBM Plex Sans JP", {}, face("../../../assets/fonts/IBMPlexSansJP-Regular.ttf"));
+    const drawn: Blob[] = [];
+    vi.stubGlobal("document", {
+      createElement: () => ({ getContext: () => ({ drawImage: () => undefined }), toBlob: (done: (b: Blob) => void) => done(new Blob([PIXEL])) }),
+    });
+    vi.stubGlobal("Image", class { src = ""; decode = async () => undefined; });
+    const made = vi.spyOn(URL, "createObjectURL").mockImplementation((b) => (drawn.push(b as Blob), "blob:one"));
+    try {
+      const words = { ...model, captions: [{ id: 5, x: 0, y: 3, text: "水 (aq.)" }] };
+      const items = await pictureItems(words, aromatic, { ...ACS_1996, fontFamily: "IBM Plex Sans" }, new Set(["png"] as const));
+      expect(items.map((i) => i.flavor)).toEqual(["png"]);
+      expect(drawn).toHaveLength(1);
+      const svg = await drawn[0].text();
+      expect([...svg.matchAll(/@font-face\{font-family:'([^']+)'/g)].map((m) => m[1]).sort()).toEqual(["IBM Plex Sans", "IBM Plex Sans JP"]);
+      expect(svg).toContain("unicode-range:U+6C34}");
+    } finally {
+      made.mockRestore();
+      vi.unstubAllGlobals();
+    }
   });
 
   it("of molecules in 3D that could not be drawn are none - alone or beside a drawing - and the copy is told why (SolidsNotDrawn)", async () => {

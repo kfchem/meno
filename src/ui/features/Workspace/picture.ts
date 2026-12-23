@@ -35,6 +35,7 @@ import type { Drawn } from "./store/types";
 import { readRecord, recordText } from "./utils/copyPaste";
 import { solidsDrawnInSteps, solidsImageOn, solidsPicture, type SolidsDrawn } from "./render3d";
 import { plexReady } from "./pageGl/valueChips";
+import { embeddableFacesReady } from "../../fonts/embeddableFaces";
 import { breath } from "./utils/breath";
 import { useAppSettings } from "../../../lib/settings/appSettings";
 import { pictureCopiedAt } from "../../../lib/settings/copiedPicture";
@@ -181,7 +182,10 @@ export async function pictureItems(
   ].filter((i) => wanted(i.flavor as ClipItem["flavor"])) as ClipItem[];
   let rasterAt = Infinity;
   if (wanted("png") || wanted("dib")) {
-    const svg = createSVG(layout, opts);
+    // (it carries its letters: an image is drawn by itself, in the computer's typefaces alone, and the web view may be given
+    // none the chemist or Meno installed)
+    await embeddableFacesReady();
+    const svg = createSVG(layout, opts, true);
     await breath();
     const raster = await rasterized(svg, dpi).catch(() => null);
     if (raster) items.push({ flavor: "png", bytes: withText(withDpi(raster.png, raster.dpi), PNG_KEY, record) });
@@ -218,7 +222,9 @@ export async function solidsPng(
 ): Promise<{ png: Uint8Array; dpi: number; widthPt: number; heightPt: number } | null> {
   if (typeof document === "undefined") return null;
   const over: Layout = { ...layout, solidsImage: { href: "", bounds: drawn.bounds } };
-  const frame = rasterFrame(createSVG(over, opts), wantedDpi);
+  const written = layout.solidsTexts?.length || layout.measures?.some((m) => !m.chip);
+  if (written) await embeddableFacesReady();
+  const frame = rasterFrame(createSVG(over, opts, !!written), wantedDpi);
   if (!frame.view || !frame.perUnit) return null;
   const canvas = document.createElement("canvas");
   canvas.width = frame.width;
@@ -231,7 +237,7 @@ export async function solidsPng(
   const k = frame.perUnit / drawn.pxPerWorld;
   if (Math.abs(k - 1) < 1e-6) ctx.drawImage(drawn.canvas, Math.round(x), Math.round(y));
   else ctx.drawImage(drawn.canvas, x, y, drawn.canvas.width * k, drawn.canvas.height * k);
-  if (layout.solidsTexts?.length || layout.measures?.some((m) => !m.chip)) {
+  if (written) {
     const url = URL.createObjectURL(new Blob([frame.svg], { type: "image/svg+xml" }));
     try {
       const img = new Image();
