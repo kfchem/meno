@@ -4632,13 +4632,14 @@ lipids each have their own way of being drawn, which it should know.
        six is drawn, `sixRingDrawn`): an atom of a cage or a bridged system
        with two bonds in it, one ring of six through it drawn flat and none
        as a lying chair, is marked; an upright chair beside the flat ring
-       does not excuse it. So is an atom on a ring of six only fused on a
-       side of the cage (it shares three atoms with no other ring) and drawn
-       neither flat nor as a chair: tetrodotoxin's C4, on the ring with the
-       C=N. An atom on rings of the cage itself that are neither keeps its
-       plain bond - the boats of quinine's and ibogaine's cages seen from the
-       side. So tetrodotoxin has two marks, a wedge on each of two OHs, and
-       2-methyl-4-adamantanol one, on its OH.
+       does not excuse it. An atom whose rings are neither flat nor chairs
+       keeps its plain bond, told by the drawing in depth: the boats of
+       quinine's and ibogaine's cages seen from the side, and a ring drawn
+       aslant, fused on the cage - tetrodotoxin's C4, at the front of the
+       ring with the C=N, where a wedge on the OH would say that the H goes
+       back, and it comes forward too (docs/LAYOUT-2D.md). So tetrodotoxin
+       has one mark, a wedge on the OH of C9, and 2-methyl-4-adamantanol
+       one, on its OH.
        Such an atom is no centre "shown by the drawing itself": it has no
        `stereoCentre`, it is read from its mark, flat, and with the mark
        taken off it states nothing. The same goes for the centres marked in a

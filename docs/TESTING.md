@@ -98,7 +98,7 @@ table lists every timeout changed; all others are as they were:
 | lib/layout/hapto.test.ts | tries each way of setting separate chelates round it, nothing of it... | 6.0 s | 60 s | 120 s |
 | lib/layout/engine.test.ts | shows the centres of a ring bridged across another by its shape, wi... | 3.9 s | 30 s | 120 s |
 | ui/features/Workspace/chem/cleanUp.test.ts | writes taxol's esters and amide by name, their letters clear of eve... | 3.4 s | 30 s | 120 s |
-| ui/features/Workspace/chem/cleanUp.test.ts | writes a centre of tetrodotoxin shown by the drawing with no wedge,... | 3.1 s | 30 s | 120 s |
+| ui/features/Workspace/chem/cleanUp.test.ts | writes tetrodotoxin's C4, shown by the drawing with no wedge, to a ... | 3.1 s | 30 s | 120 s |
 | lib/layout/engine.test.ts | draws tetrodotoxin as a solid only with every stereocentre on the p... | 3.1 s | 30 s | 120 s |
 | lib/layout/engine.test.ts | runs a ring of sugars along each sugar's barer side, its secondary ... | 2.9 s | 30 s | 60 s |
 | lib/layout/readBack.diastereomers.test.ts | every molecule (slowest: Ibogaine, atom 6 inverted) | 2.8 s | 60 s | 60 s |

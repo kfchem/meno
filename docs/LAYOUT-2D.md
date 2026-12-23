@@ -900,24 +900,26 @@ they hang from.
   isoquinuclidine, gelsemine's cage), or anywhere else the solid's depth
   says it. Only where it reads so for sure - each of its bonds out of the
   solid turned 15 degrees either way, it still reads as given; one drawn
-  between the two corners the solid leaves free says nothing. Of these,
-  those whose side the picture does not show carry a wedge or hashes all
-  the same (*A cage's centre on a ring that looks flat*, next). Any other
-  centre of a solid
-  carries a wedge or hashes on a bond out of it, or an H drawn upright, as
-  a flat ring's centre does. A file holds no depth: a MOL or SD file, or
-  anything else that reads only wedges, is given a wedge for each centre
-  the drawing shows by its depth, the drawing left as it is
-  (`wedgesForFlat`).
+  between the two corners the solid leaves free says nothing. A wedge at
+  such a centre, read flat, can say otherwise than the drawing:
+  tetrodotoxin's C4, in the ring with the C=N, is the drawing's nearest
+  atom, its OH and its H both toward the viewer, and a wedge on the OH
+  said the H went back (the maintainer, 2026-10-17, as R/S is read from
+  the perspective; before, from 2026-10-12, every centre neither in a
+  chair or boat nor bridged carried a wedge). Of these centres, only those
+  on a ring drawn as a flat hexagon carry a wedge or hashes all the same
+  (*A cage's centre on a ring that looks flat*, next). Any other centre of
+  a solid carries a wedge or hashes on a bond out of it, or an H drawn
+  upright, as a flat ring's centre does. A file holds no depth: a MOL or SD
+  file, or anything else that reads only wedges, is given a wedge for each
+  centre the drawing shows by its depth, the drawing left as it is
+  (`wedgesForFlat`; tetrodotoxin's C4 written with a wedge on its OH).
 - **A cage's centre on a ring that looks flat** (`engine.ts` `cagesMarked`;
   the rule, `lib/chem/perception/projection/cageMarks`). The depth says such
   a centre's configuration and the picture does not: the ring at the back of
   adamantane is a flat hexagon, and a plain bond out of it stands before it
-  or behind it alike. Nor does a ring of six only fused on a side of the
-  cage, sharing three atoms with no other ring, and drawn neither flat nor as
-  a chair: tetrodotoxin's C4, on the ring with the C=N, its OH on a wedge. An
-  atom with two bonds in the cage, one ring of six through it drawn in either
-  way and none as a chair lying along the page, carries a
+  or behind it alike. An atom with two bonds in the cage, one ring of six
+  through it drawn flat and none as a chair lying along the page, carries a
   wedge or hashes on its bond out of the cage, put there as a flat ring's are
   (`placeStereo`), and is no longer `solid` but `marked`. It is the last step,
   on the drawing chosen: no atom moves, and which drawing is chosen is
@@ -929,6 +931,17 @@ they hang from.
   its two ring bonds, inside the ring. Where no mark reads so, the centre
   stays shown by its depth. A system drawn by its forms (below) marks its
   centres itself, and those are `marked` too.
+- **A group at the front of a slanted ring fused on a cage takes no mark**
+  (settled; not to be added again). A ring of six fused on a side of a cage
+  and drawn aslant, neither flat nor as a chair, shows its depth in the
+  picture, and a group on it is told by the drawing in depth, as on the
+  cage's own rings seen from the side (quinine's and ibogaine's boats). At
+  its front both the group and the H come toward the viewer, so that a wedge
+  on the group would say, wrongly, that the H goes back: tetrodotoxin's C4
+  has its OH on a plain bond, and its C9, on the ring that looks flat, a
+  wedge. Only the rule of every solid gives such a centre a mark: where the
+  drawing in depth does not say it, or says it by a hair (*What a solid
+  shows by its shape*, above).
 - **A bridged system drawn ring by ring in its forms** (`cageForms.ts`).
   A bridged system that would be drawn as a solid, with a six-membered
   ring in it that can be a chair, is first drawn as a chemist draws
