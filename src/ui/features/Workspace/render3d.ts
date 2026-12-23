@@ -178,6 +178,9 @@ export async function steppedThrough<T>(steps: Generator<Step, T, void>, stale?:
   }
 }
 
+/** What a molecule is seen from above of: its middle - structures superposed, the first of them: one body. */
+const overOf = (ms: readonly Carried3D[], m: Carried3D): Carried3D["at"] => (laidWith(ms, m)[0] ?? m).at;
+
 /**
  * What a picture draws in one scene each, one over another: a molecule - or structures superposed, which go through each other as they
  * do on the page (docs/WORKSPACE.md, *Superposition*). Told apart by paleness, all but the first are one scene behind it, set down at
@@ -191,7 +194,7 @@ export function bodiesOf<E extends { m: Carried3D; bounds: Bounds }>(each: reado
     const laid = laidWith(ms, e.m);
     const of = each.filter((x) => x === e || laid.includes(x.m));
     of.forEach((x) => done.add(x));
-    const over = (laid[0] ?? e.m).at;
+    const over = overOf(ms, e.m);
     if (!laid.length || !e.m.superposed!.pale) return [one(of, over)];
     const first = of.filter((x) => x.m === laid[0]);
     const others = of.filter((x) => x.m !== laid[0]);
@@ -213,9 +216,7 @@ function* renderSteps(
   values: readonly MeasureMark[] = [],
 ): Generator<Step, Rendered3D | null, void> {
   if (typeof document === "undefined" || !ms.length) return null;
-  // (seen from above its middle - structures superposed, from above the first of them: one body)
-  const overOf = (m: Carried3D) => (laidWith(ms, m)[0] ?? m).at;
-  const eyeOver = (m: Carried3D) => (eyeHeight == null ? undefined : { x: overOf(m).x, y: overOf(m).y, z: eyeHeight });
+  const eyeOver = (m: Carried3D) => (eyeHeight == null ? undefined : { x: overOf(ms, m).x, y: overOf(ms, m).y, z: eyeHeight });
   // (each as far as it reaches: its atoms, and the surface it shows - as the layout found it, where it is given)
   const given = eyeHeight == null && reach?.length === ms.length ? reach : null;
   const each = ms

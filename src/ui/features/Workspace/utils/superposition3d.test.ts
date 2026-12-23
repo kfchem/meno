@@ -98,7 +98,7 @@ describe("structures superposed", () => {
     for (const c of LAID_COLOURS.slice(0, 3)) expect(nearest(c), c).toBeGreaterThan(nearest(CHAIN_COLOURS[0]) + 1);
   });
 
-  it("orange is passed over where one of them has an iron, a copper or a phosphorus, which are drawn in nearly that", async () => {
+  it("orange is passed over where one of them has an iron, a copper, a phosphorus or a selenium, which are drawn in nearly that", async () => {
     const colours = async (of: readonly Superposed[]) => {
       const { state } = editor(of);
       await state().superpose3d(1, [2, 3]);
@@ -106,7 +106,7 @@ describe("structures superposed", () => {
     };
     const [teal, orange, purple, green] = LAID_COLOURS;
     expect(await colours([bent, elsewhere, third])).toEqual([teal, orange, purple]);
-    for (const el of ["Fe", "Cu", "P"]) {
+    for (const el of ["Fe", "Cu", "P", "Se"]) {
       // (an atom of it in the third alone, apart from what is laid)
       const has: Superposed = { ...third, atoms: [...third.atoms, { ...third.atoms[0], el, x: 30, y: 30, z: 30 }] };
       expect(await colours([bent, elsewhere, has]), el).toEqual([teal, purple, green]);

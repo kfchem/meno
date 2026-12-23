@@ -50,6 +50,15 @@ describe("what a superposition's chip says", () => {
     expect(chipCopy(facts(), 0)).toBe("RMSD 0.00 Å · 6 atoms\n\nRMSD after superposing\nfirst\tThe one the other is on\nStructure 2\t0.00 Å over 6 atoms\n\tThe same structure, without hydrogens");
   });
 
+  it("that not every way of pairing was tried, where it was not - and nothing of it where it was", async () => {
+    const { state, said } = page([centre("N", "F"), moved(centre("N", "F"))]);
+    await state().superpose3d(1, [2]);
+    const cut = "Not every way of pairing like atoms was tried";
+    expect(said().rows.map((r) => r[1])).not.toContain(cut);
+    const laid = state().molecules3d.map((m) => (m.superposed!.fit ? { ...m, superposed: { ...m.superposed!, fit: { ...m.superposed!.fit, searched: false as const } } } : m));
+    expect(superposedFacts(laid, {}).groups![0].rows.at(-1)!.text).toBe(cut);
+  });
+
   it("the centre that is the other way round, named - never by R or S", async () => {
     const { state, said } = page([centre("N", "F"), moved({ ...centre("F", "N"), atoms: centre("F", "N").atoms.map((a, i) => (i === 5 ? { ...a, z: a.z + 0.9 } : a)) })]);
     await state().superpose3d(1, [2]);
