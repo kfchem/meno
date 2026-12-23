@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { askPress } from "./AskCard";
+import { askPress } from "./askPress";
 
 const press = (key: string, more: Partial<KeyboardEvent> = {}) => ({ key, ctrlKey: false, metaKey: false, altKey: false, isComposing: false, ...more });
 

@@ -1,19 +1,10 @@
 import { motion } from "motion/react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useInFront } from "../../layouts/inFront";
+import { askPress } from "./askPress";
 
 /** An answer's button: highlighted, or not - eased from one to the other. */
 const answer = (picked: boolean) => `rounded-md border px-3 py-1.5 transition duration-150 ease-meno ${picked ? "border-accel-base bg-accel-lightbase hover:brightness-95" : "border-gh-line bg-white hover:bg-gh-base"}`;
-
-/**
- * What a key does to a question (`typing`: in a field of the page's): Tab goes to the other answer, the highlight with it;
- * Enter gives the highlighted one; Escape lets the question go. None for any other.
- */
-export function askPress(e: Pick<KeyboardEvent, "key" | "ctrlKey" | "metaKey" | "altKey" | "isComposing">, picked: "plain" | "main", typing: boolean): "plain" | "main" | "enter" | "letGo" | null {
-  if (e.key === "Tab" && !typing && !e.ctrlKey && !e.metaKey && !e.altKey) return picked === "main" ? "plain" : "main";
-  if (e.key === "Enter" && !typing && !e.isComposing) return "enter";
-  return e.key === "Escape" ? "letGo" : null;
-}
 
 /**
  * A question Meno asks of its own over the canvas, with two answers: a
