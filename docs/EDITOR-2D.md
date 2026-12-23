@@ -2201,8 +2201,9 @@ V, as everywhere, and the same from the menus.
   - What it takes is what was selected, or pointed at, when it was asked
     for. What is selected or pointed at meanwhile changes nothing.
   - Each thing goes only where the page still holds it as the clipboard was
-    given it: nothing is deleted that is not on the clipboard. One changed
-    since stays on the page whole; the rest goes, and Meno says how many
+    given it: what is not on the clipboard stays, but for a carbon left
+    with no bond, which goes along as Delete takes it. One changed since
+    stays on the page whole; the rest goes, and Meno says how many
     stayed. A thing is what a person counts: a structure with its number and
     the words tied to it, a molecule in 3D with its words, a set with what it
     holds, a catalytic cycle with what lies on it, or a caption, an arrow or
