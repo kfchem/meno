@@ -1551,14 +1551,36 @@ table*.
 
 *Open as a table*, on the set's menu or in the line of its tab, reads them in
 the column beside the texts and PDFs, a tab of their own named as the
-set is (2026-10-21):
+set is (2026-10-21) - of a small set laid out on the page as of one held
+off it:
 - A row for each entry, in the step's order: its place; in a conformer
   set its compound's letter and its number among that compound's
   conformers; its name; its energy in hartrees; in a conformer set its
   energy above its compound's lowest, in kcal/mol; how many forms of it
   the search found alike, where it said; and *From*, what worked its
-  energy out ("not stated" where nothing says). No share is shown: a
-  share needs a temperature, and the set does not hold one.
+  energy out ("not stated" where nothing says). Its *Share* of its compound,
+  in per cent, is shown where the step that made the set gave it one
+  (*Populations*), and only there: a share needs a temperature, so the table
+  works none out.
+- **A column for each property any entry has** (`foundColumns`), after
+  those, its unit in its name; an entry without it has an empty cell, and a
+  property none has is no column.
+  - *Converged*: the run that ended at the entry's geometry ("optimisation
+    with restraints held"). *Held*: what that run held, in words, atoms from
+    1 ("distance 1-2 at 1.5 Å; atom 3"). Both are of the geometry the entry
+    has now: a geometry changed since, or a run that failed, has neither.
+  - *Restraints*: those the entry carries for the next step; "minimised with
+    restraints" where a *Minimise with restraints* held some and left none
+    with it; "made before Atom map numbered it anew" where they are of
+    another numbering of its atoms.
+  - *G*, *H*, *ZPE* and *G − E*, in hartrees; how many *Imaginary*
+    frequencies, and its two largest, in cm⁻¹. Then every other property of
+    its record, under its own name (an RMSD in Å, a score).
+  - One worked out in more than one way is a column for each, named for what
+    tells them apart ("G · 298.15 K", "G · 350 K"), as *Molecules seen as a
+    table* does (lib/table `propertyColumns`).
+  - A list or a table within an entry is no column; the line at the top
+    counts these, and says which on hover.
 - **A row that did not finish says so** in its *Failed* column - the
   failure in words ("not converged", "refused"), or "not known if
   finished" where its file's record of which frames failed did not read -
@@ -1568,11 +1590,16 @@ set is (2026-10-21):
   frame carries a *Failed* field beside its energy (2026-10-23).
 - Pressing a column's name sorts by it, again the other way; rows with no
   value go last. Only the rows in view are drawn, so 1,000 scroll as 10 do.
+- *Copy* copies the rows chosen, *Copy all* every row, as sorted: the
+  columns' names, then a line for each row, a tab between cells. A number is
+  copied in full, not cut to the decimals shown, its minus a hyphen, so that
+  a spreadsheet reads it; *ΔE* and *Share* are copied as they are shown.
 - Rows are chosen as in a list (a click; ⌘ or Ctrl to add or take one;
-  Shift for those between, as sorted). *Put on the page* puts those chosen
-  beside the set as a set of their own, "From" the set's name, in the
-  set's order: each one geometry with its energy and what worked it out,
-  and of its calculation only what is of that frame. A compound's
+  Shift for those between, as sorted). *Put on the page*, where the set is
+  held off the page, puts those chosen beside the set as a set of their own,
+  "From" the set's name, in the set's order: each one geometry with its
+  energy and what worked it out, and of its calculation only what is of
+  that frame. A compound's
   conformers chosen stay one conformer set, so that the new set counts
   them as the step's did ("5 conformers of 2 compounds"). Where some of the
   compound's conformers are left out, the set is a part of a search
@@ -4325,8 +4352,11 @@ above) - FOUNDATION's one view that loses nothing.
 each number column with its unit, and says what it is: "12 rows · 3
 columns · 1 not read", what did not read and what was left on hover. Its
 count line says its rows. It is kept in the workspace's file, copied with
-its table, and takes in nothing dropped into its frame. **A set holding a
-number** shows it with its unit, and what worked it out.
+its table, and takes in nothing dropped into its frame. *Open as a table* on
+its menu reads it whole in the column (`ValueTableBody`), every row and every
+column, sorted, chosen and copied as a set of molecules' table is (*Results*,
+*Open as a table*). **A set holding a number** shows it with its unit, and
+what worked it out.
 
 **A text that reads as a table** - a CSV or a TSV, or another text of two
 columns or more, every row - offers *Put on the page as a table* on its
