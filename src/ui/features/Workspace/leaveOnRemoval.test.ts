@@ -2,7 +2,7 @@
 // Backspace, the menu's Delete, a cut, a conversation's delete, an undo of a put-down and a redo of a delete. The document is changed at
 // once all the same: the structure is not in the model, not selected, not in the saved file. Part of a structure is not a structure
 // leaving; nor is a file opened, nor a structure made over.
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { connectStoreToDocument, createEditorStore } from "./store";
 import { createWorkspaceDocument } from "./document";
 import { deleteFromMenu } from "./menuDelete";
@@ -21,6 +21,17 @@ const row = (at = 0): Model => ({
     { id: 2, a: 2, b: 3, order: 1 },
   ],
 });
+
+/**
+ * The time these tests run at: it stands still but where a test moves it, so that a runner that stalls between two lines - for longer than
+ * a structure takes to leave - finds the same as one that does not.
+ */
+let now = 0;
+beforeEach(() => {
+  now = 1000;
+  vi.spyOn(performance, "now").mockImplementation(() => now);
+});
+afterEach(() => vi.restoreAllMocks());
 
 function editor() {
   const doc = createWorkspaceDocument();
@@ -47,7 +58,7 @@ describe("every path that takes a structure off the page keeps it leaving", () =
     expect(st().fullModel.atoms).toHaveLength(0);
     expect(leaving()).toEqual([1, 2, 3]);
     expect(st().leaving[0].bonds).toHaveLength(2);
-    expect(stillLeaving(st().leaving, performance.now())).toBe(true);
+    expect(stillLeaving(st().leaving, now + LEAVE_MS - 1)).toBe(true);
   });
 
   it("the menu's Delete, on the selection", () => {
@@ -99,6 +110,7 @@ describe("every path that takes a structure off the page keeps it leaving", () =
     const { doc, st, put } = editor();
     put();
     expect(Object.keys(st().appeared)).toHaveLength(3);
+    now += LEAVE_MS / 2;
     doc.undo();
     expect(st().leaving[0].from).toBeLessThan(1);
     expect(st().leaving[0].from).toBeGreaterThan(0);
@@ -146,15 +158,9 @@ describe("what leaves is only a copy to draw: the document, the hits and a new p
     const { st, put } = editor();
     put();
     st().deleteSelection();
-    const at = st().leaving[0].at;
-    expect(performance.now() - at).toBeLessThan(LEAVE_MS);
-    const spy = performance.now;
-    performance.now = () => at + LEAVE_MS + 1;
-    try {
-      put();
-    } finally {
-      performance.now = spy;
-    }
+    expect(st().leaving[0].at).toBe(now);
+    now += LEAVE_MS + 1;
+    put();
     expect(st().leaving).toEqual([]);
   });
 });

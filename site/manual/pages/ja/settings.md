@@ -59,6 +59,7 @@ Menoが提供するすべてのプラグインが、「Add」「Remove」とと�
 各ラベル（Boc、DMP、XPhos、Grubbs IIなど）が表す構造式を表示します。
 
 - 「Yours」：独自のラベルです。「Add a label」を選ぶと、ラベル、別の表記、名前、結合位置を`*`で示したSMILESを入力する画面が開きます。または、キャンバス上で置換基を選択し、右クリックメニューから「Save as abbreviation…」を選びます。
+- 「Templates」：「Yours」の略記の下に、[「Save as template…」](drawing#templates)で保存した構造式が、保存したときの配置のまま、名前と分子式とともに並びます。「Rename」で名前を変更し、「Remove」で削除します。テンプレートは設定と一緒に保存されます。
 - 続いて、Menoに組み込まれたラベルが「Groups」「Reagents」「Ligands」「Buchwald precatalysts」「Counter-anions」に分かれて並びます。
 - 「Find a label, name or SMILES」で、すべてのラベルを検索できます。
 

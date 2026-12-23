@@ -48,6 +48,21 @@ Before anything is drawn, Meno checks the structure it reads against the formula
 - Where part of the answer could not be had, the list says so under it, such as *1 more could not be looked up now*, and nothing is drawn until you choose. Point at the words to see which ones; *Look up again* asks once more.
 - A complete answer is kept until you quit Meno, where the plugin says that it is complete: the same name again is there at once, and is not sent again. Any other answer is asked for again. Nothing is kept on disk.
 
+## A drawing of your own by its name {#templates}
+
+A skeleton you draw often can be kept by a name, and put down again by typing it.
+
+1. Draw it as you want it: its layout, its wedges, its charges, its labels and its colours are all kept.
+2. Draw a box round it, and choose *Save as template…* on the right-click menu. A panel opens at the right with the drawing and a field for its name.
+3. Type a name, such as steroid, and press Enter or *Save*.
+4. To put it down, double-click empty space, or press Space twice, and type the name. Under the field it is offered by its name and formula; press Enter.
+
+It comes back exactly as it was laid, on its own and selected, never over what is already on the page, and one undo takes it away. With an atom or a bond selected it is put down on its own too, not joined. Arrows, "+" signs and text selected with the drawing are kept with it; molecules in 3D and pictures are not, and the panel says so. In a workspace with another drawing style, it takes that style.
+
+- A name can have spaces. One that means something already - an element's symbol, a label Meno knows or one of your own, a ring's size, another template's name - cannot be given, and the panel says what it means.
+- Where the text you type also reads as a SMILES or a label, each is offered: your template first when you type its name in the same capitals, and last when you do not.
+- Your templates are listed in Settings, [*Dictionary*](settings#dictionary), where you can rename them and take them out.
+
 ## Bonds and atoms {#bonds}
 
 Point at an atom, and it lights up: what comes next is done to it.
@@ -107,7 +122,7 @@ Right-click an atom or a bond for what can be done to it: a row of icons, each s
 - An atom: the icons are *Charge one up*, *Charge one down*, *Electron-pushing arrow*, *Fishhook arrow*, *Arrow between atoms*, *Colour…* and *Delete atom*. The list holds *Edit label*, *Label side* (where the label has a side to choose), *Chain from here* (where the atom has room for another bond), *Unpaired electron*, and *Show R/S* where it can be a stereocentre.
 - A bond: the icons are its kinds - *Single bond*, *Double bond*, *Triple bond*, *Wedge*, *Hashed wedge* - then *More kinds of bond*. The icon of the bond's own kind is drawn as the bond lies; press it again to turn a wedge's narrow end to the other atom, or to move a double bond's second line. With several bonds chosen, a kind is set on all of them. *More kinds of bond* opens a second row: *Wavy bond*, *Bold bond*, *Bold dashed bond*, *Dashed bond* and *Dative bond*. *Colour…* and *Delete bond* are last. The list holds *Electron-pushing arrow*, *Fishhook arrow* and *Arrow between atoms*, and *Crossing* - *In front*, *Behind* or *No gap* - where it crosses another bond.
 - Inside a ring: *Colour…*, and *Draw as chair* where the ring can be drawn as one, *Flip chair* on a chair and *Draw flat* on a ring drawn in depth - each on that ring alone, every other ring keeping its form ([A chair](#projections)).
-- A structure chosen whole - press and hold it, or draw a box round it: the icons are *Clean up this structure*, *3D structure*, *Colour…*, *Cut*, *Copy* and *Delete structure*. The list holds *Clean up with options* ([Tidying a drawing](#clean-up)), *Add text*, *Magnification*, *Copy as SMILES*, *Export…*, *Turn over left to right*, *Turn over top to bottom*, *Slide around this*, *Box around this* and *Save as abbreviation…*, and what the structure has besides, such as *Flip chair*. Right-click empty space beside it for the same menu, with *Paste* first.
+- A structure chosen whole - press and hold it, or draw a box round it: the icons are *Clean up this structure*, *3D structure*, *Colour…*, *Cut*, *Copy* and *Delete structure*. The list holds *Clean up with options* ([Tidying a drawing](#clean-up)), *Add text*, *Magnification*, *Copy as SMILES*, *Export…*, *Turn over left to right*, *Turn over top to bottom*, *Slide around this*, *Box around this*, *Save as abbreviation…* and *Save as template…*, and what the structure has besides, such as *Flip chair*. Right-click empty space beside it for the same menu, with *Paste* first.
 
 ## Arrows for electrons {#electron-arrows}
 
@@ -127,7 +142,7 @@ A click on nothing, or Escape, lets it go. The arrow stays with its atoms as the
 ## Choosing what to work on {#selecting}
 
 - Click once to choose, and again to change. A click on an atom or a bond chooses it alone, without anything else; a click on one atom or bond of several chosen chooses it alone. A click again on what is chosen alone changes it: a bond turns, and an atom's label opens. Hold ⌘ (Ctrl on Windows) and click to add or take out an atom or a bond, or hold Shift and click to take everything along the bonds from the last atom chosen to this one. A bond is also chosen with a right-click, a box or a lasso.
-- Press and hold on an atom or a bond to choose its whole structure; drag from there to move it.
+- Press and hold on an atom or a bond to choose its whole structure; drag from there to move it, or let go and drag it later from any of its atoms or bonds. A structure you have just pasted is chosen too: drag it by an atom or a bond and all of it moves, even while it still lies on the original, which stays where it is.
 - Press and hold anything else on the page to choose it with what belongs to it, then drag from there to move all of it: a reaction arrow with the words over and under it; words over an arrow with that arrow and all its words; a compound number with its structure; a catalytic cycle with what lies on it; a set with what it holds; a workflow step with every step wired to it and the wires between them; a conversation's card with what lies in its frame. Where all of that is chosen already, along with more, a long press - on an atom or a bond too - keeps what is chosen, and the drag moves all of it. While you hold, the colour of what is chosen spreads over what it will take. Holding ⌘, Shift or Option (Ctrl, Shift or Alt on Windows) makes no long press. A click on an arrow still chooses the arrow alone, so moving or deleting it leaves its words where they are.
 - Hold Option (Ctrl on Windows) and drag from something to drag a copy of it: from an atom or a bond, a copy of its whole structure; from what is chosen, a copy of all of it. The original stays where it is; the copy is chosen when you let go. ⌘Z (Ctrl+Z) takes the copy away; Escape before you let go puts nothing down. You can also press Option (Ctrl) while you are already moving something: the copy appears under the pointer and the original slides back to where it started. Let go of the key and it is a move again. Shift, too, works from the moment you press it or let go of it during a drag. This holds for arrows, words and 3D views dragged on their own as well, but not for a single atom or bond pulled out of its structure.
 - Hold Shift and drag to keep a move straight across or straight up and down. While anything is moved, hold ⌘ (Alt on Windows) to move it without the guide lines.
