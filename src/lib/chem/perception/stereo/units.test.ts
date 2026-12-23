@@ -24,6 +24,21 @@ describe("identity's fill, moved into the core", () => {
     expect(new Set([id("C[C@H](O)C"), id("C[C@@H](O)C"), id("CC(O)C")]).size).toBe(1);
   });
 
+  it("settles a main-group atom of six bonds, five of whose groups are alike as wholes, with no search, its arrangement given or not", () => {
+    // (SF5Cl, SF(OMe)5, and a benzene with three SF5: one compound each, whatever lies across)
+    for (const smiles of ["FS(F)(F)(F)(F)Cl", "FS(OC)(OC)(OC)(OC)OC", "c1c(S(F)(F)(F)(F)F)cc(S(F)(F)(F)(F)F)cc1S(F)(F)(F)(F)F"]) {
+      const g = smilesInput(smiles);
+      const metals = g.atoms.flatMap((a, i) => (a.el === "S" ? [i] : []));
+      const arrangements = metals.map((m) => {
+        const d = g.bonds.flatMap((b) => (b.a === m ? [b.b] : b.b === m ? [b.a] : []));
+        return { metal: m, pairs: [[d[0], d[3]], [d[1], d[4]], [d[2], d[5]]] as [number, number][] };
+      });
+      const none = filledIn(g);
+      const given = filledIn({ ...g, arrangements });
+      expect([smiles, none.searches, given.searches, none.settledMetals, given.settledMetals, given.input.arrangements ?? []]).toEqual([smiles, 0, 0, metals, metals, []]);
+    }
+  });
+
   it("takes a ring's double bond as able to carry cis or trans from eight atoms: cyclooctene's (trans-cyclooctene is made), not cycloheptene's", () => {
     const bonds = (smiles: string) => blanksOf(smilesInput(smiles) as unknown as Parameters<typeof blanksOf>[0]).filter((b) => b.kind === "bond").length;
     expect([bonds("C1=CCCCCC1"), bonds("C1=CCCCCCC1")]).toEqual([0, 1]);
