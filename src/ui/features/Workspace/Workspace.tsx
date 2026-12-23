@@ -74,8 +74,8 @@ import { xyzLeavesOut } from "../../../lib/chem/xyzWriter";
 import OrdersCard from "./OrdersCard";
 import ProtonationCard from "./ProtonationCard";
 import { addHydrogensAsChosen, addHydrogensFromDictionary, keptAsDictionary, protonationOf, useProtonationMark, type Protonation } from "./chem/protonate";
-import { canAddHydrogens, canAskDictionary, canGiveOrders, estimateOrders, ordersFromDictionary, ordersFromSmiles, useBondOrders } from "./chem/bondOrders";
-import { isSkeleton, partOf } from "./utils/completeness";
+import { canAddHydrogens, canAskDictionary, canGiveOrders, estimateOrders, hydrogensWaitForOrders, ordersFromDictionary, ordersFromSmiles, useBondOrders } from "./chem/bondOrders";
+import { isSkeleton } from "./utils/completeness";
 import { labelTextOf } from "./utils/labelTyping";
 import { findOutput, outputOf } from "../../../lib/calc/asks";
 import { isMarkdown } from "../../../lib/text/markdown";
@@ -274,7 +274,7 @@ import { addedName, notDrawnWhy } from "./chem/nameLookup";
 import { addedBox } from "./store/slices/modelSlice";
 import type { SelectableKind } from "./store/slices/selectionSlice";
 import { isScopedKind, menuScope, pageScope, partsScope, reachedOf, structuresSelected, unselectedScope } from "./utils/menuScope";
-import { menuOn3d, wholeOn3d } from "./utils/menuOn3d";
+import { completedFrom, menuOn3d, wholeOn3d } from "./utils/menuOn3d";
 import { viewPanning } from "./components/viewGoal";
 import { gestureUnderWay, letLostGesturesGo, wordsUnderWay } from "./store/gesture";
 import { sendEscape, shutColumnOnceHeard } from "./columnEscape";
@@ -1572,9 +1572,8 @@ function WorkspaceContent({
           run: () => (menuStack.spread ? store.getState().gatherRecords(menuStack.id, menuStack.record) : store.getState().spreadRecords(menuStack.id)),
         }
       : undefined;
-  // (the atom right-clicked - a bond's first, on a bond - which of its ligands the molecule's rows are about)
-  const menuAtom3d = menuMolecule ? (menu?.atom ?? (menu?.bond != null ? (menuMolecule.bonds[menu.bond]?.a1 ?? null) : null)) : null;
-  const menuPart = menuMolecule ? partOf(menuMolecule, menuAtom3d) : null;
+  // (what of it the menu completes - its bond orders, its hydrogens: utils/menuOn3d)
+  const { atom: menuAtom3d, part: menuPart } = menuMolecule && menu ? completedFrom(menuMolecule, menu, chosen3d) : { atom: null, part: null };
   // (what is selected of it, or the measurement right-clicked, can be set: utils/edit3d)
   const frameShown = (id: number) => store.getState().frames3d[id] ?? 0;
   const chosenPathOf = menuMolecule && chosen3d?.id === menuMolecule.id ? chosenPath(menuMolecule, chosen3d) : null;
@@ -1690,7 +1689,9 @@ function WorkspaceContent({
         ...(menuLink === "live" || menuLink === "changed" ? { onTurnLikeDrawing: () => turnLikeDrawing(menuMolecule.id) } : {}),
         ...(menuLink === "changed" ? { onRemake: () => remake3d(menuMolecule.id) } : {}),
         ...(menuLink == null || menuLink === "gone" ? { onDrawFormula: () => void drawFormula(menuMolecule.id) } : {}),
-        // (its bond orders given, its hydrogens added: its ligand's, for a PDB entry - utils/completeness)
+        // (its bond orders given, its hydrogens added: its ligand's, for a PDB entry, and said to be - utils/completeness)
+        ...(menuMolecule.biopolymer ? { ofLigand: true } : {}),
+        ...(hydrogensWaitForOrders(menuMolecule, menuPart) ? { hydrogensWait: true } : {}),
         ...(canAskDictionary(menuMolecule) ? { onOrdersFromDictionary: () => void lookUpComponents(menuMolecule.id) } : {}),
         ...(canGiveOrders(menuMolecule, menuPart) ? { onOrdersFromSmiles: () => setGivingOrders({ id: menuMolecule.id, atom: menuAtom3d }) } : {}),
         ...(canGiveOrders(menuMolecule, menuPart)

@@ -2,6 +2,7 @@ import clsx from "clsx";
 import { useEffect, useState } from "react";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { PICTURE_DPIS, useAppSettings } from "../../../lib/settings/appSettings";
+import { loweredSaid, useCopiedPicture } from "../../../lib/settings/copiedPicture";
 
 /**
  * Copied pictures in Settings: how sharp a picture a copy puts beside a
@@ -11,6 +12,8 @@ import { PICTURE_DPIS, useAppSettings } from "../../../lib/settings/appSettings"
 export default function PictureSettings() {
   const pictures = useAppSettings((s) => s.pictures);
   const setPictures = useAppSettings((s) => s.setPictures);
+  // (a structure too large for the resolution chosen: said here, where it is chosen)
+  const lowered = loweredSaid(useCopiedPicture((s) => s.lowered), pictures.dpi);
   return (
     <div className="space-y-2">
       <div className="rounded-lg border border-gh-line bg-white px-4 py-3 flex items-start gap-4">
@@ -20,6 +23,11 @@ export default function PictureSettings() {
             Of a copied picture where it is made of pixels: molecules in 3D in it, and the whole of it in a program
             that takes no drawing in lines. Higher is sharper, and takes more room.
           </p>
+          {lowered && (
+            <p role="status" className="text-xs text-gh-black mt-1 max-w-2xl">
+              {lowered}
+            </p>
+          )}
         </div>
         <div role="radiogroup" aria-label="Resolution of copied pictures" className="flex rounded-md border border-gh-line overflow-hidden shrink-0">
           {PICTURE_DPIS.map((dpi) => (

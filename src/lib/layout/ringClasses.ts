@@ -358,7 +358,9 @@ export function cornersHeld(ring: readonly number[], rings: readonly (readonly n
 /**
  * The angle a macrocycle must have at an atom it shares with smaller rings for those to be regular, in degrees, by place round it: at
  * the middle atom of a ring it runs through by three, that ring's own angle (a tetrahydrofuran's 108, a pyran's 120); at an atom where
- * two rings on sides of it next to each other meet, what the two leave (an avermectin's hexahydrobenzofuran, 360 - 120 - 108 = 132).
+ * two rings on sides of it next to each other meet, what the two leave (an avermectin's hexahydrobenzofuran, 360 - 120 - 108 = 132);
+ * at an atom that two rings share and nothing else (a spiroketal's), both outside the macrocycle, half of what the two leave, the
+ * other half the gap between them on the far side (two pyrans, 60 degrees and 60).
  * Undefined at any other atom, which takes any angle. Null where it holds no corner (`cornersHeld`).
  */
 export function anglesOwn(ring: readonly number[], rings: readonly (readonly number[])[]): (number | undefined)[] | null {
@@ -374,7 +376,9 @@ export function anglesOwn(ring: readonly number[], rings: readonly (readonly num
     const through = at.find((r) => r.includes(before) && r.includes(after));
     if (through) return on(through) === 3 ? inside(through) : undefined;
     const [p, q] = [before, after].map((v) => at.find((r) => r.includes(v) && on(r) === 2));
-    return p && q && at.length === 2 && p.filter((v) => q.includes(v)).length === 2 ? 360 - inside(p) - inside(q) : undefined;
+    if (p && q && at.length === 2 && p.filter((v) => q.includes(v)).length === 2) return 360 - inside(p) - inside(q);
+    const [from, to] = [before, after].map((v) => at.find((r) => r.includes(v)));
+    return from && to && at.length === 2 && from.filter((v) => to.includes(v)).length === 1 ? (360 - inside(from) - inside(to)) / 2 : undefined;
   });
 }
 

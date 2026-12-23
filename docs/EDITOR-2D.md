@@ -608,7 +608,7 @@ which looks like no other part of Meno and was not shown in every view).
 | Inside a ring, whatever is selected elsewhere | colour | draw as chair (a flat six-ring; or why not), flip chair (a chair), draw flat (a ring with depth) - that ring alone |
 | Empty space, nothing selected | paste, select all | new text (in a tab's own workspace), present (with slides), fit, the texts, find in PDFs, drawing style, run all (with steps), stop all (while one runs) |
 | A molecule in 3D - "This molecule": right-clicked off its atoms and bonds, on its mark, or on it selected whole | the other look, turn once, cut, copy; Delete molecule | in groups, each where it applies: R/S and atom numbers of it, the kind of number (one row), all its conformers (or frames), frames are conformers; reset orientation, turn like its drawing; make it again, draw its formula, bond orders from the CCD (a PDB entry), from SMILES, estimated from distances (where they are unknown), add hydrogens, complete without hydrogens; join as conformers, lay out as a grid or stack again (one of a stack); its lists, its output; add text (where it has none of its own), render, magnification (one row), export, use as input |
-| An atom or a bond of a molecule in 3D - "This atom", "This bond", "3 atoms": the atoms under the pointer are the selection | none | measure what is selected, set its distance, angle or torsion angle; then R/S and atom numbers of what is selected - nothing of the molecule's: its menu is had off its atoms, or with it selected whole (a long press, or a box drawn round it) |
+| An atom or a bond of a molecule in 3D - "This atom", "This bond", "3 atoms": the atoms under the pointer are the selection | none | measure what is selected, set its distance, angle or torsion angle; then R/S and atom numbers of what is selected; then, where they are of one ligand of a PDB entry, that ligand's bond orders and hydrogens (docs/WORKSPACE.md, *Hydrogens and bond orders*) - nothing of the molecule's: its menu is had off its atoms, or with it selected whole (a long press, or a box drawn round it) |
 | Words on the page, and a compound number | edit, bold, italic, bullets, colour, cut, copy; Delete | size, line spacing, typeface, align - left, centre, right or justify (each one row); line up (several; one row), free from its structure (text that belongs to one), as wide as its words, show in the PDF |
 | A PDF | read, previous page, next page (its pages stacked), an icon or full size, cut, copy (selected); Delete | in groups, each where it applies: what is picked on it - copy words (words selected; the key that copies them beside it), copy structures and put structures on the page (structures picked), copy picture and put picture on the page (a box drawn); what is read of it - read as structure (a box), 3D structures, compounds as a set; its pages - spread or gather pages, put pages in rows (spread, some in places of their own), page numbers, pages, write on it; it as a file - save as PDF, print (greyed where its author does not allow printing) |
 | A text's sheet | read, an icon or full size, cut, copy; Delete | 3D structures (coordinates in it), put on the page as a table (a table in it) |
@@ -2223,7 +2223,21 @@ V, as everywhere, and the same from the menus.
   300, 600 or 1200 dpi, 600 unless changed (the maintainer asked for
   sharper pictures in Office, 2026-10-08; it was 300). A picture so large
   that it would come to more than 48 million pixels is made at a lower
-  resolution, its size on the page the same (`pictureDpiFor`).
+  resolution, its size on the page the same (`pictureDpiFor`), and Settings
+  says so under the resolution: "The last copy was too large for 1200 dpi:
+  its picture is at 605 dpi." (`lib/settings/copiedPicture`).
+- An EMF holds the bitmap of molecules in 3D twice: the PNG, for EMF+, and
+  each pixel spelled out, four bytes of it, for GDI. A large protein's EMF
+  came to 190 million bytes so. Windows' clipboard has taken one of 35.9
+  million and refused larger ones, and the copy then went there with no
+  picture. So the GDI bitmap has as many pixels as keep the whole EMF
+  within 35 million bytes - every one, for what comes to less, and never
+  fewer than a million (`lib/chem/emf` `plainSize`) - and the PNG, which
+  EMF+ and Office's clip format show, keeps every pixel. A picture the
+  clipboard refuses all the same leaves the others on it (`clipboard.rs`
+  `put_each`); a copy left with none says "No picture of what was copied is
+  on the clipboard: it can be pasted into Meno, but not as a picture into
+  another program."
 - PDFs and texts' sheets selected go with the rest (docs/PDF.md, *With the
   rest of the page*): in Meno's record, a PDF by its file's SHA-256, as it
   lies, and a text whole; a text's sheet alone also as its words, for

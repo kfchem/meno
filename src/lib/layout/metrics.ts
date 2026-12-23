@@ -24,6 +24,7 @@ import { factsOf } from "../chem/perception/facts";
 import { linearMiddle } from "../chem/perception/stereo/runs";
 import { ringsDrawnAsSugars, type RingDrawnAsSugar } from "../chem/perception/sugars";
 import { residueRuns, type Residues } from "../chem/perception/residues";
+import { residuesDrawn } from "./labelledResidues";
 import type { Acyl, Acyls } from "../chem/perception/acyls";
 import { ringPairsOf } from "../chem/perception/ringPairs";
 import { pairsOutOfOrder, ringRowsOf, rowsFalling, type RingRows } from "./ringRows";
@@ -61,7 +62,7 @@ function residuesOfGeometry(g: Geometry): Residues {
     atoms: g.elements.map((el, i) => ({ el, ...(g.hydrogens ? { hs: g.hydrogens[i] } : {}) })),
     bonds: g.edges.map(([a, b], i) => ({ a, b, order: g.orders?.[i] ?? 1 })),
   };
-  const residues = factsOf(graph).residues;
+  const residues = residuesDrawn(graph, factsOf(graph));
   residuesAsked.set(g.edges, residues);
   return residues;
 }

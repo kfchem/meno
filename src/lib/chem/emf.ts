@@ -11,8 +11,9 @@
  * that knows EMF+ draws those and passes over the rest ("EMF+ Dual").
  *
  * Molecules in 3D are in it only as the bitmap the canvas drew them as:
- * EMF+ the PNG, GDI the same pixels blended in over the page. Without that
- * bitmap no EMF is made of a drawing that holds them.
+ * EMF+ the PNG, GDI the same pixels blended in over the page - fewer of
+ * them where they would come to too much (`plainSize`). Without that bitmap
+ * no EMF is made of a drawing that holds them.
  *
  * Records follow [MS-EMF] and [MS-EMFPLUS]; every record's size is a
  * multiple of four, which PowerPoint's reader is strict about.
@@ -167,16 +168,42 @@ export function colorRef(css: string | undefined): number {
 /**
  * Molecules in 3D drawn as a bitmap, as the canvas draws them: a PNG, the
  * same pixels (RGBA, top row first, not premultiplied, as a canvas gives
- * them), its size in pixels, and where on the page it goes (the drawing's
- * own coordinates).
+ * them), its size in pixels - and the pixels' own, `rgbaSize`, where the
+ * same picture is given in fewer of them (`plainSize`) - and where on the
+ * page it goes (the drawing's own coordinates).
  */
 export type SolidsPicture = {
   png: Uint8Array;
   rgba: Uint8Array | Uint8ClampedArray;
   width: number;
   height: number;
+  rgbaSize?: { width: number; height: number };
   bounds: { min: { x: number; y: number }; max: { x: number; y: number } };
 };
+
+/**
+ * The most bytes an EMF comes to, as far as its GDI bitmap decides it.
+ * Windows' clipboard takes one of 35.9 million bytes and refuses one several
+ * times that (measured), and a large protein's, four bytes a pixel, was
+ * past 190 million: the copy then had no picture to paste.
+ */
+export const MOST_EMF_BYTES = 35_000_000;
+/** The pixels its GDI bitmap has all the same, however large the rest of the EMF is. */
+const LEAST_PLAIN_PIXELS = 1_000_000;
+
+/**
+ * The size, in pixels, of the GDI bitmap of a picture `width` by `height`
+ * pixels in an EMF that holds `held` bytes besides it: the picture's own,
+ * or - where that would take the EMF past `MOST_EMF_BYTES` - as much
+ * smaller, its shape the same. Only what reads no EMF+ shows it: the PNG
+ * that EMF+ draws keeps every pixel.
+ */
+export function plainSize(width: number, height: number, held: number): { width: number; height: number } {
+  const most = Math.max(Math.floor((MOST_EMF_BYTES - held) / 4), LEAST_PLAIN_PIXELS);
+  if (width * height <= most) return { width, height };
+  const k = Math.sqrt(most / (width * height));
+  return { width: Math.max(1, Math.floor(width * k)), height: Math.max(1, Math.floor(height * k)) };
+}
 
 /**
  * The drawing `layout` as an EMF, `comment` carried in it (the first record
@@ -191,7 +218,8 @@ export function layoutEmf(
   comment?: Uint8Array,
   solids?: SolidsPicture,
 ): { emf: Uint8Array; widthPt: number; heightPt: number } {
-  if (solidsHeld(layout) && !(solids && solids.rgba.length === solids.width * solids.height * 4)) throw new SolidsNotDrawn();
+  const plain = solids && (solids.rgbaSize ?? { width: solids.width, height: solids.height });
+  if (solidsHeld(layout) && !(solids && plain && solids.rgba.length === plain.width * plain.height * 4)) throw new SolidsNotDrawn();
   const zoom = layout.zoom > 0 ? layout.zoom : 1;
   const pad = opts.paddingPx / zoom;
   const min = { x: layout.bounds.min.x - pad, y: layout.bounds.min.y - pad };
@@ -671,8 +699,9 @@ export function layoutEmf(
   }
   // GDI: the same pixels, blended in over the page - its alpha premultiplied,
   // the rows bottom up, as a DIB has them
-  if (marks.length && solids) {
-    const { width, height, rgba } = solids;
+  if (marks.length && solids && plain) {
+    const { rgba } = solids;
+    const { width, height } = plain;
     const l = X(solids.bounds.min.x);
     const t = Y(solids.bounds.max.y);
     const r = X(solids.bounds.max.x);

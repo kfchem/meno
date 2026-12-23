@@ -185,6 +185,23 @@ describe("a peptide's long side chain", () => {
     }
   });
 
+  it("lays a peptide with no ring by its main chain, though its longest line runs out through the side chain", () => {
+    // (between arginines, a gamma-glutamyl palmitoyl lysine: 42 atoms from the last arginine's side chain's end to the acyl's, only 10 of
+    // the 18 of the main chain on that line; and a short one, a palmitoyl lysine between two alanines)
+    for (const [residues, k, line, drops] of [
+      ["RRgRRR", 2, [...upTo(2, 7), 9, 10, 11, 12, 13, ...upTo(15, 29)], 5],
+      ["AkA", 1, PALM, 2],
+    ] as const) {
+      const p = peptide(residues);
+      const { input, out } = laid(p.smiles);
+      expectLevel(out, p.main);
+      const chain = along(p, k, line);
+      const up = Math.sign(out.y[chain[1]] - out.y[chain[0]]) as 1 | -1;
+      expect(ways(out, chain)).toEqual(expectedWays(chain.length - 1, up, drops, 1));
+      expectClean(input, out);
+    }
+  });
+
   it("lays two on one side both level, the one nearer the C end nearer the main chain", () => {
     const p = peptide("AAkAAAkAA");
     const { input, out } = laid(p.smiles);
@@ -205,6 +222,36 @@ describe("a peptide's long side chain", () => {
     const second = along(p, 4, [...upTo(2, 7), 9, 10, 11, 12, 13, ...upTo(15, 29)]);
     for (const chain of [first, second]) expect(ways(out, chain).slice(-6).map(Math.abs)).toEqual([30, 30, 30, 30, 30, 30]);
     expect(Math.max(...first.slice(-6).map((a) => out.y[a]))).toBeLessThan(Math.min(...second.map((a) => out.y[a])));
+    expectClean(input, out);
+  });
+
+  it("parts several that no one end takes: as few as will do of those nearest the N end run toward it, the rest toward the C end", () => {
+    // (each lysine palmitoylated, between arginines or alanines: toward one end the last would have too few bonds left to run level)
+    const parted = (residues: string, lysines: readonly number[]) => {
+      const p = peptide(residues);
+      const { input, out } = laid(p.smiles);
+      expectLevel(out, p.main);
+      expectClean(input, out);
+      const up = Math.sign(out.y[along(p, lysines[0], PALM)[1]] - out.y[along(p, lysines[0], PALM)[0]]) as 1 | -1;
+      return lysines.map((k) => {
+        const got = ways(out, along(p, k, PALM));
+        const toward = out.x[along(p, k, PALM)[21]] > out.x[along(p, k, PALM)[0]] ? 1 : -1;
+        const drops = got.filter((w) => Math.abs(w) === 90).length;
+        expect(got).toEqual(expectedWays(got.length, up, drops, toward));
+        return toward * drops;
+      });
+    };
+    // (how many bonds straight away each has, below nought for one that runs toward the N end)
+    expect(parted("RRkRkRkRR", [2, 4, 6])).toEqual([-5, 6, 4]);
+    expect(parted("AkAkAkAkAkAkA", [1, 3, 5, 7, 9, 11])).toEqual([-2, -4, 8, 6, 4, 2]);
+  });
+
+  it("lays the one nearest the N end first where they run toward it, the others passing further from the main chain", () => {
+    // (a palmitoyl lysine before two with their palmitoyls on gamma-glutamyls)
+    const p = peptide("AAAkAgAgR");
+    const { input, out } = laid(p.smiles);
+    const got = ways(out, along(p, 3, PALM));
+    expect(got).toEqual(expectedWays(got.length, Math.sign(got[0]) as 1 | -1, 2, -1));
     expectClean(input, out);
   });
 

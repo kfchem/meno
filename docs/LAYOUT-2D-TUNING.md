@@ -354,6 +354,10 @@ measured against the checkout it started from as "Measuring a change" in
     exchange between few atoms bent far and many bent a little.
   - `BESIDE_GIVES` (`ringSystem.ts`), 4: how much more readily the atoms
     beside a tetrahydrofuran's own take the difference than any others.
+  - `GAP_WHOLE` (`closedRound.ts`), 5: how far from its start, in bonds, a
+    walk of a ring closed whole may end where fewer than `WHOLE_TRIED`
+    close from `GAP`. The spirolide in the tests wants 4; from 4 to 8 it
+    comes out without a fault. More is more to try.
   - `CHAINS_KEPT`, `CHAINS_IN_ALL`, `CHAINS_CLOSED` (`closedRound.ts`),
     `WHOLE_TRIED` (`ringSystem.ts`): how wide the search is. Time goes
     with them.

@@ -362,6 +362,19 @@ function runsOf(mol: Molecule): Runs {
  * where each of those turns its lactone's C=O into it, or none is left.
  */
 export function macrocycleVariants(mol: Molecule, ring: number[], rings: number[][]): Way[] {
+  let kept = waysKept.get(mol);
+  if (!kept) waysKept.set(mol, (kept = new Map()));
+  const asked = [ring, ...rings].map((r) => r.join()).join(";");
+  const ways = kept.get(asked) ?? macrocycleWays(mol, ring, rings);
+  kept.set(asked, ways);
+  return ways;
+}
+
+/** The ways each macrocycle of a molecule is tried (`macrocycleVariants`), by the ring and the rings about it as they are asked for: worked out once, though every way placed asks again. */
+const waysKept = new WeakMap<Molecule, Map<string, Way[]>>();
+
+/** The ways `macrocycleVariants` tries, worked out. */
+function macrocycleWays(mol: Molecule, ring: number[], rings: number[][]): Way[] {
   const fixed = fixedDoubles(mol, ring);
   const byClass = outlinesByClass(mol, ring, rings, fixed);
   if (byClass) return byClass.map((shape) => ({ shape, at: (i: number) => i }));
@@ -385,7 +398,7 @@ export function macrocycleVariants(mol: Molecule, ring: number[], rings: number[
   const given = (ways: Way[]) => {
     if (!held || !gives) return ways;
     const regular = smallRegular(mol, ring, rings, ways);
-    return regular.some(drawnRight) ? regular : [...regular, ...closedHolding(mol, ring, rings).map(lying)];
+    return regular.some(drawnRight) ? regular : [...(regular.length ? regular : ways), ...closedHolding(mol, ring, rings).map(lying)];
   };
   if (held && !tried.every(holds)) {
     // (outlines found for it join where each way that holds them turns its lactone's C=O into it, its groups mostly in with it)
@@ -431,7 +444,7 @@ const RING_BENT = 5;
  * The ways a macrocycle is tried, each with the smaller rings it runs through regular (`anglesOwn`): a way that has them so - a
  * pyran's 120 degrees lie on the lattice - is kept as it is; one that bends such a ring more than `RING_BENT` is closed again with its
  * corners turned alike and its angle there the small ring's own, bending at as few of its other atoms as close it (closedRound.ts
- * `closedAgain`), and turned to lie as it did. A way that does not close so is left as it was where no other does either.
+ * `closedAgain`), and turned to lie as it did. A way that does not close so is left out.
  */
 function smallRegular(mol: Molecule, ring: number[], rings: number[][], ways: Way[]): Way[] {
   const held = heldAt(ring, rings);
@@ -455,8 +468,7 @@ function smallRegular(mol: Molecule, ring: number[], rings: number[][], ways: Wa
     const pts = over ? found.pts.map((p) => ({ x: p.x, y: -p.y })) : found.pts;
     again.push({ shape: laidAs(pts, laid), at: (i) => i });
   });
-  const regular = [...kept, ...again];
-  return regular.length ? regular : ways;
+  return [...kept, ...again];
 }
 
 /** How much more readily a macrocycle bends beside an atom whose angle a smaller ring says, off the lattice, than elsewhere: what that angle asks is taken there first. */
