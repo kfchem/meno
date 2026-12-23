@@ -51,16 +51,26 @@ struct Session {
 
 impl Session {
     fn begin(root: &Path) -> io::Result<Session> {
+        let (id, held) = Session::lock_made(root)?;
+        Session::locked(root, &id, held)
+    }
+
+    /// A new session's lock file, its lock not yet held, and the session's id.
+    fn lock_made(root: &Path) -> io::Result<(String, File)> {
         fs::create_dir_all(root)?;
         if !is_folder(root) {
             return Err(io::Error::other("the folder of the copies is a link"));
         }
         let id = uuid::Uuid::new_v4().to_string();
-        let lock = root.join(format!("{id}.lock"));
-        let held = OpenOptions::new().write(true).create_new(true).open(&lock)?;
-        let dir = root.join(id);
+        let held = OpenOptions::new().write(true).create_new(true).open(root.join(format!("{id}.lock")))?;
+        Ok((id, held))
+    }
+
+    /// The session `id`, its lock held from now on, and its folder.
+    fn locked(root: &Path, id: &str, held: File) -> io::Result<Session> {
+        let (dir, lock) = (root.join(id), root.join(format!("{id}.lock")));
         // (on a disk that has no locks: none of its copies would ever be known to be left - and another Meno starting just
-        //  now may have taken the lock away before it was held: the next would take this session for one that stopped)
+        //  now may hold the lock, or have taken it away before it was held here: it takes this session for one that stopped)
         let there = || fs::symlink_metadata(&lock).map(|_| ());
         if let Err(e) = held.try_lock().map_err(io::Error::from).and_then(|()| there()).and_then(|()| fs::create_dir(&dir)) {
             drop(held);
@@ -227,6 +237,11 @@ fn clear(dir: &Path) {
 /// The copies under `root` of every session that has ended taken away: those whose lock nobody holds, or whose lock is
 /// gone. Nothing where `root` is a link: Meno makes none there.
 pub(crate) fn sweep(root: &Path) {
+    sweep_seen(root, |_| {});
+}
+
+/// [`sweep`], `seen` told each id as its copies are about to be taken away, and again before its lock file is.
+fn sweep_seen(root: &Path, mut seen: impl FnMut(&str)) {
     if !is_folder(root) {
         return;
     }
@@ -239,14 +254,18 @@ pub(crate) fn sweep(root: &Path) {
         .collect();
     for id in ids {
         let lock = root.join(format!("{id}.lock"));
-        match OpenOptions::new().write(true).open(&lock) {
-            Ok(held) if held.try_lock().is_ok() => {}
-            Err(e) if e.kind() == io::ErrorKind::NotFound => {}
+        // (held here till its lock file is gone: a Meno just starting, its lock file made and not yet held, makes no folder meanwhile)
+        let held = match OpenOptions::new().write(true).open(&lock) {
+            Ok(held) if held.try_lock().is_ok() => Some(held),
+            Err(e) if e.kind() == io::ErrorKind::NotFound => None,
             // (held, or not to be told: left for the next start)
             _ => continue,
-        }
+        };
+        seen(&id);
         clear(&root.join(&id));
+        seen(&id);
         let _ = fs::remove_file(&lock);
+        drop(held);
     }
 }
 
@@ -434,6 +453,43 @@ mod tests {
         running.quit();
         assert_eq!(names(&root), ["notes.txt"]);
         sweep(&dir.join("not there"));
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn a_session_beginning_as_another_meno_clears_away_makes_no_folder_that_could_be_taken_away() {
+        let dir = temp("beginning");
+        let root = dir.join(OPENED);
+        // (its lock file made and not yet held, as the other comes by: it tries to hold it before its copies would be
+        //  taken away, before its lock file is, and after)
+        for at in 0..3 {
+            let (id, held) = Session::lock_made(&root).unwrap();
+            let mut beginning = Some(held);
+            let mut n = 0;
+            sweep_seen(&root, |seen| {
+                assert_eq!(seen, id);
+                if n == at {
+                    assert!(Session::locked(&root, &id, beginning.take().unwrap()).is_err());
+                    assert!(!root.join(&id).exists());
+                }
+                n += 1;
+            });
+            assert_eq!(n, 2);
+            // (the lock file gone though it is still open here: on Windows too)
+            assert!(names(&root).is_empty(), "{:?}", names(&root));
+            if let Some(held) = beginning {
+                assert!(Session::locked(&root, &id, held).is_err());
+            }
+            assert!(names(&root).is_empty(), "{:?}", names(&root));
+        }
+        // (held first: left alone, and its folder made)
+        let (id, held) = Session::lock_made(&root).unwrap();
+        let session = Session::locked(&root, &id, held).unwrap();
+        sweep_seen(&root, |_| panic!("a session that runs"));
+        assert!(session.dir.is_dir());
+        drop(session);
+        sweep(&root);
+        assert!(names(&root).is_empty());
         fs::remove_dir_all(dir).unwrap();
     }
 
