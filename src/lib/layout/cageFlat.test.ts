@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { measured } from "../../testing/timeouts";
+import { cageFlat } from "./cageFlat";
 import { layout2D, measureLaidOut, type Layout2D } from "./engine";
 import { segmentsCross } from "./geometry";
 import { perceive, type LayoutInput } from "./perceive";
@@ -122,6 +123,23 @@ describe("a cage laid flat", () => {
       expect(asSeen(other, layout2D(other))).toEqual(asSeen(input, d));
     }
   }, measured(4000));
+});
+
+describe("a flat cage's places", () => {
+  // (asked of the cage itself: a whole molecule is put into an order of its own before it is laid out, a cage in a large ring into the
+  // one its molecule has)
+  it("are the same to the last digits whatever order its atoms come in", () => {
+    const between = (input: LayoutInput) => {
+      const mol = perceive(input);
+      const at = [...cageFlat(mol, mol.systems[0])!.pos.values()];
+      return at.flatMap((p, i) => at.slice(i + 1).map((q) => Math.hypot(p.x - q.x, p.y - q.y))).sort((p, q) => p - q);
+    };
+    for (const smiles of [ketal, longer, sBridged]) {
+      const input = fromSmiles(smiles);
+      const known = between(input);
+      for (const seed of SHUFFLE_SEEDS.slice(0, 3)) between(shuffled(input, seed)).forEach((v, i) => expect(v).toBeCloseTo(known[i], 9));
+    }
+  }, measured(6000));
 });
 
 describe("a cage that is not laid flat", () => {
