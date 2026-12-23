@@ -1,0 +1,130 @@
+/**
+ * The page's renderer: one for every workspace open, on one canvas, which
+ * goes to the workspace in front (`showPage`) and is drawn there before the
+ * screen is - so that a workspace shown again is there at once, and those
+ * behind hold no WebGL context (./sharedRenderer). Each workspace has its
+ * own canvas all the same: it takes the pointer and the keys, and is what
+ * places are measured from; the page's lies over it, the pointer passing
+ * through. As a workspace is left for another, the picture of its page stays
+ * on its own canvas for as long as it fades out of view.
+ */
+import * as THREE from "three";
+import { SharedRenderer, ViewOf, viewOf } from "./sharedRenderer";
+
+type Renderer = THREE.WebGLRenderer;
+
+/** How long the picture of a page left is kept: longer than a tab's fading in over it (ui/views/Deck). */
+const STILL_MS = 1000;
+
+/** How the page's context draws: opaque, its edges smoothed, with a stencil, for what blends once where its shapes overlap (components/blendOnce). */
+const PAGE_CONTEXT = { antialias: true, alpha: false, depth: true, stencil: true, powerPreference: "high-performance" } as const;
+
+function pageRenderer(): Renderer {
+  const canvas = document.createElement("canvas");
+  Object.assign(canvas.style, { display: "block", position: "absolute", left: "0", top: "0", pointerEvents: "none" });
+  canvas.setAttribute("aria-hidden", "true");
+  return new THREE.WebGLRenderer({ canvas, ...PAGE_CONTEXT });
+}
+
+class PageRenderer extends SharedRenderer {
+  /** The view the canvas is with. */
+  private shown: PageView | null = null;
+
+  ready(view: ViewOf, r: Renderer): boolean {
+    if (view !== this.shown) return false;
+    fitTo(view, r);
+    return true;
+  }
+
+  /** The canvas to `view`: the page it leaves keeping its picture while it is still seen. */
+  show(view: PageView): void {
+    if (view === this.shown) return;
+    const r = this.sound();
+    this.shown?.keepStill(r);
+    this.shown = view;
+    view.canvas.after(r.domElement);
+  }
+
+  protected replaced(was: Renderer, now: Renderer): void {
+    if (this.shown) was.domElement.replaceWith(now.domElement);
+  }
+
+  leave(view: ViewOf): void {
+    super.leave(view);
+    if (view !== this.shown) return;
+    this.shown = null;
+    const r = this.now;
+    r?.domElement.remove();
+    // (no page shown: none of the memory a page's canvas takes)
+    r?.setDrawingBufferSize(1, 1, 1);
+  }
+}
+
+/** The canvas of `r` as large as `view`. */
+function fitTo(view: ViewOf, r: Renderer): void {
+  const size = r.getSize(new THREE.Vector2());
+  if (size.x === view.width && size.y === view.height && r.getPixelRatio() === view.ratio) return;
+  r.setDrawingBufferSize(view.width, view.height, view.ratio);
+  Object.assign(r.domElement.style, { width: `${view.width}px`, height: `${view.height}px` });
+}
+
+const page = new PageRenderer(pageRenderer);
+
+/** A workspace's page, as it is drawn: on the page's canvas while the workspace is in front, on none behind. */
+class PageView extends ViewOf {
+  /** Draws the page at once. */
+  frame: () => void = () => undefined;
+  private still: ReturnType<typeof setTimeout> | undefined;
+
+  constructor(readonly canvas: HTMLCanvasElement) {
+    super(page, canvas, 1);
+  }
+
+  /** Its page's picture on its own canvas, for a moment, where it is on the screen. */
+  keepStill(r: Renderer): void {
+    if (!this.canvas.getClientRects().length) return;
+    // (drawn once more: a canvas's picture can be read only until the screen has it)
+    this.frame();
+    const { width, height } = r.domElement;
+    this.canvas.width = width;
+    this.canvas.height = height;
+    this.canvas.getContext("2d")?.drawImage(r.domElement, 0, 0);
+    clearTimeout(this.still);
+    this.still = setTimeout(() => this.letStillGo(), STILL_MS);
+  }
+
+  letStillGo(): void {
+    clearTimeout(this.still);
+    this.still = undefined;
+    if (this.canvas.width > 1) this.canvas.width = this.canvas.height = 1;
+  }
+}
+
+/** The renderer of a workspace whose own canvas is `canvas`; throws where there is no WebGL. */
+export function pageGl(canvas: HTMLCanvasElement): Renderer {
+  page.renderer();
+  return new PageView(canvas).gl;
+}
+
+/**
+ * The workspace drawn with `gl` (`pageGl`) is in front: the page's canvas
+ * its own, and its page - drawn by `frame` - on it at once; or, `made` just
+ * now, with nothing in it to draw yet, at its first frame.
+ */
+export function showPage(gl: Renderer, frame: () => void, made = false): void {
+  const view = viewOf(gl);
+  if (!(view instanceof PageView)) return;
+  view.frame = () => {
+    try {
+      frame();
+    } catch (e) {
+      // (as in any other frame: said, and the workspace shown none the less)
+      setTimeout(() => {
+        throw e;
+      });
+    }
+  };
+  page.show(view);
+  if (!made) view.frame();
+  view.letStillGo();
+}
