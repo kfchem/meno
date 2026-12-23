@@ -2699,7 +2699,8 @@ Meno's other notices, says so: "Reading paper.pdf", "Page 12 of 40". It
 stays while the pages are read, said again in its place as each is, and
 is never let go between pages. Once they have been, it says how that
 ended - "All 40 pages read.", or "38 of 40 pages read; 2 pages could not
-be read." - for a notice's while, and goes: a page that could not be read
+be read."; of a PDF of one page, "1 page read." or "Its page could not be
+read." - for a notice's while, and goes: a page that could not be read
 is not said to be reading. Right-clicked, it goes, and is not said again
 until that reading ends. Nothing is drawn over the PDF itself, on the page
 or in the column (the maintainer's ruling): a mark there could be taken
