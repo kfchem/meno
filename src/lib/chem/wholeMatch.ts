@@ -10,6 +10,9 @@
  * already laid, so that each part's best is its own, whatever the others': it is found by laying one of its atoms and dividing again
  * (`laid`), and which part goes on which, where several are alike, is the assignment of least cost. A molecule of twenty tert-butyl
  * groups so takes a sum of their ways, never the product.
+ *
+ * What is asked of several atoms at once (`MatchHold`: a centre and all round it) ties them: they are of one part until all of them are
+ * laid, in both structures alike, so that a part's best is still its own.
  */
 import { hungarian } from "./accelMapper";
 
@@ -19,6 +22,12 @@ export type MatchGraph = { kinds: readonly string[]; bonds: readonly { a1: numbe
 /** What it costs, zero or more, to lay atom `a` of the one on atom `b` of the other, and bond `a` on bond `b`: by index. */
 export type MatchCosts = { atoms?: (a: number, b: number) => number; bonds?: (a: number, b: number) => number };
 
+/**
+ * What is asked of several of the one structure's atoms together: of a run of atoms each bonded to the next (`run`; most often one atom,
+ * or two) and of every atom bonded to its two ends, whether where they are laid (`on`, each atom's place, by index) will do.
+ */
+export type MatchHold = { run: readonly number[]; holds: (on: readonly number[]) => boolean };
+
 /** The one structure's atoms on the other's, each by its place (`atoms`), and its bonds (`bonds`). */
 export type Match = { atoms: number[]; bonds: number[] };
 
@@ -27,6 +36,8 @@ export const MOST_LAID = 400_000;
 
 /** Two costs nearer than this are alike: the first found is kept. */
 const ALIKE = 1e-9;
+/** What each hold that is not kept costs: more than all the caller's costs together, so that the way that keeps the most of them is found, and of those the one of least cost. */
+const UNKEPT = 1e6;
 /** What stands in an assignment for a pair that cannot be. */
 const NEVER = 1e12;
 /** Of more parts alike than this, each is laid on the next free one it can be, not on the one of least cost: a box of a solvent. */
@@ -68,6 +79,16 @@ function classesOf(graphs: readonly [MatchGraph, MatchGraph], nears: readonly [N
   }
 }
 
+/** Every run of atoms, each bonded to the next and none twice, whose classes are `of` in turn. */
+function runsLike(of: readonly number[], classes: readonly number[], near: Near): number[][] {
+  let runs = classes.flatMap((c, i) => (c === of[0] ? [[i]] : []));
+  for (const c of of.slice(1)) runs = runs.flatMap((run) => near[run[run.length - 1]].flatMap(({ to }) => (classes[to] === c && !run.includes(to) ? [[...run, to]] : [])));
+  return runs;
+}
+
+/** A run's atoms, and all that is bonded to its two ends. */
+const roundRun = (run: readonly number[], near: Near) => [...new Set([...run, ...[run[0], run[run.length - 1]].flatMap((i) => near[i].map((e) => e.to))])];
+
 /** A part's atoms by class, as one text: two parts can be laid on one another only where theirs are the same. */
 const classText = (atoms: readonly number[], classes: readonly number[]) =>
   atoms
@@ -75,14 +96,14 @@ const classText = (atoms: readonly number[], classes: readonly number[]) =>
     .sort((p, q) => p - q)
     .join(",");
 
-/** The atoms of `among` in the parts they make, joined by bonds between them alone: each part's in their order. */
-function partsOf(among: readonly number[], near: Near): number[][] {
+/** The atoms of `among` in the parts they make, joined by what ties two of them (`tied`: a bond, or one hold): each part's in their order. */
+function partsOf(among: readonly number[], tied: readonly (readonly number[])[]): number[][] {
   const left = new Set(among);
   const parts: number[][] = [];
   for (const start of among) {
     if (!left.delete(start)) continue;
     const part = [start];
-    for (const i of part) for (const { to } of near[i]) if (left.delete(to)) part.push(to);
+    for (const i of part) for (const to of tied[i]) if (left.delete(to)) part.push(to);
     parts.push(part.sort((p, q) => p - q));
   }
   return parts;
@@ -91,10 +112,11 @@ function partsOf(among: readonly number[], near: Near): number[][] {
 type Laid = { cost: number; pairs: [number, number][] };
 
 /**
- * `a`'s atoms on `b`'s, whole on whole, at least cost: null where the two are not one graph. `finished` false, the search stopped at
+ * `a`'s atoms on `b`'s, whole on whole: of the ways that keep the most of `holds`, the one of least cost; null where the two are not one
+ * graph. Which holds it keeps is the caller's to ask of the match. `finished` false, the search stopped at
  * `most` atoms laid: what it has by then - a match that may not be the one of least cost, or none - is not its answer.
  */
-export function wholeMatch(a: MatchGraph, b: MatchGraph, costs: MatchCosts = {}, most = MOST_LAID): { match: Match | null; finished: boolean } {
+export function wholeMatch(a: MatchGraph, b: MatchGraph, costs: MatchCosts = {}, holds: readonly MatchHold[] = [], most = MOST_LAID): { match: Match | null; finished: boolean } {
   const none = { match: null, finished: true };
   const n = a.kinds.length;
   if (n !== b.kinds.length || a.bonds.length !== b.bonds.length) return none;
@@ -108,16 +130,49 @@ export function wholeMatch(a: MatchGraph, b: MatchGraph, costs: MatchCosts = {},
   // (where each atom of `a` is laid, and which of `b`'s are taken: of the branch being tried alone)
   const on = new Array<number>(n).fill(-1);
   const taken = new Array<boolean>(n).fill(false);
+  // (and in what order, those not laid after all that are)
+  const turn = new Array<number>(n).fill(Infinity);
+  let laidNow = 0;
   const lay = (i: number, t: number) => {
     on[i] = t;
     taken[t] = true;
+    turn[i] = laidNow++;
   };
   const lift = (i: number) => {
     taken[on[i]] = false;
     on[i] = -1;
+    turn[i] = Infinity;
+    laidNow--;
   };
   let count = 0;
   let stopped = false;
+
+  // (what ties an atom to others: its bonds, and each hold it is of - and, since two structures' parts must be alike, each run of atoms
+  //  that a hold's could be laid on, held or not)
+  const asked = [...new Set(holds.map((h) => h.run.map((i) => classA[i]).join(",")))].map((of) => of.split(",").map(Number));
+  const tiesOf = (classes: readonly number[], near: Near) => {
+    const of = near.map(() => [] as { run: readonly number[]; all: readonly number[] }[]);
+    for (const run of asked.flatMap((c) => runsLike(c, classes, near))) {
+      const all = roundRun(run, near);
+      for (const i of all) of[i].push({ run, all });
+    }
+    return { of, tied: near.map((es, i) => [...new Set([...es.map((e) => e.to), ...of[i].flatMap((k) => k.all)])].filter((j) => j !== i)) };
+  };
+  const { of: runsAt, tied: tiedA } = tiesOf(classA, nearA);
+  const { tied: tiedB } = tiesOf(classB, nearB);
+  // (each hold is asked with the last of its atoms)
+  const heldAt = a.kinds.map(() => [] as { all: readonly number[]; holds: MatchHold["holds"] }[]);
+  for (const h of holds) {
+    const all = roundRun(h.run, nearA);
+    for (const i of all) heldAt[i].push({ all, holds: h.holds });
+  }
+  const unkept = (i: number, t: number) => {
+    if (!heldAt[i].length) return 0;
+    on[i] = t;
+    const lost = heldAt[i].filter((h) => h.all.every((j) => on[j] >= 0) && !h.holds(on)).length;
+    on[i] = -1;
+    return lost * UNKEPT;
+  };
 
   /** What laying `i` on `t` costs beside those laid already; null where a bond of the one is none of the other's. */
   const costOf = (i: number, t: number): number | null => {
@@ -133,7 +188,7 @@ export function wholeMatch(a: MatchGraph, b: MatchGraph, costs: MatchCosts = {},
       cost += costs.bonds?.(bond, k) ?? 0;
     }
     // (nor may the other have one that this has not: known now, before the rest is laid)
-    return nearB[t].filter((e) => taken[e.to]).length === held ? cost : null;
+    return nearB[t].filter((e) => taken[e.to]).length === held ? cost + unkept(i, t) : null;
   };
 
   /** Several parts on as many, each on one it can be, at least cost in all. */
@@ -152,7 +207,8 @@ export function wholeMatch(a: MatchGraph, b: MatchGraph, costs: MatchCosts = {},
         const free = [...t];
         for (const x of p) {
           let found: Laid | null = null;
-          const k = free.findIndex((y) => (found = laid(x, y)) != null);
+          let k = free.findIndex((y) => ((found = laid(x, y))?.cost ?? NEVER) < UNKEPT);
+          if (k < 0) k = free.findIndex((y) => (found = laid(x, y)) != null);
           if (k < 0) return null;
           free.splice(k, 1);
           chosen.push(found!);
@@ -174,26 +230,39 @@ export function wholeMatch(a: MatchGraph, b: MatchGraph, costs: MatchCosts = {},
     return { cost, pairs };
   };
 
-  /** One part on one, joined to what is laid already as it is: its atom with the most of its bonds to those tried on each of the other's it can be, and what that leaves divided again. */
+  /**
+   * The atom of a part to lay next: the one with the most of its bonds to those laid - but before it one that is bonded to them and of a
+   * hold begun, the hold begun first before others: laid whole before what lies beyond it, a hold ties no more together than it must.
+   */
+  const firstOf = (p: readonly number[]): number => {
+    let [first, most, soonest] = [p[0], -1, Infinity];
+    for (const i of p) {
+      const held = nearA[i].filter((e) => on[e.to] >= 0).length;
+      const begun = held ? Math.min(Infinity, ...runsAt[i].flatMap((k) => k.run.map((j) => turn[j]))) : Infinity;
+      if (begun < soonest || (begun === soonest && held > most)) [first, most, soonest] = [i, held, begun];
+    }
+    return first;
+  };
+
+  /** One part on one, joined to what is laid already as it is: one of its atoms (`firstOf`) tried on each of the other's it can be, and what that leaves divided again. */
   const known = new Map<string, Laid | null>();
   const laid = (p: readonly number[], t: readonly number[]): Laid | null => {
     if (stopped || p.length !== t.length) return null;
-    const held = (i: number) => nearA[i].filter((e) => on[e.to] >= 0).length;
     // (the same part on the same, the atoms round it laid alike: asked once. A part is all that hangs together between those round it, so
     //  its first atom and they say which it is)
-    const round = new Set(p.flatMap((i) => nearA[i].flatMap((e) => (on[e.to] >= 0 ? [e.to] : []))));
+    const round = new Set(p.flatMap((i) => tiedA[i].filter((j) => on[j] >= 0)));
     const key = `${p[0]}|${[...round].sort((x, y) => x - y).map((i) => `${i}>${on[i]}`).join(",")}|${t.join(",")}`;
     const was = known.get(key);
     if (was !== undefined) return was;
-    const first = p.reduce((best, i) => (held(i) > held(best) ? i : best), p[0]);
+    const first = firstOf(p);
     let best: Laid | null = null;
     for (const at of t) {
       const own = costOf(first, at);
       if (own == null || (best && own >= best.cost - ALIKE)) continue;
       lay(first, at);
       const rest = assigned(
-        partsOf(p.filter((i) => i !== first), nearA),
-        partsOf(t.filter((i) => i !== at), nearB),
+        partsOf(p.filter((i) => i !== first), tiedA),
+        partsOf(t.filter((i) => i !== at), tiedB),
       );
       lift(first);
       if (rest && (!best || own + rest.cost < best.cost - ALIKE)) best = { cost: own + rest.cost, pairs: [[first, at], ...rest.pairs] };
@@ -215,8 +284,8 @@ export function wholeMatch(a: MatchGraph, b: MatchGraph, costs: MatchCosts = {},
   }
   const free = classB.flatMap((_, t) => (taken[t] ? [] : [t]));
   const found = assigned(
-    partsOf(left.sort((p, q) => p - q), nearA),
-    partsOf(free, nearB),
+    partsOf(left.sort((p, q) => p - q), tiedA),
+    partsOf(free, tiedB),
   );
   if (!found) return { match: null, finished: !stopped };
   for (const [i, t] of found.pairs) lay(i, t);

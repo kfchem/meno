@@ -335,6 +335,305 @@ describe("a molecule with its hydrogens, or some of them", () => {
   });
 });
 
+/** A group of a molecule written as a Fischer projection: its atom, and what is bonded to it, each with its hydrogens and how far off it is. */
+const GROUPS: Record<string, { el: string; hs: number; on: [string, number, number][] }> = {
+  H: { el: "H", hs: 0, on: [] },
+  OH: { el: "O", hs: 1, on: [] },
+  NH2: { el: "N", hs: 2, on: [] },
+  CH3: { el: "C", hs: 3, on: [] },
+  CH2OH: { el: "C", hs: 2, on: [["O", 1, 1.43]] },
+  CHO: { el: "C", hs: 1, on: [["O", 0, 1.21]] },
+  CO2H: { el: "C", hs: 0, on: [["O", 0, 1.21], ["O", 1, 1.34]] },
+};
+
+/**
+ * A Fischer projection in space, as it is defined: the chain from the top down, each centre's two neighbours in it away from the viewer
+ * (who stands at +z), its groups to the left and the right towards them. `sides`, each centre's: "H/OH", the left and the right.
+ * The atoms: the centres in turn, then the others; `at`, the chain's atoms from the top.
+ */
+function fischer(top: string, sides: readonly string[], bottom: string, hydrogens = true): { atoms: OrdersAtom[]; bonds: OrdersBond[]; at: number[] } {
+  type V = [number, number, number];
+  const atoms: OrdersAtom[] = [];
+  const bonds: OrdersBond[] = [];
+  const add = (el: string, [x, y, z]: V, to?: number) => {
+    atoms.push({ el, x, y, z });
+    if (to != null) bonds.push({ a1: atoms.length - 1, a2: to, order: 1 });
+    return atoms.length - 1;
+  };
+  const off = (p: V, d: V, by: number): V => [p[0] + d[0] * by, p[1] + d[1] * by, p[2] + d[2] * by];
+  const group = (name: string, from: V, to: number | undefined, dir: V, far: number): number => {
+    const { el, hs, on } = GROUPS[name];
+    if (el === "H" && !hydrogens) return -1;
+    const p = off(from, dir, far);
+    const i = add(el, p, to);
+    const hung: [string, number, number][] = [...on, ...Array.from({ length: hydrogens ? hs : 0 }, (): [string, number, number] => ["H", 0, 1])];
+    // (round the bond to it, away from it)
+    const side: V = Math.abs(dir[0]) < 0.9 ? [0, -dir[2], dir[1]] : [-dir[1], dir[0], 0];
+    const size = Math.hypot(...side);
+    const u = side.map((x) => x / size) as V;
+    const w: V = [dir[1] * u[2] - dir[2] * u[1], dir[2] * u[0] - dir[0] * u[2], dir[0] * u[1] - dir[1] * u[0]];
+    hung.forEach(([e, h, d], k) => {
+      const t = (2 * Math.PI * k) / Math.max(3, hung.length);
+      const v = [0, 1, 2].map((x) => dir[x] / 3 + 0.943 * (Math.cos(t) * u[x] + Math.sin(t) * w[x])) as V;
+      const j = add(e, off(p, v, d), i);
+      if (h && hydrogens) add("H", off(atoms[j] && [atoms[j].x, atoms[j].y, atoms[j].z], dir, 0.97), j);
+    });
+    return i;
+  };
+  // (the chain bent evenly, 111 degrees at each centre: a circle's arc, the viewer outside it)
+  const bend = (69 * Math.PI) / 180;
+  const radius = 1.53 / 2 / Math.sin(bend / 2);
+  const point = (k: number): V => [0, -radius * Math.sin(k * bend), radius * Math.cos(k * bend)];
+  const out = (k: number): V => [0, -Math.sin(k * bend), Math.cos(k * bend)];
+  const centres = sides.map((_, k) => add("C", point(k), k ? k - 1 : undefined));
+  sides.forEach((lr, k) =>
+    lr.split("/").forEach((name, right) => {
+      const dir = off([right ? 0.816 : -0.816, 0, 0], out(k), 0.577);
+      group(name, point(k), centres[k], dir, name === "H" ? 1.09 : 1.45);
+    }),
+  );
+  const n = sides.length;
+  const end = (name: string, k: number, next: number) => {
+    const [p, q] = [point(next), point(k)];
+    return group(name, p, centres[next], [0, 1, 2].map((x) => (q[x] - p[x]) / 1.53) as V, 1.53);
+  };
+  return { atoms, bonds, at: [end(top, -1, 0), ...centres, end(bottom, n, n - 1)] };
+}
+
+describe("the configuration a SMILES writes", () => {
+  type File = { atoms: OrdersAtom[]; bonds: OrdersBond[] };
+  const taken = (file: File, smiles: string) => expect(() => ordersFromSmiles(file.atoms, file.bonds, smiles), smiles).not.toThrow();
+  const refused = (file: File, smiles: string): SmilesNotIts => {
+    try {
+      ordersFromSmiles(file.atoms, file.bonds, smiles);
+    } catch (e) {
+      expect(e).toBeInstanceOf(SmilesNotIts);
+      expect((e as Error).message, smiles).toMatch(/of another stereoisomer/);
+      return e as SmilesNotIts;
+    }
+    throw new Error(`${smiles} was taken`);
+  };
+  /** A double bond's two ends and a group at each, 120 degrees, the two on one side of it or not; `more`, what else is there. */
+  const across = (cis: boolean, [p, a, b, q]: string, more: [el: string, to: number, x: number, y: number][] = []): File => ({
+    atoms: [
+      { el: p, x: -1.42, y: 1.3, z: 0 },
+      { el: a, x: -0.67, y: 0, z: 0 },
+      { el: b, x: 0.67, y: 0, z: 0 },
+      { el: q, x: 1.42, y: cis ? 1.3 : -1.3, z: 0 },
+      ...more.map(([el, , x, y]) => ({ el, x, y, z: 0 })),
+    ],
+    bonds: [...[0, 1, 2].map((k) => ({ a1: k, a2: k + 1, order: 1 })), ...more.map(([, to], k) => ({ a1: to, a2: 4 + k, order: 1 }))],
+  });
+  /** As a mirror shows it. */
+  const mirrored = (file: File): File => ({ ...file, atoms: file.atoms.map((a) => ({ ...a, x: -a.x })) });
+
+  it("L- and D-alanine, with their hydrogens and without: each its own SMILES's, the other's refused at its centre", () => {
+    // (L: the amino group on the left, the acid at the top)
+    const l = ["C[C@H](N)C(=O)O", "C[C@@H](C(=O)O)N", "N[C@@H](C)C(O)=O", "OC(=O)[C@H](C)N", "[H][C@@](C)(N)C(=O)O", "C[C@]([H])(N)C(O)=O"];
+    const d = l.map((x) => x.replace(/@+/, (m) => (m === "@" ? "@@" : "@")));
+    for (const hydrogens of [true, false]) {
+      const [L, D] = [fischer("CO2H", ["NH2/H"], "CH3", hydrogens), fischer("CO2H", ["H/NH2"], "CH3", hydrogens)];
+      for (const smiles of l) {
+        taken(L, smiles);
+        refused(D, smiles);
+      }
+      for (const smiles of d) {
+        taken(D, smiles);
+        refused(L, smiles);
+      }
+      taken(L, "CC(N)C(=O)O");
+      taken(D, "CC(N)C(=O)O");
+    }
+    const e = refused(fischer("CO2H", ["H/NH2"], "CH3"), "C[C@H](N)C(=O)O");
+    expect(e.message).toBe("the SMILES is of another stereoisomer than the molecule: at its 2nd atom, C, it writes the opposite configuration. To give the bond orders all the same, write it without @");
+    expect(e).toMatchObject({ at: 1, length: 5 });
+  });
+
+  it("L- by the hydrogen's side too: seen from it, the acid, the methyl and the nitrogen run clockwise", () => {
+    const [up, across1, across2] = [1 / 3, 0.943 * Math.cos(Math.PI / 6), 0.943 / 2];
+    const at = (el: string, d: number, x: number, y: number, z: number) => ({ el, x: x * d, y: y * d, z: z * d });
+    // (the hydrogen towards the viewer, left out of the file; the acid at twelve o'clock, the methyl at four, the nitrogen at eight)
+    const atoms = [at("C", 0, 0, 0, 0), at("C", 1.53, 0, 0.943, -up), at("C", 1.53, across1, -across2, -up), at("N", 1.47, -across1, -across2, -up)];
+    atoms.push({ ...at("O", 1.21, 0.87, 0.5, 0), y: 1.53 * 0.943 + 0.6 }, { ...at("O", 1.34, -0.87, 0.5, 0), y: 1.53 * 0.943 + 0.67 });
+    const file = { atoms, bonds: [[0, 1], [0, 2], [0, 3], [1, 4], [1, 5]].map(([a1, a2]) => ({ a1, a2, order: 1 })) };
+    taken(file, "C[C@H](N)C(=O)O");
+    refused(file, "C[C@@H](N)C(=O)O");
+  });
+
+  it("tartaric acid: the meso form, alike from both ends, and its two chiral ones", () => {
+    const [rr, ss, meso, other] = ["OC(=O)[C@H](O)[C@@H](O)C(=O)O", "OC(=O)[C@@H](O)[C@H](O)C(=O)O", "OC(=O)[C@H](O)[C@H](O)C(=O)O", "OC(=O)[C@@H](O)[C@@H](O)C(=O)O"];
+    for (const hydrogens of [true, false]) {
+      const of = (...sides: string[]) => fischer("CO2H", sides, "CO2H", hydrogens);
+      // (2R,3R: the first OH on the right, the second on the left; meso: both on one side)
+      const forms = [of("H/OH", "OH/H"), of("OH/H", "H/OH"), of("H/OH", "H/OH"), of("OH/H", "OH/H")];
+      forms.forEach((form, k) => [rr, ss, meso, other].forEach((smiles, j) => (Math.min(k, 2) === Math.min(j, 2) ? taken : refused)(form, smiles)));
+      // (one centre is enough to be another: the fewest that differ are named)
+      expect(refused(forms[2], rr).message).toMatch(/at its \d(th|rd) atom, C, it writes/);
+      expect(refused(forms[0], ss).message).toMatch(/at its 4th atom, C, and 1 other place, it writes/);
+    }
+  });
+
+  it("which of two groups alike but for their charge is which: where only one way agrees, that one, whatever comes first", () => {
+    // (hydrogen meso-tartrate, no hydrogens in the file: one end's mirror image is the other end's)
+    const file = fischer("CO2H", ["H/OH", "H/OH"], "CO2H", false);
+    const charged = (smiles: string) => {
+      const { charges } = ordersFromSmiles(file.atoms, file.bonds, smiles);
+      const o = charges.indexOf(-1);
+      const b = file.bonds.find((x) => x.a1 === o || x.a2 === o)!;
+      return [file.at[0], file.at[3]].indexOf(b.a1 === o ? b.a2 : b.a1);
+    };
+    // (from the top, the first centre: before it the acid, then its H, its OH and the rest of the chain)
+    expect(["[O-]C(=O)[C@H](O)[C@H](O)C(=O)O", "[O-]C(=O)[C@@H](O)[C@@H](O)C(=O)O"].map(charged).sort()).toEqual([0, 1]);
+    expect(charged("OC(=O)[C@H](O)[C@H](O)C(=O)[O-]")).toBe(charged("[O-]C(=O)[C@@H](O)[C@@H](O)C(=O)O"));
+    expect(charged("[O-]C(=O)[C@H](O)[C@H](O)C(=O)O")).toBe(0);
+  });
+
+  it("a sugar with one centre turned is another sugar: named, and where", () => {
+    // (D-glucose: from the top, OH on the right, the left, the right, the right)
+    const sides = ["H/OH", "OH/H", "H/OH", "H/OH"];
+    const glucose = "O=C[C@H](O)[C@@H](O)[C@H](O)[C@H](O)CO";
+    for (const hydrogens of [true, false]) {
+      const file = fischer("CHO", sides, "CH2OH", hydrogens);
+      taken(file, glucose);
+      taken(file, "O=CC(O)C(O)C(O)C(O)CO");
+      taken(file, "O=C[C@H](O)C(O)C(O)[C@H](O)CO");
+      for (const [smiles, at, atom] of [
+        ["O=C[C@@H](O)[C@@H](O)[C@H](O)[C@H](O)CO", 3, "3rd"], // mannose
+        ["O=C[C@H](O)[C@H](O)[C@H](O)[C@H](O)CO", 11, "5th"], // allose
+        ["O=C[C@H](O)[C@@H](O)[C@@H](O)[C@H](O)CO", 20, "7th"], // galactose
+      ] as const) {
+        const e = refused(file, smiles);
+        expect(e.message).toContain(`at its ${atom} atom, C, it writes`);
+        expect(e.at).toBe(at);
+        expect(smiles.slice(e.at, e.at! + e.length!)).toMatch(/^\[C@@?H\]$/);
+      }
+      expect(refused(file, glucose.replace(/@+/g, (m) => (m === "@" ? "@@" : "@"))).message).toMatch(/and 3 other places/);
+    }
+  });
+
+  it("without hydrogens, a molecule alike from both ends but for its orders: the other hand's SMILES agrees only the wrong way round, which the lengths refuse", () => {
+    const d = fischer("CHO", ["H/OH"], "CH2OH", false);
+    taken(d, "O=C[C@H](O)CO");
+    expect(refused(d, "O=C[C@@H](O)CO")).toMatchObject({ at: 3, length: 6 });
+    // (L-gulose is D-glucose with its two ends changed over)
+    refused(fischer("CHO", ["H/OH", "OH/H", "H/OH", "H/OH"], "CH2OH", false), "OC[C@H](O)[C@@H](O)[C@H](O)[C@H](O)C=O");
+    // (lengths that say little do not outweigh a configuration: the C=O the longer by a hundredth)
+    const blurred: File = { ...d, atoms: d.atoms.map((a) => ({ ...a })) };
+    const stretch = (c: number, to: number) => {
+      const b = d.bonds.find((x) => (x.a1 === c || x.a2 === c) && d.atoms[x.a1 === c ? x.a2 : x.a1].el === "O")!;
+      const o = b.a1 === c ? b.a2 : b.a1;
+      const [p, q] = [d.atoms[c], d.atoms[o]];
+      const by = to / Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z);
+      blurred.atoms[o] = { el: "O", x: p.x + (q.x - p.x) * by, y: p.y + (q.y - p.y) * by, z: p.z + (q.z - p.z) * by };
+      return d.bonds.indexOf(b);
+    };
+    const [aldehyde, alcohol] = [stretch(d.at[0], 1.31), stretch(d.at[2], 1.3)];
+    const orders = (smiles: string) => {
+      const got = ordersFromSmiles(blurred.atoms, blurred.bonds, smiles).bonds;
+      return [got[aldehyde].order, got[alcohol].order];
+    };
+    expect(orders("O=CC(O)CO")).toEqual([1, 2]);
+    expect(orders("O=C[C@H](O)CO")).toEqual([2, 1]);
+  });
+
+  it("four groups, none a hydrogen; and a sulfoxide's three, its lone pair the fourth", () => {
+    // (seen from the methyl at the top, F, Cl and Br run anticlockwise: @)
+    const at = (el: string, d: number, turn: number, up = -1 / 3) => ({ el, x: 0.943 * d * Math.cos(turn), y: 0.943 * d * Math.sin(turn), z: up * d });
+    const star = (...atoms: OrdersAtom[]): File => ({ atoms, bonds: atoms.slice(1).map((_, k) => ({ a1: 0, a2: k + 1, order: 1 })) });
+    const third = (2 * Math.PI) / 3;
+    const halothane = star({ el: "C", x: 0, y: 0, z: 0 }, { el: "C", x: 0, y: 0, z: 1.53 }, at("F", 1.35, 0), at("Cl", 1.77, third), at("Br", 1.94, 2 * third));
+    taken(halothane, "C[C@](F)(Cl)Br");
+    expect(refused(halothane, "C[C@@](F)(Cl)Br")).toMatchObject({ at: 1, length: 5 });
+    taken(mirrored(halothane), "C[C@@](F)(Cl)Br");
+    // (fluoromethyl methyl sulfoxide, the lone pair away from the viewer: O, CH2F and CH3 run clockwise)
+    const sulfoxide = star({ el: "S", x: 0, y: 0, z: 0 }, at("O", 1.49, 0, 1 / 3), at("C", 1.8, -third, 1 / 3), at("C", 1.8, third, 1 / 3));
+    sulfoxide.atoms.push({ el: "F", x: sulfoxide.atoms[2].x * 1.6, y: sulfoxide.atoms[2].y * 1.6, z: 0.6 });
+    sulfoxide.bonds.push({ a1: 2, a2: 4, order: 1 });
+    // (seen from the CH2F, the lone pair, the methyl and the O run clockwise: @@)
+    const [r, s] = ["FC[S@@](C)=O", "FC[S@](C)=O"];
+    taken(sulfoxide, r);
+    expect(refused(sulfoxide, s).message).toMatch(/at its 3rd atom, S, it writes/);
+    taken(mirrored(sulfoxide), s);
+    refused(mirrored(sulfoxide), r);
+  });
+
+  it("cis- and trans-2-butene, and a C=N", () => {
+    const [cis, trans] = [across(true, "CCCC"), across(false, "CCCC")];
+    for (const smiles of ["C/C=C\\C", "C\\C=C/C", "[H]/C(C)=C/C", "[H]/C(C)=C(\\[H])C"]) {
+      taken(cis, smiles);
+      refused(trans, smiles);
+    }
+    for (const smiles of ["C/C=C/C", "[H]/C(C)=C\\C", "[H]/C(C)=C(/[H])C"]) {
+      taken(trans, smiles);
+      refused(cis, smiles);
+    }
+    taken(cis, "CC=CC");
+    taken(trans, "CC=CC");
+    const e = refused(trans, "C/C=C\\C");
+    expect(e.message).toBe("the SMILES is of another stereoisomer than the molecule: at its double bond from its 2nd atom, C, to its 3rd, C, it writes the opposite configuration. To give the bond orders all the same, write it without / and \\");
+    expect(e).toMatchObject({ at: 3, length: 1 });
+    // (acetaldehyde oxime; and an imine, whose only group beside the bond is its H: asked where the file has it)
+    taken(across(false, "CCNO"), "C/C=N/O");
+    refused(across(true, "CCNO"), "C/C=N/O");
+    const imine = across(false, "CCNH", [["H", 1, -1.2, -0.94], ["H", 0, -2.4, 1.1], ["H", 0, -1.2, 1.9], ["H", 0, -1.1, 1.8]]);
+    taken(imine, "[H]/N=C/C");
+    refused(imine, "[H]/N=C\\C");
+    const bare = { atoms: imine.atoms.slice(0, 3), bonds: imine.bonds.slice(0, 2) };
+    taken(bare, "[H]/N=C/C");
+    taken(bare, "[H]/N=C\\C");
+  });
+
+  it("both kinds in one SMILES: how to leave them out", () => {
+    // (4-aminopent-2-ene, its double bond trans, its centre seen with the hydrogen left out)
+    const file = across(false, "CCCC", [["C", 3, 2.9, -1.0], ["N", 3, 0.9, -2.5]]);
+    file.atoms[3].z = 0.5;
+    const marks = ["C/C=C\\[C@H](C)N", "C/C=C\\[C@@H](C)N"].map((x) => refused(file, x).message.replace(/^.*write it without /, ""));
+    expect(marks.sort()).toEqual(["/ and \\", "@, / and \\"].sort());
+  });
+
+  it("an allene's hand, and the cis or trans of three double bonds in a row", () => {
+    // (penta-2,3-diene: seen along it, the near methyl up, the far one to the right)
+    const allene: File = {
+      atoms: [["C", -2, 1.3, 0], ["C", -1.3, 0, 0], ["C", 0, 0, 0], ["C", 1.3, 0, 0], ["C", 2, 0, 1.3]].map(([el, x, y, z]) => ({ el, x, y, z }) as OrdersAtom),
+      bonds: [0, 1, 2, 3].map((k) => ({ a1: k, a2: k + 1, order: 1 })),
+    };
+    // (seen from the near methyl, the H beside it, the far end's H and its methyl run clockwise: @@)
+    taken(allene, "CC=[C@@]=CC");
+    expect(refused(allene, "CC=[C@]=CC").message).toMatch(/at its 3rd atom, C, it writes/);
+    taken(mirrored(allene), "CC=[C@]=CC");
+    refused(mirrored(allene), "CC=[C@@]=CC");
+    const triene = (cis: boolean): File => ({
+      atoms: [["C", -2.7, 1.3], ["C", -1.95, 0], ["C", -0.65, 0], ["C", 0.65, 0], ["C", 1.95, 0], ["C", 2.7, cis ? 1.3 : -1.3]].map(([el, x, y]) => ({ el, x, y, z: 0 }) as OrdersAtom),
+      bonds: [0, 1, 2, 3, 4].map((k) => ({ a1: k, a2: k + 1, order: 1 })),
+    });
+    taken(triene(true), "C/C=C=C=C\\C");
+    refused(triene(false), "C/C=C=C=C\\C");
+    expect(refused(triene(true), "C/C=C=C=C/C").message).toMatch(/at its double bonds from its 2nd atom, C, to its 5th, C, it writes/);
+  });
+
+  it("what the places do not show clearly is taken as the SMILES writes it", () => {
+    // (alanine's centre a twentieth of an angstrom off the plane of its three neighbours, and then a quarter of one)
+    const l = fischer("CO2H", ["NH2/H"], "CH3", false);
+    const round = l.bonds.flatMap((b) => (b.a1 === 0 ? [b.a2] : b.a2 === 0 ? [b.a1] : [])).map((i) => l.atoms[i]);
+    const mid = (k: "x" | "y" | "z") => round.reduce((sum, a) => sum + a[k], 0) / 3;
+    const height = Math.hypot(l.atoms[0].x - mid("x"), l.atoms[0].y - mid("y"), l.atoms[0].z - mid("z"));
+    const lying = (off: number): File => ({ ...l, atoms: l.atoms.map((a, i) => (i ? a : { el: "C", x: mid("x") + ((a.x - mid("x")) * off) / height, y: mid("y") + ((a.y - mid("y")) * off) / height, z: mid("z") + ((a.z - mid("z")) * off) / height })) });
+    for (const smiles of ["C[C@H](N)C(=O)O", "C[C@@H](N)C(=O)O"]) taken(lying(0.05), smiles);
+    taken(lying(0.25), "C[C@H](N)C(=O)O");
+    refused(lying(0.25), "C[C@@H](N)C(=O)O");
+    // (2-butene turned to a quarter turn)
+    const square = across(true, "CCCC");
+    square.atoms[3] = { el: "C", x: 1.42, y: 0.1, z: 1.3 };
+    for (const smiles of ["C/C=C/C", "C/C=C\\C"]) taken(square, smiles);
+  });
+
+  it("a mark at an atom with two groups alike says nothing", () => {
+    const file = fischer("CH2OH", ["H/OH"], "CH2OH");
+    for (const smiles of ["OC[C@H](O)CO", "OC[C@@H](O)CO"]) taken(file, smiles);
+    for (const smiles of ["C/C=C(\\C)C", "C/C=C(/C)C"]) taken(across(true, "CCCC", [["C", 2, 1.42, -1.3]]), smiles);
+  });
+});
+
 describe("a SMILES that is not taken", () => {
   const ethanol = asFile(written("CH3 CH2 OH", "0-1 1-2"), "none");
   const refusal = (smiles: string): Error => {

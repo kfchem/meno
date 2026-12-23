@@ -2929,11 +2929,33 @@ that draws a molecule in 3D as a formula). Pure logic in
   - *Which atom is which.* The SMILES must be the ligand's heavy atoms and
     bonds, all of them. Where it can be laid on them in several ways, the
     hydrogens the molecule has say which - an acid's OH is the oxygen with
-    the hydrogen - and then the lengths: the shorter C-O is the C=O, the
+    the hydrogen - then the configurations the SMILES writes (below), and
+    then the lengths: the shorter C-O is the C=O, the
     longer C-N of an imidazole's N-C-N the NH's. The orders are weighed by
     `orderFromLength`, a ring's bond that differs between its Kekulé
     structures as one and a half. Where the lengths are alike too, one of
     the ways is taken, the same each time.
+  - *Configurations.* A SMILES that writes them (`@`, `/`, `\`) is held
+    against the molecule's coordinates, and one of another stereoisomer -
+    the mirror image, an epimer, the other of a cis-trans pair - is
+    refused at the first place that differs, with how many others there
+    are. To give its bond orders all the same, leave the marks out: a
+    centre or a double bond without them is not compared. Compared are
+    the tetrahedral centres of every element, a sulfoxide's and a
+    phosphorus among them, by their neighbours other than hydrogen;
+    double bonds; and an allene or a longer run of double bonds. What the
+    coordinates do not show clearly is taken as the SMILES writes it: a
+    centre flatter than a quarter of a tetrahedron (a carbon some 0.1
+    angstroms or less off the plane of three carbons;
+    `clearSenseAt`), a double bond's groups within 30 degrees of a quarter
+    turn (`clearTurnAt`). Not compared: a metal's arrangement (`@SP`,
+    `@TB`, `@OH`), a centre with fewer than three neighbours other than
+    hydrogen (one marked for its deuterium), and an atropisomer's axis,
+    which a SMILES has no mark for. Of two groups that differ
+    in their bond orders alone, in a file without hydrogens - the CHO and
+    the CH2OH of glyceraldehyde - the lengths say which is which where
+    they show it plainly, and the configuration is then compared: past one
+    bond order's difference in all (`LENGTHS_PLAIN`).
   - *Hydrogens.* A molecule with none takes the SMILES's charges as they
     are. One that has its hydrogens is protonated as it is: a SMILES with
     others is refused, naming the atom. In a file that leaves out the
@@ -2945,9 +2967,8 @@ that draws a molecule in 3D as a formula). Pure logic in
     is a coordination bond from the ligand's atom.
   - *Refused*, the molecule as it was: the card says why - what cannot be
     read, by the sentence a SMILES has everywhere; other atoms, how many of
-    each; the same atoms joined in another way - and selects the characters
-    that show it in its field. The configuration a SMILES writes is not
-    held against the molecule's, which its coordinates give.
+    each; the same atoms joined in another way; other hydrogens; another
+    stereoisomer - and selects the characters that show it in its field.
 - **How it is protonated** (the maintainer's decisions, 2026-10-21 and
   2026-10-22). Its orders known, a molecule without hydrogens has *Add
   hydrogens…* in its menu, and a PDB entry's ligand *Add hydrogens to

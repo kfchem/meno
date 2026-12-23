@@ -16,6 +16,8 @@
  * | `FLAT_VOLUME_DRAWN` | `layout/readBack` | under it: not counted as turned | drawing units (bond lengths) cubed |
  * | `EXACT` | `lonePairsIn3d` (after its angle sum), `pageMirror`, `edit3d`, `compareBonding`, `referenceNumbering` | the exact sign, 0 only at 0 | A^3 |
  * | `HANDED` | `settle` | at or under it: no way round | A^3 (a tetrahedral centre's are some 0.9) |
+ * | `CLEAR_CENTRE` | `from3d` `clearSenseAt` (a SMILES laid on a molecule in 3D) | at or under it: not shown | none: of vectors one long |
+ * | `CLEAR_TURN` | `from3d` `clearTurnAt` (the same) | under it: not shown | none: the sine of an angle |
  * | `IN_LINE_VOLUME` | `torsionSense` | under it: 0 | its caller's lengths cubed |
  *
  * No basis from a text is claimed for any of them: they are each user's own, kept as they were (a move: no answer changes).
@@ -33,6 +35,15 @@ export const EXACT = 0;
  * its hydrogens are then told apart by their fit alone. At or under it: no way round.
  */
 export const HANDED = 0.05;
+/**
+ * The least volume of three neighbours' directions, each one long, that shows a centre's sense clearly: a quarter of a regular
+ * tetrahedron's, 4 / (3 sqrt 3). A carbon with three carbons then stands some 0.11 angstroms off their plane, not 0.51: no farther than an
+ * atom's place may be out by in a protein's crystal structure. And the least sine of the angle between a bond and its group's: some 11
+ * degrees.
+ */
+export const CLEAR_CENTRE = 1 / (3 * Math.sqrt(3));
+/** The sine of 30 degrees: a double bond's groups turned nearer than this to a quarter turn are not clearly cis or trans, an allene's nearer than this to one plane of neither hand (`FLAT_ALLENE`'s bound, and `runsFrom3d`'s). */
+export const CLEAR_TURN = 0.5;
 /** Under this, a torsion's triple product (its caller's lengths cubed) is 0: the four in a plane or a line. */
 export const IN_LINE_VOLUME = 1e-9;
 
