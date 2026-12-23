@@ -787,25 +787,35 @@ function dashes(bits: readonly Stroke[], words: readonly Word[], bond: number, r
 
 /** How long the filled piece that rounds off a joint is at most, in the widths of the lines it joins, however narrow their corner. */
 const JOINT_PIECE = 2;
+/** ... and in its own width, being about as wide as the lines - unless it is but a sliver, shorter than `SLIVER` of them, as at a corner nearly straight. */
+const PIECE_SHAPE = 2;
+const SLIVER = 0.6;
 /** At how many joints of a drawing such pieces lie at the least: at one alone they are no majority among its bonds, and may be wedges at a frame's corner. */
 const JOINTS_WITH_PIECES = 2;
+/** ... and at how many a drawing's pieces are its joints' though they are slimmer than that: so many wedges with a bent line at each are not drawn. */
+const JOINTS_WITH_SLIM = 5;
 
 /**
  * The filled pieces that round off a figure's joints, which are no wedges: a ring drawn alone has more of them than bonds. Each lies where two lines
- * end and is short beside their width, and a drawing has them at joint after joint. A wedge with a thick line's end beside it - a bar, a band, a
- * frame's corner - is a wedge.
+ * end and is short beside their width and its own, and a drawing has them at joint after joint. A wedge with a thick line's end beside it - a bar, a
+ * band, a frame's corner, a bent bar - is a wedge.
  */
 function jointPieces(shapes: Shapes): Set<Wedge> {
   const found = shapes.wedges.flatMap((wedge) => {
+    const long = dist(wedge.tip, wedge.base);
     const ends = shapes.strokes.flatMap((line) => {
       const p = [line.a, line.b].find((q) => Math.min(dist(q, wedge.tip), dist(q, wedge.base)) <= line.w);
-      return p && dist(wedge.tip, wedge.base) <= JOINT_PIECE * line.w ? [{ wedge, p, width: line.w }] : [];
+      return p && long <= JOINT_PIECE * line.w ? [{ wedge, p, width: line.w, slim: long > PIECE_SHAPE * wedge.w && long > SLIVER * line.w }] : [];
     });
     return ends.length > 1 ? [ends[0]] : [];
   });
-  const joints: typeof found = [];
-  for (const f of found) if (!joints.some((j) => dist(j.p, f.p) <= f.width)) joints.push(f);
-  return new Set(joints.length < JOINTS_WITH_PIECES ? [] : found.map((f) => f.wedge));
+  const joints = (pieces: typeof found) => {
+    const apart: typeof found = [];
+    for (const f of pieces) if (!apart.some((j) => dist(j.p, f.p) <= f.width)) apart.push(f);
+    return apart.length;
+  };
+  const own = joints(found) >= JOINTS_WITH_SLIM ? found : found.filter((f) => !f.slim);
+  return new Set(joints(own) < JOINTS_WITH_PIECES ? [] : own.map((f) => f.wedge));
 }
 
 /**

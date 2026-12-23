@@ -1596,12 +1596,17 @@ it where it lies out of view.
   smaller, are not taken, unless no letter lies by a line's end). The
   small filled pieces that round off a joint are no wedges and do not
   count (`jointPieces`): each lies where two lines end, is at most twice as
-  long as those are wide, and a drawing has them at two joints or more. A
-  ring of seven or more drawn alone, a smaller one drawn flat, and a chain
-  with narrow corners have more of them than bonds, and came out as a
-  propane for every corner. A wedge with a thick line's end beside it - a
-  bar, a band, a highlight, a frame's corner - joins nothing and stays the
-  bond it is.
+  long as those are wide and as it is wide itself (a sliver, as at a corner
+  nearly straight, is shorter than 0.6 of the lines' width), and a drawing
+  has them at two joints or more, or slimmer ones at five or more. A ring
+  of seven or more drawn alone, a
+  smaller one drawn flat, and a chain with narrow corners have more of them
+  than bonds: a ring of seven came out as seven propanes, a chain as no
+  structure. A wedge with a thick line's end beside it - a bar, a band, a
+  highlight, a frame's corner - counts as the bond it is, and so do two
+  wedges with a bent bar beside each; not so a stub of a wedge, no longer
+  than twice its width, with a bent bar beside it in a drawing that has such
+  pieces at its other joints.
   Of the lines that meet, those meeting another other than square count,
   where any do: where every line meets the others square - a frame, a
   graph's axes - and no wedge is drawn, no structure is drawn, and none
@@ -1743,6 +1748,15 @@ it where it lies out of view.
     laid along a bond about as wide as them, which may be the bond's only
     line, is kept (2026-11-20; a table's shaded row was read as a straight
     chain of carbons, its headings that chain's compounds' numbers);
+  - no wide line - four times as wide as the figure's thinnest, or more -
+    that is laid behind a bond as a highlight (`withoutHighlights`): along
+    its middle, over half its length, the bond's own ink in another colour,
+    a thin line or a wedge, or a hashed bond's lines across it. It hid the
+    first lines of a hashed bond at its end, and the bond's carbon was lost
+    with nothing said. A bold bond's own middle line is of the bond's
+    colour, and the bond stays bold; and a line that meets at its end
+    another as wide, of its colour, with no bond's ink on it - a frame's
+    side that lies along a bond by chance - is kept as a line;
   - no line more than six bonds long - a table's rule, a graph's axis, a
     frame round part of the figure - nor a short line or dash between two
     words of a line of text, a caption's "3aa, R = H, 73%": the line goes
