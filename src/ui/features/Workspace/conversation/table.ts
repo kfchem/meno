@@ -76,6 +76,8 @@ export type Context = {
   write?: Write;
   /** What the person has selected now, as the page holds it: what `list` gives of it inside the frame - never outside. */
   selected?: () => Selected;
+  /** Whether the person has stopped the conversation: then no call is made, and one that waited gives and makes nothing (conversation/turn `answer`). */
+  stopped?: () => boolean;
   /** The turn's end - the person's Stop: what a command that waits on a program lets it go by, as the person's Stop lets theirs go. */
   signal?: AbortSignal;
   /** What lies on the page, each by its box as the page measures it (utils/freePlace `pageBoxes`): what a thing put down keeps clear of. */
