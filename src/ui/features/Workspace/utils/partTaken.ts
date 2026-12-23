@@ -2,7 +2,7 @@ import type { Carried3D, Drawn, EditorState } from "../store/types";
 import { drawnOf } from "../fileActions";
 import { styleOf } from "../../../../lib/chem/style";
 import { carriedByCycle, cycleThings } from "./cycles";
-import { partToCopy, recordText } from "./copyPaste";
+import { partToCopy } from "./copyPaste";
 import { atomsTaken, bondsAmong } from "./selection";
 import { tieRenumbered } from "./tiedCaptions";
 import { carriedOf } from "./workspace";
@@ -110,22 +110,6 @@ export function partTaken(state: EditorState, only?: number): { part: Drawn; ids
       )
     : undefined;
   return { part, ids3d: molecules3d.filter((m) => ids3d.includes(m.id)).map((m) => m.id), ...(cut ? { cut } : {}) };
-}
-
-/**
- * Whether what `partTaken` took of the page as it `was` is still so on the page as it is `since` - the same things selected or pointed
- * at (store `pageSince`): by what a copy writes of them, and each molecule in 3D by what the page holds of it, however it is turned and
- * whatever it shows. "gone": none of it is on the page.
- */
-export function stillAsTaken(was: EditorState, since: EditorState, only?: number): "same" | "changed" | "gone" {
-  if (was === since) return "same";
-  const [before, after] = [partTaken(was, only), partTaken(since, only)];
-  if (!after) return "gone";
-  const inPlane = (t: typeof after) => recordText({ ...t.part, molecules3d: undefined });
-  const in3d = (s: EditorState, t: typeof after) => s.molecules3d.filter((m) => t.ids3d.includes(m.id));
-  if (!before || inPlane(before) !== inPlane(after)) return "changed";
-  const [a, b] = [in3d(was, before), in3d(since, after)];
-  return a.length === b.length && a.every((m, i) => m === b[i] || JSON.stringify(m) === JSON.stringify(b[i])) ? "same" : "changed";
 }
 
 /**

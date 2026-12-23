@@ -2196,15 +2196,26 @@ V, as everywhere, and the same from the menus.
   otherwise have the webview write an empty item over it).
 - A cut takes off the page what the clipboard was given, in one undo step,
   once it is on the clipboard: the pictures of a large structure take a
-  moment to make, and the page can be worked on meanwhile.
-  - What it was to take, changed since - a word typed in a text, an atom
-    moved - is not on the clipboard as it is now: nothing is cut, and Meno
-    says so (`utils/partTaken` `stillAsTaken`). What is selected
-    meanwhile, or how a molecule in 3D is turned, changes nothing.
+  moment to make, and the page can be worked on meanwhile
+  (`utils/cutLands`).
+  - What it takes is what was selected, or pointed at, when it was asked
+    for. What is selected or pointed at meanwhile changes nothing.
+  - Each thing - a structure, a caption, a molecule in 3D - goes only where
+    the page still holds it as the clipboard was given it. One changed
+    since stays on the page, and so does one open to be written in or
+    being dragged; the rest goes, and Meno says how many stayed. A
+    structure changes with its atoms, its bonds, the arrows on its atoms
+    and the fills of its rings, or with a bond drawn to it; a molecule in
+    3D with a conformer its search has found since; a set with what it
+    holds.
+  - What is only looked at is no change: how a molecule in 3D is turned or
+    drawn and which of its conformers is shown, and the page a PDF is
+    open at.
   - A copy begun after it and written first takes its place on the
     clipboard, and what was cut goes. Where that copy is not written, the
     cut leaves everything on the page. A *Copy as SMILES* that is refused
-    writes nothing and takes no copy's place.
+    writes nothing and takes no copy's place, and a copy written again
+    without its pictures writes over no later one.
 - A paste goes where the pointer is (where the menu was opened, from the
   menu; the middle of the view, if the pointer is off the drawing), comes
   in selected so it can be dragged straight on, and is one undo step.

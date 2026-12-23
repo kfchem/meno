@@ -14,9 +14,10 @@ import { openCentresAmong, smilesSaid, withoutStereoOpen, type SmilesDrawn, type
 import { leftOutSaid } from "./utils/readNotes";
 import { PICTURE_NOT_COPIED, PICTURE_NOT_MADE, pictureItems } from "./picture";
 import { SolidsNotDrawn } from "../../../lib/chem/layout2d";
-import { pageSince, type EditorStore } from "./store";
+import type { EditorStore } from "./store";
 import type { Drawn } from "./store/types";
-import { partTaken, stillAsTaken } from "./utils/partTaken";
+import { cutLands } from "./utils/cutLands";
+import { partTaken } from "./utils/partTaken";
 import { centredAt, clipItems, drawsPicture, hasFlow, pastePlace, type PastesAt } from "./utils/copyPaste";
 import { pictureOnClipboard, picturePng, pictureToAdd } from "./utils/pictures";
 
@@ -26,8 +27,9 @@ type Pt = { x: number; y: number };
 export const NOTHING_TO_COPY = "Nothing to copy: select something, or point at a structure.";
 /** What a cut says likewise. */
 export const NOTHING_TO_CUT = "Nothing to cut: select something, or point at a structure.";
-/** What a cut says where what it was to take was changed while its copy was being made: the clipboard does not hold it as it is. */
-export const CHANGED_NOT_CUT = "Nothing was cut: what was to be cut changed while it was being copied. Cut it again.";
+/** What a cut says of the things it left, changed while its copy was being made: the clipboard does not hold them as they are. */
+export const changedNotCut = (things: number) =>
+  things === 1 ? "One thing changed while it was being copied, and was left on the page." : `${things} things changed while they were being copied, and were left on the page.`;
 
 /**
  * Copy, cut and paste, for the keys and the menu alike.
@@ -144,14 +146,18 @@ export function useClipboardActions(
       const words: ClipItem[] = lone ? [{ flavor: "text", text: lone.text }] : [];
       // (a copy begun since: the clipboard is that one's - where it came to be written)
       if (mine !== begun.current) return last.current;
-      await writeClipboard([...clipItems(p), ...words, ...pictures]).catch(async (e: unknown) => {
+      try {
+        await writeClipboard([...clipItems(p), ...words, ...pictures]);
+      } catch (e) {
         // pictures the system took none of are left out, not the structure - and said, as nothing else shows it till a paste
         // (one of them refused is left out by the app, the others kept: clipboard.rs `put_each`)
         if (!pictures.length) throw e;
+        // (a copy begun since: the clipboard is that one's, and is not written over)
+        if (mine !== begun.current) return last.current;
         console.warn("the structure is copied without its pictures", e);
         await writeClipboard(clipItems(p));
         onError(PICTURE_NOT_COPIED);
-      });
+      }
       return true;
     } catch (e) {
       onError(`Copy failed: ${e instanceof Error ? e.message : String(e)}`);
@@ -176,16 +182,15 @@ export function useClipboardActions(
     const taken = part(only);
     if (!taken) return onError(NOTHING_TO_CUT);
     if (!(await copy(only))) return;
-    // (only what the clipboard was given goes: changed meanwhile, it stays, and is said to; gone already, there is nothing to take)
-    const still = stillAsTaken(was, pageSince(was, store.getState()), only);
-    if (still === "changed") onError(CHANGED_NOT_CUT);
-    if (still !== "same") return;
     // what was copied is what goes: the selection, or the structure, and
     // the arrows and pluses that went with it, and the molecules in 3D
     // (a bond selected alone goes alone, as Delete takes it: its two atoms, copied with it, stay - utils/partTaken `cut`)
-    const left = store.getState().deleteDrawn(taken.cut ?? taken.part, taken.ids3d);
+    // (only as the clipboard was given it: what changed meanwhile stays, and is said to; what is gone already is not asked after)
+    const { part: goes, ids3d, stay } = cutLands(taken, was, store.getState());
+    const left = goes ? store.getState().deleteDrawn(goes, ids3d) : 0;
     // (a set that holds its molecules itself, on no page, which the copy does not carry: left where it was, and said)
-    if (left) onError(leftByCut(left));
+    const said = [stay ? changedNotCut(stay) : "", left ? leftByCut(left) : ""].filter(Boolean).join(" ");
+    if (said) onError(said);
   }, [busy, part, copy, store, onError]);
 
   // (the pastes asked for at one place: a paste there again lands a step on - utils/copyPaste#pastePlace)
