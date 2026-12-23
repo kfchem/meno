@@ -36,8 +36,11 @@ function page(whole: boolean) {
 /** How a molecule in 3D's own frames are said: frames of nothing else. */
 const OF_3D = [/the frame it shows of how many \(frame, frames\)/g, /in that frame/g, /frames chip/g, /which of its frames is shown/g, /in the frame shown/g, /the \\?"frame\\?" it shows/g, /The frame to show, counted from 1 as its chip counts them, of the frames read gives/g];
 
+/** How a set's own frame is said: it is the set's, whatever the conversation sees. */
+const OF_A_SET = [/set's frame/g, /a set that a frame grows over/g];
+
 /** Every other "frame" in some words, each with what stands beside it. */
-const framesTold = (words: string) => OF_3D.reduce((w, said) => w.replace(said, ""), words).match(/.{0,24}\bframes?\b.{0,24}/g) ?? [];
+const framesTold = (words: string) => [...OF_3D, ...OF_A_SET].reduce((w, said) => w.replace(said, ""), words).match(/.{0,24}\bframes?\b.{0,24}/g) ?? [];
 
 describe("a conversation of the whole page", () => {
   it("is told nothing of a frame: neither what it is told first, nor any tool it is offered", async () => {
