@@ -42,6 +42,14 @@ describe("what came of a page since it was saved", () => {
     expect(next.since()).toBe(false);
   });
 
+  it("is not where anything but the steps and their logs came with it - a PDF's compounds, say -, which its jobs do not bring again", () => {
+    const { doc, since } = saved("one");
+    doc.amend((d) => ({ ...d, steps: [step(1), step(2)], texts: [{ id: 3, name: "Optimise log", text: "", of: { step: 1 } }] }) as never, { unsaved: true });
+    expect(since()).toBe(true);
+    doc.amend((d) => ({ ...d, sets: [{ id: 9 }] }) as never, { unsaved: true });
+    expect(since()).toBe(false);
+  });
+
   it("is not where the file names no job: nothing would bring it back", () => {
     const { since, steps } = saved();
     steps(step(1), step(3));

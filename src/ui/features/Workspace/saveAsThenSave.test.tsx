@@ -10,7 +10,7 @@ import { createRoot, extend } from "@react-three/fiber";
 import { EditorProvider, storeOf } from "./store";
 import { createWorkspaceDocument } from "./document";
 import { useFileActions, type FileActions } from "./fileActions";
-import { allWritten, namesBeingWritten, tabsBeingWritten } from "../../../lib/doc/beingWritten";
+import { allWritten, namesBeingWritten, saveUnderWay, tabsBeingWritten } from "../../../lib/doc/beingWritten";
 
 // (the dialog, the writing and the file system, as Tauri would have them: each asked counted)
 const io = vi.hoisted(() => ({ asked: [] as string[], picked: "", written: [] as string[], as: () => {}, fails: false }));
@@ -129,6 +129,27 @@ describe("a workspace's save, as Meno's closing knows of it", () => {
     await act(async () => void (await tab.files().save()));
     expect(seen).toEqual(["run.meno|t", "run.meno|t"]);
     expect([namesBeingWritten(), tabsBeingWritten().size]).toEqual([[], 0]);
+  });
+
+  it("says which state of the workspace it writes: what is changed after that is known to be in no file", async () => {
+    const doc = createWorkspaceDocument();
+    storeOf(doc).getState().addAtom(0, 0, "C");
+    const tab = await tabOf(doc);
+    io.picked = "C:\\w\\run.meno";
+    const before = doc.getState();
+    const seen: ReturnType<typeof saveUnderWay>[] = [];
+    // (another atom drawn as the page has packed the workspace, before Meno writes it)
+    io.as = () => {
+      if (!namesBeingWritten().length) return;
+      if (!seen.length) storeOf(doc).getState().addAtom(1.5, 0, "C");
+      seen.push(saveUnderWay("t"));
+    };
+    await act(async () => void (await tab.files().saveAs()));
+    expect(seen.map((s) => [s?.name, s?.writes?.state === before])).toEqual([
+      ["run.meno", true],
+      ["run.meno", true],
+    ]);
+    expect([doc.getState() === before, doc.history().dirty, saveUnderWay("t")]).toEqual([false, true, undefined]);
   });
 
   it("is lost, by its name and its tab, where it fails - the save saying why as ever", async () => {

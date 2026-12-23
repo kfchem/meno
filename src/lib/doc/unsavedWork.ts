@@ -16,7 +16,7 @@ export function tellUnsavedWork(unsaved: boolean, send: typeof invoke = invoke):
   void send("unsaved_state", { unsaved }).catch(() => {});
 }
 
-/** Tells the app that the chemist leaves at once: the files being written are given up as Meno goes, not waited for (src-tauri/src/underway.rs). One that does not take it waits a moment for them. */
-export async function tellLeavingAtOnce(send: typeof invoke = invoke): Promise<void> {
-  await send("leave_at_once").catch(() => {});
+/** Tells the app whether the chemist leaves at once: the files being written are then given up as Meno goes, not waited for (src-tauri/src/underway.rs) - or, called off, are waited for as ever. One that does not take it waits a moment for them. */
+export async function tellLeavingAtOnce(yes: boolean, send: typeof invoke = invoke): Promise<void> {
+  await send("leave_at_once", { yes }).catch(() => {});
 }

@@ -165,6 +165,17 @@ impl Write<'_> {
         Ok(made)
     }
 
+    /// The file it made at `path` taken away by the write itself. Once it was given up, what it made has been taken
+    /// away already, and a file of that name may be another's: that is let be.
+    pub fn unmakes(&self, path: &Path) {
+        let mut steps = locked(&self.under.steps);
+        if let Some(n) = steps.made.iter().position(|m| m.path == path) {
+            if std::fs::remove_file(path).is_ok() {
+                steps.made.remove(n);
+            }
+        }
+    }
+
     /// The new file is put in place from now on: refused where the write was given up; else let finish.
     pub fn places(&self) -> io::Result<()> {
         let mut steps = locked(&self.under.steps);
@@ -256,10 +267,11 @@ fn give_up(writes: Vec<Arc<Under>>, last: Instant) {
 static AT_ONCE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 /// The page telling, just before its window goes, that the documents being written are not to be waited for: the
-/// chemist said to leave at once.
+/// chemist said to leave at once - or, `yes` false, that this was called off: Meno goes on, and they are waited for as
+/// ever once it goes, a system shutting down say.
 #[tauri::command]
-pub fn leave_at_once() {
-    AT_ONCE.store(true, std::sync::atomic::Ordering::SeqCst);
+pub fn leave_at_once(yes: bool) {
+    AT_ONCE.store(yes, std::sync::atomic::Ordering::SeqCst);
 }
 
 /// As Meno goes, by any way there is out: see `Writes::leave`.
@@ -518,6 +530,34 @@ mod tests {
             all.leave(false, Duration::ZERO, LONG);
             assert_eq!(names(&dir), left);
             assert_eq!(fs::read(dir.join(left[0])).unwrap(), b"old");
+        }
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_write_takes_away_only_what_it_still_holds_as_its_own() {
+        let dir = scratch();
+        let (target, kept) = (dir.join("work.meno"), dir.join("work.meno.bak"));
+        fs::write(&target, b"old").unwrap();
+        for given_up in [false, true] {
+            let all = writes();
+            let w = all.begins(What::Document).unwrap();
+            w.makes_beside(&kept, &target, || fs::copy(&target, &kept)).unwrap();
+            // (never one it did not make)
+            w.unmakes(&target);
+            assert_eq!(names(&dir), ["work.meno", "work.meno.bak"]);
+            if given_up {
+                all.leave(false, Duration::ZERO, LONG);
+            } else {
+                w.unmakes(&kept);
+            }
+            assert_eq!(names(&dir), ["work.meno"]);
+            // (another Meno saving the same file, which finds the name free)
+            fs::write(&kept, b"theirs").unwrap();
+            w.unmakes(&kept);
+            all.leave(false, Duration::ZERO, LONG);
+            assert_eq!(fs::read(&kept).unwrap(), b"theirs", "given up: {given_up}");
+            fs::remove_file(&kept).unwrap();
         }
         fs::remove_dir_all(&dir).unwrap();
     }

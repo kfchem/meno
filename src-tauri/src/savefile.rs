@@ -337,22 +337,26 @@ fn replaced(path: &Path, keep_old: bool, under: UnderWay<'_>, write: impl FnOnce
             }
         },
     };
-    if let Err(e) = under.places().and_then(|()| put_in_place(&part, &target, dir, &short, before.is_some())) {
-        let _ = fs::remove_file(&part);
-        // (the file there as it was: the copy just kept of it is not wanted - and is kept where the file is not there)
-        if let Some(k) = &kept {
-            if fs::symlink_metadata(&target).is_ok() {
-                let _ = fs::remove_file(k);
-            }
-        }
-        return Err(e);
-    }
+    placed(&under, kept.as_deref(), &target, &part, || put_in_place(&part, &target, dir, &short, before.is_some()))?;
     #[cfg(unix)]
     if let Err(e) = sync_dir(dir) {
         // (the file itself is on the disk; some file systems - a share, say - keep no folder to sync)
         crate::logfile::logged!("a saved file's folder could not be synced: {e}");
     }
     Ok(kept)
+}
+
+/// The new file, `part`, put in place of `target` by `put`; or, where that cannot be, or the write was given up,
+/// taken away - and with it the copy just kept of the file there, `kept`, not wanted as that file is as it was, and
+/// kept where it is not there. That copy only as this write's own: given up, what it made was taken away as Meno goes,
+/// and a file of that name since is another's.
+fn placed(under: &UnderWay<'_>, kept: Option<&Path>, target: &Path, part: &Path, put: impl FnOnce() -> io::Result<()>) -> io::Result<()> {
+    under.places().and_then(|()| put()).inspect_err(|_| {
+        let _ = fs::remove_file(part);
+        if let Some(k) = kept.filter(|_| fs::symlink_metadata(target).is_ok()) {
+            under.unmakes(k);
+        }
+    })
 }
 
 /// How old a hidden copy of a file left beside it must be to be taken away
@@ -486,7 +490,7 @@ fn copied_new(from: &Path, to: &Path, under: &UnderWay<'_>) -> io::Result<()> {
         out.sync_all()
     })();
     if copied.is_err() {
-        let _ = fs::remove_file(to);
+        under.unmakes(to);
     }
     copied
 }
@@ -1341,6 +1345,36 @@ mod tests {
         assert!(replace_keeping(&path, true, failing_after(&new, 500)).is_err());
         assert_eq!(fs::read(&path).unwrap(), b"old");
         assert_eq!(names(&dir), ["work.meno"]);
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_save_that_cannot_put_its_file_in_place_takes_its_copy_away_and_never_another_s_of_that_name() {
+        let dir = scratch();
+        let (target, part, kept) = (dir.join("work.meno"), dir.join("part"), dir.join("work.meno.bak"));
+        fs::write(&target, b"old").unwrap();
+        let refused = || Err(io::Error::other("held by another program (as a test has it)"));
+        for given_up in [false, true] {
+            let all: &'static crate::underway::Writes = Box::leak(Box::new(crate::underway::Writes::new()));
+            let under = all.begins(What::Document).unwrap();
+            fs::write(&part, b"new").unwrap();
+            assert_eq!(kept_beside(&target, &under).unwrap(), kept);
+            if given_up {
+                all.leave(false, std::time::Duration::ZERO, std::time::Duration::from_secs(20));
+                assert_eq!(names(&dir), ["part", "work.meno"]);
+                // (another Meno saves the same file, and finds the name free)
+                fs::write(&kept, b"theirs").unwrap();
+            }
+            assert!(placed(&under, Some(&kept), &target, &part, refused).is_err());
+            assert_eq!(names(&dir), if given_up { vec!["work.meno", "work.meno.bak"] } else { vec!["work.meno"] });
+            assert_eq!(fs::read(&target).unwrap(), b"old");
+        }
+        assert_eq!(fs::read(&kept).unwrap(), b"theirs");
+        // (the file itself gone: the copy of it is the only one, and stays)
+        fs::remove_file(&target).unwrap();
+        let under = WRITES.begins(What::Document).unwrap();
+        assert!(placed(&under, Some(&kept), &target, &part, refused).is_err());
+        assert_eq!(names(&dir), ["work.meno.bak"]);
         fs::remove_dir_all(&dir).unwrap();
     }
 

@@ -18,10 +18,12 @@ describe("unsaved work told to the app", () => {
     expect(send).toHaveBeenCalledWith("unsaved_state", { unsaved: true });
   });
 
-  it("says the chemist leaves at once, and goes on where the app does not take it", async () => {
+  it("says whether the chemist leaves at once, and goes on where the app does not take it", async () => {
     const send = vi.fn().mockResolvedValue(undefined);
-    await tellLeavingAtOnce(send as never);
-    expect(send).toHaveBeenCalledWith("leave_at_once");
-    await expect(tellLeavingAtOnce(vi.fn().mockRejectedValue(new Error("no such command")) as never)).resolves.toBeUndefined();
+    for (const yes of [true, false]) {
+      await tellLeavingAtOnce(yes, send as never);
+      expect(send).toHaveBeenLastCalledWith("leave_at_once", { yes });
+    }
+    await expect(tellLeavingAtOnce(true, vi.fn().mockRejectedValue(new Error("no such command")) as never)).resolves.toBeUndefined();
   });
 });

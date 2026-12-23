@@ -14,7 +14,7 @@ import { MOST_FILE } from "../../../lib/doc/menoFile";
 import { truePath } from "../../../lib/io/truePath";
 import { turnsOf } from "../../../lib/doc/saveTurns";
 import { heldElsewhere, writingTo } from "../../../lib/doc/savers";
-import { beingWritten, type Asking } from "../../../lib/doc/beingWritten";
+import { beingWritten, tabWrites, type Asking } from "../../../lib/doc/beingWritten";
 import { whileSaving } from "../../../lib/pageBack";
 import { exportOf, mappedPairSdf } from "./chem/atomMap";
 import { pageSchemes, pairedSdf, schemeOfMap } from "./chem/structureMaps";
@@ -1033,6 +1033,7 @@ export function useFileActions(nameTab?: (label: string) => void, tabId?: string
       const made = async (whole = false) => {
         // (saved as it was as its writing began: what changes while it is written - typed on, a job's results - is still unsaved)
         const written = store.getState().writing();
+        tabWrites(tabId, written);
         // (a file it has, held nowhere, taken from where it was saved before - read before this one takes its place, Save As's too)
         const { savedPath } = store.getState();
         // (its job files whose folders are not here: each taken by Meno from wherever it finds it whole - only one found nowhere sent, alone)

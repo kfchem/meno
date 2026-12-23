@@ -31,9 +31,8 @@ import { textTakerOf, type OpenedText } from "./ui/views/texts";
 import type { Action, State, TabInstance } from "./lib/core";
 import type { DocumentStore } from "./lib/doc";
 import { IS_MAC, keepClipboard, keepPageUnselected, keepSystemMenuShut, openIntent, undoIntent } from "./lib/doc/shortcuts";
-import { anyUnsavedTab, tellLeavingAtOnce, tellUnsavedWork } from "./lib/doc/unsavedWork";
-import { namesBeingWritten, useNamesBeingWritten } from "./lib/doc/beingWritten";
-import { closingOf, stillSaved, unsavedElsewhere, waitSaid, writingSaid, type ClosingWindow } from "./lib/doc/closing";
+import { anyUnsavedTab, tellUnsavedWork } from "./lib/doc/unsavedWork";
+import { useNamesBeingWritten } from "./lib/doc/beingWritten";
 import { editFromMenu, editMenuState, fieldStep, tellEditMenu, watchEditMenu } from "./lib/doc/editMenu";
 import { takeSteps } from "./lib/doc/takeSteps";
 import { chosenFromMenu } from "./ui/features/Workspace/components/pressHeld";
@@ -52,8 +51,7 @@ import { addedReaders } from "./lib/calc/workers";
 import { ALL_PLUGINS, READERS } from "./lib/calc/catalog";
 import { useGuide } from "./lib/guide/guide";
 import GuideCard from "./ui/guide/GuideCard";
-import { computerResources, fileNow, limitsOf, stopJob, writeJobLimits } from "./lib/jobs";
-import { jobsUnderWay, onlyJobsSince } from "./ui/features/Workspace/workflow/flow";
+import { computerResources, fileNow, limitsOf, writeJobLimits } from "./lib/jobs";
 import { madeStoreOf } from "./ui/features/Workspace/store";
 import { stopRenders } from "./ui/features/Workspace/render/renders";
 import ConfirmDiscard from "./ui/layouts/ConfirmDiscard";
@@ -73,22 +71,19 @@ import FirstSetUpCard from "./ui/network/FirstSetUpCard";
 import NetworkToasts from "./ui/network/NetworkToasts";
 import UpdateNotice from "./ui/network/UpdateNotice";
 import TextMenuHost from "./ui/features/TextEditor/TextMenuHost";
-import { startUpdates, windowLeft } from "./lib/update";
+import { startUpdates } from "./lib/update";
 import { showSettingsSection, useSettingsAsked } from "./ui/features/SettingsPanel/section";
 import { letOfficeGo, officeInUse, startedForOffice, takeOfficeStructures, watchOffice } from "./lib/ole";
 import { watchOpenedFiles } from "./lib/openedFiles";
 import { openUnlessHeld, sayCameBack, tellOpenFiles } from "./lib/pageBack";
 import { onItsWay } from "./ui/views/onItsWay";
+import { leavingOf, officeIdOf, type Leave, type LeavingShell } from "./ui/views/leaving";
 
 /** Meno started by the system: every page waits, not empty, until it is known whether a file was opened with it (ui/views/onItsWay). */
 const startKnown = isTauri() ? onItsWay(null) : () => {};
 
 /** How long a Meno started for Office waits for Office to ask it for something. */
 const OFFICE_GRACE_MS = 1500;
-
-/** The object in an Office document a tab was opened from, if it was (lib/ole). */
-const officeIdOf = (tab: TabInstance | undefined) =>
-  (tab?.content.data as { officeId?: number } | undefined)?.officeId;
 
 export default function App() {
   const [state, dispatch] = useReducer(reducer, undefined, createInitialState);
@@ -108,10 +103,8 @@ export default function App() {
   // (a talk given in the window: the title bar makes way for it)
   const presenting = usePresentingWindow((s) => s.on);
   // Something with unsaved changes, waiting on a yes or a no.
-  // (`wait`: the window asked to close, a file still being written - lib/doc/closing)
-  const [pendingClose, setPendingClose] = useState<
-    { kind: "tab"; id: string } | { kind: "window" } | { kind: "wait" } | null
-  >(null);
+  // (`wait`: the window asked to close, a file still being written - ui/views/leaving)
+  const [pendingClose, setPendingClose] = useState<Leave | null>(null);
   const writing = useNamesBeingWritten();
   // (what is said of them stays as it was while that goes, the last of them written)
   const writingShown = useRef(writing);
@@ -593,73 +586,26 @@ export default function App() {
         return u ? kindOfFile(name, textOf(u.bytes)) : null;
       },
     );
-  // Closing with unsaved changes: the tabs that hold them - one just saved
-  // is none, as its document says before the tab is drawn so -, those asked
-  // about, and whether each can be saved (lib/doc/savers).
-  const unsavedTabs = (): string[] =>
-    Object.values(stateRef.current.tabsById)
-      .filter((t) => t.meta.dirty && (documentsRef.current.get(t.meta.id)?.doc.history().dirty ?? true) && officeIdOf(t) == null)
-      .map((t) => t.meta.id);
-  const unsavedOf = (p: { kind: "tab"; id: string } | { kind: "window" }): string[] => (p.kind === "tab" ? [p.id] : unsavedElsewhere(unsavedTabs()));
-  const savable = (p: { kind: "tab"; id: string } | { kind: "window" }) => unsavedOf(p).every((id) => saverOf(id));
-  // The jobs the workspaces of these tabs have waiting or running
-  // (docs/WORKFLOWS.md, *When Meno closes*): they go on without Meno - but
-  // a workspace closed without being saved will not pick them up, so they
-  // are stopped with it.
-  const jobsIn = (ids: readonly string[]): string[] =>
-    ids.flatMap((id) => {
-      const held = documentsRef.current.get(id);
-      return held?.kind === "workspace" ? jobsUnderWay((held.doc as DocumentStore<WorkspaceDocument>).getState()) : [];
-    });
-  const jobsSaid = (n: number, they: string) => (n ? `, and stops the ${n === 1 ? "job" : `${n} jobs`} ${they} running - saved first, ${n === 1 ? "it goes" : "they go"} on` : "");
-  // A tab saved: brought forward, so that it is seen which is being saved.
-  const saveTab = async (id: string): Promise<boolean> => {
-    dispatch({ type: "SELECT_TAB", id });
-    return (await saverOf(id)?.()) ?? false;
+  // Leaving a tab, or the window: what is asked about, and what each answer
+  // does (ui/views/leaving) - one, all the while; what it has of the shell
+  // is this render's.
+  const shellNow = useRef<LeavingShell | null>(null);
+  shellNow.current = {
+    tabs: () => stateRef.current,
+    documentOf: (id) => documentsRef.current.get(id),
+    select: (id) => dispatch({ type: "SELECT_TAB", id }),
+    close: closeTab,
+    show: setPendingClose,
+    say: setNotice,
   };
-  // Whether a tab just saved was changed again since - while its save was written, the page free meanwhile - by more than what its jobs came to.
-  const changedSince = (id: string): boolean => {
-    const held = documentsRef.current.get(id);
-    if (held?.kind !== "workspace" || !held.doc.history().dirty) return false;
-    const doc = held.doc as DocumentStore<WorkspaceDocument>;
-    return !onlyJobsSince(doc.saved(), doc.getState());
-  };
-  const stopJobsOf = async (ids: readonly string[]) => void (await Promise.all(jobsIn(ids).map((j) => stopJob(j).catch(() => {}))));
-  const saveThenCloseTab = async (id: string) => {
-    setPendingClose(null);
-    if (!(await saveTab(id))) return;
-    if (changedSince(id)) return setPendingClose({ kind: "tab", id });
-    // (the last tab, Meno going with it: as the window closes, where another file is still being written - a tab's closed meanwhile)
-    if (namesBeingWritten().length && stateRef.current.tabOrder.every((x) => x === id)) return closing.asked();
-    closeTab(id);
-  };
-  // The window's closing (lib/doc/closing): one, all the while; what it does is this render's.
-  const closingNow = useRef<ClosingWindow | null>(null);
-  closingNow.current = {
-    unsaved: unsavedTabs,
-    show: (what) => setPendingClose(what && { kind: what === "ask" ? "window" : "wait" }),
-    save: saveTab,
-    changedSince,
-    stopJobs: stopJobsOf,
-    kept: (why) => {
-      if (why.how === "asks") return;
-      // (its tab says why itself; said here where it has none, or has it no more)
-      if (why.tab && stateRef.current.tabsById[why.tab]) dispatch({ type: "SELECT_TAB", id: why.tab });
-      else setNotice(`Meno is still open: ${why.name} was not saved.`);
-    },
-    giveUp: tellLeavingAtOnce,
-    left: windowLeft,
-  };
-  const [closing] = useState(() =>
-    closingOf({
-      unsaved: () => closingNow.current!.unsaved(),
-      show: (what) => closingNow.current!.show(what),
-      save: (id) => closingNow.current!.save(id),
-      changedSince: (id) => closingNow.current!.changedSince(id),
-      stopJobs: (ids) => closingNow.current!.stopJobs(ids),
-      kept: (why) => closingNow.current!.kept(why),
-      giveUp: () => closingNow.current!.giveUp(),
-      left: (how) => closingNow.current!.left(how),
+  const [leaving] = useState(() =>
+    leavingOf({
+      tabs: () => shellNow.current!.tabs(),
+      documentOf: (id) => shellNow.current!.documentOf(id),
+      select: (id) => shellNow.current!.select(id),
+      close: (id) => shellNow.current!.close(id),
+      show: (what) => shellNow.current!.show(what),
+      say: (notice) => shellNow.current!.say(notice),
     }),
   );
   const openFiles = async (files: File[]) => {
@@ -738,7 +684,7 @@ export default function App() {
   // Closing the window - its own button, Alt+F4, a restart into an update -
   // asks first when a tab holds unsaved changes (a structure from a document
   // has none: its document has them already), and waits for a file still
-  // being written (lib/doc/closing); with neither, it ends at once, as every
+  // being written (ui/views/leaving); with neither, it ends at once, as every
   // closing of it ends (lib/update `windowLeft`). The listener is registered
   // once, and still sees the latest tabs.
   // The app is told whether any tab has unsaved work, or a file is being written, as it changes (macOS: a quit from the system asks only then; lib/doc/unsavedWork)
@@ -754,7 +700,7 @@ export default function App() {
     getCurrentWindow()
       .onCloseRequested((e) => {
         e.preventDefault();
-        closing.asked();
+        leaving.closing.asked();
       })
       .then((u) => (gone ? u() : (unlisten = u)))
       .catch(() => {});
@@ -762,7 +708,7 @@ export default function App() {
       gone = true;
       unlisten?.();
     };
-  }, [closing]);
+  }, [leaving]);
 
   // Structures from Office documents (Windows, a double-click on one): each
   // opens in a tab of its own - or brings its tab forward if it is open -
@@ -853,21 +799,14 @@ export default function App() {
     select: (id) => dispatch({ type: "SELECT_TAB", id }),
     close: (id) => {
       // the last tab, Meno going with it: as the window closes, where a file is still being written
-      if (writing.length && state.tabOrder.every((x) => x === id)) return closing.asked();
+      if (leaving.lastAsWritten(id)) return;
       // a structure from a document: its changes are in the document already
       const officeId = officeIdOf(state.tabsById[id]);
       if (officeId != null) {
         void letOfficeGo(officeId);
         closeTab(id);
         leaveIfOnlyForOffice(id);
-      } else if (state.tabsById[id]?.meta.dirty) setPendingClose({ kind: "tab", id });
-      else {
-        // (its jobs go on, as its saved workspace says: opened again, it picks them up)
-        const going = jobsIn([id]).length;
-        const label = state.tabsById[id]?.meta.label ?? "this workspace";
-        closeTab(id);
-        if (going) setNotice(`${going === 1 ? "A job" : `${going} jobs`} of "${label}" ${going === 1 ? "goes" : "go"} on. Open it again to see what ${going === 1 ? "it gives" : "they give"}.`);
-      }
+      } else leaving.closeTab(id);
     },
     // "+": a canvas, the page everything else is opened from
     add: () => {
@@ -1050,43 +989,10 @@ export default function App() {
           }}
         />
       )}
-      {pendingClose?.kind === "wait" && (
-        <QuestionLayer key="closing-once-saved">
-        <ConfirmDiscard
-          title={`Closing once ${writingSaid(writingShown.current)} saved`}
-          message={waitSaid(writingShown.current, unsavedTabs().length > 0, jobsIn(unsavedTabs()).length)}
-          discardLabel="Leave at once"
-          onCancel={closing.cancel}
-          onDiscard={() => void closing.atOnce()}
-        />
-        </QuestionLayer>
-      )}
-      {pendingClose && pendingClose.kind !== "wait" && (
+      {pendingClose && (
         // (a question about the whole window: asked in the window's own layer, over all else - layouts/QuestionLayer)
-        <QuestionLayer key="confirm-discard">
-        <ConfirmDiscard
-          title={
-            pendingClose.kind === "tab"
-              ? `Close "${state.tabsById[pendingClose.id]?.meta.label ?? "this tab"}"?`
-              : "Close Meno?"
-          }
-          message={
-            pendingClose.kind === "tab"
-              ? `Its changes have not been saved. Closing it throws them away${jobsSaid(jobsIn([pendingClose.id]).length, "it is")}.`
-              : `Some tabs have changes that have not been saved. Closing the window throws them away${jobsSaid(jobsIn(unsavedOf(pendingClose)).length, "they are")}.${writing.length ? ` ${stillSaved(writing)}` : ""}`
-          }
-          discardLabel="Close without saving"
-          onCancel={() => (pendingClose.kind === "window" ? closing.cancel() : setPendingClose(null))}
-          onDiscard={async () => {
-            const p = pendingClose;
-            // (the window: destroyed, not closed - close would only ask again - or restarted into the update)
-            if (p.kind === "window") return closing.discard();
-            setPendingClose(null);
-            await stopJobsOf([p.id]);
-            closeTab(p.id);
-          }}
-          onSave={savable(pendingClose) ? () => void (pendingClose.kind === "window" ? closing.save() : saveThenCloseTab(pendingClose.id)) : undefined}
-        />
+        <QuestionLayer key={pendingClose.kind === "wait" ? "closing-once-saved" : "confirm-discard"}>
+          <ConfirmDiscard {...leaving.question(pendingClose, pendingClose.kind === "wait" ? writingShown.current : writing)} />
         </QuestionLayer>
       )}
       </AnimatePresence>

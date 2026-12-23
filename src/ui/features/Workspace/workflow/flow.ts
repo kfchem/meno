@@ -544,14 +544,20 @@ function portKey(doc: Flow, step: number, port: string | undefined, named: boole
 /** The jobs a page's steps have waiting or running, by id (docs/WORKFLOWS.md, *When Meno closes*). */
 export const jobsUnderWay = (doc: Pick<Flow, "steps">): string[] => (doc.steps ?? []).flatMap((s) => s.running?.jobs.map((j) => j.id) ?? []);
 
+/** What the jobs a page's steps run change of it as they go on: the steps, and the texts their logs are shown in. */
+const JOBS_CHANGE: ReadonlySet<string> = new Set(["steps", "texts"]);
+
 /**
- * Whether what came of a page since it was saved, `saved` its state then and `now` its state now, is only what the jobs its file names
- * came to: that is had again as the file is opened, for it says they run. Not where anything was edited since, a conversation said
- * something more, or another job was begun, which the file does not name.
+ * Whether what came of a page since it was saved, `saved` its state then and `now` its state now, is only how the jobs its file names
+ * went on: that is had again as the file is opened, for it says they run. Not where anything was edited since, anything but its steps
+ * and their logs is another - a conversation that said more, a PDF's compounds come -, or another job was begun, which the file does
+ * not name.
  */
 export function onlyJobsSince(saved: WorkspaceDocument, now: WorkspaceDocument): boolean {
   const named = new Set(jobsUnderWay(saved));
-  return named.size > 0 && amendedState(saved) === now && now.conversations === saved.conversations && jobsUnderWay(now).every((j) => named.has(j));
+  if (!named.size || amendedState(saved) !== now || !jobsUnderWay(now).every((j) => named.has(j))) return false;
+  const [was, is] = [saved, now] as unknown as Record<string, unknown>[];
+  return Object.keys({ ...was, ...is }).every((k) => JOBS_CHANGE.has(k) || Object.is(was[k], is[k]));
 }
 
 /**
