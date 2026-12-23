@@ -10,7 +10,7 @@ import type { Answer, NameFound, NamedStructure } from "./chem/nameLookup";
 import type { EditorState, Model } from "./store/types";
 
 const SERVICE = "Names plugin";
-const ASKED = { name: SERVICE, purpose: "lookup:names@names.example.org" };
+const ASKED = { where: `at ${SERVICE}`, purposes: ["lookup:names@names.example.org"] };
 /** A second plugin that looks names up, asked beside it. */
 const OTHER = "Other names";
 
@@ -69,7 +69,7 @@ function editor() {
     );
     let answer!: (answers: Answer[]) => void;
     let signal!: AbortSignal;
-    const sent = sendLookUp(name, [ASKED], (s) => ((signal = s), new Promise<Answer[]>((r) => (answer = r))), ask, () => true, {
+    const sent = sendLookUp(name, ASKED, (s) => ((signal = s), new Promise<Answer[]>((r) => (answer = r))), ask, () => true, {
       inField: (answers) => void field.push(answers),
       draw: ({ f }) => void putDownFound(store, asked, drawn(), `Add ${f.title} (${f.id})`, () => ask.cancelled),
       say: (words) => said.push(words),
@@ -159,7 +159,7 @@ describe("a name looked up from Quick Add", () => {
     expect(b.letGo()).toBe(false);
     // (closing told twice - the press, then Quick Add fading: said once)
     quickAddClosed(b.ask, "elsewhere", (under) => goingOn.push(under));
-    expect(goingOn.map((u) => [u.name, u.services])).toEqual([["caffeine", [ASKED]]]);
+    expect(goingOn.map((u) => [u.name, u.where, u.purposes])).toEqual([["caffeine", ASKED.where, ASKED.purposes]]);
     let over = false;
     void goingOn[0].done.then(() => (over = true));
     await Promise.resolve();
@@ -198,7 +198,7 @@ describe("a name looked up from Quick Add", () => {
     const ask = quickAddAsk();
     let drawnNow!: () => void;
     const goingOn: LookUpUnderWay[] = [];
-    const sent = sendLookUp("aspirin", [ASKED], async () => [{ by: { id: "names", name: SERVICE }, found: { found: [aspirin], more: 0 } }], ask, () => true, {
+    const sent = sendLookUp("aspirin", ASKED, async () => [{ by: { id: "names", name: SERVICE }, found: { found: [aspirin], more: 0 } }], ask, () => true, {
       inField: () => {},
       draw: () => new Promise<void>((r) => (drawnNow = r)),
       say: () => {},

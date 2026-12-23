@@ -6,7 +6,7 @@ import { resolve, sameFormula, type Reading } from "./chem/resolve";
 import { groupRead } from "./utils/grow";
 import { failureSaid } from "../../../lib/plugins/failureSaid";
 import { SmilesNotRead } from "../../../lib/chem/smilesWhy";
-import { listSaid, onlyFound, unaskedIn, unaskedSaid, type Answer, type FoundBy } from "./chem/nameLookup";
+import { listSaid, onlyFound, unaskedIn, unaskedSaid, type Answer, type FoundBy, type LookUpAsked } from "./chem/nameLookup";
 
 /**
  * What came of it: drawn (null), or why not - and, where no plugin here reads it, the role the plugins online are offered for
@@ -186,11 +186,8 @@ export function readingSaid(r: Reading): string {
  */
 export type QuickAddAsk = { cancelled: boolean; closed: boolean; under?: LookUpUnderWay | null };
 
-/** Whom a name is asked of: its plugin's name, and the purpose it goes out for (./chem/nameLookup `lookupPurpose`), which the network's card for it goes by. */
-export type LookUpService = { name: string; purpose: string };
-
-/** A name being looked up: the name, of whom, since when, how it is let go of, and its end - answered and drawn or said, or let go of. */
-export type LookUpUnderWay = { name: string; services: readonly LookUpService[]; since: number; stop: () => void; done: Promise<void> };
+/** A name being looked up: the name, where, and the purposes it goes out for, which the network's card for it goes by (./chem/nameLookup `LookUpAsked`), since when, how it is let go of, and its end - answered and drawn or said, or let go of. */
+export type LookUpUnderWay = LookUpAsked & { name: string; since: number; stop: () => void; done: Promise<void> };
 
 export const quickAddAsk = (): QuickAddAsk => ({ cancelled: false, closed: false });
 
@@ -226,7 +223,7 @@ export function quickAddClosed(ask: QuickAddAsk, by: "escape" | "elsewhere", goe
  */
 export function sendLookUp(
   name: string,
-  services: readonly LookUpService[],
+  asked: LookUpAsked,
   look: (signal: AbortSignal) => Promise<Answer[]>,
   ask: QuickAddAsk,
   current: () => boolean,
@@ -241,7 +238,7 @@ export function sendLookUp(
   const done = lookedUp(name, look(going.signal), ask, () => current() && !going.signal.aborted, to).finally(() => {
     if (ask.under === under) ask.under = null;
   });
-  const under: LookUpUnderWay = { name, services, since: Date.now(), stop, done };
+  const under: LookUpUnderWay = { ...asked, name, since: Date.now(), stop, done };
   ask.under = under;
   return done;
 }
@@ -272,13 +269,14 @@ const has = (names: readonly string[]) => (names.length === 1 ? "has" : "have");
  * What is said of the answers to a name looked up, besides the compounds
  * found (`foundIn`): which services have none by this name - "PubChem has
  * no compound by this name", "PubChem and Nikkaji have …" - and each error,
- * in its plugin's words, after its name where several were asked. Each a
+ * in its plugin's words, after its name where several were asked and it
+ * does not begin with it. Each a
  * line under the field, in the order of the answers: none first, then
  * errors.
  */
 export function answersSaid(answers: readonly Answer[]): { none: string | null; errors: string[] } {
   const none = answers.filter((a) => "none" in a.found).map((a) => a.by.name);
-  const errors = answers.flatMap((a) => ("error" in a.found ? [answers.length > 1 ? `${a.by.name}: ${a.found.error}` : a.found.error] : []));
+  const errors = answers.flatMap((a) => ("error" in a.found ? [answers.length > 1 && !a.found.error.startsWith(a.by.name) ? `${a.by.name}: ${a.found.error}` : a.found.error] : []));
   return { none: none.length ? `${listSaid(none)} ${has(none)} no compound by this name` : null, errors };
 }
 

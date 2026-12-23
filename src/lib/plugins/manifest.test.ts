@@ -269,6 +269,19 @@ describe("a plugin's manifest", () => {
     expect(acceptManifest({ ...entrance, steps: [], reads: [], writes: [] })?.roles.map((r) => r.role)).toEqual(["outside-entrance"]);
   });
 
+  it("takes a dictionary of names on this computer only as all a plugin does, naming no hosts - with what names it takes, and a worker of its own", () => {
+    const here = { ...good, reads: [], kinds: [], roles: [{ role: "names-here", accepts: { characters: ["kana", "kanji", "latin"] } }] };
+    expect(acceptManifest(here)?.roles).toEqual([{ role: "names-here", programs: [], options: [], accepts: { characters: ["kana", "kanji", "latin"] } }]);
+    expect(newerOf(here)).toBeNull();
+    // (hosts named: it would be a service, and is none here)
+    for (const hosts of [["names.example.org"], []]) expect(acceptManifest({ ...here, roles: [{ ...here.roles[0], hosts }] }), JSON.stringify(hosts)).toBeNull();
+    // (another role beside it - the service's too, which goes out)
+    for (const more of [{ role: "names", hosts: ["names.example.org"] }, { role: "smiles" }]) expect(acceptManifest({ ...here, roles: [...here.roles, more] }), more.role).toBeNull();
+    expect(acceptManifest({ ...here, steps: [{ kinds: ["optimise"] }] })).toBeNull();
+    const plugin = pluginOf(acceptManifest(here)!);
+    expect(runs(plugin) && { roles: plugin.roles, hosts: plugin.roleHosts, accepts: plugin.roleAccepts }).toEqual({ roles: ["names-here"], hosts: undefined, accepts: { "names-here": { characters: ["kana", "kanji", "latin"] } } });
+  });
+
   it("takes the outside entrance's plugin with no worker: it brings a bridge, started in the Python of its own environment", () => {
     // (as its folder has it: a manifest, a lock and its bridge.py - no worker.py, and nothing in the manifest names one)
     const m = acceptManifest({ id: "door", name: "Door", version: "0.1.0", environment: "uv", roles: [{ role: "outside-entrance" }] });

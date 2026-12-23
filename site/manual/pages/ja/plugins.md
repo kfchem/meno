@@ -24,7 +24,7 @@
 
 設定の「Chemistry」には、プラグインが担当するMenoの処理（「Structures from SMILES, and SMILES from structures」「Structures in 3D, and their conformers」など）と、各処理を担当するプラグインが表示されます。同じ処理を行えるプラグインが2つある場合は、ここでどちらを使うかを選びます。たとえば「Structures read from pictures」は、MolScribeとMolNexTRのどちらでも行えます。プラグインごとの設定項目は、そのプラグインの下に表示されます（RDKitの「Conformers sought」など）。
 
-化合物名の検索だけは、担当するプラグインを選びません。名前を検索する各プラグインは、受け付ける名前の種類を示しています。入力した名前は、その名前を受け付けるすべてのプラグインで同時に検索されます。「A structure found by its name, in a database outside Meno」の下に、各プラグインが受け付ける名前（「Names in Latin letters, Greek letters and digits」など）とともに表示されます（[化合物名から構造式を挿入する](drawing#by-name)を参照）。
+化合物名の検索だけは、担当するプラグインを選びません。名前を検索する各プラグインは、受け付ける名前の種類を示しています。入力した名前は、その名前を受け付けるすべてのプラグインで同時に検索されます。ただし、コンピューターに辞書がある場合は辞書が先に検索され、オンラインでは辞書にない名前だけが検索されます。「A structure found by its name, in a database outside Meno」と「A structure found by its name, in a dictionary on this computer」の下に、各プラグインが受け付ける名前（「Names in Latin letters, Greek letters and digits」など）とともに表示されます（[化合物名から構造式を挿入する](drawing#by-name)を参照）。
 
 ## 削除する {#removing}
 
