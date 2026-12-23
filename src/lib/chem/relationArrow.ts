@@ -204,16 +204,35 @@ export function fromOutside(shape: Pick<PushShape, "start" | "c1" | "c2" | "end"
   return true;
 }
 
-/** R3, R6: each bond's line an arc crosses - which, how far along it, and at what angle (0 to 90 degrees). */
+/**
+ * R3, R6: each bond's line an arc crosses - which, how far along it, and at what angle (0 to 90 degrees). An arc crosses
+ * where its points go from one side of the bond to the other; a point exactly on the bond - the middle of an arc laid
+ * evenly over it - is on neither, and the arc crosses there if it goes on to the other side. A bond's very end is the
+ * bond's: an arc through an atom crosses the bonds there.
+ */
 export function crossingsOf(pts: readonly P[], segments: readonly (readonly [P, P])[]): { bond: number; along: number; angle: number }[] {
   const out: { bond: number; along: number; angle: number }[] = [];
-  for (let i = 1; i < pts.length; i++)
-    segments.forEach(([u, v], k) => {
-      const x = crossAt(pts[i - 1], pts[i], u, v);
-      if (!x) return;
-      const a = apart(sub(pts[i], pts[i - 1]), sub(v, u));
-      out.push({ bond: k, along: x.t, angle: Math.min(a, Math.PI - a) });
-    });
+  segments.forEach(([u, v], k) => {
+    const way = sub(v, u);
+    /** The last point to one side of the bond, and one on its line since. */
+    let from: { p: P; side: number } | null = null;
+    let on: P | null = null;
+    for (const p of pts) {
+      const side = cross(way, sub(p, u));
+      if (side === 0) {
+        on = p;
+        continue;
+      }
+      if (from && side > 0 !== from.side > 0) {
+        const at = on ?? add(from.p, mul(sub(p, from.p), from.side / (from.side - side)));
+        const t = dot(sub(at, u), way) / dot(way, way);
+        const a = apart(sub(p, from.p), way);
+        if (t > -1e-9 && t < 1 + 1e-9) out.push({ bond: k, along: t, angle: Math.min(a, Math.PI - a) });
+      }
+      from = { p, side };
+      on = null;
+    }
+  });
   return out;
 }
 
