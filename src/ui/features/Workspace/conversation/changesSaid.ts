@@ -1,5 +1,6 @@
 import type { WorkspaceDocument } from "../document";
 import type { Shown3D } from "./change";
+import { rowsChanged } from "./setRows";
 import { kindInfo } from "../workflow/kinds";
 
 /** What a turn's changes leave to say besides that it changed the page, as the card and the column say it alike. */
@@ -48,6 +49,9 @@ export function goneOf(was: Page, now: Page): Gone | undefined {
 }
 
 type Pt = { x: number; y: number };
+
+/** A row of a set, as the page keeps it. */
+type Row = NonNullable<NonNullable<Page["sets"]>[number]["members"]>[number];
 
 /** The atoms of a drawing in its structures, each a list of ids: atoms bonded, one way or another, are of one. */
 function structuresOf(model: Page["model"]): number[][] {
@@ -122,6 +126,8 @@ export function changesCounted(was: Page, now: Page, shown?: Shown3D): string {
   // (structures moved, turned or turned over - their atoms counted no further; and atoms moved each its own way)
   const how = { moved: 0, turned: 0, over: 0, atoms: 0 };
   const overAtoms = new Set<number>();
+  // (each structure moved whole, by its atoms: said with the sets it was moved out of and into)
+  const movedWhole = new Map<number, readonly number[]>();
   for (const s of structures) {
     const kept = s.filter((id) => atNow.has(id));
     if (!kept.length) continue;
@@ -132,6 +138,7 @@ export function changesCounted(was: Page, now: Page, shown?: Shown3D): string {
     if (h === "atoms") how.atoms += kept.filter((id) => atWas.get(id)!.x !== atNow.get(id)!.x || atWas.get(id)!.y !== atNow.get(id)!.y).length;
     else if (h !== "still") how[h]++;
     if (h === "over") for (const id of kept) overAtoms.add(id);
+    if (h === "moved") for (const id of kept) movedWhole.set(id, s);
   }
   // (what went: a structure whole, else its atoms; a bond between atoms that stay)
   const goneWhole = structures.filter((s) => s.every((id) => !atNow.has(id)));
@@ -223,14 +230,42 @@ export function changesCounted(was: Page, now: Page, shown?: Shown3D): string {
     ...some((now.steps ?? []).filter((s) => stepsWas.has(s.id) && JSON.stringify(stepsWas.get(s.id)!.options) !== JSON.stringify(s.options)).length, "step's options", "steps' options"),
     ...some(reshaped, "3D structure's shape", "3D structures' shapes"),
   ];
-  // (rows a set there was gained - a structure, a molecule or a picture it did not hold; a structure it held, though its atoms changed,
-  //  is none - said with the set, as a set added is said)
-  const grown = kept(was.sets, now.sets).map(([p, q]) => {
-    const held = new Set((p.members ?? []).flatMap((m) => ("structure" in m ? m.structure.map((id) => `s${id}`) : ["molecule" in m ? `m${m.molecule}` : `p${m.picture}`])));
-    return (q.members ?? []).filter((m) => ("structure" in m ? !m.structure.some((id) => held.has(`s${id}`)) : !held.has("molecule" in m ? `m${m.molecule}` : `p${m.picture}`))).length;
-  });
-  const rowsAdded = grown.reduce((n, k) => n + k, 0);
-  const setsGrown = grown.filter((k) => k > 0).length;
+  // (rows a set there was gained and lost - a structure, a molecule or a picture; a structure it held, though its atoms changed, is
+  //  none: one moved whole said as moved out of the set, or into it; any other gained said with the set, as a set added is said, and any
+  //  other lost, though still on the page, as taken out of it)
+  const rows = rowsChanged(was, now);
+  const movedRow = (m: Row) => ("structure" in m ? m.structure.map((id) => movedWhole.get(id)).find((s) => !!s) : undefined);
+  const onPage = (m: Row) => ("structure" in m ? m.structure.some((id) => atNow.has(id)) : "molecule" in m && idsOf(now.molecules3d).has(m.molecule));
+  const by = (which: "gained" | "lost", of: (m: Row) => boolean) => rows.map((r) => ({ set: r.set, rows: r[which].filter(of) })).filter((r) => r.rows.length);
+  const [movedOut, movedIn] = [by("lost", (m) => !!movedRow(m)), by("gained", (m) => !!movedRow(m))];
+  const structuresIn = (rs: typeof movedOut) => new Set(rs.flatMap((r) => r.rows.map((m) => movedRow(m)!)));
+  const [out, into] = [structuresIn(movedOut), structuresIn(movedIn)];
+  const across = [...out].filter((s) => into.has(s)).length;
+  const alone = how.moved - out.size - into.size + across;
+  const setsOf = (rs: typeof movedOut, not: ReadonlySet<readonly number[]>) => rs.filter((r) => r.rows.some((m) => !not.has(movedRow(m)!))).length;
+  const betweenSets = [
+    ...(out.size > across ? [`${counted(out.size - across, "structure", "structures")} out of ${counted(setsOf(movedOut, into), "set", "sets")}`] : []),
+    ...(into.size > across ? [`${counted(into.size - across, "structure", "structures")} into ${counted(setsOf(movedIn, out), "set", "sets")}`] : []),
+    ...(across ? [`${counted(across, "structure", "structures")} from one set to another`] : []),
+  ];
+  const grown = by("gained", (m) => !movedRow(m));
+  const rowsAdded = grown.reduce((n, r) => n + r.rows.length, 0);
+  const setsGrown = grown.length;
+  const taken = by("lost", (m) => !movedRow(m) && onPage(m));
+  const rowsTaken = taken.reduce((n, r) => n + r.rows.length, 0);
+  // (a set left holding nothing, and whether a step runs on it)
+  const emptied = rows.filter((r) => r.emptied).map((r) => r.set);
+  const feeding = emptied.filter((id) => (now.wires ?? []).some((w) => w.from.set === id));
+  const feeds = new Set((now.wires ?? []).filter((w) => feeding.includes(w.from.set)).map((w) => w.to.step)).size;
+  // ("it" where the clause before named that set alone)
+  const it = emptied.length === 1 && !across && !into.size && !taken.length && movedOut.length === 1 && movedOut[0].set === emptied[0];
+  const leftEmpty = !emptied.length
+    ? []
+    : [
+        `left ${it ? "it" : counted(emptied.length, "set", "sets")} empty${
+          feeding.length ? `, though ${feeds === 1 ? "a step runs" : `${feeds} steps run`} on ${emptied.length === 1 ? "it" : feeding.length === emptied.length ? "them" : feeding.length === 1 ? "one of them" : `${feeding.length} of them`}` : ""
+        }`,
+      ];
   // (what was shown otherwise, the view's: a molecule in 3D turned, or another of its frames shown)
   const turned3d = Object.keys(shown?.turns ?? {}).length;
   const framed3d = Object.keys(shown?.frames ?? {}).length;
@@ -250,12 +285,14 @@ export function changesCounted(was: Page, now: Page, shown?: Shown3D): string {
     ...(rowsAdded ? [`added ${counted(rowsAdded, "row", "rows")} to ${counted(setsGrown, "set", "sets")}`] : []),
     ...(wired ? [`wired ${wired === 1 ? "a set to a step" : `${wired} sets to steps`}`] : []),
     ...(unwired ? [`unwired ${unwired === 1 ? "a set from a step" : `${unwired} sets from steps`}`] : []),
-    ...(how.moved || movedSteps || movedSets ? [`moved ${listed([...some(how.moved, "structure", "structures"), ...some(movedSteps, "step", "steps"), ...some(movedSets, "set", "sets")])}`] : []),
+    ...(how.moved || movedSteps || movedSets ? [`moved ${listed([...some(alone, "structure", "structures"), ...some(movedSteps, "step", "steps"), ...some(movedSets, "set", "sets"), ...betweenSets])}`] : []),
+    ...(rowsTaken ? [`took ${counted(rowsTaken, "row", "rows")} out of ${counted(taken.length, "set", "sets")}`] : []),
     ...(how.atoms ? [`moved ${counted(how.atoms, "atom", "atoms")}`] : []),
     ...(how.turned || turned3d ? [`turned ${listed([...some(how.turned, "structure", "structures"), ...some(turned3d, "3D structure", "3D structures")])}`] : []),
     ...(framed3d ? [`showed another frame of ${counted(framed3d, "3D structure", "3D structures")}`] : []),
     ...(how.over ? [`turned ${counted(how.over, "structure", "structures")} over`] : []),
     ...(removed.length ? [`removed ${listed(removed)}`] : []),
+    ...leftEmpty,
   ];
   const said = clauses.length ? listed(clauses) : "changed the page";
   return `${said[0].toUpperCase()}${said.slice(1)}, as one undo step.`;

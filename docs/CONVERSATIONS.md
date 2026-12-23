@@ -882,11 +882,20 @@ one change set.
   drag's release settles them (docs/WORKFLOWS.md, *A set holds its
   members, in order*): each set's frame fitted to what it holds, so that
   it goes with the only structure in it (a side sized by hand held, as
-  ever); a structure moved clear out of it no longer its member; what no
+  ever); a structure moved clear out of it no longer its member, one moved
+  into it its member now; what no
   set holds eased off a set's frame or a conversation's card it lies over;
   a set that a frame grew over moved clear, with what it holds. The answer
   names what was so moved besides, and how far (`movedAside`:
   `structure:12` by 1.5 to the right), and it is lit with what was named.
+  A step runs on what its set holds, and after a drag the person sees what
+  that is; here it is said. The answer names what left which set
+  (`leftSet`), what joined which (`joinedSet`), and a set that holds
+  nothing now with the steps in the frame that take it (`emptied`, a
+  delete's answer too); the card counts them: *Moved a structure out of a
+  set and left it empty, though a step runs on it, as one undo step*,
+  *Moved a structure into a set*, *Moved a structure from one set to
+  another* (`conversation/setRows`).
   A set seen by the conversation whose frame reaches past the
   conversation's is fitted too, where no side of it goes further out than
   it was; one whose middle lies outside is not resized: such a move is

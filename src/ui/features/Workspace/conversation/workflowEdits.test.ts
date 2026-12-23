@@ -204,6 +204,18 @@ describe("a conversation moves a workflow's parts", () => {
     expect([dragged.x0, dragged.y0, dragged.x1, dragged.y1].map((v) => Math.round(v * 1000) / 1000)).toEqual([3.995, -1.4, 10.295, 2.287]);
   });
 
+  it("moves the only structure of a set out of it: the answer names the set that is empty now and the step that takes it, the card says so", async () => {
+    const p = page();
+    await p.turn("change", { command: "move", ids: ["structure:1"], by: { x: 0, y: 15 } });
+    expect(p.answers()[0]).toMatchObject({ ok: true, answer: { leftSet: [{ id: "structure:1", set: `set:${p.held}` }], emptied: [{ id: `set:${p.held}`, takenBy: [`step:${p.filter}`] }] } });
+    expect(p.doc.getState().wires!.map((w) => w.from.set)).toEqual([p.held, p.far]);
+    expect(p.talking().changes).toBe("Moved a structure out of a set and left it empty, though a step runs on it, as one undo step.");
+    // (moved back into it: its row again, and the step has it)
+    await p.turn("change", { command: "move", ids: ["structure:1"], by: { x: 0, y: -15 } });
+    expect(p.answers()[1]).toMatchObject({ ok: true, answer: { joinedSet: [{ id: "structure:1", set: `set:${p.held}` }] } });
+    expect(p.answers()[1].answer).not.toHaveProperty("emptied");
+  });
+
   it("moves a Repeat with the steps it holds and the sets they give, each once", async () => {
     const p = page();
     p.doc.edit("repeat", (d) => {

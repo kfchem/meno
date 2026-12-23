@@ -347,8 +347,64 @@ describe("a conversation moves", () => {
         await p.turn(args);
         expect(set(p).members).toEqual([]);
         expect(frame(p)).toEqual(was);
+        // (said, as a drag shows it: to the model by name, on the card by count)
+        expect(p.answers()[0]).toMatchObject({ ok: true, answer: { leftSet: [{ id: "structure:1", set: "set:1" }], emptied: [{ id: "set:1" }] } });
+        expect(p.answers()[0].answer).not.toHaveProperty("joinedSet");
+        expect(p.talking().changes).toBe("Moved a structure out of a set and left it empty, as one undo step.");
         expect(set(p)).toEqual(set(dragged(inSet(), by)));
       }
+    });
+
+    it("loses one of two moved clear out of it, the other still its row - said so, and no set said to be empty", async () => {
+      const by = { x: 0, y: 12 };
+      const want = dragged(inSet(true), by).doc.getState();
+      for (const args of ways(by)) {
+        const p = inSet(true);
+        await p.turn(args);
+        expect(p.doc.getState().sets).toEqual(want.sets);
+        expect(set(p).members!.map((m) => ("structure" in m ? m.structure : null))).toEqual([[21, 22, 23]]);
+        expect(p.answers()[0].answer).toMatchObject({ leftSet: [{ id: "structure:1", set: "set:1" }] });
+        expect(p.answers()[0].answer).not.toHaveProperty("emptied");
+        expect(p.talking().changes).toBe("Moved a structure out of a set, as one undo step.");
+      }
+      // (one moved within it is no row lost or gained: nothing said of it)
+      const p = inSet(true);
+      await p.turn(ways({ x: -1, y: 1.5 })[0]);
+      expect(Object.keys(p.answers()[0].answer as object)).toEqual(["moved", "by"]);
+    });
+
+    it("takes in a structure moved into it, as a drag's release does - said so", async () => {
+      const by = { x: -20, y: 1 };
+      const copy = placedAt(21, 20);
+      const want = dragged(withCopy(20, 0, false), by, copy).doc.getState();
+      for (const args of ways(by, copy)) {
+        const p = withCopy(20, 0, false);
+        await p.turn(args);
+        expect(p.doc.getState().sets).toEqual(want.sets);
+        expect(set(p).members!.flatMap((m) => ("structure" in m ? [m.structure[0]] : [])).sort((x, y) => x - y)).toEqual([1, 21]);
+        expect(p.answers()[0].answer).toMatchObject({ joinedSet: [{ id: "structure:21", set: "set:1" }] });
+        expect(p.answers()[0].answer).not.toHaveProperty("leftSet");
+        expect(p.talking().changes).toBe("Moved a structure into a set, as one undo step.");
+      }
+    });
+
+    it("hands a structure over to the set it is moved into, and says which is empty then", async () => {
+      const by = { x: 20, y: 1 };
+      const want = dragged(withCopy(20, 0, true), by).doc.getState();
+      for (const args of ways(by)) {
+        const p = withCopy(20, 0, true);
+        await p.turn(args);
+        expect(p.doc.getState().sets).toEqual(want.sets);
+        expect(p.answers()[0].answer).toMatchObject({ leftSet: [{ id: "structure:1", set: "set:1" }], joinedSet: [{ id: "structure:1", set: "set:2" }], emptied: [{ id: "set:1" }] });
+        expect(p.talking().changes).toBe("Moved a structure from one set to another and left a set empty, as one undo step.");
+      }
+    });
+
+    it("is said to be empty too where its only structure is deleted", async () => {
+      const p = inSet();
+      await p.turn({ command: "delete", ids: ["structure:1"] });
+      expect(p.answers()[0].answer).toMatchObject({ deleted: ["structure:1"], emptied: [{ id: "set:1" }] });
+      expect(p.talking().changes).toBe("Removed a structure and left a set empty, as one undo step.");
     });
 
     it("eases what it comes to lie over aside, as the drag's release does - the answer saying what, and by how far", async () => {
@@ -531,6 +587,15 @@ describe("the card's words for a turn's changes", () => {
     const one = { ...was, sets: [{ ...was.sets[0], members: [...was.sets[0].members, { picture: 4 }] }, was.sets[1]] };
     expect(changesCounted(was, one)).toBe("Added a row to a set, as one undo step.");
     // (a set made with its rows: the set alone)
+    // (a structure of the page taken in or let go without being moved itself; two sets emptied, one or both taken by a step)
+    const none = { ...was, sets: was.sets.map((b) => ({ ...b, members: [] })) };
+    expect(changesCounted(none, was)).toBe("Added 2 rows to a set, as one undo step.");
+    expect(changesCounted(was, none)).toBe("Took a row out of a set and left a set empty, as one undo step.");
+    const both = { ...was, sets: [{ ...was.sets[0], members: [{ structure: [1, 2, 3] }] }, { ...was.sets[1], members: [{ structure: [1, 2, 3] }] }] };
+    const wires = (sets: number[]) => sets.map((set, k) => ({ id: k + 1, from: { set }, to: { step: 9, port: "set" } }));
+    const wired = (sets: number[]) => changesCounted({ ...both, wires: wires(sets) }, { ...none, wires: wires(sets) });
+    expect(wired([1])).toBe("Took 2 rows out of 2 sets and left 2 sets empty, though a step runs on one of them, as one undo step.");
+    expect(wired([1, 2])).toBe("Took 2 rows out of 2 sets and left 2 sets empty, though a step runs on them, as one undo step.");
     const made = { ...was, sets: [...was.sets, { id: 3, ...frame, members: [{ picture: 4 }] }] };
     expect(changesCounted(was, made)).toBe("Added a set, as one undo step.");
   });

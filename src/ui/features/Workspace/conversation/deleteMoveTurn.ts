@@ -15,7 +15,7 @@
  * A refusal's first sentence is the person's, on the card: no name, no form. What follows it is the model's.
  */
 import type { WorkspaceDocument } from "../document";
-import type { Caption } from "../store/types";
+import type { Caption, Member } from "../store/types";
 import { readRef, refText } from "../../../../lib/chem/reference";
 import { relationAtoms, type Relation } from "../../../../lib/chem/relation";
 import { refPageOf } from "../utils/relations";
@@ -24,6 +24,7 @@ import { turned } from "../utils/selection";
 import { stepBox } from "../utils/frameAlone";
 import type { Box } from "../utils/extent";
 import { holdsOwn, inside, setMembers } from "../workflow/entries";
+import { rowsChanged } from "./setRows";
 import { readsOtherwise, type Changed, type Lit, type PageCalls, type Planned, type ReadNow } from "./change";
 import { inScope, placingFrameOf, SEEN_KINDS, seenId, structureHolding, wordsSeen, type InScope, type Scope } from "./scope";
 import { NO_SUCH, RELATION_KIND, structureRead } from "./tools";
@@ -288,6 +289,8 @@ export function makeDelete(d: () => WorkspaceDocument, calls: PageCalls, scope: 
     return ("atom" in r && (!atomsNow.has(r.atom) || hydrogensLet.has(ref))) || ("bond" in r && !bondsNow.has(r.bond));
   };
   const reads = readsOtherwise(readBefore, readsOf(after, s1, touchedAtoms), { gone });
+  // (a set whose last row was deleted: a step that takes it has nothing to run on)
+  const { emptied } = rowsMoved(before, after, scope);
   return {
     ok: true,
     value: {
@@ -296,6 +299,7 @@ export function makeDelete(d: () => WorkspaceDocument, calls: PageCalls, scope: 
       ...(removed.length ? { removed } : {}),
       ...(retied.length ? { retied } : {}),
       ...(left.length ? { left } : {}),
+      ...(emptied ? { emptied } : {}),
       ...reads,
     },
   };
@@ -422,7 +426,7 @@ let moves = 0;
  * moved, the frames are settled as the drag's release settles them (`settleFrames`): each set's frame fitted to what it holds, a
  * Repeat's to its steps, what no set holds eased off a frame or a conversation's card it lies over, and a set a frame grew over moved
  * clear of it. The atoms moved and their bonds are lit, those the settle moved with them. Its answer: what moved, what the settle moved
- * aside (`movedAside`), and what reads otherwise now - a centre an atom moved across, which H a drawn H is - as `set`'s says it.
+ * aside (`movedAside`), what is no longer a set's row or is one now (`rowsMoved`), and what reads otherwise now - a centre an atom moved across, which H a drawn H is - as `set`'s says it.
  */
 export function makeMove(d: () => WorkspaceDocument, calls: PageCalls, scope: Scope, p: MovePlan): Changed {
   const before = d();
@@ -451,7 +455,7 @@ export function makeMove(d: () => WorkspaceDocument, calls: PageCalls, scope: Sc
   const after = d();
   const aside = movedAside(put, after, scope);
   const reads = readsOtherwise(readBefore, readsOf(after, inScope(after, scope), all));
-  return { ok: true, value: { moved: p.names, ...(p.by ? { by: p.by } : {}), ...(aside.things.length ? { movedAside: aside.things } : {}), ...reads }, lit: litAround(after, new Set([...all, ...aside.atoms])) };
+  return { ok: true, value: { moved: p.names, ...(p.by ? { by: p.by } : {}), ...(aside.things.length ? { movedAside: aside.things } : {}), ...rowsMoved(before, after, scope), ...reads }, lit: litAround(after, new Set([...all, ...aside.atoms])) };
 }
 
 /**
@@ -504,6 +508,31 @@ function movedAside(put: WorkspaceDocument, after: WorkspaceDocument, scope: Sco
   eased("molecule", s.molecule, told.molecules, molecule);
   eased("picture", s.picture, told.pictures, picture);
   return { things, atoms };
+}
+
+/**
+ * What a move - or a delete - did to the rows of the sets in scope, by name: what left which set (`leftSet`), what joined which (`joinedSet`), and each set
+ * that holds nothing now, with the steps in scope that take it (`emptied`) - a step runs on what its set holds. None of them where nothing
+ * did.
+ */
+function rowsMoved(before: WorkspaceDocument, after: WorkspaceDocument, scope: Scope) {
+  const s = inScope(after, scope);
+  const nameOf = (m: Member): string[] => {
+    if ("molecule" in m) return s.molecule.includes(m.molecule) ? [refText({ thing: "molecule", id: m.molecule })] : [];
+    if ("picture" in m) return s.picture.includes(m.picture) ? [refText({ thing: "picture", id: m.picture })] : [];
+    const id = m.structure.map((a) => structureHolding(s, a)).find((x) => x !== undefined);
+    return id === undefined ? [] : [refText({ structure: id })];
+  };
+  const rows = rowsChanged(before, after).filter((r) => s.set.includes(r.set));
+  const said = (which: "gained" | "lost") => rows.flatMap((r) => r[which].flatMap(nameOf).map((id) => ({ id, set: refText({ thing: "set", id: r.set }) })));
+  const [leftSet, joinedSet] = [said("lost"), said("gained")];
+  const emptied = rows
+    .filter((r) => r.emptied)
+    .map((r) => {
+      const steps = [...new Set((after.wires ?? []).flatMap((w) => (w.from.set === r.set && s.step.includes(w.to.step) ? [w.to.step] : [])))];
+      return { id: refText({ thing: "set", id: r.set }), ...(steps.length ? { takenBy: steps.map((id) => refText({ thing: "step", id })) } : {}) };
+    });
+  return { ...(leftSet.length ? { leftSet } : {}), ...(joinedSet.length ? { joinedSet } : {}), ...(emptied.length ? { emptied } : {}) };
 }
 
 /** A length as `read` gives places: to a hundredth. */
