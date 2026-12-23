@@ -153,7 +153,7 @@ const SCRIPTS: Record<string, { schema: Schema; full: object; check: (manifest: 
     ],
   },
   "build-document": {
-    schema: documentV1 as Schema,
+    schema: documentV1 as unknown as Schema,
     full: documentFull,
     check: async (m) => documentChecked(m),
     wrong: [
@@ -338,7 +338,7 @@ describe("what a manifest's words stand for", () => {
   it("the styles are the app's list of styles, and the resolutions those Settings offers", () => {
     const styles = STYLE_PRESETS.map((p) => p.id);
     expect((drawV1 as Schema).definitions!.style.enum).toEqual(styles);
-    expect((documentV1 as Schema).properties!.style.enum).toEqual(styles);
+    expect((documentV1 as unknown as Schema).properties!.style.enum).toEqual(styles);
     expect((stillV1 as Schema).definitions!.figure.properties!.dpi.enum).toEqual([...PICTURE_DPIS]);
     // (what the schemas say of a field left out)
     expect([styles[0], DEFAULT_APP_SETTINGS.pictures.dpi]).toEqual(["meno", 600]);
