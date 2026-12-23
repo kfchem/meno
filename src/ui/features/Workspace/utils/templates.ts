@@ -4,8 +4,8 @@
  * Quick Add's field. Kept in Settings (lib/settings/appSettings
  * `SavedTemplate`) as Meno's own record of what a copy takes (./copyPaste
  * `recordText`), and read as that record is each time it is used - its
- * places, wedges and configuration, charges, labels, colours and fills with
- * it, and one saved by an earlier Meno brought to the form of the day.
+ * places, wedges and configuration, charges, labels, colours, fills and
+ * aromatic circles with it, and one saved by an earlier Meno brought to the form of the day.
  */
 import { labelTaken } from "../../../../lib/chem/abbreviations";
 import { styleOf } from "../../../../lib/chem/style";
@@ -23,7 +23,7 @@ import { atomsTaken } from "./selection";
 export type TemplateOf = { atoms: readonly number[]; arrows: readonly number[]; pluses: readonly number[]; captions: readonly number[] };
 
 /** The state a template is taken from. */
-type Page = Pick<EditorState, "model" | "relations" | "ringFills" | "arrows" | "pluses" | "captions" | "docStyle">;
+type Page = Pick<EditorState, "model" | "relations" | "ringFills" | "aromaticEnabled" | "aromaticRings" | "arrows" | "pluses" | "captions" | "docStyle">;
 
 /** What the selection gives a template (`TemplateOf`) - and whether anything selected is not of the drawing, and so is not kept (`more`: a molecule in 3D, a picture, a step). */
 export function templateSelected(st: EditorState): { of: TemplateOf; more: boolean } {
@@ -51,7 +51,8 @@ const withChosen = <T extends { id: number }>(list: readonly T[] | undefined, al
  */
 export function templateTaken(st: Page, of: TemplateOf): Drawn | null {
   // (the drawing as it is shown: of a stack of drawings, the record on show)
-  const shown = drawnOf({ model: st.model, relations: st.relations, ringFills: st.ringFills, arrows: st.arrows, pluses: st.pluses, captions: st.captions });
+  const { model, relations, ringFills, aromaticEnabled, aromaticRings } = st;
+  const shown = drawnOf({ model, relations, ringFills, aromaticEnabled, aromaticRings, arrows: st.arrows, pluses: st.pluses, captions: st.captions });
   const part = partToCopy(shown, { atoms: new Set(of.atoms), bonds: new Set() }, null);
   if (!part) return null;
   const arrows = withChosen(part.arrows, st.arrows, of.arrows).map(({ atomMap: _m, ...a }) => a);
@@ -64,6 +65,7 @@ export function templateTaken(st: Page, of: TemplateOf): Drawn | null {
     bonds: part.bonds.map(({ unsure: _u, ...b }) => b),
     ...(part.relations?.length ? { relations: part.relations } : {}),
     ...(part.ringFills ? { ringFills: part.ringFills } : {}),
+    ...(part.aromaticRings ? { aromaticRings: part.aromaticRings } : {}),
     ...(arrows.length ? { arrows } : {}),
     ...(pluses.length ? { pluses } : {}),
     ...(captions.length ? { captions } : {}),
@@ -86,6 +88,7 @@ export function templateDrawing(t: SavedTemplate): Drawn | null {
           bonds: r.bonds,
           ...(r.relations?.length ? { relations: r.relations } : {}),
           ...(r.ringFills ? { ringFills: r.ringFills } : {}),
+          ...(r.aromaticRings ? { aromaticRings: r.aromaticRings } : {}),
           ...(r.arrows?.length ? { arrows: r.arrows } : {}),
           ...(r.pluses?.length ? { pluses: r.pluses } : {}),
           ...(r.captions?.length ? { captions: r.captions } : {}),

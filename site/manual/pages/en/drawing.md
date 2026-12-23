@@ -82,6 +82,7 @@ Double-click empty space and choose *Chain* from the icons, or choose *Chain fro
 - Lead it round a hexagon, back to where it went through, and it closes a six-membered ring.
 - Lead it on round the next hexagon, over the bond the two share, and it closes that ring too: fused rings - naphthalene, phenanthrene - come in one stroke.
 - Rings of other sizes, such as a cyclopentane, are drawn bond by bond, or typed by their size in the field ([above](#quick-add)).
+- To draw a benzene or other aromatic six-membered ring with a circle, rest the pointer in the middle of the ring for a moment, then click: the circle takes the place of the double bonds. Do the same again, and the double bonds are back.
 
 ## A chair {#projections}
 
