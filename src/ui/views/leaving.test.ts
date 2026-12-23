@@ -45,7 +45,7 @@ function windowOf(tabs: Record<string, string[]>) {
           async (asks) => {
             const written = store.getState().writing();
             tabWrites(id, written);
-            const how = await new Promise<string>((end) => saves[id].push({ asks, end: async (h = "saved") => (end(h), await vi.advanceTimersByTimeAsync(1)) }));
+            const how = await new Promise<string>((end) => saves[id].push({ asks, end: async (h = "saved") => (end(h), void (await vi.advanceTimersByTimeAsync(1))) }));
             if (how === "saved") doc.markSaved(written);
             if (how === "fails") throw new Error("made up: the disk is full");
             return how === "saved";
