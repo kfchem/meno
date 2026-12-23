@@ -23,7 +23,8 @@ Blender plugin, in Settings, *Plugins*). A card over the canvas asks:
 - **Picture** or **Film**.
 - Meno's own choices, whoever renders:
   - a film's motion: Meno's own - **turning** once round, about the
-    page's up, each molecule in place; **through its frames**, where one
+    page's up, each molecule in place - structures superposed as one,
+    about the first of them; **through its frames**, where one
     has several, each blended into the next (a conformer set's shown one
     after another, none being a step on the way to the next); or **in the
     vibration** shown, from its calculation's list - only those that can
@@ -117,6 +118,10 @@ down -Z (3.4). Built by `render/renderScene.ts`:
   points), each held till the next; the grey mark beside the render's
   frame on the page then says so as it is pointed at ("Ribbons move every
   4th frame").
+- **Superposed structures** (docs/WORKSPACE.md, *Superposition*): each
+  where and as it stands, in its own colour. Told apart by paleness, the
+  others' materials are their colours mixed with white by as much as the
+  canvas shows them paler: solid, not see-through.
 - **Lines on its balls**, where its look draws them (`ballLines`): great
   circles about the molecule's own axes - x and y, or all three - each a
   thin ring (`lib/scene/shapes.ts` `unitRing`) lying on its ball, as wide

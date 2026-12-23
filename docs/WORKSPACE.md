@@ -2714,26 +2714,31 @@ below).
 - **Told apart.** By colour: each has a colour of its own, taken by its
   carbons and its ribbon, the other elements keeping theirs - teal,
   orange, purple, and so on (`LAID_COLOURS`): the first of them those that
-  no common element has, so that a carbon is not taken for a nitrogen. Or
-  by paleness: the first as it is and the others paler, as conformers shown
-  together are. *Told apart by* on their menu chooses. Each keeps its own
+  no common element has, so that a carbon is not taken for a nitrogen.
+  Iron, copper, phosphorus and selenium are drawn in colours near the
+  orange: where one of the structures has such an atom, orange is given
+  after all the others. Or by paleness: the first as it is and the others
+  paler, as conformers shown together are. *Told apart by* on their menu chooses. Each keeps its own
   look either way, and separated, its own colours are back.
 - **Its chip**, under the lowest of them, says the RMSD and over how many
   atoms - for chains, over the alpha carbons kept - and for three or more,
   from the least to the most. Clicked, it has a row for each by its
   colour: its RMSD, the RMSD over all that were aligned where pairs were
   left out, what it was laid by, the centres and double bonds that are the
-  other way round, and whether every way of pairing was tried. A molecule
-  with frames has its own chip under that one, and the signs of their
-  notices stand in one row at the corner of them all.
+  other way round, and whether every way of pairing was tried. That row
+  says its name too, so a chip of its own that says no more than the name
+  fades out while they are superposed. One with frames keeps its own, under
+  the one they share, and the signs of their notices stand in one row at
+  the corner of them all. The chips' room counts as theirs: what is put on
+  the page later is put clear of it.
 - **Changed after.** An atom deleted that was one of a pair: the pairs
   left are what it is laid by now, and the number is theirs; of a chain,
   or with fewer than three pairs left, there is no number any more, and
   the chip says so. The structure stays where it is seen. The one the
   others are on deleted: the others stay as they are, without a number.
   One left alone is a molecule as any other.
-- **Taken apart.** *Separate*, on their menu: each goes back beside the
-  first, turned as it is seen. *Superpose* again lays them anew. Each is
+- **Taken apart.** *Separate*, on their menu: each goes to the free place
+  nearest the first, over nothing on the page, turned as it is seen. *Superpose* again lays them anew. Each is
   one step to undo.
 - **Copied and saved.** Copied and pasted, all of them are superposed; one
   alone is a molecule by itself. A picture and a film show them as the
