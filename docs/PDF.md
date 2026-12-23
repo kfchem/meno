@@ -2712,14 +2712,14 @@ Built in `utils/pdfReadingNotice`, told by `utils/compoundIndex`
 
 Every structure a PDF draws, numbered or not, in one set beside it: a row
 for each structure, with all its numbers and every place the PDF draws it -
-to check, to copy out, or to wire into a step (*Conformers*, *Remove duplicates*):
-the rows read with certainty from the set's own port, those to check
-from its *To check*.
+to check, to put on the page, to write as an SD file, to copy out, or to
+wire into a step (*Conformers*, *Remove duplicates*): the rows read with
+certainty from the set's own port, those to check from its *To check*.
 
 **How a chemist uses it.**
 
-- **Finding it.** The PDF's right-click menu on the page: *Compounds as a
-  set*, under *Write on it*.
+- **Finding it.** The PDF's right-click menu, on the page or in the column:
+  *Compounds as a set*.
 - **Doing it.** Chosen, a set named "Compounds of" the PDF's name is put
   beside the PDF, to its right and level with its top where that is clear,
   and opened as a table in the column. The PDF's pages are then gone
@@ -2727,8 +2727,11 @@ from its *To check*.
   and the set fills as each page is read; the table's head says how far
   it is ("12 compounds · reading p. 4 of 9") while its pages are being
   read, and no more once none is: a page that could not be read is left,
-  not said to be reading. Chosen again, the same set is opened, any page
-  left gone through again, and filled on from where it was.
+  not said to be reading. A figure that is a picture gives no structure,
+  and the head says how many there are ("3 figures are pictures"), their
+  pages where the pointer rests on it. Chosen again, the same set is
+  opened, any page left gone through again, and filled on from where it
+  was.
 - **Seeing it.** One row for each structure (the maintainer's ruling):
   - its numbers as the PDF prints them - each its caption's own picture,
     drawn from the PDF, never a number Meno writes;
@@ -2754,11 +2757,23 @@ from its *To check*.
   line), or a part of the drawing Meno did not read with certainty (its
   mark on the page says which). There are no groups and no lines over
   them; the table's head counts the compounds alone ("8 compounds"), the
-  signs saying which to check. Rows are chosen as in any of the column's
-  tables, and *Copy* puts those chosen - *Copy all* where none is - on the
-  clipboard as text, in the table's order, a line each under a line naming
-  the columns: number, SMILES and page ("1, 1'", "CCO", "3, 7"), tabs
-  between.
+  signs saying which to check.
+- **Sending rows on.** Rows are chosen as in any of the column's tables,
+  and go on in the table's order, whichever column it is ordered by:
+  - *Put on the page* copies those chosen to a set of their own, named
+    "From" and this set's name, beside it where that is clear, and shows
+    it. Each row is drawn as it is here, and keeps its numbers, its pages
+    and why it is to check, so the new set opens as the same table, with
+    the same two ports. It is a set of copies: an edit in one is not in
+    the other, and nothing the PDF's reading finds later comes into it.
+    Words tied to a structure on the page stay with the one they are on.
+  - *Export...* writes those chosen - *Export all...* where none is - in
+    Export's own card, an SD file suggested: a record each, as drawn, with
+    its numbers, its pages, the PDF's name and why it is to check
+    (docs/FILE-IO.md, *An SD file of a PDF's compounds*).
+  - *Copy* puts those chosen - *Copy all* where none is - on the clipboard
+    as text, a line each under a line naming the columns: number, SMILES
+    and page ("1, 1'", "CCO", "3, 7"), tabs between.
 - **Wiring it on.** The set gives from two ports on its right side: its
   own, half way down, gives the rows that need no check, and *To check*,
   a port's step below and named so, the rows with the warning sign - by
@@ -2774,8 +2789,11 @@ from its *To check*.
   rows and all; *Redo* brings it back filled. What the reading finds is
   learnt of the PDF, not done by the chemist, and comes in as a step's
   results do, with no undo step of its own. A row taken out of the set
-  (deleted, or dragged out) is not put back while the workspace is open;
-  an edited row keeps the chemist's drawing and only gains places.
+  (deleted, or dragged out) is not put back, the workspace saved and
+  opened again included - until the set is emptied and asked for again,
+  which fills it anew, or a conversation is asked for that number. An
+  edited row keeps the chemist's drawing and only gains places. *Put on
+  the page* is one step too.
 - **Asked of a conversation.** A conversation that may propose changes puts
   the compounds it names by their numbers in the same set - or one made as
   this one is - as one step that waits for *Keep* or *Discard*, the PDF's
@@ -2821,7 +2839,11 @@ structure's box, its caption's, its number, the place the text names a
 family's member, and why it is to be checked. They are saved with the
 workspace and read back as data, a source whose region does not read left
 out and counted; two rows joined by an edit keep both's sources. The set
-is told as the PDF's by these sources - no field of its own.
+itself says which PDFs it is filled from and every place a row was put
+from (`WorkflowSet.compounds`), so that a row taken out stays out; a set
+of a workspace saved before it said so is told as the PDF's by its rows'
+sources, and says it from the next filling on. A set of rows put on the
+page says it is filled from none.
 
 **How it is built.** `utils/compoundIndex` (the PDF's index of its
 numbers, which now says when it grows, how far through its pages it is
@@ -2829,21 +2851,24 @@ and whether it is going through them now, and which figures were
 pictures), `utils/compoundSet` (the rows, pure),
 `utils/compoundSetPage` (the set on the page, filled), `utils/compoundSetFill`
 (the menu's command, and the filling as the index grows),
-`workflow/CompoundSetTableBody` (the table), `utils/rowCheck` (which
+`workflow/CompoundSetTableBody` (the table), `utils/compoundSetPage`
+`chosenAsSet` (*Put on the page*), `utils/compoundsExported` and
+`utils/compoundItems` (what *Export...* writes), `utils/rowCheck` (which
 rows are to check, for the table's sign and the *To check* port alike;
 the ports' rows: flow `wiredMembers`). The known answers are read
 from a PDF made of Meno's own drawings by the figure script
 (scripts/figure), printed with its words kept as words, and read by the
-app's PDF reader (`utils/compoundSetPdf.test.ts`).
+app's PDF reader (`utils/compoundSetPdf.test.ts`); the SD file written
+from its rows is read back atom by atom, by Meno's reader and by one that
+knows only a record's columns (`utils/compoundsSent.test.ts`).
 
-**Not yet.** The column's own PDF menu does not offer it - the page's
-does. A family's generic drawing goes into a step as drawn, its R group
+**Not yet.** A family's generic drawing goes into a step as drawn, its R group
 and all, so *Conformers* cannot make it in 3D. Each figure is read as the
 column reads it, when the hands rest: a set asked for while the chemist
 goes on working fills a little later. The set grows downward as rows come,
-and may come to lie over what is under it. The rows a chemist took out are
-remembered while the workspace is open: chosen again after it is opened
-anew, the menu's command puts them back.
+and may come to lie over what is under it. A row put from a drawing that
+is read otherwise later - its box another - is a place not seen before,
+and comes in again even if it was taken out.
 
 ### A picture read (part B, built 2026-10-11)
 

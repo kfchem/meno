@@ -1135,6 +1135,19 @@ As this part of step 5 was built (#155, from main beside step 3):
     no records: what a set holds off the page is not written there, and
     Export says so ("N structures this set holds off the page were not
     written; export the set as SD to write them all").
+  - **An SD file of a PDF's compounds** (docs/PDF.md, *A PDF's compounds
+    as a set*) - rows chosen in their table, in the table's order, or
+    their set selected - has a record for each, as drawn, titled with the
+    numbers the PDF gives it ("1, 1'"), and where it gives none, with that
+    and the page ("no number, p. 3"): never a number Meno counts. Its data
+    items, before those of its record: `Number`, its numbers, none where
+    it has none; `Pages`, the pages that draw it ("3, 7"), a line for each
+    PDF; `PDF`, those PDFs' names in the same order, where any of them is
+    on the page; and `To check`, why it is still to check, only where it
+    is. A property of such a compound's under one of these four names is
+    written with "(property)" after it, as for Meno's other items; of any
+    other structure they are plain names, written as they are. A family's
+    generic drawing is written as drawn, its R group an atom named `R`.
   - **SVG** takes no options yet. Whatever a document gives it as text -
     labels, words, a typeface's name, a colour - is escaped, in elements
     and in attributes alike, and a character outside the range XML takes

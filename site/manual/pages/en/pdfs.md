@@ -57,6 +57,21 @@ A paper names its compounds by numbers. Rest the pointer on one in the text - a 
 
 The card comes in the reading column, and on a PDF shown full size on the page once its words are large enough to read.
 
+## All its compounds in one table {#compound-set}
+
+Right-click a PDF and choose *Compounds as a set*. Every structure Meno reads from its figures is put in a set beside the PDF, and the set opens as a table in the reading column: a row for each compound, with its numbers as the PDF prints them, its structure, its SMILES and the pages that draw it. The rows come as the pages are read.
+
+- Click a number or a page to see that place in the PDF.
+- A warning sign before a number says the row is to be checked; rest the pointer on it to see why. Compare the structure with the figure. When it is right, right-click one of its atoms or bonds on the page and choose *Checked against the figure*.
+- Figures that are pictures give no structures. The top of the table says how many there are, as "3 figures are pictures"; rest the pointer on it to see their pages.
+- To take a compound out, delete its structure on the page. It is not put back.
+
+Click rows to choose them (Shift and a click for a run of them, ⌘ or Ctrl and a click for one more). Then, at the top of the table:
+
+- *Put on the page* copies the rows chosen to a set of their own beside this one, in the table's order.
+- *Export…* writes the rows chosen, and *Export all…*, when none is chosen, every row. An *SD file* has a record for each compound, with its structure as it is drawn, its number, its pages, the PDF's name, and why it is still to be checked, if it is.
+- *Copy*, or *Copy all*, puts their numbers, SMILES and pages on the clipboard as text, to paste into a spreadsheet.
+
 ## Figures as pictures {#figures}
 
 - In the reading column, drag across a figure, or where there are no words, to draw a box; a click in a figure takes the whole figure. On a PDF shown full size on the page, hold ⌘ (Alt on Windows) before you press, then drag across a figure or where there are no words; while the key is held, the pointer is a cross there.
