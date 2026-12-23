@@ -597,15 +597,15 @@ which looks like no other part of Meno and was not shown in every view).
 
 | Right-clicked | Icons | Listed |
 |---|---|---|
-| An atom | charge one up, one down, clean up the part selected (2 or more atoms of one structure), an electron-pushing arrow from it, a fishhook from it, an arrow between atoms from it, colour; Delete | edit label, label side (one row: automatic, left, right, and above and below where the label has hydrogens; where the label has something to place), chain from here (where it can take a bond), unpaired electron (or none), expand an abbreviation, as typed (where it was read as something else), R/S shown or hidden (a stereocentre) |
-| A bond | its kind - single, double, triple, wedge, hashed wedge - and "more" (a second row, eased in, its icons as large as the first row's: wavy, bold, bold dashed, dashed, dative; shown at once where the bond is one of those), colour; Delete | an electron-pushing arrow from it, a fishhook from it, an arrow between atoms from it, crossing - in front, behind or no gap (one row; two bonds crossing), E/Z shown or hidden, a chair fused on it (a chair's bond) |
-| Whole structures selected, on one of them or the page beside them (*What a right-click gives*, below) | paste (on the page), clean up, 3D, colour, cut, copy; Delete | clean up with options (where an option can change something), add text (one structure), magnification, R/S, read as Fischer projection, flip chair or draw flat, make one structure, separate, atom maps, the figure it was read from, lay out as a grid or stack again (each where it applies; those about one structure only on one); then copy as SMILES, export, render, line up (one row; two or more things), turn over left to right and top to bottom, slide around this (these), print frame around this (these), box around this (these), use as input, save as abbreviation |
-| Atoms and bonds selected, part of a structure, and one of them right-clicked (or inside a ring they hold whole) | charge one up, one down (its atoms), the bonds' kind and "more", clean up this part, colour; Delete | unpaired electron (or none), magnification (one row); draw as chair, flip chair, draw flat - on the rings they hold whole |
+| An atom | charge one up, one down, clean up the part selected (2 or more atoms of one structure), an electron-pushing arrow from it, a fishhook from it, an arrow between atoms from it, colour; Delete | edit label, label side (one row: automatic, left, right, and above and below where the label has hydrogens; where the label has something to place), weight - regular or bold (one row; a label), chain from here (where it can take a bond), unpaired electron (or none), expand an abbreviation, as typed (where it was read as something else), R/S shown or hidden (a stereocentre) |
+| A bond | its kind - single, double, triple, wedge, hashed wedge - and "more" (a second row, eased in, its icons as large as the first row's: wavy, bold, bold dashed, dashed, dative; shown at once where the bond is one of those), colour; Delete | an electron-pushing arrow from it, a fishhook from it, an arrow between atoms from it, weight - thin, regular or thick (one row; not a bold bond), crossing - in front, behind or no gap (one row; two bonds crossing), E/Z shown or hidden, a chair fused on it (a chair's bond) |
+| Whole structures selected, on one of them or the page beside them (*What a right-click gives*, below) | paste (on the page), clean up, 3D, colour, cut, copy; Delete | clean up with options (where an option can change something), add text (one structure), magnification, weight (each one row), R/S, read as Fischer projection, flip chair or draw flat, make one structure, separate, atom maps, the figure it was read from, lay out as a grid or stack again (each where it applies; those about one structure only on one); then copy as SMILES, export, render, line up (one row; two or more things), turn over left to right and top to bottom, slide around this (these), print frame around this (these), box around this (these), use as input, save as abbreviation |
+| Atoms and bonds selected, part of a structure, and one of them right-clicked (or inside a ring they hold whole) | charge one up, one down (its atoms), the bonds' kind and "more", clean up this part, colour; Delete | unpaired electron (or none), magnification, weight (each one row); draw as chair, flip chair, draw flat - on the rings they hold whole |
 | An electron-pushing arrow | full head, fishhook (the one it has marked), colour; Delete | from: the charge or a lone pair (one row; from an atom with a negative charge and a lone pair), lone pair (where it leaves a lone pair: only an atom that has one, never an ammonium's N, a borohydride's B or a metal), bend as Meno does (where it was bent by hand) |
 | An arrow between atoms | colour; Delete | heads - at both ends, at the first end, at the second end or none; head - open or filled (each one row); dashed; lay as Meno does (where it was bent by hand) |
 | The page beside a selection of one kind (*What a right-click gives*, below) | paste; cut, copy, clean up and 3D (a drawing), colour; Delete selection | clean up with options (a drawing, where an option can change something), make one structure, an atom map, copy as SMILES, export, render, line up (one row; two or more things), turn over left to right and top to bottom, slide around this (these), print frame around this (these), box around this (these), combine into one PDF, use as input, save as abbreviation - each where it applies |
 | The selection of several kinds - added to the menu of any thing in it, and of empty space | cut, copy, after the thing's own icons; where the thing's own items do not reach the selection, and on empty space: clean up, 3D, colour; Delete selection | copy as SMILES, export, render, line up (one row; two or more things), turn over left to right and top to bottom, slide around these, print frame around these, box around these, combine into one PDF, use as input, save as abbreviation - each where it applies |
-| Inside a ring, whatever is selected elsewhere | colour | draw as chair (a flat six-ring; or why not), flip chair (a chair), draw flat (a ring with depth) - that ring alone |
+| Inside a ring, whatever is selected elsewhere | colour | weight - thin, regular or thick (one row); draw as chair (a flat six-ring; or why not), flip chair (a chair), draw flat (a ring with depth) - that ring alone |
 | Empty space, nothing selected | paste, select all | new text (in a tab's own workspace), present (with slides), fit, the texts, find in PDFs, drawing style, run all (with steps), stop all (while one runs) |
 | A molecule in 3D - "This molecule": right-clicked off its atoms and bonds, on its mark, or on it selected whole | the other look, turn once, cut, copy; Delete molecule | in groups, each where it applies: R/S and atom numbers of it, the kind of number (one row), all its conformers (or frames), frames are conformers; reset orientation, turn like its drawing; make it again, draw its formula, bond orders from the CCD (a PDB entry), from SMILES, estimated from distances (where they are unknown), add hydrogens, complete without hydrogens; join as conformers, lay out as a grid or stack again (one of a stack); its lists, its output; add text (where it has none of its own), render, magnification (one row), export, use as input |
 | An atom or a bond of a molecule in 3D - "This atom", "This bond", "3 atoms": the atoms under the pointer are the selection | none | measure what is selected, set its distance, angle or torsion angle; then R/S and atom numbers of what is selected; then, where they are of one ligand of a PDB entry, that ligand's bond orders and hydrogens (docs/WORKSPACE.md, *Hydrogens and bond orders*) - nothing of the molecule's: its menu is had off its atoms, or with it selected whole (a long press, or a box drawn round it) |
@@ -628,8 +628,8 @@ which looks like no other part of Meno and was not shown in every view).
 
 Where one of several is chosen - an arrow's kind, heads and line, words'
 size, line spacing, typeface and alignment, a shape's line, a cycle's
-gap, a crossing, a magnification, a label's side, a number's kind, a
-slide's shape, how things are lined up - it is one row: its name, and the one it has now beside it. Pressed, the row
+gap, a crossing, a magnification, a label's side, a part's weight, a
+number's kind, a slide's shape, how things are lined up - it is one row: its name, and the one it has now beside it. Pressed, the row
 eases open in place, the menu growing under it, to show the others, the
 one it has in the accent colour, never ticked; a pick sets it as one step
 and the row eases shut, the menu kept open with the row saying the new
@@ -2356,6 +2356,44 @@ Both go together, because both touch every layer.
   single bond alone: a bond made double or triple loses its, and one is
   not given to a double or triple bond (2026-10-13; a double bond's
   either-configuration is its own).
+- **Weight** (2026-12-23). A part of a drawing can be made heavier or
+  lighter than the rest, for emphasis: its bonds *Thin*, *Regular* or
+  *Thick*, the three steps a reaction arrow's line has, and its labels
+  *Regular* or *Bold*. It is one row, *Weight*, on the menu of an atom with
+  a label, a bond, a ring, a part and whole structures; *Thick* on several
+  things sets their labels bold with their bonds, *Regular* and *Thin* make
+  them regular, and the row says *Mixed* where they are not all alike. One
+  undo step. It is saved with each bond and atom (`Bond.weight`,
+  `Atom.weight`; a file without any opens as it did) and kept through
+  moves, copy and paste, turning and Clean-up, which draws the structure
+  where it would without it.
+  - **A look, never chemistry.** A bold bond (*More bond types*) says which
+    side is nearer; a thick one says nothing. No molfile, SMILES or name has
+    a weight, no reading of a configuration looks at one, and a thick bond
+    from a stereocentre is a plain bond. A bold bond is drawn as wide as
+    the style has it whatever its weight, and has no *Weight* on its menu.
+  - **How wide.** A thin line is 0.6 of the style's line, a thick one twice
+    it - but no further from the line than halfway to the style's bold bond
+    (Nature's, whose bold bond is 2.6 times its line, has 1.8), so that a
+    thick bond beside a bold one is seen to be the lighter: in ACS 1996
+    0.36, 0.6 and 1.2 pt, a bold bond 2.0 (`lib/chem/weight` `lineShare`).
+    They are shares of the style's line, so they follow the style, the
+    zoom and a magnification as every line does, and a copied or a saved
+    picture has the page's widths.
+  - **What of each kind of bond it is.** Every line of a double or a triple
+    bond, a wave, a dative bond's shaft, its head larger with it; a dashed
+    bond's dashes, each dash and gap longer by as much as the line is wider,
+    or round ends would close the gaps; a wedge's narrow end, its wide end
+    staying the style's, so that it is a wedge still; the strokes of hashes,
+    no thicker than the clear space between two. An aromatic ring's circle
+    is as heavy as the ring's bonds where they are all alike.
+  - **Where bonds of two weights meet** at a bare atom, the round end there
+    is as wide as the wider line; with square joins each outline is as far
+    out as its own line, and cut off before it runs on along the thinner one
+    as a spike.
+  - **A bold label** is bold whole - its H's, their count, its charge, and
+    what is typed over it as it is typed - its letters where they were, and its bonds stop short of it by as much more
+    as the bold letters stand out.
 - **Where a wedge is read.** A wedge or hashes narrow at an atom state a
   configuration only where Meno's candidates put a centre (four groups, or
   three and a lone pair it keeps: docs/WORKFLOWS-FOUNDATION.md;
@@ -2612,7 +2650,8 @@ Both go together, because both touch every layer.
   `styleFields.ts`, and the preview is drawn by the same layout as the
   canvas. The application's style is kept in `settings.json` in the app's
   data folder; a document's stays with its tab, as MOL and SD files hold the
-  structure only. (PR #46) Per-atom and per-bond overrides are to come.
+  structure only. (PR #46) A part's own colour, a label's side and a
+  weight (*Weight*, above) are set from its menu.
 - **Reaction arrows.** The style also sets how a reaction arrow is drawn:
   its line's thickness (a bond's, unless set), its head's length and width,
   and how far the back of the head is drawn in towards its point - none
