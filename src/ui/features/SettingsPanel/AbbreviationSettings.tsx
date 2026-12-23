@@ -3,13 +3,16 @@ import { ABBREVIATIONS, abbreviationStructure, labelRuns, precatalystDrawn, type
 import { COUNTER_IONS, counterIonStructure, LIGAND_FAMILIES, ligandPicture, structureFormula, type GroupStructure, type Ligand } from "../../../lib/chem/ligands";
 import { shownAs } from "../../../lib/chem/enantiomers";
 import { PRECATALYST_GENERATIONS, REAGENT_USES, REAGENTS, type Reagent } from "../../../lib/chem/reagents";
-import { useAppSettings } from "../../../lib/settings/appSettings";
+import { TEMPLATE_NAME_MOST, useAppSettings, type SavedTemplate } from "../../../lib/settings/appSettings";
 import AbbreviationForm from "../../abbreviations/AbbreviationForm";
 import AbbreviationPicture from "../../abbreviations/AbbreviationPicture";
+import { FormulaText } from "../../abbreviations/FormulaText";
+import { removeTemplate, renameTemplate, templateDrawing, templateFormula, templateNameProblem } from "../Workspace/utils/templates";
 
 /**
  * Settings › Dictionary: what each label stands for. The user's own -
- * added, changed and taken away here, or saved from a canvas - and Meno's:
+ * added, changed and taken away here, or saved from a canvas - with the
+ * templates kept from one, each renamed or taken away here; and Meno's:
  * groups, reagents, ligands, Buchwald's precatalysts and counter-anions,
  * each drawn as what it is, all of them found by one search. Made again
  * only when what it shows changes: Settings' tab coming back to the front
@@ -20,6 +23,7 @@ export default memo(AbbreviationSettings);
 function AbbreviationSettings() {
   const mine = useAppSettings((s) => s.abbreviations);
   const setAbbreviations = useAppSettings((s) => s.setAbbreviations);
+  const templates = useAppSettings((s) => s.templates);
   // the one being changed, or "new" while one is being added
   const [editing, setEditing] = useState<CustomAbbreviation | "new" | null>(null);
   const [query, setQuery] = useState("");
@@ -73,7 +77,8 @@ function AbbreviationSettings() {
           )}
         </div>
         <p className="mt-1 text-xs text-gh-gray max-w-2xl">
-          A group on a canvas can be added too: select it, and choose <i>Save as abbreviation…</i> from its menu.
+          A group on a canvas can be added too: select it, and choose <i>Save as abbreviation…</i> from its menu. <i>Save as template…</i> there keeps
+          any drawing as it is laid, to be put down again by its name.
         </p>
         {editing === "new" && (
           <div className="mt-3 rounded-lg border border-gh-line bg-white p-4 meno-fade-in">
@@ -88,7 +93,7 @@ function AbbreviationSettings() {
             />
           </div>
         )}
-        {mine.length === 0 && editing !== "new" && (
+        {mine.length === 0 && templates.length === 0 && editing !== "new" && (
           <p className="mt-3 rounded-lg border border-dashed border-gh-line px-4 py-6 text-center text-sm text-gh-gray meno-fade-in">
             None yet.
           </p>
@@ -127,6 +132,16 @@ function AbbreviationSettings() {
             ),
           )}
         </div>
+        {templates.length > 0 && (
+          <div className="mt-3 meno-fade-in">
+            <h4 className="text-xs font-semibold text-gh-black">Templates</h4>
+            <div className="mt-2 grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(15rem,1fr))]">
+              {templates.map((t) => (
+                <TemplateEntry key={t.id} t={t} />
+              ))}
+            </div>
+          </div>
+        )}
       </section>
 
       {found === 0 && <p className="text-sm text-gh-gray">Nothing of Meno&apos;s matches.</p>}
@@ -212,6 +227,90 @@ function AbbreviationSettings() {
         </Listed>
       )}
     </div>
+  );
+}
+
+const SMALL_BUTTON = "h-7 rounded-md border border-gh-line bg-white px-2 text-xs text-gh-black hover:bg-gh-base";
+
+/**
+ * A template: its drawing as it is laid, its name and its formula; renamed
+ * where it stands, or taken away. One this Meno does not read - a later
+ * one's - is kept, and said so.
+ */
+function TemplateEntry({ t }: { t: SavedTemplate }) {
+  // the name being given it, while it is renamed
+  const [name, setName] = useState<string | null>(null);
+  const drawn = templateDrawing(t);
+  const formula = drawn ? templateFormula(drawn) : "";
+  const problem = name?.trim() ? templateNameProblem(name, t.id) : null;
+  return (
+    <article className="min-w-0 overflow-hidden rounded-lg border border-gh-line bg-white">
+      {drawn ? (
+        <AbbreviationPicture drawn={drawn} keep={`template:${t.id}`} className="flex h-32 items-center justify-center border-b border-gh-line p-2" />
+      ) : (
+        <div className="flex h-32 items-center justify-center border-b border-gh-line p-4 text-center text-xs text-gh-gray">This version of Meno cannot read this drawing.</div>
+      )}
+      <div className="space-y-0.5 px-3 py-2">
+        {name === null ? (
+          <>
+            <div className="truncate text-base font-semibold text-gh-black" title={t.name}>
+              {t.name}
+            </div>
+            {formula && (
+              <div className="text-xs text-gh-gray">
+                <FormulaText text={formula} counts />
+              </div>
+            )}
+            <div className="flex gap-2 pt-2">
+              <button onClick={() => setName(t.name)} className={SMALL_BUTTON}>
+                Rename
+              </button>
+              <button onClick={() => removeTemplate(t.id)} className={SMALL_BUTTON}>
+                Remove
+              </button>
+            </div>
+          </>
+        ) : (
+          <form
+            className="meno-fade-in"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!name.trim() || problem) return;
+              renameTemplate(t.id, name);
+              setName(null);
+            }}
+            onKeyDown={(e) => {
+              // (Escape leaves the name as it was, and Settings as they are)
+              if (e.key !== "Escape") return;
+              e.stopPropagation();
+              setName(null);
+            }}
+          >
+            <input
+              autoFocus
+              value={name}
+              maxLength={TEMPLATE_NAME_MOST}
+              aria-label="Name"
+              onChange={(e) => setName(e.target.value)}
+              spellCheck={false}
+              autoCorrect="off"
+              autoCapitalize="off"
+              autoComplete="off"
+              className="h-7 w-full rounded-md border border-gh-line bg-white px-2 text-sm text-gh-black focus:outline-none focus:ring-2 focus:ring-accel-base/40"
+            />
+            {problem && <p className="mt-1 text-xs text-accel-accent">{problem}</p>}
+            <div className="mt-2 flex gap-2">
+              <button type="submit" disabled={!name.trim() || !!problem} className={`${SMALL_BUTTON} disabled:opacity-40`}>
+                Save
+              </button>
+              <button type="button" onClick={() => setName(null)} className={SMALL_BUTTON}>
+                Cancel
+              </button>
+            </div>
+          </form>
+        )}
+      </div>
+    </article>
   );
 }
 

@@ -3,7 +3,7 @@ import { addMolecule3d, createWorkspaceDocument } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import { partOf } from "./completeness";
 import { chosenPath } from "./molecule3d";
-import { completedFrom, menuOn3d, wholeOn3d } from "./menuOn3d";
+import { atomsSelected, completedFrom, menuOn3d, wholeOn3d } from "./menuOn3d";
 import { menuScope, partsScope } from "./menuScope";
 
 // A right-click on a molecule in 3D, as the page makes it: in 3D the thing under the pointer is the atom or the bond
@@ -218,5 +218,14 @@ describe("what a molecule's menu completes: its bond orders, its hydrogens", () 
     const { completes } = entry({ ...butane, at: { x: 0, y: 0 } });
     expect(completes({ atom: 1 })).toEqual({ atom: 1, part: null });
     expect(completes(null).part).toEqual([0, 1, 2, 3]);
+  });
+});
+
+describe("the atoms the menu of what is selected in a molecule acts on", () => {
+  it("are those selected and those its bonds selected join - none of another molecule's", () => {
+    const m = { ...butane, id: 1, at: { x: 0, y: 0 } };
+    expect(atomsSelected(m, { id: 1, atoms: [0], bonds: [1] })).toEqual([0, 1, 2]);
+    expect(atomsSelected(m, { id: 2, atoms: [0], bonds: [] })).toEqual([]);
+    expect(atomsSelected(m, null)).toEqual([]);
   });
 });
