@@ -1480,7 +1480,11 @@ on a page), and the **Newman projection** (`newman`).
   the pointer is, eased over from its position, stays where let go and changes places with no group (on another atom, it keeps to its positions,
   as a free drop never lands on one); it then stands as drawn by hand. Let go unpaused toward the other position while a group holds it, the two
   groups change places, each carried whole, as one undo step; a group drawn off both positions goes to the nearer free one, and only with both
-  held by other groups does the drag go as any (`projectionDrop`, utils/dropOutcome, MovePreview2D).
+  held by other groups does the drag go as any (`projectionDrop`, utils/dropOutcome, MovePreview2D). A position is reached however near the
+  drawing's own atoms and positions lie to it - a fused pair's short ones, 0.29 to 0.36 bonds from an atom or from the next one's end, an
+  eclipsed Newman pair's spokes, 0.21 apart - and only an atom standing on it (within `PLACE_CLEAR`, 0.15 bonds) keeps the group where it was;
+  the preview shows the group at the position it goes to - its own, where it stays - never on an atom beside it. Known answers (`chairExchange.test.ts`): at every atom
+  with two positions of the 4 chairs and the 72 fused pairs the tool draws, both ways, with every other position open or held.
   At a ring-fusion atom of a pair of chairs the tool fused (*Fusing*), which has one position, the place the other ring's bond holds there is
   one to let the group go on too (the maintainer, 2026-12-02: a chemist does this on paper to see the compound with the other junction). Let go
   unpaused on that bond - by it, from its first third out to a little past the atom it leads to - the group and that bond change places - the configuration at that atom turned, at no other - and the pair is drawn again,
