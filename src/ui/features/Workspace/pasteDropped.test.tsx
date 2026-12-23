@@ -5,6 +5,7 @@ import { createRoot, extend } from "@react-three/fiber";
 import { connectStoreToDocument, storeOf } from "./store";
 import { createWorkspaceDocument } from "./document";
 import { useClipboardActions } from "./clipboardActions";
+import { LAYING_SAID_AFTER_MS, layingLines, useLayingOut } from "./layingOut";
 import { writeClipboard } from "../../../lib/clipboard";
 import { layout2D, type LayoutInput } from "../../../lib/layout/engine";
 import { holdSteps, takeSteps } from "../../../lib/doc/takeSteps";
@@ -75,9 +76,10 @@ async function mounted() {
   const store = storeOf(doc);
   connectStoreToDocument(store, doc);
   const said: string[] = [];
-  const out: { clip?: ReturnType<typeof useClipboardActions> } = {};
+  const out: { clip?: ReturnType<typeof useClipboardActions>; laying?: ReturnType<typeof useLayingOut> } = {};
   function Probe() {
-    out.clip = useClipboardActions(store, (m) => said.push(m));
+    out.laying = useLayingOut();
+    out.clip = useClipboardActions(store, (m) => said.push(m), undefined, undefined, out.laying.begun);
     return null;
   }
   const canvas = { style: {}, width: 10, height: 10, addEventListener: () => undefined, removeEventListener: () => undefined } as unknown as HTMLCanvasElement;
@@ -98,7 +100,7 @@ async function mounted() {
   const elements = () => store.getState().model.atoms.map((a) => a.el).join("");
   /** Another drawing's step: one atom put down far away. */
   const drawn = (el: string, x = 500) => store.getState().pasteModel({ atoms: [{ id: 1, el, x, y: 500 }], bonds: [] } as never);
-  return { doc, store, said, clip: out.clip!, close, undo, elements, drawn, atoms: () => store.getState().model.atoms.length };
+  return { doc, store, said, clip: out.clip!, close, undo, elements, drawn, atoms: () => store.getState().model.atoms.length, shown: () => layingLines(out.laying!.shown) };
 }
 type Page = Awaited<ReturnType<typeof mounted>>;
 /** What the layouts asked so far wait for, answered. */
@@ -333,7 +335,7 @@ describe("a paste still being laid out", () => {
 
   it("arrives on a page wiped meanwhile, pasted or typed: only closing the page drops it", async () => {
     const page = await mounted();
-    const { store, clip, atoms, close, elements } = page;
+    const { store, atoms, close, elements } = page;
     const wipe = () => {
       store.getState().selectAll();
       store.getState().deleteSelection();
@@ -358,6 +360,38 @@ describe("a paste still being laid out", () => {
     await close();
     await q.end;
     expect(elements()).toBe("CCN");
+  });
+
+  it("is said to be laid out once that takes longer than a moment, how many of them, and Stop lets go of them all", async () => {
+    const page = await mounted();
+    const { shown, atoms, said, doc } = page;
+    const waited = () => act(async () => void (await new Promise((go) => setTimeout(go, LAYING_SAID_AFTER_MS + 40))));
+    // (one there at once: never said)
+    await writeClipboard([{ flavor: "text", text: "CCO" }]);
+    await pasting(page.clip, { x: 300, y: 0 }).end;
+    await waited();
+    expect(shown()).toEqual([]);
+    const p = await pastingHeld(page, "CCN");
+    expect(shown()).toEqual([]);
+    await waited();
+    expect(shown().map((l) => l.said)).toEqual(["Laying out the structure…"]);
+    const q = await pastingHeld(page, "CCCl", { x: 100, y: 0 });
+    await waited();
+    expect(shown().map((l) => l.said)).toEqual(["Laying out 2 structures…"]);
+    const was = doc.getState();
+    await act(async () => shown()[0].stop());
+    await p.end;
+    await q.end;
+    expect(shown()).toEqual([]);
+    expect([atoms(), said]).toEqual([3, []]);
+    expect(doc.getState()).toBe(was);
+    // (one that comes: no longer said)
+    const r = await pastingHeld(page, "CCN");
+    await waited();
+    expect(shown()).toHaveLength(1);
+    await act(async () => void (await letLayouts(), await r.end));
+    expect(shown()).toEqual([]);
+    expect(atoms()).toBe(6);
   });
 
   it("is put down between two of the chemist's steps: held while a bond is drawn, and while words are typed", async () => {

@@ -238,9 +238,10 @@ function saysMore(a: Model["atoms"][number], key: string): boolean {
 
 /**
  * What a Clean-up is asked, beside which structures: of a selection, each structure only partly selected is cleaned by that part
- * (`part`: the selection's atoms and bonds, a bond counting by its two ends). A shape to fold toward is to come beside it.
+ * (`part`: the selection's atoms and bonds, a bond counting by its two ends). A shape to fold toward is to come beside it. `signal`
+ * ending stops it: nothing is moved, nothing said.
  */
-export type CleanUpAsked = { part?: { atoms: Iterable<number>; bonds: Iterable<number> } };
+export type CleanUpAsked = { part?: { atoms: Iterable<number>; bonds: Iterable<number> }; signal?: AbortSignal };
 
 /** Said where the bond named to lie level or upright is of no structure cleaned up. */
 export const BOND_NOT_CLEANED = "The bond named to lie level or upright is not in what was cleaned up, so nothing was moved.";
@@ -1102,10 +1103,8 @@ export async function cleanUp(
   const ids = { next: store.getState().nextId };
   // (and each H something on the page refers to drawn again, the same atom: what refers to it still does)
   const referred = hydrogensReferredTo(store.getState().relations, model);
-  // (and once the drawing changes, nobody waits for it: what is asked of the engine is let go of)
-  const changed = new AbortController();
-  const watched = store.subscribe?.((now) => now.model !== held && changed.abort());
-  const { signal } = changed;
+  // (and once the drawing changes, or it is stopped, nobody waits for it: what is asked of the engine is let go of)
+  const { signal, end: watched } = whileUnchanged(store, held, asked.signal);
   // (each on its own: one that cannot be laid out, refused, named with the rest below)
   const [settled, partSettled] = await Promise.all([
     // (through the one door, the groups a chemist would write by name written so: `drawnAfresh`)
@@ -1114,7 +1113,7 @@ export async function cleanUp(
     Promise.allSettled(wholes.map((part) => drawnAfresh(part, { kind: "drawn", expanded, ids, unwedged: true, referred, signal, ...keptAsGiven(part) }, options, style))),
     // (a part, with a bond of its structure named to lie level or upright: the structure turned so as one, and the part cleaned - `partTurned`)
     Promise.allSettled(partly.map(([part, atoms]) => (ofBond(part) ? partTurned(model, part, atoms, ofBond(part)!, style, referred, signal) : partCleaned(model, part, atoms, style, referred, signal)))),
-  ]).finally(() => watched?.());
+  ]).finally(watched);
   if (signal.aborted) throw new CleanUpSuperseded();
   const laid = settled.map((r) => (r.status === "fulfilled" ? r.value : null));
   // (the structures after each arrow then set the way round of the structure before it, as one with the rest: chem/alikeAcross)
@@ -1152,6 +1151,25 @@ export async function cleanUp(
  * (conversation/cleanUp), the call kept to be made in its change set.
  */
 export type CleanUpPage = { getState(): Pick<EditorState, "model" | "nextId" | "justExpanded" | "docStyle" | "relayout" | "arrows" | "pluses" | "relations">; subscribe?: (told: (now: { model: Model }) => void) => () => void };
+
+/**
+ * A signal for what is asked of the engine for the drawing `held`: it ends once the page holds another - nobody waits for it then - or
+ * `stop` ends; `end`, once nothing is asked with it any more.
+ */
+export function whileUnchanged(store: CleanUpPage, held: Model, stop?: AbortSignal): { signal: AbortSignal; end: () => void } {
+  const over = new AbortController();
+  const letGo = () => over.abort();
+  if (stop?.aborted) letGo();
+  stop?.addEventListener("abort", letGo);
+  const off = store.subscribe?.((now) => now.model !== held && letGo());
+  return {
+    signal: over.signal,
+    end: () => {
+      off?.();
+      stop?.removeEventListener("abort", letGo);
+    },
+  };
+}
 
 /**
  * The H's drawn as atoms that something on the page refers to (docs/LAYOUT-2D.md, *An H the page refers to*): each end of an arrow

@@ -11,6 +11,7 @@ import { reactionForSmiles } from "./chem/reactionFile";
 import { drawnSmiles } from "./chem/drawnSmiles";
 import { structureOnClipboard } from "./chem/fromClipboard";
 import { OPEN_NOT_TOLD, openCentresAmong, smilesSaid, withoutStereoOpen, type OpenTold } from "./chem/fromSmiles";
+import type { useLayingOut } from "./layingOut";
 import { opensSaid } from "./utils/opensSaid";
 import { leftOutSaid } from "./utils/readNotes";
 import { PICTURE_NOT_COPIED, PICTURE_NOT_MADE, pictureItems } from "./picture";
@@ -83,6 +84,7 @@ export function useClipboardActions(
   onError: (message: string, about?: readonly number[]) => void,
   openFiles?: (files: File[], at: Pt) => Promise<unknown>,
   onCoordinates?: (structures: CoordinateStructure[], at: Pt) => void,
+  laying?: ReturnType<typeof useLayingOut>["begun"],
 ) {
   const busy = useCallback(() => {
     const st = store.getState();
@@ -199,6 +201,8 @@ export function useClipboardActions(
       const doc = documentOf(store);
       const mine = { making: new AbortController(), begun: doc && begunIn(doc) };
       const { signal } = mine.making;
+      // (its layout said on the page while it takes longer than a moment, with Stop: ./layingOut)
+      let laid: (() => void) | undefined;
       const made = () => {
         mine.begun?.end();
         under.current = under.current.filter((p) => p !== mine);
@@ -219,7 +223,7 @@ export function useClipboardActions(
         }
         // (a SMILES laid out in the drawing's style, as Clean-up lays it out)
         under.current.push(mine);
-        const found = await structureOnClipboard(styleOf(store.getState().docStyle), signal);
+        const found = await structureOnClipboard(styleOf(store.getState().docStyle), signal, () => (laid = laying?.({ what: "arriving", stop: () => mine.making.abort() }))).finally(() => laid?.());
         // (never into a gesture or words being typed: held until they end, and still dropped by an undo or with the page meanwhile)
         if (found && !signal.aborted) {
           await new Promise<void>((go) => {
@@ -268,7 +272,7 @@ export function useClipboardActions(
         made();
       }
     },
-    [busy, store, onError, openFiles, onCoordinates],
+    [busy, store, onError, openFiles, onCoordinates, laying],
   );
 
   const copySmiles = useCallback(

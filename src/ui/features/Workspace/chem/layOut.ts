@@ -12,8 +12,11 @@ import { laidOutChecked, type LaidOut } from "../../../../lib/layout/many";
 import { layoutAround, type Around, type FixedDrawing } from "../../../../lib/layout/around";
 import { keptWorker, NotInTime, type Asking, type KeptWorker } from "../../../../lib/work/keptWorker";
 
-/** The longest one layout may take, in ms: eight paclitaxels in one drawing take a few seconds. */
-export const LAYOUT_MOST_MS = 60_000;
+/**
+ * The longest one layout may take, in ms. Each is one a person asked for, said on the page while it goes on (layingOut.ts) and let go of
+ * as they say, so this ends only what would never end: a chain of a hundred residues takes minutes, and comes.
+ */
+export const LAYOUT_MOST_MS = 600_000;
 
 type Laid = { layout: Layout2D } | { without: WithoutForms };
 

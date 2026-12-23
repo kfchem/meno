@@ -41,15 +41,16 @@ export function putDownSmiles(store: { getState(): EditorState }, asked: EditorS
 
 /**
  * What is read for the Quick Add `asked` (`make`) while it is open: with it gone - Escape, a press elsewhere, another opened - nobody
- * waits for it any more, and it is dropped (null; lib/work/keptWorker `LetGo`), not worked at to its end.
+ * waits for it any more, and it is dropped (null; lib/work/keptWorker `LetGo`), not worked at to its end. So is what is let go of with
+ * `gone`: by Stop in its field.
  */
-export async function whileOpen<T>(store: Pick<FoundStore, "getState" | "subscribe">, asked: EditorState["quickAdd"], make: (signal: AbortSignal) => Promise<T>): Promise<T | null> {
-  const gone = new AbortController();
+export async function whileOpen<T>(store: Pick<FoundStore, "getState" | "subscribe">, asked: EditorState["quickAdd"], make: (signal: AbortSignal) => Promise<T>, gone = new AbortController()): Promise<T | null> {
   const off = store.subscribe((st) => {
     if (st.quickAdd !== asked) gone.abort();
   });
   try {
-    return await make(gone.signal);
+    const made = await make(gone.signal);
+    return gone.signal.aborted ? null : made;
   } catch (e) {
     if (gone.signal.aborted) return null;
     throw e;

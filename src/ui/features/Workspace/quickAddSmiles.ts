@@ -204,9 +204,16 @@ export function readingSaid(r: FieldReading): string {
  * opened - the look-up going on, its answer no longer the field's. The
  * look-up under way, while there is one (`under`): so that Escape lets it
  * go at its plugins too, and the page says it goes on once the field that
- * said so is gone.
+ * said so is gone. `drawing`: the structure being laid out for it, let go
+ * of with it (`letGoOf`) - or alone, by Stop in the field.
  */
-export type QuickAddAsk = { cancelled: boolean; closed: boolean; under?: LookUpUnderWay | null };
+export type QuickAddAsk = { cancelled: boolean; closed: boolean; under?: LookUpUnderWay | null; drawing?: AbortController | null };
+
+/** What a Quick Add still waits for let go of, nothing of it to come any more. */
+export function letGoOf(ask: QuickAddAsk): void {
+  ask.cancelled = true;
+  ask.drawing?.abort();
+}
 
 /** Whom a name is asked of: its plugin's name, and the purpose it goes out for (./chem/nameLookup `lookupPurpose`), which the network's card for it goes by. */
 export type LookUpService = { name: string; purpose: string };
@@ -225,7 +232,7 @@ export function quickAddClosed(ask: QuickAddAsk, by: "escape" | "elsewhere", goe
   if (ask.closed) return;
   ask.closed = true;
   if (by === "escape") {
-    ask.cancelled = true;
+    letGoOf(ask);
     ask.under?.stop();
   } else if (ask.under) goesOn?.(ask.under);
 }
@@ -257,7 +264,7 @@ export function sendLookUp(
   const going = new AbortController();
   const stop = () => {
     // (its Quick Add closed: nothing else of it to come, so a compound being drawn is dropped too)
-    if (ask.closed) ask.cancelled = true;
+    if (ask.closed) letGoOf(ask);
     going.abort();
   };
   const done = lookedUp(name, look(going.signal), ask, () => current() && !going.signal.aborted, to).finally(() => {

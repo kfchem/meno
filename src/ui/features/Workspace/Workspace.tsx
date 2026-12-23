@@ -151,6 +151,7 @@ function expandable(a: { el: string; abbrev?: unknown } | undefined): boolean {
   return !!a && (!!a.abbrev || (!isElementSymbol(a.el) && !!abbreviationOf(a.el)));
 }
 import { useClipboardActions, useCopyingShown } from "./clipboardActions";
+import { layingLines, useLayingOut } from "./layingOut";
 import {
   chargeStep,
   clipboardIntent,
@@ -555,13 +556,19 @@ function WorkspaceContent({
   const [chemOffer, setChemOffer] = useState<{ what: string; run: () => void; beside: string | null } | null>(null);
   // (the role a chemistry asked of that no plugin here fills: what the line of its error offers plugins for)
   const offerRole = useRoleOffer((s) => s.role);
+  // (what is being laid out for the chemist - a paste, a compound found, a Clean-up - said in the page's corner once it takes longer
+  //  than a moment, each to be stopped there, and all let go of as the workspace closes: ./layingOut)
+  const laying = useLayingOut();
+  const { begun: layingBegun } = laying;
   const cleaningNow = useRef(false); // one clean-up at a time, keys included
   const runCleanUp = useCallback(
     (aroundAtom: number | Iterable<number> | null, options: CleanUpOptions = CLEAN_UP_DEFAULTS, asked: CleanUpAsked = {}) => {
       if (cleaningNow.current) return;
       cleaningNow.current = true;
       setChemError(null);
-      cleanUp(store, aroundAtom, options, asked)
+      const stop = new AbortController();
+      const done = layingBegun({ what: options === DRAWN_FLAT ? "flat" : "clean-up", stop: () => stop.abort() });
+      cleanUp(store, aroundAtom, options, { ...asked, signal: stop.signal })
         .catch((e: unknown) => {
           // (what it left as drawn, named - the rest laid out: its own words, about those structures; a structure changed under it
           //  by the chemist, nothing said; anything else, a failure)
@@ -570,10 +577,11 @@ function WorkspaceContent({
           if (said) setChemError(said);
         })
         .finally(() => {
+          done();
           cleaningNow.current = false;
         });
     },
-    [store, sayAbout],
+    [store, sayAbout, layingBegun],
   );
   // *Draw flat* on some rings: a structure each of whose rings asked keeps the flat drawing it was drawn as a chair from, the structure
   // the same since, given that drawing back - one step (projections/flatAgain); of the rest, a structure that keeps no other projection
@@ -597,7 +605,9 @@ function WorkspaceContent({
       if (cleaningNow.current) return;
       cleaningNow.current = true;
       setChemError(null);
-      drawnFlatOn(store, rings)
+      const stop = new AbortController();
+      const done = layingBegun({ what: "flat", stop: () => stop.abort() });
+      drawnFlatOn(store, rings, stop.signal)
         .then((said) => {
           if (said) setChemError(said);
         })
@@ -606,10 +616,11 @@ function WorkspaceContent({
           if (said) setChemError(said);
         })
         .finally(() => {
+          done();
           cleaningNow.current = false;
         });
     },
-    [store, runCleanUp],
+    [store, runCleanUp, layingBegun],
   );
   // The page in view, in world units: what the camera sees of it
   const viewBox = useCallback((): Box | null => {
@@ -1201,6 +1212,7 @@ function WorkspaceContent({
         void readClipboard(["text"]).then((t) => t?.text && store.getState().addCaption(t.text.trim(), at.x, at.y));
       },
     }),
+    layingBegun,
   );
   const chargeAtom = useCallback(
     (id: number, step: 1 | -1) => {
@@ -2308,6 +2320,20 @@ function WorkspaceContent({
               </button>
             </CornerPill>
           )}
+          {active &&
+            layingLines(laying.shown).map((line) => (
+              <CornerPill key={line.what} said={line.said} className="pl-3 pr-1.5 py-1">
+                <AnimatePresence mode="wait" initial={false}>
+                  <motion.span key={line.said} {...FADE} className="block">
+                    {line.said}
+                  </motion.span>
+                </AnimatePresence>
+                <Elapsed since={line.since} />
+                <button onClick={line.stop} className="rounded-full px-2 py-0.5 text-gh-black transition-colors duration-150 ease-meno hover:bg-gh-base">
+                  Stop
+                </button>
+              </CornerPill>
+            ))}
           {active && working && (
             <CornerPill
               key="working"
@@ -2546,10 +2572,11 @@ function WorkspaceContent({
               store.getState().setQuickAdd(null);
               shapeFrom(store, press, at, kind, clientToWorld);
             }}
-            onSmiles={async (smiles) => {
+            onSmiles={async (smiles, drawing) => {
               // (read by Meno's own reader and drawn by its engine - there, selected, as a paste is; nothing, should this Quick Add
-              // have gone while it was read: utils/quickAddSmiles)
-              const read = await whileOpen(store, quickAdd, (signal) => smilesArriving(smiles, style, "refuse", signal));
+              // have gone while it was read, or its Stop been pressed: utils/quickAddSmiles - its field says that it is laid out)
+              const done = laying.begun({ what: "arriving", stop: () => drawing.abort(), elsewhere: () => true });
+              const read = await whileOpen(store, quickAdd, (signal) => smilesArriving(smiles, style, "refuse", signal), drawing).finally(done);
               if (!read) return;
               // (and the stereo it leaves open, said as a paste of it says it - about the centres, by the atoms it put down - and what
               //  its marks state that the drawing does not show)
@@ -2560,18 +2587,21 @@ function WorkspaceContent({
               // (a molecule the dictionary has, drawn from it - no plugin asked - and put down as a SMILES read is: chem/resolve)
               putDownSmiles(store, quickAdd, namedDrawn(label));
             }}
-            onFound={async (found, service, ask) => {
+            onFound={async (found, service, ask, drawing) => {
               // (a compound found by its name: its SMILES drawn as a typed one is, or its MOL block as a plugin's drawing is - but only
               //  where Meno reads it as the service's formula and charge, where the service gave those; its stereo left undefined there
               //  drawn open, and said, never given: chem/nameLookup)
-              const read = found.smiles !== undefined ? await smilesArriving(found.smiles, style, "ignore") : await molblockArriving(found.molblock ?? "", style);
+              // (said to be laid out by the field, or by its look-up's own card - by the page where neither is there any more)
+              const done = laying.begun({ what: "arriving", stop: () => drawing.abort(), elsewhere: () => store.getState().quickAdd === quickAdd || !!ask.under });
+              const { signal } = drawing;
+              const read = await (found.smiles !== undefined ? smilesArriving(found.smiles, style, "ignore", signal) : molblockArriving(found.molblock ?? "", style, signal)).finally(done);
               const why = notDrawnWhy(read, found, service);
               if (why) throw new Error(why);
               // (where Quick Add was opened, though it has closed since by anything but Escape - the view left where it is, a gesture
               //  or an edit under way let end first; nothing, should this workspace's tab have been closed: utils/quickAddSmiles `putDownFound`)
               if (!here.current) return;
               const had = new Set(store.getState().model.atoms.map((a) => a.id));
-              if (putDownFound(store, quickAdd, withoutStereoOpen(read), addedName(found), () => ask.cancelled || !here.current)) sayPutDown(read, had);
+              if (putDownFound(store, quickAdd, withoutStereoOpen(read), addedName(found), () => ask.cancelled || signal.aborted || !here.current)) sayPutDown(read, had);
             }}
             onSaid={(words) => {
               if (here.current) setChemError(words);

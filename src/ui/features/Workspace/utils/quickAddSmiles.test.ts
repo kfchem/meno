@@ -59,6 +59,14 @@ describe("a SMILES typed in Quick Add", () => {
     const again = st().quickAdd;
     expect(await whileOpen(store, again, async () => ethanol())).toEqual(ethanol());
     await expect(whileOpen(store, again, async () => Promise.reject(new Error("not read")))).rejects.toThrow("not read");
+    // (stopped in its field, Quick Add left open: let go of too - and nothing of it put down, though it came just then)
+    const stop = new AbortController();
+    const stopped = whileOpen(store, again, forever, stop);
+    stop.abort();
+    expect(await stopped).toBeNull();
+    expect(left).toBe(2);
+    expect(await whileOpen(store, again, async () => ethanol(), stop)).toBeNull();
+    expect(st().quickAdd).toBe(again);
   });
 
   it("is not drawn should Quick Add go while it is read - Escape, a press elsewhere, another opened", () => {

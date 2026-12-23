@@ -195,10 +195,10 @@ async function asItCame(smiles: string, style: DrawingStyle | undefined, failed:
  * The structure a MOL block gives - a compound found by its name whose
  * service gave its drawing (chem/nameLookup) - drawn as a plugin's drawing
  * is (`drawingOf`), the stereo it leaves open asked once it is on the page
- * (`Arrived.opens`; no plugin asked). Nothing is set up or asked for it.
+ * (`Arrived.opens`; no plugin asked). Nothing is set up or asked for it. Dropped with `signal`.
  */
-export async function molblockArriving(molblock: string, style?: DrawingStyle): Promise<Arrived> {
-  return { ...(await drawingOf(molblock, style)), opens: (signal) => opensOf(molblock, (open) => open, signal) };
+export async function molblockArriving(molblock: string, style?: DrawingStyle, signal?: AbortSignal): Promise<Arrived> {
+  return { ...(await drawingOf(molblock, style, undefined, undefined, signal)), opens: (signal) => opensOf(molblock, (open) => open, signal) };
 }
 
 /** How long the stereo a SMILES leaves open is waited for, in ms - and worked out no longer either. */
@@ -281,13 +281,14 @@ export function withoutStereoOpen<T extends { stereoOpen?: StereoOpen; opens?: O
  * engine fail. One way for every such drawing: the structures a step makes,
  * a compound found by its name as a MOL block, and a SMILES Meno's engine
  * could not lay out (`asItCame`) - laid out as new, not kept in forms the
- * plugin's coordinates happen to have (`laidOut`'s `asNew`).
+ * plugin's coordinates happen to have (`laidOut`'s `asNew`). Dropped with `signal`.
  */
-export async function drawingOf(molblock: string, style?: DrawingStyle, given?: Given, open?: OpenDoubles): Promise<Model & { asCame?: string; notShown?: NotShown }> {
+export async function drawingOf(molblock: string, style?: DrawingStyle, given?: Given, open?: OpenDoubles, signal?: AbortSignal): Promise<Model & { asCame?: string; notShown?: NotShown }> {
   const result = await processFileContent("drawing.mol", molblock);
   const drawn = editorModelOf(result.model);
   // (as it came, said why: put down, it is said - asCameSaid; its coordinates the plugin's, nobody's drawing: laid out as new)
-  return laidOut(drawn, style, given, open, true).catch((e: unknown) => {
+  return laidOut(drawn, style, given, open, true, undefined, undefined, signal).catch((e: unknown) => {
+    if (signal?.aborted) throw e;
     // (kept for whoever looks: what the sentence said plainly leaves out)
     console.warn("the structure is drawn as the plugin laid it out", e);
     // (and what that drawing does not show of what was given, read by the one reader: said, with the count - and a square-planar centre
