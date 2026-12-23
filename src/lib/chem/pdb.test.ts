@@ -239,8 +239,8 @@ describe("a PDB file's secondary structure, read", () => {
   });
 
   it("reads which residues are an expression tag's from their columns (SEQADV), and counts what else those records say", () => {
-    const said = (conflict: string) => fieldsLine("SEQADV", [[8, "9ZZZ"], [13, "HIS"], [17, "B"], [19, "  -3"], [23, "A"], [25, " UNP"], [30, "P00000"], [50, conflict]]);
-    const entry = readPdb([said("EXPRESSION TAG"), said("ENGINEERED MUTATION")].join("\n"));
+    const said = (conflict: string, number = "  -3") => fieldsLine("SEQADV", [[8, "9ZZZ"], [13, "HIS"], [17, "B"], [19, number], [23, "A"], [25, " UNP"], [30, "P00000"], [50, conflict]]);
+    const entry = readPdb([said("EXPRESSION TAG"), said("ENGINEERED MUTATION", "  40")].join("\n"));
     expect(entry.tags).toEqual([{ resName: "HIS", chainID: "B", seqNum: -3, iCode: "A" }]);
     expect(entry.unread).toEqual({ SEQADV: 1 });
   });

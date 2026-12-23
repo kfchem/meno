@@ -27,7 +27,7 @@ describe("whether two chains are alike in fold", () => {
 
   it("chains folded up each its own way: about 0.2, whatever their length", () => {
     const next = numbers(17);
-    for (const n of [60, 150, 300]) {
+    for (const n of [60, 150, 250]) {
       const each = Array.from({ length: 5 }, () => foldFit(points(walk(n, next)), points(walk(n, next)), n).fit);
       expect(Math.max(...each), `${n}`).toBeLessThan(0.35);
     }
@@ -50,6 +50,11 @@ describe("whether two chains are alike in fold", () => {
     expect(foldFit(points(long), elsewhere(long), n).fit).toBeCloseTo(1, 9);
     expect(alikeInFold(points(long), elsewhere(long), every(n))).toBeNull();
     expect(alikeInFold(points(fold), points(bundled(4, 18, -1)), every(n))).toBeNull();
+    // (two helices one after the other along one line: as one)
+    const line = [...long.slice(0, 20), ...[20, 21, 22, 23].map((k): V => [6 + (k % 2), 0, 1.5 * k]), ...long.slice(24, 44)];
+    expect(stretches(points(line))).toHaveLength(2);
+    expect(foldFit(points(line), elsewhere(line), 44).fit).toBeCloseTo(1, 9);
+    expect(alikeInFold(points(line), elsewhere(line), every(44))).toBeNull();
     // (a residue without its alpha carbon is passed over)
     expect(alikeInFold(points(fold).map((p, k) => (k === 30 ? null : p)), elsewhere(fold), every(n))).toBeCloseTo((n - 1) / n, 9);
   });

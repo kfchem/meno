@@ -34,6 +34,10 @@ describe("the chains of two entries", () => {
     const { each, searched } = chainsOnto(a, b);
     expect(each[0].map((c) => [c.chains[0].id, c.chains[1].id, c.identical])).toEqual([["Z", "z", 100]]);
     expect(searched).toBe(true);
+    // (and one of five in each that is two in five the same alone)
+    const kin = [...shared].map((c) => (next() < 0.4 ? c : made(1))).join("");
+    const few = chainsOnto(entry([...others("ABCD"), ["Z", shared, helix(100)]]), entry([...others("abcd"), ["z", kin, helix(100)]]));
+    expect(few.each[0].map((c) => [c.chains[0].id, c.chains[1].id])).toEqual([["Z", "z"]]);
   });
 
   it("says where there is more than can be compared, and takes a chain on itself however long it is", () => {
@@ -193,6 +197,13 @@ describe("the chains of two entries", () => {
     expect(laid(six.slice(23))).toEqual({ rmsd: expect.closeTo(0, 6), first: [0, 23], count: 112 });
     // (one long helix: the one way lies as well as the other)
     expect(superposed(entry([["A", word.repeat(5), helix(115)]]), entry([["A", word.repeat(6), helix(138)]]))).toMatchObject({ chains: { along: 1 } });
+    expect(superposed(entry([["A", word.repeat(2), helix(46)]]), entry([["A", word.repeat(5), helix(115)]]))).toMatchObject({ chains: { along: 3 } });
+    // (each repeat a little to one side of the last: one along, every pair still within 2 A, and much less near)
+    const aside = [0, 0.9, -0.6, 0.8, -0.9, 0];
+    const waved = helix(138).map(([x, y, z], k): V => [x + aside[Math.floor(k / 23)], y, z]);
+    const one = superposed(entry([["A", word.repeat(5), waved.slice(0, 115)]]), entry([["A", word.repeat(6), waved]]));
+    expect(one).toMatchObject({ rmsd: expect.closeTo(0, 6), pairs: { length: 115 } });
+    expect("move" in one && one.chains!.along).toBeUndefined();
   });
 
   it("gives nothing for sequences too unlike - nor for a few residues alike at two ends that happen to overlap", () => {

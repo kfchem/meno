@@ -157,8 +157,8 @@ function denseStretch(a: readonly string[], b: readonly string[], pairs: Alignme
   return out;
 }
 
-/** The least share of the same residues that unrelated chains of `n` do not reach: of two heptad helices drawn as coiled coils are made, 36 in 100 are the same, and 99 in 100 such pairs stay under 71 % at 14 residues, 62 at 21, 57 at 28, 58 at 33 and 55 at 40; this is as much or more. */
-const plainlyAlike = (n: number) => 0.36 + 1.35 / Math.sqrt(n);
+/** The least share of the same residues that unrelated chains of `n` do not reach: of two heptad helices drawn as coiled coils are made, 36 in 100 are the same, and 99 in 100 such pairs stay under 71 % at 14 residues, 62 at 21, 57 at 28, 58 at 33 and 55 at 40; this is as much or more, and at any length 60: of two coiled coils made of few kinds of residues, 53 in 100 are. */
+const plainlyAlike = (n: number) => Math.max(0.6, 0.36 + 1.35 / Math.sqrt(n));
 
 /**
  * Whether two sequences, aligned, are of chains that go together (the header says how). `among`, how many ways two residues of all the
