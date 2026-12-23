@@ -522,6 +522,12 @@ later reaches everyone who never touched it).
 - A value the user sets that is the default as it is then is not written:
   it is the default, and follows it if the default changes later. Only a
   value that differs from the default is kept as the user's own.
+- The templates a chemist keeps (`templates`; docs/EDITOR-2D.md,
+  *Templates*) are in it, each an id, a name and its drawing in the form a
+  copy writes (`recordText`), read as a copy is, so that one kept by an
+  earlier Meno is brought to the form of the day. One in a form of a later
+  Meno is kept as it is, shown in Settings as not read here, and put down by
+  no name. A file from before there were any has none.
 
 ## What is unclear today
 
@@ -1265,6 +1271,15 @@ work.meno (zip)
   `ribbonColours`). So it opens the same on any computer. A file saved
   without `style3d` - before workspaces carried them, or a procedure's -
   opens in Settings' styles in 3D as they are then, and keeps them.
+- **What is chosen to be seen of a PDB entry's chains** (docs/WORKSPACE.md,
+  *Ribbons*) is kept on its molecule in 3D: `chainsDrawn`, under `primary`
+  and `secondary`, the look it was chosen in - `ribbon` (true or false) and
+  `atoms` (`"near"`, `"shown"` or `"hidden"`) of the entry; `chains`, each
+  `{ chain, ribbon, atoms }` where it is otherwise; and `residues`, those
+  `shown` and those `hidden` alone, by their place among the entry's
+  residues. Each is left out where it is as the look has it, so a file
+  saved before this could be chosen opens as it was shown. One that does
+  not read - a chain or a residue the entry has not - is left out, and said.
 - **A workspace's texts are kept in it too** (the maintainer, 2026-10-07:
   held in the workspace, editable, written back by Export). Each is a file
   kept, `text/plain`, by its SHA-256 - one that is an output's words kept

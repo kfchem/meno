@@ -11,7 +11,8 @@ import { laidOut, onlySolids, pictureDpiFor, pictureItems, rasterFrame, structur
 import { useCopiedPicture } from "../../../lib/settings/copiedPicture";
 import { SolidsNotDrawn, type Layout } from "../../../lib/chem/layout2d";
 import { emfRecords } from "../../../lib/chem/emf";
-import { ballSegmentsFor, PICTURE_CONTEXT, tilesOf } from "./render3d";
+import { ballSegmentsFor, tilesOf } from "./render3d";
+import { PICTURE_CONTEXT } from "./utils/pictureRenderer";
 import type { Model } from "./store/types";
 import { readRecord, recordText } from "./utils/copyPaste";
 
