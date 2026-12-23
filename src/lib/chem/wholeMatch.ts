@@ -130,19 +130,13 @@ export function wholeMatch(a: MatchGraph, b: MatchGraph, costs: MatchCosts = {},
   // (where each atom of `a` is laid, and which of `b`'s are taken: of the branch being tried alone)
   const on = new Array<number>(n).fill(-1);
   const taken = new Array<boolean>(n).fill(false);
-  // (and in what order, those not laid after all that are)
-  const turn = new Array<number>(n).fill(Infinity);
-  let laidNow = 0;
   const lay = (i: number, t: number) => {
     on[i] = t;
     taken[t] = true;
-    turn[i] = laidNow++;
   };
   const lift = (i: number) => {
     taken[on[i]] = false;
     on[i] = -1;
-    turn[i] = Infinity;
-    laidNow--;
   };
   let count = 0;
   let stopped = false;
@@ -151,15 +145,11 @@ export function wholeMatch(a: MatchGraph, b: MatchGraph, costs: MatchCosts = {},
   //  that a hold's could be laid on, held or not)
   const asked = [...new Set(holds.map((h) => h.run.map((i) => classA[i]).join(",")))].map((of) => of.split(",").map(Number));
   const tiesOf = (classes: readonly number[], near: Near) => {
-    const of = near.map(() => [] as { run: readonly number[]; all: readonly number[] }[]);
-    for (const run of asked.flatMap((c) => runsLike(c, classes, near))) {
-      const all = roundRun(run, near);
-      for (const i of all) of[i].push({ run, all });
-    }
-    return { of, tied: near.map((es, i) => [...new Set([...es.map((e) => e.to), ...of[i].flatMap((k) => k.all)])].filter((j) => j !== i)) };
+    const tied = near.map((es) => new Set(es.map((e) => e.to)));
+    for (const all of asked.flatMap((c) => runsLike(c, classes, near)).map((run) => roundRun(run, near))) for (const i of all) for (const j of all) if (j !== i) tied[i].add(j);
+    return tied.map((js) => [...js]);
   };
-  const { of: runsAt, tied: tiedA } = tiesOf(classA, nearA);
-  const { tied: tiedB } = tiesOf(classB, nearB);
+  const [tiedA, tiedB] = [tiesOf(classA, nearA), tiesOf(classB, nearB)];
   // (each hold is asked with the last of its atoms)
   const heldAt = a.kinds.map(() => [] as { all: readonly number[]; holds: MatchHold["holds"] }[]);
   for (const h of holds) {
@@ -230,31 +220,18 @@ export function wholeMatch(a: MatchGraph, b: MatchGraph, costs: MatchCosts = {},
     return { cost, pairs };
   };
 
-  /**
-   * The atom of a part to lay next: the one with the most of its bonds to those laid - but before it one that is bonded to them and of a
-   * hold begun, the hold begun first before others: laid whole before what lies beyond it, a hold ties no more together than it must.
-   */
-  const firstOf = (p: readonly number[]): number => {
-    let [first, most, soonest] = [p[0], -1, Infinity];
-    for (const i of p) {
-      const held = nearA[i].filter((e) => on[e.to] >= 0).length;
-      const begun = held ? Math.min(Infinity, ...runsAt[i].flatMap((k) => k.run.map((j) => turn[j]))) : Infinity;
-      if (begun < soonest || (begun === soonest && held > most)) [first, most, soonest] = [i, held, begun];
-    }
-    return first;
-  };
-
-  /** One part on one, joined to what is laid already as it is: one of its atoms (`firstOf`) tried on each of the other's it can be, and what that leaves divided again. */
+  /** One part on one, joined to what is laid already as it is: its atom with the most of its bonds to those tried on each of the other's it can be, and what that leaves divided again. */
   const known = new Map<string, Laid | null>();
   const laid = (p: readonly number[], t: readonly number[]): Laid | null => {
     if (stopped || p.length !== t.length) return null;
+    const held = (i: number) => nearA[i].filter((e) => on[e.to] >= 0).length;
     // (the same part on the same, the atoms round it laid alike: asked once. A part is all that hangs together between those round it, so
     //  its first atom and they say which it is)
     const round = new Set(p.flatMap((i) => tiedA[i].filter((j) => on[j] >= 0)));
     const key = `${p[0]}|${[...round].sort((x, y) => x - y).map((i) => `${i}>${on[i]}`).join(",")}|${t.join(",")}`;
     const was = known.get(key);
     if (was !== undefined) return was;
-    const first = firstOf(p);
+    const first = p.reduce((best, i) => (held(i) > held(best) ? i : best), p[0]);
     let best: Laid | null = null;
     for (const at of t) {
       const own = costOf(first, at);

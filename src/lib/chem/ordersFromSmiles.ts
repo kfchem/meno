@@ -264,8 +264,8 @@ function configurationsSaid(read: SmilesRead, s: Folded, atoms: readonly OrdersA
     if (!a.tetra || centre == null) return [];
     const around = a.tetra.neighbours.map((n) => at.get(n) ?? -1);
     const heavy = around.filter((n) => n >= 0);
-    // (two hydrogens, or a centre of two groups, a hydrogen and a lone pair: nothing the places of the others show)
-    if (heavy.length < 3 || around.length - heavy.length > 1) return [];
+    // (two hydrogens, one of them a deuterium, or a hydrogen and a lone pair: nothing the places of the others show)
+    if (heavy.length < 3) return [];
     const moves = heavy.length < around.length ? around.length - 1 - around.indexOf(-1) : 0;
     const sense = moves % 2 ? -a.tetra.volume : a.tetra.volume;
     const holds = (on: readonly number[]) => {

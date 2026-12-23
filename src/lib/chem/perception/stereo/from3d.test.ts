@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cisAt, configuredFrom, FLAT_ALLENE, runsFrom3d, senseAt, torsionSide, type Place } from "./from3d";
+import { cisAt, clearSenseAt, clearTurnAt, configuredFrom, FLAT_ALLENE, runsFrom3d, senseAt, torsionSide, type Place } from "./from3d";
 import { FLAT_VOLUME_3D, HANDED } from "./geometry";
 import { cipIn3d } from "../../cip/in3d";
 
@@ -113,5 +113,45 @@ describe("a configuration read from places", () => {
     expect(torsionSide(a, b, c, turned(80))).toBeGreaterThan(0);
     expect(torsionSide(a, b, c, turned(100))).toBeLessThan(0);
     expect(torsionSide(a, b, c, [2.84, 0, 0])).toBe(0);
+  });
+});
+
+describe("a configuration the places show clearly", () => {
+  const at = (el: number, d: number): Place => [d * Math.cos((el * Math.PI) / 180), d * Math.sin((el * Math.PI) / 180), 0];
+
+  it("a centre's: by its neighbours' directions, not how far off they are; none where they are nearly in one plane with it", () => {
+    // (three below the centre, clockwise from above; the fourth above it)
+    const [p, q, r, top]: Place[] = [[1, 0, -0.35], [-0.5, -0.87, -0.35], [-0.5, 0.87, -0.35], [0, 0, 1]];
+    const o: Place = [0, 0, 0];
+    const sense = clearSenseAt(o, [p, q, r]);
+    expect(Math.abs(sense)).toBe(1);
+    expect(sense).toBe(senseAt(o, [p, q, r]));
+    expect(clearSenseAt(o, [q, p, r])).toBe(-sense);
+    expect(clearSenseAt(o, [p, q, r, top])).toBe(sense);
+    expect(clearSenseAt(o, [top, p, r, q])).toBe(clearSenseAt(o, [top, p, r]));
+    expect(clearSenseAt(o, [[0.1, 0, -0.035], q, r])).toBe(sense);
+    const flat = (z: number) => [p, q, r].map(([x, y]): Place => [x, y, -z]);
+    expect(clearSenseAt(o, flat(0.05))).toBe(0);
+    expect(clearSenseAt(o, flat(0.1))).toBe(sense);
+    // (one at the centre's own place: no direction)
+    expect(clearSenseAt(o, [o, q, r])).toBe(0);
+  });
+
+  it("a centre's four neighbours all to one side of it: none, though three of them show one", () => {
+    const four: Place[] = [[1, 0, 0.6], [0, 1, 0.6], [-1, 0, 0.6], [0, -1, 0.6]];
+    expect(clearSenseAt([0, 0, 0], four.slice(0, 3))).not.toBe(0);
+    expect(clearSenseAt([0, 0, 0], four)).toBe(0);
+  });
+
+  it("two groups about a line: on one side of it or not, and which way they turn, each where it is clear; neither for a group on the line", () => {
+    const [a, b]: Place[] = [[0, 0, 0], [0, 0, 1.3]];
+    const turned = (by: number) => clearTurnAt(a, b, [1, 0, -0.6], [...at(by, 1).slice(0, 2), 1.9] as Place);
+    expect([0, 50, 70, 90, 110, 130, 180].map((by) => turned(by).cis)).toEqual([true, true, null, null, null, false, false]);
+    const one = turned(90).sense;
+    expect(Math.abs(one)).toBe(1);
+    expect([0, 20, 40, 140, 160, 180, 270, 320].map((by) => turned(by).sense)).toEqual([0, 0, one, one, 0, 0, -one, -one]);
+    expect(clearTurnAt(a, b, [0.1, 0, -1.4], [1, 0, 1.9])).toEqual({ cis: null, sense: 0 });
+    expect(clearTurnAt(a, b, [1, 0, -0.6], [0, 0, 2.6])).toEqual({ cis: null, sense: 0 });
+    expect(clearTurnAt(a, a, [1, 0, -0.6], [1, 0, 1.9])).toEqual({ cis: null, sense: 0 });
   });
 });

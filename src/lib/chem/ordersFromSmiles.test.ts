@@ -602,6 +602,9 @@ describe("the configuration a SMILES writes", () => {
     expect(refused(allene, "CC=[C@]=CC").message).toMatch(/at its 3rd atom, C, it writes/);
     taken(mirrored(allene), "CC=[C@]=CC");
     refused(mirrored(allene), "CC=[C@@]=CC");
+    // (the near end's H written, and before its methyl: the other way round)
+    taken(allene, "[H]C(C)=[C@]=CC");
+    refused(allene, "[H]C(C)=[C@@]=CC");
     const triene = (cis: boolean): File => ({
       atoms: [["C", -2.7, 1.3], ["C", -1.95, 0], ["C", -0.65, 0], ["C", 0.65, 0], ["C", 1.95, 0], ["C", 2.7, cis ? 1.3 : -1.3]].map(([el, x, y]) => ({ el, x, y, z: 0 }) as OrdersAtom),
       bonds: [0, 1, 2, 3, 4].map((k) => ({ a1: k, a2: k + 1, order: 1 })),
@@ -630,6 +633,8 @@ describe("the configuration a SMILES writes", () => {
   it("a mark at an atom with two groups alike says nothing", () => {
     const file = fischer("CH2OH", ["H/OH"], "CH2OH");
     for (const smiles of ["OC[C@H](O)CO", "OC[C@@H](O)CO"]) taken(file, smiles);
+    // (propanol with a deuterium: which of its two hydrogens that is, no file says)
+    for (const smiles of ["C[C@]([H])([2H])CO", "C[C@@]([H])([2H])CO"]) for (const h of [true, false]) taken(fischer("CH3", ["H/H"], "CH2OH", h), smiles);
     for (const smiles of ["C/C=C(\\C)C", "C/C=C(/C)C"]) taken(across(true, "CCCC", [["C", 2, 1.42, -1.3]]), smiles);
   });
 });

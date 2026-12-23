@@ -147,6 +147,15 @@ describe("one structure laid on the whole of another", () => {
     expect(lost).toBeGreaterThan(0);
   });
 
+  it("many alike and apart: each on one that keeps what is asked of it, where there is one", () => {
+    const g = graph("CO".repeat(70), Array.from({ length: 70 }, (_, k): [number, number] => [2 * k, 2 * k + 1]));
+    // (each asked to lie on one of the other half: the first free one never is)
+    const holds = Array.from({ length: 70 }, (_, k): MatchHold => ({ run: [2 * k], holds: (on) => (on[2 * k] / 2 + k) % 2 === 1 }));
+    const { match } = wholeMatch(g, g, {}, holds);
+    expectWhole(g, g, match);
+    expect(holds.filter((h) => !h.holds(match!.atoms))).toEqual([]);
+  });
+
   it("many alike at once - twenty branches of three, forty rings - without trying the ways one by one", () => {
     // (a chain of twenty, each with a branch of its own three alike: 6 to the 20th ways)
     const kinds: string[] = [];
