@@ -63,7 +63,7 @@ export function layoutByStructure(
   const bounds = { min: { x: Infinity, y: Infinity }, max: { x: -Infinity, y: -Infinity } };
   // (each atom's place in the structure being laid out)
   const local = new Int32Array(atoms.length);
-  for (const part of clustersOf(atoms, bonds).flatMap((whole) => byMagnification(whole, atoms, bonds))) {
+  for (const part of partsLaid(atoms, bonds)) {
     const key = atoms[part.atoms[0]].id;
     // (shown magnified: laid out in the style so many times over - a zoomed copy of it)
     const k = atoms[part.atoms[0]].magnified ?? 1;
@@ -108,7 +108,7 @@ export function layoutByStructure(
     for (const x of l.under ?? []) under.push(x);
     for (const x of l.crowded ?? []) crowded.push(x);
     // (where its own end: what draws the drawing tells by them which structure each line, shape and filled circle is of)
-    parts.push({ atom: part.atoms[0], lines: lines.length, polys: polys.length, fills: fills.length, texts: texts.length });
+    parts.push({ atom: part.atoms[0], lines: lines.length, polys: polys.length, fills: fills.length, texts: texts.length, under: under.length });
     part.bonds.forEach((k, j) => (reach[k] = l.reach[j]));
     bounds.min.x = Math.min(bounds.min.x, l.bounds.min.x);
     bounds.min.y = Math.min(bounds.min.y, l.bounds.min.y);
@@ -146,6 +146,9 @@ export function magnifiedOptions(opts: LayoutOptions, k: number): LayoutOptions 
   byK.set(k, out as LayoutOptions);
   return out as LayoutOptions;
 }
+
+/** The parts a drawing is laid out in, each by itself, in their order (`Layout.parts`'s). */
+export const partsLaid = (atoms: readonly Atom[], bonds: readonly Bond[]): Part[] => clustersOf(atoms, bonds).flatMap((whole) => byMagnification(whole, atoms, bonds));
 
 /** A part to be laid out, split where its structures are shown at different magnifications: each laid out at its own. */
 function byMagnification(part: Part, atoms: readonly Atom[], bonds: readonly Bond[]): Part[] {
@@ -297,7 +300,7 @@ export function carriedLayout(layout: Layout, was: readonly Atom[], now: readonl
  * at its place in the drawing would name neither end there, and the wedge be
  * drawn narrow at its end with more bonds, whatever the drawing says.
  */
-function partBond(b: Bond, local: Int32Array): Bond {
+export function partBond(b: Bond, local: Int32Array): Bond {
   const out = { ...b, a1: local[b.a1], a2: local[b.a2] };
   if (b.narrow === b.a1) out.narrow = out.a1;
   else if (b.narrow === b.a2) out.narrow = out.a2;

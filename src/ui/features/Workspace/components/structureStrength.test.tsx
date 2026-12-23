@@ -82,8 +82,8 @@ const drawnAt = (growing?: Map<number, number>, held?: Set<number>, whole?: bool
         ? {}
         : {
             parts: [
-              { atom: 0, lines: 2, polys: 2, fills: 2, texts: 0 },
-              { atom: 2, lines: 3, polys: 3, fills: 3, texts: 0 },
+              { atom: 0, lines: 2, polys: 2, fills: 2, texts: 0, under: 0 },
+              { atom: 2, lines: 3, polys: 3, fills: 3, texts: 0, under: 0 },
             ],
           }),
     },
@@ -209,13 +209,13 @@ describe("the drawing's lines and caps at no strength", () => {
 describe("partStrengths", () => {
   it("tells each item its structure's strength by where the parts end, and nothing where nothing comes or goes", () => {
     const atoms = [{ id: 1 }, { id: 2 }, { id: 3 }];
-    const layout = { parts: [{ atom: 0, lines: 1, polys: 0, fills: 0, texts: 0 }, { atom: 2, lines: 4, polys: 0, fills: 0, texts: 0 }] };
+    const layout = { parts: [{ atom: 0, lines: 1, polys: 0, fills: 0, texts: 0, under: 0 }, { atom: 2, lines: 4, polys: 0, fills: 0, texts: 0, under: 0 }] };
     expect([...partStrengths(layout, "lines", 4, atoms, new Map([[3, 0.25]]))!]).toEqual([1, 0.5, 0.5, 0.5]);
     expect([...partStrengths(layout, "lines", 4, atoms, new Map([[1, 0.25]]))!]).toEqual([0.5, 1, 1, 1]);
     expect(partStrengths(layout, "lines", 4, atoms, new Map())).toBeNull();
     expect([...partStrengths(layout, "lines", 4, atoms, undefined, new Set([1]))!]).toEqual([0, 1, 1, 1]);
     // (each kind of item by its own list's ends)
-    const kinds = { parts: [{ atom: 0, lines: 3, polys: 1, fills: 2, texts: 0 }, { atom: 2, lines: 4, polys: 3, fills: 3, texts: 0 }] };
+    const kinds = { parts: [{ atom: 0, lines: 3, polys: 1, fills: 2, texts: 0, under: 0 }, { atom: 2, lines: 4, polys: 3, fills: 3, texts: 0, under: 0 }] };
     const late = new Map([[3, 0.25]]);
     expect([...partStrengths(kinds, "lines", 4, atoms, late)!]).toEqual([1, 1, 1, 0.5]);
     expect([...partStrengths(kinds, "polys", 3, atoms, late)!]).toEqual([1, 0.5, 0.5]);
