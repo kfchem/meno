@@ -19,6 +19,7 @@ import { newmansIn } from "../projections/newman";
 import { onMoveOrClick } from "../utils/pressKeys";
 import { bondTakesPress, flushesClick, releaseClicksBond, turnTakenBack, type TurnedBond } from "../utils/press";
 import { atomLitAt } from "../utils/labelHits";
+import { bondInFront } from "../utils/inFront";
 import { typedIntoField } from "./pageField";
 import { selectionIsBond } from "../store/slices/selectionSlice";
 
@@ -231,6 +232,12 @@ export default function BondsPick2D() {
 
   // (whether a press at `p` on a bond is the bond's: wherever the hover lights the bond, not where it lights an atom - one test, the hover's)
   const takesPress = (p: { x: number; y: number }) => bondTakesPress(atomLitAt(store, p));
+  // (whether the bond `b`, met by the event `e`, is the one in front of all the bonds it meets there - two that cross, or a copy lying
+  //  over what it is of: the one lit is the one pressed - utils/inFront)
+  const inFront = (e: { point?: { x: number; y: number }; intersections?: readonly { object: unknown; instanceId?: number }[] }, b: { id: number }) => {
+    const met = (e.intersections ?? []).flatMap((h) => (h.object === inst.current && h.instanceId != null && model.bonds[h.instanceId] ? [model.bonds[h.instanceId].id] : []));
+    return !e.point || met.length < 2 || bondInFront(store.getState(), met, e.point) === b.id;
+  };
 
   const { atoms, bonds } = model;
   // (what each hit area was placed from: a bond whose bond and atoms are the
@@ -303,6 +310,8 @@ export default function BondsPick2D() {
         if (idx == null || idx < 0) return;
         const b = model.bonds[idx];
         if (!b) return;
+        // (another bond in front of it there: the press is that one's)
+        if (!inFront(e, b)) return;
         {
           // (a click waiting on another bond: turned now, before this press; on this one, it waits on - utils/press `flushesClick`)
           const st = clickState.current;
@@ -410,7 +419,7 @@ export default function BondsPick2D() {
               endPanHold(up.pointerId ?? pid);
             };
             // (held: a drag from there moves the structure, as from an atom held)
-            if (held) return dragSelection(store, toWorld, { x: sx, y: sy }, ended);
+            if (held) return dragSelection(store, toWorld, { x: sx, y: sy }, ended, { first: ev });
             // (the copy key at the press: the copy's drag, above)
             if (copies) return;
             // (no click of the bond's, now - one waiting turned first: none is lost to a drag - nor a double-click after it)
@@ -432,7 +441,7 @@ export default function BondsPick2D() {
               st.selectStructure(b.a);
             }
             // (selected: the selection, its two atoms with it - else the bond by itself)
-            if (ofPair || pressedSelected(store.getState(), { kind: "bond", id: b.id })) dragSelection(store, toWorld, { x: sx, y: sy }, ended);
+            if (ofPair || pressedSelected(store.getState(), { kind: "bond", id: b.id })) dragSelection(store, toWorld, { x: sx, y: sy }, ended, { first: ev });
             else dragBond(store, toWorld, b.id, { x: sx, y: sy }, ev, ended);
           };
           const onEarlyUp = (ev: PointerEvent) => {
@@ -611,14 +620,20 @@ export default function BondsPick2D() {
         const idx = (e as any).instanceId as number | undefined;
         if (idx == null || idx < 0) return;
         const b = model.bonds[idx];
-        if (!b) return;
+        if (!b || !inFront(e, b)) return;
         // (none on what is moving: the atom dragged, or a bond dragged's two, and their bonds)
         const movingId = moveDrag.active ? moveDrag.atomId : null;
         const withId = moveDrag.active ? (moveDrag.bond?.with ?? null) : null;
         if (movingId != null && [movingId, withId].some((m) => b.a === m || b.b === m)) return;
         setHoveredFromId((b as any).id);
       }}
-      onPointerOut={() => clearBondHover()}
+      onPointerOut={(e) => {
+        // (another bond gone from under the pointer, the one lit still there: it stays lit)
+        const gone = e.instanceId == null ? null : model.bonds[e.instanceId]?.id;
+        const lit = store.getState().hovered.bondId;
+        if (lit != null && gone !== lit && e.intersections?.some((h) => h.object === inst.current && h.instanceId != null && model.bonds[h.instanceId]?.id === lit)) return;
+        clearBondHover();
+      }}
     >
       <planeGeometry args={[1, 1]} />
       {/* (a hit area only, never drawn - a pointer still finds it: picking

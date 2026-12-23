@@ -22,7 +22,7 @@ import { dragCopy } from "../utils/dragCopy";
 import { commitInstanceMatrices } from "./instances";
 import { useDrawnLayout } from "./drawnLayoutContext";
 import { labelReach } from "../workflow/selectionSet";
-import { setLabelReach } from "../utils/labelHits";
+import { atomLitAt, setLabelReach } from "../utils/labelHits";
 import { hapticStars } from "../chem/eta";
 
 // The hit area is world-fixed, the size of the hover ring
@@ -290,17 +290,24 @@ export function Atoms2D() {
 
   /**
    * The selection moved together, dragged by one of its atoms: by as much as
-   * the pointer goes, off the grid, as one undo step.
+   * the pointer goes, off the grid, as one undo step. `first`: the move
+   * that began it, gone with at once.
    */
-  const selectionMoveGesture = (pid: number | null) => {
+  const selectionMoveGesture = (pid: number | null, first: PointerEvent) => {
     cand.current.started = true;
     suppressDoubleClick?.(600);
-    dragSelection(store, toWorld, { x: cand.current.sx, y: cand.current.sy }, (ev) => {
-      resetCand();
-      endedByInteractive.current = true;
-      suppressDoubleClick?.(480);
-      endPanHold(ev.pointerId ?? pid);
-    });
+    dragSelection(
+      store,
+      toWorld,
+      { x: cand.current.sx, y: cand.current.sy },
+      (ev) => {
+        resetCand();
+        endedByInteractive.current = true;
+        suppressDoubleClick?.(480);
+        endPanHold(ev.pointerId ?? pid);
+      },
+      { first },
+    );
   };
 
   const countCap = Math.max(model.atoms.length, 1);
@@ -372,14 +379,26 @@ export function Atoms2D() {
   // (each pointer event handled once, whichever of the atom's meshes it met first)
   const firstPress = useMemo(oncePerEvent, []);
   const firstDoubleClick = useMemo(oncePerEvent, []);
+  // (the atom of an event met on the atom `idx`: the one lit there, as the hover shows it - the nearest, and of several at one place
+  //  the one in front, utils/labelHits - so that what is lit is what is pressed. A Newman pair's two, at one place, are told apart by
+  //  their discs)
+  const atomOf = (e: { point?: { x: number; y: number } }, idx: number) => {
+    const met = model.atoms[idx];
+    if (!met || !e.point) return met;
+    const lit = atomLitAt(store, e.point);
+    if (lit == null || lit === met.id) return met;
+    if (newmansIn(model).some((p) => p.front === met.id || p.back === met.id)) return met;
+    return model.atoms.find((a) => a.id === lit) ?? met;
+  };
   const atomEvents = (indexOf: (hit: number | undefined) => number | undefined) => ({
     onPointerDown: (e: ThreeEvent<PointerEvent>) => {
       // (one press, one count: met on the disc and the label's letters both, it is handled once)
       if (!firstPress((e as any).nativeEvent)) return;
-      const idx = indexOf((e as any).instanceId as number | undefined);
-      if (idx == null || idx < 0) return;
-      const a = model.atoms[idx];
+      const met = indexOf((e as any).instanceId as number | undefined);
+      if (met == null || met < 0) return;
+      const a = atomOf(e, met);
       if (!a) return;
+      const idx = model.atoms.indexOf(a);
       setHoveredFromId(a.id);
       const now = performance.now();
       const btn = (e as any).nativeEvent?.button;
@@ -516,7 +535,7 @@ export function Atoms2D() {
           st.selectStructure(a.id);
         }
         const withSelection = held || ofPair || dragsSelection(st, a.id);
-        if (withSelection) selectionMoveGesture(pid);
+        if (withSelection) selectionMoveGesture(pid, ev);
         // (a group of a Newman pair is turned round its circle with its atom's others, not moved alone)
         else if (newmanTurnable(store.getState().model, a.id)) newmanTurnGestureOn(a.id, pid);
         else moveGesture(idx, ev, pid);
@@ -586,7 +605,7 @@ export function Atoms2D() {
     onPointerMove: (e: ThreeEvent<PointerEvent>) => {
       const idx = indexOf((e as any).instanceId as number | undefined);
       if (idx == null || idx < 0) return;
-      const a = model.atoms[idx];
+      const a = atomOf(e, idx);
       if (a) {
         setHoveredFromId(a.id);
         // Stop propagation so atoms don’t override lower-layer (bond) hits

@@ -4,10 +4,10 @@ import { useEffect, useMemo, useRef } from "react";
 import { useThree } from "@react-three/fiber";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { plusMeasures, plusOutline } from "../../../../lib/chem/reactionScheme";
-import { copiesOnDrag } from "../../../../lib/doc/shortcuts";
 import { useEditor, useEditorStore } from "../store";
 import { COLORS } from "../../../theme/colors";
 import { DOUBLE_CLICK_MS, MOV_PX } from "../constants";
+import { asksForMenu, copiesOnDrag, IS_MAC } from "../../../../lib/doc/shortcuts";
 import { dragCopy, pressWithKeys } from "../utils/dragCopy";
 import { waitsToSee } from "../utils/pressKeys";
 import { dragSelection } from "../utils/dragSelection";
@@ -77,8 +77,9 @@ export default function Pluses2D() {
           onPointerOver={() => setHoveredPlus(p.id)}
           onPointerOut={() => setHoveredPlus(null)}
           onPointerDown={(e) => {
-            // a right press is the menu's, or the view's to move
+            // a right press is the menu's, or the view's to move - and on a Mac a Ctrl-press, the system's right-click
             if (((e as any).button ?? (e as any).nativeEvent?.button ?? 0) !== 0) return;
+            if (e.nativeEvent && asksForMenu(e.nativeEvent, IS_MAC)) return;
             // (one press, one move: the "+" and the square round it are both
             // under the pointer, and each would hand the press here again)
             e.stopPropagation();
@@ -142,8 +143,20 @@ export default function Pluses2D() {
               put(ev, ev);
             };
             // (Shift and the guides held off from the moment they are pressed or let go, the pointer still or not)
+            // (Escape - and an undo, which lets a gesture go by it (store/gesture) - lets it go: back where it was, no step left; the
+            //  button's coming up still ends the press, and is no click)
+            let letGo = false;
             const onKey = (k: KeyboardEvent) => {
-              if (moved && last && k.key !== "Escape") put(last, k);
+              if (!moved || !last) return;
+              if (k.key !== "Escape") return put(last, k);
+              if (k.type !== "keydown") return;
+              k.preventDefault();
+              k.stopPropagation();
+              letGo = true;
+              const d = dragRef.current;
+              dragRef.current = null;
+              guide.end();
+              if (d) store.getState().dropGesture(`plus:${d.id}:${d.gesture}`);
             };
             const quit = () => {
               stopHold();
@@ -161,6 +174,7 @@ export default function Pluses2D() {
               } catch {
                 endPanHold(null);
               }
+              if (letGo) store.getState().suppressDoubleClick(DOUBLE_CLICK_MS);
               // (a click: it alone selected)
               if (!moved) {
                 const s = store.getState();
