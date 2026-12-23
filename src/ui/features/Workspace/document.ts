@@ -35,6 +35,7 @@ import { numbers3d, pageMaps, pageSchemes, sameMap, schemeOfMap, sideMolecules, 
 import { joinedAdded, joinedStructures, joinsSettled, separatedStructures } from "./utils/joinedParts";
 import { etaHeld } from "./chem/eta";
 import { wedgesHeld } from "./chem/drawing";
+import { pickedSidesTurned } from "./chem/pickedSides";
 import { crossingsHeld, crossingsRemapped, gapsLaid, movingNow, orderedCrossing, withMarks, type LaidGaps } from "./chem/crossings";
 import { labelSidesKept } from "./utils/labelSide";
 import { flatKeptLetGo } from "./utils/flatMemory";
@@ -522,13 +523,14 @@ export function moveAtom(
 
 /**
  * Atoms put where they are to go, together - a selection moved, turned or
- * turned over - and, where given, a depth changed and a bond's wedge made
- * hashes or the other way round; everything else about them kept.
+ * turned over - and, where given, a depth changed, a bond's wedge made
+ * hashes or the other way round, and the side of a double bond's second line
+ * exchanged; everything else about them kept.
  */
 export function placeAtoms(
   doc: WorkspaceDocument,
   moves: readonly { id: number; x: number; y: number; z?: number; reads?: "left" | "right" | null }[],
-  stereo: readonly (Pick<Bond, "id"> & Partial<Pick<Bond, "stereo" | "narrow" | "display" | "behind" | "behindLaid">> & { close?: boolean })[] = [],
+  stereo: readonly (Pick<Bond, "id"> & Partial<Pick<Bond, "stereo" | "narrow" | "display" | "behind" | "behindLaid" | "doubleMode">> & { close?: boolean })[] = [],
 ): WorkspaceDocument {
   const to = new Map(moves.map((m) => [m.id, m]));
   let changed = false;
@@ -562,6 +564,8 @@ export function placeAtoms(
       const { close: _c, ...rest } = out;
       out = p.close ? { ...rest, close: true } : rest;
     }
+    // (the side picked for its second line, its other side where a turn over laid its neighbours there: chem/pickedSides)
+    if (p.doubleMode !== undefined && p.doubleMode !== b.doubleMode) out = { ...out, doubleMode: p.doubleMode };
     // (which bonds it passes behind, where a turn over exchanged them: chem/crossings)
     out = withMarks(out, { behind: p.behind, behindLaid: p.behindLaid });
     if (out !== b) changed = true;
@@ -750,43 +754,6 @@ export type Relayout = {
   /** Which bond passes behind where two of the bonds laid out cross, from the configuration (chem/crossings `gapsLaid`); none given, those there stay. */
   gaps?: LaidGaps;
 };
-
-/**
- * The double bonds whose second line is on a side the chemist picked ("left" or "right": the bond's own sides, from its first atom
- * to its second) and whose neighbours, laid out anew (`to`: the atoms moved), lie the other way round about the bond - more of them
- * now on the other side of it than on the side they were - by id: that side, kept as it was beside its neighbours, is the bond's
- * other side now.
- */
-export function pickedSidesTurned(before: Model, atoms: readonly Atom[], bonds: readonly Bond[], to: ReadonlyMap<number, unknown>): Set<number> {
-  const out = new Set<number>();
-  const picked = bonds.filter((b) => b.order === 2 && (b.doubleMode === "left" || b.doubleMode === "right") && to.has(b.a) && to.has(b.b));
-  if (!picked.length) return out;
-  const was = new Map(before.atoms.map((a) => [a.id, a]));
-  const now = new Map(atoms.map((a) => [a.id, a]));
-  // (which side of the bond `p`-`q` an atom `r` is on: + to the left, - to the right, 0 on its line)
-  const side = (p: { x: number; y: number }, q: { x: number; y: number }, r: { x: number; y: number }) => {
-    const [dx, dy] = [q.x - p.x, q.y - p.y];
-    const s = dx * (r.y - p.y) - dy * (r.x - p.x);
-    return Math.abs(s) <= 1e-6 * (dx * dx + dy * dy) ? 0 : Math.sign(s);
-  };
-  for (const b of picked) {
-    let kept = 0;
-    let other = 0;
-    for (const o of bonds) {
-      if (o === b || o.a === o.b) continue;
-      const far = o.a === b.a || o.a === b.b ? o.b : o.b === b.a || o.b === b.b ? o.a : null;
-      if (far == null || far === b.a || far === b.b) continue;
-      const [p0, q0, r0, p1, q1, r1] = [was.get(b.a), was.get(b.b), was.get(far), now.get(b.a), now.get(b.b), now.get(far)];
-      if (!p0 || !q0 || !r0 || !p1 || !q1 || !r1) continue;
-      const [s0, s1] = [side(p0, q0, r0), side(p1, q1, r1)];
-      if (!s0 || !s1) continue;
-      if (s0 === s1) kept++;
-      else other++;
-    }
-    if (other > kept) out.add(b.id);
-  }
-  return out;
-}
 
 /**
  * A new layout for some of the structure - a clean-up - in one edit: atoms

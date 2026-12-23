@@ -495,7 +495,7 @@ the menu, a double bond drawn or Quick Add - is drawn on the side Meno
 chooses, never on one picked while it was double before. A side the chemist
 picked stays theirs: Clean-up keeps it beside the groups it was beside,
 turning it to the bond's other side where the new drawing has turned the
-bond over (`document.ts` `pickedSidesTurned`); a side Meno chooses is chosen
+bond over, and so does *Turn over* (`chem/pickedSides.ts`); a side Meno chooses is chosen
 again, by the same rule, for the new drawing. In the menu's row of kinds, the icon of the kind the bond already
 has is drawn as the bond lies - a wedge narrow at the end it is narrow at,
 its left or upper atom at the icon's left; a double bond's second line on
@@ -2111,7 +2111,9 @@ interface does under the press, its wider shadow drawn in to half.
   centre it states: hashes drawn narrow at their far end, which state the
   centre at their wide end, become a wedge narrow at that centre, and a
   line of hashes that states a centre a wedge narrow at it; a wedge that
-  states nothing - narrow at its far end - is left as it is. Part of a
+  states nothing - narrow at its far end - is left as it is. A double
+  bond's second line on a side the chemist picked stays beside the same
+  groups. Part of a
   structure turned over keeps every configuration too: a centre turned
   with only some of its neighbours, or one that stays while a neighbour is
   turned, has its wedges and hashes exchanged or kept, all together,
