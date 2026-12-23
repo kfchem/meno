@@ -216,6 +216,43 @@ it("a page of a hundred arrows is read against its structures once", () => {
   expect(asked).toBeLessThan(10);
 });
 
+describe("a dense page is read in steps that grow as its arrows times its structures, and not much faster", () => {
+  /** The distances and directions worked out while every arrow of a page is read. */
+  const steps = (p: Page, structures: number) => {
+    const { hypot, cos } = Math;
+    let asked = 0;
+    Math.hypot = (...of) => (asked++, hypot(...of));
+    Math.cos = (of) => (asked++, cos(of));
+    try {
+      for (const a of p.arrows) reactionOf(p.model, a, p.pluses, p.arrows);
+    } finally {
+      Object.assign(Math, { hypot, cos });
+    }
+    return { asked, each: asked / (p.arrows.length * structures) };
+  };
+
+  it("rows of many steps, close under one another, a reagent over each arrow: four times the arrows and four times the structures, sixteen times the steps", () => {
+    const rows = (n: number) => {
+      const step = [ESTER, "CCN", { arrow: 2.67, over: "CCN" }];
+      return steps(pageOf(...Array.from({ length: n }, (_, i): Row => ({ items: Array.from({ length: n }, () => step).flat(), y: -4.5 * i, gap: 0.8, beside: 1.5 }))), 3 * n * n);
+    };
+    const [small, large] = [rows(4), rows(8)];
+    expect(large.asked / small.asked).toBeLessThan(20);
+    expect(Math.max(small.each, large.each)).toBeLessThan(50);
+  });
+
+  it("columns so close that every arrow could stand on from half the others", () => {
+    const heap = (n: number) => {
+      const at = Array.from({ length: n }, (_, i) => -1.2 * i);
+      return steps(drawn(at.flatMap((y): [string, number, number][] => [["CCN", 0, y], ["CCN", 9, y], ["CO", 12, y], ["CO", 15, y]]), at.flatMap((y, i): [number, number, number, number][] => (i % 2 ? [[2, y, 7, y], [17, y, 21, y]] : []))), 4 * n);
+    };
+    const [small, large] = [heap(10), heap(40)];
+    // (four times the arrows and four times the structures; every pair of structures asked of every arrow would be sixty-four times the steps)
+    expect(large.asked / small.asked).toBeLessThan(32);
+    expect(Math.max(small.each, large.each)).toBeLessThan(100);
+  });
+});
+
 describe("a structure as near one arrow as another, with no plus to say whose it is", () => {
   // (E stands midway between the two rows, under A and over C)
   const rows = (plus = false) => {
