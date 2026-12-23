@@ -1691,7 +1691,9 @@ left out, with its size.
     or failed, the disk full or no leave to write - they are turned on again
     as they were, as if never asked (`leaveRawOut`): else the next save
     would leave them out unasked, though only the file had them. What was
-    done on the page meanwhile stays.
+    done on the page meanwhile stays, and no Undo or Redo of it comes to a
+    page with them off (`DocumentStore.trial`); where nothing was done, what
+    was there to redo before the save is there again.
   - **Kept again once there is room.** One left out that no job's folder has
     is looked for with every save where all a workspace's files are (below),
     the copy kept beside it among them: it is back in the file as soon as it
@@ -1711,7 +1713,8 @@ left out, with its size.
   (`src-tauri/src/keptjobs.rs`, `job_files_where`): the files the
   workspace was opened from or saved to this session, the file it is saved
   over as it is now - whoever wrote it, a copy of it put there from outside
-  too - a copy a save kept beside any of them (`aspirin.meno.bak`), and its
+  too - a copy a save kept beside any of them (`aspirin.meno.bak` and on,
+  the latest hundred of them), and its
   job's folder - beside the file a link of any of them reaches, too. A
   save takes a file from a place Meno may read, or from a copy kept beside
   one or beside the file one reaches through links, and from nothing else:

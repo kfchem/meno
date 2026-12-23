@@ -52,6 +52,14 @@ describe("what a save keeps of the steps' jobs", () => {
     expect(kept.adds).toBe(4268 + 4060);
   });
 
+  it("counts a job of two steps at the first of them that keeps its raw outputs: what leaving those out there makes room for", async () => {
+    const at = async (...keepRaw: boolean[]) => (await jobsToKeep(keepRaw.map((k, i) => step(i + 1, [J1], k ? {} : { keepRaw: false })), async () => here(folder("a")))).steps;
+    const all = { bytes: 60 + 200 + 4000 + 8, files: 4 };
+    expect(await at(true, true)).toEqual([{ step: 1, ...all }]);
+    expect(await at(true, false)).toEqual([{ step: 1, ...all }]);
+    expect(await at(false, true)).toEqual([{ step: 2, ...all }]);
+  });
+
   it("with Don't keep raw outputs, keeps what a job was given, what was read back and its logs, and names each file left out with its size", async () => {
     const kept = await jobsToKeep([step(1, [J1], { keepRaw: false })], async () => here(folder("a")));
     expect(kept.records.get(J1)!.files.map((f) => f.name)).toEqual(["work/job.inp", "work/job.out", "log.txt"]);

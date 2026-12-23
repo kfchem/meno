@@ -710,7 +710,8 @@ describe("a workspace saved again and again in one session", () => {
       const files = await tabOf(doc);
       let atoms = 0;
       /** Saved, each thing asked answered in turn: how often it asked, what the last asked said, and what the save said. */
-      const save = async (answers: ("all" | "no raw" | "cancel")[] = [], how: "save" | "saveAs" = "save") => {
+      type Answer = "all" | "no raw" | "cancel";
+      const save = async (answers: (Answer | (() => Answer))[] = [], how: "save" | "saveAs" = "save") => {
         store.getState().addAtom(1.5 * atoms++, 0, "C");
         let done = false;
         let asked: NonNullable<FileActions["sizeAsked"]> | null = null;
@@ -722,7 +723,7 @@ describe("a workspace saved again and again in one session", () => {
             asked = now;
             const answer = answers[times++];
             if (!answer) throw new Error("asked, and not to be");
-            await act(async () => void now.answer(answer));
+            await act(async () => void now.answer(typeof answer === "string" ? answer : answer()));
           } else await act(async () => void (await new Promise((r) => setTimeout(r, 5))));
         }
         expect(done).toBe(true);
@@ -816,6 +817,14 @@ describe("a workspace saved again and again in one session", () => {
       expect((await save(["no raw", "all"])).said).toBe("Save failed: Access is denied. (os error 5)");
       expect([keptRaw(), io.disk.get(SAVED) === before]).toEqual([[undefined, undefined], true]);
       io.noLeave = false;
+      // (something drawn while it asks, and then undone and more: no step of the page's comes to raw outputs left out)
+      const drawn = () => (store.getState().addAtom(0, 9, "O"), "cancel" as const);
+      expect((await save(["no raw", drawn])).said).toBeNull();
+      expect([keptRaw(), doc.history().undoLabel]).toEqual([[undefined, undefined], "add atom"]);
+      for (let i = 0; i < 2; i++) {
+        doc.undo();
+        expect(keptRaw()).toEqual([undefined, undefined]);
+      }
       io.most = null;
       expect((await save()).said).toBeNull();
       expect(inFile(SAVED).names.filter((n) => n.endsWith(".tmp"))).toEqual(raw);
@@ -1033,6 +1042,18 @@ describe("a workspace saved again and again in one session", () => {
         io.picked = other;
         expect((await save([], "saveAs")).said).toBe(`Saved. ${beside}`);
         expect(io.disk.get(`${other}.bak`)!.bytes).toBe(poor);
+      });
+
+      it("keeps nothing beside for one that is a file of this workspace's own too, on its page: the new one has it", async () => {
+        const there = await whole(other);
+        const last = there.kept.files[11];
+        const { store, save } = await workspaceOf([A], SAVED, [{ job: A, files: there.kept.files.slice(0, 11) }]);
+        store.getState().addTexts([{ name: "notes.txt", text: new TextDecoder().decode(readMenoFile(there.bytes).data(last.sha256)!) }]);
+        io.picked = other;
+        expect((await save([], "saveAs")).said).toBeNull();
+        expect(inFile(other).names).toHaveLength(11);
+        expect(readMenoFile(io.disk.get(other)!.bytes).files.map((f) => f.sha256)).toContain(last.sha256);
+        expect(io.disk.has(`${other}.bak`)).toBe(false);
       });
 
       it("asks it of the jobs of a run under way as well: this workspace saved while they ran, the other once they had ended", async () => {

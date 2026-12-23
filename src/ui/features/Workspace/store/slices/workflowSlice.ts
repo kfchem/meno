@@ -1,6 +1,6 @@
 import type { Table } from "../../../../../lib/table";
 import { moveSteps } from "../../../../../lib/doc/takeSteps";
-import { amendedState, gestureStep } from "../../../../../lib/doc/document";
+import { gestureStep } from "../../../../../lib/doc/document";
 import type { StoreApi } from "zustand";
 import type { DocumentStore } from "../../../../../lib/doc";
 import { givenOnly, valuesOf } from "../../../../../lib/options";
@@ -75,18 +75,18 @@ export function createWorkflowSlice(doc: DocumentStore<WorkspaceDocument>, set: 
     keepSet: (id: number, keep: boolean) => doc.edit(keep ? "keep set in file" : "keep set out of file", (d) => wf.keepSet(d, id, keep)),
     keepRawOutputs: (id: number, keep: boolean) => doc.edit(keep ? "keep raw outputs" : "stop keeping raw outputs", (d) => wf.keepRawOutputs(d, id, keep)),
     leaveRawOut: (ids: readonly number[]) => {
-      const kept = (d: WorkspaceDocument, keep: boolean) => ids.filter((id) => d.steps?.some((s) => s.id === id && (s.keepRaw !== false) === keep));
-      const [before, depth] = [doc.getState(), doc.history().undoDepth];
-      const were = kept(before, true);
-      if (!were.length) return () => undefined;
-      doc.edit("stop keeping raw outputs", (d) => were.reduce((at, id) => wf.keepRawOutputs(at, id, false), d));
-      const after = doc.getState();
-      return () => {
-        // (as if it had never been - but what was done since, while the file was being written, stays, taken back or not: then by an edit of its own)
-        if (doc.getState() === amendedState(after) && !doc.history().redoDepth) return void doc.takeBackTo(depth, amendedState(before));
-        const still = kept(doc.getState(), false).filter((id) => were.includes(id));
-        if (still.length) doc.edit("keep raw outputs", (d) => still.reduce((at, id) => wf.keepRawOutputs(at, id, true), d));
-      };
+      const keeping = (d: WorkspaceDocument, keep: boolean) => ids.filter((id) => d.steps?.some((s) => s.id === id && (s.keepRaw !== false) === keep));
+      let left = keeping(doc.getState(), true);
+      return doc.trial(
+        "stop keeping raw outputs",
+        (d) => left.reduce((at, id) => wf.keepRawOutputs(at, id, false), d),
+        // (a step whose raw outputs the person has since kept again: from there on theirs to choose)
+        (d) => {
+          const again = keeping(d, true);
+          left = left.filter((id) => !again.includes(id));
+          return keeping(d, false).reduce((at, id) => (left.includes(id) ? wf.keepRawOutputs(at, id, true) : at), d);
+        },
+      );
     },
     addSet: (frame: { x0: number; y0: number; x1: number; y1: number }) => {
       const id = doc.getState().nextWorkflowId ?? 1;

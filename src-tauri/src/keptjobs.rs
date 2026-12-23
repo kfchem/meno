@@ -571,21 +571,38 @@ pub struct Found {
     pub via: Option<String>,
 }
 
-/// How many copies kept beside a file (`<name>.bak`, `<name>.1.bak` and on) are looked in for a job file, at most.
-const MOST_COPIES_LOOKED_IN: usize = 16;
+/// How many copies kept beside a file (`<name>.bak`, `<name>.1.bak` and on) are looked in for a job file, at most: the
+/// latest numbered. A save with no room for every job file keeps one each time.
+const MOST_COPIES_LOOKED_IN: usize = 100;
+
+/// How many a save keeps beside one file (savefile.rs `MOST_KEPT`).
+const MOST_COPIES: usize = 1000;
+
+/// How many numbers in a row without a copy end the looking for more: a save numbers a copy by the first one free, so
+/// that there are gaps only where some were taken away.
+const FREE_IN_A_ROW: usize = 16;
 
 /// The copies of `path` a save kept beside it (savefile.rs `kept_beside`), the latest numbered first.
 fn copies_beside(path: &Path) -> Vec<PathBuf> {
     let (Some(dir), Some(name)) = (path.parent(), path.file_name()) else { return Vec::new() };
-    let mut copies: Vec<PathBuf> = (0..MOST_COPIES_LOOKED_IN)
-        .map(|n| {
-            let mut kept = name.to_os_string();
-            kept.push(if n == 0 { ".bak".to_string() } else { format!(".{n}.bak") });
-            dir.join(kept)
-        })
-        .filter(|p| p.is_file())
-        .collect();
+    let mut copies = Vec::new();
+    let mut free = 0;
+    for n in 0..MOST_COPIES {
+        let mut kept = name.to_os_string();
+        kept.push(if n == 0 { ".bak".to_string() } else { format!(".{n}.bak") });
+        let kept = dir.join(kept);
+        if kept.is_file() {
+            copies.push(kept);
+            free = 0;
+            continue;
+        }
+        free += 1;
+        if free == FREE_IN_A_ROW {
+            break;
+        }
+    }
     copies.reverse();
+    copies.truncate(MOST_COPIES_LOOKED_IN);
     copies
 }
 
@@ -603,12 +620,12 @@ pub(crate) fn may_take_from(from: &Path, via: Option<&Path>, target: Option<&Pat
     })
 }
 
-/// The files `path` may be a copy of, kept beside one by a save - each file whose copies `copies_beside` would name
+/// The files `path` may be a copy of, kept beside one by a save - each file whose copies `copies_beside` may name
 /// it among, whatever that file's name (`x.2.bak` is the copy `.2` of `x`, and the first copy of `x.2`): none where
 /// it is no such copy.
 pub(crate) fn copy_of(path: &Path) -> Vec<PathBuf> {
     let Some(stem) = path.file_name().and_then(|n| n.to_str()).and_then(|n| n.strip_suffix(".bak")) else { return Vec::new() };
-    let numbered = stem.rsplit_once('.').and_then(|(s, n)| n.parse::<usize>().ok().filter(|&k| (1..MOST_COPIES_LOOKED_IN).contains(&k) && n == k.to_string()).map(|_| s));
+    let numbered = stem.rsplit_once('.').and_then(|(s, n)| n.parse::<usize>().ok().filter(|&k| (1..MOST_COPIES).contains(&k) && n == k.to_string()).map(|_| s));
     [Some(stem), numbered].into_iter().flatten().filter(|s| !s.is_empty()).map(|s| path.with_file_name(s)).collect()
 }
 
@@ -663,16 +680,21 @@ pub fn found_where(target: &Path, asked: &[Asked], jobs_roots: &[PathBuf], whole
     let mut buf = vec![0u8; CHUNK];
     // (the copies beside each place, looked for once - not once for every job file)
     let mut beside = Beside::default();
+    // (nor the places of a job file listed anew where they are those of the one before: of most, the same)
+    let mut last: (Vec<PathBuf>, Vec<(PathBuf, Option<PathBuf>)>) = Default::default();
     asked
         .iter()
         .map(|a| {
             if !jobs::job_id_ok(&a.job) || !kept_name(&a.name) || !is_sha(&a.sha256) {
                 return None;
             }
-            let named = a.from.iter().filter(|p| readable(p)).cloned().chain(readable(target).then(|| target.to_path_buf()));
-            for (p, via) in beside.with_copies(named) {
-                if holds(&mut looked, &p, a, whole, &mut buf) {
-                    return Some(Found { from: Some(p.to_string_lossy().into_owned()), via: via.map(|v| v.to_string_lossy().into_owned()) });
+            let named: Vec<PathBuf> = a.from.iter().filter(|p| readable(p)).cloned().chain(readable(target).then(|| target.to_path_buf())).collect();
+            if named != last.0 {
+                last = (named.clone(), beside.with_copies(named));
+            }
+            for (p, via) in &last.1 {
+                if holds(&mut looked, p, a, whole, &mut buf) {
+                    return Some(Found { from: Some(p.to_string_lossy().into_owned()), via: via.as_ref().map(|v| v.to_string_lossy().into_owned()) });
                 }
             }
             let dir = jobs::job_in(jobs_roots, &a.job)?;
@@ -2789,7 +2811,7 @@ mod tests {
         let dir = Path::new("/d");
         for name in ["a.meno", "notes.zip", "plain", "x.1", "v.2.meno"] {
             let place = dir.join(name);
-            for n in 0..MOST_COPIES_LOOKED_IN {
+            for n in 0..MOST_COPIES {
                 let copy = dir.join(if n == 0 { format!("{name}.bak") } else { format!("{name}.{n}.bak") });
                 assert!(copy_of(&copy).contains(&place), "{} is not taken as a copy of {}", copy.display(), place.display());
             }
@@ -2797,5 +2819,68 @@ mod tests {
         // (not a copy of anything)
         assert!(copy_of(&dir.join("a.meno")).is_empty());
         assert!(copy_of(&dir.join(".bak")).is_empty());
+        assert_eq!(copy_of(&dir.join("a.meno.1000.bak")), [dir.join("a.meno.1000")]);
+    }
+
+    #[test]
+    fn a_file_only_a_late_copy_beside_has_is_found_however_many_there_are_and_some_taken_away() {
+        let root = temp("many-copies");
+        let (job, own) = (b"SCF Done made-up\n".repeat(200), b"made-up output\n".repeat(50));
+        let (sha_j, sha_o) = (hex(&Sha256::digest(&job)), hex(&Sha256::digest(&own)));
+        let target = root.join("w.meno");
+        let name = |n: usize| root.join(if n == 0 { "w.meno.bak".to_string() } else { format!("w.meno.{n}.bak") });
+        // (kept as a save keeps them, one after another: the job file only in the 41st, the own one only in the last)
+        for n in 0..120 {
+            holding(&target, &match n {
+                40 => vec![(sha_j.as_str(), job.as_slice())],
+                119 => vec![(sha_o.as_str(), own.as_slice())],
+                _ => vec![],
+            });
+            assert_eq!(crate::savefile::kept_beside(&target).unwrap(), name(n));
+            fs::remove_file(&target).unwrap();
+        }
+        holding(&target, &[]);
+        let found = || {
+            let j = found_where(&target, &[asked(&sha_j, job.len(), &[&target]), asked(&sha_j, job.len(), &[])], &[], true, |_| true);
+            assert_eq!(j[0], j[1]);
+            let o = kept_where(&target, Some(&target), &[], &[asked_kept(&sha_o, None)], &[], None, true, |_| true).found.remove(0);
+            [j[0].as_ref().and_then(|f| f.from.clone()), o.and_then(|f| f.from)].map(|p| p.map(PathBuf::from))
+        };
+        assert_eq!(found(), [Some(name(40)), Some(name(119))]);
+        assert_eq!(copies_beside(&target), (20..120).rev().map(name).collect::<Vec<_>>());
+        // (what is found, a save may take)
+        assert!(may_take_from(&name(119), Some(&target), Some(&target), |p| p == target));
+        // (some of them taken away by the person: those after them still)
+        for n in (0..15).chain(50..65) {
+            fs::remove_file(name(n)).unwrap();
+        }
+        assert_eq!(found(), [Some(name(40)), Some(name(119))]);
+        assert_eq!(copies_beside(&target).len(), 90);
+        // (one after another of files each opened from a place of its own: each looked for in its own)
+        let other = root.join("other.meno");
+        holding(&other, &[(&sha_o, &own)]);
+        let each = found_where(&target, &[asked(&sha_j, job.len(), &[&target]), asked(&sha_o, own.len(), &[&other]), asked(&sha_j, job.len(), &[&target])], &[], true, |_| true);
+        assert_eq!(each.iter().map(|f| f.as_ref().and_then(|f| f.from.clone()).map(PathBuf::from)).collect::<Vec<_>>(), [Some(name(40)), Some(other), Some(name(40))]);
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn a_workspace_whose_own_page_cannot_be_read_is_taken_to_hold_what_is_found_nowhere_of_no_job_too() {
+        let root = temp("page-unread");
+        let target = root.join("w.meno");
+        let sha = "a".repeat(64);
+        let holds = |asked: &[AskedKept], lost: &[String]| kept_where(&target, Some(&target), &[], asked, lost, None, false, |_| true).holds;
+        // (its workspace.json there, and not reading whole: bytes of it changed on the disk)
+        holding(&target, &[]);
+        assert!(!holds(&[asked_kept(&sha, None)], &[]));
+        let mut bytes = fs::read(&target).unwrap();
+        let at = bytes.windows(14).position(|w| w == b"workspace.json").unwrap() + 14;
+        bytes[at] ^= 1;
+        fs::write(&target, &bytes).unwrap();
+        assert!(holds(&[asked_kept(&sha, None)], &[]));
+        assert!(holds(&[], std::slice::from_ref(&sha)));
+        // (nothing found nowhere: nothing asked of it)
+        assert!(!holds(&[], &[]));
+        fs::remove_dir_all(root).unwrap();
     }
 }
