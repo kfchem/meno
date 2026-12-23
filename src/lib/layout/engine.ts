@@ -52,7 +52,7 @@ import { affineFit, axialOut, cageSides, flatCost, idealPolyhedron, keepsConfigu
 import { bridgedRings, cageCore, isCage, solidSized, WHOLE_SOLID_MOST_ATOMS } from "../chem/perception/cages";
 import { sharesThreeAtoms } from "../chem/perception/rings";
 import { markedInCages } from "../chem/perception/projection/cageMarks";
-import { formFaults, formsView, planarRingIn, seenFormsView, type FormFault, type FormsInfo } from "./cageForms";
+import { formFaults, formsView, LABELS_NEAR, planarRingIn, seenFormsView, type FormFault, type FormsInfo } from "./cageForms";
 import { distinctFlats, openFlatFaults, solidStatesOpen } from "./openSolid";
 import { turnedApart, type JoinedSide, type Seen } from "./joinedCages";
 import { ringShape } from "../chem/perception/projection/ringShape";
@@ -837,30 +837,32 @@ function layoutKinds(input: LayoutInput, sugarsFlat: boolean): { out: Layout2D; 
       const score = drawingScore(input, mol, whole.out);
       if (!misread(input, whole.mol, whole.out).size && score < bestScore - 1e-9) [best, bestScore, way] = [whole.out, score, again];
     }
-    best = largeRingsOpened(input, mol, best, way, (i) => chairs.includes(i) || alone(i));
+    best = solidsOpened(input, mol, best, way, (i) => chairs.includes(i) || alone(i));
     return { out: best, mol, chairs: chairs.length > 0 };
   }
 }
 
 /**
- * A finished drawing (`drawn`, laid out as `way` says), and each ring system in it drawn as a solid that holds a ring of `UNFAMILIAR_RING`
- * atoms or more laid flat instead, its centres marked - kept only where, finished, no bond of the system or of what hangs from it crosses
- * another, no more is at fault there than in the solid (`faultsWith`), the whole reads as given, and nothing is gained at fault anywhere.
- * Else the solid stays. `held`: the systems never drawn another way here. Asked of the finished drawing, not of the system alone:
- * bielschowskysin's rings lie flat with nothing at fault, and only the methyl on its dihydrofuran, inside the eight-membered ring, seems to
- * have no room until what hangs from the rings is laid out. And asked beside the solid, not for a drawing with nothing at fault: with its
- * acetate written AcO, that label stands near the lactone's O, where the solid has an O on a bond.
+ * A finished drawing (`drawn`, laid out as `way` says), and each ring system in it drawn as a solid that a reader takes in flat (`readFlat`)
+ * laid flat instead, its centres marked - kept only where, finished, no bond of the system or of what hangs from it crosses another, nothing
+ * there lies on anything else (`faultsWith`: at most labels near each other, and no more of those than the solid has faults), the whole
+ * reads as given, and nothing is gained at fault anywhere. Else the drawing stays as it was: glaucarubinone laid flat has an OH on another.
+ * `held`: the systems never drawn another way here. Asked of the finished drawing, not of the system alone: bielschowskysin's rings lie flat
+ * with nothing at fault, and only the methyl on its dihydrofuran, inside the eight-membered ring, seems to have no room until what hangs
+ * from the rings is laid out. And asked beside the solid, not for a drawing with nothing at fault: with its acetate written AcO, that label
+ * stands near the lactone's O, where the solid has an O on a bond.
  */
-function largeRingsOpened(input: LayoutInput, mol: Molecule, drawn: Layout2D, way: Redo, held: (i: number) => boolean): Layout2D {
+function solidsOpened(input: LayoutInput, mol: Molecule, drawn: Layout2D, way: Redo, held: (i: number) => boolean): Layout2D {
   let best = drawn;
   const opened = new Map<number, SystemLayout>();
   mol.systems.forEach((sys, i) => {
     if (held(i) || drawnAsCage(mol, sys) || !sys.atoms.some((a) => inPerspective(best, a))) return;
-    const flat = largeRingFlat(mol, sys);
+    const flat = clearFlat(mol, sys);
     if (!flat) return;
     const next = laidOut(input, { ...way, opened: new Map([...opened, [i, flat]]) }).out;
     const { faults, crossings } = faultsWith(mol, sys, next);
-    if (crossings || faults.length > faultsWith(mol, sys, best).faults.length || drawingFaults(input, mol, next) > drawingFaults(input, mol, best)) return;
+    if (crossings || faults.some((f) => f.kind !== LABELS_NEAR) || faults.length > faultsWith(mol, sys, best).faults.length) return;
+    if (drawingFaults(input, mol, next) > drawingFaults(input, mol, best)) return;
     if (misreadCentres(input, next).length || turnedDoubleBonds(input, next).length) return;
     opened.set(i, flat);
     best = next;
@@ -1026,7 +1028,7 @@ type Redo = {
   solid: Set<number>;
   whole: Set<number>;
   sugarsFlat?: boolean;
-  /** The systems with a large ring laid flat in place of a solid, each with its flat drawing (`largeRingFlat`). */
+  /** The systems laid flat in place of a solid (`readFlat`), each with its flat drawing (`clearFlat`). */
   opened?: ReadonlyMap<number, SystemLayout>;
 };
 
@@ -2918,12 +2920,23 @@ function openFlat(mol: Molecule, sys: RingSystem): SystemLayout {
 const UNFAMILIAR_RING = 8;
 
 /**
- * The first flat drawing (`openFlat`) with nothing at fault and no bond crossing another, of a system that holds a stereocentre given and a
- * ring of `UNFAMILIAR_RING` atoms or more; null where it has none. The room its bonds out of it have is not asked here: the finished
- * drawing says (`largeRingsOpened`).
+ * Whether a system is one a reader takes in flat, not as a solid: with a ring of `UNFAMILIAR_RING` atoms or more in it, or with a ring
+ * fused by a side beside its cage (cageSeen `ringsFusedOn`). A cage alone - camphor, cocaine, adamantane, whatever hangs from it - is one
+ * shape, known as a whole, as is one whose rings all share more than a side with the rest (aconitine); with rings fused on beside it, it is
+ * part of a skeleton whose other rings are read flat, and seen in space each of them is seen from a side.
  */
-function largeRingFlat(mol: Molecule, sys: RingSystem): SystemLayout | null {
-  if (mol.input.cagesAsSolids || !sys.rings.some((r) => mol.rings[r].length >= UNFAMILIAR_RING) || !sys.atoms.some((a) => mol.tetra.has(a))) return null;
+function readFlat(mol: Molecule, sys: RingSystem): boolean {
+  const rings = sys.rings.map((r) => mol.rings[r]);
+  return rings.some((r) => r.length >= UNFAMILIAR_RING) || ringsFusedOn(rings).length > 0;
+}
+
+/**
+ * The first flat drawing (`openFlat`) with nothing at fault and no bond crossing another, of a system read flat (`readFlat`) that holds a
+ * stereocentre given; null where it has none. The room its bonds out of it have is not asked here: the finished drawing says
+ * (`solidsOpened`).
+ */
+function clearFlat(mol: Molecule, sys: RingSystem): SystemLayout | null {
+  if (mol.input.cagesAsSolids || !readFlat(mol, sys) || !sys.atoms.some((a) => mol.tetra.has(a))) return null;
   const { flats, ...laid } = openFlat(mol, sys);
   const pos = (flats ?? [laid.pos]).find((f) => flatCost(mol, sys, f, undefined, false, true) < 1);
   return pos ? { ...laid, pos } : null;

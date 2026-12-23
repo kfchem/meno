@@ -1,10 +1,12 @@
 /**
- * A ring system with a ring of eight atoms or more in it, drawn flat with its centres marked where a solid would be drawn and the finished
- * flat drawing has nothing at fault (engine.ts `largeRingsOpened`; docs/LAYOUT-2D.md, *A system with a ring of eight or more laid flat*).
+ * A ring system with a ring of eight atoms or more, or with a ring fused by a side beside its cage, drawn flat with its centres marked where
+ * a solid would be drawn and the finished flat drawing is clear (engine.ts `solidsOpened`; docs/LAYOUT-2D.md, *A system read flat, laid
+ * flat*).
  * The known answers: the configuration given, read from the marks alone (`readFromMarks`: neither the layout nor Meno's reader is asked);
  * and which drawings stay solids - the cages read in space, and those whose flat drawing has a bond crossing another.
  */
 import { describe, expect, it } from "vitest";
+import kept from "../../../scripts/layout/heldout.json";
 import { measured } from "../../testing/timeouts";
 import { forgetLaidOut, layout2D, measureLaidOut, type Layout2D } from "./engine";
 import { segmentsCross } from "./geometry";
@@ -15,6 +17,11 @@ import { readFromMarks } from "./testdata/readFromMarks";
 import { asSeen, shuffled, SHUFFLE_SEEDS } from "./testdata/shuffled";
 
 const BIELSCHOWSKYSIN = "CC1=C[C@]23[C@H]4[C@H]5[C@]2([C@@H](C[C@@H]6[C@@H]([C@]1(O3)O)O[C@@H](C6=C)O)OC(=O)C)C(=O)O[C@H]5C[C@]4(C)O";
+const BERKELEYDIONE = "[C@@H]12C[C@]3(C)C(=C)[C@@](C(=O)OC)(C(=O)[C@@](C)(O)C3=O)[C@@]1(C)CC=C1C(=C2C)CC(=O)OC1(C)C";
+const APHIDICOLIN = "[C@@H]12CC[C@@H]3[C@](C)(CC[C@@H](O)[C@@]3(C)CO)[C@]13CC[C@](O)(CO)[C@H](C2)C3";
+const ANISATIN = "C[C@@H]1C[C@@H](O)[C@@]2(O)[C@@]13C[C@@H](OC(=O)[C@@H]3O)[C@](C)(O)[C@@]21COC1=O";
+const GLAUCARUBINONE = "[C@@H]12[C@@H](OC(=O)[C@@](C)(O)CC)C(=O)O[C@@H]3C[C@H]4C(C)=CC(=O)[C@@H](O)[C@]4(C)[C@@H]4[C@]13CO[C@@]4(O)[C@H](O)[C@@H]2C";
+const ACONITINE = (kept as { molecules: { name: string; smiles: string }[] }).molecules.find((m) => m.name === "Aconitine")!.smiles;
 const mirrored = (smiles: string) => smiles.replace(/@+/g, (m) => (m === "@" ? "@@" : "@"));
 
 const drawn = (input: LayoutInput) => {
@@ -30,7 +37,7 @@ const crossings = ({ bonds }: LayoutInput, d: Layout2D) => {
   ).length;
 };
 
-describe("a system with a ring of eight or more, laid flat", () => {
+describe("a system read flat, laid flat", () => {
   it.each([["as given", BIELSCHOWSKYSIN], ["mirrored", mirrored(BIELSCHOWSKYSIN)]])("bielschowskysin %s: no atom in space, a mark at each of its eleven centres that says what is given, no bond crossing another", (_, smiles) => {
     const input = fromSmiles(smiles);
     const d = drawn(input);
@@ -63,13 +70,36 @@ describe("a system with a ring of eight or more, laid flat", () => {
     expect(d.solid.filter(Boolean).length).toBeGreaterThan(0);
   }, measured(1500));
 
-  // (each ring a chair, a boat or an envelope: read in space. Berkeleydione's flat drawing has nothing at fault either; its rings are of
-  // six and seven)
+  // (a ring fused by a side beside the cage: aphidicolin's two rings of six, berkeleydione's lactone and ring of seven, anisatin's of five)
+  it.each([
+    ["aphidicolin", APHIDICOLIN, 8],
+    ["berkeleydione", BERKELEYDIONE, 5],
+    ["anisatin", ANISATIN, 8],
+  ])("%s: no atom in space, every centre marked as given, no bond crossing another", (_, smiles, centres) => {
+    const input = fromSmiles(smiles);
+    const d = drawn(input);
+    expect(given(input).length).toBe(centres);
+    expect(inSpace(d)).toBe(0);
+    expect(given(input).filter((a) => !d.wedges.some((w) => w.from === a))).toEqual([]);
+    expect(readFromMarks(input, d)).toEqual([]);
+    expect(notAsGiven(input, d)).toEqual([]);
+    expect(crossings(input, d)).toBe(0);
+    expect(measureLaidOut(input, d)).toMatchObject({ overlaps: 0, crossings: 0, misshapenRings: 0 });
+  }, measured(2500));
+
+  // (its rings lie flat with none crossing; in that drawing, finished, an OH stands on another)
+  it("leaves a drawing as it was where the flat one has a label on a label: glaucarubinone, a bridge of it passing behind", () => {
+    const d = drawn(fromSmiles(GLAUCARUBINONE));
+    expect(d.depth.some((z) => !!z)).toBe(true);
+  }, measured(3000));
+
+  // (a cage alone, whatever hangs from it, and one whose rings all share more than a side with the rest)
   it.each([
     ["cocaine", "COC(=O)[C@H]1[C@@H](OC(=O)c2ccccc2)C[C@@H]2CC[C@H]1N2C"],
     ["quinine", "COC1=CC2=C(C=CN=C2C=C1)[C@H]([C@@H]3C[C@@H]4CCN3C[C@@H]4C=C)O"],
-    ["berkeleydione", "[C@@H]12C[C@]3(C)C(=C)[C@@](C(=O)OC)(C(=O)[C@@](C)(O)C3=O)[C@@]1(C)CC=C1C(=C2C)CC(=O)OC1(C)C"],
-  ])("a system with no ring of eight or more is a solid as before: %s", (_, smiles) => {
+    ["aconitine", ACONITINE],
+    ["camphor", "C[C@]12CC[C@H](CC1=O)C2(C)C"],
+  ])("a system that is all one cage is a solid as before: %s", (_, smiles) => {
     expect(drawn(fromSmiles(smiles)).solid.filter(Boolean).length).toBeGreaterThan(0);
   }, measured(1500));
 });
