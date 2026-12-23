@@ -19,7 +19,7 @@ import { drawingOf, readAs, undrawnHydrogens } from "./drawing";
 import { sameAtomsHeld } from "./atomsHeld";
 import { layoutJob, nextFree, overlapsMade, OverlapsRefused, relayoutFrom, segmentsCross, statedOf, stereoOf, withSugarsAsAsked, type LayoutJob } from "./engineLayout";
 import { givenKept } from "./givenKept";
-import { heldWaysKept } from "./heldGroup";
+import { atLabelOfSeveral, heldWaysKept } from "./heldGroup";
 import { withHydrogensAsAsked } from "./hydrogensAsked";
 import { openDoubleBonds, openRuns, readStereo } from "../../../../lib/layout/drawn";
 import { compared, type Said } from "../../../../lib/chem/perception/stereo/compare";
@@ -602,10 +602,12 @@ function configurationStated(part: Model, from: From): Said {
 /**
  * Whether `now`, `part` laid out afresh, shows all of the configuration stated of it (`was`): each centre, each double bond's E or Z and
  * each axis there as it was, by atom id - what a label stands for with it, or it would not be there (lib/chem/perception/stereo/compare
- * `compared`). What ./engineLayout `relayoutFrom` asks of the structure with its labels written, asked here of the one before them.
+ * `compared`). What ./engineLayout `relayoutFrom` asks of the structure with its labels written, asked here of the one before them - but
+ * of a group a label holds, which is asked there alone.
  */
 function configurationKept(was: Said, part: Model, now: Model): boolean {
-  return compared(was, stereoOf(now), new Map(), { was: alikeIn(part), now: alikeIn(now) }, "configuration changed").every((d) => d.how === "closed");
+  const atSuch = atLabelOfSeveral(part);
+  return compared(was, stereoOf(now), new Map(), { was: alikeIn(part), now: alikeIn(now) }, "configuration changed").every((d) => d.how === "closed" || atSuch(d));
 }
 
 /**

@@ -5364,6 +5364,10 @@ lipids each have their own way of being drawn, which it should know.
      contracted, or that a file gives with its atoms' places, is held by
      its label as it was drawn, and its bond is not marked.
 
+     It is one undo step with the layout. The dictionary's pictures of
+     reagents, complexes and counter-anions (BArF's CF3) follow the same
+     rules; a group's or a ligand's own picture is drawn out.
+
      **A group held under its label.** *Save as abbreviation…* with *Show
      these atoms as the label here*, and a file that gives a group
      contracted, put drawn atoms under a label; the label holds them -
@@ -5372,7 +5376,11 @@ lipids each have their own way of being drawn, which it should know.
      shows nothing of where they lie, so nothing on it tells when they
      are read wrongly. One function says how they lie now (`heldAsItLies`,
      `src/lib/chem/abbreviationPlace.ts`): turned with the first bond out,
-     as far as that bond has turned since the group was held. *Copy as
+     as far as that bond has turned since the group was held. Which way
+     that bond goes is read from the page as it stands, every label on it
+     (`standingBeside`, there too): of two labels bonded to each other,
+     the one drawn out first is left by another of its atoms, which may
+     lie elsewhere than the label stood. *Copy as
      SMILES*, the structure's identity - its number among compounds, its
      name, the results kept of it - *Expand abbreviation*, a written file
      and what is made in 3D all read the group through it, and give one
@@ -5392,7 +5400,21 @@ lipids each have their own way of being drawn, which it should know.
        (`heldSaying`): turned over about its bond out, where the far end
        of a double bond lies the other way round now; its wedges
        exchanged, or one put on a bond within it, where the wedge that
-       stated its centre was laid elsewhere. What none of these gives
+       stated its centre was laid elsewhere. A group with two ways out or
+       more, or one whose label stands at another of its atoms than the
+       bond leaves by, is fixed by all the atoms beside its label: turned
+       with another of its bonds, or as long as they are apart now, and
+       where two of its ends ask for two things, a part of it turned over
+       about one of its bonds. A way that says it but is read poorly - at
+       an end of a double bond another bond in line with it, or two to one
+       side of it; an atom of the group on one beside the label - is taken
+       only where the next few give no better. A label bonded to such a
+       one is asked with it: its bond goes on to an atom of that group,
+       which may lie elsewhere from there. The label is no atom: a centre,
+       an E or Z or an axis read from the label's own bonds, as one
+       atom's, is not asked to stay (`atLabelOfSeveral`), and a wedge a
+       layout puts on a bond whose atom in the group is no centre - a
+       C=O's carbon - is taken off. What none of these gives
        back is refused as any layout that changes a configuration is
        (`heldSaysOther`; `chem/engineLayout.ts`, `sameStereo`): Clean-up
        leaves the structure as it lies, and says so.
@@ -5402,14 +5424,18 @@ lipids each have their own way of being drawn, which it should know.
        readings grow neither with the page nor with the labels of a
        structure (`chem/heldGroupWork.test.ts` counts them).
      - An atom moved by hand across the double bond a label is on makes
-       the other isomer, as it does where the group is drawn.
+       the other isomer, as it does where the group is drawn. What the
+       page does not show changes nothing (`heldMoved`): dragging or
+       turning a label with two ways out turns its group with the first,
+       and the other end of it is brought after it, so that each double
+       bond and each centre says what it said. Where the label stands at
+       another atom of the group than the bond leaves by, the page does
+       not show on which side of that bond a thing lies, and what was said
+       holds.
      - *Expand abbreviation* looks for room by turning the group about its
        bond, and takes a place only where the group still says what it
-       said.
-
-     It is one undo step with the layout. The dictionary's pictures of
-     reagents, complexes and counter-anions (BArF's CF3) follow the same
-     rules; a group's or a ligand's own picture is drawn out.
+       said. The groups of the labels beside it stay as they lie
+       (`heldBesideKept`).
 
 Its code is Meno's own: nothing taken from other depiction code, nothing
 traced from reference drawings.

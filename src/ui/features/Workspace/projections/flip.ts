@@ -3,7 +3,6 @@
  * the same after it, or nothing is moved and Meno says so. Pure: the model in, the places out.
  */
 import { sameStereo } from "../chem/engineLayout";
-import { heldSaying } from "../chem/heldGroup";
 import type { Model } from "../store/types";
 import { chairDrawing, chairOf, chairsIn, flipChairMoves, groupsByFace, placeHeld, ringAlone, seenPlaces, type Moves } from "./chair";
 import { linkHeld } from "./fromFlat";
@@ -23,8 +22,7 @@ export function flipOf(model: Model, ids: ReadonlySet<number>): Flip | null {
   const moved = flipChairMoves(model, rings[0]);
   if (!moved) return null;
   const after: Model = { atoms: model.atoms.map((a) => (moved.has(a.id) ? { ...a, ...moved.get(a.id)! } : a)), bonds: model.bonds };
-  // (the groups labels hold given back what they said, as they are where it is put on the page: chem/heldGroup)
-  if (!sameStereo(model, heldSaying(model, after))) return { refused: "Flipping the chair would have changed the compound, so nothing was moved. That is a fault in Meno, not in the drawing." };
+  if (!sameStereo(model, after)) return { refused: "Flipping the chair would have changed the compound, so nothing was moved. That is a fault in Meno, not in the drawing." };
   return { moves: [...moved].map(([id, m]) => ({ id, ...m })) };
 }
 

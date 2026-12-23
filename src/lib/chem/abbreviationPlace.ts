@@ -356,9 +356,32 @@ export function drawnAsSaid(s: GroupStructure): GroupStructure & { atoms: Said[]
 }
 
 /**
+ * Where the atoms an atom of `page` is bonded to stand from it, in the order of its bonds, each by its id: which way a label's bonds go
+ * out, by which a group it holds is turned (`heldAsItLies`). The one function that says so for all that draw labels out, one after the
+ * other - a structure's identity, *Expand abbreviation*, the files, a file's groups put under their labels. `page` is the drawing with
+ * every label on it, and not the one being drawn out: a label drawn out already is left by another of its atoms, which may lie elsewhere
+ * than the label stood. Its bonds are gone through once, when first asked.
+ */
+export function standingBeside(page: { atoms: readonly (P & { id: number })[]; bonds: readonly { a: number; b: number }[] }): (id: number) => (P & { id: number })[] {
+  let read: { at: Map<number, P & { id: number }>; to: Map<number, number[]> } | null = null;
+  return (id) => {
+    if (!read) {
+      read = { at: new Map(page.atoms.map((a) => [a.id, a])), to: new Map(page.atoms.map((a) => [a.id, []])) };
+      for (const { a, b } of page.bonds) {
+        read.to.get(a)?.push(b);
+        read.to.get(b)?.push(a);
+      }
+    }
+    const { at, to } = read;
+    const from = at.get(id);
+    return from ? to.get(id)!.flatMap((k) => (at.has(k) ? [{ id: k, x: at.get(k)!.x - from.x, y: at.get(k)!.y - from.y }] : [])) : [];
+  };
+}
+
+/**
  * A group a label holds as it was drawn, as it lies now: turned with the bond
  * out of it, which went `toward` when the group was put under its label and
- * goes to `now` - from the label's atom to the one it is bonded to. As it was
+ * goes to `now` - from the label's atom to the first it is bonded to (`standingBeside`). As it was
  * where it does not say which way that bond went, or has no bond out. The one
  * way to read where a held group's atoms are: *Expand abbreviation*, a
  * structure's identity and the files all take it from here.

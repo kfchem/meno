@@ -38,7 +38,7 @@ import { lying, onEachOther } from "../utils/onEachOther";
 import type { LaidGaps } from "./crossings";
 import type { Bond, Model } from "../store/types";
 import { degrees, drawingOf, linesStating, readAs } from "./drawing";
-import { heldSaysOther } from "./heldGroup";
+import { atLabelOfSeveral, heldSaysOther } from "./heldGroup";
 import { plainHydrogensOf, stereoOf } from "./stereoOf";
 import { ofTheStructure } from "../../../../lib/chem/perception/graph";
 import { factsOf } from "../../../../lib/chem/perception/facts";
@@ -1129,7 +1129,9 @@ function stereoChange(question: Question, was: Model, after: Model, asked?: { ce
   const key = (d: Difference) => (d.kind === "centre" ? "" : `${Math.min(...d.at)},${Math.max(...d.at)}`);
   // (an odd cumulene's cis or trans, an axis, the structure's own text gives: what its drawing said of it is not kept)
   const givenHere = (d: Difference) => (d.kind === "double" ? given?.doubles.has(key(d)) : d.kind === "axis" ? given?.axes.has(key(d)) : false);
-  if (differences.some((d) => d.how !== "closed" && !givenHere(d))) return "changed";
+  // (nor of a label read as an atom where its bonds leave its group by several: heldSaysOther asks of that group itself)
+  const atSuch = atLabelOfSeveral(was);
+  if (differences.some((d) => d.how !== "closed" && !givenHere(d) && !atSuch(d))) return "changed";
   const gained = differences.some((d) => {
     if (d.how !== "closed") return false;
     if (d.kind === "centre") return !asked?.centres.has(d.at) && place.has(d.at) && drawnApart(d.at, ...now.centres.get(d.at)!.neighbours.filter((n) => place.has(n)));

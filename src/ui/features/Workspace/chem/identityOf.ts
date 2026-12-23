@@ -23,7 +23,7 @@ import type { Model } from "../store/types";
 import { drawingOf, readAs, undrawnHydrogens } from "./drawing";
 import { ofTheStructure } from "../../../../lib/chem/perception/graph";
 import { piSystems, unreadWedges } from "./engineLayout";
-import { heldAsItLies, placedAbbreviation } from "../../../../lib/chem/abbreviationPlace";
+import { heldAsItLies, placedAbbreviation, standingBeside } from "../../../../lib/chem/abbreviationPlace";
 import { reversedLabel } from "../../../../lib/chem/abbreviations";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { isElementSymbol } from "../../../../lib/roles/molblock";
@@ -182,9 +182,9 @@ export function labelsDrawnOut(part: Model, from?: Map<number, number>): Model {
   const bonds: Model["bonds"] = [...part.bonds];
   // (the atoms a label Meno has the group of was drawn out at)
   const laidOut = new Set<number>();
+  const besideOf = standingBeside(part);
   for (const a of part.atoms) {
-    const bond = part.bonds.find((b) => b.a === a.id || b.b === a.id);
-    const other = bond && part.atoms.find((x) => x.id === (bond.a === a.id ? bond.b : bond.a));
+    const beside = besideOf(a.id);
     // (a label of one element and its H - OH, HO, SH, NH2, H2N - is that element, where its bonds leave it as many H)
     const one = a.abbrev || isElementSymbol(a.el) ? null : elementWithHydrogens(a.el);
     if (one) {
@@ -197,17 +197,12 @@ export function labelsDrawnOut(part: Model, from?: Map<number, number>): Model {
     // (a group's label as read outward from a bond on its right - MeO, AcO, HO2C - the group written the other way: only there, its
     //  bonded atom the symbol at the bond's end (IUPAC GR-2.1.6) - NCO right of its bond is no cyanate)
     const placed = (text: string) => {
-      const q = placedAbbreviation(text, other ? { x: other.x - a.x, y: other.y - a.y } : null, NOMINAL_BOND_LENGTH);
+      const q = placedAbbreviation(text, beside[0] ?? null, NOMINAL_BOND_LENGTH);
       return q?.atoms.length ? q : null;
     };
     // (the one test of a label's side, the page's names' and the figure reader's: its bonds come in from the right)
-    const fromRight = bondsFromRight(
-      part.bonds.flatMap((b) => (b.a === a.id ? [b.b] : b.b === a.id ? [b.a] : [])).flatMap((id) => {
-        const n = part.atoms.find((x) => x.id === id);
-        return n ? [{ x: n.x - a.x, y: n.y - a.y }] : [];
-      }),
-    );
-    const s = a.abbrev ? heldAsItLies(a.abbrev, other && { x: other.x - a.x, y: other.y - a.y }) : isElementSymbol(a.el) ? null : (placed(a.el) ?? (fromRight ? placed(reversedLabel(a.el)) : null));
+    const fromRight = bondsFromRight(beside);
+    const s = a.abbrev ? heldAsItLies(a.abbrev, beside[0]) : isElementSymbol(a.el) ? null : (placed(a.el) ?? (fromRight ? placed(reversedLabel(a.el)) : null));
     if (!s?.atoms.length) {
       atoms.push(a);
       continue;
