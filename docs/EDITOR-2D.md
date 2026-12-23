@@ -1674,7 +1674,7 @@ on a page), and the **Newman projection** (`newman`).
   same. Where a link cannot be set nearer and its two rings would lie nearer than a bond, nothing is flipped and Meno says so: "Flipped,
   these chairs would lie on top of each other at their link, so nothing was moved."
   *Draw flat* on rings of a structure none of whose other projections stays is Clean-up's *Draw flat* on that structure, whole, as
-  before. Where one stays, the rings are laid flat in place (`flatBeside`): the structure is laid out flat through the one door, every
+  before - its labels judged and drawn out as there, beside a structure that keeps a chair too. Where one stays, the rings are laid flat in place (`flatBeside`): the structure is laid out flat through the one door, every
   group drawn out (no label written - where one would be, nothing is moved and Meno says so: "These rings could not be laid flat while
   the rest stays as drawn, so nothing was moved."); each piece of it reached from the rings without passing an atom that keeps its depth
   is taken from that drawing, scaled to the page's bond length, and set in place, turned about its one bond to the side held most so that
@@ -3087,7 +3087,20 @@ All hover-based, as above.
   whose wedges say no configuration is laid out with none, ringed, the
   rest as ever (LAYOUT-2D.md, *When the layout cannot draw it right*). An undo, a
   redo or any other edit made while Clean-up is still working ends it
-  quietly: nothing of it is applied and nothing is said.)
+  quietly: nothing of it is applied and nothing is said. A drawing
+  Clean-up lays out just as it is - cleaned up already - is left as it
+  is, with no undo step: a place within a millionth of a bond of the
+  atom's own is the same place, document `relayout`. What it draws anew
+  on a structure selected whole - an H to carry a wedge, the atoms of a
+  label drawn out - is selected with it, so it is whole still. Of a
+  structure whose bonds are not all selected - its atoms Ctrl/Cmd-clicked
+  one by one, no bond with them - the new atoms are selected and no new
+  bond is: a bond's menu acts on every bond selected, and a wedge chosen
+  for one new C-H would be drawn on all of them. Where a part of a
+  structure is selected, the same atoms are selected after as before,
+  whatever is drawn on them, so that the next key is for those alone:
+  chem/cleanUp `selectionAdded`. Known answers: chem/cleanUpAgain.test.ts;
+  of what is then copied, cut, dragged or deleted, copyAfterCleanUp.test.tsx.)
   - **A part selected is cleaned alone** (the maintainer, 2026-12-02: with a
     part selected, Clean-up cleans the selected part). With two or more
     atoms or bonds of a structure selected, but not all of it,
@@ -3103,7 +3116,8 @@ All hover-based, as above.
     an icon next to *Clean up this structure* (to its right), which still
     cleans the whole; the key is shown only on the entry it runs - with
     part of a structure selected, not on the entries that clean whole
-    structures. Nothing selected, the whole structure, or
+    structures. Nothing selected, the whole structure - also where only
+    the H's drawn at its stereocentres are not selected - or
     one atom or one bond of it (a bond selected alone, or with its two
     ends, is one): the whole
     structure, as before. Of several structures, one wholly selected is
