@@ -10,7 +10,8 @@
 //!   after, the one the page read;
 //! - a session's copies are in a folder of their own, whose lock is held
 //!   while Meno runs: taken away as Meno ends, and those of a Meno that
-//!   stopped otherwise as the next starts.
+//!   stopped otherwise as the next starts - the copies alone ([`clear`]),
+//!   never through a link.
 //!
 //! Where none can be made - no room, a folder not to be written in - the
 //! page holds the file itself, as it does until the copy is there.
@@ -51,12 +52,17 @@ struct Session {
 impl Session {
     fn begin(root: &Path) -> io::Result<Session> {
         fs::create_dir_all(root)?;
+        if !is_folder(root) {
+            return Err(io::Error::other("the folder of the copies is a link"));
+        }
         let id = uuid::Uuid::new_v4().to_string();
         let lock = root.join(format!("{id}.lock"));
         let held = OpenOptions::new().write(true).create_new(true).open(&lock)?;
         let dir = root.join(id);
-        // (on a disk that has no locks: none of its copies would ever be known to be left)
-        if let Err(e) = held.try_lock().map_err(io::Error::from).and_then(|()| fs::create_dir(&dir)) {
+        // (on a disk that has no locks: none of its copies would ever be known to be left - and another Meno starting just
+        //  now may have taken the lock away before it was held: the next would take this session for one that stopped)
+        let there = || fs::symlink_metadata(&lock).map(|_| ());
+        if let Err(e) = held.try_lock().map_err(io::Error::from).and_then(|()| there()).and_then(|()| fs::create_dir(&dir)) {
             drop(held);
             let _ = fs::remove_file(&lock);
             return Err(e);
@@ -124,7 +130,7 @@ impl OpenedCopies {
     pub fn quit(&self) {
         let Some(mut session) = self.0.lock().ok().and_then(|mut s| s.take()) else { return };
         session.copies.clear();
-        let _ = fs::remove_dir_all(&session.dir);
+        clear(&session.dir);
         drop(session.held);
         let _ = fs::remove_file(&session.lock);
     }
@@ -192,14 +198,44 @@ fn kept_open(path: &Path) -> io::Result<File> {
     options.open(path)
 }
 
-/// The copies under `root` of every session that has ended taken away: those whose lock nobody holds, or whose lock is gone.
+/// Whether `dir` is a folder itself, no link to one.
+fn is_folder(dir: &Path) -> bool {
+    fs::symlink_metadata(dir).is_ok_and(|m| m.is_dir())
+}
+
+/// Whether `name` is an id as Meno writes one.
+fn is_id(name: &str) -> bool {
+    uuid::Uuid::parse_str(name).is_ok_and(|u| u.hyphenated().to_string() == name)
+}
+
+/// A session's copies in `dir` taken away, and the folder where nothing else is in it: files alone, named as Meno names
+/// a copy. Whatever else is there stays, and so does what a link leads to. A copy another program holds open stays till
+/// the next Meno starts.
+fn clear(dir: &Path) {
+    if !is_folder(dir) {
+        return;
+    }
+    for e in fs::read_dir(dir).into_iter().flatten().flatten() {
+        let named = e.file_name().to_str().and_then(|n| n.strip_suffix(".meno")).is_some_and(is_id);
+        if named && e.file_type().is_ok_and(|t| t.is_file()) {
+            let _ = fs::remove_file(e.path());
+        }
+    }
+    let _ = fs::remove_dir(dir);
+}
+
+/// The copies under `root` of every session that has ended taken away: those whose lock nobody holds, or whose lock is
+/// gone. Nothing where `root` is a link: Meno makes none there.
 pub(crate) fn sweep(root: &Path) {
+    if !is_folder(root) {
+        return;
+    }
     let Ok(entries) = fs::read_dir(root) else { return };
     let ids: std::collections::HashSet<String> = entries
         .flatten()
         .filter_map(|e| e.file_name().into_string().ok())
         .map(|n| n.strip_suffix(".lock").map(str::to_string).unwrap_or(n))
-        .filter(|id| uuid::Uuid::parse_str(id).is_ok_and(|u| u.hyphenated().to_string() == *id))
+        .filter(|id| is_id(id))
         .collect();
     for id in ids {
         let lock = root.join(format!("{id}.lock"));
@@ -209,7 +245,7 @@ pub(crate) fn sweep(root: &Path) {
             // (held, or not to be told: left for the next start)
             _ => continue,
         }
-        let _ = fs::remove_dir_all(root.join(&id));
+        clear(&root.join(&id));
         let _ = fs::remove_file(&lock);
     }
 }
@@ -387,7 +423,7 @@ mod tests {
         // (one that stopped: its folder and its lock left, the lock held by nobody - or no lock at all)
         let stopped = uuid::Uuid::new_v4().to_string();
         fs::create_dir(root.join(&stopped)).unwrap();
-        fs::write(root.join(&stopped).join("left.meno"), b"x").unwrap();
+        fs::write(root.join(&stopped).join(format!("{}.meno", uuid::Uuid::new_v4())), b"x").unwrap();
         fs::write(root.join(format!("{stopped}.lock")), b"").unwrap();
         fs::create_dir(root.join(uuid::Uuid::new_v4().to_string())).unwrap();
         // (what is not a session's: left as it is)
@@ -398,6 +434,99 @@ mod tests {
         running.quit();
         assert_eq!(names(&root), ["notes.txt"]);
         sweep(&dir.join("not there"));
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn nothing_but_copies_is_taken_away_and_what_was_left_goes_at_a_later_start() {
+        let dir = temp("others");
+        let root = dir.join(OPENED);
+        let id = || uuid::Uuid::new_v4().to_string();
+        let (stopped, kept, copy) = (id(), id(), format!("{}.meno", id()));
+        fs::create_dir_all(root.join(&stopped)).unwrap();
+        fs::write(root.join(format!("{stopped}.lock")), b"").unwrap();
+        fs::write(root.join(&stopped).join(&copy), b"a copy").unwrap();
+        // (put there by somebody: files of other names, a folder named as a copy is)
+        fs::write(root.join(&stopped).join("Route.meno"), b"mine").unwrap();
+        fs::write(root.join(&stopped).join("notes.txt"), b"mine").unwrap();
+        let folder = format!("{}.meno", id());
+        fs::create_dir(root.join(&stopped).join(&folder)).unwrap();
+        fs::write(root.join(&stopped).join(&folder).join("in.txt"), b"mine").unwrap();
+        // (a file named as a session's folder is)
+        fs::write(root.join(&kept), b"mine").unwrap();
+        sweep(&root);
+        let mut left = vec!["Route.meno".to_string(), "notes.txt".into(), folder.clone()];
+        left.sort();
+        assert_eq!(names(&root.join(&stopped)), left);
+        assert_eq!(fs::read(root.join(&stopped).join(&folder).join("in.txt")).unwrap(), b"mine");
+        assert_eq!(fs::read(root.join(&kept)).unwrap(), b"mine");
+        // (taken out by them: the folder goes)
+        fs::remove_dir_all(root.join(&stopped).join(&folder)).unwrap();
+        fs::remove_file(root.join(&stopped).join("Route.meno")).unwrap();
+        fs::remove_file(root.join(&stopped).join("notes.txt")).unwrap();
+        sweep(&root);
+        assert_eq!(names(&root), [kept]);
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    /// `to` a link to the folder `from`, as this system has them; on Windows a junction, which needs no right of its own.
+    fn linked(from: &Path, to: &Path) {
+        #[cfg(unix)]
+        std::os::unix::fs::symlink(from, to).unwrap();
+        #[cfg(windows)]
+        assert!(std::process::Command::new("cmd").arg("/c").arg("mklink").arg("/J").arg(to).arg(from).output().unwrap().status.success());
+    }
+
+    #[test]
+    fn nothing_is_made_or_taken_away_through_a_link() {
+        let dir = temp("linked");
+        let id = || uuid::Uuid::new_v4().to_string();
+        let path = dir.join("study.meno");
+        fs::write(&path, b"a workspace").unwrap();
+        let was = now_of(&path).unwrap();
+        // (the folder of the copies a link to another that holds folders and files named by ids)
+        let elsewhere = dir.join("elsewhere");
+        let (job, file) = (id(), format!("{}.meno", id()));
+        fs::create_dir_all(elsewhere.join(&job)).unwrap();
+        fs::write(elsewhere.join(&job).join(&file), b"mine").unwrap();
+        let root = dir.join(OPENED);
+        linked(&elsewhere, &root);
+        sweep(&root);
+        let copies = OpenedCopies::default();
+        assert!(copies.of(&root, &path, &was, ROOM).is_err());
+        copies.quit();
+        assert_eq!(names(&elsewhere), [job.clone()]);
+        assert_eq!(names(&elsewhere.join(&job)), [file.clone()]);
+        // (a session's folder a link, its lock held by nobody; and one in a session's folder, named as a copy is)
+        let root = dir.join("opened-2");
+        let (stopped, other) = (id(), id());
+        fs::create_dir_all(root.join(&other)).unwrap();
+        linked(&elsewhere.join(&job), &root.join(&stopped));
+        fs::write(root.join(format!("{stopped}.lock")), b"").unwrap();
+        linked(&elsewhere.join(&job), &root.join(&other).join(format!("{}.meno", id())));
+        sweep(&root);
+        assert_eq!(names(&elsewhere.join(&job)), [file.clone()]);
+        assert_eq!(fs::read(elsewhere.join(&job).join(&file)).unwrap(), b"mine");
+        fs::remove_dir_all(dir).unwrap();
+        assert!(!elsewhere.exists());
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_copy_another_program_holds_open_stays_till_a_later_start() {
+        let dir = temp("held");
+        let (root, path) = (dir.join(OPENED), dir.join("study.meno"));
+        fs::write(&path, b"a workspace").unwrap();
+        let copies = OpenedCopies::default();
+        let copy = copies.of(&root, &path, &now_of(&path).unwrap(), ROOM).unwrap();
+        let reads = kept_open(&copy).unwrap();
+        copies.quit();
+        assert!(copy.is_file());
+        sweep(&root);
+        assert!(copy.is_file());
+        drop(reads);
+        sweep(&root);
+        assert!(names(&root).is_empty(), "{:?}", names(&root));
         fs::remove_dir_all(dir).unwrap();
     }
 

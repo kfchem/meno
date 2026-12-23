@@ -1647,12 +1647,14 @@ left out, with its size.
   away or written over from outside meanwhile loses none of them, and none
   is sent through the page, written once as it is sent and again as it is
   added. The copies of a session are taken away as Meno ends, those of a
-  Meno that stopped otherwise as the next starts (a session's folder has a
-  lock, held while its Meno runs). No copy is made where it would leave
-  less than 5 GB free on the disk, or that cannot be told; past 4 GB of
-  them in a session; or of a file whose place the page is not told: the
-  page then holds the whole file for the session, as it does till the copy
-  is there.
+  Meno that stopped otherwise as the next starts (a session's folder has
+  a lock, held while its Meno runs): only files named as Meno names a
+  copy, and the folder where nothing else is in it, never anything
+  through a link; one another program holds open stays till a later
+  start. No copy is made where it would leave less than 5 GB free on the
+  disk, or that cannot be told; past 4 GB of them in a session; or of a
+  file whose place the page is not told: the page then holds the whole
+  file for the session, as it does till the copy is there.
 - **Opened on another computer**, a workspace's jobs' files are read from
   its file only when wanted. *Show files* on a step
   whose job's folder is not there writes the files kept of it back out, in
