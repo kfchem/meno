@@ -147,7 +147,8 @@ describe("what the card says of orders given from a SMILES", () => {
     expect(given(...citrate, "OC(=O)CC(O)(CC(=O)O)C(=O)[O-]")).toBeNull();
     expect(given("C O P O O O", "1-2:1.43 2-3:1.60 3-4:1.48 3-5:1.52 3-6:1.57", "COP(=O)(O)[O-]")).toBe(`The minus charge on O5 could as well be on O6: these groups are ${by}`);
     expect(given("N C C N", "1-2:1.49 2-3:1.52 3-4:1.47", "[NH3+]CCN")).toBe(`The plus charge on N1 could as well be on N4: these groups are ${by}`);
-    expect(given("C C C", "1-2:1.52 2-3:1.53", "[CH2-]CC")).toBe(`The minus charge on C1 could as well be on C3: these groups are ${by}`);
+    // (methyl isocyanide, its two carbons on one nitrogen)
+    expect(given("C N C", "1-2:1.43 2-3:1.16", "C[N+]#[C-]")).toBeNull();
     // (the diamine's hydrogens in the file; oxalic acid's anion with its one; an acetate's own two oxygens)
     expect(given("N C C N H H H H H", "1-2:1.47 2-3:1.52 3-4:1.49 1-5:1.01 1-6:1.01 4-7:1.02 4-8:1.02 4-9:1.02", "[NH3+]CCN")).toBeNull();
     expect(given("O C O C O O H", "1-2:1.31 2-3:1.21 2-4:1.54 4-5:1.25 4-6:1.25 1-7:0.98", "OC(=O)C(=O)[O-]")).toBeNull();

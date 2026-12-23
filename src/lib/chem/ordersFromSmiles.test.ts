@@ -279,6 +279,9 @@ describe("bonds to a metal", () => {
     // (CuCl2 beside [Cu2Cl3]-, its three chlorides shared by its two: two whole anions against three halves)
     for (const smiles of ["[Cu+].[Cu+].[Cu+2].[Cl-].[Cl-].[Cl-].[Cl-].[Cl-]", "[Cu+2].[Cu+].[Cu+].[Cl-].[Cl-].[Cl-].[Cl-].[Cl-]"])
       expect(charges("Cu Cu Cu Cl Cl Cl Cl Cl", "1-4:2.3 1-5:2.3 1-6:2.3 2-4:2.3 2-5:2.3 2-6:2.3 3-7:2.2 3-8:2.2", smiles), smiles).toEqual({ charges: "1 1 2 -1 -1 -1 -1 -1", told: true });
+    // (two chlorides against one and nitromethane, whose O- is no anion; three against two and nitromethane)
+    for (const smiles of ["[Cu+2].[Cu+].[Cl-].[Cl-].[Cl-].C[N+](=O)[O-]", "[Cu+].[Cu+2].[Cl-].[Cl-].[Cl-].C[N+](=O)[O-]"])
+      expect(charges("Cu Cl O N O C Cu Cl Cl", "1-2:2.2 1-3:2.0 3-4:1.24 4-5:1.22 4-6:1.49 7-8:2.2 7-9:2.2", smiles), smiles).toEqual({ charges: "1 -1 -1 1 0 0 2 -1 -1", told: true });
     // (FeCl3 beside two FeCl2, which have as many: the two are alike, and nothing is to tell)
     expect(charges("Fe Cl Cl Fe Cl Cl Cl Fe Cl Cl", "1-2:2.2 1-3:2.2 4-5:2.2 4-6:2.2 4-7:2.2 8-9:2.2 8-10:2.2", "[Fe+2].[Fe+2].[Fe+3].[Cl-].[Cl-].[Cl-].[Cl-].[Cl-].[Cl-].[Cl-]")).toEqual({ charges: "2 -1 -1 3 -1 -1 -1 2 -1 -1", told: true });
   });

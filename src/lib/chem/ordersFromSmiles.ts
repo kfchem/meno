@@ -379,8 +379,9 @@ const ANIONS_PLAIN = 0.5;
 
 /**
  * Like metals written as ions apart (`apartIn`) with different charges, each laid on one of the molecule's (`on`, as the match has them):
- * laid again, the higher charge on the one bonded to more anions - each ligand's minus charges, shared alike by the metals it is bonded to -
- * and, of two that have as many, on the first in the molecule. Those the anions do not tell apart are `states`, by element.
+ * laid again, the higher charge on the one bonded to more anions - each ligand's charge, a nitro group's two making none, shared alike by
+ * the metals it is bonded to - and, of two that have as many, on the first in the molecule. Those the anions do not tell apart are
+ * `states`, by element.
  */
 function statesLaid(read: SmilesRead, s: Folded, m: Folded, on: readonly number[], apartIn: ReadonlySet<string>): { on: number[]; states: SmilesOrders["states"] } {
   const laid = [...on];
@@ -391,7 +392,7 @@ function statesLaid(read: SmilesRead, s: Folded, m: Folded, on: readonly number[
   const isMetal = (k: number) => metal.has(m.el[k]);
   const ligand = moleculesOf(m, (b) => !isMetal(b.a1) && !isMetal(b.a2));
   const minus = new Map<number, number>();
-  on.forEach((k, i) => minus.set(ligand[k], (minus.get(ligand[k]) ?? 0) + Math.max(0, -charge(i))));
+  on.forEach((k, i) => minus.set(ligand[k], (minus.get(ligand[k]) ?? 0) - charge(i)));
   const holds = new Map<number, Set<number>>();
   for (const { a1, a2 } of m.joined) if (isMetal(a1) !== isMetal(a2)) {
     const [ion, donor] = isMetal(a1) ? [a1, a2] : [a2, a1];
@@ -418,7 +419,8 @@ function chargesElsewhere(read: SmilesRead, s: Folded, m: Folded, on: readonly n
   if (!s.of.some((_, i) => charge(i) && !metal.has(s.el[i]))) return [];
   const alike = classesIn({ kinds: s.el, bonds: s.joined });
   const by = new Map<number, number[]>();
-  alike.forEach((c, i) => by.set(c, [...(by.get(c) ?? []), i]));
+  // (never a carbon: an isocyanide's is alike a methyl on its nitrogen, and has other bonds)
+  alike.forEach((c, i) => PROTONATED.has(s.el[i]) && by.set(c, [...(by.get(c) ?? []), i]));
   const here = (is: readonly number[]) => is.map((i) => m.of[on[i]]).sort((p, q) => p - q);
   return [...by.values()].flatMap((is) =>
     ([1, -1] as const).flatMap((sign): Elsewhere[] => {
