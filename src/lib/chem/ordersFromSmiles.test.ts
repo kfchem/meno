@@ -276,6 +276,11 @@ describe("bonds to a metal", () => {
     expect(charges(...three, "[Cu+2].[Cu+].CC(=O)[O-].CC(=O)[O-].CC(=O)[O-]")).toMatchObject({ charges: expect.stringMatching(/^1 2 /), told: true });
     expect(charges(...three, "[Cu+].[Cu+2].CC(=O)[O-].CC(=O)[O-].CC(=O)[O-]")).toMatchObject({ charges: expect.stringMatching(/^1 2 /), told: true });
     expect(charges(...three, "[Cu+2].[Cu+2].CC(=O)[O-].CC(=O)[O-].CC(=O)[O-]").told).toBe(true);
+    // (CuCl2 beside [Cu2Cl3]-, its three chlorides shared by its two: two whole anions against three halves)
+    for (const smiles of ["[Cu+].[Cu+].[Cu+2].[Cl-].[Cl-].[Cl-].[Cl-].[Cl-]", "[Cu+2].[Cu+].[Cu+].[Cl-].[Cl-].[Cl-].[Cl-].[Cl-]"])
+      expect(charges("Cu Cu Cu Cl Cl Cl Cl Cl", "1-4:2.3 1-5:2.3 1-6:2.3 2-4:2.3 2-5:2.3 2-6:2.3 3-7:2.2 3-8:2.2", smiles), smiles).toEqual({ charges: "1 1 2 -1 -1 -1 -1 -1", told: true });
+    // (FeCl3 beside two FeCl2, which have as many: the two are alike, and nothing is to tell)
+    expect(charges("Fe Cl Cl Fe Cl Cl Cl Fe Cl Cl", "1-2:2.2 1-3:2.2 4-5:2.2 4-6:2.2 4-7:2.2 8-9:2.2 8-10:2.2", "[Fe+2].[Fe+2].[Fe+3].[Cl-].[Cl-].[Cl-].[Cl-].[Cl-].[Cl-].[Cl-]")).toEqual({ charges: "2 -1 -1 3 -1 -1 -1 2 -1 -1", told: true });
   });
 
   it("what an atom near a metal lends it: a lone pair, a double bond's between carbons; one with neither is not bonded", () => {
@@ -500,6 +505,12 @@ describe("a ligand with fewer atoms than its SMILES", () => {
     // (two groups of two kinds: which bond took the place of which, nothing says)
     expect(says("OC1CCCC(Cl)O1", two)).toMatch(/The entry may lack atoms of the ligand: write the SMILES of those it has$/);
     expect(ordersFromSmiles(ring.atoms, ring.bonds, "C1CCCCO1", "the ligand", { out: held, name: String }).charges.every((q) => q === 0)).toBe(true);
+    // (written with a hydrogen fewer there, where the bond to the residue is: no electron unpaired, two fewer: one; without that bond: one, at either end)
+    const radicals = (smiles: string, out?: typeof held) => ordersFromSmiles(ring.atoms, ring.bonds, smiles, "the ligand", out && { out, name: String }).radicals.flatMap((r, i) => (r ? [[i, r]] : []));
+    expect(radicals("[CH]1CCCCO1", held)).toEqual([]);
+    expect(radicals("C1CCC[CH]O1", held)).toEqual([]);
+    expect(radicals("[C]1CCCCO1", held)).toEqual([[c1, "doublet"]]);
+    expect(radicals("[CH]1CCCCO1").map(([, r]) => r)).toEqual(["doublet"]);
     // (a phosphate's P, or a sulfonyl's S, on a serine: as a carbon)
     const ser = [{ atom: 0, to: "OG of SER 195 (A)" }];
     expect(says("OP(=O)(O)OCC", ser, byLengths("P O O O C C", "1-2:1.48 1-3:1.50 1-4:1.60 4-5:1.43 5-6:1.52"))).toBe("the SMILES is not the ligand's: it has 4 O, the ligand 3 O. P1 is bonded to OG of SER 195 (A): write the SMILES without the OH that this bond replaced");

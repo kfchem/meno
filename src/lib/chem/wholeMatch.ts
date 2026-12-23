@@ -80,7 +80,7 @@ function classesOf(graphs: readonly [MatchGraph, MatchGraph], nears: readonly [N
 }
 
 /** Each atom's class in a structure by itself: atoms of one class stand alike in it, as far as their kinds and their neighbours', and theirs, tell. */
-export function alikeIn(g: MatchGraph): number[] {
+export function classesIn(g: MatchGraph): number[] {
   const near = nearOf(g);
   return classesOf([g, g], [near, near])[0];
 }

@@ -312,6 +312,9 @@ describe("a molecule in 3D's bond orders, sought from its shape", () => {
     // (its CH2OH's carbon on the residue in place of the OH: here the methyl's)
     await expect(given(amine(0.5, { to: "C1" }), "OCC(N)CO")).rejects.toThrow("it has 2 O, the ligand 1 O. C1 is bonded to CA of ALA 2 (A): write the SMILES without the OH that this bond replaced");
     await expect(given(amine(0.5), "OCC(N)CO")).rejects.toThrow("it has 2 O, the ligand 1 O. The entry may lack atoms of the ligand: write the SMILES of those it has");
+    // (what it was before the residue's atom was added to its C=C)
+    expect(await given(amine(0, { to: "C1" }), "C=C(N)CO")).toBe("The bond orders are given. C1 is bonded to CA of ALA 2 (A), and C3B-C1 is 1.52 Å long, the length of a single bond, where the SMILES has a double one: write the SMILES as it is bonded.");
+    expect(await given(amine(0, { to: "C1" }), "CC(N)CO")).toBeNull();
     expect(await given(amine(0.5, { more: [{ el: "H", on: "C1" }] }), "CC(N)CO")).toBeNull();
     await expect(given(amine(0.5, { more: [{ el: "H", on: "C4" }] }), "CC(N)[C]O")).rejects.toThrow("the ligand has 1 H on its C4 (H1), and the SMILES no H there, on its 4th atom, C. Write the SMILES with the hydrogens the ligand has");
   });

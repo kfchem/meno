@@ -3028,10 +3028,10 @@ that draws a molecule in 3D as a formula). Pure logic in
     (`chem/ordersSaid.ts`, which has every sentence the card says of orders
     it gave).
     Not compared: a metal's arrangement (`@SP`,
-    `@TB`, `@OH`), which the card says, a centre with fewer than three neighbours other than
-    hydrogen (one marked for its deuterium), and an atropisomer's axis,
-    which a SMILES has no mark for. Of two groups that differ
-    in their bond orders alone, in a file without hydrogens - the CHO and
+    `@TB`, `@OH`), which the card says, a centre with fewer than three
+    neighbours other than hydrogen (one marked for its deuterium), and an
+    atropisomer's axis, which a SMILES has no mark for. Of two groups that
+    differ in their bond orders alone, in a file without hydrogens - the CHO and
     the CH2OH of glyceraldehyde - the lengths say which is which where
     they show it plainly, and the configuration is then compared: past one
     bond order's difference in all (`LENGTHS_PLAIN`).
@@ -3079,11 +3079,12 @@ that draws a molecule in 3D as a formula). Pure logic in
     read, by the sentence a SMILES has everywhere; other atoms, how many of
     each; the same atoms joined in another way; other hydrogens; a hydrogen
     with two bonds, which a SMILES cannot give it; another
-    stereoisomer; coordinates that are no numbers - and selects the characters that show it in its field.
+    stereoisomer; coordinates that are no numbers - and selects the
+    characters that show it in its field.
     Where a ligand has fewer atoms than its SMILES it says that the entry
     may lack some; or, where the one too many is an OH or a halogen and a
-    carbon, phosphorus or sulfur of the ligand is bonded to a residue, to write the SMILES
-    without it, by the names of the two atoms.
+    carbon, phosphorus or sulfur of the ligand is bonded to a residue, to
+    write the SMILES without it, by the names of the two atoms.
 - **How it is protonated** (the maintainer's decisions, 2026-10-21 and
   2026-10-22). Its orders known, a molecule without hydrogens has *Add
   hydrogens…* in its menu, and a PDB entry's ligand *Add hydrogens to

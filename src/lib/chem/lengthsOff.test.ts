@@ -38,6 +38,41 @@ describe("bond lengths against bond orders", () => {
     expect(off("C N C O", "1-2:1.49 2-3:1.49 2-4:1.28", "1 1 1", { radical: 4 })).toBeNull();
   });
 
+  it("the shortest a single bond may be, and the longest a double one, by what stands at its ends", () => {
+    /** How far outside its order's lengths the first bond lies at `length`, in hundredths of an angstrom; 0 within them. */
+    const out = (atoms: string, first: string, rest: string, orders: string, length: number, charges?: string) => {
+      const f = byLengths(atoms, `${first}:${length} ${rest}`);
+      const q = charges?.split(" ").map(Number);
+      const l = lengthsOff(f.atoms.map((a, i) => (q?.[i] ? { ...a, charge: q[i] } : a)), f.bonds.map((b, k) => ({ a: b.a1, b: b.a2, order: +orders.split(" ")[k] })));
+      return Math.round((l.off.find((x) => x.bond === 0)?.off ?? 0) * 100);
+    };
+    // C-C, single 1.52 and double 1.34: ethane's no shorter than 1.48, propene's 1.45, butadiene's 1.42, propyne's 1.38
+    expect([1.49, 1.44, 1.4].map((d) => out("C C C", "1-2", "2-3:1.53", "1 1", d))).toEqual([0, 4, 8]);
+    expect([1.46, 1.41, 1.37].map((d) => out("C C C", "1-2", "2-3:1.34", "1 2", d))).toEqual([0, 4, 8]);
+    expect([1.43, 1.38].map((d) => out("C C C C", "1-2", "2-3:1.34 1-4:1.34", "1 2 2", d))).toEqual([0, 4]);
+    expect([1.38, 1.34].map((d) => out("C C C", "1-2", "2-3:1.20", "1 3", d))).toEqual([0, 4]);
+    // C-N, 1.47 and 1.28: an amide's no shorter than 1.33; C-O, 1.42 and 1.21: an acetate's as short as its C=O
+    expect([1.33, 1.29].map((d) => out("N C O", "1-2", "2-3:1.23", "1 2", d))).toEqual([0, 4]);
+    expect([1.22, 1.17].map((d) => out("O C O", "1-2", "2-3:1.26", "1 2", d, "-1 0 0"))).toEqual([0, 4]);
+    expect([1.27, 1.22].map((d) => out("O C O", "1-2", "2-3:1.21", "1 2", d))).toEqual([0, 4]);
+    // C=C no longer than 1.39, an enamine's 1.41; C=N 1.33, an iminium's 1.36; an aromatic C-C from 1.32 to 1.47; a triple C-N to 1.20
+    expect([1.38, 1.425].map((d) => out("C C C", "1-2", "2-3:1.50", "2 1", d))).toEqual([0, 4]);
+    expect([1.41, 1.45].map((d) => out("C C N", "1-2", "2-3:1.38", "2 1", d))).toEqual([0, 4]);
+    expect([1.35, 1.4].map((d) => out("C N C", "1-2", "2-3:1.46", "2 1", d, "0 1 0"))).toEqual([0, 4]);
+    expect([1.46, 1.51, 1.28].map((d) => out("C C C", "1-2", "2-3:1.40", "4 4", d))).toEqual([0, 4, 4]);
+    expect([1.19, 1.24].map((d) => out("C N C", "1-2", "1-3:1.46", "3 1", d))).toEqual([0, 4]);
+    // (and no shorter: C=C 1.29, between two others 1.15)
+    expect([1.3, 1.25].map((d) => out("C C C", "1-2", "2-3:1.50", "2 1", d))).toEqual([0, 4]);
+    expect(out("C C C", "1-2", "2-3:1.30", "2 2", 1.25)).toBe(0);
+    // C-S, 1.80 and 1.64: a sulfone's as a thioether's, no shorter than 1.77; one a ring's or a C=O's carbon is bonded to, 1.68
+    expect([1.77, 1.72].map((d) => out("C S O O", "1-2", "2-3:1.44 2-4:1.44", "1 2 2", d))).toEqual([0, 5]);
+    expect([1.69, 1.64].map((d) => out("S C O", "1-2", "2-3:1.21", "1 2", d))).toEqual([0, 4]);
+  });
+
+  it("two bonds are not most of a molecule, even where it has no more", () => {
+    expect(off("C C C", "1-2:1.53 2-3:1.53", "2 2")).toMatchObject({ bonds: ["1-2 2 as 1", "2-3 2 as 1"], most: false });
+  });
+
   it("a longer single bond, or one to a metal, a halogen or phosphorus, says nothing", () => {
     expect(off("C C C", "1-2:1.62 2-3:1.53", "1 1")).toBeNull();
     expect(off("Fe N C Cl C P O", "1-2:1.80 3-4:1.60 5-6:1.60 6-7:1.40", "1 1 1 1")).toBeNull();

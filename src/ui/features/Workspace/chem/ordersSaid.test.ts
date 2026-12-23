@@ -74,6 +74,12 @@ describe("what the card says of orders given from a SMILES", () => {
     expect(given("C C C C C C C N", `${ring(1.39)} 1-7:1.44 7-8:1.14`, "NCC1CCCCC1")).toBe(`Most bond lengths do not fit the SMILES, C7-N8 most of all: 1.14 Å, the length of a triple bond, where the SMILES has a single one.${another}`);
   });
 
+  it("a ring, and two bonds beside it that are not most of the molecule's", () => {
+    // (undecylcyclohexane, given a phenyl and two double bonds in the chain)
+    const chain = Array.from({ length: 11 }, (_, k) => `${6 + k}-${7 + k}:1.53`).join(" ");
+    expect(given(Array.from({ length: 17 }, () => "C").join(" "), `${ring(1.53)} ${chain}`, "c1ccccc1CC=CC=CCCCCCC")).toBe(`The ring of C1, C2, C3, C4, C5 and C6 has the bond lengths of single bonds, where the SMILES has aromatic bonds. The lengths of 2 other bonds do not fit the SMILES, C8-C9 most of all: 1.53 Å, the length of a single bond, where the SMILES has a double one.${another}`);
+  });
+
   it("a ligand bonded to a residue, given the SMILES of what it was before: that bond first", () => {
     // (an acrylamide a cysteine has added to; and a vinyl's carbon that is bonded to one and keeps its double bond)
     const amide = (cc: number) => `1-2:${cc} 2-3:1.52 3-4:1.23 3-5:1.34 5-6:1.46`;
@@ -82,6 +88,8 @@ describe("what the card says of orders given from a SMILES", () => {
     expect(given("C C C O N C", amide(1.53), "CCC(=O)NC", cys)).toBeNull();
     expect(given("C C C O N C", amide(1.53), "[CH2]CC(=O)NC", cys)).toBeNull();
     expect(given("C C C O N C", amide(1.33), "C=CC(=O)NC", cys)).toBeNull();
+    // (a double bond there that the SMILES has as a single one is none the residue was added to)
+    expect(given("C C C O N C", amide(1.33), "CCC(=O)NC", cys)).toBe("C1-C2 is 1.33 Å long, the length of a double bond, where the SMILES has a single one. The ligand may be another compound than the SMILES's, or its coordinates may be rough there.");
     // (with its hydrogens the SMILES is refused, by that bond too)
     const hydrogens = " 1-7:1.09 1-8:1.09 2-9:1.09 2-10:1.09 5-11:1.01 6-12:1.09 6-13:1.09 6-14:1.09";
     const all = "C C C O N C H H H H H H H H";
@@ -102,6 +110,7 @@ describe("what the card says of orders given from a SMILES", () => {
     // (several; one that has some; 1,2-ethanediamine with one NH2 of two; aminoacetonitrile beside it, whose N has none to show)
     expect(given("O C C N C O H H", "1-2:1.42 2-3:1.52 3-4:1.47 3-5:1.52 5-6:1.42 4-7:1.02 4-8:1.02", "OCC(N)CO")).toBe(`O1 and O6 have no hydrogen in the file, and the SMILES gives them one each.${them}`);
     expect(given("N C C O H", "1-2:1.47 2-3:1.52 3-4:1.42 1-5:1.02", "NCCO")).toBe(`N1 and O4 have fewer hydrogens in the file than the SMILES gives them: N1 1 of 2 and O4 none of 1.${them}`);
+    expect(given("N C C N C C O H", "1-2:1.47 2-3:1.52 3-4:1.47 4-5:1.47 5-6:1.52 6-7:1.42 4-8:1.02", "NCCNCCO")).toBe(`N1 and O7 have fewer hydrogens in the file than the SMILES gives them: N1 none of 2 and O7 none of 1.${them}`);
     expect(given("N C C N H H", "1-2:1.47 2-3:1.52 3-4:1.47 1-5:1.02 1-6:1.02", "NCCN")).toBe(`N4 has no hydrogen in the file, and the SMILES gives it 2.${them}`);
     expect(given("N C C N H H", "1-2:1.47 2-3:1.47 3-4:1.14 1-5:1.02 1-6:1.02", "NCC#N")).toBeNull();
     // (a file with none shows none: the SMILES's word, nothing to say; nor of a crystal's water, whose compound has its own)
@@ -124,6 +133,9 @@ describe("what the card says of orders given from a SMILES", () => {
 
   it("two electrons in no bond, of which the SMILES does not say whether they are paired", () => {
     expect(given("C N C C N C C", "1-2:1.36 2-3:1.39 3-4:1.34 4-5:1.39 5-1:1.36 2-6:1.46 5-7:1.46", "[C]1N(C)C=CN1C")).toBe("C1 has two electrons in no bond, and the SMILES does not say whether they are paired: it is taken as a triplet.");
+    // (one unpaired electron leaves nothing to say: nitric oxide, a nitroxide)
+    expect(given("N O", "1-2:1.15", "[N]=O")).toBeNull();
+    expect(given("C N C O", "1-2:1.47 2-3:1.47 2-4:1.28", "CN(C)[O]")).toBeNull();
   });
 
   it("a charge that a group alike could as well have", () => {
@@ -135,7 +147,9 @@ describe("what the card says of orders given from a SMILES", () => {
     expect(given(...citrate, "OC(=O)CC(O)(CC(=O)O)C(=O)[O-]")).toBeNull();
     expect(given("C O P O O O", "1-2:1.43 2-3:1.60 3-4:1.48 3-5:1.52 3-6:1.57", "COP(=O)(O)[O-]")).toBe(`The minus charge on O5 could as well be on O6: these groups are ${by}`);
     expect(given("N C C N", "1-2:1.49 2-3:1.52 3-4:1.47", "[NH3+]CCN")).toBe(`The plus charge on N1 could as well be on N4: these groups are ${by}`);
-    // (oxalic acid's anion, its one hydrogen in the file; an acetate's own two oxygens)
+    expect(given("C C C", "1-2:1.52 2-3:1.53", "[CH2-]CC")).toBe(`The minus charge on C1 could as well be on C3: these groups are ${by}`);
+    // (the diamine's hydrogens in the file; oxalic acid's anion with its one; an acetate's own two oxygens)
+    expect(given("N C C N H H H H H", "1-2:1.47 2-3:1.52 3-4:1.49 1-5:1.01 1-6:1.01 4-7:1.02 4-8:1.02 4-9:1.02", "[NH3+]CCN")).toBeNull();
     expect(given("O C O C O O H", "1-2:1.31 2-3:1.21 2-4:1.54 4-5:1.25 4-6:1.25 1-7:0.98", "OC(=O)C(=O)[O-]")).toBeNull();
     expect(given("C C O O", "1-2:1.51 2-3:1.25 2-4:1.26", "CC(=O)[O-]")).toBeNull();
   });

@@ -50,7 +50,7 @@ import { readSmiles, type SmilesRead } from "./smiles";
 import { SmilesError, type Place } from "./smilesError";
 import { ordinal, SmilesNotRead } from "./smilesWhy";
 import { wantsHydrogens } from "./skeleton";
-import { alikeIn, wholeMatch, type Match, type MatchGraph, type MatchHold } from "./wholeMatch";
+import { classesIn, wholeMatch, type Match, type MatchGraph, type MatchHold } from "./wholeMatch";
 
 export type OrdersAtom = { el: string; x: number; y: number; z: number };
 export type OrdersBond = { a1: number; a2: number; order?: number };
@@ -260,9 +260,10 @@ export function ordersFromSmiles(atoms: readonly OrdersAtom[], bonds: readonly O
   type Told = "all" | "none" | "but carbon's";
   const graph = (f: Folded, among: readonly number[], hs: Told): MatchGraph => ({ kinds: f.el.map((el, i) => (hs === "all" || (hs !== "none" && el !== "C") ? `${el} ${f.hs[i]}` : el)), bonds: among.map((k) => f.joined[k]) });
   const all = s.joined.map((_, k) => k);
-  // (a bond to an atom outside it in place of a hydrogen the SMILES has, or not)
+  // (a bond to an atom outside it in place of a hydrogen the SMILES has, or not; an atom written short of one: there, of alike ones)
   const outside = m.of.map((i) => (round?.out ?? []).filter((b) => b.atom === i).length);
-  const off = (i: number, k: number) => (hasHydrogens ? HYDROGEN_OFF * Math.max(m.hs[k] - s.hs[i], s.hs[i] - m.hs[k] - outside[k], 0) : 0);
+  const { unpaired, lends } = electronsOf(read);
+  const off = (i: number, k: number) => HYDROGEN_OFF * (hasHydrogens ? Math.max(m.hs[k] - s.hs[i], s.hs[i] - m.hs[k] - outside[k], 0) : unpaired(s.of[i], 0) && !outside[k] ? 1 : 0);
   const way = (byHydrogens: Told, holds: readonly MatchHold[]) => {
     const found = wholeMatch(graph(s, all, byHydrogens), graph(m, mBonds, byHydrogens), { atoms: off, bonds: near }, holds);
     if (!found.finished) throw new SmilesNotIts(`the SMILES could not be laid on ${called}: its atoms are too much alike`);
@@ -325,13 +326,12 @@ export function ordersFromSmiles(atoms: readonly OrdersAtom[], bonds: readonly O
     given[mine] = from.coordination ? lentFrom(given[mine], m.of[laidOn[s.of.indexOf(from.a1)]]) : { ...given[mine], order: read.orders[its] };
   });
   // (an ion's bonds in the molecule: its ligand's atom lends each its pair, where it has one)
-  const { radicals: written, lends } = electronsOf(read);
   const radicals: (Radical | undefined)[] = atoms.map(() => undefined);
   const lending = new Set<number>();
   laidOn.forEach((k, i) => {
     if (lends[s.of[i]]) lending.add(m.of[k]);
     // (short of a hydrogen where it is bonded to an atom outside: in place of that hydrogen, no electron unpaired)
-    if (!outside[k]) radicals[m.of[k]] = written[s.of[i]];
+    radicals[m.of[k]] = unpaired(s.of[i], outside[k]);
   });
   const leftOut: SmilesOrders["leftOut"] = [];
   const contacts: SmilesOrders["contacts"] = [];
@@ -360,17 +360,18 @@ export function ordersFromSmiles(atoms: readonly OrdersAtom[], bonds: readonly O
 }
 
 /**
- * What a SMILES's atoms have of electrons beside their bonds: those unpaired, by its hydrogens (`radicalWritten`), and whether an atom has
- * a pair to lend a metal (`lends`) - a lone pair, a carbene's two electrons, or the pair of a double or triple bond between carbons.
+ * What a SMILES's atoms have of electrons beside their bonds: those `unpaired`, by its hydrogens (`radicalWritten`) and the bonds an atom
+ * has to atoms `outside` the SMILES, each in place of one; and whether an atom has a pair to lend a metal (`lends`) - a lone pair, a
+ * carbene's two electrons, or the pair of a double or triple bond between carbons.
  */
-function electronsOf(read: SmilesRead): { radicals: (Radical | undefined)[]; lends: boolean[] } {
+function electronsOf(read: SmilesRead): { unpaired: (i: number, outside: number) => Radical | undefined; lends: boolean[] } {
   const atoms = read.atoms.map((a) => ({ el: a.el, ...(a.charge ? { charge: a.charge } : {}) }));
   const bonds = read.bonds.map((b, k) => ({ a: b.a1, b: b.a2, order: read.orders[k], ...(b.coordination ? { coordination: true } : {}) }));
   const counted = valenceCounts(atoms, bonds).hs;
-  const radicals = read.atoms.map((a, i) => radicalWritten(a.hs, counted[i]));
   const taken = electronsBonded(atoms.map((a, i) => ({ ...a, hs: read.hydrogens[i] })), bonds);
   const shared = new Set(bonds.flatMap((b) => (b.order > 1 && atoms[b.a].el === "C" && atoms[b.b].el === "C" ? [b.a, b.b] : [])));
-  return { radicals, lends: atoms.map((a, i) => shared.has(i) || lonePairsAt(a.el, a.charge ?? 0, taken[i], radicals[i] === "doublet" ? 1 : 0) > 0) };
+  // (one unpaired electron is no pair; a carbene's two are counted as one)
+  return { unpaired: (i, outside) => radicalWritten(read.atoms[i].hs, counted[i] - outside), lends: atoms.map((a, i) => shared.has(i) || lonePairsAt(a.el, a.charge ?? 0, taken[i], 0) > 0) };
 }
 
 /** How much more charge the anions bonded to one metal have than those to another, to say which of the two has the higher charge. */
@@ -390,7 +391,7 @@ function statesLaid(read: SmilesRead, s: Folded, m: Folded, on: readonly number[
   const isMetal = (k: number) => metal.has(m.el[k]);
   const ligand = moleculesOf(m, (b) => !isMetal(b.a1) && !isMetal(b.a2));
   const minus = new Map<number, number>();
-  on.forEach((k, i) => minus.set(ligand[k], (minus.get(ligand[k]) ?? 0) + Math.max(0, isMetal(k) ? 0 : -charge(i))));
+  on.forEach((k, i) => minus.set(ligand[k], (minus.get(ligand[k]) ?? 0) + Math.max(0, -charge(i))));
   const holds = new Map<number, Set<number>>();
   for (const { a1, a2 } of m.joined) if (isMetal(a1) !== isMetal(a2)) {
     const [ion, donor] = isMetal(a1) ? [a1, a2] : [a2, a1];
@@ -415,9 +416,9 @@ function statesLaid(read: SmilesRead, s: Folded, m: Folded, on: readonly number[
 function chargesElsewhere(read: SmilesRead, s: Folded, m: Folded, on: readonly number[]): Elsewhere[] {
   const charge = (i: number) => read.atoms[s.of[i]].charge ?? 0;
   if (!s.of.some((_, i) => charge(i) && !metal.has(s.el[i]))) return [];
-  const alike = alikeIn({ kinds: s.el, bonds: s.joined });
+  const alike = classesIn({ kinds: s.el, bonds: s.joined });
   const by = new Map<number, number[]>();
-  alike.forEach((c, i) => PROTONATED.has(s.el[i]) && by.set(c, [...(by.get(c) ?? []), i]));
+  alike.forEach((c, i) => by.set(c, [...(by.get(c) ?? []), i]));
   const here = (is: readonly number[]) => is.map((i) => m.of[on[i]]).sort((p, q) => p - q);
   return [...by.values()].flatMap((is) =>
     ([1, -1] as const).flatMap((sign): Elsewhere[] => {
