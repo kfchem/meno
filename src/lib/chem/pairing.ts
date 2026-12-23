@@ -2,7 +2,10 @@
  * Which atom of one molecule in 3D is which of another, by their bonds: what one is laid on the other by (./superpose; docs/WORKSPACE.md,
  * *Superposition*).
  *
- * - **One constitution** (`basis` "same"): every atom but the hydrogens paired, whatever order each file lists them in. A symmetric
+ * - **One constitution** (`basis` "same"): the same elements, hydrogens and bonds, and the same charge in all; every atom but the hydrogens
+ *   is paired, whatever order each file lists them in. The orders of the bonds are not asked: one compound can be drawn with its double
+ *   bonds in more than one place - an acetylacetonate's on its metal, a carboxylate's, a cyanine's, a ring's - and two drawings of it are
+ *   one constitution. They only choose between ways that lie as near as each other (`AS_NEAR`). A symmetric
  *   molecule can be paired in several ways - a phenyl turned over, a carboxylate's two O, a tert-butyl's methyls round - and the way of
  *   least RMSD is taken, so that none of these makes two alike structures look apart. All ways are tried up to `MOST_WAYS`; past it the best
  *   found from several starts is taken, and said not to be sure (`searched` false).
@@ -14,14 +17,21 @@
  *   smaller: beside a stereocentre they are two kinds of group. Centres the two molecules hold opposite (`opposite`) are as few as can be:
  *   none for two conformers, every stereocentre for two enantiomers.
  *
- * Bond orders are compared where both molecules have them: a Kekulé structure as its aromatic form, a carboxylate's (a nitro's, a
- * phosphate's, an amidinium's) two bonds as one kind, a bond to a metal as a bond of whatever order. Where one has none (an XYZ file, a PDB
- * entry), atoms are alike by element and, where both molecules have their hydrogens, by how many atoms are bonded to them. Charges are not
- * compared. Pure.
+ * What a file does not say is not asked. Hydrogens are its hydrogen atoms and those its valences leave (`hydrogensSaid`); a file without
+ * any - an entry's ligand - says those of its carbons, but not which of an acid's two O has one, nor its charges: there the number of
+ * double bonds stands in for them (`wholesAlike`). Where a file gives no orders (an XYZ file, a PDB entry), atoms are alike by element and,
+ * where both molecules have their hydrogens, by how many atoms are bonded to them.
+ *
+ * In a part in common, bond orders are compared where both molecules have them: a Kekulé structure as its aromatic form; a bond to a metal
+ * as a bond of whatever order; and the bonds between two ends alike that single and double bonds run between by turns - a carboxylate's
+ * (a nitro's, a phosphate's, an amidinium's), a cyanine's, a chelate's on its metal (`sharedOrders`) - as single or double ones, whichever
+ * the other has. Pure.
  */
 import { COORDINATION_BOND } from "./molecule";
 import { aromaticForm } from "./perception/aromatic";
 import { notMetal } from "./perception/elements";
+import { hydrogenCounts } from "./perception/hydrogens";
+import { valenceOrders } from "./perception/kekule";
 import { ringParts } from "./perception/rings";
 import { CENTRE_ELEMENTS } from "./perception/stereo/candidates";
 import { signedVolume } from "./perception/stereo/geometry";
@@ -53,13 +63,20 @@ const FIT_ALIKE = 0.1;
 /** The least a centre's three bonds, each taken as long as 1, must span for it to be read as going one way round: a tetrahedral centre's span 0.77, a flat one's nought, and three at 116 degrees to each other this. */
 const ONE_WAY_ROUND = 0.5;
 
+/** RMSDs of two ways of pairing one constitution that differ by no more than this, in ångströms, are as near as each other: the double bonds as they are drawn then say which is taken. */
+const AS_NEAR = 1e-3;
+
 /** The kinds of bond that are no order of their own: to a metal; one of a group's that share their orders (a carboxylate's); and what is added where a bond is in a ring. */
 const TO_A_METAL = 0;
 const SHARED_ORDER = 5;
 const IN_A_RING = 10;
 const HYDROGEN_BOND = 10;
-/** The kinds of bond of an atom that three groups lie flat about: double, aromatic, one of a group's that share their orders. */
-const FLAT: ReadonlySet<number> = new Set([2, 4, SHARED_ORDER]);
+/** The bonds of an atom that three groups lie flat about, as drawn: double, aromatic. */
+const FLAT: ReadonlySet<number> = new Set([2, 4]);
+/** The atoms a group shares its double bond, and its charge, between. */
+const SHARING: ReadonlySet<string> = new Set(["O", "S", "Se", "N"]);
+/** The most steps taken looking for the bonds of a molecule's groups that share their orders. */
+const SHARING_STEPS = 20_000;
 /** Elements whose lone pair can hold three groups in a pyramid; N's only where Meno's rule says so (`lonePairCentres`). */
 const HOLDS_A_PYRAMID: ReadonlySet<string> = new Set(["P", "As", "Sb", "S", "Se", "Te"]);
 /** Of the elements a centre may be, those whose lone pair takes a fourth group's place: three groups on any other leave room for a hydrogen, and are flat where there is none. */
@@ -71,10 +88,13 @@ type V3 = [number, number, number];
 type Graph = {
   of: number[];
   el: string[];
-  /** How many atoms are bonded to each, hydrogens counted. */
-  bonded: number[];
+  /** A number two atoms must have in common besides their element to be alike: their hydrogens, or how many atoms are bonded to them; the same for all where neither file says. */
+  mark: number[];
   inRing: boolean[];
+  /** The atoms bonded to each, with the kind of the bond, by which it is compared. */
   near: Map<number, number>[];
+  /** The same, with the bond's order as it is drawn, a ring's aromatic bonds one. */
+  drawn: Map<number, number>[];
   at: V3[];
   /** Whether each could be a centre that holds its arrangement, its geometry not asked. */
   holds: boolean[];
@@ -82,86 +102,192 @@ type Graph = {
 
 const isHydrogen = (el: string) => el === "H" || el === "D" || el === "T";
 
-/** The bonds of groups that share their orders made one kind: atoms of one element at the ends of one atom's bonds, one of them double and one single with the charge that goes round - a carboxylate, a nitro group, a phosphate, a sulfonate, an amidinium. */
-function shareOrders(atoms: readonly { el: string; charge: number; hs: number }[], bonds: { a: number; b: number; order: number }[], bare: boolean): void {
-  const ends = atoms.map((): { atom: number; bond: number }[] => []);
+/** Whether two bonds are alike: of one kind; or the one of a group that shares its orders, and the other single or double. Both in a ring, or neither. */
+const bondsAlike = (x: number, y: number): boolean => {
+  if (x === y) return true;
+  const [a, b] = [Math.min(x, y), Math.max(x, y)];
+  return b % IN_A_RING === SHARED_ORDER && b - a < SHARED_ORDER && (a % IN_A_RING === 1 || a % IN_A_RING === 2);
+};
+
+/** A kind of bond as atoms are sorted by their bonds: one for all that `bondsAlike` may take for each other. */
+const bondSort = (o: number) => (o % IN_A_RING === 2 || o % IN_A_RING === SHARED_ORDER ? o - (o % IN_A_RING) + 1 : o);
+
+type Drawn = { atoms: readonly { el: string; charge: number; hs: number }[]; bonds: readonly { a: number; b: number; order: number }[] };
+
+/**
+ * The bonds of groups that share their orders: those between two atoms alike - O, S, Se or N, with as many hydrogens and as many other
+ * neighbours, both on a metal or neither - that single and double bonds by turns run between, so that the double bonds could as well be
+ * drawn from the other end: the one has a single bond and the charge, or the metal, that goes with it, the other the double bond. A
+ * carboxylate's, a nitro group's, a phosphate's and a sulfonate's; an amidinium's and a cyanine's, the charge on the N of the double bond;
+ * a chelate's on its metal - a carboxylate's, an acetylacetonate's, an amidinate's. Not through an aromatic ring, whose bonds are one kind
+ * as they are. `bare`: a structure without hydrogens, whose acids' two O cannot be told apart either.
+ */
+function sharedOrders({ atoms, bonds }: Drawn, bare: boolean): Set<number> {
+  const around = atoms.map((): { to: number; bond: number }[] => []);
+  const onMetal = atoms.map(() => false);
   bonds.forEach((b, k) => {
-    ends[b.a].push({ atom: b.b, bond: k });
-    ends[b.b].push({ atom: b.a, bond: k });
-  });
-  for (const around of ends) {
-    for (const el of ["O", "S", "Se", "N"]) {
-      const group = around.filter((e) => atoms[e.atom].el === el && ends[e.atom].length === 1);
-      if (group.length < 2) continue;
-      const [least, most] = [Math.min(...group.map((e) => atoms[e.atom].hs)), Math.max(...group.map((e) => atoms[e.atom].hs))];
-      const order = (e: { bond: number }) => bonds[e.bond].order;
-      const charge = (e: { atom: number }) => atoms[e.atom].charge;
-      const alike = el !== "N";
-      if (el === "N" && least !== most) continue;
-      // (without its hydrogens - an entry's - an acid's two O cannot be told apart either)
-      const single = group.filter((e) => order(e) === 1 && atoms[e.atom].hs === (alike ? 0 : least) && (alike ? charge(e) < 0 || (bare && charge(e) === 0) : charge(e) === 0));
-      const double = group.filter((e) => order(e) === 2 && atoms[e.atom].hs === (alike ? 0 : least) && (alike ? charge(e) === 0 : charge(e) > 0 || bare));
-      if (single.length && double.length) for (const e of [...single, ...double]) bonds[e.bond].order = SHARED_ORDER;
+    for (const [x, y] of [[b.a, b.b], [b.b, b.a]]) {
+      if (!notMetal.has(atoms[y].el)) onMetal[x] = true;
+      else if (notMetal.has(atoms[x].el)) around[x].push({ to: y, bond: k });
     }
-  }
+  });
+  const order = (k: number) => bonds[k].order;
+  const alike = (x: number, y: number) =>
+    atoms[x].el === atoms[y].el && atoms[x].hs === atoms[y].hs && onMetal[x] === onMetal[y] && around[x].length === around[y].length;
+  const out = new Set<number>();
+  let steps = 0;
+  atoms.forEach((one, from) => {
+    const { el, charge, hs } = one;
+    if (!SHARING.has(el) || around[from].some((e) => order(e.bond) !== 1)) return;
+    if (el !== "N" && hs) return;
+    const [end, given] = [around[from].length === 1, charge < 0 || onMetal[from]];
+    // (an N with its lone pair gives it to an N with the charge: an amidinium's)
+    const lends = el === "N" && charge === 0 && !onMetal[from];
+    if (!given && !lends && !(bare && end && charge === 0)) return;
+    const takes = (x: number) => alike(from, x) && (lends ? atoms[x].charge > 0 || (bare && end) : atoms[x].charge === 0 || onMetal[x]);
+    // (single and double by turns: from each atom come to by a double bond on by a single one, and by a double one from there)
+    const seen = new Set([from]);
+    const path: number[] = [];
+    const on = (at: number) => {
+      for (const s of around[at]) {
+        if (seen.has(s.to) || order(s.bond) !== 1) continue;
+        for (const d of around[s.to]) {
+          if (seen.has(d.to) || order(d.bond) !== 2 || ++steps > SHARING_STEPS) continue;
+          path.push(s.bond, d.bond);
+          if (takes(d.to)) for (const k of path) out.add(k);
+          seen.add(s.to).add(d.to);
+          on(d.to);
+          seen.delete(s.to);
+          seen.delete(d.to);
+          path.length -= 2;
+        }
+      }
+    };
+    on(from);
+  });
+  return out;
 }
 
-function graphOf(s: PairedStructure, atoms: readonly number[], hydrogens: boolean, orders: boolean): Graph {
+/** A structure's own bonds, each pair of atoms once: no hydrogen bond. */
+function bondsOf(s: PairedStructure): { a: number; b: number; order: number }[] {
+  const joined = new Set<string>();
+  return s.bonds.flatMap(({ a1, a2, order }) => {
+    const key = `${Math.min(a1, a2)} ${Math.max(a1, a2)}`;
+    if (order === HYDROGEN_BOND || a1 === a2 || joined.has(key)) return [];
+    joined.add(key);
+    return [{ a: a1, b: a2, order }];
+  });
+}
+
+const hasHydrogens = (s: PairedStructure) => s.atoms.some((a) => isHydrogen(a.el));
+
+/**
+ * How many hydrogens each atom has, as its file says: the hydrogen atoms bonded to it, and those its valence leaves where the bonds'
+ * orders are given - not of an atom on a metal. `every`: of every atom; a file with no hydrogen atom says those of its carbons, but not
+ * whether an acid's O or an amine's N has one. Null where nothing is said.
+ */
+function hydrogensSaid(s: PairedStructure): { counts: number[]; every: boolean } | null {
+  const every = hasHydrogens(s);
+  if (!every && s.ordersUnknown) return null;
+  const bonds = bondsOf(s);
+  const left = s.ordersUnknown ? null : hydrogenCounts(s.atoms, bonds);
+  const counts = s.atoms.map(() => 0);
+  const onMetal = s.atoms.map(() => false);
+  for (const { a, b } of bonds)
+    for (const [x, y] of [[a, b], [b, a]]) {
+      if (isHydrogen(s.atoms[y].el)) counts[x]++;
+      if (!notMetal.has(s.atoms[y].el)) onMetal[x] = true;
+    }
+  return { counts: counts.map((n, i) => (!left || isHydrogen(s.atoms[i].el) || onMetal[i] ? n : n + left[i])), every };
+}
+
+/** The hydrogens by which two structures' atoms are compared, atom by atom of each: every atom's where both say them; the carbons' where one does not say the rest, but on a metal, whose bonds are drawn in more than one way; -1 for an atom not compared by them. */
+function hydrogensCompared(first: PairedStructure, second: PairedStructure): [number[], number[]] {
+  const said = [hydrogensSaid(first), hydrogensSaid(second)];
+  const [one, two] = [first, second].map((s, k) => {
+    const its = said[k];
+    if (!its || !said[1 - k]) return s.atoms.map(() => -1);
+    if (said.every((x) => x!.every)) return its.counts;
+    const onMetal = new Set(s.bonds.flatMap(({ a1, a2 }) => [...(notMetal.has(s.atoms[a2].el) ? [] : [a1]), ...(notMetal.has(s.atoms[a1].el) ? [] : [a2])]));
+    return its.counts.map((n, i) => (s.atoms[i].el === "C" && !onMetal.has(i) ? n : -1));
+  });
+  return [one, two];
+}
+
+/**
+ * Whether two structures, as wholes, can be one constitution: of one charge, where both say all their hydrogens and the orders of their
+ * bonds; where one is without hydrogens - and so, as often, without its charges -, with as many double bonds, a triple one counted twice,
+ * unless there is a metal, whose bonds and carbonyls are drawn in more than one way. Nothing is asked where a file gives no orders.
+ */
+function wholesAlike(first: PairedStructure, second: PairedStructure, mine: readonly number[], theirs: readonly number[]): boolean {
+  if (first.ordersUnknown || second.ordersUnknown) return true;
+  const each = [[first, mine], [second, theirs]] as const;
+  const sum = (xs: readonly number[]) => xs.reduce((x, y) => x + y, 0);
+  if (each.every(([s]) => hasHydrogens(s))) {
+    const [q, r] = each.map(([s, of]) => sum(of.map((i) => s.atoms[i].charge ?? 0)));
+    return q === r;
+  }
+  if (each.some(([s, of]) => of.some((i) => !notMetal.has(s.atoms[i].el)))) return true;
+  const [d, e] = each.map(([s, of]) => {
+    const [bonds, within] = [bondsOf(s), new Set(of)];
+    return sum(valenceOrders(s.atoms, bonds).map((o, k) => (o > 1 && o <= 3 && within.has(bonds[k].a) && within.has(bonds[k].b) ? o - 1 : 0)));
+  });
+  return d === e;
+}
+
+/** What a structure's atoms and bonds are compared by: the orders of its bonds where they are known, `whole` where they are but drawn and only what is joined to what is compared; and each atom's `mark`. */
+type Compared = { orders: boolean; whole: boolean; mark: readonly number[] };
+
+function graphOf(s: PairedStructure, atoms: readonly number[], hydrogens: boolean, { orders, whole, mark }: Compared): Graph {
   const of = atoms.filter((i) => s.atoms[i].el !== "*" && (hydrogens || !isHydrogen(s.atoms[i].el)));
   const place = new Map(of.map((i, k) => [i, k]));
   const hs = s.atoms.map(() => 0);
-  const bonded = s.atoms.map(() => 0);
-  let bare = true;
   const bonds: { a: number; b: number; order: number }[] = [];
-  const joined = new Set<string>();
-  for (const { a1, a2, order } of s.bonds) {
-    if (order === HYDROGEN_BOND || a1 === a2) continue;
-    bonded[a1]++;
-    bonded[a2]++;
+  for (const { a: a1, b: a2, order } of bondsOf(s)) {
     if (isHydrogen(s.atoms[a2].el)) hs[a1]++;
     if (isHydrogen(s.atoms[a1].el)) hs[a2]++;
     const [a, b] = [place.get(a1), place.get(a2)];
-    const key = `${Math.min(a1, a2)} ${Math.max(a1, a2)}`;
-    if (a === undefined || b === undefined || joined.has(key)) continue;
-    joined.add(key);
-    bonds.push({ a, b, order: orders ? order : 1 });
+    if (a !== undefined && b !== undefined) bonds.push({ a, b, order: orders ? order : 1 });
   }
-  if (s.atoms.some((a) => isHydrogen(a.el))) bare = false;
   const el = of.map((i) => s.atoms[i].el);
   const metal = (k: number) => !notMetal.has(el[k]);
+  const charged = of.map((i) => ({ el: s.atoms[i].el, ...(s.atoms[i].charge ? { charge: s.atoms[i].charge } : {}) }));
   const holdsByPair = lonePairCentres(
-    of.map((i) => ({ el: s.atoms[i].el, ...(s.atoms[i].charge ? { charge: s.atoms[i].charge } : {}), hs: hydrogens ? 0 : hs[i] })),
+    charged.map((a, k) => ({ ...a, hs: hydrogens ? 0 : hs[of[k]] })),
     bonds,
   );
-  if (orders) {
-    const form = aromaticForm({ atoms: of.map((i) => ({ el: s.atoms[i].el, ...(s.atoms[i].charge ? { charge: s.atoms[i].charge } : {}) })), bonds });
-    form.bonds.forEach((b, k) => (bonds[k].order = b.order));
-    shareOrders(
-      of.map((i) => ({ el: s.atoms[i].el, charge: s.atoms[i].charge ?? 0, hs: hs[i] })),
-      bonds,
-      bare,
-    );
-  }
-  for (const b of bonds) if (metal(b.a) || metal(b.b) || b.order === COORDINATION_BOND) b.order = TO_A_METAL;
+  const kinds = bonds.map((b) => b.order);
   const near = of.map(() => new Map<number, number>());
+  const drawn = of.map(() => new Map<number, number>());
+  const shown = orders ? aromaticForm({ atoms: charged, bonds }).bonds : bonds;
+  if (whole) kinds.fill(1);
+  else if (orders) {
+    shown.forEach((b, k) => (kinds[k] = b.order));
+    const shares = sharedOrders({ atoms: charged.map((a, k) => ({ el: a.el, charge: a.charge ?? 0, hs: hs[of[k]] })), bonds: shown }, !hasHydrogens(s));
+    for (const k of shares) kinds[k] = SHARED_ORDER;
+  }
+  bonds.forEach((b, k) => {
+    if (metal(b.a) || metal(b.b) || b.order === COORDINATION_BOND) kinds[k] = TO_A_METAL;
+  });
   const inRing = of.map(() => false);
   const rings = ringParts(
     of.length,
     bonds.map((b) => [b.a, b.b] as const),
   );
   for (const part of rings) {
-    for (const k of part.edges) bonds[k].order += IN_A_RING;
+    for (const k of part.edges) kinds[k] += IN_A_RING;
     for (const a of part.atoms) inRing[a] = true;
   }
-  for (const b of bonds) {
-    near[b.a].set(b.b, b.order);
-    near[b.b].set(b.a, b.order);
-  }
+  bonds.forEach(({ a, b }, k) => {
+    near[a].set(b, kinds[k]);
+    near[b].set(a, kinds[k]);
+    drawn[a].set(b, shown[k].order);
+    drawn[b].set(a, shown[k].order);
+  });
   // (flat by what it is, and not by how it stands: a coordinate entry can give a carboxylate's carbon as steep a pyramid as a tetrahedral one's. By its bonds' orders - or, where a file has none, by two O, S or N that end on it)
   const flat = (k: number) => {
-    const around = [...near[k]];
-    if (orders) return around.some(([, o]) => FLAT.has(o % IN_A_RING));
-    const ends = around.filter(([j]) => near[j].size === 1).map(([j]) => el[j]);
+    if (orders) return [...drawn[k].values()].some((o) => FLAT.has(o));
+    const ends = [...near[k].keys()].filter((j) => near[j].size === 1).map((j) => el[j]);
     return ["O", "S", "N"].some((x) => ends.filter((e) => e === x).length > 1);
   };
   const holds = of.map((_, k) => {
@@ -172,7 +298,7 @@ function graphOf(s: PairedStructure, atoms: readonly number[], hydrogens: boolea
     if (el[k] === "N") return holdsByPair(k);
     return HOLDS_A_PYRAMID.has(el[k]) || (!CARRIES_A_PAIR.has(el[k]) && !flat(k));
   });
-  return { of, el, bonded: of.map((i) => bonded[i]), inRing, near, at: of.map((i): V3 => [s.atoms[i].x, s.atoms[i].y, s.atoms[i].z]), holds };
+  return { of, el, mark: of.map((i) => mark[i]), inRing, near, drawn, at: of.map((i): V3 => [s.atoms[i].x, s.atoms[i].y, s.atoms[i].z]), holds };
 }
 
 /** Which way round three neighbours of an atom go, seen from it: 0 where it is too flat to say. */
@@ -191,7 +317,7 @@ function wayRound(g: Graph, centre: number, three: readonly number[]): 1 | -1 | 
 function oppositeIn(p: Graph, t: Graph, map: ArrayLike<number>): number[] {
   const out: number[] = [];
   for (let c = 0; c < p.of.length; c++) {
-    if (map[c] < 0 || !p.holds[c]) continue;
+    if (map[c] < 0 || !p.holds[c] || !t.holds[map[c]]) continue;
     const three = [...p.near[c].keys()].filter((k) => map[k] >= 0).slice(0, 3);
     if (three.length < 3) continue;
     const w = wayRound(p, c, three);
@@ -227,12 +353,12 @@ function fitBy(p: Graph, t: Graph, map: ArrayLike<number>, measured: readonly nu
 const KIND_ROUNDS = 40;
 
 /** The two graphs' atoms sorted into kinds alike by what they are and, step by step, what they are bonded to: each atom's kind, one numbering for both. Null where the two do not have as many of each: not one constitution. */
-function kindsOf(p: Graph, t: Graph, byBonded: boolean): { p: Int32Array; t: Int32Array } | null {
+function kindsOf(p: Graph, t: Graph): { p: Int32Array; t: Int32Array } | null {
   const n = p.of.length;
   if (n !== t.of.length || p.near.reduce((s, m) => s + m.size, 0) !== t.near.reduce((s, m) => s + m.size, 0)) return null;
   let names = new Map<string, number>();
   const named = (s: string) => names.get(s) ?? names.set(s, names.size).get(s)!;
-  const first = (g: Graph) => Int32Array.from(g.of, (_, k) => named(`${g.el[k]} ${g.near[k].size} ${g.inRing[k] ? 1 : 0} ${byBonded ? g.bonded[k] : 0}`));
+  const first = (g: Graph) => Int32Array.from(g.of, (_, k) => named(`${g.el[k]} ${g.near[k].size} ${g.inRing[k] ? 1 : 0} ${g.mark[k]}`));
   let [a, b] = [first(p), first(t)];
   const alike = () => {
     const count = new Int32Array(names.size);
@@ -245,7 +371,7 @@ function kindsOf(p: Graph, t: Graph, byBonded: boolean): { p: Int32Array; t: Int
     if (round >= KIND_ROUNDS) return { p: a, t: b };
     names = new Map();
     const next = (g: Graph, was: Int32Array) =>
-      Int32Array.from(g.of, (_, k) => named(`${was[k]}|${[...g.near[k]].map(([j, o]) => `${was[j]}:${o}`).sort().join()}`));
+      Int32Array.from(g.of, (_, k) => named(`${was[k]}|${[...g.near[k]].map(([j, o]) => `${was[j]}:${bondSort(o)}`).sort().join()}`));
     [a, b] = [next(p, a), next(t, b)];
     if (!alike()) return null;
     if (names.size === size) return { p: a, t: b };
@@ -346,11 +472,11 @@ function waysOnto(p: Graph, t: Graph, kinds: Kinds, asked: Asked): { ways: Int32
     if (taken[j] || kinds.t[j] !== kinds.p[k]) continue;
     let bonds = 0;
     for (const q of t.near[j].keys()) if (taken[q]) bonds++;
-    if (bonds !== before[i].length || !before[i].every(([q, o]) => t.near[j].get(map[q]) === o)) continue;
+    if (bonds !== before[i].length || !before[i].every(([q, o]) => bondsAlike(t.near[j].get(map[q]) ?? NaN, o))) continue;
     map[k] = j;
     taken[j] = 1;
     let other = flipped[i];
-    for (const w of whole[i]) if (w.way * wayRound(t, map[w.centre], w.three.map((q) => map[q])) < 0) other++;
+    for (const w of whole[i]) if (t.holds[map[w.centre]] && w.way * wayRound(t, map[w.centre], w.three.map((q) => map[q])) < 0) other++;
     if (other > asked.opposite) continue;
     flipped[i + 1] = other;
     if (i + 1 < n) {
@@ -370,9 +496,16 @@ function waysOnto(p: Graph, t: Graph, kinds: Kinds, asked: Asked): { ways: Int32
   return { ways, complete: true, steps };
 }
 
-/** One constitution's atoms paired at the least RMSD over `measured`, within about `steps` steps of each kind of search - and, `alike`, each way found that comes within `FIT_ALIKE` of it. Null where the two are not one. */
-function sameOnto(p: Graph, t: Graph, byBonded: boolean, measured: readonly number[], steps = MOST_STEPS): { map: Int32Array; alike: Int32Array[]; searched: boolean } | null {
-  const kinds = kindsOf(p, t, byBonded);
+/** How many bonds a pairing takes onto bonds drawn of the same order. */
+function drawnAlike(p: Graph, t: Graph, map: ArrayLike<number>): number {
+  let n = 0;
+  p.drawn.forEach((around, k) => around.forEach((o, j) => (n += Number(j > k && t.drawn[map[k]].get(map[j]) === o))));
+  return n;
+}
+
+/** One constitution's atoms paired at the least RMSD over `measured` - of ways as near as each other (`AS_NEAR`), the one with the most bonds onto bonds drawn alike -, within about `steps` steps of each kind of search - and, `alike`, each way found that comes within `FIT_ALIKE` of it. Null where the two are not one. */
+function sameOnto(p: Graph, t: Graph, measured: readonly number[], steps = MOST_STEPS): { map: Int32Array; alike: Int32Array[]; searched: boolean } | null {
+  const kinds = kindsOf(p, t);
   if (!kinds) return null;
   const n = p.of.length;
   const one = waysOnto(p, t, kinds, { most: 1, steps: MOST_STEPS, opposite: n }).ways[0];
@@ -392,7 +525,11 @@ function sameOnto(p: Graph, t: Graph, byBonded: boolean, measured: readonly numb
   }
   type Way = { map: Int32Array; rmsd: number };
   const least = (ways: readonly Way[], searched: boolean) => {
-    const best = ways.reduce((x, y) => (y.rmsd < x.rmsd - 1e-6 ? y : x));
+    const nearest = Math.min(...ways.map((w) => w.rmsd));
+    const best = ways
+      .filter((w) => w.rmsd <= nearest + AS_NEAR)
+      .map((w) => ({ ...w, drawn: drawnAlike(p, t, w.map) }))
+      .reduce((x, y) => (y.drawn > x.drawn || (y.drawn === x.drawn && y.rmsd < x.rmsd - 1e-6) ? y : x));
     return { map: best.map, alike: ways.filter((w) => w.rmsd <= best.rmsd + FIT_ALIKE).map((w) => w.map), searched };
   };
   const told = found.ways.map((map): Way => ({ map, rmsd: apartBy(p, t, map, measured) }));
@@ -475,12 +612,14 @@ function partsOf(g: Graph): number[][] {
 /** The atoms `keep` of a graph and the bonds between them, as a graph of its own; what each atom is, rings and bonded atoms too, stays the whole's. */
 function within(g: Graph, keep: readonly number[]): Graph {
   const place = new Map(keep.map((k, i) => [k, i]));
+  const kept = (around: Map<number, number>) => new Map([...around].flatMap(([j, o]) => (place.has(j) ? [[place.get(j)!, o] as const] : [])));
   return {
     of: keep.map((k) => g.of[k]),
     el: keep.map((k) => g.el[k]),
-    bonded: keep.map((k) => g.bonded[k]),
+    mark: keep.map((k) => g.mark[k]),
     inRing: keep.map((k) => g.inRing[k]),
-    near: keep.map((k) => new Map([...g.near[k]].flatMap(([j, o]) => (place.has(j) ? [[place.get(j)!, o] as const] : [])))),
+    near: keep.map((k) => kept(g.near[k])),
+    drawn: keep.map((k) => kept(g.drawn[k])),
     at: keep.map((k) => g.at[k]),
     holds: keep.map((k) => g.holds[k]),
   };
@@ -492,11 +631,11 @@ function within(g: Graph, keep: readonly number[]): Graph {
  * given up as soon as it cannot outgrow the largest found, of `least` atoms at the least. Ends alike on one atom - a tert-butyl's methyls,
  * a CF3's F - are as good as one another here, and one of them is taken for all; which lies where is asked after (`wayTaken`).
  */
-function largestShared(p: Graph, t: Graph, byBonded: boolean, least: number, steps: number): { size: number; ways: Int32Array[]; complete: boolean; steps: number } {
+function largestShared(p: Graph, t: Graph, least: number, steps: number): { size: number; ways: Int32Array[]; complete: boolean; steps: number } {
   const [n, m] = [p.of.length, t.of.length];
   let names = new Map<string, number>();
   const named = (s: string) => names.get(s) ?? names.set(s, names.size).get(s)!;
-  const kind = (g: Graph) => Int32Array.from(g.of, (_, k) => named(`${g.el[k]} ${g.inRing[k] ? 1 : 0} ${byBonded ? g.bonded[k] : 0}`));
+  const kind = (g: Graph) => Int32Array.from(g.of, (_, k) => named(`${g.el[k]} ${g.inRing[k] ? 1 : 0} ${g.mark[k]}`));
   const [a, b] = [kind(p), kind(t)];
   const freeP = new Int32Array(names.size);
   const freeT = new Int32Array(names.size);
@@ -506,7 +645,7 @@ function largestShared(p: Graph, t: Graph, byBonded: boolean, least: number, ste
   const rounds: [Int32Array, Int32Array][] = [[a, b]];
   for (let r = 0; r < ALIKE_ROUNDS; r++) {
     names = new Map();
-    const next = (g: Graph, was: Int32Array) => Int32Array.from(g.of, (_, k) => named(`${was[k]}|${[...g.near[k]].map(([j, o]) => `${was[j]}:${o}`).sort().join()}`));
+    const next = (g: Graph, was: Int32Array) => Int32Array.from(g.of, (_, k) => named(`${was[k]}|${[...g.near[k]].map(([j, o]) => `${was[j]}:${bondSort(o)}`).sort().join()}`));
     const [x, y] = rounds[r];
     rounds.push([next(p, x), next(t, y)]);
   }
@@ -535,7 +674,7 @@ function largestShared(p: Graph, t: Graph, byBonded: boolean, least: number, ste
     let bonds = 0;
     for (const [q, o] of p.near[k])
       if (map[q] >= 0) {
-        if (t.near[j].get(map[q]) !== o) return false;
+        if (!bondsAlike(t.near[j].get(map[q]) ?? NaN, o)) return false;
         bonds++;
       }
     for (const q of t.near[j].keys()) if (back[q] >= 0) bonds--;
@@ -641,7 +780,7 @@ function otherEnds(p: Graph, t: Graph, map: Int32Array): Int32Array[] {
   const back = new Int32Array(t.of.length).fill(-1);
   map.forEach((j, k) => j >= 0 && (back[j] = k));
   const out: Int32Array[] = [];
-  const kind = (g: Graph, at: number, k: number) => `${g.el[k]} ${g.near[at].get(k)} ${g.bonded[k]}`;
+  const kind = (g: Graph, at: number, k: number) => `${g.el[k]} ${g.near[at].get(k)} ${g.mark[k]}`;
   map.forEach((j, k) => {
     if (j < 0) return;
     for (const end of p.near[k].keys()) {
@@ -664,7 +803,7 @@ function otherEnds(p: Graph, t: Graph, map: Int32Array): Int32Array[] {
 }
 
 /** Of the parts shared, the one taken, and the way it lies: the fewest centres opposite; then the least RMSD; and of those within `FIT_ALIKE` of it, what is outside the part nearest. */
-function wayTaken(p: Graph, t: Graph, ways: readonly Int32Array[], byBonded: boolean, measured: readonly number[]): { map: Int32Array; searched: boolean } {
+function wayTaken(p: Graph, t: Graph, ways: readonly Int32Array[], measured: readonly number[]): { map: Int32Array; searched: boolean } {
   const counted = new Set(measured);
   const steps = Math.max(5000, Math.floor(MOST_STEPS / ways.length));
   let searched = true;
@@ -676,7 +815,7 @@ function wayTaken(p: Graph, t: Graph, ways: readonly Int32Array[], byBonded: boo
     const mine = p.of.flatMap((_, k) => (way[k] >= 0 ? [k] : []));
     const theirs = mine.map((k) => way[k]).sort((x, y) => x - y);
     const by = mine.flatMap((k, i) => (counted.has(k) ? [i] : []));
-    const same = sameOnto(within(p, mine), within(t, theirs), byBonded, by, steps);
+    const same = sameOnto(within(p, mine), within(t, theirs), by, steps);
     if (!same?.searched) searched = false;
     if (!same) return [told(way)];
     return [same.map, ...same.alike].map((some) => {
@@ -718,13 +857,12 @@ export type PairedBy = { first?: readonly number[]; second?: readonly number[]; 
  */
 export function boundAlike(first: PairedStructure, second: PairedStructure, by: PairedBy = {}): Paired | null {
   const orders = !first.ordersUnknown && !second.ordersUnknown;
-  const has = (s: PairedStructure) => s.atoms.some((a) => isHydrogen(a.el));
-  const byBonded = !orders && has(first) && has(second);
   const all = (s: PairedStructure) => s.atoms.map((_, i) => i);
   const [mine, theirs] = [by.first ?? all(first), by.second ?? all(second)];
   const chosen = by.on && new Set(by.on);
   const withHydrogens = !!by.on?.some((i) => isHydrogen(second.atoms[i].el));
-  const graphs = (h: boolean) => [graphOf(second, theirs, h, orders), graphOf(first, mine, h, orders)] as const;
+  const graphs = (h: boolean, whole: boolean, [one, two]: readonly [readonly number[], readonly number[]]) =>
+    [graphOf(second, theirs, h, { orders, whole, mark: two }), graphOf(first, mine, h, { orders, whole, mark: one })] as const;
   const measuredOf = (g: Graph) => g.of.flatMap((i, k) => (!chosen || chosen.has(i) ? [k] : []));
   const fixes = (g: Graph, map: ArrayLike<number>, measured: readonly number[]) => fixesTurn(measured.filter((k) => map[k] >= 0).map((k) => point(g.at[k])));
   const said = (p: Graph, t: Graph, map: ArrayLike<number>, measured: readonly number[], basis: Paired["basis"], searched: boolean): Paired => ({
@@ -734,15 +872,20 @@ export function boundAlike(first: PairedStructure, second: PairedStructure, by: 
     searched,
   });
 
-  {
-    const [p, t] = graphs(withHydrogens);
+  if (wholesAlike(first, second, mine, theirs)) {
+    const [p, t] = graphs(withHydrogens, true, hydrogensCompared(first, second));
     const measured = measuredOf(p);
-    const same = p.of.length ? sameOnto(p, t, byBonded, measured) : null;
+    const same = p.of.length ? sameOnto(p, t, measured) : null;
     if (same) return said(p, t, same.map, measured, "same", same.searched);
   }
 
   // (not one constitution: the part in common - of all there is, or where that holds none of the atoms chosen, of those alone)
-  const [p, t] = graphs(false);
+  const bonded = (s: PairedStructure) => {
+    const n = s.atoms.map(() => 0);
+    if (!orders && hasHydrogens(first) && hasHydrogens(second)) for (const { a, b } of bondsOf(s)) for (const i of [a, b]) n[i]++;
+    return n;
+  };
+  const [p, t] = graphs(false, false, [bonded(first), bonded(second)]);
   const tried = (whole: Graph): Paired | null => {
     const pairs = partsOf(whole)
       .filter((x) => x.length <= SHARED_MOST_ATOMS)
@@ -758,13 +901,13 @@ export function boundAlike(first: PairedStructure, second: PairedStructure, by: 
       const [pp, tt] = [within(whole, x), within(t, y)];
       const measured = measuredOf(pp);
       // (a part alike as a whole is paired as one constitution is, all its ways looked at)
-      const same = sameOnto(pp, tt, byBonded, measured);
-      const part = same ? null : largestShared(pp, tt, byBonded, size, left);
+      const same = sameOnto(pp, tt, measured);
+      const part = same ? null : largestShared(pp, tt, size, left);
       if (part) {
         left -= part.steps;
         complete &&= part.complete;
       }
-      const way = same ?? (part!.ways.length ? wayTaken(pp, tt, part!.ways, byBonded, measured) : null);
+      const way = same ?? (part!.ways.length ? wayTaken(pp, tt, part!.ways, measured) : null);
       if (!way) {
         if (left <= 0) break;
         continue;

@@ -39,6 +39,108 @@ const acid = (o1: [number, number], o2: [number, number], h = false): Superposed
   return h ? { atoms: [...s.atoms, { el: "H", x: 3.1, y: -1.2, z: 0 }], bonds: [...s.bonds, { a1: 3, a2: 5, order: 1 }] } : s;
 };
 
+/** A place in the plane z = `z`, `r` from the origin at `deg` degrees. */
+const polar = (r: number, deg: number, z = 0): V => [r * Math.cos((deg * Math.PI) / 180), r * Math.sin((deg * Math.PI) / 180), z];
+
+/** A chain of atoms bonded one to the next - an acetylacetonate's O, C, C, C, O - its bonds single and double by turns, the first `first`. */
+const alternating = (n: number, first: 1 | 2, from = 0) => Array.from({ length: n - 1 }, (_, k): [number, number, number] => [from + k, from + k + 1, k % 2 ? 3 - first : first]);
+
+/** A chelate's atoms, in a plane with the metal at the origin: the chain from one donor to the other, and what is on it - each on the chain's k-th atom. */
+const LIGANDS: Record<string, { chain: [string, V][]; on: [number, V][] }> = {
+  acetylacetonate: { chain: [["O", polar(2, 46)], ["C", polar(2.95, 25)], ["C", polar(3.35, 0)], ["C", polar(2.95, -25)], ["O", polar(2, -46)]], on: [[1, polar(4.35, 34)], [3, polar(4.35, -34)]] },
+  acetate: { chain: [["O", polar(2.1, 31)], ["C", polar(2.5, 0)], ["O", polar(2.1, -31)]], on: [[1, polar(4, 0)]] },
+  amidinate: { chain: [["N", polar(2.1, 31)], ["C", polar(2.55, 0)], ["N", polar(2.1, -31)]], on: [[1, polar(4.05, 0)], [0, polar(3.2, 55)], [2, polar(3.2, -55)]] },
+  diketiminate: { chain: [["N", polar(2, 46)], ["C", polar(2.95, 25)], ["C", polar(3.35, 0)], ["C", polar(2.95, -25)], ["N", polar(2, -46)]], on: [[1, polar(4.35, 34)], [3, polar(4.35, -34)], [0, polar(2.95, 72)], [4, polar(2.95, -72)]] },
+};
+
+/** A complex of rhodium with one of `LIGANDS`, its first bond drawn of order `first`, and across from its donors `x` and `y`. */
+const chelated = (ligand: string, first: 1 | 2, x = "C", y = "P"): Superposed => {
+  const { chain, on } = LIGANDS[ligand];
+  const last = chain.length;
+  return molecule(
+    [["Rh", [0, 0, 0]], ...chain, ...on.map(([, at]): [string, V] => ["C", at]), [x, polar(1.85, 135)], [y, polar(2.25, -135)]],
+    [[0, 1, 1], [0, last, 1], ...alternating(last, first, 1), ...on.map(([k], i): [number, number, number] => [k + 1, last + 1 + i, 1]), [0, last + on.length + 1, 1], [0, last + on.length + 2, 1]],
+  );
+};
+const itself = (by: Superposition) => by.pairs.every(([i, j]) => i === j);
+
+describe("one constitution, however its double bonds are drawn", () => {
+  it.each(Object.keys(LIGANDS))("lays a chelate - %s - on itself with its double bonds drawn from the other donor", (ligand) => {
+    // (one set of places: atom for atom at nought; turned over, its two other ligands would change places, and nothing would be near)
+    const by = laid(moved(chelated(ligand, 1)), chelated(ligand, 2));
+    expect(by.basis).toBe("same");
+    expect(by.rmsd).toBeLessThan(1e-9);
+    expect(itself(by)).toBe(true);
+    expect(by.pairs).toHaveLength(chelated(ligand, 1).atoms.length);
+  });
+
+  it("and without a metal: an acetylacetonate, a tropolonate and a cyanine with one end bent aside", () => {
+    // (the end bent out of the plane says which end is which; the charge is drawn on the one or on the other)
+    const chain = (els: string[], charges: [number, number], first: 1 | 2): Superposed =>
+      molecule(els.map((el, k): [string, V, number?] => [el, [1.25 * k, k % 2 ? 0.7 : 0, k ? 0 : 0.8], k === 0 ? charges[0] : k === els.length - 1 ? charges[1] : 0]), alternating(els.length, first));
+    const tropolonate = (first: 1 | 2): Superposed => {
+      const r = 1.4 / (2 * Math.sin(Math.PI / 7));
+      const ringed = Array.from({ length: 7 }, (_, k): [string, V] => ["C", polar(r, 360 / 7 * (k + 0.5))]);
+      return molecule(
+        [["O", polar(r + 1.25, 360 / 14, 0.8), first === 1 ? -1 : 0], ...ringed, ["O", polar(r + 1.25, -360 / 14), first === 1 ? 0 : -1]],
+        [...alternating(9, first), [1, 7, 1]],
+      );
+    };
+    const pairsOf: [Superposed, Superposed][] = [
+      [chain(["O", "C", "C", "C", "O"], [-1, 0], 1), chain(["O", "C", "C", "C", "O"], [0, -1], 2)],
+      [tropolonate(1), tropolonate(2)],
+      [chain(["N", "C", "C", "C", "C", "C", "N"], [0, 1], 1), chain(["N", "C", "C", "C", "C", "C", "N"], [1, 0], 2)],
+    ];
+    for (const [one, other] of pairsOf) {
+      const by = laid(moved(one), other);
+      expect(by.basis).toBe("same");
+      expect(by.rmsd).toBeLessThan(1e-9);
+      expect(itself(by)).toBe(true);
+    }
+  });
+
+  it("of ways as near as each other, takes the one that lays double bonds on double bonds", () => {
+    // (a flat acetylacetonate is as near turned over: its charged O goes on the charged one)
+    const flat = (first: 1 | 2): Superposed => {
+      const { chain, on } = LIGANDS.acetylacetonate;
+      return molecule([...chain.map(([el, p], k): [string, V, number?] => [el, p, k === (first === 1 ? 0 : 4) ? -1 : 0]), ...on.map(([, p]): [string, V] => ["C", p])], [...alternating(5, first), [1, 5, 1], [3, 6, 1]]);
+    };
+    expect(partner(laid(flat(1), flat(2)), 4)).toBe(0);
+    expect(partner(laid(flat(1), flat(1)), 4)).toBe(4);
+    expect(laid(flat(1), flat(2)).rmsd).toBeLessThan(1e-9);
+  });
+
+  it("is told by hydrogens: an amide and its imidic acid, benzene and cyclohexane without theirs", () => {
+    // (formamide's H-N-C(=O)-H and H-O-C(=N)-H: one hydrogen of the N's on the O)
+    const places: V[] = [[0, 0, 0], [1.2, 0.2, 0], [-0.7, 1.1, 0], [-0.5, -1, 0], [-1.7, 1.1, 0], [-0.3, 2, 0], [1.6, 1, 0]];
+    const formamide = molecule([0, 1, 2, 3, 4, 5].map((k) => [["C", "O", "N", "H", "H", "H"][k], places[k]]), [[0, 1, 2], [0, 2, 1], [0, 3, 1], [2, 4, 1], [2, 5, 1]]);
+    const imidic = molecule([0, 1, 2, 3, 4, 6].map((k, i) => [["C", "O", "N", "H", "H", "H"][i], places[k]]), [[0, 1, 1], [0, 2, 2], [0, 3, 1], [2, 4, 1], [1, 5, 1]]);
+    expect(boundAlike(formamide, formamide)?.basis).toBe("same");
+    expect(boundAlike(formamide, imidic)?.basis).not.toBe("same");
+    const sixRing = (orders: number[]) => molecule(ring().map((p) => ["C", p]), orders.map((o, k): [number, number, number] => [k, (k + 1) % 6, o]));
+    expect(superposed(sixRing([1, 2, 1, 2, 1, 2]), sixRing([1, 1, 1, 1, 1, 1]))).toEqual({ none: "nothing in common" });
+    expect(laid(sixRing([1, 2, 1, 2, 1, 2]), sixRing([2, 1, 2, 1, 2, 1])).basis).toBe("same");
+  });
+
+  it("is told by the charge of the whole, and without hydrogens by how many double bonds there are", () => {
+    const iron = (charge: number) => molecule([["Fe", [0, 0, 0], charge], ["Cl", [2.2, 0, 0]], ["Cl", [0, 2.2, 0]], ["N", [0, 0, 2.1]], ["H", [0.9, 0, 2.4]], ["H", [-0.5, 0.8, 2.4]], ["H", [-0.5, -0.8, 2.4]]], [[0, 1, 1], [0, 2, 1], [0, 3, 1], [3, 4, 1], [3, 5, 1], [3, 6, 1]]);
+    expect(laid(iron(0), iron(0)).basis).toBe("same");
+    expect(laid(iron(1), iron(0)).basis).toBe("shared");
+    // (an azo compound and a hydrazine, no hydrogen in either file: the N's cannot say theirs)
+    const nitrogens = (order: number) => molecule([["C", [0, 0, 0]], ["N", [1.2, 0.7, 0]], ["N", [2.4, 0, 0]], ["C", [3.6, 0.7, 0]]], [[0, 1, 1], [1, 2, order], [2, 3, 1]]);
+    expect(boundAlike(nitrogens(2), nitrogens(2))?.basis).toBe("same");
+    expect(boundAlike(nitrogens(2), nitrogens(1))?.basis).not.toBe("same");
+  });
+
+  it("without hydrogens, an acid's two O go either way round", () => {
+    // (one of the O bent aside, the double bond drawn at the one or the other)
+    const carboxyl = (first: 1 | 2) => molecule([["C", [0, 0, 0]], ["C", [1.5, 0, 0]], ["O", [2.12, 1.07, 0.5]], ["O", [2.12, -1.2, 0]]], [[0, 1, 1], [1, 2, first], [1, 3, 3 - first]]);
+    const by = laid(moved(carboxyl(1)), carboxyl(2));
+    expect(by.rmsd).toBeLessThan(1e-9);
+    expect(itself(by)).toBe(true);
+  });
+});
+
 describe("one constitution's atoms paired", () => {
   it("finds a molecule on its own copy, turned, shifted and listed in another order", () => {
     const m = butylated([0, 2], (k) => 20 * k);
@@ -212,6 +314,25 @@ describe("the part two molecules share", () => {
         expect(by.rmsd).toBeLessThan(1e-9);
         expect(by.searched).toBe(true);
       }
+    }
+  });
+
+  it.each(Object.keys(LIGANDS))("a chelate - %s - lies on itself in another complex, wherever its double bonds are drawn", (ligand) => {
+    const [one, other] = [chelated(ligand, 1), chelated(ligand, 2, "C", "Cl")];
+    const by = laid(moved(one), other);
+    expect(by.basis).toBe("shared");
+    expect(by.pairs).toHaveLength(one.atoms.length - 1);
+    expect(by.rmsd).toBeLessThan(1e-9);
+    expect(itself(by)).toBe(true);
+  });
+
+  it("a carboxylate's two bonds are a single and a double one as well: acetate on methyl acetate", () => {
+    const acetate = acid([2, 0], [1, -1]);
+    const ester = { atoms: [...acid([2, 0], [1, 0]).atoms, { el: "C", x: 3.5, y: -1.3, z: 0 }], bonds: [...acid([2, 0], [1, 0]).bonds, { a1: 3, a2: 5, order: 1 }] };
+    for (const [a, b] of [[acetate, ester], [ester, acetate]]) {
+      const by = laid(moved(a), b);
+      expect(by.pairs).toHaveLength(4);
+      expect(by.rmsd).toBeLessThan(1e-9);
     }
   });
 
