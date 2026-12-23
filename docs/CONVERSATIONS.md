@@ -1771,7 +1771,12 @@ another instance of its own pipe; as a program connects, the next is
 made before the one it took is handed on, so the pipe is never let go
 of in between. With no code and no pair left, listening stops; the pipe
 is gone as its last instance closes - as Meno ends too - so there is
-nothing to take away as Meno starts. Windows starts no second Meno for
+nothing to take away as Meno starts. A code asked for while the last
+instance is still closing takes that listening up again, with its
+instance, or waits for no more than its closing and makes the pipe anew:
+an old and a new one never wait side by side, where a program could
+connect to the one about to close and be left unanswered. A listening
+that Meno's quitting ended is not taken up again. Windows starts no second Meno for
 one person, except one started to show a structure in an Office
 document; the rule holds for that one too.
 
