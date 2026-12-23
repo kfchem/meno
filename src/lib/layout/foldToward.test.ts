@@ -89,6 +89,16 @@ const quarterOf = (plain: Layout2D, out: Layout2D) => {
   const [dx, dy] = [out.x[0] - plain.y[0], out.y[0] + plain.x[0]];
   return Math.max(...plain.x.map((x, i) => Math.max(Math.abs(out.x[i] - plain.y[i] - dx), Math.abs(out.y[i] + x - dy))));
 };
+/** At how many single bonds outside the rings one drawing is folded against the other: what stood across the bond stands on one side of it, or the other way about. */
+const foldsIn = (input: LayoutInput, p: Layout2D, q: Layout2D) => {
+  const { rings, around } = factsOf(input);
+  const side = (d: Layout2D, a: number, b: number, t: number) => Math.sign((d.x[b] - d.x[a]) * (d.y[t] - d.y[a]) - (d.y[b] - d.y[a]) * (d.x[t] - d.x[a]));
+  return input.bonds.filter(({ a, b, order }) => {
+    const [u, v] = [around[a].find((w) => w !== b), around[b].find((w) => w !== a)];
+    if (order !== 1 || u == null || v == null || rings.some((r) => r.includes(a) && r.includes(b))) return false;
+    return side(p, a, b, u) * side(p, a, b, v) !== side(q, a, b, u) * side(q, a, b, v);
+  }).length;
+};
 const by = (input: LayoutInput, from: number, to: number) => {
   const round = input.atoms.map(() => [] as number[]);
   for (const b of input.bonds) {
@@ -102,7 +112,7 @@ const by = (input: LayoutInput, from: number, to: number) => {
   return path.reverse();
 };
 
-describe("a drawing folded toward a shape", () => {
+describe("a drawing folded toward a shape", { timeout: measured(3000) }, () => {
   it("bends oleic acid, asked square, into one U: both ends on one side, the carboxyl above the tail, the double bond cis, no bond longer or shorter", () => {
     const { input, plain, out } = folded(OLEIC, SQUARE);
     expect(ratio(plain)).toBeGreaterThan(5);
@@ -182,6 +192,24 @@ describe("a drawing folded toward a shape", () => {
     }
   });
 
+  it("never folds at an ester's or an amide's own bond: trans as drawn, whatever outline a fold there would give", () => {
+    for (const smiles of ["CCCCCC(=O)OCCC", "CCCCCCC(=O)NCCCC", "CCCCCC(=O)OCCCCC"]) {
+      const { input, plain, out } = folded(smiles, SQUARE);
+      const c = input.bonds.find((b) => b.order === 2)!.a;
+      const side = (d: Layout2D, a: number) => Math.sign((d.x[c + 2] - d.x[c]) * (d.y[a] - d.y[c]) - (d.y[c + 2] - d.y[c]) * (d.x[a] - d.x[c]));
+      for (const d of [plain, out!]) expect(side(d, c - 1), smiles).toBe(-side(d, c + 3));
+      expect(worse(input, plain, out!)).toEqual([]);
+    }
+  });
+
+  it("makes the fewest folds that bring it there: three bonds to turn one chain back, four for a triglyceride's three", () => {
+    for (const [smiles, most] of [[OLEIC, 3], ["CCCCCCCCCCCCCCCCCC", 4], [TRISTEARIN, 4]] as const) {
+      const { input, plain, out } = folded(smiles, SQUARE);
+      expect(foldsIn(input, plain, out!), smiles).toBeGreaterThan(0);
+      expect(foldsIn(input, plain, out!), smiles).toBeLessThanOrEqual(most);
+    }
+  });
+
   it("takes any width by a height, its size saying nothing", () => {
     const { input, plain } = drawn(OLEIC);
     const three = foldedToward(input, plain, { w: 3, h: 1 })!;
@@ -197,9 +225,21 @@ describe("a drawing folded toward a shape", () => {
     expect(deep.length).toBeGreaterThanOrEqual(6);
     for (const i of deep) expect([out!.x[i] - out!.x[deep[0]], out!.y[i] - out!.y[deep[0]], out!.depth[i]]).toEqual([expect.closeTo(plain.x[i] - plain.x[deep[0]], 9), expect.closeTo(plain.y[i] - plain.y[deep[0]], 9), plain.depth[i]]);
     expect(worse(input, plain, out!)).toEqual([]);
-    // (a square-planar platinum, and a glucose alone: neither has a chain to fold, and neither is turned)
+    // (a glucose alone has no chain to fold, and is not turned)
     expect(folded("OC[C@H]1O[C@@H](O)[C@H](O)[C@@H](O)[C@@H]1O", { w: 1, h: 3 }).out).toBeNull();
-    expect(folded("CCCC[P](CCCC)(CCCC)->[Pt](Cl)(Cl)<-[P](CCCC)(CCCC)CCCC", SQUARE).plain).toBeDefined();
+    // (cocaine, its cage in perspective, would be three times as high as wide on its side; two adamantanes on one chain, were one turned over)
+    for (const smiles of ["COC(=O)[C@H]1[C@@H](OC(=O)c2ccccc2)C[C@@H]2CC[C@H]1N2C", "C1C2CC3CC1CC(C2)(C3)CCCCCCCCCC45CC6CC(CC(C6)C4)C5"]) {
+      const cage = folded(smiles, { w: 1, h: 3 });
+      expect(cage.plain.depth.filter((z) => z != null).length).toBeGreaterThan(9);
+      expect(cage.out).toBeNull();
+    }
+    // (a square-planar platinum: its four neighbours where they stood round it, the chains beyond them folded)
+    const metal = folded("CCCCCCCC[P](C)(C)->[Pt](Cl)(Cl)<-[P](C)(C)CCCCCCCC", TALL);
+    const pt = metal.input.atoms.findIndex((a) => a.el === "Pt");
+    const about = factsOf(metal.input).around[pt];
+    expect(about).toHaveLength(4);
+    expect(ratio(metal.out!)).toBeLessThan(ratio(metal.plain) - 0.2);
+    for (const i of about) for (const at of ["x", "y"] as const) expect(metal.out![at][i] - metal.out![at][pt]).toBeCloseTo(metal.plain[at][i] - metal.plain[at][pt], 9);
   });
 
   it("measures the shape in the way round asked for, and does not turn the whole out of it to fit", () => {
@@ -219,7 +259,7 @@ describe("a drawing folded toward a shape", () => {
   });
 
   it("folds the same from every order of the atoms", () => {
-    for (const [smiles, shape] of [[OLEIC, SQUARE], [CHOLESTEROL, SQUARE], [DBET1, SQUARE], ["CCCCCC(CCCCC)CCCCCCCCO", TALL]] as const) {
+    for (const [smiles, shape] of [[OLEIC, SQUARE], [CHOLESTEROL, SQUARE], [DBET1, SQUARE], ["CCCCCC(CCCCC)CCCCCCCCO", TALL], ["CCCCCCCCN(CCCCCCCC)CCCCCCCC", SQUARE]] as const) {
       const { input, out } = folded(smiles, shape);
       for (const seed of SHUFFLE_SEEDS.slice(0, 3)) {
         const other = shuffled(input, seed);
