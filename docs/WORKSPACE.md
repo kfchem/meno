@@ -2729,9 +2729,10 @@ how near that is. The reckoning is built and its answers are checked
     another order - all of them, those of each window of ten, those at each
     seventh, each third and each second place within 28 residues, the
     greasy ones and the others there, those at the same place of the
-    chain's own repeat. So two coiled coils, two
-    membrane proteins or two disordered chains are not taken for relatives
-    because they are made of the same few residues. At least half of the
+    chain's own repeat (at most once in a thousand times, where that is of
+    20 residues or more). So two coiled coils, two membrane proteins, two
+    disordered chains or two rows of small repeats are not taken for
+    relatives because they are made of the same few residues. At least half of the
     shorter chain is paired, or 35 residues that are plainly the same.
   - That must hold *without what repeats* (`lib/chem/repeatedStretches.ts`):
     heptads, collagen's threes and other repeats of up to fifteen residues,
@@ -2742,15 +2743,15 @@ how near that is. The reckoning is built and its answers are checked
     and nine in ten of that the same - counts as related even so.
   - *Alike, and not shown to be related* (`chains.doubt`): laid, and it is
     said why that is no proof. `repeats`: alike only where the sequences
-    repeat, as any two coiled coils or collagens are, and as a tropomyosin
-    is on another. `ends`: two short chains alike only at their ends, as by
+    repeat, as any two coiled coils or collagens are, or two rows of
+    ankyrin repeats, and as a tropomyosin is on another. `ends`: two short chains alike only at their ends, as by
     a tag. `short`: a strand or a peptide so short that chance makes as
     much alike - of a strand, one time in a hundred or more, of four
     letters and all the places it could begin at; of a peptide, as two
     turns of unrelated coiled coils are.
   - Chains of under 30 residues are too short to be put in another order.
-    They need more of the same residues, place by place and without a gap,
-    than chance gives over all the ways of laying one along the other; where
+    They need more of the same residues, place by place, than chance gives
+    over all the ways of laying one along the other and of setting a gap; where
     both may be a part of a coiled coil, more than two of these have. Of
     strands of under 20 nucleotides, a run of the same ones too long for
     chance, or as many the same place by place.
