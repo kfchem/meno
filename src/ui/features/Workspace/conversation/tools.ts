@@ -34,8 +34,8 @@ import type { Arrow, Caption, EditorState, Model, Molecule3D, Turn3D } from "../
 import { placesOf, valueOf } from "../utils/edit3d";
 import { kindOf } from "../utils/measure3d";
 import { stylesOf } from "../../../../lib/chem/captions";
-import { arrowEnds, stepSides } from "../../../../lib/chem/reactionScheme";
-import type { ArrowKind } from "../../../../lib/chem/reactionArrow";
+import { arrowEnds, betweenStructures, stepSides } from "../../../../lib/chem/reactionScheme";
+import type { ArrowKind, ArrowLonger } from "../../../../lib/chem/reactionArrow";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { readRef } from "../../../../lib/chem/reference";
 import { editorLayoutOptions, layoutAtomOf, layoutBonds } from "../layoutOptions";
@@ -326,18 +326,22 @@ function compoundsRead(sha256: string) {
 }
 
 /** A reaction arrow's kind, as its menu names it - none for a plain reaction arrow - by the kind it is. */
-export const ARROW_KIND_SAID: Readonly<Record<ArrowKind, string>> = { equilibrium: "equilibrium", retrosynthetic: "retrosynthetic", noReaction: "no reaction" };
+export const ARROW_KIND_SAID: Readonly<Record<ArrowKind, string>> = { equilibrium: "equilibrium", retrosynthetic: "retrosynthetic", noReaction: "no reaction", dipole: "dipole" };
+
+/** Which of an equilibrium's two lines is the longer, as its menu names it. */
+export const ARROW_LENGTHS_SAID: Readonly<Record<ArrowLonger | "even", string>> = { even: "even", forward: "forward longer", backward: "backward longer" };
 
 /**
  * A reaction arrow's form as `read` gives it and `set` takes it: its kind, as its menu names it, where not a plain reaction arrow;
- * its heads - one, at the end, or two; an equilibrium's half or full; none for a line with none; nothing for a retrosynthetic arrow,
- * which has one - its line where not regular, dashed where it is, and its colour.
+ * its heads - one, at the end, or two; an equilibrium's half or full; none for a line with none; nothing for a retrosynthetic or a
+ * dipole arrow, which has one - an equilibrium's lengths where not even, its line where not regular, dashed where it is, and its colour.
  */
-export function arrowFormSaid(a: Pick<Arrow, "kind" | "heads" | "full" | "weight" | "dash" | "color">) {
-  const heads = a.kind === "equilibrium" ? (a.full ? "full" : "half") : a.kind === "retrosynthetic" ? null : a.heads === 2 ? "at both ends" : a.heads === 0 ? "none" : "at the end";
+export function arrowFormSaid(a: Pick<Arrow, "kind" | "heads" | "full" | "longer" | "weight" | "dash" | "color">) {
+  const heads = a.kind === "equilibrium" ? (a.full ? "full" : "half") : a.kind === "retrosynthetic" || a.kind === "dipole" ? null : a.heads === 2 ? "at both ends" : a.heads === 0 ? "none" : "at the end";
   return {
     kind: a.kind ? ARROW_KIND_SAID[a.kind] : "reaction arrow",
     ...(heads ? { heads } : {}),
+    ...(a.kind === "equilibrium" && a.longer ? { lengths: ARROW_LENGTHS_SAID[a.longer] } : {}),
     ...(a.weight ? { line: a.weight } : {}),
     ...(a.dash ? { dash: true } : {}),
     ...(a.color ? { colour: a.color } : {}),
@@ -370,14 +374,14 @@ function wordsRead(s: InScope, c: Caption) {
 }
 
 /**
- * A reaction arrow in full: its kind, heads, line and colour where not as first drawn; where its tail and its point lie; its words, by
+ * A reaction arrow in full: its kind, heads, lengths, line and colour where not as first drawn; where its tail and its point lie; its words, by
  * name; and the structures in scope that lie at its tail and past its point, as Meno reads them from where things lie now (lib/chem/
- * reactionScheme `stepSides`) - nothing kept on the arrow.
+ * reactionScheme `stepSides`) - none for a dipole arrow, which stands by a molecule - nothing kept on the arrow.
  */
 function arrowRead(d: WorkspaceDocument, s: InScope, id: number) {
   const a = d.arrows.find((x) => x.id === id)!;
   const { from, to } = arrowEnds(a);
-  const sides = stepSides(d.model, a, d.pluses, NOMINAL_BOND_LENGTH);
+  const sides = betweenStructures(a) ? stepSides(d.model, a, d.pluses, NOMINAL_BOND_LENGTH) : { reactants: [], products: [] };
   const named = (side: number[][]) => [...new Set(side.flatMap((ids) => ids.flatMap((at) => structureHolding(s, at) ?? [])))].map((n) => seenId("structure", n));
   return {
     ref: refText({ thing: "arrow", id }),
