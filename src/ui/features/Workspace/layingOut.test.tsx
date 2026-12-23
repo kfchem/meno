@@ -45,6 +45,7 @@ describe("what is being laid out", () => {
     const page = await running(() => useLayingOut(), null);
     const quick = page.now().begun({ what: "clean-up", stop: vi.fn() });
     await gone(LAYING_SAID_AFTER_MS - 10);
+    expect(page.now().shown).toEqual([]);
     await act(async () => quick());
     await gone(1000);
     expect(page.now().shown).toEqual([]);
