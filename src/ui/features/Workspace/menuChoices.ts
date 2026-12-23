@@ -126,6 +126,33 @@ export function shapeLineChoice(shape: { width: number | null; onWidth: (width: 
   return { name: "Line", now: nowOf(options, shape.width == null ? "As bonds" : `${shape.width} pt`), options };
 }
 
+/** The two forms of brackets, a shape's and a repeat unit's alike. */
+export function bracketFormChoice(brackets: { round: boolean; onRound: (round: boolean) => void }): ChoiceSet {
+  const options = [
+    { name: "Square", on: !brackets.round, pick: () => brackets.onRound(false) },
+    { name: "Round", on: brackets.round, pick: () => brackets.onRound(true) },
+  ];
+  return { name: "Form", now: nowOf(options, ""), options };
+}
+
+/**
+ * What stands at the upper right of brackets (docs/PRESENTING.md, *Brackets*): the charge of what is inside where it has one, as it
+ * comes by itself; a double dagger; nothing; the word written there; or another, written in place (`onWrite`).
+ */
+export function bracketWordChoice(corner: { word: string | null; own: string; set: (word: string | null) => void; onWrite: () => void }): ChoiceSet {
+  const { word, own, set } = corner;
+  const now = word ?? own;
+  const nothing = own ? "" : null;
+  const options = [
+    ...(own ? [{ name: own, on: now === own, pick: () => set(null) }] : []),
+    { name: "\u2021", on: now === "\u2021", pick: () => set("\u2021") },
+    { name: "Nothing", on: now === "", pick: () => set(nothing) },
+    ...(now !== "" && now !== own && now !== "\u2021" ? [{ name: now, on: true, pick: () => {} }] : []),
+    { name: "Write\u2026", on: false, pick: corner.onWrite },
+  ];
+  return { name: "At the corner", now: nowOf(options, ""), options };
+}
+
 /** The gaps a cycle's arrows can keep from what is on it, in bonds, as its menu offers them. */
 export const CYCLE_GAPS: readonly (readonly [number, string])[] = [
   [0.25, "Close"],

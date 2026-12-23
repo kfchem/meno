@@ -70,6 +70,7 @@ import { layoutByStructure, structureLayouts } from "../../../lib/chem/layoutStr
 import { STYLE_3D, type Style3D } from "../../../lib/chem/style3d";
 import { fragmentOf } from "./chem/cleanUp";
 import { tieRenumbered } from "./utils/tiedCaptions";
+import { bracketsSaid, withTheirWords } from "./utils/bracketsRound";
 import { mapNumbersWritten } from "./utils/mapNumbersWritten";
 
 /** A file's name without its folder. */
@@ -677,12 +678,15 @@ export function drawingLayout(
   aromatic: PictureState,
   style: DrawingStyle,
 ): { layout: Layout; opts: LayoutOptions; reach: ReturnType<typeof solidReach>[] } {
+  // (what the brackets on it say, and whose charges stand there: utils/bracketsRound)
+  const bracketed = bracketsSaid(model.shapes, model);
   const atoms = model.atoms.map((a) => ({
     id: a.id,
     x: a.x,
     y: a.y,
     el: a.el,
     ...chemistry(a),
+    ...(bracketed.aside.has(a.id) ? { chargeAside: true as const } : {}),
     ...(a.z != null ? { z: a.z } : {}),
     ...(a.chargeAt ? { chargeAt: a.chargeAt } : {}),
     ...(a.reads ? { reads: a.reads } : {}),
@@ -778,7 +782,7 @@ export function drawingLayout(
   }
   // and the shapes, under all of it, as the canvas draws them (docs/PRESENTING.md, *Shapes*)
   // (each line as wide as the bonds', where it has no width of its own)
-  const shapes = (model.shapes ?? []).map((s) => asBonds(s, bondLinePtOf(opts)));
+  const shapes = withTheirWords(model.shapes ?? [], bracketed).map((s) => asBonds(s, bondLinePtOf(opts)));
   if (shapes.length) {
     const pointPx = opts.pointPx ?? 0;
     const ink = opts.bondColor ?? "#000000";

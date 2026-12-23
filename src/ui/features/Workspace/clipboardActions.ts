@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { NOT_STATED_WHY } from "../../../lib/chem/ligandsNotStated";
 import { notStatedIn } from "./chem/make3d";
+import { structuresIn } from "./chem/cleanUp";
+import { repeatsWhy } from "./chem/repeatUnits";
 import { clipboardFiles, copyBeingMade, copyMadeFor, copying, onCopyMade, openWorkspacesFrom, readClipboard, writeClipboard, type ClipItem } from "../../../lib/clipboard";
 import { readCoordinates, type CoordinateStructure } from "../../../lib/io/coordinates";
 import { quotedTables } from "../../../lib/io/kinds";
@@ -240,6 +242,12 @@ export function useClipboardActions(
           const unstated = notStatedIn(p);
           if (unstated.length) {
             onError(`Copy as SMILES: ${[...new Set(unstated.map((a) => a.el))].join(", ")}: ${NOT_STATED_WHY}.`);
+            return;
+          }
+          // (nor has a structure whose repeat unit has a letter for its count, or cannot be written out: chem/repeatUnits)
+          const why = structuresIn(p, p.atoms.map((a) => a.id)).map((s) => repeatsWhy(s)).find((w) => w);
+          if (why) {
+            onError(`Copy as SMILES: ${why}.`);
             return;
           }
           // (a bond to a whole ring - a ferrocene's iron to its rings - is no bond between two atoms, which is all a SMILES holds)

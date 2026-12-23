@@ -82,6 +82,9 @@ export function partTaken(state: EditorState, only?: number): { part: Drawn; ids
   const copied3d = state.molecules3d.filter((m) => ids3d.includes(m.id)).map((m) => m.id);
   words.push(...state.captions.filter((c) => c.of && "molecule" in c.of && copied3d.includes(c.of.molecule) && !words.some((w) => w.id === c.id)));
   const amongWords = drawn?.captions ?? [];
+  // (and brackets round the atoms copied, all of them, with those selected - from the back, as they lie)
+  const atomsCopied = new Set(drawn?.atoms.map((a) => a.id) ?? []);
+  const allShapes = only != null ? [] : state.shapes.filter((s) => state.selShapes.has(s.id) || (s.around?.length && s.around.every((id) => atomsCopied.has(id))));
   const allWords = [...amongWords, ...words.filter((c) => !amongWords.some((a) => a.id === c.id))].map((c) => tieRenumbered(c, (id) => id, (id) => { const at = copied3d.indexOf(id); return at < 0 ? undefined : at; }));
   // (each arrow and "+" once: among the atoms, or selected for itself)
   const allArrows = [...(drawn?.arrows ?? []), ...lone.filter((a) => !drawn?.arrows?.some((x) => x.id === a.id))];
@@ -97,7 +100,7 @@ export function partTaken(state: EditorState, only?: number): { part: Drawn; ids
     ...(pdfs.length ? { pdfs } : {}),
     ...(sheets.length ? { sheets } : {}),
     ...(slides.length ? { slides } : {}),
-    ...(shapes.length ? { shapes } : {}),
+    ...(allShapes.length ? { shapes: allShapes } : {}),
     ...(inks.length ? { inks } : {}),
     ...(cycles.length ? { cycles } : {}),
   };

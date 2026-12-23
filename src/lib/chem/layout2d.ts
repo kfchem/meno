@@ -55,6 +55,11 @@ export type Atom = AtomChem & {
    */
   chargeAt?: Vec2;
   /**
+   * Its charge written elsewhere - at the upper right of the brackets round its structure (the page's *Brackets*) - and so not at
+   * the atom: counted as ever, its hydrogens by it, but not drawn.
+   */
+  chargeAside?: true;
+  /**
    * Which way its label reads from it where its one bond is upright, so that it could be read either way: leftward (HO, HOH2C) or
    * rightward (OH, CH2OH) - put so where the other way would run into the drawing (a Haworth ring's labels: the editor's
    * projections/haworthLabels). An element's label with H, put so by the layout where a bond would run through it as its bonds
@@ -2784,7 +2789,7 @@ function twoElectronsAt(a: Atom, t: TextItem, ways: readonly number[]): TextItem
 /** What a label writes after its symbol, on the symbol's line: its charge, then its radical's dots. */
 function tailRuns(a: Atom, opts: Pick<LayoutOptions, "circleCharges">): TextRun[] {
   const out: TextRun[] = [];
-  const q = a.charge ?? 0;
+  const q = a.chargeAside ? 0 : (a.charge ?? 0);
   if (q) {
     out.push(
       Math.abs(q) === 1 && opts.circleCharges !== false
@@ -2813,12 +2818,14 @@ const HYDROGENS_FIRST = new Set(["O", "S", "Se", "Te", "Po", "F", "Cl", "Br", "I
  * Bonds of a zigzag, 30 degrees off, leave the first letter on the atom.
  */
 export function buildTextLabels(
-  atoms: Atom[],
+  given: Atom[],
   opts: LayoutOptions,
   bonds: Bond[] = [],
   // (the bond orders each atom's H are counted from, where the caller has them)
-  sums: ReturnType<typeof bondValenceSums> = bondValenceSums(atoms, bonds),
+  sums: ReturnType<typeof bondValenceSums> = bondValenceSums(given, bonds),
 ): TextItem[] {
+  // (a sign typed as part of a label - BF4-, NMe3+ - taken off it where its charge is written elsewhere)
+  const atoms = given.some((a) => a.chargeAside) ? given.map((a) => (a.chargeAside && !ELEMENT_SYMBOLS.has(a.el) && trailingCharge(a.el) ? { ...a, el: a.el.slice(0, -1) } : a)) : given;
   // Bond orders and directions per atom: the first decides how many hydrogens
   // an atom carries, the second which side to write them on.
   // the bands that decide where the hydrogens and the symbol go
@@ -5655,6 +5662,58 @@ function bracketLabel(g: SgroupMark): string {
   }
 }
 
+/** One bracketed group as it is drawn: the line of each of its brackets, what it is by its last bracket's lower outside end, its connectivity by the upper. */
+export type BracketedGroup = { id: number; mark: SgroupMark; round: boolean; lines: Vec2[][]; text: TextItem | null; connect: TextItem | null };
+
+/** The groups the atoms are marked with, each with its atoms by their places in `atoms`. */
+function groupsOf(atoms: readonly Atom[]): Map<number, { mark: SgroupMark; members: Set<number> }> {
+  const groups = new Map<number, { mark: SgroupMark; members: Set<number> }>();
+  atoms.forEach((a, i) => {
+    for (const g of a.sgroups ?? []) {
+      if (!groups.has(g.id)) groups.set(g.id, { mark: g, members: new Set() });
+      groups.get(g.id)!.members.add(i);
+    }
+  });
+  return groups;
+}
+
+/** A bond's length in the drawing: the middle one of them all; `font * 3` where there is none. */
+function bondLengthOf(atoms: readonly Atom[], bonds: readonly Bond[], font: number): number {
+  const lens = bonds.map((b) => ownMath.hypot(atoms[b.a1].x - atoms[b.a2].x, atoms[b.a1].y - atoms[b.a2].y)).filter((l) => l > 1e-9).sort((p, q) => p - q);
+  return lens[lens.length >> 1] ?? font * 3;
+}
+
+/** The bracketed groups of a drawing as they are drawn, worked out from where their atoms are (`sgroupDrawing`). */
+export function bracketedGroups(atoms: readonly Atom[], bonds: readonly Bond[], opts: LayoutOptions, zoom: number, groups = groupsOf(atoms)): BracketedGroup[] {
+  if (!groups.size) return [];
+  const font = toWorld(opts.fontPx, zoom, opts.units);
+  const small = opts.fontPx * labelSetOf(opts).subscriptSize;
+  const L = bondLengthOf(atoms, bonds, font);
+  return [...groups].flatMap(([id, { mark, members }]): BracketedGroup[] => {
+    if (mark.type === "DAT" || mark.type === "MUL" || mark.type === "SUP") return [];
+    const at = [...members].map((i) => ({ x: atoms[i].x, y: atoms[i].y }));
+    const round = mark.bracketStyle === "paren";
+    const out = bonds.flatMap((b) => {
+      const within = members.has(b.a1);
+      if (b.endpoints?.length || within === members.has(b.a2)) return [];
+      return [{ inside: atoms[within ? b.a1 : b.a2], outside: atoms[within ? b.a2 : b.a1] }];
+    });
+    const brackets = groupBrackets(out, at, L, L * 0.4 + font * 0.5, round);
+    const last = lastBracket(brackets);
+    const words = (text: string, end: "lower" | "upper") => (last && text ? bracketWords(text, last[end], { x: -last.inward.x, y: -last.inward.y }, small, opts, zoom) : null);
+    return [
+      {
+        id,
+        mark,
+        round,
+        lines: brackets.map((k) => bracketLine(k, round)),
+        text: words(bracketLabel(mark), "lower"),
+        connect: mark.connect === "HH" || mark.connect === "HT" ? words(mark.connect.toLowerCase(), "upper") : null,
+      },
+    ];
+  });
+}
+
 /**
  * The brackets of a file's polymer and other bracketed Sgroups (CTfile
  * Formats' SRU, COP, MON, MER, CRO, MOD, GRA, COM, MIX, FOR, ANY, GEN),
@@ -5669,44 +5728,28 @@ function bracketLabel(g: SgroupMark): string {
 function sgroupDrawing(atoms: Atom[], bonds: Bond[], opts: LayoutOptions, zoom: number): { lines: LineSeg[]; texts: TextItem[] } {
   const lines: LineSeg[] = [];
   const texts: TextItem[] = [];
-  const groups = new Map<number, { mark: SgroupMark; members: Set<number> }>();
-  atoms.forEach((a, i) => {
-    for (const g of a.sgroups ?? []) {
-      if (!groups.has(g.id)) groups.set(g.id, { mark: g, members: new Set() });
-      groups.get(g.id)!.members.add(i);
-    }
-  });
+  const groups = groupsOf(atoms);
   if (!groups.size) return { lines, texts };
   const units = opts.units ?? "px";
   const lwPx = Math.max(units === "world" ? opts.lineWidthPx * zoom : opts.lineWidthPx, leastLinePx(opts));
   const fontPx = opts.fontPx * ANNOTATION_SIZE;
   const font = toWorld(opts.fontPx, zoom, opts.units);
-  const set = labelSetOf(opts);
-  const lens = bonds.map((b) => ownMath.hypot(atoms[b.a1].x - atoms[b.a2].x, atoms[b.a1].y - atoms[b.a2].y)).filter((l) => l > 1e-9).sort((p, q) => p - q);
-  const L = lens[lens.length >> 1] ?? font * 3;
+  const L = bondLengthOf(atoms, bonds, font);
   const line = pxToWorld(lwPx, zoom);
   const note = (at: Vec2, text: string) =>
     texts.push({ x: at.x, y: at.y, text, fontPx, runs: [{ text, sup: true }], anchorRun: 0, beside: true });
   let dataRow = 0;
   for (const { mark, members } of groups.values()) {
-    const at = [...members].map((i) => ({ x: atoms[i].x, y: atoms[i].y }));
     if (mark.type === "DAT") {
+      const at = [...members].map((i) => ({ x: atoms[i].x, y: atoms[i].y }));
       const xs = at.map((p) => p.x);
       const ys = at.map((p) => p.y);
       const text = [...(mark.field?.data ?? []), mark.field?.units ?? ""].filter(Boolean).join(" ");
       if (text) note({ x: (least(xs) + greatest(xs)) / 2, y: least(ys) - L * (0.6 + 0.35 * dataRow++) - font * 0.5 }, text);
-      continue;
     }
-    if (mark.type === "MUL" || mark.type === "SUP") continue;
-    const round = mark.bracketStyle === "paren";
-    const out = bonds.flatMap((b) => {
-      const within = members.has(b.a1);
-      if (b.endpoints?.length || within === members.has(b.a2)) return [];
-      return [{ inside: atoms[within ? b.a1 : b.a2], outside: atoms[within ? b.a2 : b.a1] }];
-    });
-    const brackets = groupBrackets(out, at, L, L * 0.4 + font * 0.5, round);
-    for (const k of brackets) {
-      const p = bracketLine(k, round);
+  }
+  for (const { round, lines: drawn, text, connect } of bracketedGroups(atoms, bonds, opts, zoom, groups)) {
+    for (const p of drawn)
       for (let j = 0; j + 1 < p.length; j++) {
         // (its line between two corners drawn on by half its width, so that its ends meet it square; a round one's pieces, each on into the next)
         const on = round || j === 1 ? line / 2 : 0;
@@ -5715,14 +5758,8 @@ function sgroupDrawing(atoms: Atom[], bonds: Bond[], opts: LayoutOptions, zoom: 
         const [q, r] = [round && j === 0 ? p[j] : vsub(p[j], u), round && j + 2 === p.length ? p[j + 1] : vadd(p[j + 1], u)];
         lines.push({ x1: q.x, y1: q.y, x2: r.x, y2: r.y, widthPx: lwPx });
       }
-    }
     // what it is, by its last bracket's lower outside end; its connectivity by the upper
-    const last = lastBracket(brackets);
-    if (!last) continue;
-    const text = bracketLabel(mark);
-    const away = { x: -last.inward.x, y: -last.inward.y };
-    if (text) texts.push(bracketWords(text, last.lower, away, opts.fontPx * set.subscriptSize, opts, zoom));
-    if (mark.connect === "HH" || mark.connect === "HT") texts.push(bracketWords(mark.connect.toLowerCase(), last.upper, away, opts.fontPx * set.subscriptSize, opts, zoom));
+    texts.push(...[text, connect].flatMap((t) => t ?? []));
   }
   return { lines, texts };
 }
@@ -5738,11 +5775,10 @@ export function bracketRuns(text: string): TextRun[] {
   return out;
 }
 
-/** What is written by an end of a bracket, `away` the way out from what the bracket is round: its middle level with the end, its near side clear of the line. */
-export function bracketWords(text: string, end: Vec2, away: Vec2, fontPx: number, opts: LayoutOptions, zoom: number): TextItem {
+/** What is written by an end of a bracket, `away` the way out from what the bracket is round: its middle level with the end, its near side clear of the line. `set in` given runs, or as `bracketRuns` has the text. */
+export function bracketWords(text: string, end: Vec2, away: Vec2, fontPx: number, opts: LayoutOptions, zoom: number, runs: TextRun[] = bracketRuns(text)): TextItem {
   const set = labelSetOf(opts);
   const size = toWorld(fontPx, zoom, opts.units);
-  const runs = bracketRuns(text);
   const w = runsWidth(runs, size, set);
   const first = runWidth(runFont(runs[0], labelFont(set.fontFamily)), [...runs[0].text][0], size);
   const h = labelFont(set.fontFamily).capHeight * size;

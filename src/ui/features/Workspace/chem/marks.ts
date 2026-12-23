@@ -66,20 +66,23 @@ export const NO_MARKS: ChemMarks = {
  * written of the drawing has it (lib/chem/molWriter `overBondedDrawn`:
  * each label as the atoms it stands for, a halide bridging two metals or a
  * donor on a metal not marked, a pair lent counted at the atom it is lent
- * to). No plugin is asked: the ring comes with the drawing.
+ * to). No plugin is asked: the ring comes with the drawing. An atom that
+ * has too many only with its dashed bonds counted - a transition state's -
+ * is given none, but where `written`: what a file or a plugin is given of
+ * it has five bonds on a carbon all the same.
  */
-export function marksOf(model: Model): ChemMarks {
+export function marksOf(model: Model, written = false): ChemMarks {
   const marks: ChemMarks = { valence: new Map(), centres: new Map(), doubleBonds: new Map() };
   const over = overBondedDrawn(model);
   if (!over.size) return marks;
   // (each label's element as written out - the group's atom in its place: made once, and only where a label has too many bonds)
-  let written: Map<number, string> | undefined;
+  let elements: Map<number, string> | undefined;
   const byId = new Map(model.atoms.map((a) => [a.id, a]));
   for (const [id, o] of over) {
     const atom = byId.get(id);
-    if (!atom) continue;
+    if (!atom || (o.partial && !written)) continue;
     const label = atom.abbrev || !isElementSymbol(atom.el);
-    const as = label ? (written ??= writtenElements(model)).get(id) : undefined;
+    const as = label ? (elements ??= writtenElements(model)).get(id) : undefined;
     marks.valence.set(id, { valence: o.valence, ...(o.most != null ? { most: o.most } : {}), ...(as ? { as } : {}) });
   }
   return marks;

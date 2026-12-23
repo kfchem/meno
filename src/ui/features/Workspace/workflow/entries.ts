@@ -12,7 +12,8 @@ import type { CalcInfo } from "../../../../lib/calc/output";
 import { FREQUENCY, geometryKey, propertyIn, type At, type By, type Entry, type EntryAtom, type EntryStatus, type EntryStereo, type Property } from "../../../../lib/entry";
 import { leftOut, readEach } from "../utils/readNotes";
 import { pageIndex, signatureOf } from "../utils/drawnLink";
-import { identityInputOf, labelsDrawnOut, withGroups } from "../chem/identityOf";
+import { structureInputOf } from "../chem/identityOf";
+import { unitsSaid } from "../chem/repeatUnits";
 import { identitiesAsked, identityKnown } from "../chem/identityOff";
 import { identity } from "../../../../lib/chem/identity";
 import { partOf } from "../chem/cleanUp";
@@ -249,10 +250,10 @@ export function drawnHash(model: Model, ids: readonly number[]): string | undefi
   // (wedges identity cannot read - crossed, or at an atom of three bonds that keeps no configuration, lib/chem/lonePairCentres - or a search it could not finish: its configuration
   // not in the identity, so the drawing itself is, and any change to it - Clean-up's too - is taken for a change of structure)
   // (a hydrogen bond in it - an enol's own - no bond of the structure, nor of its identity: `structureInputOf`)
-  const { input, unread } = structureInputOf(partOf(model, new Set(ids)));
+  const { input, unread, units } = recordInputOf(partOf(model, new Set(ids)));
   const found = identityKnown(input);
   if (!found) return undefined;
-  const key = hash(found.complete && !unread.length ? found.text : `${found.text}|as drawn|${drawn}`).toString(36);
+  const key = hash((found.complete && !unread.length ? found.text : `${found.text}|as drawn|${drawn}`) + units).toString(36);
   if (identities.size >= IDENTITIES_KEPT) identities.clear();
   identities.set(drawn, key);
   return key;
@@ -260,9 +261,9 @@ export function drawnHash(model: Model, ids: readonly number[]): string | undefi
 
 /** `drawnHash`, worked out here where it is pending: only where a caller could not ask first (`drawnHashesAsked`). */
 function drawnHashNow(model: Model, ids: readonly number[]): string {
-  const { input, unread } = structureInputOf(partOf(model, new Set(ids)));
+  const { input, unread, units } = recordInputOf(partOf(model, new Set(ids)));
   const found = identity(input);
-  const key = hash(found.complete && !unread.length ? found.text : `${found.text}|as drawn|${drawingKey(model, ids)}`).toString(36);
+  const key = hash((found.complete && !unread.length ? found.text : `${found.text}|as drawn|${drawingKey(model, ids)}`) + units).toString(36);
   identities.set(drawingKey(model, ids), key);
   return key;
 }
@@ -273,25 +274,29 @@ function drawnHashNow(model: Model, ids: readonly number[]): string {
  * drawing thread never works one out. Asked and failed, `go` all the same.
  */
 export function whenDrawnKnown(models: readonly Model[], go: () => void): void {
-  const inputs = models.map((m) => structureInputOf(m).input);
+  const inputs = models.map((m) => recordInputOf(m).input);
   if (inputs.every((input) => identityKnown(input))) return go();
   void identitiesAsked(inputs).then(go, go);
 }
 
 /** Each structure's identity (`drawnHash`) asked of the worker and answered: for a caller that may wait before it reads them. */
 export async function drawnHashesAsked(model: Model, structures: readonly (readonly number[])[]): Promise<void> {
-  await identitiesAsked(structures.map((ids) => structureInputOf(partOf(model, new Set(ids))).input));
+  await identitiesAsked(structures.map((ids) => recordInputOf(partOf(model, new Set(ids))).input));
 }
 
+// (each ask and each reading of a structure's identity (`drawnHash`) goes through it, so that what is asked is what is read)
+export { structureInputOf };
+
 /**
- * What a structure drawn, `part`, asks of identity (chem/identityOf `identityInputOf`, its labels drawn out, its AND and OR groups with
- * it: `withGroups`): a hydrogen bond in it - an enol's own - is no bond of the structure, nor of its identity, which identity's input
- * leaves out itself. Each ask and each reading of a structure's identity (`drawnHash`) goes through it, so that what is asked is what is read.
+ * What a record's key asks of identity (`drawnHash`): a structure's (`structureInputOf`) - or, where a repeat unit's count is not
+ * stated, which is the same as no other, that of the one unit drawn, with what its brackets say (`units`): so that the record stays
+ * its structure's through Clean-up and a saved file, and is another's once the brackets say otherwise.
  */
-export function structureInputOf(part: Model): ReturnType<typeof identityInputOf> {
-  const drawn = labelsDrawnOut(part);
-  const found = identityInputOf(drawn);
-  return { ...found, input: withGroups(found.input, drawn) };
+function recordInputOf(part: Model): ReturnType<typeof structureInputOf> & { units: string } {
+  const { input, unread } = structureInputOf(part);
+  if (!input.unstated) return { input, unread, units: "" };
+  const { unstated: _unstated, ...asked } = input;
+  return { input: asked, unread, units: `|units:${unitsSaid(part)}` };
 }
 const identities = new Map<string, string>();
 const IDENTITIES_KEPT = 4096;

@@ -44,7 +44,8 @@ import { exitsOf, kindInfo } from "../workflow/kinds";
 import { inputsFor, setName } from "../workflow/doers";
 import { stepBox } from "../utils/frameAlone";
 import { degrees, narrowEnd, undrawnHydrogens } from "../chem/drawing";
-import { drawnSmiles, drawnWritten } from "../chem/drawnSmiles";
+import { drawnWritten } from "../chem/drawnSmiles";
+import { unitsDrawn } from "../chem/repeatUnits";
 import { cipAnswersOf, cipJobsOf, cipMarksFrom, cipSaid } from "../chem/cipMarks";
 import { labelTextOf } from "../utils/labelTyping";
 import { indexGoing, indexWhole, numbersRead } from "../utils/compoundIndex";
@@ -86,13 +87,19 @@ function structureModel(d: WorkspaceDocument, ids: readonly number[]): Model {
   return { atoms: d.model.atoms.filter((a) => mine.has(a.id)), bonds: d.model.bonds.filter((b) => mine.has(b.a) && mine.has(b.b)) };
 }
 
+/** A structure in a line: its SMILES, or why it has none. */
+function structureSaid(drawn: Model): string {
+  const written = drawnWritten(drawn);
+  return written.smiles || (written.why ? `no SMILES: ${written.why}` : "no atoms");
+}
+
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 
 /** Each thing in scope, as a line. */
 export function listed(d: WorkspaceDocument, s: InScope): Listed[] {
   const out: Listed[] = [];
   const add = (kind: SeenKind, id: number, line: string) => out.push({ id: seenId(kind, id), kind, line });
-  for (const id of s.structure) add("structure", id, `a structure drawn: ${drawnSmiles(structureModel(d, s.structureAtoms.get(id)!)) || "no atoms"}`);
+  for (const id of s.structure) add("structure", id, `a structure drawn: ${structureSaid(structureModel(d, s.structureAtoms.get(id)!))}`);
   for (const id of s.molecule) {
     const m = d.molecules3d!.find((x) => x.id === id)!;
     const frames = framesIn(m);
@@ -143,7 +150,8 @@ function drawnAs(b: Model["bonds"][number]): string | null {
  * carries (in its label, `atom:12/h`, where it has one), each bond's wedge or other line and a wedge's narrow end; Meno's reading - each
  * centre's R or S and each double bond's E or Z (an axis's Ra or Sa), as the page works them out for its marks (chem/cipMarks), with
  * the page's words where a drawn unit has none; and its SMILES as Meno writes it (chem/drawnSmiles `drawnWritten`), with its atoms
- * in the order it writes them and what of the drawing it does not write.
+ * in the order it writes them and what of the drawing it does not write - or why it has none - and its repeat units, each with its
+ * atoms and the count its brackets have; `mappedSmiles` writes each once, as it is drawn.
  */
 export function structureRead(d: WorkspaceDocument, id: number, ids: readonly number[], s?: InScope) {
   const drawn = structureModel(d, ids);
@@ -163,10 +171,14 @@ export function structureRead(d: WorkspaceDocument, id: number, ids: readonly nu
     return said && !NONE_DRAWN.has(said) ? { note: said } : {};
   };
   const atom = (n: number) => refText({ atom: n });
+  const units = unitsDrawn(drawn);
   const notInSmiles = [...written.unwritten.atoms.map(atom), ...written.unwritten.bonds.map((n) => refText({ bond: n }))];
   return {
     ref: refText({ structure: id }),
     smiles: written.smiles,
+    // (none, where a repeat unit's count is a letter, or it cannot be written out: why)
+    ...(written.why ? { noSmiles: written.why } : {}),
+    ...(units.length ? { repeatUnits: units.map((u) => ({ atoms: u.atoms.map(atom), count: u.count })) } : {}),
     mappedSmiles: mappedSmiles(drawn),
     smilesOrder: written.order.map(atom),
     atoms: drawn.atoms.map((a) => {

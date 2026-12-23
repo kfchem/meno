@@ -14,6 +14,7 @@ export function deleteFromMenu(st: EditorState, menu: MenuTarget, deletePart: (k
   else if (menu.kind === "pdf" && menu.id != null) st.removePdf(menu.id);
   else if (menu.kind === "picture" && menu.id != null) st.removePicture(menu.id);
   else if (menu.kind === "shape" && menu.id != null) st.removeShape(menu.id);
+  else if (menu.kind === "unit" && menu.id != null) st.putMark({ unit: menu.id }, null);
   else if (menu.kind === "cycle" && menu.id != null) st.removeCycle(menu.id);
   else if (menu.kind === "ink" && menu.id != null) st.removeInk(menu.id);
   else if (menu.kind === "text" && menu.id != null) st.removeTexts([menu.id]);

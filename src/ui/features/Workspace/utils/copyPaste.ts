@@ -27,7 +27,7 @@ import { fragmentOf, partOf } from "../chem/cleanUp";
 import { forFlatReaders } from "../chem/drawing";
 import { notOneReaction, reactionFileText } from "../chem/reactionFile";
 import { marksOf, stylesOf, WORDS_SIZE_RANGE, WORDS_SPACING_RANGE, type WordsMark } from "../../../../lib/chem/captions";
-import { isBox, moved as shapeMoved, roundedBeforePt, SHAPE_KINDS, type ShapeKind } from "../../../../lib/chem/shapes";
+import { isBox, isFilled, moved as shapeMoved, roundedBeforePt, SHAPE_KINDS, type ShapeKind } from "../../../../lib/chem/shapes";
 import { strokeMoved, strokesBounds } from "../../../../lib/chem/ink";
 import { readInkPiece } from "./inkRecord";
 import type { Arrow, Atom, AtomStack, Bond, Caption, CaptionBranch, CaptionOf, Carried3D, CarriedList, Drawn, FigureSpot, Measure3D, Molecule3D, PictureItem, Plus, Sel, Shape, Ink, Slide, Turn3D, Unsure, WordsFrom, Paper, PaperSize } from "../store/types";
@@ -49,6 +49,7 @@ import { failureKindOf, WORDS_MOST, type Failure } from "../workflow/failures";
 import { convergedIn, type Converged } from "../workflow/converged";
 import { anyLeftOut, leftOut, noting, readEach } from "./readNotes";
 import { tiedAmong } from "./tiedCaptions";
+import { aroundRenumbered } from "./bracketsRound";
 import { mapNumbersWritten } from "./mapNumbersWritten";
 import { LABEL_SIDES, type LabelSide } from "../../../../lib/layout/names";
 import { flatKeptRead } from "./flatMemory";
@@ -394,7 +395,8 @@ export function readDrawn(data: unknown, pointPx = POINT): Drawn | null {
   }, "plus");
   // (words over an arrow that is not there are over none)
   const arrowIds = new Set(arrows.map((a) => a.id));
-  const shapes = readEach(r.shapes, (x) => readShape(x, pointPx), "shape");
+  // (brackets round atoms that are not all there: where they are, round none)
+  const shapes = readEach(r.shapes, (x) => readShape(x, pointPx), "shape").map((s) => aroundRenumbered(s, (id) => (ids.has(id) ? id : undefined)));
   // (words written in a shape before 2026-10-19 - a shape is a shape now - words on the page as they were: where, as wide and as large, beside it)
   const captions = readEach(r.captions, (v): Caption | null => {
     const c = v as Partial<Caption>;
@@ -616,6 +618,8 @@ function readCycle(raw: unknown): Cycle | null {
 
 /** The widest a shape's line reads as, in points. */
 const WIDTH_MOST_PT = 72;
+/** The longest word that reads at brackets, in letters. */
+const WORD_MOST = 200;
 
 /**
  * A shape as saved - one saved before 2026-10-19 as a rounded rectangle, or
@@ -645,7 +649,15 @@ function readShape(raw: unknown, pointPx: number): Shape | null {
     })(),
     ...(s.dash === true ? { dash: true as const } : {}),
     ...(typeof s.stroke === "string" && (s.stroke === "none" || COLOUR.test(s.stroke)) ? { stroke: s.stroke.toLowerCase() } : {}),
-    ...(typeof s.fill === "string" && COLOUR.test(s.fill) && isBox(kind) ? { fill: s.fill.toLowerCase() } : {}),
+    ...(typeof s.fill === "string" && COLOUR.test(s.fill) && isFilled(kind) ? { fill: s.fill.toLowerCase() } : {}),
+    // (brackets: round ones, the word at their upper right, the atoms they are round)
+    ...(kind === "brackets"
+      ? {
+          ...(s.round === true ? { round: true as const } : {}),
+          ...(typeof s.word === "string" ? { word: s.word.trim().slice(0, WORD_MOST) } : {}),
+          ...(Array.isArray(s.around) && s.around.length && s.around.every(isNum) ? { around: [...new Set(s.around as number[])] } : {}),
+        }
+      : {}),
   };
 }
 

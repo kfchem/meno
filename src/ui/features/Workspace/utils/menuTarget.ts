@@ -94,6 +94,8 @@ export function menuTargetGone(target: MenuTarget, s: Parts): boolean {
       return !has(s.slides, id);
     case "shape":
       return !has(s.shapes, id);
+    case "unit":
+      return !s.model.atoms.some((a) => a.sgroups?.some((g) => g.id === id));
     case "ink":
       return !has(s.inks, id);
     case "cycle":

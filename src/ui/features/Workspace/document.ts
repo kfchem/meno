@@ -10,7 +10,7 @@ import { keptBondMoved, keptCentreMoved } from "./configuration/kept";
 import { numbersWith, type AtomNumberKind, type AtomNumbersShown } from "./utils/atomNumbers";
 import { groupsHolding, kindToShow, numbersSettled, type NumberGroup } from "./utils/drawnNumbers";
 import { createDocument, type DocumentStore } from "../../../lib/doc";
-import { bondChem, chemistry, type AtomChem } from "../../../lib/chem/molecule";
+import { bondChem, chemistry, type AtomChem, type SgroupMark } from "../../../lib/chem/molecule";
 import { placedAbbreviation, placedStructure } from "../../../lib/chem/abbreviationPlace";
 import { abbreviationStructure } from "../../../lib/chem/abbreviations";
 import type { GroupStructure } from "../../../lib/chem/ligands";
@@ -46,13 +46,14 @@ import { ringKeyOf, ringThere } from "./utils/rings";
 import { addedStacks, freshRecordsId, freshStackId, settledRecords, unmarked } from "./utils/stacks";
 import { inArrowReach, wordsSet, type WordsMark } from "../../../lib/chem/captions";
 import { labelSetOf } from "../../../lib/chem/layout2d";
-import { isBox, moved as shapeMoved } from "../../../lib/chem/shapes";
+import { isBox, isFilled, moved as shapeMoved } from "../../../lib/chem/shapes";
 import { GAP_MOST, sameBranch, type Cycle, type CycleBranch } from "../../../lib/chem/cycle";
 import type { InkStroke } from "../../../lib/chem/ink";
 import type { LabelSide } from "../../../lib/layout/names";
 import { ICON_NAME_WIDTH, pdfRoom, POINT, scaleOf } from "../../../lib/pdf/layout";
 import { sheetOf, sheetRoom } from "./utils/textSheets";
 import { tiedCaptionsSettled } from "./utils/tiedCaptions";
+import { bracketsSettled, unitRound } from "./utils/bracketsRound";
 import { PICTURE_MEDIA, printedSize } from "../../../lib/picture/image";
 import { readerLine, sameAtoms, type Found, type Unread } from "../../../lib/calc/read";
 import { readResults } from "../../../lib/calc/results";
@@ -260,7 +261,8 @@ export function createWorkspaceDocument(
       // (and words that belong to a structure where it now is: utils/tiedCaptions)
       // (and each label side set by hand that can no longer be drawn let go, as the edit leaves it - not while a move goes on: at its end)
       // (and the atom numbers shown, one kind in each group, written as the edit leaves the drawing: utils/drawnNumbers)
-      return tiedCaptionsSettled(framesFitted(numbersSettled(mapsSettled(joinsDocSettled(withRecordsSettled(labelSidesSettled(members, before), before)), before), before), before, extentOf), before);
+      // (and brackets round what they are round, where the edit leaves it: utils/bracketsRound)
+      return bracketsSettled(tiedCaptionsSettled(framesFitted(numbersSettled(mapsSettled(joinsDocSettled(withRecordsSettled(labelSidesSettled(members, before), before)), before), before), before, extentOf), before), before);
     },
     cost: stepCost,
     // (its counter of ids not taken back by undo or redo: an id an undone step was given is never given again - docs/REFERENCES.md, *Ids*)
@@ -2535,10 +2537,10 @@ function withWordsOverIfNear(doc: WorkspaceDocument, left: ReadonlyMap<number, n
   return changed ? { ...doc, captions } : doc;
 }
 
-/** Something a hand can put a mark of: an atom's charge, an atom's R or S, a bond's E or Z. */
-export type MarkOf = { atom: number; kind: "charge" | "stereo" } | { bond: number };
+/** Something a hand can put a mark of: an atom's charge, an atom's R or S, a bond's E or Z - or the brackets of a repeat unit, by the unit's id, which stand on its bonds and are put nowhere else. */
+export type MarkOf = { atom: number; kind: "charge" | "stereo" } | { bond: number } | { unit: number };
 
-/** `doc` with a mark put where a hand put it - `at`, from what it is of - or (null) back where the drawing puts it. */
+/** `doc` with a mark put where a hand put it - `at`, from what it is of - or (null) back where the drawing puts it: a repeat unit's brackets, which it draws nowhere without the unit, taken away. */
 /** How far from what it is of a mark put by hand is read, in ems of the labels: farther, it is put back (utils/copyPaste); put, it goes no farther. */
 export const MARK_REACH = 50;
 
@@ -2548,6 +2550,7 @@ export function putMark(doc: WorkspaceDocument, of: MarkOf, given: MarkAt | null
   const far = given ? ownMath.hypot(given.x, given.y) : 0;
   const at = given && far >= MARK_REACH ? { x: (given.x * (MARK_REACH - 0.01)) / far, y: (given.y * (MARK_REACH - 0.01)) / far } : given;
   const same = (p?: MarkAt) => (p && at ? p.x === at.x && p.y === at.y : !p && !at);
+  if ("unit" in of) return at ? doc : withoutUnit(doc, of.unit);
   if ("bond" in of) {
     const b = doc.model.bonds.find((x) => x.id === of.bond);
     if (!b || same(b.stereoAt)) return doc;
@@ -2557,6 +2560,49 @@ export function putMark(doc: WorkspaceDocument, of: MarkOf, given: MarkAt | null
   const key = of.kind === "charge" ? "chargeAt" : "stereoAt";
   if (!a || same(a[key])) return doc;
   return withMarksAt(doc, { atoms: [{ id: a.id, chargeAt: a.chargeAt, stereoAt: a.stereoAt, [key]: at ?? undefined }], bonds: [] });
+}
+
+/** Brackets put round a repeat unit, the atoms `ids`, with n for its count (docs/EDITOR-2D.md, *Brackets round a repeat unit*) - none where those atoms have brackets of their own already. */
+export function bracketUnit(doc: WorkspaceDocument, ids: ReadonlySet<number>): WorkspaceDocument {
+  if (!doc.model.atoms.some((a) => ids.has(a.id)) || unitRound(doc.model, ids) != null) return doc;
+  const mark: SgroupMark = { id: doc.nextId, type: "SRU", label: "n" };
+  return { ...doc, nextId: doc.nextId + 1, model: { ...doc.model, atoms: doc.model.atoms.map((a) => (ids.has(a.id) ? { ...a, sgroups: [...(a.sgroups ?? []), mark] } : a)) } };
+}
+
+/** `doc` with the unit `id`'s count written anew (nothing written, n), or its brackets round or square. */
+export function updateUnit(doc: WorkspaceDocument, id: number, patch: { count?: string; round?: boolean }): WorkspaceDocument {
+  return withUnits(doc, (g) => {
+    if (g.id !== id) return g;
+    const label = patch.count === undefined ? g.label : patch.count.trim() || "n";
+    const { bracketStyle: was, ...rest } = g;
+    const round = patch.round ?? was === "paren";
+    if (label === g.label && round === (was === "paren")) return g;
+    return { ...rest, ...(label != null ? { label } : {}), ...(round ? { bracketStyle: "paren" as const } : patch.round === undefined && was ? { bracketStyle: was } : {}) };
+  });
+}
+
+/** `doc` with the unit `id`'s brackets taken away, its atoms as they are; one within it is within none. */
+function withoutUnit(doc: WorkspaceDocument, id: number): WorkspaceDocument {
+  return withUnits(doc, (g) => {
+    if (g.id === id) return null;
+    if (g.parent !== id) return g;
+    const { parent: _parent, ...rest } = g;
+    return rest;
+  });
+}
+
+/** `doc` with each group its atoms are marked with as `to` makes it: the same one, another, or none. */
+function withUnits(doc: WorkspaceDocument, to: (g: SgroupMark) => SgroupMark | null): WorkspaceDocument {
+  let changed = false;
+  const atoms = doc.model.atoms.map((a) => {
+    if (!a.sgroups?.length) return a;
+    const next = a.sgroups.flatMap((g) => to(g) ?? []);
+    if (next.length === a.sgroups.length && next.every((g, i) => g === a.sgroups![i])) return a;
+    changed = true;
+    const { sgroups: _was, ...rest } = a;
+    return next.length ? { ...rest, sgroups: next } : rest;
+  });
+  return changed ? { ...doc, model: { ...doc.model, atoms } } : doc;
 }
 
 /** `doc` with the marks of the atoms and bonds `marks` names standing where it says - those it leaves unset put back. */
@@ -2916,16 +2962,19 @@ export function addShape(doc: WorkspaceDocument, shape: Omit<Shape, "id">): Work
 
 /** `s` as `patch` changes it: a line as wide as the bonds', plain and no colour of its own being what a shape has when it says nothing. */
 function patched(s: Shape, patch: ShapePatch): Shape {
-  const { width, dash, stroke, fill, ...place } = patch;
-  const { width: w0, dash: d0, stroke: s0, fill: f0, ...rest } = s;
+  const { width, dash, stroke, fill, round, word, ...place } = patch;
+  const { width: w0, dash: d0, stroke: s0, fill: f0, round: n0, word: t0, ...rest } = s;
   const w = width === undefined ? w0 : width != null && width > 0 && Number.isFinite(width) ? width : undefined;
   const d = dash === undefined ? d0 : dash || undefined;
   const st = stroke === undefined ? s0 : (stroke ?? undefined);
-  const f = fill === undefined ? f0 : (fill ?? undefined);
+  const f = !isFilled(s.kind) ? undefined : fill === undefined ? f0 : (fill ?? undefined);
+  // (brackets: round ones or square, and what is written at their upper right - "", nothing)
+  const n = s.kind === "brackets" && (round === undefined ? n0 : round);
+  const t = s.kind !== "brackets" ? undefined : word === undefined ? t0 : (word?.trim() ?? undefined);
   // (square corners: no radius kept)
   const { radius: r0, ...kept } = { ...rest, ...place };
   const r = r0 != null && r0 > 0 && rest.kind === "rect" ? r0 : undefined;
-  return { ...kept, ...(r ? { radius: r } : {}), ...(w ? { width: w } : {}), ...(d ? { dash: true as const } : {}), ...(st ? { stroke: st } : {}), ...(f ? { fill: f } : {}) };
+  return { ...kept, ...(r ? { radius: r } : {}), ...(w ? { width: w } : {}), ...(d ? { dash: true as const } : {}), ...(st ? { stroke: st } : {}), ...(f ? { fill: f } : {}), ...(n ? { round: true as const } : {}), ...(t != null ? { word: t } : {}) };
 }
 
 const sameShape = (a: Shape, b: Shape) => JSON.stringify(a) === JSON.stringify(b);
@@ -2946,7 +2995,7 @@ export function updateShape(doc: WorkspaceDocument, id: number, patch: ShapePatc
 }
 
 /** `doc` with the shapes `ids` changed alike as `patch` says - their look, not where they are. */
-export function restyleShapes(doc: WorkspaceDocument, ids: Iterable<number>, patch: Pick<ShapePatch, "width" | "dash" | "stroke" | "fill">): WorkspaceDocument {
+export function restyleShapes(doc: WorkspaceDocument, ids: Iterable<number>, patch: Pick<ShapePatch, "width" | "dash" | "stroke" | "fill" | "round">): WorkspaceDocument {
   const take = new Set(ids);
   let changed = false;
   const shapes = (doc.shapes ?? []).map((x) => {

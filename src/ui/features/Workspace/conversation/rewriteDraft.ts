@@ -395,7 +395,7 @@ export function rewritten(model: Model, nextId: number, ids: readonly number[], 
 
   // what the SMILES does not write (read's notInSmiles): kept where it and its neighbours are untouched - by the chemistry, or by a
   // centre beside it drawn anew - refused where it is not
-  const unwritten = drawnWritten(asElements(kept, true)).unwritten;
+  const unwritten = drawnWritten(asElements(kept, true), "as drawn").unwritten;
   const before = read(drawn);
   const redraw = new Set<number>();
   for (const id of new Set([...wanted.keys(), ...before.tetra.keys()])) {
@@ -538,7 +538,7 @@ export function rewritten(model: Model, nextId: number, ids: readonly number[], 
   const { axes: _x, cumulated: _c, arrangements: _a, ...plain } = drawnInput;
   const asDrawn = { ...plain, atoms: plain.atoms.map((a, i) => (a.tetra && keptAround.has(drawnOut.atoms[i].id) ? without(a, ["tetra"]) : a)) } as IdentityInput;
   if (identity(asRead).text !== identity(asDrawn).text)
-    return refused("Drawn in place it would not be the compound written: nothing was changed", `Drawn here it would read ${drawnWritten(asElements(drawn, false)).smiles} - ${stepwise}`, SET_EXAMPLE);
+    return refused("Drawn in place it would not be the compound written: nothing was changed", `Drawn here it would read ${drawnWritten(asElements(drawn, false), "as drawn").smiles} - ${stepwise}`, SET_EXAMPLE);
 
   // what changed: lit till it is kept or discarded
   const was = new Map(part.atoms.map((a) => [a.id, a]));

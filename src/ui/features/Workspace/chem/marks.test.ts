@@ -52,6 +52,27 @@ describe("marksOf", () => {
     expect(marksOf(butene).valence.size).toBe(0);
   });
 
+  it("leaves an atom unmarked whose dashed bonds alone are too many - a transition state's - and marks one its whole bonds overload", () => {
+    // (the transition state of chloride's attack on methyl bromide: C with three H's and two half bonds)
+    const h = [atom(1, 0, 1.8, "H"), atom(2, -0.9, -1.5, "H"), atom(3, 0.9, -1.5, "H")];
+    const half = (id: number, a: number, b: number) => ({ ...bond(id, a, b), display: "dashed" as const });
+    const state: Model = { atoms: [atom(9, 0, 0), ...h, atom(4, -2, 0, "Cl"), atom(5, 2, 0, "Br")], bonds: [bond(11, 9, 1), bond(12, 9, 2), bond(13, 9, 3), half(14, 4, 9), half(15, 9, 5)] };
+    expect(marksOf(state).valence.size).toBe(0);
+    // (what a file or a plugin has of it is a carbon of five bonds: Check structures is still told)
+    expect([...marksOf(state, true).valence.keys()]).toEqual([9]);
+    // (one of the two drawn whole, the other half: four and a half made, still a transition state's; both whole: five)
+    const drawn = (display: "dashed" | "plain") => marksOf({ ...state, bonds: state.bonds.map((b) => (b.id === 14 ? { ...b, display: "plain" as const } : b.id === 15 ? { ...b, display } : b)) }).valence.size;
+    expect(drawn("dashed")).toBe(0);
+    expect(drawn("plain")).toBe(1);
+    // (a hydrogen handed from one oxygen to another, and one with two whole bonds)
+    const shared = (display: "dashed" | "plain"): Model => ({ atoms: [atom(1, 0, 0, "H"), atom(2, -1.5, 0, "O"), atom(3, 1.5, 0, "O")], bonds: [{ ...bond(4, 1, 2), display }, { ...bond(5, 1, 3), display }] });
+    expect(marksOf(shared("dashed")).valence.size).toBe(0);
+    expect(marksOf(shared("plain")).valence.size).toBe(1);
+    // (a dashed bond elsewhere on an atom overloaded by its whole bonds takes no mark from it)
+    const five: Model = { atoms: [atom(9, 0, 0), ...[1, 2, 3, 4, 5].map((id) => atom(id, id, 2, "F")), atom(6, 0, -2, "F")], bonds: [...[1, 2, 3, 4, 5].map((id) => bond(10 + id, 9, id)), half(20, 9, 6)] };
+    expect([...marksOf(five).valence.keys()]).toEqual([9]);
+  });
+
   it("leaves a halogen bridging metals unmarked - μ-Cl in [Pd(allyl)Cl]2, Al2Cl6 - and marks a real overload", () => {
     // ([Pd(allyl)Cl]2: two Pd bridged by two Cl, each Pd with its allyl drawn by three plain bonds; a chloride lends a pair to the second Pd)
     const dimer: Model = {

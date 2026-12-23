@@ -1,6 +1,7 @@
 import { editorLayoutOptions } from "../../layoutOptions";
 import { leftTogether } from "../../utils/readNotes";
 import { tieRenumbered } from "../../utils/tiedCaptions";
+import { aroundRenumbered } from "../../utils/bracketsRound";
 import { styleOf } from "../../../../../lib/chem/style";
 import type { Ref } from "../../../../../lib/chem/reference";
 import { wordsSet } from "../../../../../lib/chem/captions";
@@ -404,7 +405,7 @@ export const createModelSlice = (
   },
 
   putMark: (of: ops.MarkOf, at: MarkAt | null, gesture?: string) => {
-    doc.edit(at ? "move mark" : "put mark back", (d) => ops.putMark(d, of, at), gesture ? gestureStep(`mark:${gesture}`) : undefined);
+    doc.edit(at ? "move mark" : "unit" in of ? "delete brackets" : "put mark back", (d) => ops.putMark(d, of, at), gesture ? gestureStep(`mark:${gesture}`) : undefined);
   },
 
   deleteSelection: () => {
@@ -1057,6 +1058,8 @@ export const createModelSlice = (
       molecules3d: carried.map((m) => relinked(m, next, (id) => idOf.get(id))),
       ...(cycles.length ? { cycles: cycles.map((c) => endsRenamed(c, (id) => idOf.get(id), (id) => wordsOf.get(id))) } : {}),
       // (words that belong to a structure pasted with it belong to the pasted one; to one not pasted, free)
+      // (and brackets round atoms pasted with them, round the pasted ones)
+      ...(shapes.some((s) => s.around) ? { shapes: shapes.map((s) => aroundRenumbered(s, (id) => idOf.get(id))) } : {}),
       ...(words.some((w) => w.of) ? { captions: words.map((w) => tieRenumbered(w, (id) => idOf.get(id), (k) => (k < carried.length ? k : undefined))) } : {}),
     };
     let pastedFlow: { sets: number[]; steps: number[] } = { sets: [], steps: [] };

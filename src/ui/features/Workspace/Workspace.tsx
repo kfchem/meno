@@ -273,7 +273,9 @@ import { flatsGivenBack } from "./projections/flatAgain";
 import { addedName, notDrawnWhy } from "./chem/nameLookup";
 import { addedBox } from "./store/slices/modelSlice";
 import type { SelectableKind } from "./store/slices/selectionSlice";
-import { isScopedKind, menuScope, pageScope, partsScope, reachedOf, structuresSelected, unselectedScope } from "./utils/menuScope";
+import { isScopedKind, menuScope, pageScope, partsScope, reachedOf, structuresSelected, unitScope, unselectedScope } from "./utils/menuScope";
+import { ownWord } from "./utils/bracketsRound";
+import { bracketsAround } from "./bracketsAround";
 import { completedFrom, menuOn3d, wholeOn3d } from "./utils/menuOn3d";
 import { viewPanning } from "./components/viewGoal";
 import { gestureUnderWay, letLostGesturesGo, wordsUnderWay } from "./store/gesture";
@@ -306,10 +308,13 @@ import { figureNoteSource, figureNotesOf } from "./utils/figureNotes";
 import StackChips2D from "./components/StackChips2D";
 import StackSwap2D from "./components/StackSwap2D";
 import Shapes2D from "./components/Shapes2D";
+import UnitBrackets2D from "./components/UnitBrackets2D";
+import BracketWord2D from "./components/BracketWord2D";
 import Inks2D from "./components/Inks2D";
 import InkWriting from "./components/InkWriting";
 import PenCard from "./PenCard";
 import { shapeFrom } from "./components/shapeFrom";
+import { bracketsFrom } from "./components/bracketsFrom";
 import { arrowFrom } from "./components/arrowFrom";
 import { roundedOfBondPt, roundedPt, roundestOf } from "../../../lib/chem/shapes";
 import { isBlankDocument, pdfsInRow, picturesInRow, SHAPE_PAD, textsInRow } from "./document";
@@ -769,7 +774,7 @@ function WorkspaceContent({
         const rows = replacing
           ? { at: fromDrawings.map((d) => rowFrom(d.turned, replacing.at)), inView: true, box: null }
           : placeBeside(
-              fromDrawings.map((d) => ({ drawing: boxOf(d.block.part), items: d.turned })),
+              fromDrawings.map((d) => ({ drawing: boxOf(d.block.drawn ?? d.block.part), items: d.turned })),
               viewBox(),
               {
                 eyeHeight: camRef.current ? eyeOf(camRef.current)?.z : undefined,
@@ -801,7 +806,7 @@ function WorkspaceContent({
         if (builds3d.current === mine) landing3d.current = null;
         // (with no room for them in view, the view eases to take them in with the drawing they were made from - along, or
         //  out as little as needed; where they are seen whole, it stays: utils/viewShow)
-        if (!allInView && made3d) store.getState().requestShow(shownWith(blocks.map((b) => boxOf(b.part)), made3d));
+        if (!allInView && made3d) store.getState().requestShow(shownWith(blocks.map((b) => boxOf(b.drawn ?? b.part)), made3d));
         if (!growths.length) return;
         // (each stereoisomer's search goes on, in turn: what it brings shown as it lands, over what the page holds - the view's
         //  until it ends, then written into the document once - docs/WORKSPACE.md, *As its search goes on*)
@@ -1330,6 +1335,10 @@ function WorkspaceContent({
         // a shape under the pointer, likewise (docs/PRESENTING.md, *Shapes*)
         e.preventDefault();
         st.removeShape(st.hoveredShape);
+      } else if (isDeleteKey(e) && !busy && st.hoveredMark != null && "unit" in st.hoveredMark) {
+        // a repeat unit's brackets under the pointer, likewise: they alone (docs/EDITOR-2D.md, *Brackets round a repeat unit*)
+        e.preventDefault();
+        st.putMark(st.hoveredMark, null);
       } else if (isDeleteKey(e) && !busy && st.hoveredPicture != null && st.pictures.some((p) => p.id === st.hoveredPicture)) {
         // a picture under the pointer, likewise
         e.preventDefault();
@@ -1861,7 +1870,7 @@ function WorkspaceContent({
     const { hoveredMark } = store.getState();
     if (hoveredMark) {
       const key = markKey(hoveredMark);
-      const of = "bond" in hoveredMark ? { kind: "bond" as const, id: hoveredMark.bond } : { kind: "atom" as const, id: hoveredMark.atom };
+      const of = "unit" in hoveredMark ? { kind: "unit" as const, id: hoveredMark.unit } : "bond" in hoveredMark ? { kind: "bond" as const, id: hoveredMark.bond } : { kind: "atom" as const, id: hoveredMark.atom };
       open(() => {
         if (!store.getState().selMarks.has(key)) store.getState().selectMarkAlone(key);
         return { ...of, selection: "none", ...place };
@@ -2511,9 +2520,10 @@ function WorkspaceContent({
               arrowFrom(store, press, at, clientToWorld);
             }}
             onShape={(kind, press) => {
-              const { at } = quickAdd;
+              const { at, had } = quickAdd;
               store.getState().setQuickAdd(null);
-              shapeFrom(store, press, at, kind, clientToWorld);
+              if (kind === "brackets") bracketsFrom(store, press, clientToWorld, had);
+              else shapeFrom(store, press, at, kind, clientToWorld);
             }}
             onSmiles={async (smiles) => {
               // (read by Meno's own reader and drawn by its engine - there, selected, as a paste is; nothing, should this Quick Add
@@ -2724,6 +2734,7 @@ function WorkspaceContent({
             const st = store.getState();
             // (a conversation's, on its frame: it, never selected)
             if (menu.kind === "conversation") return unselectedScope("conversation");
+            if (menu.kind === "unit") return unitScope();
             // (an atom's or a bond's of a molecule in 3D: the atoms and bonds selected in it)
             if (menu.parts3d) return partsScope(st.chosen3d);
             if (menu.selection !== "here") return undefined;
@@ -3052,6 +3063,27 @@ function WorkspaceContent({
               onDash: () => st.styleShapes(ofKind(menu, st.selShapes, sh.id), { dash: !sh.dash }),
               onFront: () => st.orderShapes(ofKind(menu, st.selShapes, sh.id), true),
               onBack: () => st.orderShapes(ofKind(menu, st.selShapes, sh.id), false),
+              ...(sh.kind === "brackets"
+                ? {
+                    brackets: {
+                      round: !!sh.round,
+                      onRound: (round) => st.styleShapes(ofKind(menu, st.selShapes, sh.id), { round }),
+                      ...(ofKind(menu, st.selShapes, sh.id).length === 1
+                        ? {
+                            corner: {
+                              word: sh.word ?? null,
+                              own: ownWord(sh, st.model),
+                              set: (word) => st.updateShape(sh.id, { word }),
+                              onWrite: () => {
+                                setMenu(null);
+                                window.setTimeout(() => store.getState().setBracketTyping({ shape: sh.id }), 0);
+                              },
+                            },
+                          }
+                        : {}),
+                    },
+                  }
+                : {}),
             };
           })()}
           onCombinePdfs={(() => {
@@ -3064,6 +3096,27 @@ function WorkspaceContent({
                 .then(({ held, name, first }) => putBeside(store.getState(), held, name, first))
                 .catch((e: unknown) => setChemError(`Combine failed: ${e instanceof Error ? e.message : String(e)}`));
           })()}
+          unit={(() => {
+            const id = menu.kind === "unit" ? menu.id : null;
+            const at = store.getState().model.atoms.filter((a) => id != null && a.sgroups?.some((g) => g.id === id));
+            const mark = at[0]?.sgroups?.find((g) => g.id === id);
+            if (id == null || !mark) return undefined;
+            return {
+              ...(mark.type === "SRU" ? { onCount: () => window.setTimeout(() => store.getState().setBracketTyping({ unit: id }), 0) } : {}),
+              round: mark.bracketStyle === "paren",
+              onRound: (round) => store.getState().updateUnit(id, { round }),
+              onSelect: () => {
+                const st = store.getState();
+                const ids = new Set(at.map((a) => a.id));
+                st.clearSel();
+                st.setSel({ atoms: ids, bonds: new Set(st.model.bonds.filter((b) => ids.has(b.a) && ids.has(b.b)).map((b) => b.id)) });
+              },
+            };
+          })()}
+          onBracketsAround={bracketsAround(store, menu, () => {
+            const cam = camRef.current;
+            return selectedBox(store.getState(), style, (cam as { zoom?: number } | null)?.zoom ?? 1, cam ? eyeOf(cam)?.z : undefined);
+          })}
           onBoxAround={
             menu.selection === "here"
               ? () => {
@@ -3684,6 +3737,8 @@ function WorkspaceContent({
           <Pictures2D />
           {/* Shapes, over the pictures and under the drawing (docs/PRESENTING.md, *Shapes*) */}
           <Shapes2D />
+          <UnitBrackets2D />
+          <BracketWord2D />
           {/* Writing by hand: a marker's under the drawing, a pen's over it (docs/PRESENTING.md, *Handwriting*) */}
           <Inks2D />
           <InkWriting />

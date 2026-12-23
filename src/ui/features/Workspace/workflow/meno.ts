@@ -11,7 +11,7 @@ import { constitutionGroupKey, constitutionOf } from "../../../../lib/nodes/grou
 import { identityAsked, identityKnown } from "../chem/identityOff";
 import type { OptionValues } from "../../../../lib/options";
 import { compoundLetter, drawnAsEntry, entryOfSet, recordOfSet, entryState, FINISHED, freeEnergyOf, imaginaryOf, madeFrom, MARKS_UNREAD, PARTS_ALONE_REFUSED, STATE_FINISHED, numberedRecord, recordNumber, shadowedIn, unlikeMade, type DrawnEntry, type SetEntry } from "./entries";
-import { identityOfDrawn, labelsDrawnOut } from "../chem/identityOf";
+import { identityOfStructure } from "../chem/identityOf";
 import { conditionsIn, filter, type Condition } from "../../../../lib/nodes/filter";
 import { alikeIn, entries as countEntries, workedOutAs, workedOutDiffer } from "../../../../lib/nodes/base";
 import { enumerated, type Enumerated } from "./enumerate";
@@ -20,7 +20,7 @@ import { combinedSet, comparedSet, displacedSet, measuredSet, fewerSideSet, merg
 import type { Table } from "../../../../lib/table";
 import { positionIds, substituted } from "./substituents";
 import { whyCounted } from "../../../../lib/whyCounted";
-import { isNotStatedText, LIGANDS_NOT_STATED } from "../../../../lib/chem/ligandsNotStated";
+import { stateOfText } from "../../../../lib/chem/ligandsNotStated";
 import { rankedSet, valueKeysOf } from "./valueSteps";
 import { joinedSet } from "./joinStep";
 import { barrierSet } from "./barrierStep";
@@ -425,7 +425,7 @@ export const DRAWN_AND_3D = "Structures drawn and molecules in 3D together: comp
  * *Duplicates* on structures drawn (docs/WORKFLOWS.md, *Duplicates on
  * structures drawn*): alike is the same structure by Meno's identity -
  * constitution and each configuration as drawn, each label drawn out
- * (chem/identityOf `identityOfDrawn`, `labelsDrawnOut`), the one that
+ * (chem/identityOf `identityOfStructure`), the one that
  * Enumerate's *Same as n* and a record's key go by. The first of each is
  * kept, in the order they came; the rest set aside saying which they are
  * the same as: by the number their records carry, where every one carries
@@ -454,8 +454,8 @@ function* duplicatesDrawn(entries: readonly DrawnEntry[], due: () => boolean, gr
   for (const e of entries) {
     if (done > 0 && due()) yield done;
     done++;
-    const found = identityOfDrawn(labelsDrawnOut(e.drawn));
-    const why = found.unread.length ? "wedges that do not read" : isNotStatedText(found.text) ? LIGANDS_NOT_STATED : !found.complete ? "its identity not worked out in full" : null;
+    const found = identityOfStructure(e.drawn);
+    const why = found.unread.length ? "wedges that do not read" : stateOfText(found.text) ?? (!found.complete ? "its identity not worked out in full" : null);
     if (by && valueOf(e) == null) without++;
     // (kept: its record without the status it came in with - an earlier step's "aside" is not what this one says of it)
     const { status: _status, ...rest } = e.record ?? {};

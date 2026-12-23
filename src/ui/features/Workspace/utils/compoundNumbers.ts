@@ -5,7 +5,7 @@ import { isNotStatedText } from "../../../../lib/chem/ligandsNotStated";
 import { compoundNumberTyped, compoundsInReadingOrder, stepNumbered, stepSides } from "../../../../lib/chem/reactionScheme";
 import { DEFAULT_STYLE_CHOICE, styleOf, type StyleChoice } from "../../../../lib/chem/style";
 import { partOf } from "../chem/cleanUp";
-import { identityOfDrawn, labelsDrawnOut } from "../chem/identityOf";
+import { identityOfStructure } from "../chem/identityOf";
 import { editorLayoutOptions } from "../layoutOptions";
 import type { Arrow, Caption, Model, Plus } from "../store/types";
 import { drawnStructureBox } from "./tiedCaptions";
@@ -98,7 +98,7 @@ export function compoundNumbers(page: Page, arrows: readonly number[], from = 1)
     const known = keyOf.get(drawn);
     if (known != null) return known;
     drawings.set(drawn, ids);
-    const found = identityOfDrawn(labelsDrawnOut(partOf(page.model, new Set(ids))));
+    const found = identityOfStructure(partOf(page.model, new Set(ids)));
     const same = !found.unread.length && found.complete && !isNotStatedText(found.text);
     const k = same ? `same ${found.text}` : `drawn ${drawn}`;
     keyOf.set(drawn, k);

@@ -342,7 +342,7 @@ export function useStructureEvents(
       stClick.hoveredPdf == null &&
       !heldOff
     )
-      stClick.clearSel();
+      stClick.letSelGo();
   };
 
   // What is being dragged is read as it comes over the drawing: by the time

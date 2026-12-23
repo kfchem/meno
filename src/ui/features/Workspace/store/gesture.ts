@@ -24,14 +24,19 @@ export function gestureUnderWay(s: EditorState): boolean {
   );
 }
 
+const NONE: EditorState["hovered"] = { atomId: null, bondId: null };
+/** The atom or bond lit under the pointer: none while brackets from Quick Add come along over it - they show where they go (components/bracketsFrom). */
+export const hoveredLit = (s: EditorState): EditorState["hovered"] => (s.shapeDraft?.pair ? NONE : s.hovered);
+
 /**
  * Whether words are being typed on the page - an atom's label, or words on
- * the page (LabelTyping2D, CaptionTyping2D). Their field undoes the words
+ * the page, or what stands at brackets (LabelTyping2D, CaptionTyping2D,
+ * BracketWord2D). Their field undoes the words
  * typed, as a text field does (pageField); an undo come to the window from
  * anywhere else does nothing, never the document's under them.
  */
 export function wordsUnderWay(s: EditorState): boolean {
-  return s.labelEdit.active || s.captionEdit != null;
+  return s.labelEdit.active || s.captionEdit != null || s.bracketTyping != null;
 }
 
 /**

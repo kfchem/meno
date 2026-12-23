@@ -21,6 +21,8 @@ import { recognisedSaid } from "../../../../lib/chem/perception/projection/depth
 import { cageViews } from "../../../../lib/layout/recognised";
 import type { Model } from "../store/types";
 import { drawingOf, readAs, undrawnHydrogens } from "./drawing";
+import { repeatsWhy, unitsWritten, WRITTEN_MOST } from "./repeatUnits";
+import { repeatState } from "../../../../lib/chem/repeatCount";
 import { ofTheStructure } from "../../../../lib/chem/perception/graph";
 import { piSystems, unreadWedges } from "./engineLayout";
 import { placedAbbreviation } from "../../../../lib/chem/abbreviationPlace";
@@ -134,7 +136,34 @@ function withCharge<T extends { charge?: number }>(a: T, charge: number): T {
   return (charge ? { ...rest, charge } : rest) as T;
 }
 
-/** A structure drawn's identity (lib/chem `identity`), its AND and OR groups with it (`withGroups`), and the atoms whose wedges it could not read (`identityInputOf`). */
+/**
+ * What a structure drawn, `part`, asks of identity as the compound it is (`identityInputOf`): its repeat units there as often as their
+ * counts say (./repeatUnits), its labels drawn out, its AND and OR groups with it (`withGroups`); a hydrogen bond in it - an enol's
+ * own - no bond of it, which identity's input leaves out itself. Where a unit's count is a letter, or it cannot be written out, the
+ * structure is the same as no other (`unstated`), its input that of the one unit drawn. Its unread atoms by the drawing's ids.
+ */
+export function structureInputOf(part: Model): { input: IdentityInput; unread: number[] } {
+  const written = unitsWritten(part);
+  const drawn = labelsDrawnOut("why" in written ? part : written.model);
+  const { input, unread } = identityInputOf(drawn);
+  const asked = withGroups(input, drawn);
+  if ("why" in written) return { input: { ...asked, unstated: repeatState(written.why) }, unread };
+  return { input: asked, unread: [...new Set(unread.map((id) => written.atomOf.get(id) ?? id))] };
+}
+
+/** `input`, identity's input of `part` as it is drawn, said to be of a structure whose repeat units cannot be counted where they cannot: then the same as no other. */
+export function statedInput(input: IdentityInput, part: Model): IdentityInput {
+  const why = repeatsWhy(part, WRITTEN_MOST);
+  return why ? { ...input, unstated: repeatState(why) } : input;
+}
+
+/** A structure drawn's identity as the compound it is (`structureInputOf`): for what says whether two structures drawn are the same one. */
+export function identityOfStructure(part: Model): { text: string; complete: boolean; unread: number[] } {
+  const { input, unread } = structureInputOf(part);
+  return { ...identity(input), unread };
+}
+
+/** A structure drawn's identity (lib/chem `identity`), its AND and OR groups with it (`withGroups`), and the atoms whose wedges it could not read (`identityInputOf`): of the drawing as it is, a repeat unit once - for what redraws it and asks whether it still says the same. */
 export function identityOfDrawn(part: Model): { text: string; complete: boolean; unread: number[] } {
   const { input, unread } = identityInputOf(part);
   return { ...identity(withGroups(input, part)), unread };

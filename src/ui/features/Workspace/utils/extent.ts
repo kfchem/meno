@@ -9,7 +9,9 @@
 import { labelSetOf, type Atom as LAtom, type Bond as LBond, type LayoutOptions } from "../../../../lib/chem/layout2d";
 import { chemistry } from "../../../../lib/chem/molecule";
 import { wordsSet, type Words } from "../../../../lib/chem/captions";
-import { asBonds, bondLinePtOf, shapeBounds, type ShapeGeometry } from "../../../../lib/chem/shapes";
+import { bondLinePtOf, type ShapeGeometry } from "../../../../lib/chem/shapes";
+import { shapeExtent } from "../../../../lib/chem/shapeWords";
+import { bracketsSaid, withTheirWords } from "./bracketsRound";
 import { inkWidth, strokesBounds } from "../../../../lib/chem/ink";
 import { arrowPoints } from "../../../../lib/chem/reactionScheme";
 
@@ -102,9 +104,9 @@ export function selectedBox(st: Selected, style: DrawingStyle, zoom = 1, eyeHeig
     const r = boxOf(s);
     take(r.x0, r.y0, r.x1, r.y1);
   }
-  for (const s of st.shapes) if (st.selShapes.has(s.id)) {
-    // (for guides, its frame: what lines up and is sized)
-    const r = frames ? shapeFrame(s) : shapeBounds(asBonds(s, bondLinePtOf(opts)), opts.pointPx ?? 0);
+  for (const s of frames ? st.shapes : withTheirWords(st.shapes, bracketsSaid(st.shapes, st.model))) if (st.selShapes.has(s.id)) {
+    // (for guides, its frame: what lines up and is sized - the word at brackets no part of it)
+    const r = frames ? shapeFrame(s) : shapeExtent(s, opts);
     take(r.x0, r.y0, r.x1, r.y1);
   }
   for (const k of st.inks) if (st.selInks.has(k.id)) {

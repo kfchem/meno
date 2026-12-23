@@ -1,3 +1,4 @@
+import { unitsSaid } from "../chem/repeatUnits";
 import { isElementSymbol } from "../../../../lib/roles/molblock";
 import { readStereo } from "../../../../lib/layout/drawn";
 import { drawingOf } from "../chem/drawing";
@@ -33,7 +34,7 @@ export function pageIndex(model: Model): PageIndex {
  * E or Z, an axis's sense, by its atoms' ids) - so that a configuration
  * changed by moving atoms, not wedges, is a change - and not otherwise
  * where anything is drawn, nor a hydrogen bond, which is no bond of a structure (one drawn
- * or taken away changes no molecule made from it). A molecule in 3D whose
+ * or taken away changes no molecule made from it), and its repeat units' counts. A molecule in 3D whose
  * drawing no longer says the same is its drawing's no longer. Read through
  * the drawing's index (`pageIndex`): the structure's own atoms and bonds
  * alone, however many others the page holds.
@@ -102,7 +103,9 @@ export function signatureOf(model: Model, ids: Iterable<number>): string {
       return `${ends}:${b.order}:${wedge}${binds}`;
     })
     .sort();
-  return [...atoms, "|", ...bonds, ...(read.said.length ? ["|", ...read.said] : [])].join(",");
+  // (and its repeat units, each with its atoms and its count: another count is another compound - chem/repeatUnits)
+  const units = unitsSaid({ atoms: [...of].flatMap((id) => byId.get(id) ?? []) }, true);
+  return [...atoms, "|", ...bonds, ...(read.said.length ? ["|", ...read.said] : []), ...(units ? ["|", units] : [])].join(",");
 }
 
 /**

@@ -28,6 +28,8 @@ export type WriterBond = BondChem & {
   /** The atom (by id, `a` or `b`) a wedge is narrow at; none given, the end with more bonds. */
   narrow?: number;
   dative?: boolean;
+  /** How a plain single bond is drawn: no file says it, but a dashed one is half a bond where bonds are counted for a mark (`overBondedDrawn`). */
+  display?: "plain" | "bold" | "hashed" | "dashed" | "wedge";
 };
 export type WriterModel = { atoms: WriterAtom[]; bonds: WriterBond[] };
 
@@ -264,12 +266,31 @@ export function writtenElements(model: WriterModel): Map<number, string> {
 }
 
 /**
+ * The charge at each atom drawn that has one, by id, as a file of the drawing has it: a label's, that of the atoms it stands for
+ * together (NMe3+, BF4-, SO3-; a nitro group's, none).
+ */
+export function chargesWritten(model: WriterModel): Map<number, number> {
+  const { model: out, sups } = model.atoms.every(writtenAsIs) ? { model, sups: [] } : prepared(model);
+  const drawn = new Map<number, number>();
+  for (const s of sups) for (const id of s.atoms) drawn.set(id, s.atoms[0]);
+  const charges = new Map<number, number>();
+  for (const a of out.atoms) {
+    const id = drawn.get(a.id) ?? a.id;
+    if (a.charge) charges.set(id, (charges.get(id) ?? 0) + a.charge);
+  }
+  for (const [id, c] of charges) if (!c) charges.delete(id);
+  return charges;
+}
+
+/**
  * The atoms drawn that, written out as a file has them - each label as the
  * atoms it stands for - have an atom with too many bonds, by the core's one
  * rule (./perception/overBonded): by id, a label's for any atom of it, each
  * with the valence and the most it takes of its first such atom. An atom's
  * hydrogens stated (`hCount`, or what a valence set leaves) count with its
- * bonds.
+ * bonds. One that has too many only with its dashed bonds counted is said
+ * to be (`partial`): a file has those bonds as bonds, and the page draws
+ * them as the half bonds of a transition state.
  */
 export function overBondedDrawn(model: WriterModel): Map<number, OverBond> {
   // (a drawing of elements' atoms alone, as most are, as it is: nothing to write out)
@@ -289,10 +310,17 @@ export function overBondedDrawn(model: WriterModel): Map<number, OverBond> {
     const hs = stated(a, i);
     return { el: a.el, ...(a.charge ? { charge: a.charge } : {}), ...(a.radical ? { radical: a.radical } : {}), ...(hs != null ? { hs } : {}) };
   });
+  // (a plain single bond drawn dashed is one half made or half broken: an atom over its most by such bonds alone - the carbon of a
+  //  substitution's transition state, the hydrogen handed over in another's - is said to be)
+  const dashed = new Set(out.bonds.filter((b) => b.display === "dashed" && b.order === 1).flatMap((b) => [`${index.get(b.a)},${index.get(b.b)}`]));
+  let whole: Map<number, OverBond> | undefined;
+  const byDashed = (i: number) => dashed.size > 0 && !(whole ??= overBonded(atoms, bonds.filter((b) => !dashed.has(`${b.a},${b.b}`)))).has(i);
   const over = new Map<number, OverBond>();
   for (const [i, o] of overBonded(atoms, bonds)) {
     const id = drawn.get(out.atoms[i].id) ?? out.atoms[i].id;
-    if (!over.has(id)) over.set(id, o);
+    const said = byDashed(i) ? { ...o, partial: true as const } : o;
+    // (a label's atoms: one over by its whole bonds before one over by dashed ones)
+    if (!over.has(id) || (over.get(id)!.partial && !said.partial)) over.set(id, said);
   }
   return over;
 }
