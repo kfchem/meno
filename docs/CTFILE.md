@@ -600,7 +600,7 @@ journals:
 
 An arrow and a "+" can also be added - from Quick Add - moved and
 deleted, and an arrow drawn out by either end, given a kind, heads,
-dashes, a weight, corners and a colour (docs/EDITOR-2D.md, *Arrows*). The arrows and pluses drawn
+dashes, a weight, corners, more heads and a colour (docs/EDITOR-2D.md, *Arrows*). The arrows and pluses drawn
 among a selection go with it: they are copied, cut, deleted and moved with
 it (but not turned). Pictures - SVG, and the EMF and PNG a copy puts on the
 clipboard - show them, and Meno's own record of a copied drawing keeps
@@ -723,7 +723,7 @@ a carbon of valence three), and an atom drawn alone (a carbon, an H, an
 Na). Their hydrogens are read as Meno counts them.
 
 A drawing with one arrow showing a reaction - a structure drawn near its
-tail or its point - is saved as an RXN file (*Save* to a name ending
+tail or its point, and past one head alone of an arrow with several - is saved as an RXN file (*Save* to a name ending
 `.rxn`, offered first for a drawing with such an arrow), whatever the
 arrow's kind: the file holds none, and is a plain reaction; and a copy of a
 reaction puts one on the clipboard beside the MOL file - as

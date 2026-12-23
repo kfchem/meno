@@ -60,6 +60,8 @@ A structure's name or number goes under it with *Add text*, on the right-click m
 
 An equilibrium has *Lengths* too: *Even*, *Forward longer* - the line to its point is the longer - or *Backward longer*, the line back. This changes how the arrow looks, not how the reaction is read.
 
+*Add a head*, on a reaction arrow, puts a branch on it with a head of its own, for one compound that gives two products or more. Drag each head by its end; where the branch leaves the arrow, and where it turns, can be dragged too. Words you put by a branch belong to that head. To take one head away, point at its branch and press Delete, or right-click there for *Remove this head*. Meno reads each head as a reaction of its own, so a SMILES or an RXN file takes one of them at a time: select one product with the arrow and the starting compound. Two products of one reaction go past one head, with a "+" between them.
+
 *Dipole* draws an arrow whose tail is crossed like a plus sign, to put beside a molecule or a bond. It says nothing of which end is negative: two conventions are in use, and they point opposite ways. Say in your text which one you follow. Meno reads no reaction from it.
 
 *Scheme*, in what a double-click on empty space offers, opens *Plus*, *Electron-pushing arrow*, *Catalytic cycle*, *Slide* and *Print frame*. *Plus* puts a "+" where you double-clicked. For an *Electron-pushing arrow*, click the atom or bond it leaves; the arrow then follows the pointer with the button up. Click the atom or bond it goes to, or the gap between two atoms where a bond forms, to put it down. A click on nothing, or Escape, lets it go.

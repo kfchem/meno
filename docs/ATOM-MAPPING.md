@@ -426,6 +426,12 @@ A reaction drawn on the page is mapped from its arrow's right-click menu,
   before the arrow came to mean none - its kind changed after mapping - is
   kept, shown as *Not a reaction now* with *Remove map*, and shows nothing on
   the drawing until the arrow means a reaction again.
+- **An arrow with several heads** (docs/EDITOR-2D.md, *Several heads*) is a
+  reaction to each head, and an arrow holds one map: its menu has no *Atom
+  map*. A map made before the second head was put on is kept, shown as *No
+  map with several heads* with *Remove map*, and is there again with one
+  head. Each reaction is mapped with its structures selected (*Between
+  structures on the page*).
 - **In 3D, every hydrogen an atom.** Each structure is taken as a molecule
   in 3D made from it, where one is still its drawing's (the conformer
   shown); else one conformer is made, as *3D structure* makes it. A lone

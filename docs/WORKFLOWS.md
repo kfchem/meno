@@ -412,6 +412,10 @@ arrow in its frame has no properties added and nothing said.
   one (its tail holds the target), a line with no head and a two-headed arrow
   (resonance forms) give none, and the count line says which. A dipole arrow,
   by one molecule, is passed over as if it were not there.
+- An arrow with several heads is a reaction to each head, numbered in reading
+  order: what is past a head is that reaction's product, what is by that
+  head's own words its reagent. What is at the tail is of every one of them,
+  and what is by the shaft's words too: more than one reaction, so no role, said.
 - A structure of two arrows has no role, said: a scheme of several steps is
   drawn as one drawing for each reaction. A structure on no arrow, in a set
   with an arrow, has none either, said.
