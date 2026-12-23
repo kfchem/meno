@@ -79,7 +79,7 @@ export function sidesOf(mol: Molecule): Map<string, number> {
 
 /**
  * The middle atom of a piece's longest path: where a structure with no ring
- * starts. Of paths as long, the one with carbon chain ends before a
+ * starts (a peptide's by its main chain instead: `mainChainOf`). Of paths as long, the one with carbon chain ends before a
  * heteroatom's, then by its ends' structure - never by which atom is listed
  * first; walked from its carbon end, else the end the structure puts first.
  */
@@ -375,19 +375,26 @@ export function rootSystems(mol: Molecule, piece: number[]): number[] {
 }
 
 /**
- * The main chain a chain compound is grown from, rather than from a ring:
+ * The main chain a chain compound is grown from, rather than from a ring
+ * or the middle of its longest line:
  * a peptide's longest run of residues, two or more (the core's, lib/chem/
  * perception/residues), N, alpha carbon and C(=O) of each in turn, where
  * none of them is in a ring but a proline's (`onProlineRing`) and every
  * other ring of the piece is a small one on a side chain - aspartame's
  * phenyl on its phenylalanine - so that the main chain carries the zigzag,
  * level, through its prolines, and the rings hang from it, as a peptide is
- * drawn. Null for any other piece: an amino acid alone (tryptophan is
- * drawn from its indole, its backbone hung from it as an amino acid's is),
- * a peptide with no ring at all, a cyclic peptide, a ring of another size
- * on the main chain (pipecolic acid's), a ring on no side chain.
+ * drawn. A peptide with no ring at all by the main chain it is laid level
+ * by (`levelChainOf`: glutathione's through its glutamate's side chain) -
+ * its longest line may run out through a lipidated lysine's side chain,
+ * and grown along that half the main chain is a branch and folds into the
+ * other half's side chains. Null for any other piece: an amino acid alone
+ * (tryptophan is drawn from its indole, its backbone hung from it as an
+ * amino acid's is), a cyclic peptide, a ring of another size on the main
+ * chain (pipecolic acid's), a ring on no side chain.
  */
 function mainChainOf(mol: Molecule, piece: number[]): number[] | null {
+  const ringed = piece.filter((v) => mol.systemOf[v] >= 0);
+  if (!ringed.length) return levelChainOf(mol, piece)?.chain ?? null;
   const here = new Set(piece);
   const runs = residueRuns(mol.residues).filter((run) => here.has(run[0]) && run.length >= 2);
   if (!runs.length) return null;
@@ -411,9 +418,8 @@ function mainChainOf(mol: Molecule, piece: number[]): number[] | null {
       q.push(v);
     }
   }
-  const ringed = piece.filter((v) => mol.systemOf[v] >= 0);
   const small = (v: number) => mol.ringsOf[v].every((r) => mol.rings[r].length < MACROCYCLE);
-  return ringed.length && ringed.every((v) => (side.has(v) || prolines.has(v)) && small(v)) ? chain : null;
+  return ringed.every((v) => (side.has(v) || prolines.has(v)) && small(v)) ? chain : null;
 }
 
 /**
@@ -433,14 +439,17 @@ export function onProlineRing(mol: Molecule, r: Residue): boolean {
 }
 
 /**
- * The atom of a main chain (`mainChainOf`) a peptide is grown from: its middle one, or where that is on a proline's ring the nearest to
- * it that is on none, the N end's side first - the carbonyl carbon of every residue is on none. Grown from an atom of the ring, the
- * chain's bonds were set there as on any chain atom, and the ring laid to fit them, its pentagon lost.
+ * The atom of a main chain (`mainChainOf`) a peptide is grown from: its middle one, or where that is on a proline's ring or has four
+ * bonds to heavy atoms (alpha-aminoisobutyric acid's alpha carbon) the nearest to it that is and has neither, the N end's side first -
+ * the carbonyl carbon of every residue. Grown from an atom of the ring, the chain's bonds were set there as on any chain atom, and the
+ * ring laid to fit them, its pentagon lost; grown from an atom of four bonds, the chain's two were set at a right angle, as two arms of
+ * the cross its four make, not straight through it.
  */
 function middleOffRings(mol: Molecule, chain: readonly number[]): number {
   const middle = Math.floor((chain.length - 1) / 2);
   const from = (k: number) => Math.abs(k - middle);
-  return chain[[...chain.keys()].filter((k) => mol.systemOf[chain[k]] < 0).sort((p, q) => from(p) - from(q) || p - q)[0]];
+  const starts = (v: number) => mol.systemOf[v] < 0 && mol.neighbours[v].length < 4;
+  return chain[[...chain.keys()].filter((k) => starts(chain[k])).sort((p, q) => from(p) - from(q) || p - q)[0]];
 }
 
 /**
@@ -816,7 +825,10 @@ function assign(
         [m2, p - Math.PI / 3],
       ];
     }
-    return byWeight.map((c, i) => [c, slots[i]]);
+    // (a peptide's main chain straight on through its alpha carbon, however light it is that way: on to the N end's NH2)
+    const next = onward(a, parent);
+    const inTurn = next != null && children.includes(next) ? [next, ...byWeight.filter((c) => c !== next)] : byWeight;
+    return inTurn.map((c, i) => [c, slots[i]]);
   }
   if (deg > 4) {
     const slots = splitWidestGap(taken, k);

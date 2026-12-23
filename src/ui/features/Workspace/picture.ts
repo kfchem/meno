@@ -25,7 +25,7 @@ import { seenDrawing, seenOnly } from "./utils/stacks";
 import { clipboardTakes, type ClipItem, type Flavor } from "../../../lib/clipboard";
 import { cfbStreams } from "../../../lib/binary/cfb";
 import { textOf, withDpi, withText } from "../../../lib/binary/png";
-import { emfComments, layoutEmf, type SolidsPicture } from "../../../lib/chem/emf";
+import { emfComments, layoutEmf } from "../../../lib/chem/emf";
 import { createSVG, SolidsNotDrawn, solidsHeld, type Layout, type LayoutOptions } from "../../../lib/chem/layout2d";
 import { style3dOf } from "./style3dOf";
 import { inPoints, type DrawingStyle } from "../../../lib/chem/style";
@@ -33,13 +33,17 @@ import { gvmlImages, gvmlPicture } from "../../../lib/office/gvml";
 import { drawingLayout, type PictureState } from "./fileActions";
 import type { Drawn } from "./store/types";
 import { readRecord, recordText } from "./utils/copyPaste";
-import { solidsDrawnInSteps, solidsImageOn, type SolidsDrawn } from "./render3d";
+import { solidsDrawnInSteps, solidsImageOn, solidsPicture, type SolidsDrawn } from "./render3d";
 import { plexReady } from "./pageGl/valueChips";
 import { breath } from "./utils/breath";
 import { useAppSettings } from "../../../lib/settings/appSettings";
+import { pictureCopiedAt } from "../../../lib/settings/copiedPicture";
 
 /** What a copy says where its molecules in 3D cannot be drawn: no picture of it made, its record and text forms copied. */
 export const PICTURE_NOT_MADE = "No picture was made, as the molecules in 3D could not be drawn: what was copied can still be pasted into Meno.";
+
+/** What a copy says where the clipboard took no picture of it, or none could be made: its record and text forms copied. */
+export const PICTURE_NOT_COPIED = "No picture of what was copied is on the clipboard: it can be pasted into Meno, but not as a picture into another program.";
 
 /** What marks Meno's record in an EMF's comment, and names it in a PNG. */
 const EMF_MARK = "MENO";
@@ -82,15 +86,6 @@ export function laidOut(part: Drawn, aromatic: PictureState, style: DrawingStyle
   return { record, molecules3d: seen.molecules3d ?? [], ...drawingLayout(seen, aromatic, style) };
 }
 
-/** `drawn` (render3d's `solidsImageOn`), or none where it cannot be drawn. */
-function tried<T>(drawn: () => T | null): T | null {
-  try {
-    return drawn();
-  } catch {
-    return null;
-  }
-}
-
 /**
  * Meno's record of `part` and the EMF of it that carries the record - what a
  * copy puts in Office's clip format, and what a document holding the
@@ -105,13 +100,15 @@ export async function structurePicture(part: Drawn, aromatic: PictureState, styl
   const { record, molecules3d, layout, opts, reach } = laidOut(part, aromatic, style);
   // (the layout then draws them so too, for the PNG)
   const drawn = await solidsDrawnInSteps(molecules3d, layout, style3dOf(aromatic), dpi, reach).catch(() => null);
-  return { record, layout, opts, ...withEmf(record, layout, opts, drawn) };
+  return { record, layout, opts, ...(await withEmf(record, layout, opts, drawn)) };
 }
 
 /** The EMF of `layout`, carrying `record`, its molecules in 3D the bitmap `drawn`. */
-function withEmf(record: string, layout: Layout, opts: LayoutOptions, drawn: SolidsDrawn | null) {
-  const solids: SolidsPicture | null = drawn ? tried(() => solidsImageOn(drawn, layout)) : null;
-  return layoutEmf(layout, opts, utf8.encode(EMF_MARK + record), solids ?? undefined);
+async function withEmf(record: string, layout: Layout, opts: LayoutOptions, drawn: SolidsDrawn | null) {
+  const comment = utf8.encode(EMF_MARK + record);
+  const png = drawn && (await solidsImageOn(drawn, layout).catch(() => null));
+  await breath();
+  return layoutEmf(layout, opts, comment, drawn && png ? solidsPicture(drawn, png, comment.length) : undefined);
 }
 
 /**
@@ -156,21 +153,25 @@ export async function pictureItems(
   if (stale()) return [];
   if (!drawn && solidsHeld(layout)) throw new SolidsNotDrawn();
   // (a bitmap, where the platform takes one, is made from the PNG by the app: clipboard.rs `bitmap`)
+  // (the resolution its molecules in 3D were drawn at, lower where they are large: said in Settings, where it is chosen - of the last copy, not of one begun before it and done after)
+  const zoom = layout.zoom > 0 ? layout.zoom : 1;
+  const drawnAt = drawn ? (96 * drawn.pxPerWorld) / zoom : Infinity;
   const pictured = wanted("gvml") || wanted("png") || wanted("dib");
   const own = drawn && onlySolids(layout) && pictured ? await solidsPng(layout, opts, drawn, dpi).catch(() => null) : null;
   if (own) {
     const png = withText(withDpi(own.png, own.dpi), PNG_KEY, record);
     if (wanted("emf")) await breath();
-    const emf = wanted("emf") ? withEmf(record, layout, opts, drawn).emf : null;
+    const emf = wanted("emf") ? (await withEmf(record, layout, opts, drawn)).emf : null;
     const items: ClipItem[] = [];
     if (wanted("gvml")) items.push({ flavor: "gvml", bytes: gvmlPicture(png, "png", own.widthPt, own.heightPt, "Structure") });
     if (emf) items.push({ flavor: "emf", bytes: emf });
     // (made into an object for Office from this and the EMF, on Windows)
     if (wanted("embed")) items.push({ flavor: "embed", text: record });
     if (wanted("png") || wanted("dib")) items.push({ flavor: "png", bytes: png });
+    if (!stale()) pictureCopiedAt(dpi, Math.min(drawnAt, own.dpi));
     return items;
   }
-  const { emf, widthPt, heightPt } = withEmf(record, layout, opts, drawn);
+  const { emf, widthPt, heightPt } = await withEmf(record, layout, opts, drawn);
   await breath();
   const items: ClipItem[] = [
     { flavor: "gvml", bytes: gvmlPicture(emf, "emf", widthPt, heightPt, "Structure") },
@@ -178,12 +179,15 @@ export async function pictureItems(
     // (made into an object for Office from this and the EMF, on Windows)
     { flavor: "embed", text: record },
   ].filter((i) => wanted(i.flavor as ClipItem["flavor"])) as ClipItem[];
+  let rasterAt = Infinity;
   if (wanted("png") || wanted("dib")) {
     const svg = createSVG(layout, opts);
     await breath();
     const raster = await rasterized(svg, dpi).catch(() => null);
     if (raster) items.push({ flavor: "png", bytes: withText(withDpi(raster.png, raster.dpi), PNG_KEY, record) });
+    if (raster) rasterAt = raster.dpi;
   }
+  if (!stale()) pictureCopiedAt(dpi, Math.min(drawnAt, rasterAt, dpi));
   return items;
 }
 

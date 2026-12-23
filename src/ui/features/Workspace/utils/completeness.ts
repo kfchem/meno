@@ -13,6 +13,7 @@ import type { Unmarked } from "../../../../lib/calc/output";
 import { writeMolfile3d } from "../../../../lib/chem/molWriter";
 import { readMolfile } from "../../../../lib/chem/ctfile";
 import { chainRuns, isWater } from "../../../../lib/chem/biopolymer";
+import { metal } from "../../../../lib/chem/perception/elements";
 import type { Component } from "../../../../lib/chem/ccd";
 import type { Molecule3D } from "../store/types";
 
@@ -114,6 +115,37 @@ export function partOf(m: Pick<Molecule3D, "atoms" | "bonds" | "biopolymer">, at
   const groups = ligandGroups(m);
   if (atom != null) return groups.find((g) => g.includes(atom)) ?? null;
   return groups.length === 1 ? groups[0] : null;
+}
+
+/**
+ * The ligand of a PDB entry that every one of `atoms` belongs to; null where one of them is in a chain, water or another ligand, or
+ * there is none - and for a molecule that is no PDB entry. A metal belongs to the ligand of its own residue - a heme's iron, bonded to
+ * it or not - or else to the one ligand it is bonded to; a lone ion, or one that a chain alone or several ligands hold, to none. What
+ * is given is the ligand's group as any other atom of it gives it (`ligandGroups`).
+ */
+export function ligandOf(m: Pick<Molecule3D, "atoms" | "bonds" | "biopolymer">, atoms: readonly number[]): number[] | null {
+  if (!atoms.length) return null;
+  const groups = ligandGroups(m);
+  const [first, ...rest] = atoms.map((i) => (metal.has(m.atoms[i]?.el ?? "") ? ligandOfMetal(m, groups, i) : (groups.find((g) => g.includes(i)) ?? null)));
+  return rest.every((g) => g === first) ? first : null;
+}
+
+/** The one ligand a metal belongs to (`ligandOf`): its residue's, or else the one it is bonded to - the group it joins, less itself, in one piece. */
+function ligandOfMetal(m: Pick<Molecule3D, "atoms" | "bonds" | "biopolymer">, groups: readonly number[][], i: number): number[] | null {
+  const residueOf = m.biopolymer!.residueOf;
+  const ofResidue = groups.filter((g) => g.some((j) => j !== i && residueOf[j] === residueOf[i]));
+  if (ofResidue.length) return ofResidue.length === 1 ? ofResidue[0] : null;
+  const joined = groups.find((g) => g.includes(i));
+  if (!joined) return null;
+  const others = joined.filter((j) => j !== i);
+  const near = new Map(others.map((j) => [j, [] as number[]]));
+  for (const b of m.bonds) {
+    near.get(b.a1)?.push(b.a2);
+    near.get(b.a2)?.push(b.a1);
+  }
+  const seen = new Set([others[0]]);
+  for (const j of seen) for (const k of near.get(j)!) if (near.has(k)) seen.add(k);
+  return seen.size === others.length ? joined : null;
 }
 
 type Known = Pick<Molecule3D, "atoms" | "bonds" | "biopolymer" | "bondOrders" | "unknownOrders" | "chainOrders">;

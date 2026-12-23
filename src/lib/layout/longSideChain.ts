@@ -251,7 +251,9 @@ function liesLevel(mol: Molecule, chain: readonly number[], pos: Grown): boolean
  * leave it clear of the rest (`inTheWay`) and of itself (`onItself`), and returns those laid; the rest stay as they are, and so do all
  * where the main chain is not level. On each side of the main chain they all run the same way, so that none crosses another's way out, the
  * ones nearest the end they run toward laid first: toward the C end, as the sequence reads - or toward the N end where one of them is
- * clear only so, or where they run past the C end by `PAST_END` bond lengths more than they would past the N end. `still`: the atoms that
+ * clear only so, or where they run past the C end by `PAST_END` bond lengths more than they would past the N end. Each runs further from
+ * the main chain than the one before it, so the last of several may have too few bonds left to run level (three between arginines): where
+ * neither way lays them all, as few as will do of those nearest the N end run toward it, the rest toward the C end. `still`: the atoms that
  * may not be moved. A side chain beside one, drawn on into its way, is turned over on its first bond where the long one is clear only so -
  * but with `again`, where each is laid once more the way it runs already and nothing else moves.
  */
@@ -278,10 +280,13 @@ export function longSideChainsLaid(mol: Molecule, chain: readonly number[], long
             const side = off.length === 1 && mol.residues.has(alpha) && mol.systemOf[alpha] < 0 ? sideAtoms(mol, alpha, off[0]) : [];
             return side.length > 1 && !long.some((c) => c.alpha === alpha) && !side.some((v) => on.has(v)) && !still(side) ? [{ alpha, side }] : [];
           });
-      const headed = (toward: number) => {
+      // (from the N end: the first `toN` of them run toward it, the rest toward the C end, each lot from the one nearest its end)
+      const inOrder = [...toLay].sort((p, q) => chain.indexOf(p.alpha) - chain.indexOf(q.alpha));
+      const headed = (toN: number) => {
         let at = pos;
         const laid: number[] = [];
-        for (const c of [...toLay].sort((p, q) => toward * (chain.indexOf(q.alpha) - chain.indexOf(p.alpha)))) {
+        for (const c of [...inOrder.slice(toN).reverse(), ...inOrder.slice(0, toN)]) {
+          const toward = inOrder.indexOf(c) < toN ? -1 : 1;
           const others = [...rest, ...laid].filter((v) => !c.side.includes(v));
           const around = drawnAround(mol, others, at);
           const trials: Grown[] = [];
@@ -303,18 +308,20 @@ export function longSideChainsLaid(mol: Molecule, chain: readonly number[], long
           at = next;
           laid.push(...c.side.filter((v) => theirs.has(v)));
         }
-        const past = toward > 0 ? least(rest, at, -1) - least(laid, at, -1) : least(rest, at) - least(laid, at);
+        const past = toN ? least(rest, at) - least(laid, at) : least(rest, at, -1) - least(laid, at, -1);
         return { at, past: Math.max(0, past) };
       };
       const runs = (c: LongSideChain) => (pos.get(c.path[c.path.length - 1])!.x >= pos.get(c.alpha)!.x ? 1 : -1);
-      const [toC, toN] = (again ? [runs(toLay[0])] : [1, -1]).map(headed);
-      const taken = toC.at && !(toN?.at && toC.past - toN.past > PAST_END) ? toC : toN?.at ? toN : null;
+      const [toC, toN] = (again ? [toLay.filter((c) => runs(c) < 0).length] : [0, toLay.length]).map(headed);
+      let taken = toC.at && !(toN?.at && toC.past - toN.past > PAST_END) ? toC : toN?.at ? toN : null;
+      // (neither end takes them all: as few of those nearest the N end as leave the rest clear run toward it - parted, none lies across another's way out)
+      for (let k = 1; k < toLay.length && !taken && !again; k++) taken = ((parted) => (parted.at ? parted : null))(headed(k));
       if (taken?.at) {
         for (const [v, p] of taken.at) pos.set(v, p);
         done.push(...toLay);
         break;
       }
-      // (neither way lays them all: the one in the way left as it is, the rest laid round it)
+      // (no way lays them all: the one in the way left as it is, the rest laid round it)
       own = toLay.filter((c) => c !== toC.failed);
     }
   }

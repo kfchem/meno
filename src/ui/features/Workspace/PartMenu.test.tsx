@@ -404,6 +404,36 @@ describe("the menu of a molecule in 3D, and of a measurement on one", () => {
     expect(bond.html).toContain('aria-label="Bond"');
   });
 
+  it("on an atom or a bond of a PDB entry's ligand: below what acts on it, that ligand's bond orders and hydrogens, each row naming it", () => {
+    const numbers = { items: [{ name: "Show this atom's number", run: none }], kinds: [] };
+    const orders = { onOrdersFromSmiles: none, onEstimateOrders: none, hydrogensWait: true };
+    const unknown = onParts("This atom", 1, { atom: 2 }, { molecule3d: molecule3d({ chosen: 1, ofLigand: true, ...orders }), numbers });
+    // (its hydrogens wait for its bond orders: said, and not to be pressed)
+    expect(unknown.listed).toEqual([
+      "Show this atom&#x27;s number",
+      "Ligand&#x27;s bond orders from SMILES…",
+      "Estimate ligand&#x27;s bond orders from distances",
+      "Add hydrogens to ligand… (needs its bond orders)",
+    ]);
+    expect(unknown.html).toMatch(/<button[^>]*disabled=""[^>]*><span>Add hydrogens to ligand… \(needs its bond orders\)/);
+    expect(unknown.html).toMatch(/role="separator"[^>]*><\/div><button[^>]*><span>Ligand&#x27;s bond orders from SMILES…/);
+    expect(unknown.icons).toEqual([]);
+    const known = onParts("This bond", 2, { bond: 0 }, { molecule3d: molecule3d({ chosen: 2, ofLigand: true, onAddHydrogens: none }) });
+    expect(known.listed).toEqual(["Measure distance", "Add hydrogens to ligand…"]);
+    expect(known.html).not.toContain('disabled=""');
+    // (what is the whole entry's stays on its own menu; and of a molecule that is no entry, all of it does)
+    expect(onParts("This atom", 1, { atom: 2 }, { molecule3d: molecule3d({ chosen: 1, ofLigand: true, onOrdersFromDictionary: none, onDrawFormula: none }) }).listed).toEqual([]);
+    expect(onParts("This atom", 1, { atom: 2 }, { molecule3d: molecule3d({ chosen: 1, ...orders }) }).listed).toEqual([]);
+  });
+
+  it("on the menu of a molecule whose hydrogens wait for its bond orders: said so, in the place of Add hydrogens…", () => {
+    const wait = onMolecule({ molecule3d: molecule3d({ onOrdersFromSmiles: none, onEstimateOrders: none, hydrogensWait: true }) });
+    expect(wait.listed).toEqual(["Reset orientation", "Bond orders from SMILES…", "Estimate bond orders from distances", "Add hydrogens… (needs its bond orders)"]);
+    expect(wait.html).toMatch(/<button[^>]*disabled=""[^>]*><span>Add hydrogens… \(needs its bond orders\)/);
+    // (a PDB entry's: its ligand's, never its chains')
+    expect(onMolecule({ molecule3d: molecule3d({ ofLigand: true, onOrdersFromDictionary: none, onAddHydrogens: none }) }).listed).toEqual(["Reset orientation", "Bond orders from the CCD", "Add hydrogens to ligand…"]);
+  });
+
   it("off its atoms or on its mark: \"This molecule\", its look, its turn, cut, copy and Delete as icons, and its rows in groups", () => {
     const m = onMolecule({ molecule3d: molecule3d(), ...outs });
     expect(m.lines).toEqual(["This molecule"]);

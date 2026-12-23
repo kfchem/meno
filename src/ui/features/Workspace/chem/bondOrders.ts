@@ -19,6 +19,7 @@ import { useEditor, useEditorStore, type EditorStore } from "../store";
 import type { Molecule3D } from "../store/types";
 import { blockOf, bondsAmong, hasHydrogens, ligandGroups, MOST_PERCEIVED, partOf, stillUnknown, withComponents, withOrders, withPartOrders } from "../utils/completeness";
 import { ordersFromGeometry } from "../../../../lib/chem/ordersFromGeometry";
+import { lacksHydrogens } from "../../../../lib/chem/skeleton";
 import { componentsNamed } from "../../../../lib/net/components";
 import { isWater } from "../../../../lib/chem/biopolymer";
 
@@ -163,6 +164,12 @@ export function withOrdersBy(m: Molecule3D, atoms: readonly number[], by: "assig
 export function canAddHydrogens(m: Molecule3D, atoms: readonly number[] | null): boolean {
   if (!atoms?.length || m.frames?.length || hasHydrogens(m, atoms)) return false;
   return !stillUnknown(m).includes(atoms[0]);
+}
+
+/** Whether a part of a molecule (`atoms`) waits for its bond orders alone to be given its hydrogens: it is a skeleton (lib/chem/skeleton), its orders unknown, and the molecule has one frame. */
+export function hydrogensWaitForOrders(m: Molecule3D, atoms: readonly number[] | null): boolean {
+  if (!atoms?.length || m.frames?.length || m.wholeWithoutH) return false;
+  return stillUnknown(m).includes(atoms[0]) && lacksHydrogens(m.atoms, m.bonds, true, atoms);
 }
 
 /**

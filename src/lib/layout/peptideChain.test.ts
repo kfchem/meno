@@ -66,6 +66,45 @@ describe("a peptide's main chain", () => {
     expect(direction(out, 1, 0)).toBeCloseTo(-90, 6);
   });
 
+  it("grows one with no ring from its main chain, never from an alpha carbon of four bonds to heavy atoms", () => {
+    // (Ala-Aib-Ala, Gly-Aib-Gly, Lys-Aib-Lys: the middle one's alpha carbon is the chain's middle; the chain runs straight on through it
+    // and steps down by a bond's rise there)
+    const AIB = "NC(C)(C)C(=O)";
+    for (const [side, chain] of [["[C@@H](C)", [0, 1, 3, 5, 6, 9, 11, 12, 14]], ["C", [0, 1, 2, 4, 5, 8, 10, 11, 12]], ["[C@@H](CCCCN)", [0, 1, 7, 9, 10, 13, 15, 16, 22]]] as const) {
+      const { input, out } = laid(`N${side}C(=O)${AIB}N${side}C(=O)O`);
+      const ways = chain.slice(1).map((b, i) => direction(out, chain[i], b));
+      ways.forEach((w, i) => expect(w).toBeCloseTo((i < 4 ? 1 : -1) * (i % 2 ? 30 : -30), 6));
+      const m = measureLaidOut(input, out);
+      expect([m.overlaps, m.crossings, m.clashes]).toEqual([0, 0, 0]);
+    }
+  });
+
+  it("runs straight on to the N end's NH2 through a first residue of four bonds to heavy atoms, its two methyls square to the chain", () => {
+    // (Aib-Ala, Aib-Aib-Ala, and Aib before a phenylalanine: the NH2, one atom as each methyl is, carries the chain on all the same)
+    for (const [smiles, chain] of [
+      ["NC(C)(C)C(=O)N[C@@H](C)C(=O)O", [0, 1, 4, 6, 7, 9]],
+      ["NC(C)(C)C(=O)NC(C)(C)C(=O)N[C@@H](C)C(=O)O", [0, 1, 4, 6, 7, 10, 12, 13, 15]],
+      ["NC(C)(C)C(=O)N[C@@H](Cc1ccccc1)C(=O)O", [0, 1, 4, 6, 7, 15]],
+    ] as const) {
+      const { input, out } = laid(smiles);
+      const ways = chain.slice(1).map((b, i) => direction(out, chain[i], b));
+      for (const w of ways) expect(Math.abs(w)).toBeCloseTo(30, 6);
+      expect(ways[0]).toBeCloseTo(ways[1], 6);
+      for (const methyl of [2, 3]) expect(angleAt(out, 1, 0, methyl)).toBeCloseTo(90, 6);
+      const m = measureLaidOut(input, out);
+      expect([m.overlaps, m.crossings, m.clashes]).toEqual([0, 0, 0]);
+    }
+  });
+
+  it("grows one bound on through a glutamate's side chain from its main chain too, a palmitoyl on its lysine", () => {
+    // (gamma-Glu-Lys(palmitoyl)-Ala: H2N 0-CH 1-CH2 2-CH2 3-C(=O) 4-NH 6-CH 7(side chain 8 to 29)-C(=O) 30-NH 32-CH 33-C(=O) 35)
+    const { input, out } = laid("N[C@@H](CCC(=O)N[C@@H](CCCCNC(=O)CCCCCCCCCCCCCCC)C(=O)N[C@@H](C)C(=O)O)C(=O)O");
+    const chain = [0, 1, 2, 3, 4, 6, 7, 30, 32, 33, 35];
+    chain.slice(1).forEach((b, i) => expect(direction(out, chain[i], b)).toBeCloseTo(i % 2 ? -30 : 30, 6));
+    const m = measureLaidOut(input, out);
+    expect([m.overlaps, m.crossings, m.clashes]).toEqual([0, 0, 0]);
+  });
+
   it("lays aspartame's level from its NH2, its aspartate's side chain hanging below, the C=O of the acid on it up", () => {
     // (COC(=O)[C@H](CC1=CC=CC=C1)NC(=O)[C@H](CC(=O)O)N: H2N 20-CH 15(CH2 16-COOH 17)-C(=O) 13-NH 12-CH 4(CH2Ph 5)-C(=O) 2-OMe)
     const { out } = laid(smilesOf("Aspartame"));
@@ -85,7 +124,9 @@ describe("a peptide's main chain", () => {
     // (the glutamate's acid straight up from its alpha carbon, its C=O 17 above its carbon; the cysteine's CH2SH down)
     expect(direction(out, 15, 16)).toBeCloseTo(90, 6);
     expect(out.y[17]).toBeGreaterThan(out.y[16] + 0.25);
+    // (and its SH on toward the C end)
     expect(direction(out, 5, 6)).toBeCloseTo(-90, 6);
+    expect(direction(out, 6, 7)).toBeCloseTo(-30, 6);
     // (the C end's acid in a trough of the zigzag, its C=O down, as the C end's is laid)
     expect(direction(out, 12, 13)).toBeCloseTo(-90, 6);
   });
