@@ -903,7 +903,10 @@ on an atom or a bond selects the path, Option (Alt) on an atom draws a bond -
 and moved further, a drag: a copy with the copy key, else a move
 (`utils/pressKeys`, `utils/dragCopy`). The copy key counts all through the
 drag, as Shift does (the maintainer, 2026-12-14; until then it was read at
-the press alone). Pressed during a move that has gone the click's wobble, it
+the press alone). Pressed with the button down and nothing moved yet - at
+once, or on a thing held still - it is the press's: the drag is a copy's from
+its first move, for an atom, a bond, a "+" and words as for the rest
+(`copiesOnDrag`, read at the first move). Pressed during a move that has gone the click's wobble, it
 turns it into a copy at once: a copy of what a copy dragged from the press
 would take - what Copy takes of the selection the move carries - is put down
 under the pointer, selected, at the same offset, and what it is of glides
@@ -2815,6 +2818,26 @@ All hover-based, as above.
     it waits for the pointer to come to the atom first. A press elsewhere
     keeps it, Escape lets it go; a click in it puts the caret, a drag
     selects.
+  - Begun near the canvas's edge, it can be written to its end: where the
+    caret would come within 16 px of the edge, or under the column, the
+    view eases along by what it lies past, the zoom as it is
+    (`useRoomToWrite`, components/writing; `viewToWriteIn`,
+    utils/writingRoom, by the menus' `panFor`) - as letters go in, as the
+    arrow keys take the caret, and as an input method composes; not for a
+    press among the letters, whose caret is under the pointer. A view
+    that has gone so keeps no label: a pointer that has not moved counts
+    as at the label for as long as it was at it before the view went. Let
+    go of, the view eases back to where it stood, unless the chemist has
+    moved it meanwhile; kept, it stays.
+    The canvas itself never scrolls to what is typed: the box the page is
+    drawn in clips and is no scroller (`PAGE_CANVAS`, coverLayer).
+  - Undo while it is written takes back what was typed: the letters typed
+    one after the other are one step, however long is thought between two
+    (`LabelWords`) - deleting, or typing on from where the caret was put,
+    is another. The letter that began the label is of its first step, so
+    one undo of a label just typed lets it go, as Escape does: the atom
+    as it was, its hydrogens too, and no step on the page. Once kept, the
+    page's undo takes the whole label back in one step.
   - Enter again, straight after the Enter that kept it - no other key,
     press or selection between - draws the label out, as *Expand
     abbreviation* does, one step after the label's own; a label with
@@ -4196,7 +4219,9 @@ All hover-based, as above.
     Enter keeps them, Shift+Enter starts another line, Escape lets them go,
     a press elsewhere keeps them; written away, they are gone. As they are
     written, undo is their own; kept, one undo step; opened and kept
-    unchanged, none. Over words selected alone - where a click writes them
+    unchanged, none. Written past the canvas's edge, the view eases along
+    with the caret, and back when they are let go of, as for a label
+    (*Labels typed in place*, above). Over words selected alone - where a click writes them
     - the pointer is the system's text pointer; over the others, the page's.
   - Written where they stand, drawn by Meno as they will be kept - set as
     below, broken into lines as wide as they are made - lit round while
