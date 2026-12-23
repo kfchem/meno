@@ -447,7 +447,9 @@ they hang from.
   the ring's groups and C=O pointing out as well (microcystin-LR: five
   bends, from 127 to 135 degrees). Rings that four bends close short of
   that keep their four, and so does one whose five bends would turn a
-  group into the ring (teixobactin: two of its C=O).
+  group into the ring (teixobactin: two of its C=O). One of fifteen atoms
+  or more is first asked for with no dent (*An odd ring's pair out*,
+  below), and closed so only where it has none such.
   An atom a tail leaves from is kept off the bends, its ring bonds on the
   lattice, and outlines that send the tail out sideways, not up or down,
   are offered first. The three best outlines are each grown and the
@@ -456,6 +458,35 @@ they hang from.
   below); any other ring sharing three atoms or more with another of nine
   or more keeps the shapes it has and the steps every ring has, as do
   macrolides and the rest but those below.
+- **An odd ring's pair out**: an odd ring cannot turn out and in by turns
+  all the way round; somewhere two corners side by side point the same
+  way. Pointing in, they dent it, and push what they carry at the far
+  side. A cyclic peptide's odd ring of fifteen atoms or more has those two
+  point out (`oddOutlines`, `pairOut`), and is chosen in a plain order,
+  each thing only among the rings alike in all before it: a ring fused on
+  a side and a double bond's cis or trans kept; every group but a C=O out;
+  no two corners side by side pointing in; the atom a tail leaves from on
+  the lattice; each bend within 100 to 143 degrees; the fewest C=O whose O
+  would stand nearer than 0.95 of a bond to an atom of the ring
+  (`O_NEAR`); the fewest C=O pointing in; and last its bends, the bonds
+  they leave off the grid, its amides' zigzag and its area, weighed as for
+  any odd ring. It is read as closed, since closing it can turn over an
+  atom beside the one left out, and that atom is tried at every place in
+  the ring, for it decides where the two can stand. Four atoms bend, and
+  five only where no four keep within 100 to 143 (polymyxin B1, bacitracin
+  A). So destruxin A has four of its six C=O in where it had five, isariin
+  none, polymyxin B1 one, its chain running straight on into the ring.
+  - Where the groups leave no such ring it is closed as any odd ring:
+    ciclosporin's eleven residues, each with a side chain and seven with
+    an N-methyl, and microcystin-LR's. One of thirteen atoms always is: in
+    so small a ring the N-H's then pointing in all face each other.
+  - Virginiamycin S1's has one bend of 156 degrees: no four or five keep
+    its groups out and the two corners out within less.
+  - An O written into an N-H across the ring is a fault whatever the count
+    of C=O in: a ring of fifteen atoms with two N-methyls has one or two
+    more of them in, each O clear. It is read on the outline, each O a bond
+    out on its carbon's bisector; clearing labels afterwards can still
+    bring one nearer.
 - **A crown, and a bare ring of twelve or fourteen**: a crown (three O, N
   or S or more on its ring, each bare and three bonds or more from the
   next) is drawn from one outline, its units read by those atoms alone:
@@ -2045,8 +2076,8 @@ label's symbol, on its row, an H wants a word's space: 0.8 of a bond
 between the H and that symbol's middle, or OH N reads as one word
 (tacrolimus's hemiketal OH, 0.69 short of its piperidine's N). Two labels'
 H's want the same of each other, each with its count after it
-(`hydrogensMeet`): bacitracin A's peptide NH and its histidine's
-imidazole HN, 0.65 of a bond apart side by side, read as NHHN. Before,
+(`hydrogensMeet`): a peptide's NH and a histidine's imidazole HN, 0.65 of
+a bond apart side by side, read as NHHN. Before,
 two H's met only nearer than 0.6 across, and room was made for an H only
 from other labels' symbols, atoms and bonds, never from another H. Where
 an H - or its count, NH2's 2 after it and set lower - would run into
@@ -2056,12 +2087,12 @@ to what it runs into, a C=O's O or a small branch (taxol's benzoate,
 clear of its C1 OH). A small ring or group hung on one bond, with the
 label's atom or the atom it runs into among its atoms, may also be moved
 whole about the bond's outer atom: turned, or turned over about the bond,
-its atoms the other way round it. Bacitracin A's imidazole is turned
-over, its NH to the ring's far side; an acid's COOH, its carbon on no ring,
-is turned over to put its OH where its C=O was. Both the peptide's N and
-the imidazole's are ring atoms, so before this no move was offered for
-them. Such a ring or group keeps the bond it hangs from as it is, and is
-moved only where that adds no fault. It is the smaller side of that bond,
+its atoms the other way round it. An imidazole beside a peptide's ring is
+turned over so where its NH runs into one there; an acid's COOH, its
+carbon on no ring, is turned over to put its OH where its C=O was. A cyclic
+peptide's N and an imidazole's are both ring atoms, so before this no move
+was offered for them. Such a ring or group keeps the bond it hangs from as
+it is, and is moved only where that adds no fault. It is the smaller side of that bond,
 never the rest of the piece turned about the atom beyond: Co(dien)Cl3's
 chelate rings and Co, turned so about a Cl, would be the whole drawing
 turned, off the three lines through the metal.
@@ -2075,9 +2106,9 @@ shapes it, with the H's drawn on the stereocentres and the wedges drawn.
 Where a glyph of any label then lies on a bond - within 0.02 of a bond
 past the line's half width, a bond of its own atom apart - or on another
 label's glyph, and does not without those moves, the drawing without them
-is kept. They are judged on the drawing they leave, not one by one:
-bacitracin A's imidazole, turned over, puts its other NH by the
-phenylalanine's ring, which the next move clears. Gramicidin S's
+is kept. They are judged on the drawing they leave, not one by one: an
+imidazole turned over can put its NH by the ring next to it, which the
+next move then clears. Gramicidin S's
 ornithine H2N, cleared of the H of the H2N beside it, would put its 2 on a
 hashed bond; the two are left crowding each other as before. Only these
 moves are judged so, and the measure itself still takes no account of an
@@ -2114,12 +2145,11 @@ another label where the best move leaves none: romidepsin's stacked NH,
 which the best move clears by bending an angle drawn by rule, stayed on a
 side chain's bond after a move that bent only a chain atom's angle, ink
 the measure counts as no fault.
-Bacitracin A's NHHN is cleared so, with no angle drawn by rule bent for
-it: the imidazole is turned over about its bond in;
-its NH, then beside the phenylalanine's ring, is cleared by turning that
-ring 20 degrees about its CH2, the angle there opened to 130 degrees and
-the bond into the ring drawn 0.45 of a bond longer; the aspartate beside it
-is not moved, its CH2 and its acid's carbon at 120 degrees. A move that
+Bacitracin A needs no move for two H's that meet: its ring drawn with no
+dent, its peptide NH and its histidine's imidazole NH are 2.6 bonds apart.
+Its imidazole, its phenylalanine's ring and its aspartate's acid stand
+square on their CH2's, 120 degrees there and each bond of one length; only
+its asparagine's CH2 is opened, to 130 degrees. A move that
 clears no label and only eases the crowding round them is taken by its
 score alone, as before: ordered by kind as well, the moves after it went
 otherwise, and vinblastine ended with a 10-degree trigonal bend it never
