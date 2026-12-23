@@ -2031,8 +2031,8 @@ label's symbol, on its row, an H wants a word's space: 0.8 of a bond
 between the H and that symbol's middle, or OH N reads as one word
 (tacrolimus's hemiketal OH, 0.69 short of its piperidine's N). Two labels'
 H's want the same of each other, each with its count after it
-(`hydrogensMeet`): bacitracin A's peptide NH and its histidine's
-imidazole HN, 0.65 of a bond apart side by side, read as NHHN. Before,
+(`hydrogensMeet`): a peptide's NH and a histidine's imidazole HN, 0.65 of
+a bond apart side by side, read as NHHN. Before,
 two H's met only nearer than 0.6 across, and room was made for an H only
 from other labels' symbols, atoms and bonds, never from another H. Where
 an H - or its count, NH2's 2 after it and set lower - would run into
@@ -2042,12 +2042,12 @@ to what it runs into, a C=O's O or a small branch (taxol's benzoate,
 clear of its C1 OH). A small ring or group hung on one bond, with the
 label's atom or the atom it runs into among its atoms, may also be moved
 whole about the bond's outer atom: turned, or turned over about the bond,
-its atoms the other way round it. Bacitracin A's imidazole is turned
-over, its NH to the ring's far side; an acid's COOH, its carbon on no ring,
-is turned over to put its OH where its C=O was. Both the peptide's N and
-the imidazole's are ring atoms, so before this no move was offered for
-them. Such a ring or group keeps the bond it hangs from as it is, and is
-moved only where that adds no fault. It is the smaller side of that bond,
+its atoms the other way round it. An imidazole beside a peptide's ring is
+turned over so where its NH runs into one there; an acid's COOH, its
+carbon on no ring, is turned over to put its OH where its C=O was. A cyclic
+peptide's N and an imidazole's are both ring atoms, so before this no move
+was offered for them. Such a ring or group keeps the bond it hangs from as
+it is, and is moved only where that adds no fault. It is the smaller side of that bond,
 never the rest of the piece turned about the atom beyond: Co(dien)Cl3's
 chelate rings and Co, turned so about a Cl, would be the whole drawing
 turned, off the three lines through the metal.
@@ -2061,9 +2061,9 @@ shapes it, with the H's drawn on the stereocentres and the wedges drawn.
 Where a glyph of any label then lies on a bond - within 0.02 of a bond
 past the line's half width, a bond of its own atom apart - or on another
 label's glyph, and does not without those moves, the drawing without them
-is kept. They are judged on the drawing they leave, not one by one:
-bacitracin A's imidazole, turned over, puts its other NH by the
-phenylalanine's ring, which the next move clears. Gramicidin S's
+is kept. They are judged on the drawing they leave, not one by one: an
+imidazole turned over can put its NH by the ring next to it, which the
+next move then clears. Gramicidin S's
 ornithine H2N, cleared of the H of the H2N beside it, would put its 2 on a
 hashed bond; the two are left crowding each other as before. Only these
 moves are judged so, and the measure itself still takes no account of an
@@ -2100,12 +2100,11 @@ another label where the best move leaves none: romidepsin's stacked NH,
 which the best move clears by bending an angle drawn by rule, stayed on a
 side chain's bond after a move that bent only a chain atom's angle, ink
 the measure counts as no fault.
-Bacitracin A's NHHN is cleared so, with no angle drawn by rule bent for
-it: the imidazole is turned over about its bond in;
-its NH, then beside the phenylalanine's ring, is cleared by turning that
-ring 20 degrees about its CH2, the angle there opened to 130 degrees and
-the bond into the ring drawn 0.45 of a bond longer; the aspartate beside it
-is not moved, its CH2 and its acid's carbon at 120 degrees. A move that
+Bacitracin A needs no move for two H's that meet: its ring drawn with no
+dent, its peptide NH and its histidine's imidazole NH are 2.6 bonds apart.
+Its imidazole, its phenylalanine's ring and its aspartate's acid stand
+square on their CH2's, 120 degrees there and each bond of one length; only
+its asparagine's CH2 is opened, to 130 degrees. A move that
 clears no label and only eases the crowding round them is taken by its
 score alone, as before: ordered by kind as well, the moves after it went
 otherwise, and vinblastine ended with a 10-degree trigonal bend it never
