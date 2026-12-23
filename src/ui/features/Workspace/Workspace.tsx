@@ -2,6 +2,7 @@ import { onSearchEnded } from "./utils/searchEnded";
 import RoleOffer from "./RoleOffer";
 import { conformersOffered, joinKnownNot, joinOffered } from "./utils/asConformers";
 import IconTips from "./components/IconTips";
+import { cardBeside, EXPORT_CARD_W, type CardBeside } from "./components/cardBeside";
 import { noPluginSaid, useRoleOffer } from "../../../lib/roles/worker";
 import { canvasAlerts } from "./utils/alerts";
 import { bondKindMenu } from "./utils/bondKinds";
@@ -2090,7 +2091,7 @@ function WorkspaceContent({
     setRendering({ ids: ms.map((m) => m.id), motions, surfaces: ms.some((m) => !!shownRow(m.id)?.surface) });
   };
   // Export: the kind and its options asked in a card over the canvas, then the file's name
-  const [exporting, setExporting] = useState<{ writers: Writer[]; from?: string; what: Holds; selected: number[]; part: { part: Drawn; ids3d: number[] } } | null>(null);
+  const [exporting, setExporting] = useState<{ writers: Writer[]; from?: string; what: Holds; selected: number[]; part: { part: Drawn; ids3d: number[] }; beside?: CardBeside } | null>(null);
   // (a card a menu's row opens holds the view where the menu had it, as the menu did: it goes back once the last of them has shut - menuRoom)
   const cardOpen = holdingCardOpen({ ask3d, colourCard, coords, cornersCard, exporting, givingOrders, naming, pdfCard, protonating, rendering, inkMode, menu });
   useEffect(() => (cardOpen ? menuAnchor.hold() : undefined), [cardOpen, menuAnchor]);
@@ -2105,19 +2106,20 @@ function WorkspaceContent({
   // molecules in 3D - as Meno writes it, or a plugin added that writes
   // molecules in 3D, where it holds any (the maintainer, 2026-10-10: Export
   // is for the selection; the whole page, by Select all first)
-  const startExport = (taken: { part: Drawn; ids3d: number[] }, as?: string) => {
+  const startExport = (taken: { part: Drawn; ids3d: number[] }, as?: string, beside?: CardBeside) => {
     const state = store.getState();
     const what = holdsOfDrawn(taken.part);
     const added = useReaders.getState().state;
     const theirs = what.solid ? pluginWriters(WRITER_PLUGINS.filter((p) => added[p.id] === "added")) : [];
-    setExporting({ writers: [...exportKinds(what).map((k) => WRITERS[k]), ...theirs], from: as ?? exportKindOf(state, what), what, selected: taken.ids3d, part: taken });
+    setExporting({ writers: [...exportKinds(what).map((k) => WRITERS[k]), ...theirs], from: as ?? exportKindOf(state, what), what, selected: taken.ids3d, part: taken, beside });
   };
   // (asked for from outside the canvas: the rows chosen in the table of a PDF's compounds)
   const exportAsk = useEditor((s) => s.exportAsk);
   useEffect(() => {
     if (!exportAsk) return;
     store.getState().askExport(null);
-    startExport({ part: exportAsk.part, ids3d: [] }, exportAsk.as);
+    const box = dropRef.current?.getBoundingClientRect();
+    startExport({ part: exportAsk.part, ids3d: [] }, exportAsk.as, exportAsk.by && box ? cardBeside(exportAsk.by, box, EXPORT_CARD_W) : undefined);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [exportAsk]);
 
@@ -2451,6 +2453,7 @@ function WorkspaceContent({
             from={exporting.from}
             what={exporting.what}
             selected={exporting.selected}
+            beside={exporting.beside}
             known={(ids) => {
               const state = store.getState();
               const chosen = carriedOf(state).filter((_, i) => ids.includes(state.molecules3d[i].id));

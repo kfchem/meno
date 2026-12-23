@@ -1425,10 +1425,10 @@ export type EditorState = {
   askPdfMenu: (ask: { id: number; clientX: number; clientY: number; kind?: "atom" | "molecule3d" | "conversation"; link?: PdfLink } | null) => void;
   /**
    * What the canvas is asked to export from outside it - rows chosen in the table of a PDF's compounds - in its own card, a kind of
-   * file suggested (`as`): opened there, and the ask gone.
+   * file suggested (`as`): opened there, beside the button that asks (`by`, on the screen), and the ask gone.
    */
-  exportAsk: { part: Drawn; as?: string } | null;
-  askExport: (ask: { part: Drawn; as?: string } | null) => void;
+  exportAsk: { part: Drawn; as?: string; by?: { right: number; bottom: number } } | null;
+  askExport: (ask: EditorState["exportAsk"]) => void;
   /** The structures of these atoms said to have been checked against the figure they were read from, or not: one step to undo. */
   setFigureChecked: (atoms: readonly number[], checked: boolean) => void;
   /** Words being carried out of a PDF, as Meno's own, peeling off it. */

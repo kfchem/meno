@@ -2768,9 +2768,10 @@ certainty from the set's own port, those to check from its *To check*.
     the other, and nothing the PDF's reading finds later comes into it.
     Words tied to a structure on the page stay with the one they are on.
   - *Export...* writes those chosen - *Export all...* where none is - in
-    Export's own card, an SD file suggested: a record each, as drawn, with
-    its numbers, its pages, the PDF's name and why it is to check
-    (docs/FILE-IO.md, *An SD file of a PDF's compounds*).
+    Export's own card, under the button (`components/cardBeside`), an SD
+    file suggested: a record each, as drawn, with its numbers, its
+    pages, the PDF's name and why it is to check (docs/FILE-IO.md, *An
+    SD file of a PDF's compounds*).
   - *Copy* puts those chosen - *Copy all* where none is - on the clipboard
     as text, a line each under a line naming the columns: number, SMILES
     and page ("1, 1'", "CCO", "3, 7"), tabs between.

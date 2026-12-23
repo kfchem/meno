@@ -168,7 +168,8 @@ export default function CompoundSetTableBody({ set }: { set: WorkflowSet }) {
     const made = id != null ? store.getState().sets.find((b) => b.id === id) : undefined;
     if (made) store.getState().requestShow(made);
   };
-  const exportRows = () => store.getState().askExport({ part: chosenDrawn(store.getState(), set, sent), as: "sdf" });
+  const exportRows = (e: React.MouseEvent<HTMLElement>) =>
+    store.getState().askExport({ part: chosenDrawn(store.getState(), set, sent), as: "sdf", by: e.currentTarget.getBoundingClientRect() });
   const copy = () => {
     const text = rowsCopied(sent.map((r) => ({ numbers: rowNumbers(r.sources), smiles: r.smiles, pages: rowPages(r.sources) })));
     void writeClipboard([{ flavor: "text", text }]).then(
