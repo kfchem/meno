@@ -34,6 +34,9 @@ describe("a carbon left with no bond by a delete", () => {
     ["coloured", { color: "#c00000" }],
     ["highlighted", { highlight: "#ffd000" }],
     ["with a valence of its own", { valence: 0 }],
+    ["with its H's counted by hand", { hCount: 0 }],
+    ["said to keep its configuration in a reaction", { invRet: "retain" }],
+    ["said to change only as drawn", { exactChange: true }],
     ["a label that begins with C", { el: "CO2Me" }],
   ])("stays as it was: %s", (_, carbon) => {
     for (const what of ["atom", "bond"] as const) expect(left(carbon, what)).toEqual([expect.objectContaining({ id: 1, el: "C", ...carbon })]);
