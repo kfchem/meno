@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cisAt, clearSenseAt, clearTurnAt, configuredFrom, FLAT_ALLENE, runsFrom3d, senseAt, torsionSide, type Place } from "./from3d";
+import { cisAt, clearSenseAt, clearTurnAt, configuredFrom, FLAT_ALLENE, leaningSenseAt, runsFrom3d, senseAt, torsionSide, type Place } from "./from3d";
 import { FLAT_VOLUME_3D, HANDED } from "./geometry";
 import { cipIn3d } from "../../cip/in3d";
 
@@ -133,6 +133,11 @@ describe("a configuration the places show clearly", () => {
     expect(clearSenseAt(o, flat(0.1))).toBe(sense);
     // (one at the centre's own place: no direction)
     expect(clearSenseAt(o, [o, q, r])).toBe(0);
+    // (which way one that shows none leans: by the side it is on, none within a hundredth of the plane)
+    expect([0.05, 0.003, -0.003, -0.05].map((z) => leaningSenseAt(o, flat(z)))).toEqual([sense, 0, 0, -sense]);
+    expect(leaningSenseAt(o, [...flat(0.05), top])).toBe(sense);
+    expect(leaningSenseAt(o, [...flat(-0.02), top])).toBe(sense);
+    expect(leaningSenseAt(o, [o, q, r])).toBe(0);
   });
 
   it("a centre's four neighbours all to one side of it: none, though three of them show one", () => {

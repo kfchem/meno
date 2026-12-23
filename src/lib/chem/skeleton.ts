@@ -65,7 +65,7 @@ const SINGLE_MOST = 1.36;
  * single (C60, a ring carbon with no hydrogen of its own) it has room for
  * none.
  */
-function wantsHydrogens(atoms: readonly SkeletonAtom[], i: number, near: readonly number[]): boolean {
+export function wantsHydrogens(atoms: readonly SkeletonAtom[], i: number, near: readonly number[]): boolean {
   const c = atoms[i];
   const way = (j: number) => [atoms[j].x - c.x, atoms[j].y - c.y, atoms[j].z - c.z];
   const angle = (j: number, k: number) => {

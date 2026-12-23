@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ordersFromSmiles, SmilesNotIts, type OrdersAtom, type OrdersBond } from "./ordersFromSmiles";
+import { ordersFromSmiles, SmilesNotIts, type OrdersAtom, type OrdersBond, type Round } from "./ordersFromSmiles";
 import { SmilesNotRead } from "./smilesWhy";
 
 /**
@@ -299,7 +299,7 @@ describe("a molecule with its hydrogens, or some of them", () => {
 
   it("a molecule of hydrogen, a proton and a hydride keep theirs", () => {
     const two = [0, 0.74].map((x) => ({ el: "H", x, y: 0, z: 0 }));
-    expect(ordersFromSmiles(two, [{ a1: 0, a2: 1 }], "[H][H]")).toEqual({ bonds: [{ a1: 0, a2: 1, order: 1 }], charges: [0, 0] });
+    expect(ordersFromSmiles(two, [{ a1: 0, a2: 1 }], "[H][H]")).toEqual({ bonds: [{ a1: 0, a2: 1, order: 1 }], charges: [0, 0], unclear: [] });
     expect(ordersFromSmiles([two[0]], [], "[H+]").charges).toEqual([1]);
   });
 
@@ -332,6 +332,160 @@ describe("a molecule with its hydrogens, or some of them", () => {
     const kept = alcohol.atoms.map((_, i) => i).filter((i) => i !== gone);
     const bonds = alcohol.bonds.filter((b) => b.a1 !== gone && b.a2 !== gone).map((b) => ({ ...b, a1: kept.indexOf(b.a1), a2: kept.indexOf(b.a2) }));
     expect(ordersFromSmiles(kept.map((i) => alcohol.atoms[i]), bonds, "[NH3+]CCO").charges.reduce((p, q) => p + q, 0)).toBe(1);
+  });
+});
+
+/** `file` without the atoms `goes` says, its bonds to them gone too. */
+function without<T extends { atoms: OrdersAtom[]; bonds: OrdersBond[] }>(file: T, goes: (i: number) => boolean): { atoms: OrdersAtom[]; bonds: OrdersBond[]; kept: number[] } {
+  const kept = file.atoms.map((_, i) => i).filter((i) => !goes(i));
+  return { atoms: kept.map((i) => file.atoms[i]), bonds: file.bonds.filter((b) => !goes(b.a1) && !goes(b.a2)).map((b) => ({ ...b, a1: kept.indexOf(b.a1), a2: kept.indexOf(b.a2) })), kept };
+}
+
+describe("a molecule with a part of its hydrogens", () => {
+  /** What one atom of `file` is bonded to: its hydrogens. */
+  const hydrogensOf = (file: { atoms: OrdersAtom[]; bonds: OrdersBond[] }, i: number) => file.bonds.flatMap((b) => (b.a1 === i ? [b.a2] : b.a2 === i ? [b.a1] : [])).filter((k) => file.atoms[k].el === "H");
+  /** As one of an entry's, bonded to nothing outside it: its atoms called by element and place, from 1. */
+  const entry = (file: { atoms: OrdersAtom[] }, out: Round["out"] = []): Round => ({ out, name: (k) => `${file.atoms[k].el}${k + 1}` });
+  const why = (run: () => unknown): string => {
+    try {
+      run();
+    } catch (e) {
+      expect(e).toBeInstanceOf(SmilesNotIts);
+      return (e as Error).message;
+    }
+    throw new Error("it was taken");
+  };
+  // (4-methylcyclohexanol, and 3-aminopropanal)
+  const cyclohexanol = asFile(written("CH2 CH2 CH CH2 CH2 CH CH3 OH", `${SIX.replace(/:/g, "-")} 2-6 5-7`), "all");
+  const aminopropanal = asFile(written("NH2 CH2 CH2 CH O", "0-1 1-2 2-3 3=4"), "all");
+
+  it("one hydrogen alone, on a carbon, on the oxygen, or any of them: the SMILES's word for the others", () => {
+    cyclohexanol.atoms.forEach((a, only) => {
+      if (a.el !== "H") return;
+      const one = without(cyclohexanol, (i) => i !== only && cyclohexanol.atoms[i].el === "H");
+      for (const round of [undefined, entry(one)]) {
+        const got = ordersFromSmiles(one.atoms, one.bonds, "CC1CCC(O)CC1", "the ligand", round);
+        expect(got.charges.every((q) => q === 0)).toBe(true);
+        expect(got.bonds.every((b) => b.order === 1)).toBe(true);
+      }
+    });
+  });
+
+  it("one that the entry lacks: taken for a ligand; a molecule by itself is held to what it has - a carbanion's, a radical's", () => {
+    const carbon = aminopropanal.at[1];
+    const less = (n: number) => {
+      const gone = hydrogensOf(aminopropanal, carbon).slice(0, n);
+      return without(aminopropanal, (i) => gone.includes(i));
+    };
+    const smiles = "NCCC=O";
+    expect(ordersFromSmiles(less(1).atoms, less(1).bonds, smiles, "the ligand", entry(less(1))).bonds.filter((b) => b.order === 2)).toHaveLength(1);
+    expect(why(() => ordersFromSmiles(less(1).atoms, less(1).bonds, smiles))).toMatch(/its 2nd atom, C, has 2 H in the SMILES and 1 H in the molecule/);
+    expect(ordersFromSmiles(less(2).atoms, less(2).bonds, smiles).bonds.filter((b) => b.order === 2)).toHaveLength(1);
+  });
+
+  it("one that is not the SMILES's: refused by its name and its carbon's", () => {
+    // (one hydrogen, on the carbon that the SMILES gives the C=O)
+    const carbon = cyclohexanol.at[5];
+    const [only] = hydrogensOf(cyclohexanol, carbon);
+    const one = without(cyclohexanol, (i) => i !== only && cyclohexanol.atoms[i].el === "H");
+    const [c, h] = [one.kept.indexOf(carbon) + 1, one.kept.indexOf(only) + 1];
+    expect(why(() => ordersFromSmiles(one.atoms, one.bonds, "CC1CCC(=O)CC1", "the ligand", entry(one)))).toBe(`the ligand has 1 H on its C${c} (H${h}), and the SMILES no H there, on its 5th atom, C. Write the SMILES with the hydrogens the ligand has`);
+    // (a molecule by itself has no names)
+    expect(why(() => ordersFromSmiles(one.atoms, one.bonds, "CC1CCC(=O)CC1"))).toMatch(/its 5th atom, C, has no H in the SMILES and 1 H in the molecule/);
+  });
+
+  it("a nitrogen that has its hydrogens is protonated as they say, whatever the carbons lack", () => {
+    const bare = without(aminopropanal, (i) => aminopropanal.atoms[i].el === "H" && !hydrogensOf(aminopropanal, aminopropanal.at[0]).includes(i) && !hydrogensOf(aminopropanal, aminopropanal.at[1]).slice(1).includes(i));
+    expect(bare.atoms.filter((a) => a.el === "H")).toHaveLength(3);
+    expect(ordersFromSmiles(bare.atoms, bare.bonds, "NCCC=O", "the ligand", entry(bare)).charges.every((q) => q === 0)).toBe(true);
+    expect(why(() => ordersFromSmiles(bare.atoms, bare.bonds, "[NH3+]CCC=O", "the ligand", entry(bare)))).toMatch(/its 1st atom, N, has 3 H in the SMILES and 2 H in the ligand/);
+    // (and one hydrogen that the SMILES has not, on another atom: that one is named first)
+    const more = without(aminopropanal, (i) => aminopropanal.atoms[i].el === "H" && !hydrogensOf(aminopropanal, aminopropanal.at[0]).includes(i) && !hydrogensOf(aminopropanal, aminopropanal.at[3]).includes(i));
+    expect(why(() => ordersFromSmiles(more.atoms, more.bonds, "[NH3+]CC[C]=O", "the ligand", entry(more)))).toMatch(/^the ligand has 1 H on its C\d+ \(H\d+\), and the SMILES no H there, on its 4th atom, C\./);
+    // (one with none of its own, in a molecule that has one elsewhere: the SMILES's word, its charge too)
+    const amine = asFile(written("CH3 NH+ CH3 CH3", "0-1 1-2 1-3"), "all");
+    const [only] = hydrogensOf(amine, amine.at[0]);
+    const one = without(amine, (i) => i !== only && amine.atoms[i].el === "H");
+    expect(ordersFromSmiles(one.atoms, one.bonds, "C[NH+](C)C", "the ligand", entry(one)).charges[one.kept.indexOf(amine.at[1])]).toBe(1);
+    // (one of its two left out: the SMILES's word)
+    const half = without(bare, (i) => i === hydrogensOf(bare, bare.kept.indexOf(aminopropanal.at[0]))[0]);
+    expect(ordersFromSmiles(half.atoms, half.bonds, "NCCC=O", "the ligand", entry(half)).charges.every((q) => q === 0)).toBe(true);
+  });
+
+  it("a whole one is not taken for a part: benzene is not cyclohexane, nor propene propane", () => {
+    const flat = (n: number, r: number, el: string) => Array.from({ length: n }, (_, k) => ({ el, x: r * Math.cos((2 * Math.PI * k) / n), y: r * Math.sin((2 * Math.PI * k) / n), z: 0 }));
+    const benzene = { atoms: [...flat(6, 1.39, "C"), ...flat(6, 2.48, "H")], bonds: [0, 1, 2, 3, 4, 5].flatMap((k) => [{ a1: k, a2: (k + 1) % 6 }, { a1: k, a2: k + 6 }]) };
+    expect(ordersFromSmiles(benzene.atoms, benzene.bonds, "c1ccccc1", "the ligand", entry(benzene)).bonds.filter((b) => b.order === 2)).toHaveLength(3);
+    expect(why(() => ordersFromSmiles(benzene.atoms, benzene.bonds, "C1CCCCC1", "the ligand", entry(benzene)))).toMatch(/its 1st atom, C, has 2 H in the SMILES and 1 H in the ligand/);
+  });
+
+  it("nor a whole one that lacks a proton alone: an acetate is not acetic acid, bonded to a residue or not", () => {
+    const acetate = asFile(written("CH3 C O O-", "0-1 1=2 1-3"), "all");
+    const refusal = /its 4th atom, O, has 1 H in the SMILES and no H in the ligand/;
+    expect(why(() => ordersFromSmiles(acetate.atoms, acetate.bonds, "CC(=O)O", "the ligand", entry(acetate)))).toMatch(refusal);
+    // (by its CH3, one of whose hydrogens that bond is in place of)
+    const [gone] = hydrogensOf(acetate, acetate.at[0]);
+    const held = without(acetate, (i) => i === gone);
+    const round = entry(held, [{ atom: held.kept.indexOf(acetate.at[0]), to: "SG of CYS 7 (A)" }]);
+    expect(why(() => ordersFromSmiles(held.atoms, held.bonds, "CC(=O)O", "the ligand", round))).toMatch(refusal);
+    expect(ordersFromSmiles(held.atoms, held.bonds, "CC(=O)[O-]", "the ligand", round).charges.reduce((sum, q) => sum + q, 0)).toBe(-1);
+  });
+
+  it("which of two carbons alike but for their hydrogens is the CH3: the one whose third the bond to a residue is in place of", () => {
+    // (methacrylonitrile, its CH3 and its CH2 as far off the carbon between them, two hydrogens on each)
+    const atoms: OrdersAtom[] = [["C", 0, 0, 0], ["C", 1.23, 0.71, 0], ["C", -1.23, 0.71, 0], ["C", 0, -1.45, 0], ["N", 0, -2.6, 0], ["H", 1.6, 1.2, 0.9], ["H", 1.6, 1.2, -0.9], ["H", -1.6, 1.2, 0.9], ["H", -1.6, 1.2, -0.9]].map(([el, x, y, z]) => ({ el, x, y, z }) as OrdersAtom);
+    const bonds = [[0, 1], [0, 2], [0, 3], [3, 4], [1, 5], [1, 6], [2, 7], [2, 8]].map(([a1, a2]) => ({ a1, a2, order: 1 }));
+    for (const atom of [1, 2]) expect(ordersFromSmiles(atoms, bonds, "CC(=C)C#N", "the ligand", entry({ atoms }, [{ atom, to: "SG of CYS 7 (A)" }])).bonds.map((b) => b.order).slice(0, 4)).toEqual([atom === 1 ? 1 : 2, atom === 1 ? 2 : 1, 1, 3]);
+  });
+
+  it("an atom bonded to one outside the ligand: with a hydrogen in place of that bond, or without", () => {
+    // (cyclohexanol's ring on the chain by its CH, all its hydrogens in the entry but that one)
+    const at = cyclohexanol.at[2];
+    const held = without(cyclohexanol, (i) => i === cyclohexanol.at[6] || hydrogensOf(cyclohexanol, cyclohexanol.at[6]).includes(i));
+    const k = held.kept.indexOf(at);
+    const round = entry(held, [{ atom: k, to: "ND2 of ASN 9 (A)" }]);
+    for (const smiles of ["OC1CCCCC1", "OC1CC[CH]CC1"]) expect(ordersFromSmiles(held.atoms, held.bonds, smiles, "the ligand", round).charges.every((q) => q === 0)).toBe(true);
+    // (not one more than the bond takes the place of)
+    const bare = without(held, (i) => hydrogensOf(held, k).includes(i));
+    expect(why(() => ordersFromSmiles(held.atoms, held.bonds, "OC1CC[C]CC1", "the ligand", round))).toMatch(/its 5th atom, C, has no H in the SMILES and 1 H in the ligand/);
+    expect(ordersFromSmiles(bare.atoms, bare.bonds, "OC1CC[C]CC1", "the ligand", entry(bare, [{ atom: bare.kept.indexOf(k), to: "ND2 of ASN 9 (A)" }])).bonds).toHaveLength(bare.bonds.length);
+  });
+});
+
+describe("a ligand with fewer atoms than its SMILES", () => {
+  // (2-hydroxytetrahydropyran's ring without its hydroxyl, as a sugar on a residue is)
+  const ring = asFile(written("CH CH2 CH2 CH2 CH2 O", SIX.replace(/:/g, "-")), "none");
+  const says = (smiles: string, out: Round["out"], file: { atoms: OrdersAtom[]; bonds: OrdersBond[] } = ring): string => {
+    try {
+      ordersFromSmiles(file.atoms, file.bonds, smiles, "the ligand", { out, name: (k) => `${file.atoms[k].el}${k + 1}` });
+    } catch (e) {
+      expect(e).toBeInstanceOf(SmilesNotIts);
+      return (e as Error).message;
+    }
+    throw new Error(`${smiles} was taken`);
+  };
+  const [c1, c5, o] = [ring.at[0], ring.at[4], ring.at[5]];
+
+  it("bonded to a residue: the SMILES without the OH that the bond replaced, by the names of the two atoms", () => {
+    const held = [{ atom: c1, to: "ND2 of ASN 9 (A)" }];
+    expect(says("OC1CCCCO1", held)).toBe(`the SMILES is not the ligand's: it has 2 O, the ligand 1 O. C${c1 + 1} is bonded to ND2 of ASN 9 (A): write the SMILES without the OH that this bond replaced`);
+    expect(says("ClC1CCCCO1", held)).toMatch(/it has 1 Cl, the ligand no Cl\. .* without the Cl that this bond replaced$/);
+    // (two bonds, one or both of them in place of an OH)
+    const two = [...held, { atom: c5, to: "OG of SER 4 (A)" }];
+    expect(says("OC1CCCCO1", two)).toMatch(new RegExp(`C${c1 + 1} is bonded to ND2 of ASN 9 \\(A\\) and C${c5 + 1} is bonded to OG of SER 4 \\(A\\): write the SMILES without the OH that one of these bonds replaced$`));
+    expect(says("OC1CCCC(O)O1", two)).toMatch(/without the OH that these bonds replaced$/);
+    // (two groups of two kinds: which bond took the place of which, nothing says)
+    expect(says("OC1CCCC(Cl)O1", two)).toMatch(/The entry may lack atoms of the ligand: write the SMILES of those it has$/);
+    expect(ordersFromSmiles(ring.atoms, ring.bonds, "C1CCCCO1", "the ligand", { out: held, name: String }).charges.every((q) => q === 0)).toBe(true);
+  });
+
+  it("else that the entry may lack atoms - but not where the ligand has some that the SMILES has not", () => {
+    const lacks = ". The entry may lack atoms of the ligand: write the SMILES of those it has";
+    expect(says("OC1CCCCO1", [])).toBe(`the SMILES is not the ligand's: it has 2 O, the ligand 1 O${lacks}`);
+    // (more than its one bond accounts for; one on an oxygen, which takes no OH's place; an atom that leaves with no such bond)
+    for (const [smiles, atom] of [["OCC1CCCCO1", c1], ["OC1CCCC(O)O1", c1], ["OC1CCCCO1", o], ["CC1CCCCO1", c1]] as const) expect(says(smiles, [{ atom, to: "ND2 of ASN 9 (A)" }]).endsWith(lacks), smiles).toBe(true);
+    expect(says("C1CCCO1", [])).toBe("the SMILES is not the ligand's: it has 4 C, the ligand 5 C");
+    expect(says("OC1CCCO1", [{ atom: c1, to: "ND2 of ASN 9 (A)" }])).toBe("the SMILES is not the ligand's: it has 2 O and 4 C, the ligand 1 O and 5 C");
   });
 });
 
@@ -621,13 +775,89 @@ describe("the configuration a SMILES writes", () => {
     const mid = (k: "x" | "y" | "z") => round.reduce((sum, a) => sum + a[k], 0) / 3;
     const height = Math.hypot(l.atoms[0].x - mid("x"), l.atoms[0].y - mid("y"), l.atoms[0].z - mid("z"));
     const lying = (off: number): File => ({ ...l, atoms: l.atoms.map((a, i) => (i ? a : { el: "C", x: mid("x") + ((a.x - mid("x")) * off) / height, y: mid("y") + ((a.y - mid("y")) * off) / height, z: mid("z") + ((a.z - mid("z")) * off) / height })) });
-    for (const smiles of ["C[C@H](N)C(=O)O", "C[C@@H](N)C(=O)O"]) taken(lying(0.05), smiles);
-    taken(lying(0.25), "C[C@H](N)C(=O)O");
-    refused(lying(0.25), "C[C@@H](N)C(=O)O");
+    const [L, D] = ["C[C@H](N)C(=O)O", "C[C@@H](N)C(=O)O"];
+    const unclear = (file: File, smiles: string) => ordersFromSmiles(file.atoms, file.bonds, smiles).unclear;
+    // (given back with the way it leans: to the one it was, a little past the plane to the other, on it to neither)
+    const centre = (leans: string) => [{ kind: "centre", atoms: [0], leans }];
+    expect([0.05, -0.05, 0].map((off) => unclear(lying(off), L))).toEqual([centre("written"), centre("opposite"), centre("neither")]);
+    expect([0.05, -0.05, 0].map((off) => unclear(lying(off), D))).toEqual([centre("opposite"), centre("written"), centre("neither")]);
+    expect(unclear(lying(0.05), "CC(N)C(=O)O")).toEqual([]);
+    expect(unclear(lying(0.25), L)).toEqual([]);
+    refused(lying(0.25), D);
     // (2-butene turned to a quarter turn)
     const square = across(true, "CCCC");
-    square.atoms[3] = { el: "C", x: 1.42, y: 0.1, z: 1.3 };
-    for (const smiles of ["C/C=C/C", "C/C=C\\C"]) taken(square, smiles);
+    const double = (leans: string) => [{ kind: "double", atoms: [1, 2], leans }];
+    for (const [y, trans, cis] of [[0.1, "opposite", "written"], [-0.1, "written", "opposite"], [0, "neither", "neither"]] as const) {
+      square.atoms[3] = { el: "C", x: 1.42, y, z: 1.3 };
+      expect([unclear(square, "C/C=C/C"), unclear(square, "C/C=C\\C")]).toEqual([double(trans), double(cis)]);
+    }
+    expect(unclear(across(true, "CCCC"), "C/C=C\\C")).toEqual([]);
+    // (penta-2,3-diene with its ends all but in one plane)
+    const allene: File = {
+      atoms: [["C", -2, 1.3, 0], ["C", -1.3, 0, 0], ["C", 0, 0, 0], ["C", 1.3, 0, 0], ["C", 2, 1.3, 0.2]].map(([el, x, y, z]) => ({ el, x, y, z }) as OrdersAtom),
+      bonds: [0, 1, 2, 3].map((k) => ({ a1: k, a2: k + 1, order: 1 })),
+    };
+    expect([unclear(allene, "CC=[C@@]=CC"), unclear(allene, "CC=[C@]=CC")]).toEqual(["written", "opposite"].map((leans) => [{ kind: "allene", atoms: [2], leans }]));
+    // (an imine's hydrogen, which the file has not: nothing there to be unclear)
+    const imine: File = { atoms: across(false, "CCNO").atoms.slice(0, 3), bonds: [0, 1].map((k) => ({ a1: k, a2: k + 1, order: 1 })) };
+    expect(unclear(imine, "[H]/N=C/C")).toEqual([]);
+  });
+
+  it("four groups, three of them nearly in the centre's plane: it leans by all four", () => {
+    // (fluorine, chlorine and bromine round the carbon, the methyl over it: the first three show too little, the four together enough to say which)
+    const round = (el: string, d: number, turn: number) => ({ el, x: d * Math.cos(turn), y: d * Math.sin(turn), z: 0.02 * d });
+    const third = (2 * Math.PI) / 3;
+    const file: File = { atoms: [{ el: "C", x: 0, y: 0, z: 0 }, { el: "C", x: 0, y: 0, z: 1.53 }, round("F", 1.35, 0), round("Cl", 1.77, third), round("Br", 1.94, 2 * third)], bonds: [1, 2, 3, 4].map((a2) => ({ a1: 0, a2, order: 1 })) };
+    const leans = (smiles: string) => ordersFromSmiles(file.atoms, file.bonds, smiles).unclear.map((x) => x.leans);
+    expect([leans("C[C@](F)(Cl)Br"), leans("C[C@@](F)(Cl)Br")]).toEqual([["written"], ["opposite"]]);
+  });
+
+  /** `file` with these of its centres each pushed to a twentieth of an angstrom off its three neighbours' plane, on its own side. */
+  const pressed = <F extends File>(file: F, centres: readonly number[]): F => {
+    const atoms = file.atoms.map((a) => ({ ...a }));
+    // (each in turn, a little at a time: one may be among another's neighbours)
+    for (let turn = 0; turn < 30 * centres.length; turn++) {
+      const c = centres[turn % centres.length];
+      const round = file.bonds.flatMap((b) => (b.a1 === c ? [b.a2] : b.a2 === c ? [b.a1] : [])).map((i) => atoms[i]);
+      const mid = (["x", "y", "z"] as const).map((k) => round.reduce((sum, a) => sum + a[k], 0) / 3);
+      const v = [atoms[c].x - mid[0], atoms[c].y - mid[1], atoms[c].z - mid[2]];
+      const far = Math.hypot(...v);
+      const by = Math.max(0.05, far * 0.9) / far;
+      atoms[c] = { ...atoms[c], x: mid[0] + v[0] * by, y: mid[1] + v[1] * by, z: mid[2] + v[2] * by };
+    }
+    return { ...file, atoms };
+  };
+
+  it("two ends that differ in their lengths, the centre between them nearly flat: not turned round for it to lean as written", () => {
+    // (glyceraldehyde: its C=O stays where the lengths have it, and the other hand's SMILES is said to be the other)
+    const d = fischer("CHO", ["H/OH"], "CH2OH", false);
+    const flat = pressed(d, [d.at[1]]);
+    const carbonyl = d.bonds.findIndex((b) => [b.a1, b.a2].includes(d.at[0]) && [b.a1, b.a2].some((i) => d.atoms[i].el === "O"));
+    for (const [smiles, leans] of [["O=C[C@H](O)CO", "written"], ["O=C[C@@H](O)CO", "opposite"]] as const) {
+      const got = ordersFromSmiles(flat.atoms, flat.bonds, smiles);
+      expect(got.unclear, smiles).toEqual([{ kind: "centre", atoms: [d.at[1]], leans }]);
+      expect(got.bonds[carbonyl].order, smiles).toBe(2);
+    }
+  });
+
+  it("two ends alike, their centres nearly flat and the one between them clear: laid as that one has it, however the others lean", () => {
+    // (ribitol: turned round, its middle centre is the other way)
+    const ribitol = fischer("CH2OH", ["H/OH", "H/OH", "H/OH"], "CH2OH", false);
+    const flat = pressed(ribitol, [ribitol.at[1], ribitol.at[3]]);
+    const leans = (smiles: string) => ordersFromSmiles(flat.atoms, flat.bonds, smiles).unclear.map((x) => x.leans);
+    expect(leans("OC[C@H](O)[C@H](O)[C@H](O)CO")).toEqual(["written", "written"]);
+    expect(leans("OC[C@@H](O)[C@@H](O)[C@@H](O)CO")).toEqual(["written", "written"]);
+    expect(leans("OC[C@@H](O)[C@H](O)[C@@H](O)CO")).toEqual(["opposite", "opposite"]);
+    expect(leans("OC[C@H](O)[C@@H](O)[C@H](O)CO")).toEqual(["opposite", "opposite"]);
+  });
+
+  it("two ends alike, both centres nearly flat: laid the way round in which they lean as the SMILES has them", () => {
+    // (meso-tartaric acid)
+    const acid = fischer("CO2H", ["H/OH", "H/OH"], "CO2H", false);
+    const meso = pressed(acid, [acid.at[1], acid.at[2]]);
+    for (const smiles of ["OC(=O)[C@H](O)[C@H](O)C(=O)O", "OC(=O)[C@@H](O)[C@@H](O)C(=O)O"]) expect(ordersFromSmiles(meso.atoms, meso.bonds, smiles).unclear.map((x) => x.leans), smiles).toEqual(["written", "written"]);
+    // (a chiral one: one of the two leans the other way, whichever way round)
+    expect(ordersFromSmiles(meso.atoms, meso.bonds, "OC(=O)[C@H](O)[C@@H](O)C(=O)O").unclear.map((x) => x.leans).sort()).toEqual(["opposite", "written"]);
   });
 
   it("a mark at an atom with two groups alike says nothing", () => {

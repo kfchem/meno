@@ -2944,11 +2944,15 @@ that draws a molecule in 3D as a formula). Pure logic in
     the tetrahedral centres of every element, a sulfoxide's and a
     phosphorus among them, by their neighbours other than hydrogen;
     double bonds; and an allene or a longer run of double bonds. What the
-    coordinates do not show clearly is taken as the SMILES writes it: a
+    coordinates do not show clearly refuses nothing, and is said: a
     centre flatter than a quarter of a tetrahedron (a carbon some 0.1
     angstroms or less off the plane of three carbons;
     `clearSenseAt`), a double bond's groups within 30 degrees of a quarter
-    turn (`clearTurnAt`). Not compared: a metal's arrangement (`@SP`,
+    turn (`clearTurnAt`). The orders are given, and the card stays to say
+    which atoms those are, by their names in the entry, and whether they
+    lean to the opposite configuration from the SMILES's: the ligand in 3D
+    may then be another stereoisomer than the one named (`unclearSaid`).
+    Not compared: a metal's arrangement (`@SP`,
     `@TB`, `@OH`), a centre with fewer than three neighbours other than
     hydrogen (one marked for its deuterium), and an atropisomer's axis,
     which a SMILES has no mark for. Of two groups that differ
@@ -2958,9 +2962,17 @@ that draws a molecule in 3D as a formula). Pure logic in
     bond order's difference in all (`LENGTHS_PLAIN`).
   - *Hydrogens.* A molecule with none takes the SMILES's charges as they
     are. One that has its hydrogens is protonated as it is: a SMILES with
-    others is refused, naming the atom. In a file that leaves out the
-    hydrogens on carbon, an atom with none may have had them left out, and
-    is not held to it.
+    others is refused, naming the atom. A file may have a part of them:
+    those on N and O alone, or one here and there, as an entry's ligand
+    may. Orders and centres are then compared on the other atoms, the
+    hydrogens that are there are kept, and the SMILES's word is taken for
+    those that are not - carbons without the hydrogens the SMILES gives
+    them, with room left for them (`lacksSome`). One that is there and not
+    in the SMILES is refused, by its name and its atom's.
+  - *Bonds to the chain.* A sugar on an asparagine, an inhibitor on a
+    serine: each bond out of the ligand is in place of a hydrogen or of a
+    group that left. The atom may be written with a hydrogen there or
+    without, not with the OH that left.
   - *Metals.* A pair lent (`->`) is a coordination bond, from its donor. A
     metal written as an ion apart, [Fe+2] beside a porphyrin of two [N-],
     is laid on the metal the molecule has bonded, and each of those bonds
@@ -2969,6 +2981,10 @@ that draws a molecule in 3D as a formula). Pure logic in
     read, by the sentence a SMILES has everywhere; other atoms, how many of
     each; the same atoms joined in another way; other hydrogens; another
     stereoisomer - and selects the characters that show it in its field.
+    Where a ligand has fewer atoms than its SMILES it says that the entry
+    may lack some; or, where the one too many is an OH or a halogen and a
+    carbon of the ligand is bonded to a residue, to write the SMILES
+    without it, by the names of the two atoms.
 - **How it is protonated** (the maintainer's decisions, 2026-10-21 and
   2026-10-22). Its orders known, a molecule without hydrogens has *Add
   hydrogens…* in its menu, and a PDB entry's ligand *Add hydrogens to

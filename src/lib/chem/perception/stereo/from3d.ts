@@ -7,7 +7,7 @@
  * **The tolerances** stay what each reader had, each named where it is used (./geometry's table; `FLAT_ALLENE` here): a move, no answer
  * changes. Which atoms and bonds can carry a configuration is each caller's, as today (its candidates passed in).
  */
-import { CLEAR_CENTRE, CLEAR_TURN, EXACT, FLAT_VOLUME_3D, sideOfLine, signedVolume, torsionSense, volumeSign } from "./geometry";
+import { CLEAR_CENTRE, CLEAR_TURN, EXACT, FLAT_VOLUME_3D, LEANS, sideOfLine, signedVolume, torsionSense, volumeSign } from "./geometry";
 import { runsOf } from "./runs";
 import type { IsomerConfiguration } from "./configuration";
 import type { Axial, Cumulated } from "./types";
@@ -59,25 +59,40 @@ function unitFrom(from: V3, v: V3): V3 | null {
 }
 
 /**
- * A centre's sense where its places show it clearly, else 0: `senseAt` of its first three neighbours, by their directions alone - so that
- * a long bond counts no more than a short one - 0 under `CLEAR_CENTRE`. With four neighbours, every three of them must show the same: a
- * centre whose four all lie to one side of it, as a small cage's may, has no sense that a reader and a writer would agree on.
+ * The volumes a centre's three neighbours span seen from it, or every three of its four, by their directions alone - so that a long bond
+ * counts no more than a short one: each in the order given, or, without the first or the third of four, the other way round, so that a
+ * tetrahedron's four have one sign. None where one of them stands on the centre.
+ */
+function volumesAt(centre: V3, neighbours: readonly V3[]): number[] {
+  const u = neighbours.map((p) => unitFrom(centre, p));
+  if (u.some((x) => !x)) return [];
+  const threes = neighbours.length === 3 ? [[0, 1, 2]] : [[0, 1, 2], [0, 3, 1], [0, 2, 3], [1, 3, 2]];
+  return threes.map(([p, q, r]) => signedVolume(u[p]!, u[q]!, u[r]!));
+}
+
+/**
+ * A centre's sense where its places show it clearly, else 0: `senseAt` of its first three neighbours, by their directions, 0 under
+ * `CLEAR_CENTRE`. With four neighbours, every three of them must show the same: a centre whose four all lie to one side of it, as a small
+ * cage's may, has no sense that a reader and a writer would agree on.
  */
 export function clearSenseAt(centre: V3, neighbours: readonly V3[]): 1 | -1 | 0 {
-  const u = neighbours.map((p) => unitFrom(centre, p));
-  if (u.some((x) => !x)) return 0;
-  // (each three of four, in their order; without the first or the third of them, the other way round)
-  const threes = neighbours.length === 3 ? [[0, 1, 2]] : [[0, 1, 2], [0, 3, 1], [0, 2, 3], [1, 3, 2]];
-  const senses = threes.map(([p, q, r]) => volumeSign(u[p]!, u[q]!, u[r]!, [0, 0, 0], CLEAR_CENTRE));
-  return senses.every((x) => x === senses[0]) ? senses[0] : 0;
+  const senses = volumesAt(centre, neighbours).map((v) => (Math.abs(v) <= CLEAR_CENTRE ? 0 : v > 0 ? 1 : -1));
+  return senses.length && senses.every((x) => x === senses[0]) ? senses[0] : 0;
+}
+
+/** The sense the places of a centre that does not show it clearly (`clearSenseAt`) lean to: the sign of its volumes' sum, 0 under `LEANS`. */
+export function leaningSenseAt(centre: V3, neighbours: readonly V3[]): 1 | -1 | 0 {
+  const sum = volumesAt(centre, neighbours).reduce((s, v) => s + v, 0);
+  return Math.abs(sum) <= LEANS ? 0 : sum > 0 ? 1 : -1;
 }
 
 /**
  * How `p`, bonded to `a`, and `q`, bonded to `b`, stand about the line from `a` to `b`, where the places show it clearly: on one side of
- * it (`cis`), and which way p-a-b-q turns (`sense`, `torsionSense`'s) - each none where the turn is within `CLEAR_TURN` of one that has
- * none: a quarter turn, neither cis nor trans; none or half a turn, neither hand. Both none where either lies on the line.
+ * it (`cis`), and which way p-a-b-q turns (`sense`, `torsionSense`'s) - each none where the turn is within `CLEAR_TURN` (or `least`:
+ * `LEANS`, for the way one that is not clear leans) of one that has none: a quarter turn, neither cis nor trans; none or half a turn,
+ * neither hand. Both none where either lies on the line.
  */
-export function clearTurnAt(a: V3, b: V3, p: V3, q: V3): { cis: boolean | null; sense: 1 | -1 | 0 } {
+export function clearTurnAt(a: V3, b: V3, p: V3, q: V3, least = CLEAR_TURN): { cis: boolean | null; sense: 1 | -1 | 0 } {
   const [axis, u, w] = [unitFrom(a, b), unitFrom(a, p), unitFrom(b, q)];
   const none = { cis: null, sense: 0 } as const;
   if (!axis || !u || !w) return none;
@@ -91,7 +106,7 @@ export function clearTurnAt(a: V3, b: V3, p: V3, q: V3): { cis: boolean | null; 
   if (Math.min(ownMath.hypotOf(m), ownMath.hypotOf(n)) < CLEAR_CENTRE) return none;
   const cos = (m[0] * n[0] + m[1] * n[1] + m[2] * n[2]) / size;
   const sin = signedVolume(axis, m, n) / size;
-  return { cis: Math.abs(cos) < CLEAR_TURN ? null : cos > 0, sense: Math.abs(sin) < CLEAR_TURN ? 0 : torsionSense(p, a, b, q) };
+  return { cis: Math.abs(cos) < least ? null : cos > 0, sense: Math.abs(sin) < least ? 0 : torsionSense(p, a, b, q) };
 }
 
 /** A bond as these read it: its atoms and order. */

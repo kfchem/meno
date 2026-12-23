@@ -3,7 +3,7 @@
  * outside it: the asparagine that holds a glycan, the residue a covalent
  * inhibitor has reacted with. Each such bond stands in place of a hydrogen,
  * or of a group that left, so that whoever counts an atom's bonds must see
- * it: its hydrogens (./protonate).
+ * it: its hydrogens (./protonate), the SMILES it is held to (./bondOrders).
  * By the molecule's bonds, however it came by them: its file's, or by
  * distance. Pure.
  */
@@ -31,6 +31,13 @@ export function bondedOut(m: Bonded, atoms: Iterable<number>): { atom: number; t
 export function roundOf(m: Bonded, atoms: readonly number[]): number[] {
   const first = [...new Set(bondedOut(m, atoms).map((b) => b.to))];
   return [...first, ...new Set(bondedOut(m, [...atoms, ...first]).map((b) => b.to))];
+}
+
+/** An atom of a part of a molecule (`atoms`) as a sentence about that part names it: by its name alone where the part is of one residue - "C14" - else with its residue. */
+export function calledIn(m: Pick<Molecule3D, "atoms" | "biopolymer">, atoms: readonly number[]): (i: number) => string {
+  const bp = m.biopolymer;
+  const one = bp && new Set(atoms.map((i) => bp.residueOf[i])).size === 1;
+  return (i) => (one && bp.names[i]) || atomCalled(m, i);
 }
 
 /** An atom as a sentence names it: by its name in its entry and its residue where it is of an entry - "ND2 of ASN 45 (A)" - or by its element and number, "N3". */

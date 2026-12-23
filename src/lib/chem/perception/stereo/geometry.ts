@@ -16,7 +16,8 @@
  * | `FLAT_VOLUME_DRAWN` | `layout/readBack` | under it: not counted as turned | drawing units (bond lengths) cubed |
  * | `EXACT` | `lonePairsIn3d` (after its angle sum), `pageMirror`, `edit3d`, `compareBonding`, `referenceNumbering` | the exact sign, 0 only at 0 | A^3 |
  * | `HANDED` | `settle` | at or under it: no way round | A^3 (a tetrahedral centre's are some 0.9) |
- * | `CLEAR_CENTRE` | `from3d` `clearSenseAt` (a SMILES laid on a molecule in 3D) | at or under it: not shown | none: of vectors one long |
+ * | `CLEAR_CENTRE` | `from3d` `clearSenseAt` (a SMILES laid on a molecule in 3D) | at or under it: not shown clearly, and said | none: of vectors one long |
+ * | `LEANS` | `from3d` `leaningSenseAt`, `clearTurnAt` (which way what is not clear leans) | at or under it: neither way | as the one above, and the one below |
  * | `CLEAR_TURN` | `from3d` `clearTurnAt` (the same) | under it: not shown | none: the sine of an angle |
  * | `IN_LINE_VOLUME` | `torsionSense` | under it: 0 | its caller's lengths cubed |
  *
@@ -37,13 +38,22 @@ export const EXACT = 0;
 export const HANDED = 0.05;
 /**
  * The least volume of three neighbours' directions, each one long, that shows a centre's sense clearly: a quarter of a regular
- * tetrahedron's, 4 / (3 sqrt 3). A carbon with three carbons then stands some 0.11 angstroms off their plane, not 0.51: no farther than an
- * atom's place may be out by in a protein's crystal structure. And the least sine of the angle between a bond and its group's: some 11
- * degrees.
+ * tetrahedron's, 4 / (3 sqrt 3) = 0.77. A carbon with three carbons then stands some 0.11 angstroms off their plane, not 0.51: no farther
+ * than an atom's place may be out by in a protein's crystal structure. And the least sine of the angle between a bond and its group's:
+ * some 11 degrees.
+ *
+ * Measured over the 501 tetrahedral centres of carbon and sulfur of fifty ligands in crystal structures, of every three of a
+ * centre's neighbours the flattest: most lie between 0.65 and 0.85; three stand apart from all the rest, at 0.12 to 0.13, and the next is
+ * at 0.27. The bound, 0.19, is in that gap: any from 0.14 to 0.26 would tell the same centres from the others.
  */
 export const CLEAR_CENTRE = 1 / (3 * Math.sqrt(3));
 /** The sine of 30 degrees: a double bond's groups turned nearer than this to a quarter turn are not clearly cis or trans, an allene's nearer than this to one plane of neither hand (`FLAT_ALLENE`'s bound, and `runsFrom3d`'s). */
 export const CLEAR_TURN = 0.5;
+/**
+ * What lies between this and `CLEAR_CENTRE`, or `CLEAR_TURN`, shows no configuration clearly but leans to one; under it, to neither: a
+ * carbon some 0.006 angstroms off the plane of its neighbours, which the last digit of a file's places can turn over.
+ */
+export const LEANS = 0.01;
 /** Under this, a torsion's triple product (its caller's lengths cubed) is 0: the four in a plane or a line. */
 export const IN_LINE_VOLUME = 1e-9;
 

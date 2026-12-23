@@ -7,7 +7,7 @@ import type { Molecule3D } from "../store/types";
 import { stillUnknown } from "../utils/completeness";
 import type { Component } from "../../../../lib/chem/ccd";
 import { addHydrogensAsChosen, protonationOf } from "./protonate";
-import { canAddHydrogens, canAskDictionary, canGiveOrders, estimateOrders, hydrogensWaitForOrders, ordersFromDictionary, ordersFromSmiles, ordersRefused, perceiveOrders } from "./bondOrders";
+import { canAddHydrogens, canAskDictionary, canGiveOrders, estimateOrders, hydrogensWaitForOrders, ordersFromDictionary, ordersFromSmiles, ordersRefused, perceiveOrders, unclearSaid } from "./bondOrders";
 
 /** The worker, as these tests have it answer: each request's answer by its name. */
 const answers: Record<string, (args: Record<string, unknown>) => unknown> = {};
@@ -210,6 +210,8 @@ describe("a molecule in 3D's bond orders, sought from its shape", () => {
     const refusal = async (smiles: string) => ordersRefused(await ordersFromSmiles(store, molecule().id, null, smiles).catch((e: unknown) => e));
     expect(await refusal("CC(=O)Q")).toMatchObject({ error: expect.stringMatching(/^This SMILES could not be read: .*[^.]\.$/), place: { at: 6, length: 1 } });
     expect(await refusal("CCO")).toEqual({ error: "No bond orders could be given: the SMILES is not the molecule's: it has 1 O, the molecule 2 O." });
+    // (a molecule by itself, which is no entry's that may lack some)
+    expect(await refusal("OCC(=O)O")).toEqual({ error: "No bond orders could be given: the SMILES is not the molecule's: it has 3 O, the molecule 2 O." });
     expect(await refusal("CC(=O)[O-]")).toEqual({
       error: "No bond orders could be given: the SMILES has other hydrogens than the molecule: its 4th atom, O, has no H in the SMILES and 1 H in the molecule. Write the SMILES protonated as the molecule is, with its charges.",
       place: { at: 6, length: 4 },
@@ -217,6 +219,82 @@ describe("a molecule in 3D's bond orders, sought from its shape", () => {
     // (its place counted without the spaces round it, as the field's is found: ../quickAddSmiles faultInField)
     expect((await refusal("  CC(=O)Q ")).place).toEqual({ at: 6, length: 1 });
     expect((await refusal("  CC(=O)[O-] ")).place).toEqual({ at: 6, length: 4 });
+  });
+
+  /** Two residues of a chain, and an amine whose carbon lies `up` angstroms off the plane of its methyl, its nitrogen and its CH2OH: in one residue, or its CH2OH in another - bonded, where `to` says so, to the second residue. */
+  const amine = (up: number, { two = false, to = null as string | null, more = [] as { el: string; on: string }[] } = {}): Omit<Molecule3D, "id"> => {
+    const names = ["C3B", "C1", "N2", "C4", "O4"];
+    const third = (2 * Math.PI) / 3;
+    const at = (d: number, k: number) => ({ x: 9 + d * Math.cos(k * third), y: d * Math.sin(k * third), z: 0 });
+    const ligand = [{ el: "C", x: 9, y: 0, z: up }, { el: "C", ...at(1.52, 0) }, { el: "N", ...at(1.47, 1) }, { el: "C", ...at(1.52, 2) }, { el: "O", ...at(2.6, 2.2) }];
+    const others = more.map(({ el, on }, k) => ({ el, x: ligand[names.indexOf(on)].x, y: ligand[names.indexOf(on)].y, z: 1.1 + k }));
+    return {
+      atoms: [...entry.atoms.slice(0, 2), ...ligand, ...others],
+      bonds: [...[[0, 1], [0, 2], [0, 3], [3, 4]].map(([p, q]) => ({ a1: p + 2, a2: q + 2, order: 1 })), ...(to ? [{ a1: 1, a2: 2 + names.indexOf(to), order: 1 }] : []), ...more.map(({ on }, k) => ({ a1: 2 + names.indexOf(on), a2: 7 + k, order: 1 }))],
+      at: { x: 0, y: 0 },
+      bondOrders: "unknown",
+      biopolymer: {
+        names: ["CA", "CA", ...names, ...more.map((_, k) => `H${k + 1}`)],
+        residueOf: [0, 1, 2, 2, 2, two ? 3 : 2, two ? 3 : 2, ...more.map(({ on }) => (two && names.indexOf(on) > 2 ? 3 : 2))],
+        residues: [...entry.biopolymer!.residues, { name: "LIH", chain: "A", seq: 102, iCode: "", standard: false }],
+        structure: [null, null, null, null],
+      },
+    };
+  };
+  const given = (m: Omit<Molecule3D, "id">, smiles: string) => {
+    const { store, molecule } = editor(m);
+    return ordersFromSmiles(store, molecule().id, 2, smiles);
+  };
+
+  it("from a SMILES, a centre nearly flat in the entry: given, and said by its name there, with the way it leans", async () => {
+    const [one, other] = ["C[C@H](N)CO", "C[C@@H](N)CO"];
+    const leans = "The bond orders are given. C3B is nearly flat in the coordinates, and leans to the opposite configuration from the SMILES's: the ligand in 3D may be another stereoisomer.";
+    const taken = "The bond orders are given. C3B is nearly flat in the coordinates, which do not show its configuration clearly: it is taken as the SMILES writes it.";
+    // (seen from the side it is pushed to, where its hydrogen would be, the methyl, the nitrogen and the CH2OH run anticlockwise: `@@`, by which those after the methyl - the hydrogen, the nitrogen, the CH2OH - run clockwise seen from it)
+    expect([await given(amine(0.05), one), await given(amine(0.05), other)]).toEqual([leans, taken]);
+    expect([await given(amine(-0.05), one), await given(amine(-0.05), other)]).toEqual([await given(amine(0.05), other), await given(amine(0.05), one)]);
+    expect(await given(amine(0), one)).toBe("The bond orders are given. The coordinates do not show the configuration of C3B: it is taken as the SMILES writes it.");
+    // (nothing to know: no mark there; and a centre that is clear)
+    expect(await given(amine(0.05), "CC(N)CO")).toBeNull();
+    expect(await Promise.all([one, other].map((x) => given(amine(0.5), x).then(String, () => "refused"))).then((x) => x.sort())).toEqual(["null", "refused"]);
+    // (a ligand of two residues: by its residue too)
+    expect(await given(amine(0, { two: true }), one)).toMatch(/configuration of C3B of LIG 101 \(A\): it is/);
+  });
+
+  it("what is said of several places at once, each kind in its own sentence", () => {
+    const name = (k: number) => `C${k}`;
+    const said = unclearSaid(
+      [
+        { kind: "centre", atoms: [1], leans: "written" },
+        { kind: "centre", atoms: [2], leans: "opposite" },
+        { kind: "double", atoms: [3, 4], leans: "opposite" },
+        { kind: "allene", atoms: [5], leans: "opposite" },
+        { kind: "centre", atoms: [6], leans: "written" },
+        { kind: "double", atoms: [7, 8], leans: "written" },
+        { kind: "double", atoms: [9, 10], leans: "neither" },
+        { kind: "centre", atoms: [11], leans: "neither" },
+        { kind: "centre", atoms: [12], leans: "written" },
+      ],
+      name,
+      "the molecule",
+    );
+    expect(said!.split(/(?<=\.) /)).toEqual([
+      "The bond orders are given.",
+      "C2 and C5 are nearly flat in the coordinates, and lean to the opposite configuration from the SMILES's: the molecule in 3D may be another stereoisomer.",
+      "The double bond C3=C4 is turned about half way between cis and trans in the coordinates, and leans to the opposite configuration from the SMILES's: the molecule in 3D may be another stereoisomer.",
+      "C1, C6 and C12 are nearly flat in the coordinates, which do not show their configurations clearly: they are taken as the SMILES writes them.",
+      "The double bond C7=C8 is turned about half way between cis and trans in the coordinates: it is taken as the SMILES writes it.",
+      "The coordinates do not show the configurations of the double bond C9=C10 and C11: they are taken as the SMILES writes them.",
+    ]);
+    expect(unclearSaid([], name, "the molecule")).toBeNull();
+  });
+
+  it("from a SMILES, a ligand bonded to a residue, or with a hydrogen here and there: by what it is bonded to, and by their names", async () => {
+    // (its CH2OH's carbon on the residue in place of the OH: here the methyl's)
+    await expect(given(amine(0.5, { to: "C1" }), "OCC(N)CO")).rejects.toThrow("it has 2 O, the ligand 1 O. C1 is bonded to CA of ALA 2 (A): write the SMILES without the OH that this bond replaced");
+    await expect(given(amine(0.5), "OCC(N)CO")).rejects.toThrow("it has 2 O, the ligand 1 O. The entry may lack atoms of the ligand: write the SMILES of those it has");
+    expect(await given(amine(0.5, { more: [{ el: "H", on: "C1" }] }), "CC(N)CO")).toBeNull();
+    await expect(given(amine(0.5, { more: [{ el: "H", on: "C4" }] }), "CC(N)[C]O")).rejects.toThrow("the ligand has 1 H on its C4 (H1), and the SMILES no H there, on its 4th atom, C. Write the SMILES with the hydrogens the ligand has");
   });
 
   it("from the dictionary: every residue it has, as one undo step - and nothing where the chemist says no to the network", async () => {
