@@ -6,7 +6,7 @@
  */
 import { AROMATIC } from "../aromatic";
 import { elementOf, endsAsDrawn } from "../chalcogenEnds";
-import { drawnRoundMetal } from "../elements";
+import { arrangedCentre, cagesCorner, drawnRoundMetal } from "../elements";
 import { canonicalSearched, canonicalWritten, settingCisTrans, symmetryClasses, type SymmetryInput } from "../symmetry";
 import { CENTRE_ELEMENTS, inSmallRing } from "./candidates";
 import { lonePairCentres, trigonalEnd } from "./lonePairs";
@@ -37,7 +37,7 @@ export type Blank = (
   | { kind: "biaryl"; at: number }
   | { kind: "bond"; at: number; refs: [number, number] }
   | { kind: "axis" | "cumulated"; ends: [number, number]; refs: [number, number] }
-  | { kind: "metal"; at: number; pairings: (readonly [number, number])[][] }
+  | { kind: "metal"; at: number; pairings: (readonly [number, number])[][]; mainGroup?: { given: boolean } }
 ) & { own: number[]; sides: number[][] };
 
 /**
@@ -51,7 +51,10 @@ export type Blank = (
  * `trigonalEnd`), in no ring of seven or fewer (./candidates `inSmallRing`); and a
  * run of cumulated double bonds between two carbons, each with a group -
  * even, an axis; odd, a cis or trans. A biaryl's axis is none: only a
- * drawing states one (ST-1.7).
+ * drawing states one (ST-1.7). A main-group atom of six bonds
+ * (../elements `arrangedCentre`) stands among the metals, `mainGroup`, its
+ * arrangement given or not: given where it sets nothing, it is taken off
+ * (`filledIn`), as a biaryl's axis is.
  */
 export function blanksOf(g: SymmetryInput): Blank[] {
   const n = g.atoms.length;
@@ -111,11 +114,12 @@ export function blanksOf(g: SymmetryInput): Blank[] {
   //  across that the ligand joins by a ring of `CHELATE_RING` atoms or fewer, the metal counted - a chelate's two ends
   //  are never across, a porphyrin's opposite N may be. Bonds through the metal are not the ligand's: `ligandNear` from a
   //  donor walks no further than the metal)
-  const arranged = new Set((g.arrangements ?? []).map((x) => x.metal));
+  const arranged = new Map((g.arrangements ?? []).map((x) => [x.metal, x.pairs]));
   const orderAt = new Map(g.bonds.map((b) => [b.a < b.b ? `${b.a},${b.b}` : `${b.b},${b.a}`, b.order]));
   for (let m = 0; m < n; m++) {
     const donors = around[m];
-    if (!isMetal(element(m)) || arranged.has(m) || hs(m) || (donors.length !== 4 && donors.length !== 6)) continue;
+    const mainGroup = !isMetal(element(m));
+    if (!arrangedCentre(element(m), donors.length) || (mainGroup ? cagesCorner(donors, (i) => around[i]) : arranged.has(m)) || hs(m)) continue;
     const joined = (p: number, q: number) => ligandNear(around, m, p, q, CHELATE_RING - 2);
     const unjoined = pairingsOf(donors).filter((pairing) => pairing.every(([p, q]) => !joined(p, q)));
     // (and two donors a third holds flat across from each other in every pairing: a porphyrin's opposite N, terpyridine's
@@ -123,7 +127,7 @@ export function blanksOf(g: SymmetryInput): Blank[] {
     const held = donors.length === 6 ? heldFlat(m, donors, around, (p, q) => orderAt.get(p < q ? `${p},${q}` : `${q},${p}`) ?? 1, element) : [];
     const across = unjoined.filter((pairing) => held.every(([p, q]) => pairing.some(([x, y]) => (x === p && y === q) || (x === q && y === p))));
     const pairings = across.length ? across : unjoined;
-    if (pairings.length) out.push({ kind: "metal", at: m, pairings, own: [m], sides: [donors] });
+    if (pairings.length) out.push({ kind: "metal", at: m, pairings, own: [m], sides: [donors], ...(mainGroup ? { mainGroup: { given: arranged.has(m) } } : {}) });
   }
   // (a biaryl's axis drawn: no place of its own when blank - only a drawing states one - so where it sets nothing, its
   //  plain form is no axis at all, as a biaryl drawn with none)
@@ -149,7 +153,8 @@ export function given(g: SymmetryInput, b: Exclude<Blank, { kind: "metal" }>, up
  */
 export function valuesOf(g: SymmetryInput, b: Blank): SymmetryInput[] {
   if (b.kind !== "metal") return [given(g, b, true), given(g, b, false)];
-  return b.pairings.map((pairs) => ({ ...g, arrangements: [...(g.arrangements ?? []), { metal: b.at, pairs }] }));
+  const others = (g.arrangements ?? []).filter((x) => x.metal !== b.at);
+  return b.pairings.map((pairs) => ({ ...g, arrangements: [...others, { metal: b.at, pairs }] }));
 }
 
 /** Every way of pairing off `donors` (four: three ways; six: fifteen), each pair lower first. */
@@ -291,7 +296,13 @@ function unconfigured(g: SymmetryInput): SymmetryInput {
  * its donors are across from each other - is such a place too, its values
  * every pairing that can be (none with a chelate's two ends across): filled
  * where all of them write one text (PtCl4 2-, Pt(en)Cl2, [Co(en)3]3+), open
- * where they do not (cisplatin with none given).
+ * where they do not (cisplatin with none given). A main-group atom of six
+ * bonds - SF6's, SF4Cl2's - is one too, but never filled: where every
+ * pairing writes one text it is written with none, one given there taken
+ * off (SF5Cl, a tris(catecholato)phosphate), so that a structure in which
+ * none is given is written as it is without any such reading; where they
+ * do not (cis- and trans-SF4Cl2), one given is written and none given is
+ * open.
  *
  * A biaryl's axis is no such place when blank - only a drawing states one -
  * so one drawn that sets nothing (a 2,6-dimethylphenyl's) is the one thing
@@ -327,7 +338,13 @@ export function filledIn(input: SymmetryInput): { input: SymmetryInput; complete
   //  sense picked by the order the atoms came in would where a search runs out of steps - Pd(PPh3)4, found in review)
   const every = blanksOf(unconfigured(g));
   const constitution = symmetryClasses(unconfigured(input));
-  const own = new Set(every.flatMap((b) => b.own));
+  // (a main-group atom of six bonds: a place of the groups that hold it only while its arrangement is given)
+  const plainSix = new Set<number>();
+  // (one given at a main-group atom that is no such place - a cage's corner, a tripod's - says nothing)
+  const six = new Set(every.flatMap((b) => (b.kind === "metal" && b.mainGroup ? [b.at] : [])));
+  const says = (m: number) => six.has(m) || isMetal(elementOf(g.atoms[m].el));
+  if (g.arrangements?.some((x) => !says(x.metal))) g = { ...g, arrangements: g.arrangements.filter((x) => says(x.metal)) };
+  const placed = (b: Blank) => b.kind !== "metal" || !b.mainGroup || (g.arrangements ?? []).some((x) => x.metal === b.at);
   const plainAt = new Set<number>();
   const plainBond = new Set<number>();
   const settledHere = (b: Blank) => (b.kind === "centre" && plainAt.has(b.at)) || (b.kind === "bond" && plainBond.has(b.at));
@@ -335,17 +352,21 @@ export function filledIn(input: SymmetryInput): { input: SymmetryInput; complete
   //  structure, so two groups alike but for it are alike - and three tert-butyls on one carbon settle it, their own centres
   //  settled first: tri-tert-butylmethanol. And a cage's bridgehead two of whose bridges are alike: `bridgesAlike`)
   for (;;) {
-    const places = new Set(every.filter((b) => !settledHere(b)).flatMap((b) => b.own));
+    const places = new Set(every.filter((b) => !settledHere(b) && placed(b)).flatMap((b) => b.own));
     const alike = groupsAlike(g, places, constitution);
     const bridges = bridgesAlike(g, places, constitution);
     const more = every.filter(
       (b) => !settledHere(b) && (b.kind === "centre" || b.kind === "bond") && b.sides.some((side, k) => ends(side) || alike(b.own[k] ?? b.own[0], side) || bridges(b.own[k] ?? b.own[0], side)),
     );
-    if (!more.length) break;
+    // (and a main-group atom of six bonds all but one of whose groups are alike as wholes, as a metal's below: SF6, SF5Cl)
+    const moreSix = every.flatMap((b) => (b.kind === "metal" && b.mainGroup && !plainSix.has(b.at) && alike.allButOne(b.at, b.sides[0]) ? [b.at] : []));
+    if (!more.length && !moreSix.length) break;
     for (const b of more) {
       if (b.kind === "centre") plainAt.add(b.at);
       else if (b.kind === "bond") plainBond.add(b.at);
     }
+    for (const m of moreSix) plainSix.add(m);
+    if (g.arrangements?.some((x) => plainSix.has(x.metal))) g = { ...g, arrangements: g.arrangements.filter((x) => !plainSix.has(x.metal)) };
     g = { ...g, atoms: g.atoms.map(({ tetra, ...a }, i) => (plainAt.has(i) || !tetra ? a : { ...a, tetra })), bonds: g.bonds.map(({ stereo, ...b }, k) => (plainBond.has(k) || !stereo ? b : { ...b, stereo })) };
   }
   const settled = every.filter(settledHere);
@@ -354,8 +375,9 @@ export function filledIn(input: SymmetryInput): { input: SymmetryInput; complete
   //  carries no sense: one given taken off, none filled in, and no search - RhCl(PPh3)3's ran out of steps, found in review.
   //  A place inside those groups that
   //  sets nothing whatever else is given - each PPh3's P - is no place for this: however it is, the groups stay alike)
+  const own = new Set(every.filter(placed).flatMap((b) => b.own));
   const loose = groupsAlike(g, new Set([...own].filter((x) => !settled.some((b) => b.own.includes(x)))), constitution);
-  const plainMetal = new Set(every.flatMap((b) => (b.kind === "metal" && loose.allButOne(b.at, b.sides[0]) ? [b.at] : [])));
+  const plainMetal = new Set([...plainSix, ...every.flatMap((b) => (b.kind === "metal" && !b.mainGroup && loose.allButOne(b.at, b.sides[0]) ? [b.at] : []))]);
   if (plainMetal.size) g = { ...g, arrangements: (g.arrangements ?? []).filter((x) => !plainMetal.has(x.metal)) };
   // (said to whoever asks whether a metal is open - `arrangementOpen`: settled so, it is not)
   const settledMetals = [...plainMetal];
@@ -364,7 +386,8 @@ export function filledIn(input: SymmetryInput): { input: SymmetryInput; complete
   //  configuration again once another place was filled: (4-methylcyclohexylidene)acetic acid's C=C filled and then its C4,
   //  one enantiomer's text for a writing that states neither; an allene ending in that ring likewise)
   const leftNone = new Set<string>();
-  const noneKey = (b: Blank) => (b.kind === "bond" ? `b${b.at}` : b.kind === "cumulated" || b.kind === "axis" ? `${b.kind[0]}${b.ends.join(",")}` : null);
+  const noneKey = (b: Blank) =>
+    b.kind === "bond" ? `b${b.at}` : b.kind === "cumulated" || b.kind === "axis" ? `${b.kind[0]}${b.ends.join(",")}` : b.kind === "metal" && b.mainGroup ? `m${b.at}` : null;
   // (the places left: those not settled so)
   const open = (b: Blank) => !settledHere(b) && !(b.kind === "metal" && plainMetal.has(b.at)) && !leftNone.has(noneKey(b) ?? "");
   // (an axis or a cumulene of alike end atoms: filled, as before)
@@ -423,6 +446,15 @@ export function filledIn(input: SymmetryInput): { input: SymmetryInput; complete
       // (one text is one structure, whether the search finished or not: it writes the whole of it)
       if (!d) {
         const none = noneKey(b);
+        // (a main-group atom's arrangement that sets nothing: given, the structure is the one given none there, read again as that;
+        //  not given, left with none)
+        if (b.kind === "metal" && b.mainGroup) {
+          if (b.mainGroup.given) {
+            const again = filledIn({ ...input, arrangements: (input.arrangements ?? []).filter((x) => x.metal !== b.at) });
+            return { ...again, complete: again.complete && complete, searches: again.searches + searches };
+          }
+          settledMetals.push(b.at);
+        }
         if (none) leftNone.add(none);
         next = b.kind === "biaryl" ? { ...g, axes: g.axes!.filter((_, i) => i !== b.at) } : none ? g : values[0];
         text = b.kind === "biaryl" || none ? undefined : u.complete ? u.text : undefined;

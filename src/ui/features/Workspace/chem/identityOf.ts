@@ -9,10 +9,12 @@
  * with its arrow is the one drawn with its charges.
  */
 import { identity, identityText, type IdentityGroup, type IdentityInput } from "../../../../lib/chem/identity";
-import { earlierPicture, pairingDrawn, pairsDrawnAcross, pairsOf } from "../../../../lib/chem/arrangement";
+import { arrangedCentre, earlierPicture, pairingDrawn, pairsDrawnAcross, pairsOf } from "../../../../lib/chem/arrangement";
+import { cagesCorner } from "../../../../lib/chem/perception/elements";
 import { isMetal, squarePlanarMetal, type Arranged } from "../../../../lib/layout/perceive";
-import { implicitHydrogens, valencesAt } from "../../../../lib/chem/molecule";
+import { implicitHydrogens } from "../../../../lib/chem/molecule";
 import { ARRANGED, arrangementAs } from "../utils/arrangement";
+import { donorValence } from "./arrangementsMarked";
 import { readStereo } from "../../../../lib/layout/drawn";
 import { bondsFromRight } from "../../../../lib/layout/names";
 import { saidOf } from "../../../../lib/chem/perception/stereo/compare";
@@ -246,8 +248,11 @@ const X_SLACK = 22.5;
  * marked "Which donors are next to each other is not given", as Meno lays
  * one out where nothing gave its arrangement. Any other upright cross
  * states no geometry, and is read as none; so is any metal still carrying
- * that mark, of four donors or six. None where the drawing does not say
- * which pairing.
+ * that mark, of four donors or six. A main-group atom of six bonds
+ * (lib/chem/perception/elements `arrangedCentre`: SF4Cl2's S) is read as a
+ * metal of six. None where the drawing does not say which pairing, nor
+ * where a hydrogen on the centre is counted and not drawn: the drawing
+ * then does not say where it is.
  */
 export function arrangementsDrawn(
   drawing: ReturnType<typeof drawingOf>,
@@ -264,7 +269,7 @@ export function arrangementsDrawn(
   const out: Arranged[] = [];
   drawing.atoms.forEach((a, m) => {
     const donors = around[m];
-    if (!isMetal(a.el ?? "") || (donors.length !== 4 && donors.length !== 6) || a.hs) return;
+    if (!arrangedCentre(a.el ?? "", donors.length) || a.hs || (!isMetal(a.el ?? "") && cagesCorner(donors, (i) => around[i]))) return;
     if (donors.some((d) => ownMath.hypot(drawing.atoms[d].x - a.x, drawing.atoms[d].y - a.y) < 1e-6)) return;
     const angle = donors.map((d) => ownMath.atan2(drawing.atoms[d].y - a.y, drawing.atoms[d].x - a.x));
     // (one Meno laid out with nothing given, still marked so: none, however drawn - four donors or six)
@@ -336,7 +341,7 @@ function surelySquare(drawing: ReturnType<typeof drawingOf>, m: number, around: 
       order: (p, q) => order.get(p < q ? `${p},${q}` : `${q},${p}`) ?? 1,
     },
     m,
-    (el, charge) => valencesAt(el, charge)[0],
+    donorValence,
     bridged,
   );
   return !!sq?.sure;

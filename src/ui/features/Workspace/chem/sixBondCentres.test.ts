@@ -38,8 +38,7 @@ function drawn(centre: string, spokes: readonly Spoke[]): Model {
 const six = (els: readonly string[]) => drawn("S", els.map((el, k) => ({ el, at: 60 * k })));
 
 /** The atoms round the centre that lie across from each other as drawn (within 30 degrees of a straight line), each pair by its elements. */
-function across(m: Model): string[] {
-  const c = m.atoms[0];
+function across(m: Model, c = m.atoms[0]): string[] {
   const round = m.bonds.filter((b) => b.a === c.id || b.b === c.id).map((b) => m.atoms.find((a) => a.id === (b.a === c.id ? b.b : b.a))!);
   const t = round.map((a) => Math.atan2(a.y - c.y, a.x - c.x));
   const out: string[] = [];
@@ -77,12 +76,15 @@ describe("a main-group centre of six bonds: its bonds across kept as drawn, and 
     expect(readMarks(arrangementsMarked(cage)).atoms.get(1)).toBeUndefined();
   });
 
-  it("trans-SF4Cl2 typed with its octahedral mark, which Meno does not keep, is refused saying so; typed with none, it comes marked not given", { timeout: 120000 }, async () => {
+  it("trans-SF4Cl2 typed with its octahedral mark is drawn trans, with nothing said; typed with none, it comes marked not given", { timeout: 120000 }, async () => {
     forgetLaidOut();
     const { structureFromSmiles } = await import("./fromSmiles");
-    // (the mark: OH1 puts the first neighbour across the last - the two Cl across each other - which Meno reads only on a metal)
-    const smiles = "Cl[S@OH1](F)(F)(F)(F)Cl";
-    await expect(structureFromSmiles(smiles, MENO)).rejects.toMatchObject({ name: "SmilesNotRead", message: "This SMILES could not be read: [S@OH1] has a mark Meno reads only on a metal." });
+    // (the mark: OH1 puts the first neighbour across the last - the two Cl across each other - and OH3 across the fourth: cis)
+    const sulfur = (m: Model) => m.atoms.find((a) => a.el === "S")!;
+    const trans = await structureFromSmiles("Cl[S@OH1](F)(F)(F)(F)Cl", MENO);
+    expect([across(trans, sulfur(trans)), markedAt(trans, "S")]).toEqual([["Cl-Cl", "F-F", "F-F"], undefined]);
+    const cis = await structureFromSmiles("Cl[S@OH3](F)(F)(F)(F)Cl", MENO);
+    expect([across(cis, sulfur(cis)), markedAt(cis, "S")]).toEqual([["Cl-F", "Cl-F", "F-F"], undefined]);
     // (with no mark: cis or trans, nobody gave it - marked so, never drawn one way with nothing said)
     expect(markedAt(await structureFromSmiles("ClS(F)(F)(F)(F)Cl", MENO), "S")).toBe(BONDED_ARRANGEMENT_SAID);
     // (and SF6 typed: one arrangement, nothing to say)

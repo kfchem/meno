@@ -4,8 +4,9 @@
  */
 import { valencesAt } from "../../../../lib/chem/molecule";
 import { isMetal, squarePlanarMetal, type FourView } from "../../../../lib/layout/perceive";
-import { arrangementOpen, symmetryOrbits, type IdentityInput } from "../../../../lib/chem/identity";
+import { arrangementOpen, type IdentityInput } from "../../../../lib/chem/identity";
 import { arrangedCentre } from "../../../../lib/chem/arrangement";
+import { cagesCorner } from "../../../../lib/chem/perception/elements";
 import type { Model } from "../store/types";
 import { arrangementAs, arrangementSaid } from "../utils/arrangement";
 import { drawingOf } from "./drawing";
@@ -13,34 +14,42 @@ import { drawingOf } from "./drawing";
 const pairKey = (p: number, q: number) => (p < q ? `${p},${q}` : `${q},${p}`);
 
 /**
- * Whether metal `a`'s arrangement is one a drawing nobody made would state though nothing gave it - the one place this is decided,
- * for a layout and for a drawing kept as it came: a surely square-planar centre (`squarePlanarMetal`, chelated or not: Pt(gly)2) or
- * a metal of six donors, bound to no pi system's centre and to no other metal, whose arrangement identity's own test leaves open
- * (lib/chem/identity `arrangementOpen`: the whole structure `input`, so that two donors alike next to the metal and different
- * ligands further out are told apart - [Pt(NH2Me)2(NH2Et)2]2+).
+ * Whether centre `a`'s arrangement is one a drawing nobody made would state though nothing gave it - the one place this is decided,
+ * for a layout and for a drawing kept as it came: a surely square-planar centre (`squarePlanarMetal`, chelated or not: Pt(gly)2), a
+ * metal of six donors, or a main-group atom of six bonds (SF4Cl2's S), bound to no pi system's centre and to no metal, whose
+ * arrangement identity's own test leaves open (lib/chem/identity `arrangementOpen`: the whole structure `input`, so that two donors
+ * alike next to the metal and different ligands further out are told apart - [Pt(NH2Me)2(NH2Et)2]2+). A hydrogen counted on the
+ * centre and not drawn is a donor as any other (PtHCl(PMe3)2 with its H in the metal's label), whose place no drawing of it shows.
  */
 export function arrangementNotGiven(input: IdentityInput, v: FourView, a: number): boolean {
   const nb = v.neighbours(a);
   if (nb.some((d) => v.el(d) === "*" || isMetal(v.el(d)))) return false;
-  // (a main-group centre of six bonds - SF4Cl2 - whose bonds could lie round it more ways than one: identity holds no arrangement of
-  //  one yet, so its own test cannot be asked; its atoms alike by the whole structure's symmetry (lib/chem/identity
-  //  `symmetryOrbits`) can - every arrangement of six alike, or of five alike and one, is one, any other is more)
-  if (!isMetal(v.el(a))) {
-    if (!arrangedCentre(v.el(a), nb.length)) return false;
-    const { orbit } = symmetryOrbits(input);
-    const alike = new Map<number, number>();
-    for (const d of nb) alike.set(orbit[d], (alike.get(orbit[d]) ?? 0) + 1);
-    return Math.max(...alike.values()) < 5;
-  }
-  if (nb.length === 4 && !squarePlanarMetal(v, a, (el, charge) => valencesAt(el, charge)[0], true)?.sure) return false;
-  if (nb.length !== 4 && nb.length !== 6) return false;
+  const donors = nb.length + v.hs(a);
+  if (!arrangedCentre(v.el(a), donors) || (!isMetal(v.el(a)) && cagesCorner(nb, v.neighbours))) return false;
+  if (donors === 4 && !squarePlanarMetal(hydrogensAsAtoms(v, a), a, donorValence, true)?.sure) return false;
   return arrangementOpen(input, a);
+}
+
+/** The valence a metal's oxidation state is counted by, of a donor `el` (`squarePlanarMetal`): a hydrogen's one, a hydride as a chloride. */
+export const donorValence = (el: string, charge: number): number | undefined => (el === "H" ? 1 : valencesAt(el, charge)[0]);
+
+/** `v` with the hydrogens counted on atom `a` atoms of their own, numbered below nought. */
+function hydrogensAsAtoms(v: FourView, a: number): FourView {
+  const hs = v.hs(a);
+  if (!hs) return v;
+  return {
+    el: (i) => (i < 0 ? "H" : v.el(i)),
+    charge: (i) => (i < 0 ? 0 : v.charge(i)),
+    hs: (i) => (i < 0 || i === a ? 0 : v.hs(i)),
+    neighbours: (i) => (i < 0 ? [a] : i === a ? [...v.neighbours(a), ...Array.from({ length: hs }, (_, k) => -1 - k)] : v.neighbours(i)),
+    order: (p, q) => (p < 0 || q < 0 ? 1 : v.order(p, q)),
+  };
 }
 
 /**
  * `model` kept as it came - a plugin's drawing of a typed SMILES or of a molecule in 3D, which could not be laid out anew - with each
- * surely square-planar centre whose donors can lie round it more than one way - and each metal of six donors that could be set
- * round it with other pairs across - each where `arrangementNotGiven` says so - marked "which donors are next to each other is not
+ * surely square-planar centre whose donors can lie round it more than one way - and each metal of six donors, or main-group atom
+ * of six bonds, that could be set round it with other pairs across - each where `arrangementNotGiven` says so - marked "which donors are next to each other is not
  * given", as a layout of it would mark it (`relayoutFrom`): nobody gave its arrangement, wherever the plugin put its donors. The
  * same model where there is none.
  */

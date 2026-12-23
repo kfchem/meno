@@ -1257,12 +1257,19 @@ they hang from.
   A main-group atom of six bonds in a drawing nobody made - SF4Cl2,
   [PF4Cl2]-, SF3Cl3 - is marked so too, in its own words, "Which of its
   bonded atoms are next to each other is not given." (a metal's keep
-  "donors"), its octahedral mark in a SMILES
-  (@OH1 to @OH30, which Meno reads only at a metal) given or not: Meno
-  keeps no arrangement of one yet, so its picture is one nobody gave. Not
+  "donors"); given by an octahedral mark in the SMILES (@OH1 to @OH30), it
+  is drawn on six spokes as the mark pairs them, unmarked, as a metal of
+  six is. Not marked
   where every way is one (SF6, SF5Cl: its atoms alike by the whole
   structure's symmetry, six or five of them). Drawn by the chemist, it is
   kept as drawn, unmarked, as a metal is.
+  A hydrogen on such a centre is a donor like any other where it is drawn
+  as an atom or written as one, `[H]`: it has its place in the X, the
+  cross or the six spokes, and counts one toward the oxidation state.
+  Counted on the metal instead - "PtH", `[PtH]` - it is at no place: the
+  arrangement is not given wherever the other donors lie, and the drawing
+  Meno makes of it, by Clean-up too, is marked so where there could be
+  two.
   How its spokes are laid out is section 7's. Donors are told apart, here and for
   four, as ligands - all each carries, not only the atom on the metal:
   [Pt(NH2Me)2(NH2Et)2]2+ is two and two, [Co(NH2Me)4(NH2Et)2]3+ four and

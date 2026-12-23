@@ -1119,14 +1119,19 @@ drawn, aromatic rings as one form.* What that means, plainly:
   centres, double bonds' cis or trans - so that which ligand is across
   which donor is kept with the hand of each: PtCl(L)3 with two L of one
   hand and one of the other, the odd one across Cl or beside it, is two
-  stereoisomers. A main-group atom of six bonds (SF4Cl2) carries no
-  arrangement yet (below, *what identity joins*); a drawing nobody made
-  marks it "Which of its bonded atoms are next to each other is not
-  given". A hydrogen counted in a metal's label, or written inside its
-  bracket (`[PtH]`), has no place among the donors: such a metal is given
-  no arrangement and no mark, so cis- and trans-PtHCl(PMe3)2 drawn so are
-  one structure; with the H drawn as an atom of its own, bonded to the
-  metal, they are two. As for a centre, an arrangement that sets
+  stereoisomers. A main-group atom of six bonds is read as a metal of six
+  donors is (`arrangedCentre`): cis- and trans-SF4Cl2, fac- and
+  mer-SF3Cl3 are two structures each pair, drawn on six spokes, written
+  with an `@OH` or in 3D. Its text says the arrangement only where one is
+  given and sets something; given none, it is the third structure below,
+  and SF6 and SF5Cl have none. (An atom of six bonds that is a corner of
+  a cage - a phosphorus in a carborane - is no such centre.) A hydrogen
+  bonded to the centre has its place like any other donor where it is
+  drawn as an atom, written as `[H]` or placed in 3D: cis- and
+  trans-PtHCl(PMe3)2, fac- and mer-IrH3(PMe3)3 are two structures each
+  pair. Counted in the metal's label, or written inside its bracket
+  (`[PtH]`), it has none: the arrangement is not given, wherever the other
+  donors lie, and the structure is neither isomer. As for a centre, an arrangement that sets
   nothing is filled in: PtCl4 2-, PtCl3(NH3)-, [Co(NH3)6]3+, Pt(en)Cl2
   and [Co(en)3]3+ are one structure each, given or not. A metal all of
   whose donors, or all but one, are groups alike as wholes (each hanging
@@ -1152,11 +1157,7 @@ drawn, aromatic rings as one form.* What that means, plainly:
     another place that is set, structures that differ by a hand are
     joined though they are not mirror images: two metals of six donors
     sharing an edge, their axial donors on one side of the bridges' plane
-    or on opposite sides, are one structure where they are two compounds;
-  - the arrangement of a main-group atom of six bonds: cis- and
-    trans-SF4Cl2, fac- and mer-SF3Cl3 are one structure each pair;
-  - a metal's hydride counted in its label or bracket, not drawn as an
-    atom (above): its cis and trans forms are one structure.
+    or on opposite sides, are one structure where they are two compounds.
 
   For a step that judges structures drawn by identity - *Remove duplicates* on
   structures drawn, *Same as* - two such compounds are counted as one:

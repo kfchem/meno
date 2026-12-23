@@ -241,8 +241,19 @@ describe("a metal's square-planar or octahedral mark, read as which neighbours a
     expect(across("Cl[Pt@SP3](N)(N)Cl")).toEqual(["Cl-Cl", "N-N"]);
   });
 
-  it("is refused where it cannot be read - not a metal, an H among the neighbours, the wrong count - and read wherever a SMILES is read", () => {
-    expect(() => readSmiles("F[S@OH1](F)(F)(F)(F)F")).toThrow(/has a mark Meno reads only on a metal/);
+  it("is read at a main-group atom of six bonds: cis- and trans-SF4Cl2, fac- and mer-SF3Cl3; a bare @ there is OH1", () => {
+    expect(across("Cl[S@OH1](F)(F)(F)(F)Cl")).toEqual(["Cl-Cl", "F-F", "F-F"]);
+    expect(across("Cl[S@OH3](F)(F)(F)(F)Cl")).toEqual(["Cl-F", "Cl-F", "F-F"]);
+    expect(across("Cl[S@](F)(F)(F)(F)Cl")).toEqual(["Cl-Cl", "F-F", "F-F"]);
+    expect(across("F[S@OH1](F)(F)(Cl)(Cl)Cl")).toEqual(["Cl-F", "Cl-F", "Cl-F"]);
+    expect(across("Cl[P@OH1-](F)(F)(F)(F)Cl")).toEqual(["Cl-Cl", "F-F", "F-F"]);
+  });
+
+  it("is refused where it cannot be read - a square plane's not at a metal, an octahedron's at an atom that takes no six bonds, an H among the neighbours, the wrong count - and read wherever a SMILES is read", () => {
+    expect(() => readSmiles("F[S@SP1](F)(F)F")).toThrow(/has a mark Meno reads only on a metal$/);
+    expect(() => readSmiles("F[C@OH1](F)(F)(F)(F)F")).toThrow(/has a mark Meno reads only on a metal or a main-group atom that takes six bonds$/);
+    expect(() => readSmiles("F[S@OH1](F)(F)F")).toThrow(/has 4 neighbours; its mark needs 6/);
+    expect(() => readSmiles("F[P@OH1H-](F)(F)(F)F")).toThrow(/writes an H of its own/);
     expect(() => readSmiles("Cl[Pt@SP1H](Cl)N")).toThrow(/writes an H of its own/);
     expect(() => readSmiles("Cl[Pt@SP1](Cl)(N)(N)N")).toThrow(/has 5 neighbours; its mark needs 4/);
     expect(readSmiles("Cl[Pt@SP1](Cl)(N)N").arrangements).toEqual([{ metal: 1, pairs: [[0, 3], [2, 4]] }]);
@@ -360,12 +371,14 @@ describe("where the reading goes beyond the specification (docs/FILE-IO.md), eac
     expect(code("C$C")).toBe("quadruple");
     expect(code("c1cc[te]c1")).toBe("read");
   });
-  it("10-12: a / at both ends of a ring bond read where the two agree, refused where they do not; one at one end of a double bond states nothing; @SP and @OH only at a metal", () => {
+  it("10-12: a / at both ends of a ring bond read where the two agree, refused where they do not; one at one end of a double bond states nothing; @SP only at a metal, @OH there and at a main-group atom that takes six bonds", () => {
     expect(code("C/1CCCC/1")).toBe("directions-conflict");
     expect(code("C/1CCCC\\1")).toBe("read");
     expect(readSmiles("F/C=CF").bonds.find((b) => b.order === 2)!.cisTrans).toBeUndefined();
     expect(code("F[C@SP1](Cl)(Br)I")).toBe("mark-unknown");
-    expect(code("C[S@OH1](F)(Cl)(Br)(I)N")).toBe("mark-unknown");
+    expect(code("F[S@SP1](Cl)(Br)I")).toBe("mark-unknown");
+    expect(code("C[N@OH1](F)(Cl)(Br)(I)N")).toBe("mark-unknown");
+    expect(code("C[S@OH1](F)(Cl)(Br)(I)N")).toBe("read");
     expect(code("F[Pt@SP1](Cl)(Br)I")).toBe("read");
   });
   it("13-14: a lone pair in an H's place where the atom keeps a configuration; a mark that states none refused", () => {

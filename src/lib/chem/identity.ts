@@ -18,16 +18,18 @@
  * (`hydrogensFolded`) - an H on a main-group metal too (Li, Mg, Al, Sn:
  * its count kept, folded into the metal's, so that identity stays
  * stoichiometric), while one on a d- or f-block metal, a hydride ligands
- * are drawn round, stays an atom; and the end chalcogens on P, As, Sb, S, Se and Te
+ * are drawn round, stays an atom; which donors of a metal, and which of a
+ * main-group atom's six bonds, are across from each other where given; and the end chalcogens on P, As, Sb, S, Se and Te
  * as one form, whichever is drawn double or charged
  * (perception/chalcogenEnds); and, where centres are drawn in AND or OR
  * groups, the stereoisomers the drawing stands for (`grouped`).
  */
 import { canonicalWritten, symmetryOrbits as orbitsAsDrawn } from "./perception/symmetry";
-import { type Arranged, type LayoutAtom, type LayoutBond, type LayoutInput } from "../layout/perceive";
+import { isMetal, type Arranged, type LayoutAtom, type LayoutBond, type LayoutInput } from "../layout/perceive";
 import type { Axial, Cumulated } from "../layout/stereo";
 import type { Radical } from "./molecule";
 import { aromaticForm } from "./perception/aromatic";
+import { arrangedCentre } from "./perception/elements";
 import { hydrogensFolded, metalHydrogensDrawn, plainHydrogenAtoms } from "./perception/fold";
 import { endsShared, unchargedEnds } from "./perception/chalcogenEnds";
 import { blanksOf, filledIn, valuesOf } from "./perception/stereo/units";
@@ -79,9 +81,11 @@ export { hydrogensFolded };
  * test of "not given" for identity and for the layout's mark "Which donors
  * are next to each other is not given": two donors alike next to the
  * metal can be different ligands further out ([Pt(NH2Me)2(NH2Et)2]2+'s,
- * [Co(NH2Me)4(NH2Et)2]3+'s), and only the whole structure tells. False
- * for an atom that is no metal of four or six donors, and where no pairing
- * can be (a tripod's).
+ * [Co(NH2Me)4(NH2Et)2]3+'s), and only the whole structure tells. So too
+ * a main-group atom of six bonds (perception/elements `arrangedCentre`),
+ * its hydrogens and a metal's counted among them, drawn or not. False for
+ * an atom that is no such centre, and where no pairing can be (a
+ * tripod's).
  */
 export function arrangementOpen(input: IdentityInput, m: number): boolean {
   // (asked again and again of one structure as a layout is measured - by its metrics and by its assembly, each building the
@@ -108,7 +112,7 @@ function openKey(input: IdentityInput): string {
 const OPEN_KEPT = 1024;
 
 function openNow(input: IdentityInput, m: number): boolean {
-  const others = { ...input, arrangements: (input.arrangements ?? []).filter((x) => x.metal !== m) };
+  const others = hydrogensKeptOn({ ...input, arrangements: (input.arrangements ?? []).filter((x) => x.metal !== m) }, m);
   const folded = plainHydrogenAtoms(others);
   // (the metal's place once the plain hydrogens are folded in: none of them is it)
   const at = m - folded.slice(0, m).filter(Boolean).length;
@@ -123,10 +127,27 @@ function openNow(input: IdentityInput, m: number): boolean {
   // (two metals that set something only together - [Pd2Cl4(PMe3)2]'s cis and trans dimers - are filled in canonical order:
   //  the first alone sets nothing and is filled, the second is then left open. Each is asked alike: with another metal not
   //  given given each of its pairings in turn, is this one then left open. Up to `METALS_ASKED` others)
-  const metals = blanks.filter((b) => b.kind === "metal" && b.at !== at);
+  const metals = blanks.filter((b) => b.kind === "metal" && b.at !== at && !b.mainGroup?.given);
   if (metals.length > METALS_ASKED) return false;
   return metals.some((b) => valuesOf(g, b).some(leftOpen));
 }
+/**
+ * `input` with every hydrogen of main-group atom `m`, counted or drawn, an atom of its own where it has six bonds with them: which of
+ * its groups is across from which is asked of its hydrogens too ([PF4H2]-, its two H's drawn or counted). A metal's are so anyway.
+ */
+function hydrogensKeptOn(input: IdentityInput, m: number): IdentityInput {
+  const on = new Set(input.bonds.flatMap((b) => (b.a === m ? [b.b] : b.b === m ? [b.a] : [])));
+  const hs = input.atoms[m]?.hs ?? 0;
+  if (!input.atoms[m] || isMetal(input.atoms[m].el) || !arrangedCentre(input.atoms[m].el, on.size + hs)) return input;
+  const first = input.atoms.length;
+  const kept = { el: "H", hs: 0, mapped: true as const };
+  return {
+    ...input,
+    atoms: [...input.atoms.map((a, i) => (i === m ? { ...a, hs: 0 } : on.has(i) && a.el === "H" ? { ...a, mapped: true as const } : a)), ...Array.from({ length: hs }, () => kept)],
+    bonds: [...input.bonds, ...Array.from({ length: hs }, (_, k) => ({ a: m, b: first + k, order: 1 }))],
+  };
+}
+
 /** How many other metals not given `arrangementOpen` sets in turn: more, and only the canonical order's fill is asked. */
 const METALS_ASKED = 4;
 

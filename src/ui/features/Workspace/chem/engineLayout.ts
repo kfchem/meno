@@ -570,7 +570,8 @@ export function relayoutFrom(model: Model, part: Model, job: LayoutJob, given: L
         }
       return false;
     });
-    const drawnSo = nbOf[i].length === 6 || chelated ? !job.asNew : !!input.atoms[i].fourForm;
+    // (and one with a hydrogen counted on it, not drawn: no drawing of it says where that hydrogen is)
+    const drawnSo = !input.atoms[i].hs && (nbOf[i].length === 6 || chelated ? !job.asNew : !!input.atoms[i].fourForm);
     if ((drawnSo && !marked) || job.arranged?.has(ids[i])) return false;
     return arrangementNotGiven(input, view, i);
   };

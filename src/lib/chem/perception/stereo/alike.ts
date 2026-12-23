@@ -90,6 +90,8 @@ export function alikeIn(g: SymmetryInput): AlikeTest {
     const reaching = (xs: readonly number[]) => xs.some((m) => m === -2);
     if (out.atoms.some((a) => a.tetra && reaching(a.tetra.neighbours)) || out.bonds.some((b) => b.stereo && reaching(b.stereo.refs))) return null;
     for (const x of [...(g.axes ?? []), ...(g.cumulated ?? [])]) if (x.atoms.some((m) => group.has(m)) || x.refs.some((m) => group.has(m))) return null;
+    // (nor which atoms are across from each other at one of its atoms - a metal's, SF4Cl2's S - which a group written alone does not hold)
+    if (g.arrangements?.some((x) => group.has(x.metal))) return null;
     const written = canonicalWritten(out);
     return written.complete ? written.text : null;
   };
