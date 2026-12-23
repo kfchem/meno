@@ -197,9 +197,7 @@ Now and then a structure put down from a SMILES or a name cannot be laid out wit
 
 ## Undo {#undo}
 
-⌘Z (Ctrl+Z on Windows) takes back the last thing done. In the middle of a stroke - a chain, an arrow, a box being drawn - it lets that stroke go and nothing more.
-
-On a Mac, *Undo* and *Redo* in the Edit menu say what they will do, such as *Undo Move* or *Redo Clean-up*.
+⌘Z (Ctrl+Z on Windows) takes back the last thing done. In the middle of a stroke - a chain, an arrow, a box being drawn - it lets that stroke go and nothing more. On a Mac, *Undo* and *Redo* in the Edit menu say what they will do, such as *Undo Move* or *Redo Clean-up*.
 
 The arrow curving back, at the top right by Settings, does the same with a click - while you are typing a label or a text, or in a field, it takes back what you typed there, and you go on typing. Hold it, or right-click it, for the history: the steps you can go back to, newest at the top. Choose one to go straight back to it, or choose a faint step above *Now* to do it again. Where going back would take away a step that is still running, you are asked first, as when you delete it.
 
