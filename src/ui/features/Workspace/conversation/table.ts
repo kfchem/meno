@@ -490,7 +490,7 @@ export const TABLE: readonly Entry[] = [
       '"radical" - true gives an atom an unpaired electron, false takes it away;',
       '"options" - a step\'s options, checked as its card checks them; some are left to the person;',
       '"colour" - "#rrggbb" or "none", of an atom, a bond, a structure, an arrow of any kind or words; "highlight" likewise, of an atom, a bond or a structure;',
-      `"kind" - a reaction arrow's, ${Object.keys(ARROW_KINDS).map((k) => `"${k}"`).join(" | ")}; "line" - a reaction arrow's, ${LINE_WORDS.map((k) => `"${k}"`).join(" | ")};`,
+      `"kind" - a reaction arrow's, ${Object.keys(ARROW_KINDS).map((k) => `"${k}"`).join(" | ")}; "line" - a reaction arrow's, a bond's or a structure's, ${LINE_WORDS.map((k) => `"${k}"`).join(" | ")}, and an atom's label, "regular" | "thick" (bold): emphasis alone, never read as a bold bond is;`,
       '"heads" - a reaction arrow\'s "at the end" | "at both ends", an equilibrium\'s "half" | "full"; an arrow between atoms\' "at both ends" | "at the first end" | "at the second end" | "none";',
       '"head" - an arrow between atoms\' "open" | "filled", an electron arrow\'s "full" | "fishhook"; "dash" - true dashes a reaction arrow\'s or an arrow between atoms\' line, false makes it whole;',
       '"text" - words written anew, as the person types them.',

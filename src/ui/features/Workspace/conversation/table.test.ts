@@ -341,6 +341,8 @@ const CASES: readonly Case[] = [
     outside: () => set({ id: "structure:31", highlight: "#ffe082" }),
     person: (s) => s.colourParts({ atoms: PYRIDINE, bonds: [17, 18, 19, 20, 21, 22] }, "highlight", "#ffe082"),
   },
+  // (how heavy a part is drawn: as its menu's Weight makes it)
+  { entry: "change set", args: () => set({ id: "bond:4", line: "thick" }), outside: () => set({ id: "bond:34", line: "thick" }), person: (s) => s.setWeight({ atoms: [], bonds: [4] }, "thick") },
   // (a molecule in 3D's: as the selection's handle turns it, its frames chip shows another, and Measure and Set distance... measure it)
   {
     entry: "change set",

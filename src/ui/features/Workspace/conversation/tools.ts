@@ -191,6 +191,7 @@ export function structureRead(d: WorkspaceDocument, id: number, ids: readonly nu
         ...(a.charge ? { charge: a.charge } : {}),
         ...(a.color ? { colour: a.color } : {}),
         ...(a.highlight ? { highlight: a.highlight } : {}),
+        ...(a.weight === "bold" && label ? { line: "thick" } : {}),
         ...(rs ? { rs } : {}),
         ...(g ? { stereoGroup: g.kind === "abs" ? "abs" : `${g.kind}${g.n ?? 1}` } : {}),
         ...note(`centre-${a.id}`),
@@ -209,6 +210,7 @@ export function structureRead(d: WorkspaceDocument, id: number, ids: readonly nu
         ...(said === "E" || said === "Z" ? { ez: said } : said ? { axis: said } : {}),
         ...(b.color ? { colour: b.color } : {}),
         ...(b.highlight ? { highlight: b.highlight } : {}),
+        ...(b.weight && way !== "bold" ? { line: b.weight } : {}),
         ...note(`bond-${b.id}`),
       };
     }),

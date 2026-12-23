@@ -183,7 +183,7 @@ describe("an arrow between atoms, put by a conversation", () => {
     const before = p.doc.getState();
     expect(refusalSaid(why(p.change("change", { command: "set", id: `relation:${id}`, dash: true })))).toBe(`relation:${id} is so already: nothing was changed`);
     expect(refusalSaid(why(p.change("change", { command: "set", id: `relation:${id}`, head: "fishhook" })))).toBe(`An arrow between atoms' head is "open" or "filled"`);
-    expect(refusalSaid(why(p.change("change", { command: "set", id: `relation:${id}`, line: "thick" })))).toBe(`"line" is set on a reaction arrow, not on an arrow`);
+    expect(refusalSaid(why(p.change("change", { command: "set", id: `relation:${id}`, line: "thick" })))).toBe(`"line" is set on a reaction arrow, a bond, a structure or an atom\'s label, not on an arrow`);
     expect(p.doc.getState()).toBe(before);
   });
 });
@@ -367,6 +367,41 @@ describe("colours, set by a conversation", () => {
   });
 });
 
+describe("how heavy a part is drawn, set by a conversation", () => {
+  it("draws a bond or a structure thin or thick, its labels bold where thick, as the menu's Weight does; reads it back; and lays it regular again", () => {
+    const p = page();
+    const d = () => p.doc.getState();
+    expect(value(p.change("change", { command: "set", id: "bond:4", line: "thick" }))).toEqual({ id: "bond:4", line: "thick" });
+    // (no other bond, and no atom)
+    expect(d().model.bonds.filter((b) => b.weight).map((b) => [b.id, b.weight])).toEqual([[4, "thick"]]);
+    expect(d().model.atoms.filter((a) => a.weight)).toEqual([]);
+    const read = value(p.read("structure:1")) as unknown as { smiles: string; atoms: { ref: string; line?: string }[]; bonds: { ref: string; line?: string; drawn?: string }[] };
+    expect(read.bonds.map((b) => b.line)).toEqual(["thick", undefined]);
+    // (a look alone: never "drawn" bold, and the SMILES as it was)
+    expect(read.bonds.map((b) => b.drawn)).toEqual([undefined, undefined]);
+    expect(read.smiles).toBe((value(page().read("structure:1")) as unknown as { smiles: string }).smiles);
+    value(p.change("change", { command: "set", id: "structure:1", line: "thick" }));
+    expect(d().model.bonds.filter((b) => b.weight === "thick").map((b) => b.id)).toEqual([4, 5]);
+    expect(d().model.atoms.filter((a) => a.weight === "bold").map((a) => a.id)).toEqual([1, 2, 3]);
+    // (said of the atoms whose label is drawn)
+    const after = value(p.read("structure:1")) as unknown as typeof read;
+    expect(after.atoms.filter((a) => a.line).map((a) => a.ref)).toEqual(["atom:3"]);
+    value(p.change("change", { command: "set", id: "structure:1", line: "regular" }));
+    expect(d().model).toEqual(page().doc.getState().model);
+  });
+
+  it("refuses what the menu does not offer: a corner with no label, a thin label, a bold bond, words, and what is so already", () => {
+    const p = page();
+    expect(refusalSaid(why(p.change("change", { command: "set", id: "atom:1", line: "thick" })))).toBe("atom:1 has no label to make bold");
+    expect(refusalSaid(why(p.change("change", { command: "set", id: "atom:3", line: "thin" })))).toBe("A label is regular or thick, which is bold");
+    expect(refusalSaid(why(p.change("change", { command: "set", id: "bond:4", line: "regular" })))).toBe("bond:4 is so already: nothing was changed");
+    value(p.change("change", { command: "set", id: "bond:4", drawn: "bold" }));
+    expect(refusalSaid(why(p.change("change", { command: "set", id: "bond:4", line: "thick" })))).toBe("A bold bond has its own width, which says which side is nearer");
+    const words = value(p.change("put", { what: "words", text: "LDA" }));
+    expect(refusalSaid(why(p.change("change", { command: "set", id: words.id, line: "thick" })))).toBe('"line" is set on a reaction arrow, a bond, a structure or an atom\'s label, not on words');
+  });
+});
+
 describe("in a turn", () => {
   it("draws an electron arrow and words beside it, lit till kept or discarded, as one undo step - Discard giving the page back", async () => {
     const p = page();
@@ -476,5 +511,13 @@ describe("the card's count of what a turn changed", () => {
     value(p.change("change", { command: "set", id: `arrow:${p.arrow}`, kind: "equilibrium" }));
     value(p.change("change", { command: "set", id: "bond:11", highlight: "#ffe082" }));
     expect(changesCounted(was, p.doc.getState())).toBe("Changed an arrow and highlighted a bond, as one undo step.");
+  });
+
+  it("counts a bond drawn thick and a label set bold as changed", () => {
+    const p = page();
+    const was = p.doc.getState();
+    value(p.change("change", { command: "set", id: "bond:4", line: "thick" }));
+    value(p.change("change", { command: "set", id: "atom:3", line: "thick" }));
+    expect(changesCounted(was, p.doc.getState())).toBe("Changed an atom and a bond, as one undo step.");
   });
 });

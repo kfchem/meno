@@ -21,6 +21,7 @@ import { readRef, refAtoms, refText, type Ref } from "../../../../lib/chem/refer
 import { endsTaken, type Relation } from "../../../../lib/chem/relation";
 import { styleOf } from "../../../../lib/chem/style";
 import { editorLayoutOptions } from "../layoutOptions";
+import { weightOf, type Weight } from "../utils/weight";
 import { compoundsNumbered, numberedFrom, schemeArrows } from "../utils/compoundNumbers";
 import { captionBox, type Box } from "../utils/extent";
 import { freePlace, labelBoxes, labelledPart } from "../utils/freePlace";
@@ -329,7 +330,8 @@ export function makeNumber(d: () => WorkspaceDocument, calls: PageCalls, scope: 
 /**
  * What `set` sets of a mark, besides what it sets of an atom, bond or step (conversation/change `SET_WHAT`), and on what: a colour on
  * an atom, a bond, a whole structure, an arrow of any kind and words; a highlight on an atom, a bond or a structure; a reaction
- * arrow's kind and line; an arrow's heads and how they are drawn, and whether its line is dashed; words written anew.
+ * arrow's kind; how heavy the line of a reaction arrow, a bond or a structure is, and an atom's label; an arrow's heads and how they
+ * are drawn, and whether its line is dashed; words written anew.
  */
 export const MARK_ON = {
   colour: "an atom, a bond, a structure, an arrow or words",
@@ -337,7 +339,7 @@ export const MARK_ON = {
   kind: "a reaction arrow",
   heads: "a reaction arrow or an arrow between atoms",
   head: "an arrow between atoms or an electron arrow",
-  line: "a reaction arrow",
+  line: "a reaction arrow, a bond, a structure or an atom's label",
   dash: "a reaction arrow or an arrow between atoms",
   text: "words",
 } as const;
@@ -359,7 +361,7 @@ export const HEADS_WORDS = [...new Set([...Object.keys(ARROW_HEADS), ...Object.k
 /** How an arrow's head may be drawn: an arrow between atoms' open or filled, an electron arrow's full or a fishhook. */
 export const HEAD_WORDS = ["open", "filled", "full", "fishhook"] as const;
 
-/** How heavy a reaction arrow's line may be. */
+/** How heavy a line may be - a reaction arrow's, a bond's, a structure's - and an atom's label, regular or thick (bold). */
 export const LINE_WORDS = ["thin", "regular", "thick"] as const;
 
 const COLOUR = /^#[0-9a-f]{6}$/;
@@ -368,6 +370,7 @@ const COLOUR = /^#[0-9a-f]{6}$/;
 export type MarkPlan =
   | { key: "colour"; name: string; color: string | null; parts: { atoms: number[]; bonds: number[]; pushes: number[]; words: number[]; arrows: number[] } }
   | { key: "highlight"; name: string; color: string | null; atoms: number[]; bonds: number[] }
+  | { key: "weight"; name: string; weight: Weight; atoms: number[]; bonds: number[] }
   | { key: "arrow"; name: string; id: number; patch: ArrowFormPatch }
   | { key: "link"; name: string; id: number; patch: LinkPatch }
   | { key: "push"; name: string; id: number; half: boolean }
@@ -464,6 +467,20 @@ export function planMark(page: WorkspaceDocument, scope: Scope, args: Record<str
     if (had.every((h) => h === color)) return already;
     return { ok: true, plan: { key, name, color, parts } };
   }
+  if (key === "line" && (n.kind === "atom" || n.kind === "bond" || n.kind === "structure")) {
+    const v = str(args.line);
+    if (!(LINE_WORDS as readonly string[]).includes(v)) return no("A line is thin, regular or thick", "", example);
+    const atoms = n.kind === "atom" ? [n.id] : n.kind === "structure" ? n.atoms : [];
+    const mine = new Set(atoms);
+    const bonds = n.kind === "bond" ? [n.id] : page.model.bonds.filter((b) => mine.has(b.a) && mine.has(b.b)).map((b) => b.id);
+    // (as its menu's Weight offers it: utils/weight)
+    const now = weightOf(page.model, { atoms: mine, bonds: new Set(bonds) }, editorLayoutOptions(styleOf(page.style)));
+    if (!now && n.kind === "atom") return no(`${name.slice(0, 40)} has no label to make bold`, "Set the line of its bonds, each by its name", example);
+    if (!now) return no("A bold bond has its own width, which says which side is nearer", "Draw it plain first", `{"command": "set", "id": "${n.kind === "bond" ? name.slice(0, 40) : "bond:7"}", "drawn": "plain"}`);
+    if (!now.weights.includes(v as Weight)) return no("A label is regular or thick, which is bold", "", `{"command": "set", "id": "${name.slice(0, 40)}", "line": "thick"}`);
+    if (now.now === v) return already;
+    return { ok: true, plan: { key: "weight", name, weight: v as Weight, atoms, bonds } };
+  }
   if (key === "text") {
     if (n.kind !== "caption") return wrong();
     const text = str(args.text).replace(/\r\n?/g, "\n").trim();
@@ -532,6 +549,11 @@ export function makeMark(d: () => WorkspaceDocument, calls: PageCalls, p: MarkPl
       calls.colourParts({ atoms: p.atoms, bonds: p.bonds }, "highlight", p.color);
       if (d() === before) return { ok: false, why: "It could not be highlighted" };
       return { ok: true, value: { id: p.name, highlight: p.color ?? "none" }, lit: { atoms: p.atoms, bonds: p.bonds } };
+    }
+    case "weight": {
+      calls.setWeight({ atoms: p.atoms, bonds: p.bonds }, p.weight === "regular" ? null : p.weight);
+      if (d() === before) return { ok: false, why: "It could not be changed" };
+      return { ok: true, value: { id: p.name, line: p.weight }, lit: { atoms: p.atoms, bonds: p.bonds } };
     }
     case "arrow": {
       calls.setArrowForm([p.id], p.patch);
