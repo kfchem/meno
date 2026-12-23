@@ -14,6 +14,7 @@ import { refPageOf, relationsWithin } from "./relations";
 import { relationAtoms, relationRead } from "../../../../lib/chem/relation";
 import { withLinkGroups } from "../../../../lib/chem/linkSgroups";
 import { currentForm, inCurrentForm, RECORD } from "../../../../lib/fileForms";
+import { arrangementsSettled } from "./arrangementsSettled";
 import { fillsAmong } from "./rings";
 import { atomsTaken } from "./selection";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
@@ -321,7 +322,8 @@ function readRecordNoting(text: string): Drawn | null {
   // (one written in an earlier form brought to the form this Meno writes, before anything of it is read: lib/fileForms)
   const current = inCurrentForm(parsed, RECORD);
   if ("problem" in current) return null;
-  const { data } = current;
+  // (and what an earlier form left unsaid of its centres' arrangements settled: utils/arrangementsSettled)
+  const data = arrangementsSettled(current.data, readDrawn);
   const r = data as { pdfs?: unknown; sheets?: unknown; bondPt?: unknown; labelPt?: unknown };
   // (the bond's printed length in the style it was copied in, where it says: a record without one pastes as it is)
   const bondPt = isNum(r.bondPt) && r.bondPt > 0 ? r.bondPt : undefined;

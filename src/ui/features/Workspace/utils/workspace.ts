@@ -30,6 +30,7 @@ import { readStructureMaps, type StructureMap } from "../chem/structureMaps";
 import { pictureBytes, pictureBytesNow } from "../../../../lib/picture/held";
 import { FILM_FOR_SLIDES } from "../../../../lib/picture/image";
 import { placesRead, readDrawn } from "./copyPaste";
+import { arrangementsSettled } from "./arrangementsSettled";
 import { calcShowing, heldOutput, outputBytes, sha256Of } from "../../../../lib/calc/asks";
 import { writeMenoFile } from "../../../../lib/doc/menoFileWriter";
 import type { KeptFile, KeptName } from "../../../../lib/doc/menoFile";
@@ -461,7 +462,8 @@ function readWorkspaceNoting(text: string): Workspace | null {
   // (one saved in an earlier form brought to the form this Meno writes, before anything of it is read: lib/fileForms)
   const current = inCurrentForm(parsed, WORKSPACE);
   if ("problem" in current) return null;
-  const { data } = current;
+  // (and what an earlier form left unsaid of its centres' arrangements settled, by the chemistry it was drawn with: utils/arrangementsSettled)
+  const data = arrangementsSettled(current.data, readDrawn);
   const r = data as {
     nextId?: unknown;
     style?: unknown;

@@ -108,8 +108,10 @@ specification writes it, except at these places, each by one rule:
 11. A `/` or `\` at one end of a double bond only is read as stating no
     configuration. The specification counts it invalid unless the reader is
     asked to relax its rules.
-12. `@SP` and `@OH` are read only at a metal. The specification allows them
-    on any atom.
+12. `@SP` is read only at a metal, and `@OH` at a metal or at a main-group
+    atom that takes six bonds (S, Se, Te, P, As, Sb, Bi, Si, Ge, Sn, Pb,
+    Al, Ga, In, Tl, Cl, Br, I, Xe: `octahedralMainGroup`). The
+    specification allows them on any atom.
 13. A tetrahedral mark on an atom of three neighbours and no H, which the
     specification does not describe, is read with the atom's lone pair in
     an H's place where the atom keeps a configuration, as a sulfoxide's S
@@ -627,7 +629,8 @@ Each point is resolved by the plan below (see *Every point resolved*).
       - every stereo mark, each kept with its neighbours in the order
         written: `@` and `@@`, `@TH1-2`, `@AL1-2` on an allene's middle
         atom, `/` and `\`, `@SP1-3`, `@OH1-30` and `@TB1-20`. A bare `@`
-        on a metal of six neighbours is `@OH1`, as the specification's own
+        on a metal, or on such a main-group atom, of six neighbours is
+        `@OH1`, as the specification's own
         table writes it. A centre's own H is placed only by a tetrahedral
         mark; at `@TB`, `@SP` or `@OH` it is written as an atom, `[H]`.
     - A SMILES ends at a space, a tab or a line break. In a field a person
@@ -1542,9 +1545,30 @@ opens: it is converted to the form this build saves as it is read, once.
   | Workspace | 3 | 4 | a conversation's calls and answers said by its seven tools, each call moved as it was |
   | Workspace | 4 | 5 | each drawn atom with a map number shows it (`numberShown: "map"`), as the drawing showed it; what an atom, a molecule in 3D or a renumbered map held in a number's place - a locant, 4a (`mapText`, `mapTexts`, `texts`) - leaves: a map's numbers are plain numbers, the locants a kind of their own |
   | Workspace | 5 | 6 | in a cage, each stereocentre on a ring that looks flat, saved with a plain bond and said to be shown by the drawing (`stereoCentre`), gets the wedge or hashes that state the configuration it keeps (`config`), and is no longer said so; in a flat drawing kept under a chair (`flatKept`) as well |
+  | Workspace | 6 | 7 | what the form left unsaid of the arrangement round a main-group atom of six bonds, and round a square-planar metal with an H drawn on it unless its bonds lay as an X, is said to be unsaid (`arrangementUntold`, `ofUntold`), and settled as the file opens (below) |
   | Record | 1 | 2 | the same as workspace 2 to 3, for the arrows a copy carries |
   | Record | 2 | 3 | the same as workspace 4 to 5, for the atoms, molecules and maps a copy carries |
   | Record | 3 | 4 | the same as workspace 5 to 6, for the structures a copy carries |
+  | Record | 4 | 5 | the same as workspace 6 to 7, for the structures a copy carries |
+
+  Forms up to 6 come from a Meno that did not read these arrangements from
+  a drawing, and so did not mark every one it drew with none given. The
+  drawing alone does not say which it was, so as such a file opens
+  (`utils/arrangementsSettled`), before anything else reads it:
+
+  - a platinum, palladium, gold, rhodium or iridium of four bonds with an
+    H drawn on it, not on the X, and an aluminium, gallium, indium, tin,
+    thallium, lead or bismuth of six bonds, that could be arranged another
+    way, is marked "not given" (docs/EDITOR-2D.md, *An arrangement not
+    given*), whoever drew it: one compound, neither isomer, as that Meno
+    had it. Moving the atoms round states the isomer;
+  - any other main-group atom of six bonds (SF4Cl2) unmarked is as the
+    chemist drew it: that Meno marked those it drew. It is read as drawn;
+  - a step's record says which structure its values are of (`of`), and
+    where the structure has such a centre and has not changed since, that
+    is written as this Meno has it: a step finished then shows its result,
+    its values and what it said as it did. Run again, it gives the result
+    of now.
 
   A workspace of form 3 also keeps the page's counter of ids (`nextId`),
   so an id is never given twice (docs/REFERENCES.md, *Ids*). A file of
