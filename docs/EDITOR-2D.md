@@ -227,10 +227,10 @@ and in particular:
     selected before kept, as Escape in the middle of it lets it go - the
     button's release after it selecting nothing, letting nothing go and
     moving no view (a box once had no Escape: Escape, then the release,
-    still selected what it held, and so did the window left). A "+" and
-    words dragged by themselves are let go the same way, by Escape or an undo
-    made in the drag: back where they were - words over their arrow again -
-    and no step left. Three
+    still selected what it held, and so did the window left). Whatever is
+    dragged by itself is let go the same way, by Escape or an undo made in
+    the drag: back where it was - words over their arrow again - and no step
+    left (*What a press does*, below). Three
     clicks on an atom are not a chain gesture, nor are they anywhere: a
     third click is a click like the first (the maintainer, 2026-10-16: it
     misfired - double-clicking OH again and again, or a click then a
@@ -513,10 +513,40 @@ molecule, for a measurement; a click elsewhere on the molecule leaves the
 selection as it is (a long press selects it whole). A right-click, or a press with two fingers,
 opens the menu for what is under the pointer; it waits for the button to
 come up, so a right drag is a move, not a menu - and so does a Ctrl-click
-on a Mac on an atom, its charge, the tail of an arrow leaving it, a
-bond, words or their edge, a "+", the turn handle or empty space, where the
-press is the right press's (`asksForMenu`): it chooses nothing, moves nothing
-and begins no box, as a press of the right button does.
+on a Mac, wherever on the page it lands: the press is the right press's
+(`asksForMenu`), and chooses nothing, moves nothing and begins no box, as a
+press of the right button does.
+
+**What a press does**, on every kind of thing alike. A Mac's Ctrl-press is
+its right-click: no kind hears it as a press of its own - neither what is
+drawn in the scene (`utils/pageEvents`) nor a set, a step or a conversation
+(`pageGl/PageHits`) - and the menu comes. A drag is one undo step, however
+long the hand rests in it. Escape in it, or an undo, puts the page back as
+it was as the button went down, leaves no step, and the pointer moves
+nothing more until it is pressed again. And a press that changed nothing - a
+click, a drag brought back to where it began - leaves no step. One rule
+keeps this for all, whatever a kind does in its drag: it notes the page as a
+press comes down on it, and looks again as Escape is pressed and as the
+button comes up (`store/pressStep`, whose tests are a table of the kinds); a
+step not the drag's - a calculation's result come in meanwhile - it leaves.
+What turns or is led without a step - a molecule in 3D turned, a slide's
+number carried - goes back by its own Escape. In a talk Escape is the
+talk's. What a drag is stays each kind's own:
+
+| Pressed on | A drag | Held still first, then dragged |
+|---|---|---|
+| An atom | draws a bond from it | moves its structure |
+| A bond | moves it, its two atoms with it | moves its structure |
+| An arrow, a "+", words, a PDF's icon | moves it | moves it |
+| An arrow's head or tail, its middle; a corner of a shape or slide; a cycle's handle | gives it that shape or size | the same |
+| A picture, a PDF, a text, a slide's edge, a shape, writing, a cycle | moves the view; selected, moves it | moves it |
+| A molecule in 3D | turns it; selected, moves it | moves it |
+| A set's tab, a step's card, a conversation's head | moves it, a set's members with it | the same |
+| A side of a set or a conversation | sizes it | the same |
+
+Of several selected, a drag on one moves them all; with the copy key it moves
+a copy, and a press held still with that key down is no long press, so that
+it is one drag and not two.
 
 **Menus on the page** (the maintainer). Quick Add, and the menu a right-click
 opens - a part's, a step's card's, a frames chip's - stand where they were
