@@ -379,9 +379,15 @@ line. With no typeface in it, there is nothing to wait for. The files are
 read before the picture is laid out (`utils/withLetters`). Words with a
 letter no file has a shape for - an emoji - or whose letters join, take
 marks or run from the right are left as text, the whole run of them, in the
-computer's own typefaces, which are there at once. The picture a
-conversation is shown is made the same way. An EMF only names its typefaces,
-so Japanese letters in it are the reader's own.
+computer's own typefaces, which are there at once. So are the words a file
+of Meno's was to draw that is missing or refused, or that has not come in
+ten seconds (`ui/fonts/fileWait.ts`): a slow file is waited for, and no
+picture waits for ever, or leaves a letter's place empty. A Chinese,
+Japanese or Korean letter or an emoji left as text is given an em, so that
+the picture is as wide as the words. An SVG that is exported waits for its
+files in the same way. The picture a conversation is shown is made as a
+copy's PNG is. An EMF only names its typefaces, so Japanese letters in it
+are the reader's own.
 
 Every file a chemist chooses where to put - a workspace saved, an export,
 a text, a style, a procedure, a picture or film, a PDF - is written by one
@@ -2290,6 +2296,6 @@ As step 4 was built:
   well as Open, a drop and a paste.
 - **The worker knows the label typefaces' ASCII tables only**, not the
   fonts the page reads. An RXN file's reaction laid out round a label of
-  other letters is spaced by a capital's box for them. Nothing else it
-  reads depends on letters.
+  other letters is spaced by a capital's box for them, a full-width one's
+  an em wide. Nothing else it reads depends on letters.
 

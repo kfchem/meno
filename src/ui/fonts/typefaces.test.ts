@@ -48,6 +48,29 @@ beforeEach(async () => {
 });
 const known = () => typefaces.useLabelFonts.getState();
 
+describe("a file of Meno's own that cannot be had", () => {
+  const answers: [string, () => unknown][] = [
+    ["a request that throws", () => { throw new TypeError("refused"); }],
+    ["a request refused", () => Promise.reject(new TypeError("refused"))],
+    ["nothing given", () => undefined],
+    ["an answer that says no", async () => ({ ok: false, arrayBuffer: async () => PLEX })],
+    ["an answer broken off", async () => ({ ok: true, arrayBuffer: () => Promise.reject(new TypeError("broken off")) })],
+  ];
+  it.each(answers)("is missing, and what waits for it goes on, its bold too: %s", async (_, answer) => {
+    vi.stubGlobal("fetch", answer);
+    await typefaces.typefaceRead("IBM Plex Sans");
+    await typefaces.cutRead("IBM Plex Sans", { bold: true });
+    expect(known().state).toEqual({ "IBM Plex Sans": "missing", [typefaces.cutName("IBM Plex Sans", { bold: true })]: "missing" });
+  });
+
+  it("is missing alone: its bold broken off, the typeface itself is ready", async () => {
+    const whole = fetch;
+    vi.stubGlobal("fetch", async (url: string) => (/Bold/.test(url) ? { ok: true, arrayBuffer: () => Promise.reject(new TypeError("broken off")) } : whole(url)));
+    await typefaces.cutRead("IBM Plex Sans", { bold: true });
+    expect(known().state).toEqual({ "IBM Plex Sans": "ready", [typefaces.cutName("IBM Plex Sans", { bold: true })]: "missing" });
+  });
+});
+
 describe("a typeface's own bold and italic", () => {
   it("are read as they are first asked for, never with the typeface itself", async () => {
     await typefaces.typefaceRead("IBM Plex Sans");

@@ -1,5 +1,6 @@
 import { labelSetOf, type Layout, type LayoutOptions } from "../../../../lib/chem/layout2d";
 import { DEFAULT_LABEL_FAMILY } from "../../../../lib/chem/labelFonts";
+import { readOrNot } from "../../../fonts/fileWait";
 import { cutRead, FALLBACK_TYPEFACE, needsFallback, typefaceRead, useLabelFonts } from "../../../fonts/typefaces";
 import { cutsIn } from "../components/letterCuts";
 
@@ -7,12 +8,14 @@ import { cutsIn } from "../components/letterCuts";
  * What `lay` lays out, with the file of every typeface its words are set in
  * read, so that a picture with its letters drawn (lib/chem/svgOutlines) has
  * them all: laid out once more where one had not been - words just typed,
- * copied before the page has drawn them - as they are placed by it.
+ * copied before the page has drawn them - as they are placed by it. A file
+ * that never comes is not waited for past `FILE_WAIT_MS`: words it was to
+ * draw are left as text.
  */
 export async function withLetters<T extends { layout: Layout; opts: LayoutOptions }>(lay: () => T): Promise<T> {
   const laid = lay();
   const { version } = useLabelFonts.getState();
-  await lettersRead(laid.layout, laid.opts);
+  await readOrNot(lettersRead(laid.layout, laid.opts));
   return useLabelFonts.getState().version === version ? laid : lay();
 }
 

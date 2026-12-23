@@ -41,7 +41,7 @@ export const BUNDLED_TYPEFACES: Readonly<Record<string, string>> = {
 };
 
 /** Their own bold, italic and bold italic, by their files (`cutName`); IBM Plex Sans JP comes with none. */
-const BUNDLED_CUTS: Readonly<Record<string, string>> = {
+export const BUNDLED_CUTS: Readonly<Record<string, string>> = {
   "IBM Plex Sans|bold": plexSansBold,
   "IBM Plex Sans|italic": plexSansItalic,
   "IBM Plex Sans|bolditalic": plexSansBoldItalic,
@@ -98,12 +98,13 @@ export function requestTypeface(family: string): void {
   const settle = begin(family);
   if (!settle) return;
   void (async () => {
-    const bytes = await typefaceBytes(family);
-    if (!bytes) return settle("missing");
-    // One the canvas could not draw from is as good as none.
-    if (!drawableByTextRenderer(bytes)) return settle("unreadable");
-    const url = BUNDLED_TYPEFACES[family] ?? fileUrl(bytes);
+    // (whatever goes wrong, it is said to have come to an end: a picture waits for that)
     try {
+      const bytes = await typefaceBytes(family);
+      if (!bytes) return settle("missing");
+      // One the canvas could not draw from is as good as none.
+      if (!drawableByTextRenderer(bytes)) return settle("unreadable");
+      const url = BUNDLED_TYPEFACES[family] ?? fileUrl(bytes);
       const letters = readGlyphs(await readFont(bytes), readKerning(bytes));
       registerGlyphs(family, letters);
       if (family === FALLBACK_TYPEFACE) addFallbackGlyphs(letters);
@@ -137,10 +138,10 @@ export function requestCut(family: string, as: Cut): void {
       const s = useLabelFonts.getState();
       return settle(s.state[name], s.urls[name]);
     }
-    const bytes = await cutBytes(family, as);
-    if (!bytes) return settle("missing");
-    if (!drawableByTextRenderer(bytes)) return settle("unreadable");
     try {
+      const bytes = await cutBytes(family, as);
+      if (!bytes) return settle("missing");
+      if (!drawableByTextRenderer(bytes)) return settle("unreadable");
       const letters = readGlyphs(await readFont(bytes), readKerning(bytes));
       const url = BUNDLED_CUTS[cutName(family, as)] ?? fileUrl(bytes);
       await new Promise<void>((done) => preloadFont({ font: url, characters: "a" }, done));
@@ -199,10 +200,14 @@ async function cutBytes(family: string, as: Cut): Promise<ArrayBuffer | null> {
   return invoke<ArrayBuffer>("font_file", { family: name, bold: !!as.bold, italic: !!as.italic }).catch(() => null);
 }
 
-/** One of Meno's own files. */
+/** One of Meno's own files, read from the app itself; null where it cannot be had - refused, nothing given, or broken off. */
 async function fetched(url: string): Promise<ArrayBuffer | null> {
-  const response = await fetch(url).catch(() => null);
-  return response?.ok ? response.arrayBuffer() : null;
+  try {
+    const response = await fetch(url);
+    return response.ok ? await response.arrayBuffer() : null;
+  } catch {
+    return null;
+  }
 }
 
 /**
