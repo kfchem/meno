@@ -22,7 +22,7 @@ import type { Model } from "../store/types";
 import { drawingOf, readAs, undrawnHydrogens } from "./drawing";
 import { ofTheStructure } from "../../../../lib/chem/perception/graph";
 import { piSystems, unreadWedges } from "./engineLayout";
-import { heldAsItLies, placedAbbreviation, waysOut } from "../../../../lib/chem/abbreviationPlace";
+import { heldAsItLies, placedAbbreviation, standingBeside } from "../../../../lib/chem/abbreviationPlace";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { takesLabelPair } from "../../../../lib/chem/molWriter";
 import { isElementSymbol } from "../../../../lib/roles/molblock";
@@ -182,9 +182,9 @@ export function labelsDrawnOut(part: Model, from?: Map<number, number>): Model {
   const bonds: Model["bonds"] = [...part.bonds];
   // (the atoms a label Meno has the group of was drawn out at, bonded there by one bond)
   const laidOut = new Set<number>();
+  const besideOf = standingBeside(part);
   for (const a of part.atoms) {
-    const bond = part.bonds.find((b) => b.a === a.id || b.b === a.id);
-    const other = bond && part.atoms.find((x) => x.id === (bond.a === a.id ? bond.b : bond.a));
+    const beside = besideOf(a.id);
     // (a label of one element and its H - OH, HO, SH, NH2, H2N - is that element, where its bonds leave it as many H)
     const one = a.abbrev || isElementSymbol(a.el) ? null : elementWithHydrogens(a.el);
     if (one) {
@@ -194,15 +194,13 @@ export function labelsDrawnOut(part: Model, from?: Map<number, number>): Model {
         continue;
       }
     }
-    // (its bonds out, as the file writer hands them on: lib/chem/molWriter `prepared`)
-    const ways = waysOut(a, part.bonds, (id) => part.atoms.find((x) => x.id === id));
-    const s = a.abbrev ? heldAsItLies(a.abbrev, other && { x: other.x - a.x, y: other.y - a.y }) : isElementSymbol(a.el) ? null : placedAbbreviation(a.el, ways.length > 1 ? ways : (ways[0] ?? null), NOMINAL_BOND_LENGTH);
+    const s = a.abbrev ? heldAsItLies(a.abbrev, beside[0]) : isElementSymbol(a.el) ? null : placedAbbreviation(a.el, beside.length > 1 ? beside : (beside[0] ?? null), NOMINAL_BOND_LENGTH);
     if (!s?.atoms.length) {
       atoms.push(a);
       continue;
     }
     const head = s.attach[0] ?? 0;
-    if (!a.abbrev && ways.length === 1) laidOut.add(a.id);
+    if (!a.abbrev && beside.length === 1) laidOut.add(a.id);
     const ids = s.atoms.map((_, k) => (k === head ? a.id : next--));
     // (each bond out from the atom it leaves by, in the order of the bonds: a residue between two amides, from its N and from its C=O)
     let way = 0;

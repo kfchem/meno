@@ -162,8 +162,17 @@ export function saidByNumbers(text: string): string {
     if (ends.some((e) => !e.length || (e.length > 1 && e[0].key === e[1].key))) continue;
     if (inRing(b, x.a, x.b)) continue;
     const [p, q] = [b.atoms[x.a], b.atoms[x.b]];
-    const side = (n: number) => (q.x - p.x) * (b.atoms[n].y - p.y) - (q.y - p.y) * (b.atoms[n].x - p.x);
-    const [s, t] = [side(ends[0][0].n), side(ends[1][0].n)];
+    // (how far to the side of the double bond's line the bond to `n` goes, of its length: the sine of the angle between them)
+    const side = (from: { x: number; y: number }, n: number) => {
+      const [ux, uy, vx, vy] = [q.x - p.x, q.y - p.y, b.atoms[n].x - from.x, b.atoms[n].y - from.y];
+      return (ux * vy - uy * vx) / (Math.hypot(ux, uy) * Math.hypot(vx, vy));
+    };
+    // (an end's first group straight on from the bond: on the side its second is not)
+    const sideAt = (from: { x: number; y: number }, [first, second]: { n: number }[]) => {
+      const s = side(from, first.n);
+      return Math.abs(s) < 0.05 && second ? -side(from, second.n) : s;
+    };
+    const [s, t] = [sideAt(p, ends[0]), sideAt(q, ends[1])];
     out.push(Math.min(Math.abs(s), Math.abs(t)) < 0.05 ? "?" : s > 0 === t > 0 ? "Z" : "E");
   }
   return out.sort().join(" ");

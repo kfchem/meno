@@ -11,7 +11,7 @@ import { numbersWith, type AtomNumberKind, type AtomNumbersShown } from "./utils
 import { groupsHolding, kindToShow, numbersSettled, type NumberGroup } from "./utils/drawnNumbers";
 import { createDocument, type DocumentStore } from "../../../lib/doc";
 import { bondChem, chemistry, setValenceOrder, type AtomChem } from "../../../lib/chem/molecule";
-import { heldAsItLies, placedAbbreviation, placedStructure, waysOut } from "../../../lib/chem/abbreviationPlace";
+import { heldAsItLies, placedAbbreviation, placedStructure, standingBeside } from "../../../lib/chem/abbreviationPlace";
 import { abbreviationStructure } from "../../../lib/chem/abbreviations";
 import type { GroupStructure } from "../../../lib/chem/ligands";
 import { isElementSymbol } from "../../../lib/roles/molblock";
@@ -36,7 +36,7 @@ import { numbers3d, pageMaps, pageSchemes, sameMap, schemeOfMap, sideMolecules, 
 import { joinedAdded, joinedStructures, joinsSettled, separatedStructures } from "./utils/joinedParts";
 import { etaHeld } from "./chem/eta";
 import { wedgesHeld } from "./chem/drawing";
-import { heldSaying, heldWaysKept, saySame } from "./chem/heldGroup";
+import { heldBesideKept, heldMoved, heldSaying, heldWaysKept, saySame } from "./chem/heldGroup";
 import { labelsOutward } from "./chem/labelOutward";
 import { openAtLabel } from "./chem/openAtLabel";
 import { pickedSidesTurned } from "./chem/pickedSides";
@@ -527,7 +527,13 @@ export function moveAtom(
   if (atom.x === x && atom.y === y) return doc;
   const next = atoms.slice();
   next[index] = { ...atom, x, y };
-  return { ...doc, model: { atoms: next, bonds: doc.model.bonds } };
+  return heldAsMoved(doc, { ...doc, model: { atoms: next, bonds: doc.model.bonds } });
+}
+
+/** `after` - `before` with atoms moved by hand - with the groups its labels hold saying what they said: nothing on the page shows how they lie (chem/heldGroup `heldMoved`). */
+export function heldAsMoved(before: WorkspaceDocument, after: WorkspaceDocument): WorkspaceDocument {
+  const model = heldMoved(before.model, after.model);
+  return model === after.model ? after : { ...after, model };
 }
 
 /** The groups the labels at some atoms hold as they were drawn (`Atom.abbrev`), by the atom's id, put in place of those they held. */
@@ -936,9 +942,9 @@ export function expandAbbreviation(doc: WorkspaceDocument, id: number, group?: G
   const a = atoms.find((x) => x.id === id);
   if (!a) return doc;
   const touching = doc.model.bonds.filter((b) => b.a === id || b.b === id);
-  const out = touching[0] ? atoms.find((x) => x.id === (touching[0].a === id ? touching[0].b : touching[0].a)) : undefined;
-  const all = waysOut(a, touching, (n) => atoms.find((x) => x.id === n));
-  const now = out ? all[0] : null;
+  const all = standingBeside(doc.model)(id);
+  const now = all[0] ?? null;
+  const out = now && atoms.find((x) => x.id === now.id)!;
   // (laid out away from all the atom's bonds together - out of a ring, from a ring's atom, in the widest opening between its bonds - not on
   // along the first alone; bonded to nothing, as the molecule it makes alone: lib/chem/abbreviationPlace `placedStructure`)
   const inward = all.length === 1 ? now : all;
@@ -1018,9 +1024,11 @@ export function expandAbbreviation(doc: WorkspaceDocument, id: number, group?: G
       ...(b.endpoints ? { endpoints: b.endpoints.map((e) => ids[e]) } : {}),
     });
   }
-  // (one held as it was drawn left as it lies where, turned or mirrored, it would say another configuration)
-  const asItLies: Model | null = a.abbrev && !group && free !== laid ? { atoms: atomsAt(laid), bonds: nextBonds } : null;
-  const turned: Model = { atoms: atomsAt(free), bonds: nextBonds };
+  // (one held as it was drawn left as it lies where, turned or mirrored, it would say another configuration
+  //  - with the groups held by the labels beside it, left as they lie: chem/heldGroup)
+  const at = (placed: typeof laid): Model => heldBesideKept(doc.model, { atoms: atomsAt(placed), bonds: nextBonds }, id);
+  const asItLies = a.abbrev && !group && free !== laid ? at(laid) : null;
+  const turned = at(free);
   const drawn = asItLies && !saySame(asItLies, turned, id) ? asItLies : turned;
   return { ...doc, nextId, model: (a.abbrev && !group) || touching.length > 1 ? drawn : openAtLabel(drawn, touching.map((b) => b.id)), expanded: ids };
 }

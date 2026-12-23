@@ -216,7 +216,7 @@ function turnOverIn(doc: DocumentStore<WorkspaceDocument>, st: EditorState, turn
       const to = new Map(turnedOver(m, carried, axis, mid).atoms.map((p) => [p.id, p]));
       return { ...m, atoms: m.atoms.map((a) => ({ ...a, ...to.get(a.id) })) };
     };
-    return { ...laid, model: heldSaying(d.model, laid.model, asDrawn) };
+    return { ...laid, model: heldSaying(d.model, laid.model, asDrawn, turning) };
   };
   doc.edit("turn over", (d) => ops.turnPushesOver(ops.placeMarks(turned(d), { markAts, ...scheme, ...turnedOverRest(st, axis, mid) }), turning));
 }
@@ -332,7 +332,7 @@ export const createModelSlice = (
 
   moveAtoms: (moves: { id: number; x: number; y: number }[], gesture: string, marks?: ops.MarkPlaces) => {
     // (a frame of a drag or a turn: a mark between bonds it leaves apart kept until it ends - `settleMove`)
-    whileMoving(() => doc.edit("move atoms", (d) => ops.placeMarks(ops.placeAtoms(d, moves), marks), gestureStep(`move-atoms:${gesture}`)));
+    whileMoving(() => doc.edit("move atoms", (d) => ops.placeMarks(ops.heldAsMoved(d, ops.placeAtoms(d, moves)), marks), gestureStep(`move-atoms:${gesture}`)));
   },
 
   placeSolid: (moves: { id: number; x: number; y: number; z?: number }[], name: string) => {

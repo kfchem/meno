@@ -3,7 +3,7 @@
  * THF, NH3 - on an atom that has bonds it is no part of (lib/chem/labelOnBonds): what is said where one is written, and where a bond
  * drawn, changed or deleted makes one, so that no atom is lost in silence.
  */
-import { labelRead, waysOut } from "../../../../lib/chem/abbreviationPlace";
+import { labelRead, standingBeside } from "../../../../lib/chem/abbreviationPlace";
 import { abbreviationOf, readsAsNothing } from "../../../../lib/chem/abbreviations";
 import { bondsWanted } from "../../../../lib/chem/labelOnBonds";
 import { isElementSymbol } from "../../../../lib/roles/molblock";
@@ -17,7 +17,7 @@ import type { Model } from "../store/types";
 export function keptAsWords(model: Pick<Model, "atoms" | "bonds">, id: number): "nothing" | "compound" | "short" | null {
   const a = model.atoms.find((x) => x.id === id);
   if (!a || a.abbrev || isElementSymbol(a.el) || a.el === "R#" || a.el === "*") return null;
-  const ways = waysOut(a, model.bonds, (n) => model.atoms.find((x) => x.id === n));
+  const ways = standingBeside(model)(id);
   if (ways.length && labelRead(a.el, ways)) return null;
   if (ways.length && bondsWanted(a.el, ways)) return "short";
   if (readsAsNothing(a.el)) return "nothing";

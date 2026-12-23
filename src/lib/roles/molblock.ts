@@ -1,5 +1,5 @@
 import { writeMolfile, type WriterModel } from "../chem/molWriter";
-import { labelRead, waysOut } from "../chem/abbreviationPlace";
+import { labelRead, standingBeside } from "../chem/abbreviationPlace";
 import { ELEMENTS } from "../chem/elements";
 
 const SYMBOLS = new Set(ELEMENTS.map((e) => e.symbol));
@@ -17,9 +17,9 @@ export function isElementSymbol(label: string): boolean {
  * what is asked about is a structure, not a search.
  */
 export function chemMolblock(model: WriterModel): string {
-  const at = new Map(model.atoms.map((a) => [a.id, a]));
+  const beside = standingBeside(model);
   // (as the writer reads it on its bonds: PhHC on the left of its bond, and no MeOH on a carbon)
-  const known = (a: WriterModel["atoms"][number]) => !!labelRead(a.el, waysOut(a, model.bonds, (id) => at.get(id)));
+  const known = (a: WriterModel["atoms"][number]) => !!labelRead(a.el, beside(a.id));
   return writeMolfile(
     {
       // (an abbreviation is written out, as the dictionary or the file has it)

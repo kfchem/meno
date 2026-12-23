@@ -18,19 +18,6 @@ type P = { x: number; y: number };
 /** Where an atom a label is bonded to is, from the label's atom, the bond to it - a single one where none is said - and what it is. */
 export type WayOut = P & BondOut;
 
-/** The ways out of the label `a` by those of `bonds` that are its own, in their order: `at`, the atom of an id. */
-export function waysOut(
-  a: P & { id: number },
-  bonds: readonly (ValenceBond & { a: number; b: number })[],
-  at: (id: number) => (P & NonNullable<BondOut["to"]>) | undefined,
-): WayOut[] {
-  return bonds.flatMap((b) => {
-    const o = b.a === a.id ? at(b.b) : b.b === a.id ? at(b.a) : undefined;
-    if (!o) return [];
-    return [{ x: o.x - a.x, y: o.y - a.y, order: b.order, ...(b.dative ? { dative: true } : {}), ...(b.coordination ? { coordination: true } : {}), ...(b.hydrogen ? { hydrogen: true } : {}), to: o }];
-  });
-}
-
 /**
  * The atoms an abbreviation stands for, placed: laid out by Meno's own
  * engine, `bondLength` apart, and turned so that the bond into it runs on
@@ -413,9 +400,41 @@ export function drawnAsSaid(s: GroupStructure, ways: readonly BondOut[] = []): G
 }
 
 /**
+ * The ways out of an atom of `page`: where the atoms it is bonded to stand from it, in the order of its bonds, each by its id, what it
+ * is and the bond to it. Which way a label's bonds go out, by which a group it holds is turned (`heldAsItLies`), and what a label reads
+ * as on them (`labelRead`). The one function that says so for all that draw labels out, one after the
+ * other - a structure's identity, *Expand abbreviation*, the files, a file's groups put under their labels. `page` is the drawing with
+ * every label on it, and not the one being drawn out: a label drawn out already is left by another of its atoms, which may lie elsewhere
+ * than the label stood. Its bonds are gone through once, when first asked.
+ */
+export function standingBeside(page: {
+  atoms: readonly (P & { id: number } & NonNullable<BondOut["to"]>)[];
+  bonds: readonly (Partial<ValenceBond> & { a: number; b: number })[];
+}): (id: number) => (WayOut & { id: number })[] {
+  let read: { at: Map<number, (typeof page.atoms)[number]>; to: Map<number, { k: number; b: (typeof page.bonds)[number] }[]> } | null = null;
+  return (id) => {
+    if (!read) {
+      read = { at: new Map(page.atoms.map((a) => [a.id, a])), to: new Map(page.atoms.map((a) => [a.id, []])) };
+      for (const b of page.bonds) {
+        read.to.get(b.a)?.push({ k: b.b, b });
+        read.to.get(b.b)?.push({ k: b.a, b });
+      }
+    }
+    const { at, to } = read;
+    const from = at.get(id);
+    if (!from) return [];
+    return to.get(id)!.flatMap(({ k, b }) => {
+      const o = at.get(k);
+      if (!o) return [];
+      return [{ id: k, x: o.x - from.x, y: o.y - from.y, order: b.order, ...(b.dative ? { dative: true } : {}), ...(b.coordination ? { coordination: true } : {}), ...(b.hydrogen ? { hydrogen: true } : {}), to: o }];
+    });
+  };
+}
+
+/**
  * A group a label holds as it was drawn, as it lies now: turned with the bond
  * out of it, which went `toward` when the group was put under its label and
- * goes to `now` - from the label's atom to the one it is bonded to. As it was
+ * goes to `now` - from the label's atom to the first it is bonded to (`standingBeside`). As it was
  * where it does not say which way that bond went, or has no bond out. The one
  * way to read where a held group's atoms are: *Expand abbreviation*, a
  * structure's identity and the files all take it from here.

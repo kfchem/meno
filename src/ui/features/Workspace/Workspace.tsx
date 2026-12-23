@@ -138,7 +138,7 @@ import { LARGE_ATOMS } from "./utils/largeDrawing";
 import { bondsAt, byShareOffered, chosenPath, frameOf, lookOf, notesOf, solidOf } from "./utils/molecule3d";
 import { madeRoom } from "./utils/fitExtent";
 import { movingAtoms, movingFor } from "./utils/edit3d";
-import { labelRead, waysOut } from "../../../lib/chem/abbreviationPlace";
+import { labelRead, standingBeside } from "../../../lib/chem/abbreviationPlace";
 import { numbersItemsFor } from "./utils/atomNumbersShown";
 import { isElementSymbol } from "../../../lib/roles/molblock";
 
@@ -148,7 +148,7 @@ const NO_IDS: number[] = [];
 /** Whether an atom is an abbreviation that can be drawn out: a file's, one typed as a group named as an element is (Ac), or one the dictionary knows, on its bonds as they are drawn (BocN on the left of its bond). */
 function expandable(m: Model, id: number): boolean {
   const a = m.atoms.find((x) => x.id === id);
-  return !!a && (!!a.abbrev || (!isElementSymbol(a.el) && !!labelRead(a.el, waysOut(a, m.bonds, (o) => m.atoms.find((x) => x.id === o)))));
+  return !!a && (!!a.abbrev || (!isElementSymbol(a.el) && !!labelRead(a.el, standingBeside(m)(id))));
 }
 import { useClipboardActions, useCopyingShown } from "./clipboardActions";
 import {

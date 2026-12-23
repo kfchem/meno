@@ -9,7 +9,7 @@
  * maintainer's ruling of 2026-10-21, reversing that of 2026-10-10, which
  * kept them out of every picture.
  */
-import { labelOnBonds, waysOut as labelsWaysOut } from "../../../../lib/chem/abbreviationPlace";
+import { labelOnBonds, standingBeside } from "../../../../lib/chem/abbreviationPlace";
 import { misfit } from "../../../../lib/chem/labelOnBonds";
 import { isElementSymbol } from "../../../../lib/roles/molblock";
 import { overBondedDrawn, writtenElements } from "../../../../lib/chem/molWriter";
@@ -75,11 +75,10 @@ export function marksOf(model: Model): ChemMarks {
   const marks: ChemMarks = { valence: new Map(), centres: new Map(), doubleBonds: new Map() };
   const over = overBondedDrawn(model);
   // (a label's S or P with a valence it does not have - SPh, PPh2 between two bonds -, which an atom drawn is given an H for)
-  let byAtom: Map<number, Model["atoms"][number]> | undefined;
+  const beside = standingBeside(model);
   for (const a of model.atoms) {
     if (a.abbrev || isElementSymbol(a.el) || over.has(a.id)) continue;
-    byAtom ??= new Map(model.atoms.map((x) => [x.id, x]));
-    const ways = labelsWaysOut(a, model.bonds, (id) => byAtom!.get(id));
+    const ways = beside(a.id);
     const odd = misfit(labelOnBonds(a.el, ways), ways);
     if (odd) marks.valence.set(a.id, { valence: odd.valence, takes: odd.takes, as: odd.el });
   }

@@ -296,7 +296,7 @@ export function createMolecules3dSlice(doc: DocumentStore<WorkspaceDocument>, se
       // whole step, and with nothing less)
       const meta = { coalesceKey: gesture, coalesceWithinMs: Infinity };
       if (drawing?.length || marks)
-        whileMoving(() => doc.edit("turn selection", (d) => ops.placeMarks(ops.placeAtoms(d, drawing ?? []), { ...marks, molecules3d: places }), meta));
+        whileMoving(() => doc.edit("turn selection", (d) => ops.placeMarks(ops.heldAsMoved(d, ops.placeAtoms(d, drawing ?? [])), { ...marks, molecules3d: places }), meta));
       else doc.edit("turn molecules", (d) => ops.moveMolecules3d(d, places), meta);
       const turnsAfter: Record<number, Turn3D> = {};
       for (const m of moves) turnsAfter[m.id] = m.turn;

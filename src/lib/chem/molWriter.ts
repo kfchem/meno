@@ -1,7 +1,7 @@
 import { NOMINAL_BOND_LENGTH } from "./acs";
 import { wedgeNarrowAtom } from "./layout2d";
 import { abbreviationStructure } from "./abbreviations";
-import { heldAsItLies, placedAbbreviation, waysOut } from "./abbreviationPlace";
+import { heldAsItLies, placedAbbreviation, standingBeside } from "./abbreviationPlace";
 import { COORDINATION_BOND, type AbbreviationStructure, type AtomChem, type BondChem, type SgroupMark } from "./molecule";
 import { ladderElement, valenceCounts, valencesAt, type CountedAtom, type CountedBond, type Radical } from "./perception/hydrogens";
 import { overBonded, type OverBond } from "./perception/overBonded";
@@ -170,6 +170,7 @@ function prepared(model: WriterModel): { model: WriterModel; sups: Sup[]; aliase
   const aliases = new Map<number, string>();
   let nextId = Math.max(0, greatest(model.atoms.map((a) => a.id))) + 1;
   const byId = new Map(atoms.map((a) => [a.id, a]));
+  const beside = standingBeside(model);
   for (const a of model.atoms) {
     // (an element's atom, as most are, written as it is - without going through the bonds for it)
     if (writtenAsIs(a)) continue;
@@ -180,15 +181,15 @@ function prepared(model: WriterModel): { model: WriterModel; sups: Sup[]; aliase
     const bondless = NO_BONDS.has(a.el) && touching.length > 0;
     const variable = VARIABLES.has(a.el) && touching.length === 1 && !a.charge;
     if ((ELEMENT_SYMBOLS.has(a.el) && !a.abbrev && !bondless && !variable) || RESERVED.has(a.el) || a.list) continue;
-    const first = touching[0] ? byId.get(touching[0].a === a.id ? touching[0].b : touching[0].a) : undefined;
     // (bonded more than once - an NMe in a chain - laid out away from all its bonds, as a drawn substituent is)
-    const toward = waysOut(a, touching, (id) => byId.get(id));
+    const toward = beside(a.id);
+    const first = toward.length ? toward[0] : null;
     // (a label on a metal that names a ligand bound so - Cp, allyl, CO - written out as bound: lib/chem/boundLigand)
-    const bound = !a.abbrev && touching.length === 1 && first && isMetal(first.el) ? boundLigandStructure(a.el, { x: first.x - a.x, y: first.y - a.y }) : null;
+    const bound = !a.abbrev && touching.length === 1 && first && isMetal(byId.get(first.id)!.el) ? boundLigandStructure(a.el, first) : null;
     const structure: AbbreviationStructure | null =
-      (a.abbrev && heldAsItLies(a.abbrev, first && { x: first.x - a.x, y: first.y - a.y })) ??
+      (a.abbrev && heldAsItLies(a.abbrev, first)) ??
       bound ??
-      placedAbbreviation(a.el, toward.length > 1 ? toward : (toward[0] ?? null), NOMINAL_BOND_LENGTH);
+      placedAbbreviation(a.el, toward.length > 1 ? toward : first, NOMINAL_BOND_LENGTH);
     if (!structure || !structure.atoms.length) {
       aliases.set(a.id, a.el);
       continue;

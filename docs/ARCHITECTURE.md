@@ -786,8 +786,9 @@ What is left before the editor counts as finished, and in what order, is in
   its answer held to the structure's own atoms (`chem/atomsHeld.ts`) and
   to the configurations it said (`chem/stereoOf.ts`), a group held under a
   label among them (`chem/heldGroup.ts`; how such a group lies now, for
-  every reader of it, `lib/chem/abbreviationPlace.ts#heldAsItLies`; what a
-  label reads as on the bonds it is drawn on, `#labelRead` there). A
+  every reader of it, `lib/chem/abbreviationPlace.ts#heldAsItLies`, by
+  where the label's neighbours stand, `#standingBeside`; what a label
+  reads as on the bonds it is drawn on, `#labelRead` there). A
   structure's identity
   (`lib/chem/identity`) is worked out in a web worker of its own
   (`chem/identityWorker.ts`, asked through `chem/identityOff.ts`), each
