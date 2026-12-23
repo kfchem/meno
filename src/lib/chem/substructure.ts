@@ -10,6 +10,7 @@
  *   where it says one, and its unpaired electrons;
  * - a bond matches a bond of its order, aromatic rings in one form
  *   (`aromaticForm`) - however either was drawn of its Kekulé structures;
+ *   a quadruple bond is of no other's order (./perception/graph `orderSaid`);
  * - a query's hydrogens are no condition, but for a hydrogen drawn as an
  *   atom: that asks for a hydrogen on its atom's match, drawn or not. Its
  *   hydrogens not drawn ask nothing: a methyl drawn as "C" is found in any
@@ -24,6 +25,7 @@
 import type { LayoutBond } from "../layout/perceive";
 import { aromaticForm, type IdentityAtom, type IdentityInput } from "./identity";
 import { drawnRoundMetal } from "./perception/elements";
+import { orderSaid } from "./perception/graph";
 
 /** How many placements a search tries before it stops, saying so. */
 export const STEPS_MOST = 1_000_000;
@@ -36,7 +38,7 @@ export const STEPS_MOST = 1_000_000;
 export type Holds = { found: true; map: [query: number, target: number][] } | { found: false; finished: boolean };
 
 /** A structure as the search reads it: its atoms other than hydrogens drawn, each with the hydrogens it has (drawn or not) and those drawn on it; their bonds. */
-type Graph = { atoms: (IdentityAtom & { hTotal: number; hDrawn: number; at: number })[]; around: { to: number; order: number }[][] };
+type Graph = { atoms: (IdentityAtom & { hTotal: number; hDrawn: number; at: number })[]; around: { to: number; order: string }[][] };
 
 /**
  * The hydrogens of `form` that are one of their atom's (`graphOf`): an H, of no mass number, charge or unpaired electron, by exactly one
@@ -76,8 +78,8 @@ function graphOf(input: IdentityInput): Graph {
     for (let k = 0; k < a.hTotal; k++) {
       const h = atoms.length;
       atoms.push({ el: "H", hTotal: 0, hDrawn: 0, at: -1 } as Graph["atoms"][number]);
-      around.push([{ to: m, order: 1 }]);
-      around[m].push({ to: h, order: 1 });
+      around.push([{ to: m, order: "1" }]);
+      around[m].push({ to: h, order: "1" });
     }
     a.hTotal = 0;
   });
@@ -85,8 +87,8 @@ function graphOf(input: IdentityInput): Graph {
     const p = place.get(b.a);
     const q = place.get(b.b);
     if (p != null && q != null) {
-      around[p].push({ to: q, order: b.order });
-      around[q].push({ to: p, order: b.order });
+      around[p].push({ to: q, order: orderSaid(b) });
+      around[q].push({ to: p, order: orderSaid(b) });
     } else if (p != null || q != null) {
       // (a hydrogen drawn as an atom: one of its neighbour's)
       const heavy = atoms[(p ?? q)!];
