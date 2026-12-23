@@ -1,0 +1,66 @@
+/**
+ * The atoms of the drawing a step's options name - Enumerate's positions
+ * (lib/options `AtomsOption`) - as the step is copied, pasted and saved as
+ * a procedure (docs/WORKFLOWS.md, *Copying*). They are named by their ids,
+ * which are one page's: pasted, an atom has another id, and on another page
+ * an id is another atom, so that a step pasted as it was would put its
+ * groups elsewhere. Pasted, a step names the pasted atoms, or those it
+ * named where they still are what they were, or none.
+ */
+import type { Model, WorkflowStep } from "../store/types";
+import { signatureOf } from "../utils/drawnLink";
+import { structuresOf } from "./entries";
+import { kindInfo } from "./kinds";
+import type { FlowParts } from "./parts";
+import { positionIds } from "./substituents";
+
+/** The options of a step that name atoms, by id, each with the atoms it names - those that name any. */
+const named = (s: Pick<WorkflowStep, "kind" | "options">): [string, number[]][] =>
+  (kindInfo(s.kind).options ?? []).flatMap((o): [string, number[]][] => {
+    const ids = o.type === "atoms" ? positionIds(String(s.options?.[o.id] ?? "")) : [];
+    return ids.length ? [[o.id, ids]] : [];
+  });
+
+/** A step with each option that names atoms naming those `to` gives for them. */
+const renamed = (s: WorkflowStep, to: (ids: number[]) => number[]): WorkflowStep => {
+  const all = named(s);
+  return all.length ? { ...s, options: { ...s.options, ...Object.fromEntries(all.map(([id, ids]) => [id, to(ids).join(" ")])) } } : s;
+};
+
+/**
+ * Parts as a copy carries them: each step whose options name atoms with the
+ * structures of `model` those are in (`WorkflowStep.names`), and what they
+ * say - so that a paste knows them again.
+ */
+export function namesCarried(parts: FlowParts, model: Model): FlowParts {
+  if (!parts.steps.some((s) => named(s).length)) return parts;
+  const structures = structuresOf(model);
+  const steps = parts.steps.map((s) => {
+    const ids = named(s).flatMap(([, of]) => of);
+    const on = structures.filter((x) => ids.some((id) => x.includes(id))).flat();
+    return ids.length ? { ...s, names: { atoms: on, as: signatureOf(model, on) } } : s;
+  });
+  return { ...parts, steps };
+}
+
+/**
+ * Parts as they are pasted on `page`: a step's options name the pasted
+ * atoms (`idOf`), where all they named came with it; where none did, the
+ * atoms they named, if all are there and their structures say on this page
+ * what they said when the step was copied; else none, and the step asks for
+ * them.
+ */
+export function namesRenumbered(parts: FlowParts, idOf: (id: number) => number | undefined, page: Model): FlowParts {
+  const steps = parts.steps.map(({ names, ...s }) => {
+    const here = names && signatureOf(page, names.atoms) === names.as ? new Set(names.atoms) : null;
+    return renamed(s, (ids) => {
+      const to = ids.flatMap((id) => idOf(id) ?? []);
+      if (to.length) return to.length === ids.length ? to : [];
+      return here && ids.every((id) => here.has(id)) ? ids : [];
+    });
+  });
+  return { ...parts, steps };
+}
+
+/** A step whose options name no atom: as a procedure keeps it, to be put down on any page. */
+export const withoutNames = (s: WorkflowStep): WorkflowStep => renamed(s, () => []);

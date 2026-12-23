@@ -1256,6 +1256,8 @@ export type WorkflowStep = {
   frame?: { w: number; h: number };
   /** A Repeat's steps: those whose cards' middles lie inside its frame, in reading order (workflow/model `repeatsSettled`). */
   holds?: number[];
+  /** A step copied, as it is put down: the atoms, by id, of the structures its options name atoms of, and what those say (utils/drawnLink `signatureOf`) - to know them by, then gone (workflow/atomsNamed). */
+  names?: { atoms: number[]; as: string };
 };
 /**
  * Where a wire starts: a set - a step's exits are sets of their own, and each exit's port on its card is its set's (look `stepGives`).
