@@ -206,9 +206,12 @@ function sameWithin(letters: readonly string[], period = 1): number {
 /** How often two residues, one of each chain, are the same by chance: as often as two of four nucleotides, or of the amino acids as nature has them; and more where the chains are of few kinds, as often as two residues of one chain are. */
 const sameByChance = (kind: ChainKind, a: readonly string[], b: readonly string[]): number => Math.max(kind === "nucleic" ? 0.25 : 0.06, Math.sqrt(sameWithin(a) * sameWithin(b)));
 
-/** The same of two chains of repeats that lie in one phase: a coiled coil's sevens, collagen's threes, their own. */
-const sameInPhase = (kind: ChainKind, a: readonly string[], b: readonly string[]): number =>
-  Math.max(sameByChance(kind, a, b), ...[...[7, 3].filter((p) => 4 * p <= Math.min(a.length, b.length)), repeatOf(kind, a), repeatOf(kind, b)].map((p) => Math.sqrt(sameWithin(a, p || 1) * sameWithin(b, p || 1))));
+/** The same of two chains of repeats that lie in one phase: a coiled coil's sevens, collagen's threes, their own, as `PIECE` residues in the middle tell it. */
+function sameInPhase(kind: ChainKind, a: readonly string[], b: readonly string[]): number {
+  const own = [a, b].map((letters) => repeatOf(kind, letters.slice(Math.max(0, (letters.length - PIECE) >> 1)).slice(0, PIECE)) || 1);
+  const periods = [...[7, 3].filter((p) => 4 * p <= Math.min(a.length, b.length)), ...own];
+  return Math.max(sameByChance(kind, a, b), ...periods.map((p) => Math.sqrt(sameWithin(a, p) * sameWithin(b, p))));
+}
 
 /** How often chance gives `same` or more of `n` pairs alike, each as often as `p` (the binomial distribution). */
 function soMany(same: number, n: number, p: number): number {
