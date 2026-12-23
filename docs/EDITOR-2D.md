@@ -3193,7 +3193,9 @@ All hover-based, as above.
       structure that holds a ring system in perspective - a chair, a cage,
       a ring the chemist drew so - which is never turned. Where the drawing Clean-up
       makes holds one all the same (a sugar laid out as a chair, *Chairs*
-      *Auto*), nothing of that structure moves and Meno says why; a bond
+      *Auto*), or the turn would have a ring read as drawn in perspective
+      that is not read so where it lies (*Reaction*, below), nothing of
+      that structure moves and Meno says why; a bond
       named that is of no structure cleaned up moves nothing either, said.
       *Standard* and *As it lies* are listed for whole structures; with a
       part selected (*A part selected is cleaned alone*) and the menu
@@ -3276,8 +3278,14 @@ All hover-based, as above.
       or a Haworth ring drawn bond by bond, or read from a file or a
       figure, has none, and is read by which of its atoms lie lower on
       the page, so turned it would be another compound
-      (`chem/wayRound` `heldInDepth`). A cage Clean-up lays out flat,
-      with wedges, is turned as any other. Listed for whole structures.)
+      (`chem/wayRound` `heldInDepth`). The drawing is asked as it lies
+      and as it would lie once turned: a ring with its near edge bold
+      that Meno reads as no projection where it lies - seen from too
+      high, or slantwise, or laid out flat with that edge bold still - has
+      none of its centres read, and is not turned to where it would be
+      read as one, a compound nobody drew; to where it would not, it is
+      turned. A cage Clean-up lays out flat, with wedges, is turned as any
+      other. Listed for whole structures.)
     The options are one table (lib/chem/cleanUpOptions): its rows on this
     screen, the form a conversation is told them in, and the record the
     one door takes (docs/LAYOUT-2D.md, *One door*) all come from it, so a

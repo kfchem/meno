@@ -97,7 +97,9 @@ export function atomsInDepth(part: Model): Set<number> {
  * Whether `part`, once `change` is made, is drawn with a ring system in perspective, which is never turned. A chair or a Haworth ring drawn
  * bond by bond, or read from a file or a figure, has no depth, and Clean-up, which keeps it as it lies, gives it none (chem/depthHeld): it is
  * read by which of its atoms lie lower on the page, so turned it would be another compound. The drawing made is asked, not what kind of ring
- * system it is: a cage laid out flat, with wedges, may be turned.
+ * system it is: a cage laid out flat, with wedges, may be turned. Asked of the drawing before a turn and of the same drawing turned: a ring
+ * with its near edge bold that is read as no projection where it lies - seen from too high or slantwise, or laid out flat, that edge bold
+ * still - has none of its centres read, and may be read as one once turned: a compound nobody drew.
  */
 export function heldInDepth(part: Model, change: Relayout): boolean {
   return drawnInDepth(relayout({ ...emptyWorkspaceDocument(), model: part, nextId: nextFree(part) }, change).model);

@@ -203,8 +203,8 @@ export type Laid = { part: Model; done: { part: Model; change: Relayout } | null
  * that arrow it shares most with - as that one lies now, set itself where a step before made it. A structure not laid out stays as it
  * is, and is followed as it is on the page (`page`), as is one not asked about. Left as laid out, and said (`notAlike`): one whose
  * mapped atoms with that structure are fewer than three not in one line; one that holds a ring system in perspective, where it would be
- * turned. One with no way round of its own - an atom, atoms in a line - or no atom mapped by any step, left as laid out, nothing said.
- * The edits of each (`changes`, by `laid`; none for one not laid out).
+ * turned: as it lies, or as it would lie once turned (`heldInDepth`). One with no way round of its own - an atom, atoms in a line - or no
+ * atom mapped by any step, left as laid out, nothing said. The edits of each (`changes`, by `laid`; none for one not laid out).
  */
 export async function drawnAlike(steps: readonly MappedStep[], laid: readonly Laid[], page: Model, asked: AsAsked = {}): Promise<{ changes: (Relayout | null)[]; notAlike: { said: string; atoms: number[] } | null }> {
   const pieceOf = new Map<number, number>();
@@ -243,16 +243,15 @@ export async function drawnAlike(steps: readonly MappedStep[], laid: readonly La
       }
       const way = nearestWay(there, at, pairs, true);
       const turning = way.angle !== 0 || way.over;
-      if (heldInDepth(done.part, changes[i]!)) {
+      const over = way.over ? relayoutTurnedOver(done.part, changes[i]!) : changes[i]!;
+      const turned = way.angle ? relayoutTurned(done.part, over, way.angle) : over;
+      if (heldInDepth(done.part, changes[i]!) || (turning && heldInDepth(done.part, turned))) {
         if (!turning) continue;
         said.add(ALIKE_NOT_TURNED);
         for (const id of at.keys()) about.add(id);
         continue;
       }
-      if (turning) {
-        const over = way.over ? relayoutTurnedOver(done.part, changes[i]!) : changes[i]!;
-        changes[i] = whereItLay(done.part, way.angle ? relayoutTurned(done.part, over, way.angle) : over);
-      }
+      if (turning) changes[i] = whereItLay(done.part, turned);
       // (and where the skeleton they share still lies otherwise, held where it lies in that structure, the rest laid out round it)
       // (as each structure before the arrow lies now: a chair this Clean-up made among them)
       const inDepth = () => {
