@@ -2324,7 +2324,13 @@ words are: by itself, not by a box drawn round it.
   is a fan, never a cross (`inFormsDrawn`, lib/figure/fourBonds). A figure
   that draws a cross is read as a cross. A ring drawn as a chair, a bridged
   system and a cage are drawings in perspective, kept as drawn at the
-  style's scale, with the bonds out of them. Crowded, or crossing what the
+  style's scale, with the bonds out of them; so is a molecule with a Haworth
+  ring whose near edge is marked: its front bond bold and the two ring bonds
+  that run to it wedge-shaped, which show how near they are and no
+  configuration (`nearEdgeSides`, lib/figure/nearEdge) - its groups are read
+  up or down, as in one Meno draws. A Haworth ring in plain lines is kept
+  where its groups, drawn straight up and down, say its configuration.
+  Crowded, or crossing what the
   drawing does not cross, it is cleared, its arrangement kept; where it
   cannot be, or where its stereochemistry would read otherwise, it is left
   as drawn (lib/layout/regularise).

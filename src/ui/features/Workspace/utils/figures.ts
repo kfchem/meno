@@ -280,6 +280,11 @@ export function modelOf(read: FigureRead, spot: (x: number, y: number) => Figure
     lines,
     NOMINAL_BOND_LENGTH,
   );
+  // (a molecule with a ring in perspective, its near edge marked - a Haworth ring - is kept as drawn, as one with a chair is: made a regular
+  //  hexagon, its groups would be up and down of nothing)
+  const inView = new Set(bonds.filter((b) => b.display === "wedge").map((b) => b.a));
+  for (const i of inView) for (const b of bonds) if (b.a === i || b.b === i) inView.add(b.a === i ? b.b : b.a);
+  regular?.forEach((_, i) => inView.has(i + 1) && (regular[i] = { x: s.atoms[i].x, y: s.atoms[i].y }));
   // (its atoms of four bonds in the form each is drawn in - a fan is never made a cross: lib/figure/fourBonds)
   for (const places of regular ? [inFormsDrawn(regular, s.atoms, lines, NOMINAL_BOND_LENGTH), regular] : []) {
     const made = { atoms: atoms.map((a, i) => ({ ...a, x: places[i].x, y: places[i].y })), bonds };

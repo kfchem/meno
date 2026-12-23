@@ -1533,7 +1533,9 @@ function readOnce(drawn: FigureDrawn, reads: (label: string) => boolean, known: 
   // the viewer, single or double - the double with a thin inner line, shorter, beside it - never one line of three)
   const widths = whole.map((s) => s.w).sort((a, b) => a - b);
   const thin = widths.length ? widths[Math.floor(widths.length / 2)] : 0;
-  const bold = (s: Stroke) => s.w > BOLD_TIMES * thin && s.w > 0.12 * bond;
+  // (however long it is drawn where its two ends are the broad ends of wedges - the front of a Haworth ring, drawn larger than the rest)
+  const front = (s: Stroke) => [s.a, s.b].every((e) => shapes.wedges.some((w) => dist(w.base, e) < s.w && dist(w.tip, w.base) > 0.3 * bond));
+  const bold = (s: Stroke) => s.w > BOLD_TIMES * thin && (s.w > 0.12 * bond || front(s));
   const { bonds: multi, used: inMulti } = multiples(whole, bond, bold);
   const drawnBonds: Drawn[] = [
     ...whole.filter((s) => !inMulti.has(s)).map((s): Drawn => ({ a: s.a, b: s.b, order: 1, ...(bold(s) ? { bold: true } : {}) })),
