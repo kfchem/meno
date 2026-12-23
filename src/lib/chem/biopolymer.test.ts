@@ -227,6 +227,9 @@ describe("what is seen of an entry's chains: its ribbon and its atoms, two layer
     expect(drawn(true, shown)).toHaveLength(all.length);
     expect(chainsWithRibbon(true, shown)).toEqual(["A", "B"]);
     expect(chainLayers(bp, xyz, true, shown).through).toBeNull();
+    // one residue's alone hidden, near what is bound or among every atom
+    expect(drawn(true, change(true, undefined, { residues: [A4], atoms: false }))).toEqual(["ion"]);
+    expect(drawn(false, change(false, undefined, { residues: [A4], atoms: false }))).toEqual(drawn(false).filter((n) => !n.startsWith("A4 ")));
     // one chain's alone: whole, and no water
     expect(drawn(true, change(true, undefined, { chains: ["B"], atoms: "shown" }))).toEqual([...side("A4"), ...whole("B1"), ...whole("B2"), ...whole("B3"), "ion"]);
   });
