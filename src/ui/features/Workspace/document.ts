@@ -36,6 +36,7 @@ import { numbers3d, pageMaps, pageSchemes, sameMap, schemeOfMap, sideMolecules, 
 import { joinedAdded, joinedStructures, joinsSettled, separatedStructures } from "./utils/joinedParts";
 import { etaHeld } from "./chem/eta";
 import { wedgesHeld } from "./chem/drawing";
+import { bondWordsHeld } from "./chem/bondWord";
 import { pickedSidesTurned } from "./chem/pickedSides";
 import { crossingsHeld, crossingsRemapped, gapsLaid, movingNow, orderedCrossing, withMarks, type LaidGaps } from "./chem/crossings";
 import { labelSidesKept } from "./utils/labelSide";
@@ -350,8 +351,9 @@ export function withRecordsSettled(doc: WorkspaceDocument, before?: WorkspaceDoc
   if (before && doc.model === before.model) return doc;
   // (a haptic bond held to its ring, its star at the ring's centre: chem/eta;
   // and each wedge held narrow at the atom it was: chem/drawing)
-  // (and which bond is in front where two cross kept whole: chem/crossings)
-  const model = crossingsHeld(wedgesHeld(etaHeld(settledRecords(doc.model, before?.model), before?.model), before?.model), before?.model);
+  // (and which bond is in front where two cross kept whole: chem/crossings;
+  // and what a file said of a bond let go with the bond it was: chem/bondWord)
+  const model = bondWordsHeld(crossingsHeld(wedgesHeld(etaHeld(settledRecords(doc.model, before?.model), before?.model), before?.model), before?.model), before?.model);
   return model === doc.model ? doc : { ...doc, model };
 }
 

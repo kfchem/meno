@@ -17,7 +17,7 @@ export type Bond = ParsedBond;
 export function fromCtfile(ct: CtMolecule): Molecule {
   const groups = stereoGroupsOf(ct);
   // (its quadruple bonds, triple ones to the file: a valence the file sets on an atom of one counts it as three, the core as four)
-  const quadruple = new Set(ct.sgroups.flatMap((g) => quadrupleOf(g, ct.bonds) ?? []));
+  const quadruple = new Set(ct.sgroups.flatMap((g) => quadrupleOf(g, ct.bonds, ct.atoms) ?? []));
   const onQuadruple = (i: number) => [...quadruple].filter((k) => ct.bonds[k].a1 === i || ct.bonds[k].a2 === i).length;
   const atoms: Atom[] = ct.atoms.map((a, i) => ({
     x: a.x,

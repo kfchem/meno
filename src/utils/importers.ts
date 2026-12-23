@@ -422,7 +422,7 @@ function markSgroups(
   });
   const ids = new Map<number, number>();
   // (nor the data that says a bond is a quadruple one: the bond says it - bondOf)
-  const kept = ct.sgroups.filter((g) => !(g.type === "SUP" && !g.expanded) && quadrupleOf(g, ct.bonds) == null);
+  const kept = ct.sgroups.filter((g) => !(g.type === "SUP" && !g.expanded) && quadrupleOf(g, ct.bonds, ct.atoms) == null);
   for (const g of kept) ids.set(g.index, nextId++);
   for (const g of kept) {
     const id = ids.get(g.index)!;

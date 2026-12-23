@@ -10,7 +10,7 @@ import { halogens, metal } from "./perception/elements";
 import { valenceOrders } from "./perception/kekule";
 import { ELEMENTS } from "./elements";
 import { TABLE_MASS } from "./ctfile";
-import { QUADRUPLE_FIELD } from "./quadrupleSgroup";
+import { QUADRUPLE_FIELD, readsQuadruple, saysQuadruple } from "./quadrupleSgroup";
 import { atTrueSize } from "./magnified2d";
 import { greatest, least } from "./lists";
 import { isMetal } from "../layout/perceive";
@@ -331,18 +331,29 @@ type Group = {
   field?: SgroupMark["field"];
 };
 
+/** The marks, by id, that say "quadruple" of two metals a triple bond joins: written, a file would be read as holding a quadruple bond there. A bond that is one says so itself. */
+function wordsMisread(model: WriterModel): Set<number> {
+  const said = new Map<number, WriterAtom[]>();
+  for (const a of model.atoms) for (const m of a.sgroups ?? []) if (saysQuadruple(m)) said.set(m.id, [...(said.get(m.id) ?? []), a]);
+  const joined = (p: number, q: number) => model.bonds.some((b) => b.order === 3 && ((b.a === p && b.b === q) || (b.a === q && b.b === p)));
+  return new Set([...said].flatMap(([id, [p, q, more]]) => (p && q && !more && readsQuadruple(p.el, q.el) && joined(p.id, q.id) ? [id] : [])));
+}
+
 /**
  * Every Sgroup to write: the abbreviations written out, then the groups
  * the atoms carry (SgroupMark), each once, in the order they first come,
  * then the data that says of a triple bond that it is a quadruple one
- * (./quadrupleSgroup).
+ * (./quadrupleSgroup) - and no such data the atoms carry from a file, where
+ * the bond between them would be read by it as what it is not.
  */
 function groupsOf(model: WriterModel, sups: Sup[]): Group[] {
   const out: Group[] = sups.map((g) => ({ type: "SUP", atoms: g.atoms, label: g.label }));
+  const misread = wordsMisread(model);
   const at = new Map<number, number>();
   const parents: (number | undefined)[] = [];
   for (const a of model.atoms) {
     for (const m of a.sgroups ?? []) {
+      if (misread.has(m.id)) continue;
       let k = at.get(m.id);
       if (k == null) {
         k = out.length;

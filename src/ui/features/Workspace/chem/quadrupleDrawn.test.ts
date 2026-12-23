@@ -12,12 +12,13 @@ import { createWorkspaceDocument } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import type { Model } from "../store/types";
 import { drawnFromSmiles } from "../utils/smilesDrawn";
+import { bondKindMenu } from "../utils/bondKinds";
 import { readWorkspace, workspaceText } from "../utils/workspace";
 import { quadrupleSaid } from "../fileActions";
 import { smilesGroup } from "../../../../lib/chem/abbreviations";
 import { overBondedDrawn, writeMolfile, writeRxnfile } from "../../../../lib/chem/molWriter";
 import { isQuadruple } from "../../../../lib/chem/perception/graph";
-import { BOND_FIELD } from "../../../../lib/chem/quadrupleSgroup";
+import { BOND_FIELD, saysQuadruple } from "../../../../lib/chem/quadrupleSgroup";
 import { buildEditorModelFromRXN, moleculesToEditorModel, readMoleculesFromText } from "../../../../utils/importers";
 
 const RE2CL8 = "Cl[Re-](Cl)(Cl)(Cl)$[Re-](Cl)(Cl)(Cl)Cl";
@@ -155,11 +156,13 @@ describe("a quadruple bond in a MOL or SD file", () => {
     }
   });
 
-  it("leaves another reader no place for a hydrogen: C2's carbons state three bonds and no more", () => {
+  it("leaves another reader no place for a hydrogen: C2's carbons state three bonds and no more; and is read back between two metals alone", () => {
     const text = writeMolfile(drawnFromSmiles("C$C"), { version: "V3000" });
     expect(text.match(/VAL=3/g)).toHaveLength(2);
     expect(text).toMatch(/M {2}V30 1 3 1 2/);
-    expect(whatItIs(read(text))).toMatchObject({ formula: "C2", quadruple: 1 });
+    const carbons = read(text);
+    expect(whatItIs(carbons)).toMatchObject({ formula: "C2", quadruple: 0 });
+    expect(carbons.atoms.filter((a) => a.sgroups?.some(saysQuadruple))).toHaveLength(2);
     // (a hydrogen that is there is kept: each metal's own)
     const hydride = drawnFromSmiles("[MoH]$[MoH]");
     expect(whatItIs(hydride)).toMatchObject({ formula: "H2Mo2", onMetals: [1, 1] });
@@ -171,6 +174,8 @@ describe("a quadruple bond in a MOL or SD file", () => {
     expect(said("Cl[Mo]#[Mo]Cl")).toBeNull();
     expect(said("Cl[Mo]$[Mo]Cl")).toBe("This kind of file has no quadruple bond. The one here was written as a triple bond with a note on it: Meno opens it as quadruple again, and another program may show a triple bond.");
     expect(said("Cl[Mo]$[Mo]Cl.Cl[Re]$[Re]Cl")).toBe("This kind of file has no quadruple bond. The 2 here were written as triple bonds, each with a note on it: Meno opens them as quadruple again, and another program may show triple bonds.");
+    expect(said("C$C")).toBe("This kind of file has no quadruple bond. The one here was written as a triple bond with a note on it: Meno, as another program may, opens it as a triple bond, since only one between two metals is read as quadruple.");
+    expect(said("C$C.Cl[Mo]$[Mo]Cl")).toBe("This kind of file has no quadruple bond. The 2 here were written as triple bonds, each with a note on it: Meno opens those between two metals as quadruple again, and the others, as another program may all of them, as triple bonds.");
   });
 
   it("holds one inside a group's label, and reads it back in the label", () => {
@@ -198,5 +203,76 @@ describe("a quadruple bond in a MOL or SD file", () => {
     const plain = read(writeMolfile(drawnFromSmiles("Cl[Mo]#[Mo]Cl")));
     expect(plain.bonds.filter((b) => b.order === 3)).toHaveLength(1);
     expect(plain.bonds.some((b) => "quadruple" in b)).toBe(false);
+  });
+
+  /** A page with `model` on it, in the editor. */
+  const page = (model: Model) => {
+    const doc = createWorkspaceDocument();
+    doc.reset({ ...doc.getState(), model, nextId: 9000 });
+    const store = createEditorStore(doc);
+    connectStoreToDocument(store, doc);
+    return { doc, st: () => store.getState() };
+  };
+  /** A file as another program leaves it that made the quadruple bond single and kept the word on its two atoms. */
+  const madeSingle = (smiles: string, version: "V2000" | "V3000") => {
+    const text = writeMolfile(drawnFromSmiles(smiles), { version });
+    const bond = version === "V3000" ? /(M {2}V30 \d+ )3( \d+ \d+)/ : /^( *\d+ +\d+ +)3( +0)/m;
+    expect(text).toMatch(bond);
+    return text.replace(bond, "$11$2");
+  };
+  const says = (m: Model) => m.atoms.filter((a) => a.sgroups?.some(saysQuadruple)).length;
+
+  describe.each(["V2000", "V3000"] as const)("the word left on a bond that is another now, in %s", (version) => {
+    const write = (m: Model) => writeMolfile(m, { version });
+    it("goes with the bond once the bond is changed in Meno: made triple, saved and opened, it is triple", () => {
+      const changes: [string, (s: ReturnType<typeof page>["st"], id: number) => void, number][] = [
+        ["the bond's menu", (st, id) => bondKindMenu(st(), id)!.choose("triple"), 3],
+        ["a patch", (st, id) => st().updateBond(id, { order: 3 }), 3],
+        ["made double", (st, id) => st().updateBond(id, { order: 2 }), 2],
+      ];
+      for (const [how, change, order] of changes) {
+        const opened = read(madeSingle("Cl[Mo]$[Mo]Cl", version));
+        expect([opened.bonds.map((b) => b.order), says(opened)], how).toEqual([[1, 1, 1], 2]);
+        const p = page(opened);
+        const between = p.st().model.bonds.find((b) => [b.a, b.b].every((id) => p.st().model.atoms.find((a) => a.id === id)!.el === "Mo"))!;
+        change(p.st, between.id);
+        expect(says(p.st().model), how).toBe(0);
+        const text = write(p.st().model);
+        expect(text, how).not.toContain(BOND_FIELD);
+        const again = read(text);
+        expect(again.bonds.map((b) => [b.order, isQuadruple(b)]).sort(), how).toEqual([[1, false], [1, false], [order, false]]);
+        // (undone, the word is there again: the bond it was said of is)
+        p.doc.undo();
+        expect(says(p.st().model), how).toBe(2);
+      }
+    });
+
+    it("goes with the bond taken away and drawn anew; and stays, as data, while another bond is changed", () => {
+      const p = page(read(madeSingle("Cl[Mo]$[Mo]Cl", version)));
+      const el = (id: number) => p.st().model.atoms.find((a) => a.id === id)!.el;
+      const other = p.st().model.bonds.find((b) => [el(b.a), el(b.b)].includes("Cl"))!;
+      p.st().updateBond(other.id, { order: 2 });
+      expect(says(p.st().model)).toBe(2);
+      expect(write(p.st().model)).toContain(BOND_FIELD);
+      const between = p.st().model.bonds.find((b) => el(b.a) === "Mo" && el(b.b) === "Mo")!;
+      p.st().deleteBond(between.id);
+      expect(says(p.st().model)).toBe(0);
+    });
+
+    it("is not written on a triple bond between two metals, whatever its atoms carry; between others it is data, and is kept", () => {
+      // (a triple bond with the word on its atoms: as a workspace has it that opened such a file before Meno knew the word)
+      const carried = (smiles: string): Model => {
+        const m = drawnFromSmiles(smiles);
+        const b = m.bonds.find((x) => x.order === 3)!;
+        return { ...m, atoms: m.atoms.map((a) => (a.id === b.a || a.id === b.b ? { ...a, sgroups: [{ id: 900, type: "DAT", field: { name: BOND_FIELD, data: ["quadruple"] } }] } : a)) };
+      };
+      const metals = write(carried("Cl[Mo]#[Mo]Cl"));
+      expect(metals).not.toContain(BOND_FIELD);
+      expect(read(metals).bonds.some(isQuadruple)).toBe(false);
+      const carbons = write(carried("CC#CC"));
+      expect(carbons).toContain(BOND_FIELD);
+      expect(says(read(carbons))).toBe(2);
+      expect(read(carbons).bonds.some(isQuadruple)).toBe(false);
+    });
   });
 });

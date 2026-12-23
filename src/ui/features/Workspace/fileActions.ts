@@ -3,6 +3,8 @@ import { save as saveDialog } from "@tauri-apps/plugin-dialog";
 import { linkOutlines, linkStrokes, pushMeasures, pushOutlines, pushStroke } from "../../../lib/chem/pushArrow";
 import { withLinkGroups } from "../../../lib/chem/linkSgroups";
 import { isQuadruple } from "../../../lib/chem/perception/graph";
+import { readsQuadruple } from "../../../lib/chem/quadrupleSgroup";
+import { labelsDrawnOut } from "./chem/identityOf";
 import { pushShapes } from "./utils/pushes";
 import { linkShapes } from "./utils/links";
 import { linkMeasures } from "../../../lib/chem/relationArrow";
@@ -429,13 +431,26 @@ export function heldNotWritten(drawn: Drawn): string | null {
 /**
  * What a MOL, SD or RXN file says of the quadruple bonds in what is written (`drawn`; `every`, an SD file's structures held off the page too),
  * those within a group's label with them: that kind of file has none, and each is written as a triple bond with data on its two atoms
- * (lib/chem/quadrupleSgroup). None where there is no such bond.
+ * (lib/chem/quadrupleSgroup), which Meno reads back between two metals alone. None where there is no such bond.
  */
 export function quadrupleSaid(drawn: Drawn, every: boolean): string | null {
   const models = [every ? drawn : seenDrawing(drawn), ...(every ? Object.values(drawn.held ?? {}).flat() : [])];
-  const n = models.reduce((k, m) => k + m.bonds.filter(isQuadruple).length + m.atoms.reduce((j, a) => j + (a.abbrev?.bonds.filter(isQuadruple).length ?? 0), 0), 0);
+  // (each by whether it is read back as one: by the elements it joins, its labels drawn out as the file has them)
+  const back = models.flatMap((m) => {
+    if (![...m.bonds, ...m.atoms.flatMap((a) => a.abbrev?.bonds ?? [])].some(isQuadruple)) return [];
+    const { atoms, bonds } = labelsDrawnOut(m);
+    const el = new Map(atoms.map((a) => [a.id, a.el]));
+    return bonds.filter(isQuadruple).map((b) => readsQuadruple(el.get(b.a) ?? "", el.get(b.b) ?? ""));
+  });
+  const n = back.length;
   if (!n) return null;
-  return `This kind of file has no quadruple bond. ${n === 1 ? "The one here was written as a triple bond with a note on it" : `The ${n.toLocaleString("en-US")} here were written as triple bonds, each with a note on it`}: Meno opens ${n === 1 ? "it" : "them"} as quadruple again, and another program may show ${n === 1 ? "a triple bond" : "triple bonds"}.`;
+  const one = n === 1;
+  const again = back.every(Boolean)
+    ? `Meno opens ${one ? "it" : "them"} as quadruple again, and another program may show ${one ? "a triple bond" : "triple bonds"}`
+    : back.some(Boolean)
+      ? "Meno opens those between two metals as quadruple again, and the others, as another program may all of them, as triple bonds"
+      : `Meno, as another program may, opens ${one ? "it as a triple bond" : "them as triple bonds"}, since only one between two metals is read as quadruple`;
+  return `This kind of file has no quadruple bond. ${one ? "The one here was written as a triple bond with a note on it" : `The ${n.toLocaleString("en-US")} here were written as triple bonds, each with a note on it`}: ${again}.`;
 }
 
 /** A data item's name as an SD file can hold it: on one line, no angle brackets (CTfile Formats, the SDfile's data header). */
