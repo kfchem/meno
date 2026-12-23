@@ -32,7 +32,7 @@ function windowOf(tabs: Record<string, string[]>) {
   const saves: Record<string, { end: (how?: "saved" | "fails" | "cancelled") => Promise<void>; asks: Asking }[]> = {};
   for (const [id, jobs] of Object.entries(tabs)) {
     const running = { at: 1, input: "k", options: {}, jobs: jobs.map((j) => ({ id: j, entries: [] })) };
-    const doc = createDocument<WorkspaceDocument>({ ...emptyWorkspaceDocument(), steps: [{ id: 1, kind: "optimize", ...(jobs.length ? { running } : {}) }] } as never);
+    const doc = createDocument<WorkspaceDocument>({ ...emptyWorkspaceDocument(), steps: [{ id: 1, kind: "optimise", ...(jobs.length ? { running } : {}) }] } as never);
     documents.set(id, { kind: "workspace", doc });
     dispatch({ type: "ADD_TAB", tab: { meta: { id, label: `${id}.meno` }, content: { kind: "workspace", data: {} } } as TabInstance });
     doc.subscribe(() => dispatch({ type: "SET_DIRTY", id, dirty: doc.history().dirty }));
@@ -74,6 +74,14 @@ function windowOf(tabs: Record<string, string[]>) {
     docOf,
     front: () => state.activeId,
     select: (id: string) => dispatch({ type: "SELECT_TAB", id }),
+    /** A job of tab `id` ended, its results come onto the page - nobody having touched it. */
+    ends: (id: string, job: string) =>
+      docOf(id).edit("add results", (d) => {
+        const left = d.steps![0].running!.jobs.filter((j) => j.id !== job);
+        return setRunning({ ...d, sets: [...(d.sets ?? []), {}] } as never, 1, { ...d.steps![0].running!, jobs: left });
+      }),
+    /** The log shown of tab `id`'s jobs, grown. */
+    logs: (id: string, text: string) => docOf(id).amend((d) => ({ ...d, texts: [{ id: 7, name: "Optimise log", text, of: { step: 1 } }] }) as never, { unsaved: true }),
     draws: (id: string) => docOf(id).edit("draw", (d) => ({ ...d, captions: [...(d.captions ?? []), {}] }) as never),
     /** The jobs tab `id`'s step has from now on: one that ended is gone from it, one begun is there. */
     runs: (id: string, ...jobs: string[]) => docOf(id).amend((d) => setRunning(d, 1, jobs.length ? ({ at: 1, input: "k", options: {}, jobs: jobs.map((j) => ({ id: j, entries: [] })) } as never) : undefined), { unsaved: true }),
@@ -142,11 +150,34 @@ describe("closing the window while a workspace is being saved", () => {
     expect(app.told).toEqual(["left: saved"]);
   });
 
-  it("neither asks about one of its two jobs that ended meanwhile, nor stops the other: its file names both", async () => {
+  it("names the job left where one of its two ended meanwhile, its results come: nobody touched it, and none is stopped unsaid", async () => {
     const w = windowOf({ Route: ["r1", "r2"], Other: [] });
     w.draws("Route");
     await w.saving("Route");
-    w.runs("Route", "r2");
+    w.ends("Route", "r1");
+    w.draws("Other");
+    w.leaving.closing.asked();
+    expect(w.asked()!.message).toMatch(/among them what was changed in Route\.meno since its save began\. Closing the window throws them away, and stops the job they are running/);
+    // (after the answer: asked about once more, as it was not named)
+    w.leaving.closing.cancel();
+    app.told.length = 0;
+    await w.saves.Route[0].end();
+    await w.saving("Route");
+    w.leaving.closing.asked();
+    expect(w.asked()!.message).not.toMatch(/job/);
+    w.asked()!.onDiscard();
+    await aWhile();
+    w.ends("Route", "r2");
+    await w.saves.Route[1].end();
+    await settle();
+    expect([w.asked()!.message, app.told]).toEqual(["Route.meno has changed since you were asked, and that has not been saved. Closing the window throws it away.", []]);
+  });
+
+  it("neither asks about a log shown that only grew meanwhile, nor stops its job: its file names that", async () => {
+    const w = windowOf({ Route: ["r1", "r2"], Other: [] });
+    w.draws("Route");
+    await w.saving("Route");
+    w.logs("Route", "step 1");
     w.draws("Other");
     w.leaving.closing.asked();
     const asked = w.asked()!;
@@ -284,8 +315,8 @@ describe("closing a tab", () => {
     expect(w.asked()!.message).toBe("What was changed in it while it was being saved has not been saved. Closing it throws that away, and stops the job it is running - saved first, it goes on.");
     w.asked()!.onSave!();
     await settle();
-    // (its job ended meanwhile: had again as the file is opened)
-    w.runs("Route");
+    // (its job's log shown grew meanwhile: had again as the file is opened)
+    w.logs("Route", "step 2");
     await w.saves.Route[1].end();
     expect([w.seen.closed, w.seen.shown, app.told]).toEqual([["Route"], null, []]);
   });

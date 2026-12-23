@@ -1024,7 +1024,8 @@ How these behave:
   Ctrl/Cmd+S held down saves once, as it is pressed. What changes while a
   save writes is still unsaved after it, as before.
 - **Not closed on a file being written** (`lib/doc/closing.ts`,
-  `lib/doc/beingWritten.ts`, and `src-tauri/src/underway.rs`). A large
+  `lib/doc/beingWritten.ts`, `ui/views/leaving.ts`, and
+  `src-tauri/src/underway.rs`). A large
   workspace takes seconds or minutes to save, and Meno's going ended the
   save where it was, unsaid. Now closing the window - its button, Alt+F4, the
   last tab's ×, Cmd+Q, a restart into an update - with a file still being
@@ -1032,26 +1033,38 @@ How these behave:
   takes more than 0.4 s, and Meno closes by itself as soon as it is. A file is
   being written from the moment its save begins, the time the page takes to
   pack it with it, and whichever tab it is of, one closed since too; an
-  exported file as well. While a save asks something (*Save it all*?), nothing
-  is being written, and the wait makes way for its question; one whose tab is
-  closed with its question standing is taken for cancelled, so that none is
-  left asking.
+  exported file as well, from when its bytes are handed over: what the page
+  takes to make them is not known as a file being written. While a save asks
+  something (*Save it all*?), nothing is being written, and the wait makes way
+  for its question, its tab brought in front; one whose tab is closed with its
+  question standing is taken for cancelled, so that none is left asking.
   - *Cancel* - Escape, a press beside it - keeps Meno open, the save going on.
-  - *Leave at once* gives the save up: the file stays as it was, and the
-    changes since are lost, as the words over the button say; the jobs of a
-    workspace so left are stopped, as *Close without saving* stops them.
-  - Changes no save has - another tab's - are asked about first, as ever, the
-    question naming the save under way; whichever way they go, that save is
-    waited for. The answer is for the tabs asked about, no others: what was
-    changed since the save waited for began is asked about once it is
-    written, with the jobs its tab runs, none of them stopped before.
-  - *Save*, as the window or a tab closes, leaves the page free while it
-    writes: a tab changed again meanwhile is asked about again. Where only
-    results of the jobs its file names came since (`onlyJobsSince`), it is
-    not: they are had again as the file is opened.
+  - *Leave at once* gives the save up: the file stays as it was, unless it was
+    just being put in place, and the changes since are lost, as the words over
+    the button say; the jobs of a workspace so left are stopped, as *Close
+    without saving* stops them. Called off before Meno is gone, nothing is
+    given up.
+  - **The question names everything that would go**, and comes first: every tab
+    with changes, one being saved too where it was changed since that save
+    began, and each job they run, for a workspace closed without being saved
+    does not pick its jobs up again. Whichever way it is answered, the save
+    under way is waited for, as the question says. *Save* saves a tab changed
+    since its save began once more.
+  - **An answer is for what the question named**, no more. What came up after
+    it - a tab changed while its save, or another's, was written, a job begun -
+    is asked about in its turn, that alone, once nothing is being written; none
+    of its jobs is stopped before. What the chemist let go stays let go. So too
+    where a tab is saved as it closes, and changed again while that is written.
+  - Where all that came of a tab since its save began is how the jobs its file
+    names went on - the log shown of one grew, say -, it is not asked about,
+    and they are not stopped: the file says that they run, and opened again it
+    picks them up, those done too (`onlyJobsSince`; WORKFLOWS.md, *When Meno
+    closes*). Results that came onto the page are a change as any other.
   - A save that fails keeps the window, its tab in front, which says why. Where
     the tab is closed, or what was written is an export: "Meno is still open:
-    Large.meno was not saved."
+    Large.meno was not saved." One that failed and is then written after all -
+    asked for once more, or tried again within the save - keeps nothing: Meno
+    closes, as it said.
   - **However Meno goes** (`RunEvent::Exit`; macOS, a quit let go at once), its
     back end sees to what is still being written, for a page that has stopped
     or a computer shutting down asks nothing: each write is given a moment to
@@ -1059,7 +1072,8 @@ How these behave:
     given up. What it had made is then taken away - each file by the very name
     that write made it under, never by a pattern, never what a link leads to,
     and a copy kept beside the document (`.bak`) only while the document is
-    there. The file that was there is whole at every step: a new file is only
+    there; a write so given up takes nothing more away itself, for another
+    Meno may have a file of that name by then. The file that was there is whole at every step: a new file is only
     ever put in its place in one, and one being put in place as Meno goes is
     let finish. In all this holds Meno's going 4 s at the most, whatever the
     disk does; what a disk that no longer answers has not let be taken away by

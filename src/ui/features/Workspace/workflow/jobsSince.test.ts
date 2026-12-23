@@ -3,7 +3,7 @@ import { createDocument } from "../../../../lib/doc";
 import { emptyWorkspaceDocument, type WorkspaceDocument } from "../document";
 import { onlyJobsSince } from "./flow";
 
-const step = (id: number, ...jobs: string[]) => ({ id, kind: "optimize", running: jobs.length ? { at: 1, input: "k", options: {}, jobs: jobs.map((j) => ({ id: j })) } : undefined });
+const step = (id: number, ...jobs: string[]) => ({ id, kind: "optimise", running: jobs.length ? { at: 1, input: "k", options: {}, jobs: jobs.map((j) => ({ id: j })) } : undefined });
 
 /** A page saved with one step whose job runs, or with none. */
 function saved(...jobs: string[]) {

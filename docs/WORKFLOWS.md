@@ -1835,7 +1835,8 @@ is not held to one.
   finished)*.
 - A workspace never saved keeps its jobs with the unsaved workspace Meno
   reopens; closed without saving, its jobs are stopped - said in the
-  dialog that asks about saving.
+  dialog that asks about saving, and none that it did not count
+  (FILE-IO.md, *Not closed on a file being written*).
 - **A render asked for with Render…** is no step's (RENDER.md): nothing
   picks it up again, so its workspace's tab closing stops it, saved or
   not, and asks nothing more. Render as a step's jobs are a step's.
