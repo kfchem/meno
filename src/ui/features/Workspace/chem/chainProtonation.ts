@@ -111,7 +111,11 @@ export const totalOf = (p: ChainsAsked, chosen: Chosen) => chainsTotal(p.of, cho
  * about the middle of its atoms, and more atoms move that middle.
  */
 function heldAt(m: Molecule3D, added: readonly { x: number; y: number; z: number }[], turn?: Turn3D): Molecule3D["at"] {
-  const middle = (atoms: readonly { x: number; y: number; z: number }[]) => atoms.reduce((c, a) => c.add(a as THREE.Vector3), new THREE.Vector3()).divideScalar(atoms.length || 1);
+  const middle = (atoms: readonly { x: number; y: number; z: number }[]) => {
+    const sum = new THREE.Vector3();
+    for (const { x, y, z } of atoms) sum.add(new THREE.Vector3(x, y, z));
+    return sum.divideScalar(atoms.length || 1);
+  };
   const by = middle([...m.atoms, ...added]).sub(middle(m.atoms)).multiplyScalar(WORLD_PER_ANGSTROM * magnifiedOf(m));
   if (turn) by.applyQuaternion(new THREE.Quaternion(...turn));
   return { x: m.at.x + by.x, y: m.at.y + by.y, ...(m.at.z != null ? { z: m.at.z + by.z } : {}) };
