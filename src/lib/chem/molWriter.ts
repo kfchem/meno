@@ -787,20 +787,20 @@ function readerOrder(type: number, el: string, first: boolean): number {
  *   higher valence with an H;
  * - (d) a P, an S or an Se bonded to a metal, whose step the core chooses by its bonds to non-metals alone - a phosphine on Pd read as
  *   P(V) with an H otherwise.
- * An atom of a quadruple bond states its valence too, whatever its element: a file has a triple bond there (./quadrupleSgroup), and a
- * reader would fill the fourth place with an H - C2's carbons read as ethyne's.
- *
  * Each states its bonds' orders as a reader sums them (`readerOrder`) and the hydrogens the core gives it, so that the hydrogens a
  * reader leaves are the core's. An atom whose valence or hydrogen count is set already keeps it; an H, and an atom that is no
  * element's (a label, a star, a list), states none. Not stated: an O that an N, S or P lends its pair to by an arrow - the core counts
  * the arrow two at it, a reader one - which a reader would read, its valence stated, as a radical: the file leaves it as drawn.
+ *
+ * An atom of a quadruple bond states its valence too, whatever its element: a file has a triple bond there (./quadrupleSgroup), and a
+ * reader would fill the fourth place with an H - C2's carbons read as ethyne's.
  */
 function statedValences(atoms: readonly StatedAtom[], bonds: readonly StatedBond[]): (number | null)[] {
   const { hs } = valenceCounts(atoms, bonds);
+  const onQuadruple = atoms.map(() => false);
   const written = atoms.map(() => 0);
   const lent = atoms.map(() => false);
   const onMetal = atoms.map(() => false);
-  const onQuadruple = atoms.map(() => false);
   for (const b of bonds) {
     for (const [end, other] of [
       [b.a, b.b],

@@ -27,7 +27,6 @@ import { levelOf } from "../../../../lib/calc/output";
 import { formulaOf } from "../../../../lib/io/coordinates";
 import { refText } from "../../../../lib/chem/reference";
 import { showsLabel } from "../../../../lib/chem/layout2d";
-import { bondingPairs, isQuadruple } from "../../../../lib/chem/perception/graph";
 import { styleOf } from "../../../../lib/chem/style";
 import { isElementSymbol } from "../../../../lib/roles/molblock";
 import type { WorkspaceDocument } from "../document";
@@ -35,6 +34,7 @@ import type { Arrow, Caption, EditorState, Model, Molecule3D, Turn3D } from "../
 import { placesOf, valueOf } from "../utils/edit3d";
 import { kindOf } from "../utils/measure3d";
 import { stylesOf } from "../../../../lib/chem/captions";
+import { bondingPairs, isQuadruple } from "../../../../lib/chem/perception/graph";
 import { arrowEnds, betweenStructures, stepSides } from "../../../../lib/chem/reactionScheme";
 import type { ArrowKind, ArrowLonger } from "../../../../lib/chem/reactionArrow";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";

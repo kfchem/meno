@@ -15,10 +15,10 @@ import { drawnFromSmiles } from "../utils/smilesDrawn";
 import { readWorkspace, workspaceText } from "../utils/workspace";
 import { quadrupleSaid } from "../fileActions";
 import { smilesGroup } from "../../../../lib/chem/abbreviations";
-import { overBondedDrawn, writeMolfile } from "../../../../lib/chem/molWriter";
+import { overBondedDrawn, writeMolfile, writeRxnfile } from "../../../../lib/chem/molWriter";
 import { isQuadruple } from "../../../../lib/chem/perception/graph";
 import { BOND_FIELD } from "../../../../lib/chem/quadrupleSgroup";
-import { moleculesToEditorModel, readMoleculesFromText } from "../../../../utils/importers";
+import { buildEditorModelFromRXN, moleculesToEditorModel, readMoleculesFromText } from "../../../../utils/importers";
 
 const RE2CL8 = "Cl[Re-](Cl)(Cl)(Cl)$[Re-](Cl)(Cl)(Cl)Cl";
 const tetraacetate = (m: string) => `[${m}]12(OC(C)=O->3)(OC(C)=O->4)$[${m}]34(OC(C)=O->1)OC(C)=O->2`;
@@ -143,6 +143,15 @@ describe("a quadruple bond in a MOL or SD file", () => {
       expect(whatItIs(read(`${text}$$$$\n`, "sdf"))).toEqual(whatItIs(m));
       // (and written again, the same file)
       expect(writeMolfile(again, { version }).split("\n").slice(3).filter((l) => /M  (V30 .*DAT|SDT|SED|SAL)/.test(l))).toHaveLength(text.split("\n").filter((l) => /M  (V30 .*DAT|SDT|SED|SAL)/.test(l)).length);
+    }
+  });
+
+  it("is kept in an RXN file, on either side of the arrow", () => {
+    const [m, triple] = [drawnFromSmiles(RE2CL8), drawnFromSmiles("Cl[Mo]#[Mo]Cl")];
+    for (const version of ["auto", "V3000"] as const) {
+      const again = buildEditorModelFromRXN(writeRxnfile({ reactants: [m], products: [triple, m], reagents: [] }, { version })).model;
+      const orders = again.bonds.filter((b) => b.order === 3).map((b) => [again.atoms.find((a) => a.id === b.a)!.el, isQuadruple(b)]);
+      expect(orders).toEqual([["Re", true], ["Mo", false], ["Re", true]]);
     }
   });
 

@@ -1,5 +1,4 @@
 import { readSmiles } from "../../../../lib/chem/smiles";
-import { bondChem } from "../../../../lib/chem/molecule";
 import { valenceCounts } from "../../../../lib/chem/perception/hydrogens";
 import { plainHydrogenAtoms } from "../../../../lib/chem/perception/fold";
 import { candidates } from "../../../../lib/chem/perception/stereo/candidates";
@@ -7,6 +6,7 @@ import { groupsAlike, identity, type IdentityInput } from "../../../../lib/chem/
 import type { Radical } from "../../../../lib/chem/perception/hydrogens";
 import { layout2D, type Layout2D } from "../../../../lib/layout/engine";
 import type { LayoutInput } from "../../../../lib/layout/perceive";
+import { bondChem } from "../../../../lib/chem/molecule";
 import { smilesInput } from "../../../../lib/layout/smilesInput";
 import { emptyWorkspaceDocument, relayout } from "../document";
 import type { Model } from "../store/types";
