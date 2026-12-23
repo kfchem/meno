@@ -1113,14 +1113,16 @@ function volumeInSpace(
     // same, or the other way, by which one is left out)
     const out = around.findIndex((n) => !caged.includes(n));
     const left = around.length === 4 && out >= 0 ? out : 3;
-    const three = around.filter((_, k) => k !== left).slice(0, 3);
+    // (four of them - in no cage's solid, a group is given its atom's own depth -: all four asked, never the first three listed)
+    const three = caged.length === 4 ? caged : around.filter((_, k) => k !== left).slice(0, 3);
     const sign = left % 2 === 1 ? 1 : -1;
+    const volume = (w: V3[]) => (w.length === 4 ? det3(sub3(w[0], w[3]), sub3(w[1], w[3]), sub3(w[2], w[3])) / 4 : det3(w[0], w[1], w[2]));
     // (a fourth group the three leave where they leave it: away from all three, as they were read)
     const fourth = (ways: V3[]) => {
       const group = unknown.length === 1 ? unknown[0] : null;
       if (chosen && group != null) chosen.set(group, unit3(ways.reduce((s, u) => sub3(s, unit3(u)), [0, 0, 0] as V3)));
     };
-    const d = det3(...(three.map((n) => unit3(dirs.get(n)!)) as [V3, V3, V3]));
+    const d = volume(three.map((n) => unit3(dirs.get(n)!)));
     if (Math.abs(d) >= HAIR || !cage) {
       if (Math.abs(d) < 1e-6) return 0;
       fourth(caged.map((n) => dirs.get(n)!));
@@ -1128,7 +1130,7 @@ function volumeInSpace(
     }
     const { solid, map } = cage.whole;
     const s = solid.get(c)!;
-    const f = det3(...(three.map((n) => unit3(map(sub3(solid.get(n)!, s)))) as [V3, V3, V3]));
+    const f = volume(three.map((n) => unit3(map(sub3(solid.get(n)!, s)))));
     if (Math.abs(f) < 1e-6) return 0;
     fourth(caged.map((n) => map(sub3(solid.get(n)!, s))));
     return Math.sign(f) * sign;

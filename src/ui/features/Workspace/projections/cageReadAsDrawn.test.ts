@@ -208,6 +208,22 @@ describe("a natural product whose cage is drawn in space", () => {
     expect(unlike(epimer(more, "all"))).toEqual([]);
   }, measured(1500));
 
+  it("tazettine, whose rings show no solid to be read by: its H and its OH beside three ring bonds, the same in any order of the bonds", () => {
+    const smiles = "[H][C@]12C[C@H](OC)C=C[C@]13c1cc4c(cc1CO[C@]3(O)CN2C)OCO4";
+    const { atoms } = smilesInput(smiles);
+    const m = drawnFromSmiles(smiles);
+    const said = new Set<string>();
+    for (let k = 0; k < m.bonds.length; k++) {
+      const read = centresOf({ ...m, bonds: [...m.bonds.slice(k), ...m.bonds.slice(0, k)].reverse() });
+      for (const c of [1, 17]) {
+        const r = read.get(c);
+        const own = r && { ...r, neighbours: r.neighbours.map((n) => (n >= atoms.length ? -1 : n)) };
+        said.add(`${c} ${own ? (sameConfiguration(own, atoms[c].tetra!) ? "as typed" : "other") : "open"}`);
+      }
+    }
+    expect([...said].sort()).toEqual(["1 as typed", "17 as typed"]);
+  });
+
   it("a group clear of half way between its two places gets no mark, one within ten degrees of where its reading turns does", () => {
     const marks = (smiles: string) => drawnFromSmiles(smiles).bonds.filter((b) => b.stereo).length;
     expect(marks("Clc1ccc(cn1)[C@H]1C[C@@H]2CC[C@H]1N2")).toBe(0); // epibatidine, 12.75 left
