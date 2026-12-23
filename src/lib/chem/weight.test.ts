@@ -239,16 +239,17 @@ describe("where bonds of two weights meet", () => {
     const opts = optsOf("acs1996", { joinStyle: "sharp" });
     const atoms: Atom[] = [{ id: 0, x: -L, y: 0, el: "C" }, { id: 1, x: 0, y: 0, el: "C" }, { id: 2, x: L * Math.cos(rad(60)), y: L * Math.sin(rad(60)), el: "C" }];
     /** The bold bond's outline: the one that reaches the far atom. */
-    const bar = (weight: number | undefined, style: LayoutOptions) =>
-      buildAllPrimitives(atoms, [{ a1: 0, a2: 1, order: 1, display: "bold" }, { a1: 1, a2: 2, order: 2, doubleMode: "left", weight }], style, Z).polys.find((p) => p.points.some((q) => q.x < -0.99 * L))!.points;
+    const bar = (doubleMode: Bond["doubleMode"], weight: number | undefined, style: LayoutOptions) =>
+      buildAllPrimitives(atoms, [{ a1: 0, a2: 1, order: 1, display: "bold" }, { a1: 1, a2: 2, order: 2, doubleMode, weight }], style, Z).polys.find((p) => p.points.some((q) => q.x < -0.99 * L))!.points;
     const line = opts.lineWidthPx * lineShare(opts, typed(3, opts));
-    const wide = bar(typed(3, opts), opts);
     // (as in a style whose every line is that wide, its double bonds' lines as far apart)
-    for (const [i, q] of bar(undefined, { ...opts, lineWidthPx: line, doubleOffsetPx: Math.max(opts.doubleOffsetPx, line + (opts.doubleOffsetPx - opts.lineWidthPx) / 2) }).entries()) {
-      expect(wide[i].x).toBeCloseTo(q.x, 6);
-      expect(wide[i].y).toBeCloseTo(q.y, 6);
+    const apart = Math.max(opts.doubleOffsetPx, line + (opts.doubleOffsetPx - opts.lineWidthPx) / 2);
+    for (const mode of ["left", "right", "center"] as const) {
+      const wide = bar(mode, typed(3, opts), opts);
+      const same = bar(mode, undefined, { ...opts, lineWidthPx: line, doubleOffsetPx: apart });
+      expect(wide.map((q) => [q.x, q.y])).toEqual(same.map((q) => [expect.closeTo(q.x, 6), expect.closeTo(q.y, 6)]));
+      expect(Math.max(...wide.map((q) => q.x))).toBeGreaterThan(Math.max(...bar(mode, undefined, opts).map((q) => q.x)) + 1e-3);
     }
-    expect(Math.max(...wide.map((q) => q.x))).toBeGreaterThan(Math.max(...bar(undefined, opts).map((q) => q.x)) + 1e-3);
   });
 
   it("no ink of a corner lies further from its atom than the corner of the heavier line alone would", () => {
