@@ -29,6 +29,7 @@ const NOUNS = {
   frameValues: ["list of energies, numbers, shares or degeneracies", "lists of energies, numbers, shares or degeneracies"],
   stereo: ["R/S or E/Z label", "R/S or E/Z labels"],
   biopolymer: ["record of residues and chains", "records of residues and chains"],
+  chainsDrawn: ["note of what is shown of a molecule's chains", "notes of what is shown of molecules' chains"],
   bondOrders: ["mark of how bond orders are known", "marks of how bond orders are known"],
   calc: ["record of a calculation", "records of calculations"],
   calcResult: ["calculation result", "calculation results"],

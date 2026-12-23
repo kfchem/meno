@@ -11,6 +11,7 @@ import {
   readGlyphs,
   registerGlyphs,
 } from "../../lib/chem/labelFonts";
+import { readKerning } from "../../lib/chem/kerning";
 import { isTypefaceName } from "../../lib/chem/styleFields";
 
 /**
@@ -81,7 +82,7 @@ export function requestTypeface(family: string): void {
       BUNDLED_TYPEFACES[family] ??
       URL.createObjectURL(new Blob([bytes], { type: "font/ttf" }));
     try {
-      const letters = readGlyphs(await readFont(bytes));
+      const letters = readGlyphs(await readFont(bytes), readKerning(bytes));
       registerGlyphs(family, letters);
       if (family === FALLBACK_TYPEFACE) addFallbackGlyphs(letters);
       settle("ready", url);

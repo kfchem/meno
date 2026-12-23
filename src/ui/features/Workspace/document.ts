@@ -15,6 +15,7 @@ import { placedAbbreviation, placedStructure } from "../../../lib/chem/abbreviat
 import { abbreviationStructure } from "../../../lib/chem/abbreviations";
 import type { GroupStructure } from "../../../lib/chem/ligands";
 import { isElementSymbol } from "../../../lib/roles/molblock";
+import { chainRuns, chainsChanged, type ChainsChange } from "../../../lib/chem/biopolymer";
 import { takesLabelPair } from "../../../lib/chem/molWriter";
 import { NOMINAL_BOND_LENGTH } from "../../../lib/chem/acs";
 import { DEFAULT_STYLE_CHOICE, styleOf, type DrawingStyle, type StyleChoice } from "../../../lib/chem/style";
@@ -1715,6 +1716,29 @@ export function setLook3d(doc: WorkspaceDocument, ids: readonly number[], look: 
         if ((m.look ?? "primary") === look) return m;
         const { look: _was, ...rest } = m;
         return look === "primary" ? rest : { ...rest, look };
+      }),
+    doc,
+  );
+}
+
+/**
+ * What is seen of PDB entries' chains (docs/WORKSPACE.md, *Ribbons*), as the
+ * chemist chooses (`change`), each in the look it is drawn in - whether that
+ * look draws ribbons of itself, `ribbons` says; its other look, and a
+ * molecule with no chain to draw, as they were.
+ */
+export function setChainsDrawn(doc: WorkspaceDocument, ids: readonly number[], change: ChainsChange, ribbons: (look: Look3D) => boolean): WorkspaceDocument {
+  return ids.reduce(
+    (d, id) =>
+      withMolecule3d(d, id, (m) => {
+        if (!m.biopolymer || !chainRuns(m.biopolymer, m.atoms).length) return m;
+        const look = m.look ?? "primary";
+        const { chainsDrawn: was, ...rest } = m;
+        const next = chainsChanged(m.biopolymer, m.atoms, ribbons(look), was?.[look], change);
+        if (JSON.stringify(next) === JSON.stringify(was?.[look])) return m;
+        const { [look]: _this, ...other } = was ?? {};
+        const all = next ? { ...other, [look]: next } : other;
+        return Object.keys(all).length ? { ...rest, chainsDrawn: all } : rest;
       }),
     doc,
   );
