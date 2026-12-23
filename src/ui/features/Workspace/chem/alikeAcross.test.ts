@@ -524,6 +524,21 @@ describe("Alike across the arrow: the skeleton held in a drawing made as the oth
     expect(read.size).toBe(2);
   });
 
+  it("and where the new group, put in as it lay, would come to the other side of the double bond", async () => {
+    // (an indanone and the two esters made of it)
+    const INDANE = "CCc2ccc(OC)cc12)";
+    const read = new Set<string>();
+    for (const product of [`C1(/${INDANE}=C/C(=O)OCC`, `C1(\\${INDANE}=C/C(=O)OCC`]) {
+      const { model, arrows, ids } = schemeOf([`C1(${INDANE}=O`, product], [11]);
+      const alike = await cleaned(model, arrows, ALIKE);
+      expect(alike.said).toBeNull();
+      expect(r3(offAlike(alike.model, ids[1], ids[0], 11))).toBe(0);
+      expect(identityOf(alike.model, 101)).toBe(identityOf(model, 101));
+      read.add(identityOf(alike.model, 101));
+    }
+    expect(read.size).toBe(2);
+  });
+
   it("Hydrogens None: the skeleton held, no H drawn, every centre as it was", async () => {
     const { model, arrows, ids } = schemeOf([KETONE, MADE[0]], [16]);
     const drawnHs = (m: Model) => pieceOf(m, 101).atoms.filter((a) => a.el === "H").length;
