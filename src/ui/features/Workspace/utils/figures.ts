@@ -18,6 +18,7 @@ import { cornerAt } from "../../../../lib/chem/reactionArrow";
 import { arrowPoints } from "../../../../lib/chem/reactionScheme";
 import type { ImportedScheme } from "../document";
 import { setAtomLabel } from "../../../../lib/pdf/figures";
+import { inFormsDrawn } from "../../../../lib/figure/fourBonds";
 import { drawingModelOf, drawnBond, readDrawnLabel, saysChargeTooMuch, structureOf, type LabelReader } from "../../../../lib/figure/structure";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { abbreviationOf } from "../../../../lib/chem/abbreviations";
@@ -273,14 +274,18 @@ export function modelOf(read: FigureRead, spot: (x: number, y: number) => Figure
   // (made regular, its arrangement kept - its rings and chains where and as they go, at the style's bond and angles: lib/layout/
   // regularise - where that shows the stereochemistry it is drawn with, and moves nothing far; else as drawn)
   const drawn = { atoms: atoms.map((a) => ({ ...a })), bonds };
+  const lines = s.bonds.map((b) => ({ a: b.a, b: b.b, order: b.order, ...(b.stereo === "up" || b.stereo === "down" ? { stereo: true } : {}) }));
   const regular = regularised(
     s.atoms.map((a) => ({ x: a.x, y: a.y, el: a.el, ...(a.charge ? { charge: a.charge } : {}), ...(a.unsure ? { unsure: true } : {}) })),
-    s.bonds.map((b) => ({ a: b.a, b: b.b, order: b.order, ...(b.stereo === "up" || b.stereo === "down" ? { stereo: true } : {}) })),
+    lines,
     NOMINAL_BOND_LENGTH,
   );
-  if (regular) {
-    const made = { atoms: atoms.map((a, i) => ({ ...a, x: regular[i].x, y: regular[i].y })), bonds };
-    if (sameStereo(drawn, made)) made.atoms.forEach((a, i) => (atoms[i] = a));
+  // (its atoms of four bonds in the form each is drawn in - a fan is never made a cross: lib/figure/fourBonds)
+  for (const places of regular ? [inFormsDrawn(regular, s.atoms, lines, NOMINAL_BOND_LENGTH), regular] : []) {
+    const made = { atoms: atoms.map((a, i) => ({ ...a, x: places[i].x, y: places[i].y })), bonds };
+    if (!sameStereo(drawn, made)) continue;
+    made.atoms.forEach((a, i) => (atoms[i] = a));
+    break;
   }
   // (a group's label read as its name - Pr, propyl's - made the group it is, held as a typed one is: document `groupHeldAt`)
   atoms.forEach((a, i) => {
