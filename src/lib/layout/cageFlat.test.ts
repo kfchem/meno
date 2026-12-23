@@ -111,6 +111,15 @@ describe("a cage laid flat", () => {
     }
   }, measured(6000));
 
+  it("leaves a centre not given without a mark, the others marked", () => {
+    const { input, d } = drawn(ketal.replace("[C@@H](O6)", "C(O6)"));
+    expect(d.solid.some(Boolean)).toBe(false);
+    expect(given(input)).not.toContain(D);
+    expect(d.wedges.filter((w) => w.from === D)).toEqual([]);
+    expect(bare(input, d)).toEqual([]);
+    expect(readFromMarks(input, d)).toEqual([]);
+  }, measured(2500));
+
   it("has no two bonds at an atom closer than 41 degrees, and no letter within 0.7 of the crossing", () => {
     const { input, d } = drawn(ketal);
     const way = (from: number, to: number) => Math.atan2(d.y[to] - d.y[from], d.x[to] - d.x[from]);
@@ -172,5 +181,12 @@ describe("a cage that is not laid flat", () => {
     ["tetrodotoxin's", "[C@@H]1([C@@H]2[C@@H]3[C@H](NC(=N)N[C@]34[C@@H]([C@H]1O[C@@]([C@H]4O)(O2)O)O)O)O"],
   ])("is drawn as its solid: %s", (_name, smiles) => {
     expect(drawn(smiles).d.solid.some(Boolean)).toBe(true);
+  }, measured(2500));
+
+  it("is one with none of its centres given: there is no mark to make room for, and it stays as its solid", () => {
+    const { input, d } = drawn(longer.replace(/\[(C)@+H?\]/g, "$1"));
+    expect(given(input)).toEqual([]);
+    expect(d.solid.some(Boolean)).toBe(true);
+    expect(drawn(longer).d.solid.some(Boolean)).toBe(false);
   }, measured(2500));
 });
