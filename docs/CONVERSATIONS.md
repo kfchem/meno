@@ -357,7 +357,10 @@ file being read - again once the wait is over, at one place for every
 call (`conversation/turn` `answer`). A pick made after *May read* was
 switched off is not given, and a change still being planned as *May
 propose changes* was switched off is not made; the model is told that it
-may not, and no more.
+may not, and no more. What was read before *May read* was switched off is
+in the conversation and goes to the model with it as before - what was
+read earlier in the same turn too, which the model gets with its next
+request, for the first time.
 In stage 1, running is no right a conversation can have. A right to run,
 given by the person for one conversation, is a question for stage 2: not
 ruled out, and not built now.
