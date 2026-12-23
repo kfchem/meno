@@ -418,14 +418,24 @@ A reaction drawn on the page is mapped from its arrow's right-click menu,
     first arrow's product and the second's reactant.
   - Between an arrow's point and the next arrow's tail, the structure
     nearest the point goes on: the one's product and the other's reactant.
-    Of the rest the heavy atoms drawn say whose it is
-    (`chem/betweenSteps.ts`). In A -> B + R -> C, R is the second arrow's
-    reactant, which C has atoms of; in A + B -> C + W -> D, W is the first
-    arrow's product, which its reactants had atoms for over and above C,
-    where D needs none of it. Where both could be - the methanol of an
-    ester's hydrolysis before an esterification - or the first step's atoms
-    are not all drawn, the second arrow has it, and the first says so.
-    Drawn under C with a "+" between them, it is the first's.
+    Where a small structure is written before the product, the one that holds
+    far more of what went in goes on. Of the rest the heavy atoms drawn say
+    whose it is (`chem/betweenSteps.ts`):
+    - In A + B -> C + W -> D, W is the first arrow's product: what went in is
+      C and W, atom for atom, and D needs none of W. So are the salt of an
+      exchanged halide, what a reagent over the arrow became (a phosphine's
+      oxide, a carbodiimide's urea), and a water the next step has no use for.
+    - In A -> B + R -> C, R is the second arrow's reactant: C has atoms of it
+      that A had not left over; or it has no atom of what A had left over; or
+      it is a base, a hydride, an organometallic or a metal, which a step uses
+      up.
+    - Where both could be - the water between an esterification and a
+      hydrolysis, the hydrogen chloride of an amide's making before a Boc
+      group is taken off - or the first step's atoms are not all drawn, the
+      second arrow has it. The first says so, by its formula, once its map is
+      made; a later arrow does not say it again.
+    - Drawn under C with a "+" between them - beside it, in a scheme that runs
+      up or down the page - it is the first's.
   - Two products drawn one over the other, one of them going on: the arrow
     has both where it stands midway between them. Level with the one that
     goes no farther, it has that one and says so of the other.
@@ -445,13 +455,29 @@ A reaction drawn on the page is mapped from its arrow's right-click menu,
     to the one beside it whatever row it stands in.
   - As near the one as the other, with no "+", the drawing does not say
     whose it is: neither arrow takes it, and Meno says so - once a map is
-    made, with what tells it (a "+" drawn beside it); on a set's count line;
-    and where a conversation reads the arrow. It is never guessed. What was
-    left out is kept with the map (`left`): once the arrow takes it in, its
-    menu offers *Atom map* again.
+    made, by its formula, with what tells it (a "+" drawn beside it); on a
+    set's count line; and where a conversation reads the arrow. It is never
+    guessed. What was left out is kept with the map (`left`), and what was
+    taken in that the step before may have made (`doubted`): once the arrow
+    takes the one in, or no longer has the other, its menu offers *Atom map*
+    again.
   - One arrow alone on a page takes what it took before these rules. A map
     made before them is kept as it was made, whatever structures it holds,
     until one of them is changed: *Atom map* is offered again then.
+  - Not settled by the drawing:
+    - A by-product or a reagent of a step whose other atoms are in words is
+      said each time that step's map is made, though a chemist knows it: the
+      phosphine oxide of a phosphine in words, the trifluoroacetic acid of the
+      step after. Only "the first step makes it" can be drawn (under the
+      product, with a "+"); there is no mark for "the next step uses it", but
+      over the next arrow it is that arrow's reagent, and nothing is said.
+    - What the next step takes in, written before the product and of atoms the
+      first step had too (ethanol before an ester's acid), is read as the
+      product. The product is then the one named.
+    - Of two products one over the other and four bonds or more apart, the
+      arrow has the nearer.
+    - An ion of a salt drawn over an arrow that reaches past the arrow's end
+      is read onto that side, with one arrow on the page too.
   - What a set says of each structure's role (WORKFLOWS.md) and what a
     conversation reads of an arrow (CONVERSATIONS.md) are this same reading
     (`chem/arrowSides.test.ts`). A reaction file is written of a drawing

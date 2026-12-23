@@ -12,7 +12,7 @@ import { readOne } from "../conversation/tools";
 import { emptyWorkspaceDocument, setAtomMap, type WorkspaceDocument } from "../document";
 import type { Arrow, Model, Plus } from "../store/types";
 import { schemeRoles } from "../workflow/schemeRoles";
-import { keptMap, mapMadeSaid, mapStanding, reactionOf } from "./atomMap";
+import { keptMap, mapMadeSaid, mapStanding, reactionOf, structuresNamed } from "./atomMap";
 import { reactionForSmiles } from "./reactionFile";
 import { drawnAt, heldMap } from "./testdata/reactionStep";
 
@@ -355,7 +355,7 @@ describe("a structure between two steps: which one it is of, by the atoms drawn"
   const W = "CO";
   it("a by-product after a plus is the first step's, where the next does not need it", () => {
     for (const way of [1, -1] as const) {
-      expect(taken(pageOf({ items: [ESTER, "+", "CCN", { arrow: 3 }, AMIDE, "+", W, { arrow: 3 }, "CC#N"], way }))).toEqual(["A + B > C + D", "C > E"]);
+      expect(taken(pageOf({ items: [ESTER, "+", "CCN", { arrow: 3 }, AMIDE, "+", W, { arrow: 3 }, "CCNCc1ccccc1"], way }))).toEqual(["A + B > C + D", "C > E"]);
       // (with the arrow of the step written with its reagent: what is over it went in too)
       expect(taken(pageOf({ items: [ACID, { arrow: 3, over: "O=S(Cl)Cl" }, CHLORIDE, "+", "O=S=O", { arrow: 3 }, KETONE], way }))).toEqual(["A > C + D", "C > E"]);
     }
@@ -381,8 +381,53 @@ describe("a structure between two steps: which one it is of, by the atoms drawn"
     expect(said(read).join("")).toBe("");
   });
 
+  it("everyday schemes, each way along the row", () => {
+    const [AMINE, BOC_AMINE, BENZYLAMIDE] = ["NCc1ccccc1", "CC(C)(C)OC(=O)NCc1ccccc1", "O=C(NCc1ccccc1)c1ccccc1"];
+    const arrow = { arrow: 3 };
+    const known: Record<string, [Item[], string[]]> = {
+      "an acid chloride and an amine, the hydrogen chloride drawn, then the amide reduced": [[CHLORIDE, "+", "CCN", arrow, AMIDE, "+", "Cl", arrow, "CCNCc1ccccc1"], ["A + B > C + D", "C > E"]],
+      "an ester's hydrolysis, the methanol drawn, then the acid chloride": [[ESTER, "+", "O", arrow, ACID, "+", "CO", { arrow: 3, over: "O=S(Cl)Cl" }, CHLORIDE], ["A + B > C + D", "C > F"]],
+      "an ester made from the acid chloride, then hydrolysed with the water drawn": [[CHLORIDE, "+", "CO", arrow, ESTER, "+", "O", arrow, ACID], ["A + B > C", "C + D > E"]],
+      "a Boc group put on, taken off with hydrogen chloride, then a coupling": [[AMINE, arrow, BOC_AMINE, arrow, AMINE, "+", ACID, arrow, BENZYLAMIDE], ["A > B", "B > C", "C + D > E"]],
+      "a Boc group taken off with hydrogen chloride drawn beside it, then a coupling": [[BOC_AMINE, "+", "Cl", arrow, AMINE, "+", ACID, arrow, BENZYLAMIDE], ["A + B > C", "C + D > E"]],
+      "a Boc group put on with the anhydride drawn, then hydrogen chloride": [[AMINE, "+", "CC(C)(C)OC(=O)OC(=O)OC(C)(C)C", arrow, BOC_AMINE, "+", "Cl", arrow, AMINE], ["A + B > C", "C + D > E"]],
+      "a halide exchanged, the salt drawn, then an amine": [["ClCc1ccccc1", "+", "[Na]I", arrow, "ICc1ccccc1", "+", "[Na]Cl", arrow, "CNCc1ccccc1"], ["A + B > C + D", "C > E"]],
+      "a hydride before the arrow it is used at": [[ESTER, arrow, "O=Cc1ccccc1", "+", "[Na][BH4]", arrow, "OCc1ccccc1"], ["A > B", "B + C > D"]],
+    };
+    for (const [name, [items, answer]] of Object.entries(known))
+      for (const way of [1, -1] as const) {
+        const p = pageOf({ items, way });
+        expect([taken(p), said(p).join("")], `${name}, ${way}`).toEqual([answer, ""]);
+      }
+  });
+
+  it("what the next step takes in may be written before what the first gives: its product is read past it, and it is said", () => {
+    for (const way of [1, -1] as const) {
+      const p = pageOf({ items: [ACID, { arrow: 3 }, "CCN", "+", CHLORIDE, { arrow: 3 }, AMIDE], way });
+      expect([taken(p), said(p)]).toEqual([["A > C", "B + C > D"], ["either B", ""]]);
+    }
+  });
+
+  it("a doubt is said once, at the arrow after which it stands, and not again of what follows from it", () => {
+    // (the water of the esterification, or for the hydrolysis, whose methanol is told whichever it was)
+    const p = pageOf({ items: [ACID, "+", W, { arrow: 3 }, ESTER, "+", "O", { arrow: 3 }, ACID, "+", "CCN", { arrow: 3 }, AMIDE] });
+    expect(taken(p)).toEqual(["A + B > C", "C + D > E", "E + F > G"]);
+    expect(said(p)).toEqual(["either D", "", ""]);
+    // (a salt of doubt before the first arrow of two: the acid's alkylation gives its acid all the same)
+    const q = pageOf({ items: [CHLORIDE, "+", W, { arrow: 3 }, ESTER, "+", "Cl", { arrow: 3 }, ACID, "+", W, { arrow: 3 }, ESTER] });
+    expect(said(q).filter((of) => of.includes("D"))).toEqual(["either D"]);
+  });
+
+  it("a scheme down the page: a by-product beside the product with a plus is that step's, and without one it is said", () => {
+    const down = (plus: boolean) => drawn([[ACID, 0, 0], [ESTER, 0, -9], ["O", 5, -9], [ACID, 0, -18]], [[0, -2.5, 0, -6.5], [0, -11.5, 0, -15.5]], plus ? [[3.6, -9]] : []);
+    expect(taken(down(true))).toEqual(["A > B + C", "B > D"]);
+    expect(said(down(true)).join("")).toBe("");
+    expect(taken(down(false))).toEqual(["A > B", "B > D"]);
+    expect(said(down(false))).toEqual(["left C", "left C"]);
+  });
+
   it("a water the drawing has no atoms for is not given to either in silence", () => {
-    const p = pageOf({ items: [ALCOHOL, { arrow: 3 }, KETONE, "+", "O", { arrow: 3 }, "C=C(C)c1ccccc1"] });
+    const p = pageOf({ items: [ACID, { arrow: 3 }, ESTER, "+", "O", { arrow: 3 }, ACID] });
     expect(taken(p)).toEqual(["A > B", "B + C > D"]);
     expect(said(p)).toEqual(["either C", ""]);
   });
@@ -417,6 +462,13 @@ describe("two products drawn one over the other, one of them going on", () => {
     }
   });
 
+  it("joined by a plus, both are the first arrow's and the next starts from its own alone, whatever the atoms say", () => {
+    for (const on of [1, -1] as const) {
+      const p = page(0, on);
+      expect(taken({ ...p, pluses: [{ id: 5000, x: 9 * L, y: 0 }] })).toEqual(["A > B + C", `${on > 0 ? "B" : "C"} > D`]);
+    }
+  });
+
   it("two isomers of an epoxide's opening: both the first step's, one the next's", () => {
     expect(taken(page(0, 1, ["C1OC1c1ccccc1", "CCNCC(O)c1ccccc1", "CCNC(CO)c1ccccc1", "CCN(C)CC(O)c1ccccc1"]))).toEqual(["A > B + C", "B > D"]);
   });
@@ -444,10 +496,45 @@ describe("a structure left out when an arrow's map was made", () => {
     expect(keptMap(p.model, result, [before], [after]).left).toBeUndefined();
   });
 
-  it("the notice says how many, and how each is taken in", () => {
-    expect(mapMadeSaid(true, 0)).toBeNull();
-    expect(mapMadeSaid(true, 1)).toBe("1 structure could be this arrow's or another's, so it was left out of the reaction. To take it in, draw a plus sign between it and the structure beside it.");
-    expect(mapMadeSaid(true, 0, 1)).toBe("1 structure between this arrow and the next could be made by this step or used by the next, so it was left to the next. To take it in here, draw it under the product with a plus sign between them.");
+  it("one the next arrow took in, that the step before may have made, is kept with that arrow's map: drawn under the first's product, both arrows' maps are of a drawing changed", () => {
+    // (the methanol of an ester's hydrolysis, or for the acid's esterification)
+    const at = (x: number, y: number, on: number, pluses: [number, number][]) => drawn([[ESTER, 0, 0], [ACID, 9, 0], ["CO", x, y], [ESTER, on + 6, 0]], [[3, 0, 6, 0], [on, 0, on + 3, 0]], pluses);
+    const [before, after] = [at(13.4, 0, 16, [[12.2, 0]]), at(9, -3.4, 12, [[9, -2.4]])];
+    const read = (p: Page, k: number) => reactionOf(p.model, p.arrows[k], p.pluses, p.arrows);
+    expect([taken(before), said(before)]).toEqual([["A > B", "B + C > D"], ["either C", ""]]);
+    expect(read(before, 1).doubted.map((ids) => letter(ids[0]))).toEqual(["C"]);
+    const side = (ids: number[]) => ({ molecule: { atoms: ids.map(() => ({ el: "C", x: 0, y: 0, z: 0 })), bonds: [] }, drawnFrom: ids });
+    before.arrows.forEach((_, k) => {
+      const { reactants, products, left, either, doubted } = read(before, k);
+      const [rs, ps] = [side(reactants.flat()), side(products.flat())];
+      const atomMap = keptMap(before.model, { reactant: rs.molecule, product: ps.molecule, maps: [ps.drawnFrom.map((_, i) => i)], complete: [true] } as never, [rs], [ps], [...left, ...either].flat(), doubted.flat());
+      expect(mapStanding({ atomMap }, before.model, read(before, k)), `${k}`).toBe("ready");
+      expect(mapStanding({ atomMap }, after.model, read(after, k)), `${k}`).toBe("changed");
+    });
+    expect([taken(after), said(after).join("")]).toEqual([["A > B + C", "B > D"], ""]);
+  });
+
+  it("the notice names each by its formula, and says how it is taken in", () => {
+    const p = pageOf({ items: [CHLORIDE, "+", "CO", { arrow: 3 }, ESTER, "+", "Cl", { arrow: 3 }, ACID] });
+    const [first, second] = p.arrows;
+    const read = reactionOf(p.model, first, p.pluses, p.arrows);
+    expect(mapMadeSaid(p.model, first, read, true)).toBe("HCl could be made by this step or used by the next, and was read as the next step's. If this step makes it, draw it under the product with a plus sign between them.");
+    expect(mapMadeSaid(p.model, { ...first, angle: -Math.PI / 2 }, read, true)).toContain("draw it beside the product");
+    expect(mapMadeSaid(p.model, second, reactionOf(p.model, second, p.pluses, p.arrows), true)).toBeNull();
+    const all = [...new Set(p.model.atoms.map((a) => letter(a.id)))].map((of) => p.model.atoms.filter((a) => letter(a.id) === of).map((a) => a.id));
+    expect(mapMadeSaid(p.model, first, { left: [all[1]], either: [] }, true)).toBe("CH4O could be this arrow's or another's, so it was left out of the reaction. To take it in, draw a plus sign between it and the structure beside it.");
+    expect(mapMadeSaid(p.model, first, { left: [], either: [all[3], all[1]] }, true)).toContain("HCl and CH4O could be made by this step or used by the next, and were read as the next step's. If this step makes one, draw it");
+    expect(mapMadeSaid(p.model, first, { left: [], either: [] }, false)).toContain("the map is partial");
+  });
+
+  it("an atom alone is named as its label is written, and two alike are counted", () => {
+    const named = (...smiles: string[]) => {
+      const models = smiles.map((s, i) => drawnAt(fromSmiles(s), 1 + 100 * i, 0, 0));
+      return structuresNamed({ atoms: models.flatMap((m) => m.atoms), bonds: models.flatMap((m) => m.bonds) }, models.map((m) => m.atoms.map((a) => a.id)));
+    };
+    for (const [smiles, name] of [["O", "H2O"], ["Cl", "HCl"], ["Br", "HBr"], ["N", "NH3"], ["S", "H2S"], ["C", "CH4"], ["CO", "CH4O"]]) expect(named(smiles)).toBe(name);
+    expect(named("Cl", "Cl")).toBe("2 HCl");
+    expect(named("Cl", "O", "CO")).toBe("HCl, H2O and CH4O");
   });
 });
 

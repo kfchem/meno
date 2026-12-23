@@ -43,7 +43,8 @@ function refusedSaid(arrow: Pick<Arrow, "kind" | "heads">, n: number): string {
  *   (`reactionOf`, only of the set's structures, beside the page's other
  *   arrows), and the reagents alongside its words (within `REAGENT_BONDS`)
  *   that are on no arrow's side and stand no nearer another arrow's words;
- * - a structure that could be one arrow's or another's, which neither has, is said;
+ * - a structure that could be one arrow's or another's, which neither has, is said; and one between two steps that the next has and the
+ *   first may have made;
  * - arrows are numbered from 1 in the order they lie: top to bottom, left to
  *   right;
  * - a structure of two arrows has no role, nor one of none: said;
@@ -140,6 +141,9 @@ export function schemeRoles(page: SchemePage, frame: Frame, structures: readonly
   if (equilibria) said.push(equilibria === 1 ? "an equilibrium, read as drawn" : `${equilibria} equilibria, read as drawn`);
   for (const { arrow, n } of refused.values()) said.push(refusedSaid(arrow, n));
   if (twice) said.push(`${plural(twice, "structure")} on two arrows: draw ${twice === 1 ? "it" : "each"} once for each`);
+  const perhapsMade = new Set(sides.flatMap((s) => s.either).flat());
+  const doubted = structures.filter((s, i) => claims[i].length && s.some((id) => perhapsMade.has(id))).length;
+  if (doubted) said.push(`${plural(doubted, "structure")} read as the next arrow's that the one before may have made: if so, draw ${doubted === 1 ? "it" : "each"} under that one's product with a plus`);
   if (between) said.push(`${plural(between, "structure")} that could be one arrow's or another's: join ${between === 1 ? "it" : "each"} to its own with a plus`);
   if (none) said.push(`${plural(none, "structure")} on no arrow`);
   return { roles, said };
