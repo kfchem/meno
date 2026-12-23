@@ -2981,6 +2981,15 @@ open the same way for both kinds.
   so one choice is one drawing whichever way it was asked. The door
   never asks who called.
 
+- **What its drawing is held to.** The stereochemistry as it was drawn or
+  given (`chem/engineLayout.ts`, `relayoutFrom`), and the atoms: as many of
+  each element and of each isotope as before, an H drawn or not, a label as
+  the group it is drawn out as (`chem/atomsHeld.ts`, `sameAtomsHeld`). A
+  drawing that would not hold either is refused, the structure left as it
+  is and said so. The two are looked at apart: the stereochemistry is
+  compared on the structure with its labels already written, so an H a
+  label had left out was not missed there.
+
 - **What a placement and the key share: the drawing.** The key writes the
   groups by name. A placement never makes a label: it draws each of those
   groups out where the key would write it, onto its bond as a label is

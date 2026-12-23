@@ -10,7 +10,7 @@ import { keptBondMoved, keptCentreMoved } from "./configuration/kept";
 import { numbersWith, type AtomNumberKind, type AtomNumbersShown } from "./utils/atomNumbers";
 import { groupsHolding, kindToShow, numbersSettled, type NumberGroup } from "./utils/drawnNumbers";
 import { createDocument, type DocumentStore } from "../../../lib/doc";
-import { bondChem, chemistry, type AtomChem } from "../../../lib/chem/molecule";
+import { bondChem, chemistry, setValenceOrder, type AtomChem } from "../../../lib/chem/molecule";
 import { placedAbbreviation, placedStructure } from "../../../lib/chem/abbreviationPlace";
 import { abbreviationStructure } from "../../../lib/chem/abbreviations";
 import type { GroupStructure } from "../../../lib/chem/ligands";
@@ -34,7 +34,7 @@ import { schemeWalks } from "./chem/schemeNumbers";
 import { numbers3d, pageMaps, pageSchemes, sameMap, schemeOfMap, sideMolecules, type MapKey, type PageMap, type StructureMap } from "./chem/structureMaps";
 import { joinedAdded, joinedStructures, joinsSettled, separatedStructures } from "./utils/joinedParts";
 import { etaHeld } from "./chem/eta";
-import { wedgesHeld } from "./chem/drawing";
+import { undrawnHydrogens, wedgesHeld } from "./chem/drawing";
 import { crossingsHeld, crossingsRemapped, gapsLaid, movingNow, orderedCrossing, withMarks, type LaidGaps } from "./chem/crossings";
 import { labelSidesKept } from "./utils/labelSide";
 import { flatKeptLetGo } from "./utils/flatMemory";
@@ -902,6 +902,14 @@ export function relayout(doc: WorkspaceDocument, change: Relayout): WorkspaceDoc
     atoms.push({ id: star, x: e.x, y: e.y, r: 0.9, el: "*" });
     bonds.push({ id: nextId++, a: e.metal, b: star, order: 1, coordination: true, endpoints: [...e.atoms], attach: "all", stereo: "none" });
   }
+  // (a valence a file states for such a metal counts its bonds as they were drawn - ferrocene's iron ten: it goes down with them, so
+  //  that the metal has the H it had, none of its own made of the eight bonds fewer)
+  const rebound = new Set((change.eta ?? []).map((e) => e.metal));
+  for (const [i, a] of atoms.entries()) {
+    if (a.valence == null || !rebound.has(a.id)) continue;
+    const bonded = bonds.reduce((n, b) => n + (b.a === a.id || b.b === a.id ? setValenceOrder(b, a.el) : 0), 0);
+    atoms[i] = { ...a, valence: bonded + (undrawnHydrogens(doc.model).get(a.id) ?? 0) };
+  }
   // (an arrow with an end on what moved laid again for the new drawing: its bend and side let go, as marks are put back)
   const relations = laidAgainWhereMoved(doc.relations, doc.model, { atoms });
   return relationsOn({ ...doc, nextId, model: { atoms, bonds }, ...(relations ? { relations } : {}) }, doc);
@@ -1001,13 +1009,10 @@ export function expandAbbreviation(doc: WorkspaceDocument, id: number, group?: G
     const at = s.attach[k] ?? head;
     const to = ids[at];
     const moved = { ...(b.a === id ? { ...b, a: to } : { ...b, b: to }), ...(b.narrow === id ? { narrow: to } : {}) };
-    // to a pi system's star: a haptic bond, to all its atoms; to a donor
-    // that lends its pair to an atom that takes one, a coordination bond
-    // (drawn as it was); to any other atom, the bond as drawn
     const pi = s.haptic?.find((h) => h.star === at);
     if (pi) return { ...moved, endpoints: pi.atoms.map((e) => ids[e]), attach: "all" as const, coordination: true };
     const other = atoms.find((x) => x.id === (b.a === id ? b.b : b.a));
-    return s.lends?.[k] && !moved.dative && takesLabelPair(other) ? { ...moved, coordination: true } : moved;
+    return coordinatesDrawnOut(s, k, moved, other) ? { ...moved, coordination: true } : moved;
   });
   for (const b of s.bonds) {
     nextBonds.push({
@@ -1023,6 +1028,15 @@ export function expandAbbreviation(doc: WorkspaceDocument, id: number, group?: G
     });
   }
   return { ...doc, nextId, model: { atoms: nextAtoms, bonds: nextBonds }, expanded: ids };
+}
+
+/**
+ * Whether a label's bond `b`, its `k`-th, is a coordination bond once its group `s` is drawn out: to a pi system's star, a haptic bond, to
+ * all its atoms; and of a donor that lends its pair to an atom that takes one (`other`), drawn as it was. Any other is the bond as drawn.
+ */
+export function coordinatesDrawnOut(s: Pick<GroupStructure, "attach" | "haptic" | "lends">, k: number, b: Pick<Bond, "dative">, other: Atom | undefined): boolean {
+  const at = s.attach[k] ?? s.attach[0] ?? 0;
+  return !!s.haptic?.some((h) => h.star === at) || (!!s.lends?.[k] && !b.dative && takesLabelPair(other));
 }
 
 /** A label drawn out by a Clean-up before it judges it (chem/cleanUp `drawnAfresh`): the label's atom, and the first id its atoms and bonds took. */

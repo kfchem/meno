@@ -16,6 +16,7 @@ import type { EditorState, Model } from "../store/types";
 import type { Relation } from "../../../../lib/chem/relation";
 import { gapsOfAll, gapsWhereMoved } from "./crossings";
 import { drawingOf, readAs, undrawnHydrogens } from "./drawing";
+import { sameAtomsHeld } from "./atomsHeld";
 import { layoutJob, nextFree, overlapsMade, OverlapsRefused, relayoutFrom, segmentsCross, statedOf, stereoOf, withSugarsAsAsked, type LayoutJob } from "./engineLayout";
 import { givenKept } from "./givenKept";
 import { withHydrogensAsAsked } from "./hydrogensAsked";
@@ -216,16 +217,32 @@ export function structuresIn(model: Model, atoms: Iterable<number>): Model[] {
  * charge (an isotope, a radical, an atom map...), which a label would not
  * say. A valence set to its element's own at its charge says nothing more
  * (`saysMore`): a file's VAL=4 on every Si leaves TMS and OTBS to be
- * written by name.
+ * written by name. So are the two atoms of a bond that is a query or a
+ * reacting centre; and an H drawn as an atom that an arrow points to
+ * (`referred`), or that shows something the atom it is on does not
+ * (`ownLook`).
  */
-function keptDrawn(part: Model, expanded: ReadonlySet<number>): Set<number> {
-  const keep = new Set([...expanded].filter((id) => part.atoms.some((a) => a.id === id)));
+function keptDrawn(part: Model, expanded: ReadonlySet<number>, referred: ReadonlySet<number>): Set<number> {
+  const keep = new Set([...expanded, ...referred].filter((id) => part.atoms.some((a) => a.id === id)));
+  const at = new Map(part.atoms.map((a) => [a.id, a]));
+  for (const b of part.bonds) {
+    const [a, c] = [at.get(b.a)!, at.get(b.b)!];
+    if (b.query || b.reactingCentre) keep.add(a.id).add(c.id);
+    if (a.el === "H" && ownLook(a, b, c)) keep.add(a.id);
+    if (c.el === "H" && ownLook(c, b, a)) keep.add(c.id);
+  }
   for (const a of part.atoms) {
     if (a.stereoCentre || Object.keys(chemistry(a)).some((k) => saysMore(a, k))) keep.add(a.id);
   }
   const drawing = drawingOf(part);
   for (const b of drawing.bonds) if (b.wedge) keep.add(part.atoms[b.wedge.narrow].id);
   return keep;
+}
+
+/** Whether an H drawn, or its bond, has a colour, a highlight or a kind of number that the atom it is on has not: written into that atom's label, it would be lost (of a structure all in one colour, nothing is). */
+function ownLook(h: Model["atoms"][number], bond: Model["bonds"][number], on: Model["atoms"][number]): boolean {
+  const own = (x: { color?: string; highlight?: string }) => (!!x.color && x.color !== on.color) || (!!x.highlight && x.highlight !== on.highlight);
+  return own(h) || own(bond) || (!!h.numberShown && h.numberShown !== on.numberShown);
 }
 
 /** Whether `key` of an atom's chemistry says what a label would not: its charge never; its valence where it is not its element's own at that charge (the hydrogens the same either way). */
@@ -479,7 +496,8 @@ type Read = Pick<From, "given" | "asNew" | "arranged" | "unplaced" | "unwedged" 
  * (`layOut`); the trial that hides least put on the drawing (`relayoutFrom`). Placed (`labels` "drawnOut"), each of its groups is then
  * drawn out where its label stands, as *Expand abbreviation* lays one onto its bond, no other atom moved - or, where a group so drawn
  * out would lie on an atom or a bond or across a bond, the structure is laid out with every group drawn out. Throws where it cannot be
- * laid out - a `LayoutRefused` where the layout was made and could not be taken.
+ * laid out - a `LayoutRefused` where the layout was made and could not be taken: its stereochemistry not the one drawn, or its atoms
+ * (./atomsHeld: as many of each element and of each isotope after as before, H drawn or not).
  *
  * How, `options` says: one record (lib/chem/cleanUpOptions), given by the entrance that asks - the key its first choices, every
  * placement `labels` "drawnOut", *Draw flat* `chairs` "flat", *Clean up with options* the chemist's picks - and kept nowhere. Nothing
@@ -498,6 +516,16 @@ type Read = Pick<From, "given" | "asNew" | "arranged" | "unplaced" | "unwedged" 
  * lib/chem/abbreviationPlace); *Draw as chair* is the chemist's own projection.
  */
 export async function drawnAfresh(part: Model, from: From, options: CleanUpOptions, style?: DrawingStyle): Promise<Cleaned> {
+  const done = await laidAfresh(part, from, options, style);
+  if (!sameAtomsHeld(part, drawnModel(done))) throw new LayoutRefused(NOT_ITS_ATOMS, part);
+  return done;
+}
+
+/** Why a drawing laid out afresh is not taken where it would hold other atoms than the structure. */
+export const NOT_ITS_ATOMS = "the structure could not be laid out keeping all its atoms, so nothing was moved";
+
+/** `drawnAfresh`, before its drawing is held to the structure's own atoms. */
+async function laidAfresh(part: Model, from: From, options: CleanUpOptions, style?: DrawingStyle): Promise<Cleaned> {
   // (a breath for the page between each step of its own - what asked, the reading, each trial, the layout taken, each group drawn out -
   //  so that its frames go on between them, none of them longer than a layout's own on its way to the engine)
   await breath();
@@ -513,18 +541,23 @@ export async function drawnAfresh(part: Model, from: From, options: CleanUpOptio
   const asWas = options.labels === "drawnOut" ? [] : page.out;
   const read: Read = { given: from.given, asNew: from.asNew, arranged: from.arranged, unplaced: from.unplaced, unwedged: from.unwedged, referred: from.referred, straight, hydrogens: options.hydrogens };
   const index = new Map(m.atoms.map((a, i) => [a.id, i]));
+  // (each atom's H not drawn as the page counts them, so that no label written loses or adds one)
+  const undrawn = undrawnHydrogens(m);
   const graph = contractGraph(
-    m.atoms.map((a) => ({ el: readAs(a), charge: a.charge })),
+    m.atoms.map((a) => ({ el: readAs(a), charge: a.charge, hs: undrawn.get(a.id) ?? 0 })),
     m.bonds.map((b) => ({
       a1: index.get(b.a)!,
       a2: index.get(b.b)!,
       order: b.order,
+      ...(b.dative ? { dative: true } : {}),
+      ...(b.coordination ? { coordination: true } : {}),
+      ...(b.hydrogen ? { hydrogen: true } : {}),
       ...(b.endpoints ? { endpoints: b.endpoints.flatMap((e) => (index.has(e) ? [index.get(e)!] : [])) } : {}),
     })),
   );
   // (and a centre whose configuration its source gives, kept drawn out as one wedged on the page is - no label hides it: the key, on
   //  the drawing placed, finds it wedged there)
-  const keep = new Set([...keptDrawn(m, from.expanded ?? new Set())].map((id) => index.get(id)!));
+  const keep = new Set([...keptDrawn(m, from.expanded ?? new Set(), from.referred ?? new Set())].map((id) => index.get(id)!));
   for (const i of givenAtoms(from.given)) keep.add(i);
   // (and the bond named to lie level or upright, drawn: no label hides its two atoms)
   const named = typeof options.wayRound === "object" ? m.bonds.find((b) => b.id === (options.wayRound as BondLies).bond) : undefined;

@@ -12,6 +12,8 @@ import { editorModelOf } from "../utils/io";
 import { inBox } from "../utils/selection";
 import { startStroke, strokeTarget } from "../utils/stroke";
 import { laidOut } from "./cleanUp";
+import { undrawnHydrogens } from "./drawing";
+import { drawnSmiles } from "./drawnSmiles";
 import { allylChain, etaHeld, etaRingAt, hapticStars, starsAtTheirAtoms, withTheirStars } from "./eta";
 import { allylCurve } from "../../../../lib/chem/allylArc";
 import { selectedParts } from "../components/selectionParts";
@@ -250,6 +252,15 @@ describe("a ligand bound so, in a file", () => {
     expect(etaOf(back)).toEqual([]);
     const laid = await laidOut(back, styleOf(DEFAULT_STYLE_CHOICE));
     expect(etaOf(laid).map((b) => b.endpoints!.length)).toEqual([5, 5]);
+    // (the file states the iron's valence, ten for its ten bonds: two for the two, and no H of the eight fewer - it was read as FeH8)
+    const iron = (m: Model) => m.atoms.find((a) => a.el === "Fe")!;
+    expect([iron(back).valence, iron(laid).valence]).toEqual([10, 2]);
+    expect(undrawnHydrogens(laid).get(iron(laid).id)).toBe(0);
+    expect(drawnSmiles(laid)).toContain("[Fe]");
+    // (a hydride the file states so stays: eleven for ten bonds, three for two)
+    const hydride = { ...back, atoms: back.atoms.map((a) => (a.el === "Fe" ? { ...a, valence: 11 } : a)) };
+    const held = await laidOut(hydride, styleOf(DEFAULT_STYLE_CHOICE));
+    expect([iron(held).valence, undrawnHydrogens(held).get(iron(held).id)]).toEqual([3, 1]);
   });
 });
 
