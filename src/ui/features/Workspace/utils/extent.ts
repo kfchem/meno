@@ -14,7 +14,7 @@ import { inkWidth, strokesBounds } from "../../../../lib/chem/ink";
 import { arrowReach } from "../../../../lib/chem/arrowBranches";
 
 /** The box round an arrow's line: its ends and the corners it turns at. */
-function arrowBox(a: Parameters<typeof arrowReach>[0]): { x0: number; y0: number; x1: number; y1: number } {
+export function arrowBox(a: Parameters<typeof arrowReach>[0]): { x0: number; y0: number; x1: number; y1: number } {
   const pts = arrowReach(a);
   const xs = pts.map((p) => p.x);
   const ys = pts.map((p) => p.y);

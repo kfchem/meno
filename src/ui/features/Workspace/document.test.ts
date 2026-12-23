@@ -624,6 +624,32 @@ describe("molecules in 3D on the page", () => {
     expect("look" in ops.setLook3d(second, [1], "primary").molecules3d![0]).toBe(false);
   });
 
+  it("show a PDB entry's chains as chosen in the look each is in, the other look's as they were; one with no chain, as it was", () => {
+    // (three residues of a chain, an alpha carbon each)
+    const chain = {
+      atoms: [0, 1, 2].map((k) => ({ el: "C", x: 3.8 * k, y: 0, z: 0 })),
+      bonds: [],
+      biopolymer: { names: ["CA", "CA", "CA"], residueOf: [0, 1, 2], residues: [1, 2, 3].map((seq) => ({ name: "ALA", chain: "A", seq, iCode: "", standard: true })), structure: [null, null, null] },
+    };
+    const ribbons = (look: string) => look === "primary";
+    let d = ops.addMolecule3d(doc(), { ...chain, at: { x: 0, y: 0 } });
+    d = ops.addMolecule3d(d, { ...chain, at: { x: 0, y: 9 }, look: "secondary" });
+    d = ops.addMolecule3d(d, { ...water, at: { x: 9, y: 0 } });
+    const shown = ops.setChainsDrawn(d, [1, 2, 3], { atoms: "shown" }, ribbons);
+    // (the second, in the look of atoms, has them shown already)
+    expect(shown.molecules3d!.map((m) => m.chainsDrawn)).toEqual([{ primary: { atoms: "shown" } }, undefined, undefined]);
+    expect(shown.molecules3d![1]).toBe(d.molecules3d![1]);
+    expect(shown.molecules3d![2]).toBe(d.molecules3d![2]);
+    const both = ops.setChainsDrawn(ops.setLook3d(shown, [1], "secondary"), [1], { ribbon: true }, ribbons);
+    expect(both.molecules3d![0].chainsDrawn).toEqual({ primary: { atoms: "shown" }, secondary: { ribbon: true } });
+    // (each back to what its look has: nothing left said)
+    const one = ops.setChainsDrawn(both, [1], { ribbon: false }, ribbons);
+    expect(one.molecules3d![0].chainsDrawn).toEqual({ primary: { atoms: "shown" } });
+    expect("chainsDrawn" in ops.setChainsDrawn(ops.setLook3d(one, [1], "primary"), [1], { atoms: "hidden" }, ribbons).molecules3d![0]).toBe(false);
+    // (as it is already: the same document)
+    expect(ops.setChainsDrawn(shown, [1], { atoms: "shown" }, ribbons)).toBe(shown);
+  });
+
   it("take new places in the frame shown - an edit of their shape - with their stereo labels as they now are", () => {
     let d = ops.addMolecule3d(doc(), { ...water, at: { x: 0, y: 0 }, frames: [[0, 0, 0, 1, 0, 0, 0, 1, 0]] });
     const moved = [0, 0, 0, 2, 0, 0, 0, 2, 0];

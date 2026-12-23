@@ -5,6 +5,13 @@ import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 /** How near the pointer must be to an atom for a dragged atom to be dropped onto it, in bond lengths. */
 export const DROP_REACH = 0.4;
 
+/**
+ * How near an atom must stand to a place of a projection for a group not to be let go there, in bond lengths: on it, no more. The places are
+ * the drawing's own - a fused pair's drawn a third or two thirds of a bond long, 0.33 from their own ring atom, 0.36 from another and 0.29
+ * from the next place's end; an eclipsed pair's spokes, 0.21 apart - and so are reached closer than an atom is dropped onto (`DROP_REACH`).
+ */
+export const PLACE_CLEAR = 0.15;
+
 /** How clear of every other atom a snap stands, in bond lengths: no atom drawn all but on another. */
 export const SNAP_CLEAR = 0.75;
 

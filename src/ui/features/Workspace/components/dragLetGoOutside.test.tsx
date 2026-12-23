@@ -10,7 +10,7 @@
  * on a window and a canvas as a browser sends pointers to them
  * (test/pointerPage).
  */
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import * as THREE from "three";
 import { act } from "react";
 import { _roots, advance, createRoot, events as pointerEvents, extend } from "@react-three/fiber";
@@ -27,11 +27,28 @@ import { Part, PointerPage, pageEvent } from "../../../../test/pointerPage";
 import { PanZoom2D } from "./PanZoom2D";
 import Selection2D from "./Selection2D";
 
+// (the system the press is on, whatever system the tests run on - on a Mac a Ctrl-press is the system's right-click)
+const platform = vi.hoisted(() => ({ mac: null as boolean | null }));
+vi.mock("../../../../lib/doc/shortcuts", async (actual) => {
+  const real = await actual<typeof import("../../../../lib/doc/shortcuts")>();
+  const mac = () => platform.mac ?? real.IS_MAC;
+  return {
+    ...real,
+    get IS_MAC() {
+      return mac();
+    },
+    asksForMenu: (e: Parameters<typeof real.asksForMenu>[0], m = mac()) => real.asksForMenu(e, m),
+    addsToSelection: (e: Parameters<typeof real.addsToSelection>[0], m = mac()) => real.addsToSelection(e, m),
+    copiesOnDrag: (e: Parameters<typeof real.copiesOnDrag>[0], m = mac()) => real.copiesOnDrag(e, m),
+  };
+});
+
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 extend(THREE as never);
 
 const gone: (() => void | Promise<void>)[] = [];
 afterEach(async () => {
+  platform.mac = null;
   for (const f of gone.splice(0).reverse()) await f();
 });
 
@@ -256,7 +273,15 @@ describe("a box let go by Escape in the middle of it", () => {
   it("adds nothing, begun with Ctrl or Cmd to add to the selection; a lasso likewise", async () => {
     const { win, canvas, st, ids, send, selected } = await page();
     await act(() => st().setSel({ atoms: new Set([ids[0]]), bonds: new Set() }, ids[0]));
-    for (const fields of [{ ctrlKey: true, metaKey: true }, { ctrlKey: true, metaKey: true, altKey: true }]) {
+    // (Cmd on a Mac, where a Ctrl-press is the right press; Ctrl elsewhere)
+    const cases = [
+      { mac: true, fields: { metaKey: true } },
+      { mac: true, fields: { metaKey: true, altKey: true } },
+      { mac: false, fields: { ctrlKey: true } },
+      { mac: false, fields: { ctrlKey: true, altKey: true } },
+    ];
+    for (const { mac, fields } of cases) {
+      platform.mac = mac;
       await send("pointerdown", canvas, 600, 450, fields);
       await send("pointermove", canvas, 500, 380, fields);
       await send("pointermove", canvas, 340, 240, fields);
@@ -354,5 +379,49 @@ describe("a selection dragged and let go outside the window", () => {
     await send("pointermove", canvas, 600, 300);
     await frame();
     expect(by()).toEqual(Array(6).fill(0));
+  });
+});
+
+describe("a press on nothing with a key held", () => {
+  for (const mac of [true, false]) {
+    const key = mac ? { metaKey: true } : { ctrlKey: true };
+    it(`${mac ? "Cmd" : "Ctrl"} held, words being written elsewhere: a box, as with none written - what it holds selected, the view still`, async () => {
+      platform.mac = mac;
+      const { canvas, st, ids, send, view, selected } = await page();
+      await act(() => st().setCaptionEdit({ id: null, at: { x: -10, y: 8 } }));
+      await send("pointerdown", canvas, 600, 450, key);
+      await send("pointermove", canvas, 500, 380, key);
+      await send("pointermove", canvas, 340, 240, key);
+      expect(st().boxSelect.active).toBe(true);
+      await send("pointerup", canvas, 340, 240, { buttons: 0, ...key });
+      expect(selected()).toEqual(ids);
+      expect(await view()).toEqual({ x: 0, y: 0 });
+    });
+  }
+
+  it("none held, words being written elsewhere: the view moves, as ever, and no box begins", async () => {
+    const { win, canvas, st, send, view, selected } = await page();
+    await act(() => st().setCaptionEdit({ id: null, at: { x: -10, y: 8 } }));
+    await send("pointerdown", canvas, 600, 450);
+    await act(() => win.runTimers());
+    await send("pointermove", canvas, 560, 430);
+    await send("pointermove", canvas, 500, 400);
+    expect(st().boxSelect.active).toBe(false);
+    // (100 px left and 50 up; at rest before the button comes up: no glide after it)
+    expect(await view()).toEqual({ x: 5, y: -2.5 });
+    await send("pointerup", canvas, 500, 400, { buttons: 0 });
+    expect(selected()).toEqual([]);
+  });
+
+  it("Ctrl held on a Mac, the system's right-click: held still and dragged, no box begins and nothing is selected", async () => {
+    platform.mac = true;
+    const { win, canvas, st, send, selected } = await page();
+    await send("pointerdown", canvas, 600, 450, { ctrlKey: true });
+    await act(() => win.runTimers());
+    await send("pointermove", canvas, 500, 380, { ctrlKey: true });
+    await send("pointermove", canvas, 340, 240, { ctrlKey: true });
+    expect(st().boxSelect.active).toBe(false);
+    await send("pointerup", canvas, 340, 240, { buttons: 0, ctrlKey: true });
+    expect(selected()).toEqual([]);
   });
 });
