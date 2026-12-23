@@ -570,6 +570,66 @@ describe("a scheme that goes round a corner", () => {
   });
 });
 
+describe("a salt drawn as two ions more than a bond apart, where the scheme turns a corner", () => {
+  // (sodium benzoate, its ions 2.4 bonds apart, the HCl of the next step on past them; that step's arrow at right angles from the salt)
+  const turned = (up: 1 | -1, on: 1 | -1, plus: boolean, from: number) => {
+    const row: [string, number, number][] = [[ESTER, 2.2, 0], ["[OH-]", 6.3, 0], ["[Na+]", 9.1, 0], ["[O-]C(=O)c1ccccc1", 16.9, 0], ["[Na+]", 21.05, 0], ["Cl", 23, 0], [ACID, from, 9], ["[Cl-]", from + 3.7, 9], ["[Na+]", from + 6.5, 9]];
+    const p = drawn(row.map(([of, x, y]) => [of, x * on, y * up]), [[10.1 * on, 0, 14.1 * on, 0], [from * on, 2.5 * up, from * on, 6.5 * up]], plus ? [[5.3 * on, 0], [22 * on, 0], [(from + 2.7) * on, 9 * up]] : []);
+    // (each ion's charge on the atom written first)
+    const charges = new Map(row.flatMap(([of], i) => (of.startsWith("[") ? [[1 + 100 * i, of.includes("+") ? 1 : -1]] : [])));
+    return { ...p, model: { ...p.model, atoms: p.model.atoms.map((a) => (charges.has(a.id) ? { ...a, charge: charges.get(a.id) } : a)) } };
+  };
+
+  it("both ions are the first arrow's product and the second's starting material, and so is the acid beside them the second's", () => {
+    for (const up of [-1, 1] as const)
+      for (const on of [1, -1] as const)
+        for (const plus of [true, false])
+          for (const from of [16.9, 18.1, 19.1]) {
+            const p = turned(up, on, plus, from);
+            expect([taken(p), saidOf(p)], `${up}, ${on}, ${plus}, ${from}`).toEqual([["A + B + C > D + E", "D + E + F > G + H + I"], ["", ""]]);
+          }
+  });
+});
+
+describe("two arrows out of one product, one on along the row and one turned", () => {
+  // (the row: an ether's coupling, HBr beside its product for the next step; down from the product, a second arrow)
+  const [PHENOL, BIARYL] = ["Oc1ccc(cc1)c1ccccc1", "COc1ccc(cc1)c1ccccc1"];
+  const fork = (turn: 1 | -1, pluses: [number, number][] = [], other = PHENOL) =>
+    drawn(
+      [["COc1ccc(Br)cc1", 0.9, 0], ["OB(O)c1ccccc1", 5.5, 0], [BIARYL, 16.2, 0], ["Br", 21.3, 0], [PHENOL, 29.9, 0], [other, 16.2, 9.5 * turn]],
+      [[8.2, 0, 12.2, 0], [22.3, 0, 26.3, 0], [16.2, 2.8 * turn, 16.2, 6.8 * turn]],
+      pluses,
+    );
+
+  it("joined by a plus, what stands with the product starts both", () => {
+    for (const turn of [1, -1] as const) expect(taken(fork(turn, [[3.3, 0], [20.2, 0]]))).toEqual(["A + B > C", "C + D > E", "C + D > F"]);
+  });
+
+  it("with no plus the arrow along the row has both, and the turned one the product alone and names the other", () => {
+    for (const turn of [1, -1] as const) {
+      const p = fork(turn);
+      expect([taken(p), saidOf(p)]).toEqual([["A + B > C", "C + D > E", "C > F"], ["either D", "", "left D"]]);
+    }
+  });
+
+  it("with no plus and no step before it, the arrow along the row has the nearest and names the product", () => {
+    for (const turn of [1, -1] as const) {
+      const p = fork(turn);
+      const two = { ...p, model: { ...p.model, atoms: p.model.atoms.filter((a) => a.id > 200), bonds: p.model.bonds.filter((b) => b.a > 200) }, arrows: p.arrows.slice(1) };
+      expect([taken(two), saidOf(two)]).toEqual([["D > E", "C > F"], ["left C", "left D"]]);
+    }
+  });
+});
+
+describe("the next step's reagent written before the product, its arrow turned down from it", () => {
+  it("that arrow has the product too", () => {
+    for (const turn of [1, -1] as const) {
+      const p = drawn([[ACID, 2.2, 0], ["CI", 10.2, 0], ["[O-]C(=O)c1ccccc1", 15, 0], [ESTER, 10.2, 9.5 * turn]], [[5, 0, 9, 0], [10.2, 2.5 * turn, 10.2, 6.5 * turn]]);
+      expect(taken(p)[1]).toBe("B + C > D");
+    }
+  });
+});
+
 describe("a notice's words, followed", () => {
   it("in a row: under the product with a plus, closed up where the next arrow would reach nothing", () => {
     for (const way of [1, -1] as const)

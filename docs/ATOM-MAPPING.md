@@ -450,7 +450,8 @@ A reaction drawn on the page is mapped from its arrow's right-click menu,
     before the other for the second, so standing over or under the product
     says nothing: with no "+" the atoms say whose it is, and in doubt the
     second arrow has it. Joined by a "+" on the side away from the second
-    arrow, it is the first's.
+    arrow, it is the first's. What goes on from the one to the other is
+    both's, a salt drawn as two ions with both of them.
   - Two products drawn one over the other, one of them going on: the arrow
     has both where it stands midway between them. Level with the one that
     goes no farther, it has that one and says so of the other.
@@ -462,8 +463,15 @@ A reaction drawn on the page is mapped from its arrow's right-click menu,
   - Arrows between the same structures - the reaction under other
     conditions, one crossed out - are not two rows: each has them all. An
     arrow and its reverse, an equilibrium drawn as two arrows, have the same
-    two sides. Two arrows out of one structure both have what stands with
-    it, two arrows into one likewise.
+    two sides.
+  - Two arrows out of one structure both have what a "+" joins to it, two
+    arrows into one likewise. With no "+", one going on along the row and
+    one turned off it: the arrow along the row has the structure the step
+    before made and what stands beside it, while the turned one has the
+    structure alone, unless the atoms say that it uses the other, and Meno
+    names what it leaves out. With no step before them the drawing does not
+    say what stands together: each arrow has the structure nearest it, and
+    Meno names the rest.
   - Each row of a scheme is its own: a structure two arrows could take is
     the one's whose line - on from its tail or its point - it stands nearer
     by more than a bond. A "+" says more than nearness: it joins a structure

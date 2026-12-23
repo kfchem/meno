@@ -244,6 +244,8 @@ class ArrowSides {
   private readonly before = new Map<Arrow, Arrow[]>();
   private readonly turned = new Map<Arrow, Arrow[]>();
   private readonly said = new Map<Arrow, Partial<Record<SideName, ReadonlyMap<number, Said>>>>();
+  /** Of what the steps say is an arrow's own at one end (`says`), what is told of it for certain (`between`): `both`, what goes on from the one step to the other; or this one's alone. */
+  private readonly sure = new Map<Arrow, Partial<Record<SideName, ReadonlyMap<number, OfStep>>>>();
   private readonly onIt = new Map<Arrow, HeavyAtoms[]>();
   private readonly into = new Map<Arrow, { alone?: WentIn; told?: WentIn }>();
   private givers: Map<number, Arrow[]> | null = null;
@@ -835,8 +837,10 @@ class ArrowSides {
     let held = this.said.get(arrow)?.[side];
     if (!held) {
       const said = new Map<number, Said>();
+      const sure = new Map<number, OfStep>();
       const say = (between: ReadonlyMap<number, OfStep>, as: (of: OfStep) => Said) => {
         for (const [id, of] of between) {
+          if (of !== "either" && as(of) === "own" && sure.get(id) !== "both") sure.set(id, of);
           const had = said.get(id);
           if (!had || SAID.indexOf(as(of)) < SAID.indexOf(had)) said.set(id, as(of));
         }
@@ -846,8 +850,23 @@ class ArrowSides {
       (side === "products" ? given : started)(arrow);
       this.reverses(arrow).forEach(side === "products" ? started : given);
       this.said.set(arrow, { ...this.said.get(arrow), [side]: (held = said) });
+      this.sure.set(arrow, { ...this.sure.get(arrow), [side]: sure });
     }
     return held.get(s.ids[0]) ?? null;
+  }
+
+  /** What the steps on either side of a structure tell for certain of one they say is this arrow's own: `both`, or its alone. */
+  private surely(arrow: Arrow, side: SideName, s: Placed): OfStep | undefined {
+    return this.says(arrow, side, s) === "own" ? this.sure.get(arrow)?.[side]?.get(s.ids[0]) : undefined;
+  }
+
+  /**
+   * Whether this arrow and `b` come out of one row of structures (or go into one), `s` and this arrow's `lead` in it: both stand in the
+   * line of the one arrow, and the other starts from that row too, on along it or turned. A "+" says that both have what stands in it.
+   */
+  private outOfOne(arrow: Arrow, side: SideName, b: Arrow, s: Placed, lead: Placed): boolean {
+    const inLine = (of: Arrow, ...row: (Placed | undefined)[]) => row.every((t) => t && this.fromLine(of, side, t.box) <= NEARER_BONDS * NOMINAL_BOND_LENGTH);
+    return inLine(b, s, lead) || inLine(arrow, s, lead, this.allOf(b, side).taken[0]);
   }
 
   /** Whether a structure is drawn one over the other with an arrow's `lead`, for a "+" to join to it: not where the scheme goes on round a corner, the next step's as it stands. */
@@ -891,15 +910,21 @@ class ArrowSides {
    * - of an arrow side by side with this one, between the same structures (`sideBySide`);
    * - beside the `lead`, the structure nearest this arrow's end, where that is nearest the other's too, on the same side: what stands
    *   with it starts both (two arrows out of A + B), or comes of both;
+   * - what goes on from the step before to this one, or from this one to the next (`surely`), round a corner and where another arrow
+   *   starts from it as well;
    * - in line with this arrow, or as near its line as the lead, and on the other's other side: what one step makes the next starts from.
    * The nearest itself (no `lead` yet) is another's only where well nearer its line, on the same side. One nearer another's line may be
-   * `beside` the lead (`columnWith`): the other's, and as it is drawn this one's too.
+   * `beside` the lead: the other's, and as it is drawn this one's too (`columnWith`; and in one row that both come out of, `outOfOne`,
+   * where the atoms do not say that this one has it, and it is no ion of the lead's salt).
    */
   private whose(arrow: Arrow, side: SideName, s: Placed, lead: Placed | null): "own" | "another's" | "either" | "beside" {
+    const sure = lead && this.surely(arrow, side, s);
+    if (sure === "both") return "own";
     const own = this.fromLine(arrow, side, s.box);
     const inLine = !lead || own <= NEARER_BONDS * NOMINAL_BOND_LENGTH || this.asNear(arrow, side, s, lead);
     let nearest = Infinity;
     let alike = false;
+    let shared = false;
     let goesOn: Arrow | null = null;
     for (const { b, name, off } of this.linesBy(s.box)) {
       // (one whose line is farther off changes nothing, and what it wants is not asked: on a page of many rows, most of them)
@@ -910,9 +935,11 @@ class ArrowSides {
       if (name !== side && cornerBetween(arrow, b) && this.says(b, name, s) === "either" && this.says(arrow, side, s) === "own") continue;
       if (off < nearest) [nearest, goesOn] = [off, b];
       if (name === side) alike = true;
+      if (lead && name === side && this.outOfOne(arrow, side, b, s, lead)) shared = true;
     }
     const nearer = (own - nearest) / NOMINAL_BOND_LENGTH;
     if (!lead) return nearer > FIRST_NEARER_BONDS ? "another's" : "own";
+    if (shared) return sure || this.salted(arrow, [s, lead]).length === 1 ? "own" : "beside";
     if (nearer > NEARER_BONDS) return !alike && goesOn && this.columnWith(arrow, side, s, lead, goesOn) ? "beside" : "another's";
     return nearer >= -NEARER_BONDS ? "either" : "own";
   }
@@ -929,7 +956,7 @@ class ArrowSides {
     const { from, to } = arrowEnds(b);
     const [near, far] = side === "products" ? [from, to] : [to, from];
     if (past(near) < 0 || past(far) < past(near) - NEARER_BONDS * NOMINAL_BOND_LENGTH || this.all(b, other).some((t) => past(middleOf(t.box)) < 0)) return false;
-    if (this.others(arrow).some((c) => !headless(c) && !this.sideBySide(arrow, c) && sameStructure(this.allOf(c, other).taken[0], lead))) return false;
+    if (this.others(arrow).some((c) => c !== b && !headless(c) && !this.sideBySide(arrow, c) && sameStructure(this.allOf(c, other).taken[0], lead))) return false;
     return !this.inRow(arrow)[side].some((t) => t !== lead && this.fromLine(arrow, side, t.box) <= NEARER_BONDS * NOMINAL_BOND_LENGTH && !this.oneOverOther(arrow, side, t.box, lead.box));
   }
 
@@ -970,8 +997,9 @@ class ArrowSides {
 
   /**
    * The structures an arrow leaves out that the drawing does not say are another's: `left`, for a "+" to join to its own - those as near
-   * another arrow, that no arrow has, and those in a column with its own that another arrow goes on from; and `either`, between this
-   * arrow and the next, which has them, made by this step or only used by that one.
+   * another arrow, that no arrow has, those in a column with its own that another arrow goes on from, and those in one row with its own
+   * that another arrow comes out of; and `either`, between this arrow and the next, which has them, made by this step or only used by
+   * that one.
    */
   private unsaid(arrow: Arrow): Record<"left" | "either", Placed[]> {
     const back = this.readBack(arrow);
@@ -981,13 +1009,19 @@ class ArrowSides {
     for (const name of ["reactants", "products"] as const) {
       const lead = this.leads.get(arrow)?.[name] ?? null;
       if (!this.sides(arrow)[name].length || !lead) continue;
+      const own = new Set<Placed>();
+      const left: Placed[] = [];
       for (const s of this.standing(arrow, name)) {
         if (!this.wants(arrow, name, s) || has(arrow, s)) continue;
         const [says, whose] = [this.says(arrow, name, s), this.whose(arrow, name, s, lead)];
         if (says === "either" && !this.inColumn(arrow, name, s, lead)) out.either.push(s);
-        else if (says === "either" || whose === "beside") out.left.push(s);
-        else if ((says === "unsaid" || whose === "either" || this.reagentOf(arrow, name, s) === "either") && !this.arrows.some((b) => has(b, s))) out.left.push(s);
+        else if (says === "either" || whose === "beside") left.push(s);
+        else if ((says === "unsaid" || whose === "either" || this.reagentOf(arrow, name, s) === "either") && !this.arrows.some((b) => has(b, s))) left.push(s);
+        else if (whose === "own" && says !== "unsaid") own.add(s);
       }
+      // (its own, but standing on from one left out: not reached without it)
+      if (own.size && left.length) for (const { s } of this.byDistance(arrow, name)) if (own.has(s) && left.some((t) => beside(s.box, t.box))) left.push(s);
+      out.left.push(...left);
     }
     return out;
   }
