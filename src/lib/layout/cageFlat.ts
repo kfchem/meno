@@ -47,7 +47,8 @@ type Plan = {
 export function cageFlat(mol: Molecule, sys: RingSystem): CageFlat | null {
   if (found.has(sys)) return found.get(sys)!;
   let best: { plan: Plan; pos: Map<number, Point>; cost: number } | null = null;
-  for (const plan of plansOf(mol, sys)) {
+  for (const either of plansOf(mol, sys)) {
+    const plan = oneWayRound(mol, either);
     const laid = laidOut(mol, plan);
     if (!best || laid.cost < best.cost - 1e-9) best = { plan, ...laid };
   }
@@ -150,7 +151,25 @@ function planOf(base: number[], shared: number, path: readonly number[], next: R
   // (no bond of the cage from the path but along it or to a bridge)
   const bridge = new Set(bridges.map((b) => b.at));
   if (path.some((a) => next.get(a)!.some((n) => !bridge.has(n) && !round.has(key(a, n))))) return null;
-  return { base, shared, path: [...path].reverse(), bridges: bridges.sort((p, q) => p.at - q.at) };
+  return { base, shared, path: [...path].reverse(), bridges };
+}
+
+/**
+ * The plan, or the same one read round the other way, whichever its shape alone puts first - the bridges by where they join the outline -
+ * so that its places never go by the order of the atoms. Where it reads alike both ways, its two drawings are each other's mirror image.
+ */
+function oneWayRound(mol: Molecule, { base, shared, path, bridges }: Plan): Plan {
+  const [first, other] = [[...base.slice(0, shared + 1), ...path], [...base.slice(shared + 1)]];
+  const ways = [false, true].map((back) => {
+    const outline = back ? [...first.slice(0, shared + 1).reverse(), ...first.slice(shared + 1).reverse()] : first;
+    const place = new Map(outline.map((a, i) => [a, i]));
+    const joined = bridges.map(({ at, ends }) => ({ at, ends: [...ends].sort((p, q) => place.get(p)! - place.get(q)!) as [number, number] }));
+    joined.sort((p, q) => place.get(p.ends[0])! - place.get(q.ends[0])! || place.get(p.ends[1])! - place.get(q.ends[1])!);
+    const plan: Plan = { base: [...outline.slice(0, shared + 1), ...(back ? [...other].reverse() : other)], shared, path: outline.slice(shared + 1), bridges: joined };
+    const { bonds, letter } = measureOf(mol, plan);
+    return { plan, says: JSON.stringify([letter, bonds]) };
+  });
+  return ways[ways[1].says < ways[0].says ? 1 : 0].plan;
 }
 
 /** Whether an atom is written as its one letter with nothing on it - an O, an S. A bridge with an H or a group on it has no room inside for them, and a bare carbon there reads as a bend in one bond. */

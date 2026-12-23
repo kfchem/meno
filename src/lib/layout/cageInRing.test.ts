@@ -14,6 +14,8 @@ import { asSeen, shuffled, SHUFFLE_SEEDS } from "./testdata/shuffled";
 // otherwise and none is made by it (cageInRing.ts; engine.ts `givenWay`, `cageAsAlone`; docs/LAYOUT-2D.md, *Macrocycles*). The known
 // answers are the drawings themselves, one against another: the same molecule with its large ring cut open far from the cage has the
 // cage alone, and drawn by the rules every cage is drawn by; the cage in the ring has the same distances between all its atoms.
+// Halichondrin B's is laid flat alone and in the ring (cageFlat.ts); what is said of the sides of a solid is asked of it drawn as one
+// (`asSolids`).
 // Natural products: PubChem's structures.
 
 const halichondrinB = benchmark.molecules.find((m) => m.name === "Halichondrin B")!.smiles!;
@@ -45,6 +47,8 @@ const cageIn = (input: LayoutInput) => {
   const [found] = mol.systems.flatMap((_, i) => cageBlock(mol, i) ?? []);
   return found && { ...found, atoms: found.open.systems[found.block].atoms };
 };
+/** The molecule with its cages drawn as their solids, none laid flat. */
+const asSolids = (input: LayoutInput): LayoutInput => ({ ...input, cagesAsSolids: true });
 /** The furthest two of `atoms` are from as far apart in one drawing as they, or `as` they are called there, in another. */
 const mostApart = (atoms: readonly number[], p: ReturnType<typeof apartIn>, q: ReturnType<typeof apartIn>, as = (a: number) => a) =>
   Math.max(...atoms.flatMap((a) => atoms.map((b) => Math.abs(p(a, b) - q(as(a), as(b))))));
@@ -145,7 +149,23 @@ describe("a cage that a large ring runs through", () => {
   }, measured(12000));
 });
 
-describe("the side a cage in a large ring is seen from", () => {
+describe("a cage laid flat in a large ring", () => {
+  // (each with its ketal's carbon by its place in the SMILES, the eleven atoms after it the rest of the cage in the same order)
+  it.each([
+    ["eribulin", eribulin, 14],
+    ["norhalichondrin B", norhalichondrinB, 14],
+    ["halichondrin C, an OH on it", halichondrinC, 14],
+    ["a relative with smaller rings on its large ring", relative, 12],
+  ])("is halichondrin B's, whatever the large ring: %s", (_name, smiles, ketal) => {
+    const [b, other] = [fromSmiles(halichondrinB), fromSmiles(smiles)];
+    const [ofB, ofOther] = [layout2D(b), layout2D(other)];
+    expect([ofB, ofOther].flatMap((d) => d.solid.filter(Boolean))).toEqual([]);
+    const cage = Array.from({ length: 12 }, (_, k) => 14 + k);
+    expect(mostApart(cage, apartIn(b, ofB), apartIn(other, ofOther), (a) => a - 14 + ketal)).toBeLessThan(1e-3);
+  }, measured(9000));
+});
+
+describe("the side a cage in a large ring is seen from, drawn as its solid", () => {
   /** A drawing's bonds of the cage that pass behind others. */
   const behind = (input: LayoutInput, d: Layout2D, atoms: readonly number[]) => {
     const at = (a: number) => ({ x: d.x[a], y: d.y[a] });
@@ -154,7 +174,7 @@ describe("the side a cage in a large ring is seen from", () => {
   };
 
   it("is halichondrin B's for halichondrin C, one bond behind another, not the side its OH alone would have it seen from", () => {
-    const [b, c] = [fromSmiles(halichondrinB), fromSmiles(halichondrinC)];
+    const [b, c] = [fromSmiles(halichondrinB), fromSmiles(halichondrinC)].map(asSolids);
     const [cageB, cageC] = [cageIn(b)!, cageIn(c)!];
     const [ofB, ofC] = [layout2D(b), layout2D(c)];
     // (the two SMILES name the same atoms in the same order, but for the OH, written last)
@@ -167,7 +187,7 @@ describe("the side a cage in a large ring is seen from", () => {
   }, measured(9000));
 
   it("is one with one bond behind another where two would be: a relative of halichondrin B with smaller rings on its large ring", () => {
-    const input = fromSmiles(relative);
+    const input = asSolids(fromSmiles(relative));
     const { open, atoms } = cageIn(input)!;
     expect(behind(open.input, layout2D(open.input), atoms)).toBe(2);
     expect(behind(input, layout2D(input), atoms)).toBe(1);

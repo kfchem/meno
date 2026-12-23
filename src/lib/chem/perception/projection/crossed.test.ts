@@ -10,8 +10,9 @@ import { byStructure } from "../../../layout/ranks";
 import { fromSmiles } from "../../../layout/testdata/fromSmiles";
 
 // Known answers for which of two crossing bonds passes behind. The front and back of ginkgolide B's and halichondrin B's crossings were read off
-// embedded solids of the given configuration, twenty of each, every one the same: the bonds 2.3 A apart at the least in ginkgolide B, 2.1 A in
-// halichondrin B's cage as it is drawn, 1.6 A where its cage follows the large ring. Atoms are named by their places in the SMILES.
+// embedded solids of the given configuration, twenty of each, every one the same: the bonds 2.3 A apart at the least in ginkgolide B, 0.9 A in
+// halichondrin B's cage as it is drawn, laid flat, 2.1 A as its solid, 1.6 A where its cage follows the large ring. Atoms are named by
+// their places in the SMILES.
 
 const root = fileURLToPath(new URL("../../../../../", import.meta.url));
 const bench = ["molecules.json", "heldout.json"].flatMap((f) => JSON.parse(readFileSync(resolve(root, "scripts/layout", f), "utf8")).molecules as { name: string; smiles?: string }[]);
@@ -59,12 +60,15 @@ describe("which of two crossing bonds passes behind, from the configuration", ()
     expect(turned).not.toBe(0);
   }, 60000);
 
-  it("halichondrin B: the one crossing of its cage, drawn as the cage is alone", () => {
-    const own = drawing(fromSmiles(smilesOf("Halichondrin B")));
-    expect(said(own)).toEqual(["16-21 behind 17-18"]);
+  it.each([
+    ["laid flat, as the cage is alone", {}, [20, 21]],
+    ["as the cage's solid", { cagesAsSolids: true }, [16, 21]],
+  ] as const)("halichondrin B: the one crossing of its cage, %s", (_name, drawnSo, [p, q]) => {
+    const own = drawing({ ...fromSmiles(smilesOf("Halichondrin B")), ...drawnSo });
+    expect(said(own)).toEqual([`${p}-${q} behind 17-18`]);
     // (and so its own depth has it: both ends of the one behind both ends of the other)
     const z = (a: number) => own.depth[a]!;
-    expect(Math.max(z(16), z(21))).toBeLessThan(Math.min(z(17), z(18)));
+    expect(Math.max(z(p), z(q))).toBeLessThan(Math.min(z(17), z(18)));
   }, 60000);
 
   it("halichondrin B with its cage following the large ring: the crossing where its caged ketal meets the ring beside it", () => {

@@ -1750,7 +1750,7 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
       const squaredRings = sideRingsSquare(mol, piece, sugared.pos, sugared.score, scoreH);
       const apart = sideChainsApart(mol, piece, squaredRings.pos, squaredRings.score, scoreH);
       // (its wedges and drawn H's placed once for each drawing both its faults and its labels' landing are read of)
-      const marksAt = readOnce(marksOn(mol, piece, solid));
+      const marksAt = readOnce(marksOn(mol, piece, solid, marksInto));
       const finished = drawnFlaws(mol, piece, depth, solid, keepsAnti, marksAt);
       // (and a steroid's C-18 and C-19 kept straight up: a fault by one cleared by moving what crowds it - `roomAtAngular`)
       const roomed = steroidsHere.length ? roomAtAngular(mol, steroidsHere, apart.pos, scoreRoom, finished, holds, ringOpener(mol, piece)) : apart.pos;
@@ -5956,11 +5956,11 @@ export function drawnFlaws(mol: Molecule, piece: readonly number[], depth: reado
   return Object.assign(flaws, { rough });
 }
 
-/** The wedges and the H's a piece's flat stereocentres will be drawn with at `pos` (`placeStereo`). */
-function marksOn(mol: Molecule, piece: readonly number[], solid: readonly boolean[]): (pos: Grown) => Pick<ReturnType<typeof placeStereo>, "wedges" | "hydrogens"> {
+/** The wedges and the H's a piece's flat stereocentres will be drawn with at `pos` (`placeStereo`), a cage's laid flat on the bonds `into` has. */
+function marksOn(mol: Molecule, piece: readonly number[], solid: readonly boolean[], into?: ReadonlyMap<number, readonly number[]>): (pos: Grown) => Pick<ReturnType<typeof placeStereo>, "wedges" | "hydrogens"> {
   const here = new Set(piece);
   const tetra = new Map([...mol.tetra].filter(([a]) => here.has(a) && !solid[a]));
-  return (pos) => (tetra.size ? placeStereo(mol, pos as Map<number, Point>, tetra) : { wedges: [], hydrogens: [] });
+  return (pos) => (tetra.size ? placeStereo(mol, pos as Map<number, Point>, tetra, undefined, undefined, undefined, undefined, into) : { wedges: [], hydrogens: [] });
 }
 
 /**
