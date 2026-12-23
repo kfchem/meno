@@ -121,7 +121,6 @@ export const SPLAYED: Readonly<Record<string, Readonly<Record<string, readonly [
   Aconitine: { C15: [165, "perspective"] },
   Picrotoxinin: { C4: [159, "perspective"] },
   Paeoniflorin: { C4: [180, "perspective"] },
-  "Halichondrin B": { C17: [172, "perspective"] },
   // known: a group off its ring atom's bisector (bilobalide's C9 opened to clear a crossing; ginkgolide B's leaned out of a
   // narrow gap as placed)
   Bilobalide: { C9: [175, "bisector"] },
