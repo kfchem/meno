@@ -439,7 +439,7 @@ async function skeletonHeld(part: Model, change: Relayout, there: ReadonlyMap<nu
     return ids.map((id) => ({ x: now.get(id)!.x / k, y: now.get(id)!.y / k }));
   };
   const measured = (c: Relayout) => measureLaidOut(input, drawnThere(input, drawnBonds(c)));
-  const today = measured(change);
+  let today: LayoutMetrics | null = null; // (measured once a way is found that would leave more alike)
   const offToday = bondsOff(input, drawnBonds(change));
   const heavy = part.atoms.filter((a) => a.el !== "*" && readAs(a) !== "H").length;
   // (what is marked on the drawing without, marked on this one too: the drawing on the page is what each is about)
@@ -463,9 +463,9 @@ async function skeletonHeld(part: Model, change: Relayout, there: ReadonlyMap<nu
     if (2 * alike < heavy) continue; // (carried on its new bonds, less of it may lie so than was held)
     if (alike <= Math.max(alikeNow, best?.alike ?? 0)) continue;
     if ([...bondsOff(input, drawnBonds(tried))].some(([i, by]) => by > (offToday.get(i) ?? 0) + BENT)) continue;
-    const m = measured(tried);
-    if (FAULTS.some((f) => m[f] > today[f])) continue;
-    if ((Object.keys(NO_WORSE) as (keyof typeof NO_WORSE)[]).some((f) => m[f] > today[f] + NO_WORSE[f])) continue;
+    const [without, m] = [(today ??= measured(change)), measured(tried)];
+    if (FAULTS.some((f) => m[f] > without[f])) continue;
+    if ((Object.keys(NO_WORSE) as (keyof typeof NO_WORSE)[]).some((f) => m[f] > without[f] + NO_WORSE[f])) continue;
     best = { change: whereItLay(part, tried), alike };
   }
   return best?.change ?? null;
@@ -523,10 +523,17 @@ async function laidRound(
   const bonds = input.bonds.map((b) => (b.order !== 1 && still.has(b.a) !== still.has(b.b) ? { a: b.a, b: b.b, order: 1 as const } : b));
   const parts = piecesBy(rest, input.bonds).map((piece) => ({ piece, joins: input.bonds.filter((b) => piece.includes(b.a) !== piece.includes(b.b)) }));
   if (parts.some(({ joins }) => joins.length > MOST_JOINS)) return null;
+  if (!held && parts.every(({ joins }) => joins.length < 2)) return null; // (nothing to carry: each is set down as with the rest held)
+  // (the wedges and H's of the centres amid what is held, which no way of setting a part down changes: placed once, not for every way tried)
+  const amid = new Set(still);
+  for (const b of input.bonds) for (const [p, q] of [[b.a, b.b], [b.b, b.a]]) if (!still.has(q)) amid.delete(p);
+  const keptOf = (d: Layout2D) => ({ wedges: d.wedges.filter((w) => amid.has(w.from)), hydrogens: d.hydrogens.filter((h) => amid.has(h.on)) });
+  let stereo = keptOf(drawnThere(input, places));
   for (const { piece, joins } of parts) {
-    const r = await layOutAround({ ...input, bonds }, piece, { at: places, unit: 1, ...(held ? { held } : {}) });
+    const r = await layOutAround({ ...input, bonds }, piece, { at: places, stereo, unit: 1, ...(held ? { held } : {}) });
     if ("refused" in r || (held && r.mismatch > AT_STANDARD_LENGTH)) return null;
     places.forEach((_, i) => (places[i] = { x: r.layout.x[i], y: r.layout.y[i] }));
+    stereo = keptOf(r.layout);
     if (joins.length === 1 && joins[0].stereo && cisNow(joins[0], joins[0].stereo.refs, places) !== joins[0].stereo.cis) {
       const [p, q] = [places[joins[0].a], places[joins[0].b]];
       for (const i of piece) places[i] = mirroredAcross(places[i], p, q);
