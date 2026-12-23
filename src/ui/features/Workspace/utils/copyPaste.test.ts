@@ -189,6 +189,29 @@ describe("molecules in 3D on the clipboard", () => {
     expect(back?.molecules3d).toEqual([water3d]);
   });
 
+  it("keep what is chosen to be seen of a PDB entry's chains, in each look; what does not read of it is as the look has it, and said", () => {
+    const entry = {
+      ...water3d,
+      atoms: [0, 1, 2].map((k) => ({ el: "C", x: 3.8 * k, y: 0, z: 0 })),
+      bonds: [],
+      frames: undefined,
+      frame: undefined,
+      measures: undefined,
+      biopolymer: { names: ["CA", "CA", "CA"], residueOf: [0, 1, 2], residues: [1, 2, 3].map((seq) => ({ name: "ALA", chain: "A", seq, iCode: "", standard: true })), structure: [null, null, null] },
+    };
+    const back = (chainsDrawn?: unknown) => readRecord(recordText({ atoms: [], bonds: [], molecules3d: [{ ...entry, ...(chainsDrawn ? { chainsDrawn } : {}) } as never] }))!;
+    const said = { primary: { ribbon: false, residues: { shown: [1] } }, secondary: { ribbon: true } };
+    expect(back(said).molecules3d![0].chainsDrawn).toEqual(said);
+    expect(back(said).leftOut).toBeUndefined();
+    // (an entry saved before any could be chosen: as it was, and nothing said)
+    expect("chainsDrawn" in back().molecules3d![0]).toBe(false);
+    expect(back().leftOut).toBeUndefined();
+    const some = back({ primary: { ribbon: "no" }, secondary: { ribbon: true } });
+    expect(some.molecules3d![0].chainsDrawn).toEqual({ secondary: { ribbon: true } });
+    expect(some.leftOut).toEqual({ chainsDrawn: 1 });
+    expect("chainsDrawn" in back("all").molecules3d![0]).toBe(false);
+  });
+
   it("are left out of a record where they do not read, not the rest", () => {
     const text = JSON.stringify({
       ...JSON.parse(recordText({ atoms: [], bonds: [], molecules3d: [water3d] })),

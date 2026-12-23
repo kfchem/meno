@@ -18,7 +18,6 @@ import { tubeAlong, unitCylinder, unitRing, unitSphere, type Shape as Solid } fr
 import type { Mesh } from "../utils/isosurface";
 import { bentPieces } from "../utils/stickBend";
 import { ribbonMesh } from "../utils/ribbon";
-import { chainRuns } from "../../../../lib/chem/biopolymer";
 import { withCentres, bondLines, bondsAt, frameBondsOf, frameOf, heightOf, linesOf, lookOf, magnifiedOf, solidOf, WORLD_PER_ANGSTROM } from "../utils/molecule3d";
 import { VIBRATION_PERIOD, vibrationOffsets } from "../utils/vibration3d";
 import { MEASURE_FAN_OPACITY, MEASURE_RADIUS, measureMarks, piecesOf } from "../utils/measure3d";
@@ -458,13 +457,13 @@ export function renderScene(shown: readonly Shown3D[], style: Style3D, ask: Rend
     // each point its own (COLOR_0, over white), in the look's finish or the material asked for - clay and white, one colour
     if (solid.ribbons[look] && m.biopolymer) {
       const bp = m.biopolymer;
-      const runs = chainRuns(bp, m.atoms);
+      const { runs, through } = solid.bands[look];
       const made = ask.molecules ?? "meno";
       const plain = made === "clay" || made === "white";
       const mat = kept(`ribbon ${made} ${drawn.roughness} ${drawn.metalness}`, () => ({ ...moleculeMaterial("#ffffff", drawn, made), name: `ribbon ${made}` }));
       const ribbonOf = (x: Sample) => {
         // (ribbonMesh sizes the ribbon in its places' units to the ångström: here ångströms)
-        const r = ribbonMesh(x.places, runs, bp, style.ribbonColours, 1, 1);
+        const r = ribbonMesh(x.places, runs, bp, style.ribbonColours, 1, 1, through);
         const at = meshes.length;
         meshes.push({ name: `ribbon ${materials[mat].name}`, positions: r.positions, normals: r.normals, indices: r.indices, ...(plain ? {} : { colours: rgba(r.colours) }), material: mat });
         // (as far as it reaches: turning, from the molecule's centre whichever way it is turned; else turned as it is)

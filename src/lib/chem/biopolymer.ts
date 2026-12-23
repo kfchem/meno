@@ -234,39 +234,272 @@ export const POCKET_REACH = 4.5;
 /** A protein residue's backbone atoms by name - what its ribbon stands for even where its side chain is drawn about a ligand. */
 const BACKBONE = new Set(["N", "C", "O", "OXT", "H", "H1", "H2", "H3"]);
 
-/**
- * The atoms a ribbon stands for, and so not drawn as atoms where ribbons
- * are: every atom of a residue in a run (`chainRuns`) - but for a residue
- * that comes within `POCKET_REACH` of something bound to the chains (a
- * ligand, an ion), whose side chain is drawn from its alpha carbon, so
- * that what holds the ligand shows; and water, which would hide them.
- * What is bound to the chains is drawn as atoms.
- */
-export function ribbonAtoms(bp: Biopolymer, atoms: readonly { el: string; x: number; y: number; z: number }[]): Uint8Array {
+type Placed = readonly { el: string; x: number; y: number; z: number }[];
+
+const pockets = new WeakMap<Biopolymer, { xyz: Placed; v: { inRun: Uint8Array; near: Uint8Array; bound: boolean } }>();
+
+/** Each residue in a run (`chainRuns`), and each of those within `POCKET_REACH` of something bound to the chains: a ligand, an ion - water is none; and whether anything is bound. */
+function residuesOf(bp: Biopolymer, atoms: Placed): { inRun: Uint8Array; near: Uint8Array; bound: boolean } {
+  const known = pockets.get(bp);
+  if (known && known.xyz === atoms) return known.v;
   const inRun = new Uint8Array(bp.residues.length);
   for (const run of chainRuns(bp, atoms)) for (const r of run.residues) inRun[r] = 1;
   // what is bound: atoms of residues in no run, water left out
   const bound = atoms.flatMap((a, i) => (!inRun[bp.residueOf[i]] && !isWater(bp.residues[bp.residueOf[i]]) ? [a] : []));
-  const pocket = new Uint8Array(bp.residues.length);
+  const near = new Uint8Array(bp.residues.length);
   if (bound.length) {
     const reach2 = POCKET_REACH * POCKET_REACH;
     atoms.forEach((a, i) => {
       const r = bp.residueOf[i];
-      if (!inRun[r] || pocket[r]) return;
+      if (!inRun[r] || near[r]) return;
       for (const b of bound) {
         const dx = a.x - b.x, dy = a.y - b.y, dz = a.z - b.z;
         if (dx * dx + dy * dy + dz * dz <= reach2) {
-          pocket[r] = 1;
+          near[r] = 1;
           return;
         }
       }
     });
   }
-  const out = new Uint8Array(atoms.length);
+  const v = { inRun, near, bound: bound.length > 0 };
+  pockets.set(bp, { xyz: atoms, v });
+  return v;
+}
+
+/**
+ * Which of an entry's chains' atoms are drawn: the side chains near what is
+ * bound to them (`POCKET_REACH`), every atom, or none. What is bound - a
+ * ligand, an ion - is drawn whichever; water, with every atom only.
+ */
+export type AtomsDrawn = "near" | "shown" | "hidden";
+
+/**
+ * What the chemist has chosen to see of an entry's chains in one of its
+ * looks (docs/WORKSPACE.md, *Ribbons*): its ribbon, and its chains' atoms,
+ * each said of the entry, and otherwise of a chain, by its letter; and the
+ * atoms of single residues, by their place in `residues`. What is not said
+ * is as the look has it.
+ */
+export type ChainsDrawn = {
+  ribbon?: boolean;
+  atoms?: AtomsDrawn;
+  chains?: { chain: string; ribbon?: boolean; atoms?: boolean }[];
+  residues?: { shown?: number[]; hidden?: number[] };
+};
+
+/**
+ * What is drawn of an entry's chains: the runs whose ribbon is, the atoms
+ * that are not (`left`: 1), and the residues whose ribbon goes through their
+ * own backbone atom (`through`: 1), so that a side chain asked for stands on
+ * it; null, where it goes smoothly past every one.
+ */
+export type ChainLayers = { runs: ChainRun[]; left: Uint8Array; through: Uint8Array | null };
+
+/** What the entry, a chain and a residue are to be drawn as, each word looked up where it is said: the residue's, else its chain's, else the entry's, else the look's. */
+function wordsOf(ribbons: boolean, said: ChainsDrawn | undefined) {
+  const chains = new Map((said?.chains ?? []).map((c) => [c.chain, c]));
+  const residues = new Map([...(said?.residues?.shown ?? []).map((r) => [r, true] as const), ...(said?.residues?.hidden ?? []).map((r) => [r, false] as const)]);
+  const base: AtomsDrawn = said?.atoms ?? (ribbons ? "near" : "shown");
+  return {
+    base,
+    ribbon: (chain: string) => chains.get(chain)?.ribbon ?? said?.ribbon ?? ribbons,
+    /** Which atoms of a chain are drawn, but for the residues said of alone. */
+    chain: (chain: string): AtomsDrawn => {
+      const own = chains.get(chain)?.atoms;
+      return own === undefined ? base : own ? "shown" : "hidden";
+    },
+    residue: (r: number) => residues.get(r),
+  };
+}
+
+/**
+ * What is drawn of an entry's chains in a look that draws them as ribbons
+ * of itself, or as atoms (`ribbons`), and as the chemist has chosen
+ * (`said`). The ribbon and the atoms are two layers, each drawn or not
+ * whatever the other is: under a ribbon, a residue near what is bound, or
+ * one asked for alone, is drawn from its alpha carbon outward, its ribbon
+ * standing for the rest of its backbone; with no ribbon there, whole. A
+ * nucleotide is drawn whole either way.
+ */
+export function chainLayers(bp: Biopolymer, atoms: Placed, ribbons: boolean, said?: ChainsDrawn): ChainLayers {
+  const { inRun, near } = residuesOf(bp, atoms);
+  const words = wordsOf(ribbons, said);
+  const runs = chainRuns(bp, atoms).filter((run) => words.ribbon(bp.residues[run.residues[0]].chain));
+  const banded = new Uint8Array(bp.residues.length);
+  for (const run of runs) for (const r of run.residues) banded[r] = 1;
+  const through = new Uint8Array(bp.residues.length);
+  // (how much of each residue: 0 none, 1 from its alpha carbon outward, 2 that and a proline's own nitrogen, which its ring closes on, 3 all of it)
+  const drawn = bp.residues.map((res, r) => {
+    if (isWater(res)) return words.base === "shown" ? 3 : 0;
+    if (!inRun[r]) return 3;
+    const alone = words.residue(r);
+    if (alone === false) return 0;
+    const chain = words.chain(res.chain);
+    if (chain === "shown") return 3;
+    if (chain === "near" && near[r]) return banded[r] ? 1 : 3;
+    if (!alone) return 0;
+    if (!banded[r]) return 3;
+    through[r] = 1;
+    return res.name === "PRO" ? 2 : 1;
+  });
+  const left = new Uint8Array(atoms.length);
   for (let i = 0; i < atoms.length; i++) {
-    const r = bp.residueOf[i];
-    if (isWater(bp.residues[r])) out[i] = 1;
-    else if (inRun[r] && !(pocket[r] && !BACKBONE.has(bp.names[i]))) out[i] = 1;
+    const much = drawn[bp.residueOf[i]];
+    const name = bp.names[i];
+    if (much === 0 || (much < 3 && BACKBONE.has(name) && !(much === 2 && name === "N"))) left[i] = 1;
   }
-  return out;
+  // (nothing left of it to see - a file's words no menu gives: its ribbon)
+  if (said && !runs.length && left.every((l) => l === 1)) return { runs: chainRuns(bp, atoms), left, through: null };
+  return { runs, left, through: through.includes(1) ? through : null };
+}
+
+/** The atoms not drawn as atoms in a look that draws ribbons, as it has them of itself (`chainLayers`). */
+export const ribbonAtoms = (bp: Biopolymer, atoms: Placed): Uint8Array => chainLayers(bp, atoms, true).left;
+
+/** A choice of what is seen of an entry's chains: of all of it, of some of its chains, or of some of its residues' atoms. */
+export type ChainsChange = { ribbon: boolean } | { atoms: AtomsDrawn } | { chains: readonly string[]; ribbon: boolean } | { chains: readonly string[]; atoms: boolean } | { residues: readonly number[]; atoms: boolean };
+
+/**
+ * What the chemist has chosen to see (`said`) after another choice. One
+ * made of the entry takes the place of those made of its chains, and one
+ * made of a chain, of those of its residues. One that would leave nothing
+ * of the entry to see shows the other layer. What comes to the same as
+ * having said nothing is not kept: undefined, all as the look has it.
+ */
+export function chainsChanged(bp: Biopolymer, atoms: Placed, ribbons: boolean, said: ChainsDrawn | undefined, change: ChainsChange): ChainsDrawn | undefined {
+  const { inRun, near, bound } = residuesOf(bp, atoms);
+  let ribbon = said?.ribbon;
+  let base = said?.atoms;
+  const chains = new Map((said?.chains ?? []).map((c) => [c.chain, { ...c }]));
+  const residues = new Map([...(said?.residues?.shown ?? []).map((r) => [r, true] as const), ...(said?.residues?.hidden ?? []).map((r) => [r, false] as const)]);
+  const ribbonIs = (on: boolean) => {
+    ribbon = on;
+    for (const c of chains.values()) delete c.ribbon;
+  };
+  const atomsAre = (which: AtomsDrawn) => {
+    // (with nothing bound, none near it: hidden as the look has them hidden)
+    base = which === "hidden" && !bound && ribbons ? "near" : which;
+    for (const c of chains.values()) delete c.atoms;
+    residues.clear();
+  };
+  if ("chains" in change) {
+    for (const chain of change.chains) {
+      const c = chains.get(chain) ?? { chain };
+      chains.set(chain, c);
+      if ("ribbon" in change) c.ribbon = change.ribbon;
+      else {
+        c.atoms = change.atoms;
+        for (const r of [...residues.keys()]) if (bp.residues[r]?.chain === chain) residues.delete(r);
+      }
+    }
+  } else if ("residues" in change) {
+    for (const r of change.residues) if (inRun[r]) residues.set(r, change.atoms);
+  } else if ("ribbon" in change) ribbonIs(change.ribbon);
+  else atomsAre(change.atoms);
+
+  const written = (): ChainsDrawn | undefined => {
+    const out: ChainsDrawn = {};
+    if (ribbon !== undefined && ribbon !== ribbons) out.ribbon = ribbon;
+    if (base !== undefined && base !== (ribbons ? "near" : "shown")) out.atoms = base;
+    const words = wordsOf(ribbons, out);
+    const kept = [...chains.values()].flatMap((c) => {
+      const own = c.ribbon !== undefined && c.ribbon !== words.ribbon(c.chain) ? { ribbon: c.ribbon } : {};
+      const its = c.atoms !== undefined && (c.atoms ? "shown" : "hidden") !== words.base ? { atoms: c.atoms } : {};
+      return "ribbon" in own || "atoms" in its ? [{ chain: c.chain, ...own, ...its }] : [];
+    });
+    if (kept.length) out.chains = kept;
+    const now = wordsOf(ribbons, out);
+    const alone = (want: boolean) =>
+      [...residues]
+        .filter(([r, on]) => {
+          const chain = now.chain(bp.residues[r].chain);
+          return on === want && on !== (chain === "shown" || (chain === "near" && near[r] === 1));
+        })
+        .map(([r]) => r)
+        .sort((a, b) => a - b);
+    const [shown, hidden] = [alone(true), alone(false)];
+    if (shown.length || hidden.length) out.residues = { ...(shown.length ? { shown } : {}), ...(hidden.length ? { hidden } : {}) };
+    return Object.keys(out).length ? out : undefined;
+  };
+  const next = written();
+  // (nothing left to see: the other layer)
+  const runs = chainRuns(bp, atoms);
+  const words = wordsOf(ribbons, next);
+  const seen = runs.some((run) => words.ribbon(bp.residues[run.residues[0]].chain)) || chainLayers(bp, atoms, ribbons, { ...next, ribbon: false, chains: next?.chains?.map((c) => ({ ...c, ribbon: false })) }).left.includes(0);
+  if (seen) return next;
+  if ("ribbon" in change) atomsAre("shown");
+  else ribbonIs(true);
+  return written();
+}
+
+/** Whether a layer is drawn: all of it, none of it, or some. */
+export type LayerShown = "shown" | "hidden" | "some";
+
+const layerOf = (on: number, of: number): LayerShown => (on === 0 ? "hidden" : on === of ? "shown" : "some");
+
+/**
+ * What is seen of an entry's chains, as its menus say it: its ribbon and
+ * which of its atoms - null, where some are otherwise than the rest; and
+ * whether anything is bound to them: with nothing to be near, atoms near
+ * it are hidden ones.
+ */
+export function chainsShown(bp: Biopolymer, atoms: Placed, ribbons: boolean, said?: ChainsDrawn): { ribbon: LayerShown; atoms: AtomsDrawn | null; bound: boolean } {
+  const runs = chainRuns(bp, atoms);
+  const { bound } = residuesOf(bp, atoms);
+  const words = wordsOf(ribbons, said);
+  const own = said?.residues || said?.chains?.some((c) => c.atoms !== undefined);
+  return { ribbon: layerOf(runs.filter((run) => words.ribbon(bp.residues[run.residues[0]].chain)).length, runs.length), atoms: own ? null : words.base === "near" && !bound ? "hidden" : words.base, bound };
+}
+
+/** What is seen of some of an entry's chains, and of some of its residues: whether their ribbon and their atoms are - a chain's, all of each residue's. */
+export function chainPartsShown(bp: Biopolymer, atoms: Placed, ribbons: boolean, said: ChainsDrawn | undefined, chains: readonly string[], residues: readonly number[]): { ribbon: LayerShown; atoms: LayerShown; residues: LayerShown } {
+  const { near } = residuesOf(bp, atoms);
+  const words = wordsOf(ribbons, said);
+  const drawn = (r: number): boolean => {
+    const chain = words.chain(bp.residues[r].chain);
+    return words.residue(r) ?? (chain === "shown" || (chain === "near" && near[r] === 1));
+  };
+  const theirs = chainRuns(bp, atoms).filter((run) => chains.includes(bp.residues[run.residues[0]].chain)).flatMap((run) => run.residues);
+  const whole = theirs.filter((r) => words.residue(r) !== false && words.chain(bp.residues[r].chain) === "shown").length;
+  const any = theirs.filter(drawn).length;
+  return {
+    ribbon: layerOf(chains.filter((c) => words.ribbon(c)).length, chains.length),
+    atoms: any === 0 ? "hidden" : whole === theirs.length ? "shown" : "some",
+    residues: layerOf(residues.filter(drawn).length, residues.length),
+  };
+}
+
+/** The residues of runs that some of an entry's atoms are of, in order, and the chains those are of: what its ribbon's and its atoms' rows on their menu are of. */
+export function residuesAmong(bp: Biopolymer, atoms: Placed, of: readonly number[]): { residues: number[]; chains: string[] } {
+  const { inRun } = residuesOf(bp, atoms);
+  const residues = [...new Set(of.map((i) => bp.residueOf[i]).filter((r) => r !== undefined && inRun[r] === 1))].sort((a, b) => a - b);
+  return { residues, chains: [...new Set(residues.map((r) => bp.residues[r].chain))] };
+}
+
+/** What the chemist has chosen to see of an entry's chains, as it reads back from a copy or a saved workspace; undefined where it says nothing, or does not read. */
+export function readChainsDrawn(raw: unknown, bp: Biopolymer): ChainsDrawn | undefined {
+  if (typeof raw !== "object" || raw === null) return undefined;
+  const { ribbon, atoms, chains, residues } = raw as Partial<Record<keyof ChainsDrawn, unknown>>;
+  const flag = (x: unknown) => x === undefined || typeof x === "boolean";
+  if (!flag(ribbon) || (atoms !== undefined && atoms !== "near" && atoms !== "shown" && atoms !== "hidden")) return undefined;
+  const letters = new Set(bp.residues.map((r) => r.chain));
+  const chainFine = (x: unknown): x is NonNullable<ChainsDrawn["chains"]>[number] => {
+    const c = x as Partial<Record<"chain" | "ribbon" | "atoms", unknown>> | null;
+    return typeof c === "object" && c !== null && typeof c.chain === "string" && letters.has(c.chain) && flag(c.ribbon) && flag(c.atoms);
+  };
+  if (chains !== undefined && !(Array.isArray(chains) && chains.every(chainFine))) return undefined;
+  const list = (x: unknown): x is number[] | undefined => x === undefined || (Array.isArray(x) && x.every((r) => Number.isInteger(r) && r >= 0 && r < bp.residues.length));
+  const r = residues as { shown?: unknown; hidden?: unknown } | undefined;
+  if (r !== undefined && (typeof r !== "object" || r === null || !list(r.shown) || !list(r.hidden))) return undefined;
+  const out: ChainsDrawn = {
+    ...(ribbon !== undefined ? { ribbon: ribbon as boolean } : {}),
+    ...(atoms !== undefined ? { atoms: atoms as AtomsDrawn } : {}),
+    ...(chains?.length
+      ? { chains: (chains as NonNullable<ChainsDrawn["chains"]>).map((c) => ({ chain: c.chain, ...(c.ribbon !== undefined ? { ribbon: c.ribbon } : {}), ...(c.atoms !== undefined ? { atoms: c.atoms } : {}) })) }
+      : {}),
+    ...((r?.shown as number[] | undefined)?.length || (r?.hidden as number[] | undefined)?.length
+      ? { residues: { ...((r!.shown as number[] | undefined)?.length ? { shown: [...(r!.shown as number[])] } : {}), ...((r!.hidden as number[] | undefined)?.length ? { hidden: [...(r!.hidden as number[])] } : {}) } }
+      : {}),
+  };
+  return Object.keys(out).length ? out : undefined;
 }

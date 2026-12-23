@@ -40,7 +40,8 @@ import type { Grid } from "../../../../lib/calc/results";
 import { ISO_ORBITAL, isoOf } from "../../../../lib/calc/grids";
 import { dollyAt, dollyMatrix, RISE_ACROSS_FROM, RISE_END, RISE_GROW, RISE_UP } from "../utils/rise";
 import { chainRuns } from "../../../../lib/chem/biopolymer";
-import { ribbonMesh } from "../utils/ribbon";
+import { bandsDrawn, layersAtRest, layersTowards } from "../utils/layersShown";
+import { ribbonMesh, stretchesOf, type RibbonMesh } from "../utils/ribbon";
 import { sameMoleculeProps } from "../utils/moleculeHandlers";
 import { BALLS_NEAR, ballSegmentsFor, ballSegmentsNext, carriedInstanced, carriedSphere, outlineSegments, pxPerWorld, stickSegmentsFor } from "../utils/largeDrawing";
 import { typedValue } from "../utils/typedValue";
@@ -397,14 +398,15 @@ function Molecule3DView(props: Molecule3DViewProps) {
   const [magMarkActive, setMagMarkActive] = useState(false);
   const [hoverAtom, setHoverAtom] = useState<number | null>(null);
   const [hoverBond, setHoverBond] = useState<number | null>(null);
-  // its chains as ribbons, where a look draws them so (utils/ribbon): the
-  // runs, the residue under the pointer, the band's triangles - shared with
-  // its outline, which pushes them out along their normals - and the size
-  // they were last made at
-  const runs = useMemo(
-    () => (m.biopolymer && (solid.ribbons.primary || solid.ribbons.secondary) ? chainRuns(m.biopolymer, m.atoms) : []),
-    [m.biopolymer, m.atoms, solid.ribbons],
-  );
+  // its chains, of which each look draws all, some or none as ribbons
+  // (utils/ribbon): the runs, the residue under the pointer, the band's
+  // triangles - shared with its outline, which pushes them out along their
+  // normals - and the sizes they were last made at
+  const runs = useMemo(() => (m.biopolymer ? chainRuns(m.biopolymer, m.atoms) : []), [m.biopolymer, m.atoms]);
+  // what is drawn of its atoms and its ribbons, on its way as one is shown or hidden (utils/layersShown)
+  const layersTo = useMemo(() => layersAtRest(solid, runs, m.biopolymer?.residues.length ?? 0), [solid, runs, m.biopolymer]);
+  const layers = useRef(layersTo);
+  const residueOf = m.biopolymer?.residueOf;
   const traceOf = useMemo(() => new Map(runs.flatMap((r) => r.residues.map((res, i) => [res, r.trace[i]] as const))), [runs]);
   const [hoverResidue, setHoverResidue] = useState<number | null>(null);
   const ribbon = useRef<THREE.Mesh>(null);
@@ -414,12 +416,21 @@ function Molecule3DView(props: Molecule3DViewProps) {
   useEffect(() => () => ribbonGeo.dispose(), [ribbonGeo]);
   const hullMat = useMemo(() => grownMaterial(), []);
   useEffect(() => () => hullMat.dispose(), [hullMat]);
-  // (going over to a look without ribbons, the residue pointed at is let go)
-  const ribbonsNow = solid.ribbons[look];
-  useEffect(() => {
-    if (!ribbonsNow) setHoverResidue(null);
-  }, [ribbonsNow]);
-  const ribbonMade = useRef(-1);
+  // (its ribbon going - in a look without it, or hidden - the residue pointed at is let go)
+  const banded = useMemo(() => new Set(solid.bands[look].runs.flatMap((r) => r.residues)), [solid, look]);
+  useEffect(() => setHoverResidue((r) => (r != null && !banded.has(r) ? null : r)), [banded]);
+  const ribbonMade = useRef<Float32Array | null>(null);
+  // the chosen atoms its ribbon stands for: the ribbon's stretch at each one's residue, ringed as a chosen atom's ball is
+  const chosenBand = useRef<THREE.Mesh>(null);
+  const chosenBandGeo = useMemo(() => new THREE.BufferGeometry(), []);
+  useEffect(() => () => chosenBandGeo.dispose(), [chosenBandGeo]);
+  const chosenBandMat = useMemo(() => {
+    const mat = grownMaterial(true);
+    mat.color.set(blue(CHOSEN_BLUE));
+    return mat;
+  }, []);
+  useEffect(() => () => chosenBandMat.dispose(), [chosenBandMat]);
+  const ribbonNow = useRef<RibbonMesh | null>(null);
   const { invalidate, camera, size, gl } = useThree();
   const pointed = useRef<THREE.Group>(null!);
   // (as it is turned now: a drag of its own card's, or the page's as it is drawn)
@@ -472,10 +483,12 @@ function Molecule3DView(props: Molecule3DViewProps) {
   const bondsMat = useRef<THREE.MeshStandardMaterial>(null);
   // (the atoms either look leaves out, and whether it leaves out any)
   const hidden = solid.hidden;
+  // (how much of an atom is drawn itself, not the ribbon that stands for it)
+  const drawnOf = (i: number) => seenShare(layers.current.left, [i], fill.current);
   // (how much of atoms is drawn, as the molecule goes over from one look to
   // the other: of one a look leaves out, its ring and any measurement of it
   // go with it)
-  const seenOf = (...atoms: number[]) => seenShare(hidden, atoms, fill.current);
+  const seenOf = (...atoms: number[]) => seenShare(layers.current.unseen, atoms, fill.current);
   // what it says of itself, as it is drawn now - its mark's words (NotesMark3D): what is wrong, and what only says how it is,
   // in grey where nothing is wrong (utils/molecule3d `moleculeSays`)
   const says = useMemo(() => moleculeSays(m, solid, look, { drawingChanged: props.drawingChanged, inSet: props.inSet }), [m, solid, look, props.drawingChanged, props.inSet]);
@@ -914,6 +927,11 @@ function Molecule3DView(props: Molecule3DViewProps) {
       oneLevel.current[l] = Math.abs(next - to) < 0.002 ? to : next;
       reshaped = moving = true;
     }
+    // (its atoms and its ribbons, each shown or hidden: growing in, or shrinking away)
+    if (layers.current !== layersTo) {
+      layers.current = layersTowards(layers.current, layersTo, 1 - Math.exp(-step / LOOK_TAU));
+      reshaped = moving = true;
+    }
     // (as large as it is shown, going over to it - every point of it so many times as far from its centre)
     {
       const to = magnifiedOf(m);
@@ -1112,7 +1130,8 @@ function Molecule3DView(props: Molecule3DViewProps) {
       const centre = placed.current.getWorldPosition(fadeCentre).applyMatrix4(camera.matrixWorldInverse).z;
       // (a screen pixel in the camera's space at the molecule, for either camera: utils/largeDrawing `pxPerWorld`)
       const perPx = 1 / pxPerWorld(camera, size.height, -centre);
-      const reach = (solid.reach.primary + (solid.reach.secondary - solid.reach.primary) * ff) * placed.current.scale.x * magShown.current;
+      const reaches = layers.current.reach;
+      const reach = (reaches.primary + (reaches.secondary - reaches.primary) * ff) * placed.current.scale.x * magShown.current;
       const fades = [fadeOf(atomsMat.current, "atoms"), ...(bondsMat.current ? [fadeOf(bondsMat.current, "bonds")] : []), outlines.atoms.fade, outlines.bonds.fade, outlines.bent.fade];
       for (const u of fades) {
         u.fadeNear.value = centre + reach;
@@ -1199,17 +1218,20 @@ function Molecule3DView(props: Molecule3DViewProps) {
     // (the atoms a very large drawing is counted by - utils/largeDrawing - both looks' while it goes over from one to the other)
     const { counted } = solid;
     atoms.current.userData.counted = fill.current === 0 ? counted.primary : fill.current === 1 ? counted.secondary : Math.max(counted.primary, counted.secondary);
-    const radius = (i: number) => {
-      const r = solid.radii.primary[i] + (solid.radii.secondary[i] - solid.radii.primary[i]) * fill.current;
-      return r * (swell.current.get(i)?.v ?? 1) * risen.current;
+    const left = layers.current.left;
+    const sizes = solid.sizes;
+    const radiusAtRest = (i: number) => {
+      const p = sizes.primary[i] * (1 - left.primary[i]);
+      return p + (sizes.secondary[i] * (1 - left.secondary[i]) - p) * fill.current;
     };
+    const radius = (i: number) => radiusAtRest(i) * (swell.current.get(i)?.v ?? 1) * risen.current;
     const fromR = bondRadiusOf(style.primary);
     const bondR = (fromR + (bondRadiusOf(style.secondary) - fromR) * fill.current) * WORLD_PER_ANGSTROM * risen.current;
     const bondsShown = bondR > 1e-6;
     // (a bond to an atom a look leaves out goes with it)
     const keptOf = (b: { a1: number; a2: number }) => {
-      const p = hidden.primary[b.a1] || hidden.primary[b.a2] ? 0 : 1;
-      const s = hidden.secondary[b.a1] || hidden.secondary[b.a2] ? 0 : 1;
+      const p = 1 - Math.max(left.primary[b.a1], left.primary[b.a2]);
+      const s = 1 - Math.max(left.secondary[b.a1], left.secondary[b.a2]);
       return p + (s - p) * fill.current;
     };
     // (bonds forming and breaking as the frame goes: each grows or shrinks to what it has)
@@ -1235,7 +1257,7 @@ function Molecule3DView(props: Molecule3DViewProps) {
       const same = solid.ends.primary === solid.ends.secondary && oneLevel.current.primary === oneLevel.current.secondary;
       const all = same || f <= 0 ? linesOf3d("primary") : f >= 1 ? linesOf3d("secondary") : linesBetween(linesOf3d("primary"), linesOf3d("secondary"), f);
       if (fb) all.forEach((l, k) => (l.r *= there.current[lineBond[k]] ?? 1));
-      if (leaves) all.forEach((l, k) => (l.r *= keptOf(drawn.bonds[lineBond[k]])));
+      if (leaves || layers.current !== layersTo) all.forEach((l, k) => (l.r *= keptOf(drawn.bonds[lineBond[k]])));
       return all;
     };
     let lines: BondLine[] | null = null;
@@ -1255,16 +1277,20 @@ function Molecule3DView(props: Molecule3DViewProps) {
         }
       }
     }
-    // its ribbons: as large as the look it is going over to has them - none,
-    // where it draws the chains as atoms - made afresh as the atoms move
-    const ribbonFrom = solid.ribbons.primary ? 1 : 0;
-    const ribbonScale = (ribbonFrom + ((solid.ribbons.secondary ? 1 : 0) - ribbonFrom) * fill.current) * risen.current;
-    if (runs.length && m.biopolymer && (reshaped || dirty.current || ribbonMade.current !== ribbonScale)) {
-      const made = ribbonMesh(p, runs, m.biopolymer, style.ribbonColours, ribbonScale, WORLD_PER_ANGSTROM);
+    // its ribbons: each as large as the look it is going over to has it -
+    // none, where it draws no ribbon there - made afresh as the atoms move
+    const bands = bandsDrawn(layers.current, runs, fill.current);
+    const ribbonSizes = bands.sizes.map((x) => x * risen.current);
+    const ribbonScale = ribbonSizes.reduce((most, x) => Math.max(most, x), 0);
+    const ribbonsShown = ribbonScale > 1e-3;
+    let ribbonAfresh = false;
+    if (ribbonsShown && m.biopolymer && (reshaped || dirty.current || !ribbonMade.current || ribbonMade.current.length !== ribbonSizes.length || ribbonSizes.some((x, i) => x !== ribbonMade.current![i]))) {
+      const made = ribbonMesh(p, runs, m.biopolymer, style.ribbonColours, ribbonSizes, WORLD_PER_ANGSTROM, bands.through);
       fillGeometry(ribbonGeo, made);
-      ribbonMade.current = ribbonScale;
+      ribbonMade.current = ribbonSizes;
+      ribbonNow.current = made;
+      ribbonAfresh = true;
     }
-    const ribbonsShown = runs.length > 0 && ribbonScale > 1e-3;
     if (ribbon.current) ribbon.current.visible = ribbonsShown;
     // (as wide in pixels whatever the zoom - and, in perspective, however
     // high it stands)
@@ -1466,7 +1492,7 @@ function Molecule3DView(props: Molecule3DViewProps) {
     if (reshaped || ringing || dirty.current) {
       const mesh = chosenHull.current;
       for (let i = 0; i < n; i++) {
-        const v = (rings.current.get(i)?.v ?? 0) * seenOf(i);
+        const v = (rings.current.get(i)?.v ?? 0) * drawnOf(i);
         const r = v > 0.001 ? radius(i) + CHOSEN_PX * pxIn * v : 0;
         mtx.makeScale(r, r, r).setPosition(p[3 * i], p[3 * i + 1], p[3 * i + 2]);
         mesh.setMatrixAt(i, mtx);
@@ -1474,13 +1500,31 @@ function Molecule3DView(props: Molecule3DViewProps) {
       mesh.instanceMatrix.needsUpdate = true;
       mesh.visible = rings.current.size > 0;
     }
+    // (and of one its ribbon stands for - or of a bond's two - round the ribbon at its residue)
+    const bandRing = chosenBand.current;
+    if (bandRing && (reshaped || ringing || sleeving || dirty.current || ribbonAfresh)) {
+      const of = new Map<number, number>();
+      if (ribbonsShown && residueOf)
+        for (const [i, r] of rings.current) {
+          const v = r.v * (1 - drawnOf(i));
+          if (v > 0.001) of.set(residueOf[i], Math.max(of.get(residueOf[i]) ?? 0, v));
+        }
+      if (ribbonsShown && residueOf)
+        for (const [k, r] of sleeves.current) {
+          const b = m.bonds[k];
+          const v = b ? r.v * (1 - keptOf(b)) : 0;
+          for (const i of b && v > 0.001 ? [b.a1, b.a2] : []) of.set(residueOf[i], Math.max(of.get(residueOf[i]) ?? 0, v));
+        }
+      bandRing.visible = of.size > 0 && !!ribbonNow.current && fillStretches(chosenBandGeo, ribbonGeo, ribbonNow.current, of);
+    }
+    (chosenBandMat.userData.grow as { value: number }).value = CHOSEN_PX * pxIn;
     // the chosen bonds' sleeves
     const sleeveMesh = chosenSleeves.current;
     if (sleeveMesh && (reshaped || sleeving || dirty.current)) {
       const a = new THREE.Vector3();
       const b = new THREE.Vector3();
       m.bonds.forEach((bond, i) => {
-        const v = sleeves.current.get(i)?.v ?? 0;
+        const v = (sleeves.current.get(i)?.v ?? 0) * keptOf(bond);
         a.set(p[3 * bond.a1], p[3 * bond.a1 + 1], p[3 * bond.a1 + 2]);
         b.set(p[3 * bond.a2], p[3 * bond.a2 + 1], p[3 * bond.a2 + 2]);
         placePiece(sleeveMesh, i, a, b, v > 0.001 ? bondReach(bond.order, bondR) + CHOSEN_PX * pxIn * v : 0);
@@ -1594,7 +1638,7 @@ function Molecule3DView(props: Molecule3DViewProps) {
       let balls: { x: number; y: number; r: number }[] | null = null;
       const sticks: Stick[] = [];
       // (an atom's ball at rest: the look it is going over to, as large as drawn, not swollen under the pointer, risen)
-      const atRest = (i: number) => solid.radii.primary[i] + (solid.radii.secondary[i] - solid.radii.primary[i]) * fill.current;
+      const atRest = radiusAtRest;
       const restBondR = (fromR + (bondRadiusOf(style.secondary) - fromR) * fill.current) * WORLD_PER_ANGSTROM;
       for (const { item: mark, leaving } of stereoNow.current) {
         const l = stereoAnchors.current.get(mark.key);
@@ -1958,6 +2002,15 @@ function Molecule3DView(props: Molecule3DViewProps) {
               visible={false}
               raycast={() => {}}
             />
+            <mesh
+              ref={chosenBand}
+              geometry={chosenBandGeo}
+              material={chosenBandMat}
+              renderOrder={OVER_PAGE - 1}
+              frustumCulled={false}
+              visible={false}
+              raycast={() => {}}
+            />
           </>
         )}
         {/* The outline, and a chosen atom's ring: the molecule, or the atom,
@@ -2114,7 +2167,6 @@ function Molecule3DView(props: Molecule3DViewProps) {
             style={style}
             look={look}
             fb={fb}
-            runs={runs}
             weights={shares}
             byShare={!!props.overlayByShare}
             resting={resting}
@@ -2211,17 +2263,18 @@ function same(a: Record<number, string>, b: Record<number, string>): boolean {
 /**
  * An outline's material for a band of triangles: unlit, its surface pushed
  * out along its normals by `userData.grow` (page units) - drawn before the
- * band and under it, only a rim of it shows.
+ * band and under it, only a rim of it shows. With `each`, as much of that at
+ * each corner as its `grown` says.
  */
-function grownMaterial(): THREE.MeshBasicMaterial {
+function grownMaterial(each = false): THREE.MeshBasicMaterial {
   const mat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 1, depthWrite: false, toneMapped: false });
   const grow = { value: 0 };
   mat.userData.grow = grow;
-  menoShader(mat, "grown", (shader) => {
+  menoShader(mat, each ? "grown-each" : "grown", (shader) => {
     shader.uniforms.grow = grow;
     shader.vertexShader = shader.vertexShader
-      .replace("#include <common>", "#include <common>\nuniform float grow;")
-      .replace("#include <begin_vertex>", "#include <begin_vertex>\ntransformed += normalize(normal) * grow;");
+      .replace("#include <common>", `#include <common>\nuniform float grow;${each ? "\nattribute float grown;" : ""}`)
+      .replace("#include <begin_vertex>", `#include <begin_vertex>\ntransformed += normalize(normal) * grow${each ? " * grown" : ""};`);
   });
   return mat;
 }
@@ -2244,6 +2297,16 @@ function fillGeometry(g: THREE.BufferGeometry, m: { positions: Float32Array; nor
     index.needsUpdate = true;
   } else g.setIndex(new THREE.BufferAttribute(m.indices, 1));
   g.computeBoundingSphere();
+}
+
+/** The stretches of a ribbon (`band`, its triangles `made`) at some of its residues, as `g`'s triangles: its corners, each grown as much as its residue is (`of`, 0 to 1). Whether there are any. */
+function fillStretches(g: THREE.BufferGeometry, band: THREE.BufferGeometry, made: RibbonMesh, of: ReadonlyMap<number, number>): boolean {
+  const { grown, indices } = stretchesOf(made, of);
+  g.setAttribute("position", band.getAttribute("position"));
+  g.setAttribute("normal", band.getAttribute("normal"));
+  g.setAttribute("grown", new THREE.BufferAttribute(grown, 1));
+  g.setIndex(new THREE.BufferAttribute(indices, 1));
+  return indices.length > 0;
 }
 
 const mtx = new THREE.Matrix4();

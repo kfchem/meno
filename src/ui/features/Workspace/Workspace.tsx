@@ -274,7 +274,8 @@ import { addedName, notDrawnWhy } from "./chem/nameLookup";
 import { addedBox } from "./store/slices/modelSlice";
 import type { SelectableKind } from "./store/slices/selectionSlice";
 import { isScopedKind, menuScope, pageScope, partsScope, reachedOf, structuresSelected, unselectedScope } from "./utils/menuScope";
-import { completedFrom, menuOn3d, wholeOn3d } from "./utils/menuOn3d";
+import { chainRows } from "./utils/chainRows";
+import { atomsSelected, completedFrom, menuOn3d, wholeOn3d } from "./utils/menuOn3d";
 import { viewPanning } from "./components/viewGoal";
 import { gestureUnderWay, letLostGesturesGo, wordsUnderWay } from "./store/gesture";
 import { sendEscape, shutColumnOnceHeard } from "./columnEscape";
@@ -1659,6 +1660,18 @@ function WorkspaceContent({
             atoms: style3d[other].atoms === "space" ? ("space" as const) : ("balls" as const),
             run: () => (ids && ids.length > 1 ? store.getState().setLook3d(ids, other) : store.getState().switchLook3d(menuMolecule.id)),
           };
+        })(),
+        // (what is seen of a PDB entry's chains: of all of it, and those selected with it - or of the residues and chains of the atoms selected)
+        ...(() => {
+          const { sel3d } = store.getState();
+          const ids = !menu?.parts3d && menu?.selection === "here" && sel3d.has(menuMolecule.id) ? [...sel3d] : [menuMolecule.id];
+          const chains = chainRows(
+            menuMolecule,
+            (look) => style3d[look].biopolymers === "ribbons",
+            (change) => store.getState().setChainsDrawn(ids, change),
+            menu?.parts3d ? atomsSelected(menuMolecule, chosen3d) : undefined,
+          );
+          return chains.length ? { chains } : {};
         })(),
         chosen: chosen3d?.id === menuMolecule.id ? (chosenPath(menuMolecule, chosen3d)?.length ?? 0) : 0,
         onMeasure: () => store.getState().measureChosen3d(),

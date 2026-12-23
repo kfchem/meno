@@ -8,7 +8,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import * as THREE from "three";
 import { act } from "react";
 import { _roots, advance, createRoot, extend, type RootState } from "@react-three/fiber";
-import { chainRuns } from "../../../../lib/chem/biopolymer";
 import { STYLE_3D, type Style3D } from "../../../../lib/chem/style3d";
 import type { Molecule3D } from "../store/types";
 import { solidOf } from "../utils/molecule3d";
@@ -76,7 +75,7 @@ async function overlay(first: Say) {
   const draw = ({ on, m, style = STYLE_3D, look = "primary", weights, byShare = false }: Say) => {
     // (its atoms red, green, blue by turns)
     const colours = Float32Array.from({ length: 3 * m.atoms.length }, (_, i) => (i % 3 === Math.floor(i / 3) % 3 ? 1 : 0));
-    root.render(<Overlay3D on={on} solid={solidOf(m, style)} drawn={m} style={style} look={look} fb={null} runs={m.biopolymer ? chainRuns(m.biopolymer, m.atoms) : []} weights={weights} byShare={byShare} resting={resting} like={() => ({ ...own, colours })} order={100} />);
+    root.render(<Overlay3D on={on} solid={solidOf(m, style)} drawn={m} style={style} look={look} fb={null} weights={weights} byShare={byShare} resting={resting} like={() => ({ ...own, colours })} order={100} />);
   };
   await act(async () => {
     await root.configure({ gl: nothingDrawn() as never, size: { width: 800, height: 600, top: 0, left: 0 }, frameloop: "never", orthographic: true });

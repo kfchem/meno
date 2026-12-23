@@ -239,6 +239,15 @@ describe("molecules in 3D written as a scene to render", () => {
       expect(g.nodes[g.scenes[0].nodes[0]].children.length).toBe(5);
     });
 
+    it("draws the ribbon and the atoms together where both are shown, as the canvas does; the atoms alone, its ribbon hidden", () => {
+      const both = parse(renderScene([{ m: chain({ chainsDrawn: { primary: { atoms: "shown" } } }) }], STYLE_3D, PICTURE).gltf);
+      expect(meshNamed(both, "ribbon")).toHaveLength(1);
+      expect(both.nodes[both.scenes[0].nodes[0]].children.map((i: number) => both.meshes[both.nodes[i].mesh].name).filter((x: string) => x.startsWith("ball"))).toHaveLength(5);
+      const alone = parse(renderScene([{ m: chain({ chainsDrawn: { primary: { ribbon: false, atoms: "shown" } } }) }], STYLE_3D, PICTURE).gltf);
+      expect(meshNamed(alone, "ribbon")).toHaveLength(0);
+      expect(alone.nodes[alone.scenes[0].nodes[0]].children).toHaveLength(5);
+    });
+
     it("writes a moving chain's ribbon for each moment, each shown only then", () => {
       const move = Array.from({ length: 15 }, (_, i) => (i % 3 === 2 ? 0.3 : 0));
       const r = renderScene([{ m: chain(), move }], STYLE_3D, { kind: "film", width: 320, shape: "16:9", motion: "vibration", seconds: 1.2, fps: 10 });

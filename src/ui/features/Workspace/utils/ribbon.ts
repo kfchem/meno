@@ -7,8 +7,10 @@
  * through a helix, wide through a strand, ending in an arrowhead at its
  * C-terminal end, a thin tube elsewhere; the band's face turned as each
  * peptide's plane is (its carbonyl oxygen says which way), so a helix's
- * band winds round its axis. Pure: over the places a molecule's atoms are
- * drawn at, about its centre, in the page's units.
+ * band winds round its axis. Where a residue's side chain is asked for by
+ * itself, the line goes through that residue's own atom, so that the side
+ * chain stands on the band (`controls`). Pure: over the places a molecule's
+ * atoms are drawn at, about its centre, in the page's units.
  */
 import * as THREE from "three";
 import type { Biopolymer, ChainRun, Structure } from "../../../../lib/chem/biopolymer";
@@ -53,6 +55,33 @@ function chainsOf(bp: Biopolymer): Map<string, number> {
   return m;
 }
 
+/** How much a ribbon's line goes through each residue's own backbone atom, by the residue: 0, smoothly past it, to 1, through it. */
+export type Through = ArrayLike<number> | null;
+
+/**
+ * The control points of a run's line: its backbone atoms, `p` - but where
+ * the line is to go through an atom (`w`, 0 to 1, for each), as far off it
+ * as brings the line there. A uniform cubic B-spline passes its control
+ * point c[i] at (c[i-1] + 4 c[i] + c[i+1]) / 6 (its ends, carried on in a
+ * line, at the ends themselves): each row asks that much of the way `w`
+ * from the control point to the line there to be the atom. The rows are
+ * diagonally dominant, so they are solved in one sweep down and one up.
+ */
+function controls(p: readonly THREE.Vector3[], w: readonly number[]): readonly THREE.Vector3[] {
+  const n = p.length;
+  if (!w.some((x, i) => x > 0 && i > 0 && i < n - 1)) return p;
+  const over = new Float64Array(n);
+  const c = p.map((v) => v.clone());
+  for (let i = 1; i < n - 1; i++) {
+    const side = w[i] / 6;
+    const own = 1 - w[i] / 3 - side * over[i - 1];
+    over[i] = side / own;
+    c[i].addScaledVector(c[i - 1], -side).multiplyScalar(1 / own);
+  }
+  for (let i = n - 2; i > 0; i--) c[i].addScaledVector(c[i + 1], -over[i]);
+  return c;
+}
+
 /**
  * The points a run's ribbon is drawn through, `steps` to a residue, at
  * `scale` of its full size - a ribbon going, or coming, as the molecule
@@ -68,21 +97,24 @@ export function ribbonPoints(
   k: number,
   steps = STEPS,
   chainIndex = chainsOf(bp),
+  through: Through = null,
 ): RibbonPoint[] {
   const n = run.trace.length;
   if (n < 2) return [];
   const at = (i: number) => new THREE.Vector3(places[3 * i], places[3 * i + 1], places[3 * i + 2]);
   const p = run.trace.map(at);
+  const q = through ? controls(p, run.residues.map((r) => through[r])) : p;
   // the ends carried on in a line, for the curve's first and last stretch
   // (so that it begins on the first atom and ends on the last)
-  const ctrl = (i: number) => (i < 0 ? p[0].clone().multiplyScalar(2).sub(p[1]) : i >= n ? p[n - 1].clone().multiplyScalar(2).sub(p[n - 2]) : p[i]);
+  const carried = (c: readonly THREE.Vector3[], i: number) => (i < 0 ? c[0].clone().multiplyScalar(2).sub(c[1]) : i >= n ? c[n - 1].clone().multiplyScalar(2).sub(c[n - 2]) : c[i]);
+  const ctrl = (i: number) => carried(q, i);
   // which way each residue's band is turned: towards its carbonyl oxygen,
   // or else square to the chain's bend there - each turned as the one
   // before it, so that the band does not flip
   const guides: THREE.Vector3[] = [];
   for (let i = 0; i < n; i++) {
     const g = run.guide[i];
-    let v = g != null ? at(g).sub(p[i]) : ctrl(i + 1).clone().sub(p[i]).cross(ctrl(i - 1).clone().sub(p[i]));
+    let v = g != null ? at(g).sub(p[i]) : carried(p, i + 1).clone().sub(p[i]).cross(carried(p, i - 1).clone().sub(p[i]));
     if (v.lengthSq() < 1e-12) v = new THREE.Vector3(0, 0, 1);
     v.normalize();
     if (i > 0 && v.dot(guides[i - 1]) < 0) v.negate();
@@ -153,10 +185,11 @@ function cornerOf(pt: RibbonPoint, up: THREE.Vector3, s: number): { at: THREE.Ve
   return { at: pt.at.clone().addScaledVector(pt.across, c * hw).addScaledVector(up, sn * hh), c, sn, hw, hh };
 }
 
-/** The ribbons of a molecule's runs, drawn round their points (`ribbonPoints`): a band of `SIDES` sides, each end closed. */
-export function ribbonMesh(places: ArrayLike<number>, runs: readonly ChainRun[], bp: Biopolymer, by: RibbonColours, scale: number, k: number): RibbonMesh {
+/** The ribbons of a molecule's runs, drawn round their points (`ribbonPoints`): a band of `SIDES` sides, each end closed - at `scale` of their full size, or each run at its own, none for one at 0. */
+export function ribbonMesh(places: ArrayLike<number>, runs: readonly ChainRun[], bp: Biopolymer, by: RibbonColours, scale: number | ArrayLike<number>, k: number, through: Through = null): RibbonMesh {
   const chainIndex = chainsOf(bp);
-  const lines = runs.map((run) => ribbonPoints(places, run, bp, by, scale, k, STEPS, chainIndex)).filter((l) => l.length >= 2);
+  const sizeOf = (i: number) => (typeof scale === "number" ? scale : scale[i]);
+  const lines = runs.map((run, i) => (sizeOf(i) > 0 ? ribbonPoints(places, run, bp, by, sizeOf(i), k, STEPS, chainIndex, through) : [])).filter((l) => l.length >= 2);
   const count = lines.reduce((s, l) => s + l.length * SIDES + 2, 0);
   const tris = lines.reduce((s, l) => s + (l.length - 1) * SIDES * 2 + 2 * SIDES, 0);
   const positions = new Float32Array(3 * count);
@@ -228,10 +261,20 @@ export function ribbonMesh(places: ArrayLike<number>, runs: readonly ChainRun[],
  */
 export type RibbonBand = { lines: RibbonPoint[][]; stretches: { line: number; from: number }[]; centres: Float32Array; radii: Float32Array };
 
+/** The stretches of a ribbon at some of its residues (`of`, how much of each is lit: 0 to 1): the triangles that lie on those alone, and how much each of its corners is. */
+export function stretchesOf(made: Pick<RibbonMesh, "residues" | "indices">, of: ReadonlyMap<number, number>): { grown: Float32Array; indices: Uint32Array } {
+  const { residues, indices } = made;
+  const some: number[] = [];
+  for (let t = 0; t < indices.length; t += 3) {
+    if ([0, 1, 2].every((k) => of.has(residues[indices[t + k]]))) some.push(indices[t], indices[t + 1], indices[t + 2]);
+  }
+  return { grown: Float32Array.from(residues, (r) => of.get(r) ?? 0), indices: Uint32Array.from(some) };
+}
+
 /** The ribbons of a molecule's runs for the pointer: the same as `ribbonMesh` draws, at their full size. */
-export function ribbonBand(places: ArrayLike<number>, runs: readonly ChainRun[], bp: Biopolymer, k: number): RibbonBand {
+export function ribbonBand(places: ArrayLike<number>, runs: readonly ChainRun[], bp: Biopolymer, k: number, through: Through = null): RibbonBand {
   const chainIndex = chainsOf(bp);
-  const lines = runs.map((run) => ribbonPoints(places, run, bp, "structure", 1, k, STEPS, chainIndex)).filter((l) => l.length >= 2);
+  const lines = runs.map((run) => ribbonPoints(places, run, bp, "structure", 1, k, STEPS, chainIndex, through)).filter((l) => l.length >= 2);
   const stretches = lines.flatMap((l, line) => Array.from({ length: l.length - 1 }, (_, from) => ({ line, from })));
   const centres = new Float32Array(3 * stretches.length);
   const radii = new Float32Array(stretches.length);

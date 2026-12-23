@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Biopolymer, ChainRun } from "../../../../lib/chem/biopolymer";
 import * as THREE from "three";
-import { residueOnRay, RIBBON_SIZE, ribbonBand, ribbonMesh, ribbonPoints, STRUCTURE_COLOURS } from "./ribbon";
+import { residueOnRay, RIBBON_SIZE, ribbonBand, ribbonMesh, ribbonPoints, stretchesOf, STRUCTURE_COLOURS } from "./ribbon";
 
 /** Six residues along x, 3.8 Å apart, their guides (carbonyl oxygens) to +y: a helix, then a strand of three, then one more. */
 const places: number[] = [];
@@ -43,6 +43,47 @@ describe("a chain's ribbon", () => {
     expect(line[20].w).toBeCloseTo(RIBBON_SIZE.coil.w, 9);
     expect(`#${line[0].colour.getHexString()}`).toBe(STRUCTURE_COLOURS.helix);
     expect(`#${line[10].colour.getHexString()}`).toBe(STRUCTURE_COLOURS.strand);
+  });
+
+  it("goes through a residue's own atom where it is to, wherever that stands off its smooth line - and past the others as it would", () => {
+    // (a zigzag, each atom 1.5 A up or down of the line: the smooth band stays within a third of that)
+    const zig: number[] = [];
+    run.trace.forEach((_, i) => zig.push(3.8 * i, i % 2 ? 1.5 : -1.5, 0, 3.8 * i, i % 2 ? 2.7 : -0.3, 0));
+    const at = (through: number[] | null, i: number) => ribbonPoints(zig, run, bp, "structure", 1, 1, 4, undefined, through)[4 * i].at;
+    const atom = (i: number) => new THREE.Vector3(3.8 * i, i % 2 ? 1.5 : -1.5, 0);
+    const smooth = [0, 1, 2, 3, 4, 5].map((i) => at(null, i).distanceTo(atom(i)));
+    // (its ends on their atoms; each other passed at (y0 + 4 y + y1) / 6: 0.5 where the atom is at 1.5)
+    expect(smooth.map((d) => +d.toFixed(6))).toEqual([0, 1, 1, 1, 1, 0]);
+    expect(at([0, 0, 0, 0, 0, 0], 2)).toEqual(at(null, 2));
+    expect(at([0, 0, 1, 0, 0, 0], 2).distanceTo(atom(2))).toBeCloseTo(0, 9);
+    expect(at([0, 0, 1, 0, 0, 0], 4).distanceTo(atom(4))).toBeCloseTo(1, 1);
+    for (let i = 0; i < 6; i++) expect(at([1, 1, 1, 1, 1, 1], i).distanceTo(atom(i))).toBeCloseTo(0, 9);
+    // (half way there, on its way)
+    const half = at([0, 0, 0.5, 0, 0, 0], 2).distanceTo(atom(2));
+    expect(half).toBeGreaterThan(0.2);
+    expect(half).toBeLessThan(0.8);
+  });
+
+  it("is made for each run at its own size, none of one at no size", () => {
+    const other: ChainRun = { kind: "protein", residues: [3, 4, 5], trace: trace.slice(3), guide: guide.slice(3) };
+    const first: ChainRun = { kind: "protein", residues: [0, 1, 2], trace: trace.slice(0, 3), guide: guide.slice(0, 3) };
+    const of = (sizes: number[]) => ribbonMesh(places, [first, other], bp, "structure", sizes, 1);
+    expect(of([1, 1])).toEqual(ribbonMesh(places, [first, other], bp, "structure", 1, 1));
+    expect(of([0, 1])).toEqual(ribbonMesh(places, [other], bp, "structure", 1, 1));
+    expect(of([0.5, 0]).positions).toEqual(ribbonMesh(places, [first], bp, "structure", 0.5, 1).positions);
+  });
+
+  it("is lit at some of its residues along their own stretch of it, no farther", () => {
+    const mesh = ribbonMesh(places, [run], bp, "structure", 1, 1);
+    const lit = stretchesOf(mesh, new Map([[2, 0.5]]));
+    const xs = [...lit.indices].map((i) => mesh.positions[3 * i]);
+    // (the third residue's, half way to the one before it and to the one after)
+    expect(Math.min(...xs)).toBeGreaterThanOrEqual(1.5 * 3.8 - 1e-6);
+    expect(Math.max(...xs)).toBeLessThanOrEqual(2.5 * 3.8 + 1e-6);
+    expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThan(0.7 * 3.8);
+    expect(new Set([...lit.indices].map((i) => lit.grown[i]))).toEqual(new Set([0.5]));
+    expect(stretchesOf(mesh, new Map()).indices).toHaveLength(0);
+    expect(stretchesOf(mesh, new Map([0, 1, 2, 3, 4, 5].map((r) => [r, 1]))).indices).toEqual(Uint32Array.from(mesh.indices));
   });
 
   it("shrinks to nothing as it goes, and is as large as `k` makes an ångström", () => {

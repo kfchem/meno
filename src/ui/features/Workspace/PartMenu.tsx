@@ -161,6 +161,8 @@ export type MenuMolecule3D = {
   ofLigand?: boolean;
   /** Said to be whole without hydrogens - it has none to add (lib/chem/skeleton): unset, where it is no skeleton, or a PDB entry. */
   onWholeWithoutH?: () => void;
+  /** What is seen of a PDB entry's chains - their ribbon, their atoms: rows of the whole entry, or of the residues and the chains the atoms selected are of (utils/chainRows); unset, where it has none. */
+  chains?: ChoiceSet[];
   /** Its frames all shown at once, or one: unset, where it has one only; `conformers`, whether they are a conformer set's. */
   overlay?: { on: boolean; conformers: boolean; set: (on: boolean) => void };
   /** *Paleness by share*, while its conformers are shown together: ticked where each of the others is as strong as its share; unset, where they are not shown so or have no shares. */
@@ -923,6 +925,7 @@ export default function PartMenu({
   const moleculeOwn: Item[] = molecule3d
     ? [
         ...group([
+          ...(molecule3d.chains ?? []).map((set) => choiceItem(set)),
           ...stereoItem,
           ...(molecule3d.overlay
             ? [
@@ -1113,10 +1116,12 @@ export default function PartMenu({
           // an atom or a bond of it right-clicked: what acts on the atoms and bonds selected in it, and nothing of the molecule's -
           // its own menu is had off its atoms, on its mark, or on it selected whole by a long press (the maintainer, 2026-12-02 and
           // 2026-12-11): measured and set; R and S, and their numbers, shown or hidden on them - the kind of number is the molecule's;
-          // and, where they are a ligand's of a PDB entry, that ligand completed: which of them, only its atoms can say
+          // and, where they are a ligand's of a PDB entry, that ligand completed: which of them, only its atoms can say; where they
+          // are a chain's, what is seen of their residues and their chain
           ...measureItems,
           ...(stereo ? [{ name: stereo.name, keys: "", run: stereo.run, divider: true }] : []),
           ...(numbers?.items ?? []).map((it, k) => ({ name: it.name, keys: "", run: it.run, ...(k === 0 && !stereo ? { divider: true } : {}) })),
+          ...group((molecule3d.chains ?? []).map((set) => choiceItem(set))),
           ...group(ligand ? completing : []),
         ]
       : target.kind === "molecule3d" && molecule3d
