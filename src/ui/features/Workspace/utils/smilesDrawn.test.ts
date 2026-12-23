@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { drawnFromSmiles } from "./smilesDrawn";
+import { centresStatingNothingDropped, drawnFromSmiles } from "./smilesDrawn";
 import { readSmiles } from "../../../../lib/chem/smiles";
+import { partsOf } from "../../../../lib/chem/perception/parts";
+import { severalParts } from "../../../../lib/chem/testdata/severalParts";
+import { smilesInput } from "../../../../lib/layout/smilesInput";
 import { undrawnHydrogens } from "../../../../lib/layout/drawingOf";
 
 // A SMILES drawn as Meno's engine draws it keeps the H's it writes on an atom where they are not those the page counts there: as a file's valence, the
@@ -58,5 +61,32 @@ describe("a SMILES's written H's, checked against the page's own count", () => {
         if (a.hs != null) expect([smiles, i, hs.get(drawn.atoms[i].id)]).toEqual([smiles, i, a.hs]);
       });
     }
+  });
+});
+
+describe("what a centre states, in a SMILES of several molecules", () => {
+  const stated = (input: Parameters<typeof centresStatingNothingDropped>[0]) => {
+    const told = input.atoms.map((a) => ({ isotope: a.isotope, radical: a.radical }));
+    return centresStatingNothingDropped(input, told).atoms.map((a) => !!a.tetra);
+  };
+
+  it("is what it states in its own molecule, whatever stands beside it", () => {
+    let marked = 0;
+    for (const { input } of severalParts(40)) {
+      const whole = stated(input);
+      for (const { atoms, own } of partsOf(input)) {
+        marked += own.atoms.filter((a) => a.tetra).length;
+        expect(atoms.map((i) => whole[i])).toEqual(stated(own));
+      }
+    }
+    expect(marked).toBeGreaterThan(1000);
+  });
+
+  it("leaves each of four like rings its own three configurations", () => {
+    // (the three methyls of 1,3,5-trimethylcyclohexane on one face: each centre states its hand, in every copy of it)
+    const ring = "C[C@H]1C[C@@H](C)C[C@H](C)C1";
+    const one = stated(smilesInput(ring));
+    expect(one.filter(Boolean)).toHaveLength(3);
+    expect(stated(smilesInput([ring, ring, ring, ring].join(".")))).toEqual([one, one, one, one].flat());
   });
 });
