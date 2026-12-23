@@ -12,22 +12,30 @@ have been: a cap left behind at the old position, a cap appearing where the
 drawing has none, a wedge that squares off until it is dropped, bonds
 vanishing at high zoom. A screenshot taken after the release shows none of it.
 
-This harness starts the built app, works it with real pointer and keyboard
-input, and photographs the window - including in the middle of a drag. It runs
-on Windows and on macOS: `run.ps1` and the scenarios are shared, and only the
-module underneath them is the platform's own.
+This harness starts the built app, works it as a hand would - pointer, wheel
+and keys - and photographs the window, including in the middle of a drag. It
+runs on Windows and on macOS: `run.ps1` and the scenarios are shared, and only
+the module underneath them is the platform's own.
+
+**It touches nothing but the Meno it starts.** That one runs in a home of its
+own, is known by its process id, and is the only one closed, looked at or
+given input; a Meno a person has open, and their settings, workspaces,
+pointer, keyboard and clipboard, stay theirs (*What a run may touch*, below).
 
 ## Running one
 
 ```
 npm run tauri build                          # the app under test
+pwsh scripts/gui/run.ps1 -Check              # could a run start here? nothing is started
 pwsh scripts/gui/run.ps1 -Scenario open-and-look
 pwsh scripts/gui/run.ps1 -Scenario drag-atoms
 ```
 
-The same lines on either platform; `run.ps1` picks `MenoGui.psm1` on Windows
-and `MenoGui.macOS.psm1` on a Mac. On a Mac, `pwsh` comes from
-`brew install powershell`.
+On a Mac add `-RealHands` to the last two: a run there moves the real pointer
+and types on the real keyboard, there being no other way, and without the
+switch it says so and ends. The rest is the same on either platform; `run.ps1`
+picks `MenoGui.psm1` on Windows and `MenoGui.macOS.psm1` on a Mac. On a Mac,
+`pwsh` comes from `brew install powershell`.
 
 Shots land in `.gui-runs/<scenario>-<timestamp>/`, numbered in the order they
 were taken. `-Out` puts them somewhere chosen, which is how two builds are
@@ -43,22 +51,63 @@ if you change it, the coordinates in them no longer mean anything.
 `pwsh -NoProfile -NonInteractive -File scripts/gui/run.ps1 ...` where nobody
 is at the keyboard, so that PowerShell never waits at a prompt for one.
 
-**Settings.** No guide opens of itself (a plugin's guide is shown only
-when asked, from Settings, *Plugins*), so nothing lies over the canvas at
-a first start. Back up `settings.json` before a run and put that copy back
-after it. The file is `~/Library/Application Support/Meno/settings.json`
-on a Mac and `%APPDATA%\Meno\settings.json` on Windows.
+**Settings.** Each run's Meno starts in a home made for it in the run's
+folder (`home`), its first questions answered no, and keeps it from one
+`Start-Meno` to the next; `Start-Meno -Fresh` makes another, with nothing in
+it, as someone opening Meno the first time has it. A scenario that needs
+plugins is given a prepared home (*The prepared home*, below) with
+`-ReadyHome <folder>`, on a Mac, and starts in a copy of it. Nothing has to be
+backed up before a run or put back after it.
+
+## What a run may touch
+
+- **The process it started, by its id** (`MenoOwn.psm1`). Nothing is found by
+  its name or its window's title. An id that has since gone to another
+  process, one started at another time, is not it. On a Mac, where Launch
+  Services starts the app and gives no id back, it is the one Meno whose own
+  surroundings name the run's home; where none does, or two, the run stops
+  and touches neither.
+- **No other Meno.** On Windows only one runs in a session: a second hands
+  over to the first and goes, and the run would drive the person's. So where
+  one is open already the run says so and ends, with nothing started: close it
+  yourself, or run where none is. On a Mac the test app runs beside it.
+- **A home of its own**, never the account's, which is refused. On Windows the
+  system is asked first, by a program started as Meno will be, where it keeps
+  its applications' data: unless that is inside the run's home, Meno is not
+  started.
+- **The pointer, the keyboard and the front of the screen: only with
+  `-RealHands`.** On Windows a run needs none of them. It works the page
+  through its own debugging port (`MenoPage.psm1`), open to this computer
+  alone while Meno runs and spoken to only where the started Meno's own web
+  view is what listens on it; the window stays where it is among the others,
+  and may be covered. With the switch, the run says what it is going to do and
+  then uses the real ones - for what only they show, a drag from another
+  program or how Windows itself counts clicks. Every verb is the same either
+  way.
+- **The file dialog of its own process**, told by the window's class and by
+  whose it is. Another program's dialog, in front or not, is left alone, and
+  the run stops with nothing typed.
+- **The clipboard, put back.** What was on it before the run first wrote to it
+  is kept in the run's own memory and put back as the run ends - unless
+  someone else has written there since, which is then left. A run that is
+  killed puts nothing back.
+
+`tests/own.tests.ps1`, `tests/page.tests.ps1` and `tests/windows.tests.ps1`
+check these with stand-ins for the processes, the windows and the page, on
+either desktop and with no app started.
 
 ## What it needs
 
 **A desktop.** A logged-in session, unlocked. So this cannot run in CI, and
-nothing in the workflow calls it. It will also take over the pointer and
-keyboard for the length of a run.
+nothing in the workflow calls it. With `-RealHands` it also takes over the
+pointer and keyboard for the length of a run: leave the computer alone
+meanwhile.
 
-**On Windows, nothing covering the window.** The picture is taken off the
-screen rather than out of the window, because `PrintWindow` hands back a black
+**On Windows with `-RealHands`, nothing covering the window.** The picture is
+then taken off the screen rather than out of the window, because `PrintWindow` hands back a black
 rectangle wherever the page is drawn with the GPU - which here is everything
-worth looking at.
+worth looking at. Without the switch it is the page's own, and what covers the
+window does not matter.
 
 **On a Mac, two permissions**, and the window in front. The picture comes out
 of the window itself (`screencapture -l`), GPU-drawn canvas and all, so a
@@ -121,6 +170,9 @@ Automation only once asked; one that fails, never holds them, or holds
 the yes with no bounds stops the press. So does a point whose window is
 not Meno's own or one of its own processes' (its web view's) - another
 copy's, another app's - and a point read as that pane counts as unread.
+That is how it is with `-RealHands`; without, the page itself is asked, which
+has each button's name and place and what has the keys, and the same rule
+decides.
 What could not be read is never taken for "not the yes": a lookup that
 fails - an error, or nothing given - stops the input as the yes does, and
 only "nothing has the keys" (`kAXErrorNoValue` for the focus) lets a key
@@ -150,7 +202,7 @@ available:
 
 | | |
 |---|---|
-| `Start-Meno [-HomeFolder]` | start the app under test, sized and in front; on a Mac, `-HomeFolder` starts it as if that folder were the user's home, in a profile of its own there - settings, plugins and all - which is how a run sees Meno as someone opening it for the first time |
+| `Start-Meno [-Fresh] [-HomeFolder]` | start the app under test, sized, in the run's own home (*Settings*, above), the one it started before closed first; `-Fresh` in a new, empty one; `-HomeFolder` as if that folder were the user's home, with settings, plugins and all there |
 | `Find-MenoPart -Role -Name [-Within] [-Row] [-Reveal] [-TimeoutSec]` | a part of the window found by what Accessibility calls it, as a reader of the window sees it - `Find-MenoPart Button "Not now"`, or `-Within` the part it sits in, or `-Row` the words of its row, to tell two apart - with its `Role` and `Name`, in shot pixels: `X`, `Y`, `Width`, `Height` and its middle, `CX`, `CY`. Waited for, since the web view builds what Accessibility sees of its page only once asked; not there, the run stops and says what is. On a Mac only. A menu's rows (PartMenu's) are role `MenuItem`: `Find-MenoPart MenuItem "Copy as SMILES"` |
 | `Get-MenoPartsLike -Role -Like` | every part of the window now of that role whose name is like a wildcard (`Button "Allow*"`), with its name, in shot pixels: `X`, `Y`, `Width`, `Height`, `CX`, `CY`. An array however many: assign it first (`$found = Get-MenoPartsLike ...`), then count or pipe it. On a Mac only |
 | `Get-MenoMenu [-TimeoutSec]` | the menu that is open, read as text rather than off a picture: `Name`, `Heading` (what it acts on), `Rows` (each `Name`, `Greyed`, `Open`, `Group` - `Frequent` for the icons) and `Text`, a line to each; nothing where no menu is open. On a Mac only |
@@ -168,12 +220,12 @@ available:
 | `Invoke-MenoWheel -X -Y -Notches` | the wheel turned over a point: positive upwards, as a page reads a turn (deltaY below 0), the same on every machine - which way that zooms is Meno's setting's to say; over what takes the wheel itself, a frames chip |
 | `Invoke-MenoZoom -X -Y -Notches` | zoom the page with the wheel: positive in, negative out, on every machine - the wheel turned the way the Meno under test's Settings (General, The wheel turned upwards) have it zoom as meant, read from its `settings.json` |
 | `Invoke-MenoSwipe -X -Y [-DX] [-DY] [-Steps] [-Held]` | two fingers on a trackpad: moves the view; positive DY scrolls down; `-Held` swipes where the pointer is without moving it there first - in a drag's `-AtStep`, with the button down |
-| `Send-MenoText`, `Send-MenoKey` | typing, and a key alone: Enter, Escape, Tab, Backspace, Space, the four arrows, 1 2 3 (`Send-MenoKey Enter -Shift` for Shift+Enter; `Send-MenoKey Space` twice opens the Space-twice field) |
+| `Send-MenoText`, `Send-MenoKey` | typing, and a key alone: Enter, Escape, Tab, Backspace, Space, the four arrows, F5, the full stop, 1 2 3 (`-Shift` and `-Shortcut` hold those with it: `Send-MenoKey Enter -Shift` for Shift+Enter; `Send-MenoKey Space` twice opens the Space-twice field) |
 | `Send-MenoShortcut -Key [-Shift] [-NoClaim]` | Ctrl (Windows) or Cmd (Mac) with a key: `Z` is undo, `1` fits the drawing to the view; `V`, `C` and `X` go by the clipboard (below) |
 | `Invoke-MenoPaste -Text` | text pasted into Meno |
 | `Invoke-MenoCopy [-Cut] [-By { ... }]` | a copy made - Cmd+C, Cmd+X, or the script's own, a menu's *Copy as SMILES* clicked - and its text given back |
 | `Set-MenoClipboard -Text` | text put on the clipboard as this run's, to paste later |
-| `Set-MenoHeldKeys -Hold [-Up]` | presses `Shortcut`, `Shift` or `Alt` and keeps it down - what the pointer shows with a key held, Option over an atom - until `-Up` lets it go; a scenario lets it go before it ends |
+| `Set-MenoHeldKeys -Hold [-Up]` | presses `Shortcut`, `Shift` or `Alt` and keeps it down - what the pointer shows with a key held, Option over an atom - until `-Up` lets it go; a scenario lets it go before it ends, and what is still held is let go as the run ends |
 | `Close-MenoQuestion [-TimeoutSec]` | a question Meno asks as it starts - a first start's card at the corner ("Set up chemistry?", "Keep Meno up to date?"; on a Mac), or one over a dimmed page - waited for, however late it comes, and answered "Not now"; true where there was one |
 | `Get-ClientSize`, `Wait-MenoSettled` | |
 
@@ -187,7 +239,8 @@ not inside `Invoke-MenoCopy -By`. Every paste and copy holds one lock,
 `~/.meno-clipboard.lock` (a file held open, so a run that is killed leaves
 it free; waited for at most 30 s), so that two runs at once each read their
 own text. `-NoClaim` sends `C` or `X` without waiting for the copy, for a
-run that times it. `MenoHands.psm1`, with `tests/hands.tests.ps1`:
+run that times it; `Confirm-MenoCopy` then says that the copy it waited for
+is its own. `MenoHands.psm1`, with `tests/hands.tests.ps1`:
 `pwsh -NoProfile -NonInteractive -File scripts/gui/tests/hands.tests.ps1`.
 
 Coordinates are pixels of the window's own screenshot, so they can be read
@@ -209,12 +262,11 @@ Two things worth knowing:
   (`Meno --job <folder>`); `run.ps1` closes only the app (`Get-MenoApp`),
   so that a job goes on as it would when the chemist closes Meno - and a
   scenario that starts jobs leaves them running, to be stopped or waited for.
-- **Only the app is closed.** The executable has other modes besides jobs,
-  each a flag as its first argument: the PDF reader the app starts for
-  itself (`Meno --pdf <cache>`) and, on Windows, the installer's Office
-  registration. Copies running in any of them may be another session's -
-  another worktree's build reading PDFs, say - so `Get-MenoApp` passes them
-  over, and so does everything that counts or closes Meno: the list is
+- **Only the app the run started is closed.** The executable has other modes
+  besides jobs, each a flag as its first argument: the PDF reader the app
+  starts for itself (`Meno --pdf <cache>`) and, on Windows, the installer's
+  Office registration. Copies running in any of them are no Meno a person has
+  open, so what looks whether one is passes them over: the list is
   `MenoModes.psm1`'s, and `tests/modes.tests.ps1` checks it against the
   flags `src-tauri/src` defines. A new mode there wants its flag added.
 
@@ -357,15 +409,11 @@ copies it into the run's folder and Meno is started on the copy.
   any of them is not recorded from a prepared home, and its pictures are
   each looked at before they are committed.
 
-A page about a conversation with an assistant is the one kind that does not
-start from a copy of the prepared home. A conversation needs a key that is
-kept in the system's keychain, and the keychain is reached only from the
-account's own data, so its script calls `Start-Meno` without `-HomeFolder` and
-runs the account's own Meno, with its plugin for talking to a model added and
-its key kept already. Such a script never opens Settings, never touches the
-key, and never presses the first-time question's *Allow*: it records the
-question as a step with `-NotDone` and waits, with no input of any kind, until
-a person at the computer has answered it.
+A page about a conversation with an assistant cannot be recorded this way
+yet. A conversation needs a key that is kept in the system's keychain, and the
+keychain is reached only from the account's own data, which a run does not
+start Meno in. So `tutorials/ask-an-assistant.ps1` says so and stops before
+anything is started; the pictures of that page are the ones recorded before.
 
 ## What a platform module provides
 
@@ -375,9 +423,12 @@ Besides the verbs above that come from it, `run.ps1` asks the module for:
 |---|---|
 | `Get-MenoBuild` | where `npm run tauri build` leaves the app on this platform |
 | `Get-MenoProfile` | the folder of the Meno under test's settings (`settings.json`), for what a run reads of them - the wheel's way, `MenoSettings.psm1` |
-| `Start-MenoProcess -Path` | start a build |
-| `Close-MenoProcess -Process` | ask a running copy to quit, and put it down if it will not |
-| `Get-MenoWindow`, `Set-MenoWindow` | find the main window; put it at a known size, in front |
+| `New-MenoHome -Run [-Fresh]` | a home for the run's Meno, in the run's folder |
+| `Assert-MenoCanStart -HomeFolder` | stop where a run could not start, with nothing started: `-Check` |
+| `Start-MenoProcess -Path -HomeFolder` | start a build in that home, and keep which process it is (`Set-OwnMeno`) |
+| `Close-MenoProcess -Process` | ask the started one to quit, and put it down if it will not; any other process is refused |
+| `Get-MenoWindow`, `Set-MenoWindow` | the started one's main window; put it at a known size - in front of the others with `-RealHands` |
+| `Reset-MenoHands`, `Restore-MenoClipboard` | as a run ends: keys left held let go, the person's clipboard put back |
 | `Save-MenoShot -Path` | the window's picture |
 | `Complete-FileDialog -Path` | the system's open dialog is up: choose this file in it |
 
@@ -440,8 +491,10 @@ What turned out not to be the same:
   Command-Shift-G, as a '/' would only go into the name there. It has not
   been run on Windows yet. The app takes no file on its command line; if it ever
   does, this becomes one argument to `Start-Meno` and the step goes away.
-  On Windows it waits for the dialog to be in front before typing, and for
-  it to go after Return, and fails if either does not happen: a path typed
+  On Windows it waits for the dialog of the Meno it started, puts the path in
+  its name field and presses its button by messages to those two parts - with
+  `-RealHands`, types into it, in front - and waits for it to go, and fails
+  if any of these does not happen: a path typed
   too early went to Meno instead, the file was never opened, and the rest
   of the scenario ran against an empty tab without saying so. (One way the
   dialog never came: `Get-MenoWindow` had taken the window Tauri's event
@@ -455,3 +508,12 @@ What turned out not to be the same:
 - Scenario coordinates are written against one window size, one fixture and
   one display: the ones in `drag-atoms` were read on a Mac. A change to any of
   them means reading them off a fresh `open-and-look` run.
+- On Windows, working the page through its debugging port and starting Meno in
+  a home of its own have been checked with stand-ins, not yet with the app.
+  What the port cannot do: a drag into or out of Meno's window, and the
+  system's own menus and dialogs, the file dialog aside.
+- What Windows keeps for the account in its registry rather than in a home
+  (the Office registration, file associations) is the same for the test app
+  as for the person's. A run changes none of it itself.
+- The run's home is in the run's folder, and Windows holds many paths to 260
+  characters: where Meno's own folders in it do not fit, give a short `-Out`.
