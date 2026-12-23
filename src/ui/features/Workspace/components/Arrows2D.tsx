@@ -6,7 +6,7 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { arrowEnds, arrowPoints, reshapedArrow } from "../../../../lib/chem/reactionScheme";
 import { labelSetOf } from "../../../../lib/chem/layout2d";
-import { arrowPath, cornerAt, levelCorner, type ArrowCorner } from "../../../../lib/chem/reactionArrow";
+import { arrowPath, cornerAt, halvesOf, levelCorner, type ArrowCorner, type ArrowHalves } from "../../../../lib/chem/reactionArrow";
 import { COLORS } from "../../../theme/colors";
 import { DOUBLE_CLICK_MS, FREE_MS, MOV_PX } from "../constants";
 import { useEditor, useEditorStore } from "../store";
@@ -60,7 +60,8 @@ const native = (e: unknown): Pointerish => ((e as { nativeEvent?: Pointerish }).
  * it snaps to, as a bond moved is, rather than jumping there. Each is
  * drawn as long as the words over it and under it need, if they need more
  * than it was made (drawnArrows), growing and shrinking to that about its
- * middle as they are written.
+ * middle as they are written. An equilibrium given a longer line has the
+ * other drawn in to its length, and out again.
  */
 export default function Arrows2D() {
   const arrows = useDrawnArrows();
@@ -98,6 +99,8 @@ export default function Arrows2D() {
   // how each arrow whose end or corner is being dragged is drawn, going over to where it is
   // put (and on to it once let go): its middle, direction, length and corners
   const glides = useRef(new Map<number, Pose>());
+  // how long each equilibrium's two lines are drawn, going over to what its form says
+  const shownHalves = useRef(new Map<number, ArrowHalves>());
   const lastMade = useRef(new Map<number, (typeof madeArrows)[number]>());
   const [, setFrame] = useState(0);
   // (a length to go over to: frames, for it to go there)
@@ -113,6 +116,18 @@ export default function Arrows2D() {
         shownLength.current.set(a.id, Math.abs(n - a.length) < 1e-4 * NOMINAL_BOND_LENGTH ? a.length : n);
         moving = true;
       }
+    }
+    for (const a of arrows) {
+      const was = shownHalves.current.get(a.id);
+      if (!was) continue;
+      const to = halvesOf(a);
+      if (was[0] === to[0] && was[1] === to[1]) continue;
+      const step = (i: 0 | 1) => {
+        const n = follow(was[i], to[i], d, TAU.quick);
+        return Math.abs(n - to[i]) < 1e-3 ? to[i] : n;
+      };
+      shownHalves.current.set(a.id, [step(0), step(1)]);
+      moving = true;
     }
     for (const a of arrows) {
       const was = glides.current.get(a.id);
@@ -445,6 +460,10 @@ export default function Arrows2D() {
   for (const id of [...shownLength.current.keys()]) if (!seen.has(id)) shownLength.current.delete(id);
   for (const id of [...lastMade.current.keys()]) if (!seen.has(id)) lastMade.current.delete(id);
   for (const id of [...glides.current.keys()]) if (!seen.has(id)) glides.current.delete(id);
+  // (one that comes to be an equilibrium, or is first seen, as its form says at once)
+  const equilibria = new Set(arrows.filter((a) => a.kind === "equilibrium").map((a) => a.id));
+  for (const id of [...shownHalves.current.keys()]) if (!equilibria.has(id)) shownHalves.current.delete(id);
+  for (const a of arrows) if (equilibria.has(a.id) && !shownHalves.current.has(a.id)) shownHalves.current.set(a.id, halvesOf(a));
   for (const made of madeArrows) {
     const was = lastMade.current.get(made.id);
     const moved = !was || was.x !== made.x || was.y !== made.y || was.angle !== made.angle || was.length !== made.length;
@@ -496,7 +515,7 @@ export default function Arrows2D() {
             onPointerOut={() => store.getState().setHoveredArrow(null)}
             onPointerDown={(e) => startMove(a.id, e)}
           >
-            <ReactionArrow2D x1={from.x} y1={from.y} x2={to.x} y2={to.y} look={a.look} form={a} color={a.color} />
+            <ReactionArrow2D x1={from.x} y1={from.y} x2={to.x} y2={to.y} look={a.look} form={a} color={a.color} halves={shownHalves.current.get(a.id)} />
             <ArrowLight points={pts} shown={selArrows.has(a.id) || litArrows.has(a.id)} />
             {/* invisible thicker hit area to ease dragging: a stretch at a time, where it turns */}
             {pts.slice(1).map((q, i) => {
