@@ -114,7 +114,7 @@ export function useAtomMaps(store: Store, setChemError: (e: string | null) => vo
         }
         const kept = keptMap(now.model, result, rs, ps, [...left, ...either].flat(), doubted.flat());
         now.setAtomMap(arrowId, kept);
-        const said = mapMadeSaid(model, arrow, read, kept.complete);
+        const said = mapMadeSaid(model, read, kept.complete);
         if (said) useNotices.getState().show({ id: "atom-map", title: "Atom map", text: said });
       } catch (e: unknown) {
         if (!(e instanceof MappingStopped) && !stopped) setChemError(`No atom map could be made: ${e instanceof Error ? e.message : String(e)}`);

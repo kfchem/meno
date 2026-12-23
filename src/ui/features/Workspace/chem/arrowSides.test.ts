@@ -12,7 +12,7 @@ import { readOne } from "../conversation/tools";
 import { emptyWorkspaceDocument, setAtomMap, type WorkspaceDocument } from "../document";
 import type { Arrow, Model, Plus } from "../store/types";
 import { schemeRoles } from "../workflow/schemeRoles";
-import { keptMap, mapMadeSaid, mapStanding, reactionOf, structuresNamed } from "./atomMap";
+import { type HowTaken, keptMap, mapMadeSaid, mapStanding, reactionOf, structuresNamed } from "./atomMap";
 import { reactionForSmiles } from "./reactionFile";
 import { drawnAt, heldMap } from "./testdata/reactionStep";
 
@@ -483,6 +483,119 @@ describe("a structure between two steps: which one it is of, by the atoms drawn"
   });
 });
 
+const WAYS = { right: [1, 0], left: [-1, 0], up: [0, 1], down: [0, -1] } as const;
+type Way = keyof typeof WAYS;
+/** How far a page's structures reach, in bonds: those of the letters given. */
+const reach = (p: Page, of: string) => {
+  const at = p.model.atoms.filter((a) => of.includes(letter(a.id)));
+  const [xs, ys] = [at.map((a) => a.x / L), at.map((a) => a.y / L)];
+  return { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) };
+};
+/**
+ * A scheme that turns: A, an arrow one way to B, and from B an arrow another way to D. C stands `c` of B, so many bonds `beside` it, a
+ * "+" between them or not; each arrow ends `gap` bonds from what it points at, or past C where that is in its way.
+ */
+function turning([a, b, c, d]: [string, string, string, string], first: Way, next: Way, at: Way, { beside = 2, gap = 1, plus = false } = {}): Page {
+  const half = (s: string, way: Way) => {
+    const { x0, x1, y0, y1 } = reach(drawn([[s, 0, 0]], []), "A");
+    return WAYS[way][0] ? (x1 - x0) / 2 : (y1 - y0) / 2;
+  };
+  const on = (way: Way, by: number, from: readonly number[] = [0, 0]): [number, number] => [from[0] + WAYS[way][0] * by, from[1] + WAYS[way][1] * by];
+  const [toB, fromB] = [half(b, first), half(b, next)];
+  const toC = half(b, at) + beside + half(c, at);
+  const start = fromB + gap + (at === next ? beside + 2 * half(c, next) : 0);
+  return drawn(
+    [[a, ...on(first, -(toB + 2 * gap + 3 + half(a, first)))], [b, 0, 0], [c, ...on(at, toC)], [d, ...on(next, start + 3 + gap + half(d, next))]],
+    [[...on(first, -(toB + gap + 3)), ...on(first, -(toB + gap))], [...on(next, start), ...on(next, start + 3)]],
+    plus ? [on(at, half(b, at) + beside / 2)] : [],
+  );
+}
+/** The page with the structure the first arrow names drawn as its notice says (`how`): by the product with a "+", or the product over the next arrow; the row closed up where it says so. */
+function asTold(p: Page): Page {
+  const [arrow, next] = p.arrows;
+  const read = reactionOf(p.model, arrow, p.pluses, p.arrows);
+  const [how, named] = [read.how()[0]!, letter(read.either[0][0])];
+  const product = letter(how.instead ? how.instead[0][0] : read.products[0][0]);
+  const moved = how.instead ? product : named;
+  const [m, b] = [reach(p, moved), reach(p, product)];
+  const way = [Math.cos(arrow.angle), Math.sin(arrow.angle)];
+  const size = Math.abs(way[0]) * (m.x1 - m.x0) + Math.abs(way[1]) * (m.y1 - m.y0);
+  const past = (x: number, y: number) => (x / L - (m.x0 + m.x1) / 2) * way[0] + (y / L - (m.y0 + m.y1) / 2) * way[1] > 0;
+  // (closed up: all that stands farther along the row, by the room the one that goes took)
+  const shut = <T extends { x: number; y: number }>(s: T): T => (how.gap && past(s.x, s.y) ? { ...s, x: s.x - way[0] * (size + 2) * L, y: s.y - way[1] * (size + 2) * L } : s);
+  const kept = p.pluses.filter((s) => Math.hypot(Math.max(m.x0 - s.x / L, 0, s.x / L - m.x1), Math.max(m.y0 - s.y / L, 0, s.y / L - m.y1)) > 1.5).map(shut);
+  const arrows = [shut(arrow), shut(next)];
+  const middle = (from: { x0: number; x1: number; y0: number; y1: number }) => [(from.x0 + from.x1) / 2, (from.y0 + from.y1) / 2];
+  const stays = { ...p, model: { ...p.model, atoms: p.model.atoms.map((a) => (letter(a.id) === moved ? a : shut(a))) } };
+  const beside = how.place === "to the left of" ? [-1, 0] : how.place === "to the right of" || how.place === "beside" ? [1, 0] : how.place === "over" ? [0, 1] : [0, -1];
+  const by = reach(stays, product);
+  const [bx, by0] = middle(by);
+  const off = (r: typeof by) => (Math.abs(beside[0]) * (r.x1 - r.x0) + Math.abs(beside[1]) * (r.y1 - r.y0)) / 2;
+  const to = how.instead ? [arrows[1].x / L, arrows[1].y / L + 1 + (b.y1 - b.y0) / 2] : [bx + beside[0] * (off(by) + 2 + off(m)), by0 + beside[1] * (off(by) + 2 + off(m))];
+  const plus = how.instead ? [] : [{ id: 5900, x: (bx + beside[0] * (off(by) + 1)) * L, y: (by0 + beside[1] * (off(by) + 1)) * L }];
+  const from = middle(m);
+  const atoms = stays.model.atoms.map((a) => (letter(a.id) === moved ? { ...a, x: a.x + (to[0] - from[0]) * L, y: a.y + (to[1] - from[1]) * L } : a));
+  return { model: { ...p.model, atoms }, arrows, pluses: [...kept, ...plus] };
+}
+const saidOf = (p: Page) => p.arrows.map((a) => reactionOf(p.model, a, p.pluses, p.arrows)).map(({ left, either }) => [...left.map((ids) => `left ${letter(ids[0])}`), ...either.map((ids) => `either ${letter(ids[0])}`)].join());
+
+describe("a scheme that goes round a corner", () => {
+  const corners = (["right", "left", "up", "down"] as Way[]).flatMap((first) => (["right", "left", "up", "down"] as Way[]).filter((next) => WAYS[first][0] === 0 !== (WAYS[next][0] === 0)).map((next) => [first, next] as const));
+
+  it("what the next step takes in, drawn on past the product, is the next arrow's alone, whichever way each points; with a plus or without", () => {
+    expect(corners.length).toBe(8);
+    for (const [first, next] of corners)
+      for (const beside of [1.5, 2, 2.5])
+        for (const gap of [0.6, 1, 1.5])
+          for (const plus of [true, false]) {
+            const p = turning([ACID, CHLORIDE, "CCN", AMIDE], first, next, first, { beside, gap, plus });
+            expect([taken(p), saidOf(p)], `${first}, ${next}, ${beside}, ${gap}, ${plus}`).toEqual([["A > B", "B + C > D"], ["", ""]]);
+          }
+  });
+
+  it("a by-product drawn on past the product is the first arrow's alone", () => {
+    for (const [first, next] of corners) expect(taken(turning([ESTER, ACID, "CO", CHLORIDE], first, next, first, { plus: true })), `${first}, ${next}`).toEqual(["A > B + C", "B > D"]);
+  });
+
+  it("where the atoms do not say, the next arrow has it and the first says so, and what it says to draw is then read so", () => {
+    for (const [first, next] of corners)
+      for (const at of [first, next])
+        for (const plus of [true, false]) {
+          const p = turning([ESTER, ACID, "CO", ESTER], first, next, at, { plus });
+          const what = `${first}, ${next}, methanol ${at}, ${plus}`;
+          expect([taken(p), saidOf(p)], what).toEqual([["A > B", "B + C > D"], ["either C", ""]]);
+          const drawnSo = asTold(p);
+          expect([taken(drawnSo), saidOf(drawnSo)], `${what}, as told`).toEqual([["A > B + C", "B > D"], ["", ""]]);
+        }
+  });
+});
+
+describe("a notice's words, followed", () => {
+  it("in a row: under the product with a plus, closed up where the next arrow would reach nothing", () => {
+    for (const way of [1, -1] as const)
+      for (const beside of [1.5, 2, 3])
+        for (const [ester, c, gap] of [[ESTER, "CO", false], ["O=C(OCc1ccccc1)c1ccccc1", "OCc1ccccc1", true]] as const) {
+          const p = pageOf({ items: [ester, { arrow: 3 }, ACID, "+", c, { arrow: 3 }, ester], way, beside });
+          const read = reactionOf(p.model, p.arrows[0], p.pluses, p.arrows);
+          expect([taken(p), saidOf(p)], `${way}, ${beside}, ${c}`).toEqual([["A > B", "B + C > D"], ["either C", ""]]);
+          if (gap || beside < 3) expect(read.how()).toEqual([{ place: "under", gap, instead: null }]);
+          const drawnSo = asTold(p);
+          expect([taken(drawnSo), saidOf(drawnSo)], `${way}, ${beside}, ${c}, as told`).toEqual([["A > B + C", "B > D"], ["", ""]]);
+        }
+  });
+
+  it("where the atoms say the next step's though a plus joins it: the other over the next arrow", () => {
+    // (the amine written before the acid chloride it takes)
+    for (const way of [1, -1] as const) {
+      const p = pageOf({ items: [ACID, { arrow: 4 }, "CCN", "+", CHLORIDE, { arrow: 4 }, AMIDE], way });
+      expect([taken(p), saidOf(p)]).toEqual([["A > C", "B + C > D"], ["either B", ""]]);
+      expect(mapMadeSaid(p.model, reactionOf(p.model, p.arrows[0], p.pluses, p.arrows), true)).toMatch(/If this step makes it and not C7H5ClO, draw C7H5ClO over the next arrow/);
+      const drawnSo = asTold(p);
+      expect([taken(drawnSo), saidOf(drawnSo)]).toEqual([["A > B", "B > D"], ["", ""]]);
+    }
+  });
+});
+
 describe("two products drawn one over the other, one of them going on", () => {
   // (the first arrow level with the upper, midway, or level with the lower; the upper goes on, or the lower)
   const page = (level: number, on: 1 | -1, structures = [ACID, CHLORIDE, KETONE, AMIDE]) =>
@@ -555,13 +668,21 @@ describe("a structure left out when an arrow's map was made", () => {
     const p = pageOf({ items: [CHLORIDE, "+", "CO", { arrow: 3 }, ESTER, "+", "Cl", { arrow: 3 }, ACID] });
     const [first, second] = p.arrows;
     const read = reactionOf(p.model, first, p.pluses, p.arrows);
-    expect(mapMadeSaid(p.model, first, read, true)).toBe("HCl could be made by this step or used by the next, and was read as the next step's. If this step makes it, draw it under the product with a plus sign between them.");
-    expect(mapMadeSaid(p.model, { ...first, angle: -Math.PI / 2 }, read, true)).toContain("draw it beside the product");
-    expect(mapMadeSaid(p.model, second, reactionOf(p.model, second, p.pluses, p.arrows), true)).toBeNull();
+    expect(mapMadeSaid(p.model, read, true)).toBe("HCl could be made by this step or used by the next, and was read as the next step's. If this step makes it, draw it under the product with a plus sign between them.");
+    expect(mapMadeSaid(p.model, reactionOf(p.model, second, p.pluses, p.arrows), true)).toBeNull();
     const all = [...new Set(p.model.atoms.map((a) => letter(a.id)))].map((of) => p.model.atoms.filter((a) => letter(a.id) === of).map((a) => a.id));
-    expect(mapMadeSaid(p.model, first, { left: [all[1]], either: [] }, true)).toBe("CH4O could be this arrow's or another's, so it was left out of the reaction. To take it in, draw a plus sign between it and the structure beside it.");
-    expect(mapMadeSaid(p.model, first, { left: [], either: [all[3], all[1]] }, true)).toContain("HCl and CH4O could be made by this step or used by the next, and were read as the next step's. If this step makes one, draw it");
-    expect(mapMadeSaid(p.model, first, { left: [], either: [] }, false)).toContain("the map is partial");
+    expect(mapMadeSaid(p.model, { left: [all[1]], either: [], how: () => [] }, true)).toBe("CH4O could be this arrow's or another's, so it was left out of the reaction. To take it in, draw a plus sign between it and the structure beside it.");
+    const told = (...how: (HowTaken | null)[]) => mapMadeSaid(p.model, { left: [], either: [all[3], all[1]].slice(0, how.length), how: () => how }, true)!.replace(/^.* read as the next step's\.\s?/, "");
+    const under: HowTaken = { place: "under", gap: false, instead: null };
+    expect(told({ ...under, place: "beside" })).toBe("If this step makes it, draw it beside the product with a plus sign between them.");
+    expect(told({ ...under, gap: true })).toBe("If this step makes it, draw it under the product with a plus sign between them, and close the gap it leaves.");
+    expect(told({ ...under, instead: [all[1]] })).toBe("If this step makes it and not CH4O, draw CH4O over the next arrow.");
+    expect(told(under, under)).toBe("If this step makes one, draw it under the product with a plus sign between them.");
+    expect(told(under, { ...under, instead: [all[2]] })).toBe("If this step makes HCl, draw it under the product with a plus sign between them. If this step makes CH4O and not C8H8O2, draw C8H8O2 over the next arrow.");
+    // (of one that no drawing gives this step, only whose it was read as)
+    expect(told(null)).toBe("");
+    expect(told(under, null)).toBe("If this step makes HCl, draw it under the product with a plus sign between them.");
+    expect(mapMadeSaid(p.model, { left: [], either: [], how: () => [] }, false)).toContain("the map is partial");
   });
 
   it("an atom alone is named as its label is written, and two alike are counted", () => {

@@ -101,6 +101,9 @@ describe("a set around a drawn reaction: each structure's role and reaction", ()
     const said = ["2 reactions: 3 reactants, 1 product", "1 structure on two arrows: draw it once for each"];
     expect(rolesOf(doc)).toEqual({ 1: "reactant/1", 101: "reactant/1", 201: "none", 301: "reactant/2", 401: "product/2" });
     expect(saidOf(doc)).toEqual([...said, "1 structure read as the next arrow's that the one before may have made: if so, draw it under that one's product with a plus"]);
+    // (standing so wide that the arrows want closing up without it: said)
+    const wide = page([acid, methanol, ester, put("OCCO", 301, 12.5), put("OCc1ccccc1", 401, 24)], [arrow(1, 0, 0), arrow(2, 18, 0)]);
+    expect(saidOf(wide)).toEqual([...said, "1 structure read as the next arrow's that the one before may have made: if so, draw it under that one's product with a plus, and close the gap it leaves"]);
   });
 
   it("gives a structure on two arrows no role, saying so", () => {

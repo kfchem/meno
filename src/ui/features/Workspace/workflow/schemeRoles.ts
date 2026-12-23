@@ -12,7 +12,7 @@
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { arrowEnds, reactionMeant, reactionRoles, wordsLine } from "../../../../lib/chem/reactionScheme";
 import type { Property } from "../../../../lib/entry";
-import { boxFromLine, NEARER_BONDS, REAGENT_BONDS, reactionOf } from "../chem/atomMap";
+import { boxFromLine, type HowTaken, NEARER_BONDS, REAGENT_BONDS, reactionOf } from "../chem/atomMap";
 import type { Arrow, DrawnRecord, Model, Plus, WorkflowSet } from "../store/types";
 import { inside, readingOrder, setMembers, type Frame } from "./entries";
 
@@ -32,6 +32,14 @@ function refusedSaid(arrow: Pick<Arrow, "kind" | "heads">, n: number): string {
   if (arrow.kind === "retrosynthetic") return `${plural(n, "retrosynthetic arrow")}: draw the reaction forward`;
   if (arrow.heads === 0) return `${plural(n, "line")} with no head: no reaction`;
   return `${plural(n, "two-headed arrow")}: resonance forms, no reaction`;
+}
+
+/** What to draw where the arrow before made what the next one has (`HowTaken`): in words where all are drawn alike, else where they are said; nothing where no drawing says it. */
+function madeBefore(how: readonly (HowTaken | null)[]): string {
+  const it = how.length === 1 ? "it" : "each";
+  if (how.every((h) => !h)) return "";
+  if (how.some((h) => !h || h.instead || h.place !== how[0]!.place || h.gap !== how[0]!.gap)) return `: if so, that one's Atom map says how to draw ${it}`;
+  return `: if so, draw ${it} ${how[0]!.place} that one's product with a plus${how[0]!.gap ? ", and close the gap it leaves" : ""}`;
 }
 
 /**
@@ -141,9 +149,9 @@ export function schemeRoles(page: SchemePage, frame: Frame, structures: readonly
   if (equilibria) said.push(equilibria === 1 ? "an equilibrium, read as drawn" : `${equilibria} equilibria, read as drawn`);
   for (const { arrow, n } of refused.values()) said.push(refusedSaid(arrow, n));
   if (twice) said.push(`${plural(twice, "structure")} on two arrows: draw ${twice === 1 ? "it" : "each"} once for each`);
-  const perhapsMade = new Set(sides.flatMap((s) => s.either).flat());
-  const doubted = structures.filter((s, i) => claims[i].length && s.some((id) => perhapsMade.has(id))).length;
-  if (doubted) said.push(`${plural(doubted, "structure")} read as the next arrow's that the one before may have made: if so, draw ${doubted === 1 ? "it" : "each"} under that one's product with a plus`);
+  const perhapsMade = sides.flatMap((s) => (s.either.length ? s.how().map((how, k) => ({ ids: s.either[k], how })) : []));
+  const doubted = structures.flatMap((s, i) => (claims[i].length ? perhapsMade.filter(({ ids }) => ids.some((id) => s.includes(id))).slice(0, 1) : []));
+  if (doubted.length) said.push(`${plural(doubted.length, "structure")} read as the next arrow's that the one before may have made${madeBefore(doubted.map(({ how }) => how))}`);
   if (between) said.push(`${plural(between, "structure")} that could be one arrow's or another's: join ${between === 1 ? "it" : "each"} to its own with a plus`);
   if (none) said.push(`${plural(none, "structure")} on no arrow`);
   return { roles, said };
