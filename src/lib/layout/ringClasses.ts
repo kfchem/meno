@@ -4,7 +4,8 @@
  *
  * - its side chains, and every other group on its ring, stand outside it (Brecher 2008, GR-3.3.2 and GR-4.2.7: as many substituents
  *   outside as can be; the side chains always);
- * - its C=O follow the shape, with a slight tie-break for pointing out, which the shape's own symmetry outranks;
+ * - its C=O follow the shape, with a slight tie-break for pointing out, which the shape's own symmetry outranks - or, on a ring of up
+ *   to 24 atoms with no tail that is not the same all round, point out as far as the shape allows (`peptideOutlines`);
  * - its amides lie along a zigzag where they can;
  * - a ring fused on a side keeps both its atoms pointing out, and a double bond given cis or trans is drawn so;
  * - an odd ring is closed bending at four atoms, a proline's first (`oddOutlines`).
@@ -19,9 +20,10 @@
  */
 import { type Point } from "./geometry";
 import type { RingDouble } from "./macrocycle";
-import { evenedOutline, latticeOutlines, oddOutlines, openedAtFour, outlinesOpenedTwice, rerank, rotationOrder, symmetricOutlines, turnsOutline, type Outline, type OutlineCosts, type OutlineTerms } from "./outline";
+import { crowdedInside, evenedOutline, latticeOutlines, oddOutlines, openedAtFour, outlinesOpenedTwice, rerank, rotationOrder, symmetricOutlines, turnsOutline, type Outline, type OutlineCosts, type OutlineTerms } from "./outline";
 import { isMetal, type Molecule } from "./perceive";
 import { sharesThreeAtoms } from "../chem/perception/rings";
+import { symmetryClasses } from "../chem/perception/symmetry";
 import { atomClasses, ringKey, ringRank } from "./ranks";
 import * as ownMath from "../ownMath";
 
@@ -36,6 +38,15 @@ const OFFERED = 3;
 
 /** What a peptide C=O pointing into its ring costs: at most a slight tie-break, the shape's own symmetry before it (`rerank`). */
 const CO_OUT = 0.05;
+
+/** What it costs where the C=O are to point out as far as the ring's shape allows (`carbonylsFree`): next to an amide's zigzag, 0.5. */
+const CO_OUT_FIRST = 0.4;
+
+/** The largest ring whose C=O are to point out so: a larger one's have room inside, and its shape stays the more symmetric. */
+const FREED_MOST = 24;
+
+/** The largest ring of a cyclic peptide counted as small: under a hexapeptide's eighteen atoms, an O turned into the ring is seldom clear of the atoms across it (`peptideOutlines`). */
+const SMALL_MOST = 17;
 
 /** What an alpha carbon's side chain costs pointing into its ring, more than its atoms: a side chain always stands outside. */
 const SIDE_CHAIN = 6;
@@ -132,14 +143,15 @@ function fusedOn(ring: readonly number[], rings: readonly (readonly number[])[])
 /**
  * What each atom of a peptide's or a crown's ring wants, and each two neighbours together: the cost of each turn.
  * - A group off an atom costs its heavy atoms (to 12) where the atom is a corner pointing in; an alpha carbon's side chain six more.
- * - A C=O costs `CO_OUT` pointing in: it follows the shape.
+ * - A C=O costs `CO_OUT` pointing in: it follows the shape. Where the C=O are to point out (`carbonylsOut`) it costs `CO_OUT_FIRST`,
+ *   and any group what a side chain does, so that none is bought with an N-methyl turned in.
  * - A crown's O, N and S (`crown`), each bare, cost `HETERO_OUT` pointing out: they point in.
  * - A ring fused on a side wants both its atoms pointing out; a ring run through by three atoms its middle one pointing in, by more
  *   pointing out.
  * - A double bond given cis or trans is kept.
  * - An amide wants its two ring atoms turning apart, a little, so the backbone zigzags.
  */
-function classCosts(mol: Molecule, ring: readonly number[], rings: readonly (readonly number[])[], fixed: readonly RingDouble[], crown = false): OutlineCosts {
+function classCosts(mol: Molecule, ring: readonly number[], rings: readonly (readonly number[])[], fixed: readonly RingDouble[], crown = false, carbonylsOut = false): OutlineCosts {
   const n = ring.length;
   const inRing = new Set(ring);
   const alphas = new Set([...mol.residues.values()].filter((r) => inRing.has(r.alpha)).map((r) => r.alpha));
@@ -151,7 +163,7 @@ function classCosts(mol: Molecule, ring: readonly number[], rings: readonly (rea
       if (inRing.has(b) || mol.el[b] === "H" || isMetal(mol.el[b]) || fused.has(b)) continue;
       // (a C=O; a =CH2 on an alpha carbon is the residue's side chain, out as any)
       const double = bondOrder(mol, a, b) === 2 && mol.neighbours[b].length === 1 && (mol.el[b] === "O" || mol.el[b] === "S");
-      out[i] += double ? CO_OUT : sideSize(mol, inRing, a, b, GROUP_MOST) + (alphas.has(a) ? SIDE_CHAIN : 0);
+      out[i] += double ? (carbonylsOut ? CO_OUT_FIRST : CO_OUT) : sideSize(mol, inRing, a, b, GROUP_MOST) + (alphas.has(a) || carbonylsOut ? SIDE_CHAIN : 0);
     }
   });
   const wantIn = new Array<number>(n).fill(0);
@@ -657,18 +669,58 @@ export function acrossOutlines(mol: Molecule, across: Across, rings: readonly (r
   return kept.length ? kept.map((o) => o.pts) : null;
 }
 
-/** A cyclic peptide's outlines (`outlinesByClass`), the best `OFFERED`. */
+/** Where a cyclic peptide's main chain leaves its ring as a tail: the places of the alpha carbons whose N or C=O carbon is off it, bonded on to the next residue. */
+function tailsOf(mol: Molecule, ring: readonly number[]): number[] {
+  const inRing = new Set(ring);
+  return [...mol.residues.values()]
+    .filter((r) => inRing.has(r.alpha) && ((!inRing.has(r.n) && r.previous >= 0) || (!inRing.has(r.carbonyl) && r.next >= 0)))
+    .map((r) => ring.indexOf(r.alpha));
+}
+
+/**
+ * Whether a cyclic peptide's ring has its C=O pointing out as far as its shape allows, before that shape's own symmetry and openness
+ * (Brecher 2008, GR-3.3.2: as many substituents outside as can be): one of up to `FREED_MOST` atoms, no tail leaving it, and not the
+ * same all round by its bonds alone - a ring of repeats (enniatin B, or a diastereomer of it) is drawn alike at each.
+ */
+function carbonylsFree(mol: Molecule, ring: readonly number[]): boolean {
+  if (ring.length > FREED_MOST || tailsOf(mol, ring).length) return false;
+  const { atoms, bonds } = mol.input;
+  const classes = symmetryClasses({ atoms: atoms.map(({ tetra: _tetra, ...a }) => a), bonds: bonds.map(({ stereo: _stereo, ...b }) => b) });
+  return rotationOrder(ring.map((a) => classes[a])) === 1;
+}
+
+/**
+ * A cyclic peptide's outlines (`outlinesByClass`), the best `OFFERED`: its C=O following the shape, or pointing out as far as it
+ * allows (`carbonylsFree`). Those that follow the shape are kept where the others gain nothing: on an even ring, which lies on the
+ * lattice without a bend, where half its C=O or fewer point in; and on a small ring (`SMALL_MOST`) where the others leave it more
+ * crowded inside (`crowdedInside`) - it has little room, and an O turned in beside an N-H is written over its H (cilengitide).
+ */
 function peptideOutlines(mol: Molecule, ring: readonly number[], rings: readonly (readonly number[])[], fixed: readonly RingDouble[]): Point[][] | null {
+  const found = (carbonylsOut: boolean) => peptideFound(mol, ring, rings, fixed, carbonylsOut);
+  if (!carbonylsFree(mol, ring)) return found(false);
+  const even = ring.length % 2 === 0;
+  const small = ring.length <= SMALL_MOST;
+  if (!even && !small) return found(true) ?? found(false);
+  const following = found(false);
+  if (!following) return null;
+  const at = ring.map((a) => carbonylOut(mol, ring, a));
+  if (even) {
+    const turned = turnsOf(following[0]);
+    if (2 * at.filter((co, i) => co && !turned[i]).length <= at.filter(Boolean).length) return following;
+  }
+  const freed = found(true);
+  if (!freed) return following;
+  const crowded = (outlines: readonly Point[][]) => Math.min(...outlines.map((o) => crowdedInside(o, at)));
+  return small && crowded(freed) > crowded(following) ? following : freed;
+}
+
+/** A cyclic peptide's outlines, found with its C=O following the shape or, `carbonylsOut`, pointing out as far as it allows (`peptideOutlines`). */
+function peptideFound(mol: Molecule, ring: readonly number[], rings: readonly (readonly number[])[], fixed: readonly RingDouble[], carbonylsOut: boolean): Point[][] | null {
   const n = ring.length;
   const classesAll = atomClasses(mol);
   const classes = ring.map((a) => classesAll[a]);
-  const costs = classCosts(mol, ring, rings, fixed);
+  const costs = classCosts(mol, ring, rings, fixed, false, carbonylsOut);
   const stiff = ring.map((a) => carbonylOut(mol, ring, a));
-  // (where the main chain leaves the ring as a tail: an alpha carbon on it whose N or C=O carbon is off it, bonded on to the next residue)
-  const inRing = new Set(ring);
-  const level = [...mol.residues.values()]
-    .filter((r) => inRing.has(r.alpha) && ((!inRing.has(r.n) && r.previous >= 0) || (!inRing.has(r.carbonyl) && r.next >= 0)))
-    .map((r) => ring.indexOf(r.alpha));
   const terms: OutlineTerms = {
     area: 1,
     aspect: 2,
@@ -678,9 +730,10 @@ function peptideOutlines(mol: Molecule, ring: readonly number[], rings: readonly
     groups: groupsOf(mol, ring, rings),
     crowd: CROWD,
     crowdLeast: CROWD_LEAST,
-    tieBreak: { at: stiff, weight: CO_OUT },
+    // (pointing out, a C=O is no tie-break: nothing here repeats round the ring for it to yield to)
+    ...(carbonylsOut ? { carbonylsOut } : { tieBreak: { at: stiff, weight: CO_OUT } }),
     stiff,
-    level,
+    level: tailsOf(mol, ring),
   };
   let outlines: Outline[];
   if (n % 2) outlines = oddOutlines(n, costs, hingeCostFor(mol, ring, rings), terms, OFFERED);

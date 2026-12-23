@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bondAngles, closeAtFive, closeAtFour, latticeOutlines, oddOutlines, openedAtFour, rotationOrder, symmetricOutlines, type Outline, type OutlineCosts, type OutlineTerms } from "./outline";
+import { bondAngles, closeAtFive, closeAtFour, crowdedInside, latticeOutlines, oddOutlines, openedAtFour, rotationOrder, symmetricOutlines, type Outline, type OutlineCosts, type OutlineTerms } from "./outline";
 import { dist } from "./geometry";
 import { measured } from "../../testing/timeouts";
 import { evenedOutline, turnsOutline } from "./outline";
@@ -157,6 +157,65 @@ describe("an odd ring's outlines", () => {
       else expect(a, `atom ${i}`).toBeCloseTo(120, 6);
     });
   });
+});
+
+describe("a ring whose C=O point out as far as its shape allows", () => {
+  const ringOf = (corners: string) => turnsOutline([...corners].map((c) => c === "o"))!;
+  const at = (n: number, ...places: number[]) => Array.from({ length: n }, (_, i) => places.includes(i));
+
+  it("counts an O inside near another's, and near a ring atom not its own", () => {
+    // (coronene's outer ring: its six inner corners each point to a corner of the hexagon in the middle, a bond from the next one's and
+    // the square root of three from any ring atom but its own)
+    const wide = ringOf("ooiooiooiooiooiooi");
+    expect(crowdedInside(wide, at(18, 2))).toBe(0);
+    expect(crowdedInside(wide, at(18, 2, 11))).toBe(0);
+    expect(crowdedInside(wide, at(18, 2, 5))).toBe(1);
+    expect(crowdedInside(wide, at(18, 2, 5, 8, 11, 14, 17))).toBe(6);
+    // (a corner pointing out has its O outside)
+    expect(crowdedInside(wide, at(18, 0, 1, 3))).toBe(0);
+    // (pyrene's: the corners 0 and 10 share one of the two atoms inside, 3 and 7 the other, a bond from it - so an O of one lies a bond
+    // from the ring atom it shares with, and any two lie near each other as well)
+    const narrow = ringOf("iooioooiooiooo");
+    for (const i of [0, 3, 7, 10]) expect(crowdedInside(narrow, at(14, i)), `${i}`).toBe(1);
+    expect(crowdedInside(narrow, at(14, 0, 10))).toBe(3);
+    expect(crowdedInside(narrow, at(14, 0, 3))).toBe(3);
+  });
+
+  // (a ring of nineteen: six C=O three atoms apart but for one, a group on the atom before each)
+  const n = 19;
+  const stiff = at(n, 1, 4, 7, 10, 13, 17);
+  const sizes = Array.from({ length: n }, (_, i) => (at(n, 0, 3, 9, 12)[i] ? 4 : at(n, 5, 14)[i] ? 1 : 0));
+  const offered = (shift: number) => {
+    const own = (i: number) => (i - shift + n) % n;
+    const turned = <T,>(of: readonly T[]) => of.map((_, i) => of[own(i)]);
+    const costs: OutlineCosts = {
+      atom: (i, convex) => (convex ? 0 : stiff[own(i)] ? 0.4 : sizes[own(i)] ? sizes[own(i)] + 6 : 0),
+      pair: (i, here, next) => (stiff[own(i)] && here === next ? 0.5 : 0),
+    };
+    const terms: OutlineTerms = { ...alike(n), classes: turned([...Array(n).keys()]), groups: turned(sizes), crowd: 0.3, crowdLeast: 1, stiff: turned(stiff), carbonylsOut: true };
+    return oddOutlines(n, costs, () => 1, terms, 3);
+  };
+
+  it("closes an odd ring with the turns its points have, each paid for", () => {
+    for (const o of offered(0)) {
+      expect(closedApart(o)).toBe(true);
+      const turns = o.pts.map((p, i) => {
+        const [a, b] = [o.pts[(i + n - 1) % n], o.pts[(i + 1) % n]];
+        return (p.x - a.x) * (b.y - p.y) - (p.y - a.y) * (b.x - p.x) < 0;
+      });
+      expect(o.convex).toEqual(turns);
+      sizes.forEach((g, i) => g && expect(o.convex[i], `group ${i}`).toBe(true));
+    }
+  }, measured(3_000));
+
+  it("closes it alike whichever atom is counted first", () => {
+    const first = offered(0)[0];
+    for (const shift of [1, 8]) {
+      const o = offered(shift)[0];
+      expect(o.cost, `${shift}`).toBeCloseTo(first.cost, 6);
+      expect(o.convex.map((_, i) => o.convex[(i + shift) % n]), `${shift}`).toEqual(first.convex);
+    }
+  }, measured(8_000));
 });
 
 describe("a ring evened round its units", () => {
