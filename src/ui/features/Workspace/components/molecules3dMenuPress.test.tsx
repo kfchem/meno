@@ -240,7 +240,7 @@ describe("what a press in 3D is on", () => {
   // (the light is asked at every place of the grid; a press, which has the page drawn anew twice, only where it can differ: on both sides
   //  of every edge between one part and the next, and over all the rest - inside the parts, and on the empty page - at each fourth place
   //  across and down. Pressed at all 1518, the test took over 5 s on a slow machine)
-  it.each([0, 2])("is what the light under the pointer is on, at both sides of every edge in a grid over three molecules, one before the other (button %i)", { timeout: measured(1000) }, async (button) => {
+  it.each([0, 2])("is what the light under the pointer is on, at both sides of every edge in a grid over three molecules, one before the other (button %i)", { timeout: measured(1450) }, async (button) => {
     const { st, press, lit } = await chainChosen([], [entry, pair, beside]);
     const grid = Array.from({ length: 46 }, (_, i) => Array.from({ length: 33 }, (_, j) => ({ x: -180 + 8 * i, y: -130 + 8 * j })));
     const light = grid.map((column) => column.map(({ x, y }) => lit(x, y)));

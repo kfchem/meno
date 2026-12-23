@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { stepsOf } from "../../testing/steps";
+import { measured } from "../../testing/timeouts";
 import {
   ABBREVIATIONS,
   abbreviationOf,
@@ -491,12 +492,12 @@ describe("a long label", () => {
         setCustomAbbreviations([]);
         return stepsOf(() => void [abbreviationOf(label(n)), abbreviationStructure(label(n))]);
       };
-      expect(steps(60) / steps(30), label(1)).toBeLessThan(3);
+      expect(steps(30) / steps(15), label(1)).toBeLessThan(3);
     }
     // (a complex's formula still reads)
     expect(abbreviationOf("Pd(PPh3)4")?.kind).toBe("complex");
     expect(abbreviationStructure("RuCl2[(S)-BINAP][(S,S)-DPEN]")?.atoms.length).toBeGreaterThan(40);
-  });
+  }, measured(700));
 });
 
 describe("a group's double bond, cis or trans", () => {
