@@ -31,7 +31,7 @@ import { forFlatReaders } from "./chem/drawing";
 import { reactionArrows, reactionFileText } from "./chem/reactionFile";
 import { styleOf, type DrawingStyle } from "../../../lib/chem/style";
 import { keepsJobFolders, useAppSettings } from "../../../lib/settings/appSettings";
-import { editorLayoutOptions, layoutBonds } from "./layoutOptions";
+import { editorLayoutOptions, layoutAtomOf, layoutBonds } from "./layoutOptions";
 import { useEditorStore } from "./store";
 import type { Carried3D, Drawn, DrawnRecord, EditorState, Model } from "./store/types";
 import type { Property } from "../../../lib/entry";
@@ -54,7 +54,6 @@ import { style3dOf } from "./style3dOf";
 import { solidReach, solidsDrawnInSteps, solidsImageOn } from "./render3d";
 import { plexReady } from "./pageGl/valueChips";
 import { pictureSurface } from "./utils/surfaceMesh";
-import { chemistry } from "../../../lib/chem/molecule";
 import { schemePieces } from "../../../lib/chem/reactionScheme";
 import type { OptionValues } from "../../../lib/options";
 import { extensionOf, SD_CAPTION, SD_CHARGE, SD_ENERGY, SD_IMAGINARY, SD_MULTIPLICITY, speciesOf, type Writer, type WriterId } from "../../../lib/io/writers";
@@ -676,20 +675,8 @@ export function drawingLayout(
   aromatic: PictureState,
   style: DrawingStyle,
 ): { layout: Layout; opts: LayoutOptions; reach: ReturnType<typeof solidReach>[] } {
-  const atoms = model.atoms.map((a) => ({
-    id: a.id,
-    x: a.x,
-    y: a.y,
-    el: a.el,
-    ...chemistry(a),
-    ...(a.z != null ? { z: a.z } : {}),
-    ...(a.chargeAt ? { chargeAt: a.chargeAt } : {}),
-    ...(a.reads ? { reads: a.reads } : {}),
-    ...(a.labelSide ? { labelSide: a.labelSide } : {}),
-    ...(a.numberText ? { numberText: a.numberText } : {}),
-    ...(a.color ? { color: a.color } : {}),
-    ...(a.highlight ? { highlight: a.highlight } : {}),
-  }));
+  // (each atom as the canvas hands it to the layout: its label's side, its number, its colour, how large its structure is shown)
+  const atoms = model.atoms.map((a) => layoutAtomOf(a));
   const index = new Map(model.atoms.map((a, i) => [a.id, i]));
   const bonds = layoutBonds(model.bonds, index);
   const enabled = Object.keys(aromatic.aromaticRings || {}).filter(
