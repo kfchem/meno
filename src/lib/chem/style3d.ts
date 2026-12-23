@@ -8,7 +8,7 @@
  * primary's defaults are the 3D viewer's look.
  */
 import { elementColour, elementOf, vdwRadius } from "./elements";
-import { chainRuns, ribbonAtoms, type Biopolymer } from "./biopolymer";
+import { chainLayers, type Biopolymer, type ChainLayers, type ChainsDrawn } from "./biopolymer";
 import { isOwnStyleId, newOwnStyleId } from "./style";
 
 /** One style of the list: how it draws a molecule's atoms and bonds, and their finish. */
@@ -616,25 +616,31 @@ function carbonHydrogens(m: Leaving): Uint8Array {
   return out;
 }
 
-/** The atoms a look draws as ribbons, not as atoms (lib/chem/biopolymer `ribbonAtoms`): none, where it draws atoms or the molecule is no biopolymer. */
-function inRibbons(m: Leaving, look: MoleculeLook): Uint8Array | null {
-  if (look.biopolymers !== "ribbons" || !m.biopolymer) return null;
-  return ribbonAtoms(m.biopolymer, m.atoms as readonly { el: string; x: number; y: number; z: number }[]);
+/**
+ * What a look draws of a molecule's chains (lib/chem/biopolymer
+ * `chainLayers`): as it has them of itself, and as the chemist has chosen in
+ * it (`said`). Null, where it is no biopolymer, or every atom is drawn and
+ * no ribbon.
+ */
+export function layersOf(m: Leaving, look: MoleculeLook, said?: ChainsDrawn): ChainLayers | null {
+  if (!m.biopolymer || (look.biopolymers !== "ribbons" && !said)) return null;
+  return chainLayers(m.biopolymer, m.atoms as readonly { el: string; x: number; y: number; z: number }[], look.biopolymers === "ribbons", said);
 }
 
-/** Whether a look draws a molecule's chains as ribbons: it says so, and the molecule has chains to draw. */
-export function ribbonsOf(m: Leaving, look: MoleculeLook): boolean {
-  return look.biopolymers === "ribbons" && !!m.biopolymer && chainRuns(m.biopolymer, m.atoms as readonly { el: string; x: number; y: number; z: number }[]).length > 0;
+/** Whether a look draws a molecule's chains as ribbons, all or some of them: it says so, or the chemist has, and the molecule has chains to draw. */
+export function ribbonsOf(m: Leaving, look: MoleculeLook, layers = layersOf(m, look)): boolean {
+  return !!layers?.runs.length;
 }
 
 /**
- * Which atoms a look leaves out: those its ribbons stand for, where it
- * draws a biopolymer's chains as ribbons; and, with the hydrogens on
- * carbon hidden, each hydrogen bonded to a carbon (one on a heteroatom,
- * which takes part in hydrogen bonds and in reactions, stays).
+ * Which atoms a look leaves out: those of its chains that are not drawn as
+ * atoms (`layers`) - its ribbons stand for them, or the chemist hid them -
+ * and, with the hydrogens on carbon hidden, each hydrogen bonded to a carbon
+ * (one on a heteroatom, which takes part in hydrogen bonds and in
+ * reactions, stays).
  */
-export function hiddenAtoms(m: Leaving, look: MoleculeLook): Uint8Array {
-  const hidden = inRibbons(m, look) ?? new Uint8Array(m.atoms.length);
+export function hiddenAtoms(m: Leaving, look: MoleculeLook, layers = layersOf(m, look)): Uint8Array {
+  const hidden = layers ? Uint8Array.from(layers.left) : new Uint8Array(m.atoms.length);
   if (look.hydrogens === "carbonHidden") {
     const ch = carbonHydrogens(m);
     for (let i = 0; i < ch.length; i++) if (ch[i]) hidden[i] = 1;
@@ -650,23 +656,20 @@ export function hiddenAtoms(m: Leaving, look: MoleculeLook): Uint8Array {
  * otherwise: hydrogens on carbon where it hides them, water. `hidden` is
  * the look's `hiddenAtoms`, where it is known already.
  */
-export function countedAtoms(m: Leaving, look: MoleculeLook, hidden = hiddenAtoms(m, look)): number {
+export function countedAtoms(m: Leaving, look: MoleculeLook, layers = layersOf(m, look), hidden = hiddenAtoms(m, look, layers)): number {
   const bp = m.biopolymer;
-  const inRun = new Uint8Array(bp?.residues.length ?? 0);
-  if (bp && look.biopolymers === "ribbons") {
-    for (const run of chainRuns(bp, m.atoms as readonly { el: string; x: number; y: number; z: number }[])) for (const r of run.residues) inRun[r] = 1;
-  }
+  const banded = new Uint8Array(bp?.residues.length ?? 0);
+  for (const run of layers?.runs ?? []) for (const r of run.residues) banded[r] = 1;
   let n = 0;
-  for (let i = 0; i < m.atoms.length; i++) if (!hidden[i] || (bp && inRun[bp.residueOf[i]])) n++;
+  for (let i = 0; i < m.atoms.length; i++) if (!hidden[i] || (bp && banded[bp.residueOf[i]])) n++;
   return n;
 }
 
 /** Whether a look leaves out hydrogens on carbon that it would otherwise draw: what a molecule says of itself (`HIDDEN_MARK`). */
-export function hidesCarbonHydrogens(m: Leaving, look: MoleculeLook): boolean {
+export function hidesCarbonHydrogens(m: Leaving, look: MoleculeLook, layers = layersOf(m, look)): boolean {
   if (look.hydrogens !== "carbonHidden") return false;
-  const ribbons = inRibbons(m, look);
   const ch = carbonHydrogens(m);
-  for (let i = 0; i < ch.length; i++) if (ch[i] && !ribbons?.[i]) return true;
+  for (let i = 0; i < ch.length; i++) if (ch[i] && !layers?.left[i]) return true;
   return false;
 }
 
