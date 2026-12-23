@@ -8,7 +8,9 @@
 //! task's token rides in the proxy credentials), only for a purpose the user
 //! has allowed, only to a host the task's consent named, and not at all in
 //! offline mode; it records each one - where to, for what, how much, how it
-//! ended - in the app's data folder, and tells the window as it goes.
+//! ended - in the app's data folder, and tells the window as it goes. Where
+//! the computer's own settings name a proxy, the connection is opened by it
+//! (sysproxy.rs).
 
 use serde::Serialize;
 use std::collections::{HashMap, HashSet};
@@ -86,6 +88,8 @@ struct Inner {
     /// Recent connections, newest last.
     recent: Mutex<Vec<Connection>>,
     port: OnceLock<u16>,
+    /// What this computer's settings say of a proxy, where a test sets it (none: as they are, `sysproxy::Rules::read`).
+    rules: OnceLock<crate::sysproxy::Rules>,
     /// Tells the window: set when the app starts. Kept apart from the app
     /// itself so that nothing here that the tests reach draws in the
     /// window's code - a test binary on Windows cannot load what that needs.
@@ -137,6 +141,8 @@ pub struct Connection {
     pub label: Option<String>,
     pub host: String,
     pub port: u16,
+    /// The proxy of this computer's settings it goes by, `host:port`; none, straight there.
+    pub via: Option<String>,
     pub started: u64,
     pub ended: Option<u64>,
     /// Bytes to the host, and from it.
@@ -477,6 +483,7 @@ impl Net {
             label: None,
             host: host.into(),
             port: 0,
+            via: None,
             started: now_ms(),
             ended: Some(now_ms()),
             sent: 0,
@@ -744,7 +751,17 @@ pub fn parse_request(head: &str) -> Option<ProxyRequest> {
     })
 }
 
-fn split_host_port(authority: &str, default: u16) -> Option<(String, u16)> {
+/// Why a host's address could not be looked up here - and, where the connection would go by this computer's proxy, that Meno looks it up all the same.
+fn not_looked_up(why: &str, by_proxy: bool, rules: &crate::sysproxy::Rules) -> String {
+    if by_proxy { format!("{why}; Meno looks this host up itself, by a proxy too, to keep off this network's own computers") } else { straight_failed(why, rules) }
+}
+
+/// Why a connection straight to its host failed - and, where this computer finds its proxy by a script, that Meno does not.
+fn straight_failed(why: &str, rules: &crate::sysproxy::Rules) -> String {
+    if rules.script { format!("{why}; this computer finds its proxy by a script, which Meno does not read") } else { why.to_string() }
+}
+
+pub(crate) fn split_host_port(authority: &str, default: u16) -> Option<(String, u16)> {
     if let Some(rest) = authority.strip_prefix('[') {
         // [v6]:port
         let (host, after) = rest.split_once(']')?;
@@ -835,6 +852,7 @@ impl Net {
             label: task.as_ref().map(|t| t.label.clone()),
             host: request.host.clone(),
             port: request.port,
+            via: None,
             started: now_ms(),
             ended: None,
             sent: 0,
@@ -860,12 +878,15 @@ impl Net {
         //  network refused - the tunnel goes to the addresses checked, not to
         //  the name looked up again)
         let mut checked: Option<Vec<std::net::SocketAddr>> = None;
+        let rules = if refusal.is_none() { self.rules().await } else { Default::default() };
+        let via = self.by_way_of(&rules, &request.host);
+        c.via = via.as_ref().map(|v| v.to_string());
         if refusal.is_none() && task.as_ref().is_some_and(|t| crate::model::goes_out_for_a_role(&t.purpose)) {
             let found = tokio::time::timeout(Duration::from_secs(20), tokio::net::lookup_host((request.host.as_str(), request.port))).await;
             let found: Vec<std::net::SocketAddr> = match found {
                 Ok(Ok(a)) => a.collect(),
-                Ok(Err(e)) => return self.fail(&mut client, c, &holding, &e.to_string()).await,
-                Err(_) => return self.fail(&mut client, c, &holding, "timed out").await,
+                Ok(Err(e)) => return self.fail(&mut client, c, &holding, &not_looked_up(&e.to_string(), via.is_some(), &rules)).await,
+                Err(_) => return self.fail(&mut client, c, &holding, &not_looked_up("timed out", via.is_some(), &rules)).await,
             };
             if found.is_empty() {
                 return self.fail(&mut client, c, &holding, "no address").await;
@@ -888,16 +909,28 @@ impl Net {
         }
         self.record(&c);
         let connecting = async {
-            match &checked {
-                Some(to) => TcpStream::connect(&to[..]).await,
-                None => TcpStream::connect((request.host.as_str(), request.port)).await,
+            match (&via, &checked) {
+                // (by the proxy of this computer's settings: to the host by its name, which the proxy looks up - or, where its address was checked here, to that address)
+                (Some(via), None) => crate::sysproxy::open(via, &crate::sysproxy::authority(&request.host, request.port)).await,
+                (Some(via), Some(to)) => {
+                    let to = to.iter().find(|a| a.is_ipv4()).unwrap_or(&to[0]);
+                    crate::sysproxy::open(via, &to.to_string()).await
+                }
+                (None, Some(to)) => TcpStream::connect(&to[..]).await.map_err(|e| straight_failed(&e.to_string(), &rules)),
+                (None, None) => TcpStream::connect((request.host.as_str(), request.port)).await.map_err(|e| straight_failed(&e.to_string(), &rules)),
             }
         };
-        let upstream = tokio::time::timeout(Duration::from_secs(20), connecting).await;
+        let upstream = tokio::time::timeout(crate::sysproxy::OPEN_MOST, connecting).await;
         let upstream = match upstream {
             Ok(Ok(s)) => s,
-            Ok(Err(e)) => return self.fail(&mut client, c, &holding, &e.to_string()).await,
-            Err(_) => return self.fail(&mut client, c, &holding, "timed out").await,
+            Ok(Err(why)) => return self.fail(&mut client, c, &holding, &why).await,
+            Err(_) => {
+                let why = match &via {
+                    Some(via) => format!("this computer's proxy, {via}, did not answer: timed out"),
+                    None => straight_failed("timed out", &rules),
+                };
+                return self.fail(&mut client, c, &holding, &why).await;
+            }
         };
         if client
             .write_all(b"HTTP/1.1 200 Connection Established\r\n\r\n")
@@ -907,6 +940,23 @@ impl Net {
             return self.fail(&mut client, c, &holding, "the connection to the client broke").await;
         }
         self.pipe(client, upstream, c, holding).await;
+    }
+
+    /// What this computer's settings say of a proxy, as they are now.
+    async fn rules(&self) -> crate::sysproxy::Rules {
+        match self.0.rules.get() {
+            Some(rules) => rules.clone(),
+            // (off the thread that carries the connections: a Mac asks a program of its own)
+            None => match tokio::time::timeout(Duration::from_secs(5), tokio::task::spawn_blocking(crate::sysproxy::Rules::read)).await {
+                Ok(Ok(rules)) => rules,
+                _ => Default::default(),
+            },
+        }
+    }
+
+    /// The proxy a connection to `host` goes by, as `rules` have it - never by Meno's own.
+    fn by_way_of(&self, rules: &crate::sysproxy::Rules, host: &str) -> Option<crate::sysproxy::Via> {
+        rules.via(host).filter(|v| !v.is_meno(self.proxy_port())).cloned()
     }
 
     async fn fail(&self, client: &mut TcpStream, mut c: Connection, holding: &Holding, why: &str) {
@@ -1763,6 +1813,136 @@ mod tests {
             let blocked = net.0.recent.lock().unwrap().iter().filter(|c| c.outcome == "blocked").count();
             assert_eq!(blocked, 2);
         });
+    }
+
+    /// A proxy of the computer's settings, at a port of its own: it keeps each request's head, answers `answer`, and
+    /// - that a yes - carries the connection to the port `to` here, whatever host was asked for.
+    async fn outer_proxy(answer: &'static str, to: u16) -> (u16, Arc<Mutex<Vec<String>>>) {
+        let outer = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
+        let port = outer.local_addr().unwrap().port();
+        let heads = Arc::new(Mutex::new(Vec::new()));
+        let kept = heads.clone();
+        tokio::spawn(async move {
+            while let Ok((mut s, _)) = outer.accept().await {
+                let mut head = Vec::new();
+                let mut b = [0u8; 1];
+                while !head.ends_with(b"\r\n\r\n") && s.read(&mut b).await.unwrap_or(0) == 1 {
+                    head.push(b[0]);
+                }
+                kept.lock().unwrap().push(String::from_utf8(head).unwrap());
+                let _ = s.write_all(answer.as_bytes()).await;
+                if answer.contains(" 200 ") {
+                    let mut there = TcpStream::connect(("127.0.0.1", to)).await.unwrap();
+                    tokio::spawn(async move { tokio::io::copy_bidirectional(&mut s, &mut there).await });
+                }
+            }
+        });
+        (port, heads)
+    }
+
+    /// The last connection on the record, ended.
+    async fn last_ended(net: &Net, host: &str) -> Connection {
+        for _ in 0..500 {
+            let found = net.0.recent.lock().unwrap().iter().rev().find(|c| c.host == host && c.outcome != "open").cloned();
+            if let Some(c) = found {
+                return c;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        panic!("{host} did not end");
+    }
+
+    #[test]
+    fn goes_by_the_proxy_of_this_computers_settings_and_says_so_on_the_record() {
+        runtime().block_on(async {
+            let (net, port, to) = proxy_and_echo().await;
+            let (outer, heads) = outer_proxy("HTTP/1.1 200 OK\r\nVia: proxy\r\n\r\n", to).await;
+            let _ = net.0.rules.set(crate::sysproxy::Rules::of(&format!("http://ann:secret@127.0.0.1:{outer}"), "straight.example.net"));
+            net.0.granted.lock().unwrap().insert("python-env:test".into());
+            let task = net.begin("python-env:test", "Testing", Some(vec!["files.example.org".into(), format!("127.0.0.1:{to}")])).unwrap();
+
+            // a host of the web: by the proxy, asked for by its name; carried both ways, counted
+            let (mut c, status) = ask_for(port, "files.example.org", 443, Some(&task.token)).await;
+            assert_eq!(status, "HTTP/1.1 200 Connection Established");
+            hello(&mut c).await;
+            drop(c);
+            let done = last_ended(&net, "files.example.org").await;
+            assert_eq!((done.outcome.as_str(), done.sent, done.received), ("done", 5, 5));
+            assert_eq!(done.via.as_deref(), Some(format!("127.0.0.1:{outer}").as_str()));
+            // (what the settings give it to say, and nothing of Meno's own)
+            let said = heads.lock().unwrap().clone();
+            assert_eq!(said, ["CONNECT files.example.org:443 HTTP/1.1\r\nHost: files.example.org:443\r\nProxy-Authorization: Basic YW5uOnNlY3JldA==\r\n\r\n"]);
+
+            // this computer: straight there
+            let (mut c, status) = ask(port, to, Some(&task.token)).await;
+            assert_eq!(status, "HTTP/1.1 200 Connection Established");
+            hello(&mut c).await;
+            drop(c);
+            assert_eq!(last_ended(&net, "127.0.0.1").await.via, None);
+
+            // what Meno refuses never reaches it: a host not named, no task, offline
+            assert_eq!(ask_for(port, "elsewhere.example.org", 443, Some(&task.token)).await.1, "HTTP/1.1 403 Forbidden");
+            assert_eq!(ask_for(port, "files.example.org", 443, None).await.1, "HTTP/1.1 407 Proxy Authentication Required");
+            net.0.offline.store(true, Ordering::SeqCst);
+            assert_eq!(ask_for(port, "files.example.org", 443, Some(&task.token)).await.1, "HTTP/1.1 403 Forbidden");
+            assert_eq!(heads.lock().unwrap().len(), 1);
+            assert!(net.0.recent.lock().unwrap().iter().filter(|c| c.outcome == "blocked").all(|c| c.via.is_none()));
+        });
+    }
+
+    #[test]
+    fn a_proxy_that_will_not_is_said_in_words() {
+        for (answer, why) in [
+            ("HTTP/1.1 407 Proxy Authentication Required\r\nProxy-Authenticate: Negotiate\r\n\r\n", "asks for a sign-in, which Meno cannot give"),
+            ("HTTP/1.0 403 Forbidden\r\n\r\n", "refused it (403)"),
+            ("no proxy\r\n\r\n", "did not answer as a proxy does"),
+        ] {
+            runtime().block_on(async {
+                let (net, port, to) = proxy_and_echo().await;
+                let (outer, heads) = outer_proxy(answer, to).await;
+                let _ = net.0.rules.set(crate::sysproxy::Rules::of(&format!("127.0.0.1:{outer}"), ""));
+                net.0.granted.lock().unwrap().insert("python-env:test".into());
+                let task = net.begin("python-env:test", "Testing", named(&["files.example.org"])).unwrap();
+                assert_eq!(ask_for(port, "files.example.org", 443, Some(&task.token)).await.1, "HTTP/1.1 502 Bad Gateway");
+                let c = last_ended(&net, "files.example.org").await;
+                assert_eq!((c.outcome.as_str(), c.reason), ("failed", Some(format!("this computer's proxy, 127.0.0.1:{outer}, {why}"))));
+                // (the task's own token stays in Meno)
+                assert!(!heads.lock().unwrap()[0].contains("Authorization"));
+            });
+        }
+    }
+
+    #[test]
+    fn a_look_up_goes_by_the_proxy_to_the_address_checked_here_and_never_inward() {
+        runtime().block_on(async {
+            let (net, port, to) = proxy_and_echo().await;
+            let (outer, heads) = outer_proxy("HTTP/1.1 200 OK\r\n\r\n", to).await;
+            let _ = net.0.rules.set(crate::sysproxy::Rules::of(&format!("127.0.0.1:{outer}"), ""));
+            let purpose = "lookup:finder@192.0.2.7,169.254.1.2";
+            net.0.granted.lock().unwrap().insert(purpose.into());
+            let task = net.begin(purpose, "Looking up", named(&["192.0.2.7", "169.254.1.2"])).unwrap();
+            // (an address stands for a name looked up: nothing is asked of the network here)
+            let (mut c, status) = ask_for(port, "192.0.2.7", 443, Some(&task.token)).await;
+            assert_eq!(status, "HTTP/1.1 200 Connection Established");
+            hello(&mut c).await;
+            assert_eq!(ask_for(port, "169.254.1.2", 443, Some(&task.token)).await.1, "HTTP/1.1 403 Forbidden");
+            assert_eq!(heads.lock().unwrap().iter().map(|h| h.lines().next().unwrap().to_string()).collect::<Vec<_>>(), ["CONNECT 192.0.2.7:443 HTTP/1.1"]);
+        });
+    }
+
+    #[test]
+    fn a_proxy_that_is_meno_itself_is_passed_by_and_what_meno_does_not_read_is_said() {
+        let net = Net::default();
+        let _ = net.0.port.set(4567);
+        let by = |proxy: &str| net.by_way_of(&crate::sysproxy::Rules::of(proxy, ""), "files.example.org").map(|v| v.to_string());
+        assert_eq!(by("http://meno:token@127.0.0.1:4567"), None);
+        assert_eq!(by("127.0.0.1:4568").as_deref(), Some("127.0.0.1:4568"));
+        let (named, by_script) = (Default::default(), crate::sysproxy::Rules::by_script());
+        assert_eq!(straight_failed("timed out", &by_script), "timed out; this computer finds its proxy by a script, which Meno does not read");
+        assert_eq!(straight_failed("timed out", &named), "timed out");
+        assert_eq!(not_looked_up("no such host", false, &by_script), "no such host; this computer finds its proxy by a script, which Meno does not read");
+        assert_eq!(not_looked_up("no such host", false, &named), "no such host");
+        assert_eq!(not_looked_up("no such host", true, &named), "no such host; Meno looks this host up itself, by a proxy too, to keep off this network's own computers");
     }
 
     #[test]

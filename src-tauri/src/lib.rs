@@ -40,6 +40,7 @@ mod plugfiles;
 mod present;
 mod roaming;
 mod savefile;
+mod sysproxy;
 mod tools;
 mod truepath;
 mod update;

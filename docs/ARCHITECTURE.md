@@ -132,6 +132,7 @@ src-tauri/
   src/lib.rs              Tauri commands (see table below)
   src/fonts.rs            the system's typefaces
   src/net.rs              the network: tasks, the proxy, the record
+  src/sysproxy.rs         the proxy this computer's own settings name, which a connection goes by
   src/catalogue.rs        the plugins online: the catalogue checked by its signature and kept; a plugin's
                           files fetched, checked, staged and taken into use (see *The plugins online*)
   src/jobs.rs             jobs: Meno's job mode (`--job <folder>`), the queue, logs, stopping
@@ -2114,6 +2115,25 @@ to be able to work with nothing going out at all.
   The proxy is bound, and offline mode and the purposes allowed are read
   from the saved settings, as the app starts: before the window has loaded,
   nothing can be started that would go out on its own.
+- **On by the computer's own proxy** (`src-tauri/src/sysproxy.rs`). Where
+  the settings of the computer name a proxy, as an institute's network asks
+  for, the app's proxy opens each connection by it (`CONNECT`), and
+  straight to its host where they name none. They are read as each
+  connection is made: `HTTPS_PROXY`, `ALL_PROXY` and `NO_PROXY`, where Meno
+  was started with them; else, on Windows, the person's proxy settings (one
+  proxy for all, or the one for `https`, and what they except), on a Mac
+  those of the network in use (`scutil --proxy`). What may go out at all is
+  decided first and as ever, so a connection refused never reaches that
+  proxy; this computer's own addresses never go by it, nor does anything by
+  Meno's own. It is asked for the host by its name, and looks it up - but
+  for a plugin's role that goes out, whose host is looked up and checked
+  here, and which it is asked for by the address checked. The record has
+  the proxy with the connection (`Connection.via`), Settings, Network says
+  *through* it, and the token of Meno's task stays in Meno. A proxy that
+  asks for a sign-in the settings do not hold, or refuses, is said in words
+  on the record. One a script finds is not read - reading the script would
+  be a connection of its own - and a connection that fails straight there
+  says so.
 - **The proxy holds what honours proxy variables** - uv, pip, Python's
   `urllib`, `requests`; what opens a socket of its own, or ignores those
   variables, is not held by it. The Python Console, which ran the user's
