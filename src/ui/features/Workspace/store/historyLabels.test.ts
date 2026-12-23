@@ -11,6 +11,10 @@ describe("a bond's change in the history", () => {
     expect(bondChangeLabel({ order: 1, stereo: "none" }, { order: 2 })).toBe("make bond double");
     expect(bondChangeLabel({ order: 2 }, { order: 3, stereo: "none" })).toBe("make bond triple");
     expect(bondChangeLabel({ order: 3 }, { order: 1 })).toBe("make bond single");
+    expect(bondChangeLabel({ order: 1, stereo: "none" }, { order: 3, quadruple: true })).toBe("make bond quadruple");
+    expect(bondChangeLabel({ order: 3, stereo: "none" }, { order: 3, quadruple: true })).toBe("make bond quadruple");
+    expect(bondChangeLabel({ order: 3, stereo: "none", quadruple: true }, { order: 3, quadruple: undefined })).toBe("make bond triple");
+    expect(bondChangeLabel({ order: 3, stereo: "none", quadruple: true }, { order: 1 })).toBe("make bond single");
     expect(bondChangeLabel({ order: 1 }, { stereo: "up" })).toBe("make bond wedged");
     expect(bondChangeLabel({ order: 1, stereo: "up" }, { stereo: "down" })).toBe("make bond hashed");
     expect(bondChangeLabel({ order: 1, stereo: "down" }, { stereo: "none" })).toBe("make bond plain");

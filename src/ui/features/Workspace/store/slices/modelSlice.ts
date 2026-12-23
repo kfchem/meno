@@ -5,6 +5,7 @@ import { styleOf } from "../../../../../lib/chem/style";
 import type { Ref } from "../../../../../lib/chem/reference";
 import { wordsSet } from "../../../../../lib/chem/captions";
 import { labelSetOf } from "../../../../../lib/chem/layout2d";
+import { isQuadruple } from "../../../../../lib/chem/perception/graph";
 import type { LabelSide } from "../../../../../lib/layout/names";
 import { labelSidesIn, labelSidesKept } from "../../utils/labelSide";
 import type { ShowBox } from "../../utils/viewShow";
@@ -731,7 +732,7 @@ export const createModelSlice = (
       else get().updateBond(id, patch);
       return;
     }
-    get().updateBond(id, { order: 3, stereo: "none" });
+    get().updateBond(id, { order: 3, stereo: "none", quadruple: undefined });
   },
 
   // (a click's turn of a bond taken back - where the drawing is still the one it made - so that the second click of a slow
@@ -742,7 +743,7 @@ export const createModelSlice = (
   },
 
   setBondOrder: (id: number, order: Bond["order"]) => {
-    doc.edit("change bond order", (d) => ops.updateBond(d, id, { order }));
+    doc.edit("change bond order", (d) => ops.updateBond(d, id, { order, quadruple: undefined }));
   },
 
   setBondDoubleMode: (id: number, mode: NonNullable<Bond["doubleMode"]>) => {
@@ -1423,11 +1424,13 @@ function shownLists(scheme: ImportedScheme | undefined, first: number, open: Edi
 
 /**
  * A bond's change as the history names it: what the bond was made - single,
- * double or triple; wedged, hashed or plain - or, where it was made none of
+ * double, triple or quadruple; wedged, hashed or plain - or, where it was made none of
  * them (a double bond's line moved, a wedge turned round), a change of it.
  */
-export function bondChangeLabel(bond: Pick<Bond, "order" | "stereo"> | undefined, patch: Partial<Pick<Bond, "order" | "stereo">>): string {
-  if (patch.order != null && patch.order !== bond?.order) return `make bond ${({ 1: "single", 2: "double", 3: "triple" } as const)[patch.order]}`;
+export function bondChangeLabel(bond: Pick<Bond, "order" | "stereo" | "quadruple"> | undefined, patch: Partial<Pick<Bond, "order" | "stereo" | "quadruple">>): string {
+  const wasQuadruple = !!bond && isQuadruple(bond);
+  if (patch.order != null && isQuadruple({ order: patch.order, quadruple: patch.quadruple }) && !wasQuadruple) return "make bond quadruple";
+  if (patch.order != null && (patch.order !== bond?.order || (wasQuadruple && !patch.quadruple))) return `make bond ${({ 1: "single", 2: "double", 3: "triple" } as const)[patch.order]}`;
   const stereo = patch.stereo ?? bond?.stereo ?? "none";
   if (stereo !== (bond?.stereo ?? "none")) {
     if (stereo === "up") return "make bond wedged";

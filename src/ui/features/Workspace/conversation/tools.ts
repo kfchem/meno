@@ -27,6 +27,7 @@ import { levelOf } from "../../../../lib/calc/output";
 import { formulaOf } from "../../../../lib/io/coordinates";
 import { refText } from "../../../../lib/chem/reference";
 import { showsLabel } from "../../../../lib/chem/layout2d";
+import { bondingPairs, isQuadruple } from "../../../../lib/chem/perception/graph";
 import { styleOf } from "../../../../lib/chem/style";
 import { isElementSymbol } from "../../../../lib/roles/molblock";
 import type { WorkspaceDocument } from "../document";
@@ -130,6 +131,7 @@ function drawnAs(b: Model["bonds"][number]): string | null {
   if (b.dative) return `arrow from ${refText({ atom: b.a })}`;
   if (b.hydrogen) return "hydrogen bond";
   if (b.coordination) return "coordination";
+  if (isQuadruple(b)) return "quadruple bond";
   if (b.stereo === "up") return "wedge";
   if (b.stereo === "down") return "hashed wedge";
   if (b.stereo === "wavy") return "wavy";
@@ -203,7 +205,8 @@ export function structureRead(d: WorkspaceDocument, id: number, ids: readonly nu
       return {
         ref: refText({ bond: b.id }),
         atoms: [atom(b.a), atom(b.b)],
-        order: b.order,
+        // (a quadruple bond's four pairs, as it reads outside: inside it is a bond of order 3 that is said to be one)
+        order: bondingPairs(b),
         ...(way ? { drawn: way } : {}),
         ...(wedged ? { narrow: atom(narrowEnd(b, degree)) } : {}),
         ...(said === "E" || said === "Z" ? { ez: said } : said ? { axis: said } : {}),

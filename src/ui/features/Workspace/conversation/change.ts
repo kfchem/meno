@@ -30,7 +30,8 @@ import { isMarkdown } from "../../../../lib/text/markdown";
 import { readRef, refText } from "../../../../lib/chem/reference";
 import { readsAsNothing, labelRefused } from "../../../../lib/chem/abbreviations";
 import { isElementSymbol } from "../../../../lib/roles/molblock";
-import { bondKindOf, bondKindPatchOn, patchChangesNothing, type BondKindName } from "../utils/bondKinds";
+import { bondKindOf, bondKindPatchOn, patchChangesNothing, quadrupleNot, type BondKindName } from "../utils/bondKinds";
+import { isQuadruple } from "../../../../lib/chem/perception/graph";
 import { readLabel } from "../utils/labelTyping";
 import { degrees, narrowEnd } from "../chem/drawing";
 import { updateBond as bondUpdated } from "../document";
@@ -388,8 +389,11 @@ type SetWhat = keyof typeof SET_WHAT;
 export const DRAWN_KINDS: Readonly<Record<string, BondKindName>> = { plain: "single", wedge: "wedge", "hashed wedge": "hashed-wedge", wavy: "wavy", bold: "bold", hashed: "hashed", dashed: "dashed" };
 
 /** A bond's order by its name: what `set` makes a bond. Meno draws no aromatic bond of its own: a ring is drawn in single and double bonds. */
-export const ORDERS: Readonly<Record<string, 1 | 2 | 3>> = { single: 1, double: 2, triple: 3 };
+export const ORDERS: Readonly<Record<string, 1 | 2 | 3>> = { single: 1, double: 2, triple: 3, quadruple: 3 };
 const ORDER_NAMES = { 1: "single", 2: "double", 3: "triple" } as const;
+type OrderName = (typeof ORDER_NAMES)[1 | 2 | 3] | "quadruple";
+/** A bond's order by its name: a quadruple bond is held as one of order 3 (lib/chem/perception/graph `isQuadruple`). */
+const orderName = (b: Pick<Bond, "order" | "quadruple">): OrderName => (isQuadruple(b) ? "quadruple" : ORDER_NAMES[b.order]);
 
 /** The charge `set` gives an atom at most, either way: as far as a molfile's charge block reaches (lib/io: CTfile, M  CHG). */
 export const CHARGE_MOST = 15;
@@ -400,7 +404,7 @@ type Atom = Model["atoms"][number];
 /** What `set` will do, planned. */
 export type SetPlan =
   | { what: "drawn"; bond: Bond; drawn: string; patch: Partial<Bond>; wedge: boolean }
-  | { what: "order"; bond: Bond; word: "single" | "double" | "triple"; order: 1 | 2 | 3; patch: Partial<Bond> }
+  | { what: "order"; bond: Bond; word: OrderName; order: 1 | 2 | 3; patch: Partial<Bond> }
   | { what: "label"; atom: Atom; label: string }
   | { what: "charge"; atom: Atom; charge: number }
   | { what: "radical"; atom: Atom; on: boolean }
@@ -473,7 +477,7 @@ function planDrawn(page: WorkspaceDocument, bond: Bond, args: Record<string, unk
   const name = refText({ bond: bond.id });
   const drawn = args.drawn as string;
   if (bond.dative || bond.hydrogen || bond.coordination) return { ok: false, why: `${name} is not a plain single bond: only a single bond is drawn ${drawn === "plain" ? "as a plain line" : drawn} here` };
-  if (bond.order !== 1) return { ok: false, why: `${name} is a ${ORDER_NAMES[bond.order]} bond: only a single bond is drawn ${drawn === "plain" ? "as a plain line" : drawn} - make it single first, {"command": "set", "id": "${name}", "order": "single"}` };
+  if (bond.order !== 1) return { ok: false, why: `${name} is a ${orderName(bond)} bond: only a single bond is drawn ${drawn === "plain" ? "as a plain line" : drawn} - make it single first, {"command": "set", "id": "${name}", "order": "single"}` };
   const kind = DRAWN_KINDS[drawn];
   const wedge = kind === "wedge" || kind === "hashed-wedge";
   let patch = bondKindPatchOn(kind, bond, page.model.atoms, page.model.bonds);
@@ -490,17 +494,19 @@ function planDrawn(page: WorkspaceDocument, bond: Bond, args: Record<string, unk
 }
 
 /**
- * A bond's order (`set` "order"), as the bond's menu sets it (utils/bondKinds `bondKindPatchOn`: single, double, triple) - refused
- * where the page's own edit would move an atom (a projection's group drawn straight on: document `updateBond`), where an atom would
- * have more bonds than Meno reads it taking (chem/marks `marksOf`, the page's ring), and at an atom that stands for a group, whose H's
- * are written in its label. The H's of every other atom follow, as they do for any bond drawn.
+ * A bond's order (`set` "order"), as the bond's menu sets it (utils/bondKinds `bondKindPatchOn`: single, double, triple, and between two
+ * d-block metals quadruple: `quadrupleNot`) - refused where the page's own edit would move an atom (a projection's group drawn straight
+ * on: document `updateBond`), where an atom would have more bonds than Meno reads it taking (chem/marks `marksOf`, the page's ring), and
+ * at an atom that stands for a group, whose H's are written in its label. The H's of every other atom follow, as they do for any bond drawn.
  */
 function planOrder(page: WorkspaceDocument, bond: Bond, asked: string): Planned<SetPlan> {
   const name = refText({ bond: bond.id });
   const order = ORDERS[asked];
-  const word = ORDER_NAMES[order];
+  const word = asked as OrderName;
   if (bond.dative || bond.hydrogen || bond.coordination) return { ok: false, why: `${name} is not a plain bond between two atoms: its order is not changed here` };
-  if (bond.order === order) return { ok: false, why: `${name} is ${word} already: nothing was changed` };
+  if (orderName(bond) === word) return { ok: false, why: `${name} is ${word} already: nothing was changed` };
+  const not = word === "quadruple" ? quadrupleNot(bond, page.model.atoms) : null;
+  if (not) return { ok: false, why: `${name} was not made quadruple: Meno draws a quadruple bond ${not}` };
   const byId = new Map(page.model.atoms.map((a) => [a.id, a]));
   // (an atom that stands for a group - OMe, CO2H, R - has its H's written in its label: its bond keeps the order the label is written for)
   for (const end of [bond.a, bond.b]) {
@@ -604,7 +610,7 @@ export function makeSet(d: () => WorkspaceDocument, calls: PageCalls, scope: Sco
       const before = readHolding(d(), scope, bond.a);
       calls.updateBond(bond.id, p.patch);
       const now = d().model.bonds.find((b) => b.id === bond.id);
-      if (!now || now.order !== p.order) return { ok: false, why: "It could not be changed" };
+      if (!now || orderName(now) !== p.word) return { ok: false, why: "It could not be changed" };
       const after = readHolding(d(), scope, bond.a);
       // (its own E or Z, given always for a double bond - why none, where Meno says; then what reads otherwise: OH made O at a C=O)
       const said = after?.bonds.find((b) => b.ref === name);

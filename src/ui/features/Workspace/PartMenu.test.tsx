@@ -100,7 +100,7 @@ describe("a bond's menu", () => {
     expect(m.html).not.toContain("Other kinds");
     const open = menu(target({ kind: "bond", id: 2 }), { bondKind: { current: "dashed", choose: none } }).html;
     const other = open.match(/aria-label="Other kinds"[^>]*>(.*?)<\/div>/)?.[1] ?? "";
-    expect([...other.matchAll(/aria-label="([^"]+)"/g)].map((x) => x[1])).toEqual(["Wavy bond", "Bold bond", "Bold dashed bond", "Dashed bond", "Dative bond"]);
+    expect([...other.matchAll(/aria-label="([^"]+)"/g)].map((x) => x[1])).toEqual(["Quadruple bond", "Wavy bond", "Bold bond", "Bold dashed bond", "Dashed bond", "Dative bond"]);
     expect(open).toMatch(/aria-label="Dashed bond" aria-pressed="true"/);
     // (each as large as the first row's, its icon as large: the same square, nothing scaled down)
     const size = (html: string, name: string) => html.match(new RegExp(`aria-label="${name}"[^>]*style="([^"]+)"`))?.[1];
@@ -116,6 +116,18 @@ describe("a bond's menu", () => {
 });
 
 describe("a bond's kinds in its menu", () => {
+  it("show a kind the bond does not take as not to be pressed, and say why", () => {
+    const quadruple = (html: string) => html.match(/<button[^>]*aria-label="Quadruple bond"[^>]*>/)?.[0] ?? "";
+    const refused = menu(target({ kind: "bond", id: 2 }), { bondKind: { current: "bold", refused: { quadruple: "only between two d-block metals" }, choose: none } }).html;
+    expect(quadruple(refused)).toContain('disabled=""');
+    expect(quadruple(refused)).toContain('aria-description="Quadruple bond: only between two d-block metals"');
+    expect(refused).toContain('<span data-tip="Quadruple bond: only between two d-block metals"');
+    expect(refused.match(/<button[^>]*aria-label="Wavy bond"[^>]*>/)![0]).not.toContain("disabled=");
+    const taken = menu(target({ kind: "bond", id: 2 }), { bondKind: { current: "quadruple", refused: {}, choose: none } }).html;
+    expect(quadruple(taken)).toContain('aria-pressed="true"');
+    expect(quadruple(taken)).not.toContain("disabled=");
+  });
+
   const drawn = (icon: unknown) => renderToString(<>{icon}</>);
   it("draw the bond's own kind as it lies: a wedge narrow at the right turned end for end, a double bond's second line above or below", () => {
     for (const kind of ["wedge", "hashed-wedge"] as const) {

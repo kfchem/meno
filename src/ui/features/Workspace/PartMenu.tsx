@@ -397,6 +397,8 @@ export default function PartMenu({
     lie?: { narrowLeft: boolean; side: "upper" | "lower" | "center" };
     /** Whether the menu acts on that one bond alone: only then is each kind's key shown beside it - a key changes one bond. */
     one?: boolean;
+    /** The kinds it does not take, each with why, in words. */
+    refused?: Partial<Record<BondKindName, string>>;
   };
   /**
    * Where the bond right-clicked crosses another bond of its structure that no depth orders: which of the two is in front, said of the bond
@@ -1028,6 +1030,11 @@ export default function PartMenu({
   // that leave it, listed; which of two crossing bonds is in front; a chair fused on it
   // (the bond's own kind drawn as the bond lies - a wedge narrow where it is, a double bond's second line on its side - pressed
   //  again, one step on in its round; each kind's key beside it only where the menu acts on that one bond)
+  // (one of the other kinds, in the compact row: one the bond does not take is shown as not to be pressed, its reason in its tip)
+  const otherKind = (k: BondKindName): Item => {
+    const why = bondKind?.refused?.[k];
+    return { name: BOND_KIND_NAMES[k], keys: "", run: () => bondKind?.choose(k), icon: BOND_ICONS[k], checked: bondKind?.current === k, compact: true, ...(why ? { disabled: true, tip: `${BOND_KIND_NAMES[k]}: ${why}` } : {}) };
+  };
   const bondKinds: Item[] = bondKind
     ? [
         ...COMMON_BOND_KINDS.map((k): Item => ({
@@ -1038,7 +1045,7 @@ export default function PartMenu({
           checked: bondKind.current === k,
         })),
         { name: "More kinds of bond", keys: "", run: () => setMore((m) => !m), icon: BOND_ICONS.more, checked: more, keep: true },
-        ...OTHER_BOND_KINDS.map((k): Item => ({ name: BOND_KIND_NAMES[k], keys: "", run: () => bondKind.choose(k), icon: BOND_ICONS[k], checked: bondKind.current === k, compact: true })),
+        ...OTHER_BOND_KINDS.map(otherKind),
       ]
     : [];
   const bondOwn: Item[] = [
@@ -1448,7 +1455,7 @@ export default function PartMenu({
                   checked: bondKind.current === k,
                 })),
                 { name: "More kinds of bond", keys: "", run: () => setMore((m) => !m), icon: BOND_ICONS.more, checked: more, keep: true },
-                ...OTHER_BOND_KINDS.map((k): Item => ({ name: BOND_KIND_NAMES[k], keys: "", run: () => bondKind.choose(k), icon: BOND_ICONS[k], checked: bondKind.current === k, compact: true })),
+                ...OTHER_BOND_KINDS.map(otherKind),
               ]
             : []),
           ...[
@@ -1741,18 +1748,21 @@ export default function PartMenu({
           className="flex items-center gap-0.5 px-1 overflow-hidden"
         >
           {row2.map((item) => (
-            <button
-              key={item.name}
-              role="menuitem"
-              aria-label={item.name}
-              aria-pressed={item.checked}
-              data-tip={item.name}
-              onClick={run(item)}
-              className={`meno-press shrink-0 rounded-md flex items-center justify-center outline-none transition-colors duration-150 ease-meno ${item.checked ? "bg-gh-base text-gh-black" : "text-gh-black hover:bg-gh-base focus:bg-gh-base"}`}
-              style={{ width: ROW, height: ROW }}
-            >
-              {item.icon}
-            </button>
+            // (one not to be pressed says why from round it, as in the row above)
+            <span key={item.name} data-tip={item.disabled ? item.tip : item.name} className="shrink-0 flex">
+              <button
+                role="menuitem"
+                aria-label={item.name}
+                aria-pressed={item.checked}
+                aria-description={item.disabled ? item.tip : undefined}
+                disabled={item.disabled}
+                onClick={run(item)}
+                className={`meno-press shrink-0 rounded-md flex items-center justify-center outline-none transition-colors duration-150 ease-meno disabled:pointer-events-none disabled:text-gh-line ${item.checked ? "bg-gh-base text-gh-black" : "text-gh-black hover:bg-gh-base focus:bg-gh-base"}`}
+                style={{ width: ROW, height: ROW }}
+              >
+                {item.icon}
+              </button>
+            </span>
           ))}
         </motion.div>
       )}

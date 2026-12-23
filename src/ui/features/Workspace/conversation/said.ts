@@ -36,7 +36,7 @@ const KIND_SAID: Record<string, string> = { "reaction arrow": "a reaction arrow"
 function setSaid(a: Args): string {
   const own = (k: string) => a[k] !== undefined;
   if (own("label") && textOf(a, "label")) return `Labelled an atom ${textOf(a, "label")}`;
-  if (own("order") && ["single", "double", "triple"].includes(textOf(a, "order"))) return `Made a bond ${textOf(a, "order")}`;
+  if (own("order") && ["single", "double", "triple", "quadruple"].includes(textOf(a, "order"))) return `Made a bond ${textOf(a, "order")}`;
   if (own("drawn") && Object.prototype.hasOwnProperty.call(DRAWN_SAID, textOf(a, "drawn"))) return `Drew a bond as ${DRAWN_SAID[textOf(a, "drawn")]}`;
   if (typeof a.charge === "number" && Number.isInteger(a.charge)) return a.charge === 0 ? "Took an atom's charge away" : `Gave an atom a charge of ${chargeSaid(a.charge)}`;
   if (a.radical === true) return "Gave an atom an unpaired electron";
