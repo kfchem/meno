@@ -38,8 +38,9 @@ R・S、E・Zの表示を選んでも記号が決まらない原子や二重結�
 - 「No R or S: this N does not keep a configuration.」
 - 「No R or S: drawn the way round its rings cannot take (in,out, or joined trans).」
 - 「No R or S: the structure is too large to work it out.」
+- 「No R or S: it was not worked out in time.」：時間内に決まらなかった場合です。構造式を変更すると、もう一度調べます。
 
-SMILESを入力または貼り付けて読み込んだ構造式に未指定の立体配置がある場合は、キャンバス（ワークスペースの作業領域）に配置されるときに「1 stereocentre not specified」のような通知が表示されます。
+SMILESを入力または貼り付けて読み込んだ構造式に未指定の立体配置がある場合は、キャンバス（ワークスペースの作業領域）に配置された後に「1 stereocentre not specified」のような通知が表示されます。非常に大きな構造式では、「Whether it leaves any stereochemistry open was not worked out.」と表示されることがあります。その場合は、未指定の立体配置がないかをご自身で確認してください。
 
 鏡像でEとZが入れ替わる二重結合では、ポインターを合わせるとその旨が「This Z becomes E in the mirror image: the two groups at one of its ends are mirror images of each other.」と表示されます。
 
