@@ -2942,7 +2942,13 @@ All hover-based, as above.
   unit by unit as it is read, each group spelled as typed: PtBu3 (read as
   tri-tert-butylphosphine) is drawn tBu3P there, NiPr2 iPr2N, NHtBu tBuHN
   as NHBoc is BocHN - the atom always on the bond, never a Pt or an Ni
-  (`readUnits`, `lib/chem/abbreviations`). Typed with the atom last, as a
+  (`readUnits`, `lib/chem/abbreviations`). A longer formula is split by the
+  atoms it is read as (`labelUnits`): each unit is the longest name that
+  stands there, but in a label read as a group never one whose atoms are
+  not the group's - the NHS of NHSO2Me is an N, an H and an S, no
+  N-hydroxysuccinimide, so that at a left end it is MeO2SHN, NHSiMe3 is
+  Me3SiHN and COsBu sBuOC. A name alone, and a name within what Meno
+  does not read, stays whole (NHS). Typed with the atom last, as a
   chemist writes it on a bond's left - Ph3P, tBu3P, Cy3P, (MeO)3P - it is
   drawn as typed at a left end and turned round at a right end, PPh3,
   PtBu3, PCy3, P(OMe)3: the atom on the bond whichever way it was typed,

@@ -3,8 +3,10 @@
 import { describe, expect, it } from "vitest";
 import { buildTextLabels, type Atom, type Bond } from "./layout2d";
 import { acsWorldOptions } from "./acs";
-import { ABBREVIATIONS, GROUPS, abbreviationOf, abbreviationStructure, labelUnits, readUnits, turnedLabel } from "./abbreviations";
+import { ABBREVIATIONS, GROUPS, abbreviationOf, abbreviationStructure, labelRuns, labelUnits, readUnits, setCustomAbbreviations, turnedLabel } from "./abbreviations";
+import { ELEMENTS } from "./elements";
 import { LIGANDS } from "./ligands";
+import { REAGENT_UNITS } from "./reagents";
 
 const L = 1.5;
 /** A label on the end of a two-carbon chain, its bond at the label's right (a left end) or at its left: the text and the run on the atom. */
@@ -186,5 +188,101 @@ describe("a pseudohalide and a prefixed phosphine at a left end, together", () =
     expect(drawn("NCS", true)).toEqual({ text: "SCN", atom: "N" });
     expect(drawn("SCN", true)).toEqual({ text: "NCS", atom: "S" });
     expect(drawn("P(o-Tol)3", true)).toEqual({ text: "(o-Tol)3P", atom: "P" });
+  });
+});
+
+// The letters of a reagent's, a ligand's or an element's name within a longer formula are that formula's atoms: the NHS of NHSO2Me
+// is N, H and S, not N-hydroxysuccinimide. Known from outside the split: the atoms of the units, together, are the atoms the reader
+// gives the whole label, and the atom at the bond is its bonded one.
+describe("a name's letters within a longer label", () => {
+  it.each([
+    // (NHS, N-hydroxysuccinimide)
+    ["NHSO2CF3", "F3CO2SHN", "N"],
+    ["NHSO2Me", "MeO2SHN", "N"],
+    ["NHSO2Ph", "PhO2SHN", "N"],
+    ["NHSiMe3", "Me3SiHN", "N"],
+    ["NHSMe", "MeSHN", "N"],
+    ["CONHSO2Me", "MeO2SHNOC", "C"],
+    ["CH2NHSO2Me", "MeO2SHNH2C", "C"],
+    ["SO2NHSO2Me", "MeO2SHNO2S", "S"],
+    // (CDI, carbonyldiimidazole; COD, cyclooctadiene: their D deuterium)
+    ["CDI2", "I2DC", "C"],
+    ["CODMe2", "Me2DOC", "C"],
+    // (an element's symbol: osmium, copernicium, nickel, platinum)
+    ["COsBu", "sBuOC", "C"],
+    ["COs-Bu", "s-BuOC", "C"],
+    ["SOsBu", "sBuOS", "S"],
+    ["CnPrO", "OnPrC", "C"],
+    ["NiPrH", "HiPrN", "N"],
+    ["PtBuH", "HtBuP", "P"],
+  ])("%s is drawn %s at a left end, %s on the bond at both ends", (typed, left, atom) => {
+    expect(drawn(typed, true)).toEqual({ text: left, atom });
+    expect(drawn(typed, false)).toEqual({ text: typed, atom });
+  });
+
+  it("a label that begins and ends with its bonded element is bonded at the first: NMeCN never by its nitrile", () => {
+    for (const [typed, left] of [["NMeCN", "NCMeN"], ["NHCN", "NCHN"], ["NPhCN", "NCPhN"]]) {
+      expect(readUnits(typed)?.[0] ?? labelUnits(typed)[0]).toBe("N");
+      expect(drawn(typed, false)).toEqual({ text: typed, atom: "N" });
+      expect(drawn(typed, true)).toEqual({ text: left, atom: "N" });
+    }
+    // (the same from either end: as it was)
+    expect(drawn("OCHO", true)).toEqual({ text: "OCHO", atom: "O" });
+  });
+
+  it("a ring's position before a group is no count: NH2-Naph is N, H and 2-Naph", () => {
+    expect(labelUnits("NH2-Naph")).toEqual(["N", "H", "2-Naph"]);
+    expect(labelRuns("NH2-Naph").some((r) => r.sub)).toBe(false);
+    expect(drawn("NH2-Naph", true)).toEqual({ text: "2-NaphHN", atom: "N" });
+    expect(labelUnits("NH2")).toEqual(["N", "H2"]);
+  });
+
+  it("a name alone, or within what Meno does not read, stays whole", () => {
+    expect(labelUnits("NHS")).toEqual(["NHS"]);
+    expect(labelUnits("CO2NHS")).toEqual(["C", "O2", "NHS"]);
+    expect(labelUnits("EDC/NHS")).toEqual(["EDC", "/", "NHS"]);
+    expect(labelUnits("Ni(COD)2")).toEqual(["Ni", "(COD)2"]);
+    expect(drawn("CO2NHS", true).text).toBe("CO2NHS");
+    // (its digits no counts)
+    expect(labelRuns("T3P")).toEqual([{ text: "T3P" }]);
+  });
+
+  it("a group of the person's own is read within a longer formula as soon as it is given, and no more once it is taken away", () => {
+    expect(labelUnits("NHSO2Qx")).toEqual(["NHS", "O2", "Qx"]);
+    setCustomAbbreviations([{ label: "Qx", smiles: "*c1ccccc1", name: "a phenyl", role: "protecting" }]);
+    try {
+      expect(labelUnits("NHSO2Qx")).toEqual(["N", "H", "S", "O2", "Qx"]);
+      expect(drawn("NHSO2Qx", true)).toEqual({ text: "QxO2SHN", atom: "N" });
+    } finally {
+      setCustomAbbreviations([]);
+    }
+    expect(labelUnits("NHSO2Qx")).toEqual(["NHS", "O2", "Qx"]);
+  });
+
+  it("each reagent's short name before and after common pieces: the units hold the atoms the label is read as", () => {
+    const symbols = new Set(ELEMENTS.map((e) => e.symbol));
+    const atomsOf = (t: string) => abbreviationStructure(t)?.atoms.filter((a) => a.el !== "H").map((a) => a.el);
+    /** The atoms of one unit, its count with it - by the tables alone. */
+    const held = (unit: string): string[] => {
+      const [, name, n] = /^(.*?)(\d*)$/.exec(unit)!;
+      const whole = n && !symbols.has(name) ? atomsOf(unit) : undefined;
+      if (whole) return whole;
+      const one = name === "H" || name === "D" ? [] : symbols.has(name) ? [name] : (atomsOf(name) ?? ["?"]);
+      return Array.from({ length: Number(n || 1) }, () => one).flat();
+    };
+    const wrong: string[] = [];
+    let looked = 0;
+    for (const u of REAGENT_UNITS.filter((x) => x.length <= 4))
+      for (const before of ["", "CO", "SO2", "CH2", "O", "S", "N", "CONH", "CH2CH2"])
+        for (const after of ["Me", "Et", "Ph", "CF3", "Me3", "O2Me", "O2CF3", "iMe3", "OH", "H"]) {
+          const label = before + u + after;
+          const a = abbreviationOf(label);
+          if (!a || a.kind) continue;
+          looked++;
+          const units = labelUnits(label);
+          if (units.join("") !== label || units.flatMap(held).sort().join(" ") !== atomsOf(label)!.sort().join(" ")) wrong.push(`${label}: ${units.join(" ")}`);
+        }
+    expect(looked).toBeGreaterThan(200);
+    expect(wrong).toEqual([]);
   });
 });
