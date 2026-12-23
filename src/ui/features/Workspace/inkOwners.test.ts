@@ -117,9 +117,10 @@ describe("whose each piece of a drawing is", () => {
     expect(of.under).toEqual([1, 8]);
   });
 
-  it("is told in a drawing laid out whole, for a bracket round a part of it", () => {
+  it.each([0, 1])("is told in a drawing laid out whole, for a bracket round a part of one of its two structures (%i)", (which) => {
     const m = row([cholesterol, cholesterol], 6);
-    m.atoms[3] = { ...m.atoms[3], sgroups: [{ id: 1, kind: "generic", label: "" }] } as unknown as Atom;
+    const k = 3 + which * cholesterol.atoms.length;
+    m.atoms[k] = { ...m.atoms[k], sgroups: [{ id: 1, kind: "generic", label: "" }] } as unknown as Atom;
     const { atoms, layout, of } = owners(m);
     expect(layout.parts).toBeUndefined();
     const n = cholesterol.atoms.length;
