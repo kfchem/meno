@@ -164,7 +164,8 @@ function plainIn(model: Model): ReadonlySet<number> {
 
 /** `drawn` with each arrow's atom map of that arrow's own structures: another's given its own, or left out and said (`leftOut`) with the numbers and reacting centres it showed. */
 export function mapsOfOwnArrows(drawn: Drawn): Drawn {
-  const mapped = (drawn.arrows ?? []).filter((a): a is Mapped => !!a.atomMap);
+  // (in the order they were drawn, by id: a copy's record lists its arrows in another)
+  const mapped = (drawn.arrows ?? []).filter((a): a is Mapped => !!a.atomMap).sort((p, q) => p.id - q.id);
   if (!mapped.length) return drawn;
   const model: Model = { atoms: drawn.atoms, bonds: drawn.bonds };
   const pluses = drawn.pluses ?? [];

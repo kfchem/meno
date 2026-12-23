@@ -351,6 +351,9 @@ describe("pages on which an arrow or a structure was moved, or a structure delet
     expect(mapsShown(page.d)).toEqual(mapsAfresh(page.d));
     const again = opened(workspaceText(page.e.st()));
     expect([held(again.d.arrows), again.left, mapsShown(again.d)]).toEqual([own, 0, mapsShown(page.d)]);
+    // (and whichever arrow is listed first, as a copy's record lists those chosen: the first is the one drawn first)
+    const other = opened(savedOf({ ...pages[name], arrows: [...pages[name].arrows].reverse() }));
+    expect([held([...other.d.arrows].reverse()), other.left]).toEqual([own, page.left]);
   });
 
   it("a hydride is an atom of its metal's structure: without the one drawn since, the copy is the map's and has its own", () => {
