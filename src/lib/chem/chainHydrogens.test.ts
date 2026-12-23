@@ -329,14 +329,26 @@ describe("where the hydrogens stand", () => {
       return { h, m, near, kind: `${el}${flat ? " flat" : ""}${r.charges.get(h.on) ? "+" : ""}`, sisters: r.hydrogens.filter((o) => o.on === h.on && o !== h) };
     });
   });
-  it("at the length of each bond, by its element, its shape and its charge", () => {
-    const LENGTHS: Record<string, number> = { C: 1.09, "C flat": 1.08, "N flat": 1.01, "N flat+": 1.01, "N+": 1.03, O: 0.97, S: 1.34 };
+  it("at the length of each bond, by its element and its shape", () => {
+    const LENGTHS: Record<string, number> = { C: 1.09, "C flat": 1.08, "N flat": 1.01, "N flat in a charged group": 1.02, "N+": 1.01, O: 0.97, S: 1.34 };
     const seen = new Set<string>();
+    // (a charged arginine's three nitrogens and a charged histidine's two are alike, whichever of them the charge is drawn on)
+    const charged = /^(NE|NH1|NH2|ND1|NE2)$/;
     for (const { h, m, kind } of all) {
-      expect(apart(h, m.atoms[h.on])).toBeCloseTo(LENGTHS[kind], 6);
-      seen.add(kind);
+      const bp = m.biopolymer;
+      const of = ["ARG", "HIS"].includes(bp.residues[bp.residueOf[h.on]].name) && charged.test(bp.names[h.on]) ? "N flat in a charged group" : kind;
+      expect(apart(h, m.atoms[h.on])).toBeCloseTo(LENGTHS[of], 6);
+      seen.add(of);
     }
     expect([...seen].sort()).toEqual(Object.keys(LENGTHS).sort());
+  });
+  it("at an uncharged group's length on an uncharged arginine and histidine", () => {
+    const m = inventedChain([{ name: "GLY" }, { name: "ARG" }, { name: "HIS" }, { name: "GLY", end: true }]);
+    for (const [arg, his] of [["ne", "delta"], ["nh1", "epsilon"], ["nh2", "delta"]]) {
+      const on = put(m, { arg, his }).hydrogens.filter((h) => /^(NE|NH1|NH2|ND1|NE2)$/.test(m.biopolymer.names[h.on]));
+      expect(on.length).toBe(5);
+      for (const h of on) expect(apart(h, m.atoms[h.on])).toBeCloseTo(1.01, 6);
+    }
   });
   it("at the ideal angle to a tip's one neighbour: 109.5 degrees, a flat atom's 120, a thiol's 96.5", () => {
     for (const { h, m, near, kind } of all) if (near.length === 1) expect(angle(m.atoms[near[0]], m.atoms[h.on], h)).toBeCloseTo(kind === "S" ? 96.5 : kind.includes("flat") ? 120 : 109.47, 4);

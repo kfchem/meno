@@ -514,13 +514,14 @@ export function chainHydrogens(m: ChainMolecule, chosen: Chosen): ChainHydrogens
       if (!count) continue;
       const el = m.atoms[i].el;
       const shape: Shape = d.flat(n) ? "flat" : "tetrahedral";
-      const length = lengthOf(el, shape, d.charges.get(n) ?? 0);
+      const inside = d.nearOf(n);
+      // (a charged group's nitrogens are alike, whichever of them its charge is drawn on)
+      const length = lengthOf(el, shape, [n, ...inside.flatMap((o) => d.nearOf(o))].some((o) => (d.charges.get(o) ?? 0) > 0));
       const names = hydrogenNames(g.kind, n, count);
       const give = (points: readonly Point[]) => {
         on.set(i, points.map((p, k) => ({ on: i, name: names[k], x: p.x, y: p.y, z: p.z })));
         for (const p of points) around.put(p, "H", -1);
       };
-      const inside = d.nearOf(n);
       const beside: Point[] = [...inside.map(point), ...(g.out.get(n) ?? []).map((j) => m.atoms[j]), ...(g.metals.get(n) ?? []).map((j) => m.atoms[j])];
       if (beside.length > 1) {
         if (count === 2) give(pairOn(m.atoms[i], [beside[0], beside[1]], length));

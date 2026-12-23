@@ -3089,9 +3089,18 @@ formula). Pure logic in `utils/completeness.ts`, the requests in
     unknown (`chainOrders` *chosen*); the dictionary, asked afterwards,
     leaves a residue so given as it was chosen.
   - **Where a hydrogen stands** (`lib/chem/placeHydrogens.ts`). At the
-    length between the nuclei, by its atom's element, shape and charge: C-H
-    1.09 Å, on a flat carbon 1.08; N-H 1.01, on an ammonium 1.03; O-H 0.97;
-    S-H 1.34. An atom with two neighbours or three has its hydrogens in the
+    length between the nuclei, by its atom's element and shape: C-H 1.09 Å,
+    on a flat carbon 1.08; N-H 1.01, on a flat nitrogen of a charged group
+    (a charged arginine's, a histidine's with both hydrogens) 1.02; O-H
+    0.97; S-H 1.34. They were checked against the ideal shapes the wwPDB's
+    Chemical Component Dictionary gives the twenty amino acids and nine
+    nucleotides of RNA and DNA. The median of each kind agrees to 0.01 Å,
+    but for a flat nitrogen of an uncharged group: most of the
+    dictionary's are near 0.97 Å and the others near 1.02, by the
+    component and not by its chemistry. Meno's is an amine's there, 1.01:
+    these hydrogens go on into calculations, and 0.97 is short for the
+    distance between the two nuclei.
+    An atom with two neighbours or three has its hydrogens in the
     room they leave: opposite them, or a tetrahedron's angle apart across
     them. One at the end of a chain has them at its own angle to the bond -
     109.47°, 120° on a flat atom, 96.5° on a sulfur - and staggered. A

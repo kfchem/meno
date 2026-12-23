@@ -16,16 +16,16 @@ export type Point = { x: number; y: number; z: number };
 export type Shape = "tetrahedral" | "flat";
 
 /**
- * How long a bond to hydrogen is, in ångströms, by the element, its shape
- * and its charge: between the nuclei, as neutron diffraction and microwave
- * spectra place them (methane's 1.09, benzene's 1.08, ammonia's 1.01, an
- * ammonium's 1.03, an alcohol's 0.97, a thiol's 1.34), to 0.01 Å - not the
+ * How long a bond to hydrogen is, in ångströms, by the element and its
+ * shape, and for a flat nitrogen by whether its group is charged (a
+ * guanidinium, an imidazolium): between the nuclei, to 0.01 Å - not the
  * shorter lengths an X-ray structure is refined with, which stand for a
- * hydrogen's electrons.
+ * hydrogen's electrons. Where they come from, and how they were checked:
+ * docs/WORKSPACE.md, *Where a hydrogen stands*.
  */
-export function lengthOf(el: string, shape: Shape, charge = 0): number {
+export function lengthOf(el: string, shape: Shape, charged = false): number {
   if (el === "C") return shape === "flat" ? 1.08 : 1.09;
-  if (el === "N") return charge > 0 && shape === "tetrahedral" ? 1.03 : 1.01;
+  if (el === "N") return shape === "flat" && charged ? 1.02 : 1.01;
   if (el === "O") return 0.97;
   if (el === "S") return 1.34;
   throw new Error(`No length is known here for a bond from ${el} to hydrogen.`);
