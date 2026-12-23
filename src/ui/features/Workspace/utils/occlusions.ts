@@ -7,6 +7,7 @@
  */
 import { LINE_TERMS, OCCLUSION_REACH_ANGSTROM, occlusionOf, type Occlusion } from "./occlusion3d";
 import { WORLD_PER_ANGSTROM, type BondLine } from "./molecule3d";
+import { keptWorker, LetGo } from "../../../../lib/work/keptWorker";
 
 /** The reach, in the page's units. */
 const REACH = OCCLUSION_REACH_ANGSTROM * WORLD_PER_ANGSTROM;
@@ -27,7 +28,8 @@ function linesKey(lines: Float32Array): string {
   return `${lines.length}:${h}`;
 }
 
-type Entry = Occlusion | Promise<Occlusion>;
+/** What is kept: its occlusion, or why it did not come. */
+type Entry = Occlusion | { why: Error };
 const kept = new WeakMap<Float32Array, WeakMap<Float32Array, Map<string, Entry>>>();
 function entries(places: Float32Array, radii: Float32Array): Map<string, Entry> {
   let byRadii = kept.get(places);
@@ -40,7 +42,7 @@ function entries(places: Float32Array, radii: Float32Array): Map<string, Entry> 
 /** Its occlusion if it has been worked out already. */
 export function occlusionKnown(places: Float32Array, radii: Float32Array, lines: Float32Array): Occlusion | undefined {
   const e = entries(places, radii).get(linesKey(lines));
-  return e && !(e instanceof Promise) ? e : undefined;
+  return e && !("why" in e) ? e : undefined;
 }
 
 /** Its occlusion now - worked out here, if it has not been: for a picture, which is made at once. */
@@ -52,30 +54,35 @@ export function occlusionNow(places: Float32Array, radii: Float32Array, lines: F
   return o;
 }
 
-let worker: Worker | null = null;
-let next = 1;
-const pending = new Map<number, (o: Occlusion) => void>();
+/** The longest one frame's may take the worker, in ms. */
+const MOST_MS = 30_000;
+type Question = { places: Float32Array; radii: Float32Array; lines: Float32Array; reach: number };
+const worker = keptWorker<Question, Occlusion>(() => new Worker(new URL("./occlusionWorker.ts", import.meta.url), { type: "module" }), { most: MOST_MS });
 
-/** Its occlusion, asked of the worker - once, however often it is asked for. */
-export function askOcclusion(places: Float32Array, radii: Float32Array, lines: Float32Array): Promise<Occlusion> {
+/**
+ * Its occlusion, asked of the worker while somebody waits for it (`signal`) - once, however often it is asked for; refused where it did
+ * not come, and then not worked out again.
+ */
+export function askOcclusion(places: Float32Array, radii: Float32Array, lines: Float32Array, signal?: AbortSignal): Promise<Occlusion> {
   const byLines = entries(places, radii);
   const key = linesKey(lines);
-  const e = byLines.get(key);
-  if (e) return Promise.resolve(e);
-  if (!worker) {
-    worker = new Worker(new URL("./occlusionWorker.ts", import.meta.url), { type: "module" });
-    worker.onmessage = (m: MessageEvent<{ id: number } & Occlusion>) => {
-      const done = pending.get(m.data.id);
-      pending.delete(m.data.id);
-      done?.({ atoms: m.data.atoms, bonds: m.data.bonds });
-    };
-  }
-  const id = next++;
-  const asked = new Promise<Occlusion>((resolve) => pending.set(id, resolve)).then((o) => {
-    byLines.set(key, o);
-    return o;
-  });
-  byLines.set(key, asked);
-  worker.postMessage({ id, places, radii, lines, reach: REACH });
-  return asked;
+  const had = byLines.get(key);
+  if (had) return "why" in had ? Promise.reject(had.why) : Promise.resolve(had);
+  const job = `${idOf(places)} ${idOf(radii)} ${key}`;
+  return worker.ask({ places, radii, lines, reach: REACH }, { key: job, signal }).then(
+    ({ atoms, bonds }) => {
+      const o = { atoms, bonds };
+      byLines.set(key, o);
+      return o;
+    },
+    (why: Error) => {
+      if (!(why instanceof LetGo)) byLines.set(key, { why });
+      throw why;
+    },
+  );
 }
+
+/** A number for each array asked about, for as long as there is one: what a question under way is told by. */
+const numbers = new WeakMap<Float32Array, number>();
+let numbered = 0;
+const idOf = (of: Float32Array): number => numbers.get(of) ?? (numbers.set(of, ++numbered), numbered);

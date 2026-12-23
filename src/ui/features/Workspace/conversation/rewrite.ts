@@ -17,6 +17,7 @@ import { rewritten, type DraftAsked, type Drafted } from "./rewriteDraft";
 import { inScope, structureHolding, type Scope } from "./scope";
 import { NO_SUCH, structureRead } from "./tools";
 import { triedNow } from "../../../tried";
+import { keptWorker } from "../../../../lib/work/keptWorker";
 
 /** A call that works: what a refusal ends with. */
 export const REWRITE_EXAMPLE = '{"command": "rewrite", "id": "structure:1", "smiles": "[CH3:1][CH2:2][O:3]C(C)=O"}';
@@ -84,42 +85,17 @@ export function planRewrite(page: WorkspaceDocument, scope: Scope, args: Record<
   return plannedFrom(a.name, a.atoms, rewritten(model, nextId, ids, name, text, where));
 }
 
-type Answer = { id: number; ok: true; drafted: Drafted } | { id: number; ok: false; error: string };
+/** The longest one draft may take, in ms: a large structure's layout, its read-back and its identity take a few seconds. */
+const MOST_MS = 60_000;
+const worker = keptWorker<{ asked: DraftAsked }, { drafted: Drafted }>(() => new Worker(new URL("./rewriteWorker.ts", import.meta.url), { type: "module" }), { most: MOST_MS });
 
-let worker: Worker | null = null;
-let draftsAsked = 0;
-const waiting = new Map<number, { done: (d: Drafted) => void; fail: (e: Error) => void }>();
-
-function started(): Worker {
-  if (worker) return worker;
-  const w = new Worker(new URL("./rewriteWorker.ts", import.meta.url), { type: "module" });
-  w.onmessage = (e: MessageEvent<Answer>) => {
-    const a = e.data;
-    const one = waiting.get(a.id);
-    if (!one) return;
-    waiting.delete(a.id);
-    if (a.ok) one.done(a.drafted);
-    else one.fail(new Error(a.error));
-  };
-  w.onerror = (e) => {
-    // (a worker that fails to run fails all it was asked: drafted here instead)
-    for (const one of waiting.values()) one.fail(new Error(e.message || "the rewrite's worker stopped"));
-    waiting.clear();
-    worker = null;
-  };
-  worker = w;
-  return w;
-}
-
-/** A draft made in the worker - here, where there are no workers (tests), or where the worker fails. */
+/** A draft made in the worker - here, where there are no workers (tests); refused, saying so, where none came. */
 function draftedOffThread(d: DraftAsked): Promise<Drafted> {
-  const here = () => rewritten(d.model, d.nextId, d.ids, d.name, d.text, d.where);
-  if (typeof Worker === "undefined") return Promise.resolve().then(here);
-  return new Promise<Drafted>((done, fail) => {
-    const id = ++draftsAsked;
-    waiting.set(id, { done, fail });
-    started().postMessage({ id, asked: d });
-  }).catch(here);
+  if (typeof Worker === "undefined") return Promise.resolve().then(() => rewritten(d.model, d.nextId, d.ids, d.name, d.text, d.where));
+  return worker.ask({ asked: d }).then(
+    (a) => a.drafted,
+    (e: Error) => ({ ok: false, said: `the new form of ${d.name} was not worked out: ${e.message}`, more: "" }),
+  );
 }
 
 /** `rewrite` planned as `planRewrite` plans it, its draft made off the drawing's thread: the turn waits on it, and the page is not held. */
