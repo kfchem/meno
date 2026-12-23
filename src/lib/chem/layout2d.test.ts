@@ -966,6 +966,11 @@ describe("how far a bond reaches off its own line", () => {
     expect(reachOf({ a1: 0, a2: 1, order: 1, stereo: "wavy" }).right2).toBeCloseTo(line + o.wavyAmpPx, 9);
   });
 
+  it("reaches a quadruple bond's outer lines, a step and a half out where a triple bond's are a step", () => {
+    const r = reachOf({ a1: 0, a2: 1, order: 3, quadruple: true });
+    for (const side of [r.left1, r.right1, r.left2, r.right2]) expect(side).toBeCloseTo(line + 1.5 * o.tripleOffsetPx, 9);
+  });
+
   it("gives every bond one, in the bonds' order", () => {
     const three: Atom[] = [...pair, { id: 3, x: 2.8, y: 0.75, el: "C" }];
     const { reach } = layoutMolecule(
@@ -2400,6 +2405,40 @@ describe("where bonds crowd each other", () => {
       expect(l.x1).toBeCloseTo(middle.x1, 9);
       expect(l.x2).toBeCloseTo(middle.x2, 9);
     }
+  });
+
+  it("draws a quadruple bond as four lines, as far apart as a triple bond's three, none on the bond's axis and no cap there", () => {
+    const o = opts({ joinStyle: "round" });
+    const atoms: Atom[] = [
+      { id: 1, x: 0, y: 0, el: "C" },
+      { id: 2, x: 1.5, y: 0, el: "C" },
+    ];
+    const at = (bond: Partial<Bond>) => {
+      const { lines } = buildAllPrimitives(atoms, [{ a1: 0, a2: 1, order: 3, stereo: "none", ...bond }], o, 40);
+      for (const l of lines) expect([l.x1, l.x2, l.y2 - l.y1]).toEqual([0, 1.5, 0]);
+      return lines.map((l) => l.y1).sort((p, q) => p - q);
+    };
+    const three = at({});
+    const four = at({ quadruple: true });
+    expect([three.length, four.length]).toEqual([3, 4]);
+    const step = three[1] - three[0];
+    [-1.5, -0.5, 0.5, 1.5].forEach((k, i) => expect(four[i]).toBeCloseTo(k * step, 9));
+    // (the word on a bond of another order draws nothing else)
+    expect(at({ order: 1, quadruple: true })).toHaveLength(1);
+    const caps = (bond: Partial<Bond>) => joinsAtAtoms(atoms, [{ a1: 0, a2: 1, order: 3, ...bond }], o, new Map([[0, 1], [1, 1]])).caps.size;
+    expect([caps({}), caps({ quadruple: true })]).toEqual([2, 0]);
+  });
+
+  it("rounds off a quadruple bond's four lines beside its atoms' labels, and nothing on the axis between them", () => {
+    const o = opts({ joinStyle: "round" });
+    const atoms: Atom[] = [
+      { id: 1, x: 0, y: 0, el: "Re" },
+      { id: 2, x: 3, y: 0, el: "Re" },
+    ];
+    const rounded = (bond: Partial<Bond>) => buildAllPrimitives(atoms, [{ a1: 0, a2: 1, order: 3, stereo: "none", ...bond }], o, 40).fills.map((f) => f.c.y);
+    expect(rounded({}).filter((y) => Math.abs(y) < 1e-9)).toHaveLength(2);
+    expect(rounded({ quadruple: true })).toHaveLength(8);
+    expect(rounded({ quadruple: true }).filter((y) => Math.abs(y) < 1e-9)).toEqual([]);
   });
 
   it("keeps a wedge's join filled where only wedges meet", () => {

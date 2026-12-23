@@ -18,6 +18,7 @@ import { unitsAtBond } from "./ligandsNotStated";
 import { ELEMENTS } from "./elements";
 import { NOMINAL_BOND_LENGTH } from "./acs";
 import { metal, notMetal } from "./perception/elements";
+import { bondingPairs, isQuadruple } from "./perception/graph";
 import { readUnits } from "./abbreviations";
 import { factsOf } from "./perception/facts";
 import { runsOf } from "./perception/stereo/runs";
@@ -774,7 +775,7 @@ export function bondReach(
         : (toWorld(opts.wedgeWidthPx, zoom, units) * 2) / 3) / 2;
     return even(Math.max(line, bold));
   }
-  if (bond.order === 3) return even(toWorld(opts.tripleOffsetPx, zoom, units) + line);
+  if (bond.order === 3) return even(outermost(bond) * toWorld(opts.tripleOffsetPx, zoom, units) + line);
   if (bond.order === 2) {
     const offsets = doubleOffsets(bond, toWorld(opts.doubleOffsetPx, zoom, units), doubleSides);
     // (a double bond with one line off its axis has its other line on it)
@@ -1380,31 +1381,18 @@ function aroundOrigin(hull: readonly Vec2[]): boolean {
   }
   return sign !== 0;
 }
-function buildTripleLines(
-  p1: Vec2,
-  p2: Vec2,
-  offsetWorld: number
-): [LineSeg, LineSeg, LineSeg] {
-  const dir = vsub(p2, p1);
-  const n = vnorm(vperp(dir));
-  const o = vscale(n, offsetWorld);
-  return [
-    {
-      x1: p1.x + o.x,
-      y1: p1.y + o.y,
-      x2: p2.x + o.x,
-      y2: p2.y + o.y,
-      widthPx: 0,
-    },
-    { x1: p1.x, y1: p1.y, x2: p2.x, y2: p2.y, widthPx: 0 },
-    {
-      x1: p1.x - o.x,
-      y1: p1.y - o.y,
-      x2: p2.x - o.x,
-      y2: p2.y - o.y,
-      widthPx: 0,
-    },
-  ];
+/**
+ * Where the lines of a bond of order 3 lie either side of its axis, in steps of the room between two of them: a triple bond's, one on the
+ * axis and one either side; a quadruple bond's, two either side and none on it.
+ */
+const multipleLines = (b: { order: number; quadruple?: boolean }): readonly number[] => (isQuadruple(b) ? [1.5, 0.5, -0.5, -1.5] : [1, 0, -1]);
+/** How far from its axis the outermost of them lies, in the same steps. */
+const outermost = (b: { order: number; quadruple?: boolean }): number => multipleLines(b)[0];
+
+/** The lines of a bond of order 3 from `p1` to `p2`, each `steps` of `offsetWorld` beside its axis (`multipleLines`). */
+function buildParallelLines(p1: Vec2, p2: Vec2, offsetWorld: number, steps: readonly number[], widthPx: number): LineSeg[] {
+  const o = vscale(vnorm(vperp(vsub(p2, p1))), offsetWorld);
+  return steps.map((k) => (k ? { x1: p1.x + k * o.x, y1: p1.y + k * o.y, x2: p2.x + k * o.x, y2: p2.y + k * o.y, widthPx } : { x1: p1.x, y1: p1.y, x2: p2.x, y2: p2.y, widthPx }));
 }
 
 /**
@@ -2667,7 +2655,7 @@ function tailClashes(
   // (a line's half width and a little; a double or triple bond's other lines besides)
   const gap = opts.lineWidthPx * 0.5 + (opts.labelMarginPx ?? opts.fontPx * 0.16) * 0.35;
   const room = (w: { order: number }) =>
-    gap + (w.order >= 3 ? (opts.tripleOffsetPx ?? 0) : w.order === 2 ? (opts.doubleOffsetPx ?? 0) : 0);
+    gap + (w.order >= 3 ? outermost({ order: 3, quadruple: w.order > 3 }) * (opts.tripleOffsetPx ?? 0) : w.order === 2 ? (opts.doubleOffsetPx ?? 0) : 0);
   return placeLabel(item, opts.fontPx, set).some((run, k) => {
     if (!tail.includes(runs[k])) return false;
     const { c, r } = run.mark
@@ -3363,7 +3351,7 @@ export function buildBondPrimitives(
       const turn = b.a1 === at ? 1 : -1;
       const offsets =
         b.order === 3
-          ? [0, tripleOff, -tripleOff]
+          ? multipleLines(b).map((k) => k * tripleOff)
           : b.order === 2
             ? doubleOffsets(b, doubleOff, doubleSides)
             : [0];
@@ -3781,20 +3769,13 @@ export function buildBondPrimitives(
     // Triple bond outer offset matches the double-bond offset
     const off = toWorld(opts.doubleOffsetPx, zoom, units);
     // The outer lines run the bond's whole length, square to the atoms at
-    // either end, as ACS 1996 draws them.
-    const [o1, , o3] = buildTripleLines(p1, p2, off);
-    lines.push(
-      { x1: o1.x1, y1: o1.y1, x2: o1.x2, y2: o1.y2, widthPx: lwPx },
-      { x1: p1.x, y1: p1.y, x2: p2.x, y2: p2.y, widthPx: lwPx },
-      { x1: o3.x1, y1: o3.y1, x2: o3.x2, y2: o3.y2, widthPx: lwPx }
-    );
-    const ends = [
-      ...labelEnds,
-      { x: o1.x1, y: o1.y1 },
-      { x: o1.x2, y: o1.y2 },
-      { x: o3.x1, y: o3.y1 },
-      { x: o3.x2, y: o3.y2 },
-    ];
+    // either end, as ACS 1996 draws them; a quadruple bond's four as far
+    // apart as a triple bond's three.
+    const steps = multipleLines(bond);
+    const drawn = buildParallelLines(p1, p2, off, steps, lwPx);
+    lines.push(...drawn);
+    // (the bond's own ends, on its axis, are a line's ends only where a line lies there: rounded off beside a label else, a dot in mid air)
+    const ends = [...(steps.includes(0) ? labelEnds : []), ...drawn.flatMap((l, k) => (steps[k] ? [{ x: l.x1, y: l.y1 }, { x: l.x2, y: l.y2 }] : []))];
     return { lines, polys, ends };
   }
   lines.push({ x1: p1.x, y1: p1.y, x2: p2.x, y2: p2.y, widthPx: lwPx });
@@ -3823,13 +3804,15 @@ export function joinsAtAtoms(
   // of it reaches the atom for a cap to round off: a cap there is a dot in
   // mid air between the two lines. Which way an automatic one went is known
   // once the sides are worked out; without them, it is taken as centred.
+  // Nor has a quadruple bond a line there, two of its four either side.
   const onAxis = (b: Bond) =>
-    b.order !== 2 ||
-    (doubleSides
-      ? doubleOffsets(b, 1, doubleSides).length === 1
-      : b.doubleMode !== undefined &&
-        b.doubleMode !== "auto" &&
-        b.doubleMode !== "center");
+    !isQuadruple(b) &&
+    (b.order !== 2 ||
+      (doubleSides
+        ? doubleOffsets(b, 1, doubleSides).length === 1
+        : b.doubleMode !== undefined &&
+          b.doubleMode !== "auto" &&
+          b.doubleMode !== "center"));
   // A wavy bond starts on the line at its stereocentre but stops short of
   // the other atom - at the top of a turn, if that is where it falls - and
   // its own end is finished where it stops. Nothing of it reaches that atom,
@@ -4599,7 +4582,7 @@ function depthsOf(atoms: Atom[], bonds: Bond[]): (i: number) => number | undefin
 /** The drawing's atoms and `drawn` bonds as the one reader takes them (lib/layout/drawn): each atom's H as its bonds leave them, each wedge by its narrow end. */
 function drawnOf(atoms: Atom[], drawn: Bond[]): { atoms: DrawnAtom[]; bonds: DrawnBond[] } {
   const orderSum = new Map<number, number>();
-  for (const b of drawn) for (const i of [b.a1, b.a2]) orderSum.set(i, (orderSum.get(i) ?? 0) + (b.dative ? 0 : b.order));
+  for (const b of drawn) for (const i of [b.a1, b.a2]) orderSum.set(i, (orderSum.get(i) ?? 0) + (b.dative ? 0 : bondingPairs(b)));
   // (each atom's bonds to metals, of that sum: as the page counts its H)
   const toMetals = new Map<number, number>();
   for (const b of drawn)
@@ -4607,7 +4590,7 @@ function drawnOf(atoms: Atom[], drawn: Bond[]): { atoms: DrawnAtom[]; bonds: Dra
       [b.a1, b.a2],
       [b.a2, b.a1],
     ])
-      if (metal.has(atoms[j]?.el ?? "")) toMetals.set(i, (toMetals.get(i) ?? 0) + (b.dative ? 0 : b.order));
+      if (metal.has(atoms[j]?.el ?? "")) toMetals.set(i, (toMetals.get(i) ?? 0) + (b.dative ? 0 : bondingPairs(b)));
   const deg = degreeMap(drawn);
   return {
     atoms: atoms.map((a, i) => ({
