@@ -43,10 +43,11 @@ kind says only how its ends are taken and how it is drawn.
   as a data Sgroup over its two atoms (docs/EDITOR-2D.md, *Arrows between
   atoms*).
 - **An orbital** (`orbital`). It has one end: an atom, for an s, a p or a
-  hybrid; a bond, for a sigma or a pi. Kept are which orbital it is, the way
-  its first lobe points, where it points one, and what the chemist chose: its
-  size, its phases swapped, and a colour for each (docs/EDITOR-2D.md, *Orbital
-  lobes*). A form this Meno does not know is not read, and the rest of the
+  hybrid; a bond, for a sigma or a pi. Or none, where it is by itself on the
+  page: then it keeps the place of its middle (`at`), and never both. Kept
+  are which orbital it is, the way its first lobe points, where it points
+  one, and what the chemist chose: its size, its phases swapped, and a colour
+  for each (docs/EDITOR-2D.md, *Orbital lobes*). A form this Meno does not know is not read, and the rest of the
   file is.
 
 The curve itself, an arrow's or a lobe's, is never kept: Meno lays it by its
@@ -166,12 +167,12 @@ carries references onto a copy.
 | Edit | What happens |
 |---|---|
 | Move, turn, Clean-up | The same ids: every reference the same. An H drawn as an atom on a stereocentre, which Clean-up draws again only where it carries the centre's mark, is drawn again all the same where a relation has an end on it, its bond or a gap at it: the same atom, the relation kept (docs/LAYOUT-2D.md, *An H the page refers to*). A relation with an end on an atom or a bond a Clean-up moved - on any of its paths, Draw flat and Draw as chair among them - is laid again for the new drawing: an electron-pushing arrow's bend and an arrow between atoms' side are let go, Meno's rule laying it, and its ends, heads, lone pair, dashes and colour are kept (utils/relations `laidAgainWhereMoved`). One with no end moved is kept as it was, the same object. An orbital turns with its atom's bonds; one that points as Meno laid it is laid again for the drawing as it now is, and one turned by hand keeps its turn from there (lib/chem/orbitals `orbitalsSettled`). |
-| Turn over | The same data. A face that was toward the viewer is now away. A relation whose every atom was turned over is set on its other side: an electron-pushing arrow's bend, an arrow between atoms' side. An orbital points the way the mirror shows it. |
-| An atom or bond deleted | A reference to it goes; a gap goes with either of its atoms. A relation with an end gone goes. A group loses the atom, and goes when it has none left. A ring or face goes when its atoms are no longer a ring. |
+| Turn over | The same data. A face that was toward the viewer is now away. A relation whose every atom was turned over is set on its other side: an electron-pushing arrow's bend, an arrow between atoms' side. An orbital points the way the mirror shows it, and one by itself, turned over with the rest, goes where the mirror puts it. |
+| An atom or bond deleted | A reference to it goes; a gap goes with either of its atoms. A relation with an end gone goes; an orbital by itself has none to lose. A group loses the atom, and goes when it has none left. A ring or face goes when its atoms are no longer a ring. |
 | A structure's naming atom deleted | The name moves to the lowest id of its atoms left. Where the delete cut it in pieces, to the piece with the most atoms other than H; between pieces as heavy, the one with the lowest id. Every atom of it deleted: it goes. |
 | Atoms added, a label changed | Nothing changes. Two structures bonded into one: each name stays, and both now name the one structure. |
 | An atom dropped onto another | What named it names the atom it was dropped on. A gap between the two goes, and a relation whose two ends are now one thing goes. |
-| Copy, paste | References whose every end is in the copy go with it, on the copy's ids; any other is left behind. A face goes the same way round the copy. A region of a PDF is a value and always goes. A structure goes by its naming atom; where only some of it is copied, it is first settled against what is copied, as if the rest were deleted. A thing is carried by its own list, not by the drawing's ids. |
+| Copy, paste | References whose every end is in the copy go with it, on the copy's ids; any other is left behind, and an orbital by itself goes where it is selected. A face goes the same way round the copy. A region of a PDF is a value and always goes. A structure goes by its naming atom; where only some of it is copied, it is first settled against what is copied, as if the rest were deleted. A thing is carried by its own list, not by the drawing's ids. |
 | Undo, redo | The page's history is snapshots, and references are plain data: each comes back as it was. The page's counter of ids does not go back (*Ids*). |
 
 ## Ids

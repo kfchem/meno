@@ -13,7 +13,7 @@ How to draw structures on the page with the pointer: bonds out of atoms, chains 
 Double-click empty space. A row of icons opens there, one for each thing that can be put on the page, and each says its name as the pointer rests on it. Choose one, and it is put down where you double-clicked. Escape, or a click anywhere else, closes the row.
 
 - *Bond*, *Chain*, *SMILES*, *Text* and *Arrow*.
-- *Scheme* opens a second row: *Plus*, *Electron-pushing arrow*, *Catalytic cycle* and *Slide*.
+- *Scheme* opens a second row: *Plus*, *Electron-pushing arrow*, *Catalytic cycle*, *Orbital* ([below](#orbitals)) and *Slide*.
 - *Marks on the page* opens *Rectangle*, *Ellipse*, *Line* and *Pen*, which draw on the page and say nothing chemical.
 - *Projections* opens *Chair*, *Haworth ring* and *Newman projection* ([below](#projections)).
 - *Conversation* puts down a conversation with an assistant.
@@ -23,7 +23,7 @@ Or just type a SMILES: the first key opens the SMILES field with it, the rest go
 
 The same field opens by itself in the middle of the view when you press Space twice, quickly, while nothing else has the keys - no field with the caret, no menu open. Type a SMILES or a name there, as in the row's field, and press Enter: the structure is put in the middle of the view. Escape closes the field, and nothing is put down.
 
-The field also takes a group, and puts it on what is selected. Type a label - Ph, OMe, Boc, CO2Et - a ring's size as a number from 3 to 20, or a SMILES with one `*` where the group is attached, such as `*C(=O)C`. Before you press Enter, the group's name and formula are shown under the field: *phenyl · C6H5*. With an atom selected, Enter joins the group to that atom by a new bond; an element's symbol, such as Cl, is joined the same way. With a bond selected, a ring's size fuses that ring on the bond. With nothing selected, the atom or bond under the pointer is taken instead; with nothing there either, the group is put down on its own, with a hydrogen where it would be attached - Ph gives benzene - where you double-clicked, or at the pointer. The group is drawn out as atoms and bonds, not kept as a label. Where it cannot go - on a bond only a ring is fused, and an atom with no room takes nothing more - the field says why under it, and Enter draws nothing. One undo takes the group away. An orbital's name, such as `p orbital`, is put on an atom or a bond the same way ([Orbitals on a structure](#orbitals)).
+The field also takes a group, and puts it on what is selected. Type a label - Ph, OMe, Boc, CO2Et - a ring's size as a number from 3 to 20, or a SMILES with one `*` where the group is attached, such as `*C(=O)C`. Before you press Enter, the group's name and formula are shown under the field: *phenyl · C6H5*. With an atom selected, Enter joins the group to that atom by a new bond; an element's symbol, such as Cl, is joined the same way. With a bond selected, a ring's size fuses that ring on the bond. With nothing selected, the atom or bond under the pointer is taken instead; with nothing there either, the group is put down on its own, with a hydrogen where it would be attached - Ph gives benzene - where you double-clicked, or at the pointer. The group is drawn out as atoms and bonds, not kept as a label. Where it cannot go - on a bond only a ring is fused, and an atom with no room takes nothing more - the field says why under it, and Enter draws nothing. One undo takes the group away.
 
 A structure put down from the field never lies over what is already on the page. Where something is in the way, it goes in the nearest free room, and the view follows it if it lands out of sight. It never goes into a conversation's frame by itself: drag it in when you want the conversation to see it. One undo takes the structure away.
 
@@ -122,22 +122,24 @@ An arrow begun from empty space is put down with a full head; *Fishhook (half he
 
 A click on nothing, or Escape, lets it go. The arrow stays with its atoms as they are moved or cleaned up. Drag its line to bend it; right-click it for *Full head*, *Fishhook (half head)*, *Colour…* and *Delete arrow*, and, where it was bent by hand, *Bend as Meno does*. An arrow from a negative charge has *From*: *The charge* or *A lone pair*. Reaction arrows are on the page on [slides](slides#arrows).
 
-## Orbitals on a structure {#orbitals}
+## Orbitals {#orbitals}
 
-An orbital is drawn on an atom or a bond as a chemist sketches one: its lobes, one phase filled and the other open. It is a drawing: the molecule, its formula and its SMILES stay as they are.
+An orbital is drawn as a chemist sketches one: its lobes, one phase filled and the other open, on an atom, on a bond or anywhere on the page. It is a drawing: the molecule, its formula and its SMILES stay as they are.
 
-1. Click the atom or the bond it goes on. For several, hold ⌘ (Ctrl on Windows) and click each, or click the first atom of a chain and then its last with Shift held.
-2. Press Space twice, quickly, and type the orbital's name, such as `p orbital`. An atom takes an *s*, *p*, *sp*, *sp2* or *sp3 orbital*; a bond a *sigma* or *pi orbital*.
-3. Press Enter. An atom's orbital typed on a bond goes on both of its atoms.
+1. Double-click empty space, choose *Scheme*, then *Orbital*. A row of the kinds opens: *s*, *p*, *sp*, *sp2* and *sp3* go on atoms, *sigma* and *pi* on bonds.
+2. Click a kind and move the pointer, or drag from its icon. The orbital comes along under the pointer, pale. Near an atom or a bond it can go on, it goes there and turns the way a chemist would draw it; carry it on, and it lets go again.
+3. Click to put it down, or let go of the drag. Press and drag instead of clicking to turn it before you let go. Escape puts nothing down.
 
-With nothing chosen, the orbital goes on the atom or the bond under the pointer. Each points as a chemist would draw it: p orbitals on neighbouring atoms stand side by side, and a lone pair in a hybrid orbital goes where the bonds leave room. It stays with its atom or bond as the structure is moved, turned or cleaned up, and goes when that is deleted. A MOL or SD file holds no orbitals; a workspace and every picture do.
+On an atom or a bond, p orbitals on neighbouring atoms stand side by side, and a lone pair in a hybrid orbital goes where the bonds leave room. The orbital stays with its atom or bond as the structure is moved, turned or cleaned up, and goes when that is deleted. Put down on empty space, it lies there by itself and is moved, copied and lined up as a shape is. Drag it to an atom or a bond, and it is held there from then on; drag one well away from its atom or bond, and it is by itself again. Hold ⌘ (Alt on Windows) to drag one over a structure without its being held. A MOL or SD file holds no orbitals; a workspace and every picture do.
 
-- Drag a lobe to turn the orbital about its atom, in steps of 15°; hold the pointer still for a moment, and it turns freely. Drag the round handle at the tip of its lobe to make it larger or smaller as well. Escape before you let go puts it back.
+- Drag a lobe to turn an orbital on an atom; drag the round handle at the tip of its lobe to make it larger or smaller as well. One that lies by itself is turned by the handle. A turn catches at the ways that matter - as Meno lays it, along and across the bonds, as its neighbours' orbitals point, level and upright - and otherwise goes in steps of 15°; the size catches at the regular one and at its neighbours'. Hold the pointer still for a moment, and both go freely. Escape before you let go puts it back.
 - Right-click it for *Swap phases*, which fills the other lobe, *Colour…* and *Delete orbital*. *Orbital* makes it another one, *Size* sets it *Small*, *Regular* or *Large*, and *Lay as Meno does* takes back a turn made by hand.
 - *Colour…* has a colour for each phase: *Filled* and *Open*. The line round the lobes stays as the bonds are.
 - With several chosen, turning one or using its menu does the same to all of them.
 
 For the HOMO of butadiene, put p orbitals on its four carbons, then swap the phases of the two on one double bond, and set the middle two to *Small*.
+
+An orbital can also be typed: choose atoms or bonds, press Space twice and type its name, such as `p orbital`, and Enter puts one on each.
 
 ## Choosing what to work on {#selecting}
 
@@ -149,7 +151,7 @@ For the HOMO of butadiene, put p orbitals on its four carbons, then swap the pha
 - ←, →, ↑ and ↓ move what is chosen - a structure or part of one, arrows, words, pictures, 3D views, PDFs, workflow steps, conversations, anything on the page; atoms chosen in a 3D view move the whole view - by one pixel of the screen at any zoom, or by ten with Shift held. Hold a key to keep it moving; one press, or one hold until every key is let go, is one ⌘Z (Ctrl+Z). When you let go, things settle as they do when you let go of a drag: a set's frame fits what it holds, and what you left across a frame's edge or on a conversation's card moves off it - in the same ⌘Z. In a text field or an open menu the keys are the field's or the menu's, and with the pointer over a PDF that is not chosen, ← and → turn its pages.
 - Press and hold on empty space, then drag, to choose what a box holds - with Option (Alt on Windows) held, what a lasso encloses.
 - ⌘A (Ctrl+A) chooses everything; a click on empty space, or Escape, nothing.
-- An electron arrow, an orbital, a charge, an R or S, an E or Z, and a workflow's wire are chosen the same way: a click chooses one alone, ⌘ (Ctrl) and a click adds it or takes it out, pressing and holding chooses it, and a box or a lasso takes an arrow when both its ends and the top of its curve are inside, an orbital when its lobes are, a wire when both its ends are taken. ⌘A (Ctrl+A) takes them all. Delete takes the arrows, orbitals and wires chosen away, and puts a charge, an R or S, or an E or Z chosen back where Meno puts it. A chosen arrow still bends when you drag it, an orbital still turns, and a drag from a wire moves the page; the arrow keys move none of them. A chosen charge moves with what is chosen. Right-click one to choose it alone, unless it is chosen already.
+- An electron arrow, an orbital, a charge, an R or S, an E or Z, and a workflow's wire are chosen the same way: a click chooses one alone, ⌘ (Ctrl) and a click adds it or takes it out, pressing and holding chooses it, and a box or a lasso takes an arrow when both its ends and the top of its curve are inside, an orbital when its lobes are, a wire when both its ends are taken. ⌘A (Ctrl+A) takes them all. Delete takes the arrows, orbitals and wires chosen away, and puts a charge, an R or S, or an E or Z chosen back where Meno puts it. A chosen arrow still bends when you drag it, an orbital on an atom still turns, and a drag from a wire moves the page; the arrow keys move none of these, only an orbital that lies by itself. A chosen charge moves with what is chosen. Right-click one to choose it alone, unless it is chosen already.
 - Drag a charge, an R or S, or an E or Z to put it where you want it. It snaps onto the place Meno puts it, and level with or straight above or below its atom and the marks of its neighbours; hold ⌘ (Alt on Windows) to move it freely. Double-click it to put it back.
 - A workflow's step, a set and a conversation are chosen by a click as well: a step by its card, a set by its tab, a conversation by its card or its tab. Click a step again, when it alone is chosen, to open its options; Enter does the same. Double-click a conversation's tab or card to read it in the column on the right ([Workflows](workflows#steps), [Conversations](conversations#frame)).
 

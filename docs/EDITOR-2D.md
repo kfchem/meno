@@ -603,7 +603,7 @@ which looks like no other part of Meno and was not shown in every view).
 | Atoms and bonds selected, part of a structure, and one of them right-clicked (or inside a ring they hold whole) | charge one up, one down (its atoms), the bonds' kind and "more", clean up this part, colour; Delete | unpaired electron (or none), magnification (one row); draw as chair, flip chair, draw flat - on the rings they hold whole |
 | An electron-pushing arrow | full head, fishhook (the one it has marked), colour; Delete | from: the charge or a lone pair (one row; from an atom with a negative charge and a lone pair), lone pair (where it leaves a lone pair: only an atom that has one, never an ammonium's N, a borohydride's B or a metal), bend as Meno does (where it was bent by hand) |
 | An arrow between atoms | colour; Delete | heads - at both ends, at the first end, at the second end or none; head - open or filled (each one row); dashed; lay as Meno does (where it was bent by hand) |
-| An orbital (*Orbital lobes*, below) - with others selected with it, all of them | swap phases (one with two), colour; Delete | orbital - s, p, sp, sp² or sp³; on a bond, σ or π; size - small, regular or large (each one row); lay as Meno does (where it was turned by hand) |
+| An orbital (*Orbital lobes*, below) - with others selected with it, all of them | swap phases (one with two), colour; Delete | orbital - s, p, sp, sp² or sp³; on a bond, σ or π; size - small, regular or large (each one row); lay as Meno does (on an atom, where it was turned by hand) |
 | The page beside a selection of one kind (*What a right-click gives*, below) | paste; cut, copy, clean up and 3D (a drawing), colour; Delete selection | clean up with options (a drawing, where an option can change something), make one structure, an atom map, copy as SMILES, export, render, line up (one row; two or more things), turn over left to right and top to bottom, slide around this (these), print frame around this (these), box around this (these), combine into one PDF, use as input, save as abbreviation - each where it applies |
 | The selection of several kinds - added to the menu of any thing in it, and of empty space | cut, copy, after the thing's own icons; where the thing's own items do not reach the selection, and on empty space: clean up, 3D, colour; Delete selection | copy as SMILES, export, render, line up (one row; two or more things), turn over left to right and top to bottom, slide around these, print frame around these, box around these, combine into one PDF, use as input, save as abbreviation - each where it applies |
 | Inside a ring, whatever is selected elsewhere | colour | draw as chair (a flat six-ring; or why not), flip chair (a chair), draw flat (a ring with depth) - that ring alone |
@@ -717,7 +717,9 @@ its own ink), and a workflow's wire (docs/WORKFLOWS.md, *Wires*).
   a place of its own (`selectionMoves`). Not with Ctrl/⌘, Shift or Alt.
 - Dragged, an arrow still bends and a wire's drag still moves the view,
   selected or not: neither has a place of its own, each following what it
-  joins - and so the arrow keys move neither, selected alone. A mark
+  joins - and so the arrow keys move neither, selected alone; nor an
+  orbital on an atom or a bond. One by itself on the page is dragged and
+  moved by the arrow keys as a shape is (*Orbital lobes*, below). A mark
   selected is moved with the selection, by a drag of it or the arrow keys,
   and kept where it then stands; one whose atom moves with it goes along
   as it is.
@@ -831,8 +833,8 @@ move whatever is selected on the page as a drag of it by that step would:
 one mover, `selectionMover` in `utils/dragSelection`, carries the same things
 for both - atoms and the atoms of a bond selected alone, arrows, pluses and
 words with what they belong to, pictures, text sheets, PDFs, slides, shapes,
-ink, molecules in 3D, workflow steps and sets, catalytic cycles, and
-conversations by their cards - so a frame and what it holds move as a drag
+ink, orbitals on no atom or bond, molecules in 3D, workflow steps and sets,
+catalytic cycles, and conversations by their cards - so a frame and what it holds move as a drag
 moves them. A conversation moves as a drag of its tab moves it: its frame
 with its card, what lies inside left where it is (docs/CONVERSATIONS.md,
 *Selected and moved with the rest*). As the move ends (the last arrow let
@@ -1193,7 +1195,8 @@ small mark at its corner, each opening a row of its own below the first,
 with no heading (the maintainer, 2026-10-29, layout A): *Scheme* - a "+",
 an electron-pushing arrow (from the first atom or bond pressed,
 *Electron-pushing arrows* below), an arrow between atoms (from the first
-atom pressed, *Arrows between atoms* below), a catalytic cycle, a slide of what
+atom pressed, *Arrows between atoms* below), a catalytic cycle, an orbital
+(its icon opens a row of the kinds, *Orbital lobes* below), a slide of what
 is seen (docs/PRESENTING.md) and a print frame, A4 standing (docs/PRESENTING.md, *Print frames*) - *Projections* - the chair (below) - and *Marks on the page* - a rectangle, an
 ellipse and a line, each drawn from where the double-click was by a drag
 from its icon, or traced with the button up until a click
@@ -3856,18 +3859,40 @@ All hover-based, as above.
     `PushArrows2D`, `PushDraw2D`).
 - **Orbital lobes.** An orbital drawn on an atom or a bond as a chemist
   sketches it: a p orbital's two lobes over a double bond, a carbonyl
-  oxygen's lone pairs, the HOMO and the LUMO of a diene. It is a drawing,
+  oxygen's lone pairs, the HOMO and the LUMO of a diene. Or by itself
+  anywhere on the page, beside the words of an explanation. It is a drawing,
   not a calculated surface, and changes nothing of the molecule: its
   charge, its hydrogens, its SMILES and its formula are as they are
   without it.
-  - **Put down by its name.** Space twice, "p orbital", Enter: on what is
-    selected, or on the atom or the bond under the pointer, as a group
-    typed there is. The names are *s*, *p*, *sp*, *sp2* and *sp3 orbital*
-    of an atom, *sigma* and *pi orbital* of a bond (*lobe* for *orbital*
-    too). An atom's orbital typed on a bond goes on both of its atoms, and
-    with several atoms selected on each of them: all the p orbitals of a
-    diene are one step. Where the field is aimed at nothing it can go on,
-    the field says so and puts nothing down.
+  - **Put down from Quick Add** (the maintainer, 2026-12-23). *Orbital*, in
+    the *Scheme* row, opens a row of the seven kinds: *s*, *p*, *sp*, *sp2*
+    and *sp3* of an atom, *sigma* and *pi* of a bond, each named under the
+    pointer. The orbital itself comes along under the pointer, pale and its
+    real size, as a shape does (docs/PRESENTING.md, *Shapes*): by a drag
+    from the icon, or with the button up until a click (`orbitalFrom`). One
+    press puts down one, as one step, selected; Escape lets it go.
+  - **It goes anywhere, and to its proper place near a drawing**
+    (`utils/orbitalCatch`). Over the page it is put down where it is, by
+    itself. Near an atom or a bond it can be on - as near as the end of a
+    bond being drawn closes onto an atom, 0.4 of a bond - it goes there,
+    turned as Meno lays it, by the spring a dragged bond has
+    (`utils/orbitalMotion`), never at a jump; carried on, it lets go and is
+    under the pointer again. An atom's orbital goes on the atom, and near a
+    bond's middle on the nearer of its two; a bond's goes on the bond, and
+    over an atom on the nearest of its bonds. The press that puts it down,
+    dragged on, turns it before the button comes up.
+  - **By itself, it is a thing of the page** as a shape is, with its own
+    place, way and size: selected, dragged and moved by the arrow keys,
+    lined up with what is near and by *Line up*, turned, turned over and
+    sized, copied, cut, deleted, taken with a selection, a slide and a print
+    frame. A pi and a sigma by themselves are as long as a bond of the
+    workspace, and turn as the others do.
+  - **Dragged to a drawing it is held by it, and dragged off it is free.**
+    One by itself, let go where it has caught on an atom or a bond, is on it
+    from then on. One on an atom, dragged past the tip of its lobe by more
+    than the same reach, comes off and stays where it is let go; one that
+    points no way of its own, or is on a bond, comes along from the first.
+    ⌘ or Alt, which holds the guides off, holds the catching off too.
   - **The shapes** (`lib/chem/orbitals`). An s is a circle round its atom;
     a p, two lobes alike; a hybrid, a large lobe and a small one behind
     it, the smaller the more s it has - 0.27, 0.42 and 0.50 of the large
@@ -3892,23 +3917,32 @@ All hover-based, as above.
   - **They go with what they are on**: through a move, a turn, a turn
     over and a Clean-up, turned as their atom's bonds are, or laid again
     where Meno laid them. An atom or a bond deleted takes its orbitals in
-    the same step, and undo brings both back. A copy that holds the atom
-    holds its orbitals.
-  - **Turned and sized by hand.** A drag of a lobe turns it about its
-    atom, in steps of 15 degrees from how Meno lays it, freely after a
-    pause, as a bond turns. The handle at the tip of its first lobe, shown
-    while the pointer is on it or it is selected, turns it and draws it
-    larger or smaller, in steps of 5 % of the regular size, freely after a
-    pause: 0.3 to 2.5 of it. Escape lets the drag go. Several selected
-    turn and grow together. An s, a sigma and a pi point no way of their
-    own and are only sized. A press where a lobe lies over an atom or a
-    bond is the atom's or the bond's.
+    the same step, as an electron-pushing arrow drawn to it goes, and undo
+    brings both back. A copy that holds the atom holds its orbitals.
+  - **Turned and sized by hand.** A drag of a lobe of one on an atom turns
+    it about its atom; the handle at the tip of its first lobe, shown while
+    the pointer is on it or it is selected, turns it and draws it larger or
+    smaller, 0.3 to 2.5 of the regular size - of one by itself, whose lobes
+    carry it, the handle alone. A turn catches at the ways that matter: the
+    way Meno lays it, along and across each bond of its atom, the ways the
+    orbitals beside it point, level and upright; else it goes in steps of 15
+    degrees. A size catches at the regular one and at those of the orbitals
+    beside it, else it goes in steps of 5 %. After a pause both go freely,
+    as a bond's turn does. Escape lets the drag go. Several selected turn
+    and grow together. An s, and a sigma or a pi on its bond, point no way
+    of their own and are only sized. A press where a lobe lies over an atom
+    or a bond is the atom's or the bond's.
   - **Its menu**: *Swap phases*, *Colour…* and *Delete orbital*; *Orbital*,
     which it is, and *Size* - *Small* (0.65), *Regular* and *Large* (1.35)
     - each one row; and *Lay as Meno does*, where it was turned by hand.
     With several selected, for all of them, as one step. The HOMO of
     butadiene: p orbitals on its four atoms, those of C3 and C4 swapped,
     the middle two small; the LUMO, those of C2 and C3 swapped instead.
+  - **By its name too.** Space twice, "p orbital" (or "p lobe"), Enter, puts
+    one on what is selected, or on the atom or the bond under the pointer:
+    an atom's typed on a bond goes on both of its atoms, and with several
+    atoms selected on each of them, as one step. Aimed at nothing it can go
+    on, the field says so and puts nothing down.
   - **Its colours** fill its lobes: the card has a row for each phase,
     *Filled* and *Open*, each exactly the colour chosen, with the pale
     ones for a fill offered. The line round a lobe stays the bonds', so a
@@ -3917,9 +3951,9 @@ All hover-based, as above.
     PNG, an EMF and an Office copy, where each lobe is a shape with curves
     for its edge. Saved with the workspace. A MOL or SD file holds none:
     the format has no place for one.
-  - The page holds it as a relation of the kind `orbital`, with one end
-    (docs/REFERENCES.md, *Relations*; `lib/chem/orbitals`,
-    `utils/orbitals`, `Lobes2D`).
+  - The page holds it as a relation of the kind `orbital`, with one end, or
+    by itself with none and its place (docs/REFERENCES.md, *Relations*; `lib/chem/orbitals`,
+    `utils/orbitals`, `Lobes2D`, `orbitalDrag`).
 - **Colour** (the maintainer, 2026-10-11: colour on parts of a structure;
   a highlight's edge sharp, never a glow; rings filled too). *Colour…*, in
   the menu of an atom, a bond, the selection or a ring - a right-click
