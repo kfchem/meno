@@ -2,6 +2,7 @@ import ConversationBody from "./conversation/ConversationBody";
 import { COLUMN_TAB } from "./conversation/tabs";
 import type { Conversation } from "./conversation/types";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 import { AnimatePresence, motion } from "motion/react";
 import clsx from "clsx";
 import { ArrowsPointingInIcon, ArrowsPointingOutIcon, ArrowUpTrayIcon, ChatBubbleLeftRightIcon, ChevronDoubleRightIcon, ChevronDownIcon, ChevronUpIcon, CodeBracketIcon, ExclamationTriangleIcon, MagnifyingGlassIcon, StopCircleIcon, XMarkIcon } from "@heroicons/react/24/outline";
@@ -147,7 +148,8 @@ export default function TextColumn({ slideIn = false }: { slideIn?: boolean }) {
     filledBefore.current = filled;
     if (showing) easing.current = true;
   }, [filled, showing]);
-  useEffect(() => {
+  // (before its first step is told: where the column is going, for what goes with it)
+  useLayoutEffect(() => {
     if (showing && !easing.current) store.getState().setColumnWidth(width);
   }, [showing, width, store]);
   const [el, setEl] = useState<HTMLDivElement | null>(null);
@@ -158,10 +160,12 @@ export default function TextColumn({ slideIn = false }: { slideIn?: boolean }) {
     }
     const seen = new ResizeObserver(() => {
       const now = el.getBoundingClientRect().width;
+      // (the canvas draws the page and its part of the column for it before the screen shows it - coverLayer `FollowCover` - and
+      //  what the column lays out at that width is laid out with it)
       store.getState().setCover(now);
       if (easing.current) {
-        setEased(now);
         store.getState().setColumnWidth(now);
+        flushSync(() => setEased(now));
       }
     });
     seen.observe(el);

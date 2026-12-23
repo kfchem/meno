@@ -524,8 +524,8 @@ Taken on 2026-10-07:
   - the column slides open and shut as the panels beside the canvas do,
     and is as wide as its left edge is dragged;
   - since 2026-10-09 it lies over the canvas's right side, the view
-    following it, and the PDFs read there are named among its texts
-    (docs/PDF.md, step 2).
+    moving with it and what was seen whole kept whole, and the PDFs read
+    there are named among its texts (docs/PDF.md, step 2).
   - **it fills the workspace** (the maintainer, 2026-10-17): *Fill the
     workspace*, the column's button beside *Hide texts*, or Ctrl/Cmd+Shift+F,
     has the PDF or text it shows cover the whole canvas, easing out to it as

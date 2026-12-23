@@ -530,7 +530,9 @@ top brought in and scrolls inside. Once it has shut - by Escape, a click
 outside or a row chosen - the view eases back to where it was before it
 moved, so what the chemist was working on is where they had put it. A row
 that opens a panel, a card or another menu where the menu was holds the view
-on, and it goes back once the last of them has shut; a menu opened elsewhere
+on, and it goes back once the last of them has shut - where a row has opened a
+panel beside the canvas or the column, to where it was as that is in the room
+they leave (docs/PDF.md, step 2); a menu opened elsewhere
 while one is open asks for its own room, and the view still goes back to
 where it was before the first. Where the chemist has moved the view
 themselves meanwhile - a pan, a zoom, a fit - or a row has moved it on
