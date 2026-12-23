@@ -571,9 +571,10 @@ const BAR_TIMES = 3.8;
  * Says of each bond drawn thicker than others how much (`ReadBond.thicker`), for it may be a bar beside the structure: by the thinnest line it hangs
  * together with - a chart's bars may be more than the bonds - or, where all of those are as thick, by the thinnest of another part of two bonds or
  * more. (A rule or an arrow's thin line elsewhere on the page tells nothing of a structure drawn in thicker lines.) `lines`: what each was
- * drawn with; `all`: every line read as a bond's, where no other part has a thinner one.
+ * drawn with; `all`: every line read as a bond's, where no other part has a thinner one; `wedges`: the figure's, whose colour is the bonds' where
+ * no line is thinner - a frame round a molecule of wedges alone.
  */
-function tellThicker(atoms: number, bonds: readonly ReadBond[], lines: ReadonlyMap<ReadBond, Stroke>, all: readonly Stroke[], bond: number): void {
+function tellThicker(atoms: number, bonds: readonly ReadBond[], lines: ReadonlyMap<ReadBond, Stroke>, all: readonly Stroke[], wedges: readonly Wedge[], bond: number): void {
   const root = Array.from({ length: atoms }, (_, i) => i);
   const top = (i: number): number => (root[i] === i ? i : (root[i] = top(root[i])));
   for (const b of bonds) root[top(b.a)] = top(b.b);
@@ -592,7 +593,11 @@ function tellThicker(atoms: number, bonds: readonly ReadBond[], lines: ReadonlyM
     for (const b of of) {
       const s = lines.get(b);
       // (a hashed bond's lines are as thick as they are: they tell how thick a line is here, and it is no bar)
-      if (!s || b.stereo === "down" || s.w <= BOLD_TIMES * thinnest) continue;
+      if (!s || b.stereo === "down") continue;
+      if (s.w <= BOLD_TIMES * thinnest) {
+        if (s.w > 0.12 * bond && wedges.length && !wedges.some((w) => w.ink === s.ink)) b.thicker = "far";
+        continue;
+      }
       const coloured = !inks.has(s.ink);
       if (s.w > BAR_TIMES * thinnest || (coloured && alone)) b.thicker = "far";
       else if (s.w > 0.12 * bond) b.thicker = coloured ? "coloured" : "bold";
@@ -2062,7 +2067,7 @@ function readOnce(given: FigureDrawn, reads: (label: string) => boolean, known: 
     bonds.push({ a, b, order: d.order, ...(d.stereo ? { stereo: d.stereo } : {}), ...(d.either ? { either: true } : {}), ...(d.bold ? { bold: true } : {}), ...(d.unsure ? { unsure: [...d.unsure] } : {}) });
     if (d.line) drawnWith.set(bonds[bonds.length - 1], d.line);
   });
-  tellThicker(atoms.length, bonds, drawnWith, whole, bond);
+  tellThicker(atoms.length, bonds, drawnWith, whole, shapes.wedges, bond);
 
   // a ring's circle: its bonds aromatic
   const bands = bandsOf(shapes.blobs.filter((b) => !inLetters.has(b)));

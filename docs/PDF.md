@@ -2258,12 +2258,15 @@ it where it lies out of view.
     are as thick, the thinnest of another part of two bonds or more; or as
     thick as a bold bond is but of another colour than the thin ones,
     where its end is bare or its whole part is drawn so; or as thick as a
-    bold bond and over 1.6 of the figure's bonds long. A bar over a bond, a
-    frame's side or a pointer is read as a bond there ("It is drawn far
-    thicker than the figure's other bonds: it may be a bar or a frame's
-    side beside the structure."). A bold bond is three times and a half as
-    wide as the others at the most, and a thin arrow or rule elsewhere in
-    the figure says nothing of a structure drawn in thicker lines;
+    bold bond and over 1.6 of the figure's bonds long; or, where no line of
+    the figure is thinner, over 0.12 of a bond thick and of another colour
+    than every wedge - a frame round a molecule drawn in wedges alone. A
+    bar over a bond, a frame's side or a pointer is read as a bond there
+    ("It is drawn far thicker than the figure's other bonds: it may be a
+    bar or a frame's side beside the structure."). A bold bond is three
+    times and a half as wide as the others at the most, and a thin arrow or
+    rule elsewhere in the figure says nothing of a structure drawn in
+    thicker lines;
   - a stereocentre whose configuration the figure does not show - no
     wedge narrow at it, no wavy bond at it, and a centre left open by
     the one answer every reader asks (docs/CIP.md, *Open places*:

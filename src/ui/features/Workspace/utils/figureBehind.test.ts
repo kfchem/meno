@@ -24,8 +24,8 @@ const pointsOf = (p: FigurePath): Point[] => p.d.flatMap((s: PathStep) => (s[0] 
 const apart = (p: Point, q: Point) => Math.hypot(p.x - q.x, p.y - q.y);
 const under = (figure: FigureDrawn, ...paths: FigurePath[]): FigureDrawn => ({ ...figure, paths: [...paths, ...figure.paths] });
 
-function drawn(smiles: string, preset: string): { model: Model; figure: FigureDrawn } {
-  const model = drawnFromSmiles(smiles) as Model;
+function drawn(smiles: string, preset: string, change = (m: Model) => m): { model: Model; figure: FigureDrawn } {
+  const model = change(drawnFromSmiles(smiles) as Model);
   const style = styleOf({ preset, changes: {} } as unknown as Parameters<typeof styleOf>[0]);
   return { model, figure: figureOfSvg(drawingSvg(model, aromatic, style, false)) };
 }
@@ -225,6 +225,25 @@ describe("a bar or a frame's side beside a structure is no bond of it in silence
         const [, said] = told(under(figure, bar(ink, times * width, ...hexagon, from)), model);
         expect([id, ink, [...new Set(said)]]).toEqual([id, ink, [BOLD_BAR]]);
       }
+    }
+  });
+
+  it("says a thick hexagon of another colour beside propane drawn as two wedges, with no line to tell it by", () => {
+    for (const { id } of STYLE_PRESETS) {
+      const { figure } = drawn("CCC", id, (m) => ({ ...m, bonds: m.bonds.map((b) => ({ ...b, a: 2, b: b.a === 2 ? b.b : b.a, stereo: "up" as const })) }));
+      const plain = drawn("CCC", id);
+      const { bond } = placed(plain.model, plain.figure);
+      const at = figure.paths.flatMap(pointsOf);
+      const from = { x: Math.max(...at.map((p) => p.x)) + 3 * bond, y: at[0].y };
+      const hexagon = [0, 60, 120, 180, 240].reduce<Point[]>((pts, deg) => [...pts, off(pts[pts.length - 1], bond, deg)], [from]);
+      const read = (ink: string, width: number) => {
+        const [formula, said] = told(under(figure, bar(ink, width * bond, ...hexagon, from)), plain.model);
+        return [formula, [...new Set(said)]];
+      };
+      expect([id, read(GREY, 0.3)]).toEqual([id, ["C9H20", [BOLD_BAR]]]);
+      // (no thicker than a bond is drawn, or in the wedges' own colour: a ring)
+      expect([id, read(GREY, 0.05)]).toEqual([id, ["C9H20", []]]);
+      expect([id, read(figure.paths[0].fill!, 0.3)]).toEqual([id, ["C9H20", []]]);
     }
   });
 
