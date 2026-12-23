@@ -3205,7 +3205,11 @@ margin; only where that is not enough, out as little as needed, it in the
 middle of what can be seen - never in. What is seen whole already leaves
 the view as it is. Molecules made in 3D from a drawing that come out of
 view are shown with the drawing they were made from: the view eases to
-take both in, along or out as little as needed. Such a molecule is seen
+take both in, along or out as little as needed. And a Clean-up that draws a
+structure wider never leaves it cut: what was seen whole as it was asked
+for is shown whole after it (`components/cleanedInView`) - not what was
+partly out of view before, nor where the chemist has pressed or typed
+anything meanwhile. A molecule put down in 3D is seen
 whole only with its chip under it and its notice's mark beside it
 (utils/fitExtent, `madeRoom`): where it is put down, which side it goes
 to, and whether the view moves, all count them. Opened onto an empty page,

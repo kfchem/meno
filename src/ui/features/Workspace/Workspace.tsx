@@ -337,6 +337,7 @@ import { drawnStructureBox, framesChipRoom, tiedCaptionOf } from "./utils/tiedCa
 import { numberedFrom, schemeArrows } from "./utils/compoundNumbers";
 import type { CaptionOf } from "./store/types";
 import { shownWith } from "./utils/viewShow";
+import { cleanedInView } from "./components/cleanedInView";
 
 function WorkspaceContent({
   active,
@@ -554,6 +555,7 @@ function WorkspaceContent({
       if (cleaningNow.current) return;
       cleaningNow.current = true;
       setChemError(null);
+      const shown = cleanedInView(store, camRef.current, domRef.current);
       cleanUp(store, aroundAtom, options, asked)
         .catch((e: unknown) => {
           // (what it left as drawn, named - the rest laid out: its own words, about those structures; a structure changed under it
@@ -564,9 +566,10 @@ function WorkspaceContent({
         })
         .finally(() => {
           cleaningNow.current = false;
+          shown();
         });
     },
-    [store, sayAbout],
+    [store, sayAbout, camRef, domRef],
   );
   // *Draw flat* on some rings: a structure each of whose rings asked keeps the flat drawing it was drawn as a chair from, the structure
   // the same since, given that drawing back - one step (projections/flatAgain); of the rest, a structure that keeps no other projection
