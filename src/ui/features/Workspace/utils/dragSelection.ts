@@ -44,7 +44,9 @@ export const PUT_BACK_MS = DURATION.move * 1000;
  * all of it back where it was, as if it had not been dragged (the
  * maintainer, 2026-10-12). `toWorld` takes a point of the screen to the
  * page; `done` is told when the button comes up, and whether it moved (one
- * let go of by Escape did: it was no click).
+ * let go of by Escape did: it was no click). Nothing moves until the pointer
+ * has gone a click's wobble (`MOV_PX`) from the press: a hand that shook as
+ * it held still, or clicked, leaves all of it where it was, and no undo step.
  *
  * The keys count all the while (docs/EDITOR-2D.md, *Selecting*). The copy
  * key - Option, Ctrl elsewhere - pressed once the pointer has gone a click's
@@ -177,10 +179,12 @@ export function dragSelection(
   /** Whether the keys `k` turn it - into a copy, or back into the move. */
   const turns = (k: Held) => copies && copiesOnDrag(k, mac) !== copying();
   const onMove = (ev: PointerEvent) => {
-    last = toWorld(ev.clientX, ev.clientY);
     keys = ev;
+    // (a hand held all but still - after a long press, say - drags nothing: no move, and no step, until it goes as far as a drag begins)
+    if (!wobbled && !past(ev)) return;
+    last = toWorld(ev.clientX, ev.clientY);
     // (the copy key held as the pointer first goes past the wobble: turned there; after, by the key itself)
-    if (!wobbled && past(ev)) {
+    if (!wobbled) {
       wobbled = true;
       if (turns(ev)) return turn(!copying());
     }

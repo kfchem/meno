@@ -27,7 +27,7 @@ import { freePlace, labelBoxes, labelledPart } from "../utils/freePlace";
 import { refPageOf, updateLink as linkUpdated, type LinkPatch } from "../utils/relations";
 import { drawnStructureBox, tiedCaptionOf } from "../utils/tiedCaptions";
 import { clearSpot, frameOf, makeSet, NO_ROOM, onPdf, pdfsCover, planSet, SET_WHAT, taken, type Changed, type Lit, type PageCalls, type Planned, type SetPlan } from "./change";
-import { no, notThere, seenRelations } from "./deleteMoveTurn";
+import { no, notThere, seenRelations, withArrowsGone } from "./deleteMoveTurn";
 import { inScope, placingFrameOf, seenId, structureHolding, wordsSeen, type InScope, type Scope } from "./scope";
 import { arrowFormSaid, laidRelations, NO_SUCH, relationMiddle, relationSaid, structureRead, wordsColour, type View3D } from "./tools";
 import { makeView3d, planView3d, VIEW_KEYS, type View3DPlan, type ViewKey } from "./view3d";
@@ -342,7 +342,8 @@ export function makeNumber(d: () => WorkspaceDocument, calls: PageCalls, scope: 
 /**
  * What `set` sets of a mark, besides what it sets of an atom, bond or step (conversation/change `SET_WHAT`), and on what: a colour on
  * an atom, a bond, a whole structure, an arrow of any kind and words; a highlight on an atom, a bond or a structure; a reaction
- * arrow's kind and line; an arrow's heads and how they are drawn, and whether its line is dashed; words written anew.
+ * arrow's kind and line; an equilibrium's lengths; an arrow's heads and how they are drawn, and whether its line is dashed; words
+ * written anew.
  */
 export const MARK_ON = {
   colour: "an atom, a bond, a structure, an arrow or words",
@@ -351,6 +352,7 @@ export const MARK_ON = {
   heads: "a reaction arrow or an arrow between atoms",
   head: "an arrow between atoms or an electron arrow",
   line: "a reaction arrow",
+  lengths: "an equilibrium arrow",
   dash: "a reaction arrow or an arrow between atoms",
   text: "words",
 } as const;
@@ -358,7 +360,7 @@ export type MarkKey = keyof typeof MARK_ON;
 export const MARK_KEYS = Object.keys(MARK_ON) as MarkKey[];
 
 /** A reaction arrow's kinds, by the words its menu names them in (lowercase): the kind each is - a plain reaction arrow none. */
-export const ARROW_KINDS: Readonly<Record<string, ArrowKind | null>> = { "reaction arrow": null, equilibrium: "equilibrium", retrosynthetic: "retrosynthetic", "no reaction": "noReaction" };
+export const ARROW_KINDS: Readonly<Record<string, ArrowKind | null>> = { "reaction arrow": null, equilibrium: "equilibrium", retrosynthetic: "retrosynthetic", "no reaction": "noReaction", dipole: "dipole" };
 
 /** Which ends of an arrow between atoms have a head, by the words its menu names them in. */
 export const LINK_HEADS: Readonly<Record<string, readonly [boolean, boolean]>> = { "at both ends": [true, true], "at the first end": [true, false], "at the second end": [false, true], none: [false, false] };
@@ -371,6 +373,9 @@ export const HEADS_WORDS = [...new Set([...Object.keys(ARROW_HEADS), ...Object.k
 
 /** How an arrow's head may be drawn: an arrow between atoms' open or filled, an electron arrow's full or a fishhook. */
 export const HEAD_WORDS = ["open", "filled", "full", "fishhook"] as const;
+
+/** Which of an equilibrium's two lines is the longer, by its menu's words. */
+export const ARROW_LENGTHS: Readonly<Record<string, NonNullable<ArrowFormPatch["longer"]>>> = { even: "even", "forward longer": "forward", "backward longer": "backward" };
 
 /** How heavy a reaction arrow's line may be. */
 export const LINE_WORDS = ["thin", "regular", "thick"] as const;
@@ -436,13 +441,14 @@ export const MARK_EXAMPLES: Readonly<Record<MarkKey, string>> = {
   heads: '{"command": "set", "id": "relation:5", "heads": "at the second end"}',
   head: '{"command": "set", "id": "relation:5", "head": "filled"}',
   line: '{"command": "set", "id": "arrow:2", "line": "thick"}',
+  lengths: '{"command": "set", "id": "arrow:2", "lengths": "forward longer"}',
   dash: '{"command": "set", "id": "arrow:2", "dash": true}',
   text: '{"command": "set", "id": "caption:4", "text": "NaH, THF"}',
 };
 
 /**
  * A mark's `set` planned: the thing named, in scope, and the one thing set of it, checked as its menu or card offers it - a colour as
- * #rrggbb or "none"; a reaction arrow's kind, heads and line by its menu's words; an arrow between atoms' heads and head; an electron
+ * #rrggbb or "none"; a reaction arrow's kind, heads, lengths and line by its menu's words; an arrow between atoms' heads and head; an electron
  * arrow's head - and refused where it would change nothing.
  */
 export function planMark(page: WorkspaceDocument, scope: Scope, args: Record<string, unknown>, key: MarkKey): Planned<MarkPlan> {
@@ -494,10 +500,14 @@ export function planMark(page: WorkspaceDocument, scope: Scope, args: Record<str
       patch = { kind: ARROW_KINDS[str(v)] };
     } else if (key === "heads") {
       const kind = a.kind ?? null;
-      const offered = kind === "equilibrium" ? ["half", "full"] : kind === "retrosynthetic" ? [] : ["at the end", "at both ends"];
-      if (!offered.length) return no("A retrosynthetic arrow has no heads to choose", "", example);
+      const offered = kind === "equilibrium" ? ["half", "full"] : kind === "retrosynthetic" || kind === "dipole" ? [] : ["at the end", "at both ends"];
+      if (!offered.length) return no(`A ${kind} arrow has no heads to choose`, "", example);
       if (!offered.includes(str(v))) return no(`This arrow's heads are ${offered.map((k) => `"${k}"`).join(" or ")}`, "", `{"command": "set", "id": "${name.slice(0, 40)}", "heads": "${offered[offered.length - 1]}"}`);
       patch = ARROW_HEADS[str(v)];
+    } else if (key === "lengths") {
+      if (a.kind !== "equilibrium") return no("Only an equilibrium's lines have lengths to choose", "", example);
+      if (!Object.prototype.hasOwnProperty.call(ARROW_LENGTHS, str(v))) return no(`An equilibrium's lengths are ${Object.keys(ARROW_LENGTHS).map((k) => `"${k}"`).join(", ")}`, "", example);
+      patch = { longer: ARROW_LENGTHS[str(v)] };
     } else if (key === "line") {
       if (!(LINE_WORDS as readonly string[]).includes(str(v))) return no("A line is thin, regular or thick", "", example);
       patch = { weight: str(v) as (typeof LINE_WORDS)[number] };
@@ -597,7 +607,11 @@ export function planAnySet(page: WorkspaceDocument, scope: Scope, args: Record<s
   return planned.ok ? { ok: true, plan: { what: "mark", mark: planned.plan } } : planned;
 }
 
-/** `set` made: of a mark, or of an atom, bond or step. */
+/** `set` made: of a mark, or of an atom, bond or step - and, of these, the arrows between atoms that went with an H it left written nowhere. */
 export function makeAnySet(d: () => WorkspaceDocument, calls: PageCalls, scope: Scope, p: AnySetPlan): Changed {
-  return p.what === "mark" ? makeMark(d, calls, p.mark) : p.what === "3d" ? makeView3d(d, calls, p.plan) : makeSet(d, calls, scope, p);
+  if (p.what === "mark") return makeMark(d, calls, p.mark);
+  if (p.what === "3d") return makeView3d(d, calls, p.plan);
+  const before = d();
+  const made = makeSet(d, calls, scope, p);
+  return withArrowsGone(before, d(), scope, made);
 }
