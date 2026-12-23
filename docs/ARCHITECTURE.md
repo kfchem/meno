@@ -68,6 +68,8 @@ src/
   lib/chem/reference.ts   a reference: the one way to name a thing on a page - an atom, its written H's, a bond, a gap, a ring and
                           its faces, a group, a structure, any other thing, a region of a PDF's page - its text, and how it is kept
                           through edits and copies (docs/REFERENCES.md)
+  lib/chem/labelHydrogen.ts  the H a group's label writes, and the atom it is on (NHBoc's N, the O of CO2H's OH; none for a group's
+                          name, THP): what a reference to a label's H's is kept by
   lib/chem/cip/           R/S and E/Z by Meno's own reading of the CIP rules: prepare.ts (the 1966 conventions), digraph.ts,
                           rank.ts (rules 1a to 5), in3d.ts (a molecule in 3D's) - docs/CIP.md; on the drawing by Workspace/chem/cipMarks (cipWorker.ts)
   lib/chem/perception/    the core of what the chemistry reads of a structure (one definition per concept): graph.ts (the graph the core

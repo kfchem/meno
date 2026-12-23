@@ -3840,8 +3840,9 @@ All hover-based, as above.
     are; an atom deleted takes the arrows on it in the same step, and undo
     brings both back. So does an H a label no longer writes: the arrow on
     the H of an OH goes as the OH is made O - by a double bond, a bond
-    drawn on it, a charge - or retyped as Cl; an arrow on the O itself
-    stays, and so does one on an OH retyped NH2.
+    drawn on it, a negative charge - or retyped as Cl or OCH3; an arrow on
+    the O itself stays, and so does one on an OH retyped NH2. *Expand
+    abbreviation* on CO2H leaves it on the H of the acid's OH.
   - In the bonds' ink, unless the style gives arrows between atoms a colour
     of their own (Settings, the drawing style, *Arrows between atoms*) or
     the arrow is given one from its menu. Drawn the same on the canvas, in

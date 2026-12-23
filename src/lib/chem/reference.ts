@@ -9,6 +9,7 @@
  * Pure: no DOM, no Tauri, no network. What a structure is - its parts joined or not - is the page's to say: it
  * is given here (`RefPage.structures`), never worked out.
  */
+import type { WrittenH } from "./labelHydrogen";
 import { smallestRings, type Edge } from "./perception/rings";
 
 /**
@@ -220,8 +221,8 @@ export type RefPage = {
   readonly atoms: readonly { readonly id: number; readonly el: string }[];
   readonly bonds: readonly { readonly id: number; readonly a: number; readonly b: number; readonly endpoints?: readonly number[] }[];
   readonly structures: readonly (readonly number[])[];
-  /** Whether an atom's label writes an H (OH, NH2): what `atom:12/h` names. Where a page does not say, a reference to it goes with its atom alone. */
-  readonly writesH?: (atom: number) => boolean;
+  /** The H an atom's label writes (OH, NH2, CO2H), or null: what `atom:12/h` names. Where a page does not say, a reference to it goes with its atom alone. */
+  readonly writtenH?: (atom: number) => WrittenH | null;
 };
 
 type Read = { atoms: Map<number, string>; bonds: Map<number, RefPage["bonds"][number]>; structureOf: Map<number, readonly number[]> };
@@ -294,8 +295,9 @@ export function refAtoms(r: Ref, page: RefPage): number[] | null {
  *   same face, now away from the viewer (`facesViewer`).
  * - An atom or bond deleted: a reference to it goes; a gap goes with either atom; a group loses the atom, and
  *   goes when it has none left; a ring or face goes when its atoms are no longer a ring.
- * - The H's written in a label that writes none now - OH made O at a C=O, or retyped Cl: a reference to them
- *   goes; where the same edit drew the H as an atom of its own, it names that H (`RefPage.writesH`).
+ * - The H's written in a label that writes them no more - OH made O at a C=O, or retyped Cl or OCH3: a reference
+ *   to them goes; where the same edit drew them out - the H as an atom of its own, or CO2H as its atoms, the H
+ *   now written on the new O - it names them there (`RefPage.writtenH`).
  * - A structure's naming atom deleted: the name moves to the lowest id of its atoms left - where the delete cut
  *   it in pieces, of the piece with the most atoms other than H, between pieces as heavy, the one with the
  *   lowest id. Every atom of it deleted: it goes. Two structures bonded into one: each name stays, both now the one.
@@ -305,19 +307,37 @@ export function refAtoms(r: Ref, page: RefPage): number[] | null {
 export function referencesSettled(refs: readonly Ref[], before: RefPage, after: RefPage, merged?: ReadonlyMap<number, number>): (Ref | null)[] {
   const { atoms } = readOf(after);
   const onto = (id: number) => merged?.get(id) ?? id;
-  // (the H an edit drew out of the label of `atom`: the atom's own now)
-  const drawnOut = (atom: number): Ref | null => {
+  // (where an edit drew out of the label of `atom` the H's it wrote: an H atom new on it - or, written further in the label, on the
+  // nearest new atom of the element they were on)
+  const drawnOut = (atom: number, was: WrittenH): Ref | null => {
     const { atoms: were } = readOf(before);
-    const hs = after.bonds.flatMap((b) => (b.a === atom ? [b.b] : b.b === atom ? [b.a] : [])).filter((id) => atoms.get(id) === "H" && !were.has(id));
-    return hs.length ? { atom: Math.min(...hs) } : null;
+    const newOn = (id: number) => after.bonds.flatMap((b) => (b.a === id ? [b.b] : b.b === id ? [b.a] : [])).filter((x) => atoms.has(x) && !were.has(x)).sort((x, y) => x - y);
+    const drawnH = (id: number): Ref | null => {
+      const h = newOn(id).find((x) => atoms.get(x) === "H");
+      return h === undefined ? null : { atom: h };
+    };
+    if (was.bonded) return drawnH(atom);
+    const seen = new Set([atom]);
+    for (let ring = newOn(atom); ring.length; ring = [...new Set(ring.flatMap(newOn))].filter((x) => !seen.has(x))) {
+      for (const id of ring) {
+        seen.add(id);
+        if (atoms.get(id) !== was.on) continue;
+        const h: Ref | null = after.writtenH?.(id)?.bonded ? { atom: id, h: true } : drawnH(id);
+        if (h) return h;
+      }
+    }
+    return null;
   };
+  // (whether the H's a label writes are those it wrote: on its own atom, whatever that is now - or further in, on the same element)
+  const stillWritten = (was: WrittenH, now: WrittenH | null) => now != null && was.bonded === now.bonded && (was.bonded || was.on === now.on);
   const same = (r: Ref, next: Ref | null): Ref | null => (next && refText(next) === refText(r) ? r : next);
   const settled = (r: Ref): Ref | null => {
     if ("atom" in r) {
       const atom = onto(r.atom);
       if (!atoms.has(atom)) return null;
       if (!r.h) return { atom };
-      return before.writesH?.(r.atom) && after.writesH && !after.writesH(atom) ? drawnOut(atom) : { atom, h: true };
+      const was = after.writtenH && before.writtenH?.(r.atom);
+      return was && !stillWritten(was, after.writtenH!(atom)) ? drawnOut(atom, was) : { atom, h: true };
     }
     if ("bond" in r) return refAtoms(r, after) ? r : null;
     if ("gap" in r) {

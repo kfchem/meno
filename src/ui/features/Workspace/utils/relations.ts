@@ -5,6 +5,7 @@
  */
 import { linksFromGroups } from "../../../../lib/chem/linkSgroups";
 import { endsTaken, relationAtoms, relationsCopied, relationsSettled, type LinkHead, type Relation, type RelationShape } from "../../../../lib/chem/relation";
+import { hydrogenWritten, type WrittenH } from "../../../../lib/chem/labelHydrogen";
 import { refText, type Ref, type RefPage } from "../../../../lib/chem/reference";
 import type { PushBend } from "../../../../lib/chem/pushArrow";
 import { undrawnHydrogens } from "../../../../lib/layout/drawingOf";
@@ -15,18 +16,24 @@ import type { Model } from "../store/types";
 const pages = new WeakMap<object, RefPage>();
 
 /**
- * Whether each atom's label writes an H, worked out when first asked: an element's, where it carries an H the drawing does not draw
- * (lib/layout/drawingOf `undrawnHydrogens`) - whether or not the style shows it; a group's, where an H stands in its own letters
- * (CO2H, NHBoc - not Hex).
+ * The H an atom's label writes: a group's, as its label is read (lib/chem/labelHydrogen); an element's, where it carries an H the
+ * drawing does not draw (lib/layout/drawingOf `undrawnHydrogens`) - whether or not the style shows it. Counted on the atom and its
+ * bonds alone, which are all it depends on: asked at each step of a drag, on a page of any size.
  */
-function writesH(model: Pick<Model, "atoms" | "bonds">): (atom: number) => boolean {
-  let on: Set<number> | undefined;
-  return (atom) => {
-    if (!on) {
-      const hs = undrawnHydrogens(model);
-      on = new Set(model.atoms.filter((a) => (a.abbrev || !isElementSymbol(a.el) ? /H(?![a-z])/.test(a.el) : !!hs.get(a.id))).map((a) => a.id));
-    }
-    return on.has(atom);
+function writtenH(model: Pick<Model, "atoms" | "bonds">): NonNullable<RefPage["writtenH"]> {
+  const asked = new Map<number, WrittenH | null>();
+  const of = (id: number): WrittenH | null => {
+    const atom = model.atoms.find((a) => a.id === id);
+    if (!atom) return null;
+    if (atom.abbrev || !isElementSymbol(atom.el)) return hydrogenWritten(atom.el);
+    const bonds = model.bonds.filter((b) => b.a === id || b.b === id);
+    const near = new Set([id, ...bonds.flatMap((b) => [b.a, b.b])]);
+    return undrawnHydrogens({ atoms: model.atoms.filter((a) => near.has(a.id)), bonds }).get(id) ? { on: atom.el, bonded: true } : null;
+  };
+  return (id) => {
+    let h = asked.get(id);
+    if (h === undefined) asked.set(id, (h = of(id)));
+    return h;
   };
 }
 
@@ -37,7 +44,7 @@ function writesH(model: Pick<Model, "atoms" | "bonds">): (atom: number) => boole
 export function refPageOf(model: Pick<Model, "atoms" | "bonds">): RefPage {
   let page = pages.get(model);
   if (!page) {
-    page = { atoms: model.atoms, bonds: model.bonds, structures: [], writesH: writesH(model) };
+    page = { atoms: model.atoms, bonds: model.bonds, structures: [], writtenH: writtenH(model) };
     pages.set(model, page);
   }
   return page;
@@ -56,12 +63,19 @@ export function relationsOn(doc: WorkspaceDocument, before: Pick<WorkspaceDocume
 }
 
 /**
- * `doc` with each arrow between atoms that ends on an H written in a label gone with that H, as the edit that made it of `before`
- * leaves the label (`relationsOn`): OH made O by its C=O, retyped Cl, given a charge, or bonded on. Any edit's - so asked of each,
- * where an arrow ends on such an H. As it was where none went.
+ * `doc` with each arrow between atoms that ends on an H written in a label gone with that H, or on it where the edit that made `doc`
+ * of `before` drew it out (lib/chem/reference `referencesSettled`): OH made O by its C=O, retyped Cl, given a negative charge, or
+ * bonded on. Any edit's - so asked of each - and of the arrows `before` had, as they were: one that came with the edit, a file opened
+ * over the page, is on the atoms that came with it. As it was where none changed.
  */
-export function writtenHsSettled(doc: WorkspaceDocument, before: Pick<WorkspaceDocument, "model">): WorkspaceDocument {
-  return doc.model !== before.model && doc.relations?.some((r) => r.ends.some((e) => "atom" in e && e.h)) ? relationsOn(doc, before) : doc;
+export function writtenHsSettled(doc: WorkspaceDocument, before: Pick<WorkspaceDocument, "model" | "relations">): WorkspaceDocument {
+  if (doc.model === before.model || !doc.relations?.length) return doc;
+  const onHs = doc.relations.filter((r) => r.ends.some((e) => "atom" in e && e.h) && before.relations?.includes(r));
+  if (!onHs.length) return doc;
+  const settled = relationsSettled(onHs, refPageOf(before.model), refPageOf(doc.model));
+  if (settled === onHs) return doc;
+  const now = new Map(settled.map((r) => [r.id, r]));
+  return { ...doc, relations: doc.relations.flatMap((r) => (onHs.includes(r) ? (now.get(r.id) ?? []) : r)) };
 }
 
 /**
