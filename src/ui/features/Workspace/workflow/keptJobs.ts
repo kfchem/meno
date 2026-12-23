@@ -39,7 +39,9 @@ export type JobsKept = {
   short: Set<string>;
   /** How many job files this save could have from nowhere - not in the file, or anywhere Meno looked, and held of nothing by the page: each recorded as not had, and said (`jobFilesNotHadSaid`). */
   notHad: number;
-  /** Those files, each by its SHA-256: so that the file last saved to, where it may still hold one, is kept beside the new one (utils/workspace `workspaceFile`'s `lastHolds`). */
+  /** How many it kept as they were last kept though the folder's could not be read and are others - by their size: each kept still, and said (`jobFilesEarlierSaid`). */
+  earlier: number;
+  /** Those it could have from nowhere, each by its SHA-256: so that the file last saved to, where it may still hold one, is kept beside the new one (utils/workspace `workspaceFile`'s `lastHolds`). */
   lost: string[];
   /** About how much each step's jobs add to the file, deflated, largest first. */
   steps: { step: number; bytes: number }[];
@@ -318,7 +320,7 @@ export async function jobsToKeep(
   packedOf: (sha256: string) => number | undefined = heldJobPacked,
   saved: ReadonlyMap<string, KeptJob> = new Map(),
 ): Promise<JobsKept> {
-  const out: JobsKept = { records: new Map(), listed: [], appended: [], staged: null, pending: [], short: new Set(), notHad: 0, lost: [], steps: [], bytes: 0, adds: 0, largest: 0, packed: new Map() };
+  const out: JobsKept = { records: new Map(), listed: [], appended: [], staged: null, pending: [], short: new Set(), notHad: 0, earlier: 0, lost: [], steps: [], bytes: 0, adds: 0, largest: 0, packed: new Map() };
   // (the files the jobs' folders give, by SHA-256: each once - and those asked for, each once, but one a folder gives)
   const seen = new Set<string>();
   const wanted = new Set<string>();
@@ -326,8 +328,9 @@ export async function jobsToKeep(
   const add = (step: number, n: number) => stepBytes.set(step, (stepBytes.get(step) ?? 0) + n);
   // (the job files their folders do not give, each once: where Meno finds each is asked once for them all)
   const lacking: (Omit<AskedJobFile, "from"> & { step: number; f: KeptJobEntry })[] = [];
-  // (those that could not be read, and that no file has: how many)
+  // (those that could not be read, and that no file has: how many - and those a file has, but not as they are there now)
   let unread = 0;
+  const earlier: string[] = [];
   for (const step of steps) {
     const raw = step.keepRaw !== false;
     for (const job of jobsOfStep(step)) {
@@ -368,10 +371,12 @@ export async function jobsToKeep(
       }
       // (one there that no file kept, itself or - a folder not looked through - anything in it: not had, and said)
       const known = here?.unread.length ? namesAndFolders(kept) : null;
+      const sizes = new Map(here?.unread.map((u) => [u.name, u.size]));
+      for (const f of files) if (sizes.has(f.name) && sizes.get(f.name) !== null && sizes.get(f.name) !== f.size) earlier.push(f.sha256);
       for (const u of here?.unread ?? []) {
         if (known!.has(u.name)) continue;
         const byChoice = !raw && u.role === "raw";
-        left.push({ name: u.name, size: u.size, why: byChoice ? "raw" : "not had" });
+        left.push({ name: u.name, size: u.size ?? 0, why: byChoice ? "raw" : "not had" });
         if (!byChoice) unread++;
       }
       // (what that file had left out, still left out - and said)
@@ -408,6 +413,7 @@ export async function jobsToKeep(
   }
   // (one found nowhere and held nowhere: not had, in every job's record that has it)
   out.notHad = notHad.size + unread;
+  out.earlier = earlier.filter((sha) => !notHad.has(sha)).length;
   out.lost = [...notHad];
   if (notHad.size)
     for (const [job, r] of out.records) {
@@ -441,6 +447,9 @@ export const jobFilesNamed = (n: number): string | null => (n === 0 ? null : n =
 /** What Save says of the job files a save could have from nowhere, alone (utils/workspace `notKeptSaid` says them with the rest): none where it had them all. */
 export const jobFilesNotHadSaid = (n: number): string | null =>
   n === 0 ? null : n === 1 ? "Saved, but 1 file of a step's job is not in the file: it could not be read." : `Saved, but ${jobFilesNamed(n)} are not in the file: they could not be read.`;
+
+/** What Save says of the job files it kept as they were last kept, those in their folders others that could not be read (`JobsKept`'s `earlier`): none where there is none. */
+export const jobFilesEarlierSaid = (n: number): string | null => (n === 0 ? null : `Saved, but ${jobFilesNamed(n)}, changed since, could not be read: the workspace keeps the earlier ${n === 1 ? "one" : "ones"}.`);
 
 /** The size a save past which says the workspace is large, by default (docs/WORKFLOWS-FOUNDATION.md, answer Q), in MB. */
 export const LARGE_WORKSPACE_MB = 500;

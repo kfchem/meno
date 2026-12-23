@@ -593,11 +593,20 @@ describe("a workspace saved again and again in one session", () => {
           }
         });
 
-        it("keeps its output while another program holds it, and takes what the folder has of it once it is let go", async () => {
+        it("keeps its output while another program holds it, saying nothing amiss", async () => {
+          const { folder, data, save, inFile } = await savedOnce(opened);
+          folder.set(OUT, { data, held: true });
+          for (let k = 0; k < 2; k++) {
+            expect(await save()).toBeNull();
+            expect(inFile()).toEqual({ out: data, left: undefined, log: true });
+          }
+        });
+
+        it("keeps its output as it was, and says so, while another program holds one changed since - and takes that, nothing said, with the next save that can read it", async () => {
           const { folder, data, save, inFile } = await savedOnce(opened);
           const newer = madeUpOutput(++made * 1000, 5000);
           folder.set(OUT, { data: newer, held: true });
-          expect(await save()).toBeNull();
+          expect(await save()).toBe("Saved, but 1 file of a step's job, changed since, could not be read: the workspace keeps the earlier one.");
           expect(inFile()).toEqual({ out: data, left: undefined, log: true });
           folder.set(OUT, { data: newer });
           expect(await save()).toBeNull();

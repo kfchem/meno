@@ -3,7 +3,7 @@ import type { JobFolderFiles, KeptJobFile, UnreadJobFile } from "../../../../lib
 import { JOB_FILE_MEDIA, menoFileBytes, MOST_FILE, MOST_WORKSPACE_FILE, readMenoFile } from "../../../../lib/doc/menoFile";
 import type { KeptJob, WorkflowStep } from "../store/types";
 import { readFileSync } from "node:fs";
-import { clearableJobs, heldJobFile, heldJobSource, holdJobFilesOf, jobsOfStep, jobsToKeep, sendPieces, showFilesSaid, sizeAsk, takesPast, withKeptJobs, type JobsKept } from "./keptJobs";
+import { clearableJobs, heldJobFile, heldJobSource, holdJobFilesOf, jobFilesEarlierSaid, jobsOfStep, jobsToKeep, sendPieces, showFilesSaid, sizeAsk, takesPast, withKeptJobs, type JobsKept } from "./keptJobs";
 
 const J1 = "0b6f5c1e-0000-4000-8000-000000000001";
 const J2 = "0b6f5c1e-0000-4000-8000-000000000002";
@@ -147,6 +147,27 @@ describe("what a save keeps of the steps' jobs", () => {
       expect(k.records.get(J1)!.files.find((f) => f.name === "work/job.out")).toMatchObject({ sha256: sha("9"), size: 7 });
     });
 
+    it("counts, and says, one kept as it was last kept while the folder's, changed since, could not be read - never where it is as large, or how large it is is not known", async () => {
+      const at = (size: number | null, more: Partial<WorkflowStep> = {}, where?: (asked: readonly { name: string }[]) => Promise<({ from: string } | null)[]>) =>
+        save(opened(more), here(without("work/job.out", "work/job.tmp"), [{ name: "work/job.out", size, role: "read" }, { name: "work/job.tmp", size: 1, role: "raw" }]), where);
+      const both = await at(9000);
+      expect(names(both)).toEqual(every);
+      expect([both.earlier, both.notHad]).toEqual([2, 0]);
+      expect(jobFilesEarlierSaid(both.earlier)).toBe("Saved, but 2 files of steps' jobs, changed since, could not be read: the workspace keeps the earlier ones.");
+      // (the scratch file alone: the output as large as it was, or its size not known - and an empty one is a size)
+      expect((await at(1000)).earlier).toBe(1);
+      expect((await at(null)).earlier).toBe(1);
+      expect((await at(0)).earlier).toBe(2);
+      // (left out by Don't keep raw outputs: not kept, so nothing earlier of it - the output's own said)
+      expect((await at(9000, { keepRaw: false })).earlier).toBe(1);
+      // (found nowhere: not had, and said so alone)
+      const nowhere = await at(9000, {}, async (asked) => asked.map(() => null));
+      expect([nowhere.earlier, nowhere.notHad]).toEqual([0, 2]);
+      expect((await save(opened(), here(folder("a")))).earlier).toBe(0);
+      expect(jobFilesEarlierSaid(0)).toBeNull();
+      expect(jobFilesEarlierSaid(1)).toBe("Saved, but 1 file of a step's job, changed since, could not be read: the workspace keeps the earlier one.");
+    });
+
     it("names, and counts, one that could not be read and that no file ever kept - and one kept but found nowhere: never left out without a word", async () => {
       const cannot: UnreadJobFile = { name: "work/other.out", size: 12, role: "read" };
       const never = await save(step(1, [J1]), here(folder("a"), [cannot]));
@@ -162,7 +183,7 @@ describe("what a save keeps of the steps' jobs", () => {
     it("keeps what the file kept of a folder that could not be looked through, and says one it kept nothing of", async () => {
       const s = step(1, [J1]);
       s.ran!.kept = [{ job: J1, files: [input, { name: "work/deep/a.out", sha256: sha("5"), size: 3, role: "read" }] }];
-      const folders: UnreadJobFile[] = [{ name: "work/deep", size: 0, role: "raw" }, { name: "work/de", size: 0, role: "raw" }];
+      const folders: UnreadJobFile[] = [{ name: "work/deep", size: null, role: "raw" }, { name: "work/de", size: null, role: "raw" }];
       const k = await save(s, here([folder("a")[0]], folders));
       expect(names(k)).toEqual(["work/deep/a.out", "work/job.inp"]);
       expect(k.records.get(J1)!.left).toEqual([{ name: "work/de", size: 0, why: "not had" }]);

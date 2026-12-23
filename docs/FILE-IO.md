@@ -1581,10 +1581,15 @@ left out, with its size.
   thrown away (`kept_files` names it, with what it could not read), nor is
   a folder in a job's folder that could not be looked through, or one
   deeper, or holding more files, than Meno looks: what the file kept of it
-  is kept, the last save's copy where the folder's is newer, until a save
-  can read it; and one that no file keeps yet is recorded as not had, and
-  said. So deleting an output from a job's folder does not make the file
-  smaller: *Don't keep raw outputs* does.
+  is kept, until a save can read it. Where the one in the folder is another
+  by its size - changed after its job ended, which only a person or another
+  program does: a job's files are kept once its run is over - Save says how
+  many it kept as they were: "Saved, but 1 file of a step's job, changed
+  since, could not be read: the workspace keeps the earlier one." One
+  changed and as large as before cannot be told while it cannot be read.
+  One that no file keeps yet is recorded as not had, and said. So deleting
+  an output from a job's folder does not make the file smaller: *Don't keep
+  raw outputs* does.
 - **Kept again from wherever they are.** A workspace opened on another
   computer has its jobs' files in the `.meno` it was opened from. Saved
   again, Meno takes each from wherever it finds it whole
