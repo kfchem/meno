@@ -142,7 +142,7 @@ describe("a quadruple bond in a MOL or SD file", () => {
       expect(identityOfDrawn(again).text).toBe(identityOfDrawn(m).text);
       expect(whatItIs(read(`${text}$$$$\n`, "sdf"))).toEqual(whatItIs(m));
       // (and written again, the same file)
-      expect(writeMolfile(again, { version }).split("\n").slice(3).filter((l) => /M  (V30 .*DAT|SDT|SED|SAL)/.test(l))).toHaveLength(text.split("\n").filter((l) => /M  (V30 .*DAT|SDT|SED|SAL)/.test(l)).length);
+      expect(writeMolfile(again, { version }).split("\n").slice(3).filter((l) => /M {2}(V30 .*DAT|SDT|SED|SAL)/.test(l))).toHaveLength(text.split("\n").filter((l) => /M {2}(V30 .*DAT|SDT|SED|SAL)/.test(l)).length);
     }
   });
 
