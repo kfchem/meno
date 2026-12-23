@@ -94,7 +94,8 @@ describe("Stop, with calls of the reply still to come", () => {
     expect(requests).toHaveLength(1);
     expect(store.getState().talking[1]).toMatchObject({ running: false });
     expect(store.getState().talking[1].changed).toBeUndefined();
-    expect(lines().slice(1)).toEqual([
+    expect(lines()).toEqual([
+      "Asked you to pick an atom: Which atom is the oxygen? · You picked none",
       "Not done: Stopped before this was read",
       "Not done: Stopped before this was put on the page",
       "Not done: Stopped before this change was made",
@@ -134,6 +135,31 @@ describe("Stop, with calls of the reply still to come", () => {
     expect(JSON.stringify(said())).not.toContain("atom:2");
     expect(requests).toHaveLength(1);
     expect(doc.getState().conversations![0].sent.flatMap((s) => s.things)).toEqual([]);
+  });
+
+  it("while something is read: a reading's words alone, a picture alone, or why it found nothing are held back too", async () => {
+    // (made-up readings, none of which names what it gives: list's plan stood in for)
+    const list = entryOf({ tool: "list" }, false);
+    if (!("entry" in list)) throw new Error("no such call");
+    const picture = { type: "image/png" as const, data: "iVBORw0KGgo=", width: 2, height: 1 };
+    for (const found of [{ ok: true, answer: "Two oxygens lie by the ring." }, { ok: true, answer: {}, picture }, { ok: false, why: "Only 1, 2a and 4 are numbered there" }]) {
+      for (const stopped of [false, true]) {
+        const p = page();
+        let go!: () => void;
+        const gate = new Promise<void>((r) => (go = r));
+        const spy = vi.spyOn(list.entry as unknown as { plan: () => unknown }, "plan").mockImplementation(async () => (await gate, found));
+        const done = p.send([{ text: "", calls: [{ tool: "list" }] }, { text: "I see." }]);
+        await vi.waitFor(() => expect(spy).toHaveBeenCalled());
+        if (stopped) p.stop();
+        go();
+        await done;
+        spy.mockRestore();
+        const got = p.said().filter((s) => s.by === "tool");
+        expect(got).toHaveLength(1);
+        if (stopped) expect(got[0]).toEqual({ by: "tool", tool: "list", ok: false, answer: "Stopped before this was read", at: expect.any(Number) });
+        else expect(got[0]).toMatchObject({ ok: found.ok, answer: found.ok ? found.answer : found.why });
+      }
+    }
   });
 
   it("between two calls: what was made stays, waiting, and one undo takes it back", async () => {

@@ -188,14 +188,13 @@ export async function answer(
   const bad = argsRefusal(e, args);
   if (bad) return refused(bad);
   // (every plan is waited for here, a reading's and a change's alike, and what the person lets it do asked again once the wait is over:
-  //  its right first - then nothing of what came of it is said, only that it may not. Stopped, what found nothing keeps its own answer:
-  //  a question left unanswered is one answered none, a 3D structure let go of says so)
+  //  its right first - then nothing of what came of it is said, only that it may not. Stopped, all that came of it is held back, found
+  //  or refused, but for the answer its entry marks as none: a question left unanswered)
   const waited = async <T extends { ok: true } | { ok: false; why: string }>(plan: T | Promise<T>): Promise<T | { ok: false; why: string }> => {
     const got = await plan;
     const since = notLet(right, c.page().conversations?.find((x) => x.id === c.conversation)?.rights);
     if (since) return { ok: false, why: since };
-    const found = got.ok && (!("answer" in got) || !!(got as { gave?: unknown[] }).gave?.length || !!(got as { things?: unknown[] }).things?.length);
-    return found && c.stopped?.() ? { ok: false, why: stoppedBefore(call.tool) } : got;
+    return c.stopped?.() && !(got.ok && "none" in got && got.none) ? { ok: false, why: stoppedBefore(call.tool) } : got;
   };
   if (e.right === "read") {
     const a = await waited(e.plan(c, args));

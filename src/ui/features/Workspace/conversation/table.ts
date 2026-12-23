@@ -86,8 +86,11 @@ export type Context = {
   view?: () => View3D;
 };
 
-/** A reading command's answer: what it found - the things of the page it gave, a picture it made - or why not. */
-export type Answered = { ok: true; answer: unknown; gave?: Gave[]; things?: string[]; picture?: Picture } | { ok: false; why: string };
+/**
+ * A reading command's answer: what it found - the things of the page it gave, a picture it made - or why not. `none`: the person was
+ * asked and answered none, and nothing of the page is in it - the one answer still given where they stopped the conversation meanwhile.
+ */
+export type Answered = { ok: true; answer: unknown; gave?: Gave[]; things?: string[]; picture?: Picture; none?: true } | { ok: false; why: string };
 
 type Common = {
   tool: ToolName;
@@ -246,7 +249,7 @@ export const TABLE: readonly Entry[] = [
       if ("why" in q) return { ok: false, why: q.why };
       // (the turn waits on the person's pick - Escape, or Stop, answers none - and reads it on the page as it is then)
       const got = pickAnswered(c.page(), c.scope(), q.asked, await c.calls.askPerson?.(q.asked));
-      return got.ok ? { ok: true, answer: got.answer, gave: got.gave } : { ok: false, why: String(got.answer) };
+      return got.ok ? { ok: true, answer: got.answer, gave: got.gave, ...(got.none ? { none: true as const } : {}) } : { ok: false, why: String(got.answer) };
     },
     said: SAID.ask,
   },
