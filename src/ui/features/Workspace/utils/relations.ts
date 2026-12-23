@@ -7,10 +7,28 @@ import { linksFromGroups } from "../../../../lib/chem/linkSgroups";
 import { endsTaken, relationAtoms, relationsCopied, relationsSettled, type LinkHead, type Relation, type RelationShape } from "../../../../lib/chem/relation";
 import { refText, type Ref, type RefPage } from "../../../../lib/chem/reference";
 import type { PushBend } from "../../../../lib/chem/pushArrow";
+import { undrawnHydrogens } from "../../../../lib/layout/drawingOf";
+import { isElementSymbol } from "../../../../lib/roles/molblock";
 import type { WorkspaceDocument } from "../document";
 import type { Model } from "../store/types";
 
 const pages = new WeakMap<object, RefPage>();
+
+/**
+ * Whether each atom's label writes an H, worked out when first asked: an element's, where it carries an H the drawing does not draw
+ * (lib/layout/drawingOf `undrawnHydrogens`) - whether or not the style shows it; a group's, where an H stands in its own letters
+ * (CO2H, NHBoc - not Hex).
+ */
+function writesH(model: Pick<Model, "atoms" | "bonds">): (atom: number) => boolean {
+  let on: Set<number> | undefined;
+  return (atom) => {
+    if (!on) {
+      const hs = undrawnHydrogens(model);
+      on = new Set(model.atoms.filter((a) => (a.abbrev || !isElementSymbol(a.el) ? /H(?![a-z])/.test(a.el) : !!hs.get(a.id))).map((a) => a.id));
+    }
+    return on.has(atom);
+  };
+}
 
 /**
  * A drawing as references are read on it (lib/chem/reference `RefPage`): its atoms and bonds as they are, once per drawing. Its
@@ -19,7 +37,7 @@ const pages = new WeakMap<object, RefPage>();
 export function refPageOf(model: Pick<Model, "atoms" | "bonds">): RefPage {
   let page = pages.get(model);
   if (!page) {
-    page = { atoms: model.atoms, bonds: model.bonds, structures: [] };
+    page = { atoms: model.atoms, bonds: model.bonds, structures: [], writesH: writesH(model) };
     pages.set(model, page);
   }
   return page;
@@ -35,6 +53,15 @@ export function relationsOn(doc: WorkspaceDocument, before: Pick<WorkspaceDocume
   if (!relations?.length || (doc.model === before.model && !merged)) return doc;
   const kept = relationsSettled(relations, refPageOf(before.model), refPageOf(doc.model), merged);
   return kept === relations ? doc : { ...doc, relations: kept };
+}
+
+/**
+ * `doc` with each arrow between atoms that ends on an H written in a label gone with that H, as the edit that made it of `before`
+ * leaves the label (`relationsOn`): OH made O by its C=O, retyped Cl, given a charge, or bonded on. Any edit's - so asked of each,
+ * where an arrow ends on such an H. As it was where none went.
+ */
+export function writtenHsSettled(doc: WorkspaceDocument, before: Pick<WorkspaceDocument, "model">): WorkspaceDocument {
+  return doc.model !== before.model && doc.relations?.some((r) => r.ends.some((e) => "atom" in e && e.h)) ? relationsOn(doc, before) : doc;
 }
 
 /**

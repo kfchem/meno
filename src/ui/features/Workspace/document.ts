@@ -65,7 +65,7 @@ import type { RunWith } from "./workflow/run";
 import type { Conversation } from "./conversation/types";
 import { updateConversation } from "./conversation/ops";
 import { straightenedGroup } from "./projections/extend";
-import { laidAgainWhereMoved, linksRead, relationsAdded, relationsOn, relationsOpened } from "./utils/relations";
+import { laidAgainWhereMoved, linksRead, relationsAdded, relationsOn, relationsOpened, writtenHsSettled } from "./utils/relations";
 import * as ownMath from "../../../lib/ownMath";
 
 export type WorkspaceDocument = {
@@ -259,8 +259,10 @@ export function createWorkspaceDocument(
       const members = repeatsSettled(membersSettled(withOneMagnification(held, before), before));
       // (and words that belong to a structure where it now is: utils/tiedCaptions)
       // (and each label side set by hand that can no longer be drawn let go, as the edit leaves it - not while a move goes on: at its end)
+      // (and an arrow between atoms on an H written in a label gone with that H: utils/relations)
       // (and the atom numbers shown, one kind in each group, written as the edit leaves the drawing: utils/drawnNumbers)
-      return tiedCaptionsSettled(framesFitted(numbersSettled(mapsSettled(joinsDocSettled(withRecordsSettled(labelSidesSettled(members, before), before)), before), before), before, extentOf), before);
+      const drawn = writtenHsSettled(joinsDocSettled(withRecordsSettled(labelSidesSettled(members, before), before)), before);
+      return tiedCaptionsSettled(framesFitted(numbersSettled(mapsSettled(drawn, before), before), before, extentOf), before);
     },
     cost: stepCost,
     // (its counter of ids not taken back by undo or redo: an id an undone step was given is never given again - docs/REFERENCES.md, *Ids*)

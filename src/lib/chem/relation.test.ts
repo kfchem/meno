@@ -83,6 +83,37 @@ describe("relations through an edit", () => {
   });
 });
 
+describe("a relation on the H's a label writes, through an edit", () => {
+  // methanol, its O 1 and C 2, and water's O 3: an arrow from the H of the methanol's OH to the water's O
+  const page = (writes: readonly number[], atoms: RefPage["atoms"] = [], bonds: RefPage["bonds"] = []): RefPage => ({
+    atoms: [{ id: 1, el: "O" }, { id: 2, el: "C" }, { id: 3, el: "O" }, ...atoms],
+    bonds: [{ id: 10, a: 1, b: 2 }, ...bonds],
+    structures: [],
+    writesH: (id) => writes.includes(id),
+  });
+  const onH: Relation = { id: 1, kind: "link", ends: [{ atom: 1, h: true }, { atom: 3 }] };
+
+  it("goes once the label writes none, and stays while it writes one", () => {
+    expect(relationsSettled([onH], page([1, 3]), page([3]))).toEqual([]);
+    const list = [onH];
+    expect(relationsSettled(list, page([1, 3]), page([1]))).toBe(list);
+  });
+
+  it("is on the H drawn as an atom, where the edit drew the label's H out", () => {
+    const after = page([3], [{ id: 11, el: "H" }], [{ id: 12, a: 11, b: 1 }]);
+    expect(relationsSettled([onH], page([1, 3]), after)).toEqual([{ ...onH, ends: [{ atom: 11 }, { atom: 3 }] }]);
+    // (an H drawn there before is another H)
+    expect(relationsSettled([onH], page([1, 3], [{ id: 11, el: "H" }], [{ id: 12, a: 11, b: 1 }]), after)).toEqual([]);
+  });
+
+  it("is let be where the label wrote none before, or the page does not say", () => {
+    const list = [onH];
+    expect(relationsSettled(list, page([]), page([]))).toBe(list);
+    const { writesH: _w, ...unsaid } = page([1, 3]);
+    expect(relationsSettled(list, unsaid, page([3]))).toBe(list);
+  });
+});
+
 describe("relations carried onto a copy", () => {
   it("are those whose every end is copied, on the copy's ids, numbered from the first id given", () => {
     expect(relationsCopied(SN2, new Map([[1, 11], [2, 12]]), 5)).toEqual([arrow(5, { atom: 11 }, { atom: 12 })]);

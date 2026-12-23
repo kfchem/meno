@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addLink, appendModel, deleteParts, emptyWorkspaceDocument, relayout, removePush, replaceModel, turnPushesOver, updateLink, type WorkspaceDocument } from "../document";
+import { addLink, appendModel, createWorkspaceDocument, deleteParts, emptyWorkspaceDocument, moveAtom, relayout, removePush, replaceModel, setAtomChemistry, turnPushesOver, updateBond, updateLink, type WorkspaceDocument } from "../document";
 import type { Model } from "../store/types";
 import { partToCopy, readRecord, recordText } from "./copyPaste";
 import { drawnHydrogenEnds, linkShapes, linkTargetAt, linkWords } from "./links";
@@ -67,6 +67,36 @@ describe("arrows between atoms in the document", () => {
     expect(deleteParts(d, [4], []).relations).toEqual([link(1, { atom: 5 }, { atom: 3 })]);
     // (a bond deleted takes no arrow between atoms: its atoms stay)
     expect(deleteParts(d, [], [10]).relations).toHaveLength(2);
+  });
+
+  it("go with the H a label wrote, once an edit leaves none written there - in that edit's step, and undo brings both back", () => {
+    // (propan-1-ol's OH: an arrow from its H, and one from its O)
+    const doc = createWorkspaceDocument();
+    const onH = link(1, { atom: 4, h: true }, { atom: 2 });
+    const onO = link(2, { atom: 4 }, { atom: 1 });
+    doc.reset({ ...start(), relations: [onH, onO], nextRelationId: 3 });
+    const after = (edit: (d: WorkspaceDocument) => WorkspaceDocument) => {
+      doc.edit("edit", edit);
+      const { relations } = doc.getState();
+      doc.undo();
+      expect(doc.getState().relations).toEqual([onH, onO]);
+      return relations;
+    };
+    // (C=O; a methyl drawn on the O; the O made a chloride, or an alkoxide)
+    expect(after((d) => updateBond(d, 12, { order: 2 }))).toEqual([onO]);
+    expect(after((d) => ({ ...d, model: { atoms: [...d.model.atoms, { id: 6, el: "C", x: 3.464 * B, y: 0, r: 0.9 }], bonds: [...d.model.bonds, { id: 14, a: 4, b: 6, order: 1 }] } }))).toEqual([onO]);
+    expect(after((d) => setAtomChemistry(d, 4, { el: "Cl", charge: 0 }))).toEqual([onO]);
+    expect(after((d) => setAtomChemistry(d, 4, { el: "O", charge: -1 }))).toEqual([onO]);
+    // (still written, or not touched: NH2, OH2+, another atom's, a move - each arrow the same object)
+    for (const edit of [(d: WorkspaceDocument) => setAtomChemistry(d, 4, { el: "N", charge: 0 }), (d: WorkspaceDocument) => setAtomChemistry(d, 4, { el: "O", charge: 1 }), (d: WorkspaceDocument) => setAtomChemistry(d, 1, { el: "F", charge: 0 }), (d: WorkspaceDocument) => moveAtom(d, 4, 3 * B, B)]) {
+      const kept = after(edit)!;
+      expect(kept[0]).toBe(onH);
+      expect(kept[1]).toBe(onO);
+    }
+    // (a group's label writes its own H: CO2H made CO2Me)
+    doc.reset({ ...start(), model: { ...model, atoms: model.atoms.map((a) => (a.id === 4 ? { ...a, el: "CO2H" } : a)) }, relations: [onH, onO], nextRelationId: 3 });
+    expect(after((d) => setAtomChemistry(d, 4, { el: "CO2Me", charge: 0 }))).toEqual([onO]);
+    expect(after((d) => setAtomChemistry(d, 4, { el: "NHBoc", charge: 0 }))![0]).toBe(onH);
   });
 
   it("are set on the other side by a turn over of both ends, and laid on Meno's side by a Clean-up that moves an end, the rest kept", () => {
