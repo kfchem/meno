@@ -1521,6 +1521,22 @@ opens: it is converted to the form this build saves as it is read, once.
   as a chair put down by the tool keeps nothing, and *Draw flat* lays
   them out as it lays out any such chair.
 
+  A molecule in 3D that is one of a superposition says so likewise
+  (`superposed`, docs/WORKSPACE.md, *Superposition*), in a workspace and
+  in a record: which superposition, its number in it, its colour, and what
+  it was laid by - the structure it is on, the pairs of atoms and how they
+  were found - or, without that, its rigid move. Its atoms are its file's
+  own, never the moved ones, and where it stands and how it is turned are
+  saved as every molecule's are; no RMSD is saved, being worked out from
+  the pairs. The form stays here too: a file saved before holds none. It
+  is read strictly (`utils/superposedRead`): where one of the structures
+  is missing, or a pair names an atom that is not there, or a turn's
+  length is not 1 (within 0.000001), or structures are laid on each other
+  in a circle, there is no superposition, each molecule stands by itself
+  where the file has it, and the workspace says that a superposition was
+  left out. One structure copied without the others is that molecule by
+  itself, and nothing is said.
+
   Workspace 5 to 6 judges a cage as it lies on its saved page, turned or
   not, moves no atom and adds none. A centre of a cage drawn by hand with its
   near edge bold gets its mark too: it was read from the drawing, and saved

@@ -51,6 +51,7 @@ import { showsOneAtATime } from "../workflow/heldView";
 import { useDrawingStyle } from "../useDrawingStyle";
 import { editorLayoutOptions } from "../layoutOptions";
 import { MARK_SCALE } from "../chem/marks";
+import { wholesOf } from "../utils/superposition3d";
 import { fontStack, labelSetOf } from "../../../../lib/chem/layout2d";
 
 /** How far back the moves go that say how fast a molecule was turning when let go, in ms. */
@@ -526,7 +527,8 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
       // (a set selected takes what it holds along, selected or not)
       const sets = st.sets.filter((b) => st.selFlow.sets.has(b.id));
       const held = sets.map((b) => setMembers(st, b));
-      const takenSolids = new Set([...st.sel3d, ...held.flatMap((h) => h.molecules)]);
+      // (one of a superposition selected takes the others along: utils/superposition3d)
+      const takenSolids = new Set(wholesOf(st.molecules3d, [...st.sel3d, ...held.flatMap((h) => h.molecules)]));
       const takenAtoms = new Set([...atomsTaken(st.model, st.sel), ...held.flatMap((h) => h.structures.flat())]);
       const group = st.molecules3d.filter((x) => takenSolids.has(x.id)).map((x) => x.id);
       const withDrawing = takenAtoms.size > 0;

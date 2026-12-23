@@ -5,6 +5,7 @@
  * the one it made before, in place of what that held. One edit: an undo
  * takes the run's results away.
  */
+import { byItself } from "../utils/superposition3d";
 import { crossingsRemapped } from "../chem/crossings";
 import { addMolecules3d, appendModel, moveMolecules3d, removeMolecules3d, removePictures, withoutAtoms, type WorkspaceDocument } from "../document";
 import type { DrawnModel, DrawnRecord, Member, Model, Molecule3D, SeriesCore, StepRunKept, Turn3D, WorkflowSet, WorkflowStep } from "../store/types";
@@ -582,7 +583,7 @@ export function resultsNow(doc: WorkspaceDocument, step: WorkflowStep): RunResul
     };
   }
   // (each exit's set: its collection, where it holds one, else its molecules on the page)
-  const held = (b: WorkflowSet | undefined) => (b ? (b.collection ?? setMolecules(doc, b).map(({ id: _id, at: _at, ...m }) => m)) : []);
+  const held = (b: WorkflowSet | undefined) => (b ? (b.collection ?? setMolecules(doc, b).map(({ id: _id, at: _at, superposed: _with, ...m }) => m)) : []);
   const restSet = second ? resultOf(doc, step.id, second.id) : undefined;
   return {
     molecules: held(set),
@@ -935,7 +936,7 @@ export function fillExit(
   if (made.length > LARGE_SET || (was && isHeld(doc, was))) {
     // (its frame as large as the largest of them - of the first `HELD_SIZED`, as many as can be measured as a run is made - and their chips need: it shows one at a time)
     const sized = made.slice(0, HELD_SIZED).map((m, i) => roomOf(m, w.extentOf({ ...m, at: { x: 0, y: 0 } }, turns?.[i])));
-    return filled(doc, step, { exit, holds, unread, collection: [...made], view: heldFrame(sized, chipRows(made), HELD_LEAST_W) }, [], () => ({ doc, members: [] }));
+    return filled(doc, step, { exit, holds, unread, collection: made.map(byItself), view: heldFrame(sized, chipRows(made), HELD_LEAST_W) }, [], () => ({ doc, members: [] }));
   }
   const rooms = made.map((m, i) => roomOf(m, w.extentOf({ ...m, at: { x: 0, y: 0 } }, turns?.[i])));
   return filled(doc, step, { exit, holds, unread }, rooms, (d, at) => {

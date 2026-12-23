@@ -5,6 +5,7 @@ import { styleOf, type DrawingStyle } from "../../../../lib/chem/style";
 import { GUIDE_HOLD_PX, GUIDE_PX, guided, nearOf, sidesLike, sizedLike, widthLike, type Box, type GuideMarks } from "../presenting/guides";
 import { arrowBoxOf, besidesBoxes, selectedBox } from "./extent";
 import { frameAlone, framesBesides, framesSelected, type FrameAlone } from "./frameAlone";
+import { wholesSelected } from "./superposition3d";
 
 type Pt = { x: number; y: number };
 /** The keys held at a step of a move: Alt (⌘ on a Mac) holds the guides off; Shift keeps the move across or up and down. */
@@ -63,7 +64,8 @@ export function movedBox(st: EditorState, style: DrawingStyle, zoom = 1): Box | 
  * sets selected hold, moving with them, left out; and the steps, sets and
  * conversations that do not move, a frame round it left out.
  */
-function selectionMove(st: EditorState, style: DrawingStyle, px: number): { moving: Box | null; besides: Box[] } {
+function selectionMove(seen: EditorState, style: DrawingStyle, px: number): { moving: Box | null; besides: Box[] } {
+  const st = wholesSelected(seen);
   const { moving: m } = framesSelected(st);
   const moving = movedBox(st, style, 1 / px);
   const c = m.carried;

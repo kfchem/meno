@@ -12,6 +12,7 @@ import { atomsTaken } from "./selection";
 import { partTaken } from "./partTaken";
 import { MOV_PX } from "../constants";
 import { marksMoved, marksShown } from "./markPlaces";
+import { wholesOf } from "./superposition3d";
 import { copiesOnDrag, IS_MAC } from "../../../../lib/doc/shortcuts";
 import { DURATION, easeOut } from "../../../theme/motion";
 
@@ -303,7 +304,8 @@ export function selectionCarried(st: EditorState, leave?: Leave, views3d: readon
     .map((o) => (leave ? { atoms: o.atoms.filter((id) => !leave.atoms?.has(id)), captions: o.captions.filter((id) => !leave.captions.has(id)) } : o));
   // (a bond selected takes its two atoms: utils/selection `atomsTaken`)
   const takenAtoms = new Set([...atomsTaken(st.model, st.sel), ...held.flatMap((h) => h.structures.flat()), ...onCycles.flatMap((o) => o.atoms)]);
-  const takenSolids = new Set([...st.sel3d, ...views3d, ...held.flatMap((h) => h.molecules)]);
+  // (one of a superposition selected takes the others along: ./superposition3d)
+  const takenSolids = new Set(wholesOf(st.molecules3d, [...st.sel3d, ...views3d, ...held.flatMap((h) => h.molecules)]));
   const atoms = st.model.atoms.filter((a) => takenAtoms.has(a.id)).map((a) => ({ id: a.id, x: a.x, y: a.y }));
   // (the arrows, "+" signs and words among them, and those selected for themselves - each once)
   const carried = selectionScheme(st, takenAtoms);

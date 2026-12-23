@@ -48,6 +48,7 @@ import type { Style3D } from "../../../../lib/chem/style3d";
 import { failureKindOf, WORDS_MOST, type Failure } from "../workflow/failures";
 import { convergedIn, type Converged } from "../workflow/converged";
 import { anyLeftOut, leftOut, noting, readEach } from "./readNotes";
+import { superposedRead, superpositionsRead } from "./superposedRead";
 import { tiedAmong } from "./tiedCaptions";
 import { mapNumbersWritten } from "./mapNumbersWritten";
 import { LABEL_SIDES, type LabelSide } from "../../../../lib/layout/names";
@@ -428,7 +429,8 @@ export function readDrawn(data: unknown, pointPx = POINT): Drawn | null {
       }
     );
   }, "caption");
-  const molecules3d = readEach(r.molecules3d, readCarried3D, "molecule3d");
+  // (and the superpositions among them, each whole or none: utils/superposedRead)
+  const molecules3d = superpositionsRead(r.molecules3d, readEach(r.molecules3d, readCarried3D, "molecule3d"));
   // (the words of a cycle's arrow not there are free)
   const cycles = readEach(r.cycles, readCycle, "cycle");
   for (const [i, c] of captions.entries()) {
@@ -856,6 +858,7 @@ export function readCarried3D(given: unknown): Carried3D | null {
   const stereo = readStereo(m.stereo, n, bonds.length);
   const numbers = readAtomNumbers(m.atomNumbers, n);
   const biopolymer = readBiopolymer(m.biopolymer, n);
+  const superposed = superposedRead(m.superposed, n);
   if (m.biopolymer !== undefined && !biopolymer) leftOut("biopolymer");
   const calc = readCalc(framesKeptIn(m.calc, keep), n, 1 + frames.length);
   if (m.calc !== undefined && m.calc !== null && !calc) leftOut("calc");
@@ -892,6 +895,7 @@ export function readCarried3D(given: unknown): Carried3D | null {
     ...(typeof m.name === "string" ? { name: m.name } : {}),
     ...(typeof m.title === "string" && m.title ? { title: m.title } : {}),
     ...(stackOf(m.stack) ? { stack: stackOf(m.stack) } : {}),
+    ...(superposed ? { superposed } : {}),
     ...(m.shown === true ? { shown: true as const } : {}),
     ...(turn ? { turn } : {}),
     ...(frame != null ? { frame } : {}),

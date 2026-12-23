@@ -16,6 +16,7 @@ const NOUNS = {
   captionArrow: ["tie of words to an arrow", "ties of words to arrows"],
   push: ["electron-pushing arrow", "electron-pushing arrows"],
   molecule3d: ["molecule in 3D", "molecules in 3D"],
+  superposition: ["superposition", "superpositions"],
   measure: ["measurement in 3D", "measurements in 3D"],
   frame: ["conformer or frame", "conformers or frames"],
   table: ["table", "tables"],

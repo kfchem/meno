@@ -44,6 +44,7 @@ import { keptBeside, seenBox } from "./keepInView";
 import { conversationsIn } from "../conversation/selected";
 import { pushesIn, pushesShown } from "../utils/pushesShown";
 import { marksIn, marksShown } from "../utils/markPlaces";
+import { wholesSelected } from "../utils/superposition3d";
 import { wiresIn } from "../workflow/parts";
 
 /** Nothing selected, where it is drawn. */
@@ -362,7 +363,8 @@ export default function Selection2D({ make3d, asking = false }: { make3d: (atoms
   usePageBeneath((x, y, zoom) => drawingUnder(drawn.atoms, model.bonds, handleAt && { ...handleKept(handleAt, zoom), reach: reachAt(HANDLE_HIT * HANDLE_PX, zoom, pageLength(HANDLE_PX)) }, { x, y }));
 
   const startTurn = (e: PointerEvent) => {
-    const st = store.getState();
+    // (one of a superposition selected: all of it turned, as one - utils/superposition3d)
+    const st = wholesSelected(store.getState());
     const molecules = st.molecules3d.filter((m) => st.sel3d.has(m.id));
     const pics = st.pictures.filter((p) => st.selPictures.has(p.id));
     const turning = atomsTaken(st.model, st.sel);
