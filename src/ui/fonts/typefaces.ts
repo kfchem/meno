@@ -3,13 +3,20 @@ import { useEffect, useMemo, useState } from "react";
 import { create } from "zustand";
 import plexSans from "../../assets/fonts/IBMPlexSans-Regular.ttf?url";
 import plexSansJp from "../../assets/fonts/IBMPlexSansJP-Regular.ttf?url";
+import plexSansBold from "../../../src-tauri/resources/fonts/IBMPlexSans-Bold.ttf?url";
+import plexSansBoldItalic from "../../../src-tauri/resources/fonts/IBMPlexSans-BoldItalic.ttf?url";
+import plexSansItalic from "../../../src-tauri/resources/fonts/IBMPlexSans-Italic.ttf?url";
+import { preloadFont } from "troika-three-text";
 import { drawableByTextRenderer } from "./drawable";
 import "./textRenderer";
 import {
   addFallbackGlyphs,
   DEFAULT_LABEL_FAMILY,
+  hasLabelFont,
   readGlyphs,
+  registerCut,
   registerGlyphs,
+  type Cut,
 } from "../../lib/chem/labelFonts";
 import { readKerning } from "../../lib/chem/kerning";
 import { isTypefaceName } from "../../lib/chem/styleFields";
@@ -21,12 +28,23 @@ import { isTypefaceName } from "../../lib/chem/styleFields";
  * Nothing is fetched. What a label's typeface lacks - Japanese, in a Latin
  * typeface - comes from IBM Plex Sans JP, and a typeface that cannot be had
  * is drawn, and placed, in IBM Plex Sans.
+ *
+ * Its bold, italic and bold italic are files of their own, each read when
+ * the first letter is set so (`requestCut`), never before: where the
+ * typeface has none, its upright letters are thickened, or leaned.
  */
 
 /** The typefaces that come with Meno, by their files. */
 export const BUNDLED_TYPEFACES: Readonly<Record<string, string>> = {
   "IBM Plex Sans": plexSans,
   "IBM Plex Sans JP": plexSansJp,
+};
+
+/** Their own bold, italic and bold italic, by their files (`cutName`); IBM Plex Sans JP comes with none. */
+const BUNDLED_CUTS: Readonly<Record<string, string>> = {
+  "IBM Plex Sans|bold": plexSansBold,
+  "IBM Plex Sans|italic": plexSansItalic,
+  "IBM Plex Sans|bolditalic": plexSansBoldItalic,
 };
 
 /** Where a label's characters its own typeface lacks come from. */
@@ -46,7 +64,7 @@ export type TypefaceState = "loading" | "ready" | "missing" | "unreadable";
 type LabelFontsState = {
   /** Goes up whenever a typeface's letters are added, so layouts redo themselves. */
   version: number;
-  /** How reading each typeface went, by the name it was asked for. */
+  /** How reading each typeface went, by the name it was asked for; and each cut of one, by its `cutName`. */
   state: Readonly<Record<string, TypefaceState>>;
   /** The file each typeface is drawn from. */
   urls: Readonly<Record<string, string>>;
@@ -60,27 +78,31 @@ export const useLabelFonts = create<LabelFontsState>(() => ({
 
 const started = new Set<string>();
 
-/** Starts reading `family`, once. */
-export function requestTypeface(family: string): void {
-  if (started.has(family)) return;
-  started.add(family);
-  const settle = (state: TypefaceState, url?: string) =>
+/** Begins reading what is known by `name`, once: how it went to be told by what this gives - null where it was begun before. */
+function begin(name: string): ((state: TypefaceState, url?: string) => void) | null {
+  if (started.has(name)) return null;
+  started.add(name);
+  useLabelFonts.setState((s) => ({
+    state: { ...s.state, [name]: "loading" },
+  }));
+  return (state, url) =>
     useLabelFonts.setState((s) => ({
       version: s.version + (state === "ready" ? 1 : 0),
-      state: { ...s.state, [family]: state },
-      urls: url ? { ...s.urls, [family]: url } : s.urls,
+      state: { ...s.state, [name]: state },
+      urls: url ? { ...s.urls, [name]: url } : s.urls,
     }));
-  useLabelFonts.setState((s) => ({
-    state: { ...s.state, [family]: "loading" },
-  }));
+}
+
+/** Starts reading `family`, once. */
+export function requestTypeface(family: string): void {
+  const settle = begin(family);
+  if (!settle) return;
   void (async () => {
     const bytes = await typefaceBytes(family);
     if (!bytes) return settle("missing");
     // One the canvas could not draw from is as good as none.
     if (!drawableByTextRenderer(bytes)) return settle("unreadable");
-    const url =
-      BUNDLED_TYPEFACES[family] ??
-      URL.createObjectURL(new Blob([bytes], { type: "font/ttf" }));
+    const url = BUNDLED_TYPEFACES[family] ?? fileUrl(bytes);
     try {
       const letters = readGlyphs(await readFont(bytes), readKerning(bytes));
       registerGlyphs(family, letters);
@@ -91,6 +113,46 @@ export function requestTypeface(family: string): void {
     }
   })();
 }
+
+/** What a typeface's own bold, italic or bold italic is known by among the typefaces read. */
+export const cutName = (family: string, as: Cut) => `${family}|${as.bold ? "bold" : ""}${as.italic ? "italic" : ""}`;
+
+/**
+ * Starts reading the own bold, italic or bold italic of `family`, once -
+ * after `family` itself, whose letters stand in for those it lacks. Ready
+ * only once the canvas can draw from it at once: until then what is set so
+ * is left as it was. One of a typeface that cannot be had is the default
+ * typeface's, as its upright letters are.
+ */
+export function requestCut(family: string, as: Cut): void {
+  const settle = begin(cutName(family, as));
+  if (!settle) return;
+  void (async () => {
+    await typefaceRead(family);
+    const drawnInDefault = useLabelFonts.getState().state[family] !== "ready";
+    if (drawnInDefault) {
+      if (family === DEFAULT_LABEL_FAMILY || hasLabelFont(family)) return settle("missing");
+      const name = cutName(DEFAULT_LABEL_FAMILY, as);
+      await cutRead(DEFAULT_LABEL_FAMILY, as);
+      const s = useLabelFonts.getState();
+      return settle(s.state[name], s.urls[name]);
+    }
+    const bytes = await cutBytes(family, as);
+    if (!bytes) return settle("missing");
+    if (!drawableByTextRenderer(bytes)) return settle("unreadable");
+    try {
+      const letters = readGlyphs(await readFont(bytes), readKerning(bytes));
+      const url = BUNDLED_CUTS[cutName(family, as)] ?? fileUrl(bytes);
+      await new Promise<void>((done) => preloadFont({ font: url, characters: "a" }, done));
+      registerCut(family, as, letters);
+      settle("ready", url);
+    } catch {
+      settle("unreadable");
+    }
+  })();
+}
+
+const fileUrl = (bytes: ArrayBuffer) => URL.createObjectURL(new Blob([bytes], { type: "font/ttf" }));
 
 /**
  * A font file read, a letter at a time as asked for - a Japanese font has
@@ -108,20 +170,39 @@ async function readFont(bytes: ArrayBuffer) {
   }
 }
 
+/** The name each typeface of the system's was found under: its own, or a stand-in's - whose bold and italic go with it. */
+const foundAs = new Map<string, string>();
+
 async function typefaceBytes(family: string): Promise<ArrayBuffer | null> {
   const bundled = BUNDLED_TYPEFACES[family];
-  if (bundled) {
-    const response = await fetch(bundled).catch(() => null);
-    return response?.ok ? response.arrayBuffer() : null;
-  }
+  if (bundled) return fetched(bundled);
   if (!isTauri()) return null;
   for (const name of [family, ...(STAND_INS[family.toLowerCase()] ?? [])]) {
     const bytes = await invoke<ArrayBuffer>("font_file", {
       family: name,
     }).catch(() => null);
-    if (bytes) return bytes;
+    if (!bytes) continue;
+    foundAs.set(family, name);
+    return bytes;
   }
   return null;
+}
+
+/** The file of `family`'s own bold, italic or bold italic; null where it has none. */
+async function cutBytes(family: string, as: Cut): Promise<ArrayBuffer | null> {
+  if (BUNDLED_TYPEFACES[family]) {
+    const bundled = BUNDLED_CUTS[cutName(family, as)];
+    return bundled ? fetched(bundled) : null;
+  }
+  const name = foundAs.get(family);
+  if (!name) return null;
+  return invoke<ArrayBuffer>("font_file", { family: name, bold: !!as.bold, italic: !!as.italic }).catch(() => null);
+}
+
+/** One of Meno's own files. */
+async function fetched(url: string): Promise<ArrayBuffer | null> {
+  const response = await fetch(url).catch(() => null);
+  return response?.ok ? response.arrayBuffer() : null;
 }
 
 /**
@@ -131,8 +212,19 @@ async function typefaceBytes(family: string): Promise<ArrayBuffer | null> {
  */
 export function typefaceRead(family: string): Promise<void> {
   requestTypeface(family);
+  return readOf(family);
+}
+
+/** The own bold, italic or bold italic of `family`, read - or found to be none: what sets words in it waits for this. */
+export function cutRead(family: string, as: Cut): Promise<void> {
+  requestCut(family, as);
+  return readOf(cutName(family, as));
+}
+
+/** Once reading what is known by `name`, begun already, has come to an end. */
+function readOf(name: string): Promise<void> {
   const read = () => {
-    const state = useLabelFonts.getState().state[family];
+    const state = useLabelFonts.getState().state[name];
     return state !== undefined && state !== "loading";
   };
   if (read()) return Promise.resolve();
@@ -223,6 +315,34 @@ export function useRunFontUrls(
   });
   return useMemo(
     () => Object.fromEntries(known ? known.split("\n").map((line) => line.split("\t")) : []),
+    [known],
+  );
+}
+
+/**
+ * The files that letters set bold or italic are drawn from, by the
+ * `cutName` of what they are set in, of those `asked` for: null where the
+ * typeface has none of its own - its upright letters thickened, or leaned.
+ * One still being read is left out: a text with letters set so is left as
+ * it was until it is known, so that no letter is drawn one way and then
+ * jumps.
+ */
+export function useCutUrls(asked: readonly { family: string; as: Cut }[]): Readonly<Record<string, string | null>> {
+  const key = asked.map(({ family, as }) => cutName(family, as)).join("\n");
+  useEffect(() => {
+    for (const { family, as } of asked) requestCut(family, as);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- key: which are asked for
+  }, [key]);
+  const known = useLabelFonts((s) => {
+    if (!key) return "";
+    return key
+      .split("\n")
+      .filter((name) => s.state[name] !== undefined && s.state[name] !== "loading")
+      .map((name) => `${name}\t${(s.state[name] === "ready" && s.urls[name]) || ""}`)
+      .join("\n");
+  });
+  return useMemo(
+    () => Object.fromEntries(known ? known.split("\n").map((line) => line.split("\t")).map(([name, url]) => [name, url || null]) : []),
     [known],
   );
 }

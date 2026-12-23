@@ -207,6 +207,13 @@ export type LayoutOptions = {
   labelMarginPx?: number;
   /** The typeface labels are set in; Arial when unset. */
   fontFamily?: string;
+  /**
+   * Runs set bold or italic measured by the typeface's own bold and italic,
+   * once their files have been read (./labelFonts `registerCut`): as the
+   * page and a picture set them. Unset, by its upright letters, whatever has
+   * been read: what a clean-up goes by, the same every time.
+   */
+  ownCuts?: boolean;
   /** How a label is set, as fractions of its font size; ACS 1996's when unset. */
   labelSet?: LabelSet;
   /** The colours bonds and labels are drawn in, as CSS; black when unset. */
@@ -391,6 +398,8 @@ export type LabelSet = {
   superscriptRise?: number;
   stackSpacing: number;
   fontFamily?: string;
+  /** Its bold and italic runs measured by the typeface's own bold and italic: see `LayoutOptions`. */
+  ownCuts?: boolean;
 };
 
 /** ACS 1996's way of setting a label. */
@@ -403,10 +412,11 @@ export const ACS_LABEL_SET: LabelSet = {
 };
 
 /** How labels are set under these options. */
-export function labelSetOf(opts: Pick<LayoutOptions, "labelSet" | "fontFamily">): LabelSet {
+export function labelSetOf(opts: Pick<LayoutOptions, "labelSet" | "fontFamily" | "ownCuts">): LabelSet {
   return {
     ...(opts.labelSet ?? ACS_LABEL_SET),
     fontFamily: opts.labelSet?.fontFamily ?? opts.fontFamily ?? "Arial",
+    ...(opts.ownCuts ? { ownCuts: true } : {}),
   };
 }
 
@@ -814,18 +824,18 @@ function runWidth(font: LabelFont, text: string, size: number): number {
   return w;
 }
 
-/** The typeface a run is set in: its own (`TextRun.family`), or the label's, `font`. */
-function runFont(run: { family?: string }, font: LabelFont): LabelFont {
-  return run.family ? labelFont(run.family) : font;
+/** The letters a run is set in: of its own typeface (`TextRun.family`), or the label's - bold or italic, the typeface's own, where it is set so (`LayoutOptions.ownCuts`). */
+export function runFont(run: { family?: string; bold?: boolean; italic?: boolean }, set: Pick<LabelSet, "fontFamily" | "ownCuts">): LabelFont {
+  const font = labelFont(run.family ?? set.fontFamily);
+  return set.ownCuts ? font.cut(run) : font;
 }
 
 /** How wide `runs` come to set side by side at `fontSize`, as `placeLabel` sets them: each at its own size, a mark at its own width. */
 export function runsWidth(runs: readonly TextRun[], fontSize: number, set: LabelSet = ACS_LABEL_SET): number {
-  const font = labelFont(set.fontFamily);
   let w = 0;
   for (const r of runs) {
     const size = fontSize * (r.sub || r.sup || r.mark ? set.subscriptSize : 1);
-    w += r.mark ? size * MARK_WIDTH : runWidth(runFont(r, font), r.text, size);
+    w += r.mark ? size * MARK_WIDTH : runWidth(runFont(r, set), r.text, size);
   }
   return w;
 }
@@ -837,7 +847,6 @@ export function runsWidth(runs: readonly TextRun[], fontSize: number, set: Label
  * each place.
  */
 export function runsPlaces(runs: readonly TextRun[], fontSize: number, set: LabelSet = ACS_LABEL_SET): number[] {
-  const font = labelFont(set.fontFamily);
   const out = [0];
   // (the runs before, added up as runsWidth adds them, and the one cut, as runWidth adds its letters: the same sums, so the same numbers)
   let done = 0;
@@ -848,7 +857,7 @@ export function runsPlaces(runs: readonly TextRun[], fontSize: number, set: Labe
       w = size * MARK_WIDTH;
       for (let k = 1; k < r.text.length; k++) out.push(done + w);
     } else {
-      const face = runFont(r, font);
+      const face = runFont(r, set);
       let k = 0;
       for (const ch of r.text) {
         if (k > 0) out.push(done + w);
@@ -896,10 +905,10 @@ export function placeLabel(
   const anchor = Math.min(t.anchorRun ?? 0, runs.length - 1);
   const small = (r: TextRun) => r.sub || r.sup || r.mark;
   const sizes = runs.map((r) => fontSize * (small(r) ? set.subscriptSize : 1));
-  const widths = runs.map((r, i) => (r.mark ? sizes[i] * MARK_WIDTH : runWidth(runFont(r, font), r.text, sizes[i])));
+  const widths = runs.map((r, i) => (r.mark ? sizes[i] * MARK_WIDTH : runWidth(runFont(r, set), r.text, sizes[i])));
   /** Where a run starts so that its first letter (or its mark) is centred on the atom. */
   const centredOn = (i: number) =>
-    t.x - (runs[i].mark ? widths[i] : runFont(runs[i], font).advance([...runs[i].text][0] ?? " ") * sizes[i]) / 2;
+    t.x - (runs[i].mark ? widths[i] : runFont(runs[i], set).advance([...runs[i].text][0] ?? " ") * sizes[i]) / 2;
   /** Where the symbol starts: its first letter on the atom, or all of it. */
   const symbolAt = () =>
     t.centreSymbol ? t.x - widths[anchor] / 2 : centredOn(anchor);
@@ -966,9 +975,8 @@ export function placeLabel(
  * either way. A charge put beside an atom is centred so (`beside`).
  */
 export function markExtent(runs: readonly PlacedRun[], set: LabelSet = ACS_LABEL_SET): { x: number; y: number; halfW: number; halfH: number } {
-  const font = labelFont(set.fontFamily);
   const x0 = Math.min(...runs.map((r) => r.x));
-  const x1 = Math.max(...runs.map((r) => r.x + (r.mark ? r.size * MARK_WIDTH : runWidth(runFont(r, font), r.text, r.size))));
+  const x1 = Math.max(...runs.map((r) => r.x + (r.mark ? r.size * MARK_WIDTH : runWidth(runFont(r, set), r.text, r.size))));
   const first = runs[0];
   return {
     x: (x0 + x1) / 2,
@@ -996,7 +1004,7 @@ export function unpairedDots(t: TextItem, fontSize: number, set: LabelSet, lineW
   if (!two) return [];
   const run = placeLabel(t, fontSize, set)[t.anchorRun ?? 0];
   if (!run || run.mark) return [];
-  const font = labelFont(set.fontFamily);
+  const font = runFont(run, set);
   let pen = run.x;
   const xs: number[] = [];
   const ys: number[] = [];
@@ -1087,7 +1095,6 @@ export function labelHulls(
   set: LabelSet = ACS_LABEL_SET,
   tail = true,
 ): Vec2[][] {
-  const font = labelFont(set.fontFamily);
   const out: Vec2[][] = [];
   const anchor = t.anchorRun ?? 0;
   const runs = t.runs ?? [{ text: t.text }];
@@ -1106,7 +1113,7 @@ export function labelHulls(
       );
       continue;
     }
-    const face = runFont(run, font);
+    const face = runFont(run, set);
     for (const ch of run.text) {
       const hull = face.hull(ch).map((p) => ({
         x: pen + p.x * run.size,
@@ -6083,7 +6090,7 @@ function svgLabel(
   // (each run in its typeface: its own, where it has one - letters of words marked so - or the label's)
   if (use) for (const run of runs) noteText(use, run.family ?? family, !!run.bold, !!run.italic, xmlChars(run.text));
   const text = (run: (typeof runs)[number], paint: string) =>
-    svgText(run.x, -run.y, run.size, run.text, labelFont(run.family ?? family),
+    svgText(run.x, -run.y, run.size, run.text, runFont(run, set),
       `font-family="${run.family ? xmlAttr(fontStack(run.family)) : fontFamily}"` +
       ` font-size="${run.size}"${run.italic ? ' font-style="italic"' : ""}${run.bold ? ' font-weight="bold"' : ""} ${paint}`, run.italic || run.bold);
   // (a halo: a stroke round the letters, as far out round them as the canvas's outline - HALO_EMS of their size - every run's

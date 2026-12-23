@@ -45,6 +45,9 @@ export interface GlyphSource {
   readonly capHeight: number;
 }
 
+/** How letters are set other than upright and regular: bold, italic, or both. */
+export type Cut = { bold?: boolean; italic?: boolean };
+
 /** A typeface, letter by letter, from wherever each letter comes from. */
 export interface LabelFont {
   readonly family: string;
@@ -57,6 +60,10 @@ export interface LabelFont {
   hull(ch: string): GlyphPoint[];
   /** A text as it is drawn: each letter none of its sources has as `STAND_IN`, the marks and joiners that come with one left out - as it is measured. */
   shown(text: string): string;
+  /** Its own letters for a cut, once their file has been read (`registerCut`); itself, where they have not been or it has none: its upright letters are then thickened, or leaned. */
+  cut(as: Cut): LabelFont;
+  /** Of a cut's letters alone: whether a letter is of the cut's own file - not the upright's, or a fallback's, for want of it there. */
+  owns?(ch: string): boolean;
 }
 
 /**
@@ -169,10 +176,13 @@ export function readGlyphs(font: ReadFont, kerning?: Kerning): GlyphSource {
 export const DEFAULT_LABEL_FAMILY = "IBM Plex Sans";
 
 const families = new Map<string, GlyphSource[]>();
+/** The letters of typefaces' own bold, italic and bold italic, by `cutKey`. */
+const cuts = new Map<string, GlyphSource>();
 let fallbacks: GlyphSource[] = [];
 const fonts = new Map<string, LabelFont>();
 
 const key = (family: string) => family.trim().toLowerCase();
+const cutKey = (family: string, as: Cut) => `${key(family)}|${as.bold ? "bold" : ""}${as.italic ? "italic" : ""}`;
 
 /**
  * Adds a source of `family`'s letters - and of the same family under other
@@ -187,6 +197,12 @@ export function registerGlyphs(
     const k = key(name);
     families.set(k, [...(families.get(k) ?? []), source]);
   }
+  fonts.clear();
+}
+
+/** Hands in `family`'s own bold, italic or bold italic letters, from a file of their own: what its runs set so are measured by, and drawn from, from now on. */
+export function registerCut(family: string, as: Cut, source: GlyphSource): void {
+  cuts.set(cutKey(family, as), source);
   fonts.clear();
 }
 
@@ -213,20 +229,35 @@ export function labelFont(family: string | undefined): LabelFont {
   const cached = fonts.get(k);
   if (cached) return cached;
   const own = families.get(k) ?? [];
-  const byDefault = families.get(key(DEFAULT_LABEL_FAMILY)) ?? [];
-  const chain = own.length
-    ? [...own, ...fallbacks]
-    : [...byDefault, ...fallbacks];
-  const first = own[0] ?? byDefault[0] ?? chain[0];
+  const drawn = own.length ? name : DEFAULT_LABEL_FAMILY;
+  const upright = own.length ? own : (families.get(key(DEFAULT_LABEL_FAMILY)) ?? []);
+  const made = new Map<GlyphSource, LabelFont>();
+  const font = lettersOf(drawn, upright, (as) => {
+    const source = as.bold || as.italic ? cuts.get(cutKey(drawn, as)) : undefined;
+    if (!source) return font;
+    let cut = made.get(source);
+    if (!cut) made.set(source, (cut = lettersOf(drawn, upright, () => cut!, source)));
+    return cut;
+  });
+  fonts.set(k, font);
+  return font;
+}
+
+/** The letters of `family`, whose `upright` sources those are - or, given `own`, of a cut of it, a letter that lacks taken from the upright ones. */
+function lettersOf(family: string, upright: readonly GlyphSource[], cut: LabelFont["cut"], own?: GlyphSource): LabelFont {
+  const chain = [...(own ? [own] : []), ...upright, ...fallbacks];
+  const first = chain[0];
   if (!first) throw new Error("no label typeface registered");
   const pick = (ch: string) => chain.find((s) => s.has(ch)) ?? first;
   const has = (ch: string) => chain.some((s) => s.has(ch));
   // (a letter as it is drawn: itself, the stand-in, or nothing)
   const standing = has(STAND_IN);
   const as = (ch: string) => (!standing || !ch.trim() || has(ch) ? ch : WITH_A_LETTER.test(ch) ? "" : STAND_IN);
-  // (the file a letter is drawn from: the typeface's own, or a fallback's for one it lacks)
-  const file = (own.length ? own : byDefault).find((s) => s.kern);
-  const drawnFrom = (ch: string) => (file?.has(ch) ? file : fallbacks.find((s) => s.has(ch)));
+  // (the files a letter is drawn from, in turn: the typeface's own, a fallback's for one it lacks)
+  const file = upright.find((s) => s.kern);
+  const home = own ?? file;
+  const files = [...(own ? [own] : []), ...(file ? [file] : []), ...fallbacks];
+  const drawnFrom = (ch: string) => files.find((s) => s.has(ch));
   // (as the text renderer sets a run: each letter from the first file that has it, white space from the file of the
   // letter before it - a Japanese word's from the Japanese one - and letters of one file, next to one another, kerned)
   const places = (text: string) => {
@@ -243,7 +274,7 @@ export function labelFont(family: string | undefined): LabelFont {
           at += source?.kern?.(before, c) ?? 0;
           out[out.length - 1] = at;
         }
-        at += (white && source !== file && source?.has(c) ? source : pick(c)).advance(c);
+        at += (white && source !== home && source?.has(c) ? source : pick(c)).advance(c);
         before = c;
         from = source;
       }
@@ -251,8 +282,8 @@ export function labelFont(family: string | undefined): LabelFont {
     }
     return out;
   };
-  const font: LabelFont = {
-    family: own.length ? name : DEFAULT_LABEL_FAMILY,
+  return {
+    family,
     capHeight: first.capHeight,
     has,
     advance: (ch) => {
@@ -264,10 +295,10 @@ export function labelFont(family: string | undefined): LabelFont {
       return c ? pick(c).hull(c) : [];
     },
     shown: (text) => (standing ? [...text].map(as).join("") : text),
-    ...(file ? { places } : {}),
+    ...(home?.kern ? { places } : {}),
+    cut,
+    ...(own ? { owns: (ch: string) => own.has(ch) } : {}),
   };
-  fonts.set(k, font);
-  return font;
 }
 
 /**
@@ -282,5 +313,24 @@ export function letterPlaces(font: Pick<LabelFont, "advance" | "places">, text: 
   if (font.places) return font.places(text);
   const out = [0];
   for (const ch of text) out.push(out[out.length - 1] + font.advance(ch));
+  return out;
+}
+
+/** Letters of a text set in a cut, next to one another and drawn alike: where the first stands, in ems from the text's start, and whether they are the cut's own - or upright ones, to be thickened or leaned, for want of its own. */
+export type CutPart = { text: string; at: number; own: boolean };
+
+/** A text set in a cut's letters (`LabelFont.cut`) as it is drawn: by what each letter is drawn from, white space and marks with the letter before them. */
+export function cutParts(font: Pick<LabelFont, "advance" | "places" | "shown" | "owns">, text: string): CutPart[] {
+  const shown = font.shown(text);
+  const at = letterPlaces(font, shown);
+  const out: CutPart[] = [];
+  let i = 0;
+  for (const ch of shown) {
+    const last = out[out.length - 1];
+    const own = last && /^[\s\p{M}]$/u.test(ch) ? last.own : !!font.owns?.(ch);
+    if (last?.own === own) last.text += ch;
+    else out.push({ text: ch, at: at[i], own });
+    i++;
+  }
   return out;
 }

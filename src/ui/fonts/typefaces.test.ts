@@ -1,0 +1,98 @@
+import { readFileSync } from "node:fs";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+/*
+ * What a letter set bold or italic asks for: the typeface's own file of it, from Meno's own or the system's, read as the first letter
+ * is set so and never before.
+ */
+const app = vi.hoisted(() => ({ tauri: true, asked: [] as { family: string; bold?: boolean; italic?: boolean }[], fetched: [] as string[], preloaded: [] as string[], has: new Map<string, ArrayBuffer>() }));
+vi.mock("troika-three-text", () => ({
+  configureTextBuilder: () => undefined,
+  preloadFont: ({ font }: { font: string }, done: () => void) => {
+    app.preloaded.push(font);
+    done();
+  },
+}));
+vi.mock("@tauri-apps/api/core", () => ({
+  isTauri: () => app.tauri,
+  invoke: async (_: string, of: { family: string; bold?: boolean; italic?: boolean }) => {
+    app.asked.push(of);
+    const bytes = app.has.get(`${of.family}${of.bold ? " bold" : ""}${of.italic ? " italic" : ""}`);
+    if (!bytes) throw new Error("no such face");
+    return bytes;
+  },
+}));
+
+const bytesOf = (path: string) => {
+  const b = readFileSync(new URL(path, import.meta.url));
+  return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer;
+};
+const PLEX = bytesOf("../../assets/fonts/IBMPlexSans-Regular.ttf");
+const BOLD = bytesOf("../../../src-tauri/resources/fonts/IBMPlexSans-Bold.ttf");
+const ITALIC = bytesOf("../../../src-tauri/resources/fonts/IBMPlexSans-Italic.ttf");
+
+let typefaces: typeof import("./typefaces");
+let letters: typeof import("../../lib/chem/labelFonts");
+beforeEach(async () => {
+  Object.assign(app, { tauri: true, asked: [], fetched: [], preloaded: [], has: new Map() });
+  vi.stubGlobal("fetch", async (url: string) => {
+    app.fetched.push(url);
+    const bytes = /Bold\.ttf/.test(url) ? BOLD : /-Italic\.ttf/.test(url) ? ITALIC : PLEX;
+    return { ok: true, arrayBuffer: async () => bytes };
+  });
+  let n = 0;
+  vi.stubGlobal("URL", Object.assign(URL, { createObjectURL: () => `blob:${n++}` }));
+  vi.resetModules();
+  typefaces = await import("./typefaces");
+  letters = await import("../../lib/chem/labelFonts");
+});
+const known = () => typefaces.useLabelFonts.getState();
+
+describe("a typeface's own bold and italic", () => {
+  it("are read as they are first asked for, never with the typeface itself", async () => {
+    await typefaces.typefaceRead("IBM Plex Sans");
+    expect(app.fetched).toHaveLength(1);
+    await typefaces.cutRead("IBM Plex Sans", { bold: true });
+    expect(app.fetched).toHaveLength(2);
+    expect(app.fetched[1]).toMatch(/IBMPlexSans-Bold\.ttf/);
+    const name = typefaces.cutName("IBM Plex Sans", { bold: true });
+    expect(known().state[name]).toBe("ready");
+    // (the canvas has it too, before it is said to be there)
+    expect(app.preloaded).toEqual([known().urls[name]]);
+    expect(letters.labelFont("IBM Plex Sans").cut({ bold: true }).advance("m")).not.toBe(letters.labelFont("IBM Plex Sans").advance("m"));
+    await typefaces.cutRead("IBM Plex Sans", { bold: true });
+    expect(app.fetched).toHaveLength(2);
+  });
+
+  it("are the system's for one of the system's: asked for by the name it was found under", async () => {
+    app.has.set("Liberation Sans", PLEX).set("Liberation Sans italic", ITALIC).set("Arial italic", BOLD);
+    await typefaces.cutRead("Arial", { italic: true });
+    expect(app.asked.filter((a) => a.italic)).toEqual([{ family: "Liberation Sans", bold: false, italic: true }]);
+    const name = typefaces.cutName("Arial", { italic: true });
+    expect(known().state[name]).toBe("ready");
+    expect(known().urls[name]).toMatch(/^blob:/);
+  });
+
+  it("are said to be missing where it has none: its upright letters stay what they are measured and drawn by", async () => {
+    app.has.set("Some Sans", PLEX);
+    await typefaces.cutRead("Some Sans", { bold: true, italic: true });
+    expect(known().state[typefaces.cutName("Some Sans", { bold: true, italic: true })]).toBe("missing");
+    expect(letters.labelFont("Some Sans").cut({ bold: true, italic: true })).toBe(letters.labelFont("Some Sans"));
+    // (a Japanese typeface of Meno's own comes with none)
+    await typefaces.cutRead("IBM Plex Sans JP", { bold: true });
+    expect(known().state[typefaces.cutName("IBM Plex Sans JP", { bold: true })]).toBe("missing");
+  });
+
+  it("cannot be drawn from a file the canvas cannot read", async () => {
+    app.has.set("Some Sans", PLEX).set("Some Sans bold", new ArrayBuffer(8));
+    await typefaces.cutRead("Some Sans", { bold: true });
+    expect(known().state[typefaces.cutName("Some Sans", { bold: true })]).toBe("unreadable");
+  });
+
+  it("are the default typeface's for one that cannot be had, as its upright letters are", async () => {
+    await typefaces.cutRead("No Such Sans", { bold: true });
+    const own = typefaces.cutName("IBM Plex Sans", { bold: true });
+    expect(known().urls[typefaces.cutName("No Such Sans", { bold: true })]).toBe(known().urls[own]);
+    expect(known().state[typefaces.cutName("No Such Sans", { bold: true })]).toBe("ready");
+  });
+});

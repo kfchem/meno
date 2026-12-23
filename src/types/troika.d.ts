@@ -33,6 +33,8 @@ declare module "troika-three-text" {
     sdfGlyphSize?: number;
     useWorker?: boolean;
   }): void;
+  /** Reads a font's file, and draws `characters` of it, ahead of the first text set in it: `callback` once done. */
+  export function preloadFont(options: { font?: string; characters?: string | string[]; sdfGlyphSize?: number }, callback: () => void): void;
 }
 
 // troika-three-text's own helper for materials (a dependency of it): a
