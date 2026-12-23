@@ -2581,6 +2581,11 @@ Both go together, because both touch every layer.
   efavirenz's alkyne stood 0.2 of a bond into the C≡C, a spike between its
   outer lines) - and its two corners are rounded like any free corner (they
   were left sharp).
+  Where a bond goes on from it at an angle - the CH2OH of a glucose drawn on a wedge, an ethyl - the end is cut
+  along that bond, and the corner on the other side of the atom from it is free too, and rounded alike: by half
+  a line's width, the point alone, the wedge's edges, its length and its width as they were. A corner keeps its
+  point only where a line runs on from it (`runsOnFrom`), as at an isopropyl's two bonds; hashes, dots, a wave
+  or the gap after a dash are no line to run on, and the corner there is rounded.
 - **Two thick bonds at a bare atom** - a wedge's wide end and a bold bond,
   or two bold bonds - are joined to each other alone, one thick line round
   the corner, whatever thin bonds meet the atom too (a group up or down at a
