@@ -25,6 +25,7 @@ import { setInUse } from "../../../lib/chem/palette";
 import { embeddableFacesReady } from "../../fonts/embeddableFaces";
 import { createSVG, HALO_EMS, labelBox, labelSetOf, measureLabelBox, SolidsNotDrawn, type Layout, type LayoutOptions, type MeasureMark } from "../../../lib/chem/layout2d";
 import { arrowsWithWords, wordsSet } from "../../../lib/chem/captions";
+import { shapeWord, shapeWordBox } from "../../../lib/chem/shapeWords";
 import { arrowsOfCycles, cycleThings } from "./utils/cycles";
 import { withRingStars, writeMolfile, writeMolfile3d, writeSdf, type Atom3D } from "../../../lib/chem/molWriter";
 import { forFlatReaders } from "./chem/drawing";
@@ -795,7 +796,9 @@ export function drawingLayout(
         ...(whole ? { curve: { points: curve, width, color } } : {}),
       };
     });
-    const boxes = shapes.map((s) => shapeBounds(s, pointPx));
+    const said = shapes.flatMap((s) => shapeWord(s, opts) ?? []);
+    layout.texts.push(...said);
+    const boxes = [...shapes.map((s) => shapeBounds(s, pointPx)), ...said.map((t) => shapeWordBox(t, opts))];
     take(
       boxes.flatMap((b) => [b.x0, b.x1]),
       boxes.flatMap((b) => [b.y0, b.y1]),

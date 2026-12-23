@@ -493,9 +493,12 @@ export type Paper = { size: PaperSize; landscape?: true };
  * corners square or rounded - an ellipse or a line, where and how
  * lib/chem/shapes says - and its line's colour (none of its own, the
  * drawing's ink; "none", no line) and its fill (none of its own, none).
- * A shape is a shape: no words in it. Each lies over those before it.
+ * A shape is a shape: no words in it, but for the word at the upper right
+ * of brackets (`word`: a double dagger, a charge). Brackets round atoms
+ * (`around`, by id) lie round them wherever they go, until made larger or
+ * smaller by hand. Each lies over those before it.
  */
-export type Shape = ShapeGeometry & { id: number; stroke?: string; fill?: string };
+export type Shape = ShapeGeometry & { id: number; stroke?: string; fill?: string; word?: string; around?: number[] };
 /**
  * A change to a shape: where it lies, its corners' radius (0, square), its
  * line's width in points (null, as the drawing's bonds), dashed or not, its

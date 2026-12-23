@@ -39,9 +39,10 @@ import {
   fillOutline,
   handlesOf,
   isBox,
+  isFilled,
   lineWidthOf,
   middleOf,
-  outlineOf,
+  outlinesOf,
   reshaped,
   roundestOf,
   shapeBounds,
@@ -59,6 +60,9 @@ import { HeldGlow } from "./HeldLight";
 import { type Held } from "./held";
 import { useDrawnLayout, useDrawnZoom } from "./drawnLayoutContext";
 import { polyTriangles } from "./polyTriangles";
+import { WholeTexts2D } from "./Labels2D";
+import { useTypefaces } from "../../../fonts/typefaces";
+import { shapeWord } from "../../../../lib/chem/shapeWords";
 import { pairMiddles, ThinStrokes, ThinStrokesContext } from "./drawnInk";
 import { devicePx } from "../pageGl/units";
 import { roundHandleAt, roundInOf, roundsOf } from "./shapeRounds";
@@ -293,7 +297,7 @@ const ShapeItem = memo(function ShapeItem({
   // (what a press takes: the box round it, as far as a press on its line still takes it, at the zoom of the press - whether it is taken, its own to say)
   const raycast = useMemo(() => boxRaycast(camera, () => b, EDGE_PX), [camera, b]);
   const slack = () => EDGE_PX * pixelNow(camera);
-  const filled = !!s.fill && isBox(s.kind);
+  const filled = !!s.fill && isFilled(s.kind);
   const lined = s.stroke !== "none";
   // (what is drawn on the page over it is pressed, not it)
   const drawingHas = () => {
@@ -391,6 +395,7 @@ const ShapeItem = memo(function ShapeItem({
     <group position={[0, 0, z]}>
       {glowing && <LightAlong s={look} pointPx={pointPx} to={selected ? CHOSEN : hovered ? LIT : 0} gone={() => setGlowing(false)} />}
       <ShapeLook s={look} pointPx={pointPx} ink={ink} />
+      {s.word && <ShapeWord s={s} />}
       {easing && <RoundEase from={shownRound} to={toRound} onStep={setShownRound} />}
       <mesh args={[SQUARE, UNSEEN]} position={[0, 0, Z_STEP / 2]} raycast={raycast} onPointerMove={onMove} onPointerOut={out} onPointerDown={onDown} />
       {held && (
@@ -401,6 +406,15 @@ const ShapeItem = memo(function ShapeItem({
     </group>
   );
 });
+
+/** What is written at the upper right of brackets. */
+function ShapeWord({ s }: { s: Shape }) {
+  const { opts } = useDrawnLayout();
+  const fonts = useTypefaces(opts.fontFamily ?? "Arial");
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- fonts: set again as the typeface's letters come in
+  const words = useMemo(() => [shapeWord(s, opts)].flatMap((t) => t ?? []), [s, opts, fonts]);
+  return <WholeTexts2D texts={words} fadeIn />;
+}
 
 /** A rectangle's corners going round or square, eased from `from` to `to` (TAU.quick): there only as long as they go - `onStep` told each frame's radius, the last `to`. */
 function RoundEase({ from, to, onStep }: { from: number; to: number; onStep: (r: number) => void }) {
@@ -426,7 +440,7 @@ function LightAlong({ s, pointPx, to, gone }: { s: Shape; pointPx: number; to: n
   useEffect(() => () => material.dispose(), [material]);
   const key = JSON.stringify(s);
   const band = useMemo(
-    () => shapeGeometry(lines([outlineOf(s, pointPx)], lineWidthOf(s, pointPx) + 2 * pageLength(LIT_PX))),
+    () => shapeGeometry(lines(outlinesOf(s, pointPx), lineWidthOf(s, pointPx) + 2 * pageLength(LIT_PX))),
     // (made again when the shape changes, not when it is drawn again)
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [key, pointPx],

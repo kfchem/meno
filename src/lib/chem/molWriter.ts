@@ -10,7 +10,8 @@ import { valenceOrders } from "./perception/kekule";
 import { ELEMENTS } from "./elements";
 import { TABLE_MASS } from "./ctfile";
 import { atTrueSize } from "./magnified2d";
-import { greatest, least } from "./lists";
+import { groupBrackets } from "./brackets";
+import { greatest } from "./lists";
 import { isMetal } from "../layout/perceive";
 import { takesLentPair } from "./perception/elements";
 import { boundLigandStructure } from "./boundLigand";
@@ -383,28 +384,19 @@ const BRACKETED = new Set(["SRU", "COP", "MON", "MER", "CRO", "MOD", "GRA", "COM
 function bracketsOf(model: WriterModel, g: Group, scale: number): { x1: number; y1: number; x2: number; y2: number }[] {
   const inside = new Set(g.atoms);
   const byId = new Map(model.atoms.map((a) => [a.id, a]));
-  const out: { x1: number; y1: number; x2: number; y2: number }[] = [];
-  for (const b of model.bonds) {
-    if (inside.has(b.a) === inside.has(b.b) || b.endpoints?.length) continue;
-    const p = byId.get(b.a);
-    const q = byId.get(b.b);
-    if (!p || !q) continue;
-    const len = Math.hypot(q.x - p.x, q.y - p.y) || 1;
-    const n = { x: -(q.y - p.y) / len, y: (q.x - p.x) / len };
-    const c = { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 };
-    const h = len * 0.35;
-    out.push({ x1: (c.x - n.x * h) * scale, y1: (c.y - n.y * h) * scale, x2: (c.x + n.x * h) * scale, y2: (c.y + n.y * h) * scale });
-  }
-  if (!out.length && g.atoms.length) {
-    const ats = g.atoms.map((id) => byId.get(id)!).filter(Boolean);
-    const xs = ats.map((a) => a.x);
-    const ys = ats.map((a) => a.y);
-    const pad = NOMINAL_BOND_LENGTH * 0.5;
-    const [x0, x1, y0, y1] = [least(xs) - pad, greatest(xs) + pad, least(ys) - pad, greatest(ys) + pad];
-    out.push({ x1: x0 * scale, y1: y0 * scale, x2: x0 * scale, y2: y1 * scale });
-    out.push({ x1: x1 * scale, y1: y0 * scale, x2: x1 * scale, y2: y1 * scale });
-  }
-  return out;
+  const out = model.bonds.flatMap((b) => {
+    if (inside.has(b.a) === inside.has(b.b) || b.endpoints?.length) return [];
+    const p = byId.get(inside.has(b.a) ? b.a : b.b);
+    const q = byId.get(inside.has(b.a) ? b.b : b.a);
+    return p && q ? [{ inside: p, outside: q }] : [];
+  });
+  const at = g.atoms.flatMap((id) => byId.get(id) ?? []);
+  return groupBrackets(out, at, NOMINAL_BOND_LENGTH, NOMINAL_BOND_LENGTH * 0.5, !!g.paren).map(({ c, n, half }) => ({
+    x1: (c.x - n.x * half) * scale,
+    y1: (c.y - n.y * half) * scale,
+    x2: (c.x + n.x * half) * scale,
+    y2: (c.y + n.y * half) * scale,
+  }));
 }
 
 /** An atom's type as written: its element, a reserved type, a star for a label, L for a list. */

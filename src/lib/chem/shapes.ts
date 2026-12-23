@@ -1,8 +1,10 @@
 /**
  * Shapes on the page (docs/PRESENTING.md, *Shapes*): rectangles - their
- * corners square or rounded, as far as asked - ellipses and lines. A shape
- * is a shape: no words in it. (An arrow is the page's one Arrow, not a
- * shape.) What each draws - the line it follows, broken into dashes where
+ * corners square or rounded, as far as asked - ellipses, lines and
+ * brackets, square or round, either side of what they are round. A shape
+ * is a shape: no words in it, but for what is written at a bracket's upper
+ * right - a double dagger, a charge. (An arrow is the page's one Arrow, not
+ * a shape.) What each draws - the line it follows, broken into dashes where
  * it is dashed, and the area it fills - is worked out here, once, for the
  * canvas, for SVG and for EMF alike; and where a press takes it, how far it
  * reaches, and how it is drawn out, made larger or smaller, moved and
@@ -13,15 +15,17 @@
  */
 import { NOMINAL_BOND_LENGTH } from "./acs";
 import type { Vec2 } from "./layout2d";
+import { bracketLine, sideBrackets } from "./brackets";
 
-export type ShapeKind = "rect" | "ellipse" | "line";
+export type ShapeKind = "rect" | "ellipse" | "line" | "brackets";
 
 /** The kinds, in the order Quick Add offers them, and their names. */
-export const SHAPE_KINDS: readonly ShapeKind[] = ["rect", "ellipse", "line"];
+export const SHAPE_KINDS: readonly ShapeKind[] = ["rect", "ellipse", "line", "brackets"];
 export const SHAPE_NAMES: Record<ShapeKind, string> = {
   rect: "Rectangle",
   ellipse: "Ellipse",
   line: "Line",
+  brackets: "Brackets",
 };
 
 /**
@@ -46,14 +50,21 @@ export type ShapeGeometry = {
   x1: number;
   y1: number;
   radius?: number;
+  /** Brackets round ones, not square. */
+  round?: true;
   /** Its line's width, in points; none, as wide as the drawing's bonds (`asBonds`). */
   width?: number;
   dash?: true;
 };
 
-/** Whether it is a box, which can be filled - not a line. */
+/** Whether it lies between two corners - a rectangle, an ellipse, brackets - and is not a line. */
 export function isBox(kind: ShapeKind): boolean {
   return kind !== "line";
+}
+
+/** Whether it has an inside of its own, which can be filled: brackets, open above and below, have none. */
+export function isFilled(kind: ShapeKind): boolean {
+  return kind === "rect" || kind === "ellipse";
 }
 
 /** Its line's width, in page units: its own, or - `asBonds` not yet asked - a bond's in ACS 1996's style. */
@@ -158,10 +169,11 @@ function boxOutline(s: ShapeGeometry, pointPx: number): Vec2[] {
   return kept.length ? kept : out.slice(0, 1);
 }
 
-/** The line a shape follows - closed round a box; a line's, from end to end - in page units. */
-export function outlineOf(s: ShapeGeometry, pointPx: number): { points: Vec2[]; closed: boolean } {
-  if (isBox(s.kind)) return { points: boxOutline(s, pointPx), closed: true };
-  return { points: [{ x: s.x0, y: s.y0 }, { x: s.x1, y: s.y1 }], closed: false };
+/** The lines a shape follows - one, closed round a box or a line's from end to end; two, either side, for brackets - in page units. */
+export function outlinesOf(s: ShapeGeometry, pointPx: number): { points: Vec2[]; closed: boolean }[] {
+  if (s.kind === "brackets") return sideBrackets(s, NOMINAL_BOND_LENGTH, !!s.round).map((k) => ({ points: bracketLine(k, !!s.round), closed: false }));
+  if (isBox(s.kind)) return [{ points: boxOutline(s, pointPx), closed: true }];
+  return [{ points: [{ x: s.x0, y: s.y0 }, { x: s.x1, y: s.y1 }], closed: false }];
 }
 
 /** A dashed line's dashes and the gaps between them, in page units, for a line `width` wide. */
@@ -203,15 +215,15 @@ export function dashed(points: readonly Vec2[], closed: boolean, dash: number, g
 
 /** What a shape's line draws: the line it follows, whole - or its dashes, each a line of its own. */
 export function strokePieces(s: ShapeGeometry, pointPx: number): { points: Vec2[]; closed: boolean }[] {
-  const o = outlineOf(s, pointPx);
-  if (!s.dash) return [o];
+  const all = outlinesOf(s, pointPx);
+  if (!s.dash) return all;
   const { dash, gap } = dashOf(lineWidthOf(s, pointPx), pointPx);
-  return dashed(o.points, o.closed, dash, gap).map((points) => ({ points, closed: false }));
+  return all.flatMap((o) => dashed(o.points, o.closed, dash, gap).map((points) => ({ points, closed: false })));
 }
 
-/** The area a box fills - its edge, round it; none for a line. */
+/** The area a box fills - its edge, round it; none for a line or for brackets. */
 export function fillOutline(s: ShapeGeometry, pointPx: number): Vec2[] | null {
-  return isBox(s.kind) ? boxOutline(s, pointPx) : null;
+  return isFilled(s.kind) ? boxOutline(s, pointPx) : null;
 }
 
 /** Points along an arc of an ellipse about `c` - from angle `a` to `b`, a quarter turn at most - as a cubic Bezier segment's two controls and end, the start being where the arc begins. */
@@ -233,10 +245,11 @@ function arcBezier(c: Vec2, rx: number, ry: number, a: number, b: number): Vec2[
  * its straight stretches are segments as straight as lines. It begins at a
  * smooth point (an ellipse's bottom, the middle of the lower left corner)
  * so that a line drawn round it meets itself with no seam. None for a
- * line, or a rectangle with square corners: their edges are straight.
+ * line, or a rectangle with square corners: their edges are straight; nor
+ * for brackets, whose two lines are given in fine steps.
  */
 export function outlineCurve(s: ShapeGeometry, pointPx: number): Vec2[] | null {
-  if (!isBox(s.kind)) return null;
+  if (!isFilled(s.kind)) return null;
   const { x0, y0, x1, y1 } = s;
   if (s.kind === "ellipse") {
     const c = middleOf(s);
@@ -350,18 +363,18 @@ function distanceToSegment(p: Vec2, a: Vec2, b: Vec2): number {
  * null. Its line is pressed as a whole, dashed or not.
  */
 export function shapeHit(s: ShapeGeometry, p: Vec2, slack: number, pointPx: number, filled: boolean, lined = true): "line" | "inside" | null {
-  const o = outlineOf(s, pointPx);
   const reach = slack + (lined ? lineWidthOf(s, pointPx) / 2 : 0);
-  const pts = o.points;
-  const segments = o.closed ? pts.length : pts.length - 1;
-  for (let i = 0; i < segments; i++) if (distanceToSegment(p, pts[i], pts[(i + 1) % pts.length]) <= reach) return "line";
-  if (filled && o.closed && insidePolygon(p, pts)) return "inside";
+  for (const { points: pts, closed } of outlinesOf(s, pointPx)) {
+    const segments = closed ? pts.length : pts.length - 1;
+    for (let i = 0; i < segments; i++) if (distanceToSegment(p, pts[i], pts[(i + 1) % pts.length]) <= reach) return "line";
+    if (filled && closed && insidePolygon(p, pts)) return "inside";
+  }
   return null;
 }
 
 /** The box round all a shape draws: its line, half its width either side of it. */
 export function shapeBounds(s: ShapeGeometry, pointPx: number): { x0: number; y0: number; x1: number; y1: number } {
-  const pts = outlineOf(s, pointPx).points;
+  const pts = outlinesOf(s, pointPx).flatMap((o) => o.points);
   const h = lineWidthOf(s, pointPx) / 2;
   return {
     x0: Math.min(...pts.map((q) => q.x)) - h,

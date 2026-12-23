@@ -47,6 +47,7 @@ const SHAPE_ICONS: Record<ShapeKind, ReactNode> = {
   rect: <rect x="3" y="5" width="14" height="10" />,
   ellipse: <ellipse cx="10" cy="10" rx="7.5" ry="5.2" />,
   line: <path d="M3.5 15.5 L16.5 4.5" />,
+  brackets: <path d="M6.5 3.5 H3.5 V16.5 H6.5 M13.5 3.5 H16.5 V16.5 H13.5" />,
 };
 
 /**
