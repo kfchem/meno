@@ -201,8 +201,7 @@ From `src/ui/theme/motion.ts` (`--ease-meno`, `--ease-meno-leave` in CSS):
   and one strength: its rings' circles and colours, what lights it, and
   what stands by it, its turn handle, its 3D button and its port, with
   its bonds and letters. Nothing of a structure, or by it, has a time of
-  its own. What is offered under a resting pointer - the grey circle in an
-  aromatic ring - eases out as the pointer leaves the canvas too.
+  its own.
 - **Springs**: `SPRING_POP` for a button on the page coming into view: it
   swells a little past its size once and settles (the selection's 3D
   button); going, it shrinks eased, with no swell.
