@@ -259,14 +259,16 @@ references, the first it is bonded as (`matchingReference`).
 
 - **Bonds read from the geometry** as Meno reads any geometry given no bonds
   (`bondedPairs`): two atoms closer than their single-bond covalent radii
-  (Pyykkö's) together, times the reach. The reach is on the card
+  (Pyykkö's) together, times the reach, and a metal's to the atoms that can
+  bind it (FILE-IO.md, *Bonds by distance*). The reach is on the card
   (*Bonded within*): 1.2 unless set, the maintainer's of 2026-10-22,
   measured over 1,437 molecules laid out by ETKDG and MMFF (1.1 missed 12
   bonds, 9 of them peroxides' O-O; 1.2 missed 1 and made none extra:
   `BOND_REACH`, `src/utils/structureParsers.ts`). It is at least a floor
   over their radii together, on the card too (*At least the sum plus, Å*): 0.15 Å unless set, the maintainer's of 2026-10-13, for H2's
   0.741 Å bond (`REACH_FLOOR`), as for every geometry Meno reads. Each
-  difference says whether the reach or the floor decided. The reach is
+  difference says whether the reach or the floor decided, or that an atom
+  near a metal does not bind it as it stands. The reach is
   taken from 1 to 2, the floor from 0 to 1 Å; outside them the step
   refuses. Which atoms are bonded is compared, not bond orders.
 - **R or S, where asked.** Because the two share one numbering, a centre has

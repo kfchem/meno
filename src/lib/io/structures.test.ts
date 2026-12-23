@@ -212,6 +212,13 @@ describe("a PDB file, as Meno's own reader gives it", () => {
     expect(m.bonds.map((b) => [b.a1, b.a2])).toEqual([[0, 1], [0, 3], [1, 2]]);
   });
 
+  it("bonds a calcium to the two O of a carboxylate that hold it, not to its carbon between them - but where CONECT gives that bond", () => {
+    const atoms = [het(1, "CA", 0, 0, 0, { element: "CA" }), het(2, "O", 2.226, 1.093, 0), het(3, "O", 2.226, -1.093, 0), het(4, "C", 2.832, 0, 0), het(5, "C", 4.352, 0, 0)];
+    const bonds = (...more: string[]) => readStructures("pdb", "x.pdb", [...atoms, ...more].join("\n")).molecules3d![0].bonds.map((b) => [b.a1, b.a2]);
+    expect(bonds()).toEqual([[0, 1], [0, 2], [1, 3], [2, 3], [3, 4]]);
+    expect(bonds(conect(1, 2, 3, 4), conect(4, 1, 2, 3, 5))).toEqual([[0, 1], [0, 2], [0, 3], [1, 3], [2, 3], [3, 4]]);
+  });
+
   it("takes no CONECT record's bond to a serial number two atoms carry, as a file past the format's 99,999 atoms numbers them over again; their bonds are by distance", () => {
     const text = [
       // (three carbons numbered 1 to 3: by distance, the first bonded to the second, the second to the third)
