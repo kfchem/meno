@@ -14,7 +14,6 @@ import { tag } from "../../../../lib/nodes/tag";
 import { merge } from "../../../../lib/nodes/merge";
 import { matchedOn, valuesOn } from "../../../../lib/nodes/match";
 import { rebonded } from "../../../../lib/steps/rebond";
-import { structureKey } from "../../../../lib/steps/restructure";
 import { constitutionOf } from "../../../../lib/nodes/group";
 import { metal } from "../../../../lib/chem/perception/elements";
 import { identityAsked, identityKnown } from "../chem/identityOff";
@@ -209,9 +208,14 @@ export function mergedSet(first: readonly SetEntry[], second: readonly SetEntry[
 /**
  * A bonding entry's structure as its key (lib/steps/restructure `structureKey`), each re-bonded entry's that takes its bonds, as
  * the drawing thread may read it: known - asked first (`rebondKeysAsked`) - or small enough to work out here (chem/identityOff
- * `identityKnown`); else worked out here all the same, as where a caller could not ask first.
+ * `identityKnown`); else none, never worked out here all the same.
  */
-const rebondKey = (e: Entry): string => identityKnown(constitutionOf(e), "constitution", rebondInPlaceMost(e))?.text ?? structureKey(e);
+const rebondKey = (e: Entry): string | undefined => {
+  const found = identityKnown(constitutionOf(e), "constitution", rebondInPlaceMost(e));
+  return found?.late ? undefined : found?.text;
+};
+/** Why a geometry is not re-bonded onto an entry whose structure's key did not come. */
+const NO_KEY = "its structure was not worked out in time";
 
 /**
  * The most atoms a bonding entry not yet known may have for its key to be worked out on the drawing thread: a constitution's key
@@ -240,13 +244,13 @@ export const REBOND_WORKING_AFTER_MS = 250;
 /**
  * Each of `bonding`'s structures as its key (`rebondKey`) asked off the drawing thread (chem/identityOff `identityAsked`) - a large
  * structure's, a metal's with its phosphines, taking long - `answered` told as each lands: for a caller that may wait before it
- * re-bonds onto them (`rebondedSet`). What cannot be asked is worked out as it is read.
+ * re-bonds onto them (`rebondedSet`). Left where `signal` aborts: a key nobody waits for is not worked out to its end.
  */
-export function rebondKeysAsked(bonding: readonly SetEntry[], answered?: (done: number) => void): Promise<void> {
+export function rebondKeysAsked(bonding: readonly SetEntry[], answered?: (done: number) => void, signal?: AbortSignal): Promise<void> {
   let done = 0;
   return Promise.all(
     bonding.map((e, i) =>
-      identityAsked(constitutionOf(entryOfSet(e, String(i))), "constitution")
+      identityAsked(constitutionOf(entryOfSet(e, String(i))), "constitution", signal)
         .catch(() => undefined)
         .then(() => answered?.(++done)),
     ),
@@ -283,8 +287,11 @@ export function rebondedSet(geometry: readonly SetEntry[], bonding: readonly Set
   // (the pairs: each with each, or each geometry with the one bonding entry of its value)
   const matched = pairs === "property" ? matchedOn(gs, bs, name, "Bonding") : null;
   // (each bonding entry's key read once, however many geometries take its bonds)
-  const keys = new Map<number, string>();
-  const keyOf = (k: number): string => keys.get(k) ?? keys.set(k, rebondKey(bs[k])).get(k)!;
+  const keys = new Map<number, string | undefined>();
+  const keyOf = (k: number): string | undefined => {
+    if (!keys.has(k)) keys.set(k, rebondKey(bs[k]));
+    return keys.get(k);
+  };
   const kept: SetEntry[] = [];
   const aside: SetEntry[] = [];
   const notes = new Set<string>();
@@ -296,9 +303,14 @@ export function rebondedSet(geometry: readonly SetEntry[], bonding: readonly Set
       return;
     }
     for (const k of onto) {
-      const r = rebonded(bare(gs[i]), bare(bs[k]), `${i}:${k}`, () => keyOf(k));
-      if ("failed" in r) {
-        aside.push(withSaid(g, SET_ASIDE, `onto ${named(bonding[k])}: ${r.failed}`));
+      let keyed = true;
+      const r = rebonded(bare(gs[i]), bare(bs[k]), `${i}:${k}`, () => {
+        const key = keyOf(k);
+        keyed = key != null;
+        return key ?? "";
+      });
+      if ("failed" in r || !keyed) {
+        aside.push(withSaid(g, SET_ASIDE, `onto ${named(bonding[k])}: ${"failed" in r ? r.failed : NO_KEY}`));
         continue;
       }
       r.said.forEach((n) => notes.add(n));

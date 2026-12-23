@@ -13,7 +13,6 @@ import { frameBondsOf } from "./molecule3d";
 import { frameXyz } from "../workflow/entries";
 import { asConformers, compoundKey, compoundKeysAsked } from "../workflow/meno";
 import { howUnlike, recordOfSet, setEntries } from "../workflow/entries";
-import { IN_PLACE_MOST } from "../chem/identityOff";
 import { stereoIdentity } from "../../../../lib/entry";
 import { NO_ANSWER, NOT_ASKED, perceiveStereo, type Asker } from "../workflow/configurations";
 
@@ -60,13 +59,13 @@ export function sameAtomsInOrder(a: Pick<Molecule3D, "atoms" | "bonds">, b: Pick
  * Whether these molecules are one compound as *As conformers* takes one (workflow/meno `compoundKey`, as *Group* by
  * constitution keys it): the same constitution - a ring in either of its Kekule structures one - and the same charge and spin.
  * Their first frames' structures written alike are one without working anything out; else each one's key as kept, worked out
- * here where it has at most `most` atoms, else asked of the worker - undefined, not yet known, until its answer lands.
+ * here where it is small, else asked of the worker - undefined, not known, until its answer lands, and where none came.
  */
-export function oneCompound(ms: readonly Molecule3D[], most?: number): boolean | undefined {
+export function oneCompound(ms: readonly Molecule3D[]): boolean | undefined {
   const entries = setEntries(ms, "molecules", () => [0]);
   const written = entries.map((e) => JSON.stringify(recordOfSet(e)));
   if (written.every((w) => w === written[0])) return true;
-  const keys = entries.map((e) => compoundKey(e, most));
+  const keys = entries.map((e) => compoundKey(e));
   if (keys.some((k) => k == null)) return undefined;
   return keys.every((k) => k === keys[0]);
 }
@@ -95,7 +94,7 @@ export function joinOffered(
  */
 export function joinable(ms: readonly Molecule3D[]): boolean {
   if (ms.length < 2 || !ms.every(framesAlike) || ms.some((m) => m.biopolymer)) return false;
-  return ms.every((m) => sameAtomsInOrder(ms[0], m)) && oneCompound(ms, IN_PLACE_MOST) !== false;
+  return ms.every((m) => sameAtomsInOrder(ms[0], m)) && oneCompound(ms) !== false;
 }
 
 /**
@@ -105,12 +104,13 @@ export function joinable(ms: readonly Molecule3D[]): boolean {
  */
 export function joinKnownNot(molecules: readonly Molecule3D[], ids: readonly number[]): boolean {
   const ms = molecules.filter((m) => ids.includes(m.id));
-  return ms.length >= 2 && oneCompound(ms, IN_PLACE_MOST) === false;
+  return ms.length >= 2 && oneCompound(ms) === false;
 }
 
 /** The words a join refused says: why, of the molecules selected, in one plain sentence (docs/WORKSPACE.md, *Frames taken as conformers*). */
 export const JOIN_REFUSED = {
   compounds: "Not joined as conformers: the selected molecules are not all one compound.",
+  notWorkedOut: "Not joined as conformers: whether the selected molecules are one compound was not worked out in time.",
   stereoisomers: "Not joined as conformers: the selected molecules are not all the same stereoisomer.",
   nothingTells: "Not joined as conformers: no plugin added tells which stereoisomer the selected molecules are.",
   notTold: "Not joined as conformers: the stereoisomer of one of the selected molecules could not be worked out.",
@@ -134,7 +134,8 @@ export const JOIN_REFUSED = {
 export async function notOneCompound(ms: readonly Molecule3D[], asker: Asker): Promise<string | null> {
   // (their constitutions first, asked off the drawing thread: a large one's takes several frames)
   await compoundKeysAsked(setEntries(ms, "molecules", () => [0]));
-  if (!oneCompound(ms)) return JOIN_REFUSED.compounds;
+  const one = oneCompound(ms);
+  if (!one) return one === false ? JOIN_REFUSED.compounds : JOIN_REFUSED.notWorkedOut;
   await perceiveStereo(setEntries(ms, "molecules"), asker);
   const entries = setEntries(ms, "molecules");
   const out = asConformers(entries);

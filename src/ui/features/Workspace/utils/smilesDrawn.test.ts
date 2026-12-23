@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { centresStatingNothingDropped, drawnFromSmiles } from "./smilesDrawn";
 import { readSmiles } from "../../../../lib/chem/smiles";
+import type { IdentityInput } from "../../../../lib/chem/identity";
 import { partsOf } from "../../../../lib/chem/perception/parts";
 import { severalParts } from "../../../../lib/chem/testdata/severalParts";
+import { measured } from "../../../../testing/timeouts";
 import { smilesInput } from "../../../../lib/layout/smilesInput";
 import { undrawnHydrogens } from "../../../../lib/layout/drawingOf";
 
@@ -65,12 +67,12 @@ describe("a SMILES's written H's, checked against the page's own count", () => {
 });
 
 describe("what a centre states, in a SMILES of several molecules", () => {
-  const stated = (input: Parameters<typeof centresStatingNothingDropped>[0]) => {
+  const stated = (input: IdentityInput) => {
     const told = input.atoms.map((a) => ({ isotope: a.isotope, radical: a.radical }));
     return centresStatingNothingDropped(input, told).atoms.map((a) => !!a.tetra);
   };
 
-  it("is what it states in its own molecule, whatever stands beside it", () => {
+  it("is what it states in its own molecule, whatever stands beside it", { timeout: measured(2000) }, () => {
     let marked = 0;
     for (const { input } of severalParts(40)) {
       const whole = stated(input);

@@ -152,6 +152,7 @@ describe("Re-bond run on the page, with workers", () => {
     expect(held.length).toBe(1);
     expect(worked.here).toBe(0);
     answer();
+    await tick();
     await rebondKeysAsked(metal);
     expect([rebondKeysKnown(metal), worked]).toEqual([true, { all: 1, here: 0 }]);
     // (triphenylphosphine, 34 atoms and no metal: in place, nothing asked)

@@ -778,8 +778,8 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
    * its phosphines, takes long to work out - asked off the drawing thread first (`rebondKeysAsked`); then run as any Meno step is,
    * one edit, reading them. Known already, or small enough to work out here, it runs at once. Shown working - how many are known
    * of how many - only once the keys have taken `REBOND_WORKING_AFTER_MS`, so that a short wait flashes nothing. Stopped
-   * meanwhile (`menoKills`), the wait ends at once: it is said stopped, nothing is made, and the keys that land later are only
-   * kept for the next run.
+   * meanwhile (`menoKills`), the wait ends at once: it is said stopped, nothing is made, and the keys not known yet are no longer
+   * worked out.
    */
   async function rebondOff(id: number, at: number): Promise<void> {
     if (get().menoWorking[id] || rebondWaiting.has(id)) return;
@@ -806,7 +806,8 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
         working({ done });
       }, REBOND_WORKING_AFTER_MS);
       let stop: () => void = () => {};
-      const stopped = new Promise<"stopped">((end) => (stop = () => end("stopped")));
+      const left = new AbortController();
+      const stopped = new Promise<"stopped">((end) => (stop = () => (end("stopped"), left.abort())));
       rebondWaiting.add(id);
       menoKills.set(id, stop);
       let ended: "stopped" | void;
@@ -815,7 +816,7 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
           rebondKeysAsked(entries, (n) => {
             done = n;
             if (waiting && shown) working({ done });
-          }),
+          }, left.signal),
           stopped,
         ]);
       } finally {

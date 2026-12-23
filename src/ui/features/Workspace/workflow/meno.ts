@@ -305,18 +305,17 @@ function drain<T>(turns: Generator<number, T>): T {
  * same way, however numbered - a ring in either of its Kekule structures one (lib/chem/identity `constitutionKey`) - and of the
  * same charge and spin, as the programs are told them, so that a triplet is never a conformer of its singlet. Its
  * constitution's key as kept (chem/identityOff), asked first where a caller may wait (`compoundKeysAsked`): one not yet known
- * is worked out here where it has at most `most` atoms, else asked of the worker - undefined, until its answer lands.
+ * is worked out here where it is small, else asked of the worker - undefined, until its answer lands, and where none came.
  */
-export function compoundKey(e: SetEntry, most = Infinity): string | undefined {
+export function compoundKey(e: SetEntry): string | undefined {
   const record = recordOfSet(e);
-  const found = identityKnown(constitutionOf(record), "constitution", most);
-  return found && constitutionGroupKey(record, found.text);
+  const found = identityKnown(constitutionOf(record), "constitution");
+  return found && !found.late ? constitutionGroupKey(record, found.text) : undefined;
 }
 
 /**
  * Each entry's constitution's key (`compoundKey`) asked off the drawing thread (chem/identityOff `identityAsked`): a large
- * structure's takes several frames to work out, which the page does not wait on. What cannot be asked is worked out as it is
- * read.
+ * structure's takes several frames to work out, which the page does not wait on.
  */
 export function compoundKeysAsked(entries: readonly SetEntry[]): Promise<void> {
   return Promise.all(entries.map((e) => identityAsked(constitutionOf(recordOfSet(e)), "constitution").catch(() => undefined))).then(() => undefined);
@@ -366,8 +365,11 @@ export function asConformers(entries: readonly SetEntry[]): Outcome3D {
     const why = !st ? "it has not been asked" : !st.perceived ? st.why : "a centre or double bond of it is left unspecified";
     return { ok: false, said: `Which stereoisomer entry ${unknown + 1} is is not known: ${why}` };
   }
+  const keys = entries.map((e) => compoundKey(e));
+  const none = keys.findIndex((k) => k == null);
+  if (none >= 0) return { ok: false, said: `Which compound entry ${none + 1} is was not worked out in time` };
   const groups = new Map<string, SetEntry[]>();
-  for (const e of entries) pushTo(groups, `${compoundKey(e)}|${stereoIdentity(e.stereo)}`, e);
+  entries.forEach((e, i) => pushTo(groups, `${keys[i]}|${stereoIdentity(e.stereo)}`, e));
   const unlike = [...groups.values()].map(unlikeMade);
   const first = unlike.findIndex((why) => why != null);
   if (first >= 0) return { ok: false, said: `Compound ${compoundLetter(first)}: ${unlike[first]}` };
