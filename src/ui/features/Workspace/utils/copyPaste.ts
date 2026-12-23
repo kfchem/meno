@@ -6,7 +6,7 @@
 import { keptBondRead, keptCentreRead } from "../configuration/kept";
 import { crossingsHeld } from "../chem/crossings";
 import { ATOM_NUMBER_KINDS, isNumberKind, numberTextOff, type AtomNumberKind } from "./atomNumbers";
-import { readBiopolymer } from "../../../../lib/chem/biopolymer";
+import { readBiopolymer, readChainsDrawn, type ChainsDrawn } from "../../../../lib/chem/biopolymer";
 import { propertiesIn } from "../../../../lib/entry";
 import type { ClipItem } from "../../../../lib/clipboard";
 import { MARK_REACH } from "../document";
@@ -30,7 +30,7 @@ import { marksOf, stylesOf, WORDS_SIZE_RANGE, WORDS_SPACING_RANGE, type WordsMar
 import { isBox, moved as shapeMoved, roundedBeforePt, SHAPE_KINDS, type ShapeKind } from "../../../../lib/chem/shapes";
 import { strokeMoved, strokesBounds } from "../../../../lib/chem/ink";
 import { readInkPiece } from "./inkRecord";
-import type { Arrow, Atom, AtomStack, Bond, Caption, CaptionBranch, CaptionOf, Carried3D, CarriedList, Drawn, FigureSpot, Measure3D, Molecule3D, PictureItem, Plus, Sel, Shape, Ink, Slide, Turn3D, Unsure, WordsFrom, Paper, PaperSize } from "../store/types";
+import type { Arrow, Atom, AtomStack, Bond, Caption, CaptionBranch, CaptionOf, Carried3D, CarriedList, Drawn, FigureSpot, Look3D, Measure3D, Molecule3D, PictureItem, Plus, Sel, Shape, Ink, Slide, Turn3D, Unsure, WordsFrom, Paper, PaperSize } from "../store/types";
 import { PAPERS } from "../presenting/printFrames";
 import { sameBranch, type Cycle, type CycleBranch } from "../../../../lib/chem/cycle";
 import { restyled } from "../restyle";
@@ -858,6 +858,18 @@ export function readCarried3D(given: unknown): Carried3D | null {
   const numbers = readAtomNumbers(m.atomNumbers, n);
   const biopolymer = readBiopolymer(m.biopolymer, n);
   if (m.biopolymer !== undefined && !biopolymer) leftOut("biopolymer");
+  // (what is chosen to be seen of its chains, in each look: one that does not read is as the look has it, and said)
+  const chainsDrawn: Partial<Record<Look3D, ChainsDrawn>> = {};
+  if (m.chainsDrawn !== undefined && biopolymer) {
+    const given = isEntry(m.chainsDrawn) ? (m.chainsDrawn as Partial<Record<Look3D, unknown>>) : null;
+    if (!given) leftOut("chainsDrawn");
+    for (const look of ["primary", "secondary"] as const) {
+      if (given?.[look] === undefined) continue;
+      const read = readChainsDrawn(given[look], biopolymer);
+      if (read) chainsDrawn[look] = read;
+      else leftOut("chainsDrawn");
+    }
+  }
   const calc = readCalc(framesKeptIn(m.calc, keep), n, 1 + frames.length);
   if (m.calc !== undefined && m.calc !== null && !calc) leftOut("calc");
   // (its results that do not read, or are of atoms or frames it does not have)
@@ -904,6 +916,7 @@ export function readCarried3D(given: unknown): Carried3D | null {
     ...(m.partsAlone === true ? { partsAlone: true as const } : {}),
     ...(centresOf(m.centres, n) ? { centres: centresOf(m.centres, n) } : {}),
     ...(biopolymer ? { biopolymer } : {}),
+    ...(Object.keys(chainsDrawn).length ? { chainsDrawn } : {}),
     ...(bondOrders ? { bondOrders } : {}),
     ...(m.chainOrders === "dictionary" ? { chainOrders: "dictionary" as const } : {}),
     ...(m.wholeWithoutH === true ? { wholeWithoutH: true as const } : {}),

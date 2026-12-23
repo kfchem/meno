@@ -10,6 +10,7 @@
 
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { ATOM_HOVER_RING_RADIUS_RATIO } from "../constants";
+import { atomInFront } from "./inFront";
 
 type Pt = { x: number; y: number };
 type Frame = { x0: number; x1: number; y0: number; y1: number };
@@ -35,11 +36,14 @@ export function atomOfLabelAt(reach: ReadonlyMap<number, Frame> | undefined, p: 
 
 /**
  * The atom the pointer at `p` (on the page) lights on `store`'s canvas: the nearest within its hover ring, or the one whose label's letters
- * `p` is on - for the hover and for whatever must act on what the hover shows (components/BondsPick2D).
+ * `p` is on; where several lie at that one place, the one in front (./inFront) - for the hover and for whatever must act on what the
+ * hover shows (components/Atoms2D, components/BondsPick2D).
  */
 export function atomLitAt(
-  store: { getState: () => { findAtomNear: (x: number, y: number, tol?: number, excludeId?: number | null) => number | null } },
+  store: { getState: () => { findAtomNear: (x: number, y: number, tol?: number, excludeId?: number | null) => number | null } & Parameters<typeof atomInFront>[0] },
   p: Pt,
 ): number | null {
-  return store.getState().findAtomNear(p.x, p.y, ATOM_HOVER_RING_RADIUS_RATIO * NOMINAL_BOND_LENGTH, null) ?? atomOfLabelAt(labelReachOf(store), p);
+  const st = store.getState();
+  const near = st.findAtomNear(p.x, p.y, ATOM_HOVER_RING_RADIUS_RATIO * NOMINAL_BOND_LENGTH, null) ?? atomOfLabelAt(labelReachOf(store), p);
+  return near == null ? null : atomInFront(st, near);
 }
