@@ -1,5 +1,4 @@
 import * as THREE from "three";
-import { chainRuns } from "../../../../lib/chem/biopolymer";
 import { bondRadiusOf, type Style3D } from "../../../../lib/chem/style3d";
 import type { Molecule3D, Turn3D } from "../store/types";
 import { bondLines, bondReach, frameBondsOf, frameOf, heightOf, linesOf, lookOf, magnifiedOf, reachOf, RIBBON_REACH, solidOf, withCentres, WORLD_PER_ANGSTROM, type Look, type Solid } from "../utils/molecule3d";
@@ -110,8 +109,8 @@ function drawnOf(m: Molecule3D, solid: Solid, style: Style3D, look: Look, frame:
   let band: RibbonBand | null = null;
   let traces: Drawn["traces"] = [];
   if (solid.ribbons[look] && m.biopolymer) {
-    const runs = chainRuns(m.biopolymer, m.atoms);
-    band = ribbonBand(places, runs, m.biopolymer, WORLD_PER_ANGSTROM);
+    const { runs, through } = solid.bands[look];
+    band = ribbonBand(places, runs, m.biopolymer, WORLD_PER_ANGSTROM, through);
     traces = runs.flatMap((run) => run.residues.map((residue, i) => ({ residue, atom: run.trace[i] })));
   }
   const { bonds, centres, biopolymer, bondsFrom } = m;

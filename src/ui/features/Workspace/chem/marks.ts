@@ -697,7 +697,7 @@ export function atomNameItems(o: { atoms: readonly { id: number; x: number; y: n
     notes: others,
   });
   // (its middle where it was placed: a text is placed by its first letter's middle)
-  return places.map((p) => ({ x: p.x - width(p.text) / 2 + width(p.text[0]) / 2, y: p.y, text: p.text, fontPx: size, runs: [{ text: p.text }], anchorRun: 0, ownSize: true }));
+  return places.map((p) => ({ x: p.x - width(p.text) / 2 + width(p.text[0]) / 2, y: p.y, text: p.text, fontPx: size, runs: [{ text: p.text }], anchorRun: 0 }));
 }
 
 /**
@@ -716,5 +716,5 @@ export function stereoTextItem(p: { x: number; y: number; text: string }, size: 
   // (its middle where the canvas puts it: a text is placed by its first letter's middle)
   const w = runsWidth(runs, size, set);
   const first = runsWidth([runs[0]], size, set);
-  return { x: p.x - w / 2 + first / 2, y: p.y, text: runs.map((r) => r.text).join(""), fontPx, runs, anchorRun: 0, ownSize: true, ...(opts.labelColor ? { color: opts.labelColor } : {}) };
+  return { x: p.x - w / 2 + first / 2, y: p.y, text: runs.map((r) => r.text).join(""), fontPx, runs, anchorRun: 0, ...(opts.labelColor ? { color: opts.labelColor } : {}) };
 }

@@ -7,6 +7,7 @@ import { useDrawnLayout } from "./drawnLayoutContext";
 import { bondMoveSnap, computeMoveSnap, onAnotherAtom, onOneAxis, snapAngleAbout } from "../utils/moveSnap";
 import { projectionDrop } from "../projections/extend";
 import { mergeTarget } from "../utils/dropMerge";
+import { placeTaken } from "../utils/dropOutcome";
 import { bondLengthFrom } from "../utils/magnified";
 import { FREE_BLEND_S, MOVE_SPRING, SNAP_SPRING, easeOutCubic, springAngle, springPoint } from "../utils/angleSpring";
 import { TAU, follow } from "../../../theme/motion";
@@ -112,6 +113,10 @@ export default function MovePreview2D() {
     // (free, but never on an atom: there it keeps to the snap, as the drop does)
     // (a projection's group too, held still: eased from its position to the pointer, as the drop goes there - utils/dropOutcome)
     const isFree = (moveDrag as any).mode === "free" && !onAnotherAtom(model as any, moving.id, ptr, bondL);
+    // (a projection's group: the position it will rest at - projections/extend; its own, where an atom stands on the one the pointer is
+    //  nearest to and the drop leaves it - utils/dropOutcome)
+    const place = deg === 1 ? projectionDrop(model as any, moving.id, ptr) : null;
+    const rest = place && !place.swap && place.junction == null && placeTaken(model as any, moving.id, place.to, bondL) ? moving : place?.to;
     if (deg === 1) {
       // simple: center at neighbor, angle snap + angle spring, fixed radius L
       const nb = model.atoms.find((a) => a.id === nbrIds[0]);
@@ -120,10 +125,9 @@ export default function MovePreview2D() {
           curAngRef.current = Math.atan2(ptr.y - nb.y, ptr.x - nb.x);
           angVelRef.current = 0;
         }
-        // (a projection's group: toward the position it will rest at, at that position's length - projections/extend, as the drop)
-        const place = projectionDrop(model as any, moving.id, ptr);
-        const R = place ? Math.hypot(place.to.x - nb.x, place.to.y - nb.y) : L;
-        const snapAng = place ? Math.atan2(place.to.y - nb.y, place.to.x - nb.x) : snapAngleAbout(model as any, moving.id, nb, ptr, bondL);
+        // (a projection's group: toward its position, at that position's length, as the drop)
+        const R = rest ? Math.hypot(rest.x - nb.x, rest.y - nb.y) : L;
+        const snapAng = rest ? Math.atan2(rest.y - nb.y, rest.x - nb.x) : snapAngleAbout(model as any, moving.id, nb, ptr, bondL);
         const dt = Math.min(Math.max(dtRaw || 0.016, 0.001), 0.05);
         const sprung = springAngle(curAngRef.current, angVelRef.current, snapAng, dt, SNAP_SPRING);
         curAngRef.current = sprung.angle;
@@ -221,8 +225,9 @@ export default function MovePreview2D() {
     }
     wasFreeRef.current = isFree;
 
-    // Where the pointer is on an atom it may become: shown there already
-    const target = mergeTarget(model, moving.id, ptr);
+    // Where the pointer is on an atom it may become: shown there already (not a projection's group on its way to a position, which the drop
+    // puts there: utils/dropOutcome)
+    const target = place && !isFree ? null : mergeTarget(model, moving.id, ptr);
     const targetAtom = target != null ? model.atoms.find((a) => a.id === target) : undefined;
     if (targetAtom) mergeOnto.current = { x: targetAtom.x, y: targetAtom.y };
     {
