@@ -14,7 +14,7 @@ import type { Model } from "../store/types";
 import { drawnFromSmiles } from "../utils/smilesDrawn";
 import { bondKindMenu } from "../utils/bondKinds";
 import { readWorkspace, workspaceText } from "../utils/workspace";
-import { quadrupleSaid } from "../fileActions";
+import { quadrupleCopied, quadrupleSaid } from "./quadrupleWritten";
 import { smilesGroup } from "../../../../lib/chem/abbreviations";
 import { overBondedDrawn, writeMolfile, writeRxnfile } from "../../../../lib/chem/molWriter";
 import { isQuadruple } from "../../../../lib/chem/perception/graph";
@@ -170,12 +170,24 @@ describe("a quadruple bond in a MOL or SD file", () => {
   });
 
   it("is said when a MOL, SD or RXN file is written of it, and nothing is said of a file without one", () => {
-    const said = (smiles: string) => quadrupleSaid({ ...drawnFromSmiles(smiles), arrows: [], pluses: [] } as unknown as Parameters<typeof quadrupleSaid>[0], false);
+    const said = (smiles: string) => quadrupleSaid(drawnFromSmiles(smiles), false);
     expect(said("Cl[Mo]#[Mo]Cl")).toBeNull();
     expect(said("Cl[Mo]$[Mo]Cl")).toBe("This kind of file has no quadruple bond. The one here was written as a triple bond with a note on it: Meno opens it as quadruple again, and another program may show a triple bond.");
     expect(said("Cl[Mo]$[Mo]Cl.Cl[Re]$[Re]Cl")).toBe("This kind of file has no quadruple bond. The 2 here were written as triple bonds, each with a note on it: Meno opens them as quadruple again, and another program may show triple bonds.");
     expect(said("C$C")).toBe("This kind of file has no quadruple bond. The one here was written as a triple bond with a note on it: Meno, as another program may, opens it as a triple bond, since only one between two metals is read as quadruple.");
     expect(said("C$C.Cl[Mo]$[Mo]Cl")).toBe("This kind of file has no quadruple bond. The 2 here were written as triple bonds, each with a note on it: Meno opens those between two metals as quadruple again, and the others, as another program may all of them, as triple bonds.");
+  });
+
+  it("is said of a copy as of a file, and of molecules in 3D where they are written", () => {
+    const drawing = drawnFromSmiles("Cl[Mo]$[Mo]Cl");
+    const none = { atoms: [], bonds: [] };
+    const solid = (quadruple: boolean) => ({ atoms: [{ el: "Mo", x: 0, y: 0, z: 0 }, { el: "Mo", x: 2.1, y: 0, z: 0 }], bonds: [{ a1: 0, a2: 1, order: 3, ...(quadruple ? { quadruple: true as const } : {}) }] });
+    expect(quadrupleCopied(drawing)).toBe("Pasted in Meno, the bond is quadruple as here. Another program may show a triple bond.");
+    expect(quadrupleCopied({ ...none, molecules3d: [solid(true), solid(true)] })).toBe("Pasted in Meno, the 2 bonds are quadruple as here. Another program may show triple bonds.");
+    expect([quadrupleCopied(drawnFromSmiles("Cl[Mo]#[Mo]Cl")), quadrupleCopied({ ...none, molecules3d: [solid(false)] })]).toEqual([null, null]);
+    // (an SD file holds the drawing and the molecules in 3D, a MOL file the drawing alone)
+    expect(quadrupleSaid({ ...drawing, molecules3d: [solid(true)] }, true)).toMatch(/^This kind of file has no quadruple bond\. The 2 here/);
+    expect(quadrupleSaid({ ...none, molecules3d: [solid(true)] }, false)).toBeNull();
   });
 
   it("holds one inside a group's label, and reads it back in the label", () => {

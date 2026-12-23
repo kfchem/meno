@@ -9,6 +9,8 @@ import { styleOf } from "../../../lib/chem/style";
 import { labelPtOf } from "./restyle";
 import { reactionForSmiles } from "./chem/reactionFile";
 import { drawnSmiles } from "./chem/drawnSmiles";
+import { quadrupleCopied } from "./chem/quadrupleWritten";
+import { useNotices } from "../../notices";
 import { structureOnClipboard } from "./chem/fromClipboard";
 import { openCentresAmong, smilesSaid, withoutStereoOpen, type SmilesDrawn, type StereoOpen } from "./chem/fromSmiles";
 import { leftOutSaid } from "./utils/readNotes";
@@ -148,6 +150,9 @@ export function useClipboardActions(
         await writeClipboard(clipItems(p));
         onError(PICTURE_NOT_COPIED);
       });
+      // (a quadruple bond, which the MOL file copied has none of: said, as it is of a file saved)
+      const quadruple = quadrupleCopied(p);
+      if (quadruple) useNotices.getState().show({ id: "quadruple-copied", title: "Quadruple bond in the copy", text: quadruple });
       return true;
     } catch (e) {
       onError(`Copy failed: ${e instanceof Error ? e.message : String(e)}`);

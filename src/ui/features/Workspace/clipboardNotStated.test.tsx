@@ -6,6 +6,8 @@ import { storeOf } from "./store";
 import { createWorkspaceDocument } from "./document";
 import { useClipboardActions } from "./clipboardActions";
 import { readClipboard, writeClipboard } from "../../../lib/clipboard";
+import { useNotices } from "../../notices";
+import { drawnFromSmiles } from "./utils/smilesDrawn";
 
 // Copy as SMILES on a drawing with a metal whose ligands are not stated (docs/EDITOR-2D.md, *Ligands not stated*) says why and
 // writes nothing: the clipboard holds what it held. The hook mounted in a renderer that draws nothing, so that it runs as the page runs it.
@@ -86,5 +88,21 @@ describe("Copy as SMILES", () => {
     await act(async () => void (await clip.copySmiles()));
     expect(said).toEqual(["Copy as SMILES: a bond to a whole ring has no SMILES."]);
     expect((await readClipboard(["text"]))?.text).toBe("CCO");
+  });
+});
+
+describe("Copy of a quadruple bond", () => {
+  it("says that another program may show a triple one, as a file saved does; nothing of a triple bond, nor of a copy as SMILES", async () => {
+    const { store, clip } = await mounted();
+    const saidOf = async (smiles: string, how: "copy" | "copySmiles") => {
+      useNotices.setState({ notices: [] });
+      const model = drawnFromSmiles(smiles);
+      store.setState({ model, fullModel: model, sel: { atoms: new Set(model.atoms.map((a) => a.id)), bonds: new Set(model.bonds.map((b) => b.id)) } } as never);
+      await act(async () => void (await clip[how]()));
+      return useNotices.getState().notices.map((n) => `${n.title}: ${n.text}`);
+    };
+    expect(await saidOf("Cl[Mo]$[Mo]Cl", "copy")).toEqual(["Quadruple bond in the copy: Pasted in Meno, the bond is quadruple as here. Another program may show a triple bond."]);
+    expect(await saidOf("Cl[Mo]#[Mo]Cl", "copy")).toEqual([]);
+    expect(await saidOf("Cl[Mo]$[Mo]Cl", "copySmiles")).toEqual([]);
   });
 });

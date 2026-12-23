@@ -2,9 +2,6 @@ import { carriedDrawing, recordDrawings, seenDrawing, seenOnly } from "./utils/s
 import { save as saveDialog } from "@tauri-apps/plugin-dialog";
 import { linkOutlines, linkStrokes, pushMeasures, pushOutlines, pushStroke } from "../../../lib/chem/pushArrow";
 import { withLinkGroups } from "../../../lib/chem/linkSgroups";
-import { isQuadruple } from "../../../lib/chem/perception/graph";
-import { readsQuadruple } from "../../../lib/chem/quadrupleSgroup";
-import { labelsDrawnOut } from "./chem/identityOf";
 import { pushShapes } from "./utils/pushes";
 import { linkShapes } from "./utils/links";
 import { linkMeasures } from "../../../lib/chem/relationArrow";
@@ -46,6 +43,7 @@ import { carriedOf, isWorkspaceFile, notKeptSaid, workspaceFile } from "./utils/
 import { leftOutSavedSaid } from "./utils/readNotes";
 import { bondsAt, notePictureMarks, pictureMarks, stereoPictureSpots3d } from "./utils/molecule3d";
 import { isSkeleton } from "./utils/completeness";
+import { quadrupleSaid } from "./chem/quadrupleWritten";
 import { FAILURE_WORDS, UNREAD_SAID } from "./workflow/failures";
 import { skeletonWhy } from "../../../lib/chem/skeleton";
 import { picturedValues } from "./utils/measure3d";
@@ -428,29 +426,9 @@ export function heldNotWritten(drawn: Drawn): string | null {
     : `${structures} the sets hold off the page ${n === 1 ? "was" : "were"} not written; export the sets as SD to write them all.`;
 }
 
-/**
- * What a MOL, SD or RXN file says of the quadruple bonds in what is written (`drawn`; `every`, an SD file's structures held off the page too),
- * those within a group's label with them: that kind of file has none, and each is written as a triple bond with data on its two atoms
- * (lib/chem/quadrupleSgroup), which Meno reads back between two metals alone. None where there is no such bond.
- */
-export function quadrupleSaid(drawn: Drawn, every: boolean): string | null {
-  const models = [every ? drawn : seenDrawing(drawn), ...(every ? Object.values(drawn.held ?? {}).flat() : [])];
-  // (each by whether it is read back as one: by the elements it joins, its labels drawn out as the file has them)
-  const back = models.flatMap((m) => {
-    if (![...m.bonds, ...m.atoms.flatMap((a) => a.abbrev?.bonds ?? [])].some(isQuadruple)) return [];
-    const { atoms, bonds } = labelsDrawnOut(m);
-    const el = new Map(atoms.map((a) => [a.id, a.el]));
-    return bonds.filter(isQuadruple).map((b) => readsQuadruple(el.get(b.a) ?? "", el.get(b.b) ?? ""));
-  });
-  const n = back.length;
-  if (!n) return null;
-  const one = n === 1;
-  const again = back.every(Boolean)
-    ? `Meno opens ${one ? "it" : "them"} as quadruple again, and another program may show ${one ? "a triple bond" : "triple bonds"}`
-    : back.some(Boolean)
-      ? "Meno opens those between two metals as quadruple again, and the others, as another program may all of them, as triple bonds"
-      : `Meno, as another program may, opens ${one ? "it as a triple bond" : "them as triple bonds"}, since only one between two metals is read as quadruple`;
-  return `This kind of file has no quadruple bond. ${one ? "The one here was written as a triple bond with a note on it" : `The ${n.toLocaleString("en-US")} here were written as triple bonds, each with a note on it`}: ${again}.`;
+/** What the file at `path` says of its quadruple bonds (chem/quadrupleWritten), shown; nothing where it says none. */
+function quadrupleNoticed(path: string, text: string | null): void {
+  if (text) useNotices.getState().show({ id: `quadruple-said ${path}`, title: "Quadruple bond in the file", text });
 }
 
 /** A data item's name as an SD file can hold it: on one line, no angle brackets (CTfile Formats, the SDfile's data header). */
@@ -1235,8 +1213,7 @@ export function useFileActions(nameTab?: (label: string) => void, tabId?: string
         const notWritten = kind === "mol" || kind === "rxn" ? heldNotWritten(drawn) : null;
         if (notWritten) useNotices.getState().show({ id: `held-not-written ${path}`, title: "Part of the set not written", text: notWritten });
         // (a quadruple bond, which none of these kinds of file has: how it is written, said)
-        const quadruple = kind === "mol" || kind === "rxn" || kind === "sdf" ? quadrupleSaid(drawn, kind === "sdf") : null;
-        if (quadruple) useNotices.getState().show({ id: `quadruple-said ${path}`, title: "Quadruple bond in the file", text: quadruple });
+        if (kind === "mol" || kind === "rxn" || kind === "sdf") quadrupleNoticed(path, quadrupleSaid(drawn, kind === "sdf"));
         // (an SD file: the properties it could not write, or wrote under another name, said)
         const properties = kind === "sdf" ? propertiesSaid(drawn) : [];
         if (properties.length) useNotices.getState().show({ id: `properties-said ${path}`, title: "Properties in the SD file", text: properties.join(" ") });
@@ -1274,6 +1251,7 @@ export function useFileActions(nameTab?: (label: string) => void, tabId?: string
         if (!picked) return;
         const path = picked.toLowerCase().endsWith(".sdf") ? picked : `${picked}.sdf`;
         await writeDocument(path, paired ?? mappedPairSdf(map, name, numbers));
+        quadrupleNoticed(path, quadrupleSaid({ atoms: [], bonds: [], molecules3d: [map.reactant, map.product] }, true));
       }),
     [attempt, store],
   );
