@@ -146,8 +146,8 @@ function readSet(v: unknown): WorkflowSet | null {
 const JOB_STATES: readonly JobState[] = ["waiting", "running", "done", "failed", "stopped", "gone"];
 /** A job's id, as jobs are named (lib/jobs): what a file may name one by. */
 export const JOB = /^(?:[a-z0-9]+(?:-[a-z0-9]+)*-[0-9a-f]{8}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/;
-/** A file's name in a job's folder: inside it. */
-const IN_FOLDER = /^(?!\/)(?![A-Za-z]:)(?!.*(?:^|[\\/])\.\.?(?:[\\/]|$)).{1,200}$/;
+/** A file's name in a job's folder: inside it, whatever else it is, and as long as a path may be (src-tauri jobs.rs `as_text`). */
+const IN_FOLDER = /^(?!\/)(?![A-Za-z]:)(?!(?:[^]*[\\/])?\.\.?(?:[\\/]|$))[^]{1,4096}$/;
 
 function optionsIn(v: unknown): OptionValues {
   const options: OptionValues = {};
@@ -198,6 +198,7 @@ function readRan(v: unknown): StepRan | undefined {
 
 const SHA = /^[0-9a-f]{64}$/;
 const ROLES: readonly KeptRole[] = ["input", "read", "log", "raw"];
+const WHY_LEFT: readonly unknown[] = ["raw", "not had", "no room"] satisfies LeftJobEntry["why"][];
 const sizeOk = (n: unknown): n is number => Number.isInteger(n) && (n as number) >= 0;
 
 /** What a file kept of a run's jobs - each one of its own (`jobs`) - each file read as written, or left out of the list where it does not read. */
@@ -211,7 +212,7 @@ function readKeptJobs(v: unknown, jobs: ReadonlySet<string>): KeptJob[] {
         : [],
     );
     const left = (Array.isArray(k.left) ? k.left : []).flatMap((f: Partial<Record<keyof LeftJobEntry, unknown>> | null): LeftJobEntry[] =>
-      typeof f?.name === "string" && keptName(f.name) && sizeOk(f.size) && (f.why === "raw" || f.why === "not had") ? [{ name: f.name, size: f.size, why: f.why }] : [],
+      typeof f?.name === "string" && keptName(f.name) && sizeOk(f.size) && WHY_LEFT.includes(f.why) ? [{ name: f.name, size: f.size, why: f.why as LeftJobEntry["why"], ...(f.gone === true ? { gone: true as const, ...(typeof f.sha256 === "string" && SHA.test(f.sha256) && ROLES.includes(f.role as KeptRole) ? { sha256: f.sha256, role: f.role as KeptRole } : {}) } : {}) }] : [],
     );
     return [{ job: k.job, files, ...(left.length ? { left } : {}) }];
   });
