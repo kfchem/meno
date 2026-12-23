@@ -47,6 +47,7 @@ describe("the settings file", () => {
       words: { smart: false },
       calculations: { cores: 4, coresAll: 8, memoryAll: 12288 },
       procedures: [{ id: "p-1", name: "Optimise, then energies", saved: 1, flow: { sets: [{ id: 1, x0: 0, y0: -4, x1: 4, y1: 0 }], steps: [{ id: 2, kind: "optimise", x: 6, y: 0 }], wires: [{ id: 3, from: { set: 1 }, to: 2 }] } }],
+      templates: [{ id: "t-1", name: "steroid", saved: 2, drawing: { format: "meno/structure", version: 1, atoms: [{ id: 1, x: 0, y: 0, el: "C" }], bonds: [] } }],
       colours: { use: "set-1", sets: [{ id: "set-1", name: "Talk slides", colours: ["#cd4560", "#317689", "#2a9d8f"] }] },
     };
     const text = settingsFileText(settings);
@@ -155,6 +156,25 @@ describe("the settings file", () => {
     ];
     expect(acceptAppSettings({ procedures }).procedures).toEqual([{ id: "p-1", name: "Optimise", saved: 5, flow: { sets: [], steps: [{}], wires: [] } }]);
     expect(acceptAppSettings({}).procedures).toEqual([]);
+    // the templates kept: each with an id, a name and a drawing's atoms - one whose drawing is in a form not known here kept as it is, to be read as it is used
+    const drawing = { version: 999, atoms: [{ id: 1 }], later: true };
+    const templates = [
+      { id: "t-1", name: " steroid ", saved: 5, drawing },
+      { id: "t-1", name: "again", drawing },
+      { id: "Bad Id", name: "x", drawing },
+      { id: "t-2", name: " ", drawing },
+      { id: "t-3", name: "n".repeat(81), drawing },
+      { id: "t-4", name: "no atoms", drawing: { atoms: [] } },
+      { id: "t-5", name: "no drawing" },
+      null,
+      { id: "t-6", name: "not dated", drawing },
+    ];
+    expect(acceptAppSettings({ templates }).templates).toEqual([
+      { id: "t-1", name: "steroid", saved: 5, drawing },
+      { id: "t-6", name: "not dated", saved: 0, drawing },
+    ]);
+    // (a file from before there were any: none)
+    expect(acceptAppSettings({}).templates).toEqual([]);
     // copied pictures: at a resolution offered, or else 600 dpi - a file from before there was a choice too
     expect(acceptAppSettings({}).pictures).toEqual({ dpi: 600 });
     expect(acceptAppSettings({ pictures: { dpi: 300 } }).pictures).toEqual({ dpi: 300 });
