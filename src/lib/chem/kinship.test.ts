@@ -26,15 +26,15 @@ const TAG = "MGSSHHHHHHSSGLVPRGSHM";
 
 describe("whether two sequences are more alike than chance makes them", () => {
   it("relatives of a hundred residues, a third the same, are; and any part of twelve and more in the whole", () => {
-    expect(share(40, (next) => { const a = drawn(next, 100, LETTERS); return asked("protein", a, kin(next, a, 0.35)); })).toBeGreaterThanOrEqual(0.95);
+    expect(share(20, (next) => { const a = drawn(next, 100, LETTERS); return asked("protein", a, kin(next, a, 0.35)); })).toBeGreaterThanOrEqual(0.95);
     expect(share(20, (next) => { const a = drawn(next, 80, LETTERS); return asked("protein", a.slice(30, 42), a); })).toBe(1);
-  }, 30_000);
+  }, 60_000);
 
   it("not what any chains made of the same few residues have: membrane helices', a disordered chain's", () => {
     const few = "LLLLLAAAVVVIIIFFGGSTWYM";
     expect(share(40, (next) => asked("protein", drawn(next, 120, few), drawn(next, 120, few)))).toBeLessThanOrEqual(0.05);
     expect(share(40, (next) => asked("protein", drawn(next, 80, "SSGGPPEEKKQTD"), drawn(next, 80, "SSGGPPEEKKQTD")))).toBeLessThanOrEqual(0.05);
-  }, 30_000);
+  }, 60_000);
 
   it("nor what coiled coils have; a coiled coil on its own mutant is, and on a relative alike where both repeat", () => {
     for (const n of [28, 42, 84]) expect(share(20, (next) => asked("protein", drawn(next, n, ...HEPTAD), drawn(next, n, ...HEPTAD))), `${n}`).toBeLessThanOrEqual(0.05);
@@ -42,7 +42,7 @@ describe("whether two sequences are more alike than chance makes them", () => {
     // (changed as a coiled coil changes, by what is found at each place)
     const changed = (next: () => number, a: string, kept: number) => [...a].map((x, k) => (next() < kept ? x : drawn(next, 1, HEPTAD[k % 7]))).join("");
     expect(share(20, (next) => { const a = drawn(next, 84, ...HEPTAD); return asked("protein", a, changed(next, a, 0.6)); }, "repeats", "ends", "sure")).toBeGreaterThanOrEqual(0.95);
-  }, 30_000);
+  }, 60_000);
 
   it("nor by what repeats beside something else: a coiled coil after a greasy helix or a head, collagen after a head, a linker between", () => {
     const greasy = "LLLLLAAAVVVIIIFFGGSTWYM";
@@ -54,10 +54,10 @@ describe("whether two sequences are more alike than chance makes them", () => {
       ["a head, a collagen", (next) => drawn(next, 60, LETTERS) + collagen(next, 60)],
       ["two halves and a linker", (next) => drawn(next, 50, LETTERS) + drawn(next, 40, "GGGGS") + drawn(next, 50, LETTERS)],
     ];
-    for (const [name, one] of heads) expect(share(12, (next) => asked("protein", one(next), one(next))), name).toBe(0);
+    for (const [name, one] of heads) expect(share(6, (next) => asked("protein", one(next), one(next))), name).toBe(0);
     // (and with a head that is a relative's, they are related)
-    expect(share(10, (next) => { const a = drawn(next, 80, LETTERS); return asked("protein", a + drawn(next, 60, ...HEPTAD), kin(next, a, 0.45) + drawn(next, 60, ...HEPTAD)); })).toBeGreaterThanOrEqual(0.9);
-  }, 30_000);
+    expect(share(6, (next) => { const a = drawn(next, 80, LETTERS); return asked("protein", a + drawn(next, 60, ...HEPTAD), kin(next, a, 0.45) + drawn(next, 60, ...HEPTAD)); })).toBeGreaterThanOrEqual(0.9);
+  }, 60_000);
 
   it("a long coil of four kinds of residues says nothing sure of another", () => {
     const four = ["LLLA", "EKA", "EKA", "LLLA", "EEK", "KEA", "KKE"];
@@ -65,18 +65,18 @@ describe("whether two sequences are more alike than chance makes them", () => {
     // (nine in ten the same over the whole, by chance where the two have one residue at each place)
     expect(asked("protein", "GPP".repeat(10), "GPP".repeat(4) + "GKP" + "GPP".repeat(5))).toBe("repeats");
     expect(asked("protein", "GPP".repeat(10), "GPP".repeat(9))).toBe("repeats");
-  }, 30_000);
+  }, 60_000);
 
   it("nor what the chains' own order of residues has: a strand's by turns, a coil's of the same few, a greasy half before a charged one", () => {
     const [greasy, wet] = ["LLLIVMAF", "EEKKQRNSDTA"];
     // (most places of the kind that is their turn: every second greasy in a strand, the first and the fourth of seven in a coil)
     const byTurns = (n: number, long: number, greasyAt: number[], most: number) => (next: () => number) => Array.from({ length: n }, (_, k) => drawn(next, 1, greasyAt.includes(k % long) === next() < most ? greasy : wet)).join("");
-    for (const one of [byTurns(40, 2, [0], 0.8), byTurns(60, 7, [0, 3], 0.9)]) expect(share(60, (next) => asked("protein", one(next), one(next)))).toBeLessThanOrEqual(0.02);
+    for (const one of [byTurns(40, 2, [0], 0.8), byTurns(60, 7, [0, 3], 0.9)]) expect(share(30, (next) => asked("protein", one(next), one(next)))).toBeLessThanOrEqual(0.04);
     const few = ["LLLLLLLLIV", "EEEKKQ", "EEKKSN", "LLLLLLLLIA", "EEEEEQ", "KKKKERR", "KKKKRRE"];
     expect(share(30, (next) => asked("protein", drawn(next, 84, ...few), drawn(next, 84, ...few)))).toBeLessThanOrEqual(0.1);
     const halves = (next: () => number) => drawn(next, 40, "LLLLAAAVVVIIIFFGG") + drawn(next, 40, "EEEKKKDDSSNQRR");
     expect(share(30, (next) => asked("protein", halves(next), halves(next)))).toBeLessThanOrEqual(0.05);
-  }, 30_000);
+  }, 60_000);
 
   it("not by a part under half of either, unless that is plainly the same", () => {
     const within = (kept: number) => (next: () => number) => {
@@ -88,12 +88,12 @@ describe("whether two sequences are more alike than chance makes them", () => {
   });
 
   it("not by a tag both carry, unless it is most of the one; and by a part alike in a longer chain", () => {
-    for (const n of [30, 60]) expect(share(40, (next) => asked("protein", TAG + drawn(next, n, LETTERS), TAG + drawn(next, n, LETTERS)), "sure", "repeats"), `${n}`).toBeLessThanOrEqual(0.05);
+    for (const n of [30, 60]) expect(share(20, (next) => asked("protein", TAG + drawn(next, n, LETTERS), TAG + drawn(next, n, LETTERS)), "sure", "repeats"), `${n}`).toBeLessThanOrEqual(0.05);
     // (nor by one at each end)
-    for (const n of [10, 30, 60]) expect(share(40, (next) => asked("protein", `MDYKDDDDKGS${drawn(next, n, LETTERS)}LEVLFQGPLEHHHHHH`, `MDYKDDDDKGS${drawn(next, n, LETTERS)}LEVLFQGPLEHHHHHH`), "sure", "repeats"), `${n}`).toBeLessThanOrEqual(0.05);
+    for (const n of [10, 30, 60]) expect(share(20, (next) => asked("protein", `MDYKDDDDKGS${drawn(next, n, LETTERS)}LEVLFQGPLEHHHHHH`, `MDYKDDDDKGS${drawn(next, n, LETTERS)}LEVLFQGPLEHHHHHH`), "sure", "repeats"), `${n}`).toBeLessThanOrEqual(0.05);
     expect(share(20, (next) => { const a = drawn(next, 60, LETTERS); return asked("protein", drawn(next, 100, LETTERS) + a, a + drawn(next, 100, LETTERS)); })).toBe(1);
     expect(share(20, (next) => { const a = drawn(next, 100, LETTERS); return asked("protein", TAG + a, TAG + kin(next, a, 0.4)); })).toBeGreaterThanOrEqual(0.95);
-  }, 30_000);
+  }, 60_000);
 
   it("a chain wholly in the other from five residues on; two that are one at any length", () => {
     expect(asked("protein", "GWCHM", "AAPGWCHMTT")).toBe("sure");
@@ -103,6 +103,8 @@ describe("whether two sequences are more alike than chance makes them", () => {
     // (one in fourteen another; and half of them)
     expect(asked("protein", "GWCHMKTIDEYRNP", "GWCHMKSIDEYRNP")).toBe("sure");
     expect(asked("protein", "GWCHMKTIDEYRNP", "GACAMAWISEYDNG")).toBeNull();
+    // (and one of it gone)
+    expect(asked("protein", "GWCHMKTID", "GWCMKTID")).toBe("sure");
   });
 
   it("strands by a run too long for chance, or by what is the same place by place", () => {

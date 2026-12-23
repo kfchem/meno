@@ -313,23 +313,26 @@ function alike(kind: ChainKind, { a, b, pairs, score: reached }: Aligned, among:
   return orders.every(([one, two]) => chanceOf(reached - further, scale, () => (next() < 0.5 ? drawn(one(), y.letters) : drawn(x.letters, two()))) * compared <= BY_CHANCE);
 }
 
+/** In how many ways the gaps in a pairing can be set: each at any pair, as long as it is or less, in either chain. */
+const waysOfGaps = (pairs: Alignment["pairs"]): number => pairs.reduce((s, [i, j], k) => (k ? s * Math.max(1, 2 * pairs.length * Math.abs(i - pairs[k - 1][0] - (j - pairs[k - 1][1]))) : s), 1);
+
 /**
- * How often chance gives as many of the same residues to a few pairs with no gap among them, too few to be shuffled (the binomial
+ * How often chance gives as many of the same residues to a few pairs, too few to be shuffled, laid in one way (the binomial
  * distribution). One in twelve is the same by chance, or as many as in what they are made of; `AT_A_PLACE` is on the safe side. Where both may be a
  * part of a heptad helix, too short to be told as one, it is as many as in two of these.
  */
 function chanceAtPlaces(a: readonly string[], b: readonly string[], pairs: Alignment["pairs"]): number {
-  if (pairs.length < WHOLE || pairs.some(([i, j]) => i - j !== pairs[0][0] - pairs[0][1])) return 1;
+  if (pairs.length < WHOLE) return 1;
   const [x, y] = [pairs.map(([i]) => a[i]), pairs.map(([, j]) => b[j])];
   const same = sameByChance("protein", x, y);
   const helices = same >= FEW_KINDS ? IN_HEPTADS_OF_FEW : likeHeptads(x) && likeHeptads(y) ? IN_HEPTADS : 0;
   return soMany(x.filter((l, k) => l === y[k]).length, x.length, Math.max(AT_A_PLACE, same, helices));
 }
 
-/** The same of two short chains, over every way of laying one along the other that pairs so many residues. */
+/** The same of two short chains, over every way of laying one along the other that pairs so many residues, and of setting the gaps. */
 function shortByChance(a: readonly string[], b: readonly string[], pairs: Alignment["pairs"]): number {
   const same = pairs.filter(([i, j]) => a[i] === b[j]).length;
-  return (a.length + b.length - 2 * same + 1) * chanceAtPlaces(a, b, pairs);
+  return (a.length + b.length - 2 * same + 1) * waysOfGaps(pairs) * chanceAtPlaces(a, b, pairs);
 }
 
 /** Of a sequence, `PIECE` residues around the middle of the places given; of those untold, no more than `WINDOW` in a row. */
@@ -351,8 +354,7 @@ function pieceOf(letters: readonly string[], places: readonly number[]): { lette
 export function akin(kind: ChainKind, first: readonly string[], second: readonly string[], by: Alignment, among = first.length * second.length, compared = 1, work = { drawn: 0 }): Kinship | null {
   const n = by.pairs.length;
   const shorter = Math.min(first.length, second.length);
-  /** In how many ways the gaps in the pairing can be set: each at any pair, as long as it is or less, in either chain. */
-  const gaps = by.pairs.reduce((s, [i, j], k) => (k ? s * Math.max(1, 2 * n * (i - by.pairs[k - 1][0] + j - by.pairs[k - 1][1] - 2)) : s), 1);
+  const gaps = waysOfGaps(by.pairs);
   const whole = by.identical === n && n === shorter && gaps === 1;
   if (whole && first.length === second.length) return "sure";
   if (n < WHOLE) return null;
@@ -376,8 +378,9 @@ export function akin(kind: ChainKind, first: readonly string[], second: readonly
   const either = tags.map((some, side) => some.map((x, i) => x || repeats[side][i]));
   const repeating = repeats.some((some) => some.includes(true));
   if (alikeWithout(either) && (!repeating || alikeWithout(none))) return "sure";
-  // (what lies between two ends that are alike has one place to be laid at)
-  if (tags[0].includes(true) && chanceAtPlaces(a, b, pairs.filter(([i, j]) => !either[0][i] && !either[1][j])) * compared <= BY_CHANCE) return "sure";
+  // (what lies between two ends that are alike has one place to be laid at, but for gaps)
+  const between = pairs.filter(([i, j]) => !either[0][i] && !either[1][j]);
+  if (tags[0].includes(true) && waysOfGaps(between) * chanceAtPlaces(a, b, between) * compared <= BY_CHANCE) return "sure";
   if (pairs.some(([i, j]) => repeats[0][i] || repeats[1][j]) && (whole || alikeWithout(tags))) return "repeats";
   if (whole || (kind === "nucleic" && shorter < NUCLEOTIDES_SHUFFLED_FROM && strandsByChance(a, b) * compared <= BY_CHANCE)) return "short";
   if (kind === "nucleic") return null;
