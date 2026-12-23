@@ -186,8 +186,14 @@ function givenWay(own: LayoutInput, drawn: Layout2D, again: Again): Layout2D {
   if (!mol.systems.some((_, i) => cageBlock(mol, i))) return givenRing(own, mol, drawn, again);
   const seen = faultsSeen(own, mol, drawn);
   if (seen.every((c) => c === 0)) return drawn;
-  const caged = again.byRules({ ...own, largeRingGives: true, cageAsAlone: true });
-  const left = faultsSeen(own, mol, caged);
+  let caged = again.byRules({ ...own, largeRingGives: true, cageAsAlone: true });
+  let left = faultsSeen(own, mol, caged);
+  // (its cage laid flat, and the whole drawing with a fault: as its solid, where that has fewer)
+  if (left.some((c) => c > 0) && !caged.solid.some(Boolean)) {
+    const solid = again.byRules({ ...own, largeRingGives: true, cageAsAlone: true, cagesAsSolids: true });
+    const then = faultsSeen(own, mol, solid);
+    if (clearlyBetter(then, left)) [caged, left] = [solid, then];
+  }
   const kept = !formsFault(own, caged) && clearlyBetter(left, seen);
   // (with no fault left, nothing a macrocycle that gives could better)
   if (kept && left.every((c) => c === 0)) return caged;
@@ -772,7 +778,7 @@ function layoutKinds(input: LayoutInput, sugarsFlat: boolean): { out: Layout2D; 
   // is drawn as the solid too, and that kept where it reads better.
   const redo: Redo = { alone: new Set(), flat: new Set(), solid: new Set(), whole: new Set(), sugarsFlat };
   for (;;) {
-    const { out, mol, solidToo, wholeToo, chairs, chairFaults, ruled } = laidOut(input, redo);
+    const { out, mol, solidToo, wholeToo, chairs, chairFaults, ruled, laidFlat } = laidOut(input, redo);
     // (a unit's chair with a label on a label or on a bond (chairTurns) that its turns cannot clear: every unit flat)
     if (chairFaults > 0) {
       redo.sugarsFlat = true;
@@ -788,7 +794,8 @@ function layoutKinds(input: LayoutInput, sugarsFlat: boolean): { out: Layout2D; 
       continue;
     }
     if (wrong.length) {
-      for (const i of wrong) (redo.alone.has(i) ? redo.flat : redo.alone).add(i);
+      // (a cage laid flat, as its solid first)
+      for (const i of wrong) (laidFlat.has(i) ? redo.solid : redo.alone.has(i) ? redo.flat : redo.alone).add(i);
       continue;
     }
     let best = out;
@@ -985,6 +992,8 @@ type LaidOut = {
   chairs: number[];
   chairFaults: number;
   ruled: Set<number>;
+  /** The systems whose cage is laid flat (cageFlat.ts). */
+  laidFlat: Set<number>;
   /** Ring atoms with one group out that rejoining or untangling opened past 150 degrees (`ringOpener`), where they were not held. */
   ringsOpened: number[];
   /** Each piece's drawing chosen, by its first atom: its place among the piece's finalists. */
@@ -1061,6 +1070,7 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
   const bridgedFlat = new Set<number>();
   // (and of a cage laid flat, the bonds its centres' marks go on: cageFlat.ts)
   const marksInto = new Map<number, readonly number[]>();
+  const laidFlat = new Set<number>();
   // (and the ring that shows which side of it is to be seen, where one side reads better)
   const facing: (readonly number[])[] = [];
   // (the systems drawn ring by ring in their forms (cageForms), each with what its drawing as it stands says; their groups' first bonds
@@ -1156,6 +1166,7 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
       exitLengths.set(x.to, x.len);
     }
     if (laid.depth?.size && !laid.solid && !laid.solidAtoms) bridgedFlat.add(i);
+    if (laid.marks) laidFlat.add(i);
     laid.marks?.forEach((to, a) => marksInto.set(a, to));
     if (laid.facing) facing.push(laid.facing);
     if (laid.asAlone) {
@@ -2174,7 +2185,7 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
   const reads = chairReads.slice(0, input.atoms.length);
   const out: Layout2D = { x, y, depth, solid, bold, toward, dashed, ...stereo, ...(wavy.length ? { wavy } : {}), ...(reads.some((r) => r) ? { reads } : {}) };
   if (formsOf.size) drawnByForms.set(out, [...formsOf].map(([si, rule]) => ({ atoms: mol.systems[si].atoms, rule })));
-  return { out, mol, solidToo, wholeToo, chairs: chairs ? [...chairs.keys()] : [], chairFaults, ruled, ringsOpened: [...ringsOpened], picked };
+  return { out, mol, solidToo, wholeToo, chairs: chairs ? [...chairs.keys()] : [], chairFaults, ruled, laidFlat, ringsOpened: [...ringsOpened], picked };
 }
 
 /**
@@ -2526,22 +2537,28 @@ function layoutSystem(mol: Molecule, i: number, asSolid = false, asWhole = false
   return seen ? { ...seen, solid: true } : usual;
 }
 
-/** A cage laid flat, its bridges inside its outline (cageFlat.ts), where that shows every stereocentre given in it by a mark and has no fault; null for any other. */
+/**
+ * A cage laid flat, its bridges inside its outline (cageFlat.ts): one with a stereocentre given, whose solid would show it by depth alone,
+ * where one bond at the most passes over another and nothing else is at fault; null for any other. To be tried as its solid too, where
+ * the whole drawing has a fault with it flat.
+ */
 function cageLaidFlat(mol: Molecule, sys: RingSystem): SystemLayout | null {
-  if (!sys.atoms.some((a) => mol.tetra.has(a)) || solidStatesOpen(mol, sys)) return null;
+  if (mol.input.cagesAsSolids || !sys.atoms.some((a) => mol.tetra.has(a)) || solidStatesOpen(mol, sys)) return null;
   const laid = cageFlat(mol, sys);
   if (!laid || laid.crossings > 1 || flatCost(mol, sys, laid.pos, laid.depth, true, true) >= 1) return null;
-  return { pos: laid.pos, depth: laid.depth, marks: laid.marks, ...(laid.facing ? { facing: laid.facing } : {}) };
+  return { pos: laid.pos, depth: laid.depth, marks: laid.marks, ...(laid.facing ? { facing: laid.facing } : {}), solidToo: true };
 }
 
 /** A ring system laid out flat, as a cage, by its forms, as its whole solid or as its cage in perspective with the rest flat onto it. */
 function usualSystem(mol: Molecule, i: number, asSolid = false, asWhole = false): SystemLayout {
   const sys = mol.systems[i];
-  const laidFlat = asSolid || asWhole ? null : cageLaidFlat(mol, sys);
-  if (laidFlat) return laidFlat;
+  // (a cage that would be seen as its solid laid flat instead where it can be, its centres marked: cageFlat.ts)
+  const laidFlat = () => (asSolid || asWhole ? null : cageLaidFlat(mol, sys));
   // a cage - norbornane, tropane, quinuclidine, adamantane, cubane - is drawn in
   // perspective, the way it always is; anything else flat
   if (drawnAsCage(mol, sys)) {
+    const laid = laidFlat();
+    if (laid) return laid;
     const cage = projectCage(mol, sys);
     // (and the next best of its textbook views, to try with what hangs from it)
     const views = [cage, ...[1, 2].flatMap((rank) => projectCage(mol, sys, rank) ?? [])];
@@ -2562,6 +2579,8 @@ function usualSystem(mol: Molecule, i: number, asSolid = false, asWhole = false)
   // another or on a bond, no bond crossing one in front of it: how morphine
   // and strychnine are drawn, flat with their bridges across)
   if (flatFaults < 1 || (flatFaults < 3 && flatCost(mol, sys, flat.pos, flat.depth, true, true) < 1)) return flat;
+  const laid = laidFlat();
+  if (laid) return laid;
   // Where it will not lie flat without a fault, it is drawn as the solid it
   // is, by the cage's own way - its atoms set in space by how far apart the
   // bonds put them, seen from the side that reads best (cage.ts) - however

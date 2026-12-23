@@ -176,7 +176,7 @@ function measureOf(mol: Molecule, { base, shared, path, bridges }: Plan): Measur
   const atoms = [...base, ...path, ...bridges.map((b) => b.at)];
   const at = new Map(atoms.map((a, i) => [a, i]));
   const outline = [...base.slice(0, shared + 1), ...path].map((a) => at.get(a)!);
-  const bonds: Measure["bonds"] = base.map((a, i) => ({ a: i, b: at.get(base[(i + 1) % base.length])!, kind: "base" as const }));
+  const bonds: Measure["bonds"] = base.map((_, i) => ({ a: i, b: at.get(base[(i + 1) % base.length])!, kind: "base" as const }));
   for (let k = shared; k < outline.length; k++) bonds.push({ a: outline[k], b: outline[(k + 1) % outline.length], kind: "outline" });
   for (const { at: x, ends } of bridges) for (const e of ends) bonds.push({ a: at.get(e)!, b: at.get(x)!, kind: "bridge" });
   const near = atoms.map(() => [] as number[]);

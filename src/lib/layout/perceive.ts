@@ -72,6 +72,8 @@ export type LayoutInput = Omit<ChemGraph, "atoms"> & {
    * (engine `cageAsAlone`). Set by the layout itself, for a drawing with a fault without (engine `givenWay`): an instruction to the layout.
    */
   cageAsAlone?: true;
+  /** Whether no cage is laid flat, each drawn as its solid (engine `cageLaidFlat`): set by the layout itself, where a drawing with its cage flat has a fault. */
+  cagesAsSolids?: true;
   /**
    * How few of its stereocentres' own H's are drawn as atoms (*Clean up with options*, *Hydrogens*; docs/LAYOUT-2D.md, *Fewer H's, or
    * none*): "fewer", an H only at a ring atom whose every bond is in a ring, every other centre stated by a wedge on a bond out of its
