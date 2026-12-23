@@ -1,3 +1,4 @@
+import { orderSaid } from "../../../../lib/chem/perception/graph";
 import type { Model } from "../store/types";
 
 /**
@@ -17,7 +18,7 @@ export function groupShape(model: Pick<Model, "atoms" | "bonds">, ids: readonly 
   });
   const bonds = model.bonds
     .filter((b) => inGroup.has(b.a) && inGroup.has(b.b))
-    .map((b) => `${Math.min(b.a, b.b)}-${Math.max(b.a, b.b)}:${b.order}`)
+    .map((b) => `${Math.min(b.a, b.b)}-${Math.max(b.a, b.b)}:${orderSaid(b)}`)
     .sort();
   return `${atoms.join(",")}|${bonds.join(",")}`;
 }

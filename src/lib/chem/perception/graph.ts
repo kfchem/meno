@@ -35,6 +35,13 @@ export const isQuadruple = (b: { order?: number; quadruple?: boolean }): boolean
 export const bondingPairs = (b: { order: number; quadruple?: boolean }): number => (isQuadruple(b) ? 4 : b.order);
 
 /**
+ * A bond's order as a text tells it from another: its number, and for a quadruple bond, of order 3, "3q". What a structure's symmetry and
+ * identity read it by, and every key that says whether a structure has changed: a triple bond made a quadruple one is another structure,
+ * and a structure without such a bond has the key its bonds' orders alone give it.
+ */
+export const orderSaid = (b: { order: number; quadruple?: boolean }): string => (isQuadruple(b) ? "3q" : `${b.order}`);
+
+/**
  * Whether a drawn bond is a bond of the structure: a covalent bond is, and a coordination bond; a hydrogen bond, drawn between a donor's H
  * and an acceptor (dotted, GR-1.8), is not - it closes no ring, joins no two molecules into one, and takes no place round an atom.
  */

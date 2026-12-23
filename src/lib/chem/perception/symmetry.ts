@@ -30,7 +30,7 @@
  * - no map with a reflection is held: a reader that needs those (mirror images laid over each other) cannot take them from
  *   orbits.
  */
-import { isQuadruple, type ChemBond, type ChemGraph } from "./graph";
+import { orderSaid, type ChemGraph } from "./graph";
 import type { Cumulated } from "./stereo/types";
 import { parity } from "./stereo/geometry";
 import { runsThrough } from "./stereo/runs";
@@ -45,9 +45,6 @@ export type SymmetryInput = ChemGraph & {
   cumulated?: readonly Cumulated[];
   arrangements?: readonly { metal: number; pairs: readonly (readonly [number, number])[] }[];
 };
-
-/** A bond's order as the ranks and the text tell it from another: a quadruple bond, of order 3, from a triple one (./graph `isQuadruple`). */
-const orderSaid = (b: ChemBond): string => (isQuadruple(b) ? "3q" : `${b.order}`);
 
 const adjacency = (input: SymmetryInput) => {
   const adj: { to: number; order: number; said: string }[][] = input.atoms.map(() => []);

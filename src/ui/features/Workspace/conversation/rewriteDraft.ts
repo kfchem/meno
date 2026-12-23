@@ -239,13 +239,13 @@ export function rewritten(model: Model, nextId: number, ids: readonly number[], 
 
   // the structure as it is to be: kept atoms and bonds as they were where nothing of them changes, the drawn H's kept with theirs
   const hBonds = part.bonds.filter((b) => keptH.has(b.a) || keptH.has(b.b));
-  const bondsOfAt = (bonds: readonly { a: number; b: number; order: number }[], id: number) =>
+  const bondsOfAt = (bonds: readonly { a: number; b: number; order: number; quadruple?: true }[], id: number) =>
     bonds
       .filter((b) => b.a === id || b.b === id)
-      .map((b) => `${b.a === id ? b.b : b.a}:${b.order}`)
+      .map((b) => `${b.a === id ? b.b : b.a}:${orderSaid(b)}`)
       .sort()
       .join(",");
-  const formBonds = [...s.bonds.map((b, k) => ({ a: idOf[b.a1], b: idOf[b.a2], order: orders[k] })), ...hBonds];
+  const formBonds = [...s.bonds.map((b, k) => ({ a: idOf[b.a1], b: idOf[b.a2], order: orders[k], ...(b.quadruple ? { quadruple: true as const } : {}) })), ...hBonds];
   const atoms: Atom[] = [
     ...s.atoms.map((a, i) => {
       const id = idOf[i];

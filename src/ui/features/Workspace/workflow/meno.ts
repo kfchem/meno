@@ -35,6 +35,7 @@ import { boltzmann } from "../../../../lib/boltzmann";
 import { factor } from "../../../../lib/units";
 import { imaginaryWords, levelOf, type CalcInfo } from "../../../../lib/calc/output";
 import { numberText } from "../../../../lib/calc/results";
+import { orderSaid } from "../../../../lib/chem/perception/graph";
 import { FAILURE_WORDS } from "./failures";
 import { convergedOf, heldWhy } from "./converged";
 
@@ -961,7 +962,7 @@ function levelsOf(g: readonly SetEntry[], levels?: ReadonlyMap<number, CalcLevel
 const atomsOf = (e: SetEntry) => e.atoms.map((a) => a.el).join(" ");
 /** An entry's atoms by what each is - element and isotope - in no order: what entries numbered each their own way are first grouped by. */
 const formulaOf = (e: SetEntry) => e.atoms.map((a) => `${a.isotope ?? ""}${a.el}`).sort().join(" ");
-const bondsOf = (e: SetEntry) => e.bonds.map((b) => `${Math.min(b.a1, b.a2)}-${Math.max(b.a1, b.a2)}:${b.order}`).sort().join(" ");
+const bondsOf = (e: SetEntry) => e.bonds.map((b) => `${Math.min(b.a1, b.a2)}-${Math.max(b.a1, b.a2)}:${orderSaid(b)}`).sort().join(" ");
 
 /**
  * Of `order` - entries of the same atoms in the same order - those kept,
