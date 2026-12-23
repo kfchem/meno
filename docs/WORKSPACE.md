@@ -2192,9 +2192,9 @@ space-filling side by side is better science than either alone.
   close.
 - **Shaders made ready.** The shaders a molecule in 3D is drawn with are
   made as the page starts, once it is idle, not when the first molecule is
-  put on it (components/WarmShaders3D): a molecule of no account, unseen
-  and far off the page, drawn in the workspace's style, is compiled in the
-  background once its colours are given, and again as the style changes.
+  put on it (components/WarmShaders3D): a molecule of no account, made in
+  the workspace's style and off the page, is compiled in the background
+  once its colours are given, and again as the style changes.
   It stands under the page's own lights, which are there with no molecule
   in 3D on the page as well, and is compiled once a frame of the page's
   has run with it: a shader is made for the lights it is lit by and for
@@ -2209,7 +2209,7 @@ space-filling side by side is better science than either alone.
   gives them its own (components/instances `whiteInstances`) - a shader is
   made for whether an instanced mesh has colours of its own, and they came
   only with the first drawing - and what comes only with a drawing, a
-  label and a plain disc, is made unseen and far off the page. The label
+  label and a plain disc, is made off the page too. The label
   is set as soon as the page has drawn its first frame, in the page's
   typeface and as its labels are, with every letter a label is written in -
   each letter of the element symbols, the digits, the charges' signs and a
@@ -2219,6 +2219,14 @@ space-filling side by side is better science than either alone.
   a start finds its letters made and is drawn with them from its first
   frame, as every later one is. The label and the disc are compiled once
   the page is idle and the letters are set, again as the typeface changes.
+  What is kept only for its shaders is no part of the page
+  (components/OffPage): it stands in a group that is not in the page's
+  scene, so it is never drawn, and in a layer whose pointer events are off,
+  so nothing the pointer does is asked of it. Unseen and far off is not
+  enough: the pointer's events ask what is not visible too, and a molecule
+  in 3D is found by its own place on the page, not by where it is put.
+  OffPage alone compiles what is kept so, and a test puts every one of them
+  under the pointer (offPage.test.tsx).
 - **Pictures as the canvas.** A copied or exported picture of a molecule
   in 3D draws its style's colours, lines and depth fade as the canvas
   does - its lines in proportion to the molecule at any size, being in
