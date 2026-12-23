@@ -419,6 +419,7 @@ const selectedOf = (st: EditorState) => ({
   molecules: st.sel3d,
   sets: st.selFlow.sets,
   steps: st.selFlow.steps,
+  relations: st.selPushes,
 });
 
 /**
