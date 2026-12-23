@@ -227,7 +227,10 @@ and in particular:
     selected before kept, as Escape in the middle of it lets it go - the
     button's release after it selecting nothing, letting nothing go and
     moving no view (a box once had no Escape: Escape, then the release,
-    still selected what it held, and so did the window left). Three
+    still selected what it held, and so did the window left). A "+" and
+    words dragged by themselves are let go the same way, by Escape or an undo
+    made in the drag: back where they were - words over their arrow again -
+    and no step left. Three
     clicks on an atom are not a chain gesture, nor are they anywhere: a
     third click is a click like the first (the maintainer, 2026-10-16: it
     misfired - double-clicking OH again and again, or a click then a
@@ -510,8 +513,10 @@ molecule, for a measurement; a click elsewhere on the molecule leaves the
 selection as it is (a long press selects it whole). A right-click, or a press with two fingers,
 opens the menu for what is under the pointer; it waits for the button to
 come up, so a right drag is a move, not a menu - and so does a Ctrl-click
-on a Mac on an atom, its charge, the tail of an arrow leaving it, or a
-bond, where the press is the right press's.
+on a Mac on an atom, its charge, the tail of an arrow leaving it, a
+bond, words or their edge, a "+", the turn handle or empty space, where the
+press is the right press's (`asksForMenu`): it chooses nothing, moves nothing
+and begins no box, as a press of the right button does.
 
 **Menus on the page** (the maintainer). Quick Add, and the menu a right-click
 opens - a part's, a step's card's, a frames chip's - stand where they were
@@ -701,6 +706,29 @@ long press, a box, a lasso and select all take it whole. The page has one
 selection (the maintainer, 2026-12-02): atoms or bonds selected in 3D let
 go of everything else selected, and anything else selected lets go of
 them.
+
+**What is lit is what a press takes** (`utils/inFront`). Where more than one
+atom or bond lies under the pointer, one is in front, and the same one is lit,
+pressed, dragged and selected.
+- Two atoms, or two bonds, at one place - a copy pasted over its original, say,
+  within a tenth of a bond length - are told apart by the selection: the one
+  selected is in front, and with neither selected the one drawn last. So a copy
+  just pasted, dragged by any of its atoms or bonds, goes whole and the original
+  stays as it was.
+- Of two bonds that cross, the one whose line is nearest the pointer is in
+  front, all along both.
+- Near an atom the atom is in front of its bonds, and lit so.
+
+**A drag of the selection** begins once the pointer has gone as far as a drag
+does (`MOV_PX`), whatever is pressed and however long it was held: a hand that
+shakes by a pixel or two moves nothing and leaves no undo step. From there what
+is dragged is under the pointer, all of the way from the press made up. A
+structure selected by a long press and let go is moved by a plain drag from any
+of its atoms or bonds, as anything selected is.
+
+**Words being written** do not hold the page: Ctrl+drag (⌘ on a Mac) on empty
+space draws a box beside them, as it does with none written; a drag with no key
+held moves the view.
 
 **Electron-pushing arrows, marks and wires are selected** as anything on
 the page is: an electron-pushing arrow or an arrow between atoms (on its
