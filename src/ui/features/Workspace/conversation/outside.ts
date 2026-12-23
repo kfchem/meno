@@ -457,6 +457,7 @@ async function served(ws: Ws, live: Live, n: number, tool: string, args: Record<
       look: async (sc, asked) => (await import("./look")).lookAt(st(), sc, asked),
       write: async (sc, thing, as) => (await import("./written")).writtenAs(st(), sc, thing, as),
       selected: () => selectedOf(st()),
+      stopped: () => live.end.signal.aborted,
       signal: live.end.signal,
       boxes: () => pageBoxes(st(), styleOf(st().docStyle)),
       view: () => st(),
