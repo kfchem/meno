@@ -4377,7 +4377,9 @@ in.
 - **Never set aside unsure**: one whose identity cannot be worked out in
   full, or whose wedges do not read, is kept, and counted on the line as
   not compared, with why ("2 not compared (2: wedges that do not read)";
-  one whose metal's ligands are not stated, "ligands not stated").
+  one whose metal's ligands are not stated, "ligands not stated"; one with
+  a repeat unit in brackets whose count is not a number, "repeat count not
+  stated", EDITOR-2D.md, *Brackets round a repeat unit*).
   A duplicate may be missed so; nothing that is not one is set aside.
 - **Compared within**: *Each compound* compares every structure drawn with
   every other. *Each value of a property* compares those of one value only

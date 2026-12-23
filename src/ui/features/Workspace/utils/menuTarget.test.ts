@@ -155,3 +155,16 @@ describe("an electron-pushing arrow begun from a right-click menu", () => {
     expect(pushFromMenu(rightClicked("atom", null))).toBeNull();
   });
 });
+
+describe("a repeat unit's brackets right-clicked", () => {
+  it("are gone from the menu with the brackets, the atoms still there", () => {
+    const { doc, state } = editor();
+    const ids = [0, 1, 2, 3].map((i) => state().addAtom(i, 0, "C"));
+    for (let i = 1; i < 4; i++) state().addBond(ids[i - 1], ids[i]);
+    const unit = state().bracketUnit(ids.slice(1, 3))!;
+    expect(menuTargetGone(on("unit", unit), state())).toBe(false);
+    doc.undo();
+    expect(menuTargetGone(on("unit", unit), state())).toBe(true);
+    expect(state().model.atoms).toHaveLength(4);
+  });
+});

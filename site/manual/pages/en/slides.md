@@ -66,10 +66,11 @@ Click its line to choose the cycle, as you choose anything else on the page; ⌘
 
 ## Shapes and writing by hand {#shapes}
 
-*Marks on the page*, in what a double-click on empty space offers, opens a row of *Rectangle*, *Ellipse*, *Line* and *Pen*. Press a shape and drag, or click it, lead it with the button up, and click. Shift makes a square or a circle, or keeps a line to steps of 15°.
+*Marks on the page*, in what a double-click on empty space offers, opens a row of *Rectangle*, *Ellipse*, *Line*, *Brackets* and *Pen*. Press a shape and drag, or click it, lead it with the button up, and click. Shift makes a square or a circle, or keeps a line to steps of 15°.
 
 - Right-click a shape for *Line* - *As bonds*, *1 pt* or *2 pt* - *Dashed line*, *Corners…* (a rectangle's), and *Bring to front* or *Send to back*.
 - *Box around these* (or *this*), on the right-click menu of what is chosen, draws a rectangle round it.
+- *Brackets around these* (or *this*), under it, puts brackets round it, with a double dagger, a charge or a word at the upper right; round a part of a chain they are a repeat unit ([Brackets](drawing#brackets)).
 - *Pen*, at the end of that row, opens the pen's card: *Pen*, *Marker* and *Eraser*, with their colours and widths. *Done*, or Escape, ends it; *Delete writing*, on writing's right-click menu, takes it away.
 
 ## Colour {#colour}

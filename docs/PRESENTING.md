@@ -204,6 +204,47 @@ words, a width they break into lines at, and how their lines lie.
   under it; its line is its own.
 - **Saved, copied, undone, and in pictures as vectors.**
 
+### Brackets
+
+Brackets are a shape too: a pair of them, square or round, round whole
+structures or round any part of the page, with a word at their upper right.
+(Round a part of a chain, across two of its bonds, they are a repeat unit's,
+which belong to the drawing: docs/EDITOR-2D.md, *Brackets round a repeat
+unit*.)
+
+- **From the menu**: *Brackets around these*, beside *Box around these*, for
+  atoms and bonds, whole structures and whatever else is selected.
+- **From Quick Add**: *Brackets*, in *Marks on the page*. They come along
+  under the pointer and ease onto what is under it - what was selected as
+  Quick Add was opened, or a structure - and off it again; held still on one
+  a while they come free of it. A click puts them down, a drag on the page
+  draws them out by their corners, Escape lets them go, and nothing stays
+  on after.
+- **They follow what they are round** (`Shape.around`): a third of a bond
+  clear of it as it is drawn, wherever it is moved, turned, drawn on or laid
+  out anew, and gone with the last of it. Dragged by their line, moved with
+  the arrow keys or sized by a corner, they stay as they are put, and follow
+  nothing. Deleted, they take nothing with them.
+- **The word at the upper right** (*At the corner* in their menu, or a click
+  on it): a double dagger, a charge, nothing, or a word typed. A double
+  dagger and a word are as large as the drawing's labels, a charge as small
+  as an atom's.
+- **The charge of what is inside.** Round whole structures that are charged
+  together, brackets show the charge of all of them by themselves, and the
+  atoms are drawn without theirs, so that it is said once. That is the
+  drawing's alone: the atoms keep their charges, and a file, a SMILES and a
+  formula have them. With a double dagger there the charges stay at the
+  atoms.
+- **A charge typed is a word**, and changes no atom's charge. Where it is
+  not the charge of what is inside, the atoms are drawn with theirs and the
+  brackets have the small mark (docs/WORKSPACE.md, *A thing's notice*), which
+  says both charges.
+- **Their line**: square or round (*Form*, one row), its width, dashed, and
+  its colour as a box has them; no fill.
+- **In every picture** of the page, on slides and in copies, as a shape is.
+  A MOL or SD file has no place for them, and does not have them. A
+  conversation neither reads nor sets them, as it does no shape.
+
 ## Guides
 
 - **As things are moved**: the edges and middles of what is moved line up

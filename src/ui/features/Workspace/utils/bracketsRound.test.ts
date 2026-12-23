@@ -53,6 +53,21 @@ describe("what brackets round whole structures say", () => {
     expect(s.aside.size).toBe(0);
   });
 
+  it("counts a repeat unit's charge as often as its count says, and shows none where that is a letter", () => {
+    // (an ionene's unit: one ammonium N between carbons)
+    const chain = model([{ el: "C" }, { el: "N", charge: 1 }, { el: "C" }, { el: "C" }], [[1, 2], [2, 3], [3, 4]]);
+    const inside = (count: string) => {
+      const d = ops.bracketUnit(docOf(chain), new Set([2, 3]));
+      const id = d.model.atoms[1].sgroups![0].id;
+      const m = ops.updateUnit(d, id, { count }).model;
+      return said(round(m, [1, 2, 3, 4]));
+    };
+    expect([...inside("3").words.values()]).toEqual(["3+"]);
+    const letter = inside("n");
+    expect(letter.words.size).toBe(0);
+    expect(letter.aside.size).toBe(0);
+  });
+
   it("is what is typed; a charge typed that is not the one inside is marked, with the reason, and changes nothing", () => {
     const right = said(round(ammonium, [1], { word: "+" }));
     expect(right.wrong.size).toBe(0);

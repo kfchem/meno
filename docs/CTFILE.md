@@ -202,12 +202,13 @@ format says the flag applies; one without the flag, as drawn (ST-6.2).
 A file's Sgroups - all but a contracted abbreviation - are kept as marks
 on their atoms (`SgroupMark`), the same on each, so that they go where the
 atoms go; their brackets are worked out from where the atoms are, not
-taken from the file's coordinates.
+taken from the file's coordinates. A repeat unit put in brackets in Meno
+(docs/EDITOR-2D.md, *Brackets round a repeat unit*) is the same mark.
 
 | What | How | Why |
 |---|---|---|
-| A polymer or other bracketed group (SRU, COP, MON, MER, CRO, MOD, GRA, COM, MIX, FOR, ANY, GEN) | A bracket across each bond out of the group at its middle, its ends turned in towards it; for a group with no bond out, one either side of it. Parentheses where the file says so (SBT, BRKTYP). | Meno's drawing of the format's brackets. |
-| What the group is | Small, at the last bracket's lower outside end: an SRU's subscript (n, as the file has it); co, alt, ran, block for a copolymer by its subtype; graft, mon, mer, xl (crosslink), mod, c and its number (component), mix, f (formulation), any; a generic group's label. Its connectivity, hh or ht, at the upper end (EU says nothing). | IUPAC's polymer words where they have one (co, alt, ran, block, graft); Meno's otherwise. |
+| A polymer or other bracketed group (SRU, COP, MON, MER, CRO, MOD, GRA, COM, MIX, FOR, ANY, GEN) | A bracket across each bond out of the group at its middle, its ends turned in towards it: of two, both square to the way the chain runs, or, where the chain leaves the group at more than 45 degrees to it, each square to its bond; for a group with no bond out, one either side of it. Parentheses where the file says so (SBT, BRKTYP). | Meno's drawing of the format's brackets. |
+| What the group is | Small, at the last bracket's lower outside end: an SRU's subscript (n, as the file has it); co, alt, ran, block for a copolymer by its subtype; graft, mon, mer, xl (crosslink), mod, c and its number (component), mix, f (formulation), any; a generic group's label. An SRU without a subscript is drawn with n. Its connectivity, hh or ht, at the upper end (EU says nothing). | IUPAC's polymer words where they have one (co, alt, ran, block, graft); Meno's otherwise. |
 | A data Sgroup (DAT) | Its data, and units, small beneath its atoms. Where the file places it is not followed. | |
 | A multiple group (MUL) | Its atoms, expanded, as the file holds them; no bracket. | Drawn contracted, the repeats would have to be hidden and their bonds redrawn; expanded, the drawing is the structure. |
 | An abbreviation shown expanded | Its atoms; written back as the expanded abbreviation it was. | |
@@ -610,6 +611,13 @@ Rxnfile holds molecules, and the words are not written to it: a reagent
 written as a structure above the arrow is the file's reagent.
 
 ## Writing
+
+A repeat unit made in Meno is written as the format's own: an SRU group
+with its atoms, its two bonds out, its count (SMT, LABEL), the places of
+its two brackets as they are drawn (SDI, BRKXYZ) and their form where they
+are round (SBT, BRKTYP); its connectivity is written only where a file gave
+one. Read back, it is the same. The file holds the one unit drawn, as the
+format has it.
 
 Every Sgroup goes back with its type, atoms, bonds out, label or
 multiplier, subtype, connectivity, bracket style, parent, component number,

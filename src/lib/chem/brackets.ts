@@ -57,15 +57,16 @@ export function bracketLine(k: Bracket, round: boolean): Pt[] {
   });
 }
 
-/** The least a chain's bond out runs along the chain for its bracket to stand square to the chain: the cosine of 60 degrees. */
-const ALONG_LEAST = 0.5 - 1e-6;
+/** The least a chain's bond out runs along the chain for its bracket to stand square to the chain: the cosine of 45 degrees - further off, the bracket would run more along its bond than across it. */
+const ALONG_LEAST = Math.SQRT1_2 - 1e-6;
 
 /**
  * The way in at each of two brackets that stand square to the chain, not
  * each to its own bond: along the line from one bond's middle to the
  * other's, so that the two are parallel and face each other however the
  * chain zigzags. Null for any other number of bonds, or where a bond runs
- * more across that line than along it (a unit in a hairpin).
+ * more across that line than along it (a unit in a hairpin, or one whose
+ * chain leaves it at a corner).
  */
 function runOf(ends: readonly { c: Pt; inward: Pt }[]): [Pt, Pt] | null {
   if (ends.length !== 2) return null;
@@ -123,5 +124,7 @@ export function lastBracket(all: readonly Bracket[]): { lower: Pt; upper: Pt; in
   if (!all.length) return null;
   const k = all.reduce((p, q) => (q.c.x > p.c.x + 1e-9 ? q : p));
   const [a, b] = [from(k, -k.half, 0), from(k, k.half, 0)];
-  return a.y <= b.y ? { lower: a, upper: b, inward: k.inward } : { lower: b, upper: a, inward: k.inward };
+  // (one lying flat, over a bond up or down: at its right end, as at the right of any other)
+  const aLower = Math.abs(a.y - b.y) > 1e-6 ? a.y < b.y : a.x > b.x;
+  return aLower ? { lower: a, upper: b, inward: k.inward } : { lower: b, upper: a, inward: k.inward };
 }

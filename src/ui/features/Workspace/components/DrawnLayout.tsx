@@ -189,7 +189,7 @@ export function DrawnLayoutProvider({ children }: { children: ReactNode }) {
   // (the atoms whose charges stand at brackets round them, not at themselves: utils/bracketsRound)
   const shapes = useEditor((s) => s.shapes);
   const aside = useMemo(() => bracketsSaid(shapes, model).aside, [shapes, model]);
-  // (a repeat unit whose count is being written: the field stands where its count did - components/BracketWord2D)
+  // (a repeat unit whose count is being written: the field stands where its count did, blank under it - components/BracketWord2D)
   const counting = useEditor((s) => (s.bracketTyping && "unit" in s.bracketTyping ? s.bracketTyping.unit : null));
   const atoms: LAtom[] = useMemo(() => {
     const kept = takenAtoms.current;
@@ -200,7 +200,7 @@ export function DrawnLayoutProvider({ children }: { children: ReactNode }) {
       if (a.id === withId && dragged && dragX != null && dragY != null) return taken(a, { x: a.x + dragX - dragged.x, y: a.y + dragY - dragged.y });
       let l = kept.get(a);
       if (!l || !!l.chargeAside !== aside.has(a.id)) kept.set(a, (l = taken(a)));
-      return counting != null && l.sgroups?.some((g) => g.id === counting) ? { ...l, sgroups: l.sgroups.map((g) => (g.id === counting ? { ...g, label: "" } : g)) } : l;
+      return counting != null && l.sgroups?.some((g) => g.id === counting) ? { ...l, sgroups: l.sgroups.map((g) => (g.id === counting ? { ...g, label: " " } : g)) } : l;
     });
     // (a stroke on empty space: its own new atom where it starts - once it has a bond: alone, it is a bare vertex with its mark, never a
     //  lone CH4 - StrokeStart2D)

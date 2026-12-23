@@ -2,12 +2,18 @@ import { describe, expect, it } from "vitest";
 import { connectStoreToDocument, createEditorStore } from ".";
 import { createWorkspaceDocument } from "../document";
 import { bracketsAround } from "../bracketsAround";
+import { deleteFromMenu } from "../menuDelete";
+import type { MenuTarget } from "../PartMenu";
 import { drawingLayout } from "../fileActions";
+import { writeMolfile } from "../../../../lib/chem/molWriter";
+import { moleculesToEditorModel, readMoleculesFromText } from "../../../../utils/importers";
 import { centredAt, readRecord, recordText } from "../utils/copyPaste";
 import { unitRound } from "../utils/bracketsRound";
 import { partTaken } from "../utils/partTaken";
 import { readWorkspace, workspaceText } from "../utils/workspace";
 import { ACS_1996 } from "../../../../lib/chem/style";
+import { emfRecords, layoutEmf } from "../../../../lib/chem/emf";
+import { createSVG } from "../../../../lib/chem/layout2d";
 
 function editor() {
   const doc = createWorkspaceDocument();
@@ -65,6 +71,15 @@ describe("Brackets around these", () => {
     expect(put(e)).toBeUndefined();
     select(e, [ids[1]]);
     expect(put(e)).toBeDefined();
+  });
+
+  it("goes round one atom that is a structure by itself, an ammonium ion", () => {
+    const e = editor();
+    const n = e.state().addAtom(0, 0, "N");
+    e.state().stepCharge(n, 1);
+    select(e, [n]);
+    put(e)!();
+    expect(e.state().shapes).toMatchObject([{ kind: "brackets", around: [n] }]);
   });
 });
 
@@ -160,6 +175,26 @@ describe("brackets round structures", () => {
     // (the atom keeps it)
     expect(e.state().model.atoms[0].charge).toBe(1);
   });
+
+  it("are written with their word in SVG and in EMF", () => {
+    const e = editor();
+    e.state().addAtom(0, 0, "N");
+    const picture = () => drawingLayout({ ...e.state(), ...e.state().model }, { aromaticEnabled: false, aromaticRings: {} }, ACS_1996);
+    const count = () => {
+      const { layout, opts } = picture();
+      return { paths: createSVG(layout, opts).match(/<(path|polyline|line)\b/g)?.length ?? 0, records: emfRecords(layoutEmf(layout, opts).emf)!.length };
+    };
+    const bare = count();
+    e.state().addShape({ kind: "brackets", x0: -3, y0: -3, x1: 3, y1: 3 });
+    const put = count();
+    // (one bracket at each side)
+    expect(put.paths).toBe(bare.paths + 2);
+    expect(put.records).toBeGreaterThan(bare.records);
+    e.state().updateShape(e.state().shapes[0].id, { word: "TS1" });
+    const { layout, opts } = picture();
+    expect(createSVG(layout, opts)).toMatch(/>TS<.*>1</);
+    expect(count().records).toBeGreaterThan(put.records);
+  });
 });
 
 describe("a repeat unit's brackets", () => {
@@ -184,6 +219,16 @@ describe("a repeat unit's brackets", () => {
     expect(e.state().model.atoms[2].sgroups![0].label).toBe("12");
   });
 
+  it("are deleted from their menu without the atoms, one step", () => {
+    const e = unit();
+    const n = e.state().model.atoms.length;
+    deleteFromMenu(e.state(), { kind: "unit", id: e.id, x: 0, y: 0, selection: "none" } as unknown as MenuTarget, () => {});
+    expect(e.state().model.atoms).toHaveLength(n);
+    expect(e.state().model.atoms.every((a) => !a.sgroups?.length)).toBe(true);
+    e.doc.undo();
+    expect(e.state().model.atoms.filter((a) => a.sgroups?.length)).toHaveLength(2);
+  });
+
   it("go with their atoms in a copy, numbered as its own", () => {
     const e = unit();
     select(e, e.ids);
@@ -192,5 +237,39 @@ describe("a repeat unit's brackets", () => {
     const ids = e.state().model.atoms.flatMap((a) => a.sgroups?.map((g) => g.id) ?? []);
     expect(ids).toHaveLength(4);
     expect(new Set(ids).size).toBe(2);
+  });
+
+  it("are written to MOL as the format's repeat-unit group with the count and both brackets' places, and read back the same", () => {
+    const e = unit();
+    e.state().updateUnit(e.id, { count: "12", round: true });
+    for (const version of ["V2000", "V3000"] as const) {
+      const text = writeMolfile(e.state().model, { version });
+      if (version === "V2000") {
+        expect(text).toMatch(/M {2}STY {2}1 {3}1 SRU/);
+        expect(text).toMatch(/M {2}SMT {3}1 12/);
+        expect(text.match(/M {2}SDI/g)).toHaveLength(2);
+      } else expect(text.match(/BRKXYZ/g)).toHaveLength(2);
+      const again = moleculesToEditorModel(readMoleculesFromText(text, "mol")).model;
+      expect(again.atoms.map((a) => a.sgroups?.map((g) => [g.type, g.label, g.bracketStyle]))).toEqual([undefined, undefined, [["SRU", "12", "paren"]], [["SRU", "12", "paren"]], undefined, undefined]);
+    }
+  });
+});
+
+describe("Quick Add after a double-click that let a selection go", () => {
+  const q = { at: { x: 0, y: 0 }, x: 1, y: 1, within: { width: 800, height: 600 } };
+
+  it("still knows what was selected, once", () => {
+    const e = editor();
+    const ids = chain(e, 4);
+    select(e, ids.slice(1, 3));
+    e.state().letSelGo();
+    expect(e.state().sel.atoms.size).toBe(0);
+    // (the second click, on nothing selected)
+    e.state().letSelGo();
+    e.state().doubleClickOnEmpty(q);
+    expect([...e.state().quickAdd!.had!.atoms]).toEqual(ids.slice(1, 3));
+    e.state().setQuickAdd(null);
+    e.state().doubleClickOnEmpty(q);
+    expect(e.state().quickAdd!.had).toBeUndefined();
   });
 });
