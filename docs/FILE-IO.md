@@ -1641,16 +1641,18 @@ left out, with its size.
   once the workspace is open and apart from the page: only of the file as
   the page read it, its size and when it was written the same before and
   after. The page then lets the file go, and holds only what its outputs
-  and pictures came to in it. The jobs' files are had from the file opened
+  and pictures came to in it. The jobs' files - an output the molecules
+  were read from among them, which the file lists once - are had from the file opened
   while it is as it was, and else from the copy - so a file moved, thrown
   away or written over from outside meanwhile loses none of them, and none
   is sent through the page, written once as it is sent and again as it is
   added. The copies of a session are taken away as Meno ends, those of a
   Meno that stopped otherwise as the next starts (a session's folder has a
   lock, held while its Meno runs). No copy is made where it would leave
-  less than 5 GB free on the disk, past 4 GB of them in a session, or of a
-  file whose place the page is not told: the page then holds the file for
-  the session, as it does till the copy is there.
+  less than 5 GB free on the disk, or that cannot be told; past 4 GB of
+  them in a session; or of a file whose place the page is not told: the
+  page then holds the whole file for the session, as it does till the copy
+  is there.
 - **Opened on another computer**, a workspace's jobs' files are read from
   its file only when wanted. *Show files* on a step
   whose job's folder is not there writes the files kept of it back out, in
@@ -1659,7 +1661,8 @@ left out, with its size.
   or the copy of it, or else from wherever a save would find it, above;
   written back out before, it is had from there though it is nowhere else.
   A file there already is never written over: one changed since is left as
-  it is, and named, as is each file found nowhere. Saved again there, the
+  it is, and named - a log's words are then not shown - as is each file
+  found nowhere. Saved again there, the
   workspace keeps them again from the file it was opened from.
 
 ### What a .meno holds

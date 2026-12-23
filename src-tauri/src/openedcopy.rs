@@ -30,11 +30,12 @@ const MOST_COPIED: u64 = 4 * MOST_WORKSPACE_FILE;
 /// How much room a copy leaves on the disk at least: a calculation under way may need it.
 const ROOM_LEFT: u64 = 5 << 30;
 
-/// A file copied: where it was, as it was, and its copy.
+/// A file copied: where it was, as it was, and its copy - open as long as the session is, so that on Windows nothing takes it away meanwhile.
 struct Copied {
     path: PathBuf,
     was: FileNow,
     copy: PathBuf,
+    _open: File,
 }
 
 /// The copies of one session: their folder, and its lock, held as long as this is.
@@ -43,6 +44,8 @@ struct Session {
     lock: PathBuf,
     held: File,
     copies: Vec<Copied>,
+    /// What the copies being made now come to.
+    coming: u64,
 }
 
 impl Session {
@@ -51,10 +54,14 @@ impl Session {
         let id = uuid::Uuid::new_v4().to_string();
         let lock = root.join(format!("{id}.lock"));
         let held = OpenOptions::new().write(true).create_new(true).open(&lock)?;
-        held.try_lock().map_err(io::Error::from)?;
         let dir = root.join(id);
-        fs::create_dir(&dir)?;
-        Ok(Session { dir, lock, held, copies: Vec::new() })
+        // (on a disk that has no locks: none of its copies would ever be known to be left)
+        if let Err(e) = held.try_lock().map_err(io::Error::from).and_then(|()| fs::create_dir(&dir)) {
+            drop(held);
+            let _ = fs::remove_file(&lock);
+            return Err(e);
+        }
+        Ok(Session { dir, lock, held, copies: Vec::new(), coming: 0 })
     }
 
     /// The copy there is of the file at `path` as it was (`was`).
@@ -69,37 +76,54 @@ pub struct OpenedCopies(Mutex<Option<Session>>);
 
 impl OpenedCopies {
     /// The copy of the workspace file at `path`, as the page read it (`was`: its size, and when it was written),
-    /// under `root`: the one there is of it, or one made now - where the disk has `room` for it. Fails, saying why,
-    /// where the file is no longer that one, or no copy can be made: nothing of it is then left.
+    /// under `root`: the one there is of it, or one made now - where the disk is known to have `room` for it and those
+    /// being made already. Fails, saying why, where the file is no longer that one, or no copy can be made: nothing of
+    /// it is then left.
     fn of(&self, root: &Path, path: &Path, was: &FileNow, room: Option<u64>) -> io::Result<PathBuf> {
         // (the folder, and what is in it already: the lock let go while a large file is copied)
         let dir = {
-            let mut session = self.0.lock().map_err(|_| io::Error::other("the copies are not to be had"))?;
+            let mut session = self.session()?;
             if session.is_none() {
                 *session = Some(Session::begin(root)?);
             }
-            let session = session.as_ref().expect("begun above");
+            let session = session.as_mut().expect("begun above");
             if let Some(copy) = session.copy_of(path, was) {
                 return Ok(copy);
             }
-            if session.copies.iter().map(|c| c.was.size).sum::<u64>().saturating_add(was.size) > MOST_COPIED {
-                return Err(io::Error::other("this session's copies are as many as Meno makes"));
+            let coming = session.coming.saturating_add(was.size);
+            if session.copies.iter().map(|c| c.was.size).sum::<u64>().saturating_add(coming) > MOST_COPIED {
+                return Err(io::Error::other("this session's copies come to the most Meno makes"));
             }
+            if room.is_none_or(|room| room < coming.saturating_add(ROOM_LEFT)) {
+                return Err(io::Error::other("the disk has no room for a copy"));
+            }
+            session.coming = coming;
             session.dir.clone()
         };
-        if room.is_some_and(|room| room < was.size.saturating_add(ROOM_LEFT)) {
-            return Err(io::Error::other("the disk has no room for a copy"));
-        }
-        let copy = copied(path, was, &dir)?;
-        if let Some(session) = self.0.lock().map_err(|_| io::Error::other("the copies are not to be had"))?.as_mut() {
-            session.copies.push(Copied { path: path.to_path_buf(), was: was.clone(), copy: copy.clone() });
-        }
+        let made = copied(path, was, &dir).and_then(|copy| match kept_open(&copy) {
+            Ok(open) => Ok((open, copy)),
+            Err(e) => {
+                let _ = fs::remove_file(&copy);
+                Err(e)
+            }
+        });
+        // (Meno ending meanwhile: the session is gone, and the copy with it, now or as the next starts)
+        let mut session = self.session()?;
+        let session = session.as_mut().ok_or_else(|| io::Error::other("Meno is ending"))?;
+        session.coming = session.coming.saturating_sub(was.size);
+        let (open, copy) = made?;
+        session.copies.push(Copied { path: path.to_path_buf(), was: was.clone(), copy: copy.clone(), _open: open });
         Ok(copy)
+    }
+
+    fn session(&self) -> io::Result<std::sync::MutexGuard<'_, Option<Session>>> {
+        self.0.lock().map_err(|_| io::Error::other("the copies are not to be had"))
     }
 
     /// This session's copies taken away, as Meno ends.
     pub fn quit(&self) {
-        let Some(session) = self.0.lock().ok().and_then(|mut s| s.take()) else { return };
+        let Some(mut session) = self.0.lock().ok().and_then(|mut s| s.take()) else { return };
+        session.copies.clear();
         let _ = fs::remove_dir_all(&session.dir);
         drop(session.held);
         let _ = fs::remove_file(&session.lock);
@@ -124,10 +148,18 @@ fn copied(path: &Path, was: &FileNow, dir: &Path) -> io::Result<PathBuf> {
     Ok(copy)
 }
 
-/// The bytes of `from` copied into the new file `to`, and how many: by macOS, which shares what both hold on the disk.
+/// The bytes of `from` copied into the new file `to`, and how many: by macOS, which shares what both hold on the disk
+/// - and gives the copy the flags of `from`, a file locked in the Finder one that could not be taken away again: none kept.
 #[cfg(target_os = "macos")]
 fn bytes_copied(from: &Path, to: &Path) -> io::Result<u64> {
-    fs::copy(from, to)
+    use std::os::unix::ffi::OsStrExt;
+    let n = fs::copy(from, to)?;
+    let path = std::ffi::CString::new(to.as_os_str().as_bytes())?;
+    // SAFETY: `path` ends in a nul and outlives the call.
+    if unsafe { libc::chflags(path.as_ptr(), 0) } != 0 {
+        return Err(io::Error::last_os_error());
+    }
+    Ok(n)
 }
 
 /// The bytes of `from` copied into the new file `to`, and how many - `from` open meanwhile so that it can be saved
@@ -148,7 +180,19 @@ fn bytes_copied(from: &Path, to: &Path) -> io::Result<u64> {
     }
 }
 
-/// The copies under `root` of every session that has ended taken away: those whose lock nobody holds.
+/// The copy at `path`, open: on Windows, for others to read alone.
+fn kept_open(path: &Path) -> io::Result<File> {
+    let mut options = OpenOptions::new();
+    options.read(true);
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::OpenOptionsExt;
+        options.share_mode(windows_sys::Win32::Storage::FileSystem::FILE_SHARE_READ);
+    }
+    options.open(path)
+}
+
+/// The copies under `root` of every session that has ended taken away: those whose lock nobody holds, or whose lock is gone.
 pub(crate) fn sweep(root: &Path) {
     let Ok(entries) = fs::read_dir(root) else { return };
     let ids: std::collections::HashSet<String> = entries
@@ -159,10 +203,11 @@ pub(crate) fn sweep(root: &Path) {
         .collect();
     for id in ids {
         let lock = root.join(format!("{id}.lock"));
-        if let Ok(held) = OpenOptions::new().write(true).open(&lock) {
-            if held.try_lock().is_err() {
-                continue;
-            }
+        match OpenOptions::new().write(true).open(&lock) {
+            Ok(held) if held.try_lock().is_ok() => {}
+            Err(e) if e.kind() == io::ErrorKind::NotFound => {}
+            // (held, or not to be told: left for the next start)
+            _ => continue,
         }
         let _ = fs::remove_dir_all(root.join(&id));
         let _ = fs::remove_file(&lock);
@@ -214,6 +259,8 @@ pub async fn opened_kept(app: AppHandle, path: PathBuf, size: u64, mtime: Option
 mod tests {
     use super::*;
 
+    const ROOM: Option<u64> = Some(u64::MAX);
+
     fn temp(tag: &str) -> PathBuf {
         let dir = std::env::temp_dir().join(format!("meno-opened-{tag}-{}", uuid::Uuid::new_v4()));
         fs::create_dir_all(&dir).unwrap();
@@ -232,14 +279,14 @@ mod tests {
         fs::write(&path, b"the workspace as it was opened").unwrap();
         let was = now_of(&path).unwrap();
         let copies = OpenedCopies::default();
-        let copy = copies.of(&root, &path, &was, None).unwrap();
+        let copy = copies.of(&root, &path, &was, ROOM).unwrap();
         assert!(copy.starts_with(&root));
-        assert_eq!(copies.of(&root, &path, &was, None).unwrap(), copy);
+        assert_eq!(copies.of(&root, &path, &was, ROOM).unwrap(), copy);
         // (written over: the copy is as it was, the file as it is now another - and not taken for the one opened)
         fs::write(&path, b"another workspace, copied over it from outside").unwrap();
         assert_eq!(fs::read(&copy).unwrap(), b"the workspace as it was opened");
         let now = now_of(&path).unwrap();
-        let other = copies.of(&root, &path, &now, None).unwrap();
+        let other = copies.of(&root, &path, &now, ROOM).unwrap();
         assert_ne!(other, copy);
         assert_eq!(fs::read(&other).unwrap(), fs::read(&path).unwrap());
         fs::remove_file(&path).unwrap();
@@ -256,15 +303,23 @@ mod tests {
         fs::write(&path, b"as it is now").unwrap();
         let was = now_of(&path).unwrap();
         let copies = OpenedCopies::default();
-        assert!(copies.of(&root, &path, &FileNow { size: was.size + 1, ..was.clone() }, None).is_err());
-        assert!(copies.of(&root, &path, &FileNow { mtime: was.mtime.map(|t| t + 5000), ..was.clone() }, None).is_err());
-        assert!(copies.of(&root, &dir.join("gone.meno"), &was, None).is_err());
+        assert!(copies.of(&root, &path, &FileNow { size: was.size + 1, ..was.clone() }, ROOM).is_err());
+        assert!(copies.of(&root, &path, &FileNow { mtime: was.mtime.map(|t| t + 5000), ..was.clone() }, ROOM).is_err());
+        assert!(copies.of(&root, &dir.join("gone.meno"), &was, ROOM).is_err());
         assert!(copies.of(&root, &path, &was, Some(ROOM_LEFT + was.size - 1)).is_err());
+        assert!(copies.of(&root, &path, &was, None).is_err());
         let own = copies.0.lock().unwrap().as_ref().unwrap().dir.clone();
+        assert_eq!(copies.0.lock().unwrap().as_ref().unwrap().coming, 0);
+        // (another being made now takes its share of the room, and of the most)
+        copies.0.lock().unwrap().as_mut().unwrap().coming = 7;
+        assert!(copies.of(&root, &path, &was, Some(ROOM_LEFT + was.size + 6)).is_err());
+        copies.0.lock().unwrap().as_mut().unwrap().coming = MOST_COPIED - was.size + 1;
+        assert!(copies.of(&root, &path, &was, ROOM).is_err());
+        copies.0.lock().unwrap().as_mut().unwrap().coming = 0;
         assert!(names(&own).is_empty());
         // (the most a session's copies come to: the next is not made)
-        copies.0.lock().unwrap().as_mut().unwrap().copies.push(Copied { path: dir.join("large.meno"), was: FileNow { size: MOST_COPIED - 1, mtime: None }, copy: own.join("large") });
-        assert!(copies.of(&root, &path, &was, None).is_err());
+        copies.0.lock().unwrap().as_mut().unwrap().copies.push(Copied { path: dir.join("large.meno"), was: FileNow { size: MOST_COPIED - 1, mtime: None }, copy: own.join("large"), _open: File::open(&path).unwrap() });
+        assert!(copies.of(&root, &path, &was, ROOM).is_err());
         copies.0.lock().unwrap().as_mut().unwrap().copies.clear();
         assert!(copies.of(&root, &path, &was, Some(ROOM_LEFT + was.size)).is_ok());
         copies.quit();
@@ -281,10 +336,43 @@ mod tests {
         only_read.set_readonly(true);
         fs::set_permissions(&path, only_read).unwrap();
         let copies = OpenedCopies::default();
-        copies.of(&root, &path, &now_of(&path).unwrap(), None).unwrap();
+        copies.of(&root, &path, &now_of(&path).unwrap(), ROOM).unwrap();
         copies.quit();
         assert!(names(&root).is_empty(), "{:?}", names(&root));
         fs::set_permissions(&path, may).unwrap();
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_copy_cannot_be_taken_away_while_its_session_runs() {
+        let dir = temp("open");
+        let (root, path) = (dir.join(OPENED), dir.join("study.meno"));
+        fs::write(&path, b"a workspace").unwrap();
+        let copies = OpenedCopies::default();
+        let copy = copies.of(&root, &path, &now_of(&path).unwrap(), ROOM).unwrap();
+        assert!(fs::remove_file(&copy).is_err());
+        assert!(fs::write(&copy, b"another").is_err());
+        assert_eq!(fs::read(&copy).unwrap(), b"a workspace");
+        copies.quit();
+        assert!(!copy.exists());
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn a_file_locked_in_the_finder_is_copied_and_its_copy_goes_with_the_session() {
+        use std::os::unix::ffi::OsStrExt;
+        let dir = temp("locked");
+        let (root, path) = (dir.join(OPENED), dir.join("study.meno"));
+        fs::write(&path, b"a workspace").unwrap();
+        let c = std::ffi::CString::new(path.as_os_str().as_bytes()).unwrap();
+        assert_eq!(unsafe { libc::chflags(c.as_ptr(), libc::UF_IMMUTABLE as _) }, 0);
+        let copies = OpenedCopies::default();
+        copies.of(&root, &path, &now_of(&path).unwrap(), ROOM).unwrap();
+        copies.quit();
+        assert!(names(&root).is_empty(), "{:?}", names(&root));
+        assert_eq!(unsafe { libc::chflags(c.as_ptr(), 0) }, 0);
         fs::remove_dir_all(dir).unwrap();
     }
 
@@ -295,7 +383,7 @@ mod tests {
         fs::write(&path, b"a workspace").unwrap();
         let was = now_of(&path).unwrap();
         let running = OpenedCopies::default();
-        let copy = running.of(&root, &path, &was, None).unwrap();
+        let copy = running.of(&root, &path, &was, ROOM).unwrap();
         // (one that stopped: its folder and its lock left, the lock held by nobody - or no lock at all)
         let stopped = uuid::Uuid::new_v4().to_string();
         fs::create_dir(root.join(&stopped)).unwrap();

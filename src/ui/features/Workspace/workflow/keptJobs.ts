@@ -115,16 +115,19 @@ export const heldJobPlaces = (sha256: string): string[] => {
  * Holds the job files a workspace's file keeps, as it is opened - from where
  * it was (`from`), where that is known: each read from it only when wanted,
  * and, held already - from another file, or this one opened or saved before
- * - had from this one from now on. Meno then makes a copy of the file for
- * the session (`copied`), and the page holds none of them. Gives those the
- * page need not have the file for: none of a file no copy was made of,
- * except those it holds of another.
+ * - had from this one from now on. So are the texts it keeps with them: an
+ * output its molecules were read from is a job's file too, listed once, as
+ * the text. Meno then makes a copy of the file for the session (`copied`),
+ * and the page holds none of them here. Whether the page has every job file
+ * without this file.
  */
-export async function holdJobFilesOf(file: MenoFile, from?: OpenedFrom, copied: typeof openedKept = openedKept): Promise<string[]> {
-  const shas = file.files.filter((f) => f.media === JOB_FILE_MEDIA).map((f) => f.sha256);
+export async function holdJobFilesOf(file: MenoFile, from?: OpenedFrom, copied: typeof openedKept = openedKept): Promise<boolean> {
+  const ofJobs = new Set(file.files.filter((f) => f.media === JOB_FILE_MEDIA).map((f) => f.sha256));
+  if (!ofJobs.size) return true;
   /** Those the page has of this file alone. */
   const only: string[] = [];
-  for (const sha256 of shas) {
+  for (const { sha256, media } of file.files) {
+    if (media !== JOB_FILE_MEDIA && !media.startsWith("text/")) continue;
     const was = held.get(sha256);
     const packed = file.packed(sha256) ?? was?.packed;
     if (!was?.read && !was?.copy) only.push(sha256);
@@ -135,10 +138,12 @@ export async function holdJobFilesOf(file: MenoFile, from?: OpenedFrom, copied: 
       ...(packed != null ? { packed } : {}),
     });
   }
-  const copy = only.length && from ? await copied(from.path, from.size, from.mtime) : null;
-  if (!copy) return shas.filter((s) => !only.includes(s));
+  // (a text alone new to the page: held as an output of the file is, whatever is made of the rest)
+  if (!only.some((s) => ofJobs.has(s))) return true;
+  const copy = from ? await copied(from.path, from.size, from.mtime) : null;
+  if (!copy) return false;
   for (const sha256 of only) held.set(sha256, { ...held.get(sha256), read: null, copy });
-  return shas;
+  return true;
 }
 
 /** How much a job file held comes to in a workspace's file, packed: none where that is not known - then its size, unpacked, stands in. */
@@ -233,8 +238,10 @@ export function dropNotedSources(message: string, appended: readonly Appended[])
   );
   if (!failed.size) return false;
   for (const [sha256, h] of held) {
-    const { from, copy, ...rest } = h;
-    held.set(sha256, { ...rest, ...(from && !failed.has(from.path) ? { from } : {}), ...(copy && !failed.has(copy) ? { copy } : {}) });
+    // (Meno's own copy stays a place to look in: read whole there first, as the save made again reads each)
+    if (!h.from || !failed.has(h.from.path)) continue;
+    const { from: _, ...rest } = h;
+    held.set(sha256, rest);
   }
   return true;
 }
@@ -311,6 +318,8 @@ export async function keptLogOf(job: string, record: KeptJob | undefined, savedP
   if (!log) return null;
   const back = await jobFileBack(job, log, savedPath);
   if (!back) return null;
+  // (one there that is not it, changed since: never shown as what its program said)
+  if (back.differs) return "(The log was changed outside Meno, in the folder Show files opens.)";
   // (written beside its work folder, as its folder had it)
   return readTextFile(back.work.replace(/[\\/]work[\\/]?$/, "") + (back.work.includes("\\") ? "\\" : "/") + "log.txt").catch(() => null);
 }

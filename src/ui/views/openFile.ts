@@ -6,7 +6,7 @@ import { holdOutputsOf } from "../../lib/calc/asks";
 import { holdPdfsOf } from "../../lib/pdf/reader";
 import { holdPicturesOf } from "../../lib/picture/held";
 import { holdJobFilesOf, type OpenedFrom } from "../features/Workspace/workflow/keptJobs";
-import { isMenoFile, menoKindOf, NotMenoFile, readMenoFile, readStyleFile } from "../../lib/doc/menoFile";
+import { isMenoFile, JOB_FILE_MEDIA, menoKindOf, NotMenoFile, readMenoFile, readStyleFile } from "../../lib/doc/menoFile";
 import { readStyleFileText, type StyleFile } from "../../lib/chem/styleFile";
 import { useNotices } from "../notices";
 import { listOnline, onlineEntry, useOnline } from "../../lib/plugins/online";
@@ -175,9 +175,9 @@ export function workspaceOfFile(bytes: Uint8Array, name = "This workspace", from
   // (its steps' jobs' files: written back out only when wanted, where their folders are not on this computer - and, once
   //  Meno has a copy of the file to have them from, the file, which they make large, held here no more: only its outputs
   //  and pictures, a PDF held by Meno already)
-  void holdJobFilesOf(file, from).then((had) => {
-    const elsewhere = [...had, ...file.files.filter((f) => f.media === "application/pdf").map((f) => f.sha256)];
-    if (elsewhere.length) file.letGo(elsewhere);
+  void holdJobFilesOf(file, from).then((apart) => {
+    const elsewhere = file.files.filter((f) => f.media === JOB_FILE_MEDIA || f.media === "application/pdf").map((f) => f.sha256);
+    if (apart && elsewhere.length) file.letGo(elsewhere);
   });
   return file.workspace;
 }

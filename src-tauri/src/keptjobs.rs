@@ -1504,7 +1504,7 @@ mod tests {
         let data = temp("written-back");
         let (chosen, own) = (data.join("chosen"), data.join("jobs"));
         let roots = [chosen.clone(), own.clone()];
-        let out = b"SCF Done ".repeat(4_000);
+        let out = b"made up A".repeat(4_000);
         let sha = hex(&Sha256::digest(&out));
         let target = data.join("study.meno");
         let there = || found_where(&target, &[asked(&sha, out.len(), &[])], &roots, false, |_| true).remove(0);
@@ -1517,6 +1517,9 @@ mod tests {
         };
         assert_eq!(there(), None);
         assert!(added().is_err());
+        // (nothing to write it back out from: no folder left for it)
+        assert!(write_back(&data.join(WRITTEN_BACK), ID, "work/run.out", &sha, |_, _| Ok(())).is_err());
+        assert!(!data.join(WRITTEN_BACK).join(ID).exists());
         // (*Show files* wrote it back out: found there, and added from there)
         write_back(&data.join(WRITTEN_BACK), ID, "work/run.out", &sha, |file, h| {
             h.update(&out);
@@ -1533,7 +1536,7 @@ mod tests {
         assert_eq!(there(), Some(Found { from: None, via: None }));
         fs::remove_dir_all(&chosen).unwrap();
         // (changed there since, to another of its very size: not it, and not taken)
-        fs::write(data.join(WRITTEN_BACK).join(ID).join("work/run.out"), b"SCF Dome ".repeat(4_000)).unwrap();
+        fs::write(data.join(WRITTEN_BACK).join(ID).join("work/run.out"), b"made up B".repeat(4_000)).unwrap();
         assert_eq!(there(), None);
         assert!(added().is_err());
         fs::remove_dir_all(data).unwrap();

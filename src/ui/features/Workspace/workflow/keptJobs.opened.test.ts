@@ -5,7 +5,7 @@ import { holdOutputsOf, heldOutput } from "../../../../lib/calc/asks";
 import { sha256Hex } from "../../../../lib/binary/sha256";
 import { JOB_FILE_MEDIA, menoFileBytes, readMenoFile } from "../../../../lib/doc/menoFile";
 import { workspaceOfFile } from "../../../views/openFile";
-import { findJobFiles, heldJobFile, heldJobPacked, heldJobPlaces, heldJobSource, holdJobFilesOf, jobFileBack, keptLogOf, noteJobFilesSaved } from "./keptJobs";
+import { dropNotedSources, findJobFiles, heldJobFile, heldJobPacked, heldJobPlaces, heldJobSource, holdJobFilesOf, jobFileBack, jobsToKeep, keptLogOf, noteJobFilesSaved } from "./keptJobs";
 
 // The job files of a workspace opened, had from the copy Meno makes of its file (docs/FILE-IO.md, *A step's jobs*),
 // and written back out from wherever they are. Meno's backend stood in for, as src-tauri openedcopy.rs and
@@ -78,7 +78,7 @@ describe("the job files of a workspace opened, once Meno has a copy of its file"
     const had = holdJobFilesOf(readMenoFile(f.bytes), f.was);
     // (until the copy is there, the page's)
     expect(heldJobFile(f.sha256)).toEqual(f.data);
-    expect(await had).toEqual([f.sha256]);
+    expect(await had).toBe(true);
     expect(heldJobFile(f.sha256)).toBeNull();
     expect(await heldJobSource(f.sha256)).toBe("/w/study.meno");
     const copy = heldJobPlaces(f.sha256)[1];
@@ -97,27 +97,27 @@ describe("the job files of a workspace opened, once Meno has a copy of its file"
   it("are held by the page as before where no copy is made", async () => {
     copies = false;
     const f = saved("/w/full-disk.meno");
-    expect(await holdJobFilesOf(readMenoFile(f.bytes), f.was)).toEqual([]);
+    expect(await holdJobFilesOf(readMenoFile(f.bytes), f.was)).toBe(false);
     disk.delete("/w/full-disk.meno");
     expect(await heldJobSource(f.sha256)).toBeNull();
     expect(heldJobFile(f.sha256)).toEqual(f.data);
     // (nor is one asked for where the file came without its place)
     const g = saved("/w/dropped.meno");
     calls.length = 0;
-    expect(await holdJobFilesOf(readMenoFile(g.bytes))).toEqual([]);
+    expect(await holdJobFilesOf(readMenoFile(g.bytes))).toBe(false);
     expect(calls).toEqual([]);
     expect(heldJobFile(g.sha256)).toEqual(g.data);
   });
 
-  it("are copied once: the file opened again, or saved and opened again, needs no other copy", async () => {
+  it("are copied once: the file opened again, though written since, needs no other copy for the same job files", async () => {
     const f = saved("/w/again.meno");
     await holdJobFilesOf(readMenoFile(f.bytes), f.was);
-    expect(await holdJobFilesOf(readMenoFile(f.bytes), { ...f.was, mtime: 2 })).toEqual([f.sha256]);
+    expect(await holdJobFilesOf(readMenoFile(f.bytes), { ...f.was, mtime: 2 })).toBe(true);
     expect(calls.filter((c) => c.cmd === "opened_kept")).toHaveLength(1);
     expect(heldJobFile(f.sha256)).toBeNull();
   });
 
-  it("leave the page holding nothing of the file but its outputs and pictures", async () => {
+  it("leave the page holding nothing of the file but its outputs and pictures - and all of it where no copy is made", async () => {
     v8.setFlagsFromString("--expose_gc");
     const gc = vm.runInNewContext("gc") as () => void;
     const text = "a made-up output its molecules were read from\n".repeat(100);
@@ -127,7 +127,7 @@ describe("the job files of a workspace opened, once Meno has a copy of its file"
     const { WeakRef } = globalThis as unknown as { WeakRef: new (of: object) => Weak };
     /** Opens one, and gives only what becomes of its bytes. */
     const opened = (path: string) => {
-      const f = saved(path, [output]);
+      const f = saved(path, [output, { name: "a.pdf", media: "application/pdf", data: new TextEncoder().encode(`a made-up page of ${path}`) }]);
       const bytes = f.bytes.slice();
       expect(workspaceOfFile(bytes, "a.meno", f.was)).toBe("{}");
       return new WeakRef(bytes.buffer);
@@ -145,6 +145,32 @@ describe("the job files of a workspace opened, once Meno has a copy of its file"
     // (no copy made: held, so that nothing is lost)
     copies = false;
     expect(await gone(opened("/w/larger.meno"))).toBe(false);
+  });
+
+  it("are looked for in the copy again after one read of it failed", async () => {
+    const f = saved("/w/twice.meno");
+    await holdJobFilesOf(readMenoFile(f.bytes), f.was);
+    disk.delete("/w/twice.meno");
+    const copy = (await heldJobSource(f.sha256))!;
+    const one = { sha256: f.sha256, job: JOB, name: "work/job.out", from: copy };
+    expect(dropNotedSources(`work/job.out could not be kept: ${copy.split("/").pop()} could not be read: Access is denied. (os error 5)`, [one])).toBe(true);
+    expect(await heldJobSource(f.sha256)).toBe(copy);
+    expect(heldJobPlaces(f.sha256)).toContain(copy);
+  });
+
+  it("are had from the copy too where the file lists one as the output its molecules were read from", async () => {
+    // (one file, by its SHA-256, listed once: as the text - an output of the file, and a job's)
+    const text = { name: "job.out", media: "text/plain", data: new TextEncoder().encode("a made-up output, read into the page\n".repeat(50)) };
+    const f = saved("/w/read.meno", [text]);
+    const sha256 = sha256Hex(text.data);
+    disk.get("/w/read.meno")!.holds.push(sha256);
+    await holdJobFilesOf(readMenoFile(f.bytes), f.was);
+    disk.delete("/w/read.meno");
+    const step = { id: 1, kind: "optimise" as const, x: 0, y: 0, ran: { at: 1, ok: true, said: "done", input: "in", jobs: [JOB], kept: [{ job: JOB, files: [{ name: "work/job.out", sha256, size: text.data.length, role: "read" as const }, { ...f.entry, name: "work/job.tmp" }] }] } };
+    const kept = await jobsToKeep([step], async () => null, undefined, findJobFiles("/w/elsewhere.meno", null, false));
+    expect([kept.notHad, kept.staged]).toEqual([0, null]);
+    expect(kept.appended.map((a) => a.from)).toEqual([await heldJobSource(sha256), await heldJobSource(sha256)]);
+    expect(kept.records.get(JOB)!.left).toBeUndefined();
   });
 
   it("are let go of file by file: the others it keeps read as before", () => {
@@ -197,5 +223,8 @@ describe("a job's file where its folder is not here", () => {
     expect(await keptLogOf(JOB, { job: JOB, files: [log] }, "/w/log.meno")).toBeNull();
     back.set("log.txt", f.sha256);
     expect(await keptLogOf(JOB, { job: JOB, files: [log] }, "/w/log.meno")).toBe("read from /data/jobs-kept/j/log.txt");
+    // (changed there since: said, never shown as what the program said)
+    back.set("log.txt", "0".repeat(64));
+    expect(await keptLogOf(JOB, { job: JOB, files: [log] }, "/w/log.meno")).toMatch(/^\(The log was changed/);
   });
 });
