@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { inventedChain, type InventedResidue } from "../../testing/inventedChain";
-import { chainHydrogens, chainsSurvey, chainsTotal, FORMS, type ChainMolecule, type Chosen, type SiteKind } from "./chainHydrogens";
+import { chainHydrogens, chainResidues, chainsSurvey, chainsTotal, FORMS, type ChainMolecule, type Chosen, type SiteKind } from "./chainHydrogens";
 import { RESIDUES } from "./chainResidues";
 import { torsionOf, type Point } from "./placeHydrogens";
 
@@ -257,6 +257,11 @@ describe("what is not in the entry", () => {
     expect(r.names(2)).toEqual(["H", "HA", "HB2", "HB3", "HG"]);
     expect(r.names(990)).toEqual([]);
     expect(r.survey.given).toEqual([0, 1, 2]);
+    // (a water written among the ATOM records, as some programs write it: no residue of a chain, nor one left)
+    const listed = { ...m, biopolymer: { ...m.biopolymer, residues: m.biopolymer.residues.map((x) => (x.name === "HOH" ? { ...x, standard: true } : x)) } };
+    expect(listed.biopolymer.residues.filter((x) => x.name === "HOH")).toHaveLength(1);
+    expect(chainsSurvey(listed).left).toEqual([]);
+    expect(chainResidues(listed)).toEqual([0, 1, 2]);
   });
 });
 
