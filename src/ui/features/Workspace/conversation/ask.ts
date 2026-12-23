@@ -27,6 +27,9 @@ export const NOT_A_STRUCTURE = "A question is put by a structure: name one as li
 /** What the tool says where a question is before the person already: one at a time. */
 export const BUSY = "The person has a question before them already: ask again once it is answered";
 
+/** What the tool says of a pick in a structure that is in the frame no more: moved out of it since, or the frame moved off it. */
+export const GONE_SINCE = "The structure asked about is no longer in the frame";
+
 /** What the tool says where there is no page to put a question on. */
 export const NO_ONE = "There is no one to ask here";
 
@@ -68,7 +71,7 @@ export function pickAnswered(d: WorkspaceDocument, scope: Scope, q: Asked, picke
   // (the atom as the page is now: in a structure in scope - one moved out since is not the conversation's to be told of)
   const holder = structureHolding(inScope(d, scope), picked);
   const atom = d.model.atoms.find((a) => a.id === picked);
-  if (holder == null || !atom || !q.atoms.includes(picked)) return { ok: false, answer: NO_SUCH, gave: [] };
+  if (holder == null || !atom || !q.atoms.includes(picked)) return { ok: false, answer: "frame" in scope && q.atoms.includes(picked) ? GONE_SINCE : NO_SUCH, gave: [] };
   const answer = { atom: refText({ atom: picked }), el: atom.el };
   return { ok: true, answer, gave: [{ id: seenId("structure", holder), chars: JSON.stringify(answer).length }] };
 }

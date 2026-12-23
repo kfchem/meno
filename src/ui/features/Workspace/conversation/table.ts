@@ -243,7 +243,8 @@ export const TABLE: readonly Entry[] = [
       const q = questionOf(c.page(), c.scope(), c.conversation, args);
       if ("why" in q) return { ok: false, why: q.why };
       // (the turn waits on the person's pick - Escape, or Stop, answers none - and reads it on the page as it is then)
-      const got = pickAnswered(c.page(), c.scope(), q.asked, await c.calls.askPerson?.(q.asked));
+      const picked = await c.calls.askPerson?.(q.asked);
+      const got = pickAnswered(c.page(), c.scope(), q.asked, picked);
       return got.ok ? { ok: true, answer: got.answer, gave: got.gave } : { ok: false, why: String(got.answer) };
     },
     said: SAID.ask,
