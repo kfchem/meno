@@ -52,7 +52,7 @@ import { membersFound, removeWire } from "../../workflow/model";
 import { markOfKey } from "../../utils/markPlaces";
 import { heldSettled } from "../../workflow/held";
 import { framesFitted } from "../../workflow/fitFrames";
-import { namesRenumbered } from "../../workflow/atomsNamed";
+import { namesFound, namesRenumbered } from "../../workflow/atomsNamed";
 import { appendParts, carriedRenumbered, NO_PARTS, removeParts } from "../../workflow/parts";
 import { holdsOwn } from "../../workflow/entries";
 import { recordsShownAdded, recordsShownOf, shownModel } from "../../utils/stacks";
@@ -810,8 +810,9 @@ export const createModelSlice = (
     const opened = (d: WorkspaceDocument) => {
       // (its counter of ids going on past the one its file kept, where it kept one: an id given before it was saved is not given again)
       const next = ops.withImportedScheme(ops.replaceModel(d, drawn, ws.nextId), ops.schemeOf(drawn));
-      // (a workflow's parts by their own ids, each set's members as the file said them: utils/workspace)
-      const workflow = ws.workflow ? { ...ws.workflow, nextWorkflowId: nextIdAfter(ws.workflow) } : {};
+      // (a workflow's parts by their own ids, each set's members as the file said them: utils/workspace - and a step naming atoms only where
+      //  the file has them: workflow/atomsNamed)
+      const workflow = ws.workflow ? { ...namesFound(ws.workflow, drawn), nextWorkflowId: nextIdAfter(ws.workflow) } : {};
       // (sets of a file saved before sets kept their members: what lies inside each frame, read once - and each result set
       //  wired on held off the page, as every edit keeps them: workflow/held - here too where it opens with no edit, start)
       const found = membersFound(ops.setDocumentStyle3d(ops.setDocumentStyle(

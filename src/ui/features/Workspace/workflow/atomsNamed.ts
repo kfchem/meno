@@ -1,11 +1,11 @@
 /**
  * The atoms of the drawing a step's options name - Enumerate's positions
- * (lib/options `AtomsOption`) - as the step is copied, pasted and saved as
- * a procedure (docs/WORKFLOWS.md, *Copying*). They are named by their ids,
- * which are one page's: pasted, an atom has another id, and on another page
- * an id is another atom, so that a step pasted as it was would put its
- * groups elsewhere. Pasted, a step names the pasted atoms, or those it
- * named where they still are what they were, or none.
+ * (lib/options `AtomsOption`) - as the step is copied, pasted, saved as a
+ * procedure and opened from a file (docs/WORKFLOWS.md, *Copying*). They are
+ * named by their ids, which are one page's: pasted, an atom has another id,
+ * and on another page an id is another atom, so that a step pasted as it was
+ * would put its groups elsewhere. Pasted, a step names the pasted atoms, or
+ * those it named where they still are what they were, or none.
  */
 import type { Model, WorkflowStep } from "../store/types";
 import { signatureOf } from "../utils/drawnLink";
@@ -60,6 +60,21 @@ export function namesRenumbered(parts: FlowParts, idOf: (id: number) => number |
     });
   });
   return { ...parts, steps };
+}
+
+/**
+ * A file's workflow as it opens, `drawing` being the file's own: a step's
+ * options name the atoms they named where every one of them is in the drawing,
+ * or in a structure a set holds off the page (workflow/held, on its atoms' own
+ * ids); else none, and the step asks for them. Left as it was, it would name
+ * the first atoms to be given those ids: a procedure shared as a file by an
+ * earlier version names atoms of the page it was made on, and has no drawing.
+ */
+export function namesFound<F extends Pick<FlowParts, "sets" | "steps">>(flow: F, drawing: Pick<Model, "atoms">): F {
+  if (!flow.steps.some((s) => named(s).length)) return flow;
+  const there = new Set([drawing, ...flow.sets.flatMap((b) => b.drawnCollection ?? [])].flatMap((m) => m.atoms.map((a) => a.id)));
+  const steps = flow.steps.map((s) => (named(s).every(([, ids]) => ids.every((id) => there.has(id))) ? s : withoutNames(s)));
+  return { ...flow, steps };
 }
 
 /** A step whose options name no atom: as a procedure keeps it, to be put down on any page. */

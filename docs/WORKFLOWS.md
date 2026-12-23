@@ -2709,6 +2709,11 @@ Decided while building it, for the maintainer to confirm:
   those atoms copied - it names none, its card says *No positions yet*, and it
   does not run until they are chosen: never fewer atoms than were chosen, nor
   others. A procedure names none.
+  - A file opened names them where every one is in its drawing, or in a
+    structure one of its sets holds off the page; else none. A procedure
+    shared as a file by an earlier version named atoms of the page it was made
+    on, and the first structure put on its empty page would have been given
+    those ids.
   - A run keeps the options it ran with as they were: they say what was done
     then, and set nothing.
 - **A running step is left out** when a selection is deleted or cut; it

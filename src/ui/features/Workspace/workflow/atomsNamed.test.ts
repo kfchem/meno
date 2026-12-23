@@ -1,8 +1,8 @@
 /**
  * A step whose options name atoms - Enumerate's positions - copied, cut and
- * pasted (workflow/atomsNamed; docs/WORKFLOWS.md, *Copying*): it names the
- * pasted atoms, or those it named where they are what they were, or none -
- * never another atom. Known answer: pentane, its third carbon chosen, with
+ * pasted, saved as a procedure and opened from a file (workflow/atomsNamed;
+ * docs/WORKFLOWS.md, *Copying*): it names the pasted atoms, or those it named
+ * where they are what they were, or none - never another atom. Known answer: pentane, its third carbon chosen, with
  * Cl is 3-chloropentane, wherever the two are pasted.
  */
 import { describe, expect, it, vi } from "vitest";
@@ -14,6 +14,7 @@ vi.mock("../../../../lib/roles/worker", async (actual) => ({
   chemWorker: async () => ({ request: async (op: string) => (op === "analyse" ? { atoms: [], bonds: [] } : { read: true, elements: [] }) }),
 }));
 
+import { readMenoFile } from "../../../../lib/doc/menoFile";
 import { useAppSettings } from "../../../../lib/settings/appSettings";
 import { createWorkspaceDocument } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";
@@ -23,7 +24,7 @@ import { partTaken } from "../utils/partTaken";
 import { readWorkspace, workspaceText } from "../utils/workspace";
 import { withoutNames } from "./atomsNamed";
 import { partsOf } from "./parts";
-import { procedureOf, proceduresSaved, saveProcedure } from "./procedures";
+import { procedureOf, proceduresSaved, procedureWorkspace, saveProcedure } from "./procedures";
 
 function page() {
   const doc = createWorkspaceDocument();
@@ -199,5 +200,54 @@ describe("a procedure of a step whose options name atoms", () => {
   it("leaves a step that names no atom the same", () => {
     const step = { id: 1, kind: "enumerate" as const, x: 0, y: 0, options: { way: "lists", lists: "R1: Me" } };
     expect(withoutNames(step)).toBe(step);
+  });
+});
+
+describe("a file whose step names atoms, opened", () => {
+  const opened = (text: string) => {
+    const p = page();
+    p.st().openWorkspace(readWorkspace(text)!, true);
+    return p;
+  };
+
+  it("a procedure shared by an earlier version, which kept the page's atoms, names none: a structure pasted into its set has none of its atoms taken for them", async () => {
+    const here = pentane();
+    const parts = partsOf(here.st(), new Set([here.set]), new Set([here.step]));
+    const there = opened(readMenoFile(await procedureWorkspace({ id: "p-1", name: "Before", saved: 1, parts })).workspace);
+    expect(chosen(there)).toBe("");
+    expect(newest(there).options).toMatchObject({ way: "substituents", groups: "Cl" });
+    const set = there.st().sets.find((b) => !b.made)!;
+    const drawn = copied(here, { atoms: here.chain });
+    there.st().pasteModel({ ...drawn, atoms: drawn.atoms.map((a) => ({ ...a, x: a.x + set.x0 + 1, y: a.y + set.y0 + 1 })) });
+    // (the file's step named the third carbon there by its number, and an atom has that number here)
+    expect(there.st().model.atoms.map((a) => a.id)).toContain(here.chain[2]);
+    expect(await products(there, newest(there).id)).toBe(NONE_CHOSEN);
+    there.st().updateStep(newest(there).id, { options: { ...newest(there).options, positions: String(there.st().model.atoms[2].id) } });
+    expect(await products(there, newest(there).id)).toEqual(THREE_CHLOROPENTANE);
+  });
+
+  it("a workspace names the atoms it named, as they were written - and none where one of them had been deleted", () => {
+    const p = pentane([1, 3]);
+    p.st().updateStep(p.step, { options: { ...newest(p).options, positions: `${p.chain[3]}, ${p.chain[1]}` } });
+    expect(chosen(opened(workspaceText(p.st())))).toBe(`${p.chain[3]}, ${p.chain[1]}`);
+    p.st().setSel({ atoms: new Set([p.chain[3]]), bonds: new Set() });
+    p.st().deleteSelection();
+    expect(chosen(p)).toBe(`${p.chain[3]}, ${p.chain[1]}`);
+    expect(chosen(opened(workspaceText(p.st())))).toBe("");
+  });
+
+  it("a workspace names the atoms of a structure one of its sets holds off the page", async () => {
+    const p = pentane();
+    await p.st().runStep(p.step);
+    const out = p.st().sets.find((b) => b.made?.step === p.step && b.made.exit === "out")!;
+    const [product] = out.members!.flatMap((m) => ("structure" in m ? [m.structure] : []));
+    const cl = product.find((id) => p.st().model.atoms.find((a) => a.id === id)!.el === "Cl")!;
+    const end = product.find((id) => id !== cl && p.st().model.bonds.filter((b) => b.a === id || b.b === id).length === 1)!;
+    const next = p.st().addStep("enumerate", "meno", 80, 0);
+    p.st().updateStep(next, { options: { way: "substituents", positions: String(end), groups: "Br" } });
+    p.st().connect({ set: out.id }, next);
+    expect(p.st().model.atoms.map((a) => a.id)).not.toContain(end);
+    const again = opened(workspaceText(p.st()));
+    expect(again.st().steps.find((s) => s.id === next)!.options!.positions).toBe(String(end));
   });
 });
