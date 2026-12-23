@@ -1,12 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { connectStoreToDocument, createEditorStore } from "../store";
-import { createWorkspaceDocument } from "../document";
+import { addMolecule3d, createWorkspaceDocument } from "../document";
 import { drawingSvg } from "../fileActions";
 import { pointOfStyle } from "../restyle";
 import { styleOf } from "../../../../lib/chem/style";
 import type { EditorState, PdfItem, PictureItem } from "../store/types";
 import { frameOfPaper } from "./printFrames";
-import { frameContents, inPlace, pagesShown, paperSvg, printPage, PAPER_DPI, type PageDeps } from "./printPage";
+import { draws, frameContents, inPlace, pagesShown, paperSvg, printPage, slideExport, PAPER_DPI, type PageDeps } from "./printPage";
+import { partTaken } from "../utils/partTaken";
 
 function editor() {
   const doc = createWorkspaceDocument();
@@ -56,6 +57,44 @@ describe("what a print frame prints", () => {
     const f = frameOfPaper({ size: "a4" }, { x: 0, y: 0 }, pointOfStyle(state().docStyle));
     state().addBondedPair({ x: 10 * f.w, y: 0 }, { x: 10 * f.w + 1.8, y: 0 });
     expect(frameContents(state(), f, styleOf(state().docStyle))).toEqual({ part: null, pictures: [], pdfs: [] });
+  });
+});
+
+describe("what a slide's own Export writes", () => {
+  it("is what lies on the slide, the slide right-clicked and selected alone: its structure's bond, a shape and a molecule in 3D, and nothing off it", () => {
+    const { doc, state, store } = editor();
+    const style = styleOf(state().docStyle);
+    const id = state().addSlide({ x: 0, y: 0, w: 32, h: 18 })!;
+    state().addBondedPair({ x: -1, y: 0 }, { x: 1, y: 0 });
+    state().addBondedPair({ x: 199, y: 0 }, { x: 201, y: 0 });
+    const shape = state().addShape({ kind: "rect", x0: -5, y0: -3, x1: 5, y1: 3 })!;
+    doc.edit("water", (d) => addMolecule3d(d, { atoms: [{ el: "O", x: 0, y: 0, z: 0 }, { el: "H", x: 0.76, y: 0.59, z: 0 }, { el: "H", x: -0.76, y: 0.59, z: 0 }], bonds: [{ a1: 0, a2: 1, order: 1 }, { a1: 0, a2: 2, order: 1 }], at: { x: 8, y: 0 } }));
+    const water = state().molecules3d[0].id;
+    state().selectSlides([id]);
+    // (the slide alone, as its menu selects it: a frame, which draws nothing - a picture of it was empty, 29 x 29)
+    const alone = partTaken(store.getState())!;
+    expect(alone.part.slides).toHaveLength(1);
+    expect(draws(alone.part)).toBe(false);
+    const got = slideExport(state(), state().slides[0], style)!;
+    expect(got.part.atoms).toHaveLength(2);
+    expect(got.part.shapes!.map((x) => x.id)).toEqual([shape]);
+    expect(got.part.molecules3d).toHaveLength(1);
+    expect(got.ids3d).toEqual([water]);
+    expect(got.part.slides).toBeUndefined();
+    // (the picture written: the bond a line of its own in it, the page's bond long - not a page of nothing)
+    const drawn = drawingSvg({ ...got.part, molecules3d: undefined }, state(), style);
+    expect(drawn).toMatch(/<path /);
+    const size = / width="([\d.]+)(?:pt)?" height="([\d.]+)/.exec(drawn)!;
+    expect(Number(size[1])).toBeGreaterThan(60);
+  });
+
+  it("is not there for a slide with nothing on it that is drawn: empty, or holding a picture alone", () => {
+    const { state } = editor();
+    const style = styleOf(state().docStyle);
+    state().addSlide({ x: 0, y: 0, w: 32, h: 18 });
+    state().addBondedPair({ x: 199, y: 0 }, { x: 201, y: 0 });
+    expect(slideExport(state(), state().slides[0], style)).toBeNull();
+    expect(slideExport({ ...state(), pictures: [picture(1, 0, 0, 4, 4)] }, state().slides[0], style)).toBeNull();
   });
 });
 

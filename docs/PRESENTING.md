@@ -66,6 +66,10 @@ page; a talk is a way through it.
 - **Its menu**: *Present from here*, earlier, later, *Show the page around
   it* (ticked when it does), *Cut*, *Copy*, Delete; *Shape*, one row saying
   16:9 or 4:3 that eases open to both, *Select what is on it*, *Export…*.
+  *Export…* writes what lies on the slide - the slide itself is a frame, and
+  draws nothing - or, where the slide is among other things selected, all of
+  the selection; it is not there for a slide with nothing on it that Export
+  draws (`presenting/printPage.ts` `slideExport`).
 - **Select what is on it** selects the slide with what lies on it, each
   taken as a box drawn round the slide takes it: structures by their atoms;
   molecules in 3D, words, pictures, PDFs, writing by hand, shapes,

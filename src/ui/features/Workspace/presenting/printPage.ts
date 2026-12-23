@@ -43,6 +43,31 @@ export type FrameContents = { part: Drawn | null; pictures: PictureItem[]; pdfs:
  * no slide, print frame, text, workflow or conversation.
  */
 export function frameContents(st: EditorState, f: Pick<Slide, "x" | "y" | "w" | "h">, style: DrawingStyle): FrameContents {
+  const { part: taken, meets } = lyingIn(st, f, style);
+  // (the pictures and PDFs drawn apart from the drawing, under it: not in its part)
+  const part = taken ? { ...taken.part, pictures: undefined, pdfs: undefined } : null;
+  return {
+    part: part && draws(part) ? part : null,
+    pictures: st.pictures.filter((p) => meets({ selPictures: new Set([p.id]) })),
+    pdfs: st.pdfs.filter((p) => meets({ selPdfs: new Set([p.id]) })),
+  };
+}
+
+/** Whether a part holds anything an Export draws: a structure, an arrow, a "+", words, a molecule in 3D, a shape, writing by hand, a catalytic cycle. */
+export const draws = (part: Drawn): boolean =>
+  !!(part.atoms.length || part.arrows?.length || part.pluses?.length || part.captions?.length || part.molecules3d?.length || part.shapes?.length || part.inks?.length || part.cycles?.length);
+
+/**
+ * What *Export…* on a slide's own menu writes: what lies on the slide - the slide itself is a frame, and draws
+ * nothing - as `frameContents` finds it, with the ids of its molecules in 3D; null where nothing there would be drawn.
+ */
+export function slideExport(st: EditorState, f: Pick<Slide, "x" | "y" | "w" | "h">, style: DrawingStyle): { part: Drawn; ids3d: number[] } | null {
+  const { part: taken } = lyingIn(st, f, style);
+  return taken && draws(taken.part) ? taken : null;
+}
+
+/** What a copy would take of the drawing lying in the frame `f`, and whether something of the page's meets it. */
+function lyingIn(st: EditorState, f: Pick<Slide, "x" | "y" | "w" | "h">, style: DrawingStyle) {
   const box = boxOfFrame(f);
   // (the page with nothing selected, under nothing: what each box is measured from)
   const bare = withNothingSelected(st);
@@ -65,14 +90,7 @@ export function frameContents(st: EditorState, f: Pick<Slide, "x" | "y" | "w" | 
     selInks: ids(st.inks, "selInks"),
     selCycles: ids(st.cycles ?? [], "selCycles"),
   };
-  const taken = partTaken(picked)?.part ?? null;
-  // (the pictures and PDFs drawn apart from the drawing, under it: not in its part)
-  const part = taken ? { ...taken, pictures: undefined, pdfs: undefined } : null;
-  return {
-    part: part && (part.atoms.length || part.arrows?.length || part.pluses?.length || part.captions?.length || part.molecules3d?.length || part.shapes?.length || part.inks?.length || part.cycles?.length) ? part : null,
-    pictures: st.pictures.filter((p) => meets({ selPictures: new Set([p.id]) })),
-    pdfs: st.pdfs.filter((p) => meets({ selPdfs: new Set([p.id]) })),
-  };
+  return { part: partTaken(picked), meets };
 }
 
 /** An image laid on the page: what it is drawn from, its middle, width and height in the page's units, and its turn, anticlockwise, in radians. */

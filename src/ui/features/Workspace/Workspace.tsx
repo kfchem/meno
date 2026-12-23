@@ -329,6 +329,7 @@ import { useWaitedFor, whileOnItsWay } from "../../views/onItsWay";
 import PresentLayer from "./presenting/PresentLayer";
 import { isStandard, reshaped, slideAround, slideInView, slideOfView, STANDARD, WIDE } from "./presenting/slides";
 import { FIRST_PAPER, frameOfPaper, printFrameAround, talkOf, withPaper } from "./presenting/printFrames";
+import { draws, slideExport } from "./presenting/printPage";
 import { usePrintFrame } from "./presenting/usePrintFrame";
 import { selectedBox } from "./utils/extent";
 import { LINED_UP_BY, lineUpOf, type LineUpWay } from "./utils/lineUp";
@@ -2132,6 +2133,15 @@ function WorkspaceContent({
     setExporting({ writers: [...exportKinds(what).map((k) => WRITERS[k]), ...theirs], from: exportKindOf(state, what), what, selected: taken.ids3d, part: taken });
   };
 
+  // (a slide right-clicked: the selection it is among, where that draws anything - else, the slide alone being a frame, what lies on it)
+  const exportOnSlide = (id: number | null | undefined) => {
+    const taken = clip.part();
+    if (taken && draws(taken.part)) return taken;
+    const st = store.getState();
+    const slide = st.slides.find((x) => x.id === id);
+    return slide ? slideExport(st, slide, styleOf(st.docStyle)) : null;
+  };
+
   // What the workspace does as a whole - opening, saving as, fitting, R and
   // S, its texts, its style, its workflow - on the right-click menu on empty
   // space; the keys say the same. (Save is the title bar's, and Ctrl/Cmd+S.)
@@ -3423,8 +3433,9 @@ function WorkspaceContent({
           crossing={menu.kind === "bond" && menu.id != null ? crossingMenu(store.getState().model, menu.id, menu.at, store.getState().orderCrossing) : undefined}
           canvas={canvasCommands(menu.at)}
           // (Export writes what is drawn: a selection of PDFs and texts' sheets alone has nothing for it)
-          onExport={menu.selection === "here" && selectedOf({ ...store.getState(), selPdfs: new Set(), selTexts: new Set() }).any ? () => {
-            const taken = clip.part();
+          // (on a slide that draws nothing itself, what lies on it - and offered where something does: presenting/printPage `slideExport`)
+          onExport={menu.selection === "here" && selectedOf({ ...store.getState(), selPdfs: new Set(), selTexts: new Set() }).any && (menu.kind !== "slide" || exportOnSlide(menu.id)) ? () => {
+            const taken = menu.kind === "slide" ? exportOnSlide(menu.id) : clip.part();
             if (taken) startExport(taken);
           } : undefined}
           // (an electron-pushing arrow, or a fishhook, from the atom or the bond right-clicked - utils/menuTarget#pushFromMenu)
