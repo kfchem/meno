@@ -266,10 +266,12 @@ describe("what is in front, against every ball, stick and triangle drawn, one by
     ["ribbons", undefined],
     ["every atom", "secondary" as const],
     ["ribbons with every atom", undefined, { primary: { atoms: "shown" as const } }],
-    ["a ribbon through the backbone atom of one residue shown", undefined, { primary: { residues: { shown: [2] } } }],
+    ["a ribbon through the backbone atom of one residue shown", undefined, { primary: { atoms: "hidden" as const, residues: { shown: [2] } } }],
     ["a ribbon over every atom", "secondary" as const, { secondary: { ribbon: true } }],
-  ])("is the same at each of 3 600 places, turned three ways: %s", (_, look, chainsDrawn) => {
-    const m = entry({ ...(look ? { look } : {}), ...(chainsDrawn ? { chainsDrawn } : {}) });
+  ])("is the same at each of 3 600 places, turned three ways: %s", (_, look, chainsDrawn?: Molecule3D["chainsDrawn"]) => {
+    const line = entry({ ...(look ? { look } : {}), ...(chainsDrawn ? { chainsDrawn } : {}) });
+    // (the middle residue out of line with the others, so that a ribbon through its atom is another than one smoothly past it)
+    const m = { ...line, atoms: line.atoms.map((p, i) => (line.biopolymer!.residueOf[i] === 2 ? { ...p, z: p.z + 1.5 } : p)) };
     const seen = new Set<string>();
     for (const turn of [new THREE.Euler(0.2, 0.3, 0.1), new THREE.Euler(2, 0.4, 1), new THREE.Euler(-1.2, 2.5, 0.7)].map((e) => new THREE.Quaternion().setFromEuler(e).toArray() as Turn3D)) {
       const by = highest(m, turn);

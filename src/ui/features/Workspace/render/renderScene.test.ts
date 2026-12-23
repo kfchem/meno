@@ -246,6 +246,20 @@ describe("molecules in 3D written as a scene to render", () => {
       const alone = parse(renderScene([{ m: chain({ chainsDrawn: { primary: { ribbon: false, atoms: "shown" } } }) }], STYLE_3D, PICTURE).gltf);
       expect(meshNamed(alone, "ribbon")).toHaveLength(0);
       expect(alone.nodes[alone.scenes[0].nodes[0]].children).toHaveLength(5);
+      // (each look's own: in the secondary, where it is hidden in the primary)
+      const other = parse(renderScene([{ m: chain({ look: "secondary", chainsDrawn: { primary: { ribbon: false, atoms: "shown" }, secondary: { ribbon: true } } }) }], STYLE_3D, PICTURE).gltf);
+      expect(meshNamed(other, "ribbon")).toHaveLength(1);
+    });
+
+    it("draws the ribbon through the alpha carbon of a residue shown alone, as the canvas does", () => {
+      // (the fourth, 2 A out of line: a line smoothly past it goes two thirds of the way)
+      const bent = (over: Partial<Carried3D>) => chain({ atoms: [0, 1, 2, 3, 4].map((i) => ({ el: "C", x: 3.8 * i, y: i === 3 ? 2 : 0, z: 0 })), ...over });
+      const top = (over: Partial<Carried3D>) => {
+        const g = parse(renderScene([{ m: bent(over) }], STYLE_3D, PICTURE).gltf);
+        const at = g.accessors[meshNamed(g, "ribbon")[0].primitives[0].attributes.POSITION];
+        return at.max[1] - at.min[1];
+      };
+      expect(top({ chainsDrawn: { primary: { residues: { shown: [3] } } } }) - top({})).toBeGreaterThan(0.5);
     });
 
     it("writes a moving chain's ribbon for each moment, each shown only then", () => {
