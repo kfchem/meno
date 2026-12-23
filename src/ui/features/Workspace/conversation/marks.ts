@@ -13,9 +13,9 @@
 import { setArrowForm as arrowFormSet, type WorkspaceDocument } from "../document";
 import type { ArrowFormPatch, Caption } from "../store/types";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
-import { captionPlace, captionSet, stylesOf, withWordsNeed, wordsNeed, wordsSet } from "../../../../lib/chem/captions";
+import { captionPlace, captionSet, drawnOutForWords, stylesOf, wordsSet } from "../../../../lib/chem/captions";
 import { labelSetOf } from "../../../../lib/chem/layout2d";
-import { arrowPoints } from "../../../../lib/chem/reactionScheme";
+import { arrowReach, headsOf } from "../../../../lib/chem/arrowBranches";
 import type { ArrowKind } from "../../../../lib/chem/reactionArrow";
 import { readRef, refAtoms, refText, type Ref } from "../../../../lib/chem/reference";
 import { endsTaken, type Relation } from "../../../../lib/chem/relation";
@@ -128,11 +128,11 @@ export function makeRelation(d: () => WorkspaceDocument, calls: PageCalls, p: Re
 /** Words put down, planned: what they say, where their middle goes, and the arrow they are over, or the structure they belong to. */
 export type WordsPlan = { text: string; x: number; y: number; arrow?: number; of?: number };
 
-/** The reaction arrows as they are drawn: each as long as its words need (lib/chem/captions `wordsNeed`), as the canvas draws them. */
+/** The reaction arrows as they are drawn: each as long as its words need (lib/chem/captions `drawnOutForWords`), as the canvas draws them. */
 function arrowsDrawn(d: WorkspaceDocument) {
   const { opts, set } = sizesOf(d);
   const words = (d.captions ?? []).filter((c) => c.arrow != null).map((c) => ({ arrow: c.arrow, x: c.x, y: c.y, ...halves(wordsSet(c, opts, set)) }));
-  return withWordsNeed(d.arrows, wordsNeed(d.arrows, words, opts.fontPx));
+  return drawnOutForWords(d.arrows, words, opts.fontPx);
 }
 
 const halves = (r: { halfW: number; halfH: number }) => ({ halfW: r.halfW, halfH: r.halfH });
@@ -157,7 +157,7 @@ function drawnBoxes(d: WorkspaceDocument): Box[] {
   for (const a of d.model.atoms) out.push({ x0: a.x - pad, y0: a.y - pad, x1: a.x + pad, y1: a.y + pad });
   out.push(...labelBoxes(labelledPart(d.model), style));
   for (const a of arrowsDrawn(d)) {
-    const pts = arrowPoints(a);
+    const pts = arrowReach(a);
     out.push({ x0: Math.min(...pts.map((q) => q.x)) - pad, y0: Math.min(...pts.map((q) => q.y)) - pad, x1: Math.max(...pts.map((q) => q.x)) + pad, y1: Math.max(...pts.map((q) => q.y)) + pad });
   }
   const r = opts.fontPx / 2;
@@ -203,6 +203,8 @@ export function planWords(page: WorkspaceDocument, scope: Scope, args: Record<st
     if (id == null) return no("Words go over or under a reaction arrow", `Name one, as arrow:2 - not ${name.slice(0, 40)}`, '{"what": "words", "text": "NaH, THF", "over": "arrow:2"}');
     if (!s.arrow.includes(id)) return notThere(name.slice(0, 60), '{"what": "words", "text": "NaH, THF", "over": "arrow:2"}');
     const a = arrowsDrawn(page).find((x) => x.id === id)!;
+    // (which of its heads they are for is not said by the arrow's name)
+    if (headsOf(a) > 1) return no("That arrow has several heads, and words go by one of them", "Put them at a place, over the line to the head they are for", WORDS_EXAMPLE);
     // (on the side asked: over it, the side up the page - an upright arrow's left - under it the other)
     const nx = -Math.sin(a.angle);
     const ny = Math.cos(a.angle);
@@ -482,6 +484,7 @@ export function planMark(page: WorkspaceDocument, scope: Scope, args: Record<str
   if (n.kind === "arrow") {
     const a = page.arrows.find((x) => x.id === n.id)!;
     let patch: ArrowFormPatch;
+    if ((key === "kind" || key === "heads") && headsOf(a) > 1) return no(`An arrow with several heads on branches keeps its ${key}`, "Its colour, line and dashes can be set", '{"command": "set", "id": "arrow:2", "line": "thick"}');
     if (key === "kind") {
       if (!Object.prototype.hasOwnProperty.call(ARROW_KINDS, str(v))) return no("No such kind of arrow", `A reaction arrow is one of ${Object.keys(ARROW_KINDS).map((k) => `"${k}"`).join(", ")}`, example);
       patch = { kind: ARROW_KINDS[str(v)] };

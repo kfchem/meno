@@ -133,6 +133,14 @@ describe("a kept map and what it shows", () => {
       expect(mapStanding(store.getState().arrows[0], store.getState().model)).toBe("ready");
       expect(marked()).toBe(before);
     }
+    // (given a second head, each of the two a reaction of its own; and with one again)
+    store.edit("add a head", (x) => ops.addArrowHead(x, 1));
+    expect(mapStanding(store.getState().arrows[0], store.getState().model)).toBe("refused");
+    expect(store.getState().arrows[0].atomMap).toBeDefined();
+    expect(marked()).toBe(0);
+    store.edit("remove a head", (x) => ops.removeArrowHead(x, 1, 1));
+    expect(mapStanding(store.getState().arrows[0], store.getState().model)).toBe("ready");
+    expect(marked()).toBe(before);
     // (a line with no head - the form does not make one, a file or a cycle may: refused all the same, and its numbers off)
     const headless = { ...store.getState().arrows[0], heads: 0 as const };
     expect(mapStanding(headless, store.getState().model)).toBe("refused");

@@ -6,7 +6,8 @@ import { noPluginSaid, useRoleOffer } from "../../../lib/roles/worker";
 import { canvasAlerts } from "./utils/alerts";
 import { bondKindMenu } from "./utils/bondKinds";
 import { crossingMenu } from "./chem/crossings";
-import type { ArrowKind, ArrowLonger, ArrowWeight } from "../../../lib/chem/reactionArrow";
+import { branchable, type ArrowKind, type ArrowLonger, type ArrowWeight } from "../../../lib/chem/reactionArrow";
+import { headBy, headsOf } from "../../../lib/chem/arrowBranches";
 import { canTakeBond, valenceOrder } from "../../../lib/chem/molecule";
 import { usePresentingWindow } from "../../presenting";
 import { typefaceRead } from "../../fonts/typefaces";
@@ -67,6 +68,7 @@ import ArrowStylePanel from "./ArrowStylePanel";
 import SaveAbbreviationPanel from "./SaveAbbreviationPanel";
 import { abbreviationFromSelection } from "./chem/abbreviationFromSelection";
 import { chainFrom } from "./components/chainFrom";
+import { arrowsBeside } from "./components/drawnArrows";
 import { openCentresAmong, smilesSaid, structureFromMolblock, structureFromSmiles, withoutStereoOpen, type SmilesDrawn, type StereoOpen } from "./chem/fromSmiles";
 import ExportCard from "./ExportCard";
 import { pdbLeavesOut } from "../../../lib/chem/pdb";
@@ -312,7 +314,7 @@ import PenCard from "./PenCard";
 import { shapeFrom } from "./components/shapeFrom";
 import { arrowFrom } from "./components/arrowFrom";
 import { roundedOfBondPt, roundedPt, roundestOf } from "../../../lib/chem/shapes";
-import { isBlankDocument, pdfsInRow, picturesInRow, SHAPE_PAD, textsInRow } from "./document";
+import { HEADS_MOST, isBlankDocument, pdfsInRow, picturesInRow, SHAPE_PAD, textsInRow } from "./document";
 import { atomLabelOffered } from "./chem/wordsAsLabel";
 import { freePlace, pageBoxes, takenBy3d } from "./utils/freePlace";
 import { compoundsAsSet } from "./utils/compoundSetFill";
@@ -1279,9 +1281,10 @@ function WorkspaceContent({
         e.preventDefault();
         st.removePush(st.hoveredPush);
       } else if (isDeleteKey(e) && !busy && st.hoveredArrow != null && st.arrows.some((a) => a.id === st.hoveredArrow)) {
-        // a reaction arrow under the pointer, and nothing else
+        // a reaction arrow under the pointer, and nothing else - of one with several heads, on the line to one of them alone, that head
         e.preventDefault();
-        st.removeArrow(st.hoveredArrow);
+        if (st.hoveredHead != null) st.removeArrowHead(st.hoveredArrow, st.hoveredHead);
+        else st.removeArrow(st.hoveredArrow);
         st.setHoveredArrow(null);
       } else if (isDeleteKey(e) && !busy && st.hoveredCaption != null && st.captions.some((c) => c.id === st.hoveredCaption)) {
         // words under the pointer, and nothing else
@@ -3437,7 +3440,12 @@ function WorkspaceContent({
             const a = menu.kind === "arrow" && menu.id != null ? st.arrows.find((x) => x.id === menu.id) : undefined;
             if (!a) return undefined;
             const set = (patch: ArrowFormPatch) => store.getState().setArrowForm(ofKind(menu, st.selArrows, a.id), patch);
+            // (the head whose own line was right-clicked, where it has several, as it is drawn with its words: lib/chem/arrowBranches)
+            const head = headsOf(a) > 1 ? headBy(arrowsBeside({ arrows: [a], captions: st.captions }, layoutOpts, labelSetOf(layoutOpts))[0], menu.at) : null;
             return {
+              branched: headsOf(a) > 1,
+              ...(branchable(a) && headsOf(a) < HEADS_MOST ? { onAddHead: () => store.getState().addArrowHead(a.id) } : {}),
+              ...(head != null ? { onRemoveHead: { run: () => store.getState().removeArrowHead(a.id, head), byKey: !st.selArrows.has(a.id) } } : {}),
               kind: a.kind ?? null,
               setKind: (kind: ArrowKind | null) => set({ kind }),
               heads: a.heads === 2 ? 2 : 1,
@@ -3450,7 +3458,7 @@ function WorkspaceContent({
               setDash: (dash: boolean) => set({ dash }),
               weight: a.weight ?? "regular",
               setWeight: (weight: ArrowWeight | "regular") => set({ weight }),
-              ...(a.corners?.length ? { onStraighten: () => set({ corners: null }) } : {}),
+              ...(a.corners?.length || a.branches?.some((b) => b.corners?.length) ? { onStraighten: () => set({ corners: null }) } : {}),
               // (its scheme's compounds numbered: the arrows selected with it, or those joined to it by a compound - utils/compoundNumbers)
               ...((() => {
                 const scheme = schemeArrows(st, a.id, st.selArrows);

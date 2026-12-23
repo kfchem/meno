@@ -26,6 +26,7 @@ import { NOT_LAID_OUT, ownSmilesPlaced } from "../chem/fromSmiles";
 import { centredAt } from "../utils/copyPaste";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { ARROW_LENGTH_BONDS, arrowEnds } from "../../../../lib/chem/reactionScheme";
+import { arrowReach } from "../../../../lib/chem/arrowBranches";
 import { isMarkdown } from "../../../../lib/text/markdown";
 import { readRef, refText } from "../../../../lib/chem/reference";
 import { readsAsNothing, labelRefused } from "../../../../lib/chem/abbreviations";
@@ -184,8 +185,10 @@ function schemeIn(d: WorkspaceDocument, scope: Scope): { box: Box; kind: "struct
   }
   for (const id of s.arrow) {
     // (an arrow is kept by its middle: its tail and its head either side - lib/chem/reactionScheme `arrowEnds`)
-    const { from, to: head } = arrowEnds(d.arrows.find((x) => x.id === id)!);
-    out.push({ kind: "arrow", head, box: { x0: Math.min(from.x, head.x), x1: Math.max(from.x, head.x), y0: Math.min(from.y, head.y), y1: Math.max(from.y, head.y) } });
+    const a = d.arrows.find((x) => x.id === id)!;
+    const { to: head } = arrowEnds(a);
+    const reach = arrowReach(a);
+    out.push({ kind: "arrow", head, box: { x0: Math.min(...reach.map((p) => p.x)), x1: Math.max(...reach.map((p) => p.x)), y0: Math.min(...reach.map((p) => p.y)), y1: Math.max(...reach.map((p) => p.y)) } });
   }
   const r = NOMINAL_BOND_LENGTH * 0.3;
   for (const id of s.plus) {

@@ -11,9 +11,9 @@ import { italicUnits, labelUnitNames, labelUnits, unitRuns } from "./abbreviatio
 import { ELEMENTS } from "./elements";
 import { metal } from "./perception/elements";
 import { ACS_LABEL_SET, labelBox, runsPlaces, runsWidth, type LabelSet, type TextItem, type TextRun } from "./layout2d";
+import { drawnOutFor, headsOf, wordsHead, wordsLines, type LaidArrow } from "./arrowBranches";
 import { wordsLine, type SchemeArrow } from "./reactionScheme";
 import { letterStarts } from "../text/editing";
-import type { ArrowCorner } from "./reactionArrow";
 
 /** How far apart a caption's lines are, baseline to baseline, in ems: single spacing. */
 export const CAPTION_LINE = 1.25;
@@ -948,19 +948,21 @@ export function onArrowMiddle(at: { x: number; y: number }, a: SchemeArrow): boo
 export function captionPlace(
   at: { x: number; y: number },
   half: { w: number; h: number },
-  arrows: readonly (SchemeArrow & { id: number; corners?: readonly ArrowCorner[] })[],
+  arrows: readonly (LaidArrow & { id: number })[],
   fontSize: number,
   others: readonly { x: number; y: number; arrow?: number; halfW: number; halfH: number }[] = [],
 ): { x: number; y: number; arrow?: number } {
-  let best: { a: SchemeArrow & { id: number }; across: number } | null = null;
-  // (each over the straight line its words go by: an arrow that turns, its longest stretch)
-  for (const a of arrows.map(wordsLine)) {
-    if (!inArrowReach(at, half, a, fontSize)) continue;
-    const across = -(at.x - a.x) * Math.sin(a.angle) + (at.y - a.y) * Math.cos(a.angle);
-    if (!best || Math.abs(across) < Math.abs(best.across)) best = { a, across };
-  }
+  let best: { a: SchemeArrow & { id: number }; of: LaidArrow; across: number } | null = null;
+  // (each over the straight line its words go by: an arrow that turns, its longest stretch; one with several heads, the shaft's or a head's own)
+  for (const of of arrows)
+    for (const a of wordsLines(of)) {
+      if (!inArrowReach(at, half, a, fontSize)) continue;
+      const across = -(at.x - a.x) * Math.sin(a.angle) + (at.y - a.y) * Math.cos(a.angle);
+      if (!best || Math.abs(across) < Math.abs(best.across)) best = { a, of, across };
+    }
   if (!best) return { x: at.x, y: at.y };
-  const { a } = best;
+  const { a, of } = best;
+  const head = wordsHead(of, a);
   // (the side of the arrow it was put on: over it, where it was on the line itself)
   const side = best.across < 0 ? -1 : 1;
   const nx = -Math.sin(a.angle) * side;
@@ -969,7 +971,7 @@ export function captionPlace(
   let out = ARROW_CLEAR * fontSize + reach(half.w, half.h);
   // (beyond any caption already over it, or under it, on that side)
   for (const o of others) {
-    if (o.arrow !== a.id) continue;
+    if (o.arrow !== a.id || wordsHead(of, o) !== head) continue;
     const there = (o.x - a.x) * nx + (o.y - a.y) * ny;
     if (there <= 0) continue;
     out = Math.max(out, there + reach(o.halfW, o.halfH) + 0.25 * fontSize + reach(half.w, half.h));
@@ -994,7 +996,7 @@ export type ArrowWords = { arrow?: number; x: number; y: number; halfW: number; 
  * nothing, and is not named.
  */
 export function wordsNeed(
-  arrows: readonly (SchemeArrow & { id: number; corners?: readonly ArrowCorner[] })[],
+  arrows: readonly (LaidArrow & { id: number })[],
   words: readonly ArrowWords[],
   fontSize: number,
 ): Map<number, number> {
@@ -1016,7 +1018,7 @@ export function wordsNeed(
  * words needing more - as long as they need (`wordsNeed`), its middle where
  * it is (the maintainer, 2026-10-11).
  */
-export function withWordsNeed<A extends SchemeArrow & { id: number; corners?: readonly ArrowCorner[] }>(arrows: readonly A[], need: ReadonlyMap<number, number>): A[] {
+export function withWordsNeed<A extends LaidArrow & { id: number }>(arrows: readonly A[], need: ReadonlyMap<number, number>): A[] {
   return arrows.map((a) => {
     const n = need.get(a.id) ?? 0;
     // (an arrow that turns grows as a whole, until the stretch its words go by is as long as they need)
@@ -1026,10 +1028,21 @@ export function withWordsNeed<A extends SchemeArrow & { id: number; corners?: re
 }
 
 /**
- * The arrows as they are drawn with their words as `captionSet` sets them,
- * in the labels' size `fontSize` and their set `set` (`withWordsNeed`).
+ * The arrows as they are drawn with `words` over them and under them: each
+ * as long as they need (`wordsNeed`, `withWordsNeed`), and one with several
+ * heads drawn out along its shaft for the words of each of its lines
+ * (lib/chem/arrowBranches `drawnOutFor`), by the same rule.
  */
-export function arrowsWithWords<A extends SchemeArrow & { id: number }>(
+export function drawnOutForWords<A extends LaidArrow & { id: number }>(arrows: readonly A[], words: readonly ArrowWords[], fontSize: number): A[] {
+  const need = wordsNeed(arrows.filter((a) => headsOf(a) === 1), words, fontSize);
+  return withWordsNeed(arrows, need).map((a) => (headsOf(a) > 1 ? drawnOutFor(a, words.filter((w) => w.arrow === a.id), ARROW_PAST_WORDS * fontSize, onArrowMiddle) : a));
+}
+
+/**
+ * The arrows as they are drawn with their words as `captionSet` sets them,
+ * in the labels' size `fontSize` and their set `set` (`drawnOutForWords`).
+ */
+export function arrowsWithWords<A extends LaidArrow & { id: number }>(
   arrows: readonly A[],
   captions: readonly (Words & { arrow?: number })[],
   fontSize: number,
@@ -1043,7 +1056,7 @@ export function arrowsWithWords<A extends SchemeArrow & { id: number }>(
       const s = wordsSet(c, { fontPx: fontSize, pointPx }, set);
       return { arrow: c.arrow, x: c.x, y: c.y, halfW: s.halfW, halfH: s.halfH };
     });
-  return withWordsNeed(arrows, wordsNeed(arrows, words, fontSize));
+  return drawnOutForWords(arrows, words, fontSize);
 }
 
 /** Words' marks with all their letters set as `r` says: bold, italics, a colour, raised or lowered - or (toggled) off where all have it. */

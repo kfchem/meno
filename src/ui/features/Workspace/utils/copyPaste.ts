@@ -20,8 +20,8 @@ import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { PICTURE_MEDIA, type PictureMedia } from "../../../../lib/picture/image";
 import { isMatte } from "../../../../lib/picture/matte";
 import { withRingStars, writeMolfile, writeMolfile3d } from "../../../../lib/chem/molWriter";
-import { arrowPoints } from "../../../../lib/chem/reactionScheme";
-import { ARROW_KINDS, ARROW_LONGER, ARROW_SETTINGS, WEIGHT_SHARE, type ArrowLook } from "../../../../lib/chem/reactionArrow";
+import { arrowReach } from "../../../../lib/chem/arrowBranches";
+import { ARROW_KINDS, ARROW_LONGER, ARROW_SETTINGS, branchable, WEIGHT_SHARE, type ArrowBranch, type ArrowCorner, type ArrowLook } from "../../../../lib/chem/reactionArrow";
 import { acceptValue, fieldOf, isTypefaceName } from "../../../../lib/chem/styleFields";
 import { fragmentOf, partOf } from "../chem/cleanUp";
 import { forFlatReaders } from "../chem/drawing";
@@ -143,7 +143,7 @@ export function schemeAmong(drawn: Drawn, ids: Set<number>): { arrows: Arrow[]; 
   const reach = NOMINAL_BOND_LENGTH / 2;
   const within = (p: Pt) => p.x >= x0 - reach && p.x <= x1 + reach && p.y >= y0 - reach && p.y <= y1 + reach;
   // (its ends and the corners it turns at, all of them)
-  const arrows = (drawn.arrows ?? []).filter((a) => arrowPoints(a).every(within));
+  const arrows = (drawn.arrows ?? []).filter((a) => arrowReach(a).every(within));
   // (and words that belong to a structure taken whole, however far - free words, and words over an arrow, only by where they are)
   const tied = new Set(tiedAmong({ model: drawn, captions: drawn.captions }, ids).map((c) => c.id));
   return {
@@ -255,8 +255,23 @@ const isEntry = (v: unknown): boolean => typeof v === "object" && v !== null && 
 /** A colour as Meno keeps one: #rrggbb. */
 export const isColour = (v: unknown): v is string => typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v);
 
-/** The most corners an arrow is read with. */
+/** The most corners an arrow is read with - its line, and each branch of it - and the most branches. */
 const CORNERS_MOST = 64;
+const BRANCHES_MOST = 32;
+
+/** The corners of an arrow's line, or of a branch of it, as a file gives them: those that read. */
+const cornersRead = (corners: unknown): ArrowCorner[] =>
+  Array.isArray(corners) ? corners.filter((c) => c && isNum(c.along) && isNum(c.across)).slice(0, CORNERS_MOST).map((c) => ({ along: c.along, across: c.across })) : [];
+
+/** An arrow's branches as a file gives them: those that leave its line somewhere along it and go to a point. */
+const branchesRead = (branches: unknown): ArrowBranch[] =>
+  (Array.isArray(branches) ? branches : [])
+    .filter((b) => b && isNum(b.leaves) && b.leaves >= 0 && b.leaves <= 1 && cornersRead([b.to]).length > 0)
+    .slice(0, BRANCHES_MOST)
+    .map((b) => {
+      const corners = cornersRead(b.corners);
+      return { leaves: b.leaves, ...(corners.length ? { corners } : {}), to: cornersRead([b.to])[0] };
+    });
 
 /**
  * What an arrow sets for itself, as a file gives it: only the arrow's own
@@ -278,11 +293,13 @@ function arrowLookOf(look: unknown): ArrowLook | null {
   return Object.keys(out).length ? (out as ArrowLook) : null;
 }
 
-/** An arrow as it reads: its kind, heads, longer line, dashes, weight, corners, colour and what it sets for itself kept only where each is one Meno knows. */
+/** An arrow as it reads: its kind, heads, longer line, dashes, weight, corners, branches, colour and what it sets for itself kept only where each is one Meno knows. */
 function withArrowForm(a: Arrow): Arrow {
-  const { kind, heads, full, longer, dash, weight, corners, color, look, ...rest } = a;
+  const { kind, heads, full, longer, dash, weight, corners, branches, color, look, ...rest } = a;
   const own = arrowLookOf(look);
-  const turns = Array.isArray(corners) ? corners.filter((c) => c && isNum(c.along) && isNum(c.across)).slice(0, CORNERS_MOST).map((c) => ({ along: c.along, across: c.across })) : [];
+  const turns = cornersRead(corners);
+  // (none on an arrow of a kind that has none: lib/chem/reactionArrow `branchable`)
+  const more = branchable({ kind: ARROW_KINDS.includes(kind as never) ? kind : undefined, heads }) ? branchesRead(branches) : [];
   return {
     ...rest,
     ...(ARROW_KINDS.includes(kind as never) ? { kind } : {}),
@@ -292,6 +309,7 @@ function withArrowForm(a: Arrow): Arrow {
     ...(dash === true ? { dash: true as const } : {}),
     ...(weight && weight in WEIGHT_SHARE ? { weight } : {}),
     ...(turns.length ? { corners: turns } : {}),
+    ...(more.length ? { branches: more } : {}),
     ...(isColour(color) ? { color } : {}),
     ...(own ? { look: own } : {}),
   };
@@ -1133,7 +1151,7 @@ function boundingPoints(drawn: Drawn): Pt[] {
   const flow = drawn.flow ? partsBounds(drawn.flow) : null;
   return [
     ...drawn.atoms,
-    ...(drawn.arrows ?? []).flatMap((a) => arrowPoints(a)),
+    ...(drawn.arrows ?? []).flatMap((a) => arrowReach(a)),
     ...(drawn.pluses ?? []),
     ...(drawn.captions ?? []),
     ...(drawn.molecules3d ?? []).map((m) => m.at),

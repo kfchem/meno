@@ -228,6 +228,61 @@ describe("an arrow's kinds, heads, dashes, weight and corners", () => {
   });
 });
 
+describe("an arrow with branches, as it is drawn", () => {
+  const from = { x: -6, y: 0 };
+  const to = { x: 6, y: 0 };
+  // (a branch a third of the way along, down 7 and on to under the point)
+  const branches = [{ leaves: 1 / 3, corners: [{ along: 1 / 3, across: -7 }], to: { along: 1, across: -7 } }];
+  const heads = (pieces: P[][]) => pieces.filter((o) => o.length === 3 || o.length === 4).filter((o) => Math.max(...o.map((q) => q.x)) > 5.9);
+  const xs = (o: P[]) => o.map((q) => q.x);
+
+  it("is the plain arrow it was, and a line and a head of the same size for the branch: the branch from the middle of the arrow's line", () => {
+    const pieces = arrowPieces(from, to, { branches }, plain);
+    expect(pieces[0]).toEqual(arrowOutline(from, to, plain));
+    expect(pieces).toHaveLength(3);
+    const [, line, head] = pieces;
+    expect(inside(line, { x: -2, y: -3 })).toBe(true);
+    expect(inside(line, { x: 2, y: -7 })).toBe(true);
+    expect(Math.max(...line.map((q) => q.y))).toBeCloseTo(0, 9);
+    expect(Math.max(...xs(head))).toBeCloseTo(6, 9);
+    expect(Math.max(...xs(head)) - Math.min(...xs(head))).toBeCloseTo(plain.headLength, 9);
+    expect((Math.max(...head.map((q) => q.y)) + Math.min(...head.map((q) => q.y))) / 2).toBeCloseTo(-7, 9);
+  });
+
+  it("is dashed, thick and turned with every one of its lines", () => {
+    const dashed = arrowPieces(from, to, { branches, dash: true }, plain);
+    // (dashes on the arrow's own line and on the branch - and one that runs up to where the branch leaves, and one on from there)
+    expect(dashed.filter((o) => o.every((q) => Math.abs(q.y) < 0.5)).length).toBeGreaterThan(4);
+    expect(dashed.filter((o) => o.every((q) => q.y < -6.5)).length).toBeGreaterThan(3);
+    expect(dashed.some((o) => inside(o, { x: -2.05, y: 0 }))).toBe(true);
+    expect(dashed.some((o) => inside(o, { x: -1.95, y: 0 }))).toBe(true);
+    const wide = (w?: "thick") => {
+      const o = arrowPieces(from, to, { branches, weight: w }, plain).find((q) => inside(q, { x: 2, y: -7 }))!;
+      const [low, high] = acrossAt(o, 2);
+      return high - low;
+    };
+    expect(wide("thick")).toBeGreaterThan(1.5 * wide());
+    const turned = arrowPieces(from, to, { branches, corners: [{ along: 0.7, across: 0 }, { along: 0.7, across: 3 }, { along: 0.9, across: 3 }] }, plain);
+    expect(turned.some((o) => inside(o, { x: 2, y: -7 }))).toBe(true);
+    expect(turned.some((o) => inside(o, { x: 2.4, y: 2 }))).toBe(true);
+  });
+
+  it("has no head larger than its branch, and nothing for a branch of no length", () => {
+    const short = arrowPieces(from, to, { branches: [{ leaves: 0.5, to: { along: 0.5, across: -plain.headLength / 2 } }] }, plain);
+    const low = short.flat().reduce((m, q) => Math.min(m, q.y), 0);
+    expect(low).toBeCloseTo(-plain.headLength / 2, 9);
+    expect(Math.max(...short.slice(1).flat().map((q) => q.y))).toBeLessThanOrEqual(1e-9);
+    expect(arrowPieces(from, to, { branches: [{ leaves: 0.5, to: { along: 0.5, across: 0 } }] }, plain)).toEqual([arrowOutline(from, to, plain)]);
+  });
+
+  it("is none of an equilibrium's, a retrosynthetic, a crossed-out, a dipole or a two-headed arrow", () => {
+    for (const form of [{ kind: "equilibrium" }, { kind: "retrosynthetic" }, { kind: "noReaction" }, { kind: "dipole" }, { heads: 2 }] as ArrowForm[]) {
+      expect(arrowPieces(from, to, { ...form, branches }, plain)).toEqual(arrowPieces(from, to, form, plain));
+      expect(heads(arrowPieces(from, to, { ...form, branches }, plain)).some((o) => o.every((q) => q.y < -5))).toBe(false);
+    }
+  });
+});
+
 describe("an equilibrium's lines of two lengths", () => {
   // (along x from 0 to 10: the line to the point above, the line back below)
   const span = (o: P[]) => [Math.min(...o.map((p) => p.x)), Math.max(...o.map((p) => p.x))].map((x) => Math.round(x * 1e6) / 1e6);

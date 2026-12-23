@@ -1806,6 +1806,8 @@ export type EditorState = {
   togglePushSel: (id: number) => void;
   /** The reaction arrow under the pointer: its menu is the one a right-click opens. */
   hoveredArrow: number | null;
+  /** Which of a branched arrow's heads is under the pointer, by the line to it alone: none on what its heads share, or on an arrow with one (lib/chem/arrowBranches). */
+  hoveredHead: number | null;
   /** The "+" under the pointer, likewise. */
   hoveredPlus: number | null;
   /** The words under the pointer, likewise. */
@@ -2608,7 +2610,7 @@ export type EditorState = {
   putHaworth: (at: { x: number; y: number }) => void;
   setHoveredFromId: (id: number) => void;
   clearHovered: () => void;
-  setHoveredArrow: (id: number | null) => void;
+  setHoveredArrow: (id: number | null, head?: number | null) => void;
   setHoveredPlus: (id: number | null) => void;
   clearAtomHover: () => void;
   clearBondHover: () => void;
@@ -2768,7 +2770,11 @@ export type EditorState = {
   /** An arrow drawn from a point to its point, as one step; its id. */
   addArrowBetween: (from: { x: number; y: number }, to: { x: number; y: number }) => number;
   /** An arrow moved or reshaped; a run of changes in one gesture - a drag - is one step. */
-  updateArrow: (id: number, patch: Partial<Arrow>, gesture?: string) => void;
+  /** An arrow changed in place - an end, a head or a corner of it dragged: `wordsBy`, which of its heads each of its words goes with (document `updateArrow`). */
+  updateArrow: (id: number, patch: Partial<Arrow>, gesture?: string, wordsBy?: ReadonlyMap<number, number | null>) => void;
+  /** One more head on an arrow, on a branch of its line; and one of them taken away (document `addArrowHead`, `removeArrowHead`). */
+  addArrowHead: (id: number) => void;
+  removeArrowHead: (id: number, head: number) => void;
   /**
    * An arrow dragged by itself: moved to `at`, its words left where they stand - over it (`links`, by word, the arrow's id) or let go
    * of it (null) - a run of them in one gesture one step (document `arrowMovedAlone`).

@@ -2,7 +2,8 @@ import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { marksOf, stylesOf, wordsSet } from "../../../../lib/chem/captions";
 import { labelSetOf } from "../../../../lib/chem/layout2d";
 import { isNotStatedText } from "../../../../lib/chem/ligandsNotStated";
-import { compoundNumberTyped, compoundsInReadingOrder, stepNumbered, stepSides } from "../../../../lib/chem/reactionScheme";
+import { compoundNumberTyped, compoundsInReadingOrder, stepNumbered } from "../../../../lib/chem/reactionScheme";
+import { headLines, headSides } from "../../../../lib/chem/arrowBranches";
 import { DEFAULT_STYLE_CHOICE, styleOf, type StyleChoice } from "../../../../lib/chem/style";
 import { partOf } from "../chem/cleanUp";
 import { identityOfDrawn, labelsDrawnOut } from "../chem/identityOf";
@@ -16,7 +17,8 @@ import { drawnStructureBox } from "./tiedCaptions";
  * ordinary words under its structure that belong to it (utils/tiedCaptions)
  * and are marked as its number (`Caption.number`). Which structures are a
  * step's is read from where they lie, each time (lib/chem/reactionScheme
- * `stepSides`); nothing is kept on an arrow. The numbers are written once,
+ * `stepSides`; lib/chem/arrowBranches `headSides`, past each head of a
+ * branched arrow); nothing is kept on an arrow. The numbers are written once,
  * as asked, and never kept in step: asked again, the numbers written before
  * are written anew where they stand. A scheme is numbered from the number
  * asked (`from`): 5 gives 5, 6, 7; what it was numbered from is read again
@@ -27,7 +29,14 @@ type Page = { model: Model; arrows: readonly Arrow[]; pluses: readonly Plus[]; c
 
 const ROW = NOMINAL_BOND_LENGTH / 2;
 
-const sidesOf = (page: Page, arrow: Arrow) => stepSides(page.model, arrow, page.pluses, NOMINAL_BOND_LENGTH);
+/** The compounds on an arrow's sides - past each of its heads, where it has several, in the order they lie: one step of the scheme, the compound at its tail before what it gives. */
+const sidesOf = (page: Page, arrow: Arrow) => {
+  const { reactants, heads } = headSides(page.model, arrow, page.pluses, NOMINAL_BOND_LENGTH);
+  return { reactants, products: heads.flatMap((h) => h.products) };
+};
+
+/** Where an arrow stands among a scheme's rows: its middle; a branched arrow's, its shaft's. */
+const rowOf = (a: Arrow) => headLines(a).find((l) => l.head == null)?.line ?? a;
 
 /**
  * The arrows of the scheme `arrow` is of, by id, in the page's order: with
@@ -90,7 +99,7 @@ export function numberedFrom(page: Page, arrows: readonly number[]): number {
  * own. In the order of their numbers.
  */
 export function compoundNumbers(page: Page, arrows: readonly number[], from = 1): { ids: number[]; number: number }[] {
-  const steps = page.arrows.filter((a) => arrows.includes(a.id) && stepNumbered(a)).map((a) => ({ at: { x: a.x, y: a.y }, ...sidesOf(page, a) }));
+  const steps = page.arrows.filter((a) => arrows.includes(a.id) && stepNumbered(a)).map((a) => ({ at: { x: rowOf(a).x, y: rowOf(a).y }, ...sidesOf(page, a) }));
   const drawings = new Map<string, number[]>();
   const keyOf = new Map<string, string>();
   const key = (ids: number[]): string => {

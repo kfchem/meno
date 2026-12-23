@@ -34,7 +34,8 @@ import type { Arrow, Caption, EditorState, Model, Molecule3D, Turn3D } from "../
 import { placesOf, valueOf } from "../utils/edit3d";
 import { kindOf } from "../utils/measure3d";
 import { stylesOf } from "../../../../lib/chem/captions";
-import { arrowEnds, betweenStructures, stepSides } from "../../../../lib/chem/reactionScheme";
+import { arrowEnds, betweenStructures } from "../../../../lib/chem/reactionScheme";
+import { arrowLines, headSides, wordsHead } from "../../../../lib/chem/arrowBranches";
 import type { ArrowKind, ArrowLonger } from "../../../../lib/chem/reactionArrow";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { readRef } from "../../../../lib/chem/reference";
@@ -376,21 +377,40 @@ function wordsRead(s: InScope, c: Caption) {
 /**
  * A reaction arrow in full: its kind, heads, lengths, line and colour where not as first drawn; where its tail and its point lie; its words, by
  * name; and the structures in scope that lie at its tail and past its point, as Meno reads them from where things lie now (lib/chem/
- * reactionScheme `stepSides`) - none for a dipole arrow, which stands by a molecule - nothing kept on the arrow.
+ * reactionScheme `stepSides`) - none for a dipole arrow, which stands by a molecule - nothing kept on the arrow. One with several heads,
+ * by branches: for each head, in reading order, its point, its words and what lies past it (lib/chem/arrowBranches `headSides`).
  */
 function arrowRead(d: WorkspaceDocument, s: InScope, id: number) {
   const a = d.arrows.find((x) => x.id === id)!;
   const { from, to } = arrowEnds(a);
-  const sides = betweenStructures(a) ? stepSides(d.model, a, d.pluses, NOMINAL_BOND_LENGTH) : { reactants: [], products: [] };
+  const sides = betweenStructures(a) ? headSides(d.model, a, d.pluses, NOMINAL_BOND_LENGTH) : { reactants: [], heads: [] };
   const named = (side: number[][]) => [...new Set(side.flatMap((ids) => ids.flatMap((at) => structureHolding(s, at) ?? [])))].map((n) => seenId("structure", n));
+  const { line, branches } = arrowLines(a);
+  const points = [line, ...branches].map((l) => l[l.length - 1]);
+  const words = (d.captions ?? []).filter((c) => c.arrow === id);
+  const wordsRead = (by: typeof words) => by.map((c) => ({ ref: refText({ thing: "caption", id: c.id }), text: c.text }));
+  if (points.length > 1)
+    return {
+      ref: refText({ thing: "arrow", id }),
+      ...arrowFormSaid(a),
+      tail: { x: placed(from.x), y: placed(from.y) },
+      words: wordsRead(words.filter((c) => wordsHead(a, c) == null)),
+      atTail: named(sides.reactants),
+      branches: sides.heads.map(({ head, products }) => ({
+        point: { x: placed(points[head].x), y: placed(points[head].y) },
+        words: wordsRead(words.filter((c) => wordsHead(a, c) === head)),
+        pastPoint: named(products),
+      })),
+      meaning: "Several heads: each a reaction of its own, from what is at the tail to what is past that head",
+    };
   return {
     ref: refText({ thing: "arrow", id }),
     ...arrowFormSaid(a),
     tail: { x: placed(from.x), y: placed(from.y) },
     point: { x: placed(to.x), y: placed(to.y) },
-    words: (d.captions ?? []).filter((c) => c.arrow === id).map((c) => ({ ref: refText({ thing: "caption", id: c.id }), text: c.text })),
+    words: wordsRead(words),
     atTail: named(sides.reactants),
-    pastPoint: named(sides.products),
+    pastPoint: named(sides.heads.flatMap((h) => h.products)),
   };
 }
 

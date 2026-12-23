@@ -24,6 +24,8 @@ const ROUND = (v: number) => String(Math.round(v * 100) / 100);
 
 /** A reaction arrow's: what it is, its heads - one or two; an equilibrium's half or full; none to choose for a retrosynthetic or a dipole arrow - which of an equilibrium's lines is the longer, and how heavy its line is. */
 export function arrowChoices(arrow: {
+  /** Several heads, by branches: of a reaction arrow's kind, with a head at each point - neither chosen. */
+  branched?: boolean;
   kind: ArrowKind | null;
   setKind: (kind: ArrowKind | null) => void;
   heads: 1 | 2;
@@ -74,8 +76,8 @@ export function arrowChoices(arrow: {
     ] as const
   ).map(([w, name]) => ({ name, on: arrow.weight === w, pick: () => arrow.setWeight(w) }));
   return [
-    { name: "Kind", now: nowOf(kinds, "Reaction arrow"), options: kinds },
-    ...(heads.length ? [{ name: "Heads", now: nowOf(heads, ""), options: heads }] : []),
+    ...(arrow.branched ? [] : [{ name: "Kind", now: nowOf(kinds, "Reaction arrow"), options: kinds }]),
+    ...(heads.length && !arrow.branched ? [{ name: "Heads", now: nowOf(heads, ""), options: heads }] : []),
     ...(lengths.length ? [{ name: "Lengths", now: nowOf(lengths, "Even"), options: lengths }] : []),
     { name: "Line", now: nowOf(weights, "Regular"), options: weights },
   ];

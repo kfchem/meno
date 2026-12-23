@@ -1045,6 +1045,19 @@ describe("a thing's menu holds only its own rows (docs/EDITOR-2D.md, *What a rig
     expect(bent.listed).toEqual(["Kind", "Heads", "Line", "Dashed line", "Straighten", "Arrow style…"]);
   });
 
+  it("a reaction arrow that can have more heads: Add a head; with several, no Kind and no Heads row, and on the line to one of them, Remove this head - which is what the Delete key takes there", () => {
+    const plain = { kind: null, setKind: none, heads: 1, setHeads: none, full: false, setFull: none, longer: "even", setLonger: none, dash: false, setDash: none, weight: "regular", setWeight: none, onAddHead: none };
+    const [at, own] = one("arrow", "This arrow");
+    const rows = (arrow: object) => menu(at, { ...selection, ...own, onColour: none, arrow: arrow as never });
+    expect(rows(plain).listed).toEqual(["Add a head", "Kind", "Heads", "Line", "Dashed line", "Arrow style…"]);
+    const several = { ...plain, branched: true, onStraighten: none };
+    expect(rows(several).listed).toEqual(["Add a head", "Line", "Dashed line", "Straighten", "Arrow style…"]);
+    const onOne = rows({ ...several, onRemoveHead: { run: none, byKey: true } });
+    expect(onOne.listed).toEqual(["Remove this head", "Add a head", "Line", "Dashed line", "Straighten", "Arrow style…"]);
+    // (Delete arrow, the whole of it, is there still)
+    expect(onOne.rows.flat()).toContain("Delete arrow");
+  });
+
   it("an arrow between atoms: its heads and how they are drawn, each one row; dashed; laid as Meno lays it where set by hand", () => {
     const link = { heads: [true, false] as const, setHeads: none, filled: true, setFilled: none, dash: false, setDash: none };
     const m = menu(target({ kind: "push", id: 1 }), { ...selection, onColour: none, link });

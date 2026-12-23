@@ -10,7 +10,7 @@
 import type { WorkspaceDocument } from "../document";
 import type { WorkflowStep } from "../store/types";
 import { pdfRoom } from "../../../../lib/pdf/layout";
-import { arrowPoints } from "../../../../lib/chem/reactionScheme";
+import { arrowReach } from "../../../../lib/chem/arrowBranches";
 import { relationAtoms } from "../../../../lib/chem/relation";
 import { styleOf } from "../../../../lib/chem/style";
 import { editorLayoutOptions } from "../layoutOptions";
@@ -139,7 +139,7 @@ export function leftRoom(before: WorkspaceDocument, after: WorkspaceDocument, sc
       if (out([atomsNow.get(b.a), atomsNow.get(b.b)].filter((p) => !!p))) return true;
     }
   }
-  if (out(placedAnew(before.arrows, after.arrows, arrowPoints))) return true;
+  if (out(placedAnew(before.arrows, after.arrows, arrowReach))) return true;
   if (out(placedAnew(before.pluses, after.pluses, (p) => [{ x: p.x, y: p.y }]))) return true;
   const opts = editorLayoutOptions(styleOf(after.style));
   if (out(placedAnew(before.captions, after.captions, (c) => corners(captionBox(c, opts))))) return true;

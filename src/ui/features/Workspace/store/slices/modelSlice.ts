@@ -1273,8 +1273,16 @@ export const createModelSlice = (
     doc.edit("change arrow", (d) => ops.setArrowForm(d, ids, patch), gesture ? { coalesceKey: `arrow-form:${gesture}` } : undefined);
   },
 
-  updateArrow: (id: number, patch: Partial<Arrow>, gesture?: string) => {
-    doc.edit("move arrow", (d) => ops.updateArrow(d, id, patch), gesture ? gestureStep(`arrow:${id}:${gesture}`) : { coalesceKey: `arrow:${id}:` });
+  addArrowHead: (id: number) => {
+    doc.edit("add a head", (d) => ops.addArrowHead(d, id));
+  },
+
+  removeArrowHead: (id: number, head: number) => {
+    doc.edit("remove a head", (d) => ops.removeArrowHead(d, id, head));
+  },
+
+  updateArrow: (id: number, patch: Partial<Arrow>, gesture?: string, wordsBy?: ReadonlyMap<number, number | null>) => {
+    doc.edit("move arrow", (d) => ops.updateArrow(d, id, patch, wordsBy), gesture ? gestureStep(`arrow:${id}:${gesture}`) : { coalesceKey: `arrow:${id}:` });
   },
 
   moveArrowAlone: (id: number, at: { x: number; y: number }, links: ReadonlyMap<number, number | null>, gesture: string) => {
