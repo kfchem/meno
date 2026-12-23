@@ -58,8 +58,8 @@ type Line = { a: Point; b: Point; w: number; ink?: string; dash: boolean; of: ob
 /** What may be a head: its outline's points, whether it is open, what it was drawn as - and, a wedge, from its wide end to its narrow one. */
 type HeadShape = { pts: Point[]; open: boolean; of: object[]; axis?: { base: Point; tip: Point } };
 
-/** A head found at a line's end: its point, whole or half (and on which side of the line, as the page has it), how long, what it was drawn as, and - filled - its outline. */
-type Head = { tip: Point; side: 0 | 1 | -1; open: boolean; length: number; of: object[]; outline?: Point[] };
+/** A head found at a line's end: its point, whole or half (and on which side of the line, as the page has it), how long, what it was drawn as, and - filled - its outline; or that it is one stroke back from the end (`barb`). */
+type Head = { tip: Point; side: 0 | 1 | -1; open: boolean; length: number; of: object[]; outline?: Point[]; barb?: true };
 
 /** Points' hull, anticlockwise as the page's y goes down. */
 function hull(pts: readonly Point[]): Point[] {
@@ -176,8 +176,9 @@ function headAt(e: Point, u: Point, w: number, shapes: readonly HeadShape[], bar
     const i = ts.indexOf(Math.max(...ts));
     const tip = h.pts[i];
     const length = ts[i] - Math.min(...ts);
-    // (a head may be small beside the bonds - a twelfth of a bond long, in some reaction drawings - but not under two of its lines' widths)
-    if (length < Math.min(0.08 * bond, 2 * w) || length > 1.1 * bond) continue;
+    // (a head may be small beside the bonds - a twelfth of a bond long, in some reaction drawings - but not under two of its lines' widths;
+    //  one hardly longer than its line is wide is the piece that joins two thick lines at an atom)
+    if (length < Math.max(1.2 * w, Math.min(0.08 * bond, 2 * w)) || length > 1.1 * bond) continue;
     // (its point ahead of the end, or at it, on the line; its back by the end)
     if (ts[i] < -tol || Math.min(...ts) > 0.35 * length + tol || ts[i] > 1.4 * length + tol) continue;
     if (Math.abs(cs[i]) > Math.max(0.18 * length, 1.5 * w)) continue;
@@ -207,7 +208,7 @@ function headAt(e: Point, u: Point, w: number, shapes: readonly HeadShape[], bar
     const v = unit(near, far);
     const back = -dot(v, u);
     if (back < Math.cos((50 * Math.PI) / 180) || back > Math.cos((10 * Math.PI) / 180)) continue;
-    return { tip: e, side: cross(u, v) > 0 ? 1 : -1, open: true, length: back * len(s), of: [s] };
+    return { tip: e, side: cross(u, v) > 0 ? 1 : -1, open: true, length: back * len(s), of: [s], barb: true };
   }
   return null;
 }
@@ -378,6 +379,11 @@ export function arrowsOf(shapes: Shapes, letters: readonly FigureLetter[], bond:
     ...shapes.wedges.filter((x: Wedge) => x.outline && dist(x.tip, x.base) < 1.2 * bond && !atCentre(x)).map((x): HeadShape => ({ pts: hull(x.outline!), open: false, of: [x], axis: { base: x.base, tip: x.tip } })),
     ...shapes.blobs
       .filter((b: Blob) => b.parts.length === 1 && Math.max(b.box[2] - b.box[0], b.box[3] - b.box[1]) < 1.2 * bond && Math.max(b.box[2] - b.box[0], b.box[3] - b.box[1]) > 0.06 * bond)
+      // (a bar - a hash's line, thick - is no head, whichever corner points along the line)
+      .filter((b) => {
+        const n = narrowestBox(b.pts);
+        return b.curved || n.long < 1.2 * n.short || Math.abs(area(b.pts)) < 0.9 * n.long * n.short;
+      })
       .map((b): HeadShape => {
         const h = hull(b.pts);
         return { pts: h, open: area(b.pts) < 0.5 * area(h), of: [b] };
@@ -489,14 +495,18 @@ export function arrowsOf(shapes: Shapes, letters: readonly FigureLetter[], bond:
       // (back along it: through a corner where one line, and only one, goes on from its end)
       const chain: Line[] = [l];
       const path: Point[] = [e, from];
+      let joint = false;
       for (;;) {
         const end = path[path.length - 1];
         const on = linesNear(end).filter((m) => !chain.includes(m) && !taken(m) && !head.of.some((o) => m.of.includes(o)) && (dist(m.a, end) < near || dist(m.b, end) < near));
+        joint = on.length > 1;
         if (on.length !== 1) break;
         const m = on[0];
         chain.push(m);
         path.push(dist(m.a, end) < near ? m.b : m.a);
       }
+      // (a single barb, and a tail where two lines or more meet: a structure's bond, the barb the next one, cut short at its label)
+      if (joint && head.barb) continue;
       path.reverse();
       // (as long as a bond or so at least, its head and its point with it; its head the lesser part)
       const total = path.slice(1).reduce((s, p, i) => s + dist(path[i], p), 0) + dist(e, head.tip);

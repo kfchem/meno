@@ -1561,6 +1561,10 @@ it where it lies out of view.
   going straight on into its triple bond's middle line is another. So is a wedge drawn in
   two colours: a filled four-cornered shape of another colour going on
   from its wide end, the same way and wider, is its wide half. A wedge
+  drawn with thick lines ends as wide as a line, near half its wide end: a
+  filled shape of four to six corners, one edge as long as the figure's
+  lines are wide, widening from it to half as wide again or more, is a
+  wedge, where its shape alone would not tell it from a bar. A wedge
   filled and then stroked round - as RDKit draws one, its outline a path
   of its own in the PDF - has its edges as its own: a line from one of
   its corners to another is no bond. A short line with both its ends by
@@ -1613,7 +1617,12 @@ it where it lies out of view.
   arrow is a panel framing part of the scheme, whose words are kept.
   Where every line is drawn short between labels - a metal's bonds, Pt to
   N and Cl - each is measured on to the middles of the letters it is cut
-  short of.
+  short of. Where more than half of the lines of the length found are cut
+  short at a label - a chain of amides, a sugar - that length is a cut
+  bond's, and the bond is taken from the lines that run from corner to
+  corner, two at the least and none over 2.2 times as long: measured by
+  its cut lines, a structure's whole bonds came out too long to be one
+  bond, and a carbon more was read.
 - **Bonds**:
   - a line stroked, or a thin box filled, is a single bond, and a line
     much thicker than the rest - at least 1.8 times: a perspective drawing's
@@ -1700,14 +1709,18 @@ it where it lies out of view.
     through its joints' dots, are two; and a hash's narrow end set off
     from its atom, its first line taken as a joint's or stopping short,
     is carried on to the bond end it points at, under half a bond on -
-    such a hash may be two lines. Two hashes drawn end to end at an atom,
+    such a hash may be two lines; and so may one between an atom and a label
+    that reads (an OH, an NH2; an H's may be one line), cut back at the
+    label, and one bar of a thick hash is still a line across it. Two hashes drawn end to end at an atom,
     the one's wide end where the next one's narrow end starts, their lines
     near enough one way to be taken together, are two as well: a hash longer
     than 1.4 bonds is cut where its lines, growing toward one end, fall
     under three fifths of the one before at once, and each piece is read as
     a hash of its own (2026-11-26: such a pair in a cage was read as one
     hash through its carbon, the ring at that carbon lost, with nothing
-    said); a long hash with no such fall is read as it is. In a picture, a
+    said); a long hash with no such fall is read as it is. Where the two go
+    off at an angle, the dot the second starts from goes with its lines: a
+    hash has its dots at its narrow end, never past its wide one. In a picture, a
     hash's widest line, where it meets the bonds at its atom, may be traced
     cut short; an end line shorter than the line inside it by more than a
     line's width, where the lines grow toward that end, is taken as cut, and
@@ -1725,7 +1738,12 @@ it where it lies out of view.
     passes across nothing (2026-11-26: in a picture, a bond ending where a
     double bond ends was carried on into a hash's bar lying on its line,
     a carbon too many, with nothing said); a line that does pass across
-    still breaks it where a third line ends beside the gap;
+    still breaks it where a third line ends beside the gap. Where two lines
+    side by side, a double bond's, pass across, the gap may be three
+    quarters of a bond (else the broken bond was lost, and two hydrogens
+    more were read); and a plain line cut short right at its atom, a bond
+    passing in front of it there, is carried on along its own line to the
+    atom;
   - a ring with a circle drawn in it is given its double bonds, as an
     aromatic ring is;
   - no line drawn wider than 1.2 times the figure's usual letter size -
@@ -1998,7 +2016,22 @@ it where it lies out of view.
   a mark over a rendering and a structure over a background cannot be
   told apart there, and the structure is kept (found in review). An ion
   alone over a picture is an atom alone, a mark.
-- **Marked as unsure**, rather than guessed silently:
+- **Marked as unsure**, rather than guessed silently (what is drawn at a
+  structure and read as nothing is said there, so that no bond, and with it
+  no two hydrogens, go amiss in silence):
+  - a line beside a single bond, along it, that was not taken for a double
+    bond's second line - further off than one is set, or aslant ("A line
+    drawn beside it is not read: it may be a double bond."); within a
+    sixteenth of a bond the two are one line, as above;
+  - a bond to a bare end all but along another from the same atom, within
+    17 degrees ("Drawn all but along another bond: it may be the second
+    line of a double bond.");
+  - a line, a wedge or a mark within a third of a bond of an atom, longer
+    than an eighth of a bond, that is no part of a bond, a label, a hash, a
+    bracket or a table read ("A line or a mark drawn at it is not read: a
+    bond may be missing.");
+  - a bare end with letters at it that read as no label ("Letters stand at
+    its end that are not read as its label: it is drawn as a carbon.");
   - a label nothing reads ("Xq" was not read as an element or a group);
   - a row of dashes along one line - three short lines or more, each a
     tenth to two fifths of a bond, evenly spaced, the gaps shorter than
@@ -2211,7 +2244,10 @@ being arrows.
   table marks where its compounds differ - is as wide there as 0.87 of
   it, and no head; nor is a dative bond's arrow, an atom at each end (a
   letter, or another line's end) - the structure's bond, *A dative bond*
-  (2026-11-20); nor is a letter drawn as its outline, round as a C or
+  (2026-11-20); nor is the piece that joins two thick lines at an atom,
+  hardly longer than its line is wide, nor a filled bar, a hash's line; nor
+  is a bond cut short at its label, by a line whose other end meets two
+  lines or more: a half head of one stroke has its arrow's tail in the open; nor is a letter drawn as its outline, round as a C or
   an O is, by a bond's end (2026-11-20).
   An arrow drawn as one filled outline, its line and its head in one
   shape, is read by how wide it is along its length, measured from its
