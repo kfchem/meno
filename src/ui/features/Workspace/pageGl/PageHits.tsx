@@ -2,6 +2,7 @@ import { useThree } from "@react-three/fiber";
 import { createContext, useContext, useEffect, useMemo, useRef, type ReactNode } from "react";
 import * as THREE from "three";
 import { CURSORS, setCursor, type CursorName } from "../../../theme/cursors";
+import { asksForMenu, IS_MAC } from "../../../../lib/doc/shortcuts";
 import { pageAtScreen } from "../utils/page";
 import { cursorChange, hitAt, type Hit, type Region } from "./hits";
 
@@ -185,7 +186,8 @@ export default function PageHits({ children }: { children?: ReactNode }) {
       const { hit, at } = find(e);
       if (!hit) return;
       e.stopImmediatePropagation();
-      if (e.button === 0) hit.on.down?.(hit.key, hit.part, at);
+      // (a press that asks for the menu - a Mac's Ctrl-press too - is the menu's alone)
+      if (e.button === 0 && !asksForMenu(e, IS_MAC)) hit.on.down?.(hit.key, hit.part, at);
     };
     const onMenu = (e: MouseEvent) => {
       if (!onCanvas(e)) return;
