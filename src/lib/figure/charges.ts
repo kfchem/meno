@@ -5,9 +5,11 @@
  * as filled outlines, as some papers have it: ONE filled ring, its outer and
  * its inner circle in one path, the sign another filled shape in its hole.
  * Read as the charge of the atom it is by, and nothing else: never a bond, a
- * hash's stroke, a scheme's "+" sign, nor a letter O.
+ * hash's stroke, a scheme's "+" sign, nor a letter O. Or the ring one circle
+ * stroked, the sign lines in it - or a letter, which the figure's words have
+ * (`circledSigns`).
  */
-import { narrowestBox, type Blob, type Point, type Shapes, type Stroke, type Wedge } from "./drawn";
+import { narrowestBox, type Blob, type Curve, type FigureLetter, type Point, type Shapes, type Stroke, type Wedge } from "./drawn";
 
 /** A charge drawn in a ring: its middle, its ring's radius, its sign, and what it is drawn with. */
 export type ChargeMark = { at: Point; r: number; charge: 1 | -1; of: object[] };
@@ -51,7 +53,7 @@ const BAR = 2.5;
 const BAR_FILL = 0.7;
 
 /** The circle nearest `points`, by least squares (x² + y² + Dx + Ey + F = 0); none for points all in a line. */
-function circleThrough(points: readonly Point[]): { at: Point; r: number } | null {
+export function circleThrough(points: readonly Point[]): { at: Point; r: number } | null {
   // (about their mean: there x and y sum to nothing, F is minus the mean x² + y², and D, E come of the 2 x 2 rest)
   const m = { x: points.reduce((t, p) => t + p.x, 0) / points.length, y: points.reduce((t, p) => t + p.y, 0) / points.length };
   let xx = 0, xy = 0, yy = 0, xz = 0, yz = 0, z = 0;
@@ -153,6 +155,7 @@ export function chargeMarks(shapes: Shapes, bond: number): ChargeMark[] {
   const groups = new Map<number, typeof pieces>();
   pieces.forEach((p, i) => groups.set(root(i), [...(groups.get(root(i)) ?? []), p]));
   const marks: ChargeMark[] = [...outlined];
+  const rings: { at: Point; r: number; of: object[] }[] = [];
   for (const ring of groups.values()) {
     if (ring.length < LEAST_PIECES) continue;
     // a ring: its pieces as far from its middle, round most of it
@@ -163,6 +166,14 @@ export function chargeMarks(shapes: Shapes, bond: number): ChargeMark[] {
     const angles = ring.map((q) => Math.atan2(q.p.y - at.y, q.p.x - at.x)).sort((a, b) => a - b);
     const gaps = angles.map((a, i) => (i ? a - angles[i - 1] : a + 2 * Math.PI - angles[angles.length - 1]));
     if (Math.max(...gaps) > OPEN) continue;
+    rings.push({ at, r, of: ring.map((q) => q.of) });
+  }
+  // (or one circle, stroked)
+  for (const c of shapes.curves) {
+    const ring = signRing(c, bond);
+    if (ring) rings.push({ ...ring, of: [c] });
+  }
+  for (const { at, r, of } of rings) {
     // its sign: one stroke across its middle, and another square to it for a "+" (however the page is turned)
     const inside = shapes.strokes.filter((s) => !s.outline && !taken.has(s) && dist(s.a, at) < 0.95 * r && dist(s.b, at) < 0.95 * r && dist(s.a, s.b) > 0.5 * r);
     if (inside.length < 1 || inside.length > 2 || inside.some((s) => dist(mid(s.a, s.b), at) > 0.3 * r)) continue;
@@ -171,9 +182,32 @@ export function chargeMarks(shapes: Shapes, bond: number): ChargeMark[] {
       const cos = ((s.b.x - s.a.x) * (t.b.x - t.a.x) + (s.b.y - s.a.y) * (t.b.y - t.a.y)) / (dist(s.a, s.b) * dist(t.a, t.b));
       if (Math.abs(cos) > 0.3) continue;
     }
-    marks.push({ at, r, charge: inside.length === 2 ? 1 : -1, of: [...ring.map((q) => q.of), ...inside] });
+    marks.push({ at, r, charge: inside.length === 2 ? 1 : -1, of: [...of, ...inside] });
   }
   return marks;
+}
+
+/** A closed curve that is a circle a charge's ring is as large as, its middle and radius; else null. */
+export function signRing(c: Curve, bond: number): { at: Point; r: number } | null {
+  if (!c.closed || c.pts.length < LEAST_PIECES) return null;
+  const ring = circleThrough(c.pts);
+  return ring && ring.r >= RING[0] * bond && ring.r <= RING[1] * bond && c.pts.every((p) => Math.abs(dist(p, ring.at) - ring.r) < ROUND * ring.r) ? ring : null;
+}
+
+/** The charges whose ring is a circle stroked and whose sign is a letter in it, a "+" or a minus, and those letters. */
+export function circledSigns(shapes: Shapes, letters: readonly FigureLetter[], bond: number): { marks: ChargeMark[]; letters: Set<FigureLetter> } {
+  const marks: ChargeMark[] = [];
+  const taken = new Set<FigureLetter>();
+  if (bond)
+    for (const c of shapes.curves) {
+      const ring = signRing(c, bond);
+      if (!ring) continue;
+      const inside = letters.filter((l) => dist({ x: (l.box[0] + l.box[2]) / 2, y: (l.box[1] + l.box[3]) / 2 }, ring.at) < ring.r);
+      if (inside.length !== 1 || !/^[+\-\u2212\u2013]$/.test(inside[0].c)) continue;
+      taken.add(inside[0]);
+      marks.push({ ...ring, charge: inside[0].c === "+" ? 1 : -1, of: [c] });
+    }
+  return { marks, letters: taken };
 }
 
 /** `shapes` without what the charges `marks` are drawn with. */
@@ -181,9 +215,10 @@ export function withoutMarks(shapes: Shapes, marks: readonly ChargeMark[]): Shap
   if (!marks.length) return shapes;
   const used = new Set(marks.flatMap((m) => m.of));
   return {
+    ...shapes,
     strokes: shapes.strokes.filter((s) => !used.has(s)),
     wedges: shapes.wedges.filter((w) => !used.has(w)),
-    curves: shapes.curves,
+    curves: shapes.curves.filter((c) => !used.has(c)),
     blobs: shapes.blobs.filter((b) => !used.has(b)),
   };
 }

@@ -40,8 +40,8 @@ export type Curve = { pts: Point[]; closed: boolean; w: number; ink?: string };
 /** A filled shape that is none of the above - a letter drawn as its outline, a dot, an arrow's head: its outlines, each closed, a hole within another where the path has one; its colour. */
 export type Blob = { pts: Point[]; parts: Point[][]; box: Box; curved: boolean; ink?: string; chain?: number };
 
-/** What a figure's paths make: strokes, wedges, curves and other shapes. */
-export type Shapes = { strokes: Stroke[]; wedges: Wedge[]; curves: Curve[]; blobs: Blob[] };
+/** What a figure's paths make: strokes, wedges, curves and other shapes; `charts`, how many charts' lines were taken out of them (lib/figure/charts). */
+export type Shapes = { strokes: Stroke[]; wedges: Wedge[]; curves: Curve[]; blobs: Blob[]; charts?: number };
 
 const dist = (p: Point, q: Point) => Math.hypot(p.x - q.x, p.y - q.y);
 

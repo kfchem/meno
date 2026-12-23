@@ -8,8 +8,10 @@
  * the likeliest way, and said (`unsure`).
  */
 import { shapeLetters, sureEnough, type GlyphShape, type ShapeLetter } from "./glyphs";
-import { chargeMarks, withoutMarks } from "./charges";
+import { chargeMarks, circledSigns, withoutMarks } from "./charges";
+import { withCurves, withoutCharts } from "./charts";
 import { endingNear } from "./near";
+import { bandsOf, withRounds } from "./rounds";
 import { ELEMENTS } from "../chem/elements";
 import { abbreviationStructure, VARIABLE_NAMES } from "../chem/abbreviations";
 import { narrowestBox, shapesOf, type Blob, type Box, type Curve, type FigureDrawn, type FigureLetter, type Point, type Shapes, type Stroke, type Wedge } from "./drawn";
@@ -60,7 +62,7 @@ export type ReadBond = {
 /** A figure read: its atoms and bonds, how long its bonds are drawn, in points, and the letters in it not read as labels. */
 /** A figure read: its atoms and bonds, how long its bonds are drawn, the letters no atom took - and the cells of a table drawn in it (`tableLines`), where one is. */
 /** `left.lines`, `left.triples`: lone single and triple lines about a bond long, not read as ethane or ethyne (`withoutStrays`); `left.marks`: the pieces and words drawn over its pictures, left out (lib/figure/scheme `marksOver`). */
-export type FigureRead = { atoms: ReadAtom[]; bonds: ReadBond[]; bond: number; left: { letters: FigureLetter[]; lines?: number; triples?: number; marks?: number }; table?: Box[] };
+export type FigureRead = { atoms: ReadAtom[]; bonds: ReadBond[]; bond: number; left: { letters: FigureLetter[]; lines?: number; triples?: number; marks?: number; charts?: number }; table?: Box[] };
 
 const dist = (p: Point, q: Point) => Math.hypot(p.x - q.x, p.y - q.y);
 const len = (s: { a: Point; b: Point }) => dist(s.a, s.b);
@@ -294,6 +296,28 @@ export function barBond(shapes: Shapes, letters: readonly FigureLetter[] = []): 
  */
 const BAND = 1.2;
 
+/** Shapes without the copies of a line, a wedge, a curve or a filled shape drawn again on itself: the same ink, seen once. */
+function withoutCopies(shapes: Shapes): Shapes {
+  const once = <T extends object>(all: T[], pts: (t: T) => Point[], of: (t: T) => string | null): T[] => {
+    const seen = new Set<string>();
+    const kept = all.filter((t) => {
+      const rest = of(t);
+      if (rest === null) return true;
+      const key = `${rest} ${pts(t).map((p) => `${p.x.toFixed(3)},${p.y.toFixed(3)}`).join(" ")}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+    return kept.length < all.length ? kept : all;
+  };
+  const ways = (a: Point, b: Point) => (a.x < b.x || (a.x === b.x && a.y <= b.y) ? [a, b] : [b, a]);
+  const strokes = once(shapes.strokes, (s) => ways(s.a, s.b), (s) => (s.outline || s.chain != null ? null : `${s.w.toFixed(3)} ${s.ink ?? ""} ${s.dash ?? ""}`));
+  const wedges = once(shapes.wedges, (w) => [w.tip, w.base], (w) => `${w.w.toFixed(3)} ${w.ink ?? ""}`);
+  const curves = once(shapes.curves, (c) => c.pts, (c) => `${c.closed} ${c.ink ?? ""}`);
+  const blobs = once(shapes.blobs, (b) => b.pts, (b) => (b.chain != null ? null : `${b.parts.length} ${b.ink ?? ""}`));
+  return strokes === shapes.strokes && wedges === shapes.wedges && curves === shapes.curves && blobs === shapes.blobs ? shapes : { ...shapes, strokes, wedges, curves, blobs };
+}
+
 /** How wide the disc over a line's end is at most, in the line's widths: its round end, or a joint. */
 const JOINT_DISC = 1.3;
 
@@ -313,15 +337,17 @@ function withoutJoints(shapes: Shapes): Shapes {
 
 /**
  * Shapes with their chains of bars told by `barBond`: kept as bonds, or given up (`outlineChains`); and without the lines drawn as bands
- * (`BAND`), wider than the figure's usual letter size allows a bond's - by its letters, where it has any -, and the discs over lines' ends
- * (`withoutJoints`).
+ * (`BAND`), wider than the figure's usual letter size allows a bond's - by its letters, where it has any -, what is drawn again on
+ * itself (`withoutCopies`), the discs over lines' ends (`withoutJoints`) and a chart's lines (`withoutCharts`), and with its curves and circles drawn in pieces each one curve (`withCurves`,
+ * `withRounds`).
  */
 export function sizedOutlines(shapes: Shapes, letters: readonly FigureLetter[] = []): Shapes {
   const sizes = letters.map((l) => l.size).sort((a, b) => a - b);
   const usual = sizes.length ? sizes[Math.floor(sizes.length / 2)] : 0;
-  const ends = withoutJoints(shapes);
+  const ends = withoutJoints(withoutCopies(shapes));
   const lined = usual ? { ...ends, strokes: ends.strokes.filter((s) => s.w <= BAND * usual) } : ends;
-  return outlineChains(lined, barBond(lined, letters));
+  const { shapes: drawn, charts } = withoutCharts(outlineChains(lined, barBond(lined, letters)), letters);
+  return { ...withRounds(withCurves(drawn), (s) => bondOf(s, letters)), ...(charts ? { charts } : {}) };
 }
 
 /**
@@ -871,6 +897,9 @@ const CUT_WITHIN = 0.5;
 /** A bond is drawn from corner to corner at most this many times as long as one cut back at its labels. */
 const CUT_MOST = 2.2;
 
+/** How long the filled piece at a joint of lines is at most, in the lines' widths (`figureBond`). */
+const JOINT_PIECE = 1.3;
+
 /**
  * How long a figure's bonds are drawn, from the shapes its paths make and
  * its letters: the length most of its lines that meet another share (a
@@ -902,7 +931,10 @@ export function figureBond(shapes: Shapes, letters: readonly FigureLetter[]): nu
   // (lines meeting, every one of them square - a frame, a graph's axes - and no wedge: no structure is drawn, no bond; a cyclobutane
   // drawn alone, a square, is so too)
   if (joined.length && !angled.length && !shapes.wedges.length) return 0;
-  const lengths = [...(joined.length ? joined : shapes.strokes).map(len), ...shapes.wedges.map((w) => dist(w.tip, w.base))].filter((l) => l <= most);
+  // (a joint's filled piece, at a line's end and hardly longer than the line is wide, is no wedge and no bond's length: a ring drawn alone has
+  // more of them than bonds)
+  const piece = (w: Wedge) => shapes.strokes.some((s) => dist(w.tip, w.base) <= JOINT_PIECE * s.w && [s.a, s.b].some((e) => Math.min(dist(e, w.tip), dist(e, w.base)) <= s.w));
+  const lengths = [...(joined.length ? joined : shapes.strokes).map(len), ...shapes.wedges.filter((w) => !piece(w)).map((w) => dist(w.tip, w.base))].filter((l) => l <= most);
   let found = bondLength(lengths, least);
   // (where every line of the length found meets the others only square - a frame's sides, round a graph or a part of the figure - it is
   // none: the length of the rest)
@@ -1154,11 +1186,55 @@ function variableName(w: Word): boolean {
   return VARIABLE_NAMES.has(own.map((l) => l.c).join("")) && rest.every((l) => /^[\d'\u2032\u2033]$/.test(l.c) || l.box[3] < own[0].box[3] - 0.4 * w.size);
 }
 
-/** How large a radical's dot is drawn at most, in bonds (at least half as wide again as a line). */
+/** How large a radical's dot is drawn at most, in bonds (at least half as wide again as a line); one larger, up to `LARGE_DOT`, is read as one and says so. */
 const DOT = 0.16;
+const LARGE_DOT = 0.32;
+/** How large a circle drawn on an atom is at most, in bonds from its middle, to stand for something there; a larger one is drawn round the atom, to point at it. */
+const SMALL_ROUND = 0.35;
+/** How far a charge's sign stands from the unlabelled atom it is written by at most, in bonds; a scheme's "+" stands further from a structure. */
+const SIGN_REACH = 0.65;
+/** What an atom with no label says with a sign by it, drawn in no ring. */
+export const SIGN_BY = "A plus or a minus stands by it: read as its charge.";
+/** What a labelled atom says with a minus by it that is read as no atom's charge. */
+export const SIGN_LEFT = "A minus stands by it: not read as a charge.";
+/** The unlabelled atom a sign at `at` is written by, the nearest within reach, or -1: none where a labelled one is nearer, or it lies on one. */
+export function signedCorner(at: Point, atoms: readonly ReadAtom[], bond: number): number {
+  let best = -1;
+  atoms.forEach((a, i) => {
+    if (dist(a, at) < SIGN_REACH * bond && (best < 0 || dist(a, at) < dist(atoms[best], at))) best = i;
+  });
+  return best >= 0 && !atoms[best].box && !atoms[best].label && !atoms.some((a) => a.box && fromBox(at, a.box) < dist(atoms[best], at)) ? best : -1;
+}
+/** How many short lines in a ring are no chance: a circle's dashes. */
+const DASHES = 6;
+/** What an atom says with a "+" close by it that may join its structure to what stands across it. */
+export const SIGN_BETWEEN = "A plus stands close by it: read as the reaction's plus sign, not as a charge.";
+/** How far past a "+", in bonds, something it may join a structure to stands. */
+const JOINED_BY = 4;
+/** Whether a "+" by an atom has something across it, on its line, that it may join the atom's structure to: an atom of another one, or a word (`boxes`). */
+export function joinsAcross(at: Point, by: number, atoms: readonly ReadAtom[], bonds: readonly ReadBond[], boxes: readonly Box[], bond: number): boolean {
+  const way = Math.sign(at.x - atoms[by].x);
+  const across = (p: Point) => (p.x - at.x) * way > 0 && Math.abs(p.x - at.x) < JOINED_BY * bond && Math.abs(p.y - at.y) < bond;
+  const own = new Set([by]);
+  for (let grown = true; grown; ) {
+    grown = false;
+    for (const b of bonds) if (own.has(b.a) !== own.has(b.b)) grown = !!own.add(b.a).add(b.b);
+  }
+  return atoms.some((a, i) => !own.has(i) && across(a)) || boxes.some((b) => across(centre(b)) && !atoms.some((a, i) => own.has(i) && a.box === b));
+}
+/** What an atom says with a short line by it that is no part of it. */
+export const MINUS_BY = "A short line stands by it that is not read: a minus, or a part of something else.";
+/** What an atom says with a dot by it larger than a radical's is drawn. */
+export const DOT_LARGE = "A large dot is drawn by it: read as an unpaired electron.";
+/** What an atom says with a circle or a dot on it, or at its bond's end, that is not read. */
+export const ROUND_UNREAD = "A circle or a dot is drawn at it that is not read: what it stands for is left out.";
+/** What a ring's bonds say with something round drawn in it that is not its aromatic circle. */
+export const MARK_IN_RING = "A circle or a mark drawn in the ring is not read: the ring may be aromatic, or bonded there.";
 
 /** How far an ion is set from the structure at most - or from the ion before it, in a row of them - in bonds, the gap between them. */
 const ION_BY = 2.5;
+/** How far a charge in a ring is drawn from the letters it is set by at most, in bonds. */
+const CHARGE_BY = 0.3;
 /** How short of the bond its labels' letters say the drawing's lines may measure, at the most, for a label's reach to be taken from the letters. */
 const CUT_SHORT = 0.7;
 const BOND_PER_SIZE = 1.4;
@@ -1403,14 +1479,17 @@ export function readFigure(drawn: FigureDrawn, reads: (label: string) => boolean
   return undone.length ? readOnce(drawn, reads, known, shapes, traced, new Set(undone.map((u) => u.key))) : first;
 }
 
-function readOnce(drawn: FigureDrawn, reads: (label: string) => boolean, known: readonly GlyphShape[], given: Shapes, traced: boolean, uncut: ReadonlySet<string>): FigureRead {
+function readOnce(given: FigureDrawn, reads: (label: string) => boolean, known: readonly GlyphShape[], all: Shapes, traced: boolean, uncut: ReadonlySet<string>): FigureRead {
   const cuts: { key: string; boxes: [Box, Box] }[] = [];
-  const all = given;
-  const bond = bondOf(all, drawn.letters);
-  const empty: FigureRead = { atoms: [], bonds: [], bond, left: { letters: [...drawn.letters] } };
+  const bond = bondOf(all, given.letters);
+  const empty: FigureRead = { atoms: [], bonds: [], bond, left: { letters: [...given.letters] } };
   if (!bond) return empty;
-  // (a charge drawn in a ring by an atom - its ring and the strokes in it - is that atom's, and nothing else: lib/figure/charges)
-  const marks = chargeMarks(all, bond);
+  // (a charge drawn in a ring by an atom - its ring and the strokes or the letter in it - is that atom's, and nothing else: lib/figure/charges)
+  const signs = circledSigns(all, given.letters, bond);
+  // (measured by the letters where the bonds are drawn shorter than those are set for: cut short at their labels, all of them)
+  const set = given.letters.map((l) => l.size).sort((a, b) => a - b);
+  const marks = [...chargeMarks(all, bond && Math.max(bond, BOND_PER_SIZE * (set[Math.floor(set.length / 2)] ?? 0))), ...signs.marks];
+  const drawn = signs.letters.size ? { ...given, letters: given.letters.filter((l) => !signs.letters.has(l)) } : given;
   const unmarked = withoutMarks(all, marks);
   // (a dative bond's arrow - its line, its head, its tail's dot - is read as one bond at the end, not as bonds and a wedge)
   const datives = dativeArrows(unmarked, bond);
@@ -1902,9 +1981,16 @@ function readOnce(drawn: FigureDrawn, reads: (label: string) => boolean, known: 
   });
 
   // a ring's circle: its bonds aromatic
-  for (const c of shapes.curves) {
-    const ring = circledRing(c, atoms, bonds, bond);
+  const bands = bandsOf(shapes.blobs.filter((b) => !inLetters.has(b)));
+  const inBands = new Set(bands.flatMap((b) => b.of));
+  const circles = [...shapes.curves.filter((c) => c.closed && !repeats.curves.has(c)), ...bands.map((b) => b.curve)];
+  const roundsLeft: { at: Point; r: number }[] = [];
+  let cycles: number[][] | null = null;
+  for (const c of circles) {
+    const ring = circledRing(c, atoms, bonds, bond) ?? circledRingSeen(c, atoms, bonds, (cycles ??= smallCycles(atoms.length, bonds)));
     for (const b of ring ?? []) b.aromatic = true;
+    const at = middleOf(c.pts);
+    if (!ring) roundsLeft.push({ at, r: Math.max(...c.pts.map((p) => dist(p, at))) });
   }
 
   // (a lone H at no bond's end, a short hash to it - a line or two across the way from an atom by it, the rest hidden by
@@ -1955,16 +2041,17 @@ function readOnce(drawn: FigureDrawn, reads: (label: string) => boolean, known: 
   // words at no bond's end but by the structure, with a charge - written, or drawn in a ring beside them: ions,
   // standing alone; several set in a row (K+ K+ K+) each by the one before
   // (measured from their ink - their labels' boxes, not only their middles - as Meno sets a salt's pieces apart, ink to ink)
+  // (in bonds from atom to atom: all of them drawn short to labels, the lines are no measure)
+  const spans = bonds.map((b) => dist(atoms[b.a], atoms[b.b])).sort((a, b) => a - b);
+  const full = Math.max(bond, spans[Math.floor(spans.length / 2)] ?? 0);
   const placed = atoms.length ? boxOfBoxes(atoms.map((a): Box => a.box ?? [a.x, a.y, a.x, a.y])) : null;
   // (an H right by an atom's label - set under an N - is that label's, never an ion; an element's ion set close is still one)
   const labels = atoms.flatMap((a) => (a.box ? [a.box] : []));
   const byLabel = (w: Word) => /^H\d*[+-]/.test(labelText(w, reads)) && labels.some((b) => fromBox(centre(w.box), b) < 0.6 * bond);
+  const ionBy = ION_BY * full;
   // (or several, counted: (Cl-)2)
   const charged = (w: Word) =>
-    /^[A-Z][A-Za-z0-9]*[+-]$/.test(labelText(w, reads)) || /^\([A-Z][A-Za-z0-9]*[+-]\)\d$/.test(labelText(w, reads)) || (/^[A-Z][A-Za-z0-9]*$/.test(labelText(w, reads)) && marks.some((m) => fromBox(m.at, w.box) < m.r + 0.3 * bond));
-  // (measured by bonds - or, all of them drawn short to labels, by the labels' letters: a bond is drawn half as long again as they are set)
-  const sizes = drawn.letters.map((l) => l.size).sort((a, b) => a - b);
-  const ionBy = ION_BY * Math.max(bond, sizes.length ? BOND_PER_SIZE * sizes[Math.floor(sizes.length / 2)] : 0);
+    /^[A-Z][A-Za-z0-9]*[+-]$/.test(labelText(w, reads)) || /^\([A-Z][A-Za-z0-9]*[+-]\)\d$/.test(labelText(w, reads)) || (/^[A-Z][A-Za-z0-9]*$/.test(labelText(w, reads)) && marks.some((m) => fromBox(m.at, w.box) < m.r + CHARGE_BY * full));
   const ions = new Set<number>();
   for (let more = !!placed; more; ) {
     more = false;
@@ -2013,6 +2100,9 @@ function readOnce(drawn: FigureDrawn, reads: (label: string) => boolean, known: 
   // height; or beside it, level with it or set high, within four fifths of the label's height, nothing written on its other side - a dash between two
   // words is a bond's - and no bracket's side drawn between them: a sign at a bracket's corner is the whole ion's, left as words. A plus only
   // beside it and set high (Py+): one level with a word, over it or under it is a scheme's "+")
+  const says = (i: number, text: string) => {
+    if (!atoms[i].unsure?.includes(text)) atoms[i] = { ...atoms[i], unsure: [...(atoms[i].unsure ?? []), text] };
+  };
   const signed = new Map<number, number>();
   const besides = (k: number): Box[] => [...words.filter((_, j) => j !== k).map((v) => v.box), ...atoms.flatMap((a) => (a.box ? [a.box] : []))];
   words.forEach((w, k) => {
@@ -2025,7 +2115,9 @@ function readOnce(drawn: FigureDrawn, reads: (label: string) => boolean, known: 
     let off = Infinity;
     atoms.forEach((a, i) => {
       if (!a.box || !(a.el || (a.label && reads(a.label)))) return;
-      if (c.x >= a.box[0] && c.x <= a.box[2]) {
+      // (over or under it: its middle within the label's sides, or - a minus - set close over its corner)
+      const corner = !plus && Math.max(w.box[0] - a.box[2], a.box[0] - w.box[2]) < 0.2 * w.size && Math.abs(a.box[1] - w.box[3]) < 0.4 * w.size;
+      if ((c.x >= a.box[0] && c.x <= a.box[2]) || corner) {
         if (plus) return;
         const gap = Math.max(a.box[1] - w.box[3], w.box[1] - a.box[3]);
         if (gap > -0.2 * w.size && gap < w.size && gap < off) [best, off] = [i, gap];
@@ -2043,6 +2135,17 @@ function readOnce(drawn: FigureDrawn, reads: (label: string) => boolean, known: 
       const bracketed = shapes.strokes.some((t) => Math.abs(t.a.x - t.b.x) < 0.3 * Math.abs(t.a.y - t.b.y) && Math.min(t.a.x, t.b.x) > x0 - 0.1 * w.size && Math.max(t.a.x, t.b.x) < x1 + 0.1 * w.size && Math.min(t.a.y, t.b.y) < c.y && Math.max(t.a.y, t.b.y) > c.y);
       if (!far && !bracketed) [best, off] = [i, gap];
     });
+    // (or by an atom with no label, a carbanion's or a carbocation's carbon, where it stands by no other word: its charge, and said)
+    if (best < 0 && !besides(k).some((b) => fromBox(c, b) < w.size)) {
+      best = signedCorner(c, atoms, bond);
+      if (best >= 0 && plus && joinsAcross(c, best, atoms, bonds, besides(k), bond)) return says(best, SIGN_BETWEEN);
+      if (best >= 0) says(best, SIGN_BY);
+    }
+    // (a minus by a label that is given to no atom - a whole ion's, at its bracket, or one joining it to a word - is said there)
+    if (best < 0 && !plus) {
+      const by = atoms.findIndex((a) => a.box && a.label && fromBox(c, a.box) < w.size);
+      if (by >= 0) says(by, SIGN_LEFT);
+    }
     if (best < 0) return;
     const charge = (sign[1] ? Number(sign[1]) : 1) * (plus ? 1 : -1);
     signed.set(k, best);
@@ -2060,7 +2163,7 @@ function readOnce(drawn: FigureDrawn, reads: (label: string) => boolean, known: 
   const from = (a: ReadAtom, p: Point) => (a.box ? fromBox(p, a.box) : dist(a, p));
   for (const m of marks) {
     let best = -1;
-    for (let i = 0; i < atoms.length; i++) if (from(atoms[i], m.at) < 1.2 * bond && (best < 0 || from(atoms[i], m.at) < from(atoms[best], m.at))) best = i;
+    for (let i = 0; i < atoms.length; i++) if (from(atoms[i], m.at) < 1.2 * full && (best < 0 || from(atoms[i], m.at) < from(atoms[best], m.at))) best = i;
     if (best >= 0) atoms[best] = { ...atoms[best], marked: (atoms[best].marked ?? 0) + m.charge };
   }
   // (a radical's electron: a small round dot by an atom, alone - two side by side for a pair - not a letter's, a hash's, nor a
@@ -2069,18 +2172,66 @@ function readOnce(drawn: FigureDrawn, reads: (label: string) => boolean, known: 
   const lineWidth = widthOf(shapes.strokes);
   const lineEnds = shapes.strokes.flatMap((s) => [s.a, s.b]);
   const ofHashes = new Set([...inHashes].map((s) => blobOf.get(s)));
-  const round = (b: Blob) => b.curved || b.pts.filter((p, i) => !b.pts.slice(0, i).some((q) => dist(p, q) < 1e-3)).length >= 12;
+  const round = (b: Blob) => !inBands.has(b) && (b.curved || b.pts.filter((p, i) => !b.pts.slice(0, i).some((q) => dist(p, q) < 1e-3)).length >= 12);
+  const onLine = (p: Point, r: number) => shapes.strokes.some((s) => len(s) > 0.5 * bond && Math.abs(cross(unit(s.a, s.b), { x: p.x - s.a.x, y: p.y - s.a.y })) < 0.5 * r && betweenEnds(p, s.a, s.b));
   const dots = shapes.blobs.filter((b) => {
     const [w, h] = [b.box[2] - b.box[0], b.box[3] - b.box[1]];
     const size = Math.max(w, h);
-    if (!round(b) || inLetters.has(b) || ofHashes.has(b) || size > DOT * bond || Math.min(w, h) < 0.7 * size || size < 1.4 * lineWidth) return false;
-    return !lineEnds.some((p) => dist(p, centre(b.box)) < size);
+    if (!round(b) || inLetters.has(b) || ofHashes.has(b) || size > LARGE_DOT * bond || Math.min(w, h) < 0.7 * size || size < 1.4 * lineWidth) return false;
+    return !lineEnds.some((p) => dist(p, centre(b.box)) < size) && !onLine(centre(b.box), size / 2);
   });
-  for (const d of dots) {
+  const byAtom = new Set<Blob>();
+  for (const [n, d] of dots.entries()) {
     const at = centre(d.box);
+    // (drawn twice over, one dot)
+    if (dots.slice(0, n).some((o) => dist(centre(o.box), at) < 0.25 * (d.box[2] - d.box[0]))) {
+      byAtom.add(d);
+      continue;
+    }
     let best = -1;
     for (let i = 0; i < atoms.length; i++) if (from(atoms[i], at) < 0.6 * bond && (best < 0 || from(atoms[i], at) < from(atoms[best], at))) best = i;
-    if (best >= 0) atoms[best] = { ...atoms[best], dots: (atoms[best].dots ?? 0) + 1 };
+    if (best < 0) continue;
+    byAtom.add(d);
+    atoms[best] = { ...atoms[best], dots: (atoms[best].dots ?? 0) + 1 };
+    // (larger than a radical's dot is drawn: read as one, and said)
+    if (Math.max(d.box[2] - d.box[0], d.box[3] - d.box[1]) > DOT * bond) says(best, DOT_LARGE);
+  }
+  // (and no round mark left out unsaid - a bead at a bond's end, a dot or a small circle on an atom, a disc or a circle in a ring that is not
+  // its aromatic circle: what it stands for is not in the structure read. A joint - a dot no wider than a line ending in it - is a line's end)
+  const roundsTold = new Set<Blob>([...byAtom, ...inBands]);
+  for (const b of shapes.blobs) {
+    const size = Math.max(b.box[2] - b.box[0], b.box[3] - b.box[1]);
+    if (byAtom.has(b) || inLetters.has(b) || ofHashes.has(b) || !round(b) || b.parts.length > 1 || size < 2 * lineWidth || Math.min(b.box[2] - b.box[0], b.box[3] - b.box[1]) < 0.7 * size) continue;
+    const at = centre(b.box);
+    if (!shapes.strokes.some((s) => size < 1.4 * s.w && Math.min(dist(s.a, at), dist(s.b, at)) < size)) {
+      roundsLeft.push({ at, r: size / 2 });
+      roundsTold.add(b);
+    }
+  }
+  // (nor many short lines in a ring, a circle's dashes too uneven to be told for one)
+  if (!traced) {
+    const bits = shapes.strokes.filter((s) => len(s) < 0.3 * bond && !inHashes.has(s) && !inRows.has(s) && !inLetters.has(s) && !repeats.strokes.has(s) && !table.has(s));
+    const arcs = shapes.curves.filter((c) => !c.closed && !repeats.curves.has(c));
+    if (bits.length >= DASHES || arcs.length)
+      for (const c of (cycles ??= smallCycles(atoms.length, bonds))) {
+        const ring = c.map((i) => atoms[i]);
+        if (bits.filter((s) => within(mid(s.a, s.b), ring)).length < DASHES && !arcs.some((a) => a.pts.every((p) => within(p, ring)))) continue;
+        for (const b of bonds) if (c.includes(b.a) && c.includes(b.b) && !b.unsure?.includes(MARK_IN_RING)) b.unsure = [...(b.unsure ?? []), MARK_IN_RING];
+      }
+  }
+  for (const { at, r } of roundsLeft) {
+    const on = atoms.flatMap((a, i) => {
+      const d = dist(a, at);
+      const ends = bonds.filter((b) => b.a === i || b.b === i).length;
+      return !a.box && (d < 0.1 * bond ? r < SMALL_ROUND * bond : ends === 1 && Math.abs(d - r) < 0.12 * bond) ? [i] : [];
+    });
+    for (const i of on) says(i, ROUND_UNREAD);
+    // (on a bond's line, between its ends)
+    const lying = on.length || r > SMALL_ROUND * bond ? undefined : bonds.find((b) => betweenEnds(at, atoms[b.a], atoms[b.b]) && Math.abs(cross(unit(atoms[b.a], atoms[b.b]), { x: at.x - atoms[b.a].x, y: at.y - atoms[b.a].y })) < 0.5 * r);
+    if (lying && !lying.unsure?.includes(ROUND_UNREAD)) lying.unsure = [...(lying.unsure ?? []), ROUND_UNREAD];
+    if (on.length || lying || r > bond) continue;
+    const ring = (cycles ??= smallCycles(atoms.length, bonds)).find((c) => within(at, c.map((i) => atoms[i])));
+    if (ring) for (const b of bonds) if (ring.includes(b.a) && ring.includes(b.b) && !b.unsure?.includes(MARK_IN_RING)) b.unsure = [...(b.unsure ?? []), MARK_IN_RING];
   }
   // (a row of dashes: the atom at each end of it, within a third of a bond, said to have one read as no bond)
   for (const row of rows) {
@@ -2130,12 +2281,13 @@ function readOnce(drawn: FigureDrawn, reads: (label: string) => boolean, known: 
   const unclaimed = (s: Stroke) => !taken.has(s) && !ruled(s) && !framing(s) && !ofText(s);
   const piece = (s: Stroke) => unclaimed(s) && len(s) > least;
   const [dotted, lineOf] = [new Set(dots), new Set(blobOf.values())];
+  const told = (b: object) => dotted.has(b as Blob) || roundsTold.has(b as Blob);
   const unread: { a: Point; b: Point; dash?: boolean }[] = traced ? [] : [
     ...shapes.strokes.filter(piece),
-    ...bits.filter((s) => piece(s) && !taken.has(blobOf.get(s)!)),
+    ...bits.filter((s) => piece(s) && !taken.has(blobOf.get(s)!) && !told(blobOf.get(s)!)),
     ...shapes.wedges.filter((w) => !taken.has(w) && dist(w.tip, w.base) > least).map((w) => ({ a: w.tip, b: w.base })),
     ...shapes.blobs
-      .filter((b) => !inLetters.has(b) && !dotted.has(b) && !lineOf.has(b))
+      .filter((b) => !inLetters.has(b) && !lineOf.has(b) && !told(b))
       .map((b) => narrowestBox(b.pts))
       .filter((n) => n.long > least && n.short < 0.5 * bond)
       .map((n) => ({ a: { x: n.mid.x - (n.u.x * n.long) / 2, y: n.mid.y - (n.u.y * n.long) / 2 }, b: { x: n.mid.x + (n.u.x * n.long) / 2, y: n.mid.y + (n.u.y * n.long) / 2 } })),
@@ -2249,26 +2401,54 @@ function readOnce(drawn: FigureDrawn, reads: (label: string) => boolean, known: 
           if (at && !e.unsure?.includes(ENDS_AT_BOND)) atoms[i] = { ...e, unsure: [...(e.unsure ?? []), ENDS_AT_BOND] };
         }
   }
-  // (nor a hash of two short lines to nothing: two lines or more across one way from an atom, no bond read that way)
+  // (nor a hash to nothing: two short lines or marks or more one way from an atom, no bond read that way - a hash's lines, each wider than
+  //  long where the lines are thick - or one, with a label beyond it that no bond took)
   if (!traced) {
     const rungs = new Map<number, Point[]>();
     const atomsBy = endingNear(atoms.map((a, i) => ({ a, i })), (t) => [t.a], bond);
-    for (const s of short) {
-      if (!unclaimed(s) || taken.has(blobOf.get(s)!) || len(s) < 0.04 * bond || len(s) > 0.4 * bond || covered(s)) continue;
-      const m = mid(s.a, s.b);
-      for (const { a, i } of atomsBy(m)) {
-        const d = dist(a, m);
-        if (a.label || d < 0.15 * bond || d > 0.95 * bond || Math.abs(dot(unit(a, m), unit(s.a, s.b))) > 0.26) continue;
-        rungs.set(i, [...(rungs.get(i) ?? []), m]);
+    const dashes = short.filter((s) => unclaimed(s) && !taken.has(blobOf.get(s)!) && Math.max(len(s), s.w) >= 0.04 * bond && Math.max(len(s), s.w) <= 0.4 * bond && !covered(s));
+    const marks = [
+      ...dashes.map((s) => ({ at: mid(s.a, s.b), across: unit(s.a, s.b) })),
+      ...shapes.blobs
+        .filter((b) => !inLetters.has(b) && !lineOf.has(b) && !told(b))
+        .map((b) => narrowestBox(b.pts))
+        .filter((n) => n.long >= 0.04 * bond && n.long <= 0.5 * bond && !covered({ a: n.mid, b: n.mid }))
+        .map((n) => ({ at: n.mid, across: null })),
+    ];
+    for (const m of marks)
+      for (const { a, i } of atomsBy(m.at)) {
+        const d = dist(a, m.at);
+        if (a.label || d < 0.15 * bond || d > 0.95 * bond || (m.across && Math.abs(dot(unit(a, m.at), m.across)) > 0.26)) continue;
+        rungs.set(i, [...(rungs.get(i) ?? []), m.at]);
       }
-    }
+    const loose = words.filter((w, k) => !atomOfWord.has(k) && !signed.has(k) && !ions.has(k) && !isNumber[k] && reads(labelText(w, reads)));
     for (const [i, ms] of rungs) {
       const a = atoms[i];
       const ways = bonds.flatMap((b) => (b.a === i ? [unit(a, atoms[b.b])] : b.b === i ? [unit(a, atoms[b.a])] : []));
       const free = ms.filter((m) => !ways.some((w) => dot(w, unit(a, m)) > 0.95));
-      if (free.some((m, k) => free.slice(k + 1).some((n) => dist(m, n) > 0.08 * bond && dot(unit(a, m), unit(a, n)) > 0.98)) && !a.unsure?.includes(INK_UNREAD)) atoms[i] = { ...a, unsure: [...(a.unsure ?? []), INK_UNREAD] };
+      const row = free.some((m, k) => free.slice(k + 1).some((n) => dist(m, n) > 0.08 * bond && dot(unit(a, m), unit(a, n)) > 0.98));
+      const toLabel = () =>
+        free.some((m) => {
+          const u = unit(a, m);
+          return loose.some((w) => {
+            const off = fromBox(m, w.box);
+            return off < 0.8 * bond && off + dist(a, m) < 1.3 * bond && fromBox({ x: m.x + u.x * (off + 0.2 * bond), y: m.y + u.y * (off + 0.2 * bond) }, w.box) < 0.1 * bond;
+          });
+        });
+      if ((row || toLabel()) && !a.unsure?.includes(INK_UNREAD)) atoms[i] = { ...a, unsure: [...(a.unsure ?? []), INK_UNREAD] };
     }
   }
+  // (a short line standing free by an atom with no label: a minus, perhaps - said, where nothing else is of it, and no charge is given)
+  const pieces = [...shapes.strokes.map((s) => ({ of: s as object, a: s.a, b: s.b })), ...shapes.wedges.map((w) => ({ of: w as object, a: w.tip, b: w.base }))];
+  if (!traced)
+    for (const s of shapes.strokes) {
+      if (s.outline || len(s) < 0.12 * bond || len(s) > 0.6 * bond) continue;
+      if (inHashes.has(s) || inRows.has(s) || inLetters.has(s) || repeats.strokes.has(s) || table.has(s) || ofText(s) || inMulti.has(s) || ofDashes.has(s) || (len(s) > 0.4 * bond && inner(s))) continue;
+      // (a bond drawn short between two labels is that bond)
+      if (bonds.some((b) => offLine(mid(s.a, s.b), atoms[b.a], atoms[b.b]) < 0.15 * bond)) continue;
+      const i = signedCorner(mid(s.a, s.b), atoms, bond);
+      if (i >= 0 && !atoms[i].unsure?.includes(INK_UNREAD) && pieces.every((t) => t.of === s || [s.a, mid(s.a, s.b), s.b].every((p) => offLine(p, t.a, t.b) > 0.12 * bond))) says(i, MINUS_BY);
+    }
   // (nor a bond to a bare end that runs all but along another from the same atom: no two bonds are drawn so - said on it)
   if (!traced)
     bonds.forEach((b, k) => {
@@ -2283,7 +2463,8 @@ function readOnce(drawn: FigureDrawn, reads: (label: string) => boolean, known: 
   // (a picture traced from its pixels keeps what stands alone: its reading says each small piece - ink it may have read as bonds - rather
   //  than leave it out unsaid, lib/figure/tracedRead)
   const { lone, triples, ...kept } = traced ? { lone: 0, triples: 0, atoms, bonds } : withoutStrays(atoms, bonds, bond, drawn.pictures);
-  const result: FigureRead = { ...kept, bond, left: { letters: left, ...(lone ? { lines: lone } : {}), ...(triples ? { triples } : {}) }, ...(tableCells.length ? { table: tableCells } : {}) };
+  if (!traced) kept.atoms = crowdedRings(smallRounds(unevenRuns(kept.atoms, kept.bonds), kept.bonds), kept.bonds);
+  const result: FigureRead = { ...kept, bond, left: { letters: left, ...(lone ? { lines: lone } : {}), ...(triples ? { triples } : {}), ...(shapes.charts ? { charts: shapes.charts } : {}) }, ...(tableCells.length ? { table: tableCells } : {}) };
   CUTS.set(result, cuts);
   return result;
 }
@@ -2313,6 +2494,71 @@ const UNREAD_LEAST = 0.12;
 const UNREAD_BY = 0.35;
 /** How near a bond's open end a label that reads is looked for, in bonds, where none was taken. */
 const LABEL_BY = 0.6;
+
+/** What an atom of a small ring says with two double bonds of the ring at it. */
+export const TWO_IN_RING = "Two double bonds of a small ring meet at it: a line drawn beside the ring may be no bond.";
+/** The atoms, those with two double bonds in one ring of up to seven atoms - no carbon there takes them - said to be so. */
+function crowdedRings(atoms: readonly ReadAtom[], bonds: readonly ReadBond[]): ReadAtom[] {
+  const out = [...atoms];
+  for (const ring of smallCycles(atoms.length, bonds)) {
+    if (ring.length > 7) continue;
+    for (const i of ring) {
+      const twice = bonds.filter((b) => b.order === 2 && (b.a === i || b.b === i) && ring.includes(b.a) && ring.includes(b.b)).length > 1;
+      if (twice && !atoms[i].label && !out[i].unsure?.includes(TWO_IN_RING)) out[i] = { ...out[i], unsure: [...(out[i].unsure ?? []), TWO_IN_RING] };
+    }
+  }
+  return out;
+}
+
+/** What an atom of a chain with no label, drawn as no chain is, says. */
+export const UNEVEN_LINE = "A line of uneven pieces with no label on it: read as a chain, but it may be a line of a chart.";
+/** How many times as long as its shortest bond a plain chain's longest is at most, and between which angles most of its corners lie, in radians. */
+const PLAIN = 1.35;
+const PLAIN_ANGLES = [1.7, 2.5];
+/** And how many times as long as the other pieces' bonds its own are at most. */
+const OVERLONG = 1.8;
+
+/** The atoms, those of a piece with nothing but plain single bonds and no label, drawn as a chain uneven or bent as none is, or as one large even ring, said to be so. */
+function unevenRuns(atoms: readonly ReadAtom[], bonds: readonly ReadBond[]): ReadAtom[] {
+  const out = [...atoms];
+  const next = atoms.map((): ReadBond[] => []);
+  for (const b of bonds) {
+    next[b.a].push(b);
+    next[b.b].push(b);
+  }
+  const seen = new Set<number>();
+  atoms.forEach((_, i) => {
+    if (seen.has(i)) return;
+    const piece = [i];
+    seen.add(i);
+    for (const k of piece)
+      for (const b of next[k]) {
+        const j = b.a === k ? b.b : b.a;
+        if (!seen.has(j)) piece.push(j);
+        seen.add(j);
+      }
+    const own = new Set(piece.flatMap((k) => next[k]));
+    if (piece.length < 3 || own.size > piece.length || piece.some((k) => atoms[k].label || atoms[k].el || atoms[k].marked || atoms[k].dots || atoms[k].repeat)) return;
+    if ([...own].some((b) => b.order !== 1 || b.stereo)) return;
+    const lengths = [...own].map((b) => dist(atoms[b.a], atoms[b.b]));
+    const angles = piece.flatMap((k) => {
+      if (next[k].length !== 2) return [];
+      const [u, v] = next[k].map((b) => unit(atoms[k], atoms[b.a === k ? b.b : b.a]));
+      return [Math.acos(Math.max(-1, Math.min(1, dot(u, v))))];
+    });
+    if (own.size === piece.length) {
+      if (piece.length < MANY_SIDES || angles.length < piece.length || Math.max(...lengths) > 1.1 * Math.min(...lengths) || Math.max(...angles) - Math.min(...angles) > 0.2) return;
+      for (const k of piece) out[k] = { ...atoms[k], unsure: [...(atoms[k].unsure ?? []), EVEN_RING] };
+      return;
+    }
+    const plain = angles.filter((t) => t > PLAIN_ANGLES[0] && t < PLAIN_ANGLES[1]).length;
+    const others = bonds.filter((b) => !own.has(b)).map((b) => dist(atoms[b.a], atoms[b.b])).sort((p, q) => p - q);
+    const overlong = others.length > 0 && Math.min(...lengths) > OVERLONG * others[others.length >> 1];
+    if (Math.max(...lengths) <= PLAIN * Math.min(...lengths) && plain >= angles.length / 2 && !overlong) return;
+    for (const k of piece) out[k] = { ...atoms[k], unsure: [...(atoms[k].unsure ?? []), UNEVEN_LINE] };
+  });
+  return out;
+}
 
 /** What an atom at one end of a dative bond's arrow says, where the other end has no atom. */
 export const DATIVE_UNREAD = "A dative bond's arrow meets it, with no atom read at its other end: read as no bond.";
@@ -2473,6 +2719,18 @@ function acrossMiddle(p: Point, q: Point, a: Point, b: Point): boolean {
   return da * db < 0 && Math.abs(da) > 0.25 * Math.abs(da - db) && Math.abs(db) > 0.25 * Math.abs(da - db);
 }
 
+/** How far a point is from a line drawn between two others. */
+const offLine = (p: Point, a: Point, b: Point) => {
+  const on = Math.max(0, Math.min(dist(a, b), dot(unit(a, b), { x: p.x - a.x, y: p.y - a.y })));
+  return dist(p, { x: a.x + unit(a, b).x * on, y: a.y + unit(a, b).y * on });
+};
+
+/** Whether a point lies between a line's two ends, along it. */
+const betweenEnds = (p: Point, a: Point, b: Point) => {
+  const on = dot(unit(a, b), { x: p.x - a.x, y: p.y - a.y });
+  return on > 0 && on < dist(a, b);
+};
+
 /** Whether a line passes across the gap between two points, near its middle. */
 function segmentsCross(a: Point, b: Point, p: Point, q: Point, m: Point): boolean {
   const d1 = cross(unit(a, b), { x: p.x - a.x, y: p.y - a.y });
@@ -2480,6 +2738,85 @@ function segmentsCross(a: Point, b: Point, p: Point, q: Point, m: Point): boolea
   if (Math.sign(d1) === Math.sign(d2)) return false;
   const along = dot(unit(a, b), { x: m.x - a.x, y: m.y - a.y });
   return along > 0 && along < dist(a, b);
+}
+
+const middleOf = (pts: readonly Point[]): Point => pts.reduce((p, q) => ({ x: p.x + q.x / pts.length, y: p.y + q.y / pts.length }), { x: 0, y: 0 });
+
+/** Whether a point lies in a polygon. */
+function within(p: Point, corners: readonly Point[]): boolean {
+  let inside = false;
+  corners.forEach((a, i) => {
+    const b = corners[(i + 1) % corners.length];
+    if (a.y > p.y !== b.y > p.y && p.x < a.x + ((p.y - a.y) / (b.y - a.y)) * (b.x - a.x)) inside = !inside;
+  });
+  return inside;
+}
+
+/** What a ring's atoms say, drawn as a circle in pieces might be. */
+export const EVEN_RING = "An even ring with no label on it: read as a ring of atoms, but it may be a circle.";
+/** How many sides a ring standing alone has, all alike, to be perhaps a circle's however long they are. */
+const MANY_SIDES = 13;
+/** The atoms, those of a ring of seven sides or more, all plain and all alike, a good deal shorter than the figure's bonds, said to be perhaps a circle's. */
+function smallRounds(atoms: readonly ReadAtom[], bonds: readonly ReadBond[]): ReadAtom[] {
+  const out = [...atoms];
+  for (const ring of smallCycles(atoms.length, bonds)) {
+    if (ring.length < 7 || ring.some((i) => atoms[i].label || atoms[i].el)) continue;
+    const sides = bonds.filter((b) => ring.includes(b.a) && ring.includes(b.b));
+    if (sides.length !== ring.length || sides.some((b) => b.order !== 1 || b.stereo)) continue;
+    const lengths = sides.map((b) => dist(atoms[b.a], atoms[b.b]));
+    const others = bonds.filter((b) => !sides.includes(b)).map((b) => dist(atoms[b.a], atoms[b.b])).sort((p, q) => p - q);
+    if (!others.length || Math.max(...lengths) > 0.85 * others[others.length >> 1] || Math.max(...lengths) > 1.05 * Math.min(...lengths)) continue;
+    for (const i of ring) if (!out[i].unsure?.includes(EVEN_RING)) out[i] = { ...out[i], unsure: [...(out[i].unsure ?? []), EVEN_RING] };
+  }
+  return out;
+}
+
+/** The rings of three to eight atoms, each by its atoms in order: the smallest through each bond. */
+function smallCycles(n: number, bonds: readonly ReadBond[]): number[][] {
+  const to: number[][] = Array.from({ length: n }, () => []);
+  for (const b of bonds) {
+    to[b.a].push(b.b);
+    to[b.b].push(b.a);
+  }
+  const out = new Map<string, number[]>();
+  for (const b of bonds) {
+    const before = new Map<number, number>([[b.a, -1]]);
+    let edge = [b.a];
+    for (let far = 1; far < 8 && edge.length && !before.has(b.b); far++) {
+      const next: number[] = [];
+      for (const i of edge)
+        for (const j of to[i]) {
+          if (before.has(j) || (i === b.a && j === b.b)) continue;
+          before.set(j, i);
+          next.push(j);
+        }
+      edge = next;
+    }
+    if (!before.has(b.b)) continue;
+    const ring: number[] = [];
+    for (let i = b.b; i >= 0; i = before.get(i)!) ring.push(i);
+    out.set([...ring].sort((p, q) => p - q).join(","), ring);
+  }
+  return [...out.values()];
+}
+
+/**
+ * The ring a circle is drawn in where the ring is seen at a slant - a flat ring of a sandwich, its circle an ellipse - or drawn out of shape: five
+ * to seven atoms round the curve, which lies wholly within them, about their middle, and fills a tenth of their space at the least.
+ */
+function circledRingSeen(c: Curve, atoms: readonly ReadAtom[], bonds: readonly ReadBond[], cycles: readonly number[][]): ReadBond[] | null {
+  if (c.pts.length < 8) return null;
+  const area = (pts: readonly Point[]) => Math.abs(pts.reduce((t, p, i) => t + p.x * pts[(i + 1) % pts.length].y - pts[(i + 1) % pts.length].x * p.y, 0)) / 2;
+  const m = middleOf(c.pts);
+  for (const ring of cycles) {
+    if (ring.length < 5 || ring.length > 7) continue;
+    const corners = ring.map((i) => atoms[i]);
+    const at = middleOf(corners);
+    const across = Math.min(...corners.map((p) => dist(p, at)));
+    if (dist(m, at) > 0.3 * across || area(c.pts) < 0.1 * area(corners) || !c.pts.every((p) => within(p, corners))) continue;
+    return bonds.filter((b) => ring.includes(b.a) && ring.includes(b.b));
+  }
+  return null;
 }
 
 /**

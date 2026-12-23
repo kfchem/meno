@@ -8,7 +8,7 @@
  */
 import { chargeMarks, withoutMarks } from "./charges";
 import { boxOf, narrowestBox, shapesOf, type Blob, type Box, type FigureDrawn, type FigureLetter, type Point, type Shapes, type Stroke, type Wedge } from "./drawn";
-import { bondOf, dativeArrows, readFigure, sizedOutlines, type FigureRead } from "./read";
+import { bondOf, dativeArrows, joinsAcross, readFigure, SIGN_BETWEEN, SIGN_BY, signedCorner, sizedOutlines, type FigureRead } from "./read";
 import { shapeLetters, sureEnough, type GlyphShape } from "./glyphs";
 import { endingNear } from "./near";
 import type { ArrowForm, ArrowWeight } from "../chem/reactionArrow";
@@ -684,14 +684,17 @@ export function arrowsOf(shapes: Shapes, letters: readonly FigureLetter[], bond:
   return { arrows, used, usedLetters };
 }
 
+/** How large a "+" is at most, in bonds, to be a charge's by a corner of a structure and no scheme's. */
+const SMALL_SIGN = 0.5;
+
 /**
  * The "+" signs drawn with strokes or filled: two strokes crossing at
  * their middles, square to each other and as long, touching nothing; or a
  * filled cross of twelve corners.
  */
-export function plusesOf(shapes: Shapes, bond: number, used: ReadonlySet<object>): { pluses: Point[]; taken: Set<object> } {
+export function plusesOf(shapes: Shapes, bond: number, used: ReadonlySet<object>): { pluses: (Point & { size: number })[]; taken: Set<object> } {
   const taken = new Set<object>();
-  const pluses: Point[] = [];
+  const pluses: (Point & { size: number })[] = [];
   const free = shapes.strokes.filter((s) => !used.has(s) && len(s) > 0.15 * bond && len(s) < 1.2 * bond);
   const ends = shapes.strokes.flatMap((s) => [s.a, s.b]).concat(shapes.wedges.flatMap((w) => [w.tip, w.base]));
   for (let i = 0; i < free.length; i++) {
@@ -711,7 +714,7 @@ export function plusesOf(shapes: Shapes, bond: number, used: ReadonlySet<object>
       if (ends.some((e) => !own.includes(e) && dist(e, pm) < r)) continue;
       taken.add(p);
       taken.add(q);
-      pluses.push({ x: (pm.x + qm.x) / 2, y: (pm.y + qm.y) / 2 });
+      pluses.push({ x: (pm.x + qm.x) / 2, y: (pm.y + qm.y) / 2, size: Math.max(len(p), len(q)) });
     }
   }
   for (const b of shapes.blobs) {
@@ -725,7 +728,7 @@ export function plusesOf(shapes: Shapes, bond: number, used: ReadonlySet<object>
     const arm = 0.3 * Math.max(w, h);
     if (!b.pts.every((p) => Math.abs(p.x - c.x) <= arm || Math.abs(p.y - c.y) <= arm)) continue;
     taken.add(b);
-    pluses.push(c);
+    pluses.push({ ...c, size: Math.max(w, h) });
   }
   return { pluses, taken };
 }
@@ -991,6 +994,16 @@ export function readScheme(
   for (const o of signs.taken) used.add(o);
   const rest = without(shapes, used);
   const figure = readFigure({ ...drawn, letters: drawn.letters.filter((l) => !usedLetters.has(l)) }, reads, known, rest);
+  // (a "+" of lines small and close by a structure's corner is a carbocation's charge, no scheme's: that atom's, and said - unless something
+  // else stands across it, another molecule or a word, which it may join: the scheme's then, and said too)
+  signs.pluses = signs.pluses.filter((p) => {
+    const i = p.size < SMALL_SIGN * bond ? signedCorner(p, figure.atoms, figure.bond || bond) : -1;
+    if (i < 0) return true;
+    const a = figure.atoms[i];
+    const joins = joinsAcross(p, i, figure.atoms, figure.bonds, figure.left.letters.map((l) => l.box), bond);
+    figure.atoms[i] = { ...a, ...(joins ? {} : { marked: (a.marked ?? 0) + 1 }), unsure: [...(a.unsure ?? []), joins ? SIGN_BETWEEN : SIGN_BY] };
+    return joins;
+  });
   const { words: all, pluses } = wordsOf(figure.left.letters, arrows, sizes[Math.floor(sizes.length / 2)]);
   // (a "+" on its line, within a bond of it - or two and a half of its letters' height, where that is further - joins it to the rest)
   const signed = [...signs.pluses, ...pluses];
@@ -1021,7 +1034,7 @@ export function readScheme(
   const words = all.filter((w) => !molecules.includes(w) && !inTable(w) && !within(w));
   const marks = over.marks + all.filter(within).length;
   const { table: _table, ...read } = over.read;
-  return { figure: { ...read, atoms: [...read.atoms, ...written], left: { letters: [], ...(read.left.lines ? { lines: read.left.lines } : {}), ...(read.left.triples ? { triples: read.left.triples } : {}), ...(marks ? { marks } : {}) } }, arrows, pluses: signed, words, bond: atBond };
+  return { figure: { ...read, atoms: [...read.atoms, ...written], left: { letters: [], ...(read.left.lines ? { lines: read.left.lines } : {}), ...(read.left.triples ? { triples: read.left.triples } : {}), ...(marks ? { marks } : {}), ...(shapes.charts ? { charts: shapes.charts } : {}) } }, arrows, pluses: signed, words, bond: atBond };
 }
 
 /** A measurement written over a picture - a distance, an angle, an energy: a number with a decimal point, or with a unit. A compound's number (3, 12a, 4') is none. */

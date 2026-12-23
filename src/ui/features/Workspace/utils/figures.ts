@@ -108,6 +108,8 @@ export type Unread = { none: string; plugin?: string };
 
 /** What is said where marks drawn over a figure's pictures were left out. */
 export const MARKS_OVER = "Marks drawn over a picture: not read.";
+/** What is said of a chart's lines in a figure: its axes and what is drawn between them, left out. */
+export const CHART_OUT = "A chart is drawn there: its lines are read as no bonds.";
 
 /** What a figure gives: its structure, and - a scheme - its arrows, "+" signs and words, in Meno's units, where they stand to it as the figure has them. */
 export type FigureResult = { model: Model; scheme?: ImportedScheme; /** Where structures of the figure were left out - an atom with more bonds than it takes, a line alone - what to say of them. */ left?: string };
@@ -193,6 +195,7 @@ export function figureFrom(given: FigureDrawn, sha256: string, page: number, kno
     if (loneSaid) return { none: loneSaid };
     // (all of it marks over its picture: said so, not that it holds no lines)
     if (read.figure.left.marks) return { none: `This figure is a picture with marks drawn over it, no structure. ${MARKS_OVER}` };
+    if (read.figure.left.charts) return { none: CHART_OUT };
     return { none: drawn.pictures.length ? "This figure is a picture, not a drawing: there are no lines to read." : "No structure is drawn there." };
   }
   // (one middle and one scale for all of it)
@@ -205,7 +208,7 @@ export function figureFrom(given: FigureDrawn, sha256: string, page: number, kno
   const scheme = schemeOf(read, about);
   const over = left ? `${left === 1 ? "A structure of this figure was" : `${left} structures of this figure were`} left out: as read, ${left === 1 ? "an atom has" : "atoms have"} more bonds than ${left === 1 ? "it takes" : "they take"}.` : null;
   // (what is drawn over its pictures - a 3D model's distances, its numbers - left out: said)
-  const said = [over, read.figure.left.marks ? MARKS_OVER : null, loneSaid].filter((x) => x).join(" ") || null;
+  const said = [over, read.figure.left.marks ? MARKS_OVER : null, read.figure.left.charts ? CHART_OUT : null, loneSaid].filter((x) => x).join(" ") || null;
   return { model: kept, ...(scheme ? { scheme } : {}), ...(said ? { left: said } : {}) };
 }
 

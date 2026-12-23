@@ -338,3 +338,79 @@ describe("an arrow with half a head, drawn as one stroke", () => {
     expect(read.arrows).toBe(1);
   });
 });
+
+describe("the same lines, written another way", () => {
+  /** The figure with every path twice, or with a disc over each end of its lines. */
+  const written = {
+    "every line twice": (f: FigureDrawn): FigureDrawn => ({ ...f, paths: f.paths.flatMap((p) => [p, p]) }),
+    "a disc at every joint": (f: FigureDrawn): FigureDrawn => ({
+      ...f,
+      paths: [
+        ...f.paths,
+        ...f.paths
+          .filter((p) => p.stroke && !p.fill)
+          .flatMap((p) => p.d.flatMap((s) => (s[0] === "M" || s[0] === "L" ? [disc(s[1], s[2], p.width / 2, p.stroke!)] : []))),
+      ],
+    }),
+  };
+  function disc(x: number, y: number, r: number, fill: string): FigurePath {
+    const at = (n: number): [number, number] => [x + r * Math.cos((n * Math.PI) / 8), y + r * Math.sin((n * Math.PI) / 8)];
+    return { fill, stroke: null, width: 0, d: [["M", ...at(0)], ...Array.from({ length: 15 }, (_, k): FigurePath["d"][number] => ["L", ...at(k + 1)]), ["Z"]] };
+  }
+  const SAME: [string, string, string][] = [
+    ["the tropylium ion", "[CH+]1C=CC=CC=C1", "C7H7+"],
+    ["a radialene", "C=C1C(=C)C(=C)C1=C", "C8H8"],
+    ["biphenylene", "c1ccc2c(c1)c1ccccc21", "C12H8"],
+    ["threonine", "C[C@@H](O)[C@H](N)C(=O)O", "C4H9NO3"],
+  ];
+  for (const [how, as] of Object.entries(written))
+    for (const [name, smiles, formula] of SAME)
+      it(`reads ${name} as ${formula} with ${how}`, { timeout: measured(600) }, () => {
+        for (const { id } of STYLE_PRESETS) {
+          const read = readOf(as(drawn(smiles, id).figure));
+          expect({ id, formula: read.formula }).toEqual({ id, formula });
+        }
+      });
+});
+
+describe("a hash whose lines are drawn thicker than they are long", () => {
+  it("is said at its atom where it is not read, and never left out in silence", { timeout: measured(1500) }, () => {
+    let not = 0;
+    for (const smiles of ["[C@H](F)(Cl)Br", "O[C@H]1CCCC[C@@H]1C", "C[C@H]1CCCC[C@@H](C)C1", "OC(=O)[C@H](O)[C@@H](O)C(=O)O"])
+      for (const { id } of STYLE_PRESETS)
+        for (const times of [2, 3, 4]) {
+          const line = (styleOf({ preset: id, changes: {} } as unknown as Parameters<typeof styleOf>[0]) as unknown as { lineThickness: { value: number; unit: string } }).lineThickness;
+          const { model, figure } = drawn(smiles, { preset: id, changes: { lineThickness: { ...line, value: times * line.value } }, turn: 0 });
+          const read = readOf(figure);
+          if (identityOfDrawn(read.model).text === identityOfDrawn(model).text) continue;
+          not++;
+          expect({ smiles, id, times, formula: read.formula, said: read.said.length > 0 }).toEqual({ smiles, id, times, formula: read.formula, said: true });
+        }
+    expect(not).toBeGreaterThan(0);
+  });
+});
+
+describe("a salt whose bonds are all cut short at their labels", () => {
+  const salts = {
+    "potassium ferricyanide": ["[K+].[K+].[K+].N#C[Fe-3](C#N)(C#N)(C#N)(C#N)C#N", ["Fe-3", "K1", "K1", "K1"], ["acs1996"]],
+    "potassium tetracyanonickelate": ["[K+].[K+].N#C[Ni-2](C#N)(C#N)C#N", ["K1", "K1", "Ni-2"], ["acs1996"]],
+    "sodium tetrachloropalladate": ["[Na+].[Na+].Cl[Pd-2](Cl)(Cl)Cl", ["Na1", "Na1", "Pd-2"], ["acs1996", "nature", "rsc"]],
+    "potassium oxalate": ["[K+].[K+].[O-]C(=O)C(=O)[O-]", ["K1", "K1", "O-1", "O-1"], ["acs1996", "nature", "rsc"]],
+  } as const;
+  for (const [name, [smiles, charges, presets]] of Object.entries(salts))
+    it(`${name}: every charge on its atom, set over the letters or in a circle, and every ion`, { timeout: measured(1500) }, () => {
+      for (const preset of presets)
+        for (const thick of [0.03, 0.045, 0.06])
+          for (const turn of [0, 45, 105]) {
+            const { model, figure } = drawn(smiles, { preset, changes: { lineThickness: ofBond(thick) }, turn });
+            const read = readOf(figure);
+            expect({ preset, thick, turn, charges: read.model.atoms.flatMap((a) => (a.charge ? [`${a.el}${a.charge}`] : [])).sort() }).toEqual({ preset, thick, turn, charges });
+            expect({ preset, thick, turn, text: identityOfDrawn(read.model).text }).toEqual({ preset, thick, turn, text: identityOfDrawn(model).text });
+          }
+    });
+
+  it("in thick lines, the pieces of a charge's circle as large as a bond's hashes: the sodium of the palladate is still an ion", () => {
+    const { model, figure } = drawn("[Na+].[Na+].Cl[Pd-2](Cl)(Cl)Cl", { preset: "nature", changes: { lineThickness: ofBond(0.09) }, turn: 0 });
+    expect(identityOfDrawn(readOf(figure).model).text).toBe(identityOfDrawn(model).text);
+  });
+});

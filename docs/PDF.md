@@ -1592,12 +1592,40 @@ it where it lies out of view.
   has a thousand or so). The passes that look at every line against the
   others look only at those near it, on a grid, so that a figure of many
   thousands of lines is read in time.
+- **A chart in a figure** (`withoutCharts`, lib/figure/charts): its lines
+  are no bonds, and are taken out before the figure's bond is measured, so
+  that a plot of many short lines does not say how long a bond is. Its axes
+  are a level and an upright line meeting at an end, with three ticks or
+  more along one of them or three numbers or more outside it; with neither,
+  both longer than any line between them and nothing meeting their other
+  ends - a frame's side, a table's rule and a ring's bond do meet another.
+  What is drawn between them goes too: plots, bars, the marks of points,
+  grid lines, error bars. What is drawn there as a structure is stays and
+  is read: lines with a double bond's second line beside one, a wedge or a
+  label at an end, a ring of sides alike that stands on no axis, a chain
+  bent evenly. It is said ("A chart is drawn there: its lines are read as
+  no bonds."), beside the structure read or, there being none, as the
+  reason. A chart in a plain frame, or with no axes, is not told from a
+  chain: its line is read as one, and marked (*Marked as unsure*).
+- **A curve or a circle drawn in pieces** (`withCurves`, lib/figure/charts;
+  `withRounds`, lib/figure/rounds): an open run of twelve lines or more,
+  each turning a little from the last, is a curve; and eight lines or arcs
+  or more, closed, turning evenly all the way round, their sides under six
+  tenths of the figure's bond - or twenty-four or more under eight tenths,
+  or with no structure to say how long a bond is -, in one path or a path
+  each, in dashes, or with a side or two hidden under a bond's end, are a
+  circle. So is a round band filled between its two edges. Neither is a
+  chain or a ring of atoms.
 - **How long its bonds are drawn**: the length most of its lines that
   meet another share; a ring's inner lines and a hash's strokes, which
   meet none, do not count, nor a line shorter than its letters are tall,
   nor one more than six times as long as its labels' letters would have a
   bond (the capitals by a line's end; a caption's letters, set larger or
-  smaller, are not taken, unless no letter lies by a line's end).
+  smaller, are not taken, unless no letter lies by a line's end). The
+  small filled pieces that round off a joint - at a line's end, no longer
+  than 1.3 of its width - are no wedges and do not count: a ring of seven
+  or eight drawn alone has more of them than bonds, and was read as as many
+  propanes as it has corners.
   Of the lines that meet, those meeting another other than square count,
   where any do: where every line meets the others square - a frame, a
   graph's axes - and no wedge is drawn, no structure is drawn, and none
@@ -1754,7 +1782,9 @@ it where it lies out of view.
     passing in front of it there, is carried on along its own line to the
     atom;
   - a ring with a circle drawn in it is given its double bonds, as an
-    aromatic ring is;
+    aromatic ring is, the circle one curve, lines, dashes or a filled band;
+    a circle too small to be that one, or a dot in the ring, is not read,
+    and the ring's bonds say so;
   - no line drawn wider than 1.2 times the figure's usual letter size -
     a band: a table's shaded row, drawn as wide lines end to end, half as
     tall again as its letters - since a bond is drawn thinner than its
@@ -1916,7 +1946,8 @@ it where it lies out of view.
   as many short pieces, as Meno draws it, or as one filled ring - its outer
   and its inner circle in one outline, as some papers draw it and as a
   picture's ring is traced - with its sign one filled shape in its hole: a
-  cross for a "+", a bar for a "-". Such a ring is taken before letters
+  cross for a "+", a bar for a "-"; or as one circle stroked, its sign lines
+  or a letter. Such a ring is taken before letters
   drawn as outlines are matched, and only where both its outlines are
   round and about one middle, its hole at least half as wide as the ring,
   and its sign lies wholly in the hole, set at its middle and reaching
@@ -1929,12 +1960,20 @@ it where it lies out of view.
   that atom's too (2026-11-20). A minus - a "-", a minus sign or an en
   dash, with its count where it has one (2-) - right over the label's
   letters or under them, less than a letter's height off, as a mechanism
-  sets a borate's minus over the B of its Bpin; or beside the label, level
-  with it or set high, within four fifths of the label's height, with nothing
+  sets a borate's minus over the B of its Bpin - or close over a corner of the
+  label, as a metal's 3- is set between its bonds -; or beside the label,
+  level with it or set high, within four fifths of the label's height, with nothing
   written on its other side within as much - a dash between two words is a
   bond written between them - and no bracket's side drawn between them: a
-  sign at a bracket's corner ([BF4]-) is the whole ion's, and left as words. A plus only beside the label and set high, as
+  sign at a bracket's corner ([BF4]-) is the whole ion's, and left as words. A minus by a label
+  that is no atom's charge by these rules is said there ("A minus stands by
+  it: not read as a charge."). A plus only beside the label and set high, as
   Py+ is: one over a word, under it or level beside it is a scheme's "+".
+  A sign within 0.65 bonds of an atom with no label, no word by it, is that
+  atom's charge - a benzyl cation's - and says so; but a "+" with another
+  structure or a word across it, within four bonds, is the scheme's, and
+  the atom says that. A minus drawn as a line there is not read, and said:
+  a short line is as often a part of something else.
   A charge drawn so lets the atom take the bonds it takes charged: a
   borate's B its four. A lone H at no
   bond's end, a short line or two across the way to it from an atom by
@@ -1942,12 +1981,15 @@ it where it lies out of view.
   the atom and by the H. A small round dot
   by an atom - curved, or a polygon of a dozen corners or more, as RDKit
   draws one - half as wide again as a line or more, under a sixth of a
-  bond, and at no line's end nor a hash's, is a
-  radical's unpaired electron; two side by side a pair, read as a singlet
+  bond, and at no line's end nor a hash's, nor on a bond, is a
+  radical's unpaired electron, and one up to 0.32 of a bond too, marked;
+  two side by side a pair, read as a singlet
   and marked so (a triplet is drawn the same). A lone H takes one
   bond: its wedge's, where it has one. A word with a charge - written,
-  or drawn in a ring beside it - by the structure (within two and a half
-  bonds of its ink, its labels and all), at no bond's end and
+  or drawn in a ring beside it, within three tenths of a bond of the
+  letters - by the structure (within two and a half bonds of its ink, its
+  labels and all; a bond from atom to atom, as lines
+  all cut short at labels are no measure), at no bond's end and
   not an H by another atom's label (an element's ion set close by one is
   still an ion), is an ion (Na+, Br-, PF6-), as is one in parentheses,
   counted ((Cl-)2), and several set in a
@@ -2039,8 +2081,9 @@ it where it lies out of view.
   - a line, a wedge or a mark within a third of a bond of an atom, longer
     than an eighth of a bond and than two of the figure's line widths, that
     is no part of a bond, a label, a hash, a bracket or a table read; and
-    two short lines or more across one way from an atom, with no bond and
-    no label that way ("A line or a mark drawn at it is not read: a bond
+    two short lines or small filled marks or more one way from an atom,
+    or one and beyond it a label that no bond took, with no bond read that
+    way - a hash whose lines are drawn thicker than they are long ("A line or a mark drawn at it is not read: a bond
     may be missing.");
   - a bare end with letters ahead of it, within six tenths of a bond, that
     are not its label ("Letters stand at its end that are not read as its
@@ -2145,7 +2188,33 @@ it where it lies out of view.
     no radical is read - a speck, or a letter's round shape, lies there
     as often ("A dot by it, but its bonds leave it no unpaired electron:
     no radical is read.");
-  - a bond drawn twice over;
+  - a dot larger than a radical's is drawn, read as one ("A large dot is
+    drawn by it: read as an unpaired electron.");
+  - a bead - a circle or a dot at a bond's end, on a corner or on a bond -,
+    which stands for a support, a surface, a hydrogen, or nothing: what it
+    stands for is left out ("A circle or a dot is drawn at it that is not
+    read: what it stands for is left out.");
+  - a circle too small for an aromatic ring's, a dot, an open curve or six
+    short lines or more, in a ring ("A circle or a mark drawn in the ring is
+    not read: the ring may be aromatic, or bonded there.");
+  - two double bonds of a ring of up to seven atoms meeting at one without a
+    label ("Two double bonds of a small ring meet at it: a line drawn beside
+    the ring may be no bond.");
+  - a sign by an atom with no label: its charge, a scheme's "+", or a short
+    line that may be a minus;
+  - a chain with no label, of single bonds alone, drawn as no chain is - its
+    longest line over 1.35 times its shortest, most of its corners far from a
+    chain's angle, or every line over 1.8 times the other structures' bonds
+    - which may be a chart's line ("A line of uneven
+    pieces with no label on it: read as a chain, but it may be a line of a
+    chart.");
+  - a ring of seven or eight sides alike, much shorter than the other
+    bonds, or one of thirteen or more alike, standing alone, which may be a
+    circle ("An even ring with no label on it: read as a ring of atoms, but
+    it may be a circle.");
+  - a bond drawn twice over, its lines not quite the same ones - a line, a
+    wedge or a letter's shape drawn again on itself is seen once, and is
+    read once (`withoutCopies`), with nothing said;
   - a bond's open end drawn short, as a bond to a label is, with no label
     read at it - a letter there not read (an I set alone), or a wavy line
     across it, the point a group is attached at: never a methyl, sure
