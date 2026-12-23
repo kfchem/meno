@@ -7,7 +7,7 @@ import type { Molecule3D } from "../store/types";
 import { stillUnknown } from "../utils/completeness";
 import type { Component } from "../../../../lib/chem/ccd";
 import { addHydrogensAsChosen, protonationOf } from "./protonate";
-import { canAddHydrogens, canAskDictionary, canGiveOrders, estimateOrders, hydrogensWaitForOrders, ordersFromDictionary, ordersFromSmiles, perceiveOrders } from "./bondOrders";
+import { canAddHydrogens, canAskDictionary, canGiveOrders, estimateOrders, hydrogensWaitForOrders, ordersFromDictionary, ordersFromSmiles, ordersRefused, perceiveOrders } from "./bondOrders";
 
 /** The worker, as these tests have it answer: each request's answer by its name. */
 const answers: Record<string, (args: Record<string, unknown>) => unknown> = {};
@@ -108,8 +108,9 @@ describe("a molecule in 3D's bond orders, sought from its shape", () => {
     // (which waits for them alone - said on its menu)
     expect(hydrogensWaitForOrders(molecule(), [2, 3])).toBe(true);
 
-    answers.orders_from_smiles = () => ({ molblock: writeMolfile3d(entry.atoms.slice(2), [{ a1: 0, a2: 1, order: 2 }]) });
-    await ordersFromSmiles(store, molecule().id, 3, "C=O");
+    await ordersFromSmiles(store, molecule().id, 3, " C=O ");
+    // (read by Meno itself: no plugin asked)
+    expect(asked).toEqual([]);
     expect(molecule().bonds[0].order).toBe(2);
     expect(molecule().bondOrders).toBe("assigned");
     expect(stillUnknown(molecule())).toEqual([]);
@@ -137,15 +138,85 @@ describe("a molecule in 3D's bond orders, sought from its shape", () => {
     expect(molecule().atoms.length).toBe(4);
   });
 
-  it("from a SMILES that is not the ligand's: an error, and the molecule as it was", async () => {
-    const { store, molecule } = editor(entry);
-    answers.orders_from_smiles = () => {
-      throw new Error("the SMILES is not this molecule's: its atoms and bonds do not match");
-    };
-    await expect(ordersFromSmiles(store, molecule().id, 3, "CCO")).rejects.toThrow(/not this molecule's/);
-    expect(molecule().bondOrders).toBe("unknown");
+  it("from a SMILES that is not the ligand's, or none at all: an error, the molecule as it was, and nothing to undo", async () => {
+    const { doc, store, molecule } = editor(entry);
+    const before = molecule();
+    await expect(ordersFromSmiles(store, molecule().id, 3, "CCO")).rejects.toThrow("the SMILES is not the ligand's: it has 2 C, the ligand 1 C");
+    await expect(ordersFromSmiles(store, molecule().id, 3, "C=O)")).rejects.toThrow(/This SMILES could not be read/);
+    expect(molecule()).toBe(before);
+    expect(doc.history().undoLabel).toBe("add");
     // (a chain's atom: none of Meno's to give)
     await expect(ordersFromSmiles(store, molecule().id, 0, "C")).rejects.toThrow(/Point at the ligand/);
+  });
+
+  it("from a SMILES, a whole molecule's with its hydrogens: orders and charges, one undo step, undone and done again", async () => {
+    // (nitromethane, as an XYZ file gives it: no order, no charge; the shorter N-O the N=O)
+    const { doc, store, molecule } = editor({
+      atoms: [
+        { el: "O", x: 0.61, y: 1.08, z: 0 },
+        { el: "O", x: 0.6, y: -1.05, z: 0 },
+        { el: "N", x: 0, y: 0, z: 0 },
+        { el: "C", x: -1.49, y: 0, z: 0 },
+        { el: "H", x: -1.84, y: 1.03, z: 0 },
+        { el: "H", x: -1.84, y: -0.51, z: 0.89 },
+        { el: "H", x: -1.84, y: -0.51, z: -0.89 },
+      ],
+      bonds: [[2, 0], [1, 2], [2, 3], [3, 4], [3, 5], [3, 6]].map(([a1, a2]) => ({ a1, a2, order: 1 })),
+      at: { x: 0, y: 0 },
+      bondOrders: "unknown",
+    });
+    asked.length = 0;
+    await ordersFromSmiles(store, molecule().id, null, "CN(=O)=O");
+    const given = () => ({ orders: molecule().bonds.map((b) => b.order), charges: molecule().atoms.map((a) => a.charge ?? 0), by: molecule().bondOrders });
+    const nitro = { orders: [1, 2, 1, 1, 1, 1], charges: [-1, 0, 1, 0, 0, 0, 0], by: "assigned" };
+    expect(given()).toEqual(nitro);
+    expect(asked).toEqual([]);
+    expect(doc.history().undoLabel).toBe("set bond orders");
+    doc.undo();
+    expect(given()).toEqual({ orders: [1, 1, 1, 1, 1, 1], charges: [0, 0, 0, 0, 0, 0, 0], by: "unknown" });
+    doc.redo();
+    expect(given()).toEqual(nitro);
+  });
+
+  it("from a SMILES, one ligand of two: the other's stay unknown, and a pair lent to a metal is lent from its donor", async () => {
+    // (a zinc with an ammonia on it, its bond written from the metal; and the formaldehyde beside it)
+    const { store, molecule } = editor({
+      ...entry,
+      atoms: [...entry.atoms, { el: "Zn", x: 20, y: 0, z: 0 }, { el: "N", x: 22, y: 0, z: 0 }],
+      bonds: [...entry.bonds, { a1: 4, a2: 5, order: 1 }],
+      biopolymer: {
+        ...entry.biopolymer!,
+        names: [...entry.biopolymer!.names, "ZN", "N1"],
+        residueOf: [...entry.biopolymer!.residueOf, 3, 3],
+        residues: [...entry.biopolymer!.residues, { name: "ZNA", chain: "A", seq: 102, iCode: "", standard: false }],
+        structure: [null, null, null, null],
+      },
+    });
+    await ordersFromSmiles(store, molecule().id, 5, "N->[Zn+2]");
+    expect(molecule().bonds).toEqual([
+      { a1: 2, a2: 3, order: 1 },
+      { a1: 5, a2: 4, order: 9 },
+    ]);
+    expect(molecule().atoms.map((a) => a.charge ?? 0)).toEqual([0, 0, 0, 0, 2, 0]);
+    expect(molecule().bondOrders).toBe("unknown");
+    expect(stillUnknown(molecule())).toEqual([2, 3]);
+    await ordersFromSmiles(store, molecule().id, 2, "C=O");
+    expect(molecule().bondOrders).toBe("assigned");
+    expect(molecule().bonds.map((b) => b.order)).toEqual([2, 9]);
+  });
+
+  it("what its card says of a SMILES refused, and which characters show it", async () => {
+    const { store, molecule } = editor(acetic);
+    const refusal = async (smiles: string) => ordersRefused(await ordersFromSmiles(store, molecule().id, null, smiles).catch((e: unknown) => e));
+    expect(await refusal("CC(=O)Q")).toMatchObject({ error: expect.stringMatching(/^This SMILES could not be read: .*[^.]\.$/), place: { at: 6, length: 1 } });
+    expect(await refusal("CCO")).toEqual({ error: "No bond orders could be given: the SMILES is not the molecule's: it has 1 O, the molecule 2 O." });
+    expect(await refusal("CC(=O)[O-]")).toEqual({
+      error: "No bond orders could be given: the SMILES has other hydrogens than the molecule: its 4th atom, O, has no H in the SMILES and 1 H in the molecule. Write the SMILES protonated as the molecule is, with its charges.",
+      place: { at: 6, length: 4 },
+    });
+    // (its place counted without the spaces round it, as the field's is found: ../quickAddSmiles faultInField)
+    expect((await refusal("  CC(=O)Q ")).place).toEqual({ at: 6, length: 1 });
+    expect((await refusal("  CC(=O)[O-] ")).place).toEqual({ at: 6, length: 4 });
   });
 
   it("from the dictionary: every residue it has, as one undo step - and nothing where the chemist says no to the network", async () => {

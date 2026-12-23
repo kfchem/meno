@@ -1,13 +1,16 @@
 import { motion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 import { useInFront } from "../../layouts/inFront";
+import { ordersRefused } from "./chem/bondOrders";
+import { faultInField } from "./quickAddSmiles";
 
 /**
  * A ligand's bond orders, which its file does not give and its shape cannot
  * say - no hydrogens to go by (docs/WORKSPACE.md, *Hydrogens and bond
  * orders*) - given from a SMILES of it: a card over the canvas, as Export's
  * is, so that the molecule stays in view. Enter gives them; Escape, or
- * Cancel, lets it go; what went wrong is said in it.
+ * Cancel, lets it go; what went wrong is said in it, the characters at fault
+ * selected in the field.
  */
 export default function OrdersCard({ onGive, onCancel }: { onGive: (smiles: string) => Promise<void>; onCancel: () => void }) {
   const [smiles, setSmiles] = useState("");
@@ -39,7 +42,13 @@ export default function OrdersCard({ onGive, onCancel }: { onGive: (smiles: stri
     try {
       await onGive(smiles);
     } catch (e: unknown) {
-      setError(`No bond orders could be given: ${e instanceof Error ? e.message : String(e)}`);
+      const refused = ordersRefused(e);
+      setError(refused.error);
+      const fault = refused.place && field.current ? faultInField(field.current.value, smiles.trim(), refused.place) : null;
+      if (fault) {
+        field.current?.focus();
+        field.current?.setSelectionRange(fault[0], fault[1]);
+      }
     } finally {
       setBusy(false);
     }

@@ -658,7 +658,7 @@ export type Molecule3D = {
    * Its bonds' orders, where its file gives none - coordinates alone: an
    * XYZ file, a calculation's output, a PDB entry (its ligands; its chains'
    * own are not known): "unknown" until they are found from its shape by
-   * the RDKit plugin ("perceived"), given from a SMILES ("assigned") or
+   * the RDKit plugin ("perceived"), given from a SMILES by Meno ("assigned") or
    * from the wwPDB's Chemical Component Dictionary ("dictionary"), or
    * estimated from its atoms' distances ("estimated"). Unset, its file gave
    * them (utils/completeness).

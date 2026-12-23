@@ -1,10 +1,11 @@
 /**
  * A molecule in 3D's bond orders and hydrogens, where its file leaves them
- * out (docs/WORKSPACE.md, *Hydrogens and bond orders*), asked of the plugin
- * that draws a molecule in 3D as a formula (the "drawing" role: RDKit's) -
- * the same request the formula's bond orders are found by (`drawing_of`,
- * `perceive`), and two of its own: orders given from a SMILES, hydrogens
- * added where the atoms' geometry puts them.
+ * out (docs/WORKSPACE.md, *Hydrogens and bond orders*). Given from a SMILES,
+ * they are Meno's own reading of it, laid on the molecule's atoms
+ * (lib/chem/ordersFromSmiles): no plugin is asked. Found from its shape, they
+ * are asked of the plugin that draws a molecule in 3D as a formula (the
+ * "drawing" role: RDKit's), by the request the formula's bond orders are
+ * found by (`drawing_of`, `perceive`).
  *
  * Found from its shape, the orders are learnt of the molecule rather than
  * done to it: no undo step of their own, and only where the plugin is at
@@ -19,6 +20,8 @@ import { useEditor, useEditorStore, type EditorStore } from "../store";
 import type { Molecule3D } from "../store/types";
 import { blockOf, bondsAmong, hasHydrogens, ligandGroups, MOST_PERCEIVED, partOf, stillUnknown, withComponents, withOrders, withPartOrders } from "../utils/completeness";
 import { ordersFromGeometry } from "../../../../lib/chem/ordersFromGeometry";
+import { ordersFromSmiles as ordersOfSmiles, SmilesNotIts } from "../../../../lib/chem/ordersFromSmiles";
+import { endedOnce, SmilesNotRead } from "../../../../lib/chem/smilesWhy";
 import { lacksHydrogens } from "../../../../lib/chem/skeleton";
 import { componentsNamed } from "../../../../lib/net/components";
 import { isWater } from "../../../../lib/chem/biopolymer";
@@ -98,25 +101,45 @@ export function useBondOrders() {
 
 /**
  * The bond orders of a molecule's ligand - the one `atom` is part of, for
- * a PDB entry; else all of it - given from a SMILES of it, as one undo
- * step. Throws where the plugin cannot have them, or the SMILES is not the
- * ligand's.
+ * a PDB entry; else all of it - and its atoms' charges, given from a SMILES
+ * of it (lib/chem/ordersFromSmiles), as one undo step. Throws, changing
+ * nothing, where the SMILES cannot be read (`SmilesNotRead`) or is not the
+ * ligand's (`SmilesNotIts`).
  */
 export async function ordersFromSmiles(store: EditorStore, id: number, atom: number | null, smiles: string): Promise<void> {
   const m = store.getState().molecules3d.find((x) => x.id === id);
   const atoms = m && partOf(m, atom);
   if (!m || !atoms) throw new Error("Point at the ligand whose bond orders these are.");
-  const chem = await chemWorker("drawing");
-  const block = blockOf(m, atoms);
-  const r = await chem.request("orders_from_smiles", { molblock: block.molblock, smiles: smiles.trim() }, ORDERS_MS);
+  const r = ordersOfSmiles(
+    atoms.map((i) => m.atoms[i]),
+    bondsAmong(m, atoms),
+    smiles.trim(),
+    m.biopolymer ? "the ligand" : "the molecule",
+  );
   store.getState().changeMolecule3d("set bond orders", id, (cur) => {
-    const next = withOrders(cur, block.atoms, r.molblock);
-    if (!next) return cur;
-    const left = (cur.biopolymer ? stillUnknown(cur) : []).filter((i) => !block.atoms.includes(i));
-    const { unknownOrders: _was, ...rest } = withOrdersBy(next, block.atoms, "assigned");
+    const next = withPartOrders(
+      cur,
+      atoms,
+      r.bonds.map((b) => b.order),
+      r.charges,
+      r.bonds.map((b) => b.a1),
+    );
+    const left = (cur.biopolymer ? stillUnknown(cur) : []).filter((i) => !atoms.includes(i));
+    const { unknownOrders: _was, ...rest } = withOrdersBy(next, atoms, "assigned");
     // (all of it given, or every ligand's: known now)
     return left.length ? { ...rest, bondOrders: "unknown", unknownOrders: left } : { ...rest, bondOrders: "assigned" };
   });
+}
+
+/**
+ * Why no bond orders were given from a SMILES, as its card says it (../OrdersCard), and the characters of the SMILES that show it, where
+ * some do (`place`: from `at`, `length` of them): a SMILES that cannot be read by the sentence it is given everywhere, one that is not
+ * the molecule's by how it differs.
+ */
+export function ordersRefused(e: unknown): { error: string; place?: { at: number; length: number } } {
+  if (e instanceof SmilesNotRead) return { error: e.message, place: { at: e.at, length: e.length } };
+  const error = `No bond orders could be given: ${endedOnce(e instanceof Error ? e.message : String(e))}`;
+  return e instanceof SmilesNotIts && e.at != null ? { error, place: { at: e.at, length: e.length ?? 0 } } : { error };
 }
 
 /**

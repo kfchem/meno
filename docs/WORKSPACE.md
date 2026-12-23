@@ -2803,10 +2803,11 @@ Built on 2026-10-11, as the maintainer asked: a file of
 coordinates - XYZ, PDB, a calculation's output - gives no bond orders, and
 an X-ray entry no hydrogens. A molecule drawn as if they were known
 misleads as one with its hydrogens hidden does, so a molecule says what is
-missing, and what can be found is found, through the RDKit plugin's own
-requests (its worker's; the role that draws a molecule in 3D as a
-formula). Pure logic in `utils/completeness.ts`, the requests in
-`chem/bondOrders.ts`.
+missing, and what can be found is found: bond orders from a SMILES, from
+distances and from the CCD by Meno itself; from the molecule's shape, and
+hydrogens, through the RDKit plugin's own requests (its worker's; the role
+that draws a molecule in 3D as a formula). Pure logic in
+`utils/completeness.ts`, the requests in `chem/bondOrders.ts`.
 
 - **Said over it.** *No H in file* where the molecule - for a PDB entry,
   its chains while they are drawn as atoms, or a ligand - has no
@@ -2920,10 +2921,33 @@ formula). Pure logic in `utils/completeness.ts`, the requests in
   orders are missing, the row for the hydrogens is there, greyed: *Add
   hydrogens to ligand… (needs its bond orders)*.
 - **Given from a SMILES.** *Bond orders from SMILES…*, or a ligand's: a
-  card over the canvas takes its SMILES, and RDKit's
-  `AssignBondOrdersFromTemplate` gives each bond the order the SMILES has
-  for it, and each atom its charge. The SMILES must be the ligand's heavy atoms and bonds, all of
-  them; else the card says so and nothing changes. One undo step.
+  card over the canvas takes its SMILES, and each bond has the order the
+  SMILES has for it, each atom its charge. One undo step. Meno reads the
+  SMILES and lays it on the molecule itself, with no plugin
+  (`lib/chem/ordersFromSmiles.ts`, `lib/chem/wholeMatch.ts`); the
+  molecule may be several apart, a salt or its water with it.
+  - *Which atom is which.* The SMILES must be the ligand's heavy atoms and
+    bonds, all of them. Where it can be laid on them in several ways, the
+    hydrogens the molecule has say which - an acid's OH is the oxygen with
+    the hydrogen - and then the lengths: the shorter C-O is the C=O, the
+    longer C-N of an imidazole's N-C-N the NH's. The orders are weighed by
+    `orderFromLength`, a ring's bond that differs between its Kekulé
+    structures as one and a half. Where the lengths are alike too, one of
+    the ways is taken, the same each time.
+  - *Hydrogens.* A molecule with none takes the SMILES's charges as they
+    are. One that has its hydrogens is protonated as it is: a SMILES with
+    others is refused, naming the atom. In a file that leaves out the
+    hydrogens on carbon, an atom with none may have had them left out, and
+    is not held to it.
+  - *Metals.* A pair lent (`->`) is a coordination bond, from its donor. A
+    metal written as an ion apart, [Fe+2] beside a porphyrin of two [N-],
+    is laid on the metal the molecule has bonded, and each of those bonds
+    is a coordination bond from the ligand's atom.
+  - *Refused*, the molecule as it was: the card says why - what cannot be
+    read, by the sentence a SMILES has everywhere; other atoms, how many of
+    each; the same atoms joined in another way - and selects the characters
+    that show it in its field. The configuration a SMILES writes is not
+    held against the molecule's, which its coordinates give.
 - **How it is protonated** (the maintainer's decisions, 2026-10-21 and
   2026-10-22). Its orders known, a molecule without hydrogens has *Add
   hydrogens…* in its menu, and a PDB entry's ligand *Add hydrogens to

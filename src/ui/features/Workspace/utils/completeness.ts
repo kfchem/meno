@@ -3,10 +3,10 @@
  * bond orders*): a file of coordinates - XYZ, PDB, a calculation's output -
  * gives no bond orders, and an X-ray entry no hydrogens. A picture drawn as
  * if they were known misleads as one with its hydrogens hidden does, so a
- * molecule says what is missing, and what can be found is found by the
- * RDKit plugin (its worker: bond orders from where the atoms stand, from a
- * SMILES, hydrogens where the atoms' geometry puts them). Pure: over the
- * molecule, and the MOL blocks the worker answers with.
+ * molecule says what is missing, and what can be found is found: bond orders
+ * from a SMILES by Meno itself (lib/chem/ordersFromSmiles), from where the
+ * atoms stand by the RDKit plugin's worker, as hydrogens are put where the
+ * atoms' geometry has them. Pure: over the molecule, and what those answer.
  */
 import { lacksHydrogens as lacking } from "../../../../lib/chem/skeleton";
 import type { Unmarked } from "../../../../lib/calc/output";
@@ -251,17 +251,22 @@ export function withOrders(m: Molecule3D, atoms: readonly number[], molblock: st
 
 /**
  * A molecule given bond orders and formal charges for some of its atoms
- * (`atoms`), as an estimate made of them alone gives them: `orders`, each
- * bond's among them by its place in `bonds`, the molecule's bonds between
- * two of them in turn; `charges`, each atom's in turn. Its other bonds and
- * atoms as they were.
+ * (`atoms`), as an estimate made of them alone, or a SMILES of them, gives
+ * them: `orders`, each bond's among them by its place in `bonds`, the
+ * molecule's bonds between two of them in turn; `charges`, each atom's in
+ * turn; and, where it matters which of a bond's two atoms is its first - the
+ * one that lends a coordination bond's pair - `first`, by its place in
+ * `atoms`, bond by bond. Its other bonds and atoms as they were.
  */
-export function withPartOrders(m: Molecule3D, atoms: readonly number[], orders: readonly number[], charges: readonly number[]): Molecule3D {
+export function withPartOrders(m: Molecule3D, atoms: readonly number[], orders: readonly number[], charges: readonly number[], first?: readonly number[]): Molecule3D {
   const at = new Map(atoms.map((a, k) => [a, k]));
   let k = 0;
   const bonds = m.bonds.map((b) => {
     if (!at.has(b.a1) || !at.has(b.a2)) return b;
-    const order = orders[k++];
+    const order = orders[k];
+    const lent = first && atoms[first[k]] === b.a2;
+    k++;
+    if (lent) return { ...b, a1: b.a2, a2: b.a1, order };
     return order === b.order ? b : { ...b, order };
   });
   const atomsNow = m.atoms.map((a, i) => {
@@ -273,10 +278,10 @@ export function withPartOrders(m: Molecule3D, atoms: readonly number[], orders: 
   return { ...m, atoms: atomsNow, bonds };
 }
 
-/** The bonds among some of a molecule's atoms (`atoms`), each by those atoms' places: as an estimate is asked of them, in the molecule's order. */
-export function bondsAmong(m: Pick<Molecule3D, "bonds">, atoms: readonly number[]): { a1: number; a2: number }[] {
+/** The bonds among some of a molecule's atoms (`atoms`), each by those atoms' places, with the order it has now: as an estimate, or a SMILES, is asked of them, in the molecule's order. */
+export function bondsAmong(m: Pick<Molecule3D, "bonds">, atoms: readonly number[]): { a1: number; a2: number; order: number }[] {
   const at = new Map(atoms.map((a, k) => [a, k]));
-  return m.bonds.flatMap((b) => (at.has(b.a1) && at.has(b.a2) ? [{ a1: at.get(b.a1)!, a2: at.get(b.a2)! }] : []));
+  return m.bonds.flatMap((b) => (at.has(b.a1) && at.has(b.a2) ? [{ a1: at.get(b.a1)!, a2: at.get(b.a2)!, order: b.order }] : []));
 }
 
 /**
