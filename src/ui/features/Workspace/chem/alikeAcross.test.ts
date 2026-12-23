@@ -449,9 +449,9 @@ describe("Alike across the arrow: where the skeleton is not held, the product is
     ["a bond would be stretched or squeezed", "CCCCCCCC", "CCCC8.C9CCC.S89", 8],
     // (held, the double bond would read as it did)
     ["a double bond would read the other way", "c1ccccc1/C=C/c2ccc(OC)cc2", "c1ccccc1/C=C\\c2ccc(OC)cc2", 16],
-    // (an amide's two halves with less than half of the product between them)
-    // (a benzene with none of its atoms mapped, its five ethyls held)
+    // (a benzene with none of its atoms mapped, its five propyls held)
     ["a changed part has more than four bonds to what would be held", "CCC1.CCC2.CCC3.CCC4.CCC5.c61c2c3c4c5c6", "CCC1.CCC2.CCC3.CCC4.CCC5.c61c2c3c4c5c6C(C)(C)C", 15],
+    // (an anilide with a trityl put on: the anilide held is less than half of the product)
     ["less than half of the product would lie as before", "CC(=O)Nc1ccccc1", "CC(=O)Nc1ccccc18.C8(c%10ccccc%10)(c%11ccccc%11)c%12ccccc%12", 10],
   ])("%s", async (_why, before, after, n) => {
     const { model, arrows, ids } = schemeOf([before, after], [n]);
