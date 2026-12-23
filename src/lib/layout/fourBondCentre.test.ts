@@ -189,6 +189,10 @@ describe("a sulfoxide's S: a double bond, two groups and a lone pair (ST-1.5, ST
     expect(wide("O=[S#]1CCC[C@H]1C")).toEqual([2, 2]);
   });
 
+  it("carries one, not two, where a ring phosphorus has a P=O and one group out of the ring: 1,2-dimethylphospholane 1-oxide's on its methyl, the P=O plain", () => {
+    expect(wide("C[P#]1(=O)CCC[C@@H]1C")).toEqual([0, 0]);
+  });
+
   it("carries it between two centres only where each of its single bonds goes to one", () => {
     // (C1 and C10 each a centre)
     for (const to of wide("C[C@H](c1ccccc1)[S#](=O)[C@@H](CC)c1ccccc1")) expect([1, 10]).toContain(to);

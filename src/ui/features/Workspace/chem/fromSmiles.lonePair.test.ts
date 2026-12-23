@@ -212,7 +212,7 @@ describe("a sulfur, a phosphorus or a selenium centre with a lone pair, as a SMI
       // (the drawing itself: its atoms' places and its marks)
       const drawing = (m: Pick<Model, "atoms" | "bonds">) => ({ atoms: m.atoms.map((a) => [a.el, a.x.toFixed(6), a.y.toFixed(6)]), marks: m.bonds.map((b) => [b.order, b.stereo ?? "none"]) });
       expect(drawing(withoutStereoOpen(await smilesDrawing(text, MENO))), `${text}, typed`).toEqual(drawing(pasted));
-      expect(drawing(withoutStereoOpen((await ownSmilesPlaced(text, MENO)) as Model)), `${text}, in a conversation`).toEqual(drawing(pasted));
+      expect(drawing(await ownSmilesPlaced(text, MENO)), `${text}, in a conversation`).toEqual(drawing(pasted));
       const cleaned = await cleanedUp(pasted);
       expect(identityOfDrawn(labelsDrawnOut(cleaned)).text, `${text}, cleaned up`).toBe(read);
       const again = cleaned.bonds.filter((b) => (b.stereo === "up" || b.stereo === "down") && b.narrow === pasted.atoms[at].id);
