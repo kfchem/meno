@@ -3667,7 +3667,9 @@ All hover-based, as above.
   bond's two refs and whether they are on one side, each axis's two refs -
   at each end the other neighbour its sense is taken against - and that
   sense; "open" where the drawing says it is not known; unread, with why,
-  where its marks say nothing readable. Every atom a unit names is kept by
+  where its marks say nothing readable. Each ref is read at the end it is
+  bonded to, so that E and Z, and the SMILES written, are the same from
+  whichever of its two atoms a double bond is listed. Every atom a unit names is kept by
   id, so a renumbering - a paste - takes its meaning along: an axis's sense
   kept alone, against whichever neighbour had the lower id, would name the
   other hand once the ids changed. A unit whose two ends are not bonded to
