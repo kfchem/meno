@@ -422,6 +422,8 @@ export default function BondsPick2D() {
               fireSingle();
             }
             store.getState().suppressDoubleClick(600);
+            // (the copy key pressed since the button went down: a copy, as from a press with it)
+            if (copiesOnDrag(ev) && dragCopy(store, toWorld, { x: sx, y: sy }, { kind: "bond", id: b.id }, ended, ev)) return;
             // (a bond of a Newman pair, or with an end in one: its whole structure, as an atom of a pair - Atoms2D)
             const st = store.getState();
             const ofPair = newmansIn(st.model).some((p) => [b.a, b.b].includes(p.front) || [b.a, b.b].includes(p.back));

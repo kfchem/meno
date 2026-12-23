@@ -4,10 +4,11 @@ import { useEffect, useMemo, useRef } from "react";
 import { useThree } from "@react-three/fiber";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { plusMeasures, plusOutline } from "../../../../lib/chem/reactionScheme";
+import { copiesOnDrag } from "../../../../lib/doc/shortcuts";
 import { useEditor, useEditorStore } from "../store";
 import { COLORS } from "../../../theme/colors";
 import { DOUBLE_CLICK_MS, MOV_PX } from "../constants";
-import { pressWithKeys } from "../utils/dragCopy";
+import { dragCopy, pressWithKeys } from "../utils/dragCopy";
 import { waitsToSee } from "../utils/pressKeys";
 import { dragSelection } from "../utils/dragSelection";
 import { holdOrMove, watchHold } from "../utils/holdPress";
@@ -125,6 +126,16 @@ export default function Pluses2D() {
             const onMove = (ev: PointerEvent) => {
               if (!dragRef.current) return;
               if (!moved && Math.hypot(ev.clientX - cx, ev.clientY - cy) < MOV_PX) return;
+              // (the copy key pressed since the button went down: a copy, as from a press with it)
+              if (!moved && copiesOnDrag(ev)) {
+                const ended = (u: PointerEvent) => {
+                  endPanHold(u.pointerId);
+                  store.getState().suppressDoubleClick(DOUBLE_CLICK_MS);
+                };
+                quit();
+                if (!dragCopy(store, toWorld, { x: cx, y: cy }, { kind: "plus", id: p.id }, ended, ev)) ended(ev);
+                return;
+              }
               moved = true;
               stopHold();
               last = ev;
