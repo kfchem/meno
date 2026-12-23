@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { measured } from "../../testing/timeouts";
 import { cageSides } from "./cage";
 import { cageBlock, cagesOf } from "./cageInRing";
-import { layout2D, measureLaidOut, type Layout2D } from "./engine";
+import { laidOutWithoutForms, layout2D, measureLaidOut, type Layout2D } from "./engine";
 import { segmentsCross } from "./geometry";
 import { key, perceive, type LayoutInput } from "./perceive";
 import { notAsGiven } from "./readBack";
@@ -20,6 +20,7 @@ const halichondrinB = benchmark.molecules.find((m) => m.name === "Halichondrin B
 const eribulin = "C[C@@H]1C[C@@H]2CC[C@H]3C(=C)C[C@@H](O3)CC[C@]45C[C@@H]6[C@H](O4)[C@H]7[C@@H](O6)[C@@H](O5)[C@@H]8[C@@H](O7)CC[C@@H](O8)CC(=O)C[C@H]9[C@H](C[C@H](C1=C)O2)O[C@@H]([C@@H]9OC)C[C@@H](CN)O";
 const norhalichondrinB = "C[C@@H]1C[C@@H]2CC[C@H]3C(=C)C[C@@H](O3)CC[C@]45C[C@@H]6[C@H](O4)[C@H]7[C@@H](O6)[C@@H](O5)[C@@H]8[C@@H](O7)CC[C@@H](O8)CC(=O)O[C@@H]9[C@H]([C@H]3C(C[C@@H]4[C@H](O3)C[C@@]3(O4)CC4C(O3)[C@H](C[C@]3(O4)C[C@@H]([C@H]4[C@@H](O3)C[C@H]([C@H](O4)CC(=O)O)O)C)C)O[C@H]9C[C@H](C1=C)O2)C";
 const halichondrinC = "C[C@@H]1C[C@@H]2CC[C@H]3C(=C)C[C@@H](O3)CC[C@]45C[C@@]6([C@H](O4)[C@H]7[C@@H](O6)[C@@H](O5)[C@@H]8[C@@H](O7)CC[C@@H](O8)CC(=O)O[C@@H]9[C@H]([C@H]3[C@H](C[C@@H]4[C@H](O3)C[C@@]3(O4)C[C@H]4[C@@H](O3)[C@H](C[C@]3(O4)C[C@@H]([C@H]4[C@@H](O3)C[C@H](O4)[C@H](C[C@H](CO)O)O)C)C)O[C@H]9C[C@H](C1=C)O2)C)O";
+const relative = "C[C@@H]1C[C@@H]2C[C@H]3C(=C)C[C@@H](O3)C[C@]45C[C@@H]6[C@H](O4)[C@H]7[C@@H](O6)[C@@H](O5)[C@@H]8[C@@H](O7)CC[C@@H](O8)CC(=O)O[C@@H]9[C@H]([C@H]3[C@H](C[C@@H]4[C@H](O3)C[C@@]3(O4)C[C@H]4[C@@H](O3)[C@H](C[C@]3(O4)C[C@@H]([C@H]4[C@@H](O3)C[C@H](O4)[C@H](C[C@H](CO)O)O)C)C)O[C@H]9C[C@H](C1=C)O2)C";
 const satratoxinH = "CC1=CC2C3(CC1)COC(=O)/C=C/4\\CCOC(C4O)(C=CC=CC(=O)OC5C3(C6(CO6)C(C5)O2)C)C(C)O";
 const roridinA = "C[C@@H]1CCO[C@H](/C=C/C=C\\C(=O)O[C@@H]2C[C@@H]3[C@]4([C@]2([C@]5(CCC(=C[C@H]5O3)C)COC(=O)[C@H]1O)C)CO4)[C@@H](C)O";
 const sorangicinA = "C[C@H]1[C@H]2C/C=C/[C@H]3[C@@H]([C@H]4C[C@@H](O3)[C@H](O4)/C=C/C=C\\C=C/C(=O)O[C@H]5C=C[C@H](C/C=C/CC/C=C/[C@@H]([C@@H]([C@H](O2)C[C@@H]1O)O)O)O[C@H]5/C(=C/[C@H](C)CCCCC(=O)O)/C)C";
@@ -90,7 +91,8 @@ describe("a cage that a large ring runs through", () => {
   });
 
   it("is not cut open at a double bond or at a stereocentre, nor in a small ring", () => {
-    for (const smiles of [halichondrinB, eribulin, halichondrinC, roridinA, sorangicinA]) {
+    // (the last with a stereocentre in the middle of its chain, at the atom farthest from the cage)
+    for (const smiles of [halichondrinB, eribulin, halichondrinC, roridinA, sorangicinA, "C1CC2(CC3)CCC3(CC2)CCCCC[C@H](O)CCC1"]) {
       const input = fromSmiles(smiles);
       const left = new Set(cageIn(input)!.open.input.bonds.map((b) => key(b.a, b.b)));
       const [cut, ...more] = input.bonds.filter((b) => !left.has(key(b.a, b.b)));
@@ -164,6 +166,13 @@ describe("the side a cage in a large ring is seen from", () => {
     expect(mostApart(cageC.atoms, apartIn(cageC.open.input, alone), apartIn(b, ofB))).toBeGreaterThan(1);
   }, measured(9000));
 
+  it("is one with one bond behind another where two would be: a relative of halichondrin B with smaller rings on its large ring", () => {
+    const input = fromSmiles(relative);
+    const { open, atoms } = cageIn(input)!;
+    expect(behind(open.input, layout2D(open.input), atoms)).toBe(2);
+    expect(behind(input, layout2D(input), atoms)).toBe(1);
+  }, measured(6000));
+
   it("is one of several of its solid, each a whole drawing with every bond in the cage's band", () => {
     const { open, block } = cageIn(fromSmiles(halichondrinC))!;
     const sides = cageSides(open, open.systems[block]).flat();
@@ -187,6 +196,8 @@ describe("a cage in a large ring drawn as it is alone with as many faults, or ot
   it.each([
     ["pinnatoxin A, a crossing", pinnatoxinA, { crossings: 1, overlaps: 0 }],
     ["abyssomicin C, three", abyssomicinC, { crossings: 3, overlaps: 0 }],
+    // (its two crossings would be gone, and an atom lie on another)
+    ["a trichothecene's rings in a ring of twelve, two", "C1C(=O)C2CC3C4(CO4)C2(C)C5(CCC(C)=CC5O3)C(C)(C)CCCC1", { crossings: 2, overlaps: 0 }],
   ])("is drawn as before: %s", (_name, smiles, faults) => {
     const input = fromSmiles(smiles);
     const d = layout2D(input);
@@ -194,6 +205,20 @@ describe("a cage in a large ring drawn as it is alone with as many faults, or ot
     expect(faultsOf(input, d)).toMatchObject(faults);
     expect(mostApart(atoms, apartIn(input, d), apartIn(open.input, layout2D(open.input)))).toBeGreaterThan(1);
   }, measured(4500));
+});
+
+describe("a molecule whose cage drawn as it is alone comes out as good, no better", () => {
+  it.each([
+    ["nargenicin A1", "C[C@@H]1/C=C(/[C@]23[C@@H](C[C@H](C(=O)O[C@H]1C(C)O)OC)C=C[C@@H]4[C@H]2[C@@H]([C@H]([C@H]([C@@H]4O3)OC(=O)C5=CC=CN5)C)O)\\C"],
+    ["homohalichondrin B, no centre stated", "CC1CC2CCC3C(=C)CC(O3)CCC45CC6C(O4)C7C(O6)C(O5)C8C(O7)CCC(O8)CC(=O)OC9C(C3C(CC4C(O3)CC3(O4)CC4C(O3)C(CC3(O4)CC(C4C(O3)CC3C(O4)CC(O3)C(CO)O)C)C)OC9CC(C1=C)O2)C"],
+  ])("is drawn as before, a crossing in it: %s", (_name, smiles) => {
+    const input = fromSmiles(smiles);
+    const places = ({ x, y }: Layout2D) => x.map((v, a) => `${v},${y[a]}`).sort();
+    const d = layout2D(input);
+    expect(faultsOf(input, d).crossings).toBe(1);
+    // (neither has a drawing by forms, so this is the drawing before any other way was tried)
+    expect(places(d)).toEqual(places(laidOutWithoutForms(input, true).laid));
+  }, measured(3000));
 });
 
 describe("cagesOf", () => {
