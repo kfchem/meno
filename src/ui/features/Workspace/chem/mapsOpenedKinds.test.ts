@@ -84,9 +84,9 @@ describe("copies whose structures have labels, charges, isotopes, metals, or ato
   // (pages written at random, with what was once read wrongly of them: a map of other structures than its arrow's, or one lost that is its own)
   it.each([
     ["copied, pasted on it, an arrow deleted, copied, a wedge turned, pasted", "none own"],
-    ["copied, pasted, turned over", "none none"],
+    ["copied, pasted, turned over", "own none"],
     ["copied, pasted, laid out anew, an atom drawn as another, an arrow deleted", "none"],
-    ["copied, pasted on it, turned over", "none none"],
+    ["copied, pasted on it, turned over", "own none"],
     ["copied, pasted, an atom drawn anew, an arrow deleted", "changed"],
   ])("%s: %s", (did, expected) => {
     const p = pages.find((x) => x.did === did)!;

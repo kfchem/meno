@@ -696,19 +696,37 @@ schemes on one page each start at 1.
     atom of which shows a number is the copy's where the map's others are
     found by theirs and one alone of its kind stands at that end of the
     arrow. A map that pairs no atom at all says nothing of a copy, and is
-    left out of it. A copy may lie so close by the first that
+    left out of it. A drawn hydrogen is of the atom it is on, and a hydride
+    on a metal an atom of its own, as everywhere (`lib/chem/perception/fold`):
+    a copy with one more is another compound.
+    A copy may lie so close by the first that
     its arrow takes structures of both. Whose are whose is then said by
     how they lie: a paste moves a reaction as one, so each arrow's own lie
     from it as the first's do from the first, to a hundredth of a bond,
     and where one such way leads every arrow of one map to structures of
-    its own, drawn alike, they are those, on one another or not. Where none does - an
+    its own, drawn alike, they are those, on one another or not. A row that
+    lacks a structure does not hinder the whole ones: theirs lie from their
+    arrows as the first's from the first. Where no way leads so - an
     arrow of them deleted, a structure moved or changed - an arrow's own
     are those nearer its ends by half a bond or more, with no other that
-    may be their copy within a bond of them. Else it is in doubt, and the
-    map is left out, and said, with the numbers it had put there, and the
+    may be their copy within a bond of them. All of them are of one paste,
+    never of two rows: a paste gives its atoms their ids one after another,
+    in the page's order, and that is asked of every map so given.
+  - **The first's map stays the first's.** Of the arrows with one map the
+    first drawn is the one it was made for, unless that one was deleted. So
+    it keeps its map wherever it was moved or turned since, and its
+    structures too, while the page holds no more structures like the map's
+    than those arrows have; an arrow with nothing at its ends keeps one in
+    no other case. A page on which nothing was pasted opens with its maps
+    as they were saved, and nothing is said.
+  - **Else it is in doubt**, and the
+    map is left out, and said, and the
     arrow offers *Atom map*: the first's map too, where its structures and
     a copy's lie on one another and one of the two arrows is gone, as the
-    arrow left may be either's. A map whose arrow takes its structures and
+    arrow left may be either's. What it had put on the copy goes with it,
+    where the copy was changed since as well: the reacting centres, to a
+    drawn hydrogen too, and each number that it gives that atom; another
+    one, a file's or a hand's, stays. A map whose arrow takes its structures and
     no copy of them is that arrow's, and is left as it was saved. So is
     every map of a page where each structure and its copy are in a map of
     their own: the copy was mapped anew. It is done once, for a page or a

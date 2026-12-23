@@ -16,6 +16,7 @@ import { leftOutSaid, noting } from "../utils/readNotes";
 import { readWorkspace, workspaceText } from "../utils/workspace";
 import { exportOf, mapAtoms, mapStanding, reactionOf } from "./atomMap";
 import files from "./testdata/mapsPasted.v0.1.37.json";
+import since from "./testdata/mapsPastedMoved.v0.1.37.json";
 import written from "./testdata/mapsPastedPages.v0.1.37.json";
 import stated from "./testdata/mapsPastedStated.v0.1.37.json";
 import { copied, editing, mapsAfresh, mapsShown, mappedPage, numbersOn, put, select } from "./testdata/mappedPage";
@@ -293,10 +294,10 @@ describe("pages of copies as the release wrote them, each atom and arrow known",
     "own none own",
     "none",
     "own none own none own",
-    "none none",
+    "own none",
     "own own own none none own none none",
     "none none",
-    "none none none none",
+    "own none none none",
     "changed changed own none own own",
   ];
 
@@ -312,6 +313,68 @@ describe("pages of copies as the release wrote them, each atom and arrow known",
       const again = opened(text);
       expect([again.left, whose(again.d, pages[i]).join(" "), again.d.arrows.map((a) => a.atomMap), mapsShown(again.d)]).toEqual([0, known[i], d.arrows.map((a) => a.atomMap), mapsShown(d)]);
       text = workspaceText(again.e.st());
+    }
+  });
+});
+
+describe("pages on which an arrow or a structure was moved, or a structure deleted or changed, since the paste", () => {
+  type Page = { atoms: { id: number; el: string; x: number; y: number; map?: number }[]; bonds: { id: number; a: number; b: number }[]; arrows: { id: number; x: number; y: number; angle: number; atomMap?: number }[] };
+  const { maps, pages } = since as unknown as { maps: NonNullable<Arrow["atomMap"]>[]; pages: Record<keyof typeof since.pages, Page> };
+  const savedOf = (p: Page) => ({ ...p, arrows: p.arrows.map(({ atomMap: k, ...a }) => ({ ...a, ...(k == null ? {} : { atomMap: maps[k] }) })) });
+  /** The atoms each arrow's map is of, a run of them by its ends; none where it has no map. */
+  const held = (arrows: readonly { atomMap?: Arrow["atomMap"] }[]) => {
+    const run = (ids: number[]) => ids.reduce<number[][]>((runs, id) => { const last = runs[runs.length - 1]; if (last && id === last[1] + 1) last[1] = id; else runs.push([id, id]); return runs; }, []).map(([p, q]) => (p === q ? `${p}` : `${p}-${q}`)).join(" ");
+    return arrows.map((a) => (a.atomMap ? [a.atomMap.reactant, a.atomMap.product].map((side) => run(side.drawnFrom.filter((id): id is number => id != null))).join(" > ") : "none"));
+  };
+  const known: [keyof typeof pages, string[]][] = [
+    // (the first's arrow stands where it stood; the pasted one, at nothing now, is no longer said to be of the first's atoms)
+    ["the pasted arrow dragged away", ["1-5 > 6-10", "none"]],
+    ["the pasted arrow dragged away, its row farther below", ["1-5 > 6-10", "none"]],
+    ["five pastes, some on others", ["1-3 > 4-6", "12-14 > 15-17", "23-25 > 26-28", "34-36 > 37-39", "none", "46-48 > 49-51"]],
+    // (no map of structures of two rows: each whole row has its own, the one that lacks a structure none)
+    ["three rows, a structure of the last deleted", ["1-4 > 5-8", "13-16 > 17-20", "none"]],
+    ["four rows, a structure of the last not copied", ["1-5 > 6-10", "15-19 > 20-24", "29-33 > 34-38", "none"]],
+    ["every row turned about but the first's product", ["6 8-11 > 15-18", "15-18 > 22-26", "none", "none"]],
+    ["an atom of the copy drawn as another", ["1-5 19 > 6-10 21", "none"]],
+    ["a hydride more on the copy's metal", ["none"]],
+    // (each of the two structures shows a number of the other's: the map's too, and off with the rest)
+    ["an atom of the copy's changed places with one of its product", ["1-12 > 13-21", "13-21 > 22-28", "none", "none"]],
+    // (a copy whose own arrow of the two steps is gone: the one at it is not the first's)
+    ["a copy's first arrow deleted, an atom of the first's drawn anew", ["1-7 > 8-14", "none", "none", "81-87 > 88-94", "88-94 > 95-101"]],
+    ["a map that pairs nothing, the first's arrow deleted", ["none", "none", "none"]],
+  ];
+
+  it.each(known)("%s", (name, own) => {
+    const page = opened(savedOf(pages[name]));
+    expect([held(page.d.arrows), page.left]).toEqual([own, own.filter((x) => x === "none").length]);
+    // (a map left out leaves no number and no reacting centre on the copy, one changed since or not, to a drawn hydrogen's bond too)
+    expect(mapsShown(page.d)).toEqual(mapsAfresh(page.d));
+    const again = opened(workspaceText(page.e.st()));
+    expect([held(again.d.arrows), again.left, mapsShown(again.d)]).toEqual([own, 0, mapsShown(page.d)]);
+  });
+
+  it("a hydride is an atom of its metal's structure: without the one drawn since, the copy is the map's and has its own", () => {
+    const page = pages["a hydride more on the copy's metal"];
+    const { d, left } = opened(savedOf({ ...page, atoms: page.atoms.filter((a) => a.id !== 160), bonds: page.bonds.filter((b) => b.a !== 160 && b.b !== 160) }));
+    expect([held(d.arrows), left]).toEqual([["130-137 139 > 118-125 127-129"], 0]);
+  });
+
+  /** A page that never held a copy: opened, each map is as it was saved, its numbers and centres with it, and nothing is said. */
+  const whole = (page: Page) => {
+    const saved = savedOf(page);
+    const { d, left } = opened(saved);
+    expect([held(d.arrows), left]).toEqual([held(saved.arrows), 0]);
+    expect(numbersOn(d, page.atoms.map((a) => a.id))).toEqual(page.atoms.map((a) => a.map ?? 0));
+  };
+  const alone = pages["one reaction, its arrow moved"];
+
+  it.each(["one reaction, its arrow moved", "one reaction, its arrow turned about", "two steps, a structure moved"] as const)("with nothing pasted, %s: whole, and nothing said", (name) => whole(pages[name]));
+
+  it("with nothing pasted, one reaction, its arrow or a structure put anywhere and the arrow turned anyhow: whole, and nothing said", () => {
+    const product = new Set(maps[alone.arrows[0].atomMap!].product.drawnFrom);
+    for (const [x, y] of [[0, 0], [4, 0], [-12, 1], [25, -3], [0, 9], [300, 200]]) {
+      for (const angle of [0, 0.3, Math.PI / 2, Math.PI, -2]) whole({ ...alone, arrows: alone.arrows.map((a) => ({ ...a, x: a.x + x, y: a.y + y, angle })) });
+      whole({ ...alone, atoms: alone.atoms.map((a) => (product.has(a.id) ? { ...a, x: a.x + x, y: a.y + y } : a)) });
     }
   });
 });
