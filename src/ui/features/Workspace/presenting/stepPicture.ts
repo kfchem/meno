@@ -69,9 +69,7 @@ export function smallPicture(page: Page, t: Thing, style: DrawingStyle): string 
       .replace(
         /^<svg([^>]*?) width="([\d.e+-]+)" height="([\d.e+-]+)"/,
         (_m, rest: string, w: string, h: string) => `<svg${rest} width="${w}" height="${h}" style="max-width:100%;max-height:100%;width:auto;height:auto"`,
-      )
-      // (a run of words that begins with a space, with it)
-      .replace(/<text /g, '<text style="white-space:pre" ');
+      );
   } catch {
     // (what cannot be drawn alone: by its name)
   }

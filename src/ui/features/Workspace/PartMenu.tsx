@@ -1506,7 +1506,7 @@ export default function PartMenu({
   // (a thing's own items reach every selected thing of its kind - an atom's charge, a bond's kind, a shape's line, words' bold -
   //  and what is about the one thing stays its own; clean up, 3D, colour and Delete reach the whole selection: each said for what
   //  it reaches where the selection holds more - "Charge one up on 3 atoms", "Delete selection" - docs/EDITOR-2D.md, *Selecting*)
-  const own: Item[] = items.map((i): Item => {
+  const ownRows: Item[] = items.map((i): Item => {
     // (and an atom's or a bond's of a molecule in 3D: its own rows the molecule's, acting on it alone)
     if (!scope?.more || target.kind == null || target.parts3d) return i;
     // (several of one kind: the first line counts them, and each row keeps its plain name - Delete is just that)
@@ -1517,6 +1517,9 @@ export default function PartMenu({
     if (target.kind === "atom" && (i.name === "Charge one up" || i.name === "Charge one down" || i.name === "Unpaired electron" || i.name === "No unpaired electron")) return { ...i, name: `${i.name} on ${scope.ofKind}` };
     return i;
   });
+  // (a step in the talk for what stands alone on the page, an arrow or words or a molecule in 3D: last among its own rows, as the
+  //  selection's rows - where the others have it - are not on its menu)
+  const own: Item[] = ownRule && (alone || molecule) && onStep ? [...ownRows, choiceItem(stepChoice(onStep))] : ownRows;
   // (the selection's own: cut and copy, after the thing's icons - on empty space, its clean up, 3D, colour and Delete beside them -
   //  and its listed items under a line; none twice)
   // (by the rule: cut and copy beside what stands alone on the page - an arrow, a plus sign, words, structures - and not beside an

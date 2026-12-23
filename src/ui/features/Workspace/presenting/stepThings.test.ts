@@ -4,7 +4,7 @@ import { ACS_1996 } from "../../../../lib/chem/style";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import type { SlideStep, Thing } from "../store/types";
 import { createWorkspaceDocument, type WorkspaceDocument } from "../document";
-import { smallPicture } from "./stepPicture";
+import { smallPicture, thingName } from "./stepPicture";
 import { boxOfThing, groupOfThings, marksOf, slideUnder, stepsLit, stepTargets, thingsSelected } from "./stepThings";
 
 const C = (id: number, x: number, y = 0) => ({ id, el: "C", x, y, r: 0.3 });
@@ -127,10 +127,14 @@ describe("the marks on the page", () => {
 });
 
 describe("the small picture of a thing", () => {
-  it("keeps the space that a run of words begins with", () => {
+  it("is all of it, made to fit; a picture and what is gone have none, and go by their names", () => {
     const st = page([], { captions: [{ id: 1, x: 0, y: 0, text: "H2SO4 (cat.)" }] });
-    const svg = smallPicture(st(), { thing: "caption", id: 1 }, ACS_1996)!;
-    expect(svg).toContain("> (cat.)</text>");
-    expect(svg.match(/<text /g)!.length).toBe(svg.match(/<text style="white-space:pre" /g)!.length);
+    const small = (t: Thing) => smallPicture(st(), t, ACS_1996);
+    expect(small({ thing: "caption", id: 1 })).toMatch(/^<svg [^>]*viewBox="[^"]+"[^>]*style="max-width:100%;max-height:100%[^>]*>.*cat/s);
+    // (the propane whole, by any atom of it: two bonds)
+    expect(small({ structure: 2 })).toBe(small({ structure: 1 }));
+    expect(small({ structure: 2 })).not.toBe(small({ structure: 11 }));
+    expect([small(pic(1)), small({ thing: "caption", id: 9 }), small({ structure: 99 })]).toEqual([null, null, null]);
+    expect([thingName(st(), pic(1)), thingName(st(), { thing: "caption", id: 9 })]).toEqual(["1.png", "Words"]);
   });
 });

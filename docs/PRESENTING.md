@@ -206,8 +206,8 @@ text shown in it closes the list.
   most nearly in view, or what is selected has a step on it; opened or
   folded by hand, they stay so while the list is open.
 - **A step is added** for what is selected, from the row at the list's foot
-  or *Add a step* on the selection's menu, beside *Slide around these*: *Fade
-  in* or *Fade out*. It goes last on its slide, on a click, and names
+  or *Add a step* on the right-click menu - the selection's, beside *Slide
+  around these*, and one thing's own, last on it: *Fade in* or *Fade out*. It goes last on its slide, on a click, and names
   everything selected there. What is selected on several slides gets a step
   on each, as one step of undo. What lies on no slide gets none: the menu
   does not offer it, and the foot says to select something on a slide.

@@ -97,6 +97,9 @@ describe("a slide's steps changed", () => {
     d = addSlideStep(d, 2, { motion: "out", things: [B] });
     d = addSlideStep(d, 1, { motion: "in", things: [C] });
     expect([ids(d, 0), ids(d, 1), nextStepId(d.slides)]).toEqual([[1, 3], [2], 4]);
+    // (two atoms of one structure name it once)
+    const drawn = { ...page(), model: { atoms: [1, 2].map((a) => ({ id: a, el: "C", x: a, y: 0, r: 0.3 })), bonds: [{ id: 5, a: 1, b: 2, order: 1 as const }] } };
+    expect(addSlideStep(drawn, 1, { motion: "in", things: [{ structure: 2 }, { structure: 1 }, A] }).slides![0].steps![0].things).toEqual([{ structure: 2 }, A]);
     // (a print frame is in no talk; nor is a step of nothing one, nor a morph of one thing, nor of three)
     for (const [slide, s] of [[3, { motion: "in", things: [A] }], [9, { motion: "in", things: [A] }], [1, { motion: "in", things: [] }], [1, { motion: "morph", things: [A] }], [1, { motion: "morph", things: [A, B], into: C }]] as const) {
       expect(addSlideStep(d, slide, { ...s, things: [...s.things] })).toBe(d);

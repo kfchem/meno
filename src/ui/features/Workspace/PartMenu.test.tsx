@@ -192,6 +192,18 @@ describe("the right-click menu", () => {
     ]);
   });
 
+  it("offers what lies on a slide a step in the talk, last among its own rows, and once where the selection's rows are there too", () => {
+    const own = (kind: MenuTarget["kind"]) => menu(target({ kind, id: 1, selection: "here", drawing: false }), { onExport: none, onSlideAround: none, onStep: none, onBoxAround: none }).listed;
+    for (const kind of ["arrow", "plus", "caption", "pdf", "picture", "text", "shape", "ink", "cycle", "molecule3d"] as const) expect(own(kind).filter((n) => n === "Add a step"), kind).toHaveLength(1);
+    for (const kind of ["arrow", "caption"] as const) expect(own(kind).slice(-1), kind).toEqual(["Add a step"]);
+    // (an atom, a bond: a step is a whole structure's, whose menu has it; what lies on no slide is offered none)
+    for (const kind of ["atom", "bond"] as const) expect(own(kind), kind).not.toContain("Add a step");
+    expect(menu(target({ kind: "arrow", id: 1, selection: "here", drawing: false }), { onExport: none }).listed).not.toContain("Add a step");
+    // (things of several kinds selected, one of them right-clicked: once, among the selection's)
+    const mixed = menu(target({ kind: "arrow", id: 1, selection: "here", drawing: false }), { onExport: none, onSlideAround: none, onStep: none, scope: { menu: "mixed", thing: "This arrow", count: "3 things", more: true, ofKind: "", whole: false } });
+    expect(mixed.listed.filter((n) => n === "Add a step")).toHaveLength(1);
+  });
+
   it("on empty space beside a selection of one kind, is the selection's menu with Paste first - nothing of the page's own", () => {
     const here = target({ selection: "here", drawing: true });
     const scope = { menu: "selection" as const, thing: "3 atoms", count: "3 atoms", more: true, ofKind: "", whole: false };
