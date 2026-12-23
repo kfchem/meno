@@ -1,14 +1,19 @@
 import { describe, expect, it } from "vitest";
+import { gdiToSvg, plusToSvg } from "../../../scripts/figure/written/emfToSvg";
 import { drawingLayout, drawingSvg } from "../../ui/features/Workspace/fileActions";
 import type { Drawn } from "../../ui/features/Workspace/store/types";
+import { NOMINAL_BOND_LENGTH } from "./acs";
+import { layoutEmf } from "./emf";
 import { labelFont } from "./labelFonts";
 import { labelSetOf, placeLabel } from "./layout2d";
-import { ACS_1996 } from "./style";
+import { ACS_1996, MENO, type DrawingStyle } from "./style";
 import { losesSpaces, svgPieces } from "./svgPieces";
 
 /*
  * What a written picture - an SVG, the PNG drawn from it, a print, an EMF -
- * says, against the layout, which the page draws.
+ * says, against the layout, which the page draws. An EMF's two drawings are
+ * read by the players the comparison with the page reads them by
+ * (scripts/figure/written).
  */
 
 const NONE = { aromaticEnabled: false, aromaticRings: {} };
@@ -98,5 +103,68 @@ describe("the spaces of a written text", () => {
     expect(svgPieces({ advance: () => 1 }, "\u00A0\u2002\u3000a\u3000\u3000b")).toEqual([{ text: "\u00A0\u2002\u3000a\u3000\u3000b", at: 0 }]);
     expect(svgPieces({ advance: () => 1 }, "   ")).toEqual([{ text: "   ", at: 0 }]);
     expect(svgPieces({ advance: () => 1 }, "")).toEqual([{ text: "", at: 0 }]);
+  });
+});
+
+/** An EMF's two drawings, played: EMF+'s and GDI's. */
+const emfOf = (part: Drawn, state: Parameters<typeof drawingLayout>[1], style: DrawingStyle) => {
+  const { layout, opts } = drawingLayout(part, state, style);
+  const { emf } = layoutEmf(layout, opts);
+  return { "EMF+": plusToSvg(emf), GDI: gdiToSvg(emf) };
+};
+const pens = (svg: string, shape: string) => [...new Set([...svg.matchAll(new RegExp(`<${shape} [^>]*?stroke="([^"]+)" stroke-width="([^"]+)"`, "g"))].map((m) => `${m[2]} ${m[1]}`))];
+
+describe("a ring's circle", () => {
+  const R = NOMINAL_BOND_LENGTH;
+  const corner = (k: number, x = 0) => ({ x: x + R * Math.sin((k * Math.PI) / 3), y: R * Math.cos((k * Math.PI) / 3) });
+  // two rings that share a bond, five double bonds: naphthalene
+  const s = R * Math.sqrt(3);
+  const naphthalene = (color?: string): Drawn => {
+    const at = [0, 1, 2, 3, 4, 5].map((k) => corner(k)).concat([0, 1, 2, 3].map((k) => corner(k, s)));
+    const ring = [[0, 1, 1], [1, 2, 2], [2, 3, 1], [3, 4, 2], [4, 5, 1], [5, 0, 2], [1, 6, 1], [6, 7, 2], [7, 8, 1], [8, 9, 2], [9, 2, 1]];
+    return {
+      atoms: at.map((p, i) => ({ id: i + 1, ...p, r: 0.9, el: "C", ...(color ? { color } : {}) })),
+      bonds: ring.map(([a, b, order], i) => ({ id: 20 + i, a: a + 1, b: b + 1, order: order as 1 | 2, stereo: "none" as const, ...(color ? { color } : {}) })),
+    };
+  };
+  const ON = { aromaticEnabled: true, aromaticRings: {} };
+
+  it.each([["ACS 1996", ACS_1996], ["Meno", MENO]] as const)("is drawn as wide as the ring's bonds in an EMF, in both its drawings: %s", (_, style) => {
+    const part = naphthalene();
+    expect(drawingLayout(part, ON, style).layout.circles).toHaveLength(2);
+    for (const [form, svg] of Object.entries(emfOf(part, ON, style))) {
+      expect(pens(svg, "ellipse"), form).toHaveLength(1);
+      expect(pens(svg, "ellipse"), form).toEqual(pens(svg, "polyline"));
+    }
+  });
+
+  it("is so in a colour of its own too", () => {
+    for (const [form, svg] of Object.entries(emfOf(naphthalene("#cd4560"), ON, ACS_1996))) {
+      expect(pens(svg, "ellipse")[0], form).toMatch(/205, ?69, ?96/);
+      expect(pens(svg, "ellipse"), form).toEqual(pens(svg, "polyline"));
+    }
+  });
+
+  it("is so where the ring is seen in perspective, its circle an ellipse", () => {
+    const five = [0, 1, 2, 3, 4].map((k) => ({ x: R * 0.85 * Math.sin((k * 2 * Math.PI) / 5), y: 2.6 + 0.35 * R * Math.cos((k * 2 * Math.PI) / 5) }));
+    const part: Drawn = {
+      // (the metal bound to the ring's middle: to all five)
+      atoms: [...five, { x: 0, y: 0 }, { x: 0, y: 2.6 }].map((p, i) => ({ id: i + 1, ...p, r: 0.9, el: i < 5 ? "C" : i < 6 ? "Fe" : "*" })),
+      bonds: [
+        ...[0, 1, 2, 3, 4].map((k) => ({ id: 20 + k, a: k + 1, b: ((k + 1) % 5) + 1, order: 1 as const, stereo: "none" as const })),
+        { id: 30, a: 6, b: 7, order: 1 as const, stereo: "none" as const, endpoints: [1, 2, 3, 4, 5] },
+      ],
+    };
+    const { layout } = drawingLayout(part, NONE, ACS_1996);
+    expect(layout.circles).toHaveLength(1);
+    expect(layout.circles[0].squash).toBeLessThan(0.6);
+    for (const [form, svg] of Object.entries(emfOf(part, NONE, ACS_1996))) {
+      // (the ellipse is the line of 49 points; the bonds' have two)
+      const lines = [...svg.matchAll(/<polyline points="([^"]+)"[^>]*? stroke-width="([^"]+)"/g)].map((m) => ({ points: m[1].split(" ").length, width: m[2] }));
+      const round = lines.filter((l) => l.points > 40);
+      expect(round, form).toHaveLength(1);
+      expect(new Set(lines.filter((l) => l.points === 2).map((l) => l.width)), form).toContain(round[0].width);
+      expect(Number(round[0].width), form).toBeGreaterThan(0.7);
+    }
   });
 });

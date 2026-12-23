@@ -345,7 +345,8 @@ spaces at its start, its end or side by side ("(cat.)" after the 4 of
 H2SO4) are taken out by a reader that is not told to keep them, and
 programs differ in what tells them. The letter after such a space
 therefore has its own place in the file, which every reader follows, and
-`xml:space` keeps the space itself for whoever copies the words.
+`xml:space` keeps the space itself for whoever copies the words. *An
+aromatic circle* has the plain bond's pen, in both the EMF's drawings.
 
 Every file a chemist chooses where to put - a workspace saved, an export,
 a text, a style, a procedure, a picture or film, a PDF - is written by one

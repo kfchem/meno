@@ -23,6 +23,7 @@ import { greatest, least } from "./lists";
 import {
   circlePoints,
   labelSetOf,
+  lineHalfOf,
   measureLabelBox,
   placeLabel,
   SolidsNotDrawn,
@@ -508,8 +509,10 @@ export function layoutEmf(
   // stroked: aromatic circles, then lines
   if ((layout.circles ?? []).length) {
     select(NULL_BRUSH);
+    // (as wide as a plain bond's line)
+    const width = 2 * lineHalfOf(opts, zoom) * zoom;
     for (const c of layout.circles) {
-      const id = penFor(opts.lineWidthPx, c.color ? colorRef(c.color) : stroke);
+      const id = penFor(width, c.color ? colorRef(c.color) : stroke);
       // (an ellipse in perspective: as the points round it)
       if (c.squash != null && c.squash < 1) {
         const pts = points(circlePoints(c, 48));
