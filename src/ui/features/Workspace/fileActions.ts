@@ -776,12 +776,13 @@ export function drawingLayout(
       points.map((p) => p.y),
     );
   }
+  // (what has no colour of its own is drawn in the bonds')
+  const ink = opts.bondColor ?? "#000000";
   // and the shapes, under all of it, as the canvas draws them (docs/PRESENTING.md, *Shapes*)
   // (each line as wide as the bonds', where it has no width of its own)
   const shapes = (model.shapes ?? []).map((s) => asBonds(s, bondLinePtOf(opts)));
   if (shapes.length) {
     const pointPx = opts.pointPx ?? 0;
-    const ink = opts.bondColor ?? "#000000";
     layout.shapes = shapes.map((s) => {
       const area = s.fill ? fillOutline(s, pointPx) : null;
       const lined = s.stroke !== "none";
@@ -808,7 +809,7 @@ export function drawingLayout(
     for (const lobe of lobes) {
       const fill = lobeFill(orbital, lobe);
       const edge = flattenedCurve(lobe.curve);
-      (layout.shapes ??= []).push({ ...(fill ? { fill: { points: edge, color: fill, curve: lobe.curve } } : {}), lines: [], curve: { points: lobe.curve, width: opts.lineWidthPx, color: opts.bondColor ?? "#000000" } });
+      (layout.shapes ??= []).push({ ...(fill ? { fill: { points: edge, color: fill, curve: lobe.curve } } : {}), lines: [], curve: { points: lobe.curve, width: opts.lineWidthPx, color: ink } });
       take(
         edge.map((p) => p.x),
         edge.map((p) => p.y),
@@ -819,7 +820,6 @@ export function drawingLayout(
   const inks = model.inks ?? [];
   if (inks.length) {
     const pointPx = opts.pointPx ?? 0;
-    const ink = opts.bondColor ?? "#000000";
     const marker = markerColour(setInUse(useAppSettings.getState().colours));
     layout.inks = inks.flatMap((k) =>
       k.strokes.map((s) => ({
