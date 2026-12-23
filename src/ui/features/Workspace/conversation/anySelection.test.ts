@@ -181,15 +181,14 @@ describe("a conversation is given what it asked for, whatever is selected on the
     await withEach(p, kind, ask, (answer, selected) => expect(answer, selected).toEqual(plain));
   });
 
-  it("nor is the selection changed where nothing is given: a structure outside the frame, and a picture that is not made", async () => {
+  it.each(KINDS)("nor is the selection changed where nothing is given: a structure outside the frame, and a picture that is not made: %s", async (kind) => {
     const p = page(true);
-    for (const kind of KINDS)
-      await withEach(
-        p,
-        kind,
-        async () => [await p.write("structure:40", "molfile"), await p.look("structure:40"), p.read("structure:40"), await p.look().catch((e: unknown) => String(e))],
-        (answer, selected) => expect(answer, selected).toEqual([{ ok: false, why: NO_SUCH }, { why: NO_SUCH }, { ok: false, why: NO_SUCH }, expect.stringContaining("were not drawn")]),
-      );
+    await withEach(
+      p,
+      kind,
+      async () => [await p.write("structure:40", "molfile"), await p.look("structure:40"), p.read("structure:40"), await p.look().catch((e: unknown) => String(e))],
+      (answer, selected) => expect(answer, selected).toEqual([{ ok: false, why: NO_SUCH }, { why: NO_SUCH }, { ok: false, why: NO_SUCH }, expect.stringContaining("were not drawn")]),
+    );
   });
 });
 
