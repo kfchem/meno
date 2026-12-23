@@ -136,8 +136,9 @@ function madeWith(main: HeavyAtoms, rest: readonly HeavyAtoms[], steps: Steps): 
  * Of the structures between two arrows, the one that goes on from the first step to the next: the first given, nearest the arrow's
  * point - or another that holds more of what went in: a by-product drawn first, the two all that the step gives, atom for atom, and the
  * other far more of what the next gives; the first with an atom that went in nowhere, and the other with none, or far more of what
- * went in; or the first a small one - the carbon monoxide or methanol the next step takes in - and most of the other's atoms, far more
- * than the first has, stood in the row itself, not over its arrow. `doubt` where another looks like what the step gives as much as the first does, or more.
+ * went in; or the first a small one - the carbon monoxide or methanol the next step takes in - and the other holds far more of what
+ * stood in the row itself, not over its arrow: most of its own atoms, or most of the row's. `doubt` where another looks like what the
+ * step gives as much as the first does, or more.
  */
 export function goesOn(between: readonly HeavyAtoms[], steps: Steps): { at: number; doubt: boolean } {
   const [first, ...rest] = between;
@@ -149,10 +150,12 @@ export function goesOn(between: readonly HeavyAtoms[], steps: Steps): { at: numb
   const whole = more.find(({ x, at }) => goesIn(x) >= 2 * count(first) && madeWith(x, between.filter((_, i) => i !== at), steps).made[0]);
   if (whole) return { at: whole.at, doubt: false };
   const better = more.filter(({ x }) => shareOf(x, had) > shareOf(first, had));
-  const like = more.find(({ x }) => held(x) >= 2 * held(first) && shareOf(x, had) >= LIKE);
-  // (a small one written first, of which there is as much in anything, and one with most of its atoms from the row itself: not a reagent's oxide)
+  // (a small one written first, of which there is as much in anything, and one with most of its atoms from the row itself, or most of
+  //  the row's in it - the triflate of a phenol: not a reagent's oxide)
   const row = together(...steps.from, ...(steps.unsure ?? []));
-  const inRow = like && shareOf(like.x, row) >= LIKE && count(shared(like.x, row)) >= 2 * held(first) ? like : undefined;
+  const ofRow = (x: HeavyAtoms) => shareOf(x, row) >= LIKE || shareOf(row, x) >= LIKE;
+  const like = more.find(({ x }) => held(x) >= 2 * held(first) && (shareOf(x, had) >= LIKE || shareOf(row, x) >= LIKE));
+  const inRow = like && ofRow(like.x) && count(shared(like.x, row)) >= 2 * held(first) ? like : undefined;
   const other = better.find(({ x }) => shareOf(x, had) === 1 || held(x) >= 2 * held(first)) ?? inRow;
   return { at: other?.at ?? 0, doubt: better.length > 0 || !!like };
 }

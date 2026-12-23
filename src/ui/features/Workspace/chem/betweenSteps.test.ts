@@ -124,6 +124,8 @@ describe("which of the structures between two steps goes on", () => {
   it("the other, in doubt, where a small one is drawn first whose atoms are in anything and the other's are most of what stood in the row", () => {
     // (the methanol of an esterification written before the acid that takes it)
     expect(on(["CO", ACID], { from: [ALCOHOL], gives: ESTER })).toEqual({ at: 1, doubt: true });
+    // (the carbon monoxide that a phenol's triflate takes up, half the triflate's atoms being the anhydride's, in words)
+    expect(on(["[C-]#[O+]", "O=S(=O)(Oc1ccccc1)C(F)(F)F"], { from: ["Oc1ccccc1"], gives: ESTER })).toEqual({ at: 1, doubt: true });
     // (not what became of a reagent over the arrow: the phosphine's oxide beside an alkyl bromide)
     expect(on(["BrCCc1ccccc1", "O=P(c1ccccc1)(c1ccccc1)c1ccccc1"], { from: ["OCCc1ccccc1"], over: ["BrC(Br)(Br)Br", "c1ccccc1P(c1ccccc1)c1ccccc1"], gives: "N#CCCc1ccccc1" }).at).toBe(0);
   });
