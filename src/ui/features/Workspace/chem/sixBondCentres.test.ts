@@ -76,6 +76,29 @@ describe("a main-group centre of six bonds: its bonds across kept as drawn, and 
     expect(readMarks(arrangementsMarked(cage)).atoms.get(1)).toBeUndefined();
   });
 
+  it("a silicon at a cage's corner - a carborane's with Si for a BH - is no octahedron: no mark, and one compound however drawn", () => {
+    // (its six neighbours: an H, and the ring of a C and four B under it, bonded to each other round the ring)
+    const cage = (els: readonly string[], closed: boolean): Model => {
+      const m = drawn("Si", els.map((el, k) => ({ el, at: 60 * k })));
+      const ring = m.atoms.slice(1).filter((a) => a.el !== "H");
+      const around = ring.map((a, k) => ({ id: 200 + k, a: a.id, b: ring[(k + 1) % ring.length].id, order: 1, stereo: "none" }));
+      return { ...m, bonds: closed ? [...m.bonds, ...(around as Model["bonds"])] : m.bonds };
+    };
+    const across = cage(["H", "C", "B", "B", "B", "B"], true);
+    expect(markedAt(arrangementsMarked(across), "Si")).toBeUndefined();
+    expect(arrangementsDrawn(drawingOf(across), across)).toEqual([]);
+    // (the ring's C two places from the H, and three: the same cage)
+    const texts = [["H", "C", "B", "B", "B", "B"], ["H", "B", "C", "B", "B", "B"], ["H", "B", "B", "C", "B", "B"]].map((els) => identityOfDrawn(cage(els, true)).text);
+    expect(new Set(texts).size).toBe(1);
+    // (and an arrangement given there says nothing, whichever it is)
+    const atoms = [{ el: "Si", hs: 0 }, { el: "C", hs: 3 }, { el: "C", hs: 1 }, ...Array.from({ length: 4 }, () => ({ el: "B", hs: 1 }))];
+    const corner = [1, 2, 3, 4, 5, 6];
+    const input: IdentityInput = { atoms, bonds: [...corner.map((b) => ({ a: 0, b, order: 1 })), ...[2, 3, 4, 5, 6].map((a) => ({ a, b: a === 6 ? 2 : a + 1, order: 1 }))] };
+    for (const pairs of [[[1, 2], [3, 5], [4, 6]], [[1, 3], [2, 4], [5, 6]]] as [number, number][][]) expect(identityText({ ...input, arrangements: [{ metal: 0, pairs }] })).toBe(identityText(input));
+    // (the six with no bonds between them: an octahedron, C and H across or beside)
+    expect(markedAt(arrangementsMarked(cage(["H", "C", "B", "B", "B", "B"], false)), "Si")).toBe(BONDED_ARRANGEMENT_SAID);
+  });
+
   it("trans-SF4Cl2 typed with its octahedral mark is drawn trans, with nothing said; typed with none, it comes marked not given", { timeout: 120000 }, async () => {
     forgetLaidOut();
     const { structureFromSmiles } = await import("./fromSmiles");
