@@ -874,19 +874,25 @@ docs/STRUCTURE-STEPS.md, *Atom map*), and what the page calls for the same:
   `orderedAs`). Two geometries of one compound, listed in two orders, are to
   be frames of one molecule: no reaction, no cost, and the answer has to be
   right or none. Each atom is matched with one of its own element, mass
-  number and charge, bond onto bond, in the form identity compares
+  number, charge and unpaired electrons, bond onto bond, in the form identity compares
   structures in (either Kekule structure of a ring, either way of writing a
   sulfoxide). Bonds alone leave equivalent atoms open, so the match also has
   to stand alike: what turning about bonds never changes is the same in both
   - which way round the neighbours of a tetrahedral atom, or of a pyramid
-  that keeps its shape, stand; what is across a metal from what; which side
+  that keeps its shape, stand; what is across from what at a
+  metal or a T-shaped halogen; which side
   of a double bond a group is on; how an allene is turned. So a CH2's two
   hydrogens, a CF3's fluorines, two like branches and the two faces of a ring
   are never exchanged, and a chiral molecule keeps its hand in every frame.
   What is still open is a turn about a bond (a methyl's thirds, a phenyl's
-  halves): the atom nearest by torsion is taken. No match, or more than
+  halves), or two ends of a molecule that are alike: the atom nearest by
+  torsion is taken, and of two ends the order whose distances are nearest.
+  What identity counts as no configuration - the side of an amidine's or an
+  N-H imine's C=N, the hand of an ammonium N with a hydrogen - is kept where
+  it can be and refuses nothing. No match, or more than
   400 000 places tried, gives no order and says why.
-  Used by *As conformers*, *Join as conformers* and *Atom map* on conformers.
+  Used by *As conformers* and *Atom map*, and by *Join as conformers*, which is
+  offered only where the elements and the bonds are listed alike already.
   Known answers: made-up molecules with a chiral chain, a CF3, a meso
   compound, a flipped ring, a sulfoxide, an allene and an octahedral metal,
   each listed in shuffled orders, every atom checked against the one it is.

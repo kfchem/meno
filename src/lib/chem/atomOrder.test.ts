@@ -122,6 +122,41 @@ describe("one compound's atoms, listed in another order", () => {
     expect(orderOf(first, chiral(180, 60))).toEqual(own(11));
   });
 
+  /** Ligands round a centre, each its element and its place, bonded to it alone. */
+  const round = (centre: string, ligands: readonly [string, number, number, number][]): Placed => ({
+    atoms: [{ el: centre, x: 0, y: 0, z: 0 }, ...ligands.map(([el, x, y, z]) => ({ el, x, y, z }))],
+    bonds: ligands.map((_, i) => ({ a1: 0, a2: i + 1, order: 1 })),
+  });
+
+  it("a T-shaped halogen: the fluorine at the foot of the T is never one of the two across from each other", () => {
+    const t = (wide: number) => round("Cl", [["F", 1.6, 0, 0], ["F", -0.1, wide, 0], ["F", -0.1, -wide, 0]]);
+    for (const seed of SEEDS) expect(found(t(1.7), t(1.75), shuffled(4, seed)).slice(0, 2)).toEqual([0, 1]);
+  });
+
+  it("five round a centre: listed alike, one before and one after they changed places stay as listed; listed otherwise, the two across stay across", () => {
+    const [h, c] = [Math.sqrt(3) / 2, 0.5];
+    const before = round("P", [["F", 0, 0, 1.58], ["F", 0, 0, -1.58], ["F", 1.53, 0, 0], ["F", -1.53 * c, 1.53 * h, 0], ["F", -1.53 * c, -1.53 * h, 0]]);
+    // (the two that were across are now two of the three, one of the three the pivot)
+    const after = round("P", [["F", 0, 1.53 * h, 1.53 * c], ["F", 0, -1.53 * h, 1.53 * c], ["F", 0, 0, -1.53], ["F", 1.58, 0, 0], ["F", -1.58, 0, 0]]);
+    expect(orderOf(before, after)).toEqual(own(6));
+    for (const seed of SEEDS) expect(found(before, before, shuffled(6, seed)).slice(1, 3).sort()).toEqual([1, 2]);
+  });
+
+  it("what identity counts as no configuration refuses nothing: an amidine's N-H on either side, an ammonium N of either hand", () => {
+    const amidine = (side: number) => built([["C"], ["N", 0, 2], ["F", 0, 1, 1, 120], ["N", 0, 1, 1, 120, 2, 180], ["H", 1, 1, 0, 115, 2, side], ["H", 3, 1, 0, 120, 1, 0], ["H", 3, 1, 0, 120, 1, 180]]);
+    for (const seed of SEEDS) expect(found(amidine(0), amidine(180), shuffled(7, seed)).slice(0, 5)).toEqual(own(5));
+    const ammonium = (hand: number): Placed => {
+      const m = built([["N"], ["C", 0], ["Cl", 0, 1, 1, 109.5], ["F", 0, 1, 1, 109.5, 2, 120 * hand], ["H", 0, 1, 1, 109.5, 2, -120 * hand], ["F", 1, 1, 0, 109.5, 2, 180], ["Cl", 1, 1, 0, 109.5, 2, 60], ["Br", 1, 1, 0, 109.5, 2, -60]]);
+      return { ...m, atoms: m.atoms.map((a, i) => (i ? a : { ...a, charge: 1 })) };
+    };
+    for (const seed of SEEDS) expect(found(ammonium(1), ammonium(-1), shuffled(8, seed))).toEqual(own(8));
+  });
+
+  it("two ends alike by their bonds, one hydroxyl turned otherwise than the other: the same geometry comes back atom for atom", () => {
+    const glycol = built([["C"], ["C", 0], ["O", 0, 1, 1, 109.5], ["O", 1, 1, 0, 109.5, 2, 60], ["H", 2, 1, 0, 109, 1, 180], ["H", 3, 1, 1, 109, 0, 60], ["H", 0, 1, 1, 109.5, 3, 180], ["H", 0, 1, 1, 109.5, 3, -60], ["H", 1, 1, 0, 109.5, 2, 180], ["H", 1, 1, 0, 109.5, 2, -60]]);
+    for (const seed of SEEDS) expect(found(glycol, glycol, shuffled(10, seed))).toEqual(own(10));
+  });
+
   it("an atom-map number says which of a methyl's hydrogens is which", () => {
     const ethane = (turn: number) => built([["C"], ["C", 0], ["H", 0, 1, 1, 109.5], ["F", 1, 1, 0, 109.5, 2, turn], ["Cl", 1, 1, 0, 109.5, 2, turn + 120], ["Br", 1, 1, 0, 109.5, 2, turn + 240], ["H", 0, 1, 1, 109.5, 2, 120], ["H", 0, 1, 1, 109.5, 2, 240]]);
     const mapped = (turn: number) => {

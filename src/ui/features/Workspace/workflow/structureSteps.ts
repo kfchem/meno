@@ -818,7 +818,7 @@ export function atomMapSet(entries: readonly SetEntry[], references: readonly Se
   if (calc) line.push(`part of ${calc === 1 ? "its calculation" : "their calculations"} not carried`);
   if (partsOwn) line.push("the parts' own values not carried");
   const apart = holds === "conformers" ? bondedAlike(kept) : { entries: kept, more: 0 };
-  if (apart.more) line.push(`${plural(apart.more, "compound")} more, for maps that bond the atoms otherwise`);
+  if (apart.more) line.push(`${plural(apart.more, "compound")} more, for maps that bond or number the atoms otherwise`);
   if (replaced) line.push(`the ${MAPPED_ENTRY} ${replaced === 1 ? "an entry" : `${replaced} entries`} carried replaced`);
   return { ok: true, holds, kept: apart.entries, aside, said: line.join(", "), tables: { changes } };
 }

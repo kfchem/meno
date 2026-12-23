@@ -8,7 +8,7 @@ import { chiral, fluorobenzene, listed, shuffled } from "../../../../lib/chem/at
 import type { Molecule } from "../../../../lib/chem/molecule";
 import { NUMBERING, OWN_NUMBERING } from "../../../../lib/steps/restraints";
 import { convergedAt } from "./converged";
-import { calcProperties, numberingOf, unlikeMade, type SetEntry } from "./entries";
+import { calcProperties, keptAlike, numberingOf, unlikeMade, type SetEntry } from "./entries";
 import { asFirst, entryRenumbered, numberedAnew } from "./renumbered";
 import { runMeno } from "./meno";
 
@@ -132,6 +132,33 @@ describe("one compound's entries as its first", () => {
     // (flat, the ring is itself turned over: its fluorine and that one's carbon at least are where they were)
     expect(one.entries[1].xyz.slice(0, 3)).toEqual(first.xyz.slice(0, 3));
     expect(one.entries[1].xyz.slice(18, 21)).toEqual(first.xyz.slice(18, 21));
+  });
+
+  it("a metal's bonds to a ring's centre, and which labels are shown, stay with the compound", () => {
+    const order = shuffled(11, 4);
+    const line = (a: number) => order.indexOf(a);
+    const kept = (at: (a: number) => number) => ({ keep: { centres: [{ metal: at(4), atoms: [5, 1, 3].map(at) }], stereo: { atoms: { [at(0)]: "S", [at(1)]: "R" }, bonds: {}, shown: { atoms: [1, 0].map(at), bonds: [] } } } }) as unknown as Partial<SetEntry>;
+    const first = entry(chiral(60, 60), kept((a) => a));
+    // (as another file of it has them: by its own numbers, from the lowest)
+    const other = entry(listed(chiral(180, 75), order), kept(line));
+    other.keep!.centres![0].atoms.sort((a, b) => a - b);
+    other.keep!.stereo!.shown!.atoms.sort((a, b) => a - b);
+    const one = asFirst([first, other]);
+    if ("why" in one) throw new Error(one.why);
+    expect(one.renumbered).toBe(1);
+    expect(keptAlike(one.entries)).toMatchObject({ centres: first.keep!.centres, stereo: first.keep!.stereo });
+  });
+
+  it("a sum's parts are at the geometry it has now, as the sum is", () => {
+    const m = listed(chiral(180, 75), shuffled(11, 2));
+    const at = { geometry: geometryKey(xyzOf(m)) };
+    const was = entry(m, { properties: { sum: computed(3, { at, parts: [{ property: "a", value: 1, unit: "none", at }, { property: "b", value: 2, unit: "none", at, parts: [{ property: "c", value: 2, unit: "none", at }] }] }) } });
+    const r = entryRenumbered(was, OWN.map((a) => shuffled(11, 2).indexOf(a)));
+    if ("failed" in r) throw new Error(r.failed);
+    const now = { geometry: geometryKey(r.entry.xyz) };
+    expect(now).not.toEqual(at);
+    const { sum } = r.entry.properties!;
+    expect([sum.at, sum.parts![0].at, sum.parts![1].at, sum.parts![1].parts![0].at]).toEqual([now, now, now, now]);
   });
 
   it("an entry in the first's order already is the entry that came", () => {

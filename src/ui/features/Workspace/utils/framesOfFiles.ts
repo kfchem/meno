@@ -79,7 +79,7 @@ export function framesAskWords(groups: readonly (readonly unknown[])[], otherwis
     title: "Frames of one molecule?",
     said: one
       ? `These ${files} files hold the same ${apart ? "elements" : "atoms"} in the same order.${apart} Read each on its own, or as the frames of one molecule, in the files' name order?`
-      : `These ${files} files hold the atoms of ${groups.length} molecules, each in the same order.${apart} Read each on its own, or as the frames of ${groups.length} molecules, in the files' name order?`,
+      : `These ${files} files hold the ${apart ? "elements" : "atoms"} of ${groups.length} molecules, each in the same order.${apart} Read each on its own, or as the frames of ${groups.length} molecules, in the files' name order?`,
     each: "Each on its own",
     frames: one ? "As frames of one molecule" : `As frames of ${groups.length} molecules`,
   };

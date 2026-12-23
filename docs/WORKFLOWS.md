@@ -1501,7 +1501,11 @@ need not: another program, or another drawing, lists them otherwise.
 `asFirst`) matches each entry with its compound's first
 (docs/ATOM-MAPPING.md, *One compound, its atoms in another order*) and:
 
-- an entry already in that order is passed on as it came;
+- an entry already in that order is passed on as it came - unless a CH2's
+  two hydrogens, or other equivalent atoms no turning about a bond
+  exchanges, stand in each other's place in it. At a centre whose
+  neighbours change places by themselves (five neighbours, seven and more, a
+  T-shaped or seesaw main-group atom) the list's own order is kept;
 - another is renumbered: each atom keeps its place in space and takes the
   first's number, and everything the entry keeps by atom goes along
   (`entryRenumbered`, the one way *Atom map* does it too) - lists by atom, a

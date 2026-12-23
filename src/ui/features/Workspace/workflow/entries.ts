@@ -1020,9 +1020,18 @@ export function howUnlike(g: readonly SetEntry[]): "calculations" | "sources" | 
 /** What entries all keep alike (`SetEntry.keep`), part by part: a part one of them keeps otherwise - the drawing it was made from, how it was made - is kept by none. */
 export function keptAlike(g: readonly SetEntry[]): Kept {
   const out: Record<string, unknown> = {};
+  // (which atoms are bonded to a ring's centre, or have their labels shown, is no list in an order: an entry renumbered has them in another)
+  const sorted = (as: readonly number[]) => [...as].sort((a, b) => a - b);
+  const listed = (k: Kept | undefined, part: keyof Kept): unknown => {
+    if (part === "centres") return k?.centres?.map((c) => ({ metal: c.metal, atoms: sorted(c.atoms) })).sort((a, b) => a.metal - b.metal || a.atoms[0] - b.atoms[0]);
+    const st = part === "stereo" ? k?.stereo : undefined;
+    if (!st) return k?.[part];
+    const set = (l: { atoms: readonly number[]; bonds: readonly number[] } | undefined) => l && { atoms: sorted(l.atoms), bonds: sorted(l.bonds) };
+    return { ...st, chosen: set(st.chosen), shown: set(st.shown) };
+  };
   for (const k of ["drawnFrom", "drawnAs", "stereo", "made", "centres"] as const) {
     const first = g[0]?.keep?.[k];
-    if (first !== undefined && g.every((e) => stableJson(e.keep?.[k]) === stableJson(first))) out[k] = first;
+    if (first !== undefined && g.every((e) => stableJson(listed(e.keep, k)) === stableJson(listed(g[0].keep, k)))) out[k] = first;
   }
   return out as Kept;
 }

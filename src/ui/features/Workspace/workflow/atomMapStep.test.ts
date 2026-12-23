@@ -293,7 +293,7 @@ describe("Atom map, as a step: conformers onto their species", () => {
   it("every map of a conformer: those that bond its atoms otherwise are compounds of their own, each bond a bond in each frame", () => {
     const o = ok(runMenoPair("atom-map", { entries: conformers([enol(0)], () => shuffled(7, 4)), holds: "conformers" }, { entries: [entryOf(ethanal(40))], holds: "molecules" }, { ...same, bonds: "change", maps: "every" }));
     expect(o.kept.length).toBeGreaterThan(1);
-    expect(o.said).toBe("1 of 1 mapped, 1 compound more, for maps that bond the atoms otherwise");
+    expect(o.said).toBe("1 of 1 mapped, 1 compound more, for maps that bond or number the atoms otherwise");
     const made = resultsOf(o, "atom-map").molecules;
     expect(made).toHaveLength(2);
     for (const m of made) for (const xyz of [m.atoms.flatMap((a) => [a.x, a.y, a.z]), ...(m.frames ?? [])]) expect(longest({ xyz, bonds: m.bonds })).toBeLessThan(1.5);
