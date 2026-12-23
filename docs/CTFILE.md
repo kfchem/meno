@@ -175,10 +175,15 @@ inside a ring where a note would otherwise go - every label and what was
 said before it: of the ways out from its
 atom, one where its letters cover nothing goes first, then the most open, so
 a word as long as "and1" at a ring's centre goes outside the ring, not across
-it. A group's label stands outside the ring its centre is on wherever a
-clear place outside is - inside, it would read as the ring's, beside
-another centre's R or S (the maintainer, 2026-11-17). R, S, E and Z keep
-off it in turn.
+it. All of it - an atom number as a group's label - stands outside the rings
+its atom is on wherever a clear place outside is: inside, it would read as
+the ring's, or as that of the atom across from it (1-tetralone's 4 stands
+outside beside its 4a, as its 5 does). Where nothing close by is clear, as
+at a 4a between two rings' bonds, it may stand a little farther out, up to
+0.3 of a label's size, as long as it is nearer its own atom than those bonded
+to it; and where the outside is taken - a steroid's 10, with its methyl and
+two rings - it goes to the freest place there is. R, S, E and Z keep off it
+in turn.
 
 | What | How | Why |
 |---|---|---|
