@@ -115,6 +115,13 @@ const teller = (apart = false): Asker => ({ plugin: "invented", version: "1.0.0"
 
 afterEach(() => forgetStereo());
 
+/** The molecules joined, which they can be. */
+function setOf(ms: readonly Molecule3D[]) {
+  const made = joined(ms);
+  if ("why" in made) throw new Error(made.why);
+  return made;
+}
+
 describe("molecules joined as conformers", () => {
   const records = readStructures("sdf", "two.sdf", record("alpha, made up", -76.1) + record("beta, made up", -76.3, 0.97)).molecules3d!;
   const placed = records.map((m, i) => ({ ...(m as never as Molecule3D), id: i + 1, at: { x: 0, y: 0 } }));
@@ -127,7 +134,8 @@ describe("molecules joined as conformers", () => {
   });
 
   it("make one set: each record a frame, its title the frame's name, its energy kept", () => {
-    const one = joined(placed);
+    const { set: one, said } = setOf(placed);
+    expect(said).toBeNull();
     expect(one.conformerSet).toBe(true);
     expect(one.frames).toHaveLength(1);
     expect(one.frames![0][3]).toBeCloseTo(0.97, 6);
@@ -298,7 +306,7 @@ describe("one compound for a join, as Group by constitution takes one", () => {
     for (const [first, own, order, sure] of cases) {
       const ms = [placed(first, 1), placed(listed(own, order), 2)];
       expect(sameAtomsInOrder(ms[0], ms[1])).toBe(true);
-      expect(joined(ms).frames![0].slice(0, 3 * sure)).toEqual(own.atoms.slice(0, sure).flatMap((a) => [a.x, a.y, a.z]));
+      expect(setOf(ms).set.frames![0].slice(0, 3 * sure)).toEqual(own.atoms.slice(0, sure).flatMap((a) => [a.x, a.y, a.z]));
     }
   });
 

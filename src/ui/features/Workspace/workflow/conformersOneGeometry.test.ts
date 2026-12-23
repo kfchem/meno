@@ -9,6 +9,7 @@ import { inOneOrder } from "../../../../lib/chem/atomOrder";
 import { listed, shuffled } from "../../../../lib/chem/atomOrder.fixtures";
 import { ARRANGEMENTS, FLEXIBLE, round, standing, turned } from "../../../../lib/chem/geometries.fixtures";
 import type { Molecule } from "../../../../lib/chem/molecule";
+import { MOVED, writtenAs } from "../../../../lib/chem/writtenForms.fixtures";
 import { readStructures } from "../../../../lib/io/structures";
 import type { CalcInfo } from "../../../../lib/calc/output";
 import type { Molecule3D } from "../store/types";
@@ -24,6 +25,13 @@ const onPage = (ms: readonly Molecule[]): Molecule3D[] => ms.map((m, i) => ({ ..
 const told = (ms: readonly Molecule3D[]): SetEntry[] => setEntries(ms, "molecules").map((e) => ({ ...e, stereo: { perceived: true as const, elements: [], key: "A", by: { plugin: "invented", version: "1.0.0" } } }));
 /** The most any frame after the first lies from it, each atom on its own. */
 const furthest = (m: Molecule3D | Omit<Molecule3D, "id" | "at">) => Math.max(...(m.frames ?? []).map((_, f) => rmsd(frameXyz(m, 0), frameXyz(m, f + 1))));
+
+/** The molecules joined as conformers, which they can be. */
+function joinedOf(ms: readonly Molecule3D[]) {
+  const made = joined(ms);
+  if ("why" in made) throw new Error(made.why);
+  return made;
+}
 
 function asConformers(entries: readonly SetEntry[]) {
   const out = runMeno("as-conformers", entries, "molecules");
@@ -49,7 +57,9 @@ describe("a geometry listed in another order is no other conformer", () => {
     const once = runMeno("duplicates", out.kept, "conformers");
     if (!once.ok) throw new Error(once.said);
     expect(once.kept).toHaveLength(1);
-    expect(furthest(joined(ms))).toBeLessThan(0.0005);
+    const join = joinedOf(ms);
+    expect(join.said).toBe(`Joined as conformers: atoms of ${others.length} frames put in the first's order.`);
+    expect(furthest(join.set)).toBeLessThan(0.0005);
   });
 
   it("done in turns that let the page go on, as many as there are records, comes to the same", async () => {
@@ -100,7 +110,7 @@ describe("conformers listed in one order stay as they are listed", () => {
   it.each([
     ["dibenzylamine", "C1=CC=CC=C1CNCC2=CC=CC=C2"],
     ["cyclohexane", "C1CCCCC1"],
-  ])("%s, six conformers, the last five with one CH2's hydrogens the other way: these two alone, in a set and joined", (_, smiles) => {
+  ])("%s, six conformers, the last five with one CH2's hydrogens the other way: each as near the first as with these two in their places, or nearer, in a set and joined", (_, smiles) => {
     const m = standing(smiles);
     const c = m.atoms.findIndex((a, i) => a.el === "C" && m.bonds.filter((b) => b.a2 === i || b.a1 === i).length === 4);
     const [h, k] = m.bonds.flatMap((b) => (b.a1 === c && m.atoms[b.a2].el === "H" ? [b.a2] : []));
@@ -108,7 +118,18 @@ describe("conformers listed in one order stay as they are listed", () => {
     const records = [m, ...[1, 2, 3, 4, 5].map((seed) => ({ atoms: exchange.map((a) => turned(m, seed).atoms[a]), bonds: m.bonds }))];
     const want = [m, ...[1, 2, 3, 4, 5].map((seed) => turned(m, seed))].map((x) => x.atoms.flatMap((a) => [a.x, a.y, a.z]));
     const { molecules } = resultsOf(asConformers(told(onPage(records))), "as-conformers");
-    for (const set of [molecules[0], joined(onPage(records))]) expect(want.map((_, f) => frameXyz(set, f))).toEqual(want);
+    for (const set of [molecules[0], joinedOf(onPage(records)).set])
+      want.forEach((w, f) => {
+        const at = frameXyz(set, f);
+        expect(rmsd(want[0], at)).toBeLessThan(rmsd(want[0], w) + 1e-6);
+        // (its own places, every one, and every bond as long as it was)
+        const sorted = (xyz: readonly number[]) => m.atoms.map((a, i) => [a.el, ...xyz.slice(3 * i, 3 * i + 3).map((v) => v.toFixed(6))].join()).sort();
+        expect(sorted(at)).toEqual(sorted(w));
+        for (const { a1, a2 } of m.bonds) expect(Math.hypot(...[0, 1, 2].map((d) => at[3 * a1 + d] - at[3 * a2 + d]))).toBeLessThan(1.7);
+      });
+    // (one geometry listed so: these two, and no other atom)
+    const [, one] = resultsOf(asConformers(told(onPage([m, { atoms: exchange.map((a) => m.atoms[a]), bonds: m.bonds }]))), "as-conformers").molecules.map((x) => [frameXyz(x, 0), frameXyz(x, 1)])[0];
+    expect(one).toEqual(want[0]);
   });
 });
 
@@ -128,5 +149,79 @@ describe("atoms held in a calculation, listed in any order, are the same atoms h
     }
     const other = runMeno("as-conformers", [{ ...a, energy: -1, calc: calc([1, 2]) }, { ...b, energy: -2, calc: calc([2, 0]) }], "molecules");
     expect(other.ok).toBe(false);
+  });
+});
+
+describe("a ring whose double bonds stay where they are", () => {
+  /** 1,2-Dichlorocyclooctatetraene, a tub: its chlorines across a double bond, 1.34 long, or (`across`) across a single one, 1.47. */
+  const tub = (across: boolean): Molecule => {
+    const s = across ? 1 : 0;
+    const eight = Array.from({ length: 8 }, (_, k) => ({ k, a: (k * Math.PI) / 4 + ((k + s) % 2 ? -0.03 : 0.03), up: (k - s + 8) % 4 < 2 ? 1 : -1 }));
+    return {
+      atoms: [
+        ...eight.map(({ a, up }) => ({ el: "C", x: 1.83 * Math.cos(a), y: 1.83 * Math.sin(a), z: 0.37 * up })),
+        ...eight.map(({ k, a, up }) => ({ el: k < 2 ? "Cl" : "H", x: 2.85 * Math.cos(a), y: 2.85 * Math.sin(a), z: 0.7 * up })),
+      ],
+      bonds: [...eight.map(({ k }) => ({ a1: k, a2: (k + 1) % 8, order: (k + s) % 2 ? 1 : 2 })), ...eight.map(({ k }) => ({ a1: k, a2: k + 8, order: 1 }))],
+    };
+  };
+
+  it("two that differ by them are listed alike: left so, and the step says it; listed otherwise, it is refused", () => {
+    const [a, b] = [tub(false), tub(true)];
+    expect(asConformers(told(onPage([a, b]))).said).toBe("1 compound \u00b7 2 \u00b7 1 entry has double bonds where its compound's first has single ones: atoms left as listed");
+    expect(runMeno("as-conformers", told(onPage([a, listed(b, shuffled(16, 3))])), "molecules")).toEqual({
+      ok: false,
+      said: "Compound a: the atoms of entry 2 are listed in another order than entry 1's, and which is which is not certain: no way to match its atoms with the first's keeps every centre and double bond as the first has them",
+    });
+    expect(asConformers(told(onPage([a, listed(a, shuffled(16, 3))]))).said).toBe("1 compound \u00b7 2 \u00b7 atoms of 1 put in the first's order");
+  });
+});
+
+describe("a double bond and a charge written at another place, the atoms listed alike", () => {
+  /** `m` with every atom moved a little, by up to 0.005 each way: another run's geometry of it. */
+  const nudged = (m: Molecule): Molecule => ({ ...m, atoms: m.atoms.map((a, i) => ({ ...a, x: a.x + 0.005 * Math.sin(7 * i + 1), y: a.y + 0.005 * Math.sin(11 * i + 2), z: a.z + 0.005 * Math.sin(13 * i + 3) })) });
+
+  it.each(MOVED)("%s, one conformer twice: each frame as it is listed by As conformers and by Join, nothing said, and one conformer", (_, one, other) => {
+    const m = standing(one);
+    const again = writtenAs(nudged(m), other);
+    const ms = onPage([m, again]);
+    const own = again.atoms.flatMap((a) => [a.x, a.y, a.z]);
+    const out = asConformers(told(ms));
+    expect(out.said).toBe("1 compound \u00b7 2");
+    const join = joinedOf(ms);
+    expect(join.said).toBeNull();
+    for (const set of [resultsOf(out, "as-conformers").molecules[0], join.set]) expect(frameXyz(set, 1)).toEqual(own);
+    const once = runMeno("duplicates", out.kept, "conformers");
+    expect(once.ok && once.kept.length).toBe(1);
+  });
+});
+
+describe("what Join as conformers says of it", () => {
+  const set = (...ms: Molecule[]) => onPage(ms);
+
+  it("nothing where every atom is at its own as listed; how many frames had atoms exchanged", () => {
+    const m = standing("CCCC");
+    const [h, k] = m.bonds.flatMap((b) => (b.a1 === 1 && m.atoms[b.a2].el === "H" ? [b.a2] : []));
+    const other = { ...m, atoms: m.atoms.map((_, i) => m.atoms[i === h ? k : i === k ? h : i]) };
+    expect(joinedOf(set(m, turned(m, 1), m)).said).toBeNull();
+    expect(joinedOf(set(m, other)).said).toBe("Joined as conformers: atoms of 1 frame put in the first's order.");
+    expect(joinedOf(set(m, other, m, other)).said).toBe("Joined as conformers: atoms of 2 frames put in the first's order.");
+    expect(furthest(joinedOf(set(m, other, m, other)).set)).toBeLessThan(0.0005);
+  });
+
+  it("a frame that no order has as the first is: left as listed, and said", () => {
+    const m = standing("CC(F)(Cl)Br");
+    const mirror = { ...m, atoms: m.atoms.map((a) => ({ ...a, z: -a.z })) };
+    const join = joinedOf(set(m, mirror));
+    expect(join.said).toBe("Joined as conformers: 1 frame has a centre or double bond the other way round than its compound's first: atoms left as listed.");
+    expect(frameXyz(join.set, 1)).toEqual(mirror.atoms.flatMap((a) => [a.x, a.y, a.z]));
+  });
+
+  it("which atom is which not certain in one frame: no set, and why", () => {
+    const m = standing("CC(F)(Cl)Br");
+    const mirror = listed({ ...m, atoms: m.atoms.map((a) => ({ ...a, z: -a.z })) }, shuffled(8, 3));
+    expect(joined(set(m, mirror))).toEqual({
+      why: "Not joined as conformers: which atom of one selected molecule is which of another is not certain: no way to match its atoms with the first's keeps every centre and double bond as the first has them.",
+    });
   });
 });

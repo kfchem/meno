@@ -5,7 +5,7 @@
  * that nothing it keeps per atom stays behind on what are now other atoms.
  */
 import { geometryKey, type Property } from "../../../../lib/entry";
-import { orderedAs, type Placed } from "../../../../lib/chem/atomOrder";
+import { orderedAs, type Ordered, type Placed } from "../../../../lib/chem/atomOrder";
 import type { ParsedAtom, ParsedBond } from "../../../../lib/chem/molecule";
 import { renumberedEntry } from "../../../../lib/steps/reaction";
 import { keyNow, NUMBERING, oneNumbering, OWN_NUMBERING } from "../../../../lib/steps/restraints";
@@ -112,11 +112,37 @@ export function orderedLike(first: SetEntry): ReturnType<typeof orderedAs> {
   return orderedAs(entryPlaced(first), { centres: elements.filter((s) => s.kind === "centre").map((s) => s.atoms[0]), axes: elements.filter((s) => s.kind === "axis").map((s) => s.atoms) });
 }
 
-/** What a step says where `n` entries' equal atoms - a methyl's hydrogens, like parts - can be matched in more ways than were tried (lib/chem/atomOrder `Ordered`): each matched right, though not surely as near as it can lie. */
-export const cutSaid = (n: number) => `${n} entr${n === 1 ? "y has" : "ies have"} too many ways to match equal atoms to try them all: a nearer one could be missed`;
+/** What came of matching a compound's entries, or a joined set's frames, with the first (lib/chem/atomOrder `Ordered`): how many had atoms put in its order; how many of these could lie nearer (`cut`); how many are left as listed, no order of theirs written, or standing, as the first (`unlike`). */
+export type Matched = { moved: number; cut: number; bonds: number; hand: number };
+export const noneMatched = (): Matched => ({ moved: 0, cut: 0, bonds: 0, hand: 0 });
+
+/** One more matched, counted. */
+export function countMatched(all: Matched, one: Ordered): void {
+  if ("why" in one) return;
+  if (one.order.some((j, k) => j !== k)) all.moved++;
+  if (one.cut) all.cut++;
+  if (one.unlike) all[one.unlike]++;
+}
+
+/**
+ * What is said of them besides how many were put in the first's order, for
+ * nothing where nothing is to be: those whose equal atoms - a methyl's
+ * hydrogens, like parts - can be matched in more ways than were tried, each
+ * matched right though not surely as near as it can lie; and those listed
+ * as the first already that no order has written, or standing, as it is.
+ */
+export function matchedSaid(m: Matched, one = "entry", several = "entries"): string[] {
+  const has = (n: number) => `${n} ${n === 1 ? `${one} has` : `${several} have`}`;
+  const first = (n: number) => `${n === 1 ? "its" : "their"} compound's first`;
+  return [
+    ...(m.cut ? [`${has(m.cut)} too many ways to match equal atoms to try them all: a nearer one could be missed`] : []),
+    ...(m.bonds ? [`${has(m.bonds)} double bonds where ${first(m.bonds)} has single ones: atoms left as listed`] : []),
+    ...(m.hand ? [`${has(m.hand)} a centre or double bond the other way round than ${first(m.hand)}: atoms left as listed`] : []),
+  ];
+}
 
 /** One compound's entries in its first's order, or which cannot be, and why (`asFirstInTurns`). */
-export type AsFirst = { entries: SetEntry[]; renumbered: number; cut: number } | { at: number; why: string };
+export type AsFirst = { entries: SetEntry[]; matched: Matched } | { at: number; why: string };
 
 /** `asFirstInTurns`, done at once. */
 export const asFirst = (entries: readonly SetEntry[]) => asFirstInTurns(entries, () => false).next().value as AsFirst;
@@ -126,8 +152,8 @@ export const asFirst = (entries: readonly SetEntry[]) => asFirstInTurns(entries,
  * (lib/chem/atomOrder `orderedAs`), so that they can be the frames of one
  * molecule: one in that order already as it came; another renumbered
  * (`entryRenumbered`, `numberedAnew`), its atoms and bonds written as the
- * first's, and counted; and how many of these could lie nearer (`cut`,
- * `cutSaid`). Or the first of them (`at`, its place) whose order
+ * first's; and what came of it, counted (`matched`, `matchedSaid`). Or the
+ * first of them (`at`, its place) whose order
  * is not certain, and why. In turns: where its turn is up (`due`), how
  * many it has been through.
  */
@@ -135,12 +161,13 @@ export function* asFirstInTurns(entries: readonly SetEntry[], due: () => boolean
   const [first] = entries;
   const ordered = entries.length > 1 ? orderedLike(first) : null;
   const out = [first];
-  let [renumbered, cut] = [0, 0];
+  const matched = noneMatched();
   for (const [i, e] of entries.entries()) {
     if (!i) continue;
     if (due()) yield i;
     const found = ordered!(entryPlaced(e));
     if ("why" in found) return { at: i, why: found.why };
+    countMatched(matched, found);
     if (found.order.every((j, k) => j === k)) {
       out.push(e);
       continue;
@@ -148,8 +175,6 @@ export function* asFirstInTurns(entries: readonly SetEntry[], due: () => boolean
     const own = entryRenumbered(e, found.order, first);
     if ("failed" in own) return { at: i, why: own.failed };
     out.push(numberedAnew(own.entry, e, [first]));
-    renumbered++;
-    if (found.cut) cut++;
   }
-  return { entries: out, renumbered, cut };
+  return { entries: out, matched };
 }

@@ -12,7 +12,7 @@ import type { Molecule3D } from "../store/types";
 import { frameBondsOf } from "./molecule3d";
 import { asConformers, compoundKey, compoundKeysAsked } from "../workflow/meno";
 import { frameXyz, howUnlike, recordOfSet, setEntries } from "../workflow/entries";
-import { orderedLike } from "../workflow/renumbered";
+import { countMatched, matchedSaid, noneMatched, orderedLike } from "../workflow/renumbered";
 import { inOneOrder } from "../../../../lib/chem/atomOrder";
 import { IN_PLACE_MOST } from "../chem/identityOff";
 import { stereoIdentity } from "../../../../lib/entry";
@@ -115,6 +115,7 @@ export const JOIN_REFUSED = {
   calculations: "Not joined as conformers: the selected molecules come from different calculations.",
   sources: "Not joined as conformers: the selected molecules' energies come from different sources.",
   labels: "Not joined as conformers: the selected molecules' stereo labels differ, so they may be different stereoisomers.",
+  atoms: "Not joined as conformers: which atom of one selected molecule is which of another is not certain:",
 } as const;
 
 /**
@@ -127,6 +128,7 @@ export const JOIN_REFUSED = {
  * they are one compound; else why not, in one plain sentence (`JOIN_REFUSED`) -
  * and, where the plugin asked gave words of its own, those after it, by its
  * name ("<name>: <its words>"), as a plugin's own words are shown elsewhere.
+ * (Which atom of one is which of another is `joined`'s to say, frame by frame.)
  */
 export async function notOneCompound(ms: readonly Molecule3D[], asker: Asker): Promise<string | null> {
   // (their constitutions first, asked off the drawing thread: a large one's takes several frames)
@@ -146,7 +148,9 @@ export async function notOneCompound(ms: readonly Molecule3D[], asker: Asker): P
     const own = !st || st.why === NO_ANSWER ? "" : st.why.startsWith(NOT_ASKED) ? st.why.slice(NOT_ASKED.length) : st.why;
     return own.trim() ? `${JOIN_REFUSED.notTold} ${asker.name || asker.plugin}: ${own.trim()}` : JOIN_REFUSED.notTold;
   }
-  return JOIN_REFUSED[howUnlike(entries) ?? "stereoisomers"];
+  const unlike = howUnlike(entries);
+  if (unlike) return JOIN_REFUSED[unlike];
+  return new Set(entries.map((e) => stereoIdentity(e.stereo))).size > 1 ? JOIN_REFUSED.stereoisomers : null;
 }
 
 /**
@@ -156,18 +160,35 @@ export async function notOneCompound(ms: readonly Molecule3D[], asker: Asker): P
  * its name: its own, else its molecule's title (an SD record's). Each frame's
  * atoms stand for the first's that they are by hand too (lib/chem/atomOrder):
  * a CH2's two hydrogens, a meso compound's two halves, listed the other way
- * round in one of the files, are each at its own atom's place. Why a frame
+ * round in one of the files, are each at its own atom's place - and a frame
+ * whose atoms are at their own as listed is left as it is. Why a frame
  * failed is kept; what was worked out of the molecules as wholes - numbers,
  * shares, a calculation's results - is not, as it is of none of the set.
+ * With it what is to be said (`said`, null for nothing), as *As conformers*
+ * says it (workflow/renumbered `matchedSaid`): how many frames had atoms put
+ * in the first's order, and what came of the rest. Or, where which atom is
+ * which is not certain in one of the frames, no set, and `why`.
  */
-export function joined(ms: readonly Molecule3D[]): Molecule3D {
+export function joined(ms: readonly Molecule3D[]): { set: Molecule3D; said: string | null } | { why: string } {
   const [first] = setEntries(ms.slice(0, 1), "molecules", () => [0]);
   const like = orderedLike(first);
+  const matched = noneMatched();
+  let why: string | null = null;
   const asFirst = ({ atoms, bonds }: Pick<Molecule3D, "atoms" | "bonds">, xyz: number[]): number[] => {
+    if (why != null) return xyz;
     const found = like({ atoms: atoms.map((a, i) => ({ ...a, x: xyz[3 * i], y: xyz[3 * i + 1], z: xyz[3 * i + 2] })), bonds });
-    return "order" in found ? found.order.flatMap((j) => xyz.slice(3 * j, 3 * j + 3)) : xyz;
+    if ("why" in found) {
+      why = found.why;
+      return xyz;
+    }
+    countMatched(matched, found);
+    return found.order.flatMap((j) => xyz.slice(3 * j, 3 * j + 3));
   };
-  return { ...framesJoined(ms, asFirst), conformerSet: true };
+  const set = { ...framesJoined(ms, asFirst), conformerSet: true as const };
+  if (why != null) return { why: `${JOIN_REFUSED.atoms} ${why}.` };
+  const { moved } = matched;
+  const said = [...(moved ? [`atoms of ${moved} ${moved === 1 ? "frame" : "frames"} put in the first's order`] : []), ...matchedSaid(matched, "frame", "frames")];
+  return { set, said: said.length ? `Joined as conformers: ${said.join("; ")}.` : null };
 }
 
 /**

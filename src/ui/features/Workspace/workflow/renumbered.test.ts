@@ -124,7 +124,7 @@ describe("one compound's entries as its first", () => {
     const other = entry(listed(fluorobenzene(true), shuffled(12, 4)), { energy: -2, number: 2, calc } as Partial<SetEntry>);
     const one = asFirst([first, other]);
     if ("why" in one) throw new Error(one.why);
-    expect(one.renumbered).toBe(1);
+    expect(one.matched.moved).toBe(1);
     expect(one.entries[0]).toBe(first);
     expect(one.entries[1].bonds).toEqual(first.bonds);
     expect(one.entries[1].atoms.map((a) => a.el)).toEqual(first.atoms.map((a) => a.el));
@@ -145,7 +145,7 @@ describe("one compound's entries as its first", () => {
     other.keep!.stereo!.shown!.atoms.sort((a, b) => a - b);
     const one = asFirst([first, other]);
     if ("why" in one) throw new Error(one.why);
-    expect(one.renumbered).toBe(1);
+    expect(one.matched.moved).toBe(1);
     expect(keptAlike(one.entries)).toMatchObject({ centres: first.keep!.centres, stereo: first.keep!.stereo });
   });
 
@@ -164,7 +164,7 @@ describe("one compound's entries as its first", () => {
   it("an entry in the first's order already is the entry that came", () => {
     const [a, b] = [entry(chiral(60, 60)), entry(chiral(180, 75), { number: 2 })];
     const one = asFirst([a, b]);
-    expect("why" in one ? one.why : [one.renumbered, one.entries[1] === b]).toEqual([0, true]);
+    expect("why" in one ? one.why : [one.matched.moved, one.entries[1] === b]).toEqual([0, true]);
   });
 
   it("As conformers says how many it renumbered; one it cannot match for certain, it refuses with why, and makes nothing", () => {

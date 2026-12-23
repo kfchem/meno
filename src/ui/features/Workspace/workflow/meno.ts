@@ -24,7 +24,7 @@ import { isNotStatedText, LIGANDS_NOT_STATED } from "../../../../lib/chem/ligand
 import { rankedSet, valueKeysOf } from "./valueSteps";
 import { joinedSet } from "./joinStep";
 import { barrierSet } from "./barrierStep";
-import { asFirstInTurns, cutSaid } from "./renumbered";
+import { asFirstInTurns, matchedSaid, noneMatched } from "./renumbered";
 import { ensembleSet } from "./ensembleStep";
 import type { StyleChoice } from "../../../../lib/chem/style";
 import type { DrawnRecord, SeriesCore } from "../store/types";
@@ -368,7 +368,7 @@ export const asConformers = (entries: readonly SetEntry[]): Outcome3D => drain(a
  * another program's, another drawing's - is renumbered as its compound's
  * first (lib/chem/atomOrder `orderedAs`, ./renumbered), all it keeps by atom
  * with it, and counted - of its equal atoms, each the one that lays it
- * nearest the first, or said that a nearer could be missed (`cutSaid`);
+ * nearest the first, or said that a nearer could be missed (`matchedSaid`);
  * where which atom is which is not certain, not at all, and why.
  */
 function* asConformersInTurns(entries: readonly SetEntry[], due: () => boolean): Generator<number, Outcome3D> {
@@ -381,7 +381,7 @@ function* asConformersInTurns(entries: readonly SetEntry[], due: () => boolean):
   const groups = new Map<string, SetEntry[]>();
   for (const e of entries) pushTo(groups, `${compoundKey(e)}|${stereoIdentity(e.stereo)}`, e);
   const kept: SetEntry[] = [];
-  let [renumbered, cut] = [0, 0];
+  const matched = noneMatched();
   for (const [compound, came] of [...groups.values()].entries()) {
     const through = kept.length;
     const turns = asFirstInTurns(came, due);
@@ -391,11 +391,11 @@ function* asConformersInTurns(entries: readonly SetEntry[], due: () => boolean):
     if ("why" in one) return { ok: false, said: `Compound ${compoundLetter(compound)}: the atoms of entry ${entries.indexOf(came[one.at]) + 1} are listed in another order than entry ${entries.indexOf(came[0]) + 1}'s, and which is which is not certain: ${one.why}` };
     const unlike = unlikeMade(one.entries);
     if (unlike) return { ok: false, said: `Compound ${compoundLetter(compound)}: ${unlike}` };
-    renumbered += one.renumbered;
-    cut += one.cut;
+    for (const key of ["moved", "cut", "bonds", "hand"] as const) matched[key] += one.matched[key];
     kept.push(...one.entries.map((e, i) => ({ ...e, compound, number: i + 1 })));
   }
-  return { ok: true, holds: "conformers", kept, aside: [], said: `${plural(groups.size, "compound")} · ${kept.length}${renumbered ? ` · atoms of ${renumbered} put in the first's order` : ""}${cut ? ` · ${cutSaid(cut)}` : ""}` };
+  const said = [plural(groups.size, "compound"), String(kept.length), ...(matched.moved ? [`atoms of ${matched.moved} put in the first's order`] : []), ...matchedSaid(matched)];
+  return { ok: true, holds: "conformers", kept, aside: [], said: said.join(" \u00b7 ") };
 }
 
 /** The entries of each compound, in the order they came. */

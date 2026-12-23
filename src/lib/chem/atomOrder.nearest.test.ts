@@ -196,14 +196,20 @@ describe("conformers listed in one order", () => {
     ["cyclohexane", "C1CCCCC1"],
     ["butane", "CCCC"],
     ["triethylamine", "CCN(CC)CC"],
-  ])("%s, one CH2's two hydrogens listed the other way: these two change places, and no other atom", (_, smiles) => {
+  ])("%s, one CH2's two hydrogens listed the other way: in one geometry these two change places, and no other atom; in another conformer every CH2 stands as in the first, as near it as that and nearer", (_, smiles) => {
     const m = standing(smiles);
     const like = orderedAs(m);
     const middles = near(m).flatMap((ns, c) => (m.atoms[c].el === "C" && ns.length === 4 && ns.filter((x) => m.atoms[x].el === "H").length === 2 ? [c] : []));
     expect(middles.length).toBeGreaterThan(1);
     for (const [i, c] of middles.entries()) {
-      const { molecule, order } = exchanged(turned(m, i + 1), c);
+      const { molecule, order } = exchanged(m, c);
       expect(like(molecule)).toEqual({ order });
+      const { molecule: other } = exchanged(turned(m, i + 1), c);
+      const found = like(other);
+      if ("why" in found) throw new Error(found.why);
+      expect(found.cut).toBeUndefined();
+      expect(standsSo({ atoms: found.order.map((j) => other.atoms[j]), bonds: m.bonds })).toBe(standsSo(m));
+      expect(rmsd(places(m), places(other, found.order))).toBeLessThan(rmsd(places(m), places(other, order)) + 1e-6);
     }
   });
 
