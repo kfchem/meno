@@ -172,6 +172,15 @@ describe("what the SMILES field's text will be drawn as", () => {
     }
   });
 
+  it("compounds whose entries differ on the configuration: said in words on the second line of each such row, and to assistive technology - on no other", () => {
+    const f = (id: string, more: object = {}) => ({ id, title: "mirror oil", smiles: "CC(N)O", structureOnly: true as const, ...more });
+    const found = [f("1", { configurationDiffers: true }), f("2", { configurationDiffers: true, centres: { defined: 1, undefined: 1 }, doubleBonds: { defined: 0, undefined: 0 } }), f("3")];
+    const html = renderToString(<FoundRows answers={[{ by: { id: "names", name: "Names dictionary" }, found: { found, more: 0, unasked: [] } }]} chosen={0} onChoose={none} onAgain={none} />).replace(/<!-- -->/g, "");
+    const rows = html.split("<button").slice(1);
+    expect(rows.map((r) => /<span class="block truncate text-gh-gray">([^<]*)</.exec(r)?.[1])).toEqual(["Entries differ on the configuration", "Entries differ on the configuration, 1 of 2 stereocentres not defined", undefined]);
+    expect(rows.map((r) => /aria-label="([^"]*)"/.exec(r)?.[1])).toEqual(["mirror oil \u00b7 1, Entries differ on the configuration", "mirror oil \u00b7 2, Entries differ on the configuration, 1 of 2 stereocentres not defined", "mirror oil \u00b7 3"]);
+  });
+
   it("a formula's counts set below the line at the drawing's size, never a font's subscript digits", () => {
     const html = drawAs("DMF");
     expect(html).toContain("N,N-dimethylformamide");

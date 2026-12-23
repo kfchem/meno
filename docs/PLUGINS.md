@@ -1284,6 +1284,13 @@ The same for every plugin and for Meno's own parts:
     Meno's own reader and drawn by its engine, as one pasted is
     (`nameLookupRun` `MENO_WORK_OUT`): no plugin is asked; where Meno does
     not read it, the compound's row says its title and id alone. Some of the five given and not all, and the record is refused.
+    A record of either form may say `configurationDiffers: true`, and
+    never false: the name's entries of this one compound contradict each
+    other's configuration, and nothing in the database tells which of
+    them is meant. Every entry of that compound under the name says it,
+    and its row then says "Entries differ on the configuration". Entries
+    of which one only leaves open what another says contradict nothing.
+    A Meno made before the field reads the record as it is without it.
     Read strictly: a field missing or of another kind, a page on another
     host, more than asked for, a name over 300 characters sent, a title
     over 300 or a SMILES over 4000 taken back - refused whole. Its worker

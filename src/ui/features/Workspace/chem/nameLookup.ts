@@ -136,6 +136,8 @@ export type NamedStructure = {
   doubleBonds?: Pair;
   /** Covalently bound units. */
   parts?: number;
+  /** Under this name are entries of this one compound that contradict each other's configuration, and nothing there tells which is meant: each of them says so. */
+  configurationDiffers?: true;
   /** The service gave its structure alone: what else is said of it Meno worked out (./foundWorkedOut) - nothing to check it against. */
   structureOnly?: true;
 };
@@ -173,10 +175,10 @@ export const foundIn = (answers: readonly Answer[]): FoundBy[] => answers.flatMa
 /** How many entries under the name could not be looked up now, by all the answers. */
 export const unaskedIn = (answers: readonly Answer[]): number => answers.reduce((n, a) => n + ("found" in a.found ? (a.found.unasked?.length ?? 0) : 0), 0);
 
-/** The one compound found among all the answers, drawn with nothing to choose - none where several were, or where another could not be looked up: it is offered then, so that it is not taken for the only one. */
+/** The one compound found among all the answers, drawn with nothing to choose - none where several were, or where another could not be looked up or contradicts its configuration: it is offered then, so that it is not taken for the only one. */
 export function onlyFound(answers: readonly Answer[]): FoundBy | null {
   const all = foundIn(answers);
-  return all.length === 1 && !unaskedIn(answers) ? all[0] : null;
+  return all.length === 1 && !unaskedIn(answers) && !all[0].f.configurationDiffers ? all[0] : null;
 }
 
 /** That `n` entries under the name could not be looked up now. */
@@ -215,7 +217,8 @@ const TOLD = ["formula", "charge", "centres", "doubleBonds", "parts"] as const;
  * One compound, read strictly; null where anything of it is amiss. Its
  * structure is a SMILES or a MOL block, one of them; what is said of it
  * besides - formula, charge, stereo and parts - all given, or none
- * (`structureOnly`): a record with some of it is amiss.
+ * (`structureOnly`): a record with some of it is amiss. That the entries
+ * differ on its configuration is said by true, or not at all.
  */
 function namedOf(v: unknown, hosts: readonly string[]): NamedStructure | null {
   if (!isRecord(v)) return null;
@@ -224,7 +227,8 @@ function namedOf(v: unknown, hosts: readonly string[]): NamedStructure | null {
   const smiles = v.smiles !== undefined;
   const block = v.molblock !== undefined;
   if (smiles === block || (smiles && !text(v.smiles, SMILES_MOST)) || (block && !text(v.molblock, MOLBLOCK_MOST))) return null;
-  const structure = smiles ? { smiles: v.smiles as string } : { molblock: v.molblock as string };
+  if (v.configurationDiffers !== undefined && v.configurationDiffers !== true) return null;
+  const structure = { ...(smiles ? { smiles: v.smiles as string } : { molblock: v.molblock as string }), ...(v.configurationDiffers ? { configurationDiffers: true as const } : {}) };
   const given = TOLD.filter((k) => v[k] !== undefined).length;
   if (!given) return { id: v.id, ...page, title: v.title, ...structure, structureOnly: true };
   // (some given and not all: refused below, each read strictly)
@@ -354,11 +358,12 @@ export function notDrawnWhy(drawn: Model, found: NamedStructure, service: string
 /** A charge as a chemist says it: "+1", "−2", "0". */
 const chargeSaid = (c: number) => (c ? `${c > 0 ? "+" : "−"}${Math.abs(c)}` : "0");
 
-/** What is not plain about a compound found, in words: its stereo left undefined, its parts, its charge. */
+/** What is not plain about a compound found, in words: that the entries of the name differ on its configuration, first, as the row's end may be cut; its stereo left undefined, its parts, its charge. */
 export function foundNotes(f: NamedStructure): string[] {
   const of = (p: Pair | undefined, one: string, many: string) =>
     p?.undefined ? `${p.undefined} of ${p.defined + p.undefined} ${p.defined + p.undefined === 1 ? one : many} not defined` : "";
   return [
+    f.configurationDiffers ? "Entries differ on the configuration" : "",
     of(f.centres, "stereocentre", "stereocentres"),
     of(f.doubleBonds, "stereo double bond", "stereo double bonds"),
     (f.parts ?? 1) > 1 ? `${f.parts} parts` : "",

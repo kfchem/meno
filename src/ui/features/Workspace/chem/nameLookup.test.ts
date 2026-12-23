@@ -193,6 +193,21 @@ describe("a structure found by its name", () => {
       expect(() => foundOf({ found: [amiss], more: 0 }, 8, [HOST]), JSON.stringify(amiss).slice(0, 120)).toThrow(NOT_READ);
   });
 
+  it("reads that a name's entries differ on the configuration, of a structure given alone or with all else said, and says it first in the row - and never draws such a one at once", () => {
+    const { formula: _f, charge: _c, centres: _s, doubleBonds: _d, parts: _p, ...alone } = aspirin;
+    for (const [given, more] of [[aspirin, {}], [alone, { structureOnly: true }]] as const) {
+      const differs = { ...given, configurationDiffers: true };
+      expect(foundOf({ found: [differs], more: 0 }, 8, [HOST])).toEqual({ found: [{ ...differs, ...more }], more: 0 });
+      // (not said, and nothing is made of it; said any other way, and the answer is refused)
+      expect(foundOf({ found: [given], more: 0 }, 8, [HOST])).toEqual({ found: [{ ...given, ...more }], more: 0 });
+      for (const amiss of [false, null, 1, "true", {}]) expect(() => foundOf({ found: [{ ...given, configurationDiffers: amiss }], more: 0 }, 8, [HOST]), String(amiss)).toThrow(NOT_READ);
+    }
+    expect(foundNotes({ ...aspirin, configurationDiffers: true, centres: { defined: 2, undefined: 1 }, charge: 1 })).toEqual(["Entries differ on the configuration", "1 of 3 stereocentres not defined", "charge +1"]);
+    const of = (f: NamedStructure): Answer[] => [{ by: { id: "a", name: "A" }, found: { found: [f], more: 0, unasked: [] } }];
+    expect(onlyFound(of({ ...aspirin, configurationDiffers: true }))).toBeNull();
+    expect(onlyFound(of(aspirin))?.f).toBe(aspirin);
+  });
+
   it("draws a structure given alone with nothing of the service's to check it against - and notes none of what Meno could not work out", () => {
     const alone: NamedStructure = { id: "ID 1", page: `https://${HOST}/1`, title: "ethanol", smiles: "CCO", structureOnly: true };
     // (a drawing that is no ethanol: nothing the service said is unlike it - what is said of it is Meno's own)

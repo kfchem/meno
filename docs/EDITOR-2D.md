@@ -1458,7 +1458,10 @@ is, one step to undo named by its title and id ("Add aspirin (CID 2244)");
 several are offered, none chosen for the chemist, in the plugins' order and
 each service's own - under each service's name where more than one found
 any - each by its title, formula and id, and in words what is not plain
-about it (*1 of 3 stereocentres not defined*, *2 parts*, a charge), with
+about it (*Entries differ on the configuration*, where the plugin says that
+the name's entries of that compound contradict each other and nothing tells
+which is meant - never drawn at once, though it is the only one given; *1 of
+3 stereocentres not defined*, *2 parts*, a charge), with
 how many more each service has; the arrows go through them all. The
 services with none are said together ("PubChem and … have no compound by
 this name"), and each error in its plugin's words, after its name where
