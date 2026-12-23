@@ -8,6 +8,7 @@ import { menoFileBytes, readMenoFile } from "../../../../lib/doc/menoFile";
 import { writeMolfile, writeMolfile3d } from "../../../../lib/chem/molWriter";
 import { isQuadruple } from "../../../../lib/chem/perception/graph";
 import { BOND_FIELD } from "../../../../lib/chem/quadrupleSgroup";
+import { moleculesAsTable } from "../../../../lib/table";
 import { constitutionGroupKey } from "../../../../lib/nodes/group";
 import type { Conformers } from "../../../../lib/roles/client";
 import { keptMap, mappedPairSdf } from "../chem/atomMap";
@@ -90,6 +91,8 @@ describe("a quadruple bond in a molecule in 3D", () => {
     expect(setEntryOfEntry(record, { compound: e.compound, number: e.number }, carrying)).toHaveProperty("energy");
     expect(setEntryOfEntry(entryOfSet(t, "0"), { compound: e.compound, number: e.number }, carrying)).not.toHaveProperty("energy");
     expect(constitutionGroupKey(record)).not.toBe(constitutionGroupKey(entryOfSet(t, "0")));
+    const { rows } = moleculesAsTable([record, entryOfSet(t, "1")]);
+    expect(rows[0][1]).not.toBe(rows[1][1]);
     expect(pluginEntry(e).bonds[1]).toEqual({ a1: 1, a2: 2, order: 3 });
   });
 
