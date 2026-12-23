@@ -91,6 +91,33 @@ describe("a label set bold", () => {
     }
   });
 
+  it("stays through a move, a turn, a turning over, a charge given and a label typed over it - the letters bold as they are typed", () => {
+    const { store } = canvas(chloroethanol());
+    const st = store.getState;
+    st().setLabelWeight([3], "bold");
+    const all = new Set([1, 2, 3, 4]);
+    const kept = () => expect(bolds(st().model)).toEqual([undefined, undefined, "bold", undefined]);
+    const was = st().model.atoms[2];
+    st().moveDrawn(all, { x: 2, y: 1 });
+    kept();
+    expect(st().model.atoms[2].x).toBeCloseTo(was.x + 2, 9);
+    st().turnDrawn(all, 90);
+    st().turnOver(all, "vertical");
+    st().stepCharge(3, 1);
+    expect(st().model.atoms[2].charge).toBe(1);
+    kept();
+    st().beginLabelEdit(3, "N");
+    st().commitLabelEdit("NH2");
+    expect(st().model.atoms[2].el).toBe("N");
+    kept();
+    // (a name typed over it too)
+    st().beginLabelEdit(3, "O");
+    st().commitLabelEdit("OMe");
+    kept();
+    st().setSel({ atoms: all, bonds: new Set([101, 102, 103]) });
+    expect(labelWeightOf(st().model, st().sel.atoms, opts)).toEqual({ bold: null });
+  });
+
   it("Clean-up keeps it, and draws the structure where it draws it without: a bold label moves no atom", async () => {
     const [plain, bold] = [canvas(chloroethanol()), canvas(chloroethanol())];
     bold.store.getState().setLabelWeight([3, 4], "bold");

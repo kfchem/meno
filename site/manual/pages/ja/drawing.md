@@ -100,12 +100,18 @@
 
 ## 右クリックメニュー：原子と結合の操作 {#menus}
 
-原子や結合を右クリックすると、その原子や結合に対する操作のメニューが開きます。上にアイコンの列、その下に項目の一覧が並びます。アイコンにポインターを合わせると、その名前が表示されます。メニューには、最初の行に表示される対象に対する操作だけが並びます。右クリックした原子や結合は選択された状態になり、最初の行には、1つなら「This atom」、複数の原子を選択した中の1つを右クリックした場合は「3 atoms」のように表示されます。このときのメニューは原子のメニューで、選択したそれぞれの原子に対して操作します。複数の結合を選択した場合も同じように結合のメニューになります（「2 bonds」）。構造式の一部の原子と結合を一緒に選択した場合（「1 atom, 2 bonds」など）は、そのすべてに対して操作する1つのメニューになり、「Charge one up」「Charge one down」、結合の種類、「Clean up this part」「Colour…」「Delete」「Unpaired electron」「Magnification」が並びます。構造式全体を選択している場合は、構造式のメニューになり、「This structure」や「3 structures」と表示されます。それ以外の種類の異なる対象を選択している場合（「3 atoms, 2 arrows」など）は、それ専用のメニューになります。「Label side」のように複数の中から1つを選ぶ項目は、いま選ばれているものを示す1行で表示されます。クリックするとその下に選択肢が開き、1つを選ぶと閉じます。切り取りとコピーは⌘Xと⌘C（WindowsではCtrl+XとCtrl+C）で行うか、選択範囲のメニューから選びます。
+原子や結合を右クリックすると、その原子や結合に対する操作のメニューが開きます。上にアイコンの列、その下に項目の一覧が並びます。アイコンにポインターを合わせると、その名前が表示されます。メニューには、最初の行に表示される対象に対する操作だけが並びます。右クリックした原子や結合は選択された状態になり、最初の行には、1つなら「This atom」、複数の原子を選択した中の1つを右クリックした場合は「3 atoms」のように表示されます。このときのメニューは原子のメニューで、選択したそれぞれの原子に対して操作します。複数の結合を選択した場合も同じように結合のメニューになります（「2 bonds」）。構造式の一部の原子と結合を一緒に選択した場合（「1 atom, 2 bonds」など）は、そのすべてに対して操作する1つのメニューになり、「Charge one up」「Charge one down」、結合の種類、「Clean up this part」「Colour…」「Delete」「Unpaired electron」「Magnification」「Label weight」が並びます。構造式全体を選択している場合は、構造式のメニューになり、「This structure」や「3 structures」と表示されます。それ以外の種類の異なる対象を選択している場合（「3 atoms, 2 arrows」など）は、それ専用のメニューになります。「Label side」のように複数の中から1つを選ぶ項目は、いま選ばれているものを示す1行で表示されます。クリックするとその下に選択肢が開き、1つを選ぶと閉じます。切り取りとコピーは⌘Xと⌘C（WindowsではCtrl+XとCtrl+C）で行うか、選択範囲のメニューから選びます。
 
-- 原子：アイコンは「Charge one up」「Charge one down」「Electron-pushing arrow」「Fishhook arrow」「Arrow between atoms」「Colour…」「Delete atom」です。一覧には「Edit label」「Label side」（ラベルを書く側を選べる場合）「Chain from here」（その原子にまだ結合を追加できる場合）「Unpaired electron」と、立体中心になりうる原子では「Show R/S」があります。
+- 原子：アイコンは「Charge one up」「Charge one down」「Electron-pushing arrow」「Fishhook arrow」「Arrow between atoms」「Colour…」「Delete atom」です。一覧には「Edit label」「Label side」（ラベルを書く側を選べる場合）「Label weight」（ラベルがある場合）「Chain from here」（その原子にまだ結合を追加できる場合）「Unpaired electron」と、立体中心になりうる原子では「Show R/S」があります。
 - 結合：アイコンは、結合の種類を表す「Single bond」「Double bond」「Triple bond」「Wedge」「Hashed wedge」と、それに続く「More kinds of bond」です。結合の現在の種類のアイコンは、結合の向きどおりに描かれています。このアイコンをもう一度選ぶと、くさび形結合の細い端が反対側の原子に移り、二重結合は2本目の線の位置が移ります。複数の結合を選択している場合は、選んだ種類がすべての結合に設定されます。「More kinds of bond」を選ぶと2段目が開き、「Wavy bond」「Bold bond」「Bold dashed bond」「Dashed bond」「Dative bond」が並びます。最後のアイコンは「Colour…」と「Delete bond」です。一覧には「Electron-pushing arrow」「Fishhook arrow」「Arrow between atoms」と、ほかの結合と交差する結合では「Crossing」（「In front」「Behind」「No gap」）があります。
-- 環の内側：「Colour…」と、いす形に描き直せる環では「Draw as chair」、いす形では「Flip chair」、奥行きを付けて描いた環では「Draw flat」があります。いずれもその環だけに働き、ほかの環は描き方が変わりません（[いす形](#projections)）。
-- 全体を選択した構造式（長押しするか、四角形の範囲選択で囲みます）：アイコンは「Clean up this structure」「3D structure」「Colour…」「Cut」「Copy」「Delete structure」です。一覧には「Clean up with options」（[構造式を整える](#clean-up)）「Add text」「Magnification」「Copy as SMILES」「Export…」「Turn over left to right」「Turn over top to bottom」「Slide around this」「Box around this」「Save as abbreviation…」と、「Flip chair」など、その構造式に応じた項目があります。構造式の横の空白部分を右クリックしても同じメニューが開き、最初に「Paste」が並びます。
+- 環の内側：「Colour…」、環の原子にラベルがある場合は「Label weight」、いす形に描き直せる環では「Draw as chair」、いす形では「Flip chair」、奥行きを付けて描いた環では「Draw flat」があります。いずれもその環だけに働き、ほかの環は描き方が変わりません（[いす形](#projections)）。
+- 全体を選択した構造式（長押しするか、四角形の範囲選択で囲みます）：アイコンは「Clean up this structure」「3D structure」「Colour…」「Cut」「Copy」「Delete structure」です。一覧には「Clean up with options」（[構造式を整える](#clean-up)）「Add text」「Magnification」「Label weight」「Copy as SMILES」「Export…」「Turn over left to right」「Turn over top to bottom」「Slide around this」「Box around this」「Save as abbreviation…」と、「Flip chair」など、その構造式に応じた項目があります。構造式の横の空白部分を右クリックしても同じメニューが開き、最初に「Paste」が並びます。
+
+### ラベルを太字にする {#bold-labels}
+
+反応で変化する置換基など、特定のラベルを目立たせるには、そのラベルを右クリックし、「Label weight」をクリックして「Bold」（太字）を選びます。水素、その数、電荷も含めて、ラベル全体が太字になります。「Regular」（標準）を選ぶと元に戻ります。複数の原子や構造式全体を選択している場合は、選択したすべてのラベルに一度に設定され、太字と標準が混在していると「Mixed」と表示されます。角の炭素のようにラベルを表示していない原子には、この項目はありません。
+
+太字のラベルは、構造式を動かしても、コピーしても、整えても、別のラベルを入力しても太字のままで、コピーした画像や書き出した画像でも太字で表示されます。太字で変わるのは見た目だけで、SMILES、MOLファイル、立体化学は変わりません。
 
 ## 電子の動きを示す矢印 {#electron-arrows}
 
