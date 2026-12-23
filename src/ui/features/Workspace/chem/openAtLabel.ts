@@ -20,14 +20,14 @@ export function openAtLabel(model: Model, ids: readonly number[]): Model {
   const ends = new Set(asked.flatMap((b) => [b.a, b.b]));
   const marked = new Set<string>();
   for (const places of structuresOf(model.atoms, model.bonds)) {
-    if (places.some((i) => ends.has(model.atoms[i].id))) for (const p of openIn(model, new Set(places.map((i) => model.atoms[i].id)))) marked.add(p);
+    if (places.some((i) => ends.has(model.atoms[i].id))) for (const p of openPairsOf(model, new Set(places.map((i) => model.atoms[i].id)))) marked.add(p);
   }
   const here = new Set(asked.flatMap((b) => (marked.has(pair(b.a, b.b)) ? [b.id] : [])));
   return here.size ? { ...model, bonds: model.bonds.map((b) => (here.has(b.id) ? { ...b, stereo: "either" as const } : b)) } : model;
 }
 
 /** The double bonds of one structure, its atoms given, that could have an E and a Z and state neither, by their two atoms. */
-function openIn(model: Model, own: ReadonlySet<number>): string[] {
+function openPairsOf(model: Model, own: ReadonlySet<number>): string[] {
   const m = { ...model, atoms: model.atoms.filter((a) => own.has(a.id)), bonds: model.bonds.filter((b) => own.has(b.a) && own.has(b.b)) };
   const d = drawingOf(m);
   const open = openDoubleBonds({
