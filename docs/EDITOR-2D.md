@@ -4807,9 +4807,21 @@ lipids each have their own way of being drawn, which it should know.
        sugar's O and of the benzoate's CH2; gelsemine's spiro carbon;
        ibogaine's CH beside the indole. None of cocaine, scopolamine or
        quinine.
-       That worked-out solid, fitted to the drawing,
-       still says how a bridgehead goes whose three bonds are drawn all but
-       in one plane. Every other ring system with depth - a chair, chairs fused (a decalin, a
+       A bridgehead with three bonds in the cage goes as they are drawn,
+       where the drawing would still say the same with it and its three
+       neighbours each moved by a twentieth of a bond, any way (by
+       convention: no text gives a number; of the sizes tried, on drawings
+       with their atoms moved at random, the one that read the fewest the
+       other way). Drawn flatter than that, all but in one plane, it is read
+       two ways only. The bridgehead of a bicycle whose three bridges have
+       six atoms between them at most, as norbornane's five and
+       bicyclo[2.2.2]octane's six, points away from the other bridgehead:
+       neither can point in. Any other is read where the drawing and that
+       worked-out solid, fitted to it, say the same. Else it is not read.
+       The solid alone never says it: it goes by the whole structure, so
+       that a group changed far off could turn the centre over with nothing
+       said.
+       Every other ring system with depth - a chair, chairs fused (a decalin, a
        steroid's rings), a Haworth ring - is read from its own ring bonds as
        drawn, which asks nothing of which solid was drawn (the engine's solid
        for a decalin is not two chairs, so it read about one group in four
@@ -4830,6 +4842,15 @@ lipids each have their own way of being drawn, which it should know.
        centre, never given the nearer by a hair; the unread centre says why
        (`unreadWhy`: its bond is drawn between its two free positions).
        Applies to a ring alone; a cage's near-hair test is the engine's.
+     - A stereocentre shown by its place alone, no wedge and no wavy bond at
+       it, and not read has the page's mark for what is drawn unsure, with
+       why: "No R or S:" and "its bond is drawn between its two free
+       positions", "its two free positions are seen in one direction, so a
+       plain bond says neither", "its bonds in the cage are drawn all but in
+       one plane", "its rings are not drawn as a solid seen from one side" or
+       "its bonds as drawn say neither way round" (`unsureStereo`). An atom
+       that is no stereocentre, methylcyclohexane's C1, has none. Meno's own
+       drawings have none: where a place would not say it, there is a wedge.
      - A wedge or hashes out of such a centre are read as before (out,
        behind), and where they contradict the direction drawn, the centre is
        unread (ST-3.3). A wavy bond out of such a centre leaves it open

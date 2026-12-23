@@ -27,9 +27,9 @@ import { withRecognisedDepth } from "../chem/perception/projection/depth";
 import { cageViews } from "./recognised";
 import { placeStereo, type Stereo, type Wedge } from "./stereo";
 import type { Point } from "./geometry";
-import { IN_LINE, sameConfiguration, unsureStereo } from "../chem/perception/stereo/from2d";
+import { IN_LINE, sameConfiguration, unreadWhy as unreadWhyFrom2d, unsureStereo as unsureFrom2d } from "../chem/perception/stereo/from2d";
 
-export { IN_LINE, sameConfiguration, straightEnds, unreadWhy, unsureStereo, wedgesRead } from "../chem/perception/stereo/from2d";
+export { IN_LINE, sameConfiguration, straightEnds, wedgesRead } from "../chem/perception/stereo/from2d";
 import { linesOpen as linesOpenFrom2d } from "../chem/perception/stereo/from2d";
 import * as ownMath from "../ownMath";
 export type { DrawnAtom, DrawnBond, DrawnStereo };
@@ -55,6 +55,16 @@ export function linesOpen(atoms: readonly DrawnAtom[], bonds: readonly DrawnBond
 /** The depth of each group drawn out of a ring in perspective, for where its bond passes behind another (from2d `groupDepths`), a bridged system or a cage read against its solid. */
 export function groupDepths(atoms: readonly DrawnAtom[], bonds: readonly DrawnBond[]): Map<number, number> {
   return groupDepthsFrom2d(atoms, bonds, cageFits);
+}
+
+/** What the drawing says of its stereochemistry only by luck, or not at all where it is drawn to say it (from2d `unsureStereo`), a bridged system or a cage read against its solid. */
+export function unsureStereo(atoms: readonly DrawnAtom[], bonds: readonly DrawnBond[]): ReturnType<typeof unsureFrom2d> {
+  return unsureFrom2d(atoms, bonds, cageFits);
+}
+
+/** Why atom `c` is read as no centre (from2d `unreadWhy`), a bridged system or a cage read against its solid. */
+export function unreadWhy(atoms: readonly DrawnAtom[], bonds: readonly DrawnBond[], c: number): string {
+  return unreadWhyFrom2d(atoms, bonds, c, cageFits);
 }
 
 const sub3 = (p: Vec3, q: Vec3): Vec3 => [p[0] - q[0], p[1] - q[1], p[2] - q[2]];

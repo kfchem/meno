@@ -11,6 +11,7 @@ import { drawingOf } from "../../../../lib/layout/drawingOf";
 import { readStereo, unsureStereo } from "../../../../lib/layout/drawn";
 import { smilesInput } from "../../../../lib/layout/smilesInput";
 import { measured } from "../../../../testing/timeouts";
+import { unsureOf } from "../chem/drawing";
 import type { Model } from "../store/types";
 import { drawnFromSmiles } from "../utils/smilesDrawn";
 
@@ -222,6 +223,46 @@ describe("a natural product whose cage is drawn in space", () => {
       }
     }
     expect([...said].sort()).toEqual(["1 as typed", "17 as typed"]);
+  });
+
+  it("samaderine C with any group one atom long taken off: no other centre turned, and its bridgehead drawn all but flat marked where it is not read", { timeout: measured(2000) }, () => {
+    const smiles = "[H][C@@]12C(=O)O[C@@]3([H])[C@H](O)[C@@]4([H])[C@@]1(CO[C@@]23C)C(=O)C[C@@]1([H])C(C)=C[C@H](O)[C@@H](O)[C@]41C";
+    const { atoms } = smilesInput(smiles);
+    const m = drawnFromSmiles(smiles);
+    const at = (id: number) => m.bonds.filter((b) => b.a === id || b.b === id);
+    const ends = m.atoms.filter((a) => a.id <= atoms.length && at(a.id).length === 1);
+    expect(ends.length).toBeGreaterThan(5);
+    const found = ends.flatMap((end) => {
+      const less = { ...m, atoms: m.atoms.filter((a) => a !== end), bonds: m.bonds.filter((b) => b !== at(end.id)[0]) };
+      const read = centresOf(less);
+      const { atoms: marked, said } = unsureOf(less);
+      return less.atoms.flatMap((a, i) => {
+        const typed = a.id <= atoms.length ? atoms[a.id - 1].tetra : undefined;
+        if (!typed || !a.stereoCentre || typed.neighbours.includes(end.id - 1)) return [];
+        const r = read.get(i);
+        if (!r) return [marked.has(a.id) ? `open: ${said.get(a.id)}` : "open and not marked"];
+        const own = { ...r, neighbours: r.neighbours.map((n) => (n < 0 || less.atoms[n].id > atoms.length ? -1 : less.atoms[n].id - 1)) };
+        return sameConfiguration(own, typed) ? (marked.has(a.id) ? ["read and marked"] : []) : [`${a.id - 1} turned without ${end.id - 1}`];
+      });
+    });
+    // (the solid worked out from the structure is another one without a hydroxyl far off: it turned the bridgehead, with nothing said)
+    expect([...new Set(found)]).toEqual(["open: No R or S: its bonds in the cage are drawn all but in one plane."]);
+    expect(unsureOf(m).atoms.size).toBe(0);
+  });
+
+  it("flavalin A's bridgehead drawn all but flat, its atoms moved by a twentieth of a bond: read as it is or not at all, never the epimer", { timeout: measured(2000) }, () => {
+    const smiles = "[H][C@@]12O[C@@]34C=CC[C@H](C)[C@@]3(C)[C@]([H])([C@@H]1C)[C@]([H])(CC4)O2";
+    const { atoms } = smilesInput(smiles);
+    const m = drawnFromSmiles(smiles);
+    const long = m.bonds.map((b) => [b.a, b.b].map((id) => m.atoms.find((a) => a.id === id)!)).map(([p, q]) => Math.hypot(p.x - q.x, p.y - q.y)).sort((p, q) => p - q)[m.bonds.length >> 1];
+    const answers = new Set<string>();
+    for (let k = 0; k < 24; k++) {
+      // (each atom its own way, the same each run)
+      const moved = { ...m, atoms: m.atoms.map((a, i) => ({ ...a, x: a.x + 0.05 * long * Math.cos(2.4 * i * (k + 1) + k), y: a.y + 0.05 * long * Math.sin(2.4 * i * (k + 1) + k) })) };
+      const r = centresOf(moved).get(9);
+      answers.add(!r ? "open" : sameConfiguration({ ...r, neighbours: r.neighbours.map((n) => (n < 0 || moved.atoms[n].id > atoms.length ? -1 : moved.atoms[n].id - 1)) }, atoms[9].tetra!) ? "as it is" : "the epimer");
+    }
+    expect([...answers].sort()).toEqual(["as it is", "open"]);
   });
 
   it("a group clear of half way between its two places gets no mark, one within ten degrees of where its reading turns does", () => {
