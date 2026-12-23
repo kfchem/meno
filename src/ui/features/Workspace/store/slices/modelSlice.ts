@@ -1,7 +1,7 @@
 import { editorLayoutOptions } from "../../layoutOptions";
 import { leftTogether } from "../../utils/readNotes";
 import { useNotices } from "../../../../notices";
-import { madeWords } from "../../chem/keptAsWords";
+import { madeWords, wordsSaid } from "../../chem/keptAsWords";
 import { tieRenumbered } from "../../utils/tiedCaptions";
 import { styleOf } from "../../../../../lib/chem/style";
 import type { Ref } from "../../../../../lib/chem/reference";
@@ -221,21 +221,24 @@ function turnOverIn(doc: DocumentStore<WorkspaceDocument>, st: EditorState, turn
   doc.edit("turn over", (d) => ops.turnPushesOver(ops.placeMarks(turned(d), { markAts, ...scheme, ...turnedOverRest(st, axis, mid) }), turning));
 }
 
+const UNDO = {
+  drawn: "Undo takes the bond away.",
+  changed: "Undo brings the bond back as it was.",
+  deleted: "Undo brings back what was deleted.",
+  charged: "Undo brings its charge back as it was.",
+};
+
 /**
- * An edit of bonds - drawn, or (`how`) changed or deleted -, as the step `name`: and, where it makes a label words - a compound's a bond
- * goes to (MeOH, THF on a carbon), or CHOH left with one of its two -, that said (chem/keptAsWords). True where it changed anything.
+ * An edit of bonds - drawn, or (`how`) changed or deleted -, or of a charge, as the step `name`: and, where it makes a label words - a
+ * compound's a bond goes to (MeOH, THF on a carbon), or CHOH left with one of its two -, that said (chem/keptAsWords). True where it
+ * changed anything.
  */
-function editBonds(doc: DocumentStore<WorkspaceDocument>, name: string, edit: (d: WorkspaceDocument) => WorkspaceDocument, how: "drawn" | "changed" | "deleted" = "drawn"): boolean {
+function editBonds(doc: DocumentStore<WorkspaceDocument>, name: string, edit: (d: WorkspaceDocument) => WorkspaceDocument, how: keyof typeof UNDO = "drawn"): boolean {
   const before = doc.getState().model;
   const done = doc.edit(name, edit);
   const made = done && madeWords(before, doc.getState().model);
   if (made) {
-    const { label, as } = made;
-    const undo = how === "drawn" ? "Undo takes the bond away." : how === "changed" ? "Undo brings the bond back as it was." : "Undo brings back what was deleted.";
-    const text =
-      as === "short"
-        ? `${label} takes two bonds, and now has one: it is kept as words until the other is drawn. ${undo}`
-        : `${label} is a compound, not a group, so with ${how === "drawn" ? "a" : "this"} bond on it, it is kept as words. ${undo}`;
+    const text = `${wordsSaid(made.label, made.as, { has: how === "charged" ? "this atom has" : "now has", on: how === "drawn" ? "a" : "this" })} ${UNDO[how]}`;
     useNotices.getState().show({ id: "label-read-as-nothing", title: "Kept as words", text });
   }
   return !!done;
@@ -655,13 +658,16 @@ export const createModelSlice = (
     const atom = doc.getState().model.atoms.find((a) => a.id === id);
     if (!atom) return;
     const charge = (atom.charge ?? 0) + step;
-    doc.edit("change charge", (d) => ops.setAtomChemistry(d, id, { ...atom, charge }));
+    editBonds(doc, "change charge", (d) => ops.setAtomChemistry(d, id, { ...atom, charge }), "charged");
   },
 
   stepCharges: (ids: Iterable<number>, step: 1 | -1) => {
     const want = new Set(ids);
-    doc.edit("change charge", (d) =>
-      d.model.atoms.filter((a) => want.has(a.id)).reduce((x, atom) => ops.setAtomChemistry(x, atom.id, { ...atom, charge: (atom.charge ?? 0) + step }), d),
+    editBonds(
+      doc,
+      "change charge",
+      (d) => d.model.atoms.filter((a) => want.has(a.id)).reduce((x, atom) => ops.setAtomChemistry(x, atom.id, { ...atom, charge: (atom.charge ?? 0) + step }), d),
+      "charged",
     );
   },
 

@@ -119,10 +119,10 @@ describe("a label's valence mark", () => {
   const flagged = (model: Model) => marksOf(model).valence.get(2)!;
 
   it("names the element of the atom that carries the label's bonds, never the label", () => {
-    // MeCN by its N: a double bond and a single to it give N a valence of 6 where it takes 3 (C#N, and the three)
-    const mecn = flagged(labelled("MeCN", 2));
-    expect(mecn).toEqual({ valence: 6, most: 3, as: "N" });
-    expect(valenceMessage("MeCN", mecn)).toBe("Too many bonds: a valence of 6, where nitrogen takes at most 3.");
+    // NMe2 by its N: a double bond and a single to it give N a valence of 5 where it takes 3 (the two methyls, and the three)
+    const nme2 = flagged(labelled("NMe2", 2));
+    expect(nme2).toEqual({ valence: 5, most: 3, as: "N" });
+    expect(valenceMessage("NMe2", nme2)).toBe("Too many bonds: a valence of 5, where nitrogen takes at most 3.");
     // OMe by its O: a double bond and a single to it, a valence of 4 where O takes 2
     expect(valenceMessage("OMe", flagged(labelled("OMe", 2)))).toBe("Too many bonds: a valence of 4, where oxygen takes at most 2.");
   });

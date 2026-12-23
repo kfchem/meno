@@ -19,7 +19,7 @@ export function isElementSymbol(label: string): boolean {
 export function chemMolblock(model: WriterModel): string {
   const beside = standingBeside(model);
   // (as the writer reads it on its bonds: PhHC on the left of its bond, and no MeOH on a carbon)
-  const known = (a: WriterModel["atoms"][number]) => !!labelRead(a.el, beside(a.id));
+  const known = (a: WriterModel["atoms"][number]) => !!labelRead(a, beside(a.id));
   return writeMolfile(
     {
       // (an abbreviation is written out, as the dictionary or the file has it)

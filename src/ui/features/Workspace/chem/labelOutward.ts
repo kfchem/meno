@@ -17,7 +17,7 @@ export function labelsOutward(was: Model, now: Model): Atom[] {
   const outward = new Map(
     typed.flatMap((a) => {
       const text = reversedLabel(a.el);
-      return !labelRead(a.el, after(a.id)) && had.has(a.id) && labelRead(a.el, before(a.id)) && labelRead(text, after(a.id)) ? [[a.id, text] as const] : [];
+      return !labelRead(a, after(a.id)) && had.has(a.id) && labelRead(a, before(a.id)) && labelRead({ ...a, el: text }, after(a.id)) ? [[a.id, text] as const] : [];
     }),
   );
   return outward.size ? now.atoms.map((a) => (outward.has(a.id) ? { ...a, el: outward.get(a.id)! } : a)) : now.atoms;

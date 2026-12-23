@@ -4,7 +4,7 @@
  * writes groups by name, and the compound stays the one it was - as its stereochemistry does (./engineLayout `relayoutFrom`).
  */
 import { drawnAsSaid, labelRead, standingBeside } from "../../../../lib/chem/abbreviationPlace";
-import { chemistry } from "../../../../lib/chem/molecule";
+import { chemistry, setAtLabel } from "../../../../lib/chem/molecule";
 import { etaBondedAtomByAtom } from "../../../../lib/layout/perceive";
 import { isElementSymbol } from "../../../../lib/roles/molblock";
 import { coordinatesDrawnOut } from "../document";
@@ -40,7 +40,7 @@ function labelsAsAtoms(m: Drawing): Read {
     if (a.abbrev || a.el === "*" || isElementSymbol(a.el)) return a.abbrev ?? null;
     // (on its bonds as they are drawn, as the file writer reads it: PhHC left of its bond, the H of CHPh on a double one)
     const ways = beside(a.id);
-    const known = labelRead(a.el, ways);
+    const known = labelRead(a, ways);
     return known ? drawnAsSaid(known, ways) : null;
   };
   const groups = new Map(
@@ -54,7 +54,7 @@ function labelsAsAtoms(m: Drawing): Read {
   const first = new Map([...groups].map(([id, s]) => [id, (next += s.atoms.length) - s.atoms.length]));
   const atoms = m.atoms.flatMap((a): Read["atoms"][number][] => {
     const s = groups.get(a.id);
-    return s ? s.atoms.map((x, i) => ({ id: first.get(a.id)! + i, x: 0, y: 0, el: x.el, ...chemistry(x) })) : [a];
+    return s ? s.atoms.map((x, i) => ({ id: first.get(a.id)! + i, x: 0, y: 0, el: x.el, ...(i === (s.attach[0] ?? 0) ? setAtLabel(a, !a.abbrev && beside(a.id).length > 0) : {}), ...chemistry(x) })) : [a];
   });
   // (an end of a bond at a label: the atom its group is attached by there)
   const end = (b: Model["bonds"][number], id: number, other: number) => {

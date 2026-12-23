@@ -10,7 +10,7 @@ import { keptBondMoved, keptCentreMoved } from "./configuration/kept";
 import { numbersWith, type AtomNumberKind, type AtomNumbersShown } from "./utils/atomNumbers";
 import { groupsHolding, kindToShow, numbersSettled, type NumberGroup } from "./utils/drawnNumbers";
 import { createDocument, type DocumentStore } from "../../../lib/doc";
-import { bondChem, chemistry, setValenceOrder, type AtomChem } from "../../../lib/chem/molecule";
+import { bondChem, chemistry, setAtLabel, setValenceOrder, type AtomChem } from "../../../lib/chem/molecule";
 import { heldAsItLies, placedAbbreviation, placedStructure, standingBeside } from "../../../lib/chem/abbreviationPlace";
 import { abbreviationStructure } from "../../../lib/chem/abbreviations";
 import type { GroupStructure } from "../../../lib/chem/ligands";
@@ -952,7 +952,7 @@ export function expandAbbreviation(doc: WorkspaceDocument, id: number, group?: G
   // tert-butyl on tert-butanol's O, four ends, the upright cross Clean-up draws, not a group's trident)
   const end = all.length === 1 && out && !doc.model.bonds.some((b) => b !== touching[0] && (b.a === out.id || b.b === out.id)) && oneAtom(out);
   // (one held as it was drawn, as it lies now: turned with its bond out)
-  const s = group ? placedStructure(group, inward, NOMINAL_BOND_LENGTH, !end) : a.abbrev ? heldAsItLies(a.abbrev, now) : placedAbbreviation(a.el, inward, NOMINAL_BOND_LENGTH, !end);
+  const s = group ? placedStructure(group, inward, NOMINAL_BOND_LENGTH, !end) : a.abbrev ? heldAsItLies(a.abbrev, now) : placedAbbreviation(a, inward, NOMINAL_BOND_LENGTH, !end);
   if (!s || !s.atoms.length) return doc;
   const head = s.attach[0] ?? 0;
   let nextId = doc.nextId;
@@ -992,6 +992,8 @@ export function expandAbbreviation(doc: WorkspaceDocument, id: number, group?: G
       y: placed[k].y,
       r: a.r,
       el: chem.el,
+      // (a charge set at the label is its first atom's)
+      ...(k === head && !group ? setAtLabel(a, !a.abbrev && all.length > 0) : {}),
       ...chemistry(chem),
       // (in perspective, as Clean-up draws a cage)
       ...(z != null ? { z } : {}),

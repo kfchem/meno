@@ -35,8 +35,6 @@ const READ_ALREADY_VALENCE: Record<string, number> = {
   // (a callback handed the drawing read's element, `drawingOf`, made through readAs; and the element read out of a label of one element
   //  and its H - OH's O - asked the H its bonds leave: labelsDrawnOut)
   "ui/features/Workspace/chem/identityOf.ts": 2,
-  // (a carbon, by its symbol)
-  "ui/features/Workspace/store/slices/uiSlice.ts": 1,
   // (a figure's label read as an element, `read.kind === "element"`)
   "ui/features/Workspace/utils/figures.ts": 1,
   // (a carbon, by its symbol, in a structure whose labels are drawn out first: a ring's group's kind for Draw as chair)

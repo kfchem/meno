@@ -23,6 +23,11 @@
  * An atom keeps the H its label writes. Bonds past those it takes - OMe or
  * CHO between two - are not made to fit by dropping an H or opening a double
  * bond: the atom has too many, and is marked so (`misfit`).
+ *
+ * A charge set at a label is its bonded atom's, and counts for its bonds:
+ * NMe3 with a + on a chain is the ammonium, NMe2 with one takes two bonds,
+ * or a double one (`groupWith`, `ionOnBonds`, `atomWritten`). On a metal the
+ * label is what it is there without it, and the atom has it (`onMetalWith`).
  */
 import { abbreviationOf, abbreviationStructure, bondedAbbreviationOf, bondedAbbreviationStructure, smilesGroup } from "./abbreviations";
 import { ligandStructure, namedLigand, type GroupStructure } from "./ligands";
@@ -33,6 +38,11 @@ import { reagentOf } from "./reagents";
 
 /** A bond of a label's atom, and what is at its other end, where that is known. */
 export type BondOut = Partial<ValenceBond> & { to?: { el: string; abbrev?: Pick<AbbreviationStructure, "atoms" | "attach"> } };
+
+/** A label: its letters, or its atom with the charge set at it - the + of NMe3 on a chain, which is its first atom's. */
+export type Labelled = string | { el: string; charge?: number };
+const lettersOf = (label: Labelled) => (typeof label === "string" ? label : label.el).trim();
+const chargeOf = (label: Labelled) => (typeof label === "string" ? 0 : (label.charge ?? 0));
 
 /** A label read on its bonds: the group, and how many bonds it takes there - none said for one that lends its pair, or for a metal. */
 export type OnBonds = { s: GroupStructure; takes: number | null };
@@ -55,23 +65,48 @@ export function hydrogensKept(typed: string, bonded: boolean): boolean {
 /** Whether a label no name or rule of the dictionary's reads writes a group atom by atom - CHF, SiMe2, SO3Na -, as it is on its bonds. */
 export const writesGroup = (label: string): boolean => (saltWritten(label.trim()) ?? atomWritten(label.trim())) != null;
 
-/** How many bonds an atom written with what it carries takes - two, CHOH or CO -, where it has fewer than that; null for any other label. */
-export function bondsWanted(label: string, bonds: readonly BondOut[]): number | null {
-  const written = readOnBonds(label, bonds) ? null : atomWritten(label.trim());
-  return written && ordersOf(bonds) < written.takes && !bonds.some(toMetal) ? written.takes : null;
+/**
+ * How many bonds an atom written with what it carries takes - two, CHOH or CO, and NMe2 with a + -, and how many it has, where that is
+ * fewer; null for any other label.
+ */
+export function bondsWanted(label: Labelled, bonds: readonly BondOut[]): { takes: number; has: number } | null {
+  if (bonds.some(toMetal) || readOnBonds(label, bonds)) return null;
+  const [text, charge, has] = [lettersOf(label), chargeOf(label), ordersOf(bonds)];
+  const takes = (charge ? groupWith(text, charge) : null)?.takes ?? atomWritten(text, charge)?.takes;
+  return takes != null && has < takes ? { takes, has } : null;
+}
+
+/**
+ * The charge a whole molecule would be a group with on these bonds - the + of NMe3, PPh3 or SMe2 on a chain, the - of BF3 -, where the
+ * label has none; null for any other, and for an alcohol's or an ether's O, which few mean.
+ */
+export function chargeWanted(label: Labelled, bonds: readonly BondOut[]): 1 | -1 | null {
+  if (!bonds.length || chargeOf(label) || readOnBonds(label, bonds)) return null;
+  const el = lettersOf(label);
+  for (const charge of [1, -1] as const) {
+    const s = readOnBonds({ el, charge }, bonds)?.s;
+    if (s && s.atoms[s.attach[0]].el !== "O" && s.atoms[s.attach[0]].el !== "C") return charge;
+  }
+  return null;
 }
 
 /** The atoms that lend a pair: the non-metals of groups 15 and 16. */
 const LENDS = new Set(["N", "P", "As", "Sb", "O", "S", "Se", "Te"]);
 
 /** The label read on these bonds, as it is written - not turned round -, or null where it says nothing there. */
-export function readOnBonds(label: string, bonds: readonly BondOut[]): OnBonds | null {
-  const text = label.trim();
-  const known = bondedAbbreviationOf(text) ?? abbreviationOf(text);
-  const s = known ? (bondedAbbreviationStructure(text) ?? abbreviationStructure(text)) : null;
+export function readOnBonds(label: Labelled, bonds: readonly BondOut[]): OnBonds | null {
+  const [text, charge] = [lettersOf(label), chargeOf(label)];
+  if (charge && bonds.some((b) => toMetal(b) || drawnLent(b))) return onMetalWith(text, charge, bonds);
+  const { known, s } = knownOnBonds(text);
   if (known && s?.atoms.length) {
-    if (!known.kind && s.attach.length) return kept(s, known.carrying ? bondsLeft(s) : 1, bonds);
-    if (standsOnBonds(text, s, bonds)) return { s: s.attach.length ? s : wholeOn(s, bonds), takes: null };
+    if (!known.kind && s.attach.length) {
+      if (!charge) return kept(s, known.carrying ? bondsLeft(s) : 1, bonds);
+      const g = groupWith(text, charge);
+      return g && g.takes <= ordersOf(bonds) ? g : null;
+    }
+    const ion = charge ? ionOnBonds(text, s, charge, bonds) : null;
+    if (ion) return ion;
+    if (!charge && standsOnBonds(text, s, bonds)) return { s: s.attach.length ? s : wholeOn(s, bonds), takes: null };
     // (a name - NBS, DMF, a ligand's - spells no atom: only a formula does)
     if (known.kind === "ligand" || (known.kind === "reagent" && known.smiles && !reagentOf(text)?.reagent.formula)) return null;
   }
@@ -81,9 +116,75 @@ export function readOnBonds(label: string, bonds: readonly BondOut[]): OnBonds |
     const { anionic, double, ...ligand } = ligandStructure(bound.ligand, bound.descriptor);
     if (!ligand.haptic?.length && !anionic[0] && !double[0]) return { s: { ...ligand, lends: [true] }, takes: null };
   }
-  const written = saltWritten(text) ?? atomWritten(text);
+  const written = (charge ? null : saltWritten(text)) ?? atomWritten(text, charge);
   if (!written || ordersOf(bonds) < written.takes) return null;
   return kept(smilesGroup(written.smiles), written.takes, bonds);
+}
+
+/** What the dictionary and its rules have a label's letters for on a bond, or alone; null where they have nothing. */
+function knownOnBonds(text: string) {
+  const known = bondedAbbreviationOf(text) ?? abbreviationOf(text);
+  return { known, s: known ? (bondedAbbreviationStructure(text) ?? abbreviationStructure(text)) : null };
+}
+
+/** `s` with a charge set on its atom `at`, that atom with the H it has where it takes `takes` bonds; null where it has a charge of its own (NO2's N). */
+function charged(s: GroupStructure, at: number, charge: number, takes: number): GroupStructure | null {
+  const { el, charge: own, hs = implicitHydrogens(el, ownBonds(s, at) + takes) } = s.atoms[at];
+  return own ? null : { ...s, atoms: s.atoms.map((a, i) => (i === at ? { ...a, hs, charge } : a)) };
+}
+
+/** A group with a charge set at its label, on its bonded atom, its H those it writes: the bonds that leaves it - NMe2 with a + two, OMe with a - none. */
+function groupWith(text: string, charge: number): { s: GroupStructure; takes: number } | null {
+  const { known, s } = knownOnBonds(text);
+  if (!known || known.kind || !s?.attach.length) return null;
+  const g = charged(s, s.attach[0], charge, (known.carrying && bondsLeft(s)) || 1);
+  return g && { s: g, takes: bondsAt(g, g.attach[0]) };
+}
+
+/**
+ * A label with a charge on a metal, or on a pair drawn as lent: what it is there without it, all its H kept, and the charge on the atom it
+ * is bound by - one of a pi system's (Cp with a -). A pair lent by a plain line is a bond where the charge is a +: H3N+-Pt2-; an atom with
+ * a - lends none (PPh3-): words.
+ */
+function onMetalWith(text: string, charge: number, bonds: readonly BondOut[]): OnBonds | null {
+  const read = readOnBonds(text, bonds);
+  const s = read && ligandWith(read.s, charge, bonds.some(drawnLent));
+  return s && { s, takes: null };
+}
+
+/** A ligand as it is bound, with a charge set at its label (`onMetalWith`). `arrow`, its pair drawn as lent. */
+export function ligandWith(s: GroupStructure, charge: number, arrow = false): GroupStructure | null {
+  if (!charge) return s;
+  const at = s.attach[0] ?? 0;
+  const pi = s.haptic?.find((h) => h.star === at)?.atoms;
+  const lent = s.lends?.[0];
+  const g = charged(s, pi ? pi[0] : at, charge, pi || lent ? 0 : 1);
+  if (g && lent && charge < 0) return null;
+  if (!g || !lent || arrow) return g;
+  const lends = s.lends!.map((l, k) => k > 0 && l);
+  return { ...g, lends: lends.some(Boolean) ? lends : undefined };
+}
+
+/** How many bonds an atom of a structure leaves the drawing at its charge, its H written or its own: the one of an N+ with three groups. */
+function bondsAt(s: GroupStructure, at: number): number {
+  const a = s.atoms[at];
+  return implicitHydrogens(a.el, ownBonds(s, at) + (a.hs ?? 0), a.charge ?? 0);
+}
+
+/**
+ * A whole molecule whose atom has a charge that leaves it just the bonds drawn - NMe3 or PPh3 with a + on a chain, SMe2, BF3 with
+ * a - -: a group, all its H kept, lending nothing. Only where which atom that is is certain: the one a ligand is bound by, the symbol the
+ * label begins with, or its only one with a pair to give (the O of MeOH).
+ */
+function ionOnBonds(text: string, s: GroupStructure, charge: number, bonds: readonly BondOut[]): OnBonds | null {
+  const at = s.attach[0] ?? 0;
+  const { el, hs } = s.atoms[at];
+  const certain = s.attach.length === 1 || (!s.attach.length && ((LENDS.has(el) && s.atoms.filter((a) => LENDS.has(a.el)).length === 1) || (text.startsWith(el) && !/^[a-z]/.test(text.slice(el.length)))));
+  if (!certain || s.haptic?.length || s.atoms[at].charge || inParts(s)) return null;
+  const { lends: _none, ...whole } = s;
+  const own = { ...whole, attach: [at], atoms: s.atoms.map((a, i) => (i === at ? { ...a, hs: hs ?? implicitHydrogens(el, ownBonds(s, at)), charge } : a)) };
+  const takes = bondsAt(own, at);
+  return takes > 0 && takes === ordersOf(bonds) ? { s: own, takes } : null;
 }
 
 /**
@@ -96,8 +197,10 @@ export function misfit(read: OnBonds | null, bonds: readonly BondOut[]): { el: s
   if (read?.takes == null) return null;
   const at = read.s.attach[0];
   const { el, charge = 0, hs } = read.s.atoms[at];
-  const takes = LABEL_VALENCES[el];
-  if (!takes || takes.length < 2 || charge) return null;
+  if (!LABEL_VALENCES[el] || LABEL_VALENCES[el].length < 2) return null;
+  // (an S+ three or five, a P+ four)
+  const by = charge ? implicitHydrogens(el, 0, charge) - implicitHydrogens(el, 0) : 0;
+  const takes = LABEL_VALENCES[el].map((v) => v + by).filter((v) => !by || v < Math.max(...LABEL_VALENCES[el]));
   const out = ordersOf(bonds.filter((b) => !toMetal(b) && !takesPairGroup13.has(elementAt(b) ?? "")));
   const valence = ownBonds(read.s, at) + (hs ?? 0) + out;
   return out > read.takes && !takes.includes(valence) ? { el, valence, takes } : null;
@@ -116,17 +219,22 @@ function wholeOn(s: GroupStructure, bonds: readonly BondOut[]): GroupStructure {
 }
 
 /** The orders of a label's bonds together, a pair lent and a hydrogen bond aside. */
-const ordersOf = (bonds: readonly BondOut[]) => bonds.reduce((sum, b) => sum + (b.dative || b.coordination || b.hydrogen ? 0 : (b.order ?? 1)), 0);
+const ordersOf = (bonds: readonly BondOut[]) => bonds.reduce((sum, b) => sum + (drawnLent(b) ? 0 : (b.order ?? 1)), 0);
+
+/** Whether a bond is drawn as a pair lent, or a hydrogen bond: of no order. */
+export const drawnLent = (b: BondOut) => !!(b.dative || b.coordination || b.hydrogen);
 
 const toMetal = (b: BondOut) => metal.has(elementAt(b) ?? "");
 
 /**
  * A group as its bonds have it: with more than it takes, its first atom keeps the H it is written with, and is given none - too many
- * (OMe or CHO between two), or one of them a metal's (the NHMe of an amine on a palladium keeps its H, a PPh2 there gains none).
+ * (OMe or CHO between two), or one of them a metal's (the NHMe of an amine on a palladium keeps its H, a PPh2 there gains none). So
+ * has a group whose one bond is an arrow to a metal, which counts for none: the Me of it is a CH3, its OMe no methanol.
  */
 function kept(s: GroupStructure, takes: number | null, bonds: readonly BondOut[]): OnBonds {
   const head = s.attach[0];
-  if (takes == null || ordersOf(bonds) <= takes || s.atoms[head].hs != null) return { s, takes };
+  const arrow = takes === 1 && bonds.some((b) => toMetal(b) && (b.dative || b.coordination));
+  if (takes == null || (ordersOf(bonds) <= takes && !arrow) || s.atoms[head].hs != null) return { s, takes };
   const a = s.atoms[head];
   const hs = implicitHydrogens(a.el, ownBonds(s, head) + takes, a.charge ?? 0);
   return { s: { ...s, atoms: s.atoms.map((x, i) => (i === head ? { ...x, hs } : x)) }, takes };
@@ -159,7 +267,7 @@ function structureWritten(text: string): GroupStructure | null {
 
 /** Whether a bond of an atom `el` is a pair lent, one way or the other: drawn so, or a plain line to an atom that takes one or lends one. `gives`, a ligand's atom, which lends one whatever it is: a carbene's C. */
 function lent(b: BondOut, el: string, gives = LENDS.has(el)): boolean {
-  if (b.dative || b.coordination || b.hydrogen) return true;
+  if (drawnLent(b)) return true;
   const other = elementAt(b);
   // (nothing said at the other end - M, a star - is a metal's place: lib/chem/molWriter `takesLabelPair`)
   if (b.to && other == null) return true;
@@ -175,6 +283,8 @@ function standsOnBonds(text: string, s: GroupStructure, bonds: readonly BondOut[
   const { el, charge = 0 } = s.atoms[at];
   // (a ligand bound through a pi system, or by a bond of its own - a cyclopentadienyl, an acetylacetonate's O)
   if (s.attach.length && (s.haptic?.length || !s.lends?.[0])) return true;
+  // (a ligand pictured on a bond, nothing said of what is there)
+  if (s.attach.length && bonds.every((b) => !b.to)) return true;
   // (a salt - K2CO3, KOtBu, NaCl - is bonded by none of its atoms)
   if (!s.attach.length && inParts(s)) return false;
   if (metal.has(el)) {
@@ -233,7 +343,7 @@ const TAKES_OXO: Record<string, number> = { C: 1, S: 2, Se: 2, P: 1, As: 1 };
  * label that writes no such atom, fills its atom's valence (CH2Cl2, NHMe2:
  * a molecule), or leaves it three bonds.
  */
-function atomWritten(text: string): { smiles: string; takes: number } | null {
+function atomWritten(text: string, charge = 0): { smiles: string; takes: number } | null {
   const m = /^([A-Z][a-z]?)(?:H(\d?))?([A-Z(].*)$/.exec(text);
   if (!m || !["B", "C", "Si", "Ge", "Sn", "N", "P", "As", "S", "Se"].includes(m[1])) return null;
   const hs = m[2] == null ? 0 : m[2] === "" ? 1 : Number(m[2]);
@@ -242,10 +352,12 @@ function atomWritten(text: string): { smiles: string; takes: number } | null {
     if (oxo > (TAKES_OXO[m[1]] ?? 0)) continue;
     // (its lowest valence, and two more for each =O of an S or a P: SO2 is read, SMe2 is a molecule)
     const valence = Math.min(LABEL_VALENCES[m[1]][0] + (m[1] === "C" ? 0 : 2 * oxo), Math.max(...LABEL_VALENCES[m[1]]));
-    const takes = valence - hs - carried.length - oxo;
+    // (and as its charge has it: an N+ one more, a C+ one fewer)
+    const takes = valence + (charge ? implicitHydrogens(m[1], 0, charge) - implicitHydrogens(m[1], 0) : 0) - hs - carried.length - oxo;
     if (takes !== 1 && takes !== 2) continue;
     // (an N or a P with no H written has those its bonds leave, as NMe and PPh have)
-    const atom = !hs && (m[1] === "N" || (m[1] === "P" && !oxo)) ? m[1] : `[${m[1]}${hs ? `H${hs > 1 ? hs : ""}` : ""}]`;
+    const sign = charge ? `${charge > 0 ? "+" : "-"}${Math.abs(charge) > 1 ? Math.abs(charge) : ""}` : "";
+    const atom = !hs && !sign && (m[1] === "N" || (m[1] === "P" && !oxo)) ? m[1] : `[${m[1]}${hs ? `H${hs > 1 ? hs : ""}` : ""}${sign}]`;
     return { smiles: `*${atom}${carried.map((g) => `(${g})`).join("")}`, takes };
   }
   return null;

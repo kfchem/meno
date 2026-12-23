@@ -79,7 +79,7 @@ export function marksOf(model: Model): ChemMarks {
   for (const a of model.atoms) {
     if (a.abbrev || isElementSymbol(a.el) || over.has(a.id)) continue;
     const ways = beside(a.id);
-    const odd = misfit(labelOnBonds(a.el, ways), ways);
+    const odd = misfit(labelOnBonds(a, ways), ways);
     if (odd) marks.valence.set(a.id, { valence: odd.valence, takes: odd.takes, as: odd.el });
   }
   if (!over.size) return marks;

@@ -29,8 +29,8 @@ type Atom = Model["atoms"][number];
 type Bond = Model["bonds"][number];
 
 /** A label bonded to one metal that names a ligand only in a complex: written out as bound (lib/chem/boundLigand). */
-function boundLigand(a: Atom, metal: Atom): Atom["abbrev"] | null {
-  return boundLigandStructure(a.el, { x: metal.x - a.x, y: metal.y - a.y });
+function boundLigand(a: Atom, metal: Atom, { order, dative, coordination }: Bond): Atom["abbrev"] | null {
+  return boundLigandStructure(a, { x: metal.x - a.x, y: metal.y - a.y, order, ...(dative ? { dative } : {}), ...(coordination ? { coordination } : {}) });
 }
 
 /**
@@ -79,9 +79,10 @@ function etaBoundAsDrawn(part: Model): Model {
     if (touching.length !== 1) return a;
     const other = byId.get(touching[0].a === a.id ? touching[0].b : touching[0].a);
     if (!other || !isMetal(readAs(other))) return a;
-    const abbrev = boundLigand(a, other);
+    const abbrev = boundLigand(a, other, touching[0]);
     if (abbrev?.lends?.[0]) fromDonor.set(touching[0].id, a.id);
-    return abbrev ? { ...a, abbrev } : a;
+    // (a charge set at the label is in the ligand written out, on the atom it is of)
+    return abbrev ? { ...a, charge: undefined, abbrev } : a;
   });
   const flipped = (b: Bond): Bond => (fromDonor.get(b.id) === b.b ? { ...b, a: b.b, b: b.a } : b);
   // (rings drawn bond by bond to a metal)

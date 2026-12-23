@@ -5,9 +5,9 @@ import { abbreviationStructure, reversedLabel } from "./abbreviations";
 import { contractGraph, contractionTrials, hiddenIn, type Contraction } from "./contract";
 import type { GroupStructure, StructureBond } from "./ligands";
 import { kekuleOrders } from "./kekulize";
-import { readOnBonds, type BondOut, type OnBonds } from "./labelOnBonds";
+import { readOnBonds, type BondOut, type Labelled, type OnBonds } from "./labelOnBonds";
 import { metal, takesPairGroup13 } from "./perception/elements";
-import { implicitHydrogens, valenceOrder, type AbbreviationStructure, type AtomChem } from "./molecule";
+import { implicitHydrogens, setValenceOrder, valenceOrder, type AbbreviationStructure, type AtomChem } from "./molecule";
 import { LABEL_VALENCES, type ValenceBond } from "./perception/hydrogens";
 import { readSmiles, type SmilesAtom } from "./smiles";
 import { movedBond } from "./structureBonds";
@@ -37,7 +37,7 @@ export type WayOut = P & BondOut;
  * double bond, on a single one and between two (`drawnAsSaid`).
  */
 export function placedAbbreviation(
-  label: string,
+  label: Labelled,
   neighbour: WayOut | readonly WayOut[] | null,
   bondLength: number,
   goesOn = true,
@@ -54,15 +54,15 @@ export function placedAbbreviation(
  * bond is no cyanate. On no bond, what the label stands for alone. Null for
  * a label that says nothing there.
  */
-export function labelRead(label: string, ways: readonly WayOut[]): GroupStructure | null {
-  return ways.length ? (labelOnBonds(label, ways)?.s ?? null) : abbreviationStructure(label);
+export function labelRead(label: Labelled, ways: readonly WayOut[]): GroupStructure | null {
+  return ways.length ? (labelOnBonds(label, ways)?.s ?? null) : abbreviationStructure(typeof label === "string" ? label : label.el);
 }
 
 /** A label drawn on these bonds, with how many it takes (`labelRead`); null for one on none, or that says nothing on them. */
-export function labelOnBonds(label: string, ways: readonly WayOut[]): OnBonds | null {
+export function labelOnBonds(label: Labelled, ways: readonly WayOut[]): OnBonds | null {
   if (!ways.length) return null;
   // (the one test of a label's side, the page's names' and the figure reader's)
-  return readOnBonds(label, ways) ?? (bondsFromRight(ways) ? readOnBonds(reversedLabel(label), ways) : null);
+  return readOnBonds(label, ways) ?? (bondsFromRight(ways) ? readOnBonds(typeof label === "string" ? reversedLabel(label) : { ...label, el: reversedLabel(label.el) }, ways) : null);
 }
 
 /** The ways out of a label, one, several or none. */
@@ -354,19 +354,22 @@ type Said = SmilesAtom & Pick<AtomChem, "radical" | "valence">;
 export function drawnAsSaid(s: GroupStructure, ways: readonly BondOut[] = []): GroupStructure & { atoms: Said[]; hs: number[] } {
   const atoms: Said[] = s.atoms.map((a) => ({ ...a }));
   const bonds: StructureBond[] = [...s.bonds];
+  // (and `set`, as a valence set on an atom counts them: ./molecule `setValenceOrder`)
   const sum = atoms.map(() => 0);
-  for (const b of bonds) {
-    sum[b.a1] += valenceOrder(b, atoms[b.a1].el);
-    sum[b.a2] += valenceOrder(b, atoms[b.a2].el);
-  }
+  const set = atoms.map(() => 0);
+  const count = (i: number, b: Parameters<typeof setValenceOrder>[0]) => {
+    sum[i] += valenceOrder(b, atoms[i].el);
+    set[i] += setValenceOrder(b, atoms[i].el);
+  };
+  for (const b of bonds) for (const i of [b.a1, b.a2]) count(i, b);
   // (a bond out: a coordination bond where the atom lends its pair)
   const singly = [...sum];
   s.attach.forEach((at, k) => {
-    const lent = s.lends?.[k] ? valenceOrder({ order: 1, coordination: true }, atoms[at].el) : null;
-    singly[at] += lent ?? 1;
-    sum[at] += lent ?? valenceOrder({ order: 1, ...ways[k] }, atoms[at].el);
+    const pair = { order: 1, coordination: true };
+    singly[at] += s.lends?.[k] ? valenceOrder(pair, atoms[at].el) : 1;
+    count(at, s.lends?.[k] ? pair : { order: 1, ...ways[k] });
   });
-  if (s.attach.length) for (const b of ways.slice(s.attach.length)) sum[s.attach[0]] += valenceOrder({ order: 1, ...b }, atoms[s.attach[0]].el);
+  if (s.attach.length) for (const b of ways.slice(s.attach.length)) count(s.attach[0], { order: 1, ...b });
   const outside = new Set(s.attach);
   // (a pi system's atom, bound face-on: one short is the ring's unpaired
   // electron - Cp* as a neutral ligand - drawn as the ring's circle is)
@@ -388,14 +391,15 @@ export function drawnAsSaid(s: GroupStructure, ways: readonly BondOut[] = []): G
         atoms.push({ el: "H", hs: 0 });
         bonds.push({ a1: i, a2: atoms.length - 1, order: 1 });
         sum[i]++;
+        set[i]++;
       }
-      if (own !== usualOf(i, sum[i])) atoms[i] = { ...a, valence: sum[i] + own };
+      if (own !== usualOf(i, sum[i])) atoms[i] = { ...a, valence: set[i] + own };
     } else if (a.hs < usual) {
       if (usual - a.hs === 1 && !outside.has(i) && (a.el !== "C" || pi.has(i))) atoms[i] = { ...a, radical: "doublet" };
-      else atoms[i] = { ...a, valence: sum[i] + a.hs };
+      else atoms[i] = { ...a, valence: set[i] + a.hs };
     }
   }
-  const hs = atoms.map((a, i) => (a.el === "*" ? 0 : a.valence != null ? Math.max(0, a.valence - (sum[i] ?? 0)) : usualOf(i, sum[i] ?? 0, a.radical)));
+  const hs = atoms.map((a, i) => (a.el === "*" ? 0 : a.valence != null ? Math.max(0, a.valence - (set[i] ?? 0)) : usualOf(i, sum[i] ?? 0, a.radical)));
   return { ...s, atoms, bonds, hs };
 }
 

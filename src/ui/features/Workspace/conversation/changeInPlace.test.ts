@@ -206,7 +206,8 @@ describe("a conversation changes one bond or one atom of a drawing where it is",
     const { doc, change } = page([], {}, undefined, propanol());
     const before = doc.getState().model;
     expect(change({ id: "atom:1", label: "MeOH" })).toEqual({ ok: false, why: "MeOH is a compound, not a group: atom:1 has bonds, and a label on it is what is bonded there" });
-    expect(change({ id: "atom:1", label: "NH3" })).toEqual({ ok: false, why: "NH3 is a compound, not a group: atom:1 has bonds, and a label on it is what is bonded there" });
+    expect(change({ id: "atom:1", label: "NH3" })).toEqual({ ok: false, why: "NH3 takes this bond only as NH3+: set the label NH3+" });
+    expect(change({ id: "atom:1", label: "NMe3" })).toEqual({ ok: false, why: "NMe3 takes this bond only as NMe3+: a group's label is given no charge here, so add its atoms and set the charge on the one bonded" });
     expect(change({ id: "atom:1", label: "CHOH" })).toEqual({ ok: false, why: "CHOH takes two bonds, and atom:1 has one: add the atom after it first, then set the label" });
     expect(change({ id: "atom:2", label: "NHBoc" })).toEqual({ ok: false, why: 'atom:2 was not labelled NHBoc: it would read "Too many bonds: a valence of 4, where nitrogen takes at most 3."' });
     expect(change({ id: "atom:2", label: "SPh" })).toEqual({ ok: false, why: 'atom:2 was not labelled SPh: it would read "SPh does not fit its bonds: a valence of 3, where sulfur takes 2, 4 or 6."' });

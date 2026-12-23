@@ -11,7 +11,7 @@
 import { identity, identityText, type IdentityGroup, type IdentityInput } from "../../../../lib/chem/identity";
 import { earlierPicture, pairingDrawn, pairsDrawnAcross, pairsOf } from "../../../../lib/chem/arrangement";
 import { isMetal, squarePlanarMetal, type Arranged } from "../../../../lib/layout/perceive";
-import { implicitHydrogens, valencesAt } from "../../../../lib/chem/molecule";
+import { implicitHydrogens, setAtLabel, valenceOrder, valencesAt } from "../../../../lib/chem/molecule";
 import { ARRANGED, arrangementAs } from "../utils/arrangement";
 import { readStereo } from "../../../../lib/layout/drawn";
 import { saidOf } from "../../../../lib/chem/perception/stereo/compare";
@@ -188,13 +188,13 @@ export function labelsDrawnOut(part: Model, from?: Map<number, number>): Model {
     // (a label of one element and its H - OH, HO, SH, NH2, H2N - is that element, where its bonds leave it as many H)
     const one = a.abbrev || isElementSymbol(a.el) ? null : elementWithHydrogens(a.el);
     if (one) {
-      const order = part.bonds.reduce((sum, b) => sum + (b.a === a.id || b.b === a.id ? b.order : 0), 0);
+      const order = part.bonds.reduce((sum, b) => sum + (b.a === a.id || b.b === a.id ? valenceOrder(b, one.el) : 0), 0);
       if (implicitHydrogens(one.el, order, a.charge ?? 0, a.radical) === one.h) {
         atoms.push({ ...a, el: one.el });
         continue;
       }
     }
-    const s = a.abbrev ? heldAsItLies(a.abbrev, beside[0]) : isElementSymbol(a.el) ? null : placedAbbreviation(a.el, beside.length > 1 ? beside : (beside[0] ?? null), NOMINAL_BOND_LENGTH);
+    const s = a.abbrev ? heldAsItLies(a.abbrev, beside[0]) : isElementSymbol(a.el) ? null : placedAbbreviation(a, beside.length > 1 ? beside : (beside[0] ?? null), NOMINAL_BOND_LENGTH);
     if (!s?.atoms.length) {
       atoms.push(a);
       continue;
@@ -214,7 +214,8 @@ export function labelsDrawnOut(part: Model, from?: Map<number, number>): Model {
       else if (to !== a.id) bonds[i] = { ...b, ...(b.a === a.id ? { a: to } : { b: to }), ...(b.narrow === a.id ? { narrow: to } : {}) };
     }
     for (const id of ids) if (id !== a.id) from?.set(id, a.id);
-    s.atoms.forEach(({ x, y, ...chem }, k) => atoms.push({ ...chem, id: ids[k], x: a.x + x, y: a.y + y, r: a.r }));
+    // (a charge set at the label is its first atom's: as the file writer has it)
+    s.atoms.forEach(({ x, y, ...chem }, k) => atoms.push({ ...(k === head ? setAtLabel(a, !a.abbrev && beside.length > 0) : {}), ...chem, id: ids[k], x: a.x + x, y: a.y + y, r: a.r }));
     for (const b of s.bonds) {
       const { a1, a2, endpoints, narrow, ...rest } = b;
       bonds.push({ ...rest, id: next--, a: ids[a1], b: ids[a2], stereo: b.stereo ?? "none", ...(narrow != null ? { narrow: ids[narrow] } : {}), ...(endpoints ? { endpoints: endpoints.map((e) => ids[e]) } : {}) } as Model["bonds"][number]);

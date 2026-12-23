@@ -448,7 +448,12 @@ export function planSet(page: WorkspaceDocument, scope: Scope, args: Record<stri
       const written = readLabel(label, isElementSymbol).kind === "text" || hydrogensKept(label, bonded) ? { ...page.model, atoms: page.model.atoms.map((a) => (a.id === atom.id ? { id: a.id, x: a.x, y: a.y, r: a.r, el: label } : a)) } : null;
       const words = written && keptAsWords(written, atom.id);
       if (words === "compound") return { ok: false, why: `${label} is a compound, not a group: ${name} has bonds, and a label on it is what is bonded there` };
-      if (words === "short") return { ok: false, why: `${label} takes two bonds, and ${name} has one: add the atom after it first, then set the label` };
+      if (words && typeof words === "object") return { ok: false, why: `${label} takes two bonds, and ${name} has one: add the atom after it first, then set the label` };
+      if (words === "+" || words === "-") {
+        const charged = `${label}${words}`;
+        const how = readLabel(charged, isElementSymbol).kind === "element" ? `set the label ${charged}` : "a group's label is given no charge here, so add its atoms and set the charge on the one bonded";
+        return { ok: false, why: `${label} takes this bond only as ${charged}: ${how}` };
+      }
       if (words || (readLabel(label, isElementSymbol).kind === "text" && labelRefused(label)))
         return { ok: false, why: `Meno reads ${JSON.stringify(label)} as neither an element nor a group it knows: a label is written as the person types one, as OH, NH2, OMe or N+` };
       // (a group with more bonds than it has room for - NHBoc or OMe in a chain -, as a bond's order is judged below)

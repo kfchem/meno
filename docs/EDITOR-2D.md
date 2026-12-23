@@ -2901,7 +2901,8 @@ All hover-based, as above.
     CH2 on a carbon of three bonds, CH on a chain's inner carbon - it is
     drawn with the bonds' count, and Meno says so in words ("CH2 was
     typed on a carbon whose bonds leave it one H: it is drawn CH, as its
-    bonds have it"). A label's H count states what the atom has, so a
+    bonds have it"); the same for any other element typed with its H (NH2
+    or OH in a chain). A label's H count states what the atom has, so a
     label never changes the compound. A carbon written out keeps its
     charge and its mass number, as it keeps an unpaired electron: CH
     typed over the 2-propyl cation's carbon is that cation's CH+, its
@@ -2995,6 +2996,26 @@ All hover-based, as above.
   has it back, read as nothing else (*As typed: obz*, *As typed: HO*, one
   step); Settings › General, *Read labels as they are meant*, turned off
   keeps every label exactly as typed.
+- **A label is read on the bonds it is drawn on** (`lib/chem/labelOnBonds.ts`;
+  docs/CTFILE.md, *A label on its bonds*, has the rules). On an atom that
+  has bonds a label is never a whole molecule hung on them: CHOH is
+  formaldehyde alone on the page, and the CH(OH) of an alcohol in a chain.
+  What it does not say there it is not made to say. It is kept as words
+  and Meno says why (`chem/keptAsWords.ts`), as the label is typed and as
+  a bond or a charge is changed under it:
+  - "MeOH is a compound, not a group" - MeOH, THF or K2CO3 on a carbon;
+  - "CHOH takes two bonds, and this atom has one: it is kept as words
+    until the other is drawn" - also CO, and NMe2 with a +;
+  - "NMe3 takes this bond only as NMe3+: it is kept as words until its +
+    is set" - PPh3 and SMe2 too, and BF3 with its -;
+  - "PPh3+ does not fit its bonds" - a charge set where it leaves no
+    group.
+  A label with too many bonds - OMe, CHO or NHBoc in a chain - keeps its
+  H and is marked as an atom with too many is. NH3, OH2, PH3 or BH3 typed
+  on an atom that has bonds keeps its letters: on a metal, or on boron
+  or a donor, it is the ligand with all its H, elsewhere words. Alone on
+  the page a label is what it was. A page an earlier version saved opens
+  as it was drawn, and its labels are read by these rules.
 - **A label is drawn in the units it is read in.** A label Meno reads as
   an atom with its H and the groups on it is turned round at a left end
   unit by unit as it is read, each group spelled as typed: PtBu3 (read as
@@ -5358,9 +5379,12 @@ lipids each have their own way of being drawn, which it should know.
      a single one and between two (`lib/chem/abbreviationPlace.ts`,
      `drawnAsSaid`, which is handed the orders of the label's bonds). An
      atom whose bonds and H's do not fill its valence stays one bond
-     short, as it is drawn: CHPh at the end of a single bond. H's that
-     its bonds leave no place for are not kept: CHPh2 on a double bond is
-     CPh2 there. Left of its bond the group is written the other way
+     short, as it is drawn: CHPh at the end of a single bond. Its
+     H's are never taken away to make room for a bond: CHPh2 on a double
+     bond has one too many, and is marked. A label Clean-up would set on
+     the side where it reads as nothing - MeO left of its bond turned to
+     its right - is written the way round it is read there
+     (`chem/labelOutward.ts`). Left of its bond the group is written the other way
      round - PhHC, BocN, MeO2C - and is the same group (`labelRead`);
      right of its bond PhHC is no label Meno knows, and stays the words
      it is. Every place that reads a label takes it from here: *Copy as

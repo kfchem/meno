@@ -25,7 +25,7 @@ import { placedAbbreviation } from "../../../../lib/chem/abbreviationPlace";
 import { HELD_NAME, heldName } from "../../../../lib/layout/names";
 import { regularised } from "../../../../lib/layout/regularise";
 import { sameStereo } from "../chem/engineLayout";
-import { keptAsWords } from "../chem/keptAsWords";
+import { keptAsWords, wordsSaid } from "../chem/keptAsWords";
 import { isElementSymbol } from "../../../../lib/roles/molblock";
 import { implicitHydrogens } from "../../../../lib/chem/molecule";
 import { atomAs } from "./atomAs";
@@ -33,7 +33,7 @@ import { bondAs } from "./readMarks";
 import { overBondedDrawn } from "../../../../lib/chem/molWriter";
 import { structuresOf } from "../../../../lib/chem/magnified2d";
 import { ELEMENTS } from "../../../../lib/chem/elements";
-import { labelReading, readLabel } from "./labelTyping";
+import { labelReading, labelTextOf, readLabel } from "./labelTyping";
 import { systemGlyphs } from "./glyphShapes";
 import { shapeLetters, sureEnough, type GlyphShape } from "../../../../lib/figure/glyphs";
 import type { Atom, Bond, FigureSpot, Model } from "../store/types";
@@ -296,8 +296,7 @@ export function modelOf(read: FigureRead, spot: (x: number, y: number) => Figure
   s.atoms.forEach((a, i) => {
     // (a compound's label - MeOH - is no part of a structure, and CHOH is one only between two bonds: lib/chem/labelOnBonds)
     const words = keptAsWords({ atoms, bonds }, atoms[i].id);
-    const kept = words === "compound" ? "is a compound, not a group: with a bond it is kept as words." : words === "short" ? "takes two bonds, and one is drawn: it is kept as words." : null;
-    const all = kept ? [...(a.unsure ?? []), `"${atoms[i].el}" ${kept}`] : a.unsure;
+    const all = words && words !== "nothing" ? [...(a.unsure ?? []), wordsSaid(labelTextOf(atoms[i]), words)] : a.unsure;
     if (all?.length) atoms[i].unsure = { said: all, as: atomAs(atoms[i], bonds) };
   });
   s.bonds.forEach((b, i) => {

@@ -58,8 +58,9 @@ export function labelReading(label: string): Reading {
   if (generic && label === generic) return { whole: false };
   const before = generic ? labelReading(label.slice(0, -generic.length)) : null;
   if (before && !before.whole) return { whole: false, ...(before.element ? { element: before.element } : {}) };
-  // (an atom with what it carries, spelled out - CHF, SiMe2, SO3Na -: a group on its bonds, lib/chem/labelOnBonds)
-  if (!named) return writesGroup(label) ? { whole: false, carrying: true } : null;
+  // (an atom with what it carries, spelled out - CHF, SiMe2, SO3Na -: a group on its bonds, lib/chem/labelOnBonds. CO is a ligand's name
+  //  first: an OC typed left of a metal stays as it is written)
+  if (!named) return label.trim() !== "CO" && writesGroup(label) ? { whole: false, carrying: true } : null;
   if (named.kind === "reagent" && reagentOf(label.trim())) return { whole: true, named: true };
   // (a ligand by its name - TFP, dppf - is named too, part of a structure as it is; an atom carrying a group says so)
   return { whole: named.kind === "reagent" || named.kind === "complex", ...(named.kind === "ligand" ? { named: true } : {}), ...(named.carrying ? { carrying: true } : {}) };

@@ -185,11 +185,11 @@ function prepared(model: WriterModel): { model: WriterModel; sups: Sup[]; aliase
     const toward = beside(a.id);
     const first = toward.length ? toward[0] : null;
     // (a label on a metal that names a ligand bound so - Cp, allyl, CO - written out as bound: lib/chem/boundLigand)
-    const bound = !a.abbrev && touching.length === 1 && first && isMetal(byId.get(first.id)!.el) ? boundLigandStructure(a.el, first) : null;
+    const bound = !a.abbrev && touching.length === 1 && first && isMetal(byId.get(first.id)!.el) ? boundLigandStructure(a, first) : null;
     const structure: AbbreviationStructure | null =
       (a.abbrev && heldAsItLies(a.abbrev, first)) ??
       bound ??
-      placedAbbreviation(a.el, toward.length > 1 ? toward : first, NOMINAL_BOND_LENGTH);
+      placedAbbreviation(a, toward.length > 1 ? toward : first, NOMINAL_BOND_LENGTH);
     if (!structure || !structure.atoms.length) {
       aliases.set(a.id, a.el);
       continue;
@@ -197,6 +197,8 @@ function prepared(model: WriterModel): { model: WriterModel; sups: Sup[]; aliase
     const head = structure.attach[0] ?? 0;
     const ids = structure.atoms.map((_, k) => (k === head ? a.id : nextId++));
     const at = byId.get(a.id)!;
+    // (a charge set at a label is in the group read on its bonds, on the atom it is of)
+    if (!a.abbrev && first) delete at.charge;
     structure.atoms.forEach((s, k) => {
       const { x, y, ...chem } = s;
       const atom = { ...chem, id: ids[k], x: a.x + x, y: a.y + y };

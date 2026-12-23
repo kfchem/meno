@@ -6,6 +6,7 @@
  * Words that read as nothing - "cat.", "rt", a sentence - make none, and why is said.
  */
 import { abbreviationOf, labelRefused, readsAsNothing } from "../../../../lib/chem/abbreviations";
+import { hydrogensKept } from "../../../../lib/chem/labelOnBonds";
 import type { AtomChem } from "../../../../lib/chem/molecule";
 import { styleOf } from "../../../../lib/chem/style";
 import { isElementSymbol } from "../../../../lib/roles/molblock";
@@ -39,6 +40,8 @@ export function labelOfWords(text: string): { label: string } | { why: string } 
  */
 function chemistryOf(d: WorkspaceDocument, id: number, label: string): AtomChem {
   const read = readLabel(label, isElementSymbol);
+  // (NaH: the hydride, its letters kept)
+  if (hydrogensKept(label, false)) return { el: label };
   if (read.kind === "element" && isElementSymbol(label) && abbreviationOf(label)) return { el: label, abbrev: groupHeldAt(d, id, label) };
   if (read.kind === "element") return { el: read.el, charge: read.charge, isotope: read.isotope, ...(read.el === "C" ? { shown: true as const } : {}) };
   if (/^R\d+$/.test(label)) return { el: "R#", rgroups: [Number.parseInt(label.slice(1), 10)] };

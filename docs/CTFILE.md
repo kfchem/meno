@@ -161,7 +161,7 @@ leaves it its drawing's.
 | The prefixes n-, s-, t-, sec-, tert-, i- (hyphenated) and o-, m-, p- | In italics: *t*-Bu, *s*-Bu, *p*-Ts; iPr and iBu upright, unhyphenated. The canvas leans the label's own letters; an SVG or EMF asks for the typeface's italic. | Table II sets them so, and prefers it (upright is acceptable); the names have them so (isopropyl, *tert*-butyl). |
 | A substituted aryl group named ring last (2,6-diMeBz, 4-MeOC6H4) | As written on either side of its bond - it is not read outward - the ring's group, or a formula's C6, at the bond when that comes in from the right. Positions are no counts: not subscript. | Meno's own: such labels name the ring last. |
 | An atom with no valence set and no H count | The hydrogens its element's bonding number leaves (docs/EDITOR-2D.md, *The hydrogens an atom carries that are not drawn*): B, C, Si, Ge, N, P, As, Sb, O, S, Se, Te, the halogens; Sn, Pb, Al, Ga, In, Tl, Bi none. Written back with them, so a file of an arsine written "As" with three bonds to carbon is trimethylarsine, and "As" alone AsH3. | P-14.1.2's standard bonding numbers. |
-| A valence the file sets (V2000's vvv, V3000's VAL) | Hydrogens counted to it; a carbon of other than four shows its label, CH2. At a metal, its coordination and dative bonds count toward it, as the file's own valence counts them: cisplatin written with Pt VAL=4 - two bonds to Cl, two coordination bonds from NH3 - has no H on its Pt (until 2026-11-13 they counted as nothing there, and the Pt was given two H nobody wrote: PtH2, and [Pt(NH3)4]2+ PtH4). | |
+| A valence the file sets (V2000's vvv, V3000's VAL) | Hydrogens counted to it; a carbon of other than four shows its label, CH2. At a metal, its coordination and dative bonds count toward it, as the file's own valence counts them: cisplatin written with Pt VAL=4 - two bonds to Cl, two coordination bonds from NH3 - has no H on its Pt (until 2026-11-13 they counted as nothing there, and the Pt was given two H nobody wrote: PtH2, and [Pt(NH3)4]2+ PtH4). At the atom that lends the pair they count nothing: a carbene's CH(OMe), written VAL=2, has its H. | |
 | A query hydrogen count | Kept, and written back; not drawn. | |
 
 ### What is said about atoms, bonds and structures
@@ -255,7 +255,9 @@ What is put together from them is read by rule, not listed:
   valence but two bonds: an Si's or a C's two, an N's or a P's one; BH2Ph
   and CH2CO2Me are read as they were, whole. It is read the same on a
   chain's atom, comes after every other reading - what reads otherwise is
-  read so - and is no part of a formula: BPh4 is still an anion;
+  read so - and is no part of a formula: BPh4 is still an anion. (On an
+  atom that has bonds it comes before a whole molecule's: below, *A label
+  on its bonds*.);
 - an O or an S with an alkali metal on it - ONa, OK, SLi - an ion pair, as
   NaOMe's sodium is bound;
 - a substituted aryl group (`src/lib/chem/substitutedAryl.ts`): positions,
@@ -292,6 +294,35 @@ What is put together from them is read by rule, not listed:
   `M  ISO`). CO and CH2 are none, nor anything with a charge; Cp is
   in none. A reagent this reads as the same molecule leaves the
   dictionary: (COCl)2, oxalyl chloride, is read so now.
+
+**A label on its bonds** (`src/lib/chem/labelOnBonds.ts`). The rules above
+say what letters stand for alone. On an atom that has bonds the label is
+the part of the structure that is bonded there, and the bonds it takes
+are the bonds drawn. It is written to a file so, and read so in every
+place (*Copy as SMILES*, the formula, *Expand abbreviation*, 3D):
+
+| Label | Alone | On its bonds |
+|---|---|---|
+| A group: OMe, CO2H, CHO, NBoc | the group, an H where its bond would be | the group, its H's as they are written |
+| An atom with what it carries: CHOH, CHOMe, CHNH2, CHF, C(OH)Me, CMe2, CF2, SiMe2, NOH, CO, SO, SO2 | a molecule where the formula is one (CHOH, CH2O; CHF none) | the atom and what hangs on it, between two bonds or on a double one |
+| A salt of a group's acid: CO2Na, COONa, SO3K, PO3Na2 | a metal's formula (CO2Na, PO3Na2), or words | the group's anion, its metals beside it as ions |
+| A whole molecule: MeOH, THF, NH3, PPh3, BF3 | the molecule | on a metal, by an arrow, or between boron and a donor: the molecule, all its H kept, bound by its one donor atom; on a double bond PPh3, PH3 and SMe2 are an ylide's; elsewhere words |
+| CO on one bond to a metal | - | carbon monoxide |
+
+A charge set at a label is on the atom bonded there, and changes the bonds
+it takes as it does an element's: NMe3, PPh3 and py with a + take one,
+SMe2 one, NMe2 two or a double one, BF3 with a - one. On a metal the label
+is what it is there without the charge, no H gained or lost: H3N+-Pt2- is
+written with a plain bond, and the - of Cp is on one of its carbons. A
+group with a charge of its own (NO2) takes no other.
+
+What does not fit is not written as something else. A label with fewer
+bonds than it takes (CHOH at an end), a molecule on a carbon, and a
+molecule with more than one donor on a metal (DMSO, DMF) are words: a star
+in the file, with the label as its alias. A label with more bonds than it
+takes is written as drawn, its H's kept, and is marked on the page.
+A label of one element and its H (NH, CH2, OH) is that element, its H's
+from its bonds.
 
 **Ligands and complexes** (`src/lib/chem/ligands.ts`). The ligands of
 transition-metal chemistry are known by their labels, each the molecule it

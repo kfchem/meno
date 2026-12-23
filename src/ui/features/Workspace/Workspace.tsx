@@ -148,7 +148,7 @@ const NO_IDS: number[] = [];
 /** Whether an atom is an abbreviation that can be drawn out: a file's, one typed as a group named as an element is (Ac), or one the dictionary knows, on its bonds as they are drawn (BocN on the left of its bond). */
 function expandable(m: Model, id: number): boolean {
   const a = m.atoms.find((x) => x.id === id);
-  return !!a && (!!a.abbrev || (!isElementSymbol(a.el) && !!labelRead(a.el, standingBeside(m)(id))));
+  return !!a && (!!a.abbrev || (!isElementSymbol(a.el) && !!labelRead(a, standingBeside(m)(id))));
 }
 import { useClipboardActions, useCopyingShown } from "./clipboardActions";
 import {

@@ -798,7 +798,12 @@ words, numbers and colours*, below).
   group Meno knows, an Rgroup - in one step, under the same rules
   (`writeLabel`, the call a label typed in place ends in). Letters Meno
   reads as nothing, or a formula it refuses, are refused: a tool never
-  leaves an atom's chemistry as words.
+  leaves an atom's chemistry as words. So is a label that is words on the
+  bonds the atom has (docs/CTFILE.md, *A label on its bonds*), with what
+  would be right there: MeOH on a carbon is a compound, CHOH takes two
+  bonds, NH3 in a chain is set as NH3+. And one that has no room for the
+  bonds drawn - NHBoc or OMe in the middle of a chain - in the words of the
+  mark the page would show.
 - **An atom's charge**, `{"command": "set", "id": "atom:12", "charge": 1}` -
   a whole number from -15 to 15, as far as a molfile's charge block
   reaches - made as + and - step one (`stepCharges`), a step at a time in

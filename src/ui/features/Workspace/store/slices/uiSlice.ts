@@ -15,7 +15,7 @@ import { useAppSettings } from "../../../../../lib/settings/appSettings";
 import { fitResultSets } from "../../workflow/run";
 import { reachOverFrames } from "../../utils/molecule3d";
 import { isElementSymbol } from "../../../../../lib/roles/molblock";
-import { keptAsWords } from "../../chem/keptAsWords";
+import { keptAsWords, wordsSaid } from "../../chem/keptAsWords";
 import { labelTextOf, readLabel } from "../../utils/labelTyping";
 import { abbreviationOf, labelRefused } from "../../../../../lib/chem/abbreviations";
 import { hydrogensKept } from "../../../../../lib/chem/labelOnBonds";
@@ -208,17 +208,20 @@ export function createUiSlice(
         const words = ids.flatMap((i) => {
           const was = before.get(i);
           const as = was != null && keptAsWords(model, i);
-          return as ? [{ was, as }] : [];
+          const at = model.atoms.find((x) => x.id === i)!;
+          return as ? [{ was, as, label: read.kind === "charge" ? labelTextOf(at) : value }] : [];
         })[0];
         if (words) {
+          const { as, label } = words;
           const was = words.was === "C" ? "carbon" : words.was;
+          const undo = read.kind === "charge" ? "Undo brings its charge back as it was." : `Undo brings the ${was} back.`;
           useNotices.getState().show({
             id: "label-read-as-nothing",
             title: "Kept as words",
             text:
-              words.as === "short"
-                ? `${value} takes two bonds, and this atom has one: it is kept as words until the other is drawn.`
-                : `${value} is ${words.as === "compound" ? "a compound, not a group" : "not an element or a group Meno reads"}, so it is kept as words, and this atom is no longer ${was === "carbon" ? "a carbon" : was}. Undo brings the ${was} back.`,
+              as === "nothing" || as === "compound"
+                ? `${label} is ${as === "compound" ? "a compound, not a group" : "not an element or a group Meno reads"}, so it is kept as words, and this atom is no longer ${was === "carbon" ? "a carbon" : was}. ${undo}`
+                : `${wordsSaid(label, as)}${typeof as === "object" ? "" : ` ${undo}`}`,
           });
         }
       }

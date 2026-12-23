@@ -49,13 +49,15 @@ function is(m: Model, smiles: string, formula: string) {
   const known = drawnOut(smiles);
   expect(formulaOf(known)).toBe(formula);
   const key = keyOf(known);
-  expect(read(m)).toEqual({ key, formula, files: Array.from({ length: PLACES }, () => formula) });
+  // (a file's formula is counted without its charge)
+  const files = Array.from({ length: PLACES }, () => formula.replace(/[+-]\d*$/, ""));
+  expect(read(m)).toEqual({ key, formula, files });
   expect(keyOf(drawnOut(drawnSmiles(m)))).toBe(key);
   const byHand = bondedByNumbers(blockOf(known));
   for (const [kind, text] of Object.entries(filesOf(m))) expect(bondedByNumbers(text), kind).toBe(byHand);
   const out = allExpanded(m);
   expect(out.atoms.every((a) => /^[A-Z][a-z]?$/.test(a.el))).toBe(true);
-  expect(read(out)).toEqual({ key, formula, files: Array.from({ length: PLACES }, () => formula) });
+  expect(read(out)).toEqual({ key, formula, files });
   expect(marksOf(m).valence.size).toBe(0);
 }
 
@@ -262,6 +264,28 @@ describe("on a metal a ligand is the molecule, with all its H", () => {
     expect(read(m)).toEqual({ key: keyOf(allExpanded(m)), formula, files: Array.from({ length: PLACES }, () => formula) });
   });
 
+  it.each([
+    ["Me", "CH3Pd"],
+    ["OMe", "CH3OPd"],
+    ["OAc", "C2H3O2Pd"],
+    ["SPh", "C6H5PdS"],
+    ["NMe2", "C2H6NPd"],
+    ["NHBoc", "C5H10NO2Pd"],
+    ["CHO", "CHOPd"],
+  ])("%s has the H it writes on palladium, by an arrow as by a line: %s", (label, formula) => {
+    for (const drawn of [{}, { dative: true }]) {
+      const m = { atoms: [atom(1, "Pd", 0, 0), atom(2, label, 1.5, 0)], bonds: [{ ...tie(9, 2, 1), ...drawn }] } as Model;
+      expect(read(m)).toEqual({ key: keyOf(allExpanded(m)), formula, files: Array.from({ length: PLACES }, () => formula) });
+    }
+  });
+
+  it("a cyclopentadienyl on an arrow has its five H, and an ammine with its + its three", () => {
+    const on = (label: string, charge = 0) => ({ atoms: [atom(1, "Pd", 0, 0), { ...atom(2, label, 1.5, 0), ...(charge ? { charge } : {}) }], bonds: [{ ...tie(9, 2, 1), dative: true }] }) as Model;
+    // (in a file a neutral ring bound face-on has an unpaired electron at one C, which its numbers alone do not tell from an H)
+    expect([formulaOf(on("Cp")), formulaOf(allExpanded(on("Cp")))]).toEqual(["C5H5Pd", "C5H5Pd"]);
+    expect(read(on("NH3", 1))).toEqual({ key: keyOf(allExpanded(on("NH3", 1))), formula: "H3NPd+", files: Array.from({ length: PLACES }, () => "H3NPd") });
+  });
+
   it("a carbonyl bridging two metals is one C and one O on both, five on iron are five CO, and NO and N2 are as they were", () => {
     expect(formulaOf(chain("Pd", "CO", "Pd"))).toBe("COPd2");
     expect(formulaOf(around("Fe", "CO", "CO", "CO", "CO", "CO"))).toBe("C5FeO5");
@@ -291,7 +315,7 @@ const said = () => useNotices.getState().notices.map((n) => `${n.title}: ${n.tex
 
 describe("typed on an atom", () => {
   it("a compound on a carbon is kept as words, and said; the carbon it stands over is no longer one", () => {
-    for (const label of ["MeOH", "THF", "NH3"]) {
+    for (const label of ["MeOH", "THF", "DMF"]) {
       const { s } = page(chain("C", "C", "C"));
       s().writeLabel([3], label);
       expect(s().model.atoms[2].el).toBe(label);
@@ -345,7 +369,7 @@ describe("typed on an atom", () => {
     // (an ylide's PPh3 on a bond made single; and nothing said of an NHBoc, a group by its one bond whatever is deleted beside it)
     const ylide = page({ atoms: [atom(1, "C", 0, 0), atom(2, "PPh3", 1.5, 0)], bonds: [tie(101, 1, 2, 2)] });
     ylide.s().setBondOrder(101, 1);
-    expect(said()).toEqual(["Kept as words: PPh3 is a compound, not a group, so with this bond on it, it is kept as words. Undo brings the bond back as it was."]);
+    expect(said()).toEqual(["Kept as words: PPh3 takes this bond only as PPh3+: it is kept as words until its + is set. Undo brings the bond back as it was."]);
     const amine = page(chain("C", "C", "C", "NHBoc"));
     amine.s().deleteAtom(1);
     expect(said()).toEqual([]);
@@ -394,6 +418,151 @@ describe("Clean-up of a drawing with such labels", () => {
       expect(keyOf(now), labels).toBe(key);
       expect(Object.values(filesOf(now)).map(formulaByNumbers), labels).toEqual(Array.from({ length: PLACES }, () => formula));
       if (labels === "drawnOut") expect(now.atoms.every((a) => /^[A-Z][a-z]?$/.test(a.el))).toBe(true);
+    }
+  });
+});
+
+/** Labels with a charge set at them, on `at` methyl groups - "=", on one =CH2 - and the compound, by hand. */
+const CHARGED: [string, "+" | "-", 1 | 2 | "=", string][] = [
+  ["NMe3", "+", 1, "C[N+](C)(C)C"],
+  ["NEt3", "+", 1, "C[N+](CC)(CC)CC"],
+  ["NMe2Bn", "+", 1, "C[N+](C)(C)Cc1ccccc1"],
+  ["N(CH3)3", "+", 1, "C[N+](C)(C)C"],
+  ["NHMe2", "+", 1, "C[NH+](C)C"],
+  ["NH2Me", "+", 1, "C[NH2+]C"],
+  ["NH3", "+", 1, "C[NH3+]"],
+  ["OH2", "+", 1, "C[OH2+]"],
+  ["PPh3", "+", 1, "C[P+](c1ccccc1)(c1ccccc1)c1ccccc1"],
+  ["P(OMe)3", "+", 1, "C[P+](OC)(OC)OC"],
+  ["AsPh3", "+", 1, "C[As+](c1ccccc1)(c1ccccc1)c1ccccc1"],
+  ["SMe2", "+", 1, "C[S+](C)C"],
+  ["py", "+", 1, "C[n+]1ccccc1"],
+  ["THF", "+", 1, "C[O+]1CCCC1"],
+  ["MeOH", "+", 1, "C[OH+]C"],
+  ["MeCN", "+", 1, "C[N+]#CC"],
+  ["CMe2", "+", 1, "C[C+](C)C"],
+  ["CHPh", "+", 1, "C[CH+]c1ccccc1"],
+  ["CHOMe", "+", 1, "C[CH+]OC"],
+  ["CHCN", "-", 1, "C[CH-]C#N"],
+  ["NTs", "-", 1, "C[N-]S(=O)(=O)c1ccc(C)cc1"],
+  ["BF3", "-", 1, "C[B-](F)(F)F"],
+  ["BPh3", "-", 1, "C[B-](c1ccccc1)(c1ccccc1)c1ccccc1"],
+  ["B(OH)3", "-", 1, "C[B-](O)(O)O"],
+  ["NMe2", "+", 2, "C[N+](C)(C)C"],
+  ["NHMe", "+", 2, "C[NH+](C)C"],
+  ["PPh2", "+", 2, "C[P+](C)(c1ccccc1)c1ccccc1"],
+  ["SPh", "+", 2, "C[S+](C)c1ccccc1"],
+  ["BPh2", "-", 2, "C[B-](C)(c1ccccc1)c1ccccc1"],
+  ["NMe2", "+", "=", "C=[N+](C)C"],
+  ["NHMe", "+", "=", "C=[NH+]C"],
+  ["OMe", "+", "=", "C=[O+]C"],
+];
+
+describe("a charge set at a label", () => {
+  /** A carbon with those bonds, on the page. */
+  const place = (at: 1 | 2 | "=", side = 1): Model => ({
+    atoms: [atom(1, "C", 0, 0), atom(2, "C", -1.3 * side, 0.75), ...(at === 2 ? [atom(3, "C", 1.3 * side, 0.75)] : [])],
+    bonds: [tie(11, 1, 2, at === "=" ? 2 : 1), ...(at === 2 ? [tie(12, 1, 3)] : [])],
+  });
+
+  it.each(CHARGED)("%s with a %s is that ion in every place, left and right of its bond", (label, sign, at, smiles) => {
+    for (const side of [1, -1]) {
+      const { s } = page(place(at, side));
+      s().writeLabel([1], label);
+      s().writeLabel([1], sign);
+      const known = drawnOut(smiles);
+      is(s().model, smiles, formulaOf(known)!);
+      const charge = sign === "+" ? 1 : -1;
+      expect(allExpanded(s().model).atoms.map((a) => a.charge ?? 0).filter(Boolean)).toEqual([charge]);
+      expect(filesOf(s().model).V2000).toContain(charge > 0 ? "M  CHG  1   1   1" : "M  CHG  1   1  -1");
+    }
+  });
+
+  it("choline and betaine, typed so, are the compounds, and stay them through Clean-up with every choice of labels", async () => {
+    for (const [m, at, smiles, formula] of [
+      [chain("HO", "C", "C", "NMe3"), 4, "OCC[N+](C)(C)C", "C5H14NO+"],
+      [chain("CO2-", "C", "NMe3"), 3, "[O-]C(=O)C[N+](C)(C)C", "C5H11NO2"],
+    ] as const) {
+      const { store, s } = page(at === 3 ? { atoms: [atom(1, "O", -1.3, -0.75), atom(2, "C", 0, 0), atom(5, "O", 0, 1.5), atom(4, "C", 1.3, -0.75), atom(3, "NMe3", 2.6, 0)].map((a) => (a.id === 1 ? { ...a, charge: -1 } : a)), bonds: [tie(11, 1, 2), tie(12, 2, 5, 2), tie(13, 2, 4), tie(14, 4, 3)] } : m);
+      s().writeLabel([at], "+");
+      expect(formulaOf(s().model)).toBe(formula);
+      const key = keyOf(drawnOut(smiles));
+      expect(keyOf(s().model)).toBe(key);
+      for (const labels of ["auto", "kept", "byName", "drawnOut"] as const) {
+        await cleanUp(store, 2, { ...CLEAN_UP_DEFAULTS, labels });
+        expect(keyOf(s().model), labels).toBe(key);
+      }
+    }
+  });
+
+  it("without it NMe3 and BF3 are words on a carbon, said with the charge they take; set, they are the group, and taken off, words again, said", () => {
+    const { s } = page(chain("C", "C", "C"));
+    s().writeLabel([3], "NMe3");
+    expect(said()).toEqual(["Kept as words: NMe3 takes this bond only as NMe3+: it is kept as words until its + is set. Undo brings the carbon back."]);
+    words(s().model, "NMe3");
+    useNotices.setState({ notices: [] });
+    s().writeLabel([3], "+");
+    expect(said()).toEqual([]);
+    expect(keyOf(s().model)).toBe(keyOf(drawnOut("CC[N+](C)(C)C")));
+    s().writeLabel([1], "BF3");
+    expect(said()).toEqual(["Kept as words: BF3 takes this bond only as BF3-: it is kept as words until its - is set. Undo brings the carbon back."]);
+  });
+
+  it("with more bonds than the charge leaves it is marked or words, never written as another compound", () => {
+    const two = (label: string, sign: string) => {
+      const { s } = page(place(2));
+      s().writeLabel([1], label);
+      s().writeLabel([1], sign);
+      return s().model;
+    };
+    const mark = (m: Model) => valenceMessage(m.atoms[0].el, marksOf(m).valence.get(1)!);
+    expect(mark(two("SMe2", "+"))).toBe("SMe2 does not fit its bonds: a valence of 4, where sulfur takes 3 or 5.");
+    expect(mark(two("NHMe2", "+"))).toBe("Too many bonds: a valence of 5, where nitrogen takes at most 4.");
+    words(two("PPh3", "+"), "PPh3");
+    words(two("BF3", "+"), "BF3");
+  });
+
+  it("a group with fewer bonds than its charge leaves it is words, said, and the group once they are drawn; with more, it is marked and keeps its H", () => {
+    const { s } = page(chain("C", "C", "NMe2"));
+    s().stepCharge(3, 1);
+    expect(said()).toEqual(["Kept as words: NMe2+ takes two bonds, and this atom has one: it is kept as words until the other is drawn. Undo brings its charge back as it was."]);
+    words(s().model, "NMe2");
+    useNotices.setState({ notices: [] });
+    s().addAtomBonded(3, 3.9, 0.75);
+    expect(said()).toEqual([]);
+    expect(keyOf(s().model)).toBe(keyOf(drawnOut("CC[N+](C)(C)C")));
+    const more = page(chain("C", "NBoc", "C"));
+    more.s().stepCharge(2, 1);
+    expect(said()).toEqual(["Kept as words: NBoc+ takes three bonds, and this atom has two: it is kept as words until the other is drawn. Undo brings its charge back as it was."]);
+    const over = chain("C", "C", "NHBoc");
+    over.atoms[2] = { ...over.atoms[2], charge: -1 };
+    expect(formulaOf(over)).toBe("C7H15NO2-");
+    expect(valenceMessage("NHBoc", marksOf(over).valence.get(3)!)).toBe("Too many bonds: a valence of 3, where nitrogen takes at most 2.");
+  });
+
+  it("a group with a charge of its own takes no other: words, said", () => {
+    const { s } = page(chain("C", "C", "NO2"));
+    s().stepCharges([3], 1);
+    expect(said()).toEqual(["Kept as words: NO2+ does not fit its bonds: it is kept as words. Undo brings its charge back as it was."]);
+  });
+
+  it("on a metal a ligand keeps all its H, and the charge is on its bonded atom: Pt(2-) with two NH3+, the Cp(-) of an Fe(2+)", () => {
+    const set = (m: Model, el: string, charge: number, metal: number): Model => ({ ...m, atoms: m.atoms.map((a) => (a.el === el ? { ...a, charge } : a.id === 1 ? { ...a, charge: metal } : a)) });
+    const FILES = (formula: string) => Array.from({ length: PLACES }, () => formula);
+    for (const [m, formula, atoms] of [
+      [set(around("Pt", "Cl", "Cl", "NH3", "NH3"), "NH3", 1, -2), "Cl2H6N2Pt", { N: [1, 1], Pt: [-2] }],
+      [set(around("Pd", "Cl", "Cl", "PPh3", "PPh3"), "PPh3", 1, -2), "C36H30Cl2P2Pd", { P: [1, 1], Pd: [-2] }],
+      [set(around("Pd", "OAc", "OAc"), "OAc", -1, 2), "C4H6O4Pd", { O: [-1, -1], Pd: [2] }],
+      [set(around("Fe", "Cp", "Cp"), "Cp", -1, 2), "C10H10Fe", { C: [-1, -1], Fe: [2] }],
+    ] as const) {
+      expect(formulaOf(m)).toBe(formula);
+      expect(formulaOf(allExpanded(m))).toBe(formula);
+      const files = filesOf(m);
+      if (!formula.includes("Fe")) expect(Object.values(files).map(formulaByNumbers)).toEqual(FILES(formula));
+      const said: Record<string, number[]> = {};
+      for (const [, el, q] of files.V3000.matchAll(/V30 \d+ (\S+) [^\n]*?CHG=(-?\d+)/g)) (said[el] ??= []).push(Number(q));
+      expect(said).toEqual(atoms);
+      if (!formula.includes("Fe")) expect(files.V3000).not.toContain("COORD");
     }
   });
 });
