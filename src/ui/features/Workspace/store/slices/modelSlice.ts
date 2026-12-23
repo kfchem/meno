@@ -1016,7 +1016,8 @@ export const createModelSlice = (
     const middle = was ? was.at : at;
     const drawing = haworthDrawing({ at: middle, size, firstId: 1, firstBondId: 1 });
     const before = new Set(get().model.atoms.map((a) => a.id));
-    if (was) doc.edit(size === 5 ? "make five-membered ring" : "make six-membered ring", (d) => {
+    if (was)
+      doc.edit(size === 5 ? "make five-membered ring" : "make six-membered ring", (d) => {
         // (a slide's steps on the ring: on the one put in its place, its atoms the last of the page)
         const next = ops.appendModel(ops.deleteParts(d, was.ids, []), drawing);
         return putInPlace(next, () => [{ was: byItsAtoms(was.ids), now: byItsAtoms(next.model.atoms.slice(-size).map((a) => a.id)) }]);
