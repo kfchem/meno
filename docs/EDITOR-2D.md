@@ -2200,17 +2200,28 @@ V, as everywhere, and the same from the menus.
   (`utils/cutLands`).
   - What it takes is what was selected, or pointed at, when it was asked
     for. What is selected or pointed at meanwhile changes nothing.
-  - Each thing - a structure, a caption, a molecule in 3D - goes only where
-    the page still holds it as the clipboard was given it. One changed
-    since stays on the page, and so does one open to be written in or
-    being dragged; the rest goes, and Meno says how many stayed. A
-    structure changes with its atoms, its bonds, the arrows on its atoms
-    and the fills of its rings, or with a bond drawn to it; a molecule in
-    3D with a conformer its search has found since; a set with what it
-    holds.
-  - What is only looked at is no change: how a molecule in 3D is turned or
-    drawn and which of its conformers is shown, and the page a PDF is
-    open at.
+  - Each thing goes only where the page still holds it as the clipboard was
+    given it: nothing is deleted that is not on the clipboard. One changed
+    since stays on the page whole; the rest goes, and Meno says how many
+    stayed. A thing is what a person counts: a structure with its number and
+    the words tied to it, a molecule in 3D with its words, a set with what it
+    holds, a catalytic cycle with what lies on it, or a caption, an arrow or
+    a picture of its own.
+  - A structure changes with its atoms, its bonds, the arrows on its atoms,
+    the fills of its rings and its words - edited, or new - or with a bond
+    drawn to it; a molecule in 3D with a conformer its search has found
+    since; a set with something put into it. One open to be written in
+    stays as well.
+  - Only moved, a thing goes, and one undo brings it back where it was moved
+    to; one the pointer still holds stays. Nor is it a change what another
+    cut took meanwhile, what a search says of itself while it has found
+    nothing new, how a molecule in 3D is turned or drawn and which of its
+    conformers is shown, or the page a PDF is open at.
+  - Words tied to a structure cut in part, whose rest goes with the part -
+    the number of a methanol whose O alone is cut - are not on the clipboard:
+    they stay where they stand, as words of their own (deleted, they go with
+    it). A bond cut alone takes the bare carbons at its ends along; where
+    one of them has changed since, the bond stays too.
   - A copy begun after it and written first takes its place on the
     clipboard, and what was cut goes. Where that copy is not written, the
     cut leaves everything on the page. A *Copy as SMILES* that is refused
