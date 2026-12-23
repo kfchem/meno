@@ -17,6 +17,7 @@ import { callTool, NO_SUCH } from "./tools";
 import { scopeOf } from "./turn";
 import { writtenAs } from "./written";
 import type { FileForm } from "./types";
+import { measured } from "../../../../testing/timeouts";
 
 const L = 1.5;
 /** A chain's atoms from (x, y), zigzag, numbered from `id`; and the bonds along it, numbered from `bond`. */
@@ -163,13 +164,13 @@ describe("a conversation is given what it asked for, whatever is selected on the
     if ("why" in got.look || "why" in got.frame) throw new Error("no picture");
     expect(got.look.shows).toEqual(["structure:1", "caption:301"]);
     expect([...got.frame.shows].sort()).toEqual(["arrow:200", "caption:202", "caption:301", "caption:310", "plus:201", "structure:1", "structure:10"]);
-  });
+  }, measured(600));
 
   it.each(KINDS)("the same SMILES, file in each form, picture of it and of the frame: %s", async (kind) => {
     const p = page();
     const plain = await given(p);
     await withEach(p, kind, () => given(p), (answer, selected) => expect(answer, selected).toEqual(plain));
-  });
+  }, measured(1_300));
 
   it.each(KINDS)("the same molecule in 3D, as an XYZ and an SD file: %s", async (kind) => {
     const p = page(true);
@@ -190,7 +191,7 @@ describe("a conversation is given what it asked for, whatever is selected on the
         async () => [await p.write("structure:40", "molfile"), await p.look("structure:40"), p.read("structure:40"), await p.look().catch((e: unknown) => String(e))],
         (answer, selected) => expect(answer, selected).toEqual([{ ok: false, why: NO_SUCH }, { why: NO_SUCH }, { ok: false, why: NO_SUCH }, expect.stringContaining("were not drawn")]),
       );
-  });
+  }, measured(4_200));
 });
 
 describe("a print frame prints what lies in it", () => {

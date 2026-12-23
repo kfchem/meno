@@ -1,4 +1,5 @@
 import { expect, it, vi } from "vitest";
+import { measured } from "../../../../testing/timeouts";
 import { identity } from "../../../../lib/chem/identity";
 import { smilesInput } from "../../../../lib/layout/smilesInput";
 import { cipAnswersOf, cipJobsOf, cipMarksFrom } from "../chem/cipMarks";
@@ -106,8 +107,9 @@ export const BENCHMARK: CorpusEntry[] = [...molecules.molecules, ...heldout.mole
   .filter((m): m is typeof m & { smiles: string } => typeof (m as { smiles?: unknown }).smiles === "string" && /[@/\\]/.test((m as { smiles: string }).smiles))
   .map((m) => ({ name: m.name, smiles: m.smiles, kind: "centre" as const, ...(BENCHMARK_NOT_YET[m.name] ? { known: BENCHMARK_NOT_YET[m.name] } : {}) }));
 
-/** How long one entry's check may take: a large natural product is laid out twice, saved, opened and pasted. */
-export const ENTRY_MS = 120_000;
+/** How long one entry's check may take: a large natural product is laid out twice, saved, opened and pasted - the slowest measured
+ * (daptomycin) 14.5 s on a GitHub runner with the whole suite beside it (testing/timeouts). */
+export const ENTRY_MS = measured(14_500);
 
 /** One entry's test: read as it is to read, after each of Meno's own moves, and mirrored (above). */
 export function corpusTest(entry: CorpusEntry): void {

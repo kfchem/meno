@@ -510,7 +510,7 @@ describe("a cage drawn bond by bond, its near edge bold, with stereocentres on r
     const wedged = more.bonds.map((q): DrawnBond => (q.a === 7 && q.b === 8 ? { ...q, wedge: { narrow: 7, stereo: "up" } } : q));
     expect(wedged.filter((q) => q.wedge)).toHaveLength(1);
     expect(depthOf(more.atoms, wedged)).toBe(more.atoms);
-  });
+  }, measured(1_600));
 });
 
 describe("no drawing the engine makes in the plane is taken for a chair", () => {
