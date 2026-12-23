@@ -176,6 +176,32 @@ describe("molecules in 3D, chosen and selected", () => {
     expect(doc.history().undoLabel).toBe("measure angle");
   });
 
+  it("are moved, turned together and set to a value each in one step, however long the hand rests in the drag", () => {
+    const { doc, state } = editor();
+    state().chooseAtom3d(1, 1);
+    state().chooseAtom3d(1, 0);
+    state().chooseAtom3d(1, 2);
+    state().measureChosen3d();
+    const drags: Record<string, (k: number, gesture: string) => void> = {
+      move: (k, g) => state().moveMolecules3d([{ id: 1, at: { x: k, y: 0 } }], g),
+      turn: (k, g) => state().turnMolecules3d([{ id: 2, at: { x: 6, y: k, z: 0 }, turn: [0, 1, 0, 0] }], g),
+      value: (k, g) => void state().setMeasure3d(1, 1, 100 + 5 * k, g),
+    };
+    vi.useFakeTimers({ toFake: ["Date", "performance"] });
+    try {
+      for (const [name, drag] of Object.entries(drags)) {
+        const depth = doc.history().undoDepth;
+        for (const k of [1, 2, 3]) {
+          drag(k, name);
+          vi.advanceTimersByTime(60_000);
+        }
+        expect([name, doc.history().undoDepth - depth]).toEqual([name, 1]);
+      }
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("measure a bond chosen as its length, and two bonds as the angle between them", () => {
     const { state } = editor();
     state().chooseBond3d(1, 1);

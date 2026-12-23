@@ -277,6 +277,7 @@ import { isScopedKind, menuScope, pageScope, partsScope, reachedOf, structuresSe
 import { completedFrom, menuOn3d, wholeOn3d } from "./utils/menuOn3d";
 import { viewPanning } from "./components/viewGoal";
 import { gestureUnderWay, letLostGesturesGo, wordsUnderWay } from "./store/gesture";
+import { watchPressSteps } from "./store/pressStep";
 import { sendEscape, shutColumnOnceHeard } from "./columnEscape";
 import { useTiedSaying } from "./utils/tiedSaying";
 import { afterPaint, beforeLanding, undoEndsMaking } from "./utils/making3d";
@@ -1443,6 +1444,8 @@ function WorkspaceContent({
     const escape = () => {
       if (!store.getState().presenting) sendEscape();
     };
+    // (the step a press on the page makes: taken back by Escape and undo in the drag, and none left where it changed nothing - store/pressStep)
+    const press = watchPressSteps(doc, { quiet: () => !!store.getState().presenting });
     const held = holdSteps(doc, (n) => {
       const s = store.getState();
       // (asked from elsewhere while words are typed on the page - their field's undo is theirs: nothing, never the document's
@@ -1450,8 +1453,11 @@ function WorkspaceContent({
       const words = wordsUnderWay(s);
       if (words || gestureUnderWay(s) || viewPanning()) {
         if (!words) escape();
+        press.letGo();
         return true;
       }
+      // (nor a drag that says nothing of itself to the store: a set's, a step's, a conversation's)
+      if (press.letGo()) return true;
       // (a 3D structure being made, none of it on the page yet: an undo ends the making - what was drawn is not taken away for it)
       if (undoEndsMaking(n, landing3d.current)) return true;
       return s.holdUndo(n);
@@ -1461,6 +1467,7 @@ function WorkspaceContent({
     return () => {
       held();
       lost();
+      press.off();
     };
   }, [active, store]);
   const closeQuickAdd = useCallback(() => store.getState().setQuickAdd(null), [store]);

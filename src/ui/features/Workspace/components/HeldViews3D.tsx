@@ -3,10 +3,12 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { bondRadiusOf, type Style3D } from "../../../../lib/chem/style3d";
 import { MOV_PX } from "../constants";
+import { asksForMenu, IS_MAC } from "../../../../lib/doc/shortcuts";
 import { useEditor, useEditorStore } from "../store";
 import type { Molecule3D, Turn3D } from "../store/types";
 import { lookOf, onMolecule, poseOf, solidOf } from "../utils/molecule3d";
 import { eyeOf, pageAt } from "../utils/page";
+import { swallowRelease } from "../utils/press";
 import { STACK_SWAP_MS } from "../utils/stacks";
 import { stereoShownOf } from "../document";
 import { HELD_CHIP_ROW, heldViewId, heldViews, viewShown } from "../workflow/heldView";
@@ -93,7 +95,7 @@ export default function HeldViews3D({
       }
       return null;
     };
-    let turning: { pointerId: number; id: number; x: number; y: number; moved: boolean; sx: number; sy: number } | null = null;
+    let turning: { pointerId: number; id: number; x: number; y: number; moved: boolean; sx: number; sy: number; was: Turn3D | undefined } | null = null;
     const onMove = (e: PointerEvent) => {
       if (!turning) {
         if (e.buttons === 0) onHover(hit(e));
@@ -115,14 +117,28 @@ export default function HeldViews3D({
       invalidate();
     };
     const onDown = (e: PointerEvent) => {
-      if (turning || e.button !== 0) return;
+      if (turning || e.button !== 0 || asksForMenu(e, IS_MAC)) return;
       const id = hit(e);
       if (id == null) return;
       e.stopPropagation();
       try {
         dom.setPointerCapture(e.pointerId);
       } catch {}
-      turning = { pointerId: e.pointerId, id, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, moved: false };
+      turning = { pointerId: e.pointerId, id, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, moved: false, was: store.getState().turns3d[id] };
+      // (a press held: undo lets it be - store/gesture)
+      store.getState().beginPanHold(e.pointerId);
+    };
+    // Escape - or undo, which sends it - turns it back to how it was, the button still down
+    const onKey = (k: KeyboardEvent) => {
+      if (!turning?.moved || k.key !== "Escape") return;
+      k.preventDefault();
+      k.stopPropagation();
+      store.getState().setTurn3d(turning.id, turning.was ?? [0, 0, 0, 1]);
+      store.getState().endPanHold(turning.pointerId);
+      turning = null;
+      onTurning(false);
+      swallowRelease();
+      invalidate();
     };
     const onUp = (e: PointerEvent) => {
       if (!turning || e.pointerId !== turning.pointerId) return;
@@ -136,6 +152,7 @@ export default function HeldViews3D({
         dom.releasePointerCapture(e.pointerId);
       } catch {}
       turning = null;
+      store.getState().endPanHold(e.pointerId);
       onTurning(false);
     };
     const onLeave = () => {
@@ -146,7 +163,11 @@ export default function HeldViews3D({
     dom.addEventListener("pointerup", onUp);
     dom.addEventListener("pointercancel", onUp);
     dom.addEventListener("pointerleave", onLeave);
+    window.addEventListener("keydown", onKey, true);
     return () => {
+      // (a press held as the listening goes: let be)
+      if (turning) store.getState().endPanHold(turning.pointerId);
+      window.removeEventListener("keydown", onKey, true);
       dom.removeEventListener("pointermove", onMove);
       dom.removeEventListener("pointerdown", onDown);
       dom.removeEventListener("pointerup", onUp);
