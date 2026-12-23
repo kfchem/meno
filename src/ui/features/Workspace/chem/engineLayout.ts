@@ -609,6 +609,8 @@ export function relayoutFrom(model: Model, part: Model, job: LayoutJob, given: L
     k,
   );
   for (const [i, spot] of kept.places) {
+    // (a part drawn between the rest's atoms lies where it was put, the ring in perspective held with the rest)
+    if (placed && !kept.projected.has(i)) continue;
     const stored = !recognised.has(i);
     atoms[i] = { id: ids[i], x: spot.x, y: spot.y, ...(stored && spot.z != null ? { z: spot.z } : {}), ...(stored && spot.stereoCentre ? { stereoCentre: true } : {}) };
   }

@@ -3099,7 +3099,14 @@ All hover-based, as above.
     wedges, H's and depth - and the structure reads back the same. A
     centre beside the part keeps its wedges on its own bonds; one on its
     bond to the part is turned to hashes and back where only that keeps
-    its configuration. The right-click menu shows *Clean up this part* as
+    its configuration. The part comes out as the whole structure's Clean-up
+    draws it - a tert-butyl or CF3 a fan, a C(CH3)2 or a silyl ether's Si
+    in a chain at four right angles - and off the rest wherever a way
+    round it is free: a group turned over at its bond, a chain on its other
+    side. On a rest drawn by hand at odd angles it follows the rest's own
+    directions. Two groups or more of one structure, selected at once, are
+    each cleaned, in the one step; a part already clean does not move. The
+    right-click menu shows *Clean up this part* as
     an icon next to *Clean up this structure* (to its right), which still
     cleans the whole; the key is shown only on the entry it runs - with
     part of a structure selected, not on the entries that clean whole

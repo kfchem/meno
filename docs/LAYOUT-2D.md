@@ -3283,11 +3283,16 @@ worker). The rules below are the maintainer's rulings of 2026-10-23.
   says which atoms were taken (`taken`). A part joined to the rest by a
   double or triple bond is refused.
 - **The part as the engine draws it.** The part is laid out on its own by
-  `layout2D`, each bond to the rest a stub (the rest's atom, alone), and
-  set down onto the rest without being bent: its rings stay regular, its
-  bonds of one length - the caller's (`FixedDrawing.unit`: Clean-up gives
-  the style's bond length, so a part is never drawn smaller), else the
-  rest's own, the middle of its bonds.
+  `layout2D`, each bond to the rest a stub: the rest's atom, standing for
+  all the rest holds past it (`perceive.ts` `LayoutAtom.onward`, `beyond`:
+  how many atoms). So a tert-butyl or a CF3 is a group on a skeleton, its
+  three ends a fan, and a chain runs through the part from one stub to the
+  other - a C(CH3)2 or a silyl ether's Si in it at four right angles - as
+  in the whole structure's drawing. It is set down onto the rest without
+  being bent: its rings stay regular, its bonds of one length - the
+  caller's (`FixedDrawing.unit`: Clean-up gives the style's bond length, so
+  a part is never drawn smaller), else the rest's own, the middle of its
+  bonds.
   - **On one bond**, exactly. The stub lies on the rest's atom and the
     bond along the room the rest leaves there: the middle of the widest
     gap between its bonds, or, on an atom with one other bond, either way
@@ -3301,7 +3306,7 @@ worker). The rules below are the maintainer's rulings of 2026-10-23.
     both be, nearest), and the one that puts all the stubs nearest the
     rest's atoms. Taken: the most bonds at the standard (`AT_STANDARD_LENGTH`,
     `AT_STANDARD_ANGLE`), then the least misfit of the others, then the
-    least turn from how the part lay. The part's drawing or its mirror
+    nearest to the rest's atoms. The part's drawing or its mirror
     image, its stubs alike (a gem-dimethyl's two methyls) paired with the
     rest's atoms each way its symmetries allow. On one bond, of two ways
     as good, the one nearer how the part lay.
@@ -3322,8 +3327,8 @@ worker). The rules below are the maintainer's rulings of 2026-10-23.
   rest's atoms (`MISMATCH_LIMIT`: a 1,2-substituted ring swapped for a
   part with its substituents far apart); a metal complex or an axis of
   chirality in the part; a part that holds a cage, drawn in perspective;
-  a part that is the whole structure, in pieces, or not bonded to the
-  rest; a part whose bonds to the rest alike could be paired with the
+  a part that is the whole structure, in pieces where the rest is not
+  held, or not bonded to the rest; a part whose bonds to the rest alike could be paired with the
   rest's atoms more ways than are compared (96), or whose symmetries the
   search cannot all find - a few of the ways would go by the order of the
   atoms; one that would not read back as the structure given.
@@ -3354,12 +3359,53 @@ worker). The rules below are the maintainer's rulings of 2026-10-23.
   a symmetric one too, its atoms alike given the rest's places one way or
   another.
 - **The rest held** (`FixedDrawing.held`, Clean-up of a part: nothing
-  outside the part moves). No branch is moved onto a new bond: the part,
-  on two bonds or more, is set down by the turn and shift alone (as many
-  of its bonds to the rest at the standard as can be), its bonds
-  to the rest ending within `MISMATCH_LIMIT` of the standard length. A
-  centre beside the part keeps its own wedges, one on its bond to the
-  part turned to hashes and back where only that keeps its configuration
+  outside the part moves). No branch is moved onto a new bond; what is
+  open is how the part goes on (`heldRest.ts` `waysHeld`), and the ways
+  are compared by what each runs into:
+  - *The bond to the rest* leaves the rest's atom as the engine would draw
+    one there (`openingsAt`): straight out of a ring, a ring atom's pair
+    60 degrees apart, on along a chain or to its other side, the place an
+    atom's form leaves. Where the rest is drawn at odd angles, by hand,
+    the direction is turned with the rest's own bonds - the middle of a
+    ring's outside by its two bonds as they are - and is the middle of the
+    widest gap where they are as no form has them. From an atom drawn in
+    perspective (`FixedDrawing.deep`: a chair, a solid) it is the way the
+    bond was drawn, which says where the group stands.
+  - *The part's own ways*: its drawing or the mirror image, each of its
+    single bonds in no ring turned over - a chain's other side - and the
+    branches about an atom of four right angles changed over, the fewest
+    changes first, 1,024 at most.
+  - *What a way costs*: what it runs into - an atom on an atom, on a
+    bond, bonds crossing, two labels too near - weighed as the engine
+    weighs a whole drawing (`metrics.ts` `SCORE_WEIGHTS`), of the rest and
+    of itself; and less than any of those, a chain turned back on itself
+    where the engine would carry it on as a zigzag. The part is so kept off the rest
+    wherever a way round it is free. Where none is, its bond to the rest
+    is also tried turned by 15 or 30 degrees and drawn a quarter or half
+    longer, and the way that runs into least is taken.
+  - *Between two atoms of the rest or more*, the part is put down by the
+    turn and shift that put its stubs nearest the rest's atoms, all of them
+    or two by two, and each bond to the rest off its length or its angle
+    costs.
+    Where no more than one of them can be at the standard, the part gives:
+    what is wanting is shared by all its angles, its rings kept regular
+    and its bonds their length, or taken up by the bonds a little too
+    where that is less.
+  - *As good as each other* are ways that differ by less than a chain's
+    turn: of those the one nearest how the part lay is taken. A part
+    already drawn as the engine draws one is put back as it was, one turn
+    of a chain in it or none, and a part cleaned up a second time does not
+    move.
+  - *A part in pieces* - two groups selected at once - is cleaned piece by
+    piece, those between two atoms of the rest first, then the largest,
+    each kept clear of those before it.
+  - A part that holds an atom of a double bond or ring bound to a metal by
+    its pi system is refused: the metal's bond ends at the middle of that
+    system, which would move with it.
+
+  Its bonds to the rest end within `MISMATCH_LIMIT` of the standard
+  length. A centre beside the part keeps its own wedges, one on its bond to
+  the part turned to hashes and back where only that keeps its configuration
   as the read-back finds it; never a new wedge on a bond of the rest.
   A part that comes back where it was - every atom of it within
   `AT_STANDARD_LENGTH` of its place - is left exactly as drawn: no atom
@@ -3369,7 +3415,8 @@ worker). The rules below are the maintainer's rulings of 2026-10-23.
   perspective keeps its depth only as the caller keeps it. Clean-up keeps
   it: a ring system drawn in perspective in the part (a chair, a cage's
   solid) is held with the rest, as Clean-up of a whole structure keeps a
-  projection, and the flat rest of the part is laid onto it; a part that
+  projection, and the flat rest of the part is laid onto it, or between
+  two of them, where `layoutAround` puts it; a part that
   is only such a ring system moves nothing ("This part is drawn in
   perspective and stays as it is"). A branch carried keeps its depth.
 
