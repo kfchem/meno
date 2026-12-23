@@ -194,6 +194,10 @@ type Measure = {
   corners: [number, number, number, number][];
   /** Each atom's bonds, as its neighbours. */
   near: number[][];
+  /** What is asked of the drawing over and over, listed once: the two bonds at an atom that are to stand apart, the two atoms not bonded, the atom and the bond not its own - each with how far. */
+  angles: [number, number, number][];
+  apart: [number, number, number][];
+  off: [number, number, number, number][];
 };
 
 function measureOf(mol: Molecule, { base, shared, path, bridges }: Plan): Measure {
@@ -210,7 +214,12 @@ function measureOf(mol: Molecule, { base, shared, path, bridges }: Plan): Measur
   }
   const corners: Measure["corners"] = [];
   for (let k = 1; k < shared; k++) for (const n of near[k]) if (n >= base.length) corners.push([k, k - 1, k + 1, n]);
-  return { atoms, free: atoms.map((_, i) => i).slice(base.length), bonds, outline, letter: atoms.map((a) => mol.el[a] !== "C"), corners, near };
+  const letter = atoms.map((a) => mol.el[a] !== "C");
+  const moves = (i: number) => i >= base.length;
+  const angles = near.flatMap((ns, i) => ns.flatMap((j, k) => ns.slice(0, k).flatMap((l): [number, number, number][] => (moves(j) || moves(l) ? [[i, j, l]] : []))));
+  const apart = atoms.flatMap((_, i) => atoms.slice(0, i).flatMap((__, j): [number, number, number][] => ((moves(i) || moves(j)) && !near[i].includes(j) ? [[i, j, letter[i] && letter[j] ? LETTERS_APART : ATOMS_APART]] : [])));
+  const off = atoms.flatMap((_, i) => bonds.flatMap(({ a, b }): [number, number, number, number][] => (a !== i && b !== i && [i, a, b].some(moves) ? [[i, a, b, letter[i] ? LETTER_OFF_BOND : ATOM_OFF_BOND]] : [])));
+  return { atoms, free: atoms.map((_, i) => i).slice(base.length), bonds, outline, letter, corners, near, angles, apart, off };
 }
 
 /** How long the outline's bonds and a bridge's are wanted, a little more than a bond: room for what is inside. */
@@ -259,25 +268,25 @@ function costOf(m: Measure, P: Float64Array): number {
     const [ux, uy, vx, vy] = [P[2 * j] - P[2 * i], P[2 * j + 1] - P[2 * i + 1], P[2 * k] - P[2 * i], P[2 * k + 1] - P[2 * i + 1]];
     return Math.abs(ownMath.atan2(ux * vy - uy * vx, ux * vx + uy * vy));
   };
-  m.near.forEach((near, i) => {
-    for (let j = 0; j < near.length; j++) for (let k = 0; k < j; k++) if (near[j] >= m.free[0] || near[k] >= m.free[0]) cost += 100 * under(angle(i, near[j], near[k]), NARROW);
-  });
+  for (const [i, j, k] of m.angles) {
+    const [ux, uy, vx, vy] = [P[2 * j] - P[2 * i], P[2 * j + 1] - P[2 * i + 1], P[2 * k] - P[2 * i], P[2 * k + 1] - P[2 * i + 1]];
+    // (the angle itself only where it is narrow at all: its cosine more than nothing)
+    if (ux * vx + uy * vy > 0) cost += 100 * under(angle(i, j, k), NARROW);
+  }
   // a corner of the base in the outline sends its bridge straight on
   for (const [i, p, q, x] of m.corners) cost += 1.2 * ownMath.sq(angle(i, p, x) - angle(i, q, x));
   // atoms and letters apart, and off the bonds
-  const N = m.atoms.length;
-  for (let i = 0; i < N; i++) {
-    for (let j = 0; j < i; j++) {
-      if ((i < m.free[0] && j < m.free[0]) || m.near[i].includes(j)) continue;
-      cost += 20 * under(len(i, j), m.letter[i] && m.letter[j] ? LETTERS_APART : ATOMS_APART);
-    }
-    for (const { a, b } of m.bonds) {
-      if (a === i || b === i || (i < m.free[0] && a < m.free[0] && b < m.free[0])) continue;
-      const [vx, vy, wx, wy] = [P[2 * b] - P[2 * a], P[2 * b + 1] - P[2 * a + 1], P[2 * i] - P[2 * a], P[2 * i + 1] - P[2 * a + 1]];
-      const t = Math.max(0, Math.min(1, (vx * wx + vy * wy) / (vx * vx + vy * vy)));
-      const d = Math.sqrt(ownMath.sq(wx - t * vx) + ownMath.sq(wy - t * vy));
-      cost += 20 * under(d, m.letter[i] ? LETTER_OFF_BOND : ATOM_OFF_BOND);
-    }
+  for (const [i, j, least] of m.apart) {
+    const [dx, dy] = [P[2 * i] - P[2 * j], P[2 * i + 1] - P[2 * j + 1]];
+    const d = dx * dx + dy * dy;
+    if (d < least * least) cost += 20 * under(Math.sqrt(d), least);
+  }
+  for (const [i, a, b, least] of m.off) {
+    const [vx, vy, wx, wy] = [P[2 * b] - P[2 * a], P[2 * b + 1] - P[2 * a + 1], P[2 * i] - P[2 * a], P[2 * i + 1] - P[2 * a + 1]];
+    const t = Math.max(0, Math.min(1, (vx * wx + vy * wy) / (vx * vx + vy * vy)));
+    const [ex, ey] = [wx - t * vx, wy - t * vy];
+    const d = ex * ex + ey * ey;
+    if (d < least * least) cost += 20 * under(Math.sqrt(d), least);
   }
   // bonds crossing: as few as can be, square to each other and away from the atoms
   for (const { k, l, s, t } of crossed(m, P)) {
@@ -342,7 +351,7 @@ function laidOut(mol: Molecule, plan: Plan): { pos: Map<number, Point>; cost: nu
     put(P, base.length + k, { x: c.x + high * ownMath.cos(t), y: c.y + high * ownMath.sin(t) });
   });
   const index = new Map(m.atoms.map((a, i) => [a, i]));
-  let best: { P: Float64Array; cost: number } | null = null;
+  const ways: { P: Float64Array; cost: number }[] = [];
   for (let way = 0; way < 1 << bridges.length; way++) {
     const Q = P.slice();
     bridges.forEach(({ ends }, k) => {
@@ -350,16 +359,18 @@ function laidOut(mol: Molecule, plan: Plan): { pos: Map<number, Point>; cost: nu
       const f = (way >> k) & 1 ? 0.7 : 0.3;
       put(Q, base.length + path.length + k, { x: p.x + f * (q.x - p.x), y: p.y + f * (q.y - p.y) });
     });
-    const cost = settled(m, Q);
-    if (!best || cost < best.cost - 1e-9) best = { P: Q, cost };
+    ways.push({ P: Q, cost: settled(m, Q, 0.32, 0.03) });
   }
-  return { pos: new Map(m.atoms.map((a, i) => [a, at(best!.P, i)])), cost: best!.cost };
+  // (each in rough steps, the best of them in fine ones)
+  const best = ways.reduce((p, q) => (q.cost < p.cost - 1e-9 ? q : p));
+  const cost = settled(m, best.P, 0.02, 0.004);
+  return { pos: new Map(m.atoms.map((a, i) => [a, at(best.P, i)])), cost };
 }
 
-/** The atoms free to move each moved a step while that lowers the measure, the steps ever smaller; the measure then. `P` itself, changed. */
-function settled(m: Measure, P: Float64Array): number {
+/** The atoms free to move each moved a step while that lowers the measure, the steps ever smaller from `most` to more than `least`; the measure then. `P` itself, changed. */
+function settled(m: Measure, P: Float64Array, most: number, least: number): number {
   let cost = costOf(m, P);
-  for (let h = 0.32; h > 0.004; h /= 2) {
+  for (let h = most; h > least; h /= 2) {
     for (let pass = 0, moved = true; moved && pass < 40; pass++) {
       moved = false;
       for (const i of m.free) {
