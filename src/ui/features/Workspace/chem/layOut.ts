@@ -8,12 +8,14 @@
 import { layout2D, type Layout2D, type LayoutInput, type WithoutForms } from "../../../../lib/layout/engine";
 import { laidOutChecked, type LaidOut } from "../../../../lib/layout/many";
 import { layoutAround, type Around, type FixedDrawing } from "../../../../lib/layout/around";
+import { foldedToward, type ShapeAsked } from "../../../../lib/layout/foldToward";
 
 type Answer =
   | { id: number; faulted: true }
   | { id: number; ok: true; layout: Layout2D }
   | { id: number; ok: true; without: WithoutForms | null }
   | { id: number; ok: true; around: Around }
+  | { id: number; ok: true; folded: Layout2D | null }
   | { id: number; ok: false; error: string };
 
 /** A worker of the engine's, started the first time it is asked for and kept, and what it was asked and has not answered. */
@@ -38,7 +40,7 @@ function started(k: Kept): Worker {
     if (!w8) return;
     if ("faulted" in a) return w8.faulted?.();
     k.waiting.delete(a.id);
-    if (a.ok) w8.done(("around" in a ? a.around : "without" in a ? a.without : a.layout) as never);
+    if (a.ok) w8.done(("folded" in a ? a.folded : "around" in a ? a.around : "without" in a ? a.without : a.layout) as never);
     else w8.fail(new Error(a.error));
   };
   w.onerror = (e) => {
@@ -143,6 +145,12 @@ export function layOutAhead(input: LayoutInput): () => Promise<Layout2D> {
 export function layOutAround(input: LayoutInput, part: readonly number[], fixed: FixedDrawing): Promise<Around> {
   if (typeof Worker === "undefined") return Promise.resolve().then(() => layoutAround(input, part, fixed));
   return asking(drawing, (id) => ({ id, around: { input, part: [...part], fixed } }));
+}
+
+/** A structure's layout folded toward a shape (lib/layout/foldToward `foldedToward`), off the drawing's thread as `layOut` lays it out; null where it does not fold to it. */
+export function layOutToward(input: LayoutInput, laid: Layout2D, shape: ShapeAsked): Promise<Layout2D | null> {
+  if (typeof Worker === "undefined") return Promise.resolve().then(() => foldedToward(input, laid, shape));
+  return asking(drawing, (id) => ({ id, toward: { input, laid, shape } }));
 }
 
 /** How many structures go to a worker at a time: enough that a message's cost is nothing beside them, few enough that the workers finish together. */

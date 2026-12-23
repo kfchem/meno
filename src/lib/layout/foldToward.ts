@@ -1,0 +1,525 @@
+/**
+ * A drawing folded toward a shape (docs/LAYOUT-2D.md, *A drawing folded toward a shape*): the drawing `layout2D` made of a structure,
+ * brought nearer to a width by a height - square, wide, tall - for one Clean-up. A fold turns what lies beyond a single bond over that
+ * bond, as IUPAC turns a portion of a structure to make it fit (Brecher 2008, GR-0.6): a chain bends there, a ring system or a branch
+ * hangs the other way; and the whole may be turned a quarter. Nothing else is touched: no bond's length, no ring's shape, no angle at
+ * an atom, no double bond, no configuration - a centre turned over with its side has its wedge and hashes exchanged - and no ring
+ * system drawn in perspective, nor a metal's surroundings, is turned over. The fewest folds that bring it there are taken, and none
+ * that puts anything on anything the drawing as it came has not.
+ */
+import { canonicalRanks, reordered, restored, walkOrder } from "./canonical";
+import { measureLaidOut, withLabelsRead, type Layout2D } from "./engine";
+import type { Point } from "./geometry";
+import { SCORE_WEIGHTS, type LayoutMetrics } from "./metrics";
+import { isName, nameBox } from "./names";
+import { isMetal, key, perceive, type LayoutInput, type Molecule } from "./perceive";
+import { readStereo, sameConfiguration } from "./drawn";
+import { drawnOf, turnedDoubleBonds } from "./readBack";
+import { backbone, residueRuns } from "../chem/perception/residues";
+import * as ownMath from "../ownMath";
+
+/**
+ * The shape asked for, a width by a height - a ratio only, no size - and, where the way round is asked for besides, that: the whole
+ * turned by `turn` (radians, anticlockwise), or until the bond between two atoms lies level or upright. With a way round asked for the
+ * whole is not turned to fit.
+ */
+export type ShapeAsked = { w: number; h: number; way?: { turn: number } | { bond: readonly [number, number]; lies: "level" | "upright" } };
+
+/** How much nearer the shape, as the logarithm of the outline's ratio over the shape's, a drawing must come by folds to be taken: a fifth. */
+const NEARER = 0.2;
+/** And by a turn of the whole alone: half as near again - a ring turned a quarter is a little wider, and is no wide drawing. */
+const NEARER_TURNED = 0.4;
+/** An outline this near the shape asked for has it, where no fold comes nearer by a step: 1.4 times too wide or too high. */
+const THERE = 0.35;
+/** And this near, nothing is folded. */
+const AT_IT = 0.2;
+/** What a fold costs, against the outline's: the fewest that bring a drawing to its shape. */
+const FOLD = 0.25;
+/** What a fold costs besides at a bond between two double bonds: drawn trans where nothing asks for more. */
+const CONJUGATED = 0.05;
+/** What a ring system of two rings or more seen from its other face costs. */
+const OVER = 0.1;
+/** What chains running neither level nor upright cost, all of them so. */
+const ASKEW = 0.6;
+/** What turning the whole costs. */
+const TURNED = 0.2;
+/** What a peptide costs whose first residues do not run from left to right, or whose C end lies above its N end: a sequence folded reads as lines of text do; the more so the longer it is, from sixteen residues on. */
+const BACKWARD = 0.4;
+const UPWARD = 0.15;
+/** What two atoms too near each other cost while the search goes on: none such is ever taken. */
+const NEAR = 0.6;
+/** Two atoms nearer than a bond is long (squared) nearly touch: counted in one number with the pairs too near each other, each as `TIGHT` more. */
+const TOUCHING = 1 - 1e-6;
+const TIGHT = 100_000;
+/** How many drawings are folded on at a time, and at most how many folds are made. */
+const BEAM = 40;
+const MOST_FOLDS = 24;
+/** How many rounds of folds are made with none better before the search ends. */
+const PATIENCE = 4;
+/** How far the search goes at most, in atoms looked at against atoms: so many for each atom, and so many in all. Counted, never timed, so that it ends the same everywhere. */
+const WORK = 200_000;
+const WORK_MOST = 60e6;
+/** How many of the best drawings are measured as finished drawings. */
+const MEASURED = 24;
+
+/** The natural logarithm, by plain arithmetic: the same in every engine. */
+function ln(v: number): number {
+  let x = v;
+  let k = 0;
+  while (x > 1.5) {
+    x /= 2;
+    k++;
+  }
+  while (x < 0.75) {
+    x *= 2;
+    k--;
+  }
+  const t = (x - 1) / (x + 1);
+  const s = t * t;
+  return 2 * t * (1 + s * (1 / 3 + s * (1 / 5 + s * (1 / 7 + s * (1 / 9 + s * (1 / 11 + s / 13)))))) + k * 0.6931471805599453;
+}
+
+/** A single bond a drawing folds at: its end that stays (`a`), its end that is turned over (`b`), all that is turned over with it - which ring systems of two rings or more among it -, all that is not, and what a fold there costs. */
+type Fold = { a: number; b: number; side: Int32Array; rest: Int32Array; cost: number; systems: readonly number[] };
+
+/** A drawing on the way: where each atom is, which folds are made, how many pairs of atoms are too near each other, and what it costs. */
+type State = { x: Float64Array; y: Float64Array; made: Uint8Array; folds: number; bends: number; near: number; cost: number; turn: number; seen: string };
+
+/**
+ * `laid`, the drawing `layout2D` made of `input`, folded toward the shape `asked`: that drawing itself where it has the shape already;
+ * null where neither a fold nor a turn comes nearer. The same for every order of the atoms.
+ */
+export function foldedToward(input: LayoutInput, laid: Layout2D, asked: ShapeAsked): Layout2D | null {
+  const n = input.atoms.length;
+  const to = walkOrder(input, canonicalRanks(input));
+  const back = new Array<number>(n);
+  to.forEach((t, o) => (back[t] = o));
+  const way = asked.way && "bond" in asked.way ? { ...asked.way, bond: [to[asked.way.bond[0]], to[asked.way.bond[1]]] as const } : asked.way;
+  const own = reordered(input, to);
+  const folded = inOwnOrder(own, restored(laid, back), { ...asked, ...(way ? { way } : {}) });
+  return folded && restored(folded, to);
+}
+
+/**
+ * The atoms of a drawing that stay as they lie however it is folded: its largest ring system, or, of a chain, the first three from its
+ * end further left. What a way round is told by where a shape is asked for besides: the same before and after.
+ */
+export function stayingPart(input: LayoutInput, laid: Layout2D): number[] {
+  const to = walkOrder(input, canonicalRanks(input));
+  const back = new Array<number>(to.length);
+  to.forEach((t, o) => (back[t] = o));
+  const own = restored(laid, back);
+  return stays(perceive(reordered(input, to)), own.x, own.y).map((a) => back[a]);
+}
+
+function inOwnOrder(input: LayoutInput, laid: Layout2D, asked: ShapeAsked): Layout2D | null {
+  const n = input.atoms.length;
+  const mol = perceive(input);
+  // (the H's drawn as atoms, each a point of its own beside the atoms, going where its centre goes)
+  const m = n + laid.hydrogens.length;
+  // (and, for the search alone, the H's a label in a chain carries over or under it, each a point too)
+  const lettered = letteredHydrogens(mol, laid);
+  const beside = [...laid.hydrogens, ...lettered];
+  const x = Float64Array.from([...laid.x, ...beside.map((h) => h.at.x)]);
+  const y = Float64Array.from([...laid.y, ...beside.map((h) => h.at.y)]);
+  const inDepth = (a: number) => laid.depth[a] != null || laid.solid[a] || !!laid.marked?.[a];
+  const faceOn = new Set(mol.eta.flatMap((e) => e.atoms));
+  const held = input.atoms.map((atom, a) => inDepth(a) || isMetal(atom.el) || faceOn.has(a) || !!atom.pi);
+  for (const [a, b] of [...laid.bold, ...laid.toward, ...laid.dashed]) held[a] = held[b] = true;
+  const search = searchOf(mol, beside.map((h) => h.on), x, y, held, asked);
+  const plain = search.start;
+  const r0 = search.shapeOf(plain);
+  if (r0.off <= AT_IT && !asked.way) return laid;
+  const found = search.run();
+  const before = measureLaidOut(input, laid);
+  const faults = (k: LayoutMetrics) => [k.overlaps, k.crossings, k.wrongDoubles, k.clashes, k.misshapenRings, k.hydrogensInTheWay, k.crowdedLabels];
+  const most = faults(before);
+  // (and no two atoms nearer each other than a bond is long, or than the nearest two were)
+  const room = Math.min(1, nearest(mol, laid));
+  const drawn: { out: Layout2D; cost: number }[] = [];
+  let measured = 0;
+  for (const s of found) {
+    const off = search.shapeOf(s).off;
+    if (s.folds || s.turn !== search.start.turn ? r0.off - off < (s.folds ? NEARER : NEARER_TURNED) : r0.off > THERE) continue;
+    if (measured++ >= MEASURED) break;
+    if (drawn.length && s.cost > drawn[0].cost + 0.15) break;
+    const out = withLabelsRead(input, drawnAs(mol, laid, s, search.folds, m));
+    const now = measureLaidOut(input, out);
+    if (faults(now).some((c, k) => c > most[k] + 1e-9) || nearest(mol, out) < room - 1e-6) continue;
+    const reads = SCORE_WEIGHTS.readingOrder * now.readingOrder + SCORE_WEIGHTS.ringOrder * now.ringOrder + SCORE_WEIGHTS.face * now.face;
+    drawn.push({ out, cost: s.cost + 0.03 * reads });
+  }
+  drawn.sort((p, q) => Math.round(p.cost * 1e6) - Math.round(q.cost * 1e6));
+  return drawn.find((d) => readsAs(input, laid, d.out))?.out ?? (r0.off <= THERE ? drawnAs(mol, laid, plain, search.folds, m) : null);
+}
+
+/** The drawing `s` made of `laid`: each atom and drawn H where it is, a centre turned over an odd number of times with its wedges and hashes exchanged, the whole turned. */
+function drawnAs(mol: Molecule, laid: Layout2D, s: State, folds: readonly Fold[], m: number): Layout2D {
+  const over = new Uint8Array(m);
+  folds.forEach((f, k) => {
+    if (s.made[k]) for (const i of f.side) if (i < m) over[i] ^= 1;
+  });
+  const [c, d] = [ownMath.cos(s.turn), ownMath.sin(s.turn)];
+  const at = (i: number): Point => (s.turn === 0 ? { x: s.x[i], y: s.y[i] } : { x: s.x[i] * c - s.y[i] * d, y: s.x[i] * d + s.y[i] * c });
+  const all = Array.from({ length: m }, (_, i) => at(i));
+  // (a label's side found for the drawing as it was is found again; a chair's groups keep theirs, turned over with nothing)
+  const { reads, ...rest } = laid;
+  const chairs = reads?.map((r, i) => (r && !over[i] && s.turn === 0 && mol.neighbours[i].some((j) => laid.solid[j]) ? r : undefined));
+  return {
+    ...rest,
+    x: all.slice(0, mol.n).map((p) => p.x),
+    y: all.slice(0, mol.n).map((p) => p.y),
+    wedges: laid.wedges.map((w) => (over[w.from] ? { ...w, stereo: w.stereo === "up" ? "down" : "up" } : { ...w })),
+    hydrogens: laid.hydrogens.map((h, k) => ({ on: h.on, at: all[mol.n + k] })),
+    ...(chairs?.some((r) => r) ? { reads: chairs } : {}),
+  };
+}
+
+/** Whether `out` reads as `laid` does (readBack): the same centres shown, each in the same configuration, and no double bond turned that was not. */
+function readsAs(input: LayoutInput, laid: Layout2D, out: Layout2D): boolean {
+  if (turnedDoubleBonds(input, out).length > turnedDoubleBonds(input, laid).length) return false;
+  const [was, is] = [laid, out].map((d) => {
+    const { atoms, bonds } = drawnOf(input, d);
+    return readStereo(atoms, bonds).tetra;
+  });
+  return was.size === is.size && [...was].every(([c, t]) => is.has(c) && sameConfiguration(t, is.get(c)!));
+}
+
+/** How near the nearest two atoms of a drawing are that no bond joins. */
+function nearest(mol: Molecule, d: Layout2D): number {
+  let least = Infinity;
+  for (let a = 0; a < mol.n; a++) for (let b = a + 1; b < mol.n; b++) if (!mol.bondIndex.has(key(a, b))) least = Math.min(least, ownMath.sq(d.x[a] - d.x[b]) + ownMath.sq(d.y[a] - d.y[b]));
+  return Math.sqrt(least);
+}
+
+/** Where the H of each label in a chain or a ring is written - an amide's N, a pyrrole's: over or under it, away from its bonds. */
+function letteredHydrogens(mol: Molecule, laid: Layout2D): { on: number; at: Point }[] {
+  return mol.el.flatMap((el, a) => {
+    const of = mol.neighbours[a];
+    if (el === "C" || !mol.hs[a] || of.length < 2) return [];
+    const [dx, dy] = of.reduce(([p, q], b) => [p + laid.x[b] - laid.x[a], q + laid.y[b] - laid.y[a]], [0, 0]);
+    const d = ownMath.hypot(dx, dy);
+    return d < 0.1 ? [] : [{ on: a, at: { x: laid.x[a] - (0.6 * dx) / d, y: laid.y[a] - (0.6 * dy) / d } }];
+  });
+}
+
+/** The atoms reached from `b` not through `a`. */
+function beyond(mol: Molecule, a: number, b: number): number[] {
+  const seen = new Set([b]);
+  const todo = [b];
+  while (todo.length) {
+    const v = todo.pop()!;
+    for (const w of mol.neighbours[v]) {
+      if ((v === b && w === a) || seen.has(w)) continue;
+      seen.add(w);
+      todo.push(w);
+    }
+  }
+  return [...seen].sort((p, q) => p - q);
+}
+
+/** Whether a bond is an acid's own: an ester's O or an amide's N with its carbonyl carbon, or the like - which is drawn trans, and never folded. */
+function acylBond(mol: Molecule, a: number, b: number): boolean {
+  const carbonyl = (c: number, h: number) =>
+    mol.el[c] === "C" &&
+    (mol.el[h] === "O" || mol.el[h] === "S" || mol.el[h] === "N") &&
+    mol.neighbours[c].some((o) => o !== h && (mol.el[o] === "O" || mol.el[o] === "S" || mol.el[o] === "N") && mol.bonds[mol.bondIndex.get(key(c, o))!].order === 2);
+  return carbonyl(a, b) || carbonyl(b, a);
+}
+
+function searchOf(mol: Molecule, on: readonly number[], x0: Float64Array, y0: Float64Array, held: readonly boolean[], asked: ShapeAsked) {
+  const { n } = mol;
+  const m = x0.length;
+  // the part that stays as it lies: what is held, else the largest ring system, else the end of the longest chain further left
+  const heldAt = held.findIndex((h) => h);
+  const anchor = heldAt >= 0 ? heldAt : stays(mol, x0, y0)[0];
+  const double = (a: number, but: number) => mol.neighbours[a].some((o) => o !== but && mol.bonds[mol.bondIndex.get(key(a, o))!].order > 1);
+  const axes = new Set((mol.input.axes ?? []).map((t) => key(t.atoms[0], t.atoms[1])));
+  const systems = mol.systems.filter((s) => s.rings.length > 1).map((s) => s.atoms[0]);
+  const folds: Fold[] = [];
+  for (const { a: p, b: q, order } of mol.bonds) {
+    if (order !== 1 || mol.ringBonds.has(key(p, q)) || axes.has(key(p, q))) continue;
+    if (mol.neighbours[p].length < 2 || mol.neighbours[q].length < 2 || acylBond(mol, p, q)) continue;
+    if (isMetal(mol.el[p]) || isMetal(mol.el[q])) continue;
+    const far = beyond(mol, p, q);
+    const [a, b, side] = far.includes(anchor) ? [q, p, beyond(mol, q, p)] : [p, q, far];
+    if (side.some((i) => held[i])) continue;
+    const inside = new Set(side);
+    on.forEach((a, k) => inside.has(a) && inside.add(n + k));
+    const rest: number[] = [];
+    for (let i = 0; i < m; i++) if (!inside.has(i)) rest.push(i);
+    folds.push({ a, b, side: Int32Array.from([...inside].sort((s, t) => s - t)), rest: Int32Array.from(rest), cost: FOLD + (double(p, q) && double(q, p) ? CONJUGATED : 0), systems: systems.flatMap((s, i) => (inside.has(s) ? [i] : [])) });
+  }
+  // how near another atom may come to each: a vertex, a label, a label with its H, a name
+  const reach = new Float64Array(m);
+  const labels: { i: number; right: readonly [number, number]; left: readonly [number, number] }[] = [];
+  for (let i = 0; i < m; i++) {
+    const bare = i < n && mol.el[i] === "C" && !mol.charge[i];
+    reach[i] = i >= n ? 0.5 : bare ? 0.68 : isName(mol.el[i]) ? 0.6 + 0.22 * mol.el[i].length : mol.hs[i] && mol.neighbours[i].length < 2 ? 0.85 : 0.72;
+    if (bare || i >= n || mol.el[i] === "*") continue;
+    // (how far its words reach to the left and to the right of it, written to the right and to the left)
+    const more = mol.hs[i] && mol.neighbours[i].length < 2 ? (mol.hs[i] > 1 ? 1 : 0.7) : 0.25;
+    const words = (left: boolean) => {
+      const box = nameBox(mol.el[i], left);
+      return [-box.x0, box.x1] as const;
+    };
+    labels.push(isName(mol.el[i]) ? { i, right: words(false), left: words(true) } : { i, right: [0.25, more], left: [more, 0.25] });
+  }
+  // (an H drawn or lettered is no vertex: near, never touching)
+  const tooNearBy = (i: number, j: number, d2: number) => (i < n && j < n && d2 < TOUCHING ? 1 + TIGHT : d2 < 0.8 ? 2 : 1);
+  const near = (s: { x: Float64Array; y: Float64Array }, f: Fold) => {
+    let c = 0;
+    for (const i of f.side) {
+      if (i === f.b) continue;
+      const [xi, yi, ri] = [s.x[i], s.y[i], reach[i]];
+      for (const j of f.rest) {
+        if (j === f.a) continue;
+        const dx = s.x[j] - xi;
+        const dy = s.y[j] - yi;
+        const r = ri + reach[j];
+        const d2 = dx * dx + dy * dy;
+        if (d2 < r * r) c += tooNearBy(i, j, d2);
+      }
+    }
+    return c;
+  };
+  // (the pairs too near each other as the drawing came, three bonds or more apart: no more than those are ever taken)
+  const apart = pairsApart(mol, on);
+  let near0 = 0;
+  for (let i = 0; i < m; i++) {
+    for (let j = i + 1; j < m; j++) {
+      const d2 = ownMath.sq(x0[i] - x0[j]) + ownMath.sq(y0[i] - y0[j]);
+      if (d2 < ownMath.sq(reach[i] + reach[j]) && apart(i, j)) near0 += tooNearBy(i, j, d2);
+    }
+  }
+  /** How many pairs more than the drawing came with are too near each other, one that nearly touches counted twice. */
+  const tooNear = (c: number) => {
+    const [tight, tight0] = [Math.floor(c / TIGHT), Math.floor(near0 / TIGHT)];
+    return Math.max(0, c - tight * TIGHT - (near0 - tight0 * TIGHT)) + Math.max(0, tight - tight0);
+  };
+  // the stretches of four bonds in no ring: straight, each says which way its chain runs
+  const four: [number, number][] = [];
+  const open = (a: number, b: number) => !mol.ringBonds.has(key(a, b));
+  for (let a = 0; a < n; a++) {
+    const walk = (v: number, from: number, left: number) => {
+      for (const w of mol.neighbours[v]) {
+        if (w === from || !open(v, w)) continue;
+        if (left === 1) {
+          if (w > a) four.push([a, w]);
+        } else walk(w, v, left - 1);
+      }
+    };
+    walk(a, -1, 4);
+  }
+  /** How many chains run straight and neither level nor upright, once turned by an angle whose cosine and sine are `c` and `d`. */
+  const askew = (s: { x: Float64Array; y: Float64Array }, c: number, d: number) => {
+    let sum = 0;
+    for (const [a, b] of four) {
+      const dx = s.x[b] - s.x[a];
+      const dy = s.y[b] - s.y[a];
+      const l2 = dx * dx + dy * dy;
+      if (l2 < 11) continue;
+      const [u, v] = [dx * c - dy * d, dx * d + dy * c];
+      const t = (2 * u * v) / l2;
+      sum += t * t;
+    }
+    return sum;
+  };
+  const ratio = asked.w / asked.h;
+  // the ways round the whole may lie: as it came; a quarter turn on, read from the top down; or the one asked for
+  // (none is turned to fit that holds what is held: a chair, a cage, a metal's surroundings)
+  const stands = heldAt >= 0;
+  const turns = (s: { x: Float64Array; y: Float64Array }): number[] => {
+    if (!asked.way) return stands ? [0] : [0, -Math.PI / 2];
+    if ("turn" in asked.way) return [asked.way.turn];
+    const [p, q] = asked.way.bond;
+    const now = ownMath.atan2(s.y[q] - s.y[p], s.x[q] - s.x[p]);
+    let t = (asked.way.lies === "level" ? 0 : Math.PI / 2) - now;
+    t -= Math.PI * Math.round(t / Math.PI);
+    return [t <= -Math.PI / 2 + 1e-12 ? t + Math.PI : t];
+  };
+  /** The width and height of the drawing with its labels, turned by an angle whose cosine and sine are `c` and `d`. */
+  const outline = (s: { x: Float64Array; y: Float64Array }, c: number, d: number) => {
+    let [x0, x1, y0, y1] = [Infinity, -Infinity, Infinity, -Infinity];
+    for (let i = 0; i < m; i++) {
+      const u = s.x[i] * c - s.y[i] * d;
+      const v = s.x[i] * d + s.y[i] * c;
+      if (u < x0) x0 = u;
+      if (u > x1) x1 = u;
+      if (v < y0) y0 = v;
+      if (v > y1) y1 = v;
+    }
+    for (const { i, right, left } of labels) {
+      const u = s.x[i] * c - s.y[i] * d;
+      const v = s.x[i] * d + s.y[i] * c;
+      let side = 0;
+      for (const j of mol.neighbours[i]) side += (s.x[j] - s.x[i]) * c - (s.y[j] - s.y[i]) * d;
+      const [l, r] = side > 0.1 ? left : right;
+      if (u - l < x0) x0 = u - l;
+      if (u + r > x1) x1 = u + r;
+      if (v - 0.3 < y0) y0 = v - 0.3;
+      if (v + 0.3 > y1) y1 = v + 0.3;
+    }
+    return { w: x1 - x0, h: y1 - y0 };
+  };
+  // (an outline is never thinner than a bond is long: a chain of two atoms has a height)
+  const thick = (o: { w: number; h: number }) => ({ w: Math.max(o.w, 1), h: Math.max(o.h, 1) });
+  const askew0 = askew({ x: x0, y: y0 }, 1, 0);
+  const straight = Math.max(6, four.reduce((c, [a, b]) => c + (ownMath.sq(x0[a] - x0[b]) + ownMath.sq(y0[a] - y0[b]) >= 11 ? 1 : 0), 0));
+  const chains = residueRuns(mol.residues).filter((run) => run.length > 2).map((run) => backbone(mol.residues, run));
+  /** How far its peptides are read against the way they are written. */
+  const readBack = (s: { x: Float64Array; y: Float64Array }) => {
+    let sum = 0;
+    for (const chain of chains) {
+      const [a, b, z] = [chain[0], chain[Math.min(8, chain.length - 1)], chain[chain.length - 1]];
+      const [dx, dy] = [s.x[b] - s.x[a], s.y[b] - s.y[a]];
+      if (dx < 0.8 * ownMath.hypot(dx, dy)) sum += BACKWARD * Math.max(1, chain.length / 48);
+      if (s.y[z] > s.y[a] + 1) sum += UPWARD;
+    }
+    return sum;
+  };
+  const each = Math.max(0.4, Math.min(1, 4 / Math.sqrt(folds.length)));
+  /** What a drawing costs: the area of the smallest box of the shape asked for that holds it, its own outline's, its folds, and its chains askew; at the best of the ways round it may lie. */
+  const costed = (s: Omit<State, "cost" | "turn" | "seen">): { cost: number; turn: number } => {
+    let best = { cost: Infinity, turn: 0 };
+    let over = 0;
+    if (systems.length) {
+      const odd = new Uint8Array(systems.length);
+      folds.forEach((f, k) => {
+        if (s.made[k]) for (const i of f.systems) odd[i] ^= 1;
+      });
+      over = odd.reduce((t, v) => t + v, 0);
+    }
+    const against = chains.length ? readBack(s) : 0;
+    // (level or upright: the same as the drawing lies and a quarter turn on)
+    let square = -1;
+    for (const turn of turns(s)) {
+      const quarter = turn === -Math.PI / 2;
+      const [c, d] = turn === 0 ? [1, 0] : quarter ? [0, -1] : [ownMath.cos(turn), ownMath.sin(turn)];
+      const o = thick(outline(s, c, d));
+      // (the smallest box of the shape that holds the outline: as wide as `ratio` times its height)
+      const high = Math.max(o.h, o.w / ratio);
+      const off = Math.abs(ln(o.w / o.h / ratio));
+      const slanting = turn === 0 || quarter ? (square < 0 ? (square = askew(s, 1, 0)) : square) : askew(s, c, d);
+      const cost = ln(high * high * ratio) + 0.5 * ln(o.w * o.h) + Math.max(0, off - 0.4) + s.bends * each + against + (OVER * over) + (ASKEW * Math.max(0, slanting - askew0)) / straight + (quarter ? TURNED : 0);
+      if (cost < best.cost - 1e-9) best = { cost, turn };
+    }
+    return best;
+  };
+  const shapeOf = (s: State) => {
+    const [c, d] = [ownMath.cos(s.turn), ownMath.sin(s.turn)];
+    const o = thick(outline(s, c, d));
+    return { ...o, off: Math.abs(ln(o.w / o.h / ratio)) };
+  };
+  /** A drawing's places, as a text: two ways of folds to one drawing are one. */
+  const kinds = Int32Array.from({ length: n }, (_, i) => Math.imul(mol.el[i].charCodeAt(0) * 31 + mol.hs[i], 83492791));
+  const seenAs = (s: { x: Float64Array; y: Float64Array }) => {
+    let [h, g] = [0, 0];
+    for (let i = 0; i < n; i++) {
+      const [u, v] = [Math.round(s.x[i] * 100), Math.round(s.y[i] * 100)];
+      const k = (Math.imul(u, 73856093) ^ Math.imul(v, 19349663) ^ kinds[i]) >>> 0;
+      h = (h + Math.imul(k ^ (k >>> 13), 1540483477)) >>> 0;
+      g = (g + Math.imul(k ^ (k >>> 11), 0x9e3779b1)) >>> 0;
+    }
+    return `${h},${g}`;
+  };
+  const base = { x: x0, y: y0, made: new Uint8Array(folds.length), folds: 0, bends: 0, near: near0 };
+  const start0 = turns(base)[0];
+  const start: State = { ...base, turn: start0, cost: costed(base).cost, seen: seenAs(base) };
+  const better = (p: State, q: State) => Math.round(p.cost * 1e6) - Math.round(q.cost * 1e6) || (p.seen < q.seen ? -1 : 1);
+  const most = Math.min(WORK * n, WORK_MOST);
+  const run = (): State[] => {
+    const seen = new Set([start.seen]);
+    const clean: State[] = [{ ...start, ...costed(base) }];
+    let beam: State[] = [start];
+    let work = 0;
+    let best = clean[0].cost;
+    let since = 0;
+    for (let round = 0; round < MOST_FOLDS && beam.length && since < PATIENCE && work < most; round++) {
+      const next: (State & { from: State; by: Fold })[] = [];
+      for (const s of beam) {
+        for (let k = 0; k < folds.length; k++) {
+          if (s.made[k]) continue;
+          const f = folds[k];
+          work += 6 * m;
+          const x = s.x.slice();
+          const y = s.y.slice();
+          const [ax, ay] = [s.x[f.a], s.y[f.a]];
+          const [ux, uy] = [s.x[f.b] - ax, s.y[f.b] - ay];
+          const l2 = ux * ux + uy * uy;
+          for (const i of f.side) {
+            const [vx, vy] = [s.x[i] - ax, s.y[i] - ay];
+            const t = (2 * (vx * ux + vy * uy)) / l2;
+            x[i] = ax + t * ux - vx;
+            y[i] = ay + t * uy - vy;
+          }
+          const text = seenAs({ x, y });
+          if (seen.has(text)) continue;
+          seen.add(text);
+          const made = s.made.slice();
+          made[k] = 1;
+          const now = { x, y, made, folds: s.folds + 1, bends: s.bends + f.cost, near: near0 };
+          next.push({ ...now, ...costed(now), seen: text, from: s, by: f });
+        }
+      }
+      // (what is too near what is looked at from the best on, as far as the best are not yet known: it only ever costs more)
+      next.sort(better);
+      const looked: State[] = [];
+      // (what the best of them cost, the least first)
+      const costs: number[] = [];
+      for (const { from, by, ...s } of next) {
+        if ((costs.length === BEAM && s.cost > costs[BEAM - 1]) || work >= most) break;
+        work += by.side.length * by.rest.length;
+        s.near = from.near - (from.near ? near(from, by) : 0) + near(s, by);
+        s.cost += NEAR * tooNear(s.near);
+        looked.push(s);
+        let at = costs.length;
+        while (at && costs[at - 1] > s.cost) at--;
+        costs.splice(at, 0, s.cost);
+        if (costs.length > BEAM) costs.pop();
+      }
+      looked.sort(better);
+      beam = looked.slice(0, BEAM);
+      const cleanNow = looked.filter((s) => !tooNear(s.near)).slice(0, BEAM);
+      clean.push(...cleanNow);
+      const least = cleanNow.length ? cleanNow[0].cost : Infinity;
+      if (least < best - 1e-6) [best, since] = [least, 0];
+      else since++;
+    }
+    return clean.sort((p, q) => Math.round(p.cost * 1e6) - Math.round(q.cost * 1e6) || p.folds - q.folds || (p.seen < q.seen ? -1 : 1));
+  };
+  return { folds, start, run, shapeOf };
+}
+
+/** Whether two of a drawing's atoms - those of `mol`, then the H's drawn, each on the atom `on` gives - are three bonds or more apart. */
+function pairsApart(mol: Molecule, on: readonly number[]): (i: number, j: number) => boolean {
+  const near = Array.from({ length: mol.n + on.length }, (_, i) => new Set(i < mol.n ? mol.neighbours[i] : [on[i - mol.n]]));
+  on.forEach((a, k) => near[a].add(mol.n + k));
+  return (i, j) => !near[i].has(j) && ![...near[i]].some((k) => near[k].has(j));
+}
+
+/** `stayingPart`, the atoms in the molecule's own order. */
+function stays(mol: Molecule, x: ArrayLike<number>, y: ArrayLike<number>): number[] {
+  const largest = mol.systems.reduce<number[] | null>((best, s) => (!best || s.atoms.length > best.length ? s.atoms : best), null);
+  if (largest) return [...largest].sort((p, q) => p - q);
+  const far = (from: number) => {
+    const back = new Map([[from, -1]]);
+    const todo = [from];
+    let last = from;
+    while (todo.length) {
+      last = todo.shift()!;
+      for (const w of mol.neighbours[last]) {
+        if (back.has(w)) continue;
+        back.set(w, last);
+        todo.push(w);
+      }
+    }
+    const path: number[] = [];
+    for (let v = last; v !== -1; v = back.get(v)!) path.push(v);
+    return path;
+  };
+  // (the longest chain, from its end further left, or higher where neither is)
+  const path = far(far(0)[0]);
+  const [p, q] = [path[0], path[path.length - 1]];
+  return (x[p] < x[q] - 1e-6 || (Math.abs(x[p] - x[q]) <= 1e-6 && y[p] > y[q]) ? path : path.reverse()).slice(0, 3);
+}

@@ -309,12 +309,17 @@ function finished(input: LayoutInput, given: string, laid: Layout2D, to: number[
   const placed = chelatesOpened(input, onSpokes(input, restored(structuredClone(laid), to)));
   // (each label on an upright bond read the way it runs into less, as the drawing finally stands; and then each label a bond
   // still runs through read the way it runs through fewer)
-  const mol = perceive(input);
-  const reads = readingsOf(input, mol, placed);
-  const out = readClear(input, mol, reads ? { ...placed, reads } : placed);
+  const out = withLabelsRead(input, placed);
   laidOutAsGiven.set(given, structuredClone(out));
   if (laidOutAsGiven.size > LAID_OUT_KEPT) laidOutAsGiven.delete(laidOutAsGiven.keys().next().value!);
   return out;
+}
+
+/** `placed`, a whole drawing as it finally stands - `layout2D`'s, or that one folded (foldToward.ts) - with each label read the way it runs into less. */
+export function withLabelsRead(input: LayoutInput, placed: Layout2D): Layout2D {
+  const mol = perceive(input);
+  const reads = readingsOf(input, mol, placed);
+  return readClear(input, mol, reads ? { ...placed, reads } : placed);
 }
 
 /** Whether a bridged ring system may be drawn ring by ring in its forms (cageForms): off while a molecule is laid out again without. */

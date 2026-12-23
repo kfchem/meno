@@ -39,9 +39,10 @@ import { sugarDepthLost } from "../projections/projection";
 import { factsOf } from "../../../../lib/chem/perception/facts";
 import { alikeIn } from "./alikeGroups";
 import * as ownMath from "../../../../lib/ownMath";
-import { CLEAN_UP_DEFAULTS, type BondLies, type CleanUpOptions } from "../../../../lib/chem/cleanUpOptions";
+import { CLEAN_UP_DEFAULTS, ratioAsked, type BondLies, type CleanUpOptions } from "../../../../lib/chem/cleanUpOptions";
 import { bondTurn, heldInDepth, inPerspective, NOT_TURNED, placesAfter, relayoutTurned, turnAsked } from "./wayRound";
 import { drawnAlike, mappedSteps, stepsHolding } from "./alikeAcross";
+import { DoesNotFold, laidToShape } from "./toShape";
 
 /**
  * An atom and every atom bonded to it, however far along - a haptic bond
@@ -237,7 +238,7 @@ function saysMore(a: Model["atoms"][number], key: string): boolean {
 
 /**
  * What a Clean-up is asked, beside which structures: of a selection, each structure only partly selected is cleaned by that part
- * (`part`: the selection's atoms and bonds, a bond counting by its two ends). A shape to fold toward is to come beside it.
+ * (`part`: the selection's atoms and bonds, a bond counting by its two ends).
  */
 export type CleanUpAsked = { part?: { atoms: Iterable<number>; bonds: Iterable<number> } };
 
@@ -490,7 +491,8 @@ type Read = Pick<From, "given" | "asNew" | "arranged" | "unplaced" | "unwedged" 
  * drawing so made the way round Meno's rules lay it ("standard"), or turned as a whole about its middle (chem/wayRound) - by the step
  * of the lattice that leaves it nearest how it lay ("asItLies"), or until the bond named lies level or upright (`{bond, lies}`, the
  * bond's two atoms kept drawn, no label hiding them; a structure that does not hold the bond, the standard way round); a structure
- * that holds a ring system in perspective, which is never turned, refused, saying why.
+ * that holds a ring system in perspective, which is never turned, refused, saying why. `shape`: that drawing as it comes ("asItComes"),
+ * or folded toward a width by a height, with the way round asked for its frame (chem/toShape); one that comes no nearer, refused.
  *
  * Laid out elsewhere, each for its reason: a part between fixed neighbours (`partCleaned`) moves only that part; a conversation's
  * rewrite of some atoms (conversation/rewriteDraft) is ruled to move no atom it keeps; a record read from a file without coordinates
@@ -529,7 +531,10 @@ export async function drawnAfresh(part: Model, from: From, options: CleanUpOptio
   // (and the bond named to lie level or upright, drawn: no label hides its two atoms)
   const named = typeof options.wayRound === "object" ? m.bonds.find((b) => b.id === (options.wayRound as BondLies).bond) : undefined;
   if (named) for (const id of [named.a, named.b]) keep.add(index.get(id)!);
-  const turned = (done: Cleaned): Cleaned => wayRoundOf(m, done, options.wayRound === "asItLies" || named ? options.wayRound : "standard");
+  const wayRound = options.wayRound === "asItLies" || named ? options.wayRound : "standard";
+  const turned = (done: Cleaned): Cleaned => (ratioAsked(options.shape) ? done : wayRoundOf(m, done, wayRound));
+  // (and, a shape asked for, the drawing so made folded toward it, the way round asked for its frame: chem/toShape)
+  const shaped = async (t: Trial): Promise<Trial> => (ratioAsked(options.shape) ? { ...t, laid: await laidToShape(m, t, ratioAsked(options.shape)!, wayRound) } : t);
   // (the atoms of the labels on the drawing, drawn out: of two groups alike, the one written already written again)
   const written = new Set(page.out.flatMap((l) => [...l.ids].map((id) => index.get(id)!)));
   const trials = labelTrials(graph, keep, options.labels, written);
@@ -553,7 +558,7 @@ export async function drawnAfresh(part: Model, from: From, options: CleanUpOptio
   }
   await breath();
   const placed = from.kind === "new";
-  const change = takenOn(best!, style, flat, placed);
+  const change = takenOn(await shaped(best!), style, flat, placed);
   const taken = (out: readonly LabelOut[]): LabelDrawnOut[] => out.map((l) => ({ at: l.atom.id, from: l.from }));
   if (options.labels !== "drawnOut" || best!.part === m) {
     const same = writtenBack(best!.labels, asWas);
@@ -571,7 +576,7 @@ export async function drawnAfresh(part: Model, from: From, options: CleanUpOptio
   if (out && !overlapsMade(m, out).length && !drawnAcross(m, out, best!.labels)) return turned({ labels: [], drawnOut: taken(page.out), part: m, change: out });
   const whole = bare ?? (await trialLaid(m, [], read, flat));
   await breath();
-  return turned({ labels: [], drawnOut: taken(page.out), part: m, change: takenOn(whole, style, flat, placed) });
+  return turned({ labels: [], drawnOut: taken(page.out), part: m, change: takenOn(await shaped(whole), style, flat, placed) });
 }
 
 /**
@@ -1109,7 +1114,7 @@ export async function cleanUp(
   // each structure laid out on its own: one that cannot be - its stereochemistry not kept, an atom put on
   // another - left as it is drawn, named, and the rest laid out all the same, as one step
   const unlaid = [
-    ...settled.flatMap((r, i) => (r.status === "rejected" && !(r.reason instanceof LayoutRefused) ? [{ part: wholes[i], why: why(r.reason) }] : [])),
+    ...settled.flatMap((r, i) => (r.status === "rejected" && !(r.reason instanceof LayoutRefused) ? [{ part: wholes[i], why: why(r.reason), ...(r.reason instanceof DoesNotFold ? { said: true as const } : {}) }] : [])),
     ...partSettled.flatMap((r, i) => (r.status === "rejected" ? [{ part: partly[i][0], why: why(r.reason), ...(r.reason instanceof PartRefused ? { said: true as const } : {}) }] : [])),
   ];
   // (each with the part it was laid out from: what is left as drawn is named by its atoms as they are on the page)

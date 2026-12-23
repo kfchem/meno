@@ -28,6 +28,8 @@ export type CleanUpFacts = {
   reaction: boolean;
   /** One of them holds a stereocentre its drawing states that carries an H of its own, drawn or not. */
   stereoH: boolean;
+  /** One of them can be brought nearer a shape: turned whole, or folded at a single bond outside its rings. */
+  foldable: boolean;
 };
 
 /**
@@ -37,8 +39,18 @@ export type CleanUpFacts = {
  */
 export type CleanUpChoice = { readonly value: string; readonly name: string; readonly says: string; readonly needs?: readonly (keyof CleanUpFacts)[]; readonly bond?: true };
 
-/** One option: its field in the record, its name on screen, what it is, its choices (the first the key's), and what it needs. */
-type Row = { readonly field: string; readonly name: string; readonly says: string; readonly choices: readonly CleanUpChoice[]; readonly needs: readonly (keyof CleanUpFacts)[] };
+/**
+ * One option: its field in the record, its name on screen, what it is, its choices (the first the key's), and what it needs; and
+ * whether, beside its choices, any width by a height may be asked for (`ratio`: its value in the record `{w, h}`).
+ */
+type Row = {
+  readonly field: string;
+  readonly name: string;
+  readonly says: string;
+  readonly choices: readonly CleanUpChoice[];
+  readonly needs: readonly (keyof CleanUpFacts)[];
+  readonly ratio?: true;
+};
 
 /** The options, in the order the screen lists them. */
 export const CLEAN_UP_ROWS = [
@@ -106,6 +118,23 @@ export const CLEAN_UP_ROWS = [
     needs: ["whole", "sugar"],
   },
   {
+    field: "shape",
+    name: "Shape",
+    says: "the outline of the drawing, its width to its height",
+    choices: [
+      { value: "asItComes", name: "As it comes", says: "the outline Meno's rules give it" },
+      {
+        value: "square",
+        name: "Square",
+        says: "folded toward as wide as high: chains bent and rings hung the other way at single bonds, as few as bring it there, and the whole turned a quarter where that serves and no other way round is asked for - no bond length, ring, double bond or configuration changed, and never drawn smaller; a structure that does not come nearer is left as drawn, which is said",
+      },
+      { value: "wide", name: "Wide", says: "the same, twice as wide as high" },
+      { value: "tall", name: "Tall", says: "the same, twice as high as wide" },
+    ],
+    needs: ["whole", "foldable"],
+    ratio: true,
+  },
+  {
     field: "reaction",
     name: "Reaction",
     says: "the structures of a reaction drawn with an arrow whose atom map is made (Atom map)",
@@ -133,7 +162,16 @@ export type CleanUpRow = Omit<Row, "field"> & { readonly field: CleanUpField };
 type ValueOf<C> = C extends { readonly bond: true; readonly value: infer V } ? { readonly bond: number; readonly lies: V } : C extends { readonly value: infer V } ? V : never;
 
 /** What one Clean-up is asked: one choice of each option. */
-export type CleanUpOptions = { [R in Rows as R["field"]]: ValueOf<R["choices"][number]> };
+export type CleanUpOptions = { [R in Rows as R["field"]]: ValueOf<R["choices"][number]> | (R extends { readonly ratio: true } ? Ratio : never) };
+
+/** A width by a height: a shape, with no size. */
+export type Ratio = { readonly w: number; readonly h: number };
+
+/** The shape a Clean-up is asked to fold toward (*Shape*): a width by a height; null for the drawing as it comes. */
+export function ratioAsked(shape: CleanUpOptions["shape"]): Ratio | null {
+  if (typeof shape === "object") return shape;
+  return shape === "asItComes" ? null : { square: { w: 1, h: 1 }, wide: { w: 2, h: 1 }, tall: { w: 1, h: 2 } }[shape];
+}
 
 /** How a bond named is to lie, by *Way round*: its record's value. */
 export type BondLies = Extract<CleanUpOptions["wayRound"], object>;
@@ -159,7 +197,10 @@ const BOND_SAID = "bond:7";
 /** A choice as a conversation gives it, written out: its value - a bond's, an object naming the bond. */
 const givenAs = (c: CleanUpChoice) => (c.bond ? `{"bond": "${BOND_SAID}", "lies": "${c.value}"}` : JSON.stringify(c.value));
 
-/** One option's argument in the form: one of its values; with choices said of a bond, an object naming it besides. */
+/** How any other shape is written in what a conversation gives: three wide by two high. */
+const RATIO_SAID = `{"w": 3, "h": 2}`;
+
+/** One option's argument in the form: one of its values; with choices said of a bond, an object naming it besides; with any shape taken, an object giving it. */
 type OptionForm =
   | { type: "string"; enum: readonly string[]; description: string }
   | {
@@ -172,6 +213,13 @@ type OptionForm =
           required: readonly ["bond", "lies"];
           additionalProperties: false;
         },
+      ];
+    }
+  | {
+      description: string;
+      anyOf: readonly [
+        { type: "string"; enum: readonly string[] },
+        { type: "object"; properties: { w: { type: "number"; description: string }; h: { type: "number"; description: string } }; required: readonly ["w", "h"]; additionalProperties: false },
       ];
     };
 
@@ -196,6 +244,19 @@ export function optionsForm(): OptionsForm {
         const description = `${r.name}: ${r.says}. ${r.choices.map((c) => `${givenAs(c)} (${c.name}): ${c.says}`).join("; ")}.`;
         const plain = r.choices.filter((c) => !c.bond).map((c) => c.value);
         const ofBond = r.choices.filter((c) => c.bond).map((c) => c.value);
+        if (r.ratio) {
+          const size = (side: string) => ({ type: "number" as const, description: `The ${side}, above 0: only its ratio to the other counts` });
+          return [
+            r.field,
+            {
+              description: `${description.slice(0, -1)}; ${RATIO_SAID}: the same, toward any other width to height.`,
+              anyOf: [
+                { type: "string", enum: plain },
+                { type: "object", properties: { w: size("width"), h: size("height") }, required: ["w", "h"], additionalProperties: false },
+              ],
+            },
+          ];
+        }
         if (!ofBond.length) return [r.field, { type: "string", enum: plain, description }];
         const bond = { type: "string" as const, description: `The bond, as list and read name it: ${BOND_SAID}` };
         return [
@@ -239,7 +300,11 @@ export function optionsRead(given: unknown): { ok: true; options: CleanUpOptions
     const not = `not ${JSON.stringify(v)?.slice(0, 40) ?? String(v)}`;
     if (v === undefined) out[r.field] = r.choices[0].value;
     else if (typeof v === "string" && plain.includes(v)) out[r.field] = v;
-    else if (!ofBond.length) return { ok: false, why: `${JSON.stringify(r.field)} is one of ${quoted(plain)}, ${not}` };
+    else if (r.ratio) {
+      const ratio = ratioRead(v);
+      if (!ratio) return { ok: false, why: `${JSON.stringify(r.field)} is one of ${quoted(plain)}, or a width by a height as ${RATIO_SAID}, both above 0, ${not}` };
+      out[r.field] = ratio;
+    } else if (!ofBond.length) return { ok: false, why: `${JSON.stringify(r.field)} is one of ${quoted(plain)}, ${not}` };
     else {
       const read = bondRead(v, ofBond.map((c) => c.value));
       if ("why" in read) return { ok: false, why: `${JSON.stringify(r.field)} is one of ${quoted(plain)}, or ${ofBond.map(givenAs).join(" or ")}${read.why ? `: ${read.why}` : `, ${not}`}` };
@@ -247,6 +312,15 @@ export function optionsRead(given: unknown): { ok: true; options: CleanUpOptions
     }
   }
   return { ok: true, options: out as CleanUpOptions };
+}
+
+/** A width by a height as given (`{"w": 3, "h": 2}`), both above 0, read; null where it is none. */
+function ratioRead(v: unknown): Ratio | null {
+  if (typeof v !== "object" || v === null || Array.isArray(v) || Object.keys(v).some((k) => k !== "w" && k !== "h")) return null;
+  const { w, h } = v as Record<string, unknown>;
+  const size = (s: unknown): s is number => typeof s === "number" && Number.isFinite(s) && s > 0;
+  // (and a ratio that is one: no number so large that the division runs over)
+  return size(w) && size(h) && size(w / h) ? { w, h } : null;
 }
 
 /** A bond named and how it is to lie, as given (`{"bond": "bond:7", "lies": "level"}`), read - or what is wrong with it: nothing said where it is no such object at all. */
