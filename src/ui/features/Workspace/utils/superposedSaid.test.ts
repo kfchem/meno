@@ -5,9 +5,10 @@ import { addMolecules3d, createWorkspaceDocument } from "../document";
 import { superposedFacts } from "./superposedSaid";
 import { laidWith } from "./superposition3d";
 import { chipCopy, singleChipRuns } from "./chipSaid";
-import { entry, molecule, moved, onHelix, turn, type V } from "../../../../lib/chem/superpose.fixtures";
+import { detailsLaid, LIVE } from "../pageGl/liveChip";
+import { entry, molecule, moved, onHelix, ring, turn, type V } from "../../../../lib/chem/superpose.fixtures";
 import type { Superposed } from "../../../../lib/chem/superpose";
-import type { Molecule3D } from "../store/types";
+import type { Molecule3D, SuperposedFit } from "../store/types";
 
 function page(structures: readonly (Superposed & { title?: string })[]) {
   const doc = createWorkspaceDocument();
@@ -22,6 +23,9 @@ function page(structures: readonly (Superposed & { title?: string })[]) {
   const said = () => ({ line: singleChipRuns(facts()).map((r) => r.text).join(""), rows: facts().groups![0].rows.map((r) => [r.label, r.text]) });
   return { state, facts, said };
 }
+
+/** What the rows say of the structures as `change` makes them, one after another. */
+const laidNow = (state: () => { molecules3d: readonly Molecule3D[] }, change: (m: Molecule3D) => Molecule3D) => superposedFacts(state().molecules3d.map(change), {}).groups![0].rows.map((r) => r.text);
 
 /** A carbon with four unlike groups; its last two exchanged, its mirror image. */
 const centre = (a: string, b: string) =>
@@ -48,15 +52,6 @@ describe("what a superposition's chip says", () => {
     expect(facts().groups![0].rows.map((r) => r.dot)).toEqual([undefined, undefined, undefined]);
     // (its Copy: all of it as text)
     expect(chipCopy(facts(), 0)).toBe("RMSD 0.00 Å · 6 atoms\n\nRMSD after superposing\nfirst\tThe one the other is on\nStructure 2\t0.00 Å over 6 atoms\n\tThe same atoms and bonds, without hydrogens");
-  });
-
-  it("that not every way of pairing was tried, where it was not - and nothing of it where it was", async () => {
-    const { state, said } = page([centre("N", "F"), moved(centre("N", "F"))]);
-    await state().superpose3d(1, [2]);
-    const cut = "Not every way of pairing like atoms was tried";
-    expect(said().rows.map((r) => r[1])).not.toContain(cut);
-    const laid = state().molecules3d.map((m) => (m.superposed!.fit ? { ...m, superposed: { ...m.superposed!, fit: { ...m.superposed!.fit, searched: false as const } } } : m));
-    expect(superposedFacts(laid, {}).groups![0].rows.map((r) => r.text)).toContain(cut);
   });
 
   it("the centre that is the other way round, named - never by R or S", async () => {
@@ -88,8 +83,16 @@ describe("what a superposition's chip says", () => {
     const { line, rows } = said();
     expect(line).toBe("RMSD 0.00 Å · 18 Cα");
     expect(rows[1]).toEqual(["Structure 2", "0.00 Å over 18 Cα"]);
-    expect(rows[2][1]).toMatch(/^\d\.\d\d Å over all 22 aligned$/);
-    expect(rows[3]).toEqual(["", "Chain B on A by sequence, 22 of 22 identical"]);
+    expect(rows[2]).toEqual(["", "4 more than 2 Å apart left out"]);
+    expect(rows[3][1]).toMatch(/^\d\.\d\d Å if laid over all 22$/);
+    expect(rows[4]).toEqual(["", "Chain B on A by sequence, 22 of 22 identical"]);
+    // (another model of the entry shown, where one of the four is as near as those kept: they are left out all the same, and not said to be apart)
+    const near = laidNow(state, (m) => {
+      const its = m.biopolymer!;
+      const from = state().molecules3d[0].atoms;
+      return m.superposed!.fit ? { ...m, biopolymer: its, atoms: moved({ atoms: from, bonds: [] }).atoms.map((a, i) => ({ ...m.atoms[i], x: a.x, y: a.y, z: a.z })) } : m;
+    });
+    expect(near[2]).toEqual("4 left out");
   });
 
   /** What a second structure's rows say under its RMSD, laid on the first. */
@@ -99,13 +102,16 @@ describe("what a superposition's chip says", () => {
     return said().rows.slice(2).map((r) => r[1]);
   };
 
+  /** A fit as it is held, changed. */
+  const heldAs = (change: Partial<SuperposedFit>) => (m: Molecule3D): Molecule3D => (m.superposed!.fit ? { ...m, superposed: { ...m.superposed!, fit: { ...m.superposed!.fit, ...change } } } : m);
+
   it("two tautomers: one skeleton, and not that they are the same", async () => {
     // (acetaldehyde and ethenol)
     const skeleton: [string, V][] = [["C", [0, 0, 0]], ["C", [1.5, 0, 0]], ["O", [2.1, 1.1, 0]]];
     const hydrogens: [string, V][] = [["H", [-0.4, 1, 0.2]], ["H", [-0.4, -0.5, 0.9]], ["H", [-0.4, -0.5, -0.9]], ["H", [2.1, -0.9, 0]]];
     const aldehyde = molecule([...skeleton, ...hydrogens], [[0, 1, 1], [1, 2, 2], [0, 3, 1], [0, 4, 1], [0, 5, 1], [1, 6, 1]]);
     const enol = molecule([...skeleton, ...hydrogens], [[0, 1, 2], [1, 2, 1], [0, 3, 1], [0, 4, 1], [2, 5, 1], [1, 6, 1]]);
-    expect(await under(aldehyde, enol)).toEqual(["The same skeleton, hydrogens placed otherwise"]);
+    expect(await under(aldehyde, enol)).toEqual(["The same skeleton, hydrogens in other places"]);
   });
 
   it("an allene's axis and a metal's arrangement, each named by its atoms", async () => {
@@ -125,14 +131,80 @@ describe("what a superposition's chip says", () => {
 
   it("mirror images with nothing the other way round: that they are, and no more", async () => {
     const butane = (deg: number) => molecule([["C", [1.44, 0, -0.51]], ["C", [0, 0, 0]], ["C", [0, 0, 1.53]], ["C", turn(deg, [0, 0, 1])([1.44, 0, 2.04])]], [[0, 1, 1], [1, 2, 1], [2, 3, 1]]);
-    expect(await under(butane(60), butane(-60))).toEqual(["The same atoms and bonds", "Mirror images of each other"]);
+    expect(await under(butane(60), butane(-60))).toEqual(["The same atoms and bonds", "Mirror images of each other as they stand"]);
   });
 
   it("short chains by their residues' numbers; and a number over every pair, where no part comes near", async () => {
     const helix = (n: number) => Array.from({ length: n }, (_, k) => onHelix(k));
     expect(await under(entry([["A", "GAVLI", helix(5)]]), entry([["B", "GAVLK", helix(5)]]))).toEqual(["Chain B on A by residue numbers, 4 of 5 identical"]);
     const apart = (gap: number) => entry([["A", "WCHM", [[0, 0, 0], [3.8, 0, 0], [3.8, gap, 0], [3.8, gap, 3.8]]]]);
-    expect(await under(apart(20), apart(60))).toEqual(["Chain A on A by sequence, 4 of 4 identical", "Over every pair: no three of them come within 2 Å at once"]);
+    expect(await under(apart(20), apart(60))).toEqual(["Chain A on A by sequence, 4 of 4 identical", "No three came within 2 Å together, so none were left out"]);
+  });
+
+  it("chains alike in fold alone: that, and nothing of their sequences being the ground; repeats: in how many other places", async () => {
+    const letters = "MKTAYIAKQRQISFVKSHFSRQ";
+    const places = [...letters].map((_, k) => onHelix(k));
+    const { state } = page([entry([["A", letters, places]]), moved(entry([["B", letters, places]]))]);
+    await state().superpose3d(1, [2]);
+    const { chains } = state().molecules3d[1].superposed!.fit!;
+    const as = (more: Partial<NonNullable<typeof chains>>, change: Partial<SuperposedFit> = {}) => laidNow(state, heldAs({ ...change, chains: { ...chains!, ...more } })).slice(2);
+    expect(as({ fold: 0.6, identical: 4 })).toEqual(["Chain B on A, 4 of 22 identical", "Alike in fold, not shown to be related"]);
+    expect(as({ along: 1 })[1]).toBe("Repeats: 1 other place along them fitted nearly as well");
+    expect(as({ along: 3 })[1]).toBe("Repeats: 3 other places along them fitted nearly as well");
+    expect(as({ far: 5 })[1]).toBe("Only 5 came within 2 Å together, so none were left out");
+    expect(as({}, { searched: false })[1]).toBe("Two other chains of theirs could fit better");
+  });
+
+  it("where another way could be better, how - and nothing of it where all were tried", async () => {
+    const { state } = page([centre("N", "F"), moved(centre("N", "F"))]);
+    await state().superpose3d(1, [2]);
+    expect(laidNow(state, (m) => m).slice(2)).toEqual(["The same atoms and bonds"]);
+    expect(laidNow(state, heldAs({ searched: false })).slice(2)).toEqual(["The same atoms and bonds", "Another pairing of like atoms could lie nearer"]);
+    expect(laidNow(state, heldAs({ searched: false, basis: "shared" })).slice(2)).toEqual(["The part they share", "The part they share could be larger, or lie nearer"]);
+  });
+
+  it("what was not compared: a metal far from any shape, a crowded biaryl turned the other way - and that the two are mirror images, beside it", async () => {
+    // (six donors heaped to one side, far from any shape, and at an octahedron's corners)
+    const calcium = (places: V[]) => molecule([["Ca", [0, 0, 0]], ...places.map((p, k): [string, V] => [["Cl", "Br", "I", "N", "P", "S"][k], p.map((v) => 2.4 * v) as V])], places.map((_, k) => [0, k + 1, 1]));
+    const heaped: V[] = [[1, 0, 0], [0.8, 0.6, 0], [0.8, -0.6, 0], [0.8, 0, 0.6], [0.8, 0, -0.6], [-1, 0, 0]];
+    const corners: V[] = [[1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1], [-1, 0, 0]];
+    expect(await under(calcium(corners), calcium(heaped))).toEqual(["The same atoms and bonds", "Arrangement around Ca1 not compared"]);
+    const biaryl = (deg: number) => {
+      const one = ring();
+      const groups: V[] = [1, 5].map((k) => one[k].map((v) => v * 2.24) as V);
+      const half: [string, V][] = [...one.map((v): [string, V] => ["C", v]), ["Cl", groups[0]], ["Br", groups[1]]];
+      const other = half.map(([el, v]): [string, V] => [el, turn(deg, [1, 0, 0])([2 * 1.397 + 1.49 - v[0], v[1], v[2]])]);
+      const bonds = [0, 8].flatMap((n) => [...[0, 1, 2, 3, 4, 5].map((k): [number, number, number] => [n + k, n + ((k + 1) % 6), k % 2 ? 1 : 2]), [n + 1, n + 6, 1] as [number, number, number], [n + 5, n + 7, 1] as [number, number, number]]);
+      return molecule([...half, ...other], [...bonds, [0, 8, 1]]);
+    };
+    expect(await under(biaryl(80), biaryl(-80))).toEqual(["The same atoms and bonds", "Handedness at C1-C9 not compared", "Mirror images of each other as they stand"]);
+  });
+
+  it("each on a line of its own that its card holds whole, however many stand together", async () => {
+    const { state } = page([{ ...centre("N", "F"), title: "2-hydroxypyridine" }, moved(centre("N", "F"))]);
+    await state().superpose3d(1, [2]);
+    const said = [
+      "19 more than 2 Å apart left out",
+      "1.81 Å if laid over all 139",
+      "Chain B on A by residue numbers, 104 of 139 identical",
+      "Alike in fold, not shown to be related",
+      "Repeats: 3 other places along them fitted nearly as well",
+      "Only 12 came within 2 Å together, so none were left out",
+      "The same atoms and bonds, without hydrogens",
+      "The same skeleton, hydrogens in other places",
+      "Opposite configuration at C11, C12, C13, C14, C15, C16",
+      "Arrangement around Pt1 not compared",
+      "Handedness at C11-C12-C13-C14-C15-C16 not compared",
+      "Mirror images of each other as they stand",
+      "Another pairing of like atoms could lie nearer",
+      "The part they share could be larger, or lie nearer",
+      "Two other chains of theirs could fit better",
+    ];
+    const facts = superposedFacts(state().molecules3d, {});
+    const [group] = facts.groups!;
+    const laid = detailsLaid([{ ...group, rows: [...group.rows, ...said.map((text) => ({ label: "", text }))] }]);
+    expect(laid.groups[0].rows.slice(-said.length).map((r) => r.lines)).toEqual(said.map((text) => [text]));
+    expect(laid.width).toBeLessThanOrEqual(LIVE.detailsMost);
   });
 
   it("three: from the least to the most; one whose fit is gone says so", async () => {

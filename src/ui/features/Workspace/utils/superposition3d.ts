@@ -16,7 +16,7 @@ import { WORLD_PER_ANGSTROM, magnifiedOf } from "./molecule3d";
 import { inDocument } from "./shownAs";
 import { CHAIN_COLOURS } from "./ribbon";
 import { apart, carried, fitted, fixesTurn, type Point, type RigidMove } from "../../../../lib/chem/rigidFit";
-import { heldNow, type NoSuperposition, type Superposed, type Superposition } from "../../../../lib/chem/superpose";
+import { APART, heldNow, type Superposed, type Superposition } from "../../../../lib/chem/superpose";
 import type { Differing } from "../../../../lib/chem/pairedUnits";
 import type { Molecule3D, Superposed3D, SuperposedFit, Turn3D } from "../store/types";
 
@@ -504,8 +504,8 @@ export type LaidSays = {
   basis: SuperposedFit["basis"];
   rmsd: number;
   n: number;
-  /** Of chains: over every pair aligned, and how many those are. */
-  all?: { rmsd: number; n: number };
+  /** Of chains: laid over every pair aligned, and how many those are; `apart`, whether each of those left out is further than `APART` from its partner as the two are shown. */
+  all?: { rmsd: number; n: number; apart: boolean };
   searched: boolean;
   mirror: boolean;
   chains?: SuperposedFit["chains"];
@@ -543,7 +543,7 @@ export function laidSays(laid: readonly Molecule3D[], m: Molecule3D, frames: Rea
     const every = [...fit.pairs, ...(fit.rest ?? [])];
     const all = () => {
       const [from, to] = pairPoints(every, m, frames[m.id], on, frames[on.id]);
-      return over(fitted(from, to), every);
+      return { ...over(fitted(from, to), every), apart: from.slice(fit.pairs.length).every((p, i) => apart(carried(move, p), to[fit.pairs.length + i]) > APART) };
     };
     out = {
       onto: fit.onto,
@@ -558,24 +558,4 @@ export function laidSays(laid: readonly Molecule3D[], m: Molecule3D, frames: Rea
   }
   says.set(fit, { of, says: out });
   return out;
-}
-
-/** Why structures cannot be laid on each other, in words. */
-export const WHY_NOT: Record<NoSuperposition["none"], string> = {
-  "no place": "One of them has an atom without a place",
-  "too few in common": "They have fewer than three atoms in common to go by, hydrogens and water aside",
-  "too few chosen": "Too few atoms are chosen to go by: three at the least, or of a chain three residues",
-  "not in the other": "The other has fewer than three of the atoms chosen",
-  "ligand and residues": "A ligand goes by itself: its atoms alone, or three residues or more",
-  "in a line": "The atoms to go by are in a line: no one turn is the best",
-  "mirror images": "They are mirror images: no turn lays one on the other",
-  "sequences unlike": "Neither their sequences nor their folds are alike enough to lay them on each other",
-  "not all compared": "Nothing in common was found, and they are too large for all of them to be compared",
-};
-
-/** What is said where some, or all, of the structures asked for could not be laid (`none`, why, of each of those; `of`, how many were asked). */
-export function notLaidWords(none: readonly NoSuperposition["none"][], of: number): string | null {
-  if (!none.length) return null;
-  const why = [...new Set(none)].map((n) => WHY_NOT[n]).join(". ");
-  return none.length === of ? `Not superposed. ${why}.` : `${none.length} of ${of} not superposed. ${why}.`;
 }

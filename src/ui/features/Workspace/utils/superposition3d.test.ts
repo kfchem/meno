@@ -9,6 +9,7 @@ import type { Box } from "./extent";
 import { chipsUnder } from "../workflow/selectionSet";
 import { CHIP, CHIP_CHAR, CHIP_ROW } from "../workflow/look";
 import { LAID_COLOURS, asSuperposed, laidSays, laidWith, pointsShown, superpositionsIn } from "./superposition3d";
+import { notLaidWords } from "./superposedSaid";
 import { superposedRead } from "./superposedRead";
 import { CHAIN_COLOURS } from "./ribbon";
 import { inDocument } from "./shownAs";
@@ -328,11 +329,20 @@ describe("structures superposed", () => {
     const water = molecule([["O", [0, 0, 0]], ["H", [0.76, 0.59, 0]], ["H", [-0.76, 0.59, 0]]], [[0, 1, 1], [0, 2, 1]]);
     const { doc, state } = editor([bent, water]);
     const { undoDepth } = doc.history() as { undoDepth: number };
-    expect(await state().superpose3d(1, [2])).toBe("Not superposed. They have fewer than three atoms in common to go by, hydrogens and water aside.");
+    expect(await state().superpose3d(1, [2])).toBe("Not superposed. Too little in common to lay one on the other, hydrogens and water aside.");
     expect(doc.history()).toMatchObject({ undoDepth });
     const more = editor([bent, water, elsewhere]);
-    expect(await more.state().superpose3d(1, [2, 3])).toBe("1 of 2 not superposed. They have fewer than three atoms in common to go by, hydrogens and water aside.");
+    expect(await more.state().superpose3d(1, [2, 3])).toBe("1 of 2 not superposed. Too little in common to lay one on the other, hydrogens and water aside.");
     expect(more.state().molecules3d.map((m) => !!m.superposed)).toEqual([true, false, true]);
+    // (more reasons than one: whose each is, by their titles, or how many they are)
+    const asked = [{ title: "water", none: "too few in common" }, { title: "L-alanine", none: "mirror images" }] as const;
+    expect(notLaidWords(asked, 3)).toBe("2 of 3 not superposed. water: too little in common to lay one on the other, hydrogens and water aside. L-alanine: mirror images, and no turn lays one on the other.");
+    expect(notLaidWords([asked[1], { none: "in a line" }, { title: "ethyne", none: "in a line" }], 3)).toBe("Not superposed. L-alanine: mirror images, and no turn lays one on the other. 2 of them: the atoms to go by are in a line, and any turn about it would fit as well.");
+    const line = molecule([["O", [-1.16, 0, 0]], ["C", [0, 0, 0]], ["O", [1.16, 0, 0]]], [[0, 1, 2], [1, 2, 2]]);
+    const both = editor([line, moved(line), water]);
+    both.state().changeMolecule3d("rename", 2, (m) => ({ ...m, title: "carbon dioxide" }));
+    both.state().changeMolecule3d("rename", 3, (m) => ({ ...m, title: "water" }));
+    expect(await both.state().superpose3d(1, [2, 3])).toBe("Not superposed. carbon dioxide: the atoms to go by are in a line, and any turn about it would fit as well. water: too little in common to lay one on the other, hydrogens and water aside.");
   });
 
   it("of chains: both numbers said; a residue's atom deleted, neither, and it stays where it was", async () => {

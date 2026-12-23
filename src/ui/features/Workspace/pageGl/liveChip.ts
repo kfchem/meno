@@ -94,15 +94,17 @@ type LaidGroup = { source?: { text: string; top: number }; name: { text: string;
  */
 export type DetailsLaid = { width: number; height: number; groups: LaidGroup[]; made: { width: number; height: number; group: number } | null };
 
-/** The rows of a group in a column `most` wide: names whole, values wrapped in what is left; how wide that is and how tall. */
+/** The rows of a group in a column `most` wide: names whole, values wrapped in what is left - one that goes on under a name, having none itself, in the whole of it; how wide that is and how tall. */
 function laidRows(rows: CardGroups[number]["rows"], most: number, top: number): { rows: LaidRow[]; labels: number; value: number; width: number; height: number } {
   const labels = rows.reduce((w, r) => Math.max(w, textWidth(r.label, LIVE.rowSize) + (r.dot ? LIVE.dot + LIVE.dotGap : 0)), 0);
-  const values = rows.reduce((w, r) => Math.max(w, textWidth(r.text, LIVE.rowSize)), 0);
-  const width = Math.min(most, labels + LIVE.rowGap + values);
+  const goesOn = (r: (typeof rows)[number], k: number) => k > 0 && !r.label && !r.dot;
+  const values = rows.reduce((w, r, k) => Math.max(w, textWidth(r.text, LIVE.rowSize) + (goesOn(r, k) ? 0 : labels + LIVE.rowGap)), 0);
+  const width = Math.min(most, values);
   const value = Math.max(0, width - labels - LIVE.rowGap);
   let y = top;
-  const laid = rows.map((r) => {
-    const lines = value > 0 ? wrapText(r.text, LIVE.rowSize, value).map((l) => l.text) : [r.text];
+  const laid = rows.map((r, k) => {
+    const room = goesOn(r, k) ? width : value;
+    const lines = room > 0 ? wrapText(r.text, LIVE.rowSize, room).map((l) => l.text) : [r.text];
     const row = { label: r.label, lines: lines.length ? lines : [""], marked: r.marked, ...(r.dot ? { dot: r.dot } : {}), top: y };
     y += row.lines.length * LIVE.rowLine;
     return row;

@@ -25,7 +25,8 @@ import { freePlace, pageBoxes } from "../../utils/freePlace";
 import { styleOf } from "../../../../../lib/chem/style";
 import { whileMoving } from "../../chem/crossings";
 import { joinable, joined, lowestFrame, notOneCompound } from "../../utils/asConformers";
-import { asSuperposed, besideFirst, laidWith, notLaidWords, wholesOf } from "../../utils/superposition3d";
+import { asSuperposed, besideFirst, laidWith, wholesOf } from "../../utils/superposition3d";
+import { notLaidWords } from "../../utils/superposedSaid";
 import { superposedOff } from "../../utils/superposeOff";
 import type { Superposition } from "../../../../../lib/chem/superpose";
 import { askerFor } from "../../workflow/configurationsAsker";
@@ -453,7 +454,7 @@ export function createMolecules3dSlice(doc: DocumentStore<WorkspaceDocument>, se
       };
       if (!all.every(still)) return null;
       const laid = new Map(answers.flatMap((a, i): [number, Superposition][] => ("none" in a ? [] : [[others[i].id, a]])));
-      const none = answers.flatMap((a) => ("none" in a ? [a.none] : []));
+      const left = answers.flatMap((a, i) => ("none" in a ? [{ title: others[i].title, none: a.none }] : []));
       if (laid.size) {
         const before = doc.getState();
         const turnsOf = (st: EditorState) => Object.fromEntries(wholesOf(st.molecules3d, all.map((m) => m.id)).map((id) => [id, st.turns3d[id]]));
@@ -462,7 +463,7 @@ export function createMolecules3dSlice(doc: DocumentStore<WorkspaceDocument>, se
         // (undone, each is turned again as it was: ../turnJournal)
         noteTurns(doc, `superposed-${++kept}`, before, doc.getState(), turnsBefore, turnsOf(get()));
       }
-      return notLaidWords(none, others.length);
+      return notLaidWords(left, others.length);
     },
     separate3d: (id: number) => {
       const st = get();

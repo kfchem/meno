@@ -1,14 +1,16 @@
 /**
  * What a superposition's chip says (docs/WORKSPACE.md, *Superposition*; components/SuperposedChip3D): shut, the RMSD and over how many
  * atoms it is; opened, each structure by its colour and name, what it was laid by, and what a reader of the number has to know of it -
- * how much of a chain was left out, and what the two hold otherwise: centres, double bonds, axes, metals. Never R or S, E or Z: those are
- * shown where they are asked for.
+ * how much of a chain was left out, what the two hold otherwise - centres, double bonds, axes, metals -, what was not compared, and whether
+ * another way could be better (`LINES`). And what is said where structures could not be laid (`WHY_NOT`). One thing a line, each true by
+ * itself, so that any of them can stand together; what holds of the shapes the two were laid in, and not of every frame, is said as past.
+ * Never R or S, E or Z: those are shown where they are asked for.
  */
 import type { CardGroups } from "../components/PointedCard3D";
 import type { ChipFacts } from "./chipSaid";
 import { SAID_NAMED_MOST } from "./stereoSaid";
 import { laidSays, type LaidSays } from "./superposition3d";
-import { APART } from "../../../../lib/chem/superpose";
+import { APART, type NoSuperposition } from "../../../../lib/chem/superpose";
 import type { Molecule3D } from "../store/types";
 
 /** An RMSD as it is written: two decimals, in ångströms. */
@@ -29,40 +31,51 @@ const named = (names: readonly string[], one: string, more = `${one}s`) => (name
 
 const BASIS: Record<LaidSays["basis"], string> = {
   same: "The same atoms and bonds",
-  skeleton: "The same skeleton, hydrogens placed otherwise",
+  skeleton: "The same skeleton, hydrogens in other places",
   shared: "The part they share",
   picked: "The atoms chosen",
   sequence: "By sequence",
 };
 
-/** What a structure's rows say under its RMSD, a line each. */
-function underRmsd(m: Molecule3D, on: Molecule3D, s: LaidSays): string[] {
-  const out: string[] = [];
-  if (s.all && s.all.n > s.n) out.push(`${distance(s.all.rmsd)} Å over all ${s.all.n} aligned`);
-  if (s.chains) {
+/** What a line is made from: what is said of the fit, an atom of the one it is on by its name - as the structure laid has it -, and whether the hydrogens there are took no part. */
+type Of = { s: LaidSays; name: (atom: number) => string; hydrogensOut: boolean };
+const along = (name: Of["name"], atoms: readonly number[]) => atoms.map(name).join("=");
+
+/** Every line there may be under a structure's RMSD, in their order; each makes its words, or nothing where it has nothing to say. One more to be said is one more here. */
+const LINES: readonly ((of: Of) => string | false | 0 | undefined)[] = [
+  ({ s: { all, n } }) => all && all.n > n && `${all.n - n}${all.apart ? ` more than ${APART} Å apart` : ""} left out`,
+  ({ s: { all, n } }) => all && all.n > n && `${distance(all.rmsd)} Å if laid over all ${all.n}`,
+  ({ s: { chains } }) => {
+    if (!chains) return false;
     // (of several, "A, B": each on the one in its place)
-    const [mine, theirs] = s.chains.ids.map((ids) => ids.split(", ").map((id) => id || "?"));
-    out.push(`Chain${mine.length > 1 ? "s" : ""} ${mine.join(", ")} on ${theirs.join(", ")} by ${s.chains.numbered ? "residue numbers" : "sequence"}, ${s.chains.identical} of ${s.chains.aligned} identical`);
-    if (s.chains.fold !== undefined) out.push("Alike in fold, not shown to be related");
-    if (s.chains.along) out.push(`Repeats: ${counted(s.chains.along, "other way")} along lie${s.chains.along === 1 ? "s" : ""} as near`);
-    if (s.chains.far !== undefined) out.push(`Over every pair: no ${s.chains.far ? `more than ${s.chains.far}` : "three"} of them come within ${APART} Å at once`);
-  } else {
-    const hydrogens = [m, on].some((x) => x.atoms.some((a) => a.el === "H")) && !m.superposed!.fit!.pairs.some(([i]) => m.atoms[i].el === "H");
-    out.push(`${BASIS[s.basis]}${hydrogens && s.basis !== "skeleton" ? ", without hydrogens" : ""}`);
-  }
+    const [mine, theirs] = chains.ids.map((ids) => ids.split(", ").map((id) => id || "?"));
+    // (by fold: their sequences pair the residues, but are no ground for it)
+    const by = chains.numbered ? " by residue numbers" : chains.fold === undefined ? " by sequence" : "";
+    return `Chain${mine.length > 1 ? "s" : ""} ${mine.join(", ")} on ${theirs.join(", ")}${by}, ${chains.identical} of ${chains.aligned} identical`;
+  },
+  ({ s: { chains } }) => chains?.fold !== undefined && "Alike in fold, not shown to be related",
+  ({ s: { chains } }) => chains?.along && `Repeats: ${counted(chains.along, "other place")} along them fitted nearly as well`,
+  ({ s: { chains } }) => chains?.far !== undefined && `${chains.far ? `Only ${chains.far}` : "No three"} came within ${APART} Å together, so none were left out`,
+  ({ s: { chains, basis }, hydrogensOut }) => !chains && `${BASIS[basis]}${hydrogensOut && basis !== "skeleton" ? ", without hydrogens" : ""}`,
+  ({ s: { opposite }, name }) => opposite.length && `Opposite configuration at ${named(opposite.map(name), "centre")}`,
+  ({ s: { axes }, name }) => axes.length && `Opposite configuration along ${named(axes.map((a) => along(name, a)), "axis", "axes")}`,
+  ({ s: { doubles }, name }) => doubles.length && `Opposite geometry at ${named(doubles.map((d) => along(name, d)), "double bond")}`,
+  ({ s: { metals }, name }) => metals.length && `Another arrangement around ${named(metals.map(name), "metal")}`,
+  ({ s: { metalsUntold }, name }) => metalsUntold.length && `Arrangement around ${named(metalsUntold.map(name), "metal")} not compared`,
+  ({ s: { handsUntold }, name }) => handsUntold.length && `Handedness at ${named(handsUntold.map((atoms) => atoms.map(name).join("-")), "place")} not compared`,
+  ({ s: { mirror } }) => mirror && "Mirror images of each other as they stand",
+  ({ s: { searched, chains, basis } }) =>
+    !searched && (chains ? "Two other chains of theirs could fit better" : basis === "shared" ? "The part they share could be larger, or lie nearer" : "Another pairing of like atoms could lie nearer"),
+];
+
+/** What a structure's rows say under its RMSD, a line each (`LINES`). */
+function underRmsd(m: Molecule3D, on: Molecule3D, s: LaidSays): string[] {
+  const { pairs, rest = [] } = m.superposed!.fit!;
   // (what is the other way round: in the structure's own atoms, not in those of the one it is laid on)
-  const partner = new Map([...m.superposed!.fit!.pairs, ...(m.superposed!.fit!.rest ?? [])].map(([i, j]) => [j, i]));
+  const partner = new Map([...pairs, ...rest].map(([i, j]) => [j, i]));
   const name = (j: number) => `${on.atoms[j].el}${(partner.get(j) ?? j) + 1}`;
-  const along = (atoms: readonly number[]) => atoms.map(name).join("=");
-  if (s.opposite.length) out.push(`Opposite configuration at ${named(s.opposite.map(name), "centre")}`);
-  if (s.axes.length) out.push(`Opposite configuration along ${named(s.axes.map(along), "axis", "axes")}`);
-  if (s.doubles.length) out.push(`Opposite geometry at ${named(s.doubles.map(along), "double bond")}`);
-  if (s.metals.length) out.push(`Another arrangement around ${named(s.metals.map(name), "metal")}`);
-  if (s.metalsUntold.length) out.push(`Arrangement not compared around ${named(s.metalsUntold.map(name), "metal")}`);
-  if (s.handsUntold.length) out.push(`Hands not compared at ${named(s.handsUntold.map((atoms) => atoms.map(name).join("-")), "place")}`);
-  if (s.mirror) out.push("Mirror images of each other");
-  if (!s.searched) out.push(`Not every way of pairing ${s.chains ? "the chains" : "like atoms"} was tried`);
-  return out;
+  const hydrogensOut = [m, on].some((x) => x.atoms.some((a) => a.el === "H")) && !pairs.some(([i]) => m.atoms[i].el === "H");
+  return LINES.flatMap((line) => line({ s, name, hydrogensOut }) || []);
 }
 
 /** What the chip of a superposition (`laid`, all of it, the first first) says, its structures in the frames shown. */
@@ -86,4 +99,32 @@ export function superposedFacts(laid: readonly Molecule3D[], frames: Readonly<Re
     return [{ ...row, text: `${distance(s.rmsd)} Å over ${overWords(s)}${onto}` }, ...underRmsd(m, on, s).map((text) => ({ label: "", text }))];
   });
   return { count: 1, frame: 0, title, groups: [{ group: "RMSD after superposing", rows }] };
+}
+
+/** Why structures cannot be laid on each other, in words. */
+export const WHY_NOT: Record<NoSuperposition["none"], string> = {
+  "no place": "One of the two has an atom without coordinates",
+  "too few in common": "Too little in common to lay one on the other, hydrogens and water aside",
+  "too few chosen": "Too few atoms are chosen to go by: three at the least, or of a chain three residues",
+  "not in the other": "The other has fewer than three of the atoms chosen",
+  "ligand and residues": "A ligand goes by itself: its atoms alone, or three residues or more",
+  "in a line": "The atoms to go by are in a line, and any turn about it would fit as well",
+  "mirror images": "Mirror images, and no turn lays one on the other",
+  "sequences unlike": "No two of their chains are alike enough in sequence, or in a protein's fold",
+  "not all compared": "Nothing in common was found, but they are too large to be compared whole",
+};
+
+/**
+ * What is said where some, or all, of the structures asked for could not be laid (`left`, each of those: its title, and why; `of`, how many
+ * were asked). For more reasons than one, whose each is: by their titles, or where one has none, how many.
+ */
+export function notLaidWords(left: readonly { title?: string; none: NoSuperposition["none"] }[], of: number): string | null {
+  if (!left.length) return null;
+  const reasons = [...new Set(left.map((x) => x.none))];
+  const whose = (none: NoSuperposition["none"]) => {
+    const those = left.filter((x) => x.none === none);
+    return those.every((x) => x.title) ? those.map((x) => x.title).join(", ") : `${those.length} of them`;
+  };
+  const why = reasons.length === 1 ? WHY_NOT[reasons[0]] : reasons.map((r) => `${whose(r)}: ${WHY_NOT[r][0].toLowerCase()}${WHY_NOT[r].slice(1)}`).join(". ");
+  return left.length === of ? `Not superposed. ${why}.` : `${left.length} of ${of} not superposed. ${why}.`;
 }
