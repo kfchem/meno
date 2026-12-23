@@ -12,11 +12,14 @@ import { givenKept, keepGiven } from "../chem/givenKept";
 import { changesCounted } from "../conversation/changesSaid";
 import { bondKindMenu, type BondKindName } from "../utils/bondKinds";
 import { linkOf, signatureOf } from "../utils/drawnLink";
+import { atomAs } from "../utils/atomAs";
 import { groupShape } from "../utils/groupShape";
 import { bondAs, readMarks } from "../utils/readMarks";
 import { BEFORE_THE_EDIT, collectionHash, drawingKey, drawnHash, drawnKey, hash, numberingKey, recordNow, recordOn, type SetEntry } from "./entries";
 import { inputKey, stateOf } from "./flow";
+import { runMeno } from "./meno";
 import { addSet, addStep, connect } from "./model";
+import { numberedLike } from "../../../../lib/chem/referenceNumbering";
 
 const bond = (id: number, a: number, b: number, order: Bond["order"], more: Partial<Bond> = {}): Bond => ({ id, a, b, order, stereo: "none", ...more });
 /** Two metals joined by a triple bond, a chlorine on each (atoms 1 to 4, the bond 12); and beside them a nitrile, one of its bonds wedged (5 to 9). */
@@ -125,7 +128,15 @@ describe("the other keys of a structure", () => {
     expect(keyOf(in3d(true))).not.toBe(keyOf(in3d(false)));
     const entry = (m: Molecule3D) => ({ atoms: m.atoms, bonds: m.bonds }) as SetEntry;
     expect(numberingKey([entry(in3d(true))])).not.toBe(numberingKey([entry(in3d(false))]));
+    expect(numberedLike(in3d(true), [in3d(true), in3d(false)]).map((r) => "order" in r)).toEqual([true, false]);
+    // (Duplicates sets aside one of two alike, and never one of the other bond at the same places)
+    const kept = (...ms: Molecule3D[]) => {
+      const out = runMeno("duplicates", ms.map((m, i) => ({ ...entry(m), compound: i, number: 1, xyz: m.atoms.flatMap((a) => [a.x, a.y, a.z]) }) as SetEntry), "molecules");
+      return "kept" in out ? out.kept.length : out;
+    };
+    expect([kept(in3d(true), in3d(true)), kept(in3d(true), in3d(false))]).toEqual([1, 2]);
     expect(groupShape(four, METALS)).not.toBe(groupShape(PAGE, METALS));
+    expect(atomAs(PAGE.atoms[1], four.bonds)).not.toBe(atomAs(PAGE.atoms[1], PAGE.bonds));
     expect(bondAs(four.bonds[1])).not.toBe(bondAs(PAGE.bonds[1]));
     const read = (m: Model): Model => ({ ...m, bonds: m.bonds.map((b) => (b.id === 12 ? { ...b, unsure: { as: bondAs(PAGE.bonds[1]), said: ["read so"] } } : b)) }) as never;
     expect(readMarks(read(PAGE)).bonds.has(12)).toBe(true);

@@ -413,6 +413,13 @@ describe("a rewrite with a quadruple bond", () => {
     expect(bondMade(pair(true), "[Re:1]#[Re:2]")).toEqual([{ id: 3, a: 1, b: 2, order: 3, stereo: "none" }]);
     const four = pair(true);
     expect(bondMade(four, "[Re:1]$[Re+:2]")[0]).toBe(four.bonds[0]);
+    // (a label written for its H is its element's once its bond is another, as a quadruple one is)
+    const alkyne: Model = { ...pair(false), atoms: pair(false).atoms.map((a) => ({ ...a, el: a.id === 1 ? "CH" : "C" })) };
+    const label = (text: string) => {
+      const d = rewritten(alkyne, 10, [1, 2], "structure:1", text, { room: null, roomSaid: "", inFrame: [] });
+      return d.ok ? d.edit.atoms.find((a) => a.id === 1)?.el : `${d.said} ${d.more}`;
+    };
+    expect(label("[C:1]$[C:2]")).toBe("C");
   });
 });
 

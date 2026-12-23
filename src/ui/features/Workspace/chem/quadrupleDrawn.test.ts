@@ -259,6 +259,15 @@ describe("a quadruple bond in a MOL or SD file", () => {
       }
     });
 
+    it("goes once the bond is given another kind of the same order", () => {
+      for (const kind of ["dative", "bold", "wavy"] as const) {
+        const p = page(read(madeSingle("Cl[Mo]$[Mo]Cl", version)));
+        const el = (id: number) => p.st().model.atoms.find((a) => a.id === id)!.el;
+        bondKindMenu(p.st(), p.st().model.bonds.find((b) => el(b.a) === "Mo" && el(b.b) === "Mo")!.id)!.choose(kind);
+        expect([p.st().model.bonds.map((b) => b.order), says(p.st().model)], kind).toEqual([[1, 1, 1], 0]);
+      }
+    });
+
     it("goes with the bond taken away and drawn anew; and stays, as data, while another bond is changed", () => {
       const p = page(read(madeSingle("Cl[Mo]$[Mo]Cl", version)));
       const el = (id: number) => p.st().model.atoms.find((a) => a.id === id)!.el;

@@ -26,7 +26,7 @@ import { readSmiles, SmilesError, type Smiles, type SmilesRead } from "../../../
 import { smilesInput } from "../../../../lib/layout/smilesInput";
 import { layout2D } from "../../../../lib/layout/engine";
 import { key, perceive, type LayoutInput } from "../../../../lib/layout/perceive";
-import { isQuadruple } from "../../../../lib/chem/perception/graph";
+import { isQuadruple, orderSaid } from "../../../../lib/chem/perception/graph";
 import { placeStereo, type Wedge } from "../../../../lib/layout/stereo";
 import { readStereo, sameConfiguration } from "../../../../lib/layout/drawn";
 import { identity, unitsOf, type IdentityInput } from "../../../../lib/chem/identity";
