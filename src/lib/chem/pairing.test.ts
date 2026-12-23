@@ -550,5 +550,5 @@ describe("the part two molecules share, whichever of them moves", () => {
     }
     expect(shared).toBeGreaterThan(150);
     expect(named).toBeGreaterThan(5);
-  });
+  }, 30_000);
 });

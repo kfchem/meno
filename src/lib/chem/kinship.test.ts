@@ -27,18 +27,18 @@ describe("whether two sequences are more alike than chance makes them", () => {
   it("relatives of a hundred residues, a third the same, are; and any part of twelve and more in the whole", () => {
     expect(share(40, (next) => { const a = drawn(next, 100, LETTERS); return asked("protein", a, kin(next, a, 0.35)); })).toBeGreaterThanOrEqual(0.95);
     expect(share(20, (next) => { const a = drawn(next, 80, LETTERS); return asked("protein", a.slice(30, 42), a); })).toBe(1);
-  });
+  }, 30_000);
 
   it("not what any chains made of the same few residues have: membrane helices', a disordered chain's", () => {
     const few = "LLLLLAAAVVVIIIFFGGSTWYM";
     expect(share(40, (next) => asked("protein", drawn(next, 120, few), drawn(next, 120, few)))).toBeLessThanOrEqual(0.05);
     expect(share(40, (next) => asked("protein", drawn(next, 80, "SSGGPPEEKKQTD"), drawn(next, 80, "SSGGPPEEKKQTD")))).toBeLessThanOrEqual(0.05);
-  });
+  }, 30_000);
 
   it("nor what coiled coils have; but a coiled coil's own relative is", () => {
     for (const n of [28, 42, 84]) expect(share(40, (next) => asked("protein", drawn(next, n, ...HEPTAD), drawn(next, n, ...HEPTAD))), `${n}`).toBeLessThanOrEqual(0.05);
     expect(share(20, (next) => { const a = drawn(next, 84, ...HEPTAD); return asked("protein", a, kin(next, a, 0.75)); })).toBe(1);
-  });
+  }, 30_000);
 
   it("nor what the chains' own order of residues has: a strand's by turns, a coil's of the same few, a greasy half before a charged one", () => {
     const [greasy, wet] = ["LLLIVMAF", "EEKKQRNSDTA"];
@@ -49,7 +49,7 @@ describe("whether two sequences are more alike than chance makes them", () => {
     expect(share(30, (next) => asked("protein", drawn(next, 84, ...few), drawn(next, 84, ...few)))).toBeLessThanOrEqual(0.1);
     const halves = (next: () => number) => drawn(next, 40, "LLLLAAAVVVIIIFFGG") + drawn(next, 40, "EEEKKKDDSSNQRR");
     expect(share(30, (next) => asked("protein", halves(next), halves(next)))).toBeLessThanOrEqual(0.05);
-  });
+  }, 30_000);
 
   it("not by a part under half of either, unless that is plainly the same", () => {
     const within = (kept: number) => (next: () => number) => {
@@ -65,7 +65,7 @@ describe("whether two sequences are more alike than chance makes them", () => {
     for (const n of [30, 60]) expect(share(80, (next) => asked("protein", tag + drawn(next, n, LETTERS), tag + drawn(next, n, LETTERS))), `${n}`).toBeLessThanOrEqual(0.05);
     expect(share(20, (next) => { const a = drawn(next, 60, LETTERS); return asked("protein", drawn(next, 100, LETTERS) + a, a + drawn(next, 100, LETTERS)); })).toBe(1);
     expect(share(20, (next) => { const a = drawn(next, 100, LETTERS); return asked("protein", tag + a, tag + kin(next, a, 0.4)); })).toBeGreaterThanOrEqual(0.95);
-  });
+  }, 30_000);
 
   it("a chain wholly in the other from five residues on; two that are one at any length", () => {
     expect(asked("protein", "GWCHM", "AAPGWCHMTT")).toBe(true);

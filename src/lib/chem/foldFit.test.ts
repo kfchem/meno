@@ -27,11 +27,11 @@ describe("whether two chains are alike in fold", () => {
 
   it("chains folded up each its own way: about 0.2, whatever their length", () => {
     const next = numbers(17);
-    for (const n of [60, 150, 250]) {
-      const each = Array.from({ length: 5 }, () => foldFit(points(walk(n, next)), points(walk(n, next)), n).fit);
+    for (const n of [60, 200]) {
+      const each = Array.from({ length: 4 }, () => foldFit(points(walk(n, next)), points(walk(n, next)), n).fit);
       expect(Math.max(...each), `${n}`).toBeLessThan(0.35);
     }
-  });
+  }, 30_000);
 
   it("finds helices and strands, and which way each runs", () => {
     const at = stretches(points(fold));

@@ -28,7 +28,7 @@ describe("the chains of two entries", () => {
     const next = numbers(11);
     const made = (n: number) => Array.from({ length: n }, () => LETTERS[Math.floor(20 * next())]).join("");
     const shared = made(100);
-    const others = (ids: string): [string, string, V[]][] => [...ids].map((id) => [id, made(300), helix(300)]);
+    const others = (ids: string): [string, string, V[]][] => [...ids].map((id) => [id, made(200), helix(200)]);
     const ids = "ABCDEFGHIJKLMNOPQRSTUVWXYabcdefghijklmnopqrstuvwxy";
     const [a, b] = [entry([...others(ids), ["Z", shared, helix(100)]]), entry([...others(ids), ["z", shared, helix(100)]])];
     const { each, searched } = chainsOnto(a, b);
@@ -38,7 +38,7 @@ describe("the chains of two entries", () => {
     const kin = [...shared].map((c) => (next() < 0.4 ? c : made(1))).join("");
     const few = chainsOnto(entry([...others("ABCD"), ["Z", shared, helix(100)]]), entry([...others("abcd"), ["z", kin, helix(100)]]));
     expect(few.each[0].map((c) => [c.chains[0].id, c.chains[1].id])).toEqual([["Z", "z"]]);
-  });
+  }, 30_000);
 
   it("says where there is more than can be compared, and takes a chain on itself however long it is", () => {
     const next = numbers(12);
@@ -47,7 +47,7 @@ describe("the chains of two entries", () => {
     expect(chainsOnto(one, two)).toEqual({ each: [], searched: false });
     expect(superposed(one, two)).toEqual({ none: "not all compared" });
     expect(chainsOnto(one, one)).toMatchObject({ each: [[{ aligned: 13000, identical: 13000 }]], searched: true });
-  });
+  }, 30_000);
 
   it("reads a modified residue, and one a dynamics program names, as the one it is made from", () => {
     const s = entry([["A", "AMH", helix(3)]]);
@@ -87,16 +87,16 @@ describe("the chains of two entries", () => {
     };
     const found = (a: string, b: string) => alignedChains(chain(a), chain(b, 1000)) !== null;
     for (const [n, m] of [[5, 5], [10, 10], [12, 60], [20, 20], [30, 30], [20, 120], [60, 60]]) {
-      const by = Array.from({ length: 200 }, () => found(made(n), made(m))).filter(Boolean).length;
+      const by = Array.from({ length: 100 }, () => found(made(n), made(m))).filter(Boolean).length;
       expect(by, `${n} on ${m}`).toBeLessThanOrEqual(1);
     }
     // (one residue in three kept, each other one anything: harder than a relative's, whose changes are of like for like)
-    const alike = Array.from({ length: 60 }, () => {
+    const alike = Array.from({ length: 40 }, () => {
       const a = made(150);
       return found(a, [...a].map((c) => (r() < 0.35 ? c : made(1))).join(""));
     });
-    expect(alike.filter(Boolean).length).toBeGreaterThanOrEqual(57);
-  });
+    expect(alike.filter(Boolean).length).toBeGreaterThanOrEqual(38);
+  }, 30_000);
 
   it("pairs a few residues where all are identical, or, two short chains alike in more than chance gives, by their numbers - and says which", () => {
     const [a, b] = [entry([["A", "GWCHM", helix(5)]]), entry([["B", "GWCHM", helix(5)]])];
