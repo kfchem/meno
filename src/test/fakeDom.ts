@@ -28,8 +28,6 @@ export class FakeNode {
     this.tagName = this.nodeName;
     this.style.setProperty = (k, v) => void (this.style[k] = v);
   }
-  /** (nothing has the keyboard here: a field asked to take it does not) */
-  focus() {}
   get parentElement(): FakeNode | null {
     return this.parentNode && this.parentNode.nodeType === 1 ? this.parentNode : null;
   }
@@ -93,6 +91,8 @@ export class FakeNode {
   }
   addEventListener(): void {}
   removeEventListener(): void {}
+  // (a field given the focus as it is put in: nothing here has it)
+  focus(): void {}
   contains(other: FakeNode | null): boolean {
     for (let n = other; n; n = n.parentNode) if (n === this) return true;
     return false;

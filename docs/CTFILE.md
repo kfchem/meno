@@ -410,7 +410,8 @@ Meno's, by one rule (`SettingsPanel/dictionarySearch` `finds`): what is
 typed within a label, another way it is written, its name or its SMILES,
 capitals or not. One being changed stays while it is, whatever is typed,
 and one saved that the search does not find lets the search go, so that it
-is seen.
+is seen. The templates under them (docs/EDITOR-2D.md, *Templates*) are
+narrowed alike, by their names.
 
 Read by rule, besides, as whole molecules:
 
@@ -559,7 +560,8 @@ abbreviation…* in its menu takes its structure (written by Meno's own
 SMILES writer, `writeSmiles`), and shows the atoms as the new label unless
 asked not to. A label of one's own may not be an element's symbol, nor one
 that already means something - Meno's, one put together by rule, or
-another of one's own - as IUPAC (GR-2.2) does not accept either. Once
+another of one's own - as IUPAC (GR-2.2) does not accept either; nor the
+name of a template of one's own (docs/EDITOR-2D.md, *Templates*). Once
 saved it is known as Meno's own are, and stands behind O, S or NH and in an
 ester as a group does.
 

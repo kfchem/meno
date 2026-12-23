@@ -66,6 +66,14 @@ page; a talk is a way through it.
 - **Its menu**: *Present from here*, earlier, later, *Show the page around
   it* (ticked when it does), *Cut*, *Copy*, Delete; *Shape*, one row saying
   16:9 or 4:3 that eases open to both, *Select what is on it*, *Export…*.
+- **Select what is on it** selects the slide with what lies on it, each
+  taken as a box drawn round the slide takes it: structures by their atoms;
+  molecules in 3D, words, pictures, PDFs, writing by hand, shapes,
+  workflows' parts and conversations by their middles; a reaction's arrow
+  or a catalytic cycle standing wholly on it, one that reaches past its
+  edge left where it is; and the slides wholly within it. An
+  electron-pushing arrow is not selected for itself: it goes with the atoms
+  it is drawn between (`store/slices/slidesSlice.ts`, `selectOnSlide`).
 - **Saved** in the workspace's file, in the talk's order (`slides` in
   `workspace.json`; docs/FILE-IO.md), and carried by Meno's own record on
   the clipboard. Fit (Ctrl/Cmd+1) takes them in.

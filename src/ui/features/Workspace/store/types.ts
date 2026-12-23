@@ -20,7 +20,7 @@ import type { CyclePatch, ImportedScheme, LabelDrawnOut, MarkOf, MarkPlaces, Rel
 import type { SetHolds, SetKind, StepKind } from "../workflow/kinds";
 import type { OptionValues } from "../../../../lib/options";
 import type { Bound } from "../../../../lib/boundOptions";
-import type { ArrowCorner, ArrowForm, ArrowKind, ArrowLook, ArrowWeight } from "../../../../lib/chem/reactionArrow";
+import type { ArrowCorner, ArrowForm, ArrowKind, ArrowLonger, ArrowLook, ArrowWeight } from "../../../../lib/chem/reactionArrow";
 import type { ArrowWords, WordsMark } from "../../../../lib/chem/captions";
 import type { ShapeGeometry, ShapeKind } from "../../../../lib/chem/shapes";
 import type { Cycle, CycleBranch, WordsBeyond } from "../../../../lib/chem/cycle";
@@ -34,7 +34,7 @@ import type { Stroke, StrokeNode } from "../utils/stroke";
 import type { StyleChoice } from "../../../../lib/chem/style";
 import type { Workspace3D } from "../../../../lib/chem/workspaceStyle3d";
 import type { Role3D } from "../../../../lib/chem/style3d";
-import type { Biopolymer } from "../../../../lib/chem/biopolymer";
+import type { Biopolymer, ChainsChange, ChainsDrawn } from "../../../../lib/chem/biopolymer";
 import type { BondChem, ParsedAtom, ParsedBond } from "../../../../lib/chem/molecule";
 import type { Workspace } from "../utils/workspace";
 import type { CalcInfo, Unmarked } from "../../../../lib/calc/output";
@@ -311,11 +311,12 @@ export type ArrowAtomMap = {
    */
   pairs?: { before: number[]; after: number[] };
 };
-/** A change to an arrow's form and colour: each said is set - its kind, its heads (1 or 2), an equilibrium's full heads, dashes, weight, corners (none: straight) and colour - null or "regular" taking what it set away. */
+/** A change to an arrow's form and colour: each said is set - its kind, its heads (1 or 2), an equilibrium's full heads and which of its lines is the longer, dashes, weight, corners (none: straight) and colour - null, "even" or "regular" taking what it set away. */
 export type ArrowFormPatch = {
   kind?: ArrowKind | null;
   heads?: 1 | 2;
   full?: boolean;
+  longer?: ArrowLonger | "even";
   dash?: boolean;
   weight?: ArrowWeight | "regular";
   corners?: ArrowCorner[] | null;
@@ -656,6 +657,13 @@ export type Molecule3D = {
   magnified?: number;
   /** Its atoms' names and residues and its secondary structure, where it is a PDB entry's chains: drawn as ribbons (lib/chem/biopolymer). */
   biopolymer?: Biopolymer;
+  /**
+   * What the chemist has chosen to see of its chains - their ribbon, their
+   * atoms - in each of the 3D style's two looks (docs/WORKSPACE.md,
+   * *Ribbons*); unset, as the look has them. The two are kept apart, so that
+   * going from one look to the other and back changes neither.
+   */
+  chainsDrawn?: Partial<Record<Look3D, ChainsDrawn>>;
   /**
    * Its bonds' orders, where its file gives none - coordinates alone: an
    * XYZ file, a calculation's output, a PDB entry (its ligands; its chains'
@@ -1730,6 +1738,8 @@ export type EditorState = {
   setLook3d: (ids: number[], look: Look3D) => void;
   /** Molecules in 3D shown `k` times as large as they are, each about its own place (docs/WORKSPACE.md, *Magnified display*): one step - a drag's run of them in one `gesture`. */
   setMagnified3d: (ids: number[], k: number, gesture?: string) => void;
+  /** What is seen of PDB entries' chains chosen, in the look each is drawn in (lib/chem/biopolymer `chainsChanged`): one step. */
+  setChainsDrawn: (ids: number[], change: ChainsChange) => void;
   /**
    * Structures in 2D - each holding one of `atoms` - and molecules in 3D shown
    * `k` times as large as they are, each about its own centre, in one step - a
