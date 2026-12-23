@@ -1,6 +1,7 @@
 /**
  * A press on a molecule in 3D that asks for the menu (Molecules3D): on a Mac
- * a Ctrl-click is the system's own right-click, so it leaves the atoms
+ * a Ctrl-click is the system's own right-click, heard here as one
+ * (utils/ctrlPress, test/macCtrl), so it leaves the atoms
  * selected in the molecule as they are and turns nothing - the menu it opens
  * measures them - and notes the atom it is on, what the menu is about.
  * Elsewhere a Ctrl-click takes the molecule into the selection, as before.
@@ -21,6 +22,7 @@ import { measured } from "../../../../testing/timeouts";
 import type { Molecule3D } from "../store/types";
 import type { FrontPart } from "./frontPart";
 import Molecules3D from "./Molecules3D";
+import { heardOnMac } from "../../../../test/macCtrl";
 
 const platform = vi.hoisted(() => ({ mac: true }));
 vi.mock("../../../../lib/doc/shortcuts", async (actual) => {
@@ -116,7 +118,12 @@ async function chainChosen(chosen: number[] = [0, 1, 2], molecules = [CHAIN]) {
     const [x0, y0] = [400 + (how.x ?? 0), 300 + (how.y ?? 0)];
     const button = how.button ?? 0;
     const at = (type: string, x: number) => ({ type, button, buttons: type === "pointerup" ? 0 : button === 2 ? 2 : 1, ctrlKey: !!how.ctrl, metaKey: false, shiftKey: false, altKey: false, clientX: x, clientY: y0, pointerId: 1, pointerType: "mouse", timeStamp: 1, stopPropagation: () => undefined, preventDefault: () => undefined });
-    const fire = (type: string, x: number) => act(() => void (listeners.get(type) ?? []).forEach((f) => f(at(type, x))));
+    // (as the page hears it, on the system the press is on)
+    const told = heardOnMac();
+    const fire = (type: string, x: number) => {
+      const e = platform.mac && how.ctrl ? told(type, at(type, x)) : at(type, x);
+      act(() => void (listeners.get(type) ?? []).forEach((f) => e && f(e)));
+    };
     fire("pointerdown", x0);
     // (a drag: the first move takes the press up, the next turns or moves)
     if (by) fire("pointermove", x0 + by / 2);
@@ -124,6 +131,7 @@ async function chainChosen(chosen: number[] = [0, 1, 2], molecules = [CHAIN]) {
     how.before?.();
     if (by && how.before) fire("pointermove", x0 + 2 * by);
     fire("pointerup", x0 + by);
+    if (button === 0 && !by) fire("click", x0);
   };
   /** What the light under the pointer finds there: the first of the scene the pointer's ray meets. */
   const lit = (x: number, y: number) => {

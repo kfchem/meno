@@ -3,7 +3,6 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { bondRadiusOf, type Style3D } from "../../../../lib/chem/style3d";
 import { MOV_PX } from "../constants";
-import { asksForMenu, IS_MAC } from "../../../../lib/doc/shortcuts";
 import { useEditor, useEditorStore } from "../store";
 import type { Molecule3D, Turn3D } from "../store/types";
 import { lookOf, onMolecule, poseOf, solidOf } from "../utils/molecule3d";
@@ -117,7 +116,7 @@ export default function HeldViews3D({
       invalidate();
     };
     const onDown = (e: PointerEvent) => {
-      if (turning || e.button !== 0 || asksForMenu(e, IS_MAC)) return;
+      if (turning || e.button !== 0) return;
       const id = hit(e);
       if (id == null) return;
       e.stopPropagation();

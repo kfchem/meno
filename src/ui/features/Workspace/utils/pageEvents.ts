@@ -1,5 +1,4 @@
 import { events as pointerEvents } from "@react-three/fiber";
-import { asksForMenu, IS_MAC } from "../../../../lib/doc/shortcuts";
 
 /** A box on the screen, in CSS pixels, as getBoundingClientRect gives one. */
 type Box = { left: number; top: number; width: number; height: number };
@@ -24,31 +23,11 @@ export function pointerOver(clientX: number, clientY: number, canvas: Box): [x: 
  * The page canvas's pointer events: React Three Fiber's own, but where the
  * pointer is worked out from the screen (`pointerOver`), the same for an
  * event the system made and one Meno did, and whatever element it came to.
- *
- * A press that asks for the menu - a Mac's Ctrl-press, its right-click - is
- * nothing on the page but the menu's: no part of it is pressed, dragged,
- * added to the selection or clicked by it, whatever kind it is and whatever
- * it does with Ctrl elsewhere. The event itself goes on, for the menu.
  */
 export const pageEvents: typeof pointerEvents = (store) => {
   const own = pointerEvents(store);
-  let menus = false;
-  /** `hear`, but for what comes of a press that is the menu's. */
-  const clicked = (hear: (event: never) => void) => (event: Event) => {
-    if (!menus) hear(event as never);
-  };
-  const handlers = own.handlers && {
-    ...own.handlers,
-    onPointerDown: (event: Event) => {
-      menus = asksForMenu(event as PointerEvent, IS_MAC);
-      if (!menus) own.handlers!.onPointerDown(event as never);
-    },
-    onClick: clicked(own.handlers.onClick),
-    onDoubleClick: clicked(own.handlers.onDoubleClick),
-  };
   return {
     ...own,
-    handlers,
     compute(event, state) {
       const [x, y] = pointerOver(event.clientX, event.clientY, state.gl.domElement.getBoundingClientRect());
       state.pointer.set(x, y);

@@ -12,10 +12,11 @@ import { longPressMs } from "../longPress";
 import { Atoms2D } from "./Atoms2D";
 import BondsPick2D from "./BondsPick2D";
 import { MarkHold } from "./MarkHold2D";
+import { heardOnMac } from "../../../../test/macCtrl";
 
-// On a Mac a Ctrl-press is the system's right-click (lib/doc/shortcuts `asksForMenu`): on an atom or a bond it is the right press's -
-// its menu, or dragged an electron-pushing arrow from it (utils/rightDrag) - and so it presses, selects and drags nothing of the atom's
-// or the bond's own, through the real Atoms2D and BondsPick2D; off a Mac, Ctrl and a press is the main press it always was.
+// On a Mac a Ctrl-press is the system's right-click, and is heard on the page as one (utils/ctrlPress): on an atom or a bond it is the
+// right press's - its menu, or dragged an electron-pushing arrow from it (utils/rightDrag) - and so it presses, selects and drags nothing
+// of the atom's or the bond's own, through the real Atoms2D and BondsPick2D; off a Mac, Ctrl and a press is the main press it always was.
 // And with Option, a Mac's copy key, held, a press kept still as long as a long press and then dragged is one drag, of a copy: not
 // a copy's and a move's at once.
 
@@ -121,19 +122,24 @@ async function page(layerOf: ReactElement | ((ids: { a: number; b: number; o: nu
     if (!handlers && h?.onPointerDown && ((x as THREE.InstancedMesh).isInstancedMesh || mark)) handlers = h;
   });
   const at = { x: 400, y: 300 };
-  const pointer = (x: number, buttons: number, keys: object = { ctrlKey: true }) => ({ clientX: x, clientY: at.y, button: 0, buttons, pointerId: 1, altKey: false, shiftKey: false, metaKey: false, ctrlKey: false, preventDefault: () => undefined, ...keys });
+  // (each event as the page hears it, on the system the press is on)
+  const told = heardOnMac();
+  const pointer = (type: string, x: number, buttons: number, keys: object = { ctrlKey: true }): object => {
+    const e = { clientX: x, clientY: at.y, button: type === "pointermove" ? -1 : 0, buttons, pointerId: 1, altKey: false, shiftKey: false, metaKey: false, ctrlKey: false, preventDefault: () => undefined, ...keys };
+    return platform.mac ? told(type, e)! : e;
+  };
   /** A Ctrl-press on the thing of index `index` in its layer, at `point` on the page, dragged 60 px across and let go. */
   let stopped = false;
   const drag = async (index: number, point: { x: number; y: number }, keys: object, still = 0) => {
-    await act(async () => fire("pointerdown", pointer(at.x, 1, keys)));
-    await act(async () => handlers!.onPointerDown!({ instanceId: index, point, pointerId: 1, stopPropagation: () => void (stopped = true), nativeEvent: pointer(at.x, 1, keys) }));
+    await act(async () => fire("pointerdown", pointer("pointerdown", at.x, 1, keys)));
+    await act(async () => handlers!.onPointerDown!({ instanceId: index, point, pointerId: 1, stopPropagation: () => void (stopped = true), nativeEvent: pointer("pointerdown", at.x, 1, keys) }));
     if (still) await act(async () => void vi.advanceTimersByTime(still));
     for (let i = 1; i <= 6; i++) {
-      await act(async () => fire("pointermove", pointer(at.x + 10 * i, 1, keys)));
+      await act(async () => fire("pointermove", pointer("pointermove", at.x + 10 * i, 1, keys)));
       await act(async () => void vi.advanceTimersByTime(20));
     }
-    await act(async () => fire("pointerup", pointer(at.x + 60, 0, keys)));
-    await act(async () => handlers!.onPointerUp?.({ instanceId: index, pointerId: 1, stopPropagation: () => undefined, nativeEvent: pointer(at.x + 60, 0, keys) }));
+    await act(async () => fire("pointerup", pointer("pointerup", at.x + 60, 0, keys)));
+    await act(async () => handlers!.onPointerUp?.({ instanceId: index, pointerId: 1, stopPropagation: () => undefined, nativeEvent: pointer("pointerup", at.x + 60, 0, keys) }));
     await act(async () => void vi.advanceTimersByTime(DOUBLE_CLICK_MS + 400));
   };
   const ctrlDrag = (index: number, point: { x: number; y: number }) => drag(index, point, { ctrlKey: true });
@@ -141,10 +147,10 @@ async function page(layerOf: ReactElement | ((ids: { a: number; b: number; o: nu
   const optionHeldDrag = (index: number, point: { x: number; y: number }) => drag(index, point, { altKey: true }, longPressMs() + 100);
   /** A Ctrl-click, no move, on the thing of index `index` in its layer, at `point` on the page. */
   const ctrlClick = async (index: number, point: { x: number; y: number }) => {
-    await act(async () => fire("pointerdown", pointer(at.x, 1)));
-    await act(async () => handlers!.onPointerDown!({ instanceId: index, point, pointerId: 1, stopPropagation: () => undefined, nativeEvent: pointer(at.x, 1) }));
-    await act(async () => fire("pointerup", pointer(at.x, 0)));
-    await act(async () => handlers!.onPointerUp?.({ instanceId: index, pointerId: 1, stopPropagation: () => undefined, nativeEvent: pointer(at.x, 0) }));
+    await act(async () => fire("pointerdown", pointer("pointerdown", at.x, 1)));
+    await act(async () => handlers!.onPointerDown!({ instanceId: index, point, pointerId: 1, stopPropagation: () => undefined, nativeEvent: pointer("pointerdown", at.x, 1) }));
+    await act(async () => fire("pointerup", pointer("pointerup", at.x, 0)));
+    await act(async () => handlers!.onPointerUp?.({ instanceId: index, pointerId: 1, stopPropagation: () => undefined, nativeEvent: pointer("pointerup", at.x, 0) }));
     await act(async () => void vi.advanceTimersByTime(DOUBLE_CLICK_MS + 400));
   };
   const placed = () => st().model.atoms.map((x) => [x.x, x.y]);

@@ -17,17 +17,9 @@ import { heldViewId, viewShown } from "../workflow/heldView";
 import { placeResults, type RunWith } from "../workflow/run";
 import { Part, PointerPage, pageEvent } from "../../../../test/pointerPage";
 import HeldViews3D from "./HeldViews3D";
+import { macWindow } from "../../../../test/macCtrl";
 
 vi.mock("../../../../lib/calc/workers", () => ({ readerClient: () => Promise.reject(new Error("no workers in tests")) }));
-
-// (the system a press is on, whatever system the tests run on)
-const platform = vi.hoisted(() => ({ mac: true }));
-vi.mock("../../../../lib/doc/shortcuts", async (actual) => ({
-  ...(await actual<typeof import("../../../../lib/doc/shortcuts")>()),
-  get IS_MAC() {
-    return platform.mac;
-  },
-}));
 
 // (each molecule and each stack chip drawn, and what it was told)
 const drawn = vi.hoisted(() => ({ molecules: [] as Record<string, unknown>[], chips: [] as Record<string, unknown>[], mounted: [] as number[] }));
@@ -86,7 +78,6 @@ afterEach(async () => {
   drawn.chips.length = 0;
   drawn.mounted.length = 0;
   vi.unstubAllGlobals();
-  platform.mac = true;
 });
 
 const extentOf: RunWith["extentOf"] = () => ({ x0: -1, x1: 1, y0: -1, y1: 1 });
@@ -215,9 +206,10 @@ describe("a view's molecule under the pointer", () => {
   });
 
   it("is not turned by a Mac's Ctrl-press, which asks for the menu - and is by one elsewhere", async () => {
+    const off = macWindow(win, canvasPart);
     const mac = await turned({ ctrlKey: true });
     expect(mac.st().turns3d[mac.id]).toBeUndefined();
-    platform.mac = false;
+    off();
     const other = await turned({ ctrlKey: true });
     expect(other.st().turns3d[other.id]).toBeDefined();
   });

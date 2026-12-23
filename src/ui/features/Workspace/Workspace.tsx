@@ -1829,7 +1829,7 @@ function WorkspaceContent({
       for (const type of ["pointerdown", "pointermove", "pointerup"] as const) window.removeEventListener(type, note, true);
     };
   }, []);
-  // (any other press starts afresh - a Ctrl-click on a Mac that draws no arrow too, its menu opened as the system asks for it)
+  // (any other press starts afresh; a Mac's Ctrl-press comes here as the right press it is: utils/ctrlPress)
   const onRightDown = (e: React.PointerEvent<HTMLDivElement>) => {
     rightPress.current = rightPressDown<MenuTarget>(e, store.getState(), e.target === domRef.current, IS_MAC);
   };
@@ -1861,7 +1861,7 @@ function WorkspaceContent({
     const open = (target: MenuTarget | (() => MenuTarget)) => {
       const made = typeof target === "function" ? target : () => target;
       if (r?.down) r.pending = made; // macOS: open on the way up
-      else if (!r?.moved) setMenu(made()); // Windows, or a Ctrl-click on a Mac
+      else if (!r?.moved) setMenu(made()); // Windows: asked for as the button comes up
     };
     // (the menu of the thing right-clicked, always its kind's; not in the selection, it is selected alone first - whatever was
     //  selected let go, as a file browser does - so that the menu acts on it and says so (the maintainer, 2026-11-14:

@@ -217,8 +217,8 @@ and in particular:
     where it was last seen held, as soon as its button is found up: the
     pointer back with no button down, or pressed again, its capture lost
     with no release, or the window left (`watchReleases`, store/gesture,
-    heard on the window before all but whose a touch is: releasesFirst). A box
-    selects what it held then; a drag of the view, or of what is selected,
+    heard on the window before all but whose a touch is and which button a
+    press is: releasesFirst). A box selects what it held then; a drag of the view, or of what is selected,
     stays where it was taken, and the view never moves from where the
     pointer went out - it jumped there as the pointer came back, and
     followed it with no button down (the maintainer, 2026-12-10). The
@@ -513,14 +513,24 @@ molecule, for a measurement; a click elsewhere on the molecule leaves the
 selection as it is (a long press selects it whole). A right-click, or a press with two fingers,
 opens the menu for what is under the pointer; it waits for the button to
 come up, so a right drag is a move, not a menu - and so does a Ctrl-click
-on a Mac, wherever on the page it lands: the press is the right press's
-(`asksForMenu`), and chooses nothing, moves nothing and begins no box, as a
-press of the right button does.
+on a Mac, wherever on the page it lands: it is a right press there (*What a
+press does*, below).
 
 **What a press does**, on every kind of thing alike. A Mac's Ctrl-press is
-its right-click: no kind hears it as a press of its own - neither what is
-drawn in the scene (`utils/pageEvents`) nor a set, a step or a conversation
-(`pageGl/PageHits`) - and the menu comes. A drag is one undo step, however
+its right-click, on everything on the page and on the page itself: it
+chooses what the right button chooses, opens the same menu as the button
+comes up, and dragged moves the view, or draws an electron-pushing arrow, as
+a right drag does. The web view gives it as a press of the main button with
+Ctrl held, and at its end a click, which a right press never has. So it is
+told as the right button's before anything on the page hears it, by one
+listener on the window (`utils/ctrlPress`, put on by `ctrlPressFirst.ts`,
+the module main.tsx imports second): each event of the press says the right
+button and no Ctrl, from its going down to its coming up, though Ctrl is let
+go of first, and its click is heard by nothing - as a click on nothing it
+would let go of what the menu had just chosen. No kind of thing needs a rule
+of its own for it. A press in the menu, in a field typed into or in the
+column is let be. On Windows and Linux Ctrl and a press is the main
+button's, and adds to the selection. A drag is one undo step, however
 long the hand rests in it. Escape in it, or an undo, puts the page back as
 it was as the button went down, leaves no step, and the pointer moves
 nothing more until it is pressed again. And a press that changed nothing - a
@@ -3736,11 +3746,10 @@ All hover-based, as above.
     radical's doublet or triplet), full from any other atom or from a bond;
     the arrow's menu changes it after, as any arrow's. No menu opens after
     the drag; a right-click without moving opens the menu as before, as the
-    button comes up - on a Mac a Ctrl-click too, on an atom, its charge,
-    the tail of an arrow leaving it, or a bond. A right drag begun anywhere else - on empty space, a reaction
-    arrow, words, an R or S, an E or Z, a PDF, a picture, a card - or on a
-    molecule in 3D moves
-    the view as it always has, and a middle drag moves it from anywhere; a
+    button comes up - on a Mac a Ctrl-click too. A right drag begun anywhere
+    else - on empty space, a reaction arrow, words, an R or S, an E or Z, a
+    PDF, a picture, a card - or on a molecule in 3D moves the view as it
+    always has, and a middle drag moves it from anywhere; a
     pen's button rubs out as before, and in a talk nothing changes
     (`utils/rightDrag`).
   - Begun too from the menu of the atom or bond it leaves - *Electron-pushing

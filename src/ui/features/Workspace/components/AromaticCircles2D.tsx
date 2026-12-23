@@ -2,7 +2,6 @@ import * as THREE from "three";
 import * as React from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useMemo, useRef, useState, useEffect } from "react";
-import { asksForMenu, IS_MAC } from "../../../../lib/doc/shortcuts";
 import { useEditor, useEditorStore } from "../store";
 import { ringRested, ringUnder } from "./ringUnder";
 import {
@@ -202,7 +201,6 @@ export default function AromaticCircles2D() {
     };
     el.addEventListener("pointerleave", onLeave);
     const onClick = (e: MouseEvent) => {
-      if (asksForMenu(e, IS_MAC)) return;
       // recompute hit at click time
       const found = circleAt(e);
       if ((pendingToggleRef.current && found) || (found && dwelt())) {
@@ -214,7 +212,8 @@ export default function AromaticCircles2D() {
       }
     };
     const onPointerDownCapture = (e: PointerEvent) => {
-      if (!asksForMenu(e, IS_MAC) && circleAt(e) && dwelt()) {
+      // (the right button's opens the menu or moves the view, here as elsewhere)
+      if (e.button === 0 && circleAt(e) && dwelt()) {
         pendingToggleRef.current = true; // mark for click to handle once
         e.stopPropagation();
         e.preventDefault();
