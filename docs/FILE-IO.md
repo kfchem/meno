@@ -487,6 +487,12 @@ later reaches everyone who never touched it).
 - A value the user sets that is the default as it is then is not written:
   it is the default, and follows it if the default changes later. Only a
   value that differs from the default is kept as the user's own.
+- The templates a chemist keeps (`templates`; docs/EDITOR-2D.md,
+  *Templates*) are in it, each an id, a name and its drawing in the form a
+  copy writes (`recordText`), read as a copy is, so that one kept by an
+  earlier Meno is brought to the form of the day. One in a form of a later
+  Meno is kept as it is, shown in Settings as not read here, and put down by
+  no name. A file from before there were any has none.
 
 ## What is unclear today
 

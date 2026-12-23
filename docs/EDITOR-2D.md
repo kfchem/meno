@@ -599,12 +599,12 @@ which looks like no other part of Meno and was not shown in every view).
 |---|---|---|
 | An atom | charge one up, one down, clean up the part selected (2 or more atoms of one structure), an electron-pushing arrow from it, a fishhook from it, an arrow between atoms from it, colour; Delete | edit label, label side (one row: automatic, left, right, and above and below where the label has hydrogens; where the label has something to place), chain from here (where it can take a bond), unpaired electron (or none), expand an abbreviation, as typed (where it was read as something else), R/S shown or hidden (a stereocentre) |
 | A bond | its kind - single, double, triple, wedge, hashed wedge - and "more" (a second row, eased in, its icons as large as the first row's: wavy, bold, bold dashed, dashed, dative; shown at once where the bond is one of those), colour; Delete | an electron-pushing arrow from it, a fishhook from it, an arrow between atoms from it, crossing - in front, behind or no gap (one row; two bonds crossing), E/Z shown or hidden, a chair fused on it (a chair's bond) |
-| Whole structures selected, on one of them or the page beside them (*What a right-click gives*, below) | paste (on the page), clean up, 3D, colour, cut, copy; Delete | clean up with options (where an option can change something), add text (one structure), magnification, R/S, read as Fischer projection, flip chair or draw flat, make one structure, separate, atom maps, the figure it was read from, lay out as a grid or stack again (each where it applies; those about one structure only on one); then copy as SMILES, export, render, line up (one row; two or more things), turn over left to right and top to bottom, slide around this (these), print frame around this (these), box around this (these), use as input, save as abbreviation |
+| Whole structures selected, on one of them or the page beside them (*What a right-click gives*, below) | paste (on the page), clean up, 3D, colour, cut, copy; Delete | clean up with options (where an option can change something), add text (one structure), magnification, R/S, read as Fischer projection, flip chair or draw flat, make one structure, separate, atom maps, the figure it was read from, lay out as a grid or stack again (each where it applies; those about one structure only on one); then copy as SMILES, export, render, line up (one row; two or more things), turn over left to right and top to bottom, slide around this (these), print frame around this (these), box around this (these), use as input, save as abbreviation, save as template |
 | Atoms and bonds selected, part of a structure, and one of them right-clicked (or inside a ring they hold whole) | charge one up, one down (its atoms), the bonds' kind and "more", clean up this part, colour; Delete | unpaired electron (or none), magnification (one row); draw as chair, flip chair, draw flat - on the rings they hold whole |
 | An electron-pushing arrow | full head, fishhook (the one it has marked), colour; Delete | from: the charge or a lone pair (one row; from an atom with a negative charge and a lone pair), lone pair (where it leaves a lone pair: only an atom that has one, never an ammonium's N, a borohydride's B or a metal), bend as Meno does (where it was bent by hand) |
 | An arrow between atoms | colour; Delete | heads - at both ends, at the first end, at the second end or none; head - open or filled (each one row); dashed; lay as Meno does (where it was bent by hand) |
-| The page beside a selection of one kind (*What a right-click gives*, below) | paste; cut, copy, clean up and 3D (a drawing), colour; Delete selection | clean up with options (a drawing, where an option can change something), make one structure, an atom map, copy as SMILES, export, render, line up (one row; two or more things), turn over left to right and top to bottom, slide around this (these), print frame around this (these), box around this (these), combine into one PDF, use as input, save as abbreviation - each where it applies |
-| The selection of several kinds - added to the menu of any thing in it, and of empty space | cut, copy, after the thing's own icons; where the thing's own items do not reach the selection, and on empty space: clean up, 3D, colour; Delete selection | copy as SMILES, export, render, line up (one row; two or more things), turn over left to right and top to bottom, slide around these, print frame around these, box around these, combine into one PDF, use as input, save as abbreviation - each where it applies |
+| The page beside a selection of one kind (*What a right-click gives*, below) | paste; cut, copy, clean up and 3D (a drawing), colour; Delete selection | clean up with options (a drawing, where an option can change something), make one structure, an atom map, copy as SMILES, export, render, line up (one row; two or more things), turn over left to right and top to bottom, slide around this (these), print frame around this (these), box around this (these), combine into one PDF, use as input, save as abbreviation, save as template - each where it applies |
+| The selection of several kinds - added to the menu of any thing in it, and of empty space | cut, copy, after the thing's own icons; where the thing's own items do not reach the selection, and on empty space: clean up, 3D, colour; Delete selection | copy as SMILES, export, render, line up (one row; two or more things), turn over left to right and top to bottom, slide around these, print frame around these, box around these, combine into one PDF, use as input, save as abbreviation, save as template - each where it applies |
 | Inside a ring, whatever is selected elsewhere | colour | draw as chair (a flat six-ring; or why not), flip chair (a chair), draw flat (a ring with depth) - that ring alone |
 | Empty space, nothing selected | paste, select all | new text (in a tab's own workspace), present (with slides), fit, the texts, find in PDFs, drawing style, run all (with steps), stop all (while one runs) |
 | A molecule in 3D - "This molecule": right-clicked off its atoms and bonds, on its mark, or on it selected whole | the other look, turn once, cut, copy; Delete molecule | in groups, each where it applies: R/S and atom numbers of it, the kind of number (one row), all its conformers (or frames), frames are conformers; reset orientation, turn like its drawing; make it again, draw its formula, bond orders from the CCD (a PDB entry), from SMILES, estimated from distances (where they are unknown), add hydrogens, complete without hydrogens; join as conformers, lay out as a grid or stack again (one of a stack); its lists, its output; add text (where it has none of its own), render, magnification (one row), export, use as input |
@@ -661,8 +661,8 @@ or made an icon, it has none, and the icons after them close up. An
 item listed that does not apply is left out: a molecule's bond orders
 where they are known, say. With no atom or bond in the selection -
 molecules in 3D, words or shapes alone - what only a drawing has is left
-out of its menu: clean up, 3D, colour, copy as SMILES, turning over and
-save as abbreviation. With whole structures selected - every atom and bond of each, more than
+out of its menu: clean up, 3D, colour, copy as SMILES, turning over,
+save as abbreviation and save as template. With whole structures selected - every atom and bond of each, more than
 one atom or bond - an atom or a bond in them gives the structures' menu, which acts on
 them as a whole: what sets one atom's or one bond's own (charge, kind and
 order, label, an unpaired electron, a chain from it, an electron-pushing
@@ -1165,6 +1165,24 @@ It is drawn out, its atoms and bonds, never left as a label (document
 - A group drawn out by the field is the same atoms and bonds as one drawn
   by hand: a Clean-up afterwards may write a protecting group among them
   (Boc, TBS) by its label, as it does one drawn by hand.
+
+**A template's name typed in the field** (quickAddSmiles `fieldReadings`,
+utils/quickAddSmiles `templateTyped`, `putDownTemplate`; what a template is:
+*Templates*, below). Offered under the field by its name and formula, and
+put down on Enter as it was laid: whole, on its own, at the point aimed at,
+or beside what is there, selected, as one undo step.
+
+- Typed as the template was named, it is the first row, with whatever else
+  the text is after it: a pincer named PNP, then the SMILES of those three
+  letters. The name a chemist gave a drawing is taken to mean that drawing.
+- Typed in other capitals, it comes after what else the text is, so that a
+  template named "ph" never stands before phenyl: Ph is a group by its
+  capitals. Nothing else read, it is offered in any capitals. A letter of
+  the other width, from an input method, is the same letter.
+- With an atom or a bond selected, or under the pointer, it is put down on
+  its own too, as a molecule's name typed there is, and nothing is refused:
+  a template says nowhere which of its atoms would be joined.
+- Where a plugin looks names up, that row stays after it.
 
 **Quick Add** (the maintainer, 2026-10-08). A double-click on empty space
 opens, up and to the right of it, what can be put down there, each an
@@ -2040,7 +2058,7 @@ interface does under the press, its wider shadow drawn in to half.
     text, Fischer, a chair flipped or drawn flat, separate, a stack, an
     atom map - and nothing of the selection's - *Export…*, *Copy as
     SMILES*, *Line up*, turning over, *Slide around*, *Box around*, *Use as input*,
-    *Save as abbreviation…*. A ring's menu is its own whatever is selected
+    *Save as abbreviation…*, *Save as template…*. A ring's menu is its own whatever is selected
     elsewhere, *Draw as chair*, *Flip chair* and *Draw flat* on it alone (*Projections*, *On some rings*). An arrow, a "+", words, a shape and
     a cycle, which stand alone on the page, have *Cut* and *Copy*; an atom and a bond,
     parts of a structure, do not, and Ctrl/⌘+X and C still cut and copy
@@ -3928,6 +3946,39 @@ All hover-based, as above.
   perspective drawing, and any configuration it shows, is not kept: …"),
   never passing it over. A cage with no configuration of its own -
   adamantyl - is told so too: on the safe side.
+- Templates (the maintainer's ruling: a chemist's own skeletons only, none of
+  Meno's, and by name, with no panel of pictures to pick from). *Save as
+  template…*, beside *Save as abbreviation…* in a drawing's menu, keeps what
+  is selected by a name (`SaveTemplatePanel`, utils/templates); the name
+  typed in Quick Add's field puts it down again exactly as it was laid
+  (*A template's name typed in the field*, above).
+  - What it keeps is what a copy takes of the drawing (`partToCopy`): each
+    atom's place, the bonds as they are drawn - wedges, hashes, bold and
+    wavy - with the configuration, charges, isotopes, labels, colours,
+    highlights and filled rings, how its structures are related, and the
+    arrows, "+" signs and words that stand in it or are selected with it.
+    Not what belongs to the page it was on: a compound's number, a
+    reaction's atom map, the figure it was read from. Of a stack it is the
+    drawing on show. Nothing is laid out or wedged again. What else is
+    selected - a molecule in 3D, a picture, a step - is not kept, and the
+    panel says so.
+  - It holds the lengths of the style it was drawn in, and is converted, as
+    a paste is, where it is put down in another.
+  - Its name may have spaces, up to 80 characters. What means something
+    already is refused, and said, as for an abbreviation's label
+    (lib/chem/abbreviations `labelTaken`): an element's symbol, a label of
+    Meno's, of its grammar or of one's own; and a ring's size, and another
+    template's name in any capitals. In turn no abbreviation takes a
+    template's name. A name that reads as a SMILES as well may be given. A
+    name only a database knows is not asked after: nothing is sent out to
+    find it.
+  - The panel shows the drawing as it is, and keeps it as it is when *Save*
+    is pressed; it closes when an atom of it goes or a bond changes, as
+    *Save as abbreviation* does.
+  - Settings › Dictionary lists the templates under the user's own
+    abbreviations, each drawn as it is laid, with *Rename* and *Remove*. They
+    are kept in Settings' file, and go where it goes (docs/FILE-IO.md, *The
+    settings file*).
 - Reaction arrows, "+" and text: create, move, edit, delete. (An arrow or
   a "+" is added from Quick Add, where it was opened: the arrow pointing right, two and two-thirds of a bond long.
   Either is moved by dragging it - an arrow dragged alone lines up with what is near, as anything moved whole (docs/PRESENTING.md, *Guides*) - and deleted by Delete or Backspace under

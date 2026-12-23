@@ -331,6 +331,7 @@ export default function PartMenu({
   onJoinConformers,
   joinKnownNot,
   onSaveAbbreviation,
+  onSaveTemplate,
   onExport,
   onPush,
   push,
@@ -538,6 +539,8 @@ export default function PartMenu({
   joinKnownNot?: () => boolean;
   /** The selection saved as an abbreviation of the user's own. */
   onSaveAbbreviation: () => void;
+  /** The drawing selected kept as a template of the chemist's own, by a name (./SaveTemplatePanel). */
+  onSaveTemplate: () => void;
   /** The selection exported - written as a file of another kind - where the menu is the selection's. */
   onExport?: () => void;
   /** An electron-pushing arrow begun from the atom or bond right-clicked, its head full or (`half`) a fishhook's. */
@@ -1549,7 +1552,12 @@ export default function PartMenu({
         ...(onCombinePdfs ? [{ name: "Combine into one PDF", keys: "", run: onCombinePdfs, divider: true }] : []),
         ...(onJoinConformers && target.kind == null ? [{ ...joinItem(onJoinConformers), divider: true }] : []),
         ...(onUseAsInput ? [{ name: "Use as input", keys: "", run: onUseAsInput, divider: true }] : []),
-        ...(drawing ? [{ name: "Save as abbreviation…", keys: "", run: onSaveAbbreviation, divider: !onUseAsInput }] : []),
+        ...(drawing
+          ? [
+              { name: "Save as abbreviation…", keys: "", run: onSaveAbbreviation, divider: !onUseAsInput },
+              { name: "Save as template…", keys: "", run: onSaveTemplate },
+            ]
+          : []),
       ].filter((i) => !ownNames.has(i.name))
     : [];
   const row = own.filter((i) => i.icon && !i.compact);

@@ -53,6 +53,8 @@ export type AppSettings = {
   calculations: CalculationSettings;
   /** The procedures saved (docs/WORKFLOWS.md, *Procedures*): put down again from Quick Add. */
   procedures: SavedProcedure[];
+  /** The user's own templates: drawings kept as they were laid, each put down again by its name typed in Quick Add's field (docs/EDITOR-2D.md, *Templates*). */
+  templates: SavedTemplate[];
   /** The user's own colour sets, and the one in use: what a part of a structure can be given from its colour card (lib/chem/palette). */
   colours: ColourSettings;
 };
@@ -65,6 +67,18 @@ export type AppSettings = {
  * (Workspace/workflow/procedures).
  */
 export type SavedProcedure = { id: string; name: string; saved: number; flow: { sets: unknown[]; steps: unknown[]; wires: unknown[] } };
+
+/**
+ * A template of the user's own: a drawing, by an id of its own, with its
+ * name and when it was saved. The drawing is kept as data, in Meno's own
+ * record of what a copy takes (Workspace/utils/copyPaste `recordText`), and
+ * read as that record is each time it is used (Workspace/utils/templates) -
+ * so that one saved by an earlier Meno is brought to the form of the day.
+ */
+export type SavedTemplate = { id: string; name: string; saved: number; drawing: Record<string, unknown> };
+
+/** The longest name a template takes. */
+export const TEMPLATE_NAME_MOST = 80;
 
 /** How a workflow's steps run (Settings, Calculations). Each kind's default options, done by each, are kept with the options (`options`, as "step:<who>:<kind>"), set there alone. */
 export type CalculationSettings = {
@@ -250,6 +264,7 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   words: { smart: true },
   calculations: {},
   procedures: [],
+  templates: [],
   colours: DEFAULT_COLOURS,
 };
 
@@ -278,6 +293,7 @@ export function acceptAppSettings(raw: unknown): AppSettings {
     words: { smart: (r.words as { smart?: unknown } | undefined)?.smart !== false },
     calculations: acceptCalculations(r.calculations),
     procedures: acceptProcedures(r.procedures),
+    templates: acceptTemplates(r.templates),
     colours: acceptColours(r.colours),
   };
 }
@@ -315,6 +331,20 @@ function acceptProcedures(raw: unknown): SavedProcedure[] {
     seen.add(id);
     const list = (x: unknown) => (Array.isArray(x) ? x : []);
     return [{ id, name, saved: typeof r.saved === "number" && Number.isFinite(r.saved) ? r.saved : 0, flow: { sets: list(f.sets), steps: f.steps, wires: list(f.wires) } }];
+  });
+}
+
+/** The user's own templates, as the file holds them: each with an id, a name and its drawing's record, its atoms a list - read further as it is used. */
+function acceptTemplates(raw: unknown): SavedTemplate[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
+  return raw.flatMap((v): SavedTemplate[] => {
+    const r = v as { id?: unknown; name?: unknown; saved?: unknown; drawing?: unknown } | null;
+    const id = typeof r?.id === "string" && ID.test(r.id) ? r.id : null;
+    const name = typeof r?.name === "string" ? r.name.trim() : "";
+    if (!id || !name || name.length > TEMPLATE_NAME_MOST || seen.has(id) || !isRecord(r?.drawing) || !Array.isArray(r.drawing.atoms) || !r.drawing.atoms.length) return [];
+    seen.add(id);
+    return [{ id, name, saved: typeof r.saved === "number" && Number.isFinite(r.saved) ? r.saved : 0, drawing: r.drawing }];
   });
 }
 
@@ -581,6 +611,7 @@ type SettingsState = AppSettings & {
   setWords: (words: WordSettings) => void;
   setCalculations: (calculations: CalculationSettings) => void;
   setProcedures: (procedures: SavedProcedure[]) => void;
+  setTemplates: (templates: SavedTemplate[]) => void;
   setColours: (colours: ColourSettings) => void;
 };
 
@@ -592,9 +623,9 @@ export const useAppSettings = create<SettingsState>((set, get) => {
   const scheduleSave = () => {
     clearTimeout(saveTimer);
     saveTimer = setTimeout(() => {
-      const { drawingStyle, ownDrawingStyles, style3d, network, chemistry, updates, options, abbreviations, files, plugins, pictures, pointer, canvas, labels, words, calculations, procedures, colours } = get();
+      const { drawingStyle, ownDrawingStyles, style3d, network, chemistry, updates, options, abbreviations, files, plugins, pictures, pointer, canvas, labels, words, calculations, procedures, templates, colours } = get();
       writeSettingsText(
-        settingsFileText({ drawingStyle, ownDrawingStyles, style3d, network, chemistry, updates, options, abbreviations, files, plugins, pictures, pointer, canvas, labels, words, calculations, procedures, colours }),
+        settingsFileText({ drawingStyle, ownDrawingStyles, style3d, network, chemistry, updates, options, abbreviations, files, plugins, pictures, pointer, canvas, labels, words, calculations, procedures, templates, colours }),
       ).then(
         () => set({ error: null }),
         (e) => set({ error: `Settings could not be saved: ${String(e)}` }),
@@ -659,6 +690,10 @@ export const useAppSettings = create<SettingsState>((set, get) => {
     },
     setProcedures: (procedures) => {
       set({ procedures });
+      scheduleSave();
+    },
+    setTemplates: (templates) => {
+      set({ templates });
       scheduleSave();
     },
     setColours: (colours) => {
