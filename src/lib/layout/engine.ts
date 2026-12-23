@@ -2183,7 +2183,7 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
     if (turnedOver(atoms, used.get(i)!, (v) => ({ x: x[v], y: y[v] }))) {
       for (const a of atoms) depth[a] = -depth[a]!;
       // (and a group held on its bridge, at the bridge's depth: bridgeInside `insideDepth`)
-      if (redo.asked) for (const [to, from] of heldExits) if (mol.systemOf[from] === i && depth[to] != null) depth[to] = -depth[to]!;
+      for (const [to, from] of heldExits) if (mol.systemOf[from] === i && depth[to] != null) depth[to] = -depth[to]!;
     }
   });
   // a ring bound face-on, seen from a little above: the half of it lower on
