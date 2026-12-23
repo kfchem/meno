@@ -1132,7 +1132,10 @@ drawn, aromatic rings as one form.* What that means, plainly:
   whose donors, or all but one, are groups alike as wholes (each hanging
   from the metal alone: PtCl3Br 2-, RhCl(PPh3)3, Pd(PPh3)4) carries no
   arrangement, one given taken off, with no search of the whole
-  structure, as such a centre carries no sense. A chelate's two
+  structure, as such a centre carries no sense. A group goes on through a
+  metal's pi ligand and its star: a ferrocenyl group is all of the
+  ferrocene, so a CH between two of them whose other rings carry centres
+  of opposite hand is one of two structures. A chelate's two
   ends, joined by a ring of seven atoms or fewer with the metal, are
   never taken as across; and two donors a third holds flat - the third in
   a ring of five or six off the metal, it and its two ring neighbours

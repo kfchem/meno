@@ -303,6 +303,59 @@ describe("a plain hydrogen folded in beside a pi system bound to a metal", () =>
   });
 });
 
+describe("a metal's pi ligands as groups", () => {
+  /** Two 1,5-cyclooctadienes on a nickel, each by both double bonds: each ring's eight carbons, its two stars, and the nickel last. */
+  const twoDienes = (): IdentityInput => {
+    const atoms: IdentityAtom[] = [];
+    const bonds: LayoutBond[] = [];
+    for (const at of [0, 10]) {
+      for (let k = 0; k < 8; k++) {
+        atoms.push({ el: "C", hs: k % 4 < 2 ? 1 : 2 });
+        bonds.push({ a: at + k, b: at + ((k + 1) % 8), order: k % 4 === 0 ? 2 : 1 });
+      }
+      for (const [k, pi] of [[8, [0, 1]], [9, [4, 5]]] as const) {
+        atoms.push({ el: "*", hs: 0, pi: pi.map((m) => at + m) });
+        bonds.push({ a: at + k, b: 20, order: 1 });
+      }
+    }
+    return { atoms: [...atoms, { el: "Ni", hs: 0 }], bonds };
+  };
+
+  it("bis(cyclooctadiene)nickel is one structure, however its atoms are numbered", () => {
+    const text = identityText(twoDienes());
+    for (const seed of SHUFFLE_SEEDS) expect(identityText(shuffled(twoDienes(), seed) as IdentityInput)).toBe(text);
+  });
+
+  /**
+   * An alcohol's CH between two ferrocenes, each with a CH(OH)CH3 on its other ring, of configurations `first` and `second`: the CH's
+   * two ferrocenyls differ in nothing but those. `middle`: the CH's own.
+   */
+  const twoFerrocenyls = (first: 1 | -1, second: 1 | -1, middle: 1 | -1): IdentityInput => {
+    const atoms: IdentityAtom[] = [{ el: "C", hs: 1 }, { el: "O", hs: 1 }];
+    const bonds: LayoutBond[] = [{ a: 0, b: 1, order: 1 }];
+    const near: number[] = [];
+    for (const volume of [first, second]) {
+      const at = atoms.length;
+      near.push(at);
+      for (const ring of [at, at + 5]) for (let k = 0; k < 5; k++) {
+        atoms.push({ el: "C", hs: k ? 1 : 0 });
+        bonds.push({ a: ring + k, b: ring + ((k + 1) % 5), order: k % 2 ? 2 : 1 });
+      }
+      atoms.push({ el: "*", hs: 0, pi: [0, 1, 2, 3, 4].map((k) => at + k) }, { el: "*", hs: 0, pi: [5, 6, 7, 8, 9].map((k) => at + k) }, { el: "Fe", hs: 0 });
+      atoms.push({ el: "C", hs: 1, tetra: { neighbours: [at + 5, at + 14, at + 15, -1], volume } }, { el: "O", hs: 1 }, { el: "C", hs: 3 });
+      for (const [a, b] of [[at + 10, at + 12], [at + 11, at + 12], [at + 5, at + 13], [at + 13, at + 14], [at + 13, at + 15], [0, at]]) bonds.push({ a, b, order: 1 });
+    }
+    atoms[0] = { ...atoms[0], tetra: { neighbours: [1, near[0], near[1], -1], volume: middle } };
+    return { atoms, bonds };
+  };
+
+  it("two ferrocenyls that differ in a centre on their other ring make the CH between them one of two structures, and two alike make it none", () => {
+    expect(identityText(twoFerrocenyls(1, -1, 1))).not.toBe(identityText(twoFerrocenyls(1, -1, -1)));
+    expect(identityText(twoFerrocenyls(1, 1, 1))).toBe(identityText(twoFerrocenyls(1, 1, -1)));
+    for (const seed of SHUFFLE_SEEDS) expect(identityText(shuffled(twoFerrocenyls(1, -1, 1), seed) as IdentityInput)).toBe(identityText(twoFerrocenyls(1, -1, 1)));
+  });
+});
+
 describe("a hydrogen atom kept an atom in a structure's identity", () => {
   it("one of a pi system bound to a metal", () => {
     const g: IdentityInput = { atoms: [{ el: "H", hs: 0 }, { el: "H", hs: 0 }, { el: "*", hs: 0, pi: [0, 1] }, { el: "Pt", hs: 0 }], bonds: [{ a: 0, b: 1, order: 1 }, { a: 2, b: 3, order: 1 }] };

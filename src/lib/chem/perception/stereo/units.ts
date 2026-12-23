@@ -465,6 +465,24 @@ function turnedOver(b: Exclude<Blank, { kind: "biaryl" | "metal" }>, automorphis
 }
 
 /**
+ * `around`, each atom's neighbours by the bonds of `g`, with each star joined to the atoms of its pi system (`LayoutAtom.pi`), both ways:
+ * a walk over a group goes on through a metal's pi ligand, so that a ferrocenyl group is all of the ferrocene, not one ring of it.
+ */
+function throughStars(g: SymmetryInput, around: number[][]): void {
+  g.atoms.forEach((a, i) =>
+    a.pi?.forEach((m) => {
+      around[i].push(m);
+      around[m].push(i);
+    }),
+  );
+}
+
+/** `atom` as one of a group written as a molecule of its own, `index` its atoms' places there: a star's pi system by those places. */
+function ofGroup({ pi, ...atom }: SymmetryInput["atoms"][number], index: ReadonlyMap<number, number>): SymmetryInput["atoms"][number] {
+  return pi ? { ...atom, pi: pi.flatMap((m) => index.get(m) ?? []) } : atom;
+}
+
+/**
  * Whether `at` is a bridgehead of a cage two of whose bridges are alike: every group of `side` a bridge to one other atom -
  * cut from `at` and that atom, each its own part - as quinuclidine's three to its N; and two of them alike as wholes, with no
  * place in them (`places`) and no configuration, written the same with the atoms on each bridgehead marked. Exchanging the
@@ -481,6 +499,7 @@ function bridgesAlike(g: SymmetryInput, places: ReadonlySet<number>, classes: re
     around[b.b].push(b.a);
     order.set(key(b.a, b.b), b.order);
   }
+  throughStars(g, around);
   const configured = new Set<number>();
   g.atoms.forEach((a, i) => a.tetra && configured.add(i));
   for (const b of g.bonds) if (b.stereo) [b.a, b.b].forEach((i) => configured.add(i));
@@ -519,8 +538,8 @@ function bridgesAlike(g: SymmetryInput, places: ReadonlySet<number>, classes: re
   const text = (group: readonly number[], at: number, far: number): string | null => {
     if (group.some((a) => places.has(a) || configured.has(a))) return null;
     const index = new Map(group.map((a, i) => [a, i]));
-    const mark = (a: number) => [at, far].map((e, k) => (around[a].includes(e) ? `^${k ? "far" : "on"}${order.get(key(a, e))}` : "")).join("");
-    const atoms = group.map((a) => ({ ...g.atoms[a], el: `${g.atoms[a].el}${mark(a)}` }));
+    const mark = (a: number) => [at, far].map((e, k) => (around[a].includes(e) ? `^${k ? "far" : "on"}${order.get(key(a, e)) ?? "pi"}` : "")).join("");
+    const atoms = group.map((a) => ({ ...ofGroup(g.atoms[a], index), el: `${g.atoms[a].el}${mark(a)}` }));
     const bonds = g.bonds.filter((b) => index.has(b.a) && index.has(b.b)).map((b) => ({ a: index.get(b.a)!, b: index.get(b.b)!, order: b.order }));
     return canonicalWritten({ atoms, bonds }).text;
   };
@@ -574,6 +593,7 @@ function groupsAlike(
     around[b.b].push(b.a);
     order.set(key(b.a, b.b), b.order);
   }
+  throughStars(g, around);
   const configured = new Set<number>();
   g.atoms.forEach((a, i) => a.tetra && configured.add(i));
   for (const b of g.bonds) if (b.stereo) [b.a, b.b].forEach((i) => configured.add(i));
@@ -597,7 +617,7 @@ function groupsAlike(
       }
     if (fits) {
       const index = new Map(group.map((a, i) => [a, i]));
-      const atoms = group.map((a, i) => ({ ...g.atoms[a], el: i === 0 ? `${g.atoms[a].el}^on${order.get(key(at, root))}` : g.atoms[a].el }));
+      const atoms = group.map((a, i) => ({ ...ofGroup(g.atoms[a], index), el: i === 0 ? `${g.atoms[a].el}^on${order.get(key(at, root))}` : g.atoms[a].el }));
       const bonds = g.bonds.filter((b) => index.has(b.a) && index.has(b.b)).map((b) => ({ a: index.get(b.a)!, b: index.get(b.b)!, order: b.order }));
       text = canonicalWritten({ atoms, bonds }).text;
     }
