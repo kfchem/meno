@@ -3,7 +3,11 @@ import { describe, expect, it } from "vitest";
 import * as THREE from "three";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import { addMolecules3d, changeMolecule3d, createWorkspaceDocument, schemeOf } from "../document";
-import { WORLD_PER_ANGSTROM, magnifiedOf } from "./molecule3d";
+import { WORLD_PER_ANGSTROM, lookOf, magnifiedOf, poseOf, seenBounds, solidOf } from "./molecule3d";
+import { pageBoxes } from "./freePlace";
+import type { Box } from "./extent";
+import { chipsUnder } from "../workflow/selectionSet";
+import { CHIP, CHIP_CHAR, CHIP_ROW } from "../workflow/look";
 import { LAID_COLOURS, laidSays, laidWith, pointsShown, superpositionsIn } from "./superposition3d";
 import { CHAIN_COLOURS } from "./ribbon";
 import { inDocument } from "./shownAs";
@@ -94,6 +98,21 @@ describe("structures superposed", () => {
     for (const c of LAID_COLOURS.slice(0, 3)) expect(nearest(c), c).toBeGreaterThan(nearest(CHAIN_COLOURS[0]) + 1);
   });
 
+  it("orange is passed over where one of them has an iron, a copper or a phosphorus, which are drawn in nearly that", async () => {
+    const colours = async (of: readonly Superposed[]) => {
+      const { state } = editor(of);
+      await state().superpose3d(1, [2, 3]);
+      return state().molecules3d.map((m) => m.superposed!.colour);
+    };
+    const [teal, orange, purple, green] = LAID_COLOURS;
+    expect(await colours([bent, elsewhere, third])).toEqual([teal, orange, purple]);
+    for (const el of ["Fe", "Cu", "P"]) {
+      // (an atom of it in the third alone, apart from what is laid)
+      const has: Superposed = { ...third, atoms: [...third.atoms, { ...third.atoms[0], el, x: 30, y: 30, z: 30 }] };
+      expect(await colours([bent, elsewhere, has]), el).toEqual([teal, purple, green]);
+    }
+  });
+
   it("told apart: each of a colour of its own, and by strength instead where asked", async () => {
     const { doc, state } = editor();
     await state().superpose3d(1, [2, 3]);
@@ -165,6 +184,39 @@ describe("structures superposed", () => {
     expect(b.x).toBeGreaterThan(a.x + 2);
     expect(c.x).toBeGreaterThan(b.x + 2);
     expect(state().turns3d).toEqual(turns3d);
+  });
+
+  it("separated on a crowded page: none over what stands beside the first, nor over another", async () => {
+    // (where the second goes with nothing there)
+    const empty = editor();
+    await empty.state().superpose3d(1, [2, 3]);
+    empty.state().separate3d(1);
+    const wanted = empty.state().molecules3d[1].at;
+    const { state } = editor([bent, elsewhere, third, third]);
+    state().moveMolecules3d([{ id: 4, at: { x: wanted.x, y: wanted.y } }]);
+    await state().superpose3d(1, [2, 3]);
+    const first = state().molecules3d[0].at;
+    state().separate3d(1);
+    const boxes = state().molecules3d.map((m) => {
+      const b = seenBounds(poseOf(m, solidOf(m, STYLE_3D), lookOf(m), state().turns3d[m.id], 0));
+      return { x0: b.minX, x1: b.maxX, y0: b.minY, y1: b.maxY };
+    });
+    expect([state().molecules3d[0].at.x, state().molecules3d[0].at.y]).toEqual([first.x, first.y]);
+    const over = (a: Box, b: Box) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
+    for (const [i, a] of boxes.entries()) for (const b of boxes.slice(i + 1)) expect(over(a, b)).toBe(false);
+  });
+
+  it("their chips' room is kept clear by what is put down: one for them all, and one more for each with frames", async () => {
+    const { state } = editor();
+    await state().superpose3d(1, [2, 3]);
+    const laid = state().molecules3d;
+    expect(chipsUnder(laid[1], laid, {}).high).toBeCloseTo(CHIP, 9);
+    const framed = laid.map((m, i) => (i === 2 ? { ...m, frames: [0, 1].map(() => m.atoms.flatMap((a) => [a.x, a.y, a.z])) } : m));
+    for (const m of framed) expect(chipsUnder(m, framed, {}).high).toBeCloseTo(CHIP + CHIP_ROW, 9);
+    // (as wide as what it says, though none has a chip of its own)
+    expect(chipsUnder(laid[0], laid, {}).wide).toBeGreaterThan(20 * CHIP_CHAR);
+    const low = (st: EditorState) => Math.min(...pageBoxes(st, styleOf(DEFAULT_STYLE_CHOICE)).map((b) => b.y0));
+    expect(low({ ...state(), molecules3d: framed }) - low(state())).toBeCloseTo(-CHIP_ROW, 9);
   });
 
   it("one of three deleted: the other two as they lay - the first deleted too, with nothing said of what is gone", async () => {

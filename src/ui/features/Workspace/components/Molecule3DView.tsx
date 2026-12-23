@@ -46,7 +46,7 @@ import { sameMoleculeProps } from "../utils/moleculeHandlers";
 import { haloMaterial, withStoodBack } from "../utils/paleMaterial";
 import { ALIKE } from "../utils/together3d";
 import type { SuperposedGlide } from "../utils/superposedGlide";
-import { CHIP_ROW } from "./SuperposedChip3D";
+import { CHIP_ROW } from "../workflow/look";
 import { BALLS_NEAR, ballSegmentsFor, ballSegmentsNext, carriedInstanced, carriedSphere, outlineSegments, pxPerWorld, stickSegmentsFor } from "../utils/largeDrawing";
 import { typedValue } from "../utils/typedValue";
 import { frontPart, type FrontPart } from "./frontPart";
@@ -1957,7 +1957,7 @@ function Molecule3DView(props: Molecule3DViewProps) {
     },
     [invalidate],
   );
-  const chip = useFramesChip({ chipKey, id: m.id, facts, frame: frameOf(solid, frame), open: !!props.framesOpen, onFrame: props.onFrame, onLowest: props.onLowest, onOpened: chipOpened, raised: chipRaised });
+  const chip = useFramesChip({ chipKey, id: m.id, facts, frame: frameOf(solid, frame), open: !!props.framesOpen, onFrame: props.onFrame, onLowest: props.onLowest, onOpened: chipOpened, raised: chipRaised, namedElsewhere: !!m.superposed });
   usePlaced(
     chipThere && chip.drawn && pillThere && pill.current
       ? { key: chipKey, anchor: pill.current, control: true, raised: chip.raised, zoomed: chip.zoomed, draw: chip.draw, on: chip.on }

@@ -7,14 +7,10 @@ import type { ChipFacts } from "../utils/chipSaid";
 import { superposedFacts } from "../utils/superposedSaid";
 import type { SuperposedGlide } from "../utils/superposedGlide";
 import { FRAME_ORDER } from "../utils/page";
-import { PAGE_PX } from "../utils/pageScale";
-import { CHIP } from "../pageGl/chips";
 import { follow } from "../../../theme/motion";
 
 /** How gently the chip follows the lowest point of its structures as they turn, in seconds (as a molecule's frames' chip does). */
 const CHIP_TAU = 0.12;
-/** How far below it a chip of one of its structures hangs, and each further one below that: a chip shut, and room between the two, in the page's units. */
-export const CHIP_ROW = (CHIP.line + 2 * (CHIP.pad + CHIP.border) + 4) * PAGE_PX;
 
 /**
  * A superposition's chip, just below the lowest of its structures: the RMSD, and - clicked - each structure by its colour, with what it was

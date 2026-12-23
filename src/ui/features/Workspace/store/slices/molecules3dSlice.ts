@@ -20,6 +20,9 @@ import { resultKey } from "../../../../../lib/calc/results";
 import { gridPlaces, middleOf, shownOf, stackMembers } from "../../utils/stacks";
 import { fitResultSets } from "../../workflow/run";
 import { heldViewId, shownIn } from "../../workflow/heldView";
+import { CHIP } from "../../workflow/look";
+import { freePlace, pageBoxes } from "../../utils/freePlace";
+import { styleOf } from "../../../../../lib/chem/style";
 import { whileMoving } from "../../chem/crossings";
 import { joinable, joined, lowestFrame, notOneCompound } from "../../utils/asConformers";
 import { asSuperposed, besideFirst, laidWith, notLaidWords, wholesOf } from "../../utils/superposition3d";
@@ -466,7 +469,17 @@ export function createMolecules3dSlice(doc: DocumentStore<WorkspaceDocument>, se
       const laid = laidWith(st.molecules3d, st.molecules3d.find((m) => m.id === id));
       if (laid.length < 2) return;
       const style = style3dOf(st);
-      const places = besideFirst(laid, laid.map((m) => reachOf(m, solidOf(m, style), lookOf(m))), NOMINAL_BOND_LENGTH);
+      const reaches = laid.map((m) => reachOf(m, solidOf(m, style), lookOf(m)));
+      // (clear of all else on the page, and of each other: in the free place nearest, as a file opened goes)
+      const ids = new Set(laid.map((m) => m.id));
+      const taken = pageBoxes({ ...st, molecules3d: st.molecules3d.filter((m) => !ids.has(m.id)) }, styleOf(st.docStyle));
+      const round = (i: number, at: { x: number; y: number }) => ({ x0: at.x - reaches[i], y0: at.y - reaches[i] - CHIP, x1: at.x + reaches[i], y1: at.y + reaches[i] });
+      taken.push(round(0, laid[0].at));
+      const places = besideFirst(laid, reaches, NOMINAL_BOND_LENGTH, (i, wanted) => {
+        const at = freePlace(taken, round(i, { x: 0, y: 0 }), wanted, NOMINAL_BOND_LENGTH, NOMINAL_BOND_LENGTH / 2);
+        taken.push(round(i, at));
+        return at;
+      });
       const before = doc.getState();
       const turns = Object.fromEntries(laid.map((m) => [m.id, st.turns3d[m.id]]));
       doc.edit("separate", (d) => ops.separateSuperposed(d, laid[0].superposed!.id, places));

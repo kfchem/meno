@@ -26,6 +26,10 @@ import type { Molecule3D, Superposed3D, SuperposedFit, Turn3D } from "../store/t
  * the chains begin with, would be taken for nitrogens.
  */
 export const LAID_COLOURS = [5, 1, 3, 2, 4, 6, 7, 0].map((i) => CHAIN_COLOURS[i]);
+/** The elements whose own colours are close to the second of them, an orange: where one of the structures has such an atom, that colour is given last - a haem's iron or a phosphate's phosphorus is not lost among orange carbons. */
+const ORANGE_ELEMENTS: ReadonlySet<string> = new Set(["Fe", "Cu", "P", "Se"]);
+const coloursFor = (structures: readonly Pick<Molecule3D, "atoms">[]): readonly string[] =>
+  structures.some((m) => m.atoms.some((a) => ORANGE_ELEMENTS.has(a.el))) ? [LAID_COLOURS[0], ...LAID_COLOURS.slice(2), LAID_COLOURS[1]] : LAID_COLOURS;
 
 type Q = RigidMove["q"];
 type At = Molecule3D["at"];
@@ -411,7 +415,7 @@ export function fitHeld(by: Superposition, onto: number, frames: [number, number
 /**
  * Molecules laid on one that stays (`stays`), each as `laid` says: the one superposition of them all - the one that stays first, those
  * that were superposed with it still in it, as they lay - and those laid out of any other they were in, and out of a stack they stood in.
- * Each new one in the first colour none of them has. `frames`, the frame each shows; `turn`, how the one that stays is turned.
+ * Each new one in the first colour none of them has (`coloursFor`). `frames`, the frame each shows; `turn`, how the one that stays is turned.
  */
 export function superposedOn(molecules: readonly Molecule3D[], stays: number, laid: ReadonlyMap<number, Superposition>, frames: Readonly<Record<number, number>>, turn?: Turn3D): readonly Molecule3D[] {
   const one = molecules.find((m) => m.id === stays);
@@ -426,8 +430,9 @@ export function superposedOn(molecules: readonly Molecule3D[], stays: number, la
   const now = new Map<number, number>([[one.superposed?.n ?? 0, 1], ...others.map((m, i): [number, number] => [m.superposed!.n, i + 2])]);
   const pale = one.superposed?.pale ? { pale: true as const } : {};
   const taken = new Set([one, ...others].flatMap((m) => (m.superposed && were.length ? [m.superposed.colour] : [])));
+  const colours = coloursFor(molecules.filter((m) => m === one || others.includes(m) || by.has(m.id)));
   const colour = (had?: string) => {
-    const c = had && !taken.has(had) ? had : (LAID_COLOURS.find((x) => !taken.has(x)) ?? LAID_COLOURS[taken.size % LAID_COLOURS.length]);
+    const c = had && !taken.has(had) ? had : (colours.find((x) => !taken.has(x)) ?? colours[taken.size % colours.length]);
     taken.add(c);
     return c;
   };
@@ -460,15 +465,24 @@ export function separated(molecules: readonly Molecule3D[], id: number, places: 
   return molecules.map((m) => (m.superposed?.id === id ? alone(m, places.get(m.id) ?? standsAt(m)) : m));
 }
 
-/** Where a superposition's structures stand as it is undone, by id: the first where it is, the others beside it, one after another, each as far from the last as they reach (`reaches`, in the same order) and `gap` between. */
-export function besideFirst(laid: readonly Pick<Molecule3D, "id" | "at" | "superposed">[], reaches: readonly number[], gap: number): Map<number, { x: number; y: number }> {
+/**
+ * Where a superposition's structures stand as it is undone, by id: the first where it is, the others beside it, one after another, each as
+ * far from the last as they reach (`reaches`, in the same order) and `gap` between - each where `clear` puts it, asked for there: clear of
+ * what else is on the page.
+ */
+export function besideFirst(
+  laid: readonly Pick<Molecule3D, "id" | "at" | "superposed">[],
+  reaches: readonly number[],
+  gap: number,
+  clear: (i: number, at: { x: number; y: number }) => { x: number; y: number } = (_, at) => at,
+): Map<number, { x: number; y: number }> {
   const [first] = laid;
   const { x, y } = standsAt(first);
   let at = x;
   return new Map(
     laid.map((m, i) => {
       if (i > 0) at += reaches[i - 1] + gap + reaches[i];
-      return [m.id, { x: at, y }];
+      return [m.id, i > 0 ? clear(i, { x: at, y }) : { x, y }];
     }),
   );
 }

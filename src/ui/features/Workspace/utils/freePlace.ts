@@ -14,9 +14,8 @@ import { lookOf, NOTES_MARK_GAP_PX, NOTES_MARK_PX, notesOf, poseOf, rowAbout, ro
 import { openedAsStack } from "./stacks";
 import { greatest } from "../../../../lib/chem/lists";
 import { firstTurn } from "./firstTurn";
-import { chipWide } from "../workflow/run";
-import { hasChip } from "../workflow/selectionSet";
-import { CHIP, PX } from "../workflow/look";
+import { chipsUnder } from "../workflow/selectionSet";
+import { PX } from "../workflow/look";
 import type { Molecule3D, Turn3D } from "../store/types";
 import type { ProcessedFileResult } from "./io";
 import { boxOf, takenOnPage } from "../chem/make3d";
@@ -77,13 +76,15 @@ const NOTES_HIGH = NOTES_MARK_PX * PX;
  * (`seen`, its atoms' bounds on the page): its frames chip under it, as
  * wide as it is (pageGl/liveChip), and the mark of its notes beside its top right corner (`notesOf`; what it was edited from). A place
  * found clear of its atoms alone was found over these: a TS's notes over
- * the chip of the molecule above it.
+ * the chip of the molecule above it. `molecules`, those it stands among, in the frames `frames` shows: one superposed has under it the
+ * chips of them all.
  */
-export function shownBeside(m: Molecule3D, seen: Box, style: Style3D): Box[] {
+export function shownBeside(m: Molecule3D, seen: Box, style: Style3D, molecules: readonly Molecule3D[] = [], frames: Readonly<Record<number, number>> = {}): Box[] {
   const out: Box[] = [];
-  if (hasChip(m)) {
-    const half = Math.max(chipWide(m) / 2, (seen.x1 - seen.x0) / 2);
-    out.push({ x0: m.at.x - half, x1: m.at.x + half, y0: seen.y0 - CHIP, y1: seen.y0 });
+  const chips = chipsUnder(m, molecules, frames);
+  if (chips.high) {
+    const half = Math.max(chips.wide / 2, (seen.x1 - seen.x0) / 2);
+    out.push({ x0: chips.x - half, x1: chips.x + half, y0: seen.y0 - chips.high, y1: seen.y0 });
   }
   if (notesOf(m, solidOf(m, style), lookOf(m)).length || m.edited) out.push({ x0: seen.x1, x1: seen.x1 + NOTES_ROOM, y0: seen.y1 - NOTES_HIGH, y1: seen.y1 });
   return out;
@@ -108,7 +109,7 @@ export function pageBoxes(st: EditorState, style: DrawingStyle): Box[] {
   for (const s of st.steps ?? []) out.push({ x0: s.x, y0: s.y - cardHighOf(s.kind), x1: s.x + CARD_W, y1: s.y });
   // (and what each molecule in 3D shows besides its atoms: its frames chip, its notes)
   const style3d = style3dOf(st);
-  for (const m of st.molecules3d) out.push(...shownBeside(m, seenBox(m, style3d, st.turns3d[m.id], st.frames3d[m.id]), style3d));
+  for (const m of st.molecules3d) out.push(...shownBeside(m, seenBox(m, style3d, st.turns3d[m.id], st.frames3d[m.id]), style3d, st.molecules3d, st.frames3d));
   return out;
 }
 
@@ -125,7 +126,7 @@ export function takenBy3d(st: EditorState, style: DrawingStyle, drawings: readon
   const style3d = style3dOf(st);
   const solids = st.molecules3d.flatMap((m) => {
     const seen = seenBox(m, style3d, st.turns3d[m.id], st.frames3d[m.id]);
-    return [seen, ...shownBeside(m, seen, style3d)];
+    return [seen, ...shownBeside(m, seen, style3d, st.molecules3d, st.frames3d)];
   });
   const rest = pageBoxes({ ...st, model: { atoms: [], bonds: [] }, arrows: [], pluses: [], molecules3d: [] }, style);
   return [...takenOnPage(st, drawings.flatMap((d) => d.atoms), solids), ...drawings.map((d) => boxOf(d.part)), ...rest];

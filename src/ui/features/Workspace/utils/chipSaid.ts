@@ -110,6 +110,14 @@ export type ChipFacts = SetChip & {
 /** A single geometry's chip: one frame, and not a conformer set's - nothing to go through. */
 export const isSingle = (c: Pick<ChipFacts, "count" | "conformers">) => c.count < 2 && !c.conformers;
 
+/**
+ * Whether a chip is seen, not in its details: a set's always, and a single geometry's by a name of its own; any other single geometry's
+ * while it is `inUse` - its molecule pointed at or selected, or it. One whose name another chip says now (`namedElsewhere`, a structure
+ * superposed) is as one without a name, and with no more to say than that (`more`: what a calculation or its text says of it) is not seen.
+ */
+export const chipSeen = (c: ChipFacts, { inUse, namedElsewhere, more }: { inUse: boolean; namedElsewhere: boolean; more: boolean }): boolean =>
+  !isSingle(c) || (!!c.title && !namedElsewhere) || (inUse && (!namedElsewhere || more || !!chipMarks(c, 0)));
+
 /** An energy as a calculation gives it, as Meno writes one: "−382.055117 Eh". */
 const absolute = (e: number) => valueText(e, { quantity: "energy" });
 
