@@ -445,6 +445,8 @@ describe("Alike across the arrow: where the skeleton is not held, the product is
     ["angles between bonds would be less regular", "CCCCc1ccccc1", "CCCCc1ccccc1C(C)(C)C", 10],
     // (held, the alcohol's O would stand as the ester's does beside the bicycle)
     ["an angle in a chain would be squeezed", "CC(C)CCc1ccc(cc1)COC(=O)C2CC3CCC2C3", "CC(C)CCc1ccc(cc1)CO", 13],
+    // (held, the methyl on the ring fusion would stand as it did beside the alcohol, 30 degrees off its place)
+    ["a ring fusion's methyl would stay pushed aside", "CC12CCCCC1CCC3C24CCCC3.O4", "CC12CCCCC1CCC3C2CCCC3", 15],
     // (held, one atom would be put into a chain at half a bond from each end)
     ["a bond would be stretched or squeezed", "CCCCCCCC", "CCCC8.C9CCC.S89", 8],
     // (held, the double bond would read as it did)

@@ -291,10 +291,25 @@ const MOST_JOINS = 4;
 /** What a reader cannot miss, each counted: a drawing with its skeleton held has no more of any than the drawing without. */
 const FAULTS = ["overlaps", "crossings", "clashes", "wrongDoubles", "misshapenRings"] as const satisfies readonly (keyof LayoutMetrics)[];
 
-/** How far off its place each atom of `input` that has one has a bond, in degrees, drawn at `at` (lib/layout/metrics): a ring's bond out off its line, an acyl's or an alkene's off 120. */
+/**
+ * How far off its place each atom of `input` that has one has a bond, in degrees, drawn at `at`: a ring's bond out off its line, an acyl's or
+ * an alkene's off 120 (lib/layout/metrics), and a ring fusion's one bond out, a steroid's methyl, off the middle of the two ring bonds it
+ * stands between.
+ */
 function bondsOff(input: LayoutInput, at: readonly Pt[]): Map<number, number> {
   const g = { x: at.map((p) => p.x), y: at.map((p) => p.y), edges: input.bonds.map((b) => [b.a, b.b] as const), orders: input.bonds.map((b) => b.order), elements: input.atoms.map((a) => a.el) };
-  return new Map([...bisectorMisses(g).atoms, ...trigonalBends(g).atoms].map(({ atom, by }) => [atom, by]));
+  const misses = new Map([...bisectorMisses(g).atoms, ...trigonalBends(g).atoms].map(({ atom, by }) => [atom, by]));
+  const facts = factsOf(input);
+  const inRing = new Map<number, Set<number>>();
+  for (const ring of facts.rings) ring.forEach((a, i) => { for (const b of [ring[(i + 1) % ring.length], ring.at(i - 1)!]) inRing.set(a, (inRing.get(a) ?? new Set()).add(b)); });
+  for (const [a, inside] of inRing) {
+    const outside = facts.around[a].filter((b) => !inside.has(b) && input.atoms[b].el !== "H");
+    if (inside.size !== 3 || outside.length !== 1) continue;
+    const way = (b: number) => ownMath.atan2(at[b].y - at[a].y, at[b].x - at[a].x);
+    const turns = [...inside].map((b) => (way(b) - way(outside[0]) + 4 * Math.PI) % (2 * Math.PI));
+    misses.set(a, (Math.abs(Math.min(...turns) + Math.max(...turns) - 2 * Math.PI) * 90) / Math.PI);
+  }
+  return misses;
 }
 
 /** How many of `pairs` lie as their partners do, the drawing set down where most do. */

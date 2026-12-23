@@ -3399,9 +3399,10 @@ neighbours (`src/ui/features/Workspace/chem/alikeAcross.ts`
 - **Never the worse drawing.** The drawing without stays where that one
   has more atoms on atoms, bonds crossing, atoms on bonds or rings out of
   shape, or rings or angles less regular than the drawing without; where a
-  bond out of a ring, or one of a carbon with a double bond, would stand
-  more than 10 degrees further off its place, as one can that stood beside
-  a chair; where a bond would have to be stretched to reach a held place;
+  bond out of a ring, a ring fusion's methyl too, or one of a carbon with
+  a double bond, would stand more than 10 degrees further off its place, as
+  one can that stood beside a chair or a group now gone; where a bond would
+  have to be stretched to reach a held place;
   and where a centre, a double bond or an axis would not read as it does.
   So a wrong atom map never makes it the worse drawing: at most atoms lie
   where others lay before the arrow.
