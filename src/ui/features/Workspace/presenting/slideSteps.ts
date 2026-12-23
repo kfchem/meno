@@ -131,7 +131,11 @@ const roots = new WeakMap<object, { drawing: Drawing; of: Map<number, number> }>
 /** Each atom's structure, by the lowest id of its atoms: worked out once while the structures are the same, though they are moved. */
 export function structureNames(drawing: Drawing): Map<number, number> {
   const had = roots.get(drawing.bonds);
-  if (had && sameStructures(had.drawing, drawing)) return had.of;
+  if (had && sameStructures(had.drawing, drawing)) {
+    // (asked of the same drawing again: known at once)
+    had.drawing = drawing;
+    return had.of;
+  }
   const of = new Map<number, number>();
   for (const s of structuresOf(drawing as Model)) {
     const name = s.reduce((p, q) => Math.min(p, q));

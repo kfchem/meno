@@ -65,6 +65,30 @@ describe("what a step names, on the page", () => {
     expect([[...g.atoms].sort((a, b) => a - b), [...g.bonds].sort((a, b) => a - b), g.pictures]).toEqual([[1, 2, 3], [21, 22], [1]]);
   });
 
+  it("a structure's box follows its atoms, its labels and its style, and is not worked out again for another's", () => {
+    const st = page()();
+    const of = (atoms: typeof st.model.atoms, bonds = st.model.bonds) => ({ ...st, model: { atoms, bonds } });
+    const box = (s: typeof st, structure: number, style = ACS_1996) => boxOfThing(s, { structure }, style)!;
+    const [propane, ethane] = [box(st, 1), box(st, 11)];
+    expect(box(st, 2)).toBe(propane);
+    // (the ethane moved up: the propane's as it was)
+    const moved = of(st.model.atoms.map((x) => (x.id > 10 ? { ...x, y: x.y + 3 } : x)));
+    expect(box(moved, 1)).toBe(propane);
+    expect([box(moved, 11).y0 - ethane.y0, box(moved, 11).y1 - ethane.y1].map((d) => Math.round(d * 1e6) / 1e6)).toEqual([3, 3]);
+    // (its last atom alone, moved or made an oxygen; a bond more, to the ethane)
+    expect(box(of(st.model.atoms.map((x) => (x.id === 2 ? { ...x, x: x.x + 1 } : x))), 1).x1).toBeCloseTo(propane.x1 + 1, 6);
+    expect(box(of(st.model.atoms.map((x) => (x.id === 2 ? { ...x, el: "O" } : x))), 1).x1).toBeGreaterThan(propane.x1);
+    expect(box(of(st.model.atoms, [...st.model.bonds, { id: 24, a: 2, b: 11, order: 1 as const }]), 1).x1).toBeCloseTo(ethane.x1, 6);
+    // (in larger letters)
+    const oxygen = of(st.model.atoms.map((x) => (x.id === 2 ? { ...x, el: "O" } : x)));
+    expect(box(oxygen, 1, { ...ACS_1996, fontSize: { ...ACS_1996.fontSize, value: 2 * ACS_1996.fontSize.value } }).x1).toBeGreaterThan(box(oxygen, 1).x1);
+    // (its hydroxyl a carbonyl: a bond of it changed, no atom)
+    const hydroxyl = box(oxygen, 1).x1;
+    expect(box({ ...oxygen, model: { ...oxygen.model, bonds: oxygen.model.bonds.map((b) => (b.id === 22 ? { ...b, order: 2 as const } : b)) } }, 1).x1).toBeLessThan(hydroxyl);
+    // (words that lie among its atoms are not of it)
+    expect(box({ ...st, captions: [{ id: 1, x: -7, y: 0, text: "among its atoms" }] as unknown as typeof st.captions }, 1)).toEqual(propane);
+  });
+
   it("lights its steps where any part of it is selected, and no others", () => {
     const st = page([{ things: [{ structure: 1 }] }, { things: [{ structure: 11 }, pic(1)] }, { things: [pic(1)], motion: "morph", into: { structure: 3 } }]);
     const lit = () => stepsLit(st());

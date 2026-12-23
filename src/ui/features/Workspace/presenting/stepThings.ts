@@ -67,10 +67,48 @@ function asDrawn(st: Pick<EditorState, "captions">, arrows: EditorState["arrows"
   return arrowsWithWords(arrows, st.captions, opts.fontPx, labelSetOf(opts), opts.pointPx);
 }
 
+type Part = Pick<EditorState["model"], "atoms" | "bonds">;
+const parted = new WeakMap<object, Map<number, Part>>();
+
+/** The atoms and bonds of each structure of a drawing, by its lowest atom: worked out once for each state of the drawing. */
+function partsOf(model: EditorState["model"]): Map<number, Part> {
+  const had = parted.get(model);
+  if (had) return had;
+  const names = structureNames(model);
+  const parts = new Map<number, Part>();
+  for (const a of model.atoms) {
+    const name = names.get(a.id)!;
+    const part = parts.get(name);
+    if (part) part.atoms.push(a);
+    else parts.set(name, { atoms: [a], bonds: [] });
+  }
+  // (a hydrogen bond from one structure to another is neither's)
+  for (const b of model.bonds) if (names.get(b.a) === names.get(b.b)) parts.get(names.get(b.a)!)?.bonds.push(b);
+  parted.set(model, parts);
+  return parts;
+}
+
+const boxes = new WeakMap<object, { part: Part; style: DrawingStyle; box: Box | null }>();
+const same = <T>(a: readonly T[], b: readonly T[]) => a.length === b.length && a.every((x, i) => x === b[i]);
+
+/** The box round a structure, worked out again only once an atom or a bond of it is changed: a page of many is asked at each move of one. */
+function boxOfStructure(st: EditorState, atom: number, style: DrawingStyle): Box | null {
+  const part = partsOf(st.model).get(structureNames(st.model).get(atom) ?? -1);
+  if (!part) return null;
+  const had = boxes.get(part.atoms[0]);
+  if (had && had.style === style && same(had.part.atoms, part.atoms) && same(had.part.bonds, part.bonds)) return had.box;
+  const sel = { atoms: new Set(part.atoms.map((a) => a.id)), bonds: new Set<number>() };
+  // (alone on the page: an arrow, a "+" or words that lie among its atoms are not the structure)
+  const box = selectedBox({ ...noneSelected(st), model: { ...st.model, ...part }, sel, arrows: [], pluses: [], captions: [] }, style);
+  boxes.set(part.atoms[0], { part, style, box });
+  return box;
+}
+
 /** The box round a thing as it is drawn, or null where it is not on the page: a structure's its drawing alone, without the words under it. */
 export function boxOfThing(st: EditorState, t: Thing, style: DrawingStyle = styleOf(st.docStyle)): Box | null {
+  if ("structure" in t) return boxOfStructure(st, t.structure, style);
   const alone: EditorState = { ...noneSelected(st), selPushes: new Set() };
-  if ("thing" in t && t.thing === "relation") {
+  if (t.thing === "relation") {
     // (an arrow on the atoms: round the atoms it is drawn on)
     const r = st.relations.find((x) => x.id === t.id);
     const ends = new Set(r?.ends.flatMap((e) => refAtoms(e, refPageOf(st.model)) ?? []));
@@ -82,7 +120,6 @@ export function boxOfThing(st: EditorState, t: Thing, style: DrawingStyle = styl
   return selectedBox(
     {
       ...alone,
-      sel: { atoms: new Set(g.atoms), bonds: new Set(g.bonds) },
       sel3d: new Set(g.molecules),
       selPictures: new Set(g.pictures),
       selPdfs: new Set(g.pdfs),
@@ -90,7 +127,6 @@ export function boxOfThing(st: EditorState, t: Thing, style: DrawingStyle = styl
       selShapes: new Set(g.shapes),
       selInks: new Set(g.inks),
       selCycles: new Set(g.cycles),
-      // (an arrow, a "+" or words alone among them: what lies among a structure's atoms is not the structure)
       selArrows: new Set(g.arrows),
       selPluses: new Set(g.pluses),
       selCaptions: new Set(g.captions),
