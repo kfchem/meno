@@ -81,8 +81,9 @@ and in particular:
     is never a long press: made slowly, it does not select the structure
     instead (the maintainer's ruling).
     While the key is held and the pointer is on an atom, a thin line in the
-    highlight's colour shows where the bond would go, easing in, and out as
-    the key is let go (`ClickBondPreview2D`).
+    highlight's colour, a small disc at each end, shows where the bond would
+    go, easing in, and out as the key is let go (`ClickBondPreview2D`): the
+    line a bond drawn out of an atom has (docs/LOOK.md, *Highlights*).
   - **A click selects, a click again edits** (the maintainer, 2026-12-16).
     A click on an atom selects it, alone, at once - whatever else was
     selected, a picture or an arrow too, let go: its shade spreads out
@@ -800,9 +801,9 @@ bond with no other bond at either end - a structure of two atoms - goes as
 the pointer goes, up against an atom in its way. Nothing is moved until it
 is let go: the preview springs the bond to its place as the pointer goes
 (`MovePreview2D`, `springPoint`; `MOVE_SPRING`, as an atom's), thin lines
-going from its atoms' other neighbours to where the pointer holds them - the
-highlight's ring at each end of those lines, coming in and going out as the
-ring behind an atom under the pointer does (`components/ringTiming`) - and
+going from its atoms' other neighbours to where the pointer holds them, a
+small disc at each of their ends, in the one look of whatever is moved or
+drawn out (`components/dragLines`; docs/LOOK.md, *Highlights*) - and
 the drawing lays its two atoms out there (`moveDrag.bond`, DrawnLayout). Let
 go, the two are put there as one undo step, with what the move leaves apart
 settled in it (`settleMove`), and the frames are settled as after any drag.

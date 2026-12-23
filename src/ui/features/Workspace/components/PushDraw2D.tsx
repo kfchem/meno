@@ -1,10 +1,12 @@
 import * as THREE from "three";
-import { useEffect, useMemo } from "react";
-import { useThree } from "@react-three/fiber";
+import { useEffect, useMemo, useRef } from "react";
+import { useFrame, useThree } from "@react-three/fiber";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { linkOutlines, pushMeasures, pushOutlines } from "../../../../lib/chem/pushArrow";
 import { linkMeasures } from "../../../../lib/chem/relationArrow";
 import { COLORS } from "../../../theme/colors";
+import { markStrength } from "./blueMark";
+import { ringStep } from "./ringTiming";
 import { DOUBLE_CLICK_MS } from "../constants";
 import { useEditor, useEditorStore } from "../store";
 import type { Relation } from "../store/types";
@@ -178,15 +180,38 @@ export default function PushDraw2D() {
     g.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
     return g;
   }, [draw, atoms, bonds, layout, opts, m, lm]);
+  // It comes in and goes out as the lines of a drag do (components/ringTiming), let go where it last was; on the end it has
+  // found it is the arrow itself, whole, and the arrow put down there takes its place at once.
+  const mesh = useRef<THREE.Mesh>(null!);
+  const seen = useRef(0);
+  const found = !!draw?.to;
+  const color = draw?.link ? (style.linkArrowColor ?? opts.bondColor ?? "black") : (opts.bondColor ?? "black");
+  const none = useMemo(() => new THREE.BufferGeometry(), []);
   useEffect(() => {
     invalidate();
-    return () => preview?.dispose();
-  }, [preview, invalidate]);
-  if (!preview) return null;
+    if (!preview) return;
+    const m = mesh.current;
+    const was = m.geometry;
+    m.geometry = preview;
+    if (was !== none) was.dispose();
+    m.userData.found = found;
+    (m.material as THREE.MeshBasicMaterial).color.set(found ? color : COLORS.highlight);
+  }, [preview, found, color, none, invalidate]);
+  useEffect(() => {
+    const m = mesh.current;
+    return () => m.geometry.dispose();
+  }, []);
+  useFrame((_, dt) => {
+    const m = mesh.current;
+    if (!preview && seen.current === 0) return;
+    seen.current = !preview && m.userData.found ? 0 : ringStep(seen.current, !!preview, Math.min(Math.max(dt || 0.016, 0.001), 0.05));
+    m.visible = seen.current > 0;
+    (m.material as THREE.MeshBasicMaterial).opacity = found ? 1 : markStrength(seen.current);
+    if (seen.current !== (preview ? 1 : 0)) invalidate();
+  });
   return (
-    <mesh geometry={preview} renderOrder={22} frustumCulled={false} raycast={() => {}}>
-      {/* (in the highlight's colour until it is put down, its end found or not) */}
-      <meshBasicMaterial color={draw?.to ? (draw.link ? (style.linkArrowColor ?? opts.bondColor ?? "black") : (opts.bondColor ?? "black")) : COLORS.highlight} toneMapped={false} depthTest={false} depthWrite={false} transparent opacity={draw?.to ? 1 : 0.8} side={THREE.DoubleSide} />
+    <mesh ref={mesh} geometry={none} visible={false} renderOrder={22} frustumCulled={false} raycast={() => {}}>
+      <meshBasicMaterial color={COLORS.highlight} toneMapped={false} depthTest={false} depthWrite={false} transparent opacity={0} side={THREE.DoubleSide} />
     </mesh>
   );
 }
