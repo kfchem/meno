@@ -18,14 +18,15 @@
 import { aligned, bestStretch, score, type Alignment, type ChainKind } from "./align";
 import { chainRuns, type Biopolymer } from "./biopolymer";
 import { alikeInFold } from "./foldFit";
-import { akin, LEAST_PAIRED, samePlaces } from "./kinship";
+import { akin, BY_CHANCE, LEAST_PAIRED, samePlaces } from "./kinship";
 
 export type { ChainKind };
 
 /** Peptides of under so many residues can go by their numbers. */
 const SHORT = 10;
-/** How often chance may put so many of the same residues at the same numbers, at the most: eight of ten, in two decamers each its own partner, are there once in 64 times. */
+/** How often chance may put so many of the same residues at the same numbers, at the most, in chains of under so many: eight of ten, in two decamers each its own partner, are there once in 64 times. In longer ones, no oftener than their sequences may be alike (./kinship). */
 const BY_NUMBERS = 0.02;
+const FEW = 20;
 
 /**
  * The amino acid's letter a residue's name stands for: the twenty standard ones; the residues made from one of them that entries hold most
@@ -97,6 +98,9 @@ const most = (c: Chain) => c.letters.reduce((s, x) => s + score(c.kind, x, x), 0
 const AS_ALIKE = 0.9;
 /** The most places compared in alignments, a residue of the one with a residue of the other, over all chains: past it, the pairs of chains left are not aligned, and that is said. (Two entries as large as the PDB format's 99,999 atoms allow, of chains all different, stay within it.) */
 const MOST_PLACES = 1.6e8;
+/** Of more than so many pairs of chains, those whose best stretch in common (./align `bestStretch`) is not so far above chance are not aligned: three of four unrelated pairs, and of related ones 30 % the same one or two in 200, which as one of so many would not be sure. */
+const MANY = 16;
+const A_LITTLE = 1;
 /** The most places looked at before that; past it, the same. */
 const MOST_LOOKED = 1e9;
 /** The most places gone through to tell what chance gives, over all chains (./kinship): past it, the pairs left are not judged, and that is said. */
@@ -161,7 +165,7 @@ function worthPairing(a: ChainStructure, b: ChainStructure, mine: readonly Chain
     const nothing = Math.log(looked.size);
     for (const { p, q, key, look, most: could } of tries) {
       // (one that cannot reach nearly the best; and, where two have a stretch in common that is no chance, one whose best is as good as chance gives among so many)
-      if (could < AS_ALIKE * best || (plain && look < nothing && look > -Infinity)) continue;
+      if (could < AS_ALIKE * best || (look > -Infinity && ((plain && look < nothing) || (looked.size > MANY && look < A_LITTLE)))) continue;
       if (!told.has(key)) {
         const places = look === Infinity ? 0 : p.letters.length * q.letters.length;
         if (look === -Infinity || work.places + places > MOST_PLACES || work.drawn > MOST_DRAWN) {
@@ -220,7 +224,7 @@ function numberedAlike(a: ChainStructure, b: ChainStructure, mine: readonly Chai
       const pairs = [...one].flatMap(([number, i]): [number, number][] => (two.has(number) ? [[i, two.get(number)!]] : []));
       if (pairs.length < LEAST_PAIRED * Math.min(one.size, two.size) || pairs.some(([, j], k) => k && j <= pairs[k - 1][1])) return [];
       const by = pairedAs(p, q, pairs, { numbered: true });
-      return samePlaces(p.kind, p.letters, q.letters, pairs) <= BY_NUMBERS ? [{ by, score: by.identical }] : [];
+      return samePlaces(p.kind, p.letters, q.letters, pairs) <= (Math.min(p.letters.length, q.letters.length) < FEW ? BY_NUMBERS : BY_CHANCE) ? [{ by, score: by.identical }] : [];
     }),
   );
 }

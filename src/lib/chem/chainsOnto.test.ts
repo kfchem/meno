@@ -169,6 +169,12 @@ describe("the chains of two entries", () => {
     expect(alignedChains(strand("CCAACGTTGG"), strand("CCAGCGCTGG"))).toMatchObject({ kind: "nucleic", aligned: 10, identical: 8, numbered: true });
     expect(alignedChains(strand("CCAACGTTGG"), strand("CCAGCGCTGG", 21))).toBeNull();
     expect(alignedChains(strand("GGATCCAC"), strand("TTCGAGTA"))).toBeNull();
+    // (forty long, so many the same at their numbers and no more: 17 by chance once in 86 times, 20 once in 1700)
+    const next = numbers(3);
+    const a = Array.from({ length: 40 }, () => Math.floor(4 * next()));
+    const word = (kept: number) => a.map((x, k) => "ACGT"[(k * 17) % 40 < kept ? x : (x + 1 + Math.floor(3 * next())) % 4]).join("");
+    expect(alignedChains(strand(word(40)), strand(word(17)))).toBeNull();
+    expect(alignedChains(strand(word(40)), strand(word(20)))).toMatchObject({ aligned: 40, identical: 20, numbered: true });
     expect(alignedChains(strand("CGCGAATTCGCG"), strand("CGCAAATTTGCG"))).toMatchObject({ aligned: 12, identical: 10 });
   });
 
