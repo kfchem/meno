@@ -1732,8 +1732,8 @@ function WorkspaceContent({
               },
             }
           : {}),
-        // (a skeleton that has no hydrogens to add - carbon dioxide's atoms, say, where Meno could not tell: whole, as the chemist says; a PDB entry's chains, where they cannot be given theirs)
-        ...(canBeWholeWithoutH(menuMolecule)
+        // (a skeleton that has no hydrogens to add - carbon dioxide's atoms, say, where Meno could not tell: whole, as the chemist says; a PDB entry's chains, where they cannot be given theirs, and on any atom of it but a ligand's)
+        ...(!(menuMolecule.biopolymer && menuPart) && canBeWholeWithoutH(menuMolecule)
           ? { onWholeWithoutH: () => store.getState().changeMolecule3d("complete without hydrogens", menuMolecule.id, (m) => ({ ...m, wholeWithoutH: true })) }
           : {}),
         ...(resultsOn(menuMolecule.calc?.results, "list").length

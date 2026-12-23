@@ -22,15 +22,15 @@ type Numbered = { seq: number; iCode: string };
  * Whether the residues of one number have their insertion letters going
  * down along the chain - 1B, 1A, 1 - as the chains or the list of those not
  * located have two of them in turn (`rows`, the first that does): the format
- * says only that the letter tells them apart (ATOM, iCode). Up, where none
- * says.
+ * says only that the letter tells them apart (ATOM, iCode). Undefined, where
+ * none says.
  */
-function lettersFall(seq: number, rows: readonly (readonly Numbered[])[]): boolean {
+function lettersFall(seq: number, rows: readonly (readonly Numbered[])[]): boolean | undefined {
   for (const row of rows) {
     const k = row.findIndex((r, i) => i > 0 && r.seq === seq && row[i - 1].seq === seq && r.iCode !== row[i - 1].iCode);
     if (k > 0) return row[k].iCode < row[k - 1].iCode;
   }
-  return false;
+  return undefined;
 }
 
 /** Where a stretch of residues - each by the names it is given - stands in a sequence: every place it could begin. */
@@ -57,12 +57,14 @@ export function withUnseen(bp: Biopolymer, atoms: readonly { el: string; x: numb
     const at = steps.map((s): Numbered => bp.residues[s[0]]);
     const [first, last] = [at[0], at[at.length - 1]];
     const gone = entry.missing.flatMap((r): Numbered[] => (r.chainID === chain ? [{ seq: r.seqNum, iCode: r.iCode }] : []));
-    /** Whether a residue is numbered before another in its chain. */
-    const earlier = (a: Numbered, b: Numbered) => (a.seq === b.seq && a.iCode !== b.iCode ? a.iCode < b.iCode !== lettersFall(a.seq, [at, gone]) : a.seq < b.seq);
+    /** Whether a residue is numbered before another in its chain: by their letters, up where none says. */
+    const earlier = (a: Numbered, b: Numbered) => (a.seq === b.seq && a.iCode !== b.iCode ? a.iCode < b.iCode !== !!lettersFall(a.seq, [at, gone]) : a.seq < b.seq);
+    /** What is said of an end no residue is found beyond: that there is none - but not where one has its number, and which way the letters go is not said. */
+    const noneBeyond = (end: Numbered) => (gone.some((r) => r.seq === end.seq) && lettersFall(end.seq, [at, gone]) === undefined ? undefined : false);
     // (an entry that lists any it does not locate lists them all: of a chain it lists none of, there is no more)
     const listed = entry.missing.length > 0;
-    let before = listed ? gone.some((r) => earlier(r, first)) : undefined;
-    let after = listed ? gone.some((r) => earlier(last, r)) : undefined;
+    let before = listed ? gone.some((r) => earlier(r, first)) || noneBeyond(first) : undefined;
+    let after = listed ? gone.some((r) => earlier(last, r)) || noneBeyond(last) : undefined;
     const sequence = entry.sequences[chain];
     if (sequence) {
       const names = steps.map((s) => s.map((r) => bp.residues[r].name));

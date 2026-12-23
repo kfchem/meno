@@ -68,6 +68,9 @@ describe("whether a chain goes on beyond its atoms", () => {
     // (one residue of the number: the list's own order)
     expect(lettered(" ", remark(["GLY A     1B", "GLY A     1A"]))).toEqual(["1 before"]);
     expect(lettered(" ", remark(["GLY A     1A", "GLY A     1B"]))).toEqual([]);
+    // (one of the number listed, and one there: which way they go is not said, nor that the chain begins there, or ends)
+    expect(tips(CHAIN, remark(["GLY A     3A"]))).toEqual(["A5 last"]);
+    expect([unseen(CHAIN, remark(["GLY A     3A"])), tips(CHAIN, remark(["GLY A     3A", "GLY A     3B"]))]).toEqual([[], ["A3 first", "A5 last"]]);
   });
   it("and where a chain begins and ends, as the entry has it: its sequence, or a list of those not located without any there", () => {
     expect(tips(CHAIN, seqres("A", ["ALA", "SER", "GLY"]))).toEqual(["A3 first", "A5 last"]);

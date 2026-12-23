@@ -21,6 +21,7 @@
 import { chainRuns, hydrogensAlone, isWater, type Biopolymer } from "./biopolymer";
 import { currentName, hydrogenNames, RESIDUES, type ResidueKind } from "./chainResidues";
 import { metal } from "./perception/elements";
+import { D_ORBITAL_VALENCE, octetValence } from "./perception/hydrogens";
 import { angleOf, lengthOf, opposite, pairOn, staggered, turned, type Point, type Shape } from "./placeHydrogens";
 
 /** A molecule with chains, as much of it as is read here. */
@@ -128,8 +129,8 @@ type Given = {
   unsure: string[];
 };
 
-/** How many bonds an atom makes, uncharged; a charge adds to it (N+ 4) or takes from it (O- 1). */
-const VALENCE: Record<string, number> = { C: 4, N: 3, O: 2, S: 2, Se: 2, P: 5 };
+/** How many bonds a residue's atom makes with its charge: by its octet (N+ 4, O- 1); a sulfur or a selenium two, a phosphate's phosphorus five, and its charge. */
+const bondsMade = (el: string, charge: number) => octetValence(el, charge) ?? (el === "P" ? 5 : D_ORBITAL_VALENCE[el]) + charge;
 
 /**
  * How far apart, in ångströms, two atoms of a residue may stand and still
@@ -208,7 +209,7 @@ function neighbours(m: ChainMolecule): { near: number[][]; none: number[] } {
  * (./biopolymer `hydrogensAlone`), the residue's whose atom it is bonded to,
  * or else, bonded to none, of every residue with its name and number.
  */
-function hydrogensOf(m: ChainMolecule, near: readonly number[][]): { has: boolean[]; loose: boolean[] } {
+function residuesWithH(m: ChainMolecule, near: readonly number[][]): { has: boolean[]; loose: boolean[] } {
   const bp = m.biopolymer;
   const alone = hydrogensAlone(bp, m.atoms);
   const has = bp.residues.map(() => false);
@@ -231,7 +232,7 @@ function hydrogensOf(m: ChainMolecule, near: readonly number[][]): { has: boolea
 /** Whether an entry's chains have hydrogens: any of their residues, but for a cap, whose own may have been given with a ligand's, before Meno knew it for the chain's. */
 export function chainsHaveHydrogens(m: ChainMolecule): boolean {
   if (!m.atoms.some((a) => a.el === "H")) return false;
-  const { has } = hydrogensOf(m, neighbours(m).near);
+  const { has } = residuesWithH(m, neighbours(m).near);
   return chainResidues(m).some((r) => has[r] && !isCap(m.biopolymer.residues[r].name));
 }
 
@@ -260,7 +261,7 @@ export function bareOf(m: ChainMolecule): Bare {
   const inRun = new Set(chainRuns(bp, m.atoms).flatMap((run) => run.residues));
   const chains = new Set(chainResidues(m).filter((r) => inRun.has(r) || RESIDUES.has(bp.residues[r].name)));
   const { near } = neighbours(m);
-  const { has, loose } = hydrogensOf(m, near);
+  const { has, loose } = residuesWithH(m, near);
   const kindOf = (i: number) => RESIDUES.get(bp.residues[bp.residueOf[i]].name);
   const nameOf = (i: number) => currentName(bp.residues[bp.residueOf[i]].name, bp.names[i]);
   // (a carbon with bonds to spare by its residue's kind, and none of them taken: by a hydrogen, another residue, or an atom its kind has not)
@@ -333,7 +334,7 @@ function work(m: ChainMolecule): Worked {
   const members = new Map<number, number[]>(chains.map((r) => [r, []]));
   m.atoms.forEach((_, i) => members.get(bp.residueOf[i])?.push(i));
   const { near, none } = neighbours(m);
-  const { has: hydrogens } = hydrogensOf(m, near);
+  const { has: hydrogens } = residuesWithH(m, near);
   // (each chain's residues of either kind, in order, by the place they stand at in it: where the entry finds two residues
   // at one, by alternate locations, both are of that place - listed one after the other, or in turn, atom by atom)
   const order = new Map<string, number[][]>();
@@ -590,7 +591,7 @@ function drawnAs(g: Given, forms: readonly ChainForm[]) {
   const orderOf = (a: string, b: string) => orders.get(pair(a, b)) ?? 1;
   const double = (n: string) => nearOf(n).some((o) => orderOf(n, o) === 2);
   // (what an atom's bonds leave of its valence; its bonds to metals take none)
-  const room = (n: string) => VALENCE[g.kind.atoms.get(n) ?? "O"] + (charges.get(n) ?? 0) - nearOf(n).reduce((s, o) => s + orderOf(n, o), 0) - (g.out.get(n)?.length ?? 0);
+  const room = (n: string) => bondsMade(g.kind.atoms.get(n) ?? "O", charges.get(n) ?? 0) - nearOf(n).reduce((s, o) => s + orderOf(n, o), 0) - (g.out.get(n)?.length ?? 0);
   // (a nitrogen beside a double bond shares its pair with it, and is flat; the peptide's, beside a carbon of another residue)
   const flat = (n: string) => double(n) || ((g.kind.atoms.get(n) ?? "O") === "N" && !(charges.get(n) ?? 0) && (nearOf(n).some(double) || (g.out.get(n)?.length ?? 0) > 0));
   const hydrogens = (n: string) => (g.bare.has(n) ? 0 : Math.max(0, room(n)));

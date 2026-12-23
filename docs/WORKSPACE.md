@@ -3083,11 +3083,15 @@ formula). Pure logic in `utils/completeness.ts`, the requests in
     apart by a letter, which may go up along the chain or down (1C, 1B, 1A,
     1): as two of them stand in the chain, or else in the list. An end cut
     so is left as one (below), and so is a last nucleotide's. An entry that
-    has neither record, or whose chain is not its sequence, does not say,
-    and neither does a workspace saved before Meno kept it: the first
+    has neither record, or whose chain is not its sequence, does not say;
+    nor does one whose list has a residue of the first one's number where
+    no two show which way the letters go; and neither does a workspace
+    saved before Meno kept it: the first
     residue is asked as a start all the same, and the card says *Not known
     whether this is the chain's start*, by name, so that a cut one can be
-    chosen neutral; likewise a last nucleotide's end. A protein's end is
+    chosen neutral; likewise a nucleotide without its 5′ phosphate, and a
+    last nucleotide's end, each with its hydroxyl's hydrogen and nothing to
+    choose. A protein's end is
     known by its last oxygen. A cap - an acetyl or a formyl on the first
     nitrogen, an amide's NH2 or an N-methylamide on the last carbonyl (the
     CCD's ACE, FOR, NH2 and NME) - is a residue of the chain it closes: it
@@ -3219,7 +3223,8 @@ formula). Pure logic in `utils/completeness.ts`, the requests in
   SO2, SO3, NO2 and N2O (their orders not estimated as they are);
   these, and any other that is whole without hydrogens, are said so by the
   chemist - *Complete without hydrogens* on its menu (`wholeWithoutH`,
-  one undo step). A PDB entry has it where its chains cannot be given
+  one undo step). A PDB entry has it, on its own menu and on that of any
+  of its atoms but a ligand's, where its chains cannot be given
   hydrogens: they have some already, and a residue or its waters have none;
   it has frames; or no residue of it is whole. A skeleton is given no charge or
   spin (`lib/io/writers` `speciesOf` gives none: before, H-less

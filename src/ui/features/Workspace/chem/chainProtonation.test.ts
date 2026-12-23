@@ -227,6 +227,8 @@ describe("what the card shows", () => {
     expect(said(opened(ENDS))).toEqual([["Not known whether this is the chain's start", "GLY 1 (A)"]]);
     const m = opened(ENDS, { head: seqres(["GLY", "SER", "GLY"]) });
     expect(said(m)).toEqual([]);
+    // (its list of those not located has one of the first one's number, and does not say on which side)
+    expect(said(opened(ENDS, { head: ["REMARK 465     ALA A     1A"] }))).toEqual([["Not known whether this is the chain's start", "GLY 1 (A)"]]);
     // (a workspace saved before Meno kept what the entry says: asked as before, and said)
     const saved = JSON.parse(JSON.stringify({ ...m, id: 1 }));
     for (const r of saved.biopolymer.residues) delete r.tip;

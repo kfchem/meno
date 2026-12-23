@@ -76,11 +76,11 @@ function between(residues: readonly BioResidue[], at: Map<string, number>, init:
  * nucleic acid's backbone (Introduction, MDLTYP: "C alpha or P atoms").
  */
 export function biopolymerOf(atoms: readonly PdbAtom[], helices: readonly PdbHelix[], strands: readonly PdbStrand[]): Biopolymer | undefined {
-  return atoms.some((a) => traceKind(a.name, a.element)) ? residuesOf(atoms, helices, strands) : undefined;
+  return atoms.some((a) => traceKind(a.name, a.element)) ? entryResidues(atoms, helices, strands) : undefined;
 }
 
 /** A model's atoms by name and residue, whether it has a chain to draw or none. */
-export function residuesOf(atoms: readonly PdbAtom[], helices: readonly PdbHelix[] = [], strands: readonly PdbStrand[] = []): Biopolymer {
+export function entryResidues(atoms: readonly PdbAtom[], helices: readonly PdbHelix[] = [], strands: readonly PdbStrand[] = []): Biopolymer {
   const residues: BioResidue[] = [];
   // (each residue by its chain, number and insertion code, as HELIX and SHEET records name it: the first so numbered)
   const at = new Map<string, number>();

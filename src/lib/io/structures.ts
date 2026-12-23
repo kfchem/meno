@@ -16,7 +16,7 @@ import { atomsTogether, bondsByDistance, wholeXyzFrames } from "../../utils/stru
 import type { Molecule, ParsedAtom, ParsedBond } from "../chem/molecule";
 import { readPdb, type PdbAtom, type PdbEntry, type PdbModel, type PdbUnreadableAtom } from "../chem/pdb";
 import { readRxnfile } from "../chem/ctfile";
-import { biopolymerOf, hydrogensAlone, isWater, namedWater, residuesOf, sameResidue, type Biopolymer } from "../chem/biopolymer";
+import { biopolymerOf, entryResidues, hydrogensAlone, isWater, namedWater, sameResidue, type Biopolymer } from "../chem/biopolymer";
 import { withUnseen } from "../chem/chainEnds";
 import { metal } from "../chem/perception/elements";
 import { laidOutAsRead, laidOutWhereUnplaced } from "./unplaced";
@@ -479,7 +479,7 @@ function pdbBonds(atoms: readonly PdbAtom[], conect: readonly [number, number][]
     given.push({ a1: Math.min(a1, a2), a2: Math.max(a1, a2), order: 1 });
     spoken.add(a1).add(a2);
   }
-  const { residues, residueOf } = residuesOf(atoms);
+  const { residues, residueOf } = entryResidues(atoms);
   const water = residues.map(isWater);
   const found = bondsByDistance(atoms.map((a) => ({ el: a.element, x: a.x, y: a.y, z: a.z })));
   // (hydrogens listed apart from their residues' other atoms: each of the atom nearest it)
