@@ -1379,7 +1379,8 @@ work.meno (zip)
   with the job files' `lost`; `kept_files_where`; `write_document` asked
   with `keep-old`). So is another workspace's file saved over with Save As,
   where that has something of one in it, or what it has is not known
-  (`overHolds`) - of a job's file there was no room for, too. Never over a copy
+  (`overHolds`) - of every file of its steps' jobs that the save lacks, too,
+  whichever save left it out, and why (*A step's jobs*, below). Never over a copy
   kept before, which may hold more: `aspirin.meno.bak`, else `aspirin.meno.1.bak`,
   `aspirin.meno.2.bak` and on. The same file under a second name where the
   file system has them (a hard link: everything it had with it, and
@@ -1569,11 +1570,12 @@ left out, with its size.
   `raw`) - and every file left out, with its name, its size and why (`raw`,
   under *Don't keep raw outputs*; `not had`, where neither its job's folder
   nor any file Meno looks in gives it; `no room`, where the file had no room
-  for it, with `gone` where its job's folder had it no more either - then
+  for it; with `gone` where its job's folder did not give it either - then
   with its SHA-256 and what it is to the job too, so that a later save finds
-  it again). A Meno before `no room` was written reads past such an entry,
-  and drops it from the record as it saves: nothing kept is lost by that,
-  only what was said of what is not.
+  it again, and says of it what was said before). A Meno before `no room`
+  was written reads past such an entry, and drops it from the record as it
+  saves, and the SHA-256 of any other: nothing kept is lost by that, only
+  what was said of what is not.
 - **Written from the disk, not through the page.** A study's outputs come
   to hundreds of megabytes. The page writes the workspace and lists the
   jobs' files in `files.json`; Meno then adds their bytes from the jobs'
@@ -1605,6 +1607,22 @@ left out, with its size.
   file smaller: *Don't keep raw outputs* does. The folder of a job of which
   any file was not had stays where it is, until the user removes it (*Show
   files* opens it) or clears finished jobs' files in Settings.
+- **What a save lacks is looked for in the file it replaces.** That file may
+  have the last copy of anything this workspace once left out: so it is
+  asked of every file of the steps' jobs that the save does not write and
+  no job's folder gives, whatever is said of why, and whichever save left it
+  out - this one, or one before the workspace was opened (`lackedBy`). It is
+  asked by SHA-256 where that is known, and by the job and the name there:
+  that file's own record of the job says what it has under that name, in
+  that folder where a folder could not be looked through, or of the job at
+  all where this workspace has no record of it (`named_in`). Where it has
+  any that is not in the new file, or cannot be looked in, it is kept beside
+  the new one (`overHolds`), and Save says so: "Saved. The file as it was is
+  kept beside it as route.meno.bak: it may have files of steps' jobs that
+  this one does not." One of another size under the name counts, for it is
+  an output that the new file has not. None of this is said to be left out
+  once more: it was said by the save that did. Only what a step leaves out
+  by choice now, under *Don't keep raw outputs*, is not asked for.
 - **A name Windows does not open as it is.** A program may name a file or a
   folder in a way Windows takes for another - it leaves out the dot or the
   space a name ends in, so that `run.out.` would be read as `run.out` - or
@@ -1714,9 +1732,9 @@ left out, with its size.
   each time no save can put it into the file - in no place Meno looks, and
   held of nothing by the page - and only then; a file left out under
   *Don't keep raw outputs* is never counted. Of a job run since the
-  workspace was opened, only the first such save counts it: what it writes
-  keeps the file's name and size alone, and the saves after it look for it
-  no more - the file saved before that one has it still.
+  workspace was opened, only the first such save counts it; the saves after
+  it, and those of the workspace opened again, look for it still, and have
+  it back once it is found, but say nothing more of it.
   One whose only copy was in the file saved over - its job's folder moved
   to the Trash by an earlier save (WORKFLOWS.md, *A job's folder*) - is counted once
   that file is written over from outside by one without it, and not

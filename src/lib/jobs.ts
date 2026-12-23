@@ -129,11 +129,12 @@ export type FoundJobFile = { from?: string; via?: string };
  */
 export const jobFilesWhere = (target: string, asked: readonly AskedJobFile[], whole: boolean) => invoke<(FoundJobFile | null)[]>("job_files_where", { target, asked, whole });
 /** One of a workspace's own files a save keeps - an output, a text, a PDF, a picture - asked for by its SHA-256: its size, where known without reading it; an output's own file, where it was read from (`at`); whether it is a PDF Meno may hold (`pdf`). */
-export type AskedKeptFile = { sha256: string; size?: number; at?: string; pdf?: boolean };
+/** Or a step's job file whose SHA-256 is not known, by its job and its name there (`of`) - a folder's, whatever is in it; none, whatever the job has: asked of the file saved over alone (`KeptFilesWhere`'s `named`). */
+export type AskedKeptFile = { sha256: string; size?: number; at?: string; pdf?: boolean; of?: { job: string; name: string } };
 /** Where Meno finds one: in the workspace file `from` (through the place `via`, where it is a copy kept beside one), its own file where it was (`at`), or where Meno holds its PDFs (`pdf`); its size, and about what it comes to in a workspace's file (`packed`). */
 export type FoundKeptFile = { from?: string; via?: string; at?: true; pdf?: true; size: number; packed: number };
-/** Where Meno finds each, and whether the file last saved to may still hold something of one found nowhere, or of a step's job file the save has from nowhere (`holds`). */
-export type KeptFilesWhere = { found: (FoundKeptFile | null)[]; holds: boolean };
+/** Where Meno finds each, and whether the file last saved to may still hold something of one found nowhere, or of a step's job file the save has from nowhere (`holds`); and each file it has of the job files asked for by name, by its SHA-256 (`named`). */
+export type KeptFilesWhere = { found: (FoundKeptFile | null)[]; holds: boolean; named?: string[] };
 /**
  * Where Meno finds each of a workspace's own files `asked` for a save to
  * `target` (keptjobs.rs `kept_files_where`): in the files the page names

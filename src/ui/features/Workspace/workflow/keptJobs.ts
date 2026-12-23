@@ -66,7 +66,31 @@ export type JobsKept = {
   noRoom: NoRoom | null;
   /** Of what it leaves out for want of room, each file no job's folder has, by its SHA-256, and how many of the jobs' files it is: looked for in the file the save takes the place of (utils/workspace `workspaceFile`). */
   onlyOut: { sha256: string; files: number }[];
+  /** Of each of the steps' jobs, the names of the files its folder gives now - none where it is not here - and whether its step keeps its raw outputs (`lackedBy`). */
+  given: Map<string, { names: ReadonlySet<string>; raw: boolean }>;
 };
+
+/** A step's job file a save lacks: its job, its name there - a folder's where what was in it is not known; none, whatever the job had - and its SHA-256, where that is known. */
+export type Lacked = { job: string; name: string; sha256?: string };
+
+/**
+ * Every file of the steps' jobs that a save (`jobs`) does not write and no
+ * job's folder gives, whatever is said of why - not had, or no room - and
+ * whenever it was left out: by this save, or by any before it, in this
+ * session or another. The file the save takes the place of may hold the
+ * last of any of them, and is asked of every one (utils/workspace
+ * `workspaceFile`). A job with nothing kept of it and no folder: all it had.
+ * Only what its step leaves out by choice is not lacked (*Don't keep raw
+ * outputs*).
+ */
+export function lackedBy({ records, given }: Pick<JobsKept, "records" | "given">): Lacked[] {
+  return [...given].flatMap(([job, { names, raw }]): Lacked[] => {
+    const record = records.get(job);
+    if (!record) return [{ job, name: "" }];
+    // (one its folder gives that is another now than the one left out is lacked all the same: `gone`)
+    return (record.left ?? []).flatMap((l) => ((l.why === "raw" && !raw) || (!l.gone && names.has(l.name)) ? [] : [{ job, name: l.name, ...(l.sha256 ? { sha256: l.sha256 } : {}) }]));
+  });
+}
 
 /**
  * When a job's file is given room in the workspace's file, the first first:
@@ -97,8 +121,8 @@ type Older = { job: string; by: string; f: KeptJobEntry; turn: Turn; appended: A
  */
 export type NoRoom = { files: number; more?: true; only: number; going: number; earlier: number; most: "files" | "bytes" };
 
-/** A job's file left out for want of room that no job's folder has (`LeftJobEntry`). */
-const goneFor = ({ name, size, sha256, role }: KeptJobEntry): LeftJobEntry => ({ name, size, why: "no room", gone: true, sha256, role });
+/** A job's file left out that no job's folder gives (`LeftJobEntry`): by its SHA-256 too, so that it is looked for again. */
+const goneFor = ({ name, size, sha256, role }: KeptJobEntry, why: LeftJobEntry["why"]): LeftJobEntry => ({ name, size, why, gone: true, sha256, role });
 
 /** Leaves the files `shas` out of each of `records` that has them, said why. */
 function leftOutOf(records: Map<string, KeptJob>, shas: ReadonlySet<string>, entry: (f: KeptJobEntry, job: string) => LeftJobEntry): void {
@@ -180,7 +204,7 @@ export function inRoom(jobs: JobsKept, own: ReadonlySet<string>, room: { files: 
   const records = new Map(jobs.records);
   leftOutOf(records, out, (f, job) => {
     const older = both.get(`${job} ${f.name}`);
-    return older || inNone(f.sha256) ? goneFor(older ?? f) : { name: f.name, size: f.size, why: "no room" };
+    return older || inNone(f.sha256) ? goneFor(older ?? f, "no room") : { name: f.name, size: f.size, why: "no room" };
   });
   for (const o of instead) records.set(o.job, { ...records.get(o.job)!, files: [...records.get(o.job)!.files, o.f] });
   const added = [...new Map(instead.filter((o) => placed.has(o.f.sha256) && !theirs.has(o.f.sha256)).map((o) => [o.f.sha256, o])).values()];
@@ -498,7 +522,7 @@ export async function jobsToKeep(
   packedOf: (sha256: string) => number | undefined = heldJobPacked,
   saved: ReadonlyMap<string, KeptJob> = new Map(),
 ): Promise<JobsKept> {
-  const out: JobsKept = { records: new Map(), listed: [], appended: [], staged: null, pending: [], short: new Set(), notHad: 0, earlier: 0, earlierOf: [], lost: [], steps: [], bytes: 0, adds: 0, packed: new Map(), turn: new Map(), older: [], more: false, wasShort: false, wasGone: false, noRoom: null, onlyOut: [] };
+  const out: JobsKept = { records: new Map(), listed: [], appended: [], staged: null, pending: [], short: new Set(), notHad: 0, earlier: 0, earlierOf: [], lost: [], steps: [], bytes: 0, adds: 0, packed: new Map(), turn: new Map(), older: [], more: false, wasShort: false, wasGone: false, noRoom: null, onlyOut: [], given: new Map() };
   // (the files the jobs' folders give, by SHA-256: each once, and when each is given room - and those asked for, each once, but one a folder gives)
   const seen = new Set<string>();
   const gives = new Map<string, Turn>();
@@ -508,8 +532,9 @@ export async function jobsToKeep(
     const was = stepAdds.get(step) ?? { bytes: 0, files: 0 };
     stepAdds.set(step, { bytes: was.bytes + n, files: was.files + 1 });
   };
-  // (those the file last saved to had no room for, and no folder had: kept again where they are found)
+  // (those the file last saved to left out, and no folder had, and why: kept again where they are found)
   const again = new Set<string>();
+  const whyOut = new Map<string, LeftJobEntry["why"]>();
   const keptOnes = new Set<string>();
   // (the job files their folders do not give, each once: where Meno finds each is asked once for them all)
   const lacking: (Omit<AskedJobFile, "from"> & { step: number })[] = [];
@@ -526,6 +551,8 @@ export async function jobsToKeep(
       const left: LeftJobEntry[] = [];
       const was = keptTogether(saved.get(job), recordOf(step, job));
       const here = await read(job, [...(was?.files ?? []), ...(was?.left ?? [])].map((f) => f.name)).catch(() => null);
+      const given = new Map(here?.files.map((f) => [f.name, f.sha256]));
+      out.given.set(job, { names: new Set(given.keys()), raw });
       if (!here && !was) continue;
       // (what the file it was last saved to has of it, else the one opened)
       const inLast = saved.get(job) ?? recordOf(step, job);
@@ -552,12 +579,12 @@ export async function jobsToKeep(
         out.adds += f.deflated;
       }
       // (what its folder has not, or could not give now, as the file last kept it - never taken for left out on purpose)
-      const given = new Map(here?.files.map((f) => [f.name, f.sha256]));
       const kept = (was?.files ?? []).filter((f) => !given.has(f.name));
       if (here && kept.length) out.short.add(job);
-      // (one that file had no room for, and no folder had then, still to be had perhaps: from a copy kept beside it, say)
+      // (one that file left out, and no folder had then, still to be had perhaps: from a copy kept beside it, say)
       const were = (was?.left ?? []).flatMap((l): KeptJobEntry[] => (l.gone && l.sha256 && l.role ? [{ name: l.name, sha256: l.sha256, size: l.size, role: l.role }] : []));
       const back = were.filter((f) => !given.has(f.name));
+      for (const l of was?.left ?? []) whyOut.set(`${job} ${l.name}`, l.why);
       for (const f of [...kept, ...back]) {
         if (!raw && f.role === "raw") {
           left.push({ name: f.name, size: f.size, why: "raw" });
@@ -645,9 +672,9 @@ export async function jobsToKeep(
   out.earlierOf = earlier.filter((sha) => !notHad.has(sha));
   out.earlier = out.earlierOf.length;
   out.lost = [...notHad];
-  leftOutOf(out.records, notHad, (f) => ({ name: f.name, size: f.size, why: "not had" }));
-  // (and one left out before, found nowhere still: left out as it was, said then)
-  leftOutOf(out.records, stillOut, goneFor);
+  leftOutOf(out.records, notHad, (f) => goneFor(f, "not had"));
+  // (and one left out before, found nowhere still: left out as it was, and why, said then)
+  leftOutOf(out.records, stillOut, (f, job) => goneFor(f, whyOut.get(`${job} ${f.name}`) ?? "not had"));
   for (const step of steps) {
     const n = stepAdds.get(step.id);
     if (n) out.steps.push({ step: step.id, ...n });
@@ -673,6 +700,9 @@ export const jobFilesNamed = (n: number): string | null => (n === 0 ? null : n =
 /** What Save says of the job files a save could have from nowhere, alone (utils/workspace `notKeptSaid` says them with the rest): none where it had them all. */
 export const jobFilesNotHadSaid = (n: number): string | null =>
   n === 0 ? null : n === 1 ? "Saved, but 1 file of a step's job is not in the file: it could not be read." : `Saved, but ${jobFilesNamed(n)} are not in the file: they could not be read.`;
+
+/** What Save says of a file it was saved over that was kept beside the new one (`kept`, its name) for job files this one lacks (`lackedBy`), where nothing else it says names it. */
+export const keptBesideSaid = (kept: string): string => `Saved. The file as it was is kept beside it as ${kept}: it may have files of steps' jobs that this one does not.`;
 
 /** What Save says of the job files it kept as they were last kept, those in their folders others that could not be read (`JobsKept`'s `earlier`): none where there is none. */
 export const jobFilesEarlierSaid = (n: number): string | null => (n === 0 ? null : `Saved, but ${jobFilesNamed(n)}, changed since, could not be read: the workspace keeps the earlier ${n === 1 ? "one" : "ones"}.`);

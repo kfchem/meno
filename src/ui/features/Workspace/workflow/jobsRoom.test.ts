@@ -10,7 +10,7 @@ import { ENTRY_BYTES, MOST_FILE, MOST_FILES, MOST_WORKSPACE_FILE, readMenoFile }
 import type { JobFolderFiles, KeptJobFile, KeptRole } from "../../../../lib/jobs";
 import type { KeptJob, WorkflowStep } from "../store/types";
 import { MOST_COUNTED, workspaceFile } from "../utils/workspace";
-import { clearableJobs, inRoom, jobFilesNoRoomSaid, jobsToKeep, noRoomWhere, roomAsk, type JobsKept, type NoRoom } from "./keptJobs";
+import { clearableJobs, inRoom, jobFilesNoRoomSaid, jobsToKeep, lackedBy, noRoomWhere, roomAsk, type JobsKept, type NoRoom } from "./keptJobs";
 import { readWorkflow } from "./saved";
 
 vi.mock("../../../../lib/doc/menoFileWriter", async () => {
@@ -191,7 +191,31 @@ describe("the room a workspace's file has for its steps' job files", () => {
       // (one the file has under that name, for another job, and that is to be had from nowhere, is not had there)
       const both = new Map([...last, [job(2), { job: job(2), files: [{ name: "work/a", sha256: file("a").sha256, size: 200, role: "raw" as const }] }]]);
       const two = await jobsToKeep([step(1, [J, job(2)])], async () => null, () => null, async (asked) => asked.map(() => null), () => 100, both);
-      expect([two.notHad, out(two, job(2))]).toEqual([2, ["a: not had"]]);
+      expect([two.notHad, out(two, job(2))]).toEqual([2, ["a: not had, gone"]]);
+    });
+
+    it("is lacked by every save that does not write it, whatever left it out - but not what a folder gives, nor what its step leaves out by choice", async () => {
+      const sha = (n: string) => file(n).sha256;
+      const lacked = (k: JobsKept) => lackedBy(k).map((l) => `${l.job === J ? "" : "2 "}${l.name.replace("work/", "")}${l.sha256 ? ` ${l.sha256 === sha(l.name.replace("work/", "")) ? "known" : "another"}` : ""}`);
+      const nowhere = (saved: ReadonlyMap<string, KeptJob>, folders: Record<string, KeptJobFile[]> = {}, more: Partial<WorkflowStep> = {}, jobs = [J]) =>
+        jobsToKeep([step(1, jobs, more)], async (j) => (folders[j] ? { files: folders[j], unread: [{ name: "work/shut", size: 4, role: "raw" }] } : null), () => null, async (asked) => asked.map(() => null), () => 100, saved);
+      const left = (...of: NonNullable<KeptJob["left"]>) => new Map<string, KeptJob>([[J, { job: J, files: [{ name: "work/f", size: 200, sha256: sha("f"), role: "raw" }], left: of }]]);
+      const known = (name: string, why: "not had" | "no room") => ({ name: `work/${name}`, size: 200, why, gone: true as const, sha256: sha(name), role: "raw" as const });
+      const all = left(known("n", "not had"), known("r", "no room"), { name: "work/o", size: 200, why: "not had" }, { name: "work/p", size: 200, why: "no room" }, { name: "work/q", size: 200, why: "raw" });
+      // (what this save finds nowhere, and all any before it left out, each saying why as it did)
+      const none = await nowhere(all);
+      expect(lacked(none).sort()).toEqual(["f known", "n known", "o", "p", "q", "r known"]);
+      expect(out(none).sort()).toEqual(["f: not had, gone", "n: not had, gone", "o: not had", "p: no room", "q: raw", "r: no room, gone"]);
+      expect([none.notHad, none.lost]).toEqual([1, [sha("f")]]);
+      // (its folder here: what it gives is not lacked, what it has and cannot give is)
+      expect(lacked(await nowhere(all, { [J]: ["f", "n", "r", "o", "p", "q"].map((n) => file(n)) }))).toEqual(["shut"]);
+      // (no room for what the folder gives: it is there; no room for what none gives: lacked)
+      const at = inRoom(await kept(steps, { [J]: [file("a"), file("b")] }, has([file("a", "raw", "a before"), file("c")])), NONE, room(1));
+      expect(out(at).sort()).toEqual(["a: no room, gone", "b: no room"]);
+      expect(lacked(at)).toEqual(["a another"]);
+      // (by choice: no raw output lacked; a job with no record and no folder: all of it)
+      expect(lacked(await nowhere(all, {}, { keepRaw: false }))).toEqual(["o", "p"]);
+      expect(lacked(await nowhere(new Map(), {}, {}, [J, job(2)]))).toEqual(["", "2 "]);
     });
 
     it("is there no more where its job's folder has another of its name, which finds room", async () => {

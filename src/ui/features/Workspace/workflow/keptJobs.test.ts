@@ -88,7 +88,7 @@ describe("what a save keeps of the steps' jobs", () => {
       job: J3,
       files: [{ name: "work/job.out", sha256: sha("1"), size: 3, role: "read" }],
       left: [
-        { name: "work/gone.bin", size: 7, why: "not had" },
+        { name: "work/gone.bin", size: 7, why: "not had", gone: true, sha256: sha("2"), role: "raw" },
         { name: "work/big.tmp", size: 9, why: "raw" },
       ],
     });
@@ -187,7 +187,7 @@ describe("what a save keeps of the steps' jobs", () => {
       expect([never.notHad, never.lost]).toEqual([1, []]);
       const nowhere = await save(opened(), here(without("work/job.out")), async (asked) => asked.map(() => null));
       expect(names(nowhere)).toEqual(every.filter((n) => n !== "work/job.out"));
-      expect(nowhere.records.get(J1)!.left).toEqual([{ name: "work/job.out", size: 1000, why: "not had" }]);
+      expect(nowhere.records.get(J1)!.left).toEqual([{ name: "work/job.out", size: 1000, why: "not had", gone: true, sha256: sha("e"), role: "read" }]);
       expect([nowhere.notHad, nowhere.lost]).toEqual([1, [sha("e")]]);
     });
 

@@ -705,6 +705,18 @@ pub struct AskedKept {
     pub at: Option<PathBuf>,
     #[serde(default)]
     pub pdf: bool,
+    /// A step's job file instead, asked for by its name alone, its SHA-256 not known: only of the file saved over, which
+    /// says by its own records what it keeps of the job (`KeptWhere`'s `named`).
+    #[serde(default)]
+    pub of: Option<OfJob>,
+}
+
+/// A step's job file by its name in its job's folder (`KeptEntry`): a folder's name, whatever is in it; none, whatever
+/// the job has.
+#[derive(Deserialize, Clone, Debug)]
+pub struct OfJob {
+    pub job: String,
+    pub name: String,
 }
 
 /// Where one of a workspace's own files asked for is to be had whole: in the workspace file `from`; in an output's
@@ -733,6 +745,60 @@ pub struct FoundKept {
 pub struct KeptWhere {
     pub found: Vec<Option<FoundKept>>,
     pub holds: bool,
+    /// Each file that file has of the steps' job files asked for by name (`AskedKept`'s `of`), by its SHA-256.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub named: Vec<String>,
+}
+
+/// What a workspace's file says it keeps of its steps' jobs (src/ui/features/Workspace/store/types `KeptJob`), as much
+/// of it as says which file is which: nothing else of the workspace is read.
+#[derive(Deserialize)]
+struct Recorded {
+    #[serde(default)]
+    steps: Vec<RecordedStep>,
+}
+#[derive(Deserialize)]
+struct RecordedStep {
+    #[serde(default)]
+    ran: Option<RecordedRun>,
+    #[serde(default)]
+    runs: Vec<RecordedRun>,
+}
+#[derive(Deserialize)]
+struct RecordedRun {
+    #[serde(default)]
+    kept: Vec<RecordedJob>,
+}
+#[derive(Deserialize)]
+struct RecordedJob {
+    job: String,
+    files: Vec<RecordedFile>,
+}
+#[derive(Deserialize)]
+struct RecordedFile {
+    name: String,
+    sha256: String,
+}
+
+/// Each file the workspace's file `archive` has of those asked for by their names (`of`), by its SHA-256: as its own
+/// records name them, of whatever size, and only those in it. None where its records do not read.
+fn named_in(archive: &mut zip::ZipArchive<File>, of: &[&OfJob]) -> Option<Vec<String>> {
+    let mut names: HashMap<&str, HashSet<&str>> = HashMap::new();
+    for a in of {
+        names.entry(&a.job).or_default().insert(&a.name);
+    }
+    let read: Recorded = serde_json::from_reader(io::BufReader::new(archive.by_name("workspace.json").ok()?)).ok()?;
+    let runs = read.steps.into_iter().flat_map(|s| s.ran.into_iter().chain(s.runs));
+    let mut out: Vec<String> = Vec::new();
+    for RecordedJob { job, files } in runs.flat_map(|r| r.kept) {
+        let Some(names) = names.get(job.as_str()) else { continue };
+        // (by its own name, one of a folder it is in, or none: the job's, all of it)
+        let asked = |name: &str| names.contains("") || names.contains(name) || name.match_indices('/').any(|(k, _)| names.contains(&name[..k]));
+        out.extend(files.into_iter().filter(|f| asked(&f.name) && archive.index_for_name(&format!("files/{}", f.sha256)).is_some()).map(|f| f.sha256));
+    }
+    out.sort();
+    out.dedup();
+    Some(out)
 }
 
 /// Whether the zip `archive` reads as a workspace's file as the page opens one (src/lib/doc/menoFile.ts
@@ -835,16 +901,24 @@ pub fn kept_where(target: &Path, saved: Option<&Path>, places: &[PathBuf], asked
     // (the file last saved to, or saved over: something of one found nowhere in it, damaged - of its own, or a job file
     //  had from nowhere - or not to be looked in, or not a workspace's file at all, cut short among them: what it has of
     //  them is not known, and so taken to be there)
+    let of: Vec<&OfJob> = asked.iter().filter_map(|a| a.of.as_ref()).collect();
+    let mut named = Vec::new();
     let holds = saved.filter(|s| readable(s) && s.extension().is_some_and(|e| e.eq_ignore_ascii_case("meno"))).is_some_and(|s| {
         let mut missing = asked.iter().zip(&found).filter(|(_, f)| f.is_none()).map(|(a, _)| a.sha256.as_str()).chain(lost.iter().map(String::as_str)).filter(|h| is_sha(h)).peekable();
-        missing.peek().is_some()
+        (missing.peek().is_some() || !of.is_empty())
             && match looked.entry(s.to_path_buf()).or_insert_with(|| looked_in(s)) {
                 Place::Nothing => false,
                 Place::Shut => true,
-                Place::Zip(archive) => !reads_as_workspace(archive, &mut buf) || missing.any(|h| archive.index_for_name(&format!("files/{h}")).is_some()),
+                Place::Zip(archive) => {
+                    // (its records read only where one is asked for by its name)
+                    let theirs = if of.is_empty() { Some(Vec::new()) } else { named_in(archive, &of) };
+                    let reads = reads_as_workspace(archive, &mut buf) && theirs.is_some();
+                    named = theirs.unwrap_or_default();
+                    !reads || missing.any(|h| archive.index_for_name(&format!("files/{h}")).is_some())
+                }
             }
     });
-    KeptWhere { found, holds }
+    KeptWhere { found, holds, named }
 }
 
 /// Where Meno finds each of a workspace's own files a save to `target` keeps (`kept_where`): so that the page
@@ -2332,7 +2406,7 @@ mod tests {
     }
 
     fn asked_kept(sha256: &str, size: Option<usize>) -> AskedKept {
-        AskedKept { sha256: sha256.into(), size: size.map(|n| n as u64), at: None, pdf: false }
+        AskedKept { sha256: sha256.into(), size: size.map(|n| n as u64), at: None, pdf: false, of: None }
     }
 
     #[test]
@@ -2414,12 +2488,12 @@ mod tests {
             assert_eq!(w.found, vec![Some(FoundKept { from: None, via: None, at: true, pdf: false, size: output.len() as u64, packed: output.len() as u64 })]);
             assert_eq!(look(std::slice::from_ref(&a), &|p| p != at).found, vec![None]);
             // (held nowhere: none - the page is asked for it)
-            assert_eq!(look(&[asked_kept(&sha_p, None)], &|_| true), KeptWhere { found: vec![None], holds: false });
+            assert_eq!(look(&[asked_kept(&sha_p, None)], &|_| true), KeptWhere { found: vec![None], holds: false, named: vec![] });
         }
         // (an entry whose bytes are not what its name says: read whole, not taken - and the file saved to holds it, damaged)
         holding(&target, &[(&sha_p, &vec![4u8; 9_000])]);
         let w = kept_where(&target, Some(&target), &[], &[asked_kept(&sha_p, None)], &[], None, true, |_| true);
-        assert_eq!(w, KeptWhere { found: vec![None], holds: true });
+        assert_eq!(w, KeptWhere { found: vec![None], holds: true, named: vec![] });
         // (a file saved to that is no workspace at all: it may hold something still)
         fs::write(&target, b"not a zip").unwrap();
         assert!(kept_where(&target, Some(&target), &[], &[asked_kept(&sha_p, None)], &[], None, false, |_| true).holds);
@@ -2443,8 +2517,8 @@ mod tests {
         // (held all the while the save looks: found nowhere, and taken to be there - a job file, or one of its own)
         assert_eq!(found_where(&target, &jobs_ask, &[], false, |_| true), vec![None]);
         let look = |own: &[AskedKept], lost: &[String]| kept_where(&target, Some(&target), &[], own, lost, None, false, |_| true);
-        assert_eq!(look(&[], &lost), KeptWhere { found: vec![], holds: true });
-        assert_eq!(look(&[asked_kept(&sha_o, None)], &[]), KeptWhere { found: vec![None], holds: true });
+        assert_eq!(look(&[], &lost), KeptWhere { found: vec![], holds: true, named: vec![] });
+        assert_eq!(look(&[asked_kept(&sha_o, None)], &[]), KeptWhere { found: vec![None], holds: true, named: vec![] });
         // (nothing missing: nothing it could be the only one to have)
         assert!(!look(&[], &[]).holds);
         // (let go before it is written: kept beside, whole)
@@ -2453,6 +2527,63 @@ mod tests {
         assert_eq!((fs::read(&kept).unwrap(), fs::read(&target).unwrap()), (old, b"new".to_vec()));
         // (and found there by the next look)
         assert_eq!(found_where(&target, &jobs_ask, &[], true, |_| true)[0].as_ref().and_then(|f| f.from.clone()), Some(kept.to_string_lossy().into_owned()));
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn a_file_saved_over_says_by_its_own_records_which_of_a_jobs_files_it_has_where_only_their_names_are_known() {
+        let root = temp("named-over");
+        let target = root.join("w.meno");
+        let shas: Vec<String> = ["a", "b", "c", "d", "e", "f"].iter().map(|s| hex(&Sha256::digest(s.as_bytes()))).collect();
+        let file = |name: &str, k: usize| format!(r#"{{"name":"{name}","sha256":"{}","size":{k},"role":"raw"}}"#, shas[k]);
+        let kept = |job: &str, files: &[String]| format!(r#""kept":[{{"job":"{job}","files":[{}],"left":[{{"name":"work/left.tmp","size":1,"why":"raw"}}]}}]"#, files.join(","));
+        // (one job of a step's run, and the same of another's kept run and another step's: each with a file of the same name; the last not in the file)
+        let workspace = format!(
+            r#"{{"atoms":[{{"id":1}}],"steps":[{{"id":1,"ran":{{"at":1,{}}},"runs":[{{"at":2,{}}},{{"at":3}}]}},{{"id":2}},{{"id":3,"ran":{{{}}}}}]}}"#,
+            kept("one", &[file("work/run.out", 0), file("work/sub/x.tmp", 1), file("work/sub-2/y.tmp", 2)]),
+            kept("two", &[file("work/run.out", 3), file("log.txt", 4)]),
+            kept("three", &[file("work/run.out", 5)]),
+        );
+        let with = |workspace: &str| {
+            let mut z = zip::ZipWriter::new(Cursor::new(Vec::new()));
+            let stored = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
+            z.start_file("mimetype", stored).unwrap();
+            z.write_all(b"application/vnd.kfchem.meno+zip").unwrap();
+            z.start_file("workspace.json", stored).unwrap();
+            z.write_all(workspace.as_bytes()).unwrap();
+            for (sha, bytes) in shas.iter().zip(["a", "b", "c", "d", "e"]) {
+                z.start_file(format!("files/{sha}"), stored).unwrap();
+                z.write_all(bytes.as_bytes()).unwrap();
+            }
+            fs::write(&target, z.finish().unwrap().into_inner()).unwrap();
+        };
+        with(&workspace);
+        let look = |of: &[(&str, &str)]| {
+            let asked: Vec<AskedKept> = of.iter().map(|(job, name)| AskedKept { of: Some(OfJob { job: (*job).into(), name: (*name).into() }), ..asked_kept("", None) }).collect();
+            let w = kept_where(&target, Some(&target), &[], &asked, &[], None, false, |_| true);
+            assert_eq!(w.found, vec![None; of.len()]);
+            (w.holds, w.named.iter().map(|h| shas.iter().position(|s| s == h).unwrap()).collect::<HashSet<_>>())
+        };
+        // (by its job and its name; a folder's, all in it, and no other beginning so; no name, all the job's; one its records do not name, or left out: none)
+        assert_eq!(look(&[("one", "work/run.out")]), (false, HashSet::from([0])));
+        assert_eq!(look(&[("two", "work/run.out"), ("one", "work/sub")]), (false, HashSet::from([3, 1])));
+        assert_eq!(look(&[("one", "work")]), (false, HashSet::from([0, 1, 2])));
+        assert_eq!(look(&[("two", "")]), (false, HashSet::from([3, 4])));
+        assert_eq!(look(&[("one", "work/left.tmp"), ("four", ""), ("one", "run.out")]), (false, HashSet::new()));
+        // (named in its records, and not in the file: it has none of it)
+        assert_eq!(look(&[("three", "work/run.out")]), (false, HashSet::new()));
+        // (its records not to be read as such, held by another program, or no workspace at all: it may have any)
+        with(r#"{"steps":[{"ran":{"kept":[{"job":"one","files":7}]}}]}"#);
+        assert_eq!(look(&[("one", "work/run.out")]), (true, HashSet::new()));
+        with(&workspace);
+        let shut = held_shut(&target);
+        assert_eq!(look(&[("one", "work/run.out")]), (true, HashSet::new()));
+        drop(shut);
+        fs::write(&target, b"not a zip").unwrap();
+        assert_eq!(look(&[("one", "work/run.out")]), (true, HashSet::new()));
+        // (as the page asks it)
+        let asked: AskedKept = serde_json::from_str(r#"{"sha256":"","of":{"job":"one","name":"work"}}"#).unwrap();
+        assert_eq!(asked.of.map(|o| (o.job, o.name)), Some(("one".into(), "work".into())));
         fs::remove_dir_all(root).unwrap();
     }
 
@@ -2492,7 +2623,7 @@ mod tests {
         let look = || kept_where(&target, Some(&target), &[], &[], &lost, None, false, |_| true);
         // (a whole workspace without it: nothing of it there)
         holding(&target, &[]);
-        assert_eq!(look(), KeptWhere { found: vec![], holds: false });
+        assert_eq!(look(), KeptWhere { found: vec![], holds: false, named: vec![] });
         // (the same file cut short from outside: it no longer reads as a workspace, and may hold it still)
         holding(&target, &[(&sha_j, &job)]);
         let whole = fs::read(&target).unwrap();

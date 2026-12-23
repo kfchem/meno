@@ -237,7 +237,7 @@ describe("a step's job files no save can have, counted the same whichever way th
     expect(light.lost).toEqual([neverHeld.sha256]);
     expect(page.lost.sort()).toEqual([...ranHere.map((f) => f.sha256), neverHeld.sha256].sort());
     expect([light.notHad, page.notHad]).toEqual([1, 3]);
-    expect(page.records.get(J4)?.left).toEqual(ranHere.map((f) => ({ name: f.name, size: f.size, why: "not had" })));
+    expect(page.records.get(J4)?.left).toEqual(ranHere.map((f) => ({ name: f.name, size: f.size, why: "not had", gone: true, sha256: f.sha256, role: f.role })));
     expect(page.records.get(J7)?.left).toEqual([{ name: rawNeverHeld.name, size: rawNeverHeld.size, why: "raw" }]);
     // (the same words, by the same count)
     expect(jobFilesNotHadSaid(light.notHad)).toBe("Saved, but 1 file of a step's job is not in the file: it could not be read.");
