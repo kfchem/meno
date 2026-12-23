@@ -308,6 +308,27 @@ describe("a molecule in 3D's bond orders, sought from its shape", () => {
     expect(await given(amine(0, { two: true }), one)).toMatch(/configuration of C3B of LIG 101 \(A\): it is/);
   });
 
+  it("from a SMILES, a ligand at a metal of the entry: its charge is on the atom that holds it, whichever end the SMILES has it on", async () => {
+    // (ethane-1,2-diol's anion, its O2 on a zinc, which is of the same ligand by that bond)
+    const on = {
+      ...entry,
+      atoms: [...entry.atoms.slice(0, 2), { el: "O", x: 0, y: 9, z: 0 }, { el: "C", x: 1.42, y: 9, z: 0 }, { el: "C", x: 1.93, y: 10.43, z: 0 }, { el: "O", x: 3.35, y: 10.43, z: 0 }, { el: "Zn", x: 4.0, y: 12.27, z: 0 }],
+      bonds: [[2, 3], [3, 4], [4, 5], [5, 6]].map(([a1, a2]) => ({ a1, a2, order: 1 })),
+      biopolymer: {
+        ...entry.biopolymer!,
+        names: ["CA", "CA", "O1", "C1", "C2", "O2", "ZN"],
+        residueOf: [0, 1, 2, 2, 2, 2, 3],
+        residues: [...entry.biopolymer!.residues, { name: "ZN", chain: "A", seq: 102, iCode: "", standard: false }],
+        structure: [null, null, null, null],
+      },
+    };
+    for (const smiles of ["[O-]CCO.[Zn+2]", "[Zn+2].OCC[O-]"]) {
+      const { store, molecule } = editor(on);
+      expect(await ordersFromSmiles(store, molecule().id, 3, smiles), smiles).toBeNull();
+      expect(molecule().atoms.map((a) => a.charge ?? 0), smiles).toEqual([0, 0, 0, 0, 0, -1, 2]);
+    }
+  });
+
   it("from a SMILES, a ligand bonded to a residue, or with a hydrogen here and there: by what it is bonded to, and by their names", async () => {
     // (its CH2OH's carbon on the residue in place of the OH: here the methyl's)
     await expect(given(amine(0.5, { to: "C1" }), "OCC(N)CO")).rejects.toThrow("it has 2 O, the ligand 1 O. C1 is bonded to CA of ALA 2 (A): write the SMILES without the OH that this bond replaced");

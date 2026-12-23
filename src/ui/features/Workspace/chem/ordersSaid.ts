@@ -2,13 +2,13 @@
  * What the chemist is to know of the bond orders a molecule in 3D was given from a SMILES (docs/WORKSPACE.md, *Given from a SMILES*), as the
  * card that gave them says it: the orders are taken, and each sentence names what the molecule's file shows otherwise, or does not show, with
  * the atoms it is about. First what may make them another compound's - bonds of other lengths, a bond to a residue the SMILES has not, hydrogens
- * the file lacks - then what was chosen because nothing tells, then what was not compared. Pure.
+ * the file lacks, a bond to a metal the SMILES has no electrons for - then what was chosen because the SMILES does not tell, then what was not compared. Pure.
  */
 import { disagreement, type LengthOff, type RingOff, type Told } from "../../../../lib/chem/lengthsOff";
-import type { Bare, Round, SmilesOrders, Unclear } from "../../../../lib/chem/ordersFromSmiles";
+import type { Bare, Elsewhere, Round, SmilesOrders, States, Unclear } from "../../../../lib/chem/ordersFromSmiles";
 
 /** What is said, as far as it goes: of any of these, where it is given. */
-export type ToSay = Partial<Pick<SmilesOrders, "unclear" | "bare" | "lengths" | "states" | "leftOut" | "contacts" | "elsewhere" | "arranged" | "isotopes" | "radicals">>;
+export type ToSay = Partial<Pick<SmilesOrders, "unclear" | "bare" | "lengths" | "states" | "leftOut" | "against" | "contacts" | "elsewhere" | "arranged" | "isotopes" | "radicals">>;
 type Name = (atom: number) => string;
 
 /** Names as a sentence lists them: "C4", "C4 and C7", "C4, C7 and C9". */
@@ -23,12 +23,13 @@ export function ordersSaid(r: ToSay, name: Name, called: string, out: Round["out
   const said = [
     ...(r.lengths ? lengthsSaid(r.lengths, name, called, out) : []),
     ...(r.bare?.length ? [bareSaid(r.bare, name)] : []),
-    ...(r.states ?? []).map((of) => statesSaid(of, name)),
+    ...(r.against ?? []).map(({ metal, atom }) => `${name(atom)} is as near ${name(metal)} as a bonded atom, and has no electrons in the SMILES for a bond to it: the SMILES and ${called} do not agree there. The two stay bonded.`),
+    ...(r.states ?? []).map((x) => statesSaid(x, name)),
     ...(r.leftOut ?? []).map(({ metal, atom }) => `${name(atom)} lies near ${name(metal)}, and has no electron pair to lend it: the two are not bonded.`),
     ...(r.contacts ?? []).map(([a, b]) => `${name(a)} and ${name(b)} lie as near each other as bonded metals, and the SMILES writes them apart: they stay bonded, by a single bond.`),
     ...pairsSaid(r.radicals ?? [], name),
     ...unclearSaid(r.unclear ?? [], name, called),
-    ...(r.elsewhere ?? []).map(({ charge, on, or }) => elsewhereSaid(charge > 0 ? "plus" : "minus", on.map(name), or.map(name))),
+    ...(r.elsewhere ?? []).map(({ has, on, or }) => elsewhereSaid(has, on.map(name), or.map(name))),
     ...(r.arranged?.length ? [`how the ligands stand round ${listed(r.arranged.map(name))} is not compared with the SMILES.`] : []),
     ...(r.isotopes ? ["the isotopes of the SMILES are left out."] : []),
   ];
@@ -73,8 +74,9 @@ function lengthsSaid(lengths: SmilesOrders["lengths"], name: Name, called: strin
   return [...said, ...told, ...(told.length ? [`${called} may be another compound than the SMILES's, or its coordinates may be rough there.`] : [])];
 }
 
-function ringSaid({ atoms, given, fits }: RingOff, name: Name): string {
+function ringSaid({ atoms, given, fits, off }: RingOff, name: Name): string {
   const ring = `the ring of ${listed(atoms.map(name))}`;
+  if (given && fits && off < atoms.length) return `${off} of the ${atoms.length} bonds of ${ring} have ${lengthOf[fits]}, where the SMILES has ${bondsOf[given]}.`;
   return given && fits ? `${ring} has the bond lengths of ${bondsOf[fits]}, where the SMILES has ${bondsOf[given]}.` : `${ring} has other bond lengths than the SMILES's orders.`;
 }
 
@@ -89,10 +91,12 @@ function bareSaid(bare: readonly Bare[], name: Name): string {
   return `${has}. The file may leave ${one && bare[0].given - bare[0].has === 1 ? "it" : "them"} out, or the molecule be another tautomer or protonated another way.`;
 }
 
-/** Like metals whose charges nothing ties to one or the other. */
-function statesSaid(of: readonly { atom: number; charge: number }[], name: Name): string {
-  const charge = (q: number) => (q ? `${Math.abs(q)}${q > 0 ? "+" : "−"}` : "0");
-  return `the SMILES writes ${listed(of.map((x) => name(x.atom)))} apart from their ligands, and does not say which has which charge: ${listed(of.map((x, k) => `${name(x.atom)} ${k ? "" : "is given "}${charge(x.charge)}`))}.`;
+const chargeOf = (q: number) => (q ? `${Math.abs(q)}${q > 0 ? "+" : "−"}` : "0");
+
+/** Like metals of different charges, which the SMILES ties to none of them: what each is given, and by what. */
+function statesSaid({ of, byAnions }: States, name: Name): string {
+  const each = listed(of.map((x, k) => `${name(x.atom)} ${k ? "" : "is given "}${chargeOf(x.charge)}`));
+  return `the SMILES writes ${listed(of.map((x) => name(x.atom)))} apart from their ligands, and does not say which has which charge: ${each}${byAnions ? ", by the charges of the anions bonded to each" : ""}.`;
 }
 
 /** Atoms with two electrons in no bond, of which the SMILES does not say whether they are paired. */
@@ -102,10 +106,11 @@ function pairsSaid(radicals: NonNullable<ToSay["radicals"]>, name: Name): string
   return of.length ? [`${listed(of)} ${one ? "has" : "have"} two electrons in no bond, and the SMILES does not say whether they are paired: ${one ? "it is taken as a triplet" : "they are taken as triplets"}.`] : [];
 }
 
-/** Charges that groups alike could as well have. */
-function elsewhereSaid(sign: string, on: readonly string[], or: readonly string[]): string {
+/** Charges, or unpaired electrons, that groups alike could as well have. */
+function elsewhereSaid(has: Elsewhere["has"], on: readonly string[], or: readonly string[]): string {
   const one = on.length === 1;
-  return `the ${sign} ${one ? "charge" : "charges"} on ${listed(on)} could as well be on ${listed(or, "or")}: these groups are alike in the SMILES, and the file shows no hydrogen to tell them by.`;
+  const [what, its] = typeof has === "number" ? [Math.abs(has) > 1 ? `${chargeOf(has)} ` : has > 0 ? "plus " : "minus ", "charge"] : [has === "doublet" ? "unpaired " : "two unpaired ", one && has === "doublet" ? "electron" : "electrons"];
+  return `the ${what}${its}${its === "charge" && !one ? "s" : ""} on ${listed(on)} could as well be on ${listed(or, "or")}: these groups are alike in the SMILES, and the file shows no hydrogen to tell them by.`;
 }
 
 /**

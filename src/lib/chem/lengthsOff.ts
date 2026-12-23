@@ -6,7 +6,9 @@
  * A bond's length depends on what stands beside it as well as on its order: an amide's C-N is nearly as short as a C=N, a carboxylate's two
  * C-O are alike. So each bond is held to the lengths its order has where it stands (`rangeOf`): a single bond by whether its atoms are
  * unsaturated or have a pair to lend, a double bond by whether a pair is lent to it. How far it lies outside them, towards another order, is
- * what is measured (`off`); a bond longer than a single bond, or shorter than a triple one, is no other order's. Told are the lengths
+ * what is measured (`off`); a bond longer than a single bond, or shorter than a triple one, is no other order's. A double bond and a triple
+ * one differ by less than others do: one nearer the triple's length, between atoms that could have a triple bond, says so by that alone
+ * (`plain`): carbon monoxide's, given as formaldehyde's. Told are the lengths
  * between carbon, nitrogen, oxygen and sulfur (`USUAL`'s pairs); not a bond to a metal, to a halogen, nor phosphorus's and a sulfur's to
  * oxygen or nitrogen, whose lengths hardly say an order. An atom with an unpaired electron is one others lend a pair to: a nitroxide's N-O is
  * shorter than a single bond. Pure.
@@ -21,8 +23,8 @@ type Bond = { a: number; b: number; order: number };
 
 /** An order as lengths tell it: 1.5, a bond between single and double. */
 export type Told = 1 | 1.5 | 2 | 3;
-/** A bond whose length (`length`, in angstroms) is not one its order has there: how far outside (`off`), the order it is given and the one whose usual length is nearest. */
-export type LengthOff = { bond: number; off: number; length: number; given: Told; fits: Told };
+/** A bond whose length (`length`, in angstroms) is not one its order has there: how far outside (`off`), and whether it is another order's however little that is (`plain`); the order it is given and the one whose usual length is nearest. */
+export type LengthOff = { bond: number; off: number; plain?: boolean; length: number; given: Told; fits: Told };
 
 /**
  * The usual lengths of a single, a double and a triple bond between two elements, in angstroms; no triple one between C and S, or N and O.
@@ -76,6 +78,9 @@ export function lengthsOff(atoms: readonly At[], bonds: readonly Bond[]): Length
   /** Whether an atom of a double bond has a pair lent to it by another than the bond's other atom, or draws one by its plus charge. */
   const lentTo = (a: number, b: number) => charge(a) > 0 || charge(b) > 0 || near[a].some((e) => e.to !== b && e.order === 1 && lends[e.to]) || near[b].some((e) => e.to !== a && e.order === 1 && lends[e.to]);
 
+  /** Whether two atoms could have a triple bond: each with one neighbour more at most; a carbon with an oxygen, by itself. */
+  const couldBeTriple = (a: number, b: number) => [[a, b], [b, a]].every(([i, to]) => near[i].length <= (atoms[i].el === "O" || atoms[to].el === "O" ? 1 : 2));
+
   let told = 0;
   const off = bonds
     .flatMap(({ a, b, order }, bond): LengthOff[] => {
@@ -90,27 +95,26 @@ export function lengthsOff(atoms: readonly At[], bonds: readonly Bond[]): Length
       const [single, double, triple = 0] = usual;
       const far = (o: Told) => Math.abs({ 1: single, 1.5: double + AROMATIC_AT * (single - double), 2: double, 3: triple }[o] - length);
       const fits = ORDERS.filter((o) => o !== given).reduce((p, q) => (far(q) < far(p) ? q : p));
-      return [{ bond, off, length, given, fits }];
+      const plain = given === 2 && far(3) < far(2) && couldBeTriple(a, b);
+      return [{ bond, off, ...(plain ? { plain } : {}), length, given, fits }];
     })
     .sort((p, q) => q.off - p.off || p.bond - q.bond);
   return { bonds: [...bonds], off, told };
 }
 
-/**
- * How far off lengths must be to say that the molecule may be another compound, in angstroms: one bond by `one`, or two by `two`.
- */
+/** How far off lengths must be to say that the molecule may be another compound, in angstroms: one bond by `one`, or two by `two`; a `plain` one, by any. */
 export type Bound = { one: number; two: number };
 export const LENGTHS_DISAGREE: Bound = { one: 0.1, two: 0.06 };
 
-/** A ring whose lengths are another's: its atoms, in order round it; the order all its bonds are given, and the one that all which disagree fit - null, where they are several. */
-export type RingOff = { atoms: number[]; given: Told | null; fits: Told | null };
+/** A ring whose lengths are another's: its atoms, in order round it; how many of its bonds disagree (`off`); the order all its bonds are given, and the one that all which disagree fit - null, where they are several. */
+export type RingOff = { atoms: number[]; off: number; given: Told | null; fits: Told | null };
 /** Lengths that disagree with their orders: the bonds, the farthest off first; the rings that do as a whole; and whether most of the molecule's bonds do. */
 export type Disagreement = { bonds: LengthOff[]; rings: RingOff[]; most: boolean };
 
 /** What of a molecule's lengths disagrees plainly with its orders; null, where nothing does. */
 export function disagreement({ bonds, off, told }: Lengths, bound: Bound = LENGTHS_DISAGREE): Disagreement | null {
-  const plain = off.filter((x) => x.off >= bound.two);
-  if (!plain.length || (plain.length === 1 && plain[0].off < bound.one)) return null;
+  const plain = off.filter((x) => x.plain || x.off >= bound.two);
+  if (!plain.length || (plain.length === 1 && !plain[0].plain && plain[0].off < bound.one)) return null;
   return { bonds: plain, rings: ringsOff(bonds, plain), most: plain.length > 2 && plain.length * 2 > told };
 }
 
@@ -129,6 +133,6 @@ function ringsOff(bonds: readonly Bond[], off: readonly LengthOff[]): RingOff[] 
     const disagreeing = round.flatMap((k) => by.get(k) ?? []);
     if (disagreeing.length < 3 || disagreeing.length * 2 < ring.length) return [];
     const order = (k: number): Told => (bonds[k].order === AROMATIC ? 1.5 : (bonds[k].order as Told));
-    return [{ atoms: ring, given: one(round.map(order)), fits: one(disagreeing.map((x) => x.fits)) }];
+    return [{ atoms: ring, off: disagreeing.length, given: one(round.map(order)), fits: one(disagreeing.map((x) => x.fits)) }];
   });
 }

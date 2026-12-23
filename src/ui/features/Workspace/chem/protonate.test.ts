@@ -9,6 +9,7 @@ import { addMolecule3d, createWorkspaceDocument } from "../document";
 import type { Molecule3D } from "../store/types";
 import { isSkeleton } from "../utils/completeness";
 import { readCarried3D } from "../utils/copyPaste";
+import { ordersFromSmiles } from "./bondOrders";
 import { addHydrogensAsChosen, addHydrogensFromDictionary, keptAsDictionary, protonatedSpecies, protonationOf } from "./protonate";
 
 /** How many hydrogens the plugin leaves off, as these tests have it answer: 0, every one it is asked for - or, asked for none, its valence leaves room for - as Sketchkit adds them. */
@@ -239,6 +240,29 @@ describe("a molecule bonded to a metal", () => {
     const m = molecule();
     const on = (i: number) => m.bonds.filter((b) => (b.a1 === i && m.atoms[b.a2].el === "H") || (b.a2 === i && m.atoms[b.a1].el === "H")).length;
     expect([on(0), on(1), on(2)]).toEqual([0, 2, 3]);
+  });
+
+  it("phenylpyridine on iridium, its orders from a SMILES: eight hydrogens, none on the carbon that the metal holds", async () => {
+    // (the phenyl's C1-C6, C2 on the metal and C6 as near the pyridine; the pyridine's C7, N8 and C9-C12)
+    const six = Array.from({ length: 6 }, (_, k) => ({ x: 1.39 * Math.cos((k * Math.PI) / 3), y: 1.39 * Math.sin((k * Math.PI) / 3), z: 0 }));
+    const round = [0, 1, 2, 3, 4, 5].map((k) => [k, (k + 1) % 6]);
+    const phenylpyridine: Omit<Molecule3D, "id"> = {
+      atoms: [...six.map((p) => ({ el: "C", ...p })), ...six.map((p, k) => ({ el: k === 1 ? "N" : "C", ...p, x: 4.25 - p.x })), { el: "Ir", x: 2.05, y: 2.6, z: 0 }],
+      bonds: [...round, ...round.map(([a, b]) => [a + 6, b + 6]), [0, 6], [1, 12], [7, 12]].map(([a1, a2]) => ({ a1, a2, order: 1 })),
+      at: { x: 0, y: 0 },
+      bondOrders: "unknown",
+    };
+    for (const smiles of ["[Ir+3].[c-]1ccccc1-c1ccccn1", "c1ccc(nc1)-c1cccc[c-]1.[Ir+3]"]) {
+      const { store, molecule } = editor(phenylpyridine);
+      short = 0;
+      expect(await ordersFromSmiles(store, molecule().id, null, smiles), smiles).toBeNull();
+      const p = protonationOf(molecule(), null)!;
+      await addHydrogensAsChosen(store, p, { forms: p.start, charges: new Map() });
+      const m = molecule();
+      const on = (i: number) => m.bonds.filter((b) => [b.a1, b.a2].includes(i) && [b.a1, b.a2].some((k) => m.atoms[k].el === "H")).length;
+      expect(Array.from({ length: 13 }, (_, i) => on(i)), smiles).toEqual([0, 0, 1, 1, 1, 1, 0, 0, 1, 1, 1, 1, 0]);
+      expect(m.atoms.map((a) => a.charge ?? 0).filter(Boolean), smiles).toEqual([-1, 3]);
+    }
   });
 
   it("an atom charged as its bonds leave no room for: its own charge still among those offered, as the card shows it", () => {

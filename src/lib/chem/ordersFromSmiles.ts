@@ -8,7 +8,10 @@
  *   too, so that an acid's OH is the oxygen that has the H. Where that leaves several ways - a carboxylate's two oxygens, an
  *   imidazole's two nitrogens without their hydrogens - the one whose orders fit the bonds' lengths best, as `orderFromLength` reads
  *   them (./ordersFromGeometry): the C=O is the shorter. A bond that is single in some of a ring's Kekulé structures and double in
- *   others (`aromaticForm`) is weighed as one and a half, however the SMILES was written.
+ *   others (`aromaticForm`) is weighed as one and a half, however the SMILES was written, and so is one by which a charge or an unpaired
+ *   electron spreads (`lengthsFit`). Of atoms alike the one written to bind a metal is laid where the molecule has the metal
+ *   (./metalSites). What the file does not tell all the same - which of two amines has the plus charge, which end of a chain is the
+ *   radical's - is given back (`elsewhere`).
  * - **Configurations.** What the SMILES writes of them (@, / and \) is asked of the molecule's places before the lengths are: of the ways
  *   the SMILES can be laid on it, one that agrees at every centre and double bond is taken, and so which of two alike groups is which.
  *   Where none agrees the SMILES is of another stereoisomer, and is refused at the first place that differs. Compared is what the SMILES
@@ -23,11 +26,12 @@
  *   be written with a hydrogen there or without.
  * - **Metals.** A lent bond (`->`) is given as a coordination bond, from its donor. A metal written as an ion apart from its ligands,
  *   [Fe+2] beside a porphyrin of two [N-], is laid on the metal the molecule has bonded to them, and those bonds are coordination
- *   bonds, each ligand's atom lending its pair: the charges are the SMILES's, and add up as it wrote them. An atom with nothing to lend -
- *   the carbon of a carboxylate that both its oxygens hold to a sodium, near it by no bond of its own - is not bonded to it (`leftOut`);
- *   two metals near each other that the SMILES writes apart stay bonded, and are given back (`contacts`). Like metals of different
+ *   bonds, each ligand's atom lending its pair: the charges are the SMILES's, and add up as it wrote them. The carbon of a carboxylate
+ *   that both its oxygens hold to a sodium is near it by no bond of its own, and not bonded to it (`leftOut`); an atom at a bond's length
+ *   from a metal stays bonded, and is given back where the SMILES has no electrons there for the bond (`against`; ./metalSites `bondAt`).
+ *   Two metals near each other that the SMILES writes apart stay bonded, and are given back (`contacts`). Like metals of different
  *   charges written so have theirs by the anions bonded to each, FeCl2 and FeCl3 side by side (`statesLaid`); where these do not tell, one
- *   way whatever the order of the text, and that is given back (`states`).
+ *   way whatever the order of the text. Either way it is given back which has which (`states`), as the SMILES does not say.
  * - **Unpaired electrons.** Those the SMILES writes, by hydrogens fewer than its atom's valence leaves room for, as a drawn structure's
  *   are read (./perception/hydrogens `radicalWritten`).
  * - **Lengths that are another compound's.** Where the molecule has no hydrogens a SMILES of another compound of the same skeleton can be
@@ -45,6 +49,7 @@ import { clearSenseAt, clearTurnAt, leaningSenseAt } from "./perception/stereo/f
 import { LEANS } from "./perception/stereo/geometry";
 import { COORDINATION_BOND } from "./molecule";
 import { lengthsOff, type Lengths } from "./lengthsOff";
+import { bondAt, metalCost, sitesOf, type Written } from "./metalSites";
 import { orderFromLength } from "./ordersFromGeometry";
 import { readSmiles, type SmilesRead } from "./smiles";
 import { SmilesError, type Place } from "./smilesError";
@@ -63,9 +68,10 @@ export type OrdersBond = { a1: number; a2: number; order?: number };
  * - `unclear`: the configurations the SMILES writes that the molecule's places do not show clearly, in the order it writes them;
  * - `lengths`: how its bonds' lengths stand to those orders (./lengthsOff `disagreement` says what is worth telling);
  * - `bare`: the atoms the SMILES gives hydrogens that the molecule does not show there, though it shows others of the kind (`barer`);
- * - `states`: like metals whose charges the SMILES does not tie to one or the other, with the charge each is given (`statesLaid`);
- * - `leftOut`: a metal and an atom near it with nothing to lend, whose bond is left out; `contacts`: two metals whose bond stays, that the SMILES writes apart;
- * - `elsewhere`: charges that alike groups could as well have (`chargesElsewhere`);
+ * - `states`: like metals whose charges the SMILES does not tie to one or the other, with the charge each is given, and whether by the anions bonded to each (`statesLaid`);
+ * - `leftOut`: a metal and an atom near it with nothing to lend, whose bond is left out; `against`: those whose bond stays, though the SMILES has nothing for it there;
+ * - `contacts`: two metals whose bond stays, that the SMILES writes apart;
+ * - `elsewhere`: charges and unpaired electrons that alike groups could as well have (`elsewhereAsWell`);
  * - `arranged`: the metals whose ligands' arrangement the SMILES writes, which is not compared; `isotopes`, whether it writes any.
  */
 export type SmilesOrders = {
@@ -75,8 +81,9 @@ export type SmilesOrders = {
   unclear: Unclear[];
   bare: Bare[];
   lengths: Lengths;
-  states: { atom: number; charge: number }[][];
+  states: States[];
   leftOut: { metal: number; atom: number }[];
+  against: { metal: number; atom: number }[];
   contacts: [number, number][];
   elsewhere: Elsewhere[];
   arranged: number[];
@@ -86,8 +93,11 @@ export type SmilesOrders = {
 /** The order of a bond the molecule was given by its atoms' distance, and has not. */
 export const NO_BOND = 0;
 
-/** Charges of one sign (`charge`: 1 or -1) and one kind of group: the atoms they are put on (`on`), and those of the groups alike without one (`or`). */
-export type Elsewhere = { charge: 1 | -1; on: number[]; or: number[] };
+/** Charges alike (`has`: 1, -2), or unpaired electrons, on one kind of group: the atoms they are put on (`on`), and those of the groups alike that could as well have them (`or`). */
+export type Elsewhere = { has: number | Radical; on: number[]; or: number[] };
+
+/** Like metals of different charges, by their atoms, each with the charge it is given; `byAnions`, whether the anions bonded to them say which has which. */
+export type States = { of: { atom: number; charge: number }[]; byAnions: boolean };
 
 /** An atom of the molecule with fewer hydrogens (`has`) than the SMILES gives it (`given`). */
 export type Bare = { atom: number; has: number; given: number };
@@ -125,6 +135,8 @@ const HYDROGEN_OFF = 1000;
  * L-glyceraldehyde's SMILES agrees with D-glyceraldehyde only with its CHO on the CH2OH.
  */
 const LENGTHS_PLAIN = 1;
+/** How much worse the coordinates fit a way with a charge elsewhere for them to tell where it is: of a phenol and a phenolate alike, the C-O of the one 0.1 angstroms the longer. */
+const LENGTHS_TELL = 0.5;
 
 /** A structure with its plain hydrogens counted on the atoms they are bonded to: the atoms left (`of`, by the structure's own index), their hydrogens (`hs`, and `own`, those that are atoms of the structure, by its index), and the bonds between them (`bonds`, by the structure's). */
 type Folded = { of: number[]; el: string[]; hs: number[]; own: number[][]; joined: { a1: number; a2: number }[]; bonds: number[] };
@@ -255,17 +267,30 @@ export function ordersFromSmiles(atoms: readonly OrdersAtom[], bonds: readonly O
     bonds: s.joined.map((b, k) => ({ a: b.a1, b: b.a2, order: read.orders[s.bonds[k]] })),
   };
   const form = aromaticForm(drawn).bonds;
-  const near = lengthsFit(form, atoms, m, mBonds);
+  const { unpaired, lends, own, open, line } = electronsOf(read);
+  const written = s.of.map((i, k): Written => ({ el: s.el[k], charge: read.atoms[i].charge ?? 0, hs: s.hs[k], radical: unpaired(i, 0), lends: lends[i], own: own[i], open: open[i], line: line[i] }));
+  const near = lengthsFit(form, written, atoms, m, mBonds);
   // (an atom told by its hydrogens: every one, none, or all but carbon's, which a file may leave out)
   type Told = "all" | "none" | "but carbon's";
   const graph = (f: Folded, among: readonly number[], hs: Told): MatchGraph => ({ kinds: f.el.map((el, i) => (hs === "all" || (hs !== "none" && el !== "C") ? `${el} ${f.hs[i]}` : el)), bonds: among.map((k) => f.joined[k]) });
   const all = s.joined.map((_, k) => k);
   // (a bond to an atom outside it in place of a hydrogen the SMILES has, or not; an atom written short of one: there, of alike ones)
   const outside = m.of.map((i) => (round?.out ?? []).filter((b) => b.atom === i).length);
-  const { unpaired, lends } = electronsOf(read);
+  // (what binds a metal, at the metals written apart)
+  const isMetal = (k: number) => metal.has(m.el[k]);
+  const toMetal = m.joined.flatMap(({ a1, a2 }, k) => (toIon[k] && isMetal(a1) !== isMetal(a2) ? [isMetal(a1) ? { atom: a2, ion: a1 } : { atom: a1, ion: a2 }] : []));
+  const atMetal = metalCost(
+    written,
+    sitesOf(
+      m.of.map((i) => atoms[i]),
+      toMetal.map((b) => ({ atom: b.atom, metal: atoms[m.of[b.ion]] })),
+    ),
+  );
   const off = (i: number, k: number) => HYDROGEN_OFF * (hasHydrogens ? Math.max(m.hs[k] - s.hs[i], s.hs[i] - m.hs[k] - outside[k], 0) : unpaired(s.of[i], 0) && !outside[k] ? 1 : 0);
+  const both: Cost = (i, k) => off(i, k) + atMetal(i, k);
+  const laidAs = (byHydrogens: Told, holds: readonly MatchHold[], cost: Cost) => wholeMatch(graph(s, all, byHydrogens), graph(m, mBonds, byHydrogens), { atoms: cost, bonds: near }, holds);
   const way = (byHydrogens: Told, holds: readonly MatchHold[]) => {
-    const found = wholeMatch(graph(s, all, byHydrogens), graph(m, mBonds, byHydrogens), { atoms: off, bonds: near }, holds);
+    const found = laidAs(byHydrogens, holds, both);
     if (!found.finished) throw new SmilesNotIts(`the SMILES could not be laid on ${called}: its atoms are too much alike`);
     return found.match;
   };
@@ -316,6 +341,8 @@ export function ordersFromSmiles(atoms: readonly OrdersAtom[], bonds: readonly O
     return way ? [{ kind, atoms: shown.map((k) => m.of[on[k]]), leans: way }] : [];
   });
 
+  const again = (besides: Cost) => laidAs(told, said, (i, k) => both(i, k) + besides(i, k)).match;
+  const elsewhere = elsewhereAsWell({ written, s, m, match, cost: both, weight: (x) => weight(x) + x.atoms.reduce((sum, k, i) => sum + atMetal(i, k), 0) }, again);
   const { on: laidOn, states } = statesLaid(read, s, m, match.atoms, apartIn);
   const charges = atoms.map(() => 0);
   laidOn.forEach((k, i) => (charges[m.of[k]] = read.atoms[s.of[i]].charge ?? 0));
@@ -327,52 +354,80 @@ export function ordersFromSmiles(atoms: readonly OrdersAtom[], bonds: readonly O
   });
   // (an ion's bonds in the molecule: its ligand's atom lends each its pair, where it has one)
   const radicals: (Radical | undefined)[] = atoms.map(() => undefined);
-  const lending = new Set<number>();
+  const hasOn: number[] = [];
   laidOn.forEach((k, i) => {
-    if (lends[s.of[i]]) lending.add(m.of[k]);
+    hasOn[k] = i;
     // (short of a hydrogen where it is bonded to an atom outside: in place of that hydrogen, no electron unpaired)
     radicals[m.of[k]] = unpaired(s.of[i], outside[k]);
   });
+  const beside = s.of.map(() => [] as number[]);
+  for (const b of s.joined) {
+    beside[b.a1].push(b.a2);
+    beside[b.a2].push(b.a1);
+  }
+  const holds = new Set(toMetal.map((b) => `${b.atom} ${b.ion}`));
   const leftOut: SmilesOrders["leftOut"] = [];
+  const disagree: SmilesOrders["against"] = [];
   const contacts: SmilesOrders["contacts"] = [];
+  const carbenes = new Set<number>();
   m.joined.forEach((_, k) => {
     if (!toIon[k]) return;
     const mine = real[m.bonds[k]];
     const { a1, a2 } = bonds[mine];
     if (metal.has(atoms[a1].el) && metal.has(atoms[a2].el)) return void contacts.push([a1, a2]);
     const [ion, donor] = metal.has(atoms[a1].el) ? [a1, a2] : [a2, a1];
-    if (lending.has(donor)) {
-      given[mine] = lentFrom(given[mine], donor);
-      // (a carbene's two electrons are the pair it lends)
-      if (radicals[donor] === "triplet") radicals[donor] = undefined;
-    } else {
+    const { a1: p, a2: q } = m.joined[k];
+    const [at, by] = isMetal(p) ? [q, p] : [p, q];
+    const round = [...beside[hasOn[at]].map((i) => atoms[m.of[laidOn[i]]]), ...m.own[at].map((i) => atoms[i])];
+    const is = bondAt(written[hasOn[at]], atoms[donor], atoms[ion], round, beside[hasOn[at]].some((i) => holds.has(`${laidOn[i]} ${by}`)));
+    if (is === "near") {
       given[mine] = { ...given[mine], order: NO_BOND };
       leftOut.push({ metal: ion, atom: donor });
+      return;
+    }
+    given[mine] = lentFrom(given[mine], donor);
+    if (is === "against") disagree.push({ metal: ion, atom: donor });
+    // (a carbene's two electrons are the pair it lends; its other bonds are as short as they were)
+    if (radicals[donor] === "triplet") {
+      radicals[donor] = undefined;
+      carbenes.add(donor);
     }
   });
   const laid = form.map((b) => ({ a: m.of[laidOn[b.a]], b: m.of[laidOn[b.b]], order: b.order }));
-  const lengths = lengthsOff(atoms.map((a, i) => ({ ...a, charge: charges[i], radical: radicals[i] })), laid);
+  const lengths = lengthsOff(atoms.map((a, i) => ({ ...a, charge: charges[i], radical: radicals[i] ?? carbenes.has(i) })), laid);
   const bare = barer(s, m, match, outside);
-  const elsewhere = chargesElsewhere(read, s, m, laidOn);
   const at = new Map(s.of.map((i, k) => [i, k]));
   const arranged = [...new Set([...(read.arrangements ?? []).map((x) => x.metal), ...read.marks.flatMap((x) => (metal.has(read.atoms[x.atom].el) ? [x.atom] : []))])].flatMap((i) => (at.has(i) ? [m.of[laidOn[at.get(i)!]]] : []));
-  return { bonds: given, charges, radicals, unclear, bare, lengths, states, leftOut, contacts, elsewhere, arranged, isotopes: read.atoms.some((a) => a.isotope) };
+  return { bonds: given, charges, radicals, unclear, bare, lengths, states, leftOut, against: disagree, contacts, elsewhere, arranged, isotopes: read.atoms.some((a) => a.isotope) };
 }
 
 /**
  * What a SMILES's atoms have of electrons beside their bonds: those `unpaired`, by its hydrogens (`radicalWritten`) and the bonds an atom
- * has to atoms `outside` the SMILES, each in place of one; and whether an atom has a pair to lend a metal (`lends`) - a lone pair, a
- * carbene's two electrons, or the pair of a double or triple bond between carbons.
+ * has to atoms `outside` the SMILES, each in place of one; whether an atom has a pair to lend a metal (`lends`) - one of its `own`, a
+ * lone pair or a carbene's two electrons, or that of a double or triple bond between carbons; whether, with none, it has an orbital a
+ * metal can bond to (`open`) - its pi bond's, a carbocation's or a borane's empty one; and whether it has two pi bonds, in a line (`line`).
  */
-function electronsOf(read: SmilesRead): { unpaired: (i: number, outside: number) => Radical | undefined; lends: boolean[] } {
+function electronsOf(read: SmilesRead): { unpaired: (i: number, outside: number) => Radical | undefined; lends: boolean[]; own: boolean[]; open: boolean[]; line: boolean[] } {
   const atoms = read.atoms.map((a) => ({ el: a.el, ...(a.charge ? { charge: a.charge } : {}) }));
   const bonds = read.bonds.map((b, k) => ({ a: b.a1, b: b.a2, order: read.orders[k], ...(b.coordination ? { coordination: true } : {}) }));
   const counted = valenceCounts(atoms, bonds).hs;
   const taken = electronsBonded(atoms.map((a, i) => ({ ...a, hs: read.hydrogens[i] })), bonds);
   const shared = new Set(bonds.flatMap((b) => (b.order > 1 && atoms[b.a].el === "C" && atoms[b.b].el === "C" ? [b.a, b.b] : [])));
   // (one unpaired electron is no pair; a carbene's two are counted as one)
-  return { unpaired: (i, outside) => radicalWritten(read.atoms[i].hs, counted[i] - outside), lends: atoms.map((a, i) => shared.has(i) || lonePairsAt(a.el, a.charge ?? 0, taken[i], 0) > 0) };
+  const own = atoms.map((a, i) => lonePairsAt(a.el, a.charge ?? 0, taken[i], 0) > 0);
+  const pi = atoms.map(() => 0);
+  for (const b of bonds) for (const i of b.coordination ? [] : [b.a, b.b]) pi[i] += b.order - 1;
+  return {
+    unpaired: (i, outside) => radicalWritten(read.atoms[i].hs, counted[i] - outside),
+    lends: own.map((has, i) => has || shared.has(i)),
+    own,
+    open: atoms.map((a, i) => (PI.has(a.el) && pi[i] > 0) || (a.el === "C" && (a.charge ?? 0) > 0) || (a.el === "B" && !a.charge && taken[i] < 4)),
+    line: pi.map((n) => n > 1),
+  };
 }
+
+/** The elements whose double bonds are pi bonds that a metal can face; a sulfone's S and a phosphate's P have none. */
+const PI = new Set(["B", "C", "N", "O"]);
 
 /** How much more charge the anions bonded to one metal have than those to another, to say which of the two has the higher charge. */
 const ANIONS_PLAIN = 0.5;
@@ -380,8 +435,8 @@ const ANIONS_PLAIN = 0.5;
 /**
  * Like metals written as ions apart (`apartIn`) with different charges, each laid on one of the molecule's (`on`, as the match has them):
  * laid again, the higher charge on the one bonded to more anions - each ligand's charge, a nitro group's two making none, shared alike by
- * the metals it is bonded to - and, of two that have as many, on the first in the molecule. Those the anions do not tell apart are
- * `states`, by element.
+ * the metals it is bonded to - and, of two that have as many, on the first in the molecule. `states`, by element: which is given which,
+ * and whether the anions tell every two of different charges apart.
  */
 function statesLaid(read: SmilesRead, s: Folded, m: Folded, on: readonly number[], apartIn: ReadonlySet<string>): { on: number[]; states: SmilesOrders["states"] } {
   const laid = [...on];
@@ -403,46 +458,97 @@ function statesLaid(read: SmilesRead, s: Folded, m: Folded, on: readonly number[
   for (const is of ions) {
     const ks = is.map((i) => on[i]).sort((p, q) => anions[q] - anions[p] || m.of[p] - m.of[q]);
     is.forEach((i, n) => (laid[i] = ks[n]));
-    if (is.some((i, n) => n > 0 && charge(i) !== charge(is[n - 1]) && anions[ks[n - 1]] - anions[ks[n]] < ANIONS_PLAIN)) states.push(is.map((i, n) => ({ atom: m.of[ks[n]], charge: charge(i) })).sort((p, q) => p.atom - q.atom));
+    const byAnions = is.every((i, n) => n === 0 || charge(i) === charge(is[n - 1]) || anions[ks[n - 1]] - anions[ks[n]] >= ANIONS_PLAIN);
+    states.push({ of: is.map((i, n) => ({ atom: m.of[ks[n]], charge: charge(i) })).sort((p, q) => p.atom - q.atom), byAnions });
   }
   return { on: laid, states };
 }
 
+/** What it costs to lay an atom of the SMILES on one of the molecule's, by their places. */
+type Cost = (i: number, k: number) => number;
+
+/** How long ways with a charge elsewhere are looked for in one molecule, by the square of its atoms for each: some 80 ways of 50 atoms, 5 of 200, a moment for either. Past this it is said that it could be there, but for what the two atoms alone tell. */
+const MOST_AGAIN = 200_000;
+/** What it costs to lay an atom where it is not to be: more than hydrogens too many or too few (`HYDROGEN_OFF`) of any molecule can, less than a configuration not kept. */
+const NOT_HERE = 1e5;
+
 /**
- * The charges that are put on one of several groups alike, where nothing says on which: an acid beside its anion on the two arms of a
- * citrate, an ammonium beside an amine. Alike are atoms of one element that stand alike among the rest, whatever their bonds' orders,
- * hydrogens and charges; one has its proton where the other has the charge, and the molecule shows no hydrogen on it that would tell. Not
- * a carboxylate's own two oxygens, which differ by no hydrogen.
+ * The charges and unpaired electrons that are put on one of several groups alike, where nothing says on which: an acid beside its anion
+ * on the two arms of a citrate, an ammonium beside an amine, one end of butane a radical. Alike are atoms of one element that stand alike
+ * among the rest, whatever their bonds' orders, hydrogens and charges; one has a hydrogen more than the other, so that it is another
+ * molecule in the same places. (Not a carboxylate's own two oxygens, which differ by no hydrogen.) The file tells the two apart where the
+ * SMILES laid with the charge there (`laid`, at a cost besides) fits it plainly worse (`weight`, `LENGTHS_TELL`): by the hydrogens it
+ * has, the lengths of its bonds, its metals, or the configurations the SMILES writes. `cost`, what an atom by itself costs on another.
  */
-function chargesElsewhere(read: SmilesRead, s: Folded, m: Folded, on: readonly number[]): Elsewhere[] {
-  const charge = (i: number) => read.atoms[s.of[i]].charge ?? 0;
-  if (!s.of.some((_, i) => charge(i) && !metal.has(s.el[i]))) return [];
+function elsewhereAsWell({ written, s, m, match, cost, weight }: { written: readonly Written[]; s: Folded; m: Folded; match: Match; cost: Cost; weight: (x: Match) => number }, laid: (besides: Cost) => Match | null): Elsewhere[] {
+  const { atoms: on } = match;
+  const says = written.flatMap((w, i) => (metal.has(w.el) ? [] : [...(w.charge ? [{ i, has: w.charge }] : []), ...(w.radical ? [{ i, has: w.radical }] : [])]));
+  if (!says.length) return [];
   const alike = classesIn({ kinds: s.el, bonds: s.joined });
-  const by = new Map<number, number[]>();
-  // (never a carbon: an isocyanide's is alike a methyl on its nitrogen, and has other bonds)
-  alike.forEach((c, i) => PROTONATED.has(s.el[i]) && by.set(c, [...(by.get(c) ?? []), i]));
-  const here = (is: readonly number[]) => is.map((i) => m.of[on[i]]).sort((p, q) => p - q);
-  return [...by.values()].flatMap((is) =>
-    ([1, -1] as const).flatMap((sign): Elsewhere[] => {
-      const charged = is.filter((i) => charge(i) === sign);
-      const other = is.filter((i) => charge(i) === 0 && charged.some((c) => (s.hs[i] - s.hs[c]) * sign < 0) && (sign < 0 ? m.hs[on[i]] === 0 : charged.every((c) => m.hs[on[c]] < s.hs[c])));
-      return charged.length && other.length ? [{ charge: sign, on: here(charged), or: here(other) }] : [];
-    }),
-  );
+  const bonded = new Set(s.joined.flatMap((b) => [b.a1, b.a2]));
+  const best = weight(match);
+  const by = new Map<string, { has: number | Radical; is: number[] }>();
+  for (const { i, has } of says) {
+    const key = `${alike[i]} ${has}`;
+    by.set(key, { has, is: [...(by.get(key)?.is ?? []), i] });
+  }
+  let again = 0;
+  // (what it costs that two atoms change places, by themselves)
+  const changed = (c: number, o: number) => cost(c, on[o]) + cost(o, on[c]) - cost(c, on[c]) - cost(o, on[o]);
+  return [...by.values()].flatMap(({ has, is }): Elsewhere[] => {
+    const its = (i: number) => (typeof has === "number" ? written[i].charge === has : written[i].radical === has);
+    // (of two charges of one sign, the smaller of the two is no other place for itself: it is said of the larger)
+    const less = (w: Written) => (typeof has === "number" ? w.charge * Math.sign(has) < Math.abs(has) : !w.radical);
+    const [here, there] = [new Set<number>(), new Set<number>()];
+    const others = written.flatMap((w, o) => (alike[o] === alike[is[0]] && less(w) ? [o] : []));
+    for (const c of is) {
+      for (const o of others) {
+        // (no other molecule; told already; the hydrogens of the file say no)
+        if (written[o].hs === written[c].hs || (here.has(on[c]) && there.has(on[o])) || changed(c, o) >= HYDROGEN_OFF / 2) continue;
+        // (two atoms by themselves have nothing else to tell them apart)
+        const alone = !bonded.has(c) && !bonded.has(o);
+        if (alone || (again += on.length ** 2) > MOST_AGAIN) {
+          if (changed(c, o) > LENGTHS_TELL) continue;
+          here.add(on[c]);
+          there.add(on[o]);
+          continue;
+        }
+        // (none of these charges where this one is, and one of them where it could be)
+        const besides: Cost = (i, k) => ((k === on[c] && its(i)) || (k === on[o] && !its(i)) ? NOT_HERE : 0);
+        const other = laid(besides);
+        if (!other || other.atoms.some((k, i) => besides(i, k) === NOT_HERE) || weight(other) - best > LENGTHS_TELL) continue;
+        here.add(on[c]);
+        there.add(on[o]);
+      }
+    }
+    const atoms = (ks: ReadonlySet<number>) => [...ks].map((k) => m.of[k]).sort((p, q) => p - q);
+    return there.size ? [{ has, on: atoms(here), or: atoms(there) }] : [];
+  });
 }
 
 /** A bond as a coordination bond, its pair lent by `donor`, one of its two atoms. */
 const lentFrom = (b: { a1: number; a2: number }, donor: number) => ({ a1: donor, a2: b.a1 === donor ? b.a2 : b.a1, order: COORDINATION_BOND });
 
+/** The elements an anion beside them shares its charge with, by a bond shorter than a single one: an ylide's P or S. */
+const THIRD_ROW = new Set(["P", "S", "As", "Se"]);
+
 type FormBonds = readonly { a: number; b: number; order: number }[];
 
 /**
  * How ill a bond of the SMILES (by its place in its aromatic `form`) fits one of the molecule (among `mBonds`), by the molecule's
- * length: the square of the order it reads as less the SMILES's - an aromatic bond's one and a half. Nothing, where the elements' radii
- * say no order.
+ * length: the square of the order it reads as less the SMILES's - one and a half for an aromatic bond, and for a single one over which a
+ * charge or an unpaired electron spreads. A phenolate's C-O is shorter than a phenol's, a nitroxide's N-O than a hydroxylamine's. Nothing,
+ * where the elements' radii say no order.
  */
-function lengthsFit(form: FormBonds, atoms: readonly OrdersAtom[], m: Folded, mBonds: readonly number[]): (a: number, b: number) => number {
-  const orders = form.map((b) => (b.order === AROMATIC ? 1.5 : b.order));
+function lengthsFit(form: FormBonds, written: readonly Written[], atoms: readonly OrdersAtom[], m: Folded, mBonds: readonly number[]): (a: number, b: number) => number {
+  const double = new Set(form.flatMap((b) => (b.order > 1 ? [b.a, b.b] : [])));
+  // (to a double bond beside it; an anion's to the plus charge of a P or S, an ylide's; of an unpaired electron, or a carbocation, to a neighbour's lone pair)
+  const spreads = (from: number, to: number) => {
+    const [w, other] = [written[from], written[to]];
+    const lacks = !!w.radical || (w.el === "C" && w.charge > 0);
+    return ((w.charge < 0 || lacks) && double.has(to)) || (w.charge < 0 && other.charge > 0 && THIRD_ROW.has(other.el)) || (lacks && other.lends && other.el !== "C");
+  };
+  const orders = form.map((b) => (b.order === AROMATIC || (b.order === 1 && (spreads(b.a, b.b) || spreads(b.b, b.a))) ? 1.5 : b.order));
   const lengths = mBonds.map((k) => {
     const [p, q] = [atoms[m.of[m.joined[k].a1]], atoms[m.of[m.joined[k].a2]]];
     return orderFromLength(p.el, q.el, Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z));
@@ -535,7 +641,7 @@ function protonatedAlike(read: SmilesRead, s: Folded, m: Folded, match: Match, o
   const i = among.find((x) => s.el[x] !== "C") ?? among[0];
   const h = (n: number) => `${n || "no"} H`;
   // (what the ligand was before it reacted: a double bond of the SMILES at whose atom, or beside it, the ligand is bonded to a residue)
-  const held = round && heldAt(read, s, m, match, i, round);
+  const held = round && heldAt(read, s, m, match, i, round, aromatic);
   if (held) {
     throw new SmilesNotIts(
       `${held}: write the SMILES as it is bonded. Its ${ordinal(s.of[i] + 1)} atom, ${s.el[i]}, has ${h(s.hs[i])} there and ${h(its[i])} in ${called}`,
@@ -555,9 +661,9 @@ function protonatedAlike(read: SmilesRead, s: Folded, m: Folded, match: Match, o
   );
 }
 
-/** An atom's bond to a residue that the SMILES has a double or triple bond at, that atom's own (`i`, the SMILES's) or of its neighbour by that bond: "C20 is bonded to SG of CYS 797". Null, where there is none. */
-function heldAt(read: SmilesRead, s: Folded, m: Folded, match: Match, i: number, round: Round): string | null {
-  const beside = s.joined.flatMap((b, k) => (read.orders[s.bonds[k]] > 1 && (b.a1 === i || b.a2 === i) ? [b.a1 === i ? b.a2 : b.a1] : []));
+/** An atom's bond to a residue that the SMILES has a double or triple bond at - not an aromatic ring's (`aromatic`), which has it still - that atom's own (`i`, the SMILES's) or of its neighbour by that bond: "C20 is bonded to SG of CYS 797". Null, where there is none. */
+function heldAt(read: SmilesRead, s: Folded, m: Folded, match: Match, i: number, round: Round, aromatic: ReadonlySet<number>): string | null {
+  const beside = s.joined.flatMap((b, k) => (read.orders[s.bonds[k]] > 1 && (b.a1 === i || b.a2 === i) && !(aromatic.has(b.a1) && aromatic.has(b.a2)) ? [b.a1 === i ? b.a2 : b.a1] : []));
   if (!beside.length) return null;
   const at = [i, ...beside].map((j) => m.of[match.atoms[j]]);
   const held = round.out.find((b) => at.includes(b.atom));

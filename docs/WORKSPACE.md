@@ -2986,18 +2986,25 @@ that draws a molecule in 3D as a formula). Pure logic in
     then the lengths: the shorter C-O is the C=O, the
     longer C-N of an imidazole's N-C-N the NH's. The orders are weighed by
     `orderFromLength`, a ring's bond that differs between its Kekulé
-    structures as one and a half. Where the lengths are alike too, one of
-    the ways is taken, the same each time. A charge that a group alike
-    could as well have - on one of a citrate's two outer acids, with no
-    hydrogen in the file to tell them by - is said, with the atoms
-    (`chargesElsewhere`).
+    structures as one and a half, and so a bond over which a charge or an
+    unpaired electron spreads: a phenolate's C-O is shorter than a
+    phenol's. Of atoms alike, one of them at a metal, that one has the
+    minus charge, or the unpaired electron, that binds it (`metalCost`,
+    below). Where the lengths are alike too, one of the ways is taken, the
+    same each time. A charge or an unpaired electron that a group alike
+    could as well have - on one of a citrate's two outer acids, at one end
+    of a butyl radical, with no hydrogen in the file to tell them by - is
+    said, with the atoms: the SMILES is laid again with it there, and that
+    fits the file as well, or nearly (`elsewhereAsWell`, `LENGTHS_TELL`).
   - *Lengths that disagree.* A SMILES of another compound with the same
     skeleton fits a molecule without hydrogens as well as its own does:
     benzene's on cyclohexane, a nitrile's on an amine. The lengths tell
     (`lib/chem/lengthsOff.ts`): each bond between C, N, O and S has a range
     for the order it is given and for what stands beside it, an amide's C-N
     shorter than an amine's. Where one bond lies 0.10 angstroms or more
-    outside its range, or two lie 0.06 or more (`LENGTHS_DISAGREE`), the
+    outside its range, or two lie 0.06 or more (`LENGTHS_DISAGREE`), or a
+    double bond is nearer a triple one's length between atoms that could
+    have one - carbon monoxide's, given as `[C]=O` - the
     orders are given all the same and the card says which ring or bond it
     is, its length, and the order that length fits: the molecule may be
     another compound than the SMILES's, or its coordinates may be rough
@@ -3065,16 +3072,30 @@ that draws a molecule in 3D as a formula). Pure logic in
   - *Metals.* A pair lent (`->`) is a coordination bond, from its donor. A
     metal written as an ion apart, [Fe+2] beside a porphyrin of two [N-],
     is laid on the metal the molecule has bonded, and each of those bonds
-    is a coordination bond from the ligand's atom, where it has a pair to
-    lend: a lone pair, or that of a double or triple bond between carbons.
-    A bond that distance alone gave another - the carbon of an acetate
-    whose two oxygens hold a sodium - is taken away, and the card says so;
-    two metals near each other stay bonded, and the card says that too.
+    is a coordination bond from the ligand's atom
+    (`lib/chem/metalSites.ts`). Of the ligand's atoms alike, the one at the
+    metal is the one written to bind it: phenylpyridine's carbanion on its
+    iridium, a carboxylate's O- on its zinc. Of several at metals, the
+    larger charge has the shorter bonds, or more of them: vanadyl's oxide
+    among its waters, an oxide between two irons.
+    What the bond is, `bondAt` says. An atom lends the metal a lone pair,
+    or the pair of a double or triple bond between carbons that the metal
+    stands over, or whose two ends it holds; one that lies
+    under the metal beside another it holds, and has a pi bond or an empty
+    orbital, is bonded too, as the C of a C=N in a pyridine flat on its
+    metal, a tropylium's C+ and the C of a side-on C=O. A bond that
+    distance alone gave another - the carbon of an acetate whose two
+    oxygens hold a sodium - is taken away, and the card says so. An atom
+    held by itself at a bond's length, for which the SMILES has no
+    electrons there - an iron's CO given as `C=O`, an iridium's phenyl
+    given as benzene, its pi bonds edge on - stays bonded, and the card
+    says that the two do not agree. Two metals near each other stay
+    bonded, and the card says that too.
     Like metals of different charges written as ions apart, FeCl2 beside
     FeCl3, have the higher charge where more anions are bonded, whatever
     the order of the text (`statesLaid`); where the anions do not tell, the
-    first in the molecule has it, and the card says that the SMILES does
-    not say which is which.
+    first in the molecule has it. The card says which is given which, and
+    whether by the anions, since the SMILES does not say it.
   - *Refused*, the molecule as it was: the card says why - what cannot be
     read, by the sentence a SMILES has everywhere; other atoms, how many of
     each; the same atoms joined in another way; other hydrogens; a hydrogen

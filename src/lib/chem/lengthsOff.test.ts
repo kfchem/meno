@@ -87,6 +87,23 @@ describe("bond lengths against bond orders", () => {
     expect(off("C C O C", "1-2:1.50 2-3:1.21 2-4:1.50", "1 1 1")).toEqual({ bonds: ["2-3 1 as 2"], rings: [], most: false });
   });
 
+  it("a double bond nearer a triple one's length, between atoms that could have one: by that alone", () => {
+    // (phenylacetylene's as styrene's, acetonitrile's as an imine's, carbon monoxide's as formaldehyde's; and each at its own length)
+    expect(off("C C C", "1-2:1.21 2-3:1.45", "2 1")).toMatchObject({ bonds: ["1-2 2 as 3"] });
+    expect(off("N C C", "1-2:1.15 2-3:1.46", "2 1")).toMatchObject({ bonds: ["1-2 2 as 3"] });
+    expect(off("C O", "1-2:1.14", "2")).toMatchObject({ bonds: ["1-2 2 as 3"] });
+    expect(off("C C C", "1-2:1.29 2-3:1.45", "2 1")).toBeNull();
+    expect(off("N C C", "1-2:1.24 2-3:1.46", "2 1")).toBeNull();
+    expect(off("C O", "1-2:1.18", "2")).toBeNull();
+    // (atoms with no room for one: acetone's C=O, a formamide's, isobutene's, short as rough coordinates have them; and carbon dioxide's)
+    expect(off("O C C C", "1-2:1.15 2-3:1.50 2-4:1.50", "2 1 1")).toBeNull();
+    expect(off("O C N", "1-2:1.15 2-3:1.32", "2 1")).toBeNull();
+    expect(off("C C C C", "1-2:1.26 2-3:1.50 2-4:1.50", "2 1 1")).toBeNull();
+    expect(off("O C O", "1-2:1.14 2-3:1.18", "2 2")).toBeNull();
+    // (nor the short bond in the middle of a run of double bonds)
+    expect(off("C C C C", "1-2:1.32 2-3:1.23 3-4:1.32", "2 2 2")).toBeNull();
+  });
+
   it("one bond out by 0.10 angstroms, or two by 0.06: less is what a structure's own uncertainty may be", () => {
     // (a single bond between two saturated carbons is 1.484 or longer)
     expect(off("C C C C", "1-2:1.40 2-3:1.53 3-4:1.53", "1 1 1")).toBeNull();

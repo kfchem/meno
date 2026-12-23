@@ -121,7 +121,7 @@ describe("what the card says of orders given from a SMILES", () => {
   it("like metals written as ions apart: the higher charge by the anions bonded to each, whatever the order of the text", () => {
     const orders = ["[Fe+2].[Fe+3].[Cl-].[Cl-].[Cl-].[Cl-].[Cl-]", "[Cl-].[Cl-].[Fe+3].[Fe+2].[Cl-].[Cl-].[Cl-]"];
     // (FeCl2 beside FeCl3; and the two with one chloride between them and two each of their own)
-    for (const smiles of orders) expect(given("Fe Cl Cl Fe Cl Cl Cl", "1-2:2.2 1-3:2.2 4-5:2.2 4-6:2.2 4-7:2.2", smiles)).toBeNull();
+    for (const smiles of orders) expect(given("Fe Cl Cl Fe Cl Cl Cl", "1-2:2.2 1-3:2.2 4-5:2.2 4-6:2.2 4-7:2.2", smiles)).toBe("The SMILES writes Fe1 and Fe4 apart from their ligands, and does not say which has which charge: Fe1 is given 2+ and Fe4 3+, by the charges of the anions bonded to each.");
     for (const smiles of orders) expect(given("Fe Cl Cl Cl Fe Cl Cl", "1-2:2.2 1-3:2.2 1-4:2.4 4-5:2.4 5-6:2.2 5-7:2.2", smiles)).toBe("The SMILES writes Fe1 and Fe5 apart from their ligands, and does not say which has which charge: Fe1 is given 3+ and Fe5 2+.");
   });
 
@@ -133,6 +133,8 @@ describe("what the card says of orders given from a SMILES", () => {
 
   it("two electrons in no bond, of which the SMILES does not say whether they are paired", () => {
     expect(given("C N C C N C C", "1-2:1.36 2-3:1.39 3-4:1.34 4-5:1.39 5-1:1.36 2-6:1.46 5-7:1.46", "[C]1N(C)C=CN1C")).toBe("C1 has two electrons in no bond, and the SMILES does not say whether they are paired: it is taken as a triplet.");
+    // (the same carbene on silver: its two are the pair it lends, and its C-N as short as before)
+    expect(given("C N C C N C C Ag", "1-2:1.36 2-3:1.39 3-4:1.34 4-5:1.39 5-1:1.36 2-6:1.46 5-7:1.46 1-8:2.08", "[C]1N(C)C=CN1C.[Ag+]")).toBeNull();
     // (one unpaired electron leaves nothing to say: nitric oxide, a nitroxide)
     expect(given("N O", "1-2:1.15", "[N]=O")).toBeNull();
     expect(given("C N C O", "1-2:1.47 2-3:1.47 2-4:1.28", "CN(C)[O]")).toBeNull();
@@ -153,6 +155,58 @@ describe("what the card says of orders given from a SMILES", () => {
     expect(given("N C C N H H H H H", "1-2:1.47 2-3:1.52 3-4:1.49 1-5:1.01 1-6:1.01 4-7:1.02 4-8:1.02 4-9:1.02", "[NH3+]CCN")).toBeNull();
     expect(given("O C O C O O H", "1-2:1.31 2-3:1.21 2-4:1.54 4-5:1.25 4-6:1.25 1-7:0.98", "OC(=O)C(=O)[O-]")).toBeNull();
     expect(given("C C O O", "1-2:1.51 2-3:1.25 2-4:1.26", "CC(=O)[O-]")).toBeNull();
+    // (a carbanion and a carbocation; a charge of two; two nitrogens of a triamine)
+    expect(given("C C C C", "1-2:1.53 2-3:1.53 3-4:1.53", "[CH2-]CCC")).toBe(`The minus charge on C1 could as well be on C4: these groups are ${by}`);
+    expect(given("C C C C", "1-2:1.53 2-3:1.53 3-4:1.53", "[CH2+]CCC")).toBe(`The plus charge on C1 could as well be on C4: these groups are ${by}`);
+    expect(given("O O Na Na", "", "O.[O-2].[Na+].[Na+]")).toBe(`The 2− charge on O2 could as well be on O1: these groups are ${by}`);
+    // (of an oxide and a hydroxide at bonds alike; at vanadyl's two lengths they are told)
+    expect(given("V O O", "1-2:1.85 1-3:1.85", "[V+4].[O-2].[OH-]")).toBe(`The 2− charge on O2 could as well be on O3: these groups are ${by}`);
+    for (const smiles of ["[V+4].[O-2].[OH-]", "[V+4].[OH-].[O-2]", "[V+4].[O-2].O"]) expect(given("V O O", "1-2:1.98 1-3:1.60", smiles), smiles).toBeNull();
+    // (two charges on three acids alike: only the third is another place)
+    const three = ["C C C C C C C O O C O O C O O", "1-2:1.39 2-3:1.39 3-4:1.39 4-5:1.39 5-6:1.39 6-1:1.39 1-7:1.50 7-8:1.25 7-9:1.27 3-10:1.50 10-11:1.25 10-12:1.27 5-13:1.50 13-14:1.25 13-15:1.27"] as const;
+    expect(given(`${three[0]} Zn`, `${three[1]} 9-16:1.95`, "OC(=O)c1cc(C(=O)[O-])cc(C(=O)[O-])c1.[Zn+2]")).toMatch(/^The minus charge on (O12 could as well be on O15|O15 could as well be on O12): these groups are /);
+    expect(given(...three, "OC(=O)c1cc(C(=O)[O-])cc(C(=O)[O-])c1")).toMatch(/^The minus charges on (O9 and O12 could as well be on O15|O9 and O15 could as well be on O12|O12 and O15 could as well be on O9): these groups are /);
+    expect(given("N C C N C C N", "1-2:1.48 2-3:1.52 3-4:1.47 4-5:1.47 5-6:1.52 6-7:1.48", "[NH3+]CCNCCN")).toBe(`The plus charge on N1 could as well be on N7: these groups are ${by}`);
+    // (the bonds beside them say where it is: an allyl anion's end from its methyl, a phenolate's oxygen from a phenol's, an ylide's carbon from its P's methyls)
+    expect(given("C C C C", "1-2:1.38 2-3:1.40 3-4:1.51", "[CH2-]C=CC")).toBeNull();
+    const phenolate = ["C C C C C C O O", "1-2:1.42 2-3:1.38 3-4:1.40 4-5:1.40 5-6:1.38 6-1:1.42 1-7:1.27 4-8:1.38"] as const;
+    expect(given(...phenolate, "[O-]c1ccc(O)cc1")).toBeNull();
+    expect(given(...phenolate, "Oc1ccc([O-])cc1")).toBeNull();
+    for (const smiles of ["[CH2-][P+](C)(C)C", "C[P+](C)(C)[CH2-]"]) expect(given("P C C C C", "1-2:1.80 1-3:1.66 1-4:1.80 1-5:1.80", smiles), smiles).toBeNull();
+    // (the metal it is on does, where the other is on none; and does not, where both are on it alike)
+    expect(given("O C C O Zn", "1-2:1.42 2-3:1.52 3-4:1.42 4-5:1.95", "[O-]CCO.[Zn+2]")).toBeNull();
+    expect(given("O C C O Zn", "1-2:1.42 2-3:1.52 3-4:1.42 1-5:2.05 4-5:2.05", "[O-]CCO.[Zn+2]")).toBe(`The minus charge on O1 could as well be on O4: these groups are ${by}`);
+  });
+
+  it("an unpaired electron that a group alike could as well have", () => {
+    const by = "alike in the SMILES, and the file shows no hydrogen to tell them by.";
+    expect(given("C C C C", "1-2:1.53 2-3:1.53 3-4:1.53", "[CH2]CCC")).toBe(`The unpaired electron on C1 could as well be on C4: these groups are ${by}`);
+    expect(given("N C C N", "1-2:1.47 2-3:1.52 3-4:1.47", "[NH]CCN")).toBe(`The unpaired electron on N1 could as well be on N4: these groups are ${by}`);
+    // (a nitroxide's oxygen, by the shorter of the two bonds, which are too near each other to say it plainly)
+    for (const smiles of ["CN([O])CCCCN(O)C", "CN(O)CCCCN([O])C"]) expect(given("C N O C C C C N O C", "1-2:1.46 2-3:1.28 2-4:1.47 4-5:1.52 5-6:1.52 6-7:1.52 7-8:1.46 8-9:1.45 8-10:1.46", smiles)).toBe(`The unpaired electron on O3 could as well be on O9: these groups are ${by}`);
+    // (two of a 1,3-diradical, one kind each)
+    expect(given("C C C C", "1-2:1.5 2-3:1.5 3-4:1.5", "[CH2]C[CH]C")).toBe(`The unpaired electron on C1 could as well be on C4: these groups are ${by} The unpaired electron on C3 could as well be on C2: these groups are ${by}`);
+    // (a semiquinone's, by bonds that do; an ethyl radical's hydrogens in the file)
+    expect(given("C C C C C C O O", "1-2:1.44 2-3:1.37 3-4:1.41 4-5:1.41 5-6:1.37 6-1:1.44 1-7:1.26 4-8:1.37", "[O]c1ccc(O)cc1")).toBeNull();
+    expect(given("C C H H H H H", "1-2:1.49 1-3:1.08 1-4:1.08 2-5:1.09 2-6:1.09 2-7:1.09", "[CH2]C")).toBeNull();
+  });
+
+  it("a double bond that is as long as a triple one", () => {
+    expect(given("Fe C O", "1-2:1.8 2-3:1.14", "[Fe+2].[C]=O")).toBe("C2-O3 is 1.14 Å long, the length of a triple bond, where the SMILES has a double one. The molecule may be another compound than the SMILES's, or its coordinates may be rough there.");
+    expect(given("Fe C O", "1-2:1.8 2-3:1.14", "[Fe+2].[C-]#[O+]")).toBeNull();
+  });
+
+  it("a bond to a metal that the SMILES has no electrons for: it stays", () => {
+    const said = (atom: string) => `${atom} is as near Fe1 as a bonded atom, and has no electrons in the SMILES for a bond to it: the SMILES and the molecule do not agree there. The two stay bonded.`;
+    expect(given("Fe C O", "1-2:1.8 2-3:1.21", "[Fe+2].C=O")).toBe(said("C2"));
+    expect(given("Fe C N", "1-2:1.9 2-3:1.15", "[Fe+2].C#N")).toBe(said("C2"));
+    expect(given("Fe C N", "1-2:1.9 2-3:1.15", "[Fe+2].[C-]#N")).toBeNull();
+  });
+
+  it("a ring some of whose bonds alone disagree: how many", () => {
+    const others = "The molecule may be another compound than the SMILES's, or its coordinates may be rough there.";
+    // (cyclohexene as benzene: its C=C and the two beside it are none of them as long as those of its three CH2)
+    expect(given("C C C C C C", "1-2:1.34 2-3:1.50 3-4:1.53 4-5:1.53 5-6:1.53 6-1:1.50", "c1ccccc1")).toBe(`3 of the 6 bonds of the ring of C1, C2, C3, C4, C5 and C6 have the length of a single bond, where the SMILES has aromatic bonds. ${others}`);
   });
 
   it("what of the SMILES is not compared: a metal's arrangement, isotopes", () => {
