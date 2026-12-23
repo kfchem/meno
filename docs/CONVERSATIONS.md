@@ -236,6 +236,7 @@ model could ask the person instead.
   - A structure drawn: each atom and bond by its lasting name; what is drawn - labels, H's, wedges and their narrow ends; Meno's R or S and E or Z; and its SMILES as Meno writes it, with its atoms in the order written and what it does not write. With it, its mapped SMILES (`mappedSmiles`): the same SMILES with each atom mapped by its name - `[CH3:12]` is `atom:12`, a drawn H `[H:15]`, a label standing for a group `[*:9]` - ready to edit for `rewrite`.
   - With it, its arrows between atoms and electron arrows whose every end lies in a structure in scope (`relations`): each by its name (`relation:5`), its kind, its ends by name, its heads where it has not one at each end, how they are drawn, its dashes and its colour, and which of two H's a drawn H it ends on is (`which`: pro-R, pro-S). One with an end outside the frame is not given. Each atom's and bond's colour and highlight, where it has one.
   - An arrow between atoms or an electron arrow by its own name: as its structure gives it, and where its middle lies - where words beside it go.
+  - An orbital drawn on an atom or a bond, with its structure and by its own name: what it is on, which orbital it is, the way its first lobe points (degrees, anticlockwise from rightward), its size and its phases swapped where they are not as drawn first, and its colours. A drawing: nothing of the molecule is read from it.
   - A reaction arrow: its kind, heads and line as its menu names them, its tail and point, its words by name, and the structures at its tail and past its point.
   - Words: what they say, where they lie, the arrow they go with or the structure they belong to, whether they are its compound's number, and their colour.
   - A molecule in 3D: its atoms, its charge and multiplicity, its energies with the level they were found at, and its imaginary frequencies; how it is turned (`turn`, a quaternion), the frame it shows of how many (`frame`, `frames`), and its measurements with their values in that frame (`measures`).
@@ -262,12 +263,12 @@ model could ask the person instead.
 
 **To change**
 - Put a structure, from SMILES, inside the frame and clear of what is there; put an arrow, a plus or a text sheet (`put`).
-- Delete atoms, bonds, structures, reaction arrows, "+" signs, words and arrows between atoms, and a workflow's steps, sets and wires (`change`'s `delete`); move structures or atoms, steps and sets (`move`); turn a structure, or turn it over (`turn`) - each as the person's own key, drag or menu does it (*To delete, move and turn*, as built).
+- Delete atoms, bonds, structures, reaction arrows, "+" signs, words, arrows between atoms and orbitals, and a workflow's steps, sets and wires (`change`'s `delete`); move structures or atoms, steps and sets (`move`); turn a structure, or turn it over (`turn`) - each as the person's own key, drag or menu does it (*To delete, move and turn*, as built).
 - Clean up structures, or a part of one (`change`'s `clean_up`): drawn anew by the call the person's Clean-up key and *Clean up with options* run, with the options that screen takes, read from the same table (*To clean up*, as built).
 - Grow a group or a ring at one atom or bond (`change`'s `grow`), as the Space-twice field grows what is typed in it there: a group by its label, an element, a SMILES with its "*", or a ring's size - by the field's own call, so the same text at the same place draws the same (*To grow a group or a ring*, as built).
 - Rewrite a structure in place (`change`'s `rewrite`): its mapped SMILES, edited, made the structure in one step - a group swapped, a ring added, a centre inverted - every atom mapped kept by its name and in its place, every configuration the SMILES states drawn as it states it (*To rewrite a structure*, as built).
 - Set one thing of one atom, bond or step where it is (`change`'s `set`), by the name `read` gives it: a single bond drawn anew - a wedge or a hashed wedge narrow at the end named, a wavy, bold, hashed or dashed line, or a plain one - a bond's order (single, double, triple), an atom's label, written as the person types one, its charge, or an unpaired electron on it; a step's options. Nothing else moves, and every name stays. Its answer says what Meno now reads where it differs.
-- Put an arrow between two atoms, an electron arrow, or words (`put`); number a scheme's compounds (`change`'s `number`); colour an atom, a bond, a structure, an arrow or words, highlight an atom, a bond or a structure, set an arrow's kind, heads, line or dashes, and write words anew (`set`) - each as the person's own menu, card or typing does it (*Arrows, words, numbers and colours*, as built). Never the workspace's style.
+- Put an arrow between two atoms, an electron arrow, or words (`put`); number a scheme's compounds (`change`'s `number`); colour an atom, a bond, a structure, an arrow, an orbital (its filled phase) or words, highlight an atom, a bond or a structure, set an arrow's kind, heads, line or dashes, and write words anew (`set`) - each as the person's own menu, card or typing does it (*Arrows, words, numbers and colours*, as built). Never the workspace's style.
 - Turn a molecule in 3D, show another of its frames, measure a distance, an angle or a torsion angle of it, and set one to a value (`change`'s `set`) - as the selection's handle, its frames chip, *Measure* and *Set distance…* do it (*A molecule in 3D*, as built).
 - Make a structure in 3D (`put`'s `3D structure`), and read a structure out of a picture or a figure on a PDF's page (`put`'s `structure from a figure`) - as the person's own *3D structure* and *Read as structure* do, through the same plugins asked the same way, on this computer (*3D structures and figures read*, as built).
 - Put a PDF's compounds in a set by their numbers as `read` gives them (`put`'s `compounds as a set`), as the person's *Compounds as a set* puts them, its pages read for their numbers first as that menu reads them (*A PDF's compounds as a set*, as built).
@@ -601,6 +602,7 @@ read with its structure.
   - A reaction arrow: its kind (*reaction arrow*, *equilibrium*, *retrosynthetic*, *no reaction*), its heads and line as its menu names them, whether it is dashed, its colour, its tail and its point, the words that go with it by name, and the structures at its tail and past its point, as *Number compounds* reads them.
   - Words on the page: their text, where their middle lies, the arrow they go with or the structure they belong to - in scope - whether they are its compound's number, and their colour where all of them are one.
   - An arrow between atoms or an electron arrow (`relation:5`): as the structure its ends lie in gives it, and where its middle is laid.
+  - An orbital (`relation:6`): what it is `on`, which `orbital` it is, its `way`, `size` and `swapped`, its `colour` and `otherColour`, and where its middle lies. The person puts one down; a conversation has no tool that adds one, and one it colours or deletes is lit, or drawn faint, as an arrow is.
   - A set: its name, and its rows that lie in scope - its structures, molecules and pictures - by name. A set's frame may reach past the conversation's, its middle inside it; a row that lies outside is not given. Its frame's corners, and each wire out of it into a step in scope, by name (`wire:14`), with the step and the input it goes into.
   - A step: its kind, who does it, its options, whether its last run was done or failed, and whether it is running. Never its run's line, which may give a program's or the system's own words, a folder's path among them, and sums up sets that may lie anywhere. Where its card lies (`box`, a Repeat's frame with it); each input it takes, by its port and name, with the wires into it from a set in scope, by name; and the set each of its exits gives, by the name the page gives it, where that set lies in scope. A wire from a set outside the frame is not given.
   - **As a file's text** (`"as"`: `molfile`, `sdf`, `xyz` or `svg`): a structure drawn, or a molecule in 3D, as the text Meno's Export writes of it when the person points at it, nothing selected, and exports it to a file of that kind - written by Export's own writers (fileActions `structureFileText`, and `seenDrawingSvg` for an SVG), so that it is that file, byte for byte, but for what lies outside the frame (conversation/written). Its title - a molfile's first line, an XYZ file's second - is the thing's name (`structure:12`) where Export would write the file's name; a molecule in 3D with a name of its own keeps it, as Export writes it. It holds no chemistry of its own:
@@ -845,11 +847,12 @@ one change set.
 
 - **Delete**, `{"command": "delete", "ids": ["atom:3", "arrow:2"]}`: atoms,
   bonds and whole structures of a drawing, reaction arrows, "+" signs,
-  words, and arrows between atoms or electron arrows (`relation:5`), as the
-  Delete key takes them. The page's own rules go on as for the person:
+  words, and arrows between atoms, electron arrows or orbitals
+  (`relation:5`), as the Delete key takes them. The page's own rules go on
+  as for the person:
   - a carbon left with no bond goes too (`alsoDeleted`);
-  - an arrow between atoms or an electron arrow whose end goes, goes with
-    it, in the same change set;
+  - an arrow between atoms, an electron arrow or an orbital whose end goes,
+    goes with it, in the same change set;
   - a structure's words and its compound number go with it; where part of
     it is left, they stay, on another of its atoms (`retied`);
   - a reaction arrow deleted leaves its words standing; an arrow between
@@ -1208,9 +1211,9 @@ beside it, if anywhere.
   and where it is numbered so already.
 - **A colour**, `{"command": "set", "id": "atom:3", "colour": "#317689"}`
   (`"none"` takes it away): of one atom, one bond, a whole structure, an
-  arrow of any kind or words, as the colour card colours them. A
-  **highlight** likewise, of an atom, a bond or a structure. The
-  workspace's style is never changed: its colours, lines and type are the
+  arrow of any kind, an orbital's filled phase or words, as the colour card
+  colours them. A **highlight** likewise, of an atom, a bond or a structure.
+  The workspace's style is never changed: its colours, lines and type are the
   person's alone.
 - **An arrow's form**, by the words of its menu: a reaction arrow's
   `kind` (*reaction arrow*, *equilibrium*, *retrosynthetic*, *no

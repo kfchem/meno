@@ -603,6 +603,7 @@ which looks like no other part of Meno and was not shown in every view).
 | Atoms and bonds selected, part of a structure, and one of them right-clicked (or inside a ring they hold whole) | charge one up, one down (its atoms), the bonds' kind and "more", clean up this part, colour; Delete | unpaired electron (or none), magnification (one row); draw as chair, flip chair, draw flat - on the rings they hold whole |
 | An electron-pushing arrow | full head, fishhook (the one it has marked), colour; Delete | from: the charge or a lone pair (one row; from an atom with a negative charge and a lone pair), lone pair (where it leaves a lone pair: only an atom that has one, never an ammonium's N, a borohydride's B or a metal), bend as Meno does (where it was bent by hand) |
 | An arrow between atoms | colour; Delete | heads - at both ends, at the first end, at the second end or none; head - open or filled (each one row); dashed; lay as Meno does (where it was bent by hand) |
+| An orbital (*Orbital lobes*, below) - with others selected with it, all of them | swap phases (one with two), colour; Delete | orbital - s, p, sp, sp² or sp³; on a bond, σ or π; size - small, regular or large (each one row); lay as Meno does (where it was turned by hand) |
 | The page beside a selection of one kind (*What a right-click gives*, below) | paste; cut, copy, clean up and 3D (a drawing), colour; Delete selection | clean up with options (a drawing, where an option can change something), make one structure, an atom map, copy as SMILES, export, render, line up (one row; two or more things), turn over left to right and top to bottom, slide around this (these), print frame around this (these), box around this (these), combine into one PDF, use as input, save as abbreviation - each where it applies |
 | The selection of several kinds - added to the menu of any thing in it, and of empty space | cut, copy, after the thing's own icons; where the thing's own items do not reach the selection, and on empty space: clean up, 3D, colour; Delete selection | copy as SMILES, export, render, line up (one row; two or more things), turn over left to right and top to bottom, slide around these, print frame around these, box around these, combine into one PDF, use as input, save as abbreviation - each where it applies |
 | Inside a ring, whatever is selected elsewhere | colour | draw as chair (a flat six-ring; or why not), flip chair (a chair), draw flat (a ring with depth) - that ring alone |
@@ -704,7 +705,7 @@ them.
 
 **Electron-pushing arrows, marks and wires are selected** as anything on
 the page is: an electron-pushing arrow or an arrow between atoms (on its
-line, its middle or an end's handle), a charge, an R or S, an E or Z (on
+line, its middle or an end's handle), an orbital (on a lobe), a charge, an R or S, an E or Z (on
 its own ink), and a workflow's wire (docs/WORKFLOWS.md, *Wires*).
 - A click selects one alone; a click on one of a larger selection selects
   it alone; Ctrl/⌘ and a click adds it or takes it out. Two clicks keep
@@ -3853,6 +3854,72 @@ All hover-based, as above.
     relation of the kind `link` (docs/REFERENCES.md, *Relations*;
     `lib/chem/relationArrow`, `utils/links`, `utils/relations`,
     `PushArrows2D`, `PushDraw2D`).
+- **Orbital lobes.** An orbital drawn on an atom or a bond as a chemist
+  sketches it: a p orbital's two lobes over a double bond, a carbonyl
+  oxygen's lone pairs, the HOMO and the LUMO of a diene. It is a drawing,
+  not a calculated surface, and changes nothing of the molecule: its
+  charge, its hydrogens, its SMILES and its formula are as they are
+  without it.
+  - **Put down by its name.** Space twice, "p orbital", Enter: on what is
+    selected, or on the atom or the bond under the pointer, as a group
+    typed there is. The names are *s*, *p*, *sp*, *sp2* and *sp3 orbital*
+    of an atom, *sigma* and *pi orbital* of a bond (*lobe* for *orbital*
+    too). An atom's orbital typed on a bond goes on both of its atoms, and
+    with several atoms selected on each of them: all the p orbitals of a
+    diene are one step. Where the field is aimed at nothing it can go on,
+    the field says so and puts nothing down.
+  - **The shapes** (`lib/chem/orbitals`). An s is a circle round its atom;
+    a p, two lobes alike; a hybrid, a large lobe and a small one behind
+    it, the smaller the more s it has - 0.27, 0.42 and 0.50 of the large
+    one for sp, sp2 and sp3, the ratio of the two lobes of the hybrid's
+    angular part along its axis (`backShare`); a sigma, one lobe along its
+    bond; a pi, a lobe along each side of it. How long and wide they are
+    beside a bond is Meno's choice, for a drawing that reads well.
+  - **The phases.** The first is filled, gray, and the other open; the
+    line round both is as the bonds' lines are. *Swap phases* fills the
+    other. An s and a sigma have one phase, filled, and swapped are open.
+  - **The way each points is laid by Meno** until it is turned by hand.
+    The p orbitals of atoms bonded to one another stand side by side,
+    alike: across a double bond, and across the line of a chain rather
+    than each bond of its zigzag. In a ring, on a branched run, or where
+    that would lie along a bond, they stand across the bond that leaves
+    them clearest of the others. Hybrids go where the bonds leave room: an
+    oxygen's two sp2 lone pairs at 120 degrees to its C=O, a nitrile's sp
+    straight on. An H written in the atom's label (OH, NH) takes its room
+    as a bond does, so that an alcohol's lone pairs stand clear of its H.
+    A lobe begins at the edge of its atom's label, never
+    behind its letters.
+  - **They go with what they are on**: through a move, a turn, a turn
+    over and a Clean-up, turned as their atom's bonds are, or laid again
+    where Meno laid them. An atom or a bond deleted takes its orbitals in
+    the same step, and undo brings both back. A copy that holds the atom
+    holds its orbitals.
+  - **Turned and sized by hand.** A drag of a lobe turns it about its
+    atom, in steps of 15 degrees from how Meno lays it, freely after a
+    pause, as a bond turns. The handle at the tip of its first lobe, shown
+    while the pointer is on it or it is selected, turns it and draws it
+    larger or smaller, in steps of 5 % of the regular size, freely after a
+    pause: 0.3 to 2.5 of it. Escape lets the drag go. Several selected
+    turn and grow together. An s, a sigma and a pi point no way of their
+    own and are only sized. A press where a lobe lies over an atom or a
+    bond is the atom's or the bond's.
+  - **Its menu**: *Swap phases*, *Colour…* and *Delete orbital*; *Orbital*,
+    which it is, and *Size* - *Small* (0.65), *Regular* and *Large* (1.35)
+    - each one row; and *Lay as Meno does*, where it was turned by hand.
+    With several selected, for all of them, as one step. The HOMO of
+    butadiene: p orbitals on its four atoms, those of C3 and C4 swapped,
+    the middle two small; the LUMO, those of C2 and C3 swapped instead.
+  - **Its colours** fill its lobes: the card has a row for each phase,
+    *Filled* and *Open*, each exactly the colour chosen, with the pale
+    ones for a fill offered. The line round a lobe stays the bonds', so a
+    pale lobe is still seen whole. Swapped, the colours change places.
+  - Drawn under the drawing, the same on the canvas, in an SVG, a PDF, a
+    PNG, an EMF and an Office copy, where each lobe is a shape with curves
+    for its edge. Saved with the workspace. A MOL or SD file holds none:
+    the format has no place for one.
+  - The page holds it as a relation of the kind `orbital`, with one end
+    (docs/REFERENCES.md, *Relations*; `lib/chem/orbitals`,
+    `utils/orbitals`, `Lobes2D`).
 - **Colour** (the maintainer, 2026-10-11: colour on parts of a structure;
   a highlight's edge sharp, never a glow; rings filled too). *Colour…*, in
   the menu of an atom, a bond, the selection or a ring - a right-click
@@ -3866,7 +3933,8 @@ All hover-based, as above.
   in the colour exactly as it is chosen, never lightened (the maintainer,
   2026-10-11): a pale colour for them is in the set. An electron-pushing
   arrow's menu has it too, of the one row *Colour* - the arrow's line,
-  head and lone pair. Each row has none, the colours of the set in use and
+  head and lone pair - and an orbital's, of a row for each of its phases
+  (*Orbital lobes*, above). Each row has none, the colours of the set in use and
   any other, from the system's chooser; the one given now is ringed.
   - **Colour sets** (the maintainer, 2026-10-11), in Settings, General,
     *Colours*, chosen as the drawing style's presets are; the one chosen is
@@ -3877,7 +3945,8 @@ All hover-based, as above.
     and Okabe and Ito's, told apart by those who see colours otherwise,
     are built in and kept as they are. Okabe and Ito's yellow, #f0e442,
     stands at 1.32 : 1 against white, too pale to read as a line or a
-    letter: it is offered for a highlight and a fill, and shown struck
+    letter: it is offered for a highlight and a fill, an orbital's lobes among
+    them, and shown struck
     through, not given, in a row that colours lines and letters (*Colour*,
     a shape's *Line*) and for the pen - the set itself kept exactly theirs
     (the maintainer's choice; `ColourSet.fillsOnly`). The plus after the sets begins one
