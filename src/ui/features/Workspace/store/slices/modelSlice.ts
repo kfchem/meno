@@ -1052,9 +1052,11 @@ export const createModelSlice = (
     const idOf = new Map(next.atoms.map((a, k) => [a.id, start + k]));
     // (and a cycle's gaps set by hand kept for what they were of, numbered anew)
     const wordsOf = new Map(words.map((w, k) => [w.id, startCaption + k]));
+    // (the drawing as it will lie pasted, for the molecules in 3D that say what theirs is: utils/drawnLink)
+    const lying = carried.length ? ops.appendModel(doc.getState(), next).model : next;
     const tied = {
       ...next,
-      molecules3d: carried.map((m) => relinked(m, next, (id) => idOf.get(id))),
+      molecules3d: carried.map((m) => relinked(m, next, lying, (id) => idOf.get(id))),
       ...(cycles.length ? { cycles: cycles.map((c) => endsRenamed(c, (id) => idOf.get(id), (id) => wordsOf.get(id))) } : {}),
       // (words that belong to a structure pasted with it belong to the pasted one; to one not pasted, free)
       ...(words.some((w) => w.of) ? { captions: words.map((w) => tieRenumbered(w, (id) => idOf.get(id), (k) => (k < carried.length ? k : undefined))) } : {}),
