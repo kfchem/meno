@@ -30,6 +30,10 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run build
+      # Meno opened in a browser page, without the desktop shell, and worked
+      # there (scripts/browser/README.md): the runner's own browser.
+      - run: npm run browser-page
+        timeout-minutes: 5
 
   frontend-windows:
     name: Frontend tests on Windows
@@ -47,6 +51,8 @@ jobs:
       # runner takes several times longer than a desk machine on the heaviest
       # exact checks, so each test here gets 20 s instead of the default 5 s.
       - run: npm test -- --testTimeout=20000
+      - run: npm run browser-page
+        timeout-minutes: 5
 
   rust:
     name: Rust backend (check, clippy, test)
