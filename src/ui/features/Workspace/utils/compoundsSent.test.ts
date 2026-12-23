@@ -264,6 +264,23 @@ describe("rows of a PDF's compounds put on the page", () => {
     expect(setMembers(doc.getState(), findSet(doc.getState(), id)!).structures).toHaveLength(3);
   });
 
+  it("are as they stand on the page: a configuration kept names their own atoms, a charge moved by hand stays by its atom", async () => {
+    const row = (smiles: string, page: number, label: string): CompoundRow => ({ key: label, model: drawnFromSmiles(smiles), sources: [{ at: `pdf:${sha}/${page}/10,20,30,40`, label }] });
+    const { doc, st, set, rowsAt } = workspaceOf([row("CC(C)=O", 1, "1"), row("C[C@H]([NH3+])C(=O)[O-]", 1, "7"), row("C[C@@H](O)c1ccccc1", 2, "8")]);
+    const bonded = (m: Model, a: number) => m.bonds.filter((b) => b.a === a || b.b === a).map((b) => (b.a === a ? b.b : b.a));
+    const centre = (m: Model, a: number) => bonded(m, a).length === 3 && m.bonds.some((b) => (b.a === a || b.b === a) && b.stereo);
+    doc.edit("edited", (d) => ({ ...d, model: { ...d.model, atoms: d.model.atoms.map((a) => (centre(d.model, a.id) ? { ...a, config: { set: { neighbours: bonded(d.model, a.id), sense: 1 as const } } } : a.charge ? { ...a, chargeAt: { x: 0.8, y: 0.2 } } : a)) } }));
+    const id = st().placeChosen(set(), rowsAt([2, 1]), "From schemes.pdf")!;
+    const { model } = doc.getState();
+    const put = setMembers(doc.getState(), findSet(doc.getState(), id)!).structures.map((ids) => model.atoms.filter((a) => ids.includes(a.id)));
+    for (const atoms of put) {
+      const kept = atoms.filter((a) => a.config);
+      expect(kept).toHaveLength(1);
+      expect(kept[0].config).toEqual({ set: { neighbours: bonded(model, kept[0].id), sense: 1 } });
+    }
+    expect(put[1].filter((a) => a.charge).map((a) => a.chargeAt)).toEqual([{ x: 0.8, y: 0.2 }, { x: 0.8, y: 0.2 }]);
+  });
+
   it("makes no set where none is chosen", async () => {
     const { doc, st, set } = workspaceOf(await rowsOfPdf());
     const before = doc.getState();

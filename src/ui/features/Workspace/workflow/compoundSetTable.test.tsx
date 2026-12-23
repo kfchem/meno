@@ -13,7 +13,7 @@ import { findSet } from "./flow";
 // What its buttons send on is utils/compoundsSent.test.ts's.
 
 const SHA = "c".repeat(64);
-const row = (smiles: string, page: number, label: string): CompoundRow => ({ model: drawnFromSmiles(smiles), sources: [{ at: regionText(SHA, page, [10, 20, 60, 70]), label }] });
+const row = (smiles: string, page: number, label: string): CompoundRow => ({ key: label, model: drawnFromSmiles(smiles), sources: [{ at: regionText(SHA, page, [10, 20, 60, 70]), label }] });
 
 function tableOf(rows: readonly CompoundRow[]) {
   const doc = createWorkspaceDocument();
