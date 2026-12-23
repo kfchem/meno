@@ -263,22 +263,49 @@ export function writtenElements(model: WriterModel): Map<number, string> {
 }
 
 /**
- * The atoms drawn that, written out as a file has them - each label as the
- * atoms it stands for - have an atom with too many bonds, by the core's one
- * rule (./perception/overBonded): by id, a label's for any atom of it, each
- * with the valence and the most it takes of its first such atom. An atom's
- * hydrogens stated (`hCount`, or what a valence set leaves) count with its
- * bonds.
+ * A drawing as the core counts it: its atoms written out as a file has them - each label as the atoms it stands for - with the hydrogens
+ * stated of each (`hCount`, or what a valence set leaves past its bonds; none where neither says), and its bonds by index. `at`: the atom
+ * drawn each one is in, by id, a label's for each of its atoms. `unnamed`: those that are no element's - a label Meno does not know, an R,
+ * a list - each by its index and what it is drawn as; and `stars`, by index, those that stand for a pi system's centre, no atom at all.
  */
-export function overBondedDrawn(model: WriterModel): Map<number, OverBond> {
+export type CountedDrawn = {
+  atoms: CountedAtom[];
+  bonds: (CountedBond & { endpoints?: number[] })[];
+  at: number[];
+  unnamed: Map<number, string>;
+  stars: Set<number>;
+};
+
+/** What an atom that is no element's is drawn as, in one line: an Rgroup by its numbers (R1), a list in its brackets ([C,N]), any other its label. */
+function drawnAs(a: Pick<WriterAtom, "el" | "rgroups" | "list">): string {
+  if (a.list) return `${a.list.not ? "NOT " : ""}[${a.list.symbols.join(",")}]`;
+  return a.el === "R#" || a.rgroups?.length ? `R${a.rgroups?.join(",") ?? ""}` : a.el;
+}
+
+/** `model` as the core counts it (`CountedDrawn`). */
+export function countedDrawn(model: WriterModel): CountedDrawn {
   // (a drawing of elements' atoms alone, as most are, as it is: nothing to write out)
-  const { model: out, sups } = model.atoms.every(writtenAsIs) ? { model, sups: [] } : prepared(model);
+  const { model: out, sups, aliases } = model.atoms.every(writtenAsIs) ? { model, sups: [], aliases: new Map<number, string>() } : prepared(model);
   const drawn = new Map<number, number>();
   for (const s of sups) for (const id of s.atoms) drawn.set(id, s.atoms[0]);
   const index = new Map(out.atoms.map((a, i) => [a.id, i]));
+  const stars = new Set<number>();
   const bonds = out.bonds.flatMap((b) => {
     const [a, c] = [index.get(b.a), index.get(b.b)];
-    return a == null || c == null ? [] : [{ a, b: c, order: b.order, ...(b.dative ? { dative: true } : {}), ...(b.coordination ? { coordination: true } : {}), ...(b.hydrogen ? { hydrogen: true } : {}) }];
+    if (a == null || c == null) return [];
+    const endpoints = b.endpoints?.flatMap((id) => index.get(id) ?? []);
+    if (endpoints?.length) for (const end of [a, c]) if (out.atoms[end].el === "*") stars.add(end);
+    return [
+      {
+        a,
+        b: c,
+        order: b.order,
+        ...(b.dative ? { dative: true } : {}),
+        ...(b.coordination ? { coordination: true } : {}),
+        ...(b.hydrogen ? { hydrogen: true } : {}),
+        ...(endpoints?.length ? { endpoints } : {}),
+      },
+    ];
   });
   // (its hydrogens stated: a count set, or what a valence set leaves past its bonds - a [BH3]'s three)
   const orders = out.atoms.map(() => 0);
@@ -288,11 +315,24 @@ export function overBondedDrawn(model: WriterModel): Map<number, OverBond> {
     const hs = stated(a, i);
     return { el: a.el, ...(a.charge ? { charge: a.charge } : {}), ...(a.radical ? { radical: a.radical } : {}), ...(hs != null ? { hs } : {}) };
   });
+  const unnamed = new Map<number, string>();
+  out.atoms.forEach((a, i) => {
+    if (!stars.has(i) && (aliases.has(a.id) || a.list || !ELEMENT_SYMBOLS.has(a.el))) unnamed.set(i, drawnAs(a));
+  });
+  return { atoms, bonds, at: out.atoms.map((a) => drawn.get(a.id) ?? a.id), unnamed, stars };
+}
+
+/**
+ * The atoms drawn that, written out as a file has them (`countedDrawn`),
+ * have an atom with too many bonds, by the core's one rule
+ * (./perception/overBonded): by id, a label's for any atom of it, each
+ * with the valence and the most it takes of its first such atom. An atom's
+ * hydrogens stated count with its bonds.
+ */
+export function overBondedDrawn(model: WriterModel): Map<number, OverBond> {
+  const { atoms, bonds, at } = countedDrawn(model);
   const over = new Map<number, OverBond>();
-  for (const [i, o] of overBonded(atoms, bonds)) {
-    const id = drawn.get(out.atoms[i].id) ?? out.atoms[i].id;
-    if (!over.has(id)) over.set(id, o);
-  }
+  for (const [i, o] of overBonded(atoms, bonds)) if (!over.has(at[i])) over.set(at[i], o);
   return over;
 }
 
