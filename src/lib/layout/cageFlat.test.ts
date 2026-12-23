@@ -99,16 +99,17 @@ describe("a cage laid flat", () => {
   }, measured(1500));
 
   it("has one bond over another and no more, the one in front a wedge", () => {
-    for (const smiles of [ketal, mirrored]) {
+    for (const smiles of [ketal, mirrored, eribulin]) {
       const { input, d } = drawn(smiles);
       const crossing = crossingsOf(input, d);
       expect(crossing.length).toBe(1);
       const high = crossing[0].map((b) => (d.depth[b.a] ?? 0) + (d.depth[b.b] ?? 0));
       const front = crossing[0][high[0] > high[1] ? 0 : 1];
-      expect([front.a, front.b].sort((p, q) => p - q)).toEqual([B, O4]);
-      expect(mark(d, B, O4)).toBe("up");
+      if (smiles !== eribulin) expect([front.a, front.b].sort((p, q) => p - q)).toEqual([B, O4]);
+      // (in eribulin, the side the cage is seen from is chosen with the large ring closed round it)
+      expect(mark(d, front.a, front.b) ?? mark(d, front.b, front.a)).toBe("up");
     }
-  }, measured(3000));
+  }, measured(6000));
 
   it("has no two bonds at an atom closer than 41 degrees, and no letter within 0.7 of the crossing", () => {
     const { input, d } = drawn(ketal);
