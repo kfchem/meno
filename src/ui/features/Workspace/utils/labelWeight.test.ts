@@ -7,7 +7,8 @@ import { drawnSmiles } from "../chem/drawnSmiles";
 import { cleanUp } from "../chem/cleanUp";
 import { BOLD } from "../components/textBatch";
 import { contractToAbbreviation, createWorkspaceDocument, writtenAsLabels } from "../document";
-import { editorLayoutOptions } from "../layoutOptions";
+import { drawingSvg } from "../fileActions";
+import { editorLayoutOptions, layoutAtomOf } from "../layoutOptions";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import type { Bond, Model } from "../store/types";
 import { clipItems, readDrawn, readRecord } from "./copyPaste";
@@ -148,6 +149,17 @@ describe("a label set bold", () => {
     const [p, b] = [plain.store.getState().model, bold.store.getState().model];
     expect(b.atoms.map((a) => [a.x, a.y])).toEqual(p.atoms.map((a) => [a.x, a.y]));
     expect(bolds(b)).toEqual([undefined, undefined, "bold", "bold"]);
+  });
+
+  it("is bold on the page and in a picture made of the drawing, the label beside it regular in both", () => {
+    const { store } = canvas(chloroethanol());
+    store.getState().setLabelWeight([3], "bold");
+    const { model } = store.getState();
+    expect(model.atoms.map((a) => layoutAtomOf(a).weight)).toEqual([undefined, undefined, "bold", undefined]);
+    const svg = drawingSvg(model, { aromaticEnabled: true, aromaticRings: {} }, styleOf(DEFAULT_STYLE_CHOICE), true);
+    const letters = [...svg.matchAll(/<text\b([^>]*)>(.*?)<\/text>/gs)].map((m) => [m[2].replace(/<[^>]*>/g, ""), /font-weight="(bold|700)"/.test(m[0])]);
+    expect(letters.filter(([t]) => /O/.test(String(t))).map(([, b]) => b)).toEqual([true]);
+    expect(letters.filter(([t]) => /Cl/.test(String(t))).map(([, b]) => b)).toEqual([false]);
   });
 
   it("is given the room its letters are drawn wider by", () => {

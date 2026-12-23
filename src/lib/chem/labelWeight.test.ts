@@ -29,6 +29,14 @@ describe("a label set bold", () => {
     }
   });
 
+  it("takes a charge set beside it, where its bonds leave no room at its own corner - a quaternary nitrogen's - bold with it", () => {
+    const quaternary = (weight?: "bold"): Atom[] => [{ id: 0, x: 0, y: 0, el: "N", charge: 1, weight }, ...[90, 210, 330, 30].map((d, i): Atom => ({ id: i + 1, x: L * Math.cos((d * Math.PI) / 180), y: L * Math.sin((d * Math.PI) / 180), el: "C" }))];
+    const l = (weight?: "bold") => layoutMolecule(quaternary(weight), [1, 2, 3, 4].map((a2) => ({ a1: 0, a2, order: 1 })), ACS, Z);
+    const beside = (x: Laid) => x.texts.filter((t) => t.markOf === 0).flatMap((t) => t.runs ?? []);
+    expect(beside(l()).map((r) => [r.text, !!r.bold])).toEqual([["+", false]]);
+    expect(beside(l("bold")).map((r) => [r.text, !!r.bold])).toEqual([["+", true]]);
+  });
+
   it("has its charge's sign and circle as heavy as a bond's line, for 0.8 of it", () => {
     const strokes = (l: Laid) => new Set(l.lines.filter((s) => Math.min(s.x1, s.x2) > 0.9 * L).map((s) => +(s.widthPx / Z / ACS.lineWidthPx).toFixed(4)));
     expect(strokes(laid())).toEqual(new Set([0.8]));
