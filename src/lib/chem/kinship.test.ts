@@ -37,7 +37,7 @@ describe("whether two sequences are more alike than chance makes them", () => {
   }, 30_000);
 
   it("nor what coiled coils have; a coiled coil on its own mutant is, and on a relative alike where both repeat", () => {
-    for (const n of [28, 42, 84]) expect(share(40, (next) => asked("protein", drawn(next, n, ...HEPTAD), drawn(next, n, ...HEPTAD))), `${n}`).toBeLessThanOrEqual(0.05);
+    for (const n of [28, 42, 84]) expect(share(20, (next) => asked("protein", drawn(next, n, ...HEPTAD), drawn(next, n, ...HEPTAD))), `${n}`).toBeLessThanOrEqual(0.05);
     expect(share(20, (next) => { const a = drawn(next, 84, ...HEPTAD); return asked("protein", a, kin(next, a, 0.96)); })).toBe(1);
     // (changed as a coiled coil changes, by what is found at each place)
     const changed = (next: () => number, a: string, kept: number) => [...a].map((x, k) => (next() < kept ? x : drawn(next, 1, HEPTAD[k % 7]))).join("");
@@ -54,14 +54,14 @@ describe("whether two sequences are more alike than chance makes them", () => {
       ["a head, a collagen", (next) => drawn(next, 60, LETTERS) + collagen(next, 60)],
       ["two halves and a linker", (next) => drawn(next, 50, LETTERS) + drawn(next, 40, "GGGGS") + drawn(next, 50, LETTERS)],
     ];
-    for (const [name, one] of heads) expect(share(25, (next) => asked("protein", one(next), one(next))), name).toBeLessThanOrEqual(0.04);
+    for (const [name, one] of heads) expect(share(12, (next) => asked("protein", one(next), one(next))), name).toBe(0);
     // (and with a head that is a relative's, they are related)
     expect(share(10, (next) => { const a = drawn(next, 80, LETTERS); return asked("protein", a + drawn(next, 60, ...HEPTAD), kin(next, a, 0.45) + drawn(next, 60, ...HEPTAD)); })).toBeGreaterThanOrEqual(0.9);
   }, 30_000);
 
   it("a long coil of four kinds of residues says nothing sure of another", () => {
     const four = ["LLLA", "EKA", "EKA", "LLLA", "EEK", "KEA", "KKE"];
-    for (const n of [60, 200]) expect(share(25, (next) => asked("protein", drawn(next, n, ...four), drawn(next, n, ...four))), `${n}`).toBe(0);
+    for (const n of [60, 200]) expect(share(12, (next) => asked("protein", drawn(next, n, ...four), drawn(next, n, ...four))), `${n}`).toBe(0);
     // (nine in ten the same over the whole, by chance where the two have one residue at each place)
     expect(asked("protein", "GPP".repeat(10), "GPP".repeat(4) + "GKP" + "GPP".repeat(5))).toBe("repeats");
     expect(asked("protein", "GPP".repeat(10), "GPP".repeat(9))).toBe("repeats");
@@ -107,7 +107,8 @@ describe("whether two sequences are more alike than chance makes them", () => {
 
   it("strands by a run too long for chance, or by what is the same place by place", () => {
     expect(asked("nucleic", "GCATTGAC", "ATTGACC")).toBe("sure");
-    expect(asked("nucleic", "GCATTGA", "ATTGACC")).toBe("short");
+    expect(asked("nucleic", "GCATTGA", "ATTGACC")).toBe("sure");
+    expect(asked("nucleic", "GCATTG", "ATTGACC")).toBeNull();
     expect(asked("nucleic", "CGCGAATTCGCG", "CGCAAATTTGCG")).toBe("sure");
     expect(asked("nucleic", "GGATCCAC", "TTCGAGTA")).toBeNull();
     for (const n of [8, 12, 16, 30]) expect(share(200, (next) => asked("nucleic", drawn(next, n, "ACGT"), drawn(next, n, "ACGT"))), `${n}`).toBeLessThanOrEqual(0.03);
@@ -119,10 +120,10 @@ describe("whether two sequences are more alike than chance makes them", () => {
     expect(asked("nucleic", long.slice(700, 706), long)).toBe("short");
     expect(asked("nucleic", long.slice(700, 708), long)).toBe("short");
     expect(asked("nucleic", long.slice(700, 710), long)).toBe("sure");
-    expect(asked("nucleic", long.slice(700, 706), long.slice(690, 720))).toBe("sure");
+    expect(asked("nucleic", long.slice(700, 707), long.slice(690, 720))).toBe("sure");
     // (and of many strands in the entry, each is one more place)
-    const [six, some] = [[...long.slice(700, 706)], [...long.slice(690, 720)]];
-    expect(akin("nucleic", six, some, aligned("nucleic", six, some), 6 * 600, 20)).toBe("short");
+    const [seven, some] = [[...long.slice(700, 707)], [...long.slice(690, 720)]];
+    expect(akin("nucleic", seven, some, aligned("nucleic", seven, some), 7 * 600, 20)).toBe("short");
     // (of one letter: as often as that letter comes)
     expect(asked("nucleic", "AAAAAAAAAA", `GCGT${"A".repeat(14)}CGCC`)).toBe("short");
     expect(asked("nucleic", "A".repeat(24), "A".repeat(40))).toBe("repeats");

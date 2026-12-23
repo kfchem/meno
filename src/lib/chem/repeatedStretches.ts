@@ -90,7 +90,7 @@ function ofRuns(letters: readonly string[], mark: (from: number, to: number) => 
   for (const runs of RUNS) for (const found of strand.matchAll(runs)) mark(found.index, found.index + found[0].length);
 }
 
-const GREASY = new Set(["L", "I", "V", "M", "F", "Y", "W"]);
+export const GREASY: ReadonlySet<string> = new Set(["L", "I", "V", "M", "F", "Y", "W"]);
 const HEPTAD = 7;
 /** At the first and the fourth place of a heptad four in five are greasy, at the others one in ten; alanine, common at both, says nothing. */
 const AT_CORE = 0.8;
@@ -115,8 +115,9 @@ function ofHeptads(letters: readonly string[], mark: (from: number, to: number) 
   for (const first of FRAMES) stretches(letters.length, value(first), least, mark);
 }
 
-/** Whether a few residues may well be a part of a heptad helix, too few to be told as one: they speak more for that than for a chain of any residues, a third of which are greasy. */
-export const likeHeptads = (letters: readonly string[]): boolean => FRAMES.some((first) => letters.reduce((s, _, i) => s + asHeptad(letters, 1 / 3)(first)(i), 0) > 1);
+/** Whether a few residues may well be a part of a heptad helix, too few to be told as one: they speak more for that than for a chain of any residues, a third of which are greasy; of under two heptads, as much is enough. */
+export const likeHeptads = (letters: readonly string[]): boolean =>
+  FRAMES.some((first) => letters.reduce((s, _, i) => s + asHeptad(letters, 1 / 3)(first)(i), 0) > (letters.length < 2 * HEPTAD ? 0 : 1));
 
 /** Which residues of a sequence are in a stretch that repeats itself or is of few kinds of residues. */
 export function repeatedIn(kind: ChainKind, letters: readonly string[]): boolean[] {
