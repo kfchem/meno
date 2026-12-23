@@ -299,7 +299,7 @@ describe("a molecule with its hydrogens, or some of them", () => {
 
   it("a molecule of hydrogen, a proton and a hydride keep theirs", () => {
     const two = [0, 0.74].map((x) => ({ el: "H", x, y: 0, z: 0 }));
-    expect(ordersFromSmiles(two, [{ a1: 0, a2: 1 }], "[H][H]")).toEqual({ bonds: [{ a1: 0, a2: 1, order: 1 }], charges: [0, 0], unclear: [] });
+    expect(ordersFromSmiles(two, [{ a1: 0, a2: 1 }], "[H][H]")).toMatchObject({ bonds: [{ a1: 0, a2: 1, order: 1 }], charges: [0, 0], unclear: [], bare: [], lengths: { off: [] } });
     expect(ordersFromSmiles([two[0]], [], "[H+]").charges).toEqual([1]);
   });
 

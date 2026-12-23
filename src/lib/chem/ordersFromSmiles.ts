@@ -17,12 +17,15 @@
  *   is no reason to refuse it, and is given back (`unclear`), with the way it leans: the molecule may be the other stereoisomer there.
  * - **Hydrogens.** A molecule without any takes a SMILES's word for them. One that has them has said how it is protonated: a SMILES with
  *   others is refused, and says at which atom, since its charges would not be this molecule's. One that has some of them and lacks others
- *   (`lacksSome`) is held to those it has: each must be one the SMILES has there.
+ *   (`lacksSome`) is held to those it has: each must be one the SMILES has there. An N, O, S or P without one the SMILES gives it, in a
+ *   molecule that shows such hydrogens, is given back (`bare`): the file may lack it, or the molecule be protonated another way.
  * - **Bonds to what is not of it** (`Round`): a ligand's to its chain, each in place of a hydrogen or of a group that left. The SMILES may
  *   be written with a hydrogen there or without.
  * - **Metals.** A lent bond (`->`) is given as a coordination bond, from its donor. A metal written as an ion apart from its ligands,
  *   [Fe+2] beside a porphyrin of two [N-], is laid on the metal the molecule has bonded to them, and those bonds are coordination
  *   bonds, each ligand's atom lending its pair: the charges are the SMILES's, and add up as it wrote them.
+ * - **Lengths that are another compound's.** Where the molecule has no hydrogens a SMILES of another compound of the same skeleton can be
+ *   laid on it, benzene's on cyclohexane. It is taken, and what the lengths say against its orders is given back (`lengths`, ./lengthsOff).
  * - **Refused**, in a sentence, the molecule as it was: a SMILES that cannot be read, one with other atoms, one whose atoms are joined
  *   in another way, one with other hydrogens, one of another configuration.
  */
@@ -33,6 +36,7 @@ import { smallestRings } from "./perception/rings";
 import { clearSenseAt, clearTurnAt, leaningSenseAt } from "./perception/stereo/from3d";
 import { LEANS } from "./perception/stereo/geometry";
 import { COORDINATION_BOND } from "./molecule";
+import { lengthsOff, type Lengths } from "./lengthsOff";
 import { orderFromLength } from "./ordersFromGeometry";
 import { readSmiles, type SmilesRead } from "./smiles";
 import { SmilesError, type Place } from "./smilesError";
@@ -46,9 +50,14 @@ export type OrdersBond = { a1: number; a2: number; order?: number };
 /**
  * What a SMILES gives a molecule: each of its bonds, in their order, with the order it is given - a coordination bond's
  * (`COORDINATION_BOND`) `a1` the atom that lends its pair, as everywhere - and each of its atoms' formal charge; and the configurations
- * the SMILES writes that the molecule's places do not show clearly (`unclear`), in the order it writes them.
+ * the SMILES writes that the molecule's places do not show clearly (`unclear`), in the order it writes them; and how its bonds' lengths
+ * stand to those orders (`lengths`; ./lengthsOff `disagreement` says what is worth telling); and the atoms the SMILES gives hydrogens that
+ * the molecule does not show there, though it shows others of the kind (`bare`, by `barer`).
  */
-export type SmilesOrders = { bonds: { a1: number; a2: number; order: number }[]; charges: number[]; unclear: Unclear[] };
+export type SmilesOrders = { bonds: { a1: number; a2: number; order: number }[]; charges: number[]; unclear: Unclear[]; bare: Bare[]; lengths: Lengths };
+
+/** An atom of the molecule with fewer hydrogens (`has`) than the SMILES gives it (`given`). */
+export type Bare = { atom: number; has: number; given: number };
 
 /** A configuration a SMILES writes and the molecule's places do not show clearly: a centre, a double bond (its two ends) or an allene (its middle), by the molecule's atoms, and whether the places lean to the one written, to the opposite one, or to neither. */
 export type Unclear = { kind: "centre" | "double" | "allene"; atoms: number[]; leans: "written" | "opposite" | "neither" };
@@ -188,7 +197,8 @@ export function ordersFromSmiles(atoms: readonly OrdersAtom[], bonds: readonly O
     atoms: s.of.map((i, k) => ({ el: read.atoms[i].el, hs: s.hs[k], ...(read.atoms[i].charge ? { charge: read.atoms[i].charge } : {}) })),
     bonds: s.joined.map((b, k) => ({ a: b.a1, b: b.a2, order: read.orders[s.bonds[k]] })),
   };
-  const near = lengthsFit(aromaticForm(drawn).bonds, atoms, m, mBonds);
+  const form = aromaticForm(drawn).bonds;
+  const near = lengthsFit(form, atoms, m, mBonds);
   const graph = (f: Folded, among: readonly number[], hs: boolean): MatchGraph => ({ kinds: f.el.map((el, i) => (hs ? `${el} ${f.hs[i]}` : el)), bonds: among.map((k) => f.joined[k]) });
   const all = s.joined.map((_, k) => k);
   // (a bond to an atom outside it in place of a hydrogen the SMILES has, or not)
@@ -249,7 +259,10 @@ export function ordersFromSmiles(atoms: readonly OrdersAtom[], bonds: readonly O
     const { a1, a2 } = bonds[mine];
     if (toIon[k] && metal.has(atoms[a1].el) !== metal.has(atoms[a2].el)) given[mine] = lentFrom(given[mine], metal.has(atoms[a1].el) ? a2 : a1);
   });
-  return { bonds: given, charges, unclear };
+  const laid = form.map((b) => ({ a: m.of[laidOn[b.a]], b: m.of[laidOn[b.b]], order: b.order }));
+  const lengths = lengthsOff(atoms.map((a, i) => ({ ...a, charge: charges[i] })), laid);
+  const bare = barer(s, m, match, outside);
+  return { bonds: given, charges, unclear, bare, lengths };
 }
 
 /** A bond as a coordination bond, its pair lent by `donor`, one of its two atoms. */
@@ -291,6 +304,47 @@ function lacksSome(s: Folded, m: Folded, match: Match, outside: readonly number[
     return s.el[i] === "C" && fewer > 0 && wantsHydrogens(atoms, m.of[k], near[m.of[k]]) ? sum + fewer : sum;
   }, 0);
   return lacking >= (entry ? 1 : 2);
+}
+
+/** The elements whose hydrogens a file keeps that leaves out those on carbon, and that a molecule is protonated at. */
+const PROTONATED = new Set(["N", "O", "S", "P"]);
+
+/** Which of a structure's molecules each of its atoms is of, by the bonds that `count`: a number each. */
+function moleculesOf(m: Folded, count: (b: Folded["joined"][number]) => boolean = () => true): number[] {
+  const near = m.of.map(() => [] as number[]);
+  for (const b of m.joined) {
+    if (!count(b)) continue;
+    near[b.a1].push(b.a2);
+    near[b.a2].push(b.a1);
+  }
+  const of = m.of.map(() => -1);
+  m.of.forEach((_, first) => {
+    if (of[first] >= 0) return;
+    of[first] = first;
+    const edge = [first];
+    while (edge.length) {
+      for (const k of near[edge.pop()!]) {
+        if (of[k] >= 0) continue;
+        of[k] = first;
+        edge.push(k);
+      }
+    }
+  });
+  return of;
+}
+
+/**
+ * The N, O, S and P with fewer hydrogens than the SMILES gives them, in a molecule that shows some on such atoms - or all of its carbons':
+ * a file that leaves out those on carbon alone would have them. Each molecule by its own, as the water of a crystal often has none where
+ * the compound beside it has; and each ligand of a metal by its own. In the order the SMILES has them.
+ */
+function barer(s: Folded, m: Folded, match: Match, outside: readonly number[]): Bare[] {
+  const ligand = moleculesOf(m, (b) => !metal.has(m.el[b.a1]) && !metal.has(m.el[b.a2]));
+  const less = match.atoms.map((k, i) => s.hs[i] - m.hs[k] - outside[k]);
+  const shows = new Set(ligand.filter((_, k) => PROTONATED.has(m.el[k]) && m.hs[k] > 0));
+  const onCarbon = match.atoms.flatMap((k, i) => (s.el[i] === "C" && s.hs[i] > 0 ? [{ of: ligand[k], lacks: less[i] > 0 }] : []));
+  for (const { of } of onCarbon) if (!onCarbon.some((c) => c.of === of && c.lacks)) shows.add(of);
+  return match.atoms.flatMap((k, i) => (PROTONATED.has(s.el[i]) && less[i] > 0 && shows.has(ligand[k]) ? [{ atom: m.of[k], has: m.hs[k], given: s.hs[i] }] : []));
 }
 
 /**
