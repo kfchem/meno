@@ -28,6 +28,8 @@ export class FakeNode {
     this.tagName = this.nodeName;
     this.style.setProperty = (k, v) => void (this.style[k] = v);
   }
+  /** (nothing has the keyboard here: a field asked to take it does not) */
+  focus() {}
   get parentElement(): FakeNode | null {
     return this.parentNode && this.parentNode.nodeType === 1 ? this.parentNode : null;
   }

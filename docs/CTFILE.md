@@ -405,7 +405,12 @@ each label is, drawn as it comes near the view of the page it scrolls in,
 those in view first, each in a box of its size from the first; a picture
 once drawn is kept while Meno runs, so the page opened again shows each as
 it was, drawing none and moving nothing; how labels are read is
-documented here, not there.
+documented here, not there. Its search narrows the user's own as it does
+Meno's, by one rule (`SettingsPanel/dictionarySearch` `finds`): what is
+typed within a label, another way it is written, its name or its SMILES,
+capitals or not. One being changed stays while it is, whatever is typed,
+and one saved that the search does not find lets the search go, so that it
+is seen.
 
 Read by rule, besides, as whole molecules:
 

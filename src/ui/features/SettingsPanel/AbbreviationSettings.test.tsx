@@ -70,3 +70,56 @@ describe("the Dictionary as it opens", () => {
     expect(vi.mocked(labelRuns).mock.calls.length).toBe(made);
   });
 });
+
+describe("the Dictionary's search", () => {
+  const PYZ = { label: "Pyz", also: ["pyraz"], smiles: "*c1cnccn1", name: "pyrazinyl" };
+  const THQ = { label: "Thq", smiles: "*N1CCCc2ccccc12", name: "tetrahydroquinolinyl" };
+  /** What React was given for an element: its handlers are called as the page calls them. */
+  const given = (el: object) => (el as Record<string, Record<string, (e: unknown) => void>>)[Object.keys(el).find((k) => k.startsWith("__reactProps"))!];
+  async function open() {
+    useAppSettings.setState({ abbreviations: [PYZ, THQ] });
+    const at = container();
+    const root = createRoot(at as unknown as Element);
+    roots.push(root);
+    await act(async () => root.render(<AbbreviationSettings />));
+    const find = (text: string) => act(async () => given(at.all("input")[0]).onChange({ target: { value: text } }));
+    const labels = () => at.all("article").map((e) => e.all("span")[0].textContent);
+    const press = (name: string, n = 0) => act(async () => given(at.all("button").filter((b) => b.textContent === name)[n]).onClick({}));
+    return { at, find, labels, press };
+  }
+
+  it("narrows the user's own as Meno's: by label, another way it is written, name and SMILES, capitals or not", async () => {
+    const { at, find, labels } = await open();
+    expect(labels().slice(0, 2)).toEqual(["Pyz", "Thq"]);
+    for (const text of ["pyz", "PYRAZ", " pyrazinyl ", "c1cnccn1"]) {
+      await find(text);
+      expect(labels(), text).toContain("Pyz");
+      expect(labels(), text).not.toContain("Thq");
+    }
+    await find("tetrahydroquinolinyl");
+    expect(labels()).toEqual(["Thq"]);
+    expect(at.textContent).toContain("Nothing of Meno's matches.");
+    // (Meno's found, none of one's own: said, not left to look as if there were none)
+    await find("XPhos");
+    expect(labels()).toContain("XPhos");
+    expect(labels()).not.toContain("Pyz");
+    expect(at.textContent).toContain("Nothing of yours matches.");
+    expect(at.textContent).not.toContain("None yet.");
+    await find("");
+    expect(labels().slice(0, 2)).toEqual(["Pyz", "Thq"]);
+    expect(at.textContent).not.toContain("matches.");
+    // (7 s on a machine at some ten times its load, where it was written)
+  }, 30_000);
+
+  it("keeps the one being changed while it is, and shows it once saved though the search does not find it", async () => {
+    const { at, find, labels, press } = await open();
+    await find("pyrazinyl");
+    await press("Change");
+    await find("tetrahydroquinolinyl");
+    expect(at.all("form")).toHaveLength(1);
+    expect(labels()).toEqual(["Thq"]);
+    await act(async () => given(at.all("form")[0]).onSubmit({ preventDefault: () => {} }));
+    expect(at.all("form")).toHaveLength(0);
+    expect(labels().slice(0, 2)).toEqual(["Pyz", "Thq"]);
+  }, 30_000);
+});

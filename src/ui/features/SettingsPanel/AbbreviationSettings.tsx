@@ -6,6 +6,7 @@ import { PRECATALYST_GENERATIONS, REAGENT_USES, REAGENTS, type Reagent } from ".
 import { useAppSettings } from "../../../lib/settings/appSettings";
 import AbbreviationForm from "../../abbreviations/AbbreviationForm";
 import AbbreviationPicture from "../../abbreviations/AbbreviationPicture";
+import { finds } from "./dictionarySearch";
 
 /**
  * Settings › Dictionary: what each label stands for. The user's own -
@@ -23,9 +24,14 @@ function AbbreviationSettings() {
   // the one being changed, or "new" while one is being added
   const [editing, setEditing] = useState<CustomAbbreviation | "new" | null>(null);
   const [query, setQuery] = useState("");
-  const matches = (a: { label: string; also?: string[]; name: string; smiles?: string }) => {
-    const q = query.trim().toLowerCase();
-    return !q || [a.label, ...(a.also ?? []), a.name, a.smiles ?? ""].some((t) => t.toLowerCase().includes(q));
+  const matches = (a: { label: string; also?: string[]; name: string; smiles?: string }) => finds(query, [a.label, ...(a.also ?? []), a.name, a.smiles]);
+  // (the user's own as Meno's - and one being changed, whatever is typed: its form does not go from under the hands)
+  const mineFound = mine.filter((a) => a === editing || matches(a));
+  // (one just saved is seen: a search it does not match is let go)
+  const saved = (a: CustomAbbreviation, all: CustomAbbreviation[]) => {
+    setAbbreviations(all);
+    setEditing(null);
+    if (!matches(a)) setQuery("");
   };
   const groups = ABBREVIATIONS.filter(matches);
   const reagentMatches = (r: Reagent) => matches({ ...r, smiles: r.smiles ?? r.complex ?? "" });
@@ -81,10 +87,7 @@ function AbbreviationSettings() {
               initial={{}}
               saveText="Add"
               onCancel={() => setEditing(null)}
-              onSave={(a) => {
-                setAbbreviations([...mine, a]);
-                setEditing(null);
-              }}
+              onSave={(a) => saved(a, [...mine, a])}
             />
           </div>
         )}
@@ -93,18 +96,16 @@ function AbbreviationSettings() {
             None yet.
           </p>
         )}
+        {mine.length > 0 && mineFound.length === 0 && <p className="mt-3 text-sm text-gh-gray">Nothing of yours matches.</p>}
         <div className="mt-3 grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(15rem,1fr))]">
-          {mine.map((a) =>
+          {mineFound.map((a) =>
             editing === a ? (
               <div key={a.label} className="col-span-full rounded-lg border border-gh-line bg-white p-4 meno-fade-in">
                 <AbbreviationForm
                   initial={a}
                   editing={a}
                   onCancel={() => setEditing(null)}
-                  onSave={(next) => {
-                    setAbbreviations(mine.map((x) => (x === a ? next : x)));
-                    setEditing(null);
-                  }}
+                  onSave={(next) => saved(next, mine.map((x) => (x === a ? next : x)))}
                 />
               </div>
             ) : (
