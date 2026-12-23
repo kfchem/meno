@@ -351,6 +351,8 @@ describe("a structure read: what is drawn and how Meno reads it, each part by it
           { ref: "bond:10", atoms: ["atom:4", "atom:5"], order: 2, ez: "E" },
           { ref: "bond:11", atoms: ["atom:5", "atom:6"], order: 1 },
         ],
+        // (the style's line, in points: what a bond given no width of its own is drawn with)
+        lineWidth: 0.6,
       },
     });
   });

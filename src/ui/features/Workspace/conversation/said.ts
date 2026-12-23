@@ -49,6 +49,9 @@ function setSaid(a: Args): string {
   const its = thing === "words" ? "the words'" : `${thing.replace(/^an? /, "the ")}'s`;
   if (own("colour")) return textOf(a, "colour").toLowerCase() === "none" ? `Took ${its} colour away` : `Coloured ${thing}`;
   if (own("highlight")) return textOf(a, "highlight").toLowerCase() === "none" ? `Took ${its} highlight away` : `Highlighted ${thing}`;
+  if (typeof a.width === "number") return `Made ${thing === "a structure" ? "a structure's bonds" : thing} ${a.width} pt wide`;
+  if (a.bold === true) return `Set ${its} label${thing === "a structure" ? "s" : ""} bold`;
+  if (a.bold === false) return `Set ${its} label${thing === "a structure" ? "s" : ""} regular`;
   if (own("kind") && Object.prototype.hasOwnProperty.call(KIND_SAID, textOf(a, "kind"))) return `Made an arrow ${KIND_SAID[textOf(a, "kind")]}`;
   if (own("heads")) return "Changed an arrow's heads";
   if (own("head")) return a.head === "fishhook" ? "Gave an arrow a fishhook" : "Changed an arrow's head";

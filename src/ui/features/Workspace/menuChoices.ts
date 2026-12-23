@@ -6,6 +6,7 @@ import { LABEL_TYPEFACES } from "../../../lib/chem/styleFields";
 import type { ChoiceOption, ChoiceSet } from "./MenuChoice";
 import { LABEL_SIDE_NAMES } from "./utils/labelSide";
 import { MAGNIFICATIONS, magnificationText } from "./utils/magnified";
+import type { BondWidthNow } from "./utils/weight";
 import { faceFor, spacingFor } from "./utils/wordsFont";
 import type { Paper } from "./store/types";
 import { PAPER_CHOICES, paperName, samePaper } from "./presenting/printFrames";
@@ -156,6 +157,24 @@ export function labelSideChoice(labelSide: { now: LabelSide | null; sides: reado
     pick: () => labelSide.set(side),
   }));
   return { name: "Label side", now: nowOf(options, "Automatic"), options };
+}
+
+/** How wide the bonds right-clicked are drawn, for emphasis (docs/EDITOR-2D.md, *Weight*): as the style's line, or a width typed under it (WidthField), said in points. */
+export function weightChoice(bonds: Pick<BondWidthNow, "now" | "own"> & { set: (pt: number | null) => void }): ChoiceSet {
+  return {
+    name: "Weight",
+    now: bonds.own ? "Regular" : bonds.now == null ? "Mixed" : `${bonds.now} pt`,
+    options: [{ name: "Regular", on: bonds.own, pick: () => bonds.set(null) }],
+  };
+}
+
+/** How heavy the labels right-clicked are set (docs/EDITOR-2D.md, *Weight*): regular or bold, as their typeface is made. */
+export function labelWeightChoice(labels: { bold: boolean | null; set: (bold: boolean) => void }): ChoiceSet {
+  const options = [
+    { name: "Regular", on: labels.bold === false, pick: () => labels.set(false) },
+    { name: "Bold", on: labels.bold === true, pick: () => labels.set(true) },
+  ];
+  return { name: "Label weight", now: nowOf(options, "Mixed"), options };
 }
 
 /**

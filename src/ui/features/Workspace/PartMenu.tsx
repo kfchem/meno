@@ -15,8 +15,9 @@ import { guideNotice } from "../../../lib/guide/guide";
 import MenuChoice, { ChoicesOpen, type ChoiceSet } from "./MenuChoice";
 import CleanUpWithOptions, { CLEAN_UP_WITH_OPTIONS } from "./CleanUpWithOptions";
 import type { CleanUpOptions, CleanUpRow } from "../../../lib/chem/cleanUpOptions";
-import { alignChoice, arrowChoices, crossingChoice, cycleGapChoice, labelSideChoice, linkChoices, lineUpChoice, magnifyChoice, numberKindChoice, paperChoice, pushSourceChoice, shapeLineChoice, slideShapeChoice } from "./menuChoices";
+import { alignChoice, arrowChoices, crossingChoice, cycleGapChoice, labelSideChoice, linkChoices, lineUpChoice, magnifyChoice, numberKindChoice, paperChoice, pushSourceChoice, labelWeightChoice, shapeLineChoice, slideShapeChoice, weightChoice } from "./menuChoices";
 import type { LabelSide } from "../../../lib/layout/names";
+import WidthField, { type BondWidthMenu } from "./WidthField";
 import type { LineUpWay } from "./utils/lineUp";
 import { arrowMovesMenu, enterGives, wheelClosesMenu } from "./utils/menuKeys";
 import { copying, writeClipboard } from "../../../lib/clipboard";
@@ -358,6 +359,7 @@ export default function PartMenu({
   measure3d,
   magnify,
   labelSide,
+  weight,
   onClose,
   anchor,
 }: {
@@ -737,6 +739,11 @@ export default function PartMenu({
    * and the side set - on every atom selected with it; unset, for an atom whose label has nothing to place.
    */
   labelSide?: { now: LabelSide | null; sides: readonly LabelSide[]; set: (side: LabelSide | null) => void };
+  /**
+   * How wide the bonds it is on are drawn and whether its atoms' labels are bold, for emphasis (docs/EDITOR-2D.md, *Weight*), and all of
+   * them given another width or weight; unset, where nothing of them can be - a corner's carbon, a bold bond.
+   */
+  weight?: { bonds?: BondWidthMenu; labels?: { bold: boolean | null; set: (bold: boolean) => void } };
   onClose: () => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -971,6 +978,14 @@ export default function PartMenu({
   const magnifyItems: Item[] = magnify ? [choiceItem(magnifyChoice(magnify), { divider: true })] : [];
   // (the side an atom's label runs to: one row, the sides easing open under it)
   const labelSideItems: Item[] = labelSide ? [choiceItem(labelSideChoice(labelSide))] : [];
+  // (how heavy it is drawn, for emphasis: its bonds' width, a number typed in the row as it eases open; its labels' weight)
+  const weightItems = (extra?: Partial<Item>): Item[] => {
+    const { bonds, labels } = weight ?? {};
+    return [
+      ...(bonds ? [choiceItem(weightChoice(bonds), { ...extra, more: (shut) => <WidthField width={bonds} shut={shut} /> })] : []),
+      ...(labels ? [choiceItem(labelWeightChoice(labels), bonds ? undefined : extra)] : []),
+    ];
+  };
   // Which menu it is (utils/menuScope `MenuOf`, docs/EDITOR-2D.md, *What a right-click gives*): an atom's, a bond's, a ring's, a
   // reaction arrow's, a plus sign's, words', a shape's or a catalytic cycle's hold only their own rows - for every one of them
   // selected, where several of one kind are; atoms and bonds selected, less than whole structures, theirs together (`parts`);
@@ -1017,6 +1032,7 @@ export default function PartMenu({
     del("Delete atom", keys),
     ...(onEditLabel ? [{ name: "Edit label", keys: "", run: onEditLabel }] : []),
     ...labelSideItems,
+    ...weightItems(),
     ...(onChain ? [{ name: "Chain from here", keys: "", run: onChain }] : []),
     { name: radical ? "No unpaired electron" : "Unpaired electron", keys: "", run: onRadical },
     ...(onExpand ? [{ name: "Expand abbreviation", keys: "", run: onExpand }] : []),
@@ -1046,7 +1062,9 @@ export default function PartMenu({
     ...colour,
     del("Delete bond", keys),
     ...[...pushFrom, ...linkFrom].map((i): Item => ({ ...i, icon: undefined })),
-    ...(crossing ? [choiceItem(crossingChoice(crossing), { divider: true })] : []),
+    // (how it is drawn, its kind above: one group)
+    ...weightItems({ divider: true }),
+    ...(crossing ? [choiceItem(crossingChoice(crossing), { divider: !weight })] : []),
     ...(stereo ? [{ name: stereo.name, keys: "", run: stereo.run, divider: true }] : []),
     // (the three ways, never two: the two cis are different compounds on a ring that carries a group)
     ...(projection?.fuse ?? []).map((f, k) => ({ name: f.name, keys: "", run: f.run, divider: k === 0 })),
@@ -1079,6 +1097,7 @@ export default function PartMenu({
     del("Delete", keys),
     { name: radical ? "No unpaired electron" : "Unpaired electron", keys: "", run: onRadical },
     ...magnifyItems,
+    ...weightItems({ divider: !magnify }),
     ...numberItems(false),
     // (the rings the selection holds whole: drawn as chairs, flipped, laid flat - every other ring keeping its form)
     ...ringRows,
@@ -1094,6 +1113,7 @@ export default function PartMenu({
     del(oneStructure ? "Delete structure" : "Delete"),
     ...(oneStructure && onAddText ? [{ name: "Add text", keys: "", run: onAddText }] : []),
     ...magnifyItems,
+    ...weightItems({ divider: !magnify }),
     ...(stereo ? [{ name: stereo.name, keys: "", run: stereo.run, divider: true }] : []),
     ...(oneStructure && fischer ? [{ name: "Read as Fischer projection", keys: "", run: fischer.run, divider: !stereo }] : []),
     ...numberItems(!!stereo || (oneStructure && !!fischer)),
@@ -1413,7 +1433,7 @@ export default function PartMenu({
             ...(push.onUnbend ? [{ name: "Bend as Meno does", keys: "", run: push.onUnbend }] : []),
           ]
       : target.kind === "ring"
-        ? [...colour, ...ringRows]
+        ? [...colour, ...weightItems({ divider: true }), ...ringRows]
       : structures
         ? structureOwn
       : pageSelection
@@ -1487,6 +1507,7 @@ export default function PartMenu({
           ...(figure ? [{ name: figure.from, keys: "", run: () => {}, disabled: true, divider: true }, ...(figure.run ? [{ name: "Checked against the figure", keys: "", run: figure.run }] : [])] : []),
           ...stackItem,
           ...magnifyItems,
+          ...weightItems({ divider: !magnify }),
         ];
   // (a thing's own items reach every selected thing of its kind - an atom's charge, a bond's kind, a shape's line, words' bold -
   //  and what is about the one thing stays its own; clean up, 3D, colour and Delete reach the whole selection: each said for what

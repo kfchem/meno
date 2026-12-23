@@ -1,7 +1,7 @@
 import clsx from "clsx";
 import { useEffect, useRef, useState } from "react";
 import { DURATION, EASE } from "../theme/motion";
-import { askedFocus, escapeTakes, numberDraft, numberField, rangeOf, rangeSaid, setAsItGoes, type NumberEvent } from "./number";
+import { askedFocus, escapeTakes, numberDraft, numberField, numberFollowed, rangeOf, rangeSaid, setAsItGoes, type NumberEvent } from "./number";
 
 /** How long a refused number's field is marked, the number it went back to fading in. */
 const REFUSED_MS = 1600;
@@ -29,6 +29,7 @@ export default function NumberField({
   placeholder,
   className,
   autoFocus = false,
+  onTyping,
 }: {
   value: number;
   onChange: (n: number) => void;
@@ -45,6 +46,11 @@ export default function NumberField({
   className?: string;
   /** Focused as it is first shown: where what it holds is asked for at once (a step's card opened to ask for it). */
   autoFocus?: boolean;
+  /**
+   * What is typed is followed as it is typed (a bond's width, on the drawing): told at every key what Enter would set now - `value` again,
+   * where it would take nothing or Escape took it back. An arrow key's step is typed too, then: nothing is set until Enter or leaving it.
+   */
+  onTyping?: (n: number) => void;
 }) {
   const range = rangeOf({ min, max, step, whole, unsettable });
   const [draft, setDraft] = useState(() => numberDraft(value));
@@ -65,8 +71,9 @@ export default function NumberField({
     return () => window.clearTimeout(t);
   }, [draft.refused]);
   const go = (e: NumberEvent) => {
-    const next = numberField({ ...draft, value }, e, range);
+    const { next, told } = onTyping ? numberFollowed({ ...draft, value }, e, range) : { next: numberField({ ...draft, value }, e, range), told: null };
     setDraft(next);
+    if (told != null) onTyping?.(told);
     if (!Object.is(next.value, value)) onChange(next.value);
     if (next.refused) field.current?.animate?.([{ opacity: 0.2 }, { opacity: 1 }], { duration: DURATION.base * 1000, easing: `cubic-bezier(${EASE.join(",")})` });
   };

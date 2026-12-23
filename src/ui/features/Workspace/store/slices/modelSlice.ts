@@ -634,6 +634,11 @@ export const createModelSlice = (
     );
   },
 
+  // (a part's bonds given a width, its labels set bold, or either regular again, from its menu, as one step - a width followed as it is typed, `gesture`, one step for all of it)
+  setWeight: (parts: { atoms: Iterable<number>; bonds: Iterable<number> }, weight: ops.WeightPatch, gesture?: string) => {
+    doc.edit("weight", (d) => ops.setWeight(d, parts, weight), gesture ? gestureStep(`weight:${gesture}`) : undefined);
+  },
+
   // (the side each atom's label runs to, set from its menu - every atom selected with it - as one step; null, Meno's again)
   setLabelSides: (ids: Iterable<number>, side: LabelSide | null) => {
     // (a side set only on the atoms whose labels can take it and run so clear of their bonds - the others refused: utils/labelSide)

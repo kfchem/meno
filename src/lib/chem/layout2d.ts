@@ -25,6 +25,7 @@ import { groupsAlike, identity, type IdentityInput } from "./identity";
 import { greatest, least, pushAll } from "./lists";
 import { groupDepths, readStereo, type DrawnAtom, type DrawnBond } from "../layout/drawn";
 import { clearRowSide, isName, LABEL_SIDE_CLEAR_DEG, namesLaid, rowClearer, type LabelSide } from "../layout/names";
+import { BOLD_GROWS, boldWidth, lineShare, type LabelWeight } from "./weight";
 import { embeddedFonts, noteText, type TextUse } from "./svgFonts";
 import * as ownMath from "../ownMath";
 
@@ -71,6 +72,8 @@ export type Atom = AtomChem & {
   color?: string;
   /** The colour it is highlighted in, behind the drawing, where it is: drawn in it exactly. */
   highlight?: string;
+  /** Its label - its charge with it - set bold, for emphasis: a look, no chemistry (./weight). Unset, regular. */
+  weight?: LabelWeight;
   /** How large its structure is shown: laid out in the style so many times over (layoutStructures `magnifiedOptions`). Unset, 1. */
   magnified?: number;
   /**
@@ -113,6 +116,8 @@ export type Bond = BondChem & {
   color?: string;
   /** The colour it is highlighted in, behind the drawing (`Atom.highlight`). */
   highlight?: string;
+  /** How wide its line is, as a share of the style's, for emphasis: a look, no chemistry - a bold bond is `display`, and says which side is nearer (./weight). Unset, 1. */
+  weight?: number;
   /** Its id in the drawing, where the drawing gives one: what another bond's `behind` names it by. */
   id?: number;
   /**
@@ -503,9 +508,10 @@ export type PlacedRun = {
 /**
  * A ring's circle: round, or - a ring seen in perspective - an ellipse,
  * `r` its long half-axis along `angle` and `squash` its short one's share
- * of that.
+ * of that. `share` how heavy its line is, as a share of the style's: its
+ * ring's bonds' weight, where they all have one.
  */
-export type Circle = { c: Vec2; r: number; key?: string; squash?: number; angle?: number; color?: string };
+export type Circle = { c: Vec2; r: number; key?: string; squash?: number; angle?: number; color?: string; share?: number };
 
 /** The points round a circle or an ellipse, `n` of them, closed. */
 export function circlePoints(c: Circle, n = 64): Vec2[] {
@@ -748,14 +754,55 @@ export function lineHalfOf(opts: LayoutOptions, zoom: number): number {
   return pxToWorld(lwPx * 0.5, zoom);
 }
 
+/**
+ * The widest a bond's lines are drawn, as a share of the style's line, whatever its weight - where wider, what the bond says could no
+ * longer be read: the strokes of a hashed bond or wedge and the line of a wavy one as thick as the clear space between two of them; a
+ * wedge's narrow end half its broad one; a dashed or dotted bond, a dative one's shaft and the line beside a double bond's bold or wedged
+ * one as wide as a bold bond - three dashes or dots stand clear of each other so, and an arrowhead past its shaft. A bold bond is as wide
+ * as the style has it: its width says which side is nearer. Any other bond is as wide as it is given.
+ */
+export function mostShare(opts: LayoutOptions, bond: Bond): number {
+  const kind = bondKind(bond);
+  if (kind === "bold") return 1;
+  const most = (px: number) => Math.max(1, px / opts.lineWidthPx);
+  if (kind === "hashed" || kind === "hashedWedge") return most(opts.hashSpacingPx / 2);
+  if (kind === "wavy") return most(opts.wavyPeriodPx / 4);
+  if (kind === "wedge") return most(opts.wedgeWidthPx / 2);
+  if (kind !== "lines" || (bond.order === 2 && (bond.display === "bold" || bond.display === "wedge"))) return most(boldWidth(opts));
+  return Infinity;
+}
+
+/** How wide the lines a bond is drawn with are, as a share of the style's line: its weight (`Bond.weight`), as far as its kind takes one (`mostShare`). */
+export function bondShare(opts: LayoutOptions, bond: Bond): number {
+  if (!bond.weight || bondKind(bond) === "bold") return 1;
+  return Math.min(lineShare(opts, bond.weight), mostShare(opts, bond));
+}
+
+/**
+ * How far apart the lines of a double or triple bond lie, `apart` in the style, where each is `line` wide and the style's `regular`: as in
+ * the style until the clear space between them is down to half the style's, then as much further as keeps it - what is typed is drawn, and
+ * the lines never run together.
+ */
+const linesApart = (apart: number, line: number, regular: number) => Math.max(apart, line + (apart - regular) / 2);
+
+/** The style `bond` is drawn in: with its line as heavy as its weight says, and a double or triple bond's lines clear of each other; all else as it is. */
+function weighted(opts: LayoutOptions, bond: Bond): LayoutOptions {
+  const share = bondShare(opts, bond);
+  if (share === 1) return opts;
+  const line = opts.lineWidthPx * share;
+  const apart = (px: number) => (share > 1 ? linesApart(px, line, opts.lineWidthPx) : px);
+  return { ...opts, lineWidthPx: line, doubleOffsetPx: apart(opts.doubleOffsetPx), tripleOffsetPx: apart(opts.tripleOffsetPx) };
+}
+
 /** See BondReach. `doubleSides` and `deg` as the drawing works them out. */
 export function bondReach(
   bond: Bond,
-  opts: LayoutOptions,
+  style: LayoutOptions,
   zoom: number,
   deg?: Map<number, number>,
   doubleSides?: Map<Bond, number | undefined>,
 ): BondReach {
+  const opts = weighted(style, bond);
   const units = opts.units ?? "px";
   const line = lineHalfOf(opts, zoom);
   const even = (half: number): BondReach => ({ left1: half, right1: half, left2: half, right2: half });
@@ -800,7 +847,9 @@ export function bondReach(
 export function sameAtZooms(opts: LayoutOptions, bonds: readonly Bond[], a: number, b: number): boolean {
   if ((opts.units ?? "px") !== "world") return false;
   const least = leastLinePx(opts);
-  if (!(opts.lineWidthPx * a >= least && opts.lineWidthPx * b >= least)) return false;
+  // (the thinnest line there is: a bond's own, where one is thinner than the style's)
+  const thinnest = opts.lineWidthPx * bonds.reduce((least, x) => (x.weight ? Math.min(least, bondShare(opts, x)) : least), 1);
+  if (!(thinnest * a >= least && thinnest * b >= least)) return false;
   // (a bond next to a double bond whose stereo is not known is drawn wavy)
   if (!bonds.some((x) => x.stereo === "wavy" || x.stereo === "either")) return true;
   const half = opts.wavyPeriodPx / 2;
@@ -1030,7 +1079,7 @@ export function unpairedDots(t: TextItem, fontSize: number, set: LabelSet, lineW
  * The marks of the labels, drawn: a charge of one as its sign in a circle,
  * a radical as a dot, or two for a carbene's pair - in lines, shapes and
  * filled circles, as the rest of the drawing is, a little lighter than a
- * bond's line.
+ * bond's line - a bold label's as heavy as it.
  */
 function labelMarks(
   texts: readonly TextItem[],
@@ -1042,7 +1091,6 @@ function labelMarks(
   const lines: LineSeg[] = [];
   const polys: Poly[] = [];
   const fills: Circle[] = [];
-  const w = lineWorld * 0.8;
   for (const t of texts) {
     // (most labels have neither)
     if (!t.twoElectrons && !t.runs?.some((r) => r.mark)) continue;
@@ -1051,6 +1099,9 @@ function labelMarks(
     for (const run of placeLabel(t, fontSize, set)) {
       if (!run.mark) continue;
       const { c, r } = markCircle(run);
+      // (a bold label's as heavy as a bond's line)
+      const light = run.bold ? 1 : 0.8;
+      const w = lineWorld * light;
       // (in its label's colour, where it has one)
       const color = t.color ? { color: t.color } : {};
       if (run.mark === "radical") {
@@ -1068,8 +1119,8 @@ function labelMarks(
         polys.push({ points: [at(a0, r - w / 2), at(a0, r + w / 2), at(a1, r + w / 2), at(a1, r - w / 2)], ...color });
       }
       const arm = r * 0.58;
-      lines.push({ x1: c.x - arm, y1: c.y, x2: c.x + arm, y2: c.y, widthPx: lwPx * 0.8, ...color });
-      if (run.text === "+") lines.push({ x1: c.x, y1: c.y - arm, x2: c.x, y2: c.y + arm, widthPx: lwPx * 0.8, ...color });
+      lines.push({ x1: c.x - arm, y1: c.y, x2: c.x + arm, y2: c.y, widthPx: lwPx * light, ...color });
+      if (run.text === "+") lines.push({ x1: c.x, y1: c.y - arm, x2: c.x, y2: c.y + arm, widthPx: lwPx * light, ...color });
     }
   }
   return { lines, polys, fills };
@@ -1852,6 +1903,7 @@ function cornerOnCut(
  * Replaces each corner of a polygon with an arc of `radius`, the way a round
  * join does. The radius is reduced where an edge is too short to give it room,
  * so a wedge's narrow end becomes a semicircle rather than losing its shape.
+ * `radius` is one for every corner, or each corner's own.
  *
  * Only corners that stick out are rounded, and only those `soften` allows. A
  * corner that folds inwards, or one that a bond runs into, keeps its point:
@@ -1859,12 +1911,13 @@ function cornerOnCut(
  */
 export function roundPolyCorners(
   points: Vec2[],
-  radius: number,
+  radius: number | readonly number[],
   soften?: boolean[],
   segments = 4,
 ): Vec2[] {
   const n = points.length;
-  if (n < 3 || radius <= 0) return points;
+  const radiusAt = (i: number) => (typeof radius === "number" ? radius : radius[i]);
+  if (n < 3 || points.every((_, i) => !(radiusAt(i) > 0))) return points;
   // which way the outline is wound, so a corner can be told from a dent
   let twice = 0;
   for (let i = 0; i < n; i++) {
@@ -1905,7 +1958,7 @@ export function roundPolyCorners(
     }
     const half = angle / 2;
     // keep the arc inside both edges, sharing each with the next corner
-    const dist = Math.min(radius / ownMath.tan(half), l1 / 2, l2 / 2);
+    const dist = Math.min(radiusAt(i) / ownMath.tan(half), l1 / 2, l2 / 2);
     const r = dist * ownMath.tan(half);
     const t1 = vadd(b, vscale(u1, dist));
     const t2 = vadd(b, vscale(u2, dist));
@@ -1929,14 +1982,21 @@ export function roundPolyCorners(
   return out;
 }
 
+/** Which way a line leaves a join, and how wide it is there, as a share of the style's line (its weight's): unset, 1. */
+type Leaving = Vec2 & { share?: number };
+
 /**
  * Fills the notches where bonds meet at an atom the way a mitre join does:
  * for each gap between two bonds, out to the point where the outlines of the
  * two would cross. A gap too shallow for that is cut off square instead.
+ * Each bond's outline is as far out as its own line is wide (`share`): where
+ * the two differ, their outlines cross further out the straighter the bonds
+ * run on, and past half as far again as the wider one's half width the join
+ * is cut off, or it would run on along the thinner one as a spike.
  */
 export function mitreJoinPolys(
   centre: Vec2,
-  dirs: Vec2[],
+  dirs: Leaving[],
   halfWidth: number,
   miterLimit = 4,
 ): Poly[] {
@@ -1949,14 +2009,16 @@ export function mitreJoinPolys(
     const d1 = round[i];
     const d2 = round[(i + 1) % round.length];
     // the two outlines facing the gap that runs anticlockwise from d1 to d2
-    const e1 = vadd(centre, vscale(vperp(d1), halfWidth));
-    const e2 = vsub(centre, vscale(vperp(d2), halfWidth));
+    const [h1, h2] = [halfWidth * (d1.share ?? 1), halfWidth * (d2.share ?? 1)];
+    const e1 = vadd(centre, vscale(vperp(d1), h1));
+    const e2 = vsub(centre, vscale(vperp(d2), h2));
+    const limit = h1 !== h2 && vdot(d1, d2) < 0 ? 1.5 : miterLimit;
     const den = vcross(d1, d2);
     let apex: Vec2 | null = null;
     if (Math.abs(den) > 1e-6) {
       const s = vcross(vsub(e2, e1), d2) / den;
       const p = vadd(e1, vscale(d1, s));
-      if (vlen(vsub(p, centre)) <= halfWidth * miterLimit) apex = p;
+      if (vlen(vsub(p, centre)) <= Math.max(h1, h2) * limit) apex = p;
     }
     out.push({
       points: apex ? [centre, e1, apex, e2] : [centre, e1, e2],
@@ -2088,7 +2150,9 @@ function centredClose(
  * bond so the join at an atom is as clean as a line-to-line one, and the wide
  * end is a broad end, cut along the bonds that continue from its atom.
  * `tipAtLabel` says a label has taken the narrow end, which then stops where
- * a line would.
+ * a line would. `cornerHalfWorld` is half the style's own line, which the
+ * wide end is finished by where the narrow one is a heavier or lighter
+ * line's (`Bond.weight`).
  */
 function buildWedgeTriangle(
   p1: Vec2,
@@ -2100,6 +2164,7 @@ function buildWedgeTriangle(
   tipAtLabel = false,
   rule: CutRule = ACS_CUT_RULE,
   squareBase = false,
+  cornerHalfWorld = tipHalfWorld,
 ): Poly {
   const dir = vnorm(vsub(p2, p1));
   // Keep a taper even when the minimum line width would otherwise make the
@@ -2120,7 +2185,7 @@ function buildWedgeTriangle(
     baseNeighbours,
     tipL,
     tipR,
-    tipHalfWorld,
+    cornerHalfWorld,
     rule,
   );
   const points = [...base.points, tipR, tipL];
@@ -2132,17 +2197,19 @@ function buildWedgeTriangle(
   // across the bond by as much, so that it is as broad as the style says.
   const across = vperp(dir);
   const off = (q: Vec2) => vdot(vsub(q, p1), across);
+  const cornerHalf = Math.min(cornerHalfWorld, baseHalfWorld * 0.5);
+  const radii = points.map((_, i) => (i < base.points.length ? cornerHalf : tipHalf));
   const outer = points.map((q, i) => i < base.points.length && soften[i] && Math.abs(Math.abs(off(q)) - baseHalfWorld) <= 1e-6 * baseHalfWorld);
   let shaped = points;
   for (let k = 0; k < 3 && outer.some(Boolean); k++) {
-    const rounded = roundPolyCorners(shaped, tipHalf, soften);
+    const rounded = roundPolyCorners(shaped, radii, soften);
     const short = (side: 1 | -1) => baseHalfWorld - rounded.reduce((m, q) => Math.max(m, side * off(q)), -Infinity);
     const left = short(1);
     const right = short(-1);
     if (Math.abs(left) < 1e-9 * baseHalfWorld && Math.abs(right) < 1e-9 * baseHalfWorld) break;
     shaped = shaped.map((q, i) => (outer[i] ? vadd(q, vscale(across, off(q) >= 0 ? left : -right)) : q));
   }
-  return { points: roundPolyCorners(shaped, tipHalf, soften) };
+  return { points: roundPolyCorners(shaped, radii, soften) };
 }
 
 /**
@@ -2657,17 +2724,16 @@ const chargeRun = (sign: string): TextRun => ({ text: sign.replace("-", "−"), 
 function tailClashes(
   item: TextItem,
   tail: readonly TextRun[],
-  ways: readonly { dir: Vec2; len: number; order: number }[],
+  ways: readonly { dir: Vec2; len: number; order: number; reach: number }[],
   a: Atom,
   opts: LayoutOptions,
 ): boolean {
   if (opts.units !== "world" || !ways.length) return false;
   const set = labelSetOf(opts);
   const runs = item.runs ?? [];
-  // (a line's half width and a little; a double or triple bond's other lines besides)
-  const gap = opts.lineWidthPx * 0.5 + (opts.labelMarginPx ?? opts.fontPx * 0.16) * 0.35;
-  const room = (w: { order: number }) =>
-    gap + (w.order >= 3 ? (opts.tripleOffsetPx ?? 0) : w.order === 2 ? (opts.doubleOffsetPx ?? 0) : 0);
+  // (as far as the bond's lines go to either side, and a little)
+  const gap = (opts.labelMarginPx ?? opts.fontPx * 0.16) * 0.35;
+  const room = (w: { reach: number }) => gap + w.reach;
   return placeLabel(item, opts.fontPx, set).some((run, k) => {
     if (!tail.includes(runs[k])) return false;
     const { c, r } = run.mark
@@ -2800,6 +2866,9 @@ function tailRuns(a: Atom, opts: Pick<LayoutOptions, "circleCharges">): TextRun[
 /** The elements whose hydrides are written hydrogens first: groups 16 and 17. */
 const HYDROGENS_FIRST = new Set(["O", "S", "Se", "Te", "Po", "F", "Cl", "Br", "I", "At"]);
 
+/** A label set bold: each of its runs. */
+export const boldLabel = (t: TextItem): TextItem => ({ ...t, runs: (t.runs ?? [{ text: t.text }]).map((r) => ({ ...r, bold: true })) });
+
 /**
  * The labels of the atoms that have one, and where their hydrogens go.
  *
@@ -2832,8 +2901,8 @@ export function buildTextLabels(
   const straightLeft = new Set<number>();
   const straightRight = new Set<number>();
   // each bond out of each atom, as a direction and a length
-  const ways = new Map<number, { dir: Vec2; len: number; order: number }[]>();
-  const note = (i: number, j: number, order: number) => {
+  const ways = new Map<number, { dir: Vec2; len: number; order: number; reach: number }[]>();
+  const note = (i: number, j: number, order: number, reach: number) => {
     bonded.add(i);
     const from = atoms[i];
     const to = atoms[j];
@@ -2841,7 +2910,7 @@ export function buildTextLabels(
     // (asked only of an atom something is written at: its label, or its charge or radical beside it)
     if (!from.charge && !from.radical && !showsLabel(from, opts)) return;
     const d = vnorm(vsub({ x: to.x, y: to.y }, { x: from.x, y: from.y }));
-    const way = { dir: d, len: vlen(vsub({ x: to.x, y: to.y }, { x: from.x, y: from.y })), order };
+    const way = { dir: d, len: vlen(vsub({ x: to.x, y: to.y }, { x: from.x, y: from.y })), order, reach };
     const here = ways.get(i);
     if (here) here.push(way);
     else ways.set(i, [way]);
@@ -2854,8 +2923,11 @@ export function buildTextLabels(
   };
   for (const b of bonds) {
     const order = valenceOrder({ ...b, dative: bondKind(b) === "dative" });
-    note(b.a1, b.a2, order);
-    note(b.a2, b.a1, order);
+    // (its line's half width, and a double or triple bond's other lines besides, as its weight has them)
+    const own = weighted(opts, b);
+    const reach = own.lineWidthPx * 0.5 + (order >= 3 ? (own.tripleOffsetPx ?? 0) : order === 2 ? (own.doubleOffsetPx ?? 0) : 0);
+    note(b.a1, b.a2, order, reach);
+    note(b.a2, b.a1, order, reach);
   }
 
   const hapticCentres = new Set<number>();
@@ -3072,7 +3144,8 @@ export function buildTextLabels(
       atom: i,
     });
   }
-  return out;
+  // (a label set bold: every run of it, its charge or numbers beside it with it - a drawn mark's own strokes: `labelMarks`)
+  return atoms.some((a) => a.weight === "bold") ? out.map((t) => (atoms[t.atom ?? t.markOf ?? -1]?.weight === "bold" ? boldLabel(t) : t)) : out;
 }
 
 /**
@@ -3149,9 +3222,11 @@ export function labelTrims(
   const n = vperp(dir);
   const across = bondReach(bond, opts, zoom, deg, doubleSides);
   // (how far a round end reaches back past where the line stops: none for a flat one)
-  const cap = (opts.joinStyle ?? "round") === "round" ? lineHalfOf(opts, zoom) : 0;
+  const cap = (opts.joinStyle ?? "round") === "round" ? lineHalfOf(weighted(opts, bond), zoom) : 0;
+  // (a bold label's letters stand out past the outlines measured, the same all round: kept clear of by as much more)
+  const heavier = (at: Atom) => (at.weight === "bold" ? BOLD_GROWS * fontWorld : 0);
   /** Where a bond stops, leaving the atom along `towards`, its ink from `lo` to `hi` along `n`. */
-  const reach = (idx: number, at: Atom, towards: Vec2, lo: number, hi: number, margined = margin) => {
+  const reach = (idx: number, at: Atom, towards: Vec2, lo: number, hi: number, margined: number) => {
     // (a label being written: on its way from what its bonds stopped short of before, `k` of the way)
     if (at.writing) {
       const band = { n, lo, hi };
@@ -3178,8 +3253,8 @@ export function labelTrims(
   // (and how far each label's letters reach where the line itself runs, with no margin - the letter on the atom measured there too, not
   // whole: what the line's end would run into, `seenTrims`)
   return {
-    a: reach(bond.a1, p, dir, -across.right1, across.left1),
-    b: reach(bond.a2, q, vscale(dir, -1), -across.right2, across.left2),
+    a: reach(bond.a1, p, dir, -across.right1, across.left1, margin + heavier(p)),
+    b: reach(bond.a2, q, vscale(dir, -1), -across.right2, across.left2, margin + heavier(q)),
     room: L0 * (opts.labelShareMax ?? 0.9),
     inkA: reach(bond.a1, p, dir, -across.right1, across.left1, 0),
     inkB: reach(bond.a2, q, vscale(dir, -1), -across.right2, across.left2, 0),
@@ -3262,7 +3337,7 @@ export function seenTrims(trims: readonly [number, number], ink: readonly [numbe
 export function buildBondPrimitives(
   atoms: Atom[],
   bond: Bond,
-  opts: LayoutOptions,
+  style: LayoutOptions,
   zoom: number,
   deg?: Map<number, number>,
   // Where a second line stops no longer depends on whether the bond is in a
@@ -3281,6 +3356,8 @@ export function buildBondPrimitives(
   const p2o = { x: c.x, y: c.y };
   const lines: LineSeg[] = [];
   const polys: Poly[] = [];
+  // (its own line as heavy as its weight says; what meets it, each as heavy as its own)
+  const opts = weighted(style, bond);
   const units = opts.units ?? "px";
   let lwPx = units === "world" ? opts.lineWidthPx * zoom : opts.lineWidthPx;
   const minPx = leastLinePx(opts);
@@ -3288,6 +3365,10 @@ export function buildBondPrimitives(
   // (a label being written over it takes the bond's end as a label does)
   const hasLabel = (at: Atom) => showsLabel(at, opts) || (!!at.writing && writtenAs);
   const lineHalf = pxToWorld(lwPx * 0.5, zoom);
+  // (the style's own line's: what a bold bond's end and a wedge's broad one are finished by, whatever the weight)
+  const styleHalf = opts === style ? lineHalf : lineHalfOf(style, zoom);
+  // (how much wider than the style's its line is, where it is thicker)
+  const wider = Math.max(0, 2 * (lineHalf - styleHalf));
   // how wide a bold bond is, and a wedge at its broad end, either side of its line
   const boldHalf =
     (opts.boldWidthPx != null
@@ -3299,7 +3380,7 @@ export function buildBondPrimitives(
   const dir = L0 > 1e-9 ? vscale(dir0, 1 / L0) : { x: 1, y: 0 };
   // Labels at both ends may not take more than nine tenths of the bond
   // between them; if they would, each gives up its share.
-  const trims = labelTrims(atoms, bond, opts, zoom, deg, labelShapes, doubleSides);
+  const trims = labelTrims(atoms, bond, style, zoom, deg, labelShapes, doubleSides);
   let trimA = trims.a;
   let trimB = trims.b;
   const room = trims.room;
@@ -3349,6 +3430,10 @@ export function buildBondPrimitives(
     for (const b of here) {
       const far = b.a1 === at ? b.a2 : b.a1;
       if (far === other || far === at) continue;
+      // (its own line's half width, and how far apart its lines are: as heavy as its own weight says)
+      const itsStyle = weighted(style, b);
+      const lineHalf = itsStyle === style ? styleHalf : lineHalfOf(itsStyle, zoom);
+      const [offTwo, offThree] = itsStyle === opts ? [doubleOff, tripleOff] : [toWorld(itsStyle.doubleOffsetPx, zoom, units), toWorld(itsStyle.tripleOffsetPx, zoom, units)];
       if (thickCorner && !broadAt(b, at)) continue;
       // (a ring in perspective's bold edge and wedge meet square, their
       // outer corner filled to a point after (perspectiveCorners))
@@ -3363,9 +3448,9 @@ export function buildBondPrimitives(
       const turn = b.a1 === at ? 1 : -1;
       const offsets =
         b.order === 3
-          ? [0, tripleOff, -tripleOff]
+          ? [0, offThree, -offThree]
           : b.order === 2
-            ? doubleOffsets(b, doubleOff, doubleSides)
+            ? doubleOffsets(b, offTwo, doubleSides)
             : [0];
       // (a double bond with one line off its axis has its other line on it)
       const lines = (b.order === 2 && offsets.length === 1 ? [0, ...offsets] : offsets).map(
@@ -3452,12 +3537,14 @@ export function buildBondPrimitives(
   }
   if (kind === "dashed") {
     const spacing = toWorld(opts.hashSpacingPx, zoom, units);
+    // (a thicker line's dashes longer and its gaps wider, each by as much as the line is wider: dashes still, and still apart past
+    // their round ends)
     const dash =
-      opts.dashLengthPx != null
+      (opts.dashLengthPx != null
         ? toWorld(opts.dashLengthPx, zoom, units)
-        : spacing * 0.6;
+        : spacing * 0.6) + wider;
     const gap =
-      opts.dashGapPx != null ? toWorld(opts.dashGapPx, zoom, units) : spacing * 0.4;
+      (opts.dashGapPx != null ? toWorld(opts.dashGapPx, zoom, units) : spacing * 0.4) + wider;
     const lw = pxToWorld(lwPx, zoom);
     const dashes = buildDashes(p1, p2, dash, gap, lw, round ? lw / 2 : 0);
     for (const l of dashes) l.widthPx = lwPx * (l.widthPx || 1);
@@ -3479,14 +3566,17 @@ export function buildBondPrimitives(
     return { lines, polys, ends };
   }
   if (kind === "dative") {
-    const headLength =
+    // (the head standing out past a thicker line as far as past the style's, and as slender)
+    const regular =
       opts.dativeHeadLengthPx != null
         ? toWorld(opts.dativeHeadLengthPx, zoom, units)
         : boldHalf * 3;
-    const headHalf =
+    const regularHalf =
       opts.dativeHeadWidthPx != null
         ? toWorld(opts.dativeHeadWidthPx, zoom, units) / 2
         : boldHalf;
+    const headHalf = regularHalf + wider / 2;
+    const headLength = regularHalf > 0 ? (regular * headHalf) / regularHalf : regular;
     const arrow = buildDativeArrow(p1, p2, headLength, headHalf);
     if (arrow.line) {
       arrow.line.widthPx = lwPx;
@@ -3530,6 +3620,7 @@ export function buildBondPrimitives(
         hasLabel(atoms[tipIdx]) && trimNarrow > 0,
         cutRuleOf(opts),
         metInPerspective(baseIdx),
+        styleHalf,
       );
       polys.push(tri);
       return { lines, polys };
@@ -3735,7 +3826,7 @@ export function buildBondPrimitives(
           p1,
           p2,
           boldHalf,
-          lineHalf,
+          styleHalf,
           neighboursAt(bond.a1, bond.a2),
           neighboursAt(bond.a2, bond.a1),
           round,
@@ -3758,6 +3849,7 @@ export function buildBondPrimitives(
           hasLabel(atoms[tipIdx]) && (baseAtP1 ? trimB : trimA) > 0,
           cutRuleOf(opts),
           metInPerspective(baseIdx),
+          styleHalf,
         ),
       );
     } else lines.push({ x1: p1.x, y1: p1.y, x2: p2.x, y2: p2.y, widthPx: lwPx });
@@ -3806,8 +3898,10 @@ export function buildBondPrimitives(
  * with a cap of half a line width when joins are round, and with a mitre
  * between the bonds when they are sharp. Not every atom wants one.
  *
- * `caps` are the atoms a round cap belongs on and `mitres` the atoms a sharp
- * join is built at, with the directions of the plain bonds arriving there.
+ * `caps` are the atoms a round cap belongs on - each with how wide it is, as
+ * a share of the style's line: as the widest line reaching it - and `mitres`
+ * the atoms a sharp join is built at, with the directions of the plain bonds
+ * arriving there, and how wide each is.
  * The drag preview draws the atom it is carrying itself, so it asks the same
  * question of the same function rather than guessing: a dot the drawing does
  * not have must not appear for as long as the atom is moving.
@@ -3818,7 +3912,7 @@ export function joinsAtAtoms(
   opts: LayoutOptions,
   deg: Map<number, number>,
   doubleSides?: Map<Bond, number | undefined>,
-): { caps: Set<number>; mitres: Map<number, Vec2[]> } {
+): { caps: Map<number, number>; mitres: Map<number, Leaving[]> } {
   // A double bond drawn centred has no line along the bond itself, so nothing
   // of it reaches the atom for a cap to round off: a cap there is a dot in
   // mid air between the two lines. Which way an automatic one went is known
@@ -3843,8 +3937,12 @@ export function joinsAtAtoms(
       if (e !== wavyFar(b)) reaching.set(e, (reaching.get(e) ?? 0) + 1);
     }
   }
-  const plainDirs = new Map<number, Vec2[]>();
+  const plainDirs = new Map<number, Leaving[]>();
   const plainEnds = new Set<number>();
+  // (the widest line at each atom: a plain bond's, a wedge's narrow end)
+  const widest = new Map<number, number>();
+  const reaches = (e: number, b: Bond) => widest.set(e, Math.max(widest.get(e) ?? 0, bondShare(opts, b)));
+  for (const b of bonds) if (bondKind(b) === "wedge") reaches(wedgeBaseAtom(b, deg) === b.a1 ? b.a2 : b.a1, b);
   for (const b of bonds) {
     // A wedge or a bold bond is a shape of its own, and a hashed one is a row
     // of hashes: a cap at any of them would sit past its end as a loose dot.
@@ -3866,9 +3964,14 @@ export function joinsAtAtoms(
       kind === "dative" ? [b.a1] : [b.a1, b.a2].filter((e) => e !== wavyFar(b));
     const p = { x: atoms[b.a1].x, y: atoms[b.a1].y };
     const q = { x: atoms[b.a2].x, y: atoms[b.a2].y };
-    for (const e of ends) plainEnds.add(e);
+    for (const e of ends) {
+      plainEnds.add(e);
+      reaches(e, b);
+    }
+    const share = bondShare(opts, b);
     if (vlen(vsub(q, p)) < 1e-9) continue;
-    const dirTo = (e: number, d: Vec2) => {
+    const dirTo = (e: number, way: Vec2) => {
+      const d: Leaving = share === 1 ? way : { ...way, share };
       const here = plainDirs.get(e);
       if (here) here.push(d);
       else plainDirs.set(e, [d]);
@@ -3883,8 +3986,8 @@ export function joinsAtAtoms(
   for (const b of bonds) {
     if (bondKind(b) === "wedge" || (b.order === 2 && b.display === "wedge")) wedgeEnds.add(wedgeBaseAtom(b, deg));
   }
-  const caps = new Set<number>();
-  const mitres = new Map<number, Vec2[]>();
+  const caps = new Map<number, number>();
+  const mitres = new Map<number, Leaving[]>();
   for (let i = 0; i < atoms.length; i++) {
     const d = deg.get(i) || 0;
     const showLabel = showsLabel(atoms[i], opts) || (writingShare(atoms[i], opts) ?? 0) > 0;
@@ -3896,7 +3999,7 @@ export function joinsAtAtoms(
     // where only wedges meet, whose thin ends are each a bond wide and do
     // not fill the join between them on their own. Something has to reach
     // the atom for the cap to round off, though.
-    if (plainEnds.has(i) || (d >= 2 && (reaching.get(i) ?? 0) > 0)) caps.add(i);
+    if (plainEnds.has(i) || (d >= 2 && (reaching.get(i) ?? 0) > 0)) caps.set(i, widest.get(i) ?? 1);
     if (d >= 2) mitres.set(i, plainDirs.get(i) ?? []);
   }
   return { caps, mitres };
@@ -4268,7 +4371,7 @@ function primitivesOf(
   // bonds at each atom
   const adjBonds = bondsByAtom(bonds);
   // the rings' circles, and the bonds they stand in for - in the colour of
-  // the ring's bonds where they are all given one
+  // the ring's bonds where they are all given one, and as heavy as they are
   const ringed = ringCircles(atoms, bonds, opts, adjBonds);
   // (a ring's bonds found from its own atoms' bonds - not every bond tried
   // again for every circle)
@@ -4283,8 +4386,10 @@ function primitivesOf(
     return out;
   };
   for (const c of ringed.circles) {
-    const color = c.key ? sameColor(ringBonds(c.key)) : undefined;
-    circles.push(color ? { ...c, color } : c);
+    const around = c.key ? ringBonds(c.key) : [];
+    const color = sameColor(around);
+    const weight = sameWeight(around);
+    circles.push(color || weight ? { ...c, ...(color ? { color } : {}), ...(weight ? { share: lineShare(opts, weight) } : {}) } : c);
   }
   const aromaticEdges = ringed.edges;
   // join fill caps for degree==2 to avoid wedge gaps at ~120°
@@ -4311,9 +4416,10 @@ function primitivesOf(
   }
   // build lines/polys - each in its bond's colour, where it has one, the
   // ends and corners it leaves to be finished too
-  const meets: (Meet & { color?: string })[] = [];
-  const freeEnds: (Vec2 & { color?: string })[] = [];
-  const bends: (Bend & { color?: string })[] = [];
+  // (and as heavy as its line: `share`)
+  const meets: (Meet & { color?: string; share?: number })[] = [];
+  const freeEnds: (FreeEnd & { color?: string })[] = [];
+  const bends: (Bend & { color?: string; share?: number })[] = [];
   const reach: BondReach[] = [];
   const crowded: Crowded[] = [];
   const drawn = new Map<Bond, ReturnType<typeof buildBondPrimitives>>();
@@ -4384,7 +4490,8 @@ function primitivesOf(
   for (const b of bonds) {
     const r = drawn.get(b)!;
     const behind = brokenBehind(atoms, bonds, b, r, drawn, rWorld, breakWith, depthOf);
-    if (!b.color && behind.lines === r.lines && behind.polys === r.polys) {
+    const share = bondShare(opts, b);
+    if (!b.color && share === 1 && behind.lines === r.lines && behind.polys === r.polys) {
       // (whole, and in the drawing's own colour, as most are: as it was built)
       pushAll(lines, r.lines);
       pushAll(polys, r.polys);
@@ -4401,17 +4508,19 @@ function primitivesOf(
     const broken = behind.lines !== r.lines || behind.polys !== r.polys;
     if (broken) brokenInk.set(b, behind);
     const kept = <T,>(at: (x: T) => Vec2) => (x: T) => !broken || inkHolds(behind, at(x), zoom);
-    meets.push(...(r.meets ?? []).filter(kept((m: Meet) => m.at)).map(tint));
-    freeEnds.push(...[...(r.ends ?? []).filter(kept((e: Vec2) => e)), ...behind.ends].map(tint));
-    bends.push(...(r.bends ?? []).filter(kept((e: Bend) => e.at)).map(tint));
+    // (a line's end, corner or meeting finished as heavy as the line: a thinned one's own share of that)
+    const heavy = <T extends object>(x: T): T & { share?: number } => (share === 1 ? x : { ...x, share: share * ((x as { share?: number }).share ?? 1) });
+    meets.push(...(r.meets ?? []).filter(kept((m: Meet) => m.at)).map(tint).map(heavy));
+    freeEnds.push(...[...(r.ends ?? []).filter(kept((e: Vec2) => e)), ...behind.ends].map(tint).map(heavy));
+    bends.push(...(r.bends ?? []).filter(kept((e: Bend) => e.at)).map(tint).map(heavy));
   }
   // a join at an atom, round: kept where a bond there is drawn to it - not where every bond reaching it is broken and its piece there not drawn
-  for (const i of roundJoins ? joins.caps : []) {
+  for (const [i, share] of roundJoins ? joins.caps : []) {
     const at = { x: atoms[i].x, y: atoms[i].y };
     const here = adjBonds.get(i) ?? [];
     if (here.some((b) => brokenInk.has(b)) && !here.some((b) => inkHolds(brokenInk.get(b) ?? drawn.get(b)!, at, zoom))) continue;
     const color = joinColor(i);
-    fills.push({ c: at, r: rWorld, ...(color ? { color } : {}) });
+    fills.push({ c: at, r: rWorld * share, ...(color ? { color } : {}) });
   }
   // a ring in perspective: where its bold edges and wedges meet, the outer
   // corner filled to a point
@@ -4423,18 +4532,19 @@ function primitivesOf(
   // when ends are square: a line already stops flat.
   const colored = (color?: string) => (color ? { color } : {});
   if (roundJoins) {
-    for (const m of meets) fills.push({ c: m.at, r: rWorld, ...colored(m.color) });
-    for (const e of freeEnds) fills.push({ c: { x: e.x, y: e.y }, r: rWorld * ((e as FreeEnd).share ?? 1), ...colored(e.color) });
-    for (const b of bends) fills.push({ c: b.at, r: rWorld, ...colored(b.color) });
+    for (const m of meets) fills.push({ c: m.at, r: rWorld * (m.share ?? 1), ...colored(m.color) });
+    for (const e of freeEnds) fills.push({ c: { x: e.x, y: e.y }, r: rWorld * (e.share ?? 1), ...colored(e.color) });
+    for (const b of bends) fills.push({ c: b.at, r: rWorld * (b.share ?? 1), ...colored(b.color) });
   } else {
-    const byPoint = new Map<string, { at: Vec2; dirs: Vec2[]; color?: string }>();
+    const byPoint = new Map<string, { at: Vec2; dirs: Leaving[]; color?: string }>();
+    const leaving = (d: Vec2, share?: number): Leaving => (share == null ? d : { ...d, share });
     for (const m of meets) {
       const key = `${m.at.x.toFixed(6)},${m.at.y.toFixed(6)}`;
       const g = byPoint.get(key) ?? { at: m.at, dirs: [], ...colored(m.color) };
-      g.dirs.push(m.dir);
+      g.dirs.push(leaving(m.dir, m.share));
       byPoint.set(key, g);
     }
-    for (const g of [...byPoint.values(), ...bends]) {
+    for (const g of [...byPoint.values(), ...bends.map((b) => ({ ...b, dirs: b.dirs.map((d) => leaving(d, b.share)) }))]) {
       polys.push(...mitreJoinPolys(g.at, g.dirs, rWorld).map((p) => ({ ...p, ...colored(g.color) })));
     }
   }
@@ -4512,6 +4622,12 @@ function carriedBuilt(r: BondPrimitives, m: Motion): BondPrimitives {
 function sameColor(bonds: readonly Bond[]): string | undefined {
   const c = bonds[0]?.color;
   return c && bonds.every((b) => b.color === c) ? c : undefined;
+}
+
+/** The weight every one of `bonds` has, where they all have the same; none, else. */
+function sameWeight(bonds: readonly Bond[]): number | undefined {
+  const w = bonds[0]?.weight;
+  return w && bonds.every((b) => b.weight === w) ? w : undefined;
 }
 
 /** A ring's bond in perspective: bold, or a wedge toward the viewer (display, not stereo). */
@@ -5307,7 +5423,7 @@ function bondNotes(atoms: Atom[], bonds: Bond[], groupsAt: Set<number>, opts: La
     if (len < 1e-9) return;
     const n = vperp(vscale(vsub(q, p), 1 / len));
     const mid = vscale(vadd(p, q), 0.5);
-    const spread = b.order === 2 ? toWorld(opts.doubleOffsetPx, zoom, opts.units) : 0;
+    const spread = b.order === 2 ? toWorld(weighted(opts, b).doubleOffsetPx, zoom, opts.units) : 0;
     // (half the text's width, roughly, and its height, clear of the line)
     const off = spread + size * (0.6 + 0.3 * text.length * 0.6);
     const room = (c: Vec2) => {
@@ -6188,12 +6304,13 @@ export function createSVG(layout: Layout, opts: LayoutOptions, embedFonts = fals
       ` stroke-linecap="${c.round ? "round" : "butt"}" stroke-linejoin="round" />`;
   }
   for (const c of layout.circles || []) {
+    const wide = strokeWidth * (c.share ?? 1);
     s +=
       c.squash != null && c.squash < 1
         ? `<ellipse cx="${c.c.x}" cy="${-c.c.y}" rx="${c.r}" ry="${c.r * c.squash}"` +
           ` transform="rotate(${(-(c.angle ?? 0) * 180) / Math.PI} ${c.c.x} ${-c.c.y})"` +
-          ` fill="none" stroke="${xmlAttr(svgColor(c.color, stroke))}" stroke-width="${strokeWidth}" />`
-        : `<circle cx="${c.c.x}" cy="${-c.c.y}" r="${c.r}" fill="none" stroke="${xmlAttr(svgColor(c.color, stroke))}" stroke-width="${strokeWidth}" />`;
+          ` fill="none" stroke="${xmlAttr(svgColor(c.color, stroke))}" stroke-width="${wide}" />`
+        : `<circle cx="${c.c.x}" cy="${-c.c.y}" r="${c.r}" fill="none" stroke="${xmlAttr(svgColor(c.color, stroke))}" stroke-width="${wide}" />`;
   }
   layout.lines.forEach((l, i) => {
     const w = toCoord(l.widthPx > 0 ? l.widthPx : 1);

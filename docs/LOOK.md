@@ -266,7 +266,9 @@ From `src/ui/theme/motion.ts` (`--ease-meno`, `--ease-meno-leave` in CSS):
   step it). It holds whatever is typed until Enter or leaving it, so a
   digit can be taken out and another typed; a number it does not take
   goes back to the last good one, fading in, the border a moment
-  `accel-accent`.
+  `accel-accent`. Where the drawing follows it as it is typed (`onTyping`,
+  a bond's width), what it shows is still kept only by Enter or leaving
+  it, and Escape puts the drawing back with the number.
 
 Each is reachable by keyboard and shows focus with an `accel-base` border.
 

@@ -118,7 +118,7 @@ export function changedCentres(before: Model, after: Model): Set<number> {
 }
 
 /** What an atom or a bond carries that says how it is shown or what is kept of it, not what it is or where: set aside by `turnedByHand`. */
-const SHOWN_OR_KEPT = ["config", "stereoAt", "stereoShown", "color", "highlight"] as const;
+const SHOWN_OR_KEPT = ["config", "stereoAt", "stereoShown", "color", "highlight", "weight"] as const;
 
 /** `x` without `keys` and what is shown or kept (`SHOWN_OR_KEPT`), as one string to compare - a field set to undefined as one not there. */
 function rest<T extends object>(x: T, keys: readonly string[] = []): string {

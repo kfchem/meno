@@ -277,10 +277,12 @@ export default function AromaticCircles2D() {
           c.c.y + (p.y - c.c.y) * grow,
           0,
         ]);
+        // (as heavy as its ring's bonds, where they are all given one weight)
         const lw =
-          opts.units === "world"
+          (c.share ?? 1) *
+          (opts.units === "world"
             ? opts.lineWidthPx * Math.max(zoom, 1e-6)
-            : opts.lineWidthPx;
+            : opts.lineWidthPx);
         // (thinner than a device pixel, a device pixel wide and as faint as the bonds: components/drawnInk)
         const thin = thinLine(lw, 1 / Math.max(dpr, 1));
         return (

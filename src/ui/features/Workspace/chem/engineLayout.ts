@@ -1044,7 +1044,14 @@ function roomForLabels(part: Model, change: Relayout, style: DrawingStyle): void
   }
 }
 
-/** `m` laid out as the canvas draws it in `style`: its labels where they are drawn, and the bonds they crowd. */
+/** A bond with no weight of its own: a look, which no place a layout gives goes by (docs/EDITOR-2D.md, *Weight*). */
+const unweighted = (b: Bond): Bond => {
+  if (!b.weight) return b;
+  const { weight: _look, ...rest } = b;
+  return rest;
+};
+
+/** `m` laid out as the canvas draws it in `style`: its labels where they are drawn, and the bonds they crowd - as heavy as the style has them. */
 function drawnAs(m: Model, style: DrawingStyle) {
   const atoms = m.atoms.map((a) => ({
     id: a.id,
@@ -1057,7 +1064,7 @@ function drawnAs(m: Model, style: DrawingStyle) {
     ...(a.labelSide ? { labelSide: a.labelSide } : {}),
     ...(a.numberText ? { numberText: a.numberText } : {}),
   }));
-  const bonds = layoutBonds(m.bonds, new Map(m.atoms.map((a, i) => [a.id, i])));
+  const bonds = layoutBonds(m.bonds.map(unweighted), new Map(m.atoms.map((a, i) => [a.id, i])));
   // (at the style's own size on the page, as a picture of it is made)
   return layoutMolecule(atoms, bonds, editorLayoutOptions(style, { minLinePx: 0 }), (style.bondLengthPt * 96) / 72 / NOMINAL_BOND_LENGTH);
 }

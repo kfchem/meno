@@ -113,6 +113,17 @@ export function numberField(d: NumberDraft, e: NumberEvent, range: NumberRange =
 }
 
 /**
+ * The field after `e` where what is typed in it is followed as it is typed, and what is then told: the number Enter would set now, `d.value`
+ * again where it would take nothing - none as it is set. An arrow key's step is typed as a key is: the field stands for what it did until
+ * Enter or leaving it.
+ */
+export function numberFollowed(d: NumberDraft, e: NumberEvent, range: NumberRange = {}): { next: NumberDraft; told: number | null } {
+  const gone = numberField(d, e, range);
+  const next = e.kind === "step" ? { ...gone, value: d.value } : gone;
+  return { next, told: e.kind === "commit" ? null : numberField(next, { kind: "commit" }, range).value };
+}
+
+/**
  * The number to set as a field goes while it is typed in (`typing`) - its
  * card or menu closed: what leaving it would set, where that is another
  * than it stands for; none otherwise (nothing typed, or nothing it takes).

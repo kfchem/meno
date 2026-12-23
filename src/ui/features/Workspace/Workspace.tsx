@@ -178,6 +178,8 @@ import { useReadings } from "../../../lib/calc/readings";
 import { useCanvasRatio } from "./canvasRatio";
 import { editorLayoutOptions, startingZoom } from "./layoutOptions";
 import { labelSidesOf } from "./utils/labelSide";
+import { shareTyped } from "../../../lib/chem/weight";
+import { linePtOf, weightOf } from "./utils/weight";
 import type { LabelSide } from "../../../lib/layout/names";
 import { labelSetOf } from "../../../lib/chem/layout2d";
 import { useDrawingStyle } from "./useDrawingStyle";
@@ -1750,7 +1752,11 @@ function WorkspaceContent({
       }
     : undefined;
   // (a change to the drawing: a menu about the drawing closed, what it was about may be gone - no other, a step's say)
-  useEffect(() => setMenu((m) => (m && aboutDrawing(m) ? null : m)), [model]);
+  // (but for a weight given in the menu itself, its width followed as it is typed: the menu goes on)
+  const weighedTo = useRef<Model | null>(null);
+  useEffect(() => {
+    if (weighedTo.current !== model) setMenu((m) => (m && aboutDrawing(m) ? null : m));
+  }, [model]);
   // (what it was about gone otherwise - words, a picture, a PDF undone away while it is open: no menu left over nothing)
   useEffect(() => {
     if (!menu?.kind) return;
@@ -2031,6 +2037,36 @@ function WorkspaceContent({
   // (the sides the right-clicked atom's label can be set to: worked out once as the menu opens, again only as its drawing changes)
   const menuSidesAtom = menu?.kind === "atom" && menu.id != null ? menu.id : null;
   const menuLabelSides = useMemo(() => (menuSidesAtom != null ? labelSidesOf(model, menuSidesAtom, layoutOpts) : null), [menuSidesAtom, model, layoutOpts]);
+  // (how heavy what was right-clicked is drawn, and all of it given another weight: a selection's atoms and bonds, a ring's, or the one
+  //  atom or bond - docs/EDITOR-2D.md, *Weight*; worked out again only as the drawing changes)
+  const menuWeight = useMemo(() => {
+    if (!menu || menu.parts3d) return undefined;
+    const ring = menu.kind === "ring" ? new Set(ringsOf(model).find((r) => r.key === menu.ring)?.ids ?? []) : null;
+    const parts = ring
+      ? { atoms: ring, bonds: new Set(model.bonds.filter((b) => ring.has(b.a) && ring.has(b.b)).map((b) => b.id)) }
+      : menu.selection === "here"
+        ? store.getState().sel
+        : { atoms: new Set(menu.kind === "atom" && menu.id != null ? [menu.id] : []), bonds: new Set(menu.kind === "bond" && menu.id != null ? [menu.id] : []) };
+    const now = weightOf(model, parts, layoutOpts);
+    if (!now) return undefined;
+    const going = (act: (st: EditorState) => void) => {
+      act(store.getState());
+      weighedTo.current = store.getState().model;
+    };
+    const { bonds, labels } = now;
+    return {
+      ...(bonds
+        ? {
+            bonds: {
+              ...bonds,
+              set: (pt: number | null, gesture?: string) => going((st) => st.setWeight(parts, { line: pt == null ? null : shareTyped(pt, linePtOf(layoutOpts)) }, gesture)),
+              back: (gesture: string) => going((st) => st.dropGesture(`weight:${gesture}`)),
+            },
+          }
+        : {}),
+      ...(labels ? { labels: { ...labels, set: (bold: boolean) => going((st) => st.setWeight(parts, { label: bold ? "bold" : null })) } } : {}),
+    };
+  }, [menu, model, layoutOpts, store]);
   const keepTop = (c: Caption, next: Partial<Pick<Caption, "text" | "size" | "font" | "lines" | "marks">>): { y?: number } => {
     if (!c.width || c.arrow != null) return {};
     const set = labelSetOf(layoutOpts);
@@ -3366,6 +3402,7 @@ function WorkspaceContent({
             const bare = labelTextOf(a) === "";
             return () => store.getState().beginLabelEdit(a.id, bare ? "C" : "", { select: bare, ...(atoms ? { atoms } : {}) });
           })()}
+          weight={menuWeight}
           labelSide={(() => {
             // (the side its label runs to - on every atom selected with it whose label can be set so: one step)
             // (the store sets it only where it can be drawn so, in one pass: store setLabelSides)

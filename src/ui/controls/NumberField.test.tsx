@@ -4,7 +4,7 @@ import type { Option } from "../../lib/options";
 import OptionRows, { numberFieldOf } from "../options/OptionRows";
 import OptionsForm from "../options/OptionsForm";
 import NumberField from "./NumberField";
-import { askedFocus, escapeTakes, numberDraft, numberField, rangeOf, rangeSaid, setAsItGoes, shown, typedNumber, type NumberDraft, type NumberEvent, type NumberRange } from "./number";
+import { askedFocus, escapeTakes, numberDraft, numberField, numberFollowed, rangeOf, rangeSaid, setAsItGoes, shown, typedNumber, type NumberDraft, type NumberEvent, type NumberRange } from "./number";
 
 // Vitest runs in Node, with no page to mount on: the field's keys as the
 // steps they make (number.ts), and the forms as the server's renderer writes them.
@@ -34,6 +34,34 @@ describe("a number that may be left unset", () => {
   });
   it("goes back to the last good number for a field that may not be unset", () => {
     expect(after(4, [{ kind: "typed", text: "" }, { kind: "commit" }], { min: 1, max: 16, whole: true })).toEqual({ text: "4", value: 4, refused: true });
+  });
+});
+
+describe("a number followed as it is typed", () => {
+  const range = { min: 0.1, max: 8, step: 0.05, unsettable: true };
+  /** What is told at each of `events`, from `value`, and the field after them. */
+  const told = (value: number, events: NumberEvent[]) => {
+    let d = numberDraft(value);
+    const says = events.map((e) => {
+      const { next, told: t } = numberFollowed(d, e, range);
+      d = next;
+      return t;
+    });
+    return { says, d };
+  };
+  const typed = (text: string): NumberEvent => ({ kind: "typed", text });
+
+  it("tells at every key what Enter would set, and what it stands for while that is nothing it takes", () => {
+    expect(told(0.6, ["", "0", "0.", "0.8", "0.85", "0.85x"].map(typed)).says).toEqual([NaN, 0.6, 0.6, 0.8, 0.85, 0.6]);
+    expect(told(NaN, ["9", "", "2"].map(typed)).says).toEqual([NaN, NaN, 2]);
+  });
+  it("stands for what it did until Enter: Escape tells that again, and an arrow key's step is typed too", () => {
+    const back = told(0.6, [typed("1.2"), { kind: "step", by: 1 }, { kind: "step", by: 1 }, { kind: "escape" }]);
+    expect(back.says).toEqual([1.2, 1.25, 1.3, 0.6]);
+    expect(back.d).toEqual({ text: "0.6", value: 0.6, refused: false });
+    const kept = told(0.6, [typed("1.2"), { kind: "step", by: -1 }, { kind: "commit" }]);
+    expect(kept.says).toEqual([1.2, 1.15, null]);
+    expect(kept.d).toEqual({ text: "1.15", value: 1.15, refused: false });
   });
 });
 

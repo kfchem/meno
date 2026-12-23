@@ -100,12 +100,22 @@
 
 ## 右クリックメニュー：原子と結合の操作 {#menus}
 
-原子や結合を右クリックすると、その原子や結合に対する操作のメニューが開きます。上にアイコンの列、その下に項目の一覧が並びます。アイコンにポインターを合わせると、その名前が表示されます。メニューには、最初の行に表示される対象に対する操作だけが並びます。右クリックした原子や結合は選択された状態になり、最初の行には、1つなら「This atom」、複数の原子を選択した中の1つを右クリックした場合は「3 atoms」のように表示されます。このときのメニューは原子のメニューで、選択したそれぞれの原子に対して操作します。複数の結合を選択した場合も同じように結合のメニューになります（「2 bonds」）。構造式の一部の原子と結合を一緒に選択した場合（「1 atom, 2 bonds」など）は、そのすべてに対して操作する1つのメニューになり、「Charge one up」「Charge one down」、結合の種類、「Clean up this part」「Colour…」「Delete」「Unpaired electron」「Magnification」が並びます。構造式全体を選択している場合は、構造式のメニューになり、「This structure」や「3 structures」と表示されます。それ以外の種類の異なる対象を選択している場合（「3 atoms, 2 arrows」など）は、それ専用のメニューになります。「Label side」のように複数の中から1つを選ぶ項目は、いま選ばれているものを示す1行で表示されます。クリックするとその下に選択肢が開き、1つを選ぶと閉じます。切り取りとコピーは⌘Xと⌘C（WindowsではCtrl+XとCtrl+C）で行うか、選択範囲のメニューから選びます。
+原子や結合を右クリックすると、その原子や結合に対する操作のメニューが開きます。上にアイコンの列、その下に項目の一覧が並びます。アイコンにポインターを合わせると、その名前が表示されます。メニューには、最初の行に表示される対象に対する操作だけが並びます。右クリックした原子や結合は選択された状態になり、最初の行には、1つなら「This atom」、複数の原子を選択した中の1つを右クリックした場合は「3 atoms」のように表示されます。このときのメニューは原子のメニューで、選択したそれぞれの原子に対して操作します。複数の結合を選択した場合も同じように結合のメニューになります（「2 bonds」）。構造式の一部の原子と結合を一緒に選択した場合（「1 atom, 2 bonds」など）は、そのすべてに対して操作する1つのメニューになり、「Charge one up」「Charge one down」、結合の種類、「Clean up this part」「Colour…」「Delete」「Unpaired electron」「Magnification」「Weight」「Label weight」が並びます。構造式全体を選択している場合は、構造式のメニューになり、「This structure」や「3 structures」と表示されます。それ以外の種類の異なる対象を選択している場合（「3 atoms, 2 arrows」など）は、それ専用のメニューになります。「Label side」のように複数の中から1つを選ぶ項目は、いま選ばれているものを示す1行で表示されます。クリックするとその下に選択肢が開き、1つを選ぶと閉じます。切り取りとコピーは⌘Xと⌘C（WindowsではCtrl+XとCtrl+C）で行うか、選択範囲のメニューから選びます。
 
-- 原子：アイコンは「Charge one up」「Charge one down」「Electron-pushing arrow」「Fishhook arrow」「Arrow between atoms」「Colour…」「Delete atom」です。一覧には「Edit label」「Label side」（ラベルを書く側を選べる場合）「Chain from here」（その原子にまだ結合を追加できる場合）「Unpaired electron」と、立体中心になりうる原子では「Show R/S」があります。
-- 結合：アイコンは、結合の種類を表す「Single bond」「Double bond」「Triple bond」「Wedge」「Hashed wedge」と、それに続く「More kinds of bond」です。結合の現在の種類のアイコンは、結合の向きどおりに描かれています。このアイコンをもう一度選ぶと、くさび形結合の細い端が反対側の原子に移り、二重結合は2本目の線の位置が移ります。複数の結合を選択している場合は、選んだ種類がすべての結合に設定されます。「More kinds of bond」を選ぶと2段目が開き、「Wavy bond」「Bold bond」「Bold dashed bond」「Dashed bond」「Dative bond」が並びます。最後のアイコンは「Colour…」と「Delete bond」です。一覧には「Electron-pushing arrow」「Fishhook arrow」「Arrow between atoms」と、ほかの結合と交差する結合では「Crossing」（「In front」「Behind」「No gap」）があります。
-- 環の内側：「Colour…」と、いす形に描き直せる環では「Draw as chair」、いす形では「Flip chair」、奥行きを付けて描いた環では「Draw flat」があります。いずれもその環だけに働き、ほかの環は描き方が変わりません（[いす形](#projections)）。
-- 全体を選択した構造式（長押しするか、四角形の範囲選択で囲みます）：アイコンは「Clean up this structure」「3D structure」「Colour…」「Cut」「Copy」「Delete structure」です。一覧には「Clean up with options」（[構造式を整える](#clean-up)）「Add text」「Magnification」「Copy as SMILES」「Export…」「Turn over left to right」「Turn over top to bottom」「Slide around this」「Box around this」「Save as abbreviation…」と、「Flip chair」など、その構造式に応じた項目があります。構造式の横の空白部分を右クリックしても同じメニューが開き、最初に「Paste」が並びます。
+- 原子：アイコンは「Charge one up」「Charge one down」「Electron-pushing arrow」「Fishhook arrow」「Arrow between atoms」「Colour…」「Delete atom」です。一覧には「Edit label」「Label side」（ラベルを書く側を選べる場合）「Label weight」（ラベルがある場合）「Chain from here」（その原子にまだ結合を追加できる場合）「Unpaired electron」と、立体中心になりうる原子では「Show R/S」があります。
+- 結合：アイコンは、結合の種類を表す「Single bond」「Double bond」「Triple bond」「Wedge」「Hashed wedge」と、それに続く「More kinds of bond」です。結合の現在の種類のアイコンは、結合の向きどおりに描かれています。このアイコンをもう一度選ぶと、くさび形結合の細い端が反対側の原子に移り、二重結合は2本目の線の位置が移ります。複数の結合を選択している場合は、選んだ種類がすべての結合に設定されます。「More kinds of bond」を選ぶと2段目が開き、「Wavy bond」「Bold bond」「Bold dashed bond」「Dashed bond」「Dative bond」が並びます。最後のアイコンは「Colour…」と「Delete bond」です。一覧には「Electron-pushing arrow」「Fishhook arrow」「Arrow between atoms」「Weight」と、ほかの結合と交差する結合では「Crossing」（「In front」「Behind」「No gap」）があります。
+- 環の内側：「Colour…」「Weight」と、いす形に描き直せる環では「Draw as chair」、いす形では「Flip chair」、奥行きを付けて描いた環では「Draw flat」があります。いずれもその環だけに働き、ほかの環は描き方が変わりません（[いす形](#projections)）。
+- 全体を選択した構造式（長押しするか、四角形の範囲選択で囲みます）：アイコンは「Clean up this structure」「3D structure」「Colour…」「Cut」「Copy」「Delete structure」です。一覧には「Clean up with options」（[構造式を整える](#clean-up)）「Add text」「Magnification」「Weight」「Label weight」「Copy as SMILES」「Export…」「Turn over left to right」「Turn over top to bottom」「Slide around this」「Box around this」「Save as abbreviation…」と、「Flip chair」など、その構造式に応じた項目があります。構造式の横の空白部分を右クリックしても同じメニューが開き、最初に「Paste」が並びます。
+
+### 一部を目立たせる {#weight}
+
+反応で変化する部分など、構造式の一部を目立たせるには、その原子と結合を選択し、そのうちの1つを右クリックして「Weight」を選びます。結合の太さをポイント（pt）単位の数値で入力すると、入力に合わせて構造式の表示が変わります。Enterを押すか、ほかの場所をクリックすると確定し、Escapeを押すと元の太さに戻ります。「Regular」を選ぶか、入力欄を空にすると、描画スタイルの太さになります。選択した結合の太さがそろっていない場合は「Mixed」と表示され、入力した数値がすべての結合に設定されます。
+
+その下の「Label weight」では、選択したラベルを「Regular」（標準）と「Bold」（太字）から選びます。どちらの項目も、全体を選択した構造式のメニューにあります。1本の結合と環の内側では「Weight」、ラベルのある1つの原子では「Label weight」が表示されます。
+
+太さで変わるのは見た目だけで、SMILES、MOLファイル、立体化学は変わりません。結合の種類の1つである「Bold bond」は、これとは別のものです。「Bold bond」は結合が手前側にあることを表し、「Weight」の項目はありません。通常の結合を同じ太さにすると、見た目では区別できません。誤解されるおそれがある場合は、それより細くしてください。
+
+太さは0.1から8ポイントまで設定できます。くさび形結合、破線のくさび形結合、波線や破線の結合では、線どうしが重ならず、くさび形に見える範囲の太さまで設定できます。設定した太さと太字のラベルは、構造式を動かしても、コピーしても、整えても変わりません。描画スタイルに合わせて描かれ、文書に貼り付けた画像でも同じ太さで表示されます。
 
 ## 電子の動きを示す矢印 {#electron-arrows}
 
