@@ -1282,7 +1282,11 @@ they hang from.
   whichever its bonds lie nearer to, for every metal (`LayoutAtom.fourForm`):
   drawn upright, it is held upright; drawn as an X, it is never turned
   upright, held to the X only where it would be anyway and otherwise left
-  as drawn. A drawing nobody made - a step's structure, a molecule in 3D
+  as drawn. One bound to a pi system's centre or to another metal is laid
+  out with its cross on any step of the lattice, and so is read by those
+  steps, 30 degrees apart, and by its donors other than that centre:
+  Zeise's anion and (butadiene)Fe(CO)3 cleaned up twice are the drawing
+  the first Clean-up made. A drawing nobody made - a step's structure, a molecule in 3D
   drawn as a formula, a SMILES's - is laid out as new: its metal by the
   rule above, not in whichever form its coordinates happen to have, nor
   with its donors opposite each other as they happen to lie there

@@ -3,7 +3,7 @@
  * and never refused as a part; a part picked is the same atoms after as before; and a drawing cleaned up already is left as it is, with no undo step (docs/EDITOR-2D.md, *Clean-up*).
  */
 import { describe, expect, it, vi } from "vitest";
-import { createWorkspaceDocument, relayout } from "../document";
+import { bindRing, createWorkspaceDocument, relayout } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import type { Model } from "../store/types";
 import { styleOf } from "../../../../lib/chem/style";
@@ -318,6 +318,36 @@ describe("Clean-up of what is cleaned up already", () => {
       const moved = middle();
       expect(moved[0] - at[0]).toBeCloseTo((5 + 0.2 / drawn.atoms.length) * L, 6);
       expect(moved[1]).toBeCloseTo(at[1], 6);
+    });
+  }
+
+  // (known answers, each ligand drawn beside its metal and bound to it by hand: the first two drawn another way at the second Clean-up,
+  //  the metal's cross, laid out 30 degrees round, read as an X; the nickel further along the page at every one, its allyls' centres left
+  //  behind as they were set)
+  for (const [name, core, ligand, on, times] of [
+    ["Zeise's anion", "Cl[Pt-](Cl)Cl", "C=C", [0, 1], 1],
+    ["(butadiene)Fe(CO)3", "[O+]#[C-][Fe]([C-]#[O+])[C-]#[O+]", "C=CC=C", [0, 1, 2, 3], 1],
+    ["bis(allyl)nickel", "[Ni]", "C=C[CH2]", [0, 1, 2], 2],
+  ] as const) {
+    it(`moves nothing and makes no undo step where a ligand was bound by hand: ${name}, in three orders of its atoms`, async () => {
+      for (const order of [0, 1, 2]) {
+        const p = await page(core);
+        const metal = p.model().atoms.find((a) => ["Pt", "Fe", "Ni"].includes(a.el))!.id;
+        for (let i = 0; i < times; i++) {
+          const was = new Set(p.model().atoms.map((a) => a.id));
+          p.store.getState().pasteModel(withoutStereoOpen(await structureFromSmiles(ligand, styleOf(p.doc.getState().style))));
+          const put = p.model().atoms.filter((a) => !was.has(a.id)).map((a) => a.id);
+          p.doc.edit("bind", (d) => bindRing({ ...d, model: { ...d.model, atoms: d.model.atoms.map((a) => (put.includes(a.id) ? { ...a, x: a.x + (i ? -7 : 7) * L } : a)) } }, metal, on.map((k) => put[k])));
+        }
+        p.doc.edit("order", (d) => ({ ...d, model: { atoms: d.model.atoms.map((_, i, all) => all[(i * [1, all.length - 1, 1][order] + [0, 0, 3][order]) % all.length]), bonds: d.model.bonds } }));
+        expect(p.model().bonds.filter((b) => b.endpoints)).toHaveLength(times);
+        p.selectAll();
+        await p.clean();
+        const [steps, drawn] = [p.steps(), p.model()];
+        for (let i = 0; i < 2; i++) await p.clean();
+        expect(p.steps()).toBe(steps);
+        expect(p.model()).toBe(drawn);
+      }
     });
   }
 

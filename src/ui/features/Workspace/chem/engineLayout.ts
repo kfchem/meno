@@ -306,14 +306,19 @@ export function layoutJob(part: Model, given: ReadonlySet<number> = new Set(), u
       }
     }
     if (donors.slice(1).some((d) => reached.has(d))) return;
-    const off = (offset: number) =>
-      mine.reduce((sum, k) => {
-        const b = drawing.bonds[k];
-        const o = part.atoms[b.a === i ? b.b : b.a];
+    // (bound to a pi system's centre or to another metal, it is laid out with its cross on any step of the lattice, 30 degrees apart, as
+    //  `relayoutFrom` lets it be: read by those steps, by its other donors - the centre lies where its pi system is - so that the
+    //  drawing Clean-up made is read as the form it was made in, and made the same again)
+    const star = (d: number) => readAs(part.atoms[d]) === "*";
+    const onSteps = donors.some((d) => star(d) || drawnRoundMetal.has(readAs(part.atoms[d])));
+    const off = (offset: number, step: number) =>
+      donors.reduce((sum, d) => {
+        if (star(d)) return sum;
+        const o = part.atoms[d];
         const t = (ownMath.atan2(o.y - a.y, o.x - a.x) * 180) / Math.PI - offset;
-        return sum + Math.abs(t - 90 * Math.round(t / 90));
+        return sum + Math.abs(t - step * Math.round(t / step));
       }, 0);
-    fourForm.set(i, off(45) < off(0) ? "x" : "cross");
+    fourForm.set(i, off(45, 90) < off(0, onSteps ? 30 : 90) ? "x" : "cross");
   });
   // A wedge at an atom that could be a stereocentre, but says nothing the
   // engine can take: laid out, it would be lost, so it is not laid out.
@@ -972,7 +977,7 @@ function poseAllyls(
       if (i != null) atoms[i] = { ...atoms[i], ...move(atoms[i]) };
     }
     for (const h of added) if (ligand.has(h.on)) Object.assign(h, move(h));
-    posed.push({ metal: sys.metal, chain, ligand: [...ligand], u });
+    posed.push({ metal: sys.metal, chain, ligand: [...ligand, ...(sys.star != null ? [sys.star] : [])], u });
     if (sys.star != null && at.has(sys.star)) {
       const [f1, fm, f2] = chain.map(p);
       atoms[at.get(sys.star)!] = { ...atoms[at.get(sys.star)!], ...allylCurve(f1, fm, f2).middle };
@@ -981,7 +986,7 @@ function poseAllyls(
   return posed;
 }
 
-/** An η3-allyl `poseAllyls` posed: its metal, its chain, the ligand it is part of, and the way from the metal to it. */
+/** An η3-allyl `poseAllyls` posed: its metal, its chain, the ligand it is part of - its star with it - and the way from the metal to it. */
 type Posed = { metal: number; chain: number[]; ligand: number[]; u: { x: number; y: number } };
 
 /**
