@@ -746,7 +746,9 @@ What is left before the editor counts as finished, and in what order, is in
   text as it was placed. The faces are handed in - by the app from its own
   files (`ui/fonts/embeddableFaces.ts`), by the figure scripts from the
   same files (`scripts/fonts/embeddableFaces.ts`) - and `lib/chem` stays
-  pure. A typeface picked from the computer's own is only named.
+  pure. A typeface picked from the computer's own is only named. An SVG
+  that is itself made a bitmap - a copied PNG - has its letters drawn as
+  shapes in place of text (`lib/chem/svgOutlines.ts`; docs/FILE-IO.md).
 - **Bold and italic**: a run set bold, italic or both - a word's, a label's
   prefix, R, S, E or Z - is drawn in the typeface's own file of it: Meno's
   own for IBM Plex Sans, the system's for one of the system's (`font_file`),

@@ -4,8 +4,10 @@ import { NOMINAL_BOND_LENGTH } from "../../../lib/chem/acs";
 import { openFont } from "../../../lib/chem/fontSubset";
 import { ACS_1996, MENO, type DrawingStyle } from "../../../lib/chem/style";
 import { registerEmbeddableFace } from "../../../lib/chem/svgFonts";
-import { registerGlyphs, type GlyphSource } from "../../../lib/chem/labelFonts";
-import { drawingSvg } from "./fileActions";
+import { addFallbackGlyphs, labelFont, readGlyphs, registerCut, registerGlyphs, STAND_IN, THICKENED, type GlyphSource } from "../../../lib/chem/labelFonts";
+import { readKerning } from "../../../lib/chem/kerning";
+import { drawingLayout, drawingSvg } from "./fileActions";
+import { createSVG, HALO_EMS } from "../../../lib/chem/layout2d";
 
 type Page = Parameters<typeof drawingSvg>[0];
 const L = NOMINAL_BOND_LENGTH;
@@ -108,5 +110,79 @@ describe("a picture carries the letters it uses", () => {
   it("limits each face to the letters it holds, so that two pictures in one page add up", () => {
     const svg = drawingSvg(scheme({ over: "Et3N", under: "CH2Cl2" }), aromatic, meno, true);
     expect(svg).toMatch(/unicode-range:U\+32-33,U\+43,U\+45,U\+48,U\+4E-4F,U\+6C,U\+74\}/);
+  });
+});
+
+describe("a picture made a bitmap has its letters drawn, not text", () => {
+  const read = async (path: string) => {
+    const { parse } = await import("opentype.js/dist/opentype.mjs");
+    const b = readFileSync(new URL(path, import.meta.url));
+    const bytes = b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer;
+    return readGlyphs(parse(bytes, { lowMemory: true }), readKerning(bytes));
+  };
+  beforeAll(async () => {
+    registerGlyphs("IBM Plex Sans", await read("../../../../src-tauri/resources/fonts/IBMPlexSans-Regular.ttf"));
+    registerCut("IBM Plex Sans", { bold: true }, await read("../../../../src-tauri/resources/fonts/IBMPlexSans-Bold.ttf"));
+    addFallbackGlyphs(await read("../../../assets/fonts/IBMPlexSansJP-Regular.ttf"));
+  });
+  const meno: DrawingStyle = { ...MENO, fontFamily: "IBM Plex Sans" };
+  /** The shapes of letters in an SVG: their path data, and how each is painted. */
+  const shapes = (svg: string) => [...svg.matchAll(/<path d="([^"]*[QC][^"]*)" (fill="[^"]*" stroke="[^"]*"(?: stroke-width="([^"]+)")?[^/]*) \/>/g)].map((m) => ({ d: m[1], paint: m[2], width: Number(m[3] ?? 0) }));
+  const glyphs = (d: string) => d.split("Z").length - 1;
+
+  it("holds no text and no typeface, so nothing is waited for: labels, words, Japanese ones beside a typeface that has none", () => {
+    const page = scheme({ over: "\u53CE\u7387 82%", under: "\u6C34, rt" });
+    const svg = drawingSvg(page, aromatic, meno, "drawn");
+    expect(svg).not.toMatch(/<text|<tspan|@font-face|font-family/);
+    // (the same words, kept as text where the picture is a file)
+    for (const as of [true, false]) expect(drawingSvg(page, aromatic, meno, as)).toMatch(/<text [^>]*>\u6C34/);
+  });
+
+  it("draws each letter's own shape at the place the text would set it", () => {
+    const page: Page = { atoms: [], bonds: [], captions: [{ id: 8, x: 2, y: 3, text: "\u6C34o" }] };
+    const [x, y, size] = / x="([^"]+)" y="([^"]+)"[^>]*font-size="([^"]+)"[^>]*>\u6C34/.exec(drawingSvg(page, aromatic, meno))!.slice(1).map(Number);
+    const font = labelFont("IBM Plex Sans");
+    const [{ d }, ...others] = shapes(drawingSvg(page, aromatic, meno, "drawn"));
+    expect(others).toEqual([]);
+    expect(glyphs(d)).toBe(["\u6C34", "o"].reduce((k, ch) => k + font.outline(ch)!.filter((c) => c.type === "Z").length, 0));
+    const first = font.outline("\u6C34")![0] as { x: number; y: number };
+    const [px, py] = /^M(\S+) ([^A-Z]+)/.exec(d)!.slice(1).map(Number);
+    expect(px).toBeCloseTo(x + first.x * size, 4);
+    expect(py).toBeCloseTo(y + first.y * size, 4);
+  });
+
+  it("draws a bold word in the typeface's own bold, and a letter that has none thickened as on the page", () => {
+    const page = scheme({ over: "", under: "" });
+    const words: Page["captions"] = [{ id: 8, x: 0, y: 5 * L, text: "o\u6C34", marks: [{ from: 0, to: 2, bold: true }] }];
+    const svg = drawingSvg({ ...page, captions: words }, aromatic, meno, "drawn");
+    const thick = shapes(svg).filter((s) => s.width);
+    expect(thick).toHaveLength(1);
+    const size = Number(/font-size="([^"]+)"[^>]*font-weight="bold"/.exec(drawingSvg({ ...page, captions: words }, aromatic, meno))![1]);
+    expect(thick[0].width).toBeCloseTo(2 * THICKENED * size, 10);
+    expect(glyphs(thick[0].d)).toBe(labelFont("IBM Plex Sans").outline("\u6C34")!.filter((c) => c.type === "Z").length);
+  });
+
+  it("lays the ground round R and S under their letters, as far out as the canvas does", () => {
+    const { layout, opts } = drawingLayout({ atoms: [], bonds: [], captions: [{ id: 8, x: 0, y: 0, text: "Rs" }] }, aromatic, meno);
+    const [t] = layout.texts;
+    const svg = createSVG({ ...layout, texts: [{ ...t, halo: "#ffffff" }] }, opts, "drawn");
+    const [ground, letters, ...others] = shapes(svg);
+    expect(others).toEqual([]);
+    expect(ground.d).toBe(letters.d);
+    const size = Number(/font-size="([^"]+)"/.exec(createSVG(layout, opts))![1]);
+    expect(ground.paint).toMatch(/^fill="none" stroke="#ffffff" stroke-width="[^"]+" stroke-linejoin="round"$/);
+    expect(ground.width).toBeCloseTo(2 * HALO_EMS * size, 10);
+    expect(letters.paint).toMatch(/stroke="none"$/);
+  });
+
+  it("leaves words with a letter no typeface has - an emoji - as text, whole, for the computer's own, and carries no typeface for them", () => {
+    const page = scheme({ over: "stir \u{1F9EA} \u6C34", under: "rt" });
+    const svg = drawingSvg(page, aromatic, meno, "drawn");
+    const texts = (of: string) => of.match(/<text [^>]*>.*?<\/text>/g) ?? [];
+    expect(texts(svg)).toEqual(texts(drawingSvg(page, aromatic, meno)).filter((t) => t.includes("\u{1F9EA}")));
+    expect(texts(svg)).toHaveLength(1);
+    expect(svg).not.toContain("@font-face");
+    expect(shapes(svg).length).toBeGreaterThan(1);
+    expect(labelFont("IBM Plex Sans").shown("\u{1F9EA}")).toBe(STAND_IN);
   });
 });

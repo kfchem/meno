@@ -23,7 +23,8 @@ import { asBonds, bondLinePtOf, fillOutline, flattenedCurve, lineWidthOf, outlin
 import { inkColour, inkWidth, markerColour, MARKER_OPACITY, strokeOutline, strokesBounds } from "../../../lib/chem/ink";
 import { setInUse } from "../../../lib/chem/palette";
 import { embeddableFacesReady } from "../../fonts/embeddableFaces";
-import { createSVG, HALO_EMS, labelBox, labelSetOf, measureLabelBox, SolidsNotDrawn, textSize, type Layout, type LayoutOptions, type MeasureMark } from "../../../lib/chem/layout2d";
+import { createSVG, HALO_EMS, labelBox, labelSetOf, measureLabelBox, SolidsNotDrawn, textSize, type Layout, type LayoutOptions, type MeasureMark, type SvgLetters } from "../../../lib/chem/layout2d";
+import { withLetters } from "./utils/withLetters";
 import { arrowsWithWords, wordsSet } from "../../../lib/chem/captions";
 import { arrowsOfCycles, cycleThings } from "./utils/cycles";
 import { withRingStars, writeMolfile, writeMolfile3d, writeSdf, type Atom3D } from "../../../lib/chem/molWriter";
@@ -933,14 +934,15 @@ export function drawingLayout(
 /**
  * The drawing as SVG (drawingLayout). Molecules in 3D are in a picture only
  * as drawn (`seenDrawingSvg`): here, refused (lib/chem/layout2d
- * `SolidsNotDrawn`). With `embedFonts` - a file that is written - the
+ * `SolidsNotDrawn`). With `letters` true - a file that is written - the
  * picture carries the letters it uses of the typefaces Meno ships
  * (lib/chem/svgFonts), which the faces handed in (ui/fonts/embeddableFaces)
- * make possible.
+ * make possible; with "drawn" - one that is made a bitmap - they are shapes
+ * (lib/chem/svgOutlines).
  */
-export function drawingSvg(model: Drawn, aromatic: PictureState, style: DrawingStyle, embedFonts = false): string {
+export function drawingSvg(model: Drawn, aromatic: PictureState, style: DrawingStyle, letters: SvgLetters = false): string {
   const { layout, opts } = seenLayout(model, aromatic, style);
-  return createSVG(layout, opts, embedFonts);
+  return createSVG(layout, opts, letters);
 }
 
 /** The drawing laid out as a picture lays it out (drawingLayout): of a stack, the one it shows - of a stack of drawings, the record (utils/stacks). */
@@ -956,13 +958,14 @@ function seenLayout(model: Drawn, aromatic: PictureState, style: DrawingStyle) {
  * step at a time, the page drawn between steps. Where they cannot be drawn,
  * refused (`SolidsNotDrawn`).
  */
-export async function seenDrawingSvg(model: Drawn, aromatic: PictureState, style: DrawingStyle, embedFonts = false, dpi: number = useAppSettings.getState().pictures.dpi): Promise<string> {
+export async function seenDrawingSvg(model: Drawn, aromatic: PictureState, style: DrawingStyle, letters: SvgLetters = false, dpi: number = useAppSettings.getState().pictures.dpi): Promise<string> {
   // (a value's chip is as wide as its words in the app's typeface: ready to measure them)
   await plexReady();
-  const { layout, opts, reach } = seenLayout(model, aromatic, style);
+  const lay = () => seenLayout(model, aromatic, style);
+  const { layout, opts, reach } = letters === "drawn" ? await withLetters(lay) : lay();
   const drawn = await solidsDrawnInSteps(seenOnly(model.molecules3d ?? []), layout, style3dOf(aromatic), dpi, reach).catch(() => null);
   if (drawn) await solidsImageOn(drawn, layout);
-  return createSVG(layout, opts, embedFonts);
+  return createSVG(layout, opts, letters);
 }
 
 /**

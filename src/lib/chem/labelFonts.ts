@@ -1,3 +1,4 @@
+import * as ownMath from "../ownMath";
 import { inkHull, type GlyphCommand, type GlyphPoint } from "./glyphHull";
 import type { Kerning } from "./kerning";
 
@@ -41,12 +42,23 @@ export interface GlyphSource {
   hull(ch: string): GlyphPoint[];
   /** How much nearer (below 0) or farther a letter is drawn for coming after another, both its own, in ems; unset where that is not known, as of a table written ahead of time. */
   kern?(left: string, right: string): number;
+  /** What a letter is drawn with, in ems, y down as font readers give it: nothing drawn for a space, or a letter the file holds only as a picture; unset for a table written ahead of time, which has none. */
+  outline?(ch: string): readonly GlyphCommand[];
   /** The height of a capital letter. */
   readonly capHeight: number;
 }
 
 /** How letters are set other than upright and regular: bold, italic, or both. */
 export type Cut = { bold?: boolean; italic?: boolean };
+
+/**
+ * How an upright letter is drawn that stands in for a cut's, for want of
+ * one of its own: how far it leans for an italic - to the right, for each
+ * step up; about a sans-serif italic's slant - and how far out its ink is
+ * thickened for a bold, in ems, as Markdown's strong words are.
+ */
+export const LEANED = ownMath.tan((12 * Math.PI) / 180);
+export const THICKENED = 0.035;
 
 /** A typeface, letter by letter, from wherever each letter comes from. */
 export interface LabelFont {
@@ -58,6 +70,8 @@ export interface LabelFont {
   /** Where the canvas draws each letter of a text set in one run, and its end: see `letterPlaces`. Unset until the typeface's file has been read. */
   places?(text: string): number[];
   hull(ch: string): GlyphPoint[];
+  /** What a letter is drawn with on the canvas, in ems, y down: from the typeface's own file - the default typeface's, where it has none - or a fallback's; undefined where no file read has the letter. */
+  outline(ch: string): readonly GlyphCommand[] | undefined;
   /** A text as it is drawn: each letter none of its sources has as `STAND_IN`, the marks and joiners that come with one left out - as it is measured. */
   shown(text: string): string;
   /** Its own letters for a cut, once their file has been read (`registerCut`); itself, where they have not been or it has none: its upright letters are then thickened, or leaned. */
@@ -150,14 +164,16 @@ export type ReadFont = {
 /** A font file as a source: every character it has, worked out when first asked for - and, with the file's kerning (./kerning), how its letters stand together. */
 export function readGlyphs(font: ReadFont, kerning?: Kerning): GlyphSource {
   const upem = font.unitsPerEm;
-  const cache = new Map<string, { advance: number; hull: GlyphPoint[] }>();
+  const cache = new Map<string, { advance: number; hull: GlyphPoint[]; outline: readonly GlyphCommand[] }>();
   const glyph = (ch: string) => {
     let g = cache.get(ch);
     if (!g) {
       const found = font.charToGlyph(ch);
+      const outline = ch.trim() === "" ? [] : found.getPath(0, 0, 1).commands;
       g = {
         advance: (found.advanceWidth ?? 0) / upem,
-        hull: ch.trim() === "" ? [] : inkHull(found.getPath(0, 0, 1).commands),
+        hull: outline.length ? inkHull(outline) : [],
+        outline,
       };
       cache.set(ch, g);
     }
@@ -168,6 +184,7 @@ export function readGlyphs(font: ReadFont, kerning?: Kerning): GlyphSource {
     has: (ch) => font.charToGlyphIndex(ch) > 0,
     advance: (ch) => glyph(ch).advance,
     hull: (ch) => glyph(ch).hull,
+    outline: (ch) => glyph(ch).outline,
     ...(kerning ? { kern: (left: string, right: string) => kerning(font.charToGlyphIndex(left), font.charToGlyphIndex(right)) / upem } : {}),
   };
 }
@@ -264,6 +281,8 @@ function lettersOf(family: string, upright: readonly GlyphSource[], cut: LabelFo
   const file = upright.find((s) => s.kern);
   const home = own ?? file;
   const files = [...(own ? [own] : []), ...(file ? [file] : []), ...fallbacks];
+  // (a typeface with no file to be had is drawn from the default one's, where the letters are drawn: ui/fonts/typefaces)
+  const drawing = file ? files : [...(families.get(key(DEFAULT_LABEL_FAMILY)) ?? []), ...files];
   const drawnFrom = (ch: string) => files.find((s) => s.has(ch));
   // (as the text renderer sets a run: each letter from the first file that has it, white space from the file of the
   // letter before it - a Japanese word's from the Japanese one - and letters of one file, next to one another, kerned)
@@ -301,6 +320,7 @@ function lettersOf(family: string, upright: readonly GlyphSource[], cut: LabelFo
       const c = as(ch);
       return c ? pick(c).hull(c) : [];
     },
+    outline: (ch) => drawing.find((s) => s.outline && s.has(ch))?.outline?.(ch),
     shown: (text) => (standing ? [...text].map(as).join("") : text),
     ...(home?.kern ? { places } : {}),
     cut,
