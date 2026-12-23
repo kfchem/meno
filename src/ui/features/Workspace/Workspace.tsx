@@ -2,6 +2,7 @@ import { onSearchEnded } from "./utils/searchEnded";
 import RoleOffer from "./RoleOffer";
 import { conformersOffered, joinKnownNot, joinOffered } from "./utils/asConformers";
 import IconTips from "./components/IconTips";
+import { cardBeside, EXPORT_CARD_W, type CardBeside } from "./components/cardBeside";
 import { noPluginSaid, useRoleOffer } from "../../../lib/roles/worker";
 import { canvasAlerts } from "./utils/alerts";
 import { bondKindMenu } from "./utils/bondKinds";
@@ -66,6 +67,7 @@ import { pageEvents } from "./utils/pageEvents";
 import DocumentStylePanel from "./DocumentStylePanel";
 import ArrowStylePanel from "./ArrowStylePanel";
 import SaveAbbreviationPanel from "./SaveAbbreviationPanel";
+import { useSaveKey } from "./saveKey";
 import SaveTemplatePanel from "./SaveTemplatePanel";
 import { templateSelected, type TemplateOf } from "./utils/templates";
 import { abbreviationFromSelection } from "./chem/abbreviationFromSelection";
@@ -77,6 +79,8 @@ import { xyzLeavesOut } from "../../../lib/chem/xyzWriter";
 import OrdersCard from "./OrdersCard";
 import ProtonationCard from "./ProtonationCard";
 import { addHydrogensAsChosen, addHydrogensFromDictionary, keptAsDictionary, protonationOf, useProtonationMark, type Protonation } from "./chem/protonate";
+import { addChainHydrogens, canAddToChains, canBeWholeWithoutH, chainsAsked, type ChainsAsked } from "./chem/chainProtonation";
+import ChainHydrogensCard from "./ChainHydrogensCard";
 import { canAddHydrogens, canAskDictionary, canGiveOrders, estimateOrders, hydrogensWaitForOrders, ordersFromDictionary, ordersFromSmiles, useBondOrders } from "./chem/bondOrders";
 import { isSkeleton } from "./utils/completeness";
 import { labelTextOf } from "./utils/labelTyping";
@@ -162,7 +166,6 @@ import {
   isSelectAllKey,
   IS_MAC,
   presentIntent,
-  saveIntent,
   shortcutLabel,
 } from "../../../lib/doc/shortcuts";
 import { chemWorker, useChem } from "../../../lib/roles/worker";
@@ -686,6 +689,11 @@ function WorkspaceContent({
     adding.current = addingHydrogens;
   }, [addingHydrogens]);
   const markProtonated = useCallback((atoms: number[] | null) => useProtonationMark.getState().mark(atoms && protonating ? { id: protonating.id, atoms } : null), [protonating]);
+  // a PDB entry's chains' hydrogens, added as the chemist chooses, kind of residue by kind of residue - as one undo step
+  const [askingChains, setAskingChains] = useState<ChainsAsked | null>(null);
+  // (one function always: the card listens for Escape by it, and one made anew as that key also lets go of what is selected would miss it)
+  const shutChains = useCallback(() => setAskingChains(null), []);
+  const markChains = useCallback((atoms: number[] | null) => useProtonationMark.getState().mark(atoms && askingChains ? { id: askingChains.id, atoms } : null), [askingChains]);
   // a PDB entry's residues given their orders from the wwPDB's dictionary - as one undo step
   const lookUpComponents = useCallback(
     async (id: number) => {
@@ -1426,6 +1434,7 @@ function WorkspaceContent({
     setCornersCard(null);
     setNaming(null);
     setGivingOrders(null);
+    setAskingChains(null);
     // (not while its hydrogens are being added: they would be added after it had gone)
     if (!adding.current) setProtonating(null);
   }, [talking]);
@@ -1733,12 +1742,22 @@ function WorkspaceContent({
           ? {
               onAddHydrogens: () => {
                 setProtonatingTurn((n) => n + 1);
+                setAskingChains(null);
                 setProtonating(protonationOf(menuMolecule, menuAtom3d));
               },
             }
           : {}),
-        // (a skeleton that has no hydrogens to add - carbon dioxide's atoms, say, where Meno could not tell: whole, as the chemist says; never a PDB entry's chains)
-        ...(!menuMolecule.biopolymer && isSkeleton(menuMolecule)
+        // (its chains' own, on any atom of it but a ligand's)
+        ...(!menuPart && !addingHydrogens && canAddToChains(menuMolecule)
+          ? {
+              onAddToChains: () => {
+                setProtonating(null);
+                setAskingChains(chainsAsked(menuMolecule));
+              },
+            }
+          : {}),
+        // (a skeleton that has no hydrogens to add - carbon dioxide's atoms, say, where Meno could not tell: whole, as the chemist says; a PDB entry's chains, where they cannot be given theirs, and on any atom of it but a ligand's)
+        ...(!(menuMolecule.biopolymer && menuPart) && canBeWholeWithoutH(menuMolecule)
           ? { onWholeWithoutH: () => store.getState().changeMolecule3d("complete without hydrogens", menuMolecule.id, (m) => ({ ...m, wholeWithoutH: true })) }
           : {}),
         ...(resultsOn(menuMolecule.calc?.results, "list").length
@@ -2113,9 +2132,9 @@ function WorkspaceContent({
     setRendering({ ids: ms.map((m) => m.id), motions, surfaces: ms.some((m) => !!shownRow(m.id)?.surface) });
   };
   // Export: the kind and its options asked in a card over the canvas, then the file's name
-  const [exporting, setExporting] = useState<{ writers: Writer[]; from?: string; what: Holds; selected: number[]; part: { part: Drawn; ids3d: number[] } } | null>(null);
+  const [exporting, setExporting] = useState<{ writers: Writer[]; from?: string; what: Holds; selected: number[]; part: { part: Drawn; ids3d: number[] }; beside?: CardBeside } | null>(null);
   // (a card a menu's row opens holds the view where the menu had it, as the menu did: it goes back once the last of them has shut - menuRoom)
-  const cardOpen = holdingCardOpen({ ask3d, colourCard, coords, cornersCard, exporting, givingOrders, naming, pdfCard, protonating, rendering, inkMode, menu });
+  const cardOpen = holdingCardOpen({ ask3d, askingChains, colourCard, coords, cornersCard, exporting, givingOrders, naming, pdfCard, protonating, rendering, inkMode, menu });
   useEffect(() => (cardOpen ? menuAnchor.hold() : undefined), [cardOpen, menuAnchor]);
   // (a talk begun shuts Export's card and Render's: nothing over a talk, its keys the talk's)
   useEffect(() => {
@@ -2128,13 +2147,22 @@ function WorkspaceContent({
   // molecules in 3D - as Meno writes it, or a plugin added that writes
   // molecules in 3D, where it holds any (the maintainer, 2026-10-10: Export
   // is for the selection; the whole page, by Select all first)
-  const startExport = (taken: { part: Drawn; ids3d: number[] }) => {
+  const startExport = (taken: { part: Drawn; ids3d: number[] }, as?: string, beside?: CardBeside) => {
     const state = store.getState();
     const what = holdsOfDrawn(taken.part);
     const added = useReaders.getState().state;
     const theirs = what.solid ? pluginWriters(WRITER_PLUGINS.filter((p) => added[p.id] === "added")) : [];
-    setExporting({ writers: [...exportKinds(what).map((k) => WRITERS[k]), ...theirs], from: exportKindOf(state, what), what, selected: taken.ids3d, part: taken });
+    setExporting({ writers: [...exportKinds(what).map((k) => WRITERS[k]), ...theirs], from: as ?? exportKindOf(state, what), what, selected: taken.ids3d, part: taken, beside });
   };
+  // (asked for from outside the canvas: the rows chosen in the table of a PDF's compounds)
+  const exportAsk = useEditor((s) => s.exportAsk);
+  useEffect(() => {
+    if (!exportAsk) return;
+    store.getState().askExport(null);
+    const box = dropRef.current?.getBoundingClientRect();
+    startExport({ part: exportAsk.part, ids3d: [] }, exportAsk.as, exportAsk.by && box ? cardBeside(exportAsk.by, box, EXPORT_CARD_W) : undefined);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [exportAsk]);
 
   // What the workspace does as a whole - opening, saving as, fitting, R and
   // S, its texts, its style, its workflow - on the right-click menu on empty
@@ -2430,6 +2458,20 @@ function WorkspaceContent({
         )}
       </AnimatePresence>
       <AnimatePresence>
+        {askingChains && (
+          <ChainHydrogensCard
+            key={`chains-${askingChains.id}`}
+            asked={askingChains}
+            onCancel={shutChains}
+            onMark={markChains}
+            onAdd={(chosen) => {
+              addChainHydrogens(store, askingChains, chosen);
+              setAskingChains(null);
+            }}
+          />
+        )}
+      </AnimatePresence>
+      <AnimatePresence>
         {givingOrders && (
           <OrdersCard
             key="orders"
@@ -2466,6 +2508,7 @@ function WorkspaceContent({
             from={exporting.from}
             what={exporting.what}
             selected={exporting.selected}
+            beside={exporting.beside}
             known={(ids) => {
               const state = store.getState();
               const chosen = carriedOf(state).filter((_, i) => ids.includes(state.molecules3d[i].id));
@@ -3940,19 +3983,7 @@ function TabFiles({
   }, [ownTab, tabId, store]);
   // (where its workspace is saved, read as a file is opened: the same file opened again brings this tab forward)
   useEffect(() => (ownTab ? setSavedPathOf(tabId, () => store.getState().savedPath) : undefined), [ownTab, tabId, store]);
-  useEffect(() => {
-    if (!active) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      const intent = saveIntent(e);
-      // (the keys held: saved once, as they were pressed - and still not the webview's)
-      if (!intent && e.repeat && saveIntent({ key: e.key, ctrlKey: e.ctrlKey, metaKey: e.metaKey, shiftKey: e.shiftKey })) e.preventDefault();
-      if (!intent) return;
-      e.preventDefault();
-      void (intent === "save" ? save() : saveAs());
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [active, save, saveAs]);
+  useSaveKey(active, files);
   return <>{children(files)}</>;
 }
 

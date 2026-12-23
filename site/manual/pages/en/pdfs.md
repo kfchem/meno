@@ -15,7 +15,7 @@ How to put a paper on the page, read it beside your work, take its structures ou
 - With the pointer over a PDF shown full size, ← and → (or Page Up and Page Down) turn its pages. As the pointer rests on the top page its corners fold: click the right one for the next page, the left one for the page before.
 - *Previous page* and *Next page* are on its right-click menu too.
 - *Spread pages* lays its pages out side by side, and *Gather pages* stacks them again. Pages dragged to places of their own go back into rows with *Put pages in rows*.
-- With its pages spread, click a page to select it alone. Drag it, or press the arrow keys, to move it to a place of its own; it lines up with the other pages and with what is near it. Delete puts it back in its row. Click the PDF's name to select the whole PDF.
+- With its pages spread, click a page to select it alone. Drag it, or press the arrow keys, to move it to a place of its own; it lines up with the other pages and with what is near it. Delete puts it back in its row. *Cut* and *Copy* take the whole PDF, not the page alone. Click the PDF's name to select the whole PDF.
 
 ## Reading {#reading}
 
@@ -56,6 +56,21 @@ A paper names its compounds by numbers. Rest the pointer on one in the text - a 
 - While Meno reads a PDF’s pages for their numbers, a card in the bottom-right corner of the window says so, as "Reading paper.pdf" and "Page 12 of 40". When it is done, the card says so for a few seconds, with any pages that could not be read, and goes. Right-click the card to close it.
 
 The card comes in the reading column, and on a PDF shown full size on the page once its words are large enough to read.
+
+## All its compounds in one table {#compound-set}
+
+Right-click a PDF and choose *Compounds as a set*. Every structure Meno reads from its figures is put in a set beside the PDF, and the set opens as a table in the reading column: a row for each compound, with its numbers as the PDF prints them, its structure, its SMILES and the pages that draw it. The rows come as the pages are read.
+
+- Click a number or a page to see that place in the PDF.
+- A warning sign before a number says the row is to be checked; rest the pointer on it to see why. Compare the structure with the figure. When it is right, right-click one of its atoms or bonds on the page and choose *Checked against the figure*.
+- Figures that are pictures give no structures. The top of the table says how many there are, as "3 figures are pictures"; rest the pointer on it to see their pages.
+- To take a compound out, delete its structure on the page. It is not put back.
+
+Click rows to choose them (Shift and a click for a run of them, ⌘ or Ctrl and a click for one more). Then, at the top of the table:
+
+- *Put on the page* copies the rows chosen to a set of their own beside this one, in the table's order.
+- *Export…* writes the rows chosen, and *Export all…*, when none is chosen, every row. An *SD file* has a record for each compound, with its structure as it is drawn, its number, its pages, the PDF's name, and why it is still to be checked, if it is.
+- *Copy*, or *Copy all*, puts their numbers, SMILES and pages on the clipboard as text, to paste into a spreadsheet.
 
 ## Figures as pictures {#figures}
 

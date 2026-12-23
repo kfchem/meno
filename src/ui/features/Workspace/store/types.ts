@@ -31,6 +31,7 @@ import type { InkPen, InkStroke } from "../../../../lib/chem/ink";
 import type { EditorAtom } from "../../../../utils/importers";
 import type { FieldAim } from "../utils/fieldAim";
 import type { Tied } from "../utils/tiedSaying";
+import type { WordsEditor } from "../utils/wordsEditor";
 import type { GroupStructure } from "../../../../lib/chem/ligands";
 import type { Stroke, StrokeNode } from "../utils/stroke";
 import type { StyleChoice } from "../../../../lib/chem/style";
@@ -680,7 +681,7 @@ export type Molecule3D = {
   wholeWithoutH?: true;
   /**
    * The hydrogens its file left out, added - each part's (all of it; for a
-   * PDB entry, a ligand's), by its atoms then: as the chemist chose how it
+   * PDB entry, a ligand's, or its chains'), by its atoms then: as the chemist chose how it
    * is protonated ("chosen"), or as the CCD defines them ("dictionary").
    * Said over it, as they were not in its file (utils/completeness).
    */
@@ -689,8 +690,8 @@ export type Molecule3D = {
   ligandOrders?: Record<number, "assigned" | "dictionary" | "estimated">;
   /** The atoms of a PDB entry's ligands whose bonds' orders are still unknown, where others' were found. */
   unknownOrders?: number[];
-  /** A PDB entry's chains' bond orders, given residue by residue from the Chemical Component Dictionary: every residue of its chains'. */
-  chainOrders?: "dictionary";
+  /** A PDB entry's chains' bond orders, given residue by residue - every residue of its chains': from the Chemical Component Dictionary, or with their hydrogens as the chemist chose them (chem/chainProtonation). */
+  chainOrders?: "dictionary" | "chosen";
   /** How many of its file's frames were left out as it was read - cut short, or with an atom whose place does not read: said over it (utils/completeness `leftOutMark`). */
   framesLeftOut?: number;
   /** How many of its atoms stood in one place with another as it was read - a damaged file, or none of a molecule's: said over it (utils/completeness `TOGETHER_MARK`). */
@@ -1056,9 +1057,19 @@ export type WorkflowSet = {
   chart?: ChartValue | DiagramValue;
   /** A result set kept out of the workspace's file (*Don't keep in the file*): its members are not saved. */
   keep?: false;
+  /** A set of PDFs' compounds (docs/PDF.md, *A PDF's compounds as a set*): which, and what of them it has held (`CompoundsKept`). */
+  compounds?: CompoundsKept;
   /** A result set opened from a file that did not keep it: how many it held, and their collection's hash. */
   notKept?: { count: number; hash: string };
 };
+/**
+ * What a set of PDFs' compounds keeps beside its members: the PDFs it is
+ * filled from, by SHA-256 - none for a set of rows chosen from another's
+ * table, which is filled from none - and every place a row was put in it
+ * from (`put`: utils/compoundSetPage `placeKey`). A row put before that no
+ * member of it is was taken out by the chemist, and is not put again.
+ */
+export type CompoundsKept = { pdfs: string[]; put: string[] };
 /**
  * What a structure drawn that a step gave keeps of its own, as an entry
  * (lib/entry `Entry`) keeps it - the drawing itself its structure and its
@@ -1322,6 +1333,8 @@ export type Drawn = Model & {
    * (chem/schemeNumbers `file`): its scheme's, worked out on the whole page. Never kept or pasted; where none is given, the map's own alone.
    */
   mapNumbers?: Record<number, number[]>;
+  /** Of what is exported, the names of the PDFs on the page, by SHA-256: written with the compounds that came from them (utils/compoundItems). Never kept or pasted. */
+  pdfNames?: Record<string, string>;
 };
 
 export type EditorState = {
@@ -1425,6 +1438,12 @@ export type EditorState = {
    */
   menuAsk: { id: number; clientX: number; clientY: number; kind?: "atom" | "molecule3d" | "conversation"; link?: PdfLink } | null;
   askPdfMenu: (ask: { id: number; clientX: number; clientY: number; kind?: "atom" | "molecule3d" | "conversation"; link?: PdfLink } | null) => void;
+  /**
+   * What the canvas is asked to export from outside it - rows chosen in the table of a PDF's compounds - in its own card, a kind of
+   * file suggested (`as`): opened there, beside the button that asks (`by`, on the screen), and the ask gone.
+   */
+  exportAsk: { part: Drawn; as?: string; by?: { right: number; bottom: number } } | null;
+  askExport: (ask: EditorState["exportAsk"]) => void;
   /** The structures of these atoms said to have been checked against the figure they were read from, or not: one step to undo. */
   setFigureChecked: (atoms: readonly number[], checked: boolean) => void;
   /** Words being carried out of a PDF, as Meno's own, peeling off it. */
@@ -2067,9 +2086,11 @@ export type EditorState = {
    * from there - as if it had pressed there among them. `beyond`, new
    * words set on from a point as they grow - an arrow's far end - the gap
    * clear of it and of `clear` (lib/chem/cycle `wordsBeyond`) - the words,
-   * kept, those of the cycle's arrow `branch`.
+   * kept, those of the cycle's arrow `branch`. `words`, words saved as they
+   * were being written (Ctrl/Cmd+S) and written on: what they hold, their
+   * caret and what can be undone of them.
    */
-  captionEdit: { id: number | null; at: { x: number; y: number }; n?: number; drawn?: boolean; press?: CaptionPress; of?: CaptionOf; beyond?: WordsBeyond & { clear?: readonly { x: number; y: number }[] }; branch?: Caption["branch"] } | null;
+  captionEdit: { id: number | null; at: { x: number; y: number }; n?: number; words?: WordsEditor; drawn?: boolean; press?: CaptionPress; of?: CaptionOf; beyond?: WordsBeyond & { clear?: readonly { x: number; y: number }[] }; branch?: Caption["branch"] } | null;
   setCaptionEdit: (edit: EditorState["captionEdit"]) => void;
   /** The words being written, drawn in place of their caption's own: from now. */
   markCaptionDrawn: (n: number) => void;
@@ -2187,6 +2208,12 @@ export type EditorState = {
   /** A set round `frame`, as one step; its id. */
   /** Molecules in 3D put on the page as a set of their own, named `name`, its middle at `at` or the free space nearest it: one step. */
   placeAsSet: (ms: Omit<Molecule3D, "id" | "at">[], at: { x: number; y: number }, name?: string) => number | undefined;
+  /**
+   * Structures drawn on the page - the rows chosen in the table of a PDF's compounds, each by its atoms' ids, with its record - copied
+   * as a set of their own beside the set they are of (`from`), named `name`: to its right and level with its top, or the free space
+   * nearest there; one step (utils/compoundSetPage `chosenAsSet`). The set's id.
+   */
+  placeChosen: (from: { x1: number; y1: number }, chosen: readonly { ids: readonly number[]; record?: DrawnRecord }[], name: string) => number | undefined;
   /** A chemist's set named anew; an empty name takes its name away (*Input* again). */
   renameSet: (id: number, name: string) => void;
   /** A step's result set kept in the workspace's file, or not: one step. */

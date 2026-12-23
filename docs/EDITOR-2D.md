@@ -613,8 +613,8 @@ which looks like no other part of Meno and was not shown in every view).
 | The selection of several kinds - added to the menu of any thing in it, and of empty space | cut, copy, after the thing's own icons; where the thing's own items do not reach the selection, and on empty space: clean up, 3D, colour; Delete selection | copy as SMILES, export, render, line up (one row; two or more things), turn over left to right and top to bottom, slide around these, print frame around these, box around these, combine into one PDF, use as input, save as abbreviation, save as template - each where it applies |
 | Inside a ring, whatever is selected elsewhere | colour | draw as chair (a flat six-ring; or why not), flip chair (a chair), draw flat (a ring with depth) - that ring alone |
 | Empty space, nothing selected | paste, select all | new text (in a tab's own workspace), present (with slides), fit, the texts, find in PDFs, drawing style, run all (with steps), stop all (while one runs) |
-| A molecule in 3D - "This molecule": right-clicked off its atoms and bonds, on its mark, or on it selected whole | the other look, turn once, cut, copy; Delete molecule | in groups, each where it applies: its ribbon and its atoms shown or hidden (a PDB entry with chains; one row each); R/S and atom numbers of it, the kind of number (one row), all its conformers (or frames), frames are conformers; reset orientation, turn like its drawing; make it again, draw its formula, bond orders from the CCD (a PDB entry), from SMILES, estimated from distances (where they are unknown), add hydrogens, complete without hydrogens; join as conformers, lay out as a grid or stack again (one of a stack); its lists, its output; add text (where it has none of its own), render, magnification (one row), export, use as input |
-| An atom or a bond of a molecule in 3D - "This atom", "This bond", "3 atoms": the atoms under the pointer are the selection | none | measure what is selected, set its distance, angle or torsion angle; then R/S and atom numbers of what is selected; then, where they are of a PDB entry's chains, the atoms of their residues shown or hidden, and the atoms and the ribbon of their chain (one row each; docs/WORKSPACE.md, *Ribbons*); where they are of one ligand of it, that ligand's bond orders and hydrogens (docs/WORKSPACE.md, *Hydrogens and bond orders*) - nothing of the molecule's: its menu is had off its atoms, or with it selected whole (a long press, or a box drawn round it) |
+| A molecule in 3D - "This molecule": right-clicked off its atoms and bonds, on its mark, or on it selected whole | the other look, turn once, cut, copy; Delete molecule | in groups, each where it applies: its ribbon and its atoms shown or hidden (a PDB entry with chains; one row each); R/S and atom numbers of it, the kind of number (one row), all its conformers (or frames), frames are conformers; reset orientation, turn like its drawing; make it again, draw its formula, bond orders from the CCD (a PDB entry), from SMILES, estimated from distances (where they are unknown), add hydrogens (a PDB entry's, to its chains), complete without hydrogens; join as conformers, lay out as a grid or stack again (one of a stack); its lists, its output; add text (where it has none of its own), render, magnification (one row), export, use as input |
+| An atom or a bond of a molecule in 3D - "This atom", "This bond", "3 atoms": the atoms under the pointer are the selection | none | measure what is selected, set its distance, angle or torsion angle; then R/S and atom numbers of what is selected; then, where they are of a PDB entry's chains, the atoms of their residues shown or hidden, and the atoms and the ribbon of their chain (one row each; docs/WORKSPACE.md, *Ribbons*); where they are of one ligand of it, that ligand's bond orders and hydrogens, and where they are of its chains, the chains' hydrogens (docs/WORKSPACE.md, *Hydrogens and bond orders*) - nothing of the molecule's: its menu is had off its atoms, or with it selected whole (a long press, or a box drawn round it) |
 | Words on the page, and a compound number | edit, bold, italic, bullets, colour, cut, copy; Delete | size, line spacing, typeface, align - left, centre, right or justify (each one row); line up (several; one row), free from its structure (text that belongs to one), as wide as its words, show in the PDF |
 | A PDF | read, previous page, next page (its pages stacked), an icon or full size, cut, copy (selected); Delete | in groups, each where it applies: what is picked on it - copy words (words selected; the key that copies them beside it), copy structures and put structures on the page (structures picked), copy picture and put picture on the page (a box drawn); what is read of it - read as structure (a box), 3D structures, compounds as a set; its pages - spread or gather pages, put pages in rows (spread, some in places of their own), page numbers, pages, write on it; it as a file - save as PDF, print (greyed where its author does not allow printing) |
 | A text's sheet | read, an icon or full size, cut, copy; Delete | 3D structures (coordinates in it), put on the page as a table (a table in it) |
@@ -2277,6 +2277,40 @@ V, as everywhere, and the same from the menus.
   to copy there, or anywhere else in the app with no text selected, a copy
   leaves the clipboard as it was (on a Mac the Edit menu's Copy would
   otherwise have the webview write an empty item over it).
+- A cut takes off the page what the clipboard was given, in one undo step,
+  once it is on the clipboard: the pictures of a large structure take a
+  moment to make, and the page can be worked on meanwhile
+  (`utils/cutLands`).
+  - What it takes is what was selected, or pointed at, when it was asked
+    for. What is selected or pointed at meanwhile changes nothing.
+  - Each thing goes only where the page still holds it as the clipboard was
+    given it: what is not on the clipboard stays, but for a carbon left
+    with no bond, which goes along as Delete takes it. One changed since
+    stays on the page whole; the rest goes, and Meno says how many
+    stayed. A thing is what a person counts: a structure with its number and
+    the words tied to it, a molecule in 3D with its words, a set with what it
+    holds, a catalytic cycle with what lies on it, or a caption, an arrow or
+    a picture of its own.
+  - A structure changes with its atoms, its bonds, the arrows on its atoms,
+    the fills of its rings and its words - edited, or new - or with a bond
+    drawn to it; a molecule in 3D with a conformer its search has found
+    since; a set with something put into it. One open to be written in
+    stays as well.
+  - Only moved, a thing goes, and one undo brings it back where it was moved
+    to; one the pointer still holds stays. Nor is it a change what another
+    cut took meanwhile, what a search says of itself while it has found
+    nothing new, how a molecule in 3D is turned or drawn and which of its
+    conformers is shown, or the page a PDF is open at.
+  - Words tied to a structure cut in part, whose rest goes with the part -
+    the number of a methanol whose O alone is cut - are not on the clipboard:
+    they stay where they stand, as words of their own (deleted, they go with
+    it). A bond cut alone takes the bare carbons at its ends along; where
+    one of them has changed since, the bond stays too.
+  - A copy begun after it and written first takes its place on the
+    clipboard, and what was cut goes. Where that copy is not written, the
+    cut leaves everything on the page. A *Copy as SMILES* that is refused
+    writes nothing and takes no copy's place, and a copy written again
+    without its pictures writes over no later one.
 - A paste goes where the pointer is (where the menu was opened, from the
   menu; the middle of the view, if the pointer is off the drawing), comes
   in selected so it can be dragged straight on, and is one undo step.
@@ -3117,7 +3151,20 @@ All hover-based, as above.
   whose wedges say no configuration is laid out with none, ringed, the
   rest as ever (LAYOUT-2D.md, *When the layout cannot draw it right*). An undo, a
   redo or any other edit made while Clean-up is still working ends it
-  quietly: nothing of it is applied and nothing is said.)
+  quietly: nothing of it is applied and nothing is said. A drawing
+  Clean-up lays out just as it is - cleaned up already - is left as it
+  is, with no undo step: a place within a millionth of a bond of the
+  atom's own is the same place, document `relayout`. What it draws anew
+  on a structure selected whole - an H to carry a wedge, the atoms of a
+  label drawn out - is selected with it, so it is whole still. Of a
+  structure whose bonds are not all selected - its atoms Ctrl/Cmd-clicked
+  one by one, no bond with them - the new atoms are selected and no new
+  bond is: a bond's menu acts on every bond selected, and a wedge chosen
+  for one new C-H would be drawn on all of them. Where a part of a
+  structure is selected, the same atoms are selected after as before,
+  whatever is drawn on them, so that the next key is for those alone:
+  chem/cleanUp `selectionAdded`. Known answers: chem/cleanUpAgain.test.ts;
+  of what is then copied, cut, dragged or deleted, copyAfterCleanUp.test.tsx.)
   - **A part selected is cleaned alone** (the maintainer, 2026-12-02: with a
     part selected, Clean-up cleans the selected part). With two or more
     atoms or bonds of a structure selected, but not all of it,
@@ -3133,7 +3180,8 @@ All hover-based, as above.
     an icon next to *Clean up this structure* (to its right), which still
     cleans the whole; the key is shown only on the entry it runs - with
     part of a structure selected, not on the entries that clean whole
-    structures. Nothing selected, the whole structure, or
+    structures. Nothing selected, the whole structure - also where only
+    the H's drawn at its stereocentres are not selected - or
     one atom or one bond of it (a bond selected alone, or with its two
     ends, is one): the whole
     structure, as before. Of several structures, one wholly selected is
@@ -3205,13 +3253,14 @@ All hover-based, as above.
       smaller, the one nearer the standard way round - 4-phenyltoluene's
       methyl stays on the side the standard drawing has it; the bond wins
       over the lattice. The bond's two atoms stay drawn, no label written
-      over them). A turn is of the whole structure about its middle, which
-      stays where *Standard* puts it: never a mirror, never larger or
-      smaller, every bond, wedge and label as after a turn by hand, no R or
-      S shown; the structure eases into place as for any Clean-up. Listed
-      only where a turn can change something: never for a structure that
-      holds a ring system in perspective - a chair, a cage, a ring the
-      chemist drew so - which is never turned. Where the drawing Clean-up
+      over them). A turn is of the whole structure about its middle - of its
+      atoms other than H - which stays where it was, so that the same
+      Clean-up again leaves the structure where it is: never a mirror,
+      never larger or smaller, every bond, wedge and label as after a turn
+      by hand, no R or S shown; the structure eases into place as for any
+      Clean-up. Listed only where a turn can change something: never for a
+      structure that holds a ring system in perspective - a chair, a cage,
+      a ring the chemist drew so - which is never turned. Where the drawing Clean-up
       makes holds one all the same (a sugar laid out as a chair, *Chairs*
       *Auto*), nothing of that structure moves and Meno says why; a bond
       named that is of no structure cleaned up moves nothing either, said.
@@ -3653,7 +3702,9 @@ All hover-based, as above.
   bond's two refs and whether they are on one side, each axis's two refs -
   at each end the other neighbour its sense is taken against - and that
   sense; "open" where the drawing says it is not known; unread, with why,
-  where its marks say nothing readable. Every atom a unit names is kept by
+  where its marks say nothing readable. Each ref is read at the end it is
+  bonded to, so that E and Z, and the SMILES written, are the same from
+  whichever of its two atoms a double bond is listed. Every atom a unit names is kept by
   id, so a renumbering - a paste - takes its meaning along: an axis's sense
   kept alone, against whichever neighbour had the lower id, would name the
   other hand once the ids changed. A unit whose two ends are not bonded to
@@ -5194,7 +5245,9 @@ lipids each have their own way of being drawn, which it should know.
    - **A configuration the drawing does not state is not drawn in** (the
      maintainer, 2026-10-27). Read by IUPAC's recommendations (Brecher,
      Pure Appl. Chem. 78, 1897, 2006), with "linear" within 10 degrees of
-     a straight line (ST-0.1), a drawing states no configuration at a
+     a straight line (ST-0.1; a corner of 170 degrees itself, as a large
+     ring is often laid out with, is read, whichever side of it a file's
+     four decimals put it), a drawing states no configuration at a
      centre with three bonds and its H left out whose two plain bonds are
      in line, the wedge between them - a T (ST-1.2.12) - or whose two bonds
      are on top of each other, nor at a double bond
