@@ -134,6 +134,21 @@ describe("Alike across the arrow: the product set the way round of the starting 
     expect(Math.hypot(m1.x - m0.x, m1.y - m0.y)).toBeLessThan(1e-9);
   });
 
+  it("done again leaves every atom where it is: a product turned to lie alike, two of its centres' H drawn", async () => {
+    // (6-aminopenicillanic acid's nitrogen acylated: benzylpenicillin, which comes out turned 30 degrees against it)
+    const { model, arrows, ids } = schemeOf(["CC1(C)S[C@@H]2[C@H](N)C(=O)N2[C@H]1C(=O)O", "CC1(C)S[C@@H]2[C@H](NC(=O)Cc3ccccc3)C(=O)N2[C@H]1C(=O)O"], [7]);
+    const own = await cleaned(model, arrows, OWN);
+    expect(wayOf(own.model, ids[1], ids[0], 7)).toBe("-30");
+    const once = (await cleaned(model, arrows, ALIKE)).model;
+    expect(wayOf(once, ids[1], ids[0], 7)).toBe("0");
+    expect(pieceOf(once, 101).atoms.filter((a) => a.el === "H").length).toBe(2);
+    let again = once;
+    for (let i = 0; i < 5; i++) again = (await cleaned(again, arrows, ALIKE)).model;
+    const at = placesOf(again);
+    expect(at.size).toBe(once.atoms.length);
+    expect(Math.max(...once.atoms.map((a) => Math.hypot(a.x - at.get(a.id)!.x, a.y - at.get(a.id)!.y))) / k).toBeCloseTo(0, 9);
+  });
+
   it("a product that lies alike already is drawn as on its own", async () => {
     const { model, arrows, ids } = schemeOf(["CC(=O)c1ccccc1", "CC(O)c1ccccc1"], [9]);
     const own = await cleaned(model, arrows, OWN);

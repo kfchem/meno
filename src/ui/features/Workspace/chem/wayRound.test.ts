@@ -53,6 +53,9 @@ function turnedBy(m: Model, deg: number): Model {
   return { ...m, atoms: m.atoms.map((a) => ({ ...a, x: c.x + (a.x - c.x) * cos - (a.y - c.y) * sin, y: c.y + (a.x - c.x) * sin + (a.y - c.y) * cos })) };
 }
 
+/** `m` without its H atoms. */
+const butH = (m: Model): Model => ({ ...m, atoms: m.atoms.filter((a) => a.el !== "H") });
+
 /** A canvas holding `m`, the way a workspace tab is put together. */
 function canvas(m: Model) {
   const doc = createWorkspaceDocument();
@@ -169,8 +172,9 @@ describe("As it lies", () => {
     const P = turnedBy(drawn(fromSmiles(CHOLESTEROL)), 90);
     const K = await cleaned(P);
     const got = await cleaned(P, { ...CLEAN_UP_DEFAULTS, wayRound: "asItLies" });
-    // (the middle where the standard drawing puts it)
-    expect([middle(got).x - middle(K).x, middle(got).y - middle(K).y].map((d) => Math.abs(d) / k)).toEqual([expect.closeTo(0, 9), expect.closeTo(0, 9)]);
+    // (its middle, of the atoms other than H, where the standard drawing puts it)
+    const [mk, mg] = [middle(butH(K)), middle(butH(got))];
+    expect([mg.x - mk.x, mg.y - mk.y].map((d) => Math.abs(d) / k)).toEqual([expect.closeTo(0, 9), expect.closeTo(0, 9)]);
     // (never smaller, never larger: each bond as long as in the standard drawing)
     const [lk, lg] = [lengths(K), lengths(got)];
     for (const [id, l] of lk) expect(lg.get(id)! / k, `bond ${id}`).toBeCloseTo(l / k, 9);
@@ -260,6 +264,43 @@ describe("As it lies", () => {
     expect(nearestLatticeTurn(after, after, [1, 7])).toBe(0);
     expect(LATTICE_STEP / DEG).toBeCloseTo(30, 12);
   });
+});
+
+describe("Clean-up done again the same way round", () => {
+  // (benzylpenicillin, two of its centres' H drawn: they lie beside their atoms, off to one side of the whole)
+  const PENICILLIN = "CC1(C)S[C@@H]2[C@H](NC(=O)Cc3ccccc3)C(=O)N2[C@H]1C(=O)O";
+  /** The farthest any atom lies in `b` from where it lies in `a`, in bond lengths; every atom of the one in the other. */
+  const farthest = (a: Model, b: Model) => {
+    const at = new Map(b.atoms.map((p) => [p.id, p]));
+    expect([...at.keys()].sort((p, q) => p - q)).toEqual(a.atoms.map((p) => p.id).sort((p, q) => p - q));
+    return Math.max(...a.atoms.map((p) => Math.hypot(p.x - at.get(p.id)!.x, p.y - at.get(p.id)!.y))) / k;
+  };
+  const drawnOnTheO = (m: Model): Model => {
+    // (ethanol with the H of its OH drawn as an atom: no centre's own, it stays an atom of the drawing)
+    const o = m.atoms.find((a) => a.el === "O")!;
+    return { ...m, atoms: [...m.atoms, atom(700, o.x + k, o.y, "H")], bonds: [...m.bonds, { id: 1700, a: o.id, b: 700, order: 1 }] };
+  };
+  const bond = (m: Model) => m.bonds.find((b) => b.order === 1 && !b.stereo)!.id;
+  for (const [name, made, hs] of [
+    ["benzylpenicillin", () => drawn(fromSmiles(PENICILLIN)), 2],
+    ["ethanol with the H of its OH drawn", () => drawnOnTheO(drawn(fromSmiles("CCO"))), 1],
+  ] as const)
+    for (const [way, asked] of [
+      ["As it lies", () => "asItLies" as const],
+      ["This bond level", (m: Model) => ({ bond: bond(m), lies: "level" as const })],
+      ["This bond upright", (m: Model) => ({ bond: bond(m), lies: "upright" as const })],
+    ] as const)
+      it(`${name}, ${way}: the whole stays where it was, however often`, async () => {
+        const P = turnedBy(made(), 57);
+        const options = { ...CLEAN_UP_DEFAULTS, wayRound: asked(P) };
+        const once = await cleaned(P, options);
+        expect(once.atoms.filter((a) => a.el === "H").length).toBe(hs);
+        const [m0, m1] = [middle(butH(P)), middle(butH(once))];
+        expect(Math.hypot(m1.x - m0.x, m1.y - m0.y) / k).toBeCloseTo(0, 9);
+        let again = once;
+        for (let i = 0; i < 5; i++) again = await cleaned(again, options);
+        expect(farthest(once, again)).toBeCloseTo(0, 9);
+      }, 60000);
 });
 
 describe("This bond level, This bond upright", () => {
