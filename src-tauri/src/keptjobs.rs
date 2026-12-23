@@ -1651,6 +1651,16 @@ mod tests {
         fs::rename(work.join(no_text("in", "")), work.join("in")).unwrap();
         let KeptFiles { files, unread, .. } = kept_files(&dir, &[]);
         assert!(unread.is_empty() && ["work/a.out", "work/in/run.out"].iter().all(|n| files.iter().any(|f| f.name == *n)));
+        // (in what a preset plugin handed the job, none is the job's: nothing said of it, whatever its name)
+        let handed = work.join(jobs::PRESET_DIR).join("made-up");
+        fs::create_dir_all(&handed).unwrap();
+        fs::write(handed.join(no_text("b", ".txt")), "the plugin's").unwrap();
+        fs::write(handed.join("c.txt"), "the plugin's").unwrap();
+        assert_eq!(kept_files(&dir, &[]).unread.len(), 1);
+        let spec = serde_json::json!({ "plugin": "made-up", "name": "a", "program": "x", "args": [], "env": {}, "created": 0, "presets": ["made-up"] });
+        fs::write(dir.join("job.json"), spec.to_string()).unwrap();
+        let now = kept_files(&dir, &[]);
+        assert_eq!((now.files, now.unread.len()), (files, 0));
         fs::remove_dir_all(root).unwrap();
     }
 
