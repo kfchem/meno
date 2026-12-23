@@ -11,6 +11,19 @@ A slide is a frame on the page: what lies under it is what the audience sees. Ch
 - Press and hold its edge, then drag, to move it. Click its edge to choose it, then drag a corner to make it larger or smaller.
 - Its right-click menu, on its edge or its number, also has *Shape*, which says 16:9 or 4:3 and opens to both, *Select what is on it*, *Show the page around it* and *Delete slide*.
 
+## Steps on a slide {#slide-steps}
+
+What is on a slide can come one thing after another. A step says what comes or goes, at which click, and how long it takes. A slide with no steps is shown whole.
+
+- Choose one thing on a slide, or several, right-click, and choose *Add a step*, which opens to *Fade in* and *Fade out*. The new step goes last on its slide.
+- *Steps*, on a slide's right-click menu, lists the steps of the whole talk at the right, slide by slide, in the order they happen. A number is the click that brings the step; a line marks a step that starts with the one before it, and a clock one that starts after it.
+- The arrow at the end of a step opens *Starts* - *On click*, *With the one before* or *After the one before* - *Motion*, *Length*, in seconds, and *Delete step*. The first step of a slide always waits for a click.
+- Drag a step to another place on its slide, or a slide's name to another place in the talk. Escape lets go of it.
+- Click a step to choose what it is on. What is chosen on the page lights its steps in the list.
+- *Add a step for what is selected*, at the foot of the list, does what *Add a step* on the right-click menu does.
+- While the list is open, each thing with a step carries the number of its click on the page: on a disc where it comes, in a ring where it goes. The numbers show neither in the talk nor in any picture of the page.
+- Delete a thing and it leaves its steps; undo brings both back. A slide copied together with what is on it keeps its steps in the copy.
+
 ## Presenting {#presenting}
 
 Once the page has a slide, right-click empty space and choose *Present* (⇧⌘↩ on a Mac, F5 on Windows) to begin at the first slide, or choose *Present from here* on a slide's menu. The window fills the screen, with black round the slide - or the page itself, where *Show the page around it* is on.
