@@ -50,6 +50,8 @@ export type Superposition = {
   metals?: number[];
   /** And what could not be told: the metals where donors stand too far from any ideal shape to say whether they are arranged alike (./donorShape). */
   metalsUntold?: number[];
+  /** The crowded biaryls, helicenes and trans double bonds in rings of eight or nine that are turned opposite ways in the two, or in one of them too flat to say: Meno does not read their hands, and these were not compared (./unreadHands). */
+  handsUntold?: number[][];
   /** The two are mirror images of each other as they stand, with none of these the other way round: reflected, the one would lie on the other within `MIRRORED`, and turned it does not. Whether they are conformers of one compound is not said: a helicene's hand is among what is not read. */
   mirror?: true;
   /**
@@ -165,9 +167,9 @@ function superposedMolecules(moves: Superposed, stays: Superposed, on?: readonly
     const other = again && superposedPairs(a, b, again.pairs);
     mirror = !!other && !("none" in other) && other.rmsd <= MIRRORED;
   }
-  const { opposite, doubles, axes, metals, metalsUntold } = paired;
+  const { opposite, doubles, axes, metals, metalsUntold, handsUntold } = paired;
   if (mirror && [opposite, doubles, axes, metals].some((those) => those.length)) return { none: "mirror images" };
-  const otherwise = Object.fromEntries(Object.entries({ opposite, doubles, axes, metals, metalsUntold }).filter(([, those]) => those.length)) as Partial<Differing>;
+  const otherwise = Object.fromEntries(Object.entries({ opposite, doubles, axes, metals, metalsUntold, handsUntold }).filter(([, those]) => those.length)) as Partial<Differing>;
   return { ...laid, basis: paired.basis, searched: paired.searched, ...otherwise, ...(mirror ? { mirror } : {}) };
 }
 

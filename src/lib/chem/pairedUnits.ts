@@ -10,8 +10,9 @@
  *   they stand (./donorShape) - cis and trans, fac and mer, which two of five are the axial ones, square or tetrahedral -; and where that is
  *   the same, which way round they go: a tris-chelate's hand. Where they are too far from any ideal shape to say, that is said.
  *
- * Nothing else is read, here or by Meno's identity: not the hand of a hindered biaryl, of a helicene or of a trans-cyclooctene. So nothing
- * found here is not that there is nothing. A place read in one alone is no difference. Pure.
+ * The hand of a crowded biaryl, of a helicene or of a trans-cyclooctene is not read, here or by Meno's identity: where the two are turned
+ * opposite ways at such a place, or one of them too flat to say, that is said, and no more (./unreadHands, which names what is not even looked
+ * for). So nothing found here is not that there is nothing. A place read in one alone is no difference. Pure.
  */
 import { standAlike, standingOf, type Standing } from "./donorShape";
 import { notMetal } from "./perception/elements";
@@ -20,6 +21,7 @@ import { candidates } from "./perception/stereo/candidates";
 import { cisAt, runsFrom3d, type Place } from "./perception/stereo/from3d";
 import { signedVolume } from "./perception/stereo/geometry";
 import { runsOf } from "./perception/stereo/runs";
+import { unreadHands, type Hand } from "./unreadHands";
 
 /** The least a centre's three bonds, each taken as long as 1, must span for it to be read as going one way round: a tetrahedral centre's span 0.77, a flat one's nought, and three at 116 degrees to each other this. */
 const ONE_WAY_ROUND = 0.5;
@@ -34,6 +36,8 @@ export type InSpace = {
   runs: Run[];
   /** Of each atom whose donors' arrangement is read, how they stand; null for every other atom. */
   standing: (Standing | null)[];
+  /** The places with a hand that is not read, their atoms' numbers here (-1 for one not here). */
+  hands: (Hand & { of: number[] })[];
 };
 
 /** Atoms with their places, what each is bonded to, and what is read of them. */
@@ -71,7 +75,13 @@ export function inSpace({ atoms, of, bonds, shared }: Read, place: ReadonlyMap<n
     const its = standingOf(at(m), around[m].map((id) => ({ at: at(id), id })), (a, b) => around[a].includes(b));
     if (its) standing[here(m)] = placed(its, here);
   });
-  if (!bonds.some((b) => b.order === 2)) return { double, runs: [], standing };
+  // (told of by its atoms' places in the molecule's list)
+  const unread = (between: ArrayLike<number>) =>
+    unreadHands(around, atoms.map(({ el }) => el), atoms.map((_, i) => at(i)), between).flatMap((h) => {
+      const hand = within({ ...h, of: h.atoms.map((i) => of[i]) }, here);
+      return hand ? [hand] : [];
+    });
+  if (!bonds.some((b) => b.order === 2)) return { double, runs: [], standing, hands: unread(atoms.map(() => -1)) };
   // (what can hold a cis or a trans, or a hand, as identity asks it: a hydrogen atom one of its atom's count)
   const plain = (i: number) => ["H", "D", "T"].includes(atoms[i].el) && around[i].length === 1;
   const left = hydrogenCounts(atoms, bonds);
@@ -82,9 +92,12 @@ export function inSpace({ atoms, of, bonds, shared }: Read, place: ReadonlyMap<n
     atoms: kept.map((i) => ({ el: atoms[i].el, charge: atoms[i].charge ?? 0, hs: left[i] + around[i].filter(plain).length })),
     bonds: between.map((b) => ({ a: folded.get(b.a)!, b: folded.get(b.b)!, order: b.order })),
   });
+  const joined = atoms.map(() => -1);
   for (const c of can) {
     if (c.kind !== "bond" || between[c.at].shared) continue;
-    const [a, b] = [here(between[c.at].a), here(between[c.at].b)];
+    const { a: i, b: j } = between[c.at];
+    [joined[i], joined[j]] = [j, i];
+    const [a, b] = [here(i), here(j)];
     if (a >= 0 && b >= 0) [double[a], double[b]] = [b, a];
   }
   const runs: Run[] = [];
@@ -101,17 +114,24 @@ export function inSpace({ atoms, of, bonds, shared }: Read, place: ReadonlyMap<n
     for (const x of read.axes) add(x.atoms, x.refs, true, x.sense);
     for (const x of read.cumulated) add(x.atoms, x.refs, false, x.cis ? 1 : -1);
   }
-  return { double, runs, standing };
+  return { double, runs, standing, hands: unread(joined) };
+}
+
+/** A place with a hand by other numbers: none where an atom of it has none. */
+function within(h: InSpace["hands"][number], here: (k: number) => number): InSpace["hands"][number] | null {
+  const atoms = h.atoms.map(here);
+  return atoms.every((k) => k >= 0) ? { ...h, atoms, ...(h.groups ? { groups: [h.groups[0].map(here), h.groups[1].map(here)] } : {}) } : null;
 }
 
 /** What is read of some of a molecule's atoms, by the numbers `place` gives them. */
-export function spaceWithin({ double, runs, standing }: InSpace, place: ReadonlyMap<number, number>): InSpace {
+export function spaceWithin({ double, runs, standing, hands }: InSpace, place: ReadonlyMap<number, number>): InSpace {
   const here = (k: number) => place.get(k) ?? -1;
   const keep = [...place.keys()];
   return {
     double: keep.map((k) => here(double[k])),
     runs: runs.flatMap((r) => (r.ends.every((k) => here(k) >= 0) ? [{ ...r, ends: [here(r.ends[0]), here(r.ends[1])], groups: [r.groups[0].map(here), r.groups[1].map(here)] } satisfies Run] : [])),
     standing: keep.map((k) => standing[k] && placed(standing[k], here)),
+    hands: hands.flatMap((h) => within(h, here) ?? []),
   };
 }
 
@@ -129,7 +149,7 @@ export function wayRound({ at }: Pick<Placed, "at">, centre: number, around: rea
 }
 
 /** A place that is compared: what of, and the atoms whose partners say how - its own first. */
-type Kind = "centre" | "double" | "run" | "metal";
+type Kind = "centre" | "double" | "run" | "metal" | "hand";
 export type Unit = { kind: Kind; at: number; atoms: number[] };
 
 /** Every place of a molecule that can be compared with another's, by its atoms that have a partner (`has`). */
@@ -150,11 +170,15 @@ export function unitsOf(p: Placed, has: (k: number) => boolean = () => true): Un
     const groups = r.groups.map((some) => some.find((j) => j >= 0 && has(j)));
     if (r.ends.every(has) && groups.every((j) => j !== undefined)) out.push({ kind: "run", at, atoms: [...r.ends, groups[0]!, groups[1]!] });
   });
+  p.space.hands.forEach((h, at) => {
+    const groups = h.groups?.map((some) => some.find((j) => j >= 0 && has(j))) ?? [];
+    if (h.atoms.every(has) && groups.every((j) => j !== undefined)) out.push({ kind: "hand", at, atoms: [...h.atoms, ...(groups as number[])] });
+  });
   return out;
 }
 
-/** A run's sense as two of its ends' groups have it. */
-const sensed = (r: Run, x: number, y: number) => r.sense * (r.groups[0].indexOf(x) === 0 ? 1 : -1) * (r.groups[1].indexOf(y) === 0 ? 1 : -1);
+/** A run's sense, or a biaryl's, as two of its ends' groups have it. */
+const sensed = (r: { sense: 1 | -1 | 0; groups: readonly [number[], number[]] }, x: number, y: number) => r.sense * (r.groups[0].indexOf(x) === 0 ? 1 : -1) * (r.groups[1].indexOf(y) === 0 ? 1 : -1);
 
 /** What a place of `p` is to where its atoms' partners in `t` stand: the same, or not there to be read in one of them; the other hand, or side; another arrangement of a metal's donors; or not to be told. */
 type Beside = "alike" | "other hand" | "otherwise" | "not told";
@@ -182,6 +206,15 @@ function beside(p: Placed, t: Placed, { kind, at, atoms }: Unit, map: ArrayLike<
     const [i, j] = r.ends[0] === a ? [x, y] : [y, x];
     return other(sensed(its, atoms[2], atoms[3]) * sensed(r, i, j) < 0);
   }
+  if (kind === "hand") {
+    const its = p.space.hands[at];
+    const theirs = partnerHand(t, its, map);
+    if (!theirs) return "alike";
+    if (!its.groups || !theirs.groups) return its.sense === theirs.sense ? "alike" : "not told";
+    const [x, y] = atoms.slice(-2);
+    const [i, j] = theirs.atoms[0] === map[its.atoms[0]] ? [map[x], map[y]] : [map[y], map[x]];
+    return sensed({ ...its, groups: its.groups }, x, y) === sensed({ ...theirs, groups: theirs.groups }, i, j) ? "alike" : "not told";
+  }
   const theirs = t.space.standing[map[c]];
   return theirs ? standAlike(p.space.standing[c]!, theirs, rest.map((d) => [d, map[d]])) : "alike";
 }
@@ -189,10 +222,17 @@ function beside(p: Placed, t: Placed, { kind, at, atoms }: Unit, map: ArrayLike<
 /** How much a place of `p` differs where its atoms' partners in `t` stand: 0 where the two are the same there, or one of them is not there to be read. */
 export const differs = (p: Placed, t: Placed, unit: Unit, map: ArrayLike<number>) => COUNTS[beside(p, t, unit, map)];
 
+/** The place of `t` whose atoms are a hand's partners: all of the shorter's, of two helicenes. */
+const partnerHand = (t: Placed, h: Hand, map: ArrayLike<number>) =>
+  t.space.hands.find((r) => {
+    const those = new Set(r.atoms);
+    return r.kind === h.kind && h.atoms.filter((k) => those.has(map[k])).length === Math.min(h.atoms.length, r.atoms.length);
+  });
+
 const partnerRun = (t: Placed, a: number, b: number) => t.space.runs.find((r) => r.ends.includes(a) && r.ends.includes(b));
 
-/** What two molecules hold the other way round, or otherwise: centres, a metal's hand among them; double bonds, each its atoms along it - two, or a butatriene's four -; allenes' axes, each its atoms along it; the metals whose donors stand in another arrangement; and those of which that could not be told (`metalsUntold`). Atoms by their places in the molecule's list. */
-export type Differing = { opposite: number[]; doubles: number[][]; axes: number[][]; metals: number[]; metalsUntold: number[] };
+/** What two molecules hold the other way round, or otherwise: centres, a metal's hand among them; double bonds, each its atoms along it - two, or a butatriene's four -; allenes' axes, each its atoms along it; the metals whose donors stand in another arrangement; those of which that could not be told (`metalsUntold`); and the crowded biaryls, helicenes and trans double bonds in rings of eight or nine turned opposite ways, or one of them too flat to say, whose hands were not compared (`handsUntold`), each the atoms along it. Atoms by their places in the molecule's list. */
+export type Differing = { opposite: number[]; doubles: number[][]; axes: number[][]; metals: number[]; metalsUntold: number[]; handsUntold: number[][] };
 
 /** How much a pairing leaves the two molecules different at the places compared (`differs`). */
 export const difference = (p: Placed, t: Placed, map: ArrayLike<number>) => unitsOf(p, (k) => map[k] >= 0).reduce((sum, u) => sum + differs(p, t, u, map), 0);
@@ -200,7 +240,7 @@ export const difference = (p: Placed, t: Placed, map: ArrayLike<number>) => unit
 /** Where a pairing leaves the two molecules different: said of `p`, and of `t`, by the atoms of each. */
 export function differing(p: Placed, t: Placed, map: ArrayLike<number>): [Differing, Differing] {
   const each = [p, t].map((g, side) => {
-    const out: Differing = { opposite: [], doubles: [], axes: [], metals: [], metalsUntold: [] };
+    const out: Differing = { opposite: [], doubles: [], axes: [], metals: [], metalsUntold: [], handsUntold: [] };
     for (const u of unitsOf(p, (k) => map[k] >= 0)) {
       const by = beside(p, t, u, map);
       if (by === "alike") continue;
@@ -209,10 +249,14 @@ export function differing(p: Placed, t: Placed, map: ArrayLike<number>): [Differ
       else if (u.kind === "run") {
         const run = side ? partnerRun(t, atoms[0], atoms[1])! : p.space.runs[u.at];
         (run.axis ? out.axes : out.doubles).push(run.atoms[0] <= run.atoms[run.atoms.length - 1] ? run.atoms : [...run.atoms].reverse());
+      } else if (u.kind === "hand") {
+        const its = p.space.hands[u.at];
+        const along = (side ? partnerHand(t, its, map)! : its).of;
+        out.handsUntold.push(along[0] <= along[along.length - 1] ? along : [...along].reverse());
       } else (by === "otherwise" ? out.metals : by === "not told" ? out.metalsUntold : out.opposite).push(g.of[atoms[0]]);
     }
     for (const some of [out.opposite, out.metals, out.metalsUntold]) some.sort((x, y) => x - y);
-    for (const some of [out.doubles, out.axes]) some.sort((x, y) => x[0] - y[0] || x[1] - y[1]);
+    for (const some of [out.doubles, out.axes, out.handsUntold]) some.sort((x, y) => x[0] - y[0] || x[1] - y[1]);
     return out;
   });
   return [each[0], each[1]];

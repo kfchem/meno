@@ -9,8 +9,8 @@ const mirrored = (s: Superposed) => moved(s, ([x, y, z]) => [-x, y, z]);
 const said = (a: Superposed, b: Superposed) => {
   const by = superposed(moved(a), b);
   if ("none" in by) return by;
-  const { opposite, doubles, axes, metals, metalsUntold, mirror } = by;
-  return Object.fromEntries(Object.entries({ opposite, doubles, axes, metals, metalsUntold, mirror }).filter(([, those]) => those !== undefined));
+  const { opposite, doubles, axes, metals, metalsUntold, handsUntold, mirror } = by;
+  return Object.fromEntries(Object.entries({ opposite, doubles, axes, metals, metalsUntold, handsUntold, mirror }).filter(([, those]) => those !== undefined));
 };
 /** The same asked with either of the two moving: one answer, of molecules whose atoms are listed alike. */
 const saidBothWays = (a: Superposed, b: Superposed) => {
@@ -85,6 +85,31 @@ const biaryl = (deg: number): Superposed => {
   bonds.push([0, 8, 1]);
   return molecule(atoms, bonds);
 };
+
+/** Six rings of six, each joined to the next to the same side, climbing by `rise` a turn: a helicene of one hand or, `rise` under 0, the other. Its inner rim first: 0 to 6, of which 1 to 5 are in two rings. */
+const helicene = (rise: number, rings = 6, ends?: string): Superposed => {
+  const at = (r: number, deg: number): V => [r * Math.cos(deg * rad), r * Math.sin(deg * rad), (rise * deg) / 360];
+  const atoms: [string, V][] = [];
+  for (const r of [1.4, 2.8]) for (let k = 0; k <= rings; k++) atoms.push(["C", at(r, 60 * k)]);
+  const bonds: [number, number, number][] = [];
+  const outer = (k: number) => rings + 1 + k;
+  for (let k = 0; k <= rings; k++) bonds.push([k, outer(k), 1]);
+  for (let k = 0; k < rings; k++) {
+    const n = atoms.length;
+    atoms.push(["C", at(3.7, 60 * k + 10.9)], ["C", at(3.7, 60 * k + 49.1)]);
+    bonds.push([k, k + 1, 1], [outer(k), n, 1], [n, n + 1, 2], [n + 1, outer(k + 1), 1]);
+  }
+  if (ends) for (const [k, deg] of [[0, -35], [rings, 60 * rings + 35]]) {
+    atoms.push([ends, at(2.1, deg)]);
+    bonds.push([k, atoms.length - 1, 1]);
+  }
+  return molecule(atoms, bonds);
+};
+/** A ring of eight with a trans double bond, 0=1, the other six passing on one side of it. */
+const transRing = molecule(
+  [["C", [-0.67, 0, 0]], ["C", [0.67, 0, 0]], ["C", [1.2, 1.1, 0.8]], ["C", [1.3, 0.9, 2.3]], ["C", [0.7, -0.3, 2.8]], ["C", [-0.7, 0.3, 2.8]], ["C", [-1.3, -0.9, 2.3]], ["C", [-1.2, -1.1, 0.8]]],
+  [[0, 1, 2], [1, 2, 1], [2, 3, 1], [3, 4, 1], [4, 5, 1], [5, 6, 1], [6, 7, 1], [7, 0, 1]],
+);
 
 describe("what two molecules laid on each other hold otherwise", () => {
   it("a double bond, cis in the one and trans in the other: but-2-ene, and an oxime", () => {
@@ -262,8 +287,36 @@ describe("what two molecules laid on each other hold otherwise", () => {
     expect(saidBothWays(ring(0), mirrored(ring(0)))).toEqual({ none: "mirror images" });
   });
 
-  it("what Meno does not read is not claimed: a hindered biaryl and its mirror image are mirror images, no more", () => {
-    expect(saidBothWays(biaryl(80), biaryl(-80))).toEqual({ mirror: true });
+  it("the hand of a crowded biaryl, of a helicene and of a trans double bond in a ring of eight is not read: where the two are turned opposite ways, that these were not compared is said", () => {
+    expect(saidBothWays(biaryl(80), biaryl(-80))).toEqual({ handsUntold: [[0, 8]], mirror: true });
+    expect(saidBothWays(biaryl(80), biaryl(-65))).toEqual({ handsUntold: [[0, 8]] });
+    // (one of them flat has no hand to compare)
+    expect(saidBothWays(biaryl(80), biaryl(5))).toEqual({ handsUntold: [[0, 8]] });
+    expect(saidBothWays(helicene(3.2), helicene(-3.2))).toEqual({ handsUntold: [[1, 2, 3, 4, 5]], mirror: true });
+    expect(saidBothWays(transRing, mirrored(transRing))).toEqual({ handsUntold: [[0, 1]], mirror: true });
+    // (a smaller one, held apart by what its two ends carry)
+    expect(saidBothWays(helicene(3.2, 4, "Cl"), helicene(-3.2, 4, "Cl"))).toEqual({ handsUntold: [[1, 2, 3]], mirror: true });
+  });
+
+  it("nothing is said of such a place where the two are turned the same way, or can be paired so", () => {
     expect(said(biaryl(80), biaryl(65))).toEqual({});
+    expect(said(helicene(3.2), helicene(2.6))).toEqual({});
+    expect(said(transRing, transRing)).toEqual({});
+    // (one ring the same on both sides, each group of it as good a partner as the other: mirror images as they stand, and no hand)
+    const plain = (deg: number) => {
+      const s = biaryl(deg);
+      return { ...s, atoms: s.atoms.map((a, k) => (k === 15 ? { ...a, el: "F" } : a)) };
+    };
+    expect(said(plain(80), plain(-80))).toEqual({ mirror: true });
+  });
+
+  it("nor of one that turns over by itself: a biaryl with nothing beside its bond, four rings with nothing at the ends", () => {
+    const open = (deg: number): Superposed => {
+      const s = biaryl(deg);
+      const keep = s.atoms.flatMap((_, k) => (k === 6 || k === 14 ? [] : [k]));
+      return { atoms: keep.map((k) => s.atoms[k]), bonds: s.bonds.flatMap((b) => (keep.includes(b.a1) && keep.includes(b.a2) ? [{ ...b, a1: keep.indexOf(b.a1), a2: keep.indexOf(b.a2) }] : [])) };
+    };
+    expect(saidBothWays(open(80), open(-80))).toEqual({ mirror: true });
+    expect(saidBothWays(helicene(3.2, 4), helicene(-3.2, 4))).toEqual({ mirror: true });
   });
 });
