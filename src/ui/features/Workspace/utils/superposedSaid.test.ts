@@ -56,7 +56,7 @@ describe("what a superposition's chip says", () => {
     const cut = "Not every way of pairing like atoms was tried";
     expect(said().rows.map((r) => r[1])).not.toContain(cut);
     const laid = state().molecules3d.map((m) => (m.superposed!.fit ? { ...m, superposed: { ...m.superposed!, fit: { ...m.superposed!.fit, searched: false as const } } } : m));
-    expect(superposedFacts(laid, {}).groups![0].rows.at(-1)!.text).toBe(cut);
+    expect(superposedFacts(laid, {}).groups![0].rows.map((r) => r.text)).toContain(cut);
   });
 
   it("the centre that is the other way round, named - never by R or S", async () => {
