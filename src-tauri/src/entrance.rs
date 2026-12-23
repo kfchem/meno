@@ -2065,6 +2065,16 @@ mod pipe {
     unsafe impl Send for Instance {}
     unsafe impl Sync for Instance {}
 
+    /// How an instance's wait for a program ended.
+    enum Wait {
+        /// A program is connected - or, `false`, one came and went.
+        Came(bool),
+        /// Told to stop before one was.
+        Told,
+        /// The wait itself failed: the system's error.
+        Failed(io::Error),
+    }
+
     impl Instance {
         /// The next instance: the first of its name - refused where a pipe of that name is there - where this Meno holds
         /// none, another of its own pipe where it does. The count held while it is made, so that none of Meno's own
@@ -2077,9 +2087,8 @@ mod pipe {
             Ok(Instance { h, held: held.clone() })
         }
 
-        /// Waits for a program to connect, or for `going` to be told to stop: whether one is connected; None where told to
-        /// stop before one was.
-        fn connect(&self, connecting: &Handle, going: &Going) -> Option<bool> {
+        /// Waits for a program to connect, or for `going` to be told to stop.
+        fn connect(&self, connecting: &Handle, going: &Going) -> Wait {
             #[cfg(test)]
             going.gate.at(Step::Waits);
             // SAFETY: an OVERLAPPED may be all zeros; its event set below.
@@ -2088,14 +2097,18 @@ mod pipe {
             // SAFETY: the event of this listening's own; `ov` outlives the operation, waited for below whichever way.
             unsafe { ResetEvent(connecting.0) };
             if unsafe { ConnectNamedPipe(self.h, &mut ov) } != 0 {
-                return Some(true);
+                return Wait::Came(true);
             }
             match unsafe { GetLastError() } {
                 // (one connected between the instance's making and this)
-                ERROR_PIPE_CONNECTED => Some(true),
+                ERROR_PIPE_CONNECTED => Wait::Came(true),
                 ERROR_IO_PENDING => {
                     let both = [connecting.0, going.stop.0];
+                    #[cfg(test)]
+                    let both = if going.gate.fails() { [null_mut(); 2] } else { both };
                     let woke = unsafe { WaitForMultipleObjects(2, both.as_ptr(), 0, INFINITE) };
+                    // (its error, read before anything else is asked of the system)
+                    let failed = (woke != WAIT_OBJECT_0 && woke != WAIT_OBJECT_0 + 1).then(io::Error::last_os_error);
                     if woke != WAIT_OBJECT_0 {
                         #[cfg(test)]
                         going.gate.at(Step::Told);
@@ -2103,11 +2116,15 @@ mod pipe {
                     }
                     let mut n = 0;
                     let connected = unsafe { GetOverlappedResult(self.h, &ov, &mut n, 1) } != 0;
-                    // (told to stop, but one connected before the wait was cancelled: connected)
-                    (woke == WAIT_OBJECT_0 || connected).then_some(connected)
+                    // (one that connected before the wait was cancelled is connected, whatever ended the wait)
+                    if woke == WAIT_OBJECT_0 || connected {
+                        Wait::Came(connected)
+                    } else {
+                        failed.map_or(Wait::Told, Wait::Failed)
+                    }
                 }
                 // (one came and went)
-                _ => Some(false),
+                _ => Wait::Came(false),
             }
         }
 
@@ -2203,22 +2220,33 @@ mod pipe {
     fn listen(first: Instance, connecting: &Handle, name: &[u16], descriptor: &Descriptor, held: &Arc<Mutex<usize>>, e: &Entrance, peers: &Sid, going: &Going) {
         let mut waiting = Some(first);
         while let Some(this) = waiting.take() {
-            let Some(came) = this.connect(connecting, going) else {
-                #[cfg(test)]
-                going.gate.at(Step::Cancelled);
-                let mut turn = lock(&going.turn);
-                if turn.stopped {
+            let came = match this.connect(connecting, going) {
+                Wait::Came(came) => came,
+                Wait::Told => {
+                    #[cfg(test)]
+                    going.gate.at(Step::Cancelled);
+                    let mut turn = lock(&going.turn);
+                    if turn.stopped {
+                        drop(this);
+                        turn.over = true;
+                    } else {
+                        waiting = Some(this);
+                    }
+                    drop(turn);
+                    #[cfg(test)]
+                    if waiting.is_none() {
+                        going.gate.at(Step::Closed);
+                    }
+                    continue;
+                }
+                Wait::Failed(error) => {
+                    let mut turn = lock(&going.turn);
                     drop(this);
                     turn.over = true;
-                } else {
-                    waiting = Some(this);
+                    drop(turn);
+                    ended(error);
+                    return;
                 }
-                drop(turn);
-                #[cfg(test)]
-                if waiting.is_none() {
-                    going.gate.at(Step::Closed);
-                }
-                continue;
             };
             let mut turn = lock(&going.turn);
             let next = (!turn.stopped).then(|| Instance::make(name, descriptor, held));
@@ -2226,7 +2254,7 @@ mod pipe {
             drop(turn);
             match next {
                 Some(Ok(next)) => waiting = Some(next),
-                Some(Err((error, _))) => crate::logfile::line("meno", &format!("outside entrance: listening ended: {}", io::Error::from_raw_os_error(error as i32))),
+                Some(Err((error, _))) => ended(io::Error::from_raw_os_error(error as i32)),
                 None => {}
             }
             if came && this.client().is_some_and(|c| c.is(peers)) {
@@ -2236,6 +2264,12 @@ mod pipe {
                 std::thread::sleep(Duration::from_millis(50));
             }
         }
+    }
+
+    /// Said in the log: listening is over though nobody told it to stop. It is begun anew by the first code asked for once no
+    /// code lives and no pair is left.
+    fn ended(error: io::Error) {
+        crate::logfile::line("meno", &format!("outside entrance: listening ended: {error}"));
     }
 
     /// Where the thread that listens may be held by a test (`Gate`).
@@ -2259,6 +2293,8 @@ mod pipe {
         /// The step to hold at, and whether the thread stands there.
         held: Mutex<(Option<Step>, bool)>,
         moved: std::sync::Condvar,
+        /// How many waits are still to fail, and how many have.
+        fails: Mutex<(usize, usize)>,
     }
 
     #[cfg(test)]
@@ -2284,6 +2320,24 @@ mod pipe {
         pub fn let_go(&self) {
             *lock(&self.held) = (None, false);
             self.moved.notify_all();
+        }
+
+        /// The next `n` waits to fail.
+        pub fn fail(&self, n: usize) {
+            lock(&self.fails).0 = n;
+        }
+
+        /// How many waits have failed so.
+        pub fn failed(&self) -> usize {
+            lock(&self.fails).1
+        }
+
+        /// Whether the wait about to begin is to fail.
+        fn fails(&self) -> bool {
+            let mut fails = lock(&self.fails);
+            let now = fails.0 > 0;
+            *fails = (fails.0 - usize::from(now), fails.1 + usize::from(now));
+            now
         }
 
         /// The thread at `step`: held there where a test asked so.
@@ -4288,6 +4342,23 @@ mod tests {
             e.cancel("main", "ws", 2).unwrap();
             assert!(gate.stands());
             gate.let_go();
+        }
+
+        #[test]
+        fn a_wait_that_fails_ends_the_listening_and_is_not_tried_again() {
+            let name = fresh();
+            let at = Pipe::at(name.clone(), me());
+            let (gate, held) = at.watched();
+            let e = Entrance::new(Box::new(at), recorder().0, false);
+            gate.fail(3);
+            code(&e, 1).unwrap();
+            assert!(soon(|| gone(&name) && *held.lock().unwrap() == 0));
+            assert_eq!(gate.failed(), 1);
+            // (begun anew by a code after it)
+            gate.fail(0);
+            e.cancel("main", "ws", 1).unwrap();
+            let second = code(&e, 2).unwrap();
+            assert!(joins(&mut Program::connect(&name), &second));
         }
 
         #[test]
