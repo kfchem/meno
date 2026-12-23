@@ -12,7 +12,7 @@ import { atomColour, ballCircles, bondRadiusOf, linedBall, type Style3D } from "
 import { thinLine } from "../pageGl/units";
 import type { Look3D, Measure3D, Molecule3D, Rising3D, Turn3D } from "../store/types";
 import { menoShader } from "../utils/menoShader";
-import { pagePx, pageScale, pageSized } from "../utils/pageScale";
+import { PAGE_PX, pagePx, pageScale, pageSized } from "../utils/pageScale";
 import { bentStickGeometry, stickBends, withStickBend } from "../utils/stickBend";
 import { FRAMES_CHIP_GAP, imaginaryShown, withCentres, fadeStep, bentLinesOf, bondLines, bondReach, frameBondsOf, linesBetween, moleculeSays, frameOf, framesChipAt, linesOf, magnifiedOf, seenShare, sharesOf, sharesWithheld, solidOf, spotFollowed, stereoMarks3d, stereoSpotsShown, valueSpots, WORLD_PER_ANGSTROM, type BondLine, type LabelBox, type LabelFade, type SpotAbout, type StereoMark3D, type Stick } from "../utils/molecule3d";
 import { LONG_PRESS_SHOW_MS } from "../constants";
@@ -43,6 +43,10 @@ import { chainRuns } from "../../../../lib/chem/biopolymer";
 import { bandsDrawn, layersAtRest, layersTowards } from "../utils/layersShown";
 import { fillStretches, ribbonMesh, type RibbonMesh } from "../utils/ribbon";
 import { sameMoleculeProps } from "../utils/moleculeHandlers";
+import { haloMaterial, withStoodBack } from "../utils/paleMaterial";
+import { ALIKE } from "../utils/together3d";
+import type { SuperposedGlide } from "../utils/superposedGlide";
+import { CHIP_ROW } from "./SuperposedChip3D";
 import { BALLS_NEAR, ballSegmentsFor, ballSegmentsNext, carriedInstanced, carriedSphere, outlineSegments, pxPerWorld, stickSegmentsFor } from "../utils/largeDrawing";
 import { typedValue } from "../utils/typedValue";
 import { frontPart, type FrontPart } from "./frontPart";
@@ -54,7 +58,7 @@ import { FADE_MS } from "../pageGl/presence";
 import type { ChipFacts } from "../utils/chipSaid";
 import { refinedFrame } from "../workflow/takeFrames";
 import MagnifiedMark from "./MagnifiedMark";
-import { magnifiedMarkShift } from "../utils/cornerMarks";
+import { magnifiedMarkShift, SIGN_ROOM_PX } from "../utils/cornerMarks";
 import { valueAt } from "../pageGl/valueChip";
 import { valuesBoardOf, type ValueSeen } from "./valuesBoard";
 
@@ -214,6 +218,12 @@ export type Molecule3DViewProps = {
    * during the frame - a molecule let go turning on (utils/coast) - is drawn in that frame, not the next, when the page is drawn again.
    */
   turnOf?: (id: number) => Turn3D | undefined;
+  /** Where it is drawn and how it is turned while it is one of several superposed, which go as one body (utils/superposedGlide): read as each frame is drawn - and told where it was drawn. */
+  glide?: SuperposedGlide;
+  /** One of several superposed that are told apart by paleness, and not the first of them: drawn paler (utils/memberLook). */
+  pale?: boolean;
+  /** Which of its superposition's structures' own chips its frames chip is, from the top: they hang in a column under the superposition's. */
+  chipRow?: number;
   /** How lit its outline is: 0 not at all, 1 hovered or turning, 2 moving. */
   lit: number;
   selected: boolean;
@@ -336,7 +346,7 @@ function Molecule3DView(props: Molecule3DViewProps) {
   // back fades - each gone over to as the style or the look changes
   const atomLines = useRef<THREE.InstancedMesh>(null);
   const bondLines3d = useRef<THREE.InstancedMesh>(null);
-  const outlines = useMemo(() => ({ atoms: outlineMaterial(), bonds: outlineMaterial(), bent: outlineMaterial(true) }), []);
+  const outlines = useMemo(() => ({ atoms: { ...outlineMaterial(), ink: 1 }, bonds: { ...outlineMaterial(), ink: 1 }, bent: { ...outlineMaterial(true), ink: 1 } }), []);
   useEffect(() => () => {
     outlines.atoms.material.dispose();
     outlines.bonds.material.dispose();
@@ -363,6 +373,19 @@ function Molecule3DView(props: Molecule3DViewProps) {
   const numbersAt = useRef("");
   const numberScratch = useRef<{ centres: Float32Array; radii: Float32Array; heights: Float32Array; digits: Float32Array; places: Float32Array; was: Float32Array; now: Float32Array } | null>(null);
   const bondHull = useRef<THREE.InstancedMesh>(null);
+  // the light round it, and round what of it is chosen or marked: behind it where it is drawn paler (utils/paleMaterial `withStoodBack`)
+  const stoodBack = useMemo(() => ({ value: 0 }), []);
+  const halos = useMemo(
+    () => ({ atoms: haloMaterial(stoodBack), bonds: haloMaterial(stoodBack), linked: haloMaterial(stoodBack, blue(LINKED_BLUE)), chosen: haloMaterial(stoodBack, blue(CHOSEN_BLUE)) }),
+    [stoodBack],
+  );
+  useEffect(() => () => Object.values(halos).forEach((mat) => mat.dispose()), [halos]);
+  // how much of the molecule itself is drawn, where it is drawn paler: as much of it as of one drawn so - and none, once it is drawn as the
+  // others of a molecule's frames are (Overlay3D), which nothing of it lies behind twice
+  const own = useRef(props.pale ? ALIKE : 1);
+  const paleSeen = useRef(false);
+  /** How much of it is seen as its stack goes over to the next (utils/stacks), however pale. */
+  const swapSeen = useRef(1);
   // the lines that curve in to a lone atom (utils/stickBend), drawn apart - their sticks, the line round them, their highlight: none, where none curves
   const bentSticks = useRef<THREE.InstancedMesh>(null);
   const bentLines3d = useRef<THREE.InstancedMesh>(null);
@@ -390,6 +413,7 @@ function Molecule3DView(props: Molecule3DViewProps) {
   const [chipRaised, setChipRaised] = useState(false);
   const chipRaisedNow = useRef(false);
   const pillAt = useRef<number | null>(null);
+  const pillAside = useRef<number | null>(null);
   // where the mark of hydrogens left out stands: over its highest atom, followed gently
   const markAnchor = useRef<THREE.Group>(null);
   const markAt = useRef<{ x: number; y: number } | null>(null);
@@ -414,21 +438,23 @@ function Molecule3DView(props: Molecule3DViewProps) {
   const ribbonMat = useRef<THREE.MeshStandardMaterial>(null);
   const ribbonGeo = useMemo(() => new THREE.BufferGeometry(), []);
   useEffect(() => () => ribbonGeo.dispose(), [ribbonGeo]);
-  const hullMat = useMemo(() => grownMaterial(), []);
+  const hullMat = useMemo(() => grownMaterial(stoodBack), [stoodBack]);
   useEffect(() => () => hullMat.dispose(), [hullMat]);
   // (its ribbon going - in a look without it, or hidden - the residue pointed at is let go)
   const banded = useMemo(() => new Set(solid.bands[look].runs.flatMap((r) => r.residues)), [solid, look]);
   useEffect(() => setHoverResidue((r) => (r != null && !banded.has(r) ? null : r)), [banded]);
   const ribbonMade = useRef<Float32Array | null>(null);
+  // (its colours as drawn now, corner by corner, and as they are to be: gone over to where others are given it, as its atoms' are)
+  const bandInk = useRef<{ now: Float32Array; to: Float32Array; going: boolean } | null>(null);
   // the chosen atoms its ribbon stands for: the ribbon's stretch at each one's residue, ringed as a chosen atom's ball is
   const chosenBand = useRef<THREE.Mesh>(null);
   const chosenBandGeo = useMemo(() => new THREE.BufferGeometry(), []);
   useEffect(() => () => chosenBandGeo.dispose(), [chosenBandGeo]);
   const chosenBandMat = useMemo(() => {
-    const mat = grownMaterial(true);
+    const mat = grownMaterial(stoodBack, true);
     mat.color.set(blue(CHOSEN_BLUE));
     return mat;
-  }, []);
+  }, [stoodBack]);
   useEffect(() => () => chosenBandMat.dispose(), [chosenBandMat]);
   const ribbonNow = useRef<RibbonMesh | null>(null);
   const { invalidate, camera, size, gl } = useThree();
@@ -558,8 +584,11 @@ function Molecule3DView(props: Molecule3DViewProps) {
   const bentGeometry = bentGeometries.stick;
   const bentHullGeometry = bentGeometries.hull;
   const bentHullMat = useMemo(() => {
-    return menoShader(new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, toneMapped: false }), "bent-hull", (shader) => withStickBend(shader));
-  }, []);
+    return menoShader(new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, toneMapped: false }), "bent-hull", (shader) => {
+      withStickBend(shader);
+      withStoodBack(shader, stoodBack);
+    });
+  }, [stoodBack]);
   useEffect(() => () => bentGeometry?.dispose(), [bentGeometry]);
   useEffect(() => () => bentHullGeometry?.dispose(), [bentHullGeometry]);
   useEffect(() => () => bentHullMat.dispose(), [bentHullMat]);
@@ -612,9 +641,18 @@ function Molecule3DView(props: Molecule3DViewProps) {
       colours: cols,
       lined: lined?.array ?? null,
       segments: { balls: segments, sticks: stickSegments },
-      seenBy: atomsMat.current.opacity,
+      seenBy: swapSeen.current,
     };
   };
+  // told apart by paleness: drawn paler by what draws a molecule's other frames so - all of them, where they are shown; else the frame it
+  // shows, alone - but where it moves by itself, in a vibration, comes or goes
+  const paleAlone = !!props.pale && !leaving && !props.rising && !props.split && !props.motion;
+  const everPale = useRef(false);
+  everPale.current ||= paleAlone;
+  const only = useRef<number | null>(null);
+  // (going, as it was)
+  if (props.overlay && !props.rising) only.current = null;
+  else if (paleAlone) only.current = frameOf(solid, frame);
   // a conformer set's shares, as its chip shows them
   const shares = useMemo(
     () => {
@@ -982,6 +1020,8 @@ function Molecule3DView(props: Molecule3DViewProps) {
         return;
       }
     }
+    // (one of several superposed: with them, as one body)
+    else if (props.glide?.at(m.id)) (shown.current ??= new THREE.Vector3()).copy(props.glide.at(m.id)!.p);
     // (a drag - its own, or the drawing's it is selected with - or the arrow keys moving it: it follows at once)
     else if (!shown.current || following || buttonHeld() || movedByKeys()) shown.current = goal.clone();
     else if (shown.current.distanceToSquared(goal) > 1e-8) {
@@ -1002,12 +1042,15 @@ function Molecule3DView(props: Molecule3DViewProps) {
       if (!read || read.of !== now) read = turnRead.current = { of: now, q: now ? new THREE.Quaternion(...now) : new THREE.Quaternion() };
       turnTo = read.q;
     }
-    if (!shownTurn.current || shownTurn.current.angleTo(turnTo) < TURN_FOLLOWED) {
+    const asOne = props.glide?.at(m.id);
+    if (asOne) (shownTurn.current ??= new THREE.Quaternion()).copy(asOne.q);
+    else if (!shownTurn.current || shownTurn.current.angleTo(turnTo) < TURN_FOLLOWED) {
       shownTurn.current = turnTo.clone();
     } else {
       shownTurn.current.slerp(turnTo, 1 - Math.exp(-step / PLACE_TAU));
       moving = true;
     }
+    props.glide?.saw(m.id, shown.current, shownTurn.current);
     turned.current.quaternion.copy(shownTurn.current);
     turned.current.scale.setScalar(mag);
     // coming into view from its centre, or going into it
@@ -1044,12 +1087,25 @@ function Molecule3DView(props: Molecule3DViewProps) {
       }
     }
     // (a conversation's change waiting on it leaves it as strong as it is: what shows the change is the light under it - selLevel)
-    if (atomsMat.current.opacity !== seenBy) {
-      atomsMat.current.opacity = seenBy;
-      if (bondsMat.current) bondsMat.current.opacity = seenBy;
-      bentMat.opacity = seenBy;
-      if (ribbonMat.current) ribbonMat.current.opacity = seenBy;
+    // (told apart by paleness: as strong as one drawn so, and none of it once it is drawn by the layer - Overlay3D)
+    {
+      const to = props.pale ? (paleAlone && paleSeen.current ? 0 : ALIKE) : 1;
+      if (own.current !== to) {
+        own.current = follow(own.current, to, step, LOOK_TAU);
+        moving = true;
+      }
+      if (own.current < 1) resting.current = null;
+      stoodBack.value = own.current < 1 ? 1 : 0;
+      swapSeen.current = seenBy;
     }
+    const inkOfOwn = seenBy * own.current;
+    if (atomsMat.current.opacity !== inkOfOwn) {
+      atomsMat.current.opacity = inkOfOwn;
+      if (bondsMat.current) bondsMat.current.opacity = inkOfOwn;
+      bentMat.opacity = inkOfOwn;
+      if (ribbonMat.current) ribbonMat.current.opacity = inkOfOwn;
+    }
+    atoms.current.visible = own.current > 0;
     // the style's atoms' colours, its lines and its depth fade - gone over to as the style or the look changes, never
     // in a jump (the maintainer's rule: no abrupt changes)
     {
@@ -1138,7 +1194,7 @@ function Molecule3DView(props: Molecule3DViewProps) {
         u.fadeFar.value = centre - reach;
         u.fadeAmount.value = ll.fade;
       }
-      const pairs: [THREE.InstancedMesh | null, THREE.InstancedMesh | null, ReturnType<typeof outlineMaterial>][] = [
+      const pairs: [THREE.InstancedMesh | null, THREE.InstancedMesh | null, (typeof outlines)[keyof typeof outlines]][] = [
         [atomLines.current, atoms.current, outlines.atoms],
         [bondLines3d.current, bonds.current, outlines.bonds],
         [bentLines3d.current, bentSticks.current, outlines.bent],
@@ -1154,7 +1210,8 @@ function Molecule3DView(props: Molecule3DViewProps) {
         const drawn = thinLine(ll.width * WORLD_PER_ANGSTROM * placed.current.scale.x * magShown.current, perPx / gl.getPixelRatio());
         o.width.value = drawn.width;
         o.material.color.set(P.outlineColor).lerp(colour.set(S.outlineColor), ff);
-        o.material.opacity = seenBy * drawn.ink;
+        o.ink = drawn.ink;
+        o.material.opacity = inkOfOwn * drawn.ink;
       }
     }
     // the atom under the pointer, and the chosen atoms' rings
@@ -1268,15 +1325,15 @@ function Molecule3DView(props: Molecule3DViewProps) {
         lines = linesNow();
         // (those that curve drawn apart: none of them among the straight)
         placeBonds(bonds.current, isBent ? lines.map((l, k) => (isBent[k] ? { ...l, r: 0 } : l)) : lines, 0);
-        bonds.current.visible = bondsShown;
         if (bent && bentSticks.current && bentGeometry) {
           const these = bent.map((k) => lines![k]);
           placeBonds(bentSticks.current, these, 0);
           bentGeometry.setAttribute("stickBend", new THREE.InstancedBufferAttribute(stickBends(these), 4));
-          bentSticks.current.visible = bondsShown;
         }
       }
     }
+    if (bonds.current) bonds.current.visible = bondsShown && own.current > 0;
+    if (bentSticks.current) bentSticks.current.visible = bondsShown && own.current > 0;
     // its ribbons: each as large as the look it is going over to has it -
     // none, where it draws no ribbon there - made afresh as the atoms move
     const bands = bandsDrawn(layers.current, runs, fill.current);
@@ -1286,12 +1343,32 @@ function Molecule3DView(props: Molecule3DViewProps) {
     let ribbonAfresh = false;
     if (ribbonsShown && m.biopolymer && (reshaped || dirty.current || !ribbonMade.current || ribbonMade.current.length !== ribbonSizes.length || ribbonSizes.some((x, i) => x !== ribbonMade.current![i]))) {
       const made = ribbonMesh(p, runs, m.biopolymer, style.ribbonColours, ribbonSizes, WORLD_PER_ANGSTROM, bands.through);
+      // (other colours than it is drawn in: gone over to, below)
+      const ink = bandInk.current;
+      if (ink && ink.now.length === made.colours.length) {
+        ink.to = made.colours;
+        ink.going = ink.going || made.colours.some((c, i) => c !== ink.now[i]);
+      } else bandInk.current = { now: made.colours, to: made.colours, going: false };
+      made.colours = bandInk.current!.now;
       fillGeometry(ribbonGeo, made);
       ribbonMade.current = ribbonSizes;
       ribbonNow.current = made;
       ribbonAfresh = true;
     }
-    if (ribbon.current) ribbon.current.visible = ribbonsShown;
+    if (bandInk.current?.going) {
+      const ink = bandInk.current;
+      const now = ink.now === ink.to ? ink.now : Float32Array.from(ink.now, (c, i) => follow(c, ink.to[i], step, LOOK_TAU));
+      ink.now = now;
+      ink.going = now.some((c, i) => c !== ink.to[i]);
+      if (ribbonNow.current) ribbonNow.current.colours = now;
+      const at = ribbonGeo.getAttribute("color") as THREE.BufferAttribute | undefined;
+      if (at?.array.length === now.length) {
+        (at.array as Float32Array).set(now);
+        at.needsUpdate = true;
+      }
+      moving = true;
+    }
+    if (ribbon.current) ribbon.current.visible = ribbonsShown && own.current > 0;
     // (as wide in pixels whatever the zoom - and, in perspective, however
     // high it stands)
     const eye = eyeOf(camera);
@@ -1319,7 +1396,8 @@ function Molecule3DView(props: Molecule3DViewProps) {
       let any = false;
       for (let i = 0; i < n && !any; i++) any = want[i] === 1 || sc.now[4 * i + 3] > 0;
       // (on the balls, or where the sticks meet - gone over from one to the other as the look is)
-      const share = jointShare(style.primary.atoms === "sticks", style.secondary.atoms === "sticks", fill.current);
+      // (and on none of the balls where it is drawn paler, which carry no numbers)
+      const share = Math.max(jointShare(style.primary.atoms === "sticks", style.secondary.atoms === "sticks", fill.current), 1 - own.current);
       bn.shown.value = any ? 1 - share : 0;
       const ju = jointUniforms(jointMesh);
       ju.shown.value = any ? share : 0;
@@ -1695,73 +1773,70 @@ function Molecule3DView(props: Molecule3DViewProps) {
       const r = radius(i);
       return r > 0 ? r : solid.extent[look][i] > 0 ? solid.extent[look][i] * ribbonReach : 0;
     };
-    // the mark of hydrogens left out: just above it on the page
-    if (markAnchor.current) {
-      const g = Math.max(grown.current.v, 1e-3);
+    // how far it reaches on the page as it is seen now: its lowest and highest points, and its rightmost - where its marks and its chip stand
+    const superposition = props.glide ? m.superposed : undefined;
+    const reach = { low: Infinity, high: -Infinity, right: -Infinity };
+    if (markAnchor.current || magAnchor.current || pill.current || superposition) {
       const at = shown.current;
       const v = new THREE.Vector3();
-      let high = -Infinity;
-      let right = -Infinity;
       for (let i = 0; i < n; i++) {
+        // (an atom its look leaves out is not in its outline)
         const r = reachOf(i);
         if (r <= 0) continue;
         v.set(p[3 * i], p[3 * i + 1], p[3 * i + 2]).applyQuaternion(shownTurn.current!).multiplyScalar(mag);
         const seen = seenAt(at.x + v.x, at.y + v.y, at.z + v.z, eye);
-        high = Math.max(high, seen.y + r * mag * seen.k);
-        right = Math.max(right, seen.x + r * mag * seen.k);
-      }
-      if (Number.isFinite(high)) {
-        // (its top right corner as seen: the mark stands beside it, clear of the name over a set and of the atoms)
-        const above = high - at.y;
-        const across = right - at.x;
-        const was = markAt.current;
-        markAt.current = was == null || reshaped ? { x: across, y: above } : { x: follow(was.x, across, step, PILL_TAU), y: follow(was.y, above, step, PILL_TAU) };
-        if (Math.abs(markAt.current.y - above) > 1e-3 || Math.abs(markAt.current.x - across) > 1e-3) moving = true;
-        markAnchor.current.position.set(markAt.current.x / g, markAt.current.y / g, -at.z / g);
+        const round = r * mag * seen.k;
+        reach.low = Math.min(reach.low, seen.y - round);
+        reach.high = Math.max(reach.high, seen.y + round);
+        reach.right = Math.max(reach.right, seen.x + round);
       }
     }
-    // the mark of how large it is shown: at its top right on the page
-    if (magAnchor.current) {
+    // (its top right corner; superposed, that of all of them, their signs in one row there)
+    const corner =
+      superposition && Number.isFinite(reach.high)
+        ? props.glide!.corner(superposition.id, m.id, { x: reach.right, y: reach.high, signed: says.warnings.length + says.info.length > 0 })
+        : { x: reach.right, y: reach.high, before: 0, after: 0 };
+    // its sign, at that corner: clear of the name over a set and of the atoms
+    if (markAnchor.current && Number.isFinite(reach.high)) {
       const g = Math.max(grown.current.v, 1e-3);
       const at = shown.current;
-      const v = new THREE.Vector3();
-      let right = -Infinity;
-      let top = -Infinity;
-      for (let i = 0; i < n; i++) {
-        const r = reachOf(i);
-        if (r <= 0) continue;
-        v.set(p[3 * i], p[3 * i + 1], p[3 * i + 2]).applyQuaternion(shownTurn.current!).multiplyScalar(mag);
-        const seen = seenAt(at.x + v.x, at.y + v.y, at.z + v.z, eye);
-        right = Math.max(right, seen.x + r * mag * seen.k);
-        top = Math.max(top, seen.y + r * mag * seen.k);
-      }
-      if (Number.isFinite(right)) magAnchor.current.position.set((right - at.x) / g, (top - at.y) / g, -at.z / g);
+      const above = corner.y - at.y;
+      const across = corner.x + corner.before * SIGN_ROOM_PX * PAGE_PX - at.x;
+      const was = markAt.current;
+      markAt.current = was == null || reshaped ? { x: across, y: above } : { x: follow(was.x, across, step, PILL_TAU), y: follow(was.y, above, step, PILL_TAU) };
+      if (Math.abs(markAt.current.y - above) > 1e-3 || Math.abs(markAt.current.x - across) > 1e-3) moving = true;
+      markAnchor.current.position.set(markAt.current.x / g, markAt.current.y / g, -at.z / g);
     }
-    // its frames, beside it: just below it on the page
-    if (pill.current) {
-      // (where its lowest atom is seen, on the page, now: followed gently as it turns)
+    // the mark of how large it is shown: at the same corner, after the signs there
+    if (magAnchor.current && Number.isFinite(reach.high)) {
       const g = Math.max(grown.current.v, 1e-3);
       const at = shown.current;
-      const v = new THREE.Vector3();
-      let low = Infinity;
-      for (let i = 0; i < n; i++) {
-        // (an atom its look leaves out is not its lowest)
-        const r = reachOf(i);
-        if (r <= 0) continue;
-        v.set(p[3 * i], p[3 * i + 1], p[3 * i + 2]).applyQuaternion(shownTurn.current!).multiplyScalar(mag);
-        const seen = seenAt(at.x + v.x, at.y + v.y, at.z + v.z, eye);
-        low = Math.min(low, seen.y - r * mag * seen.k);
+      magAnchor.current.position.set((corner.x + corner.after * SIGN_ROOM_PX * PAGE_PX - at.x) / g, (corner.y - at.y) / g, -at.z / g);
+    }
+    // its frames, beside it: just below it on the page - as the chip of a superposition is below the lowest of its structures (SuperposedChip3D)
+    if (pill.current || superposition) {
+      const at = shown.current;
+      let low = reach.low;
+      if (Number.isFinite(low)) props.glide?.lows.set(m.id, { x: at.x, y: low });
+      if (pill.current) {
+        const g = Math.max(grown.current.v, 1e-3);
+        // (one of several superposed: in a column under the chip of them all)
+        const foot = m.superposed && props.chipRow != null ? props.glide?.feet.get(m.superposed.id) : undefined;
+        if (foot) low = foot.y - CHIP_ROW * (1 + props.chipRow!);
+        const aside = foot ? foot.x - at.x : 0;
+        pillAside.current = pillAside.current == null || (foot && Math.abs(pillAside.current - aside) < CHIP_ROW / 4) ? aside : follow(pillAside.current, aside, step, PILL_TAU);
+        if (Math.abs(pillAside.current - aside) > 1e-3) moving = true;
+        // (opened, clear of its set: from the set's foot down - followed there, and back up as it shuts)
+        const below = framesChipAt(low, framesOpened.current ? props.setFoot : undefined) - at.y - (props.chipDrop ?? 0);
+        pillAt.current = pillAt.current == null || reshaped ? below : follow(pillAt.current, below, step, PILL_TAU);
+        if (Math.abs(pillAt.current - below) > 1e-3) moving = true;
+        // (shut and back where it hangs: no longer over the rest)
+        else if (chipRaisedNow.current && !framesOpened.current) {
+          chipRaisedNow.current = false;
+          setChipRaised(false);
+        }
+        pill.current.position.set(pillAside.current / g, pillAt.current / g, -at.z / g);
       }
-      // (opened, clear of its set: from the set's foot down - followed there, and back up as it shuts)
-      const below = framesChipAt(low, framesOpened.current ? props.setFoot : undefined) - at.y - (props.chipDrop ?? 0);
-      pillAt.current = pillAt.current == null || reshaped ? below : follow(pillAt.current, below, step, PILL_TAU);
-      if (Math.abs(pillAt.current - below) > 1e-3) moving = true;
-      // (shut and back where it hangs: no longer over the rest)
-      else if (chipRaisedNow.current && !framesOpened.current) {
-        chipRaisedNow.current = false;
-        setChipRaised(false);
-      }
-      pill.current.position.set(0, pillAt.current / g, -at.z / g);
     }
     if (moving) invalidate();
   }, FRAME_ORDER.molecules);
@@ -2019,26 +2094,24 @@ function Molecule3DView(props: Molecule3DViewProps) {
             it passes in front of another. */}
         <instancedMesh
           ref={atomHull}
-          args={[undefined, undefined, n]}
+          args={[undefined, halos.atoms, n]}
           renderOrder={OVER_PAGE - 1}
           frustumCulled={false}
           visible={false}
           raycast={() => {}}
         >
           <sphereGeometry args={[1, segments, segments]} />
-          <meshBasicMaterial transparent opacity={1} depthWrite={false} toneMapped={false} />
         </instancedMesh>
         {lineCount > 0 && (
           <instancedMesh
             ref={bondHull}
-            args={[undefined, undefined, lineCount]}
+            args={[undefined, halos.bonds, lineCount]}
             renderOrder={OVER_PAGE - 1}
             frustumCulled={false}
             visible={false}
             raycast={() => {}}
           >
             <cylinderGeometry args={[1, 1, 1, stickSegments]} />
-            <meshBasicMaterial transparent opacity={1} depthWrite={false} toneMapped={false} />
           </instancedMesh>
         )}
         {bent && bentHullGeometry && (
@@ -2053,13 +2126,11 @@ function Molecule3DView(props: Molecule3DViewProps) {
             raycast={() => {}}
           />
         )}
-        <mesh ref={linkedHull} renderOrder={OVER_PAGE - 1} frustumCulled={false} visible={false} raycast={() => {}}>
+        <mesh ref={linkedHull} material={halos.linked} renderOrder={OVER_PAGE - 1} frustumCulled={false} visible={false} raycast={() => {}}>
           <sphereGeometry args={[1, segments, segments]} />
-          <meshBasicMaterial color={blue(LINKED_BLUE)} transparent opacity={1} depthWrite={false} toneMapped={false} />
         </mesh>
-        <instancedMesh ref={markedHull} args={[undefined, undefined, n]} renderOrder={OVER_PAGE - 1} frustumCulled={false} visible={false} raycast={() => {}}>
+        <instancedMesh ref={markedHull} args={[undefined, halos.linked, n]} renderOrder={OVER_PAGE - 1} frustumCulled={false} visible={false} raycast={() => {}}>
           <sphereGeometry args={[1, segments, segments]} />
-          <meshBasicMaterial color={blue(LINKED_BLUE)} transparent opacity={1} depthWrite={false} toneMapped={false} />
         </instancedMesh>
         {card && (
           <group ref={cardAnchor}>
@@ -2070,26 +2141,24 @@ function Molecule3DView(props: Molecule3DViewProps) {
         )}
         <instancedMesh
           ref={chosenHull}
-          args={[undefined, undefined, n]}
+          args={[undefined, halos.chosen, n]}
           renderOrder={OVER_PAGE - 1}
           frustumCulled={false}
           visible={false}
           raycast={() => {}}
         >
           <sphereGeometry args={[1, segments, segments]} />
-          <meshBasicMaterial color={blue(CHOSEN_BLUE)} transparent opacity={1} depthWrite={false} toneMapped={false} />
         </instancedMesh>
         {m.bonds.length > 0 && (
           <instancedMesh
             ref={chosenSleeves}
-            args={[undefined, undefined, m.bonds.length]}
+            args={[undefined, halos.chosen, m.bonds.length]}
             renderOrder={OVER_PAGE - 1}
             frustumCulled={false}
             visible={false}
             raycast={() => {}}
           >
             <cylinderGeometry args={[1, 1, 1, stickSegments]} />
-            <meshBasicMaterial color={blue(CHOSEN_BLUE)} transparent opacity={1} depthWrite={false} toneMapped={false} />
           </instancedMesh>
         )}
         {/* The measurements: lines and arcs, a faint fan within an angle,
@@ -2159,9 +2228,9 @@ function Molecule3DView(props: Molecule3DViewProps) {
             </PageHtml>
           </group>
         )}
-        {solid.frames.length > 1 && (
+        {(solid.frames.length > 1 || everPale.current) && (
           <Overlay3D
-            on={!!props.overlay && !props.rising}
+            on={(!!props.overlay && !props.rising) || paleAlone}
             solid={solid}
             drawn={drawn}
             style={style}
@@ -2170,6 +2239,8 @@ function Molecule3DView(props: Molecule3DViewProps) {
             weights={shares}
             byShare={!!props.overlayByShare}
             resting={resting}
+            only={only.current}
+            seen={paleSeen}
             like={alike}
             order={OVER_PAGE}
           />
@@ -2266,7 +2337,7 @@ function same(a: Record<number, string>, b: Record<number, string>): boolean {
  * band and under it, only a rim of it shows. With `each`, as much of that at
  * each corner as its `grown` says.
  */
-function grownMaterial(each = false): THREE.MeshBasicMaterial {
+function grownMaterial(stoodBack: { value: number }, each = false): THREE.MeshBasicMaterial {
   const mat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 1, depthWrite: false, toneMapped: false });
   const grow = { value: 0 };
   mat.userData.grow = grow;
@@ -2275,6 +2346,7 @@ function grownMaterial(each = false): THREE.MeshBasicMaterial {
     shader.vertexShader = shader.vertexShader
       .replace("#include <common>", `#include <common>\nuniform float grow;${each ? "\nattribute float grown;" : ""}`)
       .replace("#include <begin_vertex>", `#include <begin_vertex>\ntransformed += normalize(normal) * grow${each ? " * grown" : ""};`);
+    withStoodBack(shader, stoodBack);
   });
   return mat;
 }

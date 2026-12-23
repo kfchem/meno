@@ -45,15 +45,17 @@ export default function SuperposedChip3D({
   // (once its structures are drawn in this frame of the page)
   useFrame((_, dt) => {
     const under = laid.flatMap((m) => glide.lows.get(m.id) ?? []);
+    group.current.visible = under.length > 0;
     if (!under.length) return;
     const to = Math.min(...under.map((p) => p.y));
     low.current = low.current == null ? to : follow(low.current, to, Math.min(dt, 1 / 20), CHIP_TAU);
-    if (Math.abs(low.current - to) > 1e-3) invalidate();
+    // (first hung, too: its structures' own chips go under it)
+    if (Math.abs(low.current - to) > 1e-3 || !glide.feet.has(id)) invalidate();
     group.current.position.set(under[0].x, low.current, 0);
     glide.feet.set(id, { x: under[0].x, y: low.current });
   }, FRAME_ORDER.molecules + 0.02);
   return (
-    <group ref={group}>
+    <group ref={group} visible={false}>
       <PlacedFramesChip chipKey={`superposed:${id}`} id={null} facts={said.current.facts} frame={0} open={open} onFrame={() => {}} />
     </group>
   );

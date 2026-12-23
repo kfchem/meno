@@ -132,4 +132,20 @@ describe("superposed structures drawn", () => {
     expect(frame()).toBe(false);
     expect([1, 2, 3].map((id) => glide.at(id))).toEqual([undefined, undefined, undefined]);
   });
+
+  it("have their signs in one row at the corner of all of them, in their order", async () => {
+    const { state, glide, frame, alone } = page();
+    alone();
+    await state().superpose3d(1, [2, 3]);
+    frame();
+    const { id } = state().molecules3d[0].superposed!;
+    glide.corner(id, 1, { x: 4, y: 2, signed: true });
+    glide.corner(id, 2, { x: 3, y: 5, signed: false });
+    expect(glide.corner(id, 3, { x: 1, y: 1, signed: true })).toEqual({ x: 4, y: 5, before: 1, after: 1 });
+    expect(glide.corner(id, 1, { x: 4, y: 2, signed: true })).toEqual({ x: 4, y: 5, before: 0, after: 1 });
+    expect(glide.corner(id, 2, { x: 3, y: 5, signed: false })).toEqual({ x: 4, y: 5, before: 1, after: 2 });
+    // (one deleted: its corner and its sign go with it)
+    glide.keep(new Set([2, 3]));
+    expect(glide.corner(id, 3, { x: 1, y: 1, signed: true })).toMatchObject({ x: 3, y: 5, before: 0 });
+  });
 });

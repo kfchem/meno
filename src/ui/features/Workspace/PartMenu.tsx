@@ -15,7 +15,7 @@ import { guideNotice } from "../../../lib/guide/guide";
 import MenuChoice, { ChoicesOpen, type ChoiceSet } from "./MenuChoice";
 import CleanUpWithOptions, { CLEAN_UP_WITH_OPTIONS } from "./CleanUpWithOptions";
 import type { CleanUpOptions, CleanUpRow } from "../../../lib/chem/cleanUpOptions";
-import { alignChoice, arrowChoices, crossingChoice, cycleGapChoice, labelSideChoice, linkChoices, lineUpChoice, magnifyChoice, numberKindChoice, paperChoice, pushSourceChoice, shapeLineChoice, slideShapeChoice } from "./menuChoices";
+import { alignChoice, arrowChoices, crossingChoice, cycleGapChoice, labelSideChoice, linkChoices, lineUpChoice, magnifyChoice, numberKindChoice, paperChoice, pushSourceChoice, shapeLineChoice, slideShapeChoice, toldApartChoice } from "./menuChoices";
 import type { LabelSide } from "../../../lib/layout/names";
 import type { LineUpWay } from "./utils/lineUp";
 import { arrowMovesMenu, enterGives, wheelClosesMenu } from "./utils/menuKeys";
@@ -121,6 +121,9 @@ const choiceItem = (set: ChoiceSet, extra?: Partial<Item>): Item => ({ name: set
 /** A command of the canvas's menu - with a note under it, where it says what pressing it drops. */
 export type CanvasCommand = { name: string; keys: string; run: () => void; divider?: boolean; note?: string };
 
+/** What a superposition's menu does (docs/WORKSPACE.md, *Superposition*): what its structures are told apart by, and taking it apart. */
+export type MenuSuperposition = { pale: boolean; onPale: (pale: boolean) => void; onSeparate: () => void };
+
 /** What can be done to a molecule in 3D from the menu. */
 export type MenuMolecule3D = {
   /**
@@ -171,6 +174,10 @@ export type MenuMolecule3D = {
   framesConformers?: { on: boolean; set: (on: boolean) => void };
   /** *Join as conformers*: the molecules selected with it, one compound, made one set; unset, where they are not (utils/asConformers `joinable`). */
   onJoinConformers?: () => void;
+  /** *Superpose*: the molecules selected with it laid on it; unset, where it is the only one (utils/superposeOffered). */
+  onSuperpose?: () => void;
+  /** The superposition it is of, the menu of its structures alone (utils/superposeOffered). */
+  superposition?: MenuSuperposition;
   /** Its calculation's lists - its vibrations, its orbitals - each opened under it by name: none, where it gave none. */
   lists?: { name: string; open: () => void }[];
   /** The output it was read from, shown in a tab of its own, by its name: unset, where it was read from none. */
@@ -331,6 +338,8 @@ export default function PartMenu({
   setHoldsOwn,
   onUseAsInput,
   onJoinConformers,
+  onSuperpose,
+  superposition,
   joinKnownNot,
   onSaveAbbreviation,
   onExport,
@@ -532,6 +541,9 @@ export default function PartMenu({
   onUseAsInput?: () => void;
   /** *Join as conformers*, on the page beside the molecules selected: they, one compound, made one set (utils/asConformers `joinOffered`). */
   onJoinConformers?: () => void;
+  /** *Superpose*, on the page beside the molecules selected: laid on the first of them (utils/superposeOffered); and the superposition selected there. */
+  onSuperpose?: () => void;
+  superposition?: MenuSuperposition;
   /**
    * Whether the molecules *Join as conformers* is offered for - here or on a molecule of them - are known since the menu opened
    * not to be one compound (utils/asConformers `joinKnownNot`): asked again as each structure's identity is answered while the
@@ -906,6 +918,11 @@ export default function PartMenu({
   const joinNot = !!joinKnownNot?.();
   const joinItem = (run: () => void): Item =>
     joinNot ? { name: "Join as conformers (not one compound)", keys: "", run: () => {}, disabled: true } : { name: "Join as conformers", keys: "", run };
+  // (structures superposed, taken apart, and what they are told apart by)
+  const superposeItems = (superpose?: () => void, of?: MenuSuperposition): Item[] => [
+    ...(superpose ? [{ name: "Superpose", keys: "", run: superpose }] : []),
+    ...(of ? [choiceItem(toldApartChoice(of)), { name: "Separate", keys: "", run: of.onSeparate }] : []),
+  ];
   // (the molecule's own, in groups, each a line above it where something is over it: what is shown on it; how it is turned; what
   //  it is made of; its conformers; what its calculations gave; and what is made of it - each row where it applies, as before)
   const group = (items: Item[]): Item[] => items.map((item, k) => (k === 0 ? { ...item, divider: true } : item));
@@ -958,6 +975,7 @@ export default function PartMenu({
         ]),
         ...group([
           ...(molecule3d.onJoinConformers ? [joinItem(molecule3d.onJoinConformers)] : []),
+          ...superposeItems(molecule3d.onSuperpose, molecule3d.superposition),
           ...(molecule3d.stack ? [{ name: molecule3d.stack.spread ? "Stack again" : "Lay out as a grid", keys: "", run: molecule3d.stack.run }] : []),
         ]),
         ...group([
@@ -1552,7 +1570,7 @@ export default function PartMenu({
         ...(onPrintFrameAround ? [{ name: `Print frame around ${these}`, keys: "", run: onPrintFrameAround, divider: !onSlideAround && (drawing || !lineUp) }] : []),
         ...(onBoxAround ? [{ name: `Box around ${these}`, keys: "", run: onBoxAround, divider: !onSlideAround && !onPrintFrameAround && (drawing || !lineUp) }] : []),
         ...(onCombinePdfs ? [{ name: "Combine into one PDF", keys: "", run: onCombinePdfs, divider: true }] : []),
-        ...(onJoinConformers && target.kind == null ? [{ ...joinItem(onJoinConformers), divider: true }] : []),
+        ...(target.kind == null ? group([...(onJoinConformers ? [joinItem(onJoinConformers)] : []), ...superposeItems(onSuperpose, superposition)]) : []),
         ...(onUseAsInput ? [{ name: "Use as input", keys: "", run: onUseAsInput, divider: true }] : []),
         ...(drawing ? [{ name: "Save as abbreviation…", keys: "", run: onSaveAbbreviation, divider: !onUseAsInput }] : []),
       ].filter((i) => !ownNames.has(i.name))

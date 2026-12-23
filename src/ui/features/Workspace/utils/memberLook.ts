@@ -3,6 +3,7 @@
  * carbons and its ribbon in the structure's colour. The other elements keep theirs, so that the chemistry is still read; and nothing but
  * colours differs from the look the molecule has by itself. The page, a picture and a film all draw it by this.
  */
+import * as THREE from "three";
 import type { Style3D } from "../../../../lib/chem/style3d";
 import type { Molecule3D } from "../store/types";
 
@@ -37,4 +38,11 @@ export function memberStyle(style: Style3D, m: Pick<Molecule3D, "superposed">): 
 export function paled(colour: string, strength: number): string {
   const n = parseInt(colour.slice(1), 16);
   return `#${[16, 8, 0].map((k) => Math.round(255 - strength * (255 - ((n >> k) & 255))).toString(16).padStart(2, "0")).join("")}`;
+}
+
+/** The same of points' colours, each three numbers of light (linear RGB), as a ribbon's are: changed where they stand. */
+export function paledPoints(colours: Float32Array, strength: number): void {
+  const c = new THREE.Color();
+  const white = new THREE.Color(1, 1, 1);
+  for (let i = 0; i < colours.length; i += 3) c.fromArray(colours, i).convertLinearToSRGB().lerp(white, 1 - strength).convertSRGBToLinear().toArray(colours, i);
 }

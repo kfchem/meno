@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { renderToString } from "react-dom/server";
 import MenuChoice, { ChoicesOpen, type ChoiceSet } from "./MenuChoice";
-import { alignChoice, arrowChoices, crossingChoice, cycleGapChoice, labelSideChoice, linkChoices, lineUpChoice, magnifyChoice, numberKindChoice, paperChoice, pushSourceChoice, shapeLineChoice, slideShapeChoice, wordsFontChoices } from "./menuChoices";
+import { alignChoice, arrowChoices, crossingChoice, cycleGapChoice, labelSideChoice, linkChoices, lineUpChoice, magnifyChoice, numberKindChoice, paperChoice, pushSourceChoice, shapeLineChoice, slideShapeChoice, toldApartChoice, wordsFontChoices } from "./menuChoices";
 import { MagnificationChoices } from "./components/MagnifiedMark";
 import { SystemTypefaces, TypefaceRow } from "../TextEditor/TextMenuHost";
 import { typefaceChoice } from "../TextEditor/textMenu";
@@ -74,6 +74,15 @@ describe("one-row sets of the other menus", () => {
     expect(read(from)).toEqual({ now: "The charge", on: ["The charge"], names: ["The charge", "A lone pair"] });
     pick(from, "A lone pair");
     expect(set.mock.calls).toEqual([[true]]);
+  });
+
+  it("what superposed structures are told apart by: their colours, or paleness", () => {
+    const onPale = vi.fn();
+    const told = toldApartChoice({ pale: false, onPale });
+    expect(read(told)).toEqual({ now: "Colour", on: ["Colour"], names: ["Colour", "Paleness"] });
+    pick(told, "Paleness");
+    expect(onPale.mock.calls).toEqual([[true]]);
+    expect(read(toldApartChoice({ pale: true, onPale })).now).toBe("Paleness");
   });
 
   it("words' alignment", () => {

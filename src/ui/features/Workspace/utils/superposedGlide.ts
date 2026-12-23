@@ -42,6 +42,8 @@ export class SuperposedGlide {
   readonly lows = new Map<number, { x: number; y: number }>();
   /** Where a superposition's chip hangs, by its number: its structures' own chips under it. */
   readonly feet = new Map<number, { x: number; y: number }>();
+  /** The top right corner of each structure drawn, and whether a sign of its notice stands there. */
+  private corners = new Map<number, { x: number; y: number; signed: boolean }>();
   private seen = new Map<number, Drawn3D>();
   private groups = new Map<number, Group>();
   private drawn = new Map<number, Drawn3D>();
@@ -58,6 +60,24 @@ export class SuperposedGlide {
   /** Where a structure of a superposition is drawn in this frame of the page; none, a molecule by itself. */
   at(id: number): Drawn3D | undefined {
     return this.drawn.get(id);
+  }
+
+  /**
+   * Told the top right corner of structure `id` of superposition `of`, as it is seen, and whether it has a sign there (components/NotesMark3D):
+   * where its marks stand - at the corner of all of them, their signs in one row, in their order. `before`: how many signs stand before
+   * its own; `after`: how many beside its own the mark of how large they are shown comes after.
+   */
+  corner(of: number, id: number, at: { x: number; y: number; signed: boolean }): { x: number; y: number; before: number; after: number } {
+    this.corners.set(id, at);
+    const ids = [...(this.groups.get(of)?.rel.keys() ?? [id])];
+    const all = ids.flatMap((k) => this.corners.get(k) ?? []);
+    const signed = (these: readonly number[]) => these.filter((k) => this.corners.get(k)?.signed).length;
+    return {
+      x: Math.max(at.x, ...all.map((c) => c.x)),
+      y: Math.max(at.y, ...all.map((c) => c.y)),
+      before: signed(ids.slice(0, Math.max(ids.indexOf(id), 0))),
+      after: signed(ids) - (at.signed ? 1 : 0),
+    };
   }
 
   /** One frame of the page, `dt` seconds long: whether any is still on its way. `atOnce`, whether they follow a hand or the keys now. */
@@ -127,5 +147,6 @@ export class SuperposedGlide {
   keep(ids: ReadonlySet<number>): void {
     for (const id of this.seen.keys()) if (!ids.has(id)) this.seen.delete(id);
     for (const id of this.lows.keys()) if (!ids.has(id)) this.lows.delete(id);
+    for (const id of this.corners.keys()) if (!ids.has(id)) this.corners.delete(id);
   }
 }

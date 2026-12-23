@@ -45,6 +45,56 @@ const PICTURE: RenderAsk = { kind: "picture", width: 1000, shape: "fit" };
 const parse = (gltf: string): Json => JSON.parse(gltf);
 const k = WORLD_PER_ANGSTROM;
 
+describe("structures superposed, rendered", () => {
+  const laid = (n: number, over: Partial<Carried3D>, pale = false) =>
+    ethene({ superposed: { id: 7, n, colour: n === 1 ? "#4b8bd9" : "#d98a4b", ...(pale ? { pale: true as const } : {}) }, ...over });
+  const colours = (g: Json, root: Json) => new Set(root.children.map((i: number) => g.nodes[i]).filter((n: Json) => n.extras?.meno?.element === "C").map((n: Json) => g.materials[g.meshes[n.mesh].primitives[0].material].name));
+  const roots = (g: Json) => g.scenes[0].nodes.map((i: number) => g.nodes[i]).filter((n: Json) => n.extras?.meno?.molecule !== undefined);
+
+  it("have their carbons each in its own colour; told apart by paleness, the first as it is by itself and the others paler", () => {
+    const own = parse(renderScene([{ m: laid(1, { at: { x: 0, y: 0, z: 90 } }) }, { m: laid(2, { at: { x: 6, y: 0, z: 90 } }) }], STYLE_3D, PICTURE).gltf);
+    const [a, b] = roots(own).map((r: Json) => [...colours(own, r)]);
+    expect([a.length, b.length]).toEqual([1, 1]);
+    expect(a).not.toEqual(b);
+    const alone = parse(renderScene([{ m: ethene() }], STYLE_3D, PICTURE).gltf);
+    const plain = [...colours(alone, roots(alone)[0])];
+    const pale = parse(renderScene([{ m: laid(1, { at: { x: 0, y: 0, z: 90 } }, true) }, { m: laid(2, { at: { x: 6, y: 0, z: 90 } }, true) }], STYLE_3D, PICTURE).gltf);
+    const [first, other] = roots(pale).map((r: Json) => [...colours(pale, r)]);
+    expect(first).toEqual(plain);
+    expect(other).not.toEqual(plain);
+    // (one alone of them, rendered by itself: as it is)
+    const one = parse(renderScene([{ m: laid(2, {}, true) }], STYLE_3D, PICTURE).gltf);
+    expect([...colours(one, roots(one)[0])]).toEqual(plain);
+  });
+
+  it("turn as one body in a film: every atom of one as far from every atom of the other at each moment", () => {
+    const shown = [{ m: laid(1, { at: { x: 0, y: 0, z: 90 } }) }, { m: laid(2, { at: { x: 40, y: 12, z: 110 }, turn: [0, 0, Math.SQRT1_2, Math.SQRT1_2] }) }];
+    const g = parse(renderScene(shown, STYLE_3D, { kind: "film", width: 640, shape: "fit", fps: 6, seconds: 2, mode: "loop" }).gltf);
+    const bytes = Buffer.from(g.buffers[0].uri.split(",")[1], "base64");
+    const read = (accessor: number, per: number) => {
+      const a = g.accessors[accessor];
+      const view = g.bufferViews[a.bufferView];
+      const at = (view.byteOffset ?? 0) + (a.byteOffset ?? 0);
+      return Array.from({ length: a.count }, (_, i) => Array.from({ length: per }, (_, j) => bytes.readFloatLE(at + 4 * (per * i + j))));
+    };
+    const moves = roots(g).map((r: Json) => {
+      const node = g.nodes.indexOf(r);
+      const of = (path: string) => g.animations[0].channels.find((c: Json) => c.target.node === node && c.target.path === path);
+      const values = (path: string, per: number) => (of(path) ? read(g.animations[0].samplers[of(path).sampler].output, per) : null);
+      return { r, turn: values("rotation", 4)!, at: values("translation", 3) };
+    });
+    // (the first about its own middle, which stays; the other round it)
+    expect(moves[0].at).toBeNull();
+    expect(moves[1].at).toHaveLength(12);
+    const placed = (m: (typeof moves)[number], s: number) =>
+      m.r.children.map((i: number) => g.nodes[i]).filter((n: Json) => n.extras?.meno?.atom !== undefined).map((n: Json) =>
+        new THREE.Vector3(...(n.translation as [number, number, number])).applyQuaternion(new THREE.Quaternion(...(m.turn[s] as [number, number, number, number]))).add(new THREE.Vector3(...((m.at?.[s] ?? m.r.translation) as [number, number, number]))));
+    const apart = (s: number) => placed(moves[0], s).flatMap((p: THREE.Vector3) => placed(moves[1], s).map((q: THREE.Vector3) => p.distanceTo(q)));
+    const still = apart(0);
+    for (let s = 1; s < 12; s++) apart(s).forEach((d: number, i: number) => expect(d).toBeCloseTo(still[i], 4));
+  });
+});
+
 describe("molecules in 3D written as a scene to render", () => {
   it("stands each where it stands on the page, in ångströms, its atoms as balls and its bonds' lines as sticks", () => {
     const r = renderScene([{ m: ethene() }], STYLE_3D, PICTURE);

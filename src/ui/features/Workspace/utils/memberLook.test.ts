@@ -1,9 +1,10 @@
 // The style of a structure superposed with others (docs/WORKSPACE.md, *Superposition*).
 import { describe, expect, it } from "vitest";
+import { Color } from "three";
 import { atomColour, STYLE_3D } from "../../../../lib/chem/style3d";
 import { entry, onHelix } from "../../../../lib/chem/superpose.fixtures";
 import { chainRuns } from "../../../../lib/chem/biopolymer";
-import { memberStyle, paled, shapedBy } from "./memberLook";
+import { memberStyle, paled, paledPoints, shapedBy } from "./memberLook";
 import { ribbonPoints } from "./ribbon";
 
 const style = STYLE_3D;
@@ -54,5 +55,12 @@ describe("a colour drawn paler", () => {
     expect(paled("#000000", 0)).toBe("#ffffff");
     expect(paled("#000000", 0.5)).toBe("#808080");
     expect(paled("#ff0000", 0.36)).toBe("#ffa3a3");
+  });
+
+  it("is the same for a ribbon's points, whose colours are light: a red and a black point side by side", () => {
+    const of = ["#ff0000", "#000000"].map((c) => new Color(c));
+    const points = Float32Array.from(of.flatMap((c) => c.toArray()));
+    paledPoints(points, 0.36);
+    expect([0, 3].map((i) => `#${new Color().fromArray(points, i).getHexString()}`)).toEqual([paled("#ff0000", 0.36), paled("#000000", 0.36)]);
   });
 });

@@ -68,7 +68,7 @@ export function superposedFacts(laid: readonly Molecule3D[], frames: Readonly<Re
     const on = s && laid.find((x) => x.superposed?.n === s.onto);
     const row = { label: structureName(m), ...(pale ? {} : { dot: m.superposed!.colour }) };
     // (the one the rest are on; one whose own fit is gone - its atoms, or the one it was laid on)
-    if (!s || !on) return [{ ...row, text: k === 0 ? "The one the others are on" : "No RMSD: what it was laid by is gone" }];
+    if (!s || !on) return [{ ...row, text: k === 0 ? `The one the other${laid.length > 2 ? "s are" : " is"} on` : "No RMSD: what it was laid by is gone" }];
     const onto = on === laid[0] ? "" : `, on ${structureName(on)}`;
     return [{ ...row, text: `${distance(s.rmsd)} Å over ${overWords(s)}${onto}` }, ...underRmsd(m, on, s).map((text) => ({ label: "", text }))];
   });

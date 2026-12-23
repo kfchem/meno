@@ -19,6 +19,7 @@ import type { Carried3D, Growing3D, Molecule3D, Turn3D } from "../store/types";
 import type { ParsedBond } from "../../../../lib/chem/molecule";
 import { bondedPairs, bondRadii } from "../../../../utils/structureParsers";
 import { least } from "../../../../lib/chem/lists";
+import { shapedBy } from "./memberLook";
 
 /**
  * How far a ribbon reaches about its chain's backbone, at the most - a strand's arrowhead's half width - in ångströms; and
@@ -432,7 +433,9 @@ function placesOf(xyz: ArrayLike<number>, n: number): Float32Array {
   return local;
 }
 
-export function solidOf(m: Molecule3D, style: Style3D): Solid {
+export function solidOf(m: Molecule3D, given: Style3D): Solid {
+  // (a superposed structure's own style differs in colours alone: utils/memberLook)
+  const style = shapedBy(given);
   let byStyle = solids.get(m.atoms);
   if (!byStyle) solids.set(m.atoms, (byStyle = new WeakMap()));
   let byChains = byStyle.get(style);

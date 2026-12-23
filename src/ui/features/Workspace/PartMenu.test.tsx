@@ -1115,6 +1115,33 @@ describe("a thing's menu holds only its own rows (docs/EDITOR-2D.md, *What a rig
   });
 });
 
+describe("structures superposed, on the menu", () => {
+  const base = { otherLook: { name: "Balls and sticks", atoms: "balls" as const, run: none }, onTurnOnce: none, chosen: 0, onMeasure: none, onResetTurn: none, onCut: none, onCopy: none };
+  const superposition = { pale: true, onPale: none, onSeparate: none };
+
+  it("lists Superpose beside a selection that offers it, and on a molecule of it - there once", () => {
+    const beside = target({ selection: "here", drawing: false });
+    expect(menu(beside, { onSuperpose: none }).listed).toContain("Superpose");
+    expect(menu(beside).listed).not.toContain("Superpose");
+    const on = target({ kind: "molecule3d", id: 1, selection: "here" });
+    const listed = menu(on, { onSuperpose: none, molecule3d: { ...base, onSuperpose: none } as never }).listed;
+    expect(listed.filter((name) => name === "Superpose")).toHaveLength(1);
+    expect(menu(on, { molecule3d: base as never }).listed).not.toContain("Superpose");
+  });
+
+  it("lists Separate for a superposition, and what its structures are told apart by as one row, its choices shut", () => {
+    for (const m of [
+      menu(target({ kind: "molecule3d", id: 1 }), { molecule3d: { ...base, superposition } as never }),
+      menu(target({ selection: "here", drawing: false }), { superposition }),
+    ]) {
+      expect(m.listed).toContain("Separate");
+      expect(m.listed).not.toContain("Superpose");
+      expect(m.chosen["Told apart by"]).toBe("Paleness");
+      expect(m.listed).not.toContain("Colour");
+    }
+  });
+});
+
 describe("frames and molecules taken as conformers, on the menu", () => {
   it("lists Join as conformers on the page beside a selection that offers it, and on a molecule of it; Frames are conformers on a molecule", () => {
     const page = menu(target({ selection: "here", drawing: false }), { onJoinConformers: none });

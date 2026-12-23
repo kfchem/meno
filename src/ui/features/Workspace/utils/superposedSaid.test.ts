@@ -35,7 +35,7 @@ describe("what a superposition's chip says", () => {
     expect(said()).toEqual({
       line: "RMSD 0.00 Å · 6 atoms",
       rows: [
-        ["first", "The one the others are on"],
+        ["first", "The one the other is on"],
         ["Structure 2", "0.00 Å over 6 atoms"],
         ["", "The same structure, without hydrogens"],
       ],
@@ -47,7 +47,7 @@ describe("what a superposition's chip says", () => {
     state().tellApart3d(1, true);
     expect(facts().groups![0].rows.map((r) => r.dot)).toEqual([undefined, undefined, undefined]);
     // (its Copy: all of it as text)
-    expect(chipCopy(facts(), 0)).toBe("RMSD 0.00 Å · 6 atoms\n\nRMSD after superposing\nfirst\tThe one the others are on\nStructure 2\t0.00 Å over 6 atoms\n\tThe same structure, without hydrogens");
+    expect(chipCopy(facts(), 0)).toBe("RMSD 0.00 Å · 6 atoms\n\nRMSD after superposing\nfirst\tThe one the other is on\nStructure 2\t0.00 Å over 6 atoms\n\tThe same structure, without hydrogens");
   });
 
   it("the centre that is the other way round, named - never by R or S", async () => {
@@ -77,6 +77,6 @@ describe("what a superposition's chip says", () => {
     expect(said().line).toMatch(/^3 structures · RMSD 0\.00 to 0\.\d\d Å$/);
     state().removeMolecule3d(1);
     expect(superposedFacts(laidWith(state().molecules3d, state().molecules3d[0]), {}).title).toBe("2 structures superposed");
-    expect(superposedFacts(laidWith(state().molecules3d, state().molecules3d[0]), {}).groups![0].rows.map((r) => r.text)).toEqual(["The one the others are on", "No RMSD: what it was laid by is gone"]);
+    expect(superposedFacts(laidWith(state().molecules3d, state().molecules3d[0]), {}).groups![0].rows.map((r) => r.text)).toEqual(["The one the other is on", "No RMSD: what it was laid by is gone"]);
   });
 });

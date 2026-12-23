@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { atomColour, ballCircles, bondRadiusOf, KEY_LIGHT_FROM, linedBall, LINE_LEAST_PX, lineWidth, type Style3D } from "../../../lib/chem/style3d";
+import { atomColour, ballCircles, bondRadiusOf, KEY_LIGHT_FROM, linedBall, LINE_LEAST_PX, lineWidth, type MoleculeLook, type Style3D } from "../../../lib/chem/style3d";
 import { solidsBounds, type MeasureMark, type SolidMark } from "../../../lib/chem/layout2d";
 import { plainSize, type SolidsPicture } from "../../../lib/chem/emf";
 import { EYE_HEIGHT } from "./utils/page";
@@ -8,6 +8,9 @@ import { outlineMaterial } from "./utils/outlineMaterial";
 import { MEASURE_FAN_OPACITY, MEASURE_RADIUS, measureMarks, piecesOf } from "./utils/measure3d";
 import { COLORS } from "../../theme/colors";
 import { ribbonMesh } from "./utils/ribbon";
+import { memberStyle } from "./utils/memberLook";
+import { laidWith } from "./utils/superposition3d";
+import { ALIKE } from "./utils/together3d";
 import type { Carried3D, Molecule3D } from "./store/types";
 import { backToFront } from "./utils/backToFront";
 import { colourSurface, pictureSurface, SURFACE_OPACITY, surfaceGeometry, surfaceMaterial, surfaceOpacity } from "./utils/surfaceMesh";
@@ -175,6 +178,27 @@ export async function steppedThrough<T>(steps: Generator<Step, T, void>, stale?:
   }
 }
 
+/**
+ * What a picture draws in one scene each, one over another: a molecule - or structures superposed, which go through each other as they
+ * do on the page (docs/WORKSPACE.md, *Superposition*). Told apart by paleness, all but the first are one scene behind it, set down at
+ * their `strength`: as the page draws them, each seen through once, what lies nearest of them.
+ */
+export function bodiesOf<E extends { m: Carried3D; bounds: Bounds }>(each: readonly E[], ms: readonly Carried3D[]): { of: E[]; over: Carried3D["at"]; bounds: Bounds; strength: number }[] {
+  const one = (of: E[], over: Carried3D["at"], strength = 1) => ({ of, over, strength, bounds: of.map((e) => e.bounds).reduce((a, b) => unionOf(a, b)!) });
+  const done = new Set<E>();
+  return each.flatMap((e) => {
+    if (done.has(e)) return [];
+    const laid = laidWith(ms, e.m);
+    const of = each.filter((x) => x === e || laid.includes(x.m));
+    of.forEach((x) => done.add(x));
+    const over = (laid[0] ?? e.m).at;
+    if (!laid.length || !e.m.superposed!.pale) return [one(of, over)];
+    const first = of.filter((x) => x.m === laid[0]);
+    const others = of.filter((x) => x.m !== laid[0]);
+    return [...(others.length ? [one(others, over, ALIKE)] : []), ...(first.length ? [one(first, over)] : [])];
+  });
+}
+
 /** `rendered3d`, a step at a time (`steppedThrough`): what it gives the page between steps, and when it stops. */
 function* renderSteps(
   ms: readonly Carried3D[],
@@ -189,7 +213,9 @@ function* renderSteps(
   values: readonly MeasureMark[] = [],
 ): Generator<Step, Rendered3D | null, void> {
   if (typeof document === "undefined" || !ms.length) return null;
-  const eyeOver = (m: Carried3D) => (eyeHeight == null ? undefined : { x: m.at.x, y: m.at.y, z: eyeHeight });
+  // (seen from above its middle - structures superposed, from above the first of them: one body)
+  const overOf = (m: Carried3D) => (laidWith(ms, m)[0] ?? m).at;
+  const eyeOver = (m: Carried3D) => (eyeHeight == null ? undefined : { x: overOf(m).x, y: overOf(m).y, z: eyeHeight });
   // (each as far as it reaches: its atoms, and the surface it shows - as the layout found it, where it is given)
   const given = eyeHeight == null && reach?.length === ms.length ? reach : null;
   const each = ms
@@ -262,7 +288,7 @@ function* renderSteps(
   try {
     // (a moment for the page, the renderer made)
     yield;
-    for (const { m, surface, bounds: b } of each) {
+    for (const { of, over, bounds: b, strength } of bodiesOf(each, ms)) {
       const w = Math.max(1, Math.round((b.max.x - b.min.x) * pxPerWorld));
       const h = Math.max(1, Math.round((b.max.y - b.min.y) * pxPerWorld));
       const scene = new THREE.Scene();
@@ -270,252 +296,266 @@ function* renderSteps(
       const key = new THREE.DirectionalLight(0xffffff, style.keyLight);
       key.position.set(...(KEY_LIGHT_FROM as [number, number, number]));
       scene.add(key, key.target);
-      // the molecule, about its centre, as high as it stands and turned as it is
-      const molecule = { ...m, id: 0 } as Molecule3D;
-      const solid = solidOf(molecule, style);
-      const look = lookOf(molecule);
-      const drawn = style[look];
-      const places = solid.frames[frameOf(solid, m.frame)];
-      const radii = solid.radii[look];
-      // (as smooth as it is large in the picture)
-      const segments = ballSegmentsFor(radii.reduce((most, r) => Math.max(most, r), 0) * pxPerWorld, m.atoms.length);
-      // (an atom its look leaves out is not drawn, nor a bond to it)
-      const left = solid.hidden[look];
-      const group = new THREE.Group();
-      group.position.set(0, 0, heightOf(molecule, solid, look));
-      if (m.turn) group.quaternion.set(...m.turn);
-      // (as large as it is shown: docs/WORKSPACE.md, *Magnified display*)
-      const mag = magnifiedOf(molecule);
-      group.scale.setScalar(mag);
-      // its atoms, one ball each (none, for one its look leaves out), and
-      // its bonds - those the frame shown has, where they go frame by frame -
-      // their hollows shaded as the canvas shades them
-      // (and its sticks to ring centres: withCentres)
-      const bonds = drawn.atoms !== "space" ? withCentres(molecule, bondsAt(molecule, frameOf(solid, m.frame))).filter((b) => !left[b.a1] && !left[b.a2]) : [];
-      const lines = bondLines({ ...molecule, bonds }, places, bondRadiusOf(drawn) * WORLD_PER_ANGSTROM, solid.ends[look], drawn.multipleBonds === "one");
-      const occlusion = drawn.occlusion > 0 ? occlusionNow(places, radii, packLines(lines)) : null;
-      const finish = { roughness: drawn.roughness, metalness: drawn.metalness };
-      const ball = new THREE.SphereGeometry(1, segments, segments / 2);
-      const atomsMat = new THREE.MeshStandardMaterial(finish);
-      const ao = occludedMaterial(atomsMat, "atoms");
-      const atomsMesh = new THREE.InstancedMesh(ball, atomsMat, m.atoms.length);
-      made.push(ball, atomsMat);
-      m.atoms.forEach((a, i) => {
-        const r = left[i] ? 0 : radii[i];
-        atomsMesh.setMatrixAt(i, mtx.makeScale(r, r, r).setPosition(places[3 * i], places[3 * i + 1], places[3 * i + 2]));
-        atomsMesh.setColorAt(i, colour.set(atomColour(a.el, drawn)));
-      });
-      // (lines on its balls, where its style draws them)
-      ball.setAttribute("ballLined", new THREE.InstancedBufferAttribute(Float32Array.from(m.atoms, (a) => (linedBall(a.el, drawn) ? 1 : 0)), 1));
-      const circles = ballCircles(drawn);
-      ao.lines.amount.value.set(circles >= 2 ? 1 : 0, circles >= 2 ? 1 : 0, circles >= 3 ? 1 : 0);
-      // (in the balls' own units, the least as many of the picture's pixels as the canvas's, `cssPx` to one)
-      ao.lines.width.value = drawn.ballLinesWidth * WORLD_PER_ANGSTROM;
-      ao.lines.least.value = LINE_LEAST_PX * cssPx;
-      ao.lines.colour.value.set(drawn.ballLinesColor).convertLinearToSRGB();
-      if (occlusion) {
-        setAtomOcclusion(ball, occlusion.atoms);
-        ao.strength.value = drawn.occlusionBy === "atoms" ? drawn.occlusion : 0;
-        ao.direct.value = OCCLUSION_DIRECT;
-      }
-      atomsMesh.castShadow = atomsMesh.receiveShadow = true;
-      group.add(atomsMesh);
-      // (the numbers shown on its atoms, as the canvas draws them - utils/atomNumbers - each in the part of its ball seen from above;
-      // Sticks, where the sticks meet: utils/jointNumbers)
-      if (m.atomNumbers && drawn.atoms === "sticks") {
-        const nums = atomGlyphsOf(molecule, m.atomNumbers.kind, frameOf(solid, m.frame));
-        const on = numbersShownOn(molecule);
-        const joints = jointNumbersMesh(m.atoms.length);
-        const inks = new Float32Array(3 * m.atoms.length);
+      // (its meshes, and those superposed with it: one scene, each in depth among the others)
+      const stood: { group: THREE.Group; atomsMesh: THREE.InstancedMesh; drawn: MoleculeLook }[] = [];
+      for (const { m, surface } of of) {
+        // the molecule, about its centre, as high as it stands and turned as it is
+        const molecule = { ...m, id: 0 } as Molecule3D;
+        const solid = solidOf(molecule, style);
+        const look = lookOf(molecule);
+        // (one of several superposed: in its own colour - utils/memberLook)
+        const own = memberStyle(style, m);
+        const drawn = own[look];
+        const places = solid.frames[frameOf(solid, m.frame)];
+        const radii = solid.radii[look];
+        // (as smooth as it is large in the picture)
+        const segments = ballSegmentsFor(radii.reduce((most, r) => Math.max(most, r), 0) * pxPerWorld, m.atoms.length);
+        // (an atom its look leaves out is not drawn, nor a bond to it)
+        const left = solid.hidden[look];
+        const group = new THREE.Group();
+        group.position.set(m.at.x - over.x, m.at.y - over.y, heightOf(molecule, solid, look));
+        if (m.turn) group.quaternion.set(...m.turn);
+        // (as large as it is shown: docs/WORKSPACE.md, *Magnified display*)
+        const mag = magnifiedOf(molecule);
+        group.scale.setScalar(mag);
+        // its atoms, one ball each (none, for one its look leaves out), and
+        // its bonds - those the frame shown has, where they go frame by frame -
+        // their hollows shaded as the canvas shades them
+        // (and its sticks to ring centres: withCentres)
+        const bonds = drawn.atoms !== "space" ? withCentres(molecule, bondsAt(molecule, frameOf(solid, m.frame))).filter((b) => !left[b.a1] && !left[b.a2]) : [];
+        const lines = bondLines({ ...molecule, bonds }, places, bondRadiusOf(drawn) * WORLD_PER_ANGSTROM, solid.ends[look], drawn.multipleBonds === "one");
+        const occlusion = drawn.occlusion > 0 ? occlusionNow(places, radii, packLines(lines)) : null;
+        const finish = { roughness: drawn.roughness, metalness: drawn.metalness };
+        const ball = new THREE.SphereGeometry(1, segments, segments / 2);
+        const atomsMat = new THREE.MeshStandardMaterial(finish);
+        const ao = occludedMaterial(atomsMat, "atoms");
+        const atomsMesh = new THREE.InstancedMesh(ball, atomsMat, m.atoms.length);
+        made.push(ball, atomsMat);
         m.atoms.forEach((a, i) => {
-          joints.setMatrixAt(i, mtx.makeTranslation(places[3 * i], places[3 * i + 1], places[3 * i + 2]));
-          colour.set(atomColour(a.el, drawn)).toArray(inks, 3 * i);
+          const r = left[i] ? 0 : radii[i];
+          atomsMesh.setMatrixAt(i, mtx.makeScale(r, r, r).setPosition(places[3 * i], places[3 * i + 1], places[3 * i + 2]));
+          atomsMesh.setColorAt(i, colour.set(atomColour(a.el, drawn)));
         });
-        joints.instanceMatrix.needsUpdate = true;
-        setJointAttributes(joints, nums, Float32Array.from(m.atoms, (_, i) => (on[i] && !left[i] ? 1 : 0)), inks);
-        const ju = jointUniforms(joints);
-        ju.pxPer.value = pxPerWorld;
-        ju.height.value = JOINT_NUMBER_A * WORLD_PER_ANGSTROM;
-        // (as the shader leaves them out: under three quarters of the least, in the picture's pixels, nothing is drawn)
-        if (JOINT_NUMBER_A * WORLD_PER_ANGSTROM * mag * pxPerWorld * 0.7 < NUMBER_LEAST_PX * 0.75) numbersLeftOut += m.atoms.filter((_, i) => on[i] && !left[i] && glyphsWidth(nums[i]) > 0).length;
-        // (in front of where the sticks meet, as on the canvas: past the sticks' own round ends)
-        ju.lift.value = bondRadiusOf(drawn) * WORLD_PER_ANGSTROM * 1.2;
-        ju.shown.value = 1;
-        ju.least.value = NUMBER_LEAST_PX;
-        made.push(joints.geometry, joints.material as THREE.Material);
-        group.add(joints);
-      } else if (m.atomNumbers) {
-        const nums = atomGlyphsOf(molecule, m.atomNumbers.kind, frameOf(solid, m.frame));
-        const on = numbersShownOn(molecule);
-        const digits = Float32Array.from(nums, (v, i) => (on[i] ? glyphsWidth(v) : 0));
-        group.updateMatrixWorld(true);
-        const centres = new Float32Array(3 * m.atoms.length);
-        const v = new THREE.Vector3();
-        const rs = Float32Array.from(m.atoms, (_, i) => (left[i] ? 0 : radii[i]));
-        m.atoms.forEach((_, i) => {
-          v.set(places[3 * i], places[3 * i + 1], places[3 * i + 2]).applyMatrix4(group.matrixWorld);
-          centres.set([v.x, v.y, v.z], 3 * i);
-        });
-        const heights = Float32Array.from(m.atoms, (_, i) => numberHeight(digits[i], rs[i] / WORLD_PER_ANGSTROM));
-        const at = new Float32Array(3 * m.atoms.length);
-        // (where they stand as the picture shows them: magnified as the molecule is - utils/molecule3d `magnifiedOf`)
-        const seen = rs.map((r) => r * mag);
-        numberPlaces(centres, seen, heights, digits, at, lines.length ? { bonds, r: bondRadiusOf(drawn) * WORLD_PER_ANGSTROM * mag } : null);
-        // (those the shader leaves out, counted: utils/atomNumbers numbersLeftOut)
-        numbersLeftOut += numbersLeftOutOf(heights, Float32Array.from(m.atoms, (_, i) => at[3 * i + 2]), Float32Array.from(seen, (r) => r * pxPerWorld), digits, NUMBER_LEAST_PX);
-        ball.setAttribute("ballNumber", new THREE.InstancedBufferAttribute(nums, 1));
-        ball.setAttribute("ballNumberPlace", new THREE.InstancedBufferAttribute(Float32Array.from({ length: 4 * m.atoms.length }, (_, k) => (k % 4 === 3 ? on[k >> 2] : at[3 * (k >> 2) + (k % 4)])), 4));
-        ao.numbers.shown.value = 1;
-        ao.numbers.pxPer.value = pxPerWorld;
-        // (the least in the picture's own pixels, not the canvas's: drawn at its size in print, as the Sticks' are - a number is left out only where it would be too small to read in the picture itself)
-        ao.numbers.least.value = NUMBER_LEAST_PX;
-        ao.numbers.most.value = NUMBER_HEIGHT_MOST_A * WORLD_PER_ANGSTROM;
-      }
-      // the style's line round every ball and stick, and its depth fade (utils/outlineMaterial, occlusionMaterial)
-      const fades = [ao.fade];
-      const lined: { of: THREE.InstancedMesh; geometry: THREE.BufferGeometry }[] = [];
-      if (drawn.outline > 0) lined.push({ of: atomsMesh, geometry: ball });
-      if (lines.length) {
-        const bondsMat = new THREE.MeshStandardMaterial({ ...finish, color: drawn.bondColor });
-        const bo = occludedMaterial(bondsMat, "bonds");
-        made.push(bondsMat);
-        fades.push(bo.fade);
-        // (each line's bond, for its ends' colours)
-        const lineBond = bonds.flatMap((b) => Array<typeof b>(linesOf(b.order)).fill(b));
-        // the straight sticks, and apart from them those that curve in to a lone atom (utils/stickBend) - drawn with the rings a curve needs
-        const bent = lines.flatMap((l, k) => (l.bend ? [k] : []));
-        const straight = bent.length ? lines.flatMap((l, k) => (l.bend ? [] : [k])) : lines.map((_, k) => k);
-        for (const [which, stick] of [
-          [straight, new THREE.CylinderGeometry(1, 1, 1, BOND_SEGMENTS)],
-          [bent, bentStickGeometry(BOND_SEGMENTS)],
-        ] as const) {
-          if (!which.length) continue;
-          // (those that bend, their own material - the straight ones' twin - so that straight sticks never pay for the bending)
-          let mat = bondsMat;
-          if (which === bent) {
-            mat = bondsMat.clone();
-            occludedMaterial(mat, "bonds", { bend: true, like: bo });
-            made.push(mat);
-          }
-          const bondsMesh = new THREE.InstancedMesh(stick, mat, which.length);
-          made.push(stick);
-          if (drawn.outline > 0) lined.push({ of: bondsMesh, geometry: stick });
-          // (each half in its atom's colour, where the style colours them so: its two ends')
-          if (drawn.bondColouring === "byAtom") {
-            const ends = [new Float32Array(3 * which.length), new Float32Array(3 * which.length)];
-            which.forEach((k, j) => {
-              colour.set(atomColour(m.atoms[lineBond[k].a1].el, drawn)).toArray(ends[0], 3 * j);
-              colour.set(atomColour(m.atoms[lineBond[k].a2].el, drawn)).toArray(ends[1], 3 * j);
-            });
-            stick.setAttribute("bondEndA", new THREE.InstancedBufferAttribute(ends[0], 3));
-            stick.setAttribute("bondEndB", new THREE.InstancedBufferAttribute(ends[1], 3));
-            bo.byAtom.value = 1;
-          }
-          which.forEach((k, j) => {
-            const line = lines[k];
-            const along = line.b.clone().sub(line.a);
-            const length = along.length();
-            const way = length > 1e-9 ? along.divideScalar(length) : up;
-            const at = line.a.clone().add(line.b).multiplyScalar(0.5);
-            bondsMesh.setMatrixAt(j, mtx.compose(at, new THREE.Quaternion().setFromUnitVectors(up, way), new THREE.Vector3(line.r, length, line.r)));
-          });
-          if (which === bent) stick.setAttribute("stickBend", new THREE.InstancedBufferAttribute(stickBends(which.map((k) => lines[k])), 4));
-          if (occlusion) setBondOcclusion(stick, Float32Array.from(which.flatMap((k) => [occlusion.bonds[2 * k], occlusion.bonds[2 * k + 1]])));
-          bondsMesh.castShadow = bondsMesh.receiveShadow = true;
-          group.add(bondsMesh);
-        }
+        // (lines on its balls, where its style draws them)
+        ball.setAttribute("ballLined", new THREE.InstancedBufferAttribute(Float32Array.from(m.atoms, (a) => (linedBall(a.el, drawn) ? 1 : 0)), 1));
+        const circles = ballCircles(drawn);
+        ao.lines.amount.value.set(circles >= 2 ? 1 : 0, circles >= 2 ? 1 : 0, circles >= 3 ? 1 : 0);
+        // (in the balls' own units, the least as many of the picture's pixels as the canvas's, `cssPx` to one)
+        ao.lines.width.value = drawn.ballLinesWidth * WORLD_PER_ANGSTROM;
+        ao.lines.least.value = LINE_LEAST_PX * cssPx;
+        ao.lines.colour.value.set(drawn.ballLinesColor).convertLinearToSRGB();
         if (occlusion) {
-          bo.strength.value = drawn.occlusionBy === "atoms" ? drawn.occlusion : 0;
-          bo.direct.value = OCCLUSION_DIRECT;
+          setAtomOcclusion(ball, occlusion.atoms);
+          ao.strength.value = drawn.occlusionBy === "atoms" ? drawn.occlusion : 0;
+          ao.direct.value = OCCLUSION_DIRECT;
         }
-      }
-      for (const { of, geometry } of lined) {
-        const o = outlineMaterial(of.geometry.getAttribute("stickBend") !== undefined);
-        const mesh = new THREE.InstancedMesh(geometry, o.material, of.count);
-        mesh.instanceMatrix = of.instanceMatrix;
-        o.width.value = lineWidth(drawn.outline, WORLD_PER_ANGSTROM * mag, cssPx / pxPerWorld);
-        o.material.color.set(drawn.outlineColor);
-        fades.push(o.fade);
-        made.push(o.material);
-        group.add(mesh);
-      }
-      // (the molecule's front and back in the camera's depth: it seen from EYE_HEIGHT - or eyeHeight - above, standing as high as it does)
-      const reach = solid.reach[look] * mag;
-      const centre = group.position.z - (eyeHeight ?? EYE_HEIGHT);
-      for (const u of fades) {
-        u.fadeNear.value = centre + reach;
-        u.fadeFar.value = centre - reach;
-        u.fadeAmount.value = drawn.depthFade;
-      }
-      // its chains as ribbons, where its look draws them so
-      if (solid.ribbons[look] && m.biopolymer) {
-        const { runs, through } = solid.bands[look];
-        const made = ribbonMesh(places, runs, m.biopolymer, style.ribbonColours, 1, WORLD_PER_ANGSTROM, through);
-        const geometry = new THREE.BufferGeometry();
-        geometry.setAttribute("position", new THREE.BufferAttribute(made.positions, 3));
-        geometry.setAttribute("normal", new THREE.BufferAttribute(made.normals, 3));
-        geometry.setAttribute("color", new THREE.BufferAttribute(made.colours, 3));
-        geometry.setIndex(new THREE.BufferAttribute(made.indices, 1));
-        ribbons.push(geometry);
-        const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: drawn.roughness, metalness: drawn.metalness });
-        ribbonMats.push(mat);
-        group.add(new THREE.Mesh(geometry, mat));
-      }
-      // the surface it shows, as the canvas draws it: its phases one mesh,
-      // seen through, its triangles farthest first as the picture sees them
-      if (surface) {
-        const { geometry, split, coloured } = surfaceGeometry(surface.plus, surface.minus);
-        colourSurface(geometry, split, style.surfacePlus, style.surfaceMinus);
-        const way = new THREE.Vector3(0, 0, -1).applyQuaternion(group.quaternion.clone().invert());
-        backToFront(geometry.getAttribute("position").array as Float32Array, [way.x, way.y, way.z], geometry.getIndex()!.array as Uint32Array);
-        surfaces.push(geometry);
-        const mesh = new THREE.Mesh(geometry, coloured ? colouredMat : surfaceMat);
-        mesh.renderOrder = 1;
-        group.add(mesh);
-      }
-      // its measurements, as the canvas draws them: lines - a distance's
-      // dashed - and an angle's faint fan, in depth among its atoms, so that
-      // a line running behind a ball is hidden by it
-      for (const x of m.measures ?? []) {
-        if (x.atoms.length < 2 || !x.atoms.every((i) => i >= 0 && i < m.atoms.length)) continue;
-        const marks = measureMarks(places, x.atoms);
-        const r = MEASURE_RADIUS * WORLD_PER_ANGSTROM;
-        for (const [a, b] of piecesOf(marks)) {
-          const along = b.clone().sub(a);
-          const length = along.length();
-          if (length < 1e-9) continue;
-          const mesh = new THREE.Mesh(stickOfMeasures, measureLine);
-          mesh.position.copy(a).add(b).multiplyScalar(0.5);
-          mesh.quaternion.setFromUnitVectors(up, along.divideScalar(length));
-          mesh.scale.set(r, length, r);
+        atomsMesh.castShadow = atomsMesh.receiveShadow = strength === 1;
+        group.add(atomsMesh);
+        // (the numbers shown on its atoms, as the canvas draws them - utils/atomNumbers - each in the part of its ball seen from above;
+        // Sticks, where the sticks meet: utils/jointNumbers)
+        if (m.atomNumbers && drawn.atoms === "sticks") {
+          const nums = atomGlyphsOf(molecule, m.atomNumbers.kind, frameOf(solid, m.frame));
+          const on = numbersShownOn(molecule);
+          const joints = jointNumbersMesh(m.atoms.length);
+          const inks = new Float32Array(3 * m.atoms.length);
+          m.atoms.forEach((a, i) => {
+            joints.setMatrixAt(i, mtx.makeTranslation(places[3 * i], places[3 * i + 1], places[3 * i + 2]));
+            colour.set(atomColour(a.el, drawn)).toArray(inks, 3 * i);
+          });
+          joints.instanceMatrix.needsUpdate = true;
+          setJointAttributes(joints, nums, Float32Array.from(m.atoms, (_, i) => (on[i] && !left[i] ? 1 : 0)), inks);
+          const ju = jointUniforms(joints);
+          ju.pxPer.value = pxPerWorld;
+          ju.height.value = JOINT_NUMBER_A * WORLD_PER_ANGSTROM;
+          // (as the shader leaves them out: under three quarters of the least, in the picture's pixels, nothing is drawn)
+          if (JOINT_NUMBER_A * WORLD_PER_ANGSTROM * mag * pxPerWorld * 0.7 < NUMBER_LEAST_PX * 0.75) numbersLeftOut += m.atoms.filter((_, i) => on[i] && !left[i] && glyphsWidth(nums[i]) > 0).length;
+          // (in front of where the sticks meet, as on the canvas: past the sticks' own round ends)
+          ju.lift.value = bondRadiusOf(drawn) * WORLD_PER_ANGSTROM * 1.2;
+          ju.shown.value = 1;
+          ju.least.value = NUMBER_LEAST_PX;
+          made.push(joints.geometry, joints.material as THREE.Material);
+          group.add(joints);
+        } else if (m.atomNumbers) {
+          const nums = atomGlyphsOf(molecule, m.atomNumbers.kind, frameOf(solid, m.frame));
+          const on = numbersShownOn(molecule);
+          const digits = Float32Array.from(nums, (v, i) => (on[i] ? glyphsWidth(v) : 0));
+          group.updateMatrixWorld(true);
+          const centres = new Float32Array(3 * m.atoms.length);
+          const v = new THREE.Vector3();
+          const rs = Float32Array.from(m.atoms, (_, i) => (left[i] ? 0 : radii[i]));
+          m.atoms.forEach((_, i) => {
+            v.set(places[3 * i], places[3 * i + 1], places[3 * i + 2]).applyMatrix4(group.matrixWorld);
+            centres.set([v.x, v.y, v.z], 3 * i);
+          });
+          const heights = Float32Array.from(m.atoms, (_, i) => numberHeight(digits[i], rs[i] / WORLD_PER_ANGSTROM));
+          const at = new Float32Array(3 * m.atoms.length);
+          // (where they stand as the picture shows them: magnified as the molecule is - utils/molecule3d `magnifiedOf`)
+          const seen = rs.map((r) => r * mag);
+          numberPlaces(centres, seen, heights, digits, at, lines.length ? { bonds, r: bondRadiusOf(drawn) * WORLD_PER_ANGSTROM * mag } : null);
+          // (those the shader leaves out, counted: utils/atomNumbers numbersLeftOut)
+          numbersLeftOut += numbersLeftOutOf(heights, Float32Array.from(m.atoms, (_, i) => at[3 * i + 2]), Float32Array.from(seen, (r) => r * pxPerWorld), digits, NUMBER_LEAST_PX);
+          ball.setAttribute("ballNumber", new THREE.InstancedBufferAttribute(nums, 1));
+          ball.setAttribute("ballNumberPlace", new THREE.InstancedBufferAttribute(Float32Array.from({ length: 4 * m.atoms.length }, (_, k) => (k % 4 === 3 ? on[k >> 2] : at[3 * (k >> 2) + (k % 4)])), 4));
+          ao.numbers.shown.value = 1;
+          ao.numbers.pxPer.value = pxPerWorld;
+          // (the least in the picture's own pixels, not the canvas's: drawn at its size in print, as the Sticks' are - a number is left out only where it would be too small to read in the picture itself)
+          ao.numbers.least.value = NUMBER_LEAST_PX;
+          ao.numbers.most.value = NUMBER_HEIGHT_MOST_A * WORLD_PER_ANGSTROM;
+        }
+        // the style's line round every ball and stick, and its depth fade (utils/outlineMaterial, occlusionMaterial)
+        const fades = [ao.fade];
+        const lined: { of: THREE.InstancedMesh; geometry: THREE.BufferGeometry }[] = [];
+        if (drawn.outline > 0) lined.push({ of: atomsMesh, geometry: ball });
+        if (lines.length) {
+          const bondsMat = new THREE.MeshStandardMaterial({ ...finish, color: drawn.bondColor });
+          const bo = occludedMaterial(bondsMat, "bonds");
+          made.push(bondsMat);
+          fades.push(bo.fade);
+          // (each line's bond, for its ends' colours)
+          const lineBond = bonds.flatMap((b) => Array<typeof b>(linesOf(b.order)).fill(b));
+          // the straight sticks, and apart from them those that curve in to a lone atom (utils/stickBend) - drawn with the rings a curve needs
+          const bent = lines.flatMap((l, k) => (l.bend ? [k] : []));
+          const straight = bent.length ? lines.flatMap((l, k) => (l.bend ? [] : [k])) : lines.map((_, k) => k);
+          for (const [which, stick] of [
+            [straight, new THREE.CylinderGeometry(1, 1, 1, BOND_SEGMENTS)],
+            [bent, bentStickGeometry(BOND_SEGMENTS)],
+          ] as const) {
+            if (!which.length) continue;
+            // (those that bend, their own material - the straight ones' twin - so that straight sticks never pay for the bending)
+            let mat = bondsMat;
+            if (which === bent) {
+              mat = bondsMat.clone();
+              occludedMaterial(mat, "bonds", { bend: true, like: bo });
+              made.push(mat);
+            }
+            const bondsMesh = new THREE.InstancedMesh(stick, mat, which.length);
+            made.push(stick);
+            if (drawn.outline > 0) lined.push({ of: bondsMesh, geometry: stick });
+            // (each half in its atom's colour, where the style colours them so: its two ends')
+            if (drawn.bondColouring === "byAtom") {
+              const ends = [new Float32Array(3 * which.length), new Float32Array(3 * which.length)];
+              which.forEach((k, j) => {
+                colour.set(atomColour(m.atoms[lineBond[k].a1].el, drawn)).toArray(ends[0], 3 * j);
+                colour.set(atomColour(m.atoms[lineBond[k].a2].el, drawn)).toArray(ends[1], 3 * j);
+              });
+              stick.setAttribute("bondEndA", new THREE.InstancedBufferAttribute(ends[0], 3));
+              stick.setAttribute("bondEndB", new THREE.InstancedBufferAttribute(ends[1], 3));
+              bo.byAtom.value = 1;
+            }
+            which.forEach((k, j) => {
+              const line = lines[k];
+              const along = line.b.clone().sub(line.a);
+              const length = along.length();
+              const way = length > 1e-9 ? along.divideScalar(length) : up;
+              const at = line.a.clone().add(line.b).multiplyScalar(0.5);
+              bondsMesh.setMatrixAt(j, mtx.compose(at, new THREE.Quaternion().setFromUnitVectors(up, way), new THREE.Vector3(line.r, length, line.r)));
+            });
+            if (which === bent) stick.setAttribute("stickBend", new THREE.InstancedBufferAttribute(stickBends(which.map((k) => lines[k])), 4));
+            if (occlusion) setBondOcclusion(stick, Float32Array.from(which.flatMap((k) => [occlusion.bonds[2 * k], occlusion.bonds[2 * k + 1]])));
+            bondsMesh.castShadow = bondsMesh.receiveShadow = strength === 1;
+            group.add(bondsMesh);
+          }
+          if (occlusion) {
+            bo.strength.value = drawn.occlusionBy === "atoms" ? drawn.occlusion : 0;
+            bo.direct.value = OCCLUSION_DIRECT;
+          }
+        }
+        for (const { of, geometry } of lined) {
+          const o = outlineMaterial(of.geometry.getAttribute("stickBend") !== undefined);
+          const mesh = new THREE.InstancedMesh(geometry, o.material, of.count);
+          mesh.instanceMatrix = of.instanceMatrix;
+          o.width.value = lineWidth(drawn.outline, WORLD_PER_ANGSTROM * mag, cssPx / pxPerWorld);
+          o.material.color.set(drawn.outlineColor);
+          fades.push(o.fade);
+          made.push(o.material);
           group.add(mesh);
         }
-        if (marks.fan.length) {
-          const geometry = new THREE.BufferGeometry().setFromPoints(marks.fan);
-          fans.push(geometry);
-          group.add(new THREE.Mesh(geometry, measureFan));
+        // (the molecule's front and back in the camera's depth: it seen from EYE_HEIGHT - or eyeHeight - above, standing as high as it does)
+        const reach = solid.reach[look] * mag;
+        const centre = group.position.z - (eyeHeight ?? EYE_HEIGHT);
+        for (const u of fades) {
+          u.fadeNear.value = centre + reach;
+          u.fadeFar.value = centre - reach;
+          u.fadeAmount.value = drawn.depthFade;
         }
+        // its chains as ribbons, where its look draws them so
+        if (solid.ribbons[look] && m.biopolymer) {
+          const { runs, through } = solid.bands[look];
+          const made = ribbonMesh(places, runs, m.biopolymer, own.ribbonColours, 1, WORLD_PER_ANGSTROM, through);
+          const geometry = new THREE.BufferGeometry();
+          geometry.setAttribute("position", new THREE.BufferAttribute(made.positions, 3));
+          geometry.setAttribute("normal", new THREE.BufferAttribute(made.normals, 3));
+          geometry.setAttribute("color", new THREE.BufferAttribute(made.colours, 3));
+          geometry.setIndex(new THREE.BufferAttribute(made.indices, 1));
+          ribbons.push(geometry);
+          const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: drawn.roughness, metalness: drawn.metalness });
+          ribbonMats.push(mat);
+          group.add(new THREE.Mesh(geometry, mat));
+        }
+        // the surface it shows, as the canvas draws it: its phases one mesh,
+        // seen through, its triangles farthest first as the picture sees them
+        if (surface) {
+          const { geometry, split, coloured } = surfaceGeometry(surface.plus, surface.minus);
+          colourSurface(geometry, split, style.surfacePlus, style.surfaceMinus);
+          const way = new THREE.Vector3(0, 0, -1).applyQuaternion(group.quaternion.clone().invert());
+          backToFront(geometry.getAttribute("position").array as Float32Array, [way.x, way.y, way.z], geometry.getIndex()!.array as Uint32Array);
+          surfaces.push(geometry);
+          const mesh = new THREE.Mesh(geometry, coloured ? colouredMat : surfaceMat);
+          mesh.renderOrder = 1;
+          group.add(mesh);
+        }
+        // its measurements, as the canvas draws them: lines - a distance's
+        // dashed - and an angle's faint fan, in depth among its atoms, so that
+        // a line running behind a ball is hidden by it
+        for (const x of m.measures ?? []) {
+          if (x.atoms.length < 2 || !x.atoms.every((i) => i >= 0 && i < m.atoms.length)) continue;
+          const marks = measureMarks(places, x.atoms);
+          const r = MEASURE_RADIUS * WORLD_PER_ANGSTROM;
+          for (const [a, b] of piecesOf(marks)) {
+            const along = b.clone().sub(a);
+            const length = along.length();
+            if (length < 1e-9) continue;
+            const mesh = new THREE.Mesh(stickOfMeasures, measureLine);
+            mesh.position.copy(a).add(b).multiplyScalar(0.5);
+            mesh.quaternion.setFromUnitVectors(up, along.divideScalar(length));
+            mesh.scale.set(r, length, r);
+            group.add(mesh);
+          }
+          if (marks.fan.length) {
+            const geometry = new THREE.BufferGeometry().setFromPoints(marks.fan);
+            fans.push(geometry);
+            group.add(new THREE.Mesh(geometry, measureFan));
+          }
+        }
+        scene.add(group);
+        stood.push({ group, atomsMesh, drawn });
       }
-      scene.add(group);
       // hollows shaded on the screen, where its look shades them so: as the
       // canvas does, at the picture's own resolution, each tile seeing a
       // margin round it (what shades its edge lies beyond it)
-      const shade = drawn.occlusionBy === "screen" ? new ScreenShade(scene, 0.5) : null;
+      const shade = stood.some(({ drawn }) => drawn.occlusionBy === "screen") ? new ScreenShade(scene, 0.5) : null;
       if (shade) {
         // (its balls, sticks and ribbons: not its measurements)
-        for (const o of group.children) {
-          const mesh = o as THREE.Mesh;
-          if ((mesh as THREE.InstancedMesh).isInstancedMesh || ribbonMats.includes(mesh.material as THREE.Material)) shadeWith(mesh, () => drawn.occlusion);
+        for (const { group, drawn } of stood) {
+          if (drawn.occlusionBy !== "screen") continue;
+          for (const o of group.children) {
+            const mesh = o as THREE.Mesh;
+            if ((mesh as THREE.InstancedMesh).isInstancedMesh || ribbonMats.includes(mesh.material as THREE.Material)) shadeWith(mesh, () => drawn.occlusion);
+          }
         }
         scene.add(shade.sheet);
         made.push(shade);
       }
       const margin = shade ? Math.min(shadeMarginPx(pxPerWorld), Math.floor(most / 4)) : 0;
       // the key light's shadow, fitted round it, as dark as the style has it
-      if (style.shadows > 0) {
-        group.updateMatrixWorld(true);
-        atomsMesh.computeBoundingSphere();
-        const box = lightBoxOf([atomsMesh.boundingSphere!.clone().applyMatrix4(atomsMesh.matrixWorld)]);
+      if (style.shadows > 0 && strength === 1) {
+        const box = lightBoxOf(
+          stood.map(({ group, atomsMesh }) => {
+            group.updateMatrixWorld(true);
+            atomsMesh.computeBoundingSphere();
+            return atomsMesh.boundingSphere!.clone().applyMatrix4(atomsMesh.matrixWorld);
+          }),
+        );
         if (box) {
           key.castShadow = true;
           key.shadow.mapSize.set(PICTURE_SHADOW_MAP, PICTURE_SHADOW_MAP);
@@ -541,7 +581,7 @@ function* renderSteps(
       yield;
       renderer.compile(scene, camera);
       yield;
-      const view = { left: (b.min.x - m.at.x) * k, right: (b.max.x - m.at.x) * k, top: (b.max.y - m.at.y) * k, bottom: (b.min.y - m.at.y) * k };
+      const view = { left: (b.min.x - over.x) * k, right: (b.max.x - over.x) * k, top: (b.max.y - over.y) * k, bottom: (b.min.y - over.y) * k };
       const x0 = Math.round((b.min.x - bounds.min.x) * pxPerWorld);
       const y0 = Math.round((bounds.max.y - b.max.y) * pxPerWorld);
       for (const t of tilesOf(w, h, most - 2 * margin)) {
@@ -562,7 +602,9 @@ function* renderSteps(
         renderer.setSize(tw, th, false);
         shade?.update(renderer, camera, tw, th, true);
         renderer.render(scene, camera);
+        ctx.globalAlpha = strength;
         ctx.drawImage(renderer.domElement, margin, margin, t.w, t.h, x0 + t.x, y0 + t.y, t.w, t.h);
+        ctx.globalAlpha = 1;
         // (a moment for the page after each tile: the last before what was made is let go)
         yield;
       }
