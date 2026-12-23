@@ -2700,7 +2700,8 @@ Decided while building it, for the maintainer to confirm:
   with its step, it is empty until the step runs again; alone, an empty
   frame - so they are never copied twice (2026-10-22).
 - **A running step is left out** when a selection is deleted or cut; it
-  is asked about on its own, as before.
+  is asked about on its own, as before. A cut says that it was left in
+  place.
 - **A procedure keeps the sets the chemist drew**, as empty frames for
   an input, **not those its steps made**: a wire from a result set is,
   in the procedure, from the step that made it. Put down, it is the

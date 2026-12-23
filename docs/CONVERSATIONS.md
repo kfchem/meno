@@ -581,7 +581,9 @@ holds no such press: it drags the frame alone, as above.
 Delete takes the conversations selected with the rest, in the same step,
 but not one whose turn is running: it stays, and stays selected, as its
 own Delete is refused then. Cut, copy, a copy dragged and paste never
-carry a conversation: a paste lets the selected card go, what is pasted
+carry a conversation: one selected with what is cut is left in place, and
+Meno says so; selected alone, there is nothing to cut or copy, wherever the
+pointer is; a paste lets the selected card go, what is pasted
 alone selected. Turning the selection round and turning it over leave a
 card where it is, as they leave a step's card.
 

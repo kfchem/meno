@@ -760,7 +760,8 @@ its own ink), and a workflow's wire (docs/WORKFLOWS.md, *Wires*).
   selected back where the drawing puts it - nothing of the mark is
   deleted - as one undo step with the rest. Copy takes an arrow selected
   with the atoms it is drawn on; Cut takes the arrow alone, its atoms
-  left.
+  left, and with them their compound's number and any reaction arrow or "+"
+  that lies among them.
 - Selected, an arrow is shaded as all that is selected is and shows its
   handles; a mark is shaded behind its ink; a wire is in the colour of
   what is picked. A right-click selects the arrow or the wire alone, or
@@ -2273,10 +2274,22 @@ interface does under the press, its wider shadow drawn in to half.
 V, as everywhere, and the same from the menus.
 
 - What is copied is the selection - its atoms and every bond among them -
-  or, with nothing selected, the structure under the pointer. With nothing
+  or, with nothing at all selected (`selectedOf`), the structure under the
+  pointer: with a molecule in 3D selected, that molecule alone, wherever
+  the pointer is. From a molecule in 3D's own menu, that molecule alone,
+  whatever else is selected. A conversation, a wire and a mark are not
+  copied by themselves: with nothing else selected, a copy or a cut takes
+  nothing and says why ("Nothing to cut: a conversation cannot be cut.":
+  clipboardActions `nothingTaken`). With nothing
   to copy there, or anywhere else in the app with no text selected, a copy
   leaves the clipboard as it was (on a Mac the Edit menu's Copy would
   otherwise have the webview write an empty item over it).
+- What a cut does not take of what is selected with the rest stays, and is
+  said: a conversation, a step that is running, a set that holds its
+  molecules itself. Everything a cut takes is in Meno's own record, with or
+  without a picture beside it - an arrow or a "+" alone too
+  (utils/copyPaste `holdsAnything`). Known answers:
+  cutTakesSelected.test.tsx.
 - A cut takes off the page what the clipboard was given, in one undo step,
   once it is on the clipboard: the pictures of a large structure take a
   moment to make, and the page can be worked on meanwhile
@@ -4852,7 +4865,8 @@ All hover-based, as above.
 - Copy and paste, within Meno and between tabs. (PR #68, as above; and
   between Meno and other programs, through the system clipboard.)
   A copy or a cut with nothing selected and no structure under the
-  pointer says so ("Nothing to copy"), and leaves the clipboard as it was.
+  pointer says so ("Nothing to copy"), and leaves the clipboard as it was;
+  so does one with only a conversation, a wire or a mark selected.
 - **One structure of several parts** (the maintainer, 2026-10-30; built
   2026-11-05). Structures not bonded to one another can be one structure:
   a salt, a complex, the reactants on one side of an atom map. With two or
