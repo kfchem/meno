@@ -62,17 +62,18 @@ export class StereoNotRead extends Error {
  * so is one not read within `within` ms, where that is given: which of
  * its open places decide is then worked out off the page (./decidingOff),
  * never holding it, and given up there once that time is past, rather
- * than worked on for an answer nobody waits for any longer.
+ * than worked on for an answer nobody waits for any longer - or as soon
+ * as who asks leaves (`signal`).
  * (`chem`, `program` and `ms` are its callers' still - none where no plugin is at hand: nothing is asked here.)
  */
-export async function openStereo(_chem: ChemClient | null, molblocks: readonly string[], like?: Like, _program = "Meno", _ms?: number, within?: number): Promise<OpenStereo> {
+export async function openStereo(_chem: ChemClient | null, molblocks: readonly string[], like?: Like, _program = "Meno", _ms?: number, within?: number, signal?: AbortSignal): Promise<OpenStereo> {
   const graph = stereoGraphOf(molblocks);
   const read = graph ? blocksRead(molblocks) : null;
   if (!graph || !read) throw new StereoNotRead("Meno could not read it");
   // (which open places decide - a structure with many open places can write many identities: the page given back meanwhile, or,
   //  within a time, worked out off it)
   if (within == null) await decidingAwaited(read, nextFrame);
-  else await decidingWithin(read, within).catch(() => Promise.reject(new StereoNotRead("Meno did not read it in time")));
+  else await decidingWithin(read, within, signal).catch(() => Promise.reject(new StereoNotRead("Meno did not read it in time")));
   const byMeno = leftByMeno(molblocks, read);
   const drawn = byMeno.left;
   const groups = drawnGroupsOf(molblocks) ?? NO_GROUPS;
