@@ -29,6 +29,7 @@ import type { InkPen, InkStroke } from "../../../../lib/chem/ink";
 import type { EditorAtom } from "../../../../utils/importers";
 import type { FieldAim } from "../utils/fieldAim";
 import type { Tied } from "../utils/tiedSaying";
+import type { WordsEditor } from "../utils/wordsEditor";
 import type { GroupStructure } from "../../../../lib/chem/ligands";
 import type { Stroke, StrokeNode } from "../utils/stroke";
 import type { StyleChoice } from "../../../../lib/chem/style";
@@ -2038,9 +2039,11 @@ export type EditorState = {
    * from there - as if it had pressed there among them. `beyond`, new
    * words set on from a point as they grow - an arrow's far end - the gap
    * clear of it and of `clear` (lib/chem/cycle `wordsBeyond`) - the words,
-   * kept, those of the cycle's arrow `branch`.
+   * kept, those of the cycle's arrow `branch`. `words`, words saved as they
+   * were being written (Ctrl/Cmd+S) and written on: what they hold, their
+   * caret and what can be undone of them.
    */
-  captionEdit: { id: number | null; at: { x: number; y: number }; n?: number; drawn?: boolean; press?: CaptionPress; of?: CaptionOf; beyond?: WordsBeyond & { clear?: readonly { x: number; y: number }[] }; branch?: Caption["branch"] } | null;
+  captionEdit: { id: number | null; at: { x: number; y: number }; n?: number; words?: WordsEditor; drawn?: boolean; press?: CaptionPress; of?: CaptionOf; beyond?: WordsBeyond & { clear?: readonly { x: number; y: number }[] }; branch?: Caption["branch"] } | null;
   setCaptionEdit: (edit: EditorState["captionEdit"]) => void;
   /** The words being written, drawn in place of their caption's own: from now. */
   markCaptionDrawn: (n: number) => void;
