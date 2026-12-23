@@ -65,7 +65,8 @@ import type { RunWith } from "./workflow/run";
 import type { Conversation } from "./conversation/types";
 import { updateConversation } from "./conversation/ops";
 import { straightenedGroup } from "./projections/extend";
-import { orbitalsDocSettled } from "./utils/orbitals";
+import { orbitalsDocSettled, placeFreeOrbitals } from "./utils/orbitals";
+import { freeOrbitals } from "../../../lib/chem/relation";
 import { laidAgainWhereMoved, linksRead, relationsAdded, relationsOn, relationsOpened } from "./utils/relations";
 import * as ownMath from "../../../lib/ownMath";
 
@@ -158,7 +159,7 @@ export type WorkspaceDocument = {
 /** What `isBlankDocument` looks at: every kind of thing a page holds. */
 export type PageHeld = Pick<
   WorkspaceDocument,
-  "model" | "arrows" | "pluses" | "captions" | "molecules3d" | "texts" | "textsLost" | "pdfs" | "pictures" | "slides" | "shapes" | "inks" | "cycles" | "conversations" | "sets" | "steps"
+  "model" | "arrows" | "pluses" | "captions" | "molecules3d" | "texts" | "textsLost" | "pdfs" | "pictures" | "slides" | "shapes" | "inks" | "cycles" | "conversations" | "sets" | "steps" | "relations"
 >;
 
 /** Whether it holds nothing: no structure, arrow, "+" sign or words drawn, no molecule in 3D, no text, no conversation, no workflow. */
@@ -177,6 +178,8 @@ export function isBlankDocument(doc: PageHeld): boolean {
     !doc.shapes?.length &&
     !doc.inks?.length &&
     !doc.cycles?.length &&
+    // (its relations are its structures' - but an orbital free on the page)
+    !doc.relations?.length &&
     !doc.conversations?.length &&
     !doc.sets?.length &&
     !doc.steps?.length
@@ -1358,7 +1361,8 @@ export function appendModel(
   given: Model & { relations?: readonly Relation[]; ringFills?: RingFills },
   keep = false,
 ): WorkspaceDocument {
-  if (given.atoms.length === 0 && given.bonds.length === 0) return doc;
+  // (an orbital free on the page comes with no atom: utils/orbitals)
+  if (given.atoms.length === 0 && given.bonds.length === 0 && !freeOrbitals(given.relations ?? []).length) return doc;
   // (the arrows between atoms a MOL or SD file wrote as data on its atoms: arrows again - utils/relations `linksRead`)
   const next = linksRead(given);
   const own = keep && ownIdsFree(doc.model, next);
@@ -2346,7 +2350,7 @@ export function removeArrow(
 // --- electron-pushing arrows: utils/relations -----------------------------
 
 export { addLink, addPush, laidAgainWhereMoved, removePush, turnPushesOver, updateLink, updatePush } from "./utils/relations";
-export { addOrbitals, turnOrbitalsOver, updateOrbitals } from "./utils/orbitals";
+export { addOrbitals, placeOrbital, putOrbital, turnOrbitalsOver, updateOrbitals } from "./utils/orbitals";
 
 export function addPlus(doc: WorkspaceDocument, x: number, y: number): WorkspaceDocument {
   const pluses = doc.pluses ?? [];
@@ -2392,6 +2396,8 @@ export type MarkPlaces = {
   cycles?: { id: number; x: number; y: number; r?: number; ccw?: true; branches?: CycleBranch[]; ends?: Record<string, number> }[];
   /** Shapes moved or carried round with the rest: where each now lies. */
   shapes?: { id: number; x0: number; y0: number; x1: number; y1: number }[];
+  /** Orbitals free on the page moved, carried round or turned over with the rest: where each one's middle now is, and, where they are said, the way it points and its phases (utils/orbitals `placeFreeOrbitals`). */
+  orbitals?: { id: number; x: number; y: number; way?: number; swapped?: boolean }[];
   /**
    * Conversations moved with the rest, by their cards: where each one's frame now lies - its card with it, what lies inside left
    * where it is, as its tab drags it (conversation/selected).
@@ -2452,6 +2458,7 @@ export function placeMarks(doc: WorkspaceDocument, places?: MarkPlaces): Workspa
     };
     return placeMarks(placed, { ...places, shapes: [] });
   }
+  if (places?.orbitals?.length) return placeMarks(placeFreeOrbitals(doc, places.orbitals), { ...places, orbitals: [] });
   if (places?.slides?.length) {
     const at = new Map(places.slides.map((p) => [p.id, p]));
     const placed = { ...doc, slides: (doc.slides ?? []).map((s) => (at.has(s.id) ? { ...s, x: at.get(s.id)!.x, y: at.get(s.id)!.y } : s)) };

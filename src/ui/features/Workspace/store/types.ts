@@ -16,7 +16,7 @@ import type { StructureMap } from "../chem/structureMaps";
 import type { Relation } from "../../../../lib/chem/relation";
 import type { Ref } from "../../../../lib/chem/reference";
 import type { OrbitalForm } from "../../../../lib/chem/orbitals";
-import type { OrbitalPatch } from "../utils/orbitals";
+import type { OrbitalDraft, OrbitalPatch, OrbitalPut } from "../utils/orbitals";
 import type { LinkPatch, PushPatch } from "../utils/relations";
 import type { CyclePatch, ImportedScheme, LabelDrawnOut, MarkOf, MarkPlaces, Relayout, StructureEdit, WorkspaceDocument, WrittenAsLabel } from "../document";
 import type { SetHolds, SetKind, StepKind } from "../workflow/kinds";
@@ -1796,6 +1796,10 @@ export type EditorState = {
   updateLink: (id: number, patch: LinkPatch, gesture?: string) => void;
   /** An orbital of the form `form` put on each of `on` - atoms, or bonds - as one step; their ids. */
   addOrbitals: (form: OrbitalForm, on: readonly Ref[]) => number[];
+  /** An orbital of the form `form` put where `to` says - on an atom or a bond, or free at a point of the page - as one step; its id, or null where it cannot be there. */
+  putOrbital: (form: OrbitalForm, to: OrbitalPut) => number | null;
+  /** The orbital `id` put elsewhere by a drag (`gesture`: all of it one step), onto an atom or a bond, or off it; `was`: the page's relations as the drag began (utils/orbitals `placeOrbital`). */
+  placeOrbital: (id: number, to: OrbitalPut, gesture: string, was: readonly Relation[]) => void;
   /** Orbitals changed - what each is, its way (null: as Meno lays it), its size, its phases, its colours (utils/orbitals `OrbitalPatch`) - a run of changes in one gesture one step. */
   updateOrbitals: (ids: readonly number[], patch: OrbitalPatch | ((r: Relation) => OrbitalPatch), gesture?: string) => void;
   /** A change of orbitals by a drag let go: each back as it was at the press (Escape). */
@@ -1901,6 +1905,8 @@ export type EditorState = {
   selShapes: Set<number>;
   hoveredShape: number | null;
   shapeDraft: ShapeDraft | null;
+  /** An orbital being carried from Quick Add, as it would be put down now (components/orbitalFrom) - the view's. */
+  orbitalDraft: OrbitalDraft | null;
   /** The conversations on the page, each in its frame (conversation/types); which are selected (by their cards: conversation/selected), which is under the pointer, which is read in the column, and each one's turn - the view's. */
   conversations: Conversation[];
   selConversations: Set<number>;
@@ -1962,6 +1968,7 @@ export type EditorState = {
   setArrowDraft: (draft: EditorState["arrowDraft"]) => void;
   setHoveredShape: (id: number | null) => void;
   setShapeDraft: (draft: ShapeDraft | null) => void;
+  setOrbitalDraft: (draft: OrbitalDraft | null) => void;
   selectShapes: (ids: Iterable<number>, add?: boolean) => void;
   toggleShapeSel: (id: number) => void;
   /** A shape put on the page, over the others; its id. */

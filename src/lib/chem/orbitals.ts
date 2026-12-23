@@ -5,7 +5,8 @@
  * it. Its two phases are told apart: the first is drawn filled, the other open. They are drawings, not calculated surfaces: the sizes
  * are those that read well on a structure, and nothing of the molecule follows from them.
  *
- * Each is a relation with one end (lib/chem/relation, kind `orbital`). Pure: no DOM, no Tauri, no network.
+ * Each is a relation with one end (lib/chem/relation, kind `orbital`), or with none, free on the page: drawn at a place of its own, a
+ * bond's as on a bond of the usual length lying the way it points. Pure: no DOM, no Tauri, no network.
  */
 import type { Relation } from "./relation";
 
@@ -34,6 +35,16 @@ export function twoPhased(form: OrbitalForm): boolean {
 /** Whether an orbital of this form points some way of its own, which can be turned: an s is round, and a bond's lies along its bond. */
 export function pointed(form: OrbitalForm): boolean {
   return form === "p" || isHybrid(form);
+}
+
+/** Whether an orbital can be turned by hand: one that points some way, and, free on the page (`free`), any that is not round. */
+export function turnable(form: OrbitalForm, free: boolean): boolean {
+  return pointed(form) || (free && form !== "s");
+}
+
+/** The way an orbital put down free on the page lies: one that points, its first phase up; a bond's, level. */
+export function freeWay(form: OrbitalForm): number {
+  return onBond(form) ? 0 : 90;
 }
 
 const isHybrid = (form: OrbitalForm) => form === "sp" || form === "sp2" || form === "sp3";
@@ -245,7 +256,7 @@ function pointedOf(relations: readonly Relation[]): Pointed[] {
   return relations.flatMap((r) => {
     const form = r.kind === "orbital" ? r.shape?.form : undefined;
     const e = r.ends[0];
-    return form && pointed(form) && "atom" in e ? [{ id: r.id, atom: e.atom, form, ...(r.shape?.way != null ? { way: r.shape.way } : {}) }] : [];
+    return form && e && pointed(form) && "atom" in e ? [{ id: r.id, atom: e.atom, form, ...(r.shape?.way != null ? { way: r.shape.way } : {}) }] : [];
   });
 }
 
@@ -392,20 +403,50 @@ function isLaid(way: number, laid: { axis: number } | { among: readonly number[]
   return laid.among.some((w) => apart(w, way) < AS_LAID);
 }
 
-/** An orbital turned by hand, off every way Meno would lay it: one that can be laid again. */
+/** An orbital turned by hand, off every way Meno would lay it: one that can be laid again. One free on the page is laid by nothing. */
 export function turnedByHand(orbital: Relation, relations: readonly Relation[], page: OrbitalPage): boolean {
   const way = orbital.shape?.way;
-  if (way == null) return false;
+  if (way == null || !orbital.ends.length) return false;
   return !isLaid(way, laidWays(readPage(page), pointedOf(relations)).get(orbital.id));
 }
 
-/** The way Meno would lay an orbital, nearest the way it points: what the steps of a turn by hand are counted from. Its own way, where it lies so. */
+/** The way Meno would lay an orbital, nearest the way it points: what the steps of a turn by hand are counted from. Its own way, where it lies so; level, free on the page. */
 export function laidWayNear(orbital: Relation, relations: readonly Relation[], page: OrbitalPage): number {
+  if (!orbital.ends.length) return 0;
   const way = orbital.shape?.way ?? 90;
   const laid = laidWays(readPage(page), pointedOf(relations)).get(orbital.id);
   if (!laid) return way;
   const ways = "axis" in laid ? [laid.axis, laid.axis + 180] : laid.among;
   return turnWithin([...ways].sort((a, b) => apart(a, way) - apart(b, way))[0]);
+}
+
+/** What a turn and a sizing by hand of an orbital catch at: directions - each along, across and against - and sizes. */
+export type OrbitalCatches = { ways: readonly number[]; sizes: readonly number[] };
+
+/**
+ * What an orbital turned or sized by hand catches at (docs/EDITOR-2D.md, *Orbital lobes*): along and across each bond of its atom, the
+ * ways the orbitals on its atom and on the atoms bound to it point, and level and upright; and the regular size and those of the
+ * orbitals on its atom or bond and next to it. Free on the page: level and upright, and the sizes of every orbital there.
+ */
+export function orbitalCatches(orbital: Relation, relations: readonly Relation[], page: OrbitalPage): OrbitalCatches {
+  const others = relations.filter((r) => r.kind === "orbital" && r.id !== orbital.id);
+  const e = orbital.ends[0];
+  const once = (xs: readonly number[]) => [...new Set(xs)];
+  if (!e) return { ways: [0], sizes: once([1, ...others.map((r) => r.shape?.size ?? 1)]) };
+  const read = readPage(page);
+  const bondOf = (id: number) => page.bonds.find((b) => b.id === id);
+  const on = (r: Relation): number[] => {
+    const x = r.ends[0];
+    if (!x) return [];
+    if ("atom" in x) return [x.atom];
+    const b = "bond" in x ? bondOf(x.bond) : undefined;
+    return b ? [b.a, b.b] : [];
+  };
+  const own = on(orbital);
+  const near = new Set(own.flatMap((id) => [id, ...(read.neighbours.get(id) ?? [])]));
+  const beside = others.filter((r) => on(r).some((id) => near.has(id)));
+  const ways = "atom" in e ? [0, ...bondWays(read, e.atom), ...beside.flatMap((r) => (r.shape?.way != null && r.shape.form && pointed(r.shape.form) ? [r.shape.way] : []))] : [];
+  return { ways: once(ways), sizes: once([1, ...beside.map((r) => r.shape?.size ?? 1)]) };
 }
 
 /** How far the bonds of the atoms `ids` turned from `before` to `after`, in degrees: the mean, over each bond both have - of the run itself, where it has any. Null where they have none. */

@@ -10,7 +10,6 @@ import { ringAtPoint } from "./ringBySize";
 import { grownBy, putGrown, RING_STEP } from "./grow";
 import { drawnAfresh, drawnModel, PLACED } from "../chem/cleanUp";
 import type { FieldReading, GroupTyped } from "../quickAddSmiles";
-import { onBond } from "../../../../lib/chem/orbitals";
 import { orbitalEnds } from "./orbitals";
 import type { GroupStructure } from "../../../../lib/chem/ligands";
 import type { FieldAim } from "./fieldAim";
@@ -156,8 +155,7 @@ export function layRing(n: number, docStyle: EditorState["docStyle"]): Promise<M
   return laying;
 }
 
-/** Why an orbital typed is not put where the field is aimed. */
-const ON_AN_ATOM = "goes on an atom or a bond: point at one, or select it";
+/** Why a bond's orbital typed is not put on the atom the field is aimed at. */
 const ON_A_BOND = "goes on a bond: point at one, or select it";
 
 /** What Quick Add's field is aimed at (./fieldAim): as Space pressed twice found it, else the point Quick Add was opened at. */
@@ -173,7 +171,7 @@ function aimOf(asked: NonNullable<EditorState["quickAdd"]>): FieldAim {
  */
 export function groupRefused(st: EditorState, asked: NonNullable<EditorState["quickAdd"]>, r: FieldReading): string | null {
   const aim = aimOf(asked);
-  if (r.as === "orbital") return orbitalEnds(st, aim, r.form).length ? null : onBond(r.form) ? ON_A_BOND : ON_AN_ATOM;
+  if (r.as === "orbital") return orbitalEnds(st, aim, r.form).length || "at" in aim ? null : ON_A_BOND;
   if ("at" in aim) return null;
   const grown = grownBy(st.model, aim, r);
   return grown && !grown.ok ? grown.why : null;
@@ -194,9 +192,14 @@ export function putDownGroup(store: { getState(): EditorState }, asked: EditorSt
   const aim = aimOf(asked);
   if (r.as === "orbital") {
     const on = orbitalEnds(st, aim, r.form);
-    if (!on.length) return false;
+    if (!on.length && !("at" in aim)) return false;
     st.setQuickAdd(null);
-    st.addOrbitals(r.form, on);
+    // (at a point, with nothing selected to go on: there, free on the page - selected, as any other thing put down)
+    if (on.length || !("at" in aim)) st.addOrbitals(r.form, on);
+    else {
+      const id = st.putOrbital(r.form, { at: aim.at });
+      if (id != null) st.selectAlone("push", id);
+    }
     return true;
   }
   if ("at" in aim) {

@@ -312,6 +312,7 @@ import Shapes2D from "./components/Shapes2D";
 import Inks2D from "./components/Inks2D";
 import InkWriting from "./components/InkWriting";
 import PenCard from "./PenCard";
+import { orbitalFrom } from "./components/orbitalFrom";
 import { shapeFrom } from "./components/shapeFrom";
 import { arrowFrom } from "./components/arrowFrom";
 import { roundedOfBondPt, roundedPt, roundestOf } from "../../../lib/chem/shapes";
@@ -2517,6 +2518,10 @@ function WorkspaceContent({
               const { at } = quickAdd;
               store.getState().setQuickAdd(null);
               shapeFrom(store, press, at, kind, clientToWorld);
+            }}
+            onOrbital={(form, press) => {
+              store.getState().setQuickAdd(null);
+              orbitalFrom(store, press, form, clientToWorld);
             }}
             onSmiles={async (smiles) => {
               // (read by Meno's own reader and drawn by its engine - there, selected, as a paste is; nothing, should this Quick Add

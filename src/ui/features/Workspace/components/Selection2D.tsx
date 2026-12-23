@@ -45,6 +45,7 @@ import { conversationsIn } from "../conversation/selected";
 import { orbitalsIn, orbitalsShown, pushesIn, pushesShown } from "../utils/pushesShown";
 import { marksIn, marksShown } from "../utils/markPlaces";
 import { wiresIn } from "../workflow/parts";
+import { freeSelected, orbitalTurned } from "../utils/orbitals";
 
 /** Nothing selected, where it is drawn. */
 const NO_MODEL: Model = { atoms: [], bonds: [] };
@@ -392,6 +393,9 @@ export default function Selection2D({ make3d, asking = false }: { make3d: (atoms
     // (shapes likewise - a line's or an arrow's ends carried round with it)
     const shapes = st.shapes.filter((s) => st.selShapes.has(s.id));
     const shapesAt = (angle: number) => shapes.map((s) => shapePlace(turnedShape(s, about, angle), { x: 0, y: 0 }));
+    // (orbitals free on the page carried round by their middles, each pointing as far round)
+    const orbitals = freeSelected(st);
+    const orbitalsAt = (angle: number) => orbitals.map((r) => orbitalTurned(r, about, angle));
     const inks = st.inks.filter((k) => st.selInks.has(k.id));
     const inksAt = (angle: number) => inks.map((k) => ({ id: k.id, strokes: k.strokes.map((s) => strokeTurned(s, about, angle)) }));
     // (catalytic cycles carried round by their middles, their arrows in and out joining them as far round)
@@ -422,7 +426,7 @@ export default function Selection2D({ make3d, asking = false }: { make3d: (atoms
       // (molecules with the drawing: carried round in its plane, and turned with it)
       const drawing = drawingAt(angle);
       const marks =
-        pics.length || drawing.marks || sheets.length || pdfs.length || slides.length || shapes.length || inks.length || cycles.length
+        pics.length || drawing.marks || sheets.length || pdfs.length || slides.length || shapes.length || orbitals.length || inks.length || cycles.length
           ? {
               ...drawing.marks,
               ...(pics.length ? { pictures: picturesAt(angle) } : {}),
@@ -430,6 +434,7 @@ export default function Selection2D({ make3d, asking = false }: { make3d: (atoms
               ...(pdfs.length ? { pdfs: turned(pdfs, about, angle) } : {}),
               ...(slides.length ? { slides: turned(slides, about, angle) } : {}),
               ...(shapes.length ? { shapes: shapesAt(angle) } : {}),
+              ...(orbitals.length ? { orbitals: orbitalsAt(angle) } : {}),
               ...(inks.length ? { inks: inksAt(angle) } : {}),
               ...(cycles.length ? { cycles: cyclesAt(angle) } : {}),
             }

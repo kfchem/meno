@@ -56,9 +56,9 @@ const SHAPE_ICONS: Record<ShapeKind, ReactNode> = {
  * SMILES - then a scheme's words and its arrow; then two that open a row of
  * their own below it (the maintainer, 2026-10-29, layout A): *Scheme* - a
  * "+", an electron-pushing arrow, begun at the first atom or bond pressed,
- * a catalytic cycle and a slide of what is seen (docs/PRESENTING.md) - and
- * *Marks on the page* - the shapes and the pen, which draw on the page and
- * say nothing chemical.
+ * a catalytic cycle, an orbital, whose kinds are a row of their own, and a
+ * slide of what is seen (docs/PRESENTING.md) - and *Marks on the page* - the
+ * shapes and the pen, which draw on the page and say nothing chemical.
  */
 const ROW: { id: QuickAddChoice | "chain" | "smiles" | "scheme" | "marks" | "projections"; name: string; icon: ReactNode; tip?: string }[] = [
   {

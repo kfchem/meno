@@ -1,16 +1,17 @@
 /**
- * The page's orbitals (docs/EDITOR-2D.md, *Orbital lobes*) - relations with one end, on an atom or a bond (lib/chem/relation, lib/chem/orbitals)
- * - as the workspace's document keeps them, put down, changed, turned over and carried through its edits; and as they are drawn, the
- * canvas and every picture alike.
+ * The page's orbitals (docs/EDITOR-2D.md, *Orbital lobes*) - relations with one end, on an atom or a bond, or with none, free on the
+ * page at a place of their own (lib/chem/relation, lib/chem/orbitals) - as the workspace's document keeps them, put down, changed,
+ * turned over and carried through its edits; and as they are drawn, the canvas and every picture alike.
  */
 import { buildTextLabels, labelBox, labelSetOf, type Layout, type LayoutOptions } from "../../../../lib/chem/layout2d";
-import { atomLobes, bondLobes, onBond, ORBITAL_SHADE, orbitalSizeWithin, orbitalsSettled, turnedByHand, turnWithin, type AtomOrbital, type BondOrbital, type Lobe, type OrbitalForm, type OrbitalPage } from "../../../../lib/chem/orbitals";
+import { atomLobes, bondLobes, freeWay, onBond, ORBITAL_SHADE, orbitalSizeWithin, orbitalsSettled, turnedByHand, turnWithin, type AtomOrbital, type BondOrbital, type Lobe, type OrbitalForm, type OrbitalPage } from "../../../../lib/chem/orbitals";
 import { boxClear, writtenH } from "../../../../lib/chem/relationArrow";
-import { orbitalShape, orbitalsOf, relationAtoms, type Relation } from "../../../../lib/chem/relation";
+import { freeOrbitals, isFree, orbitalShape, orbitalsOf, relationAtoms, type FreeOrbital, type Relation } from "../../../../lib/chem/relation";
 import { flattenedCurve } from "../../../../lib/chem/shapes";
-import type { Ref } from "../../../../lib/chem/reference";
+import { sameRef, type Ref } from "../../../../lib/chem/reference";
 import { ACS_1996 } from "../../../../lib/chem/style";
-import type { WorkspaceDocument } from "../document";
+import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
+import type { MarkPlaces, WorkspaceDocument } from "../document";
 import { editorLayoutOptions, layoutAtomOf, layoutBonds } from "../layoutOptions";
 import type { EditorState, Model } from "../store/types";
 import type { FieldAim } from "./fieldAim";
@@ -83,6 +84,110 @@ export function addOrbitals(doc: WorkspaceDocument, form: OrbitalForm, on: reado
   return { ...doc, nextRelationId: id, relations: orbitalsSettled(relations, orbitalPageOf(doc.model), doc.relations ?? [], orbitalPageOf(doc.model)) };
 }
 
+/** Where an orbital is put: on an atom or a bond, or at a point of the page, free; and, where it is said, the way it points - else, on an atom, as Meno lays it, free, as it lay - its size, and its phases swapped. */
+export type OrbitalPut = ({ on: Ref } | { at: P }) & { way?: number; size?: number; swapped?: boolean };
+
+/** Whether an orbital of the form `form` can be on `end`: an atom's on an atom that is there, a bond's on a bond that is. */
+const goesOn = (model: Pick<Model, "atoms" | "bonds">, form: OrbitalForm, end: Ref): boolean =>
+  onBond(form) ? "bond" in end && model.bonds.some((b) => b.id === end.bond) : "atom" in end && !end.h && model.atoms.some((a) => a.id === end.atom);
+
+/** The way an orbital lies, on what it is on: the way it points; a bond's, that of its bond from the atom of the lower id. */
+export function wayOf(model: Pick<Model, "atoms" | "bonds">, r: Relation): number {
+  const s = shapeOf(r);
+  if (s.way != null) return s.way;
+  const e = r.ends[0];
+  const ends = e && "bond" in e ? endsOfBond(model, e.bond) : null;
+  return ends ? turnWithin((Math.atan2(ends[1].y - ends[0].y, ends[1].x - ends[0].x) * 180) / Math.PI) : freeWay(s.form);
+}
+
+/**
+ * `r` put where `to` says, not yet laid (lib/chem/orbitals `orbitalsSettled`); null where it cannot be there. A pi keeps its filled
+ * phase on the side it was: taken off its bond it stays as it is drawn, and put on one, it is filled on the side of the bond nearer
+ * to where it was filled - up the page, one just put down.
+ */
+function putWhere(model: Pick<Model, "atoms" | "bonds">, r: Relation, to: OrbitalPut): Relation | null {
+  const s = shapeOf(r);
+  const { ends: _ends, at: _at, ...rest } = r;
+  const size = to.size == null ? s.size : orbitalSizeWithin(to.size);
+  let swapped = to.swapped ?? !!s.swapped;
+  const lay = wayOf(model, r);
+  if ("at" in to) return { ...rest, ends: [], at: { x: to.at.x, y: to.at.y }, shape: orbitalShape({ ...s, way: to.way ?? lay, size, swapped: swapped || undefined } as Parameters<typeof orbitalShape>[0], true) };
+  if (!goesOn(model, s.form, to.on)) return null;
+  if (s.form === "pi" && "bond" in to.on && to.swapped == null) {
+    const filled = ((lay + (swapped ? -90 : 90)) * Math.PI) / 180;
+    const [a, b] = endsOfBond(model, to.on.bond)!;
+    const len = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+    const left = (-(b.y - a.y) * Math.cos(filled) + (b.x - a.x) * Math.sin(filled)) / len;
+    swapped = Math.abs(left) > 1e-6 ? left < 0 : !firstIsUp({ model }, to.on.bond);
+  }
+  return { ...rest, ends: [to.on], shape: orbitalShape({ ...s, way: to.way, size, swapped: swapped || undefined } as Parameters<typeof orbitalShape>[0]) };
+}
+
+/** A page's relations with `r` on it laid (lib/chem/orbitals `orbitalsSettled`): a p put on an atom with its first phase on the side it was, `lay` (degrees), of the two ways along its axis. */
+function laidWith(model: Pick<Model, "atoms" | "bonds">, relations: readonly Relation[], id: number, before: readonly Relation[], lay: number | null): readonly Relation[] {
+  const page = orbitalPageOf(model);
+  const settled = orbitalsSettled(relations, page, before, page);
+  if (lay == null) return settled;
+  return settled.map((r) => {
+    if (r.id !== id || r.shape?.form !== "p" || r.shape.way == null || Math.cos(((r.shape.way - lay) * Math.PI) / 180) > -1e-6) return r;
+    return { ...r, shape: { ...r.shape, way: turnWithin(r.shape.way + 180) } };
+  });
+}
+
+/** An orbital of the form `form` as it is put down: its way and its size the usual ones. */
+export const newOrbital = (form: OrbitalForm, id: number): Relation => ({ id, kind: "orbital", ends: [], at: { x: 0, y: 0 }, shape: orbitalShape({ form, way: freeWay(form) }, true) });
+
+/** `doc` with an orbital of the form `form` put where `to` says: as it was where it cannot be there. */
+export function putOrbital(doc: WorkspaceDocument, form: OrbitalForm, to: OrbitalPut): WorkspaceDocument {
+  const id = doc.nextRelationId ?? 1;
+  const was = doc.relations ?? [];
+  const r = putWhere(doc.model, newOrbital(form, id), to);
+  if (!r) return doc;
+  return { ...doc, nextRelationId: id + 1, relations: laidWith(doc.model, [...was, r], id, was, "on" in to && to.way == null ? freeWay(form) : null) as Relation[] };
+}
+
+/**
+ * `doc` with the orbital `id` put where `to` says - onto an atom or a bond, or off it, free: as it was where it cannot be there. `was`:
+ * the page's relations as the drag that puts it there began, from which each of its steps is laid - the orbitals of an atom it goes
+ * over make room for it, and are as they were once it has gone by. One put on another atom comes after those there: they stay, and it
+ * takes the room they leave.
+ */
+export function placeOrbital(doc: WorkspaceDocument, id: number, to: OrbitalPut, was: readonly Relation[] = doc.relations ?? []): WorkspaceDocument {
+  const relations = doc.relations ?? [];
+  const began = new Map(was.map((r) => [r.id, r]));
+  const own = began.get(id) ?? relations.find((r) => r.id === id);
+  if (own?.kind !== "orbital" || !relations.some((r) => r.id === id)) return doc;
+  const put = putWhere(doc.model, own, to);
+  if (!put) return doc;
+  // (the others the way they pointed as it began)
+  const base = relations.map((r) => {
+    const w = began.get(r.id);
+    return r.id === id ? own : r.kind === "orbital" && w && w.shape?.way !== r.shape?.way ? { ...r, shape: { ...r.shape, way: w.shape?.way } } : r;
+  });
+  const [e, f] = [own.ends[0], put.ends[0]];
+  const elsewhere = !!f && !(e && sameRef(e, f));
+  const next = elsewhere ? [...base.filter((r) => r.id !== id), put] : base.map((r) => (r.id === id ? put : r));
+  const lay = "on" in to && to.way == null ? wayOf(doc.model, own) : null;
+  return { ...doc, relations: laidWith(doc.model, next, id, base, lay) as Relation[] };
+}
+
+/** The id of an orbital on its way from Quick Add to the page, which has none there yet. */
+export const DRAFT_ORBITAL = -1;
+
+/** An orbital on its way from Quick Add to the page: as it would be put down now; the page's relations with it there, those it would make move over laid so; and whether it has let go of the steps it is turned by. */
+export type OrbitalDraft = { orbital: Relation; relations: readonly Relation[]; free: boolean };
+
+/** The orbital `r`, not on the page yet, put where `to` says as it would be there, laid as Meno lays it; null where it cannot be there. */
+export function orbitalPut(page: { model: Pick<Model, "atoms" | "bonds">; relations: readonly Relation[] }, r: Relation, to: OrbitalPut): Pick<OrbitalDraft, "orbital" | "relations"> | null {
+  const put = putWhere(page.model, r, to);
+  if (!put) return null;
+  const all = [...page.relations, put];
+  // (free, it lies as it is put, and no other makes room for it)
+  if (!("on" in to)) return { orbital: put, relations: all };
+  const relations = laidWith(page.model, all, r.id, page.relations, to.way == null ? wayOf(page.model, r) : null);
+  return { orbital: relations.find((x) => x.id === r.id)!, relations };
+}
+
 /**
  * What an orbital of the form `form` typed in Quick Add's field goes on, the field aimed at `aim` (./fieldAim): on an atom, that atom;
  * on a bond, a bond's orbital on it, an atom's on each of its two atoms. Several atoms or bonds selected, the field aimed at one of
@@ -98,9 +203,12 @@ export function orbitalEnds(st: Pick<EditorState, "sel" | "model">, aim: FieldAi
   return st.model.atoms.filter((a) => on.has(a.id)).map((a) => ({ atom: a.id }));
 }
 
+/** The two atoms of the bond `id` of a drawing, the one of the lower id first (`bondEnds`). */
+const endsOfBond = (model: Pick<Model, "atoms" | "bonds">, id: number) => bondEnds(model.bonds.find((b) => b.id === id), new Map(model.atoms.map((a) => [a.id, a])));
+
 /** Whether the left of a bond, from its atom of the lower id to the other, is up the page - or, the bond upright, to the right. */
-function firstIsUp(doc: Pick<WorkspaceDocument, "model">, bond: number): boolean {
-  const ends = bondEnds(doc.model.bonds.find((b) => b.id === bond), new Map(doc.model.atoms.map((a) => [a.id, a])));
+function firstIsUp(doc: { model: Pick<Model, "atoms" | "bonds"> }, bond: number): boolean {
+  const ends = endsOfBond(doc.model, bond);
   if (!ends) return true;
   const n = { x: -(ends[1].y - ends[0].y), y: ends[1].x - ends[0].x };
   return Math.abs(n.y) > 1e-6 ? n.y > 0 : n.x > 0;
@@ -116,7 +224,7 @@ function bondEnds<A extends P>(b: { a: number; b: number } | undefined, at: Read
 /** What may be changed of an orbital: what it is, the way it points (null: as Meno lays it), its size, its phases swapped, the colours its two phases are filled with (null: none of its own). */
 export type OrbitalPatch = { form?: OrbitalForm; way?: number | null; size?: number; swapped?: boolean; color?: string | null; other?: string | null };
 
-/** `doc` with each orbital of `ids` changed (`patch`: the same for all, or each its own): as it was where nothing changes. An atom's orbital stays one on an atom, a bond's one on a bond. */
+/** `doc` with each orbital of `ids` changed (`patch`: the same for all, or each its own): as it was where nothing changes. An atom's orbital stays an atom's, a bond's a bond's, on what it is on or free. */
 export function updateOrbitals(doc: WorkspaceDocument, ids: Iterable<number>, patch: OrbitalPatch | ((r: Relation) => OrbitalPatch)): WorkspaceDocument {
   const named = new Set(ids);
   const relations = doc.relations ?? [];
@@ -126,15 +234,21 @@ export function updateOrbitals(doc: WorkspaceDocument, ids: Iterable<number>, pa
     const p = typeof patch === "function" ? patch(r) : patch;
     const s = shapeOf(r);
     const form = p.form && onBond(p.form) === onBond(s.form) ? p.form : s.form;
-    const shape = orbitalShape({
-      form,
-      way: p.way === undefined ? (form === s.form ? s.way : undefined) : (p.way ?? undefined),
-      size: p.size == null ? s.size : orbitalSizeWithin(p.size),
-      ...((p.swapped ?? !!s.swapped) ? { swapped: true as const } : {}),
-      other: p.other === undefined ? s.other : (p.other ?? undefined),
-    });
+    const free = isFree(r);
+    const way = p.way === undefined ? (form === s.form || free ? s.way : undefined) : (p.way ?? undefined);
+    const shape = orbitalShape(
+      {
+        form,
+        // (free on the page, nothing lays it: it lies as it did, or as one put down does)
+        way: free ? (way ?? freeWay(form)) : way,
+        size: p.size == null ? s.size : orbitalSizeWithin(p.size),
+        ...((p.swapped ?? !!s.swapped) ? { swapped: true as const } : {}),
+        other: p.other === undefined ? s.other : (p.other ?? undefined),
+      },
+      free,
+    );
     const color = p.color === undefined ? r.color : (p.color ?? undefined);
-    if (color === r.color && JSON.stringify(shape) === JSON.stringify(orbitalShape(s))) return r;
+    if (color === r.color && JSON.stringify(shape) === JSON.stringify(orbitalShape(s, free))) return r;
     changed = true;
     const { color: _color, ...rest } = r;
     return { ...rest, shape, ...(color ? { color } : {}) };
@@ -162,7 +276,8 @@ export function turnOrbitalsOver(doc: WorkspaceDocument, before: WorkspaceDocume
   return {
     ...doc,
     relations: relations.map((r) => {
-      if (r.kind !== "orbital" || !relationAtoms(r, page)?.every((id) => ids.has(id))) return r;
+      // (one free on the page is on none of them: it is turned over by its place, utils/turnOver)
+      if (r.kind !== "orbital" || !r.ends.length || !relationAtoms(r, page)?.every((id) => ids.has(id))) return r;
       const s = shapeOf(r);
       // (a new one each time, though it points as it did: the edit says which way it points, and it is not turned with its bonds too)
       if (s.form === "pi") return { ...r, shape: orbitalShape({ ...s, swapped: s.swapped ? undefined : true }) };
@@ -182,6 +297,66 @@ export function orbitalsDocSettled(doc: WorkspaceDocument, before: WorkspaceDocu
   return settled === relations ? doc : { ...doc, relations: settled };
 }
 
+// --- free on the page ------------------------------------------------------
+
+/** Where a move of the page's things puts an orbital free on it (document `MarkPlaces`): its middle, and, turned or turned over with them, its way and its phases. */
+export type OrbitalPlace = NonNullable<MarkPlaces["orbitals"]>[number];
+
+/** The orbitals free on the page that are selected. */
+export function freeSelected(st: Pick<EditorState, "relations" | "selPushes">): readonly FreeOrbital[] {
+  return st.selPushes.size ? freeOrbitals(st.relations).filter((r) => st.selPushes.has(r.id)) : [];
+}
+
+/** `doc` with the orbitals free on its page `places` names where it says. */
+export function placeFreeOrbitals(doc: WorkspaceDocument, places: readonly OrbitalPlace[]): WorkspaceDocument {
+  const at = new Map(places.map((p) => [p.id, p]));
+  const relations = (doc.relations ?? []).map((r) => {
+    const p = isFree(r) ? at.get(r.id) : undefined;
+    if (!p) return r;
+    const s = shapeOf(r);
+    const swapped = p.swapped ?? !!s.swapped;
+    return { ...r, at: { x: p.x, y: p.y }, shape: orbitalShape({ ...s, way: p.way ?? s.way, swapped: swapped || undefined } as Parameters<typeof orbitalShape>[0], true) };
+  });
+  return { ...doc, relations };
+}
+
+/** An orbital free on the page carried round `about` by `angle` (radians, anticlockwise): its middle, and the way it points as far round. */
+export function orbitalTurned(r: FreeOrbital, about: P, angle: number): OrbitalPlace {
+  const [c, s] = [Math.cos(angle), Math.sin(angle)];
+  const [dx, dy] = [r.at.x - about.x, r.at.y - about.y];
+  const way = r.shape?.way;
+  return { id: r.id, x: about.x + dx * c - dy * s, y: about.y + dx * s + dy * c, ...(way != null ? { way: turnWithin(way + (angle * 180) / Math.PI) } : {}) };
+}
+
+/**
+ * An orbital free on the page turned over about `about`, as in a mirror standing upright (`vertical`) or lying: its middle, and the way
+ * it points, where its image has them. A pi's first phase lies on the left of its way, which in a mirror is the right: its phases are
+ * swapped, and each stays with the lobe it filled.
+ */
+export function orbitalTurnedOver(r: FreeOrbital, about: P, axis: "vertical" | "horizontal"): OrbitalPlace {
+  const { way, form, swapped } = shapeOf(r);
+  return {
+    id: r.id,
+    x: axis === "vertical" ? 2 * about.x - r.at.x : r.at.x,
+    y: axis === "vertical" ? r.at.y : 2 * about.y - r.at.y,
+    ...(way != null ? { way: turnWithin(axis === "vertical" ? 180 - way : -way) } : {}),
+    ...(form === "pi" ? { swapped: !swapped } : {}),
+  };
+}
+
+const boxes = new WeakMap<FreeOrbital, { x0: number; y0: number; x1: number; y1: number }>();
+
+/** The box round an orbital free on the page, all its lobes draw - their line's width left out - as the page is drawn. */
+export function freeOrbitalBox(r: FreeOrbital): { x0: number; y0: number; x1: number; y1: number } {
+  let box = boxes.get(r);
+  if (!box) {
+    const pts = lobesLaid(shapeOf(r).form, laidFree(r, NOMINAL_BOND_LENGTH)).flatMap((l) => flattenedCurve(l.curve, 12));
+    box = { x0: Math.min(...pts.map((p) => p.x)), y0: Math.min(...pts.map((p) => p.y)), x1: Math.max(...pts.map((p) => p.x)), y1: Math.max(...pts.map((p) => p.y)) };
+    boxes.set(r, box);
+  }
+  return box;
+}
+
 // --- drawn -----------------------------------------------------------------
 
 /** How far past a label's ink a lobe begins, in ems. */
@@ -190,12 +365,28 @@ const LABEL_CLEAR = 0.12;
 /** An atom as an orbital is drawn on it. */
 type AtomAt = { id: number; x: number; y: number; magnified?: number };
 
-/** An orbital as it is drawn: its lobes, in the page's units, and what they are drawn about - its atom, or the middle of its bond. */
+/** An orbital as it is drawn: its lobes, in the page's units, and what they are drawn about - its atom, the middle of its bond, or its own place. */
 export type OrbitalDrawn = { orbital: Relation; lobes: Lobe[]; about: P; bond: number };
 
 /**
+ * How an orbital lies: its middle; its way, in degrees - a bond's, the way of its bond; how far apart the two atoms of its bond are
+ * (free on the page, a bond's length); a bond's length there, and its size; and the room its atom's label takes along a unit vector.
+ */
+export type OrbitalLaid = { about: P; way: number; long: number; bond: number; size: number; clear?: (u: P) => number };
+
+/** The lobes of an orbital that lies so. */
+function lobesLaid(form: OrbitalForm, l: OrbitalLaid): Lobe[] {
+  if (!onBond(form)) return atomLobes(form as AtomOrbital, { at: l.about, way: l.way, bond: l.bond, size: l.size, ...(l.clear ? { clear: l.clear } : {}) });
+  const half = { x: (Math.cos((l.way * Math.PI) / 180) * l.long) / 2, y: (Math.sin((l.way * Math.PI) / 180) * l.long) / 2 };
+  return bondLobes(form as BondOrbital, { a: { x: l.about.x - half.x, y: l.about.y - half.y }, b: { x: l.about.x + half.x, y: l.about.y + half.y }, bond: l.bond, size: l.size });
+}
+
+/** How an orbital free on the page lies. */
+const laidFree = (r: FreeOrbital, bondLength: number): OrbitalLaid => ({ about: r.at, way: shapeOf(r).way ?? freeWay(shapeOf(r).form), long: bondLength, bond: bondLength, size: shapeOf(r).size ?? 1 });
+
+/**
  * The orbitals of `relations` as they are drawn on `atoms` and `bonds`, laid out as `drawn` (its labels: a lobe begins past the
- * letters): each by its form, its size and its way - `ways`, where one is on its way to where it points, `sizes` to its size.
+ * letters): each by its form, its size and its way, where it is. `shown`: how one lies now that is on its way to where it goes.
  */
 export function orbitalShapes(
   relations: readonly Relation[],
@@ -205,7 +396,7 @@ export function orbitalShapes(
   opts: LayoutOptions,
   fontSize: number,
   bondLength: number,
-  eased?: { ways?: ReadonlyMap<number, number>; sizes?: ReadonlyMap<number, number> },
+  shown?: (orbital: Relation, laid: OrbitalLaid) => OrbitalLaid,
 ): OrbitalDrawn[] {
   const orbitals = orbitalsOf(relations);
   if (!orbitals.length) return [];
@@ -213,27 +404,40 @@ export function orbitalShapes(
   const index = new Map(atoms.map((a, i) => [a.id, i]));
   const labelOf = new Map(drawn.texts.filter((t) => t.atom != null).map((t) => [t.atom!, t]));
   const set = labelSetOf(opts);
-  return orbitals.flatMap((r): OrbitalDrawn[] => {
+  const laidOf = (r: Relation): OrbitalLaid | null => {
+    if (isFree(r)) return laidFree(r, bondLength);
     const s = shapeOf(r);
-    const size = eased?.sizes?.get(r.id) ?? s.size ?? 1;
+    const size = s.size ?? 1;
     const e = r.ends[0];
+    if (!e) return null;
     if ("bond" in e) {
       const ends = bondEnds(
         bonds.find((b) => b.id === e.bond),
         at,
       );
-      if (!ends) return [];
-      const bond = bondLength * (ends[0].magnified ?? 1);
-      return [{ orbital: r, lobes: bondLobes(s.form as BondOrbital, { a: ends[0], b: ends[1], bond, size }), about: { x: (ends[0].x + ends[1].x) / 2, y: (ends[0].y + ends[1].y) / 2 }, bond }];
+      if (!ends) return null;
+      const d = { x: ends[1].x - ends[0].x, y: ends[1].y - ends[0].y };
+      return {
+        about: { x: (ends[0].x + ends[1].x) / 2, y: (ends[0].y + ends[1].y) / 2 },
+        way: turnWithin((Math.atan2(d.y, d.x) * 180) / Math.PI),
+        long: Math.hypot(d.x, d.y),
+        bond: bondLength * (ends[0].magnified ?? 1),
+        size,
+      };
     }
     const a = "atom" in e ? at.get(e.atom) : undefined;
-    if (!a) return [];
+    if (!a) return null;
     const k = a.magnified ?? 1;
     const label = labelOf.get(index.get(a.id)!);
     const em = label?.fontPx ?? fontSize * k;
     const clear = label && s.form !== "s" ? boxClear(labelBox(label, em, set), LABEL_CLEAR * em) : undefined;
-    const way = eased?.ways?.get(r.id) ?? s.way ?? 90;
-    return [{ orbital: r, lobes: atomLobes(s.form as AtomOrbital, { at: { x: a.x, y: a.y }, way, bond: bondLength * k, size, ...(clear ? { clear } : {}) }), about: { x: a.x, y: a.y }, bond: bondLength * k }];
+    return { about: { x: a.x, y: a.y }, way: s.way ?? 90, long: bondLength * k, bond: bondLength * k, size, ...(clear ? { clear } : {}) };
+  };
+  return orbitals.flatMap((r): OrbitalDrawn[] => {
+    const laid = laidOf(r);
+    if (!laid) return [];
+    const l = shown?.(r, laid) ?? laid;
+    return [{ orbital: r, lobes: lobesLaid(shapeOf(r).form, l), about: l.about, bond: l.bond }];
   });
 }
 

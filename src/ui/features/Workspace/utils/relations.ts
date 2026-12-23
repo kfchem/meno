@@ -214,13 +214,13 @@ export function removePush(doc: WorkspaceDocument, id: number): WorkspaceDocumen
 
 /**
  * Of `relations`, those a copy of the atoms `atoms` carries: each whose every atom is among them, and each bond it names one of the
- * drawing's (`model`).
+ * drawing's (`model`). An orbital free on the page is on none of them, and goes where it is itself selected.
  */
 export function relationsWithin(relations: readonly Relation[] | undefined, model: Pick<Model, "atoms" | "bonds">, atoms: ReadonlySet<number>): Relation[] {
   if (!relations?.length) return [];
   const page = refPageOf(model);
   return relations.filter((r) => {
-    const on = relationAtoms(r, page);
+    const on = r.ends.length ? relationAtoms(r, page) : null;
     return !!on && on.every((id) => atoms.has(id));
   });
 }

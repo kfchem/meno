@@ -55,7 +55,8 @@ export function seenRelations(page: WorkspaceDocument, s: InScope): Map<number, 
   return new Map(
     (page.relations ?? []).flatMap((r) => {
       const on = relationAtoms(r, at);
-      return on && on.every((a) => structureHolding(s, a) !== undefined) ? [[r.id, r] as const] : [];
+      // (an orbital free on the page is on none of them)
+      return on?.length && on.every((a) => structureHolding(s, a) !== undefined) ? [[r.id, r] as const] : [];
     }),
   );
 }

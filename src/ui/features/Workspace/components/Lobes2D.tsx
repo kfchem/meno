@@ -2,33 +2,39 @@
  * The orbitals (docs/EDITOR-2D.md, *Orbital lobes*): each the lobes of an atom's or a bond's orbital, drawn under the drawing they are
  * on, where their atoms are drawn - so that they go with them as they move, are turned or cleaned up. One phase is filled, the other
  * open. The one under the pointer is lit, and is the one a right-click's menu is for; it shows a handle at the tip of its first lobe.
- * Dragged, it turns about its atom, in steps of 15 degrees from how Meno lays it, freely after a pause as a bond's turn; by its
- * handle it turns and is drawn larger or smaller; several selected turn and grow as one. Escape lets a drag go. A bond's and an s,
- * which point no way of their own, are only sized, by their handle.
+ * Dragged, one on an atom turns about it, by its handle turns and is drawn larger or smaller; one free on the page goes where it is
+ * dragged, and one pulled off its atom or bond is free (./orbitalDrag). One on its way from Quick Add is drawn paler (./orbitalFrom).
  *
- * A click selects one, as a click selects anything (docs/EDITOR-2D.md, *Selecting*). One laid otherwise than it was - its phases
- * swapped, its size chosen, its drawing cleaned up - eases there: it never jumps.
+ * A click selects one, as a click selects anything (docs/EDITOR-2D.md, *Selecting*). One laid otherwise than it was - caught by an atom,
+ * turned a step, its phases swapped, its size chosen, its drawing cleaned up - goes there from where it is shown (utils/orbitalMotion):
+ * it never jumps.
  */
 import * as THREE from "three";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
-import { laidWayNear, pointed, turnWithin } from "../../../../lib/chem/orbitals";
-import { orbitalsOf, type Relation } from "../../../../lib/chem/relation";
+import { turnable } from "../../../../lib/chem/orbitals";
+import { sameRef } from "../../../../lib/chem/reference";
+import { isFree, orbitalsOf, type Relation } from "../../../../lib/chem/relation";
 import { flattenedCurve, strokeTriangles } from "../../../../lib/chem/shapes";
 import { ALPHA, COLORS } from "../../../theme/colors";
-import { DURATION, EASE, TAU, eased, follow } from "../../../theme/motion";
-import { FREE_MS } from "../constants";
+import { DURATION, TAU, easeOut, follow } from "../../../theme/motion";
 import { useEditor, useEditorStore } from "../store";
-import { lobeFill, orbitalPageOf, orbitalShapes, type OrbitalDrawn } from "../utils/orbitals";
+import { selectionMoves } from "../store/slices/selectionSlice";
+import { selectionMoving } from "../utils/dragSelection";
+import { AT_REST, laidShown, lyingOf, orbitalFrame, orbitalMoved, type OrbitalGoes, type OrbitalMotion } from "../utils/orbitalMotion";
+import { DRAFT_ORBITAL, lobeFill, orbitalShapes, type OrbitalDraft, type OrbitalDrawn, type OrbitalLaid } from "../utils/orbitals";
 import { showOrbitals } from "../utils/pushesShown";
 import { pageAt } from "../utils/page";
+import { pressWithKeys } from "../utils/dragCopy";
+import { waitsToSee } from "../utils/pressKeys";
 import { pressSelects } from "../utils/pressSelects";
-import { turnSnapped } from "../utils/selection";
 import { useConversationLit } from "./conversationLit";
-import { pairMiddles, ThinStrokes } from "./drawnInk";
+import { pairMiddles, ThinStrokes, thinStroke, widensAbout } from "./drawnInk";
 import { useDrawnLayout, useDrawnZoom } from "./drawnLayoutContext";
+import { orbitalDrag, type InHand } from "./orbitalDrag";
 import { polyTriangles } from "./polyTriangles";
+import { pressHeld } from "./pressHeld";
 import { SHADE } from "./selectionShade";
 
 type P = { x: number; y: number };
@@ -44,8 +50,8 @@ const LIT = 0.18;
 const CHOSEN = ALPHA.highlight * SHADE;
 /** How finely each stretch of a lobe's edge is drawn. */
 const FINE = 16;
-/** A size by hand goes in steps of this share of the regular one, until a pause lets it go. */
-const SIZE_STEP = 0.05;
+/** How strongly one on its way from Quick Add shows: as a shape being drawn does (./Shapes2D). */
+const PALE = 0.75;
 const NO_RAYCAST = () => {};
 
 /** Triangles as one geometry: positions of x and y, and three indices each. */
@@ -74,25 +80,37 @@ function joined(sets: readonly { positions: number[]; indices: number[] }[]): { 
   return { positions, indices };
 }
 
-/** An orbital's way, its size, and how far its first phase is the one filled, as they are shown now and where they are going. */
-type Shown = { way: number; size: number; phase: number; from?: { way: number; size: number; t0: number }; to: { way: number; size: number } };
+/**
+ * An orbital as it is shown: how it was laid when it was last drawn, by the document (`as`, what of it changes the way it lies) and on
+ * the page; how far from there it is still shown; how far its first phase is the one filled; how strongly it shows; and, caught or let
+ * go of a moment ago, the room it took from the label it was on (`clear`), giving way to the one it takes now.
+ */
+type Shown = { as: Relation; laid: OrbitalLaid; motion: OrbitalMotion; freed: boolean; phase: number; there: number; clear: { was: OrbitalLaid["clear"]; t: number } | null };
 
-/** The shorter way round from one direction to another, in degrees. */
-const turnTo = (from: number, to: number) => {
-  const d = turnWithin(to - from);
-  return d > 180 ? d - 360 : d;
-};
+/** Whether two states of an orbital are on the same thing: the same atom, the same bond, or the page. */
+const sameHold = (a: Relation, b: Relation) => (a.ends.length && b.ends.length ? sameRef(a.ends[0], b.ends[0]) : !a.ends.length && !b.ends.length);
+
+/** The room a label takes from an orbital's lobes, `t` (s) after it was caught by its atom or let go of it: from the one to the other. */
+function clearing({ was, t }: NonNullable<Shown["clear"]>, now: OrbitalLaid["clear"]): OrbitalLaid["clear"] {
+  const e = easeOut(t / DURATION.move);
+  return (u) => (was?.(u) ?? 0) * (1 - e) + (now?.(u) ?? 0) * e;
+}
+
+const NO_ORBITALS: readonly Relation[] = [];
 
 export default function Lobes2D() {
-  const orbitals = orbitalsOf(useEditor((s) => s.relations));
+  const relations = useEditor((s) => s.relations);
+  const draft = useEditor((s) => s.orbitalDraft);
+  // (one carried from Quick Add: those it makes move over drawn as they will be with it there, and it over them)
+  const orbitals = draft ? orbitalsOf(draft.relations) : relations.length ? orbitalsOf(relations) : NO_ORBITALS;
   const store = useEditorStore();
   useEffect(() => {
     if (!orbitals.length) showOrbitals(store, []);
   }, [store, orbitals]);
-  return orbitals.length ? <Lobes orbitals={orbitals} /> : null;
+  return orbitals.length ? <Lobes orbitals={orbitals} draft={draft} /> : null;
 }
 
-function Lobes({ orbitals }: { orbitals: readonly Relation[] }) {
+function Lobes({ orbitals, draft }: { orbitals: readonly Relation[]; draft: OrbitalDraft | null }) {
   const store = useEditorStore();
   const { atoms, bonds, layout, opts } = useDrawnLayout();
   const { camera, gl, invalidate } = useThree();
@@ -106,32 +124,60 @@ function Lobes({ orbitals }: { orbitals: readonly Relation[] }) {
   // --- as they are shown: each easing to where it now is --------------------
   const shownBy = useRef(new Map<number, Shown>());
   const [tick, setTick] = useState(0);
-  const now = performance.now();
-  for (const r of orbitals) {
-    const to = { way: r.shape?.way ?? 0, size: r.shape?.size ?? 1 };
-    const s = shownBy.current.get(r.id);
-    if (!s) shownBy.current.set(r.id, { ...to, phase: r.shape?.swapped ? 0 : 1, to });
-    else if (s.to.way !== to.way || s.to.size !== to.size) {
-      s.to = to;
-      // (by the pointer, with it; else eased from where it is shown)
-      if (held) {
-        Object.assign(s, to);
-        s.from = undefined;
-      } else s.from = { way: s.way, size: s.size, t0: now };
+  const inHand = useRef<InHand | null>(null);
+  /** How the orbital `r`, laid otherwise than it was drawn (`s`), goes there. */
+  const goesTo = (r: Relation, s: Shown): OrbitalGoes => {
+    const hand = inHand.current;
+    const own = r.id === DRAFT_ORBITAL || (!!hand && !hand.dropped && hand.ids.has(r.id));
+    if (own) {
+      if (!sameHold(s.as, r)) return "spring";
+      // (carried over the page, it is where the pointer is)
+      if (s.as.shape?.way === r.shape?.way && s.as.shape?.size === r.shape?.size) return "with";
+      const free = r.id === DRAFT_ORBITAL ? !!draft?.free : !!hand?.free;
+      const freed = s.freed;
+      s.freed = free;
+      return !free ? "spring" : freed ? "with" : "freed";
     }
-  }
-  if (shownBy.current.size > orbitals.length) {
-    const there = new Set(orbitals.map((r) => r.id));
-    for (const id of [...shownBy.current.keys()]) if (!there.has(id)) shownBy.current.delete(id);
-  }
-
+    // (those that make room for one in hand; those an Escape puts back)
+    if (draft || (hand && !hand.dropped)) return "spring";
+    if (hand?.ids.has(r.id) || shownBy.current.has(DRAFT_ORBITAL)) return "glide";
+    // (moved by the pointer or the arrow keys, with what moves; else eased, as the drawing goes anywhere)
+    return held || pressHeld() || selectionMoving.active || selectionMoving.apart ? "with" : "glide";
+  };
   const drawn = useMemo(() => {
-    const ways = new Map([...shownBy.current].map(([id, s]) => [id, s.way]));
-    const sizes = new Map([...shownBy.current].map(([id, s]) => [id, s.size]));
-    return orbitalShapes(orbitals, atoms, modelBonds, layout, opts, opts.fontPx, NOMINAL_BOND_LENGTH, { ways, sizes });
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- tick: a frame of the way
+    const shown = shownBy.current;
+    // (put down from Quick Add: the orbital that was in hand, from where it is shown)
+    const carried = draft ? undefined : shown.get(DRAFT_ORBITAL);
+    const out = orbitalShapes(orbitals, atoms, modelBonds, layout, opts, opts.fontPx, NOMINAL_BOND_LENGTH, (r, laid) => {
+      let s = shown.get(r.id);
+      if (!s) {
+        s = carried && r === orbitals[orbitals.length - 1] ? { ...carried, freed: false } : { as: r, laid, motion: AT_REST, freed: false, phase: r.shape?.swapped ? 0 : 1, there: r.id === DRAFT_ORBITAL ? 0 : 1, clear: null };
+        shown.set(r.id, s);
+      }
+      if (s.as !== r) {
+        const hold = sameHold(s.as, r);
+        if (!hold || s.as.shape?.way !== r.shape?.way || s.as.shape?.size !== r.shape?.size || s.as.at?.x !== r.at?.x || s.as.at?.y !== r.at?.y) {
+          const goes = goesTo(r, s);
+          const to = lyingOf(laid);
+          const was = lyingOf(s.laid);
+          // (on the same atom or bond, it goes where that goes, and as it goes there)
+          const from = !hold || isFree(r) ? was : { ...to, size: was.size, ...(r.shape?.way != null ? { way: was.way } : {}) };
+          const { motion, turnedAbout } = orbitalMoved(s.motion, r.shape!.form!, from, to, goes);
+          s.motion = motion;
+          if (turnedAbout) s.phase = 1 - s.phase;
+          if (!hold && (s.laid.clear || laid.clear)) s.clear = { was: s.clear ? clearing(s.clear, s.laid.clear) : s.laid.clear, t: 0 };
+        }
+        s.as = r;
+      }
+      s.laid = laid;
+      return laidShown(laid, s.motion, s.clear ? clearing(s.clear, laid.clear) : laid.clear);
+    });
+    const there = new Set(orbitals.map((r) => r.id));
+    for (const id of [...shown.keys()]) if (!there.has(id)) shown.delete(id);
+    return out;
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- tick: a frame of the way; how it goes there is read as it changes
   }, [orbitals, atoms, bonds, modelBonds, layout, opts, tick]);
-  useEffect(() => showOrbitals(store, drawn.map((d) => ({ id: d.orbital.id, points: d.lobes.map((l) => l.middle) }))), [store, drawn]);
+  useEffect(() => showOrbitals(store, drawn.filter((d) => d.orbital.id !== DRAFT_ORBITAL).map((d) => ({ id: d.orbital.id, points: d.lobes.map((l) => l.middle) }))), [store, drawn]);
 
   // how far each one's light, shade and handle are in view
   const levels = useRef(new Map<number, { lit: number; chosen: number; said: number }>());
@@ -149,19 +195,19 @@ function Lobes({ orbitals }: { orbitals: readonly Relation[] }) {
       return Math.abs(n - to) < 0.01 ? to : n;
     };
     for (const r of orbitals) {
-      const s = shownBy.current.get(r.id)!;
-      if (s.from) {
-        const u = Math.min(1, (performance.now() - s.from.t0) / (DURATION.move * 1000));
-        const e = eased(EASE, u);
-        s.way = s.from.way + turnTo(s.from.way, s.to.way) * e;
-        s.size = s.from.size + (s.to.size - s.from.size) * e;
-        if (u >= 1) {
-          Object.assign(s, s.to);
-          s.from = undefined;
-        }
+      const s = shownBy.current.get(r.id);
+      if (!s) continue;
+      if (s.motion !== AT_REST) {
+        s.motion = orbitalFrame(s.motion, d);
+        changed = true;
+      }
+      if (s.clear) {
+        const t = s.clear.t + d;
+        s.clear = t < DURATION.move ? { ...s.clear, t } : null;
         changed = true;
       }
       s.phase = toward(s.phase, r.shape?.swapped ? 0 : 1);
+      s.there = toward(s.there, r.id === DRAFT_ORBITAL ? PALE : 1);
       const l = levels.current.get(r.id) ?? { lit: 0, chosen: 0, said: 0 };
       levels.current.set(r.id, { lit: toward(l.lit, hovered === r.id || dragging === r.id || chosen.has(r.id) ? 1 : 0), chosen: toward(l.chosen, chosen.has(r.id) ? 1 : 0), said: toward(l.said, litNow.has(r.id) ? 1 : 0) });
     }
@@ -182,80 +228,17 @@ function Lobes({ orbitals }: { orbitals: readonly Relation[] }) {
     [gl, camera],
   );
 
-  /**
-   * A drag of the orbital `d` from `from`: turned about what it is on by as far as the pointer goes round it - and, by its handle
-   * (`grip`), as long as the pointer is far - with every orbital selected with it. One step; Escape takes it back.
-   */
-  const startDrag = (d: OrbitalDrawn, from: P, grip: boolean) => {
-    const s = store.getState();
-    const page = orbitalPageOf(s.model);
-    const together = s.selPushes.has(d.orbital.id) ? s.relations.filter((r) => r.kind === "orbital" && s.selPushes.has(r.id)) : [d.orbital];
-    const was = new Map(together.map((r) => [r.id, r.shape!]));
-    const own = d.orbital.shape!;
-    const turns = pointed(own.form!);
-    const first = d.lobes[0];
-    const reach = (p: P) => Math.hypot(p.x - d.about.x, p.y - d.about.y);
-    const tipFar = reach(first.tip);
-    // (a label's room before the lobe begins is not of its size)
-    const base = turns ? Math.max(0, reach(first.curve[6])) : 0;
-    const angle0 = Math.atan2(from.y - d.about.y, from.x - d.about.x);
-    const off = grip ? tipFar - reach(from) : 0;
-    const steps = (laidWayNear(d.orbital, s.relations, page) * Math.PI) / 180;
-    const gesture = `drag-${performance.now()}`;
-    let free = false;
-    let pause: number | null = null;
-    let last = from;
-    let gone = 0;
-    let angle = angle0;
-    setDragging(d.orbital.id);
-    const apply = () => {
-      const a = Math.atan2(last.y - d.about.y, last.x - d.about.x);
-      gone += Math.atan2(Math.sin(a - angle), Math.cos(a - angle));
-      angle = a;
-      const way0 = ((own.way ?? 0) * Math.PI) / 180;
-      const by = turns ? turnSnapped(gone, free, way0 - steps) : 0;
-      const size0 = own.size ?? 1;
-      const raw = grip ? size0 * (Math.max(reach(last) + off - base, 0) / Math.max(tipFar - base, 1e-9)) : size0;
-      const size = !grip ? size0 : free ? raw : Math.round(raw / SIZE_STEP) * SIZE_STEP;
-      const times = size / size0;
-      store.getState().updateOrbitals(
-        together.map((r) => r.id),
-        (r) => {
-          const w = was.get(r.id)!;
-          return { ...(w.way != null ? { way: w.way + (by * 180) / Math.PI } : {}), ...(grip ? { size: (w.size ?? 1) * times } : {}) };
-        },
-        gesture,
-      );
-    };
-    const onMove = (m: PointerEvent) => {
-      last = toWorld(m.clientX, m.clientY);
-      apply();
-      // (a pause lets go of the steps, as a bond's does)
-      if (pause != null) window.clearTimeout(pause);
-      pause = window.setTimeout(() => {
-        free = true;
-        apply();
-      }, FREE_MS);
-    };
-    const quit = () => {
-      if (pause != null) window.clearTimeout(pause);
-      window.removeEventListener("pointermove", onMove);
-      window.removeEventListener("pointerup", quit, true);
-      window.removeEventListener("keydown", onKey, true);
-      setDragging(null);
-    };
-    const onKey = (k: KeyboardEvent) => {
-      if (k.key !== "Escape") return;
-      k.preventDefault();
-      k.stopPropagation();
-      quit();
-      store.getState().dropOrbitalChange(gesture);
-    };
-    window.addEventListener("pointermove", onMove);
-    window.addEventListener("pointerup", quit, true);
-    window.addEventListener("keydown", onKey, true);
-    return onMove;
-  };
+  /** The drag of the orbital `d` from `from` (./orbitalDrag), lit all the while, and shown on its way by what it has in hand (`goesTo`). */
+  const startDrag = (d: OrbitalDrawn, from: P, grip: boolean) =>
+    orbitalDrag(store, toWorld, d, from, grip, (h, over) => {
+      inHand.current = h;
+      setDragging(over ? null : d.orbital.id);
+      // (over, once what Escape puts back has been seen to go)
+      if (over)
+        window.requestAnimationFrame(() => {
+          if (inHand.current === h) inHand.current = null;
+        });
+    });
 
   const press = (d: OrbitalDrawn, e: { nativeEvent: PointerEvent; stopPropagation: () => void }, grip: boolean) => {
     const ev = e.nativeEvent;
@@ -266,16 +249,31 @@ function Lobes({ orbitals }: { orbitals: readonly Relation[] }) {
     e.stopPropagation();
     const id = d.orbital.id;
     const from = toWorld(ev.clientX, ev.clientY);
-    const turns = grip || pointed(d.orbital.shape!.form!);
+    const free = isFree(d.orbital);
+    /** Whether the selection would move without it: selected with more that has a place of its own, it goes with that. */
+    const more = () => {
+      const st = store.getState();
+      return selectionMoves({ ...st, selPushes: new Set([...st.selPushes].filter((x) => x !== id)) });
+    };
+    const alone = () => store.getState().selectAlone("push", id);
+    const toggle = () => store.getState().togglePushSel(id);
+    const drag = (mv: PointerEvent) => startDrag(d, from, grip)(mv);
+    // (one free on the page, with a key held: as any thing placed there - a copy of it with the copy key, else its own drag, on one axis with Shift)
+    if (free && !grip && waitsToSee(ev)) {
+      const selected = s.selPushes.has(id);
+      pressWithKeys(store, toWorld, ev, { kind: "push", id }, { click: (kind) => (kind === "toggle" ? toggle() : alone()), ...(selected && more() ? {} : { move: drag }) });
+      return;
+    }
+    const several = s.selPushes.has(id) && s.selPushes.size > 1;
     pressSelects(store, toWorld, ev, from, {
       selected: () => store.getState().selPushes.has(id),
-      alone: () => store.getState().selectAlone("push", id),
-      toggle: () => store.getState().togglePushSel(id),
-      drag: (mv) => {
-        if (turns) startDrag(d, from, grip)(mv);
-      },
-      holdsView: turns,
-      movesSelected: false,
+      alone,
+      toggle,
+      drag,
+      // (several selected, none of which a drag turns: the view's)
+      holdsView: grip || !several || turnable(d.orbital.shape!.form!, free),
+      movesSelected: free && !grip && more(),
+      ownAlone: () => free && !more(),
       held: { kind: "push", id },
     });
   };
@@ -296,11 +294,14 @@ function Lobes({ orbitals }: { orbitals: readonly Relation[] }) {
             width={opts.lineWidthPx}
             thin={thin}
             phase={shownBy.current.get(d.orbital.id)?.phase ?? 1}
+            there={shownBy.current.get(d.orbital.id)?.there ?? 1}
             light={Math.max(LIT * Math.max(l.lit, l.said), CHOSEN * l.chosen)}
             level={l.lit}
             handle={handle}
             onOver={(e) => {
               const s = store.getState();
+              // (one in hand from Quick Add goes over the rest, and lights none)
+              if (s.orbitalDraft) return;
               const over = s.hovered.atomId != null || s.hovered.bondId != null;
               // (of lobes one over another, the one on top)
               if (!over) e.stopPropagation();
@@ -330,6 +331,7 @@ function LobesOf({
   width,
   thin,
   phase,
+  there,
   light,
   level,
   handle,
@@ -345,6 +347,8 @@ function LobesOf({
   thin: ThinStrokes;
   /** How far its first phase is the one filled: one, or none as its phases are swapped; between, as they are on their way. */
   phase: number;
+  /** How strongly it shows: whole, or paler on its way from Quick Add, when the pointer takes nothing of it. */
+  there: number;
   light: number;
   level: number;
   handle: number;
@@ -363,18 +367,20 @@ function LobesOf({
           {/* (the depth it leaves keeps it one shade where the two lobes' light meets, at the atom) */}
           <meshBasicMaterial color={COLORS.highlight} transparent opacity={light} depthFunc={THREE.LessDepth} toneMapped={false} side={THREE.DoubleSide} />
         </mesh>
-        <Inked d={d} made={made} ink={ink} width={width} thin={thin} phase={phase} />
-        <mesh
-          name={`orbital-${r.id}`}
-          geometry={made.hit}
-          frustumCulled={false}
-          onPointerMove={onOver}
-          onPointerOver={onOver}
-          onPointerOut={onOut}
-          onPointerDown={(e) => onPress(e, false)}
-        >
-          <meshBasicMaterial visible={false} side={THREE.DoubleSide} />
-        </mesh>
+        <Inked d={d} made={made} ink={ink} width={width} thin={thin} phase={phase} there={there} />
+        {r.id !== DRAFT_ORBITAL && (
+          <mesh
+            name={`orbital-${r.id}`}
+            geometry={made.hit}
+            frustumCulled={false}
+            onPointerMove={onOver}
+            onPointerOver={onOver}
+            onPointerOut={onOut}
+            onPointerDown={(e) => onPress(e, false)}
+          >
+            <meshBasicMaterial visible={false} side={THREE.DoubleSide} />
+          </mesh>
+        )}
       </group>
       {level > 0 && (
         <group position={[at.x, at.y, 0.03]} scale={handle * (0.6 + 0.4 * level)}>
@@ -422,8 +428,8 @@ function useLobes(d: OrbitalDrawn, width: number): Made {
   return made;
 }
 
-/** An orbital's fills and lines, `phase` of the way to its first phase filled. */
-function Inked({ d, made, ink, width, thin, phase }: { d: OrbitalDrawn; made: Made; ink: string; width: number; thin: ThinStrokes; phase: number }) {
+/** An orbital's fills and lines, `phase` of the way to its first phase filled, as strong as `there`. */
+function Inked({ d, made, ink, width, thin, phase, there = 1 }: { d: OrbitalDrawn; made: Made; ink: string; width: number; thin: ThinStrokes; phase: number; there?: number }) {
   const r = d.orbital;
   // (each lobe as it is with its first phase filled, and as it is with its phases swapped: one over the other while they change)
   const looks = d.lobes.map((l) => {
@@ -442,14 +448,14 @@ function Inked({ d, made, ink, width, thin, phase }: { d: OrbitalDrawn; made: Ma
         ).map(([k, fill, share]) =>
           fill && share > 0 ? (
             <mesh key={`${i}${k}`} geometry={made.fills[i]} frustumCulled={false} raycast={NO_RAYCAST}>
-              <meshBasicMaterial color={fill} transparent opacity={share} depthWrite={false} toneMapped={false} side={THREE.DoubleSide} />
+              <meshBasicMaterial color={fill} transparent opacity={share * there} depthWrite={false} toneMapped={false} side={THREE.DoubleSide} />
             </mesh>
           ) : null,
         ),
       )}
-      {made.lines.map((line, i) => (
-        <LobeLine key={`line${i}`} geometry={line} color={ink} width={width} thin={thin} />
-      ))}
+      {made.lines.map((line, i) =>
+        there < 1 ? <PaleLine key={`pale${i}`} geometry={line} color={ink} width={width} there={there} /> : <LobeLine key={`line${i}`} geometry={line} color={ink} width={width} thin={thin} />,
+      )}
     </>
   );
 }
@@ -493,3 +499,20 @@ function LobeLine({ geometry, color, width, thin }: { geometry: THREE.BufferGeom
   );
 }
 
+
+/** The line of a lobe not there whole yet: as `LobeLine` draws it, as strong as `there`. */
+function PaleLine({ geometry, color, width, there }: { geometry: THREE.BufferGeometry; color: string; width: number; there: number }) {
+  const material = useRef<THREE.MeshBasicMaterial>(null);
+  useFrame(({ camera, viewport }) => {
+    if (material.current) thinStroke(material.current, width, 1 / Math.max((camera as THREE.OrthographicCamera).zoom * viewport.dpr, 1e-6), there);
+  });
+  const made = useCallback((m: THREE.MeshBasicMaterial | null) => {
+    if (m) widensAbout(m);
+    material.current = m;
+  }, []);
+  return (
+    <mesh geometry={geometry} position={[0, 0, Z_STEP / 4]} frustumCulled={false} raycast={NO_RAYCAST}>
+      <meshBasicMaterial ref={made} color={color} transparent opacity={0} depthWrite={false} toneMapped={false} side={THREE.DoubleSide} />
+    </mesh>
+  );
+}

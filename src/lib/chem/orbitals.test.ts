@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { atomLobes, backShare, bondLobes, laidWayNear, orbitalsSettled, turnedByHand, turnWithin, twoPhased, type Lobe, type OrbitalForm, type OrbitalPage } from "./orbitals";
+import { atomLobes, backShare, bondLobes, laidWayNear, orbitalCatches, orbitalsSettled, turnedByHand, turnWithin, twoPhased, type Lobe, type OrbitalForm, type OrbitalPage } from "./orbitals";
 import { orbitalShape, relationRead, type Relation } from "./relation";
 
 // Orbital lobes on a structure (docs/EDITOR-2D.md, *Orbital lobes*): what each kind is drawn as, and which way it points, against what
@@ -236,5 +236,36 @@ describe("an orbital read from a file", () => {
 
   it("lets go what is not a value it could have", () => {
     expect(relationRead(data({ shape: { form: "p", way: 450, size: 40, swapped: 1, other: "red" } }))).toEqual(data({ shape: { form: "p", way: 90 } }));
+  });
+
+  it("is one free on the page where it has no end and a place: any form, its way kept; none with no place", () => {
+    const free = (more: object) => ({ id: 4, kind: "orbital", ends: [], at: { x: 3, y: -4 }, shape: { form: "p", way: 20 }, ...more });
+    expect(relationRead(free({}))).toEqual(free({}));
+    expect(relationRead(free({ shape: { form: "sigma", way: 60, size: 0.65 } }))).toEqual(free({ shape: { form: "sigma", way: 60, size: 0.65 } }));
+    // (a round one points no way)
+    expect(relationRead(free({ shape: { form: "s", way: 60 } }))).toEqual(free({ shape: { form: "s" } }));
+    for (const at of [undefined, null, { x: 3 }, { x: 3, y: "4" }, { x: Infinity, y: 0 }]) expect(relationRead(free({ at }))).toBeNull();
+    expect(relationRead({ ...free({}), kind: "link" })).toBeNull();
+    // (on an atom, it is where its atom is: a place beside is let go)
+    expect(relationRead({ ...data({}), at: { x: 3, y: -4 } })).toEqual(data({}));
+  });
+});
+
+describe("what an orbital turned or sized by hand catches at", () => {
+  // Ethene, its bond level, a methyl up from its first carbon at 120 degrees; a p on each carbon of the double bond.
+  const ethene = page([[0, 0], [1.5, 0], [-0.75, 0.75 * Math.sqrt(3)], [9, 9]], [[1, 2], [1, 3]]);
+  const p = (id: number, atom: number, way: number, size?: number): Relation => ({ id, kind: "orbital", ends: [{ atom }], shape: { form: "p", way, ...(size ? { size } : {}) } });
+
+  it("the bonds of its atom, the ways its neighbours' orbitals point, level and upright; the regular size and theirs", () => {
+    const { ways, sizes } = orbitalCatches(p(21, 1, 90), [p(21, 1, 90), p(22, 2, 75, 0.65), p(23, 4, 33, 1.35)], ethene);
+    expect(ways.map((w) => Math.round(w)).sort((a, b) => a - b)).toEqual([0, 75, 120]);
+    expect([...sizes].sort((a, b) => a - b)).toEqual([0.65, 1]);
+  });
+
+  it("free on the page: level and upright, and every size there; a bond's on its bond, no way", () => {
+    const free: Relation = { id: 24, kind: "orbital", ends: [], at: { x: 0, y: 5 }, shape: { form: "p", way: 10 } };
+    const all = [free, p(22, 2, 75, 0.65)];
+    expect(orbitalCatches(free, all, ethene)).toEqual({ ways: [0], sizes: [1, 0.65] });
+    expect(orbitalCatches({ id: 25, kind: "orbital", ends: [{ bond: 101 }], shape: { form: "pi" } }, all, ethene)).toEqual({ ways: [], sizes: [1, 0.65] });
   });
 });

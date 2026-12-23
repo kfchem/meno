@@ -115,12 +115,17 @@ describe("an orbital typed in the field", () => {
     }
   });
 
-  it("says why it goes nowhere at an empty point, and a bond's on an atom", () => {
+  it("at an empty point, with nothing selected, stands there free, selected; a bond's goes on no atom, and says so", () => {
     const { store, st } = editor();
     const { a } = ethene(st);
-    expect(typed(store, "p orbital")).toMatchObject({ said: [], why: "goes on an atom or a bond: point at one, or select it" });
     expect(typed(store, "sigma orbital", { atom: a }).why).toBe("goes on a bond: point at one, or select it");
     expect(st().relations).toEqual([]);
+    st().clearSel();
+    expect(typed(store, "p orbital")).toMatchObject({ said: ["p orbital"], does: "group", why: null });
+    expect(orbitals(st)).toMatchObject([{ ends: [], at: { x: 9, y: 9 }, shape: { form: "p", way: 90 } }]);
+    expect([...st().selPushes]).toEqual([orbitals(st)[0].id]);
+    typed(store, "pi orbital", { at: { x: -4, y: 2 } });
+    expect(orbitals(st)[1]).toMatchObject({ ends: [], at: { x: -4, y: 2 }, shape: { form: "pi" } });
   });
 });
 
