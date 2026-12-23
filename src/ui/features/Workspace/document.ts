@@ -50,6 +50,7 @@ import { isBox, moved as shapeMoved } from "../../../lib/chem/shapes";
 import { GAP_MOST, sameBranch, type Cycle, type CycleBranch } from "../../../lib/chem/cycle";
 import type { InkStroke } from "../../../lib/chem/ink";
 import type { LabelSide } from "../../../lib/layout/names";
+import type { LineWeight } from "../../../lib/chem/weight";
 import { ICON_NAME_WIDTH, pdfRoom, POINT, scaleOf } from "../../../lib/pdf/layout";
 import { sheetOf, sheetRoom } from "./utils/textSheets";
 import { tiedCaptionsSettled } from "./utils/tiedCaptions";
@@ -3183,6 +3184,24 @@ export function colourParts(
   const pushIds = new Set(which === "color" ? (parts.pushes ?? []) : []);
   const relations = pushIds.size ? (doc.relations ?? []).map((r) => paint(r, pushIds)) : doc.relations;
   return changed ? { ...doc, model: { atoms, bonds }, ...(relations ? { relations } : {}) } : doc;
+}
+
+/**
+ * `doc` with the bonds of `parts` drawn thin or thick, and its atoms' labels set bold where thick, regular where thin - or (`weight` null) all
+ * of it regular again: a look alone (docs/EDITOR-2D.md, *Weight*).
+ */
+export function setWeight(doc: WorkspaceDocument, parts: { atoms: Iterable<number>; bonds: Iterable<number> }, weight: LineWeight | null): WorkspaceDocument {
+  let changed = false;
+  const given = <T extends { id: number; weight?: string }>(x: T, named: ReadonlySet<number>, to: T["weight"] | undefined): T => {
+    if (!named.has(x.id) || x.weight === to) return x;
+    changed = true;
+    const { weight: _was, ...rest } = x;
+    return (to ? { ...rest, weight: to } : rest) as T;
+  };
+  const [atomIds, bondIds] = [new Set(parts.atoms), new Set(parts.bonds)];
+  const atoms = doc.model.atoms.map((a) => given(a, atomIds, weight === "thick" ? "bold" : undefined));
+  const bonds = doc.model.bonds.map((b) => given(b, bondIds, weight ?? undefined));
+  return changed ? { ...doc, model: { ...doc.model, atoms, bonds } } : doc;
 }
 
 /** `doc` with the rings `keys` filled with `color`, or (null) not. */

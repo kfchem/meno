@@ -8,7 +8,7 @@
  * (DrawnLayout) are both set by this.
  */
 import { captionRuns, captionSet } from "../../../../lib/chem/captions";
-import { runsWidth, type LabelSet, type TextItem, type Writing } from "../../../../lib/chem/layout2d";
+import { boldLabel, runsWidth, type Atom, type LabelSet, type TextItem, type Writing } from "../../../../lib/chem/layout2d";
 import { DURATION, easeInOut } from "../../../theme/motion";
 
 /**
@@ -24,6 +24,9 @@ export function writtenLetters(text: string, fs: number, set: LabelSet): { laid:
   const dx = /^[A-Z][a-z]$/.test(core) || !first ? 0 : runsWidth(captionRuns(core), fs, set) / 2 - runsWidth([{ text: first }], fs, set) / 2;
   return { laid, dx, items: laid.items.map((t) => ({ ...t, x: t.x + dx })) };
 }
+
+/** A label's letters `items` as they are written over atom `a`: bold where its label is (`Atom.weight`), as they are drawn once kept. */
+export const lettersOver = (a: Pick<Atom, "weight"> | undefined, items: TextItem[]): TextItem[] => (a?.weight === "bold" ? items.map(boldLabel) : items);
 
 /**
  * How long an atom's bonds take to make room for a label being written over

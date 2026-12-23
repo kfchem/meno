@@ -36,7 +36,7 @@ import { useDrawnLayout, useDrawnZoom } from "./drawnLayoutContext";
 import { WholeTexts2D } from "./Labels2D";
 import { keyAfterKept, pageField, typedIntoField } from "./pageField";
 import { leaveWatch, pastLabel } from "../utils/labelLeave";
-import { WRITE_MS, writtenLetters } from "../utils/writtenLetters";
+import { lettersOver, WRITE_MS, writtenLetters } from "../utils/writtenLetters";
 import PageHtml from "./PageHtml";
 import { measured, usePressAmong, useWriting, writingMarks, type WritingDrawn } from "./writing";
 
@@ -207,6 +207,7 @@ function Typing({ session }: { session: Session }) {
   const shownText = c ? text.slice(0, c.from) + c.text + text.slice(c.to) : text;
   // (its first letter on the atom - a two-letter symbol's middle - as the drawing sets a label: utils/writtenLetters, as its bonds make room for it)
   const { laid, dx } = writtenLetters(shownText, fs, set);
+  const items = lettersOver(atoms[index], laid.items);
   const mid = { x: at.x + dx, y: at.y };
   const places = captionPlaces(text, mid.x, mid.y, fs, set);
   const shown = c ? captionPlaces(shownText, mid.x, mid.y, fs, set) : places;
@@ -223,7 +224,7 @@ function Typing({ session }: { session: Session }) {
   // what is drawn: the caret and what is selected as the letters drawn have them - those last given, until they are drawn
   const latest = useRef<WritingDrawn | null>(null);
   const drawnNow = useRef<WritingDrawn | null>(null);
-  const nowDrawn: WritingDrawn = { items: laid.items, places, shown, sel: ed.sel, c, halfW: laid.halfW, halfH: laid.halfH, mid };
+  const nowDrawn: WritingDrawn = { items, places, shown, sel: ed.sel, c, halfW: laid.halfW, halfH: laid.halfH, mid };
   latest.current = nowDrawn;
   if (drawnNow.current && sameTexts(drawnNow.current.items, nowDrawn.items)) drawnNow.current = nowDrawn;
   // (whether its letters have been drawn: what grows out of the atom grows from then, not while they are being set)
@@ -373,7 +374,7 @@ function Typing({ session }: { session: Session }) {
           <group position={[-at.x, -at.y, 0]}>
             {/* (where the letters drawn lie, not where the ones being set will: the first letter on the atom moves with what is typed, and the letters a frame behind must not move with it) */}
             <group position={[(d?.mid ?? mid).x, (d?.mid ?? mid).y, 0.07]}>
-              <WholeTexts2D texts={laid.items} onDrawn={onDrawn} renderOrder={TEXT_ORDER} opacity={opacity} />
+              <WholeTexts2D texts={items} onDrawn={onDrawn} renderOrder={TEXT_ORDER} opacity={opacity} />
             </group>
             {marks}
           </group>
@@ -381,7 +382,7 @@ function Typing({ session }: { session: Session }) {
       </group>
       {echoes.map((a) => (
         <group key={a.id} position={[a.x + dx, a.y, 0.07]}>
-          <WholeTexts2D texts={laid.items} renderOrder={TEXT_ORDER} opacity={opacity} />
+          <WholeTexts2D texts={lettersOver(a, laid.items)} renderOrder={TEXT_ORDER} opacity={opacity} />
         </group>
       ))}
       {/* (how many it is written on, by the caret: those out of view counted too - nothing changed unseen) */}

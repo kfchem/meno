@@ -6,6 +6,7 @@ import type { Ref } from "../../../../../lib/chem/reference";
 import { wordsSet } from "../../../../../lib/chem/captions";
 import { labelSetOf } from "../../../../../lib/chem/layout2d";
 import type { LabelSide } from "../../../../../lib/layout/names";
+import type { LineWeight } from "../../../../../lib/chem/weight";
 import { labelSidesIn, labelSidesKept } from "../../utils/labelSide";
 import type { ShowBox } from "../../utils/viewShow";
 import { bondPtOf, labelPtOf, wordsKept } from "../../restyle";
@@ -632,6 +633,11 @@ export const createModelSlice = (
     doc.edit(on ? "add unpaired electron" : "remove unpaired electron", (d) =>
       changing.reduce((acc, atom) => ops.setAtomChemistry(acc, atom.id, { ...atom, radical: on ? "doublet" : undefined }), d),
     );
+  },
+
+  // (a part drawn thin or thick, its labels bold where thick, or regular again, from its menu, as one step)
+  setWeight: (parts: { atoms: Iterable<number>; bonds: Iterable<number> }, weight: LineWeight | null) => {
+    doc.edit("weight", (d) => ops.setWeight(d, parts, weight));
   },
 
   // (the side each atom's label runs to, set from its menu - every atom selected with it - as one step; null, Meno's again)

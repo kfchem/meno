@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { renderToString } from "react-dom/server";
 import MenuChoice, { ChoicesOpen, type ChoiceSet } from "./MenuChoice";
-import { alignChoice, arrowChoices, crossingChoice, cycleGapChoice, labelSideChoice, linkChoices, lineUpChoice, magnifyChoice, numberKindChoice, paperChoice, pushSourceChoice, shapeLineChoice, slideShapeChoice, wordsFontChoices } from "./menuChoices";
+import { alignChoice, arrowChoices, crossingChoice, cycleGapChoice, labelSideChoice, linkChoices, lineUpChoice, magnifyChoice, numberKindChoice, paperChoice, pushSourceChoice, shapeLineChoice, slideShapeChoice, weightChoice, wordsFontChoices } from "./menuChoices";
 import { MagnificationChoices } from "./components/MagnifiedMark";
 import { SystemTypefaces, TypefaceRow } from "../TextEditor/TextMenuHost";
 import { typefaceChoice } from "../TextEditor/textMenu";
@@ -118,6 +118,21 @@ describe("one-row sets of the other menus", () => {
     expect(side.options).toHaveLength(3);
     side.options[1].pick();
     expect(set.mock.calls).toEqual([["left"]]);
+  });
+
+  it("how heavy bonds are drawn: thin, regular or thick - Mixed, none on, where they are not alike - and a label alone regular or bold", () => {
+    const set = vi.fn();
+    const weights = ["thin", "regular", "thick"] as const;
+    const thick = weightChoice({ now: "thick", weights, labels: false, set });
+    expect(read(thick)).toEqual({ now: "Thick", on: ["Thick"], names: ["Thin", "Regular", "Thick"] });
+    pick(thick, "Regular");
+    expect(set.mock.calls).toEqual([["regular"]]);
+    expect(read(weightChoice({ now: null, weights, labels: false, set }))).toEqual({ now: "Mixed", on: [], names: ["Thin", "Regular", "Thick"] });
+    set.mockClear();
+    const label = weightChoice({ now: "regular", weights: ["regular", "thick"], labels: true, set });
+    expect(read(label)).toEqual({ now: "Regular", on: ["Regular"], names: ["Regular", "Bold"] });
+    pick(label, "Bold");
+    expect(set.mock.calls).toEqual([["thick"]]);
   });
 
   it("which of two crossing bonds is in front: no gap takes the one said away", () => {

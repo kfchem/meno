@@ -22,6 +22,7 @@ export function layoutBond(b: Bond, a1: number, a2: number): LBond {
     ...(b.dative ? { dative: true } : {}),
     ...(b.color ? { color: b.color } : {}),
     ...(b.highlight ? { highlight: b.highlight } : {}),
+    ...(b.weight ? { weight: b.weight } : {}),
     // (its id - what another bond's `behind` names it by - and the bonds it is said to pass behind: drawn with a gap there, chem/crossings)
     id: b.id,
     ...(b.behind?.length ? { behind: b.behind } : {}),
@@ -49,9 +50,10 @@ export function layoutAtomOf(a: Atom, at?: { x: number; y: number }): LAtom {
     ...(a.labelSide ? { labelSide: a.labelSide } : {}),
     // (its atom number shown beside it, of the kind its group shows: utils/drawnNumbers)
     ...(a.numberText ? { numberText: a.numberText } : {}),
-    // (its colour, and its highlight)
+    // (its colour, its highlight, and its label bold)
     ...(a.color ? { color: a.color } : {}),
     ...(a.highlight ? { highlight: a.highlight } : {}),
+    ...(a.weight ? { weight: a.weight } : {}),
     // (shown magnified: laid out in the style so many times over)
     ...(a.magnified != null && a.magnified !== 1 ? { magnified: a.magnified } : {}),
   };

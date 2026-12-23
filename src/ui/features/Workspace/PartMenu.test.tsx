@@ -915,6 +915,33 @@ describe("the menu of whole structures selected (docs/EDITOR-2D.md, *What a righ
   });
 });
 
+describe("the Weight row (docs/EDITOR-2D.md, *Weight*)", () => {
+  const lines = { now: "regular" as const, weights: ["thin", "regular", "thick"] as const, labels: false, set: none };
+  const label = { now: "thick" as const, weights: ["regular", "thick"] as const, labels: true, set: none };
+  const bondKind = { current: "single" as const, choose: none };
+  const parts = { menu: "parts" as const, thing: "This atom", count: "3 atoms, 2 bonds", more: true, ofKind: "3 atoms", whole: false };
+
+  it("is one row where the thing's look is set: beside a label's side, a bond's crossing, a part's or a structure's magnification, a ring's colour", () => {
+    const atom = menu(target({ kind: "atom", id: 1 }), { onEditLabel: none, onChain: none, labelSide: { now: null, sides: ["left"], set: none }, weight: label });
+    expect(atom.listed).toEqual(["Edit label", "Label side", "Weight", "Chain from here", "Unpaired electron"]);
+    expect(atom.chosen.Weight).toBe("Bold");
+    const bond = menu(target({ kind: "bond", id: 2 }), { bondKind, crossing: { front: false, behind: false, onFront: none, onBehind: none }, weight: lines });
+    expect(bond.listed).toEqual(["Weight", "Crossing"]);
+    expect(bond.chosen.Weight).toBe("Regular");
+    const part = menu(target({ kind: "atom", id: 1, selection: "here", drawing: true }), { scope: parts, bondKind, magnify: { now: 1, set: none }, weight: { ...lines, now: null } });
+    expect(part.listed).toEqual(["Unpaired electron", "Magnification", "Weight"]);
+    expect(part.chosen.Weight).toBe("Mixed");
+    expect(onStructure({ magnify: { now: 1, set: none }, weight: { ...lines, now: "thin" } }).chosen).toEqual({ Magnification: "100 %", Weight: "Thin" });
+    expect(menu({ ...target({ kind: "ring", id: 1 }), ring: "1-2-3-4-5-6" }, { onColour: none, asChair: { run: none }, weight: lines }).listed).toEqual(["Weight", "Draw as chair"]);
+    expect(menu({ ...target({ selection: "here", drawing: true }), kind: "atom", id: 1 }, { scope: mixedScope, magnify: { now: 1, set: none }, weight: lines }).chosen).toEqual({ Magnification: "100 %", Weight: "Regular" });
+  });
+
+  it("is not there where nothing can be heavier or lighter, nor on a molecule in 3D", () => {
+    expect(menu(target({ kind: "atom", id: 1 }), { onEditLabel: none }).listed).not.toContain("Weight");
+    expect(menu(target({ kind: "bond", id: 2 }), { bondKind }).listed).not.toContain("Weight");
+  });
+});
+
 describe("a thing's menu holds only its own rows (docs/EDITOR-2D.md, *What a right-click gives*)", () => {
   // (what the selection's menu offers, given each time: none of it may show on a thing's own menu)
   const selection = { onExport: none, onSlideAround: none, onBoxAround: none, onUseAsInput: none, onAddText: none };

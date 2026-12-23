@@ -689,6 +689,7 @@ export function drawingLayout(
     ...(a.numberText ? { numberText: a.numberText } : {}),
     ...(a.color ? { color: a.color } : {}),
     ...(a.highlight ? { highlight: a.highlight } : {}),
+    ...(a.weight ? { weight: a.weight } : {}),
   }));
   const index = new Map(model.atoms.map((a, i) => [a.id, i]));
   const bonds = layoutBonds(model.bonds, index);
