@@ -3033,10 +3033,11 @@ All hover-based, as above.
   Clean-up lays out just as it is - cleaned up already - is left as it
   is, with no undo step: a place within a millionth of a bond of the
   atom's own is the same place, document `relayout`. What it draws anew
-  on what is selected - an H to carry a wedge, the atoms of a label drawn
-  out - is selected with it, so a structure selected whole is so still;
-  one atom or one bond selected stays the one selected: chem/cleanUp
-  `selectionAdded`. Known answers: chem/cleanUpAgain.test.ts.)
+  on a structure selected whole - an H to carry a wedge, the atoms of a
+  label drawn out - is selected with it, so it is whole still. Where a
+  part of a structure is selected, the same atoms are selected after as
+  before, whatever is drawn on them, so that the next key is for those
+  alone: chem/cleanUp `selectionAdded`. Known answers: chem/cleanUpAgain.test.ts.)
   - **A part selected is cleaned alone** (the maintainer, 2026-12-02: with a
     part selected, Clean-up cleans the selected part). With two or more
     atoms or bonds of a structure selected, but not all of it,

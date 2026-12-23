@@ -19,10 +19,11 @@ import { CLEAN_UP_DEFAULTS, CLEAN_UP_ROWS, optionsForm, optionsRead, type CleanU
 import { mappedSteps, stepsHolding } from "../chem/alikeAcross";
 import { cleanUp, CleanUpRefused, failureSaid, fragmentsHolding, NotDrawnAlike, partSelected, type CleanUpPage } from "../chem/cleanUp";
 import { cleanUpRowsAt } from "../chem/cleanUpRows";
+import { listSaid } from "../chem/nameLookup";
 import type { Relayout, WorkspaceDocument, WrittenAsLabel } from "../document";
 import { readsOtherwise, type Changed, type PageCalls, type Planned } from "./change";
 import { no, notThere, readsOf } from "./deleteMoveTurn";
-import { inScope, structureHolding, type Scope } from "./scope";
+import { inScope, structureHolding, type InScope, type Scope } from "./scope";
 
 /** Calls that work: what a refusal ends with. */
 export const CLEAN_UP_EXAMPLE = '{"command": "clean_up", "ids": ["structure:12"]}';
@@ -47,6 +48,14 @@ export type CleanUpPlan = { change: Relayout; labels: readonly WrittenAsLabel[];
 
 /** A Clean-up's words without the full stop that ends them: a refusal's first sentence. */
 const sentence = (said: string) => said.replace(/\.$/, "");
+
+/** A Clean-up of `atoms` that moved nothing and left some as drawn, refused: what it left, and why, and that the rest is drawn so already - by name, for the model alone. */
+function nothingMoved(s: InScope, atoms: readonly number[], left: NonNullable<CleanUpPlan["left"]>): { ok: false; why: string } {
+  const [asked, unlaid] = [new Set(atoms), new Set(left.atoms)];
+  const drawn = [...s.structureAtoms].filter(([, ids]) => ids.some((id) => asked.has(id)) && !ids.some((id) => unlaid.has(id))).map(([id]) => id).sort((x, y) => x - y).map((id) => refText({ structure: id }));
+  const said = sentence(left.said);
+  return drawn.length ? { ok: false, why: `${said}. The rest is drawn so already. That is ${listSaid(drawn)}: ${CLEAN_UP_EXAMPLE}` } : { ok: false, why: `${said}: ${CLEAN_UP_EXAMPLE}` };
+}
 
 /**
  * `clean_up` planned: each name in scope - a structure, or atoms and bonds of one - and the options read from the table; then Clean-up
@@ -124,7 +133,7 @@ export async function planCleanUp(page: WorkspaceDocument, scope: Scope, args: R
   }
   const made = kept as { change: Relayout; labels: readonly WrittenAsLabel[] } | null;
   if (!made) {
-    if (left) return no(sentence(left.said), "", CLEAN_UP_EXAMPLE);
+    if (left) return nothingMoved(s, structures.flatMap((f) => [...f]), left);
     return structures.some((f) => page.model.bonds.some((b) => f.has(b.a) && f.has(b.b)))
       ? no("It is drawn so already: nothing was moved", "", CLEAN_UP_EXAMPLE)
       : no("There is nothing to clean up: an atom alone is drawn as it is", "", CLEAN_UP_EXAMPLE);
@@ -145,9 +154,8 @@ export function makeCleanUp(d: () => WorkspaceDocument, calls: PageCalls, scope:
   const readBefore = readsOf(before, inScope(before, scope), p.atoms);
   calls.relayout(p.change, p.labels);
   const after = d();
-  // (nothing changed: what it left as drawn, and why, where it left any - the rest drawn so already)
-  if (after.model === before.model) return { ok: false, why: p.left ? sentence(p.left.said) : "It is drawn so already: nothing was moved" };
   const s = inScope(after, scope);
+  if (after.model === before.model) return p.left ? nothingMoved(s, p.atoms, p.left) : { ok: false, why: "It is drawn so already: nothing was moved" };
   const there = new Set(after.model.atoms.map((a) => a.id));
   const was = new Set(before.model.atoms.map((a) => a.id));
   const unlaid = new Set(p.left?.atoms ?? []);

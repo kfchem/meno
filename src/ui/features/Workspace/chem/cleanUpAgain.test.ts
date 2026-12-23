@@ -1,6 +1,6 @@
 /**
  * Clean-up done again: what was selected whole is so still, the H's drawn anew on it selected with it, so that it is cleaned whole again
- * and never refused as a part; and a drawing cleaned up already is left as it is, with no undo step (docs/EDITOR-2D.md, *Clean-up*).
+ * and never refused as a part; a part picked is the same atoms after as before; and a drawing cleaned up already is left as it is, with no undo step (docs/EDITOR-2D.md, *Clean-up*).
  */
 import { describe, expect, it, vi } from "vitest";
 import { createWorkspaceDocument, relayout } from "../document";
@@ -102,28 +102,100 @@ describe("what Clean-up adds to a selection", () => {
   // (1-2-3-4, then an H 10 on atom 2, and two atoms 11 and 12 in a row on atom 3)
   const before: Model = { atoms: [1, 2, 3, 4].map((i) => atom(i)), bonds: [bond(21, 1, 2), bond(22, 2, 3), bond(23, 3, 4)] };
   const after: Model = { atoms: [...before.atoms, atom(10, "H"), atom(11), atom(12)], bonds: [...before.bonds, bond(30, 2, 10), bond(31, 3, 11), bond(32, 11, 12)] };
-  const added = (atoms: number[], bonds: number[] = []) => {
-    const s = selectionAdded(before, { atoms: new Set(atoms), bonds: new Set(bonds) }, after);
+  const added = (atoms: number[], [was, is]: [Model, Model] = [before, after]) => {
+    const s = selectionAdded(was, { atoms: new Set(atoms) }, is);
     return [[...s.atoms], [...s.bonds]];
   };
 
-  it("is what is joined to selected atoms, and its bonds", () => {
-    expect(added([1, 2, 3, 4], [21, 22, 23])).toEqual([[10, 11, 12], [30, 31, 32]]);
-    expect(added([1, 2], [])).toEqual([[10], [30]]);
-    expect(added([3, 4, 1])).toEqual([[11, 12], [31, 32]]);
+  it("is all that is joined to a structure selected whole, and its bonds", () => {
+    expect(added([1, 2, 3, 4])).toEqual([[10, 11, 12], [30, 31, 32]]);
   });
 
-  it("is nothing where nothing is selected, or one atom or one bond, which names its structure", () => {
-    expect(added([])).toEqual([[], []]);
-    expect(added([2])).toEqual([[], []]);
-    expect(added([], [22])).toEqual([[], []]);
-    expect(added([2, 3], [22])).toEqual([[], []]);
+  it("is nothing where nothing is selected, or a part of the structure, however large", () => {
+    for (const part of [[], [2], [1, 2], [2, 3], [3, 4, 1], [1, 2, 3]]) expect(added(part)).toEqual([[], []]);
   });
 
-  it("is nothing joined to an atom not selected as well", () => {
-    const ring: Model = { ...after, bonds: [...after.bonds, bond(33, 12, 4)] };
-    const s = selectionAdded(before, { atoms: new Set([1, 2, 3]), bonds: new Set() }, ring);
-    expect([[...s.atoms], [...s.bonds]]).toEqual([[10], [30]]);
+  it("is of the structure selected whole alone, beside one of which a part is selected", () => {
+    const moved = (m: Model): Model => ({ atoms: m.atoms.map((a) => ({ ...a, id: a.id + 100, y: 9 * L })), bonds: m.bonds.map((b) => ({ ...b, id: b.id + 100, a: b.a + 100, b: b.b + 100 })) });
+    const beside = (m: Model): Model => ({ atoms: [...m.atoms, ...moved(m).atoms], bonds: [...m.bonds, ...moved(m).bonds] });
+    expect(added([1, 2, 101, 102, 103, 104], [beside(before), beside(after)])).toEqual([[110, 111, 112], [130, 131, 132]]);
+  });
+
+  it("is nothing joined to an atom of another structure as well", () => {
+    const two = (m: Model): Model => ({ ...m, atoms: [...m.atoms, atom(5)] });
+    const joined: Model = { ...two(after), bonds: [...after.bonds, bond(33, 12, 5)] };
+    expect(added([1, 2, 3, 4], [two(before), joined])).toEqual([[10], [30]]);
+  });
+});
+
+/** Molecules with stereocentres, and how many H's Clean-up draws on them where none was drawn. */
+const WITH_CENTRES: [string, string][] = [
+  ["estradiol", "C[C@]12CC[C@@H]3c4ccc(O)cc4CC[C@H]3[C@@H]1CC[C@@H]2O"],
+  ["testosterone", "C[C@]12CC[C@H]3[C@@H](CCC4=CC(=O)CC[C@@]34C)[C@@H]1CC[C@@H]2O"],
+  ["menthol", "CC(C)[C@@H]1CC[C@@H](C)C[C@H]1O"],
+  ["camphor", "CC1(C)[C@@H]2CC[C@@]1(C)C(=O)C2"],
+  ["quinine", "COc1ccc2nccc([C@@H](O)[C@@H]3C[C@@H]4CCN3C[C@@H]4C=C)c2c1"],
+  ["glucose", "OC[C@H]1O[C@@H](O)[C@H](O)[C@@H](O)[C@@H]1O"],
+  ["ibuprofen", "CC(C)Cc1ccc(cc1)[C@H](C)C(=O)O"],
+  ["morphine", MORPHINE],
+  ["cholesterol", CHOLESTEROL],
+  ["romidepsin", ROMIDEPSIN],
+];
+
+describe("a part picked", () => {
+  /** `smiles` cleaned up with no H drawn, then a little awry: each atom off its place by up to a seventh of a bond. */
+  const awry = async (smiles: string) => {
+    const p = await page(smiles);
+    p.selectAll();
+    await p.clean({ hydrogens: "none" });
+    const off = (x: number) => 0.14 * L * x;
+    p.doc.reset({ ...p.doc.getState(), model: { ...p.model(), atoms: p.model().atoms.map((a) => ({ ...a, x: a.x + off(Math.sin(a.id * 1.3)), y: a.y + off(Math.cos(a.id * 2.1)) })) } });
+    return p;
+  };
+
+  it("is the same atoms after a Clean-up of the whole as before, any two bonded atoms of ten molecules, H's drawn on them or not; the whole stays whole", async () => {
+    const drawn: number[] = [];
+    for (const [name, smiles] of WITH_CENTRES) {
+      const p = await awry(smiles);
+      const before = p.model();
+      p.select([]);
+      await cleanUp(p.store, before.atoms.map((a) => a.id), CLEAN_UP_DEFAULTS);
+      const after = p.model();
+      drawn.push(after.atoms.length - before.atoms.length);
+      const grown = before.bonds.filter((b) => selectionAdded(before, { atoms: new Set([b.a, b.b]) }, after).atoms.size);
+      expect([name, grown]).toEqual([name, []]);
+      const whole = new Set(before.atoms.map((a) => a.id));
+      expect(selectionAdded(before, { atoms: whole }, after).atoms.size).toBe(after.atoms.length - before.atoms.length);
+      // (H's drawn already, not picked with the rest: the structure is whole without them, as for its Clean-up)
+      const [last, ...others] = after.atoms.filter((a) => a.el === "H" && !whole.has(a.id)).reverse();
+      if (others.length) {
+        const without: Model = { atoms: after.atoms.filter((a) => a !== last), bonds: after.bonds.filter((b) => b.a !== last.id && b.b !== last.id) };
+        expect([name, [...selectionAdded(without, { atoms: whole }, after).atoms]]).toEqual([name, [last.id]]);
+      }
+    }
+    // (H's were drawn on them, so that there was something to add)
+    expect(drawn.filter((n) => n > 0).length).toBeGreaterThan(4);
+  });
+
+  it("estradiol, two bonded carbons of a ring picked, the Clean-up key, then N: the two become N, and no H does", async () => {
+    const p = await awry(WITH_CENTRES[0][1]);
+    const carbon = new Set(p.model().atoms.filter((a) => a.el === "C").map((a) => a.id));
+    const pairs = p.model().bonds.filter((b) => carbon.has(b.a) && carbon.has(b.b));
+    let drewOn = 0;
+    const start = p.doc.getState();
+    for (const b of pairs) {
+      p.doc.reset(start);
+      p.select([b.a, b.b]);
+      await p.clean();
+      expect(p.selected().atoms).toEqual([b.a, b.b].sort((x, y) => x - y));
+      drewOn += p.model().bonds.some((x) => p.hydrogens().includes(x.a === b.a || x.a === b.b ? x.b : x.b === b.a || x.b === b.b ? x.a : -1)) ? 1 : 0;
+      const st = p.store.getState();
+      st.beginLabelEdit(b.a, "N", { atoms: [...st.sel.atoms] });
+      p.store.getState().setLabelEditValue("N");
+      p.store.getState().commitLabelEdit();
+      expect(p.model().atoms.filter((a) => a.el === "N").map((a) => a.id).sort((x, y) => x - y)).toEqual([b.a, b.b].sort((x, y) => x - y));
+    }
+    expect(drewOn).toBeGreaterThan(0);
   });
 });
 

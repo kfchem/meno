@@ -346,13 +346,20 @@ describe("clean_up: what it keeps, what it takes by a part, and what it refuses"
     expect(p.answers()[1]).toEqual({ ok: false, answer: expect.stringMatching(/^It is drawn so already: nothing was moved/) });
     expect(p.doc.getState().model).toBe(done.model);
     expect(p.doc.steps().back.length).toBe(steps);
-    // (named with one that cannot be laid out, a Newman pair: what is said is what was left, and why)
+    // (named with one that cannot be laid out, a Newman pair: said is what was left, and why, and which are drawn so already)
     const pair = newmanDrawing({ at: { x: 70, y: 40 }, firstId: 101, firstBondId: 201 });
     const two = page({ atoms: [...done.model.atoms, ...pair.atoms], bonds: [...done.model.bonds, ...pair.bonds] });
     const both = two.doc.getState();
     await two.cleanUpCalled({ ids: ["structure:1", "structure:101"] });
-    expect(two.answers()[0]).toEqual({ ok: false, answer: expect.stringMatching(/^Clean-up left 1 of 2 structures as drawn - .*: it is a Newman projection, drawn as it is/) });
+    expect(two.answers()[0]).toEqual({ ok: false, answer: expect.stringMatching(/^Clean-up left 1 of 2 structures as drawn - C2H6: it is a Newman projection, drawn as it is .*\. The rest is drawn so already\. That is structure:1: \{/) });
+    // (the person reads the same without the names, which are the model's)
+    expect(refusalSaid((two.answers()[0] as { answer: string }).answer)).toMatch(/^Clean-up left 1 of 2 structures .*\. The rest is drawn so already$/);
     expect(two.doc.getState().model).toBe(both.model);
+    // (two of them drawn so already, the second a copy set beside the first, and the Newman pair)
+    const copy: Model = { atoms: done.model.atoms.map((a) => ({ ...a, id: a.id + 50, y: a.y + 12 })), bonds: done.model.bonds.map((b) => ({ ...b, id: b.id + 50, a: b.a + 50, b: b.b + 50 })) };
+    const three = page({ atoms: [...done.model.atoms, ...copy.atoms, ...pair.atoms], bonds: [...done.model.bonds, ...copy.bonds, ...pair.bonds] });
+    await three.cleanUpCalled({ ids: ["structure:1", "structure:51", "structure:101"] });
+    expect(three.answers()[0]).toEqual({ ok: false, answer: expect.stringMatching(/^Clean-up left 1 of 3 structures as drawn - C2H6: it is a Newman projection, .*\. The rest is drawn so already\. That is structure:1 and structure:51: \{/) });
     const lone = page({ atoms: [{ id: 1, el: "N", x: 20, y: 20, r: 0.3 }], bonds: [] });
     await lone.cleanUpCalled({ ids: ["structure:1"] });
     expect(refusalSaid((lone.answers()[0] as { answer: string }).answer)).toBe("There is nothing to clean up: an atom alone is drawn as it is");

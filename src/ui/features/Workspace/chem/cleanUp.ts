@@ -251,11 +251,22 @@ export const PART_NOT_ALONE = "This part cannot be cleaned up alone: ";
 export const PART_IN_PERSPECTIVE = "This part is drawn in perspective and stays as it is";
 
 /**
+ * Whether `structure` (ids) is taken whole with its atoms `left` out: none, or only H's drawn at its stereocentres, which the layout
+ * counts with their centres and draws where a wedge needs them (engineLayout `layoutJob`).
+ */
+function wholeWithout(model: Model, structure: ReadonlySet<number>, left: readonly number[]): boolean {
+  if (!left.length) return true;
+  const out = new Set(left);
+  if (!model.atoms.every((a) => !out.has(a.id) || readAs(a) === "H")) return false;
+  const centres = new Set([...layoutJob(partOf(model, new Set(structure)), undefined, false, true).folded.values()].flat());
+  return left.every((id) => centres.has(id));
+}
+
+/**
  * The atoms of `structure` (ids) the selection makes a part of (docs/LAYOUT-2D.md, *A part between fixed neighbours*): its selected
  * atoms and the two ends of each selected bond, widened to whole ring systems - or null where the structure is cleaned whole: where
  * one atom or one bond of it is selected (a bond alone, or with its two ends, is one), none, or where the part widened takes in all of it -
- * all but the H's drawn at its stereocentres, which the layout counts with their centres and draws where a wedge needs them
- * (engineLayout `layoutJob`). The rings are the core's (lib/chem/perception/facts), of the structure's own bonds.
+ * all but the H's drawn at its stereocentres (`wholeWithout`). The rings are the core's (lib/chem/perception/facts), of the structure's own bonds.
  */
 export function partSelected(model: Model, structure: ReadonlySet<number>, atoms: Iterable<number>, bonds: Iterable<number>): number[] | null {
   const own = model.bonds.filter((b) => structure.has(b.a) && structure.has(b.b));
@@ -279,32 +290,25 @@ export function partSelected(model: Model, structure: ReadonlySet<number>, atoms
       grew = true;
     });
   }
-  const left = ids.filter((_, i) => !part.has(i));
-  if (!left.length) return null;
-  if (left.every((id) => el.get(id) === "H")) {
-    const centres = new Set([...layoutJob(partOf(model, new Set(ids)), undefined, false, true).folded.values()].flat());
-    if (left.every((id) => centres.has(id))) return null;
-  }
+  if (wholeWithout(model, structure, ids.filter((_, i) => !part.has(i)))) return null;
   return [...part].map((i) => ids[i]).sort((p, q) => p - q);
 }
 
 /**
- * What Clean-up, having made `before` into `after`, adds to the selection `sel`: each atom new to the drawing - an H drawn to carry a
- * wedge, an atom of a label drawn out, a haptic bond's star - that is joined, itself or through other new ones, to selected atoms alone,
- * and each new bond between two selected atoms. So what was selected whole is so still, and what is done next is done to all of it. One
- * atom or one bond selected of a larger structure names that structure for Clean-up (`partSelected`) and stays the one selected.
+ * What Clean-up, having made `before` into `after`, adds to the selection `sel`, of the structures selected whole (`wholeWithout`): each
+ * atom new to the drawing - an H drawn to carry a wedge, an atom of a label drawn out, a haptic bond's star - that is joined, itself or
+ * through other new ones, to their selected atoms alone, and each new bond between two of them. So what was selected whole is so still,
+ * and what is done next is done to all of it. Where a part of a structure is selected, those atoms are what was picked, and they stay
+ * the ones selected, whatever is drawn on them: the next key is for them alone.
  */
-export function selectionAdded(before: Model, sel: Pick<Sel, "atoms" | "bonds">, after: Model): Sel {
+export function selectionAdded(before: Model, sel: Pick<Sel, "atoms">, after: Model): Sel {
   const was = new Set(before.atoms.map((a) => a.id));
   const fresh = after.atoms.filter((a) => !was.has(a.id)).map((a) => a.id);
   const [atoms, bonds] = [new Set<number>(), new Set<number>()];
   if (!sel.atoms.size) return { atoms, bonds };
   const growing = new Set<number>();
   for (const ids of fragmentsHolding(before, sel.atoms, false)) {
-    const own = before.bonds.filter((b) => sel.bonds.has(b.id) && ids.has(b.a) && ids.has(b.b));
-    const ends = new Set(own.flatMap((b) => [b.a, b.b]));
-    const mine = [...ids].filter((id) => sel.atoms.has(id));
-    if (mine.length === ids.size || own.length + mine.filter((id) => !ends.has(id)).length > 1) for (const id of mine) growing.add(id);
+    if (wholeWithout(before, ids, [...ids].filter((id) => !sel.atoms.has(id)))) for (const id of ids) if (sel.atoms.has(id)) growing.add(id);
   }
   const next = neighboursIn(after, false);
   const done = new Set<number>();
