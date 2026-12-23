@@ -22,8 +22,8 @@ import { jobsUnderWay, onlyJobsSince } from "../features/Workspace/workflow/flow
 /** The object in an Office document a tab was opened from, if it was (lib/ole). */
 export const officeIdOf = (tab: TabInstance | undefined) => (tab?.content.data as { officeId?: number } | undefined)?.officeId;
 
-/** What is asked as something is left: about a tab - saved as it was to close, and changed meanwhile (`again`) -; about the window; or nothing, a file waited for (`wait`). */
-export type Leave = { kind: "tab"; id: string; again?: boolean } | { kind: "window" } | { kind: "wait" };
+/** What is asked as something is left: about a tab - saved as it was to close, and changed meanwhile (`again`) -; about the window, `after` so many answers -; or nothing, a file waited for (`wait`). */
+export type Leave = { kind: "tab"; id: string; again?: boolean } | { kind: "window"; after: number } | { kind: "wait" };
 
 /** What leaving needs of the shell, as it is when asked. */
 export type LeavingShell = {
@@ -38,6 +38,14 @@ export type LeavingShell = {
   /** Said at the edge of the window. */
   say: (notice: string) => void;
 };
+
+/**
+ * What a question is drawn under: another for each question of its own, so
+ * that one put in the place of another comes as a new one does, and takes no
+ * click meant for the one before (theme/leaving `QUESTION_ARRIVING_MS`).
+ */
+export const questionKey = (what: Leave): string =>
+  what.kind === "wait" ? "closing-once-saved" : what.kind === "window" ? `close-window-${what.after}` : `close-tab-${what.id}${what.again ? "-again" : ""}`;
 
 /** A question as the shell draws it (ui/layouts/ConfirmDiscard). */
 export type LeavingAsked = { title: string; message: string; discardLabel: string; onCancel: () => void; onDiscard: () => void; onSave?: () => void };
@@ -94,11 +102,16 @@ export function leavingOf(shell: LeavingShell): Leaving {
     shell.select(id);
     return (await saverOf(id)?.()) ?? false;
   };
-  const closing = closingOf({
+  // (how often the window's question came after an answer: each such is a question of its own, drawn as one - `questionKey`)
+  let after = 0;
+  const closing: Closing = closingOf({
     goes,
     nothingNew: (then, now) => Object.is(then.state, now.state) || onlyJobs(now.id, then.state, now.state),
     unsaved,
-    show: (what) => shell.show(what && { kind: what === "ask" ? "window" : "wait" }),
+    show: (what) => {
+      if (what === "ask" && closing.about().again) after++;
+      shell.show(what && (what === "ask" ? { kind: "window", after } : { kind: "wait" }));
+    },
     save,
     stopJobs,
     kept: (why) => {

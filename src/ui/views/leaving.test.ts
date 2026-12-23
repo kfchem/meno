@@ -12,7 +12,7 @@ import { turnsOf } from "../../lib/doc/saveTurns";
 import { emptyWorkspaceDocument, type WorkspaceDocument } from "../features/Workspace/document";
 import { storeOf } from "../features/Workspace/store";
 import { setRunning } from "../features/Workspace/workflow/model";
-import { leavingOf, type Leave, type LeavingAsked } from "./leaving";
+import { leavingOf, questionKey, type Leave, type LeavingAsked } from "./leaving";
 
 // (what Meno is told, in the order it is told)
 const app = vi.hoisted(() => ({ told: [] as string[] }));
@@ -90,6 +90,8 @@ function windowOf(tabs: Record<string, string[]>) {
       void saverOf(id)!();
       await vi.advanceTimersByTimeAsync(1);
     },
+    /** What it is drawn under. */
+    key: () => (seen.shown ? questionKey(seen.shown) : undefined),
     /** What is asked now, as the App draws it: nothing, where nothing is. */
     asked: (): LeavingAsked | undefined => (seen.shown ? leaving.question(seen.shown, namesBeingWritten()) : undefined),
   };
@@ -104,6 +106,24 @@ afterEach(() => {
   for (const u of undo.splice(0)) u();
   app.told.length = 0;
   vi.useRealTimers();
+});
+
+describe("a question that comes at once after an answer", () => {
+  it("is another question, drawn as one: a job's results come while the first stood are asked about, and a second click is no answer to that", () => {
+    const w = windowOf({ Route: ["r1", "r2"] });
+    w.draws("Route");
+    w.leaving.closing.asked();
+    const [first, key] = [w.asked()!, w.key()];
+    // (closed again as it stands: the same question)
+    w.leaving.closing.asked();
+    expect(w.key()).toBe(key);
+    w.ends("Route", "r1");
+    first.onDiscard();
+    expect(w.asked()!.message).toMatch(/^Route\.meno has changed since you were asked/);
+    expect(w.key()).not.toBe(key);
+    expect(app.told).toEqual([]);
+    w.leaving.closing.cancel();
+  });
 });
 
 describe("closing the window while a workspace is being saved", () => {

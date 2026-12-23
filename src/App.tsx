@@ -77,7 +77,7 @@ import { letOfficeGo, officeInUse, startedForOffice, takeOfficeStructures, watch
 import { watchOpenedFiles } from "./lib/openedFiles";
 import { openUnlessHeld, sayCameBack, tellOpenFiles } from "./lib/pageBack";
 import { onItsWay } from "./ui/views/onItsWay";
-import { leavingOf, officeIdOf, type Leave, type LeavingShell } from "./ui/views/leaving";
+import { leavingOf, officeIdOf, questionKey, type Leave, type LeavingShell } from "./ui/views/leaving";
 
 /** Meno started by the system: every page waits, not empty, until it is known whether a file was opened with it (ui/views/onItsWay). */
 const startKnown = isTauri() ? onItsWay(null) : () => {};
@@ -991,7 +991,7 @@ export default function App() {
       )}
       {pendingClose && (
         // (a question about the whole window: asked in the window's own layer, over all else - layouts/QuestionLayer)
-        <QuestionLayer key={pendingClose.kind === "wait" ? "closing-once-saved" : "confirm-discard"}>
+        <QuestionLayer key={questionKey(pendingClose)}>
           <ConfirmDiscard {...leaving.question(pendingClose, pendingClose.kind === "wait" ? writingShown.current : writing)} />
         </QuestionLayer>
       )}
