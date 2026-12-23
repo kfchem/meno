@@ -281,6 +281,13 @@ const NO_WORSE = { ringError: 0.01, angleError: 2, macroAngleError: 3 } as const
  */
 const BENT = 10;
 
+/**
+ * The most bonds a changed part may have to what is held: as many as one atom has. It is set down by every two of them
+ * (lib/layout/around `setDown`), each way measured, so that more of them cost seconds in a large structure; and a part with
+ * more is hardly what one reaction changed.
+ */
+const MOST_JOINS = 4;
+
 /** What a reader cannot miss, each counted: a drawing with its skeleton held has no more of any than the drawing without. */
 const FAULTS = ["overlaps", "crossings", "clashes", "wrongDoubles", "misshapenRings"] as const satisfies readonly (keyof LayoutMetrics)[];
 
@@ -479,8 +486,8 @@ function mirroredAcross(p: Pt, a: Pt, b: Pt): Pt {
 
 /**
  * Where each atom of `input` comes to stand, in bonds, with `pieces` where their partners stand and every other laid out between them, a
- * joined part at a time - or, not `held`, each piece carried on its new bond. None where a part cannot be laid out so, or only by a bond
- * stretched to reach.
+ * joined part at a time - or, not `held`, each piece carried on its new bond. None where a part has too many bonds to what is held
+ * (`MOST_JOINS`), or cannot be laid out so, or only by a bond stretched to reach.
  */
 async function laidRound(
   input: LayoutInput,
@@ -514,11 +521,12 @@ async function laidRound(
   });
   const rest = ids.flatMap((_, i) => (still.has(i) ? [] : [i]));
   const bonds = input.bonds.map((b) => (b.order !== 1 && still.has(b.a) !== still.has(b.b) ? { a: b.a, b: b.b, order: 1 as const } : b));
-  for (const piece of piecesBy(rest, input.bonds)) {
+  const parts = piecesBy(rest, input.bonds).map((piece) => ({ piece, joins: input.bonds.filter((b) => piece.includes(b.a) !== piece.includes(b.b)) }));
+  if (parts.some(({ joins }) => joins.length > MOST_JOINS)) return null;
+  for (const { piece, joins } of parts) {
     const r = await layOutAround({ ...input, bonds }, piece, { at: places, unit: 1, ...(held ? { held } : {}) });
     if ("refused" in r || (held && r.mismatch > AT_STANDARD_LENGTH)) return null;
     places.forEach((_, i) => (places[i] = { x: r.layout.x[i], y: r.layout.y[i] }));
-    const joins = input.bonds.filter((b) => piece.includes(b.a) !== piece.includes(b.b));
     if (joins.length === 1 && joins[0].stereo && cisNow(joins[0], joins[0].stereo.refs, places) !== joins[0].stereo.cis) {
       const [p, q] = [places[joins[0].a], places[joins[0].b]];
       for (const i of piece) places[i] = mirroredAcross(places[i], p, q);

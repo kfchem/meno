@@ -3403,8 +3403,8 @@ neighbours (`src/ui/features/Workspace/chem/alikeAcross.ts`
   more than 10 degrees further off its place, as one can that stood beside
   a chair; where a bond would have to be stretched to reach a held place;
   and where a centre, a double bond or an axis would not read as it does.
-  So a wrong atom map holds nothing it should not: it can only leave the
-  drawing as it is without.
+  So a wrong atom map never makes it the worse drawing: at most atoms lie
+  where others lay before the arrow.
 - **Nothing in perspective.** A structure with a ring in perspective, or a
   ring or a chain bound to a metal by all its atoms, is drawn as a whole,
   never held; and nothing is held where the partner of an atom stands in
@@ -3413,6 +3413,11 @@ neighbours (`src/ui/features/Workspace/chem/alikeAcross.ts`
 - **Not for a small part.** Where less than half the structure's atoms,
   H's apart, would lie as before the arrow, nothing is held: a small group
   held would turn all the rest off the way round it has on its own.
+- **Nor round a part with many bonds to it.** A changed part with more than
+  four bonds to what would be held leaves the drawing as it is without:
+  `layoutAround` sets a part down by every two of its bonds and measures
+  each way, which takes seconds for ten bonds in a large structure, and
+  such a part comes of a wrong map far more often than of a reaction.
 - **What the drawing without states, this one states, and no more**: each
   configuration, the H's an arrow on the page points at, the marks of a
   centre left open; *Hydrogens* and *Chairs* as asked. A new double bond
