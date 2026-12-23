@@ -1,22 +1,24 @@
 /**
  * A relation: something on a page that ties things of the drawing together, each by a reference (lib/chem/reference, docs/REFERENCES.md).
- * Two kinds: an electron-pushing arrow (`electrons`), from where electrons leave - a lone pair on an atom, or a bond - to where they
- * go - an atom, a bond, or the gap between two atoms where a bond forms; and an arrow between atoms (`link`), tying one atom - or the
- * H written in its label - to another, with no meaning of its own: what it says is the chemist's. Its two ends are references; of the
+ * Three kinds: an electron-pushing arrow (`electrons`), from where electrons leave - a lone pair on an atom, or a bond - to where they
+ * go - an atom, a bond, or the gap between two atoms where a bond forms; an arrow between atoms (`link`), tying one atom - or the
+ * H written in its label - to another, with no meaning of its own: what it says is the chemist's; and an orbital (`orbital`), its lobes
+ * drawn on one atom or one bond, which changes nothing of the molecule. Its ends are references - two, an orbital's one; of the
  * rest, only what the chemist chose is kept (`RelationShape`) - the curve itself is never kept, but laid by Meno's rule each time it is
- * drawn (lib/chem/pushArrow, lib/chem/relationArrow).
+ * drawn (lib/chem/pushArrow, lib/chem/relationArrow, lib/chem/orbitals).
  *
  * How its ends are kept through an edit, an atom dropped onto another and a copy is the reference's own (`endsSettled`, `refsCopied`).
  * Pure: no DOM, no Tauri, no network.
  */
+import { ATOM_ORBITALS, BOND_ORBITALS, ORBITAL_LEAST, ORBITAL_MOST, pointed, turnWithin, type OrbitalForm } from "./orbitals";
 import type { PushBend } from "./pushArrow";
 import { endsSettled, refAtoms, refOfData, refsCopied, sameRef, type Ref, type RefPage } from "./reference";
 
 /**
  * What a relation is: `electrons`, an electron-pushing arrow - a pair of electrons, or one (`RelationShape.half`); `link`, an arrow
- * between two atoms, which says nothing by itself.
+ * between two atoms, which says nothing by itself; `orbital`, an orbital's lobes on an atom or a bond.
  */
-export type RelationKind = "electrons" | "link";
+export type RelationKind = "electrons" | "link" | "orbital";
 
 /** How an arrow between atoms' heads are drawn: `open`, two short strokes in a V that its line runs into; `filled`, as an electron-pushing arrow's. */
 export type LinkHead = "open" | "filled";
@@ -27,7 +29,10 @@ export type LinkHead = "open" | "filled";
  * (`noPair`); and, from an atom with a negative charge, its tail at a lone pair rather than at the charge's mark (`fromPair`). An arrow
  * between atoms': which of its ends have a head (`heads`, its first end's and its second's; unset, both), how they are drawn (`head`;
  * unset, open), its line in dashes (`dash`), and the side of the line from its first end to its second its arc stands on, where the
- * chemist chose one (`side`: 1 its left, -1 its right; unset, as Meno lays it).
+ * chemist chose one (`side`: 1 its left, -1 its right; unset, as Meno lays it). An orbital's: what it is (`form`, always there); the way
+ * its first phase points, in degrees anticlockwise from rightward on the page (`way`: a p's and a hybrid's - an s is round, and a
+ * bond's lies along its bond); its size, times the regular one (`size`; unset, 1); its phases swapped, the one filled now the other
+ * (`swapped`); and the colour the other phase is filled with, where it has one (`other`, #rrggbb; unset, open).
  */
 export type RelationShape = {
   half?: true;
@@ -38,11 +43,17 @@ export type RelationShape = {
   head?: LinkHead;
   dash?: true;
   side?: 1 | -1;
+  form?: OrbitalForm;
+  way?: number;
+  size?: number;
+  swapped?: true;
+  other?: string;
 };
 
 /**
  * A relation on the page: its id among the page's relations, its kind, its ends - an electron-pushing arrow's two, where it leaves and
- * where it goes - what the chemist chose of its shape, and the colour it is drawn in where it is given one (#rrggbb; else the bonds' ink).
+ * where it goes; an orbital's one, what it is on - what the chemist chose of its shape, and the colour it is drawn in where it is given
+ * one (#rrggbb; else the bonds' ink) - an orbital's, what its filled phase is filled with (else a grey), its lines the bonds' ink.
  */
 export type Relation = { id: number; kind: RelationKind; ends: readonly Ref[]; shape?: RelationShape; color?: string };
 
@@ -51,8 +62,9 @@ export function electronsEnd(r: Ref): boolean {
   return ("atom" in r && !r.h) || "bond" in r || "gap" in r;
 }
 
-/** Whether a relation's ends are as its kind takes them: two, not the same - an electron-pushing arrow's each an atom, a bond or a gap; an arrow between atoms' each an atom or the H's written in its label, of two atoms. */
+/** Whether a relation's ends are as its kind takes them: an orbital's one, an atom (not the H's written in its label) or a bond; else two, not the same - an electron-pushing arrow's each an atom, a bond or a gap; an arrow between atoms' each an atom or the H's written in its label, of two atoms. */
 export function endsTaken(kind: RelationKind, ends: readonly Ref[]): boolean {
+  if (kind === "orbital") return ends.length === 1 && (("atom" in ends[0] && !ends[0].h) || "bond" in ends[0]);
   if (ends.length !== 2 || sameRef(ends[0], ends[1])) return false;
   if (kind === "electrons") return ends.every(electronsEnd);
   return kind === "link" && "atom" in ends[0] && "atom" in ends[1] && ends[0].atom !== ends[1].atom;
@@ -102,6 +114,18 @@ export function relationsCopied(relations: readonly Relation[], copied: Readonly
   });
 }
 
+/** An orbital's shape as it is kept: only what its form has - a way where it points one, and nothing that is as it is unset - its size to a ten-thousandth. */
+export function orbitalShape(s: RelationShape & { form: OrbitalForm }): RelationShape & { form: OrbitalForm } {
+  const { form, way, size, swapped, other } = s;
+  return {
+    form,
+    ...(way != null && pointed(form) ? { way: turnWithin(way) } : {}),
+    ...(size != null && Math.abs(size - 1) > 1e-4 ? { size: Math.round(size * 1e4) / 1e4 } : {}),
+    ...(swapped ? { swapped: true as const } : {}),
+    ...(other ? { other } : {}),
+  };
+}
+
 /** A colour as Meno keeps one: #rrggbb. */
 const isColour = (v: unknown): v is string => typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v);
 const isNum = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
@@ -115,7 +139,7 @@ export function relationRead(v: unknown): Relation | null {
   if (typeof v !== "object" || v === null || Array.isArray(v)) return null;
   const r = v as { id?: unknown; kind?: unknown; ends?: unknown; shape?: unknown; color?: unknown };
   // (its id any number: a page numbers what it opens or takes in again, from its own counter)
-  if (!isNum(r.id) || (r.kind !== "electrons" && r.kind !== "link") || !Array.isArray(r.ends)) return null;
+  if (!isNum(r.id) || (r.kind !== "electrons" && r.kind !== "link" && r.kind !== "orbital") || !Array.isArray(r.ends)) return null;
   const ends = r.ends.map(refOfData);
   if (ends.some((e) => !e) || !endsTaken(r.kind, ends as Ref[])) return null;
   const s = (typeof r.shape === "object" && r.shape !== null ? r.shape : {}) as {
@@ -127,11 +151,28 @@ export function relationRead(v: unknown): Relation | null {
     head?: unknown;
     dash?: unknown;
     side?: unknown;
+    form?: unknown;
+    way?: unknown;
+    size?: unknown;
+    swapped?: unknown;
+    other?: unknown;
   };
   let shape: RelationShape;
   if (r.kind === "electrons") {
     const bend = s.bend && isNum(s.bend.along) && isNum(s.bend.out) && Math.abs(s.bend.along) < 10 && Math.abs(s.bend.out) < 10 ? { along: s.bend.along, out: s.bend.out } : undefined;
     shape = { ...(s.half === true ? { half: true } : {}), ...(bend ? { bend } : {}), ...(s.noPair === true ? { noPair: true } : {}), ...(s.fromPair === true ? { fromPair: true } : {}) };
+  } else if (r.kind === "orbital") {
+    // (an orbital of a form Meno does not know, or not on what its form is drawn on, is none)
+    const forms: readonly OrbitalForm[] = "bond" in (ends[0] as Ref) ? BOND_ORBITALS : ATOM_ORBITALS;
+    const form = forms.find((f) => f === s.form);
+    if (!form) return null;
+    shape = orbitalShape({
+      form,
+      ...(isNum(s.way) ? { way: s.way } : {}),
+      ...(isNum(s.size) && s.size >= ORBITAL_LEAST && s.size <= ORBITAL_MOST ? { size: s.size } : {}),
+      ...(s.swapped === true ? { swapped: true as const } : {}),
+      ...(isColour(s.other) ? { other: s.other } : {}),
+    });
   } else {
     const heads = Array.isArray(s.heads) && s.heads.length === 2 && s.heads.every((h) => typeof h === "boolean") ? ([s.heads[0], s.heads[1]] as const) : undefined;
     shape = {
@@ -145,7 +186,7 @@ export function relationRead(v: unknown): Relation | null {
   return { id: r.id, kind: r.kind, ends: ends as Ref[], ...(Object.keys(shape).length ? { shape } : {}), ...(isColour(r.color) ? { color: r.color } : {}) };
 }
 
-const kindsKept: Record<RelationKind, WeakMap<readonly Relation[], readonly Relation[]>> = { electrons: new WeakMap(), link: new WeakMap() };
+const kindsKept: Record<RelationKind, WeakMap<readonly Relation[], readonly Relation[]>> = { electrons: new WeakMap(), link: new WeakMap(), orbital: new WeakMap() };
 
 /** A page's relations of one kind: the same list for the same relations - the list itself, where every one is of it. */
 function ofKind(relations: readonly Relation[], kind: RelationKind): readonly Relation[] {
@@ -165,6 +206,23 @@ export function electronArrows(relations: readonly Relation[]): readonly Relatio
 /** A page's arrows between atoms, of its relations: the same list for the same relations. */
 export function linkArrows(relations: readonly Relation[]): readonly Relation[] {
   return ofKind(relations, "link");
+}
+
+/** A page's orbitals, of its relations: the same list for the same relations. */
+export function orbitalsOf(relations: readonly Relation[]): readonly Relation[] {
+  return ofKind(relations, "orbital");
+}
+
+const arrowsKept = new WeakMap<readonly Relation[], readonly Relation[]>();
+
+/** A page's arrows, of its relations - electron-pushing arrows and arrows between atoms, in order: the same list for the same relations - the list itself, where every one is one. */
+export function arrowsOf(relations: readonly Relation[]): readonly Relation[] {
+  let kept = arrowsKept.get(relations);
+  if (!kept) {
+    kept = relations.some((r) => r.kind === "orbital") ? relations.filter((r) => r.kind !== "orbital") : relations;
+    arrowsKept.set(relations, kept);
+  }
+  return kept;
 }
 
 /** Which ends of an arrow between atoms have a head: its first's and its second's - both, unless it says otherwise. */
