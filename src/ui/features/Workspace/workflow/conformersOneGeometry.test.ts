@@ -9,6 +9,7 @@ import { inOneOrder } from "../../../../lib/chem/atomOrder";
 import { listed, shuffled } from "../../../../lib/chem/atomOrder.fixtures";
 import { ARRANGEMENTS, FLEXIBLE, round, standing, turned } from "../../../../lib/chem/geometries.fixtures";
 import type { Molecule } from "../../../../lib/chem/molecule";
+import { AROMATIC_BOND } from "../../../../lib/chem/perception/kekule";
 import { MOVED, writtenAs } from "../../../../lib/chem/writtenForms.fixtures";
 import { readStructures } from "../../../../lib/io/structures";
 import type { CalcInfo } from "../../../../lib/calc/output";
@@ -213,6 +214,32 @@ describe("a double bond and a charge written at another place, the atoms listed 
     for (const set of [resultsOf(out, "as-conformers").molecules[0], join.set]) expect(frameXyz(set, 1)).toEqual(own);
     const once = runMeno("duplicates", out.kept, "conformers");
     expect(once.ok && once.kept.length).toBe(1);
+  });
+});
+
+describe("aromatic bonds (type 4) in one record, double and single ones in the other", () => {
+  it.each([
+    ["toluene", "C1=CC=CC=C1C", 6],
+    ["pyridine", "C1=CC=CC=N1", 6],
+    ["4-chloronitrobenzene", "C1=CC(Cl)=CC=C1[N+](=O)[O-]", 7],
+    ["naphthalene", "C1=CC=C2C=CC=CC2=C1", 10],
+  ])("%s, one conformer twice, either listed first: as listed, nothing said, by As conformers and by Join; in another order each atom on itself", (_, smiles, ring) => {
+    const m = standing(smiles);
+    const n = m.atoms.length;
+    const inRing = (a: number) => a < ring && m.atoms[a].el !== "Cl";
+    const aromatic = { ...m, bonds: m.bonds.map((b) => (inRing(b.a1) && inRing(b.a2) ? { ...b, order: AROMATIC_BOND } : b)) };
+    expect(aromatic.bonds.filter((b) => b.order === AROMATIC_BOND)).toHaveLength(ring === 10 ? 11 : 6);
+    const own = m.atoms.flatMap((a) => [a.x, a.y, a.z]);
+    for (const [first, second] of [[m, aromatic], [aromatic, m]]) {
+      const out = asConformers(told(onPage([first, second])));
+      expect(out.said).toBe("1 compound \u00b7 2");
+      const join = joinedOf(onPage([first, second]));
+      expect(join.said).toBeNull();
+      for (const set of [resultsOf(out, "as-conformers").molecules[0], join.set]) expect(frameXyz(set, 1)).toEqual(own);
+      const otherwise = onPage([first, listed(second, shuffled(n, 3))]);
+      expect(furthest(resultsOf(asConformers(told(otherwise)), "as-conformers").molecules[0])).toBeLessThan(0.0005);
+      expect(furthest(joinedOf(otherwise).set)).toBeLessThan(0.0005);
+    }
   });
 });
 

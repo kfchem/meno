@@ -9,7 +9,7 @@ import { rmsd } from "../../ui/features/Workspace/workflow/rmsd";
 import { inOneOrder, orderedAs, type Placed } from "./atomOrder";
 import { listed, shuffled } from "./atomOrder.fixtures";
 import { standing, turned } from "./geometries.fixtures";
-import type { Molecule } from "./molecule";
+import { COORDINATION_BOND, type Molecule } from "./molecule";
 import { AROMATIC_BOND } from "./perception/kekule";
 import { writtenApart, writtenOf } from "./writtenForms";
 import { MOVED, writtenAs } from "./writtenForms.fixtures";
@@ -58,7 +58,7 @@ describe("a double bond and a charge written at another place of one system of b
     ["naphthalene", "C1=CC=C2C=CC=CC2=C1", [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], false],
     ["cyclooctatetraene, though no ring of six", "C1=CC=CC=CC=C1", [0, 1, 2, 3, 4, 5, 6, 7], true],
     ["acetate, its two C-O bonds", "CC(=O)[O-]", [1, 2, 3], true],
-  ])("%s, its bonds given as aromatic in one and as double and single in the other: as listed, and in another order each atom on itself", (_, smiles, among, eitherWay) => {
+  ])("%s, aromatic bonds (type 4) in one and double and single ones in the other: as listed, and in another order each atom on itself", (_, smiles, among, eitherWay) => {
     const m = standing(smiles);
     const aromatic: Molecule = { ...m, bonds: m.bonds.map((b) => (among.includes(b.a1) && among.includes(b.a2) ? { ...b, order: AROMATIC_BOND } : b)) };
     const shifted: Molecule = { ...m, bonds: m.bonds.map((b) => (among.includes(b.a1) && among.includes(b.a2) ? { ...b, order: (3 - b.order) as 1 | 2 } : b)) };
@@ -68,6 +68,23 @@ describe("a double bond and a charge written at another place of one system of b
       const found = orderedAs(one)(record);
       if ("why" in found) throw new Error(found.why);
       expect(rmsd(places(m), places(record, found.order))).toBeLessThan(0.0005);
+    }
+  });
+
+  it("a carbonyl on a metal written with a triple bond and with two double ones, a ligand's bond as a coordination bond: a metal's bonds say nothing of it", () => {
+    /** An iron with a carbonyl, an ammonia's nitrogen, a chlorine and a bromine: its bonds to the first two, and the carbonyl's own, of these orders. */
+    const iron = (carbonyl: number, co: number, amine: number): Molecule => ({
+      atoms: ([["Fe", 0, 0, 0], ["C", 1.05, 1.05, 1.05], ["O", 1.7, 1.7, 1.7], ["N", -1.2, -1.2, 1.2], ["Cl", 1.3, -1.3, -1.3], ["Br", -1.4, 1.4, -1.4]] as const).map(([el, x, y, z]) => ({ el, x, y, z })),
+      bonds: [[0, 1, carbonyl], [1, 2, co], [0, 3, amine], [0, 4, 1], [0, 5, 1]].map(([a1, a2, order]) => ({ a1, a2, order })),
+    });
+    const like = orderedAs(iron(1, 3, 1));
+    for (const other of [iron(2, 2, 1), iron(1, 3, COORDINATION_BOND), iron(2, 2, COORDINATION_BOND)]) {
+      expect(like(other)).toEqual({ order: own(6) });
+      for (let seed = 1; seed <= 4; seed++) {
+        const order = shuffled(6, seed);
+        const found = like(listed(other, order));
+        expect("order" in found && found.order.map((j) => order[j])).toEqual(own(6));
+      }
     }
   });
 

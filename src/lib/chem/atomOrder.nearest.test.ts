@@ -272,6 +272,15 @@ describe("of all the ways to match a molecule's atoms, none is nearer", () => {
   });
 });
 
+it("triethylamine and three waters in another arrangement: as near as the nearest of the 7776 right ways among all 497664, each tried once", () => {
+  const m = standing("CCN(CC)CC.O.O.O");
+  const [other, order] = [turned(m, 1), shuffled(31, 1)];
+  const found = orderedAs(m)(listed(other, order));
+  if ("why" in found) throw new Error(found.why);
+  expect(found.cut).toBeUndefined();
+  expect(rmsd(places(m), places(other, found.order.map((j) => order[j])))).toBeCloseTo(0.9011, 3);
+});
+
 describe("what a chemist would check besides", () => {
   /** A biaryl, both its rings flat, their planes `angle` apart: a chlorine and a methyl's carbon, or a fluorine, at the ortho places. */
   const biaryl = (angle: number): Molecule => {
@@ -302,6 +311,14 @@ describe("what a chemist would check besides", () => {
     expect(like(biaryl(100))).toEqual({ order: own(22) });
   });
 
+  it("an axis known to be stereogenic, its rings all but in one plane: 12 degrees apart it has a hand still, 3 degrees apart none", () => {
+    const like = orderedAs(biaryl(12), { axes: [[0, 11]] });
+    for (let seed = 1; seed <= 6; seed++) {
+      const taken = (angle: number) => "order" in like(listed(biaryl(angle), shuffled(22, seed)));
+      expect([12, 20, 3, -3, -12, -20].map(taken)).toEqual([true, true, true, true, false, false]);
+    }
+  });
+
   it("a meso compound: listed otherwise, itself again; and never matched as if its two centres were of one hand", () => {
     const ends = (hand: number) => built([["C"], ["C", 0], ["O", 0, 1, 1, 109.5], ["O", 1, 1, 0, 109.5, 2, 180], ["C", 0, 1, 1, 109.5, 2, 120], ["C", 1, 1, 0, 109.5, 3, 120 * hand], ["H", 0, 1, 1, 109.5, 2, -120], ["H", 1, 1, 0, 109.5, 3, -120 * hand], ["F", 4, 1, 0, 109.5, 1, 170], ["F", 5, 1, 1, 109.5, 0, 170]]);
     // (seen from each other's end, turned the same way they are of one hand, the other way of two)
@@ -325,6 +342,28 @@ describe("what a chemist would check besides", () => {
       bonds: ligands.map((_, i) => ({ a1: 0, a2: i + 1, order: 1 })),
     };
   };
+
+  it("an alkene side-on to an iron, turned about the iron by a quarter and by a half: one complex, its two carbons on their ring of three, not two ligands", () => {
+    /** An iron with a chlorine, a bromine, a fluorine and an iodine, and CH2=CF2 side-on, `turn` degrees about the line to its middle. */
+    const complex = (turn: number): Molecule => {
+      const [y, z] = [Math.cos((turn * Math.PI) / 180), Math.sin((turn * Math.PI) / 180)];
+      const ends = [["H", 1], ["F", -1]] as const;
+      const atoms: [string, number, number, number][] = [["Fe", 0, 0, 0], ["C", 2, 0.7 * y, 0.7 * z], ["C", 2, -0.7 * y, -0.7 * z], ["Cl", 0, 0, 2.2], ["Br", 0, 0, -2.3], ["F", -0.95, 1.65, 0], ["I", -1.3, -2.25, 0], ...ends.flatMap(([el, s]) => [0.9, -0.9].map((t): [string, number, number, number] => [el, 2.3, s * 1.24 * y - t * z, s * 1.24 * z + t * y]))];
+      return { atoms: atoms.map(([el, x, y, z]) => ({ el, x, y, z })), bonds: [[0, 1], [0, 2], [1, 2, 2], [0, 3], [0, 4], [0, 5], [0, 6], [1, 7], [1, 8], [2, 9], [2, 10]].map(([a1, a2, order = 1]) => ({ a1, a2, order })) };
+    };
+    const like = orderedAs(complex(45));
+    for (const turn of [45, 135, 225]) {
+      expect(like(complex(turn))).toEqual({ order: own(11) });
+      for (let seed = 1; seed <= 6; seed++) {
+        const order = shuffled(11, seed);
+        const found = like(listed(complex(turn), order));
+        if ("why" in found) throw new Error(found.why);
+        expect(found.unlike).toBeUndefined();
+        // (its two hydrogens, and its two fluorines, are alike)
+        expect(found.order.map((j) => order[j]).slice(0, 7)).toEqual(own(7));
+      }
+    }
+  });
 
   it("four different ligands round a copper, flat in one record and twisted in the other: each ligand itself, by its bonds", () => {
     const [flat, twisted] = [0, 30].map((t) => copper(["Cl", "Br", "F", "I"], t));
