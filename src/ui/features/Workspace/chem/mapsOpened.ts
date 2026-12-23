@@ -10,7 +10,7 @@
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { arrowEnds } from "../../../../lib/chem/reactionScheme";
 import type { Arrow, ArrowAtomMap, Drawn, Model } from "../store/types";
-import { mapRelinked, pageIndex, signatureOf } from "../utils/drawnLink";
+import { mapRelinked, pageIndex, renumbered, signatureOf } from "../utils/drawnLink";
 import { withoutMapsLeft } from "../utils/mapsCopied";
 import { leftOut } from "../utils/readNotes";
 import { mapAtoms, mapShows, mapStanding, reactionOf } from "./atomMap";
@@ -88,6 +88,17 @@ export function mapsOfOwnArrows(drawn: Drawn): Drawn {
   // (one alone with its map, that map's structures at its ends, and nothing on one of them - or it that much nearer: as most are)
   for (const [first, more] of alike.values())
     if (!more && stands.has(first.id) && (!loose.length || lead.get(first.id)! > ON_ONE || mapParts(first.atomMap, model).some((part) => !under(part, part.k)))) settled.set(first.id, first.atomMap);
+  // (nor is one in doubt that lies by a structure and its copy, each in a map of its own: a copy's arrow with the first's map leaves the
+  //  copy in none, and here the copy was mapped anew)
+  const inMaps = [0, 1].map((k) => mapped.flatMap((a) => [...new Set(idsOf(k ? a.atomMap.product : a.atomMap.reactant))]));
+  const times = inMaps.map((ids) => ids.reduce((n, id) => n.set(id, (n.get(id) ?? 0) + 1), new Map<number, number>()));
+  const eachMapped = (a: Mapped) =>
+    !loose.some((s) => s.numbered || mapParts(a.atomMap, model).some((part) => part.elements === s.elements)) &&
+    readBy(a).every((side, k) => {
+      const own = new Set(idsOf(k ? a.atomMap.product : a.atomMap.reactant));
+      return [...own].every((id) => times[k].get(id) === 1) && side.pieces.some((ids) => ids.some((id) => own.has(id))) && side.pieces.every((ids) => ids.every((id) => times[k].has(id)));
+    });
+  for (const [first, more] of alike.values()) if (!more && !settled.has(first.id) && eachMapped(first)) settled.set(first.id, first.atomMap);
   const left = mapped.filter((a) => !settled.has(a.id));
   const twins = (a: Mapped) => alike.get(names.get(a.id)!)!.some((b) => b !== a && (settled.get(b.id) === b.atomMap || (stands.has(b.id) && !settled.has(b.id))));
   const holds = new Map(left.map((a) => [a.id, holdsOwn(a, readBy(a), model, twins(a), () => shownBy(a), under)]));
@@ -432,11 +443,10 @@ function relinkedTo(map: ArrowAtomMap, to: ReadonlyMap<number, number>, model: M
   // (the copy's structures under the map's ids, an atom that is none of the map's under one no atom has)
   const was = new Map([...to].map(([id, found]) => [found, id]));
   const taken = wholeOf(to.values(), model);
-  const idOf = (id: number) => was.get(id) ?? -1 - id;
-  const renamed: Model = {
-    atoms: model.atoms.flatMap((a) => (taken.has(a.id) ? [{ ...a, id: idOf(a.id) }] : [])),
-    bonds: model.bonds.flatMap((b) => (taken.has(b.a) ? [{ ...b, a: idOf(b.a), b: idOf(b.b), ...(b.endpoints ? { endpoints: b.endpoints.map(idOf) } : {}) }] : [])),
-  };
+  const renamed = renumbered(
+    { atoms: model.atoms.filter((a) => taken.has(a.id)), bonds: model.bonds.filter((b) => taken.has(b.a)) },
+    new Map([...taken].map((id) => [id, was.get(id) ?? -1 - id])),
+  );
   if (signatureOf(renamed, mapAtoms(map)) !== map.drawnAs) return null;
   return mapRelinked(map, renamed, model, (id) => to.get(id)) ?? null;
 }

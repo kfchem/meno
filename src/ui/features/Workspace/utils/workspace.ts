@@ -480,8 +480,8 @@ function readWorkspaceNoting(text: string): Workspace | null {
   const style = r.style != null ? acceptStyleChoice(r.style) : undefined;
   const given = readDrawn(data, style ? pointFor(styleOf(style).bondLengthPt) : POINT);
   if (!given) return null;
-  // (an arrow's atom map of another arrow's structures, as releases before pasted one, set right: chem/mapsOpened)
-  const drawn = mapsOfOwnArrows(given);
+  // (one of an earlier form: an arrow's atom map of another arrow's structures, as a paste left it, set right - chem/mapsOpened)
+  const drawn = data.mapsOfEarlierForm === true ? mapsOfOwnArrows(given) : given;
   const rings: Record<string, boolean> = {};
   if (typeof r.aromaticRings === "object" && r.aromaticRings) {
     for (const [k, v] of Object.entries(r.aromaticRings)) if (typeof v === "boolean") rings[k] = v;

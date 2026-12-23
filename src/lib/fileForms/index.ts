@@ -11,6 +11,7 @@
 import { cageCentresMarked } from "./cageCentresMarked";
 import { conversationToolsAsOneTable } from "./conversationToolsAsOneTable";
 import { electronsAsRelations } from "./electronsAsRelations";
+import { mapsOfEarlierForm } from "./mapsOfEarlierForm";
 import { numbersAsKinds } from "./numbersAsKinds";
 import { setsFoundFromFrames } from "./setsFoundFromFrames";
 
@@ -35,12 +36,13 @@ const FORMS: Record<SavedKind, { first: number; converters: readonly Converter[]
     first: 1,
     // 1 to 2: a set's members kept by the file; 2 to 3: electron-pushing arrows as relations, and the page's counter of ids kept;
     // 3 to 4: a conversation's tools as one table of seven; 4 to 5: atom numbers as kinds - a drawn atom's map number shown, a map
-    // number a plain number; 5 to 6: a cage's stereocentre on a ring that looks flat, with its wedge or hashes
-    converters: [setsFoundFromFrames, electronsAsRelations, conversationToolsAsOneTable, numbersAsKinds, cageCentresMarked],
+    // number a plain number; 5 to 6: a cage's stereocentre on a ring that looks flat, with its wedge or hashes; 6 to 7: each arrow's atom
+    // map of its own structures
+    converters: [setsFoundFromFrames, electronsAsRelations, conversationToolsAsOneTable, numbersAsKinds, cageCentresMarked, mapsOfEarlierForm],
   },
   // 1 to 2: electron-pushing arrows as relations; 2 to 3: atom numbers as kinds; 3 to 4: a cage's stereocentre on a ring that looks flat,
-  // with its wedge or hashes
-  [RECORD]: { first: 1, converters: [electronsAsRelations, numbersAsKinds, cageCentresMarked] },
+  // with its wedge or hashes; 4 to 5: each arrow's atom map of its own structures
+  [RECORD]: { first: 1, converters: [electronsAsRelations, numbersAsKinds, cageCentresMarked, mapsOfEarlierForm] },
 };
 
 /** The form a kind is written in by this Meno. */

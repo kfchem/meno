@@ -1,7 +1,7 @@
 import { isElementSymbol } from "../../../../lib/roles/molblock";
 import { readStereo } from "../../../../lib/layout/drawn";
 import { drawingOf } from "../chem/drawing";
-import { keepsAny, statedOf } from "../configuration/kept";
+import { keepsAny, keptBondMoved, keptCentreMoved, statedOf } from "../configuration/kept";
 import { identityInputOf } from "../chem/identityOf";
 import { unitsOf, type GivenPlace, type IdentityInput } from "../../../../lib/chem/identity";
 import type { ArrowAtomMap, Model, Molecule3D } from "../store/types";
@@ -233,6 +233,25 @@ export function linkOf(m: Pick<Molecule3D, "drawnFrom" | "drawnAs">, model: Mode
   const { byId } = pageIndex(model);
   if (!ids.some((id) => byId.has(id))) return "gone";
   return m.drawnAs != null && signatureOf(model, ids) !== m.drawnAs ? "changed" : "live";
+}
+
+/**
+ * `part` with each atom under the id `to` gives it, in all that names an atom: a bond's ends, a wedge's narrow end, what a haptic bond
+ * binds, and the configuration kept at a centre or a bond, which names its neighbours - left as they were, a structure that states one
+ * would read as another. Every atom of `part` is in `to`.
+ */
+export function renumbered(part: Model, to: ReadonlyMap<number, number>): Model {
+  const id = (n: number) => to.get(n) ?? n;
+  return {
+    atoms: part.atoms.map(({ config, ...a }) => {
+      const kept = config && keptCentreMoved(config, to);
+      return { ...a, id: id(a.id), ...(kept ? { config: kept } : {}) };
+    }),
+    bonds: part.bonds.map(({ config, ...b }) => {
+      const kept = config && keptBondMoved(config, to);
+      return { ...b, a: id(b.a), b: id(b.b), ...(b.narrow != null ? { narrow: id(b.narrow) } : {}), ...(b.endpoints ? { endpoints: b.endpoints.map(id) } : {}), ...(kept ? { config: kept } : {}) };
+    }),
+  };
 }
 
 /**

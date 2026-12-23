@@ -688,21 +688,25 @@ schemes on one page each start at 1.
     set right as it opens (`chem/mapsOpened`). Where the numbers on the
     copy say of every atom which of the map's it is - one atom for each
     number, of its element, on its side - and the structures so found are
-    the map's bond for bond, the map is given the copy's atoms. A copy may
-    lie so close by the first that its arrow takes structures of both.
-    Whose are whose is then said by how they lie: a paste moves a reaction
-    as one, so each arrow's own lie from it as the first's do from the
-    first, to a hundredth of a bond, and where one such way leads every
-    arrow of one map to structures of its own, they are those, on one
-    another or not. Where none does - an arrow of them deleted, a
-    structure moved or changed - an arrow's own are those nearer its ends
-    by half a bond or more, with no other that may be their copy within a
-    bond of them. Else it is in doubt, and the map is left out, and said,
-    with the numbers it had put there, and the arrow offers *Atom map*:
-    the first's map too, where its structures and a copy's lie on one
-    another and one of the two arrows is gone, as the arrow left may be
-    either's. A map whose arrow takes its structures and no copy of them
-    is that arrow's, and is left as it was saved.
+    the map's bond for bond and in each configuration they state, the map
+    is given the copy's atoms. A copy may lie so close by the first that
+    its arrow takes structures of both. Whose are whose is then said by
+    how they lie: a paste moves a reaction as one, so each arrow's own lie
+    from it as the first's do from the first, to a hundredth of a bond,
+    and where one such way leads every arrow of one map to structures of
+    its own, they are those, on one another or not. Where none does - an
+    arrow of them deleted, a structure moved or changed - an arrow's own
+    are those nearer its ends by half a bond or more, with no other that
+    may be their copy within a bond of them. Else it is in doubt, and the
+    map is left out, and said, with the numbers it had put there, and the
+    arrow offers *Atom map*: the first's map too, where its structures and
+    a copy's lie on one another and one of the two arrows is gone, as the
+    arrow left may be either's. A map whose arrow takes its structures and
+    no copy of them is that arrow's, and is left as it was saved. So is
+    every map of a page where each structure and its copy are in a map of
+    their own: the copy was mapped anew. It is done once, for a page or a
+    copy of an earlier form (docs/FILE-IO.md, *Files saved by earlier
+    builds*): one saved since opens with each map as it is.
 - **Two drawings of one compound** (the end of one row, the start of the
   next) are two structures: only a map the chemist makes between them -
   both selected, *Atom map* - joins them into one scheme.

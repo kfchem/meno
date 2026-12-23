@@ -1505,9 +1505,11 @@ opens: it is converted to the form this build saves as it is read, once.
   | Workspace | 3 | 4 | a conversation's calls and answers said by its seven tools, each call moved as it was |
   | Workspace | 4 | 5 | each drawn atom with a map number shows it (`numberShown: "map"`), as the drawing showed it; what an atom, a molecule in 3D or a renumbered map held in a number's place - a locant, 4a (`mapText`, `mapTexts`, `texts`) - leaves: a map's numbers are plain numbers, the locants a kind of their own |
   | Workspace | 5 | 6 | in a cage, each stereocentre on a ring that looks flat, saved with a plain bond and said to be shown by the drawing (`stereoCentre`), gets the wedge or hashes that state the configuration it keeps (`config`), and is no longer said so; in a flat drawing kept under a chair (`flatKept`) as well |
+  | Workspace | 6 | 7 | nothing in the data: a page with a mapped reaction arrow has its arrows' maps gone through as it opens, each to be of the arrow's own structures (docs/ATOM-MAPPING.md, *A mapped reaction copied*) |
   | Record | 1 | 2 | the same as workspace 2 to 3, for the arrows a copy carries |
   | Record | 2 | 3 | the same as workspace 4 to 5, for the atoms, molecules and maps a copy carries |
   | Record | 3 | 4 | the same as workspace 5 to 6, for the structures a copy carries |
+  | Record | 4 | 5 | the same as workspace 6 to 7, for the arrows a copy carries |
 
   A workspace of form 3 also keeps the page's counter of ids (`nextId`),
   so an id is never given twice (docs/REFERENCES.md, *Ids*). A file of
@@ -1536,6 +1538,13 @@ opens: it is converted to the form this build saves as it is read, once.
   where the mark would point against the side the depth has the group on, or
   the group leaves the page by less than 10 degrees and its side is not sure:
   Clean-up draws and marks the H there.
+
+  Workspace 6 to 7 marks such a page and no more, as which map is whose is
+  read from the drawing: `chem/mapsOpened` does so as the page opens, once,
+  and the mark is not kept. A page of form 7 says by its form that each
+  arrow's map is its own, and opens with every map as it was saved: gone
+  through again, two reactions close together would be in doubt at every
+  opening.
 
 ### A step's jobs
 

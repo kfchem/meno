@@ -337,8 +337,8 @@ function readRecordNoting(text: string): Drawn | null {
   const bondPt = isNum(r.bondPt) && r.bondPt > 0 ? r.bondPt : undefined;
   const given = readDrawn(data, bondPt ? pointFor(bondPt) : POINT);
   if (!given) return null;
-  // (an arrow's atom map of another arrow's structures, as releases before pasted one, set right: chem/mapsOpened)
-  const drawn = mapsOfOwnArrows(given);
+  // (one of an earlier form: an arrow's atom map of another arrow's structures, as a paste left it, set right - chem/mapsOpened)
+  const drawn = data.mapsOfEarlierForm === true ? mapsOfOwnArrows(given) : given;
   // (a copy's PDFs and texts' sheets: a workspace's file keeps its own, apart)
   const pdfs = readPdfs(r.pdfs).map((p, i) => ({ ...p, id: i + 1 }));
   const sheets = readEach(r.sheets, (v) => {

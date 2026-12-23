@@ -6,14 +6,20 @@
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("../../../../lib/calc/workers", () => ({ readerClient: () => Promise.reject(new Error("no workers in tests")) }));
+import { watchConfiguration } from "../configuration/watch";
 import type { WorkspaceDocument } from "../document";
 import type { Arrow } from "../store/types";
+import { currentForm, RECORD, WORKSPACE } from "../../../../lib/fileForms";
+import { readRecord, recordText } from "../utils/copyPaste";
+import { partTaken } from "../utils/partTaken";
 import { leftOutSaid, noting } from "../utils/readNotes";
 import { readWorkspace, workspaceText } from "../utils/workspace";
 import { exportOf, mapAtoms, mapStanding, reactionOf } from "./atomMap";
 import files from "./testdata/mapsPasted.v0.1.37.json";
 import written from "./testdata/mapsPastedPages.v0.1.37.json";
-import { editing, mapsAfresh, mapsShown, mappedPage, numbersOn } from "./testdata/mappedPage";
+import stated from "./testdata/mapsPastedStated.v0.1.37.json";
+import { copied, editing, mapsAfresh, mapsShown, mappedPage, numbersOn, put, select } from "./testdata/mappedPage";
+import { schemeOf } from "./testdata/reactionStep";
 
 type Saved = { atoms: { id: number; el: string; x: number; y: number; map?: number }[]; arrows: (Arrow & { atomMap?: { shown: boolean } })[] } & Record<string, unknown>;
 
@@ -27,6 +33,8 @@ function opened(saved: unknown) {
   const in3d = d.arrows.map((a) => "map" in exportOf(e.st(), { arrow: a.id }));
   return { e, d, maps, in3d, left: value!.leftOut?.copiedMap ?? left.copiedMap ?? 0 };
 }
+/** `text` as saved in the form before a page said that each arrow's map is its own, or in an earlier one. */
+const inForm = (text: string, version = 6) => JSON.stringify({ ...JSON.parse(text), version });
 /** Each arrow's map's atoms, and those of the structures the arrow takes. */
 const itsOwn = (d: WorkspaceDocument) =>
   d.arrows.every((a) => {
@@ -131,6 +139,73 @@ describe("a workspace the release saved with a mapped reaction pasted", () => {
   });
 });
 
+/**
+ * Pages the release's own code wrote, of made-up reactions whose structures state a configuration - stereocentres, in a chain and on a ring, a
+ * double bond's E or Z, an axis, an odd cumulene's ends - each kept by the ids of the atoms round it: a mapped reaction, its copy, a second
+ * copy of it, and the copy's copy within a bond of the first. Each atom stands with what it is: the atom of the first page it is a copy of,
+ * and the paste it came with (0 for the first). The four arrows' maps are the first one's, held once.
+ */
+describe("pages of copies as the release wrote them, their structures' configurations kept", () => {
+  type Page = Record<string, unknown> & { row: string; atoms: [number, string, number, number, number, number, object][]; arrows: Arrow[]; map: NonNullable<Arrow["atomMap"]> };
+  const pages = stated as unknown as Page[];
+
+  it.each(pages.map((p) => [p.row, p] as const))("%s: each copy has its own map", (_row, { row: _, map, ...p }) => {
+    const configured = p.atoms.filter((a) => "config" in a[6]).length + (p.bonds as object[]).filter((b) => "config" in b).length;
+    expect(configured).toBeGreaterThan(3);
+    const page = opened({
+      ...p,
+      atoms: p.atoms.map(([id, el, x, y, , , more]) => ({ id, el, x, y, r: 0.9, numberShown: "map", ...more })),
+      arrows: p.arrows.map((a) => ({ ...a, atomMap: map })),
+      pluses: [],
+    });
+    const { d } = page;
+    // (atom by atom: that one of the copy which is of the first page's atom the map names)
+    const ofPaste = (n: number) => new Map(p.atoms.flatMap(([id, , , , of, paste]) => (paste === n ? [[of, id] as const] : [])));
+    d.arrows.forEach((a, n) =>
+      ([[map.reactant, a.atomMap!.reactant], [map.product, a.atomMap!.product]] as const).forEach(([first, own]) => expect(own.drawnFrom).toEqual(first.drawnFrom.map((id) => (id == null ? null : ofPaste(n).get(id))))),
+    );
+    expect([page.left, page.maps.includes("changed"), pairsAgree(d)]).toEqual([0, false, true]);
+    const again = opened(workspaceText(page.e.st()));
+    expect([again.left, again.d.arrows.map((a) => a.atomMap)]).toEqual([0, d.arrows.map((a) => a.atomMap)]);
+  });
+});
+
+describe("a copied reaction whose structures state a configuration", () => {
+  /** (E)-pent-3-en-2-ol hydrogenated, mapped, and its copy with the first one's map, as the release left it: the file, its copy's atoms changed by `change`. */
+  const saved = (change: (atoms: Set<number>, file: Saved) => void = () => {}) => {
+    const { model, arrows } = schemeOf(["C[C@H](O)/C=C/C", "C[C@H](O)CCC"], [6]);
+    const e = editing();
+    const stop = watchConfiguration(e.store, e.doc);
+    e.st().pasteModel({ ...model, arrows: arrows.map((a) => ({ ...a, atomMap: { ...a.atomMap!, shown: true } })) });
+    select(e, atomsOf(e.now()), [e.now().arrows[0].id]);
+    const { atoms } = put(e, copied(e));
+    stop();
+    const file = JSON.parse(workspaceText(e.st())) as Saved & { bonds: { a: number; stereo?: string }[] };
+    // (a centre on each side, and the double bond)
+    expect(e.now().model.atoms.filter((a) => a.config).length + e.now().model.bonds.filter((b) => b.config).length).toBe(6);
+    Object.assign(file, { version: 6 });
+    file.arrows[1].atomMap = file.arrows[0].atomMap;
+    change(new Set(atoms), file);
+    return opened(file);
+  };
+
+  it("the copy has its own map, each atom under the number it shows", () => {
+    const page = saved();
+    const [first, copy] = page.d.arrows.map((a) => [...mapAtoms(a.atomMap!)]);
+    expect([page.maps, page.left, page.in3d, itsOwn(page.d), pairsAgree(page.d)]).toEqual([["ready", "ready"], 0, [true, true], true, true]);
+    expect([first, copy].map((ids) => numbersOn(page.d, ids))).toEqual(Array(2).fill([1, 2, 3, 4, 5, 6, 1, 2, 3, 4, 5, 6]));
+    expect(new Set([...first, ...copy]).size).toBe(24);
+  });
+
+  it("the copy is another structure, its wedges turned over since: no map, and it is said", () => {
+    const page = saved((copy, file) => {
+      for (const b of (file as unknown as { bonds: { a: number; stereo?: string }[] }).bonds) if (copy.has(b.a) && (b.stereo === "up" || b.stereo === "down")) b.stereo = b.stereo === "up" ? "down" : "up";
+      for (const a of file.atoms) if (copy.has(a.id)) delete (a as { config?: unknown }).config;
+    });
+    expect([page.maps, page.left]).toEqual([["ready", "none"], 1]);
+  });
+});
+
 describe("a copy put down by the first, whose arrow takes structures of both", () => {
   /** "a scheme copied", its copy moved to `by` from the first: each of the four maps by whose atoms it holds, after `change`. */
   const by = (x: number, y: number, change: (file: Saved) => void = () => {}) => {
@@ -226,16 +301,100 @@ describe("pages of copies as the release wrote them, each atom and arrow known",
   ];
 
   it.each(pages.map((p, i) => [p.did, i] as const))("%s (%i)", (_did, i) => {
-    const { d, left } = opened(savedOf(pages[i]));
+    const { e, d, left } = opened(savedOf(pages[i]));
     const is = whose(d, pages[i]);
     expect(is.join(" ")).toBe(known[i]);
     expect(left).toBe(is.filter((w) => w === "none").length);
     expect(pairsAgree({ ...d, arrows: d.arrows.filter((a) => mapStanding(a, d.model) !== "changed") })).toBe(true);
+    // (saved and opened again, and once more: every map as it is, and nothing more to say)
+    let text = workspaceText(e.st());
+    for (let k = 0; k < 2; k++) {
+      const again = opened(text);
+      expect([again.left, whose(again.d, pages[i]).join(" "), again.d.arrows.map((a) => a.atomMap), mapsShown(again.d)]).toEqual([0, known[i], d.arrows.map((a) => a.atomMap), mapsShown(d)]);
+      text = workspaceText(again.e.st());
+    }
+  });
+});
+
+describe("a page and a copy saved in this form, each arrow's map its own", () => {
+  /** A mapped scheme of `steps`, and its copy `by` from it; and how the page's maps are when it is opened from `text`: whose each is, what was said. */
+  const near = (steps: number, by: readonly [number, number]) => {
+    const e = editing(mappedPage(steps, { solids: false }).d);
+    select(e, atomsOf(e.now()), e.now().arrows.map((a) => a.id));
+    const part = copied(e);
+    const to = <T extends { x: number; y: number }>(o: T): T => ({ ...o, x: o.x + by[0], y: o.y + by[1] });
+    e.st().pasteModel({ ...part, atoms: part.atoms.map(to), arrows: part.arrows!.map(to) });
+    return e;
+  };
+  const mapsOf = (d: WorkspaceDocument) => d.arrows.map((a) => a.atomMap);
+  /** On one another, within a bond, a bond, and well apart. */
+  const BY = [[0.3, 0.3], [0.6, -2.3], [1.8, 0], [0, 1.8], [0, 3], [0, -3], [2, -5], [0, 6]] as const;
+
+  it("opens with each map as it is, a mapped reaction and its copy within a bond of one another too, however often it is saved and opened", () => {
+    for (const steps of [1, 2])
+      for (const by of BY) {
+        const e = near(steps, by);
+        const first = workspaceText(e.st());
+        let text = first;
+        for (let k = 0; k < 3; k++) {
+          const page = opened(text);
+          expect([page.maps, page.left, mapsOf(page.d)], `${steps}, ${by}`).toEqual([Array(2 * steps).fill("ready"), 0, mapsOf(e.now())]);
+          text = workspaceText(page.e.st());
+        }
+        expect(JSON.parse(text)).toEqual(JSON.parse(first));
+      }
+  });
+
+  it("the same picture saved before: a copy's arrow with the first's map is given its own, and maps that are each arrow's own stay", () => {
+    for (const version of [5, 6])
+      for (const steps of [1, 2])
+        for (const by of BY) {
+          const e = near(steps, by);
+          const file = JSON.parse(inForm(workspaceText(e.st()), version)) as Saved;
+          const right = opened(file);
+          expect([right.left, mapsOf(right.d)], `right: ${version}, ${steps}, ${by}`).toEqual([0, mapsOf(e.now())]);
+          file.arrows.forEach((a, i) => (a.atomMap = file.arrows[i % steps].atomMap));
+          expect(JSON.stringify(mapsOf(e.now()))).not.toBe(JSON.stringify(file.arrows.map((a) => a.atomMap)));
+          const page = opened(file);
+          expect([page.maps, page.left, mapsOf(page.d)], `the first's: ${version}, ${steps}, ${by}`).toEqual([Array(2 * steps).fill("ready"), 0, mapsOf(e.now())]);
+        }
+  });
+
+  it("a copy's record the same: as it is in this form, gone through in one before", () => {
+    for (const by of BY) {
+      const e = near(1, by);
+      select(e, atomsOf(e.now()), e.now().arrows.map((a) => a.id));
+      const text = recordText(partTaken(e.st())!.part);
+      const read = readRecord(text)!;
+      expect([read.leftOut, read.arrows!.map((a) => a.atomMap)], String(by)).toEqual([undefined, mapsOf(e.now())]);
+      expect(JSON.parse(recordText(read))).toEqual(JSON.parse(text));
+      for (const version of [3, 4]) {
+        const old = JSON.parse(inForm(text, version)) as Saved;
+        old.arrows[1].atomMap = old.arrows[0].atomMap;
+        const back = readRecord(JSON.stringify(old))!;
+        expect([back.leftOut, back.arrows!.map((a) => a.atomMap)], `${version}, ${by}`).toEqual([undefined, mapsOf(e.now())]);
+      }
+    }
+  });
+
+  it("nothing in the file or the copy says that its maps were gone through: only the form", () => {
+    const page = opened(files["a scheme copied"]);
+    const text = workspaceText(page.e.st());
+    select(page.e, atomsOf(page.d), page.d.arrows.map((a) => a.id));
+    const record = recordText(partTaken(page.e.st())!.part);
+    const now = editing(page.d);
+    expect(Object.keys(JSON.parse(text))).toEqual(Object.keys(JSON.parse(workspaceText(now.st()))));
+    for (const [saved, kind] of [[text, WORKSPACE], [record, RECORD]] as const) {
+      expect(saved).not.toMatch(/earlier/i);
+      expect(JSON.parse(saved).version).toBe(currentForm(kind));
+    }
+    expect(Object.keys(readRecord(inForm(record, 4))!)).not.toContain("mapsOfEarlierForm");
+    expect(Object.keys(readWorkspace(inForm(text))!)).not.toContain("mapsOfEarlierForm");
   });
 });
 
 describe("a map that is its arrow's stays as it was saved", () => {
-  const saved = (d: WorkspaceDocument) => workspaceText(editing(d).st());
+  const saved = (d: WorkspaceDocument) => inForm(workspaceText(editing(d).st()));
   const same = (d: WorkspaceDocument) => {
     const page = opened(saved(d));
     expect(page.left).toBe(0);
