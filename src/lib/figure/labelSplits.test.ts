@@ -22,6 +22,8 @@ describe("the ways a turned label can be split", () => {
     expect(labelSplits("(MeO)2OP")).toEqual([["(MeO)2", "O", "P"]]);
     expect(labelSplits("Ph-O")).toEqual([["Ph", "-", "O"]]);
     expect(labelSplits("2-NaphHN")).toContainEqual(["2-Naph", "H", "N"]);
+    // (an azide's N3, and a 2-naphthyl: the digits between them are not one count)
+    expect(labelSplits("N32-NaphOC")).toContainEqual(["N3", "2-Naph", "O", "C"]);
   });
 
   it("none where a letter names nothing, or a bracket is not closed", () => {
@@ -59,6 +61,9 @@ describe("a turned label two compounds are written as", () => {
   it("is not said of a label read as it is written: NPrSiO2Me right of its bond", () => {
     expect(readAs("NPrSiO2Me", -30)).not.toHaveProperty("unsure");
     expect(said("NiPrSO2Me", -30)).toEqual([]);
+    // (nor of a thiocyanate, though its letters turned round are an isothiocyanate's)
+    expect(said("SCN", -30)).toEqual([]);
+    expect(said("NCO", -30)).toEqual([]);
   });
 });
 
@@ -76,6 +81,14 @@ describe("a label written one way for one compound", () => {
     // (TBDPSO splits as TBDPS and O, and as TBD, P, S and O, which names no group)
     expect(labelSplits("TBDPSO").length).toBeGreaterThan(1);
     expect(otherReadings("TBDPSO", "OTBDPS")).toEqual([]);
+    try {
+      // (PhO given as a phenoxy's name, its bond at the O: PhOH2C is CH2 and PhO, and C, H2, O and Ph - one compound)
+      setCustomAbbreviations([{ label: "PhO", smiles: "*Oc1ccccc1", name: "phenoxy" }]);
+      expect(labelSplits("PhOH2C").length).toBeGreaterThan(1);
+      expect(otherReadings("PhOH2C", "CH2OPh")).toEqual([]);
+    } finally {
+      setCustomAbbreviations([]);
+    }
   });
 });
 

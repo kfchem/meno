@@ -8,6 +8,7 @@
 import { abbreviationStructure, bondedAbbreviationStructure, labelUnitNames } from "../chem/abbreviations";
 import { ELEMENTS } from "../chem/elements";
 import { constitutionKey } from "../chem/identity";
+import { hydrogenCounts } from "../chem/perception/hydrogens";
 import { HELD_NAME } from "../layout/names";
 
 /** The most ways one text is split: far more than any label has. */
@@ -71,14 +72,12 @@ export function labelSplits(text: string): string[][] {
 function groupKey(label: string): string | null {
   const g = bondedAbbreviationStructure(label) ?? abbreviationStructure(label);
   if (g?.attach.length !== 1) return null;
-  return constitutionKey({
-    atoms: [
-      ...g.atoms.map((a) => ({ el: a.isotope ? `${a.isotope}${a.el}` : a.el, ...(a.charge ? { charge: a.charge } : {}), ...(a.hs != null ? { hs: a.hs } : {}) })),
-      // (where its bond is: a group is the same only bonded by the same atom)
-      { el: "*" },
-    ],
-    bonds: [...g.bonds.map((b) => ({ a: b.a1, b: b.a2, order: b.order })), { a: g.attach[0], b: g.atoms.length, order: 1 }],
-  });
+  // (where its bond is: a group is the same only bonded by the same atom)
+  const atoms = [...g.atoms.map((a) => ({ el: a.el, ...(a.charge ? { charge: a.charge } : {}), ...(a.hs != null ? { hs: a.hs } : {}) })), { el: "*" }];
+  const bonds = [...g.bonds.map((b) => ({ a: b.a1, b: b.a2, order: b.order })), { a: g.attach[0], b: g.atoms.length, order: 1 }];
+  // (each atom's hydrogens counted where the label leaves them open: one writing of a group may state them, another not)
+  const hydrogens = hydrogenCounts(atoms, bonds);
+  return constitutionKey({ atoms: atoms.map((a, i) => ({ ...a, el: g.atoms[i]?.isotope ? `${g.atoms[i].isotope}${a.el}` : a.el, hs: hydrogens[i] })), bonds });
 }
 
 /**
