@@ -492,6 +492,25 @@ function contractAbbreviations(
     const head = atoms.find((a) => a.id === idOf(ends[0] ?? g.atoms[0]));
     if (!head) continue;
     const ids = new Map(g.atoms.map((a, k) => [idOf(a), k]));
+    // (its bonds out to a pi system's star of it, bound through all that system's atoms - ENDPTS - by the drawing's
+    // atoms at each end, with the system's atoms by their place in the structure)
+    const piOf = new Map<string, number[]>();
+    for (const i of crossing) {
+      const cb = ct.bonds[i];
+      if (cb.endpoints?.length && cb.endpoints.every((e) => inside.has(e))) piOf.set(`${idOf(cb.a1)}-${idOf(cb.a2)}`, cb.endpoints.map((e) => g.atoms.indexOf(e)));
+    }
+    // (one bonded twice to the same atom - a ring closed by it alone, a residue of a cyclic dipeptide - stays drawn out: under its label
+    // two bonds would join the same two atoms)
+    const reached = new Map<number, boolean>();
+    const twice = bonds.some((b) => {
+      if (ids.has(b.a) === ids.has(b.b)) return false;
+      const outer = ids.has(b.a) ? b.b : b.a;
+      const pi = piOf.has(`${b.a}-${b.b}`);
+      const again = reached.has(outer) && !(pi && reached.get(outer));
+      reached.set(outer, pi);
+      return again;
+    });
+    if (twice) continue;
     const structure: AbbreviationStructure = {
       atoms: g.atoms.map((a) => {
         const at = atoms.find((x) => x.id === idOf(a))!;
@@ -500,18 +519,9 @@ function contractAbbreviations(
       bonds: [],
       attach: ends.map((a) => g.atoms.indexOf(a)),
     };
-    // which way its first bond out goes, to turn it by when it is expanded
-    const out = crossing[0] != null ? ct.bonds[crossing[0]] : undefined;
-    const outside = out ? atoms.find((x) => x.id === idOf(inside.has(out.a1) ? out.a2 : out.a1)) : undefined;
-    if (outside) structure.toward = { x: outside.x - head.x, y: outside.y - head.y };
-    // (its bonds out to a pi system's star of it, bound through all that system's atoms - ENDPTS - by the drawing's
-    // atoms at each end, with the system's atoms by their place in the structure)
-    const piOf = new Map<string, number[]>();
-    for (const i of crossing) {
-      const cb = ct.bonds[i];
-      if (cb.endpoints?.length && cb.endpoints.every((e) => inside.has(e))) piOf.set(`${idOf(cb.a1)}-${idOf(cb.a2)}`, cb.endpoints.map((e) => g.atoms.indexOf(e)));
-    }
     const bondedThrough = new Set<number>();
+    // (the atom each bond out leaves by, and the one it goes to, in the order of the drawing's bonds)
+    const ways: { from: number; to: number }[] = [];
     for (let k = bonds.length - 1; k >= 0; k--) {
       const b = bonds[k];
       const ia = ids.get(b.a);
@@ -535,10 +545,16 @@ function contractAbbreviations(
           continue;
         }
         if (pi) bondedThrough.add(outer);
+        ways.unshift({ from: ids.get(inner)!, to: outer });
         const { endpoints: _endpoints, attach: _attach, coordination: _coordination, ...plain } = b;
         bonds[k] = { ...(pi ? plain : b), ...(ia != null ? { a: head.id } : { b: head.id }), ...(b.narrow === inner ? { narrow: head.id } : {}) };
       }
     }
+    // (a group is left by its `attach` in the order of the drawing's bonds out, which a file need not list them in)
+    structure.attach = [...ways.map((w) => w.from), ...structure.attach.filter((at) => !ways.some((w) => w.from === at))];
+    // which way its first bond out goes, to turn it by
+    const outside = ways.length ? atoms.find((x) => x.id === ways[0].to) : undefined;
+    if (outside) structure.toward = { x: outside.x - head.x, y: outside.y - head.y };
     for (let k = atoms.length - 1; k >= 0; k--) {
       if (ids.has(atoms[k].id) && atoms[k].id !== head.id) atoms.splice(k, 1);
     }

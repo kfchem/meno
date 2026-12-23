@@ -23,7 +23,7 @@ import type { Model } from "../store/types";
 import { drawingOf, readAs, undrawnHydrogens } from "./drawing";
 import { ofTheStructure } from "../../../../lib/chem/perception/graph";
 import { piSystems, unreadWedges } from "./engineLayout";
-import { placedAbbreviation } from "../../../../lib/chem/abbreviationPlace";
+import { heldAsItLies, placedAbbreviation } from "../../../../lib/chem/abbreviationPlace";
 import { reversedLabel } from "../../../../lib/chem/abbreviations";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { isElementSymbol } from "../../../../lib/roles/molblock";
@@ -163,14 +163,15 @@ export function withGroups(input: IdentityInput, part: Model): IdentityInput {
  * `part` with each label that stands for atoms drawn out as those atoms -
  * those it holds (`abbrev`, as Clean-up writes a group by its label), else
  * the dictionary's - the labelled atom become the one it is attached by,
- * where the label is: so the structure as identity reads it whether a group
+ * where the label is, each bond out leaving from the atom it leaves by: so the structure as identity reads it whether a group
  * is written by its label or drawn out. Not laid out among the drawing, as
  * *Expand abbreviation* lays it out: only what each configuration says is
  * read from where atoms are, and turned whole a group's say the same. A
  * label Meno does not know stays as it is. A double bond into a label -
  * NBoc on a C=N - states no E or Z: the label shows no side, and the group
  * lies on one only because it has to lie somewhere; but a group the label
- * holds as it was drawn (`abbrev`) keeps the side it was drawn on. `from`,
+ * holds as it was drawn (`abbrev`) keeps the side it was drawn on, turned
+ * with its bond as *Expand abbreviation* turns it. `from`,
  * where given, is told each atom drawn out of a label, by its id, the
  * label's atom's id: the atom it is drawn in on the page.
  */
@@ -182,7 +183,7 @@ export function labelsDrawnOut(part: Model, from?: Map<number, number>): Model {
   // (the atoms a label Meno has the group of was drawn out at)
   const laidOut = new Set<number>();
   for (const a of part.atoms) {
-    const bond = a.abbrev ? undefined : part.bonds.find((b) => b.a === a.id || b.b === a.id);
+    const bond = part.bonds.find((b) => b.a === a.id || b.b === a.id);
     const other = bond && part.atoms.find((x) => x.id === (bond.a === a.id ? bond.b : bond.a));
     // (a label of one element and its H - OH, HO, SH, NH2, H2N - is that element, where its bonds leave it as many H)
     const one = a.abbrev || isElementSymbol(a.el) ? null : elementWithHydrogens(a.el);
@@ -206,7 +207,7 @@ export function labelsDrawnOut(part: Model, from?: Map<number, number>): Model {
         return n ? [{ x: n.x - a.x, y: n.y - a.y }] : [];
       }),
     );
-    const s = a.abbrev ?? (isElementSymbol(a.el) ? null : (placed(a.el) ?? (fromRight ? placed(reversedLabel(a.el)) : null)));
+    const s = a.abbrev ? heldAsItLies(a.abbrev, other && { x: other.x - a.x, y: other.y - a.y }) : isElementSymbol(a.el) ? null : (placed(a.el) ?? (fromRight ? placed(reversedLabel(a.el)) : null));
     if (!s?.atoms.length) {
       atoms.push(a);
       continue;
@@ -214,6 +215,13 @@ export function labelsDrawnOut(part: Model, from?: Map<number, number>): Model {
     const head = s.attach[0] ?? 0;
     if (!a.abbrev) laidOut.add(a.id);
     const ids = s.atoms.map((_, k) => (k === head ? a.id : next--));
+    // (each bond out from the atom it leaves by, in the order of the bonds: a residue between two amides, from its N and from its C=O)
+    let way = 0;
+    for (const [i, b] of bonds.entries()) {
+      if (b.a !== a.id && b.b !== a.id) continue;
+      const to = ids[s.attach[way++] ?? head];
+      if (to !== a.id) bonds[i] = { ...b, ...(b.a === a.id ? { a: to } : { b: to }), ...(b.narrow === a.id ? { narrow: to } : {}) };
+    }
     for (const id of ids) if (id !== a.id) from?.set(id, a.id);
     s.atoms.forEach(({ x, y, ...chem }, k) => atoms.push({ ...chem, id: ids[k], x: a.x + x, y: a.y + y, r: a.r }));
     for (const b of s.bonds) {

@@ -19,6 +19,7 @@ import { drawingOf, readAs, undrawnHydrogens } from "./drawing";
 import { sameAtomsHeld } from "./atomsHeld";
 import { layoutJob, nextFree, overlapsMade, OverlapsRefused, relayoutFrom, segmentsCross, statedOf, stereoOf, withSugarsAsAsked, type LayoutJob } from "./engineLayout";
 import { givenKept } from "./givenKept";
+import { heldWaysKept } from "./heldGroup";
 import { withHydrogensAsAsked } from "./hydrogensAsked";
 import { openDoubleBonds, openRuns, readStereo } from "../../../../lib/layout/drawn";
 import { compared, type Said } from "../../../../lib/chem/perception/stereo/compare";
@@ -139,11 +140,14 @@ export function piecesAsked(model: Model, around: number | Iterable<number> | nu
 
 /** Some of a structure: these atoms, and the bonds between them. */
 export function partOf(model: Model, ids: Set<number>): Model {
-  // (a haptic bond whose ring is not all in the part binds none in it)
-  return endpointsHeld({
-    atoms: model.atoms.filter((a) => ids.has(a.id)),
-    bonds: model.bonds.filter((b) => ids.has(b.a) && ids.has(b.b)),
-  });
+  // (a haptic bond whose ring is not all in the part binds none in it; a residue under its label, taken with only what is at its C=O,
+  //  still bonded by that: chem/heldGroup)
+  return endpointsHeld(
+    heldWaysKept(model, {
+      atoms: model.atoms.filter((a) => ids.has(a.id)),
+      bonds: model.bonds.filter((b) => ids.has(b.a) && ids.has(b.b)),
+    }),
+  );
 }
 
 /**

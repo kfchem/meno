@@ -750,7 +750,10 @@ What is left before the editor counts as finished, and in what order, is in
   layout by Meno's own engine (`src/lib/layout`), run in a web worker
   (`chem/layoutWorker.ts`), what it is given read out of the drawing
   (`chem/engineLayout.ts`, `lib/layout/drawn.ts`), and the drawing made of
-  its answer held to the structure's own atoms (`chem/atomsHeld.ts`). A
+  its answer held to the structure's own atoms (`chem/atomsHeld.ts`) and
+  to the configurations it said (`chem/stereoOf.ts`), a group held under a
+  label among them (`chem/heldGroup.ts`; how such a group lies now, for
+  every reader of it, `lib/chem/abbreviationPlace.ts#heldAsItLies`). A
   structure's identity
   (`lib/chem/identity`) is worked out in a web worker of its own
   (`chem/identityWorker.ts`, asked through `chem/identityOff.ts`), each

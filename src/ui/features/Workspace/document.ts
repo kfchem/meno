@@ -11,7 +11,7 @@ import { numbersWith, type AtomNumberKind, type AtomNumbersShown } from "./utils
 import { groupsHolding, kindToShow, numbersSettled, type NumberGroup } from "./utils/drawnNumbers";
 import { createDocument, type DocumentStore } from "../../../lib/doc";
 import { bondChem, chemistry, setValenceOrder, type AtomChem } from "../../../lib/chem/molecule";
-import { placedAbbreviation, placedStructure } from "../../../lib/chem/abbreviationPlace";
+import { heldAsItLies, placedAbbreviation, placedStructure } from "../../../lib/chem/abbreviationPlace";
 import { abbreviationStructure } from "../../../lib/chem/abbreviations";
 import type { GroupStructure } from "../../../lib/chem/ligands";
 import { isElementSymbol } from "../../../lib/roles/molblock";
@@ -35,6 +35,7 @@ import { numbers3d, pageMaps, pageSchemes, sameMap, schemeOfMap, sideMolecules, 
 import { joinedAdded, joinedStructures, joinsSettled, separatedStructures } from "./utils/joinedParts";
 import { etaHeld } from "./chem/eta";
 import { wedgesHeld } from "./chem/drawing";
+import { heldSaying, heldWaysKept, saySame } from "./chem/heldGroup";
 import { openAtLabel } from "./chem/openAtLabel";
 import { crossingsHeld, crossingsRemapped, gapsLaid, movingNow, orderedCrossing, withMarks, type LaidGaps } from "./chem/crossings";
 import { labelSidesKept } from "./utils/labelSide";
@@ -253,7 +254,10 @@ export function createWorkspaceDocument(
   // bonds it copies - the lists a drawing's edit makes anew, not those it
   // shares with the step before; the maintainer, 2026-10-13)
   const made = createDocument<WorkspaceDocument>(doc, {
-    settle: (next, before) => {
+    settle: (edited, before) => {
+      // (each bond out of a group under its label by the atom it left by, as the label's bonds come and go: chem/heldGroup)
+      const model = before ? heldWaysKept(before.model, edited.model) : edited.model;
+      const next = model === edited.model ? edited : { ...edited, model };
       const extentOf = extentIn?.(next);
       const held = heldSettled(next, before, extentOf);
       // (members as the edit leaves them, then each frame its members' room - where none is being dragged: workflow/fitFrames)
@@ -519,6 +523,12 @@ export function moveAtom(
   const next = atoms.slice();
   next[index] = { ...atom, x, y };
   return { ...doc, model: { atoms: next, bonds: doc.model.bonds } };
+}
+
+/** The groups the labels at some atoms hold as they were drawn (`Atom.abbrev`), by the atom's id, put in place of those they held. */
+export function withHeldGroups(doc: WorkspaceDocument, groups: ReadonlyMap<number, NonNullable<AtomChem["abbrev"]>>): WorkspaceDocument {
+  if (!groups.size) return doc;
+  return { ...doc, model: { ...doc.model, atoms: doc.model.atoms.map((a) => (groups.has(a.id) ? { ...a, abbrev: groups.get(a.id)! } : a)) } };
 }
 
 /**
@@ -863,6 +873,12 @@ export function relayout(doc: WorkspaceDocument, change: Relayout): WorkspaceDoc
     }
   }
   if (!changed) return doc;
+  // (the groups labels hold as they were drawn say what they said: chem/heldGroup)
+  const said = heldSaying(doc.model, { atoms, bonds });
+  if (said.atoms !== atoms) {
+    atoms.splice(0, atoms.length, ...said.atoms);
+    bonds.splice(0, bonds.length, ...said.bonds);
+  }
   // (a square-planar centre laid out with no arrangement given: marked "which donors are next to each other is not given", while
   // its neighbours lie round it as they do now - docs/LAYOUT-2D.md, *A metal with four bonds*)
   for (const [i, a] of atoms.entries()) {
@@ -958,19 +974,16 @@ export function expandAbbreviation(doc: WorkspaceDocument, id: number, group?: G
   // (bonded to one atom that is bonded to nothing else - one atom itself, not a label for more - laid out as the molecule's end: a
   // tert-butyl on tert-butanol's O, four ends, the upright cross Clean-up draws, not a group's trident)
   const end = all.length === 1 && out && !doc.model.bonds.some((b) => b !== touching[0] && (b.a === out.id || b.b === out.id)) && oneAtom(out);
-  const s = group ? placedStructure(group, inward, NOMINAL_BOND_LENGTH, !end) : (a.abbrev ?? placedAbbreviation(a.el, inward, NOMINAL_BOND_LENGTH, !end));
+  // (one held as it was drawn, as it lies now: turned with its bond out)
+  const s = group ? placedStructure(group, inward, NOMINAL_BOND_LENGTH, !end) : a.abbrev ? heldAsItLies(a.abbrev, now) : placedAbbreviation(a.el, inward, NOMINAL_BOND_LENGTH, !end);
   if (!s || !s.atoms.length) return doc;
-  // a file's: turned by as much as its bond out has turned since
-  const turn = a.abbrev && s.toward && now ? ownMath.atan2(now.y, now.x) - ownMath.atan2(s.toward.y, s.toward.x) : 0;
-  const cos = ownMath.cos(turn);
-  const sin = ownMath.sin(turn);
   const head = s.attach[0] ?? 0;
   let nextId = doc.nextId;
   const ids = s.atoms.map((_, k) => (k === head ? id : nextId++));
-  const laid = s.atoms.map((p) => ({ x: a.x + p.x * cos - p.y * sin, y: a.y + p.x * sin + p.y * cos }));
+  const laid = s.atoms.map((p) => ({ x: a.x + p.x, y: a.y + p.y }));
   // (set down in free space - clear of the drawing's atoms, bonds and labels, out of the label's own ring - turned, or mirrored, only where
   // it is not as it was laid out: utils/expandPlace)
-  const placed = (() => {
+  const free = (() => {
     if (s.attach.length > 1 || s.haptic?.length) return laid;
     const group = laid.filter((_, k) => k !== head);
     if (!group.length) return laid;
@@ -994,7 +1007,7 @@ export function expandAbbreviation(doc: WorkspaceDocument, id: number, group?: G
       return { x: h.x + x * ownMath.cos(t.turn) - y * ownMath.sin(t.turn), y: h.y + x * ownMath.sin(t.turn) + y * ownMath.cos(t.turn) };
     });
   })();
-  const atomOf = (k: number): Atom => {
+  const atomOf = (k: number, placed: typeof laid): Atom => {
     const { x: _x, y: _y, z, stereoCentre, ...chem } = s.atoms[k];
     return {
       id: ids[k],
@@ -1008,10 +1021,7 @@ export function expandAbbreviation(doc: WorkspaceDocument, id: number, group?: G
       ...(stereoCentre ? { stereoCentre: true } : {}),
     };
   };
-  const nextAtoms = atoms.map((x) => (x.id === id ? atomOf(head) : x));
-  s.atoms.forEach((_, k) => {
-    if (k !== head) nextAtoms.push(atomOf(k));
-  });
+  const atomsAt = (placed: typeof laid) => [...atoms.map((x) => (x.id === id ? atomOf(head, placed) : x)), ...s.atoms.flatMap((_, k) => (k !== head ? [atomOf(k, placed)] : []))];
   const order = new Map(touching.map((b, k) => [b.id, k]));
   const nextBonds = doc.model.bonds.map((b) => {
     const k = order.get(b.id);
@@ -1037,7 +1047,10 @@ export function expandAbbreviation(doc: WorkspaceDocument, id: number, group?: G
       ...(b.endpoints ? { endpoints: b.endpoints.map((e) => ids[e]) } : {}),
     });
   }
-  const drawn: Model = { atoms: nextAtoms, bonds: nextBonds };
+  // (one held as it was drawn left as it lies where, turned or mirrored, it would say another configuration)
+  const asItLies: Model | null = a.abbrev && !group && free !== laid ? { atoms: atomsAt(laid), bonds: nextBonds } : null;
+  const turned: Model = { atoms: atomsAt(free), bonds: nextBonds };
+  const drawn = asItLies && !saySame(asItLies, turned) ? asItLies : turned;
   return { ...doc, nextId, model: a.abbrev && !group ? drawn : openAtLabel(drawn, touching.map((b) => b.id)), expanded: ids };
 }
 

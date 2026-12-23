@@ -5250,6 +5250,44 @@ lipids each have their own way of being drawn, which it should know.
      contracted, or that a file gives with its atoms' places, is held by
      its label as it was drawn, and its bond is not marked.
 
+     **A group held under its label.** *Save as abbreviation…* with *Show
+     these atoms as the label here*, and a file that gives a group
+     contracted, put drawn atoms under a label; the label holds them -
+     places, wedges, depth - as they lay (`AbbreviationStructure`), and
+     what the label stands for is the structure it was before. The page
+     shows nothing of where they lie, so nothing on it tells when they
+     are read wrongly. One function says how they lie now (`heldAsItLies`,
+     `src/lib/chem/abbreviationPlace.ts`): turned with the first bond out,
+     as far as that bond has turned since the group was held. *Copy as
+     SMILES*, the structure's identity - its number among compounds, its
+     name, the results kept of it - *Expand abbreviation*, a written file
+     and what is made in 3D all read the group through it, and give one
+     answer.
+
+     - Each bond out leaves by its own atom. A group with two ways out or
+       more - a residue's N and its C=O, an ester's CO2, a CHMe in a
+       chain - lists the atoms its bonds leave by in the order of the
+       label's bonds; the order is kept as bonds are taken away, drawn
+       anew or left out of a copied part (`chem/heldGroup.ts`,
+       `heldWaysKept`).
+     - Turned over with the drawing, the group is turned over as every
+       other atom is, its wedges exchanged (`heldTurnedOver`). A label
+       turned over by itself changes nothing: nothing it shows does.
+     - Where a layout, a chair, a flip or a turn over of a part puts what
+       is round the label anew, the group is held to what it said
+       (`heldSaying`): turned over about its bond out, where the far end
+       of a double bond lies the other way round now; its wedges
+       exchanged, or one put on a bond within it, where the wedge that
+       stated its centre was laid elsewhere. What none of these gives
+       back is refused as any layout that changes a configuration is
+       (`heldSaysOther`; `chem/engineLayout.ts`, `sameStereo`): Clean-up
+       leaves the structure as it lies, and says so.
+     - An atom moved by hand across the double bond a label is on makes
+       the other isomer, as it does where the group is drawn.
+     - *Expand abbreviation* looks for room by turning the group about its
+       bond, and takes a place only where the group still says what it
+       said.
+
      It is one undo step with the layout. The dictionary's pictures of
      reagents, complexes and counter-anions (BArF's CF3) follow the same
      rules; a group's or a ligand's own picture is drawn out.
