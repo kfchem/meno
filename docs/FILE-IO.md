@@ -337,6 +337,32 @@ four are installed (`label_fonts_installed`; `src-tauri/src/labelfonts.rs`).
 To share a deck with someone without them, PowerPoint's *Embed fonts in
 the file* carries them in it (the manual says so).
 
+**A written picture shows what the page shows** - Export's SVG, a copy's
+PNG and EMF, a print frame's PDF. Its words are text, not outlines, so a
+program that opens the SVG sets the letters again; what it would set
+otherwise, the file says (`lib/chem/svgPieces.ts`). *Spaces*: a run's
+spaces at its start, its end or side by side ("(cat.)" after the 4 of
+H2SO4) are taken out by a reader that is not told to keep them, and
+programs differ in what tells them. The letter after such a space
+therefore has its own place in the file, which every reader follows, and
+`xml:space` keeps the space itself for whoever copies the words.
+*Letters* stand where the page's text renderer draws them: kerned by the
+typeface's file as that renderer reads it (`lib/chem/kerning.ts` - its
+GPOS table, and the older `kern` table only in a file without one, so that
+Times New Roman is not kerned, though a browser would). One function gives
+the places (`letterPlaces`): the EMF's letters all have theirs, and an SVG
+gives its own to each letter that does not follow from the widths of those
+before it - so to every bold or italic one, whose face has other widths
+than the upright letters the page leans or thickens - and tells its reader
+not to kern besides (`font-kerning`). How wide a run is taken to be, for
+what is set after it or for a line's middle or end, is still its letters'
+own widths, on the page and in every picture alike. *An
+aromatic circle* has the plain bond's pen, in both the EMF's drawings.
+*A text's size* is the one the layout gives it (`textSize`), on the page
+and in every picture: an atom number, inv and ret, and1 and or1, a query
+bond's S/D and a bracket's n are 0.8 of the labels' size, words given a
+size of their own at theirs.
+
 Every file a chemist chooses where to put - a workspace saved, an export,
 a text, a style, a procedure, a picture or film, a PDF - is written by one
 writer, whole or not at all (*Save and Export*, *A document is written
@@ -487,6 +513,12 @@ later reaches everyone who never touched it).
 - A value the user sets that is the default as it is then is not written:
   it is the default, and follows it if the default changes later. Only a
   value that differs from the default is kept as the user's own.
+- The templates a chemist keeps (`templates`; docs/EDITOR-2D.md,
+  *Templates*) are in it, each an id, a name and its drawing in the form a
+  copy writes (`recordText`), read as a copy is, so that one kept by an
+  earlier Meno is brought to the form of the day. One in a form of a later
+  Meno is kept as it is, shown in Settings as not read here, and put down by
+  no name. A file from before there were any has none.
 
 ## What is unclear today
 
@@ -1251,6 +1283,15 @@ work.meno (zip)
   `ribbonColours`). So it opens the same on any computer. A file saved
   without `style3d` - before workspaces carried them, or a procedure's -
   opens in Settings' styles in 3D as they are then, and keeps them.
+- **What is chosen to be seen of a PDB entry's chains** (docs/WORKSPACE.md,
+  *Ribbons*) is kept on its molecule in 3D: `chainsDrawn`, under `primary`
+  and `secondary`, the look it was chosen in - `ribbon` (true or false) and
+  `atoms` (`"near"`, `"shown"` or `"hidden"`) of the entry; `chains`, each
+  `{ chain, ribbon, atoms }` where it is otherwise; and `residues`, those
+  `shown` and those `hidden` alone, by their place among the entry's
+  residues. Each is left out where it is as the look has it, so a file
+  saved before this could be chosen opens as it was shown. One that does
+  not read - a chain or a residue the entry has not - is left out, and said.
 - **A workspace's texts are kept in it too** (the maintainer, 2026-10-07:
   held in the workspace, editable, written back by Export). Each is a file
   kept, `text/plain`, by its SHA-256 - one that is an output's words kept

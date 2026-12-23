@@ -5,7 +5,7 @@ import type { GroupStructure } from "../../lib/chem/ligands";
 import { styleOf, type StyleChoice } from "../../lib/chem/style";
 import { useAppSettings } from "../../lib/settings/appSettings";
 import { drawingSvg } from "../features/Workspace/fileActions";
-import type { Model } from "../features/Workspace/store/types";
+import type { Drawn, Model } from "../features/Workspace/store/types";
 
 /**
  * A structure, laid out by Meno, its groups written by name where Clean-up
@@ -30,15 +30,16 @@ function modelOf(s: GroupStructure): Model {
 }
 
 /** The picture as SVG, at its own size made larger and never wider than where it is shown; null for SMILES that does not read. */
-function pictureSvg(smiles: string | undefined, structure: GroupStructure | undefined, scale: number, choice: StyleChoice): string | null {
-  let model: Model | null = null;
-  if (structure) model = modelOf(structure);
+function pictureSvg(smiles: string | undefined, structure: GroupStructure | undefined, drawn: Drawn | undefined, scale: number, choice: StyleChoice): string | null {
+  let model: Drawn | null = null;
+  if (drawn) model = drawn;
+  else if (structure) model = modelOf(structure);
   else if (smiles) {
-    const drawn = drawnSmiles(smiles, NOMINAL_BOND_LENGTH);
-    if (drawn) {
+    const read = drawnSmiles(smiles, NOMINAL_BOND_LENGTH);
+    if (read) {
       model = {
-        atoms: drawn.atoms.map((a) => ({ ...a, r: 0.9 })),
-        bonds: drawn.bonds.map((b) => ({ ...b, stereo: "none" as const })),
+        atoms: read.atoms.map((a) => ({ ...a, r: 0.9 })),
+        bonds: read.bonds.map((b) => ({ ...b, stereo: "none" as const })),
       };
     }
   }
@@ -116,15 +117,18 @@ function inTheView(e: IntersectionObserverEntry): boolean {
  * What an abbreviation stands for, drawn by Meno in the application's
  * drawing style - from its SMILES, a "*" where it is attached, or as a
  * structure made for it (a ligand bound to M; a reagent, its stereocentres
- * wedged; `of` makes it only when it is drawn) - or nothing, for SMILES
- * that does not read. `scale` enlarges the picture from the style's own
- * size. Given a `keep` key, it is drawn when it comes near the view, and
- * kept under that key.
+ * wedged; `of` makes it only when it is drawn) - or, `drawn`, a drawing as
+ * it is laid, a template's - or nothing, for SMILES that does not read;
+ * `style`, where one is given, is the style it is drawn in instead. `scale`
+ * enlarges the picture from the style's own size. Given a `keep` key, it is
+ * drawn when it comes near the view, and kept under that key.
  */
 export default function AbbreviationPicture({
   smiles,
   structure,
   of,
+  drawn,
+  style,
   keep,
   scale = 1.5,
   className,
@@ -132,17 +136,20 @@ export default function AbbreviationPicture({
   smiles?: string;
   structure?: GroupStructure;
   of?: () => GroupStructure;
+  drawn?: Drawn;
+  style?: StyleChoice;
   keep?: string;
   scale?: number;
   className?: string;
 }) {
-  const choice = useAppSettings((s) => s.drawingStyle);
+  const chosen = useAppSettings((s) => s.drawingStyle);
+  const choice = style ?? chosen;
   const key = keep ? `${keep}|${scale}|${JSON.stringify(choice)}` : null;
   const now = useMemo(
-    () => (key ? undefined : pictureSvg(smiles, structure ?? of?.(), scale, choice)),
+    () => (key ? undefined : pictureSvg(smiles, structure ?? of?.(), drawn, scale, choice)),
     // (`of` makes the same structure each time: what it is of is in the key, or in `smiles`/`structure`)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [key, smiles, structure, scale, choice],
+    [key, smiles, structure, drawn, scale, choice],
   );
   const [later, setLater] = useState<string | null | undefined>(() => (key ? kept.get(key) : undefined));
   const box = useRef<HTMLDivElement>(null);
@@ -157,7 +164,7 @@ export default function AbbreviationPicture({
     const draw = (seen: boolean) =>
       drawSoon(() => {
         if (gone) return;
-        if (!kept.has(key)) kept.set(key, pictureSvg(smiles, structure ?? of?.(), scale, choice));
+        if (!kept.has(key)) kept.set(key, pictureSvg(smiles, structure ?? of?.(), drawn, scale, choice));
         setLater(kept.get(key));
       }, seen);
     if (typeof IntersectionObserver === "undefined" || !box.current) {
