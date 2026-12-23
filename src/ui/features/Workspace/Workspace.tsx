@@ -1165,7 +1165,7 @@ function WorkspaceContent({
     try {
       const found = await structureInOutput(text, kind, source);
       if (!found || (!found.atoms.length && !found.molecules3d?.length)) return void setChemError(`Nothing in ${source} reads as a structure.`);
-      store.getState().pasteModel(centredAt(found, at));
+      store.getState().pasteModel(centredAt(found, at), "add structure");
       const said = leftOutSaid(found.leftOut, "copy");
       if (said) setChemError(said);
     } catch (e) {
@@ -2624,7 +2624,7 @@ function WorkspaceContent({
               // (and a Haworth ring, a pyranose's of six; clicked again while it is as it was put down, a furanose's of five)
               else if (what === "haworth") st.putHaworth(at);
               // (and a Newman pair: the two carbons at one place, the circle round it drawn by the page)
-              else if (what === "newman") st.pasteModel(centredAt(newmanDrawing({ at, firstId: 1, firstBondId: 1 }), at));
+              else if (what === "newman") st.pasteModel(centredAt(newmanDrawing({ at, firstId: 1, firstBondId: 1 }), at), "add Newman projection");
               else st.addPlus(at.x, at.y);
             }}
           />

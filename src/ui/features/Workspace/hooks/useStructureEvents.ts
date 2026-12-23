@@ -408,7 +408,7 @@ export function useStructureEvents(
       const found =
         (reading && (await reading.catch(() => null))) || (await structureInDrop().catch(() => null));
       if (found?.atoms.length || found?.molecules3d?.length) {
-        store.getState().pasteModel(centredAt(found, at));
+        store.getState().pasteModel(centredAt(found, at), "add structure");
         setImportError(null);
         return;
       }
@@ -495,7 +495,7 @@ export function useStructureEvents(
     }
     // a record dropped: what it holds, beside what is drawn, selected
     if (read.kind === "record") {
-      store.getState().pasteModel(centredAt(read.drawn, at));
+      store.getState().pasteModel(centredAt(read.drawn, at), "add structure");
       setImportError(null);
       return true;
     }

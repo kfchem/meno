@@ -76,6 +76,49 @@ export function editMenuState(history: Pick<HistoryInfo, "undoDepth" | "redoDept
   return { undo, redo, ...(undoName ? { undoName } : {}), ...(redoName ? { redoName } : {}) };
 }
 
+/** What `watchFocus` hears by: the window's focus events, the page's focus now, and the page's parts coming and going. */
+export type FocusHeard = { events: Pick<Window, "addEventListener" | "removeEventListener">; active: () => Element | null; parts: (changed: () => void) => () => void };
+
+const inThePage = (): FocusHeard => ({
+  events: window,
+  active: () => document.activeElement,
+  parts: (changed) => {
+    const seen = new MutationObserver(changed);
+    seen.observe(document, { childList: true, subtree: true });
+    return () => seen.disconnect();
+  },
+});
+
+/**
+ * `tell` called as the keys go to a field or leave one - and as the field they are in is taken from the page with them: a label
+ * kept, the words of a page kept. The Mac's web view says nothing of that (no "focusout"), and what was told went on as in the
+ * field: Undo and Redo both on, neither named. The page's parts are watched only while such a field has the keys. What stops it.
+ */
+export function watchFocus(tell: () => void, heard: FocusHeard = inThePage()): () => void {
+  let stop: (() => void) | undefined;
+  const letGo = () => {
+    stop?.();
+    stop = undefined;
+  };
+  const look = () => {
+    letGo();
+    const field = heard.active();
+    if (fieldHasUndo(field))
+      stop = heard.parts(() => {
+        if (heard.active() !== field) look();
+      });
+    tell();
+  };
+  heard.events.addEventListener("focusin", look);
+  heard.events.addEventListener("focusout", look);
+  look();
+  return () => {
+    letGo();
+    heard.events.removeEventListener("focusin", look);
+    heard.events.removeEventListener("focusout", look);
+  };
+}
+
 /** `run` given each command the menu sends. What stops it. */
 export function watchEditMenu(run: (command: EditCommand) => void, hear: typeof listen = listen): () => void {
   let gone = false;

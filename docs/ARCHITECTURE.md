@@ -286,7 +286,16 @@ says so), that field - and the page tells the menu which has a step to take,
 the other greyed (both stay on in such a field). Each item says the step it
 would take ("Undo Move", "Redo Clean-up"; only "Undo" in such a field), in
 the words the title bar's tip and history use (`lib/doc/stepWords`, one
-table). Windows and Linux show no app menu, so the keys are all there is.
+table). A field that leaves the page while it is typed in - a label's box, once
+Enter puts the label down - leaves the focus with no word from the web view, so
+the menu looks again as the page's parts change while such a field has the
+focus (`watchFocus`). A drag is named for what it made: a copy dragged is
+*Copy*, not *Move* (`gestureLabel`). Every name an edit is made with in the
+source is held to a list with what the menu says for it, and each way of
+drawing, typing, dragging, pasting, setting and conversing is done and read
+back (`store/menuSays.test`): an edit with no name, or with a new one, fails
+there until its words are looked at. Windows and Linux show no app menu, so the
+keys are all there is.
 
 An edit may say who made it where it was not the person at the keyboard
 (`EditMeta.by`: "a conversation, by <its connection>"). The history keeps it

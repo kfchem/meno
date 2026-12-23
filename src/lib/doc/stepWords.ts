@@ -15,7 +15,21 @@ const SAID: Readonly<Record<string, string>> = {
   "make 3D structures": "3D structures",
   "make 3D structure again": "3D structure",
   configuration: "keep configuration",
+  "extend bond": "draw bond",
+  "turn selection": "turn",
+  "size text": "change text size",
+  "label side": "change label side",
+  "paper of print frame": "change paper",
 };
+
+/** What a gesture that puts the selection anywhere made, by the word its name begins with ("copy-123"): any other moved it. */
+const MADE_BY: Readonly<Record<string, string>> = { copy: "copy", turn: "turn", newman: "turn", line: "line up", cycle: "resize cycle" };
+
+/** The name of the step a gesture of moves makes: a copy dragged is a copy, a turn a turn - each frame of it, and its end, under the one name. */
+export function gestureLabel(gesture: string): string {
+  const by = gesture.split("-")[0];
+  return Object.prototype.hasOwnProperty.call(MADE_BY, by) ? MADE_BY[by] : "move atoms";
+}
 
 /** The most a name takes of a menu's line. */
 const LONGEST = 40;

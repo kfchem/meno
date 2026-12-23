@@ -18,6 +18,7 @@ import { HAWORTH_SCALE, haworthDrawing } from "../../projections/haworth";
 import { useAppSettings } from "../../../../../lib/settings/appSettings";
 import { bondKeyPatch, bondKindPatchOn, bondKindStepPatch, doubleClickPatch, patchChangesNothing, type BondKey, type BondKindName } from "../../utils/bondKinds";
 import { gestureStep } from "../../../../../lib/doc/document";
+import { gestureLabel } from "../../../../../lib/doc/stepWords";
 import { NOMINAL_BOND_LENGTH } from "../../../../../lib/chem/acs";
 import { newBondFrom } from "../../utils/geometry";
 import { bondLengthFrom } from "../../utils/magnified";
@@ -286,7 +287,7 @@ export const createModelSlice = (
 
   moveAtoms: (moves: { id: number; x: number; y: number }[], gesture: string, marks?: ops.MarkPlaces) => {
     // (a frame of a drag or a turn: a mark between bonds it leaves apart kept until it ends - `settleMove`)
-    whileMoving(() => doc.edit("move atoms", (d) => ops.placeMarks(ops.placeAtoms(d, moves), marks), gestureStep(`move-atoms:${gesture}`)));
+    whileMoving(() => doc.edit(gestureLabel(gesture), (d) => ops.placeMarks(ops.placeAtoms(d, moves), marks), gestureStep(`move-atoms:${gesture}`)));
   },
 
   placeSolid: (moves: { id: number; x: number; y: number; z?: number }[], name: string) => {
@@ -325,7 +326,7 @@ export const createModelSlice = (
   holdRecognisedDepth: (atoms: ReadonlySet<number>, gesture: string) => {
     // (a ring in perspective with no depth, about to be turned: its worked-out depth stored first, in the same step - chem/depthHeld)
     const held = recognisedDepthOf(get().model, atoms);
-    if (held.size) doc.edit("move atoms", (d) => depthStored(d, held), gestureStep(`move-atoms:${gesture}`));
+    if (held.size) doc.edit(gestureLabel(gesture), (d) => depthStored(d, held), gestureStep(`move-atoms:${gesture}`));
   },
 
   settleMove: (gesture: string, atoms: Iterable<number>) => {
@@ -336,7 +337,7 @@ export const createModelSlice = (
     if (!moved.size) return;
     const settled = (m: Model) => labelSidesKept(crossingsApart(m, moved), editorLayoutOptions(styleOf(doc.getState().style)));
     if (settled(get().model) === get().model) return;
-    doc.edit("move atoms", (d) => ({ ...d, model: settled(d.model) }), gestureStep(`move-atoms:${gesture}`));
+    doc.edit(gestureLabel(gesture), (d) => ({ ...d, model: settled(d.model) }), gestureStep(`move-atoms:${gesture}`));
   },
 
   turnSelectionOver: (axis: "vertical" | "horizontal") => {
@@ -956,7 +957,7 @@ export const createModelSlice = (
     }
     const drawing = chairDrawing({ at, firstId: 1, firstBondId: 1 });
     const before = new Set(get().model.atoms.map((a) => a.id));
-    get().pasteModel(centredAt(drawing, at));
+    get().pasteModel(centredAt(drawing, at), "add chair");
     const added = get().model.atoms.filter((a) => !before.has(a.id));
     if (added.length !== 6) return;
     // (each new atom matched to the drawing's atom of the same place, by the shift the paste gave them all)
@@ -999,7 +1000,7 @@ export const createModelSlice = (
     const drawing = haworthDrawing({ at: middle, size, firstId: 1, firstBondId: 1 });
     const before = new Set(get().model.atoms.map((a) => a.id));
     if (was) doc.edit(size === 5 ? "make five-membered ring" : "make six-membered ring", (d) => ops.appendModel(ops.deleteParts(d, was.ids, []), drawing));
-    else get().pasteModel(centredAt(drawing, at));
+    else get().pasteModel(centredAt(drawing, at), "add Haworth ring");
     const added = get().model.atoms.filter((a) => !before.has(a.id));
     if (added.length !== size) return;
     // (each new atom matched to the drawing's of the same place, by the shift it was put down with)
@@ -1064,7 +1065,7 @@ export const createModelSlice = (
     //  more behind - and not a copy in hand, which is drawn where the pointer has it)
     if (gesture == null) set((prev: EditorState) => ({ ...prev, appeared: appearedNow(prev.appeared, start, next.atoms.length, performance.now()) }));
     // (put down as a drag begins - a copy dragged: the drag's own step, one undo for both, and Escape takes both back - dropMoveAtoms)
-    const pasted = doc.edit(step ?? "paste", (d) => {
+    const pasted = doc.edit(step ?? (gesture != null ? gestureLabel(gesture) : "paste"), (d) => {
       const model = next.atoms.length || carried.length ? ops.withImportedScheme(ops.appendModel(d, next), ops.schemeOf(tied)) : words.length || shapes.length || arrows.length || pluses.length || cycles.length ? ops.withImportedScheme(d, ops.schemeOf(tied)) : d;
       const withPictures = pictures.reduce((doc2, { id: _, ...p }) => ops.addPicture(doc2, p), model);
       const withPdfs = pdfs.reduce((doc2, { id: _, reading: _r, ...p }) => ops.addPdf(doc2, p), withPictures);
