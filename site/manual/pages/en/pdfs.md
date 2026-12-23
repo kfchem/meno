@@ -15,7 +15,7 @@ How to put a paper on the page, read it beside your work, take its structures ou
 - With the pointer over a PDF shown full size, ← and → (or Page Up and Page Down) turn its pages. As the pointer rests on the top page its corners fold: click the right one for the next page, the left one for the page before.
 - *Previous page* and *Next page* are on its right-click menu too.
 - *Spread pages* lays its pages out side by side, and *Gather pages* stacks them again. Pages dragged to places of their own go back into rows with *Put pages in rows*.
-- With its pages spread, click a page to select it alone. Drag it, or press the arrow keys, to move it to a place of its own; it lines up with the other pages and with what is near it. Delete puts it back in its row. Click the PDF's name to select the whole PDF.
+- With its pages spread, click a page to select it alone. Drag it, or press the arrow keys, to move it to a place of its own; it lines up with the other pages and with what is near it. Delete puts it back in its row. *Cut* and *Copy* take the whole PDF, not the page alone. Click the PDF's name to select the whole PDF.
 
 ## Reading {#reading}
 

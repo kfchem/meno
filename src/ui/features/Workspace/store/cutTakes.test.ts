@@ -100,17 +100,25 @@ describe("Cut", () => {
     expect(doc.getState()).toEqual(before);
   });
 
-  it("takes the whole PDF where a page of it, spread, is selected - as Copy copies it whole", async () => {
+  it("takes the whole PDF where a page of it, spread, is selected - as Copy copies it whole: one undo brings it back, and a paste gives it whole", async () => {
     const { doc, st, cut } = await page();
     const id = st().pdfs[0].id;
     st().spreadPdf(id, true);
+    st().placePdfPage(id, 1, 700, 100);
     const spread = st().pdfs[0];
     st().selectPdfPage(id, 1);
-    cut();
+    const depth = doc.history().undoDepth;
+    const clipped = cut();
     expect(st().pdfs).toEqual([]);
     expect(st().selPdfPage).toBeNull();
+    expect(doc.history().undoDepth).toBe(depth + 1);
     doc.undo();
     expect(st().pdfs).toEqual([spread]);
+    // (cut again and pasted: every page of it, the one put elsewhere where it was put)
+    doc.redo();
+    st().pasteModel(clipped);
+    const { id: _id, ...whole } = spread;
+    expect(st().pdfs).toMatchObject([whole]);
   });
 
   it("takes a catalytic cycle with what lies on it, and leaves a conversation, which no copy carries, where it stands", async () => {
