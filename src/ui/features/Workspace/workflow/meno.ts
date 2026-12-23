@@ -388,10 +388,10 @@ function* asConformersInTurns(entries: readonly SetEntry[], due: () => boolean):
     let turn = turns.next();
     for (; !turn.done; turn = turns.next()) yield through + turn.value;
     const one = turn.value;
-    if ("why" in one) return { ok: false, said: `Compound ${compoundLetter(compound)}: the atoms of entry ${entries.indexOf(came[one.at]) + 1} are listed in another order than entry ${entries.indexOf(came[0]) + 1}'s, and which is which is not certain: ${one.why}` };
+    if ("why" in one) return { ok: false, said: `Compound ${compoundLetter(compound)}: which atom of entry ${entries.indexOf(came[one.at]) + 1} is which of entry ${entries.indexOf(came[0]) + 1} is not certain: ${one.why}` };
     const unlike = unlikeMade(one.entries);
     if (unlike) return { ok: false, said: `Compound ${compoundLetter(compound)}: ${unlike}` };
-    for (const key of ["moved", "cut", "bonds", "hand"] as const) matched[key] += one.matched[key];
+    for (const key of ["moved", "cut", "kept", "unlike"] as const) matched[key] += one.matched[key];
     kept.push(...one.entries.map((e, i) => ({ ...e, compound, number: i + 1 })));
   }
   const said = [plural(groups.size, "compound"), String(kept.length), ...(matched.moved ? [`atoms of ${matched.moved} put in the first's order`] : []), ...matchedSaid(matched)];

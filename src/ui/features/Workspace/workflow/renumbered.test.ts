@@ -176,7 +176,7 @@ describe("one compound's entries as its first", () => {
     const mirrored = listed({ ...m, atoms: m.atoms.map((x) => ({ ...x, z: -x.z })) }, shuffled(11, 5));
     expect(runMeno("as-conformers", [a, { ...c, compound: 1 }, { ...entry(mirrored), compound: 2 }], "molecules")).toEqual({
       ok: false,
-      said: "Compound a: the atoms of entry 3 are listed in another order than entry 1's, and which is which is not certain: no way to match its atoms with the first's keeps every centre and double bond as the first has them",
+      said: "Compound a: which atom of entry 3 is which of entry 1 is not certain: no way to match its atoms with the first's keeps every centre and double bond as the first has them",
     });
   });
 });

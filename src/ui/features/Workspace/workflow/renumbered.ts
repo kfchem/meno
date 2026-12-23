@@ -5,7 +5,7 @@
  * that nothing it keeps per atom stays behind on what are now other atoms.
  */
 import { geometryKey, type Property } from "../../../../lib/entry";
-import { orderedAs, type Ordered, type Placed } from "../../../../lib/chem/atomOrder";
+import { orderedAs, orderedInTurns, type Known, type Ordered, type Placed } from "../../../../lib/chem/atomOrder";
 import type { ParsedAtom, ParsedBond } from "../../../../lib/chem/molecule";
 import { renumberedEntry } from "../../../../lib/steps/reaction";
 import { keyNow, NUMBERING, oneNumbering, OWN_NUMBERING } from "../../../../lib/steps/restraints";
@@ -106,39 +106,54 @@ export function numberedAnew(e: SetEntry, was: SetEntry, references: readonly Se
 /** An entry as its atoms are matched with another's (lib/chem/atomOrder): each at its own places. */
 export const entryPlaced = (e: SetEntry): Placed => ({ atoms: e.atoms.map((a, i) => ({ ...a, x: e.xyz[3 * i], y: e.xyz[3 * i + 1], z: e.xyz[3 * i + 2] })), bonds: [...e.bonds] });
 
-/** How another entry's atoms are matched with `first`'s (lib/chem/atomOrder `orderedAs`), the centres and axes its stereo names told by their hand too. */
-export function orderedLike(first: SetEntry): ReturnType<typeof orderedAs> {
-  const elements = first.stereo?.perceived ? first.stereo.elements.filter((s) => s.specified) : [];
-  return orderedAs(entryPlaced(first), { centres: elements.filter((s) => s.kind === "centre").map((s) => s.atoms[0]), axes: elements.filter((s) => s.kind === "axis").map((s) => s.atoms) });
+/** The centres and axes an entry's stereo names, told by their hand too where another's atoms are matched with its. */
+function knownOf(e: SetEntry): Known {
+  const elements = e.stereo?.perceived ? e.stereo.elements.filter((s) => s.specified) : [];
+  return { centres: elements.filter((s) => s.kind === "centre").map((s) => s.atoms[0]), axes: elements.filter((s) => s.kind === "axis").map((s) => s.atoms) };
 }
 
-/** What came of matching a compound's entries, or a joined set's frames, with the first (lib/chem/atomOrder `Ordered`): how many had atoms put in its order; how many of these could lie nearer (`cut`); how many are left as listed, no order of theirs written, or standing, as the first (`unlike`). */
-export type Matched = { moved: number; cut: number; bonds: number; hand: number };
-export const noneMatched = (): Matched => ({ moved: 0, cut: 0, bonds: 0, hand: 0 });
+/** How another entry's atoms are matched with `first`'s (lib/chem/atomOrder `orderedAs`). */
+export const orderedLike = (first: SetEntry) => orderedAs(entryPlaced(first), knownOf(first));
+
+/** What came of matching a compound's entries, or a joined set's frames, with the first (lib/chem/atomOrder `Ordered`): how many had atoms put in its order; how many of these could lie nearer (`cut`), and how many would with a metal's ligands the other way round (`kept`); how many are left as listed, no order of theirs standing as the first (`unlike`). */
+export type Matched = { moved: number; cut: number; kept: number; unlike: number };
+export const noneMatched = (): Matched => ({ moved: 0, cut: 0, kept: 0, unlike: 0 });
 
 /** One more matched, counted. */
 export function countMatched(all: Matched, one: Ordered): void {
   if ("why" in one) return;
   if (one.order.some((j, k) => j !== k)) all.moved++;
   if (one.cut) all.cut++;
-  if (one.unlike) all[one.unlike]++;
+  if (one.kept) all.kept++;
+  if (one.unlike) all.unlike++;
 }
 
 /**
  * What is said of them besides how many were put in the first's order, for
  * nothing where nothing is to be: those whose equal atoms - a methyl's
  * hydrogens, like parts - can be matched in more ways than were tried, each
- * matched right though not surely as near as it can lie; and those listed
- * as the first already that no order has written, or standing, as it is.
+ * matched right though not surely as near as it can lie; those that lie
+ * nearer with the ligands round a metal the other way round, each kept as
+ * it stands; and those listed as the first already that no order has
+ * standing as it.
  */
 export function matchedSaid(m: Matched, one = "entry", several = "entries"): string[] {
   const has = (n: number) => `${n} ${n === 1 ? `${one} has` : `${several} have`}`;
   const first = (n: number) => `${n === 1 ? "its" : "their"} compound's first`;
   return [
     ...(m.cut ? [`${has(m.cut)} too many ways to match equal atoms to try them all: a nearer one could be missed`] : []),
-    ...(m.bonds ? [`${has(m.bonds)} double bonds where ${first(m.bonds)} has single ones: atoms left as listed`] : []),
-    ...(m.hand ? [`${has(m.hand)} a centre or double bond the other way round than ${first(m.hand)}: atoms left as listed`] : []),
+    ...(m.kept ? [`${m.kept} ${m.kept === 1 ? one : several} would lie nearer ${first(m.kept)} with a metal's ligands the other way round: kept as ${m.kept === 1 ? "it stands" : "they stand"}`] : []),
+    ...(m.unlike ? [`${has(m.unlike)} a centre or double bond the other way round than ${first(m.unlike)}: atoms left as listed`] : []),
   ];
+}
+
+/** `turns`, each over saying `at`. */
+function* sayingAt<T>(at: number, turns: Generator<void, T>): Generator<number, T> {
+  for (;;) {
+    const turn = turns.next();
+    if (turn.done) return turn.value;
+    yield at;
+  }
 }
 
 /** One compound's entries in its first's order, or which cannot be, and why (`asFirstInTurns`). */
@@ -159,13 +174,14 @@ export const asFirst = (entries: readonly SetEntry[]) => asFirstInTurns(entries,
  */
 export function* asFirstInTurns(entries: readonly SetEntry[], due: () => boolean): Generator<number, AsFirst> {
   const [first] = entries;
-  const ordered = entries.length > 1 ? orderedLike(first) : null;
+  const ordered = entries.length > 1 ? orderedInTurns(entryPlaced(first), knownOf(first)) : null;
   const out = [first];
   const matched = noneMatched();
   for (const [i, e] of entries.entries()) {
     if (!i) continue;
     if (due()) yield i;
-    const found = ordered!(entryPlaced(e));
+    // (one of a thousand atoms can take many turns: the page goes on, and Stop is heeded, inside it too)
+    const found = yield* sayingAt(i, ordered!(entryPlaced(e), due));
     if ("why" in found) return { at: i, why: found.why };
     countMatched(matched, found);
     if (found.order.every((j, k) => j === k)) {

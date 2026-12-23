@@ -62,15 +62,19 @@ describe("a geometry listed in another order is no other conformer", () => {
     expect(furthest(join.set)).toBeLessThan(0.0005);
   });
 
-  it("done in turns that let the page go on, as many as there are records, comes to the same", async () => {
+  it("done in turns that let the page go on, before each record and inside it, comes to the same", async () => {
     const m = standing("CCOCC");
     const entries = told(onPage([m, ...[1, 2, 3, 4, 5].map((seed) => listed(turned(m, seed), shuffled(m.atoms.length, seed)))]));
     const done: number[] = [];
     let pauses = 0;
     const how = { onDone: (n: number) => done.push(n), pause: async () => void pauses++, slice: 0, tell: 0, now: () => 0 };
     expect(await runMenoInTurns("as-conformers", entries, "molecules", undefined, undefined, how)).toEqual(runMeno("as-conformers", entries, "molecules"));
-    expect([pauses, done]).toEqual([5, [1, 2, 3, 4, 5]]);
+    expect([...new Set(done)]).toEqual([1, 2, 3, 4, 5]);
+    expect(pauses).toBeGreaterThan(5);
     expect(await runMenoInTurns("as-conformers", entries, "molecules", undefined, undefined, { ...how, stopped: () => true })).toBeNull();
+    // (and stopped inside one: of two records, the first turn is before the second is looked at)
+    pauses = 0;
+    expect(await runMenoInTurns("as-conformers", entries.slice(0, 2), "molecules", undefined, undefined, { ...how, stopped: () => pauses > 2 })).toBeNull();
   });
 
   it("read from files that give no bonds, each molecule's found from its distances", () => {
@@ -166,12 +170,11 @@ describe("a ring whose double bonds stay where they are", () => {
     };
   };
 
-  it("two that differ by them are listed alike: left so, and the step says it; listed otherwise, it is refused", () => {
+  it("two that differ by them are two structures: no set, listed alike or not", () => {
     const [a, b] = [tub(false), tub(true)];
-    expect(asConformers(told(onPage([a, b]))).said).toBe("1 compound \u00b7 2 \u00b7 1 entry has double bonds where its compound's first has single ones: atoms left as listed");
-    expect(runMeno("as-conformers", told(onPage([a, listed(b, shuffled(16, 3))])), "molecules")).toEqual({
+    for (const other of [b, listed(b, shuffled(16, 3))]) expect(runMeno("as-conformers", told(onPage([a, other])), "molecules")).toEqual({
       ok: false,
-      said: "Compound a: the atoms of entry 2 are listed in another order than entry 1's, and which is which is not certain: no way to match its atoms with the first's keeps every centre and double bond as the first has them",
+      said: "Compound a: which atom of entry 2 is which of entry 1 is not certain: no way to match its atoms with the first's keeps every centre and double bond as the first has them",
     });
     expect(asConformers(told(onPage([a, listed(a, shuffled(16, 3))]))).said).toBe("1 compound \u00b7 2 \u00b7 atoms of 1 put in the first's order");
   });

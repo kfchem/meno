@@ -1501,15 +1501,20 @@ need not: another program, or another drawing, lists them otherwise.
 `asFirst`) matches each entry with its compound's first
 (docs/ATOM-MAPPING.md, *One compound, its atoms in another order*) and:
 
-- an entry already in that order is passed on as it came - unless a CH2's
-  two hydrogens, or other equivalent atoms no turning about a bond
-  exchanges, stand in each other's place in it: these change places, and no
-  other atom does. At a centre whose
+- an entry already in that order is passed on as it came, whichever way its
+  bonds are written: a nitro group's double bond at its other oxygen, an
+  amidinium's at its other nitrogen. At a centre whose
   neighbours change places by themselves (five neighbours, seven and more, a
   T-shaped or seesaw main-group atom) the list's own order is kept;
+- one that lists a CH2's two hydrogens, or other equivalent atoms no turning
+  about a bond exchanges, in each other's place is in another order, and is
+  matched anew as a whole: listed so in one geometry, these change places and
+  no other atom does; in another conformer other equal atoms may too, where
+  the entry lies nearer so;
 - another is renumbered: each atom keeps its place in space and takes the
   first's number - of equal atoms, the numbers that lay the entry nearest the
-  first, so that a geometry listed twice is one conformer to *Duplicates* -,
+  first, so that one geometry listed in another order is one conformer to
+  *Duplicates* -,
   and everything the entry keeps by atom goes along
   (`entryRenumbered`, the one way *Atom map* does it too) - lists by atom, a
   vibration's modes, restraints, measures' names, stereo elements and
@@ -1522,13 +1527,27 @@ need not: another program, or another drawing, lists them otherwise.
   are not held on what are now other atoms. The step's line counts them:
   *1 compound · 2 · atoms of 1 put in the first's order*;
 - one whose match is not certain is not guessed: the step makes no set and
-  says *Compound a: the atoms of entry 2 are listed in another order than
-  entry 1's, and which is which is not certain*, and why;
+  says *Compound a: which atom of entry 2 is which of entry 1 is not certain*,
+  and why;
 - one with too many ways to match its equal atoms to try them all, as many
   solvent molecules in one record have, is put in the first's order rightly
   by its bonds and its centres, and the line says that it may not be the
   nearest: *1 entry has too many ways to match equal atoms to try them all: a
-  nearer one could be missed*. *Atom map* says the same.
+  nearer one could be missed*. *Atom map* says the same;
+- one that would lie nearer with a metal's three ligands, or four twisted
+  ones, the other way round keeps them as they stand, and the line says so:
+  *1 entry would lie nearer its compound's first with a metal's ligands the
+  other way round: kept as it stands*;
+- one listed in the first's order with a centre that no order has as the first
+  has it is left as listed, and the line says so: *1 entry has a centre or
+  double bond the other way round than its compound's first: atoms left as
+  listed*. One whose double bonds are where the first has single ones, as the
+  two forms of a cyclooctatetraene, however its atoms are matched, is not
+  certain, and no set is made.
+
+The page goes on while the step works, inside one large record too, and Stop
+is heeded there; and while it still asks which stereoisomer each entry is,
+which it is shown to do once that takes a quarter of a second.
 
 A set made before this and saved keeps its places as they were: run the
 step again.

@@ -159,9 +159,9 @@ describe("a ring whose double bonds stay where they are", () => {
     expect(Math.max(...doubles(m, other, found.order))).toBeLessThan(1.4);
   });
 
-  it("1,2-dichlorocyclooctatetraene, its chlorines across a double bond and across a single one: left as listed and said, or refused", () => {
+  it("1,2-dichlorocyclooctatetraene, its chlorines across a double bond and across a single one: refused, listed alike or not", () => {
     const [m, other] = [false, true].map((shifted) => tub(["Cl", "Cl", ...H7.slice(1)], false, shifted));
-    expect(orderedAs(m)(other)).toEqual({ order: own(16), unlike: "bonds" });
+    expect(orderedAs(m)(other)).toHaveProperty("why");
     for (let seed = 1; seed <= 6; seed++) expect(orderedAs(m)(listed(other, shuffled(16, seed)))).toHaveProperty("why");
   });
 

@@ -22,13 +22,14 @@ vi.mock("../workflow/meno", async (actual) => {
   };
 });
 
-/** What tells As conformers which stereoisomer each is, stood in for: all one, after what the test does meanwhile. */
-const asking = { meanwhile: () => {} };
+/** What tells As conformers which stereoisomer each is, stood in for: all one, after what the test does meanwhile, and what it waits for. */
+const asking = { meanwhile: () => {}, answer: Promise.resolve() };
 vi.mock("../../../../lib/roles/worker", async (actual) => ({
   ...(await actual<typeof import("../../../../lib/roles/worker")>()),
   rolePlugin: (role: string) => (role === "configurations" ? { id: "invented", version: "1.0.0", name: "Invented" } : undefined),
   pluginWorker: async () => ({ request: async (_op: string, args: { molblocks: string[] }) => {
       asking.meanwhile();
+      await asking.answer;
       return { molecules: args.molblocks.map(() => ({ elements: [], key: "A" })) };
     },
   }),
@@ -86,11 +87,18 @@ const many = (): Omit<Molecule3D, "id"> => {
   return { ...w, frames, energies: Array.from({ length: 5_000 }, (_, k) => -76 + k * 1e-7) };
 };
 
+/** A water one of whose hydrogens stands `by` times as far, not asked of before: what was answered for a molecule is kept. */
+const wide = (by: number): Omit<Molecule3D, "id"> => {
+  const { atoms, bonds, at } = waters();
+  return { atoms: atoms.map((a) => ({ ...a, x: a.x * by })), bonds, at };
+};
+
 describe("Meno's Duplicates, run from the page", () => {
   beforeEach(() => {
     gate.shut = false;
     gate.waiting.length = 0;
     asking.meanwhile = () => {};
+    asking.answer = Promise.resolve();
   });
 
   it("is stopped from its menu at its next turn: nothing put in, and its card says it was stopped", async () => {
@@ -178,11 +186,6 @@ describe("Meno's Duplicates, run from the page", () => {
   });
 
   it("As conformers, deleted or its wire taken off while it was asked which stereoisomer each is: nothing put in, and said where there is a step to say it", async () => {
-    // (each a molecule not asked before: what was answered for one is kept)
-    const wide = (by: number): Omit<Molecule3D, "id"> => {
-      const { atoms, bonds, at } = waters();
-      return { atoms: atoms.map((a) => ({ ...a, x: a.x * by })), bonds, at };
-    };
     const gone = page(wide(1.01), "as-conformers");
     let asked = 0;
     asking.meanwhile = () => {
@@ -202,5 +205,37 @@ describe("Meno's Duplicates, run from the page", () => {
     expect(asked).toBe(2);
     expect(st().steps.find((s) => s.id === step)!.ran).toMatchObject({ ok: false, said: "Nothing comes into it" });
     expect(st().menoWorking[step]).toBeUndefined();
+  });
+
+  it.each(["stopStep", "stopAll"] as const)("As conformers, stopped by %s while it still asks which stereoisomer each is: at once, the answer not waited for, and nothing put in when it lands", async (stop) => {
+    const { doc, st, step } = page(wide(stop === "stopStep" ? 1.03 : 1.04), "as-conformers");
+    let asked = 0;
+    let answered = () => {};
+    asking.meanwhile = () => void asked++;
+    asking.answer = new Promise((go) => (answered = go));
+    const ran = st().runStep(step);
+    // (a wait this long is seen: its card runs, and offers Stop)
+    await vi.waitFor(() => expect(st().menoWorking[step]).toMatchObject({ total: 0, done: 0 }), 3_000);
+    st()[stop](step);
+    await ran;
+    const stopped = st().steps.find((s) => s.id === step)!;
+    expect(stopped.ran).toMatchObject({ ok: false, stopped: true, said: expect.stringMatching(/^Stopped after \d+:\d\d$/) });
+    expect(stateOf(doc.getState(), stopped, "meno")).toBe("stopped");
+    expect(st().menoWorking[step]).toBeUndefined();
+    answered();
+    await new Promise((go) => setTimeout(go, 20));
+    expect(st().steps.find((s) => s.id === step)!.ran).toEqual(stopped.ran);
+    expect(st().sets.filter((b) => b.made?.step === step && b.made.holds)).toHaveLength(0);
+    // (and run again, on what it has been told meanwhile)
+    await st().runStep(step);
+    expect(asked).toBe(1);
+    expect(st().steps.find((s) => s.id === step)!.ran).toMatchObject({ ok: true, said: "1 compound \u00b7 1" });
+  });
+
+  it("As conformers, stopped before its asking has taken long enough to be seen: stopped all the same", async () => {
+    const { st, step } = page(wide(1.05), "as-conformers");
+    asking.meanwhile = () => st().stopStep(step);
+    await st().runStep(step);
+    expect(st().steps.find((s) => s.id === step)!.ran).toMatchObject({ ok: false, stopped: true });
   });
 });

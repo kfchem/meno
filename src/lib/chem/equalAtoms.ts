@@ -28,6 +28,17 @@
  * said that not every way was (`every` false). Coordinates are x, y, z by atom in turn.
  */
 
+/** Whether the turn of what is worked out in turns is up: the page's own waits then. */
+export type Due = () => boolean;
+
+/** What work done in turns comes to, done all at once. */
+export function atOnce<T>(turns: Generator<void, T>): T {
+  for (;;) {
+    const turn = turns.next();
+    if (turn.done) return turn.value;
+  }
+}
+
 /** Ways to exchange equal atoms, each an order of all of them (`way[i]`, the atom that takes `i`'s place), the first the one that changes nothing. */
 export type Ways = readonly (readonly number[])[];
 /** Every way to exchange a structure's equal atoms: one of each of `whole`, one after the other - large parts with each other -, and then one of each of `groups`, no two of which move the same atom. */
@@ -273,9 +284,10 @@ function add(m: Nine, p: Float64Array, i: number, q: Float64Array, j: number): v
  * as near as each other, the first. Where the large parts have too many ways,
  * or `tries` are none left, the one they have in `order` alone; and there,
  * and where `ways` are not all there are, the groups at their best as far as
- * the turn is fitted, a nearer way of them not looked for.
+ * the turn is fitted, a nearer way of them not looked for. In turns: it
+ * lets go wherever its turn is up (`due`).
  */
-export function nearestOf(p: ReturnType<typeof aboutCentre>, q: ReturnType<typeof aboutCentre>, order: readonly number[], ways: Exchanges, stands: (order: readonly number[], group: number) => boolean, tries: Tries): { order: number[]; off: number; every: boolean } {
+export function* nearestOf(p: ReturnType<typeof aboutCentre>, q: ReturnType<typeof aboutCentre>, order: readonly number[], ways: Exchanges, stands: (order: readonly number[], group: number) => boolean, tries: Tries, due: Due): Generator<void, { order: number[]; off: number; every: boolean }> {
   const n = order.length;
   const all = (p.squares + q.squares) / 2;
   let best = { order: [...order], gain: turnOf(sumOver(p.at, q.at, order)).gain };
@@ -290,7 +302,7 @@ export function nearestOf(p: ReturnType<typeof aboutCentre>, q: ReturnType<typeo
   const fits: { at: readonly number[]; gain: number }[] = [];
 
   /** One way of the large parts, `at` its order, with its groups at their best; and then (`shown`) whether any other of its groups' ways lies nearer than the best there is. */
-  const tried = (at: readonly number[], shown: boolean): void => {
+  const tried = function* (at: readonly number[], shown: boolean): Generator<void, void> {
     if (!stands(at, -1)) return;
     const fixed = zero();
     for (const i of still) add(fixed, p.at, i, q.at, at[i]);
@@ -386,6 +398,7 @@ export function nearestOf(p: ReturnType<typeof aboutCentre>, q: ReturnType<typeo
     const boxes: [centre: number[], half: number][] = [[[0, 0, 0], far]];
     while (boxes.length) {
       if (tries.left <= 0) return;
+      if (due()) yield;
       const [centre, half] = boxes.pop()!;
       const reach = Math.min(Math.PI, Math.sqrt(3) * half);
       if (Math.hypot(...centre) - reach > far) continue;
@@ -428,14 +441,15 @@ export function nearestOf(p: ReturnType<typeof aboutCentre>, q: ReturnType<typeo
     }
   };
 
-  const each = (at: readonly number[], i: number): void => {
+  const each = function* (at: readonly number[], i: number): Generator<void, void> {
+    if (due()) yield;
     if (same()) return;
-    if (many || i === ways.whole.length) return tried(at, false);
-    for (const way of ways.whole[i]) each(way.map((x) => at[x]), i + 1);
+    if (many || i === ways.whole.length) return yield* tried(at, false);
+    for (const way of ways.whole[i]) yield* each(way.map((x) => at[x]), i + 1);
   };
-  each(order, 0);
+  yield* each(order, 0);
   // (the best first: the nearer one is found, the less there is to look through for a nearer)
-  for (const x of many || !ways.every ? [] : fits.sort((a, b) => b.gain - a.gain)) if (!same()) tried(x.at, true);
+  for (const x of many || !ways.every ? [] : fits.sort((a, b) => b.gain - a.gain)) if (!same()) yield* tried(x.at, true);
   return { order: best.order, off: Math.max(0, 2 * (all - best.gain)), every: (ways.every && !many && tries.left > 0) || same() };
 }
 

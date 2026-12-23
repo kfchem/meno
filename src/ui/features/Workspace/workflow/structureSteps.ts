@@ -226,7 +226,7 @@ export const REBOND_IN_PLACE_MOST = 35;
  * metal (lib/chem/perception/elements `metal`). What a key costs is not its count of atoms: it is the like atoms it must tell
  * apart, and a metal with four or six like ligands round it, well under that size, took two or three frames where organic
  * structures as symmetric and as large took far under one. So an entry with a metal is always asked of the worker, and its short
- * wait shows nothing (`REBOND_WORKING_AFTER_MS`). The size of the largest set of like atoms was weighed too: it is itself the
+ * wait shows nothing (`ASK_WORKING_AFTER_MS`). The size of the largest set of like atoms was weighed too: it is itself the
  * work the key does, so it cannot be had cheaply before it.
  */
 export const rebondInPlaceMost = (e: Pick<Entry, "structure">): number => (e.structure.atoms.some((a) => metal.has(a.el)) ? 0 : REBOND_IN_PLACE_MOST);
@@ -236,7 +236,7 @@ export const rebondInPlaceMost = (e: Pick<Entry, "structure">): number => (e.str
  * (clipboardActions `COPYING_SHOWN_AFTER_MS`), Meno's wait before it says a short piece of work is under way - so that one
  * done sooner flashes nothing.
  */
-export const REBOND_WORKING_AFTER_MS = 250;
+export const ASK_WORKING_AFTER_MS = 250;
 
 /**
  * Each of `bonding`'s structures as its key (`rebondKey`) asked off the drawing thread (chem/identityOff `identityAsked`) - a large

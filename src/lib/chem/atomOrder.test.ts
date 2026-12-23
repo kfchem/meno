@@ -186,7 +186,7 @@ describe("where no order is certain, none is given", () => {
     const mirrored = { ...m, atoms: m.atoms.map((a) => ({ ...a, z: -a.z })) };
     for (const seed of SEEDS) expect(orderedAs(m)(listed(mirrored, shuffled(11, seed)))).toEqual({ why: "no way to match its atoms with the first's keeps every centre and double bond as the first has them" });
     // (listed in the first's own order it is no question of which atom is which: left as it came, and said)
-    expect(orderedAs(m)(mirrored)).toEqual({ order: own(11), unlike: "hand" });
+    expect(orderedAs(m)(mirrored)).toEqual({ order: own(11), unlike: true });
   });
 
   it("atoms bonded otherwise, or not as many", () => {

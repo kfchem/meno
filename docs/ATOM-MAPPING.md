@@ -873,10 +873,9 @@ docs/STRUCTURE-STEPS.md, *Atom map*), and what the page calls for the same:
 - **One compound, its atoms in another order** (`atomOrder.ts`
   `orderedAs`). Two geometries of one compound, listed in two orders, are to
   be frames of one molecule: no reaction, no cost, and the answer has to be
-  right or none. Each atom is matched with one of its own element, mass
-  number, charge and unpaired electrons, bond onto bond, in the form identity compares
-  structures in (either Kekule structure of a ring, either way of writing a
-  sulfoxide). Bonds alone leave equivalent atoms open, so the match also has
+  right or none. Each atom is matched with one of its own element and mass
+  number, bond onto bond, its bonds' orders and charges written as the
+  first's or so that the two are one by resonance (below). Bonds alone leave equivalent atoms open, so the match also has
   to stand alike: what turning about bonds never changes is the same in both
   - which way round the neighbours of a tetrahedral atom, or of a pyramid
   that keeps its shape, stand; which two ligands are across from each other
@@ -885,35 +884,58 @@ docs/STRUCTURE-STEPS.md, *Atom map*), and what the page calls for the same:
   of a double bond a group is on; how an allene is turned. So a CH2's two
   hydrogens, a CF3's fluorines, two like branches and the two faces of a ring
   are never exchanged, and a chiral molecule keeps its hand in every frame.
-  A geometry whose elements, bonds and bond orders are the first's place for
-  place stays as it is listed - a ring's double bonds written the other way
-  round are the same bonds, unless their lengths say that they are others, as
-  in cyclooctatetraene; only atoms that stand otherwise there, such as a CH2's
-  two hydrogens listed the other way round, change places.
-  In any other order, what is still open is a turn about a bond (a methyl's
-  thirds, a phenyl's halves), or like parts of a molecule or of a record (two
-  ends, three waters): of all these ways the one nearest the first is taken,
-  by the RMSD of every atom, hydrogens too, after the best fit
-  (`equalAtoms.ts`). So a geometry listed twice, in two orders, is at an RMSD
-  of 0 from itself, and is one conformer. That none is nearer is shown, not
+  A geometry whose atoms are listed as the first's, written as it or one
+  with it by resonance, and standing alike, stays as it is listed: nothing
+  is touched and nothing is said, though another way to match its methyls'
+  hydrogens may lie nearer. Any other is matched with the nearest of all the
+  right orders, none of its atoms held at its place for standing well there.
+  What is open among these is a turn about a bond (a methyl's thirds, a
+  phenyl's halves), or like parts of a molecule or of a record (two ends,
+  three waters, three trimethylsilyl arms): of all these ways the one nearest
+  the first is taken, by the RMSD of every atom, hydrogens too, after the best
+  fit (`equalAtoms.ts`); of ways as near, the one that leaves most atoms where
+  they are listed. So one geometry listed in two orders is at an RMSD of 0
+  from itself - but where its second record lists only a methyl's hydrogens,
+  or another part that turns about a bond, otherwise: that is listed right,
+  and stays, and *Duplicates*, which goes over a molecule's symmetries,
+  finds the two alike all the same. That none is nearer is shown, not
   assumed: each turn of the whole that could lay it nearer is looked at, by
   boxes of turns. Where a compound has too many ways for that - seven or more
   waters in one record, seven or more like ligands round one atom, a dozen
   methyls crowded together, as in tetrakis(trimethylsilyl)silane - in another
   arrangement, the nearest found is taken, and the step says that a nearer
   one could be missed. One geometry listed twice is found there too.
+  A geometry listed as the first, but for a centre no order has standing as
+  the first's, is left as it is listed, and the step says so; one whose double
+  bonds no order lays on the first's is refused.
+  Two ways to write a structure are one by resonance where the electrons can
+  move from one to the other with every atom where it is (`writtenForms.ts`):
+  a double bond more at an atom goes with a charge less, along bonds that
+  hang together - a carboxylate, a nitro group, an amidinium, acetylacetonate,
+  an allyl anion, a cyanine. Double bonds change places round a ring, no
+  charge moved, only in rings of 4n + 2 electrons - benzene, azulene -: those
+  of cyclobutadiene, pentalene and cyclooctatetraene stay where they are, the
+  two forms two structures, and a double bond is never laid on a single one. A
+  ring of ten atoms and more with no bond across it is asked for its lengths
+  too. It is told by the electrons, never by a list of groups. A proton that
+  has moved is another structure, and so is a charge that has moved to an atom
+  no conjugation leads to.
   An atom that has an atom-map number goes first to the one of the same number.
   What identity counts as no configuration - the side of an amidine's or an
   N-H imine's C=N, the hand of an ammonium N with a hydrogen - and which way
   round four ligands stand at a metal, or a pyramid of three does, is kept
   where it can be and refuses nothing, unless the metal is known to be a
-  stereocentre. No match, or more than
+  stereocentre; where the metal's ligands the other way round would lie nearer
+  by more than 0.1 A, the step says that it was kept. No match, or more than
   400 000 places tried, gives no order and says why.
   Used by *As conformers* and *Atom map*, and by *Join as conformers*, which is
   offered only where the elements and the bonds are listed alike already.
   Known answers: made-up molecules with a chiral chain, a CF3, a meso
   compound, a flipped ring, a sulfoxide, an allene and an octahedral metal,
   each listed in shuffled orders, every atom checked against the one it is;
+  16 molecules with double bonds, each group's side read by a sum of the
+  test's own; 26 structures written in two resonance forms, and rings whose
+  double bonds do not move;
   32 flexible molecules, each listed in 20 orders against itself; ligands in
   15 arrangements round a centre, three to nine of them, regular and not, the
   same way; and, for 11 small molecules, every way there is counted plainly

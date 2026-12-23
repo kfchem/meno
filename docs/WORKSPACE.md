@@ -1141,8 +1141,13 @@ Taken on 2026-10-13:
     first that it is: two files that list the atoms alike down to the
     elements and bonds may still have a CH2's two hydrogens, or two like
     branches, in each other's place, and those are matched by where they
-    stand (docs/ATOM-MAPPING.md, *One compound, its atoms in another order*) - a one-frame XYZ file's
-    name and energy too, read from its comment line (docs/FILE-IO.md). Where they are not one compound they are not
+    stand, as *As conformers* matches them (docs/ATOM-MAPPING.md, *One
+    compound, its atoms in another order*) - a one-frame XYZ file's
+    name and energy too, read from its comment line (docs/FILE-IO.md). Where
+    atoms were matched so, one line says of how many frames, and what the
+    step would say of them (a nearer way could be missed; atoms left as
+    listed): *Joined as conformers: atoms of 1 frame put in the first's
+    order.* Where they are not one compound they are not
     joined, and why is said in one plain sentence of the molecules
     selected - not all one compound; not all the same stereoisomer; nothing added tells which
     stereoisomer they are; one's stereoisomer could not be told; one has
@@ -1157,7 +1162,8 @@ Taken on 2026-10-13:
     every frame has an energy; shares where every frame has one; its
     conformers numbered. What was worked out of the molecules as wholes -
     a calculation's results, numbers, shares - is not carried into a
-    joined set. No card, no setting, no notice.
+    joined set. No card, no setting; and nothing is said where every atom
+    was at its place already.
 
 Taken on 2026-10-04, for stage 2:
 
