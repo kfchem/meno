@@ -124,22 +124,22 @@ export function partOf(m: Pick<Molecule3D, "atoms" | "bonds" | "biopolymer">, at
  * is given is the ligand's group as any other atom of it gives it (`ligandGroups`).
  */
 export function ligandOf(m: Pick<Molecule3D, "atoms" | "bonds" | "biopolymer">, atoms: readonly number[]): number[] | null {
-  if (!atoms.length) return null;
+  if (!atoms.length || !m.biopolymer) return null;
+  const { residueOf } = m.biopolymer;
   const groups = ligandGroups(m);
-  const [first, ...rest] = atoms.map((i) => (metal.has(m.atoms[i]?.el ?? "") ? ligandOfMetal(m, groups, i) : (groups.find((g) => g.includes(i)) ?? null)));
+  const [first, ...rest] = atoms.map((i) => (metal.has(m.atoms[i]?.el ?? "") ? ligandOfMetal(m.bonds, residueOf, groups, i) : (groups.find((g) => g.includes(i)) ?? null)));
   return rest.every((g) => g === first) ? first : null;
 }
 
 /** The one ligand a metal belongs to (`ligandOf`): its residue's, or else the one it is bonded to - the group it joins, less itself, in one piece. */
-function ligandOfMetal(m: Pick<Molecule3D, "atoms" | "bonds" | "biopolymer">, groups: readonly number[][], i: number): number[] | null {
-  const residueOf = m.biopolymer!.residueOf;
+function ligandOfMetal(bonds: Molecule3D["bonds"], residueOf: readonly number[], groups: readonly number[][], i: number): number[] | null {
   const ofResidue = groups.filter((g) => g.some((j) => j !== i && residueOf[j] === residueOf[i]));
   if (ofResidue.length) return ofResidue.length === 1 ? ofResidue[0] : null;
   const joined = groups.find((g) => g.includes(i));
   if (!joined) return null;
   const others = joined.filter((j) => j !== i);
   const near = new Map(others.map((j) => [j, [] as number[]]));
-  for (const b of m.bonds) {
+  for (const b of bonds) {
     near.get(b.a1)?.push(b.a2);
     near.get(b.a2)?.push(b.a1);
   }
