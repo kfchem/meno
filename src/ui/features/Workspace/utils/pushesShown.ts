@@ -49,3 +49,23 @@ export function bendTop(shape: PushShown["shape"]): Pt {
 export function pushesIn(pushes: readonly PushShown[], kind: "box" | "lasso", points: readonly Pt[]): number[] {
   return pushes.filter(({ shape }) => [shape.start, shape.end, bendTop(shape)].every((q) => inPlace(q, kind, points))).map((p) => p.id);
 }
+
+/** An orbital as it is drawn: by id, the middle of each of its lobes. */
+export type OrbitalShown = { id: number; points: readonly Pt[] };
+
+const orbitalsBy = new WeakMap<object, readonly OrbitalShown[]>();
+
+/** The orbitals drawn now on `owner`'s page (its store): none before they are drawn. */
+export function orbitalsShown(owner: object): readonly OrbitalShown[] {
+  return orbitalsBy.get(owner) ?? [];
+}
+
+/** The orbitals drawn now on `owner`'s page, as they are drawn again. */
+export function showOrbitals(owner: object, orbitals: readonly OrbitalShown[]): void {
+  orbitalsBy.set(owner, orbitals);
+}
+
+/** The orbitals a box or a lasso takes, by id: those the middle of whose every lobe it holds. */
+export function orbitalsIn(orbitals: readonly OrbitalShown[], kind: "box" | "lasso", points: readonly Pt[]): number[] {
+  return orbitals.filter((o) => o.points.every((q) => inPlace(q, kind, points))).map((o) => o.id);
+}

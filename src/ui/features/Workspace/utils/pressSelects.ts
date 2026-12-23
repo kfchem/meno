@@ -27,6 +27,8 @@ export type PressedThing = {
   holdsView: boolean;
   /** Whether, selected, a drag of it moves the selection: a mark's does; an arrow on the atoms or a wire has no place of its own. */
   movesSelected: boolean;
+  /** Whether, selected with nothing else that moves, its own drag is how it is moved, taken hold of as before: an orbital free on the page catches on what it is carried to. */
+  ownAlone?: () => boolean;
   /**
    * It, as a long press on any thing of the page reads it (utils/smartSelect): held still, the selection is what that one rule leaves -
    * the selection kept where it holds it already, else it alone, what belongs to it being itself. A mark, which is no such thing, has none.
@@ -42,7 +44,7 @@ export type PressedThing = {
  * - else moved first: its own drag;
  * - held still (`longPressMs`), with no key held, a ring opening at the press as it is held (`pressHold`): selected - the selection
  *   kept where it holds it already, else it alone - and taken hold of: a drag from there moves the selection, where the selection holds
- *   anything with a place of its own (`selectionMoves`), else is its own drag.
+ *   anything with a place of its own (`selectionMoves`; `ownAlone`), else is its own drag.
  * No step of the document: a selection is not undone.
  */
 export function pressSelects(store: EditorStore, toWorld: (cx: number, cy: number) => Pt, ev: PointerEvent, at: Pt, thing: PressedThing, mac = IS_MAC): void {
@@ -84,7 +86,7 @@ export function pressSelects(store: EditorStore, toWorld: (cx: number, cy: numbe
         // (taken hold of: the selection kept where it holds it already, else it alone - by the rule of every long press: utils/smartSelect)
         if (thing.held) store.getState().holdSelect(thing.held);
         else if (!thing.selected()) thing.alone();
-        if (selectionMoves(store.getState())) {
+        if (selectionMoves(store.getState()) && !thing.ownAlone?.()) {
           stop();
           moveSelection(false);
           return;

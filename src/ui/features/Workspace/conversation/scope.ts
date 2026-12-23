@@ -11,7 +11,8 @@
  * whole log or output is not a conversation's to read.
  */
 import { pdfBounds, pointOf } from "../../../../lib/pdf/layout";
-import { readRef } from "../../../../lib/chem/reference";
+import { readRef, refText } from "../../../../lib/chem/reference";
+import { freeOrbitals, isFree, orbitalsOf } from "../../../../lib/chem/relation";
 import type { WorkspaceDocument } from "../document";
 import { inside, lyingIn, type Frame } from "../workflow/entries";
 import { setMiddle, stepMiddle } from "../workflow/parts";
@@ -33,8 +34,11 @@ export type SeenKind = (typeof SEEN_KINDS)[number];
  */
 export type SeenId = `${SeenKind}:${number}`;
 
-/** What a scope holds, by kind, each in the order it lies on the page where that is kept (structures, molecules, pictures), else the page's. */
-export type InScope = { [K in SeenKind]: number[] } & { structureAtoms: Map<number, number[]> };
+/**
+ * What a scope holds, by kind, each in the order it lies on the page where that is kept (structures, molecules, pictures), else the
+ * page's; and the orbitals free on the page in it, each named as any drawn on an atom or a bond is (`relation:6`).
+ */
+export type InScope = { [K in SeenKind]: number[] } & { structureAtoms: Map<number, number[]>; orbitals: number[] };
 
 /** Where a frame's card lies (pageGl/conversationCard `cardRect`): its room is never scope - a thing whose middle is on it is not seen. None for a scope of the whole page. */
 export const cardRoomOf = (scope: Scope): Frame | null => ("page" in scope ? null : cardRect(scope.frame));
@@ -51,7 +55,7 @@ export function placingFrameOf(frame: Frame): Frame {
 
 /** What lies inside a scope, on the page as it is now - the room of its card excepted. */
 /** What of a page a scope is told from: the document's, or the editor's - which holds the same. */
-type Seen = Pick<WorkspaceDocument, "model" | "molecules3d" | "pictures" | "texts" | "pdfs" | "arrows" | "pluses" | "captions" | "sets" | "steps">;
+type Seen = Pick<WorkspaceDocument, "model" | "molecules3d" | "pictures" | "texts" | "pdfs" | "arrows" | "pluses" | "captions" | "sets" | "steps" | "relations">;
 
 export function inScope(d: Seen, scope: Scope): InScope {
   const all = "page" in scope;
@@ -75,6 +79,7 @@ export function inScope(d: Seen, scope: Scope): InScope {
     // (a set by its frame's middle, a step by its card's - as a box takes them: workflow/parts)
     set: (d.sets ?? []).flatMap((s) => (within(setMiddle(s)) ? [s.id] : [])),
     step: (d.steps ?? []).flatMap((s) => (within(stepMiddle(s)) ? [s.id] : [])),
+    orbitals: d.relations ? freeOrbitals(d.relations).flatMap((r) => (within(r.at) ? [r.id] : [])) : [],
   };
 }
 
@@ -129,13 +134,15 @@ export type Selected = {
   molecules?: ReadonlySet<number>;
   sets?: ReadonlySet<number>;
   steps?: ReadonlySet<number>;
+  /** Its orbitals, and its arrows on atoms, by their ids as relations: of these the orbitals are named. */
+  relations?: ReadonlySet<number>;
 };
 
 /**
  * What of the person's selection lies in a scope, by name: a structure selected whole by its name, else its atoms and the bonds
  * between them that are selected; and each other thing in scope that is selected. Nothing outside the scope is named.
  */
-export function selectedIn(d: Pick<WorkspaceDocument, "model" | "captions">, s: InScope, sel: Selected): string[] {
+export function selectedIn(d: Pick<WorkspaceDocument, "model" | "captions" | "relations">, s: InScope, sel: Selected): string[] {
   const out: string[] = [];
   for (const [id, atoms] of s.structureAtoms) {
     if (atoms.every((a) => sel.atoms.has(a))) {
@@ -158,5 +165,13 @@ export function selectedIn(d: Pick<WorkspaceDocument, "model" | "captions">, s: 
   ];
   for (const [kind, ids] of things) if (ids) out.push(...s[kind].filter((id) => ids.has(id)).map((id) => seenId(kind, id)));
   for (const c of d.captions ?? []) if (sel.captions?.has(c.id) && wordsSeen(d, s, c.id)) out.push(seenId("caption", c.id));
+  // (an orbital, free on the page or on an atom or a bond of a structure in scope)
+  const onBond = new Map(d.model.bonds.map((b) => [b.id, b.a]));
+  for (const r of sel.relations?.size && d.relations ? orbitalsOf(d.relations) : []) {
+    if (!sel.relations!.has(r.id)) continue;
+    const e = r.ends[0];
+    const atom = !e ? undefined : "atom" in e ? e.atom : "bond" in e ? onBond.get(e.bond) : undefined;
+    if (isFree(r) ? s.orbitals.includes(r.id) : atom !== undefined && structureHolding(s, atom) !== undefined) out.push(refText({ thing: "relation", id: r.id }));
+  }
   return out;
 }
