@@ -206,10 +206,11 @@ function turnOverIn(doc: DocumentStore<WorkspaceDocument>, st: EditorState, turn
     // (a group whose label is turned over without all its neighbours, or they without it: its centres say what they said, as `keepingCentres`
     //  keeps those drawn, and a double bond what it says where the group is drawn and turned over so - a label turned over by itself shows
     //  nothing of it, and changes nothing)
-    const alone = (id: number) => d.model.bonds.every((b) => (b.a !== id || !turning.has(b.b)) && (b.b !== id || !turning.has(b.a)));
+    const together = new Set(d.model.bonds.flatMap((b) => (turning.has(b.a) && turning.has(b.b) ? [b.a, b.b] : [])));
     const asDrawn = (m: Model, held: ReadonlyMap<number, { atoms: readonly number[] }>) => {
-      const own = new Set([...held].flatMap(([id, g]) => (turning.has(id) && alone(id) ? g.atoms : [])));
-      const carried = new Set([...turning, ...[...held].flatMap(([id, g]) => (turning.has(id) ? g.atoms : []))].filter((id) => !own.has(id)));
+      const own = new Set([...held].flatMap(([id, g]) => (turning.has(id) && !together.has(id) ? g.atoms : [])));
+      const theirs = new Set([...held].flatMap(([id, g]) => (turning.has(id) ? g.atoms : [])));
+      const carried = new Set(m.atoms.flatMap((a) => ((turning.has(a.id) || theirs.has(a.id)) && !own.has(a.id) ? [a.id] : [])));
       const to = new Map(turnedOver(m, carried, axis, mid).atoms.map((p) => [p.id, p]));
       return { ...m, atoms: m.atoms.map((a) => ({ ...a, ...to.get(a.id) })) };
     };

@@ -7,6 +7,7 @@
  * Pure: no store.
  */
 import { heldAsItLies } from "../../../../lib/chem/abbreviationPlace";
+import { structuresOf } from "../../../../lib/chem/magnified2d";
 import type { AbbreviationStructure } from "../../../../lib/chem/molecule";
 import { compared, type Difference } from "../../../../lib/chem/perception/stereo/compare";
 import type { Atom, Bond, Model } from "../store/types";
@@ -22,6 +23,16 @@ type DrawnOut = { group: AbbreviationStructure; atoms: number[]; bonds: number[]
 export type HeldDrawnOut = { model: Model; groups: ReadonlyMap<number, DrawnOut> };
 
 type Point = { x: number; y: number };
+
+/** The bonds of `model` at each of the atoms `ids`, in the drawing's order: read once, a page holding many labels. */
+function bondsAt(model: Model, ids: ReadonlySet<number>): Map<number, Bond[]> {
+  const at = new Map<number, Bond[]>([...ids].map((id) => [id, []]));
+  for (const b of model.bonds) {
+    at.get(b.a)?.push(b);
+    at.get(b.b)?.push(b);
+  }
+  return at;
+}
 
 /** Where an atom of a group lies, and what of it a new place can change. */
 type Placed = Point & { z?: number; stereoCentre?: boolean };
@@ -39,8 +50,9 @@ export function heldDrawnOut(model: Model, ids: ReadonlySet<number>): HeldDrawnO
   let next = -2;
   const atoms = new Map(model.atoms.map((a) => [a.id, a]));
   const bonds = new Map(model.bonds.map((b) => [b.id, b]));
+  const outs = bondsAt(model, new Set(labels.map((a) => a.id)));
   for (const a of labels) {
-    const out = model.bonds.filter((b) => b.a === a.id || b.b === a.id);
+    const out = outs.get(a.id)!;
     const first = out[0] && atoms.get(out[0].a === a.id ? out[0].b : out[0].a);
     const group = heldAsItLies(a.abbrev!, first && { x: first.x - a.x, y: first.y - a.y });
     const head = group.attach[0] ?? 0;
@@ -138,49 +150,41 @@ function across(model: Model, g: DrawnOut): { to: Map<number, Placed>; changes: 
 }
 
 /**
- * The group the label at `id` holds, turned over about its bond out: what lay on one side of that bond lies on the other, the same
- * group seen from behind, each centre in it as it was. For a new layout that lays what is past the bond the other way round.
- */
-export function heldAcross(model: Model, id: number): AbbreviationStructure | undefined {
-  const out = heldDrawnOut(model, new Set([id]));
-  const g = out.groups.get(id);
-  const over = g && across(out.model, g);
-  return over ? heldAgain(g, g.at, over.to, over.changes, g.group.toward) : model.atoms.find((a) => a.id === id)?.abbrev;
-}
-
-/**
  * `after` with each bond out of a label that holds a group with several ways out - a residue's N and its C=O, a linker's two ends - still
  * leaving by the atom it left by in `before`: a group is left by its `attach` in the order of the label's bonds, which a bond taken away,
  * drawn anew or left out of a copied part changes. A bond drawn anew takes a way left free: of two, the one that lies its way. The group
  * lies as it lay where its first bond, by which it is turned, is another now. `after` itself where nothing of this changed.
  */
 export function heldWaysKept<M extends Model>(before: Model, after: M): M {
+  if (before.bonds === after.bonds) return after;
   const several = after.atoms.filter((a) => (a.abbrev?.attach.length ?? 0) > 1);
-  if (!several.length || before === after) return after;
+  if (!several.length) return after;
+  const labels = new Set(several.map((a) => a.id));
+  const [wasAt, isAt] = [before, after].map((m) => new Map(m.atoms.map((a) => [a.id, a])));
+  const [hadOut, hasOut] = [before, after].map((m) => bondsAt(m, labels));
   const kept = new Map<number, AbbreviationStructure>();
   for (const a of several) {
     const held = a.abbrev!;
-    const was = before.atoms.find((x) => x.id === a.id);
+    const was = wasAt.get(a.id);
     if (!was?.abbrev || was.abbrev.attach.join() !== held.attach.join()) continue;
-    const outOf = (m: Model) => m.bonds.flatMap((b) => (b.a === a.id ? [{ id: b.id, to: b.b }] : b.b === a.id ? [{ id: b.id, to: b.a }] : []));
-    const [had, has] = [outOf(before), outOf(after)];
+    const [had, has] = [hadOut, hasOut].map((out) => out.get(a.id)!.map((b) => ({ id: b.id, to: b.a === a.id ? b.b : b.a })));
     if (had.length === has.length && had.every((b, k) => b.id === has[k].id)) continue;
     // (which way each bond had: by the bond, or - made anew between the same atoms - by the atom it goes to)
     const wayOf = has.map((b) => had.findIndex((h) => h.id === b.id || (h.to === b.to && !has.some((x) => x.id === h.id))));
-    const goes = (m: Model, from: Point, to: number): Point | undefined => {
-      const at = m.atoms.find((x) => x.id === to);
+    const goes = (atoms: ReadonlyMap<number, Atom>, from: Point, to: number): Point | undefined => {
+      const at = atoms.get(to);
       return at && { x: at.x - from.x, y: at.y - from.y };
     };
-    const lies = heldAsItLies(held, had.length ? goes(before, was, had[0].to) : undefined);
+    const lies = heldAsItLies(held, had.length ? goes(wasAt, was, had[0].to) : undefined);
     const free = held.attach.map((_, k) => k).filter((k) => !wayOf.includes(k));
     const ways = has.map((b, k) => {
       if (wayOf[k] >= 0) return wayOf[k];
-      const to = goes(after, a, b.to)!;
+      const to = goes(isAt, a, b.to)!;
       const along = (way: number) => lies.atoms[held.attach[way]].x * to.x + lies.atoms[held.attach[way]].y * to.y;
       return free.length ? free.splice(free.reduce((best, way, i) => (along(way) > along(free[best]) + 1e-6 ? i : best), 0), 1)[0] : 0;
     });
     const all = [...ways, ...free];
-    const first = wayOf[0] >= 0 ? goes(before, was, had[wayOf[0]].to) : has.length ? goes(after, a, has[0].to) : lies.toward;
+    const first = wayOf[0] >= 0 ? goes(wasAt, was, had[wayOf[0]].to) : has.length ? goes(isAt, a, has[0].to) : lies.toward;
     kept.set(a.id, {
       ...lies,
       attach: all.map((k) => held.attach[k] ?? held.attach[0]),
@@ -191,8 +195,14 @@ export function heldWaysKept<M extends Model>(before: Model, after: M): M {
   return kept.size ? { ...after, atoms: after.atoms.map((a) => (kept.has(a.id) ? { ...a, abbrev: kept.get(a.id)! } : a)) } : after;
 }
 
-/** Whether two drawings of the same atoms say the same configurations. */
-export const saySame = (one: Model, other: Model): boolean => compared(stereoOf(one), stereoOf(other)).length === 0;
+/** Whether two drawings of the same atoms say the same configurations in the structure the atom `at` is in. */
+export function saySame(one: Model, other: Model, at: number): boolean {
+  const own = new Set(structuresOf(one.atoms, one.bonds).find((places) => places.some((i) => one.atoms[i].id === at))?.map((i) => one.atoms[i].id));
+  return compared(stereoOf(among(one, own)), stereoOf(among(other, own))).length === 0;
+}
+
+/** The atoms `ids` of `m`, and the bonds between them. */
+const among = (m: Model, ids: ReadonlySet<number>): Model => ({ atoms: m.atoms.filter((a) => ids.has(a.id)), bonds: m.bonds.filter((b) => ids.has(b.a) && ids.has(b.b)) });
 
 /** Which of `labels` hold a group whose configuration a new drawing of what is round it could change: one with a wedge of its own, or on a double or a wedged bond. */
 function mayTurn(m: Model, labels: readonly Atom[]): Set<number> {
@@ -203,55 +213,76 @@ function mayTurn(m: Model, labels: readonly Atom[]): Set<number> {
   return out;
 }
 
-/** The structures of `m` with an atom among `ids`. */
-function structuresWith(m: Model, ids: ReadonlySet<number>): Model {
-  const next = new Map<number, number[]>();
-  for (const b of m.bonds) {
-    next.set(b.a, [...(next.get(b.a) ?? []), b.b]);
-    next.set(b.b, [...(next.get(b.b) ?? []), b.a]);
+/** Whether two things drawn are one, or say all alike. */
+function asItWas<T extends object>(one: T | undefined, other: T | undefined): boolean {
+  if (one === other) return true;
+  if (!one || !other) return false;
+  const [p, q] = [one, other].map((x) => x as Record<string, unknown>);
+  return Object.keys({ ...p, ...q }).every((k) => p[k] === q[k]);
+}
+
+/** A structure in two drawings, `ids` the labels in it that held a group in both whose configuration a new drawing could change. */
+type Redrawn = { was: Model; now: Model; ids: ReadonlySet<number> };
+
+/** The structures drawn otherwise in `after` than in `before` that hold such a label: each by itself, so that a page's others cost it nothing. */
+function redrawn(before: Model, after: Model): Redrawn[] {
+  const was = new Map(before.atoms.map((a) => [a.id, a]));
+  const same = after.atoms.filter((a) => a.abbrev && was.get(a.id)?.abbrev?.atoms.length === a.abbrev.atoms.length);
+  if (!same.length) return [];
+  const ids = new Set([...mayTurn(after, same), ...mayTurn(before, same.map((a) => was.get(a.id)!))]);
+  if (!ids.size) return [];
+  const now = new Map(after.atoms.map((a) => [a.id, a]));
+  const all = [...after.atoms, ...before.atoms.filter((a) => !now.has(a.id))];
+  const structures = structuresOf(all, [...after.bonds, ...before.bonds]).map((places) => places.map((i) => all[i].id));
+  const of = new Map(structures.flatMap((own, k) => own.map((id): [number, number] => [id, k])));
+  const wasBond = new Map(before.bonds.map((b) => [b.id, b]));
+  const nowBond = new Map(after.bonds.map((b) => [b.id, b]));
+  const touched = new Set<number>();
+  for (const a of all) if (!asItWas(now.get(a.id), was.get(a.id))) touched.add(of.get(a.id)!);
+  for (const b of [...after.bonds, ...before.bonds]) if (!asItWas(nowBond.get(b.id), wasBond.get(b.id))) touched.add(of.get(b.a)!);
+  const asked = new Set([...ids].map((id) => of.get(id)!).filter((k) => touched.has(k)));
+  const parts = new Map([...asked].map((k) => [k, { was: { atoms: [], bonds: [] } as Model, now: { atoms: [], bonds: [] } as Model }]));
+  for (const [m, side] of [[before, "was"], [after, "now"]] as const) {
+    for (const a of m.atoms) parts.get(of.get(a.id)!)?.[side].atoms.push(a);
+    for (const b of m.bonds) parts.get(of.get(b.a)!)?.[side].bonds.push(b);
   }
-  const mine = new Set(ids);
-  for (const id of mine) for (const q of next.get(id) ?? []) mine.add(q);
-  return { atoms: m.atoms.filter((a) => mine.has(a.id)), bonds: m.bonds.filter((b) => mine.has(b.a) && mine.has(b.b)) };
+  return [...parts.values()].map((p) => ({ ...p, ids }));
 }
 
 /** What an act makes of the double bonds of a structure whose held groups are drawn out: its atoms where the act puts them (`heldSaying`). */
 type Doubles = (drawn: Model, groups: ReadonlyMap<number, DrawnOut>) => Model;
 
 /**
- * The groups the labels of `after` held in `before` too, drawn out in it (`now`), and how a drawing of its atoms says another configuration
- * at the atoms `at` than `before` does - of its double bonds, than `doubles` makes of them, where given. Null where no such group states one
- * that could change.
+ * The groups of a structure drawn anew, drawn out in it (`now`), and how a drawing of its atoms says another configuration than it was
+ * drawn with - of its double bonds, than `doubles` makes of them, where given.
  */
-function heldRead(before: Model, after: Model, doubles?: Doubles) {
-  const was = new Map(before.atoms.map((a) => [a.id, a]));
-  const same = after.atoms.filter((a) => a.abbrev && was.get(a.id)?.abbrev?.atoms.length === a.abbrev.atoms.length);
-  if (!same.length) return null;
-  const ids = new Set([...mayTurn(after, same), ...mayTurn(before, same.map((a) => was.get(a.id)!))]);
-  if (!ids.size) return null;
-  const { model: from, groups } = heldDrawnOut(structuresWith(before, ids), ids);
-  const now = heldDrawnOut(structuresWith(after, ids), ids);
+function heldRead({ was, now: is, ids }: Redrawn, doubles?: Doubles) {
+  const { model: from, groups } = heldDrawnOut(was, ids);
+  const now = heldDrawnOut(is, ids);
   const stated = { ...stereoOf(from), ...(doubles ? { doubles: stereoOf(doubles(from, groups)).doubles } : {}) };
+  // (which groups are alike asked of the drawing before for both: it is what the new one is to say, and asking costs as much as the key)
   const alike = alikeIn(from);
-  const differs = (it: Model, at: ReadonlySet<number>): Difference[] =>
-    compared(stated, stereoOf(toHundredths(it)), new Map(), { was: alike, now: alikeIn(it) }, "configuration changed").filter(
-      (d) => (d.how === "inverted" || d.how === "opened") && (d.kind === "centre" ? at.has(d.at) : d.at.some((x) => at.has(x))),
-    );
+  const differs = (it: Model): Difference[] =>
+    compared(stated, stereoOf(toHundredths(it)), new Map(), { was: alike, now: alike }, "configuration changed").filter((d) => d.how === "inverted" || d.how === "opened");
   return { now, differs };
 }
+
+/** Those of `differences` at one of the atoms `at`. */
+const those = (differences: readonly Difference[], at: ReadonlySet<number>): Difference[] => differences.filter((d) => (d.kind === "centre" ? at.has(d.at) : d.at.some((x) => at.has(x))));
 
 /**
  * Whether `after` says another configuration than `before`, or no longer the one it said, once the groups its labels hold are drawn out: in
  * such a group, or at an atom beside it - of what it says with the labels as they stand, the caller asks for itself.
  */
 export function heldSaysOther(before: Model, after: Model): boolean {
-  const read = heldRead(before, after);
-  if (!read) return false;
-  const others = read.differs(read.now.model, new Set(read.now.model.atoms.map((a) => a.id)));
-  if (!others.length) return false;
   const key = (d: Difference) => `${d.kind} ${d.kind === "centre" ? d.at : [...d.at].sort((p, q) => p - q).join()}`;
-  const seen = new Set(compared(stereoOf(before), stereoOf(after), new Map(), { was: alikeIn(before), now: alikeIn(after) }, "configuration changed").map(key));
-  return others.some((d) => !seen.has(key(d)));
+  return redrawn(before, after).some((part) => {
+    const { now, differs } = heldRead(part);
+    const others = differs(now.model);
+    if (!others.length) return false;
+    const seen = new Set(compared(stereoOf(part.was), stereoOf(part.now), new Map(), { was: alikeIn(part.was), now: alikeIn(part.now) }, "configuration changed").map(key));
+    return others.some((d) => !seen.has(key(d)));
+  });
 }
 
 /**
@@ -263,37 +294,9 @@ export function heldSaysOther(before: Model, after: Model): boolean {
  * the E or Z it makes.
  */
 export function heldSaying<M extends Model>(before: Model, after: M, doubles?: Doubles): M {
-  const read = heldRead(before, after, doubles);
-  if (!read) return after;
-  const { now, differs } = read;
   const groups = new Map<number, AbbreviationStructure>();
   const outer = new Map<number, WedgeChange>();
-  const lies = new Map<number, Placed>(now.model.atoms.map((a) => [a.id, a]));
-  for (const [id, g] of now.groups) {
-    const own = new Set(g.atoms);
-    if (!differs(now.model, own).length) continue;
-    const over = across(now.model, g);
-    const ways = [{ to: lies, changes: new Map<number, WedgeChange>() }, ...(over ? [over] : [])];
-    // (one bonded out by several of its atoms can lie so that one falls on a neighbour of the label: turned about the label's place besides)
-    const several = new Set(g.group.attach).size > 1;
-    for (const way of [...ways, ...(several ? TURNS.flatMap((t) => ways.map((w) => ({ ...w, to: turnedAbout(w.to, own, g.at, t) }))) : [])]) {
-      const changes = new Map(way.changes);
-      let it = drawnWith(now.model, way.to, way.changes);
-      for (const d of differs(it, own)) {
-        if (d.kind !== "centre") continue;
-        const right = centreStated(it, g, d.at).find((c) => !differs(drawnWith(it, new Map(), c), new Set([d.at])).length);
-        if (!right) continue;
-        it = drawnWith(it, new Map(), right);
-        for (const [b, c] of right) changes.set(b, { ...changes.get(b), ...c });
-      }
-      if (differs(it, own).length) continue;
-      groups.set(id, heldAgain(g, g.at, way.to, changes, g.group.toward));
-      const within = new Set(g.bonds);
-      // (a bond out's wedge, narrow at the label where it is narrow at the group's atom)
-      for (const [b, c] of changes) if (!within.has(b)) outer.set(b, c.narrow != null && own.has(c.narrow) ? { ...c, narrow: id } : c);
-      break;
-    }
-  }
+  for (const part of redrawn(before, after)) heldPut(part, groups, outer, doubles);
   if (!groups.size) return after;
   return {
     ...after,
@@ -302,13 +305,117 @@ export function heldSaying<M extends Model>(before: Model, after: M, doubles?: D
   };
 }
 
+/** A group drawn out as it is tried: its atoms where `to` has them, its wedges and its bonds' out as `changes` make them. */
+type Tried = { to: ReadonlyMap<number, Placed>; changes: ReadonlyMap<number, WedgeChange> };
+
+/**
+ * One structure's groups as `heldSaying` puts them, into `groups` by their label's id, and the wedges of their bonds out into `outer`: those
+ * that say another configuration as they lie. All are tried at once and the drawing read once for them all, so that sixty in one structure
+ * take as many readings as one does - but of two labels bonded to each other the second only when the first is settled, the double bond
+ * between them being put right by either.
+ */
+function heldPut(part: Redrawn, groups: Map<number, AbbreviationStructure>, outer: Map<number, WedgeChange>, doubles?: Doubles): void {
+  const { now, differs } = heldRead(part, doubles);
+  const lies = new Map<number, Placed>(now.model.atoms.map((a) => [a.id, a]));
+  const settled = new Map<number, Tried>();
+  for (const turn of inTurns(now)) {
+    const trying = new Map([...turn].map((id) => [id, waysTried(now, now.groups.get(id)!, lies)]));
+    const at = new Map<number, Tried>();
+    const told = (id: number, step: IteratorResult<Tried, Tried | null>) => {
+      if (!step.done) return void at.set(id, step.value);
+      trying.delete(id);
+      at.delete(id);
+      if (step.value) settled.set(id, step.value);
+    };
+    for (const [id, ways] of [...trying]) told(id, ways.next());
+    while (trying.size) {
+      const all = [...settled, ...at];
+      const it = drawnWith(
+        now.model,
+        new Map(all.flatMap(([id, t]) => now.groups.get(id)!.atoms.map((a): [number, Placed] => [a, t.to.get(a)!]))),
+        new Map(all.flatMap(([, t]) => [...t.changes])),
+      );
+      const left = differs(it);
+      for (const [id, ways] of [...trying]) told(id, ways.next({ it, left: left.length ? those(left, new Set(now.groups.get(id)!.atoms)) : left }));
+    }
+  }
+  for (const [id, { to, changes }] of settled) {
+    if (to === lies && !changes.size) continue;
+    const g = now.groups.get(id)!;
+    const [own, within] = [new Set(g.atoms), new Set(g.bonds)];
+    groups.set(id, heldAgain(g, g.at, to, changes, g.group.toward));
+    // (a bond out's wedge, narrow at the label where it is narrow at the group's atom)
+    for (const [b, c] of changes) if (!within.has(b)) outer.set(b, c.narrow != null && own.has(c.narrow) ? { ...c, narrow: id } : c);
+  }
+}
+
+/** The labels of a structure, their groups drawn out in it, in as few turns as leave no two bonded to each other in one. */
+function inTurns({ model, groups }: HeldDrawnOut): Set<number>[] {
+  const labelOf = new Map([...groups].flatMap(([id, g]) => g.atoms.map((a): [number, number] => [a, id])));
+  const beside = new Map<number, Set<number>>([...groups.keys()].map((id) => [id, new Set()]));
+  for (const b of model.bonds) {
+    const [p, q] = [labelOf.get(b.a), labelOf.get(b.b)];
+    if (p == null || q == null || p === q) continue;
+    beside.get(p)!.add(q);
+    beside.get(q)!.add(p);
+  }
+  const turns: Set<number>[] = [];
+  for (const id of groups.keys()) {
+    const turn = turns.find((t) => ![...beside.get(id)!].some((x) => t.has(x)));
+    if (turn) turn.add(id);
+    else turns.push(new Set([id]));
+  }
+  return turns;
+}
+
+/**
+ * The ways a group drawn out in `now` is tried in, each given back what the drawing said of the group's own atoms with it so (`left`, and
+ * the drawing read, `it`): as it lies, turned over about its bond out, a centre still wrong stated by other wedges. Ends with the way that
+ * says what it said, or none.
+ */
+function* waysTried(now: HeldDrawnOut, g: DrawnOut, lies: ReadonlyMap<number, Placed>): Generator<Tried, Tried | null, { it: Model; left: Difference[] }> {
+  const own = new Set(g.atoms);
+  for (const way of waysAcross(now.model, g, lies, own)) {
+    let tried: Tried = way;
+    let { it, left } = yield tried;
+    for (const d of left) {
+      if (d.kind !== "centre") continue;
+      for (const c of centreStated(it, g, d.at)) {
+        const changes = new Map(tried.changes);
+        for (const [b, w] of c) changes.set(b, { ...changes.get(b), ...w });
+        const said = yield { to: tried.to, changes };
+        if (those(said.left, new Set([d.at])).length) continue;
+        tried = { to: tried.to, changes };
+        ({ it, left } = said);
+        break;
+      }
+    }
+    if (!left.length) return tried;
+  }
+  return null;
+}
+
+/** Where a group is tried: as it lies, and turned over about its bond out - one bonded out by several of its atoms, which can lie so that one falls on a neighbour of the label, turned about the label's place besides. */
+function* waysAcross(model: Model, g: DrawnOut, lies: ReadonlyMap<number, Placed>, own: ReadonlySet<number>): Generator<Tried> {
+  yield { to: lies, changes: new Map() };
+  const over = across(model, g);
+  if (over) yield over;
+  if (new Set(g.group.attach).size < 2) return;
+  for (const t of TURNS) for (const way of [{ to: lies, changes: new Map<number, WedgeChange>() }, ...(over ? [over] : [])]) yield { ...way, to: turnedAbout(way.to, own, g.at, t) };
+}
+
 /** The turns, in degrees, a group bonded out by several of its atoms is tried in where it says nothing as it lies. */
 const TURNS = [30, -30, 60, -60, 90, -90, 120, -120, 150, -150, 180];
 
-/** The places of `to`, those of the atoms `ids` turned by `degrees` about `at`. */
+/** The places `to` has the atoms `ids` in, turned by `degrees` about `at`. */
 function turnedAbout(to: ReadonlyMap<number, Placed>, ids: ReadonlySet<number>, at: Point, degrees: number): Map<number, Placed> {
   const [cos, sin] = [ownMath.cos((degrees * Math.PI) / 180), ownMath.sin((degrees * Math.PI) / 180)];
-  return new Map([...to].map(([id, p]) => [id, ids.has(id) ? { ...p, x: at.x + (p.x - at.x) * cos - (p.y - at.y) * sin, y: at.y + (p.x - at.x) * sin + (p.y - at.y) * cos } : p]));
+  return new Map(
+    [...ids].map((id) => {
+      const p = to.get(id)!;
+      return [id, { ...p, x: at.x + (p.x - at.x) * cos - (p.y - at.y) * sin, y: at.y + (p.x - at.x) * sin + (p.y - at.y) * cos }];
+    }),
+  );
 }
 
 /** `m` with its places to a hundredth, as sure as a file or another program reads them: what is said by less is not said. */

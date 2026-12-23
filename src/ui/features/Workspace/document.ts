@@ -1050,7 +1050,7 @@ export function expandAbbreviation(doc: WorkspaceDocument, id: number, group?: G
   // (one held as it was drawn left as it lies where, turned or mirrored, it would say another configuration)
   const asItLies: Model | null = a.abbrev && !group && free !== laid ? { atoms: atomsAt(laid), bonds: nextBonds } : null;
   const turned: Model = { atoms: atomsAt(free), bonds: nextBonds };
-  const drawn = asItLies && !saySame(asItLies, turned) ? asItLies : turned;
+  const drawn = asItLies && !saySame(asItLies, turned, id) ? asItLies : turned;
   return { ...doc, nextId, model: a.abbrev && !group ? drawn : openAtLabel(drawn, touching.map((b) => b.id)), expanded: ids };
 }
 
