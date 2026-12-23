@@ -1,25 +1,27 @@
 /**
- * The slides' steps on the page (docs/PRESENTING.md, *Steps*), while the column lists them: each thing a step names carries, at its
- * upper left corner, the number of the click that brings the step - as a slide carries its place in the talk, smaller; a ring where
+ * The slides' steps on the page (docs/PRESENTING.md, *Steps*), while the column lists them: each thing a step names carries, beside
+ * it (presenting/stepMarks), the number of the click that brings the step - as a slide carries its place in the talk; a ring where
  * the step takes the thing out of view. A step that starts with or after the one before has that one's number. They come and go
- * eased, as the list does; never in a talk, a picture of the page or a print.
+ * eased, as the list does, and go eased to another side of their thing; never in a talk, a picture of the page or a print.
  *
  * And the slide most nearly in view, for the list to hold open (`slideSeen`): told once the view has rested.
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type * as THREE from "three";
 import { useThree } from "@react-three/fiber";
 import { useShallow } from "zustand/react/shallow";
 import { TAU, follow } from "../../../theme/motion";
 import { talkOf } from "../presenting/printFrames";
 import { markScale, slideInView } from "../presenting/slides";
-import { marksOf, stepsLit } from "../presenting/stepThings";
+import { marksOf, stepWide, type StepMark } from "../presenting/stepMarks";
+import { stepsLit } from "../presenting/stepThings";
 import { useEditor, useEditorStore } from "../store";
 import { useDrawingStyle } from "../useDrawingStyle";
 import { pageLength } from "../utils/pageScale";
 import { NUMBER_PX, SlideNumber, usePartFrame } from "./slideNumber";
 
-/** How large a step's number is beside a slide's; how much of it is seen, at rest and with what it is on selected. */
+/** How wide a slide's own number is, on a slide `h` tall; how wide a step's is at the least, beside it; and how much of its disc is seen, at rest and with what it is on selected. */
+const ownWide = (h: number) => pageLength(2 * NUMBER_PX) * markScale(h, 2 * NUMBER_PX);
 const SCALE = 0.8;
 const REST = 0.8;
 /** How long the view has rested, in ms, before the slide in it is told. */
@@ -59,20 +61,40 @@ function Marks({ font, opacity }: { font: string | null; opacity: () => number }
     useShallow((s) => [s.slides, s.model, s.molecules3d, s.turns3d, s.frames3d, s.pictures, s.pdfs, s.texts, s.arrows, s.pluses, s.captions, s.shapes, s.inks, s.cycles, s.relations]),
   );
   // eslint-disable-next-line react-hooks/exhaustive-deps -- (`page` is what of the store it reads)
-  const marks = useMemo(() => marksOf(store.getState(), style, (h) => SCALE * pageLength(2 * NUMBER_PX) * markScale(h, 2 * NUMBER_PX)), [page, store, style]);
+  const marks = useMemo(() => marksOf(store.getState(), style, (h) => stepWide(h, SCALE * ownWide(h)), ownWide), [page, store, style]);
   const lit = useEditor((s) => stepsLit(s).join());
   const bright = useMemo(() => new Set(lit.split(",").map(Number)), [lit]);
   const rest = useCallback(() => REST * opacity(), [opacity]);
   return (
     <>
       {marks.map((m) => (
-        <group key={m.key} position={[m.x, m.y, 0.01]}>
-          <SlideNumber n={m.n} font={font} opacity={bright.has(m.step) ? opacity : rest} h={m.h} scale={SCALE} ring={m.out} />
-        </group>
+        <Mark key={m.key} x={m.x} y={m.y} dx={m.dx} dy={m.dy} n={m.n} out={m.out} wide={m.wide} font={font} opacity={bright.has(m.step) ? opacity : rest} figuresSeen={opacity} />
       ))}
     </>
   );
 }
+
+/** One of them, along with its thing at once - and to another side of it eased. */
+const Mark = memo(function Mark({ x, y, dx, dy, n, out, wide, font, opacity, figuresSeen }: Omit<StepMark, "key" | "step"> & { font: string | null; opacity: () => number; figuresSeen: () => number }) {
+  const { invalidate } = useThree();
+  const group = useRef<THREE.Group>(null);
+  const at = useRef({ dx, dy });
+  useEffect(() => invalidate(), [dx, dy, invalidate]);
+  usePartFrame((_, dt) => {
+    const a = at.current;
+    if (a.dx === dx && a.dy === dy) return;
+    const d = Math.min(dt, 1 / 20);
+    const next = { dx: follow(a.dx, dx, d, TAU.move), dy: follow(a.dy, dy, d, TAU.move) };
+    at.current = Math.hypot(next.dx - dx, next.dy - dy) < 0.01 * wide ? { dx, dy } : next;
+    group.current?.position.set(x + at.current.dx, y + at.current.dy, 0.01);
+    invalidate();
+  });
+  return (
+    <group ref={group} position={[x + at.current.dx, y + at.current.dy, 0.01]}>
+      <SlideNumber n={n} font={font} opacity={opacity} figuresSeen={figuresSeen} wide={wide} ring={out} />
+    </group>
+  );
+});
 
 /** Tells the store which slide is most nearly in view, once the view - or the page under it - has rested. */
 function SlideSeen() {

@@ -1,7 +1,7 @@
 /**
  * The things a slide's steps name, on the page (docs/PRESENTING.md, *Steps*): those selected, as a step names them, and the slides
- * they lie on; what a step names, as the selection; and where each lies, for the mark by it. Pure: it reads a page and its
- * selection, and changes nothing.
+ * they lie on; what a step names, as the selection; and where each lies, for the numbers by them (./stepMarks). Pure: it reads a
+ * page and its selection, and changes nothing.
  */
 import { styleOf, type DrawingStyle } from "../../../../lib/chem/style";
 import { arrowsWithWords } from "../../../../lib/chem/captions";
@@ -16,7 +16,7 @@ import { refPageOf } from "../utils/relations";
 import { joined, structures, type Group, type GroupPage } from "../utils/smartSelect";
 import { atomsTaken } from "../utils/selection";
 import { talkOf } from "./printFrames";
-import { clicksOf, eachOnce, structureNames, thingKeys } from "./slideSteps";
+import { eachOnce, structureNames } from "./slideSteps";
 import { boxOf, slideInView } from "./slides";
 
 /** Each kind of thing a step names, by the selection that holds it and its place in a group. */
@@ -53,6 +53,26 @@ export function thingsSelected(st: EditorState): Thing[] {
 
 /** Whether anything a step can name is selected: asked at each change of the selection. */
 export const anyThingSelected = (st: EditorState): boolean => st.sel.atoms.size > 0 || st.sel.bonds.size > 0 || Object.values(SELECTED).some((k) => k.sel(st).size > 0);
+
+/** Each kind of thing a step names but the arrows between atoms, which lie over the structures they are of, as the page has them. */
+const ON_PAGE: Record<Exclude<ThingKind, "relation">, (st: EditorState) => readonly { id: number }[]> = {
+  molecule: (st) => st.molecules3d,
+  picture: (st) => st.pictures,
+  pdf: (st) => st.pdfs,
+  text: (st) => st.texts,
+  arrow: (st) => st.arrows,
+  plus: (st) => st.pluses,
+  caption: (st) => st.captions,
+  shape: (st) => st.shapes,
+  ink: (st) => st.inks,
+  cycle: (st) => st.cycles,
+};
+
+/** Everything on the page a step could name, but the arrows between atoms. */
+export const thingsOnPage = (st: EditorState): Thing[] => [
+  ...[...partsOf(st.model).keys()].map((structure): Thing => ({ structure })),
+  ...(Object.keys(ON_PAGE) as (keyof typeof ON_PAGE)[]).flatMap((thing) => ON_PAGE[thing](st).map(({ id }): Thing => ({ thing, id }))),
+];
 
 /** What a step names, as a group: each structure whole. */
 export function groupOfThings(page: Pick<GroupPage, "model">, things: readonly Thing[]): Group {
@@ -152,7 +172,10 @@ export function boxOfThing(st: EditorState, t: Thing, style: DrawingStyle = styl
       style,
     );
   const lettered = arrow ?? caption;
-  return lettered ? boxKept(lettered, words, style, work) : work();
+  if (lettered) return boxKept(lettered, words, style, work);
+  // (a molecule as it is turned and shown: all its atoms are asked for)
+  const solid = t.thing === "molecule" ? st.molecules3d.find((x) => x.id === t.id) : undefined;
+  return solid ? boxKept(solid, [st.turns3d[solid.id], st.frames3d[solid.id], st.docStyle3d], style, work) : work();
 }
 
 /**
@@ -188,36 +211,4 @@ export function stepsLit(st: EditorState): number[] {
   const names = taken.size ? structureNames(st.model) : null;
   const on = (t: Thing) => ("structure" in t ? !!names && taken.has(names.get(t.structure) ?? -1) : SELECTED[t.thing].sel(st).has(t.id));
   return st.slides.flatMap((s) => (s.steps ?? []).filter((x) => x.things.some(on) || (x.into !== undefined && on(x.into))).map((x) => x.id));
-}
-
-/** The number a step puts at a thing on the page: the click that brings it, whether the thing goes at it, where it lies, and its slide's height. */
-export type StepMark = { key: string; step: number; n: number; out: boolean; x: number; y: number; h: number };
-
-/**
- * The numbers of the steps, each at the upper left corner of what it names - `wide`, as one is on a slide so tall: the second and later ones of a thing beside
- * the first, and the first beside its slide's own number, where the thing's corner is the slide's. A thing that is not shown has none.
- */
-export function marksOf(st: EditorState, style: DrawingStyle, wideOn: (h: number) => number): StepMark[] {
-  const keyOf = thingKeys(st.model);
-  return talkOf(st.slides).flatMap((slide) => {
-    const steps = slide.steps ?? [];
-    const clicks = clicksOf(steps);
-    const wide = wideOn(slide.h);
-    const at = new Map<string, { x: number; y: number; n: number } | null>();
-    return steps.flatMap((step, i) =>
-      step.things.flatMap((t): StepMark[] => {
-        const key = keyOf(t);
-        if (!at.has(key)) {
-          const box = boxOfThing(st, t, style);
-          const corner = boxOf(slide);
-          const onSlides = box && Math.hypot(box.x0 - corner.x0, box.y1 - corner.y1) < wide;
-          // (over what is flat, as an arrow is, and not on it)
-          at.set(key, box && { x: box.x0, y: box.y1 + (box.y1 - box.y0 < wide / 2 ? 0.6 * wide : 0), n: onSlides ? 1 : 0 });
-        }
-        const place = at.get(key);
-        if (!place) return [];
-        return [{ key: `${step.id}-${key}`, step: step.id, n: clicks[i], out: step.motion === "out", x: place.x + wide * 1.1 * place.n++, y: place.y, h: slide.h }];
-      }),
-    );
-  });
 }

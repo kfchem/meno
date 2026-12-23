@@ -37,19 +37,21 @@ export function usePartFrame(work: PartFrame): void {
  * height (`h`, the slide's on the page), smaller with a smaller slide
  * (presenting/slides `markScale`); as seen as `opacity` says, frame by frame.
  * Carried onto another slide, with no `h`, at its own size. A step's is the
- * same, smaller (`scale`) - and a ring, its figures in the disc's colour,
- * where the step takes its thing out of view (`ring`). Not drawn again while
- * only its place changes: of fifty, one goes along with what is dragged.
+ * same, as wide as it is given (`wide`: presenting/stepMarks), its figures
+ * whole on a disc that is not (`figuresSeen`), to be read - and a ring, its
+ * figures in the disc's colour, where the step takes its thing out of view
+ * (`ring`). Not drawn again while only its place changes: of fifty, one
+ * goes along with what is dragged.
  */
-export const SlideNumber = memo(function SlideNumber({ n, font, opacity, h, scale = 1, ring = false }: { n: number; font: string | null; opacity: () => number; h?: number; scale?: number; ring?: boolean }) {
+export const SlideNumber = memo(function SlideNumber({ n, font, opacity, figuresSeen = opacity, h, wide, ring = false }: { n: number; font: string | null; opacity: () => number; figuresSeen?: () => number; h?: number; wide?: number; ring?: boolean }) {
   const group = useRef<THREE.Group>(null);
   const disc = useRef<THREE.MeshBasicMaterial>(null);
   const figures = useRef<THREE.Mesh & { fillOpacity: number }>(null);
-  const k = scale * pageLength(h == null ? 1 : markScale(h, 2 * NUMBER_PX));
+  const k = wide != null ? wide / (2 * NUMBER_PX) : pageLength(h == null ? 1 : markScale(h, 2 * NUMBER_PX));
   usePartFrame(() => {
     const o = opacity();
     if (disc.current) disc.current.opacity = o;
-    if (figures.current) figures.current.fillOpacity = o;
+    if (figures.current) figures.current.fillOpacity = figuresSeen();
   });
   return (
     <group ref={group} scale={[k, k, 1]}>
@@ -57,7 +59,7 @@ export const SlideNumber = memo(function SlideNumber({ n, font, opacity, h, scal
         {ring ? <ringGeometry args={[NUMBER_PX - RING_PX, NUMBER_PX, 28]} /> : <circleGeometry args={[NUMBER_PX, 28]} />}
         <meshBasicMaterial ref={disc} color={COLORS.base} transparent opacity={opacity()} depthTest={false} toneMapped={false} />
       </mesh>
-      <Text ref={figures} font={font ?? undefined} fontSize={FIGURES_PX} anchorX="center" anchorY="middle" color={ring ? COLORS.base : COLORS.background} fillOpacity={opacity()} renderOrder={45}>
+      <Text ref={figures} font={font ?? undefined} fontSize={FIGURES_PX} anchorX="center" anchorY="middle" color={ring ? COLORS.base : COLORS.background} fillOpacity={figuresSeen()} renderOrder={45}>
         {String(n)}
       </Text>
     </group>

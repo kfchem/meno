@@ -6,7 +6,7 @@ import { connectStoreToDocument, createEditorStore } from "../store";
 import type { SlideStep, Thing } from "../store/types";
 import { createWorkspaceDocument, type WorkspaceDocument } from "../document";
 import { smallPicture, thingName } from "./stepPicture";
-import { boxOfThing, groupOfThings, marksOf, slideUnder, stepsLit, stepTargets, thingsSelected } from "./stepThings";
+import { boxOfThing, groupOfThings, slideUnder, stepsLit, stepTargets, thingsOnPage, thingsSelected } from "./stepThings";
 
 const C = (id: number, x: number, y = 0) => ({ id, el: "C", x, y, r: 0.3 });
 const picture = (id: number, x: number, y: number) => ({ id, name: `${id}.png`, sha256: "a".repeat(64), media: "image/png" as const, px: [10, 10] as [number, number], x, y, w: 2, h: 2 });
@@ -139,29 +139,10 @@ describe("what a step names, on the page", () => {
   });
 });
 
-describe("the marks on the page", () => {
-  const wide = () => 1;
-
-  it("say the click each step is on, at the upper left corner of each thing it is on", () => {
-    const st = page([{ things: [pic(1)] }, { things: [{ structure: 1 }, { structure: 11 }], motion: "out", start: "with" }, { things: [{ structure: 1 }], motion: "in" }]);
-    const marks = marksOf(st(), ACS_1996, wide);
-    expect(marks.map((m) => [m.step, m.n, m.out])).toEqual([[1, 1, false], [2, 1, true], [2, 1, true], [3, 2, false]]);
-    expect(marks[0]).toMatchObject({ x: -1, y: 6, h: 18 });
-    // (the propane's second, beside its first, not over it)
-    expect(marks[3].x).toBeCloseTo(marks[1].x + 1.1, 9);
-    expect(marks[3].y).toBe(marks[1].y);
-    expect(new Set(marks.map((m) => m.key)).size).toBe(4);
-  });
-
-  it("are beside the slide's own number where the thing's corner is the slide's", () => {
-    const st = page([{ things: [pic(1)] }], { pictures: [{ ...picture(1, 0, 0), w: 32, h: 18 }] });
-    expect(marksOf(st(), ACS_1996, wide)[0].x).toBeCloseTo(-16 + 1.1, 9);
-  });
-
-  it("stand over an arrow's tail, not on it", () => {
-    const st = page([{ things: [{ thing: "arrow", id: 1 }] }], { arrows: [{ id: 1, x: 0, y: 0, angle: 0, length: 4 }] });
-    expect(marksOf(st(), ACS_1996, wide)[0]).toMatchObject({ x: -2 });
-    expect(marksOf(st(), ACS_1996, wide)[0].y).toBeGreaterThan(0.5);
+describe("everything on the page", () => {
+  it("is each structure once, by its lowest atom, and each other thing: what a number beside one of them is to be clear of", () => {
+    const st = page([], { arrows: [{ id: 4, x: 0, y: 0, angle: 0, length: 4 }], captions: [{ id: 5, x: 0, y: 0, text: "heat" }] });
+    expect(thingsOnPage(st())).toEqual([{ structure: 1 }, { structure: 11 }, pic(1), pic(2), pic(3), { thing: "arrow", id: 4 }, { thing: "caption", id: 5 }]);
   });
 });
 
