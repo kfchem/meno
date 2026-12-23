@@ -1126,6 +1126,12 @@ const HELD_AT_TWO: ReadonlyMap<string, string> = new Map([
   ["Phth", "*C(=O)c1ccccc1C=O"],
 ]);
 
+/** Whether Meno reads `text` as a group: no reagent, ligand or complex, and not nothing. */
+const isGroup = (text: string): boolean => {
+  const a = abbreviationOf(text);
+  return a != null && !a.kind;
+};
+
 /** Whether `unit` is an element's symbol, or deuterium's. */
 const isAtom = (unit: string) => ELEMENTS.has(unit) || unit === "D";
 
@@ -1166,8 +1172,7 @@ function unitsRead(text: string, longest: readonly string[]): string[] | null {
   if (!UNITS_READ.has(text)) UNITS_READ.set(text, read());
   return UNITS_READ.get(text)!;
   function read(): string[] | null {
-    const a = abbreviationOf(text);
-    const s = a && !a.kind ? abbreviationStructure(text) : null;
+    const s = isGroup(text) ? abbreviationStructure(text) : null;
     if (!s) return null;
     const holds = atomsIn(s);
     const has = atomsOfAll(longest);
@@ -1220,8 +1225,9 @@ export function reversedLabel(text: string): string {
  * turned text, where SCN's N, C, S would be NCS, one name) - and a label
  * of element symbols alone that is one name read otherwise bonded
  * (`BONDED`: NCS, the isothiocyanato group) or whose units split a symbol
- * (an NCS and an e) turned symbol by symbol: NCS as S, C, N, so that the
- * symbol bonded stands at the bond (IUPAC GR-2.1.6).
+ * (an NCS and an e; where Meno reads no group, an iPr too: NHSiPr2) turned
+ * symbol by symbol: NCS as S, C, N, so that the symbol bonded stands at
+ * the bond (IUPAC GR-2.1.6).
  */
 export function reversedUnits(text: string): string[] {
   const units = labelUnits(text);
@@ -1231,7 +1237,7 @@ export function reversedUnits(text: string): string[] {
     symbols.join("") === text &&
     symbols.length > 1 &&
     symbols.every((u) => ELEMENTS.has(u.replace(/\d+$/, ""))) &&
-    (BONDED.has(text) || units.some((u) => /^[a-z]/.test(u) && !UNITS.includes(u.replace(/\d+$/, ""))));
+    (BONDED.has(text) || units.some((u) => /^[a-z]/.test(u) && !(UNITS.includes(u.replace(/\d+$/, "")) && isGroup(text))));
   if (bySymbol) return symbols.reverse();
   // (a prefix never turned away from its group: P(o-Tol)3 is (o-Tol)3P)
   return turnedUnits(units);

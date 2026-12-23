@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import { buildTextLabels, type Atom, type Bond } from "./layout2d";
 import { acsWorldOptions } from "./acs";
-import { ABBREVIATIONS, GROUPS, abbreviationOf, abbreviationStructure, labelRuns, labelUnits, readUnits, setCustomAbbreviations, turnedLabel } from "./abbreviations";
+import { ABBREVIATIONS, GROUPS, abbreviationOf, abbreviationStructure, labelRuns, labelUnits, readUnits, reversedUnits, setCustomAbbreviations, turnedLabel } from "./abbreviations";
 import { ELEMENTS } from "./elements";
 import { LIGANDS } from "./ligands";
 import { REAGENT_UNITS } from "./reagents";
@@ -243,6 +243,8 @@ describe("a name's letters within a longer label", () => {
     expect(labelUnits("EDC/NHS")).toEqual(["EDC", "/", "NHS"]);
     expect(labelUnits("Ni(COD)2")).toEqual(["Ni", "(COD)2"]);
     expect(drawn("CO2NHS", true).text).toBe("CO2NHS");
+    // (an Si of two bonds, no group: turned symbol by symbol)
+    expect(reversedUnits("NHSiPr2")).toEqual(["Pr2", "Si", "H", "N"]);
     // (its digits no counts)
     expect(labelRuns("T3P")).toEqual([{ text: "T3P" }]);
   });
