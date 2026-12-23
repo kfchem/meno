@@ -375,6 +375,26 @@ describe("a reaction arrow's form, set by a conversation", () => {
     expect(value(p.change("change", { command: "set", id: name, heads: "at both ends" }))).toMatchObject({ heads: "at both ends" });
   });
 
+  it("is given an equilibrium's longer line, read back so and taken away again, and is made a dipole arrow", () => {
+    const p = page();
+    const name = `arrow:${p.arrow}`;
+    const own = () => p.doc.getState().arrows.find((x) => x.id === p.arrow)!;
+    expect(refusalSaid(why(p.change("change", { command: "set", id: name, lengths: "forward longer" })))).toBe("Only an equilibrium's lines have lengths to choose");
+    expect(value(p.change("change", { command: "set", id: name, kind: "equilibrium" }))).not.toHaveProperty("lengths");
+    expect(value(p.change("change", { command: "set", id: name, lengths: "backward longer" }))).toMatchObject({ kind: "equilibrium", lengths: "backward longer" });
+    expect(own().longer).toBe("backward");
+    expect(value(p.read(name))).toMatchObject({ lengths: "backward longer" });
+    expect(value(p.change("change", { command: "set", id: name, lengths: "even" }))).not.toHaveProperty("lengths");
+    expect(own()).not.toHaveProperty("longer");
+    expect((value(p.read(name)) as { atTail: string[] }).atTail).not.toEqual([]);
+    const dipole = value(p.change("change", { command: "set", id: name, kind: "dipole" }));
+    expect(dipole).toMatchObject({ kind: "dipole" });
+    expect(dipole).not.toHaveProperty("heads");
+    // (it stands by a molecule: nothing at its tail or past its point, where an equilibrium's structures were)
+    expect(value(p.read(name))).toMatchObject({ atTail: [], pastPoint: [] });
+    expect(refusalSaid(why(p.change("change", { command: "set", id: name, heads: "at both ends" })))).toBe("A dipole arrow has no heads to choose");
+  });
+
   it("refuses heads an arrow of its kind does not have, and a kind not offered", () => {
     const p = page();
     const name = `arrow:${p.arrow}`;
@@ -416,7 +436,7 @@ describe("colours, set by a conversation", () => {
     expect(refusalSaid(why(p.change("change", { command: "set", id: `arrow:${p.arrow}`, highlight: "#ffe082" })))).toBe('"highlight" is set on an atom, a bond or a structure, not on a reaction arrow');
     expect(refusalSaid(why(p.change("change", { command: "set", id: "atom:8", colour: "blue" })))).toBe('A colour is given as #rrggbb, or "none"');
     expect(refusalSaid(why(p.change("change", { command: "set", id: "bond:11", highlight: "#FFE082" })))).toBe("bond:11 is so already: nothing was changed");
-    expect(refusalSaid(why(p.change("change", { command: "set", id: "atom:8", colour: "#123456", kind: "equilibrium" })))).toBe("Set one thing at a time, one of " + '"drawn", "order", "label", "charge", "radical", "options", "colour", "highlight", "kind", "heads", "head", "line", "dash", "text", "turn", "show", "measure"');
+    expect(refusalSaid(why(p.change("change", { command: "set", id: "atom:8", colour: "#123456", kind: "equilibrium" })))).toBe("Set one thing at a time, one of " + '"drawn", "order", "label", "charge", "radical", "options", "colour", "highlight", "kind", "heads", "head", "line", "lengths", "dash", "text", "turn", "show", "measure"');
   });
 });
 

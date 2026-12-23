@@ -1029,15 +1029,18 @@ describe("a thing's menu holds only its own rows (docs/EDITOR-2D.md, *What a rig
     expect([n.lines, n.rows, n.listed, n.chosen]).toEqual([["This number"], m.rows, ["Align", "Free from its structure"], { Align: "Centre" }]);
   });
 
-  it("an equilibrium arrow: half or full heads in the Heads row; a retrosynthetic arrow, no Heads row; a bent arrow, Straighten", () => {
-    const arrow = { kind: "equilibrium", setKind: none, heads: 1, setHeads: none, full: true, setFull: none, dash: true, setDash: none, weight: "thick", setWeight: none } as never;
+  it("an equilibrium arrow: half or full heads in the Heads row, its longer line in the Lengths row; a retrosynthetic or a dipole arrow, neither row; a bent arrow, Straighten", () => {
+    const arrow = { kind: "equilibrium", setKind: none, heads: 1, setHeads: none, full: true, setFull: none, longer: "forward", setLonger: none, dash: true, setDash: none, weight: "thick", setWeight: none } as never;
     const [at, own] = one("arrow", "This arrow");
     const eq = menu(at, { ...selection, ...own, onColour: none, arrow });
-    expect(eq.listed).toEqual(["Kind", "Heads", "Line", "Dashed line", "Arrow style…"]);
-    expect(eq.chosen).toEqual({ Kind: "Equilibrium", Heads: "Full", Line: "Thick" });
+    expect(eq.listed).toEqual(["Kind", "Heads", "Lengths", "Line", "Dashed line", "Arrow style…"]);
+    expect(eq.chosen).toEqual({ Kind: "Equilibrium", Heads: "Full", Lengths: "Forward longer", Line: "Thick" });
     expect(eq.html).toMatch(/Dashed line<\/span><svg[^>]*aria-label="Chosen"/);
     const retro = menu(at, { ...selection, ...own, onColour: none, arrow: { ...(arrow as object), kind: "retrosynthetic" } as never });
     expect(retro.listed).toEqual(["Kind", "Line", "Dashed line", "Arrow style…"]);
+    const dipole = menu(at, { ...selection, ...own, onColour: none, arrow: { ...(arrow as object), kind: "dipole" } as never });
+    expect(dipole.listed).toEqual(["Kind", "Line", "Dashed line", "Arrow style…"]);
+    expect(dipole.chosen).toEqual({ Kind: "Dipole", Line: "Thick" });
     const bent = menu(at, { ...selection, ...own, onColour: none, arrow: { ...(arrow as object), kind: null, onStraighten: none } as never });
     expect(bent.listed).toEqual(["Kind", "Heads", "Line", "Dashed line", "Straighten", "Arrow style…"]);
   });

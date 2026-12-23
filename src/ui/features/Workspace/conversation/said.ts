@@ -30,7 +30,7 @@ const THING_SAID: Record<string, string> = { atom: "an atom", bond: "a bond", st
 const MEASURE_SAID: Record<number, string> = { 2: "a distance", 3: "an angle", 4: "a torsion angle" };
 
 /** A reaction arrow's kind, as the exchange says what one was made. */
-const KIND_SAID: Record<string, string> = { "reaction arrow": "a reaction arrow", equilibrium: "an equilibrium arrow", retrosynthetic: "a retrosynthetic arrow", "no reaction": "a no-reaction arrow" };
+const KIND_SAID: Record<string, string> = { "reaction arrow": "a reaction arrow", equilibrium: "an equilibrium arrow", retrosynthetic: "a retrosynthetic arrow", "no reaction": "a no-reaction arrow", dipole: "a dipole arrow" };
 
 /** What a `set` did, said: what it is on the page, never its name. */
 function setSaid(a: Args): string {
@@ -51,6 +51,7 @@ function setSaid(a: Args): string {
   if (own("highlight")) return textOf(a, "highlight").toLowerCase() === "none" ? `Took ${its} highlight away` : `Highlighted ${thing}`;
   if (own("kind") && Object.prototype.hasOwnProperty.call(KIND_SAID, textOf(a, "kind"))) return `Made an arrow ${KIND_SAID[textOf(a, "kind")]}`;
   if (own("heads")) return "Changed an arrow's heads";
+  if (own("lengths")) return "Changed the lengths of an equilibrium's lines";
   if (own("head")) return a.head === "fishhook" ? "Gave an arrow a fishhook" : "Changed an arrow's head";
   if (own("line") && textOf(a, "line")) return `Made an arrow's line ${textOf(a, "line")}`;
   if (a.dash === true) return "Dashed an arrow's line";

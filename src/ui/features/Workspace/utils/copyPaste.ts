@@ -21,7 +21,7 @@ import { PICTURE_MEDIA, type PictureMedia } from "../../../../lib/picture/image"
 import { isMatte } from "../../../../lib/picture/matte";
 import { withRingStars, writeMolfile, writeMolfile3d } from "../../../../lib/chem/molWriter";
 import { arrowPoints } from "../../../../lib/chem/reactionScheme";
-import { ARROW_KINDS, ARROW_SETTINGS, WEIGHT_SHARE, type ArrowLook } from "../../../../lib/chem/reactionArrow";
+import { ARROW_KINDS, ARROW_LONGER, ARROW_SETTINGS, WEIGHT_SHARE, type ArrowLook } from "../../../../lib/chem/reactionArrow";
 import { acceptValue, fieldOf, isTypefaceName } from "../../../../lib/chem/styleFields";
 import { fragmentOf, partOf } from "../chem/cleanUp";
 import { forFlatReaders } from "../chem/drawing";
@@ -278,9 +278,9 @@ function arrowLookOf(look: unknown): ArrowLook | null {
   return Object.keys(out).length ? (out as ArrowLook) : null;
 }
 
-/** An arrow as it reads: its kind, heads, dashes, weight, corners, colour and what it sets for itself kept only where each is one Meno knows. */
+/** An arrow as it reads: its kind, heads, longer line, dashes, weight, corners, colour and what it sets for itself kept only where each is one Meno knows. */
 function withArrowForm(a: Arrow): Arrow {
-  const { kind, heads, full, dash, weight, corners, color, look, ...rest } = a;
+  const { kind, heads, full, longer, dash, weight, corners, color, look, ...rest } = a;
   const own = arrowLookOf(look);
   const turns = Array.isArray(corners) ? corners.filter((c) => c && isNum(c.along) && isNum(c.across)).slice(0, CORNERS_MOST).map((c) => ({ along: c.along, across: c.across })) : [];
   return {
@@ -288,6 +288,7 @@ function withArrowForm(a: Arrow): Arrow {
     ...(ARROW_KINDS.includes(kind as never) ? { kind } : {}),
     ...(heads === 2 ? { heads: 2 as const } : {}),
     ...(full === true ? { full: true as const } : {}),
+    ...(ARROW_LONGER.includes(longer as never) ? { longer } : {}),
     ...(dash === true ? { dash: true as const } : {}),
     ...(weight && weight in WEIGHT_SHARE ? { weight } : {}),
     ...(turns.length ? { corners: turns } : {}),

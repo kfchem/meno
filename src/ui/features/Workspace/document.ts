@@ -2287,8 +2287,9 @@ function withWordsAlong(doc: WorkspaceDocument, changed: readonly (readonly [Arr
 
 /**
  * `doc` with the arrows `ids` given what `patch` says - a kind, heads, an
- * equilibrium's full heads, dashes, a weight, corners, a colour - each set
- * as it says, or (null, "regular", 1 head, false) taken away.
+ * equilibrium's full heads and which of its lines is the longer, dashes, a
+ * weight, corners, a colour - each set as it says, or (null, "even",
+ * "regular", 1 head, false) taken away.
  */
 export function setArrowForm(doc: WorkspaceDocument, ids: readonly number[], patch: ArrowFormPatch): WorkspaceDocument {
   const want = new Set(ids);
@@ -2303,6 +2304,7 @@ export function setArrowForm(doc: WorkspaceDocument, ids: readonly number[], pat
     if (patch.kind !== undefined) put("kind", patch.kind ?? undefined);
     if (patch.heads !== undefined) put("heads", patch.heads === 2 ? 2 : undefined);
     if (patch.full !== undefined) put("full", patch.full ? true : undefined);
+    if (patch.longer !== undefined) put("longer", patch.longer === "even" ? undefined : patch.longer);
     if (patch.dash !== undefined) put("dash", patch.dash ? true : undefined);
     if (patch.weight !== undefined) put("weight", patch.weight === "regular" ? undefined : patch.weight);
     if (patch.corners !== undefined) put("corners", patch.corners?.length ? patch.corners : undefined);
