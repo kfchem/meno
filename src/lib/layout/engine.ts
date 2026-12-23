@@ -990,12 +990,11 @@ function solidsOpened(input: LayoutInput, mol: Molecule, drawn: Layout2D, way: R
   let best = drawn;
   const opened = new Map<number, SystemLayout>();
   mol.systems.forEach((sys, i) => {
-    if (held(i) || drawnAsCage(mol, sys) || !sys.atoms.some((a) => inPerspective(best, a))) return;
+    if (held(i) || !askedFlat(mol, sys) || !sys.atoms.some((a) => inPerspective(best, a))) return;
     const flat = clearFlat(mol, sys);
     if (!flat) return;
     const next = laidOut(input, { ...way, opened: new Map([...opened, [i, flat]]) }).out;
-    const { faults, crossings } = faultsWith(mol, sys, next);
-    if (crossings || faults.some((f) => f.kind !== LABELS_NEAR) || faults.length > faultsWith(mol, sys, best).faults.length) return;
+    if (!clearBeside(mol, sys, next, best)) return;
     if (drawingFaults(input, mol, next) > drawingFaults(input, mol, best)) return;
     if (misreadCentres(input, next).length || turnedDoubleBonds(input, next).length) return;
     opened.set(i, flat);
@@ -1004,8 +1003,17 @@ function solidsOpened(input: LayoutInput, mol: Molecule, drawn: Layout2D, way: R
   return [best, opened.size ? { ...way, opened } : way];
 }
 
+/**
+ * Whether a finished flat drawing of a system is one to keep in place of the drawing `best`: no bond of it crossing another, nothing at
+ * fault in it but labels near each other, and no more of those than `best` has faults (`faultsWith`).
+ */
+export function clearBeside(mol: Molecule, sys: RingSystem, flat: Pick<Layout2D, "x" | "y">, best: Pick<Layout2D, "x" | "y">): boolean {
+  const { faults, crossings } = faultsWith(mol, sys, flat);
+  return !crossings && faults.every((f) => f.kind === LABELS_NEAR) && faults.length <= faultsWith(mol, sys, best).faults.length;
+}
+
 /** What is at fault in a finished drawing of a ring system with what hangs from it, and how many of its bonds cross (cageForms `formFaults`). */
-function faultsWith(mol: Molecule, sys: RingSystem, out: Layout2D): ReturnType<typeof formFaults> {
+function faultsWith(mol: Molecule, sys: RingSystem, out: Pick<Layout2D, "x" | "y">): ReturnType<typeof formFaults> {
   const piece = mol.pieces.find((p) => p.includes(sys.atoms[0]))!;
   return formFaults(mol, piece, new Map(out.x.map((x, a) => [a, { x, y: out.y[a] }])), sys.atoms);
 }
@@ -3071,12 +3079,19 @@ function readFlat(mol: Molecule, sys: RingSystem): boolean {
 }
 
 /**
- * The first flat drawing (`openFlat`) with nothing at fault and no bond crossing another, of a system read flat (`readFlat`) that holds a
- * stereocentre given; null where it has none. The room its bonds out of it have is not asked here: the finished drawing says
- * (`solidsOpened`).
+ * Whether a system drawn as a solid is asked for its flat drawing at all (`solidsOpened`): one a reader takes in flat (`readFlat`), with a
+ * stereocentre given in it, and not one drawn as a cage (`drawnAsCage`), its every ring bridged - that one is left in space however clear
+ * its flat drawing would be.
+ */
+export function askedFlat(mol: Molecule, sys: RingSystem): boolean {
+  return !mol.input.cagesAsSolids && !drawnAsCage(mol, sys) && readFlat(mol, sys) && sys.atoms.some((a) => mol.tetra.has(a));
+}
+
+/**
+ * The first flat drawing (`openFlat`) of a system with nothing at fault and no bond crossing another; null where it has none. The room
+ * its bonds out of it have is not asked here: the finished drawing says (`solidsOpened`).
  */
 function clearFlat(mol: Molecule, sys: RingSystem): SystemLayout | null {
-  if (mol.input.cagesAsSolids || !readFlat(mol, sys) || !sys.atoms.some((a) => mol.tetra.has(a))) return null;
   const { flats, ...laid } = openFlat(mol, sys);
   const pos = (flats ?? [laid.pos]).find((f) => flatCost(mol, sys, f, undefined, false, true) < 1);
   return pos ? { ...laid, pos } : null;

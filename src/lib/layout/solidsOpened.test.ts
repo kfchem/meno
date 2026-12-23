@@ -8,9 +8,10 @@
 import { describe, expect, it } from "vitest";
 import kept from "../../../scripts/layout/heldout.json";
 import { measured } from "../../testing/timeouts";
-import { forgetLaidOut, layout2D, measureLaidOut, type Layout2D } from "./engine";
+import { askedFlat, clearBeside, forgetLaidOut, layout2D, measureLaidOut, type Layout2D } from "./engine";
+import { formFaults } from "./cageForms";
 import { segmentsCross } from "./geometry";
-import type { LayoutInput } from "./perceive";
+import { perceive, type LayoutInput } from "./perceive";
 import { notAsGiven } from "./readBack";
 import { fromSmiles } from "./testdata/fromSmiles";
 import { readFromMarks } from "./testdata/readFromMarks";
@@ -102,4 +103,42 @@ describe("a system read flat, laid flat", () => {
   ])("a system that is all one cage is a solid as before: %s", (_, smiles) => {
     expect(drawn(fromSmiles(smiles)).solid.filter(Boolean).length).toBeGreaterThan(0);
   }, measured(1500));
+});
+
+// (the conditions themselves: over the compounds measured, no drawing changes with one of them taken out alone)
+describe("which systems are asked for their flat drawing, and which drawing is clear", () => {
+  const asked = (smiles: string) => {
+    const mol = perceive(fromSmiles(smiles));
+    return mol.systems.some((sys) => askedFlat(mol, sys));
+  };
+
+  it.each([
+    ["cocaine", "COC(=O)[C@H]1[C@@H](OC(=O)c2ccccc2)C[C@@H]2CC[C@H]1N2C"],
+    ["quinine", "COC1=CC2=C(C=CN=C2C=C1)[C@H]([C@@H]3C[C@@H]4CCN3C[C@@H]4C=C)O"],
+    ["camphor", "C[C@]12CC[C@H](CC1=O)C2(C)C"],
+    ["bicyclo[4.2.2]decan-7-ol, a ring of eight in it", "O[C@@H]1C[C@H]2CC[C@H]1CCCC2"],
+    ["aconitine, no ring of it fused by a side alone", ACONITINE],
+    ["the ethylene ketal of bicyclo[4.3.1]decan-3-one, whose largest ring has seven atoms", "C1CC[C@@H]2CCC3(C[C@H]1C2)OCCO3"],
+    ["aphidicolin with no centre given", APHIDICOLIN.replace(/\[(C)@+H?\]/g, "$1")],
+  ])("not asked: %s", (_, smiles) => {
+    expect(asked(smiles)).toBe(false);
+  });
+
+  it.each([
+    ["aphidicolin, rings fused by a side beside its cage", APHIDICOLIN],
+    ["bielschowskysin", BIELSCHOWSKYSIN],
+    ["the ethylene ketal of bicyclo[5.2.1]decan-3-one, whose largest ring has eight atoms", "C1C[C@@H]2CCCC3(C[C@H]1C2)OCCO3"],
+  ])("asked: %s", (_, smiles) => {
+    expect(asked(smiles)).toBe(true);
+  });
+
+  it("a drawing with bonds crossing is not clear, nothing else being at fault in it: decalin, two neighbours exchanged", () => {
+    const input = fromSmiles("C1CC[C@H]2CCCC[C@@H]2C1");
+    const mol = perceive(input);
+    const d = drawn(input);
+    const crossed = { x: [d.x[1], d.x[0], ...d.x.slice(2)], y: [d.y[1], d.y[0], ...d.y.slice(2)] };
+    expect(clearBeside(mol, mol.systems[0], d, d)).toBe(true);
+    expect(formFaults(mol, mol.pieces[0], new Map(crossed.x.map((x, a) => [a, { x, y: crossed.y[a] }])), mol.systems[0].atoms)).toMatchObject({ faults: [], crossings: 1 });
+    expect(clearBeside(mol, mol.systems[0], crossed, d)).toBe(false);
+  });
 });
