@@ -5,13 +5,13 @@
  * it, a bold bond its near edge; no atom of it with a depth already, no wedge at any of its atoms (a wedge reads as it always did);
  * anything else is as drawn. The drawing is not changed: its atoms come back with a depth, and as stereocentres, for the reading.
  *
- * The rings are the core's (../rings). How Meno draws a bridged system or a cage in perspective is the layout engine's, which the core
- * may not import: those views come from whoever asks (`CageViewsOf`, lib/layout/recognised); asked without them, such a system is read
- * as drawn.
+ * The rings are the core's (../rings), and so is whether they are a bridged system or a cage (../cages). How Meno draws one in perspective
+ * is the layout engine's, which the core may not import: those views come from whoever asks (`CageViewsOf`, lib/layout/recognised); asked
+ * without them, such a system is read as drawn.
  */
 import { READ_AS_HAWORTH, READ_IN_PERSPECTIVE, recogniseByViews, recogniseChairs, recogniseHaworth, type Recognised } from "./recognise";
 import { ringSystemsOf, smallestRings } from "../rings";
-import { bridgedRings } from "../cages";
+import { bridgedRings, isCage } from "../cages";
 import { ofTheStructure } from "../graph";
 import { readStereo, threeRingPairs, type DrawnAtom, type DrawnBond } from "../stereo/from2d";
 import { notCandidate } from "../stereo/candidates";
@@ -24,8 +24,8 @@ export type ViewPoint = { x: number; y: number; z: number };
 
 /**
  * The ways the engine draws a ring system of a drawing in perspective - each view its atoms' places and depths, in the order of the
- * system's atoms as given, worked out only when asked for - and whether it is a cage; asked of the drawing's atoms and bonds, then of each
- * system by its atoms.
+ * system's atoms as given, worked out only when asked for; asked of the drawing's atoms and bonds, then of each system by its atoms. The
+ * `cage` that comes with them is the engine's word on whether the system is one, which the reader does not use: it asks ../cages itself.
  */
 export type CageViewsOf = (atoms: readonly DrawnAtom[], bonds: readonly DrawnBond[]) => (system: readonly number[]) => { cage: boolean; views: () => ViewPoint[][] };
 
@@ -83,6 +83,7 @@ function recognise(atoms: readonly DrawnAtom[], drawn: readonly DrawnBond[], cag
   );
   let out: DrawnAtom[] | null = null;
   const bondOf = new Map(bonds.map((b) => [key(b.a, b.b), b]));
+  const el = atoms.map((a) => a.el ?? "C");
   let views: ReturnType<CageViewsOf> | null = null;
   // (the chairs read in depth, each ring system's atoms: their groups asked after, below - a Haworth ring's group drawn neither up nor down
   //  is no Haworth ring's, read as drawn)
@@ -98,11 +99,11 @@ function recognise(atoms: readonly DrawnAtom[], drawn: readonly DrawnBond[], cag
     const bold = sys.atoms.flatMap((i) =>
       neighbours[i].filter((n) => n > i && local.has(n) && bondOf.get(key(i, n))?.bold && !threeRingPairs(atoms, bonds).some((p) => p.includes(i) && p.includes(n))).map((n): [number, number] => [local.get(i)!, local.get(n)!]),
     );
-    // (a bridged system or a cage: the ways Meno draws it in perspective, fitted - read by a mark only; told by rings sharing three atoms
-    //  or more, or by the engine's own test for a cage)
+    // (a bridged system or a cage: the ways Meno draws it in perspective, fitted - read by a mark only; told by the core's own tests,
+    //  ../cages, not by what the views come with)
     const bridged = bridgedRings(rings);
     const asked = cageViews && (bridged || rings.length >= 2) ? (views ??= cageViews(atoms, drawn))(sys.atoms) : null;
-    if (bridged || asked?.cage) {
+    if (bridged || (asked && isCage({ el, rings: allRings, neighbours }, sys))) {
       if (!asked) continue;
       // (no near edge marked: no depth whatever the views - only the words need them)
       if (!bold.length && !saying) continue;

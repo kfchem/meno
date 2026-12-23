@@ -1,7 +1,7 @@
 import { AnimatePresence, motion } from "motion/react";
 import { usePresentingWindow } from "../presenting";
-import { RISE } from "../theme/motion";
-import { Leaving } from "../theme/leaving";
+import { FADE, RISE } from "../theme/motion";
+import { Leaving, type HeldHandlers } from "../theme/leaving";
 import {
   ArrowDownTrayIcon,
   CheckCircleIcon,
@@ -12,26 +12,22 @@ import {
 import { useNotices } from "../notices";
 import clsx from "clsx";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { CornerStack } from "../CornerStack";
+import { Elapsed } from "../controls/Elapsed";
 import { usePageCorner } from "../pageCorner";
-import {
-  formatBytes,
-  purposeName,
-  useNetwork,
-  type NetConnection,
-  type NetTask,
-} from "../../lib/net/network";
+import { formatBytes, purposeName, useNetwork } from "../../lib/net/network";
 import { useAppSettings } from "../../lib/settings/appSettings";
 import { noticeShown, useUpdate, useUpdateDownloads } from "../../lib/update";
-import { taskLook } from "./taskLook";
-
-/** How long a finished task, or a refusal, stays in view. */
-const LINGER_MS = 6000;
+import { useAskedOnPage } from "./askedOnPage";
+import { askedKey, cornerCards, type CornerCard } from "./cornerCards";
+import { taskLook, wentTo } from "./taskLook";
 
 /**
  * The network as it is used, in the corner of the window: a card for each
  * task while it runs - what it is, where it connects, how much has come in
- * - and for a while after, and a card for each connection refused. A click
- * opens the full record.
+ * - and for a while after, and a card for each connection refused; what the
+ * person asked for that is said on the page (./askedOnPage), on that card
+ * with how long, and Stop (./cornerCards). A click opens the full record.
  */
 export default function NetworkToasts({ onOpen }: { onOpen: () => void }) {
   // (none over a talk given in the window: what it would show comes when it ends - ../presenting)
@@ -44,47 +40,24 @@ export default function NetworkToasts({ onOpen }: { onOpen: () => void }) {
   const updatePhase = useUpdate((u) => u?.phase);
   const downloads = useUpdateDownloads((d) => d.tasks);
   const connections = useNetwork((s) => s.connections);
+  const asked = useAskedOnPage((s) => s.all);
   const [now, setNow] = useState(() => Date.now());
   const [dismissed, setDismissed] = useState<Set<string>>(() => new Set());
 
-  const cards = useMemo(() => {
-    const byTask = new Map<string, NetConnection[]>();
-    for (const c of connections) {
-      if (c.taskId) byTask.set(c.taskId, [...(byTask.get(c.taskId) ?? []), c]);
-    }
-    const out: {
-      key: string;
-      task?: NetTask;
-      conns: NetConnection[];
-      at: number;
-    }[] = [];
-    for (const task of Object.values(tasks)) {
-      const conns = byTask.get(task.id) ?? [];
-      // the user's own code shows only once it reaches out
-      if (task.purpose === "python-code" && conns.length === 0) continue;
-      // (a look for a newer Meno, where its notice was turned off: kept in the record, not shown)
-      if (!noticeShown(task, updateNotice, { phase: updatePhase, downloads })) continue;
-      const active = Math.max(
-        task.ended ?? now,
-        ...conns.map((c) => c.ended ?? now),
-      );
-      // (one that ran while a talk was given: shown for its while from when the talk ended)
-      const lastActive = talk.since != null && talk.ended != null && active >= talk.since && active <= talk.ended ? talk.ended : active;
-      if (task.ended && now - lastActive > LINGER_MS) continue;
-      out.push({ key: task.id, task, conns, at: task.started });
-    }
-    // a refusal of a task's own shows in the task's card
-    for (const c of connections) {
-      if (c.outcome !== "blocked" || c.taskId) continue;
-      const at = c.ended ?? c.started;
-      if (now - (talk.since != null && talk.ended != null && at >= talk.since && at <= talk.ended ? talk.ended : at) > LINGER_MS) continue;
-      out.push({ key: `blocked-${c.id}`, conns: [c], at: c.started });
-    }
-    return out
-      .filter((c) => !dismissed.has(c.key))
-      .sort((a, b) => a.at - b.at)
-      .slice(-4);
-  }, [tasks, connections, now, dismissed, talk.since, talk.ended, updateNotice, updatePhase, downloads]);
+  const cards = useMemo(
+    () =>
+      cornerCards({
+        tasks,
+        connections,
+        asked,
+        now,
+        dismissed,
+        talk: { since: talk.since, ended: talk.ended },
+        // (a look for a newer Meno, where its notice was turned off: kept in the record, not shown)
+        shown: (task) => noticeShown(task, updateNotice, { phase: updatePhase, downloads }),
+      }),
+    [tasks, connections, asked, now, dismissed, talk.since, talk.ended, updateNotice, updatePhase, downloads],
+  );
 
   // tick while anything is in view, so finished cards leave on time
   useEffect(() => {
@@ -94,7 +67,7 @@ export default function NetworkToasts({ onOpen }: { onOpen: () => void }) {
   }, [cards.length]);
 
   return (
-    <AtPageCorner>
+    <AtPageCorner talk={talk.on}>
       {/* each card comes in, and goes, softly; the others make room as it does */}
       <AnimatePresence initial={false}>
       {/* what Meno did of itself, with the way to have it otherwise (../notices) */}
@@ -135,84 +108,102 @@ export default function NetworkToasts({ onOpen }: { onOpen: () => void }) {
         )}
         </Leaving>
       ))}
-      {!talk.on && cards.map(({ key, task, conns }) => {
-        const blocked = !task;
-        const look = task ? taskLook(task, conns) : null;
-        const hosts = look?.hosts ?? [];
-        const received = conns.reduce((n, c) => n + c.received, 0);
-        const refused = look?.refused.length ?? 0;
-        const failed = !!look?.failed;
-        const running = !!look?.running;
-        const Icon = blocked
-          ? NoSymbolIcon
-          : running
-            ? ArrowDownTrayIcon
-            : failed
-              ? XCircleIcon
-              : CheckCircleIcon;
-        return (
-          <Leaving key={key}>
+      {!talk.on && cards.map((card) => (
+        <Leaving key={card.key}>
           {(held) => (
-          <motion.button
-            layout
-            {...RISE}
-            {...held}
-            role="status"
-            onClick={onOpen}
-            onContextMenu={(e) => {
-              e.preventDefault();
-              setDismissed((d) => new Set(d).add(key));
-            }}
-            title="Open the network record (right-click to dismiss)"
-            className="pointer-events-auto text-left rounded-lg border border-gh-line bg-white/95 shadow-md px-3 py-2 text-xs text-gh-black transition-colors duration-150 ease-meno hover:bg-white"
-          >
-            <div className="flex items-center gap-2">
-              <Icon
-                className={clsx(
-                  "h-4 w-4 shrink-0",
-                  blocked || failed ? "text-accel-accent" : "text-accel-base",
-                  running && "animate-pulse",
-                )}
-              />
-              <span className="font-medium truncate">
-                {blocked
-                  ? `Kept from the network: ${conns[0].host}`
-                  : task.label || purposeName(task.purpose)}
-              </span>
-            </div>
-            <div className="mt-1 pl-6 text-gh-gray leading-snug">
-              {blocked ? (
-                <span>{conns[0].reason ?? "refused"}</span>
-              ) : (
-                <>
-                  <span>
-                    {conns.length === 0
-                      ? running
-                        ? "Starting…"
-                        : "No connections"
-                      : hosts.length === 0
-                        ? ""
-                        : `${formatBytes(received)} from ${hosts.join(", ")}`}
-                  </span>
-                  {refused > 0 && (
-                    <span className="text-accel-accent">
-                      {hosts.length > 0 ? " · " : ""}
-                      {refused} refused
-                      {hosts.length === 0 &&
-                        `: ${look?.refused[0]?.reason ?? ""}`}
-                    </span>
-                  )}
-                  {!running && <span> · {look?.stopped ?? (failed ? "failed" : "done")}</span>}
-                </>
-              )}
-            </div>
-          </motion.button>
+            <NetworkCard
+              card={card}
+              held={held}
+              onOpen={onOpen}
+              onDismiss={() => setDismissed((d) => new Set([...d, card.key, ...(card.asked ? [askedKey(card.key)] : [])]))}
+            />
           )}
-          </Leaving>
-        );
-      })}
+        </Leaving>
+      ))}
       </AnimatePresence>
     </AtPageCorner>
+  );
+}
+
+/**
+ * One card: what goes out, and under it where to and how much has come in.
+ * The same card, in its place, from what it is of as the network has it to
+ * what the person asked for, and back: its words fade over, its Stop comes
+ * and goes. All of it but Stop opens the record.
+ */
+export function NetworkCard({ card, held, onOpen, onDismiss }: { card: CornerCard; held?: HeldHandlers; onOpen: () => void; onDismiss: () => void }) {
+  const { task, conns, asked, waits } = card;
+  const blocked = !task && !asked;
+  const look = task ? taskLook(task, conns) : null;
+  const { hosts, refused } = look ?? wentTo(conns);
+  const received = conns.reduce((n, c) => n + c.received, 0);
+  const failed = !!look?.failed;
+  const running = !!asked || !!look?.running;
+  const Icon = blocked ? NoSymbolIcon : running ? ArrowDownTrayIcon : failed ? XCircleIcon : CheckCircleIcon;
+  const open = "Open the network record (right-click to dismiss)";
+  return (
+    <motion.div
+      layout
+      {...RISE}
+      {...held}
+      role="status"
+      onContextMenu={(e) => {
+        e.preventDefault();
+        onDismiss();
+      }}
+      className="relative pointer-events-auto rounded-lg border border-gh-line bg-white/95 shadow-md px-3 py-2 text-xs text-gh-black transition-colors duration-150 ease-meno hover:bg-white"
+    >
+      {/* (its press taken by the whole card, Stop lying over it) */}
+      <button onClick={onOpen} title={asked ? `${asked.said.before}${asked.said.name}${asked.said.after}\n${open}` : open} className="block w-full text-left after:absolute after:inset-0 after:rounded-lg">
+        <span className="flex items-center gap-2">
+          <Icon className={clsx("h-4 w-4 shrink-0", blocked || failed ? "text-accel-accent" : "text-accel-base", running && "animate-pulse")} />
+          <AnimatePresence mode="wait" initial={false}>
+            {asked ? (
+              // (a long name shortened, the words about it whole)
+              <motion.span key="asked" {...FADE} className="flex min-w-0 whitespace-pre font-medium">
+                <span>{asked.said.before}</span>
+                <span className="truncate">{asked.said.name}</span>
+                <span>{asked.said.after}</span>
+              </motion.span>
+            ) : (
+              <motion.span key="its own" {...FADE} className="font-medium truncate">
+                {blocked ? `Kept from the network: ${conns[0].host}` : task!.label || purposeName(task!.purpose)}
+              </motion.span>
+            )}
+          </AnimatePresence>
+        </span>
+        <span className={clsx("mt-1 block pl-6 text-gh-gray leading-snug", asked && "pr-11")}>
+          {blocked ? (
+            <span>{conns[0].reason ?? "refused"}</span>
+          ) : (
+            <>
+              <span>{conns.length === 0 ? (waits ? "Waiting…" : running ? "Starting…" : "No connections") : hosts.length === 0 ? "" : `${formatBytes(received)} from ${hosts.join(", ")}`}</span>
+              {refused.length > 0 && (
+                <span className="text-accel-accent">
+                  {hosts.length > 0 ? " · " : ""}
+                  {refused.length} refused
+                  {hosts.length === 0 && `: ${refused[0]?.reason ?? ""}`}
+                </span>
+              )}
+              {asked && <Elapsed since={asked.since} before=" · " />}
+              {!running && <span> · {look?.stopped ?? (failed ? "failed" : "done")}</span>}
+            </>
+          )}
+        </span>
+      </button>
+      <AnimatePresence initial={false}>
+        {asked && (
+          <motion.button
+            key="stop"
+            {...FADE}
+            onClick={asked.stop}
+            className="absolute right-1.5 bottom-1.5 rounded-full px-2 py-0.5 text-gh-black transition-colors duration-150 ease-meno hover:bg-gh-base"
+          >
+            Stop
+          </motion.button>
+        )}
+      </AnimatePresence>
+    </motion.div>
   );
 }
 
@@ -222,16 +213,11 @@ export default function NetworkToasts({ onOpen }: { onOpen: () => void }) {
  * part, so the cards are not made again as it moves - each eases only as
  * cards come and go.
  */
-function AtPageCorner({ children }: { children: ReactNode }) {
+function AtPageCorner({ talk, children }: { talk: boolean; children: ReactNode }) {
   const right = usePageCorner((s) => s.right);
-  return <CornerBox right={right}>{children}</CornerBox>;
-}
-
-/** The notices' container, its right edge `right` from the window's (../pageCorner `cornerRight`). */
-export function CornerBox({ right, children }: { right: number; children?: ReactNode }) {
   return (
-    <div className="absolute bottom-3 z-[90] flex flex-col gap-2 w-80 pointer-events-none" style={{ right }}>
+    <CornerStack right={right} talk={talk}>
       {children}
-    </div>
+    </CornerStack>
   );
 }

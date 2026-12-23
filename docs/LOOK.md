@@ -138,8 +138,19 @@ source of its measures):
 - **Pointed at, an atom**: a filled disc of `highlight` at `ALPHA.highlight`
   (0.6), radius 0.26 of a bond, swelling in (`AtomsHoverRings2D`); **a
   bond**: a band 0.16 of a bond wide (`HoverOverlay2D`).
-- **Dragged, an atom or a bond**: the thin lines of the drag, and the same disc at each end of them, in and out as the pointed-at atom's
-  (`MovePreview2D`, `components/ringTiming`).
+- **Moved or drawn out** - an atom or a bond dragged, a bond drawn out of
+  an atom or the one a click with Option would draw, a chain's trail: thin
+  lines as wide as the drawing's own, and a small disc (radius 0.09 of a
+  bond) at their ends, of the same `highlight` at the same 0.6, however many
+  lines there are. Lines and discs come in and go out together, in 0.12 s
+  each way, as the pointed-at atom's disc does (`components/dragLines`,
+  the one place they are drawn; `components/ringTiming`). The arc of a bond
+  at 120 degrees and an electron-pushing arrow that has no end yet are of
+  that blue too.
+- **Where these meet** - a line over a disc, two lines at an atom - the blue
+  is no darker, and while one goes out as another comes in the stronger is
+  seen whole: one material for all of them, blended into each pixel once
+  (`components/blueMark`, the one source of its colour, strength and depth).
 - **The text caret**, wherever Meno draws one (a label being typed, words on the page, a page field, the ask field, the column): `highlight`, 2 page px wide (`CARET`, `src/ui/theme/colors.ts`, the one definition). A field the system draws (a panel's text box) takes the colour (`caret-color`); its width is the system's.
 - **Selected**: a disc under each atom (radius 0.26 of a bond) and a band
   along each bond (1.1 times the disc's radius), in `SELECTION_SHADE`
