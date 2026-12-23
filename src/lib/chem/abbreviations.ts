@@ -1445,8 +1445,8 @@ export function labelRuns(text: string): TextRun[] {
 
 const REAGENT_NAMES = new Set(REAGENT_UNITS);
 
-/** The runs `units` are set in, those `italic` marks in italics. */
-export function unitRuns(units: readonly string[], italic: readonly boolean[] = []): TextRun[] {
+/** The runs `units` are set in, those `italic` marks in italics, what a parenthesis holds as `held` sets it. */
+export function unitRuns(units: readonly string[], italic: readonly boolean[] = [], held: (text: string) => TextRun[] = labelRuns): TextRun[] {
   const runs: TextRun[] = [];
   const push = (t: string, sub = false, it = false) => {
     const last = runs[runs.length - 1];
@@ -1465,9 +1465,8 @@ export function unitRuns(units: readonly string[], italic: readonly boolean[] = 
     if (italic[k]) return push(unit, false, true);
     const group = /^\((.*)\)(\d*)$/.exec(unit);
     if (group) {
-      // what a parenthesis holds, set the same way
       push("(");
-      for (const r of labelRuns(group[1])) push(r.text, !!r.sub, !!r.italic);
+      for (const r of held(group[1])) push(r.text, !!r.sub, !!r.italic);
       push(")");
       if (group[2]) push(group[2], true);
       return;

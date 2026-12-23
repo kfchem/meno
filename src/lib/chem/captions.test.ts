@@ -32,6 +32,7 @@ describe("a caption's words", () => {
     for (const word of ["Sn-Bu", "Si-Pr", "Os-Bu", "Pt-Bu", "Zn-Bu", "Ni-Pr", "Ti-Pr", "Sn-Ph", "Pd-Me"]) expect(shown(word)).toBe(word);
     expect(shown("Pt-Bu2")).toBe("Pt-Bu|_2");
     expect(shown("a Sn-Bu bond, (Sn-Bu)")).toBe("a Sn-Bu bond, (Sn-Bu)");
+    expect(shown("(Sn-Bu)2, (Pt-Bu2)Cl")).toBe("(Sn-Bu)|_2|, (Pt-Bu|_2|)Cl");
     // (a group's own prefix, and an atom of one letter with a group after it, as ever)
     expect(shown("n-Bu, i-Pr, s-Bu, t-Bu")).toBe("/n/|-Bu, |/i/|-Pr, |/s/|-Bu, |/t/|-Bu");
     expect(shown("N-Boc")).toBe("N-Boc");
