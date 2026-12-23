@@ -1,10 +1,10 @@
 /**
  * What a conversation puts and sets of the marks on a drawing (docs/CONVERSATIONS.md, *Arrows, words, numbers and colours*): an arrow
  * between atoms and an electron arrow put between things named; words put on the page, over or under a reaction arrow, or under a
- * structure as its own; a scheme's compounds numbered; and, set where it is, a colour, a highlight, a reaction arrow's form, an
- * arrow's heads and line, words written anew. Each ends in the call a person's own gesture, menu or card ends in - `addLink`,
- * `addPush`, `addCaption`, `numberCompounds`, `colourTogether`, `colourParts`, `setArrowForm`, `updateLink`, `updatePush`,
- * `updateCaption` - so that it holds no drawing rule of its own.
+ * structure as its own; a scheme's compounds numbered; and, set where it is, a colour, a highlight, a weight, a reaction arrow's
+ * form, an arrow's heads and line, words written anew. Each ends in the call a person's own gesture, menu or card ends in -
+ * `addLink`, `addPush`, `addCaption`, `numberCompounds`, `colourTogether`, `colourParts`, `setWeight`, `setArrowForm`, `updateLink`,
+ * `updatePush`, `updateCaption` - so that it holds no drawing rule of its own.
  *
  * An arrow between atoms holds no meaning, and none is given or taken: what it says is in the chemist's words, if anywhere. Words
  * stay apart from the arrow they stand by: deleting or moving the arrow alone leaves them, as on the page. The workspace's style is

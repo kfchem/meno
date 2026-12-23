@@ -629,7 +629,8 @@ which looks like no other part of Meno and was not shown in every view).
 Where one of several is chosen - an arrow's kind, heads and line, words'
 size, line spacing, typeface and alignment, a shape's line, a cycle's
 gap, a crossing, a magnification, a label's side, a part's weight, a
-number's kind, a slide's shape, how things are lined up - it is one row: its name, and the one it has now beside it. Pressed, the row
+number's kind, a slide's shape, how things are lined up - it is one row:
+its name, and the one it has now beside it. Pressed, the row
 eases open in place, the menu growing under it, to show the others, the
 one it has in the accent colour, never ticked; a pick sets it as one step
 and the row eases shut, the menu kept open with the row saying the new
@@ -2392,8 +2393,9 @@ Both go together, because both touch every layer.
     out as its own line, and cut off before it runs on along the thinner one
     as a spike.
   - **A bold label** is bold whole - its H's, their count, its charge, and
-    what is typed over it as it is typed - its letters where they were, and its bonds stop short of it by as much more
-    as the bold letters stand out.
+    what is typed over it as it is typed - its letters where they were, and
+    its bonds stop short of it by as much more as the bold letters stand
+    out.
 - **Where a wedge is read.** A wedge or hashes narrow at an atom state a
   configuration only where Meno's candidates put a centre (four groups, or
   three and a lone pair it keeps: docs/WORKFLOWS-FOUNDATION.md;
