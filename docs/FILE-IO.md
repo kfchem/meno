@@ -337,6 +337,32 @@ four are installed (`label_fonts_installed`; `src-tauri/src/labelfonts.rs`).
 To share a deck with someone without them, PowerPoint's *Embed fonts in
 the file* carries them in it (the manual says so).
 
+**A written picture shows what the page shows** - Export's SVG, a copy's
+PNG and EMF, a print frame's PDF. Its words are text, not outlines, so a
+program that opens the SVG sets the letters again; what it would set
+otherwise, the file says (`lib/chem/svgPieces.ts`). *Spaces*: a run's
+spaces at its start, its end or side by side ("(cat.)" after the 4 of
+H2SO4) are taken out by a reader that is not told to keep them, and
+programs differ in what tells them. The letter after such a space
+therefore has its own place in the file, which every reader follows, and
+`xml:space` keeps the space itself for whoever copies the words.
+*Letters* stand where the page's text renderer draws them: kerned by the
+typeface's file as that renderer reads it (`lib/chem/kerning.ts` - its
+GPOS table, and the older `kern` table only in a file without one, so that
+Times New Roman is not kerned, though a browser would). One function gives
+the places (`letterPlaces`): the EMF's letters all have theirs, and an SVG
+gives its own to each letter that does not follow from the widths of those
+before it - so to every bold or italic one, whose face has other widths
+than the upright letters the page leans or thickens - and tells its reader
+not to kern besides (`font-kerning`). How wide a run is taken to be, for
+what is set after it or for a line's middle or end, is still its letters'
+own widths, on the page and in every picture alike. *An
+aromatic circle* has the plain bond's pen, in both the EMF's drawings.
+*A text's size* is the one the layout gives it (`textSize`), on the page
+and in every picture: an atom number, inv and ret, and1 and or1, a query
+bond's S/D and a bracket's n are 0.8 of the labels' size, words given a
+size of their own at theirs.
+
 Every file a chemist chooses where to put - a workspace saved, an export,
 a text, a style, a procedure, a picture or film, a PDF - is written by one
 writer, whole or not at all (*Save and Export*, *A document is written

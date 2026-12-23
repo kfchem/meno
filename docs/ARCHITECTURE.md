@@ -27,7 +27,8 @@ src/
   App.tsx                 tab reducer wiring, TopBar + Deck
   lib/core/               tab state: types.ts (TabKind, State, Action), state.ts (reducer)
   lib/chem/               layout2d.ts (2D depiction primitives), style.ts / styleFields.ts (drawing style),
-                          labelFonts.ts (label typefaces, letter by letter), ctfile.ts (molfiles,
+                          labelFonts.ts (label typefaces, letter by letter), kerning.ts (how a typeface's
+                          letters stand together, from its file), ctfile.ts (molfiles,
                           SDfiles and Rxnfiles read as CTfile Formats has them: docs/CTFILE.md),
                           pdb.ts (PDB files read and written as the wwPDB's format v3.3 has them)
   lib/net/                network.ts: the network's record, consent, offline mode
@@ -108,7 +109,8 @@ src/
   ui/fonts/               the typefaces labels are drawn in, read from their files; troika, which draws
                           them, takes each letter from the first font that has it and places letters
                           by GPOS's kerning and marks alone, as a browser does (scripts/patch-troika.mjs,
-                          run after every install)
+                          run after every install) - and by the older kern table only in a file with no
+                          GPOS; a written picture's letters by the same rule (lib/chem/kerning.ts)
   ui/features/Workspace/components/PageHtml
                           drei's Html, laid over the canvas. After every install (scripts/patch-three-react.mjs)
                           its root is kept while its place changes and unmounted after React's commit once it
