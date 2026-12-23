@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { layout2D, type Layout2D } from "./engine";
+import { smilesInput } from "./smilesInput";
 import type { LayoutInput } from "./perceive";
 import { drawnVolume, placeStereo } from "./stereo";
 import { perceive } from "./perceive";
@@ -152,6 +153,47 @@ describe("a phosphorus or sulfur stereocentre with a double bond (ST-1.5)", () =
     expect(r.wedged.size).toBe(0);
     const t = [...r.toward.values()].sort((p, q) => p - q);
     for (let i = 0; i < 4; i++) expect(apart(t[i], t[(i + 1) % 4])).toBeCloseTo(90, 0);
+  });
+});
+
+describe("a sulfoxide's S: a double bond, two groups and a lone pair (ST-1.5, ST-2.5)", () => {
+  /** The one wedge at the S, by the atom at its wide end, of each hand of a SMILES (`#` its mark), the S's configuration shown as given. */
+  function wide(smiles: string): number[] {
+    return ["@", "@@"].map((mark) => {
+      const input = smilesInput(smiles.replace("#", mark));
+      const s = input.atoms.findIndex((a) => a.tetra && a.el !== "C");
+      const out = layout2D(input);
+      const at = out.wedges.filter((w) => w.from === s);
+      expect(at, smiles).toHaveLength(1);
+      expect(input.bonds.find((b) => (b.a === s && b.b === at[0].to) || (b.b === s && b.a === at[0].to))!.order, `${smiles}: a single bond`).toBe(1);
+      expect(agrees(input, out, s), smiles).toBe(true);
+      return at[0].to;
+    });
+  }
+
+  it("carries its wedge on a single bond, its S=O plain, where both its groups go on: ethyl, isopropyl and tert-butyl phenyl sulfoxide, a sulfinate ester, a sulfinyl imine, a selenoxide", () => {
+    // (each by the smaller of its two groups, ST-1.2.1, the atom of it on the S: the ethyl's C1, the isopropyl's C1, the tert-butyl's C1, the
+    //  ester's O1 with its methyl, the tert-butyl's C1, the isopropyl's C1)
+    for (const s of ["CC[S#](=O)c1ccccc1", "CC(C)[S#](=O)c1ccccc1", "CC(C)(C)[S#](=O)c1ccccc1", "CO[S#](=O)c1ccccc1", "CC(C)(C)[S#](=O)/N=C/c1ccccc1", "CC(C)[Se#](=O)c1ccccc1"]) expect(wide(s), s).toEqual([1, 1]);
+    // (and written the other way round: the ethyl's C8, not the phenyl's C5)
+    expect(wide("c1ccccc1[S#](=O)CC")).toEqual([8, 8]);
+  });
+
+  it("carries it on the bond to an end atom, as before: a methyl sulfoxide, a sulfinamide's NH2", () => {
+    expect(wide("C[S#](=O)c1ccc(C)cc1")).toEqual([0, 0]);
+    expect(wide("CC(C)(C)[S#](=O)N")).toEqual([6, 6]);
+  });
+
+  it("carries it on a bond of the ring where the S is a ring's, on the side away from another centre: 2-methylthiolane 1-oxide's C5", () => {
+    // (O0 S1 C2 C3 C4 C5 C6: C5, the methyl's carbon, is a centre; C2 is none)
+    expect(wide("O=[S#]1CCC[C@H]1C")).toEqual([2, 2]);
+  });
+
+  it("carries it between two centres only where each of its single bonds goes to one", () => {
+    // (C1 and C10 each a centre)
+    for (const to of wide("C[C@H](c1ccccc1)[S#](=O)[C@@H](CC)c1ccccc1")) expect([1, 10]).toContain(to);
+    // (C1 a centre, the ethyl's C10 none)
+    expect(wide("C[C@H](c1ccccc1)[S#](=O)CC")).toEqual([10, 10]);
   });
 });
 
