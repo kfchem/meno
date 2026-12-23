@@ -198,19 +198,22 @@ text shown in it closes the list.
 - **The list and the page show each other**: a row pressed selects what it
   is on and brings it into view; what is selected on the page - all of it,
   or an atom of it - lights its rows, and brings the first into view.
-- **Dragged**, a row goes elsewhere among its slide's steps, and a slide's
-  name elsewhere in the talk. A line shows where; near the list's top or
-  foot the list moves on; Escape lets go; the rows glide to their places. Delete or
-  Backspace on a row deletes the step, not what it is on.
+- **Dragged**, a row goes elsewhere among its slide's steps, and a
+  slide's name elsewhere in the talk. A line shows where; near the
+  list's top or foot the list moves on; Escape lets go; the rows glide
+  to their places. Delete or Backspace on a row deletes the step, not
+  what it is on.
 - **Folded and unfolded**: a slide's steps are shown while it is the slide
   most nearly in view, or what is selected has a step on it; opened or
   folded by hand, they stay so while the list is open.
-- **A step is added** for what is selected, from the row at the list's foot
-  or *Add a step* on the right-click menu - the selection's, beside *Slide
-  around these*, and one thing's own, last on it: *Fade in* or *Fade out*. It goes last on its slide, on a click, and names
-  everything selected there. What is selected on several slides gets a step
-  on each, as one step of undo. What lies on no slide gets none: the menu
-  does not offer it, and the foot says to select something on a slide.
+- **A step is added** for what is selected, from the row at the list's
+  foot or *Add a step* on the right-click menu - the selection's, beside
+  *Slide around these*, and one thing's own, last on it: *Fade in* or
+  *Fade out*. It goes last on its slide, on a click, and names
+  everything selected there. What is selected on several slides gets a
+  step on each, as one step of undo. What lies on no slide gets none:
+  the menu does not offer it, and the foot says to select something on a
+  slide.
 
 **On the page**, while the list is shown, each thing a step names carries at
 its upper left corner the number of the click that brings the step: a
