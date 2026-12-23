@@ -1181,6 +1181,42 @@ describe("the core's reader on its own: the cage's fit handed in, and the drawn 
     expect(core(deep.atoms, deep.bonds, fit).tetra.get(0)).toEqual(core(deep.atoms, deep.bonds).tetra.get(0));
   });
 
+  it("reads a group on a cage's CH2 by the solid the drawing shows, whatever solid is handed in; where the drawing shows none, not at all", () => {
+    // bicyclo[2.2.2]octane as its model has it, every angle tetrahedral, tilted towards the viewer; an OH on C2, out along one of its two free places
+    const out = Math.sqrt(8) / 3;
+    const [c, s, C, S] = [Math.cos(0.4), Math.sin(0.4), Math.cos(0.6), Math.sin(0.6)];
+    const seen = ([x, y, z]: Vec3, deep: number) => {
+      const [u, v] = [c * x - s * y, s * x + c * y];
+      return { x: u, y: C * z + S * v, z: deep * (S * z - C * v) };
+    };
+    const about = (k: number, z: number): Vec3 => [out * Math.cos((2 * Math.PI * k) / 3), out * Math.sin((2 * Math.PI * k) / 3), z];
+    const places: Vec3[] = [[0, 0, 0], ...[0, 1, 2].flatMap((k) => [about(k, 1 / 3), about(k, 4 / 3)]), [0, 0, 5 / 3]];
+    const cage: [number, number][] = [[0, 1], [1, 2], [2, 7], [0, 3], [3, 4], [4, 7], [0, 5], [5, 6], [6, 7]];
+    const drawn = (side: 1 | -1, deep: number): { atoms: DrawnAtom[]; bonds: DrawnBond[] } => {
+      const { x, y } = seen([places[1][0] + 0.47, side * 0.82, places[1][2] - 0.33], deep);
+      return {
+        atoms: [...places.map((p, i): DrawnAtom => ({ ...seen(p, deep), el: "C", hs: i === 1 || i === 0 || i === 7 ? 1 : 2, ...(i === 1 ? { centre: true } : {}) })), { x, y, el: "O", hs: 1 }],
+        bonds: [...cage, [1, 8]].map(([a, b]) => ({ a, b, order: 1 })),
+      };
+    };
+    // (handed in: the solid's mirror image, each of whose places is the other)
+    const mirrored = new Map<number, Vec3>(places.map((p, i) => [i, [-p[0], p[1], p[2]]]));
+    const other: CageFitter = () => new Map(places.map((_, i) => [i, { solid: mirrored, map: (v: Vec3) => { const q = seen(v, 1); return [q.x, q.y, q.z]; }, miss: 0 }]));
+    const [one, two] = ([1, -1] as const).map((side) => drawn(side, 1)).map((d) => core(d.atoms, d.bonds, other).tetra.get(1));
+    expect(one!.neighbours).toEqual(two!.neighbours);
+    expect(one!.volume).toBe(-two!.volume);
+    // (C1, C3 and the OH as the model has them, by their own volume: the view is a turn, no mirror)
+    const ways = [0, 2].map((i) => [0, 1, 2].map((k) => places[i][k] - places[1][k]) as Vec3);
+    const oh: Vec3 = [0.47, 0.82, -0.33];
+    const [p, q] = ways;
+    const model = p[0] * (q[1] * oh[2] - q[2] * oh[1]) + p[1] * (q[2] * oh[0] - q[0] * oh[2]) + p[2] * (q[0] * oh[1] - q[1] * oh[0]);
+    const order = one!.neighbours.filter((n) => n >= 0);
+    expect(order).toEqual([0, 2, 8]);
+    expect(one!.volume).toBe(Math.sign(model));
+    const flat = drawn(1, 0);
+    expect(core(flat.atoms, flat.bonds, other).tetra.has(1)).toBe(false);
+  });
+
   it("reads no centre drawn as a T - two plain bonds within IN_LINE of a line, the wedge between them - and reads one bent further", () => {
     const at = (deg: number): { atoms: DrawnAtom[]; bonds: DrawnBond[] } => ({
       atoms: [

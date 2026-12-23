@@ -149,7 +149,7 @@ describe("axial and equatorial at the atoms of a cage in perspective", () => {
     expect(words(wedged, 1)).toEqual(["axial", "equatorial"]);
   });
 
-  it("says nothing of a chair drawn as a boat, its flap on the other side; against the chair, that solid says nothing of its atoms", () => {
+  it("says nothing of a chair drawn as a boat, its flap on the other side: a boat's places have no word", () => {
     const d = cage(8, BICYCLO321, { lying: CHAIR321 });
     // (C3 moved through the plane of C2, C4, C1 and C5: the ring drawn as a boat)
     const [p, q] = [d.atoms[1], d.atoms[3]];
@@ -157,11 +157,8 @@ describe("axial and equatorial at the atoms of a cage in perspective", () => {
     const over = (k: "x" | "y" | "z") => 0.75 * (p[k]! + q[k]!) - 0.25 * (r[k]! + s[k]!);
     const flap = d.atoms[2];
     const boat = { ...d, atoms: d.atoms.map((a, i) => (i === 2 ? { ...a, x: 2 * over("x") - flap.x, y: 2 * over("y") - flap.y, z: 2 * over("z") - flap.z! } : a)) };
-    // (the solid it is read against holds the centres as drawn: a boat there, whose places have no word)
+    // (the solid the drawing shows is a boat, whatever the structure's likeliest form)
     expect(every(boat)).toEqual(["-", "- -", "- -", "- -", "-", "- -", "- -", "- -"]);
-    const free = freeOfCage(boat.atoms, boat.bonds, cageFits(boat.atoms, boat.bonds));
-    for (const inChair of [0, 1, 2, 3, 4, 7]) expect(free.has(inChair)).toBe(false);
-    for (const bridge of [5, 6]) expect(free.get(bridge)!.places.map((p) => p.word)).toEqual([null, null]);
   });
 
   it("has nothing to say of a drawing with no depth", () => {

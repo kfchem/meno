@@ -84,6 +84,7 @@ import { candidates, notCandidate } from "./candidates";
 import { openIn, type Places } from "./open";
 import { alikeIn } from "./alike";
 import { metal } from "../elements";
+import { drawnSolid, type DrawnSolid } from "../projection/drawnSolid";
 import * as ownMath from "../../../ownMath";
 
 /**
@@ -278,6 +279,11 @@ const HAIR = 0.2;
  * How far a group of a perspective centre is drawn from half way between two free positions, as seen, to be unread there: the drawing says neither (by convention, as UNSURE_TURN; no text gives a number). Two free positions seen less than twice this apart leave a group between them unread, however it is drawn.
  */
 const BETWEEN = (12 * Math.PI) / 180;
+/**
+ * The same at an atom of a cage in perspective, whose two places are the solid's own, known from the whole drawing of it: only a group on the very
+ * middle of the two is not read, where the width of a line decides.
+ */
+const BETWEEN_IN_CAGE = (2 * Math.PI) / 180;
 /** A bond is seen end-on where its length on the page is less than this share of its depth: a Newman projection's central bond. */
 const END_ON = 0.1;
 
@@ -504,7 +510,7 @@ function readCentres(atoms: readonly DrawnAtom[], bonds: readonly DrawnBond[], f
   // (where a configuration can be: the core's candidates - never a metal of the d or f block, nor an N+ with an H)
   const candidate = candidateCentres(atoms, [...bondOf.values()]);
 
-  const centres = (fits: Map<number, CageFit>) => {
+  const centres = (fits: ReadonlyMap<number, CageRead>) => {
     const found = new Map<number, Tetrahedral>();
     atoms.forEach((atom, c) => {
       const around = neighbours[c];
@@ -540,9 +546,10 @@ function readCentres(atoms: readonly DrawnAtom[], bonds: readonly DrawnBond[], f
   // read again from it: a solid with no configuration at all can be
   // another isomer's, its free corners elsewhere - tetrodotoxin's C4, its
   // two corners drawn on one side, read by a hair)
+  const own = [...bondOf.values()];
   const first = fit(atoms, bonds);
-  let tetra = centres(first);
-  let fits = first;
+  let fits = withDrawnSolids(atoms, own, first);
+  let tetra = centres(fits);
   const fixed = new Map(
     [...tetra].filter(([c]) => {
       const fit = first.get(c);
@@ -553,8 +560,8 @@ function readCentres(atoms: readonly DrawnAtom[], bonds: readonly DrawnBond[], f
     const second = fit(atoms, bonds, fixed);
     const nearer = new Map([...first].map(([a, f]) => [a, (second.get(a)?.miss ?? Infinity) < f.miss ? second.get(a)! : f]));
     if ([...nearer].some(([a, f]) => f !== first.get(a))) {
-      fits = nearer;
-      tetra = centres(nearer);
+      fits = withDrawnSolids(atoms, own, nearer);
+      tetra = centres(fits);
     }
   }
   return { neighbours, bondOf, lift, keepsPyramid, tetra, fits };
@@ -574,7 +581,7 @@ export function readStereo(atoms: readonly DrawnAtom[], bonds: readonly DrawnBon
  * The solid each atom of a bridged system or a cage in perspective is read against, by atom: `fit`'s, or its second, the centres of the first
  * reading held, where that is the nearer picture of the drawing (`readCentres`) - the very one `readStereo` reads the atom's centre from.
  */
-export function fitsRead(atoms: readonly DrawnAtom[], bonds: readonly DrawnBond[], fit: CageFitter = () => new Map()): ReadonlyMap<number, CageFit> {
+export function fitsRead(atoms: readonly DrawnAtom[], bonds: readonly DrawnBond[], fit: CageFitter = () => new Map()): ReadonlyMap<number, CageRead> {
   return readCentres(atoms, linesRead(atoms, structureOf(bonds).bonds).bonds, fit).fits;
 }
 
@@ -1011,6 +1018,29 @@ export type CageFit = {
   miss: number;
 };
 
+/**
+ * What an atom of a cage in perspective is read against: `drawn`, the solid the drawing itself shows (../projection/drawnSolid), which says
+ * where the atom's free corners are; and `whole`, the structure's solid fitted to the drawing, which says how a bridgehead goes whose three
+ * bonds are drawn all but in one plane. No `drawn` where the drawing is no solid's picture: nothing is then read by a group's place.
+ *
+ * The corners are never the structure's solid's: it is found anew from the structure with every group on it, and with a methyl added it can be
+ * a boat where the drawing has a chair - the methyl read at the other place, or another centre of the cage turned.
+ */
+export type CageRead = { drawn: DrawnSolid | null; whole: CageFit };
+
+/** Each cage of `fits` with the solid its drawing shows, one object for all its atoms. */
+function withDrawnSolids(atoms: readonly DrawnAtom[], bonds: readonly DrawnBond[], fits: ReadonlyMap<number, CageFit>): Map<number, CageRead> {
+  const out = new Map<number, CageRead>();
+  const flat = new Set(bonds.flatMap((b) => (b.order !== 1 ? [b.a, b.b] : [])));
+  for (const whole of new Set(fits.values())) {
+    const at = new Map([...whole.solid.keys()].map((i): [number, V3] => [i, [atoms[i].x, atoms[i].y, atoms[i].z!]]));
+    const own = bonds.flatMap((b): [number, number][] => (at.has(b.a) && at.has(b.b) ? [[b.a, b.b]] : []));
+    const read: CageRead = { drawn: drawnSolid(at, own, (i) => flat.has(i)), whole };
+    for (const i of at.keys()) out.set(i, read);
+  }
+  return out;
+}
+
 /** How a cage's solid is fitted to a drawing, atom by atom (the layout's `cageFits`): the atoms, the bonds, and the centres it holds as read. */
 export type CageFitter = (atoms: readonly DrawnAtom[], bonds: readonly DrawnBond[], held?: ReadonlyMap<number, Tetrahedral>) => Map<number, CageFit>;
 
@@ -1062,23 +1092,23 @@ function volumeInSpace(
   c: number,
   around: readonly number[],
   lift: (c: number, n: number) => number,
-  fit?: CageFit,
+  cage?: CageRead,
   /** Filled, where the centre is read, with the way each of its groups out of the ring (no depth, no wedge) was read to go: for `groupDepths`. */
   chosen?: Map<number, V3>,
 ): number {
   const at: V3 = [atoms[c].x, atoms[c].y, atoms[c].z!];
+  const inCage = (n: number) => (cage ? cage.whole.solid.has(n) : atoms[n].z != null);
   const dirs = new Map<number, V3>();
   const unknown: number[] = [];
   for (const n of around) {
     const p = atoms[n];
     const flat: V3 = [p.x - at[0], p.y - at[1], 0];
     const l = lift(c, n);
-    const inCage = fit ? fit.solid.has(n) : p.z != null;
-    if (inCage && !l) dirs.set(n, sub3([p.x, p.y, p.z!], at));
+    if (inCage(n) && !l) dirs.set(n, sub3([p.x, p.y, p.z!], at));
     else if (l) dirs.set(n, [flat[0], flat[1], l * WEDGE_LIFT * ownMath.hypot(flat[0], flat[1])]);
     else unknown.push(n);
   }
-  const caged = around.filter((n) => (fit ? fit.solid.has(n) : atoms[n].z != null) && !lift(c, n));
+  const caged = around.filter((n) => inCage(n) && !lift(c, n));
   if (caged.length >= 3) {
     // (the volume of three, as the volume of the first three says it: the
     // same, or the other way, by which one is left out)
@@ -1092,15 +1122,16 @@ function volumeInSpace(
       if (chosen && group != null) chosen.set(group, unit3(ways.reduce((s, u) => sub3(s, unit3(u)), [0, 0, 0] as V3)));
     };
     const d = det3(...(three.map((n) => unit3(dirs.get(n)!)) as [V3, V3, V3]));
-    if (Math.abs(d) >= HAIR || !fit) {
+    if (Math.abs(d) >= HAIR || !cage) {
       if (Math.abs(d) < 1e-6) return 0;
       fourth(caged.map((n) => dirs.get(n)!));
       return Math.sign(d) * sign;
     }
-    const s = fit.solid.get(c)!;
-    const f = det3(...(three.map((n) => unit3(fit.map(sub3(fit.solid.get(n)!, s)))) as [V3, V3, V3]));
+    const { solid, map } = cage.whole;
+    const s = solid.get(c)!;
+    const f = det3(...(three.map((n) => unit3(map(sub3(solid.get(n)!, s)))) as [V3, V3, V3]));
     if (Math.abs(f) < 1e-6) return 0;
-    fourth(caged.map((n) => fit.map(sub3(fit.solid.get(n)!, s))));
+    fourth(caged.map((n) => map(sub3(solid.get(n)!, s))));
     return Math.sign(f) * sign;
   }
   // a Newman projection's atom (docs/EDITOR-2D.md, *Drawn in perspective*): its one known bond end-on - the atom behind it, or before it, in the same place on the page - and its groups drawn about it at angles of their own: each leaves it away from that atom, at the angle it is drawn at, as a staggered or an eclipsed projection says
@@ -1118,12 +1149,14 @@ function volumeInSpace(
   if (dirs.size < 2) return 0;
   if (unknown.length) {
     let free: V3[];
-    if (fit) {
-      // the solid's free corners at the centre, as the drawing shows them
-      const s = fit.solid.get(c)!;
-      const us = around.filter((n) => fit.solid.has(n)).map((n) => unit3(sub3(fit.solid.get(n)!, s)));
+    if (cage) {
+      // the free corners at the centre in the solid the drawing shows, as the drawing has them - and none, nothing read, where it shows no solid
+      if (!cage.drawn) return 0;
+      const { solid, map } = cage.drawn;
+      const s = solid.get(c)!;
+      const us = around.filter(inCage).map((n) => unit3(sub3(solid.get(n)!, s)));
       if (us.length < 2) return 0;
-      free = freeCorners(us).map((corner) => fit.map(corner));
+      free = freeCorners(us).map((corner) => map(corner));
     } else if (dirs.size >= 3) {
       free = [unit3([...dirs.values()].reduce((s, u) => sub3(s, unit3(u)), [0, 0, 0] as V3))];
     } else {
@@ -1150,15 +1183,16 @@ function volumeInSpace(
     if (unknown.length === 1) {
       const [n] = unknown;
       // (drawn half way between its two nearest free ways, as seen, or between two seen close together: neither is said)
-      if (free.length >= 2 && !fit) {
+      if (free.length >= 2) {
+        const within = cage ? BETWEEN_IN_CAGE : BETWEEN;
         const seen = free.filter((d) => ownMath.hypot(d[0], d[1]) > 1e-9).map((d) => ownMath.atan2(d[1], d[0]));
         const group = ownMath.atan2(atoms[n].y - at[1], atoms[n].x - at[0]);
         const near = [...seen].sort((p, q) => apart(group, p) - apart(group, q)).slice(0, 2);
         if (near.length === 2) {
           const mid = ownMath.atan2(ownMath.sin(near[0]) + ownMath.sin(near[1]), ownMath.cos(near[0]) + ownMath.cos(near[1]));
           const between = apart(near[0], near[1]) < Math.PI && apart(group, near[0]) + apart(group, near[1]) <= apart(near[0], near[1]) + 1e-9;
-          if (apart(near[0], near[1]) < 2 * BETWEEN && between) return 0;
-          if (apart(group, mid) < BETWEEN && apart(near[0], near[1]) > 1e-9) return 0;
+          if (apart(near[0], near[1]) < 2 * within && between) return 0;
+          if (apart(group, mid) < within && apart(near[0], near[1]) > 1e-9) return 0;
         }
       }
       dirs.set(n, free.reduce((best, d) => (fitTo(n, d) > fitTo(n, best) ? d : best)));
@@ -1175,7 +1209,7 @@ function volumeInSpace(
   const [p, q, r] = around.slice(0, 3).map((n) => unit3(dirs.get(n)!));
   const d = det3(p, q, r);
   if (Math.abs(d) < 1e-6) return 0;
-  if (chosen) for (const n of around) if (!lift(c, n) && !(fit ? fit.solid.has(n) : atoms[n].z != null)) chosen.set(n, unit3(dirs.get(n)!));
+  if (chosen) for (const n of around) if (!lift(c, n) && !inCage(n)) chosen.set(n, unit3(dirs.get(n)!));
   return Math.sign(d);
 }
 

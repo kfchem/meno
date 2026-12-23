@@ -157,7 +157,7 @@ describe("the solid the tip speaks from is the one the drawing is read by", () =
       const [fits, free] = [fitsRead(d.atoms, d.bonds, cageFits), freeOfCage(d.atoms, d.bonds)];
       for (const [i, { places }] of free) {
         const a = m.atoms[i];
-        const fit = fits.get(i)!;
+        const fit = fits.get(i)!.drawn!;
         const at = fit.solid.get(i)!;
         const inCage = d.bonds.flatMap((b) => (b.a === i ? [b.b] : b.b === i ? [b.a] : [])).filter((n) => fit.solid.has(n));
         const corners = freeCorners(inCage.map((n) => { const p = fit.solid.get(n)!; const v = [p[0] - at[0], p[1] - at[1], p[2] - at[2]]; const l = Math.hypot(...v); return [v[0] / l, v[1] / l, v[2] / l]; }));
@@ -166,7 +166,7 @@ describe("the solid the tip speaks from is the one the drawing is read by", () =
           if (!t.position || t.atomId != null) continue;
           const led = drawingOf({ atoms: [...m.atoms, { id: 900, el: "C", r: 0.9, x: t.end.x, y: t.end.y }], bonds: [...m.bonds, { id: 901, a: a.id, b: 900, order: 1 as const }] });
           const depth = groupDepths(led.atoms, led.bonds).get(led.atoms.length - 1)!;
-          // (the depth the layout's reader gives it, against each place of the solid the core fitted)
+          // (the depth the layout's reader gives it, against each place of the solid the drawing shows)
           const off = corners.map((w) => { const [x, y, z] = fit.map(w); return Math.abs((z / Math.hypot(x, y, z)) * Math.hypot(t.end.x - a.x, t.end.y - a.y) - (depth - a.z!)); });
           const taken = off.indexOf(Math.min(...off));
           expect(places[taken].word).toBe(t.position);
