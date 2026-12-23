@@ -178,6 +178,14 @@ describe("a scheme's arrows in a picture", () => {
     expect(pieces.filter((p) => p.color === "#c44848")).toHaveLength(4);
     expect(pieces.filter((p) => !p.color)).toHaveLength(1);
   });
+  it("are drawn as on the page: an equilibrium's shorter line, a dipole arrow's bar", () => {
+    const across = (points: { x: number; y: number }[]) => [Math.min(...points.map((p) => p.x)), Math.max(...points.map((p) => p.x))];
+    const uneven = schemePieces({ arrows: [{ x: 5, y: 0, angle: 0, length: 10, kind: "equilibrium", longer: "forward" }] }, ACS_1996, L).map((p) => p.points);
+    // (its second line, back to the tail, and that line's head, the last: from 2 to 8)
+    expect(across([...uneven[1], ...uneven[3]])).toEqual([expect.closeTo(2, 9), expect.closeTo(8, 9)]);
+    // (a line, a bar and a head)
+    expect(schemePieces({ arrows: [{ x: 5, y: 0, angle: 0, length: 10, kind: "dipole" }] }, ACS_1996, L)).toHaveLength(3);
+  });
 });
 
 describe("whether an arrow means a reaction", () => {

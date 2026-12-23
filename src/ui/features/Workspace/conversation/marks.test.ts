@@ -333,9 +333,12 @@ describe("a reaction arrow's form, set by a conversation", () => {
     expect(value(p.read(name))).toMatchObject({ lengths: "backward longer" });
     expect(value(p.change("change", { command: "set", id: name, lengths: "even" }))).not.toHaveProperty("lengths");
     expect(own()).not.toHaveProperty("longer");
+    expect((value(p.read(name)) as { atTail: string[] }).atTail).not.toEqual([]);
     const dipole = value(p.change("change", { command: "set", id: name, kind: "dipole" }));
     expect(dipole).toMatchObject({ kind: "dipole" });
     expect(dipole).not.toHaveProperty("heads");
+    // (it stands by a molecule: nothing at its tail or past its point, where an equilibrium's structures were)
+    expect(value(p.read(name))).toMatchObject({ atTail: [], pastPoint: [] });
     expect(refusalSaid(why(p.change("change", { command: "set", id: name, heads: "at both ends" })))).toBe("A dipole arrow has no heads to choose");
   });
 
