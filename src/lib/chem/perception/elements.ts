@@ -20,6 +20,12 @@ const byNumber = (...ranges: readonly (readonly [number, number])[]): ReadonlySe
  */
 export const transitionMetal: ReadonlySet<string> = byNumber([21, 30], [39, 48], [57, 80], [89, 112]);
 
+/**
+ * The metals of the d block: groups 3 to 12, Sc to Zn, Y to Cd, Lu to Hg and Lr to Cn, with no lanthanoid nor actinoid before lutetium and
+ * lawrencium. The two atoms a quadruple bond is drawn between (the bond's menu, a conversation), its fourth pair a d orbital's of each.
+ */
+export const dBlockMetal: ReadonlySet<string> = byNumber([21, 30], [39, 48], [71, 80], [103, 112]);
+
 /** The metals of the main groups: the alkali and alkaline-earth metals, and the metals of groups 13 to 16 (Al to Nh, Sn to Fl, Bi and Mc, Po and Lv). */
 export const mainGroupMetal: ReadonlySet<string> = new Set("Li Na K Rb Cs Fr Be Mg Ca Sr Ba Ra Al Ga In Tl Nh Sn Pb Fl Bi Mc Po Lv".split(" "));
 

@@ -21,7 +21,7 @@ import { recognisedSaid } from "../../../../lib/chem/perception/projection/depth
 import { cageViews } from "../../../../lib/layout/recognised";
 import type { Model } from "../store/types";
 import { drawingOf, readAs, undrawnHydrogens } from "./drawing";
-import { ofTheStructure } from "../../../../lib/chem/perception/graph";
+import { isQuadruple, ofTheStructure } from "../../../../lib/chem/perception/graph";
 import { piSystems, unreadWedges } from "./engineLayout";
 import { placedAbbreviation } from "../../../../lib/chem/abbreviationPlace";
 import { reversedLabel } from "../../../../lib/chem/abbreviations";
@@ -51,6 +51,8 @@ export function identityInputOf(part: Model): { input: IdentityInput; unread: nu
   const read = readStereo(drawing.atoms, drawing.bonds);
   const stereo = keepsAny(part) ? keptAsDrawn(part, drawing, keptReading(part, saidOf(drawing.atoms, drawing.bonds, part.atoms.map((a) => a.id), () => false, read)).said) : read;
   const pi = piSystems(part, drawing);
+  // (its quadruple bonds, which a drawing's reader takes for triple ones: said of the structure's)
+  const quadruple = new Set(part.bonds.filter(isQuadruple).map((b) => `${drawing.index.get(b.a)},${drawing.index.get(b.b)}`));
   const input: IdentityInput = {
     atoms: part.atoms.map((a, i) => {
       const t = stereo.tetra.get(i);
@@ -71,7 +73,7 @@ export function identityInputOf(part: Model): { input: IdentityInput; unread: nu
     bonds: drawing.bonds.flatMap((b, k) => {
       if (!ofTheStructure(b)) return [];
       const ct = stereo.cisTrans.get(k);
-      return [{ a: b.a, b: b.b, order: b.order, ...(ct ? { stereo: { refs: ct.refs, cis: ct.cis } } : {}) }];
+      return [{ a: b.a, b: b.b, order: b.order, ...(quadruple.has(`${b.a},${b.b}`) ? { quadruple: true as const } : {}), ...(ct ? { stereo: { refs: ct.refs, cis: ct.cis } } : {}) }];
     }),
     ...(stereo.axes.length ? { axes: stereo.axes.map((x) => ({ atoms: x.atoms, refs: x.refs, sense: x.sense })) } : {}),
     ...(stereo.cumulated.length ? { cumulated: stereo.cumulated.map((x) => ({ atoms: x.atoms, refs: x.refs, cis: x.cis })) } : {}),

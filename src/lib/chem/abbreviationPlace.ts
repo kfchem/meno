@@ -190,6 +190,7 @@ function placedFrom(
     a2: b.a2,
     order: (b.coordination ? 1 : b.order) as 1 | 2 | 3,
     ...(b.coordination ? { coordination: true } : {}),
+    ...(b.quadruple ? { quadruple: true as const } : {}),
     ...(b.endpoints ? { endpoints: b.endpoints, attach: "all" as const } : {}),
   }));
   // a ring seen in perspective: its near edges bold (a double bond's where
@@ -364,7 +365,7 @@ function drawnAsSaid(s: GroupStructure): GroupStructure & { atoms: Said[]; hs: n
 export function drawnSmiles(
   smiles: string,
   bondLength: number,
-): { atoms: (AtomChem & { id: number; x: number; y: number; z?: number })[]; bonds: { id: number; a: number; b: number; order: 1 | 2 | 3 }[] } | null {
+): { atoms: (AtomChem & { id: number; x: number; y: number; z?: number })[]; bonds: { id: number; a: number; b: number; order: 1 | 2 | 3; quadruple?: true }[] } | null {
   let read: ReturnType<typeof readSmiles>;
   try {
     read = readSmiles(smiles);
@@ -389,6 +390,6 @@ export function drawnSmiles(
       ...(a.charge ? { charge: a.charge } : {}),
       ...(a.isotope ? { isotope: a.isotope } : {}),
     })),
-    bonds: read.bonds.map((b, i) => ({ id: read.atoms.length + i + 1, a: b.a1 + 1, b: b.a2 + 1, order: orders[i] as 1 | 2 | 3 })),
+    bonds: read.bonds.map((b, i) => ({ id: read.atoms.length + i + 1, a: b.a1 + 1, b: b.a2 + 1, order: orders[i] as 1 | 2 | 3, ...(b.quadruple ? { quadruple: true as const } : {}) })),
   };
 }

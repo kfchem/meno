@@ -42,6 +42,7 @@
  *
  * A formula's outer electrons (`FORMULA_OUTER`) are by group, 1 to 7, for the elements of a formula's table.
  */
+import { bondingPairs, isQuadruple } from "./graph";
 import { metal, notMetal, takesLentPair } from "./elements";
 import { valenceOrders } from "./kekule";
 
@@ -51,11 +52,12 @@ import { valenceOrders } from "./kekule";
  */
 export type Radical = "doublet" | "singlet" | "triplet";
 
-/** A bond as a valence counts it: its order, and whether it lends a pair (dative), coordinates or is a hydrogen bond. */
-export type ValenceBond = { order: number; dative?: boolean; coordination?: boolean; hydrogen?: boolean };
+/** A bond as a valence counts it: its order, and whether it lends a pair (dative), coordinates, is a hydrogen bond or a quadruple one. */
+export type ValenceBond = { order: number; dative?: boolean; coordination?: boolean; hydrogen?: boolean; quadruple?: boolean };
 
 /**
- * How much of an atom's valence a bond takes: its order - none for a
+ * How much of an atom's valence a bond takes: its order, a quadruple
+ * bond's four (./graph `bondingPairs`) - none for a
  * coordination or a hydrogen bond. A dative bond lends its donor's pair: it
  * takes none of the donor's valence, but two of the valence of the atom it
  * is lent to (`lentFrom`: the element of the donor, given at the bond's
@@ -72,7 +74,7 @@ export function valenceOrder(b: ValenceBond, el?: string, lentFrom?: string): nu
     if (el === "C") return 2;
     return b.dative && lentFrom != null && notMetal.has(lentFrom) && el != null && !takesLentPair(el) ? 2 : 0;
   }
-  return b.hydrogen ? 0 : b.order;
+  return b.hydrogen ? 0 : bondingPairs(b);
 }
 
 /**
@@ -224,7 +226,7 @@ export function valenceCounts(atoms: readonly CountedAtom[], bonds: readonly Cou
   const toMetals = atoms.map(() => 0);
   const orders = valenceOrders(atoms, bonds);
   bonds.forEach((b, k) => {
-    const kind = b.dative || b.coordination || b.hydrogen;
+    const kind = b.dative || b.coordination || b.hydrogen || isQuadruple(b);
     for (const [end, other] of [
       [b.a, b.b],
       [b.b, b.a],

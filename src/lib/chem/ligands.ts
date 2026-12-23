@@ -402,7 +402,7 @@ export function structureFormula(s: GroupStructure): string {
   // (the core's one count: perception/hydrogens `hydrogenCounts`)
   const hs = hydrogenCounts(
     s.atoms.map((a) => ({ el: a.el, ...(a.charge ? { charge: a.charge } : {}), ...(a.hs != null ? { hs: a.hs } : {}) })),
-    s.bonds.map((b) => ({ a: b.a1, b: b.a2, order: b.order, ...(b.coordination ? { coordination: true } : {}) })),
+    s.bonds.map((b) => ({ a: b.a1, b: b.a2, order: b.order, ...(b.coordination ? { coordination: true } : {}), ...(b.quadruple ? { quadruple: true } : {}) })),
   );
   const count = new Map<string, number>();
   const add = (el: string, n: number) => n && count.set(el, (count.get(el) ?? 0) + n);

@@ -121,13 +121,16 @@ export type BondQuery = "single-or-double" | "single-or-aromatic" | "double-or-a
 
 /**
  * What a bond is besides its order, where it is not a plain covalent bond:
- * a query, a hydrogen bond (drawn dotted, IUPAC GR-1.8), or a coordination
- * bond drawn as a plain line (GR-1.7) rather than as a dative arrow.
+ * a query, a hydrogen bond (drawn dotted, IUPAC GR-1.8), a coordination
+ * bond drawn as a plain line (GR-1.7) rather than as a dative arrow, or a
+ * quadruple bond.
  */
 export type BondChem = {
   query?: BondQuery;
   hydrogen?: boolean;
   coordination?: boolean;
+  /** A quadruple bond, Re-Re in [Re2Cl8]2-: said of a bond of order 3 (perception/graph `isQuadruple`), of no other. */
+  quadruple?: true;
   /**
    * [Reaction] its reacting centre status, as CTfile Formats numbers it:
    * -1 not a centre, 1 a centre, 2 no change, 4 made or broken, 8 order
@@ -192,6 +195,7 @@ export function bondChem(b: BondChem): BondChem {
     ...(b.query ? { query: b.query } : {}),
     ...(b.hydrogen ? { hydrogen: true } : {}),
     ...(b.coordination ? { coordination: true } : {}),
+    ...(b.quadruple ? { quadruple: true as const } : {}),
     ...(b.reactingCentre ? { reactingCentre: b.reactingCentre } : {}),
     ...(b.stereoGroup ? { stereoGroup: b.stereoGroup } : {}),
     ...(b.endpoints?.length ? { endpoints: b.endpoints, attach: b.attach ?? "all" } : {}),
@@ -225,7 +229,7 @@ export type ParsedAtom = AtomChem & { x: number; y: number; z: number; alias?: t
  * lends its pair - as a molecule in 3D holds one made from a drawing's
  * dative arrow or coordination bond, too: one way for both.
  */
-export type ParsedBond = { a1: number; a2: number; order: number; stereoCode?: number };
+export type ParsedBond = { a1: number; a2: number; order: number; stereoCode?: number; /** With order 3: a quadruple bond, as `BondChem` holds it. */ quadruple?: true };
 
 /** The CTfile's bond type for a coordination (dative) bond ("CTfile Formats", the bond block). */
 export const COORDINATION_BOND = 9;

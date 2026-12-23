@@ -35,7 +35,6 @@ export const SMILES_ERROR_CODES = [
   "ring-bonds-differ",
   "ring-percent",
   "directions-conflict",
-  "quadruple",
   "mark-unknown",
   "centre-count",
   "mark-count",

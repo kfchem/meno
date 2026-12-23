@@ -1244,6 +1244,8 @@ export function updateBond(
     for (const key of ["query", "hydrogen", "coordination"] as const) {
       if (!(key in patch)) delete merged[key];
     }
+    // (and that it was a quadruple bond, with its order: made a triple again, it is one)
+    if ("order" in patch && !patch.quadruple) delete merged.quadruple;
     if (merged.order !== 2 && merged.stereo === "either") merged.stereo = "none";
     // (a wedge, hashes or a wavy line say something of a single bond's end
     // alone: a double or triple bond made one, or given one, carries none -

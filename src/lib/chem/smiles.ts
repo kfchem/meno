@@ -6,12 +6,13 @@
  * sentence (./smilesError `SmilesError`); it never reads past one, so a wrong SMILES is never drawn as another molecule. Meno's own
  * rules beyond the specification, each named where it is kept: a lent bond, `->` from its donor or `<-` to it, read in the one form
  * Meno writes one in (./perception/lentBond `lentForm`); the five-bond nitrogens read charge-separated (`fiveBondNitrogen`); an atom
- * with more bonds than it takes refused (`tooManyBonds`); a quadruple bond ("$") refused, as Meno has no bond of that order; `te`
+ * with more bonds than it takes refused (`tooManyBonds`); `te`
  * read aromatic in brackets besides the specification's symbols, and `si` and `ge` refused, with the form to write - each place listed
  * in docs/FILE-IO.md, *Where Meno's reading goes beyond the specification*. An atom class is kept: a ligand's (./ligands) marks the atoms that bind a metal.
  */
 import type { Axial, Cumulated } from "../layout/stereo";
 import { lonePairCentres } from "./lonePairCentres";
+import { bondingPairs, isQuadruple } from "./perception/graph";
 import { MOST_CHARACTERS, SmilesError, type Place } from "./smilesError";
 import { smilesGraph } from "./smilesGraph";
 import { plainHydrogens, smilesMeaning, type AromaticRead, type NotShown, type OverBondedRead } from "./smilesMeaning";
@@ -19,7 +20,6 @@ import type { StereoMark } from "./smilesStereo";
 import { smilesText, type AfterSpace } from "./smilesText";
 import { asFormula, formulaSentence, formulaSmiles } from "./smilesWhy";
 
-export { QUADRUPLE_REFUSED } from "./smilesText";
 export { octahedralOf, pairsMarked, trigonalOf, type StereoMark } from "./smilesStereo";
 export { SmilesError, smilesErrorSaid, type SmilesErrorCode } from "./smilesError";
 export type { NotShown } from "./smilesMeaning";
@@ -43,13 +43,14 @@ export type SmilesAtom = {
  */
 export type Configuration = { neighbours: number[]; volume: 1 | -1 };
 /**
- * A bond by atom index; order 4 is aromatic. A double bond with a
+ * A bond by atom index; order 4 is aromatic, and a quadruple bond (`$`) is
+ * of order 3 and said so (./perception/graph `isQuadruple`). A double bond with a
  * directional bond (/ or \) on each end has its cis or trans: an atom
  * bonded to each end (`refs`, the first to `a1`), and whether the two are
  * on the same side. A lent bond (`coordination`, written `->` or `<-`) is
  * of order 1, its pair lent by `a1` to `a2`.
  */
-export type SmilesBond = { a1: number; a2: number; order: number; coordination?: true; cisTrans?: { refs: [number, number]; cis: boolean } };
+export type SmilesBond = { a1: number; a2: number; order: number; coordination?: true; quadruple?: true; cisTrans?: { refs: [number, number]; cis: boolean } };
 /**
  * The atoms and bonds, and the configurations that are not an atom's or a
  * bond's: an allene's axis, from an @ or @@ on its middle atom (`axes`),
@@ -213,7 +214,7 @@ export function smilesWritten(
     near[b.a1].push({ to: b.a2, order: b.order, bond: i });
     near[b.a2].push({ to: b.a1, order: b.order, bond: i });
   });
-  const sums = atoms.map((_, i) => near[i].reduce((s, e) => s + e.order, 0));
+  const sums = atoms.map((_, i) => near[i].reduce((s, e) => s + bondingPairs(bonds[e.bond]), 0));
   const lentAt = atoms.map((_, i) => near[i].some((e) => bonds[e.bond].coordination));
   const doubled = atoms.map((_, i) => near[i].some((e) => e.order === 2));
   // (the centres that can be written at all: their neighbours the atom's own, and four of them with its H, or three and a lone
@@ -384,7 +385,7 @@ export function smilesWritten(
     }
     return out;
   };
-  const symbol = (order: number) => (order === 2 ? "=" : order === 3 ? "#" : order === 4 ? ":" : "");
+  const symbol = (b: SmilesBond) => (isQuadruple(b) ? "$" : b.order === 2 ? "=" : b.order === 3 ? "#" : b.order === 4 ? ":" : "");
   const text = (slashes: ReadonlyMap<number, boolean>, marked: ReadonlySet<number>) => {
     const atomText = (i: number) => {
       const a = atoms[i];
@@ -397,7 +398,7 @@ export function smilesWritten(
     };
     // (a lent bond's arrow pointing at its taker, read from the atom written first - at a ring's opening digit, from the atom that opens it)
     const bondText = (k: number) =>
-      bonds[k].coordination ? (place[bonds[k].a1] < place[bonds[k].a2] ? "->" : "<-") : slashes.has(k) ? (slashes.get(k) ? "/" : "\\") : symbol(bonds[k].order);
+      bonds[k].coordination ? (place[bonds[k].a1] < place[bonds[k].a2] ? "->" : "<-") : slashes.has(k) ? (slashes.get(k) ? "/" : "\\") : symbol(bonds[k]);
     const digits = new Map<number, number>();
     const free: number[] = [];
     let next = 1;
