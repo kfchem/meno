@@ -437,8 +437,9 @@ export function makeMove(d: () => WorkspaceDocument, calls: PageCalls, scope: Sc
   if (p.by) {
     const by = p.by;
     const gesture = `conversation-move-${++moves}`;
-    // (the sets first, by what each holds as the move was planned; then the steps; then what is named of the drawing)
-    for (const id of p.sets ?? []) calls.moveSet(id, by.x, by.y, gesture);
+    // (the sets first, all at once, by what each holds as the move was planned: one put where the next lay yet would take what that holds;
+    //  then the steps; then what is named of the drawing)
+    if (p.sets?.length) calls.moveSet(p.sets, by.x, by.y, gesture);
     for (const id of p.steps ?? []) {
       const t = d().steps?.find((x) => x.id === id);
       if (t) calls.moveStep(id, t.x + by.x, t.y + by.y, gesture);

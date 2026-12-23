@@ -91,6 +91,28 @@ afterEach(() => {
   useReaders.setState({ state: {}, problem: {} });
 });
 
+describe("a set a step gives, its step wired on", () => {
+  it("is held off the page with what it holds, and never said to be left empty - nor to have lost a row", async () => {
+    // (the filter's first exit holds an ethanol, laid out on the page; the conversation wires it on to a second filter)
+    const p = page();
+    const [kept] = p.exits();
+    const next = p.store.getState().addStep("filter", "meno", 60, 6);
+    const b = p.doc.getState().sets!.find((x) => x.id === kept)!;
+    p.doc.edit("give", (d) => ({
+      ...d,
+      model: { atoms: [...d.model.atoms, ...ethanol().atoms.map((a) => ({ ...a, id: a.id + 50, x: a.x + b.x0, y: a.y + b.y0 }))], bonds: [...d.model.bonds, ...ethanol().bonds.map((x) => ({ ...x, id: x.id + 50, a: x.a + 50, b: x.b + 50 }))] },
+      sets: d.sets!.map((x) => (x.id === kept ? { ...x, members: [{ structure: [51, 52, 53] }] } : x)),
+    }));
+    p.store.getState().settleFrames(p.doc.getState());
+    await p.turn("put", { what: "wire", from: `set:${kept}`, to: `step:${next}` });
+    expect(p.answers()).toMatchObject([{ ok: true }]);
+    const now = p.doc.getState().sets!.find((x) => x.id === kept)!;
+    expect([now.members, now.drawnCollection?.length]).toEqual([[], 1]);
+    expect(p.talking().changes).not.toContain("empty");
+    expect(p.talking().changes).not.toContain("row");
+  });
+});
+
 describe("a conversation reads a workflow's wiring", () => {
   it("gives each step's inputs with the wires into them, its exits' sets, and each set's wires out - those from outside the frame not", () => {
     const p = page();
