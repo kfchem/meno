@@ -29,8 +29,9 @@ import {
   type Grown,
   squareXAt,
 } from "./assemble";
+import { cellsOf, type Cells } from "./cells";
 import { add, angleOf, dist, mirror, mirrorLines, MIRROR_TOL, rad, rotate, segmentsCross, sub, TIE, wrap } from "./geometry";
-import { bisectorMisses, hydrogenRunsInto, hydrogensMeet, hydrogenSpot, hydrogenWritten, LABEL_ROOM, labelsCrowding, labelsOnVertices, layoutMetrics, readingsChosen, readingsOpen, SCORE_WEIGHTS, trigonalBends, type Geometry, type LayoutMetrics } from "./metrics";
+import { bisectorMisses, hydrogenRunsInto, hydrogensMeet, hydrogenSpot, hydrogenWritten, INTO_ACROSS, INTO_UP, LABEL_ROOM, labelsCrowding, labelsOnVertices, layoutMetrics, readingsChosen, readingsOpen, SCORE_WEIGHTS, scoreUnder, trigonalBends, type Geometry, type LayoutMetrics } from "./metrics";
 import { atomDepth, boxesDepth, isName, namesLaid, segmentMeetsBox } from "./names";
 import { LABEL_CLEARANCE, landingOf } from "./labelsRead";
 import { isMetal, key, METAL_BOND, orderOf, perceive, threeRingTip, type LayoutInput, type Molecule, type RingSystem } from "./perceive";
@@ -38,6 +39,7 @@ import { drawnAcross, extendRingSystem, isMacrocycle, MACROCYCLE, metalHub, miss
 import { bridgeAcross } from "./bridge";
 import { bridgesInside, insideBridges, insideDepth, insideExits, insideUnits, mainRingIndex, onMainRings, setInside, type BridgeInside, type HeldExit } from "./bridgeInside";
 import { drawnByClass, ringStood } from "./ringClasses";
+import { longSideChains, longSideChainsLaid } from "./longSideChain";
 import { nsMiddle, tetrapyrroleIn, tetrapyrroleMirrored, tetrapyrroleUpright } from "./tetrapyrrole";
 import { metal as metalElement } from "../chem/perception/elements";
 import { drawnRingSets, keptFlat, keptFlatsFor } from "./ringSets";
@@ -1056,7 +1058,7 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
   // (a biaryl's groups beside its bond kept anti, as they were grown: no
   // drawing that turns them syn is taken on the way)
   const keepsAnti = antiKept(mol, sides);
-  const kept = (score: (pos: Grown) => number) => (pos: Grown) => (keepsAnti(pos) ? score(pos) : Infinity);
+  const kept = (score: Score): Score => (pos, under) => (keepsAnti(pos) ? score(pos, under) : Infinity);
   // (a flip mirrors a side across a bond's line, which would tip a cage over)
   const flips = flippable(mol, sides).filter(([a, b]) => {
     const beyondB = sides.get(`${a}>${b}`) ?? 0;
@@ -1341,6 +1343,9 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
     const lengthsHeld = mol.systems.some((s) => here.has(s.atoms[0]) && drawnAcross(mol, s));
     // (on a cyclic peptide, or with such a ring, no branch point opened flat or folded where it was not: `untangle`)
     const branchesHeld = peptideRings(mol, piece).length > 0 || lengthsHeld;
+    // (its long side chains, a lipidated lysine's, laid level beside it: ./longSideChain)
+    const still = (atoms: readonly number[]) => fixed(atoms) || atoms.some((a) => solid[a] || depth[a] != null);
+    const long = chainHere && level ? longSideChains(mol, level.chain, still) : [];
     const inner = new Set(level ? level.chain : []);
     const beside = new Set(level ? level.chain.flatMap((a) => [a, ...mol.neighbours[a]]) : []);
     // (and a steroid's C-18 and C-19 stand straight up where the skeleton sets them: nothing that moves one of them is tried - what
@@ -1354,13 +1359,10 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
       const [from, to] = (sides.get(`${a}>${b}`) ?? 0) <= (sides.get(`${b}>${a}`) ?? 0) ? [a, b] : [b, a];
       return sideAtoms(mol, from, to).some((v) => v !== to && inner.has(v));
     };
-    const flipsHere = flips.filter(([a, b]) => here.has(a) && !turnsOver(a, b));
-    const swapsHere = swaps.filter(([a, b, c]) => here.has(a) && !holds([...sideAtoms(mol, a, b), ...sideAtoms(mol, a, c)]));
-    const heldHere = beside.size || angular.size ? new Set([...onChair, ...beside, ...angular]) : onChair;
     // (on a peptide's main chain laid level, a ring or a label of a side chain crowding a proline's ring is weighed as an atom on a bond
     // is, in every measure: `crowdingProlines`)
     const crowding = level && crowdingProlines(mol, piece, level.chain);
-    const weighed = (score: (pos: Grown) => number) => kept(crowding ? (pos) => score(pos) + SCORE_WEIGHTS.clashes * crowding(pos) : score);
+    const weighed = (score: Score) => kept(crowding ? (pos, under) => score(pos, under) + SCORE_WEIGHTS.clashes * crowding(pos) : score);
     // the measures, as the drawing has its depth - with blades turned as
     // a propeller's (below), as it has them too
     const measuresFor = (lift: Map<number, number> | null): Measures => {
@@ -1396,7 +1398,8 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
           prolineLaid(mol, level.chain, pos, fixed);
           setLevel(mol, level.chain, pos);
         }
-        const out = [{ pos, m: flat, start: 0, mirrored: frame.mirrored }];
+        const beyond = long.length ? longSideChainsLaid(mol, level!.chain, long, pos, still) : long;
+        const out = [{ pos, m: flat, start: 0, mirrored: frame.mirrored, long: beyond }];
         // (where the blades grown flat are crowded: on a bond, crossing
         // one, on an atom - as at the end, below)
         const crowded = hubs.length ? clashing(mol, piece, pos) : new Set<number>();
@@ -1405,13 +1408,13 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
             const trial = new Map(pos);
             const lift = new Map<number, number>();
             for (const hub of hubs) turnBlades(mol, hub, phi, trial, lift);
-            out.push({ pos: trial, m: measuresFor(lift), start: k + 1, mirrored: frame.mirrored });
+            out.push({ pos: trial, m: measuresFor(lift), start: k + 1, mirrored: frame.mirrored, long: beyond });
           });
         }
         return out;
       })
       // (a dinucleotide's two nucleosides stacked, its diphosphate upright on the left - ./nucleosideFrame)
-      .concat(stackedDinucleotides(mol, piece, (frame) => grow(mol, piece, setUp(frame).L, frame, sides, setUp(frame).H, upright, onChair)).map((pos) => ({ pos, m: flat, start: 0, mirrored: false })))
+      .concat(stackedDinucleotides(mol, piece, (frame) => grow(mol, piece, setUp(frame).L, frame, sides, setUp(frame).H, upright, onChair)).map((pos) => ({ pos, m: flat, start: 0, mirrored: false, long: [] })))
       .map((c) => ({ ...c, score: c.m.score(c.pos) }))
       .sort(bestFirst(mol, piece, lactonesHere));
     // (a peptide's main chain grown level, its N end left: each of its bonds off a ring at 30 degrees above or below level, rightwards;
@@ -1427,7 +1430,10 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
       return k;
     };
     const most = Math.max(0, ...grownAll.map((c) => levelBonds(c.pos)));
-    const levelled = most ? grownAll.filter((c) => levelBonds(c.pos) === most) : grownAll;
+    const mainLevel = most ? grownAll.filter((c) => levelBonds(c.pos) === most) : grownAll;
+    // (and of those, the ones that lay the most of its long side chains level beside it)
+    const mostLong = Math.max(0, ...mainLevel.map((c) => c.long.length));
+    const levelled = mostLong ? mainLevel.filter((c) => c.long.length === mostLong) : mainLevel;
     // (and of those, the ones that hang the most free amines straight down from their C-alpha off a ring, as a lone amino acid's NH2 -
     // the N end's of a peptide besides the one laid level, whose own N end is the chain's left end, level)
     const acyl = (v: number) => mol.neighbours[v].some((w) => mol.el[w] === "O" && orderOf(mol, v, w) === 2);
@@ -1463,6 +1469,16 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
     // (so too a nucleoside's furanose: its ring O at the apex, C-1' and its base to the right, C-5' up and left - `nucleosidesLaid`; and a
     // bridged or compact polycycle as its parent skeleton lies, by the core's table - `skeletonsLaid`)
     const tried = nucleosidesLaid(mol, nucleosidesHere, steroidsLaid(steroidsHere, lactonesLaid(lactonesHere, skeletonsLaid(skeletonsIn(mol, piece), laid))));
+    // (and each long side chain laid level beside it in every frame that goes on is held as the main chain is: nothing after turns or
+    // moves a group that carries an atom along it or one bonded to one)
+    for (const c of long) {
+      if (!tried.every((t) => t.long.includes(c))) continue;
+      for (const a of c.path) for (const v of [a, ...mol.neighbours[a]]) beside.add(v);
+      for (const a of c.path) inner.add(a);
+    }
+    const flipsHere = flips.filter(([a, b]) => here.has(a) && !turnsOver(a, b));
+    const swapsHere = swaps.filter(([a, b, c]) => here.has(a) && !holds([...sideAtoms(mol, a, b), ...sideAtoms(mol, a, c)]));
+    const heldHere = beside.size || angular.size ? new Set([...onChair, ...beside, ...angular]) : onChair;
     let best: { pos: Grown; score: number; m: Measures; mirrored: boolean; drafted?: Grown; k?: number };
     // (each start - flat, turned at each angle - carried through the steps
     // below on its own, its best few at each: a start that grows a little
@@ -1525,7 +1541,9 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
       // (a cyclic peptide's aromatic side chains laid square, and its side chains that meet turned apart)
       const squaredRings = sideRingsSquare(mol, piece, sugared.pos, sugared.score, scoreH);
       const apart = sideChainsApart(mol, piece, squaredRings.pos, squaredRings.score, scoreH);
-      const finished = drawnFlaws(mol, piece, depth, solid, keepsAnti);
+      // (its wedges and drawn H's placed once for each drawing both its faults and its labels' landing are read of)
+      const marksAt = readOnce(marksOn(mol, piece, solid));
+      const finished = drawnFlaws(mol, piece, depth, solid, keepsAnti, marksAt);
       // (and a steroid's C-18 and C-19 kept straight up: a fault by one cleared by moving what crowds it - `roomAtAngular`)
       const roomed = steroidsHere.length ? roomAtAngular(mol, steroidsHere, apart.pos, scoreRoom, finished, holds, ringOpener(mol, piece)) : apart.pos;
       const faced = { pos: roomed, score: roomed === apart.pos ? apart.score : scoreH(roomed), m: cand.m, mirrored: cand.mirrored };
@@ -1559,7 +1577,7 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
       };
       // (a piece with a sugar drawn as a chair: a label left in the way on it draws the sugar flat)
       const chaired = !!chairs && mol.sugars.units.some((u) => chairs.has(mol.systemOf[u.c1]) && here.has(u.c1));
-      const landing = landingIn(mol, piece, solid, cand.m.readings);
+      const landing = landingIn(mol, piece, solid, cand.m.readings, marksAt);
       const through = carriedThrough(mol, piece, cand.m.readings);
       // (and a label on a bare vertex given room with the H's - an acid's O
       // on the corner of a ring - but not counted in turning a sugar to its face)
@@ -1675,6 +1693,17 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
     if (chainHere && onMacrocycle && !lift) {
       const held = (atoms: readonly number[]) => fixed(atoms) || atoms.some((a) => solid[a] || depth[a] != null || turned.some((side) => side.includes(a)));
       tailLaid(mol, chainHere.chain, best.pos, drawnFlaws(mol, piece, depth, solid, keepsAnti), bendMeter(mol, piece, depth, solid, () => true), held);
+    }
+    // (a peptide's long side chains laid level beside its main chain again, clear of all as it now stands: no further off than that
+    // needs - where that adds no fault)
+    if (long.some((c) => inner.has(c.path[0])) && !lift) {
+      const again = new Map(best.pos);
+      longSideChainsLaid(mol, level!.chain, long.filter((c) => inner.has(c.path[0])), again, still, true);
+      if ([...again].some(([a, p]) => dist(p, best.pos.get(a)!) > 1e-6)) {
+        const flaws = drawnFlaws(mol, piece, depth, solid, keepsAnti);
+        const [now, was] = [flaws(again), flaws(best.pos)];
+        if (now.every((f, i) => f <= was[i] + 1e-9)) for (const [a, p] of again) best.pos.set(a, p);
+      }
     }
     // (a molecule's symmetry made plain: two parts alike - actinomycin D's two lactones - drawn as each other's mirror image, the line
     // between them upright, `symmetryShown`; a large ring the same all round with its parts drawn alike, `symmetryCopied`)
@@ -2696,7 +2725,7 @@ export function improve(
   startScore: number,
   flips: [number, number][],
   sides: Map<string, number>,
-  score: (pos: Grown) => number,
+  score: Score,
   deep = false,
   swaps: [number, number, number][] = [],
 ): { pos: Grown; score: number } {
@@ -2712,7 +2741,7 @@ export function improve(
       flips.forEach(([a, b], k) => {
         const trial = new Map(pos);
         flip(mol, trial, a, b, sides);
-        const s = score(trial);
+        const s = score(trial, Math.min(current - 1e-6, best.under()));
         if (s < current - 1e-6) best.offer(trial, s, flipKeys[k]);
       });
       swaps.forEach(([a, b, c], k) => {
@@ -2724,7 +2753,7 @@ export function improve(
         const sc = sideAtoms(mol, a, c);
         turnSide(trial, sb, at, tc - tb);
         turnSide(trial, sc, at, tb - tc);
-        const s = score(trial);
+        const s = score(trial, Math.min(current - 1e-6, best.under()));
         if (s < current - 1e-6) best.offer(trial, s, swapKeys[k]);
       });
       const found = best.found();
@@ -2748,7 +2777,7 @@ export function improve(
         if ((c === a && d === b) || !moved.has(c) || !moved.has(d)) return;
         const again = new Map(trial);
         flip(mol, again, c, d, sides);
-        const s = score(again);
+        const s = score(again, Math.min(current - 1e-6, best.under()));
         if (s < current - 1e-6) best.offer(again, s, { kind: 2, atoms: [...flipKeys[k].atoms, ...flipKeys[j].atoms], step: 0 });
       });
     });
@@ -2822,6 +2851,8 @@ function bestMove(order: (p: MoveKey, q: MoveKey) => number) {
      * passes it is the same, whatever order the moves are tried in.
      */
     wouldTake: beats,
+    /** What a move's score must not lie above to be taken over the best so far (`Score`'s `under`). */
+    under: () => (found ? found.score + AS_GOOD : Infinity),
     found: () => found,
   };
 }
@@ -2831,31 +2862,88 @@ function turnStep(t: number): number {
   return 2 * Math.abs(t) + (t < 0 ? 1 : 0);
 }
 
-/** How many bonds cross in a drawing of `bonds`. */
+/** How many bonds cross in a drawing of `bonds` (`segmentsCross`, each bond's ends read once). */
 function crossingsOf(bonds: readonly [number, number][], p: Grown): number {
+  const at = new Float64Array(4 * bonds.length);
+  bonds.forEach(([a, b], i) => {
+    const [u, v] = [p.get(a)!, p.get(b)!];
+    at[4 * i] = u.x;
+    at[4 * i + 1] = u.y;
+    at[4 * i + 2] = v.x;
+    at[4 * i + 3] = v.y;
+  });
   let count = 0;
-  for (let i = 0; i < bonds.length; i++) {
-    const [a, b] = bonds[i];
-    for (let j = i + 1; j < bonds.length; j++) {
-      const [c, d] = bonds[j];
-      if (a === c || a === d || b === c || b === d) continue;
-      if (segmentsCross(p.get(a)!, p.get(b)!, p.get(c)!, p.get(d)!)) count++;
-    }
+  for (let i = 0; i < bonds.length; i++) count += crossedAfter(bonds, at, i);
+  return count;
+}
+
+/** How many of the bonds after the `i`th cross it, each bond's ends at `at` (`crossingsOf`). */
+function crossedAfter(bonds: readonly [number, number][], at: Float64Array, i: number): number {
+  const [a, b] = bonds[i];
+  const ax = at[4 * i];
+  const ay = at[4 * i + 1];
+  const bx = at[4 * i + 2];
+  const by = at[4 * i + 3];
+  let count = 0;
+  for (let j = i + 1; j < bonds.length; j++) {
+    const cx = at[4 * j];
+    const cy = at[4 * j + 1];
+    const dx = at[4 * j + 2];
+    const dy = at[4 * j + 3];
+    // (its two ends on the two sides of this one's line, as few bonds' are; then this one's on the two sides of its)
+    const c = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
+    const d = (bx - ax) * (dy - ay) - (by - ay) * (dx - ax);
+    if (!((c > 0 && d < 0) || (c < 0 && d > 0))) continue;
+    const u = (dx - cx) * (ay - cy) - (dy - cy) * (ax - cx);
+    const v = (dx - cx) * (by - cy) - (dy - cy) * (bx - cx);
+    if (!((u > 0 && v < 0) || (u < 0 && v > 0))) continue;
+    const [e, f] = bonds[j];
+    if (a !== e && a !== f && b !== e && b !== f) count++;
   }
   return count;
+}
+
+/**
+ * A move tried from a drawing (`roomForHydrogens`): its score, measured no further than shows it to lie above `under`; the drawing
+ * it leaves, where that scores lower than the one moved from (none else: it is not taken); and, once asked, how many bonds cross in
+ * it and whether a bond runs through a label it carries.
+ */
+type Tried = { trial: Grown | null; s: number; under: number; crossings?: number; through?: boolean };
+
+/** What `of` reads of a drawing, read once of each: a step that sets a drawing right comes back to the same ones. */
+function readOnce<T>(of: (pos: Grown) => T): (pos: Grown) => T {
+  const had = new WeakMap<Grown, { value: T }>();
+  return (pos) => {
+    let was = had.get(pos);
+    if (!was) had.set(pos, (was = { value: of(pos) }));
+    return was.value;
+  };
 }
 
 /** The most atoms a side turned over may have and still be set right within. */
 const SMALL_SIDE = 10;
 
+/** How little a main chain turns at an atom, to run straight on through it. */
+const STRAIGHT_ON = rad(1);
+
 /**
  * A piece turned so that its peptide main chain (`levelChainOf`, in order from its N end) runs level, left to right: the longest stretch
  * of its bonds that touch no ring - the zigzag grown, proline's ring left out - by the line through its first bond's middle and its
- * last's, a zigzag's axis. Not a cyclic peptide's: its ring is never turned for its tail (`tailLaid`).
+ * last's, a zigzag's axis - of the longest part of it that is one zigzag, where the chain runs straight on through an atom of four
+ * bonds (semaglutide's second residue's alpha carbon) and its line steps up or down there. Not a cyclic peptide's: its ring is never
+ * turned for its tail (`tailLaid`).
  */
 function setLevel(mol: Molecule, chain: readonly number[], pos: Grown): void {
-  const best = levelStretch(mol, chain);
-  if (!best) return;
+  const stretch = levelStretch(mol, chain);
+  if (!stretch) return;
+  const way = (k: number) => angleOf(sub(pos.get(chain[k + 1])!, pos.get(chain[k])!));
+  let best = stretch;
+  let parts = 0;
+  for (let k = stretch[0] + 1, from = stretch[0]; k <= stretch[1]; k++) {
+    if (k < stretch[1] && Math.abs(wrap(way(k) - way(k - 1))) > STRAIGHT_ON) continue;
+    if (k - from >= 2 && k - from > parts) [best, parts] = [[from, k], k - from];
+    from = k;
+  }
   const mid = (k: number) => {
     const p = pos.get(chain[k])!;
     const q = pos.get(chain[k + 1])!;
@@ -3446,7 +3534,7 @@ function rejoin(
   piece: number[],
   start: Grown,
   startScore: number,
-  score: (pos: Grown) => number,
+  score: Score,
   fixed: (atoms: readonly number[]) => boolean = () => false,
   /** Where given, a ring atom with one group out is not held (`ringOpener`): each one a move taken opens is noted here instead. */
   opened?: Set<number>,
@@ -3508,7 +3596,7 @@ function rejoin(
             }
             turnSide(trial, group, trial.get(pivot)!, (t * Math.PI) / 180);
             if (!opened && opens(pos, trial).length) continue;
-            const s = score(trial);
+            const s = score(trial, Math.min(current - 1e-6, best.under()));
             if (s < current - 1e-6) best.offer(trial, s, { kind: (mirrored ? 2 : 0) + (pivot === from ? 0 : 1), atoms: [from, to], step: turnStep(t) });
           }
         }
@@ -3774,15 +3862,18 @@ function stereoScore(
   return layoutMetrics({ x, y, edges, orders, straight, wedged, elements, hydrogens, charges, fourForm, onward, sides, reads, labelled, perspective, depth: depths, tetra, hydrogenRoom: 1, sugars: sugarsIn(mol, index), bends: false }).score;
 }
 
+/** A drawing's score; where only one under `under` is of use, one that is not may come out as any other number that is not (`scoreUnder`). */
+type Score = (pos: Grown, under?: number) => number;
+
 /** The measures a piece is drawn by, as it has its depth: blades turned as a propeller's (`lift`) or none. */
 type Measures = {
-  score: (pos: Grown) => number;
+  score: Score;
   /** What it misstates, then its faults (`flawsIn`), as the drawing has its depth. */
   flaws: (pos: Grown) => number;
-  scoreH: (pos: Grown) => number;
-  scoreFan: (pos: Grown) => number;
+  scoreH: Score;
+  scoreFan: Score;
   /** As scoreH, with a label on a bare vertex counted too (`roomForHydrogens`). */
-  scoreRoom: (pos: Grown) => number;
+  scoreRoom: Score;
   /** Which way each label on an upright bond reads best, by the piece's order (`readingsChosen`). */
   readings: (pos: Grown) => ("left" | "right" | undefined)[];
   lift: Map<number, number> | null;
@@ -4094,7 +4185,7 @@ export function roomForHydrogens(
   piece: number[],
   start: Grown,
   startScore: number,
-  score: (pos: Grown) => number,
+  score: Score,
   fixed: (atoms: readonly number[]) => boolean = () => false,
   centre: (a: number) => boolean = () => false,
   shows: (pos: Grown, centre: number) => boolean = () => true,
@@ -4118,16 +4209,49 @@ export function roomForHydrogens(
   /** Where the labels of the atoms `carried` land, with the room the page keeps round a label (`carriedThrough`): no move runs a
    * bond through a label it carries where none ran before it. */
   through?: (pos: Grown, carried?: ReadonlySet<number>) => ReadonlySet<string>,
+  /** The moves tried from each drawing, by the bond and the move: the drawing made without the moves for two labels' H's that meet
+   * goes the same way as the one made with them until the first of those is taken, and tries most of the same moves after it. */
+  tried = new WeakMap<Grown, Map<string, Tried>>(),
 ): { pos: Grown; score: number } {
+  if (landing) landing = readOnce(landing);
+  if (finished) finished = Object.assign(readOnce(finished), { rough: finished.rough });
+  if (through) {
+    const [some, all] = [through, readOnce(through)];
+    through = (p, carried) => (carried ? some(p, carried) : all(p));
+  }
+  const attempt = (from: Grown, move: string, under: number, make: (trial: Grown) => void): Tried => {
+    let moves = tried.get(from);
+    if (!moves) tried.set(from, (moves = new Map()));
+    let was = moves.get(move);
+    // (one that scored past a lower limit than is now asked, and so was not measured whole, is measured again)
+    if (!was || (was.s > was.under && was.under < under)) {
+      const trial = new Map(from);
+      make(trial);
+      const s = score(trial, under);
+      moves.set(move, (was = { trial: s < current - 1e-6 ? trial : null, s, under }));
+    }
+    return was;
+  };
   const here = new Set(piece);
   const bonds = [...mol.bondIndex.keys()]
     .map((k) => k.split(",").map(Number) as [number, number])
     .filter(([a]) => here.has(a));
   // what each label's H runs into, where the drawing sets it (and how many H's run into something, and which labels' H's meet
   // another's)
+  const at = new Map(piece.map((a, i) => [a, i]));
+  const bondsHere = bonds.map(([a, b]) => [at.get(a)!, at.get(b)!] as const);
+  const elements = piece.map((a) => mol.el[a]);
+  const hydrogens = piece.map((a) => mol.hs[a]);
+  const labelled = elements.map((el) => el !== "C" && el !== "*");
+  const neighbours = piece.map((a) => mol.neighbours[a].flatMap((b) => (at.has(b) ? [at.get(b)!] : [])));
+  const bonded = (i: number, j: number) => mol.neighbours[piece[i]].includes(piece[j]);
   const blocked = (p: Grown): Map<number, number[]> & { hydrogens: number; meets: Set<number> } => {
     const out = Object.assign(new Map<number, number[]>(), { hydrogens: 0, meets: new Set<number>() });
     const read = readings?.(p);
+    const x = piece.map((a) => p.get(a)!.x);
+    const y = piece.map((a) => p.get(a)!.y);
+    // (what is near each, found by the cells of the page it lies in, in the order of the piece: `cellsOf`)
+    const cells = cellsOf(x, y, bondsHere, 1);
     // (each label's H where the drawing writes it, with its count)
     const spots = new Map<number, { x: number; y: number; count: boolean }>();
     for (const [i, a] of piece.entries()) {
@@ -4148,7 +4272,8 @@ export function roomForHydrogens(
     for (const [a, h] of spots) {
       const count = h.count;
       const hits: number[] = [];
-      for (const b of piece) {
+      for (let k = 0, near = cells.atomsNear(h.x, h.y, INTO_ACROSS, INTO_UP); k < near; k++) {
+        const b = piece[cells.found[k]];
         if (b === a) continue;
         if (hydrogenRunsInto(sub(p.get(b)!, h), mol.el[b] !== "C", count)) hits.push(b);
       }
@@ -4158,7 +4283,8 @@ export function roomForHydrogens(
         hits.push(b);
         out.meets.add(a);
       }
-      for (const [b, c] of bonds) {
+      for (let k = 0, near = cells.bondsNear(h.x, h.y, 0.3); k < near; k++) {
+        const [b, c] = bonds[cells.found[k]];
         if (b === a || c === a) continue;
         if (toSegment(h, p.get(b)!, p.get(c)!) < 0.3) hits.push(b, c);
       }
@@ -4170,27 +4296,10 @@ export function roomForHydrogens(
     // and each name's letters, likewise
     for (const [a, hits] of namesInTheWay(mol, piece, p)) out.set(a, [...new Set([...(out.get(a) ?? []), ...hits])]);
     // and a label on a bare vertex (an acid's O on the corner of a ring)
-    const onVertices = labelsOnVertices(
-      piece.map((a) => p.get(a)!.x),
-      piece.map((a) => p.get(a)!.y),
-      1,
-      piece.map((a) => mol.el[a] !== "C" && mol.el[a] !== "*"),
-      (i, j) => mol.neighbours[piece[i]].includes(piece[j]),
-    );
+    const onVertices = labelsOnVertices(x, y, 1, labelled, bonded, undefined, cells);
     for (const [i, { vertex }] of onVertices) out.set(piece[i], [...new Set([...(out.get(piece[i]) ?? []), piece[vertex]])]);
     // and two labels whose ink, H's and all, comes near (two HO's one over the other)
-    const at = new Map(piece.map((a, i) => [a, i]));
-    const near = labelsCrowding(
-      piece.map((a) => p.get(a)!.x),
-      piece.map((a) => p.get(a)!.y),
-      1,
-      piece.map((a) => mol.el[a]),
-      piece.map((a) => mol.hs[a]),
-      piece.map((a) => mol.el[a] !== "C" && mol.el[a] !== "*"),
-      piece.map((a) => mol.neighbours[a].flatMap((b) => (at.has(b) ? [at.get(b)!] : []))),
-      (i, j) => mol.neighbours[piece[i]].includes(piece[j]),
-      piece.map((a, i) => mol.input.atoms[a]?.labelSide ?? read?.[i]),
-    );
+    const near = labelsCrowding(x, y, 1, elements, hydrogens, labelled, neighbours, bonded, piece.map((a, i) => mol.input.atoms[a]?.labelSide ?? read?.[i]), cells);
     for (const { a: i, b: j } of near) {
       out.set(piece[i], [...new Set([...(out.get(piece[i]) ?? []), piece[j]])]);
       out.set(piece[j], [...new Set([...(out.get(piece[j]) ?? []), piece[i]])]);
@@ -4325,22 +4434,27 @@ export function roomForHydrogens(
     let throughNow: ReadonlySet<string> | undefined;
     const runsThrough = (trial: Grown) => {
       if (!through) return false;
-      throughNow ??= through(pos);
       const carried = new Set(
         piece.flatMap((v, i) => {
           const [p, q] = [pos.get(v)!, trial.get(v)!];
           return p.x !== q.x || p.y !== q.y ? [i] : [];
         }),
       );
-      for (const k of through(trial, carried)) if (!throughNow.has(k)) return true;
+      for (const k of through(trial, carried)) if (!(throughNow ??= through(pos)).has(k)) return true;
       return false;
     };
-    const take = (trial: Grown, s: number, key: MoveKey, turned: boolean, from: number, to: number, meet: boolean, ok: () => boolean) => {
-      if (s >= current - 1e-6 || opens(pos, trial).length) return;
+    // (what a move's score must not lie above to be taken over any of them, however little it bends)
+    const worthwhile = () => Math.min(current - 1e-6, Math.max(...best.map((m) => m.under())));
+    const take = (move: Tried, key: MoveKey, turned: boolean, from: number, to: number, meet: boolean, whole: boolean) => {
+      const { trial, s } = move;
+      if (!trial || s >= current - 1e-6 || opens(pos, trial).length) return;
       let tier = turned ? bends(trial, from, to) : 0;
       if (tier === 2 && offRule(trial, from) > Math.max(offRule(pos, from), rad(30)) + 1e-6) tier = 3;
       const into = best.slice(tier);
-      if (!into.some((m) => m.wouldTake(s, key)) || !ok() || runsThrough(trial)) return;
+      if (!into.some((m) => m.wouldTake(s, key))) return;
+      // (no move that crosses more bonds)
+      if ((move.crossings ??= crossingsOf(bonds, trial)) > crossings || !keeps(trial, from) || !clean(trial, whole)) return;
+      if ((move.through ??= runsThrough(trial))) return;
       if (meet) meetMoves.add(trial);
       for (const m of into) if (m.wouldTake(s, key)) m.offer(trial, s, key);
     };
@@ -4362,38 +4476,37 @@ export function roomForHydrogens(
       // goes (a CH2OH's HO turned off the HO a bond under it)
       const before = mol.neighbours[from].length === 2 ? mol.neighbours[from].find((v) => v !== to)! : -1;
       if (before >= 0 && here.has(before) && !mol.ringBonds.has(from < before ? `${from},${before}` : `${before},${from}`)) {
-        const trial = new Map(pos);
-        const pa = trial.get(before)!;
-        const pb = trial.get(from)!;
-        for (const v of side) trial.set(v, mirror(trial.get(v)!, pa, pb));
-        const s = score(trial);
+        const move = attempt(pos, `${from}>${to} over`, worthwhile(), (trial) => {
+          const pa = trial.get(before)!;
+          const pb = trial.get(from)!;
+          for (const v of side) trial.set(v, mirror(trial.get(v)!, pa, pb));
+        });
         // (offered after every turn: a turn past 60 degrees is none of them)
         const key = { kind: own ? 0 : 1, atoms: [from, to], step: (2 * 61 + 1) * stretches.length };
-        take(trial, s, key, false, from, to, meet, () => crossingsOf(bonds, trial) <= crossings && keeps(trial, from) && clean(trial, !plain));
+        take(move, key, false, from, to, meet, !plain);
       }
       // a ring or group turned over about the bond it hangs from: the same, its atoms the other way round it (a histidine's NH
       // across the ring from where it was, an acid's OH where its C=O was) - and turned a little as well, as any branch is
       for (const t of whole ? turns(false) : []) {
-        const trial = new Map(pos);
-        const pa = trial.get(from)!;
-        const pb = trial.get(to)!;
-        for (const v of side) if (v !== to) trial.set(v, mirror(trial.get(v)!, pa, pb));
-        if (t) turnSide(trial, side, pa, (t * Math.PI) / 180);
-        const s = score(trial);
+        const move = attempt(pos, `${from}>${to} whole ${t}`, worthwhile(), (trial) => {
+          const pa = trial.get(from)!;
+          const pb = trial.get(to)!;
+          for (const v of side) if (v !== to) trial.set(v, mirror(trial.get(v)!, pa, pb));
+          if (t) turnSide(trial, side, pa, (t * Math.PI) / 180);
+        });
         const key = { kind: 1, atoms: [from, to], step: ((2 * 61 + 2) * 61 + turnStep(t)) * stretches.length };
-        take(trial, s, key, t !== 0, from, to, meet, () => crossingsOf(bonds, trial) <= crossings && keeps(trial, from) && clean(trial, whole));
+        take(move, key, t !== 0, from, to, meet, whole);
       }
       for (const t of turns(wide)) {
         for (const [i, by] of stretches.entries()) {
           // (a ring or group moved whole keeps the bond it hangs from as it is)
           if ((!t && !by) || (!plain && by) || (by && lengthHeld(mol, from, to))) continue;
-          const trial = new Map(pos);
-          if (t) turnSide(trial, side, trial.get(from)!, (t * Math.PI) / 180);
-          if (by) stretchSide(trial, side, trial.get(from)!, trial.get(to)!, by);
-          const s = score(trial);
+          const move = attempt(pos, `${from}>${to} ${t} ${by}`, worthwhile(), (trial) => {
+            if (t) turnSide(trial, side, trial.get(from)!, (t * Math.PI) / 180);
+            if (by) stretchSide(trial, side, trial.get(from)!, trial.get(to)!, by);
+          });
           const key = { kind: own ? 0 : 1, atoms: [from, to], step: turnStep(t) * stretches.length + i };
-          // (no move that crosses more bonds)
-          take(trial, s, key, t !== 0, from, to, meet, () => crossingsOf(bonds, trial) <= crossings && keeps(trial, from) && clean(trial, !plain));
+          take(move, key, t !== 0, from, to, meet, !plain);
         }
       }
     }
@@ -4445,7 +4558,7 @@ export function roomForHydrogens(
   // sends its other NH onto a phenyl the next move clears; gramicidin S's H2N, cleared of its neighbour's H, would leave its 2 on a
   // hashed bond)
   if (!meets || !landing || !met) return { pos, score: current };
-  const without = roomForHydrogens(mol, piece, start, startScore, score, fixed, centre, shows, readings, flaws, finished, landing, false, chaired, lengthsHeld, through);
+  const without = roomForHydrogens(mol, piece, start, startScore, score, fixed, centre, shows, readings, flaws, finished, landing, false, chaired, lengthsHeld, through, tried);
   const landed = landing(without.pos);
   for (const k of landing(pos)) if (!landed.has(k)) return without;
   return { pos, score: current };
@@ -4465,7 +4578,7 @@ function settleFans(
   piece: number[],
   start: Grown,
   startScore: number,
-  score: (pos: Grown) => number,
+  score: Score,
   fixed: (atoms: readonly number[]) => boolean,
 ): { pos: Grown; score: number } {
   let pos = start;
@@ -4493,7 +4606,7 @@ function settleFans(
         const trial = new Map(pos);
         turnSide(trial, side, trial.get(end)!, (t * Math.PI) / 180);
         if (opens(pos, trial).length) continue;
-        const s = score(trial);
+        const s = score(trial, Math.min(current - 1e-6, best.under()));
         const key = { kind: 0, atoms: [end, a], step: turnStep(t) };
         if (s < current - 1e-6 && best.wouldTake(s, key) && crossingsOf(bonds, trial) <= crossings) best.offer(trial, s, key);
       }
@@ -5451,7 +5564,7 @@ export type BendMeter = ((pos: Grown) => number) & {
  * a centre with two of its bonds in line or on top of each other states none, and Clean-up would leave the structure as drawn. Each
  * Infinity for a drawing that turns a biaryl's groups beside its bond syn (`keepsAnti`).
  */
-export function drawnFlaws(mol: Molecule, piece: readonly number[], depth: readonly (number | null)[], solid: readonly boolean[], keepsAnti: (pos: Grown) => boolean): Flaws {
+export function drawnFlaws(mol: Molecule, piece: readonly number[], depth: readonly (number | null)[], solid: readonly boolean[], keepsAnti: (pos: Grown) => boolean, marksAt = marksOn(mol, piece, solid)): Flaws {
   const index = new Map(piece.map((a, i) => [a, i]));
   const edges: [number, number][] = [];
   const orders: number[] = [];
@@ -5533,7 +5646,7 @@ export function drawnFlaws(mol: Molecule, piece: readonly number[], depth: reado
   const rough = (pos: Grown) => (keepsAnti(pos) ? read({ ...bare, ...at(pos), wedged: [] }) : [Infinity, Infinity, Infinity]);
   const flaws = (pos: Grown) => {
     if (!keepsAnti(pos)) return [Infinity, Infinity, Infinity, Infinity];
-    const stereo = tetra.size ? placeStereo(mol, pos as Map<number, Point>, tetra) : { wedges: [], hydrogens: [] };
+    const stereo = marksAt(pos);
     const drawn = stereo.hydrogens.filter((h) => index.has(h.on));
     const drawnOn = drawn.map((h) => h.on);
     const key = drawnOn.join(",");
@@ -5553,20 +5666,26 @@ export function drawnFlaws(mol: Molecule, piece: readonly number[], depth: reado
   return Object.assign(flaws, { rough });
 }
 
+/** The wedges and the H's a piece's flat stereocentres will be drawn with at `pos` (`placeStereo`). */
+function marksOn(mol: Molecule, piece: readonly number[], solid: readonly boolean[]): (pos: Grown) => Pick<ReturnType<typeof placeStereo>, "wedges" | "hydrogens"> {
+  const here = new Set(piece);
+  const tetra = new Map([...mol.tetra].filter(([a]) => here.has(a) && !solid[a]));
+  return (pos) => (tetra.size ? placeStereo(mol, pos as Map<number, Point>, tetra) : { wedges: [], hydrogens: [] });
+}
+
 /**
  * Where a piece's labels land (`labelsLanding`) as the page will draw it at `pos`: each flat stereocentre's wedge and drawn H
  * placed as they will be (`placeStereo`), each label on an upright bond read as `readings` puts it.
  */
-function landingIn(mol: Molecule, piece: readonly number[], solid: readonly boolean[], readings: (pos: Grown) => readonly ("left" | "right" | undefined)[]): (pos: Grown) => ReadonlySet<string> {
+function landingIn(mol: Molecule, piece: readonly number[], solid: readonly boolean[], readings: (pos: Grown) => readonly ("left" | "right" | undefined)[], marksAt = marksOn(mol, piece, solid)): (pos: Grown) => ReadonlySet<string> {
   const index = new Map(piece.map((a, i) => [a, i]));
-  const tetra = new Map([...mol.tetra].filter(([a]) => index.has(a) && !solid[a]));
   const bonds = [...mol.bondIndex].flatMap(([k, i]) => {
     const [a, b] = k.split(",").map(Number);
     return index.has(a) && index.has(b) ? [{ a: index.get(a)!, b: index.get(b)!, order: mol.bonds[i].order }] : [];
   });
   const atoms = piece.map((a) => ({ el: mol.el[a], hs: mol.hs[a], charge: mol.charge[a], labelSide: mol.input.atoms[a]?.labelSide }));
   return (pos) => {
-    const stereo = tetra.size ? placeStereo(mol, pos as Map<number, Point>, tetra) : { wedges: [], hydrogens: [] };
+    const stereo = marksAt(pos);
     return landingOf(
       atoms,
       bonds,
@@ -5899,58 +6018,58 @@ export function scorer(
     return t && { neighbours: t.neighbours.map((b) => (b < 0 ? -1 : index.get(b)!)), volume: t.volume };
   });
   const sides = piece.map((a) => mol.input.atoms[a]?.labelSide);
+  const straight = piece.map((a) => mol.straight.has(a));
+  const placed = (pos: Grown) => {
+    const at = piece.map((a) => pos.get(a)!);
+    return { x: at.map((p) => p.x), y: at.map((p) => p.y) };
+  };
   // (each label on an upright bond read the way it runs into less - HO, or OH - as the drawing will be: `readingsChosen`)
-  const readings = (pos: Grown) =>
-    readingsChosen({
-      x: piece.map((a) => pos.get(a)!.x),
-      y: piece.map((a) => pos.get(a)!.y),
-      edges,
-      elements,
-      hydrogens,
-      sides,
-      labelled,
-      perspective,
-      depth: depths,
-    });
-  const metrics = (pos: Grown) =>
-    layoutMetrics({
-      x: piece.map((a) => pos.get(a)!.x),
-      y: piece.map((a) => pos.get(a)!.y),
-      reads: readings(pos),
-      edges,
-      orders,
-      straight: piece.map((a) => mol.straight.has(a)),
-      elements,
-      hydrogens,
-      charges,
-      fourForm,
-      onward,
-      sides,
-      labelled,
-      rings,
-      cisTrans,
-      perspective,
-      depth: depths,
-      tetra,
-      hydrogenRoom,
-      hydrogenInk,
-      // (names' letters counted lightly while the parts are set - the way
-      // a molecule is turned comes first - and made room for last, with
-      // the H's)
-      ...(hydrogenRoom === 0 ? { nameRoom: NAME_ROOM_FIRST } : {}),
-      // (and labels near a vertex or each other, only where asked: made room for last)
-      labelRoom: labelRoom ?? 0,
-      inkRoom: inkRoom ?? 0,
-      sugarFaces,
-      sugars,
-      // (the angle instruments weigh nothing: not read among the search's candidates)
-      bends: false,
-    });
-  return Object.assign((pos: Grown) => metrics(pos).score, { metrics, readings });
+  const readings = (pos: Grown, at = placed(pos), cells?: Cells) =>
+    readingsChosen({ ...at, edges, elements, hydrogens, sides, labelled, perspective, depth: depths }, cells);
+  const geometry = (at: ReturnType<typeof placed>) => ({
+    ...at,
+    edges,
+    orders,
+    straight,
+    elements,
+    hydrogens,
+    charges,
+    fourForm,
+    onward,
+    sides,
+    labelled,
+    rings,
+    cisTrans,
+    perspective,
+    depth: depths,
+    tetra,
+    hydrogenRoom,
+    hydrogenInk,
+    // (names' letters counted lightly while the parts are set - the way
+    // a molecule is turned comes first - and made room for last, with
+    // the H's)
+    ...(hydrogenRoom === 0 ? { nameRoom: NAME_ROOM_FIRST } : {}),
+    // (and labels near a vertex or each other, only where asked: made room for last)
+    labelRoom: labelRoom ?? 0,
+    inkRoom: inkRoom ?? 0,
+    sugarFaces,
+    sugars,
+    // (the angle instruments weigh nothing: not read among the search's candidates)
+    bends: false,
+  });
+  const metrics = (pos: Grown) => {
+    const at = placed(pos);
+    return layoutMetrics({ ...geometry(at), reads: readings(pos, at) });
+  };
+  const score = (pos: Grown, under = Infinity) => {
+    const at = placed(pos);
+    return scoreUnder(geometry(at), under, (cells) => readings(pos, at, cells));
+  };
+  return Object.assign(score, { metrics, readings: (pos: Grown) => readings(pos) });
 }
 
 /** A piece's measure, as one number, and as each of its measures; and which way its labels read (`readingsChosen`, by the piece's order). */
-type Scorer = ((pos: Grown) => number) & { metrics: (pos: Grown) => LayoutMetrics; readings: (pos: Grown) => ("left" | "right" | undefined)[] };
+type Scorer = Score & { metrics: (pos: Grown) => LayoutMetrics; readings: (pos: Grown) => ("left" | "right" | undefined)[] };
 
 /**
  * A drawing's faults: atoms on each other, bonds crossing, an atom on a
