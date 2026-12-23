@@ -65,6 +65,8 @@ src/
                           (sameEverywhere) and src/lib/layout/sameEverywhere.test.ts hold it, `npm run layout-engines` measures it on a
                           Mac (docs/LAYOUT-2D.md, *The same drawing in every engine*)
   lib/chem/reactionMap.ts a reaction's full atom map in 3D, hydrogens included (accelMapper.ts: ACCeL's mapper, ported; docs/ATOM-MAPPING.md)
+  lib/chem/atomOrder.ts   two geometries of one compound listed in two atom orders: which atom of one is which of the other, by bonds and by
+                          where they stand, or why it is not certain (docs/ATOM-MAPPING.md, *One compound, its atoms in another order*)
   lib/chem/reference.ts   a reference: the one way to name a thing on a page - an atom, its written H's, a bond, a gap, a ring and
                           its faces, a group, a structure, any other thing, a region of a PDF's page - its text, and how it is kept
                           through edits and copies (docs/REFERENCES.md)
@@ -881,7 +883,9 @@ not taken from either.
   key of what it ran on, kept with the run, tells *Changed*.
 - **Kinds and who does them** (`workflow/kinds.ts`, `workflow/doers.ts`):
   Meno's table of kinds; Meno does the steps on entries alone
-  (`workflow/meno.ts`, the RMSD in `workflow/rmsd.ts`), and a run
+  (`workflow/meno.ts`, the RMSD in `workflow/rmsd.ts`; an entry put in
+  another atom order, all it keeps by atom with it, in
+  `workflow/renumbered.ts`), and a run
   (`workflow/run.ts`) puts what it gave in a result set to the right of
   its step, in one edit. What came in, worked out by a program (*Optimise*,
   *Energy*, *Frequencies*), is then turned in the view (`turns3d`) to lie
