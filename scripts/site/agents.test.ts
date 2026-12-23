@@ -47,7 +47,7 @@ describe("the page for agents", () => {
       { name: "put", properties: ["what", "smiles", "name", "text", "kind", "by", "from", "to", "port", "head", "at", "over", "under", "of", "stereoisomers", "numbers", "key"], required: ["what", "key"] },
       {
         name: "change",
-        properties: ["command", "id", "drawn", "narrow", "order", "label", "charge", "radical", "options", "colour", "highlight", "kind", "heads", "head", "line", "dash", "text", "turn", "show", "measure", "value", "ids", "by", "places", "angle", "over", "smiles", "from", "group", "key"],
+        properties: ["command", "id", "drawn", "narrow", "order", "label", "charge", "radical", "options", "colour", "highlight", "kind", "heads", "head", "bold", "line", "dash", "text", "turn", "show", "measure", "value", "ids", "by", "places", "angle", "over", "smiles", "from", "group", "key"],
         required: ["command", "key"],
       },
     ]);
