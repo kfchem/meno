@@ -307,9 +307,9 @@ describe("look at one thing", () => {
     expect(inScope(store.getState(), scope())).toMatchObject({ set: [set], step: [step] });
     expect(rows.shows).toEqual([`set:${set}`, "structure:30"]);
     expect(rows.svg).toBe(await pointedAt(store, 30));
-    expect(await lookSvg(store.getState(), scope(), { names: false, id: `step:${step}` })).toEqual({ why: `step:${step} is not drawn in a picture: read it` });
+    expect(await lookSvg(store.getState(), scope(), { names: false, id: `step:${step}` })).toEqual({ why: "A step is not drawn in a picture: read it" });
     const link = store.getState().addLink({ atom: 3 }, { atom: 6 });
-    expect(await lookSvg(store.getState(), scope(), { names: false, id: `relation:${link}` })).toEqual({ why: "An arrow between atoms is drawn with its structure: ask for structure:1" });
+    expect(await lookSvg(store.getState(), scope(), { names: false, id: `relation:${link}` })).toEqual({ why: 'An arrow between atoms is drawn with its structure. Ask for the structure: {"id": "structure:1"}' });
   });
 
   it("names the atoms of the one thing alone, and says what it is a picture of", async () => {

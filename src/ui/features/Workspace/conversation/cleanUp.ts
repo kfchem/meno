@@ -20,8 +20,8 @@ import { mappedSteps, stepsHolding } from "../chem/alikeAcross";
 import { cleanUp, CleanUpRefused, failureSaid, fragmentsHolding, NotDrawnAlike, partSelected, type CleanUpPage } from "../chem/cleanUp";
 import { cleanUpRowsAt } from "../chem/cleanUpRows";
 import type { Relayout, WorkspaceDocument, WrittenAsLabel } from "../document";
-import { readsOtherwise, type Changed, type PageCalls, type Planned } from "./change";
-import { no, notThere, readsOf } from "./deleteMoveTurn";
+import { no, readsOtherwise, type Changed, type PageCalls, type Planned } from "./change";
+import { notThere, readsOf } from "./deleteMoveTurn";
 import { inScope, structureHolding, type Scope } from "./scope";
 
 /** Calls that work: what a refusal ends with. */

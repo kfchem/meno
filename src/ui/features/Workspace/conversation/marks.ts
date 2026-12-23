@@ -26,9 +26,10 @@ import { captionBox, type Box } from "../utils/extent";
 import { freePlace, labelBoxes, labelledPart } from "../utils/freePlace";
 import { refPageOf, updateLink as linkUpdated, type LinkPatch } from "../utils/relations";
 import { drawnStructureBox, tiedCaptionOf } from "../utils/tiedCaptions";
-import { clearSpot, frameOf, makeSet, NO_ROOM, planSet, SET_WHAT, taken, type Changed, type Lit, type PageCalls, type Planned, type SetPlan } from "./change";
-import { no, notThere, seenRelations } from "./deleteMoveTurn";
-import { inScope, placingFrameOf, seenId, structureHolding, wordsSeen, type InScope, type Scope } from "./scope";
+import { atomSaid, bondSaid, clearSpot, frameOf, makeSet, no, NO_ROOM, planSet, SET_EXAMPLE, SET_WHAT, taken, type Changed, type Lit, type PageCalls, type Planned, type SetPlan } from "./change";
+import { notThere, seenRelations } from "./deleteMoveTurn";
+import { asSentence, theSaid } from "./said";
+import { inScope, NOT_A_NAME, placingFrameOf, seenId, structureHolding, wordsSeen, type InScope, type Scope } from "./scope";
 import { arrowFormSaid, laidRelations, NO_SUCH, relationMiddle, relationSaid, structureRead, wordsColour, type View3D } from "./tools";
 import { makeView3d, planView3d, VIEW_KEYS, type View3DPlan, type ViewKey } from "./view3d";
 
@@ -66,7 +67,7 @@ type End = { end: Ref } | { refused: Planned<never> };
 function linkEnd(page: WorkspaceDocument, s: InScope, v: unknown): End {
   const name = str(v);
   const read = readRef(name);
-  if ("problem" in read) return { refused: no("Not a name", read.problem, LINK_EXAMPLE) };
+  if ("problem" in read) return { refused: no(NOT_A_NAME, asSentence(read.problem), LINK_EXAMPLE) };
   const r = read.ref;
   if (!("atom" in r)) return { refused: no("An arrow between atoms ends on atoms", `Name an atom, or the H's written in its label, as atom:12/h - not ${name.slice(0, 40)}`, LINK_EXAMPLE) };
   const holding = structureHolding(s, r.atom);
@@ -83,7 +84,7 @@ function linkEnd(page: WorkspaceDocument, s: InScope, v: unknown): End {
 function pushEnd(page: WorkspaceDocument, s: InScope, v: unknown): End {
   const name = str(v);
   const read = readRef(name);
-  if ("problem" in read) return { refused: no("Not a name", read.problem, PUSH_EXAMPLE) };
+  if ("problem" in read) return { refused: no(NOT_A_NAME, asSentence(read.problem), PUSH_EXAMPLE) };
   const r = read.ref;
   if (!(("atom" in r && !r.h) || "bond" in r || "gap" in r)) return { refused: no("An electron arrow goes from and to an atom, a bond or the gap between two atoms", `Name one, as atom:12, bond:7 or gap:3-9 - not ${name.slice(0, 40)}`, PUSH_EXAMPLE) };
   const atoms = refAtoms(r, refPageOf(page.model));
@@ -384,15 +385,22 @@ type Named =
 
 const KIND_SAID: Record<Named["kind"], string> = { atom: "an atom", bond: "a bond", structure: "a structure", arrow: "a reaction arrow", relation: "an arrow", caption: "words" };
 
+/** The thing a mark is set on, as a refusal says it to the person: an atom or a bond by what is drawn there, any other by its kind. */
+function namedSaid(page: WorkspaceDocument, n: Named): string {
+  const atom = n.kind === "atom" ? page.model.atoms.find((a) => a.id === n.id) : undefined;
+  const bond = n.kind === "bond" ? page.model.bonds.find((b) => b.id === n.id) : undefined;
+  return atom ? atomSaid(atom) : bond ? bondSaid(page.model, bond) : theSaid(n.kind);
+}
+
 /** A name read as a mark is set on it, in scope - or why not, as every tool answers a name not there. */
 function namedIn(page: WorkspaceDocument, s: InScope, name: string, example: string): Named | { refused: Planned<never> } {
   const read = readRef(name);
-  if ("problem" in read) return { refused: no("Not a name", read.problem, example) };
+  if ("problem" in read) return { refused: no(NOT_A_NAME, asSentence(read.problem), example) };
   const r = read.ref;
   // (as set answers any name not there: the same words, whatever it is)
   const gone = { refused: { ok: false as const, why: NO_SUCH } };
   if ("atom" in r) {
-    if (r.h) return { refused: no(`${name.slice(0, 40)} names the H's written in a label`, `Set it on the atom, ${refText({ atom: r.atom })}`, example) };
+    if (r.h) return { refused: no("The H's written in a label are set with their atom", `Set it on ${refText({ atom: r.atom })}`, example) };
     return structureHolding(s, r.atom) === undefined ? gone : { kind: "atom", id: r.atom };
   }
   if ("bond" in r) {
@@ -439,7 +447,7 @@ export function planMark(page: WorkspaceDocument, scope: Scope, args: Record<str
   const n = namedIn(page, s, name, example);
   if ("refused" in n) return n.refused;
   const wrong = () => no<never>(`"${key}" is set on ${MARK_ON[key]}, not on ${KIND_SAID[n.kind]}`, "Name one as read gives it", example);
-  const already = { ok: false as const, why: `${name.slice(0, 60)} is so already: nothing was changed` };
+  const already = { ok: false as const, why: `${asSentence(namedSaid(page, n))} ${n.kind === "caption" ? "are" : "is"} so already: nothing was changed` };
   if (key === "colour" || key === "highlight") {
     const v = str(args[key]).trim().toLowerCase();
     if (v !== "none" && !COLOUR.test(v)) return no(`A colour is given as #rrggbb, or "none"`, `Not ${str(args[key]).slice(0, 20)}`, example);
@@ -570,10 +578,10 @@ export type AnySetPlan = SetPlan | { what: "mark"; mark: MarkPlan } | { what: "3
  */
 export function planAnySet(page: WorkspaceDocument, scope: Scope, args: Record<string, unknown>, view?: View3D): Planned<AnySetPlan> {
   const asked = readRef(String(args.id));
-  if ("problem" in asked) return { ok: false, why: `Not a name: ${asked.problem}` };
+  if ("problem" in asked) return no(NOT_A_NAME, asSentence(asked.problem), SET_EXAMPLE.order);
   if (args.value !== undefined && args.measure === undefined) return { ok: false, why: 'Only a measurement is set to a value: give its atoms with it, {"command": "set", "id": "molecule:3", "measure": [1, 2], "value": 1.5}' };
   const keys = SET_KEYS.filter((k) => args[k] !== undefined);
-  if (keys.length !== 1) return { ok: false, why: `Set one thing at a time, one of ${SET_KEYS.map((k) => `"${k}"`).join(", ")}: {"command": "set", "id": "bond:7", "order": "double"}` };
+  if (keys.length !== 1) return { ok: false, why: `Set one thing at a time, one of ${SET_KEYS.map((k) => `"${k}"`).join(", ")}: ${SET_EXAMPLE.order}` };
   const key = keys[0];
   if ((VIEW_KEYS as readonly string[]).includes(key)) {
     const planned = planView3d(page, scope, asked.ref, args, key as ViewKey, view);

@@ -229,7 +229,7 @@ describe("a PDF's compounds put as a set by a conversation", () => {
     expect(p.store.getState().talking[p.id].changes).toBe("Put down a structure and added a row to a set, as one undo step.");
     p.store.getState().keepConversationChanges(p.id);
     await sent(p, put(["3"]));
-    expect(answers(p)[2]).toBe(`Those compounds are in set:${id} already: nothing was changed`);
+    expect(answers(p)[2]).toBe(`Those compounds are in the PDF's set already: nothing was changed`);
   });
 
   it("says the numbers whose structures could not be read, and puts the rest", async () => {
@@ -299,7 +299,7 @@ describe("a PDF's pages read first, as the person's Compounds as a set reads the
       expect(read.compounds.map((c) => c.number)).toEqual(["1", "2", "3"]);
       expect(read.compoundsFrom).toBe("the figures read so far, the rest of the PDF still being read");
       expect(p.tools()[1].ok).toBe(true);
-      expect(answers(p)[2]).toBe('Meno is still reading pdf:1 (1 of 2 pages read) and has found no compound numbered "4" in it yet: read it again shortly for the numbers it holds');
+      expect(answers(p)[2]).toBe('Meno is still reading the PDF (1 of 2 pages read) and has found no compound numbered "4" in it yet: read it again shortly for the numbers it holds');
       expect(held(p, p.sets()[0].id)).toEqual([{ atoms: 4, numbers: ["2"] }]);
       expect(indexGoing(SHA)).toBe(true);
     } finally {
@@ -338,8 +338,8 @@ describe("refused, with why", () => {
       `A set of compounds is made of a PDF's compounds: name the PDF as list names it, ${form}`,
       expect.stringMatching(new RegExp(`: ${form.replace(/[{}[\]"]/g, "\\$&")}$`)),
       `Name each number once: ${form}`,
-      'pdf:1 has no compound numbered "7", "8" as Meno holds its compounds now: read gives the numbers it holds, such as "1", "2", "3"',
-      "None of those compounds' structures could be read from pdf:1: nothing was put",
+      'The PDF has no compound numbered "7", "8" as Meno holds its compounds now: read gives the numbers it holds, such as "1", "2", "3"',
+      "None of those compounds' structures could be read from the PDF: nothing was put",
       expect.stringContaining(form),
       expect.stringContaining(form),
     ]);
@@ -353,7 +353,7 @@ describe("refused, with why", () => {
     const p = page();
     await sent(p, { tool: "read", args: { id: "pdf:1" } }, put(["7"]));
     expect((answers(p)[0] as { compounds: { number: string }[] }).compounds.map((c) => c.number)).toEqual(["12", "1", "3", "4"]);
-    expect(answers(p)[1]).toBe('pdf:1 has no compound numbered "7" as Meno holds its compounds now: read gives the numbers it holds, such as "12", "1", "3"');
+    expect(answers(p)[1]).toBe('The PDF has no compound numbered "7" as Meno holds its compounds now: read gives the numbers it holds, such as "12", "1", "3"');
   });
 
   it("a PDF outside the frame is no such object; the set of its compounds outside it is not reached", async () => {
@@ -367,7 +367,7 @@ describe("refused, with why", () => {
     await settled(q, compoundsAsSet(q.store, q.doc.getState().pdfs![0].id)!);
     q.store.getState().moveSet(q.sets()[0].id, 200, 0);
     await sent(q, put(["1"]));
-    expect(answers(q)).toEqual(["The set of pdf:1's compounds lies outside the frame, and they go in it: ask the person to bring it into the frame"]);
+    expect(answers(q)).toEqual(["The set of the PDF's compounds lies outside the frame, and they go in it: ask the person to bring it into the frame"]);
   });
 
   it("a PDF whose pages Meno has read and found no number on: said so, and nothing is put", async () => {
@@ -375,7 +375,7 @@ describe("refused, with why", () => {
     const p = page();
     const was = pageOf(p);
     await sent(p, put(["1"]));
-    expect(answers(p)).toEqual(['pdf:1 has no compound numbered "1" as Meno holds its compounds now: Meno found no numbered compound in it']);
+    expect(answers(p)).toEqual(['The PDF has no compound numbered "1" as Meno holds its compounds now: Meno found no numbered compound in it']);
     expect(pageOf(p)).toEqual(was);
   });
 

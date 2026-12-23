@@ -832,10 +832,10 @@ describe("set, known answers", () => {
   it("refuses what it cannot set so, saying why - the page untouched", () => {
     const p = page();
     const before = p.doc.getState();
-    expect(setNow(p, { id: "atom:11", charge: 0 })).toEqual({ ok: false, why: "atom:11's charge is 0 already: nothing was changed" });
-    expect(setNow(p, { id: "atom:1", radical: false })).toEqual({ ok: false, why: "atom:1 has no unpaired electron already: nothing was changed" });
-    expect(setNow(p, { id: "bond:4", charge: 1 })).toEqual({ ok: false, why: '"charge" is set on an atom: name one, as atom:12' });
-    expect(setNow(p, { id: "atom:1", options: {} })).toEqual({ ok: false, why: '"options" is set on a step: name one, as step:3' });
+    expect(setNow(p, { id: "atom:11", charge: 0 })).toEqual({ ok: false, why: "The N has no charge: nothing was changed" });
+    expect(setNow(p, { id: "atom:1", radical: false })).toEqual({ ok: false, why: "The C has no unpaired electron: nothing was changed" });
+    expect(setNow(p, { id: "bond:4", charge: 1 })).toEqual({ ok: false, why: '"charge" is set on an atom. Name one as read gives it: {"command": "set", "id": "atom:3", "charge": -1}' });
+    expect(setNow(p, { id: "atom:1", options: {} })).toEqual({ ok: false, why: '"options" is set on a step. Name one as list names it: {"command": "set", "id": "step:7", "options": {...}}' });
     expect(setNow(p, { id: "atom:1", charge: 1, radical: true })).toMatchObject({ ok: false, why: expect.stringContaining("Set one thing at a time") });
     expect(setNow(p, { id: "atom:1", charge: 1, narrow: "atom:2" })).toEqual({ ok: false, why: 'Only a wedge or a hashed wedge has a narrow end: leave "narrow" out' });
     expect(pageMoved(before, p.doc.getState(), p.id)).toBe(false);

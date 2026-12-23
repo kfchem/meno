@@ -17,6 +17,8 @@ describe("what a tool call did, as the exchange says it", () => {
     expect(callSaid({ tool: "put" })).toBe("Asked for something Meno does not do");
     expect(callSaid({ tool: "run" })).toBe("Asked for something Meno does not do");
     expect(callSaid({ tool: "toString" })).toBe("Asked for something Meno does not do");
+    // (a session outside Meno, of its own place here)
+    expect(callSaid({ tool: "joined" })).toBe("Asked what it may do here");
     const set = (args: Record<string, unknown>) => callSaid({ tool: "change", args: { command: "set", ...args } });
     expect(set({ id: "bond:8", drawn: "hashed wedge", narrow: "atom:1" })).toBe("Drew a bond as a hashed wedge");
     expect(set({ id: "bond:8", drawn: "plain" })).toBe("Drew a bond as a plain line");

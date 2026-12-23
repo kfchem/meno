@@ -56,7 +56,7 @@ export function oneNamed(state: Pick<EditorState, "model" | "relations">, s: InS
     const r = state.relations.find((x) => x.id === ref.id);
     const on = (r ? relationAtoms(r, refPageOf(state.model)) : null) ?? [];
     const holding = on.length && on.every((a) => structureHolding(s, a) !== undefined) ? structureHolding(s, on[0]) : undefined;
-    return holding === undefined ? { why: NO_SUCH } : { why: `An arrow between atoms is drawn with its structure: ask for ${seenId("structure", holding)}` };
+    return holding === undefined ? { why: NO_SUCH } : { why: `An arrow between atoms is drawn with its structure. Ask for the structure: {"id": "${seenId("structure", holding)}"}` };
   }
   const named = nameRead(name);
   if (named && "why" in named) return named;

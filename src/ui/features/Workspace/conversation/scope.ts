@@ -17,6 +17,7 @@ import { inside, lyingIn, type Frame } from "../workflow/entries";
 import { setMiddle, stepMiddle } from "../workflow/parts";
 import { sheetMiddle } from "../utils/textSheets";
 import { cardRect } from "../pageGl/conversationCard";
+import { asSentence } from "./said";
 
 /** A conversation's scope: its frame, or the whole page. */
 export type Scope = { frame: Frame } | { page: true };
@@ -81,22 +82,30 @@ export function inScope(d: Seen, scope: Scope): InScope {
 /** A thing's name for the tools: "molecule:3". */
 export const seenId = (kind: SeenKind, id: number): SeenId => `${kind}:${id}`;
 
-/** What a tool says of a name that is an atom's, a bond's or any other part of a drawing, where it takes a thing. */
-export const NOT_A_THING = "Name a thing as list names it, as structure:12 or molecule:3: an atom, a bond or a ring is read with its structure";
+/** What the person reads of a name that is written as no name is: the reference's own reason is the model's. */
+export const NOT_A_NAME = "That is not a name Meno gives";
+
+/** A call that names a thing, where a refusal has none of its own to end with. */
+const THING_EXAMPLE = '{"id": "structure:12"}';
+
+/** What a tool says of a name that is an atom's, a bond's or any other part of a drawing, where it takes a thing: the person's words, then the model's. */
+const notAThing = (example: string) => `An atom, a bond or a ring is read with its structure. Name a thing as list names it: ${example}`;
+export const NOT_A_THING = notAThing(THING_EXAMPLE);
 
 /**
  * A name a tool was given, read as a reference (lib/chem/reference `readRef`): the thing it names, by kind and id - a structure by
- * the atom it was named by, any of its atoms (`structureHolding`); why it names none, in the reference's own plain words, or that it
- * names a part of a drawing, not a thing; or null where it names a kind of thing the page has none of (`file:1`), which is said as
+ * the atom it was named by, any of its atoms (`structureHolding`); why it names none - that Meno gives no such name, then for the
+ * model the reference's own reason - or that it names a part of a drawing, not a thing, each ending in a call that works (`example`);
+ * or null where it names a kind of thing the page has none of (`file:1`), which is said as
  * any thing not there is.
  */
-export function nameRead(v: unknown): { kind: SeenKind; id: number } | { why: string } | null {
-  if (typeof v !== "string") return { why: NOT_A_THING };
+export function nameRead(v: unknown, example = THING_EXAMPLE): { kind: SeenKind; id: number } | { why: string } | null {
+  if (typeof v !== "string") return { why: notAThing(example) };
   const read = readRef(v);
-  if ("problem" in read) return { why: read.problem };
+  if ("problem" in read) return { why: `${NOT_A_NAME}. ${asSentence(read.problem)}: ${example}` };
   const r = read.ref;
   if ("structure" in r) return { kind: "structure", id: r.structure };
-  if (!("thing" in r)) return { why: NOT_A_THING };
+  if (!("thing" in r)) return { why: notAThing(example) };
   return (SEEN_KINDS as readonly string[]).includes(r.thing) ? { kind: r.thing as SeenKind, id: r.id } : null;
 }
 

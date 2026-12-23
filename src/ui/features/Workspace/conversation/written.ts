@@ -5,6 +5,7 @@ import { embeddableFacesReady } from "../../../fonts/embeddableFaces";
 import { styleOf } from "../../../../lib/chem/style";
 import { inScope, type Scope } from "./scope";
 import { oneNamed, oneTaken } from "./oneThing";
+import { FORM_SAID, READ_KIND, asSentence, theSaid } from "./said";
 import type { FileForm, Written } from "./types";
 
 /**
@@ -28,7 +29,7 @@ const EXTENSION: Readonly<Record<FileForm, string>> = { molfile: "mol", sdf: "sd
 function notIn(ref: string, kind: "structure" | "molecule"): string {
   const forms = FORMS_OF[kind].map((f) => `"${f}"`);
   const why = kind === "structure" ? "is drawn: it has no places in 3D, which an XYZ file holds" : "is in 3D: Export writes its molfile, in 3D, in an SD file";
-  return `${ref} ${why}. It is written as ${forms.slice(0, -1).join(", ")} or ${forms[forms.length - 1]}: {"id": "${ref}", "as": "${FORMS_OF[kind][0]}"}`;
+  return `${asSentence(theSaid(kind))} ${why}. It is written as ${forms.slice(0, -1).join(", ")} or ${forms[forms.length - 1]}: {"id": "${ref}", "as": "${FORMS_OF[kind][0]}"}`;
 }
 
 /**
@@ -39,10 +40,10 @@ export async function writtenAs(state: EditorState, scope: Scope, id: string, as
   const s = inScope(state, scope);
   const named = oneNamed(state, s, id);
   if ("why" in named) return { ok: false, why: named.why };
-  if (named.kind !== "structure" && named.kind !== "molecule") return { ok: false, why: `Only a structure or a molecule in 3D is written as a file: read ${named.ref} as it is` };
+  if (named.kind !== "structure" && named.kind !== "molecule") return { ok: false, why: `Only a structure or a molecule in 3D is written as a file: read ${READ_KIND[named.kind]} as it is` };
   if (!FORMS_OF[named.kind].includes(as)) return { ok: false, why: notIn(named.ref, named.kind) };
   const one = oneTaken(state, s, named);
-  if (!one) return { ok: false, why: `${named.ref} holds nothing to write` };
+  if (!one) return { ok: false, why: `${asSentence(theSaid(named.kind))} holds nothing to write` };
   let text: string;
   try {
     if (as === "svg") {
@@ -57,6 +58,6 @@ export async function writtenAs(state: EditorState, scope: Scope, id: string, as
   } catch (e) {
     return { ok: false, why: `Nothing was written: ${e instanceof Error ? e.message : String(e)}` };
   }
-  if (text.length > FORM_MOST) return { ok: false, why: `${named.ref} as ${as} is ${text.length.toLocaleString("en-US")} characters, more than are given (${FORM_MOST.toLocaleString("en-US")})` };
+  if (text.length > FORM_MOST) return { ok: false, why: `${asSentence(theSaid(named.kind))} as ${FORM_SAID[as]} is ${text.length.toLocaleString("en-US")} characters, more than are given (${FORM_MOST.toLocaleString("en-US")})` };
   return { ok: true, answer: { ref: named.ref, as, text }, things: one.shows };
 }

@@ -51,18 +51,17 @@ const same = (a: readonly number[], b: readonly number[]) => a.join() === b.join
  * thing set on what is not a molecule in 3D, and each refusal of its own below.
  */
 export function planView3d(page: WorkspaceDocument, scope: Scope, ref: Ref, args: Record<string, unknown>, key: ViewKey, view: View3D | undefined): Planned<View3DPlan> {
-  if (!("thing" in ref) || ref.thing !== "molecule") return { ok: false, why: `"${key}" is set on a molecule in 3D: name one, as molecule:3` };
+  if (!("thing" in ref) || ref.thing !== "molecule") return { ok: false, why: `"${key}" is set on a molecule in 3D. Name one as list names it: ${EXAMPLE[key]}` };
   const id = ref.id;
   if (!inScope(page, scope).molecule.includes(id)) return { ok: false, why: NO_SUCH };
   const m = page.molecules3d!.find((x) => x.id === id)!;
-  const name = refText(ref);
-  if (key === "turn") return planTurn(m, name, args.turn, view);
-  if (key === "show") return planFrame(m, name, args.show as number, view);
-  return planMeasure(m, name, args.measure as number[], args.value as number | undefined, view);
+  if (key === "turn") return planTurn(m, args.turn, view);
+  if (key === "show") return planFrame(m, args.show as number, view);
+  return planMeasure(m, args.measure as number[], args.value as number | undefined, view);
 }
 
 /** A turn: degrees about the page's axes, x then y then z, each from where the one before left it - from how it is turned now, or (`first`) as it was first seen. */
-function planTurn(m: Molecule3D, name: string, asked: unknown, view: View3D | undefined): Planned<View3DPlan> {
+function planTurn(m: Molecule3D, asked: unknown, view: View3D | undefined): Planned<View3DPlan> {
   const t = asked as Record<string, unknown>;
   const form = `{"x": 0, "y": 90, "z": 0} - degrees about the page's axes - or {"first": true}: ${EXAMPLE.turn}`;
   if (Object.keys(t).some((k) => !TURN_KEYS.includes(k))) return { ok: false, why: `"turn" takes "x", "y", "z" and "first": ${form}` };
@@ -79,33 +78,33 @@ function planTurn(m: Molecule3D, name: string, asked: unknown, view: View3D | un
   for (const k of by) q.premultiply(new THREE.Quaternion().setFromAxisAngle(AXES[k], THREE.MathUtils.degToRad(t[k] as number))).normalize();
   const turn: Turn3D = [q.x, q.y, q.z, q.w];
   const now = new THREE.Quaternion(...(was ?? [0, 0, 0, 1]));
-  if (Math.abs(now.dot(q)) > 1 - 1e-12) return { ok: false, why: `${name} is turned so already: nothing was changed` };
+  if (Math.abs(now.dot(q)) > 1 - 1e-12) return { ok: false, why: "The molecule is turned so already: nothing was changed" };
   return { ok: true, plan: { what: "turn", id: m.id, ...(was ? { was } : {}), turn } };
 }
 
 /** A frame shown, counted from 1 as its chip counts them. */
-function planFrame(m: Molecule3D, name: string, frame: number, view: View3D | undefined): Planned<View3DPlan> {
+function planFrame(m: Molecule3D, frame: number, view: View3D | undefined): Planned<View3DPlan> {
   const count = framesIn(m);
-  if (count === 1) return { ok: false, why: `${name} has one frame: there is no other to show` };
-  if (frame > count) return { ok: false, why: `${name} has ${count} frames: give one from 1 to ${count}, as ${EXAMPLE.show}` };
+  if (count === 1) return { ok: false, why: "The molecule has one frame: there is no other to show" };
+  if (frame > count) return { ok: false, why: `The molecule has ${count} frames: give one from 1 to ${count}, as ${EXAMPLE.show}` };
   const shown = frameShownOf(m, view);
-  if (shown === frame - 1) return { ok: false, why: `${name} shows frame ${frame} already: nothing was changed` };
+  if (shown === frame - 1) return { ok: false, why: `The molecule shows frame ${frame} already: nothing was changed` };
   const was = view?.frames3d[m.id];
   return { ok: true, plan: { what: "frame", id: m.id, ...(was != null ? { was } : {}), frame: frame - 1, count } };
 }
 
 /** A measurement of two, three or four atoms, by number from 1 - and, with `value`, set to it, in the frame shown. */
-function planMeasure(m: Molecule3D, name: string, numbers: readonly number[], value: number | undefined, view: View3D | undefined): Planned<View3DPlan> {
+function planMeasure(m: Molecule3D, numbers: readonly number[], value: number | undefined, view: View3D | undefined): Planned<View3DPlan> {
   const n = m.atoms.length;
   if (new Set(numbers).size !== numbers.length) return { ok: false, why: `Name each atom once: ${EXAMPLE.measure}` };
-  if (numbers.some((a) => a > n)) return { ok: false, why: `${name} has ${n} atoms: number them from 1 to ${n}, as read lists them` };
+  if (numbers.some((a) => a > n)) return { ok: false, why: `The molecule has ${n} atoms: number them from 1 to ${n}, as read lists them` };
   const atoms = numbers.map((a) => a - 1);
   const kind = kindOf(atoms);
   const had = (m.measures ?? []).some((x) => same(x.atoms, atoms));
   // (in the frame shown, with the bonds that frame has: as *Set distance…* is offered, and as a value typed is set)
   const frame = frameShownOf(m, view);
   if (value === undefined) {
-    if (had) return { ok: false, why: `That ${KIND_WORD[kind]} of ${name} is measured already: nothing was changed` };
+    if (had) return { ok: false, why: `That ${KIND_WORD[kind]} is measured already: nothing was changed` };
     return { ok: true, plan: { what: "measure", id: m.id, atoms, frame } };
   }
   const now = valueOf(placesOf(m, frame), atoms);
@@ -121,7 +120,7 @@ function planMeasure(m: Molecule3D, name: string, numbers: readonly number[], va
   if (kind !== "torsion" && (value < SET_LIMITS[kind].min || value > SET_LIMITS[kind].max))
     return { ok: false, why: `${kind === "distance" ? "A distance" : "An angle"} is set from ${SET_LIMITS[kind].min} to ${SET_LIMITS[kind].max} ${UNIT[kind]}` };
   const to = settable(kind, value);
-  if (Math.abs(now - to) < 1e-6) return { ok: false, why: `That ${KIND_WORD[kind]} of ${name} is ${to} already: nothing was changed` };
+  if (Math.abs(now - to) < 1e-6) return { ok: false, why: `That ${KIND_WORD[kind]} is ${to} already: nothing was changed` };
   return { ok: true, plan: { what: "value", id: m.id, atoms, kind, value: to } };
 }
 

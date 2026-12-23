@@ -19,7 +19,7 @@ import { madeRoom } from "../utils/fitExtent";
 import { lookOf, notesOf, poseOf, seenBounds, solidOf } from "../utils/molecule3d";
 import type { WorkspaceDocument } from "../document";
 import { frameOf, NO_ROOM, type Changed, type PageCalls, type Planned } from "./change";
-import { no } from "./deleteMoveTurn";
+import { no } from "./change";
 import { programsNow } from "./programs";
 import { inScope, seenId, structureHolding, type Scope } from "./scope";
 import { NO_SUCH } from "./tools";

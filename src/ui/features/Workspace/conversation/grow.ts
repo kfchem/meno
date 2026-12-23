@@ -8,7 +8,7 @@ import { readRef, refText } from "../../../../lib/chem/reference";
 import type { WorkspaceDocument } from "../document";
 import { grow, ONLY_RINGS_FUSE, putGrown, type GrowEdit, type GrowOn } from "../utils/grow";
 import { readsOtherwise, readHolding, type Changed, type PageCalls, type Planned } from "./change";
-import { no } from "./deleteMoveTurn";
+import { no } from "./change";
 import { OUTSIDE_TOO } from "./reach";
 import { inScope, seenId, structureHolding, type Scope } from "./scope";
 import { NO_SUCH, structureRead } from "./tools";

@@ -203,7 +203,12 @@ that works (*"charge" is a whole number from -15 to 15: ...*). The exchange
 the person reads, on the card and beside it, says only what was wrong
 (*Ph is a group: its H's and charge are written in its label*): the form
 that works is a call written out for the model, never shown to the person
-(`said.ts` `refusalSaid`). A call refused never reads as done: its line, on
+(`said.ts` `refusalSaid`). What was wrong is said of the thing as a person
+sees it: a bond by its two atoms (*The C-O bond is double already: nothing
+was changed*), an atom by what is drawn there (*The O is labelled so
+already*), any other thing by its kind (*The molecule has one frame*) -
+never by the name the tools give it, `bond:5`, which stands only in what is
+the model's (`change.ts` `bondSaid`, `atomSaid`; `said.ts` `theSaid`). A call refused never reads as done: its line, on
 the card and in the column, is *Not done:* and what was wrong, in the
 colour of attention (*Not done: Ph is a group: its H's and charge are
 written in its label*) - never what the call would have done, which the
@@ -580,10 +585,10 @@ Meno's own commands, called with plain data, never gestures replayed
 however the drawing is moved, cleaned up or undone, so a name read once
 still means the same atom later. A structure is named by its lowest atom's
 id; a tool takes it by any of its atoms, and answers under its own name.
-A name that names nothing is refused with the reference's own reason, as
-*"01" is not an id: an id is a whole number from 1, as structure:12*. An
-atom or a bond given where a thing is asked for is refused too: it is
-read with its structure.
+A name that is written as none is refused: *That is not a name Meno gives*,
+then, for the model, the reference's own reason (*"01" is not an id: an id
+is a whole number from 1, as structure:12*). An atom or a bond given where a
+thing is asked for is refused too: it is read with its structure.
 
 - **`list`** gives each thing in scope, as a line, up to 500 of them, saying how many more there are:
   - *a structure drawn: CO*;

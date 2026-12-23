@@ -22,7 +22,7 @@ export const QUESTION_MOST = 300;
 export const NOT_A_QUESTION = `Give the structure and the question, in at most ${QUESTION_MOST} characters: {"id": "structure:12", "question": "..."}`;
 
 /** What the tool says of a name that is not a structure's. */
-export const NOT_A_STRUCTURE = "A question is put by a structure: name one as list names it, as structure:12";
+export const NOT_A_STRUCTURE = 'A question is put by a structure. Name one as list names it: {"id": "structure:12", "question": "Which oxygen?"}';
 
 /** What the tool says where a question is before the person already: one at a time. */
 export const BUSY = "The person has a question before them already: ask again once it is answered";

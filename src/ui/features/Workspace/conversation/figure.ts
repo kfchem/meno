@@ -18,7 +18,7 @@ import { takenOnPage } from "../chem/make3d";
 import { pictureRegion, type FigureSource } from "../components/readStructure";
 import { placedBeside, regionOf, type FigureResult } from "../utils/figures";
 import { frameOf, NO_ROOM, type Changed, type PageCalls, type Planned } from "./change";
-import { no } from "./deleteMoveTurn";
+import { no } from "./change";
 import { programsNow } from "./programs";
 import { inScope, nameRead, seenId, type Scope } from "./scope";
 import { NO_SUCH } from "./tools";
@@ -54,9 +54,9 @@ function sourceOf(page: WorkspaceDocument, scope: Scope, from: string): Source |
     if (r.page < 0 || r.page >= pdf.pages.length) return { why: `That PDF has ${pdf.pages.length} pages: ${REGION_EXAMPLE}` };
     return { source: { sha256: pdf.sha256, page: r.page, box: [r.box[0], r.box[1], r.box[2], r.box[3]] }, region: pdfRoom(pdf) };
   }
-  const named = nameRead(from);
+  const named = nameRead(from, FIGURE_EXAMPLE);
   if (!named) return { why: NO_SUCH };
-  if ("why" in named) return { why: `${named.why}: ${FIGURE_EXAMPLE}` };
+  if ("why" in named) return { why: named.why };
   if (named.kind === "pdf") return { why: `Name a region of one of its pages, as read gives its compounds' figures: ${REGION_EXAMPLE}` };
   if (named.kind !== "picture") return { why: `Only a picture or a region of a PDF's page is read as a structure: ${FIGURE_EXAMPLE}` };
   const pic = s.picture.includes(named.id) ? (page.pictures ?? []).find((p) => p.id === named.id) : undefined;
