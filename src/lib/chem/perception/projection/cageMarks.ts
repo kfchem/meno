@@ -5,8 +5,11 @@
  * A bond drawn plain out of a cage states a configuration by where it points, seen against the cage's solid. A chemist reads that where the
  * picture shows the ring's axis: on a ring drawn as a chair lying along the page, and at a bridgehead, whose three bonds into the cage leave one
  * place free. On a ring that looks like a flat hexagon - the one at the back of adamantane - nothing in the picture says whether a group stands
- * in front of it or behind, so the bond carries a mark there, as it does on any ring drawn flat. No more does a ring fused on a side of a cage
- * and drawn aslant, neither flat nor a chair: tetrodotoxin's, with its C=N.
+ * in front of it or behind, so the bond carries a mark there, as it does on any ring drawn flat.
+ *
+ * A ring drawn aslant, neither flat nor a chair, asks for none, one only fused on a side of the cage no more than the cage's own: its depth is
+ * in the picture. Tetrodotoxin's C4, at the front of the ring with its C=N, has its OH and its H both toward the viewer, and a wedge on the OH
+ * would say the H goes back.
  *
  * Asked of a drawing as it lies on the page, once: by the layout as it draws (lib/layout/engine) and by the reading of a cage drawn by hand
  * with no depth (./depth). An atom it names is no centre "shown by the drawing itself" (`DrawnAtom.centre`), so that a plain bond there
@@ -15,20 +18,16 @@
 import { bridgedRings, isCage } from "../cages";
 import { factsOf } from "../facts";
 import type { ChemGraph } from "../graph";
-import { sharesThreeAtoms } from "../rings";
 import { sixRingDrawn, type SixRingDrawn } from "./recognise";
-
-/** A ring of six through an atom of a cage: how it is drawn, and whether it is only fused on - sharing three atoms with no other ring, so no ring of the cage itself. */
-export type SixThrough = { drawn: SixRingDrawn; fusedOn: boolean };
 
 /**
  * THE choice: whether the rings of six through an atom with two bonds in the cage, as they are drawn, leave its configuration to a mark. They
- * do where one of them is drawn flat, or is fused on the cage and drawn neither flat nor as a chair (tetrodotoxin's C4), and none is drawn as
- * a lying chair, the one form a chemist reads an axis from at sight; a chair stood on its end beside a flat ring does not excuse the mark. An
- * atom on rings of the cage itself that are neither - boats seen from the side, quinine's C13 and C20 and ibogaine's C2 - keeps its plain bond.
+ * do where one of them is drawn flat and none as a lying chair, the one form a chemist reads an axis from at sight; a chair stood on its end
+ * beside the flat ring does not excuse the mark. An atom whose rings are neither - boats seen from the side, quinine's C13 and C20 and
+ * ibogaine's C2, or a ring drawn aslant on the side of the cage, tetrodotoxin's C4 - keeps its plain bond.
  */
-export function ringsAskForMark(rings: readonly SixThrough[]): boolean {
-  return rings.some((r) => r.drawn === "flat" || (r.drawn === "other" && r.fusedOn)) && !rings.some((r) => r.drawn === "lying chair");
+export function ringsAskForMark(drawn: readonly SixRingDrawn[]): boolean {
+  return drawn.includes("flat") && !drawn.includes("lying chair");
 }
 
 /**
@@ -43,11 +42,10 @@ export function markedInCages(g: ChemGraph, at: (atom: number) => { x: number; y
     if (sys.rings.length < 2 || !sys.atoms.some(asked)) return;
     if (!bridgedRings(sys.rings.map((r) => rings[r])) && !isCage({ el: g.atoms.map((a) => a.el), rings: rings.map((r) => [...r]), neighbours: around }, sys)) return;
     const inCage = new Set(sys.atoms);
-    const all = everyRing(i);
-    const sixes = all.flatMap((ring) => (ring.length === 6 ? [{ ring, drawn: sixRingDrawn(ring.map(at)), fusedOn: !all.some((r) => r !== ring && sharesThreeAtoms(r, ring)) }] : []));
+    const sixes = everyRing(i).flatMap((ring) => (ring.length === 6 ? [{ ring, drawn: sixRingDrawn(ring.map(at)) }] : []));
     for (const a of sys.atoms) {
       if (!asked(a) || around[a].filter((n) => inCage.has(n)).length !== 2) continue;
-      if (ringsAskForMark(sixes.filter((s) => s.ring.includes(a)))) out.add(a);
+      if (ringsAskForMark(sixes.filter((s) => s.ring.includes(a)).map((s) => s.drawn))) out.add(a);
     }
   });
   return out;

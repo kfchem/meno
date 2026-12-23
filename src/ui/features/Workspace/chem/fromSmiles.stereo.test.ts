@@ -211,18 +211,17 @@ describe("a SMILES's ring-fusion centres, pasted", () => {
     }
   }, 120_000);
 
-  it("draws tetrodotoxin's C4, on the ring fused on its cage, with its OH on a wedge, written either way", async () => {
-    // (that ring is drawn neither flat nor as a chair, so that a plain bond
-    // does not show which side of it the OH is on: lib/chem/perception/projection/cageMarks)
+  it("keeps tetrodotoxin's C4 shown by the drawing in perspective, with no wedge, written either way", async () => {
+    // (the maintainer's ruling: a centre of a solid that the drawing reads
+    // right by its depth gets no wedge; the shape shows it)
     for (const [label, smiles, c4] of [
       ["tetrodotoxin", TETRODOTOXIN, 4],
       ["tetrodotoxin, H written", TETRODOTOXIN_H, 13],
     ] as const) {
       const { model, job } = await expectAsGiven(smiles, label);
       const id = job.ids[c4];
-      expect(model.atoms.find((a) => a.id === id)!.stereoCentre, label).toBeUndefined();
-      const marked = model.bonds.filter((b) => b.narrow === id && (b.stereo === "up" || b.stereo === "down"));
-      expect(marked.map((b) => [b.stereo, model.atoms.find((a) => a.id === (b.a === id ? b.b : b.a))!.el]), label).toEqual([["up", "O"]]);
+      expect(model.atoms.find((a) => a.id === id)!.stereoCentre, label).toBe(true);
+      expect(model.bonds.some((b) => (b.a === id || b.b === id) && (b.stereo === "up" || b.stereo === "down")), label).toBe(false);
       // and read as a reader of the drawing reads it: every centre (expectAsGiven), C4 among them
       const d = drawingOf(model);
       expect(readStereo(d.atoms, d.bonds).tetra.has(model.atoms.findIndex((a) => a.id === id)), label).toBe(true);

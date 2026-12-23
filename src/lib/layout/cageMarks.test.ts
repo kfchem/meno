@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { factsOf } from "../chem/perception/facts";
 import { markedInCages } from "../chem/perception/projection/cageMarks";
+import { sixRingDrawn } from "../chem/perception/projection/recognise";
 import { groupDepths, readStereo, sameConfiguration, type DrawnAtom } from "./drawn";
 import { measured } from "../../testing/timeouts";
 import { layout2D, type Layout2D } from "./engine";
@@ -39,20 +40,34 @@ const against = (input: LayoutInput, laid: Layout2D) => {
 
 const TTX = smilesOf("Tetrodotoxin");
 /** Tetrodotoxin with the `k`-th of its centres, as the SMILES names them, the other way round. */
-const epimer = (k: number) => {
+const epimer = (k: number, of = TTX) => {
   let n = -1;
-  return TTX.replace(/@@?/g, (m) => (++n === k ? (m === "@" ? "@@" : "@") : m));
+  return of.replace(/@@?/g, (m) => (++n === k ? (m === "@" ? "@@" : "@") : m));
 };
 
 describe("a cage's stereocentre on a ring that looks flat", () => {
-  it("is marked in tetrodotoxin at two centres, its upper right OH, on the flat ring, and its lower left one at C4, on the ring with the C=N, fused on the cage and neither flat nor a chair: a wedge each; every other stays plain", () => {
+  it("is marked in tetrodotoxin at C9 alone, its upper right OH, on the flat ring: a wedge; every other stays plain", () => {
     const { input, laid } = drawn(TTX);
-    expect([...marks(laid)].sort()).toEqual(["13>14 up", "4>19 up"]);
-    expect([4, 13].map((a) => laid.solid[a])).toEqual([false, false]);
+    expect(marks(laid)).toEqual(["13>14 up"]);
+    expect(laid.solid[13]).toBe(false);
     expect(laid.hydrogens).toEqual([]);
-    expect(plain(input, laid)).toEqual(input.atoms.flatMap((a, i) => (a.tetra && i !== 13 && i !== 4 ? [i] : [])));
+    expect(plain(input, laid)).toEqual(input.atoms.flatMap((a, i) => (a.tetra && i !== 13 ? [i] : [])));
     expect(misreadCentres(input, laid)).toEqual([]);
   }, measured(1500));
+
+  it("is never C4 in tetrodotoxin or its epimers at C4 and C9, at the front of a slanted ring fused on the cage: C4's OH and H both come toward the viewer, so that a wedge on the OH would say, wrongly, that the H goes back", () => {
+    for (const [name, smiles, c9] of [["tetrodotoxin", TTX, "up"], ["4-epi", epimer(3), "up"], ["9-epi", epimer(8), "down"], ["4,9-diepi", epimer(8, epimer(3)), "down"]] as const) {
+      const { input, laid } = drawn(smiles);
+      const ring = factsOf(input).everyRing(0).filter((r) => r.length === 6 && r.includes(4));
+      expect(ring.map((r) => sixRingDrawn(r.map((a) => ({ x: laid.x[a], y: laid.y[a] })))), name).toEqual(["other"]);
+      // (C4 shown by the drawing in depth, its OH plain and no H drawn; C9 marked, a wedge where its OH is before the ring, hashes behind it)
+      expect(marks(laid), name).toEqual([`13>14 ${c9}`]);
+      expect(laid.hydrogens, name).toEqual([]);
+      expect(plain(input, laid), name).toContain(4);
+      expect(against(input, laid), name).toEqual([]);
+      expect(misreadCentres(input, laid), name).toEqual([]);
+    }
+  }, measured(3500));
 
   it("is marked in 2-methyl-4-adamantanol at the OH's centre, on the flat ring and an upright chair; the methyl's, on a lying chair, is plain", () => {
     const { input, laid } = drawn("C[C@H]1C2CC3C[C@@H]1C[C@@H](C2)[C@H]3O");
@@ -129,13 +144,13 @@ describe("a cage's stereocentre on a ring that looks flat", () => {
     }
   }, measured(2500));
 
-  it("states nothing by a plain bond: taken off, each mark leaves its centre unread, and only those", () => {
+  it("states nothing by a plain bond: taken off, each mark leaves its centre unread, and only that one", () => {
     const { input, laid } = drawn(TTX);
     const { atoms, bonds } = drawnOf(input, laid);
     const read = (bs: typeof bonds) => readStereo(atoms, bs).tetra;
     const all = read(bonds);
     const bare = read(bonds.map(({ wedge: _wedge, ...b }) => b));
-    expect([...all.keys()].filter((c) => !bare.has(c)).sort((p, q) => p - q)).toEqual([4, 13]);
+    expect([...all.keys()].filter((c) => !bare.has(c))).toEqual([13]);
     for (const [c, t] of bare) expect(sameConfiguration(t, all.get(c)!)).toBe(true);
   }, measured(1500));
 
