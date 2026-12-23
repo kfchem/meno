@@ -45,7 +45,7 @@ import { etaBound } from "./etaBound";
 import { factor } from "../../../../lib/units";
 import { shownConformers } from "./shownConformers";
 import { isomersToMake, withChosen, withOwnCip, type OpenStereo, type ToMake } from "./openStereo";
-import { axesSent, blocksRead, type BlocksRead } from "./menoIsomers";
+import { axesSent, blocksRead, type BlocksRead, type StereoAsked } from "./menoIsomers";
 import { bySense, hasConfiguration, madeAs, mirroredConfiguration, mirroredPart, notKept, reflectedConformers } from "./pageMirror";
 import { MOST_ISOMERS, type Configuration, type IsomerConfiguration } from "../../../../lib/chem/stereoOpen";
 import { groupName, sentOf, type ConfiguredAxis } from "../../../../lib/chem/perception/stereo/configuration";
@@ -589,7 +589,7 @@ export function pageCount(block: Pick<Block, "molblock">, chosen: Pick<Chemistry
  */
 export function conformersOnPage(
   chem: ChemClient,
-  stereo: ChemClient,
+  stereo: StereoAsked,
   block: Block,
   which: "one" | "all",
   options: OptionValues,
@@ -699,7 +699,7 @@ export function axesBeside(molblock: string, read: BlocksRead | null): (asked: s
  */
 export async function conformersOf(
   chem: ChemClient,
-  stereo: ChemClient,
+  stereo: StereoAsked,
   block: Block,
   which: "one" | "all",
   options: OptionValues = {},
@@ -871,7 +871,7 @@ export function firstLookOf(molblock: string, threads: number, first: number): n
  */
 export async function conformersGrowing(
   chem: ChemClient,
-  stereo: ChemClient,
+  stereo: StereoAsked,
   block: Block,
   which: "one" | "all",
   options: OptionValues,

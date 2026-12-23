@@ -25,6 +25,7 @@ import * as ops from "../../document";
 import type { WorkspaceDocument } from "../../document";
 import { bareAtomsOf, bareNames, blocksOf, isNotStated, notStatedIn, blockOf, CONFORMERS_MS, drawnBlocksOf, moleculeOf, stereoRows } from "../../chem/make3d";
 import { sentOf } from "../../../../../lib/chem/perception/stereo/configuration";
+import { stereoAsked } from "../../chem/asked3d";
 import { anyOpen, isomersToMake, openStereo, withChosen, withOwnCip } from "../../chem/openStereo";
 import { axesSent, blocksRead, leavesOpen } from "../../chem/menoIsomers";
 import { partsOf, partsSideBySide } from "../../chem/partsApart";
@@ -1065,8 +1066,9 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
     if (need) return void fail(id, need, at, key);
     try {
       let chem = await pluginWorker(plugin);
-      // (what each leaves open, and which stereoisomer is made: Meno's, on what the plugin that finds stereoisomers perceives - chem/openStereo)
-      const stereo = await chemWorker("stereoisomers");
+      // (what each leaves open, and which stereoisomer is made: Meno's - the plugin that finds stereoisomers asked only of one that leaves
+      //  a configuration open: chem/asked3d)
+      const stereo = stereoAsked();
       // (each structure drawn: on the page, by its atoms; then those held in its result set off the page, as it holds them)
       const sources = [
         ...input.structures.map((atoms, i) => ({ model: d.model, atoms, off: false, record: input.records[i] })),
