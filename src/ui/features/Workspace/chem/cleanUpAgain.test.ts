@@ -12,6 +12,7 @@ import { CLEAN_UP_DEFAULTS, type CleanUpOptions } from "../../../../lib/chem/cle
 import { ARRANGEMENT_SAID } from "../utils/arrangement";
 import { bondKindMenu } from "../utils/bondKinds";
 import { menuScope } from "../utils/menuScope";
+import { namedDrawn } from "../utils/quickAddSmiles";
 import { bondsAmong } from "../utils/selection";
 import { arrangementsMarked } from "./arrangementsMarked";
 import { cipAnswersOf, cipJobsOf, cipMarksFrom } from "./cipMarks";
@@ -293,6 +294,33 @@ describe("Clean-up of what is cleaned up already", () => {
     });
   }
 
+  // (known answers: the whole lay so much of a bond further at every Clean-up, its star at another place than the layout's, its allyl posed,
+  //  or its end atom set out for its label)
+  for (const [name, smiles, by] of [["Pd2(dba)3", null, 0.066], ["[Pd(allyl)Cl]2", null, 0.136], ["Karstedt's catalyst", null, 0.044], ["methylmagnesium bromide", "C[Mg]Br", 0.11], ["methanol-d", "CO[2H]", 0.061], ["heavy water", "[2H]O[2H]", 0.061]] as const) {
+    it(`moves nothing and makes no undo step, where it moved ${by} of a bond: ${name}`, async () => {
+      const p = await page(smiles ?? "C");
+      if (!smiles) {
+        p.selectAll();
+        p.store.getState().deleteSelection();
+        p.store.getState().pasteModel(namedDrawn(name)!);
+      }
+      const middle = () => (["x", "y"] as const).map((k) => p.model().atoms.reduce((t, a) => t + a[k], 0) / p.model().atoms.length);
+      p.selectAll();
+      await p.clean();
+      const [steps, drawn, at] = [p.steps(), p.model(), middle()];
+      for (let i = 0; i < 2; i++) await p.clean();
+      expect(p.steps()).toBe(steps);
+      expect(p.model()).toBe(drawn);
+      // (moved by hand, it is cleaned up where it was put)
+      p.doc.edit("move", (d) => ({ ...d, model: { ...d.model, atoms: d.model.atoms.map((a, i) => ({ ...a, x: a.x + (i ? 5 : 5.2) * L })) } }));
+      p.selectAll();
+      await p.clean();
+      const moved = middle();
+      expect(moved[0] - at[0]).toBeCloseTo((5 + 0.2 / drawn.atoms.length) * L, 6);
+      expect(moved[1]).toBeCloseTo(at[1], 6);
+    });
+  }
+
   it("nor of morphine shown twice as large", async () => {
     const p = await page(MORPHINE);
     p.selectAll();
@@ -375,5 +403,12 @@ describe("a new layout", () => {
     expect(moved.model.atoms.flatMap((a, i) => (a === d.model.atoms[i] ? [] : [i]))).toEqual([3]);
     // (a depth given, though the place is the same, is a change)
     expect(relayout(d, { atoms: places.map((p, i) => (i === 3 ? { ...p, z: 0 } : p)), bonds: [] })).not.toBe(d);
+  });
+
+  it("of a drawing whose places were given to a few digits is laid out exactly, every atom: none stays a little off beside the others", async () => {
+    const { d, places } = await laid();
+    // (each off by less than a millionth of a bond, one by a tenth)
+    const off = { ...d, model: { ...d.model, atoms: d.model.atoms.map((a, i) => ({ ...a, x: a.x + (i === 3 ? 0.1 : (i % 5) * 2e-7) * L, y: a.y - (i % 3) * 3e-7 * L })) } };
+    expect(relayout(off, { atoms: places, bonds: [] }).model.atoms.map((a) => [a.id, a.x, a.y])).toEqual(places.map((p) => [p.id, p.x, p.y]));
   });
 });

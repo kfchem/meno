@@ -713,9 +713,10 @@ export function structureRewritten(doc: WorkspaceDocument, edit: StructureEdit):
 
 /**
  * How near (in bonds) a place laid out lies to where the atom is, to be the same place: a layout turned and set back about its middle
- * comes back to its own places within rounding - some 1e-15 bonds - and nothing seen is moved by less.
+ * comes back to its own places within rounding - some 1e-15 bonds. No more than that: a drawing off by more in each atom - a plugin's,
+ * its places given to a few digits - is laid out exactly, every atom of it, not only those further off.
  */
-const SAME_PLACE = 1e-6;
+const SAME_PLACE = 1e-9;
 
 /** Whether `p`, a place laid out, is where the atom `a` is drawn (`SAME_PLACE`), its depth too. */
 function placedThere(a: Atom, p: { x: number; y: number; z?: number }): boolean {

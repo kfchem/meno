@@ -756,6 +756,13 @@ export function relayoutFrom(model: Model, part: Model, job: LayoutJob, given: L
   const change: Relayout = { atoms, bonds: dropped.size ? bonds.filter((b) => !dropped.has(b.id)) : bonds, added, removed, ...(eta.length ? { eta } : {}) };
   if (style) roomForLabels(part, change, style);
   if (style && posed.length) allylLinesSeen(part, change, style, posed);
+  // (its middle kept: what was moved since it was put there - a star to its pi system's centre, an allyl posed, a terminal atom set out for
+  //  its label - moves the middle too, and Clean-up done again would move the whole by as much each time. Of the atoms it was put there by,
+  //  the drawing's own, first in the list. A ring kept in perspective is where it was, and the rest is on it)
+  if (!placed && !kept.places.size) {
+    const now = change.atoms.slice(0, n);
+    movedBy(change, ox - mid(now.map((a) => a.x)), oy - mid(now.map((a) => a.y)));
+  }
   change.gaps = gapsOf(part, job, change, laid.wedges.filter((w) => w.to >= 0 && w.to < n && !kept.projected.has(w.from)));
   // (and never a layout with two atoms on each other, or an atom on a bond,
   // where the drawing had none: a picture that misstates the structure - a
@@ -1007,6 +1014,12 @@ function allylLinesSeen(part: Model, change: Relayout, style: DrawingStyle, pose
     for (const h of change.added ?? []) if (own.has(h.on)) Object.assign(h, shift(h));
     for (const e of change.eta ?? []) if (e.metal === metal && e.atoms.every((id) => own.has(id))) Object.assign(e, shift(e));
   }
+}
+
+/** Everything `change` places moved by (`dx`, `dy`); as it is where that is nothing but rounding. */
+function movedBy(change: Relayout, dx: number, dy: number): void {
+  if (ownMath.hypot(dx, dy) < 1e-12 * NOMINAL_BOND_LENGTH) return;
+  for (const q of [...change.atoms, ...(change.added ?? []), ...(change.eta ?? [])]) Object.assign(q, { x: q.x + dx, y: q.y + dy });
 }
 
 /**
