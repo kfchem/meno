@@ -234,8 +234,26 @@ export function mapsOfOwnArrows(drawn: Drawn): Drawn {
   const here = (a: Mapped) => !elsewhere.has(a.id) && [a.atomMap.reactant, a.atomMap.product].every((side) => idsOf(side).some((id) => byId.has(id)));
   const all = new Set(mapped.flatMap((a) => (here(a) ? [...drawnOf(a.atomMap, 0), ...drawnOf(a.atomMap, 1)] : [])));
   const loose = page.filter((s) => !s.ids.some((id) => all.has(id)));
-  const lead = new Map(mapped.map((a) => [a.id, elsewhere.has(a.id) ? -Infinity : leadAtEnds(a, model)]));
+  const lead = new Map(mapped.map((a) => [a.id, elsewhere.has(a.id) ? -Infinity : Math.min(...leadsAtEnds(a, model))]));
   const stands = new Set(mapped.flatMap((a) => (lead.get(a.id)! > NEARER ? [a.id] : [])));
+  const turnedLead = (a: Mapped) => Math.min(...leadsAtEnds(a, model, true));
+  // (the first of several is the one drawn first, but where another alone stands at the map's own, and that one two bonds farther off,
+  //  turned about or not: the first's arrow drawn anew, or cut and pasted back, once its reaction was copied)
+  for (const [name, same] of alike) {
+    const at = same.filter((a) => stands.has(a.id));
+    if (at.length === 1 && lead.get(at[0].id)! - Math.max(lead.get(same[0].id)!, turnedLead(same[0])) > 2 * ON_ONE) alike.set(name, [at[0], ...same.filter((a) => a !== at[0])]);
+  }
+  // (an arrow that may be a copy of the first's, taken to other structures, the first's deleted since: one drawn before it is gone from the
+  //  page, and it stands between others, turned about or not, or leads from the map's own on one side to what is none of the map's on the
+  //  other)
+  const given = new Set((drawn.arrows ?? []).flatMap((a) => (a.id > 0 ? [a.id] : [])));
+  const oneGone = (a: Mapped) => [...given].filter((id) => id < a.id).length < a.id - 1;
+  const atOthers = (a: Mapped) => {
+    const own = [0, 1].map((k) => new Set(drawnOf(a.atomMap, k as 0 | 1)));
+    const takes = takenBy(a).map(({ pieces }, k) => (!pieces.length ? "nothing" : pieces.some((p) => p.some((id) => own[k].has(id))) ? "its own" : pieces.some((p) => p.some((id) => own[1 - k].has(id))) ? "the other side's" : "others"));
+    return (Math.max(...leadsAtEnds(a, model)) < -NEARER && turnedLead(a) < -NEARER) || (takes.includes("its own") && takes.includes("others"));
+  };
+  const reused = new Set(mapped.flatMap((a) => (oneGone(a) && here(a) && mapStanding(a, model) !== "changed" && atOthers(a) ? [a.id] : [])));
   const marks = numbersPlaced(loose, model);
   for (const same of alike.values()) if (same.length > 1) for (const [id, own] of placedAlike(same, shownBy, marks, elsewhere.has(same[0].id) ? new Set() : all, stands, takenBy, model)) settled.set(id, own);
   notTwice(mapped, settled);
@@ -293,7 +311,7 @@ export function mapsOfOwnArrows(drawn: Drawn): Drawn {
   //  arrow's map, where the reaction is there whole - a reagent, or the next step's product, may be drawn as one of its structures is - and
   //  no side has the map's own with none by it. Nor where a whole copy lies without its arrow)
   for (const [first, more] of alike.values()) {
-    if (more || settled.has(first.id) || elsewhere.has(first.id) || wholeLeft([first])) continue;
+    if (more || settled.has(first.id) || elsewhere.has(first.id) || reused.has(first.id) || wholeLeft([first])) continue;
     const own = new Set(piecesOf(first.atomMap).flatMap((p) => p.atoms.map((x) => x.id)));
     // (with a side gone, another page's it may be: whichever ids they have)
     const last = here(first) ? Math.max(...own) : -Infinity;
@@ -312,7 +330,7 @@ export function mapsOfOwnArrows(drawn: Drawn): Drawn {
   //  on the page that is drawn as the reaction is, numbered or not, than there are arrows, and no other arrow's map holds the map's own)
   for (const same of alike.values()) {
     const [first, second] = same;
-    if (!second || settled.has(first.id) || !here(first) || readBy(first).every((side) => !side.pieces.length) || arrowsGone(same)) continue;
+    if (!second || settled.has(first.id) || !here(first) || reused.has(first.id) || readBy(first).every((side) => !side.pieces.length) || arrowsGone(same)) continue;
     const others = mapped.filter((a) => !same.includes(a));
     const shared = ([0, 1] as const).some((k) => { const its = new Set(drawnOf(first.atomMap, k)); return others.some((a) => drawnOf(a.atomMap, k).some((id) => its.has(id))); });
     if (!shared && !isWhole(drawnAs(first.atomMap, page, model), same.length + 1)) settled.set(first.id, first.atomMap);
@@ -327,10 +345,10 @@ export function mapsOfOwnArrows(drawn: Drawn): Drawn {
       const own = new Set(drawnOf(a.atomMap, k as 0 | 1));
       return [...own].every((id) => times[k].get(id) === 1) && side.pieces.some((ids) => ids.some((id) => own.has(id))) && side.pieces.every((ids) => ids.every((id) => times[k].has(id)));
     });
-  for (const [first, more] of alike.values()) if (!more && !elsewhere.has(first.id) && !settled.has(first.id) && eachMapped(first)) settled.set(first.id, first.atomMap);
+  for (const [first, more] of alike.values()) if (!more && !elsewhere.has(first.id) && !reused.has(first.id) && !settled.has(first.id) && eachMapped(first)) settled.set(first.id, first.atomMap);
   const left = mapped.filter((a) => !settled.has(a.id));
   const twins = (a: Mapped) => alike.get(names.get(a.id)!)!.some((b) => b !== a && (settled.get(b.id) === b.atomMap || (stands.has(b.id) && !settled.has(b.id))));
-  const holds = new Map(left.map((a) => [a.id, !elsewhere.has(a.id) && holdsOwn(a, readBy(a), model, twins(a), under)]));
+  const holds = new Map(left.map((a) => [a.id, !elsewhere.has(a.id) && !reused.has(a.id) && holdsOwn(a, readBy(a), model, twins(a), under)]));
   // (one with no structure at either end last: it is its arrow's still, moved away from them, only where they can be no other's - it is the
   //  first drawn of those with its map, no other of them stands between its structures, and no more lie on the page than these arrows have)
   for (const a of [...left].sort((p, q) => Number(holds.get(p.id) === null) - Number(holds.get(q.id) === null))) {
@@ -360,7 +378,7 @@ export function mapsOfOwnArrows(drawn: Drawn): Drawn {
     const stay = its && (elsewhere.has(a.id) ? "none" : atomsStaying(a.atomMap, its, model));
     const maybeFirst = same[0] === a && takesOne && (same.length > 1 || changed);
     const clear = () => mapParts(its!, model).every((part) => !under(part, part.k, new Set(part.ids)) && !(here(a) && parts.some((q) => gapOf(part, q) < ON_ONE)));
-    settled.set(a.id, stay === "all" ? (twins(a) ? null : a.atomMap) : stay === "none" && !maybeFirst && clear() ? its : null);
+    settled.set(a.id, stay === "all" ? (twins(a) || reused.has(a.id) ? null : a.atomMap) : stay === "none" && !maybeFirst && clear() ? its : null);
   }
   notTwice(mapped, settled);
   // (one map on one reaction's atoms kept by two arrows: right where each takes just those - two arrows drawn between them - else the first drawn's)
@@ -419,8 +437,8 @@ export function mapsOfOwnArrows(drawn: Drawn): Drawn {
   });
 }
 
-/** How much nearer the ends of an arrow the atoms of its map are, each on its side, than any other: at the end where that is least. */
-function leadAtEnds(arrow: Mapped, model: Model): number {
+/** How much nearer the ends of an arrow the atoms of its map are, each on its side, than any other: at its start and at its point. Or with the arrow `turned` about. */
+function leadsAtEnds(arrow: Mapped, model: Model, turned = false): [number, number] {
   const reactant = new Set(drawnOf(arrow.atomMap, 0));
   const product = new Set(drawnOf(arrow.atomMap, 1));
   const { from, to } = arrowEnds(arrow);
@@ -434,7 +452,7 @@ function leadAtEnds(arrow: Mapped, model: Model): number {
     }
     return mine === Infinity ? -Infinity : others - mine;
   };
-  return Math.min(nearest(from, reactant), nearest(to, product));
+  return [nearest(turned ? to : from, reactant), nearest(turned ? from : to, product)];
 }
 
 /**

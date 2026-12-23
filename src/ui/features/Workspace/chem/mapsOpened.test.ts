@@ -243,6 +243,96 @@ describe("a copy put down by the first, whose arrow takes structures of both", (
   });
 });
 
+describe("a copy's arrow drawn before the first's, or put between other structures", () => {
+  /** "copied" with the copy brought `y` below the first, changed as given: the page, and arrow by arrow whose atoms its map holds. */
+  const near = (y: number, change: (file: Saved, copy: Saved["atoms"]) => void) => {
+    const file = structuredClone(files["copied"]) as unknown as Saved;
+    const copy = file.atoms.filter((a) => a.id >= 1000);
+    const [dx, dy] = [file.arrows[0].x - file.arrows[1].x, file.arrows[0].y + y - file.arrows[1].y];
+    for (const a of [...copy, file.arrows[1]]) [a.x, a.y] = [a.x + dx, a.y + dy];
+    change(file, copy);
+    const page = opened(file);
+    const whose = page.d.arrows.map((a) => {
+      const ids = a.atomMap ? [...mapAtoms(a.atomMap)] : [];
+      return !a.atomMap ? "none" : ids.every((id) => id < 1000) ? "the first's" : ids.every((id) => id >= 1000) ? "the copy's" : "of both";
+    });
+    return { ...page, whose };
+  };
+  /** The first's own arrow deleted once its reaction was copied, and brought back or drawn anew: its number is the last given. */
+  const anew = (file: Saved) => (file.arrows = [file.arrows[1], { ...file.arrows[0], id: 9200 }]);
+
+  it("the first's arrow drawn anew once its reaction was copied: the first keeps its map, and the copy has its own", () => {
+    for (const y of [6, -6, 12, 300]) {
+      const page = near(y, anew);
+      expect([page.whose, page.maps, page.left], String(y)).toEqual([["the copy's", "the first's"], ["ready", "ready"], 0]);
+    }
+  });
+
+  it("and the copy changed since: the first keeps its map, the copy has none, and it is said", () => {
+    const changes: [string, (copy: Saved["atoms"]) => void][] = [
+      ["a number gone", (a) => delete a[0].map],
+      ["another element", (a) => (a[2].el = "S")],
+      ["its structures without numbers", (a) => a.forEach((x) => delete x.map)],
+    ];
+    for (const y of [6, -6, 12, 300]) {
+      for (const [name, change] of changes) {
+        const page = near(y, (file, copy) => (change(copy), anew(file)));
+        expect([page.whose, page.left], `${name}, ${y}`).toEqual([["none", "the first's"], 1]);
+        expect(numbersOn(page.d, [...ONE, 101, 102, 103, 104]), `${name}, ${y}`).toEqual([...ONE, ...ONE]);
+      }
+    }
+  });
+
+  it("the first's arrow turned about, a copy on it or within two bonds of it: the first keeps its map, whichever arrow stands nearer its structures", () => {
+    for (const y of [0.9, -0.9, 1.8, -1.8, 3]) {
+      for (const by of [0, 1.8, -1.8, 3.6, -3.6]) {
+        const page = near(y, (file) => ((file.arrows[0].angle += 180), (file.arrows[1].y += by)));
+        expect([page.whose, page.left], `${y}, ${by}`).toEqual([["the first's", "none"], 1]);
+      }
+    }
+  });
+
+  /** The copy's structures as others, with no numbers: an arrow copied alone, and put between what was drawn there. */
+  const others = (copy: Saved["atoms"]) => copy.forEach((a, i) => (delete a.map, delete (a as { numberShown?: string }).numberShown, (a.el = i % 4 === 2 ? "N" : "C")));
+
+  it("an arrow copied alone for other structures, the first's arrow deleted: no map, as none is its own, and no number left of it", () => {
+    for (const y of [6, -6, 12, 300]) {
+      const page = near(y, (file, copy) => (others(copy), file.arrows.shift()));
+      expect([page.whose, page.left, page.in3d], String(y)).toEqual([["none"], 1, [false]]);
+      expect(numbersOn(page.d, atomsOf(page.d)), String(y)).toEqual(Array(16).fill(0));
+    }
+  });
+
+  it("nor where it leads from one of the map's own to another structure; each of two such arrows the same", () => {
+    // (turned down from the acetone to what is drawn below it, the enol standing where it did)
+    const down = near(6, (file, copy) => {
+      others(copy);
+      const drop = copy.slice(4);
+      const [dx, dy] = [1.6 - drop[1].x, -12 - drop[1].y];
+      for (const a of drop) [a.x, a.y] = [a.x + dx, a.y + dy];
+      for (const a of copy.slice(0, 4)) a.y += 60;
+      file.arrows = [{ ...file.arrows[1], x: 1.6, y: -6, angle: -90 }];
+    });
+    expect([down.whose, down.left]).toEqual([["none"], 1]);
+    const two = near(300, (file, copy) => (others(copy), (file.arrows = [file.arrows[1], { ...file.arrows[1], id: 9101, y: file.arrows[1].y + 1 }])));
+    expect([two.whose, two.left]).toEqual([["none", "none"], 2]);
+  });
+
+  it("the arrow of a reaction itself, moved off its structures or turned about between them, or taken to others with no arrow gone from the page: its map stays", () => {
+    const alone = (change: (arrow: Saved["arrows"][number], file: Saved) => void) =>
+      near(300, (file, copy) => {
+        others(copy);
+        change(file.arrows[0], file);
+        file.arrows.pop();
+      }).whose;
+    expect(alone((a) => (a.y += 3))).toEqual(["the first's"]);
+    expect(alone((a) => (a.angle += 180))).toEqual(["the first's"]);
+    expect(alone((a, file) => ([a.id, a.x, a.y] = [1, file.arrows[1].x, file.arrows[1].y]))).toEqual(["the first's"]);
+    // (and one drawn before it gone: it may be that one's copy)
+    expect(alone((a, file) => ([a.id, a.x, a.y] = [2, file.arrows[1].x, file.arrows[1].y]))).toEqual(["none"]);
+  });
+});
+
 /**
  * Pages the release's own code wrote as somebody might work: a made-up scheme mapped, then copied, pasted here and there and on itself, moved,
  * an arrow or an atom deleted, numbers written, a map hidden or renumbered - taken at random from some thousands so written, and those of
