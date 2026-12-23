@@ -1,13 +1,13 @@
 import type { WorkspaceDocument } from "../document";
 import type { Shown3D } from "./change";
-import { stepsLess } from "../presenting/slideSteps";
+import { stepsLess, type StepPage } from "../presenting/slideSteps";
 import { kindInfo } from "../workflow/kinds";
 
 /**
  * What a change answers (`value`), with what it took of the slides' steps besides (docs/PRESENTING.md, *Steps*): they go with what they
  * are on, and nothing else of the answer says so. As it is, where it took none.
  */
-export function withStepsGone(before: Pick<WorkspaceDocument, "slides">, after: Pick<WorkspaceDocument, "slides">, value: unknown): unknown {
+export function withStepsGone(before: WorkspaceDocument, after: WorkspaceDocument, value: unknown): unknown {
   const { gone, less } = stepsLess(before, after);
   if ((!gone && !less) || typeof value !== "object" || value === null || Array.isArray(value)) return value;
   const steps = (n: number) => (n === 1 ? "1 step of the talk's slides" : `${n} steps of the talk's slides`);
@@ -33,7 +33,7 @@ export function discardedSaid(result: "dropped" | "running" | "since" | "none"):
 }
 
 /** A page as the turn's changes are told from: what of it they are counted in. */
-type Page = Pick<WorkspaceDocument, "model" | "arrows" | "pluses" | "relations" | "captions" | "texts" | "steps" | "sets" | "wires"> & Partial<Pick<WorkspaceDocument, "molecules3d" | "slides">>;
+type Page = Pick<WorkspaceDocument, "model" | "arrows" | "pluses" | "relations" | "captions" | "texts" | "steps" | "sets" | "wires"> & StepPage & Partial<Pick<WorkspaceDocument, "slides">>;
 
 /**
  * What a turn deleted, as it stood before: drawn faint where it was till its changes are kept or discarded (components/ConversationGone2D).

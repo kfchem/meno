@@ -280,14 +280,33 @@ export const stepsLostSaid = (n: number): { title: string; text: string } => ({
       : `${n} steps on slides showed things that are no longer on the page, and nothing has taken their place. Undo brings them back.`,
 });
 
+/** Of some things of the page `before`, those that `now`, an edit of it, no longer has: a structure, with every atom of it gone. */
+function goneOf(things: readonly Thing[], now: StepPage, before: StepPage): Thing[] {
+  const [stood, stands] = [standsOn(before), standsOn(now)];
+  const gone = things.filter((t) => !stands(t) && stood(t));
+  if (!gone.some((t) => "structure" in t)) return gone;
+  const nameOf = structureNames(before.model);
+  const left = new Set(now.model.atoms.flatMap((a) => nameOf.get(a.id) ?? []));
+  return gone.filter((t) => !("structure" in t) || !left.has(nameOf.get(t.structure)!));
+}
+
+/** The things of a page's own that its slides' steps name and `doc`, an edit of it, no longer has. */
+export const thingsGone = (doc: WorkspaceDocument, before: WorkspaceDocument): Thing[] =>
+  doc.slides?.some(hasSteps) ? goneOf(doc.slides.flatMap((s) => namedOn<Thing>(s)), doc, before) : [];
+
+/** A page with its slides. */
+type SlidesPage = StepPage & Pick<WorkspaceDocument, "slides">;
+
 /**
  * What an edit left of the steps of the slides there still: how many of them - and of the pairs of a change of slide - are gone, and
- * how many show less than they did. What is said of an edit the person did not make themselves (../conversation/changesSaid).
+ * how many show less than they did, something they showed being gone from the page. What is said of an edit the person did not make
+ * themselves (../conversation/changesSaid).
  */
-export function stepsLess(was: Pick<WorkspaceDocument, "slides">, now: Pick<WorkspaceDocument, "slides">): { gone: number; less: number } {
+export function stepsLess(was: SlidesPage, now: SlidesPage): { gone: number; less: number } {
   const out = { gone: 0, less: 0 };
   if (was.slides === now.slides) return out;
   const slides = new Map((now.slides ?? []).map((s) => [s.id, s]));
+  const fewer: SlideStep[] = [];
   for (const slide of was.slides ?? []) {
     const left = slides.get(slide.id);
     if (!left || left === slide) continue;
@@ -295,22 +314,14 @@ export function stepsLess(was: Pick<WorkspaceDocument, "slides">, now: Pick<Work
     for (const s of slide.steps ?? []) {
       const n = steps.get(s.id)?.things.length ?? 0;
       if (!n) out.gone++;
-      else if (n < s.things.length) out.less++;
+      else if (n < s.things.length) fewer.push(s);
     }
     out.gone += Math.max(0, (slide.change?.pairs?.length ?? 0) - (left.change?.pairs?.length ?? 0));
   }
+  // (two structures made one are one thing of a step: it shows no less)
+  const gone = new Set(goneOf(fewer.flatMap((s) => s.things), now, was).map(refText));
+  out.less = fewer.filter((s) => s.things.some((t) => gone.has(refText(t)))).length;
   return out;
-}
-
-/** The things of a page's own that its slides' steps name and `doc`, an edit of it, no longer has: a structure, with every atom of it gone. */
-export function thingsGone(doc: WorkspaceDocument, before: WorkspaceDocument): Thing[] {
-  if (!doc.slides?.some(hasSteps)) return [];
-  const [stood, stands] = [standsOn(before), standsOn(doc)];
-  const gone = doc.slides.flatMap((s) => namedOn<Thing>(s)).filter((t) => !stands(t) && stood(t));
-  if (!gone.some((t) => "structure" in t)) return gone;
-  const nameOf = structureNames(before.model);
-  const left = new Set(doc.model.atoms.flatMap((a) => nameOf.get(a.id) ?? []));
-  return gone.filter((t) => !("structure" in t) || !left.has(nameOf.get(t.structure)!));
 }
 
 /**

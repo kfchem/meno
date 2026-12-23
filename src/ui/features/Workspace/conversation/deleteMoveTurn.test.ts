@@ -10,7 +10,7 @@ import { createWorkspaceDocument, type WorkspaceDocument } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import type { Bond, Model } from "../store/types";
 import { cardBlocks } from "../pageGl/conversationCard";
-import { changesCounted } from "./changesSaid";
+import { changesCounted, withStepsGone } from "./changesSaid";
 import { setConnectionMaker } from "./connections";
 import { refusalSaid } from "./said";
 import { scriptedModel } from "./scripted";
@@ -237,6 +237,16 @@ describe("a conversation deletes", () => {
     expect(q.answers()[0]).toMatchObject({ ok: true, answer: { deleted: ["atom:1"] } });
     expect((q.answers()[0].answer as Record<string, unknown>).slideSteps).toBeUndefined();
     expect(q.doc.getState().slides![0].steps!.map((s) => s.things.length)).toEqual([1, 1, 2]);
+  });
+
+  it("says nothing went of a step on two structures that become one: it shows both still", () => {
+    const step = (things: { structure: number }[]) => ({ slides: [{ id: 1, x: 40, y: 15, w: 160, h: 90, steps: [{ id: 1, motion: "in" as const, things, start: "click" as const, seconds: 0.5 }] }] });
+    const two = { atoms: [...ethanol().atoms, { id: 21, el: "C", ...at(0, -8), r: 0.3 }], bonds: ethanol().bonds };
+    const blank = createWorkspaceDocument().getState();
+    const was = { ...blank, model: two, ...step([{ structure: 1 }, { structure: 21 }]) };
+    const joined = { ...blank, model: { ...two, bonds: [...two.bonds, { id: 30, a: 1, b: 21, order: 1 as const }] }, ...step([{ structure: 1 }]) };
+    expect(withStepsGone(was, joined, { added: ["bond:30"] })).toEqual({ added: ["bond:30"] });
+    expect(withStepsGone(was, { ...joined, model: ethanol() }, {})).toEqual({ slideSteps: "1 step of the talk's slides shows less than before" });
   });
 
   it("refuses in plain words what it does not delete, naming nothing on the card - the page untouched", async () => {
