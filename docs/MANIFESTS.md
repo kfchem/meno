@@ -59,7 +59,8 @@ What a schema cannot say is checked by the script, and refused in the same
 way: two figures of one name; an `arrowAfter` in a grid or on a row's last
 item; a `record` of a file that is no .sdf; an arrow tied to atoms whose two
 ends are one; and, once the files are read, a number of an atom, a bond, a
-record or a frame that its file does not have.
+record or a frame that its file does not have, an atom or a bond highlighted in
+two colours, or a number asked for on a hydrogen that is left out.
 
 ## Adding a field
 

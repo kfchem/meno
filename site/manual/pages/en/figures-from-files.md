@@ -40,9 +40,9 @@ The manifest itself takes:
 An item takes:
 
 - `file` - a .mol, .sdf or .rxn file; for an .sdf file, `record` says which of its records, the first if left out.
-- `id` and `value` - the two lines under the structure.
+- `id` and `value` - the lines under the structure. `value` may be a list, a line for each, such as one energy by each of three methods.
 - `keepLayout` - `true` draws the file's own layout; left out, Meno lays the structure out. A reaction file is always drawn as it is.
-- `highlight` - `atoms` and `bonds` with a colour behind them, and the `color`, such as `#ffd400`.
+- `highlight` - `atoms` and `bonds` with a colour behind them, and the `color`, such as `#ffd400`; for several colours, a list of such parts.
 - `arrowAfter` - a reaction arrow to the next item of the row, with the words `over` and `under` it.
 - `links` - arrows between two atoms, each `from` one `to` another. `heads` says which ends have a head (`both`, `from`, `to` or `none`), `head` how it is drawn (`open` or `filled`), `dash` whether the line is dashed, `side` the side its arc stands on (`left` or `right`), and `color` its colour.
 - `electrons` - electron-pushing arrows, each `from` where the electrons leave `to` where they go; `half`, set to `true`, moves one electron, and `color` sets the colour.
@@ -58,8 +58,10 @@ A manifest of one picture, of a geometry in an XYZ file:
 `version`, `out` and `figures` are as above; `out` is needed here. A figure takes:
 
 - `name` and `xyz` - the picture's name, and its XYZ file; `frame` says which frame of it, the first if left out.
-- `distances` - pairs of atoms measured as Meno measures a distance: a dashed line, with its length written.
+- `distances` - pairs of atoms measured as Meno measures a distance: a dashed line, with its length written on its middle.
 - `noStick` - pairs drawn with no stick between them, for a bond that is forming or breaking.
+- `numbers` - atoms marked with their number, such as those that react; `true` marks every atom, to find which is which. They read best on balls: in `licorice`, a bond that rises toward the viewer can cover a number.
+- `style` - how the molecule is drawn: `balls`, `glossy`, `outlined`, `print`, `pastel`, `modelKit`, `licorice` (Sticks) or `space`; left out, `balls`. Beside `figures`, it holds for all of them. In a large molecule, `licorice` shows every hydrogen and still leaves room to see what is behind.
 - `hydrogens` - `false` leaves out the hydrogens on carbon.
 - `view` - three atoms whose plane faces the reader, or two that lie left to right; left out, the molecule stands as Meno first shows its file.
 - `notes` - `false` leaves out what Meno writes over a molecule in a picture, such as that its bond orders are not known. Beside `figures`, it holds for all of them.
@@ -71,7 +73,7 @@ A manifest of a workspace with a text, a structure and a molecule in 3D:
 
 `{ "version": 1, "title": "Two ethers", "out": "report.meno", "entries": [ { "text": "aim.md" }, { "structure": "1.mol", "id": "1" }, { "molecule3d": "1.xyz", "conformers": true } ] }`
 
-`version` and `style` are as above. `title` stands over everything; `out` is the .meno file, named as the manifest is if left out; `width` is how wide a row grows, in bond lengths, 100 if left out. `entries` are put on the page in reading order, each one of:
+`version` is as above, and `style` is a drawing style, as for [figures of structures](#structures). `title` stands over everything; `out` is the .meno file, named as the manifest is if left out; `width` is how wide a row grows, in bond lengths, 100 if left out. `entries` are put on the page in reading order, each one of:
 
 - `text` - a Markdown file, with the `name` it has on the page.
 - `structure` - a .mol, .sdf or .rxn file, with its name `id` under it, and `record` and `keepLayout` as above.
