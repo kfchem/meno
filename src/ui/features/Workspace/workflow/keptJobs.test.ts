@@ -3,7 +3,7 @@ import type { JobFolderFiles, KeptJobFile, UnreadJobFile } from "../../../../lib
 import { JOB_FILE_MEDIA, menoFileBytes, MOST_WORKSPACE_FILE, readMenoFile } from "../../../../lib/doc/menoFile";
 import type { KeptJob, WorkflowStep } from "../store/types";
 import { readFileSync } from "node:fs";
-import { clearableJobs, heldJobFile, heldJobSource, holdJobFilesOf, jobFilesEarlierSaid, jobsOfStep, jobsToKeep, sendPieces, showFilesSaid, sizeAsk, takesPast, withKeptJobs, type JobsKept } from "./keptJobs";
+import { clearableJobs, heldJobFile, heldJobSource, holdJobFilesOf, jobFilesEarlierSaid, jobsNamedBy, jobsOfStep, jobsToKeep, sendPieces, showFilesSaid, sizeAsk, takesPast, withKeptJobs, type JobsKept } from "./keptJobs";
 
 const J1 = "0b6f5c1e-0000-4000-8000-000000000001";
 const J2 = "0b6f5c1e-0000-4000-8000-000000000002";
@@ -62,6 +62,10 @@ describe("what a save keeps of the steps' jobs", () => {
   it("keeps the jobs of the runs a step keeps as well as its last, whatever was kept of their results", async () => {
     const s = step(1, [J1], { runs: [{ at: 0, ok: true, said: "done", input: "in", kind: "optimise", jobs: [J2] }] });
     expect(jobsOfStep(s)).toEqual([J1, J2]);
+    // (and every other place a step names one: its run under way, one held for Adopt, and those said of there)
+    const run = (...ids: string[]) => ({ at: 1, input: "in", options: {}, jobs: ids.map((id) => ({ id, entries: [0], reads: [] })) });
+    expect(jobsNamedBy(s)).toEqual([J1, J2]);
+    expect(jobsNamedBy({ ...s, running: { ...run("a"), adopted: { b: 1 } }, ran: { ...s.ran!, held: run("c", J1), unaccounted: ["d"], adopted: { e: 1 } } }).sort()).toEqual([J1, J2, "a", "b", "c", "d", "e"].sort());
     const kept = await jobsToKeep([s], async () => here(folder("a")));
     expect([...kept.records.keys()]).toEqual([J1, J2]);
   });

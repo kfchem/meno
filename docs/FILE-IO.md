@@ -1379,8 +1379,8 @@ work.meno (zip)
   with the job files' `lost`; `kept_files_where`; `write_document` asked
   with `keep-old`). So is another workspace's file saved over with Save As,
   where that has something of one in it, or what it has is not known
-  (`overHolds`) - of every file of its steps' jobs that the save lacks, too,
-  whichever save left it out, and why (*A step's jobs*, below). Never over a copy
+  (`overHolds`) - or has a file of these steps' jobs that would be nowhere
+  once it is replaced (*A step's jobs*, below). Never over a copy
   kept before, which may hold more: `aspirin.meno.bak`, else `aspirin.meno.1.bak`,
   `aspirin.meno.2.bak` and on. The same file under a second name where the
   file system has them (a hard link: everything it had with it, and
@@ -1607,22 +1607,32 @@ left out, with its size.
   file smaller: *Don't keep raw outputs* does. The folder of a job of which
   any file was not had stays where it is, until the user removes it (*Show
   files* opens it) or clears finished jobs' files in Settings.
-- **What a save lacks is looked for in the file it replaces.** That file may
-  have the last copy of anything this workspace once left out: so it is
-  asked of every file of the steps' jobs that the save does not write and
-  no job's folder gives, whatever is said of why, and whichever save left it
-  out - this one, or one before the workspace was opened (`lackedBy`). It is
-  asked by SHA-256 where that is known, and by the job and the name there:
-  that file's own record of the job says what it has under that name, in
-  that folder where a folder could not be looked through, or of the job at
-  all where this workspace has no record of it (`named_in`). Where it has
-  any that is not in the new file, or cannot be looked in, it is kept beside
-  the new one (`overHolds`), and Save says so: "Saved. The file as it was is
-  kept beside it as route.meno.bak: it may have files of steps' jobs that
-  this one does not." One of another size under the name counts, for it is
-  an output that the new file has not. None of this is said to be left out
-  once more: it was said by the save that did. Only what a step leaves out
-  by choice now, under *Don't keep raw outputs*, is not asked for.
+- **The file a save replaces is asked what goes with it.** It alone knows
+  what it has: this workspace's own record may say nothing of a file that a
+  save before left out - an earlier Meno drops the entry - or of a whole
+  job. So at every save the file about to be replaced, the workspace's own
+  as another's, is asked which files it has of the jobs this workspace's
+  steps name, by its own records of them: each one's job, name, SHA-256 and
+  what it is to the job (`named_in`). The jobs are all a step names: its
+  last run's, its earlier runs', those of a run under way (`jobsNamedBy`).
+  Each of those files that is not in the new file, nor in its job's folder
+  under its name, by its SHA-256, would be nowhere (`goneOf`): that file is
+  then kept beside the new one (`overHolds`), and Save says so: "Saved. The
+  file as it was is kept beside it as route.meno.bak: it may have files of
+  steps' jobs that this one does not." So is one that cannot be looked in,
+  and one with a job's file in it that none of its records names. An output
+  that has grown or changed in its folder since the workspace was last
+  saved is not gone with its own file, for the new one has the same output,
+  later: else every such save would leave a copy beside. One that is
+  shorter now, emptied or cut short perhaps, is: the new file has the
+  folder's, the one beside it the one before. In another workspace's file,
+  saved over with Save As, each version counts for itself. Not asked for: raw outputs left out by
+  choice now, under *Don't keep raw outputs*, and the jobs of steps that
+  this workspace does not have, which go with the file replaced.
+- **A job of two steps.** A step run on what another was run on, alike in
+  all, takes the other's job up again: the two have one job. Its raw outputs
+  are left out only where both steps say *Don't keep raw outputs*, and are
+  counted to one that keeps them.
 - **A name Windows does not open as it is.** A program may name a file or a
   folder in a way Windows takes for another - it leaves out the dot or the
   space a name ends in, so that `run.out.` would be read as `run.out` - or

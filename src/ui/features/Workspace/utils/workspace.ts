@@ -40,7 +40,7 @@ import { markNotHad } from "../../../../lib/doc/notHad";
 import { sha256Hex } from "../../../../lib/binary/sha256";
 import type { CalcSource } from "../../../../lib/calc/output";
 import { JOB, readWorkflow, type SavedWorkflow } from "../workflow/saved";
-import { inRoom, jobFilesNamed, jobFilesNotHadSaid, lackedBy, withKeptJobs, type JobsKept, type Piece } from "../workflow/keptJobs";
+import { inRoom, jobFilesNamed, jobFilesNotHadSaid, goneOf, withKeptJobs, type JobsKept, type Piece } from "../workflow/keptJobs";
 import { withEnding } from "../../../../lib/io/beside";
 import { currentForm, inCurrentForm, WORKSPACE } from "../../../../lib/fileForms";
 
@@ -248,10 +248,10 @@ function outputKept<M extends Pick<Molecule3D, "calc">>(m: M, kept: ReadonlySet<
  * or it does not read as a whole workspace - cut short, or none at all -
  * so that, saved over, it is kept beside the new one (fileActions); and
  * whether the file it is saved over, whichever that is - another
- * workspace's too - has something of one of them in it, or of a step's job
- * file this one lacks and no job's folder has, whatever why and since
- * whichever save (workflow/keptJobs `lackedBy`), or may have, what it holds
- * not to be known (`overHolds`): kept beside it then too.
+ * workspace's too - has something of one of them in it, or a file of these
+ * steps' jobs that will be nowhere once it is replaced (workflow/keptJobs
+ * `goneOf`), or may have, what it holds not to be known (`overHolds`):
+ * kept beside it then too.
  */
 export type SavedFile = { bytes: Uint8Array; notKept: string[]; lastHolds: boolean; overHolds: boolean; appended: Appended[]; staged: string | null; pending: Piece[]; adds: number } & {
   /** What it keeps of its steps' jobs: all it was given, or - where the file has no room for all - what finds it (workflow/keptJobs `inRoom`). None where it was given none. */
@@ -385,23 +385,23 @@ export async function workspaceFile(state: Saved & { savedPath?: string | null }
     kept = inRoom(jobs, own, { files, bytes: over === undefined ? room : Math.max(0, Math.min(room - adds / 2, over * 0.9)), over: over !== undefined });
     bytes = await written(kept);
   }
-  // (what this one has not, nor any job's folder, whenever it was left out and why - looked for in the file it takes the place
-  //  of, whichever that is, by its SHA-256: damaged there, it is something of it still; and a job's by its name there too, as
-  //  that file's own records have it - its SHA-256 not known, or that file's another version of it - and where that file cannot
+  // (what is found nowhere, or finds no room and no job's folder has it, looked for in the file this one takes the place of,
+  //  whichever that is, by its SHA-256: damaged there, it is something of it still. And that file asked what it has of these
+  //  steps' jobs, by its own records - this workspace's may say nothing of one that a save before left out. Where it cannot
   //  be looked in - held by another program, no workspace at all - what is found nowhere is taken to be there)
   const inNew = new Set([...own, ...(kept?.listed ?? []).map((f) => f.sha256)]);
-  const lacked = kept ? lackedBy(kept) : [];
-  const lacks = [...new Set([...notHad, ...lacked.flatMap((l) => l.sha256 ?? [])])].filter((sha) => !inNew.has(sha));
-  const asks = [...lacks.map((sha256) => ({ sha256 })), ...lacked.map(({ job, name }) => ({ sha256: "", of: { job, name } }))];
+  const lacks = [...new Set([...notHad, ...(kept?.onlyOut ?? []).map((f) => f.sha256)])];
+  const asks = [...lacks.map((sha256) => ({ sha256 })), ...[...(kept?.given.keys() ?? [])].map((of) => ({ sha256: "", of }))];
   const replaced = target && asks.length ? await where(target, target, [], asks, false) : null;
   const inIt = new Set(lacks.filter((_, k) => (replaced?.found[k] ? replaced.found[k].from && !replaced.found[k].via : replaced?.holds)));
+  const goes = kept && replaced?.named ? await goneOf(replaced.named, kept.given, inNew, target === savedPath) : [];
   if (kept?.noRoom) {
     const going = kept.onlyOut.reduce((n, f) => n + (inIt.has(f.sha256) ? f.files : 0), 0);
     // (asked the first time any goes from the file it has been saved to: of another file, not asked before)
     kept = { ...kept, noRoom: { ...kept.noRoom, going }, wasGone: kept.wasGone && target === savedPath };
   }
   // (whatever it could not carry - a file of its own, or of a step's job - the file it replaces kept where it may hold it still)
-  return { bytes, notKept, lastHolds: (notKept.length > 0 || lost.length > 0) && holds, overHolds: inIt.size > 0 || !!replaced?.holds || !!replaced?.named?.some((sha) => !inNew.has(sha)), appended, staged, pending, adds, whole: asWhole, ...(kept ? { jobs: kept } : {}) };
+  return { bytes, notKept, lastHolds: (notKept.length > 0 || lost.length > 0) && holds, overHolds: inIt.size > 0 || !!replaced?.holds || goes.length > 0, appended, staged, pending, adds, whole: asWhole, ...(kept ? { jobs: kept } : {}) };
 }
 
 /** A PDF as Meno holds it (lib/pdf/reader), where it is what its SHA-256 says; one held damaged marked not had. */

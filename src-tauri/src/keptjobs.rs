@@ -705,18 +705,10 @@ pub struct AskedKept {
     pub at: Option<PathBuf>,
     #[serde(default)]
     pub pdf: bool,
-    /// A step's job file instead, asked for by its name alone, its SHA-256 not known: only of the file saved over, which
-    /// says by its own records what it keeps of the job (`KeptWhere`'s `named`).
+    /// A step's job instead, by its id: only of the file saved over, which says by its own records what it keeps of it
+    /// (`KeptWhere`'s `named`).
     #[serde(default)]
-    pub of: Option<OfJob>,
-}
-
-/// A step's job file by its name in its job's folder (`KeptEntry`): a folder's name, whatever is in it; none, whatever
-/// the job has.
-#[derive(Deserialize, Clone, Debug)]
-pub struct OfJob {
-    pub job: String,
-    pub name: String,
+    pub of: Option<String>,
 }
 
 /// Where one of a workspace's own files asked for is to be had whole: in the workspace file `from`; in an output's
@@ -745,9 +737,21 @@ pub struct FoundKept {
 pub struct KeptWhere {
     pub found: Vec<Option<FoundKept>>,
     pub holds: bool,
-    /// Each file that file has of the steps' job files asked for by name (`AskedKept`'s `of`), by its SHA-256.
+    /// Each file that file has of the steps' jobs asked of (`AskedKept`'s `of`), as its own records name it - and each
+    /// job's file in it that none of its records names, of no job.
     #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub named: Vec<String>,
+    pub named: Vec<NamedKept>,
+}
+
+/// A step's job file a workspace's file has, as its own record of the job names it: its name in the job's folder, what it
+/// is to the job as written there (`Role`), its size and its SHA-256.
+#[derive(Serialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct NamedKept {
+    pub job: String,
+    pub name: String,
+    pub role: String,
+    pub size: u64,
+    pub sha256: String,
 }
 
 /// What a workspace's file says it keeps of its steps' jobs (src/ui/features/Workspace/store/types `KeptJob`), as much
@@ -778,38 +782,75 @@ struct RecordedJob {
 struct RecordedFile {
     name: String,
     sha256: String,
+    #[serde(default)]
+    size: u64,
+    #[serde(default)]
+    role: String,
 }
 
-/// Each file the workspace's file `archive` has of those asked for by their names (`of`), by its SHA-256: as its own
-/// records name them, of whatever size, and only those in it. None where its records do not read.
-fn named_in(archive: &mut zip::ZipArchive<File>, of: &[&OfJob]) -> Option<Vec<String>> {
-    let mut names: HashMap<&str, HashSet<&str>> = HashMap::new();
-    for a in of {
-        names.entry(&a.job).or_default().insert(&a.name);
-    }
-    let read: Recorded = serde_json::from_reader(io::BufReader::new(archive.by_name("workspace.json").ok()?)).ok()?;
+/// The most a workspace's own JSON may come to, as the page reads it (src/lib/doc/menoFile.ts).
+const MOST_JSON: u64 = 256 << 20;
+
+/// The media type a job's file is listed as in a workspace's file (src/lib/doc/menoFile.ts `JOB_FILE_MEDIA`).
+const JOB_MEDIA: &str = "application/octet-stream";
+
+/// A file as a workspace's own list names it (`files.json`), as much of it as is read here.
+#[derive(Deserialize)]
+struct ListedFile {
+    #[serde(default)]
+    name: String,
+    #[serde(default)]
+    media: String,
+    #[serde(default)]
+    size: u64,
+}
+
+/// The JSON `name` of the workspace's file `archive`: none where it does not read whole.
+fn json_in<T: serde::de::DeserializeOwned>(archive: &mut zip::ZipArchive<File>, name: &str) -> Option<T> {
+    let entry = archive.by_name(name).ok().filter(|e| e.size() <= MOST_JSON)?;
+    serde_json::from_reader(io::BufReader::with_capacity(CHUNK, entry)).ok()
+}
+
+/// Each file the workspace's file `archive` has of the steps' `jobs`, as its own records name them, those in it alone; and
+/// each job's file in it that no record names, of whatever job: of none. None where its records do not read whole.
+fn named_in(archive: &mut zip::ZipArchive<File>, jobs: &HashSet<&str>) -> Option<Vec<NamedKept>> {
+    let read: Recorded = json_in(archive, "workspace.json")?;
+    let listed: HashMap<String, ListedFile> = json_in(archive, "files.json")?;
+    let mut unnamed: HashSet<&str> = archive.file_names().filter_map(|n| n.strip_prefix("files/")).filter(|h| listed.get(*h).is_none_or(|f| f.media == JOB_MEDIA)).collect();
     let runs = read.steps.into_iter().flat_map(|s| s.ran.into_iter().chain(s.runs));
-    let mut out: Vec<String> = Vec::new();
+    let mut out: Vec<NamedKept> = Vec::new();
     for RecordedJob { job, files } in runs.flat_map(|r| r.kept) {
-        let Some(names) = names.get(job.as_str()) else { continue };
-        // (by its own name, one of a folder it is in, or none: the job's, all of it)
-        let asked = |name: &str| names.contains("") || names.contains(name) || name.match_indices('/').any(|(k, _)| names.contains(&name[..k]));
-        out.extend(files.into_iter().filter(|f| asked(&f.name) && archive.index_for_name(&format!("files/{}", f.sha256)).is_some()).map(|f| f.sha256));
+        for RecordedFile { name, sha256, size, role } in files {
+            unnamed.remove(sha256.as_str());
+            if jobs.contains(job.as_str()) && archive.index_for_name(&format!("files/{sha256}")).is_some() {
+                out.push(NamedKept { job: job.clone(), name, role, size, sha256 });
+            }
+        }
     }
+    let as_listed = |h: &str| listed.get(h).map(|f| (f.name.clone(), f.size)).unwrap_or_default();
+    out.extend(unnamed.into_iter().map(|h| {
+        let (name, size) = as_listed(h);
+        NamedKept { job: String::new(), name, role: String::new(), size, sha256: h.into() }
+    }));
+    // (a job of more than one of its runs' records: each file once)
     out.sort();
     out.dedup();
     Some(out)
 }
 
-/// Whether the zip `archive` reads as a workspace's file as the page opens one (src/lib/doc/menoFile.ts
-/// `readMenoFile`): it says what it is first, stored, and holds its workspace whole.
-fn reads_as_workspace(archive: &mut zip::ZipArchive<File>, buf: &mut [u8]) -> bool {
+/// Whether the zip `archive` says first, stored, that it is a workspace's file, as the page asks of one it opens
+/// (src/lib/doc/menoFile.ts `readMenoFile`).
+fn says_workspace(archive: &mut zip::ZipArchive<File>) -> bool {
     const MEDIA: &[u8] = b"application/vnd.kfchem.meno+zip";
-    let said = archive.by_index(0).ok().is_some_and(|mut e| {
+    archive.by_index(0).ok().is_some_and(|mut e| {
         let mut first = Vec::new();
         e.name() == "mimetype" && e.compression() == zip::CompressionMethod::Stored && e.by_ref().take(64).read_to_end(&mut first).is_ok() && first.starts_with(MEDIA)
-    });
-    said && archive.by_name("workspace.json").ok().is_some_and(|mut e| e.size() <= 256 << 20 && copied_checked(&mut e, &mut io::sink(), buf).is_ok())
+    })
+}
+
+/// Whether the zip `archive` holds its workspace whole, as the page reads one.
+fn has_workspace(archive: &mut zip::ZipArchive<File>, buf: &mut [u8]) -> bool {
+    archive.by_name("workspace.json").ok().is_some_and(|mut e| e.size() <= MOST_JSON && copied_checked(&mut e, &mut io::sink(), buf).is_ok())
 }
 
 /// The copies beside each place a save may take from (`copies_beside`), each looked for once - beside the file a
@@ -901,18 +942,24 @@ pub fn kept_where(target: &Path, saved: Option<&Path>, places: &[PathBuf], asked
     // (the file last saved to, or saved over: something of one found nowhere in it, damaged - of its own, or a job file
     //  had from nowhere - or not to be looked in, or not a workspace's file at all, cut short among them: what it has of
     //  them is not known, and so taken to be there)
-    let of: Vec<&OfJob> = asked.iter().filter_map(|a| a.of.as_ref()).collect();
+    let jobs: HashSet<&str> = asked.iter().filter_map(|a| a.of.as_deref()).collect();
     let mut named = Vec::new();
     let holds = saved.filter(|s| readable(s) && s.extension().is_some_and(|e| e.eq_ignore_ascii_case("meno"))).is_some_and(|s| {
         let mut missing = asked.iter().zip(&found).filter(|(_, f)| f.is_none()).map(|(a, _)| a.sha256.as_str()).chain(lost.iter().map(String::as_str)).filter(|h| is_sha(h)).peekable();
-        (missing.peek().is_some() || !of.is_empty())
+        (missing.peek().is_some() || !jobs.is_empty())
             && match looked.entry(s.to_path_buf()).or_insert_with(|| looked_in(s)) {
                 Place::Nothing => false,
                 Place::Shut => true,
                 Place::Zip(archive) => {
-                    // (its records read only where one is asked for by its name)
-                    let theirs = if of.is_empty() { Some(Vec::new()) } else { named_in(archive, &of) };
-                    let reads = reads_as_workspace(archive, &mut buf) && theirs.is_some();
+                    // (its records read only where a job is asked of: whole, as its workspace is then)
+                    let theirs = if !says_workspace(archive) {
+                        None
+                    } else if jobs.is_empty() {
+                        has_workspace(archive, &mut buf).then(Vec::new)
+                    } else {
+                        named_in(archive, &jobs)
+                    };
+                    let reads = theirs.is_some();
                     named = theirs.unwrap_or_default();
                     !reads || missing.any(|h| archive.index_for_name(&format!("files/{h}")).is_some())
                 }
@@ -2531,18 +2578,24 @@ mod tests {
     }
 
     #[test]
-    fn a_file_saved_over_says_by_its_own_records_which_of_a_jobs_files_it_has_where_only_their_names_are_known() {
+    fn a_file_saved_over_says_by_its_own_records_what_it_has_of_the_jobs_asked_of() {
         let root = temp("named-over");
         let target = root.join("w.meno");
         let shas: Vec<String> = ["a", "b", "c", "d", "e", "f"].iter().map(|s| hex(&Sha256::digest(s.as_bytes()))).collect();
-        let file = |name: &str, k: usize| format!(r#"{{"name":"{name}","sha256":"{}","size":{k},"role":"raw"}}"#, shas[k]);
+        let file = |name: &str, k: usize, role: &str| format!(r#"{{"name":"{name}","sha256":"{}","size":{k},"role":"{role}"}}"#, shas[k]);
         let kept = |job: &str, files: &[String]| format!(r#""kept":[{{"job":"{job}","files":[{}],"left":[{{"name":"work/left.tmp","size":1,"why":"raw"}}]}}]"#, files.join(","));
-        // (one job of a step's run, and the same of another's kept run and another step's: each with a file of the same name; the last not in the file)
+        // (one job of a step's run, and the same of an earlier run of it; another's of a run before; a third's, its file not in the zip)
         let workspace = format!(
-            r#"{{"atoms":[{{"id":1}}],"steps":[{{"id":1,"ran":{{"at":1,{}}},"runs":[{{"at":2,{}}},{{"at":3}}]}},{{"id":2}},{{"id":3,"ran":{{{}}}}}]}}"#,
-            kept("one", &[file("work/run.out", 0), file("work/sub/x.tmp", 1), file("work/sub-2/y.tmp", 2)]),
-            kept("two", &[file("work/run.out", 3), file("log.txt", 4)]),
-            kept("three", &[file("work/run.out", 5)]),
+            r#"{{"atoms":[{{"id":1}}],"steps":[{{"id":1,"ran":{{"at":1,{}}},"runs":[{{"at":2,{}}},{{"at":3}}]}},{{"id":2}},{{"id":3,"ran":{{{}}}}},{{"id":4,"ran":{{{}}}}}]}}"#,
+            kept("one", &[file("work/run.out", 0, "read"), file("work/sub/x.tmp", 1, "raw")]),
+            kept("two", &[file("work/run.out", 3, "read"), file("log.txt", 4, "log")]),
+            kept("three", &[file("work/run.out", 5, "read")]),
+            kept("one", &[file("work/run.out", 0, "read"), file("work/y.tmp", 2, "raw")]),
+        );
+        // (as its own list names them: job files all but the second, the third not in it)
+        let list = format!(
+            r#"{{{}}}"#,
+            [0, 1, 3, 4, 5].map(|k| format!(r#""{}":{{"name":"work/listed-{k}","media":"{}","size":1}}"#, shas[k], if k == 1 { "text/plain" } else { "application/octet-stream" })).join(",")
         );
         let with = |workspace: &str| {
             let mut z = zip::ZipWriter::new(Cursor::new(Vec::new()));
@@ -2551,39 +2604,58 @@ mod tests {
             z.write_all(b"application/vnd.kfchem.meno+zip").unwrap();
             z.start_file("workspace.json", stored).unwrap();
             z.write_all(workspace.as_bytes()).unwrap();
+            z.start_file("files.json", stored).unwrap();
+            z.write_all(list.as_bytes()).unwrap();
             for (sha, bytes) in shas.iter().zip(["a", "b", "c", "d", "e"]) {
                 z.start_file(format!("files/{sha}"), stored).unwrap();
                 z.write_all(bytes.as_bytes()).unwrap();
             }
             fs::write(&target, z.finish().unwrap().into_inner()).unwrap();
         };
-        with(&workspace);
-        let look = |of: &[(&str, &str)]| {
-            let asked: Vec<AskedKept> = of.iter().map(|(job, name)| AskedKept { of: Some(OfJob { job: (*job).into(), name: (*name).into() }), ..asked_kept("", None) }).collect();
+        let look = |jobs: &[&str]| {
+            let asked: Vec<AskedKept> = jobs.iter().map(|job| AskedKept { of: Some((*job).into()), ..asked_kept("", None) }).collect();
             let w = kept_where(&target, Some(&target), &[], &asked, &[], None, false, |_| true);
-            assert_eq!(w.found, vec![None; of.len()]);
-            (w.holds, w.named.iter().map(|h| shas.iter().position(|s| s == h).unwrap()).collect::<HashSet<_>>())
+            assert_eq!(w.found, vec![None; jobs.len()]);
+            (w.holds, w.named.iter().map(|n| format!("{} {} {} {} {}", n.job, n.name, n.role, n.size, shas.iter().position(|s| *s == n.sha256).unwrap())).collect::<Vec<_>>())
         };
-        // (by its job and its name; a folder's, all in it, and no other beginning so; no name, all the job's; one its records do not name, or left out: none)
-        assert_eq!(look(&[("one", "work/run.out")]), (false, HashSet::from([0])));
-        assert_eq!(look(&[("two", "work/run.out"), ("one", "work/sub")]), (false, HashSet::from([3, 1])));
-        assert_eq!(look(&[("one", "work")]), (false, HashSet::from([0, 1, 2])));
-        assert_eq!(look(&[("two", "")]), (false, HashSet::from([3, 4])));
-        assert_eq!(look(&[("one", "work/left.tmp"), ("four", ""), ("one", "run.out")]), (false, HashSet::new()));
-        // (named in its records, and not in the file: it has none of it)
-        assert_eq!(look(&[("three", "work/run.out")]), (false, HashSet::new()));
-        // (its records not to be read as such, held by another program, or no workspace at all: it may have any)
+        with(&workspace);
+        // (each once, of every run that has the job; and of no other job)
+        assert_eq!(look(&["one"]), (false, vec!["one work/run.out read 0 0".into(), "one work/sub/x.tmp raw 1 1".into(), "one work/y.tmp raw 2 2".into()]));
+        assert_eq!(look(&["four", "two"]), (false, vec!["two log.txt log 4 4".into(), "two work/run.out read 3 3".into()]));
+        // (named in its records, and not in the file: it has none of it; no job asked of: nothing named)
+        assert_eq!(look(&["three"]), (false, vec![]));
+        assert_eq!(look(&[]), (false, vec![]));
+        // (a job's file in it that no record names - by its list, or in no list at all: of no job; and never another file of its own)
+        with(&format!(r#"{{"steps":[{{"ran":{{{}}}}}]}}"#, kept("two", &[file("log.txt", 4, "log")])));
+        let (holds, mut bare) = look(&["one"]);
+        bare.sort_by_key(|b| b.chars().last());
+        assert_eq!((holds, bare), (false, vec![" work/listed-0  1 0".into(), "   0 2".into(), " work/listed-3  1 3".into()]));
+        // (its records not to be read as such, held by another program, cut short, a zip that is no workspace, or no zip: it may have any)
+        let any = (true, vec![]);
         with(r#"{"steps":[{"ran":{"kept":[{"job":"one","files":7}]}}]}"#);
-        assert_eq!(look(&[("one", "work/run.out")]), (true, HashSet::new()));
+        assert_eq!(look(&["one"]), any);
         with(&workspace);
         let shut = held_shut(&target);
-        assert_eq!(look(&[("one", "work/run.out")]), (true, HashSet::new()));
+        assert_eq!(look(&["one"]), any);
         drop(shut);
+        let whole = fs::read(&target).unwrap();
+        fs::write(&target, &whole[..whole.len() / 2]).unwrap();
+        assert_eq!(look(&["one"]), any);
+        let mut other = zip::ZipWriter::new(Cursor::new(Vec::new()));
+        other.start_file("workspace.json", zip::write::SimpleFileOptions::default()).unwrap();
+        other.write_all(workspace.as_bytes()).unwrap();
+        fs::write(&target, other.finish().unwrap().into_inner()).unwrap();
+        assert_eq!(look(&["one"]), any);
         fs::write(&target, b"not a zip").unwrap();
-        assert_eq!(look(&[("one", "work/run.out")]), (true, HashSet::new()));
-        // (as the page asks it)
-        let asked: AskedKept = serde_json::from_str(r#"{"sha256":"","of":{"job":"one","name":"work"}}"#).unwrap();
-        assert_eq!(asked.of.map(|o| (o.job, o.name)), Some(("one".into(), "work".into())));
+        assert_eq!(look(&["one"]), any);
+        // (none there: nothing to keep)
+        fs::remove_file(&target).unwrap();
+        assert_eq!(look(&["one"]), (false, vec![]));
+        // (as the page asks it, and is told)
+        let asked: AskedKept = serde_json::from_str(r#"{"sha256":"","of":"one"}"#).unwrap();
+        assert_eq!(asked.of.as_deref(), Some("one"));
+        let named = NamedKept { job: "one".into(), name: "log.txt".into(), role: "log".into(), size: 7, sha256: "0".into() };
+        assert_eq!(serde_json::to_string(&KeptWhere { found: vec![], holds: false, named: vec![named] }).unwrap(), r#"{"found":[],"holds":false,"named":[{"job":"one","name":"log.txt","role":"log","size":7,"sha256":"0"}]}"#);
         fs::remove_dir_all(root).unwrap();
     }
 

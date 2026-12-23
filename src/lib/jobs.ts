@@ -129,12 +129,14 @@ export type FoundJobFile = { from?: string; via?: string };
  */
 export const jobFilesWhere = (target: string, asked: readonly AskedJobFile[], whole: boolean) => invoke<(FoundJobFile | null)[]>("job_files_where", { target, asked, whole });
 /** One of a workspace's own files a save keeps - an output, a text, a PDF, a picture - asked for by its SHA-256: its size, where known without reading it; an output's own file, where it was read from (`at`); whether it is a PDF Meno may hold (`pdf`). */
-/** Or a step's job file whose SHA-256 is not known, by its job and its name there (`of`) - a folder's, whatever is in it; none, whatever the job has: asked of the file saved over alone (`KeptFilesWhere`'s `named`). */
-export type AskedKeptFile = { sha256: string; size?: number; at?: string; pdf?: boolean; of?: { job: string; name: string } };
+/** Or a step's job (`of`, its SHA-256 then none): what the file saved over keeps of it, asked of that file alone (`KeptFilesWhere`'s `named`). */
+export type AskedKeptFile = { sha256: string; size?: number; at?: string; pdf?: boolean; of?: string };
 /** Where Meno finds one: in the workspace file `from` (through the place `via`, where it is a copy kept beside one), its own file where it was (`at`), or where Meno holds its PDFs (`pdf`); its size, and about what it comes to in a workspace's file (`packed`). */
 export type FoundKeptFile = { from?: string; via?: string; at?: true; pdf?: true; size: number; packed: number };
-/** Where Meno finds each, and whether the file last saved to may still hold something of one found nowhere, or of a step's job file the save has from nowhere (`holds`); and each file it has of the job files asked for by name, by its SHA-256 (`named`). */
-export type KeptFilesWhere = { found: (FoundKeptFile | null)[]; holds: boolean; named?: string[] };
+/** Where Meno finds each, and whether the file last saved to may still hold something of one found nowhere, or of a step's job file the save has from nowhere (`holds`); and each file it has of the steps' jobs asked of, as its own records name it, and each job's file in it that none of them names (`named`). */
+export type KeptFilesWhere = { found: (FoundKeptFile | null)[]; holds: boolean; named?: NamedJobFile[] };
+/** A step's job file a workspace's file has, as its own record of the job names it: its name in the job's folder, what it is to the job, its size and its SHA-256 - of no job, and nothing to it, where no record names it. */
+export type NamedJobFile = { job: string; name: string; role: KeptRole | ""; size: number; sha256: string };
 /**
  * Where Meno finds each of a workspace's own files `asked` for a save to
  * `target` (keptjobs.rs `kept_files_where`): in the files the page names

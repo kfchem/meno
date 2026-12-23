@@ -56,6 +56,8 @@ const io = vi.hoisted(() => ({
   shut: new Set<string>(),
   /** The jobs' folders on this computer, by job id: each file's bytes by its name, and whether another program holds it so that it cannot be read. None, but where a test makes one. */
   folders: new Map<string, Map<string, { data: Uint8Array; held?: boolean; role?: "raw" }>>(),
+  /** How many files of a job's folder Meno looks at: past it, those it is asked for by name alone besides. */
+  looksAt: Infinity,
   /** How much a workspace's file may hold, where a test says less than it may; and how many bytes the backend refuses one past. */
   most: null as { files: number; bytes: number } | null,
   refusedPast: Infinity,
@@ -78,13 +80,15 @@ vi.mock("../../../lib/jobs", async (real) => ({
     return f ? { size: f.bytes.length, mtime: f.mtime } : null;
   },
   // (as src-tauri keptjobs.rs `kept_files` lists a job's folder; no such folder where the workspace's file was made on another computer)
-  jobKept: async (job: string) => {
+  jobKept: async (job: string, also: readonly string[] = []) => {
     const { sha256Hex: hash } = await import("../../../lib/binary/sha256");
-    const all = [...(io.folders.get(job) ?? [])];
+    const every = [...(io.folders.get(job) ?? [])];
     if (!io.folders.has(job)) return null;
+    const all = every.filter(([name], k) => k < io.looksAt || also.includes(name));
     return {
       files: all.filter(([, f]) => !f.held).map(([name, f]) => ({ name, size: f.data.length, sha256: hash(f.data), deflated: f.data.length, role: f.role ?? "read" })),
       unread: all.filter(([, f]) => f.held).map(([name, f]) => ({ name, size: f.data.length, role: f.role ?? "read" })),
+      ...(every.length > io.looksAt ? { more: true as const } : {}),
     };
   },
   // (as src-tauri keptjobs.rs `found_where` looks: the files named, the target as it is now, a copy kept beside them)
@@ -137,6 +141,7 @@ vi.mock("./workflow/keptJobs", async (real) => {
 // (with less room than a workspace's file has, where a test says so - and what the file saved over, a copy beside it, and the file last saved to hold looked at then, as src-tauri keptjobs.rs `kept_where` does)
 vi.mock("./utils/workspace", async (real) => {
   const all = await real<typeof import("./utils/workspace")>();
+  const { JOB_FILE_MEDIA: JOB_MEDIA } = await import("../../../lib/doc/menoFile");
   // (what it has, by name; none where it cannot be looked in - held, or no workspace at all)
   const inIt = (path: string | null) => {
     const f = path ? io.disk.get(path) : null;
@@ -151,13 +156,18 @@ vi.mock("./utils/workspace", async (real) => {
     const [there, beside, last] = [target, `${target}.bak`, saved].map(inIt);
     const found = asked.map(({ sha256: sha }) => (there?.has(`files/${sha}`) ? { from: target, size: 1, packed: 1 } : beside?.has(`files/${sha}`) ? { from: `${target}.bak`, via: target, size: 1, packed: 1 } : null));
     const missing = [...asked.filter((a, k) => !found[k] && !a.of).map((a) => a.sha256), ...lost];
-    // (those asked for by name alone, as the file's own records name them: `named_in`)
-    const byName = asked.flatMap((a) => a.of ?? []);
-    const f = saved && last && byName.length ? io.disk.get(saved) : null;
-    const steps = f ? ((JSON.parse(new TextDecoder().decode(unzipSync(f.bytes)["workspace.json"])) as { steps?: WorkflowStep[] }).steps ?? []) : [];
-    const theirs = steps.flatMap((x) => [x.ran, ...(x.runs ?? [])]).flatMap((r) => r?.kept ?? []);
-    const named = theirs.flatMap((k) => k.files.filter((x) => last!.has(`files/${x.sha256}`) && byName.some((o) => o.job === k.job && (!o.name || x.name === o.name || x.name.startsWith(`${o.name}/`)))).map((x) => x.sha256));
-    return { found, holds: missing.some((sha) => !last || last.has(`files/${sha}`)) || (byName.length > 0 && !last), named };
+    // (what it has of the steps' jobs asked of, as its own records name it, and each job's file none of them names: `named_in`)
+    const jobs = new Set(asked.flatMap((a) => a.of ?? []));
+    const f = saved && last && jobs.size ? io.disk.get(saved) : null;
+    const json = <T,>(name: string) => JSON.parse(new TextDecoder().decode(unzipSync(f!.bytes)[name])) as T;
+    const theirs = f ? (json<{ steps?: WorkflowStep[] }>("workspace.json").steps ?? []).flatMap((x) => [x.ran, ...(x.runs ?? [])]).flatMap((r) => r?.kept ?? []) : [];
+    const known = new Set(theirs.flatMap((k) => k.files.map((x) => x.sha256)));
+    const bare = Object.entries(f ? json<Record<string, { name: string; media: string; size: number }>>("files.json") : {}).filter(([sha, x]) => x.media === JOB_MEDIA && !known.has(sha));
+    const named = [
+      ...theirs.flatMap((k) => (jobs.has(k.job) ? k.files.map(({ name, role, size, sha256 }) => ({ job: k.job, name, role, size, sha256 })) : [])),
+      ...bare.map(([sha256, x]) => ({ job: "", name: x.name, role: "" as const, size: x.size, sha256 })),
+    ].filter((x) => last!.has(`files/${x.sha256}`));
+    return { found, holds: missing.some((sha) => !last || last.has(`files/${sha}`)) || (jobs.size > 0 && !last), named };
   };
   return { ...all, workspaceFile: (...[state, jobs, ways]: Parameters<typeof all.workspaceFile>) => all.workspaceFile(state, jobs, io.most ? { ...ways, most: io.most, where } : ways) };
 });
@@ -254,6 +264,7 @@ afterEach(async () => {
   io.shut.clear();
   io.folders.clear();
   io.most = null;
+  io.looksAt = Infinity;
   io.refusedPast = Infinity;
 });
 
@@ -973,47 +984,156 @@ describe("a workspace saved again and again in one session", () => {
         expect(inFile(other).left.map((l) => l.why)).toEqual(["not had", "no room", "no room"]);
       });
 
-      // (every way an entry comes to be in a file, one made by an earlier Meno among them: `of` the 12 files, the last is what it is of)
-      it.each<[string, (f: KeptJob["files"][number]) => KeptJob["left"], boolean, ((kept: KeptJob) => void)?]>([
-        ["not had", (f) => [{ name: f.name, size: f.size, why: "not had", gone: true, sha256: f.sha256, role: f.role }], true],
-        ["not had, its SHA-256 not said, as Meno 0.1.37 wrote it", (f) => [{ name: f.name, size: f.size, why: "not had" }], true],
-        ["not had, its size not known", (f) => [{ name: f.name, size: 0, why: "not had" }], true],
-        ["no room, no folder having it", (f) => [{ name: f.name, size: f.size, why: "no room", gone: true, sha256: f.sha256, role: f.role }], true],
-        ["no room, its folder having it then, and gone since", (f) => [{ name: f.name, size: f.size, why: "no room" }], true],
-        ["another version of it left out", (f) => [{ name: f.name, size: 5, why: "no room", gone: true, sha256: "5".repeat(64), role: f.role }], true],
-        ["left out by choice, its step keeping raw outputs again", (f) => [{ name: f.name, size: f.size, why: "raw" }], true],
-        ["in a folder not looked through", () => [{ name: "work", size: 0, why: "not had" }], true],
-        ["nothing left out: all the file has is in this one", () => undefined, false],
-        ["one that the file has not", () => [{ name: "work/other.tmp", size: 9, why: "not had" }], false],
-      ])("asks that file of every one, however it came to be left out: %s", async (_, of, keeps) => {
+      // (what this workspace says of the last of the 12, which the other file alone has: every way it comes to be left out, and every
+      //  way its record is poorer than what it was - an earlier Meno drops what it does not know as it saves)
+      type One = KeptJob["files"][number];
+      const left = (why: "raw" | "not had" | "no room", more: object = {}) => (there: KeptJob, last: One): KeptJob => ({ job: A, files: there.files.slice(0, 11), left: [{ name: last.name, size: last.size, why, ...more }] });
+      const known = (why: "not had" | "no room") => (there: KeptJob, last: One) => left(why, { gone: true, sha256: last.sha256, role: last.role })(there, last);
+      it.each<[string, (there: KeptJob, last: One) => KeptJob | null, boolean]>([
+        ["not had", known("not had"), true],
+        ["not had, its SHA-256 not said, as Meno 0.1.37 wrote it", left("not had"), true],
+        ["not had, its size not known", left("not had", { size: 0 }), true],
+        ["no room, no folder having it", known("no room"), true],
+        ["no room, its folder having it then, and gone since", left("no room"), true],
+        ["another version of it left out", left("no room", { size: 5, gone: true, sha256: "5".repeat(64), role: "raw" }), true],
+        ["left out by choice, its step keeping raw outputs again", left("raw"), true],
+        ["in a folder not looked through", left("not had", { name: "work" }), true],
+        ["one of those left out no longer named", (there) => ({ job: A, files: there.files.slice(0, 10), left: [{ name: there.files[10].name, size: 9, why: "no room" }] }), true],
+        ["none of those left out named", (there) => ({ job: A, files: there.files.slice(0, 11) }), true],
+        ["nothing of the job named", () => ({ job: A, files: [] }), true],
+        ["no record of the job at all", () => null, true],
+        ["nothing left out: all the file has is in this one", (there) => there, false],
+        ["one left out that the file has not", (there) => ({ ...there, left: [{ name: "work/other.tmp", size: 9, why: "not had" }] }), false],
+      ])("asks that file what it has, whatever this one says of it: %s", async (_, of, keeps) => {
         const there = await whole(other);
-        // (this one has the other 11 in it: the last is in the other file alone)
         const last = there.kept.files[11];
-        const left = of(last);
-        const kept: KeptJob = { job: A, files: left?.length && keeps ? there.kept.files.slice(0, 11) : there.kept.files, ...(left ? { left } : {}) };
-        const { save } = await workspaceOf([A], SAVED, [kept]);
+        const kept = of(there.kept, last);
+        const { save } = await workspaceOf([A], SAVED, kept ? [kept] : undefined);
         io.picked = other;
         // (found by its SHA-256, it would be in this one again: found nowhere, as where the file has it damaged)
-        const known = left?.[0]?.sha256 === last.sha256;
-        if (known) io.shut.add(other);
+        const shut = kept?.left?.[0]?.sha256 === last.sha256;
+        if (shut) io.shut.add(other);
         const { said } = await save([], "saveAs");
         expect(io.disk.get(`${other}.bak`)?.bytes).toBe(keeps ? there.bytes : undefined);
-        if (keeps && !known) expect(said).toBe(`Saved. ${beside}`);
-        if (!keeps) expect(said).toBeNull();
+        if (!shut) expect(said).toBe(keeps ? `Saved. ${beside}` : null);
       });
 
-      it("asks that file of all a job had where this workspace has no record of it, nor its folder - and of none its step leaves out by choice", async () => {
+      it.each<[string, (kept: KeptJob[] | undefined) => KeptJob[] | undefined]>([
+        ["naming only some of them", (kept) => kept!.map((k) => ({ ...k, files: k.files.slice(0, 2) }))],
+        ["having no record of the job", () => undefined],
+      ])("keeps that file for the job files in it that no record of its own names: %s", async (_, change) => {
         const there = await whole(other);
+        const all = unzipSync(there.bytes);
+        const was = JSON.parse(new TextDecoder().decode(all["workspace.json"])) as { steps: WorkflowStep[] };
+        const steps = was.steps.map((x) => ({ ...x, ran: { ...x.ran!, kept: change(x.ran!.kept) } }));
+        const poor = zipSync({ ...all, "workspace.json": new TextEncoder().encode(JSON.stringify({ ...was, steps })) });
+        io.disk.set(other, { bytes: poor, mtime: ++io.clock });
+        const { save } = await workspaceOf([A], SAVED, [{ job: A, files: there.kept.files.slice(0, 2) }]);
         io.picked = other;
-        expect((await (await workspaceOf([A], SAVED)).save([], "saveAs")).said).toBe(`Saved. ${beside}`);
+        expect((await save([], "saveAs")).said).toBe(`Saved. ${beside}`);
+        expect(io.disk.get(`${other}.bak`)!.bytes).toBe(poor);
+      });
+
+      it("asks it of the jobs of a run under way as well: this workspace saved while they ran, the other once they had ended", async () => {
+        const there = await whole(other);
+        const running = { at: 1, input: "in", options: {}, jobs: [{ id: A, entries: [0], reads: [] }] };
+        const { save, doc } = await workspaceOf([A], SAVED);
+        doc.amend((d) => ({ ...d, steps: d.steps?.map(({ ran: _, ...x }) => ({ ...x, running })) }));
+        io.picked = other;
+        expect((await save([], "saveAs")).said).toBe(`Saved. ${beside}`);
         expect(io.disk.get(`${other}.bak`)!.bytes).toBe(there.bytes);
+        // (its folder here still, all of it in it: nothing goes)
         io.disk.delete(`${other}.bak`);
+        const folder: Folder = new Map(there.kept.files.map((f) => [f.name, { data: readMenoFile(there.bytes).data(f.sha256)!, role: "raw" }]));
+        io.folders.set(A, folder);
         io.disk.set(other, { bytes: there.bytes, mtime: ++io.clock });
-        const { save, doc } = await workspaceOf([A], SAVED, [{ job: A, files: [], left: there.kept.files.map((f) => ({ name: f.name, size: f.size, why: "raw" as const })) }]);
-        doc.amend((d) => ({ ...d, steps: d.steps?.map((x) => ({ ...x, keepRaw: false })) }));
         expect((await save([], "saveAs")).said).toBeNull();
         expect(io.disk.has(`${other}.bak`)).toBe(false);
       });
+
+      it("keeps nothing beside for what a step leaves out by choice, nor for a job this workspace's steps do not have", async () => {
+        const there = await whole(other);
+        const { save, doc } = await workspaceOf([A], SAVED);
+        doc.amend((d) => ({ ...d, steps: d.steps?.map((x) => ({ ...x, keepRaw: false })) }));
+        io.picked = other;
+        expect((await save([], "saveAs")).said).toBeNull();
+        expect(io.disk.has(`${other}.bak`)).toBe(false);
+        // (another's workspace: replaced, as the system's own question asked)
+        io.disk.set(other, { bytes: there.bytes, mtime: ++io.clock });
+        expect((await (await workspaceOf([B], SAVED)).save([], "saveAs")).said).toBeNull();
+        expect(io.disk.has(`${other}.bak`)).toBe(false);
+      });
+    });
+
+    it("keeps nothing beside as a workspace is saved over its own file again and again, whatever is gone from its jobs' folders", async () => {
+      io.most = { files: 1000, bytes: Infinity };
+      io.folders.set(A, small(200));
+      io.folders.set(B, small(100));
+      const { save, doc } = await workspaceOf([A, B], SAVED);
+      const before = new Uint8Array([1, 2, 3]);
+      io.disk.set(`${SAVED}.bak`, { bytes: before, mtime: ++io.clock });
+      const again = async () => {
+        expect((await save()).said).toBeNull();
+        // (nor is one kept beside before written over)
+        expect([...io.disk.keys()].filter((k) => k.endsWith(".bak"))).toEqual([`${SAVED}.bak`]);
+        expect(io.disk.get(`${SAVED}.bak`)!.bytes).toBe(before);
+        return [inFile(SAVED, A).names.length, inFile(SAVED, B).names.length];
+      };
+      expect(await again()).toEqual([200, 100]);
+      expect(await again()).toEqual([200, 100]);
+      // (a folder gone; a file thrown away in the other)
+      io.folders.delete(A);
+      expect(await again()).toEqual([200, 100]);
+      io.folders.get(B)!.delete("work/005.tmp");
+      expect(await again()).toEqual([200, 100]);
+      // (its raw outputs left out by choice)
+      doc.amend((d) => ({ ...d, steps: d.steps?.map((x) => ({ ...x, keepRaw: false })) }));
+      expect(await again()).toEqual([0, 0]);
+      expect(await again()).toEqual([0, 0]);
+    });
+
+    it("keeps the file beside the new one, once, where a folder's file is shorter now than the one it has: emptied, or cut short", async () => {
+      io.most = { files: 1000, bytes: Infinity };
+      const [out, orbitals] = [madeUpOutput(++made * 1000, 5000), madeUpOutput(++made * 1000, 5000)];
+      const folder: Folder = new Map([["work/run.out", { data: out }], ["work/job.gbw", { data: orbitals, role: "raw" }], ["work/run.inp", { data: madeUpOutput(++made * 1000, 100) }]]);
+      io.folders.set(A, folder);
+      const { save } = await workspaceOf([A], SAVED);
+      await save();
+      const was = io.disk.get(SAVED)!.bytes;
+      folder.set("work/run.out", { data: new Uint8Array() });
+      folder.set("work/job.gbw", { data: orbitals.slice(0, 40), role: "raw" });
+      expect((await save()).said).toBe(`Saved. The file as it was is kept beside it as ${SAVED.split("/").pop()}.bak: it may have files of steps' jobs that this one does not.`);
+      expect(io.disk.get(`${SAVED}.bak`)!.bytes).toBe(was);
+      expect((await save()).said).toBeNull();
+      expect([...io.disk.keys()].filter((k) => k.endsWith(".bak"))).toEqual([`${SAVED}.bak`]);
+    });
+
+    it.each([
+      ["all of whose folder Meno looks at", Infinity, null],
+      ["whose folder holds more than Meno looks at", 5, "Saved, but not every file of a step's job is in the file: its folder holds more than Meno looks through."],
+    ])("keeps nothing beside at save after save as an output grows, of a job %s - but once where it goes over another's file that has it as it was", async (_, looksAt, says) => {
+      io.most = { files: 1000, bytes: Infinity };
+      io.looksAt = looksAt;
+      const out = madeUpOutput(++made * 1000, 20_000);
+      const folder: Folder = new Map([...small(20), ["work/run.out", { data: out.slice(0, 1000) }]]);
+      const other = "/made/up/other.meno";
+      io.folders.set(A, folder);
+      const { save } = await workspaceOf([A], SAVED);
+      for (let k = 1; k <= 10; k++) {
+        folder.set("work/run.out", { data: out.slice(0, 1000 * k) });
+        const { said } = await save();
+        expect(said).toBe(says);
+        // (another made anew each time, as long)
+        folder.set("work/001.tmp", { data: new TextEncoder().encode(`made anew ${String(k).padStart(8, "0")}`), role: "raw" });
+        if (k === 2) io.disk.set(other, io.disk.get(SAVED)!);
+      }
+      expect([...io.disk.keys()].filter((p) => p.endsWith(".bak"))).toEqual([]);
+      const older = io.disk.get(other)!.bytes;
+      io.picked = other;
+      const { said } = await save([], "saveAs");
+      expect(said).toContain("other.meno.bak");
+      expect(io.disk.get(`${other}.bak`)!.bytes).toBe(older);
+      expect([...io.disk.keys()].filter((p) => p.endsWith(".bak"))).toEqual([`${other}.bak`]);
     });
 
     it("saves with fewer where the file came to more than was counted - asked first, as any it leaves out are", async () => {
