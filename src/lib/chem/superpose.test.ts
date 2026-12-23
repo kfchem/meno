@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { apart, carried } from "./rigidFit";
+import { otherWayRound } from "./pairing";
 import { entry, molecule, moved, onHelix, ring, turn, type V } from "./superpose.fixtures";
 import { APART, fittedWithin, superposed, superposedPairs, type Superposed } from "./superpose";
 
@@ -48,6 +49,40 @@ describe("molecules laid on each other", () => {
     const by = laid(two(1), two(-1));
     expect(by.basis).toBe("same");
     expect(by.opposite).toEqual([1]);
+  });
+
+  /** A double bond along z, 1.34 A long, its ends' groups in the plane at 120 degrees: `a1` and `b1` on the side of x, `a2` and `b2` on the other. */
+  const alkene = (a1: string, a2: string, b1: string, b2: string, order = 2) =>
+    molecule(
+      [["C", [0, 0, 0]], ["C", [0, 0, 1.34]], [a1, [1.3, 0, -0.75]], [a2, [-1.3, 0, -0.75]], [b1, [1.3, 0, 2.09]], [b2, [-1.3, 0, 2.09]]],
+      [[0, 1, order], [0, 2, 1], [0, 3, 1], [1, 4, 1], [1, 5, 1]],
+    );
+
+  it("E on Z: laid, and the double bond that differs is said", () => {
+    const [e, z] = [alkene("Br", "C", "C", "Cl"), alkene("Br", "C", "Cl", "C")];
+    const by = laid(moved(e), z);
+    expect(by.basis).toBe("same");
+    expect(by.doubles).toEqual([[0, 1]]);
+    expect(by.opposite).toBeUndefined();
+    expect(by.rmsd).toBeGreaterThan(0.5);
+    expect(laid(moved(z), z).doubles).toBeUndefined();
+    // (with a hydrogen in place of a group: but-2-ene's two)
+    expect(laid(moved(alkene("C", "H", "H", "C")), alkene("C", "H", "C", "H")).doubles).toEqual([[0, 1]]);
+  });
+
+  it("no double bond is said to differ where an end holds two groups alike, or the bond is single", () => {
+    const [a, b] = [alkene("C", "C", "Br", "Cl"), alkene("C", "C", "Cl", "Br")];
+    expect(laid(moved(a), b).doubles).toBeUndefined();
+    expect(otherWayRound(a, b, [0, 1, 2, 3].map((i) => [i, i] as const).concat([[4, 5], [5, 4]] as const)).doubles).toEqual([]);
+    expect(laid(moved(alkene("Br", "C", "C", "Cl", 1)), alkene("Br", "C", "Cl", "C", 1)).doubles).toBeUndefined();
+  });
+
+  it("over the atoms chosen, what differs elsewhere is said too, and the pairs besides them are given", () => {
+    const by = laid(moved(alkene("Br", "C", "C", "Cl")), alkene("Br", "C", "Cl", "C"), [0, 1, 2]);
+    expect(by.pairs).toEqual([[0, 0], [1, 1], [2, 2]]);
+    expect(by.rest).toEqual([[3, 3], [5, 4], [4, 5]]);
+    expect(by.doubles).toEqual([[0, 1]]);
+    expect(by.rmsd).toBeLessThan(1e-9);
   });
 
   it("atoms in a line, or fewer than three: refused", () => {

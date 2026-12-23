@@ -12,7 +12,8 @@
  * - **Which way round**: a centre that holds its arrangement in space - a carbon with four groups, a sulfoxide's S - is paired so that its
  *   groups run the same way round in both. So an isopropyl's two methyls, or a CH2's two hydrogens, are never exchanged to make a number
  *   smaller: beside a stereocentre they are two kinds of group. Centres the two molecules hold opposite (`opposite`) are as few as can be:
- *   none for two conformers, every stereocentre for two enantiomers.
+ *   none for two conformers, every stereocentre for two enantiomers. Double bonds whose groups lie on the other side in one than in the
+ *   other are named likewise (`otherWayRound`): two E/Z isomers are one constitution, and can be laid on each other.
  *
  * Bond orders are compared where both molecules have them: a Kekulé structure as its aromatic form, a carboxylate's (a nitro's, a
  * phosphate's, an amidinium's) two bonds as one kind, a bond to a metal as a bond of whatever order. Where one has none (an XYZ file, a PDB
@@ -35,8 +36,11 @@ export type PairedStructure = {
   ordersUnknown?: boolean;
 };
 
-/** Atoms paired: each pair an atom of the first molecule and its partner in the second, by their places in the lists; what they were paired by; the second's centres the first holds the other way round; and whether every way there is was looked at. */
-export type Paired = { pairs: [number, number][]; basis: "same" | "shared"; opposite: number[]; searched: boolean };
+/** Atoms paired: each pair an atom of the first molecule and its partner in the second, by their places in the lists - those the fit is of, and the rest (`rest`), paired but not chosen; what they were paired by; the second's centres the first holds the other way round; and whether every way there is was looked at. */
+export type Paired = { pairs: [number, number][]; rest: [number, number][]; basis: "same" | "shared"; opposite: number[]; searched: boolean };
+
+/** What the first of two molecules, its atoms paired with the second's, holds the other way round than it: centres, and double bonds whose groups lie on the other side - as the second's atoms, by their places in its list. */
+export type OtherWayRound = { centres: number[]; doubles: [number, number][] };
 
 /** The most ways of pairing two molecules of one constitution that are all tried: the number a molecule's own ways onto itself are held to elsewhere. */
 const MOST_WAYS = 1000;
@@ -196,6 +200,50 @@ function oppositeIn(p: Graph, t: Graph, map: ArrayLike<number>): number[] {
     if (three.length < 3) continue;
     const w = wayRound(p, c, three);
     if (w && w * wayRound(t, map[c], three.map((k) => map[k])) < 0) out.push(c);
+  }
+  return out;
+}
+
+/** How nearly in one plane the groups at the two ends of a double bond must lie, on one side or on opposite ones, for the side to be told: the cosine of the angle between them, seen along the bond - 60 degrees. */
+const ONE_SIDE = 0.5;
+
+/** Whether an atom at one end of a bond and one at the other lie on one side of it (1) or on opposite ones (-1), seen along it; 0 where that cannot be told. */
+function sideOf(g: Graph, [a, b]: readonly [number, number], x: number, y: number): 1 | -1 | 0 {
+  const way = (from: number, to: number): V3 => [g.at[to][0] - g.at[from][0], g.at[to][1] - g.at[from][1], g.at[to][2] - g.at[from][2]];
+  const dot = (u: V3, v: V3) => u[0] * v[0] + u[1] * v[1] + u[2] * v[2];
+  const axis = way(a, b);
+  const off = (v: V3): V3 => {
+    const k = dot(v, axis) / (dot(axis, axis) || 1);
+    return [v[0] - k * axis[0], v[1] - k * axis[1], v[2] - k * axis[2]];
+  };
+  const [u, v] = [off(way(a, x)), off(way(b, y))];
+  const [lu, lv] = [Math.sqrt(dot(u, u)), Math.sqrt(dot(v, v))];
+  // (a group in line with the bond - an allene's, an alkyne's - is on neither side)
+  if (lu < 0.3 || lv < 0.3) return 0;
+  const cos = dot(u, v) / (lu * lv);
+  return Math.abs(cos) < ONE_SIDE ? 0 : cos > 0 ? 1 : -1;
+}
+
+/** The double bonds of `p` whose groups a pairing takes onto groups of `t` on the other side: none where an end holds two groups alike, which are on both. */
+function doublesOpposite(p: Graph, t: Graph, map: ArrayLike<number>): [number, number][] {
+  const out: [number, number][] = [];
+  let kinds: Int32Array | undefined;
+  const groupAt = (end: number, other: number): number | null => {
+    const groups = [...p.near[end].keys()].filter((k) => k !== other);
+    if (groups.length > 1) {
+      kinds ??= kindsOf(p, p, false)!.p;
+      if (kinds[groups[0]] === kinds[groups[1]]) return null;
+    }
+    return groups.find((k) => map[k] >= 0) ?? null;
+  };
+  for (let a = 0; a < p.of.length; a++) {
+    if (map[a] < 0) continue;
+    for (const [b, order] of p.near[a]) {
+      if (b < a || map[b] < 0 || order % IN_A_RING !== 2 || t.near[map[a]].get(map[b])! % IN_A_RING !== 2) continue;
+      const [x, y] = [groupAt(a, b), groupAt(b, a)];
+      if (x === null || y === null) continue;
+      if (sideOf(p, [a, b], x, y) * sideOf(t, [map[a], map[b]], map[x], map[y]) < 0) out.push([a, b]);
+    }
   }
   return out;
 }
@@ -729,6 +777,7 @@ export function boundAlike(first: PairedStructure, second: PairedStructure, by: 
   const fixes = (g: Graph, map: ArrayLike<number>, measured: readonly number[]) => fixesTurn(measured.filter((k) => map[k] >= 0).map((k) => point(g.at[k])));
   const said = (p: Graph, t: Graph, map: ArrayLike<number>, measured: readonly number[], basis: Paired["basis"], searched: boolean): Paired => ({
     pairs: measured.flatMap((k): [number, number][] => (map[k] >= 0 ? [[t.of[map[k]], p.of[k]]] : [])),
+    rest: chosen ? p.of.flatMap((j, k): [number, number][] => (map[k] >= 0 && !chosen.has(j) ? [[t.of[map[k]], j]] : [])) : [],
     basis,
     opposite: oppositeIn(p, t, map).map((k) => p.of[k]),
     searched,
@@ -788,4 +837,23 @@ export function boundAlike(first: PairedStructure, second: PairedStructure, by: 
   if (!chosen || (whole && whole.pairs.length === chosenHeavy.length)) return whole;
   const alone = tried(within(p, chosenHeavy));
   return alone && (!whole || alone.pairs.length > whole.pairs.length) ? alone : whole;
+}
+
+/**
+ * What the first of two molecules holds the other way round than the second, its atoms paired with the second's as `pairs` say: as they
+ * stand in the coordinates given, so that a molecule changed since it was paired is judged as it is now. Double bonds are known where both
+ * have their bonds' orders. `among`, the atoms of each that take part, as `PairedBy` has them.
+ */
+export function otherWayRound(first: PairedStructure, second: PairedStructure, pairs: readonly (readonly [number, number])[], among: Omit<PairedBy, "on"> = {}): OtherWayRound {
+  const orders = !first.ordersUnknown && !second.ordersUnknown;
+  const hydrogens = pairs.some(([, j]) => isHydrogen(second.atoms[j].el));
+  const all = (s: PairedStructure) => s.atoms.map((_, i) => i);
+  const [p, t] = [graphOf(second, among.second ?? all(second), hydrogens, orders), graphOf(first, among.first ?? all(first), hydrogens, orders)];
+  const [inP, inT] = [new Map(p.of.map((i, k) => [i, k])), new Map(t.of.map((i, k) => [i, k]))];
+  const map = new Int32Array(p.of.length).fill(-1);
+  for (const [i, j] of pairs) {
+    const [k, l] = [inP.get(j), inT.get(i)];
+    if (k !== undefined && l !== undefined) map[k] = l;
+  }
+  return { centres: oppositeIn(p, t, map).map((k) => p.of[k]), doubles: orders ? doublesOpposite(p, t, map).map(([a, b]): [number, number] => [p.of[a], p.of[b]]) : [] };
 }

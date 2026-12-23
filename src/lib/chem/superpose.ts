@@ -14,7 +14,7 @@
  */
 import { alignedChains, type AlignedChains, type ChainKind, type ChainStructure } from "./align";
 import { chainRuns, isWater } from "./biopolymer";
-import { boundAlike, type PairedStructure } from "./pairing";
+import { boundAlike, otherWayRound, type PairedStructure } from "./pairing";
 import { apart, carried, fitted, fixesTurn, rmsdOver, type Fit, type Point, type RigidMove } from "./rigidFit";
 
 /** How far apart a chain's paired atoms lie, at most, to be kept in its fit, in ångströms. */
@@ -33,6 +33,8 @@ export type Superposition = {
   move: RigidMove;
   /** The atoms the fit is of: each of the one that moves, and its partner in the one that stays. */
   pairs: [number, number][];
+  /** Pairs the fit is not of, as `pairs`: atoms that correspond but were not chosen; in a chain, those left out for lying further apart than `APART`. */
+  rest: [number, number][];
   /** The root-mean-square distance between the atoms of `pairs`, laid on each other, in ångströms. */
   rmsd: number;
   basis: Basis;
@@ -40,6 +42,8 @@ export type Superposition = {
   searched: boolean;
   /** Centres of the one that stays that the other holds the other way round, where there are any. */
   opposite?: number[];
+  /** Double bonds of the one that stays whose groups the other has on the other side - two E/Z isomers -, each as its two atoms, where there are any. */
+  doubles?: [number, number][];
   /** The one is the other's mirror image with no centre the other way round - two conformers, as a rule: reflected, it would lie on it within `MIRRORED`, and turned it does not. */
   mirror?: true;
   /** Chains': their kind and ids - the one that moves first -, how many residues were aligned and how many of them are identical; whether the fit is of their backbone atoms or of the atoms chosen; and the RMSD over every pair before any was left out (`APART`). */
@@ -83,7 +87,7 @@ export function fittedWithin(from: readonly Point[], to: readonly Point[], most 
 }
 
 /** The atoms of an entry that are neither a chain's, which its sequence pairs, nor water's: its ligands and ions. Every atom, of a molecule that has no chains. */
-function boundAtoms(s: Superposed): number[] | undefined {
+export function boundAtoms(s: Superposed): number[] | undefined {
   const bp = s.biopolymer;
   if (!bp) return undefined;
   const inChain = new Set(chainRuns(bp, s.atoms).flatMap((r) => r.residues));
@@ -95,7 +99,7 @@ export function superposedPairs(moves: Pick<Superposed, "atoms">, stays: Pick<Su
   const [from, to] = [pairs.map(([i]) => moves.atoms[i]), pairs.map(([, j]) => stays.atoms[j])];
   if (!fixesTurn(from) || !fixesTurn(to)) return { none: "in a line" };
   const fit = fitted(from, to);
-  return { move: moveOf(fit), pairs: pairs.map(([i, j]) => [i, j]), rmsd: rmsdOver(fit, from, to), basis: "picked", searched: true };
+  return { move: moveOf(fit), pairs: pairs.map(([i, j]) => [i, j]), rest: [], rmsd: rmsdOver(fit, from, to), basis: "picked", searched: true };
 }
 
 const moveOf = ({ q, from, to }: RigidMove): RigidMove => ({ q, from, to });
@@ -116,7 +120,16 @@ function superposedMolecules(moves: Superposed, stays: Superposed, on?: readonly
     mirror = !!other && !("none" in other) && other.rmsd <= MIRRORED;
   }
   if (mirror && paired.opposite.length) return { none: "mirror images" };
-  return { ...laid, basis: paired.basis, searched: paired.searched, ...(paired.opposite.length ? { opposite: paired.opposite } : {}), ...(mirror ? { mirror } : {}) };
+  const { doubles } = otherWayRound(moves, stays, [...paired.pairs, ...paired.rest], by);
+  return {
+    ...laid,
+    rest: paired.rest,
+    basis: paired.basis,
+    searched: paired.searched,
+    ...(paired.opposite.length ? { opposite: paired.opposite } : {}),
+    ...(doubles.length ? { doubles } : {}),
+    ...(mirror ? { mirror } : {}),
+  };
 }
 
 /** The atoms chosen in a chain, each with the atom of its name in the residue its own is aligned with: null where one has none, its residue's partner being another kind of residue, or where only backbone atoms were chosen, which stand for their residues. */
@@ -156,9 +169,11 @@ function superposedChains(moves: Superposed, stays: Superposed, on?: readonly nu
   const every = rmsdOver(fitted(from, to), from, to);
   const { fit, kept } = fittedWithin(from, to, chosen ? Infinity : APART);
   const pick = (ps: readonly Point[]) => kept.map((k) => ps[k]);
+  const within = new Set(kept);
   return {
     move: moveOf(fit),
     pairs: kept.map((k) => atoms[k]),
+    rest: atoms.filter((_, k) => !within.has(k)),
     rmsd: rmsdOver(fit, pick(from), pick(to)),
     basis: "sequence",
     searched: true,
@@ -179,3 +194,6 @@ export function superposed(moves: Superposed, stays: Superposed, on?: readonly n
   }
   return superposedMolecules(moves, stays, on);
 }
+
+/** Several structures, each laid on the one that stays by itself: no mean of them is made, which no file would hold. */
+export const superposedEach = (moves: readonly Superposed[], stays: Superposed): (Superposition | NoSuperposition)[] => moves.map((m) => superposed(m, stays));
