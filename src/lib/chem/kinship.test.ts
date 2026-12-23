@@ -117,10 +117,12 @@ describe("whether two sequences are more alike than chance makes them", () => {
     const kindred = numbers(101);
     const head = drawn(kindred, 60, LETTERS);
     expect(asked("protein", head + drawn(kindred, 60, ...HEPTAD), kin(kindred, head, 0.4) + drawn(kindred, 60, ...HEPTAD))).toBe("sure");
-    // (and between two tags, relatives' too few to say so)
-    const tagged = numbers(130);
-    const few = drawn(tagged, 30, LETTERS);
-    expect(asked("protein", TAG + few + "LEHHHHHH", TAG + kin(tagged, few, 0.6) + "LEHHHHHH")).toBe("ends");
+    // (and what lies between two tags, a relative's: enough to say so, or too little)
+    for (const [seed, n, kept, is] of [[102, 28, 0.8, "sure"], [130, 30, 0.6, "ends"]] as const) {
+      const tagged = numbers(seed);
+      const few = drawn(tagged, n, LETTERS);
+      expect(asked("protein", TAG + few + "LEHHHHHH", TAG + kin(tagged, few, kept) + "LEHHHHHH"), `${n}`).toBe(is);
+    }
   }, 60_000);
 
   it("not by a part under half of either, unless that is plainly the same", () => {
