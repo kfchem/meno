@@ -63,6 +63,8 @@ export type PythonPlugin = ReaderBase &
     roleTries: readonly RoleId[];
     /** Of those, the roles whose search gives another set of tries for each draw Meno asks for, so that it can ask in rounds (`draw`: lib/plugins/manifest `RoleDecl.draws`). */
     roleDraws: readonly RoleId[];
+    /** Of those that take a number of tries, the roles whose search takes a share of them free of its own rules for torsions, where any does: Meno always asks it so (lib/plugins/searchFree; lib/plugins/manifest `RoleDecl.free`). */
+    roleFree?: readonly RoleId[];
     /** The looks it can make for a role, by role, where it declares any (Render: docs/RENDER.md). */
     roleLooks: Partial<Record<RoleId, readonly LookDecl[]>>;
     /** The motions it makes of a film for a role, by role, where it declares any (Render: docs/RENDER.md). */
@@ -134,6 +136,7 @@ export const pluginOf = (m: Manifest): Plugin => {
     roleOptions: Object.fromEntries(m.roles.filter((r) => r.options.length).map((r) => [r.role, r.options])),
     roleTries: m.roles.filter((r) => r.tries).map((r) => r.role),
     roleDraws: m.roles.filter((r) => r.tries && r.draws).map((r) => r.role),
+    ...(m.roles.some((r) => r.tries && r.free) ? { roleFree: m.roles.filter((r) => r.tries && r.free).map((r) => r.role) } : {}),
     roleLooks: Object.fromEntries(m.roles.filter((r) => r.looks?.length).map((r) => [r.role, r.looks!])),
     roleMotions: Object.fromEntries(m.roles.filter((r) => r.motions?.length).map((r) => [r.role, r.motions!])),
     rolePrograms: Object.fromEntries(m.roles.filter((r) => r.programs.length).map((r) => [r.role, r.programs])),

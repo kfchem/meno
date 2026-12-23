@@ -1375,7 +1375,8 @@ blocks - chem/menoIsomers, foundation part 13), and Meno counts its
 stereoisomers (lib/chem/isomers `isomersOf`); `stereoisomers` makes each,
 given whole, or says it cannot be made in 3D - a structure with AND or OR
 groups, its halves, as the toolkit turns them; `conformers` makes each stereoisomer asked for
-(ETKDG, then MMFF94 or UFF, on every core - a metal complex held as Meno
+(ETKDG, half the tries free of its rules for torsions, then MMFF94 or UFF,
+on every core - a metal complex held as Meno
 works it out, `lib/chem/metalHolds.ts`, sent as `holds`: its bonds
 embedded at their covalent lengths and the metal typed for UFF, or, where
 UFF has no type for it, a lighter metal of its group standing in, its

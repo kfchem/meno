@@ -2271,6 +2271,36 @@ describe("a plugin's conformer search, and its duplicates", () => {
     expect(m.frames).toHaveLength(1);
   });
 
+  it("asks a search run as jobs for half its tries free of its own rules for torsions, with each molecule, where its plugin takes them so - and as it was where not", async () => {
+    const search = PLUGINS.find((p) => p.id === "sketchkit") as unknown as { roleFree?: readonly string[] };
+    const was = search.roleFree;
+    try {
+      for (const [takes, said] of [
+        [["conformers"], { free: 0.5 }],
+        [undefined, {}],
+      ] as const) {
+        search.roleFree = takes;
+        jobs.clear();
+        next = 1;
+        worker.prepare.mockClear();
+        const { st } = editor();
+        const step = st().addStep("conformers", "sketchkit", 10, 20);
+        st().connect({ set: st().sets[0].id }, step);
+        const ran = st().runStep(step);
+        await settle();
+        await settle();
+        const [, [entry]] = worker.prepare.mock.calls[0] as unknown as [string, { count?: number; free?: number }[]];
+        expect(entry.count).toBeGreaterThan(0);
+        expect("free" in entry ? { free: entry.free } : {}).toEqual(said);
+        Object.assign(jobs.get(idOf(1))!, { state: "done", started: 1000, ended: 9000, files: { "tbopt.log": "-5.0705" } });
+        await st().lookAtJobs();
+        await ran;
+      }
+    } finally {
+      search.roleFree = was;
+    }
+  });
+
   it("says a step of Meno's own kind a plugin was said to do is Meno's, to be added again, before it asks it anything (a workspace's step from before)", async () => {
     const { doc, st } = editor();
     doc.edit("water", (d) => addMolecule3d(d, { ...d.molecules3d![0], at: { x: 1, y: 1 } }));

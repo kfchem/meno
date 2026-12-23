@@ -1,6 +1,6 @@
 /**
  * A drawn structure made in 3D: its conformers, by the plugin that fills
- * that role (RDKit's: ETKDG, then MMFF94), set on the page as a molecule in
+ * that role (RDKit's: embedded, then minimised in MMFF94), set on the page as a molecule in
  * 3D that rises out of the drawing - laid over it at first, turned to match
  * it - and comes to rest beside it, tied to it atom by atom
  * (docs/WORKSPACE.md, stage 2).

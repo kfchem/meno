@@ -217,6 +217,13 @@ export type RoleDecl = {
    * role's alone, with `tries`.
    */
   draws?: true;
+  /**
+   * Its conformer search takes a share of its tries free of any rule of its
+   * own that keeps a torsion from a form it can have - an amide's cis, a
+   * diene's gauche - where Meno asks for it (`free`, from 0 to 1), which it
+   * always does (./searchFree): the conformers role's alone, with `tries`.
+   */
+  free?: true;
   /** The looks it makes, each declared in full, where the role has looks (Render: docs/RENDER.md); none declared, none said. */
   looks?: LookDecl[];
   /** The motions it makes of a film, each declared in full, where the role has them (Render); none declared, none said. */
@@ -1162,6 +1169,7 @@ export function acceptManifest(raw: unknown): Manifest | null {
             options: "options" in ROLES[r.role] ? acceptOptions(r.options) : [],
             ...(r.role === "conformers" && r.tries === true ? { tries: true as const } : {}),
             ...(r.role === "conformers" && r.tries === true && r.draws === true ? { draws: true as const } : {}),
+            ...(r.role === "conformers" && r.tries === true && r.free === true ? { free: true as const } : {}),
             ...(looks.length ? { looks } : {}),
             ...(motions.length ? { motions } : {}),
             ...(unsure ? { unsure } : {}),

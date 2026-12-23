@@ -176,6 +176,14 @@ describe("a plugin's manifest", () => {
     ]);
     for (const role of [{ role: "conformers", draws: true }, { role: "conformers", tries: true, draws: "yes" }])
       expect(acceptManifest({ ...good, reads: [], kinds: [], roles: [role] })?.roles?.[0]).not.toHaveProperty("draws");
+    // (one whose tries can be free of its own rules for torsions: said with tries, on the conformers role alone, as true - Meno always asks it so)
+    const free = [{ role: "conformers", tries: true, free: true }, { role: "smiles", tries: true, free: true }];
+    expect(acceptManifest({ ...good, reads: [], kinds: [], roles: free })?.roles).toEqual([
+      { role: "conformers", programs: [], options: [], tries: true, free: true },
+      { role: "smiles", programs: [], options: [] },
+    ]);
+    for (const role of [{ role: "conformers", free: true }, { role: "conformers", tries: true, free: "yes" }])
+      expect(acceptManifest({ ...good, reads: [], kinds: [], roles: [role] })?.roles?.[0]).not.toHaveProperty("free");
     // (a role it does by running a program: the program by name - never a path - each once)
     const render = [{ role: "render", programs: ["lumen", "../bin/sh", "/usr/bin/lumen", "lumen"] }];
     expect(acceptManifest({ ...good, reads: [], kinds: [], roles: render })?.roles).toEqual([{ role: "render", programs: ["lumen"], options: [] }]);

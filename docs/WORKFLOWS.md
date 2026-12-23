@@ -2422,7 +2422,11 @@ after it; no output of a real run is kept in the repository.
 Decided while building it, for the maintainer to confirm:
 
 - **RDKit's conformer search in a step is the one *3D structures* makes
-  on the canvas** - ETKDG v3, then MMFF94, MMFF94s or UFF - with the same
+  on the canvas** - embedded by ETKDG v3, and half the tries free of its
+  rules for torsions, so that a cis amide or an E ester is tried as any
+  other form is (PLUGINS.md, *No rule of the plugin's leaves a conformer
+  out*), then
+  MMFF94, MMFF94s or UFF - with the same
   options, starting from those chosen in Settings, *Chemistry*, on its *3D* card
   (2026-10-13), run as a job: RDKit's own Python runs a script of the plugin's
   on the molecule written into the job's folder, so that a long search
