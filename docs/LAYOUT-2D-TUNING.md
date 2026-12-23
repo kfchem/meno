@@ -368,6 +368,15 @@ measured against the checkout it started from as "Measuring a change" in
     (`closedRound`) is settled at every try, from its best angles: on which
     side a cytochalasin's phenyl lies hangs on the last digits, and closed
     the quicker way cytochalasin B's went to the worse one.
+- **A cage in a macrocycle.** Over the same lists 61 systems have a cage
+  that a macrocycle runs through. The 52 with a fault that this way takes
+  away are drawn by it, the other nine as before: five came out as good
+  either way, four worse this way - judged by the counts
+  (`clearlyBetter`), never by the cage. `CAGE_RING_MOST` (`cageInRing.ts`),
+  8: the largest ring that is one of a cage's own. One bond of a cage
+  behind another is what a bridge is, so other sides are looked at from
+  two on (`engine.ts` `clearerSides`): from one, halichondrin B's is
+  weighed against others for nothing.
 - **A run must be judged whole.** Closed for its own angles alone, the run
   of halichondrin B's kind went round its cage and shut it in, every angle
   good: the atoms gone round are weighed with it. And what the run carries

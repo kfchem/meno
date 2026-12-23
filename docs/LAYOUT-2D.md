@@ -286,8 +286,8 @@ they hang from.
 - **A macrocycle gives to its small rings where its drawing has a fault,
   and only there**: a macrocycle on the lattice has 120 degrees at every
   atom, and a small ring on it is fitted to that - a tetrahydrofuran it
-  runs through is 12 degrees out of shape there (halichondrin B's,
-  ivermectin's), up to 19 on an odd ring of thirteen. A reader takes that
+  runs through is 12 degrees out of shape there (ivermectin's), up to 19
+  on an odd ring of thirteen. A reader takes that
   for a regular ring, and the drawing stands upright, so it is kept. Where
   the finished drawing has a fault a reader cannot miss (`engine.ts`
   `ringFaults`) - a ring of five or six that has lost its shape, more than
@@ -299,9 +299,7 @@ they hang from.
   (`LayoutInput.largeRingGives`), and that drawing is kept only where it
   takes such a fault away and is no worse on any other (`givenWay`).
   Two pyrans two atoms apart on a ring of fifteen are one of them bent in
-  by 58 degrees on the lattice, and both regular so; a relative of
-  halichondrin B whose run is two atoms longer has an atom of its cage on
-  another, and none so. How it gives:
+  by 58 degrees on the lattice, and both regular so. How it gives:
   - *Its ways* (`ringSystem.ts` `smallRegular`): the macrocycle takes the
     angle a small ring sets (`ringClasses.ts` `anglesOwn`) - at the middle
     atom of three it runs through, the ring's own, 108 degrees in a
@@ -341,6 +339,41 @@ they hang from.
     all on one side of a line through it, where no wedge on it would read,
     is never taken. Where no chain closes so, the run is searched as it is
     without.
+- **A cage in a macrocycle is drawn as the cage is alone, where the
+  drawing has a fault otherwise** (`cageInRing.ts`; `engine.ts`
+  `cageAsAlone`): halichondrin B's ketal of four rings with the pyran
+  fused on it, a trichothecene's rings in verrucarin A. Drawn as one
+  system with its macrocycle, such a cage had to follow the macrocycle's
+  outline: a bond of it 2.9 long across the drawing, atoms of it on top
+  of others' labels. Alone it has a drawing of its own, from its solid
+  (*Cages*, below), and a reader knows it by that one. So where the
+  finished drawing has a fault (`faultsSeen`: what `ringFaults` counts,
+  and a label on a label or on a bond), the molecule is laid out once more
+  this way, and that drawing kept only where it is no worse on any count
+  and better on one (`clearlyBetter`). Sorangicin A's and pectenotoxin 2's
+  cages, flat with no fault, stay so. How it goes:
+  - *The block* (`cageBlock`): the system's one macrocycle is cut open at
+    a single bond as far from its small rings as there is, between two
+    atoms neither of which is a stereocentre or in a small ring; the cage
+    and the small rings joined to it are then a system of their own. A
+    system of two macrocycles, or one with no such bond, is drawn as
+    before.
+  - *Its drawing* is what `layoutSystem` gives that system, by the rules
+    every cage is drawn by, its marks and its depth with it; and the
+    macrocycle is closed round it as a run from a block of rings is
+    (above). The whole system is then turned and turned over as a flat one
+    is, by what hangs from it: halichondrin B's cage lies on the left, its
+    long chain running to the right.
+  - *Its side* (`clearerSides`): where two bonds of the cage or more pass
+    behind others as it is drawn alone, the other sides of its solid
+    (`cage.ts` `cageSides`) with every centre as given are looked at, and
+    those with the fewest such bonds offered, the measure of the whole
+    drawing choosing. Halichondrin C has an OH on the cage that
+    halichondrin B has not, and alone it is seen from another side for it;
+    so both are seen from the same.
+  - *Its forms* (cageForms) are not looked for where one of its rings has
+    seven or eight atoms: such a ring takes none, and the search took
+    longer than all the rest.
 - **Two small rings and a macrocycle at one atom**: where an atom is in
   a macrocycle and in two small rings that share a side - a
   cytochalasan's isoindolone, its six on a side of the ring of eleven,

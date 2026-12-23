@@ -24,6 +24,8 @@ const satratoxinH = "CC1=CC2C3(CC1)COC(=O)/C=C/4\\CCOC(C4O)(C=CC=CC(=O)OC5C3(C6(
 const roridinA = "C[C@@H]1CCO[C@H](/C=C/C=C\\C(=O)O[C@@H]2C[C@@H]3[C@]4([C@]2([C@]5(CCC(=C[C@H]5O3)C)COC(=O)[C@H]1O)C)CO4)[C@@H](C)O";
 const sorangicinA = "C[C@H]1[C@H]2C/C=C/[C@H]3[C@@H]([C@H]4C[C@@H](O3)[C@H](O4)/C=C/C=C\\C=C/C(=O)O[C@H]5C=C[C@H](C/C=C/CC/C=C/[C@@H]([C@@H]([C@H](O2)C[C@@H]1O)O)O)O[C@H]5/C(=C/[C@H](C)CCCCC(=O)O)/C)C";
 const pectenotoxin2 = "C[C@@H]1CCO[C@@]([C@@H]1O)([C@@H]2C[C@@H]3[C@H](O2)/C=C/C(=C/[C@@H](C[C@]4(CC[C@@H](O4)[C@]56CC[C@](O5)(C[C@@H](O6)[C@@H]7C(=O)C[C@@](O7)([C@H]([C@@H]8CC[C@]9(O8)CCC[C@H](O9)[C@H](C(=O)O3)C)O)C)C)C)C)/C)O";
+const pinnatoxinA = "C[C@H]1C[C@]23CCC(=C[C@@H]2[C@H]4[C@H]5[C@@H]([C@@H](C[C@@](O4)(O5)C[C@H]6CCC[C@]7(O6)CC[C@@]8(O7)[C@](CC[C@H](O8)CC(=C)CCCC3=NC[C@@H]1C)(C)O)C)O)C(=O)O";
+const abyssomicinC = "C[C@H]1C[C@H](C(=O)C2=C3[C@]4(CC(C(O3)C(C4/C=C\\C1=O)O)C)OC2=O)C";
 
 const NONE = { overlaps: 0, crossings: 0, clashes: 0, misshapenRings: 0, wrongDoubles: 0 };
 const faultsOf = (input: LayoutInput, d: Layout2D) => {
@@ -57,6 +59,19 @@ describe("a cage that a large ring runs through", () => {
     expect(it.open.input.bonds.length).toBe(input.bonds.length - 1);
     expect(it.open.input.atoms).toEqual(input.atoms);
     expect(smallest(it.open.input)).toEqual([6, 6]);
+    // (the chain's nine and the two atoms at its other end, eleven in a row: cut at one of the two bonds in the middle of it)
+    const left = new Set(it.open.input.bonds.map((b) => key(b.a, b.b)));
+    const cut = input.bonds.find((b) => !left.has(key(b.a, b.b)))!;
+    const from = (a: number, to: number) => {
+      const near = perceive(it.open.input).neighbours;
+      let round = [a];
+      for (let step = 0; ; step++) {
+        if (round.includes(to)) return step;
+        round = [...new Set(round.flatMap((v) => near[v]))];
+      }
+    };
+    const far = [cut.a, cut.b].map((a) => Math.min(...it.atoms.map((b) => from(a, b))));
+    expect(Math.abs(far[0] - far[1])).toBeLessThan(2);
   });
 
   it("has the small rings joined to it with it: halichondrin B's cage of four rings and the pyran fused on it, seventeen atoms", () => {
@@ -166,6 +181,19 @@ describe("a molecule with a cage in a large ring keeps its drawing", () => {
     expect(notAsGiven(input, d)).toEqual([]);
     expect(mostApart(atoms, apartIn(input, d), apartIn(open.input, layout2D(open.input)))).toBeGreaterThan(1);
   }, measured(6000));
+});
+
+describe("a cage in a large ring drawn as it is alone with as many faults, or others", () => {
+  it.each([
+    ["pinnatoxin A, a crossing", pinnatoxinA, { crossings: 1, overlaps: 0 }],
+    ["abyssomicin C, three", abyssomicinC, { crossings: 3, overlaps: 0 }],
+  ])("is drawn as before: %s", (_name, smiles, faults) => {
+    const input = fromSmiles(smiles);
+    const d = layout2D(input);
+    const { open, atoms } = cageIn(input)!;
+    expect(faultsOf(input, d)).toMatchObject(faults);
+    expect(mostApart(atoms, apartIn(input, d), apartIn(open.input, layout2D(open.input)))).toBeGreaterThan(1);
+  }, measured(4500));
 });
 
 describe("cagesOf", () => {
