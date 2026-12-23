@@ -29,6 +29,7 @@ import type { Axial, Cumulated } from "../layout/stereo";
 import type { Radical } from "./molecule";
 import { aromaticForm } from "./perception/aromatic";
 import { hydrogensFolded, metalHydrogensDrawn, plainHydrogenAtoms } from "./perception/fold";
+import { partsOf } from "./perception/parts";
 import { endsShared, unchargedEnds } from "./perception/chalcogenEnds";
 import { blanksOf, filledIn, valuesOf } from "./perception/stereo/units";
 import { smallRingSidesDropped } from "./perception/stereo/candidates";
@@ -192,17 +193,53 @@ export type Place = GivenPlace | { kind: "axis" | "cumulated"; ends: readonly [n
 /**
  * Which configurations given in `input` set something - its units (foundation part 13): turned over (`waysAt`), the structure writes
  * another identity. One that sets nothing (a wedge at an isopropyl's CH, a cis or trans drawn on a CH=C(CH3)2) writes the same; where
- * none is given, nothing is set. The structure as drawn is written once, on the first ask; each ask writes it turned. Where a search
+ * none is given, nothing is set. Each is asked of its own molecule (`ownPlace`), written as drawn once, on the first ask; each ask writes it turned. Where a search
  * was not complete two texts may be one structure, so a place is then taken to set something: never the other way. A place not given
  * is asked of `waysAt` - each sense of it written - as the page's menu asks it (chem/candidatesDrawn), off the drawing's thread.
  */
 export function unitsOf(input: IdentityInput): (place: Place) => boolean {
-  let drawn: string | null = null;
+  const of = ownPlace(input);
+  const drawn = new Map<IdentityInput, string>();
+  return (whole) => {
+    const found = of(whole);
+    if (!found) return false;
+    const { own, place } = found;
+    const ways = waysAt(own, place);
+    if (ways.length !== 2 || ways[0] !== own) return false;
+    let text = drawn.get(own);
+    if (text == null) drawn.set(own, (text = identity(own).text));
+    return identity(ways[1]).text !== text;
+  };
+}
+
+/**
+ * The molecule or ion of `input` a place is in, alone (perception/parts), with the place in it; null where it is in none. What a
+ * configuration sets is a question of its own molecule, whatever stands beside it, and is asked of that alone. A structure with AND or
+ * OR groups, which may hold centres of several molecules, or with a metal whose ligands are not stated, is asked whole.
+ */
+export function ownPlace(input: IdentityInput): (place: Place) => { own: IdentityInput; place: Place } | null {
+  const parts = input.groups?.length || notStated(input) ? [] : partsOf(input);
+  if (parts.length < 2) return (place) => ({ own: input, place });
+  // (each atom's part, and its place in it; and each bond's, axis's and run's place in its part, which holds them in the whole's order)
+  const part = new Int32Array(input.atoms.length);
+  const at = new Int32Array(input.atoms.length);
+  parts.forEach(({ atoms }, k) => atoms.forEach((a, i) => ((part[a] = k), (at[a] = i))));
+  const placed = (firsts: readonly number[]) => {
+    const n = parts.map(() => 0);
+    return firsts.map((a) => ({ k: part[a], i: n[part[a]]++ }));
+  };
+  const listed = {
+    bond: placed(input.bonds.map((b) => b.a)),
+    axis: placed((input.axes ?? []).map((x) => x.atoms[0])),
+    cumulated: placed((input.cumulated ?? []).map((x) => x.atoms[0])),
+  };
   return (place) => {
-    const ways = waysAt(input, place);
-    if (ways.length !== 2 || ways[0] !== input) return false;
-    drawn ??= identity(input).text;
-    return identity(ways[1]).text !== drawn;
+    if ("ends" in place) {
+      const [e, f] = place.ends;
+      return part[e] === part[f] ? { own: parts[part[e]].own, place: { ...place, ends: [at[e], at[f]] } } : null;
+    }
+    const found = place.kind === "centre" ? { k: part[place.at], i: at[place.at] } : listed[place.kind][place.at];
+    return found && parts[found.k] ? { own: parts[found.k].own, place: { kind: place.kind, at: found.i } } : null;
   };
 }
 
