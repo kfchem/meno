@@ -266,7 +266,7 @@ import { outputKindIn } from "../../../lib/calc/probe";
 import { NotRead } from "../../../lib/calc/read";
 import { Elapsed } from "../../controls/Elapsed";
 import { goesOnSaid } from "./lookUpUnderWay";
-import { groupTyped, namedDrawn, putDownFound, putDownSmiles, templateTyped } from "./utils/quickAddSmiles";
+import { groupTyped, namedDrawn, putDownFound, putDownSmiles, templateTyped, whileOpen } from "./utils/quickAddSmiles";
 import { newmanDrawing } from "./projections/newman";
 import { isProjection, onlyStandardSugarChairs } from "./projections/projection";
 import { FUSE_WAYS, fusedOn } from "./projections/fuse";
@@ -2549,7 +2549,8 @@ function WorkspaceContent({
             onSmiles={async (smiles) => {
               // (read by Meno's own reader and drawn by its engine - there, selected, as a paste is; nothing, should this Quick Add
               // have gone while it was read: utils/quickAddSmiles)
-              const read = await smilesArriving(smiles, style);
+              const read = await whileOpen(store, quickAdd, (signal) => smilesArriving(smiles, style, "refuse", signal));
+              if (!read) return;
               // (and the stereo it leaves open, said as a paste of it says it - about the centres, by the atoms it put down - and what
               //  its marks state that the drawing does not show)
               const had = new Set(store.getState().model.atoms.map((a) => a.id));

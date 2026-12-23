@@ -40,6 +40,25 @@ export function putDownSmiles(store: { getState(): EditorState }, asked: EditorS
 }
 
 /**
+ * What is read for the Quick Add `asked` (`make`) while it is open: with it gone - Escape, a press elsewhere, another opened - nobody
+ * waits for it any more, and it is dropped (null; lib/work/keptWorker `LetGo`), not worked at to its end.
+ */
+export async function whileOpen<T>(store: Pick<FoundStore, "getState" | "subscribe">, asked: EditorState["quickAdd"], make: (signal: AbortSignal) => Promise<T>): Promise<T | null> {
+  const gone = new AbortController();
+  const off = store.subscribe((st) => {
+    if (st.quickAdd !== asked) gone.abort();
+  });
+  try {
+    return await make(gone.signal);
+  } catch (e) {
+    if (gone.signal.aborted) return null;
+    throw e;
+  } finally {
+    off();
+  }
+}
+
+/**
  * A compound found by a name looked up from Quick Add (`asked`, the Quick
  * Add it was asked in), put down where that Quick Add was opened. With that
  * Quick Add still open, as a SMILES read is (`putDownSmiles`). Gone - a

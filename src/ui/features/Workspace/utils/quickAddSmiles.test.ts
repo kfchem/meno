@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import { createWorkspaceDocument } from "../document";
 import type { EditorState, Model, Molecule3D } from "../store/types";
-import { namedDrawn, putDownSmiles } from "./quickAddSmiles";
+import { namedDrawn, putDownSmiles, whileOpen } from "./quickAddSmiles";
 import { drawnFoot, freeRoomFor, pageBoxes } from "./freePlace";
 import { centredAt } from "./copyPaste";
 import { cycleThings, snapToCycles } from "./cycles";
@@ -44,6 +44,21 @@ describe("a SMILES typed in Quick Add", () => {
     expect(putDownSmiles(store, asked, ethanol())).toBe(true);
     expect(st().model.atoms).toHaveLength(3);
     expect(st().quickAdd).toBeNull();
+  });
+
+  it("is dropped with its Quick Add, the work on it let go of - and what goes wrong while it is open is told", async () => {
+    const { store, st } = editor();
+    const asked = opened(st);
+    let left = 0;
+    const forever = (signal: AbortSignal) => new Promise<Model>((_, fail) => signal.addEventListener("abort", () => (left++, fail(new Error("let go of")))));
+    const reading = whileOpen(store, asked, forever);
+    expect(left).toBe(0);
+    opened(st);
+    expect(await reading).toBeNull();
+    expect(left).toBe(1);
+    const again = st().quickAdd;
+    expect(await whileOpen(store, again, async () => ethanol())).toEqual(ethanol());
+    await expect(whileOpen(store, again, async () => Promise.reject(new Error("not read")))).rejects.toThrow("not read");
   });
 
   it("is not drawn should Quick Add go while it is read - Escape, a press elsewhere, another opened", () => {
