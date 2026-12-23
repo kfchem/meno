@@ -21,13 +21,13 @@ const calls = (spies: Record<string, ReturnType<typeof vi.fn>>) => Object.fromEn
 const pick = (set: ChoiceSet, name: string) => set.options.find((o) => o.name === name)!.pick();
 
 describe("a reaction arrow's choices", () => {
-  const spies = () => ({ setKind: vi.fn(), setHeads: vi.fn(), setFull: vi.fn(), setWeight: vi.fn() });
+  const spies = () => ({ setKind: vi.fn(), setHeads: vi.fn(), setFull: vi.fn(), setLonger: vi.fn(), setWeight: vi.fn() });
 
   it("say its kind, heads and line as they are, and each choice sets that alone", () => {
     const s = spies();
-    const [kind, heads, line] = arrowChoices({ kind: null, heads: 2, full: false, weight: "thin", ...s });
+    const [kind, heads, line] = arrowChoices({ kind: null, heads: 2, full: false, longer: "even", weight: "thin", ...s });
     expect([read(kind), read(heads), read(line)]).toEqual([
-      { now: "Reaction arrow", on: ["Reaction arrow"], names: ["Reaction arrow", "Equilibrium", "Retrosynthetic", "No reaction"] },
+      { now: "Reaction arrow", on: ["Reaction arrow"], names: ["Reaction arrow", "Equilibrium", "Retrosynthetic", "No reaction", "Dipole"] },
       { now: "At both ends", on: ["At both ends"], names: ["At the end", "At both ends"] },
       { now: "Thin", on: ["Thin"], names: ["Thin", "Regular", "Thick"] },
     ]);
@@ -41,13 +41,32 @@ describe("a reaction arrow's choices", () => {
     expect(calls(s)).toEqual({ setWeight: [["thick"]] });
   });
 
-  it("are half or full heads on an equilibrium, setting that alone; none on a retrosynthetic arrow", () => {
+  it("are half or full heads on an equilibrium, setting that alone; none on a retrosynthetic or a dipole arrow", () => {
     const s = spies();
-    const [, heads] = arrowChoices({ kind: "equilibrium", heads: 1, full: false, weight: "regular", ...s });
+    const [, heads] = arrowChoices({ kind: "equilibrium", heads: 1, full: false, longer: "even", weight: "regular", ...s });
     expect(read(heads)).toEqual({ now: "Half", on: ["Half"], names: ["Half", "Full"] });
     pick(heads, "Full");
     expect(calls(s)).toEqual({ setFull: [[true]] });
-    expect(arrowChoices({ kind: "retrosynthetic", heads: 1, full: false, weight: "regular", ...s }).map((c) => c.name)).toEqual(["Kind", "Line"]);
+    for (const kind of ["retrosynthetic", "dipole"] as const) expect(arrowChoices({ kind, heads: 1, full: false, longer: "even", weight: "regular", ...s }).map((c) => c.name)).toEqual(["Kind", "Line"]);
+  });
+
+  it("are which line of an equilibrium is the longer, setting that alone; none on any other arrow", () => {
+    const s = spies();
+    const sets = (kind: "equilibrium" | "retrosynthetic" | "noReaction" | "dipole" | null, longer: "even" | "forward" | "backward") => arrowChoices({ kind, heads: 1, full: false, longer, weight: "regular", ...s });
+    const names = ["Even", "Forward longer", "Backward longer"];
+    expect(sets("equilibrium", "even").map((c) => c.name)).toEqual(["Kind", "Heads", "Lengths", "Line"]);
+    expect(read(sets("equilibrium", "even")[2])).toEqual({ now: "Even", on: ["Even"], names });
+    expect(read(sets("equilibrium", "forward")[2])).toEqual({ now: "Forward longer", on: ["Forward longer"], names });
+    expect(read(sets("equilibrium", "backward")[2])).toEqual({ now: "Backward longer", on: ["Backward longer"], names });
+    for (const name of names) pick(sets("equilibrium", "even")[2], name);
+    expect(calls(s)).toEqual({ setLonger: [["even"], ["forward"], ["backward"]] });
+    for (const kind of [null, "retrosynthetic", "noReaction", "dipole"] as const) expect(sets(kind, "forward").map((c) => c.name)).not.toContain("Lengths");
+  });
+
+  it("pick the dipole arrow as any other kind", () => {
+    const s = spies();
+    pick(arrowChoices({ kind: null, heads: 1, full: false, longer: "even", weight: "regular", ...s })[0], "Dipole");
+    expect(calls(s)).toEqual({ setKind: [["dipole"]] });
   });
 });
 

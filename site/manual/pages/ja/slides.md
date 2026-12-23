@@ -56,7 +56,11 @@
 
 ## 矢印とサイクル {#arrows}
 
-「Arrow」を選び、クリックで矢印を配置するか、ドラッグで矢印を描きます。矢印を右クリックすると、「Kind」（「Reaction arrow」「Equilibrium」「Retrosynthetic」「No reaction」）、「Heads」、「Line」（「Thin」「Regular」「Thick」）、「Dashed line」、すべての矢印の外観を設定する「Arrow style…」を選べます。「Kind」「Heads」「Line」は、それぞれいまの設定を示す1行で表示され、クリックするとその下に選択肢が開きます。
+「Arrow」を選び、クリックで矢印を配置するか、ドラッグで矢印を描きます。矢印を右クリックすると、「Kind」（「Reaction arrow」「Equilibrium」「Retrosynthetic」「No reaction」「Dipole」）、「Heads」、「Line」（「Thin」「Regular」「Thick」）、「Dashed line」、すべての矢印の外観を設定する「Arrow style…」を選べます。「Kind」「Heads」「Line」は、それぞれいまの設定を示す1行で表示され、クリックするとその下に選択肢が開きます。
+
+平衡の矢印（「Equilibrium」）には「Lengths」もあり、「Even」「Forward longer」「Backward longer」から選べます。「Forward longer」では矢印の先端に向かう線が、「Backward longer」では始点に戻る線が長くなり、もう一方の線は短く表示されます。変わるのは矢印の外観だけで、反応の読み取られ方は変わりません。
+
+「Dipole」を選ぶと、始点側に横線が入り「+」のように見える双極子の矢印になります。分子や結合の横に配置して使います。この矢印は、どちらの端が負かを示しません。双極子の矢印には向きが逆の2つの慣習があるため、どちらに従うかを本文などに書いてください。この矢印は反応としては読み取られません。
 
 キャンバスの空白部分をダブルクリックして表示される項目から「Scheme」を選ぶと、「Plus」「Electron-pushing arrow」「Catalytic cycle」「Slide」「Print frame」が表示されます。「Plus」を選ぶと、ダブルクリックした位置に「+」が配置されます。「Electron-pushing arrow」では、まず矢印の始点となる原子か結合をクリックします。ボタンを離したままポインターを動かすと、矢印がポインターに追従します。終点となる原子か結合、または結合が生じる2つの原子の間をクリックすると、矢印が配置されます。キャンバスの空白部分をクリックするかEscapeを押すと、取り消されます。
 

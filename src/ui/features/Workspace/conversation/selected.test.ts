@@ -412,6 +412,8 @@ describe("dragged with the selection", () => {
     fire("pointerdown", 0, 0);
     dragSelection(store, toWorld, { x: 0, y: 0 }, () => {});
     // (the guides held off - Alt, or Cmd on a Mac: guided, its frame's right would line up with the structure's right, 0.25 short)
+    // (past a click's wobble, and back to 2 units to the right of where it was)
+    fire("pointermove", 10, 0, IS_MAC ? { metaKey: true } : { altKey: true });
     fire("pointermove", 4, 0, IS_MAC ? { metaKey: true } : { altKey: true });
     fire("pointerup", 4, 0);
     await nextTurn();
