@@ -17,13 +17,14 @@ import type { Model } from "../store/types";
 import { cardBlocks, cardRect } from "../pageGl/conversationCard";
 import { NO_ROOM } from "./change";
 import { setConnectionMaker } from "./connections";
-import { MAKING_3D, STOPPED_MAKING } from "./made3d";
+import { MAKING_3D } from "./made3d";
 import { setPrograms } from "./programs";
 import { scriptedModel } from "./scripted";
 import { placingFrameOf } from "./scope";
 import { NO_SUCH } from "./tools";
 import { pdfRoom } from "../../../../lib/pdf/layout";
 import { entryOf, pageMoved, toolsFor } from "./table";
+import { stoppedBefore } from "./turn";
 import type { Said, ToolCall } from "./types";
 
 const c = L * Math.cos(Math.PI / 6);
@@ -150,7 +151,7 @@ describe("a conversation's 3D structure", () => {
     await vi.waitFor(() => expect(p.store.getState().talking[p.id]?.working).toBe(MAKING_3D));
     p.store.getState().stopConversation(p.id);
     await turn;
-    expect(p.tools().map((t) => [t.ok, t.answer])).toEqual([[false, STOPPED_MAKING]]);
+    expect(p.tools().map((t) => [t.ok, t.answer])).toEqual([[false, stoppedBefore("put")]]);
     expect(pageOf(p.doc.getState())).toEqual(pageOf(was));
     expect(p.store.getState().talking[p.id]).toMatchObject({ running: false, changed: undefined });
   });
@@ -286,8 +287,8 @@ describe("a conversation's structure read from a figure", () => {
       [false, NO_SUCH],
       [false, NO_SUCH],
       [false, "A film is not read as a structure"],
-      [false, 'That PDF has 1 pages: {"what": "structure from a figure", "from": "pdf:<SHA-256>/4/72,310,240,420"}'],
-      [false, `Name a region of one of its pages, as read gives its compounds' figures: {"what": "structure from a figure", "from": "pdf:<SHA-256>/4/72,310,240,420"}`],
+      [false, 'That PDF has one page: {"what": "structure from a figure", "from": "pdf:<SHA-256>/4/72,310,240,420"}'],
+      [false, `A structure is read from a region of a PDF's page, not from the whole PDF. Name one as read gives its compounds' figures: {"what": "structure from a figure", "from": "pdf:<SHA-256>/4/72,310,240,420"}`],
       [false, 'Only a picture or a region of a PDF\'s page is read as a structure: {"what": "structure from a figure", "from": "picture:2"}'],
     ]);
     expect(programs.asked.read).toEqual([]);
@@ -299,7 +300,7 @@ describe("a conversation's structure read from a figure", () => {
     setPrograms(programs);
     const p = page();
     await sent(p, readFigure(`picture:${FIGURE_PICTURE}`));
-    expect(p.tools().map((t) => [t.ok, t.answer])).toEqual([[false, 'No structure was read from the picture. The plugin chosen to read pictures, Picture Reader, may read it: ask again with "by": "plugin"']]);
+    expect(p.tools().map((t) => [t.ok, t.answer])).toEqual([[false, `No structure was read from the picture. The plugin chosen to read pictures, Picture Reader, may read it. Ask for it by that: {"what": "structure from a figure", "from": "picture:${FIGURE_PICTURE}", "by": "plugin"}`]]);
     expect(p.doc.getState().model.atoms.filter((a) => a.id >= 100)).toEqual([]);
     await sent(p, readFigure(`picture:${FIGURE_PICTURE}`, { by: "plugin" }));
     expect(programs.asked.read.map((r) => r.by)).toEqual([undefined, "plugin"]);
@@ -326,7 +327,7 @@ describe("a step's Run", () => {
     expect(p.tools().map((t) => [t.ok, String(t.answer).split(":")[0]])).toEqual([
       [false, "Running is the person's click"],
       [false, '"command" is one of "set", "delete", "move", "turn", "rewrite", "clean_up", "number", "grow"'],
-      [false, '"what" is one of "structure", "arrow", "plus", "text", "step", "wire", "procedure", "arrow between atoms", "electron arrow", "words", "3D structure", "structure from a figure", "compounds as a set"'],
+      [false, '"what" is one of "structure", "arrow", "plus", "text", "step", "wire", "procedure", "arrow between atoms", "electron arrow", "orbital", "words", "3D structure", "structure from a figure", "compounds as a set"'],
     ]);
     expect(p.doc.getState().steps!.find((s) => s.id === p.step)).toEqual(before);
     expect(invoked).not.toHaveBeenCalled();

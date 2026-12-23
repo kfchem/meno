@@ -9,7 +9,7 @@ import { DURATION, EASE, TAU, eased, follow } from "../../../theme/motion";
 import { ATOM_HOVER_RING_RADIUS_RATIO, ATOM_PICK_RADIUS_RATIO, DOUBLE_CLICK_MS, MOV_PX } from "../constants";
 import { addsToSelection } from "../../../../lib/doc/shortcuts";
 import { useEditor, useEditorStore, type Relation } from "../store";
-import { linkHeads } from "../../../../lib/chem/relation";
+import { arrowsOf, linkHeads } from "../../../../lib/chem/relation";
 import type { Ref } from "../../../../lib/chem/reference";
 import { pageAt } from "../utils/page";
 import { handleTakes } from "../utils/pushHandle";
@@ -113,8 +113,8 @@ function settledShape(a: PushShape, b: PushShape, u: number): PushShape {
 }
 
 export default function PushArrows2D() {
-  // (the page's arrows: its electron-pushing arrows and its arrows between atoms - its relations, the same list while they are the same)
-  const pushes = useEditor((s) => s.relations);
+  // (the page's arrows: its electron-pushing arrows and its arrows between atoms, of its relations: the same list while those are the same)
+  const pushes = arrowsOf(useEditor((s) => s.relations));
   const hoveredPush = useEditor((s) => s.hoveredPush);
   const model = useEditor((s) => s.model);
   const bonds = model.bonds;

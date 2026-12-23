@@ -127,6 +127,12 @@ function readSet(v: unknown): WorkflowSet | null {
       if (b.chart != null && !chart) leftOut("chart");
       return { ...(table ? { table } : {}), ...(number ? { number } : {}), ...(chart ? { chart } : {}) };
     })(),
+    // (a set of PDFs' compounds: the PDFs it is filled from, and the places its rows were put from - each that is no text left out)
+    ...(() => {
+      const c = b.compounds as { pdfs?: unknown; put?: unknown } | null | undefined;
+      const texts = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string" && !!x) : []);
+      return c && typeof c === "object" ? { compounds: { pdfs: texts(c.pdfs), put: texts(c.put) } } : {};
+    })(),
     // (a result set kept out of its file, and what it held when it was saved)
     ...(b.keep === false && made ? { keep: false as const } : {}),
     // (which of its molecules a large set showed, one at a time: its place in its collection - what the view is kept in range by)
