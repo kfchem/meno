@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { renderToString } from "react-dom/server";
 import MenuChoice, { ChoicesOpen, type ChoiceSet } from "./MenuChoice";
-import { alignChoice, arrowChoices, crossingChoice, cycleGapChoice, labelSideChoice, linkChoices, lineUpChoice, magnifyChoice, numberKindChoice, paperChoice, pushSourceChoice, shapeLineChoice, slideShapeChoice, weightChoice, wordsFontChoices } from "./menuChoices";
+import { alignChoice, arrowChoices, crossingChoice, cycleGapChoice, labelSideChoice, labelWeightChoice, linkChoices, lineUpChoice, magnifyChoice, numberKindChoice, paperChoice, pushSourceChoice, shapeLineChoice, slideShapeChoice, weightChoice, wordsFontChoices } from "./menuChoices";
 import { MagnificationChoices } from "./components/MagnifiedMark";
 import { SystemTypefaces, TypefaceRow } from "../TextEditor/TextMenuHost";
 import { typefaceChoice } from "../TextEditor/textMenu";
@@ -120,19 +120,20 @@ describe("one-row sets of the other menus", () => {
     expect(set.mock.calls).toEqual([["left"]]);
   });
 
-  it("how heavy bonds are drawn: thin, regular or thick - Mixed, none on, where they are not alike - and a label alone regular or bold", () => {
+  it("how wide bonds are drawn: regular, or so many points - Mixed where they are not alike; and labels regular or bold", () => {
     const set = vi.fn();
-    const weights = ["thin", "regular", "thick"] as const;
-    const thick = weightChoice({ now: "thick", weights, labels: false, set });
-    expect(read(thick)).toEqual({ now: "Thick", on: ["Thick"], names: ["Thin", "Regular", "Thick"] });
-    pick(thick, "Regular");
-    expect(set.mock.calls).toEqual([["regular"]]);
-    expect(read(weightChoice({ now: null, weights, labels: false, set }))).toEqual({ now: "Mixed", on: [], names: ["Thin", "Regular", "Thick"] });
+    const wide = weightChoice({ now: 1.2, own: false, set });
+    expect(read(wide)).toEqual({ now: "1.2 pt", on: [], names: ["Regular"] });
+    pick(wide, "Regular");
+    expect(set.mock.calls).toEqual([[null]]);
+    expect(read(weightChoice({ now: 0.6, own: true, set }))).toEqual({ now: "Regular", on: ["Regular"], names: ["Regular"] });
+    expect(read(weightChoice({ now: null, own: false, set }))).toEqual({ now: "Mixed", on: [], names: ["Regular"] });
     set.mockClear();
-    const label = weightChoice({ now: "regular", weights: ["regular", "thick"], labels: true, set });
+    const label = labelWeightChoice({ bold: false, set });
     expect(read(label)).toEqual({ now: "Regular", on: ["Regular"], names: ["Regular", "Bold"] });
     pick(label, "Bold");
-    expect(set.mock.calls).toEqual([["thick"]]);
+    expect(set.mock.calls).toEqual([[true]]);
+    expect(read(labelWeightChoice({ bold: null, set }))).toEqual({ now: "Mixed", on: [], names: ["Regular", "Bold"] });
   });
 
   it("which of two crossing bonds is in front: no gap takes the one said away", () => {

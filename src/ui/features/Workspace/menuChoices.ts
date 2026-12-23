@@ -6,7 +6,7 @@ import { LABEL_TYPEFACES } from "../../../lib/chem/styleFields";
 import type { ChoiceOption, ChoiceSet } from "./MenuChoice";
 import { LABEL_SIDE_NAMES } from "./utils/labelSide";
 import { MAGNIFICATIONS, magnificationText } from "./utils/magnified";
-import type { Weight, WeightNow } from "./utils/weight";
+import type { BondWidthNow } from "./utils/weight";
 import { faceFor, spacingFor } from "./utils/wordsFont";
 import type { Paper } from "./store/types";
 import { PAPER_CHOICES, paperName, samePaper } from "./presenting/printFrames";
@@ -159,17 +159,22 @@ export function labelSideChoice(labelSide: { now: LabelSide | null; sides: reado
   return { name: "Label side", now: nowOf(options, "Automatic"), options };
 }
 
-/** Each weight as a menu says it. */
-const WEIGHT_NAMES: Record<Weight, string> = { thin: "Thin", regular: "Regular", thick: "Thick" };
+/** How wide the bonds right-clicked are drawn, for emphasis (docs/EDITOR-2D.md, *Weight*): as the style's line, or a width typed under it (WidthField), said in points. */
+export function weightChoice(bonds: Pick<BondWidthNow, "now" | "own"> & { set: (pt: number | null) => void }): ChoiceSet {
+  return {
+    name: "Weight",
+    now: bonds.own ? "Regular" : bonds.now == null ? "Mixed" : `${bonds.now} pt`,
+    options: [{ name: "Regular", on: bonds.own, pick: () => bonds.set(null) }],
+  };
+}
 
-/** How heavy what was right-clicked is drawn, for emphasis (docs/EDITOR-2D.md, *Weight*): its bonds thin, regular or thick; a label alone regular or bold. */
-export function weightChoice(weight: WeightNow & { set: (weight: Weight) => void }): ChoiceSet {
-  const options = weight.weights.map((w) => ({
-    name: weight.labels && w === "thick" ? "Bold" : WEIGHT_NAMES[w],
-    on: weight.now === w,
-    pick: () => weight.set(w),
-  }));
-  return { name: "Weight", now: nowOf(options, "Mixed"), options };
+/** How heavy the labels right-clicked are set (docs/EDITOR-2D.md, *Weight*): regular or bold, as their typeface is made. */
+export function labelWeightChoice(labels: { bold: boolean | null; set: (bold: boolean) => void }): ChoiceSet {
+  const options = [
+    { name: "Regular", on: labels.bold === false, pick: () => labels.set(false) },
+    { name: "Bold", on: labels.bold === true, pick: () => labels.set(true) },
+  ];
+  return { name: "Label weight", now: nowOf(options, "Mixed"), options };
 }
 
 /**

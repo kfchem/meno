@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { renderToString } from "react-dom/server";
+import WidthField from "./WidthField";
 import PartMenu, { type MenuTarget } from "./PartMenu";
 import type { MenuScope } from "./utils/menuScope";
 import { BOND_ICONS, bondIconAsLying } from "./menuIcons";
@@ -916,24 +917,36 @@ describe("the menu of whole structures selected (docs/EDITOR-2D.md, *What a righ
 });
 
 describe("the Weight row (docs/EDITOR-2D.md, *Weight*)", () => {
-  const lines = { now: "regular" as const, weights: ["thin", "regular", "thick"] as const, labels: false, set: none };
-  const label = { now: "thick" as const, weights: ["regular", "thick"] as const, labels: true, set: none };
+  const bonds = { now: 0.6, regular: 0.6, own: true, most: 8, set: none, back: none };
+  const labels = { bold: true, set: none };
   const bondKind = { current: "single" as const, choose: none };
   const parts = { menu: "parts" as const, thing: "This atom", count: "3 atoms, 2 bonds", more: true, ofKind: "3 atoms", whole: false };
 
-  it("is one row where the thing's look is set: beside a label's side, a bond's crossing, a part's or a structure's magnification, a ring's colour", () => {
-    const atom = menu(target({ kind: "atom", id: 1 }), { onEditLabel: none, onChain: none, labelSide: { now: null, sides: ["left"], set: none }, weight: label });
-    expect(atom.listed).toEqual(["Edit label", "Label side", "Weight", "Chain from here", "Unpaired electron"]);
-    expect(atom.chosen.Weight).toBe("Bold");
-    const bond = menu(target({ kind: "bond", id: 2 }), { bondKind, crossing: { front: false, behind: false, onFront: none, onBehind: none }, weight: lines });
+  it("is where the thing's look is set: beside a label's side, a bond's crossing, a part's or a structure's magnification, a ring's colour", () => {
+    const atom = menu(target({ kind: "atom", id: 1 }), { onEditLabel: none, onChain: none, labelSide: { now: null, sides: ["left"], set: none }, weight: { labels } });
+    expect(atom.listed).toEqual(["Edit label", "Label side", "Label weight", "Chain from here", "Unpaired electron"]);
+    expect(atom.chosen["Label weight"]).toBe("Bold");
+    const bond = menu(target({ kind: "bond", id: 2 }), { bondKind, crossing: { front: false, behind: false, onFront: none, onBehind: none }, weight: { bonds } });
     expect(bond.listed).toEqual(["Weight", "Crossing"]);
     expect(bond.chosen.Weight).toBe("Regular");
-    const part = menu(target({ kind: "atom", id: 1, selection: "here", drawing: true }), { scope: parts, bondKind, magnify: { now: 1, set: none }, weight: { ...lines, now: null } });
-    expect(part.listed).toEqual(["Unpaired electron", "Magnification", "Weight"]);
-    expect(part.chosen.Weight).toBe("Mixed");
-    expect(onStructure({ magnify: { now: 1, set: none }, weight: { ...lines, now: "thin" } }).chosen).toEqual({ Magnification: "100 %", Weight: "Thin" });
-    expect(menu({ ...target({ kind: "ring", id: 1 }), ring: "1-2-3-4-5-6" }, { onColour: none, asChair: { run: none }, weight: lines }).listed).toEqual(["Weight", "Draw as chair"]);
-    expect(menu({ ...target({ selection: "here", drawing: true }), kind: "atom", id: 1 }, { scope: mixedScope, magnify: { now: 1, set: none }, weight: lines }).chosen).toEqual({ Magnification: "100 %", Weight: "Regular" });
+    const part = menu(target({ kind: "atom", id: 1, selection: "here", drawing: true }), { scope: parts, bondKind, magnify: { now: 1, set: none }, weight: { bonds: { ...bonds, now: null, own: false }, labels: { ...labels, bold: null } } });
+    expect(part.listed).toEqual(["Unpaired electron", "Magnification", "Weight", "Label weight"]);
+    expect(part.chosen).toMatchObject({ Weight: "Mixed", "Label weight": "Mixed" });
+    expect(onStructure({ magnify: { now: 1, set: none }, weight: { bonds: { ...bonds, now: 0.3, own: false } } }).chosen).toEqual({ Magnification: "100 %", Weight: "0.3 pt" });
+    expect(menu({ ...target({ kind: "ring", id: 1 }), ring: "1-2-3-4-5-6" }, { onColour: none, asChair: { run: none }, weight: { bonds } }).listed).toEqual(["Weight", "Draw as chair"]);
+    expect(menu({ ...target({ selection: "here", drawing: true }), kind: "atom", id: 1 }, { scope: mixedScope, magnify: { now: 1, set: none }, weight: { bonds } }).chosen).toEqual({ Magnification: "100 %", Weight: "Regular" });
+  });
+
+  it("holds a field of the width in points as it opens: the width there is, the style's own dimmed where it is emptied, Mixed where they are unlike", () => {
+    const field = (more: Partial<typeof bonds> | { now: null }) => {
+      const html = renderToString(<WidthField width={{ ...bonds, ...more }} shut={none} />);
+      const at = (name: string) => new RegExp(`<input[^>]* ${name}="([^"]*)"`).exec(html)?.[1];
+      return { value: at("value"), dimmed: at("placeholder"), says: at("title"), name: at("aria-label") };
+    };
+    expect(field({})).toEqual({ value: "0.6", dimmed: undefined, says: "From 0.1 to 8", name: "Width in points" });
+    expect(field({ now: 1.2, own: false })).toMatchObject({ value: "1.2" });
+    expect(field({ now: null })).toMatchObject({ value: "", dimmed: "Mixed" });
+    expect(field({ now: 1.25, most: 1.25 })).toMatchObject({ value: "1.25", says: "From 0.1 to 1.25" });
   });
 
   it("is not there where nothing can be heavier or lighter, nor on a molecule in 3D", () => {

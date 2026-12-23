@@ -27,6 +27,7 @@ import { levelOf } from "../../../../lib/calc/output";
 import { formulaOf } from "../../../../lib/io/coordinates";
 import { refText } from "../../../../lib/chem/reference";
 import { showsLabel } from "../../../../lib/chem/layout2d";
+import { saidPt } from "../../../../lib/chem/weight";
 import { styleOf } from "../../../../lib/chem/style";
 import { isElementSymbol } from "../../../../lib/roles/molblock";
 import type { WorkspaceDocument } from "../document";
@@ -47,6 +48,7 @@ import { degrees, narrowEnd, undrawnHydrogens } from "../chem/drawing";
 import { drawnSmiles, drawnWritten } from "../chem/drawnSmiles";
 import { cipAnswersOf, cipJobsOf, cipMarksFrom, cipSaid } from "../chem/cipMarks";
 import { labelTextOf } from "../utils/labelTyping";
+import { bondWidthPt, linePtOf } from "../utils/weight";
 import { indexGoing, indexWhole, numbersRead } from "../utils/compoundIndex";
 import { inScope, nameRead, seenId, selectedIn, structureHolding, wordsSeen, type InScope, type Scope, type Selected, type SeenId, type SeenKind } from "./scope";
 import { linkHeads, relationAtoms, type Relation } from "../../../../lib/chem/relation";
@@ -191,7 +193,7 @@ export function structureRead(d: WorkspaceDocument, id: number, ids: readonly nu
         ...(a.charge ? { charge: a.charge } : {}),
         ...(a.color ? { colour: a.color } : {}),
         ...(a.highlight ? { highlight: a.highlight } : {}),
-        ...(a.weight === "bold" && label ? { line: "thick" } : {}),
+        ...(a.weight && label ? { bold: true } : {}),
         ...(rs ? { rs } : {}),
         ...(g ? { stereoGroup: g.kind === "abs" ? "abs" : `${g.kind}${g.n ?? 1}` } : {}),
         ...note(`centre-${a.id}`),
@@ -210,10 +212,12 @@ export function structureRead(d: WorkspaceDocument, id: number, ids: readonly nu
         ...(said === "E" || said === "Z" ? { ez: said } : said ? { axis: said } : {}),
         ...(b.color ? { colour: b.color } : {}),
         ...(b.highlight ? { highlight: b.highlight } : {}),
-        ...(b.weight && way !== "bold" ? { line: b.weight } : {}),
+        ...(b.weight && way !== "bold" ? { width: bondWidthPt(b, opts) } : {}),
         ...note(`bond-${b.id}`),
       };
     }),
+    // (what a bond with no width of its own is drawn with, and one given it back is set to)
+    lineWidth: saidPt(linePtOf(opts)),
     ...(notInSmiles.length ? { notInSmiles } : {}),
     ...relationsRead(d, s, ids, drawn),
   };

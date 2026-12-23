@@ -51,7 +51,7 @@ import { anyLeftOut, leftOut, noting, readEach } from "./readNotes";
 import { tiedAmong } from "./tiedCaptions";
 import { mapNumbersWritten } from "./mapNumbersWritten";
 import { LABEL_SIDES, type LabelSide } from "../../../../lib/layout/names";
-import { isLineWeight } from "../../../../lib/chem/weight";
+import { isLineShare } from "../../../../lib/chem/weight";
 import { flatKeptRead } from "./flatMemory";
 
 type Pt = { x: number; y: number };
@@ -486,7 +486,7 @@ export function readDrawn(data: unknown, pointPx = POINT): Drawn | null {
     for (const k of ["color", "highlight"] as const) if (!isColour(x[k])) delete out[k];
     return out;
   };
-  // (a bond's line thin or thick, an atom's label bold, where they read as such: docs/EDITOR-2D.md, *Weight*)
+  // (a bond's width, a share of the style's line within what one can be, and an atom's label bold, where they read as such: docs/EDITOR-2D.md, *Weight*)
   const withWeight = <T extends { weight?: unknown }>(x: T, known: (v: unknown) => boolean): T => {
     const out = { ...x };
     if (!known(x.weight)) delete out.weight;
@@ -572,7 +572,7 @@ export function readDrawn(data: unknown, pointPx = POINT): Drawn | null {
   return {
     // (a flat drawing kept for *Draw flat* to give back, where each part of it is whole: utils/flatMemory)
     atoms: atoms.map((a) => flatKeptRead(withNumber(withSide(withCentreKept(withMagnified(withStack(withRead(withWeight(withColours(withMarks({ r: 0.9, ...a }, ["chargeAt", "stereoAt"])), (v) => v === "bold"))))))), "atom") as Atom),
-    bonds: crossingsHeld({ atoms: [], bonds: bonds.map((b) => flatKeptRead(withBondKept(withCrossingsRead(withRead(withWeight(withColours(withMarks(b, ["stereoAt"])), isLineWeight)))), "bond")) as Bond[] }).bonds,
+    bonds: crossingsHeld({ atoms: [], bonds: bonds.map((b) => flatKeptRead(withBondKept(withCrossingsRead(withRead(withWeight(withColours(withMarks(b, ["stereoAt"])), isLineShare)))), "bond")) as Bond[] }).bonds,
     ...(relations.length ? { relations } : {}),
     ...(Object.keys(ringFills).length ? { ringFills } : {}),
     ...(arrows.length ? { arrows } : {}),

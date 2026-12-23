@@ -50,7 +50,7 @@ import { isBox, moved as shapeMoved } from "../../../lib/chem/shapes";
 import { GAP_MOST, sameBranch, type Cycle, type CycleBranch } from "../../../lib/chem/cycle";
 import type { InkStroke } from "../../../lib/chem/ink";
 import type { LabelSide } from "../../../lib/layout/names";
-import type { LineWeight } from "../../../lib/chem/weight";
+import type { LabelWeight } from "../../../lib/chem/weight";
 import { ICON_NAME_WIDTH, pdfRoom, POINT, scaleOf } from "../../../lib/pdf/layout";
 import { sheetOf, sheetRoom } from "./utils/textSheets";
 import { tiedCaptionsSettled } from "./utils/tiedCaptions";
@@ -3186,21 +3186,22 @@ export function colourParts(
   return changed ? { ...doc, model: { atoms, bonds }, ...(relations ? { relations } : {}) } : doc;
 }
 
-/**
- * `doc` with the bonds of `parts` drawn thin or thick, and its atoms' labels set bold where thick, regular where thin - or (`weight` null) all
- * of it regular again: a look alone (docs/EDITOR-2D.md, *Weight*).
- */
-export function setWeight(doc: WorkspaceDocument, parts: { atoms: Iterable<number>; bonds: Iterable<number> }, weight: LineWeight | null): WorkspaceDocument {
+/** What is given of a weight: the share of the style's line the bonds are as wide as (`line`), the labels bold (`label`) - null, regular again; unset, left as they are. */
+export type WeightPatch = { line?: number | null; label?: LabelWeight | null };
+
+/** `doc` with the bonds of `parts` drawn in a width of their own, and its atoms' labels bold, or regular again: a look alone (docs/EDITOR-2D.md, *Weight*). */
+export function setWeight(doc: WorkspaceDocument, parts: { atoms: Iterable<number>; bonds: Iterable<number> }, weight: WeightPatch): WorkspaceDocument {
   let changed = false;
-  const given = <T extends { id: number; weight?: string }>(x: T, named: ReadonlySet<number>, to: T["weight"] | undefined): T => {
-    if (!named.has(x.id) || x.weight === to) return x;
+  const given = <T extends { id: number; weight?: LabelWeight | number }>(x: T, named: ReadonlySet<number>, to: T["weight"] | null): T => {
+    if (!named.has(x.id) || x.weight === (to ?? undefined)) return x;
     changed = true;
     const { weight: _was, ...rest } = x;
     return (to ? { ...rest, weight: to } : rest) as T;
   };
+  const { line, label } = weight;
   const [atomIds, bondIds] = [new Set(parts.atoms), new Set(parts.bonds)];
-  const atoms = doc.model.atoms.map((a) => given(a, atomIds, weight === "thick" ? "bold" : undefined));
-  const bonds = doc.model.bonds.map((b) => given(b, bondIds, weight ?? undefined));
+  const atoms = label === undefined ? doc.model.atoms : doc.model.atoms.map((a) => given(a, atomIds, label));
+  const bonds = line === undefined ? doc.model.bonds : doc.model.bonds.map((b) => given(b, bondIds, line));
   return changed ? { ...doc, model: { ...doc.model, atoms, bonds } } : doc;
 }
 

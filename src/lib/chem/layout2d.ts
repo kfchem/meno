@@ -25,7 +25,7 @@ import { groupsAlike, identity, type IdentityInput } from "./identity";
 import { greatest, least, pushAll } from "./lists";
 import { groupDepths, readStereo, type DrawnAtom, type DrawnBond } from "../layout/drawn";
 import { clearRowSide, isName, LABEL_SIDE_CLEAR_DEG, namesLaid, rowClearer, type LabelSide } from "../layout/names";
-import { BOLD_GROWS, lineShare, WEIGHT_SHARE, type LabelWeight, type LineWeight } from "./weight";
+import { BOLD_GROWS, boldWidth, lineShare, type LabelWeight } from "./weight";
 import { embeddedFonts, noteText, type TextUse } from "./svgFonts";
 import * as ownMath from "../ownMath";
 
@@ -116,8 +116,8 @@ export type Bond = BondChem & {
   color?: string;
   /** The colour it is highlighted in, behind the drawing (`Atom.highlight`). */
   highlight?: string;
-  /** Its line thinner or thicker than the style's, for emphasis: a look, no chemistry - a bold bond is `display`, and says which side is nearer (./weight). */
-  weight?: LineWeight;
+  /** How wide its line is, as a share of the style's, for emphasis: a look, no chemistry - a bold bond is `display`, and says which side is nearer (./weight). Unset, 1. */
+  weight?: number;
   /** Its id in the drawing, where the drawing gives one: what another bond's `behind` names it by. */
   id?: number;
   /**
@@ -755,22 +755,43 @@ export function lineHalfOf(opts: LayoutOptions, zoom: number): number {
 }
 
 /**
- * How wide the lines a bond is drawn with are, as a share of the style's line: its weight's (`Bond.weight`). A bold bond is as wide as the
- * style has it whatever its weight - its width says which side is nearer; and the strokes of a hashed bond or wedge grow no thicker than
- * the clear space between two of them, or they would run together.
+ * The widest a bond's lines are drawn, as a share of the style's line, whatever its weight - where wider, what the bond says could no
+ * longer be read: the strokes of a hashed bond or wedge and the line of a wavy one as thick as the clear space between two of them; a
+ * wedge's narrow end half its broad one; a dashed or dotted bond, a dative one's shaft and the line beside a double bond's bold or wedged
+ * one as wide as a bold bond - three dashes or dots stand clear of each other so, and an arrowhead past its shaft. A bold bond is as wide
+ * as the style has it: its width says which side is nearer. Any other bond is as wide as it is given.
  */
-export function bondShare(opts: LayoutOptions, bond: Bond): number {
-  if (!bond.weight) return 1;
+export function mostShare(opts: LayoutOptions, bond: Bond): number {
   const kind = bondKind(bond);
   if (kind === "bold") return 1;
-  const share = lineShare(opts, bond.weight);
-  return kind === "hashed" || kind === "hashedWedge" ? Math.min(share, Math.max(1, opts.hashSpacingPx / 2 / opts.lineWidthPx)) : share;
+  const most = (px: number) => Math.max(1, px / opts.lineWidthPx);
+  if (kind === "hashed" || kind === "hashedWedge") return most(opts.hashSpacingPx / 2);
+  if (kind === "wavy") return most(opts.wavyPeriodPx / 4);
+  if (kind === "wedge") return most(opts.wedgeWidthPx / 2);
+  if (kind !== "lines" || (bond.order === 2 && (bond.display === "bold" || bond.display === "wedge"))) return most(boldWidth(opts));
+  return Infinity;
 }
 
-/** The style `bond` is drawn in: with its line as heavy as its weight says, all else as it is. */
+/** How wide the lines a bond is drawn with are, as a share of the style's line: its weight (`Bond.weight`), as far as its kind takes one (`mostShare`). */
+export function bondShare(opts: LayoutOptions, bond: Bond): number {
+  if (!bond.weight) return 1;
+  return Math.min(lineShare(opts, bond.weight), mostShare(opts, bond));
+}
+
+/**
+ * How far apart the lines of a double or triple bond lie, `apart` in the style, where each is `line` wide and the style's `regular`: as in
+ * the style until the clear space between them is down to half the style's, then as much further as keeps it - what is typed is drawn, and
+ * the lines never run together.
+ */
+const linesApart = (apart: number, line: number, regular: number) => Math.max(apart, line + (apart - regular) / 2);
+
+/** The style `bond` is drawn in: with its line as heavy as its weight says, and a double or triple bond's lines clear of each other; all else as it is. */
 function weighted(opts: LayoutOptions, bond: Bond): LayoutOptions {
   const share = bondShare(opts, bond);
-  return share === 1 ? opts : { ...opts, lineWidthPx: opts.lineWidthPx * share };
+  if (share === 1) return opts;
+  const line = opts.lineWidthPx * share;
+  const apart = (px: number) => (share > 1 ? linesApart(px, line, opts.lineWidthPx) : px);
+  return { ...opts, lineWidthPx: line, doubleOffsetPx: apart(opts.doubleOffsetPx), tripleOffsetPx: apart(opts.tripleOffsetPx) };
 }
 
 /** See BondReach. `doubleSides` and `deg` as the drawing works them out. */
@@ -826,8 +847,8 @@ export function bondReach(
 export function sameAtZooms(opts: LayoutOptions, bonds: readonly Bond[], a: number, b: number): boolean {
   if ((opts.units ?? "px") !== "world") return false;
   const least = leastLinePx(opts);
-  // (the thinnest line there is: a thin bond's, where one is)
-  const thinnest = opts.lineWidthPx * (bonds.some((x) => x.weight === "thin") ? WEIGHT_SHARE.thin : 1);
+  // (the thinnest line there is: a bond's own, where one is thinner than the style's)
+  const thinnest = opts.lineWidthPx * bonds.reduce((least, x) => (x.weight ? Math.min(least, bondShare(opts, x)) : least), 1);
   if (!(thinnest * a >= least && thinnest * b >= least)) return false;
   // (a bond next to a double bond whose stereo is not known is drawn wavy)
   if (!bonds.some((x) => x.stereo === "wavy" || x.stereo === "either")) return true;
@@ -2703,17 +2724,16 @@ const chargeRun = (sign: string): TextRun => ({ text: sign.replace("-", "−"), 
 function tailClashes(
   item: TextItem,
   tail: readonly TextRun[],
-  ways: readonly { dir: Vec2; len: number; order: number }[],
+  ways: readonly { dir: Vec2; len: number; order: number; reach: number }[],
   a: Atom,
   opts: LayoutOptions,
 ): boolean {
   if (opts.units !== "world" || !ways.length) return false;
   const set = labelSetOf(opts);
   const runs = item.runs ?? [];
-  // (a line's half width and a little; a double or triple bond's other lines besides)
-  const gap = opts.lineWidthPx * 0.5 + (opts.labelMarginPx ?? opts.fontPx * 0.16) * 0.35;
-  const room = (w: { order: number }) =>
-    gap + (w.order >= 3 ? (opts.tripleOffsetPx ?? 0) : w.order === 2 ? (opts.doubleOffsetPx ?? 0) : 0);
+  // (as far as the bond's lines go to either side, and a little)
+  const gap = (opts.labelMarginPx ?? opts.fontPx * 0.16) * 0.35;
+  const room = (w: { reach: number }) => gap + w.reach;
   return placeLabel(item, opts.fontPx, set).some((run, k) => {
     if (!tail.includes(runs[k])) return false;
     const { c, r } = run.mark
@@ -2881,8 +2901,8 @@ export function buildTextLabels(
   const straightLeft = new Set<number>();
   const straightRight = new Set<number>();
   // each bond out of each atom, as a direction and a length
-  const ways = new Map<number, { dir: Vec2; len: number; order: number }[]>();
-  const note = (i: number, j: number, order: number) => {
+  const ways = new Map<number, { dir: Vec2; len: number; order: number; reach: number }[]>();
+  const note = (i: number, j: number, order: number, reach: number) => {
     bonded.add(i);
     const from = atoms[i];
     const to = atoms[j];
@@ -2890,7 +2910,7 @@ export function buildTextLabels(
     // (asked only of an atom something is written at: its label, or its charge or radical beside it)
     if (!from.charge && !from.radical && !showsLabel(from, opts)) return;
     const d = vnorm(vsub({ x: to.x, y: to.y }, { x: from.x, y: from.y }));
-    const way = { dir: d, len: vlen(vsub({ x: to.x, y: to.y }, { x: from.x, y: from.y })), order };
+    const way = { dir: d, len: vlen(vsub({ x: to.x, y: to.y }, { x: from.x, y: from.y })), order, reach };
     const here = ways.get(i);
     if (here) here.push(way);
     else ways.set(i, [way]);
@@ -2903,8 +2923,11 @@ export function buildTextLabels(
   };
   for (const b of bonds) {
     const order = valenceOrder({ ...b, dative: bondKind(b) === "dative" });
-    note(b.a1, b.a2, order);
-    note(b.a2, b.a1, order);
+    // (its line's half width, and a double or triple bond's other lines besides, as its weight has them)
+    const own = weighted(opts, b);
+    const reach = own.lineWidthPx * 0.5 + (order >= 3 ? (own.tripleOffsetPx ?? 0) : order === 2 ? (own.doubleOffsetPx ?? 0) : 0);
+    note(b.a1, b.a2, order, reach);
+    note(b.a2, b.a1, order, reach);
   }
 
   const hapticCentres = new Set<number>();
@@ -3400,15 +3423,16 @@ export function buildBondPrimitives(
     const atom = atoms[at];
     const out: Neighbour[] = [];
     if (!atom || hasLabel(atom)) return out;
-    const doubleOff = toWorld(opts.doubleOffsetPx, zoom, units);
-    const tripleOff = toWorld(opts.tripleOffsetPx, zoom, units);
     const here = adjBonds?.get(at) ?? [];
     const thickCorner = broadAt(bond, at) && here.some((b) => b !== bond && broadAt(b, at));
     for (const b of here) {
       const far = b.a1 === at ? b.a2 : b.a1;
       if (far === other || far === at) continue;
-      // (its own line's half width: as heavy as its own weight says)
-      const lineHalf = b.weight ? lineHalfOf(weighted(style, b), zoom) : styleHalf;
+      // (its own line's half width, and how far apart its lines are: as heavy as its own weight says)
+      const itsStyle = weighted(style, b);
+      const lineHalf = itsStyle === style ? styleHalf : lineHalfOf(itsStyle, zoom);
+      const doubleOff = toWorld(itsStyle.doubleOffsetPx, zoom, units);
+      const tripleOff = toWorld(itsStyle.tripleOffsetPx, zoom, units);
       if (thickCorner && !broadAt(b, at)) continue;
       // (a ring in perspective's bold edge and wedge meet square, their
       // outer corner filled to a point after (perspectiveCorners))
@@ -4600,7 +4624,7 @@ function sameColor(bonds: readonly Bond[]): string | undefined {
 }
 
 /** The weight every one of `bonds` has, where they all have the same; none, else. */
-function sameWeight(bonds: readonly Bond[]): LineWeight | undefined {
+function sameWeight(bonds: readonly Bond[]): number | undefined {
   const w = bonds[0]?.weight;
   return w && bonds.every((b) => b.weight === w) ? w : undefined;
 }
@@ -5398,7 +5422,7 @@ function bondNotes(atoms: Atom[], bonds: Bond[], groupsAt: Set<number>, opts: La
     if (len < 1e-9) return;
     const n = vperp(vscale(vsub(q, p), 1 / len));
     const mid = vscale(vadd(p, q), 0.5);
-    const spread = b.order === 2 ? toWorld(opts.doubleOffsetPx, zoom, opts.units) : 0;
+    const spread = b.order === 2 ? toWorld(weighted(opts, b).doubleOffsetPx, zoom, opts.units) : 0;
     // (half the text's width, roughly, and its height, clear of the line)
     const off = spread + size * (0.6 + 0.3 * text.length * 0.6);
     const room = (c: Vec2) => {

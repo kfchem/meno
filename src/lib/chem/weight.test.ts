@@ -1,18 +1,23 @@
-// A bond's line thin or thick and a label bold, for emphasis (docs/EDITOR-2D.md, *Weight*): how wide each is in every style, what a weight
-// does to every kind of bond and to where bonds meet, the same in each picture made of the drawing - and a thick bond never a bold one.
+// A bond's line in a width of its own and a label bold, for emphasis (docs/EDITOR-2D.md, *Weight*): what is typed is drawn in every style,
+// what a width does to every kind of bond and to where bonds meet, and the same in each picture made of the drawing.
 import { describe, expect, it } from "vitest";
 import { NOMINAL_BOND_LENGTH as L } from "./acs";
 import { emfRecords, layoutEmf } from "./emf";
-import { bondReach, bondShare, buildAllPrimitives, createSVG, joinsAtAtoms, layoutMolecule, type Atom, type Bond, type LayoutOptions } from "./layout2d";
+import { bondReach, bondShare, bondKind, buildAllPrimitives, createSVG, joinsAtAtoms, layoutMolecule, type Atom, type Bond, type LayoutOptions } from "./layout2d";
 import { magnifiedOptions } from "./layoutStructures";
 import { layoutOptionsFor, STYLE_PRESETS, styleOf } from "./style";
-import { LINE_WEIGHTS, lineShare } from "./weight";
+import { BOND_WIDTH_PT, boldWidth, isLineShare, lineShare, shareTyped, widthSaid } from "./weight";
 import { readFigure } from "../figure/read";
 
 const presets = STYLE_PRESETS.map((p) => p.id);
 const optsOf = (preset: (typeof presets)[number], over: Partial<LayoutOptions> = {}): LayoutOptions => ({ ...layoutOptionsFor(styleOf({ preset, changes: {} }), L, { minLinePx: 0 }), ...over });
 const ACS = optsOf("acs1996");
 const Z = 200;
+/** A bond thinner than the style's line, and one twice as wide. */
+const [THIN, THICK] = [0.6, 2];
+/** The style's line in points, and a width typed in them as it is kept. */
+const linePt = (opts: LayoutOptions) => opts.lineWidthPx / opts.pointPx!;
+const typed = (pt: number, opts = ACS) => shareTyped(pt, linePt(opts)) ?? undefined;
 
 const rad = (d: number) => (d * Math.PI) / 180;
 /** The atoms of a chain of `n` bonds, up and down, from the origin. */
@@ -29,58 +34,95 @@ const across = (l: ReturnType<typeof two>, near: (x: number) => boolean = () => 
   return Math.max(...ys) - Math.min(...ys);
 };
 
-describe("how wide each weight is", () => {
-  it("in ACS 1996: thin 0.36 pt, regular 0.6, thick 1.2 - and a bold bond 2.0", () => {
-    const pt = (weight?: "thin" | "thick") => (two({ weight }).lines[0].widthPx / Z / L) * 14.4;
-    expect(pt("thin")).toBeCloseTo(0.36, 6);
-    expect(pt()).toBeCloseTo(0.6, 6);
-    expect(pt("thick")).toBeCloseTo(1.2, 6);
-    expect((across(two({ display: "bold" })) / L) * 14.4).toBeCloseTo(2, 6);
-  });
+describe("how wide a bond is drawn", () => {
+  const drawnPt = (bond: Partial<Bond>, opts: LayoutOptions) => two(bond, opts).lines[0].widthPx / Z / opts.pointPx!;
 
-  it.each(presets)("in %s: thin under the style's line, thick over it, and a bold bond as far over the thick one as that is over the line, or further", (id) => {
+  it.each(presets)("in %s: as many points as are typed, however far past the style's line or its bold bond", (id) => {
     const opts = optsOf(id);
-    const line = two({}, opts).lines[0].widthPx;
-    const [thin, thick] = LINE_WEIGHTS.map((weight) => two({ weight }, opts).lines[0].widthPx);
-    const bold = across(two({ display: "bold" }, opts)) * Z;
-    expect(thin / line).toBeCloseTo(0.6, 6);
-    expect(thick / line).toBeGreaterThan(1.8);
-    expect(thick / line).toBeLessThanOrEqual(2 + 1e-9);
-    expect(bold - thick).toBeGreaterThan(thick - line - 1e-6);
-    expect(bold / thick).toBeGreaterThan(1.4);
+    for (const pt of [0.1, 0.3, 0.85, 1.2, 2, 3.333, 8]) expect(drawnPt({ weight: typed(pt, opts) }, opts)).toBeCloseTo(pt, 5);
+    expect(drawnPt({}, opts)).toBeCloseTo(linePt(opts), 6);
   });
 
-  it("where a style's bold bond is hardly wider than its line, thick stays between them; where it is no wider, thick is the line", () => {
-    expect(lineShare({ ...ACS, boldWidthPx: ACS.lineWidthPx * 1.5 }, "thick")).toBeCloseTo(1.25, 6);
-    for (const bold of [1, 0.5]) expect(lineShare({ ...ACS, boldWidthPx: ACS.lineWidthPx * bold }, "thick")).toBe(1);
+  it("is said again as it was typed, in every style - and is none of its own where it is the style's", () => {
+    for (const id of presets) {
+      const pt = linePt(optsOf(id));
+      for (let n = 100; n <= 8000; n += 7) expect(widthSaid(shareTyped(n / 1000, pt) ?? undefined, pt)).toBe(n / 1000);
+      expect(shareTyped(widthSaid(1, pt), pt)).toBeNull();
+    }
+  });
+
+  it("is kept within what a bond can be given in a style of a thicker or thinner line than it was typed in - and a file holds no other", () => {
+    const wide = typed(8)!;
+    const heavy = { ...ACS, lineWidthPx: ACS.lineWidthPx * 2 };
+    expect(lineShare(heavy, wide) * linePt(heavy)).toBeCloseTo(BOND_WIDTH_PT.most, 6);
+    const light = { ...ACS, lineWidthPx: ACS.lineWidthPx / 2 };
+    expect(lineShare(light, typed(0.1)!) * linePt(light)).toBeCloseTo(BOND_WIDTH_PT.least, 6);
+    for (const id of presets) for (const pt of [0.1, 8]) expect(isLineShare(typed(pt, optsOf(id)))).toBe(true);
+    for (const odd of [0, -1, NaN, Infinity, 1e6, 1e-6, "2", "thick", null, undefined, true]) expect(isLineShare(odd)).toBe(false);
   });
 
   it("grows with the page's zoom and with a structure shown larger, as every line does", () => {
-    const at = (opts: LayoutOptions, zoom: number, weight?: "thin" | "thick") =>
+    const at = (opts: LayoutOptions, zoom: number, weight?: number) =>
       layoutMolecule(chain(1), [{ a1: 0, a2: 1, order: 1, weight }], opts, zoom).lines[0].widthPx;
-    for (const weight of LINE_WEIGHTS) {
+    for (const weight of [THIN, THICK, typed(8)]) {
       const share = at(ACS, Z, weight) / at(ACS, Z);
       expect(at(ACS, 4 * Z, weight) / at(ACS, Z, weight)).toBeCloseTo(at(ACS, 4 * Z) / at(ACS, Z), 6);
       const larger = magnifiedOptions(ACS, 2);
       expect(at(larger, Z, weight) / at(larger, Z)).toBeCloseTo(share, 6);
     }
   });
+
+  it("a plain bond as wide as a bold one is drawn as one is", () => {
+    const opts = optsOf("acs1996");
+    const bold = two({ display: "bold" }, opts);
+    expect(drawnPt({ weight: typed(2) }, opts)).toBeCloseTo((across(bold) / L) * 14.4, 5);
+    expect(bondKind({ a1: 0, a2: 1, order: 1, weight: typed(2) })).toBe("lines");
+  });
 });
 
 describe("what a weight does to each kind of bond", () => {
-  it("every line of a double and a triple bond, a wave and a dashed line are as heavy as it says", () => {
+  it("every line of a double and a triple bond, a wave and a dashed line are as wide as it says", () => {
     const kinds: Partial<Bond>[] = [{ order: 2, doubleMode: "right" }, { order: 2, doubleMode: "center" }, { order: 3 }, { stereo: "wavy" }, { display: "dashed" }, { dative: true }];
     for (const kind of kinds) {
-      const [plain, thin, thick] = [undefined, "thin" as const, "thick" as const].map((weight) => two({ ...kind, weight }).lines.map((l) => l.widthPx));
+      const [plain, thin, thick] = [undefined, THIN, 1.5].map((weight) => two({ ...kind, weight }).lines.map((l) => l.widthPx));
       expect(plain.length).toBeGreaterThan(0);
       expect(new Set(thin.map((w) => (w / plain[0]).toFixed(4)))).toEqual(new Set(["0.6000"]));
-      expect(new Set(thick.map((w) => (w / plain[0]).toFixed(4)))).toEqual(new Set(["2.0000"]));
+      expect(new Set(thick.map((w) => (w / plain[0]).toFixed(4)))).toEqual(new Set(["1.5000"]));
     }
+  });
+
+  it.each(presets)("the lines of a double and a triple bond in %s stay where they are while there is room, then part as they widen: half the style's clear space at the least", (id) => {
+    const opts = optsOf(id);
+    for (const kind of [{ order: 2, doubleMode: "right" }, { order: 2, doubleMode: "center" }, { order: 3 }] as Partial<Bond>[]) {
+      const lay = (weight?: number) => {
+        const lines = two({ ...kind, weight }, opts).lines.map((l) => ({ y: l.y1, half: l.widthPx / Z / 2 })).sort((a, b) => a.y - b.y);
+        return { apart: lines[1].y - lines[0].y, clear: lines[1].y - lines[1].half - lines[0].y - lines[0].half };
+      };
+      const plain = lay();
+      expect(lay(1.2).apart).toBeCloseTo(plain.apart, 9);
+      expect(lay(THIN).apart).toBeCloseTo(plain.apart, 9);
+      for (const pt of [1.5, 2, 3, 5, 8]) expect(lay(typed(pt, opts)).clear).toBeGreaterThan(plain.clear / 2 - 1e-9);
+      expect(lay(typed(8, opts)).clear).toBeCloseTo(plain.clear / 2, 6);
+    }
+  });
+
+  it.each(presets)("the kinds that could no longer be read wider stop where they can be in %s: a wave's turns, dashes and dots clear of each other, a head past its shaft", (id) => {
+    const opts = optsOf(id);
+    const share = (kind: Partial<Bond>) => bondShare(opts, { a1: 0, a2: 1, order: 1, weight: typed(8, opts), ...kind }) * opts.lineWidthPx;
+    expect(share({ stereo: "wavy" })).toBeCloseTo(Math.max(opts.lineWidthPx, opts.wavyPeriodPx / 4), 9);
+    for (const kind of [{ display: "dashed" }, { hydrogen: true }, { dative: true }, { order: 2, display: "bold" }] as Partial<Bond>[]) expect(share(kind)).toBeCloseTo(boldWidth(opts), 9);
+    // (the dots of a bond as long as the style's, and the dashes: three at least, half as much between two as they are wide)
+    const widest = typed(8, opts);
+    const dots = two({ hydrogen: true, weight: widest }, opts).polys.map((p) => p.points.map((q) => q.x)).map((xs) => [Math.min(...xs), Math.max(...xs)]).sort((a, b) => a[0] - b[0]);
+    expect(dots.length).toBeGreaterThan(2);
+    for (let i = 1; i < dots.length; i++) expect(dots[i][0] - dots[i - 1][1]).toBeGreaterThan(0.4 * (dots[i][1] - dots[i][0]));
+    const head = two({ dative: true, weight: widest }, opts);
+    expect(Math.max(...head.polys.flatMap((p) => p.points).map((p) => p.y))).toBeGreaterThan(1.3 * (head.lines[0].widthPx / Z / 2));
   });
 
   it("a dashed line's dashes stay apart and longer than wide, round-ended or not", () => {
     for (const id of ["acs1996", "meno"] as const) {
-      const dashes = two({ display: "dashed", weight: "thick" }, optsOf(id)).lines.map((l) => [Math.min(l.x1, l.x2), Math.max(l.x1, l.x2), l.widthPx / Z]).sort((a, b) => a[0] - b[0]);
+      const dashes = two({ display: "dashed", weight: THICK }, optsOf(id)).lines.map((l) => [Math.min(l.x1, l.x2), Math.max(l.x1, l.x2), l.widthPx / Z]).sort((a, b) => a[0] - b[0]);
       expect(dashes.length).toBeGreaterThan(2);
       const round = id === "meno" ? 1 : 0;
       for (const [i, [from, to, w]] of dashes.entries()) {
@@ -91,17 +133,17 @@ describe("what a weight does to each kind of bond", () => {
   });
 
   it("a thick dashed line in ACS 1996: dashes of 2.1 pt for 1.5 and gaps the wider by the line's 0.6 pt before they are fitted - four on a bond for six", () => {
-    const dashed = (length: number, weight?: "thick") => {
+    const dashed = (length: number, weight?: number) => {
       const atoms: Atom[] = [{ id: 0, x: 0, y: 0, el: "C" }, { id: 1, x: length * L, y: 0, el: "C" }];
       const at = layoutMolecule(atoms, [{ a1: 0, a2: 1, order: 1, display: "dashed", weight }], ACS, Z).lines.map((l) => [Math.min(l.x1, l.x2), Math.max(l.x1, l.x2)].map((x) => (x / L) * 14.4)).sort((a, b) => a[0] - b[0]);
       return { n: at.length, dash: at[1][1] - at[1][0], gap: at[1][0] - at[0][1] };
     };
-    const [plain, thick] = [dashed(1), dashed(1, "thick")];
+    const [plain, thick] = [dashed(1), dashed(1, THICK)];
     expect([plain.n, thick.n]).toEqual([6, 4]);
     expect(plain.dash).toBeCloseTo(1.5, 6);
     expect(thick.dash).toBeCloseTo(2.1, 6);
     // (a line of three bonds, the fitting shared by more of them: 1 pt and 1.6 pt, a little stretched)
-    const [longPlain, longThick] = [dashed(3), dashed(3, "thick")];
+    const [longPlain, longThick] = [dashed(3), dashed(3, THICK)];
     expect(longPlain.gap).toBeGreaterThan(1);
     expect(longPlain.gap).toBeLessThan(1.15);
     expect(longThick.gap).toBeGreaterThan(1.6);
@@ -109,13 +151,13 @@ describe("what a weight does to each kind of bond", () => {
   });
 
   it("a thick dative bond's head stands out past its shaft as far as a regular one's, and is as slender", () => {
-    const head = (weight?: "thin" | "thick") => {
+    const head = (weight?: number) => {
       const l = two({ dative: true, weight });
       const points = l.polys.flatMap((p) => p.points);
       const xs = points.map((p) => p.x);
       return { half: Math.max(...points.map((p) => p.y)), length: Math.max(...xs) - Math.min(...xs), line: l.lines[0].widthPx / Z / 2 };
     };
-    const [plain, thick, thin] = [head(), head("thick"), head("thin")];
+    const [plain, thick, thin] = [head(), head(THICK), head(THIN)];
     expect(thick.half - thick.line).toBeCloseTo(plain.half - plain.line, 6);
     expect(thick.length / thick.half).toBeCloseTo(plain.length / plain.half, 6);
     expect(thin.half).toBeCloseTo(plain.half, 6);
@@ -123,58 +165,59 @@ describe("what a weight does to each kind of bond", () => {
 
   it("a bold bond is drawn as it is whatever its weight; of a double bond with one, the line beside it alone follows", () => {
     const bold = two({ display: "bold" });
-    for (const weight of LINE_WEIGHTS) expect(two({ display: "bold", weight }).polys).toEqual(bold.polys);
+    for (const weight of [THIN, THICK]) expect(two({ display: "bold", weight }).polys).toEqual(bold.polys);
     // (nor what meets it, or lies about it)
     for (const id of presets) {
-      const inChain = (weight?: "thin" | "thick") => layoutMolecule(chain(3), [{ a1: 0, a2: 1, order: 1 }, { a1: 1, a2: 2, order: 1, display: "bold", weight }, { a1: 2, a2: 3, order: 1 }], optsOf(id), Z);
-      for (const weight of LINE_WEIGHTS) expect(inChain(weight)).toEqual(inChain());
+      const inChain = (weight?: number) => layoutMolecule(chain(3), [{ a1: 0, a2: 1, order: 1 }, { a1: 1, a2: 2, order: 1, display: "bold", weight }, { a1: 2, a2: 3, order: 1 }], optsOf(id), Z);
+      for (const weight of [THIN, THICK]) expect(inChain(weight)).toEqual(inChain());
     }
-    expect(bondShare(ACS, { a1: 0, a2: 1, order: 1, display: "bold", weight: "thick" })).toBe(1);
-    const double = (weight?: "thick") => two({ order: 2, display: "bold", doubleMode: "right", weight });
-    expect(across(double("thick"))).toBeCloseTo(across(double()), 6);
-    expect(double("thick").lines[0].widthPx / double().lines[0].widthPx).toBeCloseTo(2, 6);
+    expect(bondShare(ACS, { a1: 0, a2: 1, order: 1, display: "bold", weight: THICK })).toBe(1);
+    const double = (weight?: number) => two({ order: 2, display: "bold", doubleMode: "right", weight });
+    expect(across(double(THICK))).toBeCloseTo(across(double()), 6);
+    expect(double(THICK).lines[0].widthPx / double().lines[0].widthPx).toBeCloseTo(2, 6);
   });
 
-  it.each(presets)("a wedge's wide end is as wide as it was in %s, its narrow end as its line - still more than twice as wide at one as at the other", (id) => {
+  it.each(presets)("a wedge's wide end is as wide as it was in %s, its narrow end as its line - at least twice as wide at one as at the other, however wide it is typed", (id) => {
     const opts = optsOf(id, { joinStyle: "sharp" });
-    const ends = (weight?: "thin" | "thick") => {
+    const ends = (weight?: number) => {
       const l = two({ stereo: "up", narrow: 0, weight }, opts);
       return [across(l, (x) => x < 0.2 * L), across(l, (x) => x > 0.8 * L)];
     };
     const [narrow, wide] = ends();
-    for (const weight of LINE_WEIGHTS) {
+    for (const weight of [THIN, THICK, typed(8, opts)!]) {
       const [n, w] = ends(weight);
       expect(w).toBeCloseTo(wide, 6);
-      expect(w / n).toBeGreaterThan(2);
-      expect(weight === "thin" ? narrow - n : n - narrow).toBeGreaterThan(-1e-9);
+      expect(w / n).toBeGreaterThanOrEqual(2 - 1e-9);
+      expect(weight === THIN ? narrow - n : n - narrow).toBeGreaterThan(-1e-9);
     }
   });
 
   it("a wedge's wide end has its corners rounded as they were, whatever its weight", () => {
     // (how far to a side its far edge runs straight: less the more its corners are rounded)
-    const flat = (weight?: "thin" | "thick") => {
+    const flat = (weight?: number) => {
       const points = two({ stereo: "up", narrow: 0, weight }, optsOf("meno")).polys.flatMap((p) => p.points);
       const far = Math.max(...points.map((p) => p.x));
       return Math.max(...points.filter((p) => far - p.x < 1e-9).map((p) => p.y));
     };
-    for (const weight of LINE_WEIGHTS) expect(flat(weight) / flat()).toBeCloseTo(1, 2);
+    for (const weight of [THIN, THICK]) expect(flat(weight) / flat()).toBeCloseTo(1, 2);
   });
 
   it.each(presets)("the strokes of a hashed bond and a hashed wedge in %s leave as much clear between two as they take, at the least", (id) => {
     const opts = optsOf(id);
     for (const kind of [{ display: "hashed" }, { stereo: "down", narrow: 0 }] as Partial<Bond>[]) {
-      const bond = { a1: 0, a2: 1, order: 1, weight: "thick", ...kind } as Bond;
+      const bond = { a1: 0, a2: 1, order: 1, weight: THICK, ...kind } as Bond;
       const share = bondShare(opts, bond);
       expect(share).toBeGreaterThan(1);
+      expect(bondShare(opts, { ...bond, weight: typed(8, opts) })).toBeGreaterThanOrEqual(share);
       expect(share * opts.lineWidthPx).toBeLessThanOrEqual(opts.hashSpacingPx / 2 + 1e-9);
-      expect(bondShare(opts, { ...bond, weight: "thin" })).toBeCloseTo(0.6, 6);
+      expect(bondShare(opts, { ...bond, weight: THIN })).toBeCloseTo(0.6, 6);
     }
   });
 
   it("a bond's reach to either side, which a crossing's gap and a label's room go by, is its line's", () => {
-    const reach = (weight?: "thin" | "thick") => bondReach({ a1: 0, a2: 1, order: 1, weight }, ACS, Z).left1;
-    expect(reach("thick") / reach()).toBeCloseTo(2, 6);
-    expect(reach("thin") / reach()).toBeCloseTo(0.6, 6);
+    const reach = (weight?: number) => bondReach({ a1: 0, a2: 1, order: 1, weight }, ACS, Z).left1;
+    expect(reach(THICK) / reach()).toBeCloseTo(2, 6);
+    expect(reach(THIN) / reach()).toBeCloseTo(0.6, 6);
   });
 });
 
@@ -186,7 +229,7 @@ describe("where bonds of two weights meet", () => {
   };
 
   it("the round end at an atom is as wide as the widest line there, and no wider at the next", () => {
-    const bonds: Bond[] = [{ a1: 0, a2: 1, order: 1 }, { a1: 1, a2: 2, order: 1, weight: "thick" }, { a1: 2, a2: 3, order: 1, weight: "thin" }, { a1: 3, a2: 4, order: 1, weight: "thin" }];
+    const bonds: Bond[] = [{ a1: 0, a2: 1, order: 1 }, { a1: 1, a2: 2, order: 1, weight: THICK }, { a1: 2, a2: 3, order: 1, weight: THIN }, { a1: 3, a2: 4, order: 1, weight: THIN }];
     const caps = joinsAtAtoms(chain(4), bonds, optsOf("meno"), deg(bonds)).caps;
     expect([0, 1, 2, 3, 4].map((i) => caps.get(i))).toEqual([1, 2, 2, 0.6, 0.6].map((v) => expect.closeTo(v, 6)));
   });
@@ -194,7 +237,7 @@ describe("where bonds of two weights meet", () => {
   it("no ink of a corner lies further from its atom than the corner of the heavier line alone would", () => {
     for (const id of ["acs1996", "meno"] as const) {
       const opts = optsOf(id);
-      for (const [one, other] of [["thick", undefined], ["thick", "thin"], [undefined, "thin"]] as const) {
+      for (const [one, other] of [[THICK, undefined], [THICK, THIN], [undefined, THIN]] as const) {
         const bonds: Bond[] = [{ a1: 0, a2: 1, order: 1, weight: one }, { a1: 1, a2: 2, order: 1, weight: other }];
         const atoms = chain(2);
         const drawn = buildAllPrimitives(atoms, bonds, opts, Z);
@@ -210,7 +253,7 @@ describe("where bonds of two weights meet", () => {
     const opts = optsOf("acs1996", { joinStyle: "sharp" });
     const half = opts.lineWidthPx / 2;
     /** How far from the middle atom of two bonds, `off` degrees from straight, the ink of their corner reaches, in half lines. */
-    const reach = (off: number, one?: "thin" | "thick", other?: "thin" | "thick") => {
+    const reach = (off: number, one?: number, other?: number) => {
       const atoms: Atom[] = [{ id: 0, x: -L, y: 0, el: "C" }, { id: 1, x: 0, y: 0, el: "C" }, { id: 2, x: L * Math.cos(rad(off)), y: L * Math.sin(rad(off)), el: "C" }];
       const drawn = buildAllPrimitives(atoms, [{ a1: 0, a2: 1, order: 1, weight: one }, { a1: 1, a2: 2, order: 1, weight: other }], opts, Z);
       return Math.max(...drawn.polys.flatMap((p) => p.points).map((p) => Math.hypot(p.x, p.y))) / half;
@@ -218,12 +261,12 @@ describe("where bonds of two weights meet", () => {
     /** Where lines `a` and `b` half widths out from the two bonds cross, from their atom. */
     const crossing = (off: number, a: number, b: number) => Math.sqrt(a * a + b * b - 2 * a * b * Math.cos(rad(off))) / Math.sin(rad(off));
     expect(reach(60)).toBeCloseTo(crossing(60, 1, 1), 6);
-    expect(reach(60, "thick", "thin")).toBeCloseTo(crossing(60, 2, 0.6), 6);
-    expect(reach(60, undefined, "thin")).toBeCloseTo(crossing(60, 1, 0.6), 6);
+    expect(reach(60, THICK, THIN)).toBeCloseTo(crossing(60, 2, 0.6), 6);
+    expect(reach(60, undefined, THIN)).toBeCloseTo(crossing(60, 1, 0.6), 6);
     // (two alike run on nearly straight: hardly out; a thick and a regular one cross 5.9 half lines away, along the regular one)
-    expect(reach(10, "thick", "thick")).toBeLessThan(2.05);
+    expect(reach(10, THICK, THICK)).toBeLessThan(2.05);
     expect(crossing(10, 2, 1)).toBeGreaterThan(5.9);
-    expect(reach(10, "thick")).toBeLessThanOrEqual(3);
+    expect(reach(10, THICK)).toBeLessThanOrEqual(3);
   });
 
   it("a ring's circle is as heavy as its ring where all its bonds are alike, else regular", () => {
@@ -233,9 +276,9 @@ describe("where bonds of two weights meet", () => {
       return c.share ?? 1;
     };
     expect(share(() => ({}))).toBe(1);
-    expect(share(() => ({ weight: "thick" }))).toBeCloseTo(2, 6);
-    expect(share(() => ({ weight: "thin" }))).toBeCloseTo(0.6, 6);
-    expect(share((i) => (i < 5 ? { weight: "thick" } : {}))).toBe(1);
+    expect(share(() => ({ weight: THICK }))).toBeCloseTo(2, 6);
+    expect(share(() => ({ weight: THIN }))).toBeCloseTo(0.6, 6);
+    expect(share((i) => (i < 5 ? { weight: THICK } : {}))).toBe(1);
   });
 });
 
@@ -271,7 +314,7 @@ describe("a label set bold", () => {
 
 describe("the pictures made of a drawing", () => {
   const atoms: Atom[] = chain(3, (i) => (i === 3 ? "O" : "C")).map((a) => (a.id === 3 ? { ...a, weight: "bold" } : a));
-  const bonds: Bond[] = [{ a1: 0, a2: 1, order: 1 }, { a1: 1, a2: 2, order: 1, weight: "thick" }, { a1: 2, a2: 3, order: 1, weight: "thin" }];
+  const bonds: Bond[] = [{ a1: 0, a2: 1, order: 1 }, { a1: 1, a2: 2, order: 1, weight: THICK }, { a1: 2, a2: 3, order: 1, weight: THIN }];
 
   it("as SVG: each line as wide as on the page, the label bold", () => {
     const svg = createSVG(layoutMolecule(atoms, bonds, ACS, Z), ACS);
@@ -291,9 +334,9 @@ describe("the pictures made of a drawing", () => {
     expect(records.filter((r) => r.type === 82).map((r) => view(r).getInt32(20, true))).toContain(700);
     // (a ring's circle in a pen of its ring's weight: the picture of a thick ring has no other)
     const circled = { ...ACS, aromaticCircle: { enabled: new Set(["0-1-2-3-4-5"]) } } as LayoutOptions;
-    const ringPens = (weight?: "thick") => new Set(emfRecords(layoutEmf(layoutMolecule(ring(), ringBonds((i) => ({ order: i % 2 ? 1 : 2, weight })), circled, Z), { ...circled, lineWidthPx: ACS.lineWidthPx * Z }).emf)!.filter((r) => r.type === 95).map((r) => view(r).getUint32(24, true)));
+    const ringPens = (weight?: number) => new Set(emfRecords(layoutEmf(layoutMolecule(ring(), ringBonds((i) => ({ order: i % 2 ? 1 : 2, weight })), circled, Z), { ...circled, lineWidthPx: ACS.lineWidthPx * Z }).emf)!.filter((r) => r.type === 95).map((r) => view(r).getUint32(24, true)));
     expect(ringPens()).toEqual(new Set([pens[1]]));
-    expect(ringPens("thick")).toEqual(new Set([pens[2]]));
+    expect(ringPens(THICK)).toEqual(new Set([pens[2]]));
   });
 });
 
@@ -321,10 +364,10 @@ describe("a figure of Meno's own, read back", () => {
   it.each(presets)("in %s: a thick bond, one of them or all, is read as a plain bond - and a bold one among regular, thin or some thick ones as bold", (id) => {
     const ways: Record<string, (i: number) => Bond["weight"]> = {
       "all regular": () => undefined,
-      "one thick": (i) => (i === 1 ? "thick" : undefined),
-      "one ring's four thick": (i) => (i < 4 ? "thick" : undefined),
-      "all thick": () => "thick",
-      "all thin but three thick": (i) => (i < 3 ? "thick" : "thin"),
+      "one thick": (i) => (i === 1 ? THICK : undefined),
+      "one ring's four thick": (i) => (i < 4 ? THICK : undefined),
+      "all thick": () => THICK,
+      "all thin but three thick": (i) => (i < 3 ? THICK : THIN),
     };
     for (const [name, of] of Object.entries(ways)) expect([name, boldRead(id, of, false)]).toEqual([name, 0]);
     for (const [name, of] of Object.entries(ways)) if (name !== "all thick") expect([name, boldRead(id, of, true)]).toEqual([name, 1]);

@@ -16,7 +16,7 @@ import type { StructureMap } from "../chem/structureMaps";
 import type { Relation } from "../../../../lib/chem/relation";
 import type { Ref } from "../../../../lib/chem/reference";
 import type { LinkPatch, PushPatch } from "../utils/relations";
-import type { CyclePatch, ImportedScheme, LabelDrawnOut, MarkOf, MarkPlaces, Relayout, StructureEdit, WorkspaceDocument, WrittenAsLabel } from "../document";
+import type { CyclePatch, ImportedScheme, LabelDrawnOut, MarkOf, MarkPlaces, Relayout, StructureEdit, WeightPatch, WorkspaceDocument, WrittenAsLabel } from "../document";
 import type { SetHolds, SetKind, StepKind } from "../workflow/kinds";
 import type { OptionValues } from "../../../../lib/options";
 import type { Bound } from "../../../../lib/boundOptions";
@@ -49,7 +49,7 @@ import type { JobState, KeptRole } from "../../../../lib/jobs";
 import type { PagePlace } from "../../../../lib/pdf/layout";
 import type { KeptBond, KeptCentre } from "../configuration/kept";
 import type { LabelSide } from "../../../../lib/layout/names";
-import type { LabelWeight, LineWeight } from "../../../../lib/chem/weight";
+import type { LabelWeight } from "../../../../lib/chem/weight";
 
 /** An atom as the editor holds it: its chemistry (lib/chem/molecule), where it is, and more. */
 export type Atom = EditorAtom & {
@@ -236,10 +236,10 @@ export type Bond = BondChem & {
   /** The colour it is highlighted in, behind the drawing, where it is (#rrggbb). */
   highlight?: string;
   /**
-   * How heavy its line is, for emphasis (docs/EDITOR-2D.md, *Weight*): a look, never read as chemistry - a bold bond, toward the viewer, is
-   * `display`. Unset, the style's line.
+   * How wide its line is, as a share of the style's, for emphasis (docs/EDITOR-2D.md, *Weight*): a look, never read as chemistry - a bold
+   * bond, toward the viewer, is `display`. Unset, the style's line.
    */
-  weight?: LineWeight;
+  weight?: number;
   /** What was unsure of it as it was read from a figure: marked until it is changed. */
   unsure?: Unsure;
   /** What it holds of a flat drawing remembered as *Draw as chair* turned a ring of its structure into a chair (`Atom.flatKept`). */
@@ -2459,8 +2459,8 @@ export type EditorState = {
   toggleRadical: (id: number) => void;
   /** An unpaired electron given to every atom of `ids`, or taken from each, one step. */
   setRadicals: (ids: Iterable<number>, on: boolean) => void;
-  /** The bonds of `parts` drawn thin or thick, and its atoms' labels bold where thick (`Bond.weight`, `Atom.weight`), one step; null, regular again. */
-  setWeight: (parts: { atoms: Iterable<number>; bonds: Iterable<number> }, weight: LineWeight | null) => void;
+  /** The bonds of `parts` given a width, and its atoms' labels set bold (`Bond.weight`, `Atom.weight`), one step - all of a `gesture`'s one (a width as it is typed, dropped by `dropGesture`'s `weight:` and it); null, regular again. */
+  setWeight: (parts: { atoms: Iterable<number>; bonds: Iterable<number> }, weight: WeightPatch, gesture?: string) => void;
   /** The side the label of every atom of `ids` runs to, set by the chemist (`Atom.labelSide`), one step; null, Meno decides again. */
   setLabelSides: (ids: Iterable<number>, side: LabelSide | null) => void;
   deleteAtom: (id: number) => void;

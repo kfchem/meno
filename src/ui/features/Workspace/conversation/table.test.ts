@@ -43,6 +43,9 @@ import { labelsRead } from "../utils/compoundIndex";
 import { FIGURE_PICTURE, FIGURE_PICTURE_OUT, figurePictures, testPrograms } from "../../../../testing/conversationPrograms";
 import { pageBoxes } from "../utils/freePlace";
 import { styleOf } from "../../../../lib/chem/style";
+import { shareTyped } from "../../../../lib/chem/weight";
+import { editorLayoutOptions } from "../layoutOptions";
+import { linePtOf } from "../utils/weight";
 import { scriptedModel } from "./scripted";
 import { callTool, NO_SUCH } from "./tools";
 import { inScope } from "./scope";
@@ -341,8 +344,9 @@ const CASES: readonly Case[] = [
     outside: () => set({ id: "structure:31", highlight: "#ffe082" }),
     person: (s) => s.colourParts({ atoms: PYRIDINE, bonds: [17, 18, 19, 20, 21, 22] }, "highlight", "#ffe082"),
   },
-  // (how heavy a part is drawn: as its menu's Weight makes it)
-  { entry: "change set", args: () => set({ id: "bond:4", line: "thick" }), outside: () => set({ id: "bond:34", line: "thick" }), person: (s) => s.setWeight({ atoms: [], bonds: [4] }, "thick") },
+  // (how wide a bond is drawn, and a label bold: as its menu's Weight and Label weight make them)
+  { entry: "change set", args: () => set({ id: "bond:4", width: 1.2 }), outside: () => set({ id: "bond:34", width: 1.2 }), person: (s) => s.setWeight({ atoms: [], bonds: [4] }, { line: shareTyped(1.2, linePtOf(editorLayoutOptions(styleOf(s.docStyle)))) }) },
+  { entry: "change set", args: () => set({ id: "atom:3", bold: true }), outside: () => set({ id: "atom:33", bold: true }), person: (s) => s.setWeight({ atoms: [3], bonds: [] }, { label: "bold" }) },
   // (a molecule in 3D's: as the selection's handle turns it, its frames chip shows another, and Measure and Set distance... measure it)
   {
     entry: "change set",

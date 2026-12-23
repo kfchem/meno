@@ -14,6 +14,7 @@
  * The tools a model is given are written from these entries (`toolsFor`), so that what it is told and what Meno checks cannot drift
  * apart. A command never holds chemistry or drawing rules of its own: it ends in the call a person's own menu or key ends in.
  */
+import { BOND_WIDTH_PT } from "../../../../lib/chem/weight";
 import type { WorkspaceDocument } from "../document";
 import { questionOf, pickAnswered, type AskCalls } from "./ask";
 import { CHARGE_MOST, DRAWN_KINDS, ORDERS, makeStructure, makeText, planArrow, planPlus, planStep, planStructure, planText, planWire, type Changed, type PageCalls, type Planned } from "./change";
@@ -470,6 +471,8 @@ export const TABLE: readonly Entry[] = [
         kind: { type: "string", enum: Object.keys(ARROW_KINDS) },
         heads: { type: "string", enum: HEADS_WORDS },
         head: { type: "string", enum: HEAD_WORDS },
+        width: { type: "number", minimum: BOND_WIDTH_PT.least, maximum: BOND_WIDTH_PT.most, description: "Points on paper, as read gives a bond's width and lineWidth, the style's own" },
+        bold: { type: "boolean" },
         line: { type: "string", enum: LINE_WORDS },
         dash: { type: "boolean" },
         text: text(WORDS_MOST),
@@ -490,7 +493,8 @@ export const TABLE: readonly Entry[] = [
       '"radical" - true gives an atom an unpaired electron, false takes it away;',
       '"options" - a step\'s options, checked as its card checks them; some are left to the person;',
       '"colour" - "#rrggbb" or "none", of an atom, a bond, a structure, an arrow of any kind or words; "highlight" likewise, of an atom, a bond or a structure;',
-      `"kind" - a reaction arrow's, ${Object.keys(ARROW_KINDS).map((k) => `"${k}"`).join(" | ")}; "line" - a reaction arrow's, a bond's or a structure's, ${LINE_WORDS.map((k) => `"${k}"`).join(" | ")}, and an atom's label, "regular" | "thick" (bold): emphasis alone, never read as a bold bond is;`,
+      `"kind" - a reaction arrow's, ${Object.keys(ARROW_KINDS).map((k) => `"${k}"`).join(" | ")}; "line" - a reaction arrow's, ${LINE_WORDS.map((k) => `"${k}"`).join(" | ")};`,
+      '"width" - how wide a bond is drawn, or every bond of a structure, in points, 1.2, the structure\'s lineWidth making it regular again; "bold" - true sets an atom\'s label, or a structure\'s labels, bold, false regular: emphasis alone, however wide, never read as a bold bond is;',
       '"heads" - a reaction arrow\'s "at the end" | "at both ends", an equilibrium\'s "half" | "full"; an arrow between atoms\' "at both ends" | "at the first end" | "at the second end" | "none";',
       '"head" - an arrow between atoms\' "open" | "filled", an electron arrow\'s "full" | "fishhook"; "dash" - true dashes a reaction arrow\'s or an arrow between atoms\' line, false makes it whole;',
       '"text" - words written anew, as the person types them.',
