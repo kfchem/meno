@@ -103,6 +103,8 @@ export type ChipFacts = SetChip & {
   stereoSaid?: readonly { label: string; text: string }[];
   /** Its frames are a conformer set's: a set however many there are. */
   conformers?: boolean;
+  /** What else it says opened, group by group: a superposition's structures (utils/superposedSaid). */
+  groups?: CardGroups;
 };
 
 /** A single geometry's chip: one frame, and not a conformer set's - nothing to go through. */
@@ -152,6 +154,7 @@ export function chipDetails(c: ChipFacts, told: number): CardGroups {
   if (c.said?.length) details.push({ group: "In the text", rows: c.said.map((r) => ({ label: r.label, text: r.text })) });
   if (c.noShares) details.push({ group: "Shares", rows: [{ label: "None", text: c.noShares }] });
   if (c.stereoSaid?.length) details.push({ group: "Stereo", rows: c.stereoSaid.map((r) => ({ label: r.label, text: r.text })) });
+  if (c.groups) details.push(...c.groups);
   // (the frame's own name, whole - cut on its line shut)
   const name = c.names?.[told];
   if (name) details.unshift({ group: "Name", rows: [{ label: `Frame ${c.numbers?.[told] ?? told + 1}`, text: name }] });
