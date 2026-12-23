@@ -1,141 +1,286 @@
-import type { Drawn, EditorState } from "../store/types";
-import { fragmentsOf } from "../../../../lib/chem/fragments";
+import type { Drawn, EditorState, Model } from "../store/types";
+import type { WorkspaceDocument } from "../document";
 import { relationAtoms } from "../../../../lib/chem/relation";
-import { setMembers } from "../workflow/entries";
+import { styleOf } from "../../../../lib/chem/style";
+import { setMembers, structuresOf } from "../workflow/entries";
 import { partsOf } from "../workflow/parts";
 import { numberTextOff } from "./atomNumbers";
+import { carriedByCycle, cycleThings } from "./cycles";
+import { drawnDeleted, flowCut } from "./drawnDeleted";
 import type { partTaken } from "./partTaken";
 import { refPageOf } from "./relations";
 import { fillsAmong } from "./rings";
+import { tiedCaptionsSettled } from "./tiedCaptions";
 
 type Taken = NonNullable<ReturnType<typeof partTaken>>;
 type Thing = { id: number };
+/** Something of the page as the clipboard is given it: what it is, part by part (`as`), and where it stands (`at`: x and y by turns). */
+type Seen = { as: readonly unknown[]; at: readonly number[] };
 
-const alike = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.stringify(b);
+const drawing = (s: EditorState): Model => s.fullModel ?? s.model;
+const byId = new WeakMap<readonly Thing[], Map<number, Thing>>();
+const seenOf = new WeakMap<Thing, Seen>();
 
-/** The things of a page a cut takes each for itself, as the clipboard is given them: not the page a PDF is open at, nor how it is read. */
-const ON_THEIR_OWN = {
-  captions: (s: EditorState) => s.captions,
-  arrows: (s: EditorState) => s.arrows,
-  pluses: (s: EditorState) => s.pluses,
-  pictures: (s: EditorState) => s.pictures,
-  slides: (s: EditorState) => s.slides,
-  shapes: (s: EditorState) => s.shapes,
-  inks: (s: EditorState) => s.inks,
-  cycles: (s: EditorState) => s.cycles,
-  pdfs: (s: EditorState) => s.pdfs.map(({ page: _p, reading: _r, ...p }) => p),
-  sheets: (s: EditorState) => s.texts.map(({ id, name, text, markdown, at, icon }) => ({ id, name, text, markdown, at, icon })),
-} as const satisfies Partial<Record<keyof Drawn, (s: EditorState) => readonly Thing[]>>;
+/** The things of one kind on a page: how each is seen - once for each, as an edit makes a new one of what it changes. */
+function kind<T extends Thing>(of: (s: EditorState) => readonly T[], as: (t: T) => Seen) {
+  return {
+    of,
+    seen: (s: EditorState, id: number): Seen | null => {
+      const all = of(s);
+      let found = byId.get(all);
+      if (!found) byId.set(all, (found = new Map(all.map((t) => [t.id, t]))));
+      const thing = found.get(id) as T | undefined;
+      if (!thing) return null;
+      let seen = seenOf.get(thing);
+      if (!seen) seenOf.set(thing, (seen = as(thing)));
+      return seen;
+    },
+  };
+}
+const placed = <T extends Thing & { x: number; y: number }>({ x, y, ...rest }: T): Seen => ({ as: [rest], at: [x, y] });
+const whole = (t: Thing): Seen => ({ as: [t], at: [] });
+const NO_THINGS: never[] = [];
 
-/** Of the things `ids`, those that go - on the page `now` as they `was` - those that stay, changed since, and nothing of those gone already. */
-function sorted(ids: readonly number[], was: readonly Thing[], now: readonly Thing[], open: (id: number) => boolean = () => false): { go: Set<number>; stay: Set<number> } {
-  const [before, after] = [was, now].map((xs) => new Map(xs.map((x) => [x.id, x])));
-  const go = new Set<number>();
-  const stay = new Set<number>();
-  for (const id of ids) if (after.has(id)) (!open(id) && alike(before.get(id), after.get(id)) ? go : stay).add(id);
-  return { go, stay };
+/**
+ * The things of a page by kind, as a copy gives each to the clipboard: not what is only looked at - how a molecule in 3D is drawn, the
+ * page a PDF is open at, the number an atom is shown by - nor what is said of the search a molecule comes from (`made`), or its stack.
+ */
+const KINDS = {
+  atoms: kind((s) => drawing(s).atoms, (a) => placed((({ stack: _s, ...rest }) => rest)(numberTextOff(a)))),
+  bonds: kind((s) => drawing(s).bonds, whole),
+  relations: kind((s) => s.relations ?? NO_THINGS, whole),
+  captions: kind((s) => s.captions, placed),
+  arrows: kind((s) => s.arrows, placed),
+  pluses: kind((s) => s.pluses, placed),
+  pictures: kind((s) => s.pictures, placed),
+  slides: kind((s) => s.slides, placed),
+  shapes: kind((s) => s.shapes, ({ x0, y0, x1, y1, ...rest }) => ({ as: [rest], at: [x0, y0, x1, y1] })),
+  inks: kind((s) => s.inks, ({ strokes, ...rest }) => ({ as: [rest, strokes.map((k) => ({ ...k, points: k.points.filter((_, i) => i % 3 === 2) }))], at: strokes.flatMap((k) => k.points.filter((_, i) => i % 3 < 2)) })),
+  cycles: kind((s) => s.cycles, placed),
+  pdfs: kind((s) => s.pdfs, ({ page: _p, reading: _r, ...rest }) => placed(rest)),
+  texts: kind((s) => s.texts, ({ id, name, text, markdown, icon, at }) => ({ as: [{ id, name, text, markdown, icon }], at: at ? [at.x, at.y] : [] })),
+  molecules3d: kind((s) => s.molecules3d, ({ at, look: _l, made: _m, stack: _s, ...rest }) => ({ as: Object.entries(rest).flat(), at: [at.x, at.y] })),
+  sets: kind((s) => s.sets, ({ x0, y0, x1, y1, ...rest }) => ({ as: [rest], at: [x0, y0, x1, y1] })),
+  steps: kind((s) => s.steps, placed),
+  wires: kind((s) => s.wires, whole),
+} as const;
+type Kind = keyof typeof KINDS;
+
+/** The kinds a cut takes each thing of for itself, and what holds them in what it took. */
+const ON_THEIR_OWN = ["captions", "arrows", "pluses", "pictures", "slides", "shapes", "inks", "cycles", "pdfs", "texts"] as const satisfies readonly Kind[];
+const carriedIn = (k: (typeof ON_THEIR_OWN)[number]) => (k === "texts" ? "sheets" : k) satisfies keyof Drawn;
+
+/** How far apart two places may lie and be one: less than an edit moves anything by. */
+const NEAR = 1e-6;
+/** What `x` holds, written out - an object's fields by their names, in whatever order an edit put them. */
+const written = (x: unknown) => JSON.stringify(x, (_k, v: unknown) => (v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1))) : v));
+const alike = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.stringify(b) || written(a) === written(b);
+/** Whether `a` and `b` are the same thing, wherever each stands: moved whole, its parts stand to one another as they did. */
+const same = (a: Seen | null, b: Seen | null) =>
+  a === b ||
+  (!!a && !!b && a.as.length === b.as.length && a.at.length === b.at.length && a.as.every((x, i) => alike(x, b.as[i])) && a.at.every((x, i) => Math.abs(b.at[i] - x - (b.at[i % 2] - a.at[i % 2])) < NEAR));
+const elsewhere = (a: Seen | null, b: Seen | null) => !!a && !!b && a.at.some((x, i) => Math.abs(x - b.at[i]) >= NEAR);
+const together = (parts: readonly Seen[], more: readonly unknown[] = []): Seen => ({ as: [...parts.flatMap((p) => p.as), ...more], at: parts.flatMap((p) => p.at) });
+
+/** The structures of a page - what bonds join, a hydrogen bond too, as they are drawn - by the id of each atom. */
+function structureByAtom(model: Model): Map<number, number> {
+  return new Map(structuresOf(model, true).flatMap((ids, i) => ids.map((id) => [id, i] as const)));
 }
 
-/** The structures cut (`cut`) that stay, each by its atoms: one changed since, one written or drawn on now, one something is bonded or drawn to since. */
-function structuresThatStay(cut: Drawn, was: EditorState, now: EditorState): Set<number>[] {
-  const at = new Map(cut.atoms.map((a, i) => [a.id, i]));
-  const joined = cut.bonds.flatMap((b) => (at.has(b.a) && at.has(b.b) ? [{ a1: at.get(b.a)!, a2: at.get(b.b)! }] : []));
-  const pieces = fragmentsOf(cut.atoms.length, joined).map((p) => new Set(p.map((i) => cut.atoms[i].id)));
-  const pieceOf = new Map(pieces.flatMap((p) => [...p].map((id) => [id, p] as const)));
-  // (what each structure is on a page: its atoms, the bonds and arrows within it and the fills of its rings - and those that join it to
-  //  the rest, which go with it)
-  const seen = (s: EditorState) => {
-    const model = s.fullModel ?? s.model;
-    const page = refPageOf(model);
-    const of = new Map(pieces.map((p) => [p, { atoms: [] as unknown[], within: [] as unknown[], out: new Map<string, unknown>(), fills: fillsAmong(s.ringFills, p) }]));
-    for (const a of model.atoms) if (pieceOf.has(a.id)) of.get(pieceOf.get(a.id)!)!.atoms.push(numberTextOff(a));
-    const joins = (key: string, x: unknown, ids: readonly number[]) => {
-      for (const p of new Set(ids.flatMap((id) => pieceOf.get(id) ?? []))) {
-        if (ids.every((id) => p.has(id))) of.get(p)!.within.push(x);
-        else of.get(p)!.out.set(key, x);
-      }
-    };
-    for (const b of model.bonds) joins(`bond ${b.id}`, b, [b.a, b.b, ...(b.endpoints ?? [])]);
-    for (const r of s.relations ?? []) joins(`arrow ${r.id}`, r, relationAtoms(r, page) ?? []);
-    return of;
+/** What a cut takes, a thing at a time: how each is seen on a page (null where nothing the cut takes of it is there), by its key. */
+function thingsCut({ part, ids3d, ...taken }: Taken, was: EditorState, structureOf: ReadonlyMap<number, number>): Map<string, (s: EditorState) => Seen | null> {
+  const cut = taken.cut ?? part;
+  const things = new Map<string, (s: EditorState) => Seen | null>();
+  // (each structure: its atoms that are cut and the ends of its bonds that are, those bonds, and the fills of its rings)
+  const atomsCut = new Set(cut.atoms.map((a) => a.id));
+  const structures = new Map<number, { atoms: Set<number>; bonds: number[] }>();
+  const of = (atom: number) => {
+    const k = structureOf.get(atom) ?? -1;
+    if (!structures.has(k)) structures.set(k, { atoms: new Set(), bonds: [] });
+    return structures.get(k)!;
   };
-  const [before, after] = [seen(was), seen(now)];
-  const inHand = new Set<number | null | undefined>([
-    ...(now.labelEdit.active ? [now.labelEdit.atomId, ...(now.labelEdit.atoms ?? [])] : []),
-    ...(now.moveDrag.active ? [now.moveDrag.atomId, now.moveDrag.bond?.with] : []),
-    ...(now.extend.active ? [now.extend.atomId] : []),
-  ]);
-  return pieces.filter((p) => {
-    const [a, b] = [before.get(p)!, after.get(p)!];
-    if (!b.atoms.length) return false;
-    return (
-      [...p].some((id) => inHand.has(id)) ||
-      !alike([a.atoms, a.within, a.fills], [b.atoms, b.within, b.fills]) ||
-      [...b.out].some(([key, x]) => !alike(a.out.get(key), x))
-    );
-  });
+  for (const id of atomsCut) of(id).atoms.add(id);
+  for (const b of cut.bonds) {
+    const s = of(b.a);
+    s.bonds.push(b.id);
+    s.atoms.add(b.a).add(b.b);
+  }
+  for (const [k, { atoms, bonds }] of structures)
+    things.set(`structure ${k}`, (s) => {
+      const [as, bs] = [[...atoms].map((id) => [id, KINDS.atoms.seen(s, id)] as const), bonds.flatMap((id) => KINDS.bonds.seen(s, id) ?? [])];
+      if (!bs.length && !as.some(([id, seen]) => seen && atomsCut.has(id))) return null;
+      return together([...as.flatMap(([, seen]) => seen ?? []), ...bs], [fillsAmong(s.ringFills, atoms)]);
+    });
+  // (an arrow on the atoms that goes alone, its atoms left where they are: one on atoms cut goes with them)
+  const page = refPageOf(drawing(was));
+  for (const r of cut.relations ?? []) if (!relationAtoms(r, page)?.some((id) => atomsCut.has(id))) things.set(`relations ${r.id}`, (s) => KINDS.relations.seen(s, r.id));
+  for (const k of ON_THEIR_OWN) for (const { id } of (cut[carriedIn(k)] ?? []) as readonly Thing[]) things.set(`${k} ${id}`, (s) => KINDS[k].seen(s, id));
+  for (const id of ids3d) things.set(`molecules3d ${id}`, (s) => KINDS.molecules3d.seen(s, id));
+  // (the sets and steps as a copy carries them; the frame of a set a step made is fitted to what it holds by itself, and is no change)
+  const steps = new Set(cut.flow?.steps.map((x) => x.id));
+  const madeSet = (id: number, s: EditorState) => !!s.sets.find((b) => b.id === id)?.made;
+  for (const { id } of cut.flow?.sets ?? []) {
+    const made = madeSet(id, was);
+    things.set(`sets ${id}`, (s) => {
+      const [set] = partsOf(s, new Set([id]), steps).sets;
+      if (!set) return null;
+      const { x0, y0, x1, y1, ...rest } = set;
+      return { as: [rest], at: made || madeSet(id, s) ? [] : [x0, y0, x1, y1] };
+    });
+  }
+  for (const id of steps)
+    things.set(`steps ${id}`, (s) => {
+      const [step] = partsOf(s, new Set(), new Set([id])).steps;
+      return step ? placed(step) : null;
+    });
+  return things;
+}
+
+/** What the set `id` holds on a page: the atoms of its structures, its molecules in 3D and its pictures. */
+function heldBy(s: EditorState, id: number): Record<"atoms" | "molecules" | "pictures", number[]> {
+  const set = s.sets.find((b) => b.id === id);
+  if (!set) return { atoms: [], molecules: [], pictures: [] };
+  const { structures, molecules, pictures } = setMembers(s, set);
+  return { atoms: structures.flat(), molecules, pictures };
+}
+
+/** The things cut (`keys`) that go or stay together, by the key of one of them: words with the structure or molecule they are tied to, what a set holds - then or `now` - with the set, what lies on a catalytic cycle with it. */
+function joined(keys: Iterable<string>, cut: Drawn, was: EditorState, now: EditorState, structureOf: ReadonlyMap<number, number>): (key: string) => string {
+  const up = new Map([...keys].map((k) => [k, k]));
+  const root = (key: string): string => {
+    let k = key;
+    while (up.get(k) !== k) k = up.get(k)!;
+    return k;
+  };
+  const join = (a: string, b: string) => {
+    if (up.has(a) && up.has(b)) up.set(root(a), root(b));
+  };
+  for (const c of was.captions) if (c.of) join(`captions ${c.id}`, "atom" in c.of ? `structure ${structureOf.get(c.of.atom)}` : `molecules3d ${c.of.molecule}`);
+  for (const { id } of cut.flow?.sets ?? [])
+    for (const s of [was, now]) {
+      const held = heldBy(s, id);
+      for (const a of held.atoms) join(`structure ${structureOf.get(a)}`, `sets ${id}`);
+      for (const m of held.molecules) join(`molecules3d ${m}`, `sets ${id}`);
+      for (const p of held.pictures) join(`pictures ${p}`, `sets ${id}`);
+    }
+  const on = cut.cycles?.length ? cycleThings(was.model, was.captions, styleOf(was.docStyle), cut.cycles) : [];
+  for (const c of cut.cycles ?? []) {
+    const carried = carriedByCycle(c, on);
+    for (const a of carried.atoms) join(`structure ${structureOf.get(a)}`, `cycles ${c.id}`);
+    for (const w of carried.captions) join(`captions ${w}`, `cycles ${c.id}`);
+  }
+  return root;
 }
 
 /**
  * What of a cut leaves the page once the clipboard is written (docs/EDITOR-2D.md, *Copy, cut and paste*): what it took is fixed when the
- * key is pressed (`taken`, of the page as it `was`), by what each thing is and not by where the pointer is since. Each - a structure, a
- * caption, a molecule in 3D - goes only where the page holds it `now` as the clipboard was given it: `part` and `ids3d`, none of them
- * with nothing left to take. One changed since stays, and so does one being written in or drawn on; `stay`, how many. What is only looked
- * at - how a molecule in 3D is turned, drawn, or which of its frames is shown, the page a PDF is open at - is no change.
+ * key is pressed (`taken`, of the page as it `was`), by what each thing is and not by where the pointer is since. Nothing goes that the
+ * clipboard was not given as it is `now`: a thing changed since stays, whole - a structure with its number and its words, a set with what
+ * it holds - and so does one written in or drawn on now, and one something was put on since that would go with it, new or changed.
+ * `stay`, how many. Moved, it is what it was, and goes - but not while the pointer has it (`inHand`: a button is down, a drag goes on).
+ * What another cut took meanwhile is no change (`landings`: the page before and after each).
  */
-export function cutLands(taken: Taken, was: EditorState, now: EditorState): { part: Drawn | null; ids3d: number[]; stay: number } {
+export function cutLands(
+  taken: Taken,
+  was: EditorState,
+  now: EditorState,
+  { landings = [], inHand = false }: { landings?: readonly (readonly [EditorState, EditorState])[]; inHand?: boolean } = {},
+): { part: Drawn | null; ids3d: number[]; stay: number } {
   const cut = taken.cut ?? taken.part;
-  const held = structuresThatStay(cut, was, now);
-  let stay = held.length;
-  const kept = new Set(held.flatMap((p) => [...p]));
-  const [modelWas, modelNow] = [was, now].map((s) => s.fullModel ?? s.model);
-  const onPage = new Set(modelNow.atoms.map((a) => a.id));
-  const cutAtoms = new Set(cut.atoms.map((a) => a.id));
-  const count = (s: ReturnType<typeof sorted>) => {
-    stay += s.stay.size;
-    return s;
+  const structureOf = structureByAtom(drawing(was));
+  const things = thingsCut(taken, was, structureOf);
+  const together = joined(things.keys(), cut, was, now, structureOf);
+  const pages = [was, ...landings.flat(), now];
+  /** Whether it is on the page as the clipboard was given it: from the one page to the other alike, or by a cut's own landing - or that undone. */
+  const asCopied = (seen: (s: EditorState) => Seen | null) => {
+    const all = pages.map(seen);
+    if (inHand && elsewhere(all[0], all[all.length - 1])) return false;
+    const reached = new Set([0]);
+    for (const i of reached) all.forEach((x, j) => !reached.has(j) && (j === (i % 2 ? i + 1 : i - 1) || same(all[i], x)) && reached.add(j));
+    return reached.has(all.length - 1);
   };
-  // (a bond, or an arrow on the atoms, that goes alone: its atoms stay where they are)
-  const bonds = count(sorted(cut.bonds.filter((b) => !cutAtoms.has(b.a) && !cutAtoms.has(b.b)).map((b) => b.id), modelWas.bonds, modelNow.bonds));
-  const page = refPageOf(modelWas);
-  const onKept = (ids: readonly number[] | null) => !!ids?.some((id) => kept.has(id));
-  const relationsCut = cut.relations ?? [];
-  const alone = relationsCut.filter((r) => !relationAtoms(r, page)?.some((id) => cutAtoms.has(id))).map((r) => r.id);
-  const relations = count(sorted(alone, was.relations ?? [], now.relations ?? []));
-  const part: Drawn = {
-    ...cut,
-    atoms: cut.atoms.filter((a) => !kept.has(a.id) && onPage.has(a.id)),
-    bonds: cut.bonds.filter((b) => (cutAtoms.has(b.a) || cutAtoms.has(b.b) ? !onKept([b.a, b.b]) && onPage.has(b.a) && onPage.has(b.b) : bonds.go.has(b.id))),
-    relations: relationsCut.filter((r) => (alone.includes(r.id) ? relations.go.has(r.id) : !onKept(relationAtoms(r, page)))),
-  };
-  for (const kind of Object.keys(ON_THEIR_OWN) as (keyof typeof ON_THEIR_OWN)[]) {
-    const things = cut[kind] as readonly Thing[] | undefined;
-    if (!things?.length) continue;
-    const { go } = count(sorted(things.map((x) => x.id), ON_THEIR_OWN[kind](was), ON_THEIR_OWN[kind](now), (id) => kind === "captions" && now.captionEdit?.id === id));
-    Object.assign(part, { [kind]: things.filter((x) => go.has(x.id)) });
-  }
-  // (as the document holds each, and what its search has found so far: a conformer come in since is not on the clipboard)
-  const held3d = (s: EditorState) => s.molecules3d.map(({ look: _l, ...m }) => m);
-  const in3d = count(sorted(taken.ids3d, held3d(was), held3d(now)));
-  if (cut.flow) {
-    const ids = { sets: new Set(cut.flow.sets.map((b) => b.id)), steps: new Set(cut.flow.steps.map((s) => s.id)) };
-    // (a set stays with a thing in it that stays, or that came into it since; a result set's frame is fitted to what it holds by itself)
-    const goes = { atoms: new Set(part.atoms.map((a) => a.id)), pictures: new Set((part.pictures ?? []).map((p) => p.id)) };
-    const complete = (id: number) => {
-      const set = now.sets.find((b) => b.id === id);
-      if (!set) return true;
-      const m = setMembers(now, set);
-      return m.structures.flat().every((a) => goes.atoms.has(a)) && m.molecules.every((x) => in3d.go.has(x)) && m.pictures.every((x) => goes.pictures.has(x));
+  const stays = new Set<string>();
+  const keep = (key: string) => things.has(key) && stays.add(together(key));
+  const keepAt = (atom: number | null | undefined) => atom != null && keep(`structure ${structureOf.get(atom)}`);
+  for (const [key, seen] of things) if (seen(now) && !asCopied(seen)) keep(key);
+
+  // (what is written in or drawn on now)
+  const { labelEdit, moveDrag, extend, captionEdit } = now;
+  if (labelEdit.active) [labelEdit.atomId, ...(labelEdit.atoms ?? [])].forEach(keepAt);
+  if (moveDrag.active) [moveDrag.atomId, moveDrag.bond?.with].forEach(keepAt);
+  if (extend.active) keepAt(extend.atomId);
+  const written = captionEdit?.id != null ? (keep(`captions ${captionEdit.id}`), now.captions.find((c) => c.id === captionEdit.id)?.of) : captionEdit?.of;
+  if (written) "atom" in written ? keepAt(written.atom) : keep(`molecules3d ${written.molecule}`);
+
+  // (a set something came into since, a step that runs since)
+  for (const { id } of cut.flow?.sets ?? []) {
+    const [then, held] = [heldBy(was, id), heldBy(now, id)];
+    const came = (k: keyof typeof held) => {
+      const had = new Set(then[k]);
+      return held[k].some((x) => !had.has(x));
     };
-    const flow = (s: EditorState) => partsOf(s, ids.sets, ids.steps);
-    const [a, b] = [flow(was), flow(now)];
-    const frameOff = (sets: typeof a.sets) => sets.map((x) => (x.made || was.sets.some((w) => w.id === x.id && w.made) ? { ...x, x0: 0, y0: 0, x1: 0, y1: 0 } : x));
-    const sets = count(sorted([...ids.sets], frameOff(a.sets), frameOff(b.sets), (id) => !complete(id)));
-    const begun = (id: number) => !!now.steps.find((s) => s.id === id)?.running && !was.steps.find((s) => s.id === id)?.running;
-    const steps = count(sorted([...ids.steps], a.steps, b.steps, begun));
-    part.flow = { ...cut.flow, sets: cut.flow.sets.filter((x) => sets.go.has(x.id)), steps: cut.flow.steps.filter((x) => steps.go.has(x.id)) };
+    if (came("atoms") || came("molecules") || came("pictures")) keep(`sets ${id}`);
   }
-  const ids3d = [...in3d.go];
-  const any = ids3d.length || part.flow?.sets.length || part.flow?.steps.length || part.bonds.length || part.atoms.length || part.relations?.length || Object.keys(ON_THEIR_OWN).some((k) => (part[k as keyof typeof ON_THEIR_OWN]?.length ?? 0) > 0);
-  return { part: any ? part : null, ids3d, stay };
+  for (const { id } of cut.flow?.steps ?? []) if (now.steps.find((s) => s.id === id)?.running && !was.steps.find((s) => s.id === id)?.running) keep(`steps ${id}`);
+
+  // What goes, and what of the page would go with it: the bonds to its atoms, a carbon left with none, the arrows on them, the words
+  // tied to them, the wires. Of that too nothing goes that is new or changed: what it is on stays with it.
+  const goes = (key: string) => things.has(key) && !stays.has(together(key));
+  const page = { ...now, model: drawing(now), style: now.docStyle } as unknown as WorkspaceDocument;
+  const going = (): { part: Drawn; ids3d: number[] } => {
+    const left = { atoms: new Set(drawing(now).atoms.map((a) => a.id)), bonds: new Set(drawing(now).bonds.map((b) => b.id)) };
+    const structure = (atom: number) => goes(`structure ${structureOf.get(atom)}`);
+    const part: Drawn = {
+      ...cut,
+      atoms: cut.atoms.filter((a) => left.atoms.has(a.id) && structure(a.id)),
+      bonds: cut.bonds.filter((b) => left.bonds.has(b.id) && structure(b.a)),
+      relations: (cut.relations ?? []).filter((r) => goes(`relations ${r.id}`)),
+      ...(cut.flow ? { flow: { ...cut.flow, sets: cut.flow.sets.filter((b) => goes(`sets ${b.id}`)), steps: cut.flow.steps.filter((s) => goes(`steps ${s.id}`)) } } : {}),
+    };
+    for (const k of ON_THEIR_OWN) {
+      const its = cut[carriedIn(k)] as readonly Thing[] | undefined;
+      if (its) Object.assign(part, { [carriedIn(k)]: its.filter((x) => goes(`${k} ${x.id}`) && KINDS[k].seen(now, x.id)) });
+    }
+    return { part, ids3d: taken.ids3d.filter((id) => goes(`molecules3d ${id}`) && KINDS.molecules3d.seen(now, id)) };
+  };
+  let atomsNow: Map<number, number> | undefined;
+  /** The things cut that take the thing `id` of a kind along: the structures or molecules it is on, the set or step a wire is joined to. */
+  const takenBy = (k: Kind, id: number): string[] => {
+    const on = (atoms: readonly number[]) => {
+      atomsNow ??= structureByAtom(drawing(now));
+      const these = new Set(atoms.map((a) => atomsNow!.get(a)));
+      return [...new Set([...atomsNow].flatMap(([a, i]) => (these.has(i) && structureOf.has(a) ? [`structure ${structureOf.get(a)}`] : [])))];
+    };
+    if (k === "atoms") return on([id]);
+    if (k === "bonds") return on(drawing(now).bonds.flatMap((b) => (b.id === id ? [b.a, b.b] : [])));
+    if (k === "relations") return on(now.relations!.flatMap((r) => (r.id === id ? (relationAtoms(r, refPageOf(drawing(now))) ?? []) : [])));
+    // (a set a step made and left empty, with the step)
+    if (k === "sets") return now.sets.flatMap((b) => (b.id === id && b.made ? [`steps ${b.made.step}`] : []));
+    if (k === "wires") return now.wires.flatMap((w) => (w.id === id ? [`sets ${w.from.set}`, `steps ${w.to.step}`] : []));
+    const of = k === "captions" ? now.captions.find((c) => c.id === id)?.of : undefined;
+    return !of ? [] : "atom" in of ? on([of.atom]) : [`molecules3d ${of.molecule}`];
+  };
+  for (;;) {
+    const { part, ids3d } = going();
+    const after = drawnDeleted(page, part, ids3d);
+    // (nothing left to take - but a set the copy does not carry, which the deletion says it left)
+    if (after === page) return { part: flowCut(page, part).left.length ? part : null, ids3d: [], stay: count() };
+    const rest = { ...now, ...tiedCaptionsSettled(after, page), fullModel: after.model } as unknown as EditorState;
+    const stayed = new Set(stays);
+    for (const k of Object.keys(KINDS) as Kind[]) {
+      if (KINDS[k].of(rest) === KINDS[k].of(now)) continue;
+      const named = new Set(k === "molecules3d" ? ids3d : k === "sets" || k === "steps" ? part.flow?.[k].map((x) => x.id) : k === "wires" ? [] : ((part[k === "texts" ? "sheets" : k] ?? []) as readonly Thing[]).map((x) => x.id));
+      for (const { id } of KINDS[k].of(now) as readonly Thing[]) {
+        if (named.has(id) || KINDS[k].seen(rest, id) || asCopied((s) => KINDS[k].seen(s, id))) continue;
+        const by = takenBy(k, id).filter((key) => things.has(key) && !stayed.has(together(key)));
+        // (nothing known to take it: nothing goes)
+        for (const key of by.length ? by : [...things.keys()]) keep(key);
+      }
+    }
+    if (stays.size === stayed.size) return { part, ids3d, stay: count() };
+  }
+  /** The things that stay, as a person counts them: those of which something is on the page. */
+  function count(): number {
+    return new Set([...things].flatMap(([key, seen]) => (!goes(key) && seen(now) ? [together(key)] : []))).size;
+  }
 }

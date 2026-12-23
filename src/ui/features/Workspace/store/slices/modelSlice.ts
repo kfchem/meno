@@ -1,6 +1,6 @@
 import { editorLayoutOptions } from "../../layoutOptions";
 import { leftTogether } from "../../utils/readNotes";
-import { tieRenumbered } from "../../utils/tiedCaptions";
+import { tieRenumbered, wordsNotCutFreed } from "../../utils/tiedCaptions";
 import { styleOf } from "../../../../../lib/chem/style";
 import type { Ref } from "../../../../../lib/chem/reference";
 import { wordsSet } from "../../../../../lib/chem/captions";
@@ -40,6 +40,7 @@ import { oneAtomOrBond } from "../../utils/menuScope";
 import { fragmentOf } from "../../chem/cleanUp";
 import { keepingCentres } from "../../configuration/turnedOver";
 import { endsRenamed } from "../../utils/cycles";
+import { drawnDeleted, flowCut } from "../../utils/drawnDeleted";
 import { selectionScheme, wordsLeft } from "../../utils/selectionScheme";
 import { atomsMiddle, turnOf } from "../../utils/turnBy";
 import { relinked } from "../../utils/drawnLink";
@@ -1300,52 +1301,12 @@ export const createModelSlice = (
   },
 
   deleteDrawn: (part: Drawn, molecules3d: number[] = []) => {
-    // (a workflow's parts cut with it - but not a step running, which is asked about on its own)
-    const steps = get().steps.filter((s) => part.flow?.steps.some((x) => x.id === s.id) && !s.running);
-    // (a set that holds its molecules itself, on no page, which a copy does not carry: left, said by the cut)
-    const left = (part.flow?.sets ?? []).filter((b) => get().sets.find((x) => x.id === b.id)?.collection?.length).map((b) => b.id);
-    const edited = doc.edit("cut", (d) =>
-      removeParts(
-        ops.removeCycles(
-        ops.removePdfs(
-        ops.removeTexts(
-        ops.removeInks(
-        ops.removeShapes(
-        ops.removeSlides(
-        ops.removePictures(
-          ops.removeMolecules3d(
-            ops.deleteDrawn(
-              // (the arrows on the atoms it holds: those cut with their atoms go with them; one selected for itself goes alone)
-              (part.relations ?? []).reduce((x, r) => ops.removePush(x, r.id), d),
-              new Set(part.atoms.map((a) => a.id)),
-              new Set(part.bonds.map((b) => b.id)),
-              new Set((part.arrows ?? []).map((a) => a.id)),
-              new Set((part.pluses ?? []).map((p) => p.id)),
-              new Set((part.captions ?? []).map((c) => c.id)),
-            ),
-            molecules3d,
-          ),
-          (part.pictures ?? []).map((p) => p.id),
-        ),
-        (part.slides ?? []).map((x) => x.id),
-        ),
-        (part.shapes ?? []).map((x) => x.id),
-        ),
-        (part.inks ?? []).map((x) => x.id),
-        ),
-        new Set((part.sheets ?? []).map((t) => t.id)),
-        ),
-        new Set((part.pdfs ?? []).map((p) => p.id)),
-        ),
-        (part.cycles ?? []).map((c) => c.id),
-        ),
-        (part.flow?.sets ?? []).map((b) => b.id).filter((id) => !left.includes(id)),
-        steps.map((s) => s.id),
-      ),
-    );
-    if (!edited) return left.length;
+    // (a workflow's parts cut with it, their steps' jobs forgotten: utils/drawnDeleted)
+    const { steps, left } = flowCut(get(), part);
+    const going = get().steps.filter((s) => steps.includes(s.id));
+    if (!doc.edit("cut", (d) => wordsNotCutFreed(drawnDeleted(d, part, molecules3d), d))) return left.length;
     forgetDeleted(set);
-    for (const s of steps) get().forgetStepJobs(s);
+    for (const s of going) get().forgetStepJobs(s);
     return left.length;
   },
 

@@ -15,8 +15,10 @@ import { leftOutSaid } from "./utils/readNotes";
 import { PICTURE_NOT_COPIED, PICTURE_NOT_MADE, pictureItems } from "./picture";
 import { SolidsNotDrawn } from "../../../lib/chem/layout2d";
 import type { EditorStore } from "./store";
-import type { Drawn } from "./store/types";
+import type { Drawn, EditorState } from "./store/types";
+import { buttonHeld } from "./components/buttonHeld";
 import { cutLands } from "./utils/cutLands";
+import { selectionMoving } from "./utils/dragSelection";
 import { partTaken } from "./utils/partTaken";
 import { centredAt, clipItems, drawsPicture, hasFlow, pastePlace, type PastesAt } from "./utils/copyPaste";
 import { pictureOnClipboard, picturePng, pictureToAdd } from "./utils/pictures";
@@ -176,18 +178,27 @@ export function useClipboardActions(
     [copyNow],
   );
 
+  // (the cuts not done yet, and the page before and after each that was done meanwhile: what one took is no change of what another takes)
+  const cuts = useRef({ waiting: 0, landings: [] as [EditorState, EditorState][] });
   const cut = useCallback(async (only?: number) => {
     if (busy()) return;
     const was = store.getState();
     const taken = part(only);
     if (!taken) return onError(NOTHING_TO_CUT);
-    if (!(await copy(only))) return;
+    const { landings } = cuts.current;
+    const done = landings.length;
+    cuts.current.waiting++;
+    const copied = await copy(only);
+    if (!--cuts.current.waiting) cuts.current.landings = [];
+    if (!copied) return;
     // what was copied is what goes: the selection, or the structure, and
     // the arrows and pluses that went with it, and the molecules in 3D
     // (a bond selected alone goes alone, as Delete takes it: its two atoms, copied with it, stay - utils/partTaken `cut`)
     // (only as the clipboard was given it: what changed meanwhile stays, and is said to; what is gone already is not asked after)
-    const { part: goes, ids3d, stay } = cutLands(taken, was, store.getState());
-    const left = goes ? store.getState().deleteDrawn(goes, ids3d) : 0;
+    const now = store.getState();
+    const { part: goes, ids3d, stay } = cutLands(taken, was, now, { landings: landings.slice(done), inHand: buttonHeld() || selectionMoving.active });
+    const left = goes ? now.deleteDrawn(goes, ids3d) : 0;
+    landings.push([now, store.getState()]);
     // (a set that holds its molecules itself, on no page, which the copy does not carry: left where it was, and said)
     const said = [stay ? changedNotCut(stay) : "", left ? leftByCut(left) : ""].filter(Boolean).join(" ");
     if (said) onError(said);
