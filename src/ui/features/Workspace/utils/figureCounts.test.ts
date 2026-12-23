@@ -6,7 +6,7 @@
 import { describe, expect, it } from "vitest";
 import { STYLE_PRESETS, styleOf } from "../../../../lib/chem/style";
 import type { FigureDrawn, FigurePath } from "../../../../lib/figure/drawn";
-import { BESIDE_READ, BESIDE_UNREAD, INK_UNREAD, LETTERS_UNREAD } from "../../../../lib/figure/read";
+import { BESIDE_READ, BESIDE_UNREAD, DASHED_BOND, DASHED_ROW, ENDS_AT_BOND, HASH_OF_ONE, INK_UNREAD, LETTERS_UNREAD } from "../../../../lib/figure/read";
 import { figureOfSvg, letterAt } from "../../../../testing/drawnFigure";
 import { measured } from "../../../../testing/timeouts";
 import { partFormula } from "../chem/cleanUp";
@@ -31,8 +31,8 @@ const WAYS: Record<string, { preset: string; changes: object; turn: number }> = 
 };
 
 /** Meno's drawing of a structure, in one of the ways. */
-function drawn(smiles: string, way: string): { model: Model; figure: FigureDrawn } {
-  const { preset, changes, turn } = WAYS[way];
+function drawn(smiles: string, way: string | (typeof WAYS)[string]): { model: Model; figure: FigureDrawn } {
+  const { preset, changes, turn } = typeof way === "string" ? WAYS[way] : way;
   const plain = drawnFromSmiles(smiles) as Model;
   const [c, s] = [Math.cos((turn * Math.PI) / 180), Math.sin((turn * Math.PI) / 180)];
   const model = { ...plain, atoms: plain.atoms.map((a) => ({ ...a, x: a.x * c - a.y * s, y: a.x * s + a.y * c })) };
@@ -41,11 +41,11 @@ function drawn(smiles: string, way: string): { model: Model; figure: FigureDrawn
 }
 
 /** What a figure reads as: its model, its formula, and all that is said on its atoms and bonds. */
-function readOf(figure: FigureDrawn): { model: Model; formula: string; said: string[] } {
+function readOf(figure: FigureDrawn): { model: Model; formula: string; said: string[]; arrows: number } {
   const r = figureFrom(figure, SHA, 0);
   if ("none" in r) throw new Error(r.none);
   const said = [...r.model.atoms, ...r.model.bonds].flatMap((x) => (x.unsure as { said: string[] } | undefined)?.said ?? []);
-  return { model: r.model, formula: partFormula(r.model), said };
+  return { model: r.model, formula: partFormula(r.model), said, arrows: r.scheme?.arrows?.length ?? 0 };
 }
 
 const GIBBERELLIC_ACID = "C[C@@]12[C@H](C=C[C@@]3([C@@H]1[C@@H]([C@]45[C@H]3CC[C@](C4)(C(=C)C5)O)C(=O)O)OC2=O)O";
@@ -53,6 +53,8 @@ const GINKGOLIDE_B = "C[C@@H]1C(=O)O[C@@H]2[C@]1([C@@]34C(=O)O[C@H]5[C@]3([C@@H]
 const GLUTATHIONE = "C(CC(=O)N[C@@H](CS)C(=O)NCC(=O)O)[C@@H](C(=O)O)N";
 const CORTISOL = "C[C@]12CCC(=O)C=C1CC[C@@H]3[C@@H]2[C@H](C[C@]4([C@H]3CC[C@@]4(C(=O)CO)O)C)O";
 const KAINIC_ACID = "CC(=C)[C@H]1CN[C@@H]([C@H]1CC(=O)O)C(=O)O";
+const SIROLIMUS =
+  "C[C@@H]1CC[C@H]2C[C@@H](/C(=C/C=C/C=C/[C@H](C[C@H](C(=O)[C@@H]([C@@H](/C(=C/[C@H](C(=O)C[C@H](OC(=O)[C@@H]3CCCCN3C(=O)C(=O)[C@@]1(O2)O)[C@H](C)C[C@@H]4CC[C@H]([C@@H](C4)OC)O)C)/C)O)OC)C)C)/C)OC";
 const KNOWN: [string, string, string][] = [
   ["gibberellic acid", GIBBERELLIC_ACID, "C19H22O6"],
   ["ginkgolide B", GINKGOLIDE_B, "C20H24O10"],
@@ -70,15 +72,47 @@ describe("a structure of a known formula, read back from its drawing", () => {
         const read = readOf(figure);
         expect(read.formula).toBe(formula);
         expect(identityOfDrawn(read.model).text).toBe(identityOfDrawn(model).text);
-        expect(read.said).not.toContain(INK_UNREAD);
-        expect(read.said).not.toContain(BESIDE_UNREAD);
+        expect(read.said).toEqual([]);
       });
+
+  // (a cage's bonds meet at sharp angles, the ones to its N cut short: each looks like an arrow with half a head)
+  for (const [name, smiles, formula] of [["1,4-diazabicyclo[2.2.2]octane", "C1CN2CCN1CC2", "C6H12N2"], ["quinuclidine", "C1CN2CCC1CC2", "C7H13N"]])
+    for (const { id } of STYLE_PRESETS)
+      it(`reads ${name} as ${formula}, however it is turned: ${id}`, { timeout: measured(800) }, () => {
+        for (const turn of [0, 10, 50, 70, 140]) {
+          const read = readOf(drawn(smiles, { preset: id, changes: {}, turn }).figure);
+          expect([read.formula, read.arrows, read.said]).toEqual([formula, 0, []]);
+        }
+      });
+
+  // (its lines so thick that a hash's bar, near a square, stands by a bond's end)
+  it("reads ginkgolide B with lines over a tenth of a bond wide, no bar of a hash a head", { timeout: measured(400) }, () => {
+    const { figure } = drawn(GINKGOLIDE_B, { preset: "rsc", changes: { lineThickness: ofBond(0.11), doubleGap: ofBond(0.22), boldThickness: ofBond(0.2) }, turn: 30 });
+    const read = readOf(figure);
+    expect([read.formula, read.arrows]).toEqual(["C20H24O10", 0]);
+  });
+
+  // (an amide's C=O, its two lines cut short at the O and further apart than half their length: no hash of two lines)
+  it("keeps every C=O of sirolimus with double bonds drawn wide", { timeout: measured(1500) }, () => {
+    const read = readOf(drawn(SIROLIMUS, { preset: "acs1996", changes: { doubleGap: ofBond(0.3) }, turn: 0 }).figure);
+    expect(read.formula).toContain("NO13");
+    if (read.formula !== "C51H79NO13") expect(read.said.length).toBeGreaterThan(0);
+  });
+
+  it("reads a hydroxyl whose hash has room for one line, and says so", { timeout: measured(400) }, () => {
+    const { model, figure } = drawn(GIBBERELLIC_ACID, { preset: "acs1996", changes: { hashInterval: ofBond(0.3) }, turn: 40 });
+    const read = readOf(figure);
+    expect(read.formula).toBe("C19H22O6");
+    expect(identityOfDrawn(read.model).text).toBe(identityOfDrawn(model).text);
+    expect(new Set(read.said)).toEqual(new Set([HASH_OF_ONE]));
+  });
 });
 
 // Figures drawn here, a bond 14.4 long.
 const L = 14.4;
 type P = [number, number];
 const line = (...pts: P[]): FigurePath => ({ fill: null, stroke: "#000000ff", width: 0.6, d: pts.map(([x, y], i) => [i ? "L" : "M", x, y] as FigurePath["d"][number]) });
+const filled = (...pts: P[]): FigurePath => ({ fill: "#000000ff", stroke: null, width: 0, d: [...pts.map(([x, y], i) => [i ? "L" : "M", x, y] as FigurePath["d"][number]), ["Z"]] });
 const at = (p: P, degrees: number, bonds = 1): P => [p[0] + bonds * L * Math.cos((degrees * Math.PI) / 180), p[1] - bonds * L * Math.sin((degrees * Math.PI) / 180)];
 const between = (p: P, q: P, t: number): P => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
 const figure = (paths: FigurePath[], letters: FigureDrawn["letters"] = []): FigureDrawn => ({ paths, letters, pictures: [] });
@@ -110,6 +144,20 @@ describe("a six-membered ring with a second line by one of its bonds", () => {
     }
   });
 
+  it("says a line beside a double bond, further off than its second: a triple bond's third", () => {
+    const n = (p: P, d: number): P => [p[0] + d * L, p[1]];
+    const [p, q] = [corners[1], corners[2]];
+    const read = readOf(figure([...ring, line(n(between(p, q, 0.15), -0.15), n(between(p, q, 0.85), -0.15)), line(n(between(p, q, 0.15), 0.5), n(between(p, q, 0.85), 0.5))]));
+    expect([read.formula, read.said]).toEqual(["C6H10", [BESIDE_UNREAD]]);
+  });
+
+  it("says a second line drawn in a few dashes", () => {
+    const [p, q] = [corners[1], corners[2]];
+    const dash = (t: number) => line([p[0] - 0.2 * L, between(p, q, t)[1]], [q[0] - 0.2 * L, between(p, q, t + 0.13)[1]]);
+    const read = readOf(figure([...ring, ...[0.1, 0.4, 0.7].map(dash)]));
+    expect([read.formula, read.said]).toEqual(["C6H12", [BESIDE_UNREAD]]);
+  });
+
   it("says a line that starts at the bond's end and runs all but along it: no methyl in silence", () => {
     expect(second(0.05, 0.15, 0.85, 0.12).said).toContain(BESIDE_READ);
   });
@@ -131,5 +179,145 @@ describe("what stands at a bond's end and is not read", () => {
     const read = readOf(figure([line(a, b), line(b, c), line(at(b, 90, 0.12), at(b, 90, 0.27))]));
     expect(read.formula).toBe("C3H8");
     expect(read.said).toEqual([INK_UNREAD]);
+  });
+
+  it("says nothing of the pieces that join a drawing's thick lines", () => {
+    for (const way of ["thick", "wide"]) {
+      const read = readOf(drawn("C1CC2CCC1C2", way).figure);
+      expect([read.formula, read.said]).toEqual(["C7H12", []]);
+    }
+  });
+
+  it("says a line by an atom that is joined to nothing, two lines side by side, a hash, a small filled bar and a small wedge there", () => {
+    const n = (p: P, d: number): P => [p[0] + d, p[1]];
+    const up = (t: number) => at(b, 90, t);
+    for (const mark of [
+      line(up(0.25), up(0.95)),
+      [0.2, 0.4].map((t) => line(at(up(t), 20, 0.15), at(up(t), 20, 0.59))),
+      [0, 0.15, 0.3, 0.45, 0.6].map((x) => line(n(up(0.2), x * L), n(up(0.4), x * L))),
+      filled(n(up(0.15), -0.25), n(up(0.15), 0.25), n(up(0.45), 0.25), n(up(0.45), -0.25)),
+      filled(n(up(0.15), -0.7), n(up(0.15), 0.7), n(up(0.34), 0.7), n(up(0.34), -0.7)),
+      filled(n(up(0.15), -0.4), n(up(0.15), 0.4), n(up(0.35), 0.4), n(up(0.35), -0.4)),
+      filled(up(0.15), n(up(0.42), 1), n(up(0.42), -1)),
+    ]) {
+      const read = readOf(figure([line(a, b), line(b, c), ...[mark].flat()]));
+      expect(read.formula).toBe("C3H8");
+      expect(read.said).toEqual([INK_UNREAD]);
+    }
+  });
+
+  it("says a dashed line that comes to an atom as a weak bond's", () => {
+    const read = readOf(figure([line(a, b), line(b, c), { ...line(at(b, 90, 0.27), at(b, 90, 1.4)), dash: true }]));
+    expect(read.formula).toBe("C3H8");
+    expect(read.said).toEqual([DASHED_ROW]);
+  });
+
+  it("says a bond drawn as a dashed line, alone or as one of a double bond's two", () => {
+    const d = at(b, 90);
+    const dashed = (p: P, q: P): FigurePath => ({ ...line(p, q), dash: true });
+    const alone = readOf(figure([line(a, b), line(b, c), dashed(b, d)]));
+    expect([alone.formula, alone.said]).toEqual(["C4H10", [DASHED_BOND]]);
+    const side = (p: P): P => [p[0] + 0.2 * L, p[1]];
+    const second = readOf(figure([line(a, b), line(b, c), line(b, d), dashed(at(side(b), 90, 0.12), at(side(b), 90, 0.88))]));
+    expect([second.formula, second.said]).toEqual(["C4H8", [DASHED_BOND]]);
+  });
+
+  it("says a label that reads a little too far ahead of a bond's end to be its label, and none beside or behind it", () => {
+    const word = (x: number, y: number) => [letterAt("O", x, y, 10), letterAt("H", x + 7.8, y, 10)];
+    const ahead = at(c, -30, 0.45);
+    expect(readOf(figure([line(a, b), line(b, c)], word(ahead[0] - 0.7, ahead[1] + 7.2))).said).toEqual([LETTERS_UNREAD]);
+    expect(readOf(figure([line(a, b), line(b, c)], word(c[0] + 5, c[1] - 6.8))).said).toEqual([]);
+  });
+});
+
+describe("a hash too short to be told by its lines", () => {
+  const corners = Array.from({ length: 6 }, (_, i) => at([200, 200], 90 - 60 * i));
+  const ring = corners.map((p, i) => line(p, corners[(i + 1) % 6]));
+  const top = corners[0];
+  const across = (t: number, half: number) => line([top[0] - half, top[1] - t * L], [top[0] + half, top[1] - t * L]);
+  const label = (text: string, up = 1) => [...text].map((ch, i) => letterAt(ch, top[0] - 3.9 + 7.8 * i, top[1] - up * L + 3.6, 10));
+
+  it("reads two lines to a label as its bond, behind, and says nothing", () => {
+    const read = readOf(figure([...ring, across(0.2, 0.7), across(0.45, 1.2)], label("OH")));
+    expect(read.formula).toBe("C6H12O");
+    expect(read.said).toEqual([]);
+    expect(read.model.bonds.filter((b) => b.stereo).length).toBe(1);
+    // (its lines a tenth of a bond off the way to the label's letter)
+    const off = (t: number, half: number) => line([top[0] + 0.1 * L - half, top[1] - t * L], [top[0] + 0.1 * L + half, top[1] - t * L]);
+    const aside = readOf(figure([...ring, off(0.2, 0.9), off(0.45, 1.3)], label("OH")));
+    expect([aside.formula, aside.said]).toEqual(["C6H12O", []]);
+  });
+
+  it("reads one line to a label as its bond, and says so", () => {
+    const read = readOf(figure([...ring, across(0.4, 1)], label("OH")));
+    expect(read.formula).toBe("C6H12O");
+    expect(read.said).toEqual([HASH_OF_ONE]);
+    // (off to a side of the way, or aslant across it, it is none)
+    const [y0, y1] = [top[1] - 0.4 * L, top[1] - 0.32 * L];
+    for (const mark of [line([top[0] + 0.7, y0], [top[0] + 2.7, y0]), line([top[0] - 1, y0], [top[0] + 1, y1])]) expect(readOf(figure([...ring, mark], label("OH"))).formula).toBe("C6H12");
+  });
+
+  it("says two lines to nothing", () => {
+    const read = readOf(figure([...ring, across(0.3, 0.8), across(0.6, 1.4)]));
+    expect(read.formula).toBe("C6H12");
+    expect(read.said).toEqual([INK_UNREAD]);
+  });
+
+  it("makes no bond of an = drawn between an atom and the words under it", () => {
+    const low = corners[3];
+    const sign = [5, 7].map((d) => line([low[0] - 2, low[1] + d], [low[0] + 2, low[1] + d]));
+    const read = readOf(figure([...ring, ...sign], [letterAt("O", low[0] - 2.7, low[1] + 16.5, 7), letterAt("H", low[0] + 2.7, low[1] + 16.5, 7)]));
+    expect(read.formula).toBe("C6H12");
+  });
+});
+
+describe("a line broken where others pass in front", () => {
+  // (a chain of two bonds, level, the second broken; the lines in front of the gap upright)
+  const p: P = [100, 100];
+  const level = (x: number): P => [p[0] + x * L, p[1]];
+  const upright = (x: number, from = -0.5, to = 0.5) => line([p[0] + x * L, p[1] + from * L], [p[0] + x * L, p[1] + to * L]);
+  const ends = [line(at(p, 120), p), line(level(1.4), at(level(1.4), 60))];
+
+  it("is one bond across a gap of 0.6 of a bond where a double bond's two lines pass, and two ends where one line does", () => {
+    const pieces = [line(p, level(0.4)), line(level(1), level(1.4))];
+    const two = readOf(figure([...ends, ...pieces, upright(0.62), upright(0.78)]));
+    expect(two.model.bonds.filter((b) => b.order === 1).length).toBe(3);
+    const one = readOf(figure([...ends, ...pieces, upright(0.7, -0.9, 0.9)]));
+    expect(one.model.bonds.filter((b) => b.order === 1).length).toBeGreaterThan(3);
+  });
+
+  it("is no bond between two metals with a triple bond between them, each end said", () => {
+    const cobalt = (x: number) => [letterAt("C", p[0] + x * L - 6, p[1] + 3.6, 10), letterAt("o", p[0] + x * L + 1.2, p[1] + 3.6, 10)];
+    const read = readOf(figure([line(level(0), level(0.7)), line(level(1.3), level(2)), upright(0.83), upright(1), upright(1.17)], [...cobalt(-0.7), ...cobalt(2.7)]));
+    expect(read.model.bonds.some((b) => [b.a, b.b].every((id) => read.model.atoms.find((t) => t.id === id)?.el === "Co"))).toBe(false);
+    expect(read.said).toEqual([ENDS_AT_BOND, ENDS_AT_BOND]);
+  });
+
+  it("is carried on to its atom where it is cut short right at it", () => {
+    // (three bonds at one atom, the third stopping short of a fourth that passes just beside the atom)
+    const [q, r, s] = [at(p, 60), at(p, -60), at(p, 180, 1)];
+    const passing = line([p[0] - 0.16 * L, p[1] - 0.8 * L], [p[0] - 0.16 * L, p[1] + 0.8 * L]);
+    const read = readOf(figure([line(p, q), line(p, r), line(s, at(p, 180, 0.32)), line(s, at(s, 120)), passing]));
+    expect(read.model.atoms.some((t) => read.model.bonds.filter((b) => b.a === t.id || b.b === t.id).length === 3)).toBe(true);
+  });
+});
+
+describe("how long a figure's bonds are, most of them cut short at labels", () => {
+  it("is never taken from three long lines beside it", () => {
+    // (biuret: not one of its bonds is drawn whole)
+    const { figure: drawing } = drawn("NC(=O)NC(N)=O", "acs1996");
+    const corner = (t: number): P => [60 + 29 * Math.cos(t), 400 + 29 * Math.sin(t)];
+    const triangle = [0, 2.1, 4.2].map((t, i, all) => line(corner(t), corner(all[(i + 1) % 3])));
+    const read = readOf({ ...drawing, paths: [...drawing.paths, ...triangle] });
+    expect(read.formula).toContain("N3O2");
+    expect(read.model.bonds.filter((t) => t.order === 2).length).toBe(2);
+  });
+});
+
+describe("an arrow with half a head, drawn as one stroke", () => {
+  it("is an arrow still where two lines meet at its tail, and no bond", () => {
+    const [tail, tip] = [[100, 100] as P, [143, 100] as P];
+    const read = readOf(figure([line([20, 100], at([20, 100], 30)), line(at([20, 100], 30), at(at([20, 100], 30), -30)), line(tail, tip), line(tip, at(tip, 150, 0.4)), line(tail, at(tail, 130, 1.5)), line(tail, at(tail, 230, 1.5))]));
+    expect(read.arrows).toBe(1);
   });
 });

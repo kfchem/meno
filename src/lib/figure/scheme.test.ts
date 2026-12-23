@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { FigureDrawn, FigureLetter, FigurePath, PathStep } from "./drawn";
-import { arrowsOf, endingNear, MOST_LINES, readScheme, WRITTEN_AS_WORDS, type SchemeRead } from "./scheme";
+import { endingNear } from "./near";
+import { arrowsOf, MOST_LINES, readScheme, WRITTEN_AS_WORDS, type SchemeRead } from "./scheme";
 import { shapesOf } from "./drawn";
 import { measured } from "../../testing/timeouts";
 import aldol from "./fixtures/aldol-rdkitrxn.json";

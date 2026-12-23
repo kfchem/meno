@@ -10,6 +10,7 @@ import { chargeMarks, withoutMarks } from "./charges";
 import { boxOf, narrowestBox, shapesOf, type Blob, type Box, type FigureDrawn, type FigureLetter, type Point, type Shapes, type Stroke, type Wedge } from "./drawn";
 import { bondOf, dativeArrows, readFigure, sizedOutlines, type FigureRead } from "./read";
 import { shapeLetters, sureEnough, type GlyphShape } from "./glyphs";
+import { endingNear } from "./near";
 import type { ArrowForm, ArrowWeight } from "../chem/reactionArrow";
 import type { WordsMark, WordsStyle } from "../chem/captions";
 import { marksOf } from "../chem/captions";
@@ -50,6 +51,10 @@ const dot = (u: Point, v: Point) => u.x * v.x + u.y * v.y;
 const cross = (u: Point, v: Point) => u.x * v.y - u.y * v.x;
 const sub = (p: Point, q: Point): Point => ({ x: p.x - q.x, y: p.y - q.y });
 const along = (p: Point, u: Point, t: number): Point => ({ x: p.x + u.x * t, y: p.y + u.y * t });
+
+/** Whether the line from `a` to `b` crosses the one from `p` to `q`. */
+const crosses = (a: Point, b: Point, p: Point, q: Point): boolean =>
+  cross(sub(b, a), sub(p, a)) * cross(sub(b, a), sub(q, a)) < 0 && cross(sub(q, p), sub(a, p)) * cross(sub(q, p), sub(b, p)) < 0;
 
 /** A straight line of an arrow: a stroke, or dashes in a row read as one dashed line - its pieces kept. */
 type Line = { a: Point; b: Point; w: number; ink?: string; dash: boolean; of: object[] };
@@ -162,6 +167,20 @@ function acrossAt(ts: readonly number[], cs: readonly number[], t: number): numb
   return hi > lo ? hi - lo : 0;
 }
 
+/**
+ * Whether a filled shape is a bar - a hash's line, thick, a short one near a square, a wedge-shaped hash's a little wider on one side:
+ * four corners, each near a right angle (within 30 degrees). It is no head, whichever corner points along the line: a head's point is sharp.
+ */
+function isBar(pts: readonly Point[]): boolean {
+  const round = hull([...pts]);
+  const corners = round.filter((p, i) => {
+    const [q, r] = [round[(i + round.length - 1) % round.length], round[(i + 1) % round.length]];
+    return Math.abs(cross(unit(q, p), unit(p, r))) > Math.sin((10 * Math.PI) / 180) || dot(unit(q, p), unit(p, r)) < 0;
+  });
+  if (corners.length !== 4 || Math.abs(area([...pts])) < 0.95 * Math.abs(area(round))) return false;
+  return corners.every((p, i) => Math.abs(dot(unit(p, corners[(i + 3) % 4]), unit(p, corners[(i + 1) % 4]))) < 0.5);
+}
+
 /** How nearly along the line a wedge-shaped head points, from its wide end to its narrow one: within 35 degrees (a half head's leans off it by half its width). */
 const HEAD_ALONG = Math.cos((35 * Math.PI) / 180);
 
@@ -176,9 +195,8 @@ function headAt(e: Point, u: Point, w: number, shapes: readonly HeadShape[], bar
     const i = ts.indexOf(Math.max(...ts));
     const tip = h.pts[i];
     const length = ts[i] - Math.min(...ts);
-    // (a head may be small beside the bonds - a twelfth of a bond long, in some reaction drawings - but not under two of its lines' widths;
-    //  one hardly longer than its line is wide is the piece that joins two thick lines at an atom)
-    if (length < Math.max(1.2 * w, Math.min(0.08 * bond, 2 * w)) || length > 1.1 * bond) continue;
+    // (a head may be small beside the bonds - a twelfth of a bond long, in some reaction drawings - but not under two of its lines' widths)
+    if (length < Math.min(0.08 * bond, 2 * w) || length > 1.1 * bond) continue;
     // (its point ahead of the end, or at it, on the line; its back by the end)
     if (ts[i] < -tol || Math.min(...ts) > 0.35 * length + tol || ts[i] > 1.4 * length + tol) continue;
     if (Math.abs(cs[i]) > Math.max(0.18 * length, 1.5 * w)) continue;
@@ -240,31 +258,6 @@ function middleOf(path: readonly Point[]): Point {
     left -= l;
   }
   return path[path.length - 1];
-}
-
-/**
- * The items that may have an end within `r` of a point, in their own order: those with an end in the point's square of a grid of side `r`, or
- * in one of the eight around it - so one with an end nearer is always among them, and a page of thousands of lines is not asked of each.
- */
-export function endingNear<T>(items: readonly T[], ends: (t: T) => readonly Point[], r: number): (p: Point) => readonly T[] {
-  if (!(r > 0) || !Number.isFinite(r)) return () => items;
-  // (a little over r: two points under r apart are never two squares apart for a rounding)
-  const side = r * (1 + 1e-9);
-  const square = (x: number, y: number) => `${Math.floor(x / side)} ${Math.floor(y / side)}`;
-  const at = new Map<string, number[]>();
-  items.forEach((t, i) => {
-    for (const k of new Set(ends(t).map((e) => square(e.x, e.y)))) {
-      const here = at.get(k);
-      if (here) here.push(i);
-      else at.set(k, [i]);
-    }
-  });
-  return (p) => {
-    const [x, y] = [Math.floor(p.x / side), Math.floor(p.y / side)];
-    const by = new Set<number>();
-    for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) for (const i of at.get(`${x + dx} ${y + dy}`) ?? []) by.add(i);
-    return [...by].sort((i, j) => i - j).map((i) => items[i]);
-  };
 }
 
 /**
@@ -379,11 +372,7 @@ export function arrowsOf(shapes: Shapes, letters: readonly FigureLetter[], bond:
     ...shapes.wedges.filter((x: Wedge) => x.outline && dist(x.tip, x.base) < 1.2 * bond && !atCentre(x)).map((x): HeadShape => ({ pts: hull(x.outline!), open: false, of: [x], axis: { base: x.base, tip: x.tip } })),
     ...shapes.blobs
       .filter((b: Blob) => b.parts.length === 1 && Math.max(b.box[2] - b.box[0], b.box[3] - b.box[1]) < 1.2 * bond && Math.max(b.box[2] - b.box[0], b.box[3] - b.box[1]) > 0.06 * bond)
-      // (a bar - a hash's line, thick - is no head, whichever corner points along the line)
-      .filter((b) => {
-        const n = narrowestBox(b.pts);
-        return b.curved || n.long < 1.2 * n.short || Math.abs(area(b.pts)) < 0.9 * n.long * n.short;
-      })
+      .filter((b) => b.curved || !isBar(b.pts))
       .map((b): HeadShape => {
         const h = hull(b.pts);
         return { pts: h, open: area(b.pts) < 0.5 * area(h), of: [b] };
@@ -466,6 +455,17 @@ export function arrowsOf(shapes: Shapes, letters: readonly FigureLetter[], bond:
     });
   };
 
+  // (a line's end away from `p` stops short of a label: a letter within half its size ahead of it)
+  const runsIntoLabel = (s: { a: Point; b: Point }, p: Point) => {
+    const [near, far] = dist(s.a, p) < dist(s.b, p) ? [s.a, s.b] : [s.b, s.a];
+    const u = unit(near, far);
+    return letters.some((l) => /[A-Za-z]/.test(l.c) && [0, 0.25, 0.5].some((t) => {
+      const q = along(far, u, t * l.size);
+      const pad = 0.1 * l.size;
+      return q.x > l.box[0] - pad && q.x < l.box[2] + pad && q.y > l.box[1] - pad && q.y < l.box[3] + pad;
+    }));
+  };
+
   // arrows drawn as one outline each
   const found: Found[] = [];
   for (const b of shapes.blobs) {
@@ -505,8 +505,14 @@ export function arrowsOf(shapes: Shapes, letters: readonly FigureLetter[], bond:
         chain.push(m);
         path.push(dist(m.a, end) < near ? m.b : m.a);
       }
-      // (a single barb, and a tail where two lines or more meet: a structure's bond, the barb the next one, cut short at its label)
-      if (joint && head.barb) continue;
+      // (a single barb running into a label, and a tail that does too, or stops short of a line passing in front of it, or where two
+      //  lines or more meet: a structure's bonds, the barb the next one, cut short at its label - a cage's, drawn at a sharp angle)
+      if (head.barb && head.of.some((o) => runsIntoLabel(o as Stroke, e))) {
+        const [last, tail, before] = [chain[chain.length - 1], path[path.length - 1], path[path.length - 2]];
+        const ahead = along(tail, unit(before, tail), 0.3 * bond);
+        const behind = () => shapes.strokes.some((t) => !chain.some((c) => c.of.includes(t)) && crosses(tail, ahead, t.a, t.b));
+        if (joint || runsIntoLabel(last, before) || behind()) continue;
+      }
       path.reverse();
       // (as long as a bond or so at least, its head and its point with it; its head the lesser part)
       const total = path.slice(1).reduce((s, p, i) => s + dist(path[i], p), 0) + dist(e, head.tip);

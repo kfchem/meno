@@ -1563,7 +1563,7 @@ it where it lies out of view.
   from its wide end, the same way and wider, is its wide half. A wedge
   drawn with thick lines ends as wide as a line, near half its wide end: a
   filled shape of four to six corners, one edge as long as the figure's
-  lines are wide, widening from it to half as wide again or more, is a
+  lines are wide, widening from it to near twice as wide or more, is a
   wedge, where its shape alone would not tell it from a bar. A wedge
   filled and then stroked round - as RDKit draws one, its outline a path
   of its own in the PDF - has its edges as its own: a line from one of
@@ -1711,7 +1711,12 @@ it where it lies out of view.
     is carried on to the bond end it points at, under half a bond on -
     such a hash may be two lines; and so may one between an atom and a label
     that reads (an OH, an NH2; an H's may be one line), cut back at the
-    label, and one bar of a thick hash is still a line across it. Two hashes drawn end to end at an atom,
+    label, and one bar of a thick hash is still a line across it. Where
+    there is room for one line only, square across the way from the atom to
+    such a label and centred on it, it is that hash, and the bond says so
+    ("Only one line is drawn across its way: read as a hashed bond."); the
+    two lines of an = set between an atom and the words under it, the first
+    well off the atom, are none. Two hashes drawn end to end at an atom,
     the one's wide end where the next one's narrow end starts, their lines
     near enough one way to be taken together, are two as well: a hash longer
     than 1.4 bonds is cut where its lines, growing toward one end, fall
@@ -1739,8 +1744,9 @@ it where it lies out of view.
     double bond ends was carried on into a hash's bar lying on its line,
     a carbon too many, with nothing said); a line that does pass across
     still breaks it where a third line ends beside the gap. Where two lines
-    side by side, a double bond's, pass across, the gap may be three
-    quarters of a bond (else the broken bond was lost, and two hydrogens
+    side by side, a double bond's, and no third, pass across, the gap may
+    be three quarters of a bond, the whole no longer than one and three
+    quarters (else the broken bond was lost, and two hydrogens
     more were read); and a plain line cut short right at its atom, a bond
     passing in front of it there, is carried on along its own line to the
     atom;
@@ -2019,19 +2025,29 @@ it where it lies out of view.
 - **Marked as unsure**, rather than guessed silently (what is drawn at a
   structure and read as nothing is said there, so that no bond, and with it
   no two hydrogens, go amiss in silence):
-  - a line beside a single bond, along it, that was not taken for a double
-    bond's second line - further off than one is set, or aslant ("A line
-    drawn beside it is not read: it may be a double bond."); within a
-    sixteenth of a bond the two are one line, as above;
-  - a bond to a bare end all but along another from the same atom, within
-    17 degrees ("Drawn all but along another bond: it may be the second
+  - a line beside a single or a double bond, along it, that was not taken
+    for its second or third line - further off than one is set (to 0.65 of
+    a bond), aslant, or drawn in dashes ("A line drawn beside it is not
+    read: it may be a bond of a higher order."); within a sixteenth of a
+    bond the two are one line, as above;
+  - a bond to a bare end almost along another from the same atom, within
+    17 degrees ("It runs almost along another bond: it may be the second
     line of a double bond.");
   - a line, a wedge or a mark within a third of a bond of an atom, longer
-    than an eighth of a bond, that is no part of a bond, a label, a hash, a
-    bracket or a table read ("A line or a mark drawn at it is not read: a
-    bond may be missing.");
-  - a bare end with letters at it that read as no label ("Letters stand at
-    its end that are not read as its label: it is drawn as a carbon.");
+    than an eighth of a bond and than two of the figure's line widths, that
+    is no part of a bond, a label, a hash, a bracket or a table read; and
+    two short lines or more across one way from an atom, with no bond and
+    no label that way ("A line or a mark drawn at it is not read: a bond
+    may be missing.");
+  - a bare end with letters ahead of it, within six tenths of a bond, that
+    are not its label ("Letters stand at its end that are not read as its
+    label: it is read as a carbon.");
+  - a bond drawn as a dashed line, or with one of its lines dashed ("It is
+    drawn as a dashed line: it may be a weak bond, or one forming or
+    breaking.");
+  - a bare end that stops short of the middle of a double or triple bond, a
+    metal's bond to it ("Its bond ends at the middle of another bond: read
+    as a carbon there.");
   - a label nothing reads ("Xq" was not read as an element or a group);
   - a row of dashes along one line - three short lines or more, each a
     tenth to two fifths of a bond, evenly spaced, the gaps shorter than
@@ -2244,10 +2260,12 @@ being arrows.
   table marks where its compounds differ - is as wide there as 0.87 of
   it, and no head; nor is a dative bond's arrow, an atom at each end (a
   letter, or another line's end) - the structure's bond, *A dative bond*
-  (2026-11-20); nor is the piece that joins two thick lines at an atom,
-  hardly longer than its line is wide, nor a filled bar, a hash's line; nor
-  is a bond cut short at its label, by a line whose other end meets two
-  lines or more: a half head of one stroke has its arrow's tail in the open; nor is a letter drawn as its outline, round as a C or
+  (2026-11-20); nor is a filled bar, a hash's line, of four corners each
+  near a right angle (a head's point is sharp); nor
+  is a bond cut short at its label, by a line whose other end runs into a
+  label too, stops short of a line passing in front, or meets two lines or
+  more - a cage's bonds, at a sharp angle: a half head of one stroke ends
+  at no label, its arrow's tail in the open; nor is a letter drawn as its outline, round as a C or
   an O is, by a bond's end (2026-11-20).
   An arrow drawn as one filled outline, its line and its head in one
   shape, is read by how wide it is along its length, measured from its
