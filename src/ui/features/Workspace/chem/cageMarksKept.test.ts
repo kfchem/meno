@@ -6,10 +6,15 @@ import { describe, expect, it } from "vitest";
 import molecules from "../../../../../scripts/layout/molecules.json";
 import { fromSmiles } from "../../../../lib/layout/testdata/fromSmiles";
 import { measured } from "../../../../testing/timeouts";
+import { moleculesToEditorModel, readMoleculesFromText } from "../../../../utils/importers";
+import { readingOf } from "../configuration/changes";
+import { keptFrom, withKept } from "../configuration/kept";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import { createWorkspaceDocument } from "../document";
+import { structureFileText } from "../fileActions";
 import type { Drawn, Model } from "../store/types";
 import { readRecord, recordText } from "../utils/copyPaste";
+import { editorModelOf } from "../utils/io";
 import { turned } from "../utils/selection";
 import { drawnFromSmiles } from "../utils/smilesDrawn";
 import { readWorkspace, workspaceText } from "../utils/workspace";
@@ -32,7 +37,7 @@ function editor(m: Model) {
 }
 
 const DRAWN: Record<string, { smiles: string; marks: string[] }> = {
-  "tetrodotoxin": { smiles: molecules.molecules.find((m) => m.name === "Tetrodotoxin")!.smiles, marks: ["13 up", "4 up"] },
+  "tetrodotoxin": { smiles: molecules.molecules.find((m) => m.name === "Tetrodotoxin")!.smiles, marks: ["13 up"] },
   "2-methyl-4-adamantanol": { smiles: "C[C@H]1C2CC3C[C@@H]1C[C@@H](C2)[C@H]3O", marks: ["10 up"] },
 };
 
@@ -89,6 +94,87 @@ describe.each(Object.entries(DRAWN))("%s, its centre on a ring that looks flat m
     const again = opened.getState().model;
     expect([stated(again), marksOf(again), shown(again)]).toEqual([want, marks, shown(m)]);
   });
+});
+
+const TTX = molecules.molecules.find((m) => m.name === "Tetrodotoxin")!.smiles;
+/** Tetrodotoxin with those of its centres `ks`, as the SMILES names them, the other way round. */
+const epimer = (...ks: number[]) => {
+  let n = -1;
+  return TTX.replace(/@@?/g, (m) => (ks.includes(++n) ? (m === "@" ? "@@" : "@") : m));
+};
+const [C4, C9] = [4, 13];
+
+describe.each([
+  ["tetrodotoxin", TTX, "up"],
+  ["4-epitetrodotoxin", epimer(3), "up"],
+  ["9-epitetrodotoxin", epimer(8), "down"],
+  ["4,9-diepitetrodotoxin", epimer(3, 8), "down"],
+] as const)("%s's C4, at the front of a slanted ring fused on the cage", (_name, smiles, c9) => {
+  const m = drawnFromSmiles(smiles);
+  const want = identityOfDrawn(m).text;
+  const other = c9 === "up" ? "down" : "up";
+  /** C4 on plain bonds with no H drawn there, shown by the drawing; the one mark at C9, as given; and every configuration the compound's, read from the drawing itself. */
+  const asRuled = (now: Model, mark: "up" | "down", what: string) => {
+    const at = now.atoms[C4].id;
+    const bonds = now.bonds.filter((b) => b.a === at || b.b === at);
+    const ends = bonds.map((b) => now.atoms.find((a) => a.id === (b.a === at ? b.b : b.a))!.el).sort();
+    expect([bonds.filter((b) => b.stereo || b.display).length, ends, now.atoms[C4].stereoCentre], what).toEqual([0, ["C", "N", "O"], true]);
+    expect(marksOf(now), what).toEqual([`${C9} ${mark}`]);
+    expect(stated(now), what).toBe(want);
+  };
+  /** The drawing put on a page, each configuration kept with it as the app keeps it. */
+  const page = () => editor(withKept(m, new Set(m.atoms.map((a) => a.id)), keptFrom(m, readingOf(m))));
+
+  it("never takes a wedge or hashes: its OH and its H both come toward the viewer, so that a wedge on the OH would say, wrongly, that the H goes back", async () => {
+    asRuled(m, c9, "typed");
+    const store = page();
+    const s = store.getState();
+    await cleanUp(store);
+    asRuled(store.getState().model, c9, "cleaned up");
+    await cleanUp(store);
+    asRuled(store.getState().model, c9, "cleaned up twice");
+    s.holdRecognisedDepth(s.sel.atoms, "turn");
+    s.moveAtoms(turned(store.getState().model.atoms.map(({ id, x, y }) => ({ id, x, y })), { x: 0, y: 0 }, Math.PI / 2), "turn");
+    asRuled(store.getState().model, c9, "turned by a quarter");
+    await cleanUp(store);
+    asRuled(store.getState().model, c9, "turned, and cleaned up");
+    for (const axis of ["vertical", "horizontal"] as const) {
+      const over = page();
+      over.getState().turnSelectionOver(axis);
+      asRuled(over.getState().model, other, `turned over, ${axis}`);
+    }
+  }, measured(4_000));
+
+  it("nor saved and opened, copied and pasted, or in a file saved before cages had marks", () => {
+    const store = page();
+    asRuled(editor(readRecord(recordText({ ...store.getState().model }))! as unknown as Model).getState().model, c9, "copied and pasted");
+    const opened = (text: string) => {
+      const to = editor({ atoms: [], bonds: [] });
+      to.getState().openWorkspace(readWorkspace(text)!, true);
+      return to.getState().model;
+    };
+    const text = workspaceText(store.getState());
+    asRuled(opened(text), c9, "saved and opened");
+    // (the form before: no mark, C9 said to be shown by the drawing as every other centre was)
+    const saved = JSON.parse(text) as { version: number; atoms: Model["atoms"]; bonds: Model["bonds"] };
+    const before = {
+      ...saved,
+      version: 5,
+      atoms: saved.atoms.map((a, i) => (i === C9 ? { ...a, stereoCentre: true } : a)),
+      bonds: saved.bonds.map(({ stereo: _s, narrow: _n, ...b }) => b),
+    };
+    expect(before.atoms.filter((a) => a.stereoCentre)).toHaveLength(9);
+    asRuled(opened(JSON.stringify(before)), c9, "a file of the form before");
+  }, measured(1_500));
+
+  it("is written to a MOL file with its configuration, by a wedge or hashes: a file holds no depth", () => {
+    const text = structureFileText(m as Drawn, "it.mol");
+    const read = editorModelOf(moleculesToEditorModel(readMoleculesFromText(text, "mol")).model);
+    const at = read.atoms[C4].id;
+    expect(read.bonds.filter((b) => (b.a === at || b.b === at) && (b.stereo === "up" || b.stereo === "down")).length).toBeGreaterThan(0);
+    expect(read.atoms.some((a) => a.z != null || a.stereoCentre)).toBe(false);
+    expect(identityOfDrawn(read).text).toBe(want);
+  }, measured(1_500));
 });
 
 it("a cage drawn bond by bond with its marks and a bold near edge keeps the compound turned and turned over: the depth stored says no marked centre is shown by the drawing", () => {

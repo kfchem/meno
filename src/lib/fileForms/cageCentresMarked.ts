@@ -4,7 +4,8 @@ import type { SavedData } from "./index";
  * A cage's stereocentres on a ring that looks flat, given the mark this Meno draws there. In a cage drawn in perspective every stereocentre
  * was saved with a plain bond to its group and said to be shown by the drawing itself (`stereoCentre`). On a ring drawn as a flat hexagon, and
  * no ring through it drawn as a chair lying along the page, the picture shows no side, and this Meno draws a wedge or hashes on the bond
- * out of the cage (docs/EDITOR-2D.md, *Drawn in perspective*). So it does on a ring only fused on the cage, drawn neither flat nor as a chair.
+ * out of the cage (docs/EDITOR-2D.md, *Drawn in perspective*). On a ring drawn aslant, neither flat nor a chair, the bond stays plain:
+ * tetrodotoxin's C4.
  *
  * Such an atom, as it lies on the saved page, gets the wedge or hashes that read, in the page alone, as the configuration it keeps
  * (`config`), and is no longer said to be shown by the drawing. So does one of a cage drawn by hand with its near edge bold, whose
@@ -58,10 +59,8 @@ type Place = { x: number; y: number; z?: number };
 type Mark = { bond: Saved; stereo: "up" | "down" };
 /** One drawing of the saved atoms: the one on the page, or one remembered. */
 type View = { at: (id: number) => Place | undefined; drawn: (bond: Saved) => { stereo?: unknown; narrow?: number } };
-/** A ring of six, and whether it is only fused on the cage: it shares three atoms with no other ring. */
-type Six = { ring: number[]; fusedOn: boolean };
 /** What is asked of an atom with two bonds in a bridged ring system: the two atoms, the rings of six through it, the system's atoms and bonds. */
-type InCage = { arms: [number, number]; sixes: Six[]; system: ReadonlySet<number>; bonds: Saved[] };
+type InCage = { arms: [number, number]; sixes: number[][]; system: ReadonlySet<number>; bonds: Saved[] };
 type Page = { atoms: Map<number, Saved>; around: Map<number, { to: number; bond: Saved }[]>; cages: () => Map<number, InCage> };
 
 function isObject(v: unknown): v is Saved {
@@ -116,13 +115,12 @@ function cagesIn(around: Page["around"]): Map<number, InCage> {
     for (const id of system) for (const n of ringed.get(id)!) system.add(n);
     for (const id of system) seen.add(id);
     const rings = smallRings(system, ringed);
-    const bridged = rings.map((r) => rings.some((q) => q !== r && q.filter((id) => r.includes(id)).length >= 3));
-    if (!bridged.includes(true)) continue;
-    const sixes = rings.flatMap((ring, i) => (ring.length === 6 ? [{ ring, fusedOn: !bridged[i] }] : []));
+    if (!rings.some((r) => rings.some((q) => q !== r && q.filter((id) => r.includes(id)).length >= 3))) continue;
+    const sixes = rings.filter((r) => r.length === 6);
     const bonds = [...new Set([...system].flatMap((id) => around.get(id)!.flatMap(({ bond }) => (inRing.has(bond) ? [bond] : []))))];
     for (const id of system) {
       const arms = ringed.get(id)!;
-      if (arms.length === 2) out.set(id, { arms: [arms[0], arms[1]], sixes: sixes.filter((s) => s.ring.includes(id)), system, bonds });
+      if (arms.length === 2) out.set(id, { arms: [arms[0], arms[1]], sixes: sixes.filter((r) => r.includes(id)), system, bonds });
     }
   }
   return out;
@@ -184,9 +182,9 @@ function smallRings(system: ReadonlySet<number>, ringed: ReadonlyMap<number, rea
   return out;
 }
 
-/** Whether the rings of six through an atom ask for a mark: one drawn flat, or fused on the cage and neither flat nor a chair, and none as a chair lying along the page. */
-function ringsAskForMark(rings: readonly { drawn: Drawn; fusedOn: boolean }[]): boolean {
-  return rings.some((r) => r.drawn === "flat" || (r.drawn === "other" && r.fusedOn)) && !rings.some((r) => r.drawn === "lying chair");
+/** Whether the rings of six through an atom, as they are drawn, ask for a mark: one flat, and none a chair lying along the page. */
+function ringsAskForMark(drawn: readonly Drawn[]): boolean {
+  return drawn.includes("flat") && !drawn.includes("lying chair");
 }
 
 const cross = (u: Place, v: Place) => u.x * v.y - u.y * v.x;
@@ -231,8 +229,8 @@ function marksFor(page: Page, id: number, view: View): Mark[] | null {
   const deep = [...cage.system].filter((n) => view.at(n)?.z != null).length;
   if (deep !== 0 && deep !== cage.system.size) return null;
   const at = view.at(id);
-  const rings = cage.sixes.map(({ ring, fusedOn }) => ({ at: ring.flatMap((n) => view.at(n) ?? []), fusedOn }));
-  if (!at || !rings.every((r) => r.at.length === 6) || !ringsAskForMark(rings.map((r) => ({ drawn: drawnAs(r.at), fusedOn: r.fusedOn })))) return null;
+  const rings = cage.sixes.map((ring) => ring.flatMap((n) => view.at(n) ?? []));
+  if (!at || !rings.every((r) => r.length === 6) || !ringsAskForMark(rings.map(drawnAs))) return null;
 
   const bondTo = new Map(page.around.get(id)!.map(({ to, bond }) => [to, bond]));
   const groups = [...bondTo.keys()].filter((n) => !cage.arms.includes(n));

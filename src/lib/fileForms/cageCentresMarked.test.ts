@@ -8,7 +8,6 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("../calc/workers", () => ({ readerClient: () => Promise.reject(new Error("no workers in tests")) }));
 import { cageCentresMarked } from "./cageCentresMarked";
 import { inCurrentForm, RECORD, WORKSPACE, type SavedData } from "./index";
-import { groupDepths } from "../layout/drawn";
 import { sixRingDrawn } from "../chem/perception/projection/recognise";
 import { identityOfDrawn } from "../../ui/features/Workspace/chem/identityOf";
 import { readingOf } from "../../ui/features/Workspace/configuration/changes";
@@ -167,11 +166,11 @@ function openedOf(s: Saved): Model {
 }
 
 describe("a cage saved with every stereocentre shown by the drawing", () => {
-  it("tetrodotoxin: a wedge on the OH beside its flat six-ring and one on the OH of the ring fused on its cage, neither flat nor a chair; the other seven centres as they were", () => {
+  it("tetrodotoxin: a wedge on C9's OH, beside its flat six-ring; the other eight centres as they were, C4 (atom 5) too, its OH and its H both toward the viewer, so that a wedge there would say, wrongly, that the H goes back", () => {
     const now = converted(TETRODOTOXIN);
     expect(marksOf(TETRODOTOXIN)).toEqual([]);
-    expect(marksOf(now)).toEqual(["14>15 up", "5>20 up"]);
-    expect(shownOf(now)).toEqual([2, 3, 4, 9, 10, 11, 13]);
+    expect(marksOf(now)).toEqual(["14>15 up"]);
+    expect(shownOf(now)).toEqual([2, 3, 4, 5, 9, 10, 11, 13]);
     expect(stated(now)).toBe(kept(TETRODOTOXIN));
   });
 
@@ -241,42 +240,12 @@ describe("a centre left as it was, read as before", () => {
     expect(shownOf(now)).toEqual([3, 4, 5, 9, 10, 11, 13]);
   });
 
-  it("one whose group leaves the page by less than 10 degrees by its own two ring bonds: its cage may lean it the other way, and does here", () => {
-    // (another stereoisomer of tetrodotoxin, its OH at atom 5: hashes there would say what is kept, and the whole cage puts the OH in front)
-    const s = saved(
-      [
-        ["C", -5.0, -1.135, 0.125],
-        ["C", -3.27, -1.633, 0.125, [1, 3, 11, 21], 1],
-        ["C", -1.531, -1.167, 1.332, [2, 4, 16, -1], -1],
-        ["C", 0.207, -1.633, 0.594, [3, 5, 9, -1], 1],
-        ["C", 1.936, -1.133, 1.862, [4, 6, 20, -1], -1],
-        ["N", 3.291, -2.318, 1.175],
-        ["C", 4.545, -1.026, -0.596],
-        ["N", 2.892, -0.314, -1.626],
-        ["C", 1.107, -0.074, -0.824, [8, 4, 10, 14], 1],
-        ["C", -0.631, -0.54, -2.038, [9, 11, 18, -1], -1],
-        ["C", -2.37, -0.074, -1.298, [10, 2, 12, -1], -1],
-        ["O", -2.37, 1.727, -0.77],
-        ["C", -0.63, 2.227, 0.437, [12, 14, 16, 17], 1],
-        ["C", 1.107, 1.727, -0.308, [13, 9, 15, -1], 1],
-        ["O", 2.84, 2.214, -0.308],
-        ["O", -1.531, 0.676, 1.861],
-        ["O", -0.63, 4.027, 0.437],
-        ["O", 0.273, 1.017, -2.038],
-        ["N", 6.311, -0.675, -0.596],
-        ["O", 2.155, 0.925, 1.862],
-        ["O", -3.27, -3.433, 0.125],
-        ["O", -5.433, 0.612, null],
-      ],
-      "1-2 2-3 3-4 4-5 5-6 6=7 7-8 8-9 4-9 9-10 10-11 2-11 11-12 12-13 13-14 9-14 14-15 13-16 3-16 13-17 10-18 7-19 5-20 2-21 1-22",
-    );
-    const inCage = s.atoms.map(({ id: _id, z, stereoCentre, ...a }) => ({ ...a, hs: 1, ...(a.x !== s.atoms[19].x ? { z, centre: stereoCentre } : {}) }));
-    const oh = groupDepths(inCage, s.bonds.map((b) => ({ a: b.a - 1, b: b.b - 1, order: b.order }))).get(19)!;
-    expect(oh).toBeGreaterThan(s.atoms[4].z!);
-    const now = converted(s);
-    expect(marksOf(now)).toEqual(["14>15 up"]);
-    expect(shownOf(now)).toContain(5);
-    expect(stated(now)).toBe(kept(s));
+  it("one whose group leaves the page by less than 10 degrees by its own two ring bonds: its cage may lean it the other way", () => {
+    // (4-methyladamantan-2-ol, the depth of the OH's carbon, atom 11, set farther back: by its two ring bonds the OH comes forward by 13 degrees, then by 6)
+    const back = (z: number) => ({ ...ADAMANTANE, atoms: ADAMANTANE.atoms.map((a) => (a.id === 11 ? { ...a, z } : a)) });
+    expect(marksOf(converted(back(-1.3)))).toEqual(["11>12 up"]);
+    const s = back(-1.6);
+    expect(converted(s)).toBe(s);
   });
 
   it("one whose group is drawn along one of its ring bonds, where a mark says nothing", () => {
@@ -359,21 +328,24 @@ describe("a cage drawn by hand with its near edge bold", () => {
     expect(marksOf(now)).toEqual(["8>9 up"]);
     expect(stated(now)).toBe(kept(BY_HAND));
   });
-  it("gets one on a ring of six fused on its side where that ring is drawn neither flat nor as a chair; none where it is a chair stood on its end", () => {
-    // (fused on the bond 1-2: 1, 2, 14, 15, 16, 17, an OH on 15; the corner 17 as given, turned in as 14 is, or turned out)
-    const fused = (corner: Row): Saved => {
-      const more: Row[] = [["C", 1.85, 3.08, null], ["C", 3.66, 4.92, null, [14, 16, 18, -1], 1], ["C", 3.19, 6.66, null], corner, ["O", 5.4, 4.6, null]];
+  it("gets one on a ring of six fused on its side where that ring is drawn flat; none where it is drawn aslant, neither flat nor a chair, or as a chair stood on its end", () => {
+    // (fused on the bond 1-2: 1, 2, 14, 15, 16, 17, an OH on 15; a regular hexagon, or its corner 14 turned in and 17 as given, turned in too, or out)
+    const fused = (more: Row[]): Saved => {
       const rows = BY_HAND.atoms.map((a): Row => [a.el, a.x, a.y, null, a.config?.set.neighbours, a.config?.set.sense as 1 | -1 | undefined]);
       const s = saved([...rows, ...more], `${BY_HAND.bonds.map((b) => `${b.a}-${b.b}`).join(" ")} 2-14 14-15 15-16 16-17 1-17 15-18`);
       return { ...s, bonds: s.bonds.map((b) => (b.a === 5 && b.b === 6 ? { ...b, display: "bold" } : b)) };
     };
     const form = (s: Saved) => sixRingDrawn([1, 2, 14, 15, 16, 17].map((id) => s.atoms[id - 1]));
-    const upright = fused(["C", 3.04, 5.04, null]);
+    const bent = (corner: Row): Saved => fused([["C", 1.85, 3.08, null], ["C", 3.66, 4.92, null, [14, 16, 18, -1], 1], ["C", 3.19, 6.66, null], corner, ["O", 5.4, 4.6, null]]);
+    const upright = bent(["C", 3.04, 5.04, null]);
     expect(form(upright)).toBe("upright chair");
     expect(marksOf(converted(upright))).toEqual(["8>9 up"]);
-    const aslant = fused(["C", 1.6, 5, null]);
+    const aslant = bent(["C", 1.6, 5, null]);
     expect(form(aslant)).toBe("other");
-    expect(marksOf(converted(aslant))).toEqual(["8>9 up", "15>18 down"]);
+    expect(marksOf(converted(aslant))).toEqual(["8>9 up"]);
+    const flat = fused([["C", 3.43, 1.0, null], ["C", 4.7, 2.27, null, [14, 16, 18, -1], 1], ["C", 4.23, 4.01, null], ["C", 2.49, 4.47, null], ["O", 6.44, 1.8, null]]);
+    expect(form(flat)).toBe("flat");
+    expect(marksOf(converted(flat))).toEqual(["8>9 up", "15>18 down"]);
   });
 
   it("with no bold edge, nothing was read from its depth: left as it was", () => {
