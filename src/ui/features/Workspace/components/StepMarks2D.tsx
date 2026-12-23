@@ -58,7 +58,7 @@ function Marks({ font, opacity }: { font: string | null; opacity: () => number }
   const style = useDrawingStyle();
   // (where the things lie: worked out again as any of them changes, not as the view moves)
   const page = useEditor(
-    useShallow((s) => [s.slides, s.model, s.molecules3d, s.turns3d, s.frames3d, s.pictures, s.pdfs, s.texts, s.arrows, s.pluses, s.captions, s.shapes, s.inks, s.cycles, s.relations]),
+    useShallow((s) => [s.slides, s.model, s.molecules3d, s.stacksShown, s.turns3d, s.frames3d, s.pictures, s.pdfs, s.texts, s.arrows, s.pluses, s.captions, s.shapes, s.inks, s.cycles, s.relations]),
   );
   // eslint-disable-next-line react-hooks/exhaustive-deps -- (`page` is what of the store it reads)
   const marks = useMemo(() => marksOf(store.getState(), style, (h) => stepWide(h, SCALE * ownWide(h)), ownWide), [page, store, style]);

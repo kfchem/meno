@@ -33,10 +33,11 @@ import type { ImportedScheme, WorkspaceDocument } from "../../document";
 import type { GroupStructure } from "../../../../../lib/chem/ligands";
 import type { ArrowLook } from "../../../../../lib/chem/reactionArrow";
 import { ARROW_LENGTH_BONDS } from "../../../../../lib/chem/reactionScheme";
-import { EditorState, Atom, Bond, Arrow, Model, Drawn, type ArrowAtomMap, type ArrowFormPatch, type MarkAt } from "../types";
+import { EditorState, Atom, Bond, Arrow, Model, Drawn, type ArrowAtomMap, type ArrowFormPatch, type MarkAt, type Slide, type Thing, type ThingAt } from "../types";
 import { atomsTaken, bondsAmong, marksAtOf, turnedOver, turnedOverArrows } from "../../utils/selection";
 import { turnedOverRest, turnOverMiddle } from "../../utils/turnOver";
 import { oneAtomOrBond } from "../../utils/menuScope";
+import { placesIn } from "../../utils/partTaken";
 import { fragmentOf } from "../../chem/cleanUp";
 import { keepingCentres } from "../../configuration/turnedOver";
 import { endsRenamed } from "../../utils/cycles";
@@ -62,7 +63,7 @@ import { workspace3dOf } from "../../../../../lib/chem/workspaceStyle3d";
 import { firstTurn } from "../../utils/firstTurn";
 import { noteTurns } from "../turnJournal";
 import { fischerCentres, fischerWedges } from "../../utils/fischer";
-import { placedAgain, slideReplaced, slideStepsSettled, thingLists, thingOpened } from "../../presenting/slideSteps";
+import { byItsAtoms, hasSteps, placedAgain, putInPlace, slideCut, slideReplaced, slideStepsSettled, standsOn, thingBack, thingLists, thingOpened } from "../../presenting/slideSteps";
 
 type SetState = StoreApi<EditorState>["setState"];
 type GetState = StoreApi<EditorState>["getState"];
@@ -161,6 +162,13 @@ const chairPuts = new WeakMap<Model, ChairPut>();
 /** A Haworth ring the Quick Add icon put down, by the model it left: its atoms' ids, its middle and its size - the same way as `chairPuts`. */
 type HaworthPut = { ids: number[]; at: { x: number; y: number }; size: 5 | 6 };
 const haworthPuts = new WeakMap<Model, HaworthPut>();
+
+/**
+ * The slides last cut from a page that had steps: each as it was, and its id on the page - where it was cut, and then where it was
+ * pasted, so that a paste after that is a copy of it; how the copy names what was cut with them (`on`); and which page it was.
+ */
+type SlidesCut = { page: string; on: (t: Thing) => ThingAt | null; slides: Map<number, { slide: Slide; now: number }> };
+const slidesCut = new WeakMap<DocumentStore<WorkspaceDocument>, SlidesCut>();
 
 /** How near the chair just put down Quick Add is opened for its icon to turn that chair, in bonds from its ring's middle: on it, not beside it. */
 const CHAIR_TURN_REACH = 2;
@@ -897,7 +905,8 @@ export const createModelSlice = (
     get().forgetInteraction();
     const recordsShown = recordsShownOf(next.atoms);
     const turns3d = shownTurns(scheme, 1, {});
-    set((prev: EditorState) => ({ ...prev, turns3d, recordsShown, model: shownModel(prev.fullModel, recordsShown) }));
+    // (another page: its atoms may have the ids of those it replaced)
+    set((prev: EditorState) => ({ ...prev, turns3d, recordsShown, model: shownModel(prev.fullModel, recordsShown), pageKey: crypto.randomUUID() }));
     // (an undo puts back how the molecules it replaced were turned - by hand or as they were first seen - and a redo
     //  how its own are: the turns go with the step, as a turn as one body's do)
     journalTurns(doc, before, turnsWere, turns3d);
@@ -1006,7 +1015,11 @@ export const createModelSlice = (
     const middle = was ? was.at : at;
     const drawing = haworthDrawing({ at: middle, size, firstId: 1, firstBondId: 1 });
     const before = new Set(get().model.atoms.map((a) => a.id));
-    if (was) doc.edit(size === 5 ? "make five-membered ring" : "make six-membered ring", (d) => ops.appendModel(ops.deleteParts(d, was.ids, []), drawing));
+    if (was) doc.edit(size === 5 ? "make five-membered ring" : "make six-membered ring", (d) => {
+        // (a slide's steps on the ring: on the one put in its place, its atoms the last of the page)
+        const next = ops.appendModel(ops.deleteParts(d, was.ids, []), drawing);
+        return putInPlace(next, () => [{ was: byItsAtoms(was.ids), now: byItsAtoms(next.model.atoms.slice(-size).map((a) => a.id)) }]);
+      });
     else get().pasteModel(centredAt(drawing, at));
     const added = get().model.atoms.filter((a) => !before.has(a.id));
     if (added.length !== size) return;
@@ -1071,6 +1084,12 @@ export const createModelSlice = (
       picture: (next.pictures ?? []).flatMap((p, i) => (pictures.includes(p) ? [i] : [])),
       text: (next.sheets ?? []).flatMap((t, i) => (sheets.includes(t) ? [i] : [])),
     });
+    // (a slide cut from this page and not on it now: its steps are on what is there still, too)
+    const back = next.page && next.page === get().pageKey && slidesCut.get(doc)?.page === next.page ? slidesCut.get(doc)! : null;
+    const cutHere = slides.map((s) => {
+      const was = back?.slides.get(s.id);
+      return was && !get().slides.some((x) => x.id === was.now) ? was : null;
+    });
     let pastedFlow: { sets: number[]; steps: number[] } = { sets: [], steps: [] };
     // (marked as coming into view before the drawing is put down, in the same render as it: one drawn whole first has its letters set at that size, a frame or
     //  more behind - and not a copy in hand, which is drawn where the pointer has it)
@@ -1084,7 +1103,10 @@ export const createModelSlice = (
       const { doc: withSheets, ids: sheetsAdded } = ops.addSheets(withInks, sheets.map(({ id: _, ...t }) => t));
       sheetIds = sheetsAdded;
       // (the slides last, their steps on what was pasted with them - of its pictures and sheets, those that were)
-      const drawn = slides.length ? ops.addSlides(withSheets, slides.map((s) => slideReplaced(s, onPasted)), thingOpened((id) => idOf.get(id), thingLists(withSheets, d))) : withSheets;
+      const opened = thingBack(thingOpened((id) => idOf.get(id), thingLists(withSheets, d)), standsOn(d));
+      const drawn = slides.length
+        ? ops.addSlides(withSheets, slides.map((s, i) => (cutHere[i] ? { ...slideCut(cutHere[i]!.slide, back!.on, onPasted), x: s.x, y: s.y, w: s.w, h: s.h } : slideReplaced(s, onPasted))), opened)
+        : withSheets;
       if (!flow.sets.length && !flow.steps.length) return drawn;
       // (the records a set's structures carried, by their atoms' ids as pasted)
       const added = appendParts(drawn, carriedRenumbered(flow, (id) => idOf.get(id)));
@@ -1092,6 +1114,7 @@ export const createModelSlice = (
       return added.doc;
     }, gesture != null ? gestureStep(`move-atoms:${gesture}`) : undefined);
     if (!pasted) return;
+    cutHere.forEach((was, i) => was && (was.now = startSlide + i));
     // (a stack of drawings pasted showing the record it showed: utils/stacks)
     const recordsShown = { ...get().recordsShown, ...recordsShownAdded(next.atoms, doc.getState().model, (id) => idOf.get(id)) };
     const model = shownModel(get().fullModel, recordsShown);
@@ -1313,7 +1336,11 @@ export const createModelSlice = (
     doc.edit("delete plus", (d) => ops.removePlus(d, id));
   },
 
-  deleteDrawn: (part: Drawn, molecules3d: number[] = []) => {
+  deleteDrawn: (part: Drawn, molecules3d: number[] = [], copied: Drawn = part) => {
+    // (the slides cut, their steps as they were: on what is left here too, once pasted back)
+    const { slides, pageKey } = get();
+    const cut = slides.filter((s) => hasSteps(s) && part.slides?.some((x) => x.id === s.id));
+    const on = cut.length ? placesIn(copied, molecules3d, get()) : null;
     // (a workflow's parts cut with it - but not a step running, which is asked about on its own)
     const steps = get().steps.filter((s) => part.flow?.steps.some((x) => x.id === s.id) && !s.running);
     // (a set that holds its molecules itself, on no page, which a copy does not carry: left, said by the cut)
@@ -1349,6 +1376,7 @@ export const createModelSlice = (
       ),
     );
     if (!edited) return left.length;
+    if (on) slidesCut.set(doc, { page: pageKey, on, slides: new Map(cut.map((slide) => [slide.id, { slide, now: slide.id }])) });
     forgetDeleted(set);
     for (const s of steps) get().forgetStepJobs(s);
     return left.length;

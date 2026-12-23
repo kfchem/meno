@@ -39,6 +39,8 @@ const NOUNS = {
   picture: ["picture", "pictures"],
   slide: ["slide", "slides"],
   slideStep: ["step of a slide", "steps of slides"],
+  // (of a step that is on others too, and stays with them)
+  slideStepThing: ["thing a slide's step was on", "things slides' steps were on"],
   cycle: ["catalytic cycle", "catalytic cycles"],
   structureMap: ["atom map between structures", "atom maps between structures"],
   conversation: ["conversation", "conversations"],

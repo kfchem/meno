@@ -10,6 +10,7 @@ import { createWorkspaceDocument, type WorkspaceDocument } from "../document";
 import { holdPicture } from "../../../../lib/picture/held";
 import { centredAt, readRecord, recordText } from "../utils/copyPaste";
 import { partTaken } from "../utils/partTaken";
+import { leftOutSaid } from "../utils/readNotes";
 import { readWorkspace, workspaceText } from "../utils/workspace";
 import { thingsNamed } from "../presenting/slideSteps";
 import type { Atom, Bond, Drawn, Slide, SlideStep, Thing, ThingKind } from "./types";
@@ -278,6 +279,20 @@ describe("the steps in a workspace's file", () => {
     expect(leftOut).toMatchObject({ slideStep: 1 });
   });
 
+  it("of a step on several things, those that do not read are said, each, and the step is on the others", () => {
+    const { state, put } = editor(kinds());
+    put(0, { things: [pic(1), pic(2), { thing: "shape", id: 2 }] }, { things: [pic(1)] }, { things: [{ structure: 1 }, pic(2)] });
+    const file = JSON.parse(workspaceText(state()));
+    file.pictures[0].px = "none";
+    file.slides[0].steps[2].things.push({ structure: 999 }, { thing: "gone", at: 0 }, null);
+    const { workspace, leftOut } = readNoted(JSON.stringify(file));
+    const back = editor();
+    back.state().openWorkspace(workspace, true);
+    expect(back.named().map((ts) => ts.map((t) => ("thing" in t ? [t.thing, at(back, t)] : "structure")))).toEqual([[["picture", 0], ["shape", 1]], ["structure", ["picture", 0]]]);
+    expect(leftOut).toEqual({ picture: 1, slideStep: 1, slideStepThing: 4 });
+    expect(leftOutSaid(leftOut)).toBe("1 picture, 1 step of a slide and 4 things slides' steps were on in the file could not be read and were left out.");
+  });
+
   it("what is no step is left out, the slide and its other steps kept", () => {
     const { state, put } = editor();
     put(0, { things: [pic(1)] });
@@ -285,7 +300,9 @@ describe("the steps in a workspace's file", () => {
     const good = file.slides[0].steps[0];
     file.slides[0].steps = [null, { ...good, motion: "spin" }, { ...good, start: "never" }, { ...good, seconds: -1 }, { ...good, things: [] }, { ...good, things: [{ thing: "picture", at: 7 }] }, { ...good, things: [{ structure: 999 }] }, { ...good, motion: "morph" }, good];
     file.slides[1].change = { fade: "slow", pairs: [{ from: good.things[0] }] };
-    const { workspace } = readNoted(JSON.stringify(file));
+    const { workspace, leftOut } = readNoted(JSON.stringify(file));
+    // (the eight that are none, and the fade and the pair)
+    expect(leftOut).toEqual({ slideStep: 10 });
     const back = editor();
     back.state().openWorkspace(workspace, true);
     expect(back.named()).toEqual([[pic(1)]]);
@@ -320,6 +337,17 @@ const readNoted = (text: string) => {
 describe("the steps in a copy", () => {
   /** What is selected, copied as Meno's own record has it, and pasted here. */
   const copied = (e: ReturnType<typeof editor>): Drawn => readRecord(recordText(partTaken(e.state())!.part))!;
+
+  it("a thing of a step that does not read in a copy is said, as of a file", () => {
+    const e = editor();
+    e.put(0, { things: [{ structure: 1 }, pic(1)] });
+    e.state().selectOnSlide(1);
+    const record = JSON.parse(recordText(partTaken(e.state())!.part));
+    record.pictures[0].px = "none";
+    const read = readRecord(JSON.stringify(record))!;
+    expect(read.slides![0].steps!.map((s) => s.things)).toEqual([[{ structure: 1 }]]);
+    expect(read.leftOut).toEqual({ picture: 1, slideStepThing: 1 });
+  });
 
   it("a slide copied with what is on it brings its steps, on the copies", () => {
     const e = editor();
@@ -373,15 +401,84 @@ describe("the steps in a copy", () => {
     expect(slides[2].steps!.map((s) => s.things)).toEqual([[{ structure: pasted[0] }]]);
   });
 
-  it("cut and pasted, a slide with what is on it has its steps still", () => {
+  /** What is selected cut, as the page's own cut does it, and its record. */
+  const cut = (e: ReturnType<typeof editor>): Drawn => {
+    const taken = partTaken(e.state())!;
+    const record = readRecord(recordText(taken.part))!;
+    e.state().deleteDrawn(taken.cut ?? taken.part, taken.ids3d, taken.part);
+    return record;
+  };
+  const away = { x: 0, y: 100 };
+
+  it("cut and pasted, a slide with what is on it has its steps still, on what was pasted", () => {
     const e = editor();
-    e.put(0, { things: [{ structure: 1 }] });
+    e.put(0, { things: [{ structure: 1 }] }, { things: [{ structure: 11 }, pic(1)], motion: "out" });
     e.state().selectOnSlide(1);
-    const part = copied(e);
-    e.state().deleteSelection();
+    const part = cut(e);
     expect(e.state().slides.map((s) => s.id)).toEqual([2]);
-    e.state().pasteModel(centredAt(part, { x: 0, y: 0 }));
-    expect(e.state().slides[1].steps).toHaveLength(1);
-    expect(e.state().model.atoms.some((a) => a.id === (e.state().slides[1].steps![0].things[0] as { structure: number }).structure)).toBe(true);
+    expect(e.state().model.atoms).toEqual([]);
+    e.state().pasteModel(centredAt(part, away));
+    // (the propane's first atom and the ethane's, as they were pasted: the first and the fourth of the page's five)
+    const ids = e.state().model.atoms.map((a) => a.id);
+    expect(ids).toHaveLength(5);
+    expect(e.steps(1).map((s) => [s.motion, s.things])).toEqual([["in", [{ structure: ids[0] }]], ["out", [{ structure: ids[3] }, pic(3)]]]);
+  });
+
+  it("a slide cut alone and pasted on its page has all its steps, and how the talk comes to it, on the things it left there", () => {
+    const e = editor();
+    e.put(0, { things: [{ structure: 1 }, pic(1)] }, { things: [{ structure: 11 }], motion: "out", start: "after", seconds: 2 });
+    e.doc.edit("change", (d) => ({ ...d, slides: d.slides!.map((s) => (s.id === 1 ? { ...s, change: { fade: 0.4, pairs: [{ from: { thing: "arrow" as const, id: 1 }, into: pic(1) }] } } : s)) }));
+    const was = e.state().slides[0];
+    e.state().selectSlides([1]);
+    const part = cut(e);
+    expect(e.state().slides.map((s) => s.id)).toEqual([2]);
+    e.state().pasteModel(centredAt(part, away));
+    const now = e.state().slides[1];
+    expect(now.y).toBe(100);
+    expect(now.steps!.map(({ id: _, ...s }) => s)).toEqual(was.steps!.map(({ id: _, ...s }) => s));
+    expect(now.change).toEqual(was.change);
+    // (undone and pasted again, the same; pasted once more, it is a copy of a slide that is there: none of its things came with it)
+    e.doc.undo();
+    e.state().pasteModel(centredAt(part, away));
+    expect(e.named(1)).toEqual([[{ structure: 1 }, pic(1)], [{ structure: 11 }]]);
+    e.state().pasteModel(centredAt(part, away));
+    expect(e.state().slides[2].steps).toBeUndefined();
+    // (and cut again from where it is now)
+    e.state().selectSlides([e.state().slides[1].id]);
+    e.state().pasteModel(centredAt(cut(e), away));
+    expect(e.named(2)).toEqual([[{ structure: 1 }, pic(1)], [{ structure: 11 }]]);
+  });
+
+  it("a slide cut with one of its things has its steps on that one as pasted, and on those left where they were - not on one deleted since", () => {
+    const e = editor();
+    e.put(0, { things: [{ structure: 1 }, pic(1)] }, { things: [{ structure: 11 }] }, { things: [pic(1)] });
+    e.state().selectPictures([1]);
+    e.state().selectSlides([1], true);
+    const part = cut(e);
+    e.state().setSel({ atoms: new Set([11, 12]), bonds: new Set() });
+    e.state().deleteSelection();
+    e.state().pasteModel(centredAt(part, away));
+    expect(e.named(1)).toEqual([[{ structure: 1 }, pic(3)], [pic(3)]]);
+  });
+
+  it("copied alone, or pasted on another page, a slide has no step on things that did not come with it", () => {
+    const e = editor();
+    e.put(0, { things: [{ structure: 1 }, pic(1)] });
+    e.state().selectSlides([1]);
+    e.state().pasteModel(centredAt(copied(e), away));
+    expect(e.state().slides[2].steps).toBeUndefined();
+    // (another page with things of the same names, a slide of its own cut from it)
+    const other = editor();
+    other.put(0, { things: [{ structure: 11 }] });
+    other.state().selectSlides([1]);
+    cut(other);
+    e.state().selectSlides([1]);
+    const part = cut(e);
+    other.state().pasteModel(centredAt(part, away));
+    expect(other.state().slides.map((s) => s.steps)).toEqual([undefined, undefined]);
+    // (and a file opened in this one's place)
+    e.state().openWorkspace(readWorkspace(workspaceText(other.state()))!);
+    e.state().pasteModel(centredAt(part, away));
+    expect(e.state().slides.map((s) => s.steps)).toEqual([undefined, undefined, undefined]);
   });
 });

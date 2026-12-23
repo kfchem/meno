@@ -8,6 +8,7 @@ import { atRest, comesTo, END_MS, goOver, GO_OVER_MS, HURRY_MS, isStepping, mixA
 import { talkOf } from "./printFrames";
 import { playFilm, restartFilm } from "../components/pictureTextures";
 import { thingKeys } from "./slideSteps";
+import { stepsOnStacks } from "./stepsOnStacks";
 import type { EditorState } from "../store/types";
 
 export type TalkStore = { getState: () => EditorState; subscribe: (f: (s: EditorState, was: EditorState) => void) => () => void };
@@ -48,12 +49,12 @@ export class TalkFades {
       if (before && this.active) this.go(goOver(this.motion, WHOLE, END_MS));
       return;
     }
-    if (now === before && s.slides === was.slides && s.model === was.model) return;
+    if (now === before && s.slides === was.slides && s.model === was.model && s.stacksShown === was.stacksShown) return;
     if (!talkSteps(s.slides) && !this.active) return;
     const after = thingsAway(s, now);
     const slide = talkOf(s.slides)[now.at];
     if (before && slide && before.at === now.at && s.slides === was.slides && doneOn(now, slide) === doneOn(before, slide) + 1) {
-      const m = stepping(this.motion, slide.steps ?? [], doneOn(now, slide), thingsAway(s, before), after, thingKeys(s.model));
+      const m = stepping(this.motion, stepsOnStacks(s)(slide.steps ?? []), doneOn(now, slide), thingsAway(s, before), after, thingKeys(s.model));
       // (a click that changes nothing to be seen takes no time, for the next to end)
       if (m.legs.some((l) => !sameAway(l.away, comesTo(this.motion)))) this.go(m);
       return;

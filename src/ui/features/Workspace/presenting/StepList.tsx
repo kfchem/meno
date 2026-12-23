@@ -27,9 +27,10 @@ import { around } from "../utils/guiding";
 import { talkOf } from "./printFrames";
 import { movesOn, placeAmong } from "./rowDrag";
 import { boxOf } from "./slides";
-import { clicksOf, MOTION_SAID, MOTIONS_OFFERED, SECONDS_RANGE, START_SAID, startOf, startsOffered, STEP_SECONDS, thingsNamed } from "./slideSteps";
+import { clicksOf, MOTION_SAID, MOTIONS_OFFERED, SECONDS_RANGE, START_SAID, startOf, startsOffered, STEP_SECONDS } from "./slideSteps";
 import { smallPicture, thingName } from "./stepPicture";
-import { anyThingSelected, boxOfThing, stepsLit, stepTargets } from "./stepThings";
+import { seenFor } from "./stepsOnStacks";
+import { anyThingSelected, boxOfThing, stepsLit, stepTargets, thingsSeen } from "./stepThings";
 
 /** How far a press moves before it is a drag, in px. */
 const DRAG_PX = 4;
@@ -41,7 +42,7 @@ const seconds = (s: number) => `${s.toFixed(1)} s`;
 /** The page as it last rested: what the small drawings show, so that none is made while things on it are dragged. */
 function useRestedPage(): EditorState {
   const store = useEditorStore();
-  const parts = useEditor(useShallow((s) => [s.model, s.molecules3d, s.pictures, s.pdfs, s.texts, s.arrows, s.pluses, s.captions, s.shapes, s.inks, s.cycles, s.relations, s.slides, s.docStyle]));
+  const parts = useEditor(useShallow((s) => [s.model, s.molecules3d, s.stacksShown, s.pictures, s.pdfs, s.texts, s.arrows, s.pluses, s.captions, s.shapes, s.inks, s.cycles, s.relations, s.slides, s.docStyle]));
   const [page, setPage] = useState(() => store.getState());
   const first = useRef(true);
   useEffect(() => {
@@ -55,9 +56,10 @@ function useRestedPage(): EditorState {
   return page;
 }
 
-/** What a step is on, as a small drawing of it - or, of what has none, its kind and its name. */
-const Small = memo(function Small({ thing, page, wide }: { thing: Thing; page: EditorState; wide: boolean }) {
+/** What a step is on, as a small drawing of it - or, of what has none, its kind and its name; of a stack, what it shows. */
+const Small = memo(function Small({ thing: named, page, wide }: { thing: Thing; page: EditorState; wide: boolean }) {
   const store = useEditorStore();
+  const thing = useMemo(() => seenFor(page)(named)[0] ?? named, [page, named]);
   const style = useDrawingStyle();
   // (put on the page since it last rested: as it is now)
   const svg = useMemo(() => smallPicture(page, thing, style) ?? smallPicture(store.getState(), thing, style), [page, thing, style, store]);
@@ -371,7 +373,7 @@ export default function StepList() {
       show: (step) => {
         store.getState().selectStepThings(step.id);
         const st = store.getState();
-        bring(thingsNamed(step).map((t) => boxOfThing(st, t)));
+        bring(thingsSeen(st, step).map((t) => boxOfThing(st, t)));
       },
       press,
       dragged: () => wasDragged.current,

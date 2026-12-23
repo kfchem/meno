@@ -47,6 +47,8 @@ import { COLUMN_WIDTH, columnOf, shownPdf, shownText } from "../utils/texts";
 import { readAsTable } from "../workflow/entries";
 import { isFilling } from "../utils/compoundFills";
 import { talkOf } from "../presenting/printFrames";
+import { stepsLost, stepsLostSaid } from "../presenting/slideSteps";
+import { useNotices } from "../../../notices";
 
 // Re-export types for backward compatibility
 export * from "./types";
@@ -248,7 +250,9 @@ export function connectStoreToDocument(
   doc: DocumentStore<WorkspaceDocument>,
 ): () => void {
   let was = doc.getState();
-  const sync = () =>
+  const sync = () => {
+    // (steps of slides an edit left without what they showed, as nothing stands for it: said once, as nothing on the page shows it - presenting/slideSteps `putInPlace`)
+    const lost = doc.lastChange() === "edit" ? stepsLost(doc.getState(), was) : 0;
     store.setState((prev) => {
       const now = doc.getState();
       // (a search going on whose molecule is gone - an undo took it away, it was made again - let go: its search ends)
@@ -268,6 +272,7 @@ export function connectStoreToDocument(
       const talkSlides = talkOf(mirrored.slides).length;
       const held = {
         leaving,
+        ...(change === "reset" ? { pageKey: crypto.randomUUID() } : {}),
         ...(appeared !== prev.appeared ? { appeared } : {}),
         ...heldOf(prev, mirrored.molecules3d),
         sel: drawingHeld(prev.sel, mirrored.model),
@@ -352,6 +357,8 @@ export function connectStoreToDocument(
       const textsOpen = (texts.shown != null || pdf.shown != null || setTableShown != null || talk != null || stepListShown) && (texts.open ?? pdf.open ?? prev.textsOpen);
       return { ...prev, ...mirrored, ...held, textShown: texts.shown, pdfShown: pdf.shown, setsRead, setTableShown, stepListShown, textsOpen };
     });
+    if (lost) useNotices.getState().show({ id: "slide-steps-lost", ...stepsLostSaid(lost) });
+  };
   sync();
   return doc.subscribe(sync);
 }
@@ -479,6 +486,7 @@ export function createEditorStore(
     talkInk: [],
     arrowDraft: null,
     presenting: null,
+    pageKey: crypto.randomUUID(),
     guides: null,
     setGuides: (guides: EditorState["guides"]) => set({ guides }),
     hoveredMark: null,

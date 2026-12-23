@@ -8,6 +8,7 @@ import { talkOf } from "./printFrames";
 import { boxOf } from "./slides";
 import { boxOfThing } from "./stepThings";
 import { asItComes, clickCount, shownAt, thingKeys, thingsNamed } from "./slideSteps";
+import { seenFor, stepsOnStacks } from "./stepsOnStacks";
 
 type Stepped = Pick<Slide, "id" | "steps">;
 
@@ -65,20 +66,24 @@ export const talkSteps = (slides: readonly Slide[]): boolean => talkOf(slides).s
 /**
  * The things not there with the talk where it is (`p`), by their keys (./slideSteps `thingKeys`), in order. What a thing's own slide
  * says of it is so; one named on several is as the slide shown says or, that one not naming it, there where it lies on the slide
- * shown, and elsewhere as the nearest slide before that names it left it, or the first after will first show it.
+ * shown, and elsewhere as the nearest slide before that names it left it, or the first after will first show it. A step on one of a
+ * stack is on the stack, whichever it shows (./stepsOnStacks).
  */
 export function thingsAway(st: EditorState, p: Presenting): string[] {
   const talk = talkOf(st.slides);
   const keyOf = thingKeys(st.model);
-  const said = talk.map((s) => (s.steps?.length ? shownAt(s.steps, doneOn(p, s), keyOf) : null));
+  const [asGone, seen] = [stepsOnStacks(st), seenFor(st)];
+  const stepsOn = talk.map((s) => asGone(stepsOf(s)));
+  const said = talk.map((s, i) => (stepsOn[i].length ? shownAt(stepsOn[i], doneOn(p, s), keyOf) : null));
   const named = new Map<string, Thing>();
-  for (const s of talk) for (const step of stepsOf(s)) for (const t of thingsNamed(step)) if (!named.has(keyOf(t))) named.set(keyOf(t), t);
+  for (const steps of stepsOn) for (const step of steps) for (const t of thingsNamed(step)) if (!named.has(keyOf(t))) named.set(keyOf(t), t);
   const here = said[p.at];
   // (from the slide shown back to the first, then from the one after it on)
   const order = [...said.slice(0, p.at + 1).reverse(), ...said.slice(p.at + 1)];
   const away = [...named].filter(([key, t]) => {
     const is = order.find((s) => s?.has(key))?.get(key) ?? true;
-    return !is && (here?.has(key) || !liesOn(st, t, talk[p.at]));
+    // (what is out of sight in a stack lies where the stack does)
+    return !is && (here?.has(key) || !seen(t).some((x) => liesOn(st, x, talk[p.at])));
   });
   return away.map(([key]) => key).sort();
 }

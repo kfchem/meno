@@ -9,15 +9,16 @@ import { labelFont } from "../../../../lib/chem/labelFonts";
 import { labelSetOf } from "../../../../lib/chem/layout2d";
 import { refAtoms } from "../../../../lib/chem/reference";
 import { editorLayoutOptions } from "../layoutOptions";
-import type { EditorState, Slide, Thing, ThingKind } from "../store/types";
+import type { EditorState, Slide, SlideStep, Thing, ThingKind } from "../store/types";
 import { selectedBox, type Box } from "../utils/extent";
 import { noneSelected } from "../utils/guiding";
 import { refPageOf } from "../utils/relations";
 import { joined, structures, type Group, type GroupPage } from "../utils/smartSelect";
 import { atomsTaken } from "../utils/selection";
 import { talkOf } from "./printFrames";
-import { eachOnce, structureNames } from "./slideSteps";
+import { eachOnce, structureNames, thingsNamed } from "./slideSteps";
 import { boxOf, slideInView } from "./slides";
+import { seenFor } from "./stepsOnStacks";
 
 /** Each kind of thing a step names, by the selection that holds it and its place in a group. */
 const SELECTED: Record<ThingKind, { sel: (st: EditorState) => ReadonlySet<number>; group: keyof Group }> = {
@@ -204,11 +205,14 @@ export function stepTargets(st: EditorState, view: Box | null, style: DrawingSty
   return talkOf(st.slides).flatMap((s) => (on.has(s.id) ? [{ slide: s.id, things: on.get(s.id)! }] : []));
 }
 
+/** What of the page a step is on, as it is seen: of a stack, what it shows. */
+export const thingsSeen = (st: EditorState, step: SlideStep): Thing[] => thingsNamed(step).flatMap(seenFor(st));
+
 /** The steps any thing of which is selected - of a structure, any part of it: those lit in the list and on the page. */
 export function stepsLit(st: EditorState): number[] {
   if (!anyThingSelected(st) || !st.slides.some((s) => s.steps)) return [];
   const taken = structuresTaken(st);
   const names = taken.size ? structureNames(st.model) : null;
   const on = (t: Thing) => ("structure" in t ? !!names && taken.has(names.get(t.structure) ?? -1) : SELECTED[t.thing].sel(st).has(t.id));
-  return st.slides.flatMap((s) => (s.steps ?? []).filter((x) => x.things.some(on) || (x.into !== undefined && on(x.into))).map((x) => x.id));
+  return st.slides.flatMap((s) => (s.steps ?? []).filter((x) => thingsSeen(st, x).some(on)).map((x) => x.id));
 }

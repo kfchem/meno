@@ -1,4 +1,4 @@
-import type { Carried3D, Drawn, EditorState } from "../store/types";
+import type { Carried3D, Drawn, EditorState, Thing, ThingAt } from "../store/types";
 import { drawnOf } from "../fileActions";
 import { styleOf } from "../../../../lib/chem/style";
 import { carriedByCycle, cycleThings } from "./cycles";
@@ -10,7 +10,7 @@ import { setMembers, structuresOf } from "../workflow/entries";
 import { partsOf } from "../workflow/parts";
 import { relationAtoms } from "../../../../lib/chem/relation";
 import { refPageOf } from "./relations";
-import { slideCarried, thingAt } from "../presenting/slideSteps";
+import { namedOn, slideCarried, thingAt } from "../presenting/slideSteps";
 
 /** `part` holding the arrows on the atoms `relations`, and no others. */
 function withRelations(part: Drawn, relations: NonNullable<Drawn["relations"]>): Drawn {
@@ -101,24 +101,12 @@ export function partTaken(state: EditorState, only?: number): { part: Drawn; ids
     ...(inks.length ? { inks } : {}),
     ...(cycles.length ? { cycles } : {}),
   };
-  // (a slide's steps go with it, on what goes with it: each thing by its place among those copied, a structure by an atom of it that is)
+  // (a slide's steps go with it, on what goes with it; and where they show more, the copy says whose page that is on: pasted there after
+  //  a cut, it has them all again)
   if (slides.length) {
-    const has = new Set(part.atoms.map((a) => a.id));
-    const other = (id: number) => structuresOf(state.fullModel).find((s) => s.includes(id))?.find((x) => has.has(x));
-    const on = thingAt((id) => (has.has(id) ? id : other(id)), {
-      molecule: state.molecules3d.filter((m) => copied3d.includes(m.id)),
-      picture: pictures,
-      pdf: pdfs,
-      text: sheets,
-      arrow: allArrows,
-      plus: allPluses,
-      caption: allWords,
-      shape: shapes,
-      ink: inks,
-      cycle: cycles,
-      relation: part.relations,
-    });
+    const on = placesIn(part, copied3d, state);
     part.slides = slides.map((s) => slideCarried(s, on));
+    if (slides.some((s) => namedOn(s).some((t) => !on(t)))) part.page = state.pageKey;
   }
   // (a bond between two such ends goes only where it is selected itself; one to an atom that goes, with that atom; an arrow on the atoms
   //  where it is selected itself, or with the atoms it is drawn on)
@@ -129,6 +117,26 @@ export function partTaken(state: EditorState, only?: number): { part: Drawn; ids
       )
     : undefined;
   return { part, ids3d: molecules3d.filter((m) => ids3d.includes(m.id)).map((m) => m.id), ...(cut ? { cut } : {}) };
+}
+
+/** How a copy `part` of the page - with the molecules in 3D `ids3d` - names a thing of it: by its place among those copied, a structure by an atom of it that is; null, of one it does not take. */
+export function placesIn(part: Drawn, ids3d: readonly number[], state: Pick<EditorState, "fullModel" | "molecules3d">): (t: Thing) => ThingAt | null {
+  const has = new Set(part.atoms.map((a) => a.id));
+  let structures: number[][] | null = null;
+  const other = (id: number) => (structures ??= structuresOf(state.fullModel)).find((s) => s.includes(id))?.find((x) => has.has(x));
+  return thingAt((id) => (has.has(id) ? id : has.size ? other(id) : undefined), {
+    molecule: state.molecules3d.filter((m) => ids3d.includes(m.id)),
+    picture: part.pictures,
+    pdf: part.pdfs,
+    text: part.sheets,
+    arrow: part.arrows,
+    plus: part.pluses,
+    caption: part.captions,
+    shape: part.shapes,
+    ink: part.inks,
+    cycle: part.cycles,
+    relation: part.relations,
+  });
 }
 
 /**

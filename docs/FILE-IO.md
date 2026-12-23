@@ -1316,8 +1316,9 @@ work.meno (zip)
   other. A thing is named by its place, counted from 0: a structure by an
   atom's in `atoms` (`{ "structure": 4 }`), any other by its place in the
   list it is in (`{ "thing": "arrow", "at": 0 }`). A slide with neither has
-  no such field; a step or a thing that does not read is left out, and
-  named among what was. Shapes are listed in
+  no such field; a step that does not read is left out, and so is a thing
+  of a step that has others - a picture that does not read, say -, and
+  each is named among what was. Shapes are listed in
   `shapes`, from the back, each with its kind (a rectangle, an ellipse or a
   line - an arrow is in `arrows`), its corners or ends and what of its
   look is not as a shape is made: a rectangle's corners' `radius` and its
@@ -1546,7 +1547,9 @@ opens: it is converted to the form this build saves as it is read, once.
 - **A field a file may hold or not keeps the form's number**, where a file
   without it means what it always did and is written as it always was: a
   print frame's `paper`, a slide's `steps` and `change`. There is nothing to
-  convert, and an earlier build opens the file and passes over the field.
+  convert. An earlier build of the same form opens the file and passes over
+  the field; one that knows only an older form does not open it, with the
+  field or without, as it opens no file of a newer form.
 - **The converters so far.**
 
   | Kind | From | To | What changes |

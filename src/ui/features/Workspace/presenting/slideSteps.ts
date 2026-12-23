@@ -9,7 +9,7 @@
  */
 import { referencesSettled, refText, type RefPage } from "../../../../lib/chem/reference";
 import type { WorkspaceDocument } from "../document";
-import type { ChangeOf, Model, Slide, SlideCarried, SlideChange, SlideStep, StepMotion, StepOf, StepStart, Thing, ThingAt, ThingKind } from "../store/types";
+import type { ChangeOf, Model, Slide, SlideCarried, SlideChange, SlideNaming, SlideStep, StepMotion, StepOf, StepStart, Thing, ThingAt, ThingKind } from "../store/types";
 import { leftOut } from "../utils/readNotes";
 import { refPageOf } from "../utils/relations";
 import { structuresOf } from "../workflow/entries";
@@ -175,25 +175,35 @@ export function eachOnce(things: readonly Thing[], drawing: Drawing): Thing[] {
 export const hasSteps = (s: Pick<Slide, "steps" | "change"> | Pick<SlideCarried, "steps" | "change">): boolean => !!s.steps?.length || !!s.change;
 
 /** Everything a slide's steps, and the talk's coming to it, name. */
-const namedOn = <T>(s: { steps?: readonly StepOf<T>[]; change?: ChangeOf<T> }): T[] => [
+export const namedOn = <T>(s: { steps?: readonly StepOf<T>[]; change?: ChangeOf<T> }): T[] => [
   ...(s.steps ?? []).flatMap((x) => thingsNamed(x)),
   ...(s.change?.pairs ?? []).flatMap((p) => [p.from, p.into]),
 ];
 
+/** What a thing is now named: another name, several - each of them now stands for it - or none. */
+type Named<U> = U | readonly U[] | null;
+
 /**
  * A slide's steps and its coming with each thing named as `to` names it, and each it names no more left out: a step with nothing left
- * to show goes, and a morph, or a pair of a change, with either side gone - or with its two sides now one (`one`).
+ * to show goes, and a morph, or a pair of a change, with either side gone - or with its two sides now one (`one`). Where several
+ * stand for a thing, a step has them all, each once (`once`); a side of a morph or of a pair, which is of one, the first.
  */
-function renamed<T, U, S extends { steps?: readonly StepOf<T>[]; change?: ChangeOf<T> }>(slide: S, to: (t: T) => U | null, one: (a: U, b: U) => boolean = () => false) {
+function renamed<T, U, S extends { steps?: readonly StepOf<T>[]; change?: ChangeOf<T> }>(
+  slide: S,
+  to: (t: T) => Named<U>,
+  one: (a: U, b: U) => boolean = () => false,
+  once: (things: U[]) => U[] = (things) => things,
+) {
   const { steps: was, change: had, ...rest } = slide;
+  const each = (t: T): readonly U[] => [to(t) ?? []].flat() as U[];
   const pair = (from: T, into: T) => {
-    const [a, b] = [to(from), to(into)];
+    const [a, b] = [each(from)[0], each(into)[0]];
     return a && b && !one(a, b) ? { from: a, into: b } : null;
   };
   const steps = (was ?? []).flatMap((s): StepOf<U>[] => {
     const { things: _t, into: _i, ...own } = s;
     if (s.motion !== "morph") {
-      const things = s.things.flatMap((t) => to(t) ?? []);
+      const things = once(s.things.flatMap(each));
       return things.length ? [{ ...own, things }] : [];
     }
     const p = s.into === undefined || !s.things.length ? null : pair(s.things[0], s.into);
@@ -205,7 +215,7 @@ function renamed<T, U, S extends { steps?: readonly StepOf<T>[]; change?: Change
 }
 
 /** Whether a page has a thing: a structure's atom, or one of that kind with that id - a text, with its sheet on the page. */
-function standsOn(page: StepPage): (t: Thing) => boolean {
+export function standsOn(page: StepPage): (t: Thing) => boolean {
   const lists = new Map<string, Set<number>>();
   const idsOf = (key: string, list: () => Iterable<number>) => {
     let ids = lists.get(key);
@@ -220,17 +230,136 @@ function standsOn(page: StepPage): (t: Thing) => boolean {
   };
 }
 
+// --- one thing put in the place of another -------------------------------------------
+
+/**
+ * What an edit put in the place of a thing of the page it took away: `was`, all that names the old one - each atom of a structure -
+ * and `now`, what stands for it: one, several, or none.
+ */
+export type PutInPlace = { was: readonly Thing[]; now: readonly Thing[] };
+
+/** A structure as `PutInPlace` has it: by each of its atoms. */
+export const byItsAtoms = (atoms: Iterable<number>): Thing[] => [...atoms].map((structure) => ({ structure }));
+
+/**
+ * How many steps of a slide, and pairs of a change of slide, the edit under way has left without something they showed, as nothing
+ * stands for it (`putInPlace`): by the slide as it is so far. And once the edit is settled, how many of all its slides (`stepsLost`),
+ * by the slides as it leaves them: so that it is the page's to say of that edit alone, and never a file's.
+ */
+const losing = new WeakMap<Slide, number>();
+const lost = new WeakMap<readonly Slide[], number>();
+
+/** `slide` in the place of `was`, and `more` of its steps having lost something in the edit under way. */
+function losingToo(slide: Slide, was: Slide, more = 0): Slide {
+  const n = (losing.get(was) ?? 0) + more;
+  if (n) losing.set(slide, n);
+  return slide;
+}
+
+/** The edit under way settled: what its slides' steps have lost, its own. */
+function lossesTold(doc: WorkspaceDocument): WorkspaceDocument {
+  let n = 0;
+  for (const s of doc.slides ?? []) {
+    n += losing.get(s) ?? 0;
+    losing.delete(s);
+  }
+  if (n) lost.set(doc.slides!, n);
+  return doc;
+}
+
+/** How many steps the edit from `before` to `doc` left without something they showed, nothing standing for it (`putInPlace`): what the chemist did not ask for, and cannot see on the page. */
+export const stepsLost = (doc: Pick<WorkspaceDocument, "slides">, before: Pick<WorkspaceDocument, "slides">): number =>
+  !doc.slides || doc.slides === before.slides ? 0 : (lost.get(doc.slides) ?? 0);
+
+/** How the page says them, once: undone, they are back with what they showed. */
+export const stepsLostSaid = (n: number): { title: string; text: string } => ({
+  title: "Slide steps",
+  text:
+    n === 1
+      ? "A step on a slide showed something that is no longer on the page, and nothing has taken its place. Undo brings it back."
+      : `${n} steps on slides showed things that are no longer on the page, and nothing has taken their place. Undo brings them back.`,
+});
+
+/**
+ * What an edit left of the steps of the slides there still: how many of them - and of the pairs of a change of slide - are gone, and
+ * how many show less than they did. What is said of an edit the person did not make themselves (../conversation/changesSaid).
+ */
+export function stepsLess(was: Pick<WorkspaceDocument, "slides">, now: Pick<WorkspaceDocument, "slides">): { gone: number; less: number } {
+  const out = { gone: 0, less: 0 };
+  if (was.slides === now.slides) return out;
+  const slides = new Map((now.slides ?? []).map((s) => [s.id, s]));
+  for (const slide of was.slides ?? []) {
+    const left = slides.get(slide.id);
+    if (!left || left === slide) continue;
+    const steps = new Map((left.steps ?? []).map((s) => [s.id, s]));
+    for (const s of slide.steps ?? []) {
+      const n = steps.get(s.id)?.things.length ?? 0;
+      if (!n) out.gone++;
+      else if (n < s.things.length) out.less++;
+    }
+    out.gone += Math.max(0, (slide.change?.pairs?.length ?? 0) - (left.change?.pairs?.length ?? 0));
+  }
+  return out;
+}
+
+/** The things of a page's own that its slides' steps name and `doc`, an edit of it, no longer has: a structure, with every atom of it gone. */
+export function thingsGone(doc: WorkspaceDocument, before: WorkspaceDocument): Thing[] {
+  if (!doc.slides?.some(hasSteps)) return [];
+  const [stood, stands] = [standsOn(before), standsOn(doc)];
+  const gone = doc.slides.flatMap((s) => namedOn<Thing>(s)).filter((t) => !stands(t) && stood(t));
+  if (!gone.some((t) => "structure" in t)) return gone;
+  const nameOf = structureNames(before.model);
+  const left = new Set(doc.model.atoms.flatMap((a) => nameOf.get(a.id) ?? []));
+  return gone.filter((t) => !("structure" in t) || !left.has(nameOf.get(t.structure)!));
+}
+
+/**
+ * `doc`, in which an edit took things away and put others in their place, with its slides' steps on what now stands for each: the
+ * one rule for every such edit, which says it itself, as nothing on the page does (`slideStepsSettled` sees a thing gone, and
+ * another come). A thing nothing stands for leaves its steps as a deleted one does, and is counted (`stepsLost`). As it was where
+ * no step names any of them.
+ */
+export function putInPlace(doc: WorkspaceDocument, pairs: () => Iterable<PutInPlace>): WorkspaceDocument {
+  const slides = doc.slides;
+  if (!slides?.some(hasSteps)) return doc;
+  const named = new Set(slides.flatMap((s) => namedOn<Thing>(s)).map(refText));
+  const now = new Map<string, readonly Thing[]>();
+  for (const p of pairs()) for (const t of p.was) if (named.has(refText(t))) now.set(refText(t), p.now);
+  if (!now.size) return doc;
+  const to = (t: Thing): readonly Thing[] => now.get(refText(t)) ?? [t];
+  const keyOf = thingKeys(doc.model);
+  const one = (a: Thing, b: Thing) => keyOf(a) === keyOf(b);
+  const short = (things: readonly Thing[], into?: Thing) => things.some((t) => !to(t).length) || (into !== undefined && (!to(into).length || one(to(things[0])[0], to(into)[0])));
+  const less = (s: Slide) => (s.steps ?? []).filter((x) => short(x.things, x.into)).length + (s.change?.pairs ?? []).filter((p) => short([p.from], p.into)).length;
+  const touched = (s: Slide) => namedOn<Thing>(s).some((t) => now.has(refText(t)));
+  return { ...doc, slides: slides.map((s) => (touched(s) ? losingToo(renamed(s, to, one, (things) => eachOnce(things, doc.model)) as Slide, s, less(s)) : s)) };
+}
+
 /** A drawing as a structure's name is settled on it: its structures worked out too. */
 const withStructures = (model: Drawing): RefPage => ({ ...refPageOf(model), structures: structuresOf(model as Model) });
+
+/** Of the stack a thing stood in on `page` - molecules in 3D, or records drawn flat, one shown at a time -, the first other that `stands` still: a step on one of a stack is on the stack (./stepsOnStacks). */
+function leftOfItsStack(t: Thing, page: Pick<WorkspaceDocument, "model" | "molecules3d">, stands: (t: Thing) => boolean): Thing | null {
+  if ("thing" in t) {
+    const stack = t.thing === "molecule" ? page.molecules3d?.find((m) => m.id === t.id)?.stack : undefined;
+    const next = stack && !stack.spread && page.molecules3d?.find((m) => m.stack?.id === stack.id && stands({ thing: "molecule", id: m.id }));
+    return next ? { thing: "molecule", id: next.id } : null;
+  }
+  const stack = page.model.atoms.find((a) => a.id === t.structure)?.stack;
+  const next = stack && !stack.spread && page.model.atoms.find((a) => a.stack?.id === stack.id && a.stack.record !== stack.record && stands({ structure: a.id }));
+  return next ? { structure: next.id } : null;
+}
 
 /**
  * `doc` - made by an edit of `before` - with its slides' steps as they stand after it: a thing deleted leaves its steps, and a step
  * with nothing left goes, in that edit's own step, so that one Undo brings both back. A structure is the same as long as an atom of
  * it is there: its naming atom gone, it is named by another; cut in two, its steps stay with the piece that has the atom they name
- * (lib/chem/reference `referencesSettled`). A morph whose two structures were joined into one goes. As it was where nothing they
- * name changed.
+ * (lib/chem/reference `referencesSettled`). One of a stack is the same as long as anything of the stack is there. A morph whose two
+ * structures were joined into one goes. As it was where nothing they name changed.
  */
-export function slideStepsSettled(doc: WorkspaceDocument, before: WorkspaceDocument): WorkspaceDocument {
+export const slideStepsSettled = (doc: WorkspaceDocument, before: WorkspaceDocument): WorkspaceDocument => lossesTold(stepsSettled(doc, before));
+
+function stepsSettled(doc: WorkspaceDocument, before: WorkspaceDocument): WorkspaceDocument {
   const slides = doc.slides;
   if (!slides?.some(hasSteps)) return doc;
   const drawn = sameStructures(doc.model, before.model);
@@ -243,11 +372,12 @@ export function slideStepsSettled(doc: WorkspaceDocument, before: WorkspaceDocum
   const now = new Map<string, Thing | null>();
   for (const t of slides.flatMap((s) => namedOn<Thing>(s))) {
     if (stands(t) || now.has(refText(t))) continue;
-    if (!("structure" in t) || !known(t)) now.set(refText(t), null);
-    else {
+    let next: Thing | null = null;
+    if ("structure" in t && known(t)) {
       pages ??= [withStructures(before.model), withStructures(doc.model)];
-      now.set(refText(t), referencesSettled([t], pages[0], pages[1])[0] as Thing | null);
+      next = referencesSettled([t], pages[0], pages[1])[0] as Thing | null;
     }
+    now.set(refText(t), next ?? (known(t) ? leftOfItsStack(t, before, stands) : null));
   }
   // (the structures' names worked out only for a morph between two)
   const pairsOf = (s: Slide) => [...(s.steps ?? []).flatMap((x) => (x.into ? [[x.things[0], x.into] as const] : [])), ...(s.change?.pairs ?? []).map((p) => [p.from, p.into] as const)];
@@ -255,13 +385,16 @@ export function slideStepsSettled(doc: WorkspaceDocument, before: WorkspaceDocum
   const to = (t: Thing) => (now.has(refText(t)) ? now.get(refText(t))! : t);
   const touched = (s: Slide) => namedOn<Thing>(s).some((t) => now.has(refText(t))) || pairsOf(s).some(([a, b]) => one(a, b));
   if (!slides.some(touched)) return doc;
-  return { ...doc, slides: slides.map((s) => (touched(s) ? (renamed(s, to, one) as Slide) : s)) };
+  return { ...doc, slides: slides.map((s) => (touched(s) ? losingToo(renamed(s, to, one, (things) => eachOnce(things, doc.model)) as Slide, s) : s)) };
 }
 
-/** Slides as they stay when a file's drawing takes the place of the page's: their steps on the structures, molecules in 3D and marks it replaces gone - its own atoms may have the same ids. */
-export function withoutDrawing(slides: readonly Slide[] | undefined): Slide[] | undefined {
-  const stays: readonly ThingKind[] = ["picture", "pdf", "text", "ink"];
-  return slides?.map((s) => (hasSteps(s) ? (renamed(s, (t: Thing) => ("thing" in t && stays.includes(t.thing) ? t : null)) as Slide) : s));
+/**
+ * `doc` as it stays when a file's drawing takes the place of the page's: its slides' steps on the structures, molecules in 3D and
+ * marks it replaces gone - its own atoms may have the same ids, and stand for none of them.
+ */
+export function withoutDrawing(doc: WorkspaceDocument): WorkspaceDocument {
+  const stays: readonly ThingKind[] = ["picture", "pdf", "text", "ink", "cycle"];
+  return putInPlace(doc, () => (doc.slides ?? []).flatMap((s) => namedOn<Thing>(s)).flatMap((t) => ("thing" in t && stays.includes(t.thing) ? [] : [{ was: [t], now: [] }])));
 }
 
 // --- the steps of a slide, changed ---------------------------------------------------
@@ -350,8 +483,8 @@ export function thingAt(atom: (id: number) => number | undefined, lists: Partial
 }
 
 /** A slide as a file or a copy has it, its steps' things named by `to` (`thingAt`): the slide itself, where it has no steps. A step's own id is the page's, and not written. */
-export function slideCarried(slide: Slide, to: (t: Thing) => ThingAt | null): SlideCarried {
-  if (!hasSteps(slide)) return slide as SlideCarried;
+export function slideCarried<T = ThingAt>(slide: Slide, to: (t: Thing) => T | null): SlideNaming<T> {
+  if (!hasSteps(slide)) return slide as SlideNaming<T>;
   const steps = slide.steps?.map(({ id: _, ...s }) => s);
   return renamed({ ...slide, ...(steps ? { steps } : {}) } as Omit<Slide, "steps"> & { steps?: StepOf<Thing>[] }, to);
 }
@@ -364,6 +497,25 @@ export const thingOpened =
     return id === undefined ? null : "structure" in t ? { structure: id } : { thing: t.thing, id };
   };
 
+/**
+ * How a slide cut and pasted on the page it was cut from has its steps: `slide`, as it was on the page, with each thing cut with it by
+ * its place among those `copied` (`thingAt`) that `were` pasted, and each left on the page by its own name - which `pasted` then reads:
+ * the one that came with it, or the one there still.
+ */
+export const slideCut = (slide: Slide, copied: (t: Thing) => ThingAt | null, were: (t: ThingAt) => ThingAt | null): SlideNaming<ThingAt | Thing> =>
+  slideCarried<ThingAt | Thing>(slide, (t) => {
+    const at = copied(t);
+    return (at && were(at)) ?? t;
+  });
+
+/** How the page names what `slideCut` names: what was `pasted` (`thingOpened`), and else what is on the page still (`there`). */
+export const thingBack =
+  (pasted: (t: ThingAt) => Thing | null, there: (t: Thing) => boolean) =>
+  (t: ThingAt | Thing): Thing | null => {
+    const one = "id" in t ? null : pasted(t);
+    return one ?? ("at" in t || !there(t) ? null : t);
+  };
+
 /** A page's things of each kind, in the order it keeps them - only those put after `before` had its own, where given: what a paste put down. */
 export function thingLists(page: StepPage, before?: StepPage): Record<ThingKind, readonly { id: number }[]> {
   const of = (k: ThingKind) => THINGS_OF[k](page).slice(before ? THINGS_OF[k](before).length : 0);
@@ -371,7 +523,7 @@ export function thingLists(page: StepPage, before?: StepPage): Record<ThingKind,
 }
 
 /** A slide of a file or a copy as the page has it, its steps' things named by `to` and its steps numbered from `first`. */
-export function slideOpened<S extends Omit<SlideCarried, "id">>(slide: S, to: (t: ThingAt) => Thing | null, first: number): Omit<S, "steps" | "change"> & Pick<Slide, "steps" | "change"> {
+export function slideOpened<T, S extends Omit<SlideNaming<T>, "id">>(slide: S, to: (t: T) => Thing | null, first: number): Omit<S, "steps" | "change"> & Pick<Slide, "steps" | "change"> {
   const { steps, ...rest } = renamed(slide, to);
   return { ...rest, ...(steps ? { steps: steps.map((s, i) => ({ ...s, id: first + i })) } : {}) } as Omit<S, "steps" | "change"> & Pick<Slide, "steps" | "change">;
 }
@@ -388,13 +540,22 @@ export const placedAgain =
     return i < 0 ? null : { thing: t.thing, at: i };
   };
 
-/** A carried slide with its things named by `to`; each step, and each pair of a change, that is left with nothing for it said as left out. */
+/**
+ * A carried slide with its things named by `to`, and what it names none for said as left out: a step, or a pair of a change, left with
+ * nothing for it; and of a step that has others, each thing.
+ */
 export function slideReplaced(slide: SlideCarried, to: (t: ThingAt) => ThingAt | null): SlideCarried {
   if (!hasSteps(slide)) return slide;
-  const next = renamed(slide, to);
-  const held = (s: Pick<SlideCarried, "steps" | "change">) => (s.steps?.length ?? 0) + (s.change?.pairs?.length ?? 0);
-  leftOut("slideStep", held(slide) - held(next));
-  return next;
+  const none = (things: readonly ThingAt[]) => things.filter((t) => !to(t)).length;
+  for (const s of slide.steps ?? []) unread(none(thingsNamed(s)), s.motion === "morph" ? 1 : s.things.length);
+  for (const p of slide.change?.pairs ?? []) unread(none([p.from, p.into]), 1);
+  return renamed(slide, to);
+}
+
+/** `n` of a step's things that do not read, said as left out: the step, where `all` of them or more do not, else the things. */
+function unread(n: number, all: number): void {
+  if (n >= all) leftOut("slideStep");
+  else leftOut("slideStepThing", n);
 }
 
 const isSeconds = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v) && v > 0;
@@ -414,11 +575,13 @@ function thingRead(v: unknown, atoms: ReadonlySet<unknown>): ThingAt | null {
 export function slideStepsRead(slide: { steps?: unknown; change?: unknown }, atoms: ReadonlySet<unknown>): Pick<SlideCarried, "steps" | "change"> {
   const steps = (Array.isArray(slide.steps) ? slide.steps : []).flatMap((v): StepOf<ThingAt>[] => {
     const s = (typeof v === "object" && v !== null ? v : {}) as Partial<Record<keyof StepOf<ThingAt>, unknown>>;
-    const things = (Array.isArray(s.things) ? s.things : []).flatMap((t) => thingRead(t, atoms) ?? []);
+    const listed: unknown[] = Array.isArray(s.things) ? s.things : [];
+    const things = listed.flatMap((t) => thingRead(t, atoms) ?? []);
     const into = s.into === undefined ? undefined : thingRead(s.into, atoms);
     const morph = s.motion === "morph";
     const reads = MOTIONS.includes(s.motion as StepMotion) && STARTS.includes(s.start as StepStart) && isSeconds(s.seconds) && (morph ? things.length === 1 && !!into : things.length > 0);
     if (!reads) return leftOut("slideStep"), [];
+    leftOut("slideStepThing", listed.length - things.length);
     return [{ motion: s.motion as StepMotion, things, ...(morph ? { into: into! } : {}), start: s.start as StepStart, seconds: secondsWithin(s.seconds as number) }];
   });
   const c = (typeof slide.change === "object" && slide.change !== null ? slide.change : {}) as { fade?: unknown; pairs?: unknown };
@@ -426,6 +589,7 @@ export function slideStepsRead(slide: { steps?: unknown; change?: unknown }, ato
     const [from, into] = [thingRead(p?.from, atoms), thingRead(p?.into, atoms)];
     return from && into ? [{ from, into }] : (leftOut("slideStep"), []);
   });
+  if (c.fade !== undefined && !isSeconds(c.fade)) leftOut("slideStep");
   const change = { ...(isSeconds(c.fade) ? { fade: secondsWithin(c.fade) } : {}), ...(pairs.length ? { pairs } : {}) };
   return { ...(steps.length ? { steps } : {}), ...(change.fade || change.pairs ? { change } : {}) };
 }

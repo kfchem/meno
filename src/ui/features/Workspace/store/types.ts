@@ -512,7 +512,9 @@ export type SlideStep = StepOf<Thing> & { id: number };
 export type ChangeOf<T> = { fade?: number; pairs?: readonly { from: T; into: T }[] };
 export type SlideChange = ChangeOf<Thing>;
 /** A slide as a file or a copy has it: its steps' things by their places. */
-export type SlideCarried = Omit<Slide, "steps" | "change"> & { steps?: readonly StepOf<ThingAt>[]; change?: ChangeOf<ThingAt> };
+export type SlideCarried = SlideNaming<ThingAt>;
+/** A slide whose steps name their things as `T` does. */
+export type SlideNaming<T> = Omit<Slide, "steps" | "change"> & { steps?: readonly StepOf<T>[]; change?: ChangeOf<T> };
 
 /** The papers a print frame can be: ISO A4, or US Letter. */
 export type PaperSize = "a4" | "letter";
@@ -1334,6 +1336,8 @@ export type Drawn = Model & {
   sheets?: WorkspaceText[];
   /** Slides carried, in their order (docs/PRESENTING.md), their steps' things by their places among those carried. */
   slides?: SlideCarried[];
+  /** The page they are of (`EditorState.pageKey`), where their steps show things that are not carried: pasted there again after a cut, they are on those too. */
+  page?: string;
   /** Shapes carried, from the back (docs/PRESENTING.md, *Shapes*). */
   shapes?: Shape[];
   /** Writing by hand carried, each piece whole (docs/PRESENTING.md, *Handwriting*). */
@@ -2056,6 +2060,8 @@ export type EditorState = {
   eraseTalkStrokes: (indices: readonly number[]) => void;
   /** A talk being given from the slides, or none; begun at a slide, gone on and back by its steps, to a slide as it comes, ended. */
   presenting: Presenting | null;
+  /** The page this is, in this window: told from every other, and another once a file is opened in its place. Never saved. */
+  pageKey: string;
   /** What a move or a resize under way lines up with, shown as guides (presenting/guides) - the view's. */
   guides: GuideMarks | null;
   setGuides: (guides: GuideMarks | null) => void;
@@ -2868,8 +2874,8 @@ export type EditorState = {
   removePlus: (id: number) => void;
   /** What a cut takes, gone as one undo step: atoms, bonds, arrows and pluses. */
   /** What a cut took, gone: the drawn part, and the molecules in 3D by id, in one step. */
-  /** `part` deleted, as a cut deletes what it copied; how many sets among it that hold their molecules themselves were left, which a copy does not carry. */
-  deleteDrawn: (part: Drawn, molecules3d?: number[]) => number;
+  /** `part` deleted, as a cut deletes what it copied; how many sets among it that hold their molecules themselves were left, which a copy does not carry. (`copied`: all that was copied, where a cut deletes less of it.) */
+  deleteDrawn: (part: Drawn, molecules3d?: number[], copied?: Drawn) => number;
   /** An abbreviation drawn out as the atoms it stands for, as one undo step. */
   expandAbbreviation: (id: number) => void;
   /** A group of atoms shown as one atom labelled `label`, holding them, as one undo step. */

@@ -165,7 +165,7 @@ export function useClipboardActions(
     // what was copied is what goes: the selection, or the structure, and
     // the arrows and pluses that went with it, and the molecules in 3D
     // (a bond selected alone goes alone, as Delete takes it: its two atoms, copied with it, stay - utils/partTaken `cut`)
-    const left = store.getState().deleteDrawn(taken.cut ?? taken.part, taken.ids3d);
+    const left = store.getState().deleteDrawn(taken.cut ?? taken.part, taken.ids3d, taken.part);
     // (a set that holds its molecules itself, on no page, which the copy does not carry: left where it was, and said)
     if (left) onError(leftByCut(left));
   }, [busy, part, copy, store, onError]);

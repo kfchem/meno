@@ -9,6 +9,7 @@ import type { Box } from "../utils/extent";
 import { talkOf } from "./printFrames";
 import { clicksOf, thingKeys } from "./slideSteps";
 import { boxOf } from "./slides";
+import { seenFor } from "./stepsOnStacks";
 import { boxOfThing, thingsOnPage } from "./stepThings";
 
 /**
@@ -77,10 +78,11 @@ export function marksOf(st: EditorState, style: DrawingStyle, wideOn: (h: number
 function marksOn(st: EditorState, slide: Slide, all: readonly { key: string; box: Box }[], keyOf: (t: Thing) => string, wide: number, own: number, style: DrawingStyle): StepMark[] {
   const steps = slide.steps ?? [];
   const clicks = clicksOf(steps);
+  const shown = seenFor(st);
   // (a thing's numbers together, in the order of its steps)
   const things = new Map<string, { box: Box; steps: number[] }>();
   steps.forEach((step, i) => {
-    for (const t of step.things) {
+    for (const t of step.things.flatMap(shown)) {
       const key = keyOf(t);
       const had = things.get(key);
       if (had) had.steps.push(i);

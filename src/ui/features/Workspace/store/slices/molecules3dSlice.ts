@@ -22,6 +22,7 @@ import { heldViewId, shownIn } from "../../workflow/heldView";
 import { whileMoving } from "../../chem/crossings";
 import { joinable, joined, lowestFrame, notOneCompound } from "../../utils/asConformers";
 import { askerFor } from "../../workflow/configurationsAsker";
+import { putInPlace } from "../../presenting/slideSteps";
 import type { Asker } from "../../workflow/configurations";
 
 type SetState = StoreApi<EditorState>["setState"];
@@ -111,7 +112,10 @@ export function createMolecules3dSlice(doc: DocumentStore<WorkspaceDocument>, se
       const turnsBefore: Record<number, Turn3D | undefined> = Object.fromEntries(replacing.map((id) => [id, was[id]]));
       const turnsAfter: Record<number, Turn3D> = Object.fromEntries(made.map(({ turn }, i) => [ids[i], turn]));
       // (made with a key, what their search goes on to bring joins this step, where nothing came between: settleGrown3d)
-      doc.edit(label, (d) => made.reduce((x, { m }) => ops.addMolecule3d(x, m), replacing.length ? ops.removeMolecules3d(d, replacing) : d), key ? { coalesceKey: key, coalesceWithinMs: GROWN_JOINS_MS } : undefined);
+      // (a slide's steps on the one made again: on those made in its place, each stereoisomer of it)
+      const inPlace = () => [{ was: replacing.map((id) => ({ thing: "molecule" as const, id })), now: ids.map((id) => ({ thing: "molecule" as const, id })) }];
+      const again = (d: WorkspaceDocument) => putInPlace(made.reduce((x, { m }) => ops.addMolecule3d(x, m), ops.removeMolecules3d(d, replacing)), inPlace);
+      doc.edit(label, (d) => (replacing.length ? again(d) : made.reduce((x, { m }) => ops.addMolecule3d(x, m), d)), key ? { coalesceKey: key, coalesceWithinMs: GROWN_JOINS_MS } : undefined);
       // (several - a structure's stereoisomers - come out one after another)
       const start = performance.now();
       set((prev) => ({

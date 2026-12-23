@@ -237,7 +237,7 @@ export function recordText(part: Drawn): string {
     ...(part.molecules3d?.length ? { molecules3d: part.molecules3d } : {}),
     ...(hasFlow(part) ? { flow: part.flow } : {}),
     ...(part.pictures?.length ? { pictures: part.pictures } : {}),
-    ...(part.slides?.length ? { slides: part.slides } : {}),
+    ...(part.slides?.length ? { slides: part.slides, ...(part.page ? { page: part.page } : {}) } : {}),
     ...(part.shapes?.length ? { shapes: part.shapes } : {}),
     ...(part.inks?.length ? { inks: part.inks } : {}),
     ...(part.cycles?.length ? { cycles: part.cycles } : {}),
@@ -376,6 +376,7 @@ export function readDrawn(data: unknown, pointPx = POINT): Drawn | null {
     flow?: unknown;
     pictures?: unknown;
     slides?: unknown;
+    page?: unknown;
     shapes?: unknown;
     inks?: unknown;
     cycles?: unknown;
@@ -586,7 +587,7 @@ export function readDrawn(data: unknown, pointPx = POINT): Drawn | null {
     ...(molecules3d.length ? { molecules3d } : {}),
     ...(flow ? { flow } : {}),
     ...(pictures.length ? { pictures } : {}),
-    ...(slides.length ? { slides } : {}),
+    ...(slides.length ? { slides, ...(typeof r.page === "string" ? { page: r.page } : {}) } : {}),
     ...(shapes.length ? { shapes } : {}),
     ...(cycles.length ? { cycles } : {}),
     ...(inks.length ? { inks } : {}),

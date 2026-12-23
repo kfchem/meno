@@ -12,8 +12,8 @@ import { conversationsIn } from "../../conversation/selected";
 import { boxOf } from "../../presenting/slides";
 import { talkOf } from "../../presenting/printFrames";
 import { strokesBounds } from "../../../../../lib/chem/ink";
-import { addSlideStep, changeSlideStep, changeToSlide, orderSlideStep, removeSlideStep, thingsNamed } from "../../presenting/slideSteps";
-import { groupOfThings, stepTargets } from "../../presenting/stepThings";
+import { addSlideStep, changeSlideStep, changeToSlide, orderSlideStep, removeSlideStep } from "../../presenting/slideSteps";
+import { groupOfThings, stepTargets, thingsSeen } from "../../presenting/stepThings";
 import { goneBack, goneOn, goneTo, hasCome } from "../../presenting/talk";
 import { groupSelection } from "../../utils/smartSelect";
 import type { ShowBox } from "../../utils/viewShow";
@@ -127,7 +127,7 @@ export function createSlidesSlice(doc: DocumentStore<WorkspaceDocument>, set: Se
     changeToSlide: (id: number, change: SlideChange | null) => doc.edit("change of slide", (d) => changeToSlide(d, id, change)),
     selectStepThings: (id: number) => {
       const step = get().slides.flatMap((s) => s.steps ?? []).find((s) => s.id === id);
-      if (step) set((prev: EditorState) => ({ ...prev, ...groupSelection(groupOfThings(prev, thingsNamed(step)), null) }));
+      if (step) set((prev: EditorState) => ({ ...prev, ...groupSelection(groupOfThings(prev, thingsSeen(prev, step)), null) }));
     },
     // (a talk: begun at a slide, gone on to another, ended - the view's, never a step to undo)
     present: (from: number) => {

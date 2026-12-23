@@ -255,14 +255,32 @@ list, and are never in a talk, a picture of the page or a print.
 **As the page changes**, the steps go with it, in the same step of undo:
 
 - A thing deleted leaves the steps that name it, and a step left with none
-  goes; undone, thing and steps are back.
+  goes; undone, thing and steps are back. Where a conversation deleted it,
+  its answer and its card say how many steps went.
+- **A thing put in the place of another has its steps**: the results of a
+  workflow's step run again, or of another of its runs shown; a molecule
+  in 3D made again - each stereoisomer, where one becomes several; a
+  molecule joined to another as conformers; a ring put again; a label drawn
+  out, or drawn in. A result is told by what it is - the same
+  entry, the same structure - and one no longer the same by its place, where
+  there are as many as before. What nothing stands for - fewer results, or
+  results no longer on the page - leaves the steps, and one notice says how
+  many lost something; undo brings them back.
+- **A stack is one thing in a step**, whichever of it is shown: molecules in
+  3D, or records drawn flat, that stand in one place. Its step brings what
+  is seen there, and nothing of the stack is seen before - turned to another
+  before the talk or in it. One of them deleted, the step stays with the
+  rest. Laid out as a grid, each is itself again.
 - A structure cut in two keeps its steps on the piece that holds the atom
   they name it by; two made one are one thing in a step. Cleaned up, turned
   to a chair, or drawn on - by hand or in a conversation - it is the
   same structure, and keeps them.
 - A slide copied or cut with what is on it is pasted with its steps, on the
   things pasted. A thing copied without its slide takes none along, and a
-  step takes only those of its things that are copied too.
+  slide copied takes only those of its steps' things that are copied too.
+- A slide cut without what is on it, and pasted on the same page, has all
+  its steps again: on the things it left there, and on those pasted with it.
+  Pasted once more, or in another workspace, it is a copy.
 
 ## Text boxes
 
@@ -524,7 +542,20 @@ size: a figure for a paper, a page of a handout, a poster's panel.
   and steps added, put elsewhere, changed and settled.
 - **Settled on every edit** (`document.ts` `settle`): what is gone from the
   page leaves the steps in the edit that took it, so no tool that deletes
-  or replaces has to know of steps, and one undo brings both back.
+  has to know of steps, and one undo brings both back.
+- **One rule for what is replaced** (`slideSteps.ts` `putInPlace`): an edit
+  that takes a thing away and puts another in its place says which stands
+  for which, or that nothing does; the steps go over, and those that lost
+  something are counted for the notice (`stepsLost`, read as the edit is
+  made, never at an undo or a file opened). A step's results are matched in
+  the settling, whichever tool ran it (`workflow/inPlace.ts`).
+- `presenting/stepsOnStacks.ts`: a step on one of a stack, as the talk, the
+  numbers on the page and the list take it: what the stack shows.
+- **A slide cut** is remembered with its steps by the page it was cut from
+  (`store/slices/modelSlice.ts` `slidesCut`); its copy says which page that
+  is (`Drawn.page`), and a paste there gives them back (`slideCut`,
+  `thingBack`). The page's name is this window's, and is another once a file
+  is opened in its place.
 - **Named by the page's ids in memory, by place in a file** and in a copy:
   a structure by an atom's place, any other by its place in its list
   (`ThingAt`; docs/FILE-IO.md). So a paste names what it pasted.

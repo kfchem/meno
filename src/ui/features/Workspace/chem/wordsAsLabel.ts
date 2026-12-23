@@ -10,6 +10,7 @@ import type { AtomChem } from "../../../../lib/chem/molecule";
 import { styleOf } from "../../../../lib/chem/style";
 import { isElementSymbol } from "../../../../lib/roles/molblock";
 import { addAtom, groupHeldAt, removeCaption, setAtomChemistry, type WorkspaceDocument } from "../document";
+import { putInPlace } from "../presenting/slideSteps";
 import { documentOf, type EditorStore } from "../store";
 import { labelBoxes } from "../utils/freePlace";
 import { readLabel } from "../utils/labelTyping";
@@ -61,7 +62,9 @@ export function wordsMadeLabel(doc: WorkspaceDocument, id: number): WorkspaceDoc
   // (every label read so has letters: an element's symbol, a carbon written out, R1, a group's name)
   const [ink] = labelBoxes({ atoms: made.model.atoms.filter((a) => a.id === atom), bonds: [] }, styleOf(made.style));
   const at = { x: words.x - (ink.x0 + ink.x1) / 2, y: words.y - (ink.y0 + ink.y1) / 2 };
-  return { ...made, model: { ...made.model, atoms: made.model.atoms.map((a) => (a.id === atom ? { ...a, ...at } : a)) } };
+  const placed = { ...made, model: { ...made.model, atoms: made.model.atoms.map((a) => (a.id === atom ? { ...a, ...at } : a)) } };
+  // (a slide's steps on the words: on the atom)
+  return putInPlace(placed, () => [{ was: [{ thing: "caption", id }], now: [{ structure: atom }] }]);
 }
 
 /** What *Make atom label*, on the menu of words `id`, does - or why it does nothing there; none where there are no such words. */

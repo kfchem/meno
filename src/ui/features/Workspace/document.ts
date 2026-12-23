@@ -41,9 +41,9 @@ import { crossingsHeld, crossingsRemapped, gapsLaid, movingNow, orderedCrossing,
 import { labelSidesKept } from "./utils/labelSide";
 import { flatKeptLetGo } from "./utils/flatMemory";
 import { editorLayoutOptions } from "./layoutOptions";
-import { nextStepId, slideOpened, slideStepsSettled, withoutDrawing } from "./presenting/slideSteps";
+import { byItsAtoms, nextStepId, putInPlace, slideOpened, slideStepsSettled, withoutDrawing } from "./presenting/slideSteps";
 import { talkOf } from "./presenting/printFrames";
-import type { Arrow, ArrowAtomMap, ArrowFormPatch, Atom, Bond, Caption, CaptionBranch, CarriedList, Drawn, Look3D, MarkAt, Model, Molecule3D, PdfItem, PictureItem, PictureToAdd, Plus, Relation, RingFills, CaptionPatch, Ink, InkLook, Shape, ShapePatch, Slide, SlideCarried, TextOf, Thing, ThingAt, Wire, WorkflowSet, WorkflowStep, WorkspaceText, LostText } from "./store/types";
+import type { Arrow, ArrowAtomMap, ArrowFormPatch, Atom, Bond, Caption, CaptionBranch, CarriedList, Drawn, Look3D, MarkAt, Model, Molecule3D, PdfItem, PictureItem, PictureToAdd, Plus, Relation, RingFills, CaptionPatch, Ink, InkLook, Shape, ShapePatch, Slide, SlideNaming, TextOf, Thing, Wire, WorkflowSet, WorkflowStep, WorkspaceText, LostText } from "./store/types";
 import { sha256Hex } from "../../../lib/binary/sha256";
 import { ringKeyOf, ringThere } from "./utils/rings";
 import { addedStacks, freshRecordsId, freshStackId, settledRecords, unmarked } from "./utils/stacks";
@@ -64,6 +64,7 @@ import { newTextName } from "./utils/texts";
 import { membersSettled, repeatsSettled } from "./workflow/model";
 import { framesFitted } from "./workflow/fitFrames";
 import { heldSettled } from "./workflow/held";
+import { resultsInPlace } from "./workflow/inPlace";
 import type { RunWith } from "./workflow/run";
 import type { Conversation } from "./conversation/types";
 import { updateConversation } from "./conversation/ops";
@@ -266,8 +267,9 @@ export function createWorkspaceDocument(
       // (and the atom numbers shown, one kind in each group, written as the edit leaves the drawing: utils/drawnNumbers)
       const drawn = writtenHsSettled(joinsDocSettled(withRecordsSettled(labelSidesSettled(members, before), before)), before);
       const settled = tiedCaptionsSettled(framesFitted(numbersSettled(mapsSettled(drawn, before), before), before, extentOf), before);
-      // (and each slide's steps on what is still there, last: what the edit and its settling took away leaves them - presenting/slideSteps)
-      return slideStepsSettled(settled, before);
+      // (and each slide's steps on what is still there, last: those on what a step gave, run again, on what it now gives - workflow/inPlace -
+      //  and what the edit and its settling took away leaves them - presenting/slideSteps)
+      return slideStepsSettled(resultsInPlace(settled, before), before);
     },
     cost: stepCost,
     // (its counter of ids not taken back by undo or redo: an id an undone step was given is never given again - docs/REFERENCES.md, *Ids*)
@@ -687,7 +689,8 @@ export type StructureEdit = { was: number[]; atoms: Atom[]; bonds: Bond[]; nextI
 /**
  * `doc` with the structure of the atoms `edit.was` made `edit`'s atoms and bonds, where it stood among the page's - one step: each atom
  * and bond it keeps by its id, the rest new; an atom of it left out gone, and each relation an end of which went with it (`relationsOn`).
- * Its words and number, its record and its set settle as after any edit. `doc` itself where nothing differs.
+ * Its words and number, its record and its set settle as after any edit; and a slide's steps on it, where no atom of it is kept, are
+ * on what it was made - each of its structures. `doc` itself where nothing differs.
  */
 export function structureRewritten(doc: WorkspaceDocument, edit: StructureEdit): WorkspaceDocument {
   const was = new Set(edit.was);
@@ -704,7 +707,9 @@ export function structureRewritten(doc: WorkspaceDocument, edit: StructureEdit):
   const nextBonds = [...keptBonds.slice(0, bi), ...edit.bonds, ...keptBonds.slice(bi)];
   const same = nextAtoms.length === atoms.length && nextBonds.length === bonds.length && nextAtoms.every((a, i) => a === atoms[i]) && nextBonds.every((b, i) => b === bonds[i]);
   if (same) return doc;
-  return relationsOn({ ...doc, model: { atoms: nextAtoms, bonds: nextBonds }, nextId: Math.max(doc.nextId, edit.nextId) }, doc);
+  const made = relationsOn({ ...doc, model: { atoms: nextAtoms, bonds: nextBonds }, nextId: Math.max(doc.nextId, edit.nextId) }, doc);
+  // (an atom of it kept, it is the same structure still: its steps settle as after any edit)
+  return edit.atoms.some((a) => was.has(a.id)) ? made : putInPlace(made, () => [{ was: byItsAtoms(edit.was), now: byItsAtoms(edit.atoms.map((a) => a.id)) }]);
 }
 
 /**
@@ -1277,7 +1282,8 @@ export function replaceModel(
   const next = linksRead(given);
   const maxId = idsOf(next).reduce((most, id) => Math.max(most, id || 0), 0);
   return {
-    ...doc,
+    // (the page's slides stay, without the steps of what the file takes the place of: its atoms and arrows may have the same ids)
+    ...withoutDrawing(doc),
     // (which record each stack of drawings shows is the view's, not the document's)
     // (a structure of several parts whose number holds one piece only - read so from a file - is that piece alone: utils/joinedParts)
     model: joinsSettled({ atoms: unmarked(next.atoms), bonds: next.bonds.slice() }),
@@ -1302,8 +1308,6 @@ export function replaceModel(
     aromaticRings: {},
     ringFills: { ...(next.ringFills ?? {}) },
     nextId: Math.max(1, maxId + 1, counted),
-    // (the page's slides stay, without the steps of what the file takes the place of: its atoms and arrows may have the same ids)
-    ...(doc.slides ? { slides: withoutDrawing(doc.slides) } : {}),
   };
 }
 
@@ -1600,13 +1604,15 @@ export function moveMolecules3d(
   };
 }
 
-/** Molecules joined as one, `made` of them: the first of them in the page's order made it, where it stands, and the rest gone - nothing where fewer than two are there. */
+/** Molecules joined as one, `made` of them: the first of them in the page's order made it, where it stands, and the rest gone, a slide's steps on them on that one - nothing where fewer than two are there. */
 export function joinMolecules3d(doc: WorkspaceDocument, ids: readonly number[], made: (ms: Molecule3D[]) => Molecule3D): WorkspaceDocument {
   const want = new Set(ids);
   const ms = (doc.molecules3d ?? []).filter((m) => want.has(m.id));
   if (ms.length < 2) return doc;
   const one = made(ms);
-  return removeMolecules3d(withMolecule3d(doc, ms[0].id, () => ({ ...one, id: ms[0].id })), ms.slice(1).map((m) => m.id));
+  const rest = ms.slice(1).map((m) => m.id);
+  const joined = removeMolecules3d(withMolecule3d(doc, ms[0].id, () => ({ ...one, id: ms[0].id })), rest);
+  return putInPlace(joined, () => [{ was: rest.map((id) => ({ thing: "molecule", id })), now: [{ thing: "molecule", id: ms[0].id }] }]);
 }
 
 export function removeMolecule3d(doc: WorkspaceDocument, id: number): WorkspaceDocument {
@@ -2858,7 +2864,7 @@ export function addSlide(doc: WorkspaceDocument, slide: Omit<Slide, "id">): Work
 }
 
 /** `doc` with the slides a file or a copy brings put on it, in their order, last in the talk's: their steps on what came with them, as `on` names it here, and those numbered on. */
-export const addSlides = (doc: WorkspaceDocument, slides: readonly SlideCarried[], on: (t: ThingAt) => Thing | null): WorkspaceDocument =>
+export const addSlides = <T>(doc: WorkspaceDocument, slides: readonly SlideNaming<T>[], on: (t: T) => Thing | null): WorkspaceDocument =>
   slides.reduce((d, { id: _, ...s }) => addSlide(d, slideOpened(s, on, nextStepId(d.slides))), doc);
 
 /**
@@ -3268,17 +3274,20 @@ export function addTexts(
     last = next++;
   }
   if (held.length === (doc.texts ?? []).length) return { doc, last };
-  const lost = doc.textsLost?.length ? lostNotHad(doc.textsLost, held.slice((doc.texts ?? []).length)) : doc.textsLost;
-  return { doc: { ...doc, texts: held, nextTextId: next, ...(lost !== doc.textsLost ? { textsLost: lost } : {}) }, last };
+  const come = held.slice((doc.texts ?? []).length);
+  const { left, had } = doc.textsLost?.length ? lostNotHad(doc.textsLost, come) : { left: doc.textsLost, had: [] };
+  const out = { ...doc, texts: held, nextTextId: next, ...(left !== doc.textsLost ? { textsLost: left } : {}) };
+  // (a slide's steps on one had again: on the text come)
+  return { doc: putInPlace(out, () => had.map(([was, now]) => ({ was: [{ thing: "text", id: was }], now: [{ thing: "text", id: now }] }))), last };
 }
 
-/** Of the texts that could not be read, those whose words none of `come` is: one it is, had again, gone. */
-function lostNotHad(lost: readonly LostText[], come: readonly WorkspaceText[]): LostText[] {
+/** Of the texts that could not be read, those whose words none of `come` is, `left`: one it is, `had` again, gone - its id, and that of the text come. */
+function lostNotHad(lost: readonly LostText[], come: readonly WorkspaceText[]): { left: LostText[]; had: [number, number][] } {
   const utf8 = new TextEncoder();
   // (as a file keeps a text: its words, as they are held, as UTF-8)
-  const had = new Set(come.map((t) => sha256Hex(utf8.encode(t.text))));
-  const left = lost.filter((t) => !had.has(t.sha256));
-  return left.length === lost.length ? (lost as LostText[]) : left;
+  const words = new Map(come.map((t) => [sha256Hex(utf8.encode(t.text)), t.id]));
+  const left = lost.filter((t) => !words.has(t.sha256));
+  return { left: left.length === lost.length ? (lost as LostText[]) : left, had: lost.flatMap((t) => (words.has(t.sha256) ? [[t.id, words.get(t.sha256)!] as [number, number]] : [])) };
 }
 
 /** A text that could not be read taken out. */
