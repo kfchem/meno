@@ -285,7 +285,7 @@ describe("another thing not there in a talk", () => {
       s.scene.traverseVisible((o) => void ((o as THREE.Mesh).isMesh && out.add(o)));
       return out;
     };
-    return { ...s, store, away, drawnNow };
+    return { ...s, doc, store, away, drawnNow };
   };
   /** What `then` leaves out of what `first` was. */
   const less = <T,>(first: Set<T>, then: Set<T>) => new Set([...first].filter((x) => !then.has(x)));
@@ -305,6 +305,17 @@ describe("another thing not there in a talk", () => {
       }
     away.put([]);
     expect(drawnNow()).toEqual(whole);
+  });
+
+  it("is not drawn, once it is on the page, where it was away before it was put there", async () => {
+    const { doc, away, drawnNow, frame } = await everything();
+    const whole = drawnNow();
+    away.put(["plus:3"]);
+    await act(async () => doc.edit("a plus", (d) => ({ ...d, pluses: [...d.pluses, { id: 3, x: 30, y: 20 }] }) as WorkspaceDocument));
+    await frame();
+    expect(less(drawnNow(), whole).size).toBe(0);
+    away.put([]);
+    expect(less(drawnNow(), whole).size).toBeGreaterThan(0);
   });
 
   it("is not drawn, an arrow between atoms, while it is away or a structure it stands on is - each by itself in a talk with steps", async () => {
