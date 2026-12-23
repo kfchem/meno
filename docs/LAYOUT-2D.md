@@ -3406,9 +3406,10 @@ neighbours (`src/ui/features/Workspace/chem/alikeAcross.ts`
   So a wrong atom map holds nothing it should not: it can only leave the
   drawing as it is without.
 - **Nothing in perspective.** A structure with a ring in perspective, or a
-  metal's ring bound atom by atom, is drawn as a whole, never held; and no
-  atom is held where its partner stands in or on such a ring, placed as
-  the perspective has it (`chem/wayRound` `atomsInDepth`).
+  ring or a chain bound to a metal by all its atoms, is drawn as a whole,
+  never held; and nothing is held where the partner of an atom stands in
+  such a ring, or on it, placed as the perspective has it
+  (`chem/wayRound` `atomsInDepth`).
 - **Not for a small part.** Where less than half the structure's atoms,
   H's apart, would lie as before the arrow, nothing is held: a small group
   held would turn all the rest off the way round it has on its own.

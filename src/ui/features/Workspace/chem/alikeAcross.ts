@@ -309,7 +309,8 @@ function inRings(page: Model, ids: ReadonlySet<number>): Set<number> {
  * The atoms of `input` (`ids`, by id) that may stand where their partners stand (`partner`, of `page`), as the pieces they make by the
  * bonds both structures have, the largest first: each mapped atom - a ring's, only where every ring joined to it is there before the
  * arrow with the same atoms and the same bonds, so that a ring made, opened, widened or closed is laid out whole and stays regular, and
- * the atoms of a ring opened, a chain now, are laid out as a chain; not one that is linear on one side of the arrow alone. Of two pieces a new bond joins, the larger: their places are no bond apart.
+ * the atoms of a ring opened, a chain now, are laid out as a chain; not one that is linear on one side of the arrow alone. Of two pieces a new bond joins, the
+ * larger: their places are no bond apart.
  */
 function sharedSkeleton(input: LayoutInput, ids: readonly number[], partner: ReadonlyMap<number, number>, page: Model, ringed: ReadonlySet<number>): number[][] {
   const pairKey = (p: number, q: number) => (p < q ? `${p},${q}` : `${q},${p}`);
@@ -384,12 +385,13 @@ function drawnThere(input: LayoutInput, at: readonly Pt[]): Layout2D {
  * What a skeleton held in `part` is drawn from: `part` as `change` lays it out, read again - what that drawing states of each centre,
  * double bond and axis, whether the page's drawing said it or what a drawing kept as it came was given (chem/givenKept), to be stated by
  * the new one, and none more - with the H's it has drawn and those it takes away its centres' own, *Hydrogens* as asked. None where the
- * drawing holds a ring system in perspective or a metal's ring bound atom by atom: those are drawn as a whole.
+ * drawing holds a ring or a chain bound to its metal by all its atoms: that is drawn as a whole. (One in perspective is never asked about:
+ * `heldInDepth`.)
  */
 function jobAgain(part: Model, change: Relayout, { referred, options }: AsAsked): LayoutJob | null {
   const says = layoutJob(drawnBy(part, change), undefined, false, true, referred);
   const own = new Set(part.atoms.map((a) => a.id));
-  if (change.eta?.length || says.bound || says.recognised?.size || says.ids.some((id) => !own.has(id))) return null;
+  if (change.eta?.length || says.bound || says.ids.some((id) => !own.has(id))) return null;
   const folded = new Map([...says.folded].map(([c, hs]) => [c, hs.filter((h) => own.has(h))]));
   const gone = new Set(change.removed ?? []);
   for (const b of part.bonds)
