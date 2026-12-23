@@ -148,6 +148,8 @@ const VARIABLES = new Set(["Y"]);
 
 /** The atom types "CTfile Formats" reserves: written as they are. */
 const RESERVED = new Set(["A", "Q", "X", "M", "R", "*", "LP", "R#", "L"]);
+/** Hydrogen's isotopes by the symbols they alone have: D and T, each a hydrogen where a drawing is counted. */
+const HYDROGEN_ISOTOPES = new Set(["D", "T"]);
 
 /** An abbreviation Sgroup to write: its atoms by id (the labelled atom's first) and its label. */
 type Sup = { label: string; atoms: number[] };
@@ -270,7 +272,7 @@ export function writtenElements(model: WriterModel): Map<number, string> {
  */
 export type CountedDrawn = {
   atoms: CountedAtom[];
-  bonds: (CountedBond & { endpoints?: number[] })[];
+  bonds: (CountedBond & { endpoints?: number[]; attach?: "any" })[];
   at: number[];
   unnamed: Map<number, string>;
   stars: Set<number>;
@@ -303,7 +305,7 @@ export function countedDrawn(model: WriterModel): CountedDrawn {
         ...(b.dative ? { dative: true } : {}),
         ...(b.coordination ? { coordination: true } : {}),
         ...(b.hydrogen ? { hydrogen: true } : {}),
-        ...(endpoints?.length ? { endpoints } : {}),
+        ...(endpoints?.length ? { endpoints, ...(b.attach === "any" ? { attach: "any" as const } : {}) } : {}),
       },
     ];
   });
@@ -317,7 +319,7 @@ export function countedDrawn(model: WriterModel): CountedDrawn {
   });
   const unnamed = new Map<number, string>();
   out.atoms.forEach((a, i) => {
-    if (!stars.has(i) && (aliases.has(a.id) || a.list || !ELEMENT_SYMBOLS.has(a.el))) unnamed.set(i, drawnAs(a));
+    if (!stars.has(i) && !HYDROGEN_ISOTOPES.has(a.el) && (aliases.has(a.id) || a.list || !ELEMENT_SYMBOLS.has(a.el))) unnamed.set(i, drawnAs(a));
   });
   return { atoms, bonds, at: out.atoms.map((a) => drawn.get(a.id) ?? a.id), unnamed, stars };
 }

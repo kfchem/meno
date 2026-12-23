@@ -102,6 +102,53 @@ describe("the electrons of a structure as drawn", () => {
     expect(bound({ el: "Tl", charge: 1 }, [], charged)).toMatchObject([{ charge: 0, electrons: 116, unpaired: [], multiplicity: 1 }]);
   });
 
+  it("takes a doublet on the ring's carbon with no double bond for the bond it gives the metal, and one on any other atom for a radical's", () => {
+    // (0-4 the ring, 5 its star, 6 Tl, 7 a CH2 on the ring's first carbon)
+    const bound = (marked: Record<number, Radical>, side = false) => {
+      const atoms: CountedAtom[] = [..."CCCCC"].map((el) => ({ el }));
+      atoms.push({ el: "*" }, { el: "Tl" }, ...(side ? [{ el: "C" }] : []));
+      const bonds = [2, 1, 2, 1, 1].map((order, i) => ({ a: i, b: (i + 1) % 5, order }));
+      const all = electronsOf(atoms.map((x, i) => (marked[i] ? { ...x, radical: marked[i] } : x)), [...bonds, { a: 6, b: 5, order: 1, coordination: true, endpoints: [0, 1, 2, 3, 4] }, ...(side ? [{ a: 0, b: 7, order: 1 }] : [])], { stars: new Set([5]) });
+      expect(all).toHaveLength(1);
+      return all[0];
+    };
+    // (Tl 81, C5H5 35: a neutral ring's fifth CH drawn a doublet, its H kept)
+    expect(bound({ 4: "doublet" })).toMatchObject({ electrons: 116, unpaired: [], multiplicity: 1 });
+    // (a triplet's two are not one bond's)
+    expect(bound({ 4: "triplet" })).toMatchObject({ unpaired: [4] });
+    // (on a carbon with its double bond drawn, in place of its H: C5H4, 34)
+    expect(bound({ 1: "doublet" })).toMatchObject({ electrons: 115, unpaired: [1], multiplicity: 2 });
+    // (on a CH2 beside the ring: C5H4 34 and CH2 8)
+    expect(bound({ 7: "doublet" }, true)).toMatchObject({ electrons: 123, unpaired: [7], multiplicity: 2 });
+    expect(bound({ 4: "doublet", 7: "doublet" }, true)).toMatchObject({ electrons: 123, unpaired: [7], multiplicity: 2 });
+  });
+
+  it("takes a bond to any one of several atoms for one bond to one of them, in place of a hydrogen", () => {
+    // (a methyl, 7, at any place of a benzene ring, 0-5, whose star is 6: toluene, 7 x 6 + 8; and a Cl on one of three CH2 of a cyclohexane: 6 x 6 + 11 + 17)
+    const six = (orders: number[], hs?: number): [CountedAtom[], { a: number; b: number; order: number }[]] => [orders.map(() => ({ el: "C", ...(hs != null ? { hs } : {}) })), orders.map((order, i) => ({ a: i, b: (i + 1) % 6, order }))];
+    const at = (orders: number[], el: string, endpoints: number[], hs?: number) => {
+      const [atoms, bonds] = six(orders, hs);
+      return electronsOf([...atoms, { el: "*" }, { el }], [...bonds, { a: 6, b: 7, order: 1, coordination: true, endpoints, attach: "any" }], { stars: new Set([6]) });
+    };
+    expect(at([2, 1, 2, 1, 2, 1], "C", [0, 1, 2, 3, 4, 5])).toMatchObject([{ electrons: 50, unpaired: [], either: [], multiplicity: 1 }]);
+    expect(at([1, 1, 1, 1, 1, 1], "Cl", [0, 1, 2])).toMatchObject([{ electrons: 64, unpaired: [], multiplicity: 1 }]);
+    // (the first of them with no hydrogen to give, a carbonyl's C: a chlorocyclohexanone, 6 x 6 + 9 + 8 + 17)
+    const [ring, ringBonds] = six([1, 1, 1, 1, 1, 1]);
+    const ketone = electronsOf([...ring, { el: "*" }, { el: "Cl" }, { el: "O" }], [...ringBonds, { a: 0, b: 8, order: 2 }, { a: 7, b: 6, order: 1, endpoints: [0, 1], attach: "any" }], { stars: new Set([6]) });
+    expect(ketone).toMatchObject([{ electrons: 70, unpaired: [], multiplicity: 1 }]);
+    // (the ring's hydrogens stated: one of them gives way all the same)
+    expect(at([2, 1, 2, 1, 2, 1], "C", [0, 1], 1)).toMatchObject([{ electrons: 50, unpaired: [], multiplicity: 1 }]);
+  });
+
+  it("counts D and T as hydrogen", () => {
+    // (CH3D 10; D2O 10; HT 2; CD3, a radical, 9)
+    const on = (el: string, others: string[]) => electronsOf([{ el }, ...others.map((o) => ({ el: o }))], others.map((_, i) => ({ a: 0, b: i + 1, order: 1 })))[0];
+    expect(on("C", ["D"])).toMatchObject({ electrons: 10, multiplicity: 1 });
+    expect(on("O", ["D", "D"])).toMatchObject({ electrons: 10, multiplicity: 1 });
+    expect(on("H", ["T"])).toMatchObject({ electrons: 2, multiplicity: 1 });
+    expect(electronsOf([{ el: "C", radical: "doublet" }, { el: "D" }, { el: "D" }, { el: "D" }], [1, 2, 3].map((b) => ({ a: 0, b, order: 1 })))[0]).toMatchObject({ electrons: 9, unpaired: [0], multiplicity: 2 });
+  });
+
   it("says a transition metal's electrons are paired where its d count does, and otherwise that they are not said", () => {
     // (d10: Ni(CO)4, Pd(PMe3)4, Cu(I), Ag(I); d0: TiCl4; d8, square planar, of the second and third rows: Pd(II), Pt(II), Au(III))
     const paired = [
@@ -109,6 +156,10 @@ describe("the electrons of a structure as drawn", () => {
       "Cl[Pd-2](Cl)(Cl)Cl", "Cl[Pd](Cl)(<-P(C)(C)C)<-P(C)(C)C", "Cl[Pt](Cl)(<-[NH3])<-[NH3]", "Cl[Au-](Cl)(Cl)Cl",
     ];
     for (const s of paired) expect(one(s), s).toMatchObject({ beyond: [], unpaired: [], multiplicity: 1 });
+    // (an oxo two charges, drawn on it by a double bond: Mn(VII), Os(VIII), Cr(VI), V(V), a sulfide's Mo(VI), all d0)
+    for (const s of ["O=[Mn](=O)(=O)[O-]", "O=[Os](=O)(=O)=O", "O=[Cr](=O)=O", "O=[V](Cl)(Cl)Cl", "O=[Cr](=O)(Cl)Cl", "S=[Mo](=S)([S-])[S-]"]) expect(one(s), s).toMatchObject({ beyond: [], unpaired: [], multiplicity: 1 });
+    // (V(IV), d1, with one; Mn(VI), d1, with two; Re(V), d2)
+    for (const s of ["O=[V](Cl)Cl", "O=[Mn](=O)([O-])[O-]", "O=[Re](Cl)(Cl)Cl"]) expect(one(s), s).toMatchObject({ beyond: [1], multiplicity: null });
     // (d9 Cu(II); high or low spin Fe(II); d8 of the first row, tetrahedral or square planar; a lone Ni atom, 3d8 4s2; Pd(II) alone)
     for (const s of ["[Cu+2]", "Cl[Cu]Cl", "[Fe+2]", "Cl[Fe](Cl)Cl", "Cl[Ni-2](Cl)(Cl)Cl", "[Ni]", "[Pd+2]", "[Gd+3]"]) {
       const p = one(s);
@@ -116,9 +167,15 @@ describe("the electrons of a structure as drawn", () => {
       expect(p.beyond, s).toHaveLength(1);
     }
     // (a chloride between two metals brings its one charge to the two together: Pd(II) twice; with an amide on each besides, Pt(III), d7;
-    //  iodides between two Cu, Cu(I), d10)
-    for (const s of ["Cl[Pd]1(<-P(C)(C)C)Cl[Pd](Cl)(<-P(C)(C)C)Cl1", "I1[Cu]I[Cu]1"]) expect(one(s), s).toMatchObject({ beyond: [], unpaired: [], multiplicity: 1 });
+    //  iodides between two Cu, Cu(I), d10; an oxo between two metals two charges, one to each, Ti(IV) and Re(VII), d0; a hydroxide one, half
+    //  to each, Pt(II))
+    for (const s of ["Cl[Pd]1(<-P(C)(C)C)Cl[Pd](Cl)(<-P(C)(C)C)Cl1", "I1[Cu]I[Cu]1", "Cl[Ti](Cl)(Cl)O[Ti](Cl)(Cl)Cl", "O=[Re](=O)(=O)O[Re](=O)(=O)=O", "Cl[Pt]1(<-P(C)(C)C)[OH][Pt](Cl)(<-P(C)(C)C)[OH]1"]) expect(one(s), s).toMatchObject({ beyond: [], unpaired: [], multiplicity: 1 });
     expect(one("[NH2][Pt]1(Cl)Cl[Pt]([NH2])(Cl)Cl1").beyond).toEqual([1, 4]);
+    // (an oxide between three Cu: how much of its charge is whose, not told. A d0 past group 8, Ir(IX) alone: none a drawing tells. A methoxyl
+    //  drawn as lending its O a pair, an odd number of electrons in all: the Pd's d8 is not all there is to say)
+    expect(one("[Cu]1O2[Cu](Cl)O1[Cu]2")).toMatchObject({ electrons: 120, beyond: [0, 2, 5], multiplicity: null });
+    expect(one("[Ir+9]").beyond).toEqual([0]);
+    expect(one("Cl[Pd](Cl)(<-P(C)(C)C)<-[O]C")).toMatchObject({ electrons: 139, unpaired: [], beyond: [1], multiplicity: null });
     // (an amine's N drawn on a metal by a plain line, its two H's stated, brings its pair: Co(III), d6, not d0)
     expect(one("[Co+3]([NH2]C)([NH2]C)([NH2]C)([NH2]C)([NH2]C)[NH2]C").beyond).toEqual([0]);
   });
