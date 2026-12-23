@@ -36,6 +36,8 @@ export function selecting(state: EditorState, chosen: Chosen, pointed: number | 
     selInks: none,
     selCycles: none,
     selConversations: none,
+    selPushes: none,
+    selMarks: new Set(),
     selFlow: { sets: none, steps: none },
     hovered: { atomId: pointed, bondId: null },
     hovered3d: null,

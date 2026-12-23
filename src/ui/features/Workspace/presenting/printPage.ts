@@ -61,6 +61,8 @@ export function frameContents(st: EditorState, f: Pick<Slide, "x" | "y" | "w" | 
     selInks: none,
     selCycles: none,
     selPushes: none,
+    selMarks: new Set(),
+    selConversations: none,
     selFlow: { sets: none, steps: none, wires: none },
     hovered: { atomId: null, bondId: null },
     hovered3d: null,
