@@ -5,7 +5,7 @@ import type { Drawn } from "../../ui/features/Workspace/store/types";
 import { NOMINAL_BOND_LENGTH } from "./acs";
 import { layoutEmf } from "./emf";
 import { labelFont } from "./labelFonts";
-import { labelSetOf, placeLabel } from "./layout2d";
+import { labelBox, labelSetOf, placeLabel } from "./layout2d";
 import { ACS_1996, MENO, type DrawingStyle } from "./style";
 import { losesSpaces, svgPieces } from "./svgPieces";
 
@@ -165,6 +165,72 @@ describe("a ring's circle", () => {
       expect(round, form).toHaveLength(1);
       expect(new Set(lines.filter((l) => l.points === 2).map((l) => l.width)), form).toContain(round[0].width);
       expect(Number(round[0].width), form).toBeGreaterThan(0.7);
+    }
+  });
+});
+
+/** Each run an EMF's drawing sets, letter by letter: the letter, its place and its size, in pixels. */
+const lettersOf = (svg: string) =>
+  [...svg.matchAll(/<text x="([^"]+)" y="([^"]+)"[^>]*? font-size="([^"]+)"[^>]*>([^<]*)<\/text>/g)].map((m) => ({ x: Number(m[1]), y: Number(m[2]), size: Number(m[3]), ch: m[4] }));
+
+describe("what is said beside an atom, a bond or a bracket", () => {
+  const R = NOMINAL_BOND_LENGTH;
+  const zig = (n: number) => Array.from({ length: n }, (_, k) => ({ x: k * R * 0.866, y: (k % 2) * R * 0.5 }));
+  const chain = (els: string[], more: Record<number, object>, bondsMore: Record<number, object> = {}): Drawn => ({
+    atoms: zig(els.length).map((p, i) => ({ id: i + 1, ...p, r: 0.9, el: els[i], ...more[i] })),
+    bonds: els.slice(1).map((_, i) => ({ id: 50 + i, a: i + 1, b: i + 2, order: 1 as const, stereo: "none" as const, ...bondsMore[i] })),
+  });
+  const cases: [string, Drawn, string[]][] = [
+    ["atom numbers", chain(["C", "C", "C", "O"], { 0: { numberText: { base: "1" } }, 1: { numberText: { base: "2" } }, 2: { numberText: { base: "12" } } }), ["1", "2", "12"]],
+    ["a repeat unit's n", chain(["C", "C", "O", "C"], { 1: { sgroups: [{ id: 9, type: "SRU", label: "n" }] }, 2: { sgroups: [{ id: 9, type: "SRU", label: "n" }] } }), ["n"]],
+    ["enhanced stereo groups", chain(["C", "C", "C", "O"], { 1: { stereoGroup: { kind: "and", n: 1 } }, 2: { stereoGroup: { kind: "or", n: 1 } } }, { 0: { a: 2, b: 1, stereo: "up" }, 2: { stereo: "down" } }), ["and1", "or1"]],
+    ["a query bond's kind", chain(["C", "C", "C"], {}, { 1: { query: "single-or-double" } }), ["S/D"]],
+    ["inversion and retention", chain(["C", "C", "C", "O"], { 1: { invRet: "invert" }, 2: { invRet: "retain" } }), ["inv", "ret"]],
+  ];
+  const styles = [["ACS 1996", ACS_1996], ["Meno", MENO]] as const;
+  it.each(cases.flatMap(([name, part, notes]) => styles.map(([style, s]) => [name, style, part, notes, s] as const)))(
+    "is as large in every written picture as on the page: %s, %s",
+    (_, __, part, notes, style) => {
+      const { layout, opts } = drawingLayout(part, NONE, style);
+      const set = labelSetOf(opts);
+      const said = layout.texts.filter((t) => notes.includes(t.text));
+      expect(said.map((t) => t.text).sort()).toEqual([...notes].sort());
+      // (the page sets each text at its own size: Labels2D)
+      const page = said.flatMap((t) => placeLabel(t, t.fontPx, set));
+      // a note's letters: 0.8 of the labels' size, set as a superscript
+      for (const run of page) expect(run.size).toBeCloseTo(opts.fontPx * 0.8 * set.subscriptSize, 9);
+      const svg = textsOf(drawingSvg(part, NONE, style)).filter((r) => notes.includes(r.text));
+      expect(svg.map((r) => [r.text, r.x, r.size])).toEqual(page.map((r) => [r.text, r.x, r.size]));
+      for (const [form, drawn] of Object.entries(emfOf(part, NONE, style))) {
+        const letters = lettersOf(drawn);
+        for (const run of page) {
+          // (an EMF's units are a twentieth of a pixel: the em and the pen's places to the nearest)
+          const em = run.size * layout.zoom;
+          const here = letters.filter((l) => Math.abs(l.size - em) <= 0.05 && run.text.includes(l.ch));
+          expect(here.length, `${form} ${run.text}`).toBeGreaterThanOrEqual(run.text.length);
+        }
+        expect(letters.some((l) => notes.join("").includes(l.ch) && l.size > opts.fontPx * layout.zoom * 0.8 * set.subscriptSize + 0.05), form).toBe(false);
+      }
+    },
+  );
+
+  it("an atom number written stands clear of the bonds by the room the layout keeps for it", () => {
+    for (const [, style] of styles) {
+      const part = cases[0][1];
+      const { layout, opts } = drawingLayout(part, NONE, style);
+      const set = labelSetOf(opts);
+      const written = textsOf(drawingSvg(part, NONE, style));
+      for (const t of layout.texts.filter((t) => cases[0][2].includes(t.text))) {
+        // (its ink's box as it is written, about where it is set)
+        const box = labelBox(t, written.find((r) => r.text === t.text)!.size / set.subscriptSize, set);
+        const b = { x0: t.x - box.left, x1: t.x + box.right, y0: t.y - box.bottom, y1: t.y + box.top };
+        for (const l of layout.lines)
+          for (let k = 0; k <= 200; k++) {
+            const x = l.x1 + ((l.x2 - l.x1) * k) / 200;
+            const y = l.y1 + ((l.y2 - l.y1) * k) / 200;
+            expect(x > b.x0 && x < b.x1 && y > b.y0 && y < b.y1, `${t.text} on a bond`).toBe(false);
+          }
+      }
     }
   });
 });

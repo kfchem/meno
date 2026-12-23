@@ -347,6 +347,10 @@ programs differ in what tells them. The letter after such a space
 therefore has its own place in the file, which every reader follows, and
 `xml:space` keeps the space itself for whoever copies the words. *An
 aromatic circle* has the plain bond's pen, in both the EMF's drawings.
+*A text's size* is the one the layout gives it (`textSize`), on the page
+and in every picture: an atom number, inv and ret, and1 and or1, a query
+bond's S/D and a bracket's n are 0.8 of the labels' size, words given a
+size of their own at theirs.
 
 Every file a chemist chooses where to put - a workspace saved, an export,
 a text, a style, a procedure, a picture or film, a PDF - is written by one

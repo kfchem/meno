@@ -28,6 +28,7 @@ import {
   placeLabel,
   SolidsNotDrawn,
   solidsHeld,
+  textSize,
   type Layout,
   type LayoutOptions,
   type Poly,
@@ -658,13 +659,10 @@ export function layoutEmf(
     });
   };
   if (layout.texts.length) {
-    const fontSize = opts.units === "world" ? opts.fontPx : opts.fontPx / zoom;
     for (const t of layout.texts) {
       const color = t.color ? colorRef(t.color) : ink;
-      // (words given a size of their own: at it)
-      const size = t.ownSize ? (opts.units === "world" ? t.fontPx : t.fontPx / zoom) : fontSize;
-      // (and in a typeface of their own: in it)
-      for (const run of placeLabel(t, size, t.family ? { ...set, fontFamily: t.family } : set)) {
+      // (words in a typeface of their own: in it)
+      for (const run of placeLabel(t, textSize(t, opts, zoom), t.family ? { ...set, fontFamily: t.family } : set)) {
         if (run.mark || !run.text) continue; // (a mark is drawn with the lines and shapes)
         writeRun(run, run.color ? colorRef(run.color) : color, run.family ?? t.family);
       }
@@ -785,8 +783,7 @@ export function layoutEmf(
   }
   // R, S, E and Z on the molecules in 3D, over them (with no halo: GDI has none to give letters)
   for (const t of layout.solidsTexts ?? []) {
-    const size = t.ownSize ? (opts.units === "world" ? t.fontPx : t.fontPx / zoom) : opts.units === "world" ? opts.fontPx : opts.fontPx / zoom;
-    for (const run of placeLabel(t, size, t.family ? { ...set, fontFamily: t.family } : set)) {
+    for (const run of placeLabel(t, textSize(t, opts, zoom), t.family ? { ...set, fontFamily: t.family } : set)) {
       if (run.mark || !run.text) continue;
       writeRun(run, run.color ? colorRef(run.color) : t.color ? colorRef(t.color) : ink, run.family ?? t.family);
     }

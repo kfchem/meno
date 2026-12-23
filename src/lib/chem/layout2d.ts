@@ -415,6 +415,7 @@ export type TextItem = {
   y: number;
   /** The whole label as plain text (subscripts inline), for simple consumers. */
   text: string;
+  /** Its size, on the page and in every picture of it (`textSize`): the labels', or its own - a note's beside an atom, that of words given one. */
   fontPx: number;
   /** The label split into runs, so subscripts can be drawn smaller. */
   runs?: TextRun[];
@@ -453,11 +454,6 @@ export type TextItem = {
   twoElectrons?: { kind: "triplet" | "singlet"; sides: readonly ("up" | "down" | "left" | "right")[] };
   /** Its colour, where it is not the labels' (as CSS). */
   color?: string;
-  /**
-   * Set at its own size - `fontPx` - in pictures too, not at the labels':
-   * words on the page given a size of their own (docs/EDITOR-2D.md, *Text*).
-   */
-  ownSize?: boolean;
   /**
    * Set in a typeface of its own, by name, in pictures too, not the
    * labels': words on the page given one (docs/EDITOR-2D.md, *Text*).
@@ -1199,6 +1195,11 @@ function toWorld(
   units: "px" | "world" | undefined
 ): number {
   return units === "world" ? n : pxToWorld(n, zoom);
+}
+
+/** How large a text is set, in the drawing's coordinates: as the page sets it, for every picture. */
+export function textSize(t: Pick<TextItem, "fontPx">, opts: LayoutOptions, zoom: number): number {
+  return toWorld(t.fontPx, zoom, opts.units);
 }
 
 /**
@@ -6130,7 +6131,6 @@ export function createSVG(layout: Layout, opts: LayoutOptions, embedFonts = fals
   const fill = opts.labelColor ?? "black";
   const set = labelSetOf(opts);
   const strokeWidth = toWorld(opts.lineWidthPx, zoom, opts.units);
-  const fontSize = toWorld(opts.fontPx, zoom, opts.units);
   // (with `embedFonts`: the characters of the text, by typeface, for the letters the picture carries - ./svgFonts)
   const use: TextUse | undefined = embedFonts ? new Map() : undefined;
   let s = "";
@@ -6213,7 +6213,7 @@ export function createSVG(layout: Layout, opts: LayoutOptions, embedFonts = fals
       ` stroke-linejoin="miter" stroke-miterlimit="2" />`;
   });
   for (const t of layout.texts) {
-    s += svgLabel(t, t.ownSize ? toWorld(t.fontPx, zoom, opts.units) : fontSize, t.family ? { ...set, fontFamily: t.family } : set, svgColor(t.color, fill), use);
+    s += svgLabel(t, textSize(t, opts, zoom), t.family ? { ...set, fontFamily: t.family } : set, svgColor(t.color, fill), use);
   }
   const img = layout.solidsImage;
   // (an image with no href: the molecules are drawn under the SVG, not in it - a copy's picture lays what is over them on its own canvas)
@@ -6223,7 +6223,7 @@ export function createSVG(layout: Layout, opts: LayoutOptions, embedFonts = fals
   }
   // (R, S, E and Z on them, over them)
   for (const t of layout.solidsTexts ?? []) {
-    s += svgLabel(t, t.ownSize ? toWorld(t.fontPx, zoom, opts.units) : fontSize, t.family ? { ...set, fontFamily: t.family } : set, svgColor(t.color, fill), use);
+    s += svgLabel(t, textSize(t, opts, zoom), t.family ? { ...set, fontFamily: t.family } : set, svgColor(t.color, fill), use);
   }
   // (their measurements' lines and fans are in the molecules' image, in
   // depth among the atoms, and their values' chips over them: only what is
