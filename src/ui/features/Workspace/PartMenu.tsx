@@ -1065,10 +1065,8 @@ export default function PartMenu({
   const chairItems: Item[] = asChair
     ? "run" in asChair
       ? [{ name: "Draw as chair", keys: "", run: asChair.run }]
-      : [
-          { name: "Draw as chair", keys: "", run: () => {}, disabled: true },
-          { name: asChair.why, keys: "", run: () => {}, disabled: true },
-        ]
+      : // (one row, why in its tip: as Make atom label's)
+        [{ name: "Draw as chair", keys: "", run: () => {}, disabled: true, tip: asChair.why }]
     : [];
   const ringRows: Item[] = [
     ...chairItems,
