@@ -1,5 +1,5 @@
 import { renderToString } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { cornerRight } from "../pageCorner";
 import { CornerStack } from "../CornerStack";
 import NetworkToasts, { NetworkCard } from "./NetworkToasts";
@@ -60,14 +60,17 @@ describe("a task's card", () => {
   const asked = (since: number) => ({ key: "t", said: { before: "Looking up “", name: "aspirin", after: "” at Names…" }, purposes: ["lookup:p@h"], since, stop: () => {} });
 
   it("says of what was asked for its name, of whom, where to, how much, how long - and has Stop, no part of what opens the record", () => {
-    const card: CornerCard = { key: "t", at: 1, asked: asked(Date.now() - 7100), conns: [conn({ received: 5222, outcome: "open" })] };
+    // (the clock standing still: a runner that stalls adds no second to those said)
+    const clock = vi.spyOn(Date, "now").mockReturnValue(1_000_000);
+    onTestFinished(() => clock.mockRestore());
+    const card: CornerCard = { key: "t", at: 1, asked: asked(1_000_000 - 7100), conns: [conn({ received: 5222, outcome: "open" })] };
     expect(words(card)).toBe("|Looking up “aspirin” at Names…5.1 KB from names.example.org · 7 s|Stop|");
     // (a long name shortened, the words about it whole)
     expect(html(card)).toContain('<span class="truncate">aspirin</span>');
     expect(html(card).match(/<button/g)).toHaveLength(2);
     expect(html(card)).toMatch(/<\/button><button[^>]*>Stop<\/button>/);
-    expect(words({ ...card, asked: asked(Date.now()), conns: [] })).toBe("|Looking up “aspirin” at Names…Starting…|Stop|");
-    expect(words({ ...card, asked: asked(Date.now()), conns: [], waits: true })).toBe("|Looking up “aspirin” at Names…Waiting…|Stop|");
+    expect(words({ ...card, asked: asked(1_000_000), conns: [] })).toBe("|Looking up “aspirin” at Names…Starting…|Stop|");
+    expect(words({ ...card, asked: asked(1_000_000), conns: [], waits: true })).toBe("|Looking up “aspirin” at Names…Waiting…|Stop|");
   });
 
   it("says of any other task what it always has, with no Stop", () => {
