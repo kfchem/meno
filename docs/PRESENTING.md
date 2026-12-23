@@ -82,9 +82,10 @@ page; a talk is a way through it.
 ## A talk
 
 - **Begun** from the menu on empty space (*Present*, from the first) or a
-  slide's (*Present from here*), or by the keys slides software has:
-  Ctrl/Cmd+Shift+Enter or F5 from the first, Ctrl/Cmd+Enter or Shift+F5
-  from the slide that is most nearly what is seen.
+  slide's (*Present from here*, and the play sign on its row in the list of
+  *Steps*), or by the keys slides software has: Ctrl/Cmd+Shift+Enter or F5
+  from the first, Ctrl/Cmd+Enter or Shift+F5 from the slide that is most
+  nearly what is seen.
 - **The window is given over to it**, as slides software plays a talk
   (the maintainer, 2026-10-13: as PowerPoint does). On a Mac the page goes
   to a window of the talk's own over the whole of the screen the window is
@@ -121,14 +122,20 @@ page; a talk is a way through it.
   does on the page (docs/WORKSPACE.md), a press stopping it gently, and
   where it was turned once when the talk began it comes back to as the
   talk ends; a film plays from
-  its start as its slide comes, and a click on it pauses it or plays it on.
-  A click elsewhere goes on. A drag elsewhere, the wheel and a pinch move
-  and zoom the view freely - for a question; the veil goes meanwhile, and
-  the next key goes on from there. What works a molecule - its frames - is
+  its start as its slide comes, or as its step brings it, and a click on it
+  pauses it or plays it on. A click elsewhere goes on. A drag elsewhere, the
+  wheel and a pinch move and zoom the view freely - for a question; the veil
+  goes meanwhile, and the next key goes on from there. What works a molecule - its frames - is
   not shown; what it says - a measurement's value - is.
+- **On and back go by a slide's steps** (*Steps*): on brings the slide's next
+  step and, with the last of them done, the next slide; back takes the last
+  step back and, with none done, goes to the slide before, all of its steps
+  done. A click or a key that goes on while a step is under way ends it at
+  once, and goes no further.
 - **The keys** are slides software's, and those a clicker sends: on with
   Right, Down, Space, Page Down, N or Enter; back with Left, Up, Page Up,
-  Backspace or P; Home and End; a number and Enter goes to that slide; B or
+  Backspace or P; Home and End; a number and Enter goes to that slide - as
+  it is at its start, the slide shown too, as Home and End do; B or
   a full stop makes the screen black, W or a comma white, and back. Escape
   ends the talk. No other key does anything while a talk is given: nothing
   on the page can be changed by one.
@@ -172,12 +179,28 @@ click, and how.
   themselves. Workflows and conversations are not named.
 - **When it starts**: *On click*, *With the one before* - as that one
   starts - or *After the one before* - once all that its click brought
-  before it is over. The first step of a slide waits for a click whatever
-  it says: there is none before it.
+  before it is over. A slide's first step has none before it: it starts *On
+  click*, or *After the slide comes* - by itself, once the view has come to
+  the slide, and what goes with or after it follows. A click before then
+  brings them at once. Moved from the first place, such a step starts after
+  the one before it.
 - **How long it takes**: half a second when made; 0.1 to 60 seconds, typed.
 - **What is there at a click**: a thing whose first step brings it is not
   there until that step; every other is there from the slide's beginning.
-  A slide whose clicks are used up goes on to the next slide.
+  A thing that steps on several slides name is as the slide shown says; where
+  that one does not name it, it is there if it lies on that slide, and
+  elsewhere as the nearest slide before left it.
+- **Not there, a thing is not there at all** in the talk: not drawn, with no
+  light on it and no shadow of it, and under no press. A hydrogen bond
+  between two structures, and an arrow between atoms, are there only while
+  the structures of their atoms are.
+- **A fade changes the thing alone, evenly**, whatever it lies over: at half
+  of a fade in, all of it - its lines, its letters, its light and its shadow -
+  is seen half. Nothing on the way flashes or jumps. Words beside a structure
+  are a thing of their own, and do not fade with it: *Add a step* on both
+  brings both.
+- **The page is as it was**, once the talk is over: going through its steps
+  writes nothing, and is no step to undo.
 - **A picture of the page, a print and an export** show all of a slide,
   whatever its steps.
 - **How the talk comes to a slide** is the slide's own (`change`): the
@@ -192,7 +215,7 @@ text shown in it closes the list.
 
 - **A step's row** says the click that brings it - a number, where it waits
   for one; a line, where it starts with the one before; a clock, where it
-  starts after it - what it is on, drawn small, how many more things, what
+  starts after it, or by itself after the slide comes - what it is on, drawn small, how many more things, what
   they do, and how long. At its end it eases open to its choices: *Starts*
   and *Motion*, one row each, *Length*, and *Delete step*.
 - **The list and the page show each other**: a row pressed selects what it
@@ -215,12 +238,17 @@ text shown in it closes the list.
   the menu does not offer it, and the foot says to select something on a
   slide.
 
-**On the page**, while the list is shown, each thing a step names carries at
-its upper left corner the number of the click that brings the step: a
-slide's number, smaller - a disc where it comes, a ring where it goes, one
-beside the other where it does both. They grow and shrink with the page as
-all on it, come and go eased with the list, and are never in a talk, a
-picture of the page or a print.
+**On the page**, while the list is shown, each thing a step names carries
+beside it the number of the click that brings the step - 0, of one that
+comes by itself with the slide: a disc where the thing comes, a ring where it
+goes, one beside the other where it does both. They are a twenty-fifth of the
+slide's height across, to be read where the slide fills the view, and grow
+and shrink with the page as all on it. They stand over the thing from its
+left; where something is there, at its right, under it or at its side - so
+that no number covers the drawing, another number or the slide's own - and
+on the corner of a thing that fills its slide. As the page changes, one that
+goes over to another side is eased there. They come and go eased with the
+list, and are never in a talk, a picture of the page or a print.
 
 **As the page changes**, the steps go with it, in the same step of undo:
 
@@ -500,13 +528,36 @@ size: a figure for a paper, a page of a handout, a poster's panel.
   (`ThingAt`; docs/FILE-IO.md). So a paste names what it pasted.
 - `presenting/stepThings.ts`: the selection as things and back, the slide a
   thing lies on - the one its middle is in; of several, the one most nearly
-  in view - the box round a thing as it is drawn, and the marks' places.
+  in view - and the box round a thing as it is drawn.
 - `presenting/StepList.tsx`, the list; `presenting/rowDrag.ts`, where a row
   dragged goes; `presenting/stepPicture.ts`, a thing drawn small, as Export
   draws it, each kept by what it shows; the page behind them is read again
   once it has rested 250 ms, so that drawing never waits for the list.
 - `components/StepMarks2D.tsx`, the numbers on the page, and which slide is
-  most nearly in view (`slideSeen`), told once the view has rested.
+  most nearly in view (`slideSeen`), told once the view has rested;
+  `presenting/stepMarks.ts`, where the numbers stand.
+- `presenting/talk.ts`, pure: the talk's place - the slide shown, and how
+  many of its clicks are done (`Presenting.done`) - what on, back and to a
+  slide make of it, and what is not there then (`thingsAway`).
+- `presenting/talkMotion.ts`, pure: how the page goes from what is there to
+  what is there next. A step under way is a share of the page with its thing
+  and a share of it without; several at once, a share of each of the pages
+  they make, all of them adding up to one. `presenting/talkFades.ts` begins
+  such a motion as the talk's place changes, ends one a click hurries, and
+  stops and restarts the films.
+- `presenting/TalkPage.tsx` and `pageMix.ts` draw it: the page drawn whole in
+  each of its states, each kept as a picture while nothing else on it
+  changes, and the pictures added up by their shares. So a molecule fades with
+  its shadow and its light, and a letter over a line is no darker on its way.
+  Without a talk that has steps, nothing of this runs.
+- `presenting/talkAway.ts` says what is not there; each of the page's layers
+  hides its part of it at once, with no render of React's (`AwayGroup.tsx`,
+  `components/inkAway.ts`). Structures share their layers: whose each line,
+  wedge, cap and letter is, is in `lib/chem/inkOwners.ts`.
+- **Limits**: a gap cut in a bond where another structure's bond passes over
+  it stays while that structure is away; a value a molecule shows keeps the
+  place it was parted to; and of more than eight states at once the least
+  seen are left out.
 - `stepListShown` is the view's, as the column is: not saved, not undone.
 
 ### Text boxes (second part, 2026-10-11)

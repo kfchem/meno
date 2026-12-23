@@ -1310,7 +1310,8 @@ work.meno (zip)
   frames has none. A slide's `steps` (docs/PRESENTING.md, *Steps*) are in
   the order they happen, each with its `things`, its `motion` (`in`, `out`
   or `morph`, that with what it goes `into`), its `start` (`click`, `with`
-  or `after`) and its `seconds`; how the talk comes to the slide is its
+  or `after`; of a slide's first, also `come`: by itself, once the slide has
+  come) and its `seconds`; how the talk comes to the slide is its
   `change` - a `fade`'s seconds, and the `pairs` that go over into each
   other. A thing is named by its place, counted from 0: a structure by an
   atom's in `atoms` (`{ "structure": 4 }`), any other by its place in the
