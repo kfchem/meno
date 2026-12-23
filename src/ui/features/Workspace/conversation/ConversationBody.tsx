@@ -112,7 +112,7 @@ export default function ConversationBody({ conversation: c }: { conversation: Co
           </div>
         )}
         <label className="flex items-center gap-3">
-          <span className="flex-1 text-gh-black">May read what lies inside its frame</span>
+          <span className="flex-1 text-gh-black">{c.wholePage ? "May read what lies on the page" : "May read what lies inside its frame"}</span>
           <Switch on={c.rights.read} label="May read" onChange={(on) => update(c.id, { rights: { read: on } })} />
         </label>
         <label className="flex items-center gap-3">
@@ -126,7 +126,7 @@ export default function ConversationBody({ conversation: c }: { conversation: Co
         </div>
       </div>
       <div className="flex-1 min-h-0 overflow-auto px-4 py-3 flex flex-col gap-3" aria-live="polite">
-        {c.said.length === 0 && <div className="text-xs text-gh-gray">Nothing said yet. What it sees is what lies inside its frame on the page.</div>}
+        {c.said.length === 0 && <div className="text-xs text-gh-gray">{c.wholePage ? "Nothing said yet. What it sees is all that lies on the page." : "Nothing said yet. What it sees is what lies inside its frame on the page."}</div>}
         {exchangeRows(c.said).map((r, k) => (
           <Row key={k} r={r} />
         ))}
@@ -182,7 +182,7 @@ export default function ConversationBody({ conversation: c }: { conversation: Co
               }
             }}
             rows={2}
-            placeholder={connection ? "Ask about what lies inside the frame" : "Nothing is sent without a model plugin"}
+            placeholder={connection ? (c.wholePage ? "Ask about what lies on the page" : "Ask about what lies inside the frame") : "Nothing is sent without a model plugin"}
             className="flex-1 min-w-0 resize-none rounded-md border border-gh-line bg-white px-2 py-1 text-sm text-gh-black outline-none focus:border-accel-base"
           />
           {running ? (

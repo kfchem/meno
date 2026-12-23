@@ -160,6 +160,17 @@ describe("look: the picture the person sees", () => {
 describe("look in a turn", () => {
   const replies: ModelReply[] = [{ text: "", calls: [{ tool: "look", args: { names: true } }] }, { text: "A secondary alcohol." }];
 
+  it("speaks of the page to a conversation of the whole page, never of a frame", async () => {
+    const { store, doc } = page();
+    const whole = { page: true } as const;
+    expect(await lookAt(store.getState(), whole, { names: false }, drawn)).toMatchObject({ ok: true, answer: { picture: expect.stringMatching(/^A picture of the page, \d+ by \d+ pixels, as Export draws it$/) } });
+    // (nothing but words on it, then nothing at all)
+    doc.edit("clear", (d) => ({ ...d, model: { atoms: [], bonds: [] }, captions: [] }));
+    expect(await lookAt(store.getState(), whole, { names: false }, drawn)).toEqual({ ok: false, why: "Nothing lies on the page" });
+    store.getState().addTexts([{ name: "notes", text: "x" }], { x: 0, y: 0 });
+    expect(await lookAt(store.getState(), whole, { names: false }, drawn)).toEqual({ ok: false, why: "Nothing on the page is drawn in a picture: read what lies there" });
+  });
+
   it("is offered only where the conversation may read and its model is given pictures", () => {
     const names = (c: Parameters<typeof toolsFor>[0], looks: boolean) => toolsFor(c, looks).map((t) => t.name);
     expect(names({ rights: { read: true, propose: false } }, true)).toContain("look");

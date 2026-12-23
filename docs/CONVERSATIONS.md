@@ -137,7 +137,10 @@ The same holds for the exchange as it is saved and opened again.
 - **A conversation of the whole page** is a flag on its card, not a frame
   the size of the page: *this conversation sees the whole page*, said on
   the card in Meno's warning colour. The person sets it, and it is never
-  set for them.
+  set for them. Its model is told of the page wherever a frame's is told
+  of its frame: what each tool does, a refusal, an answer no longer sent
+  again, a look and the column's own words (`conversation/wholePage`). It
+  has no edge to keep inside, and is not told that it has.
 - **Notes for a conversation are text sheets inside its frame**, under the
   same rule. Stage 1 keeps nothing across conversations or workspaces.
 
