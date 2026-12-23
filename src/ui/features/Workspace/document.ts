@@ -67,6 +67,7 @@ import type { RunWith } from "./workflow/run";
 import type { Conversation } from "./conversation/types";
 import { updateConversation } from "./conversation/ops";
 import { straightenedGroup } from "./projections/extend";
+import { centresMadeShown } from "./projections/shownByPlace";
 import { laidAgainWhereMoved, linksRead, relationsAdded, relationsOn, relationsOpened, writtenHsSettled } from "./utils/relations";
 import * as ownMath from "../../../lib/ownMath";
 
@@ -460,7 +461,8 @@ export function addBond(
   return {
     ...doc,
     nextId: doc.nextId + 1,
-    model: { atoms: doc.model.atoms, bonds: [...doc.model.bonds, bond] },
+    // (on a drawing with depth, the stereocentres it makes are shown by their places: projections/shownByPlace)
+    model: centresMadeShown({ atoms: doc.model.atoms, bonds: [...doc.model.bonds, bond] }, doc.model, a, b),
   };
 }
 

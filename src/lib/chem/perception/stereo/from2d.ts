@@ -145,6 +145,9 @@ function lineCentres(atoms: readonly DrawnAtom[], bonds: readonly DrawnBond[]): 
   };
 }
 
+/** Whether each atom of a drawing is a stereocentre, by the structure's own bonds, whatever the drawing states: `structureCentre`'s `is`, for asking of many atoms. */
+export const stereocentresIn = (atoms: readonly DrawnAtom[], bonds: readonly DrawnBond[]): ((at: number) => boolean) => lineCentres(atoms, structureOf(bonds).bonds);
+
 /**
  * Atom `at` of a drawing, by the structure's own bonds (a hydrogen bond drawn is none of them), whatever the drawing states:
  * - `is`: whether it is a stereocentre - the one answer a line's ends are read against (`lineCentres`). An isopropyl's CH, a
@@ -1287,6 +1290,8 @@ function volumeInSpace(
           const between = apart(near[0], near[1]) < Math.PI && apart(group, near[0]) + apart(group, near[1]) <= apart(near[0], near[1]) + 1e-9;
           if (apart(near[0], near[1]) < 2 * within && between) return none(BETWEEN_WHY);
           if (apart(group, mid) < within && apart(near[0], near[1]) > 1e-9) return none(BETWEEN_WHY);
+          // (and straight across from the middle, as far from the one as from the other)
+          if (apart(group, mid + Math.PI) < BETWEEN_IN_CAGE && apart(near[0], near[1]) > 1e-9) return none(BETWEEN_WHY);
         }
       }
       dirs.set(n, free.reduce((best, d) => (fitTo(n, d) > fitTo(n, best) ? d : best)));

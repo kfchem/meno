@@ -4791,10 +4791,11 @@ lipids each have their own way of being drawn, which it should know.
        changes nothing of how the rest of it is read. (The solid worked out
        from the structure was asked before, and with a methyl more could be
        a boat where a chair was drawn.) A group on the very middle of its
-       two places, 2 degrees either side, is not read, nor one led anywhere
-       where the two places are seen less than 12 degrees apart (a methyl
-       on ibogaine's CH2 beside its N: 5), nor any where the
-       drawing shows no solid. Such a centre, one on a ring that looks flat,
+       two places, or straight across from it, 2 degrees either side, is not
+       read, so that one led round goes from one configuration to the other
+       through none; nor one led anywhere where the two places are seen less
+       than 12 degrees apart (a methyl on ibogaine's CH2 beside its N: 5),
+       nor any where the drawing shows no solid. Such a centre, one on a ring that looks flat,
        and many a one with three or four bonds in the cage, says nothing by
        its place alone: it is read by its wedge or hashes, and left open where
        these are taken off. A known limit, by compound, each marked by
@@ -4851,6 +4852,15 @@ lipids each have their own way of being drawn, which it should know.
        "its bonds as drawn say neither way round" (`unsureStereo`). An atom
        that is no stereocentre, methylcyclohexane's C1, has none. Meno's own
        drawings have none: where a place would not say it, there is a wedge.
+     - A bond drawn by hand on such a drawing says of each stereocentre it
+       makes that its place shows it (`projections/shownByPlace`), as
+       Clean-up says of the centres it is given: a methyl put on a CH2 of
+       tropane, or of a chair laid out from its flat structure, is axial or
+       equatorial by where it is drawn, and the bridgeheads that matter once
+       it is there are shown as they stand. A centre that was open before,
+       its two ways two compounds, stays open: the cage was put down without
+       it. A group typed with an atom selected goes out where there is room,
+       not to one of the two places, and says nothing.
      - A wedge or hashes out of such a centre are read as before (out,
        behind), and where they contradict the direction drawn, the centre is
        unread (ST-3.3). A wavy bond out of such a centre leaves it open
