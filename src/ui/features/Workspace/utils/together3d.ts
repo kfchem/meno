@@ -15,7 +15,7 @@ import { stickBends } from "./stickBend";
 
 /** How strongly the others are drawn, the one shown being 1: the least likely, the likeliest, and each where nothing says which is likelier. */
 export const FAINTEST = 0.22;
-export const STRONGEST = 0.48;
+export const STRONGEST = 0.45;
 export const ALIKE = 0.36;
 
 /**
@@ -89,11 +89,14 @@ export const TRIANGLES_MOST = 1_500_000;
 /** How many segments round a ball and a stick may have, most first; and how many rings along a stick that curves. */
 const ROUND = [32, 24, 16, 12, 8] as const;
 export const BENT_RINGS = 8;
+/** Whether a stick so round has its ends closed. */
+export const cappedAt = (s: number) => s > 8;
 /** The triangles of one ball (a dome: ./paleMaterial `domeGeometry`), of one stick, of one that curves; and of its line round each, which a style's outline adds. */
 const trianglesOf = {
   ball: (s: number) => s * (2 * Math.max(2, Math.round(s / 4)) - 1),
   rim: (s: number) => 2 * s * (s / 2 - 1),
-  stick: (s: number) => 4 * s,
+  // (a coarse one without its two ends, which its balls cover)
+  stick: (s: number) => (cappedAt(s) ? 4 : 2) * s,
   bent: (s: number) => 2 * s * (BENT_RINGS + 1),
 };
 /** How round a ball's line is, for how round the ball is. */

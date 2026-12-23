@@ -1,8 +1,10 @@
 /** Which of a molecule's frames are drawn with the one shown, how strongly, and where each one's balls and sticks are (together3d): against answers worked out by hand. */
+import * as THREE from "three";
 import { describe, expect, it } from "vitest";
 import { bondRadiusOf, STYLE_3D, type Style3D } from "../../../../lib/chem/style3d";
 import type { Molecule3D } from "../store/types";
 import { bentLinesOf, linesOf, solidOf, WORLD_PER_ANGSTROM } from "./molecule3d";
+import { domeGeometry } from "./paleMaterial";
 import { ALIKE, FAINTEST, frameKey, framesDrawn, framesMost, laidFrame, partsOf, roundnessOf, STRONGEST, strengthsOf, thinned, trianglesPerFrame, TRIANGLES_MOST, type Parts } from "./together3d";
 
 /** Methanal and a methyl group's hydrogens left out: C=O with an O-H's hydrogen shown and a C-H's hidden where a look hides them. Two frames: the second's oxygen side turned a quarter about z. */
@@ -70,6 +72,30 @@ describe("which frames are drawn", () => {
       expect(n * trianglesPerFrame(drug, roundnessOf(drug, n, outlined), outlined)).toBeLessThanOrEqual(TRIANGLES_MOST);
     }
     expect(framesMost(drug, true)).toBeLessThan(framesMost(drug, false));
+    // (a stick 8 round, its ends open: 16 triangles; its line as many again)
+    const stick: Parts = { atoms: new Int32Array(0), straight: new Int32Array(1), bent: new Int32Array(0) };
+    expect([trianglesPerFrame(stick, 8, false), trianglesPerFrame(stick, 8, true), trianglesPerFrame(stick, 12, false)]).toEqual([16, 32, 48]);
+    // (a frame of ribbons counts theirs)
+    expect(framesMost({ ...drug, atoms: new Int32Array(0), straight: new Int32Array(0) }, false, 15_000)).toBe(100);
+  });
+  it("a ball counts the triangles its dome has: half a ball about z, its rim as wide as the ball", () => {
+    for (const s of [8, 12, 16, 24, 32]) {
+      const g = domeGeometry(s);
+      expect(trianglesPerFrame({ atoms: new Int32Array(1), straight: new Int32Array(0), bent: new Int32Array(0) }, s, false)).toBe(g.index!.count / 3);
+      const p = g.getAttribute("position");
+      let least = 1;
+      let wide = 0;
+      for (let i = 0; i < p.count; i++) {
+        expect(Math.hypot(p.getX(i), p.getY(i), p.getZ(i))).toBeCloseTo(1, 5);
+        least = Math.min(least, p.getZ(i));
+        wide = Math.max(wide, Math.hypot(p.getX(i), p.getY(i)));
+      }
+      expect(least).toBeCloseTo(0, 5);
+      expect(wide).toBeCloseTo(1, 5);
+      // (every triangle outward: seen from the viewer's side)
+      const [a, b, c] = [0, 1, 2].map((k) => new THREE.Vector3().fromBufferAttribute(p, g.index!.getX(k)));
+      expect(new THREE.Vector3().crossVectors(b.clone().sub(a), c.clone().sub(a)).dot(a)).toBeGreaterThan(0);
+    }
   });
 });
 

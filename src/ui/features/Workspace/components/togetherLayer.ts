@@ -8,7 +8,7 @@ import { outlineMaterial } from "../utils/outlineMaterial";
 import { domeGeometry, paleRibbonMaterial, paleUniforms, withPale } from "../utils/paleMaterial";
 import { ribbonMesh } from "../utils/ribbon";
 import { bentStickGeometry } from "../utils/stickBend";
-import { BENT_RINGS, frameKey, framesDrawn, framesMost, laidFrame, partsOf, rimSegments, roundnessOf, strengthsOf, thinned, type Laid, type Parts } from "../utils/together3d";
+import { BENT_RINGS, cappedAt, frameKey, framesDrawn, framesMost, laidFrame, partsOf, rimSegments, roundnessOf, strengthsOf, thinned, type Laid, type Parts } from "../utils/together3d";
 
 /**
  * When a molecule's other conformers are drawn: over the page, before the
@@ -57,7 +57,7 @@ export type Shown = {
 
 const noRaycast = () => {};
 const sizeOf = (kind: "balls" | "straight" | "bent", segments: number) =>
-  kind === "balls" ? domeGeometry(segments) : kind === "bent" ? bentStickGeometry(segments, BENT_RINGS) : new THREE.CylinderGeometry(1, 1, 1, segments);
+  kind === "balls" ? domeGeometry(segments) : kind === "bent" ? bentStickGeometry(segments, BENT_RINGS) : new THREE.CylinderGeometry(1, 1, 1, segments, 1, !cappedAt(segments));
 
 /** One kind of what the others are drawn with - their balls, their straight sticks, their curving ones - each frame's after another's. */
 class Kind {
@@ -192,8 +192,9 @@ export default class TogetherLayer {
   private bonds: Molecule3D["bonds"] = [];
   private plan: Plan | null = null;
   private room = 0;
-  /** What is on its way from one place to another: each kind's matrices as they were and as they are to be, and how far along. */
+  /** About how many triangles one frame's ribbons have, where the look draws them. */
   private ribbonTriangles = 0;
+  /** What is on its way from one place to another: each kind's matrices as they were and as they are to be, and how far along. */
   private going: { from: Float32Array[]; to: Float32Array[]; u: number; stay: number } | null = null;
   private level = 0;
   /** What it was last laid out for, or is being. */
@@ -239,11 +240,6 @@ export default class TogetherLayer {
     const kind = (k: number) => new Kind(KINDS[k], [this.solids[2 * k], this.solids[2 * k + 1]], [this.rims[2 * k].material, this.rims[2 * k + 1].material]);
     this.kinds = { balls: kind(0), straight: kind(1), bent: kind(2) };
     for (const k of KINDS) this.group.add(this.kinds[k].group);
-  }
-
-  /** The frames drawn now, strongest first, each as strong as it is drawn (none, where the molecule itself stands). */
-  drawnNow(): { frame: number; strength: number }[] {
-    return this.blocks.filter((b) => !b.leaving).map((b) => ({ frame: b.frame, strength: b.key === this.resting ? 0 : b.strength }));
   }
 
   /** The order it is drawn in, after the molecules' (`base`). */

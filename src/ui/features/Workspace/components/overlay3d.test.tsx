@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import * as THREE from "three";
 import { act } from "react";
 import { _roots, advance, createRoot, extend, type RootState } from "@react-three/fiber";
+import { chainRuns } from "../../../../lib/chem/biopolymer";
 import { STYLE_3D, type Style3D } from "../../../../lib/chem/style3d";
 import type { Molecule3D } from "../store/types";
 import { solidOf } from "../utils/molecule3d";
@@ -40,7 +41,7 @@ afterEach(async () => {
   vi.restoreAllMocks();
 });
 
-/** Ethanol, but two of its hydrogens - one on carbon, one on oxygen - left out, in so many frames, each a tenth of an angstrom along z further round its oxygen. */
+/** Ethanol with two of its hydrogens - one on carbon, the one on oxygen - in so many frames, the oxygen's hydrogen a tenth of an angstrom further along z in each. */
 function ethanol(frames: number): Molecule3D {
   const atoms = [
     { el: "C", x: -1.17, y: 0.18, z: 0 },
@@ -75,7 +76,7 @@ async function overlay(first: Say) {
   const draw = ({ on, m, style = STYLE_3D, look = "primary", weights }: Say) => {
     // (its atoms red, green, blue by turns)
     const colours = Float32Array.from({ length: 3 * m.atoms.length }, (_, i) => (i % 3 === Math.floor(i / 3) % 3 ? 1 : 0));
-    root.render(<Overlay3D on={on} solid={solidOf(m, style)} drawn={m} style={style} look={look} fb={null} runs={[]} weights={weights} resting={resting} like={() => ({ ...own, colours })} order={100} />);
+    root.render(<Overlay3D on={on} solid={solidOf(m, style)} drawn={m} style={style} look={look} fb={null} runs={m.biopolymer ? chainRuns(m.biopolymer, m.atoms) : []} weights={weights} resting={resting} like={() => ({ ...own, colours })} order={100} />);
   };
   await act(async () => {
     await root.configure({ gl: nothingDrawn() as never, size: { width: 800, height: 600, top: 0, left: 0 }, frameloop: "never", orthographic: true });
@@ -105,7 +106,7 @@ async function overlay(first: Say) {
   };
   return { meshes, balls, frames, resting, own, everything: () => state().scene.children.length && state().scene, draw: (s: Say) => act(async () => draw(s)) };
 }
-/** The page's units to an angstrom along z of the last atom, from the centre: a fifth of what one atom of five moves is the centre's. */
+/** How far the last atom is drawn along z for each angstrom it moves: the others' centre goes a fifth of the way with it. */
 const together1A = (() => {
   const s = solidOf(ethanol(2), STYLE_3D).frames;
   return (s[1][14] - s[0][14]) / 0.1;
@@ -234,5 +235,40 @@ describe("a molecule's other conformers drawn with it", () => {
     expect(o.meshes().map((x) => x.count)).toContain(15);
     await o.frames(60);
     expect(o.meshes().map((x) => x.count)).toEqual([9, 9]);
+  });
+
+  it("a chain's frames as ribbons, where its look draws them so: each as strong as its frame, the one it stands in not drawn; as atoms in a look that has them", async () => {
+    // five residues, an alpha carbon each, 3.8 angstroms apart: a helix, then a coil
+    const atoms = [0, 1, 2, 3, 4].map((i) => ({ el: "C", x: 3.8 * i, y: 0, z: 0 }));
+    const m: Molecule3D = {
+      id: 1,
+      at: { x: 0, y: 0 },
+      atoms,
+      bonds: [],
+      frames: [1, 2].map((k) => atoms.flatMap((a, i) => [a.x, k * i * 0.2, 0])),
+      biopolymer: {
+        names: atoms.map(() => "CA"),
+        residueOf: [0, 1, 2, 3, 4],
+        residues: [1, 2, 3, 4, 5].map((seq) => ({ name: "ALA", chain: "A", seq, iCode: "", standard: true })),
+        structure: ["helix", "helix", "helix", null, null],
+      },
+    } as Molecule3D;
+    const o = await overlay({ m, on: true });
+    await o.frames(30);
+    const ribbons = () => {
+      const found: THREE.Mesh[] = [];
+      (o.everything() as THREE.Scene).traverseVisible((x) => {
+        if ((x as THREE.Mesh).isMesh && !(x as THREE.InstancedMesh).isInstancedMesh) found.push(x as THREE.Mesh);
+      });
+      return found;
+    };
+    // (two of three frames, each a depth's pass and a colours')
+    expect(ribbons().map((x) => x.renderOrder).sort()).toEqual([98.5, 98.5, 98.6, 98.6]);
+    for (const x of ribbons()) expect(new Set(x.geometry.getAttribute("paleStrength").array)).toEqual(new Set([Math.fround(together.ALIKE)]));
+    expect(o.meshes()).toHaveLength(0);
+    await o.draw({ m, on: true, look: "secondary", style: { ...STYLE_3D, secondary: { ...STYLE_3D.secondary, biopolymers: "atoms" } } });
+    await o.frames(60);
+    expect(ribbons()).toHaveLength(0);
+    expect(o.balls(5)).toHaveLength(3);
   });
 });
