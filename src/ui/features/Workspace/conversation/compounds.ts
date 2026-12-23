@@ -16,7 +16,7 @@ import { indexGoing, indexProgress, numbersRead, type LabelPlace } from "../util
 import { familyOf } from "../utils/pageStructures";
 import { compoundsFilled, compoundSetAdded, compoundSetOf, compoundsName } from "../utils/compoundSetPage";
 import { findSet } from "../workflow/flow";
-import { frameOf, NO_ROOM, type Changed, type PageCalls, type Planned } from "./change";
+import { frameOf, NO_ROOM, onPdf, type Changed, type PageCalls, type Planned } from "./change";
 import { boxesIn, roomIn, within } from "./figure";
 import { inScope, nameRead, seenId, type Scope } from "./scope";
 import { NO_SUCH } from "./tools";
@@ -113,18 +113,23 @@ export async function planCompounds(page: WorkspaceDocument, scope: Scope, args:
 
 /**
  * Where a set made for `rows` goes, its top left: where the person's goes (utils/compoundRowsNow `compoundSetPlace`) where it lies in
- * the frame as filled; else the clear room in the frame nearest the PDF (./figure `roomIn`); else none. Where a set of that PDF's
- * compounds is, they go in that one, and this place is not used.
+ * the frame as filled and on no PDF; else the clear room in the frame nearest the PDF (./figure `roomIn`); else none. Where a set of
+ * that PDF's compounds is, they go in that one, and this place is not used - none, where that one would grow onto a PDF.
  */
 function placeOf(page: WorkspaceDocument, scope: Scope, pdf: PdfItem, rows: CompoundRow[], taken: Box[]): { x: number; y: number } | null {
   const at = compoundSetPlace(taken, pdf);
-  if (compoundSetOf(page, pdf.sha256) != null) return at;
+  const had = compoundSetOf(page, pdf.sha256);
+  if (had != null) {
+    // (its set there grows by the rows: not onto a PDF it does not lie on already)
+    const [was, grown] = [page, compoundsFilled(page, had, rows, new Set())].map((d) => findSet(d, had));
+    return was && grown && !onPdf(page, boxOfSet(was)) && onPdf(page, boxOfSet(grown)) ? null : at;
+  }
   const id = page.nextWorkflowId ?? 1;
   const set = findSet(compoundsFilled(compoundSetAdded(page, at, compoundsName(pdf.name)), id, rows, new Set()), id);
   if (!set) return at;
   const there = boxOfSet(set);
   const frame = frameOf(page, scope);
-  if (within(there, frame)) return at;
+  if (within(there, frame) && !onPdf(page, there)) return at;
   const room = pdfRoom(pdf);
   const best = roomIn(there.x1 - there.x0, there.y1 - there.y0, { x: (room.x0 + room.x1) / 2, y: (room.y0 + room.y1) / 2 }, frame, taken);
   return best && { x: at.x + best.x0 - there.x0, y: at.y + best.y0 - there.y0 };

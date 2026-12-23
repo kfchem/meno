@@ -41,6 +41,7 @@ const { scriptedModel } = await import("./scripted");
 const { callSaid } = await import("./said");
 const { NO_SUCH } = await import("./tools");
 const { NO_ROOM } = await import("./change");
+const { pdfRoom } = await import("../../../../lib/pdf/layout");
 const { READING_WAIT_MS, rowsNamed } = await import("./compounds");
 const { compoundRowsNow } = await import("../utils/compoundRowsNow");
 
@@ -230,6 +231,35 @@ describe("a PDF's compounds put as a set by a conversation", () => {
     p.store.getState().keepConversationChanges(p.id);
     await sent(p, put(["3"]));
     expect(answers(p)[2]).toBe(`Those compounds are in set:${id} already: nothing was changed`);
+  });
+
+  it("puts the set on no PDF as filled, though the room beside its own would hold an empty one - and grows none onto one", async () => {
+    twoPages();
+    await indexed();
+    const boxOf = (b: { x0: number; y0: number; x1: number; y1: number }) => ({ x0: Math.min(b.x0, b.x1), x1: Math.max(b.x0, b.x1), y0: Math.min(b.y0, b.y1), y1: Math.max(b.y0, b.y1) });
+    const four = page();
+    await sent(four, put(["1", "2", "3", "4"]));
+    const there = boxOf(four.sets()[0]);
+    // (a page of 7.5 by 15 over the right end of where the four go)
+    const pdf = (x: number, y: number) => ({ id: 2, name: "another.pdf", sha256: "d".repeat(64), pages: [[60, 120]] as [number, number][], x, y, page: 0 });
+    const off = (p: Page) => {
+      const [set, other] = [boxOf(p.sets()[0]), pdfRoom(p.doc.getState().pdfs!.find((x) => x.id === 2)!)];
+      return set.x1 <= other.x0 || set.x0 >= other.x1 || set.y1 <= other.y0 || set.y0 >= other.y1;
+    };
+    const p = page();
+    p.doc.reset({ ...p.doc.getState(), pdfs: [...p.doc.getState().pdfs!, pdf(there.x1 + 1, (there.y0 + there.y1) / 2)] });
+    await sent(p, put(["1", "2", "3", "4"]));
+    expect(p.tools().map((t) => t.ok)).toEqual([true]);
+    expect(off(p)).toBe(true);
+    // (a set of one, a PDF just under it: no second row)
+    const q = page();
+    await sent(q, put(["1"]));
+    q.store.getState().keepConversationChanges(q.id);
+    const one = boxOf(q.sets()[0]);
+    q.doc.reset({ ...q.doc.getState(), pdfs: [...q.doc.getState().pdfs!, pdf((one.x0 + one.x1) / 2, one.y0 - 7.6)] });
+    await sent(q, put(["3"]));
+    expect(answers(q)[1]).toBe(NO_ROOM);
+    expect(held(q, q.sets()[0].id)).toEqual([{ atoms: 3, numbers: ["1"] }]);
   });
 
   it("says the numbers whose structures could not be read, and puts the rest", async () => {

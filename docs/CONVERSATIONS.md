@@ -710,11 +710,15 @@ Given only where the person has let the conversation propose changes
   drawing's thread, the turn waiting for it as for any plan, and refused
   where the page changed meanwhile;
   and puts it down after the scheme's last piece, on its line, where that
-  lies wholly inside the frame; else clear of what is there (`clearSpot`);
-  else - the frame full - nothing: it is refused, saying the frame has no
-  room left (`NO_ROOM`). Nothing is ever put over what lies there (a piece
-  over another reads as a mistake), nor outside the frame. The H's the
-  SMILES writes on an atom in brackets are checked against those the page
+  lies wholly inside the frame and on no PDF; else clear of what is there
+  (`clearSpot`); else - the frame full - nothing: it is refused, saying the
+  frame has no room left (`NO_ROOM`). Nothing is ever put over what lies
+  there (a piece over another reads as a mistake), nor outside the frame. A
+  PDF is kept clear of by all it covers - a stack, each page of one spread
+  out, an icon with its name (`pdfsCover`, `onPdf`) - by everything put
+  down: a structure drawn, made in 3D or read, an arrow, a plus, a text,
+  words, a compound's number, a step, a procedure, a set of compounds.
+  The H's the SMILES writes on an atom in brackets are checked against those the page
   counts there, as it counts them on any drawing: where they are the same
   ([PH](=O)(O)O's one H on its P(V)) the atom is drawn as any other; where
   they are not ([NH3] on a metal) the atom keeps them as its valence. Its
@@ -1194,7 +1198,7 @@ beside it, if anywhere.
   drawn, or a fishhook for one electron (`"head": "fishhook"`).
 - **Words**, `{"what": "words", "text": "attack", "at": {"x": 12, "y": 8}}`:
   near a place, at the nearest point there clear of every bond, label,
-  arrow and words; over or under a reaction arrow, as words typed by it go
+  arrow, words and PDF - beside its page, where the place is on one; over or under a reaction arrow, as words typed by it go
   (`"over": "arrow:2"`); under a structure as its own, as *Add text* puts
   them (`"of": "structure:12"`); or, none of these, where there is room.
   Always inside the frame, never under its card. Words stand apart from an

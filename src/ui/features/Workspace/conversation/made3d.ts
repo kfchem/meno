@@ -18,7 +18,7 @@ import { style3dOf } from "../style3dOf";
 import { madeRoom } from "../utils/fitExtent";
 import { lookOf, notesOf, poseOf, seenBounds, solidOf } from "../utils/molecule3d";
 import type { WorkspaceDocument } from "../document";
-import { frameOf, NO_ROOM, type Changed, type PageCalls, type Planned } from "./change";
+import { frameOf, NO_ROOM, pdfsCover, type Changed, type PageCalls, type Planned } from "./change";
 import { no } from "./deleteMoveTurn";
 import { programsNow } from "./programs";
 import { inScope, seenId, structureHolding, type Scope } from "./scope";
@@ -126,6 +126,8 @@ export async function plan3d(
       ...takenOnPage(page, blocks.flatMap((b) => b.atoms), solids),
       ...drawings,
       ...(boxes?.() ?? []).filter((b) => !drawings.some((d) => overlaps(b, d))),
+      // (a PDF though a drawing lies on it: what is made of that one is put beside the PDF)
+      ...pdfsCover(page),
     ];
     const room = madeRoom(Math.max(0, ...fromDrawings.map((d) => d.notes)));
     const rows = placeBeside(
