@@ -165,7 +165,7 @@ import {
   shortcutLabel,
 } from "../../../lib/doc/shortcuts";
 import { chemWorker, useChem } from "../../../lib/roles/worker";
-import { useCheckingFiles, useDownloads } from "../../../lib/pyEnv";
+import { useCheckingFiles, useDownloads, useFetched } from "../../../lib/pyEnv";
 import { chemistryStep } from "./quickAddSmiles";
 import { useAppSettings, WINDOW_3D } from "../../../lib/settings/appSettings";
 import { runStereoItem, stereoItemFor, type StereoItem } from "./utils/stereoShown";
@@ -508,6 +508,7 @@ function WorkspaceContent({
   const chem = useChem();
   // (a plugin's files besides its packages, as they come while it is set up)
   const chemShare = useDownloads((s) => (chem.state === "setting-up" ? s[chem.id] : undefined));
+  const chemFetched = useFetched((s) => (chem.state === "setting-up" ? s[chem.id] : undefined));
   // (a plugin's kept files read through for their fingerprints, where that takes more than a moment: a model's weights - said, as setting up is)
   const checkingFiles = useCheckingFiles((s) => Object.values(s)[0]);
   const [chemError, setChemError] = useState<string | null>(null);
@@ -2308,7 +2309,7 @@ function WorkspaceContent({
                 <motion.span key={chem.state === "setting-up" || chem.state === "starting" ? chem.state : working3d ? "working" : copyingShown ? "copying" : "checking"} {...FADE} className="block">
                   {/* (where chemistry stands said as the line under Quick Add's SMILES field says it: one phrase, ./quickAddSmiles) */}
                   {chem.state === "setting-up" || chem.state === "starting"
-                    ? `${chemistryStep(chem, chemShare)}…`
+                    ? `${chemistryStep(chem, chemShare, undefined, chemFetched)}…`
                     : working3d || (copyingShown ? "Copying…" : `Checking ${checkingFiles}'s files…`)}
                 </motion.span>
               </AnimatePresence>

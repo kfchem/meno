@@ -161,16 +161,16 @@ export function enterDoes(rows: ReturnType<typeof fieldRows>, choice: number, se
 /**
  * Where chemistry stands while it is not ready, in one phrase said the same in each place that says it - the chip at the
  * workspace's corner (./Workspace) and the line under Quick Add's SMILES field (`chemistryLine`): the step its set-up is at -
- * the plugin's files downloading, how far they have come (`share`, 0 to 1, rounded) where that is reported, else its
- * environment set up, which reports none - or its being started. None where it is ready, or nothing has asked for it yet (what
+ * what it downloads coming, how far it has come (`share`, 0 to 1, rounded) or, where that is not known, how much has
+ * (`bytes`), else its environment set up - or its being started. None where it is ready, or nothing has asked for it yet (what
  * is said of a plugin missing, or offline, is said as before).
  */
-export function chemistryStep(chem: ChemState, share: number | undefined, card?: FirstSetUpCard): string | null {
+export function chemistryStep(chem: ChemState, share: number | undefined, card?: FirstSetUpCard, bytes?: number): string | null {
   // (the card's phrase: lib/plugins/firstSetUp `firstSetUpStep`)
-  if (chem.state === "setting-up") return firstSetUpStep(share != null ? "files" : "environment", chem.plugin, share);
+  if (chem.state === "setting-up") return firstSetUpStep(share != null ? "files" : "environment", chem.plugin, share, bytes);
   if (chem.state === "starting") return `Starting ${chem.plugin}`;
   // (the first start's card setting chemistry up: its step, as the card says it)
-  if (card?.phase === "going") return firstSetUpStep(card.step, card.plugin?.name, card.step === "files" ? share : undefined);
+  if (card?.phase === "going") return firstSetUpStep(card.step, card.plugin?.name, share, bytes);
   return null;
 }
 
@@ -178,8 +178,8 @@ export function chemistryStep(chem: ChemState, share: number | undefined, card?:
  * The one line under the SMILES field: `chemistryStep` as a sentence. A SMILES typed meanwhile waits for none of it: Meno reads and
  * draws it itself (chem/fromSmiles `structureFromSmiles`).
  */
-export function chemistryLine(chem: ChemState, share: number | undefined, card?: FirstSetUpCard): string | null {
-  const step = chemistryStep(chem, share, card);
+export function chemistryLine(chem: ChemState, share: number | undefined, card?: FirstSetUpCard, bytes?: number): string | null {
+  const step = chemistryStep(chem, share, card, bytes);
   return step ? `${step}.` : null;
 }
 

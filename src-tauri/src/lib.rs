@@ -40,6 +40,7 @@ mod plugfiles;
 mod present;
 mod roaming;
 mod savefile;
+mod setupstop;
 mod tools;
 mod truepath;
 mod update;
@@ -469,6 +470,7 @@ async fn py_env_setup_uv(
     app: AppHandle,
     payload: PyEnvInfo,
     net: State<'_, net::Net>,
+    setups: State<'_, setupstop::SetUps>,
 ) -> Result<(), String> {
     let env = validate_env_info(&payload)?;
     // uv downloads Python and the packages: a task of its own on the
@@ -480,10 +482,29 @@ async fn py_env_setup_uv(
         payload.label.clone()
     };
     let task = net.begin(&setup_purpose(&payload)?, &label, payload.hosts.clone())?;
-    let data = local_data_dir(&app)?;
+    // (under way until this returns: *Stop* ends it where it is, setupstop.rs)
+    let going = setups.begin(&payload.purpose);
+    let made = make_with_uv(&app, &payload, &env, &task, &going).await;
+    set_up_ended(task, made)
+}
+
+/// A set-up's task ended as the set-up did: done, failed, or stopped by the person.
+fn set_up_ended(task: net::TaskHandle, made: Result<(), String>) -> Result<(), String> {
+    match &made {
+        Ok(()) => task.finish(true),
+        Err(why) if why == setupstop::STOPPED => task.stopped(),
+        // (as it is dropped: failed)
+        Err(_) => drop(task),
+    }
+    made
+}
+
+/// `py_env_setup_uv`, its task begun: uv, the environment, its packages, each until it is done or the set-up stopped.
+async fn make_with_uv(app: &AppHandle, payload: &PyEnvInfo, env: &ValidatedEnv, task: &net::TaskHandle, going: &setupstop::UnderWay) -> Result<(), String> {
+    let data = local_data_dir(app)?;
     let lock = plugin_path(&data, &env.lock)?;
     // (uv itself, the first time: under the same task, the same consent)
-    let uv = tools::ensure(&data, tools::Tool::Uv, task.proxy_url()).await?;
+    let uv = going.or_stopped(tools::ensure(&data, tools::Tool::Uv, task.proxy_url())).await?;
     let venv_dir = data.join(&env.venv_home);
     std::fs::create_dir_all(&venv_dir).map_err(|e| e.to_string())?;
 
@@ -492,13 +513,7 @@ async fn py_env_setup_uv(
     cmd1.stdout(Stdio::piped()).stderr(Stdio::piped());
     no_window(&mut cmd1);
     task.route(&mut cmd1);
-    let mut child1 = cmd1.spawn().map_err(|e| format!("spawn uv venv: {}", e))?;
-    pipe_logs(&app, child1.stdout.take().unwrap(), "uv:log");
-    let said1 = pipe_said(&app, child1.stderr.take().unwrap(), "uv:err");
-    let st1 = waited(child1).await?;
-    if !st1.success() {
-        return Err(failed_saying("uv venv failed", said1));
-    }
+    run_set_up(app, going, &mut cmd1, "uv venv").await?;
 
     // 2) uv pip install --python <venv_py> -r requirements.lock --upgrade --no-deps
     let venv_py = venv_dir.join(&env.venv_python_rel);
@@ -520,22 +535,31 @@ async fn py_env_setup_uv(
     }
     no_window(&mut cmd2);
     task.route(&mut cmd2);
-    let mut child2 = cmd2.spawn().map_err(|e| format!("spawn uv pip: {}", e))?;
-    pipe_logs(&app, child2.stdout.take().unwrap(), "uv:log");
-    let said2 = pipe_said(&app, child2.stderr.take().unwrap(), "uv:err");
-    let st2 = waited(child2).await?;
-    if !st2.success() {
-        return Err(failed_saying("uv pip install failed", said2));
+    run_set_up(app, going, &mut cmd2, "uv pip install").await
+}
+
+/// A set-up's program run to its end - or until the set-up is stopped (setupstop.rs) - what it says going to the page
+/// as it comes; one that fails, `what` failed and the last it said (`failed_saying`).
+async fn run_set_up(app: &AppHandle, going: &setupstop::UnderWay, cmd: &mut Command, what: &str) -> Result<(), String> {
+    let mut said = None;
+    let ended = going
+        .run(cmd, |child| {
+            pipe_logs(app, child.stdout.take().unwrap(), "uv:log");
+            said = Some(pipe_said(app, child.stderr.take().unwrap(), "uv:err"));
+        })
+        .await
+        .map_err(|e| if e == setupstop::STOPPED { e } else { format!("{what}: {e}") })?;
+    match said {
+        Some(said) if !ended.success() => Err(failed_saying(&format!("{what} failed"), said)),
+        _ => Ok(()),
     }
-    task.finish(true);
-    Ok(())
 }
 
 /// Makes a pixi environment (pixienv.rs): pixi itself first, where it is
 /// not here; the manifest and lock Meno carries copied into its folder;
 /// `pixi install` from the lock as it is; and what activation sets, kept.
 #[tauri::command]
-async fn py_env_setup_pixi(app: AppHandle, payload: PyEnvInfo, net: State<'_, net::Net>) -> Result<(), String> {
+async fn py_env_setup_pixi(app: AppHandle, payload: PyEnvInfo, net: State<'_, net::Net>, setups: State<'_, setupstop::SetUps>) -> Result<(), String> {
     let env = validate_env_info(&payload)?;
     if !env.pixi {
         return Err("not a pixi environment".into());
@@ -543,7 +567,14 @@ async fn py_env_setup_pixi(app: AppHandle, payload: PyEnvInfo, net: State<'_, ne
     let label = if payload.label.is_empty() { "Setting up Python".to_string() } else { payload.label.clone() };
     // (kept to the hosts its consent named: pixi's releases, conda-forge, PyPI)
     let task = net.begin(&setup_purpose(&payload)?, &label, payload.hosts.clone())?;
-    let data = local_data_dir(&app)?;
+    let going = setups.begin(&payload.purpose);
+    let made = make_with_pixi(&app, &env, &task, &going).await;
+    set_up_ended(task, made)
+}
+
+/// `py_env_setup_pixi`, its task begun: each step until it is done or the set-up stopped.
+async fn make_with_pixi(app: &AppHandle, env: &ValidatedEnv, task: &net::TaskHandle, going: &setupstop::UnderWay) -> Result<(), String> {
+    let data = local_data_dir(app)?;
     let lock = plugin_path(&data, &env.lock)?;
     let manifest_from = lock.with_file_name("pixi.toml");
     let dir = data.join(&env.venv_home);
@@ -552,19 +583,16 @@ async fn py_env_setup_pixi(app: AppHandle, payload: PyEnvInfo, net: State<'_, ne
     std::fs::copy(&lock, dir.join("pixi.lock")).map_err(|e| format!("copying the lock: {e}"))?;
     let manifest = dir.join("pixi.toml");
     // (pixi itself, the first time: under the same task, the same consent)
-    let pixi = tools::ensure(&data, tools::Tool::Pixi, task.proxy_url()).await?;
+    let pixi = going.or_stopped(tools::ensure(&data, tools::Tool::Pixi, task.proxy_url())).await?;
 
     let mut install = pixienv::install_command(&pixi, &data, &manifest);
     install.stdout(Stdio::piped()).stderr(Stdio::piped());
     no_window(&mut install);
     task.route(&mut install);
-    let mut child = install.spawn().map_err(|e| format!("spawn pixi install: {e}"))?;
-    pipe_logs(&app, child.stdout.take().unwrap(), "uv:log");
-    let said = pipe_said(&app, child.stderr.take().unwrap(), "uv:err");
-    if !waited(child).await?.success() {
-        return Err(failed_saying("pixi install failed", said));
-    }
+    run_set_up(app, going, &mut install, "pixi install").await?;
 
+    // (what activation sets, asked of what is there: a moment, run to its end)
+    going.go_on()?;
     let mut hook = pixienv::activation_command(&pixi, &data, &manifest);
     no_window(&mut hook);
     task.route(&mut hook);
@@ -586,19 +614,7 @@ async fn py_env_setup_pixi(app: AppHandle, payload: PyEnvInfo, net: State<'_, ne
     let activation = pixienv::read_activation(&String::from_utf8_lossy(&out.stdout))?;
     let text = serde_json::to_string_pretty(&activation).map_err(|e| e.to_string())?;
     // (whole or not at all: one cut short would be taken for an environment made, and its worker run unactivated)
-    savefile::write_whole(&pixienv::activation_path(&dir), text.as_bytes()).map_err(|e| format!("keeping the activation: {e}"))?;
-    task.finish(true);
-    Ok(())
-}
-
-/// A child waited for off the commands' threads, which are few - a set-up's
-/// install takes minutes, and a command thread held that long holds up the
-/// others queued behind it.
-async fn waited(mut child: std::process::Child) -> Result<std::process::ExitStatus, String> {
-    tauri::async_runtime::spawn_blocking(move || child.wait())
-        .await
-        .map_err(|e| e.to_string())?
-        .map_err(|e| e.to_string())
+    savefile::write_whole(&pixienv::activation_path(&dir), text.as_bytes()).map_err(|e| format!("keeping the activation: {e}"))
 }
 
 // Pipe stdout/stderr from child processes to Tauri events. Reading is
@@ -1317,6 +1333,7 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(ProcState(Mutex::new(HashMap::new())))
         .manage(net::Net::default())
+        .manage(setupstop::SetUps::default())
         .manage(pagestop::PageStop::default())
         .manage(jobs::WorkerAwake::default())
         .manage(model::Models::new(Box::new(model::SystemKeys)))
@@ -1487,6 +1504,7 @@ pub fn run() {
             // uv + env
             py_env_python_path_uv,
             py_env_setup_uv,
+            setupstop::py_env_setup_stop,
             py_env_setup_pixi,
             py_env_remove,
             // the network: what goes out, and whether it may

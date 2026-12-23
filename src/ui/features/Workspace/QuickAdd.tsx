@@ -20,7 +20,7 @@ import { quickAddLeaves, typedIntoQuickAdd } from "./quickAddLeave";
 import type { CoordinateStructure } from "../../../lib/io/coordinates";
 import { pastedAs } from "./quickAddPaste";
 import { answersSaid, chemistryLine, faultInField, offerDone, enterDoes, fieldReadings, fieldRows, notDrawnSaid, quickAddAsk, quickAddClosed, readingParts, readingSaid, readSmiles, sendLookUp, type FieldReading, type GroupTyped, type LookUpUnderWay, type QuickAddAsk, type Refused, type TemplateTyped } from "./quickAddSmiles";
-import { useDownloads } from "../../../lib/pyEnv";
+import { useDownloads, useFetched } from "../../../lib/pyEnv";
 import { calcMadeWith, toggledPanel, type QuickPanel } from "./quickAddPanel";
 import { FormulaText } from "../../abbreviations/FormulaText";
 import { rolePlugin } from "../../../lib/roles/worker";
@@ -583,8 +583,10 @@ function SmilesField({
   const chem = useChem();
   // (the first start's card, where it sets chemistry up: said here too, as the card says it)
   const card = useFirstSetUp();
-  // (its files' share as they download: the worker's set-up's, or the card's plugin's while the card sets it up)
-  const share = useDownloads((d) => (chem.state === "setting-up" ? d[chem.id] : card.phase === "going" && card.plugin ? d[card.plugin.id] : undefined));
+  // (how far what it downloads has come: the worker's set-up's, or the card's plugin's while the card sets it up)
+  const comingFor = chem.state === "setting-up" ? chem.id : card.phase === "going" ? card.plugin?.id : undefined;
+  const share = useDownloads((d) => (comingFor ? d[comingFor] : undefined));
+  const fetched = useFetched((d) => (comingFor ? d[comingFor] : undefined));
   // (what the text reads as - offered only where the dictionary has it: a SMILES alone is drawn as it was - and which is chosen)
   const named = onNamed != null;
   // (a group - a ring's size, a group the dictionary has, a SMILES with its "*" - read by the same reader, named and offered as the
@@ -726,7 +728,7 @@ function SmilesField({
   const said = answers ? answersSaid(answers) : null;
   const nothingFound = said?.none ?? null;
   const lookupErrors = said?.errors ?? [];
-  const standing = !error && !needs ? chemistryLine(chem, share, card) : null;
+  const standing = !error && !needs ? chemistryLine(chem, share, card, fetched) : null;
   // (nothing here takes it as a name, and nothing reads it: the plugins online that look names up offered)
   const offerName = !!error && !needs && !!onFound && !fit.length && !readings.length;
   return (
