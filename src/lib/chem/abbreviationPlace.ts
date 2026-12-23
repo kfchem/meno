@@ -1,15 +1,29 @@
 import { layout2D, type Layout2D } from "../layout/engine";
 import type { LayoutInput } from "../layout/perceive";
-import { abbreviationStructure, bondedAbbreviationStructure } from "./abbreviations";
+import { bondsFromRight } from "../layout/names";
+import { abbreviationStructure, bondedAbbreviationStructure, reversedLabel } from "./abbreviations";
 import { contractGraph, contractionTrials, hiddenIn, type Contraction } from "./contract";
 import type { GroupStructure, StructureBond } from "./ligands";
 import { kekuleOrders } from "./kekulize";
 import { implicitHydrogens, valenceOrder, type AbbreviationStructure, type AtomChem } from "./molecule";
+import type { ValenceBond } from "./perception/hydrogens";
 import { readSmiles, type SmilesAtom } from "./smiles";
 import { movedBond } from "./structureBonds";
 import * as ownMath from "../ownMath";
 
 type P = { x: number; y: number };
+
+/** Where an atom a label is bonded to is, from the label's atom, and the bond to it: a single one where none is said. */
+export type WayOut = P & Partial<ValenceBond>;
+
+/** The ways out of the label `a` by those of `bonds` that are its own, in their order: `at`, the atom of an id. */
+export function waysOut(a: P & { id: number }, bonds: readonly (ValenceBond & { a: number; b: number })[], at: (id: number) => P | undefined): WayOut[] {
+  return bonds.flatMap((b) => {
+    const o = b.a === a.id ? at(b.b) : b.b === a.id ? at(b.a) : undefined;
+    if (!o) return [];
+    return [{ x: o.x - a.x, y: o.y - a.y, order: b.order, ...(b.dative ? { dative: true } : {}), ...(b.coordination ? { coordination: true } : {}), ...(b.hydrogen ? { hydrogen: true } : {}) }];
+  });
+}
 
 /**
  * The atoms an abbreviation stands for, placed: laid out by Meno's own
@@ -25,18 +39,36 @@ type P = { x: number; y: number };
  * has them. A pi system's star is set at its centre; a stereocentre is
  * drawn as Clean-up draws it, by the same engine. Nothing, for a label Meno
  * does not know.
+ *
+ * What the bonds out are counts too: the CH of CHPh has its one H on a
+ * double bond, on a single one and between two (`drawnAsSaid`).
  */
 export function placedAbbreviation(
   label: string,
-  neighbour: P | readonly P[] | null,
+  neighbour: WayOut | readonly WayOut[] | null,
   bondLength: number,
   goesOn = true,
 ): AbbreviationStructure | null {
-  // (bonded, a label that reads otherwise alone - NCS, an isothiocyanate bonded, N-chlorosuccinimide alone)
-  const bonded = neighbour != null && (!Array.isArray(neighbour) || neighbour.length > 0);
-  const s = (bonded ? bondedAbbreviationStructure(label) : null) ?? abbreviationStructure(label);
+  const s = labelRead(label, waysOf(neighbour));
   return s ? placedStructure(s, neighbour, bondLength, goesOn) : null;
 }
+
+/**
+ * The group a label drawn on these bonds stands for: as it is written, or,
+ * read outward from a bond on its right - PhHC, BocN, MeO2C - the group
+ * written the other way round. Only there: its bonded atom is the symbol at
+ * the bond's end (IUPAC GR-2.1.6), and NCO right of its bond is no cyanate.
+ * Null for a label Meno does not know.
+ */
+export function labelRead(label: string, ways: readonly WayOut[]): GroupStructure | null {
+  // (bonded, a label that reads otherwise alone - NCS, an isothiocyanate bonded, N-chlorosuccinimide alone)
+  const read = (text: string) => (ways.length ? bondedAbbreviationStructure(text) : null) ?? abbreviationStructure(text);
+  // (the one test of a label's side, the page's names' and the figure reader's)
+  return read(label) ?? (bondsFromRight(ways) ? read(reversedLabel(label)) : null);
+}
+
+/** The ways out of a label, one, several or none. */
+const waysOf = (neighbour: WayOut | readonly WayOut[] | null): readonly WayOut[] => (Array.isArray(neighbour) ? neighbour : neighbour ? [neighbour as WayOut] : []);
 
 /**
  * A structure laid out as `placedAbbreviation` lays out an abbreviation's: as the molecule it is part of, Clean-up's drawing of
@@ -46,8 +78,8 @@ export function placedAbbreviation(
  * makes with an H where it would be attached - no room is kept for a bond out that is not there (a tert-butyl alone is
  * isobutane, three methyls 120 degrees apart). Given none said (`null`: a group pictured by itself), its bond out goes on.
  */
-export function placedStructure(given: GroupStructure, neighbour: P | readonly P[] | null, bondLength: number, goesOn = true): AbbreviationStructure {
-  const s = drawnAsSaid(given);
+export function placedStructure(given: GroupStructure, neighbour: WayOut | readonly WayOut[] | null, bondLength: number, goesOn = true): AbbreviationStructure {
+  const s = drawnAsSaid(given, waysOf(neighbour));
   const out = Array.isArray(neighbour) && neighbour.length === 0 ? "none" : goesOn ? "on" : "end";
   return placedFrom(given, s, layout2D(inputFor(s, out)), neighbour, bondLength);
 }
@@ -164,7 +196,7 @@ function placedFrom(
   neighbour: P | readonly P[] | null,
   bondLength: number,
 ): AbbreviationStructure {
-  const around = (Array.isArray(neighbour) ? neighbour : neighbour ? [neighbour as P] : []).filter((d) => ownMath.hypot(d.x, d.y) > 1e-9);
+  const around = waysOf(neighbour).filter((d) => ownMath.hypot(d.x, d.y) > 1e-9);
   const stars = new Map((s.haptic ?? []).map((h) => [h.star, h.atoms]));
   const head = s.attach[0] ?? 0;
   const from = s.atoms.length;
@@ -313,8 +345,14 @@ type Said = SmilesAtom & Pick<AtomChem, "radical" | "valence">;
  * short and bonded to nothing outside (TEMPO's oxygen, a neutral Cp*'s
  * ring), and else keeps the valence it has (a carbene's carbon). With each
  * atom's H as drawn.
+ *
+ * `ways`, the bonds out as they are drawn, in order - those past the atoms
+ * it is attached by at the first of them - each a single one where none is
+ * given: an atom says its H, and its bonds take their orders beside them
+ * (CHPh on a double bond, in a chain). Bonds that leave no place for the H
+ * it says - CHPh2 on a double bond - take it, as they do of an atom drawn.
  */
-export function drawnAsSaid(s: GroupStructure): GroupStructure & { atoms: Said[]; hs: number[] } {
+export function drawnAsSaid(s: GroupStructure, ways: readonly Partial<ValenceBond>[] = []): GroupStructure & { atoms: Said[]; hs: number[] } {
   const atoms: Said[] = s.atoms.map((a) => ({ ...a }));
   const bonds: StructureBond[] = [...s.bonds];
   const sum = atoms.map(() => 0);
@@ -323,9 +361,13 @@ export function drawnAsSaid(s: GroupStructure): GroupStructure & { atoms: Said[]
     sum[b.a2] += valenceOrder(b, atoms[b.a2].el);
   }
   // (a bond out: a coordination bond where the atom lends its pair)
+  const singly = [...sum];
   s.attach.forEach((at, k) => {
-    sum[at] += s.lends?.[k] ? valenceOrder({ order: 1, coordination: true }, atoms[at].el) : 1;
+    const lent = s.lends?.[k] ? valenceOrder({ order: 1, coordination: true }, atoms[at].el) : null;
+    singly[at] += lent ?? 1;
+    sum[at] += lent ?? valenceOrder({ order: 1, ...ways[k] }, atoms[at].el);
   });
+  if (s.attach.length) for (const b of ways.slice(s.attach.length)) sum[s.attach[0]] += valenceOrder({ order: 1, ...b }, atoms[s.attach[0]].el);
   const outside = new Set(s.attach);
   // (a pi system's atom, bound face-on: one short is the ring's unpaired
   // electron - Cp* as a neutral ligand - drawn as the ring's circle is)
@@ -336,7 +378,8 @@ export function drawnAsSaid(s: GroupStructure): GroupStructure & { atoms: Said[]
     if (a.hs == null || a.el === "*") continue;
     const usual = implicitHydrogens(a.el, sum[i], a.charge ?? 0);
     if (a.hs > usual) {
-      for (let k = usual; k < a.hs; k++) {
+      // (more than it takes by single bonds, drawn; no more for a bond of a higher order)
+      for (let k = Math.max(usual, implicitHydrogens(a.el, singly[i], a.charge ?? 0)); k < a.hs; k++) {
         atoms.push({ el: "H", hs: 0 });
         bonds.push({ a1: i, a2: atoms.length - 1, order: 1 });
       }

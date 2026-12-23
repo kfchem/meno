@@ -244,7 +244,8 @@ What is put together from them is read by rule, not listed:
   any label is. Every bond to such a label is the atom's;
 - an atom written with its H, if it has any, and then the groups it
   carries, each one Meno names - its own, the user's, or one behind O, S
-  or NH - its other bonds the drawing's, as a ring's atom has two: SiHCOOH
+  or NH - its other bonds the drawing's, as a ring's atom has two, or one
+  double bond (CH3CH=CHPh: the H written is kept): SiHCOOH
   (or SiH(COOH)) an Si with an H and a carboxy group, SiMeOMe an Si with a
   methyl and a methoxy, CHCO2Me a CH with a methoxycarbonyl, NCO2Me an N
   with one (the maintainer, 2026-10-18: a ring's SiHCOOH was read as

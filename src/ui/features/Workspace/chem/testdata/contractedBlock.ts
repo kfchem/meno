@@ -198,3 +198,32 @@ export function bondedByNumbers(text: string): string {
   }
   return "";
 }
+
+/** The valences each element takes, lowest first: its hydrogens are what its bonds leave of the first that holds them. */
+const TAKES: Record<string, number[]> = { B: [3], C: [4], Si: [4], N: [3], P: [3, 5], O: [2], S: [2, 4, 6], F: [1], Cl: [1], Br: [1], I: [1] };
+
+/**
+ * The formula a molfile says by its own numbers, in Hill order: each atom's hydrogens the valence the file gives it less its bonds, or, where
+ * it gives none, what the first of its element's valences that holds them leaves. For atoms with no charge.
+ */
+export function formulaByNumbers(text: string): string {
+  const b = numbersOf(text);
+  const lines = text.split(/\r?\n/);
+  const v2 = lines.findIndex((l) => l.includes("V2000"));
+  const given = b.atoms.map((_, i) => {
+    if (v2 >= 0) return Number(lines[v2 + 1 + i].slice(48, 51)) || null;
+    const said = lines.filter((l) => l.startsWith(`M  V30 ${i + 1} ${b.atoms[i].el} `)).map((l) => /\bVAL=(-?\d+)/.exec(l)?.[1])[0];
+    return said ? Number(said) : null;
+  });
+  const count = new Map<string, number>();
+  const add = (el: string, n: number) => n && count.set(el, (count.get(el) ?? 0) + n);
+  b.atoms.forEach((a, i) => {
+    const bonds = b.bonds.reduce((t, x) => t + (x.a === i || x.b === i ? x.order : 0), 0);
+    add(a.el, 1);
+    // (a valence written 15, or -1, is none at all)
+    const valence = given[i] == null ? (TAKES[a.el]?.find((v) => v >= bonds) ?? bonds) : given[i] === 15 || given[i] === -1 ? 0 : given[i]!;
+    add("H", Math.max(0, valence - bonds));
+  });
+  const order = [...count.keys()].sort((x, y) => (x === "C" ? -2 : x === "H" ? -1 : x < y ? 0 : 1) - (y === "C" ? -2 : y === "H" ? -1 : y < x ? 0 : 1));
+  return order.map((el) => `${el}${count.get(el)! > 1 ? count.get(el) : ""}`).join("");
+}

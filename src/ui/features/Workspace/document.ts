@@ -11,7 +11,7 @@ import { numbersWith, type AtomNumberKind, type AtomNumbersShown } from "./utils
 import { groupsHolding, kindToShow, numbersSettled, type NumberGroup } from "./utils/drawnNumbers";
 import { createDocument, type DocumentStore } from "../../../lib/doc";
 import { bondChem, chemistry, setValenceOrder, type AtomChem } from "../../../lib/chem/molecule";
-import { heldAsItLies, placedAbbreviation, placedStructure } from "../../../lib/chem/abbreviationPlace";
+import { heldAsItLies, placedAbbreviation, placedStructure, waysOut } from "../../../lib/chem/abbreviationPlace";
 import { abbreviationStructure } from "../../../lib/chem/abbreviations";
 import type { GroupStructure } from "../../../lib/chem/ligands";
 import { isElementSymbol } from "../../../lib/roles/molblock";
@@ -37,6 +37,7 @@ import { joinedAdded, joinedStructures, joinsSettled, separatedStructures } from
 import { etaHeld } from "./chem/eta";
 import { wedgesHeld } from "./chem/drawing";
 import { heldSaying, heldWaysKept, saySame } from "./chem/heldGroup";
+import { labelsOutward } from "./chem/labelOutward";
 import { openAtLabel } from "./chem/openAtLabel";
 import { pickedSidesTurned } from "./chem/pickedSides";
 import { crossingsHeld, crossingsRemapped, gapsLaid, movingNow, orderedCrossing, withMarks, type LaidGaps } from "./chem/crossings";
@@ -849,6 +850,9 @@ export function relayout(doc: WorkspaceDocument, change: Relayout): WorkspaceDoc
     atoms.splice(0, atoms.length, ...said.atoms);
     bonds.splice(0, bonds.length, ...said.bonds);
   }
+  // (and a label written for a bond on its right, put on the other side of it, is written from its bond: chem/labelOutward)
+  const outward = labelsOutward(doc.model, { atoms, bonds });
+  if (outward !== atoms) atoms.splice(0, atoms.length, ...outward);
   // (a square-planar centre laid out with no arrangement given: marked "which donors are next to each other is not given", while
   // its neighbours lie round it as they do now - docs/LAYOUT-2D.md, *A metal with four bonds*)
   for (const [i, a] of atoms.entries()) {
@@ -933,13 +937,10 @@ export function expandAbbreviation(doc: WorkspaceDocument, id: number, group?: G
   if (!a) return doc;
   const touching = doc.model.bonds.filter((b) => b.a === id || b.b === id);
   const out = touching[0] ? atoms.find((x) => x.id === (touching[0].a === id ? touching[0].b : touching[0].a)) : undefined;
-  const now = out ? { x: out.x - a.x, y: out.y - a.y } : null;
+  const all = waysOut(a, touching, (n) => atoms.find((x) => x.id === n));
+  const now = out ? all[0] : null;
   // (laid out away from all the atom's bonds together - out of a ring, from a ring's atom, in the widest opening between its bonds - not on
   // along the first alone; bonded to nothing, as the molecule it makes alone: lib/chem/abbreviationPlace `placedStructure`)
-  const all = touching.flatMap((b) => {
-    const o = atoms.find((x) => x.id === (b.a === id ? b.b : b.a));
-    return o ? [{ x: o.x - a.x, y: o.y - a.y }] : [];
-  });
   const inward = all.length === 1 ? now : all;
   // (bonded to one atom that is bonded to nothing else - one atom itself, not a label for more - laid out as the molecule's end: a
   // tert-butyl on tert-butanol's O, four ends, the upright cross Clean-up draws, not a group's trident)
@@ -1021,7 +1022,7 @@ export function expandAbbreviation(doc: WorkspaceDocument, id: number, group?: G
   const asItLies: Model | null = a.abbrev && !group && free !== laid ? { atoms: atomsAt(laid), bonds: nextBonds } : null;
   const turned: Model = { atoms: atomsAt(free), bonds: nextBonds };
   const drawn = asItLies && !saySame(asItLies, turned, id) ? asItLies : turned;
-  return { ...doc, nextId, model: a.abbrev && !group ? drawn : openAtLabel(drawn, touching.map((b) => b.id)), expanded: ids };
+  return { ...doc, nextId, model: (a.abbrev && !group) || touching.length > 1 ? drawn : openAtLabel(drawn, touching.map((b) => b.id)), expanded: ids };
 }
 
 /**

@@ -14,7 +14,6 @@ import { isMetal, squarePlanarMetal, type Arranged } from "../../../../lib/layou
 import { implicitHydrogens, valencesAt } from "../../../../lib/chem/molecule";
 import { ARRANGED, arrangementAs } from "../utils/arrangement";
 import { readStereo } from "../../../../lib/layout/drawn";
-import { bondsFromRight } from "../../../../lib/layout/names";
 import { saidOf } from "../../../../lib/chem/perception/stereo/compare";
 import { keepsAny, keptAsDrawn, keptReading } from "../configuration/kept";
 import { recognisedSaid } from "../../../../lib/chem/perception/projection/depth";
@@ -23,8 +22,7 @@ import type { Model } from "../store/types";
 import { drawingOf, readAs, undrawnHydrogens } from "./drawing";
 import { ofTheStructure } from "../../../../lib/chem/perception/graph";
 import { piSystems, unreadWedges } from "./engineLayout";
-import { heldAsItLies, placedAbbreviation } from "../../../../lib/chem/abbreviationPlace";
-import { reversedLabel } from "../../../../lib/chem/abbreviations";
+import { heldAsItLies, placedAbbreviation, waysOut } from "../../../../lib/chem/abbreviationPlace";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { isElementSymbol } from "../../../../lib/roles/molblock";
 import { lentForm } from "../../../../lib/chem/perception/lentBond";
@@ -169,7 +167,8 @@ export function withGroups(input: IdentityInput, part: Model): IdentityInput {
  * read from where atoms are, and turned whole a group's say the same. A
  * label Meno does not know stays as it is. A double bond into a label -
  * NBoc on a C=N - states no E or Z: the label shows no side, and the group
- * lies on one only because it has to lie somewhere; but a group the label
+ * lies on one only because it has to lie somewhere; but where the label has
+ * another bond drawn, that bond shows the side, and a group the label
  * holds as it was drawn (`abbrev`) keeps the side it was drawn on, turned
  * with its bond as *Expand abbreviation* turns it. `from`,
  * where given, is told each atom drawn out of a label, by its id, the
@@ -180,7 +179,7 @@ export function labelsDrawnOut(part: Model, from?: Map<number, number>): Model {
   let next = -1;
   const atoms: Model["atoms"] = [];
   const bonds: Model["bonds"] = [...part.bonds];
-  // (the atoms a label Meno has the group of was drawn out at)
+  // (the atoms a label Meno has the group of was drawn out at, bonded there by one bond)
   const laidOut = new Set<number>();
   for (const a of part.atoms) {
     const bond = part.bonds.find((b) => b.a === a.id || b.b === a.id);
@@ -194,26 +193,15 @@ export function labelsDrawnOut(part: Model, from?: Map<number, number>): Model {
         continue;
       }
     }
-    // (a group's label as read outward from a bond on its right - MeO, AcO, HO2C - the group written the other way: only there, its
-    //  bonded atom the symbol at the bond's end (IUPAC GR-2.1.6) - NCO right of its bond is no cyanate)
-    const placed = (text: string) => {
-      const q = placedAbbreviation(text, other ? { x: other.x - a.x, y: other.y - a.y } : null, NOMINAL_BOND_LENGTH);
-      return q?.atoms.length ? q : null;
-    };
-    // (the one test of a label's side, the page's names' and the figure reader's: its bonds come in from the right)
-    const fromRight = bondsFromRight(
-      part.bonds.flatMap((b) => (b.a === a.id ? [b.b] : b.b === a.id ? [b.a] : [])).flatMap((id) => {
-        const n = part.atoms.find((x) => x.id === id);
-        return n ? [{ x: n.x - a.x, y: n.y - a.y }] : [];
-      }),
-    );
-    const s = a.abbrev ? heldAsItLies(a.abbrev, other && { x: other.x - a.x, y: other.y - a.y }) : isElementSymbol(a.el) ? null : (placed(a.el) ?? (fromRight ? placed(reversedLabel(a.el)) : null));
+    // (its bonds out, as the file writer hands them on: lib/chem/molWriter `prepared`)
+    const ways = waysOut(a, part.bonds, (id) => part.atoms.find((x) => x.id === id));
+    const s = a.abbrev ? heldAsItLies(a.abbrev, other && { x: other.x - a.x, y: other.y - a.y }) : isElementSymbol(a.el) ? null : placedAbbreviation(a.el, ways.length > 1 ? ways : (ways[0] ?? null), NOMINAL_BOND_LENGTH);
     if (!s?.atoms.length) {
       atoms.push(a);
       continue;
     }
     const head = s.attach[0] ?? 0;
-    if (!a.abbrev) laidOut.add(a.id);
+    if (!a.abbrev && ways.length === 1) laidOut.add(a.id);
     const ids = s.atoms.map((_, k) => (k === head ? a.id : next--));
     // (each bond out from the atom it leaves by, in the order of the bonds: a residue between two amides, from its N and from its C=O)
     let way = 0;

@@ -19,7 +19,9 @@ describe("a pseudohalide's label, read outward from its bond: its first symbol b
   });
 
   it("CN, OCN and SCN bonded are a nitrile, a cyanate and a thiocyanate, as before - and NC is no label: typed, it is kept as CN", () => {
-    expect(read("NC")).toBeNull();
+    expect(placedAbbreviation("NC", { x: -1.5, y: 0 }, 1.5)).toBeNull();
+    // (left of its bond, read outward from it: the nitrile written the other way round)
+    expect(read("NC")).toEqual({ atoms: ["C", "N"], bonded: ["C"] });
     expect(read("CN")).toEqual({ atoms: ["C", "N"], bonded: ["C"] });
     expect(read("OCN")).toEqual({ atoms: ["O", "C", "N"], bonded: ["O"] });
     expect(read("SCN")).toEqual({ atoms: ["S", "C", "N"], bonded: ["S"] });

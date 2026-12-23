@@ -3,8 +3,7 @@
  * *Expand abbreviation* draws it out as. What a layout of a whole structure is held to (./cleanUp `drawnAfresh`): it moves atoms and
  * writes groups by name, and the compound stays the one it was - as its stereochemistry does (./engineLayout `relayoutFrom`).
  */
-import { drawnAsSaid } from "../../../../lib/chem/abbreviationPlace";
-import { abbreviationStructure, bondedAbbreviationStructure } from "../../../../lib/chem/abbreviations";
+import { drawnAsSaid, labelRead, waysOut } from "../../../../lib/chem/abbreviationPlace";
 import { chemistry } from "../../../../lib/chem/molecule";
 import { etaBondedAtomByAtom } from "../../../../lib/layout/perceive";
 import { isElementSymbol } from "../../../../lib/roles/molblock";
@@ -38,8 +37,10 @@ function labelsAsAtoms(m: Drawing): Read {
   //  praseocene's Pr, from a file or a SMILES - is that element, as everywhere on the page; a Pr typed for propyl holds its group)
   const groupOf = (a: Model["atoms"][number]) => {
     if (a.abbrev || a.el === "*" || isElementSymbol(a.el)) return a.abbrev ?? null;
-    const known = (on.has(a.id) ? bondedAbbreviationStructure(a.el) : null) ?? abbreviationStructure(a.el);
-    return known ? drawnAsSaid(known) : null;
+    // (on its bonds as they are drawn, as the file writer reads it: PhHC left of its bond, the H of CHPh on a double one)
+    const ways = waysOut(a, m.bonds, (id) => at.get(id));
+    const known = labelRead(a.el, ways);
+    return known ? drawnAsSaid(known, ways) : null;
   };
   const groups = new Map(
     m.atoms.flatMap((a) => {

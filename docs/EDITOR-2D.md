@@ -5352,6 +5352,21 @@ lipids each have their own way of being drawn, which it should know.
      *Drawn out* writes nothing; *Kept as written* writes nothing and
      keeps every label already there.
 
+     **What a label says of its first atom.** A label is read outward from
+     its bond, and the atom at the bond's end has the H the label writes
+     there: the CH of CHPh, CHCO2Me or CHCN has one, on a double bond, on
+     a single one and between two (`lib/chem/abbreviationPlace.ts`,
+     `drawnAsSaid`, which is handed the orders of the label's bonds). An
+     atom whose bonds and H's do not fill its valence stays one bond
+     short, as it is drawn: CHPh at the end of a single bond. H's that
+     its bonds leave no place for are not kept: CHPh2 on a double bond is
+     CPh2 there. Left of its bond the group is written the other way
+     round - PhHC, BocN, MeO2C - and is the same group (`labelRead`);
+     right of its bond PhHC is no label Meno knows, and stays the words
+     it is. Every place that reads a label takes it from here: *Copy as
+     SMILES*, the identity, the formula, *Expand abbreviation*, a file and
+     what is made in 3D.
+
      **What a label does not say.** NBoc written on a C=N by hand, or read
      from a file, shows no side of that double bond, so nobody has stated
      its E or Z. Its atoms have to lie somewhere where the group is read
@@ -5360,7 +5375,9 @@ lipids each have their own way of being drawn, which it should know.
      shown (`chem/identityOf.ts`, `labelsDrawnOut`); and where the label
      is drawn out - *Expand abbreviation*, or a Clean-up that draws it out
      - the bond is marked open, as every double bond whose E or Z is not
-     stated is (`chem/openAtLabel.ts`). A group that was drawn and then
+     stated is (`chem/openAtLabel.ts`). A label with a second bond drawn -
+     the NMe of an iminium - does show the side, by that bond, and it is
+     kept. A group that was drawn and then
      contracted, or that a file gives with its atoms' places, is held by
      its label as it was drawn, and its bond is not marked.
 

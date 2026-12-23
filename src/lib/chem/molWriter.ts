@@ -1,7 +1,7 @@
 import { NOMINAL_BOND_LENGTH } from "./acs";
 import { wedgeNarrowAtom } from "./layout2d";
-import { abbreviationOf, abbreviationStructure } from "./abbreviations";
-import { heldAsItLies, placedAbbreviation } from "./abbreviationPlace";
+import { abbreviationStructure } from "./abbreviations";
+import { heldAsItLies, placedAbbreviation, waysOut } from "./abbreviationPlace";
 import { COORDINATION_BOND, type AbbreviationStructure, type AtomChem, type BondChem, type SgroupMark } from "./molecule";
 import { ladderElement, valenceCounts, valencesAt, type CountedAtom, type CountedBond, type Radical } from "./perception/hydrogens";
 import { overBonded, type OverBond } from "./perception/overBonded";
@@ -182,18 +182,13 @@ function prepared(model: WriterModel): { model: WriterModel; sups: Sup[]; aliase
     if ((ELEMENT_SYMBOLS.has(a.el) && !a.abbrev && !bondless && !variable) || RESERVED.has(a.el) || a.list) continue;
     const first = touching[0] ? byId.get(touching[0].a === a.id ? touching[0].b : touching[0].a) : undefined;
     // (bonded more than once - an NMe in a chain - laid out away from all its bonds, as a drawn substituent is)
-    const toward = touching.flatMap((b) => {
-      const o = byId.get(b.a === a.id ? b.b : b.a);
-      return o ? [{ x: o.x - a.x, y: o.y - a.y }] : [];
-    });
+    const toward = waysOut(a, touching, (id) => byId.get(id));
     // (a label on a metal that names a ligand bound so - Cp, allyl, CO - written out as bound: lib/chem/boundLigand)
     const bound = !a.abbrev && touching.length === 1 && first && isMetal(first.el) ? boundLigandStructure(a.el, { x: first.x - a.x, y: first.y - a.y }) : null;
     const structure: AbbreviationStructure | null =
       (a.abbrev && heldAsItLies(a.abbrev, first && { x: first.x - a.x, y: first.y - a.y })) ??
       bound ??
-      (abbreviationOf(a.el)
-        ? placedAbbreviation(a.el, toward.length > 1 ? toward : first ? { x: first.x - a.x, y: first.y - a.y } : null, NOMINAL_BOND_LENGTH)
-        : null);
+      placedAbbreviation(a.el, toward.length > 1 ? toward : (toward[0] ?? null), NOMINAL_BOND_LENGTH);
     if (!structure || !structure.atoms.length) {
       aliases.set(a.id, a.el);
       continue;
