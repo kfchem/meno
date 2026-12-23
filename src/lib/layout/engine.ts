@@ -37,7 +37,7 @@ import { LABEL_CLEARANCE, landingOf } from "./labelsRead";
 import { isMetal, key, METAL_BOND, orderOf, perceive, threeRingTip, type LayoutInput, type Molecule, type RingSystem } from "./perceive";
 import { drawnAcross, extendRingSystem, isMacrocycle, largeRingHolds, MACROCYCLE, metalHub, misshapen, narrowGap, placeRingSystem, regularize, ringSystemVariants, roundFromSmall } from "./ringSystem";
 import { bridgeAcross } from "./bridge";
-import { cageFlat } from "./cageFlat";
+import { cageFlat, offLatticeBy } from "./cageFlat";
 import { bridgesInside, insideBridges, insideDepth, insideExits, insideUnits, mainRingIndex, onMainRings, setInside, type BridgeInside, type HeldExit } from "./bridgeInside";
 import { drawnByClass, ringStood } from "./ringClasses";
 import { longSideChains, longSideChainsLaid } from "./longSideChain";
@@ -1944,6 +1944,13 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
     // a crown stood on a mirror line, and a bare ring of twelve or fourteen as its preferred outline stands (`ringStood`)
     const stood = lift || fixed(piece) ? null : ringStood(mol, piece, (a) => best.pos.get(a)!);
     if (stood && Math.abs(stood.turn) > 1e-9) turnSide(best.pos, piece, stood.centre, stood.turn);
+    // (a cage laid flat stands as its fused rings do: a large ring closed round it may leave them a little off the lattice, another
+    // ring of it on - the intricate part of the drawing is the one set straight)
+    if (sided.length && !lift && !fixed(piece)) {
+      const { ring } = sided[0];
+      const turn = ring.length === 6 ? offLatticeBy(ring, (a) => best.pos.get(a)!) : 0;
+      if (Math.abs(turn) > 1e-9) turnSide(best.pos, piece, best.pos.get(ring[0])!, turn);
+    }
     const xs = piece.map((a) => best.pos.get(a)!.x);
     const ys = piece.map((a) => best.pos.get(a)!.y);
     // a bond and a half of paper between one piece's ink and the next's:

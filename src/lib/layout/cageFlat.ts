@@ -186,14 +186,16 @@ function measureOf(mol: Molecule, { base, shared, path, bridges }: Plan): Measur
   return { atoms, free: atoms.map((_, i) => i).slice(base.length), bonds, outline, letter: atoms.map((a) => mol.el[a] !== "C"), corners, near };
 }
 
-/** How long a bridge's bond is wanted, a little more than a bond: it is seen aslant. */
-const BRIDGE_BOND = 1.1;
+/** How long the outline's bonds and a bridge's are wanted, a little more than a bond: room for what is inside. */
+const [OUTLINE_BOND, BRIDGE_BOND] = [1.05, 1.1];
 /** The corner wanted of the outline, in radians: between a hexagon's and an octagon's. */
 const CORNER = (125 * Math.PI) / 180;
 /** How far apart two atoms not bonded are kept, and two letters. */
 const [ATOMS_APART, LETTERS_APART] = [0.85, 1];
 /** How far a bare atom and a letter are kept from a bond not theirs. */
 const [ATOM_OFF_BOND, LETTER_OFF_BOND] = [0.45, 0.55];
+/** How far from a bare atom and from a letter, along a bond, another bond may cross it: the wedge under the crossing is seen on both its sides. */
+const [ATOM_OFF_CROSSING, LETTER_OFF_CROSSING] = [0.45, 0.85];
 /** The narrowest two bonds may leave one atom without cost, in radians. */
 const NARROW = (42 * Math.PI) / 180;
 
@@ -205,8 +207,8 @@ function costOf(m: Measure, P: Float64Array): number {
   const len = (i: number, j: number) => Math.sqrt(ownMath.sq(P[2 * i] - P[2 * j]) + ownMath.sq(P[2 * i + 1] - P[2 * j + 1]));
   const lens = m.bonds.map(({ a, b }) => len(a, b));
   m.bonds.forEach(({ kind }, k) => {
-    if (kind === "outline") cost += 6 * ownMath.sq(lens[k] - 1);
-    else if (kind === "bridge") cost += 1.2 * ownMath.sq(lens[k] - BRIDGE_BOND) + 20 * under(lens[k], 0.85);
+    if (kind === "outline") cost += 4 * ownMath.sq(lens[k] - OUTLINE_BOND);
+    else if (kind === "bridge") cost += 1.2 * ownMath.sq(lens[k] - BRIDGE_BOND) + 20 * under(lens[k], 1);
   });
   // the outline's corners even
   const n = m.outline.length;
@@ -257,7 +259,7 @@ function costOf(m: Measure, P: Float64Array): number {
     const [ux, uy, vx, vy] = [P[2 * p.b] - P[2 * p.a], P[2 * p.b + 1] - P[2 * p.a + 1], P[2 * q.b] - P[2 * q.a], P[2 * q.b + 1] - P[2 * q.a + 1]];
     cost += 40 * ownMath.sq(1 - Math.abs(ux * vy - uy * vx) / (lens[k] * lens[l]));
     for (const [along, b, long] of [[s, p, lens[k]], [t, q, lens[l]]] as const) {
-      cost += 15 * under(along * long, m.letter[b.a] ? 0.6 : 0.4) + 15 * under((1 - along) * long, m.letter[b.b] ? 0.6 : 0.4);
+      cost += 15 * under(along * long, m.letter[b.a] ? LETTER_OFF_CROSSING : ATOM_OFF_CROSSING) + 15 * under((1 - along) * long, m.letter[b.b] ? LETTER_OFF_CROSSING : ATOM_OFF_CROSSING);
     }
   }
   return cost;
@@ -404,6 +406,13 @@ function finished(mol: Molecule, sys: RingSystem, plan: Plan, laid: ReadonlyMap<
     depth.forEach((d, a) => depth.set(a, d && -d));
   }
   return { pos, depth, marks, facing: over.length ? plan.base : null, crossings: over.length, cost };
+}
+
+/** How far, the least way, a flat cage's base as drawn is to be turned for its bonds to lie on the page's lattice (six ways round, and between them), in radians. */
+export function offLatticeBy(ring: readonly number[], at: (a: number) => Point): number {
+  const [p, q] = [at(ring[0]), at(ring[1])];
+  const t = ownMath.atan2(q.y - p.y, q.x - p.x);
+  return (Math.PI / 6) * Math.round(t / (Math.PI / 6)) - t;
 }
 
 /** Twice the area `ring` runs round as laid: more than nothing where it runs counterclockwise. */
