@@ -46,11 +46,12 @@ export function labelsLanding(
   id: (i: number) => string = String,
   within = LANDS_WITHIN,
   of?: ReadonlySet<number>,
+  onLabels = LANDS_WITHIN,
 ): Set<string> {
   const { drawnAtoms, drawnBonds } = drawnOf(atoms, bonds);
   const labels = buildTextLabels(drawnAtoms, OPTIONS, drawnBonds);
   const drawn = buildAllPrimitives(drawnAtoms, drawnBonds, OPTIONS, ZOOM, labels);
-  return landed(labels, drawn, new Map(bonds.map((b, k) => [tag(k), [b.a, b.b] as const])), id, within, of);
+  return landed(labels, drawn, new Map(bonds.map((b, k) => [tag(k), [b.a, b.b] as const])), id, within, of, onLabels);
 }
 
 /**
@@ -206,6 +207,7 @@ function landed(
   id: (i: number) => string,
   within: number,
   of?: ReadonlySet<number>,
+  onLabels = LANDS_WITHIN,
 ): Set<string> {
   const out = new Set<string>();
   const L = NOMINAL_BOND_LENGTH;
@@ -248,9 +250,9 @@ function landed(
     }
     for (const [b, others] of glyphs) {
       if (of) break;
-      if (b <= a || apart(all, whole.get(b)!, LANDS_WITHIN)) continue;
+      if (b <= a || apart(all, whole.get(b)!, onLabels)) continue;
       const theirs = boxes.get(b)!;
-      if (hulls.some((h, i) => others.some((o, j) => !apart(own[i], theirs[j], LANDS_WITHIN) && shapesApart(h, o) < LANDS_WITHIN))) out.add([id(a), id(b)].sort().join("~"));
+      if (hulls.some((h, i) => others.some((o, j) => !apart(own[i], theirs[j], onLabels) && shapesApart(h, o) < onLabels))) out.add([id(a), id(b)].sort().join("~"));
     }
   }
   return out;
@@ -270,6 +272,7 @@ export function landingOf(
   reads?: readonly ("left" | "right" | undefined)[],
   within = LANDS_WITHIN,
   of?: ReadonlySet<number>,
+  onLabels = LANDS_WITHIN,
 ): Set<string> {
   const n = atoms.length;
   const read: ReadAtom[] = atoms.map((a, i) => ({
@@ -294,7 +297,7 @@ export function landingOf(
     if (k >= 0) drawnBonds[k] = { ...drawnBonds[k], stereo: w.stereo, narrow: w.from };
   }
   const name = (i: number) => (i < n ? String(i) : `H${stereo.hydrogens[i - n].on}`);
-  return of ? labelsLandingNear(read, drawnBonds, of, name, within) : labelsLanding(read, drawnBonds, name, within);
+  return of ? labelsLandingNear(read, drawnBonds, of, name, within) : labelsLanding(read, drawnBonds, name, within, undefined, onLabels);
 }
 
 /**

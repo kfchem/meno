@@ -15,7 +15,8 @@
  * (D) an atom of an envelope seen from the side alone, its group's first bond leaving it the clearest way - that bond plain, read by the
  * drawing's depth as a chair's groups are, where that reading says the centre as it is; (B) every other centre with a group - its group
  * leaves the cage the clearest way, on a wedge or hashes chosen so that the mark, read flat as any wedge is read, says the centre as it
- * is. The layout (engine `layoutSystem`) chooses among the drawings offered by what hangs from them, and takes the result only where it
+ * is; (F), read more widely (`widerReading`), a bridgehead with none of these whose partner across the bridges has one - the rings can be
+ * joined one way only. The layout (engine `layoutSystem`) chooses among the drawings offered by what hangs from them, and takes the result only where it
  * has no fault (engine `ruleFaults`); anything else is drawn as before.
  */
 import { insidePolygon, segmentsCross, type Point } from "./geometry";
@@ -46,8 +47,8 @@ import {
 import { SEEN_OFFERED, SEEN_TRIED, seenDrawings } from "./cageSeen";
 import * as ownMath from "../ownMath";
 
-/** How a stereocentre of a system drawn by forms is read (the module's comment): A, B, C, D, or none. */
-export type CentreMeans = "A" | "B" | "C" | "D" | "E" | "none";
+/** How a stereocentre of a system drawn by forms is read (the module's comment): A, B, C, D, E (its bonds in the system alone, `cageSeen`), F, or none. */
+export type CentreMeans = "A" | "B" | "C" | "D" | "E" | "F" | "none";
 
 /** How far apart, in degrees, a chair form's atom's two free positions must stand for its groups to be read by their positions. */
 const POSITIONS_APART_DEG = 24;
@@ -264,6 +265,12 @@ function leastSquares(rows: { c: Map<number, number>; r: number; w: number }[], 
   return x;
 }
 
+/**
+ * Whether forms are read more widely than they were at first (engine `byWiderReading`): a bridgehead shown by its partner (F) counts as
+ * shown, and two labels one above the other as apart once they do not touch. `could`: whether a view was let go that this would have kept.
+ */
+export const widerReading = { on: false, could: false };
+
 /** The drawings found for the systems drawn last, by the molecule and the system's atoms: found once, however often the layout asks. */
 const viewsFound = new Map<string, CageView | null>();
 
@@ -274,11 +281,11 @@ const viewsFound = new Map<string, CageView | null>();
  */
 export function formsView(mol: Molecule, given: RingSystem): CageView | null {
   const key = `${contentOf(mol)}#${[...given.atoms].sort((p, q) => p - q).join(",")}`;
-  if (viewsFound.has(key)) return viewsFound.get(key)!;
-  const view = hopeful(findFormsView(mol, given));
+  if (viewsFound.has(key)) return hopeful(viewsFound.get(key)!);
+  const view = findFormsView(mol, given);
   viewsFound.set(key, view);
   if (viewsFound.size > KEPT_SOLIDS) viewsFound.delete(viewsFound.keys().next().value!);
-  return view;
+  return hopeful(view);
 }
 
 /**
@@ -289,11 +296,36 @@ export function formsView(mol: Molecule, given: RingSystem): CageView | null {
 function hopeful(found: CageView | null): CageView | null {
   if (!found) return null;
   const all = (found as CageView & { views?: CageView[] }).views ?? [found];
-  const left = all.filter((v) => v.rule && !v.rule.forms.some((f) => /other/.test(f.kind)) && !v.rule.read.some((r) => r.how === "none"));
+  const formed = all.filter((v) => v.rule && !v.rule.forms.some((f) => /other/.test(f.kind)) && !v.rule.read.some((r) => r.how === "none"));
+  const left = widerReading.on ? formed : formed.filter((v) => !v.rule!.read.some((r) => r.how === "F"));
+  if (left.length < formed.length) widerReading.could = true;
   if (!left.length) return null;
   if (left.length === all.length) return found;
   const first = left[0] as CageView & { views?: CageView[] };
   return { ...first, views: left } as CageView;
+}
+
+/** The most atoms round a bicycle's two larger bridges for its bridgeheads to be tied to each other: larger, one may point into the cage. */
+const TIED_ROUND = 8;
+
+/**
+ * The bridgeheads tied to atom `a`: two small rings of the system that share a path of three atoms or more are a bicycle, the path's ends
+ * its bridgeheads, and where the ring round the two is small as well (`TIED_ROUND`) only one of the two configurations of the one can be
+ * built with the other's.
+ */
+export function bridgeheadsWith(mol: Molecule, sys: RingSystem, a: number): number[] {
+  const rings = sys.rings.map((r) => mol.rings[r]).filter((r) => r.includes(a) && r.length <= TIED_ROUND);
+  const tied = new Set<number>();
+  rings.forEach((r, k) => {
+    for (const q of rings.slice(k + 1)) {
+      const shared = r.filter((x) => q.includes(x));
+      if (shared.length < 3 || r.length + q.length - 2 * shared.length + 2 > TIED_ROUND) continue;
+      // (an end of the shared path: one of its two neighbours in the ring shared, the other not)
+      const ends = shared.filter((x) => mol.neighbours[x].filter((y) => shared.includes(y)).length === 1);
+      if (ends.length === 2 && ends.includes(a)) tied.add(ends[0] === a ? ends[1] : ends[0]);
+    }
+  });
+  return [...tied];
 }
 
 /** The faults of a drawing that no setting of the rest of its groups takes away: a group's first bond across another bond, its first atom on an atom or on a bond. */
@@ -333,11 +365,11 @@ const AXIAL_WITHIN_DEG = 25;
  */
 export function seenFormsView(mol: Molecule, given: RingSystem, fewerThan: number): CageView | null {
   const key = `seen<${fewerThan}#${contentOf(mol)}#${[...given.atoms].sort((p, q) => p - q).join(",")}`;
-  if (viewsFound.has(key)) return viewsFound.get(key)!;
-  const view = hopeful(findFormsView(mol, given, true, fewerThan));
+  if (viewsFound.has(key)) return hopeful(viewsFound.get(key)!);
+  const view = findFormsView(mol, given, true, fewerThan);
   viewsFound.set(key, view);
   if (viewsFound.size > KEPT_SOLIDS) viewsFound.delete(viewsFound.keys().next().value!);
-  return view;
+  return hopeful(view);
 }
 
 function findFormsView(mol: Molecule, given: RingSystem, asSeen = false, fewerThan = Infinity): CageView | null {
@@ -1124,6 +1156,12 @@ function findFormsView(mol: Molecule, given: RingSystem, asSeen = false, fewerTh
       if (mol.tetra.has(a)) read.push({ atom: a, ...means.get(a)! });
     });
     placeMarkedGroups();
+    // (F: a bridgehead no other way shown whose partner across the bridges is: the rings can be joined one way only, so the one says the
+    // other)
+    for (const r of read) {
+      if (r.how !== "none") continue;
+      if (bridgeheadsWith(mol, sys, r.atom).some((b) => read.some((q) => q.atom === b && q.how !== "none" && q.how !== "F"))) r.how = "F";
+    }
     // Each centre to be marked: its groups set free of the solid's directions, by the keys of `keysOf` in order; its mark, a wedge or
     // hashes, the one that reads as the centre is both flat and with the drawing's depth (`depthThatReads`)
     function placeMarkedGroups(): void {
@@ -1131,8 +1169,8 @@ function findFormsView(mol: Molecule, given: RingSystem, asSeen = false, fewerTh
       const boxAt = (p: Point, el: string, hs: number, bondDirs: Point[]) => {
         if (el === "C") return null;
         const sx = bondDirs.reduce((t, v) => t + v.x, 0);
-        const h = hs > 0;
-        return { x0: p.x - 0.24 - (h && sx > 0 ? 0.42 : 0), x1: p.x + 0.24 + (h && sx <= 0 ? 0.42 : 0), y0: p.y - 0.27, y1: p.y + 0.27 };
+        const h = hydrogensWide(hs);
+        return { x0: p.x - 0.24 - (sx > 0 ? h : 0), x1: p.x + 0.24 + (sx <= 0 ? h : 0), y0: p.y - 0.27, y1: p.y + 0.27 };
       };
       const ringBoxes = atoms.flatMap((a, j) => {
         if (!sysLabel(j)) return [];
@@ -1355,6 +1393,9 @@ function findFormsView(mol: Molecule, given: RingSystem, asSeen = false, fewerTh
 /** A fault of a drawing by forms (`formFaults`): what it is, and the atoms it concerns. */
 export type FormFault = { kind: string; atoms: number[] };
 
+/** How wide a label's hydrogens are written, in bond lengths: the H, and the number after it where there are two or more. */
+const hydrogensWide = (hs: number): number => (hs > 1 ? 0.66 : hs > 0 ? 0.42 : 0);
+
 /** The margin round a label's letters within which a bond or another label touches it, in bond lengths. */
 const LABEL_MARGIN = 0.06;
 /**
@@ -1415,13 +1456,13 @@ export function formFaults(
     const p = P(a);
     let sx = 0;
     for (const b of mol.neighbours[a]) if (set.has(b)) sx += P(b).x - p.x;
-    const h = mol.hs[a] > 0;
+    const h = hydrogensWide(mol.hs[a]);
     // (a label is clear only with a margin round its letters: touching counts)
     const w = 0.24 + LABEL_MARGIN;
     const hy = 0.27 + LABEL_MARGIN;
     // the H to the side away from the bonds (left where they go right)
-    const x0 = p.x - w - (h && sx > 0 ? 0.42 : 0);
-    const x1 = p.x + w + (h && sx <= 0 ? 0.42 : 0);
+    const x0 = p.x - w - (sx > 0 ? h : 0);
+    const x1 = p.x + w + (sx <= 0 ? h : 0);
     return { x0, x1, y0: p.y - hy, y1: p.y + hy };
   };
   const labels = here.filter((a) => mol.el[a] !== "C");
@@ -1491,7 +1532,12 @@ export function formFaults(
       const B = boxes.get(labels[j])!;
       if (A.x0 < B.x1 && B.x0 < A.x1 && A.y0 < B.y1 && B.y0 < A.y1) faults.push({ kind: "label on a label", atoms: [labels[i], labels[j]] });
       // (and two labels whose letters stand nearer than LABELS_APART read as one word - two OH side by side as "OHOH")
-      else if (Math.max(A.x0 - B.x1, B.x0 - A.x1, A.y0 - B.y1, B.y0 - A.y1) + 2 * LABEL_MARGIN < LABELS_APART)
+      // (side by side, that is: one above the other they are two lines, and only touching counts)
+      else if (
+        widerReading.on
+          ? A.y0 < B.y1 && B.y0 < A.y1 && Math.max(A.x0 - B.x1, B.x0 - A.x1) + 2 * LABEL_MARGIN < LABELS_APART
+          : Math.max(A.x0 - B.x1, B.x0 - A.x1, A.y0 - B.y1, B.y0 - A.y1) + 2 * LABEL_MARGIN < LABELS_APART
+      )
         faults.push({ kind: "labels too near to read apart", atoms: [labels[i], labels[j]] });
     }
   let crossings = 0;
