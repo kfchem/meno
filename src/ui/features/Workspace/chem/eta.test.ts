@@ -11,9 +11,8 @@ import type { Bond, Model } from "../store/types";
 import { editorModelOf } from "../utils/io";
 import { inBox } from "../utils/selection";
 import { startStroke, strokeTarget } from "../utils/stroke";
-import { laidOut } from "./cleanUp";
+import { cleanUp, laidOut } from "./cleanUp";
 import { undrawnHydrogens } from "./drawing";
-import { drawnSmiles } from "./drawnSmiles";
 import { allylChain, etaHeld, etaRingAt, hapticStars, starsAtTheirAtoms, withTheirStars } from "./eta";
 import { allylCurve } from "../../../../lib/chem/allylArc";
 import { selectedParts } from "../components/selectionParts";
@@ -252,15 +251,64 @@ describe("a ligand bound so, in a file", () => {
     expect(etaOf(back)).toEqual([]);
     const laid = await laidOut(back, styleOf(DEFAULT_STYLE_CHOICE));
     expect(etaOf(laid).map((b) => b.endpoints!.length)).toEqual([5, 5]);
-    // (the file states the iron's valence, ten for its ten bonds: two for the two, and no H of the eight fewer - it was read as FeH8)
-    const iron = (m: Model) => m.atoms.find((a) => a.el === "Fe")!;
-    expect([iron(back).valence, iron(laid).valence]).toEqual([10, 2]);
-    expect(undrawnHydrogens(laid).get(iron(laid).id)).toBe(0);
-    expect(drawnSmiles(laid)).toContain("[Fe]");
-    // (a hydride the file states so stays: eleven for ten bonds, three for two)
-    const hydride = { ...back, atoms: back.atoms.map((a) => (a.el === "Fe" ? { ...a, valence: 11 } : a)) };
-    const held = await laidOut(hydride, styleOf(DEFAULT_STYLE_CHOICE));
-    expect([iron(held).valence, undrawnHydrogens(held).get(iron(held).id)]).toEqual([3, 1]);
+  });
+
+  /**
+   * A metal with rings bonded to it atom by atom, `rings` their sizes, and `others` beside them (CO its carbon, Cl, H), the metal's valence
+   * stated as a file that writes the complex so states it: a bond to each atom counted, and `more` past them.
+   */
+  function stated(metal: string, rings: number[], others: string[], more = 0): Model {
+    const d = drawing();
+    const m = d.atom(metal, 0, 0);
+    rings.forEach((n, k) => d.ring(n, 0, k ? -1.7 : 1.7, n > 6 ? 1.2 : 0.9).forEach((a) => d.bond(m, a)));
+    others.forEach((el, k) => {
+      const [x, y] = [(k - (others.length - 1) / 2) * 1.1, -1.1];
+      const a = d.atom(el === "CO" ? "C" : el, x, y);
+      d.bond(m, a);
+      if (el === "CO") d.bond(a, d.atom("O", x * 1.7, y * 1.9), 3);
+    });
+    const drawn = d.model();
+    const valence = rings.reduce((t, n) => t + n, 0) + others.length + more;
+    return { ...drawn, atoms: drawn.atoms.map((a) => (a.id === m ? { ...a, valence } : a)) };
+  }
+  const COMPLEXES: [name: string, m: Model, el: string, before: number, after: number, hydrides: number][] = [
+    ["ferrocene", stated("Fe", [5, 5], []), "Fe", 10, 2, 0],
+    ["CpTiCl3", stated("Ti", [5], ["Cl", "Cl", "Cl"]), "Ti", 8, 4, 0],
+    ["CpFe(CO)2Cl", stated("Fe", [5], ["CO", "Cl", "CO"]), "Fe", 8, 4, 0],
+    ["(benzene)Cr(CO)3", stated("Cr", [6], ["CO", "CO", "CO"]), "Cr", 9, 4, 0],
+    ["uranocene", stated("U", [8, 8], []), "U", 16, 2, 0],
+    ["CpFe(CO)2H, its H stated and not drawn", stated("Fe", [5], ["CO", "CO"], 1), "Fe", 8, 4, 1],
+  ];
+
+  it.each(COMPLEXES)("%s: the valence a file states for the metal goes down with its bonds, no H made of them, on the page and in the file saved again", async (_name, m, el, before, after, hydrides) => {
+    const STYLE = styleOf(DEFAULT_STYLE_CHOICE);
+    const saved = (x: Model) => structureFileText(drawnOf({ ...emptyWorkspaceDocument(), model: x } as never), "complex.mol");
+    const metal = (x: Model) => x.atoms.find((a) => a.el === el)!;
+    const said = (x: Model) => [metal(x).valence, undrawnHydrogens(x).get(metal(x).id)];
+    expect(said(m)).toEqual([before, hydrides]);
+    const laid = await laidOut(m, STYLE);
+    expect(etaOf(laid).length).toBeGreaterThan(0);
+    expect(said(laid)).toEqual([after, hydrides]);
+    // (saved: two bonds or four and a valence that says as many, so that any program reads the metal with the H it has)
+    const text = saved(laid);
+    expect(text.split("\n").find((l) => l.includes(` ${el} `))).toContain(` VAL=${after}`);
+    const back = read(text, "mol");
+    expect(said(back)).toEqual([after, hydrides]);
+    // (a file that has the bonds to the rings' centres and a valence already: as it is, through Clean-up and saved again)
+    const again = await laidOut(back, STYLE);
+    expect([etaOf(again).length, ...said(again)]).toEqual([etaOf(laid).length, after, hydrides]);
+  });
+
+  it("a valence so stated comes back as it was with one Undo of Clean-up, the ten bonds with it", async () => {
+    const m = stated("Fe", [5, 5], []);
+    const doc = createWorkspaceDocument();
+    doc.reset({ ...doc.getState(), model: m, nextId: 100 });
+    const store = createEditorStore(doc);
+    connectStoreToDocument(store, doc);
+    await cleanUp(store);
+    expect([store.getState().model.atoms.find((a) => a.el === "Fe")!.valence, etaOf(store.getState().model).length]).toEqual([2, 2]);
+    doc.undo();
+    expect(store.getState().model).toEqual(m);
   });
 });
 
