@@ -301,7 +301,7 @@ function bondsOff(input: LayoutInput, at: readonly Pt[]): Map<number, number> {
   const misses = new Map([...bisectorMisses(g).atoms, ...trigonalBends(g).atoms].map(({ atom, by }) => [atom, by]));
   const facts = factsOf(input);
   const inRing = new Map<number, Set<number>>();
-  for (const ring of facts.rings) ring.forEach((a, i) => { for (const b of [ring[(i + 1) % ring.length], ring.at(i - 1)!]) inRing.set(a, (inRing.get(a) ?? new Set()).add(b)); });
+  for (const ring of facts.rings) ring.forEach((a, i) => { for (const step of [1, ring.length - 1]) inRing.set(a, (inRing.get(a) ?? new Set()).add(ring[(i + step) % ring.length])); });
   for (const [a, inside] of inRing) {
     const outside = facts.around[a].filter((b) => !inside.has(b) && input.atoms[b].el !== "H");
     if (inside.size !== 3 || outside.length !== 1) continue;
