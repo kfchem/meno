@@ -61,7 +61,7 @@ import { emptyIn, energiesBy, energyLevels, fillExit, inputEntries, keepRun, kep
 import { compoundKeysAsked, DRAWN_AND_3D, runDuplicatesDrawnInTurns, runMenoInTurns } from "../../workflow/meno";
 import { ENUMERATE_STOPPED, enumerateStopped, runMenoDrawnOff } from "../../workflow/enumerateOff";
 import { atomMapPlan, atomMapSet, moleculeOfEntry, rebondKeysAsked, rebondKeysKnown, REBOND_WORKING_AFTER_MS, type EntriesMapped } from "../../workflow/structureSteps";
-import { checked, CHECKS, overOf, type Checked } from "../../workflow/checkStructures";
+import { CHECKS, checked, readOf, untoldSaid, type Checked } from "../../workflow/checkStructures";
 import { mapOntoOff } from "../../chem/mapProducts";
 import { valenceFlagged } from "../../workflow/enumerateChecks";
 import { perceiveStereo } from "../../workflow/configurations";
@@ -171,7 +171,7 @@ export const BARE_WHY = "one atom alone has no 3D structure";
 export const NOT_MADE_WHY = "could not be made in 3D";
 /** Why a step on structures drawn sets aside one with a metal whose ligands are not stated: it has no formula, so no mass or other value from one (lib/chem/ligandsNotStated). */
 export const NOT_STATED_COMPOSITION_WHY = `no formula: ${NOT_STATED_WHY}`;
-/** Why *Check structures* sets aside one with a metal whose ligands are not stated: not sent to be checked (lib/chem/ligandsNotStated). */
+/** Why *Check structures* sets aside one with a metal whose ligands are not stated: there is nothing whole to count (lib/chem/ligandsNotStated). */
 export const NOT_STATED_CHECK_WHY = `not checked: ${NOT_STATED_WHY}`;
 
 /**
@@ -425,12 +425,10 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
   }
 
   /**
-   * *Check structures*, Meno's: what the plugin that does the checks makes
-   * of each structure drawn (`structure_facts`, all at once), and Meno's
-   * rules on it and on the structure drawn - too many bonds Meno's own
-   * (workflow/checkStructures) - each kept as drawn or set
-   * aside, saying why, never one changed. With no such plugin at hand
-   * without setting one up, nothing is done, saying so.
+   * *Check structures*, Meno's own reading of each structure drawn
+   * (workflow/checkStructures): its parts, too many bonds, its electrons -
+   * each kept as drawn or set aside, saying why, never one changed. It asks
+   * no plugin.
    */
   async function checkDrawn(id: number, at: number): Promise<void> {
     const d = doc.getState();
@@ -440,23 +438,14 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
     if (input.holds !== "structures") return void fail(id, ON_DRAWN, at, key);
     const entries = inputEntries(d.model, input);
     if (!entries.length) return void fail(id, "Nothing came in", at, key);
-    const by = rolePlugin("checks");
-    if (!by || !(await chemAtHand("checks"))) return void fail(id, "No plugin does the checks", at, key);
     const own = stepValues(step);
     const keep = new Set(CHECKS.filter((k) => own[k] === "keep"));
-    const program = by.uses?.[0]?.name ?? by.name;
     let answers: Checked[];
     try {
-      const chem = await chemWorker("checks");
-      // (a structure with a metal whose ligands are not stated is not sent: set aside, and said why - lib/chem/ligandsNotStated)
-      const said = await notStatedAside(
+      // (a structure with a metal whose ligands are not stated is not read: set aside, and said why - lib/chem/ligandsNotStated)
+      const said = await notStatedAside<Checked>(
         entries.map((e) => e.drawn),
-        async (asked) => {
-          const blocks = asked.map((drawn) => drawnBlocksOf(drawn, drawn.atoms.map((a) => a.id)).map((b) => b.molblock));
-          const { structures } = await chem.request("structure_facts", { structures: blocks.map((molblocks) => ({ molblocks })) }, drawnMs(blocks.length));
-          if (structures.length !== asked.length) return `${by.name} answered for ${structures.length} of ${asked.length}`;
-          return structures.map((facts, i) => checked(facts, blocks[i].length, keep, program, overOf(asked[i])));
-        },
+        async (asked) => asked.map((drawn) => checked(readOf(drawn), keep)),
         { aside: NOT_STATED_CHECK_WHY, kind: LIGANDS_NOT_STATED },
       );
       if (typeof said === "string") return void fail(id, said, at, key);
@@ -475,7 +464,7 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
       const a = answers[i];
       return "aside" in a ? [{ ...e, record: { ...carried(e), status: { aside: a.aside } } }] : [];
     });
-    doc.edit("run step", (x) => ranAs(x, id, { ok: true, holds: "structures", kept, aside, said: drawnSaid(answers) }, key, { ...w, byOf, now: at }));
+    doc.edit("run step", (x) => ranAs(x, id, { ok: true, holds: "structures", kept, aside, said: [drawnSaid(answers), untoldSaid(answers)].filter(Boolean).join(" \u00b7 ") }, key, { ...w, byOf, now: at }));
   }
 
   /**
@@ -534,11 +523,11 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
   }
 
   /**
-   * Enumerate, its template and each of its options asked of the plugin
-   * that does the checks first, where one is at hand without setting one up
-   * (workflow/enumerateChecks): anything flagged stops it, in the checks'
-   * words; else it runs as Meno's own steps do, in one edit, saying whether
-   * its valence was checked and by what - never claiming a check not made.
+   * Enumerate, its template and each of its options checked first by Meno's
+   * rule on too many bonds (workflow/enumerateChecks): anything flagged
+   * stops it, in the rule's words; else it runs as Meno's own steps do, in
+   * one edit, saying whether its valence was checked - never claiming a
+   * check not made.
    */
   async function enumerateChecked(id: number, at: number): Promise<void> {
     // (said to be running at once - its valence checked, its products made in their worker - so that Stop is seen to be

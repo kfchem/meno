@@ -215,13 +215,19 @@ export function structuresMade(model: Model, atoms: Iterable<number>): Model[] {
   return structuresIn(model, atoms).filter(standsForMolecule);
 }
 
+/**
+ * A structure drawn, as it is counted and written to be asked about: a ring or chain bound to a metal through all its atoms as one
+ * multi-centre bond (etaBound); and a bare atom - Na+, a lone metal - as Meno counts it, with no hydrogens, which a reader would add to a
+ * lone Na: its valence said, none, where the drawing sets none of its own.
+ */
+function asAsked(part: Model): Model {
+  const bare = !standsForMolecule(part);
+  return etaBound(bare ? { ...part, atoms: part.atoms.map((a) => ({ ...a, valence: a.valence ?? 0 })) } : part);
+}
+
 /** A structure drawn, as the plugin is asked about it (`blocksOf`). */
 export function blockOf(part: Model): Block {
-  // (a ring or chain bound to a metal through all its atoms, as one multi-centre bond: etaBound. A bare atom - Na+, a
-  //  lone metal - as Meno counts it, with no hydrogens, which a reader would add to a lone Na: its valence written,
-  //  none, where the drawing sets none of its own)
-  const bare = !standsForMolecule(part);
-  const asked = etaBound(bare ? { ...part, atoms: part.atoms.map((a) => ({ ...a, valence: a.valence ?? 0 })) } : part);
+  const asked = asAsked(part);
   const index = molIndex(asked);
   // (a centre the drawing shows by depth alone - a cage in perspective, no wedge - given the wedge that says it, as a file is:
   //  chem/drawing `forFlatReaders`. It adds an H where the engine drew one, after every atom and bond of the part and its
@@ -244,6 +250,11 @@ export function blockOf(part: Model): Block {
 /** The parts of a structure drawn, as a step on structures drawn is asked about them (`asDrawn`): a bare atom's too. */
 export function drawnBlocksOf(model: Model, atoms: Iterable<number>): Block[] {
   return blocksOf(model, atoms, asDrawn);
+}
+
+/** The same parts, each as it is counted (`asAsked`), with nothing written: what *Check structures* reads. */
+export function partsAsked(model: Model, atoms: Iterable<number>): Model[] {
+  return structuresIn(model, atoms).filter(asDrawn).map(asAsked);
 }
 
 /**
