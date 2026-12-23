@@ -49,7 +49,11 @@ describe("a protein's chains given hydrogens as chosen", () => {
     const names = (r: number) => after.biopolymer!.names.filter((_, i) => i >= n && after.biopolymer!.residueOf[i] === r);
     expect(names(1)).toEqual(["H", "HA", "HB2", "HB3", "HD2", "HE1", "HE2"]);
     expect(names(3)).toEqual(["H", "HA", "HB2", "HB3", "HD1", "HD2", "HE1", "HE2"]);
-    expect(after.atoms.reduce((s, a) => s + (a.charge ?? 0), 0)).toBe(0);
+    // (each charge on its atom, and the ring's double bonds as the hydrogens leave them)
+    const bp = after.biopolymer!;
+    const called = (i: number) => `${bp.names[i]} ${bp.residues[bp.residueOf[i]].seq}`;
+    expect(after.atoms.flatMap((a, i) => (a.charge ? [`${called(i)} ${a.charge}`] : []))).toEqual(["N 1 1", "OD2 3 -1", "ND1 4 1", "OXT 4 -1"]);
+    expect(after.bonds.filter((b) => b.order === 2 && bp.residueOf[b.a1] === 1).map((b) => [called(b.a1), called(b.a2)].sort().join("="))).toEqual(expect.arrayContaining(["CE1 2=ND1 2", "CD2 2=CG 2", "C 2=O 2"]));
     expect([after.chainOrders, after.hydrogensAdded?.[0].by, isSkeleton(after), ordersUnknown(after, true), canAddToChains(after)]).toEqual(["chosen", "chosen", false, false, false]);
 
     doc.undo();
