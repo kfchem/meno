@@ -2,7 +2,7 @@
  * The numbers on the page a talk is told by (docs/PRESENTING.md): a slide's place in the talk, at its corner (./Slides2D), and the click
  * that brings a step, at what it brings (./StepMarks2D) - and the one frame callback they share.
  */
-import { createContext, useContext, useEffect, useRef } from "react";
+import { createContext, memo, useContext, useEffect, useRef } from "react";
 import * as THREE from "three";
 import { Text } from "@react-three/drei";
 import { COLORS } from "../../../theme/colors";
@@ -38,9 +38,10 @@ export function usePartFrame(work: PartFrame): void {
  * (presenting/slides `markScale`); as seen as `opacity` says, frame by frame.
  * Carried onto another slide, with no `h`, at its own size. A step's is the
  * same, smaller (`scale`) - and a ring, its figures in the disc's colour,
- * where the step takes its thing out of view (`ring`).
+ * where the step takes its thing out of view (`ring`). Not drawn again while
+ * only its place changes: of fifty, one goes along with what is dragged.
  */
-export function SlideNumber({ n, font, opacity, h, scale = 1, ring = false }: { n: number; font: string | null; opacity: () => number; h?: number; scale?: number; ring?: boolean }) {
+export const SlideNumber = memo(function SlideNumber({ n, font, opacity, h, scale = 1, ring = false }: { n: number; font: string | null; opacity: () => number; h?: number; scale?: number; ring?: boolean }) {
   const group = useRef<THREE.Group>(null);
   const disc = useRef<THREE.MeshBasicMaterial>(null);
   const figures = useRef<THREE.Mesh & { fillOpacity: number }>(null);
@@ -61,4 +62,4 @@ export function SlideNumber({ n, font, opacity, h, scale = 1, ring = false }: { 
       </Text>
     </group>
   );
-}
+});

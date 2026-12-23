@@ -1,6 +1,7 @@
 /** What a slide's steps name, on the page (presenting/stepThings): the selection as a step names it, the slides it lies on, and the marks by each thing. */
 import { describe, expect, it } from "vitest";
 import { ACS_1996 } from "../../../../lib/chem/style";
+import { addFallbackGlyphs } from "../../../../lib/chem/labelFonts";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import type { SlideStep, Thing } from "../store/types";
 import { createWorkspaceDocument, type WorkspaceDocument } from "../document";
@@ -87,6 +88,20 @@ describe("what a step names, on the page", () => {
     expect(box({ ...oxygen, model: { ...oxygen.model, bonds: oxygen.model.bonds.map((b) => (b.id === 22 ? { ...b, order: 2 as const } : b)) } }, 1).x1).toBeLessThan(hydroxyl);
     // (words that lie among its atoms are not of it)
     expect(box({ ...st, captions: [{ id: 1, x: -7, y: 0, text: "among its atoms" }] as unknown as typeof st.captions }, 1)).toEqual(propane);
+  });
+
+  it("the box of words, and of an arrow with its words, follows them, and is not worked out again for others", () => {
+    const st = page([], { arrows: [{ id: 1, x: 0, y: 0, angle: 0, length: 4 }], captions: [{ id: 1, x: 0, y: 1, text: "reflux", arrow: 1 }, { id: 2, x: 0, y: 9, text: "\u2603" }] })();
+    const box = (s: typeof st, thing: "arrow" | "caption", id: number) => boxOfThing(s, { thing, id }, ACS_1996)!;
+    const [arrow, words, other] = [box(st, "arrow", 1), box(st, "caption", 1), box(st, "caption", 2)];
+    const set = (id: number, more: object) => ({ ...st, captions: st.captions.map((c) => (c.id === id ? { ...c, ...more } : c)) });
+    const moved = set(2, { x: 3 });
+    expect([box(moved, "arrow", 1) === arrow, box(moved, "caption", 1) === words, box(moved, "caption", 2).x1 > other.x1]).toEqual([true, true, true]);
+    const longer = set(1, { text: "reflux for a long while" });
+    expect([box(longer, "arrow", 1).x1 > arrow.x1, box(longer, "caption", 1).x1 > words.x1]).toEqual([true, true]);
+    // (a letter no typeface had, come since)
+    addFallbackGlyphs({ has: (ch) => ch === "\u2603", advance: () => 9, hull: () => [{ x: 0, y: 0 }, { x: 9, y: 0 }, { x: 9, y: 1 }], capHeight: 0.7 });
+    expect(box(st, "caption", 2).x1).toBeGreaterThan(other.x1);
   });
 
   it("lights its steps where any part of it is selected, and no others", () => {

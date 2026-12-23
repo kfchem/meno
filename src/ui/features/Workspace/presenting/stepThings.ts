@@ -5,6 +5,7 @@
  */
 import { styleOf, type DrawingStyle } from "../../../../lib/chem/style";
 import { arrowsWithWords } from "../../../../lib/chem/captions";
+import { labelFont } from "../../../../lib/chem/labelFonts";
 import { labelSetOf } from "../../../../lib/chem/layout2d";
 import { refAtoms } from "../../../../lib/chem/reference";
 import { editorLayoutOptions } from "../layoutOptions";
@@ -62,9 +63,9 @@ export function groupOfThings(page: Pick<GroupPage, "model">, things: readonly T
 }
 
 /** Arrows as long as they are drawn: their words may need more than they were made. */
-function asDrawn(st: Pick<EditorState, "captions">, arrows: EditorState["arrows"], style: DrawingStyle) {
+function asDrawn(captions: EditorState["captions"], arrows: EditorState["arrows"], style: DrawingStyle) {
   const opts = editorLayoutOptions(style);
-  return arrowsWithWords(arrows, st.captions, opts.fontPx, labelSetOf(opts), opts.pointPx);
+  return arrowsWithWords(arrows, captions, opts.fontPx, labelSetOf(opts), opts.pointPx);
 }
 
 type Part = Pick<EditorState["model"], "atoms" | "bonds">;
@@ -88,26 +89,36 @@ function partsOf(model: EditorState["model"]): Map<number, Part> {
   return parts;
 }
 
-const boxes = new WeakMap<object, { part: Part; style: DrawingStyle; box: Box | null }>();
-const same = <T>(a: readonly T[], b: readonly T[]) => a.length === b.length && a.every((x, i) => x === b[i]);
+const boxes = new WeakMap<object, { of: readonly unknown[]; box: Box | null }>();
 
-/** The box round a structure, worked out again only once an atom or a bond of it is changed: a page of many is asked at each move of one. */
+/**
+ * The box of what `thing` is, worked out (`work`) again only once something of it - `parts` -, the style or the letters to be had are
+ * other than they were: a page of many things is asked for all of them at each move of one, and letters take the time.
+ */
+function boxKept(thing: object, parts: readonly unknown[], style: DrawingStyle, work: () => Box | null): Box | null {
+  // (a typeface come since: `labelFont` is another)
+  const of = [thing, style, labelFont(undefined), ...parts];
+  const had = boxes.get(thing);
+  if (had && had.of.length === of.length && of.every((x, i) => x === had.of[i])) return had.box;
+  const box = work();
+  boxes.set(thing, { of, box });
+  return box;
+}
+
+/** The box round a structure: its atoms and bonds, with its labels. */
 function boxOfStructure(st: EditorState, atom: number, style: DrawingStyle): Box | null {
   const part = partsOf(st.model).get(structureNames(st.model).get(atom) ?? -1);
   if (!part) return null;
-  const had = boxes.get(part.atoms[0]);
-  if (had && had.style === style && same(had.part.atoms, part.atoms) && same(had.part.bonds, part.bonds)) return had.box;
-  const sel = { atoms: new Set(part.atoms.map((a) => a.id)), bonds: new Set<number>() };
-  // (alone on the page: an arrow, a "+" or words that lie among its atoms are not the structure)
-  const box = selectedBox({ ...noneSelected(st), model: { ...st.model, ...part }, sel, arrows: [], pluses: [], captions: [] }, style);
-  boxes.set(part.atoms[0], { part, style, box });
-  return box;
+  return boxKept(part.atoms[0], [part.atoms.length, ...part.atoms, ...part.bonds], style, () => {
+    const sel = { atoms: new Set(part.atoms.map((a) => a.id)), bonds: new Set<number>() };
+    // (alone on the page: an arrow, a "+" or words that lie among its atoms are not the structure)
+    return selectedBox({ ...noneSelected(st), model: { ...st.model, ...part }, sel, arrows: [], pluses: [], captions: [] }, style);
+  });
 }
 
 /** The box round a thing as it is drawn, or null where it is not on the page: a structure's its drawing alone, without the words under it. */
 export function boxOfThing(st: EditorState, t: Thing, style: DrawingStyle = styleOf(st.docStyle)): Box | null {
   if ("structure" in t) return boxOfStructure(st, t.structure, style);
-  const alone: EditorState = { ...noneSelected(st), selPushes: new Set() };
   if (t.thing === "relation") {
     // (an arrow on the atoms: round the atoms it is drawn on)
     const r = st.relations.find((x) => x.id === t.id);
@@ -116,26 +127,32 @@ export function boxOfThing(st: EditorState, t: Thing, style: DrawingStyle = styl
     return at.length ? { x0: Math.min(...at.map((a) => a.x)), y0: Math.min(...at.map((a) => a.y)), x1: Math.max(...at.map((a) => a.x)), y1: Math.max(...at.map((a) => a.y)) } : null;
   }
   const g = groupOfThings(st, [t]);
-  const of = <T extends { id: number }>(all: readonly T[], ids: readonly number[]) => all.filter((x) => ids.includes(x.id));
-  return selectedBox(
-    {
-      ...alone,
-      sel3d: new Set(g.molecules),
-      selPictures: new Set(g.pictures),
-      selPdfs: new Set(g.pdfs),
-      selTexts: new Set(g.texts),
-      selShapes: new Set(g.shapes),
-      selInks: new Set(g.inks),
-      selCycles: new Set(g.cycles),
-      selArrows: new Set(g.arrows),
-      selPluses: new Set(g.pluses),
-      selCaptions: new Set(g.captions),
-      arrows: g.arrows.length ? asDrawn(st, of(st.arrows, g.arrows), style) : [],
-      pluses: of(st.pluses, g.pluses),
-      captions: of(st.captions, g.captions),
-    },
-    style,
-  );
+  const arrow = t.thing === "arrow" ? st.arrows.find((x) => x.id === t.id) : undefined;
+  const caption = t.thing === "caption" ? st.captions.find((x) => x.id === t.id) : undefined;
+  // (an arrow as long as its own words need)
+  const words = arrow ? st.captions.filter((c) => c.arrow === arrow.id) : [];
+  const work = () =>
+    selectedBox(
+      {
+        ...noneSelected(st),
+        sel3d: new Set(g.molecules),
+        selPictures: new Set(g.pictures),
+        selPdfs: new Set(g.pdfs),
+        selTexts: new Set(g.texts),
+        selShapes: new Set(g.shapes),
+        selInks: new Set(g.inks),
+        selCycles: new Set(g.cycles),
+        selArrows: new Set(g.arrows),
+        selPluses: new Set(g.pluses),
+        selCaptions: new Set(g.captions),
+        arrows: arrow ? asDrawn(words, [arrow], style) : [],
+        pluses: st.pluses.filter((p) => g.pluses.includes(p.id)),
+        captions: caption ? [caption] : [],
+      },
+      style,
+    );
+  const lettered = arrow ?? caption;
+  return lettered ? boxKept(lettered, words, style, work) : work();
 }
 
 /**
