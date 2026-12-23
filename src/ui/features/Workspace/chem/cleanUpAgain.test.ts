@@ -15,6 +15,7 @@ import { cleanUp, partSelected, selectionAdded } from "./cleanUp";
 import { structureFromSmiles, withoutStereoOpen } from "./fromSmiles";
 import bench from "../../../../../scripts/layout/molecules.json";
 import heldout from "../../../../../scripts/layout/heldout.json";
+import { measured } from "../../../../testing/timeouts";
 
 vi.mock("../../../../lib/roles/worker", () => ({
   chemAtHand: async () => false,
@@ -69,7 +70,7 @@ describe("a structure selected whole, cleaned up again", () => {
     await p.clean();
     expect(p.steps()).toBe(steps);
     expect(p.model()).toBe(drawn);
-  });
+  }, measured(650));
 
   it("is cleaned whole after an undo and a redo too, its H's back and not selected", async () => {
     const p = await page(ROMIDEPSIN);
@@ -175,7 +176,7 @@ describe("a part picked", () => {
     }
     // (H's were drawn on them, so that there was something to add)
     expect(drawn.filter((n) => n > 0).length).toBeGreaterThan(4);
-  });
+  }, measured(2_300));
 
   it("estradiol, two bonded carbons of a ring picked, the Clean-up key, then N: the two become N, and no H does", async () => {
     const p = await awry(WITH_CENTRES[0][1]);
@@ -196,7 +197,7 @@ describe("a part picked", () => {
       expect(p.model().atoms.filter((a) => a.el === "N").map((a) => a.id).sort((x, y) => x - y)).toEqual([b.a, b.b].sort((x, y) => x - y));
     }
     expect(drewOn).toBeGreaterThan(0);
-  });
+  }, measured(950));
 });
 
 describe("a part selected", () => {
