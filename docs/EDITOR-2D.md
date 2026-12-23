@@ -545,8 +545,8 @@ and 3 set its kind, and a key pressed again goes on round:
   `"bold"`; regular is none, so that a file without any opens as it did),
   and anything else found there is left out as a file is opened or a
   drawing pasted. It is kept through moves, turning, copy and paste, a
-  label typed over it, and Clean-up, which draws the structure where it
-  would without it.
+  label typed over it, a label drawn out as its group or a group written as
+  one, and Clean-up, which draws the structure where it would without it.
   - **Bold whole**: the element or the name, its H's, their count, the
     isotope's number, its charge, and what is typed over it as it is typed.
     The letters stay where they were, and the bonds stop short of them by

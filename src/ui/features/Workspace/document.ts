@@ -925,6 +925,9 @@ function oneAtom(a: Atom): boolean {
   return isElementSymbol(a.el) || (a.abbrev ?? abbreviationStructure(a.el))?.atoms.length === 1;
 }
 
+/** What an atom drawn in the place of `a` keeps of its look: its label bold (*Label weight*), as a group is drawn out of a label or written as one. */
+const asBold = (a: Pick<Atom, "weight">): Pick<Atom, "weight"> => (a.weight ? { weight: a.weight } : {});
+
 /**
  * An abbreviation drawn out as the atoms it stands for - as the file gave
  * them, turned to where its bond goes now, or the dictionary's, laid out
@@ -1001,6 +1004,7 @@ export function expandAbbreviation(doc: WorkspaceDocument, id: number, group?: G
       // (in perspective, as Clean-up draws a cage)
       ...(z != null ? { z } : {}),
       ...(stereoCentre ? { stereoCentre: true } : {}),
+      ...asBold(a),
     };
   };
   const nextAtoms = atoms.map((x) => (x.id === id ? atomOf(head) : x));
@@ -1111,7 +1115,7 @@ export function writtenAsLabels(doc: WorkspaceDocument, groups: readonly Written
     const held = isElementSymbol(g.label) ? placedAbbreviation(g.label, toward, NOMINAL_BOND_LENGTH) : null;
     atoms = atoms.flatMap((a) =>
       a.id === g.at
-        ? [{ id: a.id, x: a.x, y: a.y, r: a.r, el: g.label, ...(held ? { abbrev: { ...held, ...(toward ? { toward } : {}) } } : {}) }]
+        ? [{ id: a.id, x: a.x, y: a.y, r: a.r, el: g.label, ...asBold(a), ...(held ? { abbrev: { ...held, ...(toward ? { toward } : {}) } } : {}) }]
         : ids.has(a.id)
           ? []
           : [a],
@@ -1164,7 +1168,7 @@ export function contractToAbbreviation(
   };
   const atoms = doc.model.atoms
     .filter((a) => !ids.has(a.id) || a.id === attachId)
-    .map((a) => (a.id === attachId ? { id: a.id, x: a.x, y: a.y, r: a.r, el: label, abbrev } : a));
+    .map((a) => (a.id === attachId ? { id: a.id, x: a.x, y: a.y, r: a.r, el: label, ...asBold(a), abbrev } : a));
   const bonds = doc.model.bonds.filter((b) => !(ids.has(b.a) && ids.has(b.b)));
   return relationsOn({ ...doc, model: { atoms, bonds } }, doc);
 }

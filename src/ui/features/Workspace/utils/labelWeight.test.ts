@@ -6,7 +6,7 @@ import { DEFAULT_STYLE_CHOICE, styleOf } from "../../../../lib/chem/style";
 import { drawnSmiles } from "../chem/drawnSmiles";
 import { cleanUp } from "../chem/cleanUp";
 import { BOLD } from "../components/textBatch";
-import { createWorkspaceDocument } from "../document";
+import { contractToAbbreviation, createWorkspaceDocument, writtenAsLabels } from "../document";
 import { editorLayoutOptions } from "../layoutOptions";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import type { Bond, Model } from "../store/types";
@@ -31,6 +31,12 @@ function canvas(m: Model) {
   connectStoreToDocument(store, doc);
   return { doc, store };
 }
+/** `label` typed over atom `id`, and kept. */
+const type = (store: ReturnType<typeof canvas>["store"], id: number, label: string) => {
+  store.getState().beginLabelEdit(id, "");
+  store.getState().setLabelEditValue(label);
+  store.getState().commitLabelEdit(label);
+};
 const bolds = (m: Pick<Model, "atoms">) => m.atoms.map((a) => a.weight);
 
 describe("what a menu's Label weight says", () => {
@@ -106,16 +112,32 @@ describe("a label set bold", () => {
     st().stepCharge(3, 1);
     expect(st().model.atoms[2].charge).toBe(1);
     kept();
-    st().beginLabelEdit(3, "N");
-    st().commitLabelEdit("NH2");
+    type(store, 3, "NH2");
     expect(st().model.atoms[2].el).toBe("N");
     kept();
     // (a name typed over it too)
-    st().beginLabelEdit(3, "O");
-    st().commitLabelEdit("OMe");
+    type(store, 3, "OMe");
+    expect(st().model.atoms[2].el).toBe("OMe");
     kept();
     st().setSel({ atoms: all, bonds: new Set([101, 102, 103]) });
     expect(labelWeightOf(st().model, st().sel.atoms, opts)).toEqual({ bold: null });
+  });
+
+  it("stays where a label is drawn out as its group, and the group is written as a label again", () => {
+    const { doc, store } = canvas(chloroethanol());
+    const st = store.getState;
+    type(store, 3, "OMe");
+    st().setLabelWeight([3], "bold");
+    const before = new Set(st().model.atoms.map((a) => a.id));
+    st().expandAbbreviation(3);
+    const drawn = st().model.atoms.filter((a) => a.id === 3 || !before.has(a.id));
+    expect(drawn.map((a) => a.el).sort()).toEqual(["C", "O"]);
+    expect(drawn.map((a) => a.weight)).toEqual(["bold", "bold"]);
+    // (written as one by hand, and as Clean-up writes a group)
+    const ids = drawn.map((a) => a.id);
+    for (const written of [contractToAbbreviation(doc.getState(), new Set(ids), "OMe"), writtenAsLabels(doc.getState(), [{ atoms: ids, at: 3, label: "OMe" }])]) {
+      expect(written.model.atoms.map((a) => [a.el, a.weight])).toEqual([["C", undefined], ["C", undefined], ["OMe", "bold"], ["Cl", undefined]]);
+    }
   });
 
   it("Clean-up keeps it, and draws the structure where it draws it without: a bold label moves no atom", async () => {
