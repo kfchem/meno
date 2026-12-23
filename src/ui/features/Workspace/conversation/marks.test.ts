@@ -234,7 +234,7 @@ describe("an arrow between atoms, put by a conversation", () => {
     expect(value(p.change("change", { command: "set", id: `relation:${id}`, dash: true }))).toMatchObject({ dash: true });
     expect(relationOf(p.doc.getState(), id).shape).toMatchObject({ heads: [false, true], head: "filled", dash: true });
     const before = p.doc.getState();
-    expect(refusalSaid(why(p.change("change", { command: "set", id: `relation:${id}`, dash: true })))).toBe(`relation:${id} is so already: nothing was changed`);
+    expect(refusalSaid(why(p.change("change", { command: "set", id: `relation:${id}`, dash: true })))).toBe("The arrow is so already: nothing was changed");
     expect(refusalSaid(why(p.change("change", { command: "set", id: `relation:${id}`, head: "fishhook" })))).toBe(`An arrow between atoms' head is "open" or "filled"`);
     expect(refusalSaid(why(p.change("change", { command: "set", id: `relation:${id}`, line: "thick" })))).toBe(`"line" is set on a reaction arrow, not on an arrow`);
     expect(p.doc.getState()).toBe(before);
@@ -603,7 +603,7 @@ describe("colours, set by a conversation", () => {
     expect(p.doc.getState().model.bonds.find((b) => b.id === 11)!.highlight).toBe("#ffe082");
     expect(refusalSaid(why(p.change("change", { command: "set", id: `arrow:${p.arrow}`, highlight: "#ffe082" })))).toBe('"highlight" is set on an atom, a bond or a structure, not on a reaction arrow');
     expect(refusalSaid(why(p.change("change", { command: "set", id: "atom:8", colour: "blue" })))).toBe('A colour is given as #rrggbb, or "none"');
-    expect(refusalSaid(why(p.change("change", { command: "set", id: "bond:11", highlight: "#FFE082" })))).toBe("bond:11 is so already: nothing was changed");
+    expect(refusalSaid(why(p.change("change", { command: "set", id: "bond:11", highlight: "#FFE082" })))).toBe("The C-O bond is so already: nothing was changed");
     expect(refusalSaid(why(p.change("change", { command: "set", id: "atom:8", colour: "#123456", kind: "equilibrium" })))).toBe("Set one thing at a time, one of " + '"drawn", "order", "label", "charge", "radical", "options", "colour", "highlight", "kind", "heads", "head", "line", "lengths", "dash", "text", "turn", "show", "measure"');
   });
 });

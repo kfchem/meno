@@ -22,8 +22,8 @@ import { cleanUp, CleanUpRefused, failureSaid, fragmentsHolding, NotDrawnAlike, 
 import { cleanUpRowsAt } from "../chem/cleanUpRows";
 import { listSaid } from "../chem/nameLookup";
 import type { LaidAnew, WorkspaceDocument } from "../document";
-import { readsOtherwise, type Changed, type PageCalls, type Planned } from "./change";
-import { no, notThere, readsOf } from "./deleteMoveTurn";
+import { no, readsOtherwise, type Changed, type PageCalls, type Planned } from "./change";
+import { notThere, readsOf } from "./deleteMoveTurn";
 import { inScope, structureHolding, type InScope, type Scope } from "./scope";
 
 /** Calls that work: what a refusal ends with. */
