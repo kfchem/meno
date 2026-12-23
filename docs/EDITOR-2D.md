@@ -2238,6 +2238,23 @@ interface does under the press, its wider shadow drawn in to half.
   and what an edit deletes leaves it - an undo too: a paste undone leaves
   nothing selected (before 2026-10-10 its atoms stayed selected, unseen,
   and a right-click on empty space opened the selection's menu).
+- A structure selected whole is selected whole still, whatever an edit, an
+  undo or a redo draws on it - the person's, a conversation's or one from
+  another window: the H's Clean-up draws at its stereocentres, a label
+  drawn out, an atom or a bond added, an atom an undo puts back
+  (utils/selection `selectionFollowed`; known answers:
+  store/wholeStaysWhole.test.ts). Copy, Cut, Delete, a move and a letter
+  typed go on meaning all of it: the H's among them carry the only wedge
+  of their centres, and a copy without them states no configuration there.
+  - What is new goes with it where it is joined to structures selected
+    whole and to nothing else. Joined to one that is not selected, the two
+    are one structure of which a part is selected, and nothing is added.
+  - A part picked stays that part, and one atom that atom, whatever is
+    drawn on it - also where the rest of its structure was deleted and an
+    undo brings it back.
+  - It is a rule on what is on the page, not a selection kept from before:
+    a paste done again comes back not selected, and what was selected
+    between an undo and a redo counts.
 
 **Copy, cut and paste** (PR #68; pictures, PR #69). Ctrl/⌘ with C, X and
 V, as everywhere, and the same from the menus.
@@ -2797,9 +2814,13 @@ All hover-based, as above.
     every atom and bond of each, more than one atom or bond, the menu's own
     test (`wholeStructures`, utils/menuScope) - the atom under the pointer
     alone takes it, and with the pointer on no atom the letter does
-    nothing, as nobody relabels a whole molecule. One atom selected and the
-    pointer on no atom, its label opens with the letter; with no atom
-    selected the atom under the pointer takes it, as before
+    nothing, as nobody relabels a whole molecule. A structure with all of
+    it selected but plain H's whose bond is a wedge from a selected atom is
+    whole here too (`withWedgedHydrogens`, utils/selection); a deuterium, a
+    charged H or an H on a plain bond left out leaves atoms picked. One
+    atom selected and the pointer on no atom, its label opens with the
+    letter; with no atom selected the atom under the pointer takes it, as
+    before
     (utils/labelTyping `labelBegunOn`). Kept, by Enter or a press
     elsewhere, it is written on exactly the atoms it was begun on - those
     its letters were shown on while it was typed - whatever is selected

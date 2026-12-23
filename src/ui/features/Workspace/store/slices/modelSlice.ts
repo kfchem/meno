@@ -34,7 +34,7 @@ import type { GroupStructure } from "../../../../../lib/chem/ligands";
 import type { ArrowLook } from "../../../../../lib/chem/reactionArrow";
 import { ARROW_LENGTH_BONDS } from "../../../../../lib/chem/reactionScheme";
 import { EditorState, Atom, Bond, Arrow, Model, Drawn, type ArrowAtomMap, type ArrowFormPatch, type MarkAt } from "../types";
-import { atomsTaken, bondsAmong, marksAtOf, turnedOver, turnedOverArrows } from "../../utils/selection";
+import { atomsTaken, bondsAmong, drawingHeld, marksAtOf, turnedOver, turnedOverArrows } from "../../utils/selection";
 import { turnedOverRest, turnOverMiddle } from "../../utils/turnOver";
 import { oneAtomOrBond } from "../../utils/menuScope";
 import { fragmentOf } from "../../chem/cleanUp";
@@ -71,18 +71,7 @@ type GetState = StoreApi<EditorState>["getState"];
  * the selection holds only what is still there. The view stays where it is.
  */
 function forgetDeleted(set: SetState) {
-  set((prev: EditorState) => {
-    const atoms = new Set(prev.model.atoms.map((a) => a.id));
-    const bonds = new Set(prev.model.bonds.map((b) => b.id));
-    return {
-      ...prev,
-      hovered: { atomId: null, bondId: null },
-      sel: {
-        atoms: new Set([...prev.sel.atoms].filter((id) => atoms.has(id))),
-        bonds: new Set([...prev.sel.bonds].filter((id) => bonds.has(id))),
-      },
-    };
-  });
+  set((prev: EditorState) => ({ ...prev, hovered: { atomId: null, bondId: null }, sel: drawingHeld(prev.sel, prev.model) }));
 }
 
 /**
