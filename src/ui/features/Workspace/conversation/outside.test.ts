@@ -24,6 +24,7 @@ import {
   callScope,
   cautionOf,
   commandLine,
+  commandToCopy,
   copiedLine,
   endPairIn,
   endSession,
@@ -42,6 +43,16 @@ import {
   SWITCHED,
   type Outside,
 } from "./outside";
+
+/** What setting its Python up was asked for: the profile, and how. */
+const pythonAsked = vi.hoisted(() => [] as unknown[][]);
+vi.mock("../../../../lib/pyEnv", async (actual) => ({
+  ...(await actual<typeof import("../../../../lib/pyEnv")>()),
+  ensurePyEnv: async (...asked: unknown[]) => {
+    pythonAsked.push(asked);
+    return "/d/uv/plugin-example-entrance/venv/bin/python";
+  },
+}));
 
 const TAB = "tab-1";
 const FA = { x0: -10, y0: -10, x1: 90, y1: 40 };
@@ -603,6 +614,14 @@ describe("words", () => {
   it("25. the command: four parts, each path quoted, and what a shell reads in quotes escaped", () => {
     expect(commandLine("/a b/python", "/a b/entrance/x/bridge.py", "/t/meno-entrance-501")).toBe('"/a b/python" -I "/a b/entrance/x/bridge.py" "/t/meno-entrance-501"');
     expect(commandLine('/q"$r', "/x`y\\z", "/r")).toBe('"/q\\"\\$r" -I "/x\\`y\\\\z" "/r"');
+  });
+
+  it("is copied with its Python made of what is here already, where that is all it needs: no download asked for then", async () => {
+    await setOutsideBackend(scriptedBackend().backend);
+    pythonAsked.length = 0;
+    const line = await commandToCopy({ profile: "plugin-example-entrance" } as never);
+    expect(line).toBe('"/d/uv/plugin-example-entrance/venv/bin/python" -I "/b/entrance/x/bridge.py" "/t/meno-entrance-501"');
+    expect(pythonAsked).toEqual([["plugin-example-entrance", { fromHere: true }]]);
   });
 
   it("the line Copy gives, for each scope; the joined line; the tab, which alone says it, and the field away while joined", () => {
