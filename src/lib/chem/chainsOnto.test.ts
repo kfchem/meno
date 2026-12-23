@@ -138,6 +138,31 @@ describe("the chains of two entries", () => {
     expect(by).toMatchObject({ basis: "sequence", chains: { aligned: found.aligned, identical: found.identical, fold: found.fold } });
   });
 
+  it("lays chains alike in a repeat, at their ends, or by being short, and says which doubt there is; not beside a pair that goes together", () => {
+    const next = numbers(41);
+    const drawn = (n: number, ...from: string[]) => Array.from({ length: n }, (_, k) => from[k % from.length][Math.floor(next() * from[k % from.length].length)]).join("");
+    const alone = (a: string, b: string) => superposed(entry([["A", a, helix(a.length)]]), entry([["A", b, helix(b.length)]]));
+    // (two collagens, a third of each its own)
+    const [collagen, another] = ["GPPGPAGKPGEP".repeat(4), "GPAGPPGEPGPQ".repeat(4)];
+    expect(alone(collagen, another)).toMatchObject({ chains: { doubt: "repeats" } });
+    expect(alignedChains(entry([["A", collagen, helix(48)]]), entry([["A", another, helix(48)]]))).toMatchObject({ doubt: "repeats" });
+    // (a coiled coil, and one made from it as half of its residues change to others found at their places: a tropomyosin on another)
+    const HEPTAD = ["LLLLIVMA", "EEKKQRA", "EEKKQSNA", "LLLLIAAV", "EEEEQ", "KKERNS", "KKKRREQ"];
+    const coil = drawn(140, ...HEPTAD);
+    const kept = (share: number) => [...coil].map((x, k) => (next() < share ? x : drawn(1, HEPTAD[k % 7]))).join("");
+    expect(alone(coil, kept(0.5))).toMatchObject({ rmsd: expect.closeTo(0, 6), chains: { doubt: "repeats" } });
+    const itself = alone(coil, kept(0.95));
+    expect("move" in itself && itself.chains).toMatchObject({ aligned: 140 });
+    expect("move" in itself && itself.chains!.doubt).toBeUndefined();
+    // (one tag on two short proteins)
+    const tag = "MGSSHHHHHHSSGLVPRGSHM";
+    expect(alone(`${tag}WYEDNACTRI`, `${tag}KQNFPVELDC`)).toMatchObject({ chains: { doubt: "ends" } });
+    // (beside two chains that go together, neither counts)
+    const both = superposed(entry([["A", one, helix(35)], ["B", collagen, helix(48, 60)]]), entry([["A", one, helix(35)], ["B", another, helix(48, 60)]]));
+    expect(both).toMatchObject({ chains: { ids: ["A", "A"], aligned: 35 } });
+    expect("move" in both && both.chains!.doubt).toBeUndefined();
+  });
+
   it("does not take residues whose kind the entry does not know for the same: their folds are compared", () => {
     const unknown = (n: number, at: V[]) => {
       const s = entry([["A", "A".repeat(n), at]]);
@@ -173,6 +198,13 @@ describe("the chains of two entries", () => {
     expect(alignedChains(strand("CCAACGTTGG"), strand("CCAGCGCTGG"))).toMatchObject({ kind: "nucleic", aligned: 10, identical: 8, numbered: true });
     expect(alignedChains(strand("CCAACGTTGG"), strand("CCAGCGCTGG", 21))).toBeNull();
     expect(alignedChains(strand("GGATCCAC"), strand("TTCGAGTA"))).toBeNull();
+    // (eight nucleotides wholly in fifty: by chance once in 1500 times; in sixteen hundred, once in forty)
+    const any = numbers(8);
+    const beside = (n: number) => Array.from({ length: n }, () => "ACGT"[Math.floor(4 * any())]).join("");
+    const held = (n: number) => alignedChains(strand("CCAACGTA", 5000), strand(`${beside(20)}CCAACGTA${beside(n)}`));
+    expect(held(22)).toMatchObject({ aligned: 8, identical: 8 });
+    expect(held(22)!.doubt).toBeUndefined();
+    expect(held(1600)).toMatchObject({ aligned: 8, identical: 8, doubt: "short" });
     // (forty long, so many the same at their numbers and no more: 17 by chance once in 86 times, 20 once in 1700)
     const next = numbers(3);
     const a = Array.from({ length: 40 }, () => Math.floor(4 * next()));

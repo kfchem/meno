@@ -4,12 +4,16 @@
  *
  * - **By their sequences**, aligned (./align): every two chains are looked at for a stretch in common, those with the best are aligned, and
  *   an alignment counts where two such sequences are more alike than chance makes them (./kinship).
+ * - **By their sequences where these repeat** (`doubt` "repeats"): alike as two coiled coils or two collagens are, and not beyond that. Laid by that
+ *   alignment, and that they are related is not said.
  * - **By their fold** (`fold`): two proteins' chains whose sequences do not show them to be related - of relatives far apart, under about a
  *   quarter of the residues are the same, and no alignment is to be trusted by itself (B. Rost, Protein Eng. 12, 85 (1999)) -, but whose
  *   shapes agree, paired by that same alignment (./foldFit). That they are related is not said. Not nucleic acids: any strand of a duplex
  *   lies on any other.
  * - **By their numbers in the entries** (`numbered`): two strands, or two short peptides, numbered alike, with more of the same residues at the same
  *   numbers than chance gives; only where such chains are the greater part of both entries.
+ * - **By their ends** (`doubt` "ends"): two short chains alike there, as two that carry one tag are, and not beside that.
+ * - **Wholly in the other** (`doubt` "short"): a strand or a peptide so short that one as long as the other holds it by chance.
  *
  * A chain of repeats lies on another of the same in more than one way, one or more repeats along: of an alignment nearly as good as the best
  * that shares no pair with it, both are given (`along`), for the fit to choose from. Residues an entry marks as an expression tag's take
@@ -18,7 +22,7 @@
 import { aligned, bestStretch, score, type Alignment, type ChainKind } from "./align";
 import { chainRuns, type Biopolymer } from "./biopolymer";
 import { alikeInFold } from "./foldFit";
-import { akin, BY_CHANCE, LEAST_PAIRED, samePlaces } from "./kinship";
+import { akin, BY_CHANCE, LEAST_PAIRED, samePlaces, type Kinship } from "./kinship";
 
 export type { ChainKind };
 
@@ -88,8 +92,8 @@ export function chainsOf(s: ChainStructure, tags = false): Chain[] {
   return [...chains.values()].filter((c) => c.residues.length);
 }
 
-/** Two chains paired: which, and the backbone atoms of each pair of residues that has both - the first's, the second's - with the residues they are of; how many residues were paired and how many of them are identical; `numbered` where they were paired by their numbers in the entries and not by their sequences; `fold`, how near their folds are, from 0.5 to 1 (./foldFit), where only that and not the sequences speaks for the pairing; `along` where it is not the best alignment but one some of their repeats along. */
-export type AlignedChains = { kind: ChainKind; chains: [Chain, Chain]; atoms: [number, number][]; residues: [number, number][]; aligned: number; identical: number; numbered?: true; fold?: number; along?: true };
+/** Two chains paired: which, and the backbone atoms of each pair of residues that has both - the first's, the second's - with the residues they are of; how many residues were paired and how many of them are identical; `numbered` where they were paired by their numbers in the entries and not by their sequences; `fold`, how near their folds are, from 0.5 to 1 (./foldFit), where only that and not the sequences speaks for the pairing; `doubt`, where the sequences are alike and that does not show the chains to be related: only where they repeat themselves, or only at their ends, or the one so short that the other holds it by chance (./kinship); `along` where it is not the best alignment but one some of their repeats along. */
+export type AlignedChains = { kind: ChainKind; chains: [Chain, Chain]; atoms: [number, number][]; residues: [number, number][]; aligned: number; identical: number; numbered?: true; fold?: number; doubt?: Exclude<Kinship, "sure">; along?: true };
 
 /** The most a sequence can score with any other: each residue with its own kind. */
 const most = (c: Chain) => c.letters.reduce((s, x) => s + score(c.kind, x, x), 0);
@@ -119,7 +123,7 @@ const PLAIN = Math.log(1e6);
 const itself = (c: Chain): Alignment => ({ pairs: c.letters.map((_, i) => [i, i]), identical: c.letters.length, score: most(c) });
 
 /** Two chains' residues paired, by their places in each. */
-function pairedAs(p: Chain, q: Chain, pairs: readonly (readonly [number, number])[], how: Pick<AlignedChains, "numbered" | "fold" | "along"> = {}): AlignedChains {
+function pairedAs(p: Chain, q: Chain, pairs: readonly (readonly [number, number])[], how: Pick<AlignedChains, "numbered" | "fold" | "doubt" | "along"> = {}): AlignedChains {
   const both = pairs.filter(([i, j]) => p.trace[i] !== null && q.trace[j] !== null);
   return {
     kind: p.kind,
@@ -138,6 +142,7 @@ type Found = { by: AlignedChains; score: number };
 function worthPairing(a: ChainStructure, b: ChainStructure, mine: readonly Chain[], theirs: readonly Chain[], work: { places: number; looked: number; drawn: number }): { found: Found[]; searched: boolean } {
   let searched = true;
   const unsure: { p: Chain; q: Chain; by: Alignment }[] = [];
+  const doubted: Record<Exclude<Kinship, "sure">, Found[]> = { repeats: [], ends: [], short: [] };
   for (const kind of ["protein", "nucleic"] as const) {
     const [ps, qs] = [mine, theirs].map((cs) => cs.filter((c) => c.kind === kind));
     // (of the sequences there are, each once: a second copy of a chain is no second chance)
@@ -158,7 +163,7 @@ function worthPairing(a: ChainStructure, b: ChainStructure, mine: readonly Chain
       }),
     );
     tries.sort((x, y) => (x.look === y.look ? 0 : y.look - x.look) || y.most - x.most || Number(y.p.id === y.q.id) - Number(x.p.id === x.q.id));
-    const told = new Map<string, { by: Alignment; akin: boolean }>();
+    const told = new Map<string, { by: Alignment; akin: Kinship | null }>();
     const found: Found[] = [];
     let best = 0;
     let plain = false;
@@ -175,12 +180,13 @@ function worthPairing(a: ChainStructure, b: ChainStructure, mine: readonly Chain
         work.places += places;
         const [mine, theirs] = known(p, q);
         const by = places ? aligned(kind, mine, theirs) : itself(p);
-        const alike = !places || (by.score >= AS_ALIKE * best && akin(kind, mine, theirs, by, among, looked.size, work));
+        const alike = !places ? "sure" : by.score >= AS_ALIKE * best ? akin(kind, mine, theirs, by, among, looked.size, work) : null;
         // (their sequences say nothing: residues not known are paired with such, for the folds to be compared)
         told.set(key, { by: !alike && notKnown(p) && notKnown(q) ? aligned(kind, p.letters, q.letters) : by, akin: alike });
       }
       const { by, akin: alike } = told.get(key)!;
-      if (!alike) {
+      if (alike !== "sure") {
+        if (alike) doubted[alike].push({ by: pairedAs(p, q, by.pairs, { doubt: alike }), score: by.score });
         unsure.push({ p, q, by });
         continue;
       }
@@ -190,8 +196,11 @@ function worthPairing(a: ChainStructure, b: ChainStructure, mine: readonly Chain
     }
     if (found.length) return { found, searched };
   }
-  const folds = foldedAlike(a, b, unsure);
-  return { found: folds.length ? folds : numberedAlike(a, b, mine, theirs), searched };
+  for (const ground of [() => doubted.repeats, () => foldedAlike(a, b, unsure), () => numberedAlike(a, b, mine, theirs)]) {
+    const found = ground();
+    if (found.length) return { found, searched };
+  }
+  return { found: doubted.ends.length ? doubted.ends : doubted.short, searched };
 }
 
 /** Of proteins' chains whose sequences say nothing sure, aligned, those whose folds agree. */
@@ -230,7 +239,7 @@ function numberedAlike(a: ChainStructure, b: ChainStructure, mine: readonly Chai
 }
 
 /** The other ways two chains of repeats go on each other: alignments nearly as good as theirs that share no pair with it or with one another. */
-function waysAlong({ kind, chains: [p, q], residues, numbered, fold }: AlignedChains): AlignedChains[] {
+function waysAlong({ kind, chains: [p, q], residues, numbered, fold, doubt }: AlignedChains): AlignedChains[] {
   const [n, m] = [p.letters.length, q.letters.length];
   if (numbered || fold !== undefined || n * m > MOST_ALONG) return [];
   const barred = new Uint8Array((n + 1) * (m + 1));
@@ -243,7 +252,7 @@ function waysAlong({ kind, chains: [p, q], residues, numbered, fold }: AlignedCh
   while (out.length < MOST_WAYS_ALONG) {
     const by = aligned(kind, p.letters, q.letters, barred);
     if (by.score < least) break;
-    out.push(pairedAs(p, q, by.pairs, { along: true }));
+    out.push(pairedAs(p, q, by.pairs, { ...(doubt ? { doubt } : {}), along: true }));
     bar(by.pairs);
   }
   return out;
