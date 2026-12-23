@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import * as THREE from "three";
 import { act } from "react";
 import { _roots, createRoot, extend } from "@react-three/fiber";
@@ -13,6 +13,13 @@ import { IS_MAC } from "../../../../lib/doc/shortcuts";
 // A "+" dragged by itself through the real component (Pluses2D's own press, the pointer's moves on the window): it lines up with what
 // is beside it as the selection does - the middle of the boxes either side, the guide shown - goes as the pointer does while the
 // guides-off key is held, and lines up again as it is let go; the guide gone as the button comes up. (docs/PRESENTING.md, *Guides*)
+
+// (the system the press is on, whatever system the tests run on - on a Mac a Ctrl-press is the system's right-click)
+const platform = vi.hoisted(() => ({ mac: null as boolean | null }));
+vi.mock("../../../../lib/doc/shortcuts", async (actual) => {
+  const real = await actual<typeof import("../../../../lib/doc/shortcuts")>();
+  return { ...real, asksForMenu: (e: Parameters<typeof real.asksForMenu>[0], mac: boolean) => real.asksForMenu(e, platform.mac ?? mac) };
+});
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 extend(THREE as never);
@@ -97,8 +104,8 @@ async function page() {
     if (h && !down) down = h;
   });
   /** Pressed in the screen's middle and moved by `dx`, `dy` pixels, held. */
-  const hold = async (dx: number, dy: number) => {
-    await act(async () => down!({ stopPropagation: () => undefined, nativeEvent: { clientX: 400, clientY: 300, button: 0, pointerId: 1 } }));
+  const hold = async (dx: number, dy: number, keys: Partial<PointerEvent> = {}) => {
+    await act(async () => down!({ stopPropagation: () => undefined, nativeEvent: { clientX: 400, clientY: 300, button: 0, pointerId: 1, ...keys } }));
     await act(async () => fire("pointermove", 400 + dx, 300 + dy));
   };
   return { doc, st, hold, found: down != null };
@@ -160,4 +167,21 @@ describe("a \"+\" dragged by itself", () => {
     expect(st().panHold.active).toBe(false);
     expect(st().guides).toBeNull();
   });
+
+  for (const mac of [true, false]) {
+    it(mac ? "Ctrl held on a Mac, the system's right-click: it stays where it is, no step" : "Ctrl held off a Mac: the main press it was, the \"+\" moved", async () => {
+      platform.mac = mac;
+      try {
+        const { doc, st, hold } = await page();
+        const was = { ...st().pluses[0] };
+        const depth = doc.history().undoDepth;
+        await hold(100, 60, { ctrlKey: true });
+        await act(async () => fire("pointerup", 500, 360));
+        expect(st().pluses[0].x === was.x && st().pluses[0].y === was.y).toBe(mac);
+        expect(doc.history().undoDepth).toBe(depth + (mac ? 0 : 1));
+      } finally {
+        platform.mac = null;
+      }
+    });
+  }
 });

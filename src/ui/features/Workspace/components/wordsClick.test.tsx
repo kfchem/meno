@@ -18,6 +18,8 @@ import { longPressMs } from "../longPress";
 
 // (the words' letters are drawn by a typeface loaded in the app: none here)
 vi.mock("./Labels2D", () => ({ WholeTexts2D: () => null }));
+// (nor a page to give the pointer to: a drag of their edge holds Meno's sideways one)
+vi.mock("../../../theme/cursors", async (actual) => ({ ...(await actual<typeof import("../../../theme/cursors")>()), holdCursor: () => () => undefined }));
 
 // (the system the press is on, whatever system the tests run on - on a Mac a Ctrl-press is the system's right-click)
 const platform = vi.hoisted(() => ({ mac: null as boolean | null }));
@@ -142,6 +144,23 @@ async function page() {
     const down = downOf(id);
     await act(async () => down({ stopPropagation: () => undefined, nativeEvent: { clientX: at.x, clientY: at.y, button: 0, pointerId: 1, shiftKey: false, ctrlKey: false, metaKey: false, altKey: false, ...keys } }));
   };
+  /** The right edge of the words `id`, the pointer on them, dragged 80 px further right, `keys` held; how wide they are set then. */
+  const widen = async (id: number, keys: Partial<PointerEvent> = {}) => {
+    await act(async () => st().setHoveredCaption(id));
+    const c = st().captions.find((x) => x.id === id)!;
+    let edge: { x: number; down: (e: unknown) => void } | null = null;
+    three.scene.traverse((o) => {
+      const h = (o as unknown as { __r3f?: { handlers?: { onPointerDown?: (e: unknown) => void } } }).__r3f?.handlers?.onPointerDown;
+      const at = o.parent?.position;
+      if (h && at && o.position.x > 0 && Math.abs(at.x - c.x) < 1e-9 && Math.abs(at.y - c.y) < 1e-9) edge = { x: o.position.x, down: h };
+    });
+    expect(edge).not.toBeNull();
+    const from = screenOf(c.x + edge!.x, c.y);
+    await act(async () => edge!.down({ stopPropagation: () => undefined, nativeEvent: { clientX: from.x, clientY: from.y, button: 0, pointerId: 1, shiftKey: false, ctrlKey: false, metaKey: false, altKey: false, ...keys } }));
+    await act(async () => fire("pointermove", from.x + 80, from.y));
+    await act(async () => fire("pointerup", from.x + 80, from.y));
+    return st().captions.find((x) => x.id === id)!.width ?? null;
+  };
   /** A click on the words `id`, `dx` pixels right of their middle, `keys` held. */
   const click = async (id: number, dx = 0, keys: Partial<PointerEvent> = {}) => {
     const c = st().captions.find((x) => x.id === id)!;
@@ -189,7 +208,7 @@ async function page() {
       vi.useRealTimers();
     }
   };
-  return { doc, st, a, b, number, free, other, arrow, over, click, drag, hold, lead, at };
+  return { doc, st, a, b, number, free, other, arrow, over, click, drag, hold, lead, widen, at };
 }
 
 describe("a click on words", () => {
@@ -415,6 +434,17 @@ describe("a Ctrl-press on words", () => {
     await act(async () => fire("pointerup", from.x + 80, from.y));
     expect(at(free)).toEqual(was);
     expect(doc.history().undoDepth).toBe(depth);
+  });
+
+  it("on a Mac sets no width by their edge, and leaves no undo step; off a Mac it does, as the main press", async () => {
+    platform.mac = true;
+    const mac = await page();
+    const depth = mac.doc.history().undoDepth;
+    expect(await mac.widen(mac.free, { ctrlKey: true })).toBeNull();
+    expect(mac.doc.history().undoDepth).toBe(depth);
+    platform.mac = false;
+    const off = await page();
+    expect(await off.widen(off.free, { ctrlKey: true })).toBeGreaterThan(1);
   });
 
   it("off a Mac is the main press it was: they are added to the selection", async () => {
