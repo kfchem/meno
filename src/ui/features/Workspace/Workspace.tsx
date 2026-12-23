@@ -3457,7 +3457,7 @@ function WorkspaceContent({
               })()),
               // (an arrow that means a reaction, with one drawn on either side: its atom map - and one made before it came to mean none, said so and taken off)
               ...((() => {
-                const sides = reactionOf(st.model, a, st.pluses);
+                const sides = reactionOf(st.model, a, st.pluses, st.arrows);
                 if (!mapOffered(a, sides)) return {};
                 // (its map in its scheme - the maps that hold the same drawn atoms, numbered along them all: chem/schemeNumbers)
                 const scheme = a.atomMap ? schemeOfMap(pageSchemes(st), { arrow: a.id }) : null;

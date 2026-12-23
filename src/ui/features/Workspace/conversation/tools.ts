@@ -34,7 +34,7 @@ import type { Arrow, Caption, EditorState, Model, Molecule3D, Turn3D } from "../
 import { placesOf, valueOf } from "../utils/edit3d";
 import { kindOf } from "../utils/measure3d";
 import { stylesOf } from "../../../../lib/chem/captions";
-import { arrowEnds, stepSides } from "../../../../lib/chem/reactionScheme";
+import { arrowEnds } from "../../../../lib/chem/reactionScheme";
 import type { ArrowKind } from "../../../../lib/chem/reactionArrow";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { readRef } from "../../../../lib/chem/reference";
@@ -45,6 +45,7 @@ import { inputsFor, setName } from "../workflow/doers";
 import { stepBox } from "../utils/frameAlone";
 import { degrees, narrowEnd, undrawnHydrogens } from "../chem/drawing";
 import { drawnSmiles, drawnWritten } from "../chem/drawnSmiles";
+import { reactionOf } from "../chem/atomMap";
 import { cipAnswersOf, cipJobsOf, cipMarksFrom, cipSaid } from "../chem/cipMarks";
 import { labelTextOf } from "../utils/labelTyping";
 import { indexGoing, indexWhole, numbersRead } from "../utils/compoundIndex";
@@ -371,13 +372,13 @@ function wordsRead(s: InScope, c: Caption) {
 
 /**
  * A reaction arrow in full: its kind, heads, line and colour where not as first drawn; where its tail and its point lie; its words, by
- * name; and the structures in scope that lie at its tail and past its point, as Meno reads them from where things lie now (lib/chem/
- * reactionScheme `stepSides`) - nothing kept on the arrow.
+ * name; and the structures in scope that lie at its tail and past its point, as Meno reads them from where things lie now, those its
+ * menu's *Atom map* takes (chem/atomMap `reactionOf`), with those it leaves out as near another arrow - nothing kept on the arrow.
  */
 function arrowRead(d: WorkspaceDocument, s: InScope, id: number) {
   const a = d.arrows.find((x) => x.id === id)!;
   const { from, to } = arrowEnds(a);
-  const sides = stepSides(d.model, a, d.pluses, NOMINAL_BOND_LENGTH);
+  const sides = reactionOf(d.model, a, d.pluses, d.arrows);
   const named = (side: number[][]) => [...new Set(side.flatMap((ids) => ids.flatMap((at) => structureHolding(s, at) ?? [])))].map((n) => seenId("structure", n));
   return {
     ref: refText({ thing: "arrow", id }),
@@ -387,6 +388,8 @@ function arrowRead(d: WorkspaceDocument, s: InScope, id: number) {
     words: (d.captions ?? []).filter((c) => c.arrow === id).map((c) => ({ ref: refText({ thing: "caption", id: c.id }), text: c.text })),
     atTail: named(sides.reactants),
     pastPoint: named(sides.products),
+    // (no arrow's, the drawing not saying whose: said, so that it is not taken for one that is not there)
+    ...(sides.left.length ? { asNearAnotherArrow: named(sides.left) } : {}),
   };
 }
 

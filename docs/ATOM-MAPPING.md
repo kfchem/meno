@@ -411,6 +411,38 @@ A reaction drawn on the page is mapped from its arrow's right-click menu,
   (room for a "+"); the products, likewise from its point. Reagents written
   over or under the arrow are not of the reaction. The menu offers the map
   only where something stands on either side.
+- **Beside the page's other arrows** (`reactionOf`). An arrow is never read
+  as if it stood alone:
+  - A structure beyond another arrow is not this one's: in A -> B -> C drawn
+    close, the first arrow has A and B, however near C stands. B is the
+    first arrow's product and the second's reactant.
+  - Between an arrow's point and the next arrow's tail, only the structure
+    nearest the point is its product. The rest starts the next step: in
+    A -> B + R -> C, R is a reactant of the second arrow and no product of
+    the first. The next arrow is one of the same row: a by-product with
+    another row's arrow below and beyond it stays its own arrow's.
+  - A reagent written over or under another arrow is on neither side of
+    this one. A line with no head has no reagents and takes nothing.
+  - Arrows between the same structures - the reaction under other
+    conditions, one crossed out, an equilibrium drawn as two arrows - are
+    not two rows: each has them all. Two arrows out of one structure both
+    have what stands with it, two arrows into one likewise.
+  - Each row of a scheme is its own: a structure two arrows could take is
+    the one's whose line - on from its tail or its point - it stands nearer
+    by more than a bond. A "+" says more than nearness: it joins a structure
+    to the one beside it whatever row it stands in.
+  - As near the one as the other, with no "+", the drawing does not say
+    whose it is: neither arrow takes it, and Meno says so - once a map is
+    made, with what tells it (a "+" drawn beside it); on a set's count line;
+    and where a conversation reads the arrow. It is never guessed.
+  - One arrow alone on a page takes what it took before these rules. A map
+    made before them is kept as it was made, whatever structures it holds,
+    until one of them is changed: *Atom map* is offered again then.
+  - What a set says of each structure's role (WORKFLOWS.md) and what a
+    conversation reads of an arrow (CONVERSATIONS.md) are this same reading
+    (`chem/arrowSides.test.ts`). A reaction file is written of a drawing
+    with one arrow alone, and holds all that is drawn on either side of it,
+    however far (FILE-IO.md).
 - **Which arrows.** Only an arrow that means a reaction
   (`lib/chem/reactionScheme` `reactionMeant`): a plain, dashed or bent
   arrow, or an equilibrium, read as drawn with the tail side the reactants.

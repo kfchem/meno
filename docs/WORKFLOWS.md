@@ -404,9 +404,15 @@ arrow in its frame has no properties added and nothing said.
 
 - Which structures an arrow has is the page's own reaction rule (ATOM-MAPPING.md,
   *On a drawn scheme*): reactants and products only near its tail and its
-  point, chained by a "+" - of the set's structures alone. A reagent is a
-  structure alongside the arrow's words, as near them as a reactant must be to
-  the tail (five bonds, as an RXN file reads a reaction).
+  point, chained by a "+" - of the set's structures alone, each arrow read
+  beside the page's others, so that two rows close to each other are two
+  reactions. A reagent is a structure alongside the arrow's words, as near
+  them as a reactant must be to the tail (five bonds, as an RXN file reads a
+  reaction), on no arrow's side; between two rows, the arrow's whose words it
+  is nearer by more than a bond.
+- A structure as near one arrow as another, no "+" saying whose it is, has no
+  role, said: "1 structure as near one arrow as another: join it to its own
+  with a plus".
 - A plain, dashed or bent arrow gives roles; an equilibrium too, as drawn (its
   tail side the reactants), said once, with their number where there are several. A crossed-out arrow, a retrosynthetic
   one (its tail holds the target), a line with no head and a two-headed arrow

@@ -48,7 +48,7 @@ function sides(): { reactants: Side3D[]; products: Side3D[]; result: ReactionMap
 describe("reactionOf", () => {
   it("takes the structures standing on from the arrow's tail and point, a + apart", () => {
     const d = drawn();
-    const { reactants, products } = reactionOf(d.model, d.arrows[0], d.pluses);
+    const { reactants, products } = reactionOf(d.model, d.arrows[0], d.pluses, d.arrows);
     expect(reactants.map((ids) => [...ids].sort((p, q) => p - q))).toEqual([
       [1, 2, 3, 4],
       [5, 6],
@@ -59,7 +59,7 @@ describe("reactionOf", () => {
   it("leaves out a structure standing far off", () => {
     const d = drawn();
     const far = { ...d, model: { ...d.model, atoms: d.model.atoms.map((a) => (a.id === 1 || a.id === 2 || a.id === 3 || a.id === 4 ? { ...a, x: a.x - 20 * L } : a)) } };
-    expect(reactionOf(far.model, far.arrows[0], far.pluses).reactants).toEqual([[5, 6]]);
+    expect(reactionOf(far.model, far.arrows[0], far.pluses, far.arrows).reactants).toEqual([[5, 6]]);
   });
 });
 

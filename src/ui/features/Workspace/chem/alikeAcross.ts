@@ -43,7 +43,7 @@ export function mappedSteps(model: Model, arrows: readonly Arrow[], pluses: read
   const steps = arrows.flatMap((arrow): (MappedStep & { at: Pt })[] => {
     const map = arrow.atomMap;
     if (!map || !mapShows(mapStanding(arrow, model))) return [];
-    const { reactants, products } = reactionOf(model, arrow, pluses);
+    const { reactants, products } = reactionOf(model, arrow, pluses, arrows);
     if (!reactants.length || !products.length) return [];
     const [before, after] = [new Set(reactants.flat()), new Set(products.flat())];
     const mapping = map.maps[map.chosen] ?? map.maps[0] ?? [];
