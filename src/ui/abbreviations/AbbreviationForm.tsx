@@ -1,5 +1,6 @@
 import { useId, useMemo, useState, type ReactNode } from "react";
 import { labelProblem, structureProblem, type CustomAbbreviation } from "../../lib/chem/abbreviations";
+import { labelIsTemplate } from "../features/Workspace/utils/templates";
 import AbbreviationPicture from "./AbbreviationPicture";
 
 /**
@@ -35,10 +36,12 @@ export default function AbbreviationForm({
     () => also.split(/[,\s]+/).map((s) => s.trim()).filter(Boolean),
     [also],
   );
-  const labelWrong = label.trim() ? labelProblem(label, editing) : null;
+  // (nor may it be one of the user's own templates' names: typed in Quick Add's field, that is the template)
+  const wrong = (l: string) => labelProblem(l, editing) ?? labelIsTemplate(l);
+  const labelWrong = label.trim() ? wrong(label) : null;
   const alsoWrong =
     others
-      .map((o) => (o === label.trim() ? `${o} is its label already.` : labelProblem(o, editing)))
+      .map((o) => (o === label.trim() ? `${o} is its label already.` : wrong(o)))
       .find((p) => p) ?? null;
   const smilesWrong = smiles.trim() ? structureProblem(smiles) : null;
   const ready = !!label.trim() && !!smiles.trim() && !labelWrong && !alsoWrong && !smilesWrong;

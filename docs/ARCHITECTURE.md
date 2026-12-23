@@ -767,6 +767,11 @@ What is left before the editor counts as finished, and in what order, is in
 - **Import**: what a file is, `lib/io/kinds.ts#kindOf` (once, by whoever
   takes it in) → `utils/io.ts#processFileContent` → `utils/importers.ts`, or
   the calculation readers (`lib/calc`).
+- **Templates**: a chemist's own drawings kept by a name (`utils/templates.ts`,
+  `SaveTemplatePanel`), each in Settings (`appSettings.ts#SavedTemplate`) as
+  the record a copy writes (`utils/copyPaste.ts`), and put down as a paste is
+  by its name typed in Quick Add's field (`utils/quickAddSmiles.ts#templateTyped`) -
+  docs/EDITOR-2D.md, *Templates*.
 - **Chemistry**: RDKit's marks on the structure, in `chem/` and
   `ChemMarks2D` (see the chemistry worker below); clean-up and a SMILES's
   layout by Meno's own engine (`src/lib/layout`), run in a web worker
