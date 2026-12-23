@@ -107,9 +107,11 @@ describe("whether two sequences are more alike than chance makes them", () => {
 
   it("strands by a run too long for chance, or by what is the same place by place", () => {
     expect(asked("nucleic", "GCATTGAC", "ATTGACC")).toBe("sure");
-    expect(asked("nucleic", "GCATTGA", "ATTGACC")).toBe("sure");
+    expect(asked("nucleic", "GCATTGA", "ATTGACC")).toBe("short");
     expect(asked("nucleic", "GCATTG", "ATTGACC")).toBeNull();
-    expect(asked("nucleic", "CGCGAATTCGCG", "CGCAAATTTGCG")).toBe("sure");
+    expect(asked("nucleic", "CGCGAATTCGCGTA", "CGCGAATACGCGTA")).toBe("sure");
+    // (each its own partner, one pair of six another)
+    expect(asked("nucleic", "CGCGAATTCGCG", "CGCAAATTTGCG")).toBe("short");
     expect(asked("nucleic", "GGATCCAC", "TTCGAGTA")).toBeNull();
     for (const n of [8, 12, 16, 30]) expect(share(200, (next) => asked("nucleic", drawn(next, n, "ACGT"), drawn(next, n, "ACGT"))), `${n}`).toBeLessThanOrEqual(0.03);
   });

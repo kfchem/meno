@@ -264,8 +264,8 @@ function alike(kind: ChainKind, { a, b, pairs, score: reached }: Aligned, among:
   const shorter = Math.min(ofA, ofB);
   if (n < WHOLE) return false;
   if (kind === "nucleic" && shorter < NUCLEOTIDES_SHUFFLED_FROM) {
-    // (one in a longer one is looked for in two ways, by a run and by most of it the same)
-    return ofA === a.length && ofB === b.length && (ofA === ofB ? 1 : 2) * strandsByChance(a, b) * compared <= BY_CHANCE;
+    // (they are looked at in two ways: by a run, and by most of the places the same)
+    return ofA === a.length && ofB === b.length && 2 * strandsByChance(a, b) * compared <= BY_CHANCE;
   }
   const { lambda } = CHANCE[kind];
   const next = numbersFrom([...a, "|", ...b]);
