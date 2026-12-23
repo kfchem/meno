@@ -271,13 +271,16 @@ function faultsWritten(own: LayoutInput, laid: Layout2D): [number, number] {
   mol.systems.forEach((sys, i) => {
     const piece = mol.pieces.find((p) => p.includes(sys.atoms[0]))!;
     const pos = new Map(atBondLength(mol, piece, new Map(piece.map((a) => [a, { x: out.x[a], y: out.y[a] }]))));
-    if (!sys.atoms.some((a) => out.solid[a] || out.marked?.[a])) {
+    const flat = !sys.atoms.some((a) => out.solid[a] || out.marked?.[a]);
+    if (flat) {
       const deep = sys.atoms.every((a) => out.depth[a] != null) ? new Map(sys.atoms.map((a) => [a, out.depth[a]!])) : undefined;
       if (!flatAtFault(mol, sys, pos, deep)) return;
       const crossed = crossedInFlat(mol, sys, pos, deep);
       for (const c of crossed.length ? crossed : [`system ${i}`]) seen.add(`flat: ${c}`);
     }
-    for (const f of formFaults(mol, piece, pos, sys.atoms, { wedges: out.wedges, depth: out.depth }).faults) if (!/^label/.test(f.kind)) seen.add(`${f.kind}: ${f.atoms.join(" ")}`);
+    // (a flat system's hashes are drawn as on any flat ring: how many marks of one show is a cage's question)
+    const others = flat ? /^(label|hashes)/ : /^label/;
+    for (const f of formFaults(mol, piece, pos, sys.atoms, { wedges: out.wedges, depth: out.depth }).faults) if (!others.test(f.kind)) seen.add(`${f.kind}: ${f.atoms.join(" ")}`);
   });
   const atoms = own.atoms.map((a, i) => ({ el: a.el, hs: mol.hs[i], charge: mol.charge[i], labelSide: a.labelSide }));
   const bonds = own.bonds.map(({ a, b, order }) => ({ a, b, order }));

@@ -15,7 +15,8 @@ import { fromSmiles } from "./testdata/fromSmiles";
 const TETRODOTOXIN = molecules.molecules.find((m) => m.name === "Tetrodotoxin")!.smiles;
 const METHYLLYCACONITINE =
   "CCN1C[C@@]2(CC[C@@H]([C@@]34[C@@H]2[C@@H]([C@@]([C@H]31)([C@]5(C[C@@H]([C@H]6C[C@@H]4[C@@H]5[C@H]6OC)OC)O)O)OC)OC)COC(=O)c7ccccc7N8C(=O)C[C@H](C)C8=O";
-const TALATISAMINE = "CCN1C[C@@]2(CC[C@@H]([C@@]34[C@@H]2C[C@@H]([C@H]31)[C@]5(C[C@@H]([C@H]6C[C@@H]4[C@@H]5[C@H]6O)OC)O)OC)COC";
+// (aconine, C17 with no configuration given, its CH2OMe written as a label: "At" stands for it)
+const ACONINE = "CCN1C[C@@]2([C@@H](C[C@@H]([C@@]34[C@@H]2[C@H]([C@@H](C31)[C@@]5([C@@H]6[C@H]4C[C@@]([C@@H]6O)([C@H]([C@@H]5O)OC)O)O)OC)OC)O)[At]";
 // (hederacine A, its H on the bridgehead written on it)
 const HEDERACINE = "[C@H]12C/C(=C(\\C)C(=O)O)[C@](O)(C[C@]3(C)[C@H](N)CC[C@@]31C)N2C";
 
@@ -136,13 +137,15 @@ describe("a cage's forms read more widely", () => {
     expect(near(out)).toBeGreaterThanOrEqual(0.75 - 1e-6);
   }, measured(20_000));
 
-  it("draw talatisamine so too, which was flat with a bond across another and four H's written", () => {
-    const input = fromSmiles(TALATISAMINE);
+  it("draw aconine so too, which was flat with bonds of its cage across others: fewer faults, if one is left", () => {
+    const typed = fromSmiles(ACONINE);
+    const input = { ...typed, atoms: typed.atoms.map((a) => (a.el === "At" ? { ...a, el: "MOM", hs: 0 } : a)) };
     const [was, out] = [layout2DWithoutWiderReading(input), layout2D(input)];
-    expect(was.hydrogens.length).toBeGreaterThan(0);
     expect(was.solid.some(Boolean)).toBe(false);
+    expect(was.hydrogens.length).toBeGreaterThan(0);
+    expect(out.solid.some(Boolean)).toBe(true);
     expect(out.hydrogens).toEqual([]);
-    expect(out.wedges.length).toBe(2);
+    expect(out.wedges.length).toBe(4);
     expect(misreadCentres(input, out)).toEqual([]);
   }, measured(12_000));
 
