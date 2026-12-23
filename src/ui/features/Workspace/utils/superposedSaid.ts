@@ -1,13 +1,14 @@
 /**
  * What a superposition's chip says (docs/WORKSPACE.md, *Superposition*; components/SuperposedChip3D): shut, the RMSD and over how many
  * atoms it is; opened, each structure by its colour and name, what it was laid by, and what a reader of the number has to know of it -
- * how much of a chain was left out, which centres and double bonds are the other way round. Never R or S, E or Z: those are shown where
- * they are asked for.
+ * how much of a chain was left out, and what the two hold otherwise: centres, double bonds, axes, metals. Never R or S, E or Z: those are
+ * shown where they are asked for.
  */
 import type { CardGroups } from "../components/PointedCard3D";
 import type { ChipFacts } from "./chipSaid";
 import { SAID_NAMED_MOST } from "./stereoSaid";
 import { laidSays, type LaidSays } from "./superposition3d";
+import { APART } from "../../../../lib/chem/superpose";
 import type { Molecule3D } from "../store/types";
 
 /** An RMSD as it is written: two decimals, in ångströms. */
@@ -24,10 +25,11 @@ function overWords(s: LaidSays, n = s.n): string {
 export const structureName = (m: Pick<Molecule3D, "title" | "superposed">): string => m.title || `Structure ${m.superposed?.n ?? 1}`;
 
 /** The atoms or bonds that are the other way round, named, counted past `SAID_NAMED_MOST`. */
-const named = (names: readonly string[], one: string) => (names.length > SAID_NAMED_MOST ? counted(names.length, one) : names.join(", "));
+const named = (names: readonly string[], one: string, more = `${one}s`) => (names.length > SAID_NAMED_MOST ? `${names.length} ${more}` : names.join(", "));
 
 const BASIS: Record<LaidSays["basis"], string> = {
-  same: "The same structure",
+  same: "The same atoms and bonds",
+  skeleton: "The same skeleton, hydrogens placed otherwise",
   shared: "The part they share",
   picked: "The atoms chosen",
   sequence: "By sequence",
@@ -37,18 +39,25 @@ const BASIS: Record<LaidSays["basis"], string> = {
 function underRmsd(m: Molecule3D, on: Molecule3D, s: LaidSays): string[] {
   const out: string[] = [];
   if (s.all && s.all.n > s.n) out.push(`${distance(s.all.rmsd)} Å over all ${s.all.n} aligned`);
-  if (s.chains) out.push(`Chain ${s.chains.ids[0] || "?"} on ${s.chains.ids[1] || "?"} by sequence, ${s.chains.identical} of ${s.chains.aligned} identical`);
-  else {
+  if (s.chains) {
+    // (of several, "A, B": each on the one in its place)
+    const [mine, theirs] = s.chains.ids.map((ids) => ids.split(", ").map((id) => id || "?"));
+    out.push(`Chain${mine.length > 1 ? "s" : ""} ${mine.join(", ")} on ${theirs.join(", ")} by ${s.chains.numbered ? "residue numbers" : "sequence"}, ${s.chains.identical} of ${s.chains.aligned} identical`);
+    if (s.chains.far) out.push(`Over every pair: no part of them lies within ${APART} Å`);
+  } else {
     const hydrogens = [m, on].some((x) => x.atoms.some((a) => a.el === "H")) && !m.superposed!.fit!.pairs.some(([i]) => m.atoms[i].el === "H");
-    out.push(`${BASIS[s.basis]}${hydrogens ? ", without hydrogens" : ""}`);
+    out.push(`${BASIS[s.basis]}${hydrogens && s.basis !== "skeleton" ? ", without hydrogens" : ""}`);
   }
   // (what is the other way round: in the structure's own atoms, not in those of the one it is laid on)
   const partner = new Map([...m.superposed!.fit!.pairs, ...(m.superposed!.fit!.rest ?? [])].map(([i, j]) => [j, i]));
   const name = (j: number) => `${on.atoms[j].el}${(partner.get(j) ?? j) + 1}`;
-  if (s.centres.length) out.push(`Opposite configuration at ${named(s.centres.map(name), "centre")}`);
-  if (s.doubles.length) out.push(`Opposite geometry at ${named(s.doubles.map(([a, b]) => `${name(a)}=${name(b)}`), "double bond")}`);
-  if (s.mirror) out.push("Its mirror image would fit");
-  if (!s.searched) out.push("Not every way of pairing like atoms was tried");
+  const along = (atoms: readonly number[]) => atoms.map(name).join("=");
+  if (s.opposite.length) out.push(`Opposite configuration at ${named(s.opposite.map(name), "centre")}`);
+  if (s.axes.length) out.push(`Opposite configuration along ${named(s.axes.map(along), "axis", "axes")}`);
+  if (s.doubles.length) out.push(`Opposite geometry at ${named(s.doubles.map(along), "double bond")}`);
+  if (s.metals.length) out.push(`Another arrangement around ${named(s.metals.map(name), "metal")}`);
+  if (s.mirror) out.push("Mirror images of each other");
+  if (!s.searched) out.push(`Not every way of pairing ${s.chains ? "the chains" : "like atoms"} was tried`);
   return out;
 }
 

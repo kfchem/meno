@@ -239,7 +239,7 @@ type Placed = readonly { el: string; x: number; y: number; z: number }[];
 const pockets = new WeakMap<Biopolymer, { xyz: Placed; v: { inRun: Uint8Array; near: Uint8Array; bound: boolean } }>();
 
 /** Each residue in a run (`chainRuns`), and each of those within `POCKET_REACH` of something bound to the chains: a ligand, an ion - water is none; and whether there is any such. */
-function residuesOf(bp: Biopolymer, atoms: Placed): { inRun: Uint8Array; near: Uint8Array; bound: boolean } {
+function runAndPocketResidues(bp: Biopolymer, atoms: Placed): { inRun: Uint8Array; near: Uint8Array; bound: boolean } {
   const known = pockets.get(bp);
   if (known && known.xyz === atoms) return known.v;
   const inRun = new Uint8Array(bp.residues.length);
@@ -319,7 +319,7 @@ function wordsOf(ribbons: boolean, said: ChainsDrawn | undefined) {
  * nucleotide is drawn whole either way.
  */
 export function chainLayers(bp: Biopolymer, atoms: Placed, ribbons: boolean, said?: ChainsDrawn): ChainLayers {
-  const { inRun, near } = residuesOf(bp, atoms);
+  const { inRun, near } = runAndPocketResidues(bp, atoms);
   const words = wordsOf(ribbons, said);
   const runs = chainRuns(bp, atoms).filter((run) => words.ribbon(bp.residues[run.residues[0]].chain));
   const banded = new Uint8Array(bp.residues.length);
@@ -364,7 +364,7 @@ export type ChainsChange = { ribbon: boolean } | { atoms: AtomsDrawn } | { chain
  * having said nothing is not kept: undefined, all as the look has it.
  */
 export function chainsChanged(bp: Biopolymer, atoms: Placed, ribbons: boolean, said: ChainsDrawn | undefined, change: ChainsChange): ChainsDrawn | undefined {
-  const { inRun, near, bound } = residuesOf(bp, atoms);
+  const { inRun, near, bound } = runAndPocketResidues(bp, atoms);
   let ribbon = said?.ribbon;
   let base = said?.atoms;
   const chains = new Map((said?.chains ?? []).map((c) => [c.chain, { ...c }]));
@@ -445,7 +445,7 @@ const layerOf = (on: number, of: number): LayerShown => (on === 0 ? "hidden" : o
  */
 export function chainsShown(bp: Biopolymer, atoms: Placed, ribbons: boolean, said?: ChainsDrawn): { ribbon: LayerShown; atoms: AtomsDrawn | null; bound: boolean } {
   const runs = chainRuns(bp, atoms);
-  const { bound } = residuesOf(bp, atoms);
+  const { bound } = runAndPocketResidues(bp, atoms);
   const words = wordsOf(ribbons, said);
   const own = said?.residues || said?.chains?.some((c) => c.atoms !== undefined);
   return { ribbon: layerOf(runs.filter((run) => words.ribbon(bp.residues[run.residues[0]].chain)).length, runs.length), atoms: own ? null : words.base === "near" && !bound ? "hidden" : words.base, bound };
@@ -460,7 +460,7 @@ export function chainPartsShown(
   chains: readonly string[],
   residues: readonly number[],
 ): { ribbon: LayerShown; atoms: AtomsDrawn | null; bound: boolean; residues: LayerShown } {
-  const { near } = residuesOf(bp, atoms);
+  const { near } = runAndPocketResidues(bp, atoms);
   const words = wordsOf(ribbons, said);
   const drawn = (r: number): boolean => {
     const chain = words.chain(bp.residues[r].chain);
@@ -479,7 +479,7 @@ export function chainPartsShown(
 
 /** The residues of runs that some of an entry's atoms are of, in order, and the chains those are of: what its ribbon's and its atoms' rows on their menu are of. */
 export function residuesAmong(bp: Biopolymer, atoms: Placed, of: readonly number[]): { residues: number[]; chains: string[] } {
-  const { inRun } = residuesOf(bp, atoms);
+  const { inRun } = runAndPocketResidues(bp, atoms);
   const residues = [...new Set(of.map((i) => bp.residueOf[i]).filter((r) => r !== undefined && inRun[r] === 1))].sort((a, b) => a - b);
   return { residues, chains: [...new Set(residues.map((r) => bp.residues[r].chain))] };
 }

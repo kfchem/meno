@@ -1,4 +1,4 @@
-import type { ArrowKind, ArrowWeight } from "../../../lib/chem/reactionArrow";
+import type { ArrowKind, ArrowLonger, ArrowWeight } from "../../../lib/chem/reactionArrow";
 import { SHAPE_WIDTHS_PT } from "../../../lib/chem/shapes";
 import type { LabelSide } from "../../../lib/layout/names";
 import { WORDS_SIZE_CHIPS, WORDS_SPACINGS } from "../../../lib/chem/captions";
@@ -22,7 +22,7 @@ export function nowOf(options: readonly ChoiceOption[], otherwise: string): stri
 /** A number as a menu says it: to two places, no trailing zeros. */
 const ROUND = (v: number) => String(Math.round(v * 100) / 100);
 
-/** A reaction arrow's: what it is, its heads - one or two; an equilibrium's half or full; none to choose for a retrosynthetic arrow - and how heavy its line is. */
+/** A reaction arrow's: what it is, its heads - one or two; an equilibrium's half or full; none to choose for a retrosynthetic or a dipole arrow - which of an equilibrium's lines is the longer, and how heavy its line is. */
 export function arrowChoices(arrow: {
   kind: ArrowKind | null;
   setKind: (kind: ArrowKind | null) => void;
@@ -30,6 +30,8 @@ export function arrowChoices(arrow: {
   setHeads: (heads: 1 | 2) => void;
   full: boolean;
   setFull: (full: boolean) => void;
+  longer: ArrowLonger | "even";
+  setLonger: (longer: ArrowLonger | "even") => void;
   weight: ArrowWeight | "regular";
   setWeight: (weight: ArrowWeight | "regular") => void;
 }): ChoiceSet[] {
@@ -39,6 +41,7 @@ export function arrowChoices(arrow: {
       ["equilibrium", "Equilibrium"],
       ["retrosynthetic", "Retrosynthetic"],
       ["noReaction", "No reaction"],
+      ["dipole", "Dipole"],
     ] as const
   ).map(([k, name]) => ({ name, on: arrow.kind === k, pick: () => arrow.setKind(k) }));
   const heads =
@@ -47,12 +50,22 @@ export function arrowChoices(arrow: {
           { name: "Half", on: !arrow.full, pick: () => arrow.setFull(false) },
           { name: "Full", on: arrow.full, pick: () => arrow.setFull(true) },
         ]
-      : arrow.kind === "retrosynthetic"
+      : arrow.kind === "retrosynthetic" || arrow.kind === "dipole"
         ? []
         : [
             { name: "At the end", on: arrow.heads === 1, pick: () => arrow.setHeads(1) },
             { name: "At both ends", on: arrow.heads === 2, pick: () => arrow.setHeads(2) },
           ];
+  const lengths =
+    arrow.kind === "equilibrium"
+      ? (
+          [
+            ["even", "Even"],
+            ["forward", "Forward longer"],
+            ["backward", "Backward longer"],
+          ] as const
+        ).map(([l, name]) => ({ name, on: arrow.longer === l, pick: () => arrow.setLonger(l) }))
+      : [];
   const weights = (
     [
       ["thin", "Thin"],
@@ -63,6 +76,7 @@ export function arrowChoices(arrow: {
   return [
     { name: "Kind", now: nowOf(kinds, "Reaction arrow"), options: kinds },
     ...(heads.length ? [{ name: "Heads", now: nowOf(heads, ""), options: heads }] : []),
+    ...(lengths.length ? [{ name: "Lengths", now: nowOf(lengths, "Even"), options: lengths }] : []),
     { name: "Line", now: nowOf(weights, "Regular"), options: weights },
   ];
 }

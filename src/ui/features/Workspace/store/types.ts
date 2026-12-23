@@ -20,7 +20,7 @@ import type { CyclePatch, ImportedScheme, LabelDrawnOut, MarkOf, MarkPlaces, Rel
 import type { SetHolds, SetKind, StepKind } from "../workflow/kinds";
 import type { OptionValues } from "../../../../lib/options";
 import type { Bound } from "../../../../lib/boundOptions";
-import type { ArrowCorner, ArrowForm, ArrowKind, ArrowLook, ArrowWeight } from "../../../../lib/chem/reactionArrow";
+import type { ArrowCorner, ArrowForm, ArrowKind, ArrowLonger, ArrowLook, ArrowWeight } from "../../../../lib/chem/reactionArrow";
 import type { ArrowWords, WordsMark } from "../../../../lib/chem/captions";
 import type { ShapeGeometry, ShapeKind } from "../../../../lib/chem/shapes";
 import type { Cycle, CycleBranch, WordsBeyond } from "../../../../lib/chem/cycle";
@@ -311,11 +311,12 @@ export type ArrowAtomMap = {
    */
   pairs?: { before: number[]; after: number[] };
 };
-/** A change to an arrow's form and colour: each said is set - its kind, its heads (1 or 2), an equilibrium's full heads, dashes, weight, corners (none: straight) and colour - null or "regular" taking what it set away. */
+/** A change to an arrow's form and colour: each said is set - its kind, its heads (1 or 2), an equilibrium's full heads and which of its lines is the longer, dashes, weight, corners (none: straight) and colour - null, "even" or "regular" taking what it set away. */
 export type ArrowFormPatch = {
   kind?: ArrowKind | null;
   heads?: 1 | 2;
   full?: boolean;
+  longer?: ArrowLonger | "even";
   dash?: boolean;
   weight?: ArrowWeight | "regular";
   corners?: ArrowCorner[] | null;

@@ -8,7 +8,8 @@ import { pageBoxes } from "./freePlace";
 import type { Box } from "./extent";
 import { chipsUnder } from "../workflow/selectionSet";
 import { CHIP, CHIP_CHAR, CHIP_ROW } from "../workflow/look";
-import { LAID_COLOURS, laidSays, laidWith, pointsShown, superpositionsIn } from "./superposition3d";
+import { LAID_COLOURS, asSuperposed, laidSays, laidWith, pointsShown, superpositionsIn } from "./superposition3d";
+import { superposedRead } from "./superposedRead";
 import { CHAIN_COLOURS } from "./ribbon";
 import { inDocument } from "./shownAs";
 import { readRecord, recordText } from "./copyPaste";
@@ -20,7 +21,7 @@ import { STYLE_3D, atomColour } from "../../../../lib/chem/style3d";
 import { apart, turnOf, type Point } from "../../../../lib/chem/rigidFit";
 import { entry, molecule, moved, onHelix } from "../../../../lib/chem/superpose.fixtures";
 import type { Superposed } from "../../../../lib/chem/superpose";
-import type { EditorState, Molecule3D, Turn3D } from "../store/types";
+import type { EditorState, Molecule3D, SuperposedFit, Turn3D } from "../store/types";
 
 /** 2-Aminoethanol's heavy atoms and one more carbon, bent out of any plane: five unlike places. */
 const bent = molecule(
@@ -75,7 +76,7 @@ describe("structures superposed", () => {
     expect(furthest(state(), 1, 3)).toBeLessThan(1e-3);
     expect(state().turns3d[1]).toEqual(skew);
     expect([state().molecules3d[0].at.x, state().molecules3d[0].at.y]).toEqual([was.at.x, was.at.y]);
-    expect(said(state(), 2)).toMatchObject({ basis: "same", n: 5, searched: true, mirror: false, centres: [], doubles: [] });
+    expect(said(state(), 2)).toMatchObject({ basis: "same", n: 5, searched: true, mirror: false, opposite: [], doubles: [], axes: [], metals: [] });
     expect(said(state(), 2)!.rmsd).toBeLessThan(1e-9);
     expect(said(state(), 1)).toBeNull();
     // (their own coordinates never rewritten)
@@ -269,8 +270,23 @@ describe("structures superposed", () => {
     const add = (el: string) => state().changeMolecule3d("add atom", 2, (m) => ({ ...m, atoms: [...m.atoms, { ...m.atoms[0], el, x: m.atoms[0].x + 1 }], bonds: [...m.bonds, { a1: 0, a2: m.atoms.length, order: 1 }] }));
     add("H");
     expect(said(state(), 2)).toMatchObject({ n: 5, basis: "same" });
+    // (nor to have one skeleton, of two tautomers)
+    state().changeMolecule3d("as tautomers", 2, (m) => ({ ...m, superposed: { ...m.superposed!, fit: { ...m.superposed!.fit!, basis: "skeleton" } } }));
+    expect(said(state(), 2)).toMatchObject({ n: 5, basis: "skeleton" });
     add("C");
     expect(said(state(), 2)).toMatchObject({ n: 5, basis: "shared" });
+  });
+
+  it("one whose bonds' orders are not known, on itself with them: the same, all of it", async () => {
+    const drawnSo = { ...bent, bonds: bent.bonds.map((b, k) => (k === 0 ? { ...b, order: 2 } : b)) };
+    const { doc, state } = editor([drawnSo, elsewhere]);
+    doc.edit("orders", (d) => changeMolecule3d(d, 2, (m) => ({ ...m, bondOrders: "unknown" as const })));
+    await state().superpose3d(1, [2]);
+    expect(said(state(), 2)).toMatchObject({ n: 5, basis: "same" });
+    // (an entry's: some of its ligands' not known, its chains' found)
+    const [m] = state().molecules3d;
+    expect(asSuperposed(m).bondOrders).toBeUndefined();
+    expect(asSuperposed({ ...m, unknownOrders: [1], chainOrders: "dictionary" })).toMatchObject({ bondOrders: "unknown", chainOrders: "dictionary" });
   });
 
   it("an atom moved, or another frame shown: fitted over its pairs again", async () => {
@@ -312,10 +328,10 @@ describe("structures superposed", () => {
     const water = molecule([["O", [0, 0, 0]], ["H", [0.76, 0.59, 0]], ["H", [-0.76, 0.59, 0]]], [[0, 1, 1], [0, 2, 1]]);
     const { doc, state } = editor([bent, water]);
     const { undoDepth } = doc.history() as { undoDepth: number };
-    expect(await state().superpose3d(1, [2])).toBe("Not superposed. They have no three atoms in common to go by.");
+    expect(await state().superpose3d(1, [2])).toBe("Not superposed. They have fewer than three atoms in common to go by, hydrogens and water aside.");
     expect(doc.history()).toMatchObject({ undoDepth });
     const more = editor([bent, water, elsewhere]);
-    expect(await more.state().superpose3d(1, [2, 3])).toBe("1 of 2 not superposed. They have no three atoms in common to go by.");
+    expect(await more.state().superpose3d(1, [2, 3])).toBe("1 of 2 not superposed. They have fewer than three atoms in common to go by, hydrogens and water aside.");
     expect(more.state().molecules3d.map((m) => !!m.superposed)).toEqual([true, false, true]);
   });
 
@@ -352,7 +368,7 @@ describe("structures superposed", () => {
       );
     const { state } = editor([alkene("Cl", "C"), moved(alkene("C", "Cl"))]);
     await state().superpose3d(1, [2]);
-    expect(said(state(), 2)).toMatchObject({ basis: "same", doubles: [[0, 1]], centres: [] });
+    expect(said(state(), 2)).toMatchObject({ basis: "same", doubles: [[0, 1]], opposite: [] });
   });
 
   it("one of them selected: a drag takes all, and lining up has them as one thing", async () => {
@@ -423,6 +439,21 @@ describe("superposed structures saved and copied", () => {
     expect(view(again()).laid).toEqual(view(state()).laid);
     for (const id of [1, 2, 3]) drawn(again(), id).forEach((p, i) => expect(apart(p, drawn(state(), id)[i])).toBeLessThan(1e-9));
     expect(said(again(), 3)).toEqual(said(state(), 3));
+  });
+
+  it("every kind of fit read back as it was written", () => {
+    const pairs = [0, 1, 2].map((i): [number, number] => [i, i]);
+    const chains = { kind: "protein" as const, ids: ["A, B", "A, B"] as [string, string], aligned: 5, identical: 4, over: "backbone" as const };
+    const fits: SuperposedFit[] = [
+      ...(["same", "skeleton", "shared", "picked"] as const).map((basis) => ({ onto: 1, basis, pairs })),
+      { onto: 1, basis: "skeleton", pairs, searched: false, mirror: [0, 0] },
+      { onto: 1, basis: "sequence", pairs, rest: [[3, 3]], chains },
+      { onto: 1, basis: "sequence", pairs, chains: { ...chains, numbered: true, far: true } },
+    ];
+    for (const fit of fits) {
+      const held = { id: 1, n: 2, colour: LAID_COLOURS[1], fit };
+      expect(superposedRead(JSON.parse(JSON.stringify(held)), 4)).toEqual(held);
+    }
   });
 
   it("a file from before there were any opens as it did, and is written again the same", () => {

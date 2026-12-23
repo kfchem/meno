@@ -36,6 +36,7 @@ import { numbers3d, pageMaps, pageSchemes, sameMap, schemeOfMap, sideMolecules, 
 import { joinedAdded, joinedStructures, joinsSettled, separatedStructures } from "./utils/joinedParts";
 import { etaHeld } from "./chem/eta";
 import { wedgesHeld } from "./chem/drawing";
+import { pickedSidesTurned } from "./chem/pickedSides";
 import { crossingsHeld, crossingsRemapped, gapsLaid, movingNow, orderedCrossing, withMarks, type LaidGaps } from "./chem/crossings";
 import { labelSidesKept } from "./utils/labelSide";
 import { flatKeptLetGo } from "./utils/flatMemory";
@@ -68,7 +69,7 @@ import type { RunWith } from "./workflow/run";
 import type { Conversation } from "./conversation/types";
 import { updateConversation } from "./conversation/ops";
 import { straightenedGroup } from "./projections/extend";
-import { laidAgainWhereMoved, linksRead, relationsAdded, relationsOn, relationsOpened } from "./utils/relations";
+import { laidAgainWhereMoved, linksRead, relationsAdded, relationsOn, relationsOpened, writtenHsSettled } from "./utils/relations";
 import * as ownMath from "../../../lib/ownMath";
 
 export type WorkspaceDocument = {
@@ -263,8 +264,10 @@ export function createWorkspaceDocument(
       const members = repeatsSettled(membersSettled(withOneMagnification(superpositionsHeld(held, before), before), before));
       // (and words that belong to a structure where it now is: utils/tiedCaptions)
       // (and each label side set by hand that can no longer be drawn let go, as the edit leaves it - not while a move goes on: at its end)
+      // (and an arrow between atoms on an H written in a label gone with that H: utils/relations)
       // (and the atom numbers shown, one kind in each group, written as the edit leaves the drawing: utils/drawnNumbers)
-      return tiedCaptionsSettled(framesFitted(numbersSettled(mapsSettled(joinsDocSettled(withRecordsSettled(labelSidesSettled(members, before), before)), before), before), before, extentOf), before);
+      const drawn = writtenHsSettled(joinsDocSettled(withRecordsSettled(labelSidesSettled(members, before), before)), before);
+      return tiedCaptionsSettled(framesFitted(numbersSettled(mapsSettled(drawn, before), before), before, extentOf), before);
     },
     cost: stepCost,
     // (its counter of ids not taken back by undo or redo: an id an undone step was given is never given again - docs/REFERENCES.md, *Ids*)
@@ -526,13 +529,14 @@ export function moveAtom(
 
 /**
  * Atoms put where they are to go, together - a selection moved, turned or
- * turned over - and, where given, a depth changed and a bond's wedge made
- * hashes or the other way round; everything else about them kept.
+ * turned over - and, where given, a depth changed, a bond's wedge made
+ * hashes or the other way round, and the side of a double bond's second line
+ * exchanged; everything else about them kept.
  */
 export function placeAtoms(
   doc: WorkspaceDocument,
   moves: readonly { id: number; x: number; y: number; z?: number; reads?: "left" | "right" | null }[],
-  stereo: readonly (Pick<Bond, "id"> & Partial<Pick<Bond, "stereo" | "narrow" | "display" | "behind" | "behindLaid">> & { close?: boolean })[] = [],
+  stereo: readonly (Pick<Bond, "id"> & Partial<Pick<Bond, "stereo" | "narrow" | "display" | "behind" | "behindLaid" | "doubleMode">> & { close?: boolean })[] = [],
 ): WorkspaceDocument {
   const to = new Map(moves.map((m) => [m.id, m]));
   let changed = false;
@@ -566,6 +570,8 @@ export function placeAtoms(
       const { close: _c, ...rest } = out;
       out = p.close ? { ...rest, close: true } : rest;
     }
+    // (the side picked for its second line, its other side where a turn over laid its neighbours there: chem/pickedSides)
+    if (p.doubleMode !== undefined && p.doubleMode !== b.doubleMode) out = { ...out, doubleMode: p.doubleMode };
     // (which bonds it passes behind, where a turn over exchanged them: chem/crossings)
     out = withMarks(out, { behind: p.behind, behindLaid: p.behindLaid });
     if (out !== b) changed = true;
@@ -754,43 +760,6 @@ export type Relayout = {
   /** Which bond passes behind where two of the bonds laid out cross, from the configuration (chem/crossings `gapsLaid`); none given, those there stay. */
   gaps?: LaidGaps;
 };
-
-/**
- * The double bonds whose second line is on a side the chemist picked ("left" or "right": the bond's own sides, from its first atom
- * to its second) and whose neighbours, laid out anew (`to`: the atoms moved), lie the other way round about the bond - more of them
- * now on the other side of it than on the side they were - by id: that side, kept as it was beside its neighbours, is the bond's
- * other side now.
- */
-export function pickedSidesTurned(before: Model, atoms: readonly Atom[], bonds: readonly Bond[], to: ReadonlyMap<number, unknown>): Set<number> {
-  const out = new Set<number>();
-  const picked = bonds.filter((b) => b.order === 2 && (b.doubleMode === "left" || b.doubleMode === "right") && to.has(b.a) && to.has(b.b));
-  if (!picked.length) return out;
-  const was = new Map(before.atoms.map((a) => [a.id, a]));
-  const now = new Map(atoms.map((a) => [a.id, a]));
-  // (which side of the bond `p`-`q` an atom `r` is on: + to the left, - to the right, 0 on its line)
-  const side = (p: { x: number; y: number }, q: { x: number; y: number }, r: { x: number; y: number }) => {
-    const [dx, dy] = [q.x - p.x, q.y - p.y];
-    const s = dx * (r.y - p.y) - dy * (r.x - p.x);
-    return Math.abs(s) <= 1e-6 * (dx * dx + dy * dy) ? 0 : Math.sign(s);
-  };
-  for (const b of picked) {
-    let kept = 0;
-    let other = 0;
-    for (const o of bonds) {
-      if (o === b || o.a === o.b) continue;
-      const far = o.a === b.a || o.a === b.b ? o.b : o.b === b.a || o.b === b.b ? o.a : null;
-      if (far == null || far === b.a || far === b.b) continue;
-      const [p0, q0, r0, p1, q1, r1] = [was.get(b.a), was.get(b.b), was.get(far), now.get(b.a), now.get(b.b), now.get(far)];
-      if (!p0 || !q0 || !r0 || !p1 || !q1 || !r1) continue;
-      const [s0, s1] = [side(p0, q0, r0), side(p1, q1, r1)];
-      if (!s0 || !s1) continue;
-      if (s0 === s1) kept++;
-      else other++;
-    }
-    if (other > kept) out.add(b.id);
-  }
-  return out;
-}
 
 /**
  * A new layout for some of the structure - a clean-up - in one edit: atoms
@@ -2343,8 +2312,9 @@ function withWordsAlong(doc: WorkspaceDocument, changed: readonly (readonly [Arr
 
 /**
  * `doc` with the arrows `ids` given what `patch` says - a kind, heads, an
- * equilibrium's full heads, dashes, a weight, corners, a colour - each set
- * as it says, or (null, "regular", 1 head, false) taken away.
+ * equilibrium's full heads and which of its lines is the longer, dashes, a
+ * weight, corners, a colour - each set as it says, or (null, "even",
+ * "regular", 1 head, false) taken away.
  */
 export function setArrowForm(doc: WorkspaceDocument, ids: readonly number[], patch: ArrowFormPatch): WorkspaceDocument {
   const want = new Set(ids);
@@ -2359,6 +2329,7 @@ export function setArrowForm(doc: WorkspaceDocument, ids: readonly number[], pat
     if (patch.kind !== undefined) put("kind", patch.kind ?? undefined);
     if (patch.heads !== undefined) put("heads", patch.heads === 2 ? 2 : undefined);
     if (patch.full !== undefined) put("full", patch.full ? true : undefined);
+    if (patch.longer !== undefined) put("longer", patch.longer === "even" ? undefined : patch.longer);
     if (patch.dash !== undefined) put("dash", patch.dash ? true : undefined);
     if (patch.weight !== undefined) put("weight", patch.weight === "regular" ? undefined : patch.weight);
     if (patch.corners !== undefined) put("corners", patch.corners?.length ? patch.corners : undefined);

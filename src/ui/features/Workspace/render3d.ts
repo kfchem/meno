@@ -19,7 +19,7 @@ import { JOINT_NUMBER_A, jointNumbersMesh, jointUniforms, setJointAttributes } f
 import { OCCLUSION_DIRECT, occludedMaterial, setAtomOcclusion, setBondOcclusion } from "./utils/occlusionMaterial";
 import { occlusionNow, packLines } from "./utils/occlusions";
 import { breath } from "./utils/breath";
-import { watchShaderErrors } from "./utils/menoShader";
+import { inPictureTurn, pictureGl, type PictureGl } from "./utils/pictureRenderer";
 import { bentStickGeometry, stickBends } from "./utils/stickBend";
 import { fitShadow, lightBoxOf } from "./utils/shadows3d";
 import { ScreenShade, shadeMarginPx, shadeWith } from "./utils/screenShade";
@@ -105,24 +105,6 @@ export function tilesOf(w: number, h: number, most: number): { x: number; y: num
  * 300 dpi, 300 / 96); what lies further
  * back fades toward white, the page's colour, as on the canvas.
  */
-/**
- * How a picture's context holds its drawing: clear round the molecules,
- * smoothed, kept to be read - and its colours premultiplied by their alpha,
- * which is how a smoothed edge leaves the GPU (a pixel half covered by a ball
- * holds half its colour and half its alpha) and how a surface seen through is
- * blended. Read as colours not premultiplied, every edge came out darker than
- * what it is the edge of: a grey line round a light atom on a white slide, one
- * pixel of the picture wide - so the wider, the lower the picture's resolution.
- */
-export const PICTURE_CONTEXT = { alpha: true, antialias: true, preserveDrawingBuffer: true, premultipliedAlpha: true } as const;
-
-/** A renderer as a picture is drawn with: its own context, its drawing kept to be read. */
-export function pictureRenderer(): THREE.WebGLRenderer {
-  const renderer = new THREE.WebGLRenderer({ ...PICTURE_CONTEXT });
-  watchShaderErrors(renderer);
-  return renderer;
-}
-
 export function rendered3d(
   ms: readonly Carried3D[],
   style: Style3D,
@@ -130,17 +112,25 @@ export function rendered3d(
   eyeHeight?: number,
   tile = TILE,
   cssPx = 1,
-  // (a renderer to draw with, kept by whoever gives it - many small pictures one after another, say: each a context of
-  // its own, the browser takes the oldest live ones away; else one made for this picture and let go after it)
-  using?: THREE.WebGLRenderer,
   // (how far each reaches, seen straight from above - `solidReach` - where the picture's layout has it already)
   reach?: readonly (Bounds | null)[],
 ): Rendered3D | null {
-  return ranThrough(renderSteps(ms, style, pxPerWorld, eyeHeight, tile, cssPx, using, reach));
+  for (let n = 0; n < DRAWN_MOST; n++) {
+    const drawn = ranThrough(renderSteps(ms, style, pxPerWorld, eyeHeight, tile, cssPx, reach));
+    if (!drawn || drawn.whole) return drawn;
+  }
+  return null;
 }
 
-/** Molecules in 3D drawn for a picture (`rendered3d`): the canvas, where on the page it goes, and the atom numbers it left out. */
-type Rendered3D = { canvas: HTMLCanvasElement; bounds: Bounds; numbersLeftOut: number };
+/** How often a picture is drawn, at most, for its renderer to last through it: parts of one whose renderer was made again meanwhile are blank. */
+const DRAWN_MOST = 3;
+
+/**
+ * Molecules in 3D drawn for a picture (`rendered3d`): the canvas, where on
+ * the page it goes, the atom numbers it left out, and whether it is all
+ * there - not, where the graphics let go of its renderer as it was drawn.
+ */
+type Rendered3D = { canvas: HTMLCanvasElement; bounds: Bounds; numbersLeftOut: number; whole: boolean };
 
 /**
  * A step of drawing a picture: nothing - a moment for the page - or what is
@@ -210,7 +200,6 @@ function* renderSteps(
   eyeHeight: number | undefined,
   tile: number,
   cssPx: number,
-  using: THREE.WebGLRenderer | undefined,
   reach: readonly (Bounds | null)[] | undefined,
   // (the measurements' values over them, chips - lib/chem/layout2d `MeasureMark`)
   values: readonly MeasureMark[] = [],
@@ -243,12 +232,13 @@ function* renderSteps(
   const ctx = out.getContext("2d");
   if (!ctx) return null;
 
-  let renderer: THREE.WebGLRenderer;
+  let picture: PictureGl;
   try {
-    renderer = using ?? pictureRenderer();
+    picture = pictureGl();
   } catch {
     return null;
   }
+  const renderer = picture.gl;
   // (as the canvas draws: its tone mapping and its colours)
   renderer.setPixelRatio(1);
   // (no larger than this GPU draws)
@@ -653,12 +643,9 @@ function* renderSteps(
     surfaceMat.dispose();
     colouredMat.dispose();
     for (const mat of ribbonMats) mat.dispose();
-    if (!using) {
-      renderer.dispose();
-      renderer.forceContextLoss();
-    }
+    picture.done();
   }
-  return { canvas: out, bounds, numbersLeftOut };
+  return { canvas: out, bounds, numbersLeftOut, whole: picture.whole() };
 }
 
 /**
@@ -679,7 +666,8 @@ type SolidsLayout = { zoom: number; solids?: Parameters<typeof solidsBounds>[0];
  * canvas draws them, their measurements' values over them, at `dpi` (a
  * copied picture's, as Settings says) - lower only where that would come to
  * more than `PICTURE_MOST_PIXELS` - and where on the page the drawing goes;
- * a step at a time, the page drawn between steps. Null where there are none
+ * a step at a time, the page drawn between steps, and one picture after
+ * another (utils/pictureRenderer). Null where there are none
  * or no WebGL, or - what was made let go - once `stale` says the picture is
  * no longer wanted: a copy begun since.
  */
@@ -694,7 +682,15 @@ export async function solidsDrawnInSteps(
 ): Promise<SolidsDrawn | null> {
   const at = solidsScale(ms, layout, dpi);
   const values = (layout.measures ?? []).filter((v) => v.chip);
-  return at && solidsGiven(await steppedThrough(renderSteps(ms, style, at.pxPerWorld, undefined, TILE, at.scale, undefined, reach, values), stale), at.pxPerWorld);
+  if (!at) return null;
+  return inPictureTurn(async () => {
+    for (let n = 0; n < DRAWN_MOST; n++) {
+      if (stale?.()) return null;
+      const drawn = await steppedThrough(renderSteps(ms, style, at.pxPerWorld, undefined, TILE, at.scale, reach, values), stale);
+      if (!drawn || drawn.whole) return solidsGiven(drawn, at.pxPerWorld);
+    }
+    return null;
+  });
 }
 
 /** The pixels to the page's unit a picture's molecules in 3D are drawn at (`solidsDrawnInSteps`), and that to the screen's; none where there are none. */

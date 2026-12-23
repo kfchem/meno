@@ -1,8 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { apart, carried } from "./rigidFit";
-import { otherWayRound } from "./pairing";
-import { entry, molecule, moved, onHelix, ring, turn, type V } from "./superpose.fixtures";
-import { APART, fittedWithin, superposed, superposedPairs, type Superposed } from "./superpose";
+import { entry, molecule, moved, onHelix, renumbered, ring, turn, type V } from "./superpose.fixtures";
+import { APART, fittedWithin, heldNow, superposed, superposedPairs, type Superposed } from "./superpose";
 
 const laid = (a: Superposed, b: Superposed, on?: number[]) => {
   const by = superposed(a, b, on);
@@ -51,46 +50,78 @@ describe("molecules laid on each other", () => {
     expect(by.opposite).toEqual([1]);
   });
 
-  /** A double bond along z, 1.34 A long, its ends' groups in the plane at 120 degrees: `a1` and `b1` on the side of x, `a2` and `b2` on the other. */
-  const alkene = (a1: string, a2: string, b1: string, b2: string, order = 2) =>
-    molecule(
-      [["C", [0, 0, 0]], ["C", [0, 0, 1.34]], [a1, [1.3, 0, -0.75]], [a2, [-1.3, 0, -0.75]], [b1, [1.3, 0, 2.09]], [b2, [-1.3, 0, 2.09]]],
-      [[0, 1, order], [0, 2, 1], [0, 3, 1], [1, 4, 1], [1, 5, 1]],
-    );
-
-  it("E on Z: laid, and the double bond that differs is said", () => {
-    const [e, z] = [alkene("Br", "C", "C", "Cl"), alkene("Br", "C", "Cl", "C")];
-    const by = laid(moved(e), z);
-    expect(by.basis).toBe("same");
-    expect(by.doubles).toEqual([[0, 1]]);
-    expect(by.opposite).toBeUndefined();
-    expect(by.rmsd).toBeGreaterThan(0.5);
-    expect(laid(moved(z), z).doubles).toBeUndefined();
-    // (with a hydrogen in place of a group: but-2-ene's two)
-    expect(laid(moved(alkene("C", "H", "H", "C")), alkene("C", "H", "C", "H")).doubles).toEqual([[0, 1]]);
+  it("a coordinate that is no number: refused for that", () => {
+    const bad = (s: Superposed, x: number): Superposed => ({ ...s, atoms: s.atoms.map((a, k) => (k === 1 ? { ...a, x } : a)) });
+    const other = molecule([["C", [0, 0, 0]], ["N", [1.5, 0, 0]], ["C", [2, 1.4, 0]]], [[0, 1, 1], [1, 2, 1]]);
+    for (const x of [NaN, Infinity])
+      for (const stays of [chiral(1), other]) {
+        expect(superposed(bad(chiral(1), x), stays)).toEqual({ none: "no place" });
+        expect(superposed(stays, bad(chiral(1), x))).toEqual({ none: "no place" });
+        expect(superposedPairs(bad(chiral(1), x), chiral(1), [[0, 0], [1, 1], [2, 2]])).toEqual({ none: "no place" });
+      }
   });
 
-  it("no double bond is said to differ where an end holds two groups alike, or the bond is single", () => {
-    const [a, b] = [alkene("C", "C", "Br", "Cl"), alkene("C", "C", "Cl", "Br")];
-    expect(laid(moved(a), b).doubles).toBeUndefined();
-    expect(otherWayRound(a, b, [0, 1, 2, 3].map((i) => [i, i] as const).concat([[4, 5], [5, 4]] as const)).doubles).toEqual([]);
-    expect(laid(moved(alkene("Br", "C", "C", "Cl", 1)), alkene("Br", "C", "Cl", "C", 1)).doubles).toBeUndefined();
+  it("too few in common, too few chosen, chosen and not in the other: each refused for what it is", () => {
+    const bent = (last: string) => molecule([["C", [0, 0, 0]], ["C", [1.5, 0, 0]], ["C", [2, 1.4, 0]], [last, [3.4, 1.5, 0.5]], ["F", [3.9, 2.7, 0.9]]], [[0, 1, 1], [1, 2, 1], [2, 3, 1], [3, 4, 1]]);
+    const water = molecule([["O", [0, 0, 0]], ["H", [0.96, 0, 0]], ["H", [-0.24, 0.93, 0]]], [[0, 1, 1], [0, 2, 1]]);
+    expect(superposed(water, water)).toEqual({ none: "too few in common" });
+    expect(superposed(water, bent("N"))).toEqual({ none: "too few in common" });
+    expect(superposed(bent("N"), bent("N"), [0, 1])).toEqual({ none: "too few chosen" });
+    expect(superposed(bent("N"), bent("O"), [2, 3, 4])).toEqual({ none: "not in the other" });
+    expect(laid(bent("N"), bent("O"), [0, 1, 2]).pairs).toHaveLength(3);
   });
 
-  it("over the atoms chosen, what differs elsewhere is said too, and the pairs besides them are given", () => {
-    const by = laid(moved(alkene("Br", "C", "C", "Cl")), alkene("Br", "C", "Cl", "C"), [0, 1, 2]);
-    expect(by.pairs).toEqual([[0, 0], [1, 1], [2, 2]]);
-    expect(by.rest).toEqual([[3, 3], [5, 4], [4, 5]]);
-    expect(by.doubles).toEqual([[0, 1]]);
-    expect(by.rmsd).toBeLessThan(1e-9);
+  it("water about a molecule takes no part, but where it is all there is or all that is chosen", () => {
+    // (phenol, and three waters that stand elsewhere in the other; atoms 7 to 15, each an O and its two hydrogens)
+    const wet = (at: V[]) =>
+      molecule(
+        [...ring().map((p): [string, V] => ["C", p]), ["O", [2.77, 0, 0]], ...at.flatMap(([x, y, z]): [string, V][] => [["O", [x, y, z]], ["H", [x + 0.96, y, z]], ["H", [x - 0.24, y + 0.93, z]]])],
+        [[0, 1, 2], [1, 2, 1], [2, 3, 2], [3, 4, 1], [4, 5, 2], [5, 0, 1], [0, 6, 1], ...at.flatMap((_, k): [number, number, number][] => [[7 + 3 * k, 8 + 3 * k, 1], [7 + 3 * k, 9 + 3 * k, 1]])],
+      );
+    const [a, b] = [wet([[8, 0, 0], [0, 9, 0], [0, 0, 7]]), wet([[-8, 0, 1], [3, 9, 0], [5, 0, 7]])];
+    const heavy = [0, 1, 2, 3, 4, 5, 6];
+    for (const [one, two] of [[a, b], [a, wet([])], [wet([]), b]]) {
+      const by = laid(moved(one), two);
+      expect(by.basis).toBe("same");
+      expect(by.pairs.map(([, j]) => j)).toEqual(heavy);
+      expect(by.rmsd).toBeLessThan(1e-9);
+    }
+    // (chosen with the molecule: the molecule; by itself: water on water, as near as it goes)
+    const every = b.atoms.map((_, i) => i);
+    expect(laid(moved(a), b, every).pairs.map(([, j]) => j)).toEqual(heavy);
+    expect(laid(moved(a), b, [...every].reverse()).pairs.map(([, j]) => j)).toEqual(heavy);
+    expect(superposed(a, b, [0, 1, 7, 10, 13])).toEqual({ none: "too few chosen" });
+    const alone = laid(moved(a), b, every.slice(7));
+    expect(alone.pairs).toHaveLength(9);
+    expect(alone.rmsd).toBeGreaterThan(1);
+    const [one, two] = [a, b].map((s) => ({ atoms: s.atoms.slice(7), bonds: s.bonds.slice(7).map((x) => ({ ...x, a1: x.a1 - 7, a2: x.a2 - 7 })) }));
+    expect(laid(moved(one), two).pairs).toHaveLength(3);
+    // (a hydroxide, or an O on a metal, is no water)
+    const zinc = molecule([["Zn", [0, 0, 0]], ["O", [1.9, 0, 0]], ["O", [0, 1.9, 0]], ["O", [0, 0, 1.9], -1], ["O", [9, 9, 9], -2]], [[0, 1, 1], [0, 2, 1], [0, 3, 1]]);
+    expect(laid(moved(zinc), zinc).pairs).toHaveLength(5);
+  });
+
+  it("two hundred waters about a molecule: its own atoms, every way of pairing them tried", () => {
+    const box = (seed: number) => {
+      let x = seed;
+      const r = () => (x = (x * 48271) % 2147483647) / 2147483647;
+      const at = Array.from({ length: 200 }, (): V => [30 * r() + 6, 30 * r(), 30 * r()]);
+      return molecule([...ring().map((p): [string, V] => ["C", p]), ["O", [2.77, 0, 0]], ...at.map((p): [string, V] => ["O", p])], [[0, 1, 2], [1, 2, 1], [2, 3, 2], [3, 4, 1], [4, 5, 2], [5, 0, 1], [0, 6, 1]]);
+    };
+    const b = box(7);
+    for (const on of [undefined, b.atoms.map((_, i) => i)]) {
+      const by = laid(moved(box(3)), b, on);
+      expect(by.pairs).toHaveLength(7);
+      expect(by.searched).toBe(true);
+    }
   });
 
   it("atoms in a line, or fewer than three: refused", () => {
     const line = molecule([["O", [-1.16, 0, 0]], ["C", [0, 0, 0]], ["O", [1.16, 0, 0]]], [[0, 1, 2], [1, 2, 2]]);
     expect(superposed(line, moved(line))).toEqual({ none: "in a line" });
     const m = chiral(1);
-    expect(superposedPairs(m, m, [[0, 0]])).toEqual({ none: "in a line" });
-    expect(superposedPairs(m, m, [[0, 0], [2, 2]])).toEqual({ none: "in a line" });
+    expect(superposedPairs(m, m, [[0, 0]])).toEqual({ none: "too few chosen" });
+    expect(superposedPairs(m, m, [[0, 0], [2, 2]])).toEqual({ none: "too few chosen" });
   });
 
   it("by the chemist's own pairs, whatever they are", () => {
@@ -108,6 +139,41 @@ describe("molecules laid on each other", () => {
     const by = laid(a, b, [0, 1, 2]);
     expect(by.pairs).toEqual([[0, 0], [1, 1], [2, 2]]);
     expect(by.rmsd).toBeLessThan(1e-9);
+  });
+
+  it("over the atoms chosen, what differs elsewhere is said too, and the pairs besides them are given", () => {
+    // (a double bond with four unlike groups, those of the one end exchanged: its other end and one group of it chosen)
+    const alkene = (...groups: string[]) =>
+      molecule(
+        [["C", [0, 0, 0]], ["C", [0, 0, 1.34]], ...groups.map((el, k): [string, V] => [el, [k % 2 ? -1.3 : 1.3, 0, k < 2 ? -0.75 : 2.09]])],
+        [[0, 1, 2], [0, 2, 1], [0, 3, 1], [1, 4, 1], [1, 5, 1]],
+      );
+    const [a, b] = [moved(alkene("Br", "C", "C", "Cl")), alkene("Br", "C", "Cl", "C")];
+    const by = laid(a, b, [0, 1, 2]);
+    expect(by.pairs).toEqual([[0, 0], [1, 1], [2, 2]]);
+    expect(by.rest).toEqual([[3, 3], [5, 4], [4, 5]]);
+    expect(by.doubles).toEqual([[0, 1]]);
+    expect(by.rmsd).toBeLessThan(1e-9);
+    expect(laid(a, b).rest).toEqual([]);
+    // (asked again of the pairs, as the two are now: the same, either way round; and nothing, once the one has been turned about)
+    const every = [...by.pairs, ...by.rest];
+    const nothing = { opposite: [], doubles: [], axes: [], metals: [] };
+    expect(heldNow(a, b, every)).toEqual({ ...nothing, doubles: [[0, 1]] });
+    expect(heldNow(b, a, every.map(([i, j]) => [j, i]))).toEqual({ ...nothing, doubles: [[0, 1]] });
+    const turned = { ...b, atoms: b.atoms.map((v, k) => (k > 3 ? { ...v, x: -v.x } : v)) };
+    expect(heldNow(a, turned, every)).toEqual(nothing);
+  });
+
+  it("a centre asked again of its pairs: as the two are now, a hydrogen paired or not", () => {
+    const nothing = { opposite: [], doubles: [], axes: [], metals: [] };
+    const every = [0, 1, 2, 3, 4].map((i): [number, number] => [i, i]);
+    expect(heldNow(chiral(1), chiral(-1), every)).toEqual({ ...nothing, opposite: [0] });
+    expect(heldNow(chiral(1), chiral(-1), every.filter(([i]) => i !== 1))).toEqual({ ...nothing, opposite: [0] });
+    expect(heldNow(moved(chiral(1)), chiral(1), every)).toEqual(nothing);
+    // (by the atoms of the one that stays, whichever it is)
+    const listed = renumbered(chiral(-1), [4, 3, 2, 1, 0]);
+    expect(heldNow(chiral(1), listed, every.map(([i]) => [i, 4 - i])).opposite).toEqual([4]);
+    expect(heldNow(listed, chiral(1), every.map(([i]) => [4 - i, i])).opposite).toEqual([0]);
   });
 
   it("gives the move whose RMSD it says, and changes neither structure", () => {
@@ -161,6 +227,7 @@ describe("chains laid on each other", () => {
     expect(over(moved(a), b, by)).toBeCloseTo(by.rmsd, 9);
     // (what is kept is within the bound under the fit made of it, what is left out is not)
     const kept = new Set(by.pairs.map(([i]) => i));
+    expect(by.rest).toEqual(moved(a).atoms.flatMap((_, i) => (kept.has(i) ? [] : [[i, i]])));
     moved(a).atoms.forEach((p, i) => expect(apart(carried(by.move, p), b.atoms[i]) <= APART).toBe(kept.has(i)));
   });
 
@@ -196,14 +263,89 @@ describe("chains laid on each other", () => {
     expect(by.pairs).toEqual([[5, 4], [4, 5], [7, 6], [6, 7]]);
     expect(by.chains!.over).toBe("chosen");
     expect(by.rmsd).toBeLessThan(1e-9);
-    // (a residue that is another in the first: by the backbone, which for two residues fixes no turn)
-    expect(superposed(site(side, "HFCY"), b, [4, 5, 6, 7])).toEqual({ none: "in a line" });
+    // (a residue that is another in the first: by the backbone, and two residues are too few for that)
+    expect(superposed(site(side, "HFCY"), b, [4, 5, 6, 7])).toEqual({ none: "too few chosen" });
   });
 
-  it("too few left to fix a turn: every pair", () => {
+  it("no three pairs that come near at once: none is kept, and over a chain's every pair that is said", () => {
     const from = [0, 10, 20, 30].map((x) => ({ x, y: x % 20, z: 0 }));
     const to = from.map((p, k) => ({ x: p.x * 3, y: -p.y * 2, z: 9 * k }));
-    expect(fittedWithin(from, to).kept).toEqual([0, 1, 2, 3]);
+    expect(fittedWithin(from, to)).toBeNull();
+    // (four residues, two and two, with what lies between them missing: 20 A apart in the one, 60 in the other)
+    const chain = (gap: number) => entry([["A", "WCHM", [[0, 0, 0], [3.8, 0, 0], [3.8, gap, 0], [3.8, gap, 3.8]]]]);
+    const by = laid(chain(20), chain(60));
+    expect(by.pairs).toHaveLength(4);
+    expect(by.chains!.far).toBe(true);
+    expect(by.rmsd).toBe(by.chains!.all.rmsd);
+  });
+
+  it("a loose tail that stands elsewhere: the part that keeps its shape, all of it, and no pair of the tail that is far", () => {
+    // (forty residues of a helix, and thirty in a straight line that goes another way in each)
+    const tailed = (way: V) => entry([["A", letters + letters.slice(0, 30), [...helix(40), ...Array.from({ length: 30 }, (_, k): V => way.map((v, i) => onHelix(39)[i] + 3.6 * (k + 1) * v) as V)]]]);
+    const [a, b] = [tailed([1, 0, 0]), tailed([-0.6, 0, -0.8])];
+    const by = laid(moved(a), b);
+    expect(by.chains!.all).toMatchObject({ n: 70 });
+    expect(by.chains!.all.rmsd).toBeGreaterThan(10);
+    expect(by.pairs.slice(0, 40)).toEqual(Array.from({ length: 40 }, (_, k) => [k, k]));
+    expect(by.pairs.length).toBeLessThan(43);
+    expect(by.rmsd).toBeLessThan(0.3);
+    expect(by.chains!.far).toBeUndefined();
+  });
+
+  it("two parts as large, one turned right round on the other: one of them laid on its like", () => {
+    const at = onHelix(20);
+    const bent = (deg: number) => entry([["A", letters, helix(40).map((p, k): V => (k <= 20 ? p : (turn(deg, [1, 0, 0])(p.map((v, i) => v - at[i]) as V).map((v, i) => v + at[i]) as V)))]]);
+    for (const deg of [40, 60, 90, 150]) {
+      const by = laid(moved(bent(0)), bent(deg));
+      expect(by.pairs.length).toBeGreaterThanOrEqual(20);
+      expect(by.rmsd).toBeLessThan(0.7);
+    }
+  });
+
+  it("chains alike: the one of the same name; where none has it, the one that lies nearest", () => {
+    // (two chains of one sequence, the second's helix stretched a little)
+    const pair = (ids: [string, string], swapped = false) => {
+      const shapes = [helix(40), helix(40).map(([x, y, z]): V => [x, y, 1.03 * z + 60])];
+      return entry(ids.map((id, k): [string, string, V[]] => [id, letters, shapes[swapped ? 1 - k : k]]));
+    };
+    const ids = (a: Superposed, b: Superposed, on?: number[]) => laid(a, b, on).chains!.ids;
+    const chainB = Array.from({ length: 40 }, (_, k) => 40 + k);
+    expect(ids(pair(["A", "B"]), pair(["A", "B"]), chainB)).toEqual(["B", "B"]);
+    // (by name, though the other lies nearer)
+    expect(ids(pair(["A", "B"], true), pair(["A", "B"]), chainB)).toEqual(["B", "B"]);
+    expect(ids(pair(["X", "Y"]), pair(["A", "B"]), chainB)).toEqual(["Y", "B"]);
+    expect(ids(pair(["X", "Y"], true), pair(["A", "B"]), chainB)).toEqual(["X", "B"]);
+  });
+
+  it("several chains chosen: each on its own partner, and all of them count", () => {
+    // (a dimer: the second chain beside the first, and stretched a little, so that the two can be told apart)
+    const dimer = (ids: [string, string], swapped = false) => {
+      const shapes = [helix(40), helix(40).map(([x, y, z]): V => [x + 15, y, 1.03 * z])];
+      return entry(ids.map((id, k): [string, string, V[]] => [id, letters, shapes[swapped ? 1 - k : k]]));
+    };
+    const all = Array.from({ length: 80 }, (_, k) => k);
+    const same = laid(moved(dimer(["A", "B"])), dimer(["A", "B"]), all);
+    expect(same.chains).toMatchObject({ ids: ["A, B", "A, B"], aligned: 80, identical: 80, all: { n: 80 } });
+    expect(same.pairs).toHaveLength(80);
+    expect(same.rmsd).toBeLessThan(1e-9);
+    const crossed = laid(moved(dimer(["X", "Y"], true)), dimer(["A", "B"]), all);
+    expect(crossed.chains!.ids).toEqual(["Y, X", "A, B"]);
+    expect(crossed.rmsd).toBeLessThan(1e-9);
+    // (on one chain alone, one of the two has a partner: it is taken once)
+    const alone = laid(moved(entry([["X", letters, helix(40)]])), dimer(["A", "B"]), all);
+    expect(alone.pairs).toHaveLength(40);
+    expect(alone.chains!.ids).toEqual(["X", "A"]);
+  });
+
+  it("three chains alike, listed in another order: each on the one that stands where it does", () => {
+    const at: V[] = [[0, 0, 0], [15, 0, 0], [0, 32, 0]];
+    const trimer = (order: number[], ids: string[]) => entry(order.map((k, i): [string, string, V[]] => [ids[i], letters, helix(40).map((p) => p.map((v, x) => v + at[k][x]) as V)]));
+    const all = Array.from({ length: 120 }, (_, k) => k);
+    for (const [order, ids] of [[[0, 1, 2], "X, Y, Z"], [[2, 1, 0], "Z, Y, X"], [[1, 2, 0], "Z, X, Y"], [[0, 2, 1], "X, Z, Y"]] as const) {
+      const by = laid(moved(trimer([...order], ["X", "Y", "Z"])), trimer([0, 1, 2], ["A", "B", "C"]), all);
+      expect(by.chains!.ids).toEqual([ids, "A, B, C"]);
+      expect(by.rmsd).toBeLessThan(1e-9);
+    }
   });
 
   it("sequences too unlike: refused", () => {
@@ -220,5 +362,65 @@ describe("chains laid on each other", () => {
     expect(by.rmsd).toBeLessThan(1e-9);
     const alone = laid(moved(ligand), s);
     expect(alone.pairs.map(([, j]) => j).sort((x, y) => x - y)).toEqual([40, 41, 42, 43, 44, 45, 46]);
+    // (with a residue: neither what a ligand goes by nor what a chain does)
+    expect(superposed(moved(s), s, [40, 41, 42, 20])).toEqual({ none: "ligand and residues" });
+  });
+
+  it("residues chosen that the other chain does not have: refused for that", () => {
+    const [a, b] = [entry([["A", letters.slice(0, 20) + letters.slice(30), helix(40).filter((_, k) => k < 20 || k >= 30)]]), entry([["A", letters, helix(40)]])];
+    expect(superposed(a, b, [22, 23, 24, 25])).toEqual({ none: "not in the other" });
+    expect(superposed(a, b, [16, 17])).toEqual({ none: "too few chosen" });
+    // (of those chosen, the three it has)
+    expect(laid(a, b, [17, 18, 19, 20, 21]).pairs).toEqual([[17, 17], [18, 18], [19, 19]]);
+  });
+
+  it("a peptide on the same from a file that says nothing of chains, by its bonds; and one too short for its backbone", () => {
+    // (each residue N, CA, C and O, an alanine's with its CB, the next N on the C: made-up places, no two atoms in one)
+    const peptide = (word: string): Superposed => {
+      const s = entry([["A", word, helix(word.length)]]);
+      const bp = s.biopolymer!;
+      const atoms = [...s.atoms];
+      const bonds: { a1: number; a2: number; order: number }[] = [];
+      let before = -1;
+      [...word].forEach((letter, r) => {
+        const { x, y, z } = s.atoms[r];
+        const add = (name: string, on: number, dx: number, dy: number, dz: number) => {
+          atoms.push({ el: name[0], x: x + dx, y: y + dy, z: z + dz });
+          bp.names.push(name);
+          bp.residueOf.push(r);
+          bonds.push({ a1: on, a2: atoms.length - 1, order: 1 });
+          return atoms.length - 1;
+        };
+        const n = add("N", r, -1.2, 0.3, -0.7);
+        if (before >= 0) bonds.push({ a1: before, a2: n, order: 1 });
+        const c = add("C", r, 0.4, 1.1, 0.9);
+        add("O", c, 1.1, 1.3, 1.2);
+        if (letter === "A") add("CB", r, 0.9, -1, 0.2);
+        before = c;
+      });
+      return { ...s, atoms, bonds, bondOrders: "unknown" };
+    };
+    const [known, unsaid] = [peptide("GAGGAG"), { ...peptide("GAGGAG"), biopolymer: undefined }];
+    for (const [one, two] of [[known, unsaid], [unsaid, known]]) {
+      const by = laid(moved(one), two);
+      expect([by.basis, by.pairs.length, by.rmsd < 1e-9]).toEqual(["same", 26, true]);
+    }
+    const two = laid(moved(peptide("GA")), peptide("GA"));
+    expect([two.basis, two.pairs.length, two.rmsd < 1e-9]).toEqual(["same", 9, true]);
+    // (an alanine of the other hand - its CB on one side of N, CA and C, or on the other -: named, and named again of the pairs, among all that is bonded)
+    const handed = (s: Superposed, hand: 1 | -1): Superposed => {
+      const [ca, cb] = [s.atoms[1], known.biopolymer!.names.indexOf("CB")];
+      const at = { el: "C", x: ca.x + hand * 0.8, y: ca.y + hand * 0.62, z: ca.z - hand * 1.11 };
+      return { ...s, atoms: s.atoms.map((a, k) => (k === cb ? at : a)) };
+    };
+    for (const [one, other] of [[known, unsaid], [unsaid, known]]) {
+      const [a, b] = [handed(one, 1), handed(other, -1)];
+      const by = laid(a, b);
+      expect([by.basis, by.opposite]).toEqual(["same", [1]]);
+      expect(heldNow(a, b, by.pairs).opposite).toEqual([1]);
+    }
+    // (what a small molecule has in common with a stretch of a chain is not what it is laid on)
+    const small = molecule([["N", [0, 0, 0]], ["C", [1.4, 0, 0]], ["C", [2, 1.4, 0]], ["O", [3.2, 1.6, 0]], ["Cl", [1, 2.8, 0]]], [[0, 1, 1], [1, 2, 1], [2, 3, 2], [2, 4, 1]]);
+    expect(superposed(small, known)).toEqual({ none: "too few in common" });
   });
 });

@@ -275,6 +275,11 @@ describe("structure document operations", () => {
     d = ops.setArrowForm(d, [1], { kind: null, full: false, dash: false, weight: "regular", corners: null, color: null, heads: 2 });
     expect(d.arrows[0]).toEqual({ id: 1, x: 1, y: 2, angle: 0, length: 3, heads: 2 });
     expect(ops.setArrowForm(d, [1], { heads: 2 })).toBe(d);
+    // (an equilibrium's longer line, taken away by "even")
+    const uneven = ops.setArrowForm(d, [2], { longer: "forward" });
+    expect(uneven.arrows[1]).toEqual({ ...d.arrows[1], longer: "forward" });
+    expect(ops.setArrowForm(uneven, [2], { longer: "even" }).arrows[1]).toEqual(d.arrows[1]);
+    expect(ops.setArrowForm(d, [2], { longer: "even" })).toBe(d);
     // (brought with a paste: as it was, each new id)
     const pasted = ops.withImportedScheme(ethane(), ops.schemeOf({ ...ethane().model, arrows: d.arrows }));
     expect(pasted.arrows[1]).toMatchObject({ kind: "equilibrium", corners: [{ along: 0.5, across: 1 }], color: "#c44848" });

@@ -5,8 +5,9 @@ import type { Role3D, Style3D } from "../../../lib/chem/style3d";
 import { setCursor } from "../../theme/cursors";
 import KeyLight3D from "../Workspace/components/KeyLight3D";
 import Molecule3DView from "../Workspace/components/Molecule3DView";
-import { watchShaderErrors } from "../Workspace/utils/menoShader";
 import { solidOf } from "../Workspace/utils/molecule3d";
+import { previewGl } from "../Workspace/utils/pictureRenderer";
+import { viewOf } from "../Workspace/utils/sharedRenderer";
 import { SAMPLE_3D, SAMPLE_TURN } from "./sample3d";
 import { FOV, FRAMING_TAU, framedAt } from "./framing";
 import { idleClockWhileSeen } from "./idleClock";
@@ -15,6 +16,9 @@ import { coastFrom, type Coast } from "../Workspace/utils/coast";
 import { useCoasting } from "../Workspace/components/useCoasting";
 
 // --- Preview -------------------------------------------------------------------
+
+/** The renderer of a preview's own canvas. */
+const ownGl = (of: { canvas: unknown }) => previewGl(of.canvas as HTMLCanvasElement);
 
 /** The screen's upright, as a turn's axis. */
 const UPRIGHT = new THREE.Vector3(0, 1, 0);
@@ -62,7 +66,9 @@ export default function Preview3D({
       onDoubleClick={onDouble}
       // (its size as laid out, not as a card gliding into place scales it for a moment: else it kept the moment's)
       resize={{ offsetSize: true }}
-      onCreated={({ gl }) => watchShaderErrors(gl)}
+      // (drawn with the pictures' renderer, one for all of them, and seen on its own canvas: Workspace/utils/pictureRenderer)
+      gl={ownGl}
+      onCreated={({ gl, invalidate }) => void viewOf(gl)?.onRenewed(() => invalidate())}
     >
       <ambientLight intensity={style.ambientLight} />
       <KeyLight3D intensity={style.keyLight} shadows={style.shadows} />

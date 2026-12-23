@@ -33,13 +33,21 @@ function pairsRead(v: unknown, atoms: number): [number, number][] | null {
   return v.map(([i, j]: [number, number]) => [i, j]);
 }
 
-const BASES: readonly SuperposedFit["basis"][] = ["same", "shared", "sequence", "picked"];
+const BASES: readonly SuperposedFit["basis"][] = ["same", "skeleton", "shared", "sequence", "picked"];
 
 function chainsRead(v: unknown): SuperposedFit["chains"] | null {
   const c = object(v);
   if (!c || (c.kind !== "protein" && c.kind !== "nucleic") || !Array.isArray(c.ids) || c.ids.length !== 2 || !c.ids.every((id) => typeof id === "string")) return null;
   if (!counted(c.aligned) || !counted(c.identical) || (c.over !== "backbone" && c.over !== "chosen")) return null;
-  return { kind: c.kind, ids: [c.ids[0], c.ids[1]], aligned: c.aligned, identical: c.identical, over: c.over };
+  return {
+    kind: c.kind,
+    ids: [c.ids[0], c.ids[1]],
+    aligned: c.aligned,
+    identical: c.identical,
+    ...(c.numbered === true ? { numbered: true as const } : {}),
+    over: c.over,
+    ...(c.far === true ? { far: true as const } : {}),
+  };
 }
 
 function fitRead(v: unknown, atoms: number): SuperposedFit | null {

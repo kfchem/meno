@@ -16,8 +16,8 @@ import { WORLD_PER_ANGSTROM, magnifiedOf } from "./molecule3d";
 import { inDocument } from "./shownAs";
 import { CHAIN_COLOURS } from "./ribbon";
 import { apart, carried, fitted, fixesTurn, type Point, type RigidMove } from "../../../../lib/chem/rigidFit";
-import { boundAtoms, type NoSuperposition, type Superposed, type Superposition } from "../../../../lib/chem/superpose";
-import { otherWayRound, type OtherWayRound } from "../../../../lib/chem/pairing";
+import { heldNow, type NoSuperposition, type Superposed, type Superposition } from "../../../../lib/chem/superpose";
+import type { Differing } from "../../../../lib/chem/pairedUnits";
 import type { Molecule3D, Superposed3D, SuperposedFit, Turn3D } from "../store/types";
 
 /**
@@ -305,7 +305,7 @@ function fitAfter(fit: SuperposedFit, was: [Molecule3D, Molecule3D], now: [Molec
   // (an atom gone from one of them, or come to it: no longer the same structure twice)
   const heavy = (m: Molecule3D) => m.atoms.filter((x) => x.el !== "H").length;
   const unlike = lost || [0, 1].some((k) => heavy(was[k]) !== heavy(now[k]));
-  return { ...others, pairs, ...(rest.length ? { rest } : {}), ...(unlike && fit.basis === "same" ? { basis: "shared" as const } : {}) };
+  return { ...others, pairs, ...(rest.length ? { rest } : {}), ...(unlike && (fit.basis === "same" || fit.basis === "skeleton") ? { basis: "shared" as const } : {}) };
 }
 
 /** A molecule in no superposition: standing where `at` says, as high above the page as any. */
@@ -400,7 +400,7 @@ export function superposedAnew<M extends Pick<Molecule3D, "superposed" | "at">>(
 
 /** What a molecule holds of the superposition `by`, laid on the structure numbered `onto`; the frames both showed, for what is true of those alone. */
 export function fitHeld(by: Superposition, onto: number, frames: [number, number]): SuperposedFit {
-  const chains = by.chains && { kind: by.chains.kind, ids: by.chains.ids, aligned: by.chains.aligned, identical: by.chains.identical, over: by.chains.over };
+  const { all: _all, ...chains } = by.chains ?? {};
   return {
     onto,
     basis: by.basis,
@@ -408,7 +408,7 @@ export function fitHeld(by: Superposition, onto: number, frames: [number, number
     ...(by.rest.length ? { rest: by.rest } : {}),
     ...(by.searched ? {} : { searched: false as const }),
     ...(by.mirror ? { mirror: frames } : {}),
-    ...(chains ? { chains } : {}),
+    ...(by.chains ? { chains: chains as SuperposedFit["chains"] } : {}),
   };
 }
 
@@ -509,19 +509,21 @@ export type LaidSays = {
   searched: boolean;
   mirror: boolean;
   chains?: SuperposedFit["chains"];
-} & OtherWayRound;
+} & Differing;
 
-/** A molecule as superposing reads it: its atoms as the frame it shows has them, and whether its bonds' orders are known. */
-export function asSuperposed(m: Pick<Molecule3D, "atoms" | "bonds" | "frames" | "biopolymer" | "bondOrders" | "unknownOrders">, frame?: number): Superposed {
+/** A molecule as superposing reads it: its atoms as the frame it shows has them, and whether its bonds' orders are known, its chains' own apart. */
+export function asSuperposed(m: Pick<Molecule3D, "atoms" | "bonds" | "frames" | "biopolymer" | "bondOrders" | "unknownOrders" | "chainOrders">, frame?: number): Superposed {
   const ps = pointsShown(m, frame);
   return {
     atoms: m.atoms.map((a, i) => ({ el: a.el, ...ps[i], ...(a.charge ? { charge: a.charge } : {}) })),
     bonds: m.bonds,
     ...(m.biopolymer ? { biopolymer: m.biopolymer } : {}),
-    ...(m.bondOrders === "unknown" || m.unknownOrders?.length ? { ordersUnknown: true } : {}),
+    ...(m.bondOrders === "unknown" || m.unknownOrders?.length ? { bondOrders: "unknown" } : {}),
+    ...(m.chainOrders ? { chainOrders: m.chainOrders } : {}),
   };
 }
 
+const NOTHING_OTHERWISE: Differing = { opposite: [], doubles: [], axes: [], metals: [] };
 const says = new WeakMap<object, { of: readonly [object, object, object, object]; says: LaidSays | null }>();
 /** What is said of the structure `m` of a superposition (`laid`, all of it), as they are shown; null, of the one the others were laid on, or where what it was laid by is gone. */
 export function laidSays(laid: readonly Molecule3D[], m: Molecule3D, frames: Readonly<Record<number, number>>): LaidSays | null {
@@ -543,7 +545,6 @@ export function laidSays(laid: readonly Molecule3D[], m: Molecule3D, frames: Rea
       const [from, to] = pairPoints(every, m, frames[m.id], on, frames[on.id]);
       return over(fitted(from, to), every);
     };
-    const [a, b] = [asSuperposed(m, frames[m.id]), asSuperposed(on, frames[on.id])];
     out = {
       onto: fit.onto,
       basis: fit.basis,
@@ -552,7 +553,7 @@ export function laidSays(laid: readonly Molecule3D[], m: Molecule3D, frames: Rea
       searched: fit.searched !== false,
       mirror: !!fit.mirror && fit.mirror[0] === framed(m, frames[m.id]).at && fit.mirror[1] === framed(on, frames[on.id]).at,
       ...(fit.chains ? { chains: fit.chains } : {}),
-      ...(fit.basis === "same" || fit.basis === "shared" ? otherWayRound(a, b, every, { first: boundAtoms(a), second: boundAtoms(b) }) : { centres: [], doubles: [] }),
+      ...(fit.basis === "sequence" || fit.basis === "picked" ? NOTHING_OTHERWISE : heldNow(asSuperposed(m, frames[m.id]), asSuperposed(on, frames[on.id]), every)),
     };
   }
   says.set(fit, { of, says: out });
@@ -561,10 +562,14 @@ export function laidSays(laid: readonly Molecule3D[], m: Molecule3D, frames: Rea
 
 /** Why structures cannot be laid on each other, in words. */
 export const WHY_NOT: Record<NoSuperposition["none"], string> = {
-  "nothing in common": "They have no three atoms in common to go by",
+  "no place": "One of them has an atom without a place",
+  "too few in common": "They have fewer than three atoms in common to go by, hydrogens and water aside",
+  "too few chosen": "Too few atoms are chosen to go by: three at the least, or of a chain three residues",
+  "not in the other": "The other has fewer than three of the atoms chosen",
+  "ligand and residues": "A ligand goes by itself: its atoms alone, or three residues or more",
   "in a line": "The atoms to go by are in a line: no one turn is the best",
   "mirror images": "They are mirror images: no turn lays one on the other",
-  "sequences unlike": "Their sequences are too unlike to be aligned",
+  "sequences unlike": "Their sequences are not alike enough to lay them on each other",
 };
 
 /** What is said where some, or all, of the structures asked for could not be laid (`none`, why, of each of those; `of`, how many were asked). */

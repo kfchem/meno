@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aligned, alignedChains, blosum62, chainsOf } from "./align";
+import { aligned, alignedChains, blosum62, chainsOf, chainsOnto } from "./align";
 import { entry, onHelix } from "./superpose.fixtures";
 
 const LETTERS = "ARNDCQEGHILKMFPSTWYV";
@@ -95,10 +95,55 @@ describe("the chains of two entries", () => {
     expect([by.aligned, by.identical]).toEqual([35, 35]);
   });
 
-  it("of chains alike, the first of each entry; with residues chosen, the chain they are of", () => {
+  it("of chains alike, one of the same name; with residues chosen, on each chain they are of", () => {
     const s = entry([["A", one, helix(35)], ["B", one, helix(35)]]);
     expect(alignedChains(s, s)!.chains.map((c) => c.id)).toEqual(["A", "A"]);
-    expect(alignedChains(s, s, new Set([40, 41, 42, 3]))!.chains.map((c) => c.id)).toEqual(["A", "B"]);
+    expect(alignedChains(s, s, new Set([40, 41, 42, 3]))!.chains.map((c) => c.id)).toEqual(["B", "B"]);
+    expect(chainsOnto(s, s, new Set([40, 41, 42, 3])).each.map((x) => x.map((c) => c.chains.map((d) => d.id)))).toEqual([[["B", "B"]], [["A", "A"]]]);
+    // (none of the name: all that are as much alike, for the fit to choose from)
+    const other = entry([["X", one, helix(35)], ["Y", one, helix(35)]]);
+    expect(chainsOnto(other, s, new Set([3])).each.map((x) => x.map((c) => c.chains.map((d) => d.id)))).toEqual([[["X", "A"], ["Y", "A"]]]);
+  });
+
+  it("gives chance less than one in a hundred, at any length, and finds what is a third alike at a hundred residues and more", () => {
+    // (made-up sequences, the same each time: a plain generator's, the twenty residues as often)
+    let x = 20261;
+    const r = () => (x = (x * 48271) % 2147483647) / 2147483647;
+    const made = (n: number) => Array.from({ length: n }, () => LETTERS[Math.floor(20 * r())]).join("");
+    // (the second's residues numbered elsewhere, so that no two go by their numbers)
+    const chain = (word: string, from = 0) => {
+      const s = entry([["A", word, helix(word.length)]]);
+      s.biopolymer!.residues.forEach((x) => (x.seq += from));
+      return s;
+    };
+    const found = (a: string, b: string) => alignedChains(chain(a), chain(b, 1000)) !== null;
+    for (const [n, m] of [[5, 5], [10, 10], [12, 60], [20, 20], [30, 30], [20, 120], [60, 60]]) {
+      const by = Array.from({ length: 200 }, () => found(made(n), made(m))).filter(Boolean).length;
+      expect(by, `${n} on ${m}`).toBeLessThanOrEqual(1);
+    }
+    // (one residue in three kept, each other one anything: harder than a relative's, whose changes are of like for like)
+    const alike = Array.from({ length: 60 }, () => {
+      const a = made(150);
+      return found(a, [...a].map((c) => (r() < 0.35 ? c : made(1))).join(""));
+    });
+    expect(alike.filter(Boolean).length).toBeGreaterThanOrEqual(57);
+  });
+
+  it("pairs a few residues where all are identical, or, two short chains, by their numbers - and says which", () => {
+    const [a, b] = [entry([["A", "GWCHM", helix(5)]]), entry([["B", "GWCHM", helix(5)]])];
+    expect(alignedChains(a, b)).toMatchObject({ aligned: 5, identical: 5 });
+    expect(alignedChains(a, b)!.numbered).toBeUndefined();
+    const other = entry([["B", "PKTID", helix(5)]]);
+    expect(alignedChains(a, other)).toMatchObject({ aligned: 5, identical: 0, numbered: true });
+    const elsewhere = (word: string) => {
+      const s = entry([["B", word, helix(word.length)]]);
+      s.biopolymer!.residues.forEach((x) => (x.seq += 20));
+      return s;
+    };
+    expect(alignedChains(a, elsewhere("PKTID"))).toBeNull();
+    // (three residues, all there are in both; and nine with one changed)
+    expect(alignedChains(entry([["A", "AAA", helix(3)]]), elsewhere("AAA"))).toMatchObject({ aligned: 3, identical: 3 });
+    expect(alignedChains(entry([["A", "GWCHMWCYW", helix(9)]]), elsewhere("GWCHKWCYW"))).toBeNull();
   });
 
   it("gives nothing for sequences too unlike - nor for a few residues alike at two ends that happen to overlap", () => {

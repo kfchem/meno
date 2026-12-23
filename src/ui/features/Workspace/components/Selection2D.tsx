@@ -11,8 +11,9 @@ import { sheetMiddle, sheetOfText } from "../utils/textSheets";
 import { pdfBounds, pointOf } from "../../../../lib/pdf/layout";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { DOUBLE_CLICK_MS, FREE_MS, MOV_PX } from "../constants";
-import { addsToSelection } from "../../../../lib/doc/shortcuts";
+import { addsToSelection, asksForMenu, IS_MAC } from "../../../../lib/doc/shortcuts";
 import { pressOnEmpty } from "../utils/clickCount";
+import { wordsUnderWay } from "../store/gesture";
 import { arrowsIn, atomsTaken, cyclesIn, inBox, inLasso, molecules3dIn, turnStops, turned, wordsIn } from "../utils/selection";
 import { turnBegun, turnCancelled, turnDropped, turnFrame, turnFreed, turnMoved } from "../utils/turnGesture";
 import { flowIn } from "../workflow/parts";
@@ -223,7 +224,8 @@ export default function Selection2D({ make3d, asking = false }: { make3d: (atoms
     };
 
     const onDown = (e: PointerEvent) => {
-      if (e.button !== 0 || e.target !== gl.domElement) return;
+      // (a right press, and on a Mac a Ctrl-press, the system's right-click, is the menu's, or the view's to move: no box, no click)
+      if (e.button !== 0 || asksForMenu(e, IS_MAC) || e.target !== gl.domElement) return;
       const st = store.getState();
       // (on an arrow - a reaction arrow, or an electron-pushing one, on its line or its middle - a "+", words, a workflow's wire, a PDF, a picture, a text's sheet, a measurement's value, a slide's edge
       //  or a catalytic cycle's line: theirs)
@@ -242,7 +244,10 @@ export default function Selection2D({ make3d, asking = false }: { make3d: (atoms
         st.hoveredSlide != null ||
         st.hoveredShape != null ||
         st.hoveredInk != null;
-      if (st.hovered.atomId != null || st.hovered.bondId != null || st.hovered3d || onMark || st.labelEdit.active || st.extend.active || st.captionEdit) return;
+      if (st.hovered.atomId != null || st.hovered.bondId != null || st.hovered3d || onMark || st.extend.active) return;
+      // (a label or words being written, the press beside them: they are kept as it comes down, and a drag moves the view - with Ctrl (⌘)
+      //  a box, as ever)
+      if (wordsUnderWay(st) && !addsToSelection(e)) return;
       // (nor on the 3D button: its press)
       if (onMake3dButton(store, toWorld(e.clientX, e.clientY))) return;
       const add = addsToSelection(e);
@@ -738,7 +743,7 @@ export default function Selection2D({ make3d, asking = false }: { make3d: (atoms
           }}
           onPointerOut={() => askTurn(false)}
           onPointerDown={(e) => {
-            if ((e.nativeEvent?.button ?? 0) !== 0) return;
+            if ((e.nativeEvent?.button ?? 0) !== 0 || (e.nativeEvent && asksForMenu(e.nativeEvent, IS_MAC))) return;
             if (!handleAt) return;
             e.stopPropagation();
             holdTurning();
