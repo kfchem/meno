@@ -1306,6 +1306,9 @@ export const createModelSlice = (
     const left = (part.flow?.sets ?? []).filter((b) => get().sets.find((x) => x.id === b.id)?.collection?.length).map((b) => b.id);
     const edited = doc.edit("cut", (d) =>
       removeParts(
+        ops.removeCycles(
+        ops.removePdfs(
+        ops.removeTexts(
         ops.removeInks(
         ops.removeShapes(
         ops.removeSlides(
@@ -1329,6 +1332,12 @@ export const createModelSlice = (
         (part.shapes ?? []).map((x) => x.id),
         ),
         (part.inks ?? []).map((x) => x.id),
+        ),
+        new Set((part.sheets ?? []).map((t) => t.id)),
+        ),
+        new Set((part.pdfs ?? []).map((p) => p.id)),
+        ),
+        (part.cycles ?? []).map((c) => c.id),
         ),
         (part.flow?.sets ?? []).map((b) => b.id).filter((id) => !left.includes(id)),
         steps.map((s) => s.id),
