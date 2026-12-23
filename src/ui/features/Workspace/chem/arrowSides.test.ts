@@ -12,7 +12,7 @@ import { readOne } from "../conversation/tools";
 import { emptyWorkspaceDocument, setAtomMap, type WorkspaceDocument } from "../document";
 import type { Arrow, Model, Plus } from "../store/types";
 import { schemeRoles } from "../workflow/schemeRoles";
-import { reactionOf } from "./atomMap";
+import { keptMap, mapMadeSaid, mapStanding, reactionOf } from "./atomMap";
 import { reactionForSmiles } from "./reactionFile";
 import { drawnAt, heldMap } from "./testdata/reactionStep";
 
@@ -237,11 +237,11 @@ describe("a structure as near one arrow as another, with no plus to say whose it
     const p = rows();
     const doc = { ...emptyWorkspaceDocument(), ...p };
     for (const { id } of p.arrows) {
-      const { asNearAnotherArrow } = readOne(doc, inScope(doc, { page: true }), "arrow", id) as { asNearAnotherArrow?: string[] };
-      expect(asNearAnotherArrow?.map((ref) => letter(Number(ref.split(":")[1])))).toEqual(["E"]);
+      const { thisArrowsOrAnothers } = readOne(doc, inScope(doc, { page: true }), "arrow", id) as { thisArrowsOrAnothers?: string[] };
+      expect(thisArrowsOrAnothers?.map((ref) => letter(Number(ref.split(":")[1])))).toEqual(["E"]);
     }
     const structures = ["A", "B", "C", "D", "E"].map((of) => p.model.atoms.filter((x) => letter(x.id) === of).map((x) => x.id));
-    expect(schemeRoles(doc, { x0: -1e6, y0: -1e6, x1: 1e6, y1: 1e6 }, structures)!.said).toContain("1 structure as near one arrow as another: join it to its own with a plus");
+    expect(schemeRoles(doc, { x0: -1e6, y0: -1e6, x1: 1e6, y1: 1e6 }, structures)!.said).toContain("1 structure that could be one arrow's or another's: join it to its own with a plus");
   });
 
   it("a plus says whose it is: that arrow's, and nothing is left", () => {
@@ -256,6 +256,198 @@ describe("a structure as near one arrow as another, with no plus to say whose it
       pageOf({ items: [CHLORIDE, "CCN", { arrow: 2.5 }, AMIDE] }),
     ])
       expect(left(p).join("")).toBe("");
+  });
+});
+
+/** What an arrow leaves out, by letters: the drawing gives it to no one arrow (`left`), or the next step has it, that this one may have made (`either`). */
+const said = (p: Page) =>
+  p.arrows.map((a) => {
+    const { left, either } = reactionOf(p.model, a, p.pluses, p.arrows);
+    const of = (side: number[][]) => side.map((ids) => letter(ids[0])).sort().join("");
+    return [...(left.length ? [`left ${of(left)}`] : []), ...(either.length ? [`either ${of(either)}`] : [])].join(", ");
+  });
+
+describe("drawn by hand: every structure, arrow and plus moved a little, the answer the same", () => {
+  /** Each thing of a page moved by itself, up to `by` bonds any way: the same moves for the same `seed`. */
+  const nudged = (p: Page, by: number, seed: number): Page => {
+    let s = seed;
+    const some = () => {
+      s = (s + 0x6d2b79f5) | 0;
+      let t = Math.imul(s ^ (s >>> 15), 1 | s);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+    const move = () => {
+      const [turn, off] = [2 * Math.PI * some(), by * L * Math.sqrt(some())];
+      return { x: off * Math.cos(turn), y: off * Math.sin(turn) };
+    };
+    const moved = <T extends { x: number; y: number }>(of: T, m = move()): T => ({ ...of, x: of.x + m.x, y: of.y + m.y });
+    const whole = new Map<number, { x: number; y: number }>();
+    const of = (id: number) => {
+      const k = Math.floor((id - 1) / 100);
+      if (!whole.has(k)) whole.set(k, move());
+      return whole.get(k)!;
+    };
+    return { model: { ...p.model, atoms: p.model.atoms.map((a) => moved(a, of(a.id))) }, arrows: p.arrows.map((a) => moved(a)), pluses: p.pluses.map((q) => moved(q)) };
+  };
+  const [SILYL_CHLORIDE, SILYL_ETHER, PHOSPHINE, BASE] = ["CC(C)(C)[Si](C)(C)Cl", "CC(C)(C)[Si](C)(C)OC(C)c1ccccc1", "c1ccc(cc1)P(c1ccccc1)c1ccccc1", "CCN(CC)CC"];
+  const schemes: Record<string, { rows: (arrow: number) => Row[]; answer: string[] }> = {
+    "no reagents": { rows: (arrow) => [{ items: [ESTER, { arrow }, ACID, { arrow }, CHLORIDE, "+", "CCN", { arrow }, AMIDE] }], answer: ["A > B", "B > C", "C + D > E"] },
+    "reagents over and under": {
+      rows: (arrow) => [{ items: [ESTER, { arrow, over: "O", under: "CO" }, ACID, { arrow, over: "O=S(Cl)Cl", under: "CN(C)C=O" }, CHLORIDE, "+", "CCN", { arrow, over: BASE }, AMIDE] }],
+      answer: ["A > D", "D > G", "G + H > J"],
+    },
+    "what goes in and what comes out beside them": {
+      rows: (arrow) => [{ items: [ESTER, "+", "O", { arrow }, ACID, "+", "CO", { arrow, over: "O=S(Cl)Cl" }, CHLORIDE, "+", "CCN", { arrow, under: BASE }, AMIDE, "+", "Cl"] }],
+      answer: ["A + B > C + D", "C > F", "F + G > I + J"],
+    },
+    "wide reagents over arrows of a common length": { rows: (arrow) => [{ items: [KETONE, { arrow, over: PHOSPHINE }, ALCOHOL, { arrow, over: SILYL_CHLORIDE, under: BASE }, SILYL_ETHER, { arrow, over: PHOSPHINE }, ALCOHOL] }], answer: ["A > C", "C > F", "F > H"] },
+    "two rows": {
+      rows: (arrow) => [
+        { items: [ACID, { arrow, over: "O=S(Cl)Cl" }, CHLORIDE, "+", "CCN", { arrow, under: "CCO" }, AMIDE] },
+        { items: [KETONE, { arrow, over: "CO" }, ALCOHOL, { arrow, over: SILYL_CHLORIDE }, SILYL_ETHER], y: -7.5 },
+      ],
+      answer: ["A > C", "C + D > F", "G > I", "I > K"],
+    },
+  };
+  for (const [name, { rows, answer }] of Object.entries(schemes))
+    it(`${name}: 200 pages, up to 0.2 bond, left to right and right to left`, () => {
+      for (const way of [1, -1] as const)
+        for (const arrow of [2.67, 5]) {
+          const p = pageOf(...rows(arrow).map((r) => ({ ...r, way })));
+          expect(taken(p)).toEqual(answer);
+          expect(said(p).join("")).toBe("");
+          for (let seed = 1; seed <= 50; seed++) {
+            const by = nudged(p, 0.2, seed);
+            expect([way, arrow, seed, taken(by), said(by).join("")]).toEqual([way, arrow, seed, answer, ""]);
+          }
+        }
+    });
+
+  it("the second arrow a thousandth of a bond lower than the first, or higher, its reagent over it: still the second's", () => {
+    const p = pageOf({ items: [ESTER, { arrow: 4 }, ACID, { arrow: 4, over: "CCN" }, CHLORIDE] });
+    for (const by of [-0.001, 0, 0.001]) expect(taken({ ...p, arrows: p.arrows.map((a, k) => (k ? { ...a, y: a.y + by * L } : a)) })).toEqual(["A > B", "B > D"]);
+  });
+});
+
+describe("a structure drawn close to another arrow's reagent", () => {
+  it("is not joined to it: a silyl chloride over an arrow of the usual length, a phosphine over one of five bonds", () => {
+    for (const gap of [0.5, 1, 1.5]) {
+      expect(taken(pageOf({ items: [KETONE, { arrow: 2.67 }, ALCOHOL, { arrow: 2.67, over: "CC(C)(C)[Si](C)(C)Cl" }, "CC(C)(C)[Si](C)(C)OC(C)c1ccccc1"], gap }))).toEqual(["A > B", "B > D"]);
+      expect(taken(pageOf({ items: [ESTER, { arrow: 5 }, ACID, { arrow: 5, over: "c1ccc(cc1)P(c1ccccc1)c1ccccc1" }, CHLORIDE], gap }))).toEqual(["A > B", "B > D"]);
+    }
+  });
+
+  it("a salt's ions stay one, told by charges that add up to nothing: a step's product, with a reagent over the next arrow", () => {
+    // (B sodium benzoate's anion, E its Na+ close over the O-; C over the second arrow, near both)
+    const row = pageOf({ items: [ESTER, { arrow: 4 }, ACID, { arrow: 4, over: "c1ccc(cc1)P(c1ccccc1)c1ccccc1" }, CHLORIDE], gap: 0.7 });
+    const atoms = row.model.atoms.map((a) => (a.id === 101 ? { ...a, charge: -1 } : a));
+    const o = atoms.find((a) => a.id === 101)!;
+    const sodium = { ...o, id: 401, el: "Na", charge: 1, y: o.y + 0.9 * L };
+    expect(taken({ ...row, model: { ...row.model, atoms: [...atoms, sodium] } })).toEqual(["A > BE", "BE > D"]);
+    // (without a charge it is a structure of its own, and the drawing does not make it the acid's)
+    const { charge: _, ...bare } = sodium;
+    expect(taken({ ...row, model: { ...row.model, atoms: [...atoms, bare] } })[0]).not.toContain("BE");
+  });
+});
+
+describe("a structure between two steps: which one it is of, by the atoms drawn", () => {
+  const W = "CO";
+  it("a by-product after a plus is the first step's, where the next does not need it", () => {
+    for (const way of [1, -1] as const) {
+      expect(taken(pageOf({ items: [ESTER, "+", "CCN", { arrow: 3 }, AMIDE, "+", W, { arrow: 3 }, "CC#N"], way }))).toEqual(["A + B > C + D", "C > E"]);
+      // (with the arrow of the step written with its reagent: what is over it went in too)
+      expect(taken(pageOf({ items: [ACID, { arrow: 3, over: "O=S(Cl)Cl" }, CHLORIDE, "+", "O=S=O", { arrow: 3 }, KETONE], way }))).toEqual(["A > C + D", "C > E"]);
+    }
+  });
+
+  it("what the next step needs, and the first could not have made, is the next's", () => {
+    expect(taken(pageOf({ items: [ACID, { arrow: 3 }, CHLORIDE, "+", "CCN", { arrow: 3 }, AMIDE] }))).toEqual(["A > B", "B + C > D"]);
+    // (and more of what went in is for the next)
+    expect(taken(pageOf({ items: [CHLORIDE, "+", "CCN", { arrow: 3 }, AMIDE, "+", "CCN", { arrow: 3 }, KETONE] }))).toEqual(["A + B > C", "C + D > E"]);
+    // (nor is what stands in the row below, under the first arrow, one of its reagents, that the next's could be made of)
+    const upper: Row = { items: [ESTER, "+", "CCN", { arrow: 4.5 }, AMIDE, "+", "CCO", { arrow: 4.5 }, "CC(C)CC(=O)O"] };
+    expect(taken(pageOf(upper, { items: [KETONE, { arrow: 3 }, "c1ccc(cc1)P(c1ccccc1)c1ccccc1"], y: -6 })).slice(0, 2)).toEqual(taken(pageOf(upper)));
+    expect(taken(pageOf(upper))).toEqual(["A + B > C", "C + D > E"]);
+  });
+
+  it("where the first could have made it and the next needs it, the next has it, and the first says so - once drawn under its product with a plus, it is the first's", () => {
+    // (methanol from the ester's hydrolysis, or for the acid's esterification)
+    const p = pageOf({ items: [ESTER, "+", "O", { arrow: 3 }, ACID, "+", W, { arrow: 3 }, ESTER] });
+    expect(taken(p)).toEqual(["A + B > C", "C + D > E"]);
+    expect(said(p)).toEqual(["either D", ""]);
+    const read = drawn([[ESTER, 0, 0], [ACID, 9, 0], [W, 9, -3.4], [ESTER, 18, 0]], [[3, 0, 6, 0], [12, 0, 15, 0]], [[9, -2.4]]);
+    expect(taken(read)).toEqual(["A > B + C", "B > D"]);
+    expect(said(read).join("")).toBe("");
+  });
+
+  it("a water the drawing has no atoms for is not given to either in silence", () => {
+    const p = pageOf({ items: [ALCOHOL, { arrow: 3 }, KETONE, "+", "O", { arrow: 3 }, "C=C(C)c1ccccc1"] });
+    expect(taken(p)).toEqual(["A > B", "B + C > D"]);
+    expect(said(p)).toEqual(["either C", ""]);
+  });
+
+  it("an equilibrium drawn as two arrows: the arrow and its reverse have the same two sides, a step after it or not", () => {
+    for (const apart of [0.4, 0.8])
+      for (const on of [false, true]) {
+        const p = pageOf({ items: [ACID, "+", W, { arrow: 3 }, ESTER, "+", "O", ...(on ? [{ arrow: 3 }, AMIDE] : [])] });
+        const [first, ...rest] = p.arrows;
+        const both = [{ ...first, y: (apart / 2) * L }, { ...first, id: 90, y: (-apart / 2) * L, angle: Math.PI }];
+        for (const arrows of [[...both, ...rest], [...rest, both[1], both[0]]]) {
+          const read = Object.fromEntries(arrows.map((a) => [a.id, letters(reactionOf(p.model, a, p.pluses, arrows))]));
+          expect(read).toEqual({ 1: "A + B > C + D", 90: "C + D > A + B", ...(on ? { 2: "C > E" } : {}) });
+        }
+      }
+  });
+});
+
+describe("two products drawn one over the other, one of them going on", () => {
+  // (the first arrow level with the upper, midway, or level with the lower; the upper goes on, or the lower)
+  const page = (level: number, on: 1 | -1, structures = [ACID, CHLORIDE, KETONE, AMIDE]) =>
+    drawn([[structures[0], 0, level], [structures[1], 9, 2.5], [structures[2], 9, -2.5], [structures[3], 18, 2.5 * on]], [[3, level, 6, level], [12, 2.5 * on, 15, 2.5 * on]]);
+
+  it("the first arrow has both, midway between them; level with the one that goes no farther, it has that one, and says it of the other", () => {
+    for (const on of [1, -1] as const) {
+      const next = on > 0 ? "B" : "C";
+      const other = on > 0 ? "C" : "B";
+      expect(taken(page(0, on))).toEqual(["A > B + C", `${next} > D`]);
+      const lower = page(-2.5 * on, on);
+      expect(taken(lower)).toEqual([`A > ${other}`, `${next} > D`]);
+      expect(said(lower)[0]).toBe(`left ${next}`);
+    }
+  });
+
+  it("two isomers of an epoxide's opening: both the first step's, one the next's", () => {
+    expect(taken(page(0, 1, ["C1OC1c1ccccc1", "CCNCC(O)c1ccccc1", "CCNC(CO)c1ccccc1", "CCN(C)CC(O)c1ccccc1"]))).toEqual(["A > B + C", "B > D"]);
+  });
+});
+
+describe("a structure left out when an arrow's map was made", () => {
+  it("is kept with the map, and once it is taken in - a plus drawn to it - the map is of a drawing changed, for the arrow's menu to make it again", () => {
+    // (E midway between two rows, under A and over C)
+    const p = pageOf({ items: [ACID, { arrow: 2.5 }, CHLORIDE] }, { items: [KETONE, { arrow: 2.5 }, ALCOHOL], y: -9 }, { items: ["CCN"], y: -4.5, x: 1.5 });
+    const { reactants, products, left } = reactionOf(p.model, p.arrows[0], p.pluses, p.arrows);
+    expect(left.map((ids) => letter(ids[0]))).toEqual(["E"]);
+    const side = (ids: number[]) => ({ molecule: { atoms: ids.map(() => ({ el: "C", x: 0, y: 0, z: 0 })), bonds: [] }, drawnFrom: ids });
+    const [before, after] = [side(reactants.flat()), side(products.flat())];
+    const result = { reactant: before.molecule, product: after.molecule, maps: [after.drawnFrom.map((_, i) => i)], complete: [true] } as never;
+    const atomMap = keptMap(p.model, result, [before], [after], left.flat());
+    const arrow = { ...p.arrows[0], atomMap };
+    const arrows = [arrow, p.arrows[1]];
+    const standing = (pluses: Plus[]) => mapStanding(arrow, p.model, reactionOf(p.model, arrow, pluses, arrows));
+    expect(standing([])).toBe("ready");
+    const ys = (of: string) => p.model.atoms.filter((a) => letter(a.id) === of).map((a) => a.y);
+    const plus = { id: 5000, x: 2.5 * L, y: (Math.min(...ys("A")) + Math.max(...ys("E"))) / 2 };
+    expect(standing([plus])).toBe("changed");
+    // (its numbers stand meanwhile, and one with nothing left out is as it was)
+    expect(mapStanding(arrow, p.model)).toBe("ready");
+    expect(keptMap(p.model, result, [before], [after]).left).toBeUndefined();
+  });
+
+  it("the notice says how many, and how each is taken in", () => {
+    expect(mapMadeSaid(true, 0)).toBeNull();
+    expect(mapMadeSaid(true, 1)).toBe("1 structure could be this arrow's or another's, so it was left out of the reaction. To take it in, draw a plus sign between it and the structure beside it.");
+    expect(mapMadeSaid(true, 0, 1)).toBe("1 structure between this arrow and the next could be made by this step or used by the next, so it was left to the next. To take it in here, draw it under the product with a plus sign between them.");
   });
 });
 

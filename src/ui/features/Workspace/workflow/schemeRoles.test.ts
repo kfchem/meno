@@ -86,7 +86,7 @@ describe("a set around a drawn reaction: each structure's role and reaction", ()
     const arrows = [arrow(1, 0, 6), arrow(2, 0, 0)];
     const doc = page(rows, arrows);
     expect(rolesOf(doc)).toEqual({ 1: "reactant/1", 7: "product/1", 21: "reactant/2", 27: "product/2", 30: "none" });
-    expect(saidOf(doc)).toEqual(["2 reactions: 2 reactants, 2 products", "1 structure as near one arrow as another: join it to its own with a plus"]);
+    expect(saidOf(doc)).toEqual(["2 reactions: 2 reactants, 2 products", "1 structure that could be one arrow's or another's: join it to its own with a plus"]);
     const joined = page(rows, arrows, [{ x: -4.5, y: 4.5 }]);
     expect(rolesOf(joined)).toEqual({ 1: "reactant/1", 7: "product/1", 21: "reactant/2", 27: "product/2", 30: "reactant/1" });
   });

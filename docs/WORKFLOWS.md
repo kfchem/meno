@@ -410,9 +410,9 @@ arrow in its frame has no properties added and nothing said.
   them as a reactant must be to the tail (five bonds, as an RXN file reads a
   reaction), on no arrow's side; between two rows, the arrow's whose words it
   is nearer by more than a bond.
-- A structure as near one arrow as another, no "+" saying whose it is, has no
-  role, said: "1 structure as near one arrow as another: join it to its own
-  with a plus".
+- A structure the drawing gives to no one arrow - as near one as another, no
+  "+" saying whose it is - has no role, said: "1 structure that could be one
+  arrow's or another's: join it to its own with a plus".
 - A plain, dashed or bent arrow gives roles; an equilibrium too, as drawn (its
   tail side the reactants), said once, with their number where there are several. A crossed-out arrow, a retrosynthetic
   one (its tail holds the target), a line with no head and a two-headed arrow

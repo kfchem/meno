@@ -416,17 +416,29 @@ A reaction drawn on the page is mapped from its arrow's right-click menu,
   - A structure beyond another arrow is not this one's: in A -> B -> C drawn
     close, the first arrow has A and B, however near C stands. B is the
     first arrow's product and the second's reactant.
-  - Between an arrow's point and the next arrow's tail, only the structure
-    nearest the point is its product. The rest starts the next step: in
-    A -> B + R -> C, R is a reactant of the second arrow and no product of
-    the first. The next arrow is one of the same row: a by-product with
-    another row's arrow below and beyond it stays its own arrow's.
+  - Between an arrow's point and the next arrow's tail, the structure
+    nearest the point goes on: the one's product and the other's reactant.
+    Of the rest the heavy atoms drawn say whose it is
+    (`chem/betweenSteps.ts`). In A -> B + R -> C, R is the second arrow's
+    reactant, which C has atoms of; in A + B -> C + W -> D, W is the first
+    arrow's product, which its reactants had atoms for over and above C,
+    where D needs none of it. Where both could be - the methanol of an
+    ester's hydrolysis before an esterification - or the first step's atoms
+    are not all drawn, the second arrow has it, and the first says so.
+    Drawn under C with a "+" between them, it is the first's.
+  - Two products drawn one over the other, one of them going on: the arrow
+    has both where it stands midway between them. Level with the one that
+    goes no farther, it has that one and says so of the other.
   - A reagent written over or under another arrow is on neither side of
-    this one. A line with no head has no reagents and takes nothing.
+    this one, however near it stands and however little the arrows of a row
+    lie off level. It is not joined to a structure close beside it, as a
+    salt's ions are: those are told by their charges, which add up to
+    nothing. A line with no head has no reagents and takes nothing.
   - Arrows between the same structures - the reaction under other
-    conditions, one crossed out, an equilibrium drawn as two arrows - are
-    not two rows: each has them all. Two arrows out of one structure both
-    have what stands with it, two arrows into one likewise.
+    conditions, one crossed out - are not two rows: each has them all. An
+    arrow and its reverse, an equilibrium drawn as two arrows, have the same
+    two sides. Two arrows out of one structure both have what stands with
+    it, two arrows into one likewise.
   - Each row of a scheme is its own: a structure two arrows could take is
     the one's whose line - on from its tail or its point - it stands nearer
     by more than a bond. A "+" says more than nearness: it joins a structure
@@ -434,7 +446,9 @@ A reaction drawn on the page is mapped from its arrow's right-click menu,
   - As near the one as the other, with no "+", the drawing does not say
     whose it is: neither arrow takes it, and Meno says so - once a map is
     made, with what tells it (a "+" drawn beside it); on a set's count line;
-    and where a conversation reads the arrow. It is never guessed.
+    and where a conversation reads the arrow. It is never guessed. What was
+    left out is kept with the map (`left`): once the arrow takes it in, its
+    menu offers *Atom map* again.
   - One arrow alone on a page takes what it took before these rules. A map
     made before them is kept as it was made, whatever structures it holds,
     until one of them is changed: *Atom map* is offered again then.

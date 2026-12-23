@@ -282,7 +282,7 @@ import { useTiedSaying } from "./utils/tiedSaying";
 import { afterPaint, beforeLanding, undoEndsMaking } from "./utils/making3d";
 import { holdSteps } from "../../../lib/doc/takeSteps";
 import { Remake3D } from "./components/remake3d";
-import { closingSaid, mapAtoms, mapOffered, mapStanding, notNumberedSaid, numberingWords, reactionOf, reactionSelected, unpairedSaid } from "./chem/atomMap";
+import { closingSaid, mapAtoms, mapOffered, mapShows, mapStanding, notNumberedSaid, numberingWords, reactionOf, reactionSelected, unpairedSaid } from "./chem/atomMap";
 import { structuresOf } from "./workflow/entries";
 import { conformerPairs, conformersSaid, pageSchemes, schemeOfMap } from "./chem/structureMaps";
 import { partsOffered } from "./utils/joinedParts";
@@ -3458,14 +3458,16 @@ function WorkspaceContent({
               // (an arrow that means a reaction, with one drawn on either side: its atom map - and one made before it came to mean none, said so and taken off)
               ...((() => {
                 const sides = reactionOf(st.model, a, st.pluses, st.arrows);
-                if (!mapOffered(a, sides)) return {};
+                const standing = mapStanding(a, st.model, sides);
+                // (a map that shows keeps its rows, whatever stands beside the arrow now)
+                if (!mapOffered(a, sides) && !mapShows(standing)) return {};
                 // (its map in its scheme - the maps that hold the same drawn atoms, numbered along them all: chem/schemeNumbers)
                 const scheme = a.atomMap ? schemeOfMap(pageSchemes(st), { arrow: a.id }) : null;
                 const numbering = scheme ? numberingWords(scheme.own) : null;
                 const sideWords = ["the reactants", "the products"] as const;
                 return {
                   atomMap: {
-                    standing: mapStanding(a, st.model),
+                    standing,
                     onRemove: () => store.getState().setAtomMap(a.id, null),
                     shown: scheme ? scheme.shown : !!a.atomMap?.shown,
                     maps: a.atomMap?.maps.length ?? 0,

@@ -8,6 +8,7 @@ import { signatureOf } from "../utils/drawnLink";
 import { symmetryOrbits } from "../../../../lib/chem/identity";
 import { cipIn3d } from "../../../../lib/chem/cip/in3d";
 import { locants } from "../../../../lib/chem/perception/locants";
+import { alike, heavyAtoms, shareOf, stepOf, together, type HeavyAtoms } from "./betweenSteps";
 import { aloneNumbers, schemeNumbers } from "./schemeNumbers";
 
 /**
@@ -40,22 +41,14 @@ const PLUS_BONDS = 2;
 const SIDE_BY_SIDE_BONDS = 2;
 /** How far from pointing one way, or straight against each other, two arrows side by side may be. */
 const SIDE_BY_SIDE_TURN = Math.sin((10 * Math.PI) / 180);
-/** How much farther off an arrow's line than the structure nearest its end another may stand and be in line with it as that one is: in bonds. */
-const AS_IN_LINE_BONDS = 0.5;
+/** How far from one line two structures' middles, or their edges towards the arrow, may lie, one over the other, to be drawn as a column: in bonds. */
+const COLUMN_BONDS = 1;
+/** How near two ions stand to be drawn as one salt: in bonds (as lib/chem/reactionScheme `reactionRoles` takes one). */
+const SALT_BONDS = 1;
 
 type Pt = { x: number; y: number };
 export type Box = { x0: number; y0: number; x1: number; y1: number };
-const boxOf = (model: Pick<Model, "atoms">, ids: readonly number[]): Box => {
-  const inside = new Set(ids);
-  const xs: number[] = [];
-  const ys: number[] = [];
-  for (const a of model.atoms)
-    if (inside.has(a.id)) {
-      xs.push(a.x);
-      ys.push(a.y);
-    }
-  return { x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) };
-};
+const boxAround = (of: readonly Box[]): Box => ({ x0: Math.min(...of.map((b) => b.x0)), y0: Math.min(...of.map((b) => b.y0)), x1: Math.max(...of.map((b) => b.x1)), y1: Math.max(...of.map((b) => b.y1)) });
 const gap = (p: Box, q: Box) => Math.hypot(Math.max(0, q.x0 - p.x1, p.x0 - q.x1), Math.max(0, q.y0 - p.y1, p.y0 - q.y1));
 /** Whether two structures stand near enough for one to stand on from the other (`SIDE_GAP_BONDS`). */
 const beside = (p: Box, q: Box) => {
@@ -95,6 +88,9 @@ export function boxFromLine(b: Box, p: Pt, q: Pt): number {
 }
 
 type SideName = "reactants" | "products";
+const OTHER_SIDE = { reactants: "products", products: "reactants" } as const;
+/** Which step a structure between two arrows is of (`ArrowSides.between`): the first, that made it; the next, that starts from it; both; or as the drawing does not say. */
+type OfStep = "made" | "starts" | "both" | "either" | "unsaid";
 /** A structure on one side of an arrow: its atoms' ids, and the room it takes. */
 type Placed = { ids: number[]; box: Box };
 
@@ -115,7 +111,7 @@ const sameStructure = (p: Placed | undefined, q: Placed | undefined) => !!p && !
  * together - each with a drawing of two atoms in its place, at the corners of the room it takes: all that function reads of one. Found
  * once for the page, so that each of many arrows is read against its structures and not its atoms.
  */
-function structuresBoxed(model: Model): { boxed: Pick<Model, "atoms" | "bonds">; ids: number[][] } {
+function structuresBoxed(model: Model): { boxed: Pick<Model, "atoms" | "bonds">; all: Placed[]; charges: number[] } {
   const parent = new Map(model.atoms.map((a) => [a.id, a.id]));
   const find = (id: number): number => {
     let r = id;
@@ -133,18 +129,20 @@ function structuresBoxed(model: Model): { boxed: Pick<Model, "atoms" | "bonds">;
       if (inBracket.has(g.id)) join(inBracket.get(g.id)!, a.id);
       else inBracket.set(g.id, a.id);
     }
-  const held = new Map<number, { ids: number[]; box: Box }>();
+  const held = new Map<number, Placed & { charge: number }>();
   for (const a of model.atoms) {
     const of = held.get(find(a.id));
-    if (!of) held.set(find(a.id), { ids: [a.id], box: { x0: a.x, y0: a.y, x1: a.x, y1: a.y } });
+    if (!of) held.set(find(a.id), { ids: [a.id], box: { x0: a.x, y0: a.y, x1: a.x, y1: a.y }, charge: a.charge ?? 0 });
     else {
       of.ids.push(a.id);
+      of.charge += a.charge ?? 0;
       of.box = { x0: Math.min(of.box.x0, a.x), y0: Math.min(of.box.y0, a.y), x1: Math.max(of.box.x1, a.x), y1: Math.max(of.box.y1, a.y) };
     }
   }
   const all = [...held.values()];
   return {
-    ids: all.map((s) => s.ids),
+    all: all.map(({ ids, box }) => ({ ids, box })),
+    charges: all.map((s) => s.charge),
     boxed: {
       atoms: all.flatMap(({ box: b }, i) => [
         { id: 2 * i, x: b.x0, y: b.y0, r: 0, el: "C" },
@@ -164,8 +162,8 @@ function standsBetween(b: Arrow, p: Box, q: Box): boolean {
   return Math.min(i, j) < near && Math.max(i, j) > b.length - near;
 }
 
-/** Whether a "+" stands between two structures: on the line from the middle of one to the other's, near both. */
-function plusJoins(p: Box, q: Box, pluses: readonly Plus[]): boolean {
+/** Whether a "+" stands between two of the `structures`: on the line from the middle of one to the other's, near both, and none of the rest nearer it on either side. */
+function plusJoins(p: Box, q: Box, pluses: readonly Plus[], structures: readonly { box: Box }[]): boolean {
   const [c, d] = [middleOf(p), middleOf(q)];
   const [dx, dy] = [d.x - c.x, d.y - c.y];
   const len2 = dx * dx + dy * dy;
@@ -174,7 +172,13 @@ function plusJoins(p: Box, q: Box, pluses: readonly Plus[]): boolean {
     const t = ((s.x - c.x) * dx + (s.y - c.y) * dy) / len2;
     const off = Math.abs((s.x - c.x) * dy - (s.y - c.y) * dx) / Math.sqrt(len2);
     const near = PLUS_BONDS * NOMINAL_BOND_LENGTH;
-    return t > 0 && t < 1 && off < NOMINAL_BOND_LENGTH && pointGap(p, s) < near && pointGap(q, s) < near;
+    if (!(t > 0 && t < 1 && off < NOMINAL_BOND_LENGTH && pointGap(p, s) < near && pointGap(q, s) < near)) return false;
+    return !structures.some(({ box }) => {
+      const m = middleOf(box);
+      const past = (m.x - s.x) * dx + (m.y - s.y) * dy > 0;
+      const far = past ? q : p;
+      return pointGap(box, s) < pointGap(far, s) && !(box.x0 >= far.x0 && box.x1 <= far.x1 && box.y0 >= far.y0 && box.y1 <= far.y1);
+    });
   });
 }
 
@@ -185,12 +189,17 @@ function plusJoins(p: Box, q: Box, pluses: readonly Plus[]): boolean {
 class ArrowSides {
   private readonly roles = new Map<Arrow, Record<SideName, Placed[]>>();
   private readonly whole = new Map<Arrow, Record<SideName, Placed[]>>();
+  private readonly row = new Map<Arrow, Record<SideName, Placed[]>>();
   private readonly open = new Map<Arrow, Record<SideName, Set<number>>>();
   private readonly taken = new Map<Arrow, Record<SideName, Placed[]>>();
   private readonly rest = new Map<Arrow, Arrow[]>();
+  private readonly on = new Map<Arrow, Arrow[]>();
+  private readonly steps = new Map<Arrow, Map<Arrow, Map<number, OfStep>>>();
   private readonly nearest = new Map<Arrow, Record<SideName, { s: Placed; off: number }[]>>();
   private readonly leads = new Map<Arrow, Partial<Record<SideName, Placed>>>();
+  private readonly atoms = new Map<number, HeavyAtoms>();
   private structures: ReturnType<typeof structuresBoxed> | null = null;
+  private byId: ReturnType<ArrowSides["drawn"]> | null = null;
 
   constructor(
     private readonly model: Model,
@@ -198,11 +207,12 @@ class ArrowSides {
     readonly pluses: readonly Plus[],
   ) {}
 
-  /** What an arrow's reaction is: its reactants and its products, each structure's atoms, and those it leaves as near another arrow. */
+  /** What an arrow's reaction is: its reactants and its products, each structure's atoms, and those it leaves as the drawing does not say whose they are. */
   of(arrow: Arrow): ArrowReaction {
     const { reactants, products } = this.sides(arrow);
+    const { left, either } = this.unsaid(arrow);
     const ids = (side: Placed[]) => side.map((s) => s.ids);
-    return { reactants: ids(reactants), products: ids(products), left: ids(this.left(arrow)) };
+    return { reactants: ids(reactants), products: ids(products), left: ids(left), either: ids(either) };
   }
 
   private others(arrow: Arrow): Arrow[] {
@@ -211,17 +221,61 @@ class ArrowSides {
     return held;
   }
 
+  private page(): ReturnType<typeof structuresBoxed> {
+    return (this.structures ??= structuresBoxed(this.model));
+  }
+
   private standing(arrow: Arrow, side: SideName): Placed[] {
     let held = this.roles.get(arrow);
     if (!held) {
-      this.structures ??= structuresBoxed(this.model);
-      const { boxed, ids } = this.structures;
+      const { boxed, all } = this.page();
       const roles = reactionRoles(boxed, arrow, this.pluses, NOMINAL_BOND_LENGTH);
-      const placed = (pieces: number[][]) => pieces.map((corners) => ({ ids: corners.flatMap((c) => (c % 2 ? [] : ids[c / 2])), box: boxOf(boxed, corners) }));
+      const one = (of: readonly number[]): Placed => ({ ids: of.flatMap((i) => all[i].ids), box: boxAround(of.map((i) => all[i].box)) });
+      const placed = (pieces: number[][]) => {
+        const read = pieces.map((corners) => corners.flatMap((c) => (c % 2 ? [] : [c / 2])));
+        const parted = read.map((of) => (of.length > 1 && this.anotherNear(arrow, one(of).box) ? this.salts(arrow, of) : [of]));
+        if (parted.every((of) => of.length === 1)) return read.map(one);
+        const along = (of: readonly number[]) => of.reduce((sum, i) => sum + alongOf(arrow, middleOf(all[i].box)), 0) / of.length;
+        return parted.flat().sort((p, q) => along(p) - along(q)).map(one);
+      };
       held = { reactants: placed(roles.reactants), products: placed(roles.products) };
       this.roles.set(arrow, held);
     }
     return held[side];
+  }
+
+  /** Whether another arrow comes near a place: near enough to start or end there, or to have what stands there written over it. */
+  private anotherNear(arrow: Arrow, box: Box): boolean {
+    return this.others(arrow).some((b) => !headless(b) && (!!b.corners?.length || pointGap(box, b) < b.length / 2 + REAGENT_BONDS * NOMINAL_BOND_LENGTH));
+  }
+
+  /**
+   * Structures drawn less than a bond apart (as `reactionRoles` joins them), where another arrow is near: each by itself - a product and
+   * the reagent over the next arrow stand as near each other - but for a salt's ions, told by their charges, which add up to nothing.
+   */
+  private salts(arrow: Arrow, of: readonly number[]): number[][] {
+    const { all, charges } = this.page();
+    const salt = new Map(of.map((i) => [i, [i]]));
+    const charge = (ions: readonly number[]) => ions.reduce((sum, i) => sum + charges[i], 0);
+    const pairs = of.flatMap((i, k) => of.slice(k + 1).flatMap((j) => (charges[i] * charges[j] < 0 ? [{ i, j, off: gap(all[i].box, all[j].box) }] : [])));
+    for (const { i, j } of pairs.filter((p) => p.off < SALT_BONDS * NOMINAL_BOND_LENGTH && !plusJoins(all[p.i].box, all[p.j].box, this.pluses, all) && !this.toldApart(arrow, all[p.i].box, all[p.j].box)).sort((p, q) => p.off - q.off)) {
+      const [p, q] = [salt.get(i)!, salt.get(j)!];
+      if (p === q || !(charge(p) * charge(q) < 0)) continue;
+      const both = [...p, ...q];
+      for (const k of both) salt.set(k, both);
+    }
+    return [...new Set(salt.values())].flatMap((ions) => (charge(ions) === 0 ? [ions] : ions.map((i) => [i])));
+  }
+
+  /** Whether another arrow stands between two structures, or has the one written over it and the other in its row. */
+  private toldApart(arrow: Arrow, p: Box, q: Box): boolean {
+    const inRow = (b: Arrow, box: Box) => (["reactants", "products"] as const).some((name) => this.fromLine(b, name, box) <= NEARER_BONDS * NOMINAL_BOND_LENGTH);
+    return this.others(arrow).some((b) => {
+      if (headless(b)) return false;
+      if (standsBetween(b, p, q)) return true;
+      const [over, under] = [this.writtenOver(b, p) !== null, this.writtenOver(b, q) !== null];
+      return over !== under && inRow(b, over ? q : p);
+    });
   }
 
   /** A side's structures by how far each is from that end of the arrow, the nearest first. */
@@ -244,25 +298,56 @@ class ArrowSides {
     return boxFromLine(box, end, { x: end.x + on * Math.cos(arrow.angle), y: end.y + on * Math.sin(arrow.angle) });
   }
 
-  /** Whether a structure is a reagent of another arrow than `arrow`: written over or under it, and no nearer the line of this one. */
-  private overAnother(arrow: Arrow, side: SideName, s: Placed): boolean {
-    return this.others(arrow).some((b) => {
-      // (farther from its middle than any of it reaches: not over it)
-      if (headless(b) || pointGap(s.box, b) > (b.corners?.length ? Infinity : b.length / 2 + REAGENT_BONDS * NOMINAL_BOND_LENGTH)) return false;
-      const along = alongOf(b, middleOf(s.box));
-      if (along < 0 || along > b.length) return false;
-      const points = arrowPoints(b);
-      const off = Math.min(...points.slice(1).map((q, i) => boxFromLine(s.box, points[i], q)));
-      return off < REAGENT_BONDS * NOMINAL_BOND_LENGTH && off <= this.fromLine(arrow, side, s.box);
-    });
+  /** How far from an arrow's own line a structure is written over or under it: none where it is not. */
+  private writtenOver(b: Arrow, box: Box): number | null {
+    // (farther from its middle than any of it reaches: not over it)
+    if (headless(b) || pointGap(box, b) > (b.corners?.length ? Infinity : b.length / 2 + REAGENT_BONDS * NOMINAL_BOND_LENGTH)) return null;
+    const along = alongOf(b, middleOf(box));
+    if (along < 0 || along > b.length) return null;
+    const points = arrowPoints(b);
+    const off = Math.min(...points.slice(1).map((q, i) => boxFromLine(box, points[i], q)));
+    return off < REAGENT_BONDS * NOMINAL_BOND_LENGTH ? off : null;
+  }
+
+  /**
+   * Whether arrow `b` stands farther on in the scheme, past that end of this one: in its line; or starting from, or giving, the very
+   * structure nearest that end, which is in `b`'s line, `s` another. What is written over it there is its reagent, however near this
+   * arrow's line: drawn by hand, no two arrows of a row lie quite level.
+   */
+  private fartherOn(arrow: Arrow, side: SideName, b: Arrow, s: Placed): boolean {
+    const near = NEARER_BONDS * NOMINAL_BOND_LENGTH;
+    const { from, to } = arrowEnds(b);
+    const past = (p: Pt) => (side === "products" ? alongOf(arrow, p) - arrow.length : -alongOf(arrow, p));
+    const across = (p: Pt) => Math.abs((p.x - arrow.x) * Math.sin(arrow.angle) - (p.y - arrow.y) * Math.cos(arrow.angle));
+    if ([from, to].every((p) => past(p) > -near && across(p) <= near)) return true;
+    const first = (of: Arrow, name: SideName) => this.byDistance(of, name).find(({ off }) => off < NEAR_BONDS * NOMINAL_BOND_LENGTH)?.s;
+    const lead = first(arrow, side);
+    if (!lead || sameStructure(lead, s)) return false;
+    return (["reactants", "products"] as const).some((name) => sameStructure(first(b, name), lead) && this.fromLine(b, name, lead.box) <= near);
+  }
+
+  /**
+   * Whether a structure is a reagent of another arrow than `arrow`, written over or under it: of one farther on in the scheme
+   * (`fartherOn`), or no nearer the line of this one. As near the two, and not in this one's row: `either`.
+   */
+  private reagentOf(arrow: Arrow, side: SideName, s: Placed): "no" | "either" | "another's" {
+    let said: "no" | "either" = "no";
+    const own = this.fromLine(arrow, side, s.box);
+    for (const b of this.others(arrow)) {
+      const off = this.writtenOver(b, s.box);
+      if (off === null) continue;
+      if (off <= own || this.fartherOn(arrow, side, b, s)) return "another's";
+      if (own > NEARER_BONDS * NOMINAL_BOND_LENGTH && off <= own + NEARER_BONDS * NOMINAL_BOND_LENGTH) said = "either";
+    }
+    return said;
   }
 
   /**
    * The structures of one side: the nearest to that end of the arrow, then those standing on from it one after another, with no other
    * arrow between - the nearest first in what is given. One that `elsewhere` says is another arrow's (told the nearest, or null of the
-   * nearest itself) is taken only where a "+" joins it; one `never` says is, not at all.
+   * nearest itself) is taken only where a "+" joins it.
    */
-  private grown(arrow: Arrow, side: SideName, elsewhere: (s: Placed, first: Placed | null) => boolean, never: (s: Placed) => boolean): Placed[] {
+  private grown(arrow: Arrow, side: SideName, elsewhere: (s: Placed, first: Placed | null) => boolean): Placed[] {
     const { from, to } = arrowEnds(arrow);
     const end = side === "reactants" ? from : to;
     const at: Box = { x0: end.x, y0: end.y, x1: end.x, y1: end.y };
@@ -278,13 +363,13 @@ class ArrowSides {
       for (const [s, free] of open) {
         if (!beside(t.box, s.box) || apart(t.box, s.box)) continue;
         if (free === null) {
-          if (apart(at, s.box) || never(s)) {
+          if (apart(at, s.box) || this.reagentOf(arrow, side, s) === "another's") {
             open.delete(s);
             continue;
           }
           open.set(s, !elsewhere(s, first));
         }
-        if (!open.get(s) && !plusJoins(t.box, s.box, this.pluses)) continue;
+        if (!open.get(s) && !plusJoins(t.box, s.box, this.pluses, this.page().all)) continue;
         open.delete(s);
         taken.push(s);
       }
@@ -296,36 +381,186 @@ class ArrowSides {
   private all(arrow: Arrow): Record<SideName, Placed[]> {
     let held = this.whole.get(arrow);
     if (!held) {
-      const side = (name: SideName) => this.grown(arrow, name, (s) => this.overAnother(arrow, name, s), () => false);
+      const side = (name: SideName) => this.grown(arrow, name, (s) => this.reagentOf(arrow, name, s) === "another's");
       held = { reactants: side("reactants"), products: side("products") };
       this.whole.set(arrow, held);
     }
     return held;
   }
 
-  /**
-   * Whether a structure past an arrow's point is the next step's alone: it stands between that point and the tail of the next arrow,
-   * which starts from it and stands in its row. (The structure nearest the point is the arrow's product whatever starts from it:
-   * `grown`.)
-   */
-  private startsNext(arrow: Arrow, s: Placed): boolean {
-    return this.others(arrow).some((b) => {
-      if (reactionMeant(b) !== true && b.kind !== "noReaction") return false;
-      const tail = alongOf(arrow, arrowEnds(b).from);
-      const far = Math.max(...[s.box.x0, s.box.x1].flatMap((x) => [s.box.y0, s.box.y1].map((y) => alongOf(arrow, { x, y }))));
-      if (!(tail > arrow.length && far < tail + NOMINAL_BOND_LENGTH / 2)) return false;
-      if (this.fromLine(b, "reactants", s.box) > this.fromLine(arrow, "products", s.box) + NEARER_BONDS * NOMINAL_BOND_LENGTH) return false;
-      return this.all(b).reactants.some((r) => r.ids.includes(s.ids[0]));
+  /** Of `all`, what stands in this arrow's own row: as near its line as the structure nearest its end, or no nearer another arrow's. */
+  private inRow(arrow: Arrow): Record<SideName, Placed[]> {
+    let held = this.row.get(arrow);
+    if (!held) {
+      const side = (name: SideName) => {
+        const all = this.all(arrow)[name];
+        if (!all.length) return all;
+        return all.filter((s) => {
+          if (this.asNear(arrow, name, s, all[0])) return true;
+          const nearer = this.fromLine(arrow, name, s.box) - NEARER_BONDS * NOMINAL_BOND_LENGTH;
+          return !this.others(arrow).some((b) => !headless(b) && (["reactants", "products"] as const).some((of) => this.fromLine(b, of, s.box) < nearer && this.all(b)[of].some((t) => sameStructure(s, t))) && !this.sideBySide(arrow, b));
+        });
+      };
+      held = { reactants: side("reactants"), products: side("products") };
+      this.row.set(arrow, held);
+    }
+    return held;
+  }
+
+  /** Whether a structure stands in line with an arrow, or as near its line as the `lead`, the structure nearest that end. */
+  private asNear(arrow: Arrow, side: SideName, s: Placed, lead: Placed): boolean {
+    return this.fromLine(arrow, side, s.box) <= NEARER_BONDS * NOMINAL_BOND_LENGTH + this.fromLine(arrow, side, lead.box);
+  }
+
+  /** Whether two structures are drawn one over the other at an arrow's end - no farther along it the one than the other - and, `straight`, in a column: their middles level, or their edges towards the arrow. */
+  private oneOverOther(arrow: Arrow, side: SideName, p: Box, q: Box, straight = false): boolean {
+    const span = (b: Box) => {
+      const at = [b.x0, b.x1].flatMap((x) => [b.y0, b.y1].map((y) => alongOf(arrow, { x, y })));
+      const [lo, hi] = [Math.min(...at), Math.max(...at)];
+      return { lo, hi, middle: (lo + hi) / 2, edge: side === "products" ? lo : hi };
+    };
+    const [a, b] = [span(p), span(q)];
+    if (!((a.middle > b.lo && a.middle < b.hi) || (b.middle > a.lo && b.middle < a.hi))) return false;
+    const level = COLUMN_BONDS * NOMINAL_BOND_LENGTH;
+    return !straight || Math.abs(a.middle - b.middle) <= level || Math.abs(a.edge - b.edge) <= level;
+  }
+
+  /** The arrows that start from what an arrow gives, farther along its row. */
+  private next(arrow: Arrow): Arrow[] {
+    let held = this.on.get(arrow);
+    if (!held) {
+      const { products } = this.all(arrow);
+      held = this.others(arrow).filter(
+        (b) =>
+          (reactionMeant(b) === true || b.kind === "noReaction") &&
+          alongOf(arrow, arrowEnds(b).from) > arrow.length &&
+          this.all(b).reactants.some((r) => products.some((p) => sameStructure(p, r))) &&
+          !this.sideBySide(arrow, b),
+      );
+      this.on.set(arrow, held);
+    }
+    return held;
+  }
+
+  /** The page's atoms by their ids, and its bonds by the atom each is from: gone through once. */
+  private drawn(): { atoms: Map<number, Model["atoms"][number]>; bonds: Map<number, Model["bonds"][number][]> } {
+    if (!this.byId) {
+      const bonds = new Map<number, Model["bonds"][number][]>();
+      for (const b of this.model.bonds) {
+        const from = bonds.get(b.a);
+        if (from) from.push(b);
+        else bonds.set(b.a, [b]);
+      }
+      this.byId = { atoms: new Map(this.model.atoms.map((a) => [a.id, a])), bonds };
+    }
+    return this.byId;
+  }
+
+  /** A structure's heavy atoms, counted once for the page. */
+  private atomsOf(s: Placed): HeavyAtoms {
+    let held = this.atoms.get(s.ids[0]);
+    if (!held) {
+      const { atoms, bonds } = this.drawn();
+      held = heavyAtoms({ atoms: s.ids.map((id) => atoms.get(id)!), bonds: s.ids.flatMap((id) => bonds.get(id) ?? []) });
+      this.atoms.set(s.ids[0], held);
+    }
+    return held;
+  }
+
+  /** The atoms of what is drawn over and under an arrow, no nearer another: not what stands in the row above or below it. */
+  private reagents(arrow: Arrow): HeavyAtoms[] {
+    return this.page().all.flatMap((s) => {
+      const off = this.writtenOver(arrow, s.box);
+      if (off === null) return [];
+      const nearer = (b: Arrow) => (this.writtenOver(b, s.box) ?? Infinity) < off || (["reactants", "products"] as const).some((side) => this.fromLine(b, side, s.box) < off && this.all(b)[side].some((t) => sameStructure(s, t)));
+      return this.others(arrow).some((b) => !headless(b) && nearer(b)) ? [] : [this.atomsOf(s)];
     });
   }
 
-  /** The atoms an arrow could take on either side, the next step's own aside: what it wants, that another may want too. */
+  /**
+   * Which step each structure is of that stands between an arrow's point and the tail of the `next`, by its first atom: `both`, the one
+   * that goes on - nearest the point, or over or under that one and nearest the tail - and for the rest what their atoms say
+   * (chem/betweenSteps `stepOf`). Where they say nothing, one farther along the row is the next step's, before whose arrow it stands;
+   * one over or under the first is nobody's, `unsaid`, unless a "+" joins it to that one.
+   */
+  private between(arrow: Arrow, next: Arrow): Map<number, OfStep> {
+    let held = this.steps.get(arrow)?.get(next);
+    if (held) return held;
+    held = new Map();
+    const from = this.inRow(arrow).products;
+    const start = this.all(next).reactants;
+    const tail = alongOf(arrow, arrowEnds(next).from);
+    const standing = this.all(arrow).products.filter((s) => {
+      const far = Math.max(...[s.box.x0, s.box.x1].flatMap((x) => [s.box.y0, s.box.y1].map((y) => alongOf(arrow, { x, y }))));
+      if (!(far < tail + NOMINAL_BOND_LENGTH / 2) || !start.some((r) => sameStructure(r, s))) return false;
+      return this.fromLine(next, "reactants", s.box) <= this.fromLine(arrow, "products", s.box) + NEARER_BONDS * NOMINAL_BOND_LENGTH;
+    });
+    const group = standing.filter((s) => from.includes(s));
+    // (another row's, that its own arrow gives)
+    for (const s of standing) if (!group.includes(s) && this.others(arrow).some((b) => b !== next && this.inRow(b).products.some((t) => sameStructure(s, t)))) held.set(s.ids[0], "starts");
+    if (group.length) {
+      const lead = from[0];
+      const wentIn = this.inRow(arrow).reactants.map((s) => this.atomsOf(s));
+      const over = this.reagents(arrow);
+      const overNext = together(...this.reagents(next));
+      const inColumn = (s: Placed) => s !== lead && this.oneOverOther(arrow, "products", s.box, lead.box) && this.asNear(arrow, "products", s, lead);
+      const had = together(...wentIn, ...over);
+      let main = lead;
+      if (!group.includes(lead)) {
+        const nearest = group.find((s) => sameStructure(s, start.find((r) => group.some((g) => sameStructure(g, r)))));
+        if (nearest && inColumn(nearest)) main = nearest;
+      } else {
+        // (one over the other, as near the arrow: which is nearer is the hand's doing, so the one the step had the atoms for)
+        const end = arrowEnds(arrow).to;
+        const level = (s: Placed) => inColumn(s) && this.asNear(arrow, "products", lead, s) && pointGap(s.box, end) - pointGap(lead.box, end) <= NEARER_BONDS * NOMINAL_BOND_LENGTH;
+        for (const s of group) if (level(s) && shareOf(this.atomsOf(s), had) > shareOf(this.atomsOf(main), had)) main = s;
+      }
+      held.set(main.ids[0], "both");
+      const gives = this.inRow(next).products;
+      const given = gives.length ? together(...(this.next(next).length ? gives.slice(0, 1) : gives).map((s) => this.atomsOf(s))) : null;
+      const rest = group.filter((s) => s !== main);
+      const made = new Set<Placed>();
+      for (const x of rest) {
+        const beside = together(...rest.filter((s) => s !== x && !made.has(s)).map((s) => this.atomsOf(s)));
+        // (two the same between the steps, one made and one put in: their atoms do not say which)
+        const twice = rest.some((s) => s !== x && alike(this.atomsOf(s), this.atomsOf(x)));
+        const says = twice ? "either" : stepOf(this.atomsOf(x), { from: wentIn, over, main: together(this.atomsOf(main), ...[...made].map((s) => this.atomsOf(s))), beside, overNext, gives: given });
+        const column = this.oneOverOther(arrow, "products", x.box, main.box);
+        const told = says === "neither" ? (column ? "unsaid" : "starts") : says;
+        // (over or under the first, and joined to it by a "+": this step's, where the atoms do not say otherwise)
+        const step = (told === "either" || told === "unsaid") && column && plusJoins(x.box, main.box, this.pluses, this.page().all) ? "made" : told;
+        if (step === "made") made.add(x);
+        held.set(x.ids[0], step);
+      }
+    }
+    if (!this.steps.has(arrow)) this.steps.set(arrow, new Map());
+    this.steps.get(arrow)!.set(next, held);
+    return held;
+  }
+
+  /**
+   * What the steps on either side of a structure say of it at one end of an arrow (`between`): the arrow's `own`; `not` its own but the
+   * step's before or after it; the next step's that this one may have made too, `either`; or nobody's, `unsaid`. None where it stands
+   * between no two steps. An arrow and its reverse, an equilibrium drawn as two arrows, are asked as one.
+   */
+  private says(arrow: Arrow, side: SideName, s: Placed): "own" | "not" | "either" | "unsaid" | null {
+    const id = s.ids[0];
+    const given = (a: Arrow) => this.next(a).flatMap((n) => this.between(a, n).get(id) ?? []).map((of) => (of === "made" || of === "both" ? "own" : of === "starts" ? "not" : of));
+    const started = (a: Arrow) =>
+      this.others(a)
+        .flatMap((p) => (this.next(p).includes(a) ? (this.between(p, a).get(id) ?? []) : []))
+        .map((of) => (of === "made" ? "not" : of === "unsaid" ? of : "own"));
+    const back = this.others(arrow).filter((b) => this.reverse(arrow, b));
+    const said = side === "products" ? [...given(arrow), ...back.flatMap(started)] : [...started(arrow), ...back.flatMap(given)];
+    return (["not", "either", "unsaid", "own"] as const).find((of) => said.includes(of)) ?? null;
+  }
+
+  /** The atoms an arrow could take on either side, what the steps beside it say is theirs aside: what it wants, that another may want too. */
   private wanted(arrow: Arrow): Record<SideName, Set<number>> {
     let held = this.open.get(arrow);
     if (!held) {
-      const products = this.grown(arrow, "products", (s) => this.overAnother(arrow, "products", s), (s) => this.startsNext(arrow, s));
-      const atoms = (side: Placed[]) => new Set(side.flatMap((s) => s.ids));
-      held = { reactants: atoms(this.all(arrow).reactants), products: atoms(products) };
+      const atoms = (side: SideName) => new Set(this.all(arrow)[side].flatMap((s) => (this.says(arrow, side, s) === "not" ? [] : s.ids)));
+      held = { reactants: atoms("reactants"), products: atoms("products") };
       this.open.set(arrow, held);
     }
     return held;
@@ -348,6 +583,11 @@ class ArrowSides {
     return (atTail || atPoint) && off <= SIDE_BY_SIDE_BONDS * NOMINAL_BOND_LENGTH * 1.01 && on < (a.length + b.length) / 2;
   }
 
+  /** Whether one arrow is the other's reverse: side by side with it, against it. */
+  private reverse(a: Arrow, b: Arrow): boolean {
+    return Math.cos(a.angle - b.angle) < 0 && !headless(b) && this.sideBySide(a, b);
+  }
+
   /**
    * How a structure stands between this arrow and the others that want it: this one's (`own`: none nearer, or as near); another's,
    * nearer that one's line; or `either`, as near the one as the other. No question, and this one's:
@@ -355,38 +595,65 @@ class ArrowSides {
    * - beside the `lead`, the structure nearest this arrow's end, where that is nearest the other's too, on the same side: what stands
    *   with it starts both (two arrows out of A + B), or comes of both;
    * - in line with this arrow, or as near its line as the lead, and on the other's other side: what one step makes the next starts from.
-   * The nearest itself (no `lead` yet) is another's only where well nearer its line, on the same side.
+   * The nearest itself (no `lead` yet) is another's only where well nearer its line, on the same side. One nearer another's line may be
+   * `beside` the lead (`columnWith`): the other's, and as it is drawn this one's too.
    */
-  private whose(arrow: Arrow, side: SideName, s: Placed, lead: Placed | null): "own" | "another's" | "either" {
+  private whose(arrow: Arrow, side: SideName, s: Placed, lead: Placed | null): "own" | "another's" | "either" | "beside" {
     const own = this.fromLine(arrow, side, s.box);
-    const inLine = !lead || own <= Math.max(NEARER_BONDS * NOMINAL_BOND_LENGTH, this.fromLine(arrow, side, lead.box) + AS_IN_LINE_BONDS * NOMINAL_BOND_LENGTH);
+    const inLine = !lead || own <= NEARER_BONDS * NOMINAL_BOND_LENGTH || this.asNear(arrow, side, s, lead);
     let nearest = Infinity;
+    let alike = false;
+    let goesOn: Arrow | null = null;
     for (const b of this.others(arrow)) {
       if (headless(b)) continue;
       for (const name of ["reactants", "products"] as const) {
         if (name !== side && inLine) continue;
         // (one whose line is farther off changes nothing, and what it wants is not asked: on a page of many rows, most of them)
         const off = this.fromLine(b, name, s.box);
-        if (off > own + NEARER_BONDS * NOMINAL_BOND_LENGTH || off >= nearest || !this.wanted(b)[name].has(s.ids[0])) continue;
+        if (off > own + NEARER_BONDS * NOMINAL_BOND_LENGTH || (off >= nearest && (alike || name !== side)) || !this.wanted(b)[name].has(s.ids[0])) continue;
         if ((lead && name === side && sameStructure(this.all(b)[name][0], lead)) || this.sideBySide(arrow, b)) continue;
-        nearest = off;
+        if (off < nearest) [nearest, goesOn] = [off, b];
+        if (name === side) alike = true;
       }
     }
     const nearer = (own - nearest) / NOMINAL_BOND_LENGTH;
     if (!lead) return nearer > FIRST_NEARER_BONDS ? "another's" : "own";
-    return nearer > NEARER_BONDS ? "another's" : nearer >= -NEARER_BONDS ? "either" : "own";
+    if (nearer > NEARER_BONDS) return !alike && goesOn && this.columnWith(arrow, side, s, lead, goesOn) ? "beside" : "another's";
+    return nearer >= -NEARER_BONDS ? "either" : "own";
+  }
+
+  /**
+   * Whether a structure that arrow `b` goes on from (or comes to, before this one) may be this arrow's as well: two products drawn one
+   * over the other, the one in this arrow's line going no farther and the other going on. Not where the drawing shows two rows: the
+   * lead goes on by an arrow of its own, or has another beside it in the row; or `b` runs another way, or begins before this one ends.
+   */
+  private columnWith(arrow: Arrow, side: SideName, s: Placed, lead: Placed, b: Arrow): boolean {
+    if (!beside(s.box, lead.box) || !this.oneOverOther(arrow, side, s.box, lead.box, true)) return false;
+    const past = (p: Pt) => (side === "products" ? alongOf(arrow, p) - arrow.length : -alongOf(arrow, p));
+    const other = OTHER_SIDE[side];
+    const { from, to } = arrowEnds(b);
+    const [near, far] = side === "products" ? [from, to] : [to, from];
+    if (past(near) < 0 || past(far) < past(near) - NEARER_BONDS * NOMINAL_BOND_LENGTH || this.all(b)[other].some((t) => past(middleOf(t.box)) < 0)) return false;
+    if (this.others(arrow).some((c) => !headless(c) && !this.sideBySide(arrow, c) && sameStructure(this.all(c)[other][0], lead))) return false;
+    return !this.inRow(arrow)[side].some((t) => t !== lead && this.fromLine(arrow, side, t.box) <= NEARER_BONDS * NOMINAL_BOND_LENGTH && !this.oneOverOther(arrow, side, t.box, lead.box));
   }
 
   private sides(arrow: Arrow): Record<SideName, Placed[]> {
     let held = this.taken.get(arrow);
     if (!held) {
+      const back = this.readBack(arrow);
       const side = (name: SideName) => {
-        const taken = this.grown(
-          arrow,
-          name,
-          (s, lead) => this.overAnother(arrow, name, s) || this.whose(arrow, name, s, lead) !== "own",
-          (s) => name === "products" && this.startsNext(arrow, s),
-        );
+        // (an arrow and its reverse have the same two sides)
+        if (back) return this.standing(arrow, name).filter((s) => this.sides(back)[OTHER_SIDE[name]].some((t) => sameStructure(s, t)));
+        const grown = this.grown(arrow, name, (s, lead) => {
+          if (this.reagentOf(arrow, name, s) !== "no" || this.whose(arrow, name, s, lead) !== "own") return true;
+          const says = this.says(arrow, name, s);
+          return says === "either" || says === "unsaid";
+        });
+        const taken = grown.filter((s) => {
+          const says = this.says(arrow, name, s);
+          return says !== "not" && (says !== "either" || this.oneOverOther(arrow, name, s.box, grown[0].box));
+        });
         this.leads.set(arrow, { ...this.leads.get(arrow), [name]: taken[0] });
         // (in the order they are drawn along the arrow, as reactionRoles gives them)
         return this.standing(arrow, name).filter((s) => taken.includes(s));
@@ -397,22 +664,42 @@ class ArrowSides {
     return held;
   }
 
-  /** The structures an arrow leaves because another stands as near them, that no arrow has: the drawing does not say whose they are. */
-  private left(arrow: Arrow): Placed[] {
-    return (["reactants", "products"] as const).flatMap((name) => {
-      if (!this.sides(arrow)[name].length) return [];
-      return this.standing(arrow, name).filter(
-        (s) =>
-          this.wanted(arrow)[name].has(s.ids[0]) &&
-          this.whose(arrow, name, s, this.leads.get(arrow)![name]!) === "either" &&
-          !this.arrows.some((b) => Object.values(this.sides(b)).some((side) => side.some((t) => t.ids.includes(s.ids[0])))),
-      );
-    });
+  /** The arrow whose reverse this one is, that is read for both: the first drawn of them. */
+  private readBack(arrow: Arrow): Arrow | undefined {
+    return this.arrows.slice(0, this.arrows.indexOf(arrow)).find((b) => this.reverse(arrow, b));
+  }
+
+  /**
+   * The structures an arrow leaves out that the drawing does not say are another's: `left`, for a "+" to join to its own - those as near
+   * another arrow, that no arrow has, and those in a column with its own that another arrow goes on from; and `either`, between this
+   * arrow and the next, which has them, made by this step or only used by that one.
+   */
+  private unsaid(arrow: Arrow): Record<"left" | "either", Placed[]> {
+    const back = this.readBack(arrow);
+    if (back) return this.unsaid(back);
+    const out: Record<"left" | "either", Placed[]> = { left: [], either: [] };
+    const has = (b: Arrow, s: Placed) => Object.values(this.sides(b)).some((side) => side.some((t) => sameStructure(s, t)));
+    for (const name of ["reactants", "products"] as const) {
+      const lead = this.leads.get(arrow)?.[name] ?? null;
+      if (!this.sides(arrow)[name].length || !lead) continue;
+      for (const s of this.standing(arrow, name)) {
+        if (!this.wanted(arrow)[name].has(s.ids[0]) || has(arrow, s)) continue;
+        const [says, whose] = [this.says(arrow, name, s), this.whose(arrow, name, s, lead)];
+        if (says === "either" && !this.oneOverOther(arrow, name, s.box, lead.box)) out.either.push(s);
+        else if (says === "either" || whose === "beside") out.left.push(s);
+        else if ((says === "unsaid" || whose === "either" || this.reagentOf(arrow, name, s) === "either") && !this.arrows.some((b) => has(b, s))) out.left.push(s);
+      }
+    }
+    return out;
   }
 }
 
-/** What an arrow's reaction is: its reactants and its products, each structure by its atoms' ids; and the structures `left` out of it that stand as near another arrow and are no arrow's. */
-export type ArrowReaction = { reactants: number[][]; products: number[][]; left: number[][] };
+/**
+ * What an arrow's reaction is: its reactants and its products, each structure by its atoms' ids; and the structures left out of it as
+ * the drawing does not say whose they are - `left`, to be joined to its own with a "+"; `either`, taken by the next step, that this one
+ * may have made too.
+ */
+export type ArrowReaction = { reactants: number[][]; products: number[][]; left: number[][]; either: number[][] };
 
 /** The page's arrows as last read, by its drawing. */
 const sidesRead = new WeakMap<Model, ArrowSides>();
@@ -423,10 +710,13 @@ const sidesRead = new WeakMap<Model, ArrowSides>();
  * By atom id, each structure's atoms; empty sides where nothing stands near. Not of it:
  * - reagents written over or under it - or over or under another arrow;
  * - a structure beyond another arrow: in A -> B -> C, the first arrow's product is B alone, however near C stands;
- * - of what stands between its point and the next arrow's tail, all but the structure nearest its point: in A -> B + R -> C, R is the
- *   second arrow's, which has B and R for its reactants;
+ * - of what stands between its point and the next arrow's tail beside the structure that goes on, what the next step uses: in
+ *   A -> B + R -> C, R is the second arrow's, which has B and R for its reactants; in A + B -> C + W -> D, W is the first's, that made it
+ *   (chem/betweenSteps, by the atoms drawn). Where they do not say, the next arrow has it, and it is given as `either`, to be said;
  * - a structure nearer another arrow's line - another row of the scheme - unless a "+" joins it to one of this arrow's;
- * - one as near another arrow's line as this one's, with no "+" to say whose it is: no arrow's, and given as `left`, to be said.
+ * - one as near another arrow's line as this one's, with no "+" to say whose it is: no arrow's, and given as `left`, to be said - as is
+ *   the one of two products drawn one over the other that another arrow goes on from, this arrow level with the one that goes no farther.
+ * An arrow and its reverse, an equilibrium drawn as two arrows, have the same two sides.
  */
 export function reactionOf(model: Model, arrow: Arrow, pluses: readonly Plus[], arrows: readonly Arrow[]): ArrowReaction {
   let read = sidesRead.get(model);
@@ -438,12 +728,14 @@ export function reactionOf(model: Model, arrow: Arrow, pluses: readonly Plus[], 
 }
 
 /**
- * What is said once an arrow's map is made, or null: the structures `left` out of its reaction (`reactionOf`), as near another arrow and
- * so no arrow's; and a map that is partial.
+ * What is said once an arrow's map is made, or null: the structures left out of its reaction (`reactionOf`), how many of them the
+ * drawing gives to no one arrow (`left`) and how many the next step has that this one may have made (`either`), with how each is taken
+ * in; and a map that is partial.
  */
-export function mapMadeSaid(complete: boolean, left: number): string | null {
+export function mapMadeSaid(complete: boolean, left: number, either = 0): string | null {
   const said = [
-    ...(left ? [`${left === 1 ? "1 structure stands" : `${left} structures stand`} as near another arrow as this one, so ${left === 1 ? "it was" : "they were"} left out of the reaction. To take one in, draw a plus sign between it and the structure beside it.`] : []),
+    ...(left ? [`${left === 1 ? "1 structure" : `${left} structures`} could be this arrow's or another's, so ${left === 1 ? "it was" : "they were"} left out of the reaction. To take ${left === 1 ? "it" : "one"} in, draw a plus sign between it and the structure beside it.`] : []),
+    ...(either ? [`${either === 1 ? "1 structure" : `${either} structures`} between this arrow and the next could be made by this step or used by the next, so ${either === 1 ? "it was" : "they were"} left to the next. To take ${either === 1 ? "it" : "one"} in here, draw it under the product with a plus sign between them.`] : []),
     ...(complete ? [] : ["Not every atom of the reaction has its counterpart on the other side: the map is partial, the atoms that pair numbered and the rest named in the arrow's menu."]),
   ];
   return said.length ? said.join(" ") : null;
@@ -508,9 +800,9 @@ export function sideOfMolecule(made: Pick<Molecule3D, "atoms" | "bonds" | "frame
  * atom with none -1), which show the atoms that pair and name the rest. Of
  * maps that pair the heavy atoms alike, only the
  * first is kept: they show the same numbers, and its hydrogens are those
- * ACCeL ranked first.
+ * ACCeL ranked first. With them the drawn atoms `left` out of the reaction, as the drawing did not say whose they were.
  */
-export function keptMap(model: Model, result: ReactionMap, reactants: readonly Side3D[], products: readonly Side3D[]): ArrowAtomMap {
+export function keptMap(model: Model, result: ReactionMap, reactants: readonly Side3D[], products: readonly Side3D[], left: readonly number[] = []): ArrowAtomMap {
   const drawn = (sides: readonly Side3D[]) => sides.flatMap((s) => s.drawnFrom);
   const reactantFrom = drawn(reactants);
   const productFrom = drawn(products);
@@ -541,6 +833,7 @@ export function keptMap(model: Model, result: ReactionMap, reactants: readonly S
     complete: anyComplete && maps.length > 0,
     chosen: 0,
     shown: true,
+    ...(left.length ? { left: [...left] } : {}),
   };
 }
 
@@ -548,15 +841,17 @@ export function keptMap(model: Model, result: ReactionMap, reactants: readonly S
  * How an arrow's map stands to the drawing: none made; made of an arrow
  * that no longer means a reaction (`refused`: kept, never shown); made of a drawing
  * changed since; partial - made with atoms that do not all map, shown, and
- * not used where one to one is needed; or ready to show and use.
+ * not used where one to one is needed; or ready to show and use. Asked with the arrow's `sides` as they are read now, for its menu: also
+ * changed where a structure left out when it was made (`left`) is now of the reaction, a "+" drawn to it.
  */
-export function mapStanding(arrow: Pick<Arrow, "atomMap"> & Partial<Pick<Arrow, "kind" | "heads">>, model: Model): "none" | "refused" | "changed" | "incomplete" | "ready" {
+export function mapStanding(arrow: Pick<Arrow, "atomMap"> & Partial<Pick<Arrow, "kind" | "heads">>, model: Model, sides?: Pick<ArrowReaction, "reactants" | "products">): "none" | "refused" | "changed" | "incomplete" | "ready" {
   const m = arrow.atomMap;
   if (!m) return "none";
   // (made of an arrow that has since come to mean no reaction - crossed out, retrosynthetic, headless, two-headed: kept, said, never shown)
   if (reactionMeant(arrow) !== true) return "refused";
   const ids = [...m.reactant.drawnFrom, ...m.product.drawnFrom].filter((id): id is number => id != null);
   if (signatureOf(model, ids) !== m.drawnAs) return "changed";
+  if (sides && m.left?.some((id) => [...sides.reactants, ...sides.products].some((of) => of.includes(id)))) return "changed";
   return m.complete ? "ready" : "incomplete";
 }
 

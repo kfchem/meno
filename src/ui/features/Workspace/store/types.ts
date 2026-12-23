@@ -300,6 +300,8 @@ export type ArrowAtomMap = {
    * order, then its hydrogens.
    */
   numbers?: number[];
+  /** The drawn atoms of the structures left out of the reaction when it was made, as the drawing did not say whose they were (chem/atomMap `reactionOf`): one of them taken in since, the map is of a drawing changed. */
+  left?: number[];
   /** Before's heavy atoms, by index, whose numbers are Meno's own order where no rule of IUPAC's decided them (`iupacNumbering`'s own). Kept with `numbers`. */
   own?: number[];
   /**

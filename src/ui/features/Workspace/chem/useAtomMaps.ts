@@ -75,7 +75,7 @@ export function useAtomMaps(store: Store, setChemError: (e: string | null) => vo
         return;
       }
       const model = st.model;
-      const { reactants, products, left } = reactionOf(model, arrow, st.pluses, st.arrows);
+      const { reactants, products, left, either } = reactionOf(model, arrow, st.pluses, st.arrows);
       if (!reactants.length || !products.length) {
         setChemError("An atom map is made for a reaction drawn with what reacts before its arrow and what it gives after it.");
         return;
@@ -111,9 +111,9 @@ export function useAtomMaps(store: Store, setChemError: (e: string | null) => vo
           setChemError("The reaction changed while its atoms were being mapped, so no map was kept.");
           return;
         }
-        const kept = keptMap(now.model, result, rs, ps);
+        const kept = keptMap(now.model, result, rs, ps, [...left, ...either].flat());
         now.setAtomMap(arrowId, kept);
-        const said = mapMadeSaid(kept.complete, left.length);
+        const said = mapMadeSaid(kept.complete, left.length, either.length);
         if (said) useNotices.getState().show({ id: "atom-map", title: "Atom map", text: said });
       } catch (e: unknown) {
         if (!(e instanceof MappingStopped) && !stopped) setChemError(`No atom map could be made: ${e instanceof Error ? e.message : String(e)}`);

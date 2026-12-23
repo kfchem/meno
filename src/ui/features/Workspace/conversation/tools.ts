@@ -373,7 +373,8 @@ function wordsRead(s: InScope, c: Caption) {
 /**
  * A reaction arrow in full: its kind, heads, line and colour where not as first drawn; where its tail and its point lie; its words, by
  * name; and the structures in scope that lie at its tail and past its point, as Meno reads them from where things lie now, those its
- * menu's *Atom map* takes (chem/atomMap `reactionOf`), with those it leaves out as near another arrow - nothing kept on the arrow.
+ * menu's *Atom map* takes (chem/atomMap `reactionOf`), with those it leaves out as the drawing does not say whose they are - nothing kept
+ * on the arrow.
  */
 function arrowRead(d: WorkspaceDocument, s: InScope, id: number) {
   const a = d.arrows.find((x) => x.id === id)!;
@@ -389,7 +390,9 @@ function arrowRead(d: WorkspaceDocument, s: InScope, id: number) {
     atTail: named(sides.reactants),
     pastPoint: named(sides.products),
     // (no arrow's, the drawing not saying whose: said, so that it is not taken for one that is not there)
-    ...(sides.left.length ? { asNearAnotherArrow: named(sides.left) } : {}),
+    ...(sides.left.length ? { thisArrowsOrAnothers: named(sides.left) } : {}),
+    // (the next arrow's, before whose tail they stand; this one's product perhaps)
+    ...(sides.either.length ? { nextArrowsPerhapsMadeHere: named(sides.either) } : {}),
   };
 }
 
