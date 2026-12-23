@@ -90,6 +90,10 @@ describe("a weight set", () => {
     store.getState().setWeight(only([2, 3], [102]), { label: "bold" });
     expect(store.getState().model.bonds).toEqual(now.bonds);
     expect(store.getState().model.atoms.map((a) => a.weight)).toEqual([undefined, "bold", "bold", undefined]);
+    // (a width given to them leaves the bold labels bold)
+    store.getState().setWeight(only([2, 3], [102]), { line: typed(3) });
+    expect(store.getState().model.bonds[1].weight).toBe(typed(3));
+    expect(store.getState().model.atoms.map((a) => a.weight)).toEqual([undefined, "bold", "bold", undefined]);
     store.getState().setWeight(only([2, 3], [102]), { line: null, label: null });
     expect(store.getState().model).toEqual(before);
     for (const x of [...store.getState().model.atoms, ...store.getState().model.bonds]) expect(x).not.toHaveProperty("weight");

@@ -110,6 +110,7 @@ describe("what a weight does to each kind of bond", () => {
     const opts = optsOf(id);
     const share = (kind: Partial<Bond>) => bondShare(opts, { a1: 0, a2: 1, order: 1, weight: typed(8, opts), ...kind }) * opts.lineWidthPx;
     expect(share({ stereo: "wavy" })).toBeCloseTo(Math.max(opts.lineWidthPx, opts.wavyPeriodPx / 4), 9);
+    expect(share({ stereo: "up", narrow: 0 })).toBeCloseTo(opts.wedgeWidthPx / 2, 9);
     for (const kind of [{ display: "dashed" }, { hydrogen: true }, { dative: true }, { order: 2, display: "bold" }] as Partial<Bond>[]) expect(share(kind)).toBeCloseTo(boldWidth(opts), 9);
     // (the dots of a bond as long as the style's, and the dashes: three at least, half as much between two as they are wide)
     const widest = typed(8, opts);
@@ -232,6 +233,22 @@ describe("where bonds of two weights meet", () => {
     const bonds: Bond[] = [{ a1: 0, a2: 1, order: 1 }, { a1: 1, a2: 2, order: 1, weight: THICK }, { a1: 2, a2: 3, order: 1, weight: THIN }, { a1: 3, a2: 4, order: 1, weight: THIN }];
     const caps = joinsAtAtoms(chain(4), bonds, optsOf("meno"), deg(bonds)).caps;
     expect([0, 1, 2, 3, 4].map((i) => caps.get(i))).toEqual([1, 2, 2, 0.6, 0.6].map((v) => expect.closeTo(v, 6)));
+  });
+
+  it("a bold bond is cut along a wide double bond's lines where they lie, parted as they are", () => {
+    const opts = optsOf("acs1996", { joinStyle: "sharp" });
+    const atoms: Atom[] = [{ id: 0, x: -L, y: 0, el: "C" }, { id: 1, x: 0, y: 0, el: "C" }, { id: 2, x: L * Math.cos(rad(60)), y: L * Math.sin(rad(60)), el: "C" }];
+    /** The bold bond's outline: the one that reaches the far atom. */
+    const bar = (weight: number | undefined, style: LayoutOptions) =>
+      buildAllPrimitives(atoms, [{ a1: 0, a2: 1, order: 1, display: "bold" }, { a1: 1, a2: 2, order: 2, doubleMode: "left", weight }], style, Z).polys.find((p) => p.points.some((q) => q.x < -0.99 * L))!.points;
+    const line = opts.lineWidthPx * lineShare(opts, typed(3, opts));
+    const wide = bar(typed(3, opts), opts);
+    // (as in a style whose every line is that wide, its double bonds' lines as far apart)
+    for (const [i, q] of bar(undefined, { ...opts, lineWidthPx: line, doubleOffsetPx: Math.max(opts.doubleOffsetPx, line + (opts.doubleOffsetPx - opts.lineWidthPx) / 2) }).entries()) {
+      expect(wide[i].x).toBeCloseTo(q.x, 6);
+      expect(wide[i].y).toBeCloseTo(q.y, 6);
+    }
+    expect(Math.max(...wide.map((q) => q.x))).toBeGreaterThan(Math.max(...bar(undefined, opts).map((q) => q.x)) + 1e-3);
   });
 
   it("no ink of a corner lies further from its atom than the corner of the heavier line alone would", () => {
