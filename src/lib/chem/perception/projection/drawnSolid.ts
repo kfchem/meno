@@ -41,7 +41,6 @@ export function drawnSolid(at: ReadonlyMap<number, Vec3>, bonds: readonly (reado
   const bonded = (a: number, b: number) => near.get(a)!.includes(b);
   // (the size of the drawing taken out first: its bonds one long in the mean square)
   const size = Math.sqrt(bonds.reduce((s, [a, b]) => s + way(a, b).reduce((t, x) => t + x * x, 0), 0) / bonds.length);
-  if (!(size > 0)) return null;
   const spans: { v: Vec3; long: number }[] = [];
   const span = (a: number, b: number, long: number) => spans.push({ v: way(a, b).map((x) => x / size) as Vec3, long });
   for (const [a, b] of bonds) span(a, b, 1);
@@ -74,7 +73,7 @@ export function drawnSolid(at: ReadonlyMap<number, Vec3>, bonds: readonly (reado
   const d = Math.sqrt(yy - b * b);
   const e = (yz - b * c) / d;
   const f = Math.sqrt(zz - c * c - e * e);
-  if (![a, d, f].every((x) => x > LEAST)) return null;
+  if (![a, d, f].every((x) => x > 0)) return null;
   const undo = ([x, y, z]: Vec3): Vec3 => [(a * x + b * y + c * z) / size, (d * y + e * z) / size, (f * z) / size];
   const map = ([x, y, z]: Vec3): Vec3 => {
     const w = z / f;
@@ -84,19 +83,14 @@ export function drawnSolid(at: ReadonlyMap<number, Vec3>, bonds: readonly (reado
   return { solid: new Map([...at].map(([i, p]) => [i, undo(p)])), map };
 }
 
-/** The least a direction of the drawing may be stretched to be one of a solid's: less, and the drawing has no such depth. */
-const LEAST = 1e-3;
-
-/** The answer of six equations, each with its right side last; null where they do not have one. */
+/** The answer of six least-squares equations, each with its right side last; null where they do not have one (atoms on one plane, or in one place). */
 function solved(rows: number[][]): number[] | null {
   const n = rows.length;
   const m = rows.map((r) => [...r]);
-  const most = Math.max(...m.flatMap((r) => r.map(Math.abs)));
+  const most = Math.max(...m.flatMap((r) => r.slice(0, n)));
+  // (each cleared by its own row in turn: such equations are symmetric and never negative, so the greatest left stands on the diagonal)
   for (let i = 0; i < n; i++) {
-    let p = i;
-    for (let r = i + 1; r < n; r++) if (Math.abs(m[r][i]) > Math.abs(m[p][i])) p = r;
-    [m[i], m[p]] = [m[p], m[i]];
-    if (Math.abs(m[i][i]) <= 1e-9 * most) return null;
+    if (!(m[i][i] > 1e-9 * most)) return null;
     for (let r = 0; r < n; r++) {
       if (r === i) continue;
       const k = m[r][i] / m[i][i];

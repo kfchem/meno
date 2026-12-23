@@ -4,7 +4,8 @@ import molecules from "../../../../../scripts/layout/molecules.json";
 import { cipInput, cipSaid } from "../../../../lib/chem/cip/testdata/cipFrom";
 import { cageFits } from "../../../../lib/chem/perception/projection/cageFit";
 import { freeCorners } from "../../../../lib/chem/perception/stereo/senses";
-import { fitsRead, sameConfiguration, type Tetrahedral } from "../../../../lib/chem/perception/stereo/from2d";
+import { fitsRead, sameConfiguration } from "../../../../lib/chem/perception/stereo/from2d";
+import type { Tetrahedral } from "../../../../lib/chem/perception/stereo/types";
 import { writeSmiles } from "../../../../lib/chem/smiles";
 import { drawingOf } from "../../../../lib/layout/drawingOf";
 import { readStereo } from "../../../../lib/layout/drawn";
@@ -30,7 +31,7 @@ const centresOf = (m: Model) => {
 function epimer(smiles: string, c: number): string {
   const g = smilesInput(smiles);
   return writeSmiles(
-    g.atoms.map((a, i) => (i === c ? { ...a, tetra: { ...a.tetra!, volume: -a.tetra!.volume as 1 | -1 } } : a)),
+    g.atoms.map((a, i) => ({ ...a, hs: a.hs ?? 0, ...(i === c ? { tetra: { ...a.tetra!, volume: -a.tetra!.volume as 1 | -1 } } : {}) })),
     g.bonds.map((b) => ({ a1: b.a, a2: b.b, order: b.order, ...(b.stereo ? { cisTrans: b.stereo } : {}) })),
   );
 }

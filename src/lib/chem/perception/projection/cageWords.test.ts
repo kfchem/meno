@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { measured } from "../../../../testing/timeouts";
-import type { DrawnAtom, DrawnBond } from "../stereo/from2d";
+import { fitsRead, type DrawnAtom, type DrawnBond } from "../stereo/from2d";
 import { cageFits } from "./cageFit";
 import { freeOfCage, wordToward, type FreeOfCage } from "./cageWords";
 import { ringShape } from "./ringShape";
@@ -225,5 +225,15 @@ describe("a cage in perspective, fitted by the core", () => {
     const decalin = placed(10, [...hexagon(0), [0, 6], [6, 7], [7, 8], [8, 9], [9, 1]]);
     expect(cageFits(lone.atoms, lone.bonds).size).toBe(0);
     expect(cageFits(decalin.atoms, decalin.bonds).size).toBe(0);
+  });
+
+  it("says nothing of a cage whose atoms are put down anywhere: it shows no solid, and nothing is read from a place there", () => {
+    const anywhere: V3[] = [[4, 4, 0], [3, 2, 1], [0, 4, 0], [0, 4, 3], [2, 4, 4], [0, 1, 2], [2, 4, 3], [0, 1, 0], [0, 0, 3], [4, 0, 2]];
+    const whole = cage(10, ADAMANTANE);
+    const strewn = { ...whole, atoms: whole.atoms.map((a, i) => ({ ...a, x: anywhere[i][0], y: anywhere[i][1], z: anywhere[i][2] })) };
+    const read = fitsRead(strewn.atoms, strewn.bonds, cageFits);
+    expect(read.size).toBe(10);
+    expect([...read.values()].every((r) => r.drawn === null)).toBe(true);
+    expect(freeOfCage(strewn.atoms, strewn.bonds).size).toBe(0);
   });
 });

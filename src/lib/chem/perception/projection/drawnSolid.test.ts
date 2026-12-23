@@ -79,6 +79,18 @@ describe("the solid a cage's drawing shows", () => {
     }
   });
 
+  it("prismane: two three-membered rings of 60 degrees, one above the other, the four-membered rings between them square", () => {
+    const PRISMANE = caged([0, 1].flatMap((z) => [0, 1, 2].map((k): V3 => [Math.cos((2 * Math.PI * k) / 3) / r3, Math.sin((2 * Math.PI * k) / 3) / r3, z])));
+    expect(PRISMANE.bonds).toHaveLength(9);
+    for (const map of MAPS) {
+      const s = read(PRISMANE, map);
+      expect(angle(s, 1, 0, 2)).toBeCloseTo(60, 7);
+      expect(angle(s, 1, 0, 3)).toBeCloseTo(90, 7);
+      const [side, up] = [[0, 1], [0, 3]].map(([a, b]) => long(less(s.solid.get(a)!, s.solid.get(b)!)));
+      expect(Math.abs(side / up - 1)).toBeLessThan(0.01);
+    }
+  });
+
   it("norbornane: its one-carbon bridge drawn in to about 95 degrees, its two-carbon bridges' corners about 103, as every textbook has them", () => {
     // (C2v: C1 and C4 on x, C7 above, C2 C3 C5 C6 below; C-C 1.54 to 1.57 A, in units of 1.55)
     const NORBORNANE: Cage = {
@@ -89,6 +101,9 @@ describe("the solid a cage's drawing shows", () => {
       const s = read(NORBORNANE, map);
       expect(Math.abs(angle(s, 0, 6, 3) - 95)).toBeLessThan(3);
       expect(Math.abs(angle(s, 0, 1, 2) - 103)).toBeLessThan(3);
+      // (and every length of it: 0.04 of a bond off in the mean square at the most)
+      const off = NORBORNANE.at.flatMap((p, i) => NORBORNANE.at.slice(i + 1).map((q, k) => long(less(s.solid.get(i)!, s.solid.get(i + 1 + k)!)) - long(less(p, q))));
+      expect(Math.hypot(...off) / Math.sqrt(off.length)).toBeLessThan(0.04);
     }
   });
 
@@ -103,6 +118,8 @@ describe("the solid a cage's drawing shows", () => {
     expect(drawnSolid(flat(() => 0), ADAMANTANE.bonds, () => false)).toBeNull();
     expect(drawnSolid(flat((p) => 0.5 * (p[0] + 0.3 * p[2]) - 2 * (p[1] - 0.4 * p[2])), ADAMANTANE.bonds, () => false)).toBeNull();
     expect(drawnSolid(new Map(ADAMANTANE.at.map((_, i) => [i, [1, 2, 3] as V3])), ADAMANTANE.bonds, () => false)).toBeNull();
+    // (a hundred planes: on none does what the figures leave over by their rounding pass for a depth)
+    for (let k = 0; k < 100; k++) expect(drawnSolid(flat((p) => Math.sin(k) * 3 * (p[0] + 0.3 * p[2]) + Math.cos(k * 1.7) * 2 * (p[1] - 0.4 * p[2]) + k / 7), ADAMANTANE.bonds, () => false), `plane ${k}`).toBeNull();
   });
 
   it("is none where no measure of length fits what is drawn: the ten atoms put down anywhere", () => {
