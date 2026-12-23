@@ -72,16 +72,25 @@ export function offerDone<F>(needs: RoleId, found: F | null, typed: string, read
   else afterAdded(typed, reading, does.read, does.letGo);
 }
 
+/** A template of the chemist's own whose name is typed in the field (utils/templates), read beside what else the text is: by its id, its name as it was given it, and its formula ("" for none). */
+export type TemplateReading = { typed: string; as: "template"; id: string; name: string; formula: string };
+
+/** What the field's text reads as: a structure, by the one reader of them (chem/resolve) - or a template, which only the field reads. */
+export type FieldReading = Reading | TemplateReading;
+
+/** What the field does with a template's name typed in it: read - and whether it is written as the name is, in its capitals (`exact`) - and, on Enter, put down whole as it was laid (utils/quickAddSmiles `templateTyped`). */
+export type TemplateTyped = { read: (text: string) => { reading: TemplateReading; exact: boolean } | null; draw: (r: TemplateReading) => void };
+
 /**
  * The rows offered under the field: each reading of the text - offered only
- * where the dictionary has it, or the text is a group typed (`group`, put
- * where the field is aimed: `fieldReadings`), or where a lookup is offered
- * beside them - and
+ * where the dictionary has it, or it is a template's name, or the text is a
+ * group typed (`group`, put where the field is aimed: `fieldReadings`), or
+ * where a lookup is offered beside them - and
  * the lookup, last, where a plugin looks names up and the field is not
  * empty: first only where nothing else reads (docs/EDITOR-2D.md, *Quick Add*).
  */
-export function fieldRows(readings: readonly Reading[], lookable: boolean, group: Reading | null = null): { offered: readonly Reading[]; lookup: boolean; rows: number } {
-  const offered = readings.some((r) => r === group || r.as === "label" || r.as === "ring") || lookable ? readings : [];
+export function fieldRows(readings: readonly FieldReading[], lookable: boolean, group: Reading | null = null): { offered: readonly FieldReading[]; lookup: boolean; rows: number } {
+  const offered = readings.some((r) => r === group || r.as === "label" || r.as === "ring" || r.as === "template") || lookable ? readings : [];
   return { offered, lookup: lookable, rows: offered.length + (lookable ? 1 : 0) };
 }
 
@@ -105,8 +114,20 @@ export type Refused = { head: string; headIsFormula: boolean; why: string };
  * or else a group only where nothing else reads: a SMILES or a molecule the dictionary has is drawn on its own, as before. Refused
  * (`refused`): no reading offered, its chip says why, and Enter draws nothing - as for a SMILES with a "*" that cannot be read. Read as
  * it is typed, and nothing more: nothing is shown on the page before Enter.
+ *
+ * A template's name (`templates`), typed as it was given, is the template first, and what else the text is beside it - never refused,
+ * wherever the field is aimed; typed in other capitals, it comes after what else the text is, as a label is (Ph, with one named "ph").
  */
-export function fieldReadings(text: string, named: boolean, typed?: GroupTyped): { readings: readonly Reading[]; group: Reading | null; refused: Refused | null } {
+export function fieldReadings(text: string, named: boolean, typed?: GroupTyped, templates?: TemplateTyped): { readings: readonly FieldReading[]; group: Reading | null; refused: Refused | null } {
+  const others = structureReadings(text, named, typed);
+  const template = templates?.read(text) ?? null;
+  if (!template) return others;
+  if (template.exact) return { readings: [template.reading, ...others.readings], group: others.refused ? null : others.group, refused: null };
+  return others.refused ? others : { ...others, readings: [...others.readings, template.reading] };
+}
+
+/** `fieldReadings` of the structures the text reads as, by the reader of them. */
+function structureReadings(text: string, named: boolean, typed?: GroupTyped): { readings: readonly Reading[]; group: Reading | null; refused: Refused | null } {
   const molecules = named ? resolve(text, "molecule").readings : [];
   const read = typed && text.trim() ? groupRead(text, typed.on, molecules.length > 0) : null;
   if (!read || !typed) return { readings: molecules, group: null, refused: null };
@@ -119,8 +140,8 @@ export function fieldReadings(text: string, named: boolean, typed?: GroupTyped):
   return { readings: typed.on === "atom" && read.as !== "ring" ? [read, ...molecules] : [read], group: read, refused: null };
 }
 
-/** What Enter does in the field: draws the group typed, one of several found, looks the text up, draws the dictionary's molecule, or reads the text as a SMILES. */
-export type EnterDoes = "group" | "found" | "look up" | "named" | "smiles";
+/** What Enter does in the field: draws the group typed, puts a template down, draws one of several found, looks the text up, draws the dictionary's molecule, or reads the text as a SMILES. */
+export type EnterDoes = "group" | "template" | "found" | "look up" | "named" | "smiles";
 
 /**
  * What Enter does, with the row `choice` chosen among `rows`, and several
@@ -134,7 +155,7 @@ export function enterDoes(rows: ReturnType<typeof fieldRows>, choice: number, se
   const at = Math.min(choice, Math.max(0, rows.rows - 1));
   if (rows.lookup && at === rows.offered.length) return "look up";
   const r = rows.offered[at];
-  return r && r === group ? "group" : r?.as === "label" ? "named" : "smiles";
+  return r && r === group ? "group" : r?.as === "template" ? "template" : r?.as === "label" ? "named" : "smiles";
 }
 
 /**
@@ -162,15 +183,16 @@ export function chemistryLine(chem: ChemState, share: number | undefined, card?:
   return step ? `${step}.` : null;
 }
 
-/** What a reading under the SMILES field shows: its name (or "SMILES", or its label, or its formula) and its formula after it - none where the head is that formula already. A ring's size, as a molecule the dictionary has: its name - cyclooctane - and formula. */
-export function readingParts(r: Reading): { head: string; headIsFormula: boolean; formula: string | null } {
+/** What a reading under the SMILES field shows: its name (or "SMILES", or its label, or its formula) and its formula after it - none where the head is that formula already. A ring's size, as a molecule the dictionary has: its name - cyclooctane - and formula; a template, the name it was given and its formula. */
+export function readingParts(r: FieldReading): { head: string; headIsFormula: boolean; formula: string | null } {
+  if (r.as === "template") return { head: r.name, headIsFormula: false, formula: r.formula || null };
   const named = r.as === "smiles" ? "SMILES" : (r.as === "label" || r.as === "ring") && r.name ? r.name : null;
   const head = named ?? (r.as === "label" ? r.label : r.formula);
   return { head, headIsFormula: named === null, formula: r.as === "label" && !r.name && sameFormula(r.label, r.formula) ? null : r.formula };
 }
 
 /** What a reading under the SMILES field shows, as words: its name for assistive technology (`readingParts`). */
-export function readingSaid(r: Reading): string {
+export function readingSaid(r: FieldReading): string {
   const { head, formula } = readingParts(r);
   return formula ? `${head} \u00b7 ${formula}` : head;
 }

@@ -384,6 +384,8 @@ describe("a page of a PDF spread, selected alone", () => {
     const e = { pointerId: 1, metaKey: false, altKey: false, ctrlKey: false, shiftKey: false, ...keys };
     try {
       dragSelection({ getState: state } as never, (x, y) => ({ x: x / 10, y: y / 10 }), { x: 0, y: 0 }, () => {});
+      // (past a click's wobble first, and back)
+      listeners.get("pointermove")!({ ...e, clientX: dx + 20, clientY: dy });
       listeners.get("pointermove")!({ ...e, clientX: dx, clientY: dy });
       listeners.get("pointerup")!({ ...e, clientX: dx, clientY: dy });
     } finally {
