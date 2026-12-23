@@ -56,7 +56,7 @@ export function SlideNumber({ n, font, opacity, h, scale = 1, ring = false }: { 
         {ring ? <ringGeometry args={[NUMBER_PX - RING_PX, NUMBER_PX, 28]} /> : <circleGeometry args={[NUMBER_PX, 28]} />}
         <meshBasicMaterial ref={disc} color={COLORS.base} transparent opacity={opacity()} depthTest={false} toneMapped={false} />
       </mesh>
-      <Text ref={figures} font={font ?? undefined} fontSize={FIGURES_PX} anchorX="center" anchorY="middle" color={ring ? COLORS.base : "#ffffff"} fillOpacity={opacity()} renderOrder={45}>
+      <Text ref={figures} font={font ?? undefined} fontSize={FIGURES_PX} anchorX="center" anchorY="middle" color={ring ? COLORS.base : COLORS.background} fillOpacity={opacity()} renderOrder={45}>
         {String(n)}
       </Text>
     </group>
