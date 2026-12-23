@@ -1,7 +1,6 @@
 import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useRef, type RefObject } from "react";
 import type * as THREE from "three";
-import type { ChainRun } from "../../../../lib/chem/biopolymer";
 import type { Style3D } from "../../../../lib/chem/style3d";
 import type { Molecule3D } from "../store/types";
 import type { FrameBonds, Look, Solid } from "../utils/molecule3d";
@@ -30,7 +29,6 @@ export default function Overlay3D({
   style,
   look,
   fb,
-  runs,
   weights,
   byShare,
   resting,
@@ -44,7 +42,6 @@ export default function Overlay3D({
   style: Style3D;
   look: Look;
   fb: FrameBonds | null;
-  runs: readonly ChainRun[];
   weights?: readonly number[];
   /** Whether each is drawn as strong as its share. */
   byShare: boolean;
@@ -79,7 +76,7 @@ export default function Overlay3D({
       l.ready = false;
       holder.current.add(l.group);
     }
-    const { moving, gone } = l.step({ on, drawn, solid, style, look, fb, runs, weights, byShare, resting: resting.current, like: now }, dt, now.seenBy);
+    const { moving, gone } = l.step({ on, drawn, solid, style, look, fb, weights, byShare, resting: resting.current, like: now }, dt, now.seenBy);
     if (made) {
       const mine = l;
       const ready = () => {

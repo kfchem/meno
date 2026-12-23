@@ -87,10 +87,24 @@ export function arrowOutline(from: P, to: P, m: ArrowMeasures): P[] {
  * An arrow's kind, besides a reaction's (none said): an equilibrium's two
  * lines, each with a half head - or a full one - pointing either way; a
  * retrosynthesis's open double one; a reaction that does not go, crossed
- * out (docs/EDITOR-2D.md, *Arrows*).
+ * out; a dipole's, its tail crossed (docs/EDITOR-2D.md, *Arrows*).
  */
-export type ArrowKind = "equilibrium" | "retrosynthetic" | "noReaction";
-export const ARROW_KINDS: readonly ArrowKind[] = ["equilibrium", "retrosynthetic", "noReaction"];
+export type ArrowKind = "equilibrium" | "retrosynthetic" | "noReaction" | "dipole";
+export const ARROW_KINDS: readonly ArrowKind[] = ["equilibrium", "retrosynthetic", "noReaction", "dipole"];
+
+/** Which of an equilibrium's two lines is the longer: the one to its point, or the one back to its tail. */
+export type ArrowLonger = "forward" | "backward";
+export const ARROW_LONGER: readonly ArrowLonger[] = ["forward", "backward"];
+/** How long the shorter of an equilibrium's two lines is, as a share of the longer. */
+export const SHORTER_SHARE = 0.6;
+
+/** How long an equilibrium's two lines are drawn, forward and back, each a share of the arrow's length. */
+export type ArrowHalves = readonly [forward: number, back: number];
+
+/** An equilibrium's lines' lengths, as its form says. */
+export function halvesOf(form: Pick<ArrowForm, "longer">): ArrowHalves {
+  return [form.longer === "backward" ? SHORTER_SHARE : 1, form.longer === "forward" ? SHORTER_SHARE : 1];
+}
 
 /** How heavy an arrow's line is besides the regular, as a share of it: as a shape's thin and thick lines are of its regular one (lib/chem/shapes `WEIGHT_PT`). */
 export type ArrowWeight = "thin" | "thick";
@@ -102,10 +116,11 @@ export type ArrowCorner = { along: number; across: number };
 /**
  * What an arrow is besides where it lies and its measures: its kind, its
  * heads - a head at either end (`heads` 2), an equilibrium's full rather
- * than half (`full`) - whether its line is dashed, how heavy it is, and
- * the corners its line turns at, from its tail.
+ * than half (`full`) - which of an equilibrium's lines is the longer (none
+ * said: neither), whether its line is dashed, how heavy it is, and the
+ * corners its line turns at, from its tail.
  */
-export type ArrowForm = { kind?: ArrowKind; heads?: 0 | 2; full?: true; dash?: true; weight?: ArrowWeight; corners?: readonly ArrowCorner[] };
+export type ArrowForm = { kind?: ArrowKind; heads?: 0 | 2; full?: true; longer?: ArrowLonger; dash?: true; weight?: ArrowWeight; corners?: readonly ArrowCorner[] };
 
 /** The points an arrow's line runs through: its tail, its corners, its point. */
 export function arrowPath(from: P, to: P, corners: readonly ArrowCorner[] = []): P[] {
@@ -222,10 +237,13 @@ function disc(c: P, r: number): P[] {
   return Array.from({ length: 16 }, (_, i) => ({ x: c.x + r * Math.cos((i / 16) * 2 * Math.PI), y: c.y + r * Math.sin((i / 16) * 2 * Math.PI) }));
 }
 
+/** The gap between the dashes of a line `width` wide. */
+const dashGap = (width: number) => 3 * width;
+
 /** A dashed line's dash and gap for a line `width` wide: as a shape's (lib/chem/shapes `dashOf`), without its fixed part, which is in points. */
 function dashesOf(points: readonly P[], width: number): P[][] {
   const dash = 4.5 * width;
-  const gap = 3 * width;
+  const gap = dashGap(width);
   const out: P[][] = [];
   const total = pathLength(points);
   for (let s = 0; s < total; s += dash + gap) out.push(trimmed(points, s, Math.max(0, total - s - dash)));
@@ -237,9 +255,10 @@ function dashesOf(points: readonly P[], width: number): P[][] {
  * with the measures `m`: each piece a closed outline - its lines, or their
  * dashes, each apart; its heads; its cross - in the order they are drawn.
  * A reaction arrow straight, single and solid is the one outline
- * `arrowOutline` gives.
+ * `arrowOutline` gives. `halves` is how long an equilibrium's lines are
+ * drawn, while they go over to what its form says.
  */
-export function arrowPieces(from: P, to: P, form: ArrowForm, m: ArrowMeasures): P[][] {
+export function arrowPieces(from: P, to: P, form: ArrowForm, m: ArrowMeasures, halves: ArrowHalves = halvesOf(form)): P[][] {
   const path = arrowPath(from, to, form.corners);
   const total = pathLength(path);
   if (!(total > 0)) return [];
@@ -247,8 +266,9 @@ export function arrowPieces(from: P, to: P, form: ArrowForm, m: ArrowMeasures): 
   const grow = share > 1 ? (1 + share) / 2 : 1;
   const t = Math.max(0, (m.thickness * share) / 2);
   const kind = form.kind;
-  const two = form.heads === 2 && kind !== "equilibrium" && kind !== "retrosynthetic";
-  const h = Math.min(Math.max(0, m.headLength * grow), total / (two ? 2 : 1));
+  const two = form.heads === 2 && (!kind || kind === "noReaction");
+  // (its heads alike, and none longer than the line it is on: an equilibrium's shorter)
+  const h = Math.min(Math.max(0, m.headLength * grow), kind === "equilibrium" ? total * Math.min(...halves) : total / (two ? 2 : 1));
   const w = Math.max((m.headWidth * grow) / 2, t);
   const d = Math.min(Math.max(0, m.inset), MAX_INSET) * h;
   // (no head at all: a line alone - a catalytic cycle's arrow coming in, merging into its arc - lib/chem/cycle)
@@ -326,8 +346,13 @@ export function arrowPieces(from: P, to: P, form: ArrowForm, m: ArrowMeasures): 
   if (kind === "equilibrium") {
     // two lines, a head's half width apart: the upper to the point, the lower back to the tail, each its head on its outer side
     const g = Math.max(1.3 * w, 5 * t);
-    const upper = offsetPath(path, g / 2);
-    const lower = offsetPath(path, -g / 2);
+    // (the shorter, where one is, about the middle of the longer)
+    const middle = (points: readonly P[], share: number) => {
+      const off = (pathLength(points) * (1 - share)) / 2;
+      return off > 0 ? trimmed(points, off, off) : points;
+    };
+    const upper = middle(offsetPath(path, g / 2), halves[0]);
+    const lower = middle(offsetPath(path, -g / 2), halves[1]);
     const top = cutFor(upper, true, !form.full);
     const bottom = cutFor(lower, false, !form.full);
     line(trimmed(upper, 0, top.cut), undefined, top.edges);
@@ -358,6 +383,23 @@ export function arrowPieces(from: P, to: P, form: ArrowForm, m: ArrowMeasures): 
   // one line, running on into its heads, with its heads
   const tip = cutFor(path, true, false);
   const tail = two ? cutFor(path, false, false) : { cut: 0 };
+  if (kind === "dipole") {
+    // its tail crossed: a bar as wide as its head, as far along as it reaches to either side - a plus sign, there, whole where
+    // the line is dashed - and never as far as the head
+    const r = Math.max(w, 3 * t);
+    const s = Math.min(r, (total - h) / 2);
+    const { at, u } = pointAlong(path, s);
+    const ends = [1, -1].map((k): P => ({ x: at.x - u.y * r * k, y: at.y + u.x * r * k }));
+    const bar = strokeOutline(ends, 2 * t);
+    if (form.dash && s > 0 && 2 * s + dashGap(2 * t) < total - tip.cut) {
+      out.push(strokeOutline(trimmed(path, 0, total - 2 * s), 2 * t));
+      line(trimmed(path, 2 * s + dashGap(2 * t), tip.cut), undefined, tip.edges);
+    } else line(trimmed(path, 0, tip.cut), undefined, tip.edges);
+    if (bar.length > 2) out.push(bar);
+    if (m.round && t > 0) out.push(...ends.map((p) => disc(p, t)), ...(form.dash ? [] : [disc(path[0], t)]));
+    head(path, total, false);
+    return out;
+  }
   line(trimmed(path, tail.cut, tip.cut), tail.edges, tip.edges);
   if (!two && m.round && !form.dash && t > 0) out.push(disc(path[0], t));
   head(path, total, false);

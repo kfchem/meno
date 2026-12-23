@@ -53,8 +53,9 @@ hold both.
 - **3D coordinates.** Nothing makes them from a drawing: the chemistry
   worker gives 2D coordinates only. A MOL or SDF file's z is dropped as it
   opens in 2D, and only XYZ files reach the 3D viewer.
-- **Graphics contexts.** Every canvas is one, and Meno keeps 16 live at
-  most (`lib/core/limits.ts`). A workspace is one canvas.
+- **Graphics contexts.** All workspaces are drawn with one renderer, on one
+  canvas that goes to the workspace in front (docs/ARCHITECTURE.md); 16
+  workspaces are open at most (`lib/core/limits.ts`).
 
 The 3D viewer is simple enough that the canvas gets its own 3D layers,
 built the way the 2D layers are, rather than the viewer moved in as it is.
@@ -2104,7 +2105,8 @@ space-filling side by side is better science than either alone.
 - **Settings' page** (the maintainer, 2026-10-15). At the top, two slots,
   Primary and Secondary, each with its molecule drawn live and turnable;
   below them every other style, built in and the user's own, each with a
-  still picture (drawn once, a frame apart, all with one renderer). A
+  still picture (drawn once, a frame apart; the slots, the stills, the
+  preview and every copied picture are drawn with one renderer). A
   style dragged onto a slot
   takes it, the one there going back to the list; one slot's dragged onto
   the other, the two change places - the card following the pointer, and
@@ -2562,7 +2564,43 @@ reading in Meno is.
   atom. Ball and stick and Glossy draw ribbons;
   Space-filling every atom, so a double-click goes from the fold to the
   protein's surface and its pockets, and back. Going over, the ribbon
-  shrinks to its line as the atoms grow, and back.
+  shrinks to its line as the atoms grow, and back. That is what an entry
+  opens with; what is seen of it is then chosen, below.
+- **Two layers.** The ribbon is only drawn: a layer over the atoms, in
+  whatever look they are in. The atoms stay what is selected, measured,
+  copied and saved, whether they are drawn or their ribbon stands for them.
+  Each layer is shown or hidden whatever the other is (`chainLayers`), so a
+  ribbon runs through balls and sticks, sticks alone or space-filling
+  atoms, and a chain is a ribbon beside one that is atoms.
+  - *How it is chosen.* On the entry's own menu, *Ribbon* - *Shown* or
+    *Hidden* - and *Atoms* - *Near what is bound* (the residues within 4.5 Å
+    of a ligand or an ion; offered where there are any), *Shown* (every one,
+    water too) or *Hidden* (only what is bound is left). On the menu of the
+    atoms selected, the same of what they are of, by name: *Atoms of
+    PHE 117*, or of *3 residues*, and, where the entry has more than one
+    chain, *Atoms of chain A* and *Ribbon of chain A*. Each is a row whose
+    choices open in place; none is ticked where some are otherwise than
+    the rest (utils/chainRows).
+  - *What takes the place of what.* A choice made of the entry replaces
+    those made of its chains and residues, one made of a chain those of its
+    residues' atoms. Ribbon and atoms never replace each other - but the
+    last thing left to see, hidden, brings up the other, so an entry is
+    never nothing. Each is one step to undo, for all the molecules
+    selected, and what it shows or hides grows in or shrinks away.
+  - *A residue shown under a ribbon* is drawn from its alpha carbon
+    outward, a proline with the nitrogen its ring closes on, and the ribbon
+    goes through that alpha carbon, so that the side chain stands on it.
+    The curve passes within its control points, so for those residues they
+    are moved out by as much as brings it to the atom (`controls`, one
+    tridiagonal solve a run); the rest of it stays smooth. The residues an
+    entry opens with, near what is bound, are drawn as they were, their
+    ribbon beside the alpha carbon. Where the ribbon is hidden, a residue
+    is drawn whole; a nucleotide always is.
+  - *In each look its own.* What is chosen is of the look the molecule is
+    in, and a double-click goes to the other as it was left
+    (`Molecule3D.chainsDrawn`, docs/FILE-IO.md). What comes to the same as
+    the look has is not kept, so a later change of the style still reaches
+    it.
 - **Water.** Water is a residue named HOH or DOD, as the wwPDB's Chemical
   Component Dictionary names water and heavy water - or one named as a
   molecular dynamics program writes water in a PDB file, where its atoms
@@ -2588,9 +2626,15 @@ reading in Meno is.
   at, a residue says its name, number and chain. A click on a ribbon
   chooses the residue's backbone atom, which can be measured; a ball or a
   stick before the ribbon is taken itself, and one behind it is not
-  (*Under the pointer in 3D* below).
+  (*Under the pointer in 3D* below). A chosen atom the ribbon stands for is
+  lit on the ribbon, along its residue's stretch, as a ball is round its
+  edge; and a value measured to a backbone atom the ribbon goes along is
+  written as between two balls, on the page and in a picture. Of an atom
+  nothing shows - a side chain's, a water's - no mark is drawn; it is there
+  again with the atom.
 - **Pictures.** An exported picture draws the ribbons as the canvas does
-  (the bitmap); where there is no WebGL, as sticks along each ribbon.
+  (the bitmap), with the atoms shown with them; where there is no WebGL, as
+  sticks along each ribbon.
   NMR models and trajectories: the ribbon follows each frame.
 
 ## Superposition
@@ -2655,7 +2699,8 @@ thing another does not.
   each at the size and in the place it is drawn: the frame shown, turned,
   magnified, curved sticks along their curve. An atom that is not drawn - a
   chain's, under its ribbon; a water beside ribbons; a hydrogen left out -
-  takes nothing.
+  takes nothing. With a ribbon and atoms both shown, the nearer of the two
+  at that place is taken.
 - **What it is of.** A ball is its atom. A stick is its bond, except where
   a look draws sticks alone: there the joint its sticks make, as far along
   each as the atom's ball is wide, is the atom. A stick from a metal to a
