@@ -5,7 +5,7 @@
  * the menu of atoms selected in it, of the residues those are of and - where
  * the entry has more than one - of their chains, each named in its row.
  */
-import { chainPartsShown, chainRuns, chainsShown, residuesAmong, type BioResidue, type ChainsChange, type LayerShown } from "../../../../lib/chem/biopolymer";
+import { chainPartsShown, chainRuns, chainsShown, residuesAmong, type AtomsDrawn, type BioResidue, type ChainsChange, type LayerShown } from "../../../../lib/chem/biopolymer";
 import type { ChoiceSet } from "../MenuChoice";
 import type { Molecule3D } from "../store/types";
 import { lookOf, type Look } from "./molecule3d";
@@ -21,6 +21,13 @@ const shownOrNot = (name: string, now: LayerShown, set: (on: boolean) => void): 
     { name: ATOMS.shown, on: now === "shown", pick: () => set(true) },
     { name: ATOMS.hidden, on: now === "hidden", pick: () => set(false) },
   ],
+});
+
+/** A row of which atoms are drawn - those near what is bound among the choices where any is; none on, where some are otherwise than the rest. */
+const whichAtoms = (name: string, now: AtomsDrawn | null, bound: boolean, set: (which: AtomsDrawn) => void): ChoiceSet => ({
+  name,
+  now: now ? ATOMS[now] : "",
+  options: (bound ? (["near", "shown", "hidden"] as const) : (["shown", "hidden"] as const)).map((which) => ({ name: ATOMS[which], on: now === which, pick: () => set(which) })),
 });
 
 /** A residue as its rows name it: its name and number. */
@@ -48,11 +55,7 @@ export function chainRows(
     const now = chainsShown(bp, m.atoms, ribbons(look), said);
     return [
       shownOrNot("Ribbon", now.ribbon, (on) => set({ ribbon: on })),
-      {
-        name: "Atoms",
-        now: now.atoms ? ATOMS[now.atoms] : "",
-        options: (now.bound ? (["near", "shown", "hidden"] as const) : (["shown", "hidden"] as const)).map((which) => ({ name: ATOMS[which], on: now.atoms === which, pick: () => set({ atoms: which }) })),
-      },
+      whichAtoms("Atoms", now.atoms, now.bound, (atoms) => set({ atoms })),
     ];
   }
   const { residues, chains } = residuesAmong(bp, m.atoms, among);
@@ -65,7 +68,7 @@ export function chainRows(
     shownOrNot(`Atoms of ${ofResidues}`, now.residues, (on) => set({ residues, atoms: on })),
     ...(several
       ? [
-          shownOrNot(`Atoms of ${ofChains}`, now.atoms, (on) => set({ chains, atoms: on })),
+          whichAtoms(`Atoms of ${ofChains}`, now.atoms, now.bound, (atoms) => set({ chains, atoms })),
           shownOrNot(`Ribbon of ${ofChains}`, now.ribbon, (on) => set({ chains, ribbon: on })),
         ]
       : []),

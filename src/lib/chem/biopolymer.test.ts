@@ -228,7 +228,7 @@ describe("what is seen of an entry's chains: its ribbon and its atoms, two layer
     expect(chainsWithRibbon(true, shown)).toEqual(["A", "B"]);
     expect(chainLayers(bp, xyz, true, shown).through).toBeNull();
     // one chain's alone: whole, and no water
-    expect(drawn(true, change(true, undefined, { chains: ["B"], atoms: true }))).toEqual([...side("A4"), ...whole("B1"), ...whole("B2"), ...whole("B3"), "ion"]);
+    expect(drawn(true, change(true, undefined, { chains: ["B"], atoms: "shown" }))).toEqual([...side("A4"), ...whole("B1"), ...whole("B2"), ...whole("B3"), "ion"]);
   });
 
   it("draws a ribbon over every atom in a look of atoms, and what a look of ribbons opens with, asked for there", () => {
@@ -240,8 +240,15 @@ describe("what is seen of an entry's chains: its ribbon and its atoms, two layer
   });
 
   it("keeps nothing where a choice comes to what the look has: each way back is nothing said", () => {
-    const some = change(true, undefined, { residues: [A5, 6], atoms: true }, { chains: ["B"], atoms: false });
-    expect(some).toEqual({ chains: [{ chain: "B", atoms: false }], residues: { shown: [A5] } });
+    const some = change(true, undefined, { residues: [A5, 6], atoms: true }, { chains: ["B"], atoms: "hidden" });
+    // (chain B's own residue hidden with it; near nothing bound, it has none drawn as the look has it: nothing to say of it)
+    expect(some).toEqual({ residues: { shown: [A5] } });
+    const hidden = change(true, undefined, { residues: [A5, 6], atoms: true }, { chains: ["A"], atoms: "hidden" });
+    expect(hidden).toEqual({ chains: [{ chain: "A", atoms: "hidden" }], residues: { shown: [6] } });
+    expect(drawn(true, hidden)).toEqual([...side("B1"), "ion"]);
+    expect(change(true, hidden, { chains: ["A"], atoms: "near" })).toEqual({ residues: { shown: [6] } });
+    // (in an entry with every atom shown, one chain back to those near what is bound)
+    expect(drawn(true, change(true, undefined, { atoms: "shown" }, { chains: ["A", "B"], atoms: "near" }))).toEqual([...side("A4"), "ion", "water"]);
     expect(change(true, some, { atoms: "near" })).toBeUndefined();
     expect(change(true, undefined, { residues: [A5], atoms: true }, { residues: [A5], atoms: false })).toBeUndefined();
     expect(change(true, undefined, { residues: [A4], atoms: true })).toBeUndefined();
@@ -271,10 +278,11 @@ describe("what is seen of an entry's chains: its ribbon and its atoms, two layer
     expect(chainsShown(bp, xyz, false)).toEqual({ ribbon: "hidden", atoms: "shown", bound: true });
     const said = change(true, undefined, { chains: ["A"], ribbon: false }, { residues: [A5], atoms: true });
     expect(chainsShown(bp, xyz, true, said)).toEqual({ ribbon: "some", atoms: null, bound: true });
-    expect(chainPartsShown(bp, xyz, true, said, ["A"], [A5])).toEqual({ ribbon: "hidden", atoms: "some", residues: "shown" });
-    expect(chainPartsShown(bp, xyz, true, said, ["A", "B"], [A5, 1])).toEqual({ ribbon: "some", atoms: "some", residues: "some" });
-    expect(chainPartsShown(bp, xyz, true, said, ["B"], [7])).toEqual({ ribbon: "shown", atoms: "hidden", residues: "hidden" });
-    expect(chainPartsShown(bp, xyz, true, change(true, said, { chains: ["B"], atoms: true }), ["B"], [7])).toEqual({ ribbon: "shown", atoms: "shown", residues: "shown" });
+    expect(chainPartsShown(bp, xyz, true, said, ["A"], [A5])).toEqual({ ribbon: "hidden", atoms: null, bound: true, residues: "shown" });
+    expect(chainPartsShown(bp, xyz, true, said, ["A", "B"], [A5, 1])).toEqual({ ribbon: "some", atoms: null, bound: true, residues: "some" });
+    expect(chainPartsShown(bp, xyz, true, said, ["B"], [7])).toEqual({ ribbon: "shown", atoms: "hidden", bound: false, residues: "hidden" });
+    expect(chainPartsShown(bp, xyz, true, change(true, said, { chains: ["B"], atoms: "shown" }), ["B"], [7])).toEqual({ ribbon: "shown", atoms: "shown", bound: false, residues: "shown" });
+    expect(chainPartsShown(bp, xyz, true, undefined, ["A"], [A4])).toEqual({ ribbon: "shown", atoms: "near", bound: true, residues: "shown" });
     // (nothing bound: near it is none)
     const alone = biopolymerOf(all.slice(0, 36), [], [])!;
     expect(chainsShown(alone, xyz.slice(0, 36), true)).toEqual({ ribbon: "shown", atoms: "hidden", bound: false });
@@ -282,7 +290,7 @@ describe("what is seen of an entry's chains: its ribbon and its atoms, two layer
   });
 
   it("reads back as it was, and not where it does not fit its entry", () => {
-    const said: ChainsDrawn = { ribbon: false, atoms: "shown", chains: [{ chain: "A", ribbon: true }, { chain: "B", atoms: false }], residues: { shown: [7], hidden: [A4] } };
+    const said: ChainsDrawn = { ribbon: false, atoms: "shown", chains: [{ chain: "A", ribbon: true }, { chain: "B", atoms: "hidden" }], residues: { shown: [7], hidden: [A4] } };
     expect(readChainsDrawn(JSON.parse(JSON.stringify(said)), bp)).toEqual(said);
     for (const bad of [null, 3, { ribbon: "yes" }, { atoms: "all" }, { chains: [{ chain: "Z", ribbon: true }] }, { chains: {} }, { residues: { shown: [99] } }, { residues: { hidden: ["1"] } }, { residues: [1] }])
       expect(readChainsDrawn(bad, bp)).toBeUndefined();

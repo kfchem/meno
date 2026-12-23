@@ -39,7 +39,7 @@ describe("the menu's rows of what is seen of an entry's chains", () => {
 
   it("are, on atoms selected, of their residues and - where there are several - their chains, by name", () => {
     const m = entry("AAABBB", true);
-    expect(said(rowsOf(m, [3]))).toEqual(["Atoms of PHE 42: Hidden [Shown, *Hidden]", "Atoms of chain A: - [Shown, Hidden]", "Ribbon of chain A: Shown [*Shown, Hidden]"]);
+    expect(said(rowsOf(m, [3]))).toEqual(["Atoms of PHE 42: Hidden [Shown, *Hidden]", "Atoms of chain A: Near what is bound [*Near what is bound, Shown, Hidden]", "Ribbon of chain A: Shown [*Shown, Hidden]"]);
     expect(rowsOf(m, [3, 2, 7, 8]).map((r) => r.name)).toEqual(["Atoms of 3 residues", "Atoms of 2 chains", "Ribbon of 2 chains"]);
     // (one chain: its own menu has it)
     expect(rowsOf(entry("AAA", false), [0]).map((r) => r.name)).toEqual(["Atoms of ALA 41"]);
@@ -66,8 +66,9 @@ describe("the menu's rows of what is seen of an entry's chains", () => {
       { atoms: "hidden" },
       { residues: [1], atoms: true },
       { residues: [1], atoms: false },
-      { chains: ["A"], atoms: true },
-      { chains: ["A"], atoms: false },
+      { chains: ["A"], atoms: "near" },
+      { chains: ["A"], atoms: "shown" },
+      { chains: ["A"], atoms: "hidden" },
       { chains: ["A"], ribbon: true },
       { chains: ["A"], ribbon: false },
     ]);
