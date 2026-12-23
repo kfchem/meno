@@ -234,7 +234,7 @@ model could ask the person instead.
   never given, and no tool changes the selection.
 - `read`: one thing in full.
   - A structure drawn: each atom and bond by its lasting name; what is drawn - labels, H's, wedges and their narrow ends; Meno's R or S and E or Z; and its SMILES as Meno writes it, with its atoms in the order written and what it does not write. With it, its mapped SMILES (`mappedSmiles`): the same SMILES with each atom mapped by its name - `[CH3:12]` is `atom:12`, a drawn H `[H:15]`, a label standing for a group `[*:9]` - ready to edit for `rewrite`.
-  - With it, its arrows between atoms and electron arrows whose every end lies in a structure in scope (`relations`): each by its name (`relation:5`), its kind, its ends by name, its heads where it has not one at each end, how they are drawn, its dashes and its colour, and which of two H's a drawn H it ends on is (`which`: pro-R, pro-S). One with an end outside the frame is not given. Each atom's and bond's colour, highlight and weight (`line`), where it has one.
+  - With it, its arrows between atoms and electron arrows whose every end lies in a structure in scope (`relations`): each by its name (`relation:5`), its kind, its ends by name, its heads where it has not one at each end, how they are drawn, its dashes and its colour, and which of two H's a drawn H it ends on is (`which`: pro-R, pro-S). One with an end outside the frame is not given. Each atom's and bond's colour and highlight, a bond's width (`width`) and whether a label is bold (`bold`), where it has one; and the width of the style's line (`lineWidth`), in points.
   - An arrow between atoms or an electron arrow by its own name: as its structure gives it, and where its middle lies - where words beside it go.
   - A reaction arrow: its kind, heads and line as its menu names them, its tail and point, its words by name, and the structures at its tail and past its point.
   - Words: what they say, where they lie, the arrow they go with or the structure they belong to, whether they are its compound's number, and their colour.
@@ -1212,13 +1212,18 @@ beside it, if anywhere.
   **highlight** likewise, of an atom, a bond or a structure. The
   workspace's style is never changed: its colours, lines and type are the
   person's alone.
-- **A weight**, `{"command": "set", "id": "bond:7", "line": "thick"}`: a
-  bond or a structure drawn *thin*, *regular* or *thick*, a structure's
-  labels bold with *thick*; an atom's label *regular* or *thick*, which is
-  bold - as the menu's *Weight* does (docs/EDITOR-2D.md, *Weight*). `read`
-  gives a weight as `line`, never as `drawn`: a bold bond is another thing,
-  and says which side is nearer. A carbon with no label and a bold bond
-  take none, and the answer says why.
+- **A width**, `{"command": "set", "id": "bond:7", "width": 1.2}`: a bond,
+  or every bond of a structure, so many points wide, as the menu's *Weight*
+  does (docs/EDITOR-2D.md, *Weight*). `read` gives a bond's `width` where it
+  has one of its own, never as `drawn`: a bold bond is another thing, and
+  says which side is nearer. It gives the structure's `lineWidth`, the
+  style's line, in points too, and a bond set to that is regular again. A
+  bold bond takes none, and a hashed, wavy, dashed or wedged one no more
+  than the menu's field does: the answer says why, or how wide it can be.
+- **A bold label**, `{"command": "set", "id": "atom:3", "bold": true}`: an
+  atom's label, or all of a structure's, as the menu's *Label weight* does;
+  `false` takes it away. A carbon with no label takes none, and the answer
+  says so.
 - **An arrow's form**, by the words of its menu: a reaction arrow's
   `kind` (*reaction arrow*, *equilibrium*, *retrosynthetic*, *no
   reaction*), its `heads` (*at the end*, *at both ends*; an equilibrium's
