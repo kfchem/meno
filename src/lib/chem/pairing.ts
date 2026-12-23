@@ -25,10 +25,11 @@
  * In a part in common, bond orders are compared where both molecules have them: a Kekulé structure as its aromatic form; a bond to a metal
  * as a bond of whatever order; and the bonds between two ends alike that single and double bonds run between by turns - a carboxylate's
  * (a nitro's, a phosphate's, an amidinium's), a cyanine's, a chelate's on its metal (`sharedOrders`) - as single or double ones, whichever
- * the other has. Pure.
+ * the other has. An oxide of S, P, Se or the like is one, drawn S=O or S(+)-O(-), as Meno's identity has it (`written`). Pure.
  */
 import { COORDINATION_BOND } from "./molecule";
 import { aromaticForm } from "./perception/aromatic";
+import { unchargedEnds } from "./perception/chalcogenEnds";
 import { notMetal } from "./perception/elements";
 import { hydrogenCounts } from "./perception/hydrogens";
 import { valenceOrders } from "./perception/kekule";
@@ -177,6 +178,16 @@ function bondsOf(s: PairedStructure): { a: number; b: number; order: number }[] 
     joined.add(key);
     return [{ a: a1, b: a2, order }];
   });
+}
+
+/** A structure with its oxides of S, P, Se and their like written one way, as Meno's identity has them (./perception/chalcogenEnds): S(+)-O(-) as S=O. */
+function written(s: PairedStructure): PairedStructure {
+  if (s.ordersUnknown) return s;
+  const bonds = bondsOf(s);
+  const g = { atoms: s.atoms.map(({ el, charge }) => ({ el, ...(charge ? { charge } : {}) })), bonds };
+  const one = unchargedEnds(g);
+  if (one === g) return s;
+  return { atoms: s.atoms.map((a, i) => ({ ...a, charge: one.atoms[i].charge ?? 0 })), bonds: one.bonds.map((b) => ({ a1: b.a, a2: b.b, order: b.order })) };
 }
 
 const hasHydrogens = (s: PairedStructure) => s.atoms.some((a) => isHydrogen(a.el));
@@ -856,6 +867,7 @@ export type PairedBy = { first?: readonly number[]; second?: readonly number[]; 
  * the pairs fix a turn is the caller's to ask.
  */
 export function boundAlike(first: PairedStructure, second: PairedStructure, by: PairedBy = {}): Paired | null {
+  [first, second] = [written(first), written(second)];
   const orders = !first.ordersUnknown && !second.ordersUnknown;
   const all = (s: PairedStructure) => s.atoms.map((_, i) => i);
   const [mine, theirs] = [by.first ?? all(first), by.second ?? all(second)];

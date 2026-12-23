@@ -139,6 +139,20 @@ describe("one constitution, however its double bonds are drawn", () => {
     expect(by.rmsd).toBeLessThan(1e-9);
     expect(itself(by)).toBe(true);
   });
+
+  it("knows an oxide of S, P or Se drawn S=O as the one drawn S(+)-O(-), whole and in a part", () => {
+    const oxide = (el: string, apart: boolean, more: [string, V][] = []): Superposed =>
+      molecule(
+        [[el, [0, 0, 0.4], apart ? 1 : 0], ["O", [0, 1.48, 0], apart ? -1 : 0], ["C", [1.4, -0.7, -0.2]], ["C", [-1.4, -0.7, -0.2]], ...(el === "P" ? [["C", [0, 0, 2.2]] as [string, V]] : []), ...more],
+        [[0, 1, apart ? 1 : 2], [0, 2, 1], [0, 3, 1], ...(el === "P" ? [[0, 4, 1] as [number, number, number]] : []), ...more.map((_, k): [number, number, number] => [3, (el === "P" ? 5 : 4) + k, 1])],
+      );
+    for (const el of ["S", "P", "Se"]) {
+      const whole = laid(moved(oxide(el, false)), oxide(el, true));
+      expect([whole.basis, whole.pairs.length, whole.rmsd < 1e-9]).toEqual(["same", el === "P" ? 5 : 4, true]);
+      const part = laid(moved(oxide(el, false)), oxide(el, true, [["C", [-2.6, 0.2, 0]]]));
+      expect([part.basis, part.pairs.length, part.rmsd < 1e-9]).toEqual(["shared", el === "P" ? 5 : 4, true]);
+    }
+  });
 });
 
 describe("one constitution's atoms paired", () => {
