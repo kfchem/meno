@@ -1,9 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
+import type { ReactNode } from "react";
 import { renderToString } from "react-dom/server";
-import { createWorkspaceDocument, type WorkspaceDocument } from "../document";
+import { createWorkspaceDocument } from "../document";
 import { EditorProvider, storeOf } from "../store";
 import type { EditorState, Slide, SlideStep } from "../store/types";
-import StepList from "./StepList";
+import StepList, { StepRow } from "./StepList";
 
 // Vitest runs in Node, with no page to mount on: the list as the server's renderer writes it - which reads a store as it began: here, as it stands.
 vi.mock("../store", async (importOriginal) => {
@@ -15,16 +16,22 @@ const picture = (id: number) => ({ id, name: `p${id}.png`, sha256: "a".repeat(64
 const step = (id: number, more: Partial<SlideStep> = {}): SlideStep => ({ id, motion: "in", things: [{ thing: "picture", id: 1 }], start: "click", seconds: 0.5, ...more });
 const slide = (id: number, more: Partial<Slide> = {}): Slide => ({ id, x: 50 * (id - 1), y: 0, w: 32, h: 18, ...more });
 
-/** The list of `slides`, once `then` is done on the page. */
-function list(slides: Slide[], then: (st: EditorState) => void = () => {}, more: Partial<WorkspaceDocument> = {}): string {
+function page(slides: Slide[]) {
   const doc = createWorkspaceDocument();
-  doc.reset({ ...doc.getState(), pictures: [picture(1), picture(2)], nextPictureId: 3, slides, nextSlideId: 9, ...more });
-  then(storeOf(doc).getState());
-  return renderToString(
-    <EditorProvider tabId="step-list" document={doc}>
-      <StepList />
-    </EditorProvider>,
-  );
+  doc.reset({ ...doc.getState(), pictures: [picture(1), picture(2)], nextPictureId: 3, slides, nextSlideId: 9 });
+  return { doc, st: () => storeOf(doc).getState(), shown: (what: ReactNode) => renderToString(<EditorProvider tabId="step-list" document={doc}>{what}</EditorProvider>) };
+}
+/** The list of `slides`, once `then` is done on the page. */
+function list(slides: Slide[], then: (st: EditorState) => void = () => {}): string {
+  const { st, shown } = page(slides);
+  then(st());
+  return shown(<StepList />);
+}
+/** The row of a step at a click, its choices open. */
+function opened(of: SlideStep, click: number): string {
+  const { st, shown } = page([slide(1, { steps: [of] })]);
+  const none = () => {};
+  return shown(<StepRow step={of} click={click} start={of.start} last lit={false} open dy={null} page={st()} does={{ open: none, show: none, press: none, dragged: () => false }} />);
 }
 const rows = (html: string) => [...html.matchAll(/role="listitem" aria-label="([^"]*)"/g)].map((m) => m[1]);
 const words = (html: string) => html.replace(/<!-- -->/g, "").replace(/<svg.*?<\/svg>/g, "").replace(/<[^>]*>/g, "|").replace(/\|+/g, "|").split("|").map((w) => w.trim()).filter(Boolean);
@@ -43,6 +50,22 @@ describe("the list of the slides' steps", () => {
     const html = list(TALK, (st) => st.setSlideSeen(1));
     expect(rows(html)).toEqual(["Fade in, on click", "Fade out, with the one before", "Fade in, after the one before"]);
     expect(words(html).filter((w) => w.endsWith(" s"))).toEqual(["0.5 s", "1.2 s", "0.5 s"]);
+  });
+
+  it("numbers a step by its click only where it waits for one", () => {
+    const html = list([slide(1, { steps: [step(1), step(2, { start: "with" }), step(3, { start: "after" }), step(4)] })], (st) => st.setSlideSeen(1));
+    // (the slide's own number, then the clicks)
+    expect(words(html).filter((w) => /^\d+$/.test(w))).toEqual(["1", "1", "2"]);
+  });
+
+  it("opens a step to its choices: when it starts, but for the first of its slide; its motion, but for one not offered; its length", () => {
+    const choices = (html: string) => [...html.matchAll(/data-choice="([^"]*)"/g)].map((m) => m[1]);
+    expect(choices(opened(step(1), 1))).toEqual(["Motion"]);
+    expect(choices(opened(step(1), 2))).toEqual(["Starts", "Motion"]);
+    expect(choices(opened(step(1, { start: "with" }), 1))).toEqual(["Starts", "Motion"]);
+    expect(choices(opened(step(1, { motion: "morph", into: { thing: "picture", id: 2 } }), 2))).toEqual(["Starts"]);
+    for (const click of [1, 2]) expect(opened(step(1), click)).toContain('aria-label="Length of the step in seconds"');
+    expect(words(opened(step(1), 1))).toContain("Delete step");
   });
 
   it("shows, and lights, the steps of what is selected on the page, whatever slide is in view", () => {

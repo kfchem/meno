@@ -123,7 +123,8 @@ type RowDoes = {
 };
 type Carried = { kind: "step" | "slide"; id: number };
 
-const StepRow = memo(function StepRow({ step, click, start, last, lit, open, dy, page, does }: { step: SlideStep; click: number; start: StepStart; last: boolean; lit: boolean; open: boolean; dy: number | null; page: EditorState; does: RowDoes }) {
+/** A step in the list, and - `open` - its choices under it. */
+export const StepRow = memo(function StepRow({ step, click, start, last, lit, open, dy, page, does }: { step: SlideStep; click: number; start: StepStart; last: boolean; lit: boolean; open: boolean; dy: number | null; page: EditorState; does: RowDoes }) {
   const store = useEditorStore();
   const st = store.getState();
   const said = `${MOTION_SAID[step.motion]}, ${START_SAID[start].toLowerCase()}`;
