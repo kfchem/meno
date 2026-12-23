@@ -513,16 +513,20 @@ the step's options do not keep sets it aside:
 - **Parts.** As many as the canvas tells apart: a counter-ion is a part of its
   own, a hydrogen bond joins none, and a ring bound to a metal through all its
   atoms is one with it. A label that is a salt as a whole (K2CO3) is one part.
-  A label that is no structure alone - an R by itself - is none, and is set
-  aside: *no structure to check: R alone*.
+  Pieces made one structure (*Make one structure*: Na+ and Cl-, two waters) are
+  one part, each piece's electrons counted apart. A label that is no structure
+  alone - an R by itself - is none, and is set aside: *no structure to check: R
+  alone*.
 - **Too many bonds.** The one rule the canvas rings atoms by (EDITOR-2D.md,
   *Too many bonds is one rule*): an atom is named for it only where the canvas
   rings it.
 - **Electrons.** A part's electrons are its atoms' atomic numbers and its
-  hydrogens', drawn or not, less its charge. None left is H+, He2+. A carbon
-  of a ring or chain bound to a metal through all its atoms gives one of its
-  four bonds to the metal's: a cyclopentadienyl drawn with two double bonds and
-  no charge is C5H5.
+  hydrogens', drawn or not, less its charge. None left is H+, He2+. A D or a T
+  is a hydrogen. A carbon of a ring or chain bound to a metal through all its
+  atoms gives one of its four bonds to the metal's: a cyclopentadienyl drawn
+  with two double bonds and no charge is C5H5. A group a file puts on any one of
+  several atoms (a bond with `ENDPTS` and `ATTACH=ANY`: a methyl somewhere on a
+  ring) is on one of them, in place of a hydrogen.
 - **Radicals.** An atom drawn with a doublet's or a triplet's dots; an atom with
   no dots whose valence electrons, less its charge, leave an odd number outside
   its bonds (Me3Sn, the O of an alkoxyl, ClO2); and a part of an odd number of
@@ -531,6 +535,10 @@ the step's options do not keep sets it aside:
   bonds count as they are drawn, so a nitro group, an N-oxide, a zwitterion, a
   sulfoxide written either way, a hypervalent P, S or halogen, an amine-borane
   and an ion alone are none. A singlet carbene's two electrons are a pair: kept.
+  A doublet on a carbon bound to a metal through its pi system, with no double
+  bond of its own - the fifth carbon of a typed Cp, an allyl's end - is the
+  electron it gives to that bond, and no radical's; one on any other atom of the
+  ring, or on a CH2 beside it, is.
 
 Where the drawing does not say, the step says so and does not guess:
 
@@ -543,11 +551,14 @@ Where the drawing does not say, the step says so and does not guess:
   s electrons (Sn2+, Mg), are paired.
 - **A metal's own electrons.** A transition metal's d electrons are never called
   a radical's (IUPAC, *Compendium of Chemical Terminology*, *radical*). They are
-  taken as paired where the d count says so - d0, d10, and the d8 of a second- or
-  third-row metal with four donors, square planar: Pd(II), Pt(II), Rh(I), Ir(I),
-  Au(III) - and otherwise the structure is kept and the step's line counts it:
-  *2 not checked for radicals (Fe, Co)*. So is a structure with an R, or with a
-  label Meno does not know. Zinc, cadmium and mercury are counted as a
+  taken as paired where the d count says so - d0, an oxo's double bond two
+  charges (MnO4-, OsO4), d10, and the d8 of a second- or third-row metal with
+  four donors, square planar: Pd(II), Pt(II), Rh(I), Ir(I), Au(III) - and
+  otherwise the structure is kept and the step's line counts it: *2 not checked
+  for radicals (Fe, Co)*. Where all its electrons are an odd number (CuCl2,
+  FeCl3, VCl4) one at least is unpaired, and it is kept with that said: *1 kept
+  with an odd number of electrons (Cu)*. A structure with an R, or with a label
+  Meno does not know, is kept and counted as not checked. Zinc, cadmium and mercury are counted as a
   main-group metal is, and an atom bonded to a metal that donors coordinate is
   judged only by the dots drawn on it.
 - **A metal whose ligands are not stated** (PdLn) is set aside: *not checked: its
@@ -555,6 +566,10 @@ Where the drawing does not say, the step says so and does not guess:
 
 A multiplicity follows from the same count, one more than the unpaired
 electrons, and is none where the drawing leaves them open (`electronsOf`).
+
+A long set is read in turns that let the page go on, as *Duplicates* is
+(`workflow/meno` `inTurns`): the step's card says how many it has been through,
+and *Stop* gives it up, with nothing put in.
 
 ### Path search
 
