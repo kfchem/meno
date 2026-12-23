@@ -3,6 +3,7 @@
  * copy, and a relation as a file holds it read - with the references it holds read from their data - on a small drawing worked out by hand.
  */
 import { describe, expect, it } from "vitest";
+import type { WrittenH } from "./labelHydrogen";
 import { refOfData, refText, type Ref, type RefPage } from "./reference";
 import { electronArrows, endsTaken, linkArrows, linkHeads, relationAtoms, relationRead, relationsCopied, relationsSettled, type Relation } from "./relation";
 
@@ -80,6 +81,49 @@ describe("relations through an edit", () => {
     const settled = relationsSettled(SN2, PAGE, after, new Map([[1, 2]]));
     expect(settled).toEqual([SN2[1]]);
     expect(settled[0]).toBe(SN2[1]);
+  });
+});
+
+describe("a relation on the H's a label writes, through an edit", () => {
+  // methanol, its O 1 and C 2, and water's O 3: an arrow from the H of the methanol's OH to the water's O
+  const page = (writes: readonly number[] | Readonly<Record<number, WrittenH>>, atoms: RefPage["atoms"] = [], bonds: RefPage["bonds"] = []): RefPage => ({
+    atoms: [{ id: 1, el: "O" }, { id: 2, el: "C" }, { id: 3, el: "O" }, ...atoms],
+    bonds: [{ id: 10, a: 1, b: 2 }, ...bonds],
+    structures: [],
+    writtenH: (id) => (Array.isArray(writes) ? (writes.includes(id) ? { on: "O", bonded: true } : null) : ((writes as Readonly<Record<number, WrittenH>>)[id] ?? null)),
+  });
+  const onH: Relation = { id: 1, kind: "link", ends: [{ atom: 1, h: true }, { atom: 3 }] };
+
+  it("goes once the label writes none, and stays while it writes one", () => {
+    expect(relationsSettled([onH], page([1, 3]), page([3]))).toEqual([]);
+    const list = [onH];
+    expect(relationsSettled(list, page([1, 3]), page([1]))).toBe(list);
+  });
+
+  it("is on the H drawn as an atom, where the edit drew the label's H out", () => {
+    const after = page([3], [{ id: 11, el: "H" }], [{ id: 12, a: 11, b: 1 }]);
+    expect(relationsSettled([onH], page([1, 3]), after)).toEqual([{ ...onH, ends: [{ atom: 11 }, { atom: 3 }] }]);
+    // (an H drawn there before is another H)
+    expect(relationsSettled([onH], page([1, 3], [{ id: 11, el: "H" }], [{ id: 12, a: 11, b: 1 }]), after)).toEqual([]);
+  });
+
+  it("goes where the label writes an H on another atom, and is on the atom the label's was drawn out on", () => {
+    const own = { on: "O", bonded: true };
+    const acid = { on: "O", bonded: false };
+    // (OH made OCH3; CO2H made CO2CH3, and CONH2 made CO2H)
+    expect(relationsSettled([onH], page({ 1: own }), page({ 1: { on: "C", bonded: false } }))).toEqual([]);
+    expect(relationsSettled([onH], page({ 1: acid }), page({ 1: { on: "C", bonded: false } }))).toEqual([]);
+    expect(relationsSettled([onH], page({ 1: { on: "N", bonded: false } }), page({ 1: acid }))).toEqual([]);
+    // (CO2H drawn out: of its two new O's, the one with the H; and a new C with H's is not it)
+    const drawn = page({ 21: { on: "C", bonded: true }, 23: own }, [{ id: 21, el: "C" }, { id: 22, el: "O" }, { id: 23, el: "O" }], [{ id: 31, a: 1, b: 21 }, { id: 32, a: 1, b: 22 }, { id: 33, a: 1, b: 23 }]);
+    expect(relationsSettled([onH], page({ 1: acid }), drawn)).toEqual([{ ...onH, ends: [{ atom: 23, h: true }, { atom: 3 }] }]);
+  });
+
+  it("is let be where the label wrote none before, or the page does not say", () => {
+    const list = [onH];
+    expect(relationsSettled(list, page([]), page([]))).toBe(list);
+    const { writtenH: _w, ...unsaid } = page([1, 3]);
+    expect(relationsSettled(list, unsaid, page([3]))).toBe(list);
   });
 });
 

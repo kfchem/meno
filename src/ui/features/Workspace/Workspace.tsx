@@ -6,7 +6,7 @@ import { noPluginSaid, useRoleOffer } from "../../../lib/roles/worker";
 import { canvasAlerts } from "./utils/alerts";
 import { bondKindMenu } from "./utils/bondKinds";
 import { crossingMenu } from "./chem/crossings";
-import type { ArrowKind, ArrowWeight } from "../../../lib/chem/reactionArrow";
+import type { ArrowKind, ArrowLonger, ArrowWeight } from "../../../lib/chem/reactionArrow";
 import { canTakeBond, valenceOrder } from "../../../lib/chem/molecule";
 import { usePresentingWindow } from "../../presenting";
 import { typefaceRead } from "../../fonts/typefaces";
@@ -3444,6 +3444,8 @@ function WorkspaceContent({
               setHeads: (heads: 1 | 2) => set({ heads }),
               full: !!a.full,
               setFull: (full: boolean) => set({ full }),
+              longer: a.longer ?? "even",
+              setLonger: (longer: ArrowLonger | "even") => set({ longer }),
               dash: !!a.dash,
               setDash: (dash: boolean) => set({ dash }),
               weight: a.weight ?? "regular",

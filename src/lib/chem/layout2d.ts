@@ -1439,6 +1439,12 @@ type Neighbour = {
   len: number;
   /** Where its lines lie off its own line, the `plus` side positive. */
   lines: number[];
+  /**
+   * How far out from the atom its ink runs on in one straight piece along the
+   * edge a cut follows: without end for a line, a dash's length for dashes,
+   * and nothing for hashes, dots, a wave or a wedge narrowing away from here.
+   */
+  run: number;
 };
 
 /**
@@ -1817,6 +1823,17 @@ function centredPair(
   return { lines: out, meets, ends };
 }
 
+/**
+ * Whether the bond a corner's cut follows carries on from that corner, so that
+ * the wedge's outline goes over into the bond's there. A cut runs through the
+ * atom and out the other side of it, where there is no bond: the corner there
+ * sticks out free, as at a CH2OH drawn on a wedge, the one away from the OH.
+ */
+function runsOnFrom(corner: Vec2, atom: Vec2, bond: Neighbour): boolean {
+  const out = vdot(vsub(corner, atom), bond.dir);
+  return out > 0 && out < bond.run;
+}
+
 /** Where two cuts cross: the point both bonds' outlines meet at. */
 function cutsCross(a: Cut, b: Cut): Vec2 | null {
   const den = vcross(a.dir, b.dir);
@@ -2012,10 +2029,12 @@ function broadEnd(
   const baseL = mitredL ?? vadd(squareL, back);
   const baseR = mitredR ?? vadd(squareR, back);
   const points = [baseL];
-  // A corner cut along a bond carries on into that bond, so it is not a free
-  // corner and must stay as it is; the rest may be softened - a corner on a
-  // cut straight across the end, for a bond running straight on, as well.
-  const soften = [!mitredL || !!cutL?.square];
+  // A corner the bond it is cut along carries on from is not a free corner
+  // and must stay as it is; the rest may be softened - one on the other side
+  // of the atom from that bond, and one on a cut straight across the end, for
+  // a bond running straight on, as well.
+  const free = (mitred: Vec2 | null, cut: Cut | null) => !mitred || !cut || !!cut.square || !runsOnFrom(mitred, p, neighbours[cut.key]);
+  const soften = [free(mitredL, cutL)];
   const close =
     mitredL && mitredR && cutL && cutR && cutL.key !== cutR.key
       ? centredClose(p, neighbours, cutL.key, cutR.key)
@@ -2050,7 +2069,7 @@ function broadEnd(
     }
   }
   points.push(baseR);
-  soften.push(!mitredR || !!cutR?.square);
+  soften.push(free(mitredR, cutR));
   return { points, soften };
 }
 
@@ -3344,6 +3363,7 @@ export function buildBondPrimitives(
     if (!atom || hasLabel(atom)) return out;
     const doubleOff = toWorld(opts.doubleOffsetPx, zoom, units);
     const tripleOff = toWorld(opts.tripleOffsetPx, zoom, units);
+    const dashLength = opts.dashLengthPx != null ? toWorld(opts.dashLengthPx, zoom, units) : toWorld(opts.hashSpacingPx, zoom, units) * 0.6;
     const here = adjBonds?.get(at) ?? [];
     const thickCorner = broadAt(bond, at) && here.some((b) => b !== bond && broadAt(b, at));
     for (const b of here) {
@@ -3377,8 +3397,10 @@ export function buildBondPrimitives(
       const kind = bondKind(b);
       const shape = kind === "bold" || (b.order === 2 && b.display === "bold") ? "bold" : kind === "wedge" || (b.order === 2 && b.display === "wedge") ? "wedge" : null;
       const broad = b.display === "wedge" && b.stereo !== "up" ? boldHalf : broadHalf;
-      const own = shape === "bold" ? boldHalf : shape === "wedge" && wedgeBaseAtom(b, deg) === at ? broad : lineHalf;
+      const broadHere = shape === "wedge" && wedgeBaseAtom(b, deg) === at;
+      const own = shape === "bold" ? boldHalf : broadHere ? broad : lineHalf;
       const halfOf = (v: number) => (Math.abs(v) < 1e-12 ? own : lineHalf);
+      const broken = kind === "hashedWedge" || kind === "hashed" || kind === "dotted" || kind === "wavy";
       out.push({
         dir: vnorm(d),
         plus: Math.max(own, ...lines.map((v) => v + halfOf(v))),
@@ -3387,6 +3409,7 @@ export function buildBondPrimitives(
         centred: !lines.includes(0),
         len: vlen(d),
         lines,
+        run: broken || broadHere ? 0 : kind === "dashed" ? dashLength : Infinity,
       });
     }
     return out;

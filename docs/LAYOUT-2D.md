@@ -2887,8 +2887,12 @@ A side the chemist picked - by a double-click, the key 2, or the bond's
 menu - is kept. Clean-up keeps it beside the groups it was beside: where
 the new drawing has turned the bond over, so that more of the neighbours
 beside it have crossed to its other side than have stayed, the picked
-side is turned too, left for right (`Workspace/document.ts`
-`pickedSidesTurned`). A picked middle stays the middle.
+side is turned too, left for right (`Workspace/chem/pickedSides.ts`
+`pickedSidesTurned`). *Turn over* keeps it so as well
+(`pickedSidesTurnedOver`): a double bond turned over with both its atoms
+has its second line beside the same groups, and one with no group beside
+it, ethylene's, has its line where the mirror puts it. A picked middle
+stays the middle.
 
 ## A structure from a plugin
 
