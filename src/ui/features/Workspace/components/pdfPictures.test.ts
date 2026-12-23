@@ -138,9 +138,10 @@ describe("the level a page's part seen is drawn at now", () => {
     let now = performance.now() + 1000;
     expect(pics.levelNow("q", 0, [612, 792], part, want, now)).toBe(quick);
     pics.ask(ask(quick), now);
+    const before = performance.now();
     await settle(pics);
-    // (come, but not yet faded in: still the quick one)
-    expect(pics.levelNow("q", 0, [612, 792], part, want, performance.now())).toBe(quick);
+    // (come, but not yet faded in - none came before it was asked for: still the quick one)
+    expect(pics.levelNow("q", 0, [612, 792], part, want, before + FADE_MS - 1)).toBe(quick);
     now = performance.now() + FADE_MS;
     expect(pics.levelNow("q", 0, [612, 792], part, want, now)).toBe(fine);
     pics.ask(ask(fine), now);
