@@ -2597,8 +2597,9 @@ reading in Meno is.
 
 One structure in 3D laid on another: which atoms of the two correspond,
 the one rigid move - a turn and a shift - that brings them nearest, and
-how near that is. The reckoning is built and its answers are checked
-(`lib/chem/superpose.ts`, pure); the page does not offer it yet.
+how near that is. The reckoning is pure (`lib/chem/superpose.ts`), its
+answers checked; the page offers it for whole molecules (*On the page*,
+below).
 
 - **The move.** The least sum of squared distances between the atoms
   paired, by the quaternion method (`lib/chem/rigidFit.ts`, the sources
@@ -2618,8 +2619,9 @@ how near that is. The reckoning is built and its answers are checked
 - **Enantiomers** that are each other's mirror image as they stand (within
   0.1 Å) are refused, and that is the reason given. In other shapes, and
   two diastereomers, they are laid as near as they go, and the centres
-  that differ are named. Mirror-image conformers of one compound are laid
-  too, and said to be so.
+  that differ are named; so are the double bonds that differ, of two E/Z
+  isomers. Mirror-image conformers of one compound are laid too, and said
+  to be so.
 - **Different compounds.** The largest connected part they share: the
   same elements, bonds of the same order, ring atoms on ring atoms, three
   atoms at the least. Finding the largest is a search that can grow
@@ -2642,6 +2644,60 @@ how near that is. The reckoning is built and its answers are checked
 - **The RMSD** is always over exactly the pairs the fit is of, and given
   with their number. It is not the number by which two conformers are one
   (every atom, in the file's order: docs/WORKFLOWS.md), and never feeds it.
+
+### On the page
+
+- **Asked for.** *Superpose*, on the menu of two or more molecules in 3D
+  selected, beside *Join as conformers*. The one right-clicked stays where
+  it is and turned as it is; from the page beside them, the first in the
+  page's order. The others glide onto it. What each is laid by follows
+  from what they are, in the order above; nothing is asked. One that
+  cannot be laid stays where it is, and why is said in one sentence.
+- **Never in the way.** The reckoning runs in a worker
+  (`utils/superposeOff.ts`): the page goes on being drawn and worked on,
+  and the glide begins when it is done. A page changed meanwhile so that
+  one of them is gone or is another structure: nothing is laid.
+- **What it is.** The structures stay molecules of their own, each with
+  its file's coordinates; what is added to each
+  (`Molecule3D.superposed`) is which superposition it is of, its colour,
+  its move, and what it was laid by: the pairs of atoms, not the number.
+  The RMSD is worked out of the pairs and the frames shown each time it is
+  said, so it cannot be left standing wrong: another frame shown, and it
+  and the place follow; an atom deleted, and what was laid by it changes
+  (below).
+- **As one.** Selected, dragged, moved by the arrow keys, turned, lined up
+  or magnified, one of them takes them all, and they stay on each other at
+  every moment of a glide or a turn (`utils/superposedGlide.ts`). A press
+  selects one, for its own menu, style and Delete.
+- **Told apart.** By colour: each has a colour of its own, taken by its
+  carbons and its ribbon, the other elements keeping theirs. Or by
+  paleness: the first as it is and the others paler, as conformers shown
+  together are. *Told apart by* on their menu chooses. Each keeps its own
+  look either way, and separated, its own colours are back.
+- **Its chip**, under the lowest of them, says the RMSD and over how many
+  atoms - for chains, over the alpha carbons kept - and for three or more,
+  from the least to the most. Clicked, it has a row for each by its
+  colour: its RMSD, the RMSD over all that were aligned where pairs were
+  left out, what it was laid by, the centres and double bonds that are the
+  other way round, and whether every way of pairing was tried. A molecule
+  with frames has its own chip under that one.
+- **Changed after.** An atom deleted that was one of a pair: the pairs
+  left are what it is laid by now, and the number is theirs; of a chain,
+  or with fewer than three pairs left, there is no number any more, and
+  the chip says so. The structure stays where it is seen. The one the
+  others are on deleted: the others stay as they are, without a number.
+  One left alone is a molecule as any other.
+- **Taken apart.** *Separate*, on their menu: each goes back beside the
+  first, turned as it is seen. *Superpose* again lays them anew. Each is
+  one step to undo.
+- **Copied and saved.** Copied and pasted, all of them are superposed; one
+  alone is a molecule by itself. A picture and a film show them as the
+  page does. Copied as structures for another program, each is written
+  with its move applied, so that they are superposed there too. A
+  workspace file keeps each one's own coordinates and its move
+  (docs/FILE-IO.md).
+- **Not yet.** Atoms chosen in each of them as what to lay them by, and
+  chains paired by their fold rather than by their sequence.
 
 ## Under the pointer in 3D
 
