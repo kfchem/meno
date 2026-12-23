@@ -139,7 +139,7 @@ describe("one compound's atoms, listed in another order", () => {
     // (the two that were across are now two of the three, one of the three the pivot)
     const after = round("P", [["F", 0, 1.53 * h, 1.53 * c], ["F", 0, -1.53 * h, 1.53 * c], ["F", 0, 0, -1.53], ["F", 1.58, 0, 0], ["F", -1.58, 0, 0]]);
     expect(orderOf(before, after)).toEqual(own(6));
-    for (const seed of SEEDS) expect(found(before, before, shuffled(6, seed)).slice(1, 3).sort()).toEqual([1, 2]);
+    for (let seed = 1; seed <= 100; seed++) expect(found(before, before, shuffled(6, seed)).slice(1, 3).sort()).toEqual([1, 2]);
   });
 
   it("what identity counts as no configuration refuses nothing: an amidine's N-H on either side, an ammonium N of either hand", () => {

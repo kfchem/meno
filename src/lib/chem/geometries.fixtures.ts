@@ -1,9 +1,11 @@
 /**
  * Geometries made up for tests, of any structure a SMILES gives, every
  * hydrogen an atom: bonded atoms at a bond's length, atoms two bonds apart
- * at the angle their middle atom has, a double bond's ends flat, and the
- * rest kept from each other - near enough to a molecule's for which way round
- * each centre stands to be told, and no more.
+ * at the angle their middle atom has, a double bond's ends as near one plane
+ * as what is crowded there lets them, and the rest kept from each other -
+ * near enough to a molecule's for which way round each centre stands to be
+ * told, and no more. And ligands round a centre, in the arrangements three to
+ * nine of them take (`ARRANGEMENTS`).
  */
 import type { Molecule } from "./molecule";
 import { readSmiles } from "./smiles";
@@ -33,44 +35,63 @@ export function standing(smiles: string, seed = 1): Molecule {
   const near = atoms.map((_, i) => bonds.flatMap((b) => (b.a1 === i ? [b.a2] : b.a2 === i ? [b.a1] : [])));
   const doubles = atoms.map((_, i) => bonds.filter((b) => b.order === 2 && (b.a1 === i || b.a2 === i)).length);
   const length = (a: number, b: number) => RADII[atoms[a].el] + RADII[atoms[b].el];
-  // (each pair's distance: one, or the nearer of two - or the least it may be)
-  const apart = new Map<number, number[]>();
+  // (each pair's distance: the one it has, or the least it may be)
+  const apart = new Map<number, number>();
   const pair = (a: number, b: number) => Math.min(a, b) * n + Math.max(a, b);
-  for (const { a1, a2 } of bonds) apart.set(pair(a1, a2), [length(a1, a2)]);
+  for (const { a1, a2 } of bonds) apart.set(pair(a1, a2), length(a1, a2));
   near.forEach((ns, c) => {
     const flat = ns.length === 3 && doubles[c] === 1 && atoms[c].el !== "S";
     const cos = Math.cos(((flat ? 120 : ns.length === 2 && doubles[c] === 2 ? 180 : 109.47) * Math.PI) / 180);
     ns.forEach((a, i) =>
       ns.slice(i + 1).forEach((b) => {
         const [r, s] = [length(a, c), length(b, c)];
-        if (!apart.has(pair(a, b))) apart.set(pair(a, b), [Math.sqrt(r * r + s * s - 2 * r * s * cos)]);
+        if (!apart.has(pair(a, b))) apart.set(pair(a, b), Math.sqrt(r * r + s * s - 2 * r * s * cos));
       }),
     );
   });
+  /** Whether `a` and `b`, on the two ends of a double bond, are in one ring of eight or fewer with it: they are on one side then. */
+  const inRing = (a: number, b: number, ends: readonly number[]) => {
+    let edge = [a];
+    const seen = new Set([a, ...ends]);
+    for (let far = 0; far < 5 && !seen.has(b); far++) edge = edge.flatMap((x) => near[x].filter((y) => !seen.has(y) && seen.add(y)));
+    return seen.has(b);
+  };
+  // (across a double bond: of its two arrangements, the one it is nearer to)
+  const flats: [pair: number, distance: number][][][] = [];
   for (const { a1, a2, order } of bonds) {
     if (order !== 2 || near[a1].length > 3 || near[a2].length > 3) continue;
-    for (const a of near[a1])
-      for (const b of near[a2]) {
-        if (a === a2 || b === a1 || a === b || apart.has(pair(a, b))) continue;
+    const both: [number, number][][] = [[], []];
+    let ring: number | null = null;
+    near[a1].filter((a) => a !== a2).forEach((a, i) =>
+      near[a2].filter((b) => b !== a1).forEach((b, j) => {
+        if (a === b || inRing(a, b, [a1, a2])) ring = (i + j) % 2;
+        if (a === b || apart.has(pair(a, b))) return;
         const [r, s, t] = [length(a, a1), length(b, a2), length(a1, a2)];
-        const along = t + (r + s) / 2;
-        const across = [Math.abs(r - s), r + s].map((x) => (x * Math.sqrt(3)) / 2);
-        apart.set(pair(a, b), across.map((y) => Math.hypot(along, y)));
-      }
+        const [cis, trans] = [Math.abs(r - s), r + s].map((x) => Math.hypot(t + (r + s) / 2, (x * Math.sqrt(3)) / 2));
+        both[0].push([pair(a, b), (i + j) % 2 ? trans : cis]);
+        both[1].push([pair(a, b), (i + j) % 2 ? cis : trans]);
+      }),
+    );
+    if (both[0].length) flats.push(ring == null ? both : [both[ring]]);
   }
   const next = numbers(seed);
   const at = atoms.map(() => [0, 1, 2].map(() => (next() - 0.5) * 2 * Math.cbrt(n)));
   for (let round = 0; round < 1500; round++) {
     let most = 0;
+    const off = (p: number) => Math.hypot(...[0, 1, 2].map((k) => at[p % n][k] - at[Math.floor(p / n)][k]));
+    for (const both of flats) {
+      const [one, other] = both.map((pairs) => pairs.reduce((s, [p, d]) => s + (off(p) - d) ** 2, 0));
+      for (const [p, d] of both[other != null && other < one ? 1 : 0]) apart.set(p, d);
+    }
     for (let a = 0; a < n; a++)
       for (let b = a + 1; b < n; b++) {
         const v = [0, 1, 2].map((k) => at[b][k] - at[a][k]);
         const d = Math.hypot(...v) || 1e-6;
         const told = apart.get(a * n + b);
         const least = atoms[a].el === "H" && atoms[b].el === "H" ? 2 : 2.4;
-        if (!told && d >= least) continue;
-        const want = told ? told.reduce((x, y) => (Math.abs(y - d) < Math.abs(x - d) ? y : x)) : least;
-        if (told) most = Math.max(most, Math.abs(want - d));
+        if (told == null && d >= least) continue;
+        const want = told ?? least;
+        if (told != null) most = Math.max(most, Math.abs(want - d));
         for (let k = 0; k < 3; k++) {
           const move = (0.4 * (want - d) * v[k]) / d;
           at[a][k] -= move;
@@ -152,3 +173,46 @@ export const FLEXIBLE: readonly (readonly [name: string, smiles: string])[] = [
   ["three waters", "O.O.O"],
   ["methanol and two waters", "CO.O.O"],
 ];
+
+type Direction = readonly [number, number, number];
+/** `n` directions round an axis, `up` degrees above the plane across it, the first `by` of a step on. */
+const ring = (n: number, up = 0, by = 0): Direction[] =>
+  Array.from({ length: n }, (_, k) => {
+    const [a, t] = [(2 * Math.PI * (k + by)) / n, (up * Math.PI) / 180];
+    return [Math.cos(a) * Math.cos(t), Math.sin(a) * Math.cos(t), Math.sin(t)];
+  });
+const [TOP, FOOT]: Direction[] = [[0, 0, 1], [0, 0, -1]];
+
+/** The directions ligands have from their centre: each arrangement by its name. */
+export const ARRANGEMENTS: readonly (readonly [name: string, directions: readonly Direction[]])[] = [
+  ["a triangle", ring(3)],
+  ["a pyramid of three", ring(3, 20)],
+  ["a T", [TOP, FOOT, [1, 0, 0]]],
+  ["a tetrahedron", [TOP, ...ring(3, -19.47)]],
+  ["a square", ring(4)],
+  ["a seesaw", [TOP, FOOT, ...ring(3).slice(1)]],
+  ["a trigonal bipyramid", [TOP, FOOT, ...ring(3)]],
+  ["a square pyramid", [TOP, ...ring(4, -10)]],
+  ["an octahedron", [TOP, FOOT, ...ring(4)]],
+  ["a trigonal prism", [...ring(3, 42), ...ring(3, -42)]],
+  ["a pentagonal bipyramid", [TOP, FOOT, ...ring(5)]],
+  ["a capped octahedron", [TOP, ...ring(3, 15), ...ring(3, -40, 0.5)]],
+  ["a square antiprism", [...ring(4, 35), ...ring(4, -35, 0.5)]],
+  ["a dodecahedron's eight", [...ring(2, 55), ...ring(2, -55, 0.5), ...ring(2, -17), ...ring(2, 17, 0.5)]],
+  ["a tricapped prism", [...ring(3, 45), ...ring(3, -45), ...ring(3, 0, 0.5)]],
+];
+
+/** Ligands round a centre in `directions`, each a chain of the elements `ligands` gives in turn, every atom moved by `shaken` angstroms at most along each axis, as `seed` has it. */
+export function round(centre: string, directions: readonly Direction[], ligands: readonly (readonly string[])[], shaken = 0, seed = 1): Molecule {
+  const next = numbers(seed);
+  const atoms: Molecule["atoms"] = [{ el: centre, x: 0, y: 0, z: 0 }];
+  const bonds: Molecule["bonds"] = [];
+  directions.forEach((d, i) =>
+    ligands[i % ligands.length].forEach((el, k) => {
+      const [x, y, z] = d.map((c) => c * (1.9 + 1.15 * k) + (next() - 0.5) * 2 * shaken);
+      bonds.push({ a1: k ? atoms.length - 1 : 0, a2: atoms.length, order: k ? 3 : 1 });
+      atoms.push({ el, x, y, z });
+    }),
+  );
+  return { atoms, bonds };
+}

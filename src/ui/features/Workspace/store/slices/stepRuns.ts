@@ -394,7 +394,7 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
       if (input && input.holds !== "structures") await compoundKeysAsked(setEntries(input.molecules, input.holds));
     }
     if (by === "meno" && step.kind === "repeat") return runRepeat(id, at);
-    if (by === "meno" && (step.kind === "duplicates" || (step.kind === "as-conformers" && inputOf(d, id)?.holds !== "structures"))) return menoInTurns(id, at);
+    if (by === "meno" && (step.kind === "duplicates" || (step.kind === "as-conformers" && inputOf(doc.getState(), id)?.holds !== "structures"))) return menoInTurns(id, at);
     if (by === "meno" && step.kind === "atom-map") return menoAtomMap(id, at);
     if (by === "meno" && step.kind === "enumerate") return enumerateChecked(id, at);
     if (by === "meno" && step.kind === "check-structures") return checkDrawn(id, at);
@@ -667,8 +667,14 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
     if (get().menoWorking[id]) return;
     menoStops.delete(id);
     const d = doc.getState();
-    const step = stepOf(d, id)!;
+    const step = stepOf(d, id);
+    // (asked meanwhile which stereoisomer each entry is: the step deleted since, or what came into it gone)
+    if (!step) return;
     const key = inputKey(d, step, "meno");
+    const why = whyNot(d, step, "meno");
+    if (why) return void fail(id, why, at, key);
+    const none = emptyIn(d, step, "meno");
+    if (none) return void doc.edit("run step", (x) => ranEmpty(x, id, none, key, { ...w, byOf, now: at }));
     const input = inputOf(d, id)!;
     // (structures drawn and molecules in 3D together: one comparison is not the other's - refused, never split unsaid)
     if (input.holds === "structures" && input.molecules.length) return void fail(id, DRAWN_AND_3D, at, key);

@@ -7,7 +7,7 @@
 import { describe, expect, it } from "vitest";
 import { inOneOrder } from "../../../../lib/chem/atomOrder";
 import { listed, shuffled } from "../../../../lib/chem/atomOrder.fixtures";
-import { FLEXIBLE, standing, turned } from "../../../../lib/chem/geometries.fixtures";
+import { ARRANGEMENTS, FLEXIBLE, round, standing, turned } from "../../../../lib/chem/geometries.fixtures";
 import type { Molecule } from "../../../../lib/chem/molecule";
 import { readStructures } from "../../../../lib/io/structures";
 import type { CalcInfo } from "../../../../lib/calc/output";
@@ -32,8 +32,11 @@ function asConformers(entries: readonly SetEntry[]) {
 }
 
 describe("a geometry listed in another order is no other conformer", () => {
-  it.each(FLEXIBLE)("%s, in twenty orders: every frame at an RMSD of 0.000, and one conformer left", (_, smiles) => {
-    const m = standing(smiles);
+  it.each([
+    ...FLEXIBLE.map(([name, smiles]) => [name, () => standing(smiles)] as const),
+    ...ARRANGEMENTS.map(([name, directions]) => [`carbonyls round an iron, ${name}`, () => round("Fe", directions, [["C", "O"]], 0.05)] as const),
+  ])("%s, in twenty orders: every frame at an RMSD of 0.000, and one conformer left", (_, made) => {
+    const m = made();
     const others = Array.from({ length: 20 }, (_, i) => listed(m, shuffled(m.atoms.length, i + 1)));
     expect(others.some((o) => inOneOrder(m, o))).toBe(false);
     const ms = onPage([m, ...others]);

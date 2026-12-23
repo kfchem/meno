@@ -24,7 +24,7 @@
  * - Exchanges of large parts with each other are tried one by one, each with
  *   its groups so.
  *
- * Where there are more than are tried (`MOST_WAYS`, `MOST_WEIGHED`), it is
+ * Where there are more than are tried (`MOST_WAYS`, `Tries`), it is
  * said that not every way was (`every` false). Coordinates are x, y, z by atom in turn.
  */
 
@@ -35,7 +35,9 @@ export type Exchanges = { whole: readonly Ways[]; groups: readonly { atoms: read
 
 /** How many exchanges of large parts are tried, each with its groups. */
 export const MOST_WAYS = 1500;
-/** How many times a way of a group is weighed in a box of turns, or ways of all groups together are laid, for all of these. */
+/** What is left of the work one geometry is given: how many times a way of a group is weighed in a box of turns, or ways of all groups together are laid. */
+export type Tries = { left: number };
+/** So many at first. */
 export const MOST_WEIGHED = 1_000_000;
 /** How many of the groups' ways together are laid, for a box to be settled. */
 const MOST_LAID = 600;
@@ -50,26 +52,36 @@ const SAME = 1e-7;
 
 type Nine = Float64Array;
 
-/** Levels of ways, each fixing one atom more than the last (./atomOrder `exchangesOf`), as `Exchanges`: apart where they move no atom in common, a level taken for the whole where what it holds together has too many. */
-export function exchangesFrom(levels: readonly Ways[], every: boolean): Exchanges {
+/**
+ * Levels of ways, each fixing one atom more than the last (./atomOrder
+ * `exchangesOf`), as `Exchanges`: apart where they move no atom in common,
+ * nor two of one of `tied` - atoms that stand rightly or not only all
+ * together -, a level taken for the whole where what it holds together has
+ * too many. Where they are not known to be every way there is, what they
+ * make one after the other is added.
+ */
+export function exchangesFrom(levels: readonly Ways[], every: boolean, tied: readonly (readonly number[])[] = []): Exchanges {
   const whole: Ways[] = [];
   const groups: { atoms: number[]; ways: Ways }[] = [];
   const split = (of: readonly Ways[]) => {
-    const parts: { atoms: Set<number>; levels: Ways[] }[] = [];
+    const parts: { atoms: Set<number>; ties: Set<number>; levels: Ways[] }[] = [];
     for (const level of of) {
       const atoms = new Set(level.flatMap((way) => way.flatMap((x, i) => (x === i ? [] : [i]))));
-      const joined = parts.filter((p) => [...atoms].some((a) => p.atoms.has(a)));
+      const ties = new Set(tied.flatMap((tie, k) => (tie.some((a) => atoms.has(a)) ? [k] : [])));
+      const joined = parts.filter((p) => [...atoms].some((a) => p.atoms.has(a)) || [...ties].some((k) => p.ties.has(k)));
       const into = joined.shift();
       if (!into) {
-        parts.push({ atoms, levels: [level] });
+        parts.push({ atoms, ties, levels: [level] });
         continue;
       }
       for (const p of joined) {
         p.atoms.forEach((a) => into.atoms.add(a));
+        p.ties.forEach((k) => into.ties.add(k));
         into.levels.push(...p.levels);
         parts.splice(parts.indexOf(p), 1);
       }
       atoms.forEach((a) => into.atoms.add(a));
+      ties.forEach((k) => into.ties.add(k));
       into.levels.push(level);
     }
     for (const p of parts) {
@@ -78,7 +90,7 @@ export function exchangesFrom(levels: readonly Ways[], every: boolean): Exchange
       if (mine.reduce((n, l) => n * l.length, 1) <= MOST_IN_GROUP) {
         let ways: number[][] = [mine[0][0].slice()];
         for (const level of mine) ways = ways.flatMap((w) => level.map((then) => then.map((x) => w[x])));
-        groups.push({ atoms: [...p.atoms].sort((a, b) => a - b), ways });
+        groups.push({ atoms: [...p.atoms].sort((a, b) => a - b), ways: every ? ways : closed(ways) });
       } else {
         whole.push(mine[0]);
         split(mine.slice(1));
@@ -87,6 +99,22 @@ export function exchangesFrom(levels: readonly Ways[], every: boolean): Exchange
   };
   split(levels);
   return { whole, groups, every };
+}
+
+/** `ways`, and all they make one after the other: as they are where these are more than a group has. */
+function closed(ways: Ways): Ways {
+  const out = ways.map((w) => [...w]);
+  const had = new Set(out.map(String));
+  for (let i = 0; i < out.length; i++)
+    for (const way of ways) {
+      const next = way.map((x) => out[i][x]);
+      const key = String(next);
+      if (had.has(key)) continue;
+      if (out.length >= MOST_IN_GROUP) return ways;
+      had.add(key);
+      out.push(next);
+    }
+  return out;
 }
 
 /** A symmetric matrix's eigenvalues, and its eigenvectors as columns, by Jacobi's rotations; `a` is used up. */
@@ -240,17 +268,18 @@ function add(m: Nine, p: Float64Array, i: number, q: Float64Array, j: number): v
  * `order` - `q`'s atom at each of `p`'s - with equal atoms exchanged so that
  * `q` lies nearest `p`, of `ways`; how near, as the sum of squared distances
  * (`off`); and whether every way was looked at (`every`), so that none is
- * nearer. `stands`: whether an order can be taken at all. Of ways as near as
- * each other, the first. Where the large parts have too many ways, the one
- * they have in `order` alone, its groups at their best.
+ * nearer. `stands`: whether an order can be taken as far as the atoms of a
+ * group go, by its place, or those of none (-1); `order` itself can. Of ways
+ * as near as each other, the first. Where the large parts have too many ways,
+ * or `tries` are none left, the one they have in `order` alone; and there,
+ * and where `ways` are not all there are, the groups at their best as far as
+ * the turn is fitted, a nearer way of them not looked for.
  */
-export function nearestOf(p: ReturnType<typeof aboutCentre>, q: ReturnType<typeof aboutCentre>, order: readonly number[], ways: Exchanges, stands: (order: readonly number[]) => boolean): { order: number[]; off: number; every: boolean } {
+export function nearestOf(p: ReturnType<typeof aboutCentre>, q: ReturnType<typeof aboutCentre>, order: readonly number[], ways: Exchanges, stands: (order: readonly number[], group: number) => boolean, tries: Tries): { order: number[]; off: number; every: boolean } {
   const n = order.length;
   const all = (p.squares + q.squares) / 2;
   let best = { order: [...order], gain: turnOf(sumOver(p.at, q.at, order)).gain };
-  let every = ways.every;
-  let weighed = 0;
-  const many = ways.whole.reduce((t, w) => t * w.length, 1) > MOST_WAYS;
+  const many = tries.left <= 0 || ways.whole.reduce((t, w) => t * w.length, 1) > MOST_WAYS;
   /** The gain another has to pass, to be worth looking for. */
   const enough = () => best.gain + 1e-8 + NEARER * Math.max(0, all - best.gain);
   const same = () => 2 * (all - best.gain) <= SAME * n;
@@ -258,21 +287,23 @@ export function nearestOf(p: ReturnType<typeof aboutCentre>, q: ReturnType<typeo
   const still = order.flatMap((_, i) => (moved.has(i) ? [] : [i]));
 
   /** The ways of the large parts, each fitted: how much it gains so, to be gone through once more, the best first. */
-  const fits: { at: readonly number[]; each: boolean; gain: number }[] = [];
+  const fits: { at: readonly number[]; gain: number }[] = [];
 
-  /** One way of the large parts, `at` its order, with its groups at their best - where that cannot be taken, once more (`each`), of each group's ways only those that can by themselves; and then (`shown`) whether any other of its groups' ways lies nearer than the best there is. */
-  const tried = (at: readonly number[], each: boolean, shown: boolean): void => {
+  /** One way of the large parts, `at` its order, with its groups at their best; and then (`shown`) whether any other of its groups' ways lies nearer than the best there is. */
+  const tried = (at: readonly number[], shown: boolean): void => {
+    if (!stands(at, -1)) return;
     const fixed = zero();
     for (const i of still) add(fixed, p.at, i, q.at, at[i]);
-    // (each group's part of the sum, in each of its ways that can be taken: the first, the one it has)
-    const parts = ways.groups.map((g) =>
+    // (each group's part of the sum, in each of its ways that can be taken)
+    const parts = ways.groups.map((g, i) =>
       g.ways.flatMap((way, k) => {
-        if (k && each && !stands(way.map((x) => at[x]))) return [];
+        if (!stands(way.map((x) => at[x]), i)) return [];
         const m = zero();
         for (const i of g.atoms) add(m, p.at, i, q.at, at[way[i]]);
         return [{ m, k }];
       }),
     );
+    if (parts.some((ps) => !ps.length)) return;
     const now = parts.map(() => 0);
     const sum = () => {
       const m = fixed.slice();
@@ -298,18 +329,14 @@ export function nearestOf(p: ReturnType<typeof aboutCentre>, q: ReturnType<typeo
       m = sum();
       fit = turnOf(m);
     }
-    let refused = false;
     const take = (gain: number) => {
       if (gain <= best.gain + ALIKE) return;
       const found = [...at];
       ways.groups.forEach((g, i) => g.atoms.forEach((a) => (found[a] = at[g.ways[parts[i][now[i]].k][a]])));
-      if (stands(found)) best = { order: found, gain };
-      else refused = true;
+      best = { order: found, gain };
     };
     take(fit.gain);
-    if (refused && !each) return tried(at, true, shown);
-    if (refused) return void (every = false);
-    if (!shown) return void fits.push({ at, each, gain: fit.gain });
+    if (!shown) return void fits.push({ at, gain: fit.gain });
     // (how far on it can be turned, and the whole still gain: turned by an angle it loses, at least, its cosine's want of 1 times its two least directions)
     const own = seenFrom(fit.turn, m);
     const values = eigen([0, 1, 2].map((r) => [0, 1, 2].map((c) => (own[3 * r + c] + own[3 * c + r]) / 2))).values;
@@ -344,7 +371,7 @@ export function nearestOf(p: ReturnType<typeof aboutCentre>, q: ReturnType<typeo
     const [whole, wholeSeen] = [zero(), zero()];
     /** The groups from `i` on in each of their ways, those before as they are now, their sum at `i` of `sums`: `left`, the most the rest can still gain. */
     const lay = (i: number, left: number): void => {
-      weighed++;
+      tries.left--;
       if (gainOf(sums, 9 * i) + left <= enough()) return;
       if (i === open.length) return take(turnOf(sum()).gain);
       const top = tops[i];
@@ -358,7 +385,7 @@ export function nearestOf(p: ReturnType<typeof aboutCentre>, q: ReturnType<typeo
     };
     const boxes: [centre: number[], half: number][] = [[[0, 0, 0], far]];
     while (boxes.length) {
-      if (weighed > MOST_WEIGHED) return void (every = false);
+      if (tries.left <= 0) return;
       const [centre, half] = boxes.pop()!;
       const reach = Math.min(Math.PI, Math.sqrt(3) * half);
       if (Math.hypot(...centre) - reach > far) continue;
@@ -375,7 +402,7 @@ export function nearestOf(p: ReturnType<typeof aboutCentre>, q: ReturnType<typeo
           const here = seen[9 * w] + seen[9 * w + 4] + seen[9 * w + 8];
           if (here > most + ALIKE) [top, most] = [w, here];
         }
-        weighed += w - from;
+        tries.left -= w - from;
         for (let d = 0; d < 9; d++) whole[d] += e[9 * top + d];
         tops[g] = top;
         near[g].length = 0;
@@ -398,19 +425,18 @@ export function nearestOf(p: ReturnType<typeof aboutCentre>, q: ReturnType<typeo
       open.forEach((o, i) => (now[o.g] = all9[tops[i]].j));
       sums.set(whole);
       lay(0, gains);
-      if (refused) return void (every = false);
     }
   };
 
   const each = (at: readonly number[], i: number): void => {
     if (same()) return;
-    if (many || i === ways.whole.length) return tried(at, false, false);
+    if (many || i === ways.whole.length) return tried(at, false);
     for (const way of ways.whole[i]) each(way.map((x) => at[x]), i + 1);
   };
   each(order, 0);
   // (the best first: the nearer one is found, the less there is to look through for a nearer)
-  for (const x of many ? [] : fits.sort((a, b) => b.gain - a.gain)) if (!same()) tried(x.at, x.each, true);
-  return { order: best.order, off: Math.max(0, 2 * (all - best.gain)), every: (every && !many) || same() };
+  for (const x of many || !ways.every ? [] : fits.sort((a, b) => b.gain - a.gain)) if (!same()) tried(x.at, true);
+  return { order: best.order, off: Math.max(0, 2 * (all - best.gain)), every: (ways.every && !many && tries.left > 0) || same() };
 }
 
 function sumOver(p: Float64Array, q: Float64Array, order: readonly number[]): Nine {

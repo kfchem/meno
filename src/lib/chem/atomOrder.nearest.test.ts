@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
 import { rmsd } from "../../ui/features/Workspace/workflow/rmsd";
 import { inOneOrder, orderedAs, type Placed } from "./atomOrder";
 import { built, listed, shuffled } from "./atomOrder.fixtures";
-import { FLEXIBLE, standing, turned } from "./geometries.fixtures";
+import { ARRANGEMENTS, FLEXIBLE, round, standing, turned } from "./geometries.fixtures";
 import type { Molecule } from "./molecule";
 
 const own = (n: number) => Array.from({ length: n }, (_, i) => i);
@@ -97,6 +97,83 @@ describe("one geometry, listed twice in two orders", () => {
     const now = new Map(found.order.map((j, i) => [j, i]));
     const pairs = (bonds: Molecule["bonds"], as = (a: number) => a) => bonds.map((b) => [as(b.a1), as(b.a2)].sort((x, y) => x - y).join("-")).sort();
     expect(pairs(elsewhere.bonds, (a) => now.get(a)!)).toEqual(pairs(m.bonds));
+  });
+});
+
+describe("ligands round a centre, three to nine of them", () => {
+  it.each(ARRANGEMENTS)("%s: one geometry in twenty orders, each ligand where it was, regular or not; and another record of it, a little moved, never refused", (_, directions) => {
+    for (const [centre, ligands] of [["Fe", [["C", "O"]]], ["P", [["F"]]], ["Zr", [["C", "O"], ["Cl"]]]] as const)
+      for (const shaken of [0, 0.05, 0.15])
+        for (let seed = 1; seed <= 20; seed++) {
+          const m = round(centre, directions, ligands, shaken, seed);
+          const like = orderedAs(m);
+          const n = m.atoms.length;
+          const other = listed(m, shuffled(n, seed));
+          const found = like(other);
+          if ("why" in found) throw new Error(found.why);
+          expect(found.cut).toBeUndefined();
+          expect(rmsd(places(m), places(other, found.order))).toBeLessThan(0.0005);
+          const moved = round(centre, directions, ligands, Math.max(0.05, shaken), seed + 100);
+          expect(like(moved)).toEqual({ order: own(n) });
+          expect(like(listed(moved, shuffled(n, seed + 7)))).toHaveProperty("order");
+        }
+  });
+
+  it("three round a metal, a pyramid that turns over: listed otherwise and turned over, a conformer all the same", () => {
+    const three = (up: number): Molecule => round("Fe", [0, 120, 240].map((a) => [Math.cos((a * Math.PI) / 180), Math.sin((a * Math.PI) / 180), up] as const), [["Cl"], ["Br"], ["I"]]);
+    for (let seed = 1; seed <= 6; seed++) {
+      const order = shuffled(4, seed);
+      const found = orderedAs(three(0.6))(listed(three(-0.6), order));
+      expect("order" in found && found.order.map((j) => order[j])).toEqual(own(4));
+    }
+  });
+});
+
+describe("a record whose elements and bonds fit as it is listed, but not its bonds' orders", () => {
+  /** `smiles` as a record without its hydrogens. */
+  const bare = (smiles: string): Molecule => {
+    const { atoms, bonds } = standing(smiles);
+    // (its hydrogens are the last of its atoms)
+    const heavy = atoms.filter((a) => a.el !== "H");
+    return { atoms: heavy, bonds: bonds.filter((b) => Math.max(b.a1, b.a2) < heavy.length) };
+  };
+  /** `m`'s bonds with their orders, each atom called what `as` says. */
+  const written = (m: Molecule, as = own(m.atoms.length)) => m.bonds.map(({ a1, a2, order }) => `${[as[a1], as[a2]].sort((x, y) => x - y).join("-")}:${order}`).sort();
+  it.each([
+    ["propene from its other end", "C=CC", [2, 1, 0]],
+    ["acetic acid, its two oxygens in each other's place", "CC(=O)O", [0, 1, 3, 2]],
+    ["1,3-pentadiene from its other end", "C=CC=CC", [4, 3, 2, 1, 0]],
+    ["cyclopentadiene, one atom on", "C1C=CC=C1", [1, 2, 3, 4, 0]],
+  ])("without hydrogens, %s: each atom where it was, and each bond of its own order", (_, smiles, order) => {
+    const m = bare(smiles);
+    const other = listed(m, order);
+    expect(inOneOrder(m, other)).toBe(true);
+    const found = orderedAs(m)(other);
+    if ("why" in found) throw new Error(found.why);
+    expect(rmsd(places(m), places(other, found.order))).toBeLessThan(0.0005);
+    expect(written(other, own(order.length).map((j) => found.order.indexOf(j)))).toEqual(written(m));
+  });
+
+  it("cyclooctatetraene, its hydrogens counted, one atom on round the ring: its double bonds are where they are short, and each atom where it was", () => {
+    // (a tub: its bonds by turns 1.34 and 1.47 long)
+    const ring = Array.from({ length: 8 }, (_, k) => (k * Math.PI) / 4 + (k % 2 ? -0.03 : 0.03));
+    const m: Molecule = {
+      atoms: [1.83, 2.85].flatMap((r, h) => ring.map((a, k) => ({ el: h ? "H" : "C", x: r * Math.cos(a), y: r * Math.sin(a), z: (h ? 0.7 : 0.37) * (k % 4 < 2 ? 1 : -1) }))),
+      bonds: [...own(8).map((k) => ({ a1: k, a2: (k + 1) % 8, order: k % 2 ? 1 : 2 })), ...own(8).map((k) => ({ a1: k, a2: k + 8, order: 1 }))],
+    };
+    const other = listed(m, [...own(8).map((k) => (k + 1) % 8), ...own(8).map((k) => ((k + 1) % 8) + 8)]);
+    expect(inOneOrder(m, other)).toBe(true);
+    const found = orderedAs(m)(other);
+    if ("why" in found) throw new Error(found.why);
+    expect(rmsd(places(m), places(other, found.order))).toBeLessThan(0.0005);
+  });
+
+  it("benzene whose double bonds are written the other way round, its bonds all of a length: left as it is listed", () => {
+    const benzene = (from: number): Molecule => ({
+      atoms: [1.39, 2.48].flatMap((r, h) => own(6).map((k) => ({ el: h ? "H" : "C", x: r * Math.cos((k * Math.PI) / 3), y: r * Math.sin((k * Math.PI) / 3), z: 0 }))),
+      bonds: [...own(6).map((k) => ({ a1: k, a2: (k + 1) % 6, order: (k + from) % 2 ? 1 : 2 })), ...own(6).map((k) => ({ a1: k, a2: k + 6, order: 1 }))],
+    });
+    expect(orderedAs(benzene(0))(benzene(1))).toEqual({ order: own(12) });
   });
 });
 

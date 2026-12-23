@@ -22,11 +22,16 @@ vi.mock("../workflow/meno", async (actual) => {
   };
 });
 
-/** What tells As conformers which stereoisomer each is, stood in for: all one. */
+/** What tells As conformers which stereoisomer each is, stood in for: all one, after what the test does meanwhile. */
+const asking = { meanwhile: () => {} };
 vi.mock("../../../../lib/roles/worker", async (actual) => ({
   ...(await actual<typeof import("../../../../lib/roles/worker")>()),
   rolePlugin: (role: string) => (role === "configurations" ? { id: "invented", version: "1.0.0", name: "Invented" } : undefined),
-  pluginWorker: async () => ({ request: async (_op: string, args: { molblocks: string[] }) => ({ molecules: args.molblocks.map(() => ({ elements: [], key: "A" })) }) }),
+  pluginWorker: async () => ({ request: async (_op: string, args: { molblocks: string[] }) => {
+      asking.meanwhile();
+      return { molecules: args.molblocks.map(() => ({ elements: [], key: "A" })) };
+    },
+  }),
 }));
 
 /** The gate opened, and the turns waiting let go. */
@@ -85,6 +90,7 @@ describe("Meno's Duplicates, run from the page", () => {
   beforeEach(() => {
     gate.shut = false;
     gate.waiting.length = 0;
+    asking.meanwhile = () => {};
   });
 
   it("is stopped from its menu at its next turn: nothing put in, and its card says it was stopped", async () => {
@@ -169,5 +175,32 @@ describe("Meno's Duplicates, run from the page", () => {
     expect(st().menoWorking[step]).toBeUndefined();
     expect(st().steps.find((s) => s.id === step)!.ran).toMatchObject({ ok: true, said: "1 compound \u00b7 3" });
     expect(doc.history().undoLabel).toBe("run step");
+  });
+
+  it("As conformers, deleted or its wire taken off while it was asked which stereoisomer each is: nothing put in, and said where there is a step to say it", async () => {
+    // (each a molecule not asked before: what was answered for one is kept)
+    const wide = (by: number): Omit<Molecule3D, "id"> => {
+      const { atoms, bonds, at } = waters();
+      return { atoms: atoms.map((a) => ({ ...a, x: a.x * by })), bonds, at };
+    };
+    const gone = page(wide(1.01), "as-conformers");
+    let asked = 0;
+    asking.meanwhile = () => {
+      asked++;
+      gone.st().removeStep(gone.step);
+    };
+    await gone.st().runStep(gone.step);
+    expect(gone.st().steps).toHaveLength(0);
+    expect(gone.st().menoWorking[gone.step]).toBeUndefined();
+
+    const { doc, st, step } = page(wide(1.02), "as-conformers");
+    asking.meanwhile = () => {
+      asked++;
+      doc.edit("unwire", (d) => ({ ...d, wires: [] }));
+    };
+    await st().runStep(step);
+    expect(asked).toBe(2);
+    expect(st().steps.find((s) => s.id === step)!.ran).toMatchObject({ ok: false, said: "Nothing comes into it" });
+    expect(st().menoWorking[step]).toBeUndefined();
   });
 });
