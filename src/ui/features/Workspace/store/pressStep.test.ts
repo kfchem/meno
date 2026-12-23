@@ -260,6 +260,29 @@ describe("what a press's step is not", () => {
     expect(p.steps()).toBe(1);
   });
 
+  it("a drag of before, put back by redo with the button down: never lost, whatever is asked for next", () => {
+    for (const next of ["Escape", "undo", "redo", "the button let go"]) {
+      const p = page(plus);
+      p.store.getState().movePlus(1, 7, 0, "one drag");
+      p.store.getState().movePlus(1, 9, 0, "another");
+      takeSteps(p.doc, -2);
+      const at = () => p.doc.getState().pluses[0].x;
+      p.send("pointerdown", 100);
+      expect(takeSteps(p.doc, 1)).toBe("taken");
+      expect(at()).toBe(7);
+      if (next === "Escape") p.escape();
+      if (next === "undo") takeSteps(p.doc, -1);
+      if (next === "redo") takeSteps(p.doc, 1);
+      expect([next, at()]).toEqual([next, { Escape: 7, undo: 0, redo: 9, "the button let go": 7 }[next]]);
+      p.send("pointerup", 100);
+      vi.runAllTimers();
+      // (both drags there still, to undo or to redo)
+      expect([next, p.steps(), p.doc.history().redoDepth]).toEqual([next, ...{ Escape: [1, 1], undo: [0, 2], redo: [2, 0], "the button let go": [1, 1] }[next]!]);
+      while (p.doc.redo());
+      expect(at()).toBe(9);
+    }
+  });
+
   it("a press's off the page - a card's, the column's", () => {
     const p = page(plus);
     p.win.pointer("pointerdown", null, 100, 100);

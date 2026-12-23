@@ -46,10 +46,11 @@ export function watchPressSteps(
   } = {},
 ): PressStep {
   let pressed: Pressed | null = null;
-  // the key of the gesture's step on top, made straight from `state`: a run's result come in meanwhile is no press's
+  // the key of the gesture's step on top, made straight from `state`: a run's result come in meanwhile is no press's, nor is a step
+  // of before put back by redo with the button down - it is the chemist's, and taken back as the press's own it would be gone for good
   const stepFrom = (state: WorkspaceDocument) => {
     const key = doc.gestureOnTop();
-    return key != null && doc.peek("undo") === amendedState(state) ? key : null;
+    return key != null && !doc.travelled() && doc.peek("undo") === amendedState(state) ? key : null;
   };
   const letGo = () => {
     // (the view dragged makes no step: one on top then came in by itself)
