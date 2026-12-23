@@ -562,6 +562,15 @@ mod tests {
         fs::remove_dir_all(&dir).unwrap();
     }
 
+    #[test]
+    fn leaving_at_once_can_be_called_off() {
+        let now = || AT_ONCE.load(std::sync::atomic::Ordering::SeqCst);
+        leave_at_once(true);
+        assert!(now());
+        leave_at_once(false);
+        assert!(!now());
+    }
+
     #[cfg(unix)]
     #[test]
     fn a_link_where_its_file_was_is_let_be_with_what_it_leads_to() {
