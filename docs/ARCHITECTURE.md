@@ -81,7 +81,8 @@ src/
                           projection/cageWords through `fitsRead`), stereo/senses.ts (a volume and an axis's turn as drawn, a
                           tetrahedron's free corners; the layout imports them back), ringAxis.ts (a lone six-ring that is its piece's parent, its one pair of opposite atoms that both carry a group, the end on top and the ring atom whose principal group is to the right: what the layout stands the ring upright by), symmetry.ts (a structure's symmetry classes,
                           its orbits under the automorphisms found, and its canonical ranks and text: the one refinement and search,
-                          which identity and the layout's own orders (lib/layout/canonical) take). Two rules, each kept by a test: it imports nothing of the layout's,
+                          which identity and the layout's own orders (lib/layout/canonical) take; a drawing of several molecules searched with what each says of itself, so that
+                          like ones are not tried against each other, the text the same), parts.ts (a drawing's parts - its molecules and ions - each as a structure of its own). Two rules, each kept by a test: it imports nothing of the layout's,
                           the UI's or any other lib/chem file but the element table, and of the rest of lib nothing but lib/ownMath, arithmetic as pure as it is (boundary.test.ts), and a concept it is to define
                           has no new copy outside it (oneDefinition.test.ts: the copies still standing are listed, each with the part
                           that moves it, and the list only shrinks). The layout and the rest of lib/chem import from it, never the reverse.
