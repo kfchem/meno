@@ -478,6 +478,11 @@ A reaction drawn on the page is mapped from its arrow's right-click menu,
       arrow has the nearer.
     - An ion of a salt drawn over an arrow that reaches past the arrow's end
       is read onto that side, with one arrow on the page too.
+  - Known limitation: opening one arrow's menu reads nearly the whole page,
+    its sides being read beside the other arrows'. 100 arrows with 300
+    structures close together take about 0.1 s; 160 arrows with 640
+    structures drawn over one another 3.5 s, where that arrow alone would
+    take 0.09 s (estimated).
   - What a set says of each structure's role (WORKFLOWS.md) and what a
     conversation reads of an arrow (CONVERSATIONS.md) are this same reading
     (`chem/arrowSides.test.ts`). A reaction file is written of a drawing
