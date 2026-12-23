@@ -33,7 +33,7 @@ describe("words set on the page", () => {
     const own = readdirSync(dir, { recursive: true, encoding: "utf8" })
       .filter((f) => f.endsWith(".tsx") && !f.endsWith(".test.tsx"))
       .filter((f) => /import \{[^}]*\bText\b[^}]*\} from "@react-three\/drei"/.test(readFileSync(join(dir, f), "utf8")))
-      .map((f) => f.replaceAll("\\", "/"))
+      .map((f) => f.split("\\").join("/"))
       .sort();
     expect(own).toEqual(["components/Labels2D.tsx", "components/PageText.tsx", "components/StereoInk3D.tsx"]);
   });
