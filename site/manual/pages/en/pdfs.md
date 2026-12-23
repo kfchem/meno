@@ -36,6 +36,8 @@ A shell script (.sh, .bash, .slurm, or a text whose first line begins `#!` and n
 
 While a PDF is on the page, right-click empty space and choose *Find in PDF…* (⌘F, or Ctrl+F). A field opens at the top of the column: type what to find, and choose *This PDF* or *All PDFs*. Enter goes to the next place it is found, Shift+Enter to the one before, and Escape closes the field.
 
+A text in the column is searched with the same field. Click in the text, then press ⌘F (Ctrl+F); words selected there are put in the field. Case does not count. The places found are marked in the text, and Enter, Shift+Enter and Escape work as for a PDF. A Markdown text shown formatted is searched as it reads.
+
 ## Taking structures out {#structures}
 
 Structures drawn in a PDF with lines and letters, as journals draw them, are read by Meno itself, with no plugin.

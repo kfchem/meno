@@ -23,6 +23,8 @@ export class MarkdownReader {
   private colours: CodeColours | null = null;
   private plainLines: Lines | null = null;
   scrollTop = 0;
+  /** How far above its first row it may be scrolled, in px: the room of a field over its top (the search's). */
+  headroom = 0;
   /** How large the view is, in CSS pixels. */
   viewW = 0;
   viewH = 0;
@@ -78,7 +80,7 @@ export class MarkdownReader {
   }
 
   scrollTo(top: number): void {
-    const t = Math.min(Math.max(0, top), this.mostTop);
+    const t = Math.min(Math.max(-this.headroom, top), this.mostTop);
     if (t === this.scrollTop) return;
     this.scrollTop = t;
     this.onChange();
