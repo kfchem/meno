@@ -1550,7 +1550,7 @@ on a page), and the **Newman projection** (`newman`).
 - **Axial and equatorial at a cage's atoms.** The first bond led out of any atom of a cage or a bridged system in perspective (every ring atom of
   it with its depth) has the pointer's tip too, wherever one of the two words is right; the bond itself goes as it would without one. The words
   belong to a chair (Pure Appl. Chem. 1996, 68, 2193), so two things are asked (`lib/chem/perception/projection/cageWords`). Of the cage's
-  solid: every six-membered ring through the atom is a chair in it, the drawing shows it as that same chair, and all of them give the place
+  solid: every six-membered ring through the atom is a chair in it, and all of them give the place
   one word - axial within 40 degrees of the ring's axis, equatorial within 40 degrees of its middle plane. Of the picture: one of those rings at
   least is drawn as a chair a chemist knows at sight, for a word is said of a ring that is seen to be a chair.
   How a ring of six is drawn is told by its corners alone (`projection/recognise` `sixRingDrawn`, the one definition, which the layout names its
@@ -1565,9 +1565,9 @@ on a page), and the **Newman projection** (`newman`).
   and flagpole at two of them, and have no name at the other four), a twist-boat's (twistane), or those in no six-membered ring (cubane,
   the two-carbon bridge of a tropane); at an atom of a double bond; or where a wedge at the atom states its configuration. The place meant is
   the one the drawing is read by, the nearest seen to the way the bond is led - beside a group already there, the two of them the way that fits
-  both - and about half way between two (12 degrees either side) nothing is said. The solid is the core's own (`projection/cageFit`), the one
-  the layout's reader fits, kept so by a test. It is found in a worker (`projections/cageTip`, `cageTipWorker`), for the solid of a cage
-  of twenty atoms can take a fifth of a second: the tip is empty until then, once for each drawing. R and S are not said: they are shown
+  both - and about half way between two (12 degrees either side) nothing is said. The solid is the one the drawing shows, the very one the
+  drawing is read by (`projection/drawnSolid`; *Drawn in perspective*, below). It is found in a worker (`projections/cageTip`, `cageTipWorker`),
+  for reading a cage of twenty atoms can take a fifth of a second: the tip is empty until then, once for each drawing. R and S are not said: they are shown
   when asked for.
 - **Fusing** (a ring bond of a chair that stands alone right-clicked; `projections/fuse`): three ways, never two - *Fuse a chair, trans*,
   *Fuse a chair, cis on the upper face*, *Fuse a chair, cis on the lower face* - a second chair fused on the bond (`fused` of the solids), drawn on
@@ -4668,13 +4668,24 @@ lipids each have their own way of being drawn, which it should know.
        two groups without: each group takes the free direction it is drawn
        nearer to (a chair's axial or equatorial, a Haworth ring's up or
        down). Only a bridged system (two rings sharing three atoms or more) or
-       a cage is read against the engine's solid, fitted to the drawing; every
-       other ring system with depth - a chair, chairs fused (a decalin, a
+       a cage is read against a solid, and it is the one the drawing itself
+       shows (`projection/drawnSolid`): the places of the cage's own atoms,
+       depth among them, with the drawing's distortion undone - the one
+       measure of length in which its bonds are all one long and its angles
+       a carbon's. What form each ring has, and where an atom's two free
+       places are, is so what is drawn, and a group added to the cage
+       changes nothing of how the rest of it is read. (The solid worked out
+       from the structure was asked before, and with a methyl more could be
+       a boat where a chair was drawn.) A group on the very middle of its
+       two places, 2 degrees either side, is not read, nor any where the
+       drawing shows no solid. That worked-out solid, fitted to the drawing,
+       still says how a bridgehead goes whose three bonds are drawn all but
+       in one plane. Every other ring system with depth - a chair, chairs fused (a decalin, a
        steroid's rings), a Haworth ring - is read from its own ring bonds as
        drawn, which asks nothing of which solid was drawn (the engine's solid
        for a decalin is not two chairs, so it read about one group in four
        the other way). A system both bridged and carrying fused chairs is
-       read through the fit: no tool makes one.
+       read as a bridged one: no tool makes one.
      - A Newman projection's atom: the atom behind it, or before it, in the
        same place on the page, with less (or more) depth; its groups
        leave it away from that atom, each at the angle it is drawn at. The

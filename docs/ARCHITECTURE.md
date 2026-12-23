@@ -75,7 +75,7 @@ src/
                           types for a centre, a double bond, an axis and an odd cumulene), stereo/from2d.ts (the reader of a drawing's
                           configuration: wedges, depth, the lines that say none; a cage's solid fitted to the drawing is handed in by its caller -
                           the layout's by lib/layout/drawn, which keeps every name it had, the core's own, projection/cageFit, by
-                          projection/cageWords through `fitsRead`), stereo/senses.ts (a volume and an axis's turn as drawn, a
+                          projection/cageWords through `fitsRead`; where a cage's atom has its free places is read from the solid the drawing itself shows, projection/drawnSolid), stereo/senses.ts (a volume and an axis's turn as drawn, a
                           tetrahedron's free corners; the layout imports them back), ringAxis.ts (a lone six-ring that is its piece's parent, its one pair of opposite atoms that both carry a group, the end on top and the ring atom whose principal group is to the right: what the layout stands the ring upright by), symmetry.ts (a structure's symmetry classes,
                           its orbits under the automorphisms found, and its canonical ranks and text: the one refinement and search,
                           which identity and the layout's own orders (lib/layout/canonical) take). Two rules, each kept by a test: it imports nothing of the layout's,
@@ -89,7 +89,7 @@ src/
                           half-chair, envelope, Haworth ring, Newman pair, rings fused on a chair - and views.ts - the standard views, the textbook's
                           chair and Haworth ring as drawn (`drawn`) and their depth - and embed.ts, the solid of a structure's rings found from its bonds alone (`embed`, `solidOf`: the order of
                           atoms the structure leaves alike is handed in), ringShape.ts, which ring of it is a chair, a boat or flat, and crossed.ts, which of two bonds that cross in a flat drawing is behind. The layout draws these solids and asks them of the core. cageFit.ts fits a cage's solid to a
-                          drawing of it in perspective, and cageWords.ts tells from it, and from how the rings are drawn, where a bond out of the cage is axial or equatorial (docs/EDITOR-2D.md,
+                          drawing of it in perspective, drawnSolid.ts gives the solid such a drawing shows by its own places alone, and cageWords.ts tells from that, and from how the rings are drawn, where a bond out of the cage is axial or equatorial (docs/EDITOR-2D.md,
                           *Projections*); the pointer's tip asks it in a worker (Workspace/projections/cageTip, cageTipWorker.ts). It imports nothing outside the core.
   samples/                textbook structures and reactions for the tests and the workflow's 3D node
                           (see samples/README.md)

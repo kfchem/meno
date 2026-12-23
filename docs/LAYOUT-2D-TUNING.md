@@ -294,6 +294,17 @@ measured against the checkout it started from as "Measuring a change" in
   taken where the drawing is the nearer picture of it. C4 reads for sure,
   and nothing else on the benchmark, held-out and organometallic lists is
   drawn differently.
+  Even so held, the solid worked out from the structure could be another
+  form of the ring than the one drawn: 2-methylbicyclo[3.2.1]octane, a
+  chair as drawn, was fitted to a boat once a methyl was drawn on C4, and
+  C2 read the other way. Of 5243 methyls drawn on 485 cages, one on each
+  free atom, 106 turned a centre that was there. A centre's free corners
+  now come from the drawing's own places (`projection/drawnSolid`), and
+  none is turned; the fitted solid is asked only of a bridgehead drawn all
+  but flat, where the drawing's own places say it by a hair: of 6110 readings of
+  a centre with three bonds into its cage, one cage atom moved by up to 0.8 of a bond,
+  80 are turned so, and 103 where the drawing's own solid is asked. The
+  three lists are drawn as before.
 - **A double bond is stereo too.** The read-back guards read the
   stereocentres only, and huperzine A's bridge drew a ring's C=C trans
   unnoticed. They read every drawn double bond now (2026-10-13): one the
