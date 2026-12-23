@@ -176,7 +176,7 @@ export default function PushArrows2D() {
       settle.current = { t0: now, from };
     }
     return out;
-  }, [pushes, atoms, bonds, laidOn, opts, m, lm, moving, held]);
+  }, [pushes, atoms, bonds, laidOn, opts, m, lm, moving, held, clock]);
   if (settle.current && clock.now() - settle.current.t0 >= DURATION.move * 1000) settle.current = null;
   if (settling !== (settle.current != null)) setSettling(settle.current != null);
   const shown = useMemo(() => {

@@ -25,15 +25,14 @@ import Selection2D from "./Selection2D";
 const drawnFaces = vi.hoisted(() => ({ items: [] as { key: string; opacity?: number }[] }));
 vi.mock("../pageGl/PageShapes", async () => {
   const { useLayoutEffect } = await import("react");
-  return {
-    default: ({ items }: { items: { key: string; opacity?: number }[] }) => {
-      useLayoutEffect(() => {
-        drawnFaces.items = items;
-        return () => void (drawnFaces.items = []);
-      });
-      return <group name="button" />;
-    },
-  };
+  function PageShapes({ items }: { items: { key: string; opacity?: number }[] }) {
+    useLayoutEffect(() => {
+      drawnFaces.items = items;
+      return () => void (drawnFaces.items = []);
+    });
+    return <group name="button" />;
+  }
+  return { default: PageShapes };
 });
 vi.mock("../pageGl/PageIcons", () => ({ default: () => null }));
 vi.mock("../../../theme/cursors", async (actual) => ({ ...(await actual<object>()), holdCursor: () => () => undefined }));
