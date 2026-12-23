@@ -98,6 +98,19 @@ describe("one geometry, listed twice in two orders", () => {
     const pairs = (bonds: Molecule["bonds"], as = (a: number) => a) => bonds.map((b) => [as(b.a1), as(b.a2)].sort((x, y) => x - y).join("-")).sort();
     expect(pairs(elsewhere.bonds, (a) => now.get(a)!)).toEqual(pairs(m.bonds));
   });
+
+  it("another arrangement: of six waters every way is looked through, of seven not, and that is said; of three tert-butyl groups every one", () => {
+    const water = (count: number, arrangement: number) => standing(Array(count).fill("O").join("."), arrangement);
+    const cut = (m: Molecule, other: Molecule) => {
+      const found = orderedAs(m)(listed(other, shuffled(other.atoms.length, 5)));
+      if ("why" in found) throw new Error(found.why);
+      return !!found.cut;
+    };
+    expect(cut(water(6, 1), water(6, 2))).toBe(false);
+    expect(cut(water(7, 1), water(7, 2))).toBe(true);
+    const amine = standing("CC(C)(C)N(C(C)(C)C)C(C)(C)C");
+    expect(cut(amine, turned(amine, 1))).toBe(false);
+  });
 });
 
 describe("ligands round a centre, three to nine of them", () => {
@@ -236,13 +249,14 @@ describe("of all the ways to match a molecule's atoms, none is nearer", () => {
     ["dimethyl malonate", "COC(=O)CC(=O)OC"],
     ["cyclohexane", "C1CCCCC1"],
     ["three waters", "O.O.O"],
+    ["five waters", "O.O.O.O.O"],
     ["methanol and two waters", "CO.O.O"],
-  ])("%s, three conformers each listed in another order", (_, smiles) => {
+  ])("%s, three conformers, or arrangements, each listed in another order", (_, smiles) => {
     const m = standing(smiles);
     const like = orderedAs(m);
     const stands = standsSo(m);
     for (const seed of [1, 2, 3]) {
-      const c = turned(m, seed);
+      const c = smiles.includes(".") ? standing(smiles, seed + 1) : turned(m, seed);
       const order = shuffled(m.atoms.length, seed + 30);
       const other = listed(c, order);
       const found = like(other);

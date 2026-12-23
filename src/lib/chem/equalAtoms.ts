@@ -20,7 +20,8 @@
  *   can gain is nothing; settled where few of the groups' ways can be the
  *   best at any of its turns, by laying each of these; and halved each way
  *   else. Few turns need it: one far from the best fit loses more than all
- *   the groups can gain.
+ *   the groups can gain. Where the groups have few ways together, each is
+ *   laid outright.
  * - Exchanges of large parts with each other are tried one by one, each with
  *   its groups so.
  *
@@ -52,6 +53,8 @@ export type Tries = { left: number };
 export const MOST_WEIGHED = 1_000_000;
 /** How many of the groups' ways together are laid, for a box to be settled. */
 const MOST_LAID = 600;
+/** Where there are no more than these, each is laid, and no box looked at. */
+const LAID_OUTRIGHT = 4000;
 /** How many ways one group's atoms can have, for it to be taken by itself. */
 const MOST_IN_GROUP = 400;
 /** Sums of squared distances no further apart than this are one, in square angstroms. */
@@ -395,6 +398,21 @@ export function* nearestOf(p: ReturnType<typeof aboutCentre>, q: ReturnType<type
       }
       now[open[i].g] = all9[top].j;
     };
+    // (few enough to lay each: what a group's other ways gain at most is each one's own best turn)
+    if (open.reduce((t, o) => t * o.ways.length, 1) <= LAID_OUTRIGHT) {
+      open.forEach((o, i) => {
+        const from = i ? ends[i - 1] : 0;
+        for (let w = from; w < ends[i]; w++) {
+          if (all9[w].j === now[o.g]) tops[i] = w;
+          else {
+            near[i].push(w);
+            ups[i] = Math.max(ups[i], gainOf(e, 9 * w));
+          }
+        }
+      });
+      sums.set(own);
+      return lay(0, ups.reduce((t, x) => t + x, 0));
+    }
     const boxes: [centre: number[], half: number][] = [[[0, 0, 0], far]];
     while (boxes.length) {
       if (tries.left <= 0) return;

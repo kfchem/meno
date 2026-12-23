@@ -66,10 +66,10 @@ describe("a double bond and a charge written at another place of one system of b
   });
 });
 
-/** A ring of `n` atoms, or rings that share bonds (`more`), its bonds by turns double and single from atom 0 on, or (`other`) from atom 1; its bonds all of a length, or by turns 1.34 and 1.47 long. */
-function ring(n: number, other: boolean, more: [number, number][] = [], uneven = false): Molecule {
+/** A ring of `n` atoms, or rings that share bonds (`more`), its bonds by turns double and single from atom 0 on, or (`other`) from atom 1; its bonds all of a length, or by turns shorter and longer, `uneven` angstroms apart, the double ones the short ones. */
+function ring(n: number, other: boolean, more: [number, number][] = [], uneven = 0): Molecule {
   const r = 1.4 / (2 * Math.sin(Math.PI / n));
-  const lean = uneven ? 0.065 / 2 / r : 0;
+  const lean = uneven / 4 / r;
   return {
     atoms: own(n).map((k) => {
       const a = (2 * Math.PI * k) / n + ((k % 2 === 0) !== other ? lean : -lean);
@@ -80,7 +80,7 @@ function ring(n: number, other: boolean, more: [number, number][] = [], uneven =
 }
 
 describe("a ring's double bonds written the other way round", () => {
-  const apart = (n: number, more: [number, number][] = [], uneven = false) => writtenApart(writtenOf(ring(n, false, more, uneven)), writtenOf(ring(n, true, more, uneven)), own(n)) != null;
+  const apart = (n: number, more: [number, number][] = [], uneven = 0) => writtenApart(writtenOf(ring(n, false, more, uneven)), writtenOf(ring(n, true, more, uneven)), own(n)) != null;
   it.each<[string, number, [number, number][]]>([
     ["benzene", 6, []],
     ["naphthalene", 10, [[0, 5]]],
@@ -98,9 +98,11 @@ describe("a ring's double bonds written the other way round", () => {
     ["[16]annulene", 16, []],
   ])("%s, 4n: another, though its double bonds and single ones take turns", (_, n, more) => expect(apart(n, more)).toBe(true));
   it("a large ring whose bonds are long and short by turns in both, the other way round: another; a benzene drawn so is benzene", () => {
-    expect(apart(18, [], true)).toBe(true);
-    expect(apart(6, [], true)).toBe(false);
-    expect(apart(10, [[0, 5]], true)).toBe(false);
+    expect(apart(18, [], 0.13)).toBe(true);
+    // (two rough geometries of one ring)
+    expect(apart(18, [], 0.05)).toBe(false);
+    expect(apart(6, [], 0.13)).toBe(false);
+    expect(apart(10, [[0, 5]], 0.13)).toBe(false);
   });
   it("two rings of six about one of four, the double bonds of each its own: biphenylene is one whichever way each six-ring is written, and not with a double bond between them", () => {
     // (0 to 5 a ring and 6 to 11 the other, joined 0-6 and 1-7)

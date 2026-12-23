@@ -46,4 +46,5 @@ export const MOVED: [name: string, one: string, other: string][] = [
   ["cyclopentadienide", "[CH-]1C=CC=C1", "C1=C[CH-]C=C1"],
   ["tropolonate", "O=C1C=CC=CC=C1[O-]", "[O-]C1=CC=CC=CC1=O"],
   ["squarate", "[O-]C1=C([O-])C(=O)C1=O", "O=C1C([O-])=C([O-])C1=O"],
+  ["squarate, both its charges moved", "[O-]C1=C([O-])C(=O)C1=O", "O=C1C(=O)C([O-])=C1[O-]"],
 ];

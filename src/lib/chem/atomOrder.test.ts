@@ -140,6 +140,9 @@ describe("one compound's atoms, listed in another order", () => {
     const after = round("P", [["F", 0, 1.53 * h, 1.53 * c], ["F", 0, -1.53 * h, 1.53 * c], ["F", 0, 0, -1.53], ["F", 1.58, 0, 0], ["F", -1.58, 0, 0]]);
     expect(orderOf(before, after)).toEqual(own(6));
     for (let seed = 1; seed <= 100; seed++) expect(found(before, before, shuffled(6, seed)).slice(1, 3).sort()).toEqual([1, 2]);
+    // (five unlike: each is itself, whichever two are across from each other in the other record)
+    const unlike = (m: Placed): Placed => ({ ...m, atoms: m.atoms.map((x, i) => ({ ...x, el: ["P", "F", "Cl", "Br", "O", "C"][i] })) });
+    for (const seed of SEEDS) expect(found(unlike(before), unlike(after), shuffled(6, seed))).toEqual(own(6));
   });
 
   it("what identity counts as no configuration refuses nothing: an amidine's N-H on either side, an ammonium N of either hand", () => {

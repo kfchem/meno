@@ -14,7 +14,8 @@
  *   listed, an atom that lacks one bond, or has one too many, for the charge
  *   it is written with has a charge that is not written, and passes.
  * - **Along the bonds between**: the bonds written otherwise hang together,
- *   from the atom that lost a charge to the one that has it now.
+ *   from the atom that lost a charge to the one that has it now, or one
+ *   system of bonds, no saturated atom in it, leads from the one to the other.
  * - **Round a ring alone**, no charge moved: single and double bonds change
  *   places where they lie on rings of 4n + 2 atoms (perception/aromatic
  *   `huckelBonds`) - a benzene's, an azulene's. A ring is not aromatic for
@@ -124,31 +125,35 @@ export function writtenApart(f: Written, o: Written, order: readonly number[], l
   const changed = f.bonds.filter((b) => o.near[order[b.a]].get(order[b.b]) !== b.order);
   for (const b of changed) join(b.a, b.b);
   const how = f.el.map((_, a) => changeAt(f, o, a, order[a]));
-  // (an electron that went, and a charge, with no bond written otherwise at the atom: to one the same system of bonds leads to)
-  const lone = how.flatMap((h, a) => (h === "said" && parts[a] < 0 ? [a] : []));
-  if (lone.length) {
+  how.forEach((h, a) => {
+    if (h !== "none" && parts[a] < 0) parts[a] = a;
+  });
+  // (a part with more charge, or less, than it had: one with another that the same system of bonds leads to, where that went, or may have gone - squarate, whose two charges are now at its other two oxygens)
+  const grouped = () => {
+    const out = new Map<number, number[]>();
+    parts.forEach((p, a) => {
+      if (p >= 0) (out.get(root(a)) ?? out.set(root(a), []).get(root(a))!).push(a);
+    });
+    return out;
+  };
+  const uneven = [...grouped().values()].filter((atoms) => !atoms.some((a) => how[a] === "another") && (!asMuch(f, o, order, atoms) || atoms.some((a) => f.onMetal[a] || how[a] === "unsaid")));
+  if (uneven.length > 1) {
+    const among = new Set(uneven.flat());
     const seen = new Set<number>();
-    for (const a of lone) {
-      if (parts[a] < 0) parts[a] = a;
-      if (seen.has(a)) continue;
-      const reached = [a];
-      seen.add(a);
+    for (const atoms of uneven) {
+      if (seen.has(atoms[0])) continue;
+      const reached = [...atoms];
+      for (const a of reached) seen.add(a);
       for (const x of reached)
         for (const y of f.near[x].keys())
           if (!seen.has(y) && !saturated(f, y)) {
             seen.add(y);
             reached.push(y);
           }
-      for (const x of reached) if (parts[x] >= 0 && x !== a) join(a, x);
+      for (const x of reached) if (among.has(x)) join(atoms[0], x);
     }
   }
-  const of = new Map<number, { atoms: number[]; bonds: { a: number; b: number }[] }>();
-  how.forEach((h, a) => {
-    if (h === "another" && parts[a] < 0) parts[a] = a;
-    if (parts[a] < 0) return;
-    const r = root(a);
-    (of.get(r) ?? of.set(r, { atoms: [], bonds: [] }).get(r)!).atoms.push(a);
-  });
+  const of = new Map([...grouped()].map(([r, atoms]) => [r, { atoms, bonds: [] as { a: number; b: number }[] }]));
   for (const b of changed) of.get(root(b.a))!.bonds.push(b);
   const far = (atoms: readonly number[]) => (level ? Math.max(...atoms.map((a) => level[a])) : 0);
   let worst: number[] | null = null;
@@ -160,12 +165,15 @@ export function writtenApart(f: Written, o: Written, order: readonly number[], l
   return worst;
 }
 
+/** Whether these atoms have as much charge in both, and as many unpaired electrons. */
+const asMuch = (f: Written, o: Written, order: readonly number[], atoms: readonly number[]): boolean =>
+  [f.charge, f.unpaired].every((had, k) => atoms.reduce((s, a) => s + had[a] - [o.charge, o.unpaired][k][order[a]], 0) === 0);
+
 /** Whether one part of a structure written otherwise - its atoms, and the bonds of another order - is the same by resonance. */
 function onePart(f: Written, o: Written, order: readonly number[], how: readonly ReturnType<typeof changeAt>[], atoms: readonly number[], bonds: readonly { a: number; b: number }[]): boolean {
   if (atoms.some((a) => how[a] === "another")) return false;
   if (atoms.some((a) => f.onMetal[a] || how[a] === "unsaid")) return true;
-  const total = (x: Written, i: (a: number) => number) => atoms.reduce((s, a) => s + x.charge[i(a)], 0) * 1000 + atoms.reduce((s, a) => s + x.unpaired[i(a)], 0);
-  if (total(f, (a) => a) !== total(o, (a) => order[a])) return false;
+  if (!asMuch(f, o, order, atoms)) return false;
   if (atoms.some((a) => how[a] === "said")) return true;
   // (a ring, or rings, and no charge moved)
   if (bonds.length % 4 !== 2) {

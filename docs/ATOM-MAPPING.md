@@ -901,8 +901,8 @@ docs/STRUCTURE-STEPS.md, *Atom map*), and what the page calls for the same:
   finds the two alike all the same. That none is nearer is shown, not
   assumed: each turn of the whole that could lay it nearer is looked at, by
   boxes of turns. Where a compound has too many ways for that - seven or more
-  waters in one record, seven or more like ligands round one atom, a dozen
-  methyls crowded together, as in tetrakis(trimethylsilyl)silane - in another
+  waters in one record, seven or more like ligands round one atom, nine
+  methyls crowded together, as in tris(trimethylsilyl)amine - in another
   arrangement, the nearest found is taken, and the step says that a nearer
   one could be missed. One geometry listed twice is found there too.
   A geometry listed as the first, but for a centre no order has standing as
@@ -911,8 +911,9 @@ docs/STRUCTURE-STEPS.md, *Atom map*), and what the page calls for the same:
   Two ways to write a structure are one by resonance where the electrons can
   move from one to the other with every atom where it is (`writtenForms.ts`):
   a double bond more at an atom goes with a charge less, along bonds that
-  hang together - a carboxylate, a nitro group, an amidinium, acetylacetonate,
-  an allyl anion, a cyanine. Double bonds change places round a ring, no
+  hang together, or within one system of bonds, no saturated atom between - a
+  carboxylate, a nitro group, an amidinium, acetylacetonate, an allyl anion, a
+  cyanine, squarate. Double bonds change places round a ring, no
   charge moved, only in rings of 4n + 2 electrons - benzene, azulene -: those
   of cyclobutadiene, pentalene and cyclooctatetraene stay where they are, the
   two forms two structures, and a double bond is never laid on a single one. A
@@ -934,11 +935,11 @@ docs/STRUCTURE-STEPS.md, *Atom map*), and what the page calls for the same:
   compound, a flipped ring, a sulfoxide, an allene and an octahedral metal,
   each listed in shuffled orders, every atom checked against the one it is;
   16 molecules with double bonds, each group's side read by a sum of the
-  test's own; 26 structures written in two resonance forms, and rings whose
+  test's own; 27 structures written in two resonance forms, and rings whose
   double bonds do not move;
   32 flexible molecules, each listed in 20 orders against itself; ligands in
   15 arrangements round a centre, three to nine of them, regular and not, the
-  same way; and, for 11 small molecules, every way there is counted plainly
+  same way; and, for 12 small molecules, every way there is counted plainly
   beside it.
 - **Checked against known answers.** The tests hold hand-made reactions
   whose map is known by construction: a Diels-Alder (two bonds formed,
