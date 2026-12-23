@@ -10,6 +10,7 @@ import { connectStoreToDocument, createEditorStore } from "../store";
 import type { Model } from "../store/types";
 import { changesCounted } from "./changesSaid";
 import { setConnectionMaker } from "./connections";
+import { OUTSIDE_TOO } from "./reach";
 import { callSaid, refusalSaid } from "./said";
 import { scriptedModel } from "./scripted";
 import { changeTool, toolsFor } from "./table";
@@ -144,6 +145,58 @@ describe("an arrow between atoms, put by a conversation", () => {
     expect(p.doc.getState()).toBe(before);
     const v = value(p.change("put", { what: "arrow between atoms", from: "atom:3/h", to: "atom:8" }));
     expect(relationOf(p.doc.getState(), idOf(v.id)).ends).toEqual([{ atom: 3, h: true }, { atom: 8 }]);
+  });
+
+  it("goes with the H it ends on, where what is set leaves none written there: undo brings both back", () => {
+    // (ethanol's OH, atom 3: its C-O made double is C=O; Cl or a charge of -1 writes no H)
+    for (const set of [{ id: "bond:5", order: "double" }, { id: "atom:3", label: "Cl" }, { id: "atom:3", charge: -1 }]) {
+      const p = page();
+      const onH = idOf(value(p.change("put", { what: "arrow between atoms", from: "atom:3/h", to: "atom:8" })).id);
+      const onO = idOf(value(p.change("put", { what: "arrow between atoms", from: "atom:3", to: "atom:7" })).id);
+      const before = p.doc.getState();
+      const v = value(p.change("change", { command: "set", ...set }));
+      const said = JSON.stringify(set);
+      // (the arrow to the O itself stays: the O is there still)
+      expect(p.doc.getState().relations!.map((r) => r.id), said).toEqual([onO]);
+      expect(v.removed, said).toEqual([{ id: `relation:${onH}`, kind: "arrow between atoms", ends: ["atom:3/h", "atom:8"] }]);
+      p.doc.undo();
+      expect(p.doc.getState().relations, said).toEqual(before.relations);
+      expect(p.doc.getState().model.atoms.find((a) => a.id === 3), said).toEqual(before.model.atoms.find((a) => a.id === 3));
+    }
+  });
+
+  it("goes with the H a group grown takes the place of, and says of no H it ended on that it reads none", () => {
+    const p = page();
+    const id = idOf(value(p.change("put", { what: "arrow between atoms", from: "atom:3/h", to: "atom:8" })).id);
+    const v = value(p.change("change", { command: "grow", id: "atom:3", group: "Me" }));
+    expect(v).toMatchObject({ smiles: "CCOC", removed: [{ id: `relation:${id}`, kind: "arrow between atoms", ends: ["atom:3/h", "atom:8"] }] });
+    expect(v.hydrogens).toBeUndefined();
+    expect(p.doc.getState().relations).toEqual([]);
+  });
+
+  it("does not go where its other end lies outside the frame: what would take its H is refused, the drawing as it was", async () => {
+    const p = page(ROW);
+    p.store.getState().addLink({ atom: 3, h: true }, { atom: 31 });
+    const before = p.doc.getState();
+    expect(before.relations).toHaveLength(1);
+    await turn(p, [{ tool: "change", args: { command: "set", id: "bond:5", order: "double" } }]);
+    expect(p.answers()).toEqual([{ ok: false, answer: OUTSIDE_TOO }]);
+    expect(p.doc.getState().model).toBe(before.model);
+    expect(p.doc.getState().relations).toBe(before.relations);
+    // (what leaves the H written is made)
+    await turn(p, [{ tool: "change", args: { command: "set", id: "atom:3", label: "NH2" } }]);
+    expect(p.answers()[1]).toMatchObject({ ok: true });
+    expect(p.doc.getState().relations).toEqual(before.relations);
+  });
+
+  it("stays on the H's a label still writes: OH made NH2, OH2+ or S's SH, or coloured", () => {
+    for (const set of [{ id: "atom:3", label: "NH2" }, { id: "atom:3", charge: 1 }, { id: "atom:3", label: "SH" }, { id: "atom:3", colour: "#1f5fbf" }, { id: "atom:1", label: "F" }]) {
+      const p = page();
+      const id = idOf(value(p.change("put", { what: "arrow between atoms", from: "atom:3/h", to: "atom:8" })).id);
+      const v = value(p.change("change", { command: "set", ...set }));
+      expect(relationOf(p.doc.getState(), id).ends, JSON.stringify(set)).toEqual([{ atom: 3, h: true }, { atom: 8 }]);
+      expect(v.removed, JSON.stringify(set)).toBeUndefined();
+    }
   });
 
   it("refuses ends that are not two atoms in the frame, saying why in plain words - the page untouched", () => {

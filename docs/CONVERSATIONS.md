@@ -809,7 +809,11 @@ words, numbers and colours*, below).
   now reads where it differs, so that the model never guesses the
   chemistry it caused: each label that reads otherwise (`labels`), each
   centre's R or S (`centres`), each double bond's E or Z (`doubles`) -
-  `none` where it reads none now.
+  `none` where it reads none now - and each arrow between atoms that went
+  with an H the change left written in no label (`removed`, as a delete
+  names one: the arrow on an OH's H, the OH made O). One whose other end
+  is outside the frame does not go: the change is refused, as every change
+  that would reach past it.
 - **Refused, saying why**, and nothing changed: a bond or atom not in scope
   (as every tool answers one: "There is no such object"); a thing set on
   what does not have it (an order on an atom); two things at once; a way

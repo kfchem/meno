@@ -27,7 +27,7 @@ import { freePlace, labelBoxes, labelledPart } from "../utils/freePlace";
 import { refPageOf, updateLink as linkUpdated, type LinkPatch } from "../utils/relations";
 import { drawnStructureBox, tiedCaptionOf } from "../utils/tiedCaptions";
 import { clearSpot, frameOf, makeSet, NO_ROOM, planSet, SET_WHAT, taken, type Changed, type Lit, type PageCalls, type Planned, type SetPlan } from "./change";
-import { no, notThere, seenRelations } from "./deleteMoveTurn";
+import { no, notThere, seenRelations, withArrowsGone } from "./deleteMoveTurn";
 import { inScope, placingFrameOf, seenId, structureHolding, wordsSeen, type InScope, type Scope } from "./scope";
 import { arrowFormSaid, laidRelations, NO_SUCH, relationMiddle, relationSaid, structureRead, wordsColour, type View3D } from "./tools";
 import { makeView3d, planView3d, VIEW_KEYS, type View3DPlan, type ViewKey } from "./view3d";
@@ -584,7 +584,11 @@ export function planAnySet(page: WorkspaceDocument, scope: Scope, args: Record<s
   return planned.ok ? { ok: true, plan: { what: "mark", mark: planned.plan } } : planned;
 }
 
-/** `set` made: of a mark, or of an atom, bond or step. */
+/** `set` made: of a mark, or of an atom, bond or step - and, of these, the arrows between atoms that went with an H it left written nowhere. */
 export function makeAnySet(d: () => WorkspaceDocument, calls: PageCalls, scope: Scope, p: AnySetPlan): Changed {
-  return p.what === "mark" ? makeMark(d, calls, p.mark) : p.what === "3d" ? makeView3d(d, calls, p.plan) : makeSet(d, calls, scope, p);
+  if (p.what === "mark") return makeMark(d, calls, p.mark);
+  if (p.what === "3d") return makeView3d(d, calls, p.plan);
+  const before = d();
+  const made = makeSet(d, calls, scope, p);
+  return withArrowsGone(before, d(), scope, made);
 }
