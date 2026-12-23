@@ -138,8 +138,8 @@ left out, it is 1.
   a reader about the molecule - how crowded an atom is, which way a group
   points, whether a carbon is a methyl or a methylene - so leave them in
   unless the picture is only for the heavy atoms; `"style": "licorice"` makes
-  room without leaving any out. Of a hydrogen left out, a `numbers` is refused,
-  and a distance is not drawn, which the run says.
+  room without leaving any out. A number asked for on a hydrogen that is left
+  out is refused; a distance to one is not drawn, and the run says so.
 - `view`: three atoms - their plane faces the eye, the first two lying left to
   right, the third above that line; or two atoms - that pair lies left to
   right, and the rest of the molecule is spread as wide as it can be up and
