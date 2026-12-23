@@ -471,8 +471,9 @@ What Blender and NCI bring fits this spec as it is; the rest comes with them:
   databases outside Meno (`names`) only where none has a compound by the
   name, so that a name a dictionary has goes out nowhere. That order is
   one line (`ASKED_IN_TURN`, Workspace/chem/nameLookup): which roles are
-  asked together, and in which turn. An own drawing or group read from the
-  text comes before both, as the look-up is the field's last row.
+  asked together, and in which turn. What the text itself reads as - an
+  abbreviation, a group - comes before both, as the look-up is the field's
+  last row.
   Each compound found is shown with the plugin that found it
   (EDITOR-2D.md, *Quick Add*). Settings, *Chemistry*, lists them under
   the role, each with what it takes, none chosen. `accepts` holds:

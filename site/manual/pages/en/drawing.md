@@ -42,7 +42,7 @@ One compound found among all the answers is drawn at once, as a typed SMILES is,
 
 Before anything is drawn, Meno checks the structure it reads against the formula and charge the database gives. Where they differ, nothing is drawn, and the field says both formulas. Some databases give the structure alone: then the formula and the rest are Meno's own reading of that structure. A stereocentre or a double bond the database leaves undefined is drawn open, and Meno says so.
 
-- Offline, the row is dimmed and says the plugins need the network. A dictionary on your computer is still asked.
+- Offline, the row is dimmed and says the plugins need the network, unless a dictionary on your computer takes the name: that one is still asked.
 - Settings, *Chemistry*, lists the plugins that look names up and which names each takes.
 - With no plugin added that takes the text, text that reads as no structure is answered under the field by what went wrong, and *Look it up as a name…*. Choose it for the plugins online that look names up, each offered as *Add* and its name (*List the plugins online* first, where they are not listed yet). Once one is added, press Enter to look the name up.
 - Where part of the answer could not be had, the list says so under it, such as *1 more could not be looked up now*, and nothing is drawn until you choose. Point at the words to see which ones; *Look up again* asks once more.
