@@ -1594,10 +1594,14 @@ it where it lies out of view.
   nor one more than six times as long as its labels' letters would have a
   bond (the capitals by a line's end; a caption's letters, set larger or
   smaller, are not taken, unless no letter lies by a line's end). The
-  small filled pieces that round off a joint - at a line's end, no longer
-  than 1.3 of its width - are no wedges and do not count: a ring of seven
-  or eight drawn alone has more of them than bonds, and was read as as many
-  propanes as it has corners.
+  small filled pieces that round off a joint are no wedges and do not
+  count (`jointPieces`): each lies where two lines end, is at most twice as
+  long as those are wide, and a drawing has them at two joints or more. A
+  ring of seven or more drawn alone, a smaller one drawn flat, and a chain
+  with narrow corners have more of them than bonds, and came out as a
+  propane for every corner. A wedge with a thick line's end beside it - a
+  bar, a band, a highlight, a frame's corner - joins nothing and stays the
+  bond it is.
   Of the lines that meet, those meeting another other than square count,
   where any do: where every line meets the others square - a frame, a
   graph's axes - and no wedge is drawn, no structure is drawn, and none

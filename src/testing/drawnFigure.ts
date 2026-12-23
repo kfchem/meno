@@ -16,7 +16,18 @@ export function letterAt(c: string, x: number, y: number, size: number): FigureL
   return { c, box: [x + side, y - top * size, x + w - side, y - foot * size], at: [x, y], size, loose: [x, y - 0.9 * size, x + w, y + 0.2 * size], dir: 0 };
 }
 
-/** A drawing Meno made as SVG, as the figure of a page: its paths and lines, each of its letters, in points. */
+/** A circle as a page has it: four curves. */
+function circleSteps(x: number, y: number, r: number): PathStep[] {
+  const k = 0.5523 * r;
+  const at = (dx: number, dy: number): [number, number] => [x + dx, y + dy];
+  const quarter = (p: [number, number], q: [number, number], end: [number, number]): PathStep[] => [["C", ...p], ["C", ...q], ["C", ...end]];
+  return [["M", ...at(r, 0)], ...quarter(at(r, k), at(k, r), at(0, r)), ...quarter(at(-k, r), at(-r, k), at(-r, 0)), ...quarter(at(-r, -k), at(-k, -r), at(0, -r)), ...quarter(at(k, -r), at(r, -k), at(r, 0)), ["Z"]];
+}
+
+/** What a drawing groups and names its parts with: nothing is drawn by it. */
+const NOT_DRAWN = new Set(["svg", "g", "title", "desc", "defs", "metadata", "style"]);
+
+/** A drawing Meno made as SVG, as the figure of a page: its paths, lines and circles, each of its letters, in points. Anything else drawn there is an error, never left out. */
 export function figureOfSvg(svg: string): FigureDrawn {
   const attr = (tag: string, name: string) => new RegExp(`\\s${name}="([^"]*)"`).exec(tag)?.[1];
   const num = (tag: string, name: string) => Number(attr(tag, name) ?? 0);
@@ -28,7 +39,8 @@ export function figureOfSvg(svg: string): FigureDrawn {
   const ink = (c: string | undefined) => (!c || c === "none" ? null : c.length === 7 ? `${c}ff` : c);
   const paths: FigurePath[] = [];
   const letters: FigureLetter[] = [];
-  for (const [, name, tag, text] of svg.matchAll(/<(path|line|text)\b([^>]*)>([^<]*)/g)) {
+  for (const [, name, tag, text] of svg.matchAll(/<([a-zA-Z]+)\b([^>]*)>([^<]*)/g)) {
+    if (NOT_DRAWN.has(name)) continue;
     const dash = !!attr(tag, "stroke-dasharray");
     if (name === "line") {
       paths.push({ fill: null, stroke: ink(attr(tag, "stroke")), width: num(tag, "stroke-width") * k, d: [["M", X(num(tag, "x1")), Y(num(tag, "y1"))], ["L", X(num(tag, "x2")), Y(num(tag, "y2"))]], dash });
@@ -38,6 +50,10 @@ export function figureOfSvg(svg: string): FigureDrawn {
       const steps = [...way.matchAll(/([MLZ])\s*(?:(-?[\d.e-]+)[\s,]+(-?[\d.e-]+))?/g)];
       const d = steps.map((s): PathStep => (s[1] === "Z" ? ["Z"] : [s[1] as "M" | "L", X(Number(s[2])), Y(Number(s[3]))]));
       paths.push({ fill: ink(attr(tag, "fill")), stroke: ink(attr(tag, "stroke")), width: num(tag, "stroke-width") * k || 1, d, dash });
+    } else if (name === "circle") {
+      paths.push({ fill: ink(attr(tag, "fill")), stroke: ink(attr(tag, "stroke")), width: num(tag, "stroke-width") * k || 1, d: circleSteps(X(num(tag, "cx")), Y(num(tag, "cy")), num(tag, "r") * k), dash });
+    } else if (name !== "text") {
+      throw new Error(`a part of a drawing this does not read: ${name}`);
     } else {
       const size = num(tag, "font-size") * k;
       const anchor = attr(tag, "text-anchor");

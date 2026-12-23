@@ -785,8 +785,28 @@ function dashes(bits: readonly Stroke[], words: readonly Word[], bond: number, r
   return [...found.values()].map((f) => ({ a: f.a, b: f.b, order: Math.min(3, f.n) as 1 | 2 | 3 }));
 }
 
-/** How long the filled piece at a joint of lines is at most, in the lines' widths (`figureBond`). */
-const JOINT_PIECE = 1.3;
+/** How long the filled piece that rounds off a joint is at most, in the widths of the lines it joins, however narrow their corner. */
+const JOINT_PIECE = 2;
+/** At how many joints of a drawing such pieces lie at the least: at one alone they are no majority among its bonds, and may be wedges at a frame's corner. */
+const JOINTS_WITH_PIECES = 2;
+
+/**
+ * The filled pieces that round off a figure's joints, which are no wedges: a ring drawn alone has more of them than bonds. Each lies where two lines
+ * end and is short beside their width, and a drawing has them at joint after joint. A wedge with a thick line's end beside it - a bar, a band, a
+ * frame's corner - is a wedge.
+ */
+function jointPieces(shapes: Shapes): Set<Wedge> {
+  const found = shapes.wedges.flatMap((wedge) => {
+    const ends = shapes.strokes.flatMap((line) => {
+      const p = [line.a, line.b].find((q) => Math.min(dist(q, wedge.tip), dist(q, wedge.base)) <= line.w);
+      return p && dist(wedge.tip, wedge.base) <= JOINT_PIECE * line.w ? [{ wedge, p, width: line.w }] : [];
+    });
+    return ends.length > 1 ? [ends[0]] : [];
+  });
+  const joints: typeof found = [];
+  for (const f of found) if (!joints.some((j) => dist(j.p, f.p) <= f.width)) joints.push(f);
+  return new Set(joints.length < JOINTS_WITH_PIECES ? [] : found.map((f) => f.wedge));
+}
 
 /**
  * How long a figure's bonds are drawn, from the shapes its paths make and
@@ -819,10 +839,8 @@ export function figureBond(shapes: Shapes, letters: readonly FigureLetter[]): nu
   // (lines meeting, every one of them square - a frame, a graph's axes - and no wedge: no structure is drawn, no bond; a cyclobutane
   // drawn alone, a square, is so too)
   if (joined.length && !angled.length && !shapes.wedges.length) return 0;
-  // (a joint's filled piece, at a line's end and hardly longer than the line is wide, is no wedge and no bond's length: a ring drawn alone has
-  // more of them than bonds)
-  const piece = (w: Wedge) => shapes.strokes.some((s) => dist(w.tip, w.base) <= JOINT_PIECE * s.w && [s.a, s.b].some((e) => Math.min(dist(e, w.tip), dist(e, w.base)) <= s.w));
-  const lengths = [...(joined.length ? joined : shapes.strokes).map(len), ...shapes.wedges.filter((w) => !piece(w)).map((w) => dist(w.tip, w.base))].filter((l) => l <= most);
+  const pieces = jointPieces(shapes);
+  const lengths = [...(joined.length ? joined : shapes.strokes).map(len), ...shapes.wedges.filter((w) => !pieces.has(w)).map((w) => dist(w.tip, w.base))].filter((l) => l <= most);
   let found = bondLength(lengths, least);
   // (where every line of the length found meets the others only square - a frame's sides, round a graph or a part of the figure - it is
   // none: the length of the rest)
