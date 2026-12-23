@@ -2987,7 +2987,27 @@ that draws a molecule in 3D as a formula). Pure logic in
     longer C-N of an imidazole's N-C-N the NH's. The orders are weighed by
     `orderFromLength`, a ring's bond that differs between its Kekulé
     structures as one and a half. Where the lengths are alike too, one of
-    the ways is taken, the same each time.
+    the ways is taken, the same each time. A charge that a group alike
+    could as well have - on one of a citrate's two outer acids, with no
+    hydrogen in the file to tell them by - is said, with the atoms
+    (`chargesElsewhere`).
+  - *Lengths that disagree.* A SMILES of another compound with the same
+    skeleton fits a molecule without hydrogens as well as its own does:
+    benzene's on cyclohexane, a nitrile's on an amine. The lengths tell
+    (`lib/chem/lengthsOff.ts`): each bond between C, N, O and S has a range
+    for the order it is given and for what stands beside it, an amide's C-N
+    shorter than an amine's. Where one bond lies 0.10 angstroms or more
+    outside its range, or two lie 0.06 or more (`LENGTHS_DISAGREE`), the
+    orders are given all the same and the card says which ring or bond it
+    is, its length, and the order that length fits: the molecule may be
+    another compound than the SMILES's, or its coordinates may be rough
+    there. The bound is set by public entries' ligands: 6 of 103 were told
+    so with their own SMILES, all of them models with a bond no compound
+    has, and three in four SMILES of another compound were told. Not told:
+    a bond whose length lies between two orders, a ring with one or two
+    saturated atoms against its aromatic form where the lengths differ by
+    less than that (NADH and NAD+), and an amide against its imidic acid,
+    whose C-O and C-N are too nearly alike.
   - *Configurations.* A SMILES that writes them (`@`, `/`, `\`) is held
     against the molecule's coordinates, and one of another stereoisomer -
     the mirror image, an epimer, the other of a cis-trans pair - is
@@ -3004,9 +3024,11 @@ that draws a molecule in 3D as a formula). Pure logic in
     turn (`clearTurnAt`). The orders are given, and the card stays to say
     which atoms those are, by their names in the entry, and whether they
     lean to the opposite configuration from the SMILES's: the ligand in 3D
-    may then be another stereoisomer than the one named (`unclearSaid`).
+    may then be another stereoisomer than the one named
+    (`chem/ordersSaid.ts`, which has every sentence the card says of orders
+    it gave).
     Not compared: a metal's arrangement (`@SP`,
-    `@TB`, `@OH`), a centre with fewer than three neighbours other than
+    `@TB`, `@OH`), which the card says, a centre with fewer than three neighbours other than
     hydrogen (one marked for its deuterium), and an atropisomer's axis,
     which a SMILES has no mark for. Of two groups that differ
     in their bond orders alone, in a file without hydrogens - the CHO and
@@ -3020,23 +3042,47 @@ that draws a molecule in 3D as a formula). Pure logic in
     may. Orders and centres are then compared on the other atoms, the
     hydrogens that are there are kept, and the SMILES's word is taken for
     those that are not - carbons without the hydrogens the SMILES gives
-    them, with room left for them (`lacksSome`). One that is there and not
+    them, with room left for them (`lacksSome`). An N, O, S or P without a
+    hydrogen the SMILES gives it, in a molecule that shows some on such
+    atoms, is named by the card, all of them in one sentence (`barer`): the
+    file may leave them out, or the molecule be another tautomer or
+    protonated another way. A hydrogen that is there and not
     in the SMILES is refused, by its name and its atom's.
+  - *Unpaired electrons.* A radical's is written by a hydrogen fewer than
+    the atom has room for: the O of `CC1(C)CCCC(C)(C)N1[O]`, TEMPO. The atom
+    is given it, as one drawn from the SMILES is (`radicalWritten`), and so
+    no hydrogen is added there. A carbene's or a nitrene's two are taken as
+    a triplet, and the card says that the SMILES does not say whether they
+    are paired. An unpaired electron the SMILES does not write is taken
+    away, as a charge is.
   - *Bonds to the chain.* A sugar on an asparagine, an inhibitor on a
     serine: each bond out of the ligand is in place of a hydrogen or of a
     group that left. The atom may be written with a hydrogen there or
-    without, not with the OH that left.
+    without, not with the OH that left. A SMILES of the ligand as it was
+    before it reacted - an acrylamide's C=C, now bonded to a cysteine's
+    sulfur and as long as a single bond - is answered with that bond first,
+    and with the advice to write the ligand as it is bonded.
   - *Metals.* A pair lent (`->`) is a coordination bond, from its donor. A
     metal written as an ion apart, [Fe+2] beside a porphyrin of two [N-],
     is laid on the metal the molecule has bonded, and each of those bonds
-    is a coordination bond from the ligand's atom.
+    is a coordination bond from the ligand's atom, where it has a pair to
+    lend: a lone pair, or that of a double or triple bond between carbons.
+    A bond that distance alone gave another - the carbon of an acetate
+    whose two oxygens hold a sodium - is taken away, and the card says so;
+    two metals near each other stay bonded, and the card says that too.
+    Like metals of different charges written as ions apart, FeCl2 beside
+    FeCl3, have the higher charge where more anions are bonded, whatever
+    the order of the text (`statesLaid`); where the anions do not tell, the
+    first in the molecule has it, and the card says that the SMILES does
+    not say which is which.
   - *Refused*, the molecule as it was: the card says why - what cannot be
     read, by the sentence a SMILES has everywhere; other atoms, how many of
-    each; the same atoms joined in another way; other hydrogens; another
-    stereoisomer - and selects the characters that show it in its field.
+    each; the same atoms joined in another way; other hydrogens; a hydrogen
+    with two bonds, which a SMILES cannot give it; another
+    stereoisomer; coordinates that are no numbers - and selects the characters that show it in its field.
     Where a ligand has fewer atoms than its SMILES it says that the entry
     may lack some; or, where the one too many is an OH or a halogen and a
-    carbon of the ligand is bonded to a residue, to write the SMILES
+    carbon, phosphorus or sulfur of the ligand is bonded to a residue, to write the SMILES
     without it, by the names of the two atoms.
 - **How it is protonated** (the maintainer's decisions, 2026-10-21 and
   2026-10-22). Its orders known, a molecule without hydrogens has *Add

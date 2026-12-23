@@ -20,12 +20,13 @@ import { useEditor, useEditorStore, type EditorStore } from "../store";
 import type { Molecule3D } from "../store/types";
 import { blockOf, bondsAmong, hasHydrogens, ligandGroups, MOST_PERCEIVED, partOf, stillUnknown, withComponents, withOrders, withPartOrders } from "../utils/completeness";
 import { ordersFromGeometry } from "../../../../lib/chem/ordersFromGeometry";
-import { ordersFromSmiles as ordersOfSmiles, SmilesNotIts, type Unclear } from "../../../../lib/chem/ordersFromSmiles";
+import { ordersFromSmiles as ordersOfSmiles, SmilesNotIts } from "../../../../lib/chem/ordersFromSmiles";
 import { endedOnce, SmilesNotRead } from "../../../../lib/chem/smilesWhy";
 import { lacksHydrogens } from "../../../../lib/chem/skeleton";
 import { componentsNamed } from "../../../../lib/net/components";
 import { isWater } from "../../../../lib/chem/biopolymer";
 import { atomCalled, bondedOut, calledIn } from "./bondedOut";
+import { ordersSaid } from "./ordersSaid";
 
 /** What is asked of the plugin, and how long it may take, in ms. */
 const ORDERS_MS = 30_000;
@@ -102,10 +103,10 @@ export function useBondOrders() {
 
 /**
  * The bond orders of a molecule's ligand - the one `atom` is part of, for
- * a PDB entry; else all of it - and its atoms' charges, given from a SMILES
- * of it (lib/chem/ordersFromSmiles), as one undo step. Answers with what
- * the chemist is to know of them (`unclearSaid`: a configuration the
- * molecule's places do not show clearly), null where there is nothing.
+ * a PDB entry; else all of it - and its atoms' charges and unpaired
+ * electrons, given from a SMILES of it (lib/chem/ordersFromSmiles), as one
+ * undo step. Answers with what the chemist is to know of them
+ * (./ordersSaid), null where there is nothing.
  * Throws, changing nothing, where the SMILES cannot be read
  * (`SmilesNotRead`) or is not the ligand's (`SmilesNotIts`).
  */
@@ -132,41 +133,14 @@ export async function ordersFromSmiles(store: EditorStore, id: number, atom: num
       r.bonds.map((b) => b.order),
       r.charges,
       r.bonds.map((b) => b.a1),
+      r.radicals,
     );
     const left = (cur.biopolymer ? stillUnknown(cur) : []).filter((i) => !atoms.includes(i));
     const { unknownOrders: _was, ...rest } = withOrdersBy(next, atoms, "assigned");
     // (all of it given, or every ligand's: known now)
     return left.length ? { ...rest, bondOrders: "unknown", unknownOrders: left } : { ...rest, bondOrders: "assigned" };
   });
-  return unclearSaid(r.unclear, name, called);
-}
-
-/** Names as a sentence lists them: "C4", "C4 and C7", "C4, C7 and C9". */
-const listed = (names: readonly string[]) => (names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : names[0]);
-
-/**
- * What is said of the configurations a SMILES writes that the molecule's places do not show clearly: the orders are given - a centre that
- * lies nearly flat is no reason to refuse them - but the molecule in 3D may be another stereoisomer than the SMILES's. First those that
- * lean to the opposite one, said as such. Null where there are none.
- */
-export function unclearSaid(unclear: readonly Unclear[], name: (atom: number) => string, called: string): string | null {
-  if (!unclear.length) return null;
-  const bond = (x: Unclear) => x.kind === "double";
-  const other = `the opposite configuration from the SMILES's: ${called} in 3D may be another stereoisomer.`;
-  const taken = (many: boolean) => (many ? "they are taken as the SMILES writes them." : "it is taken as the SMILES writes it.");
-  const turned = "turned about half way between cis and trans in the coordinates";
-  const lines: [which: (x: Unclear) => boolean, said: (names: string, many: boolean) => string][] = [
-    [(x) => x.leans === "opposite" && !bond(x), (n, many) => `${n} ${many ? "are" : "is"} nearly flat in the coordinates, and ${many ? "lean" : "leans"} to ${other}`],
-    [(x) => x.leans === "opposite" && bond(x), (n, many) => `${n} ${many ? "are" : "is"} ${turned}, and ${many ? "lean" : "leans"} to ${other}`],
-    [(x) => x.leans === "written" && !bond(x), (n, many) => `${n} ${many ? "are" : "is"} nearly flat in the coordinates, which do not show ${many ? "their configurations" : "its configuration"} clearly: ${taken(many)}`],
-    [(x) => x.leans === "written" && bond(x), (n, many) => `${n} ${many ? "are" : "is"} ${turned}: ${taken(many)}`],
-    [(x) => x.leans === "neither", (n, many) => `the coordinates do not show the ${many ? "configurations" : "configuration"} of ${n}: ${taken(many)}`],
-  ];
-  const sentences = lines.flatMap(([which, said]) => {
-    const of = unclear.filter(which).map((x) => (bond(x) ? `the double bond ${x.atoms.map(name).join("=")}` : name(x.atoms[0])));
-    return of.length ? [said(listed(of), of.length > 1)] : [];
-  });
-  return ["The bond orders are given.", ...sentences.map((x) => x[0].toUpperCase() + x.slice(1))].join(" ");
+  return ordersSaid(r, name, called, round?.out);
 }
 
 /**

@@ -6,8 +6,9 @@ import { addMolecule3d, createWorkspaceDocument } from "../document";
 import type { Molecule3D } from "../store/types";
 import { stillUnknown } from "../utils/completeness";
 import type { Component } from "../../../../lib/chem/ccd";
-import { addHydrogensAsChosen, protonationOf } from "./protonate";
-import { canAddHydrogens, canAskDictionary, canGiveOrders, estimateOrders, hydrogensWaitForOrders, ordersFromDictionary, ordersFromSmiles, ordersRefused, perceiveOrders, unclearSaid } from "./bondOrders";
+import { byLengths } from "../../../../testing/byLengths";
+import { addHydrogensAsChosen, protonatedSpecies, protonationOf } from "./protonate";
+import { canAddHydrogens, canAskDictionary, canGiveOrders, estimateOrders, hydrogensWaitForOrders, ordersFromDictionary, ordersFromSmiles, ordersRefused, perceiveOrders } from "./bondOrders";
 
 /** The worker, as these tests have it answer: each request's answer by its name. */
 const answers: Record<string, (args: Record<string, unknown>) => unknown> = {};
@@ -221,6 +222,52 @@ describe("a molecule in 3D's bond orders, sought from its shape", () => {
     expect((await refusal("  CC(=O)[O-] ")).place).toEqual({ at: 6, length: 4 });
   });
 
+  it("from a SMILES with unpaired electrons: kept, and no hydrogen asked for in their place", async () => {
+    /** A molecule of a file without hydrogens, given a SMILES and then its hydrogens as its card starts: its unpaired electrons, how many hydrogens are asked for on each atom, and its multiplicity. */
+    const asRadical = async (atoms: string, bonds: string, smiles: string) => {
+      const { store, molecule } = editor({ ...byLengths(atoms, bonds), at: { x: 0, y: 0 }, bondOrders: "unknown" });
+      await ordersFromSmiles(store, molecule().id, null, smiles);
+      const p = protonationOf(molecule(), null)!;
+      const chosen = { forms: p.start, charges: new Map<number, number>() };
+      let hydrogens: unknown = null;
+      answers.add_hydrogens = (args) => {
+        hydrogens = args.hydrogens;
+        throw new Error("counted");
+      };
+      await addHydrogensAsChosen(store, p, chosen).catch(() => {});
+      const species = protonatedSpecies(p, chosen);
+      return { radicals: molecule().atoms.flatMap((a, i) => (a.radical ? [`${a.el}${i + 1} ${a.radical}`] : [])), hydrogens: (hydrogens as number[] | null)?.join(" "), multiplicity: "multiplicity" in species ? species.multiplicity : species.why };
+    };
+    // (TEMPO, and its hydroxylamine: one H on the O)
+    const tempo = ["C C C C C C C C N C O", "1-2:1.53 2-3:1.53 3-4:1.52 4-5:1.52 5-6:1.52 6-7:1.53 6-8:1.53 6-9:1.49 2-9:1.49 2-10:1.53 9-11:1.28"] as const;
+    expect(await asRadical(...tempo, "CC1(C)CCCC(C)(C)N1[O]")).toEqual({ radicals: ["O11 doublet"], hydrogens: "3 0 2 2 2 0 3 3 0 3 0", multiplicity: 2 });
+    expect(await asRadical(...tempo, "CC1(C)CCCC(C)(C)N1O")).toEqual({ radicals: [], hydrogens: "3 0 2 2 2 0 3 3 0 3 1", multiplicity: 1 });
+    // (trityl: none on the carbon between the three rings)
+    const ring = (from: number) => [0, 1, 2, 3, 4, 5].map((k) => `${from + k}-${from + ((k + 1) % 6)}:1.40`).join(" ");
+    expect(await asRadical(Array.from({ length: 19 }, () => "C").join(" "), `1-2:1.45 1-8:1.45 1-14:1.45 ${ring(2)} ${ring(8)} ${ring(14)}`, "[C](c1ccccc1)(c2ccccc2)c3ccccc3")).toEqual({ radicals: ["C1 doublet"], hydrogens: "0 0 1 1 1 1 1 0 1 1 1 1 1 0 1 1 1 1 1", multiplicity: 2 });
+    // (an N-heterocyclic carbene: none on the carbon between the nitrogens; nitric oxide; superoxide; dimethylaminyl)
+    expect(await asRadical("C N C C N C C", "1-2:1.36 2-3:1.39 3-4:1.34 4-5:1.39 5-1:1.36 2-6:1.46 5-7:1.46", "[C]1N(C)C=CN1C")).toEqual({ radicals: ["C1 triplet"], hydrogens: "0 0 1 1 0 3 3", multiplicity: 3 });
+    expect(await asRadical("N O", "1-2:1.15", "[N]=O")).toEqual({ radicals: ["N1 doublet"], hydrogens: "0 0", multiplicity: 2 });
+    expect(await asRadical("O O", "1-2:1.33", "[O-][O]")).toMatchObject({ radicals: ["O2 doublet"], hydrogens: "0 0", multiplicity: 2 });
+    expect(await asRadical("C N C", "1-2:1.45 2-3:1.45", "C[N]C")).toEqual({ radicals: ["N2 doublet"], hydrogens: "3 0 3", multiplicity: 2 });
+  });
+
+  it("from a SMILES without an unpaired electron, on a molecule that had one: the SMILES's word, as for a charge", async () => {
+    const { store, molecule } = editor({ atoms: [{ el: "C", x: 0, y: 0, z: 0 }, { el: "O", x: 1.42, y: 0, z: 0, radical: "doublet" }], bonds: [{ a1: 0, a2: 1, order: 1 }], at: { x: 0, y: 0 }, bondOrders: "unknown" });
+    await ordersFromSmiles(store, molecule().id, null, "CO");
+    expect(molecule().atoms).toEqual([{ el: "C", x: 0, y: 0, z: 0 }, { el: "O", x: 1.42, y: 0, z: 0 }]);
+  });
+
+  it("from a SMILES, a bond that distance alone gave a metal: taken away, one undo step with the rest", async () => {
+    // (sodium acetate, the sodium held by both oxygens and near the carbon between them)
+    const { doc, store, molecule } = editor({ ...byLengths("C C O O Na", "1-2:1.51 2-5:2.69 2-3:1.25 2-4:1.26 3-5:2.35 4-5:2.36"), at: { x: 0, y: 0 }, bondOrders: "unknown" });
+    expect(await ordersFromSmiles(store, molecule().id, null, "CC(=O)[O-].[Na+]")).toBe("The bond orders are given. C2 lies near Na5, and has no electron pair to lend it: the two are not bonded.");
+    expect(molecule().bonds).toEqual([{ a1: 0, a2: 1, order: 1 }, { a1: 1, a2: 2, order: 2 }, { a1: 1, a2: 3, order: 1 }, { a1: 2, a2: 4, order: 9 }, { a1: 3, a2: 4, order: 9 }]);
+    expect(molecule().atoms.map((a) => a.charge ?? 0)).toEqual([0, 0, 0, -1, 1]);
+    doc.undo();
+    expect(molecule().bonds.length).toBe(6);
+  });
+
   /** Two residues of a chain, and an amine whose carbon lies `up` angstroms off the plane of its methyl, its nitrogen and its CH2OH: in one residue, or its CH2OH in another - bonded, where `to` says so, to the second residue. */
   const amine = (up: number, { two = false, to = null as string | null, more = [] as { el: string; on: string }[] } = {}): Omit<Molecule3D, "id"> => {
     const names = ["C3B", "C1", "N2", "C4", "O4"];
@@ -259,34 +306,6 @@ describe("a molecule in 3D's bond orders, sought from its shape", () => {
     expect(await Promise.all([one, other].map((x) => given(amine(0.5), x).then(String, () => "refused"))).then((x) => x.sort())).toEqual(["null", "refused"]);
     // (a ligand of two residues: by its residue too)
     expect(await given(amine(0, { two: true }), one)).toMatch(/configuration of C3B of LIG 101 \(A\): it is/);
-  });
-
-  it("what is said of several places at once, each kind in its own sentence", () => {
-    const name = (k: number) => `C${k}`;
-    const said = unclearSaid(
-      [
-        { kind: "centre", atoms: [1], leans: "written" },
-        { kind: "centre", atoms: [2], leans: "opposite" },
-        { kind: "double", atoms: [3, 4], leans: "opposite" },
-        { kind: "allene", atoms: [5], leans: "opposite" },
-        { kind: "centre", atoms: [6], leans: "written" },
-        { kind: "double", atoms: [7, 8], leans: "written" },
-        { kind: "double", atoms: [9, 10], leans: "neither" },
-        { kind: "centre", atoms: [11], leans: "neither" },
-        { kind: "centre", atoms: [12], leans: "written" },
-      ],
-      name,
-      "the molecule",
-    );
-    expect(said!.split(/(?<=\.) /)).toEqual([
-      "The bond orders are given.",
-      "C2 and C5 are nearly flat in the coordinates, and lean to the opposite configuration from the SMILES's: the molecule in 3D may be another stereoisomer.",
-      "The double bond C3=C4 is turned about half way between cis and trans in the coordinates, and leans to the opposite configuration from the SMILES's: the molecule in 3D may be another stereoisomer.",
-      "C1, C6 and C12 are nearly flat in the coordinates, which do not show their configurations clearly: they are taken as the SMILES writes them.",
-      "The double bond C7=C8 is turned about half way between cis and trans in the coordinates: it is taken as the SMILES writes it.",
-      "The coordinates do not show the configurations of the double bond C9=C10 and C11: they are taken as the SMILES writes them.",
-    ]);
-    expect(unclearSaid([], name, "the molecule")).toBeNull();
   });
 
   it("from a SMILES, a ligand bonded to a residue, or with a hydrogen here and there: by what it is bonded to, and by their names", async () => {

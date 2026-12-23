@@ -8,13 +8,14 @@
  * unsaturated or have a pair to lend, a double bond by whether a pair is lent to it. How far it lies outside them, towards another order, is
  * what is measured (`off`); a bond longer than a single bond, or shorter than a triple one, is no other order's. Told are the lengths
  * between carbon, nitrogen, oxygen and sulfur (`USUAL`'s pairs); not a bond to a metal, to a halogen, nor phosphorus's and a sulfur's to
- * oxygen or nitrogen, whose lengths hardly say an order. Pure.
+ * oxygen or nitrogen, whose lengths hardly say an order. An atom with an unpaired electron is one others lend a pair to: a nitroxide's N-O is
+ * shorter than a single bond. Pure.
  */
 import { AROMATIC } from "./perception/aromatic";
 import { smallestRings } from "./perception/rings";
 
-/** An atom: its element, where it stands, and its formal charge. */
-type At = { el: string; x: number; y: number; z: number; charge?: number };
+/** An atom: its element, where it stands, its formal charge, and whether it has an unpaired electron. */
+type At = { el: string; x: number; y: number; z: number; charge?: number; radical?: unknown };
 /** A bond by its atoms' places; `order` 1, 2, 3, or AROMATIC where it is single in some Kekulé structures and double in others. Any other is not told. */
 type Bond = { a: number; b: number; order: number };
 
@@ -63,7 +64,7 @@ export function lengthsOff(atoms: readonly At[], bonds: readonly Bond[]): Length
   }
   const charge = (i: number) => atoms[i].charge ?? 0;
   const many = (order: number) => order === 2 || order === 3 || order === AROMATIC;
-  const unsaturated = atoms.map((a, i) => (a.el !== "S" && near[i].some((e) => many(e.order))) || (a.el === "C" && charge(i) > 0));
+  const unsaturated = atoms.map((a, i) => (a.el !== "S" && near[i].some((e) => many(e.order))) || (a.el === "C" && charge(i) > 0) || !!a.radical);
   const inLine = near.map((all) => all.some((e) => e.order === 3) || all.filter((e) => e.order === 2).length > 1);
   const lends = atoms.map((a, i) => charge(i) < 0 || (LENDS.has(a.el) && charge(i) === 0 && !near[i].some((e) => many(e.order))));
   const beside = (a: number, b: number): Beside => {
@@ -99,7 +100,7 @@ export function lengthsOff(atoms: readonly At[], bonds: readonly Bond[]): Length
  * How far off lengths must be to say that the molecule may be another compound, in angstroms: one bond by `one`, or two by `two`.
  */
 export type Bound = { one: number; two: number };
-export const LENGTHS_DISAGREE: Bound = { one: 0.08, two: 0.05 };
+export const LENGTHS_DISAGREE: Bound = { one: 0.1, two: 0.06 };
 
 /** A ring whose lengths are another's: its atoms, in order round it; the order all its bonds are given, and the one that all which disagree fit - null, where they are several. */
 export type RingOff = { atoms: number[]; given: Told | null; fits: Told | null };

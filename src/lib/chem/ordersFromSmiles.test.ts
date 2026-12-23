@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { ordersFromSmiles, SmilesNotIts, type OrdersAtom, type OrdersBond, type Round } from "./ordersFromSmiles";
 import { SmilesNotRead } from "./smilesWhy";
+import { byLengths, placed } from "../../testing/byLengths";
+import { disagreement } from "./lengthsOff";
 
 /**
  * A structure written by hand, as a chemist writes it: its atoms, each with its hydrogens and charge ("NH3+", "O-"), and its bonds by
@@ -27,26 +29,6 @@ function written(atoms: string, bonds: string): Written {
 /** The elements' covalent radii, in angstroms (B. Cordero et al., Dalton Trans. 2008, 2832-2838), and about how much shorter a bond of more than one pair is. */
 const RADIUS: Record<string, number> = { H: 0.31, B: 0.84, C: 0.76, N: 0.71, O: 0.66, F: 0.57, P: 1.07, S: 1.05, Cl: 1.02, Fe: 1.32, Ni: 1.24, Zn: 1.22, Pt: 1.36, Mg: 1.41 };
 const SHORTER: Record<string, number> = { "-": 0, ">": 0, ":": 0.13, "=": 0.2, "#": 0.34 };
-
-/** Points with these distances between those bonded, the rest kept apart: found from where they are set down, the same each time. */
-function placed(n: number, lengths: readonly { a: number; b: number; d: number }[]): { x: number; y: number; z: number }[] {
-  const p = Array.from({ length: n }, (_, i) => [Math.cos(i * 2.4) * (1 + i * 0.35), Math.sin(i * 2.4) * (1 + i * 0.35), Math.sin(i * 1.7)]);
-  const bonded = new Set(lengths.flatMap(({ a, b }) => [a * n + b, b * n + a]));
-  const move = (i: number, j: number, to: number, by: number) => {
-    const v = p[i].map((x, k) => x - p[j][k]);
-    const d = Math.hypot(...v) || 1e-6;
-    v.forEach((x, k) => {
-      const step = (by * (to - d) * x) / d;
-      p[i][k] += step;
-      p[j][k] -= step;
-    });
-  };
-  for (let round = 0; round < 700; round++) {
-    if (round < 400) for (let i = 0; i < n; i++) for (let j = 0; j < i; j++) if (!bonded.has(i * n + j) && Math.hypot(p[i][0] - p[j][0], p[i][1] - p[j][1], p[i][2] - p[j][2]) < 2.3) move(i, j, 2.3, 0.08);
-    for (const { a, b, d } of lengths) move(a, b, d, 0.45);
-  }
-  return p.map(([x, y, z]) => ({ x, y, z }));
-}
 
 /** `w` as a file of coordinates gives it: its atoms backwards, each bond single and turned round, no charge; its hydrogens as atoms, or left out. `at`, where each of its atoms went. */
 function asFile(w: Written, hydrogens: "all" | "polar" | "none"): { atoms: OrdersAtom[]; bonds: OrdersBond[]; at: number[] } {
@@ -93,6 +75,9 @@ function expectAsWritten(w: Written, smiles: string, hydrogens: "all" | "polar" 
       total[b] += order;
     }
   });
+  // (nothing is said against a structure's own SMILES: its lengths, its hydrogens, its metals)
+  expect(disagreement(got.lengths), where).toBeNull();
+  expect([got.bare, got.states, got.leftOut, got.contacts, got.radicals.filter(Boolean)], where).toEqual([[], [], [], [], []]);
   // (the bonds to hydrogen, after them: single, and no charge on it)
   for (const b of got.bonds.slice(w.bonds.length)) expect(b.order).toBe(1);
   file.atoms.forEach((x, i) => x.el === "H" && expect(got.charges[i]).toBe(0));
@@ -270,6 +255,44 @@ describe("bonds to a metal", () => {
     const got = ordersFromSmiles(file.atoms, file.bonds, "CC(=O)[O-].[Mg+2]");
     expect(got.charges[file.at[4]]).toBe(2);
     expect(got.bonds.map((b) => b.order)).toEqual([1, 2, 1]);
+  });
+
+  it("like metals of different charges, written as ions apart: by the anions bonded to each, and else the first in the molecule, whatever the order of the text", () => {
+    const charges = (atoms: string, bonds: string, smiles: string) => {
+      const f = byLengths(atoms, bonds);
+      const r = ordersFromSmiles(f.atoms, f.bonds, smiles);
+      return { charges: r.charges.join(" "), told: r.states.length === 0 };
+    };
+    for (const smiles of ["[Fe+2].[Fe+3].[Cl-].[Cl-].[Cl-].[Cl-].[Cl-]", "[Fe+3].[Fe+2].[Cl-].[Cl-].[Cl-].[Cl-].[Cl-]", "[Cl-].[Cl-].[Fe+3].[Cl-].[Fe+2].[Cl-].[Cl-]"]) {
+      // (FeCl2 and FeCl3 side by side, either first; one chloride between two irons of two chlorides each; two bare ions)
+      expect(charges("Fe Cl Cl Fe Cl Cl Cl", "1-2:2.2 1-3:2.2 4-5:2.2 4-6:2.2 4-7:2.2", smiles), smiles).toEqual({ charges: "2 -1 -1 3 -1 -1 -1", told: true });
+      expect(charges("Fe Cl Cl Cl Fe Cl Cl", "1-2:2.2 1-3:2.2 1-4:2.2 5-6:2.2 5-7:2.2", smiles), smiles).toEqual({ charges: "3 -1 -1 -1 2 -1 -1", told: true });
+      expect(charges("Fe Cl Cl Cl Fe Cl Cl", "1-2:2.2 1-3:2.2 1-4:2.4 4-5:2.4 5-6:2.2 5-7:2.2", smiles), smiles).toEqual({ charges: "3 -1 -1 -1 2 -1 -1", told: false });
+      expect(charges("Cl Cl Fe Fe Cl Cl Cl", "", smiles), smiles).toEqual({ charges: "-1 -1 3 2 -1 -1 -1", told: false });
+    }
+    // (an acetate on one, two on the other, each by its two oxygens: one anion, two; alike charges, nothing to tell)
+    const acetate = (n: number, to: number) => `${n}-${n + 1}:1.51 ${n + 1}-${n + 2}:1.26 ${n + 1}-${n + 3}:1.26 ${n + 2}-${to}:2.0 ${n + 3}-${to}:2.0`;
+    const three = ["Cu Cu C C O O C C O O C C O O", [acetate(3, 1), acetate(7, 2), acetate(11, 2)].join(" ")] as const;
+    expect(charges(...three, "[Cu+2].[Cu+].CC(=O)[O-].CC(=O)[O-].CC(=O)[O-]")).toMatchObject({ charges: expect.stringMatching(/^1 2 /), told: true });
+    expect(charges(...three, "[Cu+].[Cu+2].CC(=O)[O-].CC(=O)[O-].CC(=O)[O-]")).toMatchObject({ charges: expect.stringMatching(/^1 2 /), told: true });
+    expect(charges(...three, "[Cu+2].[Cu+2].CC(=O)[O-].CC(=O)[O-].CC(=O)[O-]").told).toBe(true);
+  });
+
+  it("what an atom near a metal lends it: a lone pair, a double bond's between carbons; one with neither is not bonded", () => {
+    const bonds = (atoms: string, given: string, smiles: string) => {
+      const f = byLengths(atoms, given);
+      const r = ordersFromSmiles(f.atoms, f.bonds, smiles);
+      return { orders: r.bonds.map((b) => `${b.a1 + 1}-${b.a2 + 1}:${b.order}`).join(" "), out: r.leftOut.map((x) => `${x.atom + 1} of ${x.metal + 1}`) };
+    };
+    // (sodium borohydride by its boron; ethene on platinum; a cyclopentadienide's five carbons; an N-heterocyclic carbene; methyllithium; carbon monoxide)
+    expect(bonds("Na B H H H H", "1-2:2.6 2-3:1.2 2-4:1.2 2-5:1.2 2-6:1.2", "[Na+].[BH4-]")).toEqual({ orders: "1-2:0 2-3:1 2-4:1 2-5:1 2-6:1", out: ["2 of 1"] });
+    expect(bonds("Pt C C", "1-2:2.1 1-3:2.1 2-3:1.40", "[Pt].C=C")).toEqual({ orders: "2-1:9 3-1:9 2-3:2", out: [] });
+    expect(bonds("Tl C C C C C", "1-2:2.7 1-3:2.7 1-4:2.7 1-5:2.7 1-6:2.7 2-3:1.41 3-4:1.41 4-5:1.41 5-6:1.41 6-2:1.41", "[Tl+].c1ccc[cH-]1").orders).toMatch(/^2-1:9 3-1:9 4-1:9 5-1:9 6-1:9 /);
+    const carbene = byLengths("Ag C N C C N C C", "1-2:2.1 2-3:1.36 3-4:1.39 4-5:1.34 5-6:1.39 6-2:1.36 3-7:1.46 6-8:1.46");
+    const silver = ordersFromSmiles(carbene.atoms, carbene.bonds, "[Ag+].[C]1N(C)C=CN1C");
+    expect([silver.bonds[0], silver.radicals.filter(Boolean)]).toEqual([{ a1: 1, a2: 0, order: 9 }, []]);
+    expect(bonds("Li C", "1-2:2.1", "[Li+].[CH3-]")).toEqual({ orders: "2-1:9", out: [] });
+    expect(bonds("Ni C O", "1-2:1.8 2-3:1.14", "[Ni].[C-]#[O+]")).toEqual({ orders: "2-1:9 2-3:3", out: [] });
   });
 
   it("a bond to a metal in the SMILES that the molecule has not is refused", () => {
@@ -477,6 +500,10 @@ describe("a ligand with fewer atoms than its SMILES", () => {
     // (two groups of two kinds: which bond took the place of which, nothing says)
     expect(says("OC1CCCC(Cl)O1", two)).toMatch(/The entry may lack atoms of the ligand: write the SMILES of those it has$/);
     expect(ordersFromSmiles(ring.atoms, ring.bonds, "C1CCCCO1", "the ligand", { out: held, name: String }).charges.every((q) => q === 0)).toBe(true);
+    // (a phosphate's P, or a sulfonyl's S, on a serine: as a carbon)
+    const ser = [{ atom: 0, to: "OG of SER 195 (A)" }];
+    expect(says("OP(=O)(O)OCC", ser, byLengths("P O O O C C", "1-2:1.48 1-3:1.50 1-4:1.60 4-5:1.43 5-6:1.52"))).toBe("the SMILES is not the ligand's: it has 4 O, the ligand 3 O. P1 is bonded to OG of SER 195 (A): write the SMILES without the OH that this bond replaced");
+    expect(says("CS(=O)(=O)F", ser, byLengths("S O O C", "1-2:1.44 1-3:1.44 1-4:1.77"))).toMatch(/S1 is bonded to OG of SER 195 \(A\): write the SMILES without the F that this bond replaced$/);
   });
 
   it("else that the entry may lack atoms - but not where the ligand has some that the SMILES has not", () => {
@@ -899,6 +926,48 @@ describe("a SMILES that is not taken", () => {
     expect(refusal("CCN").message).toBe("the SMILES is not the molecule's: it has 1 N and no O, the molecule no N and 1 O");
     expect(refusal("CC(F)(Cl)[Na]").message).toBe("the SMILES is not the molecule's: it has 1 F, 1 Cl, 1 Na and no O, the molecule no F, no Cl, no Na and 1 O");
     expect(refusal("CCO*").message).toMatch(/it has 1 \*, the molecule no \*/);
+  });
+
+  it("one that writes a hydrogen where the molecule has none, or cannot write the molecule's", () => {
+    const why = (atoms: string, bonds: string, smiles: string) => {
+      const f = byLengths(atoms, bonds);
+      try {
+        ordersFromSmiles(f.atoms, f.bonds, smiles);
+        return null;
+      } catch (e) {
+        return (e as Error).message;
+      }
+    };
+    // (diborane, and the bifluoride ion; water with a hydrogen that has no bond; a hydride of cobalt, written apart from it)
+    expect(why("B B H H H H H H", "1-3:1.33 2-3:1.33 1-4:1.33 2-4:1.33 1-5:1.19 1-6:1.19 2-7:1.19 2-8:1.19", "B.B")).toBe("H3 is bonded to B1 and to B2 in the molecule, and a SMILES gives a hydrogen one bond only. If one of them is only a close contact, delete it; if not, no SMILES can give the bond orders of the molecule");
+    expect(why("F H F", "1-2:1.14 2-3:1.14", "[F-].F")).toBe("H2 is bonded to F1 and to F3 in the molecule, and a SMILES gives a hydrogen one bond only. If one of them is only a close contact, delete it; if not, no SMILES can give the bond orders of the molecule");
+    expect(why("O H H", "1-2:0.96", "O")).toBe("H3 is bonded to nothing in the molecule, and every hydrogen of the SMILES to an atom. Add its bond, or write it apart in the SMILES: [H+], [H-] or [H]");
+    expect(why("Co H", "1-2:1.5", "[Co+].[H-]")).toBe("the SMILES has a hydrogen by itself, and the molecule has each on an atom. Write it on the atom it is bonded to: a hydride as [CoH] or [AlH4-]");
+    expect(why("Co H", "1-2:1.5", "[CoH]")).toBeNull();
+    // (other atoms too: told by those)
+    expect(why("Co H", "1-2:1.5", "[Ni+].[H-]")).toMatch(/^the SMILES is not the molecule's: it has 1 Ni/);
+  });
+
+  it("a molecule whose coordinates are no numbers: refused at once, by its first atom that has none", () => {
+    const at = (x: number) => ({ x, y: x, z: x });
+    expect(() => ordersFromSmiles([{ el: "C", ...at(0) }, { el: "O", ...at(Infinity) }], [{ a1: 0, a2: 1 }], "CO")).toThrow("O2 of the molecule has no place: its coordinates are no numbers");
+    expect(() => ordersFromSmiles([{ el: "C", ...at(NaN) }, { el: "O", ...at(0) }], [{ a1: 0, a2: 1 }], "CO")).toThrow("C1 of the molecule has no place: its coordinates are no numbers");
+  });
+
+  it("very many molecules alike but for their hydrogens, those on carbon left out of the file: each by its own", () => {
+    // (as many methylamines as methylammoniums: more than are tried each on each)
+    const n = 35;
+    const atoms: OrdersAtom[] = [];
+    const bonds: OrdersBond[] = [];
+    for (let k = 0; k < 2 * n; k++) {
+      const c = atoms.push({ el: "C", x: 5 * k, y: 0, z: 0 }) - 1;
+      atoms.push({ el: "N", x: 5 * k + 1.47, y: 0, z: 0 });
+      bonds.push({ a1: c, a2: c + 1 });
+      for (let h = 0; h < (k < n ? 2 : 3); h++) bonds.push({ a1: c + 1, a2: atoms.push({ el: "H", x: 5 * k + 1.8, y: Math.cos(h * 2.1), z: Math.sin(h * 2.1) }) - 1 });
+    }
+    const smiles = [...Array.from({ length: n }, () => "C[NH3+]"), ...Array.from({ length: n }, () => "CN")].join(".");
+    const { charges } = ordersFromSmiles(atoms, bonds, smiles);
+    expect(atoms.flatMap((a, i) => (a.el === "N" ? [charges[i]] : []))).toEqual([...Array.from({ length: n }, () => 0), ...Array.from({ length: n }, () => 1)]);
   });
 
   it("one whose atoms are joined in another way", () => {

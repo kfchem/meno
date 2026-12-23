@@ -79,6 +79,12 @@ function classesOf(graphs: readonly [MatchGraph, MatchGraph], nears: readonly [N
   }
 }
 
+/** Each atom's class in a structure by itself: atoms of one class stand alike in it, as far as their kinds and their neighbours', and theirs, tell. */
+export function alikeIn(g: MatchGraph): number[] {
+  const near = nearOf(g);
+  return classesOf([g, g], [near, near])[0];
+}
+
 /** Every run of atoms, each bonded to the next and none twice, whose classes are `of` in turn. */
 function runsLike(of: readonly number[], classes: readonly number[], near: Near): number[][] {
   let runs = classes.flatMap((c, i) => (c === of[0] ? [[i]] : []));

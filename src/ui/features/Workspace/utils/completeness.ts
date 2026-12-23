@@ -15,6 +15,8 @@ import { readMolfile } from "../../../../lib/chem/ctfile";
 import { chainRuns, isWater } from "../../../../lib/chem/biopolymer";
 import { metal } from "../../../../lib/chem/perception/elements";
 import type { Component } from "../../../../lib/chem/ccd";
+import { NO_BOND } from "../../../../lib/chem/ordersFromSmiles";
+import type { Radical } from "../../../../lib/chem/perception/hydrogens";
 import type { Molecule3D } from "../store/types";
 
 /** What a molecule says of what its file leaves out, on the canvas and in a picture of it. */
@@ -256,24 +258,29 @@ export function withOrders(m: Molecule3D, atoms: readonly number[], molblock: st
  * molecule's bonds between two of them in turn; `charges`, each atom's in
  * turn; and, where it matters which of a bond's two atoms is its first - the
  * one that lends a coordination bond's pair - `first`, by its place in
- * `atoms`, bond by bond. Its other bonds and atoms as they were.
+ * `atoms`, bond by bond. A bond given the order `NO_BOND` is taken away.
+ * `radicals`, each atom's unpaired electrons in turn, where they are given.
+ * Its other bonds and atoms as they were.
  */
-export function withPartOrders(m: Molecule3D, atoms: readonly number[], orders: readonly number[], charges: readonly number[], first?: readonly number[]): Molecule3D {
+export function withPartOrders(m: Molecule3D, atoms: readonly number[], orders: readonly number[], charges: readonly number[], first?: readonly number[], radicals?: readonly (Radical | undefined)[]): Molecule3D {
   const at = new Map(atoms.map((a, k) => [a, k]));
   let k = 0;
-  const bonds = m.bonds.map((b) => {
-    if (!at.has(b.a1) || !at.has(b.a2)) return b;
+  const bonds = m.bonds.flatMap((b) => {
+    if (!at.has(b.a1) || !at.has(b.a2)) return [b];
     const order = orders[k];
     const lent = first && atoms[first[k]] === b.a2;
     k++;
-    if (lent) return { ...b, a1: b.a2, a2: b.a1, order };
-    return order === b.order ? b : { ...b, order };
+    if (order === NO_BOND) return [];
+    if (lent) return [{ ...b, a1: b.a2, a2: b.a1, order }];
+    return [order === b.order ? b : { ...b, order }];
   });
   const atomsNow = m.atoms.map((a, i) => {
     const k = at.get(i);
-    if (k == null || charges[k] === (a.charge ?? 0)) return a;
-    const { charge: _was, ...rest } = a;
-    return charges[k] ? { ...rest, charge: charges[k] } : rest;
+    if (k == null) return a;
+    const radical = radicals ? radicals[k] : a.radical;
+    if (charges[k] === (a.charge ?? 0) && radical === a.radical) return a;
+    const { charge: _charge, radical: _radical, ...rest } = a;
+    return { ...rest, ...(charges[k] ? { charge: charges[k] } : {}), ...(radical ? { radical } : {}) };
   });
   return { ...m, atoms: atomsNow, bonds };
 }
