@@ -251,7 +251,7 @@ describe("an equilibrium's lines of two lengths", () => {
       const forward = arrowPieces(from, to, { kind: "equilibrium", full, longer: "forward" }, plain);
       expect(above(forward)).toEqual(above(even));
       // (its head, back to the tail - the last drawn: the same outline, 2 along)
-      expect(forward.at(-1)).toEqual(even.at(-1)!.map((p) => ({ x: expect.closeTo(p.x + 2, 9), y: expect.closeTo(p.y, 9) })));
+      expect(forward[forward.length - 1]).toEqual(even[even.length - 1].map((p) => ({ x: expect.closeTo(p.x + 2, 9), y: expect.closeTo(p.y, 9) })));
     }
   });
 
@@ -273,7 +273,7 @@ describe("an equilibrium's lines of two lengths", () => {
       const pieces = arrowPieces(from, to, { kind: "equilibrium", corners, longer }, plain);
       // (its far end's two corners, the line's middle between them)
       const [, , p, q] = pieces[1];
-      return { tip: pieces.at(-1)![0].x, far: (p.x + q.x) / 2, turns: Math.max(...pieces[1].map((p) => p.y)) };
+      return { tip: pieces[pieces.length - 1][0].x, far: (p.x + q.x) / 2, turns: Math.max(...pieces[1].map((p) => p.y)) };
     };
     const [even, short] = [back(), back("forward")];
     // (its stretches are straight and alike either side of the corner, so that it is three fifths as far from the corner each way)
