@@ -14,9 +14,9 @@ import { openCentresAmong, smilesSaid, withoutStereoOpen, type SmilesDrawn, type
 import { leftOutSaid } from "./utils/readNotes";
 import { PICTURE_NOT_COPIED, PICTURE_NOT_MADE, pictureItems } from "./picture";
 import { SolidsNotDrawn } from "../../../lib/chem/layout2d";
-import type { EditorStore } from "./store";
+import { pageSince, type EditorStore } from "./store";
 import type { Drawn } from "./store/types";
-import { partTaken } from "./utils/partTaken";
+import { partTaken, stillAsTaken } from "./utils/partTaken";
 import { centredAt, clipItems, drawsPicture, hasFlow, pastePlace, type PastesAt } from "./utils/copyPaste";
 import { pictureOnClipboard, picturePng, pictureToAdd } from "./utils/pictures";
 
@@ -26,6 +26,8 @@ type Pt = { x: number; y: number };
 export const NOTHING_TO_COPY = "Nothing to copy: select something, or point at a structure.";
 /** What a cut says likewise. */
 export const NOTHING_TO_CUT = "Nothing to cut: select something, or point at a structure.";
+/** What a cut says where what it was to take was changed while its copy was being made: the clipboard does not hold it as it is. */
+export const CHANGED_NOT_CUT = "Nothing was cut: what was to be cut changed while it was being copied. Cut it again.";
 
 /**
  * Copy, cut and paste, for the keys and the menu alike.
@@ -94,8 +96,10 @@ export function useClipboardActions(
     return partTaken(store.getState(), only);
   }, [store]);
 
-  // (which copy was begun last - a copy, a SMILES, a picture: one begun before it, done later, writes nothing over it)
+  // (which copy was begun last - a copy, a SMILES, a picture: one begun before it, done later, writes nothing over it - and whether that
+  //  last one came onto the clipboard)
   const begun = useRef(0);
+  const last = useRef<Promise<boolean>>(Promise.resolve(false));
   const copyNow = useCallback(async (only?: number) => {
     if (busy()) return false;
     const taken = part(only);
@@ -138,8 +142,8 @@ export function useClipboardActions(
       // (a text's sheet alone: its words too, for other programs)
       const lone = !p.atoms.length && !p.molecules3d?.length && !hasFlow(p) && !p.pictures?.length && !p.pdfs?.length && !p.captions?.length && p.sheets?.length === 1 ? p.sheets[0] : null;
       const words: ClipItem[] = lone ? [{ flavor: "text", text: lone.text }] : [];
-      // (a copy begun since: the clipboard is that one's)
-      if (mine !== begun.current) return true;
+      // (a copy begun since: the clipboard is that one's - where it came to be written)
+      if (mine !== begun.current) return last.current;
       await writeClipboard([...clipItems(p), ...words, ...pictures]).catch(async (e: unknown) => {
         // pictures the system took none of are left out, not the structure - and said, as nothing else shows it till a paste
         // (one of them refused is left out by the app, the others kept: clipboard.rs `put_each`)
@@ -155,13 +159,27 @@ export function useClipboardActions(
     }
   }, [part, busy, onError, store]);
   // (what is selected now, put on the clipboard once its pictures are drawn: a paste meanwhile waits for it)
-  const copy = useCallback((only?: number) => copying(() => copyNow(only)), [copyNow]);
+  const copy = useCallback(
+    (only?: number) =>
+      copying(() => {
+        const before = begun.current;
+        const made = copyNow(only);
+        if (begun.current !== before) last.current = made;
+        return made;
+      }),
+    [copyNow],
+  );
 
   const cut = useCallback(async (only?: number) => {
     if (busy()) return;
+    const was = store.getState();
     const taken = part(only);
     if (!taken) return onError(NOTHING_TO_CUT);
     if (!(await copy(only))) return;
+    // (only what the clipboard was given goes: changed meanwhile, it stays, and is said to; gone already, there is nothing to take)
+    const still = stillAsTaken(was, pageSince(was, store.getState()), only);
+    if (still === "changed") onError(CHANGED_NOT_CUT);
+    if (still !== "same") return;
     // what was copied is what goes: the selection, or the structure, and
     // the arrows and pluses that went with it, and the molecules in 3D
     // (a bond selected alone goes alone, as Delete takes it: its two atoms, copied with it, stay - utils/partTaken `cut`)
@@ -233,7 +251,6 @@ export function useClipboardActions(
       copying(async () => {
         const p = part()?.part;
         if (!p?.atoms.length) return;
-        ++begun.current;
         try {
           // (a reaction as a reaction SMILES - never its molecules as one mixture; one it cannot be, said why)
           // (a metal whose ligands are not stated has no composition a SMILES could write: said, nothing written for it - lib/chem/ligandsNotStated)
@@ -253,7 +270,15 @@ export function useClipboardActions(
             return;
           }
           // (the text Meno writes of the drawing, the structures table's: chem/drawnSmiles)
-          await writeClipboard([{ flavor: "text", text: reaction ? reaction.smiles : drawnSmiles(p) }]);
+          const text = reaction ? reaction.smiles : drawnSmiles(p);
+          // (begun only now that there is something to write: one refused above takes the clipboard from no copy begun before it)
+          ++begun.current;
+          const written = writeClipboard([{ flavor: "text", text }]);
+          last.current = written.then(
+            () => true,
+            () => false,
+          );
+          await written;
         } catch (e) {
           onError(`Copy as SMILES failed: ${e instanceof Error ? e.message : String(e)}`);
         }

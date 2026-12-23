@@ -2194,6 +2194,17 @@ V, as everywhere, and the same from the menus.
   to copy there, or anywhere else in the app with no text selected, a copy
   leaves the clipboard as it was (on a Mac the Edit menu's Copy would
   otherwise have the webview write an empty item over it).
+- A cut takes off the page what the clipboard was given, in one undo step,
+  once it is on the clipboard: the pictures of a large structure take a
+  moment to make, and the page can be worked on meanwhile.
+  - What it was to take, changed since - a word typed in a text, an atom
+    moved - is not on the clipboard as it is now: nothing is cut, and Meno
+    says so (`utils/partTaken` `stillAsTaken`). What is selected
+    meanwhile, or how a molecule in 3D is turned, changes nothing.
+  - A copy begun after it and written first takes its place on the
+    clipboard, and what was cut goes. Where that copy is not written, the
+    cut leaves everything on the page. A *Copy as SMILES* that is refused
+    writes nothing and takes no copy's place.
 - A paste goes where the pointer is (where the menu was opened, from the
   menu; the middle of the view, if the pointer is off the drawing), comes
   in selected so it can be dragged straight on, and is one undo step.

@@ -98,6 +98,16 @@ function mirrorOf(doc: WorkspaceDocument, recordsShown: Readonly<Record<number, 
   };
 }
 
+/** What of the state is the page itself (`mirrorOf`): all else is the view of it, or what is selected and pointed at. */
+let pageKeys: (keyof ReturnType<typeof mirrorOf>)[] | null = null;
+const keysOfPage = () => (pageKeys ??= Object.keys(mirrorOf(createWorkspaceDocument().getState(), NO_RECORDS)) as (keyof ReturnType<typeof mirrorOf>)[]);
+
+/** The page as it is `now`, with what was selected, pointed at and turned as it `was`; `was` itself where nothing of the page changed since. */
+export function pageSince(was: EditorState, now: EditorState): EditorState {
+  const changed = keysOfPage().filter((k) => was[k] !== now[k]);
+  return changed.length ? { ...was, ...Object.fromEntries(changed.map((k) => [k, now[k]])) } : was;
+}
+
 /**
  * The atoms and bonds selected, kept to those the drawing still has: an undo
  * that takes back what was pasted, say, takes it out of the selection too -
