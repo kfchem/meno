@@ -141,8 +141,17 @@ export function insidePolygon(p: Point, polygon: readonly Point[]): boolean {
 
 /** Whether segments ab and cd cross (not merely touch at an end). */
 export function segmentsCross(a: Point, b: Point, c: Point, d: Point): boolean {
-  const o = (p: Point, q: Point, r: Point) => Math.sign(cross(sub(q, p), sub(r, p)));
-  return o(a, b, c) * o(a, b, d) < 0 && o(c, d, a) * o(c, d, b) < 0;
+  // (written out, nothing made: asked for each step of each run of a macrocycle against every bond placed)
+  const abx = b.x - a.x;
+  const aby = b.y - a.y;
+  const c1 = abx * (c.y - a.y) - aby * (c.x - a.x);
+  const d1 = abx * (d.y - a.y) - aby * (d.x - a.x);
+  if (!((c1 > 0 && d1 < 0) || (c1 < 0 && d1 > 0))) return false;
+  const cdx = d.x - c.x;
+  const cdy = d.y - c.y;
+  const a1 = cdx * (a.y - c.y) - cdy * (a.x - c.x);
+  const b1 = cdx * (b.y - c.y) - cdy * (b.x - c.x);
+  return (a1 > 0 && b1 < 0) || (a1 < 0 && b1 > 0);
 }
 
 /**
