@@ -10,6 +10,7 @@ import { carriedOf } from "./workspace";
 import { setMembers } from "../workflow/entries";
 import { partsOf } from "../workflow/parts";
 import { relationAtoms } from "../../../../lib/chem/relation";
+import { freeSelected } from "./orbitals";
 import { refPageOf } from "./relations";
 
 /** `part` holding the arrows on the atoms `relations`, and no others. */
@@ -56,6 +57,8 @@ export function partTaken(state: EditorState, only?: number): { part: Drawn; ids
   // (and the arrows on the atoms selected for themselves - electron-pushing arrows, arrows between atoms - with the atoms they are drawn
   //  on: copied, not cut, as a bond's two ends)
   const pushes = only != null ? [] : (state.relations ?? []).filter((r) => state.selPushes?.has(r.id));
+  // (an orbital free on the page is drawn on no atom: it goes by itself)
+  const orbitals = only != null ? [] : freeSelected(state);
   const pushAtoms = new Set(pushes.flatMap((r) => relationAtoms(r, refPageOf(model)) ?? []));
   const others = pictures.length + words.length + pdfs.length + sheets.length + slides.length + shapes.length + lone.length + lonePluses.length + inks.length + cycles.length + pushes.length > 0;
   const heldAtoms = new Set([...held.flatMap((h) => h.structures.flat()), ...onCycles.flatMap((o) => o.atoms)]);
@@ -100,6 +103,7 @@ export function partTaken(state: EditorState, only?: number): { part: Drawn; ids
     ...(shapes.length ? { shapes } : {}),
     ...(inks.length ? { inks } : {}),
     ...(cycles.length ? { cycles } : {}),
+    ...(orbitals.length ? { relations: [...(drawn?.relations ?? []), ...orbitals] } : {}),
   };
   // (a bond between two such ends goes only where it is selected itself; one to an atom that goes, with that atom; an arrow on the atoms
   //  where it is selected itself, or with the atoms it is drawn on; and of the reaction arrows, "+" signs and words, those selected

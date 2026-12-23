@@ -41,6 +41,7 @@ import { exportStyles } from "./exportStyle";
 import { chosenCard, presetCards } from "./styleMenus";
 import TypefacePicker from "./TypefacePicker";
 import Checkbox from "../../controls/Checkbox";
+import { KEPT_ON_LEAVING } from "../../controls/keptOnLeaving";
 import Select from "../../controls/Select";
 
 /**
@@ -886,6 +887,7 @@ function Numeric({
           value={text}
           disabled={disabled}
           aria-label={label}
+          {...KEPT_ON_LEAVING}
           onFocus={() => setEditing(true)}
           onChange={(e) => {
             setText(e.target.value);
