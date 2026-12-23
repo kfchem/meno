@@ -196,8 +196,12 @@ export default function AromaticCircles2D() {
       const at = pointerAt.current;
       if (at && hoverCenterRef.current) rested(at.x, at.y);
     };
+    // (the pointer gone from the canvas - onto a panel, out of the window: it points at no ring, and the grey offer eases out)
     const onLeave = () => {
       pointerAt.current = null;
+      setHoverCenter(null);
+      setHoverStart(null);
+      invalidate();
     };
     el.addEventListener("pointerleave", onLeave);
     const onClick = (e: MouseEvent) => {
