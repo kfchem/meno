@@ -1148,7 +1148,7 @@ export async function cleanUp(
   ]);
   const laid = settled.map((r) => (r.status === "fulfilled" ? r.value : null));
   // (the structures after each arrow then set the way round of the structure before it, as one with the rest: chem/alikeAcross)
-  const alike = steps.length ? drawnAlike(steps, wholes.map((part, i) => ({ part, done: laid[i] })), model) : null;
+  const alike = steps.length ? await drawnAlike(steps, wholes.map((part, i) => ({ part, done: laid[i] })), model, style) : null;
   const cleaned = laid.flatMap((c, i) => (c ? [alike?.changes[i] ? { ...c, change: alike.changes[i]! } : c] : []));
   const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
   // each structure laid out on its own: one that cannot be - its stereochemistry not kept, an atom put on
