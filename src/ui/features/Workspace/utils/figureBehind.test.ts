@@ -79,6 +79,20 @@ describe("a highlight behind a bond is no bond, and hides none", () => {
     });
   }
 
+  it("reads alanine with one wide line under two bonds that meet, one of them its wedge", () => {
+    for (const { id } of STYLE_PRESETS) {
+      const { model, figure } = drawn("N[C@@H](C)C(=O)O", id);
+      const { at, bond } = placed(model, figure);
+      const wedge = model.bonds.find((b) => b.stereo === "up")!;
+      const others = model.bonds.filter((b) => b !== wedge && [b.a, b.b].includes(wedge.a));
+      expect([id, others.length]).toEqual([id, 2]);
+      for (const o of others) {
+        const colour: FigurePath = { fill: null, stroke: YELLOW, width: 0.3 * bond, d: [wedge.b, wedge.a, o.a === wedge.a ? o.b : o.a].map((i, k): PathStep => [k ? "L" : "M", at(i).x, at(i).y]) };
+        expect([id, ...told(under(figure, colour), model)]).toEqual([id, "C3H7NO2", [], true]);
+      }
+    }
+  });
+
   const [a, b]: Point[] = [{ x: 100, y: 100 }, { x: 114.4, y: 100 }];
   const line = (p: Point, q: Point, width: number, stroke: string): FigurePath => ({ fill: null, stroke, width, d: [["M", p.x, p.y], ["L", q.x, q.y]] });
   const widths = (...paths: FigurePath[]) => shapesOf({ paths, letters: [], pictures: [] }).strokes.map((s) => s.w);
@@ -101,6 +115,8 @@ describe("a highlight behind a bond is no bond, and hides none", () => {
     expect(widths(...frame, thin).filter((w) => w === 4)).toHaveLength(4);
     // (two highlights that meet at an atom are two, each along its own bond)
     expect(widths(line(a, b, 4, YELLOW), line(b, c, 4, YELLOW), thin, line(b, c, 0.6, "#000000ff"))).toEqual([0.6, 0.6]);
+    // (and a frame's side that meets it in another colour is no part of it)
+    expect(widths(line(a, b, 4, YELLOW), line(b, c, 4, "#c0c0c0ff"), thin)).toEqual([4, 0.6]);
   });
 });
 
@@ -156,6 +172,15 @@ describe("a bar or a frame's side beside a structure is no bond of it in silence
       }
       // (a bold bond as one is drawn, in the bonds' own colour: a bond)
       expect([id, ...told(under(figure, bar(ink!, Math.max(3 * w, 0.14 * bond), p, off(p, bond, way))), model).slice(0, 2)]).toEqual([id, "C5H12", []]);
+    }
+  });
+
+  it("says a line as thick as a bold bond that joins the two ends of propane, for it is longer than any bond", () => {
+    for (const { id } of STYLE_PRESETS) {
+      const { model, figure } = drawn("CCC", id);
+      const { at, bond } = placed(model, figure);
+      const { width, stroke } = lineOf(figure);
+      expect([id, ...told(under(figure, bar(stroke!, Math.max(3 * width, 0.14 * bond), at(1), at(3))), model).slice(0, 2)]).toEqual([id, "C3H6", [BOLD_BAR]]);
     }
   });
 
@@ -219,6 +244,15 @@ describe("a bar or a frame's side beside a structure is no bond of it in silence
       const propane = bar(stroke!, width / 3, o, off(o, bond, 30), off(off(o, bond, 30), bond, -30));
       const both = told({ ...figure, paths: [...figure.paths, bold, propane] }, model);
       expect([id, both[0], both[1]]).toEqual([id, "C8H20", []]);
+      // (nor of all of butane drawn so bold, propane and a rule thinner still beside it: the rule tells nothing of a molecule's lines)
+      const heavy = { ...figure, paths: figure.paths.map((x) => (x.stroke ? { ...x, width: Math.max(3 * x.width, 0.14 * bond) } : x)) };
+      const q = off(o, 3 * bond, 270);
+      const three = told({ ...heavy, paths: [...heavy.paths, bar(stroke!, width, o, off(o, bond, 30), off(off(o, bond, 30), bond, -30)), bar(stroke!, width / 3, q, off(q, bond, 0))] }, model);
+      expect([id, three[1].includes(BOLD_BAR)]).toEqual([id, false]);
+      // (nor of a bond in a colour of its own that is wider than a hairline, and still a line)
+      const hair = { ...figure, paths: figure.paths.map((x) => (x.stroke ? { ...x, width: 0.03 * bond } : x)) };
+      const tail = bar(GREY, 0.1 * bond, at(1), off(at(1), bond, outward(model, 1) - 60));
+      expect([id, ...told({ ...hair, paths: [...hair.paths, tail] }, model).slice(0, 2)]).toEqual([id, "C5H12", []]);
     }
   });
 
