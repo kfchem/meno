@@ -980,7 +980,7 @@ describe("Quick Add's calculations", () => {
       ["Meno", ["energy-window", "duplicates", "populations", "filter", "rank", "take-frames", "choose", "check-structures", "stereoisomers", "enumerate", "chart", "energy-diagram", "tag", "species", "combine", "measure", "mode-on-atoms", "merge", "fewer-side", "rebond", "compare-bonding", "join", "onto-structures", "barrier", "restraints", "torsion-restraints", "compare-torsions", "number", "add", "atom-map", "displace", "ensemble", "repeat"]],
     ]);
     expect(offered(doc, { set: 1 })).toEqual([
-      ["Sketchkit", ["conformers", "minimise"]],
+      ["Sketchkit", ["conformers", "minimise", "descriptors"]],
       ["Tightbind", ["optimise", "energy", "frequencies"]],
       ["Meno", ["energy-window", "duplicates", "filter", "rank", "take-frames", "as-conformers", "chart", "energy-diagram", "tag", "species", "combine", "measure", "mode-on-atoms", "merge", "fewer-side", "rebond", "compare-bonding", "join", "onto-structures", "barrier", "restraints", "torsion-restraints", "compare-torsions", "add", "atom-map", "displace", "ensemble"]],
     ]);

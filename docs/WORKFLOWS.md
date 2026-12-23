@@ -451,7 +451,7 @@ new kind comes with Meno, as a new role does (PLUGINS.md, *Roles*).
 | Choose one | a pointer choosing | a conformer set | **a compound set**: one conformer of each compound - its lowest in energy, or one by its number, in the order the step before gave them (a conformer search's, as its program made them; a *Rank* step's, as it ranked them); the rest out of its second exit, *The rest* - a conformer set |
 | Check structures | a ring, ticked (drawn) | structures drawn | each kept as drawn - never one changed - or set aside out of its second exit, *Set aside*, saying why: more than one part (a salt, a mixture), an atom with more bonds than it can have, a part with no electrons (H+), a radical; each looked for unless the step's options keep it. Too many bonds is Meno's one rule on the structure drawn, the one the canvas rings atoms by (EDITOR-2D.md, *Too many bonds is one rule*): an atom is named for it only where the canvas rings it, and the valences the plugin sends are not read. The rest is Meno's, on what the plugin that does the checks makes of each structure (PLUGINS.md, `structure_facts`): what that toolkit alone could not read or make sense of is said in its name and words ("RDKit could not read it (SANITIZE_KEKULIZE)") - a structure whose valences the toolkit cannot hold, a chloride bridging two metals, among them: the plugin says that trouble only in words, which Meno does not read for a reason, so such a structure is still set aside in them |
 | Stereoisomers | the letters R/S, as a drawing writes them | structures drawn | each that leaves stereo open as every stereoisomer of it that can be made in 3D, each a drawing - a C=N whose E/Z is none of its own never enumerated, and said so on each one's record (*C=N double bonds whose E/Z is none of their own*); each with AND or OR groups as each of its halves that can be made in 3D, the half as drawn first, said on each (*Stereoisomers is Meno's*, below); one with nothing open, or nothing that could go more than one way (a bridgehead its rings fix), as drawn; set aside out of its second exit, *Set aside*, saying why: an allene's axis left open, more than *At most* stereoisomers (32 unless changed: whole, never some of them - counted only as far as one past it, saying the most its open stereo could give), one that takes longer than its *Time for one* to look at (30 s unless changed: alone, the rest as they are), or - as the option says - all that leave stereo open. Meno's: what is open and how many by Meno's own reading and count, each made by the plugin that makes stereoisomers; an axis's or a run's configuration chosen by Meno among the embeddings made (*Stereoisomers is Meno's*, below) |
-| Descriptors | a ring and the lines of what is worked out for it (drawn) | structures drawn | each as drawn, with numbers worked out of it on its record (*A structure drawn's record*), each its unit and how: RDKit's average molecular weight (`mw`, g/mol), Wildman-Crippen logP (`logp`), topological polar surface area (`tpsa`, Å²), hydrogen-bond donors and acceptors (`hbd`, `hba`) and strict rotatable bonds (`rotatable`) - a lone atom or ion (Na+, Cl-) without its logP, which is defined for none, saying so (`not_given`: "logp: not defined for a lone ion"); one RDKit cannot make sense of set aside out of *Set aside*, saying why |
+| Descriptors | a ring and the lines of what is worked out for it (drawn) | structures drawn, molecules in 3D, or a conformer set | **the same kind of set**: each as it came, with numbers worked out of it - on its record where it is a structure drawn (*A structure drawn's record*), among its properties where it is in 3D - each its unit and how: RDKit's average molecular weight (`mw`, g/mol), Wildman-Crippen logP (`logp`), topological polar surface area (`tpsa`, Å²), hydrogen-bond donors and acceptors (`hbd`, `hba`) and strict rotatable bonds (`rotatable`) - a lone atom or ion (Na+, Cl-) without its logP, which is defined for none, saying so (`not_given`: "logp: not defined for a lone ion"); one RDKit cannot make sense of set aside out of *Set aside*, saying why. None of the six reads where the atoms stand, so a molecule in 3D is given what the same molecule drawn is given, conformer for conformer (*Descriptors from a molecule in 3D*, below) |
 | Enumerate | one ring, three made from it (drawn) | *Template*: one structure drawn - more than one is refused, saying how many came in | **structures drawn**, made from the template in 2D by rule, as *By* says: by *R groups*, its R atoms numbered (R1, R2) and a list of groups typed for each number ("R1: Me, Et"), every combination made, R1 outermost; by *Substituents*, atoms chosen on the drawing as *Positions* and one list of groups, each position's hydrogen replaced by a group, *One at a time* or *Together*. Each group is read as one typed on the canvas is, and drawn out as an abbreviation is; each product is numbered by its place in the order (its record's `number`). It does not run while a line cannot be read or the template's R atoms or positions cannot take the groups, saying which, nor past 10,000 combinations (`MOST_COMBINATIONS`); a combination that gives a structure made already, by Meno's identity, out of its second exit, *Aside*, saying "Same as n" (`workflow/enumerate`, `workflow/substituents`; WORKFLOWS-FOUNDATION.md, *Enumerate*) |
 | Tag | a tag | molecules in 3D, or a conformer set | each the same, with an ID of its own - *start-1*, *start-2* - under the name given, which rides along with every entry made from it, so that two inputs are matched on it later (STRUCTURE-STEPS.md); no name, it does not run; a name the entries carry already is refused |
 | Species | a plus and a minus, each in a circle (drawn) | molecules in 3D, or a conformer set | each with the charge and multiplicity given - one left blank as the entry has it - its energy and calculation, of another state, gone; one whose electrons cannot have them out of its second exit, *Failed*, saying why (STRUCTURE-STEPS.md, *Species*) |
@@ -483,9 +483,11 @@ alone (*Who does a step*); of the three after them, *Check structures* is
 Meno's, on the facts the plugin that does the checks gives of each
 structure, *Stereoisomers* is Meno's, on what the plugin that finds
 stereoisomers perceives and makes, and *Descriptors* is a plugin's
-(RDKit's), done at once in its worker on structures drawn (PLUGINS.md,
-*steps on structures drawn*), each with its own options: they change no
-atom or bond of a structure they keep, and choose nothing for one.
+(RDKit's), done at once in its worker - on structures drawn (PLUGINS.md,
+*steps on structures drawn*) and on molecules in 3D and conformer sets
+(PLUGINS.md, *Values worked out of each entry*) - each with its own
+options: they change no atom or bond of a structure they keep, and choose
+nothing for one.
 *Enumerate*, after them, is Meno's own on structures drawn, and makes new
 ones (WORKFLOWS-FOUNDATION.md, *Enumerate*); it is not *Generate*, which
 a plugin's program or model fills. Those from Tag on
@@ -4404,6 +4406,33 @@ step's exit that gives them - the step list offers *Remove duplicates*; once run
 its card says how many were kept and how many set aside. The kept ones are
 its first exit, *Unlike*; the repeats its second, *Alike*, each with "Same
 as n" on its record. Undo takes the run back as any step's.
+
+### Descriptors from a molecule in 3D
+
+*Descriptors* takes molecules in 3D and conformer sets as well as
+structures drawn, and gives back what it took: the same set, every entry as
+it came, with the six numbers among its properties, which *Filter* reads by
+name as it reads a structure drawn's record.
+
+- **The same values either way.** None of the six is read from where the
+  atoms stand, so a molecule in 3D is given what the same molecule drawn is
+  given, value, unit and method alike; every conformer of a set is given its
+  own, and two conformers of one molecule carry the same. The plugin folds
+  each molecule's hydrogens into the atoms they stand on before it counts,
+  so that what is counted is the molecule and not how its hydrogens are
+  written (PLUGINS.md, *Values worked out of each entry*).
+- **A molecule whose bonds are not known is not described.** An entry whose
+  bond orders are not known - its file gave none and none have been found -
+  or whose orders were estimated from where its atoms stand is set aside by
+  name before anything is sent, out of *Set aside*, saying so on itself
+  (`set_aside`); its values would be of bonds nobody has stated. Where that
+  is every entry, the step does not run, and says which and how many
+  (WORKSPACE.md, *Hydrogens and bond orders*). The chemist finds the orders
+  first - from the molecule's shape, from a SMILES or from the dictionary -
+  and runs it again.
+- **What its line says**: how many were given values of how many came in,
+  and how many were set aside by kind, the most first - *6 of 7 with
+  values - 1 set aside (1: its bond orders are not known)*.
 
 ### Filter (2026-10-22)
 

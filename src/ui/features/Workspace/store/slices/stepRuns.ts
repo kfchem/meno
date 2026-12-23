@@ -38,7 +38,7 @@ import { heldBy, heldRows, type HeldRows } from "../../workflow/heldRows";
 import { HOLDS_RESTRAINTS } from "../../../../../lib/plugins/steps";
 import type { Restraint } from "../../../../../lib/entry";
 import { partOf } from "../../chem/cleanUp";
-import { entryOfSet, compoundLetter, numberingOf, frameXyz, framesOf, madeFrom, recordNumber, setEntries, structureLineage, TAKEN_AT_THE_EDIT, skeletonEntries, skeletonsRefused, whenDrawnKnown, type DrawnEntry, type SetEntry } from "../../workflow/entries";
+import { entryOfSet, compoundLetter, numberingOf, frameXyz, framesOf, madeFrom, ordersNotKnownWhy, recordNumber, setEntries, structureLineage, TAKEN_AT_THE_EDIT, skeletonEntries, skeletonsRefused, whenDrawnKnown, type DrawnEntry, type SetEntry } from "../../workflow/entries";
 import { convergedOf, heldWhy } from "../../workflow/converged";
 import { runTook } from "../../workflow/runTime";
 import { skeletonWhy } from "../../../../../lib/chem/skeleton";
@@ -53,14 +53,14 @@ import { setMolecules } from "../../workflow/entries";
 import { kindInfo, optionsOf, takesNothing, type Holds3D, type SetKind, type StepKind, isSetKind } from "../../workflow/kinds";
 import { failuresLine, folded, stoppedSaid, type Failure, type FailureKind } from "../../workflow/failures";
 import { setRan, setRunning } from "../../workflow/model";
-import { stoppedAt, clock, conformersWorked, splitByFailures, doneSaid, PAIRED, drawnSaid, readDrawnAnswers, type DrawnAnswer, type DrawnValue, isFailure, entryFiles, notFound, pluginEntry, programEntries, readCollected, readGenerated, notReadSaid, seedsSaid, unreadWhy, readKept, readNote, readPrepared, readRefused, type Prepared, workedOf, notReadNamed, NAMED_KEPT, passesAsLone, passedAsLone, passedSaid, notAsAsked, solvationAsked, fixedAtoms, exactRows, type CarriedRows, type Refusal, type ToRead, type ToSurfaces } from "../../workflow/programs";
+import { stoppedAt, clock, conformersWorked, splitByFailures, doneSaid, PAIRED, drawnSaid, readDrawnAnswers, readValues, valuesSaid, workedOut, type DrawnAnswer, type DrawnValue, type ValuesAnswer, isFailure, entryFiles, notFound, pluginEntry, programEntries, readCollected, readGenerated, notReadSaid, seedsSaid, unreadWhy, readKept, readNote, readPrepared, readRefused, type Prepared, workedOf, notReadNamed, NAMED_KEPT, passesAsLone, passedAsLone, passedSaid, notAsAsked, solvationAsked, fixedAtoms, exactRows, type CarriedRows, type Refusal, type ToRead, type ToSurfaces } from "../../workflow/programs";
 import { cubeGrid } from "../../../../../lib/calc/cube";
 import { resultKey, resultsOn } from "../../../../../lib/calc/results";
 import { firstFrame } from "../../utils/firstTurn";
 import { emptyIn, energiesBy, energyLevels, fillExit, inputEntries, keepRun, keptOf, keptRun, laidOver, LAID_OVER, seenAs, viewKeptOrFirst, ranAs, ranEmpty, resultsOf, runStep as runMenoStep, showRun, whyNot, withResults, type RunResults, type RunWith, type Worked } from "../../workflow/run";
 import { compoundKeysAsked, DRAWN_AND_3D, runDuplicatesDrawnInTurns, runMenoInTurns } from "../../workflow/meno";
 import { ENUMERATE_STOPPED, enumerateStopped, runMenoDrawnOff } from "../../workflow/enumerateOff";
-import { atomMapPlan, atomMapSet, moleculeOfEntry, rebondKeysAsked, rebondKeysKnown, REBOND_WORKING_AFTER_MS, type EntriesMapped } from "../../workflow/structureSteps";
+import { atomMapPlan, atomMapSet, moleculeOfEntry, rebondKeysAsked, rebondKeysKnown, REBOND_WORKING_AFTER_MS, SET_ASIDE, withSaid, type EntriesMapped } from "../../workflow/structureSteps";
 import { checked, CHECKS, overOf, type Checked } from "../../workflow/checkStructures";
 import { mapOntoOff } from "../../chem/mapProducts";
 import { valenceFlagged } from "../../workflow/enumerateChecks";
@@ -413,14 +413,16 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
     if (stopped) return void fail(id, `${plugin.name} is stopped. ${stopped}.`, at, key);
     // (options taken from a property, entry by entry: by a step run as jobs, or in its plugin's worker, a call for each group of
     // values - one that takes its options once for all of what comes in says so, never runs on the step's own values instead)
-    const bindsHere = !(takesNothing(step.kind) || step.kind === "render" || (step.kind === "conformers" && inputOf(d, id)?.holds === "structures") || (kindInfo(step.kind).gives === "structures" && inputOf(d, id)?.holds === "structures"));
+    const bindsHere = !(takesNothing(step.kind) || step.kind === "render" || (step.kind === "conformers" && inputOf(d, id)?.holds === "structures") || onDrawnAtOnce(step.kind, inputOf(d, id)?.holds));
     if (step.bound && Object.keys(step.bound).length && !bindsHere) return void fail(id, `${kindInfo(step.kind).name} here takes its options as given on its card, not from a property: give each its own value`, at, key);
     if (takesNothing(step.kind)) return runGenerate(id, plugin, at);
     if (step.kind === "conformers" && inputOf(d, id)?.holds === "structures") return searchDrawn(id, plugin, at);
     if (step.kind === "render") return renderEach(id, plugin, at);
     // (a plugin's step that gives structures drawn of structures drawn: at once, in its worker)
-    if (kindInfo(step.kind).gives === "structures" && inputOf(d, id)?.holds === "structures") return runDrawnAtOnce(id, plugin, at);
+    if (onDrawnAtOnce(step.kind, inputOf(d, id)?.holds)) return runDrawnAtOnce(id, plugin, at);
     if (programsFor(step.kind, by).length) return runJobs(id, plugin, at);
+    // (one that works values out of each entry in 3D and gives every entry back with them: Descriptors')
+    if (kindInfo(step.kind).givesValues) return runValuesAtOnce(id, plugin, at);
     return runAtOnce(id, plugin, at);
   }
 
@@ -850,6 +852,13 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
     const made = isSetKind(g) ? g : holds;
     return made === "structures" ? null : made;
   };
+
+  /**
+   * Whether a step of `kind` works on structures drawn at once in its
+   * plugin's worker: structures drawn come into it and it gives structures
+   * drawn of them, which no 3D set can be made of (`givesFor`).
+   */
+  const onDrawnAtOnce = (kind: StepKind, holds: SetKind | undefined) => holds === "structures" && !givesFor(kind, holds);
 
   /** The results of a step put in, as one edit - what it set aside in its second exit's set - and what it did kept with it; a molecule that is an optimisation's path shown at its end. */
   function bringIn(id: number, worked: Worked[], holds: Holds3D, ran: StepRan, aside: SetEntry[] = [], asideDrawn: DrawnEntry[] = []) {
@@ -1321,14 +1330,9 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
         },
       };
     };
-    // (each value as an entry's property: worked out by the plugin, its version and the program it runs, and how)
+    // (each value as a record's property: worked out by the plugin, its version and the program it runs, and how - programs `workedOut`)
     const program = plugin.uses?.[0] ? `${plugin.uses[0].name} ${plugin.uses[0].version}` : undefined;
-    const valueOf = (p: DrawnValue): Property => ({
-      value: p.value,
-      unit: p.unit,
-      status: "computed",
-      by: { plugin: plugin.id, version: plugin.version, ...(program ? { program } : {}), ...(p.method ? { method: p.method } : {}) },
-    });
+    const valueOf = (p: DrawnValue): Property => workedOut(p, plugin);
     const kept: DrawnEntry[] = [];
     const aside: DrawnEntry[] = [];
     answers.forEach((a, i) => {
@@ -1507,6 +1511,71 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
       { at, ok: true, said: `${keep.size} of ${entries.length} kept${calls}`, input: key, took, kind: step.kind, ...(step.options ? { options: step.options } : {}) },
       entries.flatMap((e, i) => (keep.has(i) ? [] : cannot.has(i) ? [{ ...e, failed: { kind: "refused" as const, why: cannot.get(i)! } }] : [e])),
     );
+  }
+
+  /**
+   * A step a plugin does at once that works values out of each entry in 3D
+   * (`run`, docs/PLUGINS.md, *Values worked out of each entry*; kinds
+   * `givesValues`): every entry given back as it came, with the values its
+   * plugin worked out of it among its properties - each `computed` by that
+   * plugin, its version, the program it runs and how; one its plugin set
+   * aside, and one whose bond orders are not known, out of the step's second
+   * exit saying why on itself. Nothing taken in part: an answer that is not
+   * one for each entry sent is taken as none.
+   */
+  async function runValuesAtOnce(id: number, plugin: PythonPlugin, at: number): Promise<void> {
+    const d = doc.getState();
+    const step = stepOf(d, id)!;
+    const key = inputKey(d, step, plugin.id);
+    const input = inputOf(d, id)!;
+    if (input.holds === "structures") return void fail(id, ON_DRAWN, at, key);
+    const gives = givesFor(step.kind, input.holds);
+    if (!gives) return void fail(id, ON_DRAWN, at, key);
+    const entries = setEntries(input.molecules, input.holds);
+    if (!entries.length) return void fail(id, "Nothing came in", at, key);
+    const options: OptionValues = stepValues(step, plugin.id);
+    // (those whose bonds are not known to be what they are: set aside by name before anything is sent, never counted as a
+    //  molecule whose bonds are a guess - entries `ordersNotKnownWhy`)
+    const named = (e: SetEntry) => `${compoundLetter(e.compound)} #${e.number}`;
+    const unknown = new Map(entries.flatMap((e, i) => (ordersNotKnownWhy(e) ? [[i, ordersNotKnownWhy(e)!] as const] : [])));
+    const sendIdx = entries.flatMap((_, i) => (unknown.has(i) ? [] : [i]));
+    if (!sendIdx.length) {
+      const [first] = [...unknown];
+      return void fail(id, `${named(entries[first[0]])}: ${first[1]}${unknown.size > 1 ? `; and ${unknown.size - 1} more` : ""}`, at, key);
+    }
+    let answers: ValuesAnswer[];
+    try {
+      const client = await pluginClient(plugin);
+      const given = sendIdx.map((i) => ({ ...pluginEntry(entries[i]), compound: entries[i].compound, ...(entries[i].degeneracy != null ? { degeneracy: entries[i].degeneracy } : {}) }));
+      // (as long as a step on structures drawn is given, by how many came in)
+      const got = readValues(await client.run(step.kind, given, options, input.holds, drawnMs(given.length)), given.length);
+      if (typeof got === "string") return void fail(id, got, at, key);
+      answers = got;
+    } catch (e) {
+      return void fail(id, message(e), at, key);
+    }
+    const said = new Map(sendIdx.map((i, k) => [i, answers[k]]));
+    const kept: Worked[] = [];
+    const aside: SetEntry[] = [];
+    const kinds = new Map<string, number>();
+    for (const [i, e] of entries.entries()) {
+      const a = said.get(i);
+      // (not sent: why, on itself, counted by what it is - its bond orders)
+      if (!a) {
+        aside.push(withSaid(e, SET_ASIDE, unknown.get(i)!));
+        kinds.set(unknown.get(i)!, (kinds.get(unknown.get(i)!) ?? 0) + 1);
+        continue;
+      }
+      if ("aside" in a) {
+        aside.push(withSaid(e, SET_ASIDE, a.aside));
+        kinds.set(a.kind, (kinds.get(a.kind) ?? 0) + 1);
+        continue;
+      }
+      // (its values among the properties it came with: one of the same name worked out anew is this step's)
+      kept.push({ ...e, properties: { ...e.properties, ...Object.fromEntries(Object.entries(a.properties).map(([name, p]) => [name, workedOut(p, plugin)])) } });
+    }
+    const took = Date.now() - at;
+    bringIn(id, kept, gives, { at, ok: true, said: valuesSaid(kinds, kept.length, entries.length), input: key, took, kind: step.kind, ...(step.options ? { options: step.options } : {}) }, aside);
   }
 
   /** A step a plugin's program does: prepared by the plugin, a job for each entry, started - and waited for. */

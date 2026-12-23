@@ -762,7 +762,7 @@ What Blender and NCI bring fits this spec as it is; the rest comes with them:
   drawn. Every op reads a drawn adduct so (`read`, `drawing_of_parts`):
   *Check structures* keeps it as drawn - Meno's own rule marks no atom
   of it as having too many bonds, an arrow or a plain line alike
-  (EDITOR-2D.md) - and *Descriptors* works it out. What
+  (EDITOR-2D.md) - and *Descriptors* works it out, drawn or in 3D. What
   the plugin writes of the molecule is of that form, the same molecule
   written as RDKit holds it: its SMILES and the keys made from it
   ([NH3+][BH3-] for H3N→BH3), the SMILES of its stereoisomers, and
@@ -1479,8 +1479,27 @@ The same for every plugin and for Meno's own parts:
     once, in its worker, with no job: the entries it kept, by their
     place. `holds` says whether they came as a conformer set or a
     compound set, and an entry given carries its `degeneracy`, where it
-    has one. None of the bundled plugins does such a step, and none may
-    fill one of Meno's judgements (the manifest's `steps`);
+    has one. None may fill one of Meno's judgements (the manifest's
+    `steps`);
+  - **values worked out of each entry** (`run` with `holds` "molecules" or
+    "conformers", of a kind Meno marks so - `workflow/kinds`
+    `givesValues`: RDKit's *Descriptors*): each entry as any step's, its
+    molecule in Meno's plain data, and the answer is `{"entries": [...]}`,
+    one for each entry it was given, in their order: `{"properties":
+    {...}}`, each `{value, unit, method}` as a step on structures drawn
+    gives them - its unit from Meno's units table or "none" - kept among
+    the entry's own properties as `computed` by the plugin, its version,
+    the program and the method, which *Filter* and a set's table read by
+    name; or `{"aside": why, "kind": kind}`, set aside, why in a few plain
+    words and a short kind to count it by, out of the step's second exit
+    with its why on itself. An answer that is not one for each, or a value
+    of no unit Meno knows, is taken as none: nothing is taken in part. The
+    step gives back the kind of set that came in, every entry as it came -
+    the plugin changes no atom, bond or place of one. Meno does not send
+    an entry whose bond orders are not known or were estimated from where
+    its atoms stand (WORKFLOWS.md, *Descriptors from a molecule in 3D*),
+    and a plugin that works values out of a molecule's bonds may count on
+    their being stated;
   - **steps on structures drawn** (`run` with `holds` "structures":
     RDKit's *Descriptors*): each entry is a
     structure as `{molblocks}`, a MOL block for each of its parts - a

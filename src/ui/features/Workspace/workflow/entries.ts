@@ -862,6 +862,21 @@ export function skeletonsRefused(kind: StepKind, entries: readonly SetEntry[]): 
   return skeletons.size ? skeletonWhy(skeletons.size) : null;
 }
 
+/**
+ * Why a step that works values out of a molecule's bonds will not work them
+ * out of this entry (kinds `givesValues`): its bond orders are not known -
+ * its file gave none and none have been found - or they were estimated from
+ * where its atoms stand, which is a guess (`Molecule3D.bondOrders`,
+ * utils/completeness). Such an entry is set aside by name before anything is
+ * sent, never counted as a molecule whose bonds are those. None, where they
+ * are known: its file's, found from its shape, given from a SMILES or from
+ * the dictionary.
+ */
+export function ordersNotKnownWhy(e: Pick<SetEntry, "bondOrders">): string | null {
+  if (e.bondOrders === "unknown") return "its bond orders are not known";
+  return e.bondOrders === "estimated" ? "its bond orders are estimated from where its atoms stand" : null;
+}
+
 /** What an entry's molecule knew of its bonds' orders and its hydrogens, as a molecule a step gives back keeps it: "Bond orders unknown" stays said over it. */
 export function keptKnown(e: Pick<SetEntry, "bondOrders" | "wholeWithoutH">): Pick<Molecule3D, "bondOrders" | "wholeWithoutH"> {
   return { ...(e.bondOrders ? { bondOrders: e.bondOrders } : {}), ...(e.wholeWithoutH ? { wholeWithoutH: true as const } : {}) };
