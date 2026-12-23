@@ -3577,7 +3577,10 @@ All hover-based, as above.
   whose drawn depth states no configuration; nor while
   a gesture is still going (a drag says it once, as it ends), nor for undo
   or redo, which give a drawing back with its configuration, nor for a
-  file opened, a drawing put in anew. Another
+  file opened, a drawing put in anew. Whether a place sets something is
+  asked only where a note would be said of it, and of the structure that
+  holds it alone: a page wiped, or a structure put down, asks no
+  identity. Another
   centre's R or S may follow an inverted one without its own configuration
   changing (its groups' ranks moved): its mark changes, and no note calls
   it changed. The note asks nothing and stops nothing: the drawing wins,
