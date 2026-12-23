@@ -707,8 +707,10 @@ What is left before the editor counts as finished, and in what order, is in
   own typeface: `lib/chem/labelFonts.ts` holds each typeface's advance
   widths and the outline of each letter (Arimo's for Arial, brought to
   Arial's capital height and x-height), so
-  `placeLabel` places every run and bonds stop the label margin clear of
-  the letters without measuring anything at run time. The canvas draws the
+  `placeLabel` places every run - a count after a closing bracket nearer to
+  it than the bracket's width has it, `lib/chem/countGap.ts` - and bonds
+  stop the label margin clear of the letters without measuring anything at
+  run time. The canvas draws the
   runs where `placeLabel` puts them, in that typeface's own font file - the
   one the layout measures - and draws nothing until it is in
   (`Labels2D`, `useLabelFontUrl`). The SVG names the typeface and, for the

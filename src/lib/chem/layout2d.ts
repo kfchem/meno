@@ -17,6 +17,7 @@ import { italicUnits, labelRuns, labelUnits, namesRingFirst, readsAsNothing, rev
 import { unitsAtBond } from "./ligandsNotStated";
 import { ELEMENTS } from "./elements";
 import { NOMINAL_BOND_LENGTH } from "./acs";
+import { countNearer } from "./countGap";
 import { insidePolygon } from "../layout/geometry";
 import { metal, notMetal } from "./perception/elements";
 import { readUnits } from "./abbreviations";
@@ -823,12 +824,18 @@ function runFont(run: { family?: string }, font: LabelFont): LabelFont {
   return run.family ? labelFont(run.family) : font;
 }
 
-/** How wide `runs` come to set side by side at `fontSize`, as `placeLabel` sets them: each at its own size, a mark at its own width. */
+/** How much nearer to the run before it than that one's width has it run `i` is set, in ems of the label: a count after its bracket (./countGap), both in one typeface. */
+function nearerBy(runs: readonly TextRun[], i: number, font: LabelFont, set: LabelSet): number {
+  return runs[i]?.sub && runs[i].family === runs[i - 1]?.family ? countNearer(runFont(runs[i], font), runs[i - 1], runs[i], set) : 0;
+}
+
+/** How wide `runs` come to set side by side at `fontSize`, as `placeLabel` sets them: each at its own size, a mark at its own width, a count nearer to its bracket (`nearerBy`). */
 export function runsWidth(runs: readonly TextRun[], fontSize: number, set: LabelSet = ACS_LABEL_SET): number {
   const font = labelFont(set.fontFamily);
   let w = 0;
-  for (const r of runs) {
+  for (const [i, r] of runs.entries()) {
     const size = fontSize * (r.sub || r.sup || r.mark ? set.subscriptSize : 1);
+    w -= nearerBy(runs, i, font, set) * fontSize;
     w += r.mark ? size * MARK_WIDTH : runWidth(runFont(r, font), r.text, size);
   }
   return w;
@@ -845,7 +852,8 @@ export function runsPlaces(runs: readonly TextRun[], fontSize: number, set: Labe
   const out = [0];
   // (the runs before, added up as runsWidth adds them, and the one cut, as runWidth adds its letters: the same sums, so the same numbers)
   let done = 0;
-  for (const r of runs) {
+  for (const [i, r] of runs.entries()) {
+    done -= nearerBy(runs, i, font, set) * fontSize;
     const size = fontSize * (r.sub || r.sup || r.mark ? set.subscriptSize : 1);
     let w = 0;
     if (r.mark) {
@@ -900,7 +908,8 @@ export function placeLabel(
   const anchor = Math.min(t.anchorRun ?? 0, runs.length - 1);
   const small = (r: TextRun) => r.sub || r.sup || r.mark;
   const sizes = runs.map((r) => fontSize * (small(r) ? set.subscriptSize : 1));
-  const widths = runs.map((r, i) => (r.mark ? sizes[i] * MARK_WIDTH : runWidth(runFont(r, font), r.text, sizes[i])));
+  // (how far on from each the next one starts)
+  const widths = runs.map((r, i) => (r.mark ? sizes[i] * MARK_WIDTH : runWidth(runFont(r, font), r.text, sizes[i])) - nearerBy(runs, i + 1, font, set) * fontSize);
   /** Where a run starts so that its first letter (or its mark) is centred on the atom. */
   const centredOn = (i: number) =>
     t.x - (runs[i].mark ? widths[i] : runFont(runs[i], font).advance([...runs[i].text][0] ?? " ") * sizes[i]) / 2;
