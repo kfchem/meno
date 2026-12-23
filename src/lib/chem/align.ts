@@ -8,7 +8,11 @@
  * - **Amino acids** are scored by BLOSUM62 (S. Henikoff and J. G. Henikoff, Proc. Natl. Acad. Sci. USA 89, 10915 (1992)), in its half-bits;
  *   nucleotides alike or not, T and U as one.
  * - **What it is worth**: it follows the sequence, not the fold. Under about a quarter of the pairs identical an alignment by sequence
- *   alone is not to be trusted (B. Rost, Protein Eng. 12, 85 (1999)), and none is given (`LEAST_IDENTICAL`).
+ *   alone is not to be trusted (B. Rost, Protein Eng. 12, 85 (1999)), and none is given (`LEAST_IDENTICAL`). The shorter the chains, the
+ *   more alike they must be for that not to be chance: an alignment is given only where two sequences of these lengths that have nothing
+ *   to do with each other would score as much less than once in a hundred times (`BY_CHANCE`) - S. Karlin and S. F. Altschul, Proc. Natl.
+ *   Acad. Sci. USA 87, 2264 (1990); with gaps, S. F. Altschul et al., Nucleic Acids Res. 25, 3389 (1997). For under `SHORT` residues that
+ *   is no measure: they are paired where every pair is identical, or, two short chains, by the numbers their entries give them.
  *
  * Pure.
  */
@@ -55,8 +59,16 @@ const GAP = { open: 11, each: 1 };
 
 /** What a residue BLOSUM62 has no row for scores with one of its own name, and with any other. */
 const UNKNOWN = { same: 5, other: -1 };
-/** What two nucleotides score, alike and not. */
+/** What two nucleotides score, alike and not; and a gap between them. */
 const NUCLEOTIDE = { same: 5, other: -4 };
+const GAPS = { protein: GAP, nucleic: { open: 10, each: 6 } } as const;
+
+/** How the best score of two unrelated sequences spreads, for these scores and costs of a gap: the values for them in NCBI's BLAST (blast_stat.c), which is in the public domain. Chance gives a score S or more `k` m n exp(-`lambda` S) times, between m and n residues. */
+const CHANCE = { protein: { lambda: 0.267, k: 0.041 }, nucleic: { lambda: 0.163, k: 0.068 } } as const;
+/** How often chance may give as good a score, at the most, for two chains to be paired by their sequences. */
+const BY_CHANCE = 0.01;
+/** Under so many residues paired, an alignment is given only where all of them are identical. */
+const SHORT = 10;
 
 /**
  * The amino acid's letter a residue's name stands for: the twenty standard ones; the residues made from one of them that entries hold most
@@ -89,72 +101,34 @@ function score(kind: ChainKind, a: string, b: string): number {
 /** Two sequences aligned: the pairs, as places in the one and the other, in order; how many of them are identical; and the score. */
 export type Alignment = { pairs: [number, number][]; identical: number; score: number };
 
+/** Two sequences as numbers, each letter's one, and what each of these scores with each. */
+function tabled(kind: ChainKind, a: readonly string[], b: readonly string[]) {
+  const letters = [...new Set([...a, ...b])];
+  const size = letters.length;
+  const table = new Int32Array(size * size);
+  letters.forEach((x, i) => letters.forEach((y, j) => (table[i * size + j] = score(kind, x, y))));
+  const place = new Map(letters.map((x, i) => [x, i]));
+  return { s: Int32Array.from(a, (x) => place.get(x)!), t: Int32Array.from(b, (x) => place.get(x)!), table, size };
+}
+
+const NONE = -1e9;
+
 /**
- * Two sequences aligned over their whole lengths at the best score: residues paired in order, a gap costing `GAP` but at the ends. Of
- * alignments as good, a pair goes before a gap, read from the end.
+ * Two sequences aligned over their whole lengths at the best score: residues paired in order, a gap costing its kind's (`GAPS`) but at the
+ * ends. Of alignments as good, a pair goes before a gap, read from the end.
  */
 export function aligned(kind: ChainKind, a: readonly string[], b: readonly string[]): Alignment {
   const [n, m] = [a.length, b.length];
   if (!n || !m) return { pairs: [], identical: 0, score: 0 };
-  // (each letter once, and what each scores with each)
-  const letters = [...new Set([...a, ...b])];
-  const size = letters.length;
-  const table = new Int8Array(size * size);
-  letters.forEach((x, i) => letters.forEach((y, j) => (table[i * size + j] = score(kind, x, y))));
-  const place = new Map(letters.map((x, i) => [x, i]));
-  const s = Int32Array.from(a, (x) => place.get(x)!);
-  const t = Int32Array.from(b, (x) => place.get(x)!);
-  const NONE = -1e9;
-  const width = m + 1;
-  // (the best that ends at i, j: in a pair; in a gap in b, i alone; in a gap in a, j alone - and from which of the three it came)
-  let pair = new Float64Array(width).fill(NONE);
-  let alone = new Float64Array(width).fill(NONE);
-  const beside = new Float64Array(width);
-  pair[0] = 0;
-  beside.fill(0);
-  beside[0] = NONE;
   // (two bits each: the pair's, the gap in b's, the gap in a's)
-  const from = new Uint8Array((n + 1) * width);
-  const first = 0b101010;
-  for (let j = 1; j <= m; j++) from[j] = first;
-  for (let i = 1; i <= n; i++) {
-    const nextPair = new Float64Array(width).fill(NONE);
-    const nextAlone = new Float64Array(width).fill(NONE);
-    const wasBeside = Float64Array.from(beside);
-    // (a chain's first residues without a partner: no cost)
-    nextAlone[0] = 0;
-    beside[0] = NONE;
-    from[i * width] = 0b010101;
-    const row = s[i - 1] * size;
-    const lastRow = i === n;
-    for (let j = 1; j <= m; j++) {
-      const [p, x, y] = [pair[j - 1], alone[j - 1], wasBeside[j - 1]];
-      const best = Math.max(p, x, y);
-      const byPair = p === best ? 0 : x === best ? 1 : 2;
-      nextPair[j] = best + table[row + t[j - 1]];
-      // (past the other chain's last residue: no cost)
-      const [open, each] = j === m ? [0, 0] : [GAP.open, GAP.each];
-      const [ap, ax, ay] = [pair[j] - open - each, alone[j] - each, wasBeside[j] - open - each];
-      const bestAlone = Math.max(ap, ax, ay);
-      const byAlone = ap === bestAlone ? 0 : ax === bestAlone ? 1 : 2;
-      nextAlone[j] = bestAlone;
-      const [open2, each2] = lastRow ? [0, 0] : [GAP.open, GAP.each];
-      const [bp, bx, by] = [nextPair[j - 1] - open2 - each2, nextAlone[j - 1] - open2 - each2, beside[j - 1] - each2];
-      const bestBeside = Math.max(bp, bx, by);
-      const byBeside = bp === bestBeside ? 0 : bx === bestBeside ? 1 : 2;
-      beside[j] = bestBeside;
-      from[i * width + j] = byPair | (byAlone << 2) | (byBeside << 4);
-    }
-    pair = nextPair;
-    alone = nextAlone;
-  }
-  const ends = [pair[m], alone[m], beside[m]];
+  const from = new Uint8Array((n + 1) * (m + 1));
+  const ends = scored(kind, a, b, from);
   const best = Math.max(...ends);
   let state = ends.indexOf(best);
   const pairs: [number, number][] = [];
   let identical = 0;
   for (let i = n, j = m; i > 0 && j > 0; ) {
-    const by = (from[i * width + j] >> (2 * state)) & 3;
+    const by = (from[i * (m + 1) + j] >> (2 * state)) & 3;
     if (state === 0) {
       pairs.push([--i, --j]);
       if (a[i] === b[j]) identical++;
@@ -163,6 +137,53 @@ export function aligned(kind: ChainKind, a: readonly string[], b: readonly strin
     state = by;
   }
   return { pairs: pairs.reverse(), identical, score: best };
+}
+
+/** The best scores of two sequences aligned whole, ending in a pair, in a gap in `b` and in one in `a`; and, written into `from`, which of the three each step came from. */
+function scored(kind: ChainKind, a: readonly string[], b: readonly string[], from?: Uint8Array): [number, number, number] {
+  const [n, m] = [a.length, b.length];
+  const { s, t, table, size } = tabled(kind, a, b);
+  const { open, each } = GAPS[kind];
+  const first = open + each;
+  const width = m + 1;
+  // (the best that ends at i, j: in a pair; in a gap in b, i alone; in a gap in a, j alone. One row, each place read before it is written)
+  const pair = new Int32Array(width).fill(NONE);
+  const alone = new Int32Array(width).fill(NONE);
+  const beside = new Int32Array(width);
+  pair[0] = 0;
+  beside[0] = NONE;
+  if (from) for (let j = 1; j <= m; j++) from[j] = 0b101010;
+  for (let i = 1; i <= n; i++) {
+    const row = s[i - 1] * size;
+    const openA = i === n ? 0 : first;
+    const eachA = i === n ? 0 : each;
+    // (of the place across the corner, and of the one before in this row. A chain's first residues without a partner: no cost)
+    let acrossPair = pair[0], acrossAlone = alone[0], acrossBeside = beside[0];
+    let leftPair = NONE, leftAlone = 0, leftBeside = NONE;
+    pair[0] = NONE;
+    alone[0] = 0;
+    beside[0] = NONE;
+    if (from) from[i * width] = 0b010101;
+    for (let j = 1; j <= m; j++) {
+      const upPair = pair[j], upAlone = alone[j], upBeside = beside[j];
+      const best = Math.max(acrossPair, acrossAlone, acrossBeside);
+      // (past the other chain's last residue: no cost)
+      const openB = j === m ? 0 : first;
+      const eachB = j === m ? 0 : each;
+      const downPair = upPair - openB, downAlone = upAlone - eachB, downBeside = upBeside - openB;
+      const down = Math.max(downPair, downAlone, downBeside);
+      const rightPair = leftPair - openA, rightAlone = leftAlone - openA, rightBeside = leftBeside - eachA;
+      const right = Math.max(rightPair, rightAlone, rightBeside);
+      if (from) from[i * width + j] = (acrossPair === best ? 0 : acrossAlone === best ? 1 : 2) | ((downPair === down ? 0 : downAlone === down ? 1 : 2) << 2) | ((rightPair === right ? 0 : rightAlone === right ? 1 : 2) << 4);
+      acrossPair = upPair;
+      acrossAlone = upAlone;
+      acrossBeside = upBeside;
+      pair[j] = leftPair = best + table[row + t[j - 1]];
+      alone[j] = leftAlone = down;
+      beside[j] = leftBeside = right;
+    }
+  }
+  return [pair[m], alone[m], beside[m]];
 }
 
 /** A chain as an alignment reads it: its id, its kind, its residues by their place in the entry's list, each one's letter, and its backbone atom - an alpha carbon, a phosphorus - where the entry has it. */
@@ -202,47 +223,110 @@ const LEAST_IDENTICAL = 0.25;
 /** The least part of the shorter chain an alignment must pair: with no cost at the ends, a few residues alike by chance where two unrelated chains overlap would do otherwise. */
 const LEAST_PAIRED = 0.5;
 
-/** Two chains aligned: which, and the backbone atoms of each pair of residues that has both - the first's, the second's - with the residues they are of. */
-export type AlignedChains = { kind: ChainKind; chains: [Chain, Chain]; atoms: [number, number][]; residues: [number, number][]; aligned: number; identical: number };
+/** Two chains paired: which, and the backbone atoms of each pair of residues that has both - the first's, the second's - with the residues they are of; how many residues were paired and how many of them are identical; `numbered` where they were paired by their numbers in the entries and not by their sequences. */
+export type AlignedChains = { kind: ChainKind; chains: [Chain, Chain]; atoms: [number, number][]; residues: [number, number][]; aligned: number; identical: number; numbered?: true };
 
 /** The most a sequence can score with any other: each residue with its own kind. */
 const most = (c: Chain) => c.letters.reduce((s, x) => s + score(c.kind, x, x), 0);
 
+/** A pairing that scores at least so much of the best one's is of chains as much alike: a dimer's two, one of them with a loop its entry lacks. */
+const AS_ALIKE = 0.9;
+/** The most places compared, a residue of the one with a residue of the other, over all chains: past it, the pairs of chains left are not tried, and that is said. */
+const MOST_PLACES = 4e8;
+
+/** Whether two sequences aligned are worth pairing by (the header says how): `among`, how many ways two residues of all the chains compared can be put together. */
+function worth(kind: ChainKind, p: Chain, q: Chain, by: Alignment, among: number): boolean {
+  const n = by.pairs.length;
+  if (n < LEAST_PAIRED * Math.min(p.letters.length, q.letters.length) || by.identical < LEAST_IDENTICAL * n) return false;
+  if (n < SHORT && by.identical < n) return false;
+  const { lambda, k } = CHANCE[kind];
+  return k * among * Math.exp(-lambda * by.score) <= BY_CHANCE || (n === p.letters.length && n === q.letters.length && by.identical === n);
+}
+
+/** Two chains' residues paired, by their places in each. */
+function pairedAs(p: Chain, q: Chain, pairs: readonly (readonly [number, number])[], numbered = false): AlignedChains {
+  const both = pairs.filter(([i, j]) => p.trace[i] !== null && q.trace[j] !== null);
+  return {
+    kind: p.kind,
+    chains: [p, q],
+    atoms: both.map(([i, j]) => [p.trace[i]!, q.trace[j]!]),
+    residues: both.map(([i, j]) => [p.residues[i], q.residues[j]]),
+    aligned: pairs.length,
+    identical: pairs.filter(([i, j]) => p.letters[i] === q.letters[j]).length,
+    ...(numbered ? { numbered } : {}),
+  };
+}
+
+/** The pairings of one entry's chains with another's that are worth it, each with its score; and whether every two were tried. */
+function worthPairing(a: ChainStructure, b: ChainStructure, mine: readonly Chain[], theirs: readonly Chain[]): { found: { by: AlignedChains; score: number }[]; searched: boolean } {
+  let searched = true;
+  for (const kind of ["protein", "nucleic"] as const) {
+    const [ps, qs] = [mine, theirs].map((cs) => cs.filter((c) => c.kind === kind));
+    // (of the sequences there are, each once: a second copy of a chain is no second chance)
+    const residues = (cs: readonly Chain[]) => [...new Map(cs.map((c) => [c.letters.join(" "), c.letters.length])).values()].reduce((s, n) => s + n, 0);
+    const among = residues(ps) * residues(qs);
+    // (the pairs that could score most first, one name on the same before others: one that cannot reach nearly the best is not aligned at all)
+    const tries = ps.flatMap((p) => qs.map((q) => ({ p, q, most: Math.min(most(p), most(q)) })));
+    tries.sort((x, y) => y.most - x.most || Number(y.p.id === y.q.id) - Number(x.p.id === x.q.id));
+    const known = new Map<string, Alignment>();
+    const found: { by: AlignedChains; score: number }[] = [];
+    let best = 0;
+    let places = 0;
+    for (const { p, q, most: could } of tries) {
+      if (could < AS_ALIKE * best) break;
+      const key = `${p.letters.join(" ")}|${q.letters.join(" ")}`;
+      if (!known.has(key)) {
+        places += p.letters.length * q.letters.length;
+        if (places > MOST_PLACES) {
+          searched = false;
+          break;
+        }
+        known.set(key, aligned(kind, p.letters, q.letters));
+      }
+      const by = known.get(key)!;
+      if (!worth(kind, p, q, by, among)) continue;
+      best = Math.max(best, by.score);
+      found.push({ by: pairedAs(p, q, by.pairs), score: by.score });
+    }
+    if (found.length) return { found, searched };
+  }
+  // (two short chains - peptides - of other residues, numbered alike)
+  const numbers = (s: ChainStructure, c: Chain) => new Map(c.residues.map((r, k) => [`${s.biopolymer!.residues[r].seq} ${s.biopolymer!.residues[r].iCode}`, k]));
+  const found = mine.flatMap((p) =>
+    theirs.flatMap((q) => {
+      if (p.kind !== q.kind || p.letters.length >= SHORT || q.letters.length >= SHORT) return [];
+      const [one, two] = [numbers(a, p), numbers(b, q)];
+      const pairs = [...one].flatMap(([number, i]): [number, number][] => (two.has(number) ? [[i, two.get(number)!]] : []));
+      const inOrder = pairs.every(([, j], k) => !k || j > pairs[k - 1][1]);
+      return inOrder && pairs.length === Math.min(one.size, two.size) ? [{ by: pairedAs(p, q, pairs, true), score: pairs.length }] : [];
+    }),
+  );
+  return { found, searched };
+}
+
 /**
- * The chains of two entries that align best, one of each: a protein's before a nucleic acid's, by score, the first in the entries' own
- * order of those that score alike. Null where no two go together: none of one kind, or, of the two that align best, under `LEAST_PAIRED`
- * of the shorter paired or under `LEAST_IDENTICAL` of the pairs identical. `only`, the residues of the second entry the chemist chose:
- * its chain is then the one most of them are of.
+ * Which chain of one entry goes on which of another: the two that align best, a protein's before a nucleic acid's - and, with residues of
+ * the second chosen (`only`), one for each chain that has any of them. Where several chains of the first are as much alike (`AS_ALIKE`), as
+ * a dimer's are, all of them, for the fit to choose from: those of the same name as the chain they go on alone, where there are any. In the
+ * order they are to be taken in: for each chain of the second, its own list. Empty where no two go together.
  */
-export function alignedChains(a: ChainStructure, b: ChainStructure, only?: ReadonlySet<number>): AlignedChains | null {
+export function chainsOnto(a: ChainStructure, b: ChainStructure, only?: ReadonlySet<number>): { each: AlignedChains[][]; searched: boolean } {
   const [mine, all] = [chainsOf(a), chainsOf(b)];
   const chosen = (c: Chain) => c.residues.filter((r) => only!.has(r)).length;
-  const theirs = only ? all.filter((c) => chosen(c) > 0).sort((p, q) => chosen(q) - chosen(p)).slice(0, 1) : all;
-  for (const kind of ["protein", "nucleic"] as const) {
-    // (the pairs that could score most first: one that cannot reach the best is not aligned at all)
-    const tries = mine.flatMap((p, i) => theirs.flatMap((q, j) => (p.kind === kind && q.kind === kind ? [{ p, q, i, j, most: Math.min(most(p), most(q)) }] : [])));
-    tries.sort((x, y) => y.most - x.most || x.i - y.i || x.j - y.j);
-    const known = new Map<string, Alignment>();
-    let best: { p: Chain; q: Chain; i: number; j: number; by: Alignment } | null = null;
-    for (const { p, q, i, j, most: could } of tries) {
-      if (best && could < best.by.score) break;
-      const key = `${p.letters.join(" ")}|${q.letters.join(" ")}`;
-      const by = known.get(key) ?? aligned(kind, p.letters, q.letters);
-      known.set(key, by);
-      if (!best || by.score > best.by.score || (by.score === best.by.score && (i < best.i || (i === best.i && j < best.j)))) best = { p, q, i, j, by };
-    }
-    if (!best) continue;
-    const { p, q, by } = best;
-    if (by.pairs.length < LEAST_PAIRED * Math.min(p.letters.length, q.letters.length) || by.identical < LEAST_IDENTICAL * by.pairs.length) continue;
-    const both = by.pairs.filter(([i, j]) => p.trace[i] !== null && q.trace[j] !== null);
-    return {
-      kind,
-      chains: [p, q],
-      atoms: both.map(([i, j]) => [p.trace[i]!, q.trace[j]!]),
-      residues: both.map(([i, j]) => [p.residues[i], q.residues[j]]),
-      aligned: by.pairs.length,
-      identical: by.identical,
-    };
+  const alike = (found: readonly { by: AlignedChains; score: number }[]) => {
+    const best = Math.max(...found.map((x) => x.score));
+    const near = found.filter((x) => x.score >= AS_ALIKE * best).map((x) => x.by);
+    const named = near.filter(({ chains: [p, q] }) => p.id === q.id);
+    return named.length ? named : near;
+  };
+  if (!only) {
+    const { found, searched } = worthPairing(a, b, mine, all);
+    return { each: found.length ? [alike(found)] : [], searched };
   }
-  return null;
+  const theirs = all.filter((c) => chosen(c) > 0).sort((p, q) => chosen(q) - chosen(p));
+  const by = theirs.map((q) => worthPairing(a, b, mine, [q]));
+  return { each: by.flatMap(({ found }) => (found.length ? [alike(found)] : [])), searched: by.every((x) => x.searched) };
 }
+
+/** The two chains of two entries that go together (`chainsOnto`): of several as much alike, the first. Null where none do. */
+export const alignedChains = (a: ChainStructure, b: ChainStructure, only?: ReadonlySet<number>): AlignedChains | null => chainsOnto(a, b, only).each[0]?.[0] ?? null;

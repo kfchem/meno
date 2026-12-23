@@ -186,10 +186,85 @@ describe("chains laid on each other", () => {
     expect(superposed(site(side, "HFCY"), b, [4, 5, 6, 7])).toEqual({ none: "too few chosen" });
   });
 
-  it("too few left to fix a turn: every pair", () => {
+  it("no three pairs that come near at once: none is kept, and over a chain's every pair that is said", () => {
     const from = [0, 10, 20, 30].map((x) => ({ x, y: x % 20, z: 0 }));
     const to = from.map((p, k) => ({ x: p.x * 3, y: -p.y * 2, z: 9 * k }));
-    expect(fittedWithin(from, to).kept).toEqual([0, 1, 2, 3]);
+    expect(fittedWithin(from, to)).toBeNull();
+    // (four residues, two and two, with what lies between them missing: 20 A apart in the one, 60 in the other)
+    const chain = (gap: number) => entry([["A", "WCHM", [[0, 0, 0], [3.8, 0, 0], [3.8, gap, 0], [3.8, gap, 3.8]]]]);
+    const by = laid(chain(20), chain(60));
+    expect(by.pairs).toHaveLength(4);
+    expect(by.chains!.far).toBe(true);
+    expect(by.rmsd).toBe(by.chains!.all.rmsd);
+  });
+
+  it("a loose tail that stands elsewhere: the part that keeps its shape, all of it, and no pair of the tail that is far", () => {
+    // (forty residues of a helix, and thirty in a straight line that goes another way in each)
+    const tailed = (way: V) => entry([["A", letters + letters.slice(0, 30), [...helix(40), ...Array.from({ length: 30 }, (_, k): V => way.map((v, i) => onHelix(39)[i] + 3.6 * (k + 1) * v) as V)]]]);
+    const [a, b] = [tailed([1, 0, 0]), tailed([-0.6, 0, -0.8])];
+    const by = laid(moved(a), b);
+    expect(by.chains!.all).toMatchObject({ n: 70 });
+    expect(by.chains!.all.rmsd).toBeGreaterThan(10);
+    expect(by.pairs.slice(0, 40)).toEqual(Array.from({ length: 40 }, (_, k) => [k, k]));
+    expect(by.pairs.length).toBeLessThan(43);
+    expect(by.rmsd).toBeLessThan(0.3);
+    expect(by.chains!.far).toBeUndefined();
+  });
+
+  it("two parts as large, one turned right round on the other: one of them laid on its like", () => {
+    const at = onHelix(20);
+    const bent = (deg: number) => entry([["A", letters, helix(40).map((p, k): V => (k <= 20 ? p : (turn(deg, [1, 0, 0])(p.map((v, i) => v - at[i]) as V).map((v, i) => v + at[i]) as V)))]]);
+    for (const deg of [40, 60, 90, 150]) {
+      const by = laid(moved(bent(0)), bent(deg));
+      expect(by.pairs.length).toBeGreaterThanOrEqual(20);
+      expect(by.rmsd).toBeLessThan(0.7);
+    }
+  });
+
+  it("chains alike: the one of the same name; where none has it, the one that lies nearest", () => {
+    // (two chains of one sequence, the second's helix stretched a little)
+    const pair = (ids: [string, string], swapped = false) => {
+      const shapes = [helix(40), helix(40).map(([x, y, z]): V => [x, y, 1.03 * z + 60])];
+      return entry(ids.map((id, k): [string, string, V[]] => [id, letters, shapes[swapped ? 1 - k : k]]));
+    };
+    const ids = (a: Superposed, b: Superposed, on?: number[]) => laid(a, b, on).chains!.ids;
+    const chainB = Array.from({ length: 40 }, (_, k) => 40 + k);
+    expect(ids(pair(["A", "B"]), pair(["A", "B"]), chainB)).toEqual(["B", "B"]);
+    // (by name, though the other lies nearer)
+    expect(ids(pair(["A", "B"], true), pair(["A", "B"]), chainB)).toEqual(["B", "B"]);
+    expect(ids(pair(["X", "Y"]), pair(["A", "B"]), chainB)).toEqual(["Y", "B"]);
+    expect(ids(pair(["X", "Y"], true), pair(["A", "B"]), chainB)).toEqual(["X", "B"]);
+  });
+
+  it("several chains chosen: each on its own partner, and all of them count", () => {
+    // (a dimer: the second chain beside the first, and stretched a little, so that the two can be told apart)
+    const dimer = (ids: [string, string], swapped = false) => {
+      const shapes = [helix(40), helix(40).map(([x, y, z]): V => [x + 15, y, 1.03 * z])];
+      return entry(ids.map((id, k): [string, string, V[]] => [id, letters, shapes[swapped ? 1 - k : k]]));
+    };
+    const all = Array.from({ length: 80 }, (_, k) => k);
+    const same = laid(moved(dimer(["A", "B"])), dimer(["A", "B"]), all);
+    expect(same.chains).toMatchObject({ ids: ["A, B", "A, B"], aligned: 80, identical: 80, all: { n: 80 } });
+    expect(same.pairs).toHaveLength(80);
+    expect(same.rmsd).toBeLessThan(1e-9);
+    const crossed = laid(moved(dimer(["X", "Y"], true)), dimer(["A", "B"]), all);
+    expect(crossed.chains!.ids).toEqual(["Y, X", "A, B"]);
+    expect(crossed.rmsd).toBeLessThan(1e-9);
+    // (on one chain alone, one of the two has a partner: it is taken once)
+    const alone = laid(moved(entry([["X", letters, helix(40)]])), dimer(["A", "B"]), all);
+    expect(alone.pairs).toHaveLength(40);
+    expect(alone.chains!.ids).toEqual(["X", "A"]);
+  });
+
+  it("three chains alike, listed in another order: each on the one that stands where it does", () => {
+    const at: V[] = [[0, 0, 0], [15, 0, 0], [0, 32, 0]];
+    const trimer = (order: number[], ids: string[]) => entry(order.map((k, i): [string, string, V[]] => [ids[i], letters, helix(40).map((p) => p.map((v, x) => v + at[k][x]) as V)]));
+    const all = Array.from({ length: 120 }, (_, k) => k);
+    for (const [order, ids] of [[[0, 1, 2], "X, Y, Z"], [[2, 1, 0], "Z, Y, X"], [[1, 2, 0], "Z, X, Y"], [[0, 2, 1], "X, Z, Y"]] as const) {
+      const by = laid(moved(trimer([...order], ["X", "Y", "Z"])), trimer([0, 1, 2], ["A", "B", "C"]), all);
+      expect(by.chains!.ids).toEqual([ids, "A, B, C"]);
+      expect(by.rmsd).toBeLessThan(1e-9);
+    }
   });
 
   it("sequences too unlike: refused", () => {
