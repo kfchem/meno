@@ -214,6 +214,25 @@ function Invoke-MenoZoom {
     Invoke-MenoWheel -X $X -Y $Y -Notches $(if ($up -eq "out") { -$Notches } else { $Notches })
 }
 
+function Get-MenoQuickAddPoint {
+    <#
+      .SYNOPSIS
+      Where to click one of Quick Add's open icons: on a Mac, the button of
+      that name in the row at -Y, wherever it stands - a build whose row has
+      an icon more than this one knows is still clicked right - else (X, Y),
+      where it was worked out to stand.
+    #>
+    param([Parameter(Mandatory)] [string] $Item, [Parameter(Mandatory)] [int] $X, [Parameter(Mandatory)] [int] $Y)
+    if ($onMac) {
+        # (SMILES is "SMILES or name" with a plugin that reads names)
+        $like = switch ($Item) { "SMILES" { "SMILES*" } "Marks" { "Marks on the page" } default { $Item } }
+        $all = Get-MenoPartsLike Button $like
+        $found = @($all | Where-Object { [Math]::Abs($_.CY - $Y) -le 30 })
+        if ($found.Count -eq 1) { return [pscustomobject]@{ X = $found[0].CX; Y = $found[0].CY } }
+    }
+    [pscustomobject]@{ X = $X; Y = $Y }
+}
+
 function Invoke-MenoQuickAdd {
     <#
       .SYNOPSIS
@@ -223,7 +242,8 @@ function Invoke-MenoQuickAdd {
 
       .DESCRIPTION
       A double-click at the point opens Quick Add, and the icon is clicked
-      where Quick Add is seen to stand: its box found in a shot taken as it
+      by its name on a Mac (Get-MenoQuickAddPoint), else where Quick Add is
+      seen to stand: its box found in a shot taken as it
       opens (Find-MenoQuickAdd), its icons from its top left (a border of 1
       and padding of 4, icons 36 wide and 2 apart, the Calculations button
       after a rule of 9 - CSS px, twice as many in a shot). Where it stands
@@ -285,14 +305,16 @@ function Invoke-MenoQuickAdd {
     $first = if ($Item -eq "Shapes") { "Marks" } elseif ($scheme -contains $Item) { "Scheme" } elseif ($marks -contains $Item) { "Marks" } elseif ($projections -contains $Item) { "Projections" } else { $Item }
     $ix = if ($first -eq "Calculations") { $left + 1 + 4 + $row.Count * 38 + 9 + 18 } else { $left + 1 + 4 + $row.IndexOf($first) * 38 + 18 }
     $iy = $top + 1 + 4 + 18
-    Invoke-MenoClick -X ([int](2 * $ix)) -Y ([int](2 * ($iy + 40)))
+    $at = Get-MenoQuickAddPoint -Item $first -X ([int](2 * $ix)) -Y ([int](2 * ($iy + 40)))
+    Invoke-MenoClick -X $at.X -Y $at.Y
     Start-Sleep -Milliseconds 300
     # (an item of a group's row: clicked in the row its group opened below, 4 + 1 + 4 CSS px under the first)
     $inRow = if ($scheme -contains $Item) { $scheme } elseif ($marks -contains $Item) { $marks } elseif ($projections -contains $Item) { $projections } else { $null }
     if ($inRow) {
         $jx = $left + 1 + 4 + $inRow.IndexOf($Item) * 38 + 18
         $jy = $top + 1 + 4 + 36 + 4 + 1 + 4 + 18
-        Invoke-MenoClick -X ([int](2 * $jx)) -Y ([int](2 * ($jy + 40)))
+        $at = Get-MenoQuickAddPoint -Item $Item -X ([int](2 * $jx)) -Y ([int](2 * ($jy + 40)))
+        Invoke-MenoClick -X $at.X -Y $at.Y
         Start-Sleep -Milliseconds 300
     }
     if ($PassThru) { [pscustomobject]@{ Left = [int](2 * $left); Top = [int](2 * ($top + 40)) } }
