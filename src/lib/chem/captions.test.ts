@@ -27,6 +27,17 @@ describe("a caption's words", () => {
     expect(shown("BF4-")).toBe("BF|_4|^−");
   });
 
+  it("set the bond of a metal and a group upright, whose letters a group's prefix would be: Sn-Bu", () => {
+    // (an element's symbol, a hyphen, a group by itself: the n of Sn, the i of Si, the s of Os and the t of Pt are the element's)
+    for (const word of ["Sn-Bu", "Si-Pr", "Os-Bu", "Pt-Bu", "Zn-Bu", "Ni-Pr", "Ti-Pr", "Sn-Ph", "Pd-Me"]) expect(shown(word)).toBe(word);
+    expect(shown("Pt-Bu2")).toBe("Pt-Bu|_2");
+    expect(shown("a Sn-Bu bond, (Sn-Bu)")).toBe("a Sn-Bu bond, (Sn-Bu)");
+    // (a group's own prefix, and an atom of one letter with a group after it, as ever)
+    expect(shown("n-Bu, i-Pr, s-Bu, t-Bu")).toBe("/n/|-Bu, |/i/|-Pr, |/s/|-Bu, |/t/|-Bu");
+    expect(shown("N-Boc")).toBe("N-Boc");
+    expect(shown("S-n-Bu, O-i-Pr")).toBe("S-|/n/|-Bu, O-|/i/|-Pr");
+  });
+
   it("keep a name's digits as typed: only a word of element symbols and groups Meno knows is a formula", () => {
     // (worked from the rule first: A is no element's symbol and _ is in no formula; T, Fig, Run, G and Cat name nothing a formula counts, and an L alone is a name)
     expect(shown("AB1_CD002")).toBe("AB1_CD002");

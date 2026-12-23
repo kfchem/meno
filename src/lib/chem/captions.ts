@@ -7,7 +7,7 @@
  * made, where it is given a width; and, put near an arrow, set over it or
  * under it, clear of it, to go where it goes.
  */
-import { italicUnits, labelUnitNames, labelUnits, unitRuns } from "./abbreviations";
+import { abbreviationOf, italicUnits, labelUnitNames, labelUnits, longestUnits, unitRuns } from "./abbreviations";
 import { ELEMENTS } from "./elements";
 import { metal } from "./perception/elements";
 import { ACS_LABEL_SET, labelBox, runsPlaces, runsWidth, type LabelSet, type TextItem, type TextRun } from "./layout2d";
@@ -76,7 +76,7 @@ function wordRuns(word: string): TextRun[] {
   if (electron) return [{ text: electron[1] }, { text: "−", sup: true }];
   const signed = /[a-zA-Z0-9)\]][+−-]$/.test(word);
   let body = signed ? word.slice(0, -1) : word;
-  const units = labelUnits(body);
+  const units = captionUnits(body);
   const formula = formulaUnits(units);
   const lone = /^(\p{Lu}\p{Ll}?)(\d+)$/u.exec(body);
   // (a sign at its end is a charge only on a formula, or an element's symbol: H+, Cl-, NH4+ - never ortho-, TS1-)
@@ -94,13 +94,25 @@ function wordRuns(word: string): TextRun[] {
     body = body.slice(0, body.length - digits.length);
     charge = digits + sign;
   }
-  const parts = charge && body !== word.slice(0, -1) ? labelUnits(body) : units;
+  const parts = charge && body !== word.slice(0, -1) ? captionUnits(body) : units;
   const italic = italicUnits(parts).map((it, k) => it && (k === 0 || /[([,]$/.test(parts[k - 1])));
   let runs = unitRuns(parts, italic);
   // (a name - AB1_CD002, TS1, Fig2 - is no formula: its digits stay as typed)
   if (!formula) runs = runs.map(({ sub: _, ...r }) => r);
   if (charge) runs.push({ text: charge, sup: true });
   return runs;
+}
+
+/**
+ * A caption's word split into its units. An element of two letters, a hyphen and a group by itself - Sn-Bu, Si-Pr, Pt-Bu2 - name the bond between
+ * them there, as a chemist writes a tin-butyl bond: on an atom the same letters are a group, butyl on sulfur, whose n is a prefix (`labelUnits`).
+ */
+function captionUnits(body: string): string[] {
+  // (alone or in brackets)
+  const inner = /^\((.*)\)$/.exec(body)?.[1];
+  const bond = /^(\p{Lu}\p{Ll})-(\p{Lu}.*?)\d*$/u.exec(inner ?? body);
+  if (!bond || !SYMBOLS.has(bond[1]) || !abbreviationOf(bond[2])) return labelUnits(body);
+  return inner == null ? longestUnits(body) : ["(", ...longestUnits(inner), ")"];
 }
 
 /**

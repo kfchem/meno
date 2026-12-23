@@ -4271,9 +4271,10 @@ All hover-based, as above.
     three frames (`textBatch`, the maintainer's rule against jumps).
   - Set as a label is set, word by word: a formula's counts low (K₂CO₃,
     Pd₂(dba)₃, Pd(PPh₃)₄), a prefix's t- in italics at a word's start
-    (*t*-BuOK, not the o of co-solvent), a sign at a formula's end its
-    charge (NH₄⁺); what has no letter in it - 60 °C, 12 h, (1:1), + - as
-    typed. A word is a formula only where it reads as one
+    (*t*-BuOK, not the o of co-solvent; Sn-Bu, Si-Pr and Pt-Bu₂, an
+    element and a group bonded to it, upright: `captionUnits`), a sign at
+    a formula's end its charge (NH₄⁺); what has no letter in it - 60 °C,
+    12 h, (1:1), + - as typed. A word is a formula only where it reads as one
     (`lib/chem/captions` `formulaUnits`):
     - each of its parts that has a count after it, or begins with a
       capital, is an element's symbol (D too), R or X, or a group, ligand
