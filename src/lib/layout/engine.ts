@@ -963,6 +963,9 @@ function drawingFaults(input: LayoutInput, mol: Molecule, out: Layout2D): number
 /** How much better another view of a cage must read than its best textbook view to be taken instead. */
 const CAGE_VIEW_MARGIN = 3;
 
+/** What a cage laid flat and seen from the side its crossing reads worse from (cageFlat.ts) adds to its drawing's score where its ways round are chosen between: more than any two of them differ by otherwise. */
+const TURNED_AWAY = 40;
+
 /** What each heavy atom pointing into a large ring closed round from two small ones adds to its drawing's score where its ways round are chosen between: more than any two of them differ by otherwise. */
 const INSIDE_MARGIN = 20;
 
@@ -1058,6 +1061,8 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
   const bridgedFlat = new Set<number>();
   // (and of a cage laid flat, the bonds its centres' marks go on: cageFlat.ts)
   const marksInto = new Map<number, readonly number[]>();
+  // (and the ring that shows which side of it is to be seen, where one side reads better)
+  const facing: (readonly number[])[] = [];
   // (the systems drawn ring by ring in their forms (cageForms), each with what its drawing as it stands says; their groups' first bonds
   // held as that drawing set them while what hangs from them grows - assemble `heldExits`)
   const ruled = new Set<number>();
@@ -1152,6 +1157,7 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
     }
     if (laid.depth?.size && !laid.solid && !laid.solidAtoms) bridgedFlat.add(i);
     laid.marks?.forEach((to, a) => marksInto.set(a, to));
+    if (laid.facing) facing.push(laid.facing);
     if (laid.asAlone) {
       asAlone.add(i);
       for (const a of laid.solidAtoms ?? []) solid[a] = true;
@@ -1550,7 +1556,10 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
     // (on a peptide's main chain laid level, a ring or a label of a side chain crowding a proline's ring is weighed as an atom on a bond
     // is, in every measure: `crowdingProlines`)
     const crowding = level && crowdingProlines(mol, piece, level.chain);
-    const weighed = (score: Score) => kept(crowding ? (pos, under) => score(pos, under) + SCORE_WEIGHTS.clashes * crowding(pos) : score);
+    const sided = facing.filter((ring) => piece.includes(ring[0])).map((ring) => ({ ring, laid: local.get(mol.systemOf[ring[0]])! }));
+    const away = (pos: Grown) => sided.filter(({ ring, laid }) => turnedOver(ring, laid, (a) => pos.get(a)!)).length;
+    const faced: (score: Score) => Score = sided.length ? (score) => (pos, under) => score(pos, under) + TURNED_AWAY * away(pos) : (score) => score;
+    const weighed = (score: Score) => kept(faced(crowding ? (pos, under) => score(pos, under) + SCORE_WEIGHTS.clashes * crowding(pos) : score));
     // the measures, as the drawing has its depth - with blades turned as
     // a propeller's (below), as it has them too
     const measuresFor = (lift: Map<number, number> | null): Measures => {
@@ -2438,6 +2447,8 @@ type SystemLayout = {
   asAlone?: true;
   /** A cage laid flat (cageFlat.ts): the bonds its centres' marks go on. */
   marks?: ReadonlyMap<number, readonly number[]>;
+  /** The atoms of one of its rings in order, where the system is to be seen from the side they run round from as laid. */
+  facing?: readonly number[];
 };
 
 /**
@@ -2459,7 +2470,7 @@ function cageAsAlone(mol: Molecule, i: number): SystemLayout | null {
   const views = (clearerSides(open, open.systems[block], laid) ?? laid.views)?.map((v) => ({ ...v, pos: onto(v.pos), other: undefined }));
   const { hints, depth } = views?.[0] ?? laid;
   const solidAtoms = laid.solid ? open.systems[block].atoms : laid.solidAtoms;
-  return { pos: views?.[0].pos ?? onto(laid.pos), hints, depth, exits: laid.exits, rule: laid.rule, views, solidAtoms, marks: laid.marks, asAlone: true };
+  return { pos: views?.[0].pos ?? onto(laid.pos), hints, depth, exits: laid.exits, rule: laid.rule, views, solidAtoms, marks: laid.marks, facing: laid.facing, asAlone: true };
 }
 
 /**
@@ -2513,7 +2524,7 @@ function cageLaidFlat(mol: Molecule, sys: RingSystem): SystemLayout | null {
   if (!sys.atoms.some((a) => mol.tetra.has(a)) || solidStatesOpen(mol, sys)) return null;
   const laid = cageFlat(mol, sys);
   if (!laid || laid.crossings > 1 || flatCost(mol, sys, laid.pos, laid.depth, true, true) >= 1) return null;
-  return { pos: laid.pos, depth: laid.depth, marks: laid.marks };
+  return { pos: laid.pos, depth: laid.depth, marks: laid.marks, ...(laid.facing ? { facing: laid.facing } : {}) };
 }
 
 /** A ring system laid out flat, as a cage, by its forms, as its whole solid or as its cage in perspective with the rest flat onto it. */

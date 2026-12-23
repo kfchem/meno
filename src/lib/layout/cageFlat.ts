@@ -10,7 +10,7 @@
  *
  * Pure: found from the molecule's graph and its configurations alone.
  */
-import { affineFit, solidOf } from "./cage";
+import { solidOf } from "./cage";
 import type { Point } from "./geometry";
 import { isMetal, key, type Molecule, type RingSystem } from "./perceive";
 import { extendRingSystem } from "./ringSystem";
@@ -23,6 +23,8 @@ export type CageFlat = {
   pos: Map<number, Point>;
   depth: Map<number, number>;
   marks: ReadonlyMap<number, readonly number[]>;
+  /** Where bonds cross, the base's atoms in order, the way round they are to be seen running: from the other side the crossing reads worse. */
+  facing: readonly number[] | null;
   /** How many bonds pass over another. */
   crossings: number;
   /** How far it is from what is wanted of it (`Measure`). */
@@ -359,22 +361,18 @@ const EIGHT: readonly (readonly [number, number])[] = [
   [Math.SQRT1_2, -Math.SQRT1_2],
 ];
 
-/** A cage as laid, with the rings joined to it, its depth as its solid has it, and the bond each centre's mark goes on. */
+/** A cage as laid, with the rings joined to it, seen from the side its crossing reads best from: its depth as its solid has it, and the bond each centre's mark goes on. */
 function finished(mol: Molecule, sys: RingSystem, plan: Plan, laid: ReadonlyMap<number, Point>, cost: number): CageFlat {
   const pos = new Map(laid);
   const m = measureOf(mol, plan);
   const P = new Float64Array(m.atoms.flatMap((a) => [laid.get(a)!.x, laid.get(a)!.y]));
-  const crossings = crossed(m, P).length;
+  const over = crossed(m, P);
   extendRingSystem(mol, sys, pos);
-  // how near each atom is: along the line of sight that sees the solid as it is laid
+  // how near each atom is: its height over the base's plane in the solid, the base seen the way round it is laid
   const solid = solidOf(mol, sys);
-  const cage = m.atoms;
-  const { x, y } = affineFit(cage.map((a) => solid.get(a)!), cage.map((a) => laid.get(a)!));
-  const sight = [x[1] * y[2] - x[2] * y[1], x[2] * y[0] - x[0] * y[2], x[0] * y[1] - x[1] * y[0]];
-  const long = Math.sqrt(sight.reduce((s, v) => s + v * v, 0)) || 1;
-  const near = (a: number) => solid.get(a)!.reduce((s, v, k) => s + (v * sight[k]) / long, 0);
-  const level = plan.base.reduce((s, a) => s + near(a), 0) / plan.base.length;
-  const depth = new Map(sys.atoms.map((a) => [a, plan.base.includes(a) || !laid.has(a) ? 0 : near(a) - level]));
+  const way = Math.sign(areaOf(plan.base, laid));
+  const height = heightsOver(plan.base.map((a) => solid.get(a)!), way);
+  const depth = new Map(sys.atoms.map((a) => [a, plan.base.includes(a) || !laid.has(a) ? 0 : height(solid.get(a)!)]));
   // the bond a centre's mark goes on: into its bridge; else, at an end of the outline's bonds of its own, out of the base; never to another centre
   const free = (n: number) => !mol.tetra.has(n);
   const marks = new Map<number, number[]>();
@@ -391,5 +389,49 @@ function finished(mol: Molecule, sys: RingSystem, plan: Plan, laid: ReadonlyMap<
     const beside = [plan.path[k - 1] ?? plan.base[plan.shared], plan.path[k + 1] ?? plan.base[0]].filter((n) => free(n) && mol.el[n] === mol.el[own[0]]);
     if (beside.length === 1) own.push(beside[0]);
   });
-  return { pos, depth, marks, crossings, cost };
+  // Of two bonds that cross, the one in front is to carry a wedge, not a hash: the cage seen from the side where it does. Both hashed, the
+  // one behind is lost among the other's strokes.
+  let turned = false;
+  if (over.length) {
+    const { k, l, s, t } = over[0];
+    const rise = (b: number, f: number) => depth.get(m.atoms[m.bonds[b].a])! * (1 - f) + depth.get(m.atoms[m.bonds[b].b])! * f;
+    const front = m.bonds[rise(k, s) >= rise(l, t) ? k : l];
+    const [from, to] = [m.atoms[front.a], m.atoms[front.b]];
+    turned = raised(from, to, m, laid, solid) < 0;
+  }
+  if (turned) {
+    pos.forEach((q, a) => pos.set(a, { x: -q.x, y: q.y }));
+    depth.forEach((d, a) => depth.set(a, d && -d));
+  }
+  return { pos, depth, marks, facing: over.length ? plan.base : null, crossings: over.length, cost };
+}
+
+/** Twice the area `ring` runs round as laid: more than nothing where it runs counterclockwise. */
+function areaOf(ring: readonly number[], pos: ReadonlyMap<number, Point>): number {
+  return ring.reduce((sum, a, k) => {
+    const [p, q] = [pos.get(a)!, pos.get(ring[(k + 1) % ring.length])!];
+    return sum + p.x * q.y - p.y * q.x;
+  }, 0);
+}
+
+type Vec = readonly number[];
+const minus = (p: Vec, q: Vec) => p.map((v, k) => v - q[k]);
+const cross = (p: Vec, q: Vec) => [p[1] * q[2] - p[2] * q[1], p[2] * q[0] - p[0] * q[2], p[0] * q[1] - p[1] * q[0]];
+const dot = (p: Vec, q: Vec) => p[0] * q[0] + p[1] * q[1] + p[2] * q[2];
+
+/** How high a place lies over the plane of a ring, seen from the side the ring runs counterclockwise from (`way` 1) or clockwise (-1). */
+function heightsOver(ring: readonly Vec[], way: number): (p: Vec) => number {
+  const middle = [0, 1, 2].map((k) => ring.reduce((s, p) => s + p[k], 0) / ring.length);
+  const up = [0, 0, 0];
+  ring.forEach((p, i) => cross(minus(p, middle), minus(ring[(i + 1) % ring.length], middle)).forEach((v, k) => (up[k] += v * way)));
+  const long = Math.sqrt(dot(up, up)) || 1;
+  return (p) => dot(minus(p, middle), up) / long;
+}
+
+/** Which way the bond from a centre to its bridge goes, its two other bonds as laid in the paper: toward the viewer (1) or away (-1), as the centre's configuration has it. */
+function raised(centre: number, bridge: number, m: Measure, pos: ReadonlyMap<number, Point>, solid: ReadonlyMap<number, Vec>): number {
+  const [p, q] = m.near[m.atoms.indexOf(centre)].map((i) => m.atoms[i]).filter((a) => a !== bridge);
+  const to = (a: number) => minus(solid.get(a)!, solid.get(centre)!);
+  const [o, u, v] = [pos.get(centre)!, pos.get(p)!, pos.get(q)!];
+  return Math.sign(dot(cross(to(p), to(q)), to(bridge))) * Math.sign((u.x - o.x) * (v.y - o.y) - (u.y - o.y) * (v.x - o.x));
 }
