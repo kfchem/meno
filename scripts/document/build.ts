@@ -80,7 +80,8 @@ const placeIn = (manifest: unknown) => (path: Path) =>
 
 /** The manifest's own mistakes, found before any file is read. */
 export function checked(manifest: unknown): Manifest {
-  const given = heldTo<Manifest>({ 1: v1 as Schema }, manifest, { where: placeIn(manifest), refused: (words) => new DocumentError(words) });
+  // (by way of unknown: read as a type, its list of the kinds of entry gives each the others' fields as undefined)
+  const given = heldTo<Manifest>({ 1: v1 as unknown as Schema }, manifest, { where: placeIn(manifest), refused: (words) => new DocumentError(words) });
   given.entries.forEach((e, i) => {
     if ("structure" in e && e.record != null && !/\.sdf$/i.test(e.structure)) throw new DocumentError(`${where(i, e)}: "record" is for an .sdf file.`);
   });
