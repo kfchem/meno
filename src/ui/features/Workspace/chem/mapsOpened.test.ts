@@ -108,7 +108,6 @@ describe("a workspace the release saved with a mapped reaction pasted", () => {
       ["one number gone", (a) => delete a[0].map],
       ["two atoms of a structure under one number", (a) => (a[3].map = 1)],
       ["the oxygen's number and a carbon's exchanged", (a) => ([a[1].map, a[2].map] = [3, 2])],
-      ["the numbers of acetone's two methyls exchanged, alike as they are", (a) => ([a[0].map, a[3].map] = [4, 1])],
       ["numbers of a file's own", (a) => a.forEach((x) => (x.map = x.map! + 10))],
       ["another element", (a) => (a[2].el = "S")],
       ["the first's map hidden, so that nothing was numbered", (a, file) => (a.forEach((x) => delete x.map), file.arrows.forEach((x) => (x.atomMap!.shown = false)))],
@@ -125,6 +124,7 @@ describe("a workspace the release saved with a mapped reaction pasted", () => {
   it("acetone's two methyls, alike in the drawing: each under the number the copy shows it by, moved or turned about as the copy may be", () => {
     for (const [name, change] of [
       ["as pasted", () => {}],
+      ["the two under each other's number", (a: Saved["atoms"]) => ([a[0].map, a[3].map] = [4, 1])],
       ["the copy moved", (a: Saved["atoms"], file: Saved) => (a.forEach((x) => (x.x += 7)), (file.arrows[1].x += 7))],
       ["the copy turned over", (a: Saved["atoms"], file: Saved) => (a.forEach((x) => (x.x = -x.x)), (file.arrows[1].x *= -1), (file.arrows[1].angle = 180 - file.arrows[1].angle))],
     ] as [string, (a: Saved["atoms"], file: Saved) => void][]) {
@@ -282,7 +282,7 @@ describe("pages of copies as the release wrote them, each atom and arrow known",
     "none",
     "own own none none own",
     "own none own",
-    "own own own none own own none own",
+    "own own own own own own own own",
     "none",
     "own own",
     "own own",

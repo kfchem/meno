@@ -68,7 +68,7 @@ export function signatureOf(model: Model, ids: Iterable<number>): string {
   }
   const atoms = [...of]
     .flatMap((id) => (byId.has(id) ? [byId.get(id)!] : []))
-    .map((a) => `${a.id}:${a.el}:${a.charge ?? 0}:${a.isotope ?? ""}`)
+    .map((a) => `${a.id}:${atomSaid(a)}`)
     .sort();
   // (a plain hydrogen drawn on one of its atoms and on nothing else - as Clean-up draws one on a centre to wedge it: the
   //  structure's, as identity folds it in, so drawn or not it is the same structure and its wedge is read with the centre)
@@ -103,6 +103,21 @@ export function signatureOf(model: Model, ids: Iterable<number>): string {
     })
     .sort();
   return [...atoms, "|", ...bonds, ...(read.said.length ? ["|", ...read.said] : [])].join(",");
+}
+
+/** What a signature (`signatureOf`) says of its drawing's atoms, by id: what each is, as `atomSaid` writes it, and the bonds between two of them. Null where it is none. */
+export function signatureRead(signature: string): { atoms: Map<number, string>; bonds: { a: number; b: number; said: string; binds: number[] }[] } | null {
+  const at = signature.indexOf(",|");
+  if (at < 0) return null;
+  // (a label may hold a comma: an atom ends where the next one's id begins)
+  const atoms = new Map([...signature.slice(0, at).matchAll(/(-?\d+):(.*?:-?\d+:\d*)(?=,-?\d+:|$)/gs)].map((m) => [Number(m[1]), m[2]]));
+  const bonds = [...(signature.slice(at + 2).split(",|")[0]).matchAll(/,(-?\d+)-(-?\d+):([^:,]+):[^:,]*(?::([^,]*))?/g)].map((m) => ({ a: Number(m[1]), b: Number(m[2]), said: m[3], binds: m[4] ? m[4].split(" ").map(Number) : [] }));
+  return atoms.size ? { atoms, bonds } : null;
+}
+
+/** An atom as a signature says it: its element or label, its charge, its mass. */
+export function atomSaid(a: Pick<Atom, "el" | "charge" | "isotope">): string {
+  return `${a.el}:${a.charge ?? 0}:${a.isotope ?? ""}`;
 }
 
 /**

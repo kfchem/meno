@@ -688,13 +688,20 @@ schemes on one page each start at 1.
     set right as it opens (`chem/mapsOpened`). Where the numbers on the
     copy say of every atom which of the map's it is - one atom for each
     number, of its element, on its side - and the structures so found are
-    the map's bond for bond and in each configuration they state, the map
-    is given the copy's atoms. A copy may lie so close by the first that
+    the map's bond for bond and in each label, charge, isotope, ring on a
+    metal and configuration they state, the map is given the copy's atoms.
+    An atom the map pairs with none shows no number. The order the page
+    holds its atoms in, which a paste keeps, says which to try for it, and
+    no more: every atom, number and bond has to fit then. A structure no
+    atom of which shows a number is the copy's where the map's others are
+    found by theirs and one alone of its kind stands at that end of the
+    arrow. A map that pairs no atom at all says nothing of a copy, and is
+    left out of it. A copy may lie so close by the first that
     its arrow takes structures of both. Whose are whose is then said by
     how they lie: a paste moves a reaction as one, so each arrow's own lie
     from it as the first's do from the first, to a hundredth of a bond,
     and where one such way leads every arrow of one map to structures of
-    its own, they are those, on one another or not. Where none does - an
+    its own, drawn alike, they are those, on one another or not. Where none does - an
     arrow of them deleted, a structure moved or changed - an arrow's own
     are those nearer its ends by half a bond or more, with no other that
     may be their copy within a bond of them. Else it is in doubt, and the
