@@ -5,8 +5,9 @@
  * *Expand abbreviation* draws out of it.
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { CLEAN_UP_DEFAULTS } from "../../../../lib/chem/cleanUpOptions";
 import type { Contraction } from "../../../../lib/chem/contract";
-import { createWorkspaceDocument, emptyWorkspaceDocument, expandAbbreviation } from "../document";
+import { createWorkspaceDocument, emptyWorkspaceDocument, expandAbbreviation, groupHeldAt } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import type { Atom, Bond, Model } from "../store/types";
 import { atomsHeld, sameAtomsHeld } from "./atomsHeld";
@@ -63,7 +64,7 @@ describe("what a drawing holds", () => {
   });
 
   it("counts a label as Expand abbreviation draws it out, a label of every kind on a carbon, an N and a metal", () => {
-    const LABELS = ["Me", "tBu", "Ph", "Ac", "Boc", "Ts", "TBS", "NO2", "CO2Me", "NHBoc", "N(iPr)2", "OTBS", "PPh2", "PPh3", "PCy3", "AlHiBu", "AliBu2", "SiHEt2", "MgBr", "Bpin", "OCD3", "Cp", "cod", "bpy", "dppf", "IMes", "en", "NHSO2CF3"];
+    const LABELS = ["Me", "tBu", "Ph", "Boc", "TBS", "NO2", "CO2Me", "NHBoc", "N(iPr)2", "OTBS", "PPh2", "PPh3", "PCy3", "AlHiBu", "AliBu2", "SiHEt2", "MgBr", "Bpin", "OCD3", "Cp", "cod", "bpy", "dppf", "IMes", "en", "NHSO2CF3"];
     for (const label of LABELS)
       for (const on of ["C", "N", "Pd"]) {
         const m = labelOn(label, on);
@@ -71,6 +72,47 @@ describe("what a drawing holds", () => {
         expect(out.atoms.length, label).toBeGreaterThan(m.atoms.length - 1);
         expect(said(m), `${label} on ${on}`).toEqual(said(out));
       }
+  });
+
+  it("counts Pr, Ac, Fm, Ts and At as the element where the atom holds no group, and as the group where it does", () => {
+    // (on a methyl's carbon: butane, acetone, methyl tolyl sulfone; Fm and At as Expand abbreviation draws them)
+    const HELD: [string, Record<string, number>][] = [["Pr", { C: 4, H: 10 }], ["Ac", { C: 3, H: 6, O: 1 }], ["Ts", { C: 8, H: 10, O: 2, S: 1 }]];
+    for (const label of ["Pr", "Ac", "Fm", "Ts", "At"]) for (const on of ["C", "N", "Pd"]) {
+      const m = labelOn(label, on);
+      expect(said(m)[label], `${label} on ${on}, the element`).toBe(1);
+      const held = { ...m, atoms: m.atoms.map((a) => (a.id === 1 ? { ...a, abbrev: groupHeldAt({ ...emptyWorkspaceDocument(), model: m }, 1, label) } : a)) };
+      const out = expandAbbreviation({ ...emptyWorkspaceDocument(), model: held, nextId: 10 }, 1).model;
+      expect(out.atoms.length, label).toBeGreaterThan(2);
+      expect(said(held), `${label}, the group`).toEqual(said(out));
+      expect(said(held)[label], label).toBeUndefined();
+      const known = HELD.find(([l]) => l === label);
+      if (known && on === "C") expect(said(held), label).toEqual(known[1]);
+    }
+  });
+
+  it("is the same of rings and of an allyl bound atom by atom to Pr, Ac or Fm, the metals, as to iron: laid out every way, none refused; propylbenzene by the label Pr is propylbenzene", async () => {
+    const LABELS = ["auto", "byName", "byNameAlkylsDrawn", "drawnOut", "kept"] as const;
+    const ring = (from: number, y: number) => Array.from({ length: 5 }, (_, i) => atom(from + i, 0.85 * Math.sin((2 * Math.PI * i) / 5), y + 0.4 * Math.cos((2 * Math.PI * i) / 5)));
+    const round = (from: number, id: number) => Array.from({ length: 5 }, (_, i) => bond(id + i, from + i, from + ((i + 1) % 5), i === 0 || i === 2 ? 2 : 1));
+    for (const metal of ["Fe", "Pr", "Ac", "Fm"]) {
+      const rings: Model = { atoms: [atom(1, 0, 0, metal), ...ring(2, 1.5), ...ring(7, -1.5)], bonds: [...round(2, 20), ...round(7, 30), ...Array.from({ length: 10 }, (_, i) => bond(40 + i, 1, 2 + i))] };
+      const allyl: Model = { atoms: [atom(1, 0, 0, metal), atom(2, -1.2, 1.4), atom(3, 0, 1.9), atom(4, 1.2, 1.4), atom(5, -1.2, -1, "Cl"), atom(6, 1.2, -1, "Cl")], bonds: [bond(11, 2, 3, 2), bond(12, 3, 4), bond(13, 1, 2), bond(14, 1, 3), bond(15, 1, 4), bond(16, 1, 5), bond(17, 1, 6)] };
+      for (const [name, m] of [["two rings", rings], ["an allyl", allyl]] as const)
+        for (const labels of LABELS) {
+          const doc = createWorkspaceDocument();
+          doc.reset({ ...doc.getState(), model: m, nextId: 100 });
+          const store = createEditorStore(doc);
+          connectStoreToDocument(store, doc);
+          await cleanUp(store, null, { ...CLEAN_UP_DEFAULTS, labels });
+          expect(said(store.getState().model), `${name} on ${metal}, ${labels}`).toEqual(said(m));
+          expect(store.getState().model.atoms.some((a) => a.el === metal && !a.abbrev), `${name} on ${metal}, ${labels}`).toBe(true);
+        }
+    }
+    const benzene = Array.from({ length: 6 }, (_, i) => atom(i + 1, 1.5 * Math.cos((Math.PI * i) / 3), 1.5 * Math.sin((Math.PI * i) / 3)));
+    const typed: Model = { atoms: [...benzene, atom(7, 3, 0, "Pr")], bonds: [...Array.from({ length: 6 }, (_, i) => bond(11 + i, i + 1, ((i + 1) % 6) + 1, i % 2 ? 1 : 2)), bond(20, 1, 7)] };
+    const held: Model = { ...typed, atoms: typed.atoms.map((a) => (a.id === 7 ? { ...a, abbrev: groupHeldAt({ ...emptyWorkspaceDocument(), model: typed }, 7, "Pr") } : a)) };
+    expect(said(held)).toEqual({ C: 9, H: 12 });
+    expect(said(await laidOut(held))).toEqual({ C: 9, H: 12 });
   });
 
   it("is the same of a ring bound to a metal atom by atom and by one bond to its centre: ferrocene drawn with ten bonds, cleaned up", async () => {

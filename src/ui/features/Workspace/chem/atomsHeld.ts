@@ -7,6 +7,7 @@ import { drawnAsSaid } from "../../../../lib/chem/abbreviationPlace";
 import { abbreviationStructure, bondedAbbreviationStructure } from "../../../../lib/chem/abbreviations";
 import { chemistry } from "../../../../lib/chem/molecule";
 import { etaBondedAtomByAtom } from "../../../../lib/layout/perceive";
+import { isElementSymbol } from "../../../../lib/roles/molblock";
 import { coordinatesDrawnOut } from "../document";
 import type { Model } from "../store/types";
 import { readAs, undrawnHydrogens } from "./drawing";
@@ -33,9 +34,10 @@ function labelsAsAtoms(m: Drawing): Read {
   const at = new Map(m.atoms.map((a) => [a.id, a]));
   const on = new Map<number, number[]>();
   for (const b of m.bonds) for (const id of [b.a, b.b]) on.set(id, [...(on.get(id) ?? []), b.id]);
-  // (its atoms with their H as a drawing says them: lib/chem/abbreviationPlace `drawnAsSaid`)
+  // (its atoms with their H as a drawing says them: lib/chem/abbreviationPlace `drawnAsSaid`. An element's symbol with no group held - a
+  //  praseocene's Pr, from a file or a SMILES - is that element, as everywhere on the page; a Pr typed for propyl holds its group)
   const groupOf = (a: Model["atoms"][number]) => {
-    if (a.abbrev || a.el === "*") return a.abbrev ?? null;
+    if (a.abbrev || a.el === "*" || isElementSymbol(a.el)) return a.abbrev ?? null;
     const known = (on.has(a.id) ? bondedAbbreviationStructure(a.el) : null) ?? abbreviationStructure(a.el);
     return known ? drawnAsSaid(known) : null;
   };
