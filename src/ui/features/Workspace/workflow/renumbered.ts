@@ -112,21 +112,33 @@ export function orderedLike(first: SetEntry): ReturnType<typeof orderedAs> {
   return orderedAs(entryPlaced(first), { centres: elements.filter((s) => s.kind === "centre").map((s) => s.atoms[0]), axes: elements.filter((s) => s.kind === "axis").map((s) => s.atoms) });
 }
 
+/** What a step says where `n` entries' equal atoms - a methyl's hydrogens, like parts - can be matched in more ways than were tried (lib/chem/atomOrder `Ordered`): each matched right, though not surely as near as it can lie. */
+export const cutSaid = (n: number) => `${n} entr${n === 1 ? "y has" : "ies have"} too many ways to match equal atoms to try them all: a nearer one could be missed`;
+
+/** One compound's entries in its first's order, or which cannot be, and why (`asFirstInTurns`). */
+export type AsFirst = { entries: SetEntry[]; renumbered: number; cut: number } | { at: number; why: string };
+
+/** `asFirstInTurns`, done at once. */
+export const asFirst = (entries: readonly SetEntry[]) => asFirstInTurns(entries, () => false).next().value as AsFirst;
+
 /**
  * One compound's entries, each with its atoms in the first's order
  * (lib/chem/atomOrder `orderedAs`), so that they can be the frames of one
  * molecule: one in that order already as it came; another renumbered
  * (`entryRenumbered`, `numberedAnew`), its atoms and bonds written as the
- * first's, and counted. Or the first of them (`at`, its place) whose order
- * is not certain, and why.
+ * first's, and counted; and how many of these could lie nearer (`cut`,
+ * `cutSaid`). Or the first of them (`at`, its place) whose order
+ * is not certain, and why. In turns: where its turn is up (`due`), how
+ * many it has been through.
  */
-export function asFirst(entries: readonly SetEntry[]): { entries: SetEntry[]; renumbered: number } | { at: number; why: string } {
+export function* asFirstInTurns(entries: readonly SetEntry[], due: () => boolean): Generator<number, AsFirst> {
   const [first] = entries;
   const ordered = entries.length > 1 ? orderedLike(first) : null;
   const out = [first];
-  let renumbered = 0;
+  let [renumbered, cut] = [0, 0];
   for (const [i, e] of entries.entries()) {
     if (!i) continue;
+    if (due()) yield i;
     const found = ordered!(entryPlaced(e));
     if ("why" in found) return { at: i, why: found.why };
     if (found.order.every((j, k) => j === k)) {
@@ -137,6 +149,7 @@ export function asFirst(entries: readonly SetEntry[]): { entries: SetEntry[]; re
     if ("failed" in own) return { at: i, why: own.failed };
     out.push(numberedAnew(own.entry, e, [first]));
     renumbered++;
+    if (found.cut) cut++;
   }
-  return { entries: out, renumbered };
+  return { entries: out, renumbered, cut };
 }

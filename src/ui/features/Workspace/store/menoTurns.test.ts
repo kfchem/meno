@@ -1,5 +1,5 @@
 /**
- * Meno's Duplicates run from the page in turns (workflow/meno
+ * Meno's Duplicates and As conformers run from the page in turns (workflow/meno
  * `runMenoInTurns`): its card says it is running, and how far, while it
  * works; its results go in at the end as one edit; Run pressed again
  * meanwhile starts nothing more.
@@ -21,6 +21,13 @@ vi.mock("../workflow/meno", async (actual) => {
       }),
   };
 });
+
+/** What tells As conformers which stereoisomer each is, stood in for: all one. */
+vi.mock("../../../../lib/roles/worker", async (actual) => ({
+  ...(await actual<typeof import("../../../../lib/roles/worker")>()),
+  rolePlugin: (role: string) => (role === "configurations" ? { id: "invented", version: "1.0.0", name: "Invented" } : undefined),
+  pluginWorker: async () => ({ request: async (_op: string, args: { molblocks: string[] }) => ({ molecules: args.molblocks.map(() => ({ elements: [], key: "A" })) }) }),
+}));
 
 /** The gate opened, and the turns waiting let go. */
 function open() {
@@ -53,15 +60,15 @@ const waters = (): Omit<Molecule3D, "id"> => {
   };
 };
 
-/** A page of `m`, in a set wired to Meno's Duplicates: the store, and the step. */
-function page(m: Omit<Molecule3D, "id">) {
+/** A page of `m`, in a set wired to Meno's Duplicates, or another step of `kind`: the store, and the step. */
+function page(m: Omit<Molecule3D, "id">, kind: "duplicates" | "as-conformers" = "duplicates") {
   const doc = createWorkspaceDocument();
   const store = createEditorStore(doc);
   connectStoreToDocument(store, doc);
   const st = () => store.getState();
   doc.edit("water", (d) => ({ ...d, molecules3d: [{ ...m, id: 1 }], nextMolecule3dId: 2 }));
   const set = st().addSet({ x0: -3, y0: -3, x1: 3, y1: 3 });
-  const step = st().addStep("duplicates", "meno", 10, 0);
+  const step = st().addStep(kind, "meno", 10, 0);
   st().connect({ set }, step);
   return { doc, st, step };
 }
@@ -143,6 +150,24 @@ describe("Meno's Duplicates, run from the page", () => {
     const after = st().steps.find((s) => s.id === step)!;
     expect(after.ran).toMatchObject({ ok: true, said: "0:00 \u00b7 2 of 3 kept" });
     expect(st().sets.filter((b) => b.made?.step === step && b.made.holds)).toHaveLength(2);
+    expect(doc.history().undoLabel).toBe("run step");
+  });
+
+  it("runs As conformers in turns too: running while it works, stopped at its next turn, its line as it is at once", async () => {
+    // (the three as frames of a molecule, no conformer set yet)
+    const { conformerSet: _, ...frames } = waters();
+    const { doc, st, step } = page(frames, "as-conformers");
+    gate.shut = true;
+    const ran = st().runStep(step);
+    await vi.waitFor(() => expect(gate.waiting).toHaveLength(1));
+    expect(st().menoWorking[step]).toMatchObject({ total: 3, done: 1 });
+    st().stopStep(step);
+    open();
+    await ran;
+    expect(st().steps.find((s) => s.id === step)!.ran).toMatchObject({ ok: false, stopped: true });
+    await st().runStep(step);
+    expect(st().menoWorking[step]).toBeUndefined();
+    expect(st().steps.find((s) => s.id === step)!.ran).toMatchObject({ ok: true, said: "1 compound \u00b7 3" });
     expect(doc.history().undoLabel).toBe("run step");
   });
 });

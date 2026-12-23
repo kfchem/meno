@@ -23,11 +23,17 @@
  *   stereogenic one, are turned. So a CH2's two hydrogens, a CF3's
  *   fluorines, two like branches and the two faces of a ring are never
  *   changed for each other, though their bonds alone cannot tell them apart.
- * - **Which of several**: orders alike by both differ by a turn about a bond
- *   - a methyl's by a third of a turn, a phenyl's by a half - and are all
- *   right; of a group's atoms the nearest to where the first geometry has
- *   them, by their torsion, is tried first (and before that, an atom with
- *   the same atom-map number).
+ * - **Listed as the first already**: an entry whose elements and bonds are
+ *   the first's, place for place, stays as it is listed; only what stands
+ *   otherwise there - a CH2's two hydrogens listed the other way round, a
+ *   meso compound's two halves - changes places, and nothing else with it.
+ * - **Which of several**: orders alike by all this differ by turns about
+ *   bonds, or by like parts taken for each other - a methyl's hydrogens, a
+ *   phenyl's two sides, two ends alike, three waters - and are all right:
+ *   the one that lies nearest the first is taken, by the RMSD of every atom
+ *   (./equalAtoms), so that one geometry listed twice comes out as one. An
+ *   atom keeps its atom-map number before that. Where there were too many
+ *   ways to be sure that none is nearer, that is said (`cut`).
  * - **Meno's own identity has the last word**: what it counts as no
  *   configuration - the side of a C=N whose double bond moves or whose N has
  *   a hydrogen (perception/stereo/movingCN), the hand of an N with a
@@ -42,8 +48,11 @@
  * The search places one atom at a time, outwards along the bonds, and where
  * one cannot be placed goes back to the last atom that stands in its way
  * (conflict-directed backjumping), so that what is alike elsewhere - ten
- * phenyls, twenty methyls - is not tried again and again.
+ * phenyls, twenty methyls - is not tried again and again. The ways a
+ * compound's equal atoms can be exchanged are found by the same search, of
+ * the first onto itself, once for all its others (`exchangesOf`).
  */
+import { aboutCentre, eigen, exchangesFrom, laid, nearestOf, type Exchanges, type Ways } from "./equalAtoms";
 import { aromaticForm } from "./identity";
 import { COORDINATION_BOND, type Molecule } from "./molecule";
 import { endElement, endsShared, unchargedEnds } from "./perception/chalcogenEnds";
@@ -58,8 +67,8 @@ export type Placed = Pick<Molecule, "atoms" | "bonds">;
 /** What a caller knows besides of the first geometry's configuration: its centres and its stereogenic axes, by their atoms. */
 export type Known = { centres?: readonly number[]; axes?: readonly (readonly number[])[] };
 
-/** The other geometry's atoms in the first's order - `order[i]` its atom that is atom `i` there - or why there is none. */
-export type Ordered = { order: number[] } | { why: string };
+/** The other geometry's atoms in the first's order - `order[i]` its atom that is atom `i` there; `cut`, where not every way to match equal atoms was tried, and another could lie nearer - or why there is none. */
+export type Ordered = { order: number[]; cut?: true } | { why: string };
 
 /** How a reading of places is taken: a centre's three neighbours one way round or the other, two neighbours across a centre, two groups on one side of a double bond, one way of a turn about an axis. */
 type Kind = "round" | "across" | "side" | "turn";
@@ -74,14 +83,14 @@ type Held = { kind: Kind; atoms: readonly number[]; is: boolean; told?: number; 
 const TOLD = 0.3;
 /** The same of an axis known to be stereogenic: only one all but flat, 6 degrees and less, is not told. */
 const TOLD_KNOWN = 0.1;
-/** Two neighbours are across a centre from 150 degrees up, and not across it under 125: between, not told. */
-const ACROSS = { yes: Math.cos((150 * Math.PI) / 180), no: Math.cos((125 * Math.PI) / 180) };
+/** Two neighbours are across a centre from each other from this angle up, 150 degrees. */
+const ACROSS = Math.cos((150 * Math.PI) / 180);
 /** The elements of whose atoms of three bonds the pyramid keeps its shape at room temperature. */
 const KEEPS_PYRAMID: ReadonlySet<string> = new Set(["P", "As", "Sb", "Bi", "S", "Se", "Te"]);
-/** How many of the atoms the first one placed can be are each followed to an order, for the nearest of them to be taken. */
-const STARTS = 8;
 /** How many places are tried before the search is given up. */
 export const MOST_TRIED = 400_000;
+/** The same of the search for the ways a compound's equal atoms can be exchanged, all of it together. */
+const MOST_TRIED_EXCHANGES = 2_000_000;
 
 type V = readonly [number, number, number];
 const less = (a: V, b: V): V => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
@@ -100,16 +109,12 @@ function torsionOf(a: V, b: V, c: V, d: V): number | null {
   return Math.atan2(dot(cross(m, n), axis), dot(m, n));
 }
 
-/** What `kind` reads at places `p`: yes, no, or not told - where what is read is under `least`. */
+/** What `kind` - but "across" (`told`) - reads at places `p`: yes, no, or not told - where what is read is under `least`. */
 function read(kind: Kind, p: readonly V[], least = TOLD): boolean | null {
   if (kind === "round") {
     const [u, v, w] = [1, 2, 3].map((i) => unit(less(p[i], p[0])));
     const volume = dot(u, cross(v, w));
     return Math.abs(volume) < least ? null : volume > 0;
-  }
-  if (kind === "across") {
-    const cos = dot(unit(less(p[1], p[0])), unit(less(p[2], p[0])));
-    return cos <= ACROSS.yes ? true : cos >= ACROSS.no ? false : null;
   }
   const t = torsionOf(p[0], p[1], p[2], p[3]);
   if (t == null) return null;
@@ -147,11 +152,23 @@ function graphOf(m: Placed): Graph {
   };
 }
 
+/** Whether two neighbours of a centre are across it from each other in `g`. */
+const isAcross = (g: Graph, c: number, a: number, b: number) => dot(unit(less(g.at[a], g.at[c])), unit(less(g.at[b], g.at[c]))) <= ACROSS;
+
+/** What `kind` reads of `atoms` in `g`: yes, no, or not told. Two neighbours are not across from each other where one of them is from another; where neither is from any - four round a metal, twisted out of their plane - it is not told. */
+function told(g: Graph, kind: Kind, atoms: readonly number[], least?: number): boolean | null {
+  if (kind !== "across") return read(kind, atoms.map((a) => g.at[a]), least);
+  const [c, a, b] = atoms;
+  if (isAcross(g, c, a, b)) return true;
+  for (const x of g.near[c].keys()) if ((x !== a && isAcross(g, c, a, x)) || (x !== b && isAcross(g, c, b, x))) return false;
+  return null;
+}
+
 /** What turning about bonds never changes in `g` (the file's header), as its places tell it. */
 function heldIn(g: Graph, known: Known): Held[] {
   const out: Held[] = [];
   const add = (kind: Kind, atoms: readonly number[], how: Pick<Held, "told" | "moves" | "loose"> = {}) => {
-    const is = read(kind, atoms.map((a) => g.at[a]), how.told);
+    const is = told(g, kind, atoms, how.told);
     if (is != null) out.push({ kind, atoms, is, ...how });
   };
   const centres = new Set(known.centres ?? []);
@@ -162,12 +179,13 @@ function heldIn(g: Graph, known: Known): Held[] {
     const single = [...near.values()].every((o) => o === 1);
     if (ns.length < 3) return;
     const pairs = ns.flatMap((a, i) => ns.slice(i + 1).map((b) => [c, a, b]));
-    const acrossIt = pairs.some((p) => read("across", p.map((a) => g.at[a])));
+    const acrossIt = pairs.some(([, a, b]) => isAcross(g, c, a, b));
     const how = centres.has(c)
       ? {}
       : ns.length === 5 || ns.length > 6 || (!isMetal && ns.length < 5 && acrossIt)
         ? { moves: true }
-        : g.el[c] === "N" && ns.some((x) => g.el[x] === "H")
+        : // (and four round a metal: not across from each other here, flat or twisted the other way in another)
+          (g.el[c] === "N" && ns.some((x) => g.el[x] === "H")) || (isMetal && ns.length === 4 && !acrossIt)
           ? { loose: true }
           : {};
     if (acrossIt) for (const p of pairs) add("across", p, how);
@@ -198,25 +216,50 @@ function heldIn(g: Graph, known: Known): Held[] {
   return out;
 }
 
-/** Each atom's class in both graphs: by what it is and what it is bonded to, out to where nothing more tells two apart - one number, one class, in either. */
-function classesOf(graphs: readonly Graph[]): number[][] {
-  let now = graphs.map((g) => g.what.map((w, i) => `${w}|${g.near[i].size}`));
-  let count = 0;
-  for (;;) {
+/**
+ * Each atom's class, by what it is and what it is bonded to, out to where
+ * nothing more tells two apart: the first graph's, and how another's are
+ * numbered the same - none, where it has an atom of no class of the first's,
+ * or not as many of each.
+ */
+function classesOf(f: Graph): { mine: number[]; of: (o: Graph) => number[] | null } {
+  const own = (g: Graph) => g.what.map((w, i) => `${w}|${g.near[i].size}`);
+  const further = (g: Graph, was: readonly number[]) =>
+    g.near.map((near, i) => {
+      const around = Array.from(near, ([x, order]) => `${order}:${was[x]}`);
+      return `${was[i]}|${around.sort().join(",")}`;
+    });
+  const rounds: Map<string, number>[] = [];
+  let mine: number[] = [];
+  for (let said = own(f); ; said = further(f, mine)) {
     const numbers = new Map<string, number>();
-    const classes = now.map((c) => c.map((s) => numbers.get(s) ?? numbers.set(s, numbers.size).get(s)!));
-    if (numbers.size === count) return classes;
-    count = numbers.size;
-    now = graphs.map((g, k) =>
-      g.near.map(
-        (near, i) =>
-          `${classes[k][i]}|${[...near]
-            .map(([x, order]) => `${order}:${classes[k][x]}`)
-            .sort()
-            .join(",")}`,
-      ),
-    );
+    const classes = said.map((s) => numbers.get(s) ?? numbers.set(s, numbers.size).get(s)!);
+    if (numbers.size === rounds[rounds.length - 1]?.size) break;
+    rounds.push(numbers);
+    mine = classes;
   }
+  const many = (c: readonly number[]) => {
+    const counts = new Array<number>(rounds[rounds.length - 1].size).fill(0);
+    for (const x of c) counts[x]++;
+    return counts;
+  };
+  const had = f.n ? many(mine) : [];
+  return {
+    mine,
+    of: (o) => {
+      let now: number[] = [];
+      for (const [k, numbers] of rounds.entries()) {
+        const next: number[] = [];
+        for (const s of k ? further(o, now) : own(o)) {
+          const c = numbers.get(s);
+          if (c == null) return null;
+          next.push(c);
+        }
+        now = next;
+      }
+      return f.n && many(now).some((c, i) => c !== had[i]) ? null : now;
+    },
+  };
 }
 
 /**
@@ -266,40 +309,160 @@ export function inOneOrder(a: Placed, b: Placed): boolean {
  * What puts any other geometry of `first`'s compound in its order (the
  * file's header): made once for a compound, asked for each of its others.
  * One whose atoms are in that order already, by their bonds, keeps it where
- * it stands alike - but at a centre whose neighbours change places by
- * themselves - and where no order does.
+ * no order stands alike - and at a centre whose neighbours change places by
+ * themselves, or where identity counts no configuration.
  */
 export function orderedAs(first: Placed, known: Known = {}): (other: Placed) => Ordered {
   const f = graphOf(first);
   const held = heldIn(f, known);
+  const firm = held.filter((h) => !h.loose);
+  const settled = firm.filter((h) => !h.moves);
+  const places = aboutCentre(f.at.flat());
+  let ready: Ready | null = null;
   return (other) => {
-    const asItIs = () => first.atoms.map((_, i) => i);
+    const own = first.atoms.map((_, i) => i);
     const same = inOneOrder(first, other);
+    // (its places alone are read, before anything is matched)
     if (same) {
-      const at = other.atoms.map((a): V => [a.x, a.y, a.z]);
-      if (held.every((h) => h.moves || (read(h.kind, h.atoms.map((a) => at[a]), h.told) ?? h.is) === h.is)) return { order: asItIs() };
+      const o = { ...f, at: other.atoms.map((a): V => [a.x, a.y, a.z]) };
+      if (standsAs(o, settled, own)) return { order: own };
     }
+    ready ??= readyOf(f);
     const o = graphOf(other);
-    const found = matched(f, o, held);
-    if (!("why" in found)) return found;
-    if (same) return { order: asItIs() };
-    const firm = held.filter((h) => !h.loose);
-    const without = firm.length < held.length ? matched(f, o, firm) : found;
-    return "why" in without ? found : without;
+    const theirs = f.n === o.n ? ready.classes.of(o) : null;
+    if (!theirs) return same ? { order: own } : { why: f.n === o.n ? UNLIKE : `it has ${o.n} atoms and the first ${f.n}` };
+    const by = (hs: readonly Held[], rank?: Rank) => {
+      const found = search(ready!, o, theirs, hs, { rank });
+      return "why" in found ? found : nearest(ready!, o, theirs, hs, found.order, places, same);
+    };
+    if (same) {
+      // (each atom at its own place but where it cannot be: only what stands otherwise is moved)
+      const found = by(settled, (a, x) => (a === x ? 0 : 1));
+      return "why" in found ? { order: own } : found;
+    }
+    const found = by(held);
+    if ("why" in found && firm.length < held.length) {
+      const without = by(firm);
+      if (!("why" in without)) return without;
+    }
+    return found;
   };
 }
 
-function matched(f: Graph, o: Graph, held: readonly Held[]): Ordered {
-  const unlike = { why: "its atoms are not bonded as the first's are" };
-  if (f.n !== o.n) return { why: `it has ${o.n} atoms and the first ${f.n}` };
-  const [mine, theirs] = classesOf([f, o]);
-  const sorted = (c: readonly number[]) => [...c].sort((a, b) => a - b).join();
-  if (sorted(mine) !== sorted(theirs)) return unlike;
-  const alike = new Map<number, number[]>();
-  theirs.forEach((c, i) => alike.set(c, [...(alike.get(c) ?? []), i]));
-  const { atoms, from } = walkOf(f, mine);
+const UNLIKE = "its atoms are not bonded as the first's are";
+
+/** Whether `o`, its atoms in `order`, stands as each of `held` says, where it is told there. */
+function standsAs(o: Graph, held: readonly Held[], order: readonly number[]): boolean {
+  return held.every((h) => (told(o, h.kind, h.atoms.map((a) => order[a]), h.told) ?? h.is) === h.is);
+}
+
+/** The first geometry made ready to be matched: its atoms' classes, the walk its atoms are placed along, each atom's place in it, and the exchanges of its equal atoms found so far, by what holds them. */
+type Ready = { f: Graph; classes: ReturnType<typeof classesOf>; atoms: number[]; from: number[]; level: number[]; exchanges: Map<string, Exchanges> };
+
+function readyOf(f: Graph): Ready {
+  const classes = classesOf(f);
+  const { atoms, from } = walkOf(f, classes.mine);
   const level = new Array<number>(f.n);
   atoms.forEach((a, k) => (level[a] = k));
+  return { f, classes, atoms, from, level, exchanges: new Map() };
+}
+
+/**
+ * `order`, one way `o`'s atoms are the first's, with equal atoms exchanged
+ * so that it lies nearest the first (./equalAtoms). What is exchanged is
+ * what the readings told in `o` leave free; never an atom matched by its
+ * atom-map number, nor, of an entry listed as the first already (`same`),
+ * one that is at its place.
+ */
+function nearest(r: Ready, o: Graph, theirs: readonly number[], held: readonly Held[], order: number[], places: ReturnType<typeof aboutCentre>, same: boolean): Ordered {
+  const { f } = r;
+  const fixed = order.flatMap((x, a) => ((same ? x === a : f.map[a] != null && o.map[x] === f.map[a]) ? [a] : []));
+  const telling = held.filter((h) => told(o, h.kind, h.atoms.map((a) => order[a]), h.told) != null);
+  const key = `${telling.length === held.length ? held.length : telling.map((h) => `${h.kind} ${h.atoms}`).join(";")}|${fixed}`;
+  const ways = r.exchanges.get(key) ?? r.exchanges.set(key, exchangesOf(r, telling, new Set(fixed))).get(key)!;
+  if (!ways.whole.length && !ways.groups.length && ways.every) return { order };
+  const theirPlaces = aboutCentre(o.at.flat());
+  const stands = (by: readonly number[]) => standsAs(o, held, by);
+  let best = nearestOf(places, theirPlaces, order, ways, stands);
+  // (too many ways to try each: laid along the two geometries' own axes, each of the four ways they can point, every atom's partner the
+  //  nearest of those it can be, and laid anew - which finds one geometry listed twice, whatever the ways)
+  if (!best.every) {
+    const [mine, its] = [axesOf(places.at), axesOf(theirPlaces.at)];
+    for (const [s, t] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+      const signs = [s, t, s * t];
+      let turn: ArrayLike<number> = [0, 1, 2].flatMap((i) => [0, 1, 2].map((j) => signs.reduce((sum, sign, k) => sum + sign * mine[k][i] * its[k][j], 0)));
+      let off = Infinity;
+      for (let round = 0; round < 10 && !best.every; round++) {
+        const at = theirPlaces.at;
+        const turned = o.at.map((_, x): V => [0, 1, 2].map((i) => turn[3 * i] * at[3 * x] + turn[3 * i + 1] * at[3 * x + 1] + turn[3 * i + 2] * at[3 * x + 2]) as unknown as V);
+        const far = (a: number, x: number) => (turned[x][0] - places.at[3 * a]) ** 2 + (turned[x][1] - places.at[3 * a + 1]) ** 2 + (turned[x][2] - places.at[3 * a + 2]) ** 2;
+        const found = search(r, o, theirs, held, { rank: far });
+        if ("why" in found) break;
+        const here = nearestOf(places, theirPlaces, found.order, ways, stands);
+        if (here.every || here.off < best.off - 1e-6) best = here;
+        if (here.off >= off - 1e-6) break;
+        off = here.off;
+        turn = laid(places, theirPlaces, here.order).turn;
+      }
+    }
+  }
+  return best.every ? { order: best.order } : { order: best.order, cut: true };
+}
+
+/** A geometry's own axes, from the one it is longest along to the one it is least, right-handed. */
+function axesOf(at: Float64Array): V[] {
+  const m = [0, 1, 2].map((i) => [0, 1, 2].map((j) => at.reduce((s, _, k) => (k % 3 ? s : s + at[k + i] * at[k + j]), 0)));
+  const { values, vectors } = eigen(m);
+  const [a, b] = [0, 1, 2].sort((i, j) => values[j] - values[i]).map((k) => vectors.map((r) => r[k]) as unknown as V);
+  return [a, b, cross(a, b)];
+}
+
+/**
+ * The ways the first's equal atoms can be exchanged and every one of `held`
+ * still be told as it is, `fixed` atoms left where they are: along the walk,
+ * for each atom, one way to each other atom it can be with all those before
+ * it left where they are. Every way there is is one of each, one after the
+ * other (a chain of stabilisers).
+ */
+function exchangesOf(r: Ready, held: readonly Held[], fixed: ReadonlySet<number>): Exchanges {
+  const { f, classes, atoms, from } = r;
+  const levels: Ways[] = [];
+  const left = { tries: MOST_TRIED_EXCHANGES };
+  let every = true;
+  const own = f.at.map((_, i) => i);
+  const rank: Rank = (a, x) => (a === x ? 0 : 1);
+  for (let k = 0; k < f.n; k++) {
+    const a = atoms[k];
+    if (fixed.has(a)) continue;
+    const others = (from[k] < 0 ? own : [...f.near[atoms[from[k]]].keys()]).filter((x) => x !== a && classes.mine[x] === classes.mine[a] && r.level[x] > k && !fixed.has(x));
+    const ways: number[][] = [];
+    for (const x of others) {
+      const found = search(r, f, classes.mine, held, { rank, fixed, start: { level: k, as: x }, left });
+      if (!("why" in found)) ways.push(found.order);
+      else if (left.tries <= 0) every = false;
+    }
+    if (ways.length) levels.push([own, ...ways]);
+  }
+  return exchangesFrom(levels, every);
+}
+
+/** How soon the other's atom `x` is tried as the first's atom `a`: the least first. */
+type Rank = (a: number, x: number) => number;
+
+/**
+ * An order of `o`'s atoms bonded as the first's and standing as `held`
+ * says: the first found, or why there is none. `rank`: which is tried
+ * first; without it, as listed - but one with the atom's atom-map number
+ * before any. `fixed`: atoms that are themselves. `start`: every atom of the
+ * walk before `level` is itself, and the one there `as`. `left`: the tries
+ * left, for several searches together.
+ */
+function search(r: Ready, o: Graph, theirs: readonly number[], held: readonly Held[], how: { rank?: Rank; fixed?: ReadonlySet<number>; start?: { level: number; as: number }; left?: { tries: number } }): { order: number[] } | { why: string } {
+  const { f, atoms, from, level } = r;
+  const mine = r.classes.mine;
+  const { rank, fixed, start } = how;
+  const alike = new Map<number, number[]>();
+  theirs.forEach((c, i) => (alike.get(c) ?? alike.set(c, []).get(c)!).push(i));
   // (each reading asked once the last of its atoms is placed)
   const asked: Held[][] = atoms.map(() => []);
   for (const h of held) asked[Math.max(...h.atoms.map((a) => level[a]))].push(h);
@@ -307,39 +470,24 @@ function matched(f: Graph, o: Graph, held: readonly Held[]): Ordered {
   /** The other's atom placed as each of the first's, and the place in the walk each of the other's was placed at; -1, none. */
   const is = new Array<number>(f.n).fill(-1);
   const by = new Array<number>(f.n).fill(-1);
-  const namedAs = (a: number) => (x: number) => (f.map[a] != null && o.map[x] === f.map[a] ? 0 : 1);
-  /** What a piece's first atom can be: one with its atom-map number first. */
-  const piece = (a: number): number[] => {
-    const named = namedAs(a);
-    return [...alike.get(mine[a])!].sort((x, y) => named(x) - named(y) || x - y);
-  };
-  /** What the walk's first atom is tried as (`search`). */
-  let starts: readonly number[] = [];
   /** The candidates at place `k`: the likeliest first. */
   const candidates = (k: number): readonly number[] => {
     const a = atoms[k];
-    const named = namedAs(a);
-    if (from[k] < 0) return k ? piece(a) : starts;
-    const p = atoms[from[k]];
-    const order = f.near[p].get(a);
-    const near = [...o.near[is[p]]].flatMap(([x, ord]) => (ord === order && theirs[x] === mine[a] ? [x] : []));
+    if (start?.level === k) return [start.as];
+    if (fixed?.has(a)) return [a];
+    let near: number[] = [];
+    if (from[k] < 0) near = alike.get(mine[a])!.filter((x) => by[x] < 0);
+    else {
+      const p = atoms[from[k]];
+      const order = f.near[p].get(a);
+      for (const [x, ord] of o.near[is[p]]) if (ord === order && theirs[x] === mine[a] && by[x] < 0) near.push(x);
+    }
     if (near.length < 2) return near;
-    const off = turnedBy(k);
-    return near.map((x) => ({ x, off: off(x) })).sort((s, t) => named(s.x) - named(t.x) || s.off - t.off || s.x - t.x).map((s) => s.x);
-  };
-  /** How far a candidate at place `k` stands, by its torsion about the bond it was reached along, from where the first geometry has the atom. */
-  const turnedBy = (k: number): ((x: number) => number) => {
-    const none = () => 0;
-    const back = from[from[k]];
-    if (back == null || back < 0) return none;
-    const [p, q] = [atoms[from[k]], atoms[back]];
-    const w = [...f.near[q].keys()].find((x) => x !== p && is[x] >= 0 && torsionOf(f.at[x], f.at[q], f.at[p], f.at[atoms[k]]) != null);
-    if (w == null) return none;
-    const here = torsionOf(f.at[w], f.at[q], f.at[p], f.at[atoms[k]])!;
-    return (x) => {
-      const there = torsionOf(o.at[is[w]], o.at[is[q]], o.at[is[p]], o.at[x]);
-      return there == null ? 0 : 1 - Math.cos(there - here);
-    };
+    const unnamed = (x: number) => (f.map[a] != null && o.map[x] === f.map[a] ? 0 : 1);
+    return near
+      .map((x) => ({ x, unnamed: rank ? 0 : unnamed(x), rank: rank ? rank(a, x) : 0 }))
+      .sort((s, t) => s.unnamed - t.unnamed || s.rank - t.rank || s.x - t.x)
+      .map((s) => s.x);
   };
   /** Where `x` cannot be the first's atom at place `k`: the places it stands in the way of; none where it can. */
   const clashes = (k: number, x: number): number[] | null => {
@@ -348,8 +496,8 @@ function matched(f: Graph, o: Graph, held: readonly Held[]): Ordered {
     for (const [y, order] of f.near[a]) if (is[y] >= 0 && o.near[x].get(is[y]) !== order) return [level[y]];
     for (const y of o.near[x].keys()) if (by[y] >= 0 && !f.near[a].has(atoms[by[y]])) return [by[y]];
     for (const h of asked[k]) {
-      const told = read(h.kind, h.atoms.map((b) => o.at[b === a ? x : is[b]]), h.told);
-      if (told != null && told !== h.is) return h.atoms.filter((b) => b !== a).map((b) => level[b]);
+      const said = told(o, h.kind, h.atoms.map((b) => (b === a ? x : is[b])), h.told);
+      if (said != null && said !== h.is) return h.atoms.filter((b) => b !== a).map((b) => level[b]);
     }
     return null;
   };
@@ -360,72 +508,50 @@ function matched(f: Graph, o: Graph, held: readonly Held[]): Ordered {
   const open = (k: number) => {
     tries[k] = candidates(k);
     next[k] = 0;
+    // (those not among them for being placed already stand in the way too)
     inTheWay[k] = new Set(from[k] < 0 ? [] : [from[k]]);
+    const [a, p] = [atoms[k], from[k] < 0 ? -1 : atoms[from[k]]];
+    for (const x of p < 0 ? alike.get(mine[a])! : o.near[is[p]].keys()) if (by[x] >= 0 && theirs[x] === mine[a]) inTheWay[k].add(by[x]);
   };
-  let tried = 0;
+  const first = start?.level ?? 0;
+  for (let k = 0; k < first; k++) {
+    is[atoms[k]] = atoms[k];
+    by[atoms[k]] = k;
+  }
+  const left = how.left ?? { tries: MOST_TRIED };
   // (whether any order was refused for where its atoms stand, and not for their bonds alone)
   let stands = false;
-  /** An order whose first atom is one of `from0`, or why there is none. */
-  const search = (from0: readonly number[]): Ordered => {
-    starts = from0;
-    is.fill(-1);
-    by.fill(-1);
-    let k = 0;
-    if (f.n) open(0);
-    while (k < f.n) {
-      let placed = false;
-      while (next[k] < tries[k].length && !placed) {
-        if (++tried > MOST_TRIED) return { why: "there are too many ways to match its atoms with the first's to try them all" };
-        const x = tries[k][next[k]++];
-        const clash = clashes(k, x);
-        if (clash) {
-          clash.forEach((l) => inTheWay[k].add(l));
-          if (clash.length > 1) stands = true;
-          continue;
-        }
-        is[atoms[k]] = x;
-        by[x] = k;
-        placed = true;
-      }
-      if (placed) {
-        k++;
-        if (k < f.n) open(k);
+  let k = first;
+  if (k < f.n) open(k);
+  while (k < f.n) {
+    let placed = false;
+    while (next[k] < tries[k].length && !placed) {
+      if (--left.tries < 0) return { why: "there are too many ways to match its atoms with the first's to try them all" };
+      const x = tries[k][next[k]++];
+      const clash = clashes(k, x);
+      if (clash) {
+        clash.forEach((l) => inTheWay[k].add(l));
+        if (clash.length > 1) stands = true;
         continue;
       }
-      // (none fits: back to the last atom in the way, those between taken up again)
-      const back = Math.max(-1, ...inTheWay[k]);
-      if (back < 0) return stands ? { why: "no way to match its atoms with the first's keeps every centre and double bond as the first has them" } : unlike;
-      for (const l of inTheWay[k]) if (l !== back) inTheWay[back].add(l);
-      for (let l = k - 1; l >= back; l--) {
-        by[is[atoms[l]]] = -1;
-        is[atoms[l]] = -1;
-      }
-      k = back;
+      is[atoms[k]] = x;
+      by[x] = k;
+      placed = true;
     }
-    return { order: [...is] };
-  };
-  // (a molecule with two ends alike has an order from either: the one whose atoms stand nearest to the first's, each from the others)
-  const all = f.n ? piece(atoms[0]) : [];
-  if (all.length < 2 || !namedAs(atoms[0])(all[0])) return search(all);
-  let best: { order: number[]; off: number } | null = null;
-  let none: Ordered = unlike;
-  for (const x of all.slice(0, STARTS)) {
-    const found = search([x]);
-    if ("why" in found) {
-      none = found;
+    if (placed) {
+      k++;
+      if (k < f.n) open(k);
       continue;
     }
-    const off = apart(f, o, found.order);
-    if (!best || off < best.off - 1e-6) best = { order: found.order, off };
-    if (off < 1e-6) break;
+    // (none fits: back to the last atom in the way, those between taken up again)
+    const back = Math.max(-1, ...inTheWay[k]);
+    if (back < first) return { why: stands ? "no way to match its atoms with the first's keeps every centre and double bond as the first has them" : UNLIKE };
+    for (const l of inTheWay[k]) if (l !== back) inTheWay[back].add(l);
+    for (let l = k - 1; l >= back; l--) {
+      by[is[atoms[l]]] = -1;
+      is[atoms[l]] = -1;
+    }
+    k = back;
   }
-  return best ? { order: best.order } : all.length > STARTS ? search(all.slice(STARTS)) : none;
-}
-
-/** How far `o`, its atoms in `order`, stands from `f`: the squares of how much the distances between their atoms differ, together. */
-function apart(f: Graph, o: Graph, order: readonly number[]): number {
-  let sum = 0;
-  const far = (g: Graph, a: number, b: number) => Math.hypot(g.at[a][0] - g.at[b][0], g.at[a][1] - g.at[b][1], g.at[a][2] - g.at[b][2]);
-  for (let i = 0; i < f.n; i++) for (let j = 0; j < i; j++) sum += (far(f, i, j) - far(o, order[i], order[j])) ** 2;
-  return sum;
+  return { order: is };
 }

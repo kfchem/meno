@@ -34,7 +34,7 @@ import type { Molecule } from "../../../../lib/chem/molecule";
 import { atomsOfRows, type Table } from "../../../../lib/table";
 import { displacedEntry } from "../../../../lib/steps/vibrations";
 import { CALC_CARRIED, compoundLetter, entryOfSet, entryState, FINISHED, numberingOf, setEntryOfEntry, type SetEntry } from "./entries";
-import { entryPlaced, entryRenumbered, numberedAnew, orderedLike } from "./renumbered";
+import { cutSaid, entryPlaced, entryRenumbered, numberedAnew, orderedLike } from "./renumbered";
 import { ATOM_MAP_PAIR, matchesOf } from "./pairs";
 import type { Holds3D } from "./kinds";
 import type { Outcome3D } from "./meno";
@@ -735,6 +735,7 @@ export function atomMapSet(entries: readonly SetEntry[], references: readonly Se
   let replaced = 0;
   let calc = 0;
   let partsOwn = 0;
+  let cut = 0;
   // (the first mapped of each compound's conformers, one for each reference numbered otherwise: what the others are numbered as)
   const firsts = new Map<number, NumberedAs[]>();
   plan.groups.forEach((g, k) => {
@@ -777,6 +778,7 @@ export function atomMapSet(entries: readonly SetEntry[], references: readonly Se
       }
       const other = again && "order" in again && again.order.some((j, at) => j !== at) ? again.order : null;
       const order = other ? other.map((j) => m.order[j]) : m.order;
+      if (again && "cut" in again) cut++;
       if (other && side.length > 1) {
         const parts = entryRenumbered(e, other, as!.entry);
         if ("entry" in parts) e = parts.entry;
@@ -817,6 +819,7 @@ export function atomMapSet(entries: readonly SetEntry[], references: readonly Se
   if (plan.sides > mappedSides.size) line.push(`${plan.sides - mappedSides.size} not mapped`);
   if (calc) line.push(`part of ${calc === 1 ? "its calculation" : "their calculations"} not carried`);
   if (partsOwn) line.push("the parts' own values not carried");
+  if (cut) line.push(cutSaid(cut));
   const apart = holds === "conformers" ? bondedAlike(kept) : { entries: kept, more: 0 };
   if (apart.more) line.push(`${plural(apart.more, "compound")} more, for maps that bond or number the atoms otherwise`);
   if (replaced) line.push(`the ${MAPPED_ENTRY} ${replaced === 1 ? "an entry" : `${replaced} entries`} carried replaced`);

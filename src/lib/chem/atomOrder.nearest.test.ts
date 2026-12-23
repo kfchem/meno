@@ -1,0 +1,247 @@
+/**
+ * Which of a molecule's equal atoms is which (./atomOrder, ./equalAtoms), on
+ * geometries made up for it: a geometry listed in another order is itself
+ * again; a record listed as the first is stays so; and of all the ways its
+ * atoms can be matched, counted plainly here, none lies nearer.
+ */
+import { describe, expect, it } from "vitest";
+import { rmsd } from "../../ui/features/Workspace/workflow/rmsd";
+import { inOneOrder, orderedAs, type Placed } from "./atomOrder";
+import { built, listed, shuffled } from "./atomOrder.fixtures";
+import { FLEXIBLE, standing, turned } from "./geometries.fixtures";
+import type { Molecule } from "./molecule";
+
+const own = (n: number) => Array.from({ length: n }, (_, i) => i);
+/** `m`'s places, its atoms in `order`. */
+const places = (m: Placed, order = own(m.atoms.length)) => order.flatMap((a) => [m.atoms[a].x, m.atoms[a].y, m.atoms[a].z]);
+const near = (m: Placed) => m.atoms.map((_, i) => m.bonds.flatMap((b) => (b.a1 === i ? [b.a2] : b.a2 === i ? [b.a1] : [])).sort((a, b) => a - b));
+
+/** Which way round the first three neighbours of each atom of four stand, and of a sulfoxide's sulfur; and which side of each open chain's double bond its lowest neighbours are on: each by a sum of its own, not the module's. */
+function standsSo(m: Placed): string {
+  const at = (i: number) => [m.atoms[i].x, m.atoms[i].y, m.atoms[i].z];
+  const less = (a: number[], b: number[]) => a.map((v, i) => v - b[i]);
+  const over = (a: number[], b: number[]) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  const dot = (a: number[], b: number[]) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const around = near(m);
+  const hands = around.map((ns, c) => {
+    if (ns.length !== 4 && !(ns.length === 3 && m.atoms[c].el === "S")) return "";
+    const [u, v, w] = ns.map((n) => less(at(n), at(c)));
+    return dot(u, over(v, w)) > 0 ? "+" : "-";
+  });
+  const sides = m.bonds.flatMap(({ a1, a2, order }) => {
+    const [x, y] = [around[a1].filter((n) => n !== a2), around[a2].filter((n) => n !== a1)];
+    // (not a C=N, whose N turns; one with an oxygen has one end, and no side)
+    if (order !== 2 || x.length !== 2 || y.length !== 2) return [];
+    const axis = less(at(a2), at(a1));
+    return [dot(over(axis, less(at(x[0]), at(a1))), over(axis, less(at(y[0]), at(a2)))) > 0 ? "c" : "t"];
+  });
+  return hands.join("") + sides.sort().join("");
+}
+
+/** Every order of `b`'s atoms that bonds them as `a`'s are bonded, one by one, with no thought of where they stand. */
+function* bondedAs(a: Molecule, b: Molecule): Generator<number[]> {
+  const table = (m: Molecule) => {
+    const t = m.atoms.map(() => new Map<number, number>());
+    for (const { a1, a2, order } of m.bonds) {
+      t[a1].set(a2, order);
+      t[a2].set(a1, order);
+    }
+    return t;
+  };
+  const [mine, theirs] = [table(a), table(b)];
+  const is: number[] = [];
+  function* from(k: number): Generator<number[]> {
+    if (k === a.atoms.length) return void (yield [...is]);
+    for (const x of b.atoms.keys()) {
+      if (is.includes(x) || b.atoms[x].el !== a.atoms[k].el || b.atoms[x].isotope !== a.atoms[k].isotope || theirs[x].size !== mine[k].size) continue;
+      if (is.some((y, i) => theirs[x].get(y) !== mine[k].get(i))) continue;
+      is.push(x);
+      yield* from(k + 1);
+      is.pop();
+    }
+  }
+  yield* from(0);
+}
+
+describe("one geometry, listed twice in two orders", () => {
+  it.each(FLEXIBLE)("%s: in twenty orders, each atom where it was, hydrogens counted, and every centre as it stood", (_, smiles) => {
+    const m = standing(smiles);
+    const n = m.atoms.length;
+    const like = orderedAs(m);
+    for (let seed = 1; seed <= 20; seed++) {
+      const order = shuffled(n, seed);
+      const other = listed(m, order);
+      expect(inOneOrder(m, other)).toBe(false);
+      const found = like(other);
+      if ("why" in found) throw new Error(found.why);
+      expect(found.cut).toBeUndefined();
+      expect(rmsd(places(m), places(other, found.order))).toBeLessThan(0.0005);
+      expect(standsSo({ atoms: found.order.map((j) => other.atoms[j]), bonds: m.bonds })).toBe(standsSo(m));
+    }
+  });
+
+  it("twelve waters, whose ways to change places are too many to try: themselves again all the same", () => {
+    const m = standing(Array(12).fill("O").join("."));
+    for (const seed of [1, 2, 3]) {
+      const other = listed(m, shuffled(36, seed));
+      const found = orderedAs(m)(other);
+      if ("why" in found) throw new Error(found.why);
+      expect(found.cut).toBeUndefined();
+      expect(rmsd(places(m), places(other, found.order))).toBeLessThan(0.0005);
+    }
+    // (and another arrangement of the twelve: each water a water, and said that a nearer one could be missed)
+    const elsewhere = listed(standing(Array(12).fill("O").join("."), 2), shuffled(36, 4));
+    const found = orderedAs(m)(elsewhere);
+    if ("why" in found) throw new Error(found.why);
+    expect(found.cut).toBe(true);
+    const now = new Map(found.order.map((j, i) => [j, i]));
+    const pairs = (bonds: Molecule["bonds"], as = (a: number) => a) => bonds.map((b) => [as(b.a1), as(b.a2)].sort((x, y) => x - y).join("-")).sort();
+    expect(pairs(elsewhere.bonds, (a) => now.get(a)!)).toEqual(pairs(m.bonds));
+  });
+});
+
+describe("conformers listed in one order", () => {
+  it.each(FLEXIBLE)("%s: turned about every bond, never renumbered", (_, smiles) => {
+    const m = standing(smiles);
+    const like = orderedAs(m);
+    for (let seed = 1; seed <= 6; seed++) expect(like(turned(m, seed))).toEqual({ order: own(m.atoms.length) });
+  });
+
+  /** `m` with the two hydrogens of its atom `c` in each other's place in the list. */
+  const exchanged = (m: Molecule, c: number): { molecule: Molecule; order: number[] } => {
+    const [h, k] = near(m)[c].filter((x) => m.atoms[x].el === "H");
+    const order = own(m.atoms.length).map((a) => (a === h ? k : a === k ? h : a));
+    return { molecule: { atoms: order.map((a) => m.atoms[a]), bonds: m.bonds }, order };
+  };
+
+  it.each([
+    ["dibenzylamine", "C1=CC=CC=C1CNCC2=CC=CC=C2"],
+    ["cyclohexane", "C1CCCCC1"],
+    ["butane", "CCCC"],
+    ["triethylamine", "CCN(CC)CC"],
+  ])("%s, one CH2's two hydrogens listed the other way: these two change places, and no other atom", (_, smiles) => {
+    const m = standing(smiles);
+    const like = orderedAs(m);
+    const middles = near(m).flatMap((ns, c) => (m.atoms[c].el === "C" && ns.length === 4 && ns.filter((x) => m.atoms[x].el === "H").length === 2 ? [c] : []));
+    expect(middles.length).toBeGreaterThan(1);
+    for (const [i, c] of middles.entries()) {
+      const { molecule, order } = exchanged(turned(m, i + 1), c);
+      expect(like(molecule)).toEqual({ order });
+    }
+  });
+
+  it("the side of a C=N whose N turns, and the hand of an ammonium N, move no atom: N-methylguanidine, and an amine's salt", () => {
+    const guanidine = (side: number) => built([["C"], ["N", 0, 2], ["N", 0, 1, 1, 120], ["N", 0, 1, 1, 120, 2, 180], ["C", 1, 1, 0, 118, 2, side], ...[2, 3].flatMap((n) => [0, 180].map((t): [string, number, number, number, number, number, number] => ["H", n, 1, 0, 120, 1, t])), ...[60, 180, 300].map((t): [string, number, number, number, number, number, number] => ["H", 4, 1, 1, 109.5, 0, t])]);
+    expect(orderedAs(guanidine(0))(guanidine(180))).toEqual({ order: own(12) });
+    const salt = (hand: number): Placed => {
+      const m = built([["N"], ["C", 0], ["C", 0, 1, 1, 109.5], ["C", 0, 1, 1, 109.5, 2, 120 * hand], ["H", 0, 1, 1, 109.5, 2, -120 * hand], ["F", 1, 1, 0, 109.5, 2, 180], ["Cl", 1, 1, 0, 109.5, 2, 60], ["Br", 1, 1, 0, 109.5, 2, -60], ...[2, 3].flatMap((c) => [60, 180, 300].map((t): [string, number, number, number, number, number, number] => ["H", c, 1, 0, 109.5, 1, t]))]);
+      return { ...m, atoms: m.atoms.map((a, i) => (i ? a : { ...a, charge: 1 })) };
+    };
+    expect(orderedAs(salt(1))(salt(-1))).toEqual({ order: own(14) });
+  });
+});
+
+describe("of all the ways to match a molecule's atoms, none is nearer", () => {
+  it.each([
+    ["ethanol", "CCO"],
+    ["isobutane", "CC(C)C"],
+    ["dimethyl sulfoxide", "CS(=O)C"],
+    ["2-butene", "CC=CC"],
+    ["2-methyl-1-butene", "CCC(C)=C"],
+    ["N,N-dimethylformamide", "CN(C)C=O"],
+    ["diethyl ether", "CCOCC"],
+    ["dimethyl malonate", "COC(=O)CC(=O)OC"],
+    ["cyclohexane", "C1CCCCC1"],
+    ["three waters", "O.O.O"],
+    ["methanol and two waters", "CO.O.O"],
+  ])("%s, three conformers each listed in another order", (_, smiles) => {
+    const m = standing(smiles);
+    const like = orderedAs(m);
+    const stands = standsSo(m);
+    for (const seed of [1, 2, 3]) {
+      const c = turned(m, seed);
+      const order = shuffled(m.atoms.length, seed + 30);
+      const other = listed(c, order);
+      const found = like(other);
+      if ("why" in found) throw new Error(found.why);
+      expect(found.cut).toBeUndefined();
+      let least = Infinity;
+      for (const way of bondedAs(m, c)) {
+        const off = rmsd(places(m), places(c, way));
+        if (off < least && standsSo({ atoms: way.map((a) => c.atoms[a]), bonds: m.bonds }) === stands) least = off;
+      }
+      expect(rmsd(places(m), places(other, found.order))).toBeCloseTo(least, 4);
+    }
+  });
+});
+
+describe("what a chemist would check besides", () => {
+  /** A biaryl, both its rings flat, their planes `angle` apart: a chlorine and a methyl's carbon, or a fluorine, at the ortho places. */
+  const biaryl = (angle: number): Molecule => {
+    const [turn, tilt] = [(angle * Math.PI) / 180, Math.sqrt(3) / 2];
+    const ring = (sign: 1 | -1, by: number, ortho: [string, string]): [string, number, number, number][] => {
+      const at = (el: string, along: number, across: number): [string, number, number, number] => [el, sign * along, across * Math.cos(by), across * Math.sin(by)];
+      const t = 1.4 * tilt;
+      return [at("C", 0.75, 0), at("C", 1.45, t), at("C", 2.85, t), at("C", 3.55, 0), at("C", 2.85, -t), at("C", 1.45, -t), at(ortho[0], 0.6, 2.7), at(ortho[1], 0.6, -2.7), at("H", 3.4, 2.15), at("H", 4.65, 0), at("H", 3.4, -2.15)];
+    };
+    const atoms = [...ring(1, 0, ["Cl", "F"]), ...ring(-1, turn, ["Cl", "F"])].map(([el, x, y, z]) => ({ el, x, y, z }));
+    const bonds = [0, 11].flatMap((o) => [[0, 1, 2], [1, 2, 1], [2, 3, 2], [3, 4, 1], [4, 5, 2], [5, 0, 1], [1, 6, 1], [5, 7, 1], [2, 8, 1], [3, 9, 1], [4, 10, 1]].map(([a, b, order]) => ({ a1: a + o, a2: b + o, order })));
+    return { atoms, bonds: [...bonds, { a1: 0, a2: 11, order: 1 }] };
+  };
+
+  it("an atropisomer: its own atoms in any order, whichever end is listed first; its mirror image refused where its axis is named", () => {
+    const m = biaryl(80);
+    const like = orderedAs(m, { axes: [[0, 11]] });
+    for (let seed = 1; seed <= 8; seed++) {
+      const other = listed(biaryl(100), shuffled(22, seed));
+      const found = like(other);
+      if ("why" in found) throw new Error(found.why);
+      // (each chlorine with its own ring, its fluorine across that ring, and the axis turned the same way: from either end it is)
+      const order = found.order.map((j) => shuffled(22, seed)[j]);
+      expect([own(22), own(22).map((i) => (i + 11) % 22)]).toContainEqual(order);
+      expect(like(listed(biaryl(-80), shuffled(22, seed)))).toEqual({ why: "no way to match its atoms with the first's keeps every centre and double bond as the first has them" });
+    }
+    // (listed as the first is, whatever its hand: left as it came - which stereoisomer it is, identity has told already)
+    expect(like(biaryl(100))).toEqual({ order: own(22) });
+  });
+
+  it("a meso compound: listed otherwise, itself again; and never matched as if its two centres were of one hand", () => {
+    const ends = (hand: number) => built([["C"], ["C", 0], ["O", 0, 1, 1, 109.5], ["O", 1, 1, 0, 109.5, 2, 180], ["C", 0, 1, 1, 109.5, 2, 120], ["C", 1, 1, 0, 109.5, 3, 120 * hand], ["H", 0, 1, 1, 109.5, 2, -120], ["H", 1, 1, 0, 109.5, 3, -120 * hand], ["F", 4, 1, 0, 109.5, 1, 170], ["F", 5, 1, 1, 109.5, 0, 170]]);
+    // (seen from each other's end, turned the same way they are of one hand, the other way of two)
+    const [meso, chiral] = [ends(-1), ends(1)];
+    for (let seed = 1; seed <= 8; seed++) {
+      const other = listed(meso, shuffled(10, seed));
+      const found = orderedAs(meso)(other);
+      if ("why" in found) throw new Error(found.why);
+      expect(rmsd(places(meso), places(other, found.order))).toBeLessThan(0.0005);
+      expect(standsSo({ atoms: found.order.map((j) => other.atoms[j]), bonds: meso.bonds })).toBe(standsSo(meso));
+      expect(orderedAs(meso)(listed(chiral, shuffled(10, seed)))).toHaveProperty("why");
+      expect(orderedAs(chiral)(listed(meso, shuffled(10, seed)))).toHaveProperty("why");
+    }
+  });
+
+  /** Four ligands round a copper, 2.1 A from it, each `twist` degrees out of the plane, by turns up and down. */
+  const copper = (ligands: readonly string[], twist: number): Molecule => {
+    const t = (twist * Math.PI) / 180;
+    return {
+      atoms: [{ el: "Cu", x: 0, y: 0, z: 0 }, ...ligands.map((el, i) => ({ el, x: 2.1 * Math.cos(t) * Math.cos((i * Math.PI) / 2), y: 2.1 * Math.cos(t) * Math.sin((i * Math.PI) / 2), z: (i % 2 ? -2.1 : 2.1) * Math.sin(t) }))],
+      bonds: ligands.map((_, i) => ({ a1: 0, a2: i + 1, order: 1 })),
+    };
+  };
+
+  it("four different ligands round a copper, flat in one record and twisted in the other: each ligand itself, by its bonds", () => {
+    const [flat, twisted] = [0, 30].map((t) => copper(["Cl", "Br", "F", "I"], t));
+    for (let seed = 1; seed <= 6; seed++)
+      for (const [a, b] of [[flat, twisted], [twisted, flat], [flat, flat], [twisted, copper(["Cl", "Br", "F", "I"], -30)]]) {
+        const order = shuffled(5, seed);
+        const found = orderedAs(a)(listed(b, order));
+        expect("order" in found && found.order.map((j) => order[j])).toEqual(own(5));
+      }
+    // (two and two, flat: cis is not trans, and never matched as it)
+    const [cis, trans] = [copper(["Cl", "Cl", "F", "F"], 0), copper(["Cl", "F", "Cl", "F"], 0)];
+    for (let seed = 1; seed <= 6; seed++) {
+      expect(orderedAs(cis)(listed(trans, shuffled(5, seed)))).toHaveProperty("why");
+      expect(orderedAs(cis)(listed(cis, shuffled(5, seed)))).toHaveProperty("order");
+    }
+  });
+});

@@ -884,9 +884,20 @@ docs/STRUCTURE-STEPS.md, *Atom map*), and what the page calls for the same:
   of a double bond a group is on; how an allene is turned. So a CH2's two
   hydrogens, a CF3's fluorines, two like branches and the two faces of a ring
   are never exchanged, and a chiral molecule keeps its hand in every frame.
-  What is still open is a turn about a bond (a methyl's thirds, a phenyl's
-  halves), or two ends of a molecule that are alike: the atom nearest by
-  torsion is taken, and of two ends the order whose distances are nearest.
+  A geometry whose elements and bonds are the first's place for place stays
+  as it is listed; only atoms that stand otherwise there, such as a CH2's two
+  hydrogens listed the other way round, change places.
+  In any other order, what is still open is a turn about a bond (a methyl's
+  thirds, a phenyl's halves), or like parts of a molecule or of a record (two
+  ends, three waters): of all these ways the one nearest the first is taken,
+  by the RMSD of every atom, hydrogens too, after the best fit
+  (`equalAtoms.ts`). So a geometry listed twice, in two orders, is at an RMSD
+  of 0 from itself, and is one conformer. That none is nearer is shown, not
+  assumed: each turn of the whole that could lay it nearer is looked at, by
+  boxes of turns. Where a compound has too many ways for that - seven or more
+  waters in one record, in another arrangement - the nearest found is taken,
+  and the step says that a nearer one could be missed.
+  An atom that has an atom-map number goes first to the one of the same number.
   What identity counts as no configuration - the side of an amidine's or an
   N-H imine's C=N, the hand of an ammonium N with a hydrogen - is kept where
   it can be and refuses nothing. No match, or more than
@@ -895,7 +906,9 @@ docs/STRUCTURE-STEPS.md, *Atom map*), and what the page calls for the same:
   offered only where the elements and the bonds are listed alike already.
   Known answers: made-up molecules with a chiral chain, a CF3, a meso
   compound, a flipped ring, a sulfoxide, an allene and an octahedral metal,
-  each listed in shuffled orders, every atom checked against the one it is.
+  each listed in shuffled orders, every atom checked against the one it is;
+  32 flexible molecules, each listed in 20 orders against itself; and, for 11
+  small ones, every way there is counted plainly beside it.
 - **Checked against known answers.** The tests hold hand-made reactions
   whose map is known by construction: a Diels-Alder (two bonds formed,
   four orders changed, nothing broken), an SN2 (C-Cl formed, C-Br

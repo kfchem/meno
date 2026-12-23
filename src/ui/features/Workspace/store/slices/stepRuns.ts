@@ -394,7 +394,7 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
       if (input && input.holds !== "structures") await compoundKeysAsked(setEntries(input.molecules, input.holds));
     }
     if (by === "meno" && step.kind === "repeat") return runRepeat(id, at);
-    if (by === "meno" && step.kind === "duplicates") return menoInTurns(id, at);
+    if (by === "meno" && (step.kind === "duplicates" || (step.kind === "as-conformers" && inputOf(d, id)?.holds !== "structures"))) return menoInTurns(id, at);
     if (by === "meno" && step.kind === "atom-map") return menoAtomMap(id, at);
     if (by === "meno" && step.kind === "enumerate") return enumerateChecked(id, at);
     if (by === "meno" && step.kind === "check-structures") return checkDrawn(id, at);
@@ -657,9 +657,9 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
   const rebondWaiting = new Set<number>();
 
   /**
-   * Meno's Duplicates, worked out in turns that let the page go on - a
-   * window that freezes for the seconds thousands of conformers alike
-   * take is none - its card saying how many entries it has been through,
+   * Meno's Duplicates and As conformers, worked out in turns that let the
+   * page go on - a window that freezes for the seconds thousands of
+   * conformers take is none - its card saying how many entries it has been through,
    * and its results put in at the end as one edit, as Meno's other steps'.
    */
   async function menoInTurns(id: number, at: number): Promise<void> {
@@ -701,8 +701,8 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
     const as = { kind: still.kind, ...(still.options ? { options: still.options } : {}) };
     if (!outcome) return void doc.edit("stop step", (x) => setRan(keepRun(x, still), id, { at, ok: false, stopped: true, said: `Stopped after ${clock(took)}`, input: key, took, ...as }));
     // (what came in changed meanwhile - an edit, an undo, its set deleted: its results are of what came in when it started, put in all the same, and the step says it has changed)
-    // (how long it took said first, as a program's step says it: it may take seconds)
-    const said = outcome.ok ? { ...outcome, said: `${clock(took)} \u00b7 ${outcome.said}` } : outcome;
+    // (how long Duplicates took said first, as a program's step says it: it may take seconds)
+    const said = outcome.ok && still.kind === "duplicates" ? { ...outcome, said: `${clock(took)} \u00b7 ${outcome.said}` } : outcome;
     const before = new Set((doc.getState().molecules3d ?? []).map((m) => m.id));
     doc.edit("run step", (x) => ranAs(x, id, said, key, { ...w, byOf, now: at, turnsOf: turnsFor }));
     viewsKept(d, id, before);

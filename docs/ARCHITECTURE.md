@@ -67,6 +67,8 @@ src/
   lib/chem/reactionMap.ts a reaction's full atom map in 3D, hydrogens included (accelMapper.ts: ACCeL's mapper, ported; docs/ATOM-MAPPING.md)
   lib/chem/atomOrder.ts   two geometries of one compound listed in two atom orders: which atom of one is which of the other, by bonds and by
                           where they stand, or why it is not certain (docs/ATOM-MAPPING.md, *One compound, its atoms in another order*)
+  lib/chem/equalAtoms.ts  of a molecule's equal atoms, which is which so that one geometry lies nearest another: the least RMSD, every
+                          atom counted, and whether every way was tried (the same place)
   lib/chem/reference.ts   a reference: the one way to name a thing on a page - an atom, its written H's, a bond, a gap, a ring and
                           its faces, a group, a structure, any other thing, a region of a PDF's page - its text, and how it is kept
                           through edits and copies (docs/REFERENCES.md)
