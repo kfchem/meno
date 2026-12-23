@@ -3301,7 +3301,9 @@ letters and the marks of its labels (a charge's sign and circle, a radical's
 dots), the circles in its rings and the colours under them, the shade of its
 selection and the light of what a conversation drew. What stands by it, its
 turn handle, its 3D button and its port, is as strong as it is, and as near
-its middle (`components/besideDrawing`). Where nothing else is on the page,
+its middle (`components/besideDrawing`); the number under one that a step
+numbered is as strong as it too, in its own place, and stays till its
+structure has left the page. Where nothing else is on the page,
 the words of the empty one go by what it is short of whole
 (`utils/pageComing`), and by their own fade where it is there whole at once,
 one drawn by hand. Its strength is the square root of its

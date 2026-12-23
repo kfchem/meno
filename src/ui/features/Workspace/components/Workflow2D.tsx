@@ -32,7 +32,7 @@ import type { Drawn } from "../pageGl/PagePlaced";
 import PagePlaced, { usePlaced } from "../pageGl/PagePlaced";
 import type { PageText } from "../pageGl/texts";
 import { useDrawnLayout } from "./drawnLayoutContext";
-import { useRidingPort } from "./besideDrawing";
+import { useNumbersBeside, useRidingPort } from "./besideDrawing";
 import { useShownFrames } from "./useShownFrames";
 import { useSetSigns } from "./useSetSigns";
 import { hairWritten, PAGE_PX, zoomWritten } from "../utils/pageScale";
@@ -707,6 +707,8 @@ export default function Workflow2D() {
   const shownOf = (b: WorkflowSet): Frame => shownSets.get(b.id) ?? b;
   // (each structure a step numbered - Enumerate's - its number under it, how it was made on pointing at it)
   const numbered = useMemo(() => numberedOn({ model }, sets), [model, sets]);
+  // (each with its structure as that comes into view or leaves the page: ./besideDrawing)
+  const numbersShown = useNumbersBeside(numbered);
   // (the positions an Enumerate step by substituents has chosen, numbered, while it is selected, open, or being chosen for)
   const positions = useMemo(
     () => positionMarks(model, steps, new Set([...selFlow.steps, ...(openStep != null ? [openStep] : []), ...(choosingAtoms ? [choosingAtoms.step] : [])])),
@@ -1495,10 +1497,10 @@ export default function Workflow2D() {
     marks.shapes.push(b.shape);
     marks.texts.push(b.text);
   }
-  for (const n of numbered) {
+  for (const { item: n, strength, left } of numbersShown) {
     const tip = [recordHow(n.record), recordWhy(n.record)].filter(Boolean).join(" \u00b7 ");
-    const r = recordLabel(`record:${n.key}`, n.x, n.y - NOMINAL_BOND_LENGTH / 2, `#${recordNumber(n.record)}`, !!tip);
-    marks.texts.push(r.text);
+    const r = recordLabel(`record:${n.key}`, n.x, n.y - NOMINAL_BOND_LENGTH / 2, `#${recordNumber(n.record)}`, !!tip && !left);
+    marks.texts.push(strength < 1 ? { ...r.text, opacity: strength } : r.text);
     if (r.region) marks.regions.push(r.region);
     if (recordPointed === r.text.key && r.region) {
       const q = "rect" in r.region ? r.region.rect : null;

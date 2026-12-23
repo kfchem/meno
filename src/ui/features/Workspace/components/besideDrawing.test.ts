@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { besideDrawing, besidePlace } from "./besideDrawing";
+import { besideDrawing, besidePlace, numbersBeside } from "./besideDrawing";
 import { litLeft } from "./litShade";
 import type { Left } from "../utils/appear";
 import type { Atom, Bond } from "../store/types";
@@ -39,6 +39,23 @@ describe("besidePlace", () => {
   it("draws a place in toward the middle by the size, and leaves it at the full one", () => {
     expect(besidePlace({ x: 10, y: 4 }, { mid: { x: 2, y: 0 }, k: 0.25 })).toEqual({ x: 4, y: 1 });
     expect(besidePlace({ x: 10, y: 4 }, { mid: { x: 2, y: 0 }, k: 1 })).toEqual({ x: 10, y: 4 });
+  });
+});
+
+describe("numbersBeside", () => {
+  const n = (atom: number) => ({ key: `1:${atom}`, atom });
+  it("gives each number as strong as its structure, not started while that is held for its letters", () => {
+    const drawn = { growing: new Map([...sizes(0.25, 1), ...sizes(0.81, 3), ...sizes(0.05, 5)]), held: new Set([5]) };
+    expect(numbersBeside([n(1), n(3), n(5), n(7)], [], drawn).map((x) => x.strength)).toEqual([0.5, 0.9, 0, 1]);
+  });
+  it("keeps the number of a structure leaving the page as it was, as strong as that is, and of no other gone", () => {
+    const drawn = { growing: sizes(0.25, 1, 2), leaving: new Set([1, 2]) };
+    expect(numbersBeside([n(3)], [n(1), n(3), n(5)], drawn)).toEqual([
+      { item: n(3), strength: 1, left: false },
+      { item: n(1), strength: 0.5, left: true },
+    ]);
+    // (left: nothing of it)
+    expect(numbersBeside([n(3)], [n(3), n(1)], {})).toEqual([{ item: n(3), strength: 1, left: false }]);
   });
 });
 

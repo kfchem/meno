@@ -1,7 +1,7 @@
 /**
  * What stands by a selection while its structures come into view or leave the page - the turn handle (Selection2D), the 3D button
  * (Make3dButton2D), its port (Workflow2D): as strong as they are drawn, and as far from their middle, on the drawing's one clock (utils/appear), rather than on a
- * fade of its own.
+ * fade of its own. And the number under a structure a step numbered (Workflow2D), as strong as it.
  */
 import { useMemo, useRef } from "react";
 import { useEditor } from "../store";
@@ -83,4 +83,32 @@ export function useRidingPort<P extends Pt>(port: P | null, drawingOnly: boolean
   const beside = useRiding(now);
   const at = port ?? last.current?.port;
   return beside && at ? { port: { ...at, ...besidePlace(at, beside) }, strength: beside.strength, left: beside.left } : null;
+}
+
+/** A structure's number: `atom`, one of its atoms. */
+type Numbered = { key: string; atom: number };
+
+/**
+ * `numbered`, each as strong as its structure is drawn - and, of those shown before (`was`), the ones whose structure is leaving the page
+ * now, as they were, till it has left it.
+ */
+export function numbersBeside<N extends Numbered>(
+  numbered: readonly N[],
+  was: readonly N[],
+  drawn: Pick<DrawnLayout, "growing" | "leaving" | "held">,
+): { item: N; strength: number; left: boolean }[] {
+  const now = numbered.map((item) => ({ item, strength: strengthOf(item.atom, drawn.growing, drawn.held), left: false }));
+  if (!drawn.leaving?.size) return now;
+  const there = new Set(numbered.map((n) => n.key));
+  const gone = was.filter((n) => !there.has(n.key) && drawn.leaving!.has(n.atom));
+  return [...now, ...gone.map((item) => ({ item, strength: strengthOf(item.atom, drawn.growing, drawn.held), left: true }))];
+}
+
+/** `numbersBeside`, as the drawing stands. */
+export function useNumbersBeside<N extends Numbered>(numbered: readonly N[]): { item: N; strength: number; left: boolean }[] {
+  const drawn = useDrawnLayout();
+  const was = useRef<readonly N[]>([]);
+  const shown = numbersBeside(numbered, was.current, drawn);
+  was.current = shown.map((n) => n.item);
+  return shown;
 }

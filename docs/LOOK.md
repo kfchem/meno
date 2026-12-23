@@ -200,7 +200,8 @@ From `src/ui/theme/motion.ts` (`--ease-meno`, `--ease-meno-leave` in CSS):
   starts, each frame after a step on, and every layer of it at one size
   and one strength: its rings' circles and colours, what lights it, and
   what stands by it, its turn handle, its 3D button and its port, with
-  its bonds and letters. Nothing of a structure, or by it, has a time of
+  its bonds and letters; and the number under one that a step numbered
+  is as strong as it. Nothing of a structure, or by it, has a time of
   its own.
 - **Springs**: `SPRING_POP` for a button on the page coming into view: it
   swells a little past its size once and settles (the selection's 3D
