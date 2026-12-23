@@ -19,16 +19,18 @@ import { togglesOn } from "./utils/press";
 import { quickAddLeaves, typedIntoQuickAdd } from "./quickAddLeave";
 import type { CoordinateStructure } from "../../../lib/io/coordinates";
 import { pastedAs } from "./quickAddPaste";
-import { answersSaid, chemistryLine, faultInField, offerDone, enterDoes, fieldReadings, fieldRows, notDrawnSaid, quickAddAsk, quickAddClosed, readingParts, readingSaid, readSmiles, sendLookUp, type GroupTyped, type QuickAddAsk, type Refused } from "./quickAddSmiles";
+import { answersSaid, chemistryLine, faultInField, offerDone, enterDoes, fieldReadings, fieldRows, notDrawnSaid, quickAddAsk, quickAddClosed, readingParts, readingSaid, readSmiles, sendLookUp, type GroupTyped, type LookUpUnderWay, type QuickAddAsk, type Refused } from "./quickAddSmiles";
 import { useDownloads } from "../../../lib/pyEnv";
 import { calcMadeWith, toggledPanel, type QuickPanel } from "./quickAddPanel";
 import type { Reading } from "./chem/resolve";
 import { FormulaText } from "../../abbreviations/FormulaText";
 import { rolePlugin } from "../../../lib/roles/worker";
 import { useNetwork } from "../../../lib/net/network";
-import { fitting, foundIn, foundNotes, listSaid, NAMES_ROLE, type Answer, type FoundBy, type NamedStructure } from "./chem/nameLookup";
-import { lookUpNames, notAddedSaid, offlineSaid } from "./chem/nameLookupRun";
+import { fitting, foundIn, foundNotes, listSaid, lookupHosts, lookupPurpose, NAMES_ROLE, onlyFound, unaskedSaid, type Answer, type FoundBy, type NamedStructure } from "./chem/nameLookup";
+import { lookUpNames, notAddedSaid, offlineSaid, readyToLookUp } from "./chem/nameLookupRun";
 import { useReaders } from "../../../lib/calc/workers";
+import { ArrowPathIcon } from "@heroicons/react/24/outline";
+import { Elapsed } from "../../controls/Elapsed";
 import { pluginsFilling } from "../../../lib/calc/catalog";
 
 /** What Quick Add puts down where it was opened. */
@@ -273,6 +275,7 @@ export default function QuickAdd({
   onNamed,
   onFound,
   onSaid,
+  onGoesOn,
   onCoordinates,
   onOutput,
   onStep,
@@ -316,6 +319,8 @@ export default function QuickAdd({
   onFound?: (found: NamedStructure, service: string, ask: QuickAddAsk) => Promise<void>;
   /** What a name looked up brought instead of a structure, once Quick Add has closed: said on the page, as what was asked and did not come is. */
   onSaid?: (words: string) => void;
+  /** A name still being looked up as Quick Add closes by anything but Escape: said on the page from then on (./lookUpUnderWay). */
+  onGoesOn?: (under: LookUpUnderWay) => void;
   /** Coordinates pasted in the SMILES field - a paper's, copied from a PDF: the structures they hold, shown before they are placed (lib/io/coordinates). */
   onCoordinates?: (structures: CoordinateStructure[]) => void;
   /** A calculation's output pasted whole in the SMILES field (lib/calc/probe `outputKindIn`): read as one opened is, put down where Quick Add was opened. */
@@ -339,8 +344,8 @@ export default function QuickAdd({
   // (what a name looked up from it hears of it: Escape lets the look-up go, any other closing only closes - ./quickAddSmiles)
   const [ask] = useState(quickAddAsk);
   useEffect(() => {
-    if (leaving) quickAddClosed(ask, "elsewhere");
-  }, [leaving, ask]);
+    if (leaving) quickAddClosed(ask, "elsewhere", onGoesOn);
+  }, [leaving, ask, onGoesOn]);
   // (opened: a guide's step waiting for it goes on)
   useEffect(() => guideNotice("quick-add"), []);
   useEffect(() => {
@@ -350,7 +355,7 @@ export default function QuickAdd({
     const { outside, key: onKey } = quickAddLeaves(
       (t) => !!ref.current?.contains(t as Node),
       (by) => {
-        quickAddClosed(ask, by);
+        quickAddClosed(ask, by, onGoesOn);
         onClose();
       },
     );
@@ -362,7 +367,7 @@ export default function QuickAdd({
       window.removeEventListener("wheel", outside, true);
       window.removeEventListener("keydown", onKey, true);
     };
-  }, [onClose, leaving, ask]);
+  }, [onClose, leaving, ask, onGoesOn]);
   // (a key typed with no icon chosen: the SMILES field opens with it - typing is what a first-time chemist tries - an input
   //  method's composing there: ./quickAddLeave `typedIntoQuickAdd`)
   const [seed, setSeed] = useState<{ text: string; n: number } | null>(null);
@@ -601,11 +606,18 @@ function SmilesField({
   const lookupChosen = lookable && at === offered.length;
   const chosen: Reading | undefined = lookupChosen ? undefined : offered[at];
   // (what a lookup came to - going, found several to choose from, or said - for the text it was asked for; and which found is chosen)
-  const [looked, setLooked] = useState<{ name: string; going: true } | { name: string; answers: Answer[] } | null>(null);
+  const [looked, setLooked] = useState<{ name: string; going: true; since: number } | { name: string; answers: Answer[] } | null>(null);
   const [pick, setPick] = useState(0);
   const answers = looked && "answers" in looked ? looked.answers : null;
+  // (a name typed that only a look-up reads: what looks it up started now, before it is sent - nothing goes out: chem/nameLookupRun)
+  const early = lookupChosen && !offered.length && !offline ? reach : null;
+  const earlyIds = early?.map((p) => p.id).join(" ") ?? "";
+  useEffect(() => {
+    if (earlyIds) readyToLookUp(pluginsFilling(NAMES_ROLE).filter((p) => earlyIds.split(" ").includes(p.id)));
+  }, [earlyIds]);
   const all = useMemo(() => (answers ? foundIn(answers) : []), [answers]);
-  const several = all.length > 1 ? all : null;
+  // (offered to choose from: several - or one, where another could not be looked up now: chem/nameLookup `onlyFound`)
+  const several = answers && all.length && !onlyFound(answers) ? all : null;
   // (each lookup's own number: one asked again, or the text changed, and an answer that comes after is dropped - not Quick Add
   //  closed, but by Escape: a look-up sent arrives where it was asked for: ./quickAddSmiles `sendLookUp`)
   const asked = useRef(0);
@@ -650,13 +662,13 @@ function SmilesField({
       });
   };
   /** A compound found (by the name `name`) drawn; or why not, said under the field - or, Quick Add closed since, on the page. */
-  const draw = (found: FoundBy, name: string) => {
-    if (!onFound) return;
+  const draw = (found: FoundBy, name: string): Promise<void> => {
+    if (!onFound) return Promise.resolve();
     foundAgain.current = null;
     reading.current = true;
     setBusy(true);
     setError(null);
-    void onFound(found.f, found.by.name, ask)
+    return onFound(found.f, found.by.name, ask)
       .catch((e: unknown) => {
         // (said as a SMILES not drawn is - a plugin missing offered as there, and drawn once it is added: `foundAgain`)
         const r = notDrawnSaid(e, "compound", rolePlugin("smiles")?.name ?? "Its plugin");
@@ -681,22 +693,29 @@ function SmilesField({
     setError(null);
     setNeeds(null);
     setPick(0);
-    setLooked({ name, going: true });
+    setLooked({ name, going: true, since: Date.now() });
     void sendLookUp(
       name,
-      () => lookUpNames(asking, name),
+      asking.map((p) => ({ name: p.name, purpose: lookupPurpose(p.id, lookupHosts(p)) })),
+      (signal) => lookUpNames(asking, name, undefined, signal),
       ask,
       () => asked.current === mine,
       {
         inField: (answers) => {
           setLooked({ name, answers });
-          const found = foundIn(answers);
-          if (found.length === 1) draw(found[0], name);
+          const only = onlyFound(answers);
+          if (only) return draw(only, name);
         },
         draw: (f) => draw(f, name),
         say: (words) => onSaid?.(words),
       },
     );
+  };
+  /** The look-up under way let go of, at its plugins too - the text changed, or Stop pressed: the field stays as it is. */
+  const letGo = () => {
+    asked.current += 1;
+    setLooked(null);
+    ask.under?.stop();
   };
   const going = !!looked && "going" in looked;
   // (the lines under the field, each said once here: the services with none by this name, together; each error)
@@ -732,8 +751,7 @@ function SmilesField({
           setError(null);
           setNeeds(null);
           // (another text: a lookup under way for the last is let go, and what it found with it)
-          asked.current += 1;
-          setLooked(null);
+          letGo();
         }}
         onKeyDown={(e) => {
           if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
@@ -776,6 +794,8 @@ function SmilesField({
                   typed: going || offline || finderAway ? undefined : text.trim(),
                   chosen: lookupChosen,
                   dim: (offline || finderAway) && !going,
+                  since: looked && "going" in looked ? looked.since : undefined,
+                  onStop: letGo,
                   onChoose: () => {
                     setChoice(offered.length);
                     if (!busy && !going && !reading.current) lookUp(text.trim());
@@ -796,6 +816,9 @@ function SmilesField({
               setPick(i);
               // (one drawn at a time: a second chosen while the first is read is not drawn over it)
               if (!reading.current) draw(several[i], looked!.name);
+            }}
+            onAgain={() => {
+              if (!busy && !reading.current) lookUp(looked!.name);
             }}
           />
         )}
@@ -860,11 +883,13 @@ function SmilesField({
  * chemist: each by its title, formula and id - what a service gave its
  * structure alone for, its formula as Meno reads it, or none where Meno
  * could not - and in words what is not plain about it; how many more each
- * service has, where it has more. Where more than one service found any,
+ * service has, where it has more; and how many could not be looked up now,
+ * which ones on hovering it, with the name looked up again (`onAgain`)
+ * beside it. Where more than one service found any,
  * each one's are under its name. Enter, or a click, draws the one chosen;
  * the arrows go through them all.
  */
-function FoundRows({ answers, chosen, onChoose }: { answers: readonly Answer[]; chosen: number; onChoose: (i: number) => void }) {
+export function FoundRows({ answers, chosen, onChoose, onAgain }: { answers: readonly Answer[]; chosen: number; onChoose: (i: number) => void; onAgain: () => void }) {
   const by = answers.filter((a) => "found" in a.found && a.found.found.length > 0);
   const named = by.length > 1;
   let at = 0;
@@ -873,7 +898,7 @@ function FoundRows({ answers, chosen, onChoose }: { answers: readonly Answer[]; 
       <div role="radiogroup" aria-label={`Found at ${listSaid(by.map((a) => a.by.name))}`} className="flex flex-col gap-0.5">
         {by.map((a) => {
           if (!("found" in a.found)) return null;
-          const { found, more } = a.found;
+          const { found, more, unasked = [] } = a.found;
           return (
             <div key={a.by.id} role="group" aria-label={named ? a.by.name : undefined} className="flex flex-col gap-0.5">
               {named && <div className="px-0.5 pt-0.5 text-[11px] font-medium text-gh-gray">{a.by.name}</div>}
@@ -912,6 +937,14 @@ function FoundRows({ answers, chosen, onChoose }: { answers: readonly Answer[]; 
                   and {more} more at {a.by.name}
                 </div>
               )}
+              {unasked.length > 0 && (
+                <div role="status" className="flex items-baseline gap-2 px-0.5 pt-1 text-[11px] text-gh-gray">
+                  <span title={unasked.map((u) => `${u.title} \u00b7 ${u.id}`).join("\n")}>{unaskedSaid(unasked.length)}</span>
+                  <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={onAgain} className="shrink-0 rounded-full px-2 text-gh-black transition-colors duration-150 ease-meno hover:bg-gh-base">
+                    Look up again
+                  </button>
+                </div>
+              )}
             </div>
           );
         })}
@@ -935,8 +968,8 @@ export function DrawAs({
   offered: readonly Reading[];
   chosen: Reading | undefined;
   onChoose: (i: number) => void;
-  /** The text looked up as a name, last: what the row says (`typed`, the text typed, where the row says it), whether it is chosen, dimmed where it cannot go out. */
-  lookup?: { text: string; typed?: string; chosen: boolean; dim: boolean; onChoose: () => void };
+  /** The text looked up as a name, last: what the row says (`typed`, the text typed, where the row says it), whether it is chosen, dimmed where it cannot go out; being looked up, since when, and what Stop does. */
+  lookup?: { text: string; typed?: string; chosen: boolean; dim: boolean; since?: number; onStop?: () => void; onChoose: () => void };
 }) {
   // (the typed text inside the lookup's words, where they hold it: shortened first, the words about it kept whole)
   const quoted = lookup?.typed ? lookup.text.indexOf(`“${lookup.typed}”`) : -1;
@@ -970,8 +1003,9 @@ export function DrawAs({
           aria-disabled={lookup.dim || undefined}
           onMouseDown={(e) => e.preventDefault()}
           onClick={lookup.onChoose}
-          // (it shrinks so much faster than a reading that a reading is shortened only once it can shrink no more: its words about the typed text whole)
-          className={`h-6 shrink-[100000] rounded-full border px-2 text-[11px] leading-6 transition-colors duration-150 ease-meno ${at >= 0 ? "grid grid-cols-[auto_minmax(0,max-content)_auto]" : "max-w-full truncate"} ${lookup.dim ? "border-gh-line text-gh-gray opacity-60" : lookup.chosen ? "border-accel-base bg-accel-lightbase text-gh-black" : "border-gh-line text-gh-gray hover:bg-gh-base"}`}
+          // (it shrinks so much faster than a reading that a reading is shortened only once it can shrink no more: its words about the typed text whole -
+          //  but being looked up, it holds no typed text, and is what is watched: whole)
+          className={`h-6 ${lookup.since !== undefined ? "shrink-0" : "shrink-[100000]"} rounded-full border px-2 text-[11px] leading-6 transition-colors duration-150 ease-meno ${at >= 0 ? "grid grid-cols-[auto_minmax(0,max-content)_auto]" : "max-w-full truncate"} ${lookup.dim ? "border-gh-line text-gh-gray opacity-60" : lookup.chosen ? "border-accel-base bg-accel-lightbase text-gh-black" : "border-gh-line text-gh-gray hover:bg-gh-base"}`}
         >
           {at >= 0 ? (
             <>
@@ -979,9 +1013,27 @@ export function DrawAs({
               <span className="truncate">{lookup.typed}</span>
               <span className="whitespace-pre">{lookup.text.slice(at + lookup.typed!.length)}</span>
             </>
+          ) : lookup.since !== undefined ? (
+            // (being looked up: moving at once, and how long, where the service takes its time)
+            <span className="flex items-center gap-1.5">
+              <ArrowPathIcon className="h-3 w-3 shrink-0 animate-spin motion-reduce:animate-none [animation-duration:2s]" aria-hidden />
+              <span className="truncate">{lookup.text}</span>
+              <Elapsed since={lookup.since} />
+            </span>
           ) : (
             lookup.text
           )}
+        </button>
+      )}
+      {lookup?.since !== undefined && lookup.onStop && (
+        <button
+          type="button"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={lookup.onStop}
+          // (come after a moment, so that a quick answer shows none)
+          className="meno-in-a-moment h-6 shrink-0 rounded-full px-2 text-[11px] leading-6 text-gh-black transition-colors duration-150 ease-meno hover:bg-gh-base"
+        >
+          Stop
         </button>
       )}
     </div>

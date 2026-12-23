@@ -24,8 +24,8 @@
  */
 import type { Asked, Watch } from "../calc/client";
 
-/** A worker as its queue has it: started and ready - handed a question's line, or stopped (its lines from then on heard by no one). */
-export type QueueWorker = { send(line: string): unknown; stop(): void };
+/** A worker as its queue has it: started and ready - handed a question's line, or stopped (its lines from then on heard by no one; `takenBack`: because whoever asked what it was on let go of it, not for a fault of its own). */
+export type QueueWorker = { send(line: string): unknown; stop(takenBack?: boolean): void };
 
 /**
  * How long a question taken back to give way waits after an answer to one that does not yield, for the next of those to be asked:
@@ -107,7 +107,7 @@ export class WorkerQueue {
   /** Let go of by whoever asked it: taken out where it waits; where it is on the worker, the worker stopped, what waits handed to one started in its place. */
   cancel(id: number): void {
     this.watch?.settled(id);
-    this.letGo(id);
+    this.letGo(id, true);
   }
 
   /**
@@ -141,10 +141,10 @@ export class WorkerQueue {
     return Promise.resolve(this.stopWorker()).then(() => undefined);
   }
 
-  private letGo(id: number): void {
+  private letGo(id: number, takenBack = false): void {
     if (this.on?.id === id) {
       this.done();
-      this.stopWorker();
+      this.stopWorker(takenBack);
       this.next();
     } else this.drop(id);
   }
@@ -161,12 +161,12 @@ export class WorkerQueue {
     this.takenBack.delete(id);
   }
 
-  private stopWorker(): unknown {
+  private stopWorker(takenBack = false): unknown {
     const w = this.worker;
     this.worker = null;
     // (none to start in its place: said first)
     if (w && !this.waiting.length && !this.closed) this.down?.();
-    return w?.stop();
+    return w?.stop(takenBack);
   }
 
   private failAll(why: string): void {

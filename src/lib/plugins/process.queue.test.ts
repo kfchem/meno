@@ -63,6 +63,8 @@ const ticks = async (n = 200) => {
 };
 const ready = (id: string) => emit("ext:stdout", { id, line: JSON.stringify({ event: "ready", version: "1.0" }) });
 const killed = (id: string) => calls.some((c) => c.cmd === "ext_kill" && c.args.id === id);
+/** What the app was told as a sidecar was stopped: `takenBack`, where it was for a question let go of by whoever asked it. */
+const killedAs = (id: string) => calls.filter((c) => c.cmd === "ext_kill" && c.args.id === id).map((c) => c.args);
 const spawned = () => calls.filter((c) => c.cmd === "ext_spawn_sidecar").length;
 /** The questions handed to a sidecar, in order. */
 const sentTo = (id: string) => calls.filter((c) => c.cmd === "ext_stdin" && c.args.id === id).map((c) => JSON.parse(String(c.args.data)) as { id: number; op: string });
@@ -130,7 +132,8 @@ describe("a plugin's worker, its questions kept on the host", () => {
     const next = outcome(chem.request("from_smiles", { smiles: "CCO" }));
     await vi.advanceTimersByTimeAsync(1_001);
     expect(held.error).toBeInstanceOf(ChemTimeout);
-    expect(killed("w1")).toBe(true);
+    // (no one took it back: on the network's record as failed)
+    expect(killedAs("w1")).toEqual([{ id: "w1" }]);
     expect(next).toEqual({});
     ready("w2");
     await ticks();
@@ -164,7 +167,8 @@ describe("a plugin's worker, its questions kept on the host", () => {
     stop.abort();
     await ticks();
     expect(made.error).toBeInstanceOf(ChemStopped);
-    expect(killed("w1")).toBe(true);
+    // (taken back by whoever asked it: on the network's record as that, where it was on the network)
+    expect(killedAs("w1")).toEqual([{ id: "w1", takenBack: true }]);
     // (the SMILES not failed: asked of the worker started in its place)
     expect(read).toEqual({});
     ready("w2");

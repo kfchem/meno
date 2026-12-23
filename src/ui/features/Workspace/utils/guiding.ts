@@ -21,7 +21,7 @@ const NONE = new Set<number>();
  * where it is - so all else on the page is there to line up with, selected or not: the structures, the other arrows, the "+" signs,
  * the words (its own too: an arrow and its words are two things), the molecules in 3D, the pictures and the rest.
  */
-function noneSelected(st: EditorState): EditorState {
+export function noneSelected(st: EditorState): EditorState {
   return { ...st, sel: { atoms: NONE, bonds: NONE }, sel3d: NONE, selCaptions: NONE, selArrows: NONE, selPluses: NONE, selPictures: NONE, selPdfs: NONE, selPdfPage: null, selTexts: NONE, selSlides: NONE, selShapes: NONE, selInks: NONE, selCycles: NONE, selConversations: NONE };
 }
 
@@ -43,9 +43,16 @@ function framedMove(st: EditorState, style: DrawingStyle, alone: FrameAlone): { 
 }
 
 /** The box round all of `boxes`, or null where there are none. */
-function around(boxes: Box[]): Box | null {
+export function around(boxes: readonly Box[]): Box | null {
   if (!boxes.length) return null;
   return { x0: Math.min(...boxes.map((b) => b.x0)), y0: Math.min(...boxes.map((b) => b.y0)), x1: Math.max(...boxes.map((b) => b.x1)), y1: Math.max(...boxes.map((b) => b.y1)) };
+}
+
+/** The box of what is selected as the guides line it up: as it is drawn, with each step, set and conversation selected as it is moved by itself (./frameAlone `framesSelected`). */
+export function movedBox(st: EditorState, style: DrawingStyle, zoom = 1): Box | null {
+  const drawn = selectedBox(st, style, zoom, undefined, true);
+  const { boxes } = framesSelected(st);
+  return around(drawn ? [drawn, ...boxes] : boxes);
 }
 
 /**
@@ -57,9 +64,8 @@ function around(boxes: Box[]): Box | null {
  * conversations that do not move, a frame round it left out.
  */
 function selectionMove(st: EditorState, style: DrawingStyle, px: number): { moving: Box | null; besides: Box[] } {
-  const { boxes, moving: m } = framesSelected(st);
-  const drawn = selectedBox(st, style, 1 / px, undefined, true);
-  const moving = around(drawn ? [drawn, ...boxes] : boxes);
+  const { moving: m } = framesSelected(st);
+  const moving = movedBox(st, style, 1 / px);
   const c = m.carried;
   const page = c.atoms.size || c.molecules.size || c.pictures.size ? { ...st, sel: { atoms: new Set([...st.sel.atoms, ...c.atoms]), bonds: st.sel.bonds }, sel3d: new Set([...st.sel3d, ...c.molecules]), selPictures: new Set([...st.selPictures, ...c.pictures]) } : st;
   return { moving, besides: [...besidesBoxes(page, style), ...framesBesides(st, moving, m)] };

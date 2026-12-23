@@ -86,7 +86,7 @@ import { setPictureTaker } from "../../views/pictures";
 import { setFileTaker, type OpenedFile } from "../../views/files";
 import TextColumn from "./TextColumn";
 import PageEdge from "./PageEdge";
-import { cornerRight } from "../../pageCorner";
+import { CornerPill, InCorner } from "../../CornerStack";
 import ConfirmDiscard from "../../layouts/ConfirmDiscard";
 import AboveGuide from "../../layouts/AboveGuide";
 import NameDialog from "../../layouts/NameDialog";
@@ -260,6 +260,8 @@ import { structureInOutput } from "./chem/fromClipboard";
 import { leftOutSaid } from "./utils/readNotes";
 import { outputKindIn } from "../../../lib/calc/probe";
 import { NotRead } from "../../../lib/calc/read";
+import { Elapsed } from "../../controls/Elapsed";
+import { goesOnSaid } from "./lookUpUnderWay";
 import { groupTyped, namedDrawn, putDownFound, putDownSmiles } from "./utils/quickAddSmiles";
 import { newmanDrawing } from "./projections/newman";
 import { isProjection, onlyStandardSugarChairs } from "./projections/projection";
@@ -325,6 +327,8 @@ import { isStandard, reshaped, slideAround, slideInView, slideOfView, STANDARD, 
 import { FIRST_PAPER, frameOfPaper, printFrameAround, talkOf, withPaper } from "./presenting/printFrames";
 import { usePrintFrame } from "./presenting/usePrintFrame";
 import { selectedBox } from "./utils/extent";
+import { LINED_UP_BY, lineUpOf, type LineUpWay } from "./utils/lineUp";
+import { lineUp, liningUp } from "./utils/lineUpMove";
 import { drawnStructureBox, framesChipRoom, tiedCaptionOf } from "./utils/tiedCaptions";
 import { numberedFrom, schemeArrows } from "./utils/compoundNumbers";
 import type { CaptionOf } from "./store/types";
@@ -375,8 +379,6 @@ function WorkspaceContent({
 
   // the column over the canvas's right side, and the layer the page's HTML goes in, cut off where it begins
   const cover = useEditor((s) => s.cover);
-  // (filling the workspace, it leaves no corner of the page beside it: what keeps to that corner keeps to the canvas's)
-  const columnFilled = useEditor((s) => s.columnFilled);
   const [htmlLayer, setHtmlLayer] = useState<HTMLDivElement | null>(null);
   const guideStructure = useRef<HTMLDivElement>(null);
   // (where PDFs opened go: the middle of what is in view, as a paste - set once the events are known)
@@ -1620,6 +1622,20 @@ function WorkspaceContent({
           : null;
     return at == null ? null : on(ringsAmongAtoms(model, fragmentOf(model, at)));
   }, [menu, model, menuParts, store, structureAt]);
+  // (what is selected lined up with each other, on the selection's menu: which way it is already said again as the page changes - an undo - with the menu open)
+  const [linedUp, setLinedUp] = useState(0);
+  const menuLines = menu?.selection === "here";
+  const menuLineUp = useMemo(() => {
+    const can = menuLines ? lineUpOf(store.getState(), styleOf(store.getState().docStyle)) : null;
+    return can ? { ways: can.ways, set: (way: LineUpWay) => lineUp(store, way, () => setLinedUp((n) => n + 1)) } : undefined;
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `linedUp`: said again
+  }, [menuLines, menu, store, linedUp]);
+  useEffect(() => {
+    if (!menuLines) return;
+    return store.subscribe((s, was) => {
+      if (!liningUp() && LINED_UP_BY.some((k) => s[k] !== was[k])) setLinedUp((n) => n + 1);
+    });
+  }, [menuLines, store]);
   const menuMagnify = magnifyFirst ? { now: magnifyFirst.magnified ?? 1, set: (k: number) => store.getState().setMagnified(magnifyAtoms, magnifyIds, k) } : undefined;
   // (the molecules selected, one compound: *Join as conformers*, on any of them or on the page beside them, as the menu opened - `joinIds`)
   const onJoinConformers = joinIds.length
@@ -2144,6 +2160,9 @@ function WorkspaceContent({
       : []),
   ];
 
+  // (whether the pill at the bottom right says something is under way)
+  const working = chem.state === "setting-up" || chem.state === "starting" || !!working3d || !!copyingShown || !!checkingFiles;
+
   return (
     <div
       ref={dropRef}
@@ -2237,67 +2256,55 @@ function WorkspaceContent({
           </motion.div>
         )}
       </AnimatePresence>
-      <AnimatePresence>
-        {active && (chem.state === "setting-up" || chem.state === "starting" || working3d || copyingShown || checkingFiles) && (
-          <motion.div
-            key="working"
-            {...RISE}
-            layout
-            // (eased as what it says changes; moved with the column, at once: ../../pageCorner)
-            layoutDependency={`${chem.state}:${working3d}:${copyingShown}:${checkingFiles}:${making3d != null}`}
-            role="status"
-            style={{ right: cornerRight(columnFilled ? 0 : cover) }}
-            className={`absolute bottom-3 z-50 flex items-center gap-2 rounded-full border border-gh-line bg-white/95 shadow-sm text-xs text-gh-gray ${making3d != null && working3d ? "pl-3 pr-1.5 py-1" : "px-3 py-1.5"}`}
-          >
-            <AnimatePresence mode="wait" initial={false}>
-              <motion.span key={chem.state === "setting-up" || chem.state === "starting" ? chem.state : working3d ? "working" : copyingShown ? "copying" : "checking"} {...FADE} className="block">
-                {/* (where chemistry stands said as the line under Quick Add's SMILES field says it: one phrase, ./quickAddSmiles) */}
-                {chem.state === "setting-up" || chem.state === "starting"
-                  ? `${chemistryStep(chem, chemShare)}…`
-                  : working3d || (copyingShown ? "Copying…" : `Checking ${checkingFiles}'s files…`)}
-              </motion.span>
-            </AnimatePresence>
-            {/* (making in 3D: how long, and stopped as the atom map is) */}
-            {making3d != null && working3d && chem.state !== "setting-up" && chem.state !== "starting" && (
-              <>
-                <Elapsed since={making3d} />
-                <button
-                  onClick={() => stop3d.current?.()}
-                  className="rounded-full px-2 py-0.5 text-gh-black transition-colors duration-150 ease-meno hover:bg-gh-base"
-                >
-                  Stop
-                </button>
-              </>
-            )}
-          </motion.div>
-        )}
-      </AnimatePresence>
-      <AnimatePresence>
-        {active && atomMaps.mapping && (
-          <motion.div
-            key="mapping"
-            {...RISE}
-            layout
-            layoutDependency={atomMaps.mapping.phase}
-            role="status"
-            style={{ right: cornerRight(columnFilled ? 0 : cover) }}
-            className="absolute bottom-12 z-50 flex items-center gap-2 rounded-full border border-gh-line bg-white/95 shadow-sm pl-3 pr-1.5 py-1 text-xs text-gh-gray"
-          >
-            <AnimatePresence mode="wait" initial={false}>
-              <motion.span key={atomMaps.mapping.phase} {...FADE} className="block">
-                {atomMaps.mapping.arrowId < 0 ? (atomMaps.mapping.phase === "3d" ? "Making the structures' 3D structures…" : "Mapping the structures' atoms…") : atomMaps.mapping.phase === "3d" ? "Making the reaction's 3D structures…" : "Mapping the reaction's atoms…"}
-              </motion.span>
-            </AnimatePresence>
-            <Elapsed since={atomMaps.mapping.since} />
-            <button
-              onClick={atomMaps.stopMapping}
-              className="rounded-full px-2 py-0.5 text-gh-black transition-colors duration-150 ease-meno hover:bg-gh-base"
+      {/* (what is under way, at the bottom of the page corner's one stack: ../../CornerStack) */}
+      <InCorner>
+        <AnimatePresence>
+          {active && atomMaps.mapping && (
+            <CornerPill key="mapping" said={atomMaps.mapping.phase} className="pl-3 pr-1.5 py-1">
+              <AnimatePresence mode="wait" initial={false}>
+                <motion.span key={atomMaps.mapping.phase} {...FADE} className="block">
+                  {atomMaps.mapping.arrowId < 0 ? (atomMaps.mapping.phase === "3d" ? "Making the structures' 3D structures…" : "Mapping the structures' atoms…") : atomMaps.mapping.phase === "3d" ? "Making the reaction's 3D structures…" : "Mapping the reaction's atoms…"}
+                </motion.span>
+              </AnimatePresence>
+              <Elapsed since={atomMaps.mapping.since} />
+              <button
+                onClick={atomMaps.stopMapping}
+                className="rounded-full px-2 py-0.5 text-gh-black transition-colors duration-150 ease-meno hover:bg-gh-base"
+              >
+                Stop
+              </button>
+            </CornerPill>
+          )}
+          {active && working && (
+            <CornerPill
+              key="working"
+              said={`${chem.state}:${working3d}:${copyingShown}:${checkingFiles}:${making3d != null}`}
+              className={making3d != null && working3d ? "pl-3 pr-1.5 py-1" : undefined}
             >
-              Stop
-            </button>
-          </motion.div>
-        )}
-      </AnimatePresence>
+              <AnimatePresence mode="wait" initial={false}>
+                <motion.span key={chem.state === "setting-up" || chem.state === "starting" ? chem.state : working3d ? "working" : copyingShown ? "copying" : "checking"} {...FADE} className="block">
+                  {/* (where chemistry stands said as the line under Quick Add's SMILES field says it: one phrase, ./quickAddSmiles) */}
+                  {chem.state === "setting-up" || chem.state === "starting"
+                    ? `${chemistryStep(chem, chemShare)}…`
+                    : working3d || (copyingShown ? "Copying…" : `Checking ${checkingFiles}'s files…`)}
+                </motion.span>
+              </AnimatePresence>
+              {/* (making in 3D: how long, and stopped as the atom map is) */}
+              {making3d != null && working3d && chem.state !== "setting-up" && chem.state !== "starting" && (
+                <>
+                  <Elapsed since={making3d} />
+                  <button
+                    onClick={() => stop3d.current?.()}
+                    className="rounded-full px-2 py-0.5 text-gh-black transition-colors duration-150 ease-meno hover:bg-gh-base"
+                  >
+                    Stop
+                  </button>
+                </>
+              )}
+            </CornerPill>
+          )}
+        </AnimatePresence>
+      </InCorner>
       {/* (a structure carried out of a PDF, over everything: components/StructureFlight) */}
       <StructureFlight />
       {/* (a compound's structure by its number in a PDF's text: components/CompoundCard) */}
@@ -2535,6 +2542,7 @@ function WorkspaceContent({
             onSaid={(words) => {
               if (here.current) setChemError(words);
             }}
+            onGoesOn={goesOnSaid}
             onCoordinates={(structures) => {
               const { at } = quickAdd;
               store.getState().setQuickAdd(null);
@@ -2724,6 +2732,7 @@ function WorkspaceContent({
           records={menuRecords}
           measure3d={measure3dMenu}
           magnify={menuMagnify}
+          lineUp={menuLineUp}
           onArrowStyle={() => {
             if (menu.kind === "arrow" && menu.id != null) openArrowStyle(menu.id);
           }}
@@ -4037,25 +4046,6 @@ export default function Workspace({
  * each with Add - asking for the network as adding always does - and the
  * file read again once one is added.
  */
-/** How long something has been going, in whole seconds, once it has gone two: said beside what it is. */
-function Elapsed({ since }: { since: number }) {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const t = window.setInterval(() => setNow(Date.now()), 1000);
-    return () => window.clearInterval(t);
-  }, []);
-  const s = Math.floor((now - since) / 1000);
-  return (
-    <AnimatePresence initial={false}>
-      {s >= 2 && (
-        <motion.span key="elapsed" {...FADE} className="tabular-nums">
-          {s} s
-        </motion.span>
-      )}
-    </AnimatePresence>
-  );
-}
-
 /**
  * What the import alert offers where no plugin added reads a file: each
  * plugin that would - one here, added as any plugin is; one on offer
