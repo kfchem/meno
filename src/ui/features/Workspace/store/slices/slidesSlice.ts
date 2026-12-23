@@ -3,7 +3,7 @@ import type { StoreApi } from "zustand";
 import type { DocumentStore } from "../../../../../lib/doc";
 import * as ops from "../../document";
 import type { WorkspaceDocument } from "../../document";
-import type { EditorState, Slide, SlideChange, SlideStep, StepMotion } from "../types";
+import type { EditorState, Presenting, Slide, SlideChange, SlideStep, StepMotion } from "../types";
 import { arrowsIn, cyclesIn, inBox, molecules3dIn } from "../../utils/selection";
 import { sheetMiddle } from "../../utils/textSheets";
 import { pdfBounds, pointOf } from "../../../../../lib/pdf/layout";
@@ -14,6 +14,7 @@ import { talkOf } from "../../presenting/printFrames";
 import { strokesBounds } from "../../../../../lib/chem/ink";
 import { addSlideStep, changeSlideStep, changeToSlide, orderSlideStep, removeSlideStep, thingsNamed } from "../../presenting/slideSteps";
 import { groupOfThings, stepTargets } from "../../presenting/stepThings";
+import { goneBack, goneOn, goneTo, hasCome } from "../../presenting/talk";
 import { groupSelection } from "../../utils/smartSelect";
 import type { ShowBox } from "../../utils/viewShow";
 import { hiddenInStacks } from "../../utils/stacks";
@@ -28,6 +29,13 @@ type GetState = StoreApi<EditorState>["getState"];
  * under the pointer and the talk being given from them, the view's.
  */
 export function createSlidesSlice(doc: DocumentStore<WorkspaceDocument>, set: SetState, get: GetState) {
+  const gone = (to: (p: Presenting, slides: readonly Slide[]) => Presenting) =>
+    set((prev: EditorState) => {
+      const presenting = prev.presenting && to(prev.presenting, prev.slides);
+      if (!presenting || presenting === prev.presenting) return prev;
+      // (a pen's writing over the slide goes as the slide does)
+      return { ...prev, presenting, ...(presenting.at !== prev.presenting!.at ? { talkInk: [] } : {}) };
+    });
   return {
     setHoveredSlide: (id: number | null) => set((prev: EditorState) => (prev.hoveredSlide === id ? prev : { ...prev, hoveredSlide: id })),
     // (only those on the page, as pictures)
@@ -134,12 +142,10 @@ export function createSlidesSlice(doc: DocumentStore<WorkspaceDocument>, set: Se
       // (and no pen's card over the talk: a pen writes over the slide as it is)
       set((prev: EditorState) => ({ ...prev, presenting: { at: Math.max(0, Math.min(n - 1, from)) }, talkInk: [], inkMode: null }));
     },
-    presentAt: (at: number) =>
-      set((prev: EditorState) => {
-        if (!prev.presenting || at < 0 || at >= talkOf(prev.slides).length || at === prev.presenting.at) return prev;
-        // (a pen's writing over the slide goes as the slide does)
-        return { ...prev, presenting: { at }, talkInk: [] };
-      }),
+    presentAt: (at: number) => gone((p, slides) => goneTo(p, slides, at)),
+    presentOn: () => gone(goneOn),
+    presentBack: () => gone(goneBack),
+    presentCome: () => gone(hasCome),
     endPresenting: () => set((prev: EditorState) => (prev.presenting ? { ...prev, presenting: null, talkInk: [] } : prev)),
   };
 }

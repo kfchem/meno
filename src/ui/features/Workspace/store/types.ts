@@ -558,8 +558,11 @@ export type InkLook = Pick<Ink, "pen" | "width" | "color">;
 /** Writing with a mouse or a trackpad, its card open: what writes - a pen, a marker or the eraser - in what colour and width. */
 export type InkMode = { tool: InkPen | "eraser"; color: string | null; width: 0 | 1 | 2 };
 
-/** A talk being given from the slides: the slide shown, by its place in the talk's order (presenting/printFrames `talkOf`: print frames not among them). */
-export type Presenting = { at: number };
+/**
+ * A talk being given from the slides: the slide shown, by its place in the talk's order (presenting/printFrames `talkOf`: print
+ * frames not among them); and how many clicks of its steps are done on each slide, by its id, that is not as it comes (presenting/talk).
+ */
+export type Presenting = { at: number; done?: Readonly<Record<number, number>> };
 
 /** A box drawn on a PDF's page, to be taken out as a picture: the PDF, the page, and the box, in points from its top left. */
 export type PdfBox = { id: number; page: number; box: [number, number, number, number] };
@@ -2051,13 +2054,17 @@ export type EditorState = {
   talkInk: { look: InkLook; stroke: InkStroke }[];
   writeTalkStroke: (look: InkLook, stroke: InkStroke) => void;
   eraseTalkStrokes: (indices: readonly number[]) => void;
-  /** A talk being given from the slides, or none; begun at a slide, gone on to another, ended. */
+  /** A talk being given from the slides, or none; begun at a slide, gone on and back by its steps, to a slide as it comes, ended. */
   presenting: Presenting | null;
   /** What a move or a resize under way lines up with, shown as guides (presenting/guides) - the view's. */
   guides: GuideMarks | null;
   setGuides: (guides: GuideMarks | null) => void;
   present: (from: number) => void;
   presentAt: (at: number) => void;
+  presentOn: () => void;
+  presentBack: () => void;
+  /** The slide shown has come: what comes by itself after it does. */
+  presentCome: () => void;
   endPresenting: () => void;
   setHoveredCaption: (id: number | null) => void;
   /** Words on the page selected, each as one thing (a long press on them): deleted, copied and moved with the rest of the selection. */
