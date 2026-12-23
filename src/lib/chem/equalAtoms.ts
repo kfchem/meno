@@ -55,7 +55,7 @@ export const MOST_WEIGHED = 1_000_000;
 const MOST_LAID = 600;
 /** Where there are no more than these, each is laid, and no box looked at. */
 const LAID_OUTRIGHT = 4000;
-/** How many ways one group's atoms can have, for it to be taken by itself. */
+/** How many ways one group's atoms can have, for it to be taken by itself. (What is found does not hang on it, only how fast.) */
 const MOST_IN_GROUP = 400;
 /** Sums of squared distances no further apart than this are one, in square angstroms. */
 const ALIKE = 1e-7;

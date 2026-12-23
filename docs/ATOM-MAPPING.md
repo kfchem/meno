@@ -918,7 +918,8 @@ docs/STRUCTURE-STEPS.md, *Atom map*), and what the page calls for the same:
   of cyclobutadiene, pentalene and cyclooctatetraene stay where they are, the
   two forms two structures, and a double bond is never laid on a single one. A
   ring of ten atoms and more with no bond across it is asked for its lengths
-  too. It is told by the electrons, never by a list of groups. A proton that
+  too. Bonds a file gives as aromatic (type 4) are double or single, as the
+  other record has them. It is told by the electrons, never by a list of groups. A proton that
   has moved is another structure, and so is a charge that has moved to an atom
   no conjugation leads to.
   An atom that has an atom-map number goes first to the one of the same number.

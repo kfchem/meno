@@ -10,6 +10,7 @@ import { inOneOrder, orderedAs, type Placed } from "./atomOrder";
 import { listed, shuffled } from "./atomOrder.fixtures";
 import { standing, turned } from "./geometries.fixtures";
 import type { Molecule } from "./molecule";
+import { AROMATIC_BOND } from "./perception/kekule";
 import { writtenApart, writtenOf } from "./writtenForms";
 import { MOVED, writtenAs } from "./writtenForms.fixtures";
 
@@ -49,6 +50,25 @@ describe("a double bond and a charge written at another place of one system of b
   it("a carboxylate whose charge is not written, every hydrogen listed: its two oxygens one or the other", () => {
     const [m, other] = ["CC(=O)[O-]", "CC([O-])=O"].map((s) => writtenAs(standing("CC(=O)[O-]"), s)).map((x) => ({ ...x, atoms: x.atoms.map(({ charge: _, ...a }) => a) }));
     expect(orderedAs(m)(other)).toEqual({ order: own(7) });
+  });
+
+  it.each<[string, string, number[], boolean]>([
+    ["toluene", "C1=CC=CC=C1C", [0, 1, 2, 3, 4, 5], true],
+    ["pyridine", "C1=CC=CC=N1", [0, 1, 2, 3, 4, 5], true],
+    ["naphthalene", "C1=CC=C2C=CC=CC2=C1", [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], false],
+    ["cyclooctatetraene, though no ring of six", "C1=CC=CC=CC=C1", [0, 1, 2, 3, 4, 5, 6, 7], true],
+    ["acetate, its two C-O bonds", "CC(=O)[O-]", [1, 2, 3], true],
+  ])("%s, its bonds given as aromatic in one and as double and single in the other: as listed, and in another order each atom on itself", (_, smiles, among, eitherWay) => {
+    const m = standing(smiles);
+    const aromatic: Molecule = { ...m, bonds: m.bonds.map((b) => (among.includes(b.a1) && among.includes(b.a2) ? { ...b, order: AROMATIC_BOND } : b)) };
+    const shifted: Molecule = { ...m, bonds: m.bonds.map((b) => (among.includes(b.a1) && among.includes(b.a2) ? { ...b, order: (3 - b.order) as 1 | 2 } : b)) };
+    for (const [one, other] of [[m, aromatic], [aromatic, m], [aromatic, aromatic], ...(eitherWay ? [[aromatic, shifted]] : [])] as [Molecule, Molecule][]) {
+      expect(orderedAs(one)(other)).toEqual({ order: own(m.atoms.length) });
+      const record = listed(other, shuffled(m.atoms.length, 3));
+      const found = orderedAs(one)(record);
+      if ("why" in found) throw new Error(found.why);
+      expect(rmsd(places(m), places(record, found.order))).toBeLessThan(0.0005);
+    }
   });
 
   it("not where a hydrogen would have moved, nor a charge that nothing leads to", () => {

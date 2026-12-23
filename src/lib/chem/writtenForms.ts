@@ -23,12 +23,15 @@
  *   and cyclooctatetraene's stay where they are, long and short. Nor is it a
  *   large ring, no bond across it, whose lengths say otherwise.
  *
+ * Bonds a file gives as aromatic are read in a Kekule structure of theirs.
+ *
  * A metal's bonds, and those of the atoms on it, are written in many ways
  * that say nothing of its electrons: they are not asked.
  */
 import { COORDINATION_BOND, implicitHydrogens, type Molecule } from "./molecule";
 import { huckelBonds } from "./perception/aromatic";
 import { metal } from "./perception/elements";
+import { AROMATIC_BOND, valenceOrders } from "./perception/kekule";
 
 /** A bond of a large ring is another bond, and not the same written otherwise, where it is longer or shorter by more than this, in angstroms. */
 const ANOTHER_BOND = 0.08;
@@ -48,6 +51,8 @@ export type Written = {
   whole: boolean;
   at: readonly (readonly [number, number, number])[];
   bonds: { a: number; b: number; order: number }[];
+  /** The bonds written as aromatic: here in one Kekule structure of theirs. */
+  aromatic: Set<string>;
   huckel?: Set<string>;
 };
 
@@ -56,7 +61,9 @@ const isH = (el: string) => el === "H" || el === "D" || el === "T";
 const pairKey = (a: number, b: number) => (a < b ? `${a},${b}` : `${b},${a}`);
 
 export function writtenOf(m: Pick<Molecule, "atoms" | "bonds">): Written {
-  const bonds = m.bonds.map((b) => ({ a: b.a1, b: b.a2, order: b.order === COORDINATION_BOND ? 1 : b.order }));
+  const given = m.bonds.map((b) => ({ a: b.a1, b: b.a2, order: b.order === COORDINATION_BOND ? 1 : b.order }));
+  const orders = valenceOrders(m.atoms, given);
+  const bonds = given.map((b, i) => ({ ...b, order: orders[i] }));
   const near = m.atoms.map(() => new Map<number, number>());
   for (const b of bonds) {
     near[b.a].set(b.b, b.order);
@@ -78,6 +85,7 @@ export function writtenOf(m: Pick<Molecule, "atoms" | "bonds">): Written {
     whole,
     at: m.atoms.map((a) => [a.x, a.y, a.z] as const),
     bonds,
+    aromatic: new Set(given.flatMap((b) => (b.order === AROMATIC_BOND ? [pairKey(b.a, b.b)] : []))),
   };
 }
 
@@ -175,7 +183,8 @@ function onePart(f: Written, o: Written, order: readonly number[], how: readonly
   if (atoms.some((a) => f.onMetal[a] || how[a] === "unsaid")) return true;
   if (!asMuch(f, o, order, atoms)) return false;
   if (atoms.some((a) => how[a] === "said")) return true;
-  // (a ring, or rings, and no charge moved)
+  // (a ring, or rings, and no charge moved: written as aromatic in one of the two, its bonds are either)
+  if (bonds.every((b) => f.aromatic.has(pairKey(b.a, b.b)) || o.aromatic.has(pairKey(order[b.a], order[b.b])))) return true;
   if (bonds.length % 4 !== 2) {
     f.huckel ??= huckelBonds(f.el.length, f.bonds);
     if (!bonds.every((b) => f.huckel!.has(pairKey(b.a, b.b)))) return false;
