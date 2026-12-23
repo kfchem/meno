@@ -1123,11 +1123,13 @@ export type WrittenAsLabel = { atoms: readonly number[]; at: number; label: stri
  * shows neither (chem/openAtLabel). A label takes the colour, the
  * highlight and the number shown of the atom it stands at: Clean-up writes
  * a group of one look only. It stays a part of the structure the atom was
- * a part of (`Atom.joined`).
+ * a part of (`Atom.joined`). Words that name the structure by an atom of
+ * the group name it by the label's.
  */
 export function writtenAsLabels(doc: WorkspaceDocument, groups: readonly WrittenAsLabel[]): WorkspaceDocument {
   let atoms = doc.model.atoms;
   let bonds = doc.model.bonds;
+  let captions = doc.captions;
   for (const g of groups) {
     const ids = new Set(g.atoms);
     const crossing = bonds.filter((b) => ids.has(b.a) !== ids.has(b.b) || b.endpoints?.some((e) => ids.has(e) !== ids.has(b.a)));
@@ -1146,9 +1148,11 @@ export function writtenAsLabels(doc: WorkspaceDocument, groups: readonly Written
           : [a],
     );
     bonds = bonds.flatMap((b) => (ids.has(b.a) && ids.has(b.b) ? [] : ids.size > 1 && b.order === 2 && b.stereo === "either" && ids.has(b.a) !== ids.has(b.b) ? [{ ...b, stereo: "none" as const }] : [b]));
+    if (captions?.some((c) => c.of && "atom" in c.of && c.of.atom !== g.at && ids.has(c.of.atom)))
+      captions = captions.map((c) => (c.of && "atom" in c.of && ids.has(c.of.atom) ? { ...c, of: { atom: g.at } } : c));
   }
   if (atoms === doc.model.atoms) return doc;
-  return relationsOn({ ...doc, model: { atoms, bonds } }, doc);
+  return relationsOn({ ...doc, model: { atoms, bonds }, ...(captions ? { captions } : {}) }, doc);
 }
 
 /**

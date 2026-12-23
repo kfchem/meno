@@ -157,7 +157,10 @@ export function writtenPlace(o: WordsOpened, half: { w: number; h: number }): Pt
  * selection turned carries them round): only words moved while their
  * structure stays as it was (moved alone) stay where they are put; tied
  * to another atom of its structure where the one it named is gone; deleted
- * with its structure.
+ * with its structure. Where every atom its structure had is gone and the
+ * edit tied it to one drawn in their place - a phenyl with the label CO2Et,
+ * which a Clean-up writes as an ethyl with OBz - it is that structure's,
+ * its place kept against the new box.
  */
 export function tiedCaptionsSettled<T extends Page>(next: T, before: Page | undefined): T {
   if (!next.captions?.some((c) => c.of)) return next;
@@ -196,7 +199,9 @@ export function tiedCaptionsSettled<T extends Page>(next: T, before: Page | unde
     }
     const anchor = c.of.atom;
     const there = atomsNow.get(anchor);
-    if (!was?.of || !before || !atomsWere.has(anchor)) {
+    // (the atom it named before the edit: another than now only where the edit tied it to an atom it drew, the first gone)
+    const wasAt = was?.of && "atom" in was.of && there && !atomsWere.has(anchor) && atomsWere.has(was.of.atom) && !atomsNow.has(was.of.atom) ? was.of.atom : anchor;
+    if (!was?.of || !before || !atomsWere.has(wasAt)) {
       // (new words: kept where they are - free if the atom they name is not drawn)
       if (there) out.push(c);
       else {
@@ -212,10 +217,10 @@ export function tiedCaptionsSettled<T extends Page>(next: T, before: Page | unde
       continue;
     }
     byWas ??= neighbours(before.model.bonds);
-    const wasIds = structureOf(before.model.bonds, anchor, byWas);
+    const wasIds = structureOf(before.model.bonds, wasAt, byWas);
     const kin = [...wasIds].filter((id) => atomsNow.has(id));
     // (its structure gone: the words with it)
-    if (!kin.length) {
+    if (!kin.length && !there) {
       changed = true;
       continue;
     }

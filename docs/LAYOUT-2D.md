@@ -2687,7 +2687,10 @@ orbitals, filled rings and maps name are looked for in what was laid out
 the labels on the page kept and no other written.
 
 Words near an atom hold nothing: a caption names the structure, by one of
-its atoms, and is kept beside it whichever atoms are written by name.
+its atoms, and is kept beside it whichever atoms are written by name - an
+atom a label takes in handing it on to the label's (document
+`writtenAsLabels`), so that it stays where every atom the structure had is
+written anew: a phenyl with the label CO2Et, made an ethyl with OBz.
 
 ### Fewer H's, or none
 

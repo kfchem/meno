@@ -36,8 +36,8 @@ const bondOf = (m: Model, a: number, b: number): number => m.bonds.find((x) => (
 const electrons = (from: Ref, to: Ref, id = 1): Relation => ({ id, kind: "electrons", ends: [from, to] });
 const link = (a: number, b: number, id = 1): Relation => ({ id, kind: "link", ends: [{ atom: a }, { atom: b }] });
 const orbital = (on: Ref, form: "p" | "pi", id = 1): Relation => ({ id, kind: "orbital", ends: [on], shape: { form } });
-/** The labels on a drawing, by the atom each stands at. */
-const labels = (m: Model) => Object.fromEntries(m.atoms.filter((a) => !elementOf(a.el)).map((a) => [a.id, a.el]));
+/** The labels on a drawing, by the atom each stands at: Ts too, a group's label that is an element's symbol. */
+const labels = (m: Model) => Object.fromEntries(m.atoms.filter((a) => !elementOf(a.el) || a.abbrev).map((a) => [a.id, a.el]));
 
 /** A page holding `model` and `more`, to be cleaned up. */
 function pageOf(model: Model, more: Partial<WorkspaceDocument> = {}) {
@@ -296,21 +296,23 @@ describe("what is put on part of a group", () => {
   });
 
   it("a ring filled with a colour stays drawn, its group with it; a ring no longer there holds nothing", async () => {
-    // (hexyl benzoate: the ring 1 to 6, its C=O 7 and 8, its O 9 - and beside it, from 101, the same with no fill)
-    const [m, other] = [drawn("c1ccccc1C(=O)OCCCCCC"), drawnAt(fromSmiles("c1ccccc1C(=O)OCCCCCC"), 101, 0, -12)];
+    // (hexyl tosylate: its O 7, S 8, the ring 11 to 14, 16 and 17 - and below it, from 101, the same with no fill)
+    const TOSYLATE = "CCCCCCOS(=O)(=O)c1ccc(C)cc1";
+    const RING = "11-12-13-14-16-17";
+    const [m, other] = [drawn(TOSYLATE), drawnAt(fromSmiles(TOSYLATE), 101, 0, -12)];
     const both: Model = { atoms: [...m.atoms, ...other.atoms], bonds: [...m.bonds, ...other.bonds] };
-    const p = pageOf(both, { ringFills: { "1-2-3-4-5-6": YELLOW } });
+    const p = pageOf(both, { ringFills: { [RING]: YELLOW } });
     expect(await p.clean()).toBeNull();
-    expect(labels(p.model())).toEqual({ 109: "OBz" });
-    expect(ringThere(p.model(), "1-2-3-4-5-6")).toBe(true);
-    expect(p.doc.getState().ringFills).toEqual({ "1-2-3-4-5-6": YELLOW });
-    // (asked for by name, said; drawn flat, kept too)
-    const byName = pageOf(m, { ringFills: { "1-2-3-4-5-6": YELLOW } });
+    expect(labels(p.model())).toEqual({ 107: "OTs" });
+    expect(ringThere(p.model(), RING)).toBe(true);
+    expect(p.doc.getState().ringFills).toEqual({ [RING]: YELLOW });
+    // (asked for by name, said)
+    const byName = pageOf(m, { ringFills: { [RING]: YELLOW } });
     expect(await byName.clean("byName")).toBe("1 group was left drawn out, because of a colour, a number or a mark on part of it.");
-    expect(ringThere(byName.model(), "1-2-3-4-5-6")).toBe(true);
-    const gone = pageOf(m, { ringFills: { "1-2-3-4-5-7": YELLOW } });
+    expect(ringThere(byName.model(), RING)).toBe(true);
+    const gone = pageOf(m, { ringFills: { "11-12-13-14-16-18": YELLOW } });
     expect(await gone.clean()).toBeNull();
-    expect(labels(gone.model())).toEqual({ 9: "OBz" });
+    expect(labels(gone.model())).toEqual({ 7: "OTs" });
   });
 
   it("a single bond drawn bold or dashed in it does; a double bond's own line does not", async () => {
@@ -381,6 +383,46 @@ describe("what is put on part of a group", () => {
     expect(group.every((a) => a.color === RED && a.highlight === YELLOW)).toBe(true);
     expect(out.bonds.filter((b) => b.color === RED && b.highlight === YELLOW)).toHaveLength(7);
     expect(out.atoms.filter((a) => a.color)).toHaveLength(8);
+  });
+});
+
+describe("words that belong to a structure", () => {
+  const words = (atom: number, at: { x: number; y: number }) => ({ captions: [{ id: 900, ...at, text: "4a", of: { atom } }], nextId: 9200 });
+
+  it("name the structure and hold nothing: tied by an atom a label takes in, they are the structure's by one that is left, and by the first again with an Undo", async () => {
+    const m = drawn(BOC_OTBS);
+    // (a methyl of the Boc, a methyl of the t-Bu on the Si)
+    for (const atom of [1, 18]) {
+      const p = pageOf(m, words(atom, { x: 5, y: -6 }));
+      expect(await p.clean()).toBeNull();
+      expect(labels(p.model())).toEqual({ 8: "NHBoc", 13: "OTBS" });
+      const now = p.doc.getState().captions!;
+      expect(now).toMatchObject([{ text: "4a" }]);
+      expect(p.model().atoms.map((a) => a.id)).toContain((now[0].of as { atom: number }).atom);
+      p.doc.undo();
+      expect(p.doc.getState().captions).toEqual(words(atom, { x: 5, y: -6 }).captions);
+      p.doc.redo();
+      expect(p.doc.getState().captions).toEqual(now);
+    }
+  });
+
+  it("stay its words where none of the atoms it had is left: ethyl benzoate, a phenyl with its CO2Et written, made an ethyl with its OBz", async () => {
+    // (the phenyl 1 to 6, the label 7)
+    const toluene = drawn("c1ccccc1C");
+    const m: Model = { ...toluene, atoms: toluene.atoms.map((a) => (a.id === 7 ? { ...a, el: "CO2Et" } : a)) };
+    for (const atom of [2, 7]) {
+      const p = pageOf(m, words(atom, { x: 1, y: -6 }));
+      expect(await p.clean("byName")).toBeNull();
+      expect(Object.values(labels(p.model()))).toEqual(["OBz"]);
+      expect(p.model().atoms.filter((a) => m.atoms.some((x) => x.id === a.id))).toEqual([]);
+      const now = p.doc.getState().captions!;
+      expect(now).toMatchObject([{ text: "4a" }]);
+      expect(p.model().atoms.map((a) => a.id)).toContain((now[0].of as { atom: number }).atom);
+      // (below it, as they were: kept as far from its box)
+      expect(now[0].y).toBeLessThan(Math.min(...p.model().atoms.map((a) => a.y)));
+      p.doc.undo();
+      expect(p.doc.getState().captions).toEqual(words(atom, { x: 1, y: -6 }).captions);
+    }
   });
 });
 
