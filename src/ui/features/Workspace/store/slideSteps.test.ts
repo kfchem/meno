@@ -353,12 +353,24 @@ describe("the steps in a copy", () => {
 
   it("a picture whose bytes are not here is not put down, and the steps on those after it are on them still", () => {
     const e = editor({ pictures: [{ ...picture(1, 0, 5), sha256: "a".repeat(64) }, picture(2, 5, 5)] });
-    e.put(0, { things: [pic(1)] }, { things: [pic(2)] });
+    e.put(0, { things: [pic(1)] }, { things: [pic(2)], motion: "out" });
     e.state().selectOnSlide(1);
     e.state().pasteModel(centredAt(copied(e), { x: 0, y: 100 }));
     const made = e.state().slides[2] as Slide;
     expect(e.state().pictures.map((p) => p.name)).toEqual(["p1.png", "p2.png", "p2.png"]);
-    expect(made.steps!.map((s) => s.things)).toEqual([[pic(e.state().pictures[2].id)]]);
+    expect(made.steps!.map((s) => [s.motion, s.things])).toEqual([["out", [pic(e.state().pictures[2].id)]]]);
+  });
+
+  it("a structure copied in part, without the atom that names it, is named by one that went along", () => {
+    const e = editor();
+    e.put(0, { things: [{ structure: 1 }] }, { things: [{ structure: 11 }] });
+    e.state().setSel({ atoms: new Set([2, 3]), bonds: new Set() });
+    e.state().selectSlides([1], true);
+    e.state().pasteModel(centredAt(copied(e), { x: 0, y: 100 }));
+    const { model, slides } = e.state();
+    const pasted = model.atoms.slice(-2).map((a) => a.id);
+    expect(model.atoms).toHaveLength(7);
+    expect(slides[2].steps!.map((s) => s.things)).toEqual([[{ structure: pasted[0] }]]);
   });
 
   it("cut and pasted, a slide with what is on it has its steps still", () => {
