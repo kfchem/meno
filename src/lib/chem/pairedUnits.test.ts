@@ -1,0 +1,195 @@
+import { describe, expect, it } from "vitest";
+import { molecule, moved, renumbered, shuffled, turn, type V } from "./superpose.fixtures";
+import { superposed, type Superposed } from "./superpose";
+
+const rad = Math.PI / 180;
+const mirrored = (s: Superposed) => moved(s, ([x, y, z]) => [-x, y, z]);
+
+/** What is said to be the other way round, or otherwise, of `b` where `a` is laid on it: all four kinds, those with something in them. */
+const said = (a: Superposed, b: Superposed) => {
+  const by = superposed(moved(a), b);
+  if ("none" in by) return by;
+  const { opposite, doubles, axes, metals, mirror } = by;
+  return Object.fromEntries(Object.entries({ opposite, doubles, axes, metals, mirror }).filter(([, those]) => those !== undefined));
+};
+/** The same asked with either of the two moving: one answer, of molecules whose atoms are listed alike. */
+const saidBothWays = (a: Superposed, b: Superposed) => {
+  const one = said(a, b);
+  expect(said(b, a)).toEqual(one);
+  return one;
+};
+
+/** An ethene's two carbons on x with a group above and below the line at each end, in one plane: each an element, or none. */
+const ethene = (one: [string?, string?], two: [string?, string?]): Superposed => {
+  const atoms: [string, V][] = [["C", [0.67, 0, 0]], ["C", [-0.67, 0, 0]]];
+  const bonds: [number, number, number][] = [[0, 1, 2]];
+  [one, two].forEach((groups, end) =>
+    groups.forEach((el, below) => {
+      if (el) bonds.push([end, atoms.push([el, [end ? -1.45 : 1.45, below ? -1.3 : 1.3, 0]]) - 1, 1]);
+    }),
+  );
+  return molecule(atoms, bonds);
+};
+
+/** A run of `n` double bonds on x with a chlorine and a hydrogen on each end, the far end's turned about it by `deg`. */
+const run = (n: number, deg: number, hydrogens = true): Superposed => {
+  const length = 1.31 * n;
+  const atoms: [string, V][] = Array.from({ length: n + 1 }, (_, k): [string, V] => ["C", [1.31 * k, 0, 0]]);
+  const bonds = Array.from({ length: n }, (_, k): [number, number, number] => [k, k + 1, 2]);
+  const far = turn(deg, [1, 0, 0]);
+  const add = (on: number, el: string, at: V) => bonds.push([on, atoms.push([el, at]) - 1, 1]);
+  add(0, "Cl", [-0.87, 1.5, 0]);
+  add(n, "Cl", far([length + 0.87, 1.5, 0]));
+  if (hydrogens) {
+    add(0, "H", [-0.54, -0.94, 0]);
+    add(n, "H", far([length + 0.54, -0.94, 0]));
+  }
+  return molecule(atoms, bonds);
+};
+
+const CORNERS: V[] = [[1, 1, 1], [1, -1, -1], [-1, 1, -1], [-1, -1, 1]].map((v) => v.map((x) => x / Math.sqrt(3)) as V);
+const SQUARE: V[] = [[1, 0, 0], [0, 1, 0], [-1, 0, 0], [0, -1, 0]];
+const OCTAHEDRON: V[] = [[1, 0, 0], [0, 1, 0], [0, 0, 1], [-1, 0, 0], [0, -1, 0], [0, 0, -1]];
+/** A metal with a donor each way, 2.1 A off. */
+const complex = (metal: string, donors: string[], ways: V[]) =>
+  molecule([[metal, [0, 0, 0]], ...donors.map((el, k): [string, V] => [el, ways[k].map((x) => 2.1 * x) as V])], donors.map((_, k) => [0, k + 1, 1]));
+
+/** Three ligands N-C-C-N round a metal, a propeller of one hand or the other: `lean`, how far each blade's ends stand from upright, in degrees. */
+const propeller = (hand: 1 | -1, lean = 28): Superposed => {
+  const at = (r: number, deg: number, z: number): V => [r * Math.cos(deg * rad), r * Math.sin(deg * rad), z];
+  const atoms: [string, V][] = [["Co", [0, 0, 0]]];
+  const bonds: [number, number, number][] = [];
+  for (const t of [0, 120, 240]) {
+    const n = atoms.length;
+    atoms.push(["N", at(1.62, t - hand * lean, 1.12)], ["C", at(2.75, t - hand * 8, 0.74)], ["C", at(2.75, t + hand * 8, -0.74)], ["N", at(1.62, t + hand * lean, -1.12)]);
+    bonds.push([0, n, 1], [n, n + 1, 1], [n + 1, n + 2, 1], [n + 2, n + 3, 1], [n + 3, 0, 1]);
+  }
+  return molecule(atoms, bonds);
+};
+
+/** Two flat rings of six on x, bonded, the one turned about the bond by `deg`: on the first a chlorine and a bromine beside it, on the other a fluorine and an iodine. */
+const biaryl = (deg: number): Superposed => {
+  const atoms: [string, V][] = [];
+  const bonds: [number, number, number][] = [];
+  [["Cl", "Br"], ["F", "I"]].forEach((beside, k) => {
+    const n = atoms.length;
+    const put = turn(k ? deg : 0, [1, 0, 0]);
+    const out = (x: number, y: number) => put([(k ? 1 : -1) * (0.745 + x), y, 0]);
+    atoms.push(...([[0, 0], [0.7, 1.21], [2.1, 1.21], [2.8, 0], [2.1, -1.21], [0.7, -1.21]] as const).map(([x, y]): [string, V] => ["C", out(x, y)]));
+    atoms.push([beside[0], out(-0.1, 2.6)], [beside[1], out(-0.1, -2.6)]);
+    bonds.push(...[0, 1, 2, 3, 4, 5].map((j): [number, number, number] => [n + j, n + ((j + 1) % 6), j % 2 ? 1 : 2]), [n + 1, n + 6, 1], [n + 5, n + 7, 1]);
+  });
+  bonds.push([0, 8, 1]);
+  return molecule(atoms, bonds);
+};
+
+describe("what two molecules laid on each other hold otherwise", () => {
+  it("a double bond, cis in the one and trans in the other: but-2-ene, and an oxime", () => {
+    const [cis, trans] = [ethene(["C"], ["C"]), ethene(["C"], [undefined, "C"])];
+    expect(saidBothWays(cis, trans)).toEqual({ doubles: [[0, 1]] });
+    expect(said(cis, cis)).toEqual({});
+    expect(said(trans, trans)).toEqual({});
+    const oxime = (below: boolean) => {
+      const s = ethene(["C", "Cl"], below ? [undefined, "O"] : ["O"]);
+      return { ...s, atoms: s.atoms.map((a, k) => (k === 1 ? { ...a, el: "N" } : a)) };
+    };
+    expect(saidBothWays(oxime(true), oxime(false))).toEqual({ doubles: [[0, 1]] });
+  });
+
+  it("not where a C=N turns over by itself: an amidine's, whose N has a hydrogen beside it", () => {
+    const amidine = (below: boolean) => {
+      const s = ethene(["C", "N"], below ? [undefined, "C"] : ["C"]);
+      return { ...s, atoms: s.atoms.map((a, k) => (k === 1 ? { ...a, el: "N" } : a)) };
+    };
+    expect(said(amidine(true), amidine(false))).toEqual({});
+  });
+
+  it("nor of a bond that is drawn double from one end and could as well be from the other: hexane-2,4-dionate's", () => {
+    const dionate = (side: 1 | -1): Superposed => {
+      const s = ethene(["O", "C"], side > 0 ? ["C"] : [undefined, "C"]);
+      const more = [{ el: "O", x: -2.7, y: 1.3 * side, z: 0 }, { el: "C", x: -0.9, y: 2.7 * side, z: 0 }, { el: "C", x: -1.7, y: 4 * side, z: 0 }];
+      return { atoms: [...s.atoms.map((v, k) => (k === 2 ? { ...v, charge: -1 } : v)), ...more], bonds: [...s.bonds, { a1: 4, a2: 5, order: 2 }, { a1: 4, a2: 6, order: 1 }, { a1: 6, a2: 7, order: 1 }] };
+    };
+    expect(said(dionate(1), dionate(-1))).toEqual({});
+  });
+
+  it("nor where no order says that a bond is a double one", () => {
+    const single = (s: Superposed): Superposed => ({ ...s, bonds: s.bonds.map((b) => ({ ...b, order: 1 })), ordersUnknown: true });
+    expect(said(single(ethene(["C"], ["C"])), single(ethene(["C"], [undefined, "C"])))).toEqual({});
+  });
+
+  it("in a part two compounds share as in one compound: 1-chloropropene on 1-chlorobut-1-ene", () => {
+    const propene = ethene(["Cl"], [undefined, "C"]);
+    const [z, e] = [ethene(["Cl"], ["C"]), ethene(["Cl"], [undefined, "C"])].map((s): Superposed => {
+      const c = s.atoms[3];
+      return { atoms: [...s.atoms, { el: "C", x: c.x - 1.5, y: c.y, z: 0 }], bonds: [...s.bonds, { a1: 3, a2: 4, order: 1 }] };
+    });
+    expect(saidBothWays(propene, z)).toEqual({ doubles: [[0, 1]] });
+    expect(saidBothWays(propene, e)).toEqual({});
+  });
+
+  it("two groups alike on one end are paired so that each stays on its side", () => {
+    // (a chain on the other end that lies along the methyl beside it in the one, and along the other methyl in the other: by RMSD alone the two would be exchanged)
+    const chain = (way: 1 | -1): Superposed => {
+      const s = ethene(["C"], ["C", "C"]);
+      const from = s.bonds.length;
+      const more = [1, 2, 3, 4, 5].map((k) => ({ el: "C", x: 1.45 - 0.4 * k, y: 1.3 + way * 1.4 * k, z: 0.5 * k }));
+      return { atoms: [...s.atoms, ...more], bonds: [...s.bonds, ...more.map((_, k) => ({ a1: k ? from + k : 2, a2: from + 1 + k, order: 1 }))] };
+    };
+    const by = superposed(moved(chain(1)), chain(-1));
+    expect("pairs" in by && by.pairs.slice(0, 5)).toEqual([[0, 0], [1, 1], [2, 2], [3, 3], [4, 4]]);
+    expect(said(chain(1), chain(-1))).toEqual({});
+  });
+
+  it("a butatriene's cis or trans, by all its atoms", () => {
+    expect(saidBothWays(run(3, 0), run(3, 180))).toEqual({ doubles: [[0, 1, 2, 3]] });
+    expect(said(run(3, 180), run(3, 180))).toEqual({});
+  });
+
+  it("an allene's axis: mirror images refused, and named where they are not quite", () => {
+    expect(saidBothWays(run(2, 90), run(2, -90))).toEqual({ none: "mirror images" });
+    expect(saidBothWays(run(2, 80), run(2, -100))).toEqual({ axes: [[0, 1, 2]] });
+    expect(said(run(2, 90), run(2, 80))).toEqual({});
+    // (whichever way the atoms are listed, and whichever group comes first)
+    const order = shuffled(7);
+    const other = said(run(2, 80), renumbered(run(2, -100), order)) as { axes: number[][] };
+    expect(other.axes.map((run) => run.map((k) => order[k])).map((run) => (run[0] ? run.reverse() : run))).toEqual([[0, 1, 2]]);
+  });
+
+  it("without its hydrogens an allene's axis is not read: mirror images, and no more is said", () => {
+    expect(saidBothWays(run(2, 90, false), run(2, -90, false))).toEqual({ mirror: true });
+  });
+
+  it("a metal's donors across from each other: cis and trans, fac and mer", () => {
+    const planar = (...donors: string[]) => complex("Pt", donors, SQUARE);
+    const [cis, trans] = [planar("Cl", "Cl", "N", "N"), planar("Cl", "N", "Cl", "N")];
+    expect(saidBothWays(cis, trans)).toEqual({ metals: [0] });
+    expect(said(cis, planar("N", "Cl", "Cl", "N"))).toEqual({});
+    const six = (...donors: string[]) => complex("Co", donors, OCTAHEDRON);
+    const [fac, mer] = [six("Cl", "Cl", "Cl", "N", "N", "N"), six("Cl", "Cl", "N", "Cl", "N", "N")];
+    expect(saidBothWays(fac, mer)).toEqual({ metals: [0] });
+    expect(said(mer, six("Cl", "N", "Cl", "Cl", "N", "N"))).toEqual({});
+    // (a hydrogen on the metal is one of its donors, though it is paired with none)
+    expect(saidBothWays(planar("H", "P", "Cl", "P"), planar("H", "P", "P", "Cl"))).toEqual({ metals: [0] });
+  });
+
+  it("a metal's hand: a propeller of three ligands, six donors all unlike, four at a tetrahedron's corners", () => {
+    expect(saidBothWays(propeller(1), propeller(-1))).toEqual({ none: "mirror images" });
+    expect(saidBothWays(propeller(1), propeller(-1, 20))).toEqual({ opposite: [0] });
+    expect(said(propeller(1), propeller(1, 20))).toEqual({});
+    const six = complex("Ir", ["Cl", "Br", "I", "N", "P", "S"], OCTAHEDRON);
+    expect(saidBothWays(six, mirrored(six))).toEqual({ none: "mirror images" });
+    const four = complex("Zn", ["Cl", "Br", "N", "S"], CORNERS);
+    expect(saidBothWays(four, mirrored(four))).toEqual({ none: "mirror images" });
+    expect(said(four, four)).toEqual({});
+  });
+
+  it("nothing is said of a metal where the one stands flat and the other as a tetrahedron", () => {
+    expect(said(complex("Ni", ["Cl", "Br", "N", "S"], SQUARE), complex("Ni", ["Cl", "Br", "N", "S"], CORNERS))).toEqual({});
+  });
+
+  it("what Meno does not read is not claimed: a hindered biaryl and its mirror image are mirror images, no more", () => {
+    expect(saidBothWays(biaryl(80), biaryl(-80))).toEqual({ mirror: true });
+    expect(said(biaryl(80), biaryl(65))).toEqual({});
+  });
+});

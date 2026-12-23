@@ -14,6 +14,7 @@
  */
 import { alignedChains, type AlignedChains, type ChainKind, type ChainStructure } from "./align";
 import { chainRuns, isWater } from "./biopolymer";
+import type { Differing } from "./pairedUnits";
 import { boundAlike, comesFirst, type PairedStructure } from "./pairing";
 import { apart, carried, fitted, fixesTurn, rmsdOver, type Fit, type Point, type RigidMove } from "./rigidFit";
 
@@ -38,15 +39,18 @@ export type Superposition = {
   basis: Basis;
   /** False where there were more ways to pair the atoms than were tried: another could lie nearer, or another part in common be larger. */
   searched: boolean;
-  /** Centres of the one that stays that the other holds the other way round, where there are any. */
+  /** Of the one that stays, what the other holds the other way round, where there is any (./pairedUnits `Differing`): its centres; its double bonds, cis in the one and trans in the other; its allenes' axes; its metals whose donors stand in another arrangement. */
   opposite?: number[];
-  /** The one is the other's mirror image with no centre the other way round - two conformers, as a rule: reflected, it would lie on it within `MIRRORED`, and turned it does not. */
+  doubles?: number[][];
+  axes?: number[][];
+  metals?: number[];
+  /** The two are mirror images of each other as they stand, with none of these the other way round: reflected, the one would lie on the other within `MIRRORED`, and turned it does not. Whether they are conformers of one compound is not said: a helicene's hand is among what is not read. */
   mirror?: true;
   /** Chains': their kind and ids - the one that moves first -, how many residues were aligned and how many of them are identical; whether the fit is of their backbone atoms or of the atoms chosen; and the RMSD over every pair before any was left out (`APART`). */
   chains?: { kind: ChainKind; ids: [string, string]; aligned: number; identical: number; over: "backbone" | "chosen"; all: { n: number; rmsd: number } };
 };
 
-/** Why there is no superposition: nothing in common to go by; the atoms to go by are fewer than three, or in a line, so that no one turn is the best; two compounds that are mirror images; two chains too unlike in sequence. */
+/** Why there is no superposition: nothing in common to go by; the atoms to go by are fewer than three, or in a line, so that no one turn is the best; two compounds that are mirror images, by a centre or an axis they hold the other way round; two chains too unlike in sequence. */
 export type NoSuperposition = { none: "nothing in common" | "in a line" | "mirror images" | "sequences unlike" };
 
 /** The most times a chain's fit is made anew with other pairs left out. */
@@ -107,7 +111,7 @@ function superposedMolecules(moves: Superposed, stays: Superposed, on?: readonly
   if (!paired) return { none: "nothing in common" };
   const laid = superposedPairs(moves, stays, paired.pairs);
   if ("none" in laid) return laid;
-  // (mirror images: asked of the whole of one constitution that a turn leaves apart, the reflected one's atoms paired anew. With centres the other way round the two are enantiomers, and refused; without, conformers of one compound as a rule, which are laid as near as they go)
+  // (mirror images: asked of the whole of one constitution that a turn leaves apart, the reflected one's atoms paired anew. With a centre or an axis the other way round the two are enantiomers, and refused; without, they are laid as near as they go)
   let mirror = false;
   if (!on && paired.basis === "same" && laid.rmsd > MIRRORED) {
     const reflected = (s: Superposed) => ({ ...s, atoms: s.atoms.map((a) => ({ ...a, x: -a.x })) });
@@ -117,8 +121,10 @@ function superposedMolecules(moves: Superposed, stays: Superposed, on?: readonly
     const other = again && superposedPairs(one, two, again.pairs);
     mirror = !!other && !("none" in other) && other.rmsd <= MIRRORED;
   }
-  if (mirror && paired.opposite.length) return { none: "mirror images" };
-  return { ...laid, basis: paired.basis, searched: paired.searched, ...(paired.opposite.length ? { opposite: paired.opposite } : {}), ...(mirror ? { mirror } : {}) };
+  const { opposite, doubles, axes, metals } = paired;
+  const otherwise = Object.fromEntries(Object.entries({ opposite, doubles, axes, metals }).filter(([, those]) => those.length)) as Partial<Differing>;
+  if (mirror && Object.keys(otherwise).length) return { none: "mirror images" };
+  return { ...laid, basis: paired.basis, searched: paired.searched, ...otherwise, ...(mirror ? { mirror } : {}) };
 }
 
 /** The atoms chosen in a chain, each with the atom of its name in the residue its own is aligned with: null where one has none, its residue's partner being another kind of residue, or where only backbone atoms were chosen, which stand for their residues. */
