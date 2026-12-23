@@ -424,19 +424,19 @@ function centred(ps: readonly Point[]): Point[] {
 }
 
 /**
- * How many of an outline's C=O's (`at`) point into a pocket: the O, a bond out along its carbon's bisector, less than 1.2 bonds from a
- * ring atom not its own. Five atoms round three sides of a hexagon leave its sixth corner empty inside the ring, and both ends point
+ * How many of an outline's C=O's (`at`) point into a pocket: the O, a bond out along its carbon's bisector, less than `within` bonds from
+ * a ring atom not its own. Five atoms round three sides of a hexagon leave its sixth corner empty inside the ring, and both ends point
  * at it (oxytocin's Cys C=O, at the Ile N): drawn so, the O lies a bond from that atom, and it cannot be turned aside without
  * slanting the C=O.
  */
-export function pocketed(pts: readonly Point[], at: readonly boolean[]): number {
+export function pocketed(pts: readonly Point[], at: readonly boolean[], within = 1.2): number {
   let hits = 0;
   for (let i = 0; i < pts.length; i++) {
     if (!at[i]) continue;
     const out = outward(pts, i);
     if (!out) continue;
     const tip = { x: pts[i].x + out.x, y: pts[i].y + out.y };
-    if (pts.some((p, j) => j !== i && ownMath.hypot(p.x - tip.x, p.y - tip.y) < 1.2)) hits++;
+    if (pts.some((p, j) => j !== i && ownMath.hypot(p.x - tip.x, p.y - tip.y) < within)) hits++;
   }
   return hits;
 }
@@ -975,6 +975,8 @@ const PRESSED = HINGE_LEAST - BEYOND + 1;
 const WITHIN = 0.5;
 /** How many lattice rings are closed at five bends where four close none without a dent but past `BEYOND` (`OutlineTerms.pairOut`). */
 const EASED_MOST = 4;
+/** How near, in bonds, the O of a C=O pointing in may come to an atom of the ring closed without a dent: nearer, the two are written into each other. */
+const O_NEAR = 0.95;
 /** Closures that must bend at least this many degrees outside 108 to 135 in all are not tried. */
 const OUTSIDE_TRIED = 8;
 
@@ -1057,9 +1059,10 @@ function squaredToGrid(ps: readonly Point[], level: readonly number[]): { pts: P
  * Asked for with the pair pointing out (`terms.pairOut`), the ring is read as closed - either atom beside the free one may turn over in
  * closing - and the closures are taken in this order, each only among those alike in all before it: the fewest held turns broken; the
  * least of its groups pointing in, a C=O apart (`terms.stiff`); no two corners side by side pointing in; the tail on the lattice;
- * each bend within `BEYOND` of 108 to 135; the fewest C=O pointing in; and then what they cost. A gap decides where the pair can stand,
- * so each is tried. Five bends, to 135 and `BEYOND` too, only where no four close it so within that. None is offered where the best
- * still breaks a held turn or has a dent: a ring too crowded with groups to do without (eleven residues, each with a side chain).
+ * each bend within `BEYOND` of 108 to 135; the fewest C=O whose O, a bond out, comes nearer than `O_NEAR` to an atom of the ring, as
+ * one written into an N-H across it; the fewest C=O pointing in; and then what they cost. A gap decides where the pair can stand, so
+ * each is tried. Five bends, to 135 and `BEYOND` too, only where no four close it so within that. None is offered where the best still
+ * breaks a held turn or has a dent: a ring too crowded with groups to do without (eleven residues, each with a side chain).
  */
 export function oddOutlines(n: number, costs: OutlineCosts, hingeCost: (i: number) => number, terms: OutlineTerms, count: number): Outline[] {
   // (a bond whose turns are free; held pointing out at both ends - a ring fused on it; or held otherwise)
@@ -1086,13 +1089,15 @@ export function oddOutlines(n: number, costs: OutlineCosts, hingeCost: (i: numbe
   // (what each atom's turn, and each two neighbours', cost together)
   const turnsCost = (turned: readonly boolean[]) => turned.reduce((s, c, i) => s + costs.atom(i, c) + costs.pair(i, c, turned[(i + 1) % n]), 0);
   // (the order closures are taken in before their cost: how many held turns one breaks, what its groups pointing in cost, a C=O apart,
-  // its pairs of corners side by side pointing in, the tail, the bends, and how many of its C=O point in)
-  const orderOf = (turned: readonly boolean[], level: boolean, within: boolean) => {
+  // its pairs of corners side by side pointing in, the tail, the bends, how many of its O come near the ring, and how many of its C=O
+  // point in)
+  const carbonylsIn = (turned: readonly boolean[]) => turned.map((c, i) => !c && !!terms.stiff?.[i]);
+  const orderOf = (turned: readonly boolean[], level: boolean, within: boolean, near: number) => {
     const kept = [Number(!level), Number(!within)];
     if (!pairOut) return kept;
     const broken = turned.filter((c, i) => costs.pair(i, c, turned[(i + 1) % n]) >= 1000).length;
     const groupsIn = turned.reduce((s, c, i) => s + (c ? 0 : groupIn(i)), 0);
-    return [broken, groupsIn, pairsIn(turned), ...kept, turned.filter((c, i) => !c && terms.stiff?.[i]).length];
+    return [broken, groupsIn, pairsIn(turned), ...kept, near, carbonylsIn(turned).filter(Boolean).length];
   };
   const better = (x: Closure, than: Closure | null) => !than || comesBefore([...x.order, x.cost], [...than.order, than.cost]);
   // (each atom's turn in a lattice ring, +60 a corner pointing out: the bends taken turn by what theirs and the free atom's sum to)
@@ -1151,7 +1156,7 @@ export function oddOutlines(n: number, costs: OutlineCosts, hingeCost: (i: numbe
       cost: (pairOut ? asClosed(closed, turned) : o.cost) + hinges.reduce((s, i) => s + hingeCost(i), 0) + 0.3 * bent + OFF_GRID * offGrid + OUTSIDE * outside,
       level,
       within,
-      order: orderOf(turned, level, within),
+      order: orderOf(turned, level, within, pairOut ? pocketed(closed, carbonylsIn(turned), O_NEAR) : 0),
       narrowest: Math.min(...hinges.map((i) => angles[i])),
     };
   };
@@ -1170,7 +1175,7 @@ export function oddOutlines(n: number, costs: OutlineCosts, hingeCost: (i: numbe
     for (const p of [true, false]) {
       for (const q of [true, false]) {
         const turned = convex.map((c, i) => (i === a ? p : i === b ? q : c));
-        const x = [...orderOf(turned, level, true), turnsCost(turned) + bends];
+        const x = [...orderOf(turned, level, true, 0), turnsCost(turned) + bends];
         if (!least || comesBefore(x, least)) least = x;
       }
     }
@@ -1249,7 +1254,7 @@ export function oddOutlines(n: number, costs: OutlineCosts, hingeCost: (i: numbe
     const likeliest = tries.map((t, k) => ({ k, least: atLeast(t) })).sort((p, q) => (comesBefore(p.least, q.least) ? -1 : comesBefore(q.least, p.least) ? 1 : p.k - q.k));
     for (const { k, least } of likeliest) {
       if (best) {
-        const settled = best.order.slice(0, best.level && best.within ? 6 : 3);
+        const settled = best.order.slice(0, best.level && best.within ? 7 : 3);
         if (comesBefore(settled, least.slice(0, settled.length))) continue;
         if (useless(least) && !comesBefore(least.slice(0, 3), best.order.slice(0, 3))) continue;
       }
@@ -1264,10 +1269,10 @@ export function oddOutlines(n: number, costs: OutlineCosts, hingeCost: (i: numbe
     // (no four bends keep it within: five tried on the rings as good as the best in all that comes before)
     const [, groups] = best.order;
     const alike = all.filter(({ c }) => !useless(c.order) && c.order[1] === groups);
-    alike.sort((p, q) => p.c.order[5] - q.c.order[5] || p.c.cost - q.c.cost);
+    alike.sort((p, q) => p.c.order[5] - q.c.order[5] || p.c.order[6] - q.c.order[6] || p.c.cost - q.c.cost);
     const fives: Closure[] = [];
     for (const { c, k } of alike.slice(0, EASED_MOST)) {
-      if (fives.some((x) => x.level && x.within && comesBefore(x.order, atLeast(tries[k]).slice(0, 6)))) continue;
+      if (fives.some((x) => x.level && x.within && comesBefore(x.order, atLeast(tries[k]).slice(0, 7)))) continue;
       const five = byFive(tries[k], c, best.order);
       if (five) fives.push(five);
     }

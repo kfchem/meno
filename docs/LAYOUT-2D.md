@@ -426,26 +426,29 @@ they hang from.
   side. A cyclic peptide's odd ring of fifteen atoms or more has those two
   point out (`oddOutlines`, `pairOut`), and is chosen in a plain order,
   each thing only among the rings alike in all before it: a ring fused on
-  a side and a double bond's cis or trans kept; every group but a C=O
-  out; no two corners side by side pointing in; the atom a tail leaves
-  from on the lattice; each bend within 100 to 143 degrees; the fewest C=O
-  pointing in; and last its bends, the bonds they leave off the grid, its
-  amides' zigzag and its area, weighed as for any odd ring. It is read as
-  closed, since closing it can turn over an atom beside the one left out,
-  and that atom is tried at every place in the ring, for it decides where
-  the two can stand. Four atoms bend, and five only where no four keep
-  within 100 to 143 (polymyxin B1, bacitracin A). So destruxin A has four
-  of its six C=O in where it had five, isariin none, polymyxin B1 one,
-  its chain running straight on into the ring.
+  a side and a double bond's cis or trans kept; every group but a C=O out;
+  no two corners side by side pointing in; the atom a tail leaves from on
+  the lattice; each bend within 100 to 143 degrees; the fewest C=O whose O
+  would stand nearer than 0.95 of a bond to an atom of the ring
+  (`O_NEAR`); the fewest C=O pointing in; and last its bends, the bonds
+  they leave off the grid, its amides' zigzag and its area, weighed as for
+  any odd ring. It is read as closed, since closing it can turn over an
+  atom beside the one left out, and that atom is tried at every place in
+  the ring, for it decides where the two can stand. Four atoms bend, and
+  five only where no four keep within 100 to 143 (polymyxin B1, bacitracin
+  A). So destruxin A has four of its six C=O in where it had five, isariin
+  none, polymyxin B1 one, its chain running straight on into the ring.
   - Where the groups leave no such ring it is closed as any odd ring:
     ciclosporin's eleven residues, each with a side chain and seven with
     an N-methyl, and microcystin-LR's. One of thirteen atoms always is: in
     so small a ring the N-H's then pointing in all face each other.
   - Virginiamycin S1's has one bend of 156 degrees: no four or five keep
     its groups out and the two corners out within less.
-  - The fewest C=O in comes before what the ring costs, so on a small ring
-    with two N-methyls a C=O's O may stand near an N-H across it, where
-    one more C=O in would leave more room.
+  - An O written into an N-H across the ring is a fault whatever the count
+    of C=O in: a ring of fifteen atoms with two N-methyls has one or two
+    more of them in, each O clear. It is read on the outline, each O a bond
+    out on its carbon's bisector; clearing labels afterwards can still
+    bring one nearer.
 - **A crown, and a bare ring of twelve or fourteen**: a crown (three O, N
   or S or more on its ring, each bare and three bonds or more from the
   next) is drawn from one outline, its units read by those atoms alone:

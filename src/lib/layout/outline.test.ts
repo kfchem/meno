@@ -229,6 +229,25 @@ describe("an odd ring closed with no two corners side by side pointing in", () =
     any.forEach((o) => expect(inward(o, kinds, "o")).toBeGreaterThan(0));
   });
 
+  it("sets no C=O's O nearer than 0.95 of a bond to an atom of the ring, if one more C=O points in for it", { timeout: measured(1_000) }, () => {
+    // (five residues with a group on one or two of their N's: every ring of theirs with two C=O in has an O by an atom across it)
+    for (const kinds of ["ggo.go.gog.o..o", ".goggo.goggo..o"]) {
+      const { out } = made(kinds);
+      expect(out.length, kinds).toBeGreaterThan(0);
+      for (const o of out) {
+        const turned = corners(o);
+        const oIn = [...kinds].flatMap((k, i) => (k === "o" && !turned[i] ? [i] : []));
+        expect(oIn, kinds).toHaveLength(3);
+        for (const i of oIn) {
+          const [p, c, q] = [o.pts[(i + 14) % 15], o.pts[i], o.pts[(i + 1) % 15]];
+          const away = { x: 2 * c.x - p.x - q.x, y: 2 * c.y - p.y - q.y };
+          const tip = { x: c.x + away.x / Math.hypot(away.x, away.y), y: c.y + away.y / Math.hypot(away.x, away.y) };
+          expect(Math.min(...o.pts.filter((_, j) => j !== i).map((r) => Math.hypot(r.x - tip.x, r.y - tip.y))), kinds).toBeGreaterThan(0.95);
+        }
+      }
+    }
+  });
+
   it("bends at four atoms, each from 100 to 143 degrees, and at five only where no four keep to that", { timeout: measured(3_000) }, () => {
     for (const [kinds, most] of [
       [".go.go.go.go.go", 4],
