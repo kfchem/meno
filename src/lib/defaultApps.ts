@@ -121,3 +121,6 @@ export function defaultsNote(state: DefaultsState): string {
       : "Windows lets only its own Settings choose a default: Use Meno opens Default apps, where Meno is in the list of apps; choose it there for each format.";
   return "Meno can be made the default here when it runs as an installed app on macOS 12 or later. Otherwise choose it in the Finder: Get Info on a file, then Open with, then Change All.";
 }
+
+/** Windows: whether Meno was started from inside another app, and so its settings and plugins are kept in that app's folder (src-tauri/src/apart.rs; said by ui/keptApart). Not known: no. */
+export const keptApart = (): Promise<boolean> => (isTauri() ? invoke<boolean>("kept_apart").catch(() => false) : Promise.resolve(false));
