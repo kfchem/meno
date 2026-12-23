@@ -34,6 +34,14 @@ jobs:
       # there (scripts/browser/README.md): the runner's own browser.
       - run: npm run browser-page
         timeout-minutes: 5
+      # What a failed run of it left: what the page held, and a picture of it.
+      - if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: browser-page-${{ runner.os }}
+          path: .cache/browser-page
+          include-hidden-files: true
+          if-no-files-found: ignore
 
   frontend-windows:
     name: Frontend tests on Windows
@@ -53,6 +61,14 @@ jobs:
       - run: npm test -- --testTimeout=20000
       - run: npm run browser-page
         timeout-minutes: 5
+      # What a failed run of it left: what the page held, and a picture of it.
+      - if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: browser-page-${{ runner.os }}
+          path: .cache/browser-page
+          include-hidden-files: true
+          if-no-files-found: ignore
 
   rust:
     name: Rust backend (check, clippy, test)

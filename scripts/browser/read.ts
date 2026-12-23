@@ -1,17 +1,10 @@
-/** What the check reads (smoke.ts), worked out without a page, to be tested. */
+/** What the check reads and counts (smoke.ts), worked out without a page, to be tested. */
 
-/** A molfile's atoms, and how many of its bonds are of each order from 1 up; nothing where there is no molfile. */
-export function molfileCounts(mol: string | null): { atoms: number; orders: number[] } {
-  if (!mol) return { atoms: 0, orders: [] };
-  const lines = mol.split(/\r?\n/);
-  const atoms = Number(lines[3].slice(0, 3));
-  const bonds = Number(lines[3].slice(3, 6));
+/** How many bonds there are of each order from 1 up. */
+export function orderCounts(bonds: readonly { order: number }[]): number[] {
   const orders: number[] = [];
-  for (const line of lines.slice(4 + atoms, 4 + atoms + bonds)) {
-    const order = Number(line.slice(6, 9));
-    orders[order - 1] = (orders[order - 1] ?? 0) + 1;
-  }
-  return { atoms, orders: Array.from(orders, (n) => n ?? 0) };
+  for (const { order } of bonds) orders[order - 1] = (orders[order - 1] ?? 0) + 1;
+  return Array.from(orders, (n) => n ?? 0);
 }
 
 type Said = { type?: string; args?: { value?: unknown; description?: string }[]; exceptionDetails?: { text?: string; exception?: { description?: string } }; entry?: { level?: string; text?: string; url?: string } };

@@ -1,13 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { consoleError, molfileCounts } from "./read";
+import { consoleError, orderCounts } from "./read";
 
 describe("what the browser page's check reads", () => {
-  it("counts a molfile's atoms and its bonds by order", () => {
-    const atom = "    0.0000    0.0000    0.0000 C   0  0";
-    const mol = ["", "made by hand", "", "  3  2  0  0  0  0  0  0  0  0999 V2000", atom, atom, atom, "  1  2  2  0", "  2  3  1  0", "M  END"].join("\n");
-    expect(molfileCounts(mol)).toEqual({ atoms: 3, orders: [1, 1] });
-    expect(molfileCounts(mol.replace("  2  3  1  0", "  2  3  2  0"))).toEqual({ atoms: 3, orders: [0, 2] });
-    expect(molfileCounts(null)).toEqual({ atoms: 0, orders: [] });
+  it("counts bonds by order, none of an order as 0", () => {
+    expect(orderCounts([{ order: 1 }, { order: 2 }, { order: 1 }])).toEqual([2, 1]);
+    expect(orderCounts([{ order: 2 }])).toEqual([0, 1]);
+    expect(orderCounts([])).toEqual([]);
   });
 
   it("takes each kind of error the console says, and nothing else", () => {
