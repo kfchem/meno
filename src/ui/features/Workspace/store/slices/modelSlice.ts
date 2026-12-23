@@ -62,6 +62,7 @@ import { workspace3dOf } from "../../../../../lib/chem/workspaceStyle3d";
 import { firstTurn } from "../../utils/firstTurn";
 import { noteTurns } from "../turnJournal";
 import { fischerCentres, fischerWedges } from "../../utils/fischer";
+import { freeOrbitals } from "../../../../../lib/chem/relation";
 
 type SetState = StoreApi<EditorState>["setState"];
 type GetState = StoreApi<EditorState>["getState"];
@@ -191,8 +192,8 @@ function turnOverIn(doc: DocumentStore<WorkspaceDocument>, st: EditorState, turn
   const over = keepingCentres(base, turning, turnedOver(base, turning, axis, mid));
   const mirrored = (p: { id: number; x: number; y: number }) => ({ id: p.id, x: axis === "vertical" ? 2 * mid.x - p.x : p.x, y: axis === "horizontal" ? 2 * mid.y - p.y : p.y });
   const scheme = { arrows: turnedOverArrows(among.arrows, mid, axis), pluses: among.pluses.map(mirrored), captions: words.map(mirrored) };
-  // (and the electron-pushing arrows on it, each bent to its other side)
-  doc.edit("turn over", (d) => ops.turnPushesOver(ops.placeMarks(ops.placeAtoms(depthStored(d, held), over.atoms, over.bonds), { markAts, ...scheme, ...turnedOverRest(st, axis, mid) }), turning));
+  // (and the electron-pushing arrows on it, each bent to its other side, and its orbitals, each as its image points)
+  doc.edit("turn over", (d) => ops.turnOrbitalsOver(ops.turnPushesOver(ops.placeMarks(ops.placeAtoms(depthStored(d, held), over.atoms, over.bonds), { markAts, ...scheme, ...turnedOverRest(st, axis, mid) }), turning), d, turning, axis));
 }
 
 export const createModelSlice = (
@@ -1038,8 +1039,11 @@ export const createModelSlice = (
     const pluses = next.pluses ?? [];
     // (catalytic cycles, with what lies on them pasted with them)
     const cycles = next.cycles ?? [];
-    if (!next.atoms.length && !carried.length && !flow.sets.length && !flow.steps.length && !pictures.length && !words.length && !pdfs.length && !sheets.length && !slides.length && !shapes.length && !inks.length && !arrows.length && !pluses.length && !cycles.length) return;
+    // (orbitals free on the page: with no atom of theirs, among the relations pasted)
+    const orbitals = freeOrbitals(next.relations ?? []);
+    if (!orbitals.length && !next.atoms.length && !carried.length && !flow.sets.length && !flow.steps.length && !pictures.length && !words.length && !pdfs.length && !sheets.length && !slides.length && !shapes.length && !inks.length && !arrows.length && !pluses.length && !cycles.length) return;
     const startCycle = doc.getState().nextCycleId ?? 1;
+    const startRelation = doc.getState().nextRelationId ?? 1;
     const startArrow = doc.getState().nextArrowId;
     const startPlus = doc.getState().nextPlusId ?? 1;
     const startSlide = doc.getState().nextSlideId ?? 1;
@@ -1072,7 +1076,7 @@ export const createModelSlice = (
     if (gesture == null) set((prev: EditorState) => ({ ...prev, appeared: appearedNow(prev.appeared, start, next.atoms.length, performance.now()) }));
     // (put down as a drag begins - a copy dragged: the drag's own step, one undo for both, and Escape takes both back - dropMoveAtoms)
     const pasted = doc.edit(step ?? "paste", (d) => {
-      const model = next.atoms.length || carried.length ? ops.withImportedScheme(ops.appendModel(d, next), ops.schemeOf(tied)) : words.length || shapes.length || arrows.length || pluses.length || cycles.length ? ops.withImportedScheme(d, ops.schemeOf(tied)) : d;
+      const model = next.atoms.length || carried.length || orbitals.length ? ops.withImportedScheme(ops.appendModel(d, next), ops.schemeOf(tied)) : words.length || shapes.length || arrows.length || pluses.length || cycles.length ? ops.withImportedScheme(d, ops.schemeOf(tied)) : d;
       const withPictures = pictures.reduce((doc2, { id: _, ...p }) => ops.addPicture(doc2, p), model);
       const withPdfs = pdfs.reduce((doc2, { id: _, reading: _r, ...p }) => ops.addPdf(doc2, p), withPictures);
       const withSlides = inks.reduce((doc2, { id: _, ...k }) => ops.addInk(doc2, k), slides.reduce((doc2, { id: _, ...s }) => ops.addSlide(doc2, s), withPdfs));
@@ -1109,6 +1113,7 @@ export const createModelSlice = (
       selShapes: new Set(shapes.map((_, i) => startShape + i)),
       selInks: new Set(inks.map((_, i) => startInk + i)),
       selCycles: new Set(cycles.map((_, i) => startCycle + i)),
+      ...(orbitals.length ? { selPushes: new Set(freeOrbitals(prev.relations).flatMap((r) => (r.id >= startRelation ? [r.id] : []))) } : {}),
       // (the arrows and "+" signs pasted selected for themselves too: those among the atoms are carried with them, once)
       selArrows: new Set(arrows.map((_, i) => startArrow + i)),
       selPluses: new Set(pluses.map((_, i) => startPlus + i)),
@@ -1262,9 +1267,32 @@ export const createModelSlice = (
     doc.edit("change arrow between atoms", (d) => ops.updateLink(d, id, patch), gesture ? gestureStep(`push:${id}:${gesture}`) : undefined);
   },
 
-  removePush: (id: number) => {
-    const link = doc.getState().relations?.find((r) => r.id === id)?.kind === "link";
-    if (doc.edit(link ? "delete arrow between atoms" : "delete electron arrow", (d) => ops.removePush(d, id)))
+  addOrbitals: (form: Parameters<EditorState["addOrbitals"]>[0], on: readonly Ref[]) => {
+    const first = doc.getState().nextRelationId ?? 1;
+    doc.edit("add orbital", (d) => ops.addOrbitals(d, form, on));
+    return (doc.getState().relations ?? []).flatMap((r) => (r.kind === "orbital" && r.id >= first ? [r.id] : []));
+  },
+
+  putOrbital: (form: Parameters<EditorState["putOrbital"]>[0], to: Parameters<EditorState["putOrbital"]>[1]) => {
+    const id = doc.getState().nextRelationId ?? 1;
+    return doc.edit("add orbital", (d) => ops.putOrbital(d, form, to)) ? id : null;
+  },
+
+  placeOrbital: (id: number, to: Parameters<EditorState["placeOrbital"]>[1], gesture: string, was: Parameters<EditorState["placeOrbital"]>[3]) => {
+    doc.edit("move orbital", (d) => ops.placeOrbital(d, id, to, was), gestureStep(`orbitals:${gesture}`));
+  },
+
+  updateOrbitals: (ids: readonly number[], patch: Parameters<EditorState["updateOrbitals"]>[1], gesture?: string) => {
+    doc.edit("change orbital", (d) => ops.updateOrbitals(d, ids, patch), gesture ? gestureStep(`orbitals:${gesture}`) : undefined);
+  },
+
+  dropOrbitalChange: (gesture: string) => {
+    doc.drop(`orbitals:${gesture}`);
+  },
+
+  removePush: (id: number, ...more: number[]) => {
+    const kind = doc.getState().relations?.find((r) => r.id === id)?.kind;
+    if (doc.edit(kind === "orbital" ? "delete orbital" : kind === "link" ? "delete arrow between atoms" : "delete electron arrow", (d) => more.reduce((x, m) => ops.removePush(x, m), ops.removePush(d, id))))
       set((prev: EditorState) => (prev.hoveredPush === id ? { ...prev, hoveredPush: null, hoveredPushGrip: null } : prev));
   },
 
