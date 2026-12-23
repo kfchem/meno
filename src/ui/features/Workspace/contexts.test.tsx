@@ -321,6 +321,7 @@ describe("what is drawn with the pictures' renderer", () => {
     expect(p.gl.shadowMap.needsUpdate).toBe(true);
     p.draw("preview");
     expect(p.gl.shadowMap.needsUpdate).toBe(false);
+    expect(win.contexts[0].casts).toEqual(["preview"]);
     expect(p.own.holds).toBe(`preview tone ${THREE.ACESFilmicToneMapping} clear 0.5`);
     expect([p.own.width, p.own.height]).toEqual([240, 240]);
     // (the canvas left as large as the picture has it: the preview in a corner of it)

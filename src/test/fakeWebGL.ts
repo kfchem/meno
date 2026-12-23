@@ -45,6 +45,8 @@ export class FakeContext {
   /** Taken away by the window, not let go of: only then it leaves the count. */
   taken = false;
   usedAt = 0;
+  /** The casts of shadows, each by the scene they were cast in. */
+  readonly casts: string[] = [];
   constructor(readonly canvas: FakeCanvas) {}
   isContextLost(): boolean {
     return this.lost;
@@ -125,8 +127,6 @@ export class FakeRenderer {
   toneMappingExposure = 1;
   outputColorSpace: string = THREE.SRGBColorSpace;
   autoClear = true;
-  /** The casts of shadows, each by the scene they were cast in. */
-  readonly casts: string[] = [];
   /** Where on the canvas it last drew: the viewport, and the scissor where it cuts. */
   drewIn: { viewport: number[]; scissor: number[] | null } | null = null;
   private size = { x: 300, y: 150, ratio: 1 };
@@ -191,7 +191,7 @@ export class FakeRenderer {
   render(scene: THREE.Object3D): void {
     if (this.context.lost) return;
     (this.domElement as unknown as { win: FakeWindow }).win.used(this.context);
-    if (this.shadowMap.enabled && (this.shadowMap.autoUpdate || this.shadowMap.needsUpdate)) this.casts.push(scene.name);
+    if (this.shadowMap.enabled && (this.shadowMap.autoUpdate || this.shadowMap.needsUpdate)) this.context.casts.push(scene.name);
     this.shadowMap.needsUpdate = false;
     if (this.target) return;
     this.drewIn = { viewport: this.viewport, scissor: this.scissored ? this.scissor : null };
