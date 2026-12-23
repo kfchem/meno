@@ -132,7 +132,7 @@ export type SaveWays = {
   heldBy?: (path: string) => string | undefined;
   /** Holds the file at a one true path for the tab saving, from the moment no other is found to hold it, while it is written (lib/doc/savers `writingTo`). */
   claim?: (path: string) => void;
-  /** Whether the file at a one true path, there now, is to be kept beside the new one: the file last saved to, still holding something the new one cannot keep - of its own, or of a step's job (`SavedFile`'s `lastHolds`). */
+  /** Whether the file at a one true path, there now, is to be kept beside the new one: the file last saved to, or another one, still holding something the new one does not keep - of its own, or of a step's job (`SavedFile`'s `lastHolds`, `overHolds`). */
   keepOld?: (path: string) => boolean;
 };
 
@@ -142,10 +142,12 @@ export type SaveWays = {
  * from (`savedPath`), where it may still hold something of a file the new
  * one cannot keep - its own, or a step's job's (`lastHolds`) - or - the
  * first time it is saved over - what
- * could not be read as it opened (`leftOnOpen`): its only copy.
+ * could not be read as it opened (`leftOnOpen`): its only copy. And any
+ * other file, another workspace's, that has something of what the new one
+ * has not, and no job's folder (`overHolds`).
  */
-export function keepsOld(real: string, savedPath: string | null, lastHolds: boolean, leftOnOpen: EditorState["leftOnOpen"]): boolean {
-  return (lastHolds || (!!leftOnOpen && !leftOnOpen.kept)) && real === savedPath;
+export function keepsOld(real: string, savedPath: string | null, lastHolds: boolean, leftOnOpen: EditorState["leftOnOpen"], overHolds = false): boolean {
+  return overHolds || ((lastHolds || (!!leftOnOpen && !leftOnOpen.kept)) && real === savedPath);
 }
 
 /**
@@ -1067,7 +1069,7 @@ export function useFileActions(nameTab?: (label: string) => void, tabId?: string
         };
         if (!(await agreedTo())) return false;
         const write = async () => {
-          const { bytes, notKept, lastHolds, appended } = at.file;
+          const { bytes, notKept, lastHolds, overHolds, appended } = at.file;
           // (only now, the size warning answered, what Meno found nowhere sent from what the page holds of it - one at a time:
           //  what is sent is only what the answer keeps, and nothing is set down for a save cancelled)
           await sendPieces(at.jobs);
@@ -1082,8 +1084,8 @@ export function useFileActions(nameTab?: (label: string) => void, tabId?: string
                 unclaim?.();
                 unclaim = tabId === undefined ? undefined : writingTo(tabId, real);
               },
-              // (the file it was saved to, holding something of what this one cannot keep - its only copy, damaged: kept beside it)
-              keepOld: (real) => keepsOld(real, at.savedPath, lastHolds, at.leftOnOpen),
+              // (the file it is saved over, holding something of what this one does not keep - its only copy, damaged, or one there is no room for: kept beside it)
+              keepOld: (real) => keepsOld(real, at.savedPath, lastHolds, at.leftOnOpen, overHolds),
             },
             // (its own files and its steps' job files, each added by Meno from where it is as it is written)
             [...appended, ...at.jobs.appended],

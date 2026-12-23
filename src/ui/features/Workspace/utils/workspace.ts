@@ -246,9 +246,12 @@ function outputKept<M extends Pick<Molecule3D, "calc">>(m: M, kept: ReadonlySet<
  * step's job (`JobsKept`'s `lost`) - still (`lastHolds`): it has one of
  * them in it, damaged, or it does not read as a whole workspace - cut
  * short, or none at all - so that, saved over, it is kept beside the new
- * one (fileActions).
+ * one (fileActions); and whether the file it is saved over, whichever that
+ * is - another workspace's too - has something of one of them in it, or of
+ * a step's job file there was no room for that no job's folder has
+ * (`JobsKept`'s `onlyOut`) (`overHolds`): kept beside it then too.
  */
-export type SavedFile = { bytes: Uint8Array; notKept: string[]; lastHolds: boolean; appended: Appended[]; staged: string | null; pending: Piece[]; adds: number } & {
+export type SavedFile = { bytes: Uint8Array; notKept: string[]; lastHolds: boolean; overHolds: boolean; appended: Appended[]; staged: string | null; pending: Piece[]; adds: number } & {
   /** What it keeps of its steps' jobs: all it was given, or - where the file has no room for all - what finds it (workflow/keptJobs `inRoom`). None where it was given none. */
   jobs?: JobsKept;
   /** How many files it would hold, and about how many bytes, with every file of its steps' jobs. */
@@ -333,6 +336,7 @@ export async function workspaceFile(state: Saved & { savedPath?: string | null }
   const listed: KeptFile[] = [];
   const appended: Appended[] = [];
   const notKept: string[] = [];
+  const notHad: string[] = [];
   const pending: Piece[] = [];
   let staged: string | null = null;
   let adds = 0;
@@ -350,6 +354,7 @@ export async function workspaceFile(state: Saved & { savedPath?: string | null }
     const size = (await read())?.length;
     if (size == null) {
       notKept.push(w.name);
+      notHad.push(w.sha256);
       continue;
     }
     staged ??= crypto.randomUUID();
@@ -378,10 +383,18 @@ export async function workspaceFile(state: Saved & { savedPath?: string | null }
     kept = inRoom(jobs, own, { files, bytes: over === undefined ? room : Math.max(0, Math.min(room - adds / 2, over * 0.9)), over: over !== undefined });
     bytes = await written(kept);
   }
-  // (a job's file that only the file last saved to has, and this one has not: that file kept too)
-  const goes = !!kept?.noRoom?.going && !!target && (await where(target, savedPath && isWorkspaceFile(savedPath) ? savedPath : null, places, [], whole, kept.lost)).holds;
+  // (what this one has not, nor any job's folder - looked for in the file it takes the place of, whichever that is, by its name:
+  //  damaged there, it is something of it still)
+  const lacks = [...new Set([...notHad, ...lost, ...(kept?.onlyOut ?? []).map((f) => f.sha256)])];
+  const replaced = target && lacks.length ? (await where(target, null, [], lacks.map((sha256) => ({ sha256 })), false)).found : [];
+  const inIt = new Set(lacks.filter((_, k) => replaced[k]?.from && !replaced[k].via));
+  if (kept?.noRoom) {
+    const going = kept.onlyOut.reduce((n, f) => n + (inIt.has(f.sha256) ? f.files : 0), 0);
+    // (asked the first time any goes from the file it has been saved to: of another file, not asked before)
+    kept = { ...kept, noRoom: { ...kept.noRoom, going }, wasGone: kept.wasGone && target === savedPath };
+  }
   // (whatever it could not carry - a file of its own, or of a step's job - the file it replaces kept where it may hold it still)
-  return { bytes, notKept, lastHolds: ((notKept.length > 0 || lost.length > 0) && holds) || goes, appended, staged, pending, adds, whole: asWhole, ...(kept ? { jobs: kept } : {}) };
+  return { bytes, notKept, lastHolds: (notKept.length > 0 || lost.length > 0) && holds, overHolds: inIt.size > 0, appended, staged, pending, adds, whole: asWhole, ...(kept ? { jobs: kept } : {}) };
 }
 
 /** A PDF as Meno holds it (lib/pdf/reader), where it is what its SHA-256 says; one held damaged marked not had. */

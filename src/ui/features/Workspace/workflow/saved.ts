@@ -212,7 +212,7 @@ function readKeptJobs(v: unknown, jobs: ReadonlySet<string>): KeptJob[] {
         : [],
     );
     const left = (Array.isArray(k.left) ? k.left : []).flatMap((f: Partial<Record<keyof LeftJobEntry, unknown>> | null): LeftJobEntry[] =>
-      typeof f?.name === "string" && keptName(f.name) && sizeOk(f.size) && WHY_LEFT.includes(f.why) ? [{ name: f.name, size: f.size, why: f.why as LeftJobEntry["why"], ...(f.gone === true ? { gone: true as const } : {}) }] : [],
+      typeof f?.name === "string" && keptName(f.name) && sizeOk(f.size) && WHY_LEFT.includes(f.why) ? [{ name: f.name, size: f.size, why: f.why as LeftJobEntry["why"], ...(f.gone === true ? { gone: true as const, ...(typeof f.sha256 === "string" && SHA.test(f.sha256) && ROLES.includes(f.role as KeptRole) ? { sha256: f.sha256, role: f.role as KeptRole } : {}) } : {}) }] : [],
     );
     return [{ job: k.job, files, ...(left.length ? { left } : {}) }];
   });

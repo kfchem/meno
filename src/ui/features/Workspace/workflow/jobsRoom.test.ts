@@ -81,11 +81,11 @@ describe("the room a workspace's file has for its steps' job files", () => {
     for (let n = 0; n < order.length; n++) expect([n, new Set(names(inRoom(now, NONE, room(n))))]).toEqual([n, new Set(order.slice(0, n))]);
     expect(inRoom(now, NONE, room(8))).toBe(now);
     expect(inRoom(now, NONE, room(2)).noRoom).toEqual(said({ files: 6 }));
-    // (one that only the file last saved to has: counted, marked so, and that file looked at for it, to be kept)
+    // (one that no folder has: counted, marked so, and told apart, to be looked for in the file saved over)
     const gone = inRoom(now, NONE, room(1));
-    expect(gone.noRoom).toEqual(said({ files: 7, only: 1, going: 1 }));
+    expect(gone.noRoom).toEqual(said({ files: 7, only: 1 }));
     expect(out(gone)).toContain("old: no room, gone");
-    expect(gone.lost).toEqual([file("old").sha256]);
+    expect([gone.onlyOut, gone.lost]).toEqual([[{ sha256: file("old").sha256, files: 1 }], []]);
   });
 
   it("leaves out raw outputs before the input and the output read back, whatever their names, where a folder is saved the first time", async () => {
@@ -115,7 +115,7 @@ describe("the room a workspace's file has for its steps' job files", () => {
     expect((await save()).noRoom).toEqual(said({ files: 4 }));
     folder = folder.map((f, i) => (i < 20 ? { ...f, name: `${f.name}-new` } : f));
     const renamed = await save();
-    expect(renamed.noRoom).toMatchObject({ only: 0, going: 0 });
+    expect(renamed.noRoom).toMatchObject({ only: 0 });
     expect(names(renamed)).toEqual(expect.arrayContaining(names(first)));
     const lies = new Set(folder.map((f) => f.name));
     expect(renamed.records.get(J)!.left!.every((l) => l.why === "no room" && !l.gone && lies.has(l.name))).toBe(true);
@@ -167,6 +167,39 @@ describe("the room a workspace's file has for its steps' job files", () => {
     expect(out(inRoom(at, NONE, { ...room(ALL, bytes), over: true }))).toEqual(["new: no room"]);
   });
 
+  describe("one left out that no job's folder had", () => {
+    const steps = [step(1, [J])];
+    const left = async () => inRoom(await kept(steps, {}, has([file("a"), file("b", "read")])), NONE, room(1)).records;
+    const known = { ...file("a"), why: "no room", gone: true, deflated: undefined };
+
+    it("is known in its job's record, and kept again with the next save that has room for it, where a file Meno looks in has it", async () => {
+      const last = await left();
+      expect(last.get(J)!.left).toEqual([known]);
+      const wide = inRoom(await kept(steps, {}, last), NONE, room(2));
+      expect([names(wide), wide.records.get(J)!.left, wide.noRoom, wide.turn.get(file("a").sha256)]).toEqual([["b", "a"], undefined, null, { of: "once", raw: true }]);
+      // (no room still: as it was, and counted as each save's are)
+      const again = inRoom(await kept(steps, {}, last), NONE, room(1));
+      expect([again.records, again.noRoom, again.notHad]).toEqual([last, said({ files: 1, only: 1 }), 0]);
+    });
+
+    it("stays left out as it was, and is not said to be unreadable, where none has it - and is left out by choice where its step keeps no raw outputs", async () => {
+      const last = await left();
+      const b = file("b", "read").sha256;
+      const nowhere = await jobsToKeep(steps, async () => null, () => null, async (asked) => asked.map((a) => (a.sha256 === b ? { from: "/made/up/last.meno" } : null)), () => 100, last);
+      expect([nowhere.records, nowhere.notHad, nowhere.lost, nowhere.listed.length]).toEqual([last, 0, [], 1]);
+      expect(out(await kept([step(1, [J], { keepRaw: false })], {}, last))).toEqual(["a: raw"]);
+      // (one the file has under that name, for another job, and that is to be had from nowhere, is not had there)
+      const both = new Map([...last, [job(2), { job: job(2), files: [{ name: "work/a", sha256: file("a").sha256, size: 200, role: "raw" as const }] }]]);
+      const two = await jobsToKeep([step(1, [J, job(2)])], async () => null, () => null, async (asked) => asked.map(() => null), () => 100, both);
+      expect([two.notHad, out(two, job(2))]).toEqual([2, ["a: not had"]]);
+    });
+
+    it("is there no more where its job's folder has another of its name, which finds room", async () => {
+      const now = inRoom(await kept(steps, { [J]: [file("a", "raw", "a now"), file("b", "read")] }, await left()), NONE, room(2));
+      expect([names(now), now.records.get(J)!.left, now.noRoom]).toEqual([["a", "b"], undefined, null]);
+    });
+  });
+
   describe("a file changed in its folder since it was last saved", () => {
     const old = file("run.out", "read", "before", 100);
     const now = (deflated: number) => file("run.out", "read", "after", deflated);
@@ -195,12 +228,16 @@ describe("the room a workspace's file has for its steps' job files", () => {
       expect([wide.noRoom, wide.records.get(J)!.left, names(wide)]).toEqual([null, undefined, ["run.out", "a.tmp"]]);
     });
 
-    it("finding none, the one before none either: said as one that only the file last saved to has", async () => {
+    it("finding none, the one before none either: said as one that no job's folder has", async () => {
       const at = await kept([step(1, [J])], { [J]: [now(5000)] }, has([old]));
       const over = inRoom(at, NONE, room(ALL, 10));
       expect([names(over), out(over)]).toEqual([[], ["run.out: no room, gone"]]);
-      expect(over.noRoom).toEqual(said({ files: 2, only: 1, going: 1, most: "bytes" }));
-      expect(over.lost).toEqual([old.sha256]);
+      expect(over.noRoom).toEqual(said({ files: 2, only: 1, most: "bytes" }));
+      expect(over.onlyOut).toEqual([{ sha256: old.sha256, files: 1 }]);
+      // (the one before by what it is known by: kept again with the next save, where that has room for it alone)
+      expect(over.records.get(J)!.left).toEqual([{ name: "work/run.out", size: 200, why: "no room", gone: true, sha256: old.sha256, role: "read" }]);
+      const next = inRoom(await kept([step(1, [J])], { [J]: [now(5000)] }, over.records), NONE, room(ALL, 100 + ENTRY_BYTES));
+      expect([next.records.get(J)!.files.map((f) => f.sha256), out(next), next.noRoom]).toEqual([[old.sha256], ["run.out: no room"], said({ files: 1, earlier: 1, most: "bytes" })]);
     });
 
     it("gives back the room held for the one before to what found none for it", async () => {
@@ -307,7 +344,7 @@ describe("what a save asks and says of job files there is no room for", () => {
   ];
   const whole = { files: 10_004, bytes: 5000 };
 
-  it("asks the first time, and the first time one goes that only the file last saved to has; else only says so", () => {
+  it("asks the first time, and the first time one goes that only the file saved over has; else only says so", () => {
     const ask = (was: { short?: true; gone?: true }, n: NoRoom | null, agreed?: number) => roomAsk(steps, { steps: adding, wasShort: !!was.short, wasGone: !!was.gone, noRoom: n }, whole, 500, agreed);
     expect(ask({}, null)).toBeNull();
     const n = said({ files: 4 });
@@ -316,7 +353,7 @@ describe("what a save asks and says of job files there is no room for", () => {
     expect(ask({ short: true }, n)).toBeNull();
     expect(ask({ short: true }, said({ files: 4, only: 1, going: 1 }))).not.toBeNull();
     expect(ask({ short: true, gone: true }, said({ files: 4, only: 1, going: 1 }))).toBeNull();
-    // (one that a file before the last has: that one stays as it is)
+    // (one that another file has than the one saved over: that one stays as it is)
     expect(ask({ short: true }, said({ files: 4, only: 1 }))).toBeNull();
     // (agreed to for this save: asked again only where more would go)
     expect(ask({}, n, 0)).toBeNull();
@@ -365,6 +402,11 @@ describe("a workspace's file with no room for its steps' job files", () => {
     expect(back()).toEqual([{ name: "work/x00002", size: 200, why: "no room" }]);
     expect(back({ gone: true })).toEqual([{ name: "work/x00002", size: 200, why: "no room", gone: true }]);
     expect(back({ gone: "yes" })).toEqual(back());
+    // (and by what it is known then, whole or not at all)
+    const known = { gone: true, sha256: "a".repeat(64), role: "raw" };
+    expect(back(known)).toEqual([{ name: "work/x00002", size: 200, why: "no room", ...known }]);
+    for (const more of [{ sha256: "a" }, { role: "other" }, { role: undefined }]) expect(back({ ...known, ...more })).toEqual(back({ gone: true }));
+    expect(back({ sha256: known.sha256, role: "raw" })).toEqual(back());
   });
 
   it("keeps the output a result was read from where there is no room for any job's file: it is the workspace's own, and counted once", async () => {

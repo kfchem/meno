@@ -1375,8 +1375,9 @@ work.meno (zip)
   steps' jobs are not in the file: they could not be read. The file as it
   was is kept beside it as aspirin.meno.bak." (`lastHolds`, `workspaceFile`,
   with the job files' `lost`; `kept_files_where`; `write_document` asked
-  with `keep-old`). Never over a copy kept before,
-  which may hold more: `aspirin.meno.bak`, else `aspirin.meno.1.bak`,
+  with `keep-old`). So is another workspace's file saved over with Save As,
+  where that has something of one in it (`overHolds`). Never over a copy
+  kept before, which may hold more: `aspirin.meno.bak`, else `aspirin.meno.1.bak`,
   `aspirin.meno.2.bak` and on. The same file under a second name where the
   file system has them (a hard link: everything it had with it), else a
   copy of its bytes; where it cannot be kept, the file is not saved over,
@@ -1564,10 +1565,11 @@ left out, with its size.
   `raw`) - and every file left out, with its name, its size and why (`raw`,
   under *Don't keep raw outputs*; `not had`, where neither its job's folder
   nor any file Meno looks in gives it; `no room`, where the file had no room
-  for it, with `gone` where its job's folder had it no more either). A Meno
-  before `no room` was written reads past such an entry, and drops it from
-  the record as it saves: nothing kept is lost by that, only what was said
-  of what is not.
+  for it, with `gone` where its job's folder had it no more either - then
+  with its SHA-256 and what it is to the job too, so that a later save finds
+  it again). A Meno before `no room` was written reads past such an entry,
+  and drops it from the record as it saves: nothing kept is lost by that,
+  only what was said of what is not.
 - **Written from the disk, not through the page.** A study's outputs come
   to hundreds of megabytes. The page writes the workspace and lists the
   jobs' files in `files.json`; Meno then adds their bytes from the jobs'
@@ -1635,7 +1637,15 @@ left out, with its size.
     over has. That file is then kept beside the new one (`route.meno.bak`),
     that time and each time after - under a name of its own, never over a
     copy kept before (`savefile.rs` `kept_beside`) - so that what goes from
-    the one is still in the other.
+    the one is still in the other. It is the file as it stands where this
+    one is saved that is looked in (`workspaceFile`, `overHolds`), not only
+    the one saved to last: Save As over another workspace's file asks, and
+    keeps that file, where it has any of them; Save As to a new file, which
+    takes nothing from the one before, does neither.
+  - **Kept again once there is room.** One left out that no job's folder has
+    is looked for with every save where all a workspace's files are (below),
+    the copy kept beside it among them: it is back in the file as soon as it
+    finds room, and is said to be left out till then.
   - **Its job's folder stays**, whatever *Keep job folders once saved*
     says: only a job the file holds whole has its folder moved to the Trash.
     Clearing finished jobs' files in Settings looks at no workspace, and
