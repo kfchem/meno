@@ -3,6 +3,7 @@
  * each port gives, what may be wired to what, what comes into a step, and
  * what state a step is in.
  */
+import { amendedState } from "../../../../lib/doc/document";
 import type { WorkspaceDocument } from "../document";
 import type { DrawnModel, DrawnRecord, Molecule3D, Wire, WireEnd, WorkflowSet, WorkflowStep } from "../store/types";
 import { recordsWithRoles } from "./schemeRoles";
@@ -542,6 +543,16 @@ function portKey(doc: Flow, step: number, port: string | undefined, named: boole
 
 /** The jobs a page's steps have waiting or running, by id (docs/WORKFLOWS.md, *When Meno closes*). */
 export const jobsUnderWay = (doc: Pick<Flow, "steps">): string[] => (doc.steps ?? []).flatMap((s) => s.running?.jobs.map((j) => j.id) ?? []);
+
+/**
+ * Whether what came of a page since it was saved, `saved` its state then and `now` its state now, is only what the jobs its file names
+ * came to: that is had again as the file is opened, for it says they run. Not where anything was edited since, a conversation said
+ * something more, or another job was begun, which the file does not name.
+ */
+export function onlyJobsSince(saved: WorkspaceDocument, now: WorkspaceDocument): boolean {
+  const named = new Set(jobsUnderWay(saved));
+  return named.size > 0 && amendedState(saved) === now && now.conversations === saved.conversations && jobsUnderWay(now).every((j) => named.has(j));
+}
 
 /**
  * What a step's card says it is: nothing coming in; ready to run; its jobs

@@ -535,6 +535,20 @@ describe("createDocument", () => {
     expect(doc.history().dirty).toBe(false);
   });
 
+  it("says what was saved, whatever came since: an edit, or a finding not saved yet, which it has become", () => {
+    const doc = createDocument(initial);
+    doc.edit("add C", addAtom("C"));
+    doc.markSaved();
+    const written = doc.getState();
+    expect(doc.saved()).toBe(written);
+    doc.amend(addAtom("found"), { unsaved: true });
+    expect(doc.saved()).toBe(written);
+    expect(amendedState(doc.saved())).toBe(doc.getState());
+    doc.edit("add O", addAtom("O"));
+    expect(doc.saved()).toBe(written);
+    expect(amendedState(doc.saved())).not.toBe(doc.getState());
+  });
+
   it("forgets history on reset and treats the new content as saved", () => {
     const doc = createDocument(initial);
     doc.edit("add C", addAtom("C"));

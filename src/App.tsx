@@ -32,7 +32,7 @@ import type { Action, State, TabInstance } from "./lib/core";
 import type { DocumentStore } from "./lib/doc";
 import { IS_MAC, keepClipboard, keepPageUnselected, keepSystemMenuShut, openIntent, undoIntent } from "./lib/doc/shortcuts";
 import { anyUnsavedTab, tellLeavingAtOnce, tellUnsavedWork } from "./lib/doc/unsavedWork";
-import { useNamesBeingWritten } from "./lib/doc/beingWritten";
+import { namesBeingWritten, useNamesBeingWritten } from "./lib/doc/beingWritten";
 import { closingOf, stillSaved, unsavedElsewhere, waitSaid, writingSaid, type ClosingWindow } from "./lib/doc/closing";
 import { editFromMenu, editMenuState, fieldStep, tellEditMenu, watchEditMenu } from "./lib/doc/editMenu";
 import { takeSteps } from "./lib/doc/takeSteps";
@@ -53,7 +53,7 @@ import { ALL_PLUGINS, READERS } from "./lib/calc/catalog";
 import { useGuide } from "./lib/guide/guide";
 import GuideCard from "./ui/guide/GuideCard";
 import { computerResources, fileNow, limitsOf, stopJob, writeJobLimits } from "./lib/jobs";
-import { jobsUnderWay } from "./ui/features/Workspace/workflow/flow";
+import { jobsUnderWay, onlyJobsSince } from "./ui/features/Workspace/workflow/flow";
 import { madeStoreOf } from "./ui/features/Workspace/store";
 import { stopRenders } from "./ui/features/Workspace/render/renders";
 import ConfirmDiscard from "./ui/layouts/ConfirmDiscard";
@@ -617,10 +617,21 @@ export default function App() {
     dispatch({ type: "SELECT_TAB", id });
     return (await saverOf(id)?.()) ?? false;
   };
+  // Whether a tab just saved was changed again since - while its save was written, the page free meanwhile - by more than what its jobs came to.
+  const changedSince = (id: string): boolean => {
+    const held = documentsRef.current.get(id);
+    if (held?.kind !== "workspace" || !held.doc.history().dirty) return false;
+    const doc = held.doc as DocumentStore<WorkspaceDocument>;
+    return !onlyJobsSince(doc.saved(), doc.getState());
+  };
   const stopJobsOf = async (ids: readonly string[]) => void (await Promise.all(jobsIn(ids).map((j) => stopJob(j).catch(() => {}))));
   const saveThenCloseTab = async (id: string) => {
     setPendingClose(null);
-    if (await saveTab(id)) closeTab(id);
+    if (!(await saveTab(id))) return;
+    if (changedSince(id)) return setPendingClose({ kind: "tab", id });
+    // (the last tab, Meno going with it: as the window closes, where another file is still being written - a tab's closed meanwhile)
+    if (namesBeingWritten().length && stateRef.current.tabOrder.every((x) => x === id)) return closing.asked();
+    closeTab(id);
   };
   // The window's closing (lib/doc/closing): one, all the while; what it does is this render's.
   const closingNow = useRef<ClosingWindow | null>(null);
@@ -628,6 +639,7 @@ export default function App() {
     unsaved: unsavedTabs,
     show: (what) => setPendingClose(what && { kind: what === "ask" ? "window" : "wait" }),
     save: saveTab,
+    changedSince,
     stopJobs: stopJobsOf,
     kept: (why) => {
       if (why.how === "asks") return;
@@ -643,6 +655,7 @@ export default function App() {
       unsaved: () => closingNow.current!.unsaved(),
       show: (what) => closingNow.current!.show(what),
       save: (id) => closingNow.current!.save(id),
+      changedSince: (id) => closingNow.current!.changedSince(id),
       stopJobs: (ids) => closingNow.current!.stopJobs(ids),
       kept: (why) => closingNow.current!.kept(why),
       giveUp: () => closingNow.current!.giveUp(),

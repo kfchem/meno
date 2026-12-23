@@ -4,6 +4,10 @@
  * (lib/doc/beingWritten) is waited for - Meno closes by itself once it is
  * saved, unless the chemist calls that off, or leaves at once, giving the
  * save up. One that does not come to be saved keeps the window, and is said.
+ *
+ * An answer is for the tabs that were asked about, no others: a tab whose
+ * save was waited for, changed since that began, is asked about in its turn,
+ * its jobs running till then.
  */
 import { allWritten, namesBeingWritten, tabsBeingWritten, type Ended } from "./beingWritten";
 import type { WindowClosing } from "../update";
@@ -19,6 +23,8 @@ export type ClosingWindow = {
   show: (what: "ask" | "wait" | null) => void;
   /** Tab `id` saved, its tab brought forward; whether it was. */
   save: (id: string) => Promise<boolean>;
+  /** Whether tab `id`, saved by `save`, was changed again since, by more than what its jobs came to: that is had again as its file is opened, anything else is in no file. */
+  changedSince: (id: string) => boolean;
   /** The jobs of these tabs stopped: closed without being saved, they are not picked up again. */
   stopJobs: (ids: readonly string[]) => Promise<void>;
   /** The window kept, as a file waited for was not written, or its save asks something. */
@@ -52,8 +58,8 @@ export const unsavedElsewhere = (unsaved: readonly string[]): string[] => {
 export function closingOf(w: ClosingWindow): Closing {
   // (the latest answer counts: one still waiting for a file, or saving, when another is given does nothing more)
   let turn = 0;
-  // (`had`: the tabs saved as the answer to the question - not asked about again)
-  const leave = async (how: "none" | "discarded" | "saved", mine: number, had: readonly string[] = []): Promise<void> => {
+  // (`asked`: the tabs the question was about, thrown away or saved as it was answered - not asked about again, unless changed since they were saved)
+  const leave = async (how: "none" | "discarded" | "saved", mine: number, asked: readonly string[] = []): Promise<void> => {
     if (namesBeingWritten().length) {
       const shown = setTimeout(() => turn === mine && w.show("wait"), WAIT_SHOWN_AFTER_MS);
       const end = await allWritten();
@@ -65,9 +71,10 @@ export function closingOf(w: ClosingWindow): Closing {
         return w.kept(end);
       }
     }
-    // (changed since the save waited for began: asked about - but where the answer was to let the changes go)
-    if (how !== "discarded" && w.unsaved().some((id) => !had.includes(id))) return w.show("ask");
-    if (how === "discarded") await w.stopJobs(w.unsaved());
+    // (changed since the save waited for began: nobody was asked about that yet, whatever was answered about the others)
+    const unsaved = w.unsaved();
+    if (unsaved.some((id) => !asked.includes(id) || (how === "saved" && w.changedSince(id)))) return w.show("ask");
+    if (how === "discarded") await w.stopJobs(unsaved);
     if (turn !== mine) return;
     w.show(null);
     await w.left(how);
@@ -79,8 +86,9 @@ export function closingOf(w: ClosingWindow): Closing {
       else void leave("none", mine);
     },
     discard: async () => {
+      const asked = unsavedElsewhere(w.unsaved());
       w.show(null);
-      await leave("discarded", ++turn);
+      await leave("discarded", ++turn, asked);
     },
     save: async () => {
       const mine = ++turn;

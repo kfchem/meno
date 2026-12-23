@@ -23,12 +23,18 @@ function saveOf(path: string, tab?: string) {
   return { over, ended: async (ok = true) => (end.done(ok), await over), failed: async () => (end.fail(new Error("the disk is full")), await over), asks: <T,>(a: Promise<T>) => ask(a) };
 }
 
-/** A window with tabs whose changes are not saved, all that was done to it written down. */
+/** A window with tabs whose changes are not saved, all that was done to it written down - and, of each time it asked, which tabs its question was about: those whose jobs it says are stopped (App `unsavedOf`). */
 function windowWith(...unsaved: string[]) {
   const did: string[] = [];
+  const askedAbout: string[][] = [];
+  const again = new Set<string>();
   const w: ClosingWindow = {
     unsaved: () => [...unsaved],
-    show: (what) => void did.push(`shows ${what ?? "nothing"}`),
+    show: (what) => {
+      did.push(`shows ${what ?? "nothing"}`);
+      if (what === "ask") askedAbout.push(unsavedElsewhere(unsaved));
+    },
+    changedSince: (id) => again.has(id),
     save: async (id) => {
       did.push(`saves ${id}`);
       unsaved.splice(unsaved.indexOf(id), 1);
@@ -39,7 +45,7 @@ function windowWith(...unsaved: string[]) {
     giveUp: async () => void did.push("gives up"),
     left: (how: WindowClosing) => void did.push(`left: ${how}`),
   };
-  return { w, closing: closingOf(w), did, unsaved };
+  return { w, closing: closingOf(w), did, unsaved, askedAbout, again };
 }
 
 const settle = () => vi.advanceTimersByTimeAsync(5);
@@ -119,26 +125,54 @@ describe("closing Meno's window", () => {
     }
   });
 
-  it("lets a save's changes since go where the answer was to let changes go, and asks where it was to save", async () => {
+  it("asks about what was changed since the save waited for began, whatever was answered about another tab, no job stopped till then", async () => {
     for (const answer of ["discard", "save"] as const) {
-      const { closing, did } = windowWith("a", "b");
+      const { closing, did, unsaved, askedAbout } = windowWith("a", "b");
       const save = saveOf("C:/w/a.meno", "a");
       closing.asked();
       void closing[answer]();
       await aWhile();
       await save.ended();
       await settle();
-      expect(did[did.length - 1]).toBe(answer === "save" ? "shows ask" : "left: discarded");
-      if (answer === "discard") expect(did).toContain("stops the jobs of a, b");
+      expect(did[did.length - 1], answer).toBe("shows ask");
+      expect(did.join(), answer).not.toMatch(/stops|left/);
+      // (the first question of b alone, the next of a too, which b's changes let go do not answer for)
+      expect(askedAbout, answer).toEqual([["b"], answer === "save" ? ["a"] : ["a", "b"]]);
+      await closing.discard();
+      expect(did.slice(-3), answer).toEqual([`stops the jobs of ${unsaved.join(", ")}`, "shows nothing", "left: discarded"]);
+      expect(askedAbout).toHaveLength(2);
     }
   });
 
-  it("never asks twice about a tab it has just saved, a job's result come since", async () => {
-    const { w, closing, did } = windowWith("a");
-    w.save = async () => true;
+  it("asks about a tab changed for the first time while a file was waited for, its job not stopped unasked", async () => {
+    const { closing, did, unsaved, askedAbout } = windowWith("b");
+    const save = saveOf("C:/w/figure.png");
     closing.asked();
-    await closing.save();
-    expect(did).toEqual(["shows ask", "shows nothing", "shows nothing", "left: saved"]);
+    void closing.discard();
+    await aWhile();
+    unsaved.push("c");
+    await save.ended();
+    await settle();
+    expect(did[did.length - 1]).toBe("shows ask");
+    expect(askedAbout).toEqual([["b"], ["b", "c"]]);
+  });
+
+  it("never asks twice about a tab it has just saved where only a job's result came since, but does where it was changed since", async () => {
+    for (const changed of [false, true]) {
+      const { w, closing, did, again } = windowWith("a", "b");
+      // (saved, and changed while the other was being saved - the first time)
+      let edits = changed ? 1 : 0;
+      w.save = async (id) => {
+        again.delete(id);
+        if (id === "b" && edits-- > 0) again.add("a");
+        return true;
+      };
+      closing.asked();
+      await closing.save();
+      expect(did, `${changed}`).toEqual(["shows ask", "shows nothing", ...(changed ? ["shows ask"] : ["shows nothing", "left: saved"])]);
+      if (changed) await closing.save();
+      expect(did[did.length - 1]).toBe("left: saved");
+    }
   });
 
   it("stays, and says so, where the file waited for is not written", async () => {

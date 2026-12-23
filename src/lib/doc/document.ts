@@ -201,6 +201,8 @@ export interface DocumentStore<T> {
    * changed meanwhile is then still unsaved.
    */
   markSaved(state?: T): void;
+  /** The state marked as the saved one: what the file holds, whatever was changed since. */
+  saved(): T;
   history(): HistoryInfo;
   /**
    * The step that came to `state` named `label` anew - what it is said to have done, known only once it is done (a change of
@@ -551,6 +553,8 @@ export function createDocument<T>(
       savedState = state ?? present.state;
       notify();
     },
+
+    saved: () => savedState,
 
     travelled: () => travelled,
     lastChange: () => last,

@@ -1042,8 +1042,13 @@ How these behave:
     workspace so left are stopped, as *Close without saving* stops them.
   - Changes no save has - another tab's - are asked about first, as ever, the
     question naming the save under way; whichever way they go, that save is
-    waited for. What was changed since the save waited for began is asked
-    about once it is written.
+    waited for. The answer is for the tabs asked about, no others: what was
+    changed since the save waited for began is asked about once it is
+    written, with the jobs its tab runs, none of them stopped before.
+  - *Save*, as the window or a tab closes, leaves the page free while it
+    writes: a tab changed again meanwhile is asked about again. Where only
+    results of the jobs its file names came since (`onlyJobsSince`), it is
+    not: they are had again as the file is opened.
   - A save that fails keeps the window, its tab in front, which says why. Where
     the tab is closed, or what was written is an export: "Meno is still open:
     Large.meno was not saved."
