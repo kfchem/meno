@@ -347,8 +347,10 @@ export function connectStoreToDocument(
         texts.open || pdf.open || prev.setTableShown == null ? null : setsRead.includes(prev.setTableShown) ? prev.setTableShown : (setsRead[setsRead.length - 1] ?? null);
       // (a conversation read there, while it is on the page: the column stays open on it - a text or a PDF come gives way to it no more than a table)
       const talk = held.conversationShown ?? null;
-      const textsOpen = (texts.shown != null || pdf.shown != null || setTableShown != null || talk != null) && (texts.open ?? pdf.open ?? prev.textsOpen);
-      return { ...prev, ...mirrored, ...held, textShown: texts.shown, pdfShown: pdf.shown, setsRead, setTableShown, textsOpen };
+      // (and the list of the slides' steps, until a text or a PDF comes: a slide taken away leaves it open)
+      const stepListShown = prev.stepListShown && !texts.open && !pdf.open;
+      const textsOpen = (texts.shown != null || pdf.shown != null || setTableShown != null || talk != null || stepListShown) && (texts.open ?? pdf.open ?? prev.textsOpen);
+      return { ...prev, ...mirrored, ...held, textShown: texts.shown, pdfShown: pdf.shown, setsRead, setTableShown, stepListShown, textsOpen };
     });
   sync();
   return doc.subscribe(sync);
@@ -462,6 +464,8 @@ export function createEditorStore(
     selConversations: new Set<number>(),
     hoveredConversation: null,
     conversationShown: null,
+    stepListShown: false,
+    slideSeen: null,
     talking: {},
     asked: null,
     selArrows: new Set<number>(),

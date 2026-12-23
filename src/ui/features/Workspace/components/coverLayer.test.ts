@@ -16,6 +16,9 @@ describe("the column's width", () => {
     // (a set's table: as wide as its columns, until dragged - and never wider than the canvas lets it)
     expect(columnWidthFor(1280, "table", null)).toBe(TABLE_COLUMN_WIDTH);
     expect(columnWidthFor(600, "table", null)).toBeCloseTo(600 * 0.85);
+    // (the steps of the talk: a list, narrower than a text)
+    expect(columnWidthFor(1280, "steps", null)).toBeLessThan(COLUMN_WIDTH);
+    expect(columnWidthFor(1280, "steps", 500)).toBe(500);
   });
 });
 

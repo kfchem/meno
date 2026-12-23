@@ -40,8 +40,9 @@ import { crossingsHeld, crossingsRemapped, gapsLaid, movingNow, orderedCrossing,
 import { labelSidesKept } from "./utils/labelSide";
 import { flatKeptLetGo } from "./utils/flatMemory";
 import { editorLayoutOptions } from "./layoutOptions";
+import { nextStepId, slideOpened, slideStepsSettled, withoutDrawing } from "./presenting/slideSteps";
 import { talkOf } from "./presenting/printFrames";
-import type { Arrow, ArrowAtomMap, ArrowFormPatch, Atom, Bond, Caption, CaptionBranch, CarriedList, Drawn, Look3D, MarkAt, Model, Molecule3D, PdfItem, PictureItem, PictureToAdd, Plus, Relation, RingFills, CaptionPatch, Ink, InkLook, Shape, ShapePatch, Slide, TextOf, Wire, WorkflowSet, WorkflowStep, WorkspaceText, LostText } from "./store/types";
+import type { Arrow, ArrowAtomMap, ArrowFormPatch, Atom, Bond, Caption, CaptionBranch, CarriedList, Drawn, Look3D, MarkAt, Model, Molecule3D, PdfItem, PictureItem, PictureToAdd, Plus, Relation, RingFills, CaptionPatch, Ink, InkLook, Shape, ShapePatch, Slide, SlideCarried, TextOf, Thing, ThingAt, Wire, WorkflowSet, WorkflowStep, WorkspaceText, LostText } from "./store/types";
 import { sha256Hex } from "../../../lib/binary/sha256";
 import { ringKeyOf, ringThere } from "./utils/rings";
 import { addedStacks, freshRecordsId, freshStackId, settledRecords, unmarked } from "./utils/stacks";
@@ -263,7 +264,9 @@ export function createWorkspaceDocument(
       // (and an arrow between atoms on an H written in a label gone with that H: utils/relations)
       // (and the atom numbers shown, one kind in each group, written as the edit leaves the drawing: utils/drawnNumbers)
       const drawn = writtenHsSettled(joinsDocSettled(withRecordsSettled(labelSidesSettled(members, before), before)), before);
-      return tiedCaptionsSettled(framesFitted(numbersSettled(mapsSettled(drawn, before), before), before, extentOf), before);
+      const settled = tiedCaptionsSettled(framesFitted(numbersSettled(mapsSettled(drawn, before), before), before, extentOf), before);
+      // (and each slide's steps on what is still there, last: what the edit and its settling took away leaves them - presenting/slideSteps)
+      return slideStepsSettled(settled, before);
     },
     cost: stepCost,
     // (its counter of ids not taken back by undo or redo: an id an undone step was given is never given again - docs/REFERENCES.md, *Ids*)
@@ -1298,6 +1301,8 @@ export function replaceModel(
     aromaticRings: {},
     ringFills: { ...(next.ringFills ?? {}) },
     nextId: Math.max(1, maxId + 1, counted),
+    // (the page's slides stay, without the steps of what the file takes the place of: its atoms and arrows may have the same ids)
+    ...(doc.slides ? { slides: withoutDrawing(doc.slides) } : {}),
   };
 }
 
@@ -2827,6 +2832,10 @@ export function addSlide(doc: WorkspaceDocument, slide: Omit<Slide, "id">): Work
   const id = doc.nextSlideId ?? 1;
   return { ...doc, slides: [...(doc.slides ?? []), { ...slide, id }], nextSlideId: id + 1 };
 }
+
+/** `doc` with the slides a file or a copy brings put on it, in their order, last in the talk's: their steps on what came with them, as `on` names it here, and those numbered on. */
+export const addSlides = (doc: WorkspaceDocument, slides: readonly SlideCarried[], on: (t: ThingAt) => Thing | null): WorkspaceDocument =>
+  slides.reduce((d, { id: _, ...s }) => addSlide(d, slideOpened(s, on, nextStepId(d.slides))), doc);
 
 /**
  * `doc` with the slide `id` moved, made larger or smaller - never to nothing - or shown with the page about it, or not; a print

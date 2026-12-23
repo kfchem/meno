@@ -62,6 +62,7 @@ import { workspace3dOf } from "../../../../../lib/chem/workspaceStyle3d";
 import { firstTurn } from "../../utils/firstTurn";
 import { noteTurns } from "../turnJournal";
 import { fischerCentres, fischerWedges } from "../../utils/fischer";
+import { placedAgain, slideReplaced, slideStepsSettled, thingLists, thingOpened } from "../../presenting/slideSteps";
 
 type SetState = StoreApi<EditorState>["setState"];
 type GetState = StoreApi<EditorState>["getState"];
@@ -762,12 +763,12 @@ export const createModelSlice = (
    * writing by hand with it, numbered from the first.
    */
   openModel: (next: Model & Pick<Drawn, "inks" | "slides" | "molecules3d">, scheme?: ImportedScheme) => {
-    const opened = ops.withImportedScheme(ops.replaceModel(doc.getState(), next), scheme);
-    const withSlides = (next.slides ?? []).reduce((d, { id: _, ...s }) => ops.addSlide(d, s), opened);
-    doc.reset(
-      (next.inks ?? []).reduce((d, { id: _, ...k }) => ops.addInk(d, k), withSlides),
-      "open structure",
-    );
+    const replaced = ops.replaceModel(doc.getState(), next);
+    const opened = ops.withImportedScheme(replaced, scheme);
+    const withInks = (next.inks ?? []).reduce((d, { id: _, ...k }) => ops.addInk(d, k), opened);
+    // (its slides' steps on what it opens with them, not what stays of the page's: its pictures, PDFs and texts are not opened, nor so any step of theirs)
+    const brought = thingLists(withInks, { ...replaced, relations: [] });
+    doc.reset(ops.addSlides(withInks, next.slides ?? [], thingOpened((id) => id, brought)), "open structure");
     get().forgetInteraction();
     // (each molecule in 3D showing the frame its file says - numbered from
     // the first, in order, as replaceModel left them to be - and each stack
@@ -828,8 +829,8 @@ export const createModelSlice = (
           nextPdfId: ws.pdfs.length + 1,
           pictures: (drawn.pictures ?? []).map((p, i) => ({ ...p, id: i + 1 })),
           nextPictureId: (drawn.pictures ?? []).length + 1,
-          slides: (drawn.slides ?? []).map((s, i) => ({ ...s, id: i + 1 })),
-          nextSlideId: (drawn.slides ?? []).length + 1,
+          slides: [],
+          nextSlideId: 1,
           inks: (drawn.inks ?? []).map((k, i) => ({ ...k, id: i + 1 })),
           nextInkId: (drawn.inks ?? []).length + 1,
           // (its atom maps between structures, as it was saved: what they show is written again below, as every edit's settling writes it)
@@ -846,8 +847,14 @@ export const createModelSlice = (
       // (and what its atom maps show on its drawing and its molecules in 3D, as every edit's settling writes it: a file saved before an
       //  arrow's map numbered its molecules in 3D gets their numbers as it opens - no form of its own, the same code as after an edit)
       const mapped = ops.mapsSettledAsOpened(found);
+      // (its slides, their steps on what it opened with them: each thing by its place in its list - of the cycles, after any the page
+      //  had, which stay; of the texts, among those read and those that could not be)
+      const brought = { ...thingLists(mapped), cycle: (mapped.cycles ?? []).slice(d.cycles?.length ?? 0), text: ws.texts.map((t) => (t.text != null ? texts[read.indexOf(t)] : textsLost[unread.indexOf(t)])) };
+      const withSlides = ops.addSlides(mapped, drawn.slides ?? [], thingOpened((id) => id, brought));
       // (and each frame its members' room, as an edit leaves it: a file saved with frames sized by hand, or before molecules were drawn as they are now, is fitted as it opens)
-      return framesFitted(heldSettled(mapped, undefined, extentIn(mapped)), undefined, extentIn(mapped));
+      const settled = framesFitted(heldSettled(withSlides, undefined, extentIn(withSlides)), undefined, extentIn(withSlides));
+      // (a molecule its sets hold off the page is in no talk: its steps go, as an edit's settling has them)
+      return slideStepsSettled(settled, withSlides);
     };
     if (start) doc.reset(opened(doc.getState()), "open workspace");
     else doc.edit("open workspace", opened);
@@ -911,6 +918,7 @@ export const createModelSlice = (
       // (sets read as tables: of the old document's sets)
       setsRead: [],
       setTableShown: null,
+      stepListShown: false,
       hoveredStep: null,
       hoveredWire: null,
       openStep: null,
@@ -1059,6 +1067,10 @@ export const createModelSlice = (
       // (words that belong to a structure pasted with it belong to the pasted one; to one not pasted, free)
       ...(words.some((w) => w.of) ? { captions: words.map((w) => tieRenumbered(w, (id) => idOf.get(id), (k) => (k < carried.length ? k : undefined))) } : {}),
     };
+    const onPasted = placedAgain({
+      picture: (next.pictures ?? []).flatMap((p, i) => (pictures.includes(p) ? [i] : [])),
+      text: (next.sheets ?? []).flatMap((t, i) => (sheets.includes(t) ? [i] : [])),
+    });
     let pastedFlow: { sets: number[]; steps: number[] } = { sets: [], steps: [] };
     // (marked as coming into view before the drawing is put down, in the same render as it: one drawn whole first has its letters set at that size, a frame or
     //  more behind - and not a copy in hand, which is drawn where the pointer has it)
@@ -1068,9 +1080,11 @@ export const createModelSlice = (
       const model = next.atoms.length || carried.length ? ops.withImportedScheme(ops.appendModel(d, next), ops.schemeOf(tied)) : words.length || shapes.length || arrows.length || pluses.length || cycles.length ? ops.withImportedScheme(d, ops.schemeOf(tied)) : d;
       const withPictures = pictures.reduce((doc2, { id: _, ...p }) => ops.addPicture(doc2, p), model);
       const withPdfs = pdfs.reduce((doc2, { id: _, reading: _r, ...p }) => ops.addPdf(doc2, p), withPictures);
-      const withSlides = inks.reduce((doc2, { id: _, ...k }) => ops.addInk(doc2, k), slides.reduce((doc2, { id: _, ...s }) => ops.addSlide(doc2, s), withPdfs));
-      const { doc: drawn, ids: sheetsAdded } = ops.addSheets(withSlides, sheets.map(({ id: _, ...t }) => t));
+      const withInks = inks.reduce((doc2, { id: _, ...k }) => ops.addInk(doc2, k), withPdfs);
+      const { doc: withSheets, ids: sheetsAdded } = ops.addSheets(withInks, sheets.map(({ id: _, ...t }) => t));
       sheetIds = sheetsAdded;
+      // (the slides last, their steps on what was pasted with them - of its pictures and sheets, those that were)
+      const drawn = slides.length ? ops.addSlides(withSheets, slides.map((s) => slideReplaced(s, onPasted)), thingOpened((id) => idOf.get(id), thingLists(withSheets, d))) : withSheets;
       if (!flow.sets.length && !flow.steps.length) return drawn;
       // (the records a set's structures carried, by their atoms' ids as pasted)
       const added = appendParts(drawn, carriedRenumbered(flow, (id) => idOf.get(id)));

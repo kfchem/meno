@@ -1,0 +1,136 @@
+/** What a slide's steps name, on the page (presenting/stepThings): the selection as a step names it, the slides it lies on, and the marks by each thing. */
+import { describe, expect, it } from "vitest";
+import { ACS_1996 } from "../../../../lib/chem/style";
+import { connectStoreToDocument, createEditorStore } from "../store";
+import type { SlideStep, Thing } from "../store/types";
+import { createWorkspaceDocument, type WorkspaceDocument } from "../document";
+import { smallPicture } from "./stepPicture";
+import { boxOfThing, groupOfThings, marksOf, slideUnder, stepsLit, stepTargets, thingsSelected } from "./stepThings";
+
+const C = (id: number, x: number, y = 0) => ({ id, el: "C", x, y, r: 0.3 });
+const picture = (id: number, x: number, y: number) => ({ id, name: `${id}.png`, sha256: "a".repeat(64), media: "image/png" as const, px: [10, 10] as [number, number], x, y, w: 2, h: 2 });
+const pic = (id: number): Thing => ({ thing: "picture", id });
+
+/** A slide of 32 by 18 round the middle, another beside it, and a print frame below: on the first a propane (3-1-2 from its left), an ethane and pictures 1 and 2. */
+function page(steps: (Partial<SlideStep> & { things: readonly Thing[] })[] = [], more: Partial<WorkspaceDocument> = {}) {
+  const doc = createWorkspaceDocument();
+  const store = createEditorStore(doc);
+  connectStoreToDocument(store, doc);
+  doc.edit("page", (d) => ({
+    ...d,
+    model: { atoms: [C(3, -8), C(1, -7), C(2, -6), C(11, 4), C(12, 5)], bonds: [{ id: 21, a: 3, b: 1, order: 1 as const }, { id: 22, a: 1, b: 2, order: 1 as const }, { id: 23, a: 11, b: 12, order: 1 as const }] },
+    nextId: 30,
+    pictures: [picture(1, 0, 5), picture(2, 50, 0), picture(3, 0, 60)],
+    slides: [
+      { id: 1, x: 0, y: 0, w: 32, h: 18, ...(steps.length ? { steps: steps.map((s, i) => ({ id: i + 1, motion: "in" as const, start: "click" as const, seconds: 0.5, ...s })) } : {}) },
+      { id: 2, x: 50, y: 0, w: 32, h: 18 },
+      { id: 3, x: 0, y: 60, w: 21, h: 29.7, paper: { size: "a4" as const } },
+    ],
+    ...more,
+  }));
+  return () => store.getState();
+}
+
+describe("what is selected, as a step names it", () => {
+  it("is each structure by its lowest atom, one atom or bond of it selected or all, and each other thing by itself", () => {
+    const st = page();
+    st().setSel({ atoms: new Set([2]), bonds: new Set([23]) });
+    st().selectPictures([2, 1], true);
+    expect(thingsSelected(st())).toEqual([{ structure: 1 }, { structure: 11 }, pic(1), pic(2)]);
+    st().clearSel();
+    expect(thingsSelected(st())).toEqual([]);
+  });
+
+  it("goes to the slide each thing's middle lies on, the slides in the talk's order; to none, on a print frame or off them all", () => {
+    const st = page();
+    st().selectPictures([3]);
+    expect(stepTargets(st(), null)).toEqual([]);
+    st().selectAll();
+    expect(stepTargets(st(), null)).toEqual([
+      { slide: 1, things: [{ structure: 1 }, { structure: 11 }, pic(1)] },
+      { slide: 2, things: [pic(2)] },
+    ]);
+  });
+
+  it("a thing across a slide's edge is on the slide its middle is on", () => {
+    const slides = [{ id: 1, x: 0, y: 0, w: 32, h: 18 }];
+    const at = (x: number) => slideUnder(slides, { x0: x - 1, x1: x + 1, y0: 0, y1: 1 }, null)?.id ?? null;
+    expect([at(15.9), at(16.1)]).toEqual([1, null]);
+  });
+});
+
+describe("what a step names, on the page", () => {
+  it("is selected whole: every atom and bond of its structures, and its other things", () => {
+    const g = groupOfThings(page()(), [{ structure: 2 }, pic(1)]);
+    expect([[...g.atoms].sort((a, b) => a - b), [...g.bonds].sort((a, b) => a - b), g.pictures]).toEqual([[1, 2, 3], [21, 22], [1]]);
+  });
+
+  it("lights its steps where any part of it is selected, and no others", () => {
+    const st = page([{ things: [{ structure: 1 }] }, { things: [{ structure: 11 }, pic(1)] }, { things: [pic(1)], motion: "morph", into: { structure: 3 } }]);
+    const lit = () => stepsLit(st());
+    expect(lit()).toEqual([]);
+    st().setSel({ atoms: new Set([2]), bonds: new Set() });
+    expect(lit()).toEqual([1, 3]);
+    st().setSel({ atoms: new Set(), bonds: new Set([23]) });
+    expect(lit()).toEqual([2]);
+    st().clearSel();
+    st().selectPictures([1]);
+    expect(lit()).toEqual([2, 3]);
+    st().selectPictures([2]);
+    expect(lit()).toEqual([]);
+  });
+
+  it("has a box where it is on the page - a picture's its own, whatever else is selected - and none where it is not", () => {
+    const st = page();
+    st().selectAll();
+    expect(boxOfThing(st(), pic(1), ACS_1996)).toEqual({ x0: -1, x1: 1, y0: 4, y1: 6 });
+    expect(boxOfThing(st(), pic(9), ACS_1996)).toBeNull();
+    const propane = boxOfThing(st(), { structure: 1 }, ACS_1996)!;
+    expect(propane.x0).toBeLessThanOrEqual(-8);
+    expect(propane.x1).toBeGreaterThanOrEqual(-6);
+    expect(propane.x1).toBeLessThan(4);
+  });
+
+  it("an arrow's box is as long as it is drawn: longer than it was made, where its words need more", () => {
+    const long = { arrows: [{ id: 1, x: 0, y: 0, angle: 0, length: 4 }], captions: [{ id: 1, x: 0, y: 1, text: "reflux for a long while", arrow: 1 }] };
+    const arrow = (c: Partial<WorkspaceDocument>) => boxOfThing(page([], c)(), { thing: "arrow", id: 1 }, ACS_1996)!;
+    expect(arrow({ ...long, captions: [] })).toMatchObject({ x0: -2, x1: 2 });
+    expect(arrow(long).x0).toBeLessThan(-4);
+    expect(arrow(long).x1).toBeCloseTo(-arrow(long).x0, 9);
+  });
+});
+
+describe("the marks on the page", () => {
+  const wide = () => 1;
+
+  it("say the click each step is on, at the upper left corner of each thing it is on", () => {
+    const st = page([{ things: [pic(1)] }, { things: [{ structure: 1 }, { structure: 11 }], motion: "out", start: "with" }, { things: [{ structure: 1 }], motion: "in" }]);
+    const marks = marksOf(st(), ACS_1996, wide);
+    expect(marks.map((m) => [m.step, m.n, m.out])).toEqual([[1, 1, false], [2, 1, true], [2, 1, true], [3, 2, false]]);
+    expect(marks[0]).toMatchObject({ x: -1, y: 6, h: 18 });
+    // (the propane's second, beside its first, not over it)
+    expect(marks[3].x).toBeCloseTo(marks[1].x + 1.1, 9);
+    expect(marks[3].y).toBe(marks[1].y);
+    expect(new Set(marks.map((m) => m.key)).size).toBe(4);
+  });
+
+  it("are beside the slide's own number where the thing's corner is the slide's", () => {
+    const st = page([{ things: [pic(1)] }], { pictures: [{ ...picture(1, 0, 0), w: 32, h: 18 }] });
+    expect(marksOf(st(), ACS_1996, wide)[0].x).toBeCloseTo(-16 + 1.1, 9);
+  });
+
+  it("stand over an arrow's tail, not on it", () => {
+    const st = page([{ things: [{ thing: "arrow", id: 1 }] }], { arrows: [{ id: 1, x: 0, y: 0, angle: 0, length: 4 }] });
+    expect(marksOf(st(), ACS_1996, wide)[0]).toMatchObject({ x: -2 });
+    expect(marksOf(st(), ACS_1996, wide)[0].y).toBeGreaterThan(0.5);
+  });
+});
+
+describe("the small picture of a thing", () => {
+  it("keeps the space that a run of words begins with", () => {
+    const st = page([], { captions: [{ id: 1, x: 0, y: 0, text: "H2SO4 (cat.)" }] });
+    const svg = smallPicture(st(), { thing: "caption", id: 1 }, ACS_1996)!;
+    expect(svg).toContain("> (cat.)</text>");
+    expect(svg.match(/<text /g)!.length).toBe(svg.match(/<text style="white-space:pre" /g)!.length);
+  });
+});

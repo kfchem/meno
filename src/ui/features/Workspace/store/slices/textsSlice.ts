@@ -24,7 +24,7 @@ export function createTextsSlice(doc: DocumentStore<WorkspaceDocument>, set: Set
       const lastSheet = onPage && last != null && next.texts?.find((t) => t.id === last)?.at;
       if (next !== doc.getState()) doc.edit(texts.length > 1 ? "open texts" : "open text", () => next);
       // (the one asked for shown - a PDF read there before giving way, as `showText` has it: one held already, its document unchanged, is shown too)
-      set({ textShown: last, textsOpen: last != null, setTableShown: null, ...(last != null ? { pdfShown: null } : {}), ...(lastSheet ? { textFlight: { id: last!, to: "column" as const, start: performance.now() } } : {}) });
+      set({ textShown: last, textsOpen: last != null, setTableShown: null, ...(last != null ? { pdfShown: null, stepListShown: false } : {}), ...(lastSheet ? { textFlight: { id: last!, to: "column" as const, start: performance.now() } } : {}) });
     },
     newText: (onPage?: { x: number; y: number }) => {
       getState().addTexts([{ name: "", text: "" }], onPage);
@@ -40,7 +40,7 @@ export function createTextsSlice(doc: DocumentStore<WorkspaceDocument>, set: Set
       doc.edit(gone.size > 1 ? "delete texts" : "delete text", (d) => ops.removeTexts(d, gone));
       set((prev: EditorState) => ({ ...prev, selTexts: new Set([...prev.selTexts].filter((id) => !gone.has(id))), hoveredText: prev.hoveredText != null && gone.has(prev.hoveredText) ? null : prev.hoveredText }));
     },
-    showText: (id: number) => set({ textShown: id, textsOpen: true, pdfShown: null, setTableShown: null, conversationShown: null }),
+    showText: (id: number) => set({ textShown: id, textsOpen: true, pdfShown: null, setTableShown: null, conversationShown: null, stepListShown: false }),
     // (read in the column: its tab there, as a PDF's is - not a step to undo; store/index shows it, as one come)
     readText: (id: number) => {
       const t = doc.getState().texts?.find((x) => x.id === id);
@@ -54,6 +54,7 @@ export function createTextsSlice(doc: DocumentStore<WorkspaceDocument>, set: Set
         pdfShown: null,
         setTableShown: null,
         conversationShown: null,
+        stepListShown: false,
         ...(t.at && !(prev.textsOpen && prev.textShown === id && prev.pdfShown == null) ? { textFlight: { id, to: "column" as const, start: performance.now() } } : {}),
       }));
     },
@@ -99,7 +100,8 @@ export function createTextsSlice(doc: DocumentStore<WorkspaceDocument>, set: Set
         // (a PDF shown: its page goes back down to it on the page as the column shuts - docs/PDF.md; a text, to its sheet)
         const pdf = prev.textsOpen && prev.pdfShown != null ? prev.pdfs.find((p) => p.id === prev.pdfShown) : undefined;
         // (whatever its body - a sheet, a molecule; one with none goes with the column: components/PdfColumn)
-        const text = prev.textsOpen && prev.pdfShown == null ? prev.texts.find((t) => t.id === prev.textShown) : undefined;
+        // (the list of the slides' steps is over it: shut, nothing goes back to the page)
+        const text = prev.textsOpen && prev.pdfShown == null && !prev.stepListShown ? prev.texts.find((t) => t.id === prev.textShown) : undefined;
         return {
           ...prev,
           textsOpen: false,

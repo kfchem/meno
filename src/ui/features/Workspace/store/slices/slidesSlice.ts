@@ -3,7 +3,7 @@ import type { StoreApi } from "zustand";
 import type { DocumentStore } from "../../../../../lib/doc";
 import * as ops from "../../document";
 import type { WorkspaceDocument } from "../../document";
-import type { EditorState, Slide } from "../types";
+import type { EditorState, Slide, SlideChange, SlideStep, StepMotion } from "../types";
 import { arrowsIn, cyclesIn, inBox, molecules3dIn } from "../../utils/selection";
 import { sheetMiddle } from "../../utils/textSheets";
 import { pdfBounds, pointOf } from "../../../../../lib/pdf/layout";
@@ -12,6 +12,10 @@ import { conversationsIn } from "../../conversation/selected";
 import { boxOf } from "../../presenting/slides";
 import { talkOf } from "../../presenting/printFrames";
 import { strokesBounds } from "../../../../../lib/chem/ink";
+import { addSlideStep, changeSlideStep, changeToSlide, orderSlideStep, removeSlideStep, thingsNamed } from "../../presenting/slideSteps";
+import { groupOfThings, stepTargets } from "../../presenting/stepThings";
+import { groupSelection } from "../../utils/smartSelect";
+import type { ShowBox } from "../../utils/viewShow";
 import { hiddenInStacks } from "../../utils/stacks";
 import { middleOf } from "../../../../../lib/chem/shapes";
 
@@ -95,6 +99,27 @@ export function createSlidesSlice(doc: DocumentStore<WorkspaceDocument>, set: Se
     removeSlide: (id: number) => {
       if (doc.edit(get().slides.find((x) => x.id === id)?.paper ? "delete print frame" : "delete slide", (d) => ops.removeSlides(d, [id])))
         set((prev: EditorState) => ({ ...prev, hoveredSlide: prev.hoveredSlide === id ? null : prev.hoveredSlide }));
+    },
+    setSlideSeen: (id: number | null) => set((prev: EditorState) => (prev.slideSeen === id ? prev : { ...prev, slideSeen: id })),
+    // (over what the column showed, as a conversation is; back to it as the list is closed)
+    showStepList: (shown: boolean) =>
+      set((prev: EditorState) => {
+        if (shown) return { ...prev, stepListShown: true, textsOpen: true, conversationShown: null, setTableShown: null, pdfShown: null };
+        const nothing = prev.pdfShown == null && prev.setTableShown == null && !prev.texts.some((t) => t.id === prev.textShown && t.reading !== false) && !prev.textsLost.some((t) => t.id === prev.textShown);
+        return { ...prev, stepListShown: false, ...(nothing ? { textsOpen: false } : {}) };
+      }),
+    addStepsForSelection: (motion: StepMotion, view: ShowBox | null) => {
+      const on = stepTargets(get(), view);
+      return on.length > 0 && doc.edit(on.length > 1 ? "add steps" : "add step", (d) => on.reduce((next, { slide, things }) => addSlideStep(next, slide, { motion, things }), d));
+    },
+    changeSlideStep: (id: number, patch: Partial<Pick<SlideStep, "start" | "seconds" | "motion">>) =>
+      doc.edit(patch.seconds !== undefined ? "length of step" : patch.start !== undefined ? "start of step" : "motion of step", (d) => changeSlideStep(d, id, patch)),
+    orderSlideStep: (id: number, to: number) => doc.edit("reorder steps", (d) => orderSlideStep(d, id, to)),
+    removeSlideStep: (id: number) => doc.edit("delete step", (d) => removeSlideStep(d, id)),
+    changeToSlide: (id: number, change: SlideChange | null) => doc.edit("change of slide", (d) => changeToSlide(d, id, change)),
+    selectStepThings: (id: number) => {
+      const step = get().slides.flatMap((s) => s.steps ?? []).find((s) => s.id === id);
+      if (step) set((prev: EditorState) => ({ ...prev, ...groupSelection(groupOfThings(prev, thingsNamed(step)), null) }));
     },
     // (a talk: begun at a slide, gone on to another, ended - the view's, never a step to undo)
     present: (from: number) => {

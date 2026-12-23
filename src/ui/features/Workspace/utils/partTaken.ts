@@ -6,10 +6,11 @@ import { partToCopy } from "./copyPaste";
 import { atomsTaken, bondsAmong } from "./selection";
 import { tieRenumbered } from "./tiedCaptions";
 import { carriedOf } from "./workspace";
-import { setMembers } from "../workflow/entries";
+import { setMembers, structuresOf } from "../workflow/entries";
 import { partsOf } from "../workflow/parts";
 import { relationAtoms } from "../../../../lib/chem/relation";
 import { refPageOf } from "./relations";
+import { slideCarried, thingAt } from "../presenting/slideSteps";
 
 /** `part` holding the arrows on the atoms `relations`, and no others. */
 function withRelations(part: Drawn, relations: NonNullable<Drawn["relations"]>): Drawn {
@@ -96,11 +97,29 @@ export function partTaken(state: EditorState, only?: number): { part: Drawn; ids
     ...(pictures.length ? { pictures } : {}),
     ...(pdfs.length ? { pdfs } : {}),
     ...(sheets.length ? { sheets } : {}),
-    ...(slides.length ? { slides } : {}),
     ...(shapes.length ? { shapes } : {}),
     ...(inks.length ? { inks } : {}),
     ...(cycles.length ? { cycles } : {}),
   };
+  // (a slide's steps go with it, on what goes with it: each thing by its place among those copied, a structure by an atom of it that is)
+  if (slides.length) {
+    const has = new Set(part.atoms.map((a) => a.id));
+    const other = (id: number) => structuresOf(state.fullModel).find((s) => s.includes(id))?.find((x) => has.has(x));
+    const on = thingAt((id) => (has.has(id) ? id : other(id)), {
+      molecule: state.molecules3d.filter((m) => copied3d.includes(m.id)),
+      picture: pictures,
+      pdf: pdfs,
+      text: sheets,
+      arrow: allArrows,
+      plus: allPluses,
+      caption: allWords,
+      shape: shapes,
+      ink: inks,
+      cycle: cycles,
+      relation: part.relations,
+    });
+    part.slides = slides.map((s) => slideCarried(s, on));
+  }
   // (a bond between two such ends goes only where it is selected itself; one to an atom that goes, with that atom; an arrow on the atoms
   //  where it is selected itself, or with the atoms it is drawn on)
   const cut = ends.size

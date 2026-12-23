@@ -103,7 +103,7 @@ const NONE: Group = {
 };
 
 /** Groups put together, each kind's ids ascending and once. */
-function joined(...parts: Partial<Group>[]): Group {
+export function joined(...parts: Partial<Group>[]): Group {
   const out = { ...NONE };
   for (const k of Object.keys(NONE) as (keyof Group)[]) {
     const ids = new Set(parts.flatMap((p) => p[k] ?? []));
@@ -113,7 +113,7 @@ function joined(...parts: Partial<Group>[]): Group {
 }
 
 /** Whole structures by their atoms: the atoms, and every bond between two of them. */
-function structures(page: Pick<GroupPage, "model">, atoms: Iterable<number>): Pick<Group, "atoms" | "bonds"> {
+export function structures(page: Pick<GroupPage, "model">, atoms: Iterable<number>): Pick<Group, "atoms" | "bonds"> {
   const ids = new Set(atoms);
   return { atoms: [...ids], bonds: page.model.bonds.filter((b) => ids.has(b.a) && ids.has(b.b)).map((b) => b.id) };
 }

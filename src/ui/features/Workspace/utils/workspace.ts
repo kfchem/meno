@@ -25,6 +25,7 @@ import { collectionHash, setMembers } from "../workflow/entries";
 import { shownIn } from "../workflow/heldView";
 import { pdfBytes } from "../../../../lib/pdf/reader";
 import { readPdfsAt } from "./pdfItems";
+import { placedAgain, slideCarried, slideReplaced, thingAt } from "../presenting/slideSteps";
 import { anyLeftOut, leftOut, noting, type LeftOut } from "./readNotes";
 import { readStructureMaps, type StructureMap } from "../chem/structureMaps";
 import { pictureBytes, pictureBytesNow } from "../../../../lib/picture/held";
@@ -178,6 +179,20 @@ export function workspaceText(given: Saved, kept: ReadonlySet<string> = new Set(
   const fills = fillsAmong(state.ringFills, drawn);
   // (whether a ring's circle is drawn, of rings still drawn only: an atom's id is given again once the workspace opens, and a ring of new atoms would take a gone ring's)
   const aromatic = fillsAmong(state.aromaticRings, drawn);
+  // (what each slide's steps name, by its place in the lists written here - a structure by its atom, where it is written)
+  const stepOn = thingAt((id) => (drawn.has(id) ? id : undefined), {
+    molecule: state.molecules3d,
+    picture: state.pictures,
+    pdf: state.pdfs,
+    text: column,
+    arrow: state.arrows,
+    plus: state.pluses,
+    caption: state.captions,
+    shape: state.shapes,
+    ink: state.inks,
+    cycle: state.cycles,
+    relation: state.relations,
+  });
   return (
     JSON.stringify({
       format: WORKSPACE,
@@ -210,7 +225,7 @@ export function workspaceText(given: Saved, kept: ReadonlySet<string> = new Set(
       ...(pdfShown >= 0 ? { pdfShown } : {}),
       ...(state.pictures?.length ? { pictures: state.pictures } : {}),
       // (the slides, in the talk's order: docs/PRESENTING.md)
-      ...(state.slides?.length ? { slides: state.slides } : {}),
+      ...(state.slides?.length ? { slides: state.slides.map((s) => slideCarried(s, stepOn)) } : {}),
       // (the shapes, from the back: docs/PRESENTING.md, *Shapes*)
       ...(state.shapes?.length ? { shapes: state.shapes } : {}),
       // (writing by hand, each piece in the order written: docs/PRESENTING.md, *Handwriting*)
@@ -524,9 +539,11 @@ function readWorkspaceNoting(text: string): Workspace | null {
   const structureMaps = readStructureMaps(r.structureMaps);
   for (let k = 0; k < structureMaps.left; k++) leftOut("structureMap");
   const conversations = readConversations(r.conversations, () => leftOut("conversation"));
+  // (what a slide's steps name of its PDFs and texts, by the places of those that read)
+  const slides = drawn.slides?.map((s) => slideReplaced(s, placedAgain({ pdf: pdfsAt.map((p) => p.at), text: [...textAt.keys()] })));
   const nextId = Number.isSafeInteger(r.nextId) && (r.nextId as number) >= 1 ? (r.nextId as number) : undefined;
   return {
-    drawn,
+    drawn: slides ? { ...drawn, slides } : drawn,
     ...(nextId ? { nextId } : {}),
     ...(workflow ? { workflow } : {}),
     ...(style !== undefined ? { style } : {}),
